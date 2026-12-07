@@ -1,0 +1,162 @@
+#!/bin/bash
+# ssx3-ops: the alpha VPS's box operations (notes/online/OPS.md, round DP). Run as root (sudo).
+# The hub's own commands (invites, bans, accounts, kicks) are the hub's admin CLI (round AH); `ssx3-ops ctl` writes
+# one line to the hub's control file for them.
+#
+#   ssx3-ops status                    the hub, its races, the race ports, the site's mode, the last backup
+#   ssx3-ops start | stop | restart    the hub (systemd)
+#   ssx3-ops ctl LINE...               one command to the running hub (its control file, state/hub.ctl)
+#   ssx3-ops admin COMMAND...          the alpha hub's admin, with its answer (invite, invites, accounts, kick, ban, ...;
+#                                      `admin help`; round AH: hub_admin.py over state/admin.sock)
+#   ssx3-ops maintenance MESSAGE|off   kill switch 1: the hub refuses queue and lobby calls; races finish
+#   ssx3-ops cut                       kill switch 3: the hub stopped (2), the race ports closed, the placeholder site
+#   ssx3-ops uncut                     the race ports open, the site as before the cut, the hub started
+#   ssx3-ops site placeholder|standin|hub   what Caddy serves on the alpha's domain
+#   ssx3-ops backup | backups | restore FILE
+#   ssx3-ops cleanup                   runs/ after 14 days, crash/ after 30
+#   ssx3-ops release-add DIR ID | release-use ID | releases
+#   ssx3-ops image                     rebuild the runtime image (ubuntu:24.04's updates come in)
+set -euo pipefail
+umask 027
+
+ROOT=/srv/ssx3
+ETC=/etc/ssx3
+CADDY=/etc/caddy/ssx3
+SHARE=/usr/local/share/ssx3
+UNIT=ssx3-hub
+KEEP_BACKUPS=14
+
+die() { echo "ssx3-ops: $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || die "run as root (sudo)"
+# shellcheck disable=SC1091
+[ -f $ETC/hub.env ] && . $ETC/hub.env
+PORTS=${SSX3_RACE_PORTS:-37400-37403}
+UFW_PORTS="${PORTS/-/:}/udp"
+
+site_mode() { basename "$(readlink $CADDY/site.caddy 2>/dev/null || echo none)" .caddy; }
+
+site() {
+    local mode=$1
+    [ -f "$CADDY/modes/$mode.caddy" ] || die "no site mode '$mode' (placeholder, standin, hub)"
+    ln -sfn "modes/$mode.caddy" "$CADDY/site.caddy.new" && mv -Tf "$CADDY/site.caddy.new" "$CADDY/site.caddy"
+    runuser -u caddy -- caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1 \
+        || die "caddy validate failed (site $mode): see caddy validate's output"
+    systemctl reload caddy
+    echo "site: $mode"
+}
+
+ctl() {
+    [ -d $ROOT/state ] || die "no $ROOT/state"
+    # The hub reads the whole file when it changes: one command per write (an atomic replace, owned by ssx3).
+    printf '%s\n' "$*" > $ROOT/state/hub.ctl.new
+    chown ssx3:ssx3 $ROOT/state/hub.ctl.new
+    chmod 0600 $ROOT/state/hub.ctl.new
+    mv -f $ROOT/state/hub.ctl.new $ROOT/state/hub.ctl
+    echo "ctl: $*"
+}
+
+races() { ps -eo comm= | grep -c '^ssx3_server$' || true; }
+
+status() {
+    echo "hub: $(systemctl is-active $UNIT) (enabled: $(systemctl is-enabled $UNIT 2>/dev/null || echo no)); release:" \
+         "$(basename "$(readlink $ROOT/current 2>/dev/null || echo none)")"
+    echo "race servers running: $(races)"
+    if ufw status | grep -q "^${UFW_PORTS%/udp}/udp .*ALLOW"; then echo "race ports $PORTS/udp: open"
+    else echo "race ports $PORTS/udp: CLOSED"; fi
+    echo "site: $(site_mode)"
+    echo "last backup: $(ls -1t $ROOT/backup/state-*.tar.gz 2>/dev/null | head -1 || true)"
+    echo "timers:"; systemctl list-timers --no-pager 'ssx3-*' | sed -n '2,3p'
+}
+
+backup() {
+    local t f
+    t=$(date -u +%Y%m%dT%H%M%SZ)
+    f=$ROOT/backup/state-$t.tar.gz
+    # state/ only: accounts, invites, bans, the hub's own keys. Never /etc/ssx3 (Discord's values: by hand).
+    tar -C $ROOT --exclude=state/hub.ctl --exclude=state/hub.ctl.new --exclude=state/admin.sock -czf "$f.tmp" state
+    mv -f "$f.tmp" "$f"
+    chmod 0600 "$f"
+    ls -1t $ROOT/backup/state-*.tar.gz | tail -n +$((KEEP_BACKUPS + 1)) | while read -r old; do rm -f -- "$old"; done
+    echo "backup: $f ($(stat -c %s "$f") bytes)"
+}
+
+restore() {
+    local f=${1:?restore FILE (ssx3-ops backups lists them)} t was
+    [ -f "$f" ] || f=$ROOT/backup/$1
+    [ -f "$f" ] || die "no backup $1"
+    tar -tzf "$f" | grep -qv '^state\(/\|$\)' && die "$f holds more than state/"
+    was=$(systemctl is-active $UNIT || true)
+    [ "$was" = active ] && systemctl stop $UNIT
+    t=$(date -u +%Y%m%dT%H%M%SZ)
+    if [ -d $ROOT/state ]; then mv $ROOT/state "$ROOT/backup/state.before-restore-$t"; fi
+    tar -C $ROOT -xzf "$f"
+    chown -R ssx3:ssx3 $ROOT/state
+    chmod 0700 $ROOT/state
+    echo "restore: $f; the state before it is $ROOT/backup/state.before-restore-$t"
+    [ "$was" = active ] && systemctl start $UNIT && echo "hub started again"
+    return 0
+}
+
+cleanup() {
+    find $ROOT/runs -mindepth 1 -maxdepth 1 -mtime +14 -exec rm -rf -- {} +
+    find $ROOT/crash -mindepth 1 -type f -mtime +30 -delete
+    echo "cleanup: runs/ older than 14 days and crash/ older than 30 dropped"
+}
+
+release_add() {
+    local src=${1:?release-add DIR ID} id=${2:?release-add DIR ID}
+    [[ $id =~ ^[A-Za-z0-9._-]+$ ]] || die "bad release id"
+    [ -x "$src/start-hub" ] || die "$src/start-hub: missing (the release's entry point)"
+    [ -e $ROOT/releases/$id ] && die "release $id exists"
+    cp -r "$src" $ROOT/releases/$id.tmp
+    chown -R root:ssx3 $ROOT/releases/$id.tmp
+    find $ROOT/releases/$id.tmp -type d -exec chmod 0750 {} +
+    find $ROOT/releases/$id.tmp -type f -exec chmod 0640 {} +
+    for x in start-hub ssx3_server; do [ -f $ROOT/releases/$id.tmp/$x ] && chmod 0750 $ROOT/releases/$id.tmp/$x; done
+    (cd $ROOT/releases/$id.tmp && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+    chmod 0640 $ROOT/releases/$id.tmp/SHA256SUMS
+    mv $ROOT/releases/$id.tmp $ROOT/releases/$id
+    echo "release $id added"
+}
+
+release_use() {
+    local id=${1:?release-use ID}
+    [ -d $ROOT/releases/$id ] || die "no release $id"
+    (cd $ROOT/releases/$id && sha256sum --quiet -c SHA256SUMS) || die "release $id: its files differ from SHA256SUMS"
+    ln -sfn "releases/$id" $ROOT/current.new && mv -Tf $ROOT/current.new $ROOT/current
+    systemctl restart $UNIT
+    echo "release $id in use; hub restarted"
+}
+
+cmd=${1:-status}
+shift || true
+case $cmd in
+    status) status ;;
+    start|stop|restart) systemctl "$cmd" $UNIT; echo "hub: $(systemctl is-active $UNIT || true)" ;;
+    ctl) [ $# -gt 0 ] || die "ctl LINE"; ctl "$@" ;;
+    maintenance) [ $# -gt 0 ] || die "maintenance MESSAGE|off"; ctl maintenance "$@" ;;
+    admin) python3 $ROOT/current/hub/hub_admin.py --sock $ROOT/state/admin.sock "${@:-help}" ;;
+    cut)
+        echo "$(site_mode)" > $ETC/site.before-cut
+        systemctl stop $UNIT || true
+        ufw delete allow "$UFW_PORTS" >/dev/null 2>&1 || true
+        site placeholder
+        echo "cut: hub stopped, race ports $PORTS/udp closed, the placeholder served" ;;
+    uncut)
+        ufw allow "$UFW_PORTS" comment "ssx3 race servers" >/dev/null
+        site "$(cat $ETC/site.before-cut 2>/dev/null || echo standin)"
+        systemctl start $UNIT
+        echo "uncut: race ports open, hub $(systemctl is-active $UNIT || true)" ;;
+    site) site "${1:?site placeholder|standin|hub}" ;;
+    backup) backup ;;
+    backups) ls -lt $ROOT/backup/ ;;
+    restore) restore "$@" ;;
+    cleanup) cleanup ;;
+    release-add) release_add "$@" ;;
+    release-use) release_use "$@" ;;
+    releases) ls -l $ROOT/releases/; echo "current -> $(readlink $ROOT/current 2>/dev/null || echo none)" ;;
+    image)
+        docker build --network host --pull -t "ssx3-alpha:$(date -u +%Y%m%d)" -t ssx3-alpha:current $SHARE/image
+        echo "image rebuilt; restart the hub (ssx3-ops restart) between races to use it" ;;
+    *) sed -n '2,18p' "$0"; exit 2 ;;
+esac

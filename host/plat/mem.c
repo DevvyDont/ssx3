@@ -58,9 +58,9 @@
 // The executable sits below it on both hosts, and its code and static data grow with the PC features: at fork
 // b4a5bd9a the -O0 images ended near 16 MB. Linux's C library brk heap starts right after the image and stops at the
 // arena (NoRandomize, ReserveArena below); the Windows image's .arena section holds the arena's range (MemMapRam
-// below). tools/port/layout_check.py (tools/full_check.sh) fails a build whose image ends less than 2 MB below it.
+// below). tools/pc/layout_check.py (tools/full_check.sh) fails a build whose image ends less than 2 MB below it.
 // The executable starts at IMAGE_BASE on both hosts, the PS2 executable's own address (round B2: 3 MB more room than
-// the linkers' default 0x400000; tools/port/host_build.py's Linux link, host_win32.IMAGE_BASE).
+// the linkers' default 0x400000; tools/pc/host_build.py's Linux link, host_win32.IMAGE_BASE).
 #define ARENA_SIZE (108u * 1024u * 1024u)
 #define ARENA_BASE 0x01400000u
 #define IMAGE_BASE 0x00100000u
@@ -434,7 +434,7 @@ static void MapLog(void)
 }
 
 /**
- * SSX3_HEAPSHIFT=KB (tools/port/arena_scan.py's differential scan, round N0E): moves the host's own memory before the
+ * SSX3_HEAPSHIFT=KB (tools/pc/arena_scan.py's differential scan, round N0E): moves the host's own memory before the
  * game starts: KB kilobytes of the C library's heap taken (16 blocks, kept) and as much address space reserved, so
  * every host-heap, mmap and DLL-allocated address of the run differs from a run without it while the game, in
  * lockstep, does the same. An arena word that differs between the two runs' dumps depends on host memory.

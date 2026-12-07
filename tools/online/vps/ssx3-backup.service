@@ -1,0 +1,8 @@
+# A copy of the hub's state (notes/online/ALPHA.md 3.10, round DP): /srv/ssx3/backup/state-<UTC time>.tar.gz, 14 kept.
+# /etc/ssx3 (the Discord values, hub.env) is never in it: those are restored by hand (OPS.md).
+[Unit]
+Description=SSX 3 online alpha: back up the hub's state
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ssx3-ops backup

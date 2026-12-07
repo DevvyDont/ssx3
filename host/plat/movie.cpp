@@ -7,7 +7,7 @@
 // (RCMP_AV_PLAYER::SyncedAudioTime). All of that stays the game's code. The host replaces two factories
 // (host/replaced_functions.txt):
 //   - RCMP_createSonyCodec: on the PS2 the codec over Sony's libmpeg (the IPU). Here HostMpegCodec, an RCMP::CODEC over
-//     libmpeg2 0.5.1 (GPL-2+; fetched and pinned by tools/port/fetch_deps.sh, built by host_build.py): each frame is
+//     libmpeg2 0.5.1 (GPL-2+; fetched and pinned by tools/pc/fetch_deps.sh, built by host_build.py): each frame is
 //     converted to 32-bit texels (PSMCT32 bytes, alpha 0x80) as the IPU's colour conversion gives them;
 //   - SSX_VD_create: on the PS2 a driver that cuts the frame into 96 GS texture tiles 16 pixels wide. Here
 //     HostVideoDriver: one texture, re-uploaded when a new frame arrives, and one quad at the PS2 driver's place
@@ -484,7 +484,7 @@ extern "C" RCMP_CODEC* RCMP_createSonyCodec()
 #if HOST_MPEG2
     return new HostMpegCodec;
 #else
-    // built without libmpeg2 (tools/port/fetch_deps.sh): the null movie
+    // built without libmpeg2 (tools/pc/fetch_deps.sh): the null movie
     struct NullCodec : public RCMP::CODEC {
         virtual RCMP::DETECTED_USABILITY_ENUM Init(RCMP_DECODER* decoder, RCMP_CHUNK*)
         {

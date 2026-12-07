@@ -1,0 +1,758 @@
+#!/bin/bash
+# hub_check.sh: the online hub's gate on this PC's loopback (Windows host, from WSL), round H5B (notes/online/HUB.md
+# section 16.6). Each settings profile runs the player's path through the hub against tools/online/hub_stub.py: a
+# rendered client ("you": hidden, the D3D11 back end, the profile's settings.ini) goes Online by its pad, signs in on
+# the sign-in screen (Cross on "Sign in with Discord"; the stub approves the code), types its rider name (the PC
+# keyboard), then Quick Match with a hidden partner, a race, the results, Race Again and the second race's start (the
+# hub's test steps quick, again: the pages follow the events; the scripted ride does not finish every track, so the run
+# stops once the second race is under way). Round H5B's bug (pc/ui never drawn with fps
+# above the game's rate, the player's setting) passed every hidden test, which ran the default settings only: so each
+# run also checks that pc/ui was drawn, from the client's "[ui] cost" lines (a screen built for 10 frames or more but
+# presented 0 times is a failure). Round OL4: and that no client logged "[ui] text: NOT DRAWN" (pc/ui/uitext.cpp's
+# check of every string pc/ui has the game draw: a draw a back end shows, in its place, in every state).
+#
+#   tools/online/hub_check.sh --exe EXE --out DIR [--profile P]... [--port P] [--frames N] [--no-race]
+#                             [--save fixture|DIR] [--humans 2-6] [--track N | --showoff LOC] [--dev-track CODE:MOUNT]
+#                             [--env K=V]... [--you-env K=V]... [--race-wait S] [--lobby] [--rules SPEC] [--third]
+#                             [--end S]
+#
+# EXE: a host_build.py --target win32 ssx3_host.exe (its SDL3.dll: next to it, else play/SDL3.dll). DIR: the results,
+# outside the repos (logs; after a crash, minidumps: game memory; never commit them). P (repeatable; default: default
+# and pc, in turn): default (settings.ini empty: the defaults), pc (a tester's PC: 1920 x 1080 grown to 2560 x 1369 at
+# start as a maximized window, fps uncapped, MSAA 4, the render thread, the perf overlay, the texture pack when
+# %USERPROFILE%\Documents\PCSX2\textures\SLUS-20772 exists, ui_images = extend, PS5 prompts), or a settings.ini file (a
+# copy of a player's: the hub's keys come from the environment, as play\ssx3_hub.bat's). --frames N dumps the
+# client's window every N frames into DIR/PROFILE/frames (about 8 MB a picture at 1920 x 1080). The ports: P (default
+# 47900) and up, 10 per profile; the races' P - 400 and up. The disc: the path in tools/.harness/iso_path. Prints a
+# line per milestone and profile, and exits 1 when one is missed, pc/ui was not drawn, or a process crashed.
+# --no-race stops at the hub (about a minute a profile; no partner, no race).
+# Round N6: every run fails on a desync in a client's log ("DESYNC at tick"), a refused connect, or race tables
+# ("the race tables HASH": the boot's profiles and rules every online race starts from) that differ between the
+# clients and the races' servers. --save S starts the client "you" from a save folder instead of an empty one: S =
+# fixture makes one (tools/online/save_fixture.py: a career save whose records differ from the boot's, from the exe's
+# own profile 0, SSX3_NET_TABLES_DUMP: one boot of about 30 s more), else S is a folder (mc0/ and pc/, copied; never a
+# player's real %APPDATA%\SSX3: a copy). Round N6's desync rode only with a loaded save.
+# Round N7: --humans 6 runs play\ssx3_hub.bat 6's set-up instead of Quick Match: you create the lobby (the stub's
+# first lobby code, K7M2QA), five hidden partners (Partner1-5, the defaults) join it and ready, you start it with six;
+# the run stops after race 1's results. Every run checks each rider's points, boost meter and start handicap in every
+# log that has them (the clients' and the races' servers'): at the countdown every rider's points 0 and a meter of at
+# most 1 (round N7: humans 2-5 started with points and a meter read past the bragging-rights table), at the race's end
+# the same in every log; and the results' marks: the local human's row alone, every human's medal (you's log).
+# Round N8: --looks (with --humans 6) gives every human random gear (you outfit:11, Partner i outfit:7i), then checks
+# the race's looks: every machine (the six clients and the race's server) logs the same look for each slot ("look:
+# slot S (RIDER, profile P): ... (look L) ...; shown H of N"), each the one your lobby showed for that rider ("scene:
+# FE rider ... RIDER (profile P, look L, shown H of N"): the same bolts (L), the same outfit built (H). Round N9: the
+# looks are on by default (SSX3_NET_LOOKS=0 turns them off; SESSION.md 24); --looks-seed S (default 0) takes other
+# random gear (you outfit:11+100S, Partner i outfit:7i+100S); and at the barrier each rider wears its look whole on
+# every machine ("worn: rider R ...: N parts ...; shown H of M: whole", H the slot's look's shown, N = M <= 52); each
+# race's descriptor is kept in DIR (raceN_PORT.race.txt: its look lines replay offline with SSX3_RACE).
+# Round N10: --server-crash load|end|T makes race 1's server crash (SSX3_NET_SERVER_CRASH: at its barrier while the
+# clients load, at the race's end as the clients reach their results, or at race tick T; SESSION.md 25). The run then
+# checks that every client comes back to the hub (no exit: exit 0 at the end) with the popup "Race server crashed",
+# and that the stub's log names the crash and its report ("the server crashed (exit ...); crash report: ...").
+# Round N11: --track N races SSX 3 location N (0-4: the stub's --track; default its lobby's, Snow Jam);
+# --dev-track CODE:MOUNT races an imported track (every process: SSX3_DEV_TRACK=TRK_CODE through Snow Jam's event,
+# SSX3_DEV_TRACK_ROW=0/44/-1, SSX3_MOUNTS=MOUNT as a Windows path; e.g. MEGAPLE:builds/x/tracks/megaple/mount; a
+# CODE with an underscore is the engine name itself, round T7G: OG_SNOW:builds/x/tracks/og_snow/mount);
+# --env K=V (repeatable) adds to every process (the clients and the races' servers), e.g. SSX3_HEAP_GUARD=1;
+# --you-env K=V (repeatable, round UX2) adds to the client "you" only, after its own lines (SSX3_HUB_TEST,
+# SSX3_FRAME_RANGES for frame dumps of one client).
+# --race-wait S: a 6-human race's start to its end may take S seconds (default 600; Tricky's longer courses need more).
+# Round OL1b (HUB.md section 25): --lobby runs --humans 2 as a private lobby (you create it, the partner joins and
+# readies) instead of Quick Match; --rules SPEC (with --lobby or --humans 3-6) sets the lobby's rules as the host's
+# sheet does (SSX3_HUB_TEST rules:SPEC, e.g. loc=8/format=showoff/heats=2/score=total/contact=1; the keys loc,
+# format, heats, score, contact, start, session, finish). Every lobby run then checks that each member's race took
+# the lobby's rules: the client's "the descriptor's rules" line on every member equals the race's descriptor
+# (raceN.race.txt), and the descriptor carries the host's rules (the stub's last "rules:" line), the lines the race
+# server does not take yet (before round OL1a) named as held back. --third (with a 2-human --lobby): a third client
+# tries to join; with Showoff it must be kept out (the race has 2 humans). --end S: S seconds into race 1 the stub's
+# ctl says `end` (the host's End match): every client must come back to the lobby with "the host ended the match".
+# Round OF2 (MODES_ONLINE.md section 12): a Free Ride lobby (--rules loc=14..16/start=N/session=S/finish=0|1) is
+# checked by check_freeride: every member's race was a free ride that ended for all of them at one race tick (the
+# timer, or with --end the host's End match), each is back in the lobby with no failure popup, the race's server
+# ended it too, and the stub's results say "finished" (the timer) or "ended" (the host).
+# Round UX2 (HUB.md section 28): --humans N takes 2-6: 3-5 run --humans 6's lobby with N - 1 partners (a Jam needs 3
+# or more: --humans 3 --rules loc=6/format=jam; at most 5 game processes with 4). The riders' lines are checked per race
+# (each client's lines follow its "race hand-off: race N accepted", each server's are its race's): a Quick Match's Race
+# Again may differ from race 1 (a race fills AI), and a heat repeats its countdown. Each race's countdown line holds the
+# descriptor's riders (Showoff 2, a Jam its humans, a race 6); its results: a race marks the local human's row, a
+# trick event marks none, and a Showoff or a Jam has its outcome line and at most 2 or 3 medals. The stub's Race Again
+# keeps a trick event's event and format (with --showoff, every race a Showoff).
+# Round HL2 (HUB.md section 31): --next SPEC[;SPEC...] (with --lobby) plays a second match: after match 1 the host's
+# lobby shows the last match (its "view: the last match" line), switches to the lobby (open:lobby, as Select does),
+# sets each SPEC in turn as the rules sheet would (SSX3_HUB_TEST rules:SPEC; e.g.
+# "loc=0;loc=5/format=jam;loc=8/format=showoff;loc=14/session=300": Race, Slopestyle Jam, Big Air Showoff, Free Ride),
+# both ready and the host starts match 2. Every member must log each change live ("lobby CODE: the next match: ...")
+# and race 2 must take the last SPEC's rules on every client (check_rules, per race). --end S then ends match 2.
+# Round AH (HUB.md section 34): --alpha runs the stub as the alpha hub (--alpha: no test sign-in or auto-approval,
+# limits on; every rider calls from 127.0.0.1, so --rate 50/100 and --device-rate 60): an invite per rider from the
+# stub's ctl, and tools/online/fake_discord.py plays Discord and each rider's browser (each "http: sign-in code" a
+# client logs goes through the hub's /device page, the fake consent, the callback and the invite page). Checked: every
+# rider signed in through Discord. --bots N (any flow; Quick Match: the bot queues and votes Race Again): the last N
+# partners are HTTP-only riders
+# (tools/online/hub_bots.py: sign in, join, ready, hold the events; never in the race: the server's load limit starts
+# them on AUTO), so a lobby of six runs with two game processes (you and the race's server: this PC's limit).
+set -u
+. "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
+EXE= OUT= PORT=47900 EVERY=0 PROFILES=() NORACE=0 SAVE= HUMANS=2 LOOKS=0 LSEED=0 CRASH= TRACK= SHOWOFF= ENVS=() YENVS=()
+RACEWAIT=600 LOBBY=0 RULES= THIRD=0 ENDS= NEXT= ALPHA=0 BOTS=0
+while [ $# -gt 0 ]; do
+    case $1 in
+        --exe) EXE=$2; shift 2;;
+        --out) OUT=$2; shift 2;;
+        --profile) PROFILES+=("$2"); shift 2;;
+        --port) PORT=$2; shift 2;;
+        --frames) EVERY=$2; shift 2;;
+        --no-race) NORACE=1; shift;;
+        --save) SAVE=$2; shift 2;;
+        --humans) HUMANS=$2; shift 2;;
+        --looks) LOOKS=1; shift;;
+        --looks-seed) LSEED=$2; shift 2;;
+        --server-crash) CRASH=$2; shift 2;;
+        --track) TRACK=$2; shift 2;;
+        --showoff) SHOWOFF=$2; shift 2;;
+        --dev-track) e=${2%%:*}; [ "${e#*_}" = "$e" ] && e=TRK_$e      # round T7G: an engine name as it is (OG_SNOW)
+                     ENVS+=("SSX3_DEV_TRACK=$e" "SSX3_DEV_TRACK_ROW=0/44/-1"
+                     "SSX3_MOUNTS=$(wslpath -w "${2#*:}")"); shift 2;;
+        --env) ENVS+=("$2"); shift 2;;
+        --you-env) YENVS+=("$2"); shift 2;;
+        --race-wait) RACEWAIT=$2; shift 2;;
+        --lobby) LOBBY=1; shift;;
+        --rules) RULES=$2; shift 2;;
+        --third) THIRD=1; shift;;
+        --end) ENDS=$2; shift 2;;
+        --next) NEXT=$2; shift 2;;
+        --alpha) ALPHA=1; shift;;
+        --bots) BOTS=$2; shift 2;;
+        *) echo "usage: $0 --exe EXE --out DIR [--profile default|pc|FILE]... [--port P] [--frames N] [--no-race]" \
+                "[--save fixture|DIR] [--humans 2|6 [--looks [--looks-seed S]]] [--server-crash load|end|T]" \
+                "[--track N | --showoff LOC] [--dev-track CODE:MOUNT] [--env K=V]... [--race-wait S]" >&2
+           exit 2;;
+    esac
+done
+[ -f "$EXE" ] && [ -n "$OUT" ] || { echo "$0: --exe and --out are required" >&2; exit 2; }
+[ ${#PROFILES[@]} -gt 0 ] || PROFILES=(default pc)
+for p in "${PROFILES[@]}"; do
+    case $p in default|pc) ;; *) [ -f "$p" ] || { echo "$0: --profile $p: no such file" >&2; exit 2; };; esac
+done
+case $HUMANS in [2-6]) ;; *) echo "$0: --humans 2-6" >&2; exit 2;; esac
+case $BOTS in [0-5]) ;; *) echo "$0: --bots 0-5" >&2; exit 2;; esac
+[ "$BOTS" -lt "$HUMANS" ] || { echo "$0: --bots N needs N < humans" >&2; exit 2; }
+[ $LOOKS = 0 ] || [ "$HUMANS" = 6 ] || { echo "$0: --looks needs --humans 6" >&2; exit 2; }
+[ -z "$RULES" ] || [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ] \
+    || { echo "$0: --rules needs --lobby or --humans 3-6" >&2; exit 2; }
+[ -z "$NEXT" ] || { [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ] && [ $THIRD = 0 ]; } \
+    || { echo "$0: --next needs --lobby (2 humans, no --third)" >&2; exit 2; }
+[ $THIRD = 0 ] || { [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ]; } \
+    || { echo "$0: --third needs --lobby (2 humans)" >&2; exit 2; }
+case $TRACK in ''|[0-4]) ;; *) echo "$0: --track 0-4 (an SSX 3 race location)" >&2; exit 2;; esac
+case $SHOWOFF in ''|[5-9]|1[0-3]) ;; *) echo "$0: --showoff 5-13 (a trick event's location)" >&2; exit 2;; esac
+case $CRASH in ''|load|end|[0-9]*) ;; *) echo "$0: --server-crash load, end or a race tick" >&2; exit 2;; esac
+[ -z "$SAVE" ] || [ "$SAVE" = fixture ] || [ -d "$SAVE/mc0" ] || { echo "$0: --save $SAVE: no mc0 folder" >&2; exit 2; }
+ISO=$(wslpath -w "$(iso_path)")
+DLL=$(dirname "$EXE")/SDL3.dll; [ -f "$DLL" ] || DLL=$PLAY/SDL3.dll
+for ((k = 0; k < 6; k++)); do       # (WSL's interop can time out: tried again)
+    WTEMP=$(cd /mnt/c && cmd.exe /d /c echo %TEMP% 2> /dev/null | tr -d '\r'); [ -n "$WTEMP" ] && break; sleep 5
+done
+[ -n "$WTEMP" ] || { echo "$0: no Windows interop" >&2; exit 3; }
+mkdir -p "$OUT"
+FAIL=0
+
+# a tester's PC (the profile pc): the settings of the player who found round H5B's bug, but their texture folder's
+pc_profile() {
+    printf '%s\r\n' '[display]' 'window_width = 1920' 'window_height = 1080' 'render_scale = 0' 'aspect = auto' \
+        'widescreen = 1' 'vsync = 0' 'perf_overlay = 1' 'window_mode = windowed' '[quality]' 'msaa = 4' \
+        'antialiasing = msaa4' 'anisotropy = 4' 'shadow_scale = 3' '[textures]' 'texture_pack = 1' \
+        'texture_pack_preload = 1' 'fps = uncapped' 'ui_images = extend' 'movies = 0' '[pad]' 'pad_cross = a' \
+        '[input]' 'button_prompts = ps5' '[pace]' 'render_thread = 1'
+}
+
+# extra_env: --env / --dev-track's settings as env.bat lines (round N11)
+extra_env() {
+    local kv
+    for kv in "${ENVS[@]}"; do printf 'set "%s"\r\n' "$kv"; done
+}
+
+# run_profile NAME PORT: one profile's run; its lines on stdout, FAIL=1 on a failure
+run_profile() {
+    local prof=$1 port=$2 name tag ldir wdir r nm w i n
+    name=$(basename "$prof" .ini)
+    tag=$(sha1sum "$EXE" | cut -c1-8)-$port
+    ldir=$(wslpath -u "$WTEMP")/ssx3_hubcheck/$tag; wdir="$WTEMP\\ssx3_hubcheck\\$tag"
+    r=$OUT/$name; rm -rf "$ldir" "$r"; mkdir -p "$ldir/runs" "$ldir/you" "$ldir/partner" "$r"
+    local partners="partner" hubtest="quick,again" code=""
+    if [ "$HUMANS" -ge 3 ]; then       # round N7: play\ssx3_hub.bat 6's lobby, its code the stub's first (UX2: 3-6)
+        partners=$(seq -f 'partner%g' 1 $((HUMANS - 1)) | paste -sd ' ')
+        hubtest="create,ready,start:$HUMANS" code="--code K7M2QA"
+    fi
+    if [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ]; then     # round OL1b: a private lobby of two (and --third's try)
+        partners="partner1" hubtest="create,ready,start:2" code="--code K7M2QA"
+        [ $THIRD = 1 ] && partners="partner1 partner2"
+    fi
+    local bots=""                       # round AH: --bots N: the last N partners are HTTP-only (hub_bots.py)
+    if [ "$BOTS" -gt 0 ]; then
+        bots=$(echo $partners | tr ' ' '\n' | tail -n "$BOTS" | paste -sd ,)
+        partners=$(echo $partners | tr ' ' '\n' | head -n $((HUMANS - 1 - BOTS)) | paste -sd ' ')
+    fi
+    [ -n "$RULES" ] && hubtest="${hubtest/create,/create,rules:$RULES,}"    # round OL1b: the host's rules first
+    local again=""                      # round HL2: --next's match 2 (the host's steps after match 1)
+    [ -n "$NEXT" ] && again=",raced:1,ready" \
+        && hubtest="$hubtest,raced:1,sleep:4,open:lobby,sleep:2,rules:${NEXT//;/,sleep:2,rules:},ready,start:2"
+    if [ $LOOKS = 1 ]; then             # round N8: --looks, the lobby's random gear (in the race: N9's default)
+        hubtest="outfit:$((11 + 100 * LSEED)),$hubtest"
+    fi
+    cp "$EXE" "$ldir/ssx3_host.exe"; cp "$DLL" "$ldir/SDL3.dll"; cp "$FORK/tools/online/hub_stub.py" "$ldir/"
+    cp "$FORK/tools/online/fake_discord.py" "$FORK/tools/online/hub_bots.py" "$ldir/"      # round AH
+    printf '%s\r\n' "$ISO" > "$ldir/iso_path.txt"
+    {   # races: forward with a jump every 5 s (slot s 7 ticks behind slot 0)
+        for s in 0 1 2 3 4 5; do sh=$((s * 7)); printf '%d %d 22=1\n' $sh $s
+            for ((t = 270 + sh; t <= 20100; t += 300)); do printf '%d %d 10=1\n%d %d 10=0\n' $t $s $((t + 30)) $s; done
+        done | sort -s -n -k1,1; } > "$ldir/ride.txt"
+    case $prof in
+        default) : > "$ldir/you/settings.ini";;
+        pc) pc_profile > "$ldir/you/settings.ini";;
+        *) cp "$prof" "$ldir/you/settings.ini";;
+    esac
+    : > "$ldir/partner/settings.ini"; : > "$ldir/stub.ctl"
+    sed 's/$/\r/' > "$ldir/client.bat" <<'EOB'
+@echo off
+rem client.bat ROLE: one client of tools/online/hub_check.sh (its environment in ROLE\env.bat)
+setlocal
+set "HERE=%~dp0"
+set /p SSX3_ISO=<"%HERE%iso_path.txt"
+set "SSX3_HIDDEN=1"
+set "SSX3_AUDIO=null"
+set "SSX3_GFX=null"
+set "SSX3_MOVIES=0"
+set "SSX3_INTRO_MOVIES=0"
+set "SSX3_RACE_RESULTS=10"
+set "SSX3_NET_PAD=%HERE%ride.txt"
+set "SSX3_CTL=%HERE%%~1\ctl"
+set "SSX3_SAVE_DIR=%HERE%%~1"
+set "SSX3_SETTINGS=%HERE%%~1\settings.ini"
+set "SSX3_CRASH_DIR=%HERE%%~1"
+set "SSX3_ONLINE=1"
+set "SSX3_ONLINE_HUB=http"
+call "%HERE%%~1\env.bat"
+"%HERE%ssx3_host.exe" 2> "%HERE%%~1\client.log"
+>"%HERE%%~1\exit.txt" echo %errorlevel%
+EOB
+    {   # you: Online, Sign in with Discord (Cross), the name typed; then the test steps (they wait for the sign-in)
+        printf 'set "SSX3_ONLINE_SERVICE=127.0.0.1:%d"\r\n' $port
+        printf 'set "SSX3_GFX=d3d11"\r\nset "SSX3_HUB_TEST=%s"\r\n' "$hubtest"
+        printf 'set "SSX3_PAD_SCRIPT=900-+6:start,+300-+6:up,+60-+6:cross,+300-+6:cross"\r\n'
+        printf 'set "SSX3_TEXT_SCRIPT=2400:t=hcyou;2700:Return"\r\n'
+        [ "$prof" = pc ] && printf 'set "SSX3_WINDOW_RESIZE=600:2560x1369"\r\n'
+        [ "$EVERY" -gt 0 ] && printf 'set "SSX3_FRAME_DIR=%%HERE%%you\\frames"\r\nset "SSX3_FRAME_WINDOW=1"\r\n' \
+            && printf 'set "SSX3_FRAME_EVERY=%d"\r\n' "$EVERY"
+        extra_env
+        for kv in "${YENVS[@]}"; do printf 'set "%s"\r\n' "$kv"; done      # round UX2: --you-env
+    } > "$ldir/you/env.bat"
+    [ "$EVERY" -gt 0 ] && mkdir -p "$ldir/you/frames"
+    {   # the partner: hidden, the defaults; signs in by the test steps, queues about when you do
+        printf 'set "SSX3_ONLINE_SERVICE=127.0.0.1:%d"\r\n' $port
+        printf 'set "SSX3_HUB_TEST=signin,name:hcpartner,sleep:20,quick,again"\r\n'
+        printf 'set "SSX3_PAD_SCRIPT=900-+6:start,+300-+6:up,+60-+6:cross"\r\n'
+        extra_env
+    } > "$ldir/partner/env.bat"
+    for ((i = 1; i <= 5; i++)); do      # round N7: --humans 6's lobby partners (join once you created it, ready)
+        mkdir -p "$ldir/partner$i"; : > "$ldir/partner$i/settings.ini"
+        {   printf 'set "SSX3_ONLINE_SERVICE=127.0.0.1:%d"\r\n' $port
+            printf 'set "SSX3_HUB_TEST=signin,name:Partner%d,%ssleep:%d,join:K7M2QA,ready%s"\r\n' $i \
+                "$([ $LOOKS = 1 ] && echo "outfit:$((7 * i + 100 * LSEED)),")" $((25 + (THIRD && i == 2) * 15)) "$again"
+            printf 'set "SSX3_PAD_SCRIPT=900-+6:start,+300-+6:up,+60-+6:cross"\r\n'
+            extra_env
+        } > "$ldir/partner$i/env.bat"
+    done
+    if [ "$SAVE" = fixture ]; then     # round N6: one boot writes the exe's profile 0; save_fixture.py makes the save
+        mkdir -p "$ldir/fixture"; : > "$ldir/fixture/settings.ini"
+        printf 'set "SSX3_NET_TABLES_DUMP=%s\\fixture\\tables.bin"\r\nset "SSX3_ONLINE="\r\n' "$wdir" \
+            > "$ldir/fixture/env.bat"
+        (cd /mnt/c && cmd.exe /d /c "$wdir\\client.bat" fixture < /dev/null > /dev/null 2>&1 &)
+        for ((w = 0; w < 120; w++)); do
+            grep -aq 'profile 0 written to' "$ldir/fixture/client.log" 2> /dev/null && break
+            [ -f "$ldir/fixture/exit.txt" ] && break; sleep 1
+        done
+        echo exit > "$ldir/fixture/ctl"
+        for ((w = 0; w < 30; w++)); do [ -f "$ldir/fixture/exit.txt" ] && break; sleep 1; done
+        if python3 "$FORK/tools/online/save_fixture.py" --tables "$ldir/fixture/tables.bin" --out "$ldir/you" \
+                > "$r/fixture.txt" 2>&1; then
+            echo "[$name] ok: the fixture save ($(tail -1 "$r/fixture.txt" | sed 's/.*bytes, //'))"
+        else
+            echo "[$name] FAIL: no fixture save ($(tail -1 "$r/fixture.txt"))"; FAIL=1
+        fi
+    elif [ -n "$SAVE" ]; then           # a copy of the folder's card and pc/ files (not a stale race's resume token)
+        cp -r "$SAVE/mc0" "$ldir/you/"; [ -d "$SAVE/pc" ] && cp -r "$SAVE/pc" "$ldir/you/"
+        rm -f "$ldir/you/pc/online_session.bin"
+    fi
+    local auth="--auto-approve 2" pre=""
+    if [ $ALPHA = 1 ]; then             # round AH: the alpha hub, Discord played by fake_discord.py (port P + 5)
+        auth="--alpha --http 127.0.0.1:$port --race-addr 127.0.0.1 --race-ports $((port - 400))-$((port - 397))"
+        auth="$auth --state $wdir\\hub_state.json --builds * --data * --discord-base http://127.0.0.1:$((port + 5))"
+        auth="$auth --device-rate 60 --rate 50/100 --crash-dir $wdir\\crash"
+        # (no quotes: WSL escapes inner quotes as \" for cmd.exe; "set X=Y&&" keeps the value exact)
+        pre="set DISCORD_CLIENT_ID=100000000000000001&& set DISCORD_CLIENT_SECRET=fake-test-secret&& "
+        pre="${pre}set DISCORD_REDIRECT_URI=http://127.0.0.1:$port/auth/discord/callback&& "
+        (cd /mnt/c && cmd.exe /d /c "py -3 $wdir\\fake_discord.py --port $((port + 5)) --hub http://127.0.0.1:$port \
+            --redirect http://127.0.0.1:$port/auth/discord/callback --watch $wdir --invites $wdir\\invites.txt \
+            > $wdir\\fake.log 2>&1" < /dev/null > /dev/null 2>&1 &)
+    fi
+    (cd /mnt/c && cmd.exe /d /c "${pre}py -3 $wdir\\hub_stub.py --exe $wdir\\ssx3_host.exe --port $port --ai-fill 40 \
+        --vote 15 --device-interval 1 --ctl $wdir\\stub.ctl --runs $wdir\\runs \
+        --race-ports $((port - 400)) $code ${CRASH:+--server-env SSX3_NET_SERVER_CRASH=$CRASH} \
+        ${TRACK:+--track $TRACK} ${SHOWOFF:+--showoff $SHOWOFF} ${ENVS[*]/#/--server-env } $auth \
+        > $wdir\\stub.log 2>&1" < /dev/null > /dev/null 2>&1 &)
+    sleep 3
+    local riders="you $partners ${bots//,/ }"
+    if [ $ALPHA = 1 ]; then             # round AH: an invite per rider from the stub's ctl (codes in stub.ctl.out)
+        for nm in $riders; do printf 'invite %s\r\n' "$nm"; done > "$ldir/stub.ctl"
+        for ((w = 0; w < 30; w++)); do
+            [ "$(cat "$ldir/stub.ctl.out" 2> /dev/null | grep -ac '^invite ')" -ge "$(echo $riders | wc -w)" ] && break
+            sleep 1
+        done
+        grep -a '^invite ' "$ldir/stub.ctl.out" | sed 's/^invite \([^ ]*\) (\([^)]*\)).*/\2 \1/' > "$ldir/invites.txt"
+        echo "[$(basename "$prof" .ini)] alpha: $(wc -l < "$ldir/invites.txt") invites made"
+    fi
+    if [ -n "$bots" ]; then             # round AH: the HTTP-only riders join K7M2QA once you created it
+        (cd /mnt/c && cmd.exe /d /c "py -3 $wdir\\hub_bots.py --hub http://127.0.0.1:$port --roles $bots \
+            --join K7M2QA $([ $ALPHA = 1 ] && echo "--alpha --invites $wdir\\invites.txt") --delay 25 \
+            $([ "$HUMANS" = 2 ] && [ $LOBBY = 0 ] && echo --queue) \
+            --stop $wdir\\bots.stop > $wdir\\bots.log 2>&1" < /dev/null > /dev/null 2>&1 &)
+    fi
+    local roles="you $partners"; [ $NORACE = 1 ] && roles=you
+    for nm in $roles; do
+        for ((i = 0; i < 3; i++)); do
+            (cd /mnt/c && cmd.exe /d /c "$wdir\\client.bat" $nm < /dev/null > /dev/null 2>&1 &)
+            for ((w = 0; w < 25; w++)); do sleep 1; [ -f "$ldir/$nm/client.log" ] && break; done
+            [ -f "$ldir/$nm/client.log" ] && break
+        done
+        sleep 2
+    done
+    # the milestones, in order: PATTERN|COUNT|SECONDS|WHAT (COUNT: that many lines in the client's log)
+    local steps=("ui: sign-in opens|1|90|Online: the sign-in screen" "ui: sign-in with|1|30|the sign-in screen's button"
+                 "ui: signed in as|1|60|signed in, the name typed" "the hub opens|1|20|the hub"
+                 "race hand-off: race [0-9]* accepted|1|180|Quick Match: race 1" "back from race|1|420|race 1 over"
+                 "vote: open|1|60|the results' Race Again vote" "race hand-off: race [0-9]* accepted|2|120|race 2"
+                 "game state 3 -> 4|2|180|race 2 under way")
+    [ $NORACE = 1 ] && steps=("${steps[@]:0:4}")
+    [ "$HUMANS" -ge 3 ] && steps=("${steps[@]:0:4}" "ui: lobby: match found|1|240|the lobby: $HUMANS riders, started"
+        "race hand-off: race [0-9]* accepted|1|120|the lobby's race 1" "back from race|1|$RACEWAIT|race 1 over")
+    [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ] && steps=("${steps[@]:0:4}"
+        "ui: lobby: match found|1|240|the lobby: two riders, started"
+        "race hand-off: race [0-9]* accepted|1|120|the lobby's race 1" "back from race|1|$RACEWAIT|race 1 over")
+    local nraces=1
+    [ -n "$NEXT" ] && nraces=2 && steps+=("ui: lobby: view: the last match|1|60|match 1's results: the Last match view"
+        "ui: lobby: view: the lobby|1|60|the lobby view again (open:lobby)"
+        "SSX3_HUB_TEST: start:2|1|240|the host's rules set ($(echo "$NEXT" | tr ';' ' ')), match 2 started"
+        "race hand-off: race [0-9]* accepted|2|180|match 2 on its new rules")
+    [ -n "$NEXT" ] && [ -n "$ENDS" ] && steps+=("back from race|2|$RACEWAIT|match 2 over (the host's end)")
+    if [ -n "$ENDS" ]; then             # round OL1b: the host's End match S seconds into race 1 (HL2: --next's 2)
+        ( for ((w = 0; w < 900; w++)); do
+              [ "$(grep -ac 'race hand-off: race [0-9]* accepted' "$ldir/you/client.log" 2> /dev/null)" -ge $nraces ] \
+                  && break; sleep 1
+          done; sleep "$ENDS"; printf 'end\r\n' > "$ldir/stub.ctl" ) &
+    fi
+    [ -n "$CRASH" ] && steps=("${steps[@]:0:$([ "$HUMANS" -ge 3 ] && echo 6 || echo 5)}"
+        "back from race|1|600|back in the hub after race 1's server crashed ($CRASH)"
+        "ui: dialog: Race server crashed|1|60|the popup: the race server crashed")
+    local pat count lim what
+    for st in "${steps[@]}"; do
+        IFS='|' read -r pat count lim what <<< "$st"
+        for ((w = 0; w < lim; w++)); do
+            [ "$(grep -ac -- "$pat" "$ldir/you/client.log" 2> /dev/null)" -ge "$count" ] && break
+            [ -f "$ldir/you/exit.txt" ] && break; sleep 1
+        done
+        if [ "$(grep -ac -- "$pat" "$ldir/you/client.log" 2> /dev/null)" -ge "$count" ]; then
+            echo "[$name] ok: $what"
+        else
+            echo "[$name] FAIL: $what (no \"$pat\" line $count in $lim s)"; FAIL=1; break
+        fi
+    done
+    sleep 5
+    for nm in $roles; do [ -f "$ldir/$nm/exit.txt" ] || echo exit > "$ldir/$nm/ctl"; done
+    for ((w = 0; w < 30; w++)); do
+        n=0; for nm in $roles; do [ -f "$ldir/$nm/exit.txt" ] || n=1; done
+        [ $n = 0 ] && break; sleep 1
+    done
+    : > "$ldir/bots.stop"; : > "$ldir/fake_discord.stop"       # round AH
+    printf 'exit\r\n' > "$ldir/stub.ctl"; sleep 5
+    for d in "$ldir"/runs/race*/; do [ -d "$d" ] && echo exit > "$d/server.ctl"; done 2> /dev/null
+    sleep 3
+    cp "$ldir/stub.log" "$r/"
+    cp "$ldir/fake.log" "$ldir/bots.log" "$r/" 2> /dev/null      # round AH
+    if [ $ALPHA = 1 ]; then             # round AH: every rider signed in through Discord (the fake) and an invite
+        n=$(grep -ac 'approved for .* (Discord)' "$r/stub.log")
+        if [ "$n" -ge "$(echo $riders | wc -w)" ]; then
+            echo "[$name] ok: alpha: $n Discord sign-ins through the hub's pages and the fake provider (invites)"
+        else
+            echo "[$name] FAIL: alpha: $n of $(echo $riders | wc -w) riders signed in through Discord"; FAIL=1
+        fi
+    fi
+    if [ -n "$bots" ]; then             # round AH: each bot had race 1's results
+        n=$(grep -ac 'event race.results' "$r/bots.log" 2> /dev/null)
+        if [ "$n" -ge "$BOTS" ]; then
+            echo "[$name] ok: $BOTS HTTP-only riders joined, raced (AUTO) and had the results"
+        else
+            echo "[$name] FAIL: $n of $BOTS HTTP-only riders had the results"; FAIL=1
+        fi
+    fi
+    for nm in $roles; do
+        cp "$ldir/$nm/client.log" "$r/$nm.log" 2> /dev/null
+        for f in "$ldir"/$nm/*.dmp "$ldir"/$nm/*.crash*.txt; do [ -f "$f" ] && cp "$f" "$r/$nm.${f##*/}"; done
+        printf '[%s] %s: exit %s\n' "$name" $nm "$(tr -d '\r\n ' < "$ldir/$nm/exit.txt" 2> /dev/null || echo none)"
+        [ "$(tr -d '\r\n ' < "$ldir/$nm/exit.txt" 2> /dev/null)" = 0 ] || FAIL=1
+    done
+    for d in "$ldir"/runs/race*/; do [ -f "$d/server.log" ] && cp "$d/server.log" "$r/$(basename "$d").server.log"; done
+    for d in "$ldir"/runs/race*/; do                # round N9: each race's descriptor (its looks: an offline repro)
+        [ -f "$d/race.txt" ] && cp "$d/race.txt" "$r/$(basename "$d").race.txt"
+    done
+    [ "$EVERY" -gt 0 ] && mkdir -p "$r/frames" && mv "$ldir"/you/frames/window_*.png "$r/frames/" 2> /dev/null
+    ls "$r"/*.dmp > /dev/null 2>&1 && { echo "[$name] FAIL: a crash (minidump in $r)"; FAIL=1; }
+    ls "$r"/*.crash*.txt > /dev/null 2>&1 && ! ls "$r"/*.dmp > /dev/null 2>&1 \
+        && echo "[$name] note: a crash report without a minidump (an exception at exit?): $(ls "$r"/*.crash*.txt)"
+    # pc/ui drawn: every screen built for 10 frames or more was presented
+    local bad
+    bad=$(grep -a '^\[ui\] cost (' "$r/you.log" | awk '{ f = 0; p = -1
+        for (i = 1; i <= NF; i++) { if ($(i + 1) == "frames,") f = $i; if ($(i + 1) == "presents,") p = $i }
+        if (f >= 10 && p == 0) print }')
+    if [ -n "$bad" ]; then
+        echo "[$name] FAIL: pc/ui built but never drawn:"; echo "$bad" | cut -c1-160 | sed 's/^/    /'; FAIL=1
+    else
+        echo "[$name] ok: pc/ui drawn ($(grep -a '^\[ui\] cost (' "$r/you.log" | grep -o 'over [0-9]* presents' \
+            | awk '{ s += $2 } END { print s + 0 }') presents over $(grep -ac '^\[ui\] cost (' "$r/you.log") screens)"
+    fi
+    # round OL4: pc/ui's text drawn by the game where a back end shows it, in every state (every client's log:
+    # pc/ui/uitext.cpp's check logs "[ui] text: NOT DRAWN" once a kind; the loading screen drew none before OL4)
+    local nd
+    nd=$(grep -a -h '^\[ui\] text: NOT DRAWN' "$r"/*.log 2> /dev/null | sort -u)
+    if [ -n "$nd" ]; then
+        echo "[$name] FAIL: pc/ui text not drawn:"; echo "$nd" | cut -c1-160 | sed 's/^/    /'; FAIL=1
+    else
+        echo "[$name] ok: pc/ui text drawn (no NOT DRAWN line in any log)"
+    fi
+    # round N6: no desync, no refused connect, and the same race tables on every machine
+    local d tabs
+    for nm in $roles; do
+        d=$(grep -ac 'DESYNC at tick' "$r/$nm.log" 2> /dev/null)
+        [ "${d:-0}" -gt 0 ] && FAIL=1 \
+            && echo "[$name] FAIL: $nm: $d desyncs ($(grep -am1 'DESYNC at' "$r/$nm.log" | cut -c1-90))"
+        # (not the session's counters: "refused: bad token N")
+        grep -a 'refused: ' "$r/$nm.log" | grep -aqv 'refused: bad token' && FAIL=1 \
+            && echo "[$name] FAIL: $nm: $(grep -a 'refused: ' "$r/$nm.log" | grep -av 'refused: bad' | head -1 \
+                | cut -c1-120)"
+    done
+    # round N7: the riders' points, boost meters and start handicaps at the countdown and the race's end, every log;
+    # round UX2: per race, with the format's expectations (check_races)
+    check_races "$name" "$r" "$roles"
+    tabs=$(grep -aho 'the race tables [0-9a-f]*' "$r"/*.log 2> /dev/null | awk '{ print $4 }' | sort -u | paste -sd ' ')
+    if [ "$(echo $tabs | wc -w)" = 1 ]; then
+        echo "[$name] ok: the race tables $tabs on every machine ($(ls "$r"/*.log | wc -l) logs)"
+    else
+        echo "[$name] FAIL: the race tables differ between the machines (${tabs:-none logged})"; FAIL=1
+    fi
+    [ $LOOKS = 1 ] && check_looks "$name" "$r"
+    [ -n "$CRASH" ] && check_crash "$name" "$r" "$roles"
+    { [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ]; } && check_rules "$name" "$r" "$roles"
+    [ -n "$ENDS" ] && check_end "$name" "$r" "$roles"
+    grep -aqs '^freeride 1' "$r"/race*.race.txt && check_freeride "$name" "$r" "$roles"
+    rm -rf "$ldir"
+}
+
+# check_races NAME DIR ROLES (round N7, per race since round UX2): in every log that has race N (each client's lines
+# after its "race hand-off: race N accepted", race N's server's), the countdown's line is one line (a heat repeats
+# it), every rider's points 0 and boost meter <= 1, as many riders as the descriptor's (Showoff 2, a Jam its humans,
+# a race 6); the race's end line one line too. The results you saw for race N: a race marks the local human's row; a
+# trick event marks none; a Showoff or a Jam names its outcome, with at most 2 (Showoff) or 3 (Jam) medals.
+check_races() {
+    local name=$1 r=$2 out
+    out=$(python3 - "$r" "$3" <<'PY'
+import glob, os, re, sys
+r, roles = sys.argv[1], sys.argv[2].split()
+desc = {}
+for f in glob.glob(os.path.join(r, "race*.race.txt")):
+    d = {}
+    for line in open(f, errors="replace").read().splitlines():
+        k, _, v = line.strip().partition(" ")
+        if k and k not in ("slot", "look", "name"):
+            d.setdefault(k, v)
+    desc[int(re.match(r"race(\d+)_", os.path.basename(f)).group(1))] = d
+KEYS = (("countdown", "points / boost / start handicap (the countdown): "),
+        ("end", "points / boost / start handicap (the race's end): "))
+lines, results = {}, {}
+for f in sorted(glob.glob(os.path.join(r, "*.log"))):
+    b = os.path.basename(f)
+    m = re.match(r"race(\d+)_\d+\.server\.log$", b)
+    if not m and b[:-4] not in roles:
+        continue
+    race = int(m.group(1)) if m else None
+    for text in open(f, errors="replace").read().splitlines():
+        h = re.search(r"race hand-off: race (\d+) accepted", text)
+        if h and not m:
+            race = int(h.group(1))
+        if race is None:
+            continue
+        for kind, key in KEYS:
+            i = text.find(key)
+            if i >= 0:
+                lines.setdefault((race, kind), {}).setdefault(b, set()).add(text[i + len(key):].strip())
+        if b == "you.log" and "results: " in text:
+            results.setdefault(race, []).append(text)
+def what(d):
+    mode, fmt = d.get("mode", "?"), d.get("format", "")
+    ev = {"0": "race", "1": "Slopestyle", "2": "Big Air", "3": "Super Pipe"}.get(mode, "event " + mode)
+    return ev + (" " + fmt.capitalize() if fmt else "") + ", " + d.get("riders", "?") + " riders"
+bad, ok = [], []
+for race in sorted(set(k[0] for k in lines) | set(results)):
+    d = desc.get(race, {})
+    if d.get("freeride") == "1":        # a Free Ride session: check_freeride's (round OF2)
+        ok.append(f"race {race}: a free ride (check_freeride checks it)")
+        continue
+    trick = d.get("mode") in ("1", "2", "3")
+    fmt = d.get("format", "")
+    said = []
+    got = lines.get((race, "countdown"), {})
+    seen = set().union(*got.values()) if got else set()
+    if len(seen) > 1 or any(len(s) > 1 for s in got.values()):
+        bad.append(f"race {race}: the countdown's lines differ: " + " | ".join(sorted(seen))[:200])
+    elif seen:
+        riders = [x.split() for x in next(iter(seen)).split(";") if x.strip()]
+        if any(x[1] != "0" or float(x[3]) > 1.0 for x in riders):
+            bad.append(f"race {race}: points or boost at the countdown: {next(iter(seen))[:160]}")
+        elif d.get("riders") and len(riders) != int(d["riders"]):
+            bad.append(f"race {race}: {len(riders)} riders at the countdown, the descriptor's {d['riders']}")
+        else:
+            said.append(f"the countdown's points 0 and boost <= 1 for its {len(riders)} riders in {len(got)} logs")
+    end = lines.get((race, "end"), {})
+    seen = set().union(*end.values()) if end else set()
+    if len(seen) > 1:
+        bad.append(f"race {race}: the race's end lines differ between the logs")
+    elif seen:
+        said.append(f"the race's end the same in {len(end)} logs")
+    res = results.get(race, [])
+    medals = [x for x in res if "results: medals" in x or "results: no medals" in x]
+    if medals:
+        line = medals[-1].split("results: ", 1)[1]
+        n = len(re.findall(r"\b(?:gold|silver|bronze)\b", line.split(";")[0]))
+        marked = any("results: the local human's row marked" in x for x in res)
+        if not trick and not marked:
+            bad.append(f"race {race}: the results marked no local row")
+        elif trick and marked:
+            bad.append(f"race {race}: a trick event's results marked a local row")
+        elif fmt in ("showoff", "jam") and ("outcome line" not in line or n > (2 if fmt == "showoff" else 3)):
+            bad.append(f"race {race}: a {fmt.capitalize()}'s results: {line[:120]}")
+        else:
+            said.append(f"results: {line[:100]}" + ("; no local row (a trick event's results mark none)" if trick
+                                                    else "; the local row marked"))
+    if said:
+        ok.append(f"race {race} ({what(d)}): " + "; ".join(said))
+if not lines:
+    print("note: no riders' points logged (a build before N7, or no race)")
+for x in ok:
+    print("ok: " + x)
+for x in bad:
+    print("FAIL: " + x)
+PY
+)
+    [ -n "$out" ] && echo "$out" | sed "s/^/[$name] /"
+    echo "$out" | grep -q '^FAIL' && FAIL=1
+    return 0
+}
+
+# check_crash NAME DIR ROLES (round N10): every client came back to the hub and showed the crash's popup (none exited:
+# run_profile's exit 0), and the stub's log names the crash and its report (left in the race's folder: game memory)
+check_crash() {
+    local name=$1 r=$2 nm n=0 line
+    for nm in $3; do
+        if grep -aq 'ui: dialog: Race server crashed' "$r/$nm.log" 2> /dev/null; then
+            n=$((n + 1))
+        else
+            echo "[$name] FAIL: $nm: no crash popup ($(grep -a 'race hand-off: race [0-9]*:\|ui: dialog:' "$r/$nm.log" \
+                2> /dev/null | tail -1 | cut -c1-110))"; FAIL=1
+        fi
+    done
+    echo "[$name] ok: $n clients showed \"Race server crashed\" in the hub"
+    line=$(grep -a 'the server crashed (exit' "$r/stub.log" | head -1)
+    if [ -n "$line" ] && echo "$line" | grep -q 'crash report: '; then
+        echo "[$name] ok: the stub: $(echo "$line" | sed 's/.*\(race [0-9]*: the server crashed\)/\1/' | cut -c1-140)"
+    else
+        echo "[$name] FAIL: the stub's log names no crash"; FAIL=1
+    fi
+}
+
+# check_rules NAME DIR ROLES (round OL1b): every member's race took the lobby's rules
+check_rules() {
+    local name=$1 r=$2 out
+    out=$(python3 - "$r" "$3" "$THIRD" <<'PY'
+import glob, os, re, sys
+r, roles, third = sys.argv[1], sys.argv[2].split(), sys.argv[3] == "1"
+bad, notes = [], []
+# round HL2: every race of the run (--next's match 2 too): race k against the lobby's rules before its k-th start
+races = sorted(glob.glob(os.path.join(r, "race*.race.txt")),
+               key=lambda f: int(re.match(r"race(\d+)", os.path.basename(f)).group(1)))
+if not races:
+    print("FAIL: no race descriptor kept")
+    sys.exit()
+stub = open(os.path.join(r, "stub.log"), errors="replace").read()
+logs = {}
+for role in roles:
+    f = os.path.join(r, role + ".log")
+    logs[role] = re.findall(r"race hand-off: race \d+: the descriptor's rules: (.*)",
+                            open(f, errors="replace").read()) if os.path.exists(f) else []
+starts = stub.split("started by")
+seen, lines, held, desc = {}, [], [], {}
+for k, path in enumerate(races):
+    rid = re.match(r"race(\d+)", os.path.basename(path)).group(1)
+    desc = dict(line.split(" ", 1) for line in open(path).read().splitlines()
+                if " " in line and not line.startswith(("slot", "look", "name")))
+    want = re.findall(r"lobby \w+: .*?; rules: (.*)", starts[k]) if k < len(starts) else []
+    hb = re.findall(rf"race {rid}: held back from the descriptor \(.*?\): (.*)", stub)
+    lines = [x.strip() for x in want[-1].split(";")] if want else []
+    held = [x.strip() for x in hb[0].split(";")] if hb else []
+    tag = f"race {k + 1}: " if len(races) > 1 else ""
+    for line in lines:
+        key, v = line.split(" ", 1)
+        if line not in held and desc.get(key) != v:
+            bad.append(f"{tag}the descriptor's {key} {desc.get(key)!r}, the lobby's {v!r}")
+    seen = {}
+    for role in roles:
+        if len(logs[role]) > k:
+            seen[role] = logs[role][k].strip()
+            for kv in seen[role].split("; "):
+                key, _, v = kv.partition(" ")
+                if key.startswith("#") or not v:
+                    continue
+                if desc.get(key) != v:
+                    bad.append(f"{tag}{role}: its race's {key} {v!r}, the descriptor's {desc.get(key)!r}")
+    expect_k = [x for x in roles if not (third and x == "partner2")]
+    if sorted(seen) != sorted(expect_k):
+        bad.append(f"{tag}rules lines from {sorted(seen)}, members {sorted(expect_k)}")
+    if len(set(seen.values())) > 1:
+        bad.append(f"{tag}the members' races differ: " + " | ".join(sorted(set(seen.values()))))
+    if len(races) > 1:
+        notes.append(f"race {k + 1}: {'; '.join(lines) or 'the defaults'}")
+if third:
+    if int(desc.get("humans", 0)) != 2:
+        bad.append(f"a Showoff with a third rider trying: {desc.get('humans')} humans raced")
+    if "partner2" in seen:
+        bad.append("the third rider raced")
+    notes.append("the third rider was kept out" + (" (the stub refused its join)" if "a third" in stub
+                                                   or "has its two riders" in stub else ""))
+print(("FAIL: " + "; ".join(bad)) if bad else
+      f"ok: {len(seen)} members' races took the lobby's rules ({'; '.join(lines) or 'the defaults'}); each took: "
+      f"{next(iter(seen.values()), '')}"
+      + (f"; held back (the server predates them): {'; '.join(held)}" if held else "")
+      + ("; " + "; ".join(notes) if notes else ""))
+PY
+)
+    echo "[$name] $out"
+    case $out in ok:*) ;; *) FAIL=1;; esac
+}
+
+# check_end NAME DIR ROLES (round OL1b): the host's End match (the stub's ctl `end` -> the race server's SSX3_CTL `end`,
+# round OL1a's) ended every racer's match: each is back in the lobby with "the host ended the match"
+check_end() {
+    local name=$1 r=$2 nm n=0 back=0
+    for nm in $3; do
+        [ "$THIRD" = 1 ] && [ "$nm" = partner2 ] && continue
+        n=$((n + 1))
+        grep -aq 'the host ended the match' "$r/$nm.log" 2> /dev/null && grep -aq 'back from race' "$r/$nm.log" \
+            && back=$((back + 1))
+    done
+    [ "$back" -lt "$n" ] && { echo "[$name] FAIL: $((n - back)) of $n clients not back with \"the host ended the" \
+        "match\""; FAIL=1; }
+    echo "[$name] ok: $n clients' races ended by the host ($back back in the lobby); the stub:" \
+        "$(grep -ao 'the host ends the match[^;]*\|told to exit\|race is over (ended)' "$r/stub.log" | paste -sd ',' \
+            | cut -c1-120)"
+    grep -aq 'race is over (ended)' "$r/stub.log" \
+        || { echo "[$name] FAIL: the stub's results are not \"ended\""; FAIL=1; }
+}
+
+# check_freeride NAME DIR ROLES (round OF2): a Free Ride lobby's session ended for every member at one race tick and
+# brought each back to the lobby
+check_freeride() {
+    local name=$1 r=$2 nm ticks="" back=0 n=0 pop=0 srv
+    local pat='free ride: [^;]* at race tick [0-9]*\|match is ended by the host.* at race tick [0-9]*'
+    for nm in $3; do
+        n=$((n + 1))
+        ticks="$ticks $(grep -ao "$pat" "$r/$nm.log" 2> /dev/null | head -1 | grep -o '[0-9]*$')"
+        grep -aq 'back from race' "$r/$nm.log" 2> /dev/null && back=$((back + 1))
+        grep -aq 'ui: dialog: Race server crashed\|ui: dialog: Connection lost' "$r/$nm.log" 2> /dev/null \
+            && pop=$((pop + 1))
+    done
+    srv=$(cat "$r"/race*.server.log 2> /dev/null | grep -ao 'free ride: [^;]* at race tick [0-9]*\|ended by the host' \
+        | head -1)
+    if [ "$(echo $ticks | wc -w)" != "$n" ] || [ "$(echo $ticks | tr ' ' '\n' | sort -u | wc -l)" != 1 ]; then
+        echo "[$name] FAIL: the free ride's end tick per member: [${ticks# }] ($n members)"; FAIL=1
+    else
+        echo "[$name] ok: the free ride ended for all $n members at race tick $(echo $ticks | cut -d' ' -f1)"
+    fi
+    [ "$back" = "$n" ] && [ "$pop" = 0 ] || { echo "[$name] FAIL: $back of $n back in the lobby, $pop failure" \
+        "popups"; FAIL=1; }
+    [ -n "$srv" ] || { echo "[$name] FAIL: the race server logged no free ride end"; FAIL=1; }
+    if grep -aq 'race is over (finished)\|race is over (ended)' "$r/stub.log"; then
+        echo "[$name] ok: $back members back in the lobby; the server: $srv; the stub:" \
+            "$(grep -ao 'race is over ([a-z]*)' "$r/stub.log" | head -1)"
+    else
+        echo "[$name] FAIL: the stub's results: $(grep -ao 'race is over ([a-z_]*)' "$r/stub.log" | head -1)"; FAIL=1
+    fi
+}
+
+# check_looks NAME DIR (round N8): the race's look lines agree on every machine and are your lobby's
+check_looks() {
+    local name=$1 r=$2 out
+    out=$(python3 - "$r" <<'PY'
+import glob, os, re, sys
+r = sys.argv[1]
+race = {}                 # slot -> {log: (rider, look, shown, count)}
+line = r"look: slot (\d) \((\w+), profile \d\): \d+ bolts \(look (\w+)\).*shown (\w+) of (\d+)"
+for f in sorted(glob.glob(os.path.join(r, "*.log"))):
+    for m in re.finditer(line, open(f, errors="replace").read()):
+        race.setdefault(int(m.group(1)), {})[os.path.basename(f)] = m.groups()[1:]
+lobby = {}                # rider -> (look, shown, count): your scene's last line for it before the race
+you = open(os.path.join(r, "you.log"), errors="replace").read().split("race hand-off")[0]
+arms = r"scene: FE rider \d (?:arms|changes the look of) (\w+) \(profile \d+, look (\w+), shown (\w+) of (\d+)"
+for m in re.finditer(arms, you):
+    lobby[m.group(1)] = m.groups()[1:]
+bad = []
+logs = set(f for slot in race for f in race[slot])          # the machines that loaded the race
+if len(logs) != 7:
+    bad.append(f"{len(logs)} machines logged looks, not 7 (6 clients and the server): {sorted(logs)}")
+for slot in sorted(race):
+    seen = set(race[slot].values())
+    if set(race[slot]) != logs:
+        bad.append(f"slot {slot}: no look logged by {sorted(logs - set(race[slot]))}")
+    if len(seen) != 1:
+        bad.append(f"slot {slot}: the machines differ {sorted(seen)}")
+        continue
+    rider, look, shown, n = seen.pop()
+    if lobby.get(rider) != (look, shown, n):
+        bad.append(f"slot {slot} {rider}: race look {look} shown {shown} of {n}, lobby {lobby.get(rider)}")
+worn = r"worn: rider (\d) \((\w+), profile \d\): (\d+) parts \((\w+)\); shown (\w+) of (\d+): (\w+)"
+parts = []
+for f in sorted(glob.glob(os.path.join(r, "*.log"))):     # round N9: at the barrier, each look worn whole
+    got = {int(m.group(1)): m.groups()[1:] for m in re.finditer(worn, open(f, errors="replace").read())}
+    b = os.path.basename(f)
+    for slot in race:
+        if b not in race[slot]:
+            continue
+        w = got.get(slot)
+        if not w:
+            bad.append(f"{b}: no worn line for rider {slot}")
+        elif w[0] != race[slot][b][0] or w[3] != race[slot][b][2] or w[5] != "whole" or int(w[1]) > 52:
+            bad.append(f"{b}: rider {slot} wears {w}, its look {race[slot][b]}")
+        else:
+            parts.append(int(w[1]))
+print(("FAIL: " + "; ".join(bad)) if bad or len(race) != 6 else
+      f"ok: the six riders' looks agree on the {len(logs)} machines, each the lobby's, each worn whole "
+      f"({min(parts)}-{max(parts)} parts)")
+PY
+)
+    echo "[$name] $out"
+    case $out in ok:*) ;; *) FAIL=1;; esac
+}
+
+for ((k = 0; k < ${#PROFILES[@]}; k++)); do
+    run_profile "${PROFILES[$k]}" $((PORT + 10 * k))
+done
+[ $FAIL = 0 ] && echo "hub_check: PASS (${PROFILES[*]})" || echo "hub_check: FAIL"
+exit $FAIL

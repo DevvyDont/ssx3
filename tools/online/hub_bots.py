@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""hub_bots.py: HTTP-only humans for a hub's lobby (round AH; notes/online/HUB.md section 34; tests only).
+
+Each bot is a rider with no game: it signs in (the alpha: the device flow through tools/online/fake_discord.py's
+browser and an invite; else POST /v1/auth/dev), names itself, joins lobby CODE and readies (--queue: enters Quick
+Match once a game client searches, and votes Race Again on the results), and holds the event stream, logging each
+event (race.ready, race.results, lobby.updated). It never connects to the race server: the server's load
+limit (60 s, sooner on a stall) starts its slot on AUTO, so a race of six humans runs with one or two game clients
+(tools/online/hub_check.sh --bots N: this PC's limit of two game processes).
+
+    hub_bots.py --hub http://127.0.0.1:P --roles partner1,partner2 (--join CODE | --queue)
+                [--alpha --invites FILE] [--delay S] [--stop FILE]
+"""
+import argparse
+import json
+import os
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fake_discord  # noqa: E402
+
+MU = threading.Lock()
+
+
+def say(role, msg):
+    with MU:
+        print(time.strftime("%H:%M:%S"), f"[{role}] {msg}", flush=True)
+
+
+def call(hub, method, path, body=None, token=""):
+    h = {"Content-Type": "application/json", "X-SSX3-Build": "bot"}
+    if token:
+        h["Authorization"] = "Bearer " + token
+    req = urllib.request.Request(hub + path, data=json.dumps(body).encode() if body is not None else None,
+                                 method=method, headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except ValueError:
+            return e.code, {}
+    except OSError:
+        return -1, {}
+
+
+def sign_in(args, role):
+    name = role[0].upper() + role[1:]
+    if not args.alpha:
+        st, t = call(args.hub, "POST", "/v1/auth/dev", {"name": name})
+        return t.get("access", "") if st == 200 else ""
+    st, d = call(args.hub, "POST", "/v1/auth/device", {"provider": "discord"})
+    if st != 200:
+        say(role, f"device: {st} {d.get('message', '')}")
+        return ""
+    invite = ""
+    for _ in range(60):                         # (hub_check writes the invites file once the hub made them)
+        try:
+            invite = next((ln.split()[1] for ln in open(args.invites) if ln.split()[:1] == [role]), "")
+        except (OSError, IndexError):
+            invite = ""
+        if invite:
+            break
+        time.sleep(1)
+    st, msg, trail = fake_discord.browse(args.hub, d["user_code"], f"{fake_discord.discord_id(role)}:{role}", invite)
+    say(role, f"Discord sign-in through the fake: {st} {msg} {trail}")
+    for _ in range(30):
+        st, t = call(args.hub, "POST", "/v1/auth/device/token", {"device_code": d["device_code"]})
+        if st == 200:
+            st, _ = call(args.hub, "PUT", "/v1/me/name", {"name": name}, t["access"])
+            say(role, f"signed in, named {name} ({st})")
+            return t["access"]
+        time.sleep(1)
+    return ""
+
+
+def events(args, role, token):  # noqa: C901
+    """Holds GET /v1/events, logging each event's kind (and the race's outcome)."""
+    host, port = args.hub.split("//")[1].split(":")
+    import http.client
+    while not os.path.exists(args.stop):
+        try:
+            c = http.client.HTTPConnection(host, int(port), timeout=30)
+            c.request("GET", "/v1/events", headers={"Authorization": "Bearer " + token})
+            r = c.getresponse()
+            if r.status != 200:
+                time.sleep(2)
+                continue
+            kind = ""
+            while not os.path.exists(args.stop):
+                raw = r.readline()
+                if not raw:                     # the stream ended (a new token, a restart): open it again
+                    break
+                line = raw.decode(errors="replace").strip()
+                if line.startswith("event: "):
+                    kind = line[7:]
+                elif line.startswith("data: ") and kind:
+                    d = json.loads(line[6:])
+                    extra = ""
+                    if kind == "race.results":
+                        res = d.get("results", {})
+                        extra = f": {res.get('outcome')}, {len(res.get('riders', []))} riders"
+                        if args.queue and not res.get("from_lobby"):     # Quick Match: vote Race Again
+                            st, _ = call(args.hub, "POST", f"/v1/races/{res.get('race_id')}/vote", {"again": True},
+                                         token)
+                            extra += f"; voted Race Again ({st})"
+                    elif kind == "race.ready":
+                        extra = f": race {d.get('race', {}).get('race_id')} slot {d.get('race', {}).get('slot')}"
+                    elif kind == "lobby.updated":
+                        extra = f": {d.get('lobby', {}).get('state')}, {len(d.get('lobby', {}).get('members', []))}"
+                    say(role, f"event {kind}{extra}")
+        except (OSError, ValueError, http.client.HTTPException):
+            time.sleep(1)
+
+
+def bot(args, role):
+    time.sleep(args.delay)
+    token = sign_in(args, role)
+    if not token:
+        say(role, "FAILED: no sign-in")
+        return
+    threading.Thread(target=events, args=(args, role, token), daemon=True).start()
+    for _ in range(300 if args.queue else 0):   # Quick Match: a race (mode 0), once a game client searches
+        st, d = call(args.hub, "GET", "/v1/status", None, token)
+        if st != 200 or d.get("status", {}).get("online", {}).get("searching", 0) < 1:
+            time.sleep(1)
+            continue
+        st, d = call(args.hub, "POST", "/v1/queue", {"mode": 0}, token)
+        if st == 200:
+            say(role, f"Quick Match: searching ({d.get('queue', {}).get('found')} found)")
+            return
+        time.sleep(1)
+    for _ in range(0 if args.queue else 300):
+        st, d = call(args.hub, "POST", f"/v1/lobbies/{args.join}/join", {}, token)
+        if st == 200:
+            lid = d["lobby"]["id"]
+            st, _ = call(args.hub, "POST", f"/v1/lobbies/{lid}/ready", {"ready": True}, token)
+            say(role, f"joined lobby {args.join}, ready ({st})")
+            return
+        time.sleep(1)
+    say(role, "FAILED: no lobby to join" if not args.queue else "FAILED: no Quick Match")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--hub", required=True)
+    ap.add_argument("--roles", required=True)
+    ap.add_argument("--join", default="K7M2QA")
+    ap.add_argument("--alpha", action="store_true")
+    ap.add_argument("--queue", action="store_true", help="Quick Match (a race) instead of joining; votes Race Again")
+    ap.add_argument("--invites", default="")
+    ap.add_argument("--delay", type=float, default=20)
+    ap.add_argument("--stop", default="bots.stop")
+    args = ap.parse_args()
+    roles = [r for r in args.roles.split(",") if r]
+    for i, role in enumerate(roles):
+        threading.Thread(target=bot, args=(args, role), daemon=True).start()
+        time.sleep(1)
+    while not os.path.exists(args.stop):
+        time.sleep(1)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

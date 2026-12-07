@@ -1,0 +1,94 @@
+#!/bin/bash
+# install.sh: sets up (or brings up to date) the alpha VPS's runtime from this folder (notes/online/OPS.md, round DP).
+# Run as root on the box, from a copy of tools/online/vps:   sudo ./install.sh
+# Idempotent. It never touches /srv/ssx3/discs' files, /etc/ssx3/discord.env, or a release; it keeps an existing
+# /etc/ssx3/hub.env and Caddy's alpha.caddy (the testers). SSH: it installs the keys-only drop-in, checks `sshd -t`
+# and reloads sshd (existing sessions stay). ufw: 22/tcp stays open at every step.
+set -euo pipefail
+umask 022
+cd "$(dirname "$0")"
+[ "$(id -u)" = 0 ] || { echo "run as root (sudo)"; exit 1; }
+id ssx3 >/dev/null 2>&1 || { echo "no ssx3 user (it owns the discs; see OPS.md)"; exit 1; }
+command -v docker >/dev/null && command -v caddy >/dev/null && command -v ufw >/dev/null \
+    || { echo "docker, caddy and ufw are needed"; exit 1; }
+UID3=$(id -u ssx3) GID3=$(id -g ssx3)
+
+# 1. Folders (OPS.md "Layout"). Caddy's user can't enter /srv/ssx3 at all; its only files are in /srv/www.
+install -d -o root -g ssx3 -m 0750 /srv/ssx3 /srv/ssx3/releases
+install -d -o ssx3 -g ssx3 -m 0700 /srv/ssx3/state /srv/ssx3/crash
+install -d -o ssx3 -g ssx3 -m 0750 /srv/ssx3/runs
+install -d -o root -g root -m 0700 /srv/ssx3/backup
+[ -d /srv/ssx3/discs ] || install -d -o ssx3 -g ssx3 -m 0750 /srv/ssx3/discs
+install -d -o root -g root -m 0755 /srv/www
+install -d -o root -g caddy -m 0750 /srv/www/alpha
+install -d -o root -g root -m 0700 /etc/ssx3
+install -d -o root -g root -m 0755 /usr/local/share/ssx3 /usr/local/share/ssx3/image
+
+# 2. The hub's settings (kept if present). The race address is the box's public IPv4 (never written in git).
+if [ ! -f /etc/ssx3/hub.env ]; then
+    addr=$(ip -4 -o addr show scope global | awk '{split($4, a, "/"); print a[1]; exit}')
+    cat > /etc/ssx3/hub.env <<EOF
+# /etc/ssx3/hub.env (round DP): the hub container's settings (ssx3-hub.service). No secrets: Discord's are in
+# discord.env. Changing a value: edit, then \`ssx3-ops restart\` between races.
+SSX3_IMAGE=ssx3-alpha:current
+SSX3_UID=$UID3
+SSX3_GID=$GID3
+SSX3_HUB_HTTP=127.0.0.1:47800
+SSX3_RACE_ADDR=$addr
+SSX3_RACE_PORTS=37400-37403
+SSX3_MAX_RACES=4
+EOF
+    chmod 0600 /etc/ssx3/hub.env
+fi
+[ -f /etc/ssx3/discord.env ] || echo "note: /etc/ssx3/discord.env is missing (the user's Discord values; OPS.md)"
+
+# 3. The box's drop-ins: journald's cap, no LLMNR, SSH keys only.
+install -d /etc/systemd/journald.conf.d /etc/systemd/resolved.conf.d
+install -m 0644 journald-ssx3.conf /etc/systemd/journald.conf.d/ssx3.conf
+install -m 0644 resolved-ssx3.conf /etc/systemd/resolved.conf.d/00-ssx3.conf
+systemctl restart systemd-journald systemd-resolved
+if ! cmp -s sshd-ssx3.conf /etc/ssh/sshd_config.d/00-ssx3-hardening.conf; then
+    install -m 0644 sshd-ssx3.conf /etc/ssh/sshd_config.d/00-ssx3-hardening.conf.new
+    mv /etc/ssh/sshd_config.d/00-ssx3-hardening.conf.new /etc/ssh/sshd_config.d/00-ssx3-hardening.conf
+    sshd -t && systemctl reload ssh
+fi
+
+# 4. The firewall: only SSH, the web and the race ports (ALPHA.md 3.7). Allows first, then deletes.
+ufw allow OpenSSH >/dev/null
+ufw allow 80/tcp >/dev/null
+ufw allow 443/tcp >/dev/null
+ufw allow 443/udp comment "HTTP/3 (Caddy)" >/dev/null
+ufw allow 37400:37403/udp comment "ssx3 race servers" >/dev/null
+ufw delete allow 7777/udp >/dev/null 2>&1 || true
+ufw status | grep -q "^Status: active" || ufw --force enable >/dev/null
+
+# 5. The operations script, the runbook, the image's Dockerfile, the units.
+install -m 0750 ssx3-ops /usr/local/sbin/ssx3-ops
+[ -f OPS.md ] && install -m 0644 OPS.md /usr/local/share/ssx3/OPS.md
+install -m 0644 Dockerfile /usr/local/share/ssx3/image/Dockerfile
+install -m 0644 start-hub.standin /usr/local/share/ssx3/start-hub.standin
+for u in ssx3-hub.service ssx3-backup.service ssx3-backup.timer ssx3-cleanup.service ssx3-cleanup.timer; do
+    install -m 0644 "$u" /etc/systemd/system/"$u"
+done
+systemctl daemon-reload
+systemctl enable --now ssx3-backup.timer ssx3-cleanup.timer >/dev/null
+systemctl enable ssx3-hub.service >/dev/null 2>&1
+docker image inspect ssx3-alpha:current >/dev/null 2>&1 || /usr/local/sbin/ssx3-ops image
+
+# 6. Caddy: the site block on the box's current domain, its modes; the placeholder until a hub runs.
+install -d -o root -g caddy -m 0750 /etc/caddy/ssx3 /etc/caddy/ssx3/modes
+for m in placeholder standin hub; do
+    install -o root -g caddy -m 0640 caddy/$m.caddy /etc/caddy/ssx3/modes/$m.caddy
+done
+[ -f /etc/caddy/ssx3/alpha.caddy ] || install -o root -g caddy -m 0640 caddy/alpha.caddy /etc/caddy/ssx3/alpha.caddy
+[ -L /etc/caddy/ssx3/site.caddy ] || ln -s modes/placeholder.caddy /etc/caddy/ssx3/site.caddy
+domain=$(awk '!/^[[:space:]]*#/ && NF >= 2 && $NF == "{" && $1 !~ /^[({]/ {print $1; exit}' /etc/caddy/Caddyfile)
+[ -n "$domain" ] || { echo "no site address in /etc/caddy/Caddyfile"; exit 1; }
+[ -f /etc/caddy/Caddyfile.before-ssx3 ] || cp -a /etc/caddy/Caddyfile /etc/caddy/Caddyfile.before-ssx3
+sed "s/^ALPHA_DOMAIN {/$domain {/" caddy/Caddyfile.in > /etc/caddy/Caddyfile.new
+runuser -u caddy -- caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile.new >/dev/null 2>&1 \
+    || { echo "caddy validate failed: /etc/caddy/Caddyfile.new"; exit 1; }
+mv /etc/caddy/Caddyfile.new /etc/caddy/Caddyfile
+systemctl reload caddy
+
+echo "installed; $(/usr/local/sbin/ssx3-ops status | head -4 | tr '\n' ';')"

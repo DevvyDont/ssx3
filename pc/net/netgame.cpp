@@ -237,7 +237,7 @@ int ServerKeys(PcSecServer* sc, const PcNetServerCfg* cfg, uint64_t raceId)
     memset(sc, 0, sizeof *sc);
     if (!PcSecAvailable() || PcSecKeyLoad(kf, sc->key) < 0) {
         fprintf(stderr, "[net] server: SSX3_NET_KEY_FILE: %s\n", PcSecAvailable() ? "no key there (64 hex digits)"
-                : "this build has no crypto (tools/port/fetch_deps.sh: Monocypher)");
+                : "this build has no crypto (tools/pc/fetch_deps.sh: Monocypher)");
         return -1;
     }
     sc->raceId = raceId;
@@ -487,7 +487,7 @@ int Open()
             PcSecToken t;
             if (!PcSecAvailable() || (!g.hub && PcSecTokenLoad(tf, tok) < 0) || PcSecTokenParse(tok, &t) < 0) {
                 fprintf(stderr, "[net] client: SSX3_NET_TOKEN: %s\n", PcSecAvailable() ? "not a connect token"
-                        : "this build has no crypto (tools/port/fetch_deps.sh: Monocypher)");
+                        : "this build has no crypto (tools/pc/fetch_deps.sh: Monocypher)");
                 return g.mode = kOff, 0;
             }
             if (!g.addr || !*g.addr) {

@@ -1,0 +1,71 @@
+#!/bin/bash
+# release_race.sh (round DP2): a scripted Quick Match race through a release, in the alpha VPS's runtime image
+# (notes/online/OPS.md 12). The deployed hub signs in only through the real Discord, so this runs a second hub of the
+# same release beside it, on loopback: the release's hub_stub.py in alpha mode (start-hub's flags, Discord's values on
+# its standard input, the release's build id and data hash required), its clean ssx3_server, N headless Linux clients
+# of the same build (the release's fixed online settings; SSX3_ONLINE_SERVICE points them at this hub) and
+# tools/online/fake_discord.py as Discord and the riders' browser (an invite per rider through the admin socket).
+# HTTP on 127.0.0.1:47811, races on 37410-37413: the deployed hub keeps its own.
+#
+#   (in the container) /opt/test/release_race.sh [SECONDS] [CLIENTS]      # default 1200 s, 2 clients
+#   /opt/ssx3 = the release (ro); /opt/test = this, ssx3_host (release.sh's build_win/ssx3_host), fake_discord.py,
+#   hub_bots.py unused; /out = results (hub.log, fake.log, cN/client.log, runs/raceN_*/server.log)
+# Prints each client's desync count, the race server's last net line per slot and the hub's standings; exit 0 when
+# the race ended with every client in it and no desync.
+set -u
+R=/opt/ssx3 T=/opt/test O=/out H=47811 F=47815 N=${2:-2}
+export HOME=/tmp
+mkdir -p $O/state $O/runs $O/crash
+: > $O/state/hub.ctl
+. $R/release.env
+{ for s in 0 1 2 3 4 5; do sh=$((s * 7)); printf '%d %d 22=1\n' $sh $s
+    for ((t = 270 + sh; t <= 20100; t += 300)); do printf '%d %d 10=1\n%d %d 10=0\n' $t $s $((t + 30)) $s; done
+  done | sort -s -n -k1,1; } > $O/ride.txt
+red=http://127.0.0.1:$H/auth/discord/callback
+python3 $T/fake_discord.py --port $F --client-id 100000000000000001 --secret fake-test-secret --redirect $red \
+    --hub http://127.0.0.1:$H --watch $O --invites $O/invites.txt > $O/fake.log 2>&1 &
+FAKE=$!
+printf 'DISCORD_CLIENT_ID=100000000000000001\nDISCORD_CLIENT_SECRET=fake-test-secret\nDISCORD_REDIRECT_URI=%s\n' $red \
+| python3 $R/hub/hub_stub.py --alpha --http 127.0.0.1:$H --discord-env - --race-addr 127.0.0.1 --race-bind 0.0.0.0 \
+    --race-ports 37410-37413 --max-races 4 --exe $R/ssx3_server --runs $O/runs --state $O/state/hub_state.json \
+    --ctl $O/state/hub.ctl --admin-sock $O/state/admin.sock --crash-dir $O/crash \
+    --builds "$SSX3_BUILDS" --data "$SSX3_DATA" --discord-base http://127.0.0.1:$F \
+    --device-rate 60 --rate 50/100 --ai-fill 60 --vote 15 --device-interval 1 > $O/hub.log 2>&1 &
+HUB=$!
+for ((w = 0; w < 50; w++)); do [ -S $O/state/admin.sock ] && break; sleep 0.2; done
+CLI=()
+for ((c = 1; c <= N; c++)); do
+    mkdir -p $O/c$c
+    code=$(python3 $R/hub/hub_admin.py --sock $O/state/admin.sock invite "race test c$c" \
+        | grep -oE '[A-Z0-9]{5}-[A-Z0-9]{5}' | head -1)
+    echo "c$c $code" >> $O/invites.txt
+    (cd $O/c$c && exec env SSX3_ISO=${SSX3_ISO:-/discs/ssx3_usa.iso} SSX3_HIDDEN=1 SSX3_AUDIO=null SSX3_GFX=null \
+        SSX3_MOVIES=0 SSX3_INTRO_MOVIES=0 SSX3_RACE_RESULTS=10 SSX3_NET_PAD=$O/ride.txt SSX3_CTL=$O/c$c/ctl \
+        SSX3_SAVE_DIR=$O/c$c SSX3_SETTINGS=$O/c$c/settings.ini SSX3_CRASH_DIR=$O/c$c \
+        SSX3_ONLINE_SERVICE=127.0.0.1:$H SSX3_HUB_TEST="signin,name:racetest$c,quick" \
+        SSX3_PAD_SCRIPT="900-+6:start,+300-+6:up,+60-+6:cross" $T/ssx3_host 2> $O/c$c/client.log) &
+    CLI+=($!)
+done
+echo "release_race: $SSX3_BUILDS, $N client(s), $(wc -l < $O/invites.txt) invite(s)"
+end=$((SECONDS + ${1:-1200}))
+while [ $SECONDS -lt $end ] && ! grep -q 'the race is over' $O/hub.log 2> /dev/null; do sleep 5; done
+sleep 20
+rc=0
+grep -q 'the race is over' $O/hub.log || { echo "release_race: no race ended in time"; rc=1; }
+grep -aE 'quick match|race 1: (server pid|race.ready|the race is over)' $O/hub.log | sed 's/, seed [^,]*//' \
+    | cut -c1-200
+for ((c = 1; c <= N; c++)); do
+    d=$(grep -aci 'desync at tick' $O/c$c/client.log)
+    fixed=$(grep -acE 'settings\] release: the online service is' $O/c$c/client.log)
+    echo "c$c: desyncs $d; the release's online settings logged: $fixed"
+    [ "$d" = 0 ] || rc=1
+done
+srv=$(ls -d $O/runs/race1_* 2> /dev/null | head -1)
+[ -n "$srv" ] && grep -a '^\[net\] tick' "$srv/server.log" | tail -n "$N" | sed 's/; secure.*//' | cut -c1-200
+humans=$(grep -aoE 'race 1: server pid [0-9]+ on [^,]+, [0-9]+ human' $O/hub.log | grep -oE '[0-9]+ human' \
+    | cut -d' ' -f1)
+[ "${humans:-0}" = "$N" ] || { echo "release_race: the race had ${humans:-0} human(s), not $N"; rc=1; }
+for p in "${CLI[@]}"; do kill "$p" 2> /dev/null; done
+sleep 2; kill $FAKE 2> /dev/null; kill -TERM $HUB; wait $HUB 2> /dev/null
+echo "release_race: $([ $rc = 0 ] && echo OK || echo FAIL)"
+exit $rc

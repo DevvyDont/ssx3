@@ -1,7 +1,7 @@
 // pc/classic.h: the master switch `classic` (round M2; pc/README.md "Classic"). Host build only.
 //
 // settings.ini's `classic = 1` (SSX3_CLASSIC=1) puts every pc/ feature at its classic value, the PS2's behaviour,
-// whatever the feature's own key says: the classic determinism gate (tools/port/classic_check.sh) sets it, so a new
+// whatever the feature's own key says: the classic determinism gate (tools/pc/classic_check.sh) sets it, so a new
 // feature whose default is not classic needs no change there. Every pc/ feature that changes the game reads its
 // setting through PcSettingOr. Excluded: display-only features with no effect on the game (the performance overlay,
 // pc/options.cpp), which stay as set.

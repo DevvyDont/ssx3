@@ -2,7 +2,7 @@
 //
 // The front end's Track Packs browser (pc/fe/trackpacks.cpp) lists the imported tracks the mounts serve, by pack (SSX
 // (2000), SSX Tricky, Custom). Each track is described by a small JSON file next to its worlds in its mount,
-// "/DATA/WORLDS/<engine>.JSON" (tools/port/play.sh writes it with the worlds; FE.md "The files of a track"): its pack,
+// "/DATA/WORLDS/<engine>.JSON" (tools/pc/play.sh writes it with the worlds; FE.md "The files of a track"): its pack,
 // title, description, modes, picture and map row. A mode is offered when the track's source game has it; the browser
 // can start it when its world (<engine>_F, _R or _S) is mounted and the port runs that kind of event.
 #ifndef PC_TRACKS_PACKS_H

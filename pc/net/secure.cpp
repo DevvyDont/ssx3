@@ -16,7 +16,7 @@
 #endif
 
 #ifndef HOST_MONOCYPHER
-#define HOST_MONOCYPHER 0       // host_build.py sets it to 1 when refs/toolchains/monocypher is there
+#define HOST_MONOCYPHER 0       // host_build.py sets it to 1 when DEPS/monocypher is there
 #endif
 #if HOST_MONOCYPHER
 #include <monocypher.h>
@@ -422,7 +422,7 @@ int PcSecIssueMain(const char* spec)
         }
     }
     if (!PcSecAvailable()) {
-        fprintf(stderr, "[net] issue: this build has no crypto (tools/port/fetch_deps.sh: Monocypher)\n");
+        fprintf(stderr, "[net] issue: this build has no crypto (tools/pc/fetch_deps.sh: Monocypher)\n");
         return 1;
     }
     if (PcSecKeyLoad(keyPath, key) < 0) {

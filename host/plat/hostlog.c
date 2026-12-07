@@ -7,7 +7,7 @@
 #include <stdlib.h>
 
 #ifndef SSX3_BUILD_REV
-#define SSX3_BUILD_REV "unknown"    // compiled outside tools/port/host_build.py
+#define SSX3_BUILD_REV "unknown"    // compiled outside tools/pc/host_build.py
 #endif
 
 const char* HostBuildRev(void)

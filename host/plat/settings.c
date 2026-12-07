@@ -330,7 +330,7 @@ static void LoadFile(void)
 
 #ifdef SSX3_RELEASE_SERVICE
 /**
- * Round DP2: a release's online settings (tools/port/release.sh --service, notes/online/ALPHA.md 5): the alpha's hub
+ * Round DP2: a release's online settings (tools/pc/release.sh --service, notes/online/ALPHA.md 5): the alpha's hub
  * at SSX3_RELEASE_SERVICE (https://DOMAIN), whatever the settings file says. The file is shared with a developer's own
  * builds, whose values point at a hub on this PC, and it is never written with these. SSX3_<KEY> still wins (tests).
  */

@@ -1,0 +1,7 @@
+# /etc/caddy/Caddyfile (round DP; install.sh writes it, `ssx3-ops site MODE` picks what the site serves).
+# The SSX 3 online alpha's HTTPS front (notes/online/ALPHA.md 3.6). Caddy writes no access log without a `log`
+# directive, and there is none. ALPHA_DOMAIN is replaced at install from the box's own configuration.
+ALPHA_DOMAIN {
+	header >X-Robots-Tag "noindex, nofollow, noarchive"
+	import /etc/caddy/ssx3/site.caddy
+}

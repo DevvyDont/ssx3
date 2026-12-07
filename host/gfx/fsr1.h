@@ -1,8 +1,8 @@
 // Host platform layer: plat/gfx, AMD FidelityFX Super Resolution 1 (EASU, RCAS) for the D3D11 back end (round D2,
 // notes/port/AA.md). Never compiled by the PS2 build. No Windows headers here.
 //
-// The shaders are AMD's (ffx_a.h, ffx_fsr1.h: FidelityFX-FSR v1.0.2, MIT; tools/port/fetch_deps.sh fetches them into
-// refs/toolchains/fsr1, never into git) compiled in at build time (#embed, HOST_FSR1), with our entry points:
+// The shaders are AMD's (ffx_a.h, ffx_fsr1.h: FidelityFX-FSR v1.0.2, MIT; tools/pc/fetch_deps.sh fetches them into
+// DEPS/fsr1, never into git) compiled in at build time (#embed, HOST_FSR1), with our entry points:
 //   EasuPs   the render-size picture (t0) to the output's size: FSR 1's upscaler (cFsr b9: gEasu0..3)
 //   RcasPs   sharpening at one size (t0): FSR 1's RCAS (gRcas.x: exp2(-stops); 0 stops is the strongest)
 // Both keep the picture's alpha (the 2D after the resolve blends with it). Without HOST_FSR1 (a build without the

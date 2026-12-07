@@ -13,7 +13,7 @@ void HostLog(const char* module, const char* fmt, ...) __attribute__((format(pri
 void HostFatal(const char* module, const char* fmt, ...) __attribute__((format(printf, 2, 3), noreturn));
 
 /**
- * The build's name: the fork commit it was built from (tools/port/host_build.py's SSX3_BUILD_REV: 8 hex digits, as
+ * The build's name: the fork commit it was built from (tools/pc/host_build.py's SSX3_BUILD_REV: 8 hex digits, as
  * play.sh names the .exe, plus "+local" when its host/ or pc/ were not that commit's), "unknown" outside host_build.
  * Logged at start-up ("[build] fork ...") and in the Windows crash report (round C2).
  */

@@ -1,7 +1,7 @@
 // Host platform layer: the memory online rollback works on (notes/online/ROLLBACK.md, ROLLBACK_HOST.md, RESIDENCY.md
 // H1). Host builds only; the PS2 build never compiles this file (configure.py globs only src/ and asm/).
 //
-// - The game's own .data / .bss: four marker objects that tools/port/host_build.py links around the game units and
+// - The game's own .data / .bss: four marker objects that tools/pc/host_build.py links around the game units and
 //   around hostdata (the ELF's data) bracket them, on both hosts (GameMarkA..D, 4 bytes each in .data and in .bss).
 // - The presentation pool (RESIDENCY.md H1): with rollback on (SSX3_ROLLBACK or SSX3_SYNCTEST set, or SSX3_PRES_POOL=1)
 //   the top 16 MB of the arena hold the streamed hull pages' images and light pages ("BxStream SHAREDMEM" blocks of

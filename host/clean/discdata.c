@@ -1,11 +1,11 @@
 // Host platform layer, clean builds only: the game's data from the player's own disc (notes/online/ALPHA.md section 2,
-// round CL; notes/port/HOSTDATA.md, "Clean builds"). tools/port/host_build.py compiles host/clean/ only with --clean.
+// round CL; notes/port/HOSTDATA.md, "Clean builds"). tools/pc/host_build.py compiles host/clean/ only with --clean.
 //
 // A clean build holds no bytes of the retail ELF. host_build.py --clean links hostdata.o and vutext.o with every byte
 // run that came from the ELF replaced by zeros (their pointer words stay: link addresses, not disc bytes), plus
 // discdata_recipe.o: one record per zeroed run (where it goes, its retail address, its length), the BLAKE2b-256 of
 // the bytes the runs hold, and the range of hostdata's read-only labels. Before any game constructor runs (priority
-// 103: after plat/hwmap.c's windows at 101 and plat/mem.c's arena at 102; tools/port/ctor_order.py fails the build
+// 103: after plat/hwmap.c's windows at 101 and plat/mem.c's arena at 102; tools/pc/ctor_order.py fails the build
 // when an earlier constructor reaches a hostdata or vutext label), DiscDataFill:
 // 1. finds the disc image: SSX3_ISO, else iso_path in disc.ini in the save folder (SaveFsRoot: %APPDATA%\SSX3), else,
 //    on Windows, asks for it (a message box, then the common file dialog; both synchronous, before main). Linux (the
@@ -19,7 +19,7 @@
 //
 // Test switches (hidden runs: notes/online/ALPHA.md 2.4): SSX3_DISC_PICK=PATH answers the file dialog once (cancel:
 // the player cancels), and with SSX3_HIDDEN the message boxes go to stderr only; SSX3_DISC_HASHES=FILE writes one line
-// per run after the fill ("index vaddr size blake2b-64"; tools/port/clean_check.py --hashes compares them with a
+// per run after the fill ("index vaddr size blake2b-64"; tools/pc/clean_check.py --hashes compares them with a
 // default build's bytes). Neither writes disc bytes.
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).

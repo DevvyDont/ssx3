@@ -1,0 +1,396 @@
+#!/usr/bin/env python3
+"""The clean build's proof (round CL, notes/online/ALPHA.md section 2.4): a `host_build.py --clean` build holds no
+bytes of the retail ELF, and the player's disc fills in exactly the default build's data.
+
+    python3 tools/pc/clean_check.py --build OUT [--exe EXE]... [--zip ZIP]... [--elf ELF]
+    python3 tools/pc/clean_check.py --build OUT --hashes FILE --default EXE      # the fill's equivalence
+
+--build OUT: a --clean build directory. Its hostdata/hostdata.s and vutext.s must hold no data bytes (only `.zero`
+  runs and `.long` pointer words), and each executable (--exe, default OUT's ssx3_host, ssx3_server and
+  ssx3_host.exe) is read back label by label: every byte of every hostdata / vutext label is zero, but the pointer
+  words, which must hold their target symbol's address + addend (the symbol table: nm, llvm-nm for the .exe).
+Then a scan of each executable (and of every member of each --zip) for 32-byte windows of the retail ELF's
+  .vutext, .data, .vudata, .rodata, .gcc_except_table, .lit4 and .sdata. Windows of fewer than 8 distinct byte values
+  (zeros, fills, repeated words) are left out. Each hit is traced to its origin: a build object (OUT's, but the data
+  objects: hostdata, vutext, the recipe) holding the same bytes names the source they were compiled from (src_*: a
+  game unit's C, host_* / pc_*: host/ and pc/, drafts: host/drafts, libmpeg2_* / monocypher_*: those libraries, whose
+  tables some retail code shares); else a printable text that a fork source file (src/, include/, host/, pc/) holds.
+  Any other hit fails the check, and is listed with its retail address.
+--zip ZIP (release.sh's): also fails on an .iso, .elf, .big, .bin, .chd, .cso or .bat member, and on a member named
+  SLUS_207.72.
+--hashes FILE --default EXE: FILE is a clean executable's SSX3_DISC_HASHES output (host/clean/discdata.c: one line
+  per recipe run after the fill: index, retail address, size, BLAKE2b-64), EXE a default build of the same commit
+  (Linux ELF or Windows PE). Each run's bytes in EXE (at the same label + offset: OUT/discdata_recipe.tsv) must hash
+  the same: the filled data equals the default build's.
+Writes nothing but its report (stdout). Exit 0 when every check passes, 1 otherwise.
+"""
+import argparse
+import collections
+import hashlib
+import re
+import struct
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).absolute().parent))
+from paths import DEPS, FORK  # noqa: E402  (tools/pc/paths.py)
+LLVM_NM = DEPS / "llvm-mingw/bin/llvm-nm"
+SCAN_SECTIONS = (".vutext", ".data", ".vudata", ".rodata", ".gcc_except_table", ".lit4", ".sdata")
+WINDOW = 32
+MIN_DISTINCT = 8
+COFF_RESERVED = {"__CTOR_LIST__": "ee_CTOR_LIST__", "__DTOR_LIST__": "ee_DTOR_LIST__"}   # host_win32's
+BANNED = re.compile(r"\.(iso|elf|big|bin|chd|cso|bat)$|(^|/)SLUS_207\.72$", re.I)
+
+
+# ---- images: symbols and bytes by address -----------------------------------------------------------------------
+
+class Image:
+    """An executable (i386 ELF or PE): bytes at a virtual address, symbol addresses by ELF name."""
+
+    def __init__(self, path: Path):
+        self.path, self.b = path, path.read_bytes()
+        self.pe = self.b[:2] == b"MZ"
+        self.segs = []                      # (vaddr, vsize, file offset, file size)
+        if self.pe:
+            pe, = struct.unpack_from("<I", self.b, 0x3C)
+            nsec, = struct.unpack_from("<H", self.b, pe + 6)
+            opt, = struct.unpack_from("<H", self.b, pe + 20)
+            base, = struct.unpack_from("<I", self.b, pe + 24 + 28)
+            for i in range(nsec):
+                h = pe + 24 + opt + 40 * i
+                vsize, va, rawsize, rawptr = struct.unpack_from("<IIII", self.b, h + 8)
+                self.segs.append((base + va, vsize, rawptr, min(rawsize, vsize)))
+        else:
+            phoff, = struct.unpack_from("<I", self.b, 0x1C)
+            phentsize, phnum = struct.unpack_from("<HH", self.b, 0x2A)
+            for i in range(phnum):
+                typ, off, va, _, filesz, memsz = struct.unpack_from("<IIIIII", self.b, phoff + i * phentsize)
+                if typ == 1:
+                    self.segs.append((va, memsz, off, filesz))
+        nm = [str(LLVM_NM)] if self.pe else ["nm"]
+        out = subprocess.run(nm + ["--defined-only", str(path)], capture_output=True, text=True).stdout
+        self.sym = {}
+        for ln in out.splitlines():
+            f = ln.split(None, 2)
+            if len(f) == 3:
+                name = f[2][1:] if self.pe and f[2].startswith("_") else f[2]
+                self.sym.setdefault(name, int(f[0], 16))
+
+    def addr(self, name):
+        return self.sym.get(COFF_RESERVED.get(name, name) if self.pe else name)
+
+    def read(self, va, n):
+        for sva, vsize, off, fsize in self.segs:
+            if sva <= va and va + n <= sva + vsize:
+                k = va - sva
+                got = self.b[off + k: off + min(fsize, k + n)] if k < fsize else b""
+                return got + bytes(n - len(got))
+        return None
+
+
+# ---- the generated .s: each label's items ------------------------------------------------------------------------
+
+def labels_of(path: Path):
+    """hostdata.s / vutext.s -> [(name, size, [(kind, n_or_expr)])]: kind 'zero' (n bytes) or 'long' (an expression),
+    or 'data' for any data directive a clean build must not have."""
+    res, cur, size = [], None, {}
+    for raw in path.read_text().splitlines():
+        ln = raw.split("#", 1)[0].strip() if not raw.lstrip().startswith("#") else ""
+        if "dropped object's place" in raw:
+            cur = None
+            continue
+        if not ln:
+            continue
+        m = re.match(r"\.size\s+(\S+),\s*(\d+)", ln)
+        if m:
+            size[m.group(1).strip('"')] = int(m.group(2))
+            continue
+        m = re.match(r'("[^"]+"|[A-Za-z_.$][\w.$]*):$', ln)
+        if m:
+            cur = (m.group(1).strip('"'), [])
+            res.append(cur)
+            continue
+        if re.match(r"\.(p2align|globl|section|data|bss|text)\b", ln):
+            if not ln.startswith(".globl"):
+                cur = None
+            continue
+        if re.match(r"\.(type|set)\b", ln):
+            continue
+        m = re.match(r"\.zero\s+(\d+)$", ln)
+        if m:
+            if cur:
+                cur[1].append(("zero", int(m.group(1))))
+            continue
+        m = re.match(r"\.long\s+(.+)$", ln)
+        if m and cur:
+            cur[1].append(("long", m.group(1).strip()))
+            continue
+        if cur or re.match(r"\.(byte|short|ascii|asciz|string|long|word|quad|int)\b", ln):
+            if not cur:
+                cur = ("(outside a label)", [])
+                res.append(cur)
+            cur[1].append(("data", ln[:60]))
+    return [(n, size.get(n), items) for n, items in res]
+
+
+def check_labels(img: Image, labels, what: str, report):
+    """Every byte of each label in IMG: zero, or a pointer word holding its target's address + addend."""
+    bad, words, unver, nbytes = 0, 0, 0, 0
+    for name, size, items in labels:
+        if any(k == "data" for k, _ in items):
+            bad += 1
+            report(f"  BAD {what} {name}: a data directive ({next(v for k, v in items if k == 'data')})")
+            continue
+        total = sum(v if k == "zero" else 4 for k, v in items)
+        if size is not None and size != total:
+            bad += 1
+            report(f"  BAD {what} {name}: .size {size} != its items' {total}")
+            continue
+        a = img.addr(name)
+        if a is None:
+            continue                                        # not linked (the probe's extra labels)
+        got = img.read(a, total)
+        if got is None:
+            bad += 1
+            report(f"  BAD {what} {name}: {a:#x} is outside the image's segments")
+            continue
+        nbytes += total
+        i = 0
+        for k, v in items:
+            if k == "zero":
+                if any(got[i:i + v]):
+                    bad += 1
+                    report(f"  BAD {what} {name}+{i:#x}: {v} bytes should be zero")
+                i += v
+                continue
+            w, = struct.unpack_from("<I", got, i)
+            words += 1
+            m = re.fullmatch(r'("[^"]+"|[A-Za-z_.$][\w.$]*)\s*(?:\+\s*(0x[0-9a-fA-F]+|\d+))?', v)
+            if v == "0":
+                ok = w == 0
+            elif m and img.addr(m.group(1).strip('"')) is not None:
+                ok = w == (img.addr(m.group(1).strip('"')) + (int(m.group(2), 0) if m.group(2) else 0)) & 0xFFFFFFFF
+            else:
+                ok, unver = True, unver + 1
+            if not ok:
+                bad += 1
+                report(f"  BAD {what} {name}+{i:#x}: the word {w:#x} is not {v}'s address")
+            i += 4
+    report(f"{img.path.name}: {what}: {len(labels)} labels, {nbytes:,} bytes read back: zero but {words} pointer words "
+           f"({unver} with a target the symbol table lacks, so unchecked); {bad} bad")
+    return bad
+
+
+# ---- the scan: 32-byte windows of the retail data -----------------------------------------------------------------
+
+def retail_windows(elf: Path):
+    """-> ({window: retail address}, retail sections [(name, addr, bytes)])."""
+    b = elf.read_bytes()
+    shoff, = struct.unpack_from("<I", b, 0x20)
+    shentsize, shnum, shstrndx = struct.unpack_from("<HHH", b, 0x2E)
+    hdr = [struct.unpack_from("<IIIIII", b, shoff + i * shentsize) for i in range(shnum)]
+    stroff = hdr[shstrndx][4]
+    secs = []
+    for name, typ, flags, addr, off, size in hdr:
+        n = b[stroff + name:b.index(b"\0", stroff + name)].decode()
+        n = ".data" if n.startswith(".gnu.linkonce.d.") else n
+        if n in SCAN_SECTIONS and typ != 8 and size:
+            secs.append((n, addr, b[off:off + size]))
+    index = {}
+    for n, addr, data in secs:
+        for i in range(len(data) - WINDOW + 1):
+            w = data[i:i + WINDOW]
+            if len(set(w)) >= MIN_DISTINCT:
+                index.setdefault(w, addr + i)
+    return index, secs
+
+
+def source_texts():
+    """The fork's source files' bytes (src/, include/, host/, pc/), for tracing printable hits."""
+    fork = FORK
+    res = []
+    for d in ("src", "include", "host", "pc"):
+        for p in sorted((fork / d).rglob("*")):
+            if p.is_file() and p.suffix in (".c", ".cpp", ".h", ".inc", ".txt", ".tsv", ".md"):
+                res.append((p.relative_to(fork), p.read_bytes()))
+    return res
+
+
+DATA_OBJECTS = re.compile(r"^(hostdata|vutext|discdata_recipe|aliasrefs|gamemark[A-D])(_coff)?\.o$")
+
+
+# third-party binaries a release zip carries as fetched (tools/pc/fetch_deps.sh): SDL's own build of SDL3.dll
+PINNED = (DEPS / "SDL3/i686-w64-mingw32/bin/SDL3.dll",)
+# the Windows link's static runtime (llvm-mingw): its own tables (e.g. libmingwex's gdtoa powers of ten, which EA's
+# libc shares) are in a win32 image too
+RUNTIME = DEPS / "llvm-mingw"
+RUNTIME_LIBS = ("i686-w64-mingw32/lib/libmingwex.a", "i686-w64-mingw32/lib/libucrt.a", "i686-w64-mingw32/lib/libc++.a",
+                "i686-w64-mingw32/lib/libunwind.a")
+
+
+def build_objects(out: Path):
+    """-> (the bytes of every compiled object in OUT but the data objects, then of a win32 build's static runtime,
+    joined; [(start, name)]): where hits come from."""
+    seen, parts, starts, at = set(), [], [], 0
+    extra = [RUNTIME / x for x in RUNTIME_LIBS] if (out / "ssx3_host.exe").exists() else []
+    for p in sorted(out.rglob("*.o")) + [x for x in extra if x.exists()]:
+        r = p.resolve()
+        if r in seen or DATA_OBJECTS.match(p.name) or not r.is_file():
+            continue
+        seen.add(r)
+        b = r.read_bytes()
+        starts.append((at, str(r.relative_to(out)) if r.is_relative_to(out) else "toolchain " + r.name))
+        parts.append(b)
+        at += len(b) + 1
+        parts.append(b"\0")
+    return b"".join(parts), starts
+
+
+def origin(run: bytes, blob: bytes):
+    """-> the offset in BLOB (the build's objects) of the bytes RUN came from, or -1: the run less at most 4 bytes at
+    either end (neighbours that match the retail bytes by chance) found whole; or, for text, each of its NUL-separated
+    strings found whole with its NUL (the linker merges and reorders strings)."""
+    for i in range(5):
+        for j in range(5):
+            if len(run) - i - j >= WINDOW:
+                k = blob.find(run[i:len(run) - j])
+                if k >= 0:
+                    return k
+    parts = [x for x in run.split(b"\0")]
+    inner = parts[1:-1] if len(parts) > 2 else parts
+    if inner and all(x == b"" or (all(32 <= c < 127 or c in (9, 10, 13) for c in x) and blob.find(x + b"\0") >= 0)
+                     for x in inner) and sum(len(x) for x in inner) >= WINDOW // 2:
+        return blob.find(max(inner, key=len) + b"\0")
+    return -1
+
+
+def scan(name: str, data: bytes, index, secs, sources, objects, report):
+    """Hits of INDEX's windows in DATA, merged into runs and traced -> the count of unexplained runs."""
+    hits = []
+    i, n = 0, len(data) - WINDOW + 1
+    while i < n:
+        a = index.get(data[i:i + WINDOW])
+        if a is None:
+            i += 1
+            continue
+        j = i + 1                                   # the run: consecutive windows that hit
+        while j < n and data[j:j + WINDOW] in index:
+            j += 1
+        hits.append((i, j - i + WINDOW - 1, a))
+        i = j
+    bad = 0
+    blob, starts = objects
+    for off, length, a in hits:
+        run = data[off:off + length]
+        k = origin(run, blob)
+        if k >= 0:
+            obj = starts[max(i for i, (s, _) in enumerate(starts) if s <= k)][1]
+            report(f"  explained: {name}+{off:#x}, {length} B = retail {a:#x}: compiled into {obj}")
+            continue
+        text = run.split(b"\0")
+        printable = [t for t in text if len(t) >= 8 and all(32 <= c < 127 or c in (9, 10, 13) for c in t)]
+        where = next((str(p) for p, src in sources if printable and all(t in src or t.replace(b"\\", b"\\\\") in src
+                                                                          for t in printable)), None)
+        sec = next((s for s, sa, sd in secs if sa <= a < sa + len(sd)), "?")
+        if where:
+            report(f"  explained: {name}+{off:#x}, {length} B = retail {sec} {a:#x}: text in the fork's {where} "
+                   f"({printable[0][:40]!r})")
+        else:
+            bad += 1
+            report(f"  UNEXPLAINED: {name}+{off:#x}, {length} B = retail {sec} {a:#x}: {run[:24].hex()}"
+                   + (f" ({printable[0][:40]!r})" if printable else ""))
+    report(f"{name}: scanned {len(data):,} bytes for {WINDOW}-byte windows of the retail data: {len(hits)} runs, "
+           f"{len(hits) - bad} explained, {bad} unexplained")
+    return bad
+
+
+# ---- equivalence: the fill against a default build -----------------------------------------------------------------
+
+def check_hashes(hashes: Path, recipe: Path, default: Image, report):
+    rows = {}
+    for ln in recipe.read_text().splitlines()[1:]:
+        i, label, off, va, size = ln.split("\t")
+        rows[int(i)] = (label, int(off), int(va, 16), int(size))
+    bad = seen = 0
+    for ln in hashes.read_text().split("\n"):
+        if not ln.strip():
+            continue
+        i, va, size, h = ln.split()
+        label, off, rva, rsize = rows[int(i)]
+        seen += 1
+        a = default.addr(label)
+        got = default.read(a + off, rsize) if a is not None else None
+        if int(va, 16) != rva or int(size) != rsize or got is None \
+                or hashlib.blake2b(got, digest_size=8).hexdigest() != h:
+            bad += 1
+            if bad <= 10:
+                report(f"  DIFFERENT: run {i} ({label}+{off:#x}, {rsize} B)")
+    if seen != len(rows):
+        bad += 1
+        report(f"  {hashes.name} lists {seen} runs, the recipe {len(rows)}")
+    report(f"equivalence: {seen} runs of the clean build's fill against {default.path.name}: {seen - bad} equal, "
+           f"{bad} different")
+    return bad
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--build", type=Path, required=True, help="a host_build.py --clean output directory")
+    ap.add_argument("--exe", type=Path, action="append", help="the executables to check (default: OUT's)")
+    ap.add_argument("--zip", type=Path, action="append", default=[], help="a release zip to scan (repeatable)")
+    ap.add_argument("--elf", type=Path, default=FORK / "disc/SLUS_207.72", help="the retail ELF")
+    ap.add_argument("--hashes", type=Path, help="SSX3_DISC_HASHES output of a clean executable")
+    ap.add_argument("--default", type=Path, help="a default build's executable (with --hashes)")
+    a = ap.parse_args()
+    out = a.build.resolve()
+    bad = 0
+
+    def report(s):
+        print(s)
+    if a.hashes:
+        if not a.default:
+            sys.exit("--hashes needs --default")
+        bad += check_hashes(a.hashes, out / "discdata_recipe.tsv", Image(a.default), report)
+        sys.exit(1 if bad else 0)
+    hd = labels_of(out / "hostdata/hostdata.s")
+    vt = labels_of(out / "vutext.s") if (out / "vutext.s").exists() else []
+    if not (out / "discdata_recipe.s").exists():
+        sys.exit(f"{out}: not a --clean build (no discdata_recipe.s)")
+    for what, labels in (("hostdata.s", hd), ("vutext.s", vt)):
+        n = sum(1 for _, _, items in labels for k, _ in items if k == "data")
+        bad += n
+        report(f"{what}: {len(labels)} labels, {n} data directives" + (" (BAD)" if n else ""))
+    exes = a.exe or [p for p in (out / "ssx3_host", out / "ssx3_server", out / "ssx3_host.exe") if p.exists()]
+    index, secs = retail_windows(a.elf)
+    report(f"retail windows: {len(index):,} distinct {WINDOW}-byte windows of {', '.join(s for s, _, _ in secs)} "
+           f"(at least {MIN_DISTINCT} distinct byte values)")
+    sources = source_texts()
+    objects = build_objects(out)
+    for exe in exes:
+        img = Image(exe)
+        bad += check_labels(img, hd, "hostdata", report)
+        bad += check_labels(img, vt, "vutext", report)
+        bad += scan(exe.name, img.b, index, secs, sources, objects, report)
+    for z in a.zip:
+        with zipfile.ZipFile(z) as zf:
+            for m in zf.infolist():
+                if BANNED.search(m.filename):
+                    bad += 1
+                    report(f"  BAD {z.name}: {m.filename} may not be in a release")
+                if m.is_dir():
+                    continue
+                data = zf.read(m)
+                pinned = next((p for p in PINNED if p.is_file() and p.read_bytes() == data), None)
+                if pinned:
+                    report(f"{z.name}:{m.filename}: the pinned {pinned.relative_to(DEPS)}, byte for byte (a "
+                           "third-party release binary; its libc tables match the retail ones by nature): not scanned")
+                    continue
+                bad += scan(f"{z.name}:{m.filename}", data, index, secs, sources, objects, report)
+    report(f"clean_check: {'FAILED' if bad else 'OK'} ({bad} problems)")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

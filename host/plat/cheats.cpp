@@ -550,7 +550,7 @@ static void TickLogFrame()
 
 /**
  * Round N0E (notes/online/ROLLBACK_HOST.md), at race frame ends: SSX3_ARENA_DUMP=TICK:DIR dumps the arena once at the
- * first frame end at race tick TICK or later (PlatArenaDump, for tools/port/arena_scan.py); SSX3_WW_TRACE=1 measures
+ * first frame end at race tick TICK or later (PlatArenaDump, for tools/pc/arena_scan.py); SSX3_WW_TRACE=1 measures
  * the arena's write tracking (GetWriteWatch / soft-dirty and its reset) once per frame end (PlatArenaTrackTick).
  */
 static void ArenaFrame()

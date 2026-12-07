@@ -5,7 +5,7 @@
 // over real UDP sockets on 127.0.0.1, each with its own clock (the clients' skewed by seconds), driving a fake
 // simulation (a state folded from every slot's input each tick, with a ring of saved states for rollback) from
 // scripted pads (sticks that wander, short button presses). It checks that every confirmed hash agrees, that the final
-// states agree tick for tick, and that no scripted press is lost. tools/port/net_selftest.sh builds it as its own
+// states agree tick for tick, and that no scripted press is lost. tools/pc/net_selftest.sh builds it as its own
 // binary (PC_NET_SELFTEST_MAIN) for Linux and Windows; in the game it is linked but never called. Round N3A: the
 // secure layer's tests (pc/net/sectest.cpp), races with connect tokens ("secure" in a race's spec), the fuzz
 // (--fuzz SECONDS) and the backend's stand-ins (--gen-key FILE, --issue-token SPEC).

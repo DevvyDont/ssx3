@@ -2,7 +2,7 @@
 //
 // The PS2 has no sqrtf function: the EE compiler emits the FPU's sqrt.s for it. The host's game C still calls sqrtf,
 // which glibc implements with SSE's sqrtss and mingw-w64's static library with the x87's fsqrt; both are correctly
-// rounded, but the determinism audit (tools/port/determinism_audit.py) allows no x87 arithmetic in what the game
+// rounded, but the determinism audit (tools/pc/determinism_audit.py) allows no x87 arithmetic in what the game
 // calls. This one is sqrtss, the IEEE square root, correctly rounded on every x86 CPU: the same result everywhere.
 // It interposes the C library's for the whole executable (the host's and pc/'s callers too).
 //

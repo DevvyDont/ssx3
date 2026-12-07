@@ -1,6 +1,6 @@
 // ssx3_dlss.exe: the PC port's DLSS helper (round D2, notes/port/AA.md). Never compiled by the PS2 build, nor into
-// the game: tools/port/host_build.py builds it alone, for x86_64-w64-mingw32, when the DLSS SDK is fetched
-// (tools/port/fetch_deps.sh), and links NVIDIA's NGX static library (nvsdk_ngx_s.lib) with msvcshim.c.
+// the game: tools/pc/host_build.py builds it alone, for x86_64-w64-mingw32, when the DLSS SDK is fetched
+// (tools/pc/fetch_deps.sh), and links NVIDIA's NGX static library (nvsdk_ngx_s.lib) with msvcshim.c.
 //
 // Why a program of its own: the game's .exe is 32-bit and NGX is 64-bit only; and the game's .exe links GPL code
 // (libmpeg2, the EA GPL-3 functions) that NGX, under NVIDIA's RTX SDK licence, must not be combined with. The game
@@ -14,7 +14,7 @@
 //
 // This software contains source code provided by NVIDIA Corporation (the NGX helper functions of
 // nvsdk_ngx_helpers_d3d.h, compiled in). The NGX library and nvngx_dlss.dll are NVIDIA's,
-// under the NVIDIA RTX SDK licence (refs/toolchains/dlss/LICENSE.txt); they never enter git.
+// under the NVIDIA RTX SDK licence (DEPS/dlss/LICENSE.txt); they never enter git.
 #include <windows.h>
 #include <d3d11_1.h>
 #include <dxgi1_2.h>

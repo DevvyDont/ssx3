@@ -2,7 +2,7 @@
 //
 // The GS swizzles every pixel storage mode into 8 KB pages of 32 blocks of 256 bytes. The layouts below are the GS
 // User's Manual ones written as formulas (page = 64 x 32 PSMCT32, 128 x 64 PSMT8, 128 x 128 PSMT4 pixels), exactly as
-// tools/port/tex_convert.py has them; its --selftest checks them against the retail GetTexel arithmetic.
+// tools/pc/tex_convert.py has them; its --selftest checks them against the retail GetTexel arithmetic.
 
 #include <stdlib.h>
 #include <string.h>

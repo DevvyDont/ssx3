@@ -38,3 +38,8 @@ tools/cc/ee-gcc2.9-991111-01
 
 # Python bytecode (tools/jtbl_cc.py is imported by workspace tools)
 __pycache__/
+
+# PC port (tools/pc/env.sh): the pinned toolchain (tools/pc/fetch_deps.sh), the local settings, libclang's venv
+/deps/
+tools/.local.env
+tools/.venv-clang/

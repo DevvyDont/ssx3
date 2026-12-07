@@ -5,7 +5,7 @@
 // is outside the rollback set: its memory is in the presentation pool (every allocation made inside a seamed call,
 // host/plat/rollset.c) or in kept ranges (its globals, pc/net/rollback.cpp), so a restore never takes it back. The
 // simulation reaches it only through the seam: the functions of the subsystem that code outside it calls
-// (sndseam_table.inc, tools/port/sndseam_gen.py), which tools/port/host_build.py links with --wrap: each call goes
+// (sndseam_table.inc, tools/pc/sndseam_gen.py), which tools/pc/host_build.py links with --wrap: each call goes
 // to the function's stub (sndseam_wrap.c, host/plat/seam.h), a test and a jump while the seam is off. Installed
 // (rollback on), every call the main EE thread makes into the seam from outside it is:
 //  - in a first-run race frame (cGame::update, from the hook update_begin to update_end): run, and recorded with the

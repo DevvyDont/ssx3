@@ -12,14 +12,14 @@
  *  - The host build (-DHOST): a call `PcHook_<name>(args...)` into pc/hooks.cpp, the dispatcher, which runs the
  *    features enabled for that hook (a setting, a game mode) and otherwise nothing: "classic", the PS2's behaviour.
  *
- * The contract (tools/port/override_check.py checks 2 and 3):
+ * The contract (tools/pc/override_check.py checks 2 and 3):
  *  1. A statement: `PC_HOOK(name, a, b);`. It has no value; a hook that needs to change a value takes its address.
  *  2. No side effects in the arguments (`++`, `--`, assignments, calls that change state): the PS2 never evaluates
  *     them, so they would make the two builds behave differently. Pass variables, addresses, constants, `this`.
  *  3. Every hook is registered: one PC_HOOK_DECL line below (its C signature), its PcHook_<name> definition in
  *     pc/hooks.cpp, and a row in pc/hooks.tsv (name, src site, purpose, setting).
  *  4. With nothing enabled, a hook leaves the game's state as it found it: the classic determinism gate
- *     (tools/port/classic_check.sh) compares a scripted race tick by tick.
+ *     (tools/pc/classic_check.sh) compares a scripted race tick by tick.
  * Arguments are spelled for both builds (the PS2 preprocessor drops them, but they must still mean the same thing);
  * pointer parameters use incomplete `struct` types declared here, so the header needs no game header.
  */

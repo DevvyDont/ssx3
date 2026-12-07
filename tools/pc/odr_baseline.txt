@@ -1,0 +1,13 @@
+# tools/pc/odr_check.py: weak symbols two host units define differently, accepted as harmless (one per line, the
+# reason after the #). Round B2, 2026-12-04.
+#
+# t4MatrixVU::operator=: cameratriggerman copies through Mat4CopySetReorderVolatile, debouncenode through
+# Mat4CopyVolatile; off the PS2 both are *dst = *src.
+_ZN10t4MatrixVUaSERKS_    # t4MatrixVU::operator=, the same copy
+# ~cARGBMenuItem / ~cExpandMenuItem: main/debugmenu's copy stores the vptr; clang at -O0 skips that store in
+# util/menu, where every member's destructor body is visible and empty.
+_ZN13cARGBMenuItemD2Ev    # ~cARGBMenuItem, a dead vptr store
+_ZN15cExpandMenuItemD2Ev  # ~cExpandMenuItem, a dead vptr store
+# tAnimID(int, int): ai/rider's view sets AnimID then SourceID, animation/gameanimmap.h SourceID then AnimID; the
+# same bit-fields (SourceID:8, AnimID:24).
+_ZN7tAnimIDC2Eii          # tAnimID(int, int), the same fields in another order

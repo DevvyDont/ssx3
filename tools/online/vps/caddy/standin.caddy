@@ -1,0 +1,7 @@
+# ssx3-ops site standin: only the hub's /v1/status passes (a stand-in hub that must not take sign-ins from outside).
+handle /v1/status {
+	reverse_proxy 127.0.0.1:47800
+}
+handle {
+	respond "SSX 3 online alpha: not open yet." 503
+}

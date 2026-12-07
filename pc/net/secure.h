@@ -19,7 +19,7 @@
 // Every seal is XChaCha20-Poly1305 (Monocypher's crypto_aead_lock: RFC 8439 with XChaCha20, as libsodium's
 // crypto_aead_xchacha20poly1305_ietf), so a backend can issue tokens with standard libraries.
 //
-// Without Monocypher (refs/toolchains/monocypher missing: tools/port/fetch_deps.sh) the build has no crypto:
+// Without Monocypher (DEPS/monocypher missing: tools/pc/fetch_deps.sh) the build has no crypto:
 // PcSecAvailable() is 0, and a key file or a token turns the session off with a message.
 #ifndef PC_NET_SECURE_H
 #define PC_NET_SECURE_H

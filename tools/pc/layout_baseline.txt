@@ -1,0 +1,32 @@
+# tools/pc/layout_check.py: the accepted static data (.data + .bss) of each host/ and pc/ object of at least
+# 16 KB, in KB, from an -O0 build of the accepted tree. A WARNING when one grows by more than 256 KB.
+# Rewrite after an accepted growth: python3 tools/pc/layout_check.py OUT --write-baseline
+pc_net_race.cpp 899
+pc_tracks_sounds.cpp 451
+pc_net_rollback.cpp 259
+pc_tracks_hits.cpp 135
+pc_tracks_results.cpp 132
+pc_tracks_race.cpp 115
+host_plat_rollset.c 100
+pc_record_inputrecord.cpp 65
+host_plat_settings.c 59
+host_gfx_uigroups.cpp 56
+host_gfx_pcgraphicsman.cpp 56
+pc_tracks_freestyle.cpp 41
+pc_net_sectest.cpp 36
+host_plat_gfxsettings.c 36
+pc_net_netgame.cpp 35
+pc_ui_ui.cpp 33
+pc_tracks_packs.cpp 33
+pc_tracks_crowds.cpp 32
+host_plat_audio.c 28
+host_plat_console.c 27
+pc_optionsmenu.cpp 22
+host_plat_eekernel.c 19
+pc_hub_hubfake.cpp 18
+host_gfx_nullgraphicsman.cpp 17
+pc_tracks_devtrack.cpp 16
+host_plat_textinput.c 16
+host_plat_spu2.c 16
+host_plat_overlay.c 16
+host_plat_memcard.c 16

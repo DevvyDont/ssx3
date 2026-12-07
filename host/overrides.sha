@@ -1,6 +1,6 @@
 # The decomp originals of the functions host/replaced_functions.txt replaces, hashed by
-# tools/port/override_check.py (its docstring says what is hashed). A changed original fails tools/full_check.sh until
-# the override is re-reviewed against it and `tools/port/override_check.py --update` rewrites this file.
+# tools/pc/override_check.py (its docstring says what is hashed). A changed original fails tools/full_check.sh until
+# the override is re-reviewed against it and `tools/pc/override_check.py --update` rewrites this file.
 # SYMBOL                              HASH          KIND      SOURCE
 SNDPLATFORM_init                      5e8924adf6b1  skip_asm  src/ealib/seg_2B4578.c
 SNDPLATFORM_restore                   75043bbd2df5  skip_asm  src/ealib/seg_2B4578.c

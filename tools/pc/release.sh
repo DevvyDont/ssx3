@@ -1,0 +1,165 @@
+#!/bin/bash
+# release.sh: the online alpha's release (round CL3; notes/online/ALPHA.md 2.1 step 7, 5, 6.8; decisions D5, D6).
+#
+#   tools/pc/release.sh [--alpha N] [--out DIR] [--jobs N] [--service https://DOMAIN]
+#
+# 1. Refuses a fork with any change (git status): the release's id names its commit, `aN-<fork8>` (ALPHA.md 5), and
+#    the source offer points at it. The build tools are in the fork (tools/pc, tools/online) since 2026-12-07; ids
+#    before that were `aN-<fork8>-<ws8>`, with the private workspace's commit.
+# 2. Builds the clean Windows client (host_build.py --target win32 --opt 2 --clean: the pinned LLVM) and the clean
+#    Linux race server (--target server --opt 2 --clean) with that id as the build id, into DIR/aN-.../build_win and
+#    build_server (DIR: WS/releases, tools/pc/env.sh; gitignored). Round DP2: the client's online settings are fixed to
+#    the alpha's hub, --service's https://DOMAIN (host_build.py --service; else DIR/service.txt's one line). The
+#    address is never in git: only in the exe, the zip and DIR.
+# 3. tools/pc/clean_check.py on the server build: no disc bytes (the client's with the zip, step 5).
+# 4. Stages the zip: ssx3.exe (stripped; the symbols stay in DIR/<id>/symbols: ssx3.exe.debug through
+#    --add-gnu-debuglink, and the unstripped exe, for crash reports), SDL3.dll, prompts/ (CC0), licenses/ (libmpeg2's
+#    COPYING: the GPL; SDL3, Monocypher, FSR 1, LLVM's runtime), SOURCE_OFFER.txt (the GPL's written offer, D5) and
+#    README.txt (the tester guide, ALPHA.md 6.8: tools/pc/release_README.txt with the id filled in). Never DLSS
+#    (D6), the race server, a .bat or anything from a disc.
+# 5. Writes DIR/<id>/ssx3-<id>.zip (members in a fixed order and time), checks it with clean_check.py --zip and
+#    prints its sha256 (the guide's download page gives it). The button prompt atlases are the fork's (gitignored,
+#    made by tools/pc/prompt_atlas.py from the CC0 pack): the build copies them from its pc/assets/prompts. The
+#    server binary stays in DIR/<id>/ssx3_server for the alpha VPS's deployment (round DP).
+# 6. Round DP2: the alpha VPS's release folder, DIR/<id>/vps/<id>: start-hub, ssx3_server (the clean server: it reads
+#    the disc at SSX3_ISO, as the client does), hub/hub_stub.py and hub/hub_admin.py (the fork commit's), and
+#    release.env (SSX3_BUILDS = the id, SSX3_DATA = the disc's data hash). Deploy it (notes/online/OPS.md 3):
+#    `scp -r DIR/<id>/vps/<id> ssx-vps:/tmp/`, then on the box `sudo ssx3-ops release-add /tmp/<id> <id>`, maintenance
+#    on, `sudo ssx3-ops release-use <id>`, maintenance off.
+set -euo pipefail
+. "$(dirname "$0")/env.sh"      # FORK, WS, DEPS (tools/pc/env.sh)
+ALPHA=1 OUTROOT=$WS/releases JOBS=8 SERVICE=
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --alpha) ALPHA=$2; shift 2;;
+        --out) OUTROOT=$2; shift 2;;
+        --jobs) JOBS=$2; shift 2;;
+        --service) SERVICE=$2; shift 2;;
+        *) echo "usage: $0 [--alpha N] [--out DIR] [--jobs N] [--service https://DOMAIN]" >&2; exit 2;;
+    esac
+done
+die() { echo "release: $*" >&2; exit 1; }
+[[ $ALPHA =~ ^[0-9]+$ ]] || die "--alpha takes a number"
+[ -n "$SERVICE" ] || [ ! -f "$OUTROOT/service.txt" ] || SERVICE=$(head -n1 "$OUTROOT/service.txt" | tr -d '[:space:]')
+[[ $SERVICE =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] \
+    || die "the alpha hub's address: --service https://DOMAIN (or one line in $OUTROOT/service.txt)"
+[ -z "$(git -C "$FORK" status --porcelain)" ] || die "the fork has changes (git status): commit them first"
+FORK8=$(git -C "$FORK" rev-parse --short=8 HEAD)
+ID=a$ALPHA-$FORK8
+R=$OUTROOT/$ID
+if [ "$OUTROOT" = "$WS/releases" ]; then
+    ign=0; git -C "$WS" check-ignore -q "$R" 2> /dev/null || ign=$?
+    [ "$ign" != 1 ] || die "$WS/releases is not gitignored"
+fi
+[ ! -e "$R/ssx3-$ID.zip" ] || die "$R/ssx3-$ID.zip exists already"
+mkdir -p "$R"
+echo "release $ID: fork $(git -C "$FORK" rev-parse HEAD)"
+
+# 2. the builds
+for t in win server; do
+    tgt=$([ $t = win ] && echo win32 || echo server)
+    python3 "$FORK/tools/pc/host_build.py" --out "$R/build_$t" --rev HEAD --jobs "$JOBS" --target "$tgt" --opt 2 \
+        --clean --build-id "$ID" --service "$SERVICE" > "$R/build_$t.log" 2>&1 \
+        || die "the $tgt build failed ($R/build_$t.log)"
+done
+grep -q "^win32 link OK" "$R/build_win.log" || die "the Windows client does not link ($R/build_win.log)"
+grep -q "^link OK" "$R/build_server.log" || die "the race server does not link ($R/build_server.log)"
+echo "release: built $R/build_win/ssx3_host.exe and $R/build_server/ssx3_server"
+
+# 3. no disc bytes in the server
+python3 "$FORK/tools/pc/clean_check.py" --build "$R/build_server" > "$R/clean_check_server.txt" 2>&1 \
+    || die "clean_check failed on the server ($R/clean_check_server.txt)"
+echo "release: the server: $(tail -1 "$R/clean_check_server.txt")"
+[ -d "$R/build_win/prompts" ] || die "no button prompt atlases in $R/build_win/prompts (the fork's pc/assets/prompts)"
+
+# 4. the stage
+OBJCOPY=$DEPS/llvm-mingw/bin/llvm-objcopy
+S=$R/stage/ssx3-$ID
+rm -rf -- "${R:?}/stage" "${R:?}/symbols"
+mkdir -p "$S/licenses" "$S/prompts" "$R/symbols"
+cp "$R/build_win/ssx3_host.exe" "$R/symbols/ssx3_unstripped.exe"
+"$OBJCOPY" --only-keep-debug "$R/build_win/ssx3_host.exe" "$R/symbols/ssx3.exe.debug"
+"$OBJCOPY" --strip-all "$R/build_win/ssx3_host.exe" "$S/ssx3.exe"
+(cd "$R/symbols" && "$OBJCOPY" --add-gnu-debuglink=ssx3.exe.debug "$S/ssx3.exe")
+cp "$R/build_server/ssx3_server" "$R/ssx3_server"
+cp "$R/build_win/SDL3.dll" "$S/"
+cp "$R/build_win/prompts/"*.png "$R/build_win/prompts/"*.txt "$S/prompts/"
+cp "$FORK/pc/assets/prompts/README.md" "$S/licenses/button_prompts_CC0.txt" 2>/dev/null \
+    || printf 'Button prompt icons: "FREE Input Prompts Pack" by juliocacko, CC0 1.0 Universal.\n' \
+        > "$S/licenses/button_prompts_CC0.txt"
+T=$DEPS
+cp "$T/libmpeg2/COPYING" "$S/licenses/libmpeg2_COPYING_GPL-2.txt"
+cp "$T/SDL3/LICENSE.txt" "$S/licenses/SDL3_zlib.txt"
+cp "$T/monocypher/LICENCE.md" "$S/licenses/Monocypher.txt"
+cp "$T/llvm-mingw/LICENSE.TXT" "$S/licenses/LLVM_runtime_Apache-2.0-LLVM-exception.txt"
+cp "$R/build_win/licenses/AMD_FidelityFX_FSR1_MIT.txt" "$S/licenses/"
+python3 - "$S" "$ID" "$(git -C "$FORK" rev-parse HEAD)" \
+    "$(git -C "$FORK" remote get-url origin 2>/dev/null || echo 'the fork')" <<'PY'
+import sys
+from pathlib import Path
+stage, rid, fork, url = sys.argv[1:]
+url = url.replace("git@github.com:", "https://github.com/").removesuffix(".git")
+if not url.startswith("https://"):
+    sys.exit(f"release: the fork's origin ({url}) is not a public https URL: the source offer names it")
+offer = f"""SSX 3 PC alpha {rid}: the written offer of source code
+
+This program contains libmpeg2 0.5.1 (the movies' MPEG-2 decoder), which is free software under the GNU General
+Public License, version 2 or later (licenses/libmpeg2_COPYING_GPL-2.txt). The program as a whole is distributed under
+the terms of that licence where it applies.
+
+The complete corresponding source code of this release is:
+- the SSX 3 decompilation and PC port, with the build tools that made this executable (tools/pc/host_build.py and
+  the tools it runs): {url}, commit {fork};
+- libmpeg2 0.5.1, SDL 3.4.18, Monocypher 4.0.3 and llvm-mingw (the compiler and its runtime libraries), unmodified,
+  as the build tools fetch them (tools/pc/fetch_deps.sh).
+
+For three years from the date you received this release, anyone who has it may ask the person who gave it to them for
+a copy of that source code, on a medium customarily used for software interchange, for no more than the cost of
+providing it. The source contains no game data: to build or run the game you need your own SSX 3 (USA) disc.
+"""
+(Path(stage) / "SOURCE_OFFER.txt").write_text(offer.replace("\n", "\r\n"))
+PY
+sed -e "s/{ID}/$ID/g" -e 's/$/\r/' "$FORK/tools/pc/release_README.txt" > "$S/README.txt"
+
+# 5. the zip
+Z=$R/ssx3-$ID.zip
+rm -f -- "$Z.part"
+python3 - "$R/stage" "$Z.part" <<'PY'
+import sys
+import zipfile
+from pathlib import Path
+stage, out = Path(sys.argv[1]), sys.argv[2]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for p in sorted(stage.rglob("*")):
+        if p.is_file():
+            info = zipfile.ZipInfo(str(p.relative_to(stage)), date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, p.read_bytes(), compresslevel=9)
+PY
+# the unstripped exe for the labels (its symbols), the zip (the stripped one in it) for the scan
+python3 "$FORK/tools/pc/clean_check.py" --build "$R/build_win" --exe "$R/build_win/ssx3_host.exe" --zip "$Z.part" \
+    > "$R/clean_check_zip.txt" 2>&1 || die "clean_check failed on the client or the zip ($R/clean_check_zip.txt)"
+mv -- "$Z.part" "$Z"
+echo "release: the zip: $(tail -1 "$R/clean_check_zip.txt")"
+(cd "$R" && sha256sum "ssx3-$ID.zip" > "ssx3-$ID.zip.sha256")
+echo "release: $Z ($(stat -c %s "$Z") bytes), sha256 $(cut -d' ' -f1 "$R/ssx3-$ID.zip.sha256")"
+python3 -c 'import sys, zipfile
+for m in zipfile.ZipFile(sys.argv[1]).infolist():
+    print(f"  {m.filename} ({m.file_size:,} bytes)")' "$Z"
+
+# 6. the alpha VPS's release folder (round DP2): never in git, a patch, the zip or a served path
+V=$R/vps/$ID
+rm -rf -- "${R:?}/vps"
+mkdir -p "$V/hub"
+cp "$FORK/tools/online/vps/start-hub" "$R/ssx3_server" "$V/"
+cp "$FORK/tools/online/hub_stub.py" "$FORK/tools/online/hub_admin.py" "$V/hub/"
+chmod 0755 "$V/start-hub" "$V/ssx3_server"
+cat > "$V/release.env" <<EOF
+# release $ID (tools/pc/release.sh): fork $(git -C "$FORK" rev-parse HEAD)
+SSX3_BUILDS=$ID
+SSX3_DATA=2cec1430
+SSX3_MESSAGE="SSX 3 alpha $ALPHA"
+EOF
+(cd "$V" && find . -type f -print0 | sort -z | xargs -0 sha256sum > "$R/vps/$ID.sha256")
+echo "release: the alpha VPS's folder $V (deploy: notes/online/OPS.md 3)"

@@ -1,0 +1,17 @@
+# ssx3-ops site hub: the alpha hub's paths to its loopback HTTP port (the device page, Discord's callback
+# /auth/discord/callback, the API and its event stream: Caddy flushes text/event-stream at once), the testers'
+# download under /alpha/ (alpha.caddy), and 404 for everything else. Caddy replaces a client's X-Forwarded-For with
+# the address it saw, so the hub may take the header's address for its rate limits.
+@hub path /v1/* /device* /auth/*
+handle @hub {
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy 127.0.0.1:47800
+}
+handle /alpha/* {
+	import /etc/caddy/ssx3/alpha.caddy
+}
+handle {
+	respond 404
+}

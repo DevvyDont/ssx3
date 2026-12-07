@@ -1,6 +1,6 @@
 // Host platform layer: function seams at link time (seam.h; notes/online/ROLLBACK.md §6). Host builds only.
 //
-// tools/port/host_build.py links each seamed function with --wrap: every call goes to its __wrap_ stub
+// tools/pc/host_build.py links each seamed function with --wrap: every call goes to its __wrap_ stub
 // (PLAT_SEAM_WRAPPER), which jumps straight to the function (__real_) while no seam is installed. Installed, the stub
 // pushes the function's index and jumps to PlatSeamEntry (below), which asks the decide callback (main EE thread) and
 // then:

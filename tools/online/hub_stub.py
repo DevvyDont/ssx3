@@ -1,0 +1,3335 @@
+#!/usr/bin/env python3
+"""hub_stub.py: a loopback stand-in for SSX 3 Online's service (round H2; notes/online/HUB.md sections 5, 6 and 14).
+
+The /v1 API's first-release calls in memory, for the PC port's online hub (online_hub = http): sign-in (round H5:
+the device flow, access / refresh tokens with rotation and revocation, rider names; the rider-name stand-in for tests),
+the Riders list and its looks (round H4: each rider's shown bolt ids, PUT /v1/me/look and the lobby's look; every
+member's look in lobbies and line-ups), Quick Match (fill to 6, AI riders after a time-out), private lobbies with
+codes (ready, start, leave, kick, settings), the results and Quick Match's Race Again vote; pushed events as
+server-sent events (GET /v1/events). Each race is real: the stub starts the game's exe as a dedicated race server (as
+tools/online/loopback_race.sh does) with a session key made at run time, the descriptor built from the lobby or the
+match (humans first, characters by the Riders priority rule, maxed stats; round N8: each human's look of that rider),
+and issues each human a real connect token (notes/online/TOKENS.md: token_check.py's issuer and layout). When the
+server exits at the race's end its log gives the standings: race.results to the riders, then the lobby's post-race
+state or the vote.
+
+Loopback by default (--bind), Python's standard library (plus the `cryptography` package when installed; otherwise
+ChaCha20-Poly1305 is done in Python, RFC 8439, checked against it with --self-test). No accounts or data outside this
+process: keys and tokens live in the run folder (default %TEMP%/ssx3_hub) and are deleted with each race.
+
+    hub_stub.py --exe SSX3_HOST_EXE [--bind ADDR[,ADDR...]] [--port 47800] [--runs DIR] [--ai-fill 60] [--vote 20]
+                [--ctl FILE] [--race-ports 37400] [--server-env K=V ...] [--code CODE] [--track N] [--showoff LOC]
+                [--state FILE]
+                [--access-ttl 900] [--refresh-ttl 2592000] [--device-ttl 600] [--device-interval 5] [--auto-approve S]
+    hub_stub.py --self-test        # the token's AEAD in Python against `cryptography` (where installed)
+
+The exe needs the disc: SSX3_ISO in the environment, or iso_path.txt next to the exe (as play\\ssx3.bat's). --ctl FILE:
+the stub stops when FILE says "exit" (and stops its race servers); other lines are commands (round H5): `approve CODE
+[IDENTITY]`, `approve all`, `deny CODE`, `revoke NAME|ID|all`, `expire NAME|ID|all`, `end [CODE]` (round OL1b: as
+the host's End match in every lobby, or lobby CODE, with a match under way). --code: the first lobby's code
+(tests). The sign-in page: http://ADDR:PORT/device on the address the game called (the stand-in for Discord / email:
+any identity).
+--bind ADDR[,ADDR...] (round XH1; notes/online/SESSION.md section 9.8): the IPv4 addresses the service listens on
+(default 127.0.0.1). The first one is the race address: the race servers bind it and race.ready and the connect
+tokens name it, so every client must reach it. Two PCs over Tailscale: --bind TAILSCALE_IP,127.0.0.1 (this PC's game
+keeps 127.0.0.1, the other PC calls TAILSCALE_IP); never 0.0.0.0, so nothing listens on the LAN or the internet.
+--showoff LOC (round OM1a; a test stand-in for round OL1's format picker): every race is a Showoff, the 1v1 trick
+format, at SSX 3 location LOC (5-7 Slopestyle, 8-10 Big Air, 11-13 Super Pipe): Quick Match pairs two players (no AI
+fill), a lobby starts with exactly two; the results carry the format, both scores, the DNF / AUTO flags and the
+outcome (the fields a rating reads; notes/online/MODES_ONLINE.md section 9).
+Round OL1b (notes/online/HUB.md section 25): a lobby's settings carry `rules` (format jam / showoff, heats 1-3,
+heat_score best / total, race_score points / time, contact 0 / 1, Free Ride's start, session, finish), fitted to the
+course's event (rules_fit) and written into the race descriptor (rules_lines): round OL1a's keys are held back and
+logged once a server refuses one (server_keys; that server starts again without them); Jam is refused at the start
+by a race server before round OM1b (its exe's refusal). A
+Showoff lobby holds two (a third's join: 409 full); POST /v1/lobbies/{id}/end (the host): the race server's end
+command (--end-command, a line of its SSX3_CTL file; exit after --end-grace s), race.results' outcome "ended". Quick
+Match takes {mode (0 race, 1 Slopestyle, 2 Big Air, 3 Super Pipe), format} and plays the defaults (rules_default).
+
+Round AH (notes/online/ALPHA.md section 4, HUB.md section 34): --alpha is the alpha hub. HTTP on --http (loopback,
+behind Caddy), the races on --race-addr (the public address the tokens name; --race-bind what the servers bind),
+--race-ports A-B and --max-races N (past it: "Waiting for a server"). Sign-in is Discord's authorization-code flow
+(the identify scope): the /device page sends the browser to Discord, /auth/discord/callback approves the game's code;
+DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET and DISCORD_REDIRECT_URI come from the environment (on the alpha VPS a
+root-only systemd EnvironmentFile; never git). A Discord id signs in once an invite code (one-time, made by the admin)
+has bound it; any other is refused ("This alpha is invite-only"). Off in alpha mode: /v1/auth/dev, --auto-approve,
+`approve`. Every mode: 64 KB bodies (413; /v1/crash 256 KB), typed fields (400), one event stream per account; alpha
+mode adds rate limits (per address from Caddy's X-Forwarded-For, and per account), the required --builds / --data,
+maintenance, bans, POST /v1/crash (text, 3 a day per account) and an admin socket (--admin-sock; tools/online/
+hub_admin.py: invites, accounts, kick, ban, maintenance, max-races, end). --discord-base URL: tests, a fake provider
+(tools/online/fake_discord.py). Round DP2: --discord-env - reads Discord's values from the standard input instead (the
+alpha VPS's unit hands the container /etc/ssx3/discord.env there, so no process's environment holds them), and the
+alpha hub's process is not dumpable (its memory and /proc/PID/environ closed to the race servers, its own uid).
+"""
+import argparse
+import base64
+import hashlib
+import html
+import http.server
+import json
+import os
+import queue
+import re
+import secrets
+import select
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+try:
+    from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305 as _Crypto
+except ImportError:
+    _Crypto = None
+
+# ---- connect tokens (notes/online/TOKENS.md; the layout of tools/online/token_check.py's issue) ----------------------
+
+MAGIC = b"SSX3TOK1"
+PROTOCOL_ID = 0x0000000133585353          # pc/net/secure.h kSecProtocolId
+VERSION = 1
+TOKEN_BYTES = 308
+PRIV_PLAIN = 128
+MAX_ADDRS = 4
+M32 = 0xFFFFFFFF
+
+
+def _rotl(v, n):
+    return ((v << n) & M32) | (v >> (32 - n))
+
+
+def _rounds(s, double_rounds=10):
+    def qr(a, b, c, d):
+        s[a] = (s[a] + s[b]) & M32
+        s[d] = _rotl(s[d] ^ s[a], 16)
+        s[c] = (s[c] + s[d]) & M32
+        s[b] = _rotl(s[b] ^ s[c], 12)
+        s[a] = (s[a] + s[b]) & M32
+        s[d] = _rotl(s[d] ^ s[a], 8)
+        s[c] = (s[c] + s[d]) & M32
+        s[b] = _rotl(s[b] ^ s[c], 7)
+    for _ in range(double_rounds):
+        qr(0, 4, 8, 12), qr(1, 5, 9, 13), qr(2, 6, 10, 14), qr(3, 7, 11, 15)
+        qr(0, 5, 10, 15), qr(1, 6, 11, 12), qr(2, 7, 8, 13), qr(3, 4, 9, 14)
+
+
+def hchacha20(key, nonce16):
+    """HChaCha20 (draft-irtf-cfrg-xchacha 2.2), as token_check.py's."""
+    s = list(struct.unpack("<4I", b"expand 32-byte k")) + list(struct.unpack("<8I", key)) \
+        + list(struct.unpack("<4I", nonce16))
+    _rounds(s)
+    return struct.pack("<8I", *(s[0:4] + s[12:16]))
+
+
+def _chacha_block(key, counter, nonce12):
+    init = list(struct.unpack("<4I", b"expand 32-byte k")) + list(struct.unpack("<8I", key)) + [counter] \
+        + list(struct.unpack("<3I", nonce12))
+    s = list(init)
+    _rounds(s)
+    return struct.pack("<16I", *[(a + b) & M32 for a, b in zip(s, init)])
+
+
+def _poly1305(key32, msg):
+    r = int.from_bytes(key32[:16], "little") & 0x0ffffffc0ffffffc0ffffffc0fffffff
+    s = int.from_bytes(key32[16:], "little")
+    p, acc = (1 << 130) - 5, 0
+    for i in range(0, len(msg), 16):
+        acc = (acc + int.from_bytes(msg[i:i + 16] + b"\x01", "little")) * r % p
+    return ((acc + s) & ((1 << 128) - 1)).to_bytes(16, "little")
+
+
+def aead_encrypt_py(key, nonce12, plain, ad):
+    """ChaCha20-Poly1305 (RFC 8439 section 2.8) in Python."""
+    out = bytearray()
+    for i in range(0, len(plain), 64):
+        ks = _chacha_block(key, 1 + i // 64, nonce12)
+        out += bytes(a ^ b for a, b in zip(plain[i:i + 64], ks))
+    pad = lambda b: b + b"\0" * (-len(b) % 16)
+    mac = pad(ad) + pad(bytes(out)) + struct.pack("<QQ", len(ad), len(out))
+    return bytes(out) + _poly1305(_chacha_block(key, 0, nonce12)[:32], mac)
+
+
+def aead_encrypt(key, nonce12, plain, ad):
+    if _Crypto is not None:
+        return _Crypto(key).encrypt(nonce12, plain, ad)
+    return aead_encrypt_py(key, nonce12, plain, ad)
+
+
+def _addr_bytes(text):
+    host, port = text.rsplit(":", 1)
+    a = [int(x) for x in host.split(".")]
+    return struct.pack("<IH", (a[0] << 24) | (a[1] << 16) | (a[2] << 8) | a[3], int(port))
+
+
+def issue_token(key, race, servers, slot, player, expire, now=None, rand=os.urandom):
+    """A 308-byte connect token: token_check.py's issue() (XChaCha20-Poly1305 over the private part)."""
+    now = int(time.time()) if now is None else now
+    expiry = now + expire
+    keys, nonce, tid = rand(64), rand(24), rand(8)
+    addrs = b"".join(_addr_bytes(s) for s in servers).ljust(6 * MAX_ADDRS, b"\0")
+    plain = (tid + struct.pack("<QQ", player, race) + bytes([slot, 0, len(servers), 0]) + addrs + keys) \
+        .ljust(PRIV_PLAIN, b"\0")
+    ad = MAGIC + struct.pack("<QQ", PROTOCOL_ID, expiry)
+    sealed = aead_encrypt(hchacha20(key, nonce[:16]), b"\0\0\0\0" + nonce[16:], plain, ad)
+    t = (MAGIC + struct.pack("<QQQ", PROTOCOL_ID, now, expiry) + nonce + sealed
+         + bytes([len(servers), slot, 0, VERSION]) + addrs + keys + struct.pack("<QQ", race, player))
+    assert len(t) == TOKEN_BYTES
+    return t
+
+
+def self_test():
+    # RFC 8439 section 2.8.2's test vector, then the Python AEAD against the cryptography package on random inputs
+    key = bytes(range(0x80, 0xa0))
+    nonce = bytes.fromhex("070000004041424344454647")
+    ad = bytes.fromhex("50515253c0c1c2c3c4c5c6c7")
+    plain = (b"Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, "
+             b"sunscreen would be it.")
+    tag = aead_encrypt_py(key, nonce, plain, ad)[-16:]
+    ok = tag.hex() == "1ae10b594f09e26a7e902ecbd0600691"
+    print(f"RFC 8439 2.8.2 tag: {'OK' if ok else 'WRONG ' + tag.hex()}")
+    if _Crypto is None:
+        print("cryptography not installed here: the comparison runs where it is (WSL)")
+        return 0 if ok else 1
+    for i in range(200):
+        k, n, p, a = os.urandom(32), os.urandom(12), os.urandom(i % 150), os.urandom(i % 40)
+        if aead_encrypt_py(k, n, p, a) != _Crypto(k).encrypt(n, p, a):
+            print(f"case {i}: the Python AEAD differs from cryptography's")
+            return 1
+    print("200 random cases: the Python AEAD equals cryptography's ChaCha20Poly1305")
+    return 0 if ok else 1
+
+
+def auth_self_test():
+    """Round H5: the sign-in calls end to end on a loopback port of this process (in memory; no --state)."""
+    import io
+    import urllib.request
+    ARGS.state, ARGS.builds, ARGS.data = None, "", ""
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    httpd.daemon_threads = True
+    S.port = hport = httpd.server_address[1]
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    out, real = io.StringIO(), sys.stdout
+    secrets_seen, fails = [], []
+
+    def call(method, path, body=None, token="", form=None):
+        data = json.dumps(body).encode() if body is not None else None
+        headers = {"Content-Type": "application/json"} if body is not None else {}
+        if form is not None:
+            data, headers = urllib.parse.urlencode(form).encode(), {}
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        req = urllib.request.Request(f"http://127.0.0.1:{S.port}{path}", data=data, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                st, raw = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            st, raw = e.code, e.read()
+        try:
+            obj = json.loads(raw)
+        except ValueError:
+            obj = {"html": raw.decode(errors="replace")}
+        for k in ("access", "refresh", "device_code"):
+            if isinstance(obj, dict) and obj.get(k):
+                secrets_seen.append(obj[k])
+        return st, obj
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    def sign_in(identity, approve_by_page=False):
+        st, d = call("POST", "/v1/auth/device", {"provider": "email"})
+        check("device: the page on the address called", d.get("verify_url") == f"http://127.0.0.1:{hport}/device")
+        check("device: 200 and a code", st == 200 and re.fullmatch(r"[B-Z]{4}-[B-Z]{4}", d.get("user_code", "")))
+        st, t = call("POST", "/v1/auth/device/token", {"device_code": d["device_code"]})
+        check("device: pending 428", st == 428 and t.get("error") == "authorization_pending")
+        if approve_by_page:
+            st, pg = call("POST", "/device", form={"code": d["user_code"].lower(), "identity": identity,
+                                                  "action": "approve"})
+            check("page: approved", st == 200 and "Go back to the game" in pg.get("html", ""))
+        else:
+            with LOCK:
+                check("ctl approve", ctl_command(f"approve {d['user_code']} {identity}").startswith("approve: Signed"))
+        st, t = call("POST", "/v1/auth/device/token", {"device_code": d["device_code"]})
+        check("device: tokens", st == 200 and t.get("access") and t.get("refresh"))
+        st2, _ = call("POST", "/v1/auth/device/token", {"device_code": d["device_code"]})
+        check("device: a code signs in once", st2 == 410)
+        return t
+
+    sys.stdout = out
+    try:
+        st, pg = call("GET", "/device?code=BCDF-GHJK")
+        check("page: GET", st == 200 and 'value="BCDF-GHJK"' in pg.get("html", ""))
+        a = sign_in("tester-a", approve_by_page=True)
+        check("a: name not set", a["me"]["name_set"] is False and a["me"]["name"] == "")
+        st, r = call("POST", "/v1/queue", {}, a["access"])
+        check("a: no queue without a name", st == 403 and r.get("error") == "name_required")
+        for bad, word in (("ab", "name_invalid"), ("thirteenchars", "name_invalid"), ("bad name", "name_invalid"),
+                          ("_lead", "name_invalid"), ("Zoe", "name_reserved"), ("Rider1042", "name_reserved"),
+                          ("SuperAdmin", "name_reserved")):
+            st, r = call("GET", "/v1/names/" + urllib.parse.quote(bad), token=a["access"])
+            check(f"name {bad!r}: {word}", st == 400 and r.get("error") == word)
+        check("name free", call("GET", "/v1/names/Tester-1", token=a["access"])[0] == 200)
+        st, r = call("PUT", "/v1/me/name", {"name": "Tester-1"}, a["access"])
+        check("a: named", st == 200 and r["me"]["name"] == "Tester-1" and r["me"]["name_set"])
+        check("a: cooldown", call("PUT", "/v1/me/name", {"name": "Tester-2"}, a["access"])[0] == 429)
+        b = sign_in("tester-b")
+        st, r = call("GET", "/v1/names/TESTER-1", token=b["access"])
+        sug = r.get("suggestions", [])
+        check("b: taken (any case), 3 free suggestions", st == 409 and r.get("error") == "name_taken" and len(sug) == 3
+              and all(not name_problem(s) and not name_owner(s) for s in sug))
+        check("b: the taken name refused", call("PUT", "/v1/me/name", {"name": "tester-1"}, b["access"])[0] == 409)
+        check("b: named", call("PUT", "/v1/me/name", {"name": sug[0]}, b["access"])[0] == 200)
+        a2 = sign_in("Tester-A")                                  # the same identity (any case): the same account
+        check("same identity, same account", a2["me"]["id"] == a["me"]["id"] and a2["me"]["name"] == "Tester-1")
+        # refresh rotation: the old token is spent; the newest spent one within the grace gives a new pair; an older
+        # spent one revokes the family
+        st, r1 = call("POST", "/v1/auth/refresh", {"refresh": a["refresh"]})
+        check("refresh: rotated", st == 200 and r1["refresh"] != a["refresh"] and r1["access"] != a["access"])
+        st, r2 = call("POST", "/v1/auth/refresh", {"refresh": r1["refresh"]})
+        check("refresh again", st == 200)
+        st, r3 = call("POST", "/v1/auth/refresh", {"refresh": r1["refresh"]})
+        check("the newest spent one within the grace", st == 200)
+        st, r = call("POST", "/v1/auth/refresh", {"refresh": a["refresh"]})
+        check("an older spent one: 401", st == 401)
+        check("... and the family is revoked", call("POST", "/v1/auth/refresh", {"refresh": r3["refresh"]})[0] == 401)
+        check("... with its access tokens", call("GET", "/v1/me", token=r3["access"])[0] == 401)
+        check("another sign-in of the account lives", call("GET", "/v1/me", token=a2["access"])[0] == 200)
+        # logout
+        check("logout", call("POST", "/v1/auth/logout", {"refresh": b["refresh"]}, b["access"])[0] == 200)
+        check("logged out: refresh 401", call("POST", "/v1/auth/refresh", {"refresh": b["refresh"]})[0] == 401)
+        check("logged out: access 401", call("GET", "/v1/me", token=b["access"])[0] == 401)
+        # expire and revoke by the --ctl commands
+        with LOCK:
+            ctl_command("expire Tester-1")
+        st, r = call("POST", "/v1/auth/refresh", {"refresh": a2["refresh"]})
+        check("expired: 401 with the words", st == 401 and "expired" in r.get("message", ""))
+        c = sign_in("tester-c")
+        call("PUT", "/v1/me/name", {"name": "Tester-C"}, c["access"])
+        with LOCK:
+            check("revoke", ctl_command("revoke tester-c") == "revoke: Tester-C")
+        check("revoked: access 401", call("GET", "/v1/me", token=c["access"])[0] == 401)
+        check("revoked: refresh 401", call("POST", "/v1/auth/refresh", {"refresh": c["refresh"]})[0] == 401)
+        # decline and expiry
+        st, d = call("POST", "/v1/auth/device", {"provider": "discord"})
+        with LOCK:
+            approve(d["user_code"], deny=True)
+        check("declined: 403", call("POST", "/v1/auth/device/token", {"device_code": d["device_code"]})[1].get(
+            "error") == "access_denied")
+        ARGS.device_ttl = 0.0
+        st, d = call("POST", "/v1/auth/device", {"provider": "discord"})
+        check("expired code: 410", call("POST", "/v1/auth/device/token", {"device_code": d["device_code"]})[0] == 410)
+        check("the dev sign-in cannot take a signed-in name",
+              call("POST", "/v1/auth/dev", {"name": "Tester-1"})[0] == 409)
+        check("the dev sign-in still works", call("POST", "/v1/auth/dev", {"name": "devtest"})[0] == 200)
+        # round OL1b: a lobby's rules (fitted to the event), Showoff's two riders, the host's calls
+        tok = [call("POST", "/v1/auth/dev", {"name": n})[1].get("access", "") for n in ("rulesA", "rulesB", "rulesC")]
+        big = {"pack": -1, "location": 8, "engine": "", "title": "", "mode": 2}
+        st, d = call("POST", "/v1/lobbies", {"settings": {"track": big}}, tok[0])
+        lb = d.get("lobby", {})
+        lid, code = lb.get("id"), lb.get("code", "")
+        check("rules: a new Big Air lobby has Big Air's defaults (Jam, 2 heats, best, contact off)",
+              st == 200 and lb.get("settings", {}).get("rules") == rules_default("bigair"))
+        st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": big, "rules": {"format": "showoff",
+                                                                                     "heats": 3, "contact": 1}}, tok[0])
+        r = d.get("lobby", {}).get("settings", {}).get("rules", {})
+        check("rules: Showoff over 3 heats", st == 200 and r.get("format") == "showoff" and r.get("heats") == 3)
+        check("rules: a member cannot set them",
+              call("PATCH", f"/v1/lobbies/{lid}/settings", {"rules": {}}, tok[1])[0] == 409)
+        check("rules: a second rider joins the Showoff", call("POST", f"/v1/lobbies/{code}/join", {}, tok[1])[0] == 200)
+        st, d = call("POST", f"/v1/lobbies/{code}/join", {}, tok[2])
+        check("rules: a third rider cannot join a Showoff (409 full)", st == 409 and d.get("error") == "full")
+        st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"rules": {"format": "jam", "heats": 9}}, tok[0])
+        r = d.get("lobby", {}).get("settings", {}).get("rules", {})
+        check("rules: heats kept to 1-3", st == 200 and r.get("heats") == 3 and r.get("format") == "jam")
+        check("rules: the third joins the Jam", call("POST", f"/v1/lobbies/{code}/join", {}, tok[2])[0] == 200)
+        check("rules: Showoff refused with three riders", call("PATCH", f"/v1/lobbies/{lid}/settings",
+                                                              {"rules": {"format": "showoff"}}, tok[0])[0] == 409)
+        fr = {"pack": -1, "location": 14, "engine": "", "title": "", "mode": 4}
+        st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": fr, "rules": {"start": 9, "session": 1800,
+                                                                                    "finish": 0, "heats": 3}}, tok[0])
+        r = d.get("lobby", {}).get("settings", {}).get("rules", {})
+        check("rules: Free Ride's start, timer, finish zones (no heats, no format)",
+              st == 200 and (r.get("start"), r.get("session"), r.get("finish"), r.get("heats"), r.get("format"))
+              == (9, 1800, 0, 1, ""))
+        check("rules: Free Ride's lines", rules_lines(r, "freeride") == ["freeride 1", "start 9", "session 1800",
+                                                                           "finish 0"])
+        check("rules: a race's lines", rules_lines(rules_fit({"heats": 2, "race_score": "time"}, "race", 0), "race")
+              == ["heats 2", "race_score time", "contact 1"])
+        check("rules: a Slopestyle Jam's lines", rules_lines(rules_default("slopestyle"), "slopestyle")
+              == ["format jam", "heats 1", "heat_score best", "contact 0"])
+        # round HL2: an event only on its own courses; the presets; the race server's check on a descriptor
+        m2m = {"pack": -1, "location": 10, "engine": "", "title": "Much-2-Much", "mode": 0}
+        st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": m2m, "event": "race"}, tok[0])
+        check("courses: a Race on Much-2-Much (Big Air's) refused (409, the reason)",
+              st == 409 and "doesn't run on Much-2-Much" in d.get("message", ""))
+        check("courses: the lobby kept its Free Ride", S.lobbies[code].settings["track"]["location"] == 14)
+        for bad, word in (({"pack": 0, "location": 0, "engine": "x", "title": "", "mode": 0}, "Track Packs"),
+                          ({"pack": -1, "location": 17, "engine": "", "title": "", "mode": 4}, "not an online"),
+                          ({"pack": -1, "location": 99, "engine": "", "title": "", "mode": 0}, "not an online")):
+            st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": bad}, tok[0])
+            check(f"courses: {word} refused", st == 409 and word in d.get("message", ""))
+        st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": m2m, "event": "bigair"}, tok[0])
+        check("courses: Big Air on Much-2-Much taken (event bigair)",
+              st == 200 and d.get("lobby", {}).get("settings", {}).get("event") == "bigair")
+        def desc(loc, path, ev):
+            mode, event = EVENT_CODES[ev]
+            return f"ssx3race 1\nlocation {loc}\npath {path}\nmode {mode}\nevent {event}\n" + \
+                ("freeride 1\n" if ev == "freeride" else "")
+        check("courses: the descriptor check refuses a Race at 10 and Big Air at 0",
+              descriptor_problem(desc(10, 2, "race")) and descriptor_problem(desc(0, 2, "bigair")))
+        check("courses: the descriptor check takes each event's courses, 22, and path 1's anything",
+              not any(descriptor_problem(desc(loc, 0 if e == "freeride" else 2, e))
+                      for e, locs in EVENT_LOCATIONS.items() for loc in locs + [22])
+              and not descriptor_problem(desc(10, 1, "race")))
+        pre = preset_settings("bigair-showoff")
+        check("presets: bigair-showoff", pre["track"]["location"] == 8 and pre["rules"]["format"] == "showoff")
+        pre = preset_settings("loc=12/format=showoff/heats=3/score=total/contact=0")
+        check("presets: keys", (pre["track"]["location"], pre["rules"]["heats"], pre["rules"]["heat_score"],
+                                pre["rules"]["contact"]) == (12, 3, "total", 0))
+        for spec in ("event=race/loc=10", "loc=17", "colour=red", "event=halfpipe"):
+            try:
+                preset_settings(spec)
+                check(f"presets: {spec} refused", False)
+            except ValueError:
+                pass
+        # six humans: the descriptor every member gets carries the lobby's rules (the text only: no server started)
+        six = [call("POST", "/v1/auth/dev", {"name": f"six{i}"})[1].get("access", "") for i in range(6)]
+        st, d = call("POST", "/v1/lobbies", {"settings": {"track": {"pack": -1, "location": 2, "engine": "",
+                                                                    "title": "", "mode": 0},
+                                                          "rules": {"heats": 3, "race_score": "time", "contact": 0}}},
+                     six[0])
+        code6 = d.get("lobby", {}).get("code", "")
+        joined = [call("POST", f"/v1/lobbies/{code6}/join", {}, k)[0] for k in six[1:]]
+        lb6 = S.lobbies.get(code6)
+        ok = st == 200 and joined == [200] * 5 and lb6 is not None and len(lb6.members) == 6
+        if ok:
+            port = S.port
+            race6 = Race([m[0] for m in lb6.members], lb6.settings["track"], lb6, lb6.settings["rules"])
+            S.next_race, S.port = S.next_race - 1, port     # (not started: no race id or port spent)
+            text = race6.descriptor().splitlines()
+            ok = "humans 6" in text and "ai 0" in text and "riders 6" in text and \
+                all(x in text or not SERVER_KEYS.get("ol1a") for x in ("heats 3", "race_score time", "contact 0"))
+        check("rules: six humans' race descriptor carries the lobby's rules", ok)
+        check("end: refused with no match under way", call("POST", f"/v1/lobbies/{lid}/end", {}, tok[0])[0] == 409)
+        check("end: refused for a member", call("POST", f"/v1/lobbies/{lid}/end", {}, tok[1])[0] == 409)
+    finally:
+        sys.stdout = real
+        httpd.shutdown()
+    logged = out.getvalue()
+    check("no token in the log", not any(s in logged for s in secrets_seen))
+    for f in fails:
+        print("auth self-test FAILED:", f)
+    print(f"auth self-test: {'OK' if not fails else 'FAILED'} ({len(secrets_seen)} tokens issued, none logged)")
+    return 1 if fails else 0
+
+
+def alpha_self_test():
+    """Round AH: the alpha's sign-in through tools/online/fake_discord.py, invites, bans, limits, crash reports,
+    maintenance and the race cap, on a loopback port of this process (a fresh state; its files in a temp folder)."""
+    global S
+    import io
+    import socket as so
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        import fake_discord
+    except ImportError:
+        print("alpha self-test: skipped (no fake_discord.py next to hub_stub.py)")
+        return 0
+    tmp = tempfile.mkdtemp(prefix="hub_alpha_")
+    S = State()
+    ARGS.alpha, ARGS.state, ARGS.builds, ARGS.data = True, os.path.join(tmp, "state.json"), "*", "*"
+    ARGS.crash_dir, ARGS.trust_proxy, ARGS.auto_approve, ARGS.device_rate = os.path.join(tmp, "crash"), True, -1, 5
+    ARGS.rate, ARGS.device_ttl = (10.0, 20.0), 600.0
+    os.makedirs(ARGS.crash_dir, mode=0o700)
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    httpd.daemon_threads = True
+    hub = f"http://127.0.0.1:{httpd.server_address[1]}"
+    redirect = hub + "/auth/discord/callback"
+    fake, fhttpd, base = fake_discord.serve(0, "100000000000000001", "fake-test-secret", redirect)
+    DISCORD.update(id="100000000000000001", secret="fake-test-secret", redirect=redirect, public=hub,
+                   authorize=base + "/oauth2/authorize", api=base + "/api/v10")
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    out, real = io.StringIO(), sys.stdout
+    fails, codes, ip = [], [], [0]
+
+    def xff():                                  # each step from its own address (Caddy's X-Forwarded-For)
+        ip[0] += 1
+        return {"X-Forwarded-For": f"203.0.113.{ip[0] % 250}"}
+
+    def call(method, path, body=None, token="", raw=None, headers=None):
+        h = dict(headers or xff())
+        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+        if data is not None:
+            h["Content-Type"] = "application/json"
+        if token:
+            h["Authorization"] = "Bearer " + token
+        req = urllib.request.Request(hub + path, data=data, method=method, headers=h)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                st, got = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            st, got = e.code, e.read()
+        try:
+            return st, json.loads(got)
+        except ValueError:
+            return st, {}
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    def device():
+        st, d = call("POST", "/v1/auth/device", {"provider": "discord"})
+        check("device: 200, the page on the public address", st == 200 and d.get("verify_url") == hub + "/device")
+        return d
+
+    def tokens(d):
+        return call("POST", "/v1/auth/device/token", {"device_code": d.get("device_code", "")})
+
+    def invite(note):
+        with LOCK:
+            text = ctl_command(f"invite {note}")
+        code = text.split()[1]
+        codes.append(code)
+        return code
+
+    sys.stdout = out
+    try:
+        check("no test sign-in: /v1/auth/dev 404", call("POST", "/v1/auth/dev", {"name": "devtest"})[0] == 404)
+        check("no email sign-in", call("POST", "/v1/auth/device", {"provider": "email"})[0] == 400)
+        with LOCK:
+            check("no approve by ctl", "not in alpha mode" in ctl_command("approve all"))
+        # a Discord id with no invite: the invite page; five wrong tries and the game hears "invite-only"
+        d = device()
+        st, msg, trail = fake_discord.browse(hub, d["user_code"], "200000000000000001:Nobody", "", xff())
+        check(f"not invited: refused ({st} {msg})", st == 403 and "invite-only" in msg)
+        check("not invited: still waiting after one try", tokens(d)[0] == 428)
+        for _ in range(4):
+            st, msg, _ = fake_discord.browse(hub, d["user_code"], "200000000000000001:Nobody", "ZZZZZ-ZZZZZ", xff())
+        st, t = tokens(d)
+        check(f"not invited: the game hears invite-only ({st})", st == 403 and "invite-only" in t.get("message", ""))
+        # an invite binds a Discord id at its first sign-in
+        code = invite("tester A")
+        d = device()
+        st, msg, trail = fake_discord.browse(hub, d["user_code"], "300000000000000001:TesterA", code.lower(), xff())
+        check(f"invited: welcome ({st} {msg} {trail})", st == 200 and "Welcome" in msg and trail == [200, 303, 302,
+                                                                                                    200, 200])
+        st, a = tokens(d)
+        check("invited: tokens", st == 200 and a.get("access") and a.get("refresh"))
+        check("invited: picks a name first", a.get("me", {}).get("name_set") is False)
+        check("named", call("PUT", "/v1/me/name", {"name": "TesterA"}, a.get("access", ""))[0] == 200)
+        # the same invite again, from another Discord id: refused
+        d = device()
+        st, msg, _ = fake_discord.browse(hub, d["user_code"], "300000000000000002:TesterB", code, xff())
+        check(f"an invite used twice is refused ({st} {msg})", st == 403 and "already used" in msg)
+        check("... and that game still waits", tokens(d)[0] == 428)
+        # the bound id signs in again with no invite; a Discord Cancel declines
+        d = device()
+        st, msg, _ = fake_discord.browse(hub, d["user_code"], "300000000000000001:TesterA", None, xff())
+        st2, a2 = tokens(d)
+        check(f"bound: signed in again ({st} {msg})", st == 200 and "TesterA" in msg and st2 == 200
+              and a2.get("me", {}).get("id") == a.get("me", {}).get("id"))
+        d = device()
+        st, msg, _ = fake_discord.browse(hub, d["user_code"], "deny", None, xff())
+        check(f"Discord's Cancel declines ({msg})", "cancelled" in msg and tokens(d)[0] == 403)
+        check("a state works once", fake_discord.fetch(hub + "/auth/discord/callback?code=x&state=nope")[0] == 400)
+        # a code typed that no game waits for
+        st, _, page = fake_discord.fetch(hub + "/device", {"code": "BBBB-CCCC", "action": "discord"}, xff())
+        check("an unknown code: 404 page", st == 404 and "No sign-in is waiting" in page)
+        # the body's limits and types
+        tok = a2.get("access") or a.get("access", "")
+        check("413 past 64 KB", call("PUT", "/v1/me/riders", raw=b"{" + b" " * 70000 + b"}", token=tok)[0] == 413)
+        check("400 not JSON", call("PUT", "/v1/me/riders", raw=b"{nope", token=tok)[0] == 400)
+        check("400 a JSON list", call("PUT", "/v1/me/riders", raw=b"[1,2]", token=tok)[0] == 400)
+        check("400 deep JSON", call("PUT", "/v1/me/riders", raw=b"[" * 30000 + b"]" * 30000, token=tok)[0] in (400,
+                                                                                                             413))
+        check("400 a wrong type", call("PUT", "/v1/me/riders", {"riders": "abc"}, tok)[0] == 400)
+        st, lb = call("POST", "/v1/lobbies", {"settings": {"track": {"location": 0, "title": "x" * 400,
+                                                                     "junk": [1] * 100}, "junk": 1,
+                                                           "visibility": 1, "region": 0, "empty_slots": 0}}, tok)
+        tr = lb.get("lobby", {}).get("settings", {}).get("track", {})
+        check("a lobby's track cleaned", st == 200 and len(tr.get("title", "")) <= 48 and "junk" not in tr
+              and "junk" not in lb.get("lobby", {}).get("settings", {}))
+        lid = lb.get("lobby", {}).get("id")
+        # the race cap: a live race fills it; the start is refused with no_server
+        S.max_races = 1
+        dummy = Race.__new__(Race)
+        dummy.state, dummy.proc, dummy.port = "racing", None, 1
+        S.races[999] = dummy
+        call("POST", f"/v1/lobbies/{lid}/ready", {"ready": True}, tok)
+        st, r = call("POST", f"/v1/lobbies/{lid}/start", {}, tok)
+        check(f"the race cap: 503 no_server ({st} {r.get('error')})", st == 503 and r.get("error") == "no_server")
+        S.races.pop(999)
+        call("POST", f"/v1/lobbies/{lid}/leave", {}, tok)
+        # maintenance
+        with LOCK:
+            ctl_command("maintenance Back at 20:00")
+        st, r = call("POST", "/v1/queue", {"mode": 0}, tok)
+        check("maintenance: the queue refused (503)", st == 503 and r.get("error") == "maintenance"
+              and r.get("message") == "Back at 20:00")
+        st, r = call("GET", "/v1/status")
+        check("maintenance: the status says so", r.get("status", {}).get("maintenance") is True)
+        with LOCK:
+            ctl_command("maintenance off")
+        st, r = call("POST", "/v1/queue", {"mode": 0, "format": "jam", "region": 0, "riders": [4, 0, 8, 5, 9, 6],
+                                           "looks": [[], [], [], [], [], []]}, tok)
+        check(f"maintenance off: the queue works (the client's body: {st} {r.get('message', '')})", st == 200)
+        call("DELETE", "/v1/queue", {}, tok)
+        # crash reports: text, 0600, three a day
+        st, r = call("POST", "/v1/crash", {"text": "EXCEPTION_ACCESS_VIOLATION\x00\x07 at 0x1234\n", "kind": "crash"},
+                     tok)
+        files = glob_crash = sorted(os.listdir(ARGS.crash_dir))
+        check("crash: saved", st == 200 and len(files) == 1)
+        if files:
+            pth = os.path.join(ARGS.crash_dir, files[0])
+            body = open(pth, encoding="utf-8").read()
+            check("crash: 0600, control characters dropped", (os.name == "nt" or os.stat(pth).st_mode & 0o777 == 0o600)
+                  and "\x00" not in body and "at 0x1234" in body)
+        check("crash: signed in only", call("POST", "/v1/crash", {"text": "x"})[0] == 401)
+        check("crash: 256 KB", call("POST", "/v1/crash", {"text": "x" * (CRASH_MAX + 5000)}, tok)[0] == 413)
+        call("POST", "/v1/crash", {"text": "two"}, tok), call("POST", "/v1/crash", {"text": "three"}, tok)
+        check("crash: three a day", call("POST", "/v1/crash", {"text": "four"}, tok)[0] == 429 and
+              len(os.listdir(ARGS.crash_dir)) == 3 and glob_crash is not None)
+        # rates: an address's sign-ins (5 a minute); an account's calls (10 a second, bursts of 20)
+        one = {"X-Forwarded-For": "198.51.100.7"}
+        sts = [call("POST", "/v1/auth/device", {"provider": "discord"}, headers=one)[0] for _ in range(6)]
+        check(f"rate: the 6th sign-in a minute from one address 429 ({sts})", sts[:5] == [200] * 5 and sts[5] == 429)
+        time.sleep(2.1)
+        sts = [call("GET", "/v1/me", token=tok)[0] for _ in range(40)]
+        check(f"rate: an account's burst past 20 is 429 ({sts.count(429)})", 429 in sts and sts[:15] == [200] * 15)
+        time.sleep(2.1)
+        # one event stream per account: a second one closes the first
+        port = httpd.server_address[1]
+
+        def stream():
+            c = so.create_connection(("127.0.0.1", port), timeout=5)
+            c.sendall(f"GET /v1/events HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {tok}\r\n\r\n".encode())
+            c.recv(4096)
+            return c
+        s1 = stream()
+        s2 = stream()
+        try:
+            s1.settimeout(3)
+            while s1.recv(4096):                # (its hello may still come first), then the end
+                pass
+        except OSError:
+            check("one stream per account: the old one closed", False)
+        s1.close(), s2.close()
+        # a ban: signed out, and no sign-in
+        with LOCK:
+            check("ban", ctl_command("ban TesterA testing").startswith("ban: TesterA"))
+        check("banned: the access token is refused", call("GET", "/v1/me", token=tok)[0] == 401)
+        d = device()
+        st, msg, _ = fake_discord.browse(hub, d["user_code"], "300000000000000001:TesterA", None, xff())
+        check(f"banned: no sign-in ({st} {msg})", st == 403 and tokens(d)[0] == 403)
+        with LOCK:
+            check("unban", ctl_command("unban TesterA") == "unban: TesterA")
+            listing = ctl_command("invites") + ctl_command("accounts") + ctl_command("status")
+        check("the admin's lists", "used" in listing and "TesterA" in listing and "300000000000000001" in listing)
+        with LOCK:
+            check("delete on request", ctl_command("delete TesterA").startswith("delete: account"))
+        check("Discord: every token exchange ok", ("token", "bad client") not in fake.calls
+              and ("token", "bad grant") not in fake.calls)
+        state = open(ARGS.state).read()
+        check("the state file: version 2, invite hashes, no codes", '"version": 2' in state
+              and digest(code) in state and not any(c in state for c in codes))
+        check("the state file: 0600", os.name == "nt" or os.stat(ARGS.state).st_mode & 0o777 == 0o600)
+    finally:
+        sys.stdout = real
+        httpd.shutdown()
+        fhttpd.shutdown()
+    logged = out.getvalue()
+    check("no invite code, client secret or token in the log", not any(c in logged for c in codes)
+          and "fake-test-secret" not in logged and (not tok or tok not in logged))
+    shutil.rmtree(tmp, ignore_errors=True)
+    for f in fails:
+        print("alpha self-test FAILED:", f)
+    if fails and os.environ.get("HUB_TEST_LOG"):
+        print(logged)
+    print(f"alpha self-test: {'OK' if not fails else 'FAILED'} (Discord sign-in through the fake, invites, bans, "
+          f"limits, crash reports, maintenance, the race cap; {len(fake.calls)} calls to the fake)")
+    return 1 if fails else 0
+
+
+# ---- the service's state ---------------------------------------------------------------------------------------------
+
+NAMES = ["Moby", "Kaori", "Allegra", "Mac", "Zoe", "Griff", "Elise", "Nate", "Psymon", "Viggo"]
+# the SSX 3 race tracks online races use (round H3: the five race locations the descriptor takes, eBELocationID 0-4,
+# the lobby picker's list; imported tracks are H6's). The client shows the game's own name for an SSX 3 location, so
+# the titles here are the stub's log's only.
+POOL = [{"pack": -1, "location": loc, "engine": "", "title": title, "mode": 0}
+        for loc, title in enumerate(["Snow Jam", "BRA2", "CRA3", "DRA4", "ERA5"])]
+# Round OM1a: the trick events' Showoff (--showoff LOC): (descriptor mode, event, name) by the location's event
+SHOWOFF_EVENTS = {"slopestyle": (1, 1, "Slopestyle"), "bigair": (2, 3, "Big Air"), "superpipe": (3, 2, "Super Pipe")}
+
+
+def showoff_event(loc):
+    """The trick event of SSX 3 location LOC (5-7, 8-10, 11-13), or None."""
+    return "slopestyle" if 5 <= loc <= 7 else "bigair" if 8 <= loc <= 10 else "superpipe" if 11 <= loc <= 13 else None
+
+
+def showoff_track():
+    """--showoff's track: the event's course, named "Event - Showoff" (memory: the format beside the event)."""
+    ev = showoff_event(ARGS.showoff)
+    mode, _, name = SHOWOFF_EVENTS[ev]
+    return {"pack": -1, "location": ARGS.showoff, "engine": "", "title": f"{name} - Showoff", "mode": mode,
+            "format": "showoff"}
+
+
+# ---- round OL1b: a lobby's rules and Quick Match's defaults (notes/online/HUB.md section 25) ----
+# The event follows the course: (descriptor mode, event) and SSX 3's locations per event (MODES_ONLINE.md 1.1).
+EVENT_CODES = {"race": (0, 0), "slopestyle": (1, 1), "bigair": (2, 3), "superpipe": (3, 2), "freeride": (4, 12)}
+EVENT_NAMES = {"race": "Race", "slopestyle": "Slopestyle", "bigair": "Big Air", "superpipe": "Super Pipe",
+               "freeride": "Free Ride"}
+EVENT_LOCATIONS = {"race": [0, 1, 2, 3, 4], "slopestyle": [5, 6, 7], "bigair": [8, 9, 10],
+                   "superpipe": [11, 12, 13], "freeride": [14, 15, 16]}
+QUEUE_EVENTS = ["race", "slopestyle", "bigair", "superpipe"]   # the client's PcHubEventKind 0-3 (no Free Ride)
+FREERIDE_STARTS = {14: 10, 15: 9, 16: 7}  # start points per location: Peak 1-3's backcountry (OF1, OF2)
+TIMERS = (300, 600, 900, 1800, 0)   # Free Ride's timer choices, seconds (0: no limit)
+TRICK = ("slopestyle", "bigair", "superpipe")
+
+
+def track_event(track):
+    """The event of TRACK (a lobby's or a match's): an SSX 3 location's, or a Track Packs track's mode."""
+    if int(track.get("pack", -1)) >= 0:
+        return {1: "slopestyle", 2: "bigair", 4: "freeride"}.get(int(track.get("mode", 0)), "race")
+    loc = int(track.get("location", 0))
+    return next((e for e, locs in EVENT_LOCATIONS.items() if loc in locs), "race" if loc < 14 else "freeride")
+
+
+def rules_default(event, fmt="jam"):
+    """PcHubRulesDefault: Quick Match's rules, and a new lobby's (D2, D7; main's: Big Air / Super Pipe 2 heats)."""
+    fmt = (fmt if fmt in ("jam", "showoff") else "jam") if event in TRICK else ""
+    return {"format": fmt, "heats": 2 if event in ("bigair", "superpipe") else 1, "heat_score": "best",
+            "race_score": "points", "contact": 0 if fmt == "jam" else 1, "start": 0 if event == "freeride" else -1,
+            "session": 600 if event == "freeride" else 0, "finish": 1}
+
+
+def rules_fit(rules, event, location):
+    """PcHubRulesFit: RULES (a client's, maybe partial) kept to what EVENT takes; the missing keys the defaults'."""
+    rules = rules or {}
+    r = rules_default(event, rules.get("format") or "jam")
+    for k in r:
+        if k in rules and rules[k] is not None:
+            r[k] = rules[k]
+    try:
+        r["heats"] = min(3, max(1, int(r["heats"])))
+        r["contact"] = 1 if int(r["contact"]) else 0
+        r["start"], r["session"], r["finish"] = int(r["start"]), int(r["session"]), 1 if int(r["finish"]) else 0
+    except (TypeError, ValueError):
+        raise Fail(400, "bad_request", "Bad rules.")
+    r["heat_score"] = "total" if r["heat_score"] == "total" else "best"
+    r["race_score"] = "time" if r["race_score"] == "time" else "points"
+    if event in TRICK:
+        r["format"] = "showoff" if r["format"] == "showoff" else "jam"
+    else:
+        r["format"] = ""
+    if event == "freeride":
+        r.update({"heats": 1, "contact": 1})
+        if not 0 <= r["start"] < FREERIDE_STARTS.get(location, 0):
+            r["start"] = 0 if location in FREERIDE_STARTS else -1
+        if r["session"] not in TIMERS:
+            r["session"] = 600
+    else:
+        r.update({"start": -1, "session": 0, "finish": 1})
+    return r
+
+
+# ---- round HL2: only an event on its own courses (notes/online/HUB.md section 31, MODES_ONLINE.md section 1.1) ----
+# SSX 3's own table: cBENewRaceInterface::getLocationDefaultGameEvent / getLocationDefaultGameMode
+# (src/be/beintnewrace.cpp, matched): 0-4 race, 5-7 Slopestyle, 8-10 Big Air, 11-13 Super Pipe, 14-21 Free Ride
+# (the hubs 17-21 have no start point of their own: not offered); the game's event and mode codes are EVENT_CODES
+# (gameEventDB's iValidMode).
+def course_event(loc):
+    """The event of SSX 3 course LOC that online offers (EVENT_LOCATIONS), or None."""
+    return next((e for e, locs in EVENT_LOCATIONS.items() if loc in locs), None)
+
+
+def track_problem(track, event=None):
+    """Round HL2: why TRACK (a lobby's) cannot be raced online with EVENT (a PcHubEventKind key, or None: the
+    course's), in the player's words; None when it can."""
+    if not isinstance(track, dict):
+        return "That track is not valid."
+    try:
+        pack, loc = int(track.get("pack", -1)), int(track.get("location", 0))
+    except (TypeError, ValueError):
+        return "That track is not valid."
+    if pack >= 0:
+        return "Track Packs tracks can't be raced online yet."
+    course = course_event(loc)
+    if course is None:
+        return f"Location {loc} is not an online course."
+    if event is not None and event not in EVENT_CODES:
+        return f"There is no event {event!r}."
+    if event is not None and event != course:
+        title = track.get("title") or f"location {loc}"
+        return f"{EVENT_NAMES[event]} doesn't run on {title}: it is a {EVENT_NAMES[course]} course."
+    return None
+
+
+def descriptor_problem(text):
+    """Round HL2: the race server's own check (pc/net/format.cpp PcNetCourseCheck), on a descriptor's text: a path-2
+    or free ride descriptor's mode and event are one event's, and its location is a course of that event."""
+    d = dict(line.split(" ", 1) for line in text.splitlines() if " " in line)
+    try:
+        loc, path, mode, event = (int(d.get(k, "-1")) for k in ("location", "path", "mode", "event"))
+    except ValueError:
+        return "bad numbers"
+    if path != 2 and d.get("freeride") != "1":
+        return None
+    name = next((e for e, codes in EVENT_CODES.items() if codes == (mode, event)), None)
+    if name is None:
+        return f"mode {mode} and event {event} are not one event's"
+    if loc != 22 and course_event(loc) != name and not (name == "freeride" and 17 <= loc <= 21):
+        return f"location {loc} is not a {EVENT_NAMES[name]} course"
+    return None
+
+
+# Round HL2: the host launcher's lobby presets (ssx3_hub.bat / ssx3_hub_host.bat PRESET; --preset): a name, or keys as
+# SSX3_HUB_TEST's rules: (event, loc, format, heats, score, contact, start, session, finish), "/"-separated.
+PRESETS = {"race": "event=race", "race-3heats": "event=race/heats=3/score=time",
+           "slopestyle": "event=slopestyle/format=jam", "slopestyle-showoff": "event=slopestyle/format=showoff",
+           "bigair": "event=bigair/format=jam", "bigair-showoff": "event=bigair/format=showoff",
+           "superpipe": "event=superpipe/format=jam", "superpipe-showoff": "event=superpipe/format=showoff",
+           "freeride": "event=freeride/session=300"}
+
+
+def preset_settings(spec):
+    """--preset SPEC (a PRESETS name, "K=V/K=V...", or @FILE of such lines, # comments): a lobby's {track, rules}.
+    Raises ValueError with the reason."""
+    spec = (spec or "").strip()
+    if spec.startswith("@"):
+        with open(spec[1:], encoding="utf-8", errors="replace") as f:
+            spec = "/".join(x.split("#")[0].strip() for x in f if x.split("#")[0].strip())
+    spec = PRESETS.get(spec.lower(), spec)
+    kv = {}
+    for part in filter(None, re.split(r"[/\s]+", spec)):
+        k, sep, v = part.partition("=")
+        if not sep or k not in ("event", "loc", "format", "heats", "score", "contact", "start", "session", "finish"):
+            raise ValueError(f"{part!r}: a preset is one of {', '.join(PRESETS)}, or keys event, loc, format, heats, "
+                             "score, contact, start, session, finish (K=V, /-separated)")
+        kv[k] = v
+    event = kv.get("event")
+    if event is not None and event not in EVENT_LOCATIONS:
+        raise ValueError(f"event {event!r}: one of {', '.join(EVENT_LOCATIONS)}")
+    loc = int(kv["loc"]) if "loc" in kv else EVENT_LOCATIONS[event or "race"][0]
+    track = {"pack": -1, "location": loc, "engine": "", "title": "", "mode": 0}
+    why = track_problem(track, event)
+    if why:
+        raise ValueError(why)
+    event = course_event(loc)
+    rules = {"format": kv.get("format", "jam")}
+    for k in ("heats", "contact", "start", "session", "finish"):
+        if k in kv:
+            rules[k] = kv[k]
+    if "score" in kv:
+        rules["heat_score" if event in TRICK else "race_score"] = kv["score"]
+    return {"track": track, "rules": rules_fit(rules, event, loc)}
+
+
+def rules_lines(r, event):
+    """The descriptor's lines of rules R (RACE.md section 2; round OL1a's keys and OF1's / OM1a's)."""
+    if event == "freeride":
+        return ["freeride 1", f"start {r['start']}", f"session {r['session']}", f"finish {r['finish']}"]
+    lines = [f"format {r['format']}"] if event in TRICK else []
+    lines.append(f"heats {r['heats']}")
+    lines.append(f"heat_score {r['heat_score']}" if event in TRICK else f"race_score {r['race_score']}")
+    return lines + [f"contact {r['contact']}"]
+
+
+SERVER_KEYS = {}
+
+
+def server_keys():
+    """What the race server takes. Round OL1a's keys (heats, heat_score, race_score, contact) are sent until a server
+    refuses one (the descriptor's parser refuses a key it does not know: "unknown key" in its log, before round OL1a):
+    then they are held back (logged) and that race's server starts again (Race.refused_rules). Jam: the exe's own
+    refusal ("format jam is not available yet", round OM1a) means it does not run Jam (round OM1b's)."""
+    if not SERVER_KEYS:
+        try:
+            exe = open(ARGS.exe, "rb").read() if ARGS.exe else b""
+        except OSError:
+            exe = b""
+        SERVER_KEYS["ol1a"] = True
+        SERVER_KEYS["jam"] = b"format jam is not available yet" not in exe and bool(exe)
+        log(f"race server: Jam {'runs' if SERVER_KEYS['jam'] else 'not available yet (round OM1b)'}")
+    return SERVER_KEYS
+
+
+CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"      # no 0 O 1 I L
+NAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,12}$")
+
+LOCK = threading.RLock()
+
+
+class ThreadValue(threading.local):
+    """The current request's header (each request runs on a thread of its own)."""
+    value = ""
+
+    def get(self):
+        return self.value
+
+    def set(self, v):
+        self.value = v
+
+
+BUILD, DATA = ThreadValue(), ThreadValue()
+ARGS = None
+
+
+def log(msg):
+    print(time.strftime("%H:%M:%S"), msg, flush=True)
+
+
+class Account:
+    def __init__(self, aid, name, provider="dev"):
+        self.id, self.name = aid, name
+        self.provider = provider               # round H5: "discord" / "email" (the device flow), "dev" (auth/dev)
+        self.name_set = bool(name)             # a new device-flow account picks its rider name first
+        self.name_changed = 0.0
+        self.riders = [4, 0, 8, 5, 9, 6]       # the game's default list until PUT /v1/me/riders
+        self.looks = [[] for _ in range(6)]    # round H4: each rank's look, its shown bolt ids ([]: default gear)
+        self.events = None                     # the open event stream's queue
+        self.ticket = None
+        self.queue_key = ("race", "")           # round OL1b: Quick Match's event and format
+        self.lobby = None
+        self.race = None
+        self.build = ""                        # the X-SSX3-Build and X-SSX3-Data of its newest call (round H3)
+        self.data = ""
+        self.discord_id, self.discord_name = "", ""     # round AH: the Discord id bound by an invite, its username
+        self.created = time.time()
+        self.banned = ""                       # round AH: the admin's ban (its reason): no sign-in
+        self.invite = ""                       # round AH: the invite's note that let it in
+
+
+class State:
+    def __init__(self):
+        self.accounts, self.lobbies, self.races = {}, {}, {}
+        self.tokens = {}                        # round H5: access token -> (account, expires, family or None)
+        self.refresh = {}                       # the SHA-256 of a refresh token (current or spent) -> its family
+        self.families, self.devices, self.identities = {}, {}, {}
+        self.queue = []                         # [(account, joined)] in queue order
+        self.next_id, self.next_lobby, self.next_race, self.next_ticket = 1001, 1, 1, 1
+        self.port = 0
+        # round AH: the alpha's invites (hash -> record), banned Discord ids (no account yet), OAuth states and invite
+        # tickets in flight (one-time, 10 min), the maintenance message, the race cap, crash reports a day
+        self.invites, self.bans, self.oauth, self.tickets = {}, {}, {}, {}
+        self.maintenance, self.max_races, self.crashes = "", 0, {}
+        self.waiting = False                    # Quick Match waits for a free race server (the cap)
+
+    def push(self, acc, kind, data):
+        if acc is not None and acc.events is not None:
+            acc.events.put((kind, data))
+
+
+S = State()
+
+
+# ---- sign-in (round H5): the device flow, access / refresh tokens, rider names --------------------------------------
+#
+# The device flow (HUB.md section 7.1; RFC 8628's shape): POST /v1/auth/device gives the game a device code (secret:
+# it polls with it) and a user code (shown in the game, confirmed on the stub's page /device, or by the --ctl file's
+# `approve CODE`, or after --auto-approve seconds). The page stands in for Discord / email: an "identity" is any text,
+# the same identity the same account. A new account picks its rider name (PUT /v1/me/name) before it can queue or
+# join a lobby. Tokens are opaque random strings: the access token (Bearer, --access-ttl s) lives in memory; the
+# refresh token (--refresh-ttl s) is kept only as its SHA-256, in a family (one sign-in on one device). Each refresh
+# rotates it: the old one is spent, and a spent one coming back revokes the family (a copied token), except the
+# newest spent one within GRACE s (its reply lost on the way: a new pair again). Logout, the reuse, and the --ctl
+# file's `revoke NAME` revoke families (an `auth.revoked` event, then the account's event stream closes); `expire NAME`
+# ends them as if their time had run out. An event stream closes when its access token stops being valid, so the game
+# refreshes (or finds it is signed out) within about 10 s. --state FILE keeps the accounts, the names, the Riders lists,
+# the identities' hashes and the live families' hashes across restarts. No token is ever written or logged.
+
+USER_CODE_CHARS = "BCDFGHJKLMNPQRSTVWXZ"     # RFC 8628 section 6.1: consonants only (no words); shown as XXXX-XXXX
+PROVIDERS = {"discord": "Discord", "email": "Email"}
+RESERVED = {"ai", "airider", "admin", "server", "host", "system", "guest", "player", "ssx", "ssx3", "ea", "easports",
+            "online", "moderator", "support", "staff", "official", "nobody", "unknown",
+            "moby", "kaori", "allegra", "mac", "zoe", "griff", "elise", "nate", "psymon", "viggo"}
+BLOCKED = ("admin", "moderator", "official", "staff")     # in any name (the real service's filter has its own list)
+GRACE = 60.0
+
+
+def digest(token):
+    return hashlib.sha256(str(token).encode()).hexdigest()
+
+
+def name_problem(name, dev=False):
+    """@return (status, word, message) when @p name cannot be a rider name, else None (@p dev: auth/dev's test names,
+    no reserved list)."""
+    if not 3 <= len(name) <= 12:
+        return 400, "name_invalid", "Names are 3 to 12 characters."
+    if not NAME_RE.match(name):
+        return 400, "name_invalid", "Use letters, digits, - and _ only."
+    if not name[0].isalnum():
+        return 400, "name_invalid", "Start with a letter or a digit."
+    low = name.lower()
+    if not dev and (low in RESERVED or re.fullmatch(r"rider[0-9]*", low) or any(b in low for b in BLOCKED)):
+        return 400, "name_reserved", "That name is reserved. Try another."
+    return None
+
+
+def name_owner(name):
+    low = name.lower()
+    return next((a for a in S.accounts.values() if a.name_set and a.name.lower() == low), None)
+
+
+def suggestions(name):
+    """Three free names near @p name (a taken name's reply)."""
+    base = re.sub(r"[^A-Za-z0-9_-]", "", name).lstrip("-_")[:9] or "Snow"
+    out = []
+    for _ in range(200):
+        cand = f"{base}{secrets.randbelow(1000)}"
+        if len(out) == 3:
+            break
+        if cand not in out and not name_problem(cand) and not name_owner(cand):
+            out.append(cand)
+    return out
+
+
+class Family:
+    """One sign-in on one device: its refresh token's hash, the spent ones, when it ends, and whether it is revoked."""
+
+    def __init__(self, acc, device, fid=None):
+        self.id = fid or secrets.token_hex(8)
+        self.acc, self.device = acc, device
+        self.current, self.spent = "", {}           # hashes; spent: hash -> when
+        self.expires, self.revoked = 0.0, ""
+
+
+class Device:
+    """A device sign-in waiting for its user code's confirmation."""
+
+    def __init__(self, provider):
+        self.code = secrets.token_urlsafe(32)
+        self.user = "".join(secrets.choice(USER_CODE_CHARS) for _ in range(8))
+        self.provider = provider
+        self.created = time.time()
+        self.expires = self.created + ARGS.device_ttl
+        self.status, self.acc = "pending", None
+        self.reason = ""                        # round AH: why it was declined (the game shows it)
+        self.tries = 0                          # round AH: wrong invite codes for this game's code
+
+    def shown(self):
+        return f"{self.user[:4]}-{self.user[4:]}"
+
+
+def issue(acc, fam):
+    """A new access token, and for a family a new refresh token (the old one spent). @return the reply's object"""
+    now = time.time()
+    access = secrets.token_urlsafe(24)
+    S.tokens[access] = (acc, now + ARGS.access_ttl, fam)
+    out = {"access": access, "expires_in": int(ARGS.access_ttl), "me": me_json(acc), "status": status_json()}
+    if fam is not None:
+        if fam.current:
+            fam.spent[fam.current] = now
+        refresh = secrets.token_urlsafe(32)
+        fam.current = digest(refresh)
+        fam.expires = now + ARGS.refresh_ttl
+        S.refresh[fam.current] = fam
+        out.update(refresh=refresh, refresh_expires_in=int(ARGS.refresh_ttl))
+        save_state()
+    return out
+
+
+def access_account(token):
+    """The account of a live access token, else None (expired or revoked ones are dropped)."""
+    t = S.tokens.get(token or "")
+    if t is None:
+        return None
+    acc, expires, fam = t
+    if time.time() >= expires or (fam is not None and (fam.revoked or time.time() >= fam.expires)):
+        S.tokens.pop(token, None)
+        return None
+    return acc
+
+
+def revoke_family(fam, why):
+    if fam.revoked:
+        return
+    fam.revoked = why
+    for k in [k for k, (_, _, f) in S.tokens.items() if f is fam]:
+        del S.tokens[k]
+    log(f"auth: {fam.acc.name or fam.acc.id}: a sign-in revoked ({why})")
+    save_state()
+
+
+def refresh_tokens(token):
+    """POST /v1/auth/refresh: rotation (see the section's comment)."""
+    h = digest(token or "")
+    fam = S.refresh.get(h)
+    now = time.time()
+    if fam is None:
+        raise Fail(401, "signed_out", "Sign in again.")
+    if fam.revoked:
+        raise Fail(401, "signed_out", "You were signed out. Sign in again.")
+    if h != fam.current:
+        newest = max(fam.spent.values()) if fam.spent else 0.0
+        if not (fam.spent.get(h) == newest and now - newest < GRACE):
+            revoke_family(fam, "a spent refresh token came back")
+            raise Fail(401, "signed_out", "Your sign-in was used somewhere else. Sign in again.")
+        log(f"auth: {fam.acc.name or fam.acc.id}: the newest spent refresh token again (grace): a new pair")
+    if now >= fam.expires:
+        raise Fail(401, "signed_out", "Your sign-in expired. Sign in again.")
+    return issue(fam.acc, fam)
+
+
+def revoke_account(acc, why, message):
+    leave_everything(acc)
+    for fam in [f for f in S.families.values() if f.acc is acc and not f.revoked]:
+        revoke_family(fam, why)
+    for k in [k for k, (a, _, _) in S.tokens.items() if a is acc]:
+        del S.tokens[k]
+    S.push(acc, "auth.revoked", {"reason": message})
+    S.push(acc, None, None)                     # then its event stream closes
+
+
+def device_start(body, here):
+    """POST /v1/auth/device. HERE: the IP:PORT the request came in on (round XH1: the page's address, so a game on
+    another PC is sent to an address it reaches)."""
+    provider = str(body.get("provider") or "discord").lower()
+    if provider not in PROVIDERS:
+        raise Fail(400, "not_allowed", "No such sign-in.")
+    if ARGS.alpha and provider != "discord":    # round AH: the alpha signs in with Discord only (D1)
+        raise Fail(400, "not_allowed", "The alpha signs in with Discord only.")
+    if len(S.devices) >= DEVICES_MAX:
+        raise Fail(503, "busy", "Too many sign-ins are waiting. Try again in a minute.")
+    d = Device(provider)
+    while any(x.user == d.user for x in S.devices.values()):
+        d = Device(provider)
+    S.devices[d.code] = d
+    log(f"auth: device sign-in {d.shown()} ({PROVIDERS[provider]}) waits {ARGS.device_ttl:g} s")
+    url = f"{DISCORD['public']}/device" if ARGS.alpha else f"http://{here}/device"
+    return {"device_code": d.code, "user_code": d.shown(), "verify_url": url,
+            "verify_url_complete": f"{url}?code={d.shown()}", "interval": ARGS.device_interval,
+            "expires_in": int(ARGS.device_ttl)}
+
+
+def device_token(body):
+    d = S.devices.get(str(body.get("device_code") or ""))
+    if d is None:
+        raise Fail(410, "expired_token", "That sign-in is no longer waiting. Start again.")
+    if time.time() >= d.expires:
+        S.devices.pop(d.code, None)
+        raise Fail(410, "expired_token", "The code expired. Start again for a new one.")
+    if d.status == "denied":
+        S.devices.pop(d.code, None)
+        raise Fail(403, "access_denied", d.reason or "Sign-in was declined.")
+    if d.status == "pending":
+        raise Fail(428, "authorization_pending", "Waiting for the code to be confirmed.")
+    S.devices.pop(d.code, None)
+    if d.acc.banned or d.acc.id not in S.accounts:    # round AH: banned or deleted since the approval
+        S.devices.pop(d.code, None)
+        raise Fail(403, "banned", "This account can't sign in to the alpha.")
+    fam = Family(d.acc, PROVIDERS[d.provider])
+    S.families[fam.id] = fam
+    log(f"auth: {d.acc.name or 'account ' + str(d.acc.id)} signed in ({fam.device}, device {d.shown()})")
+    return issue(d.acc, fam)
+
+
+def approve(user, identity=None, deny=False):
+    """Confirms (or declines) the waiting device sign-in of user code @p user as @p identity (none: a new account).
+    @return (ok, message)"""
+    u = re.sub(r"[^A-Z]", "", str(user).upper())
+    d = next((x for x in S.devices.values() if x.user == u and x.status == "pending" and time.time() < x.expires),
+             None)
+    if d is None:
+        return False, "No sign-in is waiting for that code (it may have expired)."
+    if deny:
+        d.status = "denied"
+        log(f"auth: device sign-in {d.shown()} declined")
+        return True, "Declined. The game shows it."
+    identity = str(identity or "").strip()[:64] or f"new-{secrets.token_hex(6)}"
+    key = digest(d.provider + ":" + identity.lower())     # identities are kept as hashes only
+    acc = S.identities.get(key)
+    if acc is None:
+        acc = Account(S.next_id, "", d.provider)
+        S.next_id += 1
+        S.accounts[acc.id] = acc
+        S.identities[key] = acc
+        log(f"account {acc.id}: new ({PROVIDERS[d.provider]} stand-in)")
+    d.status, d.acc = "approved", acc
+    log(f"auth: device sign-in {d.shown()} approved for {acc.name or 'account ' + str(acc.id)}")
+    save_state()
+    return True, f"Signed in{' as ' + acc.name if acc.name_set else ''}. Go back to the game."
+
+
+def find_accounts(what):
+    if what == "all":
+        return list(S.accounts.values())
+    return [a for a in S.accounts.values() if str(a.id) == what or (a.name and a.name.lower() == what.lower())]
+
+
+def ctl_command(line):
+    """One --ctl line (not exit), or one admin command (round AH: --admin-sock, tools/online/hub_admin.py). Under LOCK.
+    @return what it did (an invite's code only here: never logged)"""
+    w = line.split()
+    if not w:
+        return "nothing to do"
+    if w[0] in ADMIN_COMMANDS:                  # round AH: the alpha's admin commands
+        return ADMIN_COMMANDS[w[0]](w[1:], line.split(None, 1)[1] if len(w) > 1 else "")
+    if w[0] == "approve" and ARGS.alpha:        # round AH: the alpha approves through Discord only
+        return "approve: not in alpha mode (sign-ins go through Discord)"
+    if w[0] == "approve" and len(w) >= 2:
+        if w[1] == "all":
+            codes = [d.user for d in S.devices.values() if d.status == "pending"]
+            return f"approve all: {[approve(c)[1] for c in codes]}"
+        return f"approve: {approve(w[1], ' '.join(w[2:]) or None)[1]}"
+    if w[0] == "deny" and len(w) == 2:
+        return f"deny: {approve(w[1], deny=True)[1]}"
+    if w[0] in ("revoke", "expire") and len(w) == 2:
+        accs = find_accounts(w[1])
+        for acc in accs:
+            if w[0] == "revoke":
+                revoke_account(acc, "revoked by the service", "You were signed out by SSX 3 Online. Sign in again.")
+            else:
+                for fam in S.families.values():
+                    if fam.acc is acc:
+                        fam.expires = min(fam.expires, time.time())
+                for k in [k for k, (a, _, _) in S.tokens.items() if a is acc]:
+                    S.tokens[k] = (acc, 0.0, S.tokens[k][2])
+        save_state()
+        return f"{w[0]}: {', '.join(a.name or str(a.id) for a in accs) or 'no such account'}"
+    if w[0] == "end":                           # round OL1b: end [CODE]: as each (or that) lobby's host's End match
+        ended = [lb.code for lb in list(S.lobbies.values()) if (len(w) < 2 or w[1] == "all" or lb.code == w[1].upper())
+                 and lb.race is not None and lb.race.end_by_host()]
+        if len(w) >= 2 and w[1] == "all":       # round AH: and every Quick Match race (the kill switch's first level)
+            for r in list(S.races.values()):
+                if r.lobby is None and r.end_by_host():
+                    ended.append(f"race {r.id}")
+        return f"end: {', '.join(ended) or 'no match under way'}"
+    return f"unknown command {line!r} (help: the commands)"
+
+
+# ---- round AH: the admin's commands (the --ctl file's and --admin-sock's; tools/online/hub_admin.py) ----------------
+
+def when(t):
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(t)) if t else "-"
+
+
+def find_one(what):
+    """An account by id, rider name or discord:ID. @return (account or None, message)"""
+    if what.startswith("discord:"):
+        accs = [a for a in S.accounts.values() if a.discord_id and a.discord_id == what[8:]]
+    else:
+        accs = find_accounts(what) if what != "all" else []
+    if len(accs) != 1:
+        return None, f"no single account {what!r} ({len(accs)} match)"
+    return accs[0], ""
+
+
+def adm_help(w, rest):
+    return ("commands: status | invite [NOTE] | invites | uninvite NOTE | accounts | kick WHO | ban WHO [REASON] | "
+            "unban WHO | delete WHO | revoke WHO|all | expire WHO|all | maintenance MESSAGE | maintenance off | "
+            "max-races N | races | end CODE|all   (WHO: an account id, a rider name or discord:ID)")
+
+
+def adm_status(w, rest):
+    live = live_races()
+    return (f"accounts {len(S.accounts)}, signed-in streams {sum(a.events is not None for a in S.accounts.values())}, "
+            f"searching {len(S.queue)}, lobbies {len(S.lobbies)}, races {len(live)} of "
+            f"{S.max_races or 'no cap'}, invites {sum(not i['used_by'] for i in S.invites.values())} unused; "
+            f"maintenance: {S.maintenance or 'off'}")
+
+
+def adm_invite(w, rest):
+    note = re.sub(r"[^ -~]", "", rest)[:60] or f"invite {len(S.invites) + 1}"
+    code = "-".join("".join(secrets.choice(CODE_CHARS) for _ in range(5)) for _ in range(2))
+    S.invites[digest(code)] = {"note": note, "created": time.time(), "used_by": 0, "used_at": 0.0, "discord": ""}
+    save_state()
+    log(f"admin: an invite made ({note})")
+    return f"invite {code} ({note}): one sign-in binds it to that Discord account"
+
+
+def adm_invites(w, rest):
+    rows = []
+    for i in sorted(S.invites.values(), key=lambda x: x["created"]):
+        acc = S.accounts.get(i["used_by"])
+        used = (f"used {when(i['used_at'])} by {acc.name or acc.id if acc else 'a deleted account'}"
+                if i["used_by"] else "unused")
+        rows.append(f"  {i['note']}: made {when(i['created'])}, {used}")
+    return "invites:\n" + ("\n".join(rows) or "  none")
+
+
+def adm_uninvite(w, rest):
+    hit = [k for k, i in S.invites.items() if i["note"] == rest.strip() and not i["used_by"]]
+    for k in hit:
+        del S.invites[k]
+    save_state()
+    return f"uninvite: {len(hit)} unused invite(s) {rest.strip()!r} withdrawn"
+
+
+def adm_accounts(w, rest):
+    rows = [f"  {a.id} {a.name or '(no name yet)'}: Discord {a.discord_name or '-'} ({a.discord_id or '-'}), "
+            f"since {when(a.created)}, invite {a.invite or '-'}{', BANNED: ' + a.banned if a.banned else ''}"
+            f"{', in a lobby' if a.lobby else ''}{', racing' if a.race and a.race.state == 'racing' else ''}"
+            for a in sorted(S.accounts.values(), key=lambda a: a.id) if a.provider != "dev"]
+    return "accounts:\n" + ("\n".join(rows) or "  none")
+
+
+def adm_kick(w, rest):
+    acc, why = find_one(rest.strip())
+    if acc is None:
+        return f"kick: {why}"
+    revoke_account(acc, "kicked by the admin", "You were signed out of the SSX 3 alpha.")
+    save_state()
+    return f"kick: {acc.name or acc.id} signed out (they may sign in again: ban keeps them out)"
+
+
+def adm_ban(w, rest):
+    if not w:
+        return "ban WHO [REASON]"
+    reason = " ".join(w[1:])[:80] or "banned"
+    acc, why = find_one(w[0])
+    if acc is None and w[0].startswith("discord:") and w[0][8:].isdigit():
+        S.bans[w[0][8:]] = reason               # a Discord id with no account yet
+        save_state()
+        return f"ban: Discord id {w[0][8:]} can't sign in ({reason})"
+    if acc is None:
+        return f"ban: {why}"
+    acc.banned = reason
+    revoke_account(acc, "banned", "This account can't sign in to the alpha.")
+    save_state()
+    log(f"admin: account {acc.id} banned")
+    return f"ban: {acc.name or acc.id} ({reason})"
+
+
+def adm_unban(w, rest):
+    what = rest.strip()
+    if what.startswith("discord:") and S.bans.pop(what[8:], None) is not None:
+        save_state()
+        return f"unban: Discord id {what[8:]}"
+    acc, why = find_one(what)
+    if acc is None:
+        return f"unban: {why}"
+    acc.banned = ""
+    save_state()
+    return f"unban: {acc.name or acc.id}"
+
+
+def adm_delete(w, rest):
+    """Deletion on request (ALPHA.md 6.9): the account, its sign-ins and identity; its invite stays, used."""
+    acc, why = find_one(rest.strip())
+    if acc is None:
+        return f"delete: {why}"
+    revoke_account(acc, "deleted", "This account was deleted.")
+    for k in [k for k, a in S.identities.items() if a is acc]:
+        del S.identities[k]
+    for k in [k for k, f in S.families.items() if f.acc is acc]:
+        fam = S.families.pop(k)
+        for h in [fam.current] + list(fam.spent):
+            S.refresh.pop(h, None)
+    S.accounts.pop(acc.id, None)
+    save_state()
+    log(f"admin: account {acc.id} deleted")
+    return f"delete: account {acc.id} ({acc.name or 'no name'}) deleted"
+
+
+def adm_maintenance(w, rest):
+    S.maintenance = "" if rest.strip() in ("", "off") else rest.strip()[:200]
+    save_state()
+    log(f"admin: maintenance {'on: ' + S.maintenance if S.maintenance else 'off'}")
+    return f"maintenance: {S.maintenance or 'off'} (running races finish; queue and lobby calls refused while on)"
+
+
+def adm_max_races(w, rest):
+    try:
+        n = int(rest)
+    except ValueError:
+        return "max-races N"
+    room = (ARGS.race_hi - ARGS.race_lo + 1) if ARGS.race_hi is not None else 100
+    S.max_races = max(0, min(n, room))
+    save_state()
+    log(f"admin: max-races {S.max_races}")
+    return f"max-races: {S.max_races} (the race ports hold {room})"
+
+
+def adm_races(w, rest):
+    rows = [f"  race {r.id} on :{r.port}: {r.state}, {EVENT_NAMES.get(r.event, r.event)} at "
+            f"{r.track.get('location')}, {', '.join(a.name for a in r.humans)}"
+            f"{' (lobby ' + r.lobby.code + ')' if r.lobby else ''}" for r in live_races()]
+    return "races:\n" + ("\n".join(rows) or "  none")
+
+
+ADMIN_COMMANDS = {"help": adm_help, "status": adm_status, "invite": adm_invite, "invites": adm_invites,
+                  "uninvite": adm_uninvite, "accounts": adm_accounts, "kick": adm_kick, "ban": adm_ban,
+                  "unban": adm_unban, "delete": adm_delete, "maintenance": adm_maintenance,
+                  "max-races": adm_max_races, "races": adm_races}
+
+
+def auth_tick():
+    """Twice a second: --auto-approve's approvals (tests), and spent device codes dropped."""
+    while not STOP.is_set():
+        time.sleep(0.5)
+        with LOCK:
+            now = time.time()
+            for d in list(S.devices.values()):
+                if now >= d.expires + 60:
+                    S.devices.pop(d.code, None)
+                elif ARGS.auto_approve >= 0 and d.status == "pending" and now - d.created >= ARGS.auto_approve:
+                    approve(d.user)
+            for book in (S.oauth, S.tickets):   # round AH: OAuth states and invite tickets past their time
+                for k in [k for k, v in book.items() if now >= v["expires"]]:
+                    del book[k]
+
+
+def save_state():
+    """--state FILE: accounts, names, Riders lists, identity hashes and the live families' hashes (0600, atomic)."""
+    if not ARGS or not ARGS.state:
+        return
+    now = time.time()
+    data = {"version": 2, "next_id": S.next_id,
+            "accounts": [{"id": a.id, "name": a.name, "name_set": a.name_set, "name_changed": a.name_changed,
+                          "provider": a.provider, "riders": a.riders, "looks": a.looks,
+                          "discord_id": a.discord_id, "discord_name": a.discord_name, "created": a.created,
+                          "banned": a.banned, "invite": a.invite}
+                         for a in S.accounts.values() if a.provider != "dev"],
+            "identities": [[k, a.id] for k, a in S.identities.items()],
+            "families": [{"id": f.id, "account": f.acc.id, "device": f.device, "current": f.current,
+                          "spent": f.spent, "expires": f.expires}
+                         for f in S.families.values() if not f.revoked and f.expires > now],
+            # round AH (version 2): the invites (hashes), banned Discord ids, the maintenance message (the race cap
+            # is the command line's: max-races lasts until a restart)
+            "invites": [dict(v, hash=k) for k, v in S.invites.items()], "bans": S.bans,
+            "maintenance": S.maintenance}
+    tmp = ARGS.state + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(data, f)
+    os.replace(tmp, ARGS.state)
+
+
+def load_state():
+    if not ARGS.state or not os.path.isfile(ARGS.state):
+        return
+    data = json.load(open(ARGS.state))
+    for a in data.get("accounts", []):
+        acc = Account(a["id"], a["name"], a["provider"])
+        acc.name_set, acc.name_changed, acc.riders = a["name_set"], a["name_changed"], a["riders"]
+        acc.looks = a.get("looks") or acc.looks
+        for k in ("discord_id", "discord_name", "created", "banned", "invite"):     # round AH (version 2)
+            setattr(acc, k, a.get(k, getattr(acc, k)))
+        S.accounts[acc.id] = acc
+    for k, aid in data.get("identities", []):
+        if aid in S.accounts:
+            S.identities[k] = S.accounts[aid]
+    for f in data.get("families", []):
+        if f["account"] in S.accounts:
+            fam = Family(S.accounts[f["account"]], f["device"], f["id"])
+            fam.current, fam.spent, fam.expires = f["current"], f["spent"], f["expires"]
+            S.families[fam.id] = fam
+            for h in [fam.current] + list(fam.spent):
+                S.refresh[h] = fam
+    S.next_id = max([S.next_id, data.get("next_id", 0)] + [a + 1 for a in S.accounts])
+    for v in data.get("invites", []):           # round AH
+        S.invites[v.pop("hash")] = v
+    S.bans = dict(data.get("bans", {}))
+    S.maintenance = data.get("maintenance", "")
+    log(f"state: {len(S.accounts)} accounts, {len(S.families)} sign-ins from {ARGS.state}")
+
+
+PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>SSX 3 Online sign-in (stand-in)</title><style>
+body{{font-family:sans-serif;background:#0d2a3a;color:#eaf7ff;max-width:36em;margin:3em auto;padding:0 1em}}
+input{{font-size:1.2em;padding:.3em}} button{{font-size:1.1em;padding:.4em 1em;margin-right:.5em}}
+.note{{color:#a9d6ea;font-size:.9em}} .msg{{color:#ffc23d}}</style></head><body><h1>SSX 3 Online</h1>
+<p class="msg">{msg}</p><form method="post" action="/device"><p>The code the game shows<br>
+<input name="code" value="{code}" size="12" autocomplete="off"></p><p>Sign in as (any name: it stands in for your
+Discord or email account; the same name is the same account)<br><input name="identity" size="28" autocomplete="off">
+</p><p><button name="action" value="approve">Approve</button><button name="action" value="deny">Decline</button></p>
+</form><p class="note">The loopback stand-in for SSX 3 Online's sign-in page (tools/online/hub_stub.py, round H5).
+</p></body></html>"""
+
+# ---- round AH: the alpha's Discord sign-in, invites and limits (notes/online/ALPHA.md section 4) ---------------------
+#
+# The game's device flow stays (HUB.md 7.1); only the page that confirms a code changes. /device (the address the game
+# opens: DISCORD_REDIRECT_URI's origin) shows the code and a button; the button makes a one-time `state` and sends the
+# browser to Discord's authorize URL (the identify scope). Discord sends it back to /auth/discord/callback with a code;
+# the hub exchanges it at Discord's token URL (the client id and secret as HTTP Basic, the same redirect_uri), reads
+# GET /users/@me (the id and username) and forgets Discord's token. A Discord id bound to an account approves the
+# game's code; an unknown one gets the invite page: a valid unused invite binds that id to a new account (the invite
+# is spent); five wrong tries, or none, and the game hears "This alpha is invite-only". Banned ids are refused.
+
+DISCORD = {"id": "", "secret": "", "redirect": "", "public": "", "authorize": "https://discord.com/oauth2/authorize",
+           "api": "https://discord.com/api/v10"}
+FLOW_TTL = 600.0                    # an OAuth state's and an invite ticket's seconds
+BODY_MAX, CRASH_MAX, CRASH_PER_DAY = 64 * 1024, 256 * 1024, 3
+DEVICES_MAX, FLOWS_MAX = 2000, 2000
+INVITE_TRIES = 5
+INVITE_ONLY = "This alpha is invite-only. Ask for an invite code, then sign in again."
+
+ALPHA_PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>SSX 3 alpha sign-in</title><style>body{{font-family:sans-serif;background:#0d2a3a;color:#eaf7ff;max-width:36em;
+margin:3em auto;padding:0 1em}} input{{font-size:1.3em;padding:.3em;letter-spacing:.1em}} button{{font-size:1.1em;
+padding:.5em 1.2em}} .note{{color:#a9d6ea;font-size:.9em}} .msg{{color:#ffc23d}}</style></head><body>
+<h1>SSX 3 alpha</h1><p class="msg">{msg}</p>{body}</body></html>"""
+DEVICE_FORM = """<form method="post" action="/device"><p>The code the game shows<br><input name="code" value="{code}"
+size="12" autocomplete="off"></p><p><button name="action" value="discord">Continue with Discord</button></p></form>
+<p class="note">Only continue if this is the code your own game shows: whoever's game shows it gets your sign-in.
+Discord tells the alpha your Discord id and username, nothing else (the identify scope).</p>"""
+INVITE_FORM = """<form method="post" action="/auth/invite"><input type="hidden" name="ticket" value="{ticket}">
+<p>Your invite code<br><input name="invite" size="14" autocomplete="off"></p><p><button>Join the alpha</button></p>
+</form><p class="note">The first sign-in with an invite binds it to this Discord account ({who}); it works once.</p>"""
+
+
+class Limiter:
+    """Token buckets (round AH): take(key, rate per second, burst) -> 0 when allowed, else the seconds to wait."""
+
+    def __init__(self):
+        self.b, self.mu = {}, threading.Lock()
+
+    def take(self, key, rate, burst):
+        now = time.monotonic()
+        with self.mu:
+            tokens, last = self.b.get(key, (float(burst), now))
+            tokens = min(float(burst), tokens + (now - last) * rate)
+            ok = tokens >= 1.0
+            self.b[key] = (tokens - 1.0 if ok else tokens, now)
+            if len(self.b) > 50000:             # forget quiet keys (a full bucket again)
+                self.b = {k: v for k, v in self.b.items() if now - v[1] < 600}
+            return 0.0 if ok else (1.0 - tokens) / rate
+
+
+LIMITS = Limiter()
+
+
+def rate_check(key, rate, burst):
+    """Raises 429 when KEY is over its rate (alpha mode only)."""
+    if ARGS.alpha:
+        wait = LIMITS.take(key, rate, burst)
+        if wait > 0:
+            raise Fail(429, "rate_limited", "Too many requests. Wait a moment.", {"retry_ms": int(wait * 1000) + 1})
+
+
+def discord_call(url, form=None, bearer=""):
+    """Discord's API (or --discord-base's fake): FORM POSTed with the client's Basic auth, else a GET with BEARER.
+    @return the JSON object; raises OSError or ValueError"""
+    headers = {"User-Agent": "SSX3AlphaHub (1)", "Accept": "application/json"}
+    data = None
+    if form is not None:
+        data = urllib.parse.urlencode(form).encode()
+        basic = base64.b64encode(f"{DISCORD['id']}:{DISCORD['secret']}".encode()).decode()
+        headers.update({"Content-Type": "application/x-www-form-urlencoded", "Authorization": "Basic " + basic})
+    elif bearer:
+        headers["Authorization"] = "Bearer " + bearer
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST" if data is not None else "GET")
+    with urllib.request.urlopen(req, timeout=10) as r:
+        obj = json.loads(r.read(65536))
+    if not isinstance(obj, dict):
+        raise ValueError("not an object")
+    return obj
+
+
+def discord_user(code):
+    """The Discord id and username behind an authorization CODE (Discord's token is used once, never kept)."""
+    tok = discord_call(DISCORD["api"] + "/oauth2/token", form={"grant_type": "authorization_code", "code": code,
+                                                              "redirect_uri": DISCORD["redirect"]})
+    access = tok.get("access_token")
+    if not isinstance(access, str) or not access:
+        raise ValueError("no access_token")
+    me = discord_call(DISCORD["api"] + "/users/@me", bearer=access)
+    did = str(me.get("id", ""))
+    if not re.fullmatch(r"[0-9]{1,20}", did):
+        raise ValueError("no user id")
+    name = me.get("global_name") or me.get("username") or ""
+    return did, "".join(ch for ch in str(name) if ch.isprintable())[:40]
+
+
+def approve_account(d, acc):
+    d.status, d.acc = "approved", acc
+    log(f"auth: device sign-in {d.shown()} approved for {acc.name or 'account ' + str(acc.id)} (Discord)")
+    save_state()
+
+
+def deny_device(d, reason):
+    if d is not None and d.status == "pending":
+        d.status, d.reason = "denied", reason
+
+
+def pending_device(code):
+    d = S.devices.get(code)
+    return d if d is not None and d.status == "pending" and time.time() < d.expires else None
+
+
+def flow_start(user_code):
+    """POST /device: the code confirmed; a one-time state; @return Discord's authorize URL (or raises Fail)."""
+    u = re.sub(r"[^A-Z]", "", str(user_code).upper())
+    d = next((x for x in S.devices.values() if x.user == u and x.status == "pending" and time.time() < x.expires),
+             None)
+    if d is None:
+        raise Fail(404, "not_found", "No sign-in is waiting for that code. Start again in the game.")
+    if len(S.oauth) >= FLOWS_MAX:
+        raise Fail(503, "busy", "Too many sign-ins at once. Try again in a minute.")
+    state = secrets.token_urlsafe(24)
+    S.oauth[state] = {"device": d.code, "expires": time.time() + FLOW_TTL}
+    return DISCORD["authorize"] + "?" + urllib.parse.urlencode(
+        {"response_type": "code", "client_id": DISCORD["id"], "scope": "identify", "state": state,
+         "redirect_uri": DISCORD["redirect"]}, quote_via=urllib.parse.quote)
+
+
+def flow_callback(query):
+    """GET /auth/discord/callback. @return (status, message, body html)"""
+    q = urllib.parse.parse_qs(query)
+    state, code, err = (q.get(k, [""])[0][:512] for k in ("state", "code", "error"))
+    with LOCK:
+        st = S.oauth.pop(state, None)
+        if st is None or time.time() >= st["expires"]:
+            return 400, "This sign-in link is no longer valid. Start again in the game.", ""
+        if err or not code:
+            deny_device(pending_device(st["device"]), "Sign-in was cancelled on Discord.")
+            return 200, "Sign-in cancelled. The game shows it.", ""
+    try:
+        did, name = discord_user(code)          # (outside the lock: Discord may take seconds)
+    except (OSError, ValueError, KeyError) as e:
+        log(f"auth: Discord's answer failed ({type(e).__name__})")
+        return 502, "Discord didn't answer as expected. Start again in the game.", ""
+    with LOCK:
+        d = pending_device(st["device"])
+        if d is None:
+            return 410, "The game's code expired. Start the sign-in again in the game.", ""
+        acc = S.identities.get(digest("discord:" + did))
+        if did in S.bans or (acc is not None and acc.banned):
+            deny_device(d, "This account can't sign in to the alpha.")
+            log(f"auth: a banned Discord id refused (device {d.shown()})")
+            return 403, "This Discord account can't sign in to the alpha.", ""
+        if acc is not None:
+            acc.discord_name = name or acc.discord_name
+            approve_account(d, acc)
+            return 200, f"Signed in{' as ' + acc.name if acc.name_set else ''}. Go back to the game.", ""
+        if len(S.tickets) >= FLOWS_MAX:
+            return 503, "Too many sign-ins at once. Try again in a minute.", ""
+        ticket = secrets.token_urlsafe(24)
+        S.tickets[ticket] = {"device": d.code, "discord": did, "name": name, "expires": time.time() + FLOW_TTL}
+        log(f"auth: Discord id {did} is not in the alpha yet: the invite page (device {d.shown()})")
+        return 200, "Welcome. This alpha is invite-only.", INVITE_FORM.format(ticket=html.escape(ticket),
+                                                                            who=html.escape(name or did))
+
+
+def flow_invite(form):
+    """POST /auth/invite {ticket, invite}. @return (status, message, body html)"""
+    ticket = form.get("ticket", [""])[0][:64]
+    t = S.tickets.get(ticket)
+    if t is None or time.time() >= t["expires"]:
+        S.tickets.pop(ticket, None)
+        return 410, "This sign-in has expired. Start again in the game.", ""
+    d = pending_device(t["device"])
+    if d is None:
+        S.tickets.pop(ticket, None)
+        return 410, "The game's code expired. Start the sign-in again in the game.", ""
+    raw = re.sub(r"[^A-Z0-9]", "", form.get("invite", [""])[0][:40].upper())
+    code = f"{raw[:5]}-{raw[5:]}"
+    inv = S.invites.get(digest(code))
+    acc = S.identities.get(digest("discord:" + t["discord"]))
+    if acc is None and (inv is None or inv["used_by"]):
+        d.tries += 1                            # (per game code: a new trip through Discord does not reset it)
+        why = "That invite code was already used." if inv else "That invite code isn't valid."
+        log(f"auth: an invite refused for Discord id {t['discord']} ({'used' if inv else 'unknown'}, try {d.tries})")
+        if d.tries >= INVITE_TRIES:
+            S.tickets.pop(ticket, None)
+            deny_device(d, INVITE_ONLY)
+            return 403, f"{why} {INVITE_ONLY}", ""
+        return 403, f"{why} {INVITE_ONLY}", INVITE_FORM.format(ticket=html.escape(ticket),
+                                                              who=html.escape(t["name"] or t["discord"]))
+    S.tickets.pop(ticket, None)
+    if acc is None:                             # (another sign-in may have bound this id meanwhile: that account)
+        acc = Account(S.next_id, "", "discord")
+        S.next_id += 1
+        acc.discord_id, acc.discord_name, acc.invite = t["discord"], t["name"], inv["note"]
+        S.accounts[acc.id] = acc
+        S.identities[digest("discord:" + t["discord"])] = acc
+        inv.update(used_by=acc.id, used_at=time.time())
+        log(f"account {acc.id}: new (Discord id {t['discord']}, invite {inv['note']!r})")
+    approve_account(d, acc)
+    return 200, "Welcome to the SSX 3 alpha. Go back to the game: pick your rider name there.", ""
+
+
+def crash_intake(acc, body):
+    """Round AH: POST /v1/crash {text, kind}: a tester's text crash report (opt-in, ALPHA.md 6.7) into --crash-dir."""
+    if not ARGS.crash_dir:
+        raise Fail(404, "not_found", "No crash reports here.")
+    text, kind = body.get("text"), str(body.get("kind") or "crash")[:32]
+    if not isinstance(text, str) or not text.strip():
+        raise Fail(400, "bad_request", "A crash report is text.")
+    day = time.strftime("%Y%m%d")
+    n = S.crashes.get((acc.id, day), 0)
+    if n >= CRASH_PER_DAY:
+        raise Fail(429, "rate_limited", "Thanks: three crash reports a day is plenty.")
+    S.crashes = {k: v for k, v in S.crashes.items() if k[1] == day}
+    S.crashes[(acc.id, day)] = n + 1
+    clean = "".join(ch for ch in text if ch in "\n\t" or (ch.isprintable() and ch != "\x7f"))[:CRASH_MAX]
+    name = f"{time.strftime('%Y%m%d-%H%M%S')}_acc{acc.id}_{n + 1}"
+    head = (f"crash report: account {acc.id} ({acc.name or 'no name'}), kind {re.sub(r'[^a-z0-9_-]', '', kind)}, "
+            f"build {BUILD.get()[:40]}, data {DATA.get()[:16]}, received {time.strftime('%Y-%m-%d %H:%M:%S')}\n\n")
+    fd = os.open(os.path.join(ARGS.crash_dir, name + ".txt"), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as f:
+        f.write(head + clean)
+    log(f"crash: a report from account {acc.id} ({len(clean)} characters): {name}.txt")
+    return {"crash": {"id": name}}
+
+
+# Round AH: the request bodies' fields and their types (any other key is ignored); a wrong type is 400
+FIELD_TYPES = {"name": str, "provider": str, "device_code": str, "refresh": str, "ready": (bool, int),
+               "again": (bool, int), "member": int, "mode": int, "format": str, "rider": int, "event": str,
+               "visibility": (int, str), "region": (int, str), "pool": int, "empty_slots": int, "riders": list,
+               "looks": list, "cosmetics": list,
+               "settings": dict, "track": dict, "rules": dict, "text": str, "kind": str}
+TRACK_KEYS = {"pack": int, "location": int, "engine": str, "title": str, "mode": int, "format": str}
+SETTINGS_KEYS = ("track", "rules", "empty_slots", "visibility", "region")
+
+
+def check_fields(body):
+    for k, t in FIELD_TYPES.items():
+        if k in body and body[k] is not None and not isinstance(body[k], t):
+            raise Fail(400, "bad_request", f"Bad field {k}.")
+        if isinstance(body.get(k), str) and len(body[k]) > (CRASH_MAX if k == "text" else 512):
+            raise Fail(400, "bad_request", f"Field {k} is too long.")
+
+
+def clean_track(t):
+    """A client's track: its known keys only, typed, strings short (round AH: it is stored and sent to everyone)."""
+    if not isinstance(t, dict):
+        raise Fail(400, "bad_request", "Bad track.")
+    out = {}
+    for k, typ in TRACK_KEYS.items():
+        v = t.get(k)
+        if v is None:
+            continue
+        if not isinstance(v, typ) or (typ is int and not -1000 <= v <= 1000):
+            raise Fail(400, "bad_request", f"Bad track field {k}.")
+        out[k] = v[:48] if typ is str else v
+    out.setdefault("pack", -1)
+    out.setdefault("location", 0)
+    out.setdefault("engine", "")
+    out.setdefault("title", "")
+    out.setdefault("mode", 0)
+    return out
+
+
+def clean_settings(st):
+    """A lobby's settings from a client: the known keys, typed (round AH)."""
+    if not isinstance(st, dict):
+        raise Fail(400, "bad_request", "Bad settings.")
+    out = {k: st[k] for k in SETTINGS_KEYS if k in st and st[k] is not None}
+    check_fields(out)
+    if "track" in out:
+        out["track"] = clean_track(out["track"])
+    for k in ("visibility", "region"):         # (the client sends numbers; a string is kept short)
+        if isinstance(out.get(k), str):
+            out[k] = out[k][:24]
+    return out
+
+
+def live_races():
+    return [r for r in S.races.values()
+            if r.state in ("allocating", "loading", "racing") or (r.proc is not None and r.proc.poll() is None)]
+
+
+def at_cap():
+    return S.max_races > 0 and len(live_races()) >= S.max_races
+
+
+def member_json(acc, order=0, assigned=-1, host=False, ready=False, again=False):
+    return {"id": acc.id, "name": acc.name, "level": 0, "progress": 0, "riders": acc.riders, "looks": acc.looks,
+            "order": order,
+            "assigned": assigned, "host": host, "ready": ready, "again": again}
+
+
+def ai_json():
+    return {"id": -1, "name": "AI rider", "level": 0, "progress": 0, "riders": [-1] * 6, "looks": [[]] * 6,
+            "order": 0, "assigned": -1,
+            "host": False, "ready": False, "again": False}
+
+
+def assign(humans):
+    """PcHubAssign's rule (HUB.md section 12.2): in order, each takes their highest-ranked character not taken yet."""
+    taken, out = set(), []
+    for acc in humans:
+        pick = next((c for c in acc.riders if 0 <= c < 10 and c not in taken), None)
+        if pick is None:
+            pick = next(c for c in [4, 0, 8, 5, 9, 6, 7, 3, 2, 1] if c not in taken)
+        taken.add(pick)
+        out.append(pick)
+    return out
+
+
+# ---- lobbies ---------------------------------------------------------------------------------------------------------
+
+class Lobby:
+    def __init__(self, host, settings, code):
+        self.id = S.next_lobby
+        S.next_lobby += 1
+        self.code, self.host, self.settings = code, host, settings
+        self.members = [[host, time.time(), False, 0]]   # [account, joined, ready, ready order]
+        self.state = "open"
+        self.ready_counter = 0
+        self.race = None
+
+    def json(self):
+        return {"id": self.id, "code": self.code, "state": self.state, "settings": self.settings,
+                "members": [member_json(a, o, -1, a is self.host, r) for a, _, r, o in self.members]}
+
+    def broadcast(self):
+        for a, *_ in self.members:
+            S.push(a, "lobby.updated", {"lobby": self.json()})
+
+    def find(self, acc):
+        return next((m for m in self.members if m[0] is acc), None)
+
+    def remove(self, acc, why_event=None, why=""):
+        m = self.find(acc)
+        if not m:
+            return
+        self.members.remove(m)
+        acc.lobby = None
+        if why_event:
+            S.push(acc, why_event, {"reason": why})
+        if not self.members:
+            S.lobbies.pop(self.code, None)
+            log(f"lobby {self.code}: closed (empty)")
+            return
+        if acc is self.host:                    # the longest-present member hosts
+            self.host = min(self.members, key=lambda x: x[1])[0]
+        self.broadcast()
+
+
+def new_code():
+    if ARGS.code and ARGS.code not in S.lobbies:
+        return ARGS.code
+    while True:
+        c = "".join(secrets.choice(CODE_CHARS) for _ in range(6))
+        if c not in S.lobbies:
+            return c
+
+
+# ---- races ---------------------------------------------------------------------------------------------------------
+
+CALLED_OFF_EXIT = 5     # round H6: the race server's exit when its load cap calls the race off (pc/net kExitCalledOff)
+
+
+class Race:
+    """One race: its server process, its riders (humans first), and what happens after it."""
+
+    def __init__(self, humans, track, lobby, rules=None):
+        self.id = S.next_race
+        S.next_race += 1
+        self.humans, self.track, self.lobby = humans, track, lobby
+        self.chars = assign(humans)
+        self.ai = 6 - len(humans) if not lobby or lobby.settings.get("empty_slots", 0) == 0 else 0
+        # round OL1b: the rules (the lobby's, or Quick Match's defaults; --showoff's track carries its format)
+        self.event = track_event(track)
+        self.rules = rules_fit(rules if rules is not None else rules_default(self.event, track.get("format") or "jam"),
+                               self.event, int(track.get("location", 0)))
+        if self.event != "race":
+            self.ai = 0                         # round OM1a / OL1b: trick events and Free Ride are humans only (D1)
+        self.ended = False                      # round OL1b: the host ended the match (outcome "ended")
+        self.seed = secrets.randbits(31) | 1
+        self.wire_id = secrets.randbits(31) + 1      # the token's race id (SSX3_NET_RACE_ID)
+        if ARGS.race_hi is None:
+            S.port += 1
+            self.port = ARGS.race_lo + S.port % 100
+        else:                                   # round AH: --race-ports A-B: the first port no live race holds
+            used = {r.port for r in live_races()}
+            self.port = next((p for p in range(ARGS.race_lo, ARGS.race_hi + 1) if p not in used), ARGS.race_lo)
+        self.server = f"{ARGS.race_addr}:{self.port}"     # round XH1: the race address (round AH: --race-addr)
+        self.bind = f"{ARGS.race_bind}:{self.port}"       # round AH: what the server binds (--race-bind)
+        # round AH: the alpha keeps its runs (14 days, a timer deletes them): a hub restart's race ids start again, so
+        # the folder ends in its start time (raceN_PORT_YYYYmmdd-HHMMSS: tools that look for runs/race*/ still do)
+        stamp = time.strftime("_%Y%m%d-%H%M%S") if ARGS.alpha else ""
+        self.dir = os.path.join(ARGS.runs, f"race{self.id}_{self.port}{stamp}")
+        self.key = os.urandom(32)
+        self.state = "allocating"
+        self.results = None
+        self.votes = set()
+        self.vote_open = False
+        self.vote_ends = 0
+        self.proc = None
+        self.told_exit = False                  # round N10: the stub told the server to exit (--race-minutes)
+        self.tokens = {}                        # slot -> the connect token sent (a Rejoin sends it again)
+
+    def match_json(self):
+        riders = [member_json(a, i + 1, c) for i, (a, c) in enumerate(zip(self.humans, self.chars))]
+        riders += [ai_json() for _ in range(self.ai)]
+        return {"id": self.id, "from_lobby": self.lobby is not None, "track": self.track, "server": "Local (stub)",
+                "ping_ms": 1, "starts_in_ms": 5000, "riders": riders}
+
+    def descriptor(self):
+        h, n = len(self.humans), len(self.humans) + self.ai
+        mode, event = EVENT_CODES[self.event]
+        if ARGS is not None and ARGS.test_force_event:     # round HL2: tests only: another event's codes
+            mode, event = EVENT_CODES[ARGS.test_force_event]
+        path = 0 if self.event == "freeride" else 2     # Free Ride is the career path's (MODES_ONLINE.md 1.3, 8.1)
+        lines = ["ssx3race 1", f"location {self.track.get('location', 0)}", f"path {path}", f"mode {mode}",
+                 f"event {event}", "difficulty 0", "race_time 0", "bam 1", f"humans {h}", "mission 0", f"ai {self.ai}",
+                 f"riders {n}", "gates 0 1 2 3 4 5", "players 0 1 2 3 4 5", f"seed 0x{self.seed:08x}", "intro 1",
+                 "rider_streams 1", "stats_max 1"]
+        # round OL1b: the rules' lines; the ones this race server does not take yet are held back (logged)
+        keys, held = server_keys(), []
+        rl = rules_lines(self.rules, self.event)
+        if self.lobby is not None and self.lobby.host in self.humans:
+            rl.append(f"host {self.humans.index(self.lobby.host)}")     # round OL1a: the host's slot (its End match)
+        for line in rl:
+            k = line.split()[0]
+            if (k in ("heats", "heat_score", "race_score", "contact", "host") and not keys["ol1a"]) \
+                    or (line == "format jam" and not keys["jam"]):
+                held.append(line)
+            else:
+                lines.append(line)
+        if held:
+            log(f"race {self.id}: held back from the descriptor (this race server does not take them yet): "
+                f"{'; '.join(held)}")
+        for s in range(6):                      # loopback_race.sh's slot lines: humans' characters and names
+            human = s < h
+            ch = self.chars[s] if human else 4
+            fl = 2 | (s & 1) if human else 2
+            name = self.humans[s].name.encode("ascii", "replace")[:12] if human else b""
+            lines.append(f"slot {s} ctrl {1 if s == 1 else 0} char {ch} cheat 0 map 0 flags 0x0{fl} camera 0 aux 0 "
+                         f"name {name.hex().ljust(24, '0')}")
+        for s in range(h):                      # round N8: each human's look of the rider assigned (the lobby's)
+            acc, ch = self.humans[s], self.chars[s]
+            k = acc.riders.index(ch) if ch in acc.riders else -1
+            look = acc.looks[k] if 0 <= k < len(acc.looks or []) else []
+            if look:
+                lines.append(f"look {s} " + " ".join(str(i) for i in look[:LOOK_MAX]))
+        return "\n".join(lines) + "\n"
+
+    def start(self):
+        os.makedirs(os.path.join(self.dir, "server"), exist_ok=True)
+        with open(os.path.join(self.dir, "race.txt"), "w", newline="\n") as f:
+            f.write(self.descriptor())
+        with open(os.path.join(self.dir, "test.key"), "w") as f:
+            f.write(self.key.hex() + "\n")
+        env = dict(os.environ)
+        env.update({"SSX3_SERVER": self.bind, "SSX3_RACE": os.path.join(self.dir, "race.txt"),
+                    "SSX3_DEDICATED": "1", "SSX3_NET_KEY_FILE": os.path.join(self.dir, "test.key"),
+                    "SSX3_NET_RACE_ID": str(self.wire_id), "SSX3_HIDDEN": "1", "SSX3_AUDIO": "null",
+                    "SSX3_GFX": "null", "SSX3_MOVIES": "0", "SSX3_INTRO_MOVIES": "0", "SSX3_NET_LOG": "1800",
+                    "SSX3_CTL": os.path.join(self.dir, "server.ctl"),
+                    "SSX3_SAVE_DIR": os.path.join(self.dir, "server"),
+                    "SSX3_SETTINGS": os.path.join(self.dir, "server", "settings.ini"),
+                    "SSX3_CRASH_DIR": self.dir, "SSX3_NET_LOAD_WAIT": str(ARGS.load_wait)})
+        # round XH1: nor a client's scripts, which a stub started from a test client's environment inherits (a pad
+        # script's START paused the race server: it stopped sending, and its riders' clients gave up)
+        for k in ("SSX3_CONNECT", "SSX3_NET_TOKEN", "SSX3_NET_SLOT", "SSX3_RACE_EXIT", "SSX3_NET_PAD",
+                  "SSX3_PAD_SCRIPT", "SSX3_TEXT_SCRIPT", "SSX3_HUB_TEST", "SSX3_RACE_RESULTS", "SSX3_ONLINE",
+                  "SSX3_ONLINE_HUB", "SSX3_ONLINE_SERVICE", "SSX3_ONLINE_NAME", "SSX3_FRAME_DIR", "SSX3_FRAME_RANGES"):
+            env.pop(k, None)
+        if self.bind != self.server:            # round AH: the address tokens name (the public one)
+            env["SSX3_NET_PUBLIC"] = self.server
+        for k in [k for k in env if k.startswith("DISCORD_")]:     # round AH: Discord's values never reach a race
+            env.pop(k)
+        for kv in ARGS.server_env:
+            k, _, v = kv.partition("=")
+            env[k] = v
+        self.env = env
+        self.log_path = os.path.join(self.dir, "server.log")
+        self.launch()
+        log(f"race {self.id}: server pid {self.proc.pid} on {self.server}, {len(self.humans)} human(s) + {self.ai} AI, "
+            f"seed {self.seed:#x}, {self.track['title']}; log {self.log_path}")
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def launch(self):
+        """Starts the race server on race.txt (its control file empty)."""
+        open(self.env["SSX3_CTL"], "w").close()
+        with open(self.log_path, "wb") as err:  # (the child keeps its own handle)
+            self.proc = subprocess.Popen([ARGS.exe], env=self.env, stdout=subprocess.DEVNULL, stderr=err,
+                                         stdin=subprocess.DEVNULL, cwd=os.path.dirname(ARGS.exe))
+
+    def refused_rules(self):
+        """Round OL1b: a server that refused one of round OL1a's rules keys (the parser's "unknown key"): those keys
+        are held back from now on and the descriptor is written again. @return 1 when it should be started again"""
+        m = re.search(r'unknown key "(\w+)"', self.log_text())
+        if not m or m.group(1) not in ("heats", "heat_score", "race_score", "contact") or not SERVER_KEYS.get("ol1a"):
+            return False
+        SERVER_KEYS["ol1a"] = False
+        log(f"race {self.id}: the race server does not take {m.group(1)!r} (before round OL1a): held back, again")
+        with open(os.path.join(self.dir, "race.txt"), "w", newline="\n") as f:
+            f.write(self.descriptor())
+        return True
+
+    def wait_listening(self, timeout):
+        end = time.time() + timeout
+        while time.time() < end:
+            if self.proc.poll() is not None:
+                return False
+            try:
+                with open(self.log_path, "rb") as f:
+                    if b"[net] server: listening on" in f.read():
+                        return True
+            except OSError:
+                pass
+            time.sleep(0.25)
+        return False
+
+    def run(self):
+        t0 = time.time()
+        with LOCK:
+            self.state = "loading"
+            for a in self.humans:
+                S.push(a, "match.found", {"match": self.match_json()})
+        up = self.wait_listening(90)
+        if not up and self.proc.poll() is not None and self.refused_rules():
+            self.launch()                       # round OL1b: once more without the keys it refused
+            up = self.wait_listening(90)
+        time.sleep(max(0.0, 5.0 - (time.time() - t0)))   # Match Found's "loading in 5"
+        with LOCK:
+            if not up:
+                m = re.search(r"SSX3_RACE: [^\n]*?race\.txt: ([^\n]*)", self.log_text())   # round HL2: refused
+                if m:
+                    log(f"race {self.id}: the race server refused the descriptor: {m.group(1).strip()}")
+                log(f"race {self.id}: the server did not start (see {self.log_path})")
+                self.finish(failed=True)
+                return
+            self.state = "racing"
+            for slot, a in enumerate(self.humans):
+                self.tokens[slot] = issue_token(self.key, self.wire_id, [self.server], slot, a.id, 3600)
+                S.push(a, "race.ready", {"race": self.ready_json(slot)})
+            log(f"race {self.id}: race.ready to {', '.join(a.name for a in self.humans)}")
+        # the results at the race's end: the server's standings line (it exits just after; a real service gets them
+        # from the server's report), else its exit; a server past --race-minutes is told to exit
+        end = time.time() + ARGS.race_minutes * 60
+        while self.proc.poll() is None and not self.standings() and time.time() < end:
+            time.sleep(0.25)
+        if self.proc.poll() is None and not self.standings():
+            self.told_exit = True
+            with open(os.path.join(self.dir, "server.ctl"), "w") as f:
+                f.write("exit\n")
+        with LOCK:
+            self.finish()
+        try:
+            self.proc.wait(timeout=60)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+        log(f"race {self.id}: the server exited ({self.proc.returncode})")
+        try:
+            os.remove(os.path.join(self.dir, "test.key"))
+        except OSError:
+            pass
+
+    def end_by_host(self):
+        """Round OL1b: the host's End match: the race server's end command (round OL1a's: the line `end` in its
+        control file, SSX3_CTL); a server that has not ended in --end-grace seconds (one before round OL1a) is told to
+        exit. Either way the results say "ended" and every client comes back to the lobby."""
+        if self.ended or self.state not in ("loading", "racing"):
+            return False
+        self.ended = True
+        ctl = os.path.join(self.dir, "server.ctl")
+        with open(ctl, "w") as f:
+            f.write(ARGS.end_command + "\n")
+        log(f"race {self.id}: the host ends the match ({ARGS.end_command!r} to the race server)")
+
+        def fallback():
+            time.sleep(ARGS.end_grace)
+            if self.proc is not None and self.proc.poll() is None and self.state != "done":
+                self.told_exit = True
+                with open(ctl, "w") as f:
+                    f.write("exit\n")
+                log(f"race {self.id}: the server did not end in {ARGS.end_grace} s: told to exit")
+        threading.Thread(target=fallback, daemon=True).start()
+        return True
+
+    def ready_json(self, slot):
+        """race.ready's object for a human slot: the server, the slot and its connect token."""
+        server = self.server if not ARGS.bad_race_addr else f"{ARGS.race_addr}:{ARGS.race_lo - 1}"
+        return {"race_id": self.id, "slot": slot, "server": server, "token": self.tokens[slot].hex(),
+                "expires_ms": 3600000}
+
+    def rejoin(self, acc):
+        """Rejoin Race: the same connect token again (the token that holds a slot takes it back: SESSION.md 11)."""
+        if self.state != "racing" or acc not in self.humans:
+            raise Fail(409, "not_allowed", "That race is over.")
+        slot = self.humans.index(acc)
+        log(f"race {self.id}: {acc.name} rejoins slot {slot}")
+        S.push(acc, "race.ready", {"race": self.ready_json(slot)})
+        return {"race": self.ready_json(slot)}
+
+    def log_text(self):
+        try:
+            return open(self.log_path, "rb").read().decode("ascii", "replace")
+        except OSError:
+            return ""
+
+    def standings(self):
+        try:
+            text = open(self.log_path, "rb").read().decode("ascii", "replace")
+        except OSError:
+            return []
+        if "standings (rider:" in text and "characters (rider: character)" not in text:
+            time.sleep(0.5)                     # (the characters' line follows the standings' at once)
+            try:
+                text = open(self.log_path, "rb").read().decode("ascii", "replace")
+            except OSError:
+                pass
+        chars = {}
+        cm = re.search(r"characters \(rider: character\): (.*)", text)
+        for part in (cm.group(1).split("; ") if cm else []):
+            pm = re.match(r"(\d+): (-?\d+)", part)
+            if pm:
+                chars[int(pm.group(1))] = int(pm.group(2))
+        places = {}
+        m = re.search(r"standings \(rider: place, final score\): (.*)", text)
+        for part in (m.group(1).split("; ") if m else []):
+            pm = re.match(r"(\d+): place (\d+), score (\d+)( \(did not finish\))?", part)
+            if pm:
+                places[int(pm.group(1))] = (int(pm.group(2)), int(pm.group(3)), pm.group(4) is None)
+        auto = {int(s): (w == "the bot driving" or int(b) > 0)
+                for s, w, b in re.findall(r"slot (\d+) crossed the finish line at race tick \d+ \(([^;]+); the bot "
+                                          r"drove (\d+)", text)}
+        out = []
+        fr = re.search(r"race \d+ free ride: (.*?) at race tick (\d+); riders (\d+); finished ([0-9 ]*)", text)
+        if fr is not None and not places:
+            # round OF2: a Free Ride's end (the timer, or every rider's finish): no standings (no objective); a row
+            # per rider who rode, in slot order, `free_ride` set (the lobby's last race lists them without places)
+            done = fr.group(4).split()
+            places = {s: (s + 1, 0, s < len(done) and done[s] == "1") for s in range(int(fr.group(3)))}
+        so = self.showoff_result(text)
+        mr = self.match_result(text)
+        if mr is not None and not places and mr["ended_by_host"]:
+            # round OL1a: the host ended the match (no standings line): the results so far, from the match line
+            places = {r: (v["place"], v["total"], v["finished"] > 0) for r, v in mr["riders"].items()}
+        for slot, (place, score, fin) in places.items():
+            human = slot < len(self.humans)
+            a = self.humans[slot] if human else None
+            row = {"place": place, "id": a.id if a else -1, "name": a.name if a else "AI rider",
+                   "character": chars.get(slot, self.chars[slot] if human else -1), "auto": bool(auto.get(slot)),
+                   "finished": fin, "time_ms": score * 1001 // 60 if fin else -1, "slot": slot}
+            if so is not None and slot in so["slots"]:
+                # round OM1a: a Showoff's row: points, not a time; the score is frozen when the bot rode it in (AUTO)
+                v = so["slots"][slot]
+                row.update({"time_ms": -1, "score": v["score"], "dnf": bool(v["dnf"]), "frozen": bool(v["auto"]),
+                            "bot_ticks": v["bot_ticks"], "auto": bool(auto.get(slot)) or v["bot_ticks"] > 0})
+            if mr is not None and slot in mr["riders"]:
+                # round OL1a: a match over heats (or ended by the host): its total and each heat's place / score / DNF
+                v = mr["riders"][slot]
+                row.update({"match_total": v["total"], "heats": v["heats"]})
+                if mr["scoring"] != "time":
+                    row["time_ms"] = -1
+            if self.event == "freeride":
+                row.update({"time_ms": -1, "free_ride": True})      # round OF2: no place, no time, no score
+            out.append(row)
+        return sorted(out, key=lambda r: r["place"])
+
+    def match_result(self, text):
+        """Round OL1a: the server's match line ("race N match: heats H, played P, scoring points|time|best|total,
+        contact C, ended complete|by the host; R: place X, total T, finished F, heats p/s/d ..."), or None."""
+        m = re.search(r"race \d+ match: heats (\d+), played (\d+), scoring (\w+), contact (\d), ended "
+                      r"(complete|by the host)(.*)", text)
+        if not m:
+            return None
+        riders = {}
+        for r, place, total, fin, heats in re.findall(r"; (\d+): place (\d+), total (-?\d+), finished (\d+), "
+                                                      r"heats((?: -?\d+/-?\d+/\d)*)", m.group(6)):
+            riders[int(r)] = {"place": int(place), "total": int(total), "finished": int(fin),
+                              "heats": [[int(x) for x in h.split("/")] for h in heats.split()]}
+        return {"heats": int(m.group(1)), "played": int(m.group(2)), "scoring": m.group(3),
+                "contact": int(m.group(4)), "ended_by_host": m.group(5) == "by the host", "riders": riders}
+
+    def showoff_result(self, text):
+        """Round OM1a: the server's Showoff line ("race N format showoff: event E, location L, outcome win|draw, winner
+        S; 0: score X, dnf D, auto A, bot_ticks B, spells N; 1: ..."), or None. Round OM1b: a Jam's line is the same
+        ("format jam", up to six slots, each with its place; outcome draw: a tie for first)."""
+        m = re.search(r"format (?:showoff|jam): event (\w+), location (\d+), outcome (\w+), winner (-?\d+)(.*)", text)
+        if not m:
+            return None
+        slots = {int(k): {"score": int(sc), "dnf": int(d), "auto": int(au), "bot_ticks": int(b)}
+                 for k, sc, d, au, b in re.findall(r"; (\d+): score (-?\d+), dnf (\d), auto (\d), bot_ticks (\d+)",
+                                                   m.group(5))}
+        return {"event": m.group(1), "location": int(m.group(2)), "outcome": m.group(3), "winner": int(m.group(4)),
+                "slots": slots}
+
+    def crash_report(self, code):
+        """Round N10: a server that died on its own (no standings, an exit code other than 0 and the load cap's): the
+        exit code, its crash line and where its crash report is (the host's [crash] lines in server.log; on Windows
+        the .crash-*.txt and minidump that SSX3_CRASH_DIR puts in the race's folder: game memory, never shared)."""
+        exe = f"0x{code & 0xFFFFFFFF:08X}" if code is not None and code > 255 else str(code)
+        what = ""
+        try:
+            text = open(self.log_path, "rb").read().decode("ascii", "replace")
+            m = re.search(r"^\[crash\] (exception .*)$", text, re.M)
+            what = f": {m.group(1).strip()}" if m else ""
+        except OSError:
+            pass
+        files = sorted(f for f in os.listdir(self.dir) if ".crash-" in f) if os.path.isdir(self.dir) else []
+        report = ", ".join(os.path.join(self.dir, f) for f in files) or self.log_path
+        log(f"race {self.id}: the server crashed (exit {exe}){what}; crash report: {report}")
+
+    def finish(self, failed=False):
+        """The race is over: the results to the riders, then the lobby's post-race state or the vote. Round H6: the
+        results say how it ended (`outcome`): finished (standings), called_off (the server's load cap found no rider
+        in the race: exit 5, no standings) or failed (the server did not start, or ended with no standings). Round
+        N10: crashed (the server died on its own mid-race, no standings: its crash report in the log); every human
+        of the race gets the results, so each client (racing, or back in the hub) says the race ended."""
+        self.state = "done"
+        rows = [] if failed else self.standings()
+        code = self.proc.poll() if self.proc is not None else None
+        # round OL1b: the host ended it (the lobby's End match here, or the host's pause menu: the server says so)
+        self.ended = self.ended or bool(re.search(r"ended by the host", self.log_text()))
+        crashed = (not rows and not failed and not self.told_exit and not self.ended and code is not None
+                   and code not in (0, CALLED_OFF_EXIT))
+        outcome = ("ended" if self.ended and not failed else "finished" if rows else "crashed" if crashed
+                   else "called_off" if code == CALLED_OFF_EXIT and not failed else "failed")
+        if crashed:
+            self.crash_report(code)
+        log(f"race {self.id}: the race is over ({outcome}); standings: "
+            + (", ".join(f"{r['place']}. {r['name']}{' AUTO' if r['auto'] else ''}" for r in rows) or "none"))
+        if failed:
+            try:
+                os.remove(os.path.join(self.dir, "test.key"))
+            except OSError:
+                pass
+        self.results = {"race_id": self.id, "from_lobby": self.lobby is not None, "track": self.track,
+                        "outcome": outcome, "riders": rows, "event": self.event, "rules": self.rules}
+        mr = self.match_result(self.log_text()) if rows else None
+        if mr is not None:
+            # round OL1a: the match's rules and how it ended (the host's end: the results so far)
+            self.results["match"] = {k: mr[k] for k in ("heats", "played", "scoring", "contact", "ended_by_host")}
+        fmt = self.rules["format"]
+        so = self.showoff_result(self.log_text()) if rows and fmt in ("showoff", "jam") else None
+        if so is not None:
+            # round OM1a: the 1v1's result, as a rating will read it: the format, the event, win or draw, the winner
+            w = so["winner"]
+            self.results.update({"format": fmt, "event": so["event"],
+                                 "match": {"result": so["outcome"], "winner_slot": w,
+                                           "winner_id": self.humans[w].id if 0 <= w < len(self.humans) else -1}})
+            log(f"race {self.id}: {fmt.capitalize()} {so['event']}: "
+                + ("a draw" if w < 0 else f"{self.humans[w].name} wins")
+                + "; " + ", ".join(f"{r['name']} {r.get('score', 0)}{' DNF' if r.get('dnf') else ''}"
+                                   f"{' AUTO' if r.get('frozen') else ''}" for r in rows))
+        for a in self.humans:
+            if a.race is self:
+                S.push(a, "race.results", {"results": self.results})
+        if self.lobby is not None and self.lobby.code in S.lobbies:
+            lb = self.lobby
+            lb.state, lb.race, lb.ready_counter = "open", None, 0
+            for m in lb.members:
+                m[2], m[3] = False, 0
+            lb.broadcast()
+        elif self.lobby is None and rows:
+            self.vote_open = True
+            self.vote_ends = time.time() + ARGS.vote
+            self.push_vote()
+            threading.Timer(ARGS.vote, self.close_vote).start()
+
+    def vote_json(self):
+        voters = len(self.humans)
+        return {"open": self.vote_open, "yes": len(self.votes), "needed": voters // 2 + 1, "voters": voters,
+                "left_ms": max(0, int((self.vote_ends - time.time()) * 1000)), "yes_ids": sorted(self.votes)}
+
+    def push_vote(self):
+        for a in self.humans:
+            if a.race is self:
+                S.push(a, "vote.updated", {"vote": self.vote_json()})
+
+    def again_track(self):
+        """Race Again's course and rules: a race moves on to the pool's next track (its defaults); a trick event (round
+        UX2) keeps its event, format and rules on the same course (--showoff's: every race a Showoff), so a Showoff's
+        Race Again is a Showoff, not a six-rider race."""
+        if self.event in TRICK:
+            return (showoff_track() if ARGS.showoff is not None else self.track), dict(self.rules)
+        return (POOL[(POOL.index(self.track) + 1) % len(POOL)] if self.track in POOL else POOL[0]), None
+
+    def vote(self, acc, yes):
+        if not self.vote_open:
+            return False
+        (self.votes.add if yes else self.votes.discard)(acc.id)
+        if len(self.votes) >= len(self.humans) // 2 + 1:
+            self.vote_open = False
+            self.push_vote()
+            again = [a for a in self.humans if a.id in self.votes and a.race is self]
+            nxt, rules = self.again_track()
+            log(f"race {self.id}: Race Again carried ({len(self.votes)} yes): a new match on {nxt['title']}")
+            try:
+                start_race(again, nxt, None, rules)
+            except Fail as f:                   # round AH: no server free (or maintenance): back to the hub
+                log(f"race {self.id}: Race Again not started: {f.message}")
+                for a in again:
+                    S.push(a, "vote.closed", {"vote": self.vote_json()})
+                    a.race = None
+        else:
+            self.push_vote()
+        return True
+
+    def close_vote(self):
+        with LOCK:
+            if self.vote_open:
+                self.vote_open = False
+                log(f"race {self.id}: the vote closed ({len(self.votes)} yes)")
+                for a in self.humans:
+                    if a.race is self:
+                        S.push(a, "vote.closed", {"vote": self.vote_json()})
+                        a.race = None
+
+
+def start_race(humans, track, lobby, rules=None):
+    if at_cap():                                # round AH: --max-races ("Waiting for a server")
+        log(f"race: not started: every race server is busy ({S.max_races})")
+        raise Fail(503, "no_server", "Every race server is busy. Try again in a minute.")
+    r = Race(humans, track, lobby, rules)
+    why = descriptor_problem(r.descriptor())       # round HL2: the race server's own check, before it is started
+    if why and not ARGS.test_force_event:
+        S.next_race = S.next_race - 1           # (no race id or port spent)
+        S.port -= ARGS.race_hi is None
+        log(f"race {r.id}: not started: its descriptor is refused ({why})")
+        raise Fail(409, "not_allowed", "That event can't run on that course.")
+    if why:
+        log(f"race {r.id}: TEST (--test-force-event): the descriptor the server must refuse ({why})")
+    S.races[r.id] = r
+    for a in humans:
+        a.race = r
+    if lobby:
+        lobby.state, lobby.race = "starting", r
+        lobby.broadcast()
+    r.start()
+    return r
+
+
+# ---- quick match -----------------------------------------------------------------------------------------------------
+
+def queue_json(acc):
+    if not acc.ticket:
+        return {"state": "idle", "ticket": 0, "found": 0, "needed": 6, "members": []}
+    same = list(S.queue) if ARGS.showoff is not None else [e for e in S.queue if e[0].queue_key == acc.queue_key]
+    showoff = ARGS.showoff is not None or acc.queue_key[1] == "showoff"     # round OL1b: per event and format
+    need = 2 if showoff else 6
+    entries = same[:need]
+    oldest = same[0][1] if same else time.time()
+    left = max(0, int((oldest + ARGS.ai_fill - time.time()) * 1000)) if acc.queue_key[0] == "race" else -1
+    joined = next((j for a, j in S.queue if a is acc), time.time())
+    return {"state": "searching", "ticket": acc.ticket, "found": len(entries), "needed": need,
+            "elapsed_ms": int((time.time() - joined) * 1000), "ai_fill_in_ms": -1 if showoff else left,
+            "waiting_server": S.waiting, "members": [member_json(a, i + 1) for i, (a, _) in enumerate(entries)]}
+
+
+def queue_track(key):
+    """Round OL1b: Quick Match's course for KEY (event, format): a race's POOL[0] (--track's), a trick event's first
+    location; the title the event's and format's ("Big Air - Jam")."""
+    event, fmt = key
+    if event == "race":
+        return POOL[ARGS.track if ARGS.track is not None else 0]
+    loc = EVENT_LOCATIONS[event][0]
+    return {"pack": -1, "location": loc, "engine": "", "title": f"{EVENT_NAMES[event]} - {fmt.capitalize()}",
+            "mode": EVENT_CODES[event][0], "format": fmt}
+
+
+def queue_tick():
+    """Every second: per Quick Match kind (round OL1b: the event and format), a full match, or the AI fill's time-out,
+    makes a match; else everyone's queue.status. A race fills six (AI after --ai-fill), a Showoff pairs two, a Jam
+    takes 2-6 humans (no AI: it starts after --ai-fill with two or more)."""
+    while True:
+        time.sleep(1)
+        with LOCK:
+            keys = []
+            for a, _ in S.queue:
+                if a.queue_key not in keys:
+                    keys.append(a.queue_key)
+            S.waiting = bool(keys) and at_cap()   # round AH: no race server free: everyone waits ("Waiting for a
+            for key in keys if not S.waiting else []:     # server"), in queue order
+                if ARGS.showoff is not None:
+                    key = ("showoff", "showoff")         # round OM1a's test switch: every match a Showoff
+                    entries = list(S.queue)
+                else:
+                    entries = [(a, j) for a, j in S.queue if a.queue_key == key]
+                event, fmt = key
+                need = 2 if fmt == "showoff" else 6
+                waited = time.time() - entries[0][1] >= ARGS.ai_fill
+                enough = waited and fmt != "showoff" and (event == "race" or len(entries) >= 2)
+                if not (len(entries) >= need or enough):
+                    continue
+                group = [a for a, _ in entries[:need]]
+                S.queue = [e for e in S.queue if e[0] not in group]
+                for a in group:
+                    a.ticket = None
+                    S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found")})
+                ai = 6 - len(group) if event == "race" else 0
+                log(f"quick match ({EVENT_NAMES.get(event, 'Showoff')}{' - ' + fmt if fmt else ''}): "
+                    f"{', '.join(a.name for a in group)} + {ai} AI")
+                try:
+                    if ARGS.showoff is not None:
+                        start_race(group, showoff_track(), None)
+                    else:
+                        start_race(group, queue_track(key), None, rules_default(event, fmt))
+                except Fail as f:               # round AH: never ends this thread; the group is told and idle
+                    log(f"quick match: not started: {f.message}")
+                    for a in group:
+                        a.race = None
+                        S.push(a, "queue.status", {"queue": dict(queue_json(a), state="idle")})
+                break
+            for a, _ in S.queue:
+                S.push(a, "queue.status", {"queue": queue_json(a)})
+
+
+# ---- the HTTP API ---------------------------------------------------------------------------------------------------
+
+class Fail(Exception):
+    def __init__(self, status, word, message="", extra=None):
+        super().__init__(word)
+        self.status, self.word, self.message, self.extra = status, word, message, extra or {}
+
+
+def status_json():
+    racing = sum(r.state == "racing" for r in S.races.values())
+    if ARGS is not None and ARGS.alpha:          # round AH: the alpha's message, maintenance and build
+        return {"message": S.maintenance or ARGS.message, "region": ARGS.region, "ping_ms": 0,
+                "maintenance": bool(S.maintenance), "min_build": ARGS.builds.split(",")[0] if ARGS.builds != "*"
+                else "", "online": {"riders": sum(a.events is not None for a in S.accounts.values()),
+                                    "races": racing, "searching": len(S.queue)}}
+    return {"message": "SSX 3 Online stand-in (hub_stub.py, loopback)", "region": "Local (stub)", "ping_ms": 1,
+            "maintenance": False, "min_build": "",
+            "online": {"riders": len(S.accounts), "races": racing, "searching": len(S.queue)}}
+
+
+def me_json(acc):
+    racing = acc.race is not None and acc.race.state == "racing"
+    return {"id": acc.id, "name": acc.name if acc.name_set else "", "name_set": acc.name_set,
+            "account": PROVIDERS.get(acc.provider, "Test name"), "level": 0, "progress": 0, "riders": acc.riders,
+            "looks": acc.looks, "lobby": acc.lobby.code if acc.lobby else None,
+            "active_race": acc.race.id if racing else None}
+
+
+def check_client(acc, build, data, gated):
+    """Round H3: the build (426 old_build: Update needed) and, for queue and lobby calls, the game data (409
+    data_mismatch: S17). --builds / --data list what the service accepts; unset, anything goes."""
+    if ARGS.builds and ARGS.builds != "*" and build not in ARGS.builds.split(","):
+        raise Fail(426, "old_build", "This build is older than SSX 3 Online accepts. Update the game."
+                   + (f" {ARGS.download}" if ARGS.download else ""))
+    if gated and ARGS.data and ARGS.data != "*" and data.lower() not in ARGS.data.lower().split(","):
+        raise Fail(409, "data_mismatch", "Your game data differs from SSX 3 Online's (the disc, or a Track Pack's "
+                   "files).")
+
+
+LOOK_MAX = 64          # a look's bolt ids (the client's kPcHubLookItems)
+
+
+def look_ok(look):
+    """A look: at most LOOK_MAX distinct bolt ids. Online cosmetics are all unlocked for now (HUB.md section 11), so
+    ownership is not checked; the real service will check each id exists and belongs to the rider (section 4.5)."""
+    return (isinstance(look, list) and len(look) <= LOOK_MAX and len(set(look)) == len(look)
+            and all(isinstance(i, int) and 0 <= i < 65535 for i in look))
+
+
+def riders_of(body, acc):
+    """The Riders list and (round H4) its looks, in rank order. @return True when either changed."""
+    before = (list(acc.riders), [list(x) for x in acc.looks])
+    r = body.get("riders")
+    if isinstance(r, list) and len(r) == 6 and len(set(r)) == 6 and all(isinstance(c, int) and 0 <= c < 10 for c in r):
+        acc.riders = r
+    looks = body.get("looks")
+    if isinstance(looks, list) and len(looks) == 6 and all(look_ok(x) for x in looks):
+        acc.looks = looks
+    return before != (acc.riders, acc.looks)
+
+
+def set_look(body, acc):
+    """PUT /v1/me/look (or the lobby's): {rider, cosmetics} sets that rider's look in the account's list."""
+    rider, look = body.get("rider"), body.get("cosmetics")
+    if not isinstance(rider, int) or rider not in acc.riders:
+        raise Fail(400, "bad_rider", "That rider is not in your Riders list.")
+    if not look_ok(look):
+        raise Fail(400, "bad_look", "That look is not valid.")
+    k = acc.riders.index(rider)
+    changed = acc.looks[k] != look
+    acc.looks[k] = look
+    return changed
+
+
+def look_changed(acc):
+    """A member's look changed: their lobby hears it (each client reloads only that rider)."""
+    save_state()
+    if acc.lobby is not None:
+        acc.lobby.broadcast()
+
+
+def leave_everything(acc):
+    if acc.ticket:
+        S.queue[:] = [e for e in S.queue if e[0] is not acc]
+        acc.ticket = None
+    if acc.lobby:
+        acc.lobby.remove(acc)
+
+
+def route(method, path, acc, body):
+    """One call. @return the reply object (200), or raises Fail."""
+    p = path.strip("/").split("/")
+    if p[:2] == ["v1", "status"]:
+        check_client(None, BUILD.get(), "", False)
+        return {"status": status_json()}
+    if acc is None:
+        raise Fail(401, "signed_out", "Sign in first.")
+    gated = (p == ["v1", "queue"] and method == "POST") or (p[:2] == ["v1", "lobbies"] and method == "POST"
+                                                            and (len(p) == 2 or p[-1] == "join"))
+    check_client(acc, BUILD.get(), DATA.get(), gated)
+    if S.maintenance and (gated or (p[:2] == ["v1", "lobbies"] and p[-1] == "start")
+                          or (p[:2] == ["v1", "races"] and p[-1] == "vote")):
+        raise Fail(503, "maintenance", S.maintenance)   # round AH: running races finish; nothing new starts
+    if p == ["v1", "crash"] and method == "POST":       # round AH: a tester's text crash report (opt-in)
+        return crash_intake(acc, body)
+    if p == ["v1", "me"] and method == "GET":
+        return {"me": me_json(acc)}
+    if len(p) == 3 and p[:2] == ["v1", "names"] and method == "GET":   # round H5: is a name free?
+        name = urllib.parse.unquote(p[2])
+        bad = name_problem(name)
+        if bad:
+            raise Fail(*bad)
+        owner = name_owner(name)
+        if owner is not None and owner is not acc:
+            raise Fail(409, "name_taken", "That name is taken. Try another.", {"suggestions": suggestions(name)})
+        return {"name": name, "available": True}
+    if p == ["v1", "me", "name"] and method == "PUT":
+        name = str(body.get("name") or "")
+        bad = name_problem(name)
+        if bad:
+            raise Fail(*bad)
+        if acc.provider == "dev":
+            raise Fail(409, "not_allowed", "A test name (online_name) does not change here.")
+        owner = name_owner(name)
+        if owner is not None and owner is not acc:
+            raise Fail(409, "name_taken", "That name is taken. Try another.", {"suggestions": suggestions(name)})
+        if acc.name_set and acc.name != name and time.time() - acc.name_changed < ARGS.name_cooldown:
+            raise Fail(429, "name_cooldown", "A rider name changes once every 30 days.")
+        acc.name, acc.name_set, acc.name_changed = name, True, time.time()
+        log(f"account {acc.id}: named {name}")
+        save_state()
+        return {"me": me_json(acc)}
+    if not acc.name_set and p[:2] != ["v1", "me"]:
+        raise Fail(403, "name_required", "Choose your rider name first.")
+    if p == ["v1", "me", "riders"] and method == "PUT":
+        if riders_of(body, acc):
+            look_changed(acc)
+        return {"me": me_json(acc)}
+    if p == ["v1", "me", "look"] and method == "PUT":
+        if set_look(body, acc):
+            look_changed(acc)
+        return {"me": me_json(acc)}
+    if p == ["v1", "queue"] and method == "POST":
+        if acc.lobby:
+            raise Fail(409, "not_allowed", "Leave the lobby first.")
+        riders_of(body, acc)
+        try:                                    # round OL1b: the event (PcHubEventKind 0-3) and a trick format
+            event = QUEUE_EVENTS[int(body.get("mode", 0))]
+        except (ValueError, TypeError, IndexError):
+            raise Fail(400, "bad_request", "No such Quick Match mode.")
+        fmt = ("showoff" if body.get("format") == "showoff" else "jam") if event in TRICK else ""
+        if fmt == "jam" and not server_keys()["jam"] and ARGS.showoff is None:
+            raise Fail(409, "not_allowed", "Jam is not available on this race server yet: pick Showoff.")
+        if not acc.ticket:
+            acc.queue_key = (event, fmt)
+            acc.ticket = S.next_ticket
+            S.next_ticket += 1
+            S.queue.append((acc, time.time()))
+            log(f"queue: {acc.name} ({len(S.queue)} searching)")
+        return {"queue": queue_json(acc)}
+    if p[:2] == ["v1", "queue"] and method == "DELETE":
+        leave_everything(acc) if acc.ticket else None
+        return {"queue": queue_json(acc)}
+    if p == ["v1", "lobbies"] and method == "POST":
+        if acc.lobby or acc.ticket:
+            raise Fail(409, "not_allowed", "You are already in a lobby or a search.")
+        riders_of(body, acc)
+        settings = clean_settings(body.get("settings") or {})      # round AH: the known keys, typed
+        settings.setdefault("track", POOL[0])
+        if ARGS.track is not None:              # round N11: tests race the location they name (and at the start)
+            settings["track"] = POOL[ARGS.track]
+        why = track_problem(settings["track"])  # round HL2: a stored pick no longer offered (a Track Packs track)
+        if why:
+            log(f"lobby: {acc.name}'s track refused ({why}): {POOL[0]['title']} instead")
+            settings["track"], settings["rules"] = POOL[0], None
+        preset = None
+        if ARGS.preset:                         # round HL2: the host launcher's preset (tests): every new lobby
+            preset = preset_settings(ARGS.preset)
+            settings["track"], settings["rules"] = preset["track"], preset["rules"]
+        settings.setdefault("empty_slots", 0)
+        settings["rules"] = rules_fit(settings.get("rules"), track_event(settings["track"]),     # round OL1b
+                                      int(settings["track"].get("location", 0)))
+        settings["event"] = track_event(settings["track"])     # round HL2: the course's, for every member to read
+        settings.pop("mode", None)
+        lb = Lobby(acc, settings, new_code())
+        S.lobbies[lb.code] = lb
+        acc.lobby = lb
+        log(f"lobby {lb.code}: created by {acc.name}")
+        if preset:
+            rules = "; ".join(rules_lines(settings["rules"], settings["event"]))
+            log(f"lobby {lb.code}: preset {ARGS.preset!r}: {EVENT_NAMES[settings['event']]} at "
+                f"{settings['track']['location']}; rules: {rules}")
+        return {"lobby": lb.json()}
+    if len(p) == 4 and p[:2] == ["v1", "lobbies"]:
+        verb = p[3]
+        if verb == "join":
+            lb = S.lobbies.get(p[2].upper())
+            if lb is None:
+                raise Fail(404, "not_found", "No lobby has that code.")
+            if acc.lobby is lb:
+                return {"lobby": lb.json()}
+            if acc.lobby or acc.ticket:
+                raise Fail(409, "not_allowed", "You are already in a lobby or a search.")
+            if len(lb.members) >= ARGS.lobby_max:
+                raise Fail(409, "full", "That lobby is full.")
+            if lb.settings["rules"]["format"] == "showoff" and len(lb.members) >= 2:     # round OL1b: a 1v1
+                raise Fail(409, "full", "That lobby plays Showoff, a 1v1: it has its two riders.")
+            if lb.state != "open":
+                raise Fail(409, "not_allowed", "That lobby is racing. Try again after the race.")
+            riders_of(body, acc)
+            lb.members.append([acc, time.time(), False, 0])
+            acc.lobby = lb
+            log(f"lobby {lb.code}: {acc.name} joined ({len(lb.members)})")
+            lb.broadcast()
+            return {"lobby": lb.json()}
+        lb = acc.lobby
+        if lb is None or str(lb.id) != p[2] or verb not in ("leave", "look", "ready", "settings", "kick", "start",
+                                                             "end"):
+            raise Fail(409, "not_allowed", "You are not in that lobby.")
+        if verb == "leave":
+            lb.remove(acc)
+            log(f"lobby {lb.code}: {acc.name} left")
+            return {"lobby": {"state": "none"}}
+        if verb == "look":                     # round H4: PUT /v1/lobbies/{id}/look {rider, cosmetics}
+            if set_look(body, acc):
+                look_changed(acc)
+            return {"lobby": lb.json()}
+        if verb == "ready":
+            m = lb.find(acc)
+            if lb.state != "open":
+                raise Fail(409, "not_allowed", "The race is starting.")
+            want = bool(body.get("ready"))
+            if want and not m[2]:
+                lb.ready_counter += 1
+                m[3] = lb.ready_counter
+            elif not want:
+                m[3] = 0
+            m[2] = want
+            lb.broadcast()
+            return {"lobby": lb.json()}
+        if verb in ("settings", "kick", "start", "end") and acc is not lb.host:
+            raise Fail(409, "not_allowed", "Only the host can do that.")
+        if verb == "settings":
+            new = dict(lb.settings)
+            new.update(clean_settings(body))    # round AH: the known keys, typed
+            # round HL2: an event only on its own courses (the client's `event`, or the course's); never stored
+            why = track_problem(new["track"], body.get("event") if "event" in body else None)
+            if why:
+                log(f"lobby {lb.code}: settings refused: {why}")
+                raise Fail(409, "not_allowed", why)
+            new["event"] = track_event(new["track"])
+            # round OL1b: the rules fit the track's event; Showoff only with two riders at most
+            new["rules"] = rules_fit(new.get("rules"), track_event(new["track"]), int(new["track"].get("location", 0)))
+            if new["rules"]["format"] == "showoff" and len(lb.members) > 2:
+                raise Fail(409, "not_allowed", f"Showoff is a 1v1: the lobby has {len(lb.members)} riders.")
+            if lb.state != "open":
+                raise Fail(409, "not_allowed", "The race is under way.")
+            lb.settings = new
+            log(f"lobby {lb.code}: {EVENT_NAMES[track_event(new['track'])]} at {new['track'].get('location')}; "
+                f"rules: {'; '.join(rules_lines(new['rules'], track_event(new['track'])))}")
+            lb.broadcast()
+            return {"lobby": lb.json()}
+        if verb == "end":                       # round OL1b: the host's End match
+            if lb.race is None or not lb.race.end_by_host():
+                raise Fail(409, "not_allowed", "No match is under way.")
+            return {"lobby": lb.json()}
+        if verb == "kick":
+            victim = next((a for a, *_ in lb.members if a.id == body.get("member") and a is not acc), None)
+            if victim is None:
+                raise Fail(409, "not_allowed", "No such member.")
+            lb.remove(victim, "lobby.kicked", "The host removed you from the lobby.")
+            return {"lobby": lb.json()}
+        if verb == "start":
+            if lb.state != "open" or not all(r for _, _, r, _ in lb.members):
+                raise Fail(409, "not_allowed", "Everyone must be ready.")
+            humans = [a for a, *_ in sorted(lb.members, key=lambda m: (m[3], m[0].id))]
+            showoff = ARGS.showoff is not None or lb.settings["rules"]["format"] == "showoff"
+            if showoff and len(humans) != 2:
+                raise Fail(409, "not_allowed", "Showoff is a 1v1: exactly 2 riders.")
+            if lb.settings["rules"]["format"] == "jam" and not server_keys()["jam"] and ARGS.showoff is None:
+                raise Fail(409, "not_allowed", "Jam is not available on this race server yet: pick Showoff.")
+            why = None if ARGS.track is not None or ARGS.showoff is not None else track_problem(lb.settings["track"])
+            if why and not ARGS.test_force_event:          # round HL2: never start an impossible event
+                log(f"lobby {lb.code}: start refused: {why}")
+                raise Fail(409, "not_allowed", why)
+            log(f"lobby {lb.code}: started by {acc.name}: {', '.join(a.name for a in humans)}")
+            if ARGS.showoff is not None:
+                start_race(humans, showoff_track(), lb)
+            else:
+                start_race(humans, POOL[ARGS.track] if ARGS.track is not None else lb.settings.get("track") or POOL[0],
+                           lb, lb.settings["rules"] if ARGS.track is None else None)
+            return {"lobby": lb.json()}
+    if len(p) == 4 and p[:2] == ["v1", "races"]:
+        r = S.races.get(int(p[2])) if p[2].isascii() and p[2].isdigit() and len(p[2]) < 10 else None
+        if r is None:
+            raise Fail(404, "not_found", "No such race.")
+        if p[3] == "vote" and method == "POST":
+            if acc not in r.humans or not r.vote(acc, bool(body.get("again"))):
+                raise Fail(409, "not_allowed", "The vote is closed.")
+            return {"vote": r.vote_json()}
+        if p[3] == "results":
+            return {"results": r.results}
+        if p[3] == "rejoin" and method == "POST":
+            return r.rejoin(acc)
+    raise Fail(404, "not_found", f"No call {method} {path}.")
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    server_version = "hub_stub/1"
+    timeout = 15                                # round AH: a request's reads time out (a slow sender is dropped)
+
+    def log_message(self, fmt, *a):
+        pass
+
+    def bearer(self):
+        h = self.headers.get("Authorization", "")
+        return h[7:] if h.startswith("Bearer ") else ""
+
+    def account(self):
+        return access_account(self.bearer())
+
+    def reply(self, status, obj):
+        data = json.dumps(obj).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        if status == 429 and isinstance(obj, dict) and obj.get("retry_ms"):
+            self.send_header("Retry-After", str(obj["retry_ms"] // 1000 + 1))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def addr(self):
+        """Round AH: the caller's address: behind Caddy (--trust-proxy, a loopback peer) X-Forwarded-For's last."""
+        peer = self.client_address[0]
+        if ARGS.trust_proxy and peer in ("127.0.0.1", "::1"):
+            xff = self.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+            if xff:
+                return xff[:64]
+        return peer
+
+    def alpha_page(self, status, msg, body="", location=""):
+        """Round AH: the alpha's sign-in pages (no scripts, no outside resources, not framed, never cached)."""
+        data = ALPHA_PAGE.format(msg=html.escape(msg), body=body).encode()
+        self.send_response(303 if location else status)
+        if location:
+            self.send_header("Location", location)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        auth = urllib.parse.urlsplit(DISCORD["authorize"])
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
+                         f"form-action 'self' {auth.scheme}://{auth.netloc}; frame-ancestors 'none'")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def alpha_pages(self, method, path, query, raw):
+        """Round AH: /device, /auth/discord/callback and /auth/invite in alpha mode."""
+        form = urllib.parse.parse_qs(raw.decode(errors="replace")) if method == "POST" else {}
+        try:
+            rate_check(("page", self.addr()), 1.0, 20)
+            if path == "/device" and method == "GET":
+                code = urllib.parse.parse_qs(query).get("code", [""])[0][:12]
+                return self.alpha_page(200, "Confirm the code the game shows." if code else
+                                       "Type the code the game shows.", DEVICE_FORM.format(code=html.escape(code)))
+            if path == "/device" and method == "POST":
+                rate_check(("flow", self.addr()), ARGS.device_rate / 60.0, ARGS.device_rate)
+                code = form.get("code", [""])[0][:12]
+                with LOCK:
+                    try:
+                        url = flow_start(code)
+                    except Fail as f:
+                        return self.alpha_page(f.status, f.message, DEVICE_FORM.format(code=html.escape(code)))
+                return self.alpha_page(303, "On to Discord.", "", url)
+            if path == "/auth/discord/callback" and method == "GET":
+                return self.alpha_page(*flow_callback(query))
+            if path == "/auth/invite" and method == "POST":
+                rate_check(("invite", self.addr()), ARGS.device_rate / 60.0, ARGS.device_rate)   # (5 a minute)
+                with LOCK:
+                    return self.alpha_page(*flow_invite(form))
+        except Fail as f:
+            return self.alpha_page(f.status, f.message)
+        return self.alpha_page(404, "No such page.")
+
+    def page(self, msg, code=""):
+        data = PAGE.format(msg=html.escape(msg), code=html.escape(code)).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def handle_call(self, method):
+        try:
+            self.handle_call2(method)
+        except Exception as e:                  # round AH: no request ends a thread with a traceback; 500, logged
+            log(f"hub: {type(e).__name__} in {method} {self.path[:80]!r}: {str(e)[:120]}")
+            try:
+                self.reply(500, {"error": "server_error", "message": "Something went wrong on the service."})
+            except OSError:
+                pass
+
+    def handle_call2(self, method):
+        split = urllib.parse.urlsplit(self.path)
+        path = split.path
+        # round AH: the body's size first (64 KB; a crash report 256 KB), never read past it
+        if self.headers.get("Transfer-Encoding"):
+            self.close_connection = True
+            return self.reply(411, {"error": "bad_request", "message": "Send a Content-Length."})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n < 0:
+                raise ValueError
+        except ValueError:
+            self.close_connection = True
+            return self.reply(400, {"error": "bad_request", "message": "Bad Content-Length."})
+        if n > (CRASH_MAX + 4096 if path == "/v1/crash" else BODY_MAX):
+            self.close_connection = True
+            return self.reply(413, {"error": "too_large", "message": "That request is too large."})
+        try:
+            raw = self.rfile.read(n) if n else b""
+        except OSError:                         # round AH: a slow or gone sender (the read time-out): dropped
+            self.close_connection = True
+            return
+        if len(raw) < n:
+            self.close_connection = True
+            return
+        if ARGS.alpha and path in ("/device", "/auth/discord/callback", "/auth/invite"):
+            return self.alpha_pages(method, path, split.query, raw)
+        if path == "/device":                   # round H5: the sign-in page (the stand-in for Discord / email)
+            if method == "GET":
+                code = urllib.parse.parse_qs(split.query).get("code", [""])[0][:12]
+                return self.page("Confirm the code the game shows." if code else "Type the code the game shows.",
+                                 code)
+            form = urllib.parse.parse_qs(raw.decode(errors="replace"))
+            with LOCK:
+                ok, msg = approve(form.get("code", [""])[0], form.get("identity", [""])[0],
+                                  form.get("action", [""])[0] == "deny")
+            return self.page(msg, "" if ok else form.get("code", [""])[0][:12])
+        try:
+            body = json.loads(raw) if raw else {}
+            if not isinstance(body, dict):
+                raise ValueError("not an object")
+            check_fields(body)                  # round AH: each known field's type
+        except (ValueError, RecursionError):
+            return self.reply(400, {"error": "bad_request", "message": "The body is not a JSON object."})
+        except Fail as f:
+            return self.reply(f.status, dict(f.extra, error=f.word, message=f.message))
+        try:
+            rate_check(("ip", self.addr()), ARGS.rate[0], ARGS.rate[1])     # round AH: per address
+            if path == "/v1/auth/device" and method == "POST":
+                rate_check(("device", self.addr()), ARGS.device_rate / 60.0, ARGS.device_rate)
+        except Fail as f:
+            return self.reply(f.status, dict(f.extra, error=f.word, message=f.message))
+        if path == "/v1/events" and method == "GET":
+            return self.events()
+        BUILD.set(self.headers.get("X-SSX3-Build", "")[:64])
+        DATA.set(self.headers.get("X-SSX3-Data", "")[:16])
+        if path == "/v1/auth/dev" and method == "POST" and ARGS.alpha:      # round AH: no test names in the alpha
+            return self.reply(404, {"error": "not_found", "message": "No call POST /v1/auth/dev."})
+        if path == "/v1/auth/dev" and method == "POST":
+            try:
+                check_client(None, BUILD.get(), "", False)
+            except Fail as f:
+                return self.reply(f.status, {"error": f.word, "message": f.message})
+            return self.sign_in(body)
+        try:
+            with LOCK:
+                if path.startswith("/v1/auth/") and method == "POST":   # round H5: no bearer needed
+                    check_client(None, BUILD.get(), "", False)
+                    obj = self.auth(path[9:], body)
+                else:
+                    acc = self.account()
+                    if acc is not None:                         # round AH: per account
+                        rate_check(("acc", acc.id), ARGS.rate[0], ARGS.rate[1])
+                    obj = route(method, path, acc, body)
+            self.reply(200, obj)
+        except Fail as f:
+            self.reply(f.status, dict(f.extra, error=f.word, message=f.message))
+
+    def auth(self, what, body):
+        """POST /v1/auth/device, /device/token, /refresh, /logout (round H5). Under LOCK."""
+        if what == "device":
+            return device_start(body, "%s:%d" % self.connection.getsockname()[:2])
+        if what == "device/token":
+            return device_token(body)
+        if what == "refresh":
+            return refresh_tokens(str(body.get("refresh") or ""))
+        if what == "logout":
+            fam = S.refresh.get(digest(str(body.get("refresh") or "")))
+            t = S.tokens.get(self.bearer())
+            fam = fam or (t[2] if t else None)
+            if fam is not None:
+                revoke_family(fam, "signed out")
+                leave_everything(fam.acc)
+            return {}
+        raise Fail(404, "not_found", f"No call POST /v1/auth/{what}.")
+
+    def sign_in(self, body):
+        """The stand-in for H5's sign-in: a rider name, or one picked; the same name is the same account."""
+        name = str(body.get("name") or "")
+        with LOCK:
+            if name and name_problem(name, dev=True):
+                return self.reply(400, {"error": "not_allowed", "message": "Names are 3-12 letters, digits, - or _."})
+            owner = name_owner(name) if name else None
+            if owner is not None and owner.provider != "dev":     # round H5: a signed-in account's name is its own
+                return self.reply(409, {"error": "name_taken", "message": "That name belongs to a signed-in account."})
+            acc = owner
+            if acc is None:
+                acc = Account(S.next_id, name or f"Rider{S.next_id}")
+                S.next_id += 1
+                S.accounts[acc.id] = acc
+                log(f"account {acc.id}: {acc.name}")
+            for k in [k for k, (a, _, _) in S.tokens.items() if a is acc]:
+                del S.tokens[k]                     # one test sign-in at a time per name, as before
+            self.reply(200, issue(acc, None))
+
+    def events(self):
+        token = self.bearer()
+        with LOCK:
+            acc = access_account(token)
+        if acc is None:
+            return self.reply(401, {"error": "signed_out"})
+        q = queue.Queue()
+        with LOCK:
+            if acc.events is not None:          # round AH: one stream per account: a new one closes the old
+                acc.events.put((None, None))
+            acc.events = q
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        seq = 0
+        try:
+            self.wfile.write(b": hello\n\n")
+            self.wfile.flush()
+            while not STOP.is_set():
+                try:
+                    kind, data = q.get(timeout=10)
+                except queue.Empty:
+                    with LOCK:
+                        live = access_account(token) is acc
+                    if not live:                # round H5: the access token ran out or was revoked: the game
+                        break                   # reconnects, gets 401, and refreshes (or is signed out)
+                    self.wfile.write(b": keep-alive\n\n")
+                    self.wfile.flush()
+                    continue
+                if kind is None:                # round H5: revoked (auth.revoked went first)
+                    break
+                seq += 1
+                self.wfile.write(f"event: {kind}\nid: {seq}\ndata: {json.dumps(data)}\n\n".encode())
+                self.wfile.flush()
+        except OSError:
+            pass
+        finally:
+            with LOCK:
+                if acc.events is q:
+                    acc.events = None
+
+    def do_GET(self):
+        self.handle_call("GET")
+
+    def do_POST(self):
+        self.handle_call("POST")
+
+    def do_PUT(self):
+        self.handle_call("PUT")
+
+    def do_PATCH(self):
+        self.handle_call("PATCH")
+
+    def do_DELETE(self):
+        self.handle_call("DELETE")
+
+
+STOP = threading.Event()
+
+
+def alpha_config():
+    """Round AH: --alpha's checks and Discord's settings from the environment. @return what is wrong, or None"""
+    if ARGS.auto_approve >= 0 or ARGS.test_force_event or ARGS.bad_race_addr:
+        return "--alpha: no --auto-approve, --test-force-event or --bad-race-addr (test switches)"
+    m = re.fullmatch(r"(127\.\d{1,3}\.\d{1,3}\.\d{1,3}):(\d{1,5})", ARGS.http or "")
+    if not m:
+        return "--alpha needs --http 127.0.0.1:PORT (loopback: Caddy is the front)"
+    if not ARGS.race_addr:
+        return "--alpha needs --race-addr (the public IPv4 address the race servers answer on)"
+    if not ARGS.state or not ARGS.builds or not ARGS.data:
+        return "--alpha needs --state FILE, --builds IDS and --data HASHES (\"*\": any, tests only)"
+    src = os.environ
+    if ARGS.discord_env:                        # round DP2: a file, or the standard input ("-"), never the environment
+        try:
+            src = discord_env_read(ARGS.discord_env)
+        except (OSError, ValueError) as e:
+            return f"--discord-env {ARGS.discord_env}: {e}"
+
+    def env(name):                              # (Docker's --env-file keeps quotes a systemd file may have)
+        v = src.get(name, "").strip()
+        return v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"" else v
+    cid, secret, redirect = env("DISCORD_CLIENT_ID"), env("DISCORD_CLIENT_SECRET"), env("DISCORD_REDIRECT_URI")
+    for k in [k for k in os.environ if k.startswith("DISCORD_")]:
+        del os.environ[k]                       # read once: no child process (a race server) inherits them
+    if not re.fullmatch(r"[0-9]{5,25}", cid) or not secret:
+        return "--alpha: DISCORD_CLIENT_ID (digits) and DISCORD_CLIENT_SECRET must be set in the environment"
+    u = urllib.parse.urlsplit(redirect)
+    if u.path != "/auth/discord/callback" or u.query or u.fragment or not u.netloc or \
+            (u.scheme != "https" and not (ARGS.discord_base and u.scheme == "http")):
+        return "--alpha: DISCORD_REDIRECT_URI must be https://DOMAIN/auth/discord/callback"
+    DISCORD.update(id=cid, secret=secret, redirect=redirect, public=f"{u.scheme}://{u.netloc}")
+    if ARGS.discord_base:
+        base = ARGS.discord_base.rstrip("/")
+        DISCORD.update(authorize=base + "/oauth2/authorize", api=base + "/api/v10")
+    return None
+
+
+def discord_env_read(where):
+    """Round DP2: --discord-env's NAME=value lines (DISCORD_* only; blank lines and # comments skipped) from the file
+    WHERE, or "-": the standard input, read to its end (10 s at most, 64 KB) and then replaced by /dev/null, so no race
+    server inherits it. @return {NAME: value}"""
+    if where == "-":
+        data, end = b"", time.monotonic() + 10
+        while len(data) <= 65536:
+            left = end - time.monotonic()
+            if left <= 0 or not select.select([0], [], [], left)[0]:
+                raise ValueError("the standard input did not end within 10 s")
+            chunk = os.read(0, 65536)
+            if not chunk:
+                break
+            data += chunk
+        null = os.open(os.devnull, os.O_RDONLY)
+        os.dup2(null, 0)
+        os.close(null)
+    else:
+        with open(where, "rb") as f:
+            data = f.read(65537)
+    if len(data) > 65536:
+        raise ValueError("more than 64 KB")
+    vals = {}
+    for line in data.decode("utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            k, eq, v = line.partition("=")
+            if eq and k.strip().startswith("DISCORD_"):
+                vals[k.strip()] = v
+    return vals
+
+
+def no_dump():
+    """Round DP2 (alpha, Linux): the hub's process is not dumpable (prctl PR_SET_DUMPABLE 0): its memory (Discord's
+    secret, the token key) and /proc/PID/environ are closed to other processes of its uid, the race servers, which
+    have no CAP_SYS_PTRACE in the container; an exec (a race server) is dumpable again. @return it worked"""
+    try:
+        import ctypes
+        return ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0) == 0
+    except (OSError, AttributeError):
+        return False
+
+
+def admin_listen(path):
+    """Round AH: --admin-sock PATH (Linux): a Unix socket (0600) for the admin's commands, one a connection
+    (tools/online/hub_admin.py; on the alpha VPS `sudo ssx3-ops admin ...`). @return the listening socket"""
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    old = os.umask(0o177)
+    try:
+        srv.bind(path)
+    finally:
+        os.umask(old)
+    os.chmod(path, 0o600)
+    srv.listen(4)
+    return srv
+
+
+def admin_serve(srv):
+    while not STOP.is_set():
+        try:
+            conn, _ = srv.accept()
+        except OSError:
+            return
+        with conn:
+            try:
+                conn.settimeout(5)
+                data = b""
+                while b"\n" not in data and len(data) < 4096:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        break
+                    data += chunk
+                line = (data.decode("utf-8", "replace").strip().splitlines() or ["help"])[0]
+                with LOCK:
+                    out = ctl_command(line) if line.split()[0] not in ("exit", "approve") else \
+                        f"{line.split()[0]}: not over the admin socket"
+                log(f"admin: {line.split()[0]}")
+                conn.sendall(out.encode("utf-8", "replace") + b"\n")
+            except (OSError, IndexError):
+                pass
+
+
+CONNS = None
+
+
+class HubServer(http.server.ThreadingHTTPServer):
+    """The service's server. Round H5B: http.server binds with SO_REUSEADDR, which on Windows lets a second stub bind
+    the port of one still serving it (an earlier ssx3_hub.bat's, its window left at its question): the calls then go
+    to either. There the port is taken exclusively, so a second start fails at once."""
+    daemon_threads = True
+    request_queue_size = 64
+
+    def process_request(self, request, client_address):
+        """Round AH: at most --max-conns connections at once (a new one past it is closed at once)."""
+        if not CONNS.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            CONNS.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            CONNS.release()
+
+    if os.name == "nt":
+        allow_reuse_address = False
+
+        def server_bind(self):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            super().server_bind()
+
+
+def watch_ctl(servers):
+    seen = None
+    while not STOP.is_set():
+        time.sleep(1)
+        try:
+            text = open(ARGS.ctl).read() if ARGS.ctl else ""
+            key = (os.stat(ARGS.ctl).st_mtime_ns, text) if ARGS.ctl else None
+        except OSError:
+            continue
+        if key == seen:
+            continue
+        seen = key
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        if "exit" in lines:
+            break
+        for ln in lines:                        # round H5: approve / deny / revoke / expire (the module's comment)
+            if ARGS.admin_sock:                 # round AH, the alpha VPS (ssx3-ops ctl): the log gets the reply's
+                if ln.split()[0] == "invite":   # first line, no file; an invite's code only through the socket
+                    out = "invite: through the admin socket only (sudo ssx3-ops admin invite NOTE)"
+                else:
+                    with LOCK:
+                        out = ctl_command(ln)
+                log(f"ctl: {out.splitlines()[0] if out else ln.split()[0]}")
+                continue
+            with LOCK:
+                out = ctl_command(ln)
+            # round AH: each reply also goes to CTL.out (0600); an invite's code there only, never in the log
+            log(f"ctl: {'invite: made (its code is in the .out file)' if ln.split()[0] == 'invite' else out}")
+            try:
+                fd = os.open(ARGS.ctl + ".out", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+                with os.fdopen(fd, "a") as f:
+                    f.write(f"> {ln}\n{out}\n")
+            except OSError:
+                pass
+    STOP.set()
+    stop_races()
+    for httpd in servers:
+        httpd.shutdown()
+
+
+def stop_races():
+    """Every running race server is told to exit (the stub's exit, and round AH's SIGTERM: systemctl stop)."""
+    with LOCK:
+        for r in S.races.values():
+            if r.proc and r.proc.poll() is None:
+                try:
+                    with open(os.path.join(r.dir, "server.ctl"), "w") as f:
+                        f.write("exit\n")
+                except OSError:
+                    pass
+
+
+def main():
+    global ARGS
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--exe", help="the host exe that runs the race servers")
+    ap.add_argument("--bind", default="127.0.0.1", metavar="ADDR[,ADDR...]",
+                    help="round XH1: the IPv4 addresses to serve on (default 127.0.0.1); the first is the races' too")
+    ap.add_argument("--port", type=int, default=47800)
+    ap.add_argument("--runs", default=os.path.join(tempfile.gettempdir(), "ssx3_hub"))
+    ap.add_argument("--ai-fill", type=float, default=60, help="Quick Match: AI riders fill after S s (default 60)")
+    ap.add_argument("--vote", type=float, default=20, help="the Race Again vote's seconds (default 20)")
+    ap.add_argument("--race-ports", default="37400", metavar="A[-B]",
+                    help="the race servers' UDP ports: A and up (100 in turn), or round AH's range A-B (each race the "
+                         "first free one; --max-races at most B - A + 1)")
+    ap.add_argument("--race-minutes", type=float, default=12)
+    ap.add_argument("--server-env", action="append", default=[], metavar="K=V")
+    ap.add_argument("--code", help="the first lobby's code (tests)")
+    ap.add_argument("--track", type=int, choices=range(len(POOL)), default=None,
+                    help="tests: every lobby races POOL[N] (SSX 3 location N, 0-4)")
+    ap.add_argument("--end-command", default="end",
+                    help="round OL1b: the race server's end command (a line of its SSX3_CTL file; round OL1a's)")
+    ap.add_argument("--end-grace", type=float, default=60.0,
+                    help="round OL1b: seconds a server has to end after the end command, else it is told to exit")
+    ap.add_argument("--showoff", type=int, choices=range(5, 14), default=None,
+                    help="tests (round OM1a): every race is a Showoff at SSX 3 location N (5-13), two humans")
+    ap.add_argument("--load-wait", type=int, default=60000,
+                    help="ms after the first rider is loaded before the late ones start on AUTO (default 60000; "
+                         "round OL4: sooner once every load not done has stalled)")
+    ap.add_argument("--builds", default="", help="the X-SSX3-Build ids accepted, comma-separated (default: any)")
+    ap.add_argument("--data", default="", help="the X-SSX3-Data hashes accepted, comma-separated (default: any)")
+    ap.add_argument("--lobby-max", type=int, default=6, help="a lobby's members (tests: a full lobby sooner)")
+    ap.add_argument("--bad-race-addr", action="store_true",
+                    help="tests: race.ready names a port no server listens on (the client's 'server lost')")
+    ap.add_argument("--ctl", help="stop when this file says exit; other lines are commands (approve, revoke, ...)")
+    ap.add_argument("--state", help="keep accounts, names and sign-ins (hashes only) in this file across restarts")
+    ap.add_argument("--access-ttl", type=float, default=900, help="an access token's seconds (default 900)")
+    ap.add_argument("--refresh-ttl", type=float, default=30 * 86400, help="a refresh token's seconds (default 30 d)")
+    ap.add_argument("--device-ttl", type=float, default=600, help="a device sign-in code's seconds (default 600)")
+    ap.add_argument("--device-interval", type=int, default=5, help="the game's poll interval, s (default 5)")
+    ap.add_argument("--auto-approve", type=float, default=-1, help="tests: approve device sign-ins after S s")
+    ap.add_argument("--name-cooldown", type=float, default=30 * 86400, help="seconds between name changes")
+    ap.add_argument("--preset", default="",
+                    help="round HL2 (tests): every new lobby starts with these rules: a name (" + ", ".join(PRESETS)
+                    + "), event=E/loc=N/format=F/heats=N/score=S/contact=C/start=N/session=S/finish=F, or @FILE")
+    ap.add_argument("--test-force-event", choices=sorted(EVENT_CODES), default=None,
+                    help="round HL2 (tests only): every race's descriptor takes this event's codes whatever the "
+                         "course, and the stub's own checks let it through: the race server must refuse it")
+    ap.add_argument("--self-test", action="store_true")
+    # round AH: the alpha hub (notes/online/ALPHA.md section 4)
+    ap.add_argument("--alpha", action="store_true",
+                    help="the alpha hub: Discord sign-in (DISCORD_CLIENT_ID / _SECRET / _REDIRECT_URI from the "
+                         "environment), invites, limits; no test sign-ins")
+    ap.add_argument("--http", default="", metavar="ADDR:PORT",
+                    help="round AH: serve HTTP here only (the alpha: 127.0.0.1:47800 behind Caddy) instead of --bind")
+    ap.add_argument("--race-addr", default="", help="round AH: the races' public IPv4 address (tokens name it)")
+    ap.add_argument("--race-bind", default="", help="round AH: what race servers bind (default --race-addr; 0.0.0.0)")
+    ap.add_argument("--max-races", type=int, default=0, help="round AH: races at once (0: no cap; a range: its size)")
+    ap.add_argument("--crash-dir", default="", help="round AH: POST /v1/crash's reports (text, 0600)")
+    ap.add_argument("--admin-sock", default="", help="round AH: the admin's Unix socket (tools/online/hub_admin.py)")
+    ap.add_argument("--trust-proxy", action="store_true",
+                    help="round AH: a loopback peer's X-Forwarded-For is the caller (Caddy; on with --alpha)")
+    ap.add_argument("--rate", default="10/20", metavar="R/B", help="round AH: calls a second / burst, per address "
+                    "and per account (alpha)")
+    ap.add_argument("--device-rate", type=int, default=5, help="round AH: sign-ins started a minute per address")
+    ap.add_argument("--max-conns", type=int, default=256, help="round AH: HTTP connections at once")
+    ap.add_argument("--discord-env", default="", metavar="FILE|-",
+                    help="round DP2 (alpha): Discord's NAME=value lines from FILE or the standard input (-) instead "
+                         "of the environment")
+    ap.add_argument("--discord-base", default="",
+                    help="round AH (tests): a fake Discord's base URL (tools/online/fake_discord.py)")
+    ap.add_argument("--message", default="SSX 3 alpha", help="round AH: /v1/status's message (alpha)")
+    ap.add_argument("--region", default="Alpha", help="round AH: /v1/status's region (alpha)")
+    ap.add_argument("--download", default="", help="round AH: where a new build is (the Update needed message)")
+    ARGS = ap.parse_args()
+    global CONNS
+    CONNS = threading.BoundedSemaphore(max(8, ARGS.max_conns))
+    m = re.fullmatch(r"(\d+)(?:-(\d+))?", ARGS.race_ports)
+    if not m or not 1024 <= int(m.group(1)) <= 65535 or (m.group(2) and not int(m.group(1)) <= int(m.group(2))
+                                                          <= min(65535, int(m.group(1)) + 63)):
+        ap.error("--race-ports A or A-B (1024-65535, at most 64 ports)")
+    ARGS.race_lo, ARGS.race_hi = int(m.group(1)), (int(m.group(2)) if m.group(2) else None)
+    if ARGS.race_hi is not None:
+        room = ARGS.race_hi - ARGS.race_lo + 1
+        if ARGS.max_races > room:
+            ap.error(f"--max-races {ARGS.max_races}: the range holds {room}")
+        ARGS.max_races = ARGS.max_races or room
+    S.max_races = max(0, ARGS.max_races)
+    try:
+        ARGS.rate = tuple(float(x) for x in ARGS.rate.split("/"))
+        assert len(ARGS.rate) == 2 and ARGS.rate[0] > 0 and ARGS.rate[1] >= 1
+    except (ValueError, AssertionError):
+        ap.error("--rate R/B, e.g. 10/20")
+    ARGS.device_rate = max(1, ARGS.device_rate)
+    ARGS.bind = [a.strip() for a in ARGS.bind.split(",") if a.strip()]
+    for a in ARGS.bind:                         # round XH1: IPv4 literals (a connect token holds IPv4 addresses)
+        if not re.fullmatch(r"(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})", a) or \
+                any(int(x) > 255 for x in a.split(".")) or a == "0.0.0.0":
+            ap.error(f"--bind {a}: an IPv4 address of this PC (not 0.0.0.0)")
+    if not ARGS.bind or len(set(ARGS.bind)) != len(ARGS.bind):
+        ap.error("--bind: one or more different addresses")
+    for k in ("race_addr", "race_bind"):        # round AH: IPv4 literals (race_bind may be 0.0.0.0)
+        a = getattr(ARGS, k)
+        if a and (not re.fullmatch(r"(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})", a) or any(int(x) > 255 for x in
+                                                                                       a.split("."))
+                  or (a == "0.0.0.0" and k == "race_addr")):
+            ap.error(f"--{k.replace('_', '-')} {a}: an IPv4 address")
+    if ARGS.alpha:
+        why = alpha_config()
+        if why:
+            ap.error(why)
+        if sys.platform.startswith("linux") and not no_dump():
+            ap.error("--alpha: prctl(PR_SET_DUMPABLE, 0) failed")
+    ARGS.trust_proxy = ARGS.trust_proxy or ARGS.alpha
+    ARGS.race_addr = ARGS.race_addr or ARGS.bind[0]
+    ARGS.race_bind = ARGS.race_bind or ARGS.race_addr
+    if ARGS.preset:                             # round HL2: a preset's mistake is the launcher's message, at once
+        try:
+            preset_settings(ARGS.preset)
+        except (ValueError, OSError, Fail) as e:
+            ap.error(f"--preset {ARGS.preset}: {getattr(e, 'message', '') or e}")
+    if ARGS.self_test:
+        return self_test() or auth_self_test() or alpha_self_test()
+    if not ARGS.exe or not os.path.isfile(ARGS.exe):
+        ap.error("--exe: the host exe (ssx3_host.exe) is required")
+    ARGS.exe = os.path.abspath(ARGS.exe)
+    if "SSX3_ISO" not in os.environ:
+        iso = os.path.join(os.path.dirname(ARGS.exe), "iso_path.txt")
+        if os.path.isfile(iso):
+            os.environ["SSX3_ISO"] = open(iso).read().strip()
+    servers = []
+    if ARGS.http:                               # round AH: one address only (the alpha: loopback behind Caddy)
+        ARGS.bind, ARGS.port = [ARGS.http.rsplit(":", 1)[0]], int(ARGS.http.rsplit(":", 1)[1])
+    for addr in ARGS.bind:                      # round H5B: the port first (a running stub's runs stay)
+        try:
+            servers.append(HubServer((addr, ARGS.port), Handler))
+        except OSError as e:
+            log(f"hub_stub: cannot serve on {addr}:{ARGS.port} (another hub_stub still running?"
+                f"{' not an address of this PC?' if addr != '127.0.0.1' else ''}): {e}")
+            for httpd in servers:
+                httpd.server_close()
+            return 2
+    if not ARGS.alpha:                          # round AH: the alpha keeps its runs (a timer deletes old ones)
+        shutil.rmtree(ARGS.runs, ignore_errors=True)
+    os.makedirs(ARGS.runs, exist_ok=True)
+    if ARGS.crash_dir:
+        os.makedirs(ARGS.crash_dir, mode=0o700, exist_ok=True)
+    load_state()
+    if ARGS.admin_sock:
+        threading.Thread(target=admin_serve, args=(admin_listen(ARGS.admin_sock),), daemon=True).start()
+    S.port = ARGS.port
+    threading.Thread(target=queue_tick, daemon=True).start()
+    threading.Thread(target=auth_tick, daemon=True).start()
+    threading.Thread(target=watch_ctl, args=(servers,), daemon=True).start()
+    for httpd in servers[1:]:                   # round XH1: --bind's other addresses
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    log(f"hub_stub: {' and '.join(f'http://{a}:{ARGS.port}/v1' for a in ARGS.bind)} "
+        f"(AEAD: {'cryptography' if _Crypto else 'Python'}), race servers on {ARGS.race_addr}"
+        f"{' (bound ' + ARGS.race_bind + ')' if ARGS.race_bind != ARGS.race_addr else ''}, races from "
+        f"{ARGS.exe}, runs in {ARGS.runs}, AI fill {ARGS.ai_fill:g} s"
+        + (f"; ALPHA: Discord sign-in{' (fake: ' + ARGS.discord_base + ')' if ARGS.discord_base else ''}, "
+           f"{S.max_races or 'no'} race cap, ports {ARGS.race_ports}, {len(S.invites)} invites" if ARGS.alpha else ""))
+    if os.name != "nt":                         # round AH: docker stop's SIGTERM (with --init) ends it cleanly
+        signal.signal(signal.SIGTERM, lambda *a: threading.Thread(target=servers[0].shutdown, daemon=True).start())
+    try:
+        servers[0].serve_forever()
+    except KeyboardInterrupt:
+        pass
+    STOP.set()
+    stop_races()
+    if ARGS.alpha:                              # (their exits within a few seconds; the container's end takes the rest)
+        end = time.time() + 10
+        while time.time() < end and any(r.proc and r.proc.poll() is None for r in list(S.races.values())):
+            time.sleep(0.25)
+    log("hub_stub: stopped")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

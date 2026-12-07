@@ -2,7 +2,7 @@
 // build.
 //
 // The EE FPU and VU0 have no Inf / NaN and never trap: x / 0 gives +-FLT_MAX, sqrt of a negative takes |x|, cvt.w.s
-// saturates. The host compiles the same C with SSE scalar float and IEEE results (tools/port/host_compile.py), so a
+// saturates. The host compiles the same C with SSE scalar float and IEEE results (tools/pc/host_compile.py), so a
 // game site that relies on the EE's answers silently gets Inf / NaN / 0x80000000 instead. This switch finds those
 // sites (notes/port/RIDER.md, "The FP trap switch"):
 //

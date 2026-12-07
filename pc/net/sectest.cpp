@@ -1,5 +1,5 @@
 // pc/net/sectest.cpp: the self-test of connect tokens and sealed packets (round N3A; pc/net/secure.h,
-// notes/online/TOKENS.md). Host build only; tools/port/net_selftest.sh links it with pc/net/nettest.cpp.
+// notes/online/TOKENS.md). Host build only; tools/pc/net_selftest.sh links it with pc/net/nettest.cpp.
 //
 // PcSecUnitTest: tokens (issue, parse, files), the handshake in memory, the seal and the replay window, every byte of
 // a DATA modified, each refusal. PcSecRejectTest: a secure server (the real session) over loopback UDP with clients

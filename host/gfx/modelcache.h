@@ -7,7 +7,7 @@
 //   - a model (tModelRecord) becomes one sGfxModelMesh: every mesh context of its hierarchy decoded from the patched
 //     DMA chain at m_pDmaData + the context's offset (the VIF UNPACKs of each batch: strip lengths, texture
 //     coordinates, positions, normals), the GIF strips cut into triangle lists (alternate winding, zero-area
-//     triangles dropped, as tools/port/model_convert.py), keyed by the record's address;
+//     triangles dropped, as tools/pc/model_convert.py), keyed by the record's address;
 //   - an instance (tInstanceRecord) becomes sGfxInstanceColours: the prelit RGBA5551 colours of its own chains (the
 //     instance's DMA data + the same context offsets), per vertex in the model mesh's order, keyed by the instance's
 //     DMA data address (RenderModel draws an unlit instance with its own chain).

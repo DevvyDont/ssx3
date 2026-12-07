@@ -331,7 +331,7 @@ extern "C" int PcPacksModeReady(const PcPackTrack* t, int mode, const char** why
     else if (!kModes[mode].ported)
         no = "Not available yet on imported tracks.";
     else if (!(t->worlds >> mode & 1))
-        no = t->unbuilt[0] ? t->unbuilt : "Its world is not built: run tools/port/play.sh with your disc.";
+        no = t->unbuilt[0] ? t->unbuilt : "Its world is not built: run tools/pc/play.sh with your disc.";
     if (why)
         *why = no;
     return no == 0;

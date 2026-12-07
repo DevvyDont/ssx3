@@ -4597,7 +4597,7 @@ int cGfxD3D11Backend::fsrResources()
     mFsrReady = -1;
     const char* source = GfxFsr1Source();
     if (!source) {
-        HostLog("gfx", "D3D11: FSR 1 is not in this build (tools/port/fetch_deps.sh): bilinear, no sharpening");
+        HostLog("gfx", "D3D11: FSR 1 is not in this build (tools/pc/fetch_deps.sh): bilinear, no sharpening");
         return 0;
     }
     static const char* const kNames[2] = {"EasuPs", "RcasPs"};

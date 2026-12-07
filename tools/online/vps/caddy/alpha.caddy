@@ -1,0 +1,9 @@
+# /etc/caddy/ssx3/alpha.caddy: the testers' download page (D3: one password per tester, hashed with
+# `caddy hash-password`). Until the release zip exists it serves nothing. With testers, replace the line below by:
+#   basicauth {
+#       import /etc/caddy/ssx3/testers.caddy      # one "<tester> <hash>" line each (root:caddy 0640)
+#   }
+#   root * /srv/www
+#   file_server
+# /srv/www/alpha/ holds only the clean zip and the guide: never a disc, a server binary or state.
+respond 404

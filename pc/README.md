@@ -13,7 +13,7 @@ every pc/ feature off.
   only; its README).
 - `pc/`: PC-only features and behaviour changes. Each is behind a setting or a game mode; off = classic.
 
-The PS2 build never compiles `host/` or `pc/`. The host build (tools/port/host_build.py, both targets) compiles
+The PS2 build never compiles `host/` or `pc/`. The host build (tools/pc/host_build.py, both targets) compiles
 `pc/*.c` / `*.cpp` with host/'s flags, as platform objects (`pc_<path>.o`).
 
 ## How pc/ changes behaviour, in order of preference
@@ -33,7 +33,7 @@ The PS2 build never compiles `host/` or `pc/`. The host build (tools/port/host_b
    `quirk_` hooks make the call with the value the PS2 passed, always, classic included.
 3. **Whole-function overrides.** host/replaced_functions.txt lists the function, and a pc/ (or host/) definition
    replaces the game's at link time (host_build weakens the game's). Each row carries a hash of the decomp's
-   original (tools/port/override_check.py; its docstring says what is hashed). When the original changes (a better
+   original (tools/pc/override_check.py; its docstring says what is hashed). When the original changes (a better
    draft, a match, a readability round), the gate fails until the override is re-reviewed against the new original
    and `override_check.py --update` accepts it.
 

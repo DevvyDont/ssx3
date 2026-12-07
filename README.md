@@ -40,10 +40,37 @@ is compiled only into the PC build.
   uncapped frame rates, graphics options, anti-aliasing, widescreen layouts, online play (`pc/net`, `pc/hub`) and
   imported tracks (`pc/tracks`). [pc/README.md](pc/README.md) has the rules.
 - `tools/tracks/`: the track importers for SSX Tricky and SSX (2000).
+- `tools/pc/`: the PC build and its checks; `tools/online/`: the hub, the online tests and the server setup.
 
 Like the PS2 build, the PC build needs your own disc: the game's data comes from your copy, and nothing from the game
-is in this repository. The scripts that build the PC version, and the online tools, are still in the maintainers'
-private workspace; they will move into this repository. Until then the PC version can't be built from here alone.
+is in this repository.
+
+### Building the PC version
+
+The build runs on Linux or WSL2 (Ubuntu 24.04 here) and cross-compiles the Windows program.
+
+1. Set up the PS2 build first ([Setup](#setup)), up to `./configure.py`: the PC build reads its split and your
+   `disc/SLUS_207.72`.
+2. Install clang, lld and the 32-bit libraries: `sudo apt install clang lld gcc-multilib g++-multilib`.
+3. Fetch the pinned toolchain and libraries (llvm-mingw, SDL3, libmpeg2, Monocypher, FSR 1, the DLSS SDK), each
+   checked against its sha256, into `deps/` (gitignored): `tools/pc/fetch_deps.sh`.
+4. Build the Windows program, outside the checkout (the output holds data from your disc):
+
+   ```bash
+   python3 tools/pc/host_build.py --out ../ssx3-pc --target win32 --opt 2 --clean
+   ```
+
+   `../ssx3-pc/ssx3_host.exe` runs with `SDL3.dll` beside it. `--clean` leaves every byte from your disc out of
+   the program, which reads them from your disc image when it starts: the first start asks for your SSX 3 (USA)
+   `.iso`. `python3 tools/pc/clean_check.py --build ../ssx3-pc` proves the result holds no disc bytes. Without
+   `--clean`, set `SSX3_ISO` to the image's path before starting it. The PC button pictures are optional:
+   `tools/pc/prompt_atlas.py` makes them from a free CC0 icon pack into `pc/assets/prompts` (gitignored), and the
+   build copies them beside the program.
+5. The online race server, a Linux program: `--target server` in place of `--target win32` builds
+   `ssx3_server`. The hub is `tools/online/hub_stub.py` (Python 3; `--self-test` checks it).
+
+`tools/pc/release.sh` makes a release (the Windows zip and the server's folder); `tools/online/vps/` sets up a
+server machine. The tools' settings and folders are in [tools/pc/env.sh](tools/pc/env.sh).
 
 The track import used two projects as references, read only, with no code copied:
 [GlitcherOG/SSX-Library](https://github.com/GlitcherOG/SSX-Library) (GPL-3.0) for where to look in the SSX (2000)

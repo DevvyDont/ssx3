@@ -39,7 +39,7 @@ void PlatArenaTrackTick(int tick);
 /**
  * Writes the arena's live part [base, page-rounded core top) to @p dir/arena.bin and its description to
  * @p dir/arena.txt (the heap's numbers, the registered host objects, then the process's memory map), for
- * tools/port/arena_scan.py: the "nothing host-owned inside the arena" check. SSX3_ARENA_DUMP (cheats.cpp) calls it.
+ * tools/pc/arena_scan.py: the "nothing host-owned inside the arena" check. SSX3_ARENA_DUMP (cheats.cpp) calls it.
  */
 void PlatArenaDump(const char* dir);
 
@@ -78,7 +78,7 @@ int PlatHostObjectFree(void* object);
 /* ---- the rollback set (rollset.c; notes/online/ROLLBACK.md) ---------------------------------------------------- */
 
 /**
- * The game's own .data / .bss: the ranges between the link's markers (tools/port/host_build.py brackets the game units
+ * The game's own .data / .bss: the ranges between the link's markers (tools/pc/host_build.py brackets the game units
  * and hostdata with GameMarkA..D). Host and pc/ data lie outside them.
  * @return the number of non-empty ranges written to @p ranges (at most @p max; 4 at most)
  */

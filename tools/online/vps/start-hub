@@ -1,0 +1,32 @@
+#!/bin/sh
+# start-hub (round AH): the alpha hub's entry point, run by ssx3-hub.service inside the container (notes/online/OPS.md
+# 2, HUB.md 34.6). It replaces DP's start-hub.standin in a release: hub_stub.py --alpha on loopback behind Caddy
+# (`ssx3-ops site hub`), Discord sign-in with invites, the race servers of the release on the public address.
+#
+# A release (ssx3-ops release-add DIR ID) holds: start-hub (this), ssx3_server (the Linux race server), hub/hub_stub.py,
+# hub/hub_admin.py, and release.env, the release's own settings, sourced here:
+#   SSX3_BUILDS=REV[,REV]   the client builds it accepts (X-SSX3-Build: the clean exe's build id), required
+#   SSX3_DATA=HASH[,HASH]   the game data hashes it accepts (X-SSX3-Data), required
+#   SSX3_MESSAGE=TEXT       /v1/status's message (optional)
+#   SSX3_DOWNLOAD=URL       where the current client is, for "Update needed" (optional)
+# The box's settings come from /etc/ssx3/hub.env through the unit: SSX3_HUB_HTTP, SSX3_RACE_ADDR, SSX3_RACE_PORTS,
+# SSX3_MAX_RACES, SSX3_ISO. Discord's (DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_REDIRECT_URI) come from
+# /etc/ssx3/discord.env, which the unit hands to the container's standard input (round DP2): the hub reads them there
+# once (--discord-env -), so no process's environment holds them (docker-init's, PID 1, included) and no race server
+# can read them. (An older unit's --env-file put them in the environment: then the hub reads and removes them there.)
+# The admin's commands: `sudo ssx3-ops admin ...` (the socket state/admin.sock) or `sudo ssx3-ops ctl LINE`.
+set -eu
+R=/opt/ssx3
+: > /state/hub.ctl                  # a stale "exit" in the control file would stop the hub at once
+[ -f $R/release.env ] || { echo "start-hub: $R/release.env missing (SSX3_BUILDS, SSX3_DATA)" >&2; exit 2; }
+. $R/release.env
+http=${SSX3_HUB_HTTP:-127.0.0.1:47800}
+denv=-
+[ -z "${DISCORD_CLIENT_ID:-}" ] || denv=
+exec python3 $R/hub/hub_stub.py --alpha --http "$http" --discord-env "$denv" \
+    --race-addr "${SSX3_RACE_ADDR:?hub.env: SSX3_RACE_ADDR (the box public IPv4 address)}" --race-bind 0.0.0.0 \
+    --race-ports "${SSX3_RACE_PORTS:-37400-37403}" --max-races "${SSX3_MAX_RACES:-4}" \
+    --exe $R/ssx3_server --runs /runs --state /state/hub_state.json --ctl /state/hub.ctl \
+    --admin-sock /state/admin.sock --crash-dir /crash \
+    --builds "${SSX3_BUILDS:?release.env: SSX3_BUILDS}" --data "${SSX3_DATA:?release.env: SSX3_DATA}" \
+    --message "${SSX3_MESSAGE:-SSX 3 alpha}" --download "${SSX3_DOWNLOAD:-}"

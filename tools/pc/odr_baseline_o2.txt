@@ -1,0 +1,17 @@
+# tools/pc/odr_check.py at -O2 (host_build.py --opt 2): weak copies that are equal at -O0 (the same source, checked
+# by the -O0 build's odr_check) and differ at -O2 only by what their unit can inline, each checked by disassembly
+# (round O2B, 2026-12-05; notes/port/O2.md section 8). One per line, the reason after the #.
+#
+# ~cList: util/list.cpp defines cList_destroyList and inlines it into the destructor; the UI units call it.
+_ZN5cListD2Ev             # cList::~cList, util/list inlines cList_destroyList
+# ~cUIGroup: ui/uivector.cpp defines cListNode_destroyListNode (retail's out-of-line copy) and inlines it into the
+# member ~cListNode calls (it calls cListNode_removeFromList); ui/uiscreen calls cListNode_destroyListNode.
+_ZN8cUIGroupD2Ev          # cUIGroup::~cUIGroup, ui/uivector inlines cListNode_destroyListNode
+# cSSXAudio_StartLocationMusic (weak at -O2: a sound seam function): the draft test objects (OUT/drafts/test, compiled
+# to try one draft each, never linked) hold different drafts of sound/bankmanager, so each inlines another set
+# (func_0028F108, func_00289C18); the linked unit's copy is the one with every draft.
+cSSXAudio_StartLocationMusic  # the draft test units inline different drafts
+# cSSXAudio_WorldSound, cBankSys_SFX_End (round R2C2): the same for sound/soundsys's draft test object (hostdraft
+# func_0029B818, never linked) since WorldSound took hook track_world_sound; equal at -O0 (the -O0 odr_check).
+cSSXAudio_WorldSound          # the draft test unit inlines another set
+cBankSys_SFX_End              # the draft test unit inlines another set

@@ -1,0 +1,8 @@
+# Retention (notes/online/ALPHA.md 3.9, D11, round DP): race folders and logs in runs/ after 14 days, crash texts in
+# crash/ after 30.
+[Unit]
+Description=SSX 3 online alpha: drop old race logs and crash texts
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ssx3-ops cleanup
