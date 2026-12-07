@@ -582,6 +582,21 @@ extern "C" int PcNetMatchSlotTotal(int slot, int* score, int* finished)
     return 1;
 }
 
+extern "C" int PcNetMatchLiveScore(int rider, int heatScore)
+{
+    if (!sSim.on || !sCfg.trick || sCfg.heats < 2 || rider < 0 || rider >= kRiders)
+        return heatScore;
+    int best = heatScore, total = heatScore;
+    for (int h = 0; h < sSim.heat - 1 && h < sSim.recorded; h++) {     // the heats before this one
+        const HeatRes& x = sSim.res[h][rider];
+        if (x.dnf)
+            continue;
+        total += x.score;
+        best = x.score > best ? x.score : best;
+    }
+    return sCfg.m.heatScore == kPcMatchTotal ? total : best;
+}
+
 // ---- the results ------------------------------------------------------------------------------------------------
 
 /**

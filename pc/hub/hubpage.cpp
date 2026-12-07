@@ -269,6 +269,7 @@ void cPCHubPage::onWidgetEvent(cUIThing* widget, unsigned int event)
         bool ok = mKeyboard && event == cUIState::kONKEYBOARDEND && mKeyboard->mbAcceptText;
         if (ok)
             snprintf(text, sizeof text, "%s", mKeyboard->mszEditString);
+        PcTextEntryRulesEnd(mKeyboard);     // round UX2
         mKeyboard = 0;
         log("keyboard %s%s%s", ok ? "accepted: \"" : "cancelled", ok ? text : "", ok ? "\"" : "");
         onTyped(ok ? text : 0);
@@ -383,6 +384,42 @@ cKeyboardPopup* PcHubCodeKeyboard(cUIState* parent, const char* text)
     PcTextEntryRules(kb, 1, "01ILO", "Lobby code", "Codes have no 0, 1, I, L or O");
     parent->mpEngine->mStateStack.pushPopup(kb);
     HostLog("hub", "the lobby code's keyboard");
+    return kb;
+}
+
+// ---- round UX2: the rider name on the game's on-screen keyboard (HUB.md section 28) ----
+
+extern signed char cKeyboardPopup_m_AltValues[];    // each key's alternate character (the small letters, symbols)
+
+/** A rider name's characters: letters, digits, - and _ (PcHubNameValid's). */
+static bool NameChar(int c)
+{
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+}
+
+cKeyboardPopup* PcHubNameKeyboard(cUIState* parent, const char* text)
+{
+    cKeyboardPopup* kb = new ("cKeyboardPopup", 0x100, 0) cKeyboardPopup(parent->mpEngine, parent, 0,
+                                                                          parent->mCtrlBits);
+    static const int kKeep[] = {eKeyboard_BACKSPACE, eKeyboard_ENTER, eKeyboard_CLEAR, eKeyboard_LARROW,
+                                eKeyboard_RARROW, eKeyboard_UARROW, eKeyboard_DARROW, eKeyboard_CAPS,
+                                eKeyboard_LSHIFT};
+    for (int i = 0; i < eKeyboard_Count; i++) {
+        bool keep = false;
+        for (unsigned k = 0; k < sizeof kKeep / sizeof kKeep[0]; k++)
+            keep = keep || kKeep[k] == i;
+        if (keep)
+            continue;
+        kb->setIncludeKey(i, NameChar(cKeyboardPopup_m_KeyValues[i]) ? 1 : 0, eKeyStateType_Reg);
+        kb->setIncludeKey(i, NameChar(cKeyboardPopup_m_AltValues[i]) ? 1 : 0, eKeyStateType_Alt);
+    }
+    kb->setInputText(text ? text : "");
+    kb->setStatic2("Rider name");
+    kb->setMaxCharacters(kPcHubNameMax - 1);
+    kb->setMinCharacters(3);
+    PcTextEntryRules(kb, 0, "*", "Rider name", "Letters, digits, - and _ only");
+    parent->mpEngine->mStateStack.pushPopup(kb);
+    HostLog("hub", "the rider name's keyboard");
     return kb;
 }
 

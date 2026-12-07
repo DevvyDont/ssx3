@@ -308,6 +308,10 @@ struct cPCHubUiScreen : public cFEState {
 
 enum { kDlgNone, kDlgLeave, kDlgKick, kDlgGone, kDlgFail, kDlgEnd };
 
+const float kRosterH = 16.0f + 46.0f + kPcHubSlots * (80.0f + 6.0f) + 10.0f;   ///< the roster panel's height
+const float kRulesW = 660.0f;           ///< the rules sheet's width (round OL1b)
+const float kHeroFeet = 905.0f;         ///< the hero frame's foot (PcHubSceneHeroFrame)
+
 struct cPCHubLobbyUi : public cPCHubUiScreen {
     explicit cPCHubLobbyUi(cUIEngine* engine)
         : cPCHubUiScreen(engine, "the lobby"), mSheet(0), mSheetTab(0), mSheetTrack(0), mSheetEvent(0),
@@ -630,7 +634,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         }
         PcHubAssign(m, count);                      // the live assignment: who would ride whom right now
         float x = r.x + 20.0f, y = r.y + 16.0f, w = r.w - 40.0f;
-        float rowH = 80.0f, panelH = 16.0f + 46.0f + kPcHubSlots * (rowH + 6.0f) + 10.0f;
+        float rowH = 80.0f, panelH = kRosterH;
         PcUiRect pr = {r.x, r.y, r.w, panelH};
         PcUiPanel(pr, in);
         char line[96];
@@ -1032,7 +1036,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         int event = PcHubTrackEvent(t);
         float in = PcUiAppear("rules", 220.0f);
         float ease = 1.0f - (1.0f - in) * (1.0f - in) * (1.0f - in);
-        float w = 660.0f, x = safe.x + safe.w - w + (1.0f - ease) * (w + 80.0f);
+        float w = kRulesW, x = safe.x + safe.w - w + (1.0f - ease) * (w + 80.0f);
         PcUiRect r = {x, 150.0f, w, (float)1080 - 128.0f - 150.0f};
         PcUiPushLayer("rules");
         PcUiShadow(r, 0x60000000u, 0.0f, 30.0f);
@@ -1063,20 +1067,24 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             case kRowFormat:
                 label = "Format";
                 snprintf(value, sizeof value, "%s", PcHubFormatName(mRules.format));
-                help = mRules.format == kPcHubFormatShowoff
-                           ? "Showoff: a 1v1, one shared clock, checkpoints and pickups; contact on."
-                           : "Jam: 2-6 riders, each with their own clock and pickups; ghosted riders.";
+                help = mRules.format == kPcHubFormatShowoff     // round UX2: plain English (HUB.md 28.5)
+                           ? "Showoff: two riders on one shared clock, with checkpoints and pickups. Contact is on."
+                           : "Jam: 2 to 6 riders, each on their own clock with their own pickups. Riders are ghosts.";
                 break;
             case kRowHeats:
                 label = "Heats";
                 snprintf(value, sizeof value, "%d", mRules.heats);
-                help = "Runs of the course in the match, back to back (1-3).";
+                help = "How many runs of the course the match has, one after another (1 to 3).";
                 break;
             case kRowScore:
-                label = "Heats count";
+                label = "Scoring";              // round UX2: was "Heats count"
                 snprintf(value, sizeof value, "%s", PcHubScoreName(mRules, event));
-                help = PcHubEventTrick(event) ? "The best heat's score, or the heats' scores added up."
-                                              : "Points for each heat's place, or the heats' times added up.";
+                if (PcHubEventTrick(event))
+                    help = mRules.heatScore == kPcHubHeatTotal ? "Every heat's score is added up: the most wins."
+                                                               : "Each rider's best heat counts: the best score wins.";
+                else
+                    help = mRules.raceScore == kPcHubRaceTime ? "Every heat's time is added up: the lowest wins."
+                                                              : "Each heat gives points by place: the most wins.";
                 break;
             case kRowContact:
                 label = "Contact";
@@ -1097,13 +1105,13 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             case kRowTimer:
                 label = "Timer";
                 PcHubTimerName(mRules.session, value, sizeof value);
-                help = "The session's length; with no limit the host ends it.";
+                help = "How long the session lasts. With no limit, the host ends it.";
                 break;
             case kRowFinish:
                 label = "Finish zones";
                 snprintf(value, sizeof value, "%s", mRules.finish ? "On" : "Off");
                 help = mRules.finish ? "A finish line ends that rider's run; the session ends when all are in."
-                                     : "Finish lines are ignored: explore.";
+                                     : "Finish lines are ignored: ride where you like.";
                 break;
             }
             char id[8];
@@ -1193,7 +1201,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
      * keys or the mouse) full body between the race card (@p cardW wide) and the roster (@p rosterW), the others
      * around, behind the panels where they fall (HUB.md section 19).
      */
-    void scene(const PcUiRect& safe, float rosterW, float cardW, float in)
+    /**
+     * The hero shot behind the panels (PcHubSceneHero). Round UX2: @p card and @p rost (the roster with its button)
+     * keep the tags off them; @p narrow (4:3) frames the rider under the card, smaller (HUB.md 28.4).
+     */
+    void scene(const PcUiRect& safe, float rosterW, float cardW, const PcUiRect& card, const PcUiRect& rost,
+               bool narrow, float in)
     {
         if (mLeaving)
             return;
@@ -1213,8 +1226,17 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         char sub[kPcHubSlots][48];
         int n = SceneRiders(m, count, sr, sub, false);
         PcUiRect frame = PcHubSceneHeroFrame(safe.x + cardW + 24.0f, safe.x + safe.w - rosterW - 24.0f);
-        // the row the roster had in focus last frame (it builds later); the tags below the header row (round H7)
-        PcHubSceneHero(sr, n, frame, mFocusRow, in, 140.0f);
+        float tagTop = 140.0f;          // the tags below the header row (round H7)
+        if (narrow) {                   // round UX2: 4:3, the rider under the card, clear of it and the roster
+            frame.x = safe.x, frame.w = cardW;
+            frame.y = card.y + card.h + 56.0f;
+            frame.h = kHeroFeet - frame.y;
+            tagTop = card.y + card.h + 10.0f;
+        }
+        // the panels in front: a tag that would show under one, cut, is not drawn (round UX2)
+        PcUiRect avoid[3] = {card, rost, {safe.x + safe.w - kRulesW, 150.0f, kRulesW, 1080.0f - 128.0f - 150.0f}};
+        // the row the roster had in focus last frame (it builds later)
+        PcHubSceneHero(sr, n, frame, mFocusRow, in, tagTop, avoid, mSheet == kSheetRules ? 3 : 2);
     }
 
     void build()
@@ -1225,11 +1247,14 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiRect safe = PcUiSafe();
         bool narrow = PcUiWidth() < 1600.0f;
         float rosterW = narrow ? 560.0f : 600.0f, cardW = narrow ? 640.0f : 720.0f;
-        scene(safe, rosterW, cardW, in);   // first: the title plate and the code chip cover the tags behind them too
+        PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, PcHubLastRaceShown() ? 470.0f : 420.0f};
+        PcUiRect still = {safe.x, card.y, cardW, card.h}, rostAll = {safe.x + safe.w - rosterW, 150.0f, rosterW,
+                                                                     kRosterH + 16.0f + 76.0f};
+        // first: the title plate and the code chip cover the tags behind them too
+        scene(safe, rosterW, cardW, still, rostAll, narrow, in);
         PcHubUiPlate(quick ? "Quick Match" : "Lobby", in);
         if (!quick)
             codeChip(in);
-        PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, PcHubLastRaceShown() ? 470.0f : 420.0f};
         if (PcHubLastRaceShown())      // round H6: not a called-off race's (no standings)
             lastRace(card, in);
         else

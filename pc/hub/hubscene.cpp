@@ -600,16 +600,29 @@ void Spot(int spot, float front, float* x, float* y)
     *y = front - rank * kSpreadY;
 }
 
-/**
- * The hero shot's small name tag (MW3-style) with its bottom at (@p cx, @p bottom): the slot's colour bar, the level
- * slot, the name, @p sr's line under it; your own in orange. Its top no higher than @p top (round H7).
- */
-void HeroTag(const PcHubSceneRider& sr, float cx, float bottom, float alpha, float top)
+/** Round UX2: whether rects @p a and @p b overlap. */
+bool Meet(const PcUiRect& a, const PcUiRect& b)
+{
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** The hero shot's name tag's plate for @p sr with its bottom at (@p cx, @p bottom), its top no higher than @p top. */
+PcUiRect HeroPlate(const PcHubSceneRider& sr, float cx, float bottom, float top)
 {
     const char* name = sr.name ? sr.name : "";
     float nameW = PcUiTextWidth(21.0f, name), subW = sr.sub ? PcUiTextWidth(15.0f, sr.sub) : 0.0f;
     float w = (nameW > subW ? nameW : subW) + 50.0f, h = sr.sub ? 46.0f : 30.0f;
     PcUiRect plate = {cx - 0.5f * w, bottom - h < top ? top : bottom - h, w, h};
+    return plate;
+}
+
+/**
+ * The hero shot's small name tag (MW3-style) on @p plate (HeroPlate): the slot's colour bar, the level slot, the
+ * name, @p sr's line under it; your own in orange. Its top no higher than the tag top (round H7).
+ */
+void HeroTag(const PcHubSceneRider& sr, const PcUiRect& plate, float alpha)
+{
+    const char* name = sr.name ? sr.name : "";
     if (plate.x + plate.w < 0.0f || plate.x > PcUiWidth() || plate.y + plate.h < 0.0f)
         return;
     PcUiBox(plate, PcUiAlpha(0xC8402A10u, alpha), PcUiAlpha(0xC8281A08u, alpha), true, 5.0f,
@@ -838,7 +851,7 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
 }
 
 void PcHubSceneHero(const PcHubSceneRider* riders, int n, const PcUiRect& frame, int focusSlot, float alpha,
-                    float tagTop)
+                    float tagTop, const PcUiRect* avoid, int avoidCount)
 {
     cFERiderManager* m = Manager();
     if (!m || !GrMan || frame.h < 100.0f)
@@ -917,10 +930,28 @@ void PcHubSceneHero(const PcHubSceneRider* riders, int n, const PcUiRect& frame,
             int t = order[b];
             order[b] = order[b - 1], order[b - 1] = t;
         }
-    for (int j = 0; j < shown && alpha > 0.0f; j++) {
+    // round UX2: a tag that would meet a panel in front (@p avoid) or a tag kept before it is not drawn (the roster
+    // names everyone): the focused rider's kept first, then the nearest first; drawn farthest first
+    PcUiRect plate[kPcHubSlots];
+    bool draw[kPcHubSlots], decided[kPcHubSlots];
+    for (int j = 0; j < shown; j++) {
         const Slot& s = gSlot[feOf[order[j]]];
-        HeroTag(riders[order[j]], s.headX, s.headY - 14.0f, alpha, tagTop);
+        plate[j] = HeroPlate(riders[order[j]], s.headX, s.headY - 14.0f, tagTop);
+        draw[j] = decided[j] = false;
     }
+    for (int pass = 0; pass < 2; pass++)
+        for (int j = shown - 1; j >= 0; j--) {
+            if (decided[j] || (pass == 0 && spotOf[order[j]] != focus))
+                continue;
+            decided[j] = draw[j] = true;
+            for (int i = 0; i < avoidCount && draw[j]; i++)
+                draw[j] = !Meet(plate[j], avoid[i]);
+            for (int k = 0; k < shown && draw[j]; k++)
+                draw[j] = k == j || !(draw[k] && Meet(plate[j], plate[k]));
+        }
+    for (int j = 0; j < shown && alpha > 0.0f; j++)
+        if (draw[j])
+            HeroTag(riders[order[j]], plate[j], alpha);
     LogShown(used);
 }
 

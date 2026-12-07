@@ -131,6 +131,13 @@ int PcNetMatchContactOff(void);
  */
 int PcNetMatchSlotTotal(int slot, int* score, int* finished);
 
+/**
+ * Round UX2 (the HUD's live standings, MODES_ONLINE.md L5): rider index @p rider's match score so far in a trick
+ * event, @p heatScore its score in the heat under way: over heats the earlier heats' best or total with it, else
+ * @p heatScore itself. Reads only.
+ */
+int PcNetMatchLiveScore(int rider, int heatScore);
+
 /** The results screen (net_results_medals): a match's rows read its totals. @return 1 when the rows were set */
 int PcNetMatchResultsScreen(struct cUIState* state);
 

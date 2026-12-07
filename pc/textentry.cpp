@@ -16,6 +16,8 @@
 #include "ui/uistate.h"
 #include "ui/uistatestack.h"
 #include "ui/uiinput.h"
+#include "ui/uiscreen.h"
+#include "ui/uithing.h"
 #include "../host/plat/hostlog.h"
 #include "../host/plat/settings.h"
 #include "../host/plat/textinput.h"
@@ -105,6 +107,12 @@ void Sound(cKeyboardPopup* kb, int which)
 
 } // namespace
 
+void PcTextEntryRulesEnd(struct cKeyboardPopup* kb)
+{
+    if (kb && sRules.kb == kb)
+        memset(&sRules, 0, sizeof sRules);
+}
+
 void PcTextEntryRules(struct cKeyboardPopup* kb, int capitals, const char* refused, const char* title,
                       const char* reason)
 {
@@ -117,16 +125,34 @@ void PcTextEntryRules(struct cKeyboardPopup* kb, int capitals, const char* refus
 }
 
 /**
+ * Round UX2: the "L1 Shift" and "R1 Caps" prompts at the foot of the keyboard's screen ("Fullkeyboard") hidden, on a
+ * keyboard of capitals only (L1 / R1 are taken there: PcHook_keyboard_input). The widgets by their hash names (their
+ * names are not in the executable; found with SSX3_UI_TREE and SSX3_UI_LOG_DRAWS: HUB.md section 28): the L1 and R1
+ * pictures and the words Shift and Caps. Every step, so no frame of the screen's own shows them again.
+ */
+static void HideShiftPrompts(cKeyboardPopup* kb)
+{
+    static const unsigned int kPrompts[] = {0x06F47762u, 0x07577FF4u, 0x07537762u, 0x0978E014u};
+    cUIScreen* screen = kb->mpScreen;
+    for (unsigned i = 0; screen && i < sizeof kPrompts / sizeof kPrompts[0]; i++) {
+        cUIThing* w = screen->getObjectByHashName((int)kPrompts[i]);
+        if (w && w->mAttr.mVisible)
+            w->setVisible(0);
+    }
+}
+
+/**
  * The hook in cKeyboardPopup::onInputBegin (include/pc_hook.h), before the keyboard looks at @p input. Round H7: a
  * pad's Paste on the keyboard's free button (Square: the keyboard uses it only on the PS2's online path, for its help)
  * types the clipboard into the box (plat/textinput); a keyboard of capitals only (PcTextEntryRules) ignores L1 / R1
- * (Shift and Caps would show the small letters it refuses). Off with keyboard_typing (classic).
+ * (Shift and Caps would show the small letters it refuses). Off with keyboard_typing (classic), except on a keyboard
+ * with rules (the online hub's: round UX2).
  *
  * @return 1 when the input was taken here (the keyboard does not see it)
  */
 extern "C" int PcHook_keyboard_input(struct cKeyboardPopup* kb, struct cUIInput* input)
 {
-    if (!On() || !kb || !input)
+    if (!kb || !input || (!On() && !RulesOf(kb)))
         return 0;
     if (input->isOption() && cFEStateNet_fePath != 1) {
         if (PlatTextPaste() <= 0)
@@ -147,7 +173,7 @@ extern "C" int PcHook_keyboard_input(struct cKeyboardPopup* kb, struct cUIInput*
  */
 extern "C" void PcHook_keyboard_update(struct cKeyboardPopup* kb)
 {
-    if (!On())
+    if (!On() && !RulesOf(kb))      // round UX2: the hub's keyboards (rules) type whatever keyboard_typing says
         return;
     sPlatTextEntry entry;
     memset(&entry, 0, sizeof entry);
@@ -171,8 +197,11 @@ extern "C" void PcHook_keyboard_update(struct cKeyboardPopup* kb)
         kb->mbShiftOn = false;
         kb->redrawScreen();
     }
+    if (r->capitals)                // round UX2: L1 / R1 do nothing here: their prompts go
+        HideShiftPrompts(kb);
     for (int i = 0; i < n; i++)
-        if (r->refused[0] && strchr(r->refused, got[i] >= 'a' && got[i] <= 'z' ? got[i] - 32 : got[i])) {
+        if ((r->refused[0] == '*' && !r->refused[1])         // round UX2: "*", any character the box refuses
+            || (r->refused[0] && strchr(r->refused, got[i] >= 'a' && got[i] <= 'z' ? got[i] - 32 : got[i]))) {
             Sound(kb, cUISoundInterface::kMenuError);
             kb->setStatic2(r->reason);
             r->shownFor = 120;

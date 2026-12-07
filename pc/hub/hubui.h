@@ -49,6 +49,8 @@ void PcHubUiPortrait(const PcUiRect& r, int character, bool grey, float a);
 const char* PcHubLocationName(int location);
 /** Round OL1b: 1 once after the test step open:@p name (SSX3_HUB_TEST: the lobby opens that sheet), else 0. */
 int PcHubTestOpen(const char* name);
+/** Round UX2: whether SSX3_HUB_TEST still has a name:NAME step to run (sign-in then opens no keyboard by itself). */
+int PcHubTestNaming(void);
 /** The empty level / progress slot (HUB.md section 11) at (@p cx, @p cy). */
 void PcHubUiLevel(float cx, float cy, float radius, int level, float a);
 /** A small badge ("YOU", "AI", "AUTO", "HOST", "READY") at (@p x, @p cy) in @p fill with @p ink. @return its width */
@@ -83,10 +85,12 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
  * no rider: you); when it changes the camera moves to that rider in about half a second, eased (the riders never
  * move). Small name tags above the heads at @p alpha. Call it every frame from the screen's build(), before the
  * panels (they cover the tags behind them). Round H7: no tag's top above @p tagTop (the lobby: below its header row,
- * the code chip and its buttons; HUB.md 22.6).
+ * the code chip and its buttons; HUB.md 22.6). Round UX2: a tag that would meet one of the @p avoidCount rects
+ * @p avoid (the panels in front) or another tag is not drawn, rather than drawn cut or over one; the focused rider's
+ * tag is kept first, then the nearest riders' (HUB.md 28.4).
  */
 void PcHubSceneHero(const PcHubSceneRider* riders, int n, const PcUiRect& frame, int focusSlot, float alpha,
-                    float tagTop = 0.0f);
+                    float tagTop = 0.0f, const PcUiRect* avoid = 0, int avoidCount = 0);
 /** The hero shot's frame: the rider's head at y 185 and its feet at 905 (the idle pose stands a little lower: its
  * soles about 935, clear of the prompt bar), between @p left and @p right on the canvas. */
 inline PcUiRect PcHubSceneHeroFrame(float left, float right)

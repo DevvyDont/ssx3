@@ -429,7 +429,10 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                                 t2Vector ordinalTextScale(placeTextScale.x * 0.5f, placeTextScale.y * 0.5f);
                                 for (int currPlaceInfo = 0; currPlaceInfo < 3; currPlaceInfo++) {
                                     char medalText[50];
-                                    if (((sRanks_C3F8*)((char*)self + 0x3DC))->r[currPlaceInfo].id < 0) {
+                                    if (!((sRanks_C3F8*)((char*)self + 0x3DC))->r[currPlaceInfo].text[0]) {
+                                        // PC (round UX2): a place no rider holds (online, fewer than three riders):
+                                        // no score (net_hud_standings), so neither its place nor its name is drawn
+                                    } else if (((sRanks_C3F8*)((char*)self + 0x3DC))->r[currPlaceInfo].id < 0) {
                                         setDrawLayer_C3F8(pHUDDef[0x17].blend);
                                         medalText[0] = '1' + currPlaceInfo;
                                         medalText[1] = 0;

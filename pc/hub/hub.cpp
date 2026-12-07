@@ -282,7 +282,8 @@ int Simple(int kind)
  * contact (0, 1), start (a start point), session (seconds), finish (0, 1); a refusal is logged and the next step goes
  * on), end (the host's End match, once the lobby's race is under way: the lobby's button's call; the step also runs
  * while this client races), open:rules / open:tracks (the lobby opens that sheet: frame dumps), quickmode:E.F (Quick
- * Match's event and format: PcHubEventKind, PcHubFormat).
+ * Match's event and format: PcHubEventKind, PcHubFormat). Round UX2: open:code (the hub's Play tab opens Join lobby's
+ * keyboard: frame dumps).
  */
 struct TestDriver {
     char steps[384];
@@ -294,6 +295,11 @@ TestDriver gTest;
 char gTestOpen[16];                 ///< round OL1b: open:NAME, for the lobby (PcHubTestOpen)
 
 } // namespace
+
+int PcHubTestNaming(void)
+{
+    return gTest.at && strstr(gTest.at, "name:") != 0;
+}
 
 int PcHubTestOpen(const char* name)
 {

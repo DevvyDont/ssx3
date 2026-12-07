@@ -402,6 +402,11 @@ PC_HOOK_DECL(net_rider_clock, (struct cRider* rider, int* secs));
 PC_HOOK_DECL(net_hud_clock, (int* ticksLeft));
 PC_HOOK_DECL(net_sound_clock, (int* secsLeft));
 PC_HOOK_DECL(rider_draw, (struct cRider* rider, int begin));
+/* Round UX2 (pc/net/format.cpp; notes/online/MODES_ONLINE.md L5): the HUD's live standings in a Showoff, a Jam or a
+ * 3-6 rider trick event. net_hud_standings (cOVStateHUD1P::onUpdate, after the flags for two riders or more): nonzero,
+ * the standings panel (flag 0x10) is shown instead of the course place (flag 1) with the riders' live scores (the
+ * three places' ids and scores out). */
+PC_HOOK_DECL_INT(net_hud_standings, (int* flags, int* rider, int* score));
 /* Round OL1a (pc/net/pause.cpp): the private lobby's host's End match: pause_menu_text labels its pause row (after the
  * rows' labels), net_end_title retitles the game's Quit dialog it opens, net_end_yes takes its Yes (the request to the
  * server; the dialog closes back to the race). */

@@ -22,6 +22,7 @@
 #include <string.h>
 #define HOST 1
 #include "hubpage.h"
+#include "../textentry.h"
 #include "hubui.h"
 #include "fe/fecustom.h"
 #include "fe/festate.h"
@@ -207,6 +208,7 @@ struct cPCHubPlay : public cFEState {
             return;
         }
         cKeyboardPopup* kb = mKeyboard;
+        PcTextEntryRulesEnd(kb);                    // round UX2: its rules end with it
         mKeyboard = 0;
         mRefocus = true;                            // back on Join lobby at the next build (pc/ui saw no items)
         if (!kb || event != cUIState::kONKEYBOARDEND || !kb->mbAcceptText) {
@@ -610,6 +612,8 @@ struct cPCHubPlay : public cFEState {
             sound(cUISoundInterface::kMenuSelect);
             mKeyboard = PcHubCodeKeyboard(this, mCode);     // round H7: the game's keyboard (HUB.md 22.5)
             HostLog("hub", "ui: join with a code");
+        } else if (!busy && !mKeyboard && PcHubTestOpen("code")) {
+            mKeyboard = PcHubCodeKeyboard(this, mCode);     // round UX2: SSX3_HUB_TEST's open:code (frames)
         }
         if (st.refused)
             sound(cUISoundInterface::kMenuError);

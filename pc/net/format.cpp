@@ -902,6 +902,79 @@ extern "C" void PcHook_net_sound_clock(int* secsLeft)
         *secsLeft += sSim.ext[k];
 }
 
+// ---- round UX2: the HUD's live standings (MODES_ONLINE.md L5; presentation only) --------------------------------
+
+/** True while the HUD's standings are live: a Showoff, a Jam, or a 3-6 rider trick event without a format. */
+static int LiveStandings()
+{
+    return sSim.on && PcRaceActive() && (Formatted() || sCfg.wide);
+}
+
+/**
+ * Every rider's live order by score (@p order: slots, best first; @p score: each slot's score so far): the points
+ * banked this heat (Totals.TotalPoints; a frozen score under AUTO is what it holds; 0 once the rider's clock ran out,
+ * the game's rule), over heats the match's score with this heat's as it stands (PcNetMatchLiveScore). On equal scores
+ * a rider still in before one whose clock ran out, then slot order (RankAll's rule, a stable insertion sort).
+ * Reads only. @return the riders ranked
+ */
+static int LiveOrder(const cAI* ai, int* order, int* score)
+{
+    const int n = ai->NumberOfPlayersAllocated < kSlots ? ai->NumberOfPlayersAllocated : kSlots;
+    int in[kSlots];
+    for (int k = 0; k < n; k++) {
+        const cRider* p = ai->Players[k];
+        const cRiderMetrix* m = p ? p->mMetrix : 0;
+        in[k] = p && !cGameModeMan::bDidNotFinish[p->mAIIndex];
+        const int heat = in[k] && m ? m->Totals.TotalPoints : 0;
+        score[k] = p ? PcNetMatchLiveScore(p->mAIIndex, heat) : 0;
+        order[k] = k;
+    }
+    for (int i = 1; i < n; i++) {
+        const int k = order[i];
+        int j = i;
+        while (j > 0) {
+            const int a = order[j - 1];
+            if (!(score[a] < score[k] || (score[a] == score[k] && in[a] < in[k])))
+                break;
+            order[j] = a;
+            j--;
+        }
+        order[j] = k;
+    }
+    return n;
+}
+
+/**
+ * net_hud_standings (cOVStateHUD1P::onUpdate, the HUD draft, after its flags for two riders or more): where the
+ * standings are live (LiveStandings) the HUD is the solo trick event's: the standings panel (flag 0x10: three places
+ * with their scores, the shown rider's row its name when it holds one) with the riders' live scores, the first three
+ * of LiveOrder, in the top-left corner the place on the course (flag 1, "3RD / 3") held. The game shows that panel
+ * with one rider only (its places the simulated scores); with two or more it shows the course place there instead,
+ * and path 2's uiFinalScores fill only as riders finish (L5). Presentation only: the HUD's own fields are written,
+ * no game state.
+ * @param flags  the HUD's flags: 0x10 set, 1 cleared
+ * @param rider  receives each of the three places' panel id: the shown rider's AI index on its own row (its name),
+ *               -1 on another rider's (the place), -2 on a place no rider holds (fewer than three riders: not drawn)
+ * @param score  receives the places' scores
+ * @return 1 when the panel is live (the caller fills it from @p rider and @p score), 0: the game's own panel
+ */
+extern "C" int PcHook_net_hud_standings(int* flags, int* rider, int* score)
+{
+    const cAI* ai = Ai();
+    if (!ai || !LiveStandings())
+        return 0;
+    int order[kSlots], sc[kSlots];
+    const int n = LiveOrder(ai, order, sc);
+    const int shown = ViewSlot();
+    for (int i = 0; i < 3; i++) {
+        const int k = i < n ? order[i] : -1;
+        rider[i] = k < 0 ? -2 : k == shown ? ai->Players[k]->mAIIndex : -1;
+        score[i] = k < 0 ? 0 : sc[k];
+    }
+    *flags = (*flags | 0x10) & ~1;
+    return 1;
+}
+
 // ---- Jam: the ghosts (presentation only) -----------------------------------------------------------------------
 
 /**

@@ -8,10 +8,12 @@
 //   2. Confirm (a code is waiting): the code in large cells, the page's address for another device, the time left, a
 //      spinner while the client polls; Open the page again; Cancel (and Back) go to step 1. The system browser opens
 //      the page once when the code arrives (not in hidden runs).
-//   3. Rider name (signed in, no name yet): the name typed with the pad's key grid or the PC keyboard
-//      (plat/textinput), the rules, the service's availability (asked 0.5 s after the typing stops), three suggestions
-//      (the service's for a taken name, else made from the #1 rider), Continue. Back asks first: the account stays
-//      signed in, and the name comes next time.
+//   3. Rider name (signed in, no name yet): the name typed on the game's on-screen keyboard (round UX2, HUB.md
+//      section 28: as the lobby code's, with the PC keyboard and paste; it opens by itself the first time, and the
+//      name's field opens it again), the rules, the service's availability (asked 0.5 s after a name is set), three
+//      suggestions (the service's for a taken name, else made from the #1 rider), Continue. The keyboard's Accept
+//      takes the name (as Enter did on the old key grid). Back asks first: the account stays signed in, and the name
+//      comes next time.
 // Signed in with a name: the hub (pc/hub/hubplay.cpp; round H6: H1's pages with online_ui = h1) with a toast. The hub
 // and the lobby screens (H1's pages too, since H6) come here whenever the sign-in ends (PcHubNeedsSignIn).
 #include <stdio.h>
@@ -21,6 +23,7 @@
 #include "hubui.h"
 #include "fe/fecustom.h"
 #include "fe/festate.h"
+#include "fe/keyboardpopup.h"
 #include "ui/uiengine.h"
 #include "ui/uiinput.h"
 #include "ui/uiscreen.h"
@@ -30,6 +33,7 @@
 #include "util/list.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/textinput.h"
+#include "../textentry.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
@@ -41,10 +45,6 @@ namespace {
 
 /** The page id: the PS2's online menu, as the hub's (cFECustom::getPrevState(9) builds the main menu). */
 const int kPageId = 9;
-/** The name's key grid: 4 rows of 10 (the letters, - and _, the case key, Del, the digits). */
-const char kNameKeys[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ-_\x01\x02" "0123456789";
-const int kNameKeyCount = (int)sizeof kNameKeys - 1;
-const char kKeyCase = '\x01', kKeyDel = '\x02';
 enum { kAvailUnknown, kAvailChecking, kAvailFree, kAvailTaken, kAvailBad };
 enum { kDlgNone, kDlgLeaveName };
 
@@ -59,8 +59,8 @@ void Clock(char* buf, int size, int ms)
 struct cPCHubSignIn : public cFEState {
     cPCHubSignIn(cUIEngine* engine)
         : cFEState(engine), mLeaving(false), mFrames(0), mLeaveFrame(0), mStartReq(0), mCheckReq(0), mSetReq(0),
-          mAvail(kAvailUnknown), mCheckAt(0), mShift(true), mOpened(false), mUnreachable(false), mDialog(kDlgNone),
-          mShownStep(-1)
+          mAvail(kAvailUnknown), mCheckAt(0), mOpened(false), mUnreachable(false), mDialog(kDlgNone),
+          mShownStep(-1), mKeyboard(0), mStepFrame(0), mAutoOpened(false), mRefocus(false)
     {
         mHashName = kPageId;
         mName[0] = mChecked[0] = mAvailText[0] = 0;
@@ -85,17 +85,6 @@ struct cPCHubSignIn : public cFEState {
         mFrames++;
         if (mLeaving)
             return;
-        if (step() == 2 && !mDialog) {          // the PC keyboard types the name (plat/textinput)
-            sPlatTextEntry entry;
-            memset(&entry, 0, sizeof entry);
-            entry.up = mpEngine->mStateStack.getTopState() == (void*)this;
-            for (int c = 0; c < 128; c++)
-                if (NameChar(c))
-                    entry.allowed[c >> 5] |= 1u << (c & 31);
-            entry.length = entry.cursor = (int)strlen(mName);
-            entry.maxChars = kPcHubNameMax - 1;
-            PlatTextEntryReport(&entry);
-        }
         PcHubUpdate();
         PcHubEvent ev;
         while (!mLeaving && PcHubPoll(&ev))
@@ -134,8 +123,6 @@ struct cPCHubSignIn : public cFEState {
     {
         if (!input || mLeaving)
             return true;
-        if (step() == 2 && !mDialog && input->getKeyReady())
-            typed(input->getAsciiKey(), input->getVKey());
         if (input->isNext())
             PcUiPushAction(kPcUiConfirm);
         if (input->isPrevious())
@@ -171,6 +158,15 @@ struct cPCHubSignIn : public cFEState {
         if (!PcUiAssetsLoad())
             return;
         PcUiBegin();
+        if (mKeyboard) {    // round UX2: under the game's keyboard only the prompt bar (pc/ui draws on top)
+            static const int kPaste[] = {kPcUiAlt};
+            static const char* const kPasteLabel[] = {"Paste"};
+            PcUiPromptBar("On a keyboard, Ctrl+V pastes a name.", kPaste, kPasteLabel, 1);
+            if (PcUiTake(kPcUiAlt))
+                PlatTextPaste();                    // the bar's Paste clicked (a pad's Square: pc/textentry)
+            PcUiEnd();
+            return;
+        }
         if (mLeaving) {
             float t = (mFrames - mLeaveFrame) / 12.0f;
             PcUiSetOpacity(t >= 1.0f ? 0.0f : 1.0f - t);
@@ -181,12 +177,28 @@ struct cPCHubSignIn : public cFEState {
         PcUiEnd();
     }
 
-  private:
-    static bool NameChar(int c)
+    /** Round UX2: the rider name's keyboard closed: Accept takes the name (Enter on the old key grid did). */
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event)
     {
-        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+        if (event != cUIState::kONKEYBOARDEND && event != cUIState::kONKEYBOARDCANCEL) {
+            cFEState::onWidgetEvent(widget, event);
+            return;
+        }
+        cKeyboardPopup* kb = mKeyboard;
+        PcTextEntryRulesEnd(kb);
+        mKeyboard = 0;
+        mRefocus = true;                            // the next build focuses the field or Continue
+        if (!kb || event != cUIState::kONKEYBOARDEND || !kb->mbAcceptText) {
+            HostLog("hub", "ui: sign-in: the name's keyboard: cancelled");
+            return;
+        }
+        setName(kb->mszEditString);
+        mCheckAt = PcHubNowMs();
+        HostLog("hub", "ui: sign-in: the name's keyboard: \"%s\"", mName);
+        submit();
     }
 
+  private:
     /** The step the sign-in's state shows: 0 Account, 1 Confirm, 2 Rider name. */
     static int step()
     {
@@ -264,40 +276,6 @@ struct cPCHubSignIn : public cFEState {
         mAvail = kAvailUnknown;
         mCheckAt = PcHubNowMs() + 500;
         mAvailText[0] = 0;
-    }
-
-    void nameKey(int c)
-    {
-        int n = (int)strlen(mName);
-        if (c == kKeyDel) {
-            if (n > 0) {
-                char t[kPcHubNameMax];
-                snprintf(t, sizeof t, "%.*s", n - 1, mName);
-                setName(t);
-                mShift = n == 1;
-            }
-        } else if (c == kKeyCase) {
-            mShift = !mShift;
-        } else if (n < kPcHubNameMax - 1 && NameChar(c)) {
-            char t[kPcHubNameMax];
-            snprintf(t, sizeof t, "%s%c", mName, c);
-            setName(t);
-        } else {
-            sound(cUISoundInterface::kMenuError);
-            return;
-        }
-        sound(cUISoundInterface::kMenuNavHorizontal);
-    }
-
-    /** A key the PC keyboard typed: a name character, Backspace or Enter. */
-    void typed(int ascii, int vkey)
-    {
-        if (vkey == kVK_Back || vkey == kVK_Delete)
-            nameKey(kKeyDel);
-        else if (vkey == kVK_Return)
-            submit();
-        else if (ascii > 0 && ascii < 128 && NameChar(ascii))
-            nameKey(ascii);
     }
 
     bool canSubmit() const
@@ -495,15 +473,21 @@ struct cPCHubSignIn : public cFEState {
         y += PcUiTextWrap(x, y, w, 23.0f, PcUiAlpha(kPcUiMuted, in),
                           "3 to 12 characters: letters, digits, - and _. Other riders see it on name tags and in "
                           "results. It changes once a month.", 0) + 16.0f;
-        // the field and its availability
+        // the field: Select opens the game's keyboard (round UX2)
         PcUiRect field = {x, y, w, 76.0f};
+        PcUiItemState fs = PcUiItem("nf", field, mName[0] ? 0 : kPcUiDefault,
+                                    "Type your rider name on the keyboard (Select).");
         PcUiBox(field, PcUiAlpha(0x18FFFFFFu, in), PcUiAlpha(0x18FFFFFFu, in), false, -14.0f,
                 PcUiAlpha(kPcUiOrange, in), 3.0f);
-        float tw = PcUiText(field.x + 24.0f, field.y + 16.0f, 44.0f, PcUiAlpha(kPcUiWhite, in), mName, kPcUiBold);
-        if ((mFrames / 30) % 2 == 0) {
-            PcUiRect caret = {field.x + 28.0f + tw, field.y + 16.0f, 4.0f, 44.0f};
-            PcUiBox(caret, PcUiAlpha(kPcUiOrange, in), PcUiAlpha(kPcUiOrange, in), false, 0.0f, 0, 0.0f);
-        }
+        PcUiFocusBox(field, fs.focus * in, fs.shine, false);
+        if (mName[0])
+            PcUiText(field.x + 24.0f, field.y + 16.0f, 44.0f, PcUiAlpha(kPcUiWhite, in), mName, kPcUiBold);
+        else
+            PcUiText(field.x + 24.0f, field.y + 22.0f, 30.0f, PcUiAlpha(kPcUiMuted, in), "Type a name", 0);
+        PcUiText(field.x + field.w - 24.0f, field.y + 26.0f, 23.0f, PcUiAlpha(kPcUiSmall, in),
+                 mName[0] ? "Change" : "", kPcUiAlignRight);
+        if (fs.activated)
+            openKeyboard();
         unsigned int ac = kPcUiMuted;
         const char* avail = availText(&ac);
         y += 76.0f + 10.0f;
@@ -533,36 +517,7 @@ struct cPCHubSignIn : public cFEState {
             sx -= 10.0f;
         }
         PcUiText(sx - 6.0f, y, 23.0f, PcUiAlpha(kPcUiSmall, in), "Try:", kPcUiAlignRight);
-        y += 48.0f;
-        // the key grid: 4 rows of 10
-        float keyW = (w - 9.0f * 8.0f) / 10.0f, keyH = 56.0f;
-        for (int k = 0; k < kNameKeyCount; k++) {
-            int c = kNameKeys[k];
-            char id[8], t[8];
-            snprintf(id, sizeof id, "n%02d", k);
-            if (c == kKeyCase)
-                snprintf(t, sizeof t, "%s", mShift ? "ABC" : "abc");
-            else if (c == kKeyDel)
-                snprintf(t, sizeof t, "Del");
-            else
-                snprintf(t, sizeof t, "%c", c >= 'A' && c <= 'Z' && !mShift ? c + 32 : c);
-            PcUiRect kr = {x + (k % 10) * (keyW + 8.0f), y + (k / 10) * (keyH + 8.0f), keyW, keyH};
-            const char* help = c == kKeyCase ? "Capitals or small letters (Circle)." : c == kKeyDel
-                                   ? "Delete the last character (Square)." : "On a keyboard, type the name.";
-            PcUiItemState st = PcUiItem(id, kr, k == 0 && !mName[0] ? kPcUiDefault : 0, help);
-            PcUiRect shown = {kr.x, kr.y - 4.0f * st.focus, kr.w, kr.h};
-            PcUiBox(shown, PcUiAlpha(0x14FFFFFFu, in), PcUiAlpha(0x14FFFFFFu, in), false, -10.0f, 0, 0.0f);
-            PcUiFocusBox(shown, st.focus * in, st.shine, false);
-            PcUiText(shown.x + 0.5f * keyW, shown.y + 0.5f * keyH - 15.0f, c < 32 ? 23.0f : 30.0f,
-                     PcUiAlpha(kPcUiWhite, in), t, kPcUiAlignCentre | kPcUiBold);
-            if (st.activated) {
-                int ch = c >= 'A' && c <= 'Z' && !mShift ? c + 32 : c;
-                nameKey(ch);
-                if (c >= 'A' && c <= 'Z' && mShift && mName[1] == 0)
-                    mShift = false;             // a capital first, then small letters (the case key switches)
-            }
-        }
-        y += 4.0f * (keyH + 8.0f) + 10.0f;
+        y += 58.0f;
         PcUiRect go = {x, y, w, 70.0f};
         bool ok = canSubmit();
         PcUiItemState st = PcHubUiButton("cn", go, mSetReq ? "Saving..." : "Continue", ok ? 0 : kPcUiDisabled,
@@ -572,16 +527,32 @@ struct cPCHubSignIn : public cFEState {
             submit();
         else if (st.refused)
             sound(cUISoundInterface::kMenuError);
-        if (!mDialog && PcUiTake(kPcUiAlt))
-            nameKey(kKeyDel);
-        if (!mDialog && PcUiTake(kPcUiOption)) {
-            mShift = !mShift;
-            sound(cUISoundInterface::kMenuNavHorizontal);
+        if (mRefocus) {                         // the keyboard closed: Continue when the name may go, else the field
+            PcUiFocus(ok ? "cn" : "nf");
+            mRefocus = false;
         }
+        if (!mDialog && PcUiTake(kPcUiAlt))
+            openKeyboard();
         if (!mDialog && PcUiTake(kPcUiBack)) {
             mDialog = kDlgLeaveName;
             sound(cUISoundInterface::kMenuSelect);
         }
+        // the first time the step shows with no name, the keyboard opens by itself (once the panel is in; not when
+        // a test step names the rider: the keyboard would stop the hub's updates under it)
+        if (!mAutoOpened && !mName[0] && !mDialog && mFrames - mStepFrame >= 20 && !PcHubTestNaming()) {
+            mAutoOpened = true;
+            openKeyboard();
+        }
+    }
+
+    /** Round UX2: the game's keyboard for the rider name, holding the name so far (PcHubNameKeyboard). */
+    void openKeyboard()
+    {
+        if (mKeyboard || mSetReq)
+            return;
+        sound(cUISoundInterface::kMenuSelect);
+        mKeyboard = PcHubNameKeyboard(this, mName);
+        HostLog("hub", "ui: sign-in: the name's keyboard opens");
     }
 
     void build()
@@ -594,10 +565,11 @@ struct cPCHubSignIn : public cFEState {
             if (at == 2 && !mName[0])
                 mCheckAt = PcHubNowMs();
             mShownStep = at;
+            mStepFrame = mFrames;
         }
         PcHubUiPlate("Online", in);
         float w = safe.w < 1000.0f ? safe.w : 1000.0f;
-        float h = at == 2 ? (twoRows(w - 80.0f) ? 792.0f : 746.0f) : at == 1 ? 600.0f : 560.0f;
+        float h = at == 2 ? (twoRows(w - 80.0f) ? 536.0f : 490.0f) : at == 1 ? 600.0f : 560.0f;
         PcUiRect r = {0.5f * (PcUiWidth() - w), 0.5f * (1080.0f - 108.0f - h) + 40.0f + (1.0f - in) * 30.0f, w, h};
         if (r.y < 170.0f)
             r.y = 170.0f;
@@ -630,8 +602,7 @@ struct cPCHubSignIn : public cFEState {
         if (mDialog) {
             actions[n] = kPcUiBack, labels[n++] = "Stay";
         } else if (at == 2) {
-            actions[n] = kPcUiAlt, labels[n++] = "Delete";
-            actions[n] = kPcUiOption, labels[n++] = "Capitals";
+            actions[n] = kPcUiAlt, labels[n++] = "Keyboard";
             actions[n] = kPcUiBack, labels[n++] = "Leave";
         } else {
             actions[n] = kPcUiBack, labels[n++] = at == 1 ? "Cancel" : "Main menu";
@@ -644,11 +615,14 @@ struct cPCHubSignIn : public cFEState {
     int mStartReq, mCheckReq, mSetReq;
     int mAvail;                     ///< kAvail*: the name's availability as last heard
     unsigned int mCheckAt;          ///< when to ask about the name typed (0.5 s after the last key)
-    bool mShift;                    ///< the key grid types capitals
     bool mOpened;                   ///< the browser was asked to open this code's page
     bool mUnreachable;              ///< the last poll could not reach the service
     int mDialog;
     int mShownStep;
+    cKeyboardPopup* mKeyboard;      ///< round UX2: the game's keyboard up for the name (0: none)
+    int mStepFrame;                 ///< the frame the shown step began
+    bool mAutoOpened;               ///< the keyboard opened by itself once
+    bool mRefocus;                  ///< the keyboard closed: the next build moves the focus
     char mName[kPcHubNameMax];      ///< the name typed
     char mChecked[kPcHubNameMax];   ///< the name the availability is about
     char mAvailText[kPcHubTextMax];

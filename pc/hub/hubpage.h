@@ -127,6 +127,14 @@ extern const char kPcHubCodeChars[];
  */
 cKeyboardPopup* PcHubCodeKeyboard(cUIState* parent, const char* text);
 /**
+ * Round UX2: opens the game's on-screen keyboard over @p parent for the rider name (HUB.md section 28): titled "Rider
+ * name", holding @p text, its keys the name's characters (letters in both cases, digits, - and _; L1 / R1, Shift and
+ * Caps, give the small letters), 3 to 12 characters, any other character typed or pasted refused with the error
+ * sound and the rules in the title (pc/textentry). Its end reaches @p parent's onWidgetEvent as the code's.
+ * @return the keyboard
+ */
+cKeyboardPopup* PcHubNameKeyboard(cUIState* parent, const char* text);
+/**
  * @p text as a lobby code into @p code (kPcHubCodeLen + 1): the dash and spaces dropped, capitals.
  * @return 1: a code
  */

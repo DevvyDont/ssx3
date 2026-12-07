@@ -191,6 +191,9 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
             }
         }
     }
+    // PC (round UX2): online trick events: the standings panel with every rider's live score (pc/net/format.cpp)
+    int liveId[3], liveScore[3];
+    const int live = PC_HOOK_HANDLED(net_hud_standings, &self->flags, liveId, liveScore);
     int timer = 0;
     if (mode != 4) {
         int type = race_A930()->CurrentAIState;
@@ -326,6 +329,16 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
         int k = 0;
         for (signed char i = 0; i < 3; i++) {
             char* buf = self->ranks[i].text;
+            if (live) {                         // PC: the live standings (a place no rider holds: empty, not drawn)
+                self->ranks[i].id = liveId[i] < -1 ? -1 : liveId[i];
+                buf[0] = 0;
+                if (liveId[i] >= -1)
+                    sprintf(buf, str_pct_d_j, liveScore[i]);
+                float lw = func_00391FB0(self->font, buf, 0, 0, self->font->f38, self->font->f3C);
+                self->ranks[i].w = lw;
+                if (self->rankW < lw) self->rankW = lw;
+                continue;
+            }
             int need = cGameModeMan_uiFinalScores[(signed char)cGameModeMan_iCharRank[k]];
             if (score >= need) {
                 self->ranks[i].id = rider->getAIIndex();
