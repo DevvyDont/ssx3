@@ -222,6 +222,8 @@ enum {
     kRuleCatchup = 16,          ///< the rules word: Tricky's catch-up (hook track_warp; version 13's course values)
     kRuleResetOwnPath = 1 << 18,        ///< the rules word: SSX 2000's reset placement, the rider's own AI path at
                                         ///< its own position (version 17; hook track_reset_path, aipath.cpp)
+    kRuleResetMoving = 1 << 19,         ///< the rules word: SSX 2000's reset start, 833.33 cm/s along the AI path
+                                        ///< (version 17, round T7E; hook track_reset_end, aipath.cpp)
     kRuleRailBoardSpheres = 1 << 17,    ///< the rules word: a railslide's object test with the board spheres (version
                                         ///< 14; hook track_rail_spheres)
     kRailObjectMask = 3,        ///< Tricky's rail sphere mask for its object and terrain tests (0x10c000: rider +1172)
@@ -516,9 +518,10 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         vsize = kVolumeSize16;
     const unsigned int psize = ver >= 15 ? kPickupSize15 : ver >= 11 ? kPickupSize11 : kPickupSize;
     if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed |
-                                kRuleCatchup | kRuleRailBoardSpheres | kRuleResetOwnPath) ||
+                                kRuleCatchup | kRuleRailBoardSpheres | kRuleResetOwnPath | kRuleResetMoving) ||
         (ver < 12 && (rules & kRulePowerUpTopSpeed)) || (ver < 13 && (rules & kRuleCatchup)) ||
-        (ver < 14 && (rules & kRuleRailBoardSpheres)) || (ver < 17 && (rules & kRuleResetOwnPath)) ||
+        (ver < 14 && (rules & kRuleRailBoardSpheres)) ||
+        (ver < 17 && (rules & (kRuleResetOwnPath | kRuleResetMoving))) ||
         ((rules & kRuleResetOwnPath) && (rules & kRuleResetAhead)))
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
@@ -1879,6 +1882,12 @@ extern "C" void PcHook_track_rail_spheres(cRider* rider)
 extern "C" int PcTracksResetOwnPath(void)
 {
     return PcTracksActive() && (sRace.rules & kRuleResetOwnPath) != 0;
+}
+
+/** Whether the picked world starts a reset rider moving, SSX 2000's way (the rules word's kRuleResetMoving). */
+extern "C" int PcTracksResetMoving(void)
+{
+    return PcTracksActive() && (sRace.rules & kRuleResetMoving) != 0;
 }
 
 /** Whether the picked world takes Tricky's reset placement (the rules word's kRuleResetAhead; pc/tracks/aipath.cpp). */

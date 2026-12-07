@@ -28,6 +28,7 @@ import bigf  # noqa: E402
 import disc as discmod  # noqa: E402
 import ogaip  # noqa: E402
 import ogbehaviours  # noqa: E402
+import ogscripts  # noqa: E402
 import ograce  # noqa: E402
 import ogobjects  # noqa: E402
 import ogsurfaces  # noqa: E402
@@ -39,12 +40,14 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 4            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 5            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
                                 # 4: the behaviours (round T7D): forces, pickups, dead toggles (ogbehaviours.py),
                                 # the rider rules reset_nearest_path and powerup_keeps_top_speed (IR 1.33; OG.md 15)
+                                # 5: the animated meshes (round T7E): a node per mesh with its rest matrix and its
+                                # animation (oganim.py), the start chains' animation nodes as scripts (ogscripts.py)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -91,8 +94,9 @@ KNOWN = {
 
 # The rider rules (IR.md 14, 30, 42), each from SLUS_200.95's own code: only the rules where OG's code was read and
 # differs from SSX 3's are written false; the others stay SSX 3's (absent)
-RIDER_RULES = {'reset_nearest_path': False, 'powerup_keeps_top_speed': False}
-RULE_SITE = {'reset_nearest_path': 'elf:0x1071f0', 'powerup_keeps_top_speed': 'elf:0x105ebc'}
+RIDER_RULES = {'reset_nearest_path': False, 'powerup_keeps_top_speed': False, 'reset_from_rest': False}
+RULE_SITE = {'reset_nearest_path': 'elf:0x1071f0', 'powerup_keeps_top_speed': 'elf:0x105ebc',
+             'reset_from_rest': 'elf:0x1072d8'}
 RULE_EVIDENCE = {
     'reset_nearest_path': "OG's reset placement (0x1071f0) keeps the rider's own AI path at its own path position "
                           "(+692; no lead, no path search, no 50 cm), and 0x19c0b0 moves it to the end of a jump zone "
@@ -101,6 +105,9 @@ RULE_EVIDENCE = {
     'powerup_keeps_top_speed': "OG's top speed (0x105ebc): while the speed power-up timer (+172, set by effect record "
                                "16) runs, the top speed is 3,347.2 cm/s (gp-32536), the full boost's tier (+28 over "
                                "0.666); else 2,930.6 or the boost tiers (OG.md 15.2)",
+    'reset_from_rest': "OG's reset placement (0x1071f0) gives the rider a velocity of 833.33 cm/s (30 km/h, "
+                       "gp-32432) along its AI path's horizontal direction (0x19ba80; z 0) as it puts it down "
+                       "(0x109448); SSX 3's reset starts it from rest (OG.md 16.3)",
 }
 
 
@@ -158,7 +165,7 @@ def _texture_entry(shape, role):
     raise ImportError_('a shape of type %d has no IR format' % img['type'])
 
 
-def build(track):
+def build(track, keep_shown=frozenset()):
     import ir as irmod
     up, out, unsupported = track.name, irmod.IR(), []
     tex_base, counts = {}, {}
@@ -228,9 +235,11 @@ def build(track):
     ir_ids = {e['id'] for e in out.provenance['instances']}
     beh, mapped = ogbehaviours.build(up, wfx.read(track.member('.wfx')), wdr.read(track.member('.wdr'), w['models']),
                                      list(ogobjects.instances(track.member('.wdf'), w)), track.names(), ir_ids,
-                                     unsupported, out.provenance)
+                                     unsupported, out.provenance, keep_shown)
     if lap:
         beh.append(lap)
+    out.scripts = ogscripts.build(up, wfx.read(track.member('.wfx')),
+                                  list(ogobjects.instances(track.member('.wdf'), w)), out, unsupported)
     if beh:
         out.behaviours = {'behaviours': beh}
     track.stats['behaviours'] = dict(mapped)
@@ -432,6 +441,8 @@ def main(argv=None):
     ap.add_argument('--any-revision', action='store_true')
     ap.add_argument('cmd', choices=('info', 'check', 'import', 'survey'))
     ap.add_argument('-o', '--out')
+    ap.add_argument('--keep-shown', default='', help='comma-separated trigger instance names whose dead toggles are '
+                    'not imported (Aloha: triggertopdissapear_00 keeps the start area on PC; OG.md 16.4)')
     args = ap.parse_args(argv)
     try:
         disc = discmod.Disc(image=args.image) if args.image else discmod.Disc(root=args.disc)
@@ -449,7 +460,7 @@ def main(argv=None):
             if not args.out:
                 ap.error('import needs -o DIR')
             import ir as irmod
-            ir_ = build(track)
+            ir_ = build(track, frozenset(x for x in args.keep_shown.split(',') if x))
             h = irmod.write(ir_, args.out)
             print('IR written to %s, hash %s: %d patches, %d textures, %d starts; objects %s'
                   % (args.out, h, len(ir_.patches), len(ir_.textures), len(ir_.starts),

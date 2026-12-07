@@ -66,6 +66,7 @@ enum {
 
 const float kLeadSeconds = 0.800319493f;    ///< 0x119130: lui 0x3f4c, ori 0xe1bd (x the speed, cm/s)
 const float kEndMargin = 200.0f;            ///< 0x118d74: a candidate's nearest point within this of its end: skipped
+const float kResetSpeed = 833.3333f;         ///< SSX 2000's reset start (0x1071f0: gp-32432, 30 km/h), cm/s
 const float kAhead = 800.0f;                ///< 0x118d94: the scored point and the aim point past the path position
 const float kWeightScore = 23187.357f;      ///< 0x118b0c: lui 0x46b5, ori 0x26b7: cm^2 per point of weight match
 const int kTargetWeight = 50;               ///< 0x11886c: the target weight (li s3, 50)
@@ -187,6 +188,26 @@ extern "C" void PcHook_track_reset_begin(cRider* rider)
             k = i;
     s->lead[k].tick = tick;
     s->lead[k].cm = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z) * kLeadSeconds;
+}
+
+/**
+ * Hook track_reset_end (cResetControl::update, as the reset hands the rider back to natural air): on a world with SSX
+ * 2000's reset start (kRuleResetMoving) the rider resumes at 833.33 cm/s along its AI path's horizontal direction
+ * (0x1071f0: 0x19ba80's direction at the path position, z 0, x gp-32432, given to the put-down 0x109448); its
+ * vertical speed is kept. SSX 3's reset hands it over from rest.
+ */
+extern "C" void PcHook_track_reset_end(cRider* r)
+{
+    if (!r || !r->AIPath || !PcTracksResetMoving())
+        return;
+    const t4Vector d = cPath_getPathHeading(r->AIPath, r->PathParam);
+    const float h = __builtin_sqrtf(d.x * d.x + d.y * d.y);
+    if (!(h > 0.0f))
+        return;
+    r->mVelocity.x = d.x / h * kResetSpeed;
+    r->mVelocity.y = d.y / h * kResetSpeed;
+    HostLog("tracks", "rider %d: the reset starts it at %.0f cm/s toward (%.3f, %.3f), path position %.0f", r->mAIIndex,
+            kResetSpeed, d.x / h, d.y / h, r->PathParam);
 }
 
 /**

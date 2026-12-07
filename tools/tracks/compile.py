@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 43   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 44   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -99,6 +99,9 @@ COMPILER_VERSION = 43   # bumped when the output for the same IR changes (2: T2'
                         # 43: the behaviour member 17: a force's BEH_RANDOM (IR 1.33: SSX 2000's RandomBoost, its
                         # second direction in the extra words), the rules word's BEH_RULE_RESET_OWN_PATH (rider_rules
                         # reset_nearest_path false; T7D, COMPILER.md 39)
+                        # 44: the rules word's BEH_RULE_RESET_MOVING (IR 1.34 rider_rules reset_from_rest false: SSX
+                        # 2000's 30 km/h reset start; T7E, COMPILER.md 40); the per-mesh nodes of SSX 2000's animated
+                        # models come from the IR (importer 5), no compiler change for them
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -352,6 +355,8 @@ BEH_RULE_POWERUP_TOP_SPEED = 8          # the rules word: a speed power-up's top
 BEH_RULE_CATCHUP = 16                   # the rules word: Tricky's catch-up (hook track_warp; manifest catch_up; v13)
 BEH_RULE_RAIL_BOARD_SPHERES = 1 << 17   # the rules word: a railslide meets objects with the board spheres (mask 3;
                                         # hook track_rail_spheres; rider_rules rail_body_spheres false; v14)
+BEH_RULE_RESET_MOVING = 1 << 19         # the rules word: a reset rider resumes at 833.33 cm/s along its AI path (SSX
+                                        # 2000's 0x1071f0, gp-32432; hook track_reset_end; reset_from_rest false; v17)
 BEH_RULE_RESET_OWN_PATH = 1 << 18       # the rules word: a reset keeps the rider's own AI path at its own position (SSX
                                         # 2000's 0x1071f0; hook track_reset_path; reset_nearest_path false; v17)
 BEH_RANDOM = 16                         # a force's flag (v17): SSX 2000's RandomBoost, its second direction in
@@ -426,7 +431,7 @@ def behaviour_member(ir, handles_of=None):
     or 2; 0 for a box) and f32 `obox` (centre, three unit axes, three half extents; zeros for a mesh; IR 1.32,
     COMPILER.md 38), version 17: a force's flag BEH_RANDOM (extra[0..2] its second direction: SSX 2000's
     RandomBoost) and the rules word's BEH_RULE_RESET_OWN_PATH (rider_rules reset_nearest_path false; IR 1.33,
-    COMPILER.md 39).
+    COMPILER.md 39) and BEH_RULE_RESET_MOVING (rider_rules reset_from_rest false; IR 1.34, COMPILER.md 40).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
@@ -437,7 +442,8 @@ def behaviour_member(ir, handles_of=None):
         (BEH_RULE_POWERUP_TOP_SPEED if rr.get("powerup_keeps_top_speed", True) is False else 0) | \
         (BEH_RULE_CATCHUP if ir.manifest.get("catch_up") else 0) | \
         (BEH_RULE_RAIL_BOARD_SPHERES if rr.get("rail_body_spheres", True) is False else 0) | \
-        (BEH_RULE_RESET_OWN_PATH if rr.get("reset_nearest_path", True) is False else 0)
+        (BEH_RULE_RESET_OWN_PATH if rr.get("reset_nearest_path", True) is False else 0) | \
+        (BEH_RULE_RESET_MOVING if rr.get("reset_from_rest", True) is False else 0)
     cu = ir.manifest.get("catch_up") or {"early": "00000000", "offset": "00000000"}
     clock = getattr(ir, "clock", 0)
     medals = getattr(ir, "medals", None) or [0, 0, 0]
@@ -529,7 +535,7 @@ def behaviour_member(ir, handles_of=None):
         tris += b"".join(struct.pack("<9I", *[int(x, 16) for x in t]) for t in vt)
         ntri += len(vt)
     # version 17's features only where used: the other worlds' members stay version 16, byte for byte
-    ver = BEH_VERSION if rules & BEH_RULE_RESET_OWN_PATH or any(
+    ver = BEH_VERSION if rules & (BEH_RULE_RESET_OWN_PATH | BEH_RULE_RESET_MOVING) or any(
         b["kind"] == "force" and b.get("random") for b in beh) else BEH_VERSION - 1
     out = BEH_HEADER.pack(BEH_MAGIC, ver, len(vols), nf, nt, ng, passes, int(I.fhex(lap), 16) if passes else 0,
                           rules, int(I.fhex(marker), 16) if passes else 0, ntri + nftri, nc, npk, clock, *medals,

@@ -4706,6 +4706,7 @@ void cResetControl::update(tResetCmd* cmd)
             cTransitionMan_EndTransition(SSXApp->Game->getTransitionMan(mViewIndex));
         cRiderMetrix_evTakeoff(mMetrix, 0, 0);
         cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 2)->TimeScale = 1.0f;
+        PC_HOOK(track_reset_end, static_cast<cRider*>(this)); // PC: an imported track's reset start speed (pc/tracks)
         cRider_setControlState_impl(static_cast<cRider*>(this), CS_NaturalAir);
         cRider_setMotionState_impl(static_cast<cRider*>(this), MS_Air);
     }

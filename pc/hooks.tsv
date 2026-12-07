@@ -46,6 +46,7 @@ track_path_init	src/ai/computer.cpp:cRider::initPath	an imported track's lap gat
 track_path_dist	src/ai/computer.cpp:cRider_checkTrackPathEvents	an imported track's lap gate: the laps still to ride in the distance left (pc/tracks)	-
 takeoff_damping	src/seg/seg_14B10.cpp:cRider::applyJumpPop	an imported track whose source game has no early take-off damping skips it (rider_rules, pc/tracks)	-
 track_reset_begin	src/ai/ai.cpp:cResetControl::gainFocus	an imported track whose source game resets ahead of the rider keeps the rider's lead (rider_rules, pc/tracks)	-
+track_reset_end	src/ai/ai.cpp:cResetControl::update	an imported track whose source game starts a reset rider moving resumes it at that speed along its AI path (rider_rules, pc/tracks)	-
 track_reset_path	src/ai/computer.cpp:cRider::switchToResetPath	such a track places the reset by its own reset path choice and reset point (rider_rules, pc/tracks)	-
 track_path_switch	src/ai/computer.cpp:cRider::checkAIPathSwitch	such a track switches AI paths by its own score: distance and the path's weight (rider_rules, pc/tracks)	-
 track_warp	src/seg/seg_1218.cpp:cComputer::getControlCmd	such a track sets a computer's time scale by its own catch-up: Tricky's rival, thresholds and warp (pc/tracks)	-

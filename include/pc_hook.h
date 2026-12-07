@@ -316,8 +316,10 @@ PC_HOOK_DECL_INT(takeoff_damping, (struct cRider* rider));
 /* cResetControl::gainFocus (a reset begins) and cRider::switchToResetPath (halfway through its fade, before SSX 3's
  * placement: nonzero, handled): an imported track whose source game resets ahead of the rider takes its own reset
  * path and point; cRider::checkAIPathSwitch (nonzero, handled): such a track's own path switch (rider_rules,
- * pc/tracks/aipath.cpp; round R4). */
+ * pc/tracks/aipath.cpp; round R4). cResetControl::update, as the reset hands the rider to natural air
+ * (track_reset_end): such a track's reset start speed (round T7E). */
 PC_HOOK_DECL(track_reset_begin, (struct cRider* rider));
+PC_HOOK_DECL(track_reset_end, (struct cRider* rider));
 PC_HOOK_DECL_INT(track_reset_path, (struct cRider* rider));
 PC_HOOK_DECL_INT(track_path_switch, (struct cRider* rider, int keep));
 /* cComputer::getControlCmd, before the rubber band (cRider::updateTimeWarp of cComputer::setupWarp's warp; nonzero:

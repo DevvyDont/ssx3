@@ -89,6 +89,23 @@ def main():
           {'distance_left': '43480000', 'time_bonus': 60}], 'race: the finish, a checkpoint 200 cm before it', fails)
     check(lap and lap['passes'] == 4 and lap['marker_left'] == '42c80000' and got[1][1] is None,
           'race: the lap gate (4 passes) on course 4 only', fails)
+    # the animation block (round T7E, oganim.py): a z rotation keyed 0..10 and 20..30 frames (a gap), a translation
+    import math
+    import oganim
+    blk = struct.pack('<16f', *[float(i % 5 == 0) for i in range(16)]) + struct.pack('<HhI', 0x21, 2, 72)
+    blk += struct.pack('<IIII', 1, 152, 2, 88) + struct.pack('<8f', 0, 0, 0.1, 0, 0, 10, 0, 0)
+    blk += struct.pack('<8f', 0, 0, 0.0, 1.0, 20, 30, 0, 0) + struct.pack('<8f', 0, 0, 2.0, 5.0, 0, 30, 0, 0)
+    a = oganim.decode(blk, {'at': 0, 'anim': 0})
+    ir = oganim.to_ir(a)
+    rz = ir['channels'][5]
+    f = lambda h: struct.unpack('<f', bytes.fromhex(h)[::-1])[0]
+    check([(round(f(x['start']), 4), round(f(x['end']), 4)) for x in rz] == [(0, 0.3333), (0.3333, 0.6667),
+          (0.6667, 1.0)] and abs(f(rz[0]['coef'][2]) - 0.1 * 30 * -180 / math.pi) < 1e-3 and
+          rz[1]['coef'] == rz[2]['coef'] and abs(f(ir['channels'][0][0]['coef'][2]) - 60.0) < 1e-6,
+          'anim: frames -> s, radians -> minus degrees, a gap takes the last key', fails)
+    m = oganim.matrix(a, 5.0)
+    check(abs(m[0] - math.cos(0.5)) < 1e-6 and abs(m[1] + math.sin(0.5)) < 1e-6 and abs(m[12] - 15.0) < 1e-6,
+          'anim: the frame matrix (Rz row 0 = (cos, -sin), translation in row 3)', fails)
     print('%d failures' % len(fails))
     return 1 if fails else 0
 

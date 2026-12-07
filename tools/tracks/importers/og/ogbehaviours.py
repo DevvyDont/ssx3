@@ -178,10 +178,12 @@ def _test(ins, fx, models):
     return None
 
 
-def build(up, fx, models, instances, names, ir_ids, unsupported, prov):
+def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_shown=frozenset()):
     """The behaviours of track @p up: forces, pickups and dead toggles (see the module's note). @p fx: wfx.read;
     @p models: wdr.read; @p instances: [(cell, index, decoded instance)]; @p ir_ids: the provenance ids of the IR's
-    instances (a toggle or pickup names only those). @return ([behaviour], Counter of what was mapped)"""
+    instances (a toggle or pickup names only those). @p keep_shown: the instance names of triggers whose dead toggles
+    are not emitted (the importer's --keep-shown: Aloha's `triggertopdissapear_00`, OG.md 16.4; empty: OG's way).
+    @return ([behaviour], Counter of what was mapped)"""
     by_ck = {(cell, k): ins for cell, k, ins in instances}
     sid = lambda cell, k: 'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k)
     out, mapped, other, started = [], Counter(), Counter(), Counter()
@@ -271,6 +273,9 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov):
                 prov.setdefault('behaviours', []).append({'id': me, 'src': src_p})
             elif not (kind == STATE and is_dead and (picks or me in ir_ids)):
                 other['node %d (%s)' % (kind, NODE_NAMES.get(kind, '?'))] += 1
+        if (is_dead or any(t == APPLY for t, _ in recs)) and nm in keep_shown:
+            other['the dead toggles of %s (kept shown: --keep-shown)' % nm] += 1
+            continue
         if is_dead and not picks:
             if me in ir_ids and ins['flags'] & (F_DRAWN | F_SOLID):
                 toggles.setdefault((cell, k), []).append((ins, src, me))

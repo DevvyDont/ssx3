@@ -20,6 +20,7 @@ import math
 import struct
 from collections import Counter
 
+import oganim
 import ssh
 import wdf
 import wdr
@@ -120,11 +121,16 @@ def _inv_ok(inv, length):
     return inv
 
 
-def _chunks(m):
-    """The model's meshes in groups of at most MODEL_VERTS vertices (one group unless the model is bigger)."""
+def _chunks(m, data=None):
+    """The model's meshes in groups of at most MODEL_VERTS vertices (one group unless the model is bigger). An animated
+    mesh's key segments count as vertices too (round T7E: about the same compiled bytes, 24 a segment), so an animated
+    model's group still fits SSX 3's 128 KB block; @p data: the .wdr (None: vertices only)."""
     out, cur, n = [], [], 0
     for r in m['meshes']:
         k = sum(b['n'] for b in r['dec']['batches'])
+        blk = oganim.decode(data, r) if data is not None else None
+        if blk is not None:
+            k += sum(len(keys) for keys in blk['channels'].values())
         if cur and n + k > MODEL_VERTS:
             out.append(cur)
             cur, n = [], 0
@@ -133,11 +139,16 @@ def _chunks(m):
     return out + [cur]
 
 
-def _model_ir(m, meshes, mat_of, sid):
+def _model_ir(m, meshes, mat_of, sid, data=None):
     """Meshes @p meshes of one OG model -> (IR model, [(pos, uv, normal)], [model-space normal]): one root node, one
-    part per mesh."""
-    mats, parts, verts, normals = [], [], [], []
-    for r in meshes:
+    part per mesh. A model with an animation block (round T7E, oganim.py; @p data: the .wdr) gets one node per mesh in
+    mesh order instead, as SLUS_200.95 places each mesh (and its collision part k: OG.md 16.1) in its own frame: an
+    animated mesh's node holds its rest matrix and its `anim`, the others the identity; `anim_time` is the model's
+    length (+0x0C, frames) / 30."""
+    blocks = [oganim.decode(data, r) for r in meshes] if data is not None else [None] * len(meshes)
+    animated = any(b is not None for b in blocks)
+    mats, parts, verts, normals, nodes = [], [], [], [], []
+    for r, blk in zip(meshes, blocks):
         g = mat_of(r['material'])
         if g not in mats:
             mats.append(g)
@@ -151,9 +162,15 @@ def _model_ir(m, meshes, mat_of, sid):
                 nm = tuple(x / ln for x in nm) if ln > 1e-6 else (0.0, 0.0, 0.0)
                 verts.append((pos, uv, nm))
                 normals.append(nm)
-        parts.append({'material': mats.index(g), 'first': first, 'strips': strips})
-    node = {'parent': -1, 'matrix': None, 'anim': None, 'parts': parts}
-    return {'materials': mats, 'nodes': [node], 'anim_time': wo._h(0.0)}, verts, normals
+        part = {'material': mats.index(g), 'first': first, 'strips': strips}
+        if animated:
+            nodes.append({'parent': -1, 'matrix': None if blk is None else [oganim.fhex(x) for x in blk['rest']],
+                          'anim': None if blk is None else oganim.to_ir(blk), 'parts': [part]})
+        parts.append(part)
+    if not animated:
+        nodes = [{'parent': -1, 'matrix': None, 'anim': None, 'parts': parts}]
+    atime = wo._h(m['anim_time'] / oganim.FPS) if animated else wo._h(0.0)
+    return {'materials': mats, 'nodes': nodes, 'anim_time': atime}, verts, normals
 
 
 def build(track, out, tex_base, n_tex, unsupported):
@@ -195,13 +212,13 @@ def build(track, out, tex_base, n_tex, unsupported):
                 if not 0 <= k < nmat:
                     raise ObjectsError('%s: material %d of %d' % (sid, k, nmat))
                 return mb + k
-            groups = _chunks(m)
+            groups = _chunks(m, wr if tag == 'WDR' else None)
             split += len(groups) > 1
             ir_models.append([])
             for g, meshes in enumerate(groups):
-                mir, vs, ns = _model_ir(m, meshes, mat_of, sid)
+                mir, vs, ns = _model_ir(m, meshes, mat_of, sid, wr if tag == 'WDR' else None)
                 base = len(verts)
-                for p in mir['nodes'][0]['parts']:
+                for p in (p for nd in mir['nodes'] for p in nd['parts']):
                     p['first'] += base
                 ir_models[-1].append(len(out.models))
                 out.models.append(mir)
@@ -391,7 +408,8 @@ def build(track, out, tex_base, n_tex, unsupported):
 
     if anim_meshes:
         unsupported.append({'source': 'og:%s.WDR:animations' % up,
-                            'what': '%d animated meshes: drawn at rest (their animation blocks not read)'
+                            'what': '%d animated meshes: a node each with its rest matrix and its animation (OG.md '
+                                    '16.1); played only where a start chain makes an animation node (scripts)'
                                     % anim_meshes})
     for what, c in (('triggers', triggers), ('dropped', dropped)):
         if c:

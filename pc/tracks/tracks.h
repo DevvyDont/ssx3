@@ -51,6 +51,7 @@ int PcTracksActive(void);
  * path switch (the rules word), and the reset leads dropped when the race's behaviours are (PcTracksRaceClear). */
 int PcTracksResetAhead(void);
 int PcTracksResetOwnPath(void);
+int PcTracksResetMoving(void);
 int PcTracksPathWeights(void);
 void PcTracksResetClear(void);
 /** Tricky's catch-up (round R4C, pc/tracks/catchup.cpp): whether the picked world takes it (the rules word), its
