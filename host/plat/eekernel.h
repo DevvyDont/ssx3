@@ -17,6 +17,9 @@ void HostDmacInterrupt(int channel);
 
 /** The number of vblanks delivered so far. */
 unsigned long long HostVblankCount(void);
+/** Round FP2: the vblanks delivered late, after another in the same delivery (EE threads ran a field or more without
+ *  a kernel entry: a slow picture); the game's update ticks catch up on them. */
+unsigned long long HostVblankCaughtUp(void);
 
 /**
  * The EE clock in ns: the host's monotonic clock, run SSX3_SPEED times faster when that is set (a debug option for

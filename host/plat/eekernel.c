@@ -130,6 +130,7 @@ static int gMaskedByDi;                    // PlatDisableInterrupts ... PlatEnab
 static uint64_t gNextVblank;
 static uint64_t gVblankCount;
 static uint64_t gLastVblankHostNs;          // round F1: when the last one was delivered (HostNs)
+static uint64_t gVblankCaughtUp;            // round FP2: fields delivered late, after another in the same delivery
 static __thread int tSelf;                 // this host thread's EE thread id
 
 #define VBLANK_NS 16683333ull                // 1001 / 60000 s (NTSC field rate 59.94 Hz)
@@ -524,12 +525,27 @@ static void DeliverSoft(void)
     }
 }
 
-/** Runs the interrupts that are due: vblank (INTC 2 then 3) once per field missed, then the alarms that expired. */
+/**
+ * Round FP2: the most vblanks one delivery catches up on. The PS2's vblank interrupt preempts whatever runs, so its
+ * game never loses a field: a frame that took longer than a field is followed by more than one update
+ * (cAppMan_mainLoop runs one per pad line the timer thread cached, up to MaxUpdateSteps = 12, then drops the backlog).
+ * Here interrupts are delivered only at kernel entries, so the fields that fell due while the baton holder ran without
+ * one (main drawing a slow picture, its Present blocked, or main waiting for the render thread) are delivered at the
+ * next entry, each in turn: up to 8 (133 ms: pictures down to 7.5 a second keep the game's speed), under the main
+ * loop's 12 so a catch-up plus a line or two already cached never makes it drop its backlog. Beyond that (a
+ * breakpoint, a long load) the rest is dropped, as before.
+ */
+#define VBLANK_CATCH_UP 8
+
+/**
+ * Runs the interrupts that are due: vblank (INTC 2 then 3) once per field missed (round FP2: up to VBLANK_CATCH_UP
+ * of them), then the alarms that expired.
+ */
 static void Deliver(void)
 {
     uint64_t now;
     unsigned int due;
-    int i;
+    int i, fields;
 
     if (gInHandler || gMaskedByDi)
         return;
@@ -538,18 +554,24 @@ static void Deliver(void)
     if (now >= gNextVblank) {
         PumpBeforeVblank();             // round P1: the inputs since the last pump, for the pad sample (lock dropped)
         gNextVblank += gVblankNs;
+        for (fields = 1; gNextVblank <= now && fields < VBLANK_CATCH_UP; fields++)
+            gNextVblank += gVblankNs;   // round FP2: the fields missed meanwhile, each delivered below
         if (gNextVblank <= now)          // fell far behind (a breakpoint, a long load): don't replay every field
             gNextVblank = now + gVblankNs;
-        gVblankCount++;
-        gLastVblankHostNs = HostNs();
-        if (gLockstep > 0 && gVblankCount % 600 == 0)    // round D1: progress (classic_check.sh's stall timeout)
-            HostLog("clock", "lockstep: vblank %llu after %.1f host s; %llu kernel entries, %llu clock readings, %llu "
-                    "idle jumps", (unsigned long long)gVblankCount, (double)(gLastVblankHostNs - gLsHostStart) / 1e9,
-                    gLsCalls, gLsReads, gLsJumps);
-        if (gIntcMask & (1u << 2))
-            CallHandlers(gIntc, 2);
-        if (gIntcMask & (1u << 3))
-            CallHandlers(gIntc, 3);
+        if (fields > 1)
+            gVblankCaughtUp += (unsigned long long)(fields - 1);
+        while (fields-- > 0) {
+            gVblankCount++;
+            gLastVblankHostNs = HostNs();
+            if (gLockstep > 0 && gVblankCount % 600 == 0)    // round D1: progress (classic_check.sh's stall timeout)
+                HostLog("clock", "lockstep: vblank %llu after %.1f host s; %llu kernel entries, %llu clock readings, "
+                        "%llu idle jumps", (unsigned long long)gVblankCount,
+                        (double)(gLastVblankHostNs - gLsHostStart) / 1e9, gLsCalls, gLsReads, gLsJumps);
+            if (gIntcMask & (1u << 2))
+                CallHandlers(gIntc, 2);
+            if (gIntcMask & (1u << 3))
+                CallHandlers(gIntc, 3);
+        }
     }
     due = HwTimersDue(now);
     for (i = 0; i < 4; i++)
@@ -1615,4 +1637,9 @@ void PlatEnableInterrupts(void)
 unsigned long long HostVblankCount(void)
 {
     return gVblankCount;
+}
+
+unsigned long long HostVblankCaughtUp(void)
+{
+    return gVblankCaughtUp;
 }

@@ -664,7 +664,7 @@ static void SyncLogFrame()
 static void RateLogFrame()
 {
     static int sOn = -1, sTick, sFrames, sState = -1, sStateTick;
-    static unsigned long long sNs, sVblank, sStateNs;
+    static unsigned long long sNs, sVblank, sStateNs, sLate;
     if (sOn < 0) {
         const char* e = getenv("SSX3_RATE_LOG");
         sOn = e && *e && *e != '0';
@@ -685,7 +685,7 @@ static void RateLogFrame()
         sStateTick = app->Tick;
     }
     if (!sNs) {
-        sNs = now, sVblank = vblank, sTick = app->Tick, sFrames = 0;
+        sNs = now, sVblank = vblank, sTick = app->Tick, sFrames = 0, sLate = HostVblankCaughtUp();
         return;
     }
     if (now - sNs < 1000000000ull)
@@ -700,10 +700,11 @@ static void RateLogFrame()
         snprintf(where, sizeof where, "fe: top state %d", FirstStateId(&fe->mpUI->mStateStack.mStack));
     else
         snprintf(where, sizeof where, "load state %d", *(volatile int*)&app->LoadState);
-    HostLog("rate", "%.2f ticks/s, %.2f vblanks/s, %.2f frames/s (%d ticks, %llu vblanks, %d frames in %.3f s); %s",
-            (app->Tick - sTick) / s, (double)(vblank - sVblank) / s, sFrames / s, app->Tick - sTick, vblank - sVblank,
-            sFrames, s, where);
-    sNs = now, sVblank = vblank, sTick = app->Tick, sFrames = 0;
+    unsigned long long late = HostVblankCaughtUp();
+    HostLog("rate", "%.2f ticks/s, %.2f vblanks/s, %.2f frames/s (%d ticks, %llu vblanks (%llu caught up), %d frames "
+            "in %.3f s); %s", (app->Tick - sTick) / s, (double)(vblank - sVblank) / s, sFrames / s, app->Tick - sTick,
+            vblank - sVblank, late - sLate, sFrames, s, where);
+    sNs = now, sVblank = vblank, sTick = app->Tick, sFrames = 0, sLate = late;
 }
 
 int PlatAppLoading(void)
