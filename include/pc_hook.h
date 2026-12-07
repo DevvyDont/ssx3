@@ -465,6 +465,19 @@ PC_HOOK_DECL(look_profile, (int profileIndex, int characterId, void** record));
  * lists more character records whose shown items it keeps: an online race's humans (profile << 8 | character, at
  * most @p max, *count of them). Offline it lists none. */
 PC_HOOK_DECL(bolt_db_keep, (int* records, int max, int* count));
+/* Round QK1 (pc/quirks.cpp; notes/port/QUIRKS.md): retail calls that fed the callee an argument from a register the
+ * call left set. The PS2 passes arguments in registers ($a0-$a3, $t0-$t3; a variadic callee spills all eight), so a
+ * call written with an argument missing still passed whatever its register held; the decomp keeps the call as retail
+ * wrote it (the PS2 objects match), and on the host the missing argument is stack garbage. At each site a hook makes
+ * the call with the value the PS2 passed (nonzero: done). Always on, classic too: it is the PS2's behaviour.
+ * quirk_preevent_title (cOVState_MULTI_PREEVENT::onCreateScreen, "title2"): "%s - %s" with only the location; the
+ *    PS2's second %s read @p event (the event's name, still in $a3; 0 prints "(null)" on both).
+ * quirk_bx_find_one_of (cBXString_findOneOf) and quirk_bx_find (cBXString::find1): strpbrk's set and strstr's
+ *    substring reached the callee in $a1, the function's own second argument; *result gets the call's result. */
+PC_HOOK_DECL_INT(quirk_preevent_title, (unsigned short* line, unsigned short* format, unsigned short* location,
+                                        unsigned short* event));
+PC_HOOK_DECL_INT(quirk_bx_find_one_of, (const char* string, const char* set, int* result));
+PC_HOOK_DECL_INT(quirk_bx_find, (const char* string, const char* subString, char** result));
 
 #else /* the PS2 build */
 

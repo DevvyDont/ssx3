@@ -2,6 +2,7 @@
 #include "common.h"
 #include "bx/bxstring.h"
 #include "bx/memman.h"
+#include "pc_hook.h"
 
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_cBXString1);
@@ -823,16 +824,18 @@ extern "C" int strpbrk(int);
 /**
  * Returns the offset of the string's first character that belongs to a character set, or -1 when none does.
  *
- * strpbrk behaves like strpbrk. The set pointer is the second argument, which the C does not declare; it reaches
- * strpbrk untouched in its register. Nothing in the C calls it.
+ * strpbrk behaves like strpbrk. The set pointer @p set reaches strpbrk untouched in its register: the call passes
+ * only the text (the host's hook quirk_bx_find_one_of passes both, notes/port/QUIRKS.md). Nothing in the C calls it.
  *
  * @param string  the string
+ * @param set  the characters to look for
  * @return the offset from the start of the text, or -1
  */
-extern "C" int cBXString_findOneOf(int *string) {
+extern "C" int cBXString_findOneOf(int *string, const char* set) {
     int temp_2;
 
-    temp_2 = strpbrk(*string);
+    if (!PC_HOOK_HANDLED(quirk_bx_find_one_of, (const char*)*string, set, &temp_2))
+        temp_2 = strpbrk(*string);
     if (temp_2 == 0) {
         return -1;
     }
@@ -871,7 +874,8 @@ extern "C" char* strstr(char* str);
  * Returns the offset of the first occurrence of a substring at or after @p start, or -1 when there is none.
  *
  * strstr behaves like strstr. The substring is the second argument, declared as int @p subString; it reaches
- * strstr untouched in its register. Nothing in the C calls it.
+ * strstr untouched in its register: the call passes only the text (the host's hook quirk_bx_find passes both,
+ * notes/port/QUIRKS.md). Nothing in the C calls it.
  *
  * @param subString  the substring to find (declared int; it is a const char*)
  * @param start  offset to start searching at
@@ -879,7 +883,9 @@ extern "C" char* strstr(char* str);
  */
 int cBXString::find1(int subString, int start)
 {
-    char* result = strstr(Str + start);
+    char* result;
+    if (!PC_HOOK_HANDLED(quirk_bx_find, Str + start, (const char*)subString, &result))
+        result = strstr(Str + start);
     if (result == 0) {
         return -1;
     }

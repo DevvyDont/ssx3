@@ -28,7 +28,9 @@ The PS2 build never compiles `host/` or `pc/`. The host build (tools/port/host_b
    include/pc_hook.h and its definition in pc/hooks.cpp. pc/hooks.cpp's header has the steps. Where a PC feature
    may take over from the PS2 code, the expression form `if (PC_HOOK_HANDLED(name, args...)) ...` is the literal 0
    on the PS2 (the branch folds away) and `PcHook_<name>(args...) != 0` on the PC; its hook is declared with
-   `PC_HOOK_DECL_INT` and returns int (round P1: Game Options' entry "7", pc/options.cpp).
+   `PC_HOOK_DECL_INT` and returns int (round P1: Game Options' entry "7", pc/options.cpp). The same form fixes the
+   retail calls that relied on a register the call left set (round QK1, pc/quirks.cpp, notes/port/QUIRKS.md): the
+   `quirk_` hooks make the call with the value the PS2 passed, always, classic included.
 3. **Whole-function overrides.** host/replaced_functions.txt lists the function, and a pc/ (or host/) definition
    replaces the game's at link time (host_build weakens the game's). Each row carries a hash of the decomp's
    original (tools/port/override_check.py; its docstring says what is hashed). When the original changes (a better

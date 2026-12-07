@@ -128,3 +128,6 @@ net_results_rows	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransiti
 pause_menu_text	src/fe/ovtemplatepausemenu.cpp:cOVTemplate_PauseMenu::onCreateScreen	online: the private lobby's host's End match row is labelled (pc/net/pause.cpp; round OL1a)	-
 net_end_title	src/fe/ovtemplatedialog.cpp:cOVTemplate_Dialog::onCreateScreen	online: End match's yes / no dialog asks about the match (pc/net/pause.cpp; round OL1a)	-
 net_end_yes	src/fe/ovtemplatedialog.cpp:cOVTemplate_Dialog::onWidgetEvent	online: End match's Yes sends the host's end to the server; the dialog closes to the race (pc/net/pause.cpp; round OL1a)	-
+quirk_preevent_title	src/fe/ovstatepause.cpp:cOVState_MULTI_PREEVENT::onCreateScreen	retail register leftover: "title2" "%s - %s" gets the event the PS2 passed in $a3 (pc/quirks.cpp; round QK1)	-
+quirk_bx_find_one_of	src/bx/bxstring.cpp:cBXString_findOneOf	retail register leftover: strpbrk gets the set the PS2 passed in $a1 (pc/quirks.cpp; round QK1)	-
+quirk_bx_find	src/bx/bxstring.cpp:cBXString::find1	retail register leftover: strstr gets the substring the PS2 passed in $a1 (pc/quirks.cpp; round QK1)	-
