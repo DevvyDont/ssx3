@@ -11,14 +11,16 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 6,    ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+    kNetProtocolVersion = 7,    ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
                                 ///< N3C: 4, the hashes are chained over every tick since the last check; H3: 5, the
-                                ///< load progress messages and START's late flag; N6: 6, the race tables' hash)
+                                ///< load progress messages and START's late flag; N6: 6, the race tables' hash; N8:
+                                ///< 7, the accept's descriptor in parts: the riders' looks made it outgrow one)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetMaxPacket = 1160,       ///< the largest message: with the 12-byte header and a secure transport's 25 bytes
                                 ///< of sealing (round N3A) a datagram stays below 1,200 bytes (every path's MTU)
-    kNetMaxDesc = 1024,         ///< the largest race descriptor an accept carries (pc/net/race kPcRaceTextMax)
+    kNetMaxDesc = 4096,         ///< the largest race descriptor the accepts carry (pc/net/race kPcRaceTextMax)
+    kNetDescPart = 1000,        ///< round N8: the most of it one accept carries (the rest in the next ones)
     kNetMaxRun = 40,            ///< the most inputs or frames one packet carries (the redundancy window)
     kNetHashEvery = 30,         ///< the server's state hash rides in the frames every this many ticks
     kNetCarryButtons = 16,      ///< the buttons whose lost press edges are carried (the digital ones and the triggers)
@@ -97,7 +99,13 @@ struct PcNetAcceptMsg {
     uint32_t token;             ///< the resume token of this slot (a rejoin's connect carries it)
     int32_t serverTick;         ///< the server's newest closed tick (-1: before the start)
     uint8_t slotRider[kNetMaxSlots];   ///< each human slot's rider index in the race (0..5)
-    uint16_t descLen;
+    uint16_t descLen;           ///< the whole descriptor's length
+    /**
+     * Round N8 (protocol 7): this accept's part of the descriptor, desc[partOffset .. partOffset + partLen): the server
+     * sends one accept per kNetDescPart bytes (offsets 0, kNetDescPart, ...), each time it answers; the client is
+     * accepted once it holds every part. A read writes the part at desc + partOffset.
+     */
+    uint16_t partOffset, partLen;
     char desc[kNetMaxDesc];     ///< the race descriptor (pc/net/race's text form)
 };
 

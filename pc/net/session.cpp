@@ -168,8 +168,12 @@ int CtrlFromOf(const PcNetServerClient* c)
     return c->ctrlFrom;
 }
 
-/** Sends client @p c its accept (again: a repeated connect, or a ready before the start, as the keep-alive). */
-void SrvSendAccept(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
+/**
+ * Sends client @p c its accept (again: a repeated connect, or a ready before the start, as the keep-alive). Round N8
+ * (protocol 7): in parts of kNetDescPart bytes of the descriptor; @p keepAlive sends the first part only (the client
+ * reads no accept once accepted: it is the keep-alive and a clock sample).
+ */
+void SrvSendAccept(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs, int keepAlive = 0)
 {
     unsigned char buf[kNetMaxPacket];
     PcNetBuf b;
@@ -184,14 +188,17 @@ void SrvSendAccept(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
     acc.token = c->token;
     acc.serverTick = s->lastClosed;
     memcpy(acc.slotRider, s->cfg.slotRider, sizeof acc.slotRider);
-    acc.descLen = (uint16_t)(s->cfg.desc ? strlen(s->cfg.desc) : 0);
-    if (acc.descLen >= kNetMaxDesc) {
-        acc.descLen = 0;
-    }
+    size_t len = s->cfg.desc ? strlen(s->cfg.desc) : 0;
+    acc.descLen = (uint16_t)(len < kNetMaxDesc ? len : 0);
     memcpy(acc.desc, s->cfg.desc, acc.descLen);
-    k = SrvClock(c, nowNs);
-    PcNetBufInit(&b, buf, sizeof buf, 0);
-    SrvSend(s, c, buf, PcNetWriteAccept(&b, &k, &acc), nowNs);
+    // round N8 (protocol 7): one accept per kNetDescPart bytes of the descriptor (one for an empty one)
+    for (int off = 0; off == 0 || (off < acc.descLen && !keepAlive); off += kNetDescPart) {
+        acc.partOffset = (uint16_t)off;
+        acc.partLen = (uint16_t)(acc.descLen - off < kNetDescPart ? acc.descLen - off : kNetDescPart);
+        k = SrvClock(c, nowNs);
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        SrvSend(s, c, buf, PcNetWriteAccept(&b, &k, &acc), nowNs);
+    }
 }
 
 /** Resets the per-connection state of entry @p c for a new peer (a first connect, or a rejoin after a crash). */
@@ -632,7 +639,7 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
                         s->cfg.loadWaitMs);
             }
             if (!s->started) {
-                SrvSendAccept(s, c, nowNs);     // the keep-alive (and a clock sample) while the others load
+                SrvSendAccept(s, c, nowNs, 1);  // the keep-alive (and a clock sample) while the others load
             }
         } else if (type == kNetMsgInput) {
             static PcNetInputMsg m;
@@ -928,6 +935,43 @@ void PcNetServerReport(const PcNetServer* s, char* buf, int cap)
 }
 
 // ==== the client ====================================================================================================
+
+namespace {
+
+/** Round N8: the accepts a descriptor of @p len bytes takes (kNetDescPart each; one for an empty one). */
+int DescParts(int len)
+{
+    return len > 0 ? (len + kNetDescPart - 1) / kNetDescPart : 1;
+}
+
+/**
+ * Round N8 (protocol 7): keeps accept part @p m of client @p c's connect (its fields, and its bytes of the descriptor
+ * in c->acc.desc). A part of another length starts the descriptor again.
+ * @return 1 once c->acc holds every part
+ */
+int CliTakeAcceptPart(PcNetClient* c, const PcNetAcceptMsg* m)
+{
+    if (c->descParts && c->acc.descLen != m->descLen) {
+        c->descParts = 0;
+    }
+    c->acc.nonce = m->nonce;
+    c->acc.raceId = m->raceId;
+    c->acc.slot = m->slot;
+    c->acc.numSlots = m->numSlots;
+    c->acc.started = m->started;
+    c->acc.token = m->token;
+    c->acc.serverTick = m->serverTick;
+    memcpy(c->acc.slotRider, m->slotRider, sizeof c->acc.slotRider);
+    c->acc.descLen = m->descLen;
+    c->acc.partOffset = 0;
+    c->acc.partLen = m->descLen;
+    memcpy(c->acc.desc + m->partOffset, m->desc + m->partOffset, m->partLen);
+    c->acc.desc[m->descLen] = 0;
+    c->descParts |= 1u << (m->partOffset / kNetDescPart);
+    return c->descParts == (1u << DescParts(m->descLen)) - 1u;
+}
+
+} // namespace
 
 int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint32_t dataHash, int wantSlot,
                     const PcNetSimCfg* sim)
@@ -1272,7 +1316,8 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
         type = PcNetReadHead(&b, &k);
         CliClockSample(c, &k, nowNs);
         if (type == kNetMsgAccept && c->state == kNetConnecting) {
-            if (PcNetReadAccept(&b, &c->acc) && c->acc.nonce == c->nonce) {
+            static PcNetAcceptMsg part;     // round N8: one part of the descriptor, copied out at once
+            if (PcNetReadAccept(&b, &part) && part.nonce == c->nonce && CliTakeAcceptPart(c, &part)) {
                 c->state = kNetAccepted;
                 c->token = c->acc.token;
                 if (c->acc.slot == kNetSpectator) {
@@ -1285,12 +1330,13 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
                     c->catchUpNs = nowNs;
                     c->catchUpFrom = 0;
                 }
-                fprintf(stderr, "[net] client: accepted as %s %d of %d (rider %d), descriptor %d bytes, token %08x, "
-                        "server tick %d, %.1f ms after the first send\n",
+                fprintf(stderr, "[net] client: accepted as %s %d of %d (rider %d), descriptor %d bytes in %d part%s, "
+                        "token %08x, server tick %d, %.1f ms after the first send\n",
                         c->acc.slot == kNetSpectator ? "spectator" : "slot",
                         c->acc.slot == kNetSpectator ? 0 : c->acc.slot, c->acc.numSlots,
-                        Own(c) >= 0 ? c->acc.slotRider[c->acc.slot] : -1, c->acc.descLen, c->acc.token,
-                        c->acc.serverTick, (double)(nowNs - c->openNs) / 1e6);
+                        Own(c) >= 0 ? c->acc.slotRider[c->acc.slot] : -1, c->acc.descLen, DescParts(c->acc.descLen),
+                        DescParts(c->acc.descLen) == 1 ? "" : "s", c->acc.token, c->acc.serverTick,
+                        (double)(nowNs - c->openNs) / 1e6);
             }
         } else if (type == kNetMsgReject && c->state == kNetConnecting) {
             PcNetRejectMsg rj;

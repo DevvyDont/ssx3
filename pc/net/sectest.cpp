@@ -562,6 +562,7 @@ int PcSecFuzz(int seconds)
         PcNetLoadStateMsg ls;
         memset(&ls, 0, sizeof ls);
         acc.descLen = 20;
+        acc.partLen = 20;           // round N8: the whole descriptor in this accept's part
         memcpy(acc.desc, "ssx3race 1\nlocation 0", 20);
         acc.numSlots = 2;
         in.count = 5;

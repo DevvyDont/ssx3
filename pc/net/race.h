@@ -23,7 +23,9 @@ enum {
     kPcRaceSlots = 6,           ///< riders in a race (cAI::Riders)
     kPcPadValues = 24,          ///< values of a pad sample (cInputPad::Buttons, cInputSync_PadSample)
     kPcRaceDescVersion = 1,     ///< the descriptor format's version
-    kPcRaceTextMax = 1024,      ///< PcRaceFormat's longest text, the NUL included (every field at its widest)
+    kPcRaceTextMax = 4096,      ///< PcRaceFormat's longest text, the NUL included (every field at its widest; round
+                                ///< N8: the looks too, 6 x 64 ids of 5 digits)
+    kPcRaceLookItems = 64,      ///< round N8: a look's most bolts (pc/hub/hub.h kPcHubLookItems)
 };
 
 /** One tick of one pad: the 24 values cInputPad::update takes (host/plat/input.c StateToValues' order). */
@@ -65,6 +67,12 @@ typedef struct PcRaceDesc {
     int statsMax;               ///< 1: every rider at its character's maximum attributes (round N3F, HUB.md
                                 ///< section 13; the default); 0: the boot profiles' own (online career, later)
     PcRaceSlot slot[kPcRaceSlots];
+    /**
+     * Round N8: each slot's look, the bolts its rider shows (bolt id + 1, 0-terminated, at most kPcRaceLookItems), as
+     * the hub's lobby showed them (pc/hub/hub.h PcHubLook::items); all 0: the boot profile's gear (the AI riders, and
+     * descriptors without "look" lines). Text: "look <slot> <id> <id> ..." (the bolt ids themselves).
+     */
+    unsigned short look[kPcRaceSlots][kPcRaceLookItems];
 } PcRaceDesc;
 
 /**

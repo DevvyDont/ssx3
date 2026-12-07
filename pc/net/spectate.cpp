@@ -35,6 +35,11 @@
 // Round N3K: through the race-prep cut scene too, over every human's figure (the local player's included: the scene
 // shows them all), anchored to the head bone of the skeleton the figure is drawn from (FigureAnchor); none over a
 // figure the scene hides.
+// Round N8: at fps other than native the pictures between two ticks draw the camera and the riders between them
+// (notes/port/FRAMERATE.md), while the 2D is the newer tick's: a tag placed once a tick stood still for the pictures
+// of a tick and then jumped (the user's "stuttery ... jagged"). Each tag's draws are now a world mark
+// (GfxWorldMarkBegin: its anchor and its projection as a matrix), which the pacer moves in every picture to where
+// the point between the two ticks' anchors projects through the camera between theirs, as the rider is drawn.
 //
 // Tests: SSX3_NET_SPECTATE_TEST="T:b[,T:b...]" presses button b (l1, r1) on this machine's pad (PlatInputTestPress)
 // at race tick T, or "f+N:b" N ticks after the local rider's finish; SSX3_NET_SPECTATE_FROM=T lets this machine
@@ -81,6 +86,8 @@ extern "C" float PcFovScale(float halfFov);              // pc/fov.cpp
 extern "C" float PcNetTransitionAlpha(void);             // pc/net/prerace.cpp: the game's fade drawn this frame
 extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, const t2Vector& scale);
 extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, tARGB* color, int alignX, int alignY);
+void GfxWorldMarkBegin(const void* key, const float anchor[3], const float toLayout[4][4]);   // host/gfx/gfxdraw.h
+void GfxWorldMarkEnd();
 
 extern cGraphicsMan* sSpecGrMan __asm__("GrMan");
 extern sDrawState sSpecDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
@@ -584,6 +591,17 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
             kx *= tv->mfXAspectAdjust;
         ky *= tv->mfYAspectAdjust;
     }
+    // Round N8: the same projection as a matrix, world -> the 640 x 480 layout (x w, y w, -, w) with w the depth c[2]
+    // (row vectors, as m): the pacer's world mark (GfxWorldMarkBegin) moves each tag with it between the ticks
+    const float yk = ky * (448.0f * 1.3333334f / 640.0f), yl = 480.0f / 448.0f;
+    float toLayout[4][4];
+    for (int i = 0; i < 4; i++) {
+        const t4Vector& row = m.row[i];
+        toLayout[i][0] = 320.0f * row.z + kx * row.x;
+        toLayout[i][1] = yl * (224.0f * row.z - yk * row.y);
+        toLayout[i][2] = 0.0f;
+        toLayout[i][3] = row.z;
+    }
     bool begun = false;
     for (int slot = 0; slot < kPcRaceSlots; slot++) {
         cRider* r = ai->Players[slot];
@@ -625,7 +643,9 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
             Begin2D();
             begun = true;
         }
+        GfxWorldMarkBegin(r, p, toLayout);     // round N8: moved with its rider in the pictures between ticks
         Text(h, label, x, y, scale, rgb, alpha, kTagLayer);
+        GfxWorldMarkEnd();
     }
     if (begun)
         End2D();

@@ -290,6 +290,54 @@ float Dist3(const float a[3], const float b[3])
     return sqrtf(x * x + y * y + z * z);
 }
 
+/** Round N8: @p p through @p m (row vectors, (x w, y w, -, w)): @p x, @p y; @return 0 behind the eye. */
+int MarkProject(const float m[4][4], const float p[3], float* x, float* y)
+{
+    float w = p[0] * m[0][3] + p[1] * m[1][3] + p[2] * m[2][3] + m[3][3];
+    if (!(w > 1e-3f))
+        return 0;
+    *x = (p[0] * m[0][0] + p[1] * m[1][0] + p[2] * m[2][0] + m[3][0]) / w;
+    *y = (p[0] * m[0][1] + p[1] * m[1][1] + p[2] * m[2][1] + m[3][1]) / w;
+    return 1;
+}
+
+/**
+ * Round N8: whether world mark @p a of the older tick is @p b's own a tick earlier: both states whole, the point moved
+ * at most @p maxStep and the camera neither jumped nor turned more than the views may (a cut: the mark stays put).
+ */
+int MarkPairs(const sGfxFx& fa, const unsigned char* dataA, const sGfxFx& fb, const unsigned char* dataB,
+              float maxStep)
+{
+    if (fa.mSize != (int)sizeof(sGfxWorldMark) || fb.mSize != (int)sizeof(sGfxWorldMark))
+        return 0;
+    const sGfxWorldMark& a = *(const sGfxWorldMark*)(dataA + fa.mData);
+    const sGfxWorldMark& b = *(const sGfxWorldMark*)(dataB + fb.mData);
+    float ea[3], fwa[3], eb[3], fwb[3];
+    return Dist3(a.mAnchor, b.mAnchor) <= maxStep && ViewEye(a.mToLayout, ea, fwa) && ViewEye(b.mToLayout, eb, fwb)
+           && Dist3(ea, eb) <= maxStep && fwa[0] * fwb[0] + fwa[1] * fwb[1] + fwa[2] * fwb[2] >= kMinCosTurn;
+}
+
+/**
+ * Round N8: how far world mark @p b's draws move in the picture at @p alpha (clip x / w and y / w: @p dx, @p dy): the
+ * point between the two ticks' anchors through the matrix between theirs, less @p b's own place (0 at alpha 1).
+ * @return 0 when either point is behind the eye (the draws stay put)
+ */
+int MarkShift(const sGfxWorldMark& a, const sGfxWorldMark& b, float alpha, float* dx, float* dy)
+{
+    const float k = 1.0f - alpha;
+    float p[3], m[4][4], x, y, xb, yb;
+    for (int e = 0; e < 3; e++)
+        p[e] = a.mAnchor[e] * k + b.mAnchor[e] * alpha;
+    for (int j = 0; j < 16; j++)
+        (&m[0][0])[j] = (&a.mToLayout[0][0])[j] * k + (&b.mToLayout[0][0])[j] * alpha;
+    if (!MarkProject(m, p, &x, &y) || !MarkProject(b.mToLayout, b.mAnchor, &xb, &yb) || !(b.mLayoutW > 0.0f)
+        || !(b.mLayoutH > 0.0f))
+        return 0;
+    *dx = (x - xb) * 2.0f / b.mLayoutW;
+    *dy = (yb - y) * 2.0f / b.mLayoutH;     // the layout's y runs down, clip y up
+    return 1;
+}
+
 /** The key a record is matched by between two ticks (its owner, what it draws, its pass). */
 unsigned int RecordHash(const sGfxRecord& r)
 {
@@ -796,6 +844,15 @@ void cGfxPaceBackend::matchImmediate(const sGfxDrawList& a, sGfxDrawList& b, flo
                 }
                 continue;
             }
+            if (f.mKind == kGfxFxWorldMark) {   // round N8: the older tick's mark of the same key (its first draw)
+                int found = -1;
+                for (int j = 0; j < a.mNumFx && found < 0; j++)
+                    if (a.mFx[j].mKind == kGfxFxWorldMark && a.mFx[j].mKey == f.mKey)
+                        found = j;
+                mFxPair[i] = found >= 0 && MarkPairs(a.mFx[found], a.mFxData, f, b.mFxData, maxStep) ? found : -1;
+                pairs += mFxPair[i] >= 0;
+                continue;
+            }
             int nth = 0, found = -1;
             for (int j = 0; j < i; j++)
                 nth += b.mFx[j].mKind == f.mKind && b.mFx[j].mKey == f.mKey;
@@ -882,6 +939,20 @@ void cGfxPaceBackend::moveImmediate(sGfxDrawList& b, float alpha)
             }
             continue;
         }
+        if (dr.mFx >= 0 && dr.mFx < mNumFxPair && mFxPair[dr.mFx] >= 0 && b.mFx[dr.mFx].mKind == kGfxFxWorldMark) {
+            // round N8: a world mark's 2D draw (a nametag): moved whole with its point and the camera
+            const sGfxFx& fa = a.mFx[mFxPair[dr.mFx]];
+            const sGfxFx& fb = b.mFx[dr.mFx];
+            float dx, dy;
+            if (MarkShift(*(const sGfxWorldMark*)(a.mFxData + fa.mData),
+                          *(const sGfxWorldMark*)(b.mFxData + fb.mData), alpha, &dx, &dy))
+                for (int v = dr.mFirstVertex; v < dr.mFirstVertex + dr.mNumVertices; v++) {
+                    mPic[v] = b.mVertices[v];
+                    mPic[v].mX += dx * b.mVertices[v].mW;
+                    mPic[v].mY += dy * b.mVertices[v].mW;
+                }
+            continue;
+        }
         if (dr.mProj < 0 || dr.mProj >= b.mNumProjs)
             continue;
         int lp = mProjMap[dr.mProj];
@@ -936,7 +1007,8 @@ void cGfxPaceBackend::moveImmediate(sGfxDrawList& b, float alpha)
 
 /**
  * SSX3_PACE_TRACE: per picture, the first three particle effects' and the first trail head's screen centre (x / w,
- * y / w averaged over their vertices, GS pixels) and vertex count: `F frame k alpha x y n ...`.
+ * y / w averaged over their vertices, GS pixels) and vertex count: `F frame k alpha x y n ...`; round N8: each world
+ * mark's first vertex (`mKEY x y`, a nametag's place in this picture).
  */
 void cGfxPaceBackend::traceFx(const sGfxDrawList& b, float alpha)
 {
@@ -975,6 +1047,22 @@ void cGfxPaceBackend::traceFx(const sGfxDrawList& b, float alpha)
                     v.mW > 0.0f ? (1.0 - v.mY / v.mW) * 224.0 : 0.0);
         }
         fprintf(mTrace, " %d", dr.mNumVertices);
+    }
+    const void* marks[6];           // round N8: each world mark's first draw, its first vertex (GS pixels)
+    int nMarks = 0;
+    for (int d = 0; d < b.mNumDraws && nMarks < 6; d++) {
+        const sGfxDraw& dr = b.mDraws[d];
+        if (dr.mFx < 0 || dr.mFx >= b.mNumFx || b.mFx[dr.mFx].mKind != kGfxFxWorldMark || dr.mNumVertices < 1)
+            continue;
+        int seen = 0;
+        for (int k = 0; k < nMarks; k++)
+            seen |= marks[k] == b.mFx[dr.mFx].mKey;
+        const sGfxVertex& v = b.mVertices[dr.mFirstVertex];
+        if (seen || !(v.mW > 0.0f))
+            continue;
+        marks[nMarks++] = b.mFx[dr.mFx].mKey;
+        fprintf(mTrace, " m%x %.2f %.2f", (unsigned int)(unsigned long)b.mFx[dr.mFx].mKey & 0xFFFFF,
+                (v.mX / v.mW + 1.0) * 320.0, (1.0 - v.mY / v.mW) * 224.0);
     }
     for (int d = 0; d < b.mNumDraws && (parts < 3 || heads < 1); d++) {
         const sGfxDraw& dr = b.mDraws[d];

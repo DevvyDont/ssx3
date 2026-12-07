@@ -122,11 +122,40 @@ void TestCodecs(void)
     a.slotRider[1] = 3;
     strcpy(a.desc, "track=1\nseed=77\n");
     a.descLen = (uint16_t)strlen(a.desc);
+    a.partLen = a.descLen;
     PcNetBufInit(&b, buf, sizeof buf, 0);
     n = PcNetWriteAccept(&b, &k, &a);
     PcNetBufInit(&b, buf, sizeof buf, n);
     CHECK(PcNetReadHead(&b, &k2) == kNetMsgAccept && PcNetReadAccept(&b, &a2) && a2.slot == 1 && a2.slotRider[1] == 3
           && !strcmp(a2.desc, a.desc) && k2.sendUs == k.sendUs && k2.holdUs == 7u, "accept round trip");
+    {   // round N8 (protocol 7): a descriptor of two parts read into one message; a part past its end refused
+        static PcNetAcceptMsg big, got;
+        int ok = 1;
+        memset(&big, 0, sizeof big);
+        memset(&got, 0, sizeof got);
+        big.nonce = 7;
+        big.numSlots = 1;
+        for (i = 0; i < 1500; i++) {
+            big.desc[i] = (char)('a' + i % 26);
+        }
+        big.descLen = 1500;
+        for (i = 0; i < big.descLen; i += kNetDescPart) {
+            big.partOffset = (uint16_t)i;
+            big.partLen = (uint16_t)(big.descLen - i < kNetDescPart ? big.descLen - i : kNetDescPart);
+            PcNetBufInit(&b, buf, sizeof buf, 0);
+            n = PcNetWriteAccept(&b, &k, &big);
+            PcNetBufInit(&b, buf, sizeof buf, n);
+            ok &= n > 0 && n <= kNetMaxPacket && PcNetReadHead(&b, &k2) == kNetMsgAccept && PcNetReadAccept(&b, &got);
+        }
+        CHECK(ok && got.descLen == 1500 && !memcmp(got.desc, big.desc, 1500) && !got.desc[1500], "accept in two parts");
+        big.partOffset = kNetDescPart;
+        big.partLen = 600;          // 1000 + 600 > 1500
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteAccept(&b, &k, &big);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgAccept && !PcNetReadAccept(&b, &got),
+              "accept part past the end refused");
+    }
     {   // round H3: protocol 5's load messages and START's late byte
         PcNetStartMsg st = {5, 16683333, 1}, st2;
         PcNetLoadStateMsg ls, ls2;
@@ -556,7 +585,15 @@ int Race(const char* spec, int ticks)
     cfg.buildId = 0xB1Du;
     cfg.dataHash = 0xDA7Au;
     cfg.raceId = 1;
-    cfg.desc = "selftest race\n";
+    // round N8: a descriptor of three accept parts (protocol 7), so every scenario's connects assemble one
+    static char longDesc[2600];
+    if (!longDesc[0]) {
+        int at = snprintf(longDesc, sizeof longDesc, "selftest race\n");
+        for (int l = 0; at < 2400; l++) {
+            at += snprintf(longDesc + at, sizeof longDesc - at, "# the accept's parts (round N8): line %03d\n", l);
+        }
+    }
+    cfg.desc = longDesc;
     cfg.sim = &sim;
     node[0].isServer = 1;
     if (sc.secure) {
@@ -660,6 +697,8 @@ int Race(const char* spec, int ticks)
         CHECK(node[i].cli.st.hashBad == (unsigned)want && (int)node[i].cli.st.hashChecked >= ticks / kNetHashEvery - 2,
               "client %d: hashes %u checked, %u bad", i, node[i].cli.st.hashChecked, node[i].cli.st.hashBad);
         CHECK(node[i].tooDeep == 0, "client %d: %d rollbacks beyond the ring", i, node[i].tooDeep);
+        CHECK(!strcmp(node[i].cli.acc.desc, cfg.desc), "client %d: the descriptor (%d bytes in parts) differs", i,
+              (int)strlen(cfg.desc));
         CHECK(i == 3 || node[i].cli.ctrl == (want == 2 ? kNetCtrlWatch : kNetCtrlPlayer),
               "client %d ends in control state %d", i, node[i].cli.ctrl);
         PcNetClientReport(&node[i].cli, line, sizeof line);

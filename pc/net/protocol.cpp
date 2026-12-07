@@ -230,7 +230,9 @@ int PcNetWriteAccept(PcNetBuf* b, const PcNetClock* c, const PcNetAcceptMsg* m)
         W8(b, m->slotRider[i]);
     }
     W16(b, m->descLen);
-    WBytes(b, m->desc, m->descLen);
+    W16(b, m->partOffset);          // round N8: this part of it
+    W16(b, m->partLen);
+    WBytes(b, m->desc + m->partOffset, m->partLen);
     return Done(b);
 }
 
@@ -255,12 +257,15 @@ int PcNetReadAccept(PcNetBuf* b, PcNetAcceptMsg* m)
         }
     }
     m->descLen = (uint16_t)R16(b);
-    if (!b->ok || m->descLen >= kNetMaxDesc || !Room(b, m->descLen, 0)) {
+    m->partOffset = (uint16_t)R16(b);
+    m->partLen = (uint16_t)R16(b);
+    if (!b->ok || m->descLen >= kNetMaxDesc || m->partLen > kNetDescPart || m->partOffset % kNetDescPart
+        || m->partOffset + m->partLen > m->descLen || !Room(b, m->partLen, 0)) {
         return 0;
     }
-    memcpy(m->desc, b->p + b->pos, m->descLen);
+    memcpy(m->desc + m->partOffset, b->p + b->pos, m->partLen);
     m->desc[m->descLen] = 0;
-    b->pos += m->descLen;
+    b->pos += m->partLen;
     return 1;
 }
 

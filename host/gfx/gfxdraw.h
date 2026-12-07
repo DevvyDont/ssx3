@@ -265,7 +265,20 @@ enum eGfxFxKind {
     kGfxFxDynamicColour = 3,    ///< ... RenderDynamicParticleEmitter1 (0xA00)
     kGfxFxRibbonHead = 4,       ///< a board trail's newest batch: its last strip pair moves from the older tick's
     kGfxFxSilhouette = 5,       ///< a rider's shadow silhouette (its target's clip space): lerped vertex by vertex
-    kGfxFxStrip = 6             ///< round J1: a RenderTriStrip strip in world space (GfxStripEval): its rows paired
+    kGfxFxStrip = 6,            ///< round J1: a RenderTriStrip strip in world space (GfxStripEval): its rows paired
+    kGfxFxWorldMark = 7         ///< round N8: a 2D mark placed from a world point (sGfxWorldMark): moved with it
+};
+
+/**
+ * Round N8: the state of a kGfxFxWorldMark (an online race's nametag: pc/net/spectate.cpp). Its 2D draws were placed
+ * at mAnchor projected by mToLayout; a picture between two ticks moves them, whole, by where the point between the
+ * two ticks' anchors projects through the matrix between theirs, less where this tick's projects (the camera and the
+ * rider as the 3D between the ticks is drawn: the views' clip matrices and the skinned vertices are lerped alike).
+ */
+struct sGfxWorldMark {
+    float mAnchor[3];           ///< the world point (the rider's drawn head)
+    float mLayoutW, mLayoutH;   ///< the 2D view's layout the draws were made in (640 x 480: clip x / w = x * 2 / W - 1)
+    float mToLayout[4][4];      ///< world -> that layout, row vectors: (x w, y w, -, w), as the mark was placed
 };
 
 /**
@@ -460,6 +473,14 @@ unsigned int GfxUiCurrentPart();
  */
 void GfxUiFadeBegin(float alpha);
 void GfxUiFadeEnd();
+/**
+ * Round N8: with GfxPaceKeep (fps not native), the draws added between GfxWorldMarkBegin and GfxWorldMarkEnd are one
+ * mark of @p key placed from world point @p anchor through @p toLayout (sGfxWorldMark, the 640 x 480 layout): the
+ * pacer moves them in the pictures between ticks with the interpolated camera and point (framepace.cpp), as the 3D is
+ * drawn. Otherwise nothing. Presentation only.
+ */
+void GfxWorldMarkBegin(const void* key, const float anchor[3], const float toLayout[4][4]);
+void GfxWorldMarkEnd();
 
 enum {
     kGfxMaxWireVertices = 128   ///< GfxRecordWireframe's most vertices for one record

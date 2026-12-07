@@ -217,6 +217,7 @@ struct PcNetClient {
     uint32_t token;             ///< the resume token to connect with (0: a new player); the accept's afterwards
     int spectate;               ///< connect as a spectator
     PcNetAcceptMsg acc;         ///< the slot, the slots, the descriptor
+    unsigned int descParts;     ///< round N8: the accept's descriptor parts held (bit k: from k x kNetDescPart)
     uint64_t lastSendNs, lastRecvNs, openNs, lastPollNs;
     int connectSecured;         ///< a CONNECT went out sealed (after the token handshake; round N3C)
     uint32_t offsetUs;          ///< server clock - client clock (us, modulo 2^32), from the fastest recent sample

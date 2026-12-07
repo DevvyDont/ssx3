@@ -71,6 +71,7 @@
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
+#include "../hub/hub.h"
 #include "race.h"
 #include "rollback.h"
 
@@ -401,6 +402,58 @@ void LoadStats(int max)
     }
     HostLog("race", "stats: the profiles' own points (0, 1, computers) %d, %d, %d; the race's: %s", own[0], own[1],
             own[2], max ? "each character's maximum" : "the profiles' own");
+}
+
+/**
+ * Round N8 (notes/online/SESSION.md section 23, HUB.md section 20): each slot's look from the descriptor (the hub's
+ * lobby showed the riders in them; an AI rider's slot has none and keeps the boot profile's gear), built on the
+ * character record its rider reads (cBELibrary_profileLib[its profile][its character]: a human's profile is its
+ * human id, 0 or 1, a computer's 2) by the lobby's own rule (PcHubLookBuild), right after the boot's profiles are
+ * copied in: before the riders load, on every machine the same (the server and every client parse one descriptor,
+ * and the disc is the same: the data hash). The player's own profiles come back after the race (UnpinProfiles).
+ * Gear is presentation (no attribute: LoadStats; the parts the rider wears and their texture files), but the records
+ * are in the rollback's game data and the same everywhere. Two slots on one profile with one character share a
+ * record: the first one's look stays. Logs each look with the hashes the lobby's scene logs ("look", "shown").
+ */
+void ApplyLooks(const PcRaceDesc& d)
+{
+    // opt-in (SSX3_NET_LOOKS=1) until rider 1's load is understood: a look of 43 shown items on the race's second
+    // rider overran the load's heap (a crash at the load; the same look on riders 0, 2-5 loads; SESSION.md 23.5)
+    const char* on = getenv("SSX3_NET_LOOKS");
+    if (!on || *on != '1') {
+        for (int i = 0; i < kPcRaceSlots; i++)
+            if (d.look[i][0]) {
+                HostLog("race", "looks: the descriptor's looks not applied (SSX3_NET_LOOKS=1 applies them)");
+                break;
+            }
+        return;
+    }
+    int done[kPcRaceSlots], n = 0;
+    for (int i = 0; i < kPcRaceSlots; i++) {
+        const PcRaceSlot& o = d.slot[i];
+        if (!d.look[i][0] || o.character < 0 || o.character >= 10)
+            continue;
+        const int profile = o.controller < 0 ? 2 : (o.flags & 1), key = profile * 10 + o.character;
+        int shared = -1;
+        for (int k = 0; k < n; k++)
+            if (done[k] == key)
+                shared = k;
+        if (shared >= 0) {
+            HostLog("race", "look: slot %d (%s, profile %d) shares its record with an earlier slot: that one's look",
+                    i, PcHubCharacterName(o.character), profile);
+            continue;
+        }
+        done[n++] = key;
+        cBECharProfileDB* rec = &cBELibrary_profileLib[profile][o.character];
+        int items = 0, first = -1, shown = 0;
+        while (items < kPcRaceLookItems && d.look[i][items])
+            items++;
+        const int refused = PcHubLookBuild(rec, profile, o.character, d.look[i], &first);
+        const unsigned int shownHash = PcHubLookShown(rec, &shown);
+        HostLog("race", "look: slot %d (%s, profile %d): %d bolts (look %08x), %d refused (first %d); shown %08x of %d",
+                i, PcHubCharacterName(o.character), profile, items, PcHubLookHash(d.look[i], o.character), refused,
+                first, shownHash, shown);
+    }
 }
 
 /**
@@ -891,6 +944,14 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
             n = Add(buf, size, n, "%02x", (unsigned char)o.name[k]);
         n = Add(buf, size, n, "\n");
     }
+    for (int i = 0; i < kPcRaceSlots; i++) {     // round N8: the looks (the bolt ids)
+        if (!d->look[i][0])
+            continue;
+        n = Add(buf, size, n, "look %d", i);
+        for (int k = 0; k < kPcRaceLookItems && d->look[i][k]; k++)
+            n = Add(buf, size, n, " %u", d->look[i][k] - 1u);
+        n = Add(buf, size, n, "\n");
+    }
     return n;
 }
 
@@ -911,6 +972,33 @@ int ParseName(const char* a, char* out, int size)
         n--;
     out[n] = 0;
     return n > 0;
+}
+
+/**
+ * Round N8: a "look" line, "<slot> <id> <id> ..." (the bolt ids, at most kPcRaceLookItems, each below 65535), into
+ * d->look[slot] as id + 1. @return 1 when well-formed
+ */
+int ParseLook(const char* a, PcRaceDesc* d)
+{
+    int i, m = 0;
+    if (sscanf(a, "%d%n", &i, &m) != 1 || i < 0 || i >= kPcRaceSlots)
+        return 0;
+    unsigned short* look = d->look[i];
+    memset(look, 0, sizeof d->look[i]);
+    int n = 0;
+    for (const char* p = a + m;;) {
+        while (*p == ' ' || *p == '\t')
+            p++;
+        if (!*p || *p == '\n' || *p == '\r')
+            break;
+        unsigned int id;
+        int used = 0;
+        if (n == kPcRaceLookItems || sscanf(p, "%u%n", &id, &used) != 1 || used <= 0 || id >= 65535u)
+            return 0;
+        look[n++] = (unsigned short)(id + 1);
+        p += used;
+    }
+    return 1;
 }
 
 } // namespace
@@ -972,6 +1060,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
             ok = sscanf(a, "%d %n", &i, &m) == 1 && m > 0 && i >= 0 && i < kPcRaceSlots;
             if (ok)
                 ok = ParseName(a + m, slotNames[i], (int)sizeof slotNames[i]);
+        } else if (!strcmp(key, "look")) {
+            ok = ParseLook(a, d);           // round N8
         } else {
             snprintf(err, errSize, "line %d: unknown key \"%s\"", line, key);
             return 0;
@@ -1485,6 +1575,7 @@ void Submit()
         sProfilesPinned = 1;
     }
     memcpy(cBELibrary_profileLib, Table(&sBootProfiles), kProfileBytes);
+    ApplyLooks(d);                          // round N8: the lobby's looks on the riders' records
     cBERules_mRules = sBootRules;           // round H3: My Rules as the boot's (every machine alike)
     SetPadHold(d.intro);
     PcPreRaceBegin(d.intro && s.local >= 0);                    // round N3G: the intro's presentation online

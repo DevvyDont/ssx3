@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "framepace.h"
 #include "gfxdraw.h"
 
 static float sDisplayAspect = 4.0f / 3.0f;
@@ -117,6 +118,25 @@ void GfxUiFadeEnd()
     sFadeAlpha = 1.0f;
 }
 
+static const void* sMarkKey;        ///< round N8: the world mark under way (0: none)
+static sGfxWorldMark sMark;         ///< and its state
+
+void GfxWorldMarkBegin(const void* key, const float anchor[3], const float toLayout[4][4])
+{
+    sMarkKey = GfxPaceKeep() ? key : 0;
+    if (!sMarkKey)
+        return;
+    memcpy(sMark.mAnchor, anchor, sizeof sMark.mAnchor);
+    sMark.mLayoutW = 640.0f;
+    sMark.mLayoutH = 480.0f;
+    memcpy(sMark.mToLayout, toLayout, sizeof sMark.mToLayout);
+}
+
+void GfxWorldMarkEnd()
+{
+    sMarkKey = 0;
+}
+
 sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int numVertices,
                            const unsigned int* sortState, int sortView)
 {
@@ -162,6 +182,8 @@ sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int
     d->mFx = -1;
     sGfxVertex* v = list->mVertices + list->mNumVertices;
     list->mNumVertices += numVertices;
+    if (sMarkKey)                   // round N8: a world mark's draw (its own entry: the pacer pairs them by key)
+        GfxDrawListAddFx(list, kGfxFxWorldMark, sMarkKey, &sMark, (int)sizeof sMark, 0);
     return v;
 }
 

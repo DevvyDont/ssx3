@@ -479,6 +479,22 @@ int PcHubLookOf(int character, unsigned short* items);
 /** Fills every rank of @p r with its character's career look (PcHubLookOf): what the service is sent. */
 void PcHubLooksFill(PcHubRiders* r);
 /**
+ * Round N8: builds look @p items (PcHubLook::items) on character record @p record (a cBECharProfileDB with its bolt
+ * map) of @p profile and @p character, as the lobby builds a member's: the character's starting bolts
+ * (cBECharProfileDB::buildBoltList), then each item shown by the equip screen's rule and only with every texture file
+ * on the disc (an item refused, or another character's, is skipped). The scene's look profiles and an online race's
+ * riders (pc/net/race.cpp, the descriptor's looks) take it. @p firstRefused: the first refused bolt id, or -1.
+ * @return the items refused
+ */
+int PcHubLookBuild(void* record, int profile, int character, const unsigned short* items, int* firstRefused);
+/** Round N8: the hash the scene logs a look by ("look H": FNV-1a of @p items, PcHubLook::items, and @p character). */
+unsigned int PcHubLookHash(const unsigned short* items, int character);
+/**
+ * Round N8: the bolts character record @p record shows (flag 0x10), as an FNV-1a of their ids in the record's order,
+ * and how many (@p count, may be 0): the lobby's and the race's log lines compare them.
+ */
+unsigned int PcHubLookShown(const void* record, int* count);
+/**
  * Tests (SSX3_HUB_TEST outfit:SEED, rawoutfit:SEED): random gear on the Riders list's characters in profile 0, each
  * item by the equip rule (cBEBoltInterface::trySetBoltVisible); with @p whole, a change whose texture file the disc
  * does not have is undone (HUB.md 17.5). rawoutfit keeps those: a broken look for the receivers' checks.

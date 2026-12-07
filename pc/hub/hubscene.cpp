@@ -238,20 +238,10 @@ void BuildLook(int fe, int character, const unsigned short* items)
     }
     memcpy(l.rec, src, sizeof(cBECharProfileDB));
     l.rec->mpBoltsMap = l.map;
-    l.rec->buildBoltList(character);        // the character's items, the starting bolts shown
     l.character = character;                // the look profile answers with this record from here (file names)
     l.used = true;
-    int profile = kPcHubLookProfile + fe, refused = 0, first = -1;
-    for (int k = 0; items && k < kPcHubLookItems && items[k]; k++) {
-        int id = items[k] - 1;
-        int at = id >= 0 && id < kBolt_Num ? l.map[id] : -1;
-        if (at < 0 || l.rec->mBolts[at].flags & 0x10)
-            continue;
-        if (!ShowBolt(profile, character, l.rec, id)) {
-            refused++;
-            first = first < 0 ? id : first;
-        }
-    }
+    int first = -1;
+    int refused = PcHubLookBuild(l.rec, kPcHubLookProfile + fe, character, items, &first);
     if (refused)
         HostLog("hub", "scene: FE rider %d (%s): %d of the look's bolts refused (the equip rule, or a texture file not "
                 "on the disc; the first: bolt %d)", fe, PcHubCharacterName(character), refused, first);
@@ -332,8 +322,12 @@ void Arm(int fe, int character, const unsigned short* items, unsigned int hash)
     s.shownLogged = false;
     s.armedMs = PcHubNowMs();
     s.armedFrame = GrMan ? GrMan->getCurrentFrameCount() : 0;
-    HostLog("hub", "scene: FE rider %d %s %s (profile %d, look %08x; %d index nodes free)", fe,
-            sameRider ? "changes the look of" : "arms", PcHubCharacterName(character), profile, hash, FreeIndexNodes());
+    int shown = 0;              // round N8: the bolts shown (the race's own log line compares)
+    unsigned int shownHash = PcHubLookShown(cBEBoltInterface_getCharProfile(cBEBoltInterface_getThis(), profile,
+                                                                            character), &shown);
+    HostLog("hub", "scene: FE rider %d %s %s (profile %d, look %08x, shown %08x of %d; %d index nodes free)", fe,
+            sameRider ? "changes the look of" : "arms", PcHubCharacterName(character), profile, hash, shownHash,
+            shown, FreeIndexNodes());
 }
 
 /** The canvas's pixels per (world unit / depth) for the FE camera (vertical: the host's menus are Hor+). */
@@ -555,6 +549,48 @@ extern "C" void PcHook_look_profile(int profileIndex, int characterId, void** re
     LookRecord& l = gLook[fe];
     // a look profile always answers in bounds: another character than its look's gets profile 0's record
     *record = l.rec && l.character == characterId ? (void*)l.rec : (void*)Profile0(characterId);
+}
+
+int PcHubLookBuild(void* record, int profile, int character, const unsigned short* items, int* firstRefused)
+{
+    cBECharProfileDB* rec = (cBECharProfileDB*)record;
+    int refused = 0, first = -1;
+    if (rec && rec->mpBoltsMap && kBolt_Num > 0) {
+        rec->buildBoltList(character);      // the character's items, the starting bolts shown
+        for (int k = 0; items && k < kPcHubLookItems && items[k]; k++) {
+            int id = items[k] - 1;
+            int at = id >= 0 && id < kBolt_Num ? rec->mpBoltsMap[id] : -1;
+            if (at < 0 || rec->mBolts[at].flags & 0x10)
+                continue;
+            if (!ShowBolt(profile, character, rec, id)) {
+                refused++;
+                first = first < 0 ? id : first;
+            }
+        }
+    }
+    if (firstRefused)
+        *firstRefused = first;
+    return refused;
+}
+
+unsigned int PcHubLookHash(const unsigned short* items, int character)
+{
+    return Hash(items, character);
+}
+
+unsigned int PcHubLookShown(const void* record, int* count)
+{
+    const cBECharProfileDB* rec = (const cBECharProfileDB*)record;
+    unsigned int h = 2166136261u;
+    int n = 0;
+    for (int i = 0; rec && i < rec->mNumBolts && i < 525; i++)
+        if ((rec->mBolts[i].flags & 0x10) && rec->mBolts[i].id >= 0) {
+            h = (h ^ (unsigned int)(rec->mBolts[i].id + 1)) * 16777619u;
+            n++;
+        }
+    if (count)
+        *count = n;
+    return h;
 }
 
 int PcHubLookOf(int character, unsigned short* items)
