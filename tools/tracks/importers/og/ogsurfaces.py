@@ -8,9 +8,14 @@ Tricky's do (12 yellow metal on Pipe Dream only, 13 dark metal on Megaplex only,
 Status: `verified` = read in SLUS_200.95; `provisional` = texture evidence and Tricky's row, for review; `unseen` = no
 patch on the disc uses the value. Surface 0 is Tricky's "Reset", but OG's reset was not found in the executable yet,
 so it imports as plain snow with no reset (listed in `unsupported`; OG.md section 7).
+
+The same values name an instance's ride surface (its u16 +0xFE, ogobjects.NO_SURFACE = none; OG.md 23.1). The rider's
+sound reads its surface through a switch (0x1f8ac0, table 0x2bc9c0) into OG's sound groups (PACK, POWDER, LOOSE, ICE,
+METAL, WOOD, RAIL, ROCK, GLASS: 0x1f9d8c): 12 plays WOOD, 13 METAL, 14 GLASS, which settles those three rows (OG.md
+23.2). The other rows' groups are coarser than SSX 3's surfaces (0 and 3 POWDER, 1, 4, 7 and 8 PACK, 9-11 ROCK).
 """
 SNOW_PACKED, SNOW_LOOSE, SNOW_POWDER, SNOW_DEEP_POWDER, ICE, WATER = 0, 1, 2, 3, 4, 5
-ROCK, METAL, SAND, IMPASSABLE = 7, 10, 12, 13
+ROCK, WOOD, METAL, GLASS, SAND, IMPASSABLE = 7, 9, 10, 11, 12, 13
 # OG value: (IR surface, collidable, status, note)
 TABLE = {
     0: (SNOW_PACKED, True, "provisional", "grey-white snow, 9 tracks (3,496); Tricky's 'Reset' (OG reset unread)"),
@@ -25,9 +30,10 @@ TABLE = {
     9: (ROCK, True, "provisional", "dark grey, Untracked and Elysium (59): Tricky's 'Rock'"),
     10: (IMPASSABLE, True, "provisional", "brown, 6 tracks (4,803): Tricky's 'Wall'"),
     11: (ROCK, True, "provisional", "brown, Elysium, Merquery, Mesa (919); Tricky's 11 is grey snow on Mesa"),
-    12: (METAL, True, "provisional", "yellow, Pipe Dream only (22)"),
-    13: (METAL, True, "provisional", "dark blue-grey, Megaplex only (213)"),
-    14: (SNOW_PACKED, True, "unseen", "no patch on the disc uses 14"),
+    12: (WOOD, True, "verified", "OG's WOOD sound (0x1f8ac0), the rails' wood: Pipe Dream's yellow patches (22), "
+                                 "kickers, Mesa's bridge"),
+    13: (METAL, True, "verified", "OG's METAL sound (0x1f8ac0): Megaplex's patches (213), pipes, screens"),
+    14: (GLASS, True, "verified", "OG's GLASS sound (0x1f8ac0); no patch: Merquery's glass ramps and windows"),
     15: (SNOW_PACKED, True, "unseen", "no patch on the disc uses 15"),
     16: (SAND, True, "provisional", "sand / dirt, Aloha only (10)"),
     17: (SNOW_PACKED, False, "verified", "no collision: the patch walk skips 17 (SLUS_200.95 0x21e3d8)"),

@@ -42,7 +42,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 14           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 15           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -70,6 +70,9 @@ IMPORTER_VERSION = 14           # 1: the first slice (round T7A): terrain, light
                                 # 14: the camera's draw distance (round T7N): the course record's far plane, never
                                 # under the race's 300 m, and the world pass's patch pool (DRAW_DISTANCE,
                                 # PATCH_POOL; IR 1.41 sky.json; OG.md 20.9)
+                                # 15: ride surfaces from OG's tag (round T7R; OG.md 23): an
+                                # instance's +0xFE, not an up-facing guess; surfaces 12 / 13 / 14 = wood / metal /
+                                # glass (the sound switch)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)

@@ -21,6 +21,7 @@ import struct
 from collections import Counter
 
 import oganim
+import ogsurfaces
 import ssh
 import wdf
 import wdr
@@ -34,6 +35,13 @@ MODE_FREESTYLE = 4      # an instance's `modes` bit 2: freestyle (Slopestyle) on
 SERIAL_ELF = 'SLUS_200.95'
 MESHANIM_PIECES = 24    # SSX 3's cMeshAnimNode: Qrot / Axis / Angle[24], the constructor's local matrices[24]
 M_NONE, M_MESH, M_BOX, M_BODY = 0, 1, 2, 3
+# An instance's u16 +0xFE, its ride surface (OG.md 23.1): an OG surface value (the patches' enum, ogsurfaces) makes the
+# instance ground, walked with the patches by the ground query 0x21e000 (0x21e5e0) and its contacts carrying the
+# value as a patch's (0x21f590 / 0x21e578: contact +52); NO_SURFACE makes it a solid object, walked only by the solid
+# query 0x21e828 (0x21eba0) and answered by the solid response 0x10fe48 (0x10f79c). SSX 3 splits a record's parts
+# the same way: typed parts are the ground (cOverlapList::terrainIntersect, mode 2), untyped ones the objects
+# (cRider::objectIntersect, mode 1).
+NO_SURFACE = 0xFFFF
 MAT_ALPHA, MAT_CUTOUT, MAT_TRANSLUCENT = 0x1, 0x10, 0x20      # .wdx material flags (OG.md 13.5)
 RAIL_SURFACE = {13: 10, 12: 9, 1: 0}      # OG's rail surface words (13 metal, 12 wood, 1 snow: not grindable)
 SEGMENT = struct.Struct('<16f4f6H6fffi')   # rows r0..r3, inverse cubic (cm), links, box, length, start, -1
@@ -59,6 +67,17 @@ def encode_instance(i):
     return INSTANCE.pack(*i['matrix'], *i['light_dirs'], *i['light_colours'], i['cell'], i['index'], i['next'],
                          i['prev'], i['model'], *i['min'], *i['max'], i['live'], i['flags'], i['bounce'],
                          i['method'], i['cmodel'], i['body'], i['w_f6'], i['grip'], i['slots'], i['w_fe'], *i['tail'])
+
+
+def collision_part(ins, through, sid):
+    """The IR part of a solid instance's record (round T7R, OG.md 23.1): with OG's ride surface (+0xFE) it is ground,
+    every part riding with that surface (ogsurfaces) and none a wall (0x10f79c leaves it to the ground query);
+    without (NO_SURFACE) it is a solid object, riding nowhere, a wall where it bounces unless a rider passes through
+    it (@p through: ogbehaviours.passes). @p sid names the instance in an error."""
+    ground = ins['w_fe'] != NO_SURFACE
+    return {'surface': ogsurfaces.lookup(ins['w_fe'], sid + ':ride_surface')[0] if ground else -1,
+            'bounce': wo._h(ins['bounce']), 'grip': wo._h(ins['grip']),
+            'wall': ins['bounce'] > 0 and not through and not ground}
 
 
 def instances(data, w):
@@ -273,9 +292,9 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                                     % (split, MODEL_VERTS)})
 
     # collision models: the .wfx meshes (index = the .wfx's), each split to <= 256 vertices; then the sphere bodies
-    cmodels, cverts, cfaces, up_of, kept_winding = [], [], [], [], 0
+    cmodels, cverts, cfaces, kept_winding = [], [], [], 0
     for k, cm in enumerate(fx['cmodels']):
-        meshes, ups = [], []
+        meshes = []
         for part in cm:
             pos = [v[:3] for v in part['verts']]
             faces = [wo.oriented_face(f, pos, n) for f, n in zip(part['faces'], part['normals'])]
@@ -284,9 +303,7 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                 meshes.append({'first': len(cverts), 'count': len(pv), 'faces': len(cfaces), 'nfaces': len(pf)})
                 cverts += [tuple(v) for v in pv]
                 cfaces += [tuple(f) for f in pf]
-                ups.append(wo.up_fraction(pf, pv))
         cmodels.append({'kind': 'mesh', 'meshes': meshes})
-        up_of.append(ups)
         prov['collision'].append({'id': 'og:%s.WFX:collision:%d' % (up, k), 'src': {'parts': len(cm)}})
     body_base = len(cmodels)
     for k, trees in enumerate(fx['bodies']):
@@ -302,12 +319,12 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
     # (0x21ef98: the model's mesh pointers), that record's box (0x21f3f4: min +0, max +0xC, model space), so a gantry's
     # posts and bar collide and the road under it is open. Each model's boxes become one closed collision mesh, a part
     # per mesh record, appended after the sphere bodies.
-    box_of, box_ups = {}, {}
+    box_of = {}
 
     def box_model(mi):
         if mi in box_of:
             return box_of[mi]
-        meshes, ups = [], []
+        meshes = []
         for r in models[mi]['meshes']:
             lo, hi = r['box'][0:3], r['box'][3:6]
             pv = [(hi[0] if i & 1 else lo[0], hi[1] if i & 2 else lo[1], hi[2] if i & 4 else lo[2]) for i in range(8)]
@@ -328,11 +345,9 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
             meshes.append({'first': len(cverts), 'count': len(pv), 'faces': len(cfaces), 'nfaces': len(pf)})
             cverts.extend(tuple(x) for x in pv)
             cfaces.extend(tuple(f) for f in pf)
-            ups.append(wo.up_fraction(pf, pv))
         box_of[mi] = len(cmodels) if meshes else -1
         if meshes:
             cmodels.append({'kind': 'mesh', 'meshes': meshes})
-            box_ups[mi] = ups
             prov['collision'].append({'id': 'og:%s.WDR:model:%d:boxes' % (up, mi), 'src': {'parts': len(meshes)}})
         return box_of[mi]
 
@@ -340,7 +355,7 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
     names = track.names()
     records, rec_of = [], {}
     colors = bytearray()
-    dropped, triggers, chains, empty_body, unlit = Counter(), Counter(), 0, 0, 0
+    dropped, triggers, chains, empty_body, unlit, ride = Counter(), Counter(), 0, 0, 0, Counter()
 
     def kind(cell, k):
         return (names.get((cell, k)) or 'instance').rstrip('0123456789').rstrip('_') or 'instance'
@@ -359,22 +374,21 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
             if ins['method'] == M_BODY and not 0 <= ins['body'] < len(fx['bodies']):
                 raise ObjectsError('%s: sphere body %d of %d' % (sid, ins['body'], len(fx['bodies'])))
             through, report = (cell, k) in passes, (cell, k) in reports
+            part = collision_part(ins, through, sid)
             key = (ins['method'], {M_MESH: ins['cmodel'], M_BOX: ins['model']}.get(ins['method'], ins['body']),
                    _f32(ins['bounce']),
-                   _f32(ins['grip'])) + ((through, report) if through or report else ())
+                   _f32(ins['grip'])) + ((through, report) if through or report else ()) + \
+                ((part['surface'],) if part['surface'] >= 0 else ())
             if key not in rec_of:
-                part = {'surface': -1, 'bounce': wo._h(ins['bounce']), 'grip': wo._h(ins['grip']),
-                        'wall': ins['bounce'] > 0 and not through}
+                ride['ground' if part['surface'] >= 0 else 'solid'] += 1
                 if ins['method'] == M_MESH:
                     ms = cmodels[ins['cmodel']]['meshes']
                     if not ms:
                         empty_body += 1
                         key = None
                     else:
-                        parts = [dict(part, surface=wo.RIDE_PENDING if u >= wo.RIDE_SHARE else -1)
-                                 for u in up_of[ins['cmodel']]]
                         rec_of[key] = len(records)
-                        records.append({'method': 'mesh', 'model': ins['cmodel'], 'parts': parts})
+                        records.append({'method': 'mesh', 'model': ins['cmodel'], 'parts': [dict(part) for _ in ms]})
                 elif ins['method'] == M_BODY:
                     n = len(cmodels[body_base + ins['body']]['trees'])
                     rec_of[key] = len(records)
@@ -382,9 +396,8 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                                     'parts': [dict(part) for _ in range(max(1, n))]})
                 elif box_model(ins['model']) >= 0:
                     rec_of[key] = len(records)
-                    records.append({'method': 'mesh', 'model': box_of[ins['model']], 'parts': [
-                        dict(part, surface=wo.RIDE_PENDING if u >= wo.RIDE_SHARE else -1)
-                        for u in box_ups[ins['model']]]})
+                    records.append({'method': 'mesh', 'model': box_of[ins['model']],
+                                    'parts': [dict(part) for _ in cmodels[box_of[ins['model']]]['meshes']]})
                 else:
                     key = None
                 if key and report:
@@ -426,7 +439,7 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
 
     # rails: every spline, its segments through the links
     segs = segments(data, w)
-    rails, rail_pts, null_inv = [], [], 0
+    rails, null_inv = [], 0
     for k, sp in enumerate(splines(w)):
         sid = 'og:%s.WDX:spline:%d' % (up, k)
         grind = tuple(sp['words']) == (1, 1)
@@ -438,16 +451,11 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
             coef = [x for r in sg['rows'] for x in r[:3]]
             inv = _inv_ok(sg['inv'], sg['length'])
             null_inv += inv is None
-            if grind:
-                rail_pts += [([((coef[j] * u + coef[3 + j]) * u + coef[6 + j]) * u + coef[9 + j] for j in range(3)],
-                              surf) for u in (i / 10 for i in range(11))]
             out_segs.append({'coef': [wo._h(x) for x in coef], 'length': wo._h(sg['length']),
                              'inv': None if inv is None else [wo._h(x) for x in inv]})
         rails.append({'grind': grind, 'handplant': grind and surf in wo.HANDPLANT_SURFACES, 'surface': surf,
                       'active': True, 'modes': irmod.MODES_ALL, 'segments': out_segs})
         prov['rails'].append({'id': sid, 'src': {'words': list(sp['words']), 'surface': sp['surface']}})
-    ride = Counter()
-    wo.ride_surfaces(records, cmodels, cverts, out.instances, rail_pts, ride)
     out.collision = {'models': cmodels, 'records': records}
     out.cvertices, out.cfaces, out.rails = cverts, cfaces, rails
     out.sky['geometry'] = 'instances'
@@ -482,5 +490,5 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
     return {'models': len(out.models), 'vertices': len(verts), 'instances': len(out.instances),
             'cmodels': len(cmodels), 'records': len(records), 'rails': len(rails), 'null_inv': null_inv,
             'kept_winding_faces': kept_winding, 'anim_meshes': anim_meshes, 'triggers': sum(triggers.values()),
-            'dropped': sum(dropped.values()), 'ride_surfaces': dict(ride), 'empty_mesh_records': empty_body,
+            'dropped': sum(dropped.values()), 'records_by_ride': dict(ride), 'empty_mesh_records': empty_body,
             'showoff_only': len(tail), 'passed_through': len(passes), 'collide_reports': len(reports)}

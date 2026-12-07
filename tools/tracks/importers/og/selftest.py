@@ -64,6 +64,7 @@ def main():
     check(wdf.roundtrip(data, w), '.wdf: the chunk re-encodes byte-identical (size rounded up by 8)', fails)
     # the Showoff tail (OG.md 21.1): sub-cell 0 lists its 1 entry in Showoff only, then in every mode
     import ogobjects
+    import ogsurfaces
     sub = wdf.chunks(data, w)[0][1]['sub']
     tail = bytearray(data)
     struct.pack_into('<2h', tail, sub + 2, 0, 1)
@@ -71,6 +72,12 @@ def main():
     struct.pack_into('<2h', every, sub + 2, 1, 1)
     check(ogobjects.showoff_tail(bytes(tail), w) == {(0, 0)} and not ogobjects.showoff_tail(bytes(every), w),
           '.wdf: an entry past the every-mode count is Showoff only', fails)
+    # an instance's ride surface (OG.md 23.1): +0xFE = an OG surface value makes it ground (no wall); 0xFFFF a solid
+    ins = {'w_fe': 14, 'bounce': 1e30, 'grip': 0.5}
+    g, sol = ogobjects.collision_part(ins, False, 'g'), ogobjects.collision_part(dict(ins, w_fe=0xFFFF), False, 's')
+    check(g['surface'] == ogsurfaces.GLASS and not g['wall'] and sol['surface'] == -1 and sol['wall'] and
+          not ogobjects.collision_part(dict(ins, w_fe=0xFFFF), True, 't')['wall'],
+          'objects: +0xFE 14 rides as glass, no wall; 0xFFFF is a wall unless passed through', fails)
     # .aip: one race line, one AI path, 8 lanes on AI path 0
     path = struct.pack('<III', 0, 1, 1) + struct.pack('<9f', *([0.0] * 9)) + struct.pack('<4f', 1.0, 0.0, 0.0, 100.0)
     path += struct.pack('<iiff', 9, 0, 50.0, 60.0)
