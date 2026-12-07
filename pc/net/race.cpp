@@ -1207,6 +1207,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
                  d->riders);
         return 0;
     }
+    if (!PcNetCourseCheck(d, err, errSize))     // round HL2: an online event only on its own courses
+        return 0;
     if (!PcNetFormatCheck(d, err, errSize))     // round OM1a: the format's rules (Showoff: a 1v1 trick event)
         return 0;
     if (!PcNetMatchCheck(d, err, errSize))      // round OL1a: the match's rules

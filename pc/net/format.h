@@ -49,6 +49,19 @@ const char* PcNetFormatName(int format);
  */
 int PcNetFormatCheck(const struct PcRaceDesc* d, char* err, int errSize);
 
+/**
+ * Round HL2 (notes/online/HUB.md section 31): an online descriptor's event runs only on its own courses. For path 2
+ * (Multi Play, every online race) and a free ride (`freeride 1`): `mode` and `event` must be one event's (the game's
+ * cBENewRaceInterface::getDefaultGameMode: Race 0 / 0, Slopestyle 1 / 1, Super Pipe 3 / 2, Big Air 2 / 3, Free Ride
+ * 4 / 12), and `location` that event's course (getLocationDefaultGameEvent: 0-4 races, 5-7 Slopestyle, 8-10 Big
+ * Air, 11-13 Super Pipe, 14-21 Free Ride), or 22 (an imported track), or 0 under SSX3_DEV_TRACK (the dev selector's
+ * imported course). Other paths (the career's, Single Event's: the game's own front end sets them) are not checked.
+ * Both the race server and every client run it (PcRaceParse): a server refuses such a race, a client never loads one.
+ * @param err     receives the reason when refused (may be null)
+ * @return 1 when the descriptor may run, 0 when refused
+ */
+int PcNetCourseCheck(const struct PcRaceDesc* d, char* err, int errSize);
+
 /** A descriptor race is about to load (PcRaceLoad): takes its format and clears the format's state. */
 void PcNetFormatLoad(const struct PcRaceDesc* d);
 

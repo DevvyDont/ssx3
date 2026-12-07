@@ -1194,11 +1194,14 @@ struct HttpBackend : public PcHubBackend {
     void settings(const PcHubLobbySettings& s, char* out, int size)
     {
         const PcHubRules& r = s.rules;      // round OL1b: the rules (the service fits them to the event too)
+        // round HL2: `event`, the event the host picked; the service refuses it on a course of another event
         snprintf(out, size, "{\"track\":{\"pack\":%d,\"location\":%d,\"engine\":\"%s\",\"title\":\"%s\",\"mode\":%d},"
-                 "\"empty_slots\":%d,\"visibility\":%d,\"region\":%d,\"rules\":{\"format\":\"%s\",\"heats\":%d,"
+                 "\"event\":\"%s\",\"empty_slots\":%d,\"visibility\":%d,\"region\":%d,"
+                 "\"rules\":{\"format\":\"%s\",\"heats\":%d,"
                  "\"heat_score\":\"%s\",\"race_score\":\"%s\",\"contact\":%d,\"start\":%d,\"session\":%d,"
                  "\"finish\":%d}}",
-                 s.track.pack, s.track.location, s.track.engine, s.track.title, s.track.mode, s.emptySlots,
+                 s.track.pack, s.track.location, s.track.engine, s.track.title, s.track.mode,
+                 PcHubEventKey(PcHubTrackEvent(s.track)), s.emptySlots,
                  s.visibility, s.region, r.format == kPcHubFormatShowoff ? "showoff" : r.format ? "jam" : "",
                  r.heats, r.heatScore == kPcHubHeatTotal ? "total" : "best",
                  r.raceScore == kPcHubRaceTime ? "time" : "points", r.contact, r.start, r.session, r.finish);

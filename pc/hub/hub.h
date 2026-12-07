@@ -609,6 +609,11 @@ const char* PcHubErrorText(int error);
 int PcHubTrackEvent(const PcHubTrack& t);
 /** The event's name for the player: "Race", "Slopestyle", "Big Air", "Super Pipe", "Free Ride". */
 const char* PcHubEventName(int event);
+/**
+ * Round HL2: the service's key of PcHubEventKind @p event ("race", "slopestyle", "bigair", "superpipe", "freeride"):
+ * the lobby settings' `event`, which the service checks against the course (HUB.md section 31).
+ */
+const char* PcHubEventKey(int event);
 /** 1 for a trick event (Slopestyle, Big Air, Super Pipe: they have a format). */
 int PcHubEventTrick(int event);
 /** The format's name for the player ("Jam", "Showoff"; "" for none). */

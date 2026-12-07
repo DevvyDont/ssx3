@@ -63,6 +63,7 @@ struct Client : public PcHubSink {
     PcHubMe me_;
     PcHubQueue queue_;
     PcHubLobby lobby_;
+    char lobbyNext_[192];           ///< round HL2: the next match as last logged ("" outside a lobby)
     PcHubMatch match_;
     PcHubRace race_;
     PcHubLastRace last_;
@@ -192,6 +193,14 @@ struct Client : public PcHubSink {
     }
     virtual void lobby(const PcHubLobby& l)
     {
+        // round HL2: every member logs the next match as the lobby changes it (the host's track and rules, live)
+        char now[192];
+        int event = PcHubTrackEvent(l.settings.track), n;
+        n = snprintf(now, sizeof now, "%s, %s; rules: ", l.settings.track.title, PcHubEventName(event));
+        PcHubRulesLines(l.settings.rules, event, now + n, (int)sizeof now - n);
+        if (l.state != kPcHubLobbyNone && (strcmp(now, lobbyNext_) != 0 || strcmp(l.code, lobby_.code) != 0))
+            HostLog("hub", "lobby %s: the next match: %s", l.code, now);
+        snprintf(lobbyNext_, sizeof lobbyNext_, "%s", l.state != kPcHubLobbyNone ? now : "");
         lobby_ = l;
         add(kPcHubLobbyChanged, 0, 0, 0, l.code);
     }
@@ -283,7 +292,8 @@ int Simple(int kind)
  * on), end (the host's End match, once the lobby's race is under way: the lobby's button's call; the step also runs
  * while this client races), open:rules / open:tracks (the lobby opens that sheet: frame dumps), quickmode:E.F (Quick
  * Match's event and format: PcHubEventKind, PcHubFormat). Round UX2: open:code (the hub's Play tab opens Join lobby's
- * keyboard: frame dumps).
+ * keyboard: frame dumps). Round HL2: open:lobby / open:last (a private lobby after a match: its lobby view or the last
+ * match's, as Select switches them).
  */
 struct TestDriver {
     char steps[384];

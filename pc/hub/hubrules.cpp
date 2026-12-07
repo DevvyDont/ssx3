@@ -84,6 +84,12 @@ const char* PcHubEventName(int event)
     return event >= 0 && event < kPcHubEventCount ? kNames[event] : "Race";
 }
 
+const char* PcHubEventKey(int event)
+{
+    static const char* const kKeys[kPcHubEventCount] = {"race", "slopestyle", "bigair", "superpipe", "freeride"};
+    return event >= 0 && event < kPcHubEventCount ? kKeys[event] : "race";
+}
+
 int PcHubEventTrick(int event)
 {
     return Trick(event) ? 1 : 0;

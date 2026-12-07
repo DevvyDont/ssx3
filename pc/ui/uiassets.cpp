@@ -126,9 +126,12 @@ int LoadShape(const char* path, const char* tag, const char* name, int ax, int a
     return ok;
 }
 
-/** gfx/prompts' button page elements (its kSlotRect, whole pictures): triangle, square, cross, circle, R1, L1. */
-const float kPageRect[6][4] = {{12, 123, 33, 143}, {34, 123, 55, 143}, {56, 123, 77, 143}, {78, 123, 98, 143},
-                               {121, 157, 149, 173}, {151, 157, 179, 173}};
+/**
+ * gfx/prompts' button page elements (its kSlotRect, whole pictures): triangle, square, cross, circle, R1, L1, and
+ * (round HL2) Select.
+ */
+const float kPageRect[7][4] = {{12, 123, 33, 143}, {34, 123, 55, 143}, {56, 123, 77, 143}, {78, 123, 98, 143},
+                               {121, 157, 149, 173}, {151, 157, 179, 173}, {103, 128, 122, 139}};
 
 } // namespace
 
@@ -193,7 +196,7 @@ int PcUiAssetsLoad(void)
 
 int PcUiPageGlyph(int action, float uv[4], float* w, float* h)
 {
-    static const signed char kElement[kPcUiActions] = {2, 0, 1, 3, 5, 4, -1, -1, -1, -1};
+    static const signed char kElement[kPcUiActions] = {2, 0, 1, 3, 5, 4, -1, -1, -1, -1, 6};
     if (gState <= 0 || action < 0 || action >= kPcUiActions || kElement[action] < 0)
         return 0;
     const float* r = kPageRect[(int)kElement[action]];

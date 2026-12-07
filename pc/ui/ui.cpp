@@ -198,17 +198,17 @@ sGfxUiQuad* PcUiQuadLast(void)
 
 namespace {
 
-/** The pad value (plat/input.h's 24) of @p action: Cross, Triangle, Square, Circle, L1, R1. */
+/** The pad value (plat/input.h's 24) of @p action: Cross, Triangle, Square, Circle, L1, R1; Select (round HL2). */
 int PadValue(int action)
 {
-    static const signed char kValue[kPcUiActions] = {10, 8, 11, 9, 12, 13, -1, -1, -1, -1};
+    static const signed char kValue[kPcUiActions] = {10, 8, 11, 9, 12, 13, -1, -1, -1, -1, 0};
     return action >= 0 && action < kPcUiActions ? kValue[action] : -1;
 }
 
 /** The pad atlas cell of @p action on @p device (gfx/prompts' rule: the bound input, faces by their label). */
 int PadCell(int action, int device)
 {
-    static const signed char kOwn[kPcUiActions] = {0, 3, 2, 1, 9, 10, -1, -1, -1, -1};
+    static const signed char kOwn[kPcUiActions] = {0, 3, 2, 1, 9, 10, -1, -1, -1, -1, 4};
     int value = PadValue(action), src = value >= 0 ? PlatInputPadSource(value) : -1;
     if (src >= kPlatPadSouth && src <= kPlatPadNorth) {
         int label = PlatInputFaceLabel(device, src);

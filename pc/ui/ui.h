@@ -46,6 +46,7 @@ enum PcUiAction {
     kPcUiDown,
     kPcUiLeft,
     kPcUiRight,
+    kPcUiView,                  ///< round HL2: the pad's Select (View / Share / -), the keys' Tab: a page's other view
     kPcUiActions
 };
 

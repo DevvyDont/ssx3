@@ -182,7 +182,8 @@ int SceneRiders(const PcHubMember* m, int count, PcHubSceneRider* out, char (*su
 /** A pc/ui screen of the online menus: the state's plumbing hubplay.cpp's hub has, for the screens below. */
 struct cPCHubUiScreen : public cFEState {
     cPCHubUiScreen(cUIEngine* engine, const char* logName)
-        : cFEState(engine), mLog(logName), mLeaving(false), mFrames(0), mLeaveFrame(0), mOpenMs(0)
+        : cFEState(engine), mLog(logName), mLeaving(false), mSelectHeld(false), mFrames(0), mLeaveFrame(0),
+          mOpenMs(0)
     {
         mHashName = kPageId;
     }
@@ -245,6 +246,10 @@ struct cPCHubUiScreen : public cFEState {
             PcUiPushAction(kPcUiLeft);
         if (input->isRight())
             PcUiPushAction(kPcUiRight);
+        bool select = input->isSelect();    // round HL2: Select (Tab) switches the lobby's view; once a press
+        if (select && !mSelectHeld)
+            PcUiPushAction(kPcUiView);
+        mSelectHeld = select;
         return true;
     }
 
@@ -300,6 +305,7 @@ struct cPCHubUiScreen : public cFEState {
 
     const char* mLog;
     bool mLeaving;
+    bool mSelectHeld;               ///< round HL2: Select was down at the last input (one View action a press)
     int mFrames, mLeaveFrame;
     unsigned int mOpenMs;
 };
@@ -307,6 +313,13 @@ struct cPCHubUiScreen : public cFEState {
 // ======== Lobby ========
 
 enum { kDlgNone, kDlgLeave, kDlgKick, kDlgGone, kDlgFail, kDlgEnd };
+
+/**
+ * Round HL2: the private lobby's two views after a match: the lobby itself (the race card with its rules, Change track
+ * and Rules) and the last match's results. Select (Tab) or a click on the prompt switches them.
+ */
+enum { kViewLobby = 0, kViewLast = 1 };
+int gViewRace = -1;                 ///< round HL2: the race whose results last opened the Last match view
 
 const float kRosterH = 16.0f + 46.0f + kPcHubSlots * (80.0f + 6.0f) + 10.0f;   ///< the roster panel's height
 const float kRulesW = 660.0f;           ///< the rules sheet's width (round OL1b)
@@ -316,7 +329,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     explicit cPCHubLobbyUi(cUIEngine* engine)
         : cPCHubUiScreen(engine, "the lobby"), mSheet(0), mSheetTab(0), mSheetTrack(0), mSheetEvent(0),
           mDialog(kDlgNone), mKick(0),
-          mReadyReq(0), mStartReq(0), mRejoinReq(0), mRejoinShown(0), mFocusRow(-1)
+          mReadyReq(0), mStartReq(0), mRejoinReq(0), mRejoinShown(0), mFocusRow(-1), mView(kViewLobby)
     {
         mKickName[0] = mGoneBody[0] = mGoneTitle[0] = 0;
         memset(&mRules, 0, sizeof mRules);
@@ -355,12 +368,49 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         return PcHubGetLobby().state == kPcHubLobbyNone && PcHubLastRaceShown() && !PcHubGetLastRace().fromLobby;
     }
 
+    /** Round HL2: a private lobby with a last match to show: the two views (the lobby, the last match). */
+    bool twoViews() const
+    {
+        return !quickAfter() && PcHubGetLobby().state != kPcHubLobbyNone && PcHubLastRaceShown();
+    }
+
+    /** Round HL2: the card shows the last match's results (a Quick Match's always; a lobby's in its Last view). */
+    bool showLast() const
+    {
+        return quickAfter() || (twoViews() && mView == kViewLast);
+    }
+
+    /**
+     * Round HL2: the view @p view (the lobby or the last match), for @p why (logged). A new match's results open the
+     * Last match view; anything a member does in the lobby (Ready, Change track, Rules) goes back to the lobby.
+     */
+    void setView(int view, const char* why)
+    {
+        if (view == mView || !twoViews())
+            return;
+        mView = view;
+        HostLog("hub", "ui: lobby: view: %s (%s)", view == kViewLast ? "the last match" : "the lobby", why);
+    }
+
+    /** Round HL2: a new match's results (race id) open the Last match view, once; a lobby made after one does not. */
+    void followLastRace()
+    {
+        const PcHubLastRace& lr = PcHubGetLastRace();
+        if (!twoViews() || lr.raceId == gViewRace)
+            return;
+        gViewRace = lr.raceId;
+        mView = kViewLobby;
+        if (lr.fromLobby)
+            setView(kViewLast, "the match's results");
+    }
+
     void toggleReady()
     {
         const PcHubMember* you = PcHubLobbyYou();
         if (!you || PcHubGetLobby().state != kPcHubLobbyOpen)
             return;
         mReadyReq = PcHubLobbyReady(!you->ready);
+        setView(kViewLobby, "ready");
         sound(cUISoundInterface::kMenuSelect);
         HostLog("hub", "ui: lobby: %s", you->ready ? "unready" : "ready");
     }
@@ -540,7 +590,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         const PcHubLastRace& lr = PcHubGetLastRace();
         PcUiPanel(r, in);
         float x = r.x + 22.0f, y = r.y + 18.0f, w = r.w - 44.0f;
-        float hw = PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), "Last race", kPcUiBold);
+        float hw = PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), "Last match", kPcUiBold);   // HL2: was "Last race"
         int event = PcHubTrackEvent(lr.track);
         const bool ride = event == kPcHubEventFreeRide;     // round OF2: no objective: who rode, no places
         if (lr.outcome == kPcHubRaceEnded)      // round OL1b: the standings when the host ended it
@@ -604,17 +654,26 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             }
         if (quickAfter())
             return;
+        // round HL2: the next match as the lobby has it (the event and its format too), and the way back to the lobby
         const PcHubLobby& l = PcHubGetLobby();
+        const PcHubTrack& t = l.settings.track;
+        int next = PcHubTrackEvent(t);
         y = r.y + r.h - 22.0f - 54.0f - 40.0f;
-        snprintf(line, sizeof line, "Next, the host's pick: %s", l.settings.track.title);
+        if (PcHubEventTrick(next))
+            snprintf(line, sizeof line, "Next: %s  -  %s  -  %s", t.title, PcHubEventName(next),
+                     PcHubFormatName(l.settings.rules.format));
+        else
+            snprintf(line, sizeof line, "Next: %s  -  %s", t.title, PcHubEventName(next));
         PcUiText(x, y, 21.0f, PcUiAlpha(0xFFCCE0FFu, in), line, 0);
-        bool h = host();
-        PcUiRect b = {x, r.y + r.h - 22.0f - 54.0f, 240.0f, 54.0f};
-        PcUiItemState st = PcHubUiButton("tk", b, "Change", h ? 0 : kPcUiDisabled,
-                                         h ? "Pick the next track, then the mode." : "The host picks the next track.",
+        PcUiRect b = {x, r.y + r.h - 22.0f - 54.0f, 300.0f, 54.0f};
+        PcUiItemState st = PcHubUiButton("lv", b, "Back to the lobby", 0,
+                                         host() ? "The lobby: the next match's track, rules and Start."
+                                                : "The lobby: the next match's track and rules, and Ready.",
                                          false, in);
-        if (st.activated)
-            openSheet();
+        if (st.activated) {
+            setView(kViewLobby, "the button");
+            sound(cUISoundInterface::kMenuSelect);
+        }
     }
 
     /** The roster's rows and the button under it, at @p r (the panel). */
@@ -774,6 +833,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         if (!host() || quickAfter())
             return;
         mSheet = kSheetTracks;
+        setView(kViewLobby, "change track");
         const PcHubTrack& t = PcHubGetLobby().settings.track;
         mSheetTab = t.pack < 0 ? 0 : t.pack + 1;
         mSheetEvent = t.pack < 0 ? PcHubTrackEvent(t) : kPcHubEventRace;   // round OL1b: the event's tracks
@@ -800,12 +860,15 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         return t ? t->title : "";
     }
 
+    /**
+     * Whether track @p i of tab @p tab can be picked. Round HL2: a Track Packs track cannot yet: the race descriptor
+     * has no imported-track key (the service would race SSX 3's location 0, Snow Jam, under its name), so the
+     * service refuses it too (tools/online/hub_stub.py `track_problem`).
+     */
     bool trackRaces(int tab, int i) const
     {
-        if (tab == 0)
-            return true;
-        const PcPackTrack* t = PcPacksTrack(tab - 1, i);
-        return t && (t->modes >> kPcModeRace & 1);
+        (void)i;
+        return tab == 0;
     }
 
     /**
@@ -833,7 +896,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcHubRulesFit(&s.rules, event, s.track.location);
         PcHubLobbySetSettings(s);
         PcHubSetLobbyChoices(s);
-        PcUiToast(s.track.title, kPcUiToneInfo);
+        char toast[96];                 // round HL2: the event with the track ("Much-2-Much  -  Big Air")
+        snprintf(toast, sizeof toast, "%s  -  %s", s.track.title, PcHubEventName(event));
+        PcUiToast(toast, kPcUiToneInfo);
         char lines[160];
         PcHubRulesLines(s.rules, event, lines, sizeof lines);
         HostLog("hub", "ui: lobby: track %s, %s; rules: %s", s.track.title, PcHubEventName(event), lines);
@@ -902,8 +967,13 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                                             e == kPcHubEventFreeRide ? "Free Ride: explore the mountain together."
                                             : e == kPcHubEventRace   ? "Races: first to the bottom."
                                                 : "A trick event: Jam (2-6 riders) or Showoff (1v1).");
-                if (st.focused && e != mSheetEvent)
+                // round HL2: a chip shows its event's tracks when chosen (a click, Cross) or reached by the pad or
+                // the keys, never when the pointer only passes over it on its way to a tile (a pass over Big Air
+                // swapped the tiles under the pointer: the user's "race" on Much-2-Much was Big Air's third tile)
+                if ((st.activated || (st.focused && PcUiFocusMoved())) && e != mSheetEvent) {
                     mSheetEvent = e, mSheetTrack = 0;
+                    sound(cUISoundInterface::kMenuNavHorizontal);
+                }
                 bool on = e == mSheetEvent;
                 PcUiBox(chip, PcUiAlpha(on ? 0x40226AFFu : 0x10FFFFFFu, in),
                         PcUiAlpha(on ? 0x20226AFFu : 0x10FFFFFFu, in), false, -12.0f,
@@ -933,7 +1003,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                                 && !strcmp(cur.engine, PcPacksTrack(mSheetTab - 1, i)->engine));
                 PcUiItemState st = PcUiItem(id, tr, (races ? 0 : kPcUiDisabled) | (here ? kPcUiDefault : 0),
                                             races ? "Everyone has it (track checks come later)."
-                                                  : "This track has no race online yet.");
+                                                  : "Track Packs tracks can't be raced online yet.");
                 PcUiRect shown = {tr.x, tr.y - 6.0f * st.focus, tr.w, tr.h};
                 PcUiPanel(shown, in * (races ? 1.0f : 0.5f));
                 PcUiFocusBox(shown, st.focus * in, st.shine, !races);
@@ -946,9 +1016,11 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                             PcUiAlpha(0xFFFEFBF4u, in), 3.0f);
                 PcUiText(shown.x + 14.0f, shown.y + tile - 4.0f, 24.0f, PcUiAlpha(kPcUiWhite, in),
                          trackTitle(mSheetTab, i), kPcUiBold);
+                char cap[48];           // round HL2: an SSX 3 tile names its event ("Big Air", "Big Air  -  Now")
+                snprintf(cap, sizeof cap, "%s%s", mSheetTab == 0 ? PcHubEventName(mSheetEvent) : "",
+                         here ? (mSheetTab == 0 ? "  -  Now" : "Now") : mSheetTab == 0 ? "" : "Everyone has it");
                 PcUiText(shown.x + 14.0f, shown.y + tile + 28.0f, 18.0f,
-                         PcUiAlpha(races ? kPcUiLime : kPcUiRed, in), races ? (here ? "Now" : "Everyone has it")
-                                                                            : "No race", kPcUiBold);
+                         PcUiAlpha(races ? kPcUiLime : kPcUiRed, in), races ? cap : "Not online yet", kPcUiBold);
                 if (st.activated && mSheetTab == 0) {     // round OL1b: SSX 3's event is the course's: no mode step
                     pick(0, i, Ssx3Mode(mSheetEvent));
                     mSheet = kSheetClosed;
@@ -1003,6 +1075,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         mRules = s.rules;
         PcHubRulesFit(&mRules, PcHubTrackEvent(s.track), s.track.location);
         mSheet = kSheetRules;
+        setView(kViewLobby, "rules");
         sound(cUISoundInterface::kMenuSelect);
         HostLog("hub", "ui: lobby: the rules sheet");
     }
@@ -1244,10 +1317,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         float in = age() / 300.0f;
         in = in > 1.0f ? 1.0f : in;
         bool quick = quickAfter();
+        followLastRace();               // round HL2: a new match's results open the Last match view
+        bool last = showLast();
         PcUiRect safe = PcUiSafe();
         bool narrow = PcUiWidth() < 1600.0f;
         float rosterW = narrow ? 560.0f : 600.0f, cardW = narrow ? 640.0f : 720.0f;
-        PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, PcHubLastRaceShown() ? 470.0f : 420.0f};
+        PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, last ? 470.0f : 420.0f};
         PcUiRect still = {safe.x, card.y, cardW, card.h}, rostAll = {safe.x + safe.w - rosterW, 150.0f, rosterW,
                                                                      kRosterH + 16.0f + 76.0f};
         // first: the title plate and the code chip cover the tags behind them too
@@ -1255,7 +1330,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcHubUiPlate(quick ? "Quick Match" : "Lobby", in);
         if (!quick)
             codeChip(in);
-        if (PcHubLastRaceShown())      // round H6: not a called-off race's (no standings)
+        if (last)                       // round H6: not a called-off race's (no standings); HL2: the lobby's view
             lastRace(card, in);
         else
             raceCard(card, in);
@@ -1266,6 +1341,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             openRules();
         if (!mDialog && !mSheet && PcHubTestOpen("tracks"))
             openSheet();
+        if (!mDialog && !mSheet && PcHubTestOpen("lobby"))     // round HL2: SSX3_HUB_TEST's open:lobby / open:last
+            setView(kViewLobby, "SSX3_HUB_TEST");
+        if (!mDialog && !mSheet && PcHubTestOpen("last"))
+            setView(kViewLast, "SSX3_HUB_TEST");
         if (mSheet == kSheetRules)
             rulesSheet(safe);
         else if (mSheet)
@@ -1331,6 +1410,14 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         }
         // the screen's own actions
         if (!mDialog && !mSheet) {
+            if (PcUiTake(kPcUiView)) {     // round HL2: the lobby <-> the last match
+                if (twoViews()) {
+                    setView(mView == kViewLast ? kViewLobby : kViewLast, "Select");
+                    sound(cUISoundInterface::kMenuNavHorizontal);
+                } else {
+                    sound(cUISoundInterface::kMenuError);
+                }
+            }
             if (PcUiTake(kPcUiAlt)) {
                 if (quick)
                     PcHubRaceAgain(!PcHubGetVote().mine);
@@ -1354,8 +1441,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         }
         // the prompt bar
         const PcHubMember* you = PcHubLobbyYou();
-        int actions[4];
-        const char* labels[4];
+        int actions[6];
+        const char* labels[6];
         int n = 0;
         actions[n] = kPcUiConfirm, labels[n++] = "Select";
         if (mSheet == kSheetRules) {    // (left / right change a row: the d-pad has no prompt; Match options' way)
@@ -1369,6 +1456,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             actions[n] = kPcUiAlt, labels[n++] = you && you->ready ? "Unready" : "Ready";
             if (host())
                 actions[n] = kPcUiOption, labels[n++] = "Change track";
+            if (twoViews())             // round HL2: the other view
+                actions[n] = kPcUiView, labels[n++] = mView == kViewLast ? "Lobby" : "Last match";
             actions[n] = kPcUiBack, labels[n++] = "Leave lobby";
         }
         const char* help = PcUiHelp();
@@ -1390,6 +1479,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     int mRejoinReq;                 ///< round H6: the Rejoin Race request under way
     int mRejoinShown;               ///< round H6: the race whose Rejoin Race button was last logged as shown
     int mFocusRow;                  ///< round H4C: the roster row in focus (its member's slot), -1 for none
+    int mView;                      ///< round HL2: kViewLobby or kViewLast (a private lobby after a match)
 };
 
 // ======== Match found ========

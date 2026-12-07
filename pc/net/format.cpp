@@ -459,6 +459,61 @@ extern "C" int PcNetFormatCheck(const PcRaceDesc* d, char* err, int errSize)
     return 1;
 }
 
+namespace {
+
+/** Round HL2: the event of SSX 3 location @p location (the game's getLocationDefaultGameEvent), or -1 past 21. */
+int CourseEvent(int location)
+{
+    if (location < 0 || location > 21)
+        return -1;
+    return location <= 4 ? kGAMEEVENT_RACE : location <= 7 ? kGAMEEVENT_SLOPESTYLE : location <= 10 ? kGAMEEVENT_BIGAIR
+           : location <= 13 ? kGAMEEVENT_SUPERPIPE : kGAMEEVENT_FREERIDE;
+}
+
+/** Round HL2: the game mode of the online events (the game's getDefaultGameMode), or -1 for any other event. */
+int EventMode(int event)
+{
+    return event == kGAMEEVENT_RACE ? kGAMEMODE_RACE : event == kGAMEEVENT_SLOPESTYLE ? kGAMEMODE_SLOPESTYLE
+           : event == kGAMEEVENT_SUPERPIPE ? kGAMEMODE_HALFPIPE : event == kGAMEEVENT_BIGAIR ? kGAMEMODE_BIGAIR
+           : event == kGAMEEVENT_FREERIDE ? kGAMEMODE_FREERIDE : -1;
+}
+
+/** Round HL2: the event's name in the refusals. */
+const char* CourseEventName(int event)
+{
+    return event == kGAMEEVENT_RACE ? "Race" : event == kGAMEEVENT_SLOPESTYLE ? "Slopestyle"
+           : event == kGAMEEVENT_SUPERPIPE ? "Super Pipe" : event == kGAMEEVENT_BIGAIR ? "Big Air"
+           : event == kGAMEEVENT_FREERIDE ? "Free Ride" : "no online event";
+}
+
+} // namespace
+
+extern "C" int PcNetCourseCheck(const PcRaceDesc* d, char* err, int errSize)
+{
+    char dummy[8];
+    if (!err) {
+        err = dummy;
+        errSize = sizeof dummy;
+    }
+    if (d->gamePath != kGAMEPATH_MULTIPLAYER && !d->fr.on)
+        return 1;
+    if (EventMode(d->gameEvent) < 0 || EventMode(d->gameEvent) != d->gameMode) {
+        snprintf(err, (size_t)errSize, "mode %d, event %d: not one online event's (Race 0 / 0, Slopestyle 1 / 1, Big "
+                 "Air 2 / 3, Super Pipe 3 / 2, Free Ride 4 / 12)", d->gameMode, d->gameEvent);
+        return 0;
+    }
+    const int dev = d->location == 0 && getenv("SSX3_DEV_TRACK");  // the dev selector: an imported course at 0
+    if (d->location == 22 || dev || CourseEvent(d->location) == d->gameEvent)
+        return 1;
+    if (CourseEvent(d->location) < 0)
+        snprintf(err, (size_t)errSize, "location %d is no SSX 3 course: %s (event %d) does not run there",
+                 d->location, CourseEventName(d->gameEvent), d->gameEvent);
+    else
+        snprintf(err, (size_t)errSize, "location %d is %s's course: %s (event %d) does not run there", d->location,
+                 CourseEventName(CourseEvent(d->location)), CourseEventName(d->gameEvent), d->gameEvent);
+    return 0;
+}
+
 extern "C" void PcNetFormatLoad(const PcRaceDesc* d)
 {
     memset(&sSim, 0, sizeof sSim);
