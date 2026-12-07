@@ -1447,9 +1447,10 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
     }
     quadTest(instance);
     mRecordOwner = instance;            // round F1: the mesh records' owner (framepace.cpp matches them by it)
-    // round J1: flags 0x5420 are cSkyBox::render's alone (the sky, at the camera's position): with fps not native its
-    // meshes are composed at the view's eye (GfxAtEyeClip); native pictures stay as they were
-    mRecordAtEye = flags == 0x5420 && GfxPaceKeep();
+    // round J1: flags 0x5420 are cSkyBox::render's alone (the sky, at the camera's position): its meshes are composed
+    // at the view's eye (GfxAtEyeClip). Round FP2: at every fps (it was fps not native only): at native the float
+    // product moved the sky by up to 0.6 PS2 pixels at random from one tick to the next, most in the air
+    mRecordAtEye = flags == 0x5420;
     updateMatrices();
     t4Vector lo, hi;
     lo.x = instance->m_fvMin.m[0], lo.y = instance->m_fvMin.m[1], lo.z = instance->m_fvMin.m[2], lo.w = 1.0f;

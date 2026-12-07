@@ -244,8 +244,8 @@ struct sGfxRecord {
      */
     int mPaceVertices;
     /**
-     * Round J1: 1 when the object sits at its view's eye (the sky: cSkyBox::render draws it at the camera's position)
-     * and @c fps is not native. A back end composes it with GfxAtEyeClip: in double, at the eye of the view itself.
+     * Round J1: 1 when the object sits at its view's eye (the sky: cSkyBox::render draws it at the camera's position;
+     * round FP2: at every fps). A back end composes it with GfxAtEyeClip: in double, at the eye of the view itself.
      */
     int mAtEye;
 };

@@ -363,7 +363,7 @@ protected:
     double mTexReplacedBytes;                   ///< and the replacement files' bytes
     unsigned int mCharStamp;        ///< DrawCharModel calls: draw-state word 3 (the PS2's lighting packet address)
     const void* mRecordOwner;       ///< round F1: the instance (RenderModel) or character data (DrawCharModel) drawing
-    int mRecordAtEye;               ///< round J1: RenderModel draws the sky with fps not native (sGfxRecord::mAtEye)
+    int mRecordAtEye;               ///< round J1: RenderModel draws the sky (sGfxRecord::mAtEye; FP2: at every fps)
 };
 
 #endif /* HOST_GFX_PCGRAPHICSMAN_H */
