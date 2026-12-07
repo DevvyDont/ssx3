@@ -30,6 +30,7 @@ import world_objects as wo     # Tricky's: the vertex colour bake, face orientat
 
 INSTANCE = struct.Struct('<16f16f16f2H3i6f2HfHHHHfHH4i')
 F_DRAWN, F_HITS, F_SOLID = 0x1, 0x20, 0x80
+MESHANIM_PIECES = 24    # SSX 3's cMeshAnimNode: Qrot / Axis / Angle[24], the constructor's local matrices[24]
 M_NONE, M_MESH, M_BOX, M_BODY = 0, 1, 2, 3
 MAT_ALPHA, MAT_CUTOUT, MAT_TRANSLUCENT = 0x1, 0x10, 0x20      # .wdx material flags (OG.md 13.5)
 RAIL_SURFACE = {13: 10, 12: 9, 1: 0}      # OG's rail surface words (13 metal, 12 wood, 1 snow: not grindable)
@@ -139,12 +140,13 @@ def _chunks(m, data=None):
     return out + [cur]
 
 
-def _model_ir(m, meshes, mat_of, sid, data=None):
+def _model_ir(m, meshes, mat_of, sid, data=None, pieces=0):
     """Meshes @p meshes of one OG model -> (IR model, [(pos, uv, normal)], [model-space normal]): one root node, one
     part per mesh. A model with an animation block (round T7E, oganim.py; @p data: the .wdr) gets one node per mesh in
     mesh order instead, as SLUS_200.95 places each mesh (and its collision part k: OG.md 16.1) in its own frame: an
     animated mesh's node holds its rest matrix and its `anim`, the others the identity; `anim_time` is the model's
-    length (+0x0C, frames) / 30."""
+    length (+0x0C, frames) / 30. @p pieces (a debris twin's model, round T7G): one identity node per mesh, as OG's
+    cMeshAnim throws each mesh on its own (0x12d870), mesh k in node k % @p pieces (SSX 3's cMeshAnimNode holds 24)."""
     blocks = [oganim.decode(data, r) for r in meshes] if data is not None else [None] * len(meshes)
     animated = any(b is not None for b in blocks)
     mats, parts, verts, normals, nodes = [], [], [], [], []
@@ -163,19 +165,24 @@ def _model_ir(m, meshes, mat_of, sid, data=None):
                 verts.append((pos, uv, nm))
                 normals.append(nm)
         part = {'material': mats.index(g), 'first': first, 'strips': strips}
-        if animated:
+        if pieces and not animated:
+            if len(nodes) < pieces:
+                nodes.append({'parent': -1, 'matrix': None, 'anim': None, 'parts': []})
+            nodes[len(parts) % pieces]['parts'].append(part)
+        elif animated:
             nodes.append({'parent': -1, 'matrix': None if blk is None else [oganim.fhex(x) for x in blk['rest']],
                           'anim': None if blk is None else oganim.to_ir(blk), 'parts': [part]})
         parts.append(part)
-    if not animated:
+    if not animated and not pieces:
         nodes = [{'parent': -1, 'matrix': None, 'anim': None, 'parts': parts}]
     atime = wo._h(m['anim_time'] / oganim.FPS) if animated else wo._h(0.0)
     return {'materials': mats, 'nodes': nodes, 'anim_time': atime}, verts, normals
 
 
-def build(track, out, tex_base, n_tex, unsupported):
+def build(track, out, tex_base, n_tex, unsupported, twins=frozenset()):
     """Fills @p out's 1.1 chunks from @p track's .wdx / .wdf / .wdr / .wfx / _sky.mdr. @p tex_base: the IR index of
-    each texture file's first shape; @p n_tex: their shape counts. Returns the stats."""
+    each texture file's first shape; @p n_tex: their shape counts. @p twins: the (cell, index) of undrawn junk twins
+    kept as hidden instances with their models (the debris: ogbehaviours.twins, round T7G). Returns the stats."""
     import ir as irmod
     up = track.name
     w = wdx.read(track.member('.wdx'))
@@ -203,6 +210,7 @@ def build(track, out, tex_base, n_tex, unsupported):
 
     # models: the course's, then the sky's
     verts, model_normals, anim_meshes, ir_models, split = [], [], 0, [], 0
+    debris = {ins['model'] for cell, k, ins in instances(data, w) if (cell, k) in twins}
     for tag, ms, mb in (('WDR', models, mat_base['WDX']), ('SKY.MDR', [sky], mat_base['SKY.MDR'])):
         for i, m in enumerate(ms):
             sid = 'og:%s.%s:model:%d' % (up, tag, i)
@@ -216,7 +224,8 @@ def build(track, out, tex_base, n_tex, unsupported):
             split += len(groups) > 1
             ir_models.append([])
             for g, meshes in enumerate(groups):
-                mir, vs, ns = _model_ir(m, meshes, mat_of, sid, wr if tag == 'WDR' else None)
+                mir, vs, ns = _model_ir(m, meshes, mat_of, sid, wr if tag == 'WDR' else None,
+                                        MESHANIM_PIECES if tag == 'WDR' and i in debris else 0)
                 base = len(verts)
                 for p in (p for nd in mir['nodes'] for p in nd['parts']):
                     p['first'] += base
@@ -352,23 +361,26 @@ def build(track, out, tex_base, n_tex, unsupported):
                 else:
                     key = None
             rec = rec_of.get(key, -1) if key else -1
-        if not drawn and rec < 0:
+        twin = not drawn and (cell, k) in twins
+        if not drawn and rec < 0 and not twin:
             (triggers if ins['flags'] & F_HITS else dropped)[kind(cell, k)] += 1
             continue
         lit = all(math.isfinite(x) for x in ins['light_dirs'] + ins['light_colours'])
         unlit += drawn and not lit
-        for g, mi in enumerate(ir_models[ins['model']] if drawn else [-1]):
+        for g, mi in enumerate(ir_models[ins['model']] if drawn or twin else [-1]):
             col = -1
             if mi >= 0:
                 col = len(colors) // 4
                 colors += wo._bake(ins, model_normals[mi]) if lit else \
                     bytes([SKY_GREY, SKY_GREY, SKY_GREY, 0x80] * len(model_normals[mi]))
-            out.instances.append((*ins['matrix'], 1.0, mi, col, rec if g == 0 else -1, 0, 0,
-                                  irmod.MODES_ALL, 0, 0))
+            out.instances.append((*ins['matrix'], 1.0, mi, col, rec if g == 0 else -1, 0,
+                                  irmod.IF_HIDDEN if twin else 0, irmod.MODES_ALL, 0, 0))
             src = {'model': ins['model'], 'flags': ins['flags'], 'method': ins['method'], 'slots': ins['slots'],
                    'name': names.get((cell, k))}
             if g:
                 src['group'] = g
+            if twin:
+                src['twin'] = 'debris'
             prov['instances'].append({'id': sid, 'src': src})
     # the sky: one section-1 instance of the sky model
     ident = [1.0 if r == c else 0.0 for r in range(4) for c in range(4)]

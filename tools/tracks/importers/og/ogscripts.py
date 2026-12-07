@@ -34,6 +34,15 @@ applied effect's animation records at once: its records before its first wait, t
 toggle's delay). They are translated as above into an unbound script, every call naming its instance, which pc/tracks
 runs once, when the toggle's group starts (the toggle's `script`, IR 1.35). The applied effect's State nodes are the
 toggle's own; any other record there (a sound, particles) is counted and left out.
+
+**Debris** (round T7G, OG.md 18.2): a breakable's hit (its own State 2 at once) applies a cMeshAnim (node 20, init
+0x12d4f8) to its undrawn junk twin. OG's record: +8 i32 the type, +12 drag, +16 life (s), +20..+28 a start velocity,
++32..+40 the disperse: Tricky's MeshAnim 4 bytes earlier, with no VelScale word (OG multiplies the contact term by the
+constant 0.8, gp-29784), so it is rewritten as Tricky's with VelScale 0.8 and translated by Tricky's module onto
+MakeMeshAnim on the twin (kept hidden: ogbehaviours.twins). OG uses a non-zero start velocity as given, in world space
+(0x12d65c-0x12d708: no turn, no scale; each mesh moves velocity / 60 a frame, gp-29776), not turned by the matrix as
+Tricky's: VelX..Z are the record's, VelScale 0 (SSX 3 then adds no contact term, as OG). The script is the
+breakable's toggle's (`script`), run when it is hit, with the hitting rider's contact (pc/tracks StartGroup).
 """
 import struct
 
@@ -42,6 +51,8 @@ import scripts as tricky_scripts    # importers/tricky
 NODE, SIGNAL, WAIT, SPEED_TEST, APPLY, SIGNAL8 = 0, 2, 3, 4, 6, 8
 STATE = 5                       # OG's State node (0x122488): a toggle's own action when a start script is made
 ANIM, DELTA, COMBO = 256, 257, 258
+MESHANIM = 20                   # OG's cMeshAnim node (0x12d4f8) = Tricky's N_MESHANIM
+MESHANIM_VELSCALE = 0.8         # gp-29784 (0x2c1b98): OG's fixed scale of the contact term (0x12d6cc)
 BACKWARDS = 4                   # OG +10 / Tricky +40: plays backwards
 FROM_DEFAULT = 1.0              # 0x19cc94: a from frame below 0 starts at frame 1.0
 RATE_TICKS = 30.0               # OG rate 1 = 30 frames a second = SSX 3's Speed 30 (0x19cd58, cAnimObjectNode)
@@ -86,6 +97,8 @@ def adapt(fx, instances):
             r = None
             if t == NODE and len(b) >= 8 and struct.unpack_from('<i', b, 4)[0] in (ANIM, DELTA, COMBO):
                 r = _anim(struct.unpack_from('<i', b, 4)[0], b)
+            elif t == NODE and len(b) >= 44 and struct.unpack_from('<i', b, 4)[0] == MESHANIM:
+                r = _rec(T_NODE, struct.pack('<i', MESHANIM) + b[8:44] + struct.pack('<f', MESHANIM_VELSCALE))
             elif t in (SIGNAL, SIGNAL8) and len(b) >= 12:
                 r = _rec(T_SIGNAL, b[4:12])
             elif t == WAIT and len(b) >= 8:
@@ -108,8 +121,8 @@ def adapt(fx, instances):
 def build(up, fx, instances, out, unsupported, starts=()):
     """The scripts chunk of track @p up (or None) from its start chains: @p out: the IR so far (its provenance's
     instance ids, instances and models: ogobjects.build's). Chains not emitted go to @p unsupported. @p starts:
-    ogbehaviours.build's (toggle, (cell, index), effect): each toggle whose applied effect starts an animation gets
-    its `script` (the module's note)."""
+    ogbehaviours.build's (toggle, [((cell, index), effect)]): each toggle whose items start an animation or debris
+    gets its `script` (the module's note)."""
     s = adapt(fx, instances)
     sid = {'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k): n for n, (cell, k, _) in enumerate(instances)}
     ir_of = {}
@@ -136,35 +149,50 @@ def build(up, fx, instances, out, unsupported, starts=()):
             sc['source'] = sc['source'].replace('tricky:%s.SSF:' % up, 'og:%s.WFX:' % up)
     flat = {(cell, k): n for n, (cell, k, _) in enumerate(instances)}
     left = {}
-    for toggle, ck, e in starts:
-        n = flat.get(ck)
-        now, anim = [], False
-        for r in s['effects'][e]:
-            typ = struct.unpack_from('<i', r, 0)[0]
-            if typ == T_WAIT or typ == UNKNOWN + SPEED_TEST:
-                break
-            kind = struct.unpack_from('<i', r, 8)[0] if typ == T_NODE else -1
-            if typ == T_NODE and kind in (ANIM, DELTA, COMBO):
-                now.append(r)
-                anim = True
-            elif typ == T_SIGNAL:
-                now.append(r)
-            elif typ != UNKNOWN_NODE + STATE:       # the State nodes are the toggle's own actions
-                what = 'record %d' % (typ - UNKNOWN) if typ >= UNKNOWN and typ < UNKNOWN_NODE else \
-                    'node %d' % (typ - UNKNOWN_NODE) if typ >= UNKNOWN_NODE else 'record %d' % typ
-                left[what] = left.get(what, 0) + 1
-        if not anim or n is None or n not in ir_of:
+    for toggle, items in starts:
+        calls, srcs, n = [], [], None
+        for ck, e in items:
+            now, anim = [], False
+            for r in s['effects'][e]:
+                typ = struct.unpack_from('<i', r, 0)[0]
+                if typ == T_WAIT or typ == UNKNOWN + SPEED_TEST:
+                    break
+                kind = struct.unpack_from('<i', r, 8)[0] if typ == T_NODE else -1
+                if typ == T_NODE and kind in (ANIM, DELTA, COMBO, MESHANIM):
+                    now.append(r)
+                    anim = True
+                elif typ == T_SIGNAL:
+                    now.append(r)
+                elif typ != UNKNOWN_NODE + STATE:       # the State nodes are the toggle's own actions
+                    what = 'record %d' % (typ - UNKNOWN) if typ >= UNKNOWN and typ < UNKNOWN_NODE else \
+                        'node %d' % (typ - UNKNOWN_NODE) if typ >= UNKNOWN_NODE else 'record %d' % typ
+                    left[what] = left.get(what, 0) + 1
+            if not anim or flat.get(ck) not in ir_of:
+                continue
+            s2 = dict(s, effects=s['effects'] + [now])
+            ch = tricky_scripts.translate(s2, len(s['effects']), flat[ck])
+            if ch.fail or ch.later:
+                why = 'a start script that does not translate (%s)' % (ch.fail or ['a later step'])[0]
+                left[why] = left.get(why, 0) + 1
+                continue
+            for f, a in ch.calls:
+                b = {}
+                for k, v in a.items():
+                    if k == 'InstId':
+                        b[k] = {'instance': ir_of[v]}
+                    elif k == 'Vel' and isinstance(v, tuple) and v[0] == tricky_scripts.MESHANIM_VEL:
+                        for c, name in enumerate(('VelX', 'VelY', 'VelZ')):
+                            b[name] = tricky_scripts._hex(v[2][c])      # OG: as given, world space (module note)
+                    else:
+                        b[k] = v
+                calls.append([f, b])
+            srcs.append(e)
+            n = flat[ck] if n is None else n
+        if not calls:
             continue
-        s2 = dict(s, effects=s['effects'] + [now])
-        ch = tricky_scripts.translate(s2, len(s['effects']), n)
-        if ch.fail or ch.later:
-            why = 'a start script that does not translate (%s)' % (ch.fail or ['a later step'])[0]
-            left[why] = left.get(why, 0) + 1
-            continue
-        calls = [[f, {k: ({'instance': ir_of[v]} if k == 'InstId' else v) for k, v in a.items()}] for f, a in ch.calls]
         if chunk is None:
             chunk = {'scripts': [], 'bindings': []}
-        src = 'og:%s.WFX:effect:%d' % (up, e)
+        src = 'og:%s.WFX:effect:%s' % (up, '+'.join(str(e) for e in srcs))
         for k, sc in enumerate(chunk['scripts']):
             if sc['calls'] == calls:
                 toggle['script'] = k

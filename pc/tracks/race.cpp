@@ -952,8 +952,15 @@ int ApplyGroup(cGame* game, unsigned int group, int t, int who)
  * The script is the world's own (unbound; its calls name their instances), run through cWScriptMan::runScript1 on
  * the group's first target, so the nodes it makes are game memory (the rollback set); a re-simulated tick runs it
  * again from the restored memory.
+ *
+ * Its MakeMeshAnim (a breakable's debris, round T7G) reads the hit's contact from cWScriptMan::CollideInfo, as a
+ * collide script's does (doOnCollideScript): SSX 2000's effect player copies the hitting rider's 64-byte contact
+ * (0x122ca8: +80, the same tCollideInfo) and its cMeshAnim throws the twin along the contact's direction x |speed| x
+ * 0.8 (0x12d68c). The trigger box gives no surface, so the contact is rider @p r's motion: its position, its
+ * velocity's direction, the reflection back along it and its speed as the closing speed [I: a head-on contact].
+ * The pointers are restored after the script (retail's point at the rider's own, which outlives the call).
  */
-void StartGroup(cGame* game, unsigned int group, int t, int who)
+void StartGroup(cGame* game, unsigned int group, int t, int who, const cRider* r)
 {
     for (int k = 0; k < sRace.nTargets; k++) {
         const Target& g = sRace.target[k];
@@ -963,7 +970,24 @@ void StartGroup(cGame* game, unsigned int group, int t, int who)
         if (!rec || !sRaceWScriptMan)
             return;
         int id = (int)g.script;
+        tCollideInfo contact = {};
+        tCollideInfo* savedContact = sRaceWScriptMan->CollideInfo;
+        if (r) {
+            const t4Vector& v = r->mVelocity;
+            float sp = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+            float inv = sp > 0.0f ? 1.0f / sp : 0.0f;
+            contact.Pos = r->mPosition;
+            contact.Direct.x = v.x * inv;
+            contact.Direct.y = v.y * inv;
+            contact.Direct.z = v.z * inv;
+            contact.Reflect.x = -contact.Direct.x;
+            contact.Reflect.y = -contact.Direct.y;
+            contact.Reflect.z = -contact.Direct.z;
+            contact.Vel = sp;
+            sRaceWScriptMan->CollideInfo = &contact;
+        }
         sRaceWScriptMan->runScript1(&id, rec);
+        sRaceWScriptMan->CollideInfo = savedContact;
         if (!PcRollbackResimulating())
             HostLog("tracks", "trigger %d (rider %d): toggle group %u starts: script %#x on instance %u/%u", t, who,
                     group, g.script, g.handle >> 8, g.handle & 0xFF);
@@ -1014,11 +1038,11 @@ void Toggles(cGame* game, cAI* ai)
             continue;
         if (tr.slot < 0) {
             if (ApplyGroup(game, tr.group, t, who))
-                StartGroup(game, tr.group, t, who);
+                StartGroup(game, tr.group, t, who, ai->Riders[who]);
             continue;
         }
         dt->hit[tr.slot] = ai->AITick;
-        StartGroup(game, tr.group, t, who);
+        StartGroup(game, tr.group, t, who, ai->Riders[who]);
         if (!PcRollbackResimulating()) {
             sRace.delayStarts++;
             HostLog("tracks", "trigger %d (rider %d): toggle group %u starts at AI tick %d (its actions on its delay)",

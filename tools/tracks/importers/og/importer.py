@@ -40,7 +40,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 7            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 8            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -51,6 +51,8 @@ IMPORTER_VERSION = 7            # 1: the first slice (round T7A): terrain, light
                                 # 6: delayed dead toggles (round T7F): a State 2 behind waits (IR 1.35 `delay`)
                                 # 7: Showoff's race chunk (round T7G): race_freestyle.json with OG's own clock on
                                 # the courses OG offers Showoff on (OFFERS, SHOWOFF_CLOCK; OG.md 18.1)
+                                # 8: the debris (round T7G): the junk twins hidden, MakeMeshAnim in the breakable's
+                                # start script (ogbehaviours.twins, ogscripts; OG.md 18.2)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -246,7 +248,9 @@ def build(track, keep_shown=frozenset()):
     n_sky = counts['_sky.ssh']
     out.sky = {'textures': list(range(tex_base['_sky.ssh'], tex_base['_sky.ssh'] + n_sky)), 'materials': [],
                'geometry': 'none'}
-    track.stats = ogobjects.build(track, out, tex_base, counts, unsupported)
+    track.stats = ogobjects.build(track, out, tex_base, counts, unsupported,
+                                  ogbehaviours.twins(wfx.read(track.member('.wfx')),
+                                                     list(ogobjects.instances(track.member('.wdf'), w))))
 
     a = ogaip.read(track.member('.aip'))
     lanes = ogaip.lanes(a)[:LANES_USED]

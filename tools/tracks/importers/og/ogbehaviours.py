@@ -65,6 +65,7 @@ RECORD_NAMES = {0: 'node', 1: 'particle', 2: 'signal', 3: 'wait', 4: 'speed test
 BOOST, LAPBOOST, RANDOMBOOST, ZBOOST = 7, 15, 16, 18
 FORCE_NODES = {BOOST: 'Boost', LAPBOOST: 'LapBoost', RANDOMBOOST: 'RandomBoost', ZBOOST: 'ZBoost'}
 STATE, STATE_DEAD = 5, 2
+MESHANIM = 20               # cMeshAnim (0x12d4f8): the debris a breakable's hit applies to its hidden junk twin
 ZBOOST_SNAP = 40000.0       # cm: 0x128450 compares the gap below the target with gp-29868 (0x2c1b44 = 40,000.0)
 RIDER_SPHERE = 100.0        # cm: the rider sphere the port's forces test (race.cpp kRiderSphere) [I: OG's own]
 HIT_SLOT = 1
@@ -180,19 +181,56 @@ def _test(ins, fx, models):
     return None
 
 
+def _debris(fx, recs, by_ck):
+    """The apply records (6) among @p recs (a hit's records before its first wait) whose effect makes a cMeshAnim
+    (node 20) on an undrawn instance: [((cell, index), effect)], the junk twins a breakable's hit throws (OG.md
+    18.2)."""
+    out = []
+    for t, b in recs:
+        if t == APPLY and len(b) >= 12:
+            ck, te = (struct.unpack_from('<H', b, 0)[0], struct.unpack_from('<H', b, 4)[0]), _i(b, 12)
+            tw = by_ck.get(ck)
+            if tw is not None and not tw['flags'] & F_DRAWN and 0 <= te < len(fx['effect_index']) and \
+                    any(k == MESHANIM for k, _ in nodes(records(fx, te))):
+                out.append((ck, te))
+    return out
+
+
+def twins(fx, instances):
+    """The junk twins (cell, index) of @p instances (ogobjects.instances) that a hit throws as debris: kept as hidden
+    instances (IR 1.7 `hidden`) for the hitting object's start script (MakeMeshAnim, ogscripts)."""
+    by_ck = {(cell, k): ins for cell, k, ins in instances}
+    out = set()
+    for cell, k, ins in instances:
+        if not ins['flags'] & F_HITS or ins['method'] == M_NONE or not 0 <= ins['slots'] < len(fx['slots']):
+            continue
+        e = fx['slots'][ins['slots']][HIT_SLOT]
+        if e < 0:
+            continue
+        recs = records(fx, e)
+        for n, (t, _) in enumerate(recs):
+            if t in (WAIT, SPEED_TEST):
+                recs = recs[:n]
+                break
+        out |= {ck for ck, _ in _debris(fx, recs, by_ck)}
+    return out
+
+
 def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_shown=frozenset(), starts=None):
     """The behaviours of track @p up: forces, pickups and dead toggles (see the module's note). @p fx: wfx.read;
     @p models: wdr.read; @p instances: [(cell, index, decoded instance)]; @p ir_ids: the provenance ids of the IR's
     instances (a toggle or pickup names only those). @p keep_shown: the instance names of triggers whose dead toggles
     are not emitted (the importer's --keep-shown: Aloha's `triggertopdissapear_00`, OG.md 16.4; empty: OG's way).
-    @p starts (a list, optional) gets (toggle, (cell, index), effect) for each toggle a hit chain makes through an
-    apply record (6): the applied effect's records before its first wait, run when the group starts (its animation
-    nodes and signals: ogscripts.hit_scripts, round T7F).
+    @p starts (a list, optional) gets (toggle, [((cell, index), effect)]) for each toggle with something to start:
+    the effect an apply record (6) gives its target (its records before its first wait: animation nodes and signals,
+    round T7F) and, on a breakable's own toggle, the debris its hit applies to its junk twins (round T7G); run when
+    the group starts (ogscripts.build).
     @return ([behaviour], Counter of what was mapped)"""
     by_ck = {(cell, k): ins for cell, k, ins in instances}
     sid = lambda cell, k: 'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k)
     out, mapped, other, started = [], Counter(), Counter(), Counter()
     toggles = {}                    # target (cell, k) -> [trigger boxes], in the instances' order
+    debris = {}                     # a breakable's own toggle -> [(junk twin (cell, k), its cMeshAnim effect)]
 
     def ungated(recs):
         """The records a hit runs at once: those before the first wait (record 3: the player sleeps) or speed test
@@ -301,6 +339,9 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
         if (is_dead or own_later is not None) and not picks:
             if me in ir_ids and ins['flags'] & (F_DRAWN | F_SOLID):
                 toggles.setdefault((cell, k, own_later or 0.0), []).append((ins, src, me, None))
+                for ck, te in _debris(fx, recs, by_ck):
+                    if sid(*ck) in ir_ids and (ck, te) not in debris.get((cell, k, own_later or 0.0), []):
+                        debris.setdefault((cell, k, own_later or 0.0), []).append((ck, te))
             else:
                 other['a hit-only object that disappears'] += 1
         for t, b in recs:
@@ -337,8 +378,10 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
         out.append(t)
         prov.setdefault('behaviours', []).append({'id': tid, 'src': src_p})
         applied = sorted({te for _, _, _, te in trig if te is not None})
-        if starts is not None and applied:
-            starts.append((t, (tc, ti), applied[0]))
+        items = [((tc, ti), applied[0])] if applied else []
+        items += debris.get((tc, ti, later), [])
+        if starts is not None and items:
+            starts.append((t, items))
             if len(applied) > 1:
                 other['a toggle whose triggers apply %d different effects (the first runs)' % len(applied)] += 1
     for what, n in sorted((other + started).items()):
