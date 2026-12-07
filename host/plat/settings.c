@@ -93,6 +93,9 @@ static const sSettingDef kDefs[] = {
     {"quality", "anisotropy", "4", "texture filtering: bilinear, trilinear (the PS2's own mip selection, TEX1 K / L; "
                                     "older files: 1), or 2 to 16: anisotropic"},
     {"quality", "shadow_scale", "3", "rider shadow textures: the PS2's 128 x 128 times N (1 to 4)"},
+    {"quality", "track_translucency", "smooth", "imported tracks' sorted see-through pieces (ice, glass): smooth = "
+                                                "faint pixels write no depth, overlapping sheets all show; tricky = "
+                                                "SSX Tricky's own state (the sheets cut each other)"},
     {"textures", "texture_pack", "1", "1: use the PCSX2-format texture pack in texture_pack_dir"},
     {"textures", "texture_pack_dir", "", "a folder holding replacements\\ (PCSX2's layout); empty: "
                                          "%USERPROFILE%\\Documents\\PCSX2\\textures\\SLUS-20772 when it exists"},

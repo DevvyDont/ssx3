@@ -44,6 +44,13 @@ extern "C" const sGfxModelMesh* PcTracksFlagMesh(const tInstanceRecord* inst, co
                                                  t4Matrix* object, const unsigned char** rgba);
 extern "C" const tMaterialBlockRecord* PcTracksCrowdMaterial(const tInstanceRecord* inst,
                                                              const tMaterialBlockRecord* material);
+extern "C" int PcTracksTranslucentState(int* aref, int* keep);
+
+/**
+ * Round T5F13: 1 while RenderModel files an imported track's sorted translucent context in Tricky's state
+ * (PcTracksTranslucentState): addMeshRecord drops the pixels that fail the alpha test (AFAIL KEEP; SSX 3: FB_ONLY).
+ */
+static int sTrackAFailKeep;
 
 extern sDrawState gPcDefaultDrawState __asm__("sDrawState_s_defaultDrawState");   // cGraphicsMan's ctor builds it
 
@@ -1063,6 +1070,8 @@ int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh
         return 0;
     sGfxRenderState st;
     StateFromDrawState(w, mTexFunc, &st);
+    if (sTrackAFailKeep)
+        st.mAlphaFail = kGfxAFailKeep;
     if (pass2) {
         // GS context 2 (cPS2DeferManager_writeStateChange; as addCharRecord's environment pass): TEX0_2 = texture 1
         // with its function, ALPHA_2 = word 1 bits 7-11 with FIX_2 = word 0 bits 20-27, CLAMP_2 = word 0 bits 4-5;
@@ -1607,10 +1616,24 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
             else
                 col = rgba ? rgba + 4 * mesh->mContexts[first + j].mFirstVertex : 0;
             const int split = (mesh->mContexts[first + j].mFlags & 6) != 0;
+            // round T5F13: an imported track's sorted translucent context (Tricky's list 2, TRICKY.md 35.5) takes the
+            // alpha over which it writes depth from setting track_translucency (pc/tracks/look.cpp), in a copy of the
+            // words (the current state's AREF stays SSX 3's)
+            unsigned int trackWords[4];
+            const unsigned int* ownWords = w;
+            int trackAref = 0, trackKeep = 0;
+            if (opacity == 1.0f && preset < 0 && !flag8 && (mflags & 0x40000) &&
+                PcTracksTranslucentState(&trackAref, &trackKeep)) {
+                memcpy(trackWords, w, sizeof trackWords);
+                SetW(&trackWords[1], (int)0xFFF00FFF, (trackAref & 0xFF) << 12);
+                ownWords = trackWords;
+                sTrackAFailKeep = trackKeep;
+            }
             if (opacity == 1.0f) {
-                const unsigned int* pw = preset >= 0 ? presetWords(preset) : w;
+                const unsigned int* pw = preset >= 0 ? presetWords(preset) : ownWords;
                 if (addMeshRecord(pw, mesh, first + j, object, col, uvMode, ctxTex) && split)
                     addMeshPass2(pw, mesh, first + j, object, col, ctxFlags, ctxTex);
+                sTrackAFailKeep = 0;
             } else {
                 // translucent: a depth pass in a pushed state, then the blended pass with the opacity as FIX
                 ds[1] = ds[0];

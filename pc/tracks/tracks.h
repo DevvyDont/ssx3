@@ -126,6 +126,13 @@ void PcTracksCrowdsTick(struct cGame* game);
 const struct tMaterialBlockRecord* PcTracksCrowdMaterial(const struct tInstanceRecord* inst,
                                                          const struct tMaterialBlockRecord* material);
 /**
+ * How the renderer (RenderModel) draws an imported track's sorted translucent pieces (pc/tracks/look.cpp, round
+ * T5F13; setting track_translucency): while an imported track holds location 22, @p aref receives the alpha a pixel
+ * must pass to write depth and @p keep 1 when a failing pixel is not drawn at all (AFAIL KEEP; 0: drawn without
+ * depth). Any thread. @return 1, or 0 (no imported track: SSX 3's 0x40000 state, nothing written)
+ */
+int PcTracksTranslucentState(int* aref, int* keep);
+/**
  * Tricky's particle emitters (pc/tracks/particles.cpp, round R2F; notes/tracks/TRICKY.md 24). PcTracksParticlesLoad:
  * world @p world's .ptc member (from PcTracksSoundsLoad); PcTracksParticlesClear: none; PcTracksParticlesTick (from
  * PcTracksSoundsTick, presented ticks only): the delayed fires, the emitters' steps; PcTracksParticlesScript (the
