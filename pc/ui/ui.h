@@ -168,6 +168,11 @@ float PcUiTextWrap(float x, float y, float width, float size, unsigned int colou
 /** The height PcUiTextWrap would take. */
 float PcUiTextHeight(float width, float size, const char* text);
 /**
+ * Round OL4: the strings pc/ui asked the game to draw that it did not draw where a back end shows them (no draw, not
+ * the font's texture, a skipped draw, away from their place); each kind is logged once as "[ui] text: NOT DRAWN".
+ */
+int PcUiTextFaults(void);
+/**
  * The glyph of @p action (PcUiAction) for the device in use, @p h high, left edge at @p x: the picture the game's own
  * prompts show for it (round H7: gfx/prompts' choice for every family). @return its width
  */

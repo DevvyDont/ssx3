@@ -2336,6 +2336,7 @@ bool cGame::activatePauseMenu()
     if (cGameComm_mGameComm != 0 && cGameComm_mGameComm->mDisplayError > 0) {
         return false;
     }
+    if (PC_HOOK_HANDLED(pause_hold, this)) return false; // PC: online, none before the start (pc/net/pause.cpp)
     int mask = 0;
     void* bi = cBE_getInterface_Fv(cBE_getBE(), 1);
     cReplay* replay = Replay;
@@ -2356,6 +2357,7 @@ bool cGame::activatePauseMenu()
             cPlayer* rider = Player_1840(this, i);
             if (rider->mIsLocal) {
                 int ctrlId = cBENewPlayerInterface_getRiderCtrlID(bi, i);
+                PC_HOOK(pause_ctrl, &ctrlId); // PC: online, this machine's pad is port 0 (pc/net/pause.cpp)
                 void** controller = PlayerObj_1840(ctrlId);
                 if (!IsReady_1840(controller)) {
                     mask |= 1 << ctrlId;
@@ -2376,6 +2378,7 @@ bool cGame::activatePauseMenu()
                 cPlayer* rider = Player_1840(this, i);
                 if (rider->mIsLocal) {
                     int ctrlId = cBENewPlayerInterface_getRiderCtrlID(bi, i);
+                    PC_HOOK(pause_ctrl, &ctrlId); // PC: online, this machine's pad is port 0 (pc/net/pause.cpp)
                     if (IsReady_1840(PlayerObj_1840(ctrlId))) {
                         sel = ctrlId;
                         break;

@@ -60,7 +60,19 @@ struct PcNetServerCfg {
                                 ///< first loaded player at the latest, the slots not loaded then AUTO
     int loadCapMs;              ///< round N5: the load cap: no slot ready this long after the open, the race starts
                                 ///< on the bot (every slot late), or is called off with no client in it; 0: none
+    int loadStallMs;            ///< round OL4: a slot whose load has not moved this long (its percent, its step, its
+                                ///< LOADING itself) is stalled: the go need not wait for it; 0: never stalled
 };
+
+/**
+ * Round OL4 (SESSION.md section 33): a load that has not moved this long (no new percent from the slot) is stalled;
+ * the go does not wait for it (SSX3_NET_LOAD_STALL overrides; the service's load deadline is 60 s). The game's load
+ * bar eases toward each of its four steps' targets (cLoadTimer, 13.2 s estimate): its whole percent moves often early
+ * in a step, then holds at the step's floor until the step ends (from about 17 s into the first step, 0 -> 43.5, and
+ * 12 s into the third, 55 -> 93); the user's slower PC loaded 14-41 s after the other, so a slow step can hold the
+ * percent still for ~25 s while the PC works. kNetLoadQuietMs: a load still this long shows as "No progress".
+ */
+enum { kNetLoadStallMs = 30000, kNetLoadQuietMs = 15000 };
 
 /** One connected client, as the server sees it (a human slot, or a spectator). */
 struct PcNetServerClient {
@@ -96,6 +108,9 @@ struct PcNetServerClient {
     int heatGo;                 ///< round OL1a: an input at or past the heat's first tick came (START is not resent)
     int loaded;                 ///< round OL3: the client's load is done (LOADING 101): it waits for the go
     uint64_t goSentNs;          ///< round OL3: the newest GO sent to it
+    uint64_t connectNs;         ///< round OL4: its connect
+    uint64_t loadMoveNs;        ///< round OL4: its load's last move (the connect, a LOADING with a new percent)
+    int stalled;                ///< round OL4: not loaded, no move for cfg.loadStallMs: the go does not wait for it
 };
 
 /** The server. */
@@ -130,6 +145,8 @@ struct PcNetServer {
     uint64_t goDeadlineNs;      ///< round OL3: the go's deadline (cfg.loadWaitMs after the first loaded slot; 0: none)
     uint64_t goNs;              ///< round OL3: when the loading screens are left, the server's clock (0: no go yet)
     int goWhy;                  ///< round OL3: kNetGo*
+    uint64_t firstLoadedNs;     ///< round OL4: when the first slot was loaded (0: none yet)
+    uint64_t waitLogNs;         ///< round OL4: the newest "waiting for" log line
 };
 
 /** Opens the server's socket. @return 0, or -1 */

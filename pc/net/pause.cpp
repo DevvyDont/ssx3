@@ -28,7 +28,10 @@
 #include <string.h>
 
 #include "main/game.h"
+#include "main/gamestate.h"
 #include "main/ssxapp.h"
+#include "race.h"
+#include "../classic.h"
 #include "../../host/plat/input.h"
 
 extern "C" int PcNetClientRacing(void);                         // pc/net/netgame.cpp
@@ -254,6 +257,50 @@ extern "C" int PcHook_pause_quit(int option)
     PcNetClientQuit("Quit from the pause menu");
     PcRaceLeave("Quit from the pause menu");
     return 1;
+}
+
+/**
+ * Round OL4: pause_hold (cGame::activatePauseMenu, first): online, no pause menu before the race's start (before the
+ * barrier, the intro, the gate's countdown: kGFSM_EventStart .. kGFSM_Gate). A menu opened in the countdown stayed
+ * open as the race started under it (kGFSM_Gate -> kGFSM_Riding); the start dropped the menu but left its pause
+ * state on the stack, so each later menu took that state's flags (0xFFFFFFDF: the simulation stops) and the race
+ * stopped under it (a loopback Race, START in the countdown).
+ * @param game the game module
+ * @return 1 online before the start (no menu), else 0
+ */
+extern "C" int PcHook_pause_hold(struct cGame* game)
+{
+    static int sLogged;
+    int st = game ? game->mCurrentStateID : -1;
+    if (PcClassic() || !PcRaceActive() || !(PcRaceTick() < 0 || (st >= kGFSM_EventStart && st <= kGFSM_Gate)))
+        return 0;
+    if (!sLogged && !PcRollbackResimulating()) {
+        sLogged = 1;
+        fprintf(stderr, "[net] pause: no menu before the race's start (race tick %d, game state %d)\n", PcRaceTick(),
+                st);
+    }
+    return 1;
+}
+
+/**
+ * Round OL4: pause_ctrl (cGame::activatePauseMenu, a local rider's controller id before its START is read, and the
+ * pause owner it becomes): online, this machine's pad, port 0. The descriptor binds human slot 1 to port 1 (the
+ * PS2's second pad); the race rebuilds that port's pad from the slot's samples for each tick (pc/net/race.cpp
+ * PcRaceTickInput, which reads the local samples from port 0), but the pause check runs before the tick, on the
+ * device pads, and a PC has no pad on port 1: a client in slot 1 never opened the pause menu (the user's races, slot
+ * 1; their Slopestyle, slot 0). Port 0 also gives the menu the pad (the UI's pad number is the owner's).
+ * @param ctrlId in: the slot's controller id; out: 0 in a descriptor race with a local rider (online)
+ */
+extern "C" void PcHook_pause_ctrl(int* ctrlId)
+{
+    if (ctrlId && *ctrlId != 0 && !PcClassic() && PcRaceActive() && PcRaceLocalSlot() >= 0) {
+        static int sSaid;
+        if (!sSaid && !PcRollbackResimulating()) {
+            sSaid = 1;
+            fprintf(stderr, "[net] pause: this machine's pad is port 0 (the slot's port %d)\n", *ctrlId);
+        }
+        *ctrlId = 0;
+    }
 }
 
 /**

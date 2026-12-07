@@ -130,6 +130,11 @@ void PcNetFormatHeatRestart(int heat, int base);
 
 /** True while @p slot's rider rides under the server's bot with its score frozen (the nametags' AUTO mark). */
 int PcNetFormatSlotAuto(int slot);
+/**
+ * Round OL4 (pc/net/netgame.cpp): true while the server's bot rides human @p slot in any event (late at the go, a
+ * drop, a reconnect), as this client's newest tick says: the nametags' AUTO mark. Presentation only.
+ */
+int PcNetSlotOnAuto(int slot);
 
 /**
  * The race's end (pc/net/race.cpp's standings, every machine): a Showoff's result line, the server's results to the

@@ -75,6 +75,11 @@ void PcNetLoadProgress(int percent);
  */
 int PcNetLoadState(unsigned char* state, int maxSlots, int* deadlineMs, int* pingMs);
 /**
+ * Round OL4: the race server's go, once it came: its reason (kNetGoAll 0, kNetGoDeadline 1, kNetGoCap 2, kNetGoStall
+ * 3: pc/net/protocol.h), or -1 before it (or without a client session).
+ */
+int PcNetLoadGo(void);
+/**
  * Round OL3 (SESSION.md section 32): the race's load is done and the game load screen would leave (pc/hub/hubload.cpp's
  * game_load_hold, every frame from then): nonzero holds it there until the race server's go, so every client starts its
  * intro together. The first call reports this client loaded. 0 (no hold) without a client session, for a spectator, a

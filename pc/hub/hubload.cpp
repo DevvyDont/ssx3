@@ -41,11 +41,21 @@
 #include "../classic.h"
 #include "../net/nethub.h"
 #include "../net/race.h"
+
+extern "C" unsigned long long PlatNetNowNs(void);  // host/plat/udp.h: the monotonic wall clock
 #include "../../host/plat/hostlog.h"
 
 extern tBELocationDB cBELibrary_locationDB[];
 
 namespace {
+
+/** The go's reasons (pc/net/protocol.h kNetGo*: PcNetLoadGo). */
+enum { kGoAll = 0, kGoDeadline = 1, kGoCap = 2, kGoStall = 3 };
+/**
+ * Round OL4: a rider's load still this long reads "no progress" (pc/net/session.h kNetLoadQuietMs: the race server's
+ * countdown is then the stall's).
+ */
+const unsigned int kStillMs = 15000;
 
 /** Tips for the panel's foot (one a race). */
 const char* const kTips[] = {
@@ -66,6 +76,11 @@ struct LoadOverlay {
     bool logged;
     bool fed;                   ///< the race server's load states have come (round H3)
     bool localAuto;             ///< round OL3: the server's word on this client: AUTO (not loaded at the go)
+    int movePct[kPcRaceSlots];  ///< round OL4: each slot's percent as last heard, and when it last changed
+    unsigned int moveMs[kPcRaceSlots];
+    unsigned long long feedNs;  ///< round OL4: the wall clock at the first NetFeed (the load's timeline, the log)
+    float step;                 ///< round OL4: the game's load bar's step logged last (LoadTimer.target)
+    bool doneSaid;              ///< round OL4: the load's time is logged
 } gLoad;
 
 bool On()
@@ -265,10 +280,12 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     PcUiRect rule = {x, by - 12.0f, p.w - 2.0f * pad, 1.0f};
     PcUiBox(rule, PcUiAlpha(0x40F5D678u, in), PcUiAlpha(0x40F5D678u, in), false, 0.0f, 0, 0.0f);
     by -= 12.0f + 14.0f + 21.0f;
-    int ready = 0, waiting = 0, waitSlot = -1, waitPct = 101;
+    int ready = 0, waiting = 0, waitSlot = -1, waitPct = 101, autos = 0, autoSlot = -1;
     for (int i = 0; i < d.riders && i < kPcRaceSlots; i++) {
         int st = i >= d.humans ? kPcHubLoadReady : SlotState(i, localPercent);
         ready += st == kPcHubLoadReady || st == kPcHubLoadEmpty;
+        if (i < d.humans && i != gLoad.local && st == kPcHubLoadAuto)
+            autos++, autoSlot = autoSlot < 0 ? i : autoSlot;            // round OL4: the go left it on AUTO
         if (i < d.humans && i != gLoad.local && st != kPcHubLoadReady && st != kPcHubLoadAuto) {
             int pct = st >= 0 && st <= 100 ? st : -1;          // round OL3: the slowest is named (nothing heard first)
             if (waitSlot < 0 || pct < waitPct)
@@ -317,13 +334,30 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
         char who[24];
         if (waiting == 1) {
             SlotName(waitSlot, who, sizeof who);
-            snprintf(line, sizeof line, "Waiting for %s", who);
+            bool still = gLoad.moveMs[waitSlot] && now - gLoad.moveMs[waitSlot] >= kStillMs;
+            if (waitPct >= 0 && still)
+                snprintf(line, sizeof line, "No progress from %s (%d%%)", who, waitPct);  // round OL4
+            else if (waitPct >= 0)
+                snprintf(line, sizeof line, "Waiting for %s (%d%%)", who, waitPct);   // round OL4: its load
+            else
+                snprintf(line, sizeof line, "Waiting for %s", who);
         } else if (waiting > 1) {
             SlotName(waitSlot, who, sizeof who);
             if (waitPct >= 0)
                 snprintf(line, sizeof line, "Waiting for %d riders  -  %s at %d%%", waiting, who, waitPct);
             else
                 snprintf(line, sizeof line, "Waiting for %d riders  -  %s", waiting, who);
+        } else if (autos) {
+            // round OL4: the go came with riders not loaded: they start on AUTO and join when loaded
+            int why = PcNetLoadGo();
+            const char* because = why == kGoStall ? "load stalled" : why == kGoDeadline ? "60 s load limit"
+                                  : why == kGoCap ? "load cap" : "not loaded";
+            SlotName(autoSlot, who, sizeof who);
+            if (autos == 1)
+                snprintf(line, sizeof line, "Starting  -  %s on AUTO (%s)", who, because);
+            else
+                snprintf(line, sizeof line, "Starting  -  %d riders on AUTO (%s)", autos, because);
+            lineC = kPcUiAmber;
         } else {
             snprintf(line, sizeof line, "All riders ready  -  starting");
         }
@@ -335,9 +369,13 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
         }
     }
     float bw = PcUiText(x, by, 72.0f, PcUiAlpha(bigC, in), big, kPcUiBold | kPcUiShadow);
-    PcUiTextWrap(x + bw + 18.0f, by + 30.0f, p.x + p.w - pad - (x + bw + 18.0f), 27.0f, PcUiAlpha(lineC, in), line,
-                 kPcUiBold);
-    (void)now;
+    // round OL4: the line beside the big word ends above the bar: a narrow panel (4:3) wraps it, so it gets smaller
+    // (down to 19) and starts higher rather than run into the bar
+    float lx = x + bw + 18.0f, lw = p.x + p.w - pad - lx, ls = 27.0f, lh = PcUiTextHeight(lw, ls, line);
+    while (lh > 78.0f && ls > 19.0f)
+        lh = PcUiTextHeight(lw, --ls, line);
+    float ly = by + 78.0f - lh < by + 30.0f ? by + 78.0f - lh : by + 30.0f;
+    PcUiTextWrap(lx, ly, lw, ls, PcUiAlpha(lineC, in), line, kPcUiBold);
 }
 
 /** The frame: the backdrop, the title plate, the cards, the panel. */
@@ -405,6 +443,24 @@ void NetFeed()
 {
     int pct = SSXApp ? (int)(SSXApp->LoadTimer.loadpercent + 0.5f) : 0;
     PcNetLoadProgress(pct);
+    // round OL4: the load's timeline in the log (each step of the game's load bar, then the load's end), for the
+    // slow PCs' load times (notes/online/HUB.md section 32)
+    unsigned int now = PcUiNowMs();
+    unsigned long long wall = PlatNetNowNs();   // the wall clock: PcUiNowMs counts drawn frames, few in a load
+    if (!gLoad.feedNs)
+        gLoad.feedNs = wall ? wall : 1;
+    if (SSXApp && !gLoad.doneSaid) {
+        float target = SSXApp->LoadTimer.target;
+        if (target != gLoad.step) {
+            gLoad.step = target;
+            HostLog("hub", "loading: the load bar's step to %.1f%% at %.2f s", target, (wall - gLoad.feedNs) / 1e9);
+        }
+        if (SSXApp->LoadState == cAppMan::kLoadFinished) {
+            gLoad.doneSaid = true;
+            HostLog("hub", "loading: the race's load took %.2f s (from the loading screen's first frame)",
+                    (wall - gLoad.feedNs) / 1e9);
+        }
+    }
     unsigned char st[kPcRaceSlots];
     int deadline = -1, ping = -1;
     int n = PcNetLoadState(st, kPcRaceSlots, &deadline, &ping);
@@ -413,6 +469,8 @@ void NetFeed()
             gLoad.ping[i] = ping, gLoad.localAuto = st[i] == 0xFE;  // (its load is the game's own counter)
         else
             PcHubLoadSetSlot(i, st[i] == 0xFF ? kPcHubLoadUnknown : st[i], -1);
+        if (st[i] != gLoad.movePct[i] || !gLoad.moveMs[i])
+            gLoad.movePct[i] = st[i], gLoad.moveMs[i] = now ? now : 1;     // round OL4: its load moved
     }
     if (n) {
         if (!gLoad.fed)

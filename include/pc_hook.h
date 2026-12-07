@@ -443,6 +443,15 @@ PC_HOOK_DECL_INT(pause_open, (struct cGame* game));
 PC_HOOK_DECL_INT(pause_live, (struct cGame* game));
 PC_HOOK_DECL(pause_menu, (int* options, int* count));
 PC_HOOK_DECL_INT(pause_quit, (int option));
+/* Round OL4 (pc/net/pause.cpp; SESSION.md section 33): pause_ctrl (cGame::activatePauseMenu, a local rider's
+ * controller id, before its pad is read): online, *ctrlId becomes 0, this machine's pad (the race reads the local
+ * slot's samples from port 0): the descriptor binds slot 1 to port 1, which has no pad on a PC, so a client in slot 1
+ * never saw START. Offline the PS2's id. */
+PC_HOOK_DECL(pause_ctrl, (int* ctrlId));
+/* Round OL4: pause_hold (cGame::activatePauseMenu, first): online, nonzero before the race's start (the intro, the
+ * gate's countdown): the menu would stay open as the race starts under it, the start dropped the menu but left its
+ * pause state on the stack, and every later menu then stopped the race (the leftover state's flags). */
+PC_HOOK_DECL_INT(pause_hold, (struct cGame* game));
 /* Tricky's Cracked panes (pc/tracks/hits.cpp, round R2B; notes/tracks/TRICKY.md 20). track_object_hits
  * (cRider::objectIntersect, after the static-object test): the rider's @p n hits, all of them (the game keeps one);
  * track_rider_touchdown (cAirMotion::resolve, a touchdown): the surface landed on (a pane's glass cover stands for the

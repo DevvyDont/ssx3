@@ -195,6 +195,7 @@ struct Net {
     uint64_t loadDoneNs;        ///< round OL3: client: when the load was done (the hold's first frame)
     int loadDelaySaid;          ///< round OL3: SSX3_NET_LOAD_DELAY's log line is out
 } g;
+unsigned char sAutoShown[kNetMaxSlots];     ///< round OL4: PcNetSlotOnAuto (each human slot on the server's bot)
 
 /** The build id every connect is checked against: the fork revision the build was made from. */
 uint32_t BuildId()
@@ -448,10 +449,14 @@ int Open()
         }
         cfg.sec = secure ? &sc : NULL;
         {
-            // round H3: SSX3_NET_LOAD_WAIT=ms: the load deadline (the service's races: 20000); unset, the start
-            // waits for every slot (the .bat races and the tests)
+            // round H3: SSX3_NET_LOAD_WAIT=ms: the load deadline (the service's races: 60000 since round OL4);
+            // unset, the start waits for every slot (the .bat races and the tests)
             const char* w = getenv("SSX3_NET_LOAD_WAIT");
             cfg.loadWaitMs = w && atoi(w) > 0 ? atoi(w) : 0;
+            // round OL4: SSX3_NET_LOAD_STALL=ms: a slot whose load has not moved this long stalls (the go need not
+            // wait for it); unset: kNetLoadStallMs with a load deadline, none without
+            w = getenv("SSX3_NET_LOAD_STALL");
+            cfg.loadStallMs = w && *w ? (atoi(w) > 0 ? atoi(w) : 0) : cfg.loadWaitMs > 0 ? kNetLoadStallMs : 0;
             // round N5: SSX3_NET_LOAD_CAP=ms: no slot ready by then (from the open), the race starts on the bot, or
             // is called off when no client is in it; unset: 3 times the load deadline (none without one)
             w = getenv("SSX3_NET_LOAD_CAP");
@@ -1258,6 +1263,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
             PcNetClientInput(c, s, t, &p);
             Feed(s, t, &p);
             PcNetFormatSetAuto(s, t, PcNetClientUsedAuto(c, s, t));          // round OM1a: a Showoff's input
+            sAutoShown[s] = (unsigned char)(PcNetClientUsedAuto(c, s, t) != 0);  // round OL4: the name tags
         }
     }
 }
@@ -1633,6 +1639,15 @@ extern "C" int PcNetRequestEnd(void)
     return sent;
 }
 
+/**
+ * Round OL4: 1 while the server's bot rides human slot @p slot (AUTO: late at the go, a drop, a reconnect), as the
+ * newest tick's inputs say; presentation only (the riders' name tags, pc/net/spectate.cpp), never simulation.
+ */
+extern "C" int PcNetSlotOnAuto(int slot)
+{
+    return g.mode == kClient && g.cli && slot >= 0 && slot < kNetMaxSlots && sAutoShown[slot];
+}
+
 extern "C" int PcNetClientRacing(void)
 {
     return g.mode == kClient && g.cli && g.started && !g.resyncing;
@@ -1886,14 +1901,29 @@ extern "C" int PcNetHubDataHash(unsigned int* hash)
     return 1;
 }
 
+static int LoadDelayed(uint64_t now);
+static int LoadTestPercent(uint64_t now, int percent);
+
 extern "C" void PcNetLoadProgress(int percent)
 {
     pthread_mutex_lock(&g.mu);
     if (g.mode == kClient && g.cli && !g.started && !g.cli->loaded) {
         // the pump sends it (every 250 ms); round OL3: 99 at most until the load is done (PcNetLoadHold: 101)
+        percent = LoadTestPercent(PlatNetNowNs(), percent);
         g.cli->loadPct = percent < 0 ? 0 : percent > 99 ? 99 : percent;
     }
     pthread_mutex_unlock(&g.mu);
+}
+
+extern "C" int PcNetLoadGo(void)
+{
+    int why = -1;
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli && g.cli->haveGo) {
+        why = g.cli->go.why;
+    }
+    pthread_mutex_unlock(&g.mu);
+    return why;
 }
 
 extern "C" int PcNetLoadState(unsigned char* state, int maxSlots, int* deadlineMs, int* pingMs)
@@ -1923,13 +1953,41 @@ extern "C" int PcNetLoadState(unsigned char* state, int maxSlots, int* deadlineM
  * Round OL3, a test: SSX3_NET_LOAD_DELAY=MS: this client's load counts as not done until MS after it began (a slow
  * loader: its loading screen holds, its LOADING stays below 100). @return 1 while delayed
  */
-static int LoadDelayed(uint64_t now)
+static int sDelayMs = -1;            ///< SSX3_NET_LOAD_DELAY (0: none)
+static int sFreezePct = -1;          ///< round OL4: SSX3_NET_LOAD_FREEZE (-1: none)
+
+static void LoadTestRead(void)
 {
-    static int sDelayMs = -1;
     if (sDelayMs < 0) {
         const char* e = getenv("SSX3_NET_LOAD_DELAY");
         sDelayMs = e && atoi(e) > 0 ? atoi(e) : 0;
+        e = getenv("SSX3_NET_LOAD_FREEZE");
+        sFreezePct = e && *e && atoi(e) >= 0 && atoi(e) <= 99 ? atoi(e) : -1;
     }
+}
+
+/**
+ * Round OL4, the tests' slow loads: with SSX3_NET_LOAD_DELAY=MS the percent sent rises steadily to 99 over MS from the
+ * load's start (a slower PC's load bar, still moving); SSX3_NET_LOAD_FREEZE=P instead stops the game's own percent at
+ * P (a load that stalls there at once, held by the delay). @return the percent to send for the game's @p percent
+ */
+static int LoadTestPercent(uint64_t now, int percent)
+{
+    LoadTestRead();
+    if (!sDelayMs || !g.loadNs) {
+        return percent;
+    }
+    if (sFreezePct >= 0) {
+        return percent < sFreezePct ? percent : sFreezePct;
+    }
+    uint64_t ms = (now - g.loadNs) / 1000000ull;
+    int steady = ms >= (uint64_t)sDelayMs ? 99 : (int)(ms * 99 / (uint64_t)sDelayMs);
+    return percent < steady ? percent : steady;
+}
+
+static int LoadDelayed(uint64_t now)
+{
+    LoadTestRead();
     if (!sDelayMs || now - g.loadNs >= (uint64_t)sDelayMs * 1000000ull) {
         return 0;
     }

@@ -19,14 +19,23 @@
 // a widget's data there, is pc/ui's own shadow colour, kShadow); kPcUiBold has no game equivalent (the font has one
 // weight): the regular weight is drawn. Colours: pc/ui's are the shown values (Argb). A character the font lacks is
 // left out (logged once).
+// Round OL4 (notes/online/HUB.md section 32): every draw sets up the front end's 2D itself (Scope2D:
+// cUIEngine::render2D's draw state, view and 640 x 480 orthographic viewport), so the text draws in any state. The
+// hub's pages draw inside a UI engine's render2D and had it; the loading screen (game_load_2d replaces
+// cUIEngine_render2D) did not, and its glyphs went through whatever view the game had left: no text at all on the
+// user's loading screen. Each draw is checked (Check): a string with glyphs that makes no draw, a draw without the
+// font's texture or one a back end skips, or glyphs far from where they were asked for, is logged as "[ui] text: NOT
+// DRAWN" (the gates fail on it).
 #define SKIP_ASM 1
 #define HOST 1
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "main/ssxapp.h"
 #include "render/2drender.h"
 #include "render/font.h"
+#include "render/graphicsman.h"
 #include "ui/uifontinterface.h"
 
 #include "ui.h"
@@ -36,6 +45,9 @@
 #include "../../host/plat/hostlog.h"
 
 extern t2Vector kDefaultShadowOffset;   // ui/uivector: the text widgets' drop shadow offset, (2, 2)
+extern cGraphicsMan* sUiGrMan __asm__("GrMan");                                    // the game's renderer
+extern sDrawState sUiDefaultDrawState __asm__("sDrawState_s_defaultDrawState");    // cUIEngine::render2D's base
+extern t4Matrix sUiIdentity __asm__("t4mat_Identity");
 
 namespace {
 
@@ -48,6 +60,42 @@ sGfxUiText gText;                           ///< this frame's text: the game's d
 const cFont* gHasFont;                      ///< the font gHas was made for
 unsigned char gHas[256];                    ///< 1: the font has a glyph for the code
 unsigned char gWarned[256];                 ///< 1: its lack was logged
+int gFaults;                                ///< round OL4: strings Check found not drawn (PcUiTextFaults)
+unsigned int gFaultLogged;                  ///< the fault kinds logged (one line each)
+
+/**
+ * Round OL4: cUIEngine::render2D's 2D set-up around one draw: the draw state pushed and reset to the default with the
+ * UI's bits (word 0: clamp 3; word 1: blend mode 5, AREF 20, alpha test off, Z mask on, Z test 2: the words
+ * StateFromDrawState reads, host/gfx/pcgraphicsman.cpp), the view (identity) and the viewport (0, 0, 640 x 480,
+ * orthographic) pushed and set; all popped after. Nested inside a UI engine's own render2D it sets the same.
+ */
+struct Scope2D {
+    cGraphicsMan* gm;
+    explicit Scope2D(cGraphicsMan* g) : gm(g)
+    {
+        if (!gm)
+            return;
+        sDrawState*& top = gm->m_pCurrentDrawState;
+        top[1] = top[0];
+        top++;
+        *top = sUiDefaultDrawState;
+        gm->PushView();
+        gm->PushViewport();
+        gm->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, -1.0f, 1.0f, 0, 1);
+        gm->SetView1(sUiIdentity);
+        top->m_bitGroups[1] = (top->m_bitGroups[1] & ~(0x1Fu << 2 | 0xFFu << 12 | 3u << 20 | 1u << 22 | 3u << 23))
+                              | 5u << 2 | 20u << 12 | 1u << 22 | 2u << 23;
+        top->m_bitGroups[0] = (top->m_bitGroups[0] & ~(3u << 2)) | 3u << 2;
+    }
+    ~Scope2D()
+    {
+        if (!gm)
+            return;
+        gm->PopViewport();
+        gm->PopView();
+        gm->m_pCurrentDrawState--;
+    }
+};
 
 /** The front end's menu font (FEFONT.SFN), or 0 before the game loaded it. */
 cFont* Font()
@@ -125,7 +173,53 @@ float Extent(cFont* f, const char* text, float s)
     return r.W / kGsX;
 }
 
+/**
+ * Round OL4: whether the game drew pc/ui's string @p text (@p n of its draws from index @p first of gText) where a
+ * back end shows it: some draw for a string with glyphs; each draw the font's texture @p tex, the frame's own (no
+ * pass, record or target), every channel written; its first glyph within half a line of the anchor asked for (@p x,
+ * @p y, canvas units; the clip space of ToClip: the 640 x 448 screen, the 480-line layout on its 448 lines, x from
+ * the layout's left edge). A fault is counted and logged once a kind.
+ */
+void Check(const char* text, int first, int n, int tex, float x, float y, float size)
+{
+    const char* why = 0;
+    unsigned int kind = 0;
+    float cx = 0.0f, cy = 0.0f;
+    if (n <= 0) {
+        why = "no draw made", kind = 1;
+    } else {
+        for (int i = first; i < first + n && !why; i++) {
+            const sGfxDraw& d = gText.mDraws[i];
+            if (d.mState.mTexture != tex)
+                why = "not the font's texture", kind = 2;
+            else if (d.mPass >= 0 || d.mRecord >= 0 || d.mTarget >= 0)
+                why = "a draw the back ends skip", kind = 4;
+            else if (d.mState.mWriteMask)
+                why = "a draw that writes no colour", kind = 8;
+        }
+        const sGfxVertex* v = gText.mVertices + gText.mDraws[first].mFirstVertex;
+        float ex = x * kGsX / 320.0f - 1.0f, ey = 1.0f - y * kGsY * (448.0f / 480.0f) / 224.0f;
+        float tol = 0.5f * (size * 2.0f) * kGsY * (448.0f / 480.0f) / 224.0f + 0.05f;
+        cx = v->mX, cy = v->mY;
+        if (!why && (!(cx > ex - tol && cx < ex + tol) || !(cy > ey - tol - 0.1f && cy < ey + tol)))
+            why = "drawn away from its place", kind = 16;
+    }
+    if (!why)
+        return;
+    gFaults++;
+    if (gFaultLogged & kind)
+        return;
+    gFaultLogged |= kind;
+    HostLog("ui", "text: NOT DRAWN (%s): \"%.40s\" at %.0f, %.0f (first corner %.3f, %.3f), texture %d, %d draws",
+            why, text, x, y, cx, cy, tex, n);
+}
+
 } // namespace
+
+int PcUiTextFaults(void)
+{
+    return gFaults;
+}
 
 void PcUiTextBegin(void)
 {
@@ -176,9 +270,15 @@ float PcUiText(float x, float y, float size, unsigned int colour, const char* te
     } else {
         f->ShadowOffset.x = f->ShadowOffset.y = 0.0f;
     }
-    f->text(x * kGsX, y * kGsY, buf);
+    {
+        // round OL4: the front end's 2D whatever the caller's state (SSX3_UI_TEXT_SCOPE=0, a test: without it)
+        static const int kScope = !getenv("SSX3_UI_TEXT_SCOPE") || atoi(getenv("SSX3_UI_TEXT_SCOPE")) != 0;
+        Scope2D scope(kScope ? sUiGrMan : 0);
+        f->text(x * kGsX, y * kGsY, buf);
+    }
     saved.restore(f);
     int first = gText.mNumDraws, n = GfxUiTextTake(mark, &gText);
+    Check(buf, first, n, f->TextureID, x, y, size);
     if (n <= 0)
         return w;
     sGfxUiQuad* last = PcUiQuadLast();              // a run straight after the last one joins it

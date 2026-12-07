@@ -560,7 +560,7 @@ int PcNetReadGo(PcNetBuf* b, PcNetGoMsg* m)
 {
     m->goUs = R32(b);
     m->why = (uint8_t)R8(b);
-    return b->ok && m->why <= kNetGoCap;
+    return b->ok && m->why <= kNetGoStall;
 }
 
 uint32_t PcNetFnv32(const void* data, int n, uint32_t seed)

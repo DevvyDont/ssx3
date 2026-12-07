@@ -248,8 +248,10 @@ void Label(cAI* ai, int i, char* buf, int size)
     for (; name[n] && n < size - 1; n++)
         buf[n] = name[n] >= 'a' && name[n] <= 'z' ? (char)(name[n] - 32) : name[n];   // the big font's capitals
     buf[n] = 0;
-    if (slot >= 0 && PcNetFormatSlotAuto(slot) && n + 5 < size)
-        memcpy(buf + n, " AUTO", 6);            // round OM1a: a Showoff rider on the server's bot (score frozen)
+    // round OM1a: a Showoff rider on the server's bot (score frozen); round OL4: any human the bot rides (late at
+    // the go, dropped, reconnecting), in every event
+    if (slot >= 0 && (PcNetFormatSlotAuto(slot) || PcNetSlotOnAuto(slot)) && n + 5 < size)
+        memcpy(buf + n, " AUTO", 6);
 }
 
 int Racing(cAI* ai, int i, const cRider* me)
