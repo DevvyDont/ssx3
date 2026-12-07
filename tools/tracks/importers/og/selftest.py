@@ -88,8 +88,23 @@ def main():
           'slots': [[-1, 0, -1, -1, 1, -1, -1], [-1, 2, -1, -1, 1, -1, -1]]}
     inst = [(0, 0, {'flags': 0xA1, 'method': 2, 'slots': 0}), (0, 1, {'flags': 0x21, 'method': 1, 'slots': 0}),
             (0, 2, {'flags': 0xA1, 'method': 1, 'slots': 1})]
-    check(ogbehaviours.cracked(fx, inst) == {(0, 0): (2.0, 0, 1)},
+    check(ogbehaviours.cracked(fx, inst) == {(0, 0): (2.0, 0, 1, None)},
           'behaviours: a solid Cracked object (strength 2, break slot 4); not hit-only, not with a lifetime', fails)
+    # a hit-only pane whose break kills one solid object (round T7T: Megaplex's GlassPane over its GlassSurface): mapped
+    # with that object as its cover
+    fx['stream'] += struct.pack('<HHHHHHi', 6, 16, 0, 0, 3, 0, 1)
+    fx['effect_index'].append((1, 44))
+    fx['slots'].append([-1, 0, -1, -1, 3, -1, -1])
+    inst += [(0, 3, {'flags': 0xA0, 'method': 1, 'slots': -1}), (0, 4, {'flags': 0x21, 'method': 1, 'slots': 2})]
+    check(ogbehaviours.cracked(fx, inst) == {(0, 0): (2.0, 0, 1, None), (0, 4): (2.0, 0, 3, (0, 3))},
+          'behaviours: a hit-only Cracked pane whose break kills one solid object: that object its cover', fails)
+    # a TrickTrigger hit chain (round T7T, OG.md 26): its points (+12) and its hold (+16 s x 60)
+    import ogparticles
+    tt = {'stream': struct.pack('<HHihhif', 0, 20, 21, 0, 0, 1000, 20.0), 'effect_index': [(1, 0)],
+          'slots': [[-1, 0, -1, -1, -1, -1, -1]]}
+    check(ogparticles.trick_trigger(tt, {'slots': 0}) == (1000, 1200) and
+          ogparticles.trick_trigger(fx, {'slots': 0}) is None,
+          'particles: a TrickTrigger hit chain gives its points and hold frames; a Cracked one none', fails)
     # .aip: one race line, one AI path, 8 lanes on AI path 0
     path = struct.pack('<III', 0, 1, 1) + struct.pack('<9f', *([0.0] * 9)) + struct.pack('<4f', 1.0, 0.0, 0.0, 100.0)
     path += struct.pack('<iiff', 9, 0, 50.0, 60.0)

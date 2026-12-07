@@ -60,7 +60,9 @@ extern cWScriptMan* sHitsWScriptMan __asm__("cWScriptMan_TheWScriptMan");   // t
 namespace {
 
 enum {
-    kMaxPanes = 64,         ///< Megaplex 20 (the only Tricky course with Cracked nodes, RECON_U.md 2.1)
+    kMaxPanes = 256,        ///< Tricky's Megaplex 20 (its only course with Cracked nodes, RECON_U.md 2.1); SSX 2000's
+                            ///< Elysium 40 and Megaplex 88 (round T7T: raised from 64, a PC limit only:
+                            ///< memory pc-raise-hardware-limits; the ring takes 256 x 2 KB from the first pane)
     kRing = 256,            ///< ticks of state kept (deeper than any rollback: checked each tick)
     kCooldown = 30,         ///< frames a hit locks the next out (0x1455a0 counts it down, 0x145808 sets it)
     kRiders = 6,

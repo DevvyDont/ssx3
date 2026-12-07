@@ -315,7 +315,8 @@ def build(up, fx, instances, out, unsupported, starts=(), rollers=None, cracked=
     # runs at strength 0 (hits.cpp): State 2 on itself -> MakeDead, an apply -> what the applied effect starts on its
     # target (the junk twin's MakeMeshAnim) and MakeDead where that effect holds a State 2
     left = {}
-    for ck, (_, _, brk) in sorted((cracked or {}).items(), key=lambda kv: flat[kv[0]]):
+    bank = set((out.sounds or {}).get('patches', []))
+    for ck, (_, _, brk, _) in sorted((cracked or {}).items(), key=lambda kv: flat[kv[0]]):
         n = flat[ck]
         if n not in ir_of:
             continue
@@ -333,8 +334,12 @@ def build(up, fx, instances, out, unsupported, starts=(), rollers=None, cracked=
                         for tt, bb in _og_records(fx, te)):
                     calls.append(['MakeDead', {'InstId': {'instance': ir_of[flat[(tc, ti)]]},
                                                'Type': tricky_scripts.STATE_DEAD[STATE_DEAD]}])
+            elif t == SOUND and len(b) >= 8 and struct.unpack_from('<i', b, 4)[0] in bank:
+                # the break's sound (0x1233d0 -> 0x1fe810: the course bank's patch at the owner): PlayAudio, which
+                # pc/tracks/sounds.cpp plays on an imported track (round T7T)
+                calls.append(['PlayAudio', {'InstId': 'self', 'SoundId': struct.unpack_from('<i', b, 4)[0]}])
             else:
-                what = 'record %d (a sound: not played)' % t if t == SOUND else 'record %d' % t
+                what = 'record %d (a sound not in the course bank)' % t if t == SOUND else 'record %d' % t
                 left[what] = left.get(what, 0) + 1
         if not calls:
             continue

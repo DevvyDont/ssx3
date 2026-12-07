@@ -231,9 +231,11 @@ def _sound_ids(recs):
     return [struct.unpack_from('<i', b, 0)[0] for t, b in recs if t == R_SOUND and len(b) >= 4]
 
 
-def build(up, base, disc, fx, models, instances, names, unsupported, prov):
+def build(up, base, disc, fx, models, instances, names, unsupported, prov, extra=frozenset(), handled=frozenset()):
     """The sounds chunk of track @p up (course file name @p base): -> (sounds.json's object or None, the bank or None).
-    @p fx: wfx.read; @p models: wdr.read; @p instances: [(cell, index, decoded)]; @p names: {(cell, index): name}."""
+    @p fx: wfx.read; @p models: wdr.read; @p instances: [(cell, index, decoded)]; @p names: {(cell, index): name};
+    @p extra: the patches the particles chunk's box rows play (IR 1.43, round T7T), kept in the bank too; @p handled:
+    the (owner, slot) chains whose other sounds those rows play (not listed here as not played)."""
     sid = lambda cell, k: 'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k)
     try:
         e = disc.read(ob.SERIAL)
@@ -270,15 +272,18 @@ def build(up, base, disc, fx, models, instances, names, unsupported, prov):
                                                 and 0 <= ob._i(b, 12) < len(fx['effect_index']))
             if not n_all:
                 continue
+            mine = ((cell, k), slot) in handled
             if slot != ob.HIT_SLOT or not ins['flags'] & ob.F_HITS or ins['method'] == ob.M_NONE:
-                other['%d sounds in slot-%d chains%s' % (n_all, slot, '' if slot != ob.HIT_SLOT else
-                                                         ' of objects that report no hit')] += 1
+                if not mine:
+                    other['%d sounds in slot-%d chains%s' % (n_all, slot, '' if slot != ob.HIT_SLOT else
+                                                             ' of objects that report no hit')] += 1
                 continue
             now = recs
             for j, (t, _) in enumerate(recs):
                 if t in (ob.WAIT, ob.SPEED_TEST):
                     now = recs[:j]
-                    later['sounds after a wait or a speed test in hit chains'] += len(_sound_ids(recs[j:]))
+                    later['sounds after a wait or a speed test in hit chains'] += 0 if mine else \
+                        len(_sound_ids(recs[j:]))
                     break
             once, frames = _gate(now)
             centre, axes = ob._trigger_box(ins, fx, models)
@@ -292,7 +297,7 @@ def build(up, base, disc, fx, models, instances, names, unsupported, prov):
                     for j, (t2, _) in enumerate(sub):
                         if t2 in (ob.WAIT, ob.SPEED_TEST):
                             later['sounds after a wait or a speed test in applied effects'] += \
-                                len(_sound_ids(sub[j:]))
+                                0 if mine else len(_sound_ids(sub[j:]))
                             sub = sub[:j]
                             break
                     plays += [((tc, ti), i) for i in _sound_ids(sub)]
@@ -301,7 +306,7 @@ def build(up, base, disc, fx, models, instances, names, unsupported, prov):
                 hits.append({'owner': sid(cell, k), 'at': sid(pc, pk), 'patch': patch, 'once': once,
                              'frames': frames, 'pos': [_hex(m[12]), _hex(m[13]), _hex(m[14])],
                              'centre': centre, 'axes': axes, 'name': names.get((cell, k)) or ''})
-    keep = {h['patch'] for h in hits}
+    keep = {h['patch'] for h in hits} | set(extra)
     if not keep:
         for why, c in sorted((other + later).items()):
             unsupported.append({'source': 'og:%s.WFX:effects' % up, 'what': 'sounds: %d %s: not played' % (c, why)})

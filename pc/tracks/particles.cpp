@@ -22,6 +22,8 @@
 // Round T7P (notes/tracks/OG.md 22): SSX (2000)'s emitters come the same way (the same parameter block), and a
 // version-4 member adds trigger boxes (a hit-only trigger is no instance: a rider entering its box fires its fires,
 // each behind its record-4 test, drawn once per hit; the fireworks) and the snowfall (pc/tracks/snowfall.cpp).
+// Round T7T (OG.md 26): a version-5 member adds SSX 2000's TrickTrigger boxes (the fireworks of a landing that scored)
+// and the box rows' sounds (after their waits, behind their tests: pc/tracks/sounds.cpp plays them).
 // Presentation only: the emitters live in host memory, their random seeds come from this file's generator (never
 // BXrand: cStaticEmitter::setupEmitter's randomize is not called), they advance on presented ticks only (nothing
 // happens in a rollback's re-simulation), and no game state is read back from them.
@@ -35,6 +37,8 @@
 #pragma clang diagnostic ignored "-Weverything"
 #include "ai/ai.h"
 #include "ai/rider.h"
+#include "ai/riderhandler.h"
+#include "ai/ridermetrix.h"
 #include "bx/appman.h"
 #include "main/game.h"
 #include "render/graphicsman.h"
@@ -62,7 +66,9 @@ namespace {
 const unsigned int kHeader = 32;        ///< "PCTP", version, counts, the mark, 0 (ptcmember.py HEAD)
 const unsigned int kImage = 20, kData = 0xD8, kFire = 76, kRow = 8;
 const unsigned int kBox = 56, kBoxFire = 4, kTest = 8, kSnow = 72;  ///< version 4 (round T7P; ptcmember.py)
-const int kMaxBoxes = 1024, kMaxTests = 4096;
+const unsigned int kBox5 = 68, kSound = 16;     ///< version 5 (round T7T): a box, a sound (its box sounds: kBoxFire)
+const int kMaxBoxes = 1024, kMaxTests = 4096, kMaxSounds = 4096;
+const unsigned int kBoxOnce = 1, kBoxTrick = 2;     ///< a box's flags (ptcmember.py BOX_ONCE, BOX_TRICK)
 const int kMaxLive = 512;               ///< emitters alive at once (Snowdream: ~90 endless ones on its props)
 const int kMaxPending = 256;            ///< delayed fires
 const int kMaxImages = 38;              ///< PARTICLE.SSH's table
@@ -92,6 +98,20 @@ struct Box {
     int done;                           ///< a `once` box that has fired
     int busy;                           ///< presented tick before which it takes no new hit (its fires' length)
     unsigned int inside;                ///< the riders inside it last tick (bit per rider)
+    int firstSound, sounds;             ///< version 5: its box sounds
+    int trick;                          ///< version 5: a TrickTrigger (OG 0x12e4d8): fires on a landing that scored
+    int points, hold;                   ///< the points to gain (its +56) and the frames it holds after (+72)
+    int armed;                          ///< the rider its hit armed it for (-1: none: OG's +76)
+    int base;                           ///< that rider's points at the hit (OG's +60)
+};
+/** A box sound (version 5): the sound, and the test it waits on, or -1. */
+struct BoxSound {
+    int sound, test;
+};
+/** A sound (version 5): the course bank's patch, its delay (frames), its place (cm). */
+struct Sound {
+    int patch, delay;
+    float at[3];
 };
 /** A box fire: the fire, and the test (SSX 2000's record 4) it waits on, or -1. */
 struct BoxFire {
@@ -119,6 +139,7 @@ struct Live {
 struct Pending {
     int fire, row, frames;
     unsigned int handle;                ///< the instance the fire is placed on, when it has no matrix of its own
+    int sound;                          ///< version 5: a delayed sound (fire -1), else -1
 };
 
 struct Particles {
@@ -130,11 +151,13 @@ struct Particles {
     tParticleData* data;                ///< nEmitters
     Fire* fire;
     Row* row;
-    int nBoxes, nBoxFires, nTests, nWorld;
+    int nBoxes, nBoxFires, nTests, nWorld, nBoxSounds, nSounds;
     int worldLit;                       ///< the world fires have fired (on the first presented tick)
     Box* box;
     BoxFire* boxFire;
     Test* test;
+    BoxSound* boxSound;                 ///< version 5
+    Sound* sound;
     int* world;                         ///< the world fires: undrawn objects' start emitters (version 4)
     Pending pending[kMaxPending];
     int nPending;
@@ -142,6 +165,7 @@ struct Particles {
     int presented;
     int fired, drawn, culled, dropped;  ///< the log
     int boxHits, failed;                ///< the log: boxes entered, box fires a test stopped
+    int tricks, tricksFired, soundsPlayed;  ///< the log: TrickTrigger hits, their fireworks, box sounds played
 };
 
 Particles sPt;
@@ -284,7 +308,24 @@ void Fire_(int f, int row, unsigned int handle)
         return;
     }
     Pending& p = sPt.pending[sPt.nPending++];
-    p.fire = f, p.row = row, p.frames = fi.delay, p.handle = place;
+    p.fire = f, p.row = row, p.frames = fi.delay, p.handle = place, p.sound = -1;
+}
+
+/** Box sound @p k (version 5): now, or after its delay (counted on presented ticks, as the fires' delays). */
+void Sound_(int k)
+{
+    const Sound& sd = sPt.sound[k];
+    if (sd.delay <= 0) {
+        PcTracksSoundsAt(sd.patch, sd.at);
+        sPt.soundsPlayed++;
+        return;
+    }
+    if (sPt.nPending == kMaxPending) {
+        sPt.dropped++;
+        return;
+    }
+    Pending& p = sPt.pending[sPt.nPending++];
+    p.fire = -1, p.row = -1, p.frames = sd.delay, p.handle = kNoHandle, p.sound = k;
 }
 
 /** The emitter's duration in frames (its fire's delay included): a hit row takes no new hit before it ends. */
@@ -367,17 +408,22 @@ void Draw(cPS2GraphicsMan* gfx, Live& l)
     sPt.drawn++;
 }
 
-/** Reads version 4's boxes, box fires and tests at @p p (bounds checked by the loader). */
-void LoadBoxes(const char* world, const char* want, const unsigned char* p)
+/** Reads version 4's (5's) boxes, box fires (box sounds, sounds) and tests at @p p (bounds checked by the loader). */
+void LoadBoxes(const char* world, const char* want, const unsigned char* p, unsigned int version)
 {
+    const unsigned int boxSize = version >= 5 ? kBox5 : kBox;
+    sPt.boxSound = (BoxSound*)malloc(sizeof(BoxSound) * (unsigned long)(sPt.nBoxSounds + 1));
+    sPt.sound = (Sound*)malloc(sizeof(Sound) * (unsigned long)(sPt.nSounds + 1));
+    if (!sPt.boxSound || !sPt.sound)
+        HostFatal("tracks", "particles: out of memory");
     sPt.box = (Box*)malloc(sizeof(Box) * (unsigned long)(sPt.nBoxes + 1));
     sPt.boxFire = (BoxFire*)malloc(sizeof(BoxFire) * (unsigned long)(sPt.nBoxFires + 1));
     sPt.test = (Test*)malloc(sizeof(Test) * (unsigned long)(sPt.nTests + 1));
     sPt.world = (int*)malloc(sizeof(int) * (unsigned long)(sPt.nWorld + 1));
     if (!sPt.box || !sPt.boxFire || !sPt.test || !sPt.world)
         HostFatal("tracks", "particles: out of memory");
-    int next = 0;
-    for (int i = 0; i < sPt.nBoxes; i++, p += kBox) {
+    int next = 0, nextSound = 0;
+    for (int i = 0; i < sPt.nBoxes; i++, p += boxSize) {
         Box& x = sPt.box[i];
         memset(&x, 0, sizeof x);
         for (int k = 0; k < 3; k++)
@@ -387,7 +433,16 @@ void LoadBoxes(const char* world, const char* want, const unsigned char* p)
                 x.axis[a][k] = LeF(p + 12 + 12 * a + 4 * k);
             x.len2[a] = x.axis[a][0] * x.axis[a][0] + x.axis[a][1] * x.axis[a][1] + x.axis[a][2] * x.axis[a][2];
         }
-        x.first = Le16(p + 48), x.count = Le16(p + 50), x.once = (int)(Le32(p + 52) & 1);
+        x.first = Le16(p + 48), x.count = Le16(p + 50), x.once = (int)(Le32(p + 52) & kBoxOnce);
+        x.armed = -1;
+        if (version >= 5) {
+            x.trick = (int)(Le32(p + 52) & kBoxTrick) != 0;
+            x.firstSound = Le16(p + 56), x.sounds = Le16(p + 58);
+            x.points = (int)Le32(p + 60), x.hold = (int)Le32(p + 64);
+            if (x.firstSound != nextSound || (x.trick && (x.once || x.points < 0 || x.hold < 0)))
+                HostFatal("tracks", "%s: %s: box %d's sounds or TrickTrigger", world, want, i);
+            nextSound += x.sounds;
+        }
         if (x.first != next)
             HostFatal("tracks", "%s: %s: box %d's fires", world, want, i);
         next += x.count;
@@ -397,6 +452,23 @@ void LoadBoxes(const char* world, const char* want, const unsigned char* p)
         f.fire = Le16(p), f.test = Le16(p + 2) == 0xFFFF ? -1 : Le16(p + 2);
         if (f.fire >= sPt.nFires || f.test >= sPt.nTests)
             HostFatal("tracks", "%s: %s: box fire %d", world, want, i);
+    }
+    if (version >= 5) {
+        for (int i = 0; i < sPt.nBoxSounds; i++, p += kBoxFire) {
+            BoxSound& f = sPt.boxSound[i];
+            f.sound = Le16(p), f.test = Le16(p + 2) == 0xFFFF ? -1 : Le16(p + 2);
+            if (f.sound >= sPt.nSounds || f.test >= sPt.nTests)
+                HostFatal("tracks", "%s: %s: box sound %d", world, want, i);
+        }
+        p += 4;
+        for (int i = 0; i < sPt.nSounds; i++, p += kSound) {
+            Sound& sd = sPt.sound[i];
+            sd.patch = Le16(p), sd.delay = Le16(p + 2);
+            for (int k = 0; k < 3; k++)
+                sd.at[k] = LeF(p + 4 + 4 * k);
+            if (sd.patch > 255)
+                HostFatal("tracks", "%s: %s: sound %d's patch %d", world, want, i, sd.patch);
+        }
     }
     p += 4;
     for (int i = 0; i < sPt.nTests; i++, p += kTest) {
@@ -432,10 +504,97 @@ int Pass(const Test& t, const cRider* r)
     return t.flags ? !(x < t.value) : !(t.value < x);
 }
 
+/** Rider @p r's points so far (SSX 3's cRiderMetrix totals; OG's rider +0x83d0 +112, the score 0x159328 medals). */
+int Points(const cRider* r)
+{
+    return r && r->mMetrix ? r->mMetrix->Totals.TotalPoints : 0;
+}
+
+/**
+ * Box @p i fires for rider @p who: its box fires and (version 5) its box sounds, each test drawn once for the hit.
+ * @return the frames its fires last
+ */
+int FireBox(cAI* ai, int i, int who)
+{
+    Box& x = sPt.box[i];
+    int tested[8], passed[8], nt = 0, frames = 0;
+    for (int k = 0; k < x.count + x.sounds; k++) {
+        const int test = k < x.count ? sPt.boxFire[x.first + k].test : sPt.boxSound[x.firstSound + k - x.count].test;
+        if (test >= 0) {
+            int j = 0;
+            while (j < nt && tested[j] != test)
+                j++;
+            if (j == nt && nt < 8) {
+                tested[nt] = test, passed[nt] = Pass(sPt.test[test], ai->Riders[who]);
+                nt++;
+            }
+            if (j == 8 || !passed[j]) {
+                sPt.failed++;
+                continue;
+            }
+        }
+        if (k >= x.count) {
+            Sound_(sPt.boxSound[x.firstSound + k - x.count].sound);
+            continue;
+        }
+        const BoxFire& f = sPt.boxFire[x.first + k];
+        Fire_(f.fire, -1, kNoHandle);
+        const int n = Frames(f.fire);
+        frames = n > frames ? n : frames;
+    }
+    if (Log())
+        HostLog("tracks", "particles: rider %d %s box %d (%d fires, %d sounds, %d tests)", who,
+                x.trick ? "set off TrickTrigger" : "entered", i, x.count, x.sounds, nt);
+    return frames;
+}
+
+/**
+ * Round T7T: a TrickTrigger box (SSX 2000's node 21, ctor 0x12e4d8, update 0x12e6c0; OG.md 26), each presented tick.
+ * A rider in the box arms it when it holds no rider and is not held (the hit: the hit dispatch 0x122e10 refuses a hit
+ * while the owner has a node), with its points then; the armed rider then, in the same tick as OG's node updates
+ * after the hit: out of the box, the node ends (0x1221d8: armed again by the next hit); in the air (rider +844 == 1:
+ * MS_Air) it waits; on the ground (or a rail) with the points gained it fires (slot 4: the box's fires and sounds)
+ * and holds the box its +72 frames; short of them the node ends.
+ */
+void TrickTick(cAI* ai, int i, unsigned int now)
+{
+    Box& x = sPt.box[i];
+    if (x.armed < 0) {
+        if (x.busy > sPt.presented)
+            return;
+        for (int r = 0; r < ai->NumberOfRidersAllocated && r < 6 && x.armed < 0; r++)
+            if (now & 1u << r) {
+                x.armed = r, x.base = Points(ai->Riders[r]);
+                sPt.tricks++;
+                if (Log())
+                    HostLog("tracks", "particles: rider %d armed TrickTrigger box %d at %d points", r, i, x.base);
+            }
+        if (x.armed < 0)
+            return;
+    }
+    cRider* rd = x.armed < ai->NumberOfRidersAllocated ? ai->Riders[x.armed] : 0;
+    if (!rd || !(now & 1u << x.armed)) {
+        x.armed = -1;
+        return;
+    }
+    if (rd->getMotionState() == MS_Air)
+        return;
+    const int gained = Points(rd) - x.base;
+    if (gained >= x.points) {
+        if (Log())
+            HostLog("tracks", "particles: rider %d landed in TrickTrigger box %d with %d points gained (%d asked)",
+                    x.armed, i, gained, x.points);
+        FireBox(ai, i, x.armed);
+        sPt.tricksFired++;
+        x.busy = sPt.presented + (x.hold > 0 ? x.hold : 1);
+    }
+    x.armed = -1;
+}
+
 /**
  * Round T7P: the trigger boxes. A rider entering a box (inside now, not last tick) fires its box fires when it is not
  * busy (a `once` box only the first time), each test drawn once for the hit; the box is then busy for its fires'
- * length (Tricky's hit rows' rule).
+ * length (Tricky's hit rows' rule). A TrickTrigger box (version 5) takes TrickTick's rule instead.
  */
 void BoxTick(cGame* game)
 {
@@ -464,33 +623,16 @@ void BoxTick(cGame* game)
             }
         }
         x.inside = now;
+        if (x.trick) {
+            TrickTick(ai, i, now);
+            continue;
+        }
         if (who < 0 || x.done || x.busy > sPt.presented)
             continue;
         x.done = x.once;
         sPt.boxHits++;
-        int tested[8], passed[8], nt = 0, frames = 0;
-        for (int k = x.first; k < x.first + x.count; k++) {
-            const BoxFire& f = sPt.boxFire[k];
-            if (f.test >= 0) {
-                int j = 0;
-                while (j < nt && tested[j] != f.test)
-                    j++;
-                if (j == nt && nt < 8) {
-                    tested[nt] = f.test, passed[nt] = Pass(sPt.test[f.test], ai->Riders[who]);
-                    nt++;
-                }
-                if (j == 8 || !passed[j]) {
-                    sPt.failed++;
-                    continue;
-                }
-            }
-            Fire_(f.fire, -1, kNoHandle);
-            const int n = Frames(f.fire);
-            frames = n > frames ? n : frames;
-        }
+        const int frames = FireBox(ai, i, who);
         x.busy = sPt.presented + (frames > 0 ? frames : 1);
-        if (Log())
-            HostLog("tracks", "particles: rider %d entered box %d (%d fires, %d tests)", who, i, x.count, nt);
     }
 }
 
@@ -511,22 +653,34 @@ extern "C" void PcTracksParticlesLoad(const char* world, const char* path)
     unsigned char* b = len >= kHeader && len <= kMaxMember ? (unsigned char*)malloc(len) : 0;
     const unsigned int version = b && PlatOverlayReadPath(path, off, b, len, 0) == (long)len &&
                                  memcmp(b, "PCTP", 4) == 0 ? Le32(b + 4) : 0;
-    if ((version != 3 || Le32(b + 28) != 0) && version != 4)
-        HostFatal("tracks", "%s: %s is not a version-3 or -4 particle member: recompile the track "
+    if ((version != 3 || Le32(b + 28) != 0) && version != 4 && version != 5)
+        HostFatal("tracks", "%s: %s is not a version-3, -4 or -5 particle member: recompile the track "
                   "(tools/tracks/compile.py)", world, want);
     sPt.member = b;
     sPt.nImages = (int)Le32(b + 8), sPt.nEmitters = (int)Le32(b + 12), sPt.nFires = (int)Le32(b + 16);
     sPt.nRows = (int)Le32(b + 20), sPt.mark = Le32(b + 24);
-    sPt.nBoxes = version == 4 ? (int)Le32(b + 28) : 0;
+    sPt.nBoxes = version >= 4 ? (int)Le32(b + 28) : 0;
+    const unsigned long boxSize = version >= 5 ? kBox5 : kBox;
     unsigned long tables = kHeader + kImage * (unsigned long)sPt.nImages + kData * (unsigned long)sPt.nEmitters +
                            kFire * (unsigned long)sPt.nFires + kRow * (unsigned long)sPt.nRows;
     const unsigned long boxes = tables;
     const unsigned char* snow = 0;
-    if (version == 4) {                 // the boxes, their fires, the tests, the snowfall (round T7P)
-        unsigned long at = tables + kBox * (unsigned long)(sPt.nBoxes < 0 || sPt.nBoxes > kMaxBoxes ? 0 : sPt.nBoxes);
-        for (int i = 0; i < sPt.nBoxes && at <= len && i < kMaxBoxes; i++)
-            sPt.nBoxFires += Le16(b + tables + kBox * (unsigned long)i + 50);
+    if (version >= 4) {                 // the boxes, their fires, the tests, the snowfall (round T7P)
+        const int nb = sPt.nBoxes < 0 || sPt.nBoxes > kMaxBoxes ? 0 : sPt.nBoxes;
+        unsigned long at = tables + boxSize * (unsigned long)nb;
+        for (int i = 0; i < sPt.nBoxes && at <= len && i < kMaxBoxes; i++) {
+            sPt.nBoxFires += Le16(b + tables + boxSize * (unsigned long)i + 50);
+            if (version >= 5)
+                sPt.nBoxSounds += Le16(b + tables + boxSize * (unsigned long)i + 58);
+        }
         at += kBoxFire * (unsigned long)sPt.nBoxFires;
+        if (version >= 5) {             // the box sounds and the sounds (round T7T)
+            at += kBoxFire * (unsigned long)sPt.nBoxSounds;
+            sPt.nSounds = at + 4 <= len ? (int)Le32(b + at) : -1;
+            at += 4 + kSound * (unsigned long)(sPt.nSounds < 0 || sPt.nSounds > kMaxSounds ? 0 : sPt.nSounds);
+            if (sPt.nSounds < 0 || sPt.nSounds > kMaxSounds)
+                HostFatal("tracks", "%s: %s: bad sound counts", world, want);
+        }
         sPt.nTests = at + 4 <= len ? (int)Le32(b + at) : -1;
         at += 4 + kTest * (unsigned long)(sPt.nTests < 0 || sPt.nTests > kMaxTests ? 0 : sPt.nTests);
         sPt.nWorld = at + 4 <= len ? (int)Le32(b + at) : -1;
@@ -538,8 +692,8 @@ extern "C" void PcTracksParticlesLoad(const char* world, const char* path)
             sPt.nWorld > kMaxLive || hasSnow > 1)
             HostFatal("tracks", "%s: %s: bad box counts", world, want);
     }
-    if (sPt.nImages < 1 || sPt.nImages > kMaxImages || sPt.nEmitters < (version == 4 ? 0 : 1) ||
-        sPt.nFires < (version == 4 ? 0 : 1) || tables > len || !sPt.mark)
+    if (sPt.nImages < 1 || sPt.nImages > kMaxImages || sPt.nEmitters < (version >= 4 ? 0 : 1) ||
+        sPt.nFires < (version >= 4 ? 0 : 1) || tables > len || !sPt.mark)
         HostFatal("tracks", "%s: %s: bad counts", world, want);
     const unsigned char* p = b + kHeader;
     for (int i = 0; i < sPt.nImages; i++, p += kImage) {
@@ -577,8 +731,8 @@ extern "C" void PcTracksParticlesLoad(const char* world, const char* path)
     for (int i = 0; i < sPt.nEmitters; i++)
         if (sPt.data[i].TextureId < 0 || sPt.data[i].TextureId >= sPt.nImages)
             HostFatal("tracks", "%s: %s: emitter %d draws image %d", world, want, i, sPt.data[i].TextureId);
-    if (version == 4)
-        LoadBoxes(world, want, b + boxes);
+    if (version >= 4)
+        LoadBoxes(world, want, b + boxes, version);
     PcTracksSnowfallLoad(world, snow);
     if (snow && (PcTracksSnowfallImage() >= sPt.nImages))
         HostFatal("tracks", "%s: %s: the snowfall draws image %d", world, want, PcTracksSnowfallImage());
@@ -586,8 +740,8 @@ extern "C" void PcTracksParticlesLoad(const char* world, const char* path)
     Pool();
     sPt.loaded = 1;
     HostLog("tracks", "%s: particles: %d emitters, %d fires, %d instance rows, %d images, %d boxes (%d fires, %d "
-            "tests), %d world fires", world, sPt.nEmitters, sPt.nFires, sPt.nRows, sPt.nImages, sPt.nBoxes,
-            sPt.nBoxFires, sPt.nTests, sPt.nWorld);
+            "sounds, %d tests), %d world fires", world, sPt.nEmitters, sPt.nFires, sPt.nRows, sPt.nImages, sPt.nBoxes,
+            sPt.nBoxFires, sPt.nBoxSounds, sPt.nTests, sPt.nWorld);
 }
 
 /** Forgets the particles (a world picked or left): the live emitters, the textures, the member. */
@@ -599,11 +753,14 @@ extern "C" void PcTracksParticlesClear(void)
             gfx->RemoveTexture(sPt.image[i].tex);
     if (sPt.loaded && sPt.fired)
         HostLog("tracks", "particles: %d fired, %d draws (%d culled), %d dropped, %d boxes entered (%d fires a test "
-                "stopped) this visit", sPt.fired, sPt.drawn, sPt.culled, sPt.dropped, sPt.boxHits, sPt.failed);
+                "stopped), %d TrickTrigger hits (%d fireworks), %d box sounds this visit", sPt.fired, sPt.drawn,
+                sPt.culled, sPt.dropped, sPt.boxHits, sPt.failed, sPt.tricks, sPt.tricksFired, sPt.soundsPlayed);
     PcTracksSnowfallLoad("", 0);
     free(sPt.box);
     free(sPt.boxFire);
     free(sPt.test);
+    free(sPt.boxSound);
+    free(sPt.sound);
     free(sPt.world);
     free(sPt.member);
     free(sPt.data);
@@ -673,10 +830,14 @@ extern "C" void PcTracksParticlesTick(struct cGame* game)
     int j = 0;
     for (int i = 0; i < sPt.nPending; i++) {
         Pending d = sPt.pending[i];
-        if (--d.frames > 0)
+        if (--d.frames > 0) {
             sPt.pending[j++] = d;
-        else
+        } else if (d.sound >= 0) {
+            PcTracksSoundsAt(sPt.sound[d.sound].patch, sPt.sound[d.sound].at);
+            sPt.soundsPlayed++;
+        } else {
             Start(d.fire, d.row, Instance(d.handle), d.handle);
+        }
     }
     sPt.nPending = j;
     if (!sPt.worldLit) {                // round T7P: undrawn objects' start emitters, once, at their own matrices

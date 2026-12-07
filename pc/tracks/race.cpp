@@ -87,6 +87,7 @@
 #include "replay/replay.h"
 #include "object/instancenode.h"
 #include "object/objnode.h"
+#include "path/pathsys.h"
 #include "world/instancerecord.h"
 #include "world/world.h"
 #include "world/worldrecords.h"
@@ -112,6 +113,8 @@ extern cGraphicsMan* sTrkGrMan __asm__("GrMan");
 extern sDrawState sTrkDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
 extern t4Matrix sTrkIdentity __asm__("t4mat_Identity");
 extern "C" int cRenderToggles_m_DisableHUD;
+extern char gPaths[];                       // the race's cPathSys (path/pathsys): its checkpoints
+extern "C" void cRider_flagEventPathCheckpoint(cRider* self, int* checkpoint);  // ai/computer
 extern cWScriptMan* sRaceWScriptMan __asm__("cWScriptMan_TheWScriptMan");   // the class static TheWScriptMan
 extern tHUDDef D_004768B0[];    // the HUD's element tables: one view, split screen (cOVStateHUD1P::onRender2D)
 extern tHUDDef D_004773F0[];
@@ -204,7 +207,7 @@ enum {
     kNoScript = -1,         ///< a target with no start script (version 18)
     kMaxDelayed = 256,      ///< delayed toggle groups (version 18): SSX 2000's Elysium 1 (its finish iris), Mesa 138
     kDelayRing = 256,       ///< the delayed groups' per-tick state ring (ticks; deeper than any rollback, checked)
-    kBehVersion = 20,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 21,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
                             ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
@@ -215,7 +218,8 @@ enum {
                             ///< (T5F15): a reset volume's Tricky test (TrickyTouches); 17 (T7D): a force's
                             ///< kForceRandom, the rules word's kRuleResetOwnPath; 18 (T7F): a toggle target's delay
                             ///< and start script; 19 (T7H): a toggle trigger's speed test (kTriggerSize19); 20
-                            ///< (T7Q): 19's layout, the rules word's kRuleHitScriptFirst
+                            ///< (T7Q): 19's layout, the rules word's kRuleHitScriptFirst; 21 (T7T): 19's layout, the
+                            ///< rules word's kRulePassCheckpoints
     kTriggerSize19 = 60,    ///< a version-19 toggle trigger: its box (12 f32), u32 group, f32 speed min, max (cm/s)
     kTargetSize18 = 20,     ///< a version-18 toggle target: u32 handle, group, actions, f32 delay (s), u32 script
     kVolumeSize16 = 128,    ///< a version-16 reset volume: version 4's 60 bytes, u32 test, u32 sides, f32 box[15]
@@ -248,6 +252,8 @@ enum {
     kRuleHitScriptFirst = 1 << 20,      ///< the rules word: SSX 2000's object contact, the collide script before the
                                         ///< response, a soft contact's reaction its rebound's (version 20; hook
                                         ///< object_hit)
+    kRulePassCheckpoints = 1 << 21,     ///< the rules word: the path file holds one pass's checkpoints, which count on
+                                        ///< every pass of the lap gate (version 21, round T7T; PassCheckpoints)
     kRailObjectMask = 3,        ///< Tricky's rail sphere mask for its object and terrain tests (0x10c000: rider +1172)
     kFullBoostRow = 3,          ///< cRider::updateTerminalVelocity's boost row for mBoostStrength >= 0.8 (a full bar)
     kNoGroup = -1,
@@ -576,10 +582,11 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     const unsigned int tsize = ver >= 19 ? kTriggerSize19 : 52;
     if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed |
                                 kRuleCatchup | kRuleRailBoardSpheres | kRuleResetOwnPath | kRuleResetMoving |
-                                kRuleHitScriptFirst) ||
+                                kRuleHitScriptFirst | kRulePassCheckpoints) ||
         (ver < 12 && (rules & kRulePowerUpTopSpeed)) || (ver < 13 && (rules & kRuleCatchup)) ||
         (ver < 14 && (rules & kRuleRailBoardSpheres)) ||
         (ver < 17 && (rules & (kRuleResetOwnPath | kRuleResetMoving))) || (ver < 20 && (rules & kRuleHitScriptFirst)) ||
+        (ver < 21 && (rules & kRulePassCheckpoints)) || ((rules & kRulePassCheckpoints) && passes < 2) ||
         ((rules & kRuleResetOwnPath) && (rules & kRuleResetAhead)))
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
@@ -1956,8 +1963,10 @@ void Forces(cRider* r, LapRider& st, int tick)
 }
 
 /**
- * Whether the lap gate runs: an imported track's race, standalone free ride (PcFreeRideStandalone) or standalone
- * Freestyle (PcFreestyleStandalone, round T5F: Tricky's Showoff runs the laps too, FREERIDE.md 6), with a gate.
+ * Whether the lap gate runs: an imported track's race, Slopestyle (a standalone Freestyle, PcFreestyleStandalone,
+ * round T5F, or a Jam's: round T7T, SSX 2000's Megaplex), Freestyle Jam (PcFreestyleJam) or standalone free ride
+ * (PcFreeRideStandalone), with a gate: Tricky's Showoff runs the laps too (FREERIDE.md 6), and SSX 2000's Showoff
+ * adds a gate's seconds on every pass (OG.md 14.2).
  * Tricky runs its laps in free ride as in a race: the lap counter's start value tests the course alone (4 on
  * Megaplex: 0x116fac .. 0x117008), and the race-line events (0x11a348: the marker, the finish at counter 0) step
  * aside only for the tutorial (its object at the race manager's +52; FREERIDE.md 5).
@@ -1965,8 +1974,9 @@ void Forces(cRider* r, LapRider& st, int tick)
 int LapsOn(void)
 {
     return sRace.lapPasses > 1 && PcTracksActive() &&
-           (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_RACE || PcFreeRideStandalone() ||
-            PcFreestyleStandalone());
+           (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_RACE ||
+            cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_SLOPESTYLE || PcFreeRideStandalone() ||
+            PcFreestyleJam());
 }
 
 /**
@@ -2016,6 +2026,34 @@ extern "C" void PcHook_track_path_init(cRider* r)
 }
 
 /**
+ * Version 21 (round T7T, rule kRulePassCheckpoints): the time gates of the passes before the last. A Slopestyle world
+ * whose gates pass more often than cPathSys::CheckpointList holds (6: Tokyo Megaplex's 2 gates on each of 4 passes;
+ * SSX 2000's race-line code 12 adds its seconds on every pass, OG.md 14.2) carries the last pass's in its path file,
+ * which cRider_checkTrackPathEvents counts as before; this counts the same gates a lap length further on for every
+ * other pass, as that loop does: a gate the distance left @p dist (laps included) has reached and the rider's lowest
+ * distance so far had not, through cRider_flagEventPathCheckpoint, in the list's order (the greatest distance first).
+ * @param r the rider
+ * @param dist its distance left this tick (cm, the laps still to ride added)
+ */
+static void PassCheckpoints(cRider* r, float dist)
+{
+    if (!(dist < r->MinDistanceLeft))
+        return;
+    const cPathSys* paths = reinterpret_cast<const cPathSys*>(gPaths);
+    for (int pass = sRace.lapPasses - 1; pass >= 1; pass--) {
+        for (int i = 0; i < 6; i++) {
+            const tPathCheckpoint& cp = paths->CheckpointList[i];
+            if (cp.DistanceLeft == 0.0f)
+                break;
+            tPathCheckpoint at = cp;
+            at.DistanceLeft = cp.DistanceLeft + (float)pass * sRace.lapLength;
+            if (at.DistanceLeft >= dist && at.DistanceLeft < r->MinDistanceLeft)
+                cRider_flagEventPathCheckpoint(r, reinterpret_cast<int*>(&at));
+        }
+    }
+}
+
+/**
  * Hook track_path_dist (cRider_checkTrackPathEvents, the distance left just measured on the rider's track path, before
  * it is stored): on a lap track the laps still to ride are added. Their count is the whole number of laps nearest to
  * (MinDistanceLeft - the measured distance) / the lap length, between 0 and passes - 1: the course wraps (the tube's
@@ -2036,6 +2074,8 @@ extern "C" void PcHook_track_path_dist(cRider* r, float* distLeft)
     const float measured = *distLeft;
     *distLeft += (float)left * sRace.lapLength;
     LapCallout(r, left + (sRace.lapMarker > 0.0f && measured >= sRace.lapMarker ? 1 : 0));
+    if (sRace.rules & kRulePassCheckpoints)
+        PassCheckpoints(r, *distLeft);
 }
 
 /**

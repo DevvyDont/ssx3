@@ -169,19 +169,24 @@ def _roller_ok(b):
 
 
 def cracked(fx, instances):
-    """{(cell, index): (strength km/h, hit effect, break effect)} of the solid objects that crack and break (round T7S;
-    OG.md 25): a hit chain of one Cracked node (14) on its own instance, beside sounds only, with a break (slot 4).
-    OG's Cracked is Tricky's (0x12b3d0 / 0x12b788 / 0x12b520 = TRICKY.md 20.2's 0x145458 / 0x145808 / 0x1455a0): +8 the
-    lifetime x 60 (+52), +12 the strength (+60), a 30-frame cooldown; the node's first hit is the contact that made it;
-    a hit takes |Direct . Normal x Vel| x 0.036 off the strength (gp-29796); at strength <= 0 the update runs slot 4.
-    The rider-object test runs the hit chain before the solid response (0x10f6cc, 0x10f6d4), and the break makes the
-    object dead (State 2), so the object stops a rider only until a hit breaks it (Elysium's dividerglass: 2 km/h).
-    A lifetime <= 0 never counts down (0x12b53c `blez`); a positive one (none on the disc) is not mapped. Hit-only
-    panes (not solid: Megaplex's GlassPane under its GlassSurface) are not taken here (build lists them)."""
+    """{(cell, index): (strength km/h, hit effect, break effect, cover or None)} of the objects that crack and break
+    (round T7S; OG.md 25): a hit chain of one Cracked node (14) on its own instance, beside sounds only, with a break
+    (slot 4). OG's Cracked is Tricky's (0x12b3d0 / 0x12b788 / 0x12b520 = TRICKY.md 20.2's 0x145458 / 0x145808 /
+    0x1455a0): +8 the lifetime x 60 (+52), +12 the strength (+60), a 30-frame cooldown; the node's first hit is the
+    contact that made it; a hit takes |Direct . Normal x Vel| x 0.036 off the strength (gp-29796); at strength <= 0
+    the update runs slot 4. The rider-object test runs the hit chain before the solid response (0x10f6cc, 0x10f6d4),
+    and the break makes the object dead (State 2), so the object stops a rider only until a hit breaks it (Elysium's
+    dividerglass: 2 km/h). A lifetime <= 0 never counts down (0x12b53c `blez`); a positive one (none on the disc) is
+    not mapped.
+    A hit-only pane (not solid: Megaplex's 88 GlassPane, round T7T) is taken when its break makes exactly one solid
+    object dead (an apply (6) of an effect holding State 2: its GlassSurface, the riding surface over it): the cover,
+    whose touchdowns stand for the pane's contacts, as Tricky's Megaplex panes (TRICKY.md 20.6)."""
     out = {}
+    by_ck = {(cell, k): ins for cell, k, ins in instances}
     for cell, k, ins in instances:
         e = _hit_effect(fx, ins)
-        if e < 0 or not ins['flags'] & F_SOLID or ins['method'] not in (M_MESH, M_BOX):
+        solid = bool(ins['flags'] & F_SOLID)
+        if e < 0 or not (solid or ins['flags'] & F_HITS) or ins['method'] not in (M_MESH, M_BOX):
             continue
         recs = records(fx, e)
         ns = nodes(recs)
@@ -191,8 +196,31 @@ def cracked(fx, instances):
         life, strength = _f(ns[0][1], 8), _f(ns[0][1], 12)
         slots = fx['slots'][ins['slots']]
         brk = slots[BREAK_SLOT] if len(slots) > BREAK_SLOT else -1
-        if life <= 0.0 and strength > 0.0 and brk >= 0:
-            out[(cell, k)] = (strength, e, brk)
+        if not (life <= 0.0 and strength > 0.0 and brk >= 0):
+            continue
+        cover = None
+        if not solid:
+            dead = [(tc, ti) for t, b in records(fx, brk) if t == APPLY and len(b) >= 12
+                    for tc, ti in [(struct.unpack_from('<H', b, 0)[0], struct.unpack_from('<H', b, 4)[0])]
+                    if (tc, ti) in by_ck and by_ck[(tc, ti)]['flags'] & F_SOLID and 0 <= _i(b, 12) <
+                    len(fx['effect_index']) and any(n == STATE and len(bb) >= 8 and _i(bb, 8) == STATE_DEAD
+                                                    for n, bb in nodes(records(fx, _i(b, 12))))]
+            if len(dead) != 1:
+                continue
+            cover = dead[0]
+        out[(cell, k)] = (strength, e, brk, cover)
+    return out
+
+
+def break_sounds(fx, crk):
+    """The patches the breaks of @p crk (cracked's) play (record 7 before a wait: their expire scripts' PlayAudio)."""
+    out = set()
+    for _, _, brk, _ in crk.values():
+        for t, b in records(fx, brk):
+            if t in (WAIT, SPEED_TEST):
+                break
+            if t == SOUND and len(b) >= 4:
+                out.add(struct.unpack_from('<i', b, 0)[0])
     return out
 
 
@@ -310,7 +338,7 @@ def twins(fx, instances):
                 recs = recs[:n]
                 break
         out |= {ck for ck, _ in _debris(fx, recs, by_ck)}
-    for _, _, brk in cracked(fx, instances).values():      # a Cracked object's break (slot 4: round T7S)
+    for _, _, brk, _ in cracked(fx, instances).values():   # a Cracked object's break (slot 4: round T7S)
         out |= {ck for ck, _ in _debris(fx, _ungated(records(fx, brk)), by_ck)}
     return out
 
@@ -487,10 +515,12 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
                 prov.setdefault('behaviours', []).append({'id': me, 'src': src_p})
             elif kind == ROLLER and roller_record(fx, e) is not None:
                 mapped['Roller (a collide script)'] += 1        # ogscripts.py: MakeObject + AddRoller
-            elif kind == CRACKED and (cell, k) in crk and me in ir_ids:
-                strength, _, brk = crk[(cell, k)]
-                out.append({'kind': 'cracked', 'instance': me, 'covers': [], 'strength': _h(strength),
-                            'source': src})     # IR 1.9: pc/tracks/hits.cpp; the break: its expire script
+            elif kind == CRACKED and (cell, k) in crk and me in ir_ids and \
+                    (crk[(cell, k)][3] is None or sid(*crk[(cell, k)][3]) in ir_ids):
+                strength, _, brk, cover = crk[(cell, k)]
+                out.append({'kind': 'cracked', 'instance': me, 'covers': [sid(*cover)] if cover else [],
+                            'strength': _h(strength), 'source': src})   # IR 1.9: pc/tracks/hits.cpp; the break:
+                                                                        # its expire script
                 mapped['Cracked (pc/tracks)'] += 1
                 prov.setdefault('behaviours', []).append({'id': me, 'src': {
                     'name': nm, 'node': 'Cracked', 'effect': e, 'break': brk, 'rule': 'og:%s:elf:0x12b3d0, '

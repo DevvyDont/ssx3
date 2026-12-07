@@ -42,7 +42,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 17           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 18           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -79,6 +79,9 @@ IMPORTER_VERSION = 17           # 1: the first slice (round T7A): terrain, light
                                 # false (round T7Q; OG.md 24.1-24.3)
                                 # 17: the solid objects that crack and break (round T7S; OG.md 25: Elysium's
                                 # dividerglass): OG's Cracked as pc/tracks' (IR 1.9), the break as the expire script
+                                # 18: Megaplex's 88 hit-only GlassPane as Cracked panes under their GlassSurface
+                                # covers; the TrickTrigger boxes (slot 4: the fireworks) and the box rows' sounds
+                                # after waits and tests (IR 1.43, round T7T; OG.md 26)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -334,16 +337,24 @@ def build(track, keep_shown=frozenset()):
                                      unsupported, out.provenance, keep_shown, starts)
     if lap:
         beh.append(lap)
-    # the sounds (IR 1.36; OG.md 19): the course bank's patches the hit chains play, and those chains' boxes
-    out.sounds, out.sound_bank = ogsounds.build(up, track.base, track.disc, wfx.read(track.member('.wfx')),
-                                                wdr.read(track.member('.wdr'), w['models']),
-                                                list(ogobjects.instances(track.member('.wdf'), w)), track.names(),
-                                                unsupported, out.provenance)
-    # the particles (IR 1.15 / 1.38; OG.md 22): the chains' emitters, the triggers' fires, the snowfall
+    # the particles (IR 1.15 / 1.38 / 1.43; OG.md 22, 26): the chains' emitters, the triggers' fires and sounds, the
+    # snowfall
+    handled = set()
     out.particles, out.particle_images = ogparticles.build(up, track.disc, wfx.read(track.member('.wfx')),
                                                            wdr.read(track.member('.wdr'), w['models']),
                                                            list(ogobjects.instances(track.member('.wdf'), w)),
-                                                           track.names(), ir_ids, unsupported, out.provenance)
+                                                           track.names(), ir_ids, unsupported, out.provenance,
+                                                           handled)
+    # the sounds (IR 1.36; OG.md 19): the course bank's patches the hit chains and the particles' box rows play, and
+    # the hit chains' boxes; a Cracked break's sound is its expire script's PlayAudio (ogscripts)
+    handled |= {(ck, ogbehaviours.BREAK_SLOT) for ck in crk}
+    out.sounds, out.sound_bank = ogsounds.build(up, track.base, track.disc, wfx.read(track.member('.wfx')),
+                                                wdr.read(track.member('.wdr'), w['models']),
+                                                list(ogobjects.instances(track.member('.wdf'), w)), track.names(),
+                                                unsupported, out.provenance,
+                                                {x['patch'] for x in (out.particles or {}).get('sounds', [])} |
+                                                ogbehaviours.break_sounds(fx_, crk), handled)
+    ogparticles.keep_sounds(up, out.particles, (out.sounds or {}).get('patches', []), unsupported)
     if 'freestyle' in offers(up):
         out.race_freestyle = showoff_race(up, out)
     out.scripts = ogscripts.build(up, wfx.read(track.member('.wfx')),

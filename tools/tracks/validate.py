@@ -773,10 +773,21 @@ def check_particles(ir, errs, info):
             errs.append("particles.json: test %r" % (t,))
             break
     for b in boxes:         # IR 1.38 (IR.md 47): a trigger's box, a point inside when |d . a| <= a . a per axis
+        tr = b.get("trick")     # IR 1.43 (IR.md 50): a TrickTrigger's points to gain and frames held after
         if not isinstance(b.get("owner"), str) or not isinstance(b.get("once"), bool) or \
                 len(b.get("centre", [])) != 3 or not all(hexf(h) for h in b["centre"]) or \
-                len(b.get("axes", [])) != 3 or not all(len(a) == 3 and all(hexf(h) for h in a) for a in b["axes"]):
+                len(b.get("axes", [])) != 3 or not all(len(a) == 3 and all(hexf(h) for h in a) for a in b["axes"]) or \
+                (tr is not None and (set(tr) != {"points", "hold"} or b["once"] or
+                                     not all(isinstance(tr[k], int) and 0 <= tr[k] < 1 << 31 for k in tr))):
             errs.append("particles.json: box %r" % (b.get("owner"),))
+            break
+    sounds = p.get("sounds", [])
+    for sd in sounds:       # IR 1.43: a box row's sound, the course bank's patch at a place after a delay
+        if set(sd) != {"patch", "delay", "at"} or not isinstance(sd["patch"], int) or \
+                not 0 <= sd["patch"] < 256 or not isinstance(sd["delay"], int) or not 0 <= sd["delay"] < 1 << 16 or \
+                len(sd["at"]) != 3 or not all(hexf(h) for h in sd["at"]) or \
+                sd["patch"] not in (ir.sounds or {}).get("patches", []):
+            errs.append("particles.json: sound %r" % (sd,))
             break
     for r in p.get("instances", []):
         if r.get("event") == "world":   # IR 1.38: an undrawn object's start emitter, at its own matrix
@@ -787,8 +798,9 @@ def check_particles(ir, errs, info):
             continue
         if r.get("event") == "box":     # IR 1.38: a box row fires at a target or a matrix, never at the box
             f = fires[r["fire"]] if isinstance(r.get("fire"), int) and 0 <= r["fire"] < len(fires) else {}
+            snd = isinstance(r.get("sound"), int) and 0 <= r["sound"] < len(sounds) and "fire" not in r  # IR 1.43
             if not isinstance(r.get("box"), int) or not 0 <= r["box"] < len(boxes) or "instance" in r or \
-                    ("target" not in f and "at" not in f) or \
+                    ("target" not in f and "at" not in f and not snd) or \
                     ("test" in r and not (isinstance(r["test"], int) and 0 <= r["test"] < len(tests))):
                 errs.append("particles.json: box row %r" % (r,))
                 break
@@ -817,7 +829,8 @@ def check_particles(ir, errs, info):
         errs.append("scripts.json: a PlayAudio fire beyond particles.json's fires")
     info.append("particles: %d emitters, %d fires (%d from scripts), %d instance rows, %d images%s%s" %
                 (len(ems), len(fires), len(carriers), len(p.get("instances", [])), len(p.get("images", [])),
-                 ", %d boxes" % len(boxes) if boxes else "", ", a snowfall" if sf is not None else ""))
+                 ", %d boxes" % len(boxes) if boxes else "", ", a snowfall" if sf is not None else "") +
+                (", %d box sounds" % len(sounds) if sounds else ""))
 
 
 def check_lens(ir, errs, info):

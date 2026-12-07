@@ -1082,6 +1082,35 @@ extern "C" void PcTracksSoundsClear(void)
 }
 
 /**
+ * Round T7T: a box row's sound (pc/tracks/particles.cpp, SSX 2000's fireworks: 0x1fe810 plays the course bank's patch
+ * at the instance that runs the record) now, at @p at, as WorldSoundNow plays a script's. Each call takes a key of
+ * its own in the play history: a box takes no new hit before its fires and sounds are over (particles.cpp), so OG's
+ * history (0x1fd470, 50 frames per owner) never meets a repeat there. Presentation only, from the presented tick.
+ */
+extern "C" void PcTracksSoundsAt(int patch, const float at[3])
+{
+    cSSXAudio* audio = cAudioInterface_bxAudio();
+    if (!sSnd.loaded || !audio || !at || PcRollbackResimulating())
+        return;
+    Presentation scope;
+    static t4Vector pos[kMaxQueue];     // a static voice position must outlive the call (the voice reads it)
+    static int next;
+    t4Vector& p = pos[next % kMaxQueue];
+    const void* key = &pos[next++ % kMaxQueue];
+    p.x = at[0], p.y = at[1], p.z = at[2], p.w = 1.0f;
+    if (!Attached(audio)) {
+        sSnd.skipped++;
+        return;
+    }
+    int h = Play(audio, patch, &p, 0x7F, (void*)key, sSnd.radius, cSSXAudio_GetClosestCamera(audio, &p), sSnd.history,
+                 sSnd.vanish);
+    sSnd.boxPlayed++;
+    if (Log())
+        HostLog("tracks", "sounds: box row patch %d at (%.0f, %.0f, %.0f): voice %d", patch, (double)p.x, (double)p.y,
+                (double)p.z, h);
+}
+
+/**
  * Hook track_world_sound (cSSXAudio::WorldSound, a world script's PlayAudio): on an imported track every world sound
  * is Tricky's (the patch | the frames to wait << 8), or a particle fire (the particle member's mark | the fire).
  * @return nonzero (handled) on an imported track.

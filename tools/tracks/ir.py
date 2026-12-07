@@ -74,6 +74,8 @@ SCHEMA_141 = "1.41.0"        # written when sky.json has a `draw_distance` or a 
 SCHEMA_142 = "1.42.0"        # written when a script call names an IR rail (`{"rail": k}`: SSX 2000's SplinePath as
                              # AddMultiSpline) or the manifest's rider_rules has response_before_hit_script (IR.md
                              # 49, round T7Q)
+SCHEMA_143 = "1.43.0"        # written when particles.json has `sounds` or a box with a `trick` (SSX 2000's box rows'
+                             # sounds and TrickTrigger boxes; IR.md 50, round T7T)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -501,6 +503,12 @@ def _has_142(ir):
             for _, args in sc["calls"] for v in args.values())
 
 
+def _has_143(ir):
+    """Whether the IR uses schema 1.43 (IR.md 50): particles.json with box `sounds` or a box with a `trick`."""
+    p = ir.particles or {}
+    return "sounds" in p or any("trick" in b for b in p.get("boxes", []))
+
+
 def _has_141(ir):
     """Whether the IR uses schema 1.41 (IR.md 48): sky.json with a `draw_distance` or a `patch_pool`."""
     return bool({"draw_distance", "patch_pool"} & set(ir.sky or {}))
@@ -545,7 +553,7 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_142 if _has_142(ir) else SCHEMA_141 if _has_141(ir) else \
+    m["schema"] = SCHEMA_143 if _has_143(ir) else SCHEMA_142 if _has_142(ir) else SCHEMA_141 if _has_141(ir) else \
         SCHEMA_138 if _has_138(ir) else SCHEMA_137 if _has_137(ir) else SCHEMA_136 if _has_136(ir) else \
         SCHEMA_135 if _has_135(ir) else SCHEMA_134 if _has_134(ir) else \
         SCHEMA_133 if _has_133(ir) else \

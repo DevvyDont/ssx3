@@ -380,7 +380,7 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                 raise ObjectsError('%s: sphere body %d of %d' % (sid, ins['body'], len(fx['bodies'])))
             through, report = (cell, k) in passes, (cell, k) in reports
             part = collision_part(ins, through, sid)
-        if solid and (cell, k) in cracked:
+        if (cell, k) in cracked:      # a solid one, or a hit-only pane with a cover (round T7T)
             key = ('hits', ins['method'], ins['cmodel'] if ins['method'] == M_MESH else ins['model'])
             if key not in rec_of:
                 cm = ins['cmodel'] if ins['method'] == M_MESH else box_model(ins['model'])
@@ -441,7 +441,7 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                 src['modes_from'] = 'wdf'      # the sub-cell's Showoff-only entries (showoff_tail)
             if through:
                 src['passes'] = 'og:%s:elf:0x10f6d4' % SERIAL_ELF   # its hit chain clears the solid bit first
-            if solid and (cell, k) in cracked:
+            if (cell, k) in cracked:
                 src['cracked'] = 'og:%s:elf:0x12b3d0' % SERIAL_ELF  # Cracked: solid until its break (OG.md 25)
             if g:
                 src['group'] = g

@@ -124,6 +124,12 @@ void PcTracksSoundsHits(struct cRider* r, struct tIntersectInfo* hits, int n);
  */
 int PcTracksSoundsCheer(int view);
 
+/**
+ * A box row's sound (round T7T; particles.cpp's version-5 member): the course bank's @p patch now at world place
+ * @p at (cm), the way a script's world sound plays (positional, the world falloff and play history); sounds.cpp.
+ */
+void PcTracksSoundsAt(int patch, const float at[3]);
+
 /** Member @p want of the BIGF big at overlay path @p path: its offset and size; 0 when absent (sounds.cpp). */
 int PcTracksBigMember(const char* path, const char* want, unsigned int* off, unsigned int* len);
 

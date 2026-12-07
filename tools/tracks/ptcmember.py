@@ -28,12 +28,24 @@ so Tricky's members stay version 3): the header's last word is the box count, an
   f32 the fade's start and end (cells), f32 the fall (cm/s, z), f32 size a's base and range, f32 size b's base and
   range, f32 the alpha (1.0 = 0x80), u8[4] the colour (RGB, 0), u32 the rider count at which OG has none;
 then the pixels.
+Version 5 (round T7T, IR 1.43: SSX 2000's TrickTrigger boxes and box sounds; written only when the IR has `sounds` or
+a box with a `trick`, so the other members stay version 3 / 4): a box is 68 bytes, version 4's 56 with bit 1 of its
+flags a TrickTrigger, then u16 the first box sound, u16 the box sound count, u32 the points to gain, u32 the frames
+held after the fireworks; after the box fires come
+- per box sound (4 bytes, the boxes' in box order): u16 the sound, u16 its test (0xFFFF: none);
+- u32 the sound count, then per sound (16 bytes): u16 the course bank's patch, u16 the delay (60 Hz frames), f32 the
+  place[3] (cm);
+then version 4's tests, world fires and snowfall.
 pc/tracks/particles.cpp reads it (the snowfall: pc/tracks/snowfall.cpp); it is render only (no part of the sim id).
 """
 import struct
 
 PTC_VERSION = 3
 PTC_VERSION_BOXES = 4     # IR 1.38's boxes / snowfall (round T7P)
+PTC_VERSION_TRICKS = 5    # IR 1.43's TrickTrigger boxes / box sounds (round T7T)
+BOX_ONCE, BOX_TRICK = 1, 2
+BOX5 = struct.Struct("<12fHHIHHII")
+SOUND = struct.Struct("<HH3f")
 HEAD = struct.Struct("<4s7I")
 IMAGE = struct.Struct("<8sHHII")
 FIRE = struct.Struct("<HHII16f")
@@ -86,16 +98,30 @@ def member(ir, low, handles_of, mark):
     out.extend(ROW.pack(*r) for r in rows)
     world = sorted(r["fire"] for r in p.get("instances", []) if r["event"] == "world")
     v4 = "boxes" in p or "snowfall" in p or bool(world)
+    v5 = "sounds" in p or any("trick" in b for b in p.get("boxes", []))
     boxes = p.get("boxes", [])
     if v4:
         by_box = [sorted((r["fire"], r.get("test", 0xFFFF)) for r in p["instances"]
-                         if r["event"] == "box" and r["box"] == k) for k in range(len(boxes))]
-        first = 0
-        for b, fs in zip(boxes, by_box):
-            out.append(BOX.pack(*[f32(h) for h in b["centre"]], *[f32(h) for a in b["axes"] for h in a], first,
-                                len(fs), 1 if b["once"] else 0))
+                         if r["event"] == "box" and r["box"] == k and "fire" in r) for k in range(len(boxes))]
+        snd_box = [sorted((r["sound"], r.get("test", 0xFFFF)) for r in p["instances"]
+                          if r["event"] == "box" and r["box"] == k and "sound" in r) for k in range(len(boxes))]
+        first = first_s = 0
+        for b, fs, ss in zip(boxes, by_box, snd_box):
+            words = [*[f32(h) for h in b["centre"]], *[f32(h) for a in b["axes"] for h in a], first, len(fs),
+                     (BOX_ONCE if b["once"] else 0) | (BOX_TRICK if "trick" in b else 0)]
+            if v5:
+                tr = b.get("trick", {"points": 0, "hold": 0})
+                out.append(BOX5.pack(*words, first_s, len(ss), tr["points"], tr["hold"]))
+            else:
+                out.append(BOX.pack(*words))
             first += len(fs)
+            first_s += len(ss)
         out.extend(struct.pack("<HH", *ft) for fs in by_box for ft in fs)
+        if v5:
+            out.extend(struct.pack("<HH", *st) for ss in snd_box for st in ss)
+            sounds = p.get("sounds", [])
+            out.append(struct.pack("<I", len(sounds)))
+            out.extend(SOUND.pack(sd["patch"], sd["delay"], *[f32(h) for h in sd["at"]]) for sd in sounds)
         tests = p.get("tests", [])
         out.append(struct.pack("<I", len(tests)))
         out.extend(struct.pack("<BBHf", TEST_KIND[t["kind"]], t["flags"], 0, f32(t["value"])) for t in tests)
@@ -110,7 +136,8 @@ def member(ir, low, handles_of, mark):
                                  f32(sf["per_cm3"]), f32(sf["cell"]), sf["cells"], *[f32(h) for h in sf["fade"]],
                                  f32(sf["fall"]), *[f32(h) for h in sf["size_a"]], *[f32(h) for h in sf["size_b"]],
                                  f32(sf["alpha"]), *sf["colour"], 0, sf.get("min_riders_off", 0)))
-    out[0] = HEAD.pack(b"PCTP", PTC_VERSION_BOXES if v4 else PTC_VERSION, len(p["images"]), len(p["emitters"]),
+    version = PTC_VERSION_TRICKS if v5 else PTC_VERSION_BOXES if v4 else PTC_VERSION
+    out[0] = HEAD.pack(b"PCTP", version, len(p["images"]), len(p["emitters"]),
                        len(p["fires"]), len(rows), mark, len(boxes) if v4 else 0)
     return ("data/worlds/%s.ptc" % low, b"".join(out) + bytes(ir.particle_images or b""))
 
