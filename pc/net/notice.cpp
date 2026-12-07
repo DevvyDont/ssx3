@@ -18,6 +18,7 @@
 #include "main/game.h"
 #include "main/gameviewman.h"
 #include "main/ssxapp.h"
+#include "render/font.h"
 #include "render/graphicsman.h"
 #include "ui/uiengine.h"
 #include "ui/uistate.h"
@@ -56,7 +57,7 @@ const unsigned short* Text(cOVStateHUD1P* h, const char* id, const char* fallbac
  * picture first dimmed by @p dim (0: not). The draw state is set as onRender2D sets its own (its 640 x 480 view), as
  * pc/tracks' lap texts do.
  */
-void BigText(cOVStateHUD1P* h, const unsigned short* text, tARGB colour, float scale, float dim, float dy = 0.0f)
+void BigText(cOVStateHUD1P* h, const unsigned short* text, tARGB colour, float scale, float dim)
 {
     cGame* game = SSXApp ? SSXApp->Game : 0;
     if (!game || !game->ViewMan || !sNetGrMan || !h->mpHUDFont)
@@ -74,9 +75,7 @@ void BigText(cOVStateHUD1P* h, const unsigned short* text, tARGB colour, float s
     top->m_bitGroups[1] = (top->m_bitGroups[1] & ~(3u << 23 | 3u << 20 | 0xFFu << 12 | 0x1Fu << 2)) |
                           2u << 23 | 0x14u << 12 | 5u << 2;
     top->m_bitGroups[2] = (top->m_bitGroups[2] & ~0x3E0u) | (((unsigned int)defs[kElem].layer << 5) & 0x3E0u);
-    t4Matrix view = sNetIdentity;
-    view.row[3].y += dy;                // round OL1a: a line of the between-heats card, moved down by dy (640 x 480)
-    gm->SetView1(view);
+    gm->SetView1(sNetIdentity);
     gm->SetViewportWindow(0.0f, 0.0f, (float)gm->GetScreenWidth(), (float)gm->GetScreenHeight(), 1);
     gm->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 1, 0);
     if (dim > 0.0f) {
@@ -117,31 +116,102 @@ extern "C" void PcNetDrawBigText(cOVStateHUD1P* h, const char* id, const char* f
     BigText(h, Text(h, id, fallback, buf, 48), colour, 1.0f, 0.0f);
 }
 
+// ---- round HT1: the between-heats card's drawing (pc/net/match.cpp) ---------------------------------------------
+
+namespace {
+
+enum {
+    kSkipElem = 77,                 ///< the NIS skip prompt's element (the FE font: renderNISSkipMessage)
+    kTimeElem = 0x1A                ///< the race time's element: the HUD font's stroke proportion (spectate.cpp)
+};
+
+} // namespace
+
 /**
- * Round OL1a (pc/net/match.cpp: the between-heats card, drawn over the frozen picture): ASCII @p text in the HUD's big
- * text at @p scale, in colour (@p r, @p g, @p b) at alpha @p a times the element's, moved @p dy down (the 640 x 480
- * view), the picture first dimmed by @p dim (0: not).
+ * Round HT1: begins the between-heats card's 2D pass: the draw state onRender2D sets (its 640 x 480 view), as BigText.
+ * @return 1 when the card may be drawn (the HUD's fonts are loaded), 0 otherwise (nothing pushed)
  */
-extern "C" void PcNetDrawCardText(cOVStateHUD1P* h, const char* text, float r, float g, float b, float a, float scale,
-                                  float dy, float dim)
+extern "C" int PcNetCardBegin(cOVStateHUD1P* h)
 {
-    if (!h || !text)
+    cGame* game = SSXApp ? SSXApp->Game : 0;
+    if (!h || !h->mpHUDFont || !h->mpFEFont || !game || !game->ViewMan || !sNetGrMan)
+        return 0;
+    cGraphicsMan* gm = sNetGrMan;
+    sDrawState*& top = gm->m_pCurrentDrawState;
+    top[1] = top[0];
+    top++;
+    gm->PushViewport();
+    gm->PushView();
+    *top = sNetDefaultDrawState;
+    top->m_bitGroups[1] = (top->m_bitGroups[1] & ~(3u << 23 | 3u << 20 | 0xFFu << 12 | 0x1Fu << 2)) |
+                          2u << 23 | 0x14u << 12 | 5u << 2;
+    gm->SetView1(sNetIdentity);
+    gm->SetViewportWindow(0.0f, 0.0f, (float)gm->GetScreenWidth(), (float)gm->GetScreenHeight(), 1);
+    gm->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 1, 0);
+    return 1;
+}
+
+/** Round HT1: ends the card's 2D pass (after PcNetCardBegin returned 1). */
+extern "C" void PcNetCardEnd(void)
+{
+    cGraphicsMan* gm = sNetGrMan;
+    gm->m_pCurrentDrawState--;
+    gm->PopViewport();
+    gm->PopView();
+}
+
+/**
+ * Round HT1: a filled box of the card at (@p x, @p y) (its top left, the 640 x 480 view), @p w x @p ht, colour @p argb
+ * (alpha, red, green, blue), in the pop-out text's layer: drawn before the card's texts, under them. A box across the
+ * whole view is a screen-wide fill: the native 2D layout spreads it over the whole picture (host/gfx/overlay.cpp).
+ */
+extern "C" void PcNetCardQuad(cOVStateHUD1P* h, float x, float y, float w, float ht, const float argb[4])
+{
+    sDrawState* top = sNetGrMan->m_pCurrentDrawState;
+    top->m_bitGroups[2] = (top->m_bitGroups[2] & ~0x3E0u) | (((unsigned int)D_004768B0[kElem].layer << 5) & 0x3E0u);
+    float pos[2] = {x, y}, size[2] = {w, ht}, one[2] = {1.0f, 1.0f}, c[4] = {argb[0], argb[1], argb[2], argb[3]};
+    h->renderQuad(pos, size, one, c);
+}
+
+/**
+ * Round HT1: a text of the card. @p fe 0: the HUD's big stroked text (the pop-out element 0x3A: KNOCKOUT, TIMES UP),
+ * its size times @p scale; 1: the front end's font at the skip prompt's size (element 77) times @p scale. Placed at
+ * (@p x, @p y) of the 640 x 480 view, @p align -1 its left edge there, 0 its middle, 1 its right edge; vertically
+ * centred. Colour @p argb (alpha, red, green, blue). The stroke (the font's drop shadow, in layout units) is kept in
+ * the race time's proportion at every size, as the nametags' (pc/net/spectate.cpp Text).
+ */
+extern "C" void PcNetCardText(cOVStateHUD1P* h, int fe, const char* text, float x, float y, int align, float scale,
+                              const float argb[4])
+{
+    if (!text || !text[0])
         return;
-    unsigned short buf[64];
+    tHUDDef def = D_004768B0[fe ? kSkipElem : kElem];
+    def.px = (short)x;
+    def.py = (short)y;
+    def.pivotX = (char)(align < 0 ? -1 : align > 0 ? 1 : 0);
+    def.pivotY = 0;
+    unsigned short w[64];
     int i = 0;
     for (; text[i] && i < 63; i++)
-        buf[i] = (unsigned short)(unsigned char)text[i];
-    buf[i] = 0;
+        w[i] = (unsigned short)(unsigned char)text[i];
+    w[i] = 0;
     tARGB colour;
-    cGame* game = SSXApp ? SSXApp->Game : 0;
-    if (!game || !game->ViewMan)
-        return;
-    (game->ViewMan->m_uiNumView == 1 ? D_004768B0 : D_004773F0)[kElem].getColour(colour);
-    colour.R = r;
-    colour.G = g;
-    colour.B = b;
-    colour.A *= a;
-    BigText(h, buf, colour, scale, dim, dy);
+    def.getColour(colour);
+    colour.A = argb[0];
+    colour.R = argb[1];
+    colour.G = argb[2];
+    colour.B = argb[3];
+    cFont* font = fe ? h->mpFEFont : h->mpHUDFont;
+    float size[2], time[2];
+    def.getScale(size);
+    D_004768B0[kTimeElem].getScale(time);
+    const t2Vector was = font->ShadowOffset;
+    font->ShadowOffset.x = fe ? 2.0f * scale : was.x * (time[0] > 0.0f ? size[0] * scale / time[0] : scale);
+    font->ShadowOffset.y = fe ? 2.0f * scale : was.y * (time[1] > 0.0f ? size[1] * scale / time[1] : scale);
+    float sc[2] = {scale, scale};
+    h->renderText2(font, &def, 0, w, 0, sc, 0, &colour, 0, cOVStateHUD1P::kPivotFromDef,
+                   cOVStateHUD1P::kPivotFromDef);
+    font->ShadowOffset = was;
 }
 
 /**

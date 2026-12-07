@@ -53,6 +53,7 @@ extern "C" char* getenv(const char* name);  // not <stdlib.h> / <math.h>: their 
 extern "C" float sqrtf(float x);
 extern "C" unsigned int BXrandom[6];            // bx/bxrandom.cpp: the presentation's generator (cBxPseudoRng)
 extern "C" void PcNetMatchRenderTop(struct cGame* game);       // pc/net/match.cpp
+extern "C" int PcNetMatchCardShown(void);                       // pc/net/match.cpp (round HT1)
 extern "C" void PcNetDrawBigText(struct cOVStateHUD1P* h, const char* id, const char* fallback, float r, float g,
                                  float b, float a);           // pc/net/notice.cpp
 extern c2DRender* sPreG2D __asm__("G2D");
@@ -458,9 +459,12 @@ extern "C" float PcNetTransitionAlpha(void)
 extern "C" void PcHook_game_render_top(struct cGame* game)
 {
     PcTracksCameraRestore();        // round T5F14: the camera's own eye back (pc/tracks/tubecam.cpp)
-    PcNetMatchRenderTop(game);      // round OL1a: the between-heats card (pc/net/match.cpp)
-    if (!s.on || !game)
+    if (!s.on || !game || PcNetMatchCardShown()) {
+        PcNetMatchRenderTop(game);  // round OL1a / HT1: the between-heats card (pc/net/match.cpp): it says what the
+        if (s.on && game)           // next heat waits for, over its own backdrop (no fade or WAITING FOR PLAYERS)
+            Unswap();
         return;
+    }
     float black = 0.0f;
     if (s.skip == kFading)
         black = (float)(MsSince(s.skipNs) / kFadeOutMs);

@@ -54,6 +54,7 @@
 #include "be/beintplayer.h"
 #include "be/bedbprofile.h"
 #include "be/beintoption.h"
+#include "fe/bxloadindicator.h"
 #include "fe/ovstate.h"
 #include "fe/ovstatemanager.h"
 #include "input/input.h"
@@ -1275,6 +1276,22 @@ namespace {
 void SeedStreams(unsigned int seed, const char* what);     // below (race_seed)
 } // namespace
 
+/**
+ * Round HT1 (pc/net/match.cpp, the between-heats card's start): the finish line's Loading sign comes down.
+ * cGFFinishlineState::gainFocus shows the load indicator's reason 4 and its update hides it once the results are in;
+ * a heat ends in that state before its update gets that far, so the sign stayed up for the rest of the match (the
+ * user's "loading indicator in the bottom right" in heat 2). Hidden as the update would.
+ */
+extern "C" void PcRaceHeatEndSign(struct cGame* game)
+{
+    cBXLoadIndicator* load = game ? game->LoadIndicator : 0;
+    if (load && (load->mLoadIndicators & 1u << 4)) {
+        load->Hide(4);
+        HostLog("race", "heat %d over: the finish line's Loading sign hidden (its reasons now 0x%x)", PcNetMatchHeat(),
+                load->mLoadIndicators);
+    }
+}
+
 extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base)
 {
     s.phase = kLoading;
@@ -1292,6 +1309,7 @@ extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base)
     HostLog("race", "heat %d: the event restarts (cGame::restart); its first race tick will be %d", heat, base);
     SeedStreams(s.desc.seed ^ (0x85EBCA6Bu * (unsigned int)heat), "the heat's seeds");
     PcRollbackFence("a match's next heat");                    // no rollback reaches back past the restart
+    PcRaceHeatEndSign(game);                                   // (round HT1: down at the card's start)
     game->restart();
     return 1;
 }
@@ -2488,7 +2506,10 @@ extern "C" int PcHook_race_hold(struct cGame* game)
     if (s.phase == kBarrier && s.abort)
         return Abandon(game);       // round N10: PcRaceAbort during the load (a hub race's lost server): at the barrier
     if (s.phase == kBarrier) {
-        if (!s.started && !s.autoStart) {
+        // round HT1: an offline race's next heat also waits for the between-heats card's shortest showing (online,
+        // the server's START does: pc/net/netgame.cpp)
+        const unsigned long long cardDue = PcNetMatchCardDueNs();
+        if (!s.started && (!s.autoStart || (cardDue && PlatNetNowNs() < cardDue))) {
             s.heldFrames++;
             PcPreRaceHeldFrame(game);                           // round N3G: the start shown, WAITING FOR PLAYERS
             return 1;

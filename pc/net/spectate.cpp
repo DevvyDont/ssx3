@@ -41,6 +41,11 @@
 // (GfxWorldMarkBegin: its anchor and its projection as a matrix), which the pacer moves in every picture to where
 // the point between the two ticks' anchors projects through the camera between theirs, as the rider is drawn.
 //
+// Heats (round HT1). A match's heats run on in one race (pc/net/match.cpp): each heat restarts the event, so the
+// finish, the choices and the latched presses are the heat's, cleared at its restart (PcNetSpectateHeatRestart) and
+// whenever the heat under way differs from theirs; before, heat 1's finish stayed and heat 2 showed the prompt and
+// took L1 / R1 (trick buttons) as spectate presses while the rider still rode (the user's 2-heat Jam, 2026-12-07).
+//
 // Tests: SSX3_NET_SPECTATE_TEST="T:b[,T:b...]" presses button b (l1, r1) on this machine's pad (PlatInputTestPress)
 // at race tick T, or "f+N:b" N ticks after the local rider's finish; SSX3_NET_SPECTATE_FROM=T lets this machine
 // spectate from race tick T as if its rider had finished there (its rider rides on: frames of any rider mid-race).
@@ -73,6 +78,7 @@
 #include "../../host/plat/settings.h"
 #include "colours.h"
 #include "format.h"
+#include "match.h"
 #include "race.h"
 #include "rollback.h"
 #include "smooth.h"
@@ -152,7 +158,8 @@ struct {
     int testsRead;
     int from;                   ///< SSX3_NET_SPECTATE_FROM (a test), 0 none
     int race;                   ///< the race (PcRaceNumber) the rest is for
-} s = {-1, -1, -1, 0, 0, 0, -1, {}, 0, -2, 0, {}, 0, 0, 0, 0};
+    int heat;                   ///< round HT1: and its heat (PcNetMatchHeat)
+} s = {-1, -1, -1, 0, 0, 0, -1, {}, 0, -2, 0, {}, 0, 0, 0, 0, 0};
 
 void Reset()
 {
@@ -163,6 +170,20 @@ void Reset()
     s.applied = -2;
     for (int i = 0; i < s.nTests; i++)
         s.tests[i].done = 0;
+}
+
+/** Round HT1: the state is the race's and the heat's under way; a new race or heat starts it again. */
+void Sync()
+{
+    const int heat = PcNetMatchHeat();
+    if (PcRaceNumber() == s.race && heat == s.heat)
+        return;
+    if (PcRaceNumber() == s.race && (s.finishTick >= 0 || s.nHist))
+        HostLog("spectate", "heat %d: the spectating of heat %d cleared (finish at race tick %d, %d choices)", heat,
+                s.heat, s.finishTick, s.nHist);
+    Reset();
+    s.race = PcRaceNumber();
+    s.heat = heat;
 }
 
 void ReadTests()
@@ -481,6 +502,7 @@ extern "C" void PcNetSpectateInput(struct cGame* game)
     if (frame == s.lastFrame)
         return;
     s.lastFrame = frame;
+    Sync();
     if (!s.testsRead)
         ReadTests();
     int tick = PcRaceTick();
@@ -516,10 +538,7 @@ extern "C" void PcNetSpectateTick(struct cGame* game)
     cRider* me = LocalRider(ai);
     if (tick < 0 || !me)
         return;
-    if (PcRaceNumber() != s.race) {             // a new race (a reload keeps its number and the choices by tick)
-        Reset();
-        s.race = PcRaceNumber();
-    }
+    Sync();                                     // a new race or heat (a reload keeps both and the choices by tick)
     if (!PcRollbackResimulating() && tick != s.lastTick) {
         s.lastTick = tick;
         if (s.finishTick < 0 && (me->mFinishTime >= 0.0f || (s.from > 0 && tick >= s.from))) {
@@ -547,7 +566,27 @@ extern "C" int PcNetSpectateWatched(void)
     cAI* ai;
     if (!RaceShown(game, ai))
         return -1;
+    Sync();
     return ChoiceAt(PcRaceTick());
+}
+
+extern "C" void PcNetSpectateHeatRestart(struct cGame* game)
+{
+    cAI* ai = game ? game->AI : 0;
+    cRider* me = ai && PcRaceLocalSlot() >= 0 ? LocalRider(ai) : 0;
+    cCamera* cam = me && game->ViewMan ? game->ViewMan->PlayerCamera[0] : 0;
+    cChaseCameraController* chase = cam ? cam->ChaseController : 0;
+    const int watching = chase && chase->Target && chase->Target->Rider != me;
+    if (watching)
+        cam->switchChaseControllerTargetRider(me);  // the restart's camera (cCamera_onRestart) snaps to it
+    cOVStateHUD1P* h = me ? Hud(game) : 0;
+    if (h && h->mRiderInfo[0].rider != me->getAIIndex())
+        h->mRiderInfo[0].rider = me->getAIIndex();
+    HostLog("spectate", "heat %d's restart: the spectating cleared (finish at race tick %d, %d choices%s)",
+            PcNetMatchHeat(), s.finishTick, s.nHist, watching ? "; the camera back on the local rider" : "");
+    Reset();
+    s.race = PcRaceNumber();
+    s.heat = PcNetMatchHeat();
 }
 
 extern "C" void PcNetHudUnder(struct cUIState* state)
@@ -660,7 +699,10 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
 {
     cGame* game;
     cAI* ai;
-    if (!state || !RaceShown(game, ai) || s.finishTick < 0)
+    if (!state || !RaceShown(game, ai))
+        return;
+    Sync();                                     // (a heat's restart: no prompt before its own finish)
+    if (s.finishTick < 0)
         return;
     cOVStateHUD1P* h = Hud(game);
     if (!h || state != h)

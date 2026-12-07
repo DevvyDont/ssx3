@@ -83,11 +83,20 @@ void PcNetMatchTickEnd(struct cGame* game);
 
 /**
  * race_hold (each frame's entry, after the frame hook): while a heat other than the last is over, this machine
- * simulates nothing more: it waits (an online client until the heat's end is confirmed), shows the between-heats
- * card, then restarts the event for the next heat.
+ * simulates nothing more: it waits (an online client until the heat's end is confirmed), fades the between-heats card
+ * in (round HT1: kCardInMs, by the clock), then restarts the event for the next heat under it.
  * @return 1 to skip the frame (drawn, not simulated)
  */
 int PcNetMatchHold(struct cGame* game);
+
+/**
+ * Round HT1: the between-heats card's shortest showing ends at this PlatNetNowNs time (0: no card): the next heat's
+ * START (the server) and an offline race's release from the barrier are not earlier.
+ */
+unsigned long long PcNetMatchCardDueNs(void);
+
+/** Round HT1: the between-heats card is up (pc/net/prerace.cpp leaves its WAITING FOR PLAYERS to the card). */
+int PcNetMatchCardShown(void);
 
 /** The race tick a heat other than the first starts at (the previous heat's end E + 2); 0 in the first heat. */
 int PcNetMatchHeatBase(void);
@@ -144,7 +153,11 @@ int PcNetMatchResultsScreen(struct cUIState* state);
 /** The race's end (every machine): the match's lines for the hub (each heat's results and the standings). */
 void PcNetMatchLogResults(int race);
 
-/** game_render_top: the between-heats card, over the frozen picture. */
+/**
+ * game_render_top: the between-heats card (round HT1): over a dark backdrop, "HEAT h OF N", the match's standings
+ * after it (place, name, the heat's result, the match's total; the local rider in yellow) and the next heat with what
+ * it waits for; from the heat's confirmed end through the restart's load and the barrier to the next countdown.
+ */
 void PcNetMatchRenderTop(struct cGame* game);
 
 /** The simulation state the rollback keeps (one page while a match has heats, an end or contact rules). */

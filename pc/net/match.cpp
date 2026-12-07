@@ -22,6 +22,16 @@
 // Contact. `contact 0` ghosts every pair of riders (net_contact_off: no push apart, no momentum, no shove, so no
 // knock-down), in races and trick events; absent, the format's default (races and Showoff on, Jam off).
 //
+// The between-heats card (round HT1). Once a heat's end is confirmed, a card fades in over the finish's picture
+// (kCardInMs: the picture to the card's dark backdrop): "HEAT h OF N", the match's standings after it (place, name,
+// the heat's result, the match's total) and the next heat. The event restarts under it as soon as the backdrop is
+// opaque, so the restart's load is hidden; the card stays up through the load and the wait at the barrier (its foot
+// says which) and fades out as the next heat's countdown begins. Its shortest showing is kCardMs from its start
+// (SSX3_HEAT_CARD_MS): the server's START is not earlier (pc/net/netgame.cpp), nor an offline race's release
+// (pc/net/race.cpp). Before, the card counted 300 frames (its length followed the frame rate), drew every row at one
+// place (its offsets went through a view matrix the native 2D layout does not take) and the restart's load then
+// froze the picture under the game's Loading sign (the user's 2-heat Jam, 2026-12-07).
+//
 // The host's end. The session's (pc/net/netgame.cpp: the hub's command on the server, or the host's pause menu's End
 // match through the server) or the descriptor's `end T`: at race tick T on every machine the results so far are
 // logged, marked "ended by the host", and the race is left for the lobby. Between heats the match ends at once.
@@ -68,19 +78,30 @@ extern "C" void* cBE_getBE();
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewRaceInterface_getTimeLimit(void* iface, int heat);
-extern "C" void PcNetDrawCardText(struct cOVStateHUD1P* h, const char* text, float r, float g, float b, float a,
-                                  float scale, float dy, float dim);   // pc/net/notice.cpp
+extern "C" int PcNetCardBegin(struct cOVStateHUD1P* h);                   // pc/net/notice.cpp: the card's drawing
+extern "C" void PcNetCardEnd(void);
+extern "C" void PcNetCardQuad(struct cOVStateHUD1P* h, float x, float y, float w, float ht, const float argb[4]);
+extern "C" void PcNetCardText(struct cOVStateHUD1P* h, int fe, const char* text, float x, float y, int align,
+                              float scale, const float argb[4]);
+extern "C" void PcNetSpectateHeatRestart(struct cGame* game);              // pc/net/spectate.cpp
+extern "C" void PcRaceHeatEndSign(struct cGame* game);                     // pc/net/race.cpp
+extern "C" unsigned long long PlatNetNowNs(void);                          // host/plat/udp.h: the session's clock
+signed char cBELibrary_getCharacterID(int index);                         // be/belibrary: a race rider's character
 
 namespace {
 
 enum {
     kRiders = 6,
     kMPSlopeHandler = 9,        ///< cGameModeMan_aHandler[9]: cGMMPSlopeHandler (the descriptor's trick events)
-    kCardFrames = 300,          ///< the between-heats card's frames (5 s at 60 fps; SSX3_HEAT_CARD_FRAMES)
+    kCardMs = 5000,             ///< the between-heats card's shortest showing, from its start (SSX3_HEAT_CARD_MS)
+    kCardInMs = 600,            ///< its fade in over the finish's picture; the restart follows, under it
+    kCardOutMs = 500,           ///< its fade out as the next heat's countdown begins
     kNever = 0x7FFFFFFF,
 };
 
 const int kPlacePoints[kRiders] = {10, 8, 6, 4, 2, 1};     // main's table (MODES_ONLINE.md section 10)
+const char* const kCharName[10] = {"MOBY", "KAORI", "ALLEGRA", "MAC", "ZOE", "GRIFF", "ELISE", "NATE", "PSYMON",
+                                   "VIGGO"};                // a computer rider's name on the card (spectate.cpp's)
 
 /** One rider's result in one heat. */
 struct HeatRes {
@@ -100,8 +121,10 @@ struct Cfg {
     int format;
     int endAt;                  // the descriptor's `end T` (race tick; 0 none)
     int sessionEnd;             // the session's host's end (race tick; -1 none)
-    int cardFrames;             // the card's length in frames
-    int card;                   // frames the card has been shown this gap
+    int cardMs;                 // the card's shortest showing (round HT1)
+    unsigned long long cardNs;  // the card's start (PlatNetNowNs; 0: no card)
+    unsigned long long outNs;   // its fade out's start (the next heat's countdown; 0: not yet)
+    int cardStatus;             // the foot's last state logged (round HT1)
     int waitLogged;
     char endWhy[64];
 };
@@ -150,10 +173,12 @@ void RiderName(const cAI* ai, int rider, char* buf, int size)
     const int k = SlotOfRider(ai, rider);
     if (k >= 0 && PcRaceSlotName(k, buf, size) && buf[0])
         return;
-    if (k >= 0)
+    if (k >= 0) {
         snprintf(buf, (size_t)size, "P%d", k + 1);
-    else
-        snprintf(buf, (size_t)size, "RIDER %d", rider + 1);
+    } else {
+        const int c = cBELibrary_getCharacterID(rider);
+        snprintf(buf, (size_t)size, "%s", c >= 0 && c < 10 ? kCharName[c] : "CPU");
+    }
 }
 
 int Riders(const cAI* ai)
@@ -408,8 +433,8 @@ extern "C" void PcNetMatchLoad(const PcRaceDesc* d)
     sCfg.contact = d->match.contact >= 0 ? d->match.contact : d->format == kPcRaceFormatJam ? 0 : 1;
     sCfg.endAt = !d->fr.on && d->fr.end > 0 ? d->fr.end : 0;     // a free ride ends itself (pc/net/freeride.cpp)
     sCfg.sessionEnd = -1;
-    const char* e = getenv("SSX3_HEAT_CARD_FRAMES");
-    sCfg.cardFrames = e && *e ? atoi(e) : kCardFrames;
+    const char* e = getenv("SSX3_HEAT_CARD_MS");
+    sCfg.cardMs = e && *e ? atoi(e) : kCardMs;
     sSim.heat = 1;
     sSim.endTick = -1;
     sSim.endedTick = -1;
@@ -496,23 +521,38 @@ extern "C" int PcNetMatchHold(struct cGame* game)
                     sSim.endTick, confirmed);
         return 1;
     }
-    if (sCfg.card == 0) {
+    const unsigned long long now = PlatNetNowNs();
+    if (!sCfg.cardNs) {
         int place[kRiders];
-        Totals(Riders(game->AI), place);
-        HostLog("match", "heat %d of %d over (race tick %d): the standings card for %d frames", sSim.heat,
-                sCfg.heats, sSim.endTick, sCfg.cardFrames);
+        Totals(Riders(game->AI), place);                        // the standings the card shows
+        sCfg.cardNs = now;
+        sCfg.outNs = 0;
+        sCfg.cardStatus = -1;
+        PcRaceHeatEndSign(game);                                // the finish line's Loading sign down
+        HostLog("match", "heat %d of %d over (race tick %d): the card, at least %d ms; the restart under it in %d ms",
+                sSim.heat, sCfg.heats, sSim.endTick, sCfg.cardMs, kCardInMs);
     }
-    if (sCfg.card++ < sCfg.cardFrames)
-        return 1;
+    if (now - sCfg.cardNs < (unsigned long long)kCardInMs * 1000000ull)
+        return 1;                                               // the card fades in over the finish's picture
     const int base = sSim.endTick + 2;
-    sCfg.card = 0;
     sCfg.waitLogged = 0;
     sSim.heat++;
     sSim.base = base;
     sSim.endTick = -1;
+    PcNetSpectateHeatRestart(game);                             // round HT1: no spectating carried into the heat
     PcNetFormatHeatRestart(sSim.heat, base);                    // a Showoff's AUTO spells carry on (frozen at 0)
     PcRaceHeatRestart(game, sSim.heat, base);
     return 1;
+}
+
+extern "C" unsigned long long PcNetMatchCardDueNs(void)
+{
+    return sSim.on && sCfg.cardNs && !sSim.ended ? sCfg.cardNs + (unsigned long long)sCfg.cardMs * 1000000ull : 0;
+}
+
+extern "C" int PcNetMatchCardShown(void)
+{
+    return sCfg.cardNs != 0 && sSim.on && !sSim.ended && PcRaceActive();
 }
 
 extern "C" int PcNetMatchHeatBase(void)
@@ -660,36 +700,195 @@ extern "C" void PcNetMatchLogResults(int race)
             sSim.ended ? "by the host" : "complete", line);
 }
 
+namespace {
+
+/** "1ST", "2ND", "3RD", "4TH" .. for place @p p (0-based). */
+const char* PlaceText(int p)
+{
+    static const char* const kPlace[kRiders] = {"1ST", "2ND", "3RD", "4TH", "5TH", "6TH"};
+    return p >= 0 && p < kRiders ? kPlace[p] : "-";
+}
+
+/** @p v with thousands separators ("873,386"). */
+void Grouped(int v, char* buf, int size)
+{
+    char raw[16];
+    snprintf(raw, sizeof raw, "%d", v < 0 ? -v : v);
+    const int n = (int)strlen(raw);
+    int k = 0;
+    if (v < 0 && k < size - 1)
+        buf[k++] = '-';
+    for (int i = 0; i < n && k < size - 1; i++) {
+        if (i && (n - i) % 3 == 0 && k < size - 1)
+            buf[k++] = ',';
+        buf[k++] = raw[i];
+    }
+    buf[k] = 0;
+}
+
+/** A time in 1/60 s as "1:23.45". */
+void TimeText(int v, char* buf, int size)
+{
+    const int cs = v * 100 / 60;
+    snprintf(buf, (size_t)size, "%d:%02d.%02d", cs / 6000, cs / 100 % 60, cs % 100);
+}
+
+/** Rider @p r's result in heat @p h (0-based) for the card: a time, a score, or DNF. */
+void HeatText(int h, int r, char* buf, int size)
+{
+    const HeatRes& x = sSim.res[h][r];
+    if (x.dnf)
+        snprintf(buf, (size_t)size, "DNF");
+    else if (!sCfg.trick)
+        TimeText(x.score, buf, size);
+    else
+        Grouped(x.score, buf, size);
+}
+
+/** The match's total of rider @p r for the card: points, a total time (DNF: a heat missed), a best or total score. */
+void CardTotal(int r, char* buf, int size)
+{
+    if (!sCfg.trick && sCfg.m.raceScore == kPcMatchTime && sSim.fin[r] < sSim.recorded)
+        snprintf(buf, (size_t)size, "DNF");
+    else if (!sCfg.trick && sCfg.m.raceScore == kPcMatchTime)
+        TimeText(sSim.total[r], buf, size);
+    else if (!sCfg.trick)
+        snprintf(buf, (size_t)size, "%d PTS", sSim.total[r]);
+    else
+        Grouped(sSim.total[r], buf, size);
+}
+
+/**
+ * Whole milliseconds from @p t to @p now (0 if @p now is not later), in integer arithmetic: a 64-bit count converted
+ * straight to float or double goes through the x87 unit on i386, which the determinism audit forbids in pc/ code.
+ */
+int MsSince(unsigned long long now, unsigned long long t)
+{
+    if (now <= t)
+        return 0;
+    const unsigned long long ms = (now - t) / 1000000ull;
+    return ms > 0x7fffffffull ? 0x7fffffff : (int)ms;
+}
+
+/**
+ * The card's alpha now (0 when it is not shown): it fades in from its start, stays while the heat that ended is
+ * over and the next is loading or at its barrier, and fades out from the next heat's first race frame (its
+ * countdown). @p over receives 1 when the card is done (faded out), so its state can go.
+ */
+float CardAlpha(unsigned long long now, int* over)
+{
+    *over = 0;
+    if (!sCfg.cardNs)
+        return 0.0f;
+    const float in = (float)MsSince(now, sCfg.cardNs) / (float)kCardInMs;
+    float a = in < 1.0f ? in : 1.0f;
+    const int running = PcRaceTick() >= 0 && sSim.endTick < 0;  // the next heat's countdown or race
+    if (running && !sCfg.outNs)
+        sCfg.outNs = now;
+    if (sCfg.outNs) {
+        const float out = 1.0f - (float)MsSince(now, sCfg.outNs) / (float)kCardOutMs;
+        if (out <= 0.0f) {
+            *over = 1;
+            return 0.0f;
+        }
+        a = a < out ? a : out;
+    }
+    return a;
+}
+
+} // namespace
+
 extern "C" void PcNetMatchRenderTop(struct cGame* game)
 {
-    if (!PcNetMatchBetweenHeats() || !game || !game->UI)
+    if (!sCfg.cardNs)
         return;
+    int over = 0;
+    const unsigned long long now = PlatNetNowNs();
+    const float alpha = CardAlpha(now, &over);
+    if (over || sSim.ended || !PcRaceActive() || PcRaceFinished()) {
+        if (!sSim.ended && PcRaceActive())
+            HostLog("match", "heat %d: the card is gone (%.1f s shown); the heat's countdown runs", sSim.heat,
+                    MsSince(now, sCfg.cardNs) / 1000.0);
+        sCfg.cardNs = 0;
+        return;
+    }
+    cAI* ai = game ? game->AI : 0;
     static int hud;
     if (!hud)
         hud = GetHashValue32("hud");
-    cOVStateHUD1P* h = (cOVStateHUD1P*)game->UI->mStateStack.findState(hud);
-    cAI* ai = game->AI;
-    if (!h || !ai)
+    cOVStateHUD1P* h = game && game->UI ? (cOVStateHUD1P*)game->UI->mStateStack.findState(hud) : 0;
+    if (!ai || !h || alpha <= 0.0f || !PcNetCardBegin(h))
         return;
-    char text[48];
-    snprintf(text, sizeof text, "HEAT %d OF %d", sSim.heat, sCfg.heats);
-    PcNetDrawCardText(h, text, 1.0f, 0.75f, 0.2f, 1.0f, 1.0f, -150.0f, 0.55f);
-    int place[kRiders];
+    // the foot: the next heat, then what it waits for (logged once a state)
+    const int done = sSim.recorded;                             // the heat the card is for (1-based)
+    const int next = done + 1;
+    const int due = now >= sCfg.cardNs + (unsigned long long)sCfg.cardMs * 1000000ull;
+    const int status = sSim.endTick >= 0 || (PcRaceTick() < 0 && !PcRaceAtBarrier()) ? 0 : PcRaceAtBarrier() ?
+                       (due ? 2 : 1) : 3;
+    static const char* const kStatus[4] = {"LOADING...", "GET READY", "WAITING FOR PLAYERS", "STARTING"};
+    if (status != sCfg.cardStatus) {
+        sCfg.cardStatus = status;
+        HostLog("match", "the card: heat %d of %d's standings, next heat %d: %s (%.1f s)", done, sCfg.heats, next,
+                kStatus[status], MsSince(now, sCfg.cardNs) / 1000.0);
+    }
+    const float white[4] = {alpha, 1.0f, 1.0f, 1.0f};
+    const float grey[4] = {alpha * 0.85f, 0.72f, 0.78f, 0.9f};
+    const float gold[4] = {alpha, 1.0f, 0.75f, 0.2f};
+    const float yellow[4] = {alpha, 1.0f, 0.95f, 0.3f};
+    // the backdrop (screen-wide: the whole picture; opaque once faded in, so the restart under it is not seen), the
+    // panel and its rules
+    const float back[4] = {alpha, 0.01f, 0.02f, 0.06f};
+    PcNetCardQuad(h, 0.0f, -16.0f, 640.0f, 512.0f, back);      // (past the 448 lines' layout at both ends)
     const int n = Riders(ai);
+    const float rowH = 30.0f, top = 206.0f, panelX = 110.0f, panelW = 420.0f;
+    const float panelY = top - 34.0f, panelH = rowH * (float)n + 38.0f;
+    const float panel[4] = {alpha * 0.6f, 0.06f, 0.14f, 0.26f};
+    const float rule[4] = {alpha * 0.9f, 1.0f, 0.75f, 0.2f};
+    PcNetCardQuad(h, panelX, panelY, panelW, panelH, panel);
+    PcNetCardQuad(h, panelX, panelY, panelW, 2.0f, rule);
+    PcNetCardQuad(h, panelX, panelY + panelH - 2.0f, panelW, 2.0f, rule);
+    // the title and the columns' heads
+    char text[48];
+    snprintf(text, sizeof text, "HEAT %d OF %d", done, sCfg.heats);
+    PcNetCardText(h, 0, text, 320.0f, 120.0f, 0, 1.1f, gold);
+    PcNetCardText(h, 1, "STANDINGS", 320.0f, 150.0f, 0, 0.5f, grey);
+    const float xPlace = panelX + 18.0f, xName = panelX + 82.0f, xHeat = panelX + 306.0f, xTotal = panelX + 402.0f;
+    snprintf(text, sizeof text, "HEAT %d", done);
+    PcNetCardText(h, 1, text, xHeat, top - 18.0f, 1, 0.4f, grey);
+    PcNetCardText(h, 1, sCfg.trick && sCfg.m.heatScore != kPcMatchTotal ? "BEST" : "TOTAL", xTotal, top - 18.0f, 1,
+                  0.4f, grey);
+    // the rows, by the match's places so far (the local rider in yellow)
+    int place[kRiders];
     Totals(n, place);
     for (int p = 0; p < n; p++) {
         for (int r = 0; r < n; r++) {
             if (place[r] != p)
                 continue;
-            char name[24], total[24];
-            RiderName(ai, r, name, sizeof name);
-            TotalText(r, total, sizeof total);
-            snprintf(text, sizeof text, "%d  %s  %s", p + 1, name, total);
+            const float y = top + 8.0f + rowH * (float)p;
             const int k = SlotOfRider(ai, r);
-            const int local = k >= 0 && k == PcRaceLocalSlot();
-            PcNetDrawCardText(h, text, 1.0f, 1.0f, local ? 0.3f : 1.0f, 1.0f, 0.6f, -90.0f + 34.0f * (float)p, 0.0f);
+            const float* c = k >= 0 && k == PcRaceLocalSlot() ? yellow : white;
+            char name[24], heat[24], total[24];
+            RiderName(ai, r, name, sizeof name);
+            for (int i = 0; name[i]; i++)
+                name[i] = name[i] >= 'a' && name[i] <= 'z' ? (char)(name[i] - 32) : name[i];   // the big font's
+            HeatText(done - 1, r, heat, sizeof heat);
+            CardTotal(r, total, sizeof total);
+            PcNetCardText(h, 0, PlaceText(p), xPlace, y, -1, 0.55f, c);
+            PcNetCardText(h, 0, name, xName, y, -1, 0.55f, c);
+            PcNetCardText(h, 0, heat, xHeat, y, 1, 0.55f, c);
+            PcNetCardText(h, 0, total, xTotal, y, 1, 0.55f, c);
         }
     }
+    // the foot
+    if (next == sCfg.heats)
+        snprintf(text, sizeof text, "NEXT: THE FINAL HEAT");
+    else
+        snprintf(text, sizeof text, "NEXT: HEAT %d OF %d", next, sCfg.heats);
+    const float footY = panelY + panelH + 28.0f;
+    PcNetCardText(h, 0, text, 320.0f, footY, 0, 0.55f, white);
+    if (status != 3)                                            // (fading out: the countdown speaks for itself)
+        PcNetCardText(h, 1, kStatus[status], 320.0f, footY + 28.0f, 0, 0.5f, grey);
+    PcNetCardEnd();
 }
 
 extern "C" void PcNetMatchRollRange(unsigned int* lo, unsigned int* hi)

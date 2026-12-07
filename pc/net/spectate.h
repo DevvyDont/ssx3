@@ -26,6 +26,13 @@ void PcNetSpectateTick(struct cGame* game);
 /** The watched rider (cAI::Riders index) now, or -1 (the local rider's own view). */
 int PcNetSpectateWatched(void);
 
+/**
+ * Round HT1: a match's next heat restarts the event (pc/net/match.cpp, before cGame::restart): the finish, the choices
+ * and the presses of the heat that ended are cleared, and a camera and HUD panel left on another rider go back to the
+ * local rider's (the restart's camera snap then follows it), so a heat starts with no spectating.
+ */
+void PcNetSpectateHeatRestart(struct cGame* game);
+
 /** host/gfx's cUIStateStack::render2D, before state @p state draws: the nametags, under the HUD. */
 void PcNetHudUnder(struct cUIState* state);
 

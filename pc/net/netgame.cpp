@@ -134,6 +134,7 @@ struct Net {
     int desyncRel[4];           ///< round N4B: SSX3_NET_DESYNC's "f+N" (N; -1: an absolute tick)
     int desyncDone;             ///< round N5: the SSX3_NET_DESYNC entries that fired (bit k; a hub's next race: off)
     int localFinish;            ///< client: the race tick its rider was first seen past the line (-1: not yet)
+    int gapHeat;                ///< round HT1: client: the heat whose gap has been set up (rate, pictures)
     uint64_t loadNs;            ///< client: when its race's load began (round N5: SSX3_NET_READY_HOLD counts from it)
     int readyHeldSaid;          ///< the hold's log line is out
     int pause[4][2], nPause, pauseStep[4];  ///< round N3E: SSX3_NET_PAUSE (tick, ms) and each one's step (0 .. 2)
@@ -590,12 +591,18 @@ int ServerHeat(struct cGame* game, uint64_t now)
         }
         int all = PcNetServerHeatReady(g.srv, next);
         if (all || now - g.heatBarrierNs > (uint64_t)kHeatWaitMs * 1000000ull) {
+            // round HT1: not before the between-heats card's shortest showing (every machine's card started at the
+            // heat's confirmed end, within a round trip of the server's)
+            const uint64_t due = PcNetMatchCardDueNs();
+            uint64_t at = now + (uint64_t)kStartLeadMs * 1000000ull;
+            at = due > at ? due : at;
             g.heatAnnounced = 1;
-            g.heatStartNs = now + (uint64_t)kStartLeadMs * 1000000ull;
+            g.heatStartNs = at;
             PcNetServerHeatStart(g.srv, next, PcNetMatchHeatBase(), g.heatStartNs);
-            fprintf(stderr, "[net] server: heat %d: %s: it starts in %d ms at race tick %d\n", next,
+            fprintf(stderr, "[net] server: heat %d: %s: it starts in %d ms at race tick %d%s\n", next,
                     all ? "every player is at its barrier" : "the wait is over (late players: the bot)",
-                    kStartLeadMs, PcNetMatchHeatBase());
+                    (int)((at - now) / 1000000ull), PcNetMatchHeatBase(),
+                    at > now + (uint64_t)kStartLeadMs * 1000000ull ? " (the card's shortest showing)" : "");
         }
     }
     (void)game;
@@ -606,6 +613,7 @@ int ServerHeat(struct cGame* game, uint64_t now)
     g.heat = next;
     g.heatAnnounced = 0;
     g.heatBarrierNs = 0;
+    memset(g.finished, 0, sizeof g.finished);   // round HT1: each heat's finish crossings are logged
     return 1;
 }
 
@@ -637,6 +645,13 @@ int ClientHeat(PcNetClient* c, struct cGame* game, uint64_t now)
     if (!PcNetMatchBetweenHeats() && next <= g.heat) {
         return 0;
     }
+    if (g.gapHeat != next) {
+        // round HT1: no catch-up between heats: every picture drawn (the card), at the normal rate. A catch-up's
+        // fast-forward could leave the pictures dropped for the whole gap (a frozen screen, no card)
+        g.gapHeat = next;
+        HostSetVblankRate(1.0);
+        PcNetGlueDiscard(0);
+    }
     if (!g.endDone && c->endTick >= 0) {
         g.endDone = 1;              // the host's end, due later: between heats it is now
         PcNetMatchEndAt(-1, "the host's end (between heats)");
@@ -649,6 +664,10 @@ int ClientHeat(PcNetClient* c, struct cGame* game, uint64_t now)
         PcRaceStart();              // this frame leaves the barrier
         g.heat = next;
         c->pendingRollback = -1;    // (the previous heat's corrections: past its end, no state of this heat)
+        // round HT1: the previous heat's finish is not this one's: a desync recovers (a snapshot or a reload)
+        // instead of watching on as past the line (PcNetClientLostSync, ClientFrame's resync)
+        c->finished = 0;
+        g.localFinish = -1;
         fprintf(stderr, "[net] client: heat %d starts at race tick %d\n", next, first);
     }
     (void)game;
@@ -1774,6 +1793,7 @@ void ResetForHub()
     g.startNs = 0;
     g.lastClosed = g.lastBegun = -1;
     g.localFinish = -1;             // round N5: per race (the reload's watch-on and SSX3_NET_DESYNC's f+N read it)
+    g.gapHeat = 0;                  // round HT1: per race
     for (int k = 0; k < 4; k++) {
         if (g.desyncDone >> k & 1) {
             g.desync[k] = g.desyncRel[k] = -1;  // (a test's desync is its first race's: the next race runs clean)
