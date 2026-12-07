@@ -83,7 +83,8 @@ extern "C" void PcHook_tick_input(struct cGame* game)
  * round N3G), the net session's hash and inputs (pc/net/netgame.cpp,
  * inert offline), the rollback's record or check of the tick's state hash
  * (pc/net/rollback.cpp); for a tick simulated the first time, the state hash line and the scripted stop
- * (pc/net/statehash.cpp), then a descriptor race's pre-race count and end (pc/net/race.cpp).
+ * (pc/net/statehash.cpp), then a results tick's tables back (round RP1: after the hash, which reads the tables the
+ * tick ran on) and a descriptor race's pre-race count and end (pc/net/race.cpp).
  * @param game the game module that has just simulated a tick
  */
 extern "C" void PcHook_tick_end(struct cGame* game)
@@ -96,8 +97,10 @@ extern "C" void PcHook_tick_end(struct cGame* game)
     PcNetFormatTickEnd(game);   // a Showoff's frozen scores and its log (pc/net/format.cpp; re-simulated too)
     PcNetMatchTickEnd(game);    // a match's heat ends, its standings, the host's end (pc/net/match.cpp; re-simulated)
     if (PcRollbackTickEnd(game)) {
+        PcRaceTickTablesOut();
         return;
     }
     PcStateHashTickEnd(game);
+    PcRaceTickTablesOut();      // a results tick's tables, after its hash (pc/net/race.cpp, round RP1)
     PcRaceTickEnd(game);
 }

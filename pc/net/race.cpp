@@ -33,6 +33,9 @@
 //    leave runs on the race's pinned profiles and attributes, the player's own being back between the ticks (for
 //    the results' overlays and saves). Without either, the replay left the race's path and a recorded command
 //    replayed in another control state read a grab id past kGrabDB: the second-race crash of rounds R2C2 / R2D.
+//    Round RP1 (SESSION.md 26.5): the race's tables are live state from tick to tick, not a copy of its end: the
+//    profiles hold the riders' aggression (cBEAggressionInterface: a bump or a punch raises it, the AI's group
+//    update reads it), which the replay's frames restore and its ticks change as the race's did.
 //  - The sound (round N3D): each machine has one view, so the split screen's side pan is off (hook snd_one_view) and
 //    another machine's human speaks as an AI rider does (snd_speaker); split screen is unchanged.
 #include <stdarg.h>
@@ -283,7 +286,8 @@ enum { kStatBytes = 3 * 10 * sizeof(tBEStatDB) };
 unsigned char sOwnStats[kStatBytes];
 int sProfilesPinned;
 // Round G2: the race's profiles and attributes, kept from its end to the leave for the results' ticks (the post-race
-// replay re-simulates the race), and the player's own while a tick runs on them.
+// replay re-simulates the race), and the player's own while a tick runs on them. Round RP1: each results tick's
+// changes stay in the race's set (RaceTablesOut), and a replay frame's restore writes into it (replay_frame_restore).
 unsigned char* sRaceProfiles;
 unsigned char sRaceStats[kStatBytes];
 unsigned char* sTickOwnProfiles;
@@ -344,7 +348,10 @@ void KeepRaceTables()
     sResultsTables = 1;
 }
 
-/** Round G2 (tick_input): a results tick runs on the race's profiles and attributes, the player's own set aside. */
+/**
+ * Round G2 (tick_input): a results tick runs on the race's profiles and attributes, the player's own set aside.
+ * Round RP1: also a replay frame's restore (replay_frame_restore), so its aggression records land in the race's set.
+ */
 void RaceTablesIn()
 {
     if (!sResultsTables || sResultsTablesIn)
@@ -358,11 +365,24 @@ void RaceTablesIn()
     sResultsTablesIn = 1;
 }
 
-/** Round G2 (tick_end, PcRaceTickPadsBack): the player's own profiles and attributes back after a results tick. */
+/**
+ * Round G2 (tick_end, PcRaceTickTablesOut): the player's own profiles and attributes back after a results tick.
+ * Round RP1: the race's set first takes what the tick left in them. The profiles are not constant in a race: they
+ * hold the riders' aggression toward each other (cBELibrary_profileLib[profile][character].mRelations, which
+ * cBEAggressionInterface::applyAggression raises at a bump or a punch and cAI::UpdateGroupAI reads every 6 ticks:
+ * the glance at an aggressive rival in cRider::checkForProximityAction, a computer's chase). A copy of the race's end
+ * put back before every tick undid each replay tick's bumps and the replay frame's restore of them (written into the
+ * player's own set), so the replay rode on other aggression than the race: a rival's glance the race played and the
+ * replay did not, then that rider's own stream and path (SESSION.md 26.5). The PS2 has one set, which its replay
+ * restores and changes as the race did.
+ */
 void RaceTablesOut()
 {
     if (!sResultsTablesIn)
         return;
+    memcpy(Table(&sRaceProfiles), cBELibrary_profileLib, kProfileBytes);
+    memcpy(sRaceStats, cBEStatInterface_currentStat, sizeof sRaceStats);
+    sRaceRules = cBERules_mRules;
     memcpy(cBELibrary_profileLib, Table(&sTickOwnProfiles), kProfileBytes);
     memcpy(cBEStatInterface_currentStat, sTickOwnStats, sizeof sTickOwnStats);
     cBERules_mRules = sTickOwnRules;
@@ -1980,6 +2000,7 @@ extern "C" void PcHook_replay_frame_save(struct cBxReplayFrame* frame)
  */
 extern "C" void PcHook_replay_frame_restore(struct cBxReplayFrame* frame)
 {
+    RaceTablesIn();                     // round RP1: the frame's back end part (the aggression) into the race's set
     PcFreestyleFrameRestore(frame);
     if (!sRoll.on && !sRoll.castOn)
         return;
@@ -2570,13 +2591,23 @@ struct DevicePads {
 
 extern "C" void PcRaceTickPadsBack(void)
 {
-    RaceTablesOut();                                            // round G2: and a results tick's tables
     if (!sDevice.saved)
         return;
     sDevice.saved = 0;
     for (int i = 0; i < kAppInputs; i++)
         if (SSXApp->InputPads[i])
             *SSXApp->InputPads[i] = sDevice.pad[i];
+}
+
+/**
+ * Round G2 (in PcRaceTickPadsBack until round RP1): the player's own profiles and attributes back after a results tick
+ * (RaceTablesOut; no-op otherwise). pc/hooks.cpp's tick_end calls it after the state hashes, so a results tick's hash
+ * reads the tables the tick ran on; rollback.cpp's update_end again (a replay frame restored in a frame that ran no
+ * tick: the player's own are back before the frame ends).
+ */
+extern "C" void PcRaceTickTablesOut(void)
+{
+    RaceTablesOut();
 }
 
 extern "C" void PcRaceTickInput(struct cGame* game)

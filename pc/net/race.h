@@ -241,6 +241,12 @@ void PcRaceTickEnd(struct cGame* game);
 void PcRaceTickPadsBack(void);
 
 /**
+ * Round RP1: pc/hooks.cpp's tick_end, after the state hashes (and rollback.cpp's update_end): a results tick's tables
+ * (round G2's race profiles and attributes) give way to the player's own, the race's set keeping the tick's changes.
+ */
+void PcRaceTickTablesOut(void);
+
+/**
  * The per-rider stream state the rollback must restore with the game (pc/net/rollback.cpp's set): one page-aligned
  * block. @param lo receives its first byte's address, @p hi the address after its last.
  */
