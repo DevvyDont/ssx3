@@ -27,6 +27,7 @@ sys.path.append(str(HERE.parent / 'tricky'))        # the shared readers: refpac
 import bigf  # noqa: E402
 import disc as discmod  # noqa: E402
 import ogaip  # noqa: E402
+import ograce  # noqa: E402
 import ogobjects  # noqa: E402
 import ogsurfaces  # noqa: E402
 import shps  # noqa: E402
@@ -37,8 +38,10 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 2            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 3            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
+                                # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
+                                # Megaplex's lap gate (ograce.py; OG.md 14)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -56,6 +59,10 @@ TRACKS = {
     'UNTRACK': ('untracked', 'og-untracked', 'OG_UNTRACK', 'Untracked'),
     'WARMUP': ('warmup', 'og-warmup', 'OG_WARMUP', 'Warmup'),
 }
+# The course table's index (SLUS_200.95 0x27e140, 24 bytes an entry: the index, the title, ...): the lap rule tests
+# it (ograce.py). Warmup is entry 10, "Warm Up" (0x2c4648).
+COURSE = {'SNOW': 0, 'MESA': 1, 'PIPE': 3, 'MEGAPLEX': 4, 'ELYSIUM': 5, 'ALOHA': 6, 'MERQUERY': 8, 'UNTRACK': 9,
+          'WARMUP': 10}
 # sha256 of each track archive on the user's disc (SLUS_200.95 VER 1.00)
 KNOWN = {
     'DATA/MODELS/ALOHA.BIG':
@@ -180,8 +187,8 @@ def build(track):
             'texture': tex, 'lightmap': p['lightmap'], 'shine': -1}})
     if reset_like:
         unsupported.append({'source': 'og:%s.WDF:surface:0' % up,
-                            'what': '%d patches of surface 0 (Tricky: Reset): imported as snow with no reset; OG\'s '
-                                    'reset not yet read in SLUS_200.95' % reset_like})
+                            'what': '%d patches of surface 0 (Tricky: Reset): imported as snow; no reset on it was '
+                                    'found in SLUS_200.95 (OG.md 14.3)' % reset_like})
     unsupported.append({'source': 'og:%s.WDS' % track.base.upper(),
                         'what': 'not read (%d bytes)' % len(track.member('.wds'))})
 
@@ -195,9 +202,14 @@ def build(track):
     for kind, lane, path, pos, d in [('freeride',) + lanes[0]] + [('lane',) + ln for ln in lanes]:
         out.starts.append({'kind': kind, 'index': lane, 'pos': list(pos), 'dir': list(d)})
         out.provenance['starts'].append({'id': 'og:%s.AIP:ai:%d:start' % (up, path), 'src': {'id': path}})
-    unsupported.append({'source': 'og:%s.AIP' % up,
-                        'what': '%d race lines, %d AI paths and lanes 6-7: not imported in the first slice (T7 race)'
-                                % (len(a['lines']), len(a['ai']))})
+    unsupported.append({'source': 'og:%s.AIP:lanes' % up, 'what': 'lanes 6-7 of 8: SSX 3 races 6 riders (Q-OG2)'})
+    out.race, lap, kinds = ograce.build(up, COURSE[up], a, wfx.read(track.member('.wfx')),
+                                        wdr.read(track.member('.wdr'), w['models']),
+                                        list(ogobjects.instances(track.member('.wdf'), w)), track.names(), out.starts,
+                                        unsupported, out.provenance)
+    if lap:
+        out.behaviours = {'behaviours': [lap]}
+    track.stats['reset_objects'] = dict(kinds)
     if not track.revision_known:
         unsupported.append({'source': 'og:%s' % track.path, 'what': 'an unknown disc revision (--any-revision)'})
     out.manifest = {
@@ -206,7 +218,8 @@ def build(track):
                    'members': sorted(track.origin_members, key=lambda m: m['path'])},
         'importer': {'name': 'og', 'version': IMPORTER_VERSION},
         'license': 'user-disc-derived',
-        'event': {'kind': 'race', 'modes': ['freeride']},
+        'event': {'kind': 'race', 'modes': ['freeride'] + (['race'] if any(
+            e[0] == 'finish' for p in out.race['track_paths'] for e in p['events']) else [])},
         'event_scripts': 'none',
         'peak': 0,
         'unsupported': unsupported,

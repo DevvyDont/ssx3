@@ -248,6 +248,44 @@ def build(track, out, tex_base, n_tex, unsupported):
             'bits': t['bits'].hex()} for t in trees]})
         prov['collision'].append({'id': 'og:%s.WFX:body:%d' % (up, k), 'src': {'trees': len(trees)}})
 
+    # method 2's collision (round T7C): the collision walk 0x21ed5c tests, per mesh record of the instance's .wdr model
+    # (0x21ef98: the model's mesh pointers), that record's box (0x21f3f4: min +0, max +0xC, model space), so a gantry's
+    # posts and bar collide and the road under it is open. Each model's boxes become one closed collision mesh, a part
+    # per mesh record, appended after the sphere bodies.
+    box_of, box_ups = {}, {}
+
+    def box_model(mi):
+        if mi in box_of:
+            return box_of[mi]
+        meshes, ups = [], []
+        for r in models[mi]['meshes']:
+            lo, hi = r['box'][0:3], r['box'][3:6]
+            pv = [(hi[0] if i & 1 else lo[0], hi[1] if i & 2 else lo[1], hi[2] if i & 4 else lo[2]) for i in range(8)]
+            pf = []
+            for axis in range(3):
+                for side in (0, 1):
+                    a, b, c, d = [i for i in range(8) if (i >> axis & 1) == side]
+                    n = [0.0, 0.0, 0.0]
+                    n[axis] = 1.0 if side else -1.0
+                    for tri in ((a, b, d), (a, d, c)):
+                        u = [pv[tri[1]][j] - pv[tri[0]][j] for j in range(3)]
+                        v = [pv[tri[2]][j] - pv[tri[0]][j] for j in range(3)]
+                        if any(abs(u[(j + 1) % 3] * v[(j + 2) % 3] - u[(j + 2) % 3] * v[(j + 1) % 3]) > 1e-6
+                               for j in range(3)):
+                            pf.append(wo.oriented_face(tri, pv, n))
+            if not pf:
+                continue
+            meshes.append({'first': len(cverts), 'count': len(pv), 'faces': len(cfaces), 'nfaces': len(pf)})
+            cverts.extend(tuple(x) for x in pv)
+            cfaces.extend(tuple(f) for f in pf)
+            ups.append(wo.up_fraction(pf, pv))
+        box_of[mi] = len(cmodels) if meshes else -1
+        if meshes:
+            cmodels.append({'kind': 'mesh', 'meshes': meshes})
+            box_ups[mi] = ups
+            prov['collision'].append({'id': 'og:%s.WDR:model:%d:boxes' % (up, mi), 'src': {'parts': len(meshes)}})
+        return box_of[mi]
+
     # instances and their collision records (one record per distinct (method, model, bounce, grip))
     names = track.names()
     records, rec_of = [], {}
@@ -268,7 +306,8 @@ def build(track, out, tex_base, n_tex, unsupported):
                 raise ObjectsError('%s: collision model %d of %d' % (sid, ins['cmodel'], len(fx['cmodels'])))
             if ins['method'] == M_BODY and not 0 <= ins['body'] < len(fx['bodies']):
                 raise ObjectsError('%s: sphere body %d of %d' % (sid, ins['body'], len(fx['bodies'])))
-            key = (ins['method'], ins['cmodel'] if ins['method'] == M_MESH else ins['body'], _f32(ins['bounce']),
+            key = (ins['method'], {M_MESH: ins['cmodel'], M_BOX: ins['model']}.get(ins['method'], ins['body']),
+                   _f32(ins['bounce']),
                    _f32(ins['grip']))
             if key not in rec_of:
                 part = {'surface': -1, 'bounce': wo._h(ins['bounce']), 'grip': wo._h(ins['grip']),
@@ -288,9 +327,13 @@ def build(track, out, tex_base, n_tex, unsupported):
                     rec_of[key] = len(records)
                     records.append({'method': 'spheres', 'model': body_base + ins['body'],
                                     'parts': [dict(part) for _ in range(max(1, n))]})
-                else:
+                elif box_model(ins['model']) >= 0:
                     rec_of[key] = len(records)
-                    records.append({'method': 'box', 'model': -1, 'parts': [part]})
+                    records.append({'method': 'mesh', 'model': box_of[ins['model']], 'parts': [
+                        dict(part, surface=wo.RIDE_PENDING if u >= wo.RIDE_SHARE else -1)
+                        for u in box_ups[ins['model']]]})
+                else:
+                    key = None
             rec = rec_of.get(key, -1) if key else -1
         if not drawn and rec < 0:
             (triggers if ins['flags'] & F_HITS else dropped)[kind(cell, k)] += 1

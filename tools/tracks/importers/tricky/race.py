@@ -234,11 +234,11 @@ def _node(a, b):
     return ["%08x" % _bits(x) for x in ((b[0] - a[0]) / ln, (b[1] - a[1]) / ln, (b[2] - a[2]) / ln, ln)]
 
 
-def extend_dead_ends(up, ai, track, prov, unsupported):
+def extend_dead_ends(up, ai, track, prov, unsupported, source="tricky:%s.AIP:path:%d"):
     """Extends each AI path in @p ai that is a dead end by SSX 3's rules (above) and ends before the finish, along the
     race line it ends by, at its own offset from that line, to RUN_OUT past the finish (the race line's own
     vertices, then straight on along its last direction). A dead end more than REACH off every race line (a side path)
-    is left alone, to @p unsupported. The race lines and the other paths are not changed."""
+    is left alone, to @p unsupported (as @p source % (up, path)). The race lines and the other paths are not changed."""
     race = {"track_paths": track}
     tverts = [_verts(t) for t in track]
     left0 = [I.hexf(t["distance_left"]) for t in track]
@@ -260,7 +260,7 @@ def extend_dead_ends(up, ai, track, prov, unsupported):
         if left <= 0.0:
             continue                # past the finish already
         if off > REACH:
-            unsupported.append({"source": "tricky:%s.AIP:path:%d" % (up, k), "what": "an AI path with no next path "
+            unsupported.append({"source": source % (up, k), "what": "an AI path with no next path "
                                 "ends %.0f m before the finish, %.0f m off the race line: not extended (TRICKY.md "
                                 "14.3)" % (left / 100.0, off / 100.0)})
             continue

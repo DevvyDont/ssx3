@@ -68,6 +68,27 @@ def main():
     ad = struct.pack('<3I', 1, 1, 0) + struct.pack('<8I', *([0] * 8)) + path + path
     a = ogaip.read(ad)
     check(ogaip.write(a) == ad and len(ogaip.lanes(a)) == 8, '.aip: re-encodes byte-identical, 8 lanes', fails)
+    # the race (round T7C): OG's codes onto the IR's events, the checkpoints, the lap gate on Megaplex only
+    sys.path.append(str(HERE.parent.parent))
+    import ograce
+    line = struct.pack('<fII', 300.0, 1, 3) + struct.pack('<9f', *([0.0] * 9)) + struct.pack('<4f', 1, 0, 0, 300.0)
+    line += struct.pack('<iiff', 12, 60, 100.0, 100.0) + struct.pack('<iiff', 13, 0, 200.0, 200.0)
+    line += struct.pack('<iiff', 10, 0, 300.0, 300.0)
+    ai = struct.pack('<III', 50, 1, 5) + struct.pack('<9f', *([0.0] * 9)) + struct.pack('<4f', 1, 0, 0, 300.0)
+    for code, arg in ((14, 280), (15, 0), (15, 1), (15, 69), (16, 70)):
+        ai += struct.pack('<iiff', code, arg, 10.0, 20.0)
+    a = ogaip.read(struct.pack('<3I', 1, 1, 0) + struct.pack('<8I', *([0] * 8)) + line + ai)
+    fx = {'effect_index': [], 'stream': b'', 'slots': [], 'cmodels': []}
+    starts = [{'kind': 'lane', 'index': k, 'pos': [0.0, 0.0, 0.0]} for k in range(6)]
+    got = [ograce.build('T', c, a, fx, [], [], {}, [dict(s) for s in starts], [], {}) for c in (4, 0)]
+    r, lap = got[0][0], got[0][1]
+    check([e[:2] for e in r['ai_paths'][0]['events']] == [['jump', 70 << 4], ['reset_zone_end', 0],
+          ['reset_zone_start', 0], ['disable_reset', 0], ['speed_zone', 70]] and r['ai_paths'][0]['weight'] == 50,
+          'race: AI codes 14 / 15 (by argument) / 16 onto jump, reset zones, speed zone; the weight', fails)
+    check([e[0] for e in r['track_paths'][0]['events']] == ['finish'] and r['checkpoints'] == [
+          {'distance_left': '43480000', 'time_bonus': 60}], 'race: the finish, a checkpoint 200 cm before it', fails)
+    check(lap and lap['passes'] == 4 and lap['marker_left'] == '42c80000' and got[1][1] is None,
+          'race: the lap gate (4 passes) on course 4 only', fails)
     print('%d failures' % len(fails))
     return 1 if fails else 0
 
