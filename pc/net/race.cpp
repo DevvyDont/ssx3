@@ -417,21 +417,42 @@ void LoadStats(int max)
  */
 void ApplyLooks(const PcRaceDesc& d)
 {
-    // opt-in (SSX3_NET_LOOKS=1) until rider 1's load is understood: a look of 43 shown items on the race's second
-    // rider overran the load's heap (a crash at the load; the same look on riders 0, 2-5 loads; SESSION.md 23.5)
+    // on by default since round N9 (SESSION.md section 24: the load's crash with a large look on a race's second
+    // rider was the record's stale flag-4 items, worn past cRider::parsePartsFromBuf's list); SSX3_NET_LOOKS=0 is the
+    // off switch (a test's control, every machine alike: the looks are presentation)
     const char* on = getenv("SSX3_NET_LOOKS");
-    if (!on || *on != '1') {
+    if (on && *on == '0') {
         for (int i = 0; i < kPcRaceSlots; i++)
             if (d.look[i][0]) {
-                HostLog("race", "looks: the descriptor's looks not applied (SSX3_NET_LOOKS=1 applies them)");
+                HostLog("race", "looks: the descriptor's looks not applied (SSX3_NET_LOOKS=0)");
                 break;
             }
         return;
     }
+    // a test (round N9, SESSION.md 24.2): SSX3_NET_LOOK_SWEEP=1 or 2 gives every human the largest look its character
+    // takes, the character's bolts shown by the rule in their order (1) or the reverse (2), the descriptor's looks
+    // aside; each logs the parts the rule alone (no budget) and the points alone would reach, and the look's own
+    const char* sweepEnv = getenv("SSX3_NET_LOOK_SWEEP");
+    const int sweep = sweepEnv ? atoi(sweepEnv) : 0;
+    static unsigned short sSweep[kPcRaceSlots][kPcRaceLookItems];
     int done[kPcRaceSlots], n = 0;
     for (int i = 0; i < kPcRaceSlots; i++) {
         const PcRaceSlot& o = d.slot[i];
-        if (!d.look[i][0] || o.character < 0 || o.character >= 10)
+        const unsigned short* look = d.look[i];
+        if (sweep == 1 || sweep == 2) {
+            if (i >= d.humans || o.character < 0 || o.character >= 10)
+                continue;                   // (an AI slot's character comes at the load: the line-up)
+            cBECharProfileDB* rec = &cBELibrary_profileLib[o.flags & 1][o.character];
+            const int profile = o.flags & 1;
+            int ruleParts = 0, pointsParts = 0, parts = 0;
+            PcHubLookLargest(rec, profile, o.character, (sweep - 1) | 2, sSweep[i], &ruleParts);
+            PcHubLookLargest(rec, profile, o.character, (sweep - 1) | 4, sSweep[i], &pointsParts);
+            const int items = PcHubLookLargest(rec, profile, o.character, sweep - 1, sSweep[i], &parts);
+            HostLog("race", "look sweep: slot %d (%s): %d items, %d parts worn (the rule alone: %d parts; the points "
+                    "alone: %d)", i, PcHubCharacterName(o.character), items, parts, ruleParts, pointsParts);
+            look = sSweep[i];
+        }
+        if (!look[0] || o.character < 0 || o.character >= 10)
             continue;
         const int profile = o.controller < 0 ? 2 : (o.flags & 1), key = profile * 10 + o.character;
         int shared = -1;
@@ -446,13 +467,39 @@ void ApplyLooks(const PcRaceDesc& d)
         done[n++] = key;
         cBECharProfileDB* rec = &cBELibrary_profileLib[profile][o.character];
         int items = 0, first = -1, shown = 0;
-        while (items < kPcRaceLookItems && d.look[i][items])
+        while (items < kPcRaceLookItems && look[items])
             items++;
-        const int refused = PcHubLookBuild(rec, profile, o.character, d.look[i], &first);
+        const int refused = PcHubLookBuild(rec, profile, o.character, look, &first);
         const unsigned int shownHash = PcHubLookShown(rec, &shown);
         HostLog("race", "look: slot %d (%s, profile %d): %d bolts (look %08x), %d refused (first %d); shown %08x of %d",
-                i, PcHubCharacterName(o.character), profile, items, PcHubLookHash(d.look[i], o.character), refused,
+                i, PcHubCharacterName(o.character), profile, items, PcHubLookHash(look, o.character), refused,
                 first, shownHash, shown);
+    }
+}
+
+/**
+ * Round N9 (SESSION.md section 24): at the barrier, the parts each rider wears (cRider::collectWornParts, from the bolt
+ * database the load cut: func_0014C7A0) against its record's shown bolts (the look's "shown" line: the load's refresh
+ * must not have changed them): "whole" when every shown bolt is worn. The race's logs compare ("worn" lines).
+ */
+void LogWorn(struct cGame* game)
+{
+    for (int i = 0; i < game->AI->NumberOfRidersAllocated && i < kPcRaceSlots; i++) {
+        cRider* r = game->AI->Riders[i];
+        if (!r)
+            continue;
+        const int p = cBELibrary_getProfileIndex(r->mAIIndex), c = cBELibrary_getCharacterID(r->mAIIndex);
+        if (p < 0 || p > 2 || c < 0 || c >= 10)
+            continue;
+        tBEBoltDef* list[400];          // cBEBoltDB's kMaxModelBolts: a character's every bolt
+        const int worn = r->collectWornParts(list);
+        unsigned int h = 2166136261u;
+        for (int k = 0; k < worn; k++)
+            h = (h ^ (unsigned int)(list[k]->id + 1)) * 16777619u;
+        int shown = 0;
+        const unsigned int shownHash = PcHubLookShown(&cBELibrary_profileLib[p][c], &shown);
+        HostLog("race", "worn: rider %d (%s, profile %d): %d parts (%08x); shown %08x of %d: %s", i,
+                PcHubCharacterName(c), p, worn, h, shownHash, shown, worn == shown ? "whole" : "NOT WHOLE");
     }
 }
 
@@ -1653,6 +1700,23 @@ extern "C" int PcRaceFrontEndSubmit(void)
  * race_save_load (cBESaveInterface::loadSaveGame, loadSaveProfile; round N6): the boot's profiles and rules copied
  * before the first save's load writes a career into them.
  */
+/**
+ * Round N9 (pc_hook.h bolt_db_keep; SESSION.md section 24): while an online race loads, every human's record (its
+ * profile, 0 or 1, and its character) keeps its shown bolts in the load's cut of the bolt database, as players 0 and
+ * 1's do: humans 2-5 ride characters the cut knew only through the computers' records.
+ */
+extern "C" void PcHook_bolt_db_keep(int* records, int max, int* count)
+{
+    *count = 0;
+    if (s.phase != kLoading)
+        return;
+    for (int i = 0; i < s.desc.humans && i < kPcRaceSlots && *count < max; i++) {
+        const PcRaceSlot& o = s.desc.slot[i];
+        if (o.character >= 0 && o.character < 10)
+            records[(*count)++] = (o.flags & 1) << 8 | o.character;
+    }
+}
+
 extern "C" void PcHook_race_save_load(struct cBESaveInterface* save)
 {
     (void)save;
@@ -2047,6 +2111,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         s.barrierNs = HostMonotonicNs();
         HostLog("race", "barrier: in PreEvent, AI tick %d", game->AI->AITick);
         ApplyStats(game, "the barrier");
+        LogWorn(game);                                          // round N9: the parts the riders wear
     }
     if (s.phase == kBarrier) {
         if (!s.started && !s.autoStart) {

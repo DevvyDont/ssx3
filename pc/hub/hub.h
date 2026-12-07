@@ -482,11 +482,22 @@ void PcHubLooksFill(PcHubRiders* r);
  * Round N8: builds look @p items (PcHubLook::items) on character record @p record (a cBECharProfileDB with its bolt
  * map) of @p profile and @p character, as the lobby builds a member's: the character's starting bolts
  * (cBECharProfileDB::buildBoltList), then each item shown by the equip screen's rule and only with every texture file
- * on the disc (an item refused, or another character's, is skipped). The scene's look profiles and an online race's
- * riders (pc/net/race.cpp, the descriptor's looks) take it. @p firstRefused: the first refused bolt id, or -1.
- * @return the items refused
+ * on the disc (an item refused, or another character's, is skipped). Round N9 (notes/online/SESSION.md section 24):
+ * an item stays only when the outfit as a race loads it fits a rider (the equip screen's points limit, the rider's
+ * 52 worn parts and 40 files), and the record is left as the race's load leaves it (the equip screen's flag 4 and the
+ * load's refresh: its pairs, bolt 4), so the lobby shows what the race wears. The scene's look profiles (yours too)
+ * and an online race's riders (pc/net/race.cpp, the descriptor's looks) take it. @p firstRefused: the first refused
+ * bolt id, or -1. @return the items refused
  */
 int PcHubLookBuild(void* record, int profile, int character, const unsigned short* items, int* firstRefused);
+/**
+ * Round N9, a test (SSX3_NET_LOOK_SWEEP): the largest look of @p character on @p record (of @p profile): its starting
+ * bolts, then each of the character's bolts shown by PcHubLookBuild's rule, in the bolt database's order (@p mode bit
+ * 0 clear) or the reverse (set); with bit 1 the rule alone (no budget), with bit 2 the points limit alone (what the
+ * parts and files guards prevent). Fills @p items (the look's ids, PcHubLook::items) and @p parts (the parts a race
+ * rider would wear). @return how many items
+ */
+int PcHubLookLargest(void* record, int profile, int character, int mode, unsigned short* items, int* parts);
 /** Round N8: the hash the scene logs a look by ("look H": FNV-1a of @p items, PcHubLook::items, and @p character). */
 unsigned int PcHubLookHash(const unsigned short* items, int character);
 /**

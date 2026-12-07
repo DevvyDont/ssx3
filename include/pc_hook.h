@@ -386,6 +386,11 @@ PC_HOOK_DECL(track_lens_render, (struct cGame* game, int view));
  * look_profile (cBEBoltInterface::getCharProfile) sets *record to that look's character record; for any other index
  * it leaves *record as it was. */
 PC_HOOK_DECL(look_profile, (int profileIndex, int characterId, void** record));
+/* Round N9 (pc/net/race.cpp; notes/online/SESSION.md section 24): bolt_db_keep (func_0014C7A0, the race load's cut of
+ * the bolt database, host/drafts: it keeps the items of players 0 and 1's characters and the computers' shown ones)
+ * lists more character records whose shown items it keeps: an online race's humans (profile << 8 | character, at
+ * most @p max, *count of them). Offline it lists none. */
+PC_HOOK_DECL(bolt_db_keep, (int* records, int max, int* count));
 
 #else /* the PS2 build */
 

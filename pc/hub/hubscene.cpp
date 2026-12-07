@@ -4,7 +4,8 @@
 // on the front end's backdrop, each in its player's look, with a name tag above the head. The riders are the front
 // end's own (cFERiderManager, six on the host: fe/feridermanager.h), so they load, update and draw on the manager's
 // path, as character select's do:
-//   - you are FE rider 0 on profile 0: your career gear, the gear Customize edits;
+//   - you are FE rider 0: your career gear (the gear Customize edits), its ids built on look profile
+//     kPcHubLookProfile by the rule every look takes, as the race builds them (round N9);
 //   - the other players are FE riders 2-5, then 1, each on a look profile (kPcHubLookProfile + its FE rider index):
 //     hook look_profile (cBEBoltInterface::getCharProfile) answers those with a character record built here from the
 //     member's look (their equipped bolt ids), so the bolt file cache, the file-index table and the bolt-on effects
@@ -58,6 +59,7 @@ extern "C" float atanf(float x);
 extern "C" void* cBEBoltInterface_getThis(void);
 extern "C" int BXFILE_sizez(const char* name);
 extern cBoltFileIndexManager* cBoltFileIndexManager_instance;
+extern int cFEStateCharEquip_polyLimit;
 
 namespace {
 
@@ -69,7 +71,9 @@ enum {
     /// index (cBoltFileIndexManager: 400 nodes, one per profile and item while its files load) holds two riders
     /// loading every item of their characters (about 125 nodes each); five or six at once (you join a full lobby) ran
     /// it out, a lost entry left a rider without its model files, and compileModel read an empty model (HUB.md 17.5).
-    kMaxLoading = 2
+    kMaxLoading = 2,
+    kWornMax = 52,              ///< round N9: a race rider's worn parts (cRider::parsePartsFromBuf's list)
+    kFilesMax = 40              ///< round N9: a race rider's model and texture files (tRiderLoadList::LoadList)
 };
 const int kFeOrder[kOrder] = {0, 2, 3, 4, 5, 1};
 const float kTall = 178.0f;     ///< a rider's height in world units, feet to the top of the head (measured, frames)
@@ -83,7 +87,7 @@ const float kTurn = 0.6f;       ///< the others turn this much of the way toward
 const unsigned int kEaseMs = 500;   ///< the camera's move to a newly focused rider
 const float kTagLift = 6.0f;    ///< the tags' anchor above kTall (world units): clear of hats and hair (Moby's hat)
 
-/** A look profile's character record (one per FE rider; index 0 unused: you are on profile 0). */
+/** A look profile's character record (one per FE rider; round N9: yours too, built from your career's ids). */
 struct LookRecord {
     cBECharProfileDB* rec;
     short* map;                 ///< its own bolt map (kBolt_Num entries), so a career reload cannot free it
@@ -177,16 +181,102 @@ int MissingTextureBolt(int profile, int character, const cBECharProfileDB* rec)
     return -1;
 }
 
+/** Record @p rec's entry of bolt @p id (cBEBoltDB::refreshVisibleBolts' lookup), or 0. */
+tBEProfileBolt* Entry(cBECharProfileDB* rec, int id)
+{
+    int at = id >= 0 && id < kBolt_Num ? rec->mpBoltsMap[id] : -1;
+    return at >= 0 && at < 525 ? &rec->mBolts[at] : 0;
+}
+
+/**
+ * Round N9 (notes/online/SESSION.md section 24): leaves look record @p rec of @p character as a race's load leaves a
+ * record the equip screen made. The equip screen keeps each item's shown flag (0x10) in flag 4 too
+ * (cBEBoltInterface::storeVisibleFlags, on entry and after each change); the load's cBEBoltDB::refreshVisibleBolts then
+ * shows every flag-4 item, the second bolt of each of the character's pairs whose first has flag 4, and bolt 4. A look
+ * built without the first step kept flag 4 on the starting items it replaced: the load showed them again (Psymon's
+ * 43 items became 56 worn parts, past cRider::parsePartsFromBuf's 52: the stack overrun of SESSION.md 23.5). After
+ * this step the load's refresh changes nothing, so the lobby shows the outfit the race wears.
+ */
+void AsLoaded(cBECharProfileDB* rec, int character)
+{
+    for (int i = 0; i < rec->mNumBolts && i < 525; i++)     // storeVisibleFlags
+        rec->mBolts[i].flags = (unsigned short)(rec->mBolts[i].flags & 0x10 ? rec->mBolts[i].flags | 4
+                                                                           : rec->mBolts[i].flags & ~4);
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    const tBEBoltPair* pair = db->getCharPairs(character);
+    for (int i = 0, n = db->getNumCharPairs(character); pair && i < n; i++, pair++) {    // refreshVisibleBolts' pairs
+        tBEProfileBolt* a = Entry(rec, pair->bolts[0]);
+        tBEProfileBolt* b = pair->bolts[1] >= 0 ? Entry(rec, pair->bolts[1]) : 0;
+        if (a && (a->flags & 4) && b)
+            b->flags |= 0x10;
+    }
+    if (tBEProfileBolt* e = Entry(rec, 4))
+        e->flags |= 0x10;
+}
+
+/**
+ * Round N9: whether look record @p rec (as loaded: AsLoaded) of @p profile and @p character fits a rider: its equip
+ * points (each flag-4 item's, cBEBoltInterface::getUsedEquipPoints' sum over what the equip screen shows) within the
+ * equip screen's limit (cFEStateCharEquip_polyLimit), its worn parts (the character's bolts with flag 0x10,
+ * cRider::collectWornParts) within cRider::parsePartsFromBuf's list (kWornMax) and its distinct model and texture files
+ * (cRider::addPartModelsToLoadList / addPartTexturesToLoadList) within the rider's load list (kFilesMax). The points
+ * alone let a look the equip screen never makes reach 83 to 109 parts (looks shown in any order by the rule).
+ */
+int gBudgetTest;                ///< a test's look (PcHubLookLargest): 1 the rule alone, no budget; 2 the points only
+
+bool WithinBudget(int profile, int character, cBECharProfileDB* rec)
+{
+    if (gBudgetTest == 1)
+        return true;
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBEBoltInterface_getThis();
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    const tBEBoltDef* def = db->getCharBolts(character);
+    int n = db->getNumCharBolts(character), points = 0, parts = 0, nModels = 0, nTex = 0;
+    const char* models[kFilesMax + 1];
+    char tex[kFilesMax + 1][256];
+    for (int i = 0; def && i < n; i++, def++) {
+        const tBEProfileBolt* e = Entry(rec, def->id);
+        if (!e)
+            continue;
+        if (e->flags & 4)
+            points += def->equipPoints;
+        if (!(e->flags & 0x10))
+            continue;
+        if (gBudgetTest == 2)
+            continue;                   // (the points only: no parts or files counted)
+        if (++parts > kWornMax)
+            return false;
+        const char* m = def->modelPartFile;
+        bool known = !m || !*m;
+        for (int k = 0; !known && k < nModels; k++)
+            known = strcmp(models[k], m) == 0;
+        if (!known)
+            models[nModels++] = m;
+        char name[256];
+        if (iface && iface->buildBoltModelFileName(profile, character, (tBEBoltDef*)def, name) && name[0]) {
+            known = false;
+            for (int k = 0; !known && k < nTex; k++)
+                known = strcmp(tex[k], name) == 0;
+            if (!known)
+                memcpy(tex[nTex++], name, sizeof name);
+        }
+        if (nModels + nTex > kFilesMax)
+            return false;
+    }
+    return points <= cFEStateCharEquip_polyLimit;
+}
+
 /**
  * Shows bolt @p id on look record @p rec (look profile @p profile, @p character) by the equip screen's own rule
  * (cBEBoltInterface::trySetBoltVisible's steps on this record): the change stays only when the record is still a valid
- * outfit (items it replaces go off) and every texture file the rider would load is on the disc
- * (MissingTextureBolt).
+ * outfit (items it replaces go off), every texture file the rider would load is on the disc (MissingTextureBolt) and,
+ * round N9, the outfit as a race loads it fits a rider (AsLoaded, WithinBudget), judged on the record as loaded and
+ * kept as the equip screen leaves it.
  * @return true when kept
  */
 bool ShowBolt(int profile, int character, cBECharProfileDB* rec, int id)
 {
-    tBEProfileBolt save[525];
+    tBEProfileBolt save[525], rule[525];
     memcpy(save, rec->mBolts, sizeof save);
     if (cBECharProfileDB_setBoltVisible(rec, id, 1)) {
         int at = rec->mpBoltsMap[id];
@@ -194,9 +284,14 @@ bool ShowBolt(int profile, int character, cBECharProfileDB* rec, int id)
             rec->mBolts[at].flags |= 0x10;
         if (cBECharProfileDB_showDefaultBolts(rec)) {
             int n = 0;
-            if (cBECharProfileDB_reapplyBoltRules(rec, &n) && (n == 0 || cBECharProfileDB_showDefaultBolts(rec))
-                && MissingTextureBolt(profile, character, rec) < 0)
-                return true;
+            if (cBECharProfileDB_reapplyBoltRules(rec, &n) && (n == 0 || cBECharProfileDB_showDefaultBolts(rec))) {
+                memcpy(rule, rec->mBolts, sizeof rule);
+                AsLoaded(rec, character);
+                bool fits = MissingTextureBolt(profile, character, rec) < 0 && WithinBudget(profile, character, rec);
+                memcpy(rec->mBolts, rule, sizeof rule);
+                if (fits)
+                    return true;
+            }
         }
     }
     memcpy(rec->mBolts, save, sizeof save);
@@ -270,13 +365,14 @@ void Release(int fe)
 }
 
 /**
- * Arms FE rider @p fe to load @p character in the look @p items (0: your career gear, profile 0).
+ * Arms FE rider @p fe to load @p character in the look @p items (0: your career gear's).
  *
  * As character select does, the rider loads every item of its character (setCharID's loadAll), so a look change of
  * the same character takes the equip screen's path (cFEStateCharEquip::updateCharacterModel): the record's shown
  * items change and only the textures follow (cFERider::loadTextures); the models stay (quicker than a purge and an
- * init). Your rider stays on profile 0 unless your career record names a texture file the disc lacks: then it takes
- * look profile kPcHubLookProfile, built from that record's items as a member's look. The caller keeps to kMaxLoading.
+ * init). Your rider (round N9; it was your career record as is) takes look profile kPcHubLookProfile, built from your
+ * career's ids (PcHubLookOf: what the service is sent and the race builds) as a member's look, so your lobby rider and
+ * your race rider come from one rule. The caller keeps to kMaxLoading.
  */
 void Arm(int fe, int character, const unsigned short* items, unsigned int hash)
 {
@@ -285,17 +381,15 @@ void Arm(int fe, int character, const unsigned short* items, unsigned int hash)
     int profile = kPcHubLookProfile + fe;
     unsigned short own[kPcHubLookItems];
     if (fe == 0) {
-        // you: your career record (profile 0), unless its gear names a texture file the disc does not have (an
-        // outfit the equip screen never offers: a save from a build that let one through); then your look on your
-        // own look profile, built by the rule every look takes (BuildLook), so the rider never loads a missing file
+        // you (round N9): your career gear's ids on your own look profile, built by the rule every look takes
+        // (BuildLook), as the race builds your rider from the same ids: the lobby shows the outfit the race loads,
+        // and an outfit naming a texture file the disc lacks (a save from a build that let one through) loses it
+        PcHubLookOf(character, own);
+        items = own;
         int bad = MissingTextureBolt(0, character, Profile0(character));
-        profile = bad < 0 ? 0 : kPcHubLookProfile;
-        if (bad >= 0) {
-            PcHubLookOf(character, own);
-            items = own;
-            HostLog("hub", "scene: your %s gear names bolt %d's texture file, not on the disc: look profile %d",
-                    PcHubCharacterName(character), bad, profile);
-        }
+        if (bad >= 0)
+            HostLog("hub", "scene: your %s gear names bolt %d's texture file, not on the disc (the rule drops it)",
+                    PcHubCharacterName(character), bad);
     }
     bool sameRider = r->mCharID == character && r->mProfileIndex == profile && r->mSafeRenderCount < 0
                      && s.character == character && r->mCompiledModel;
@@ -444,7 +538,7 @@ void ArmChanged(const PcHubSceneRider* riders, int n, const int* feOf)
             cFERider* r = &m->mHumans[fe];
             Slot& s = gSlot[fe];
             unsigned int hash = fe == 0 ? CareerHash(sr.character) : Hash(sr.items, sr.character);
-            int expectProfile = fe == 0 ? s.profile : kPcHubLookProfile + fe;
+            int expectProfile = kPcHubLookProfile + fe;
             bool armed = r->mSafeRenderCount >= 0 || r->mCharID == sr.character;
             if (armed && s.character == sr.character && s.lookHash == hash && r->mProfileIndex == expectProfile)
                 continue;
@@ -567,10 +661,42 @@ int PcHubLookBuild(void* record, int profile, int character, const unsigned shor
                 first = first < 0 ? id : first;
             }
         }
+        AsLoaded(rec, character);           // round N9: what the race's load wears, the lobby shows
     }
     if (firstRefused)
         *firstRefused = first;
     return refused;
+}
+
+int PcHubLookLargest(void* record, int profile, int character, int mode, unsigned short* items, int* parts)
+{
+    cBECharProfileDB* rec = (cBECharProfileDB*)record;
+    memset(items, 0, sizeof(unsigned short) * kPcHubLookItems);
+    *parts = 0;
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    if (!rec || !rec->mpBoltsMap || kBolt_Num <= 0 || !db || character < 0 || character >= kPcHubCharacters)
+        return 0;
+    const tBEBoltDef* def = db->getCharBolts(character);
+    const int n = db->getNumCharBolts(character);
+    rec->buildBoltList(character);
+    gBudgetTest = mode & 2 ? 1 : mode & 4 ? 2 : 0;
+    for (int k = 0; def && k < n; k++) {
+        const int id = def[mode & 1 ? n - 1 - k : k].id;
+        const tBEProfileBolt* e = Entry(rec, id);
+        if (e && !(e->flags & 0x10))
+            ShowBolt(profile, character, rec, id);
+    }
+    gBudgetTest = 0;
+    AsLoaded(rec, character);
+    int m = 0;
+    for (int i = 0; i < rec->mNumBolts && i < 525; i++)
+        if ((rec->mBolts[i].flags & 4) && rec->mBolts[i].id >= 0 && m < kPcHubLookItems)
+            items[m++] = (unsigned short)(rec->mBolts[i].id + 1);     // the look's ids: the equip screen's set
+    for (int k = 0; def && k < n; k++) {
+        const tBEProfileBolt* e = Entry(rec, def[k].id);
+        *parts += e && (e->flags & 0x10) ? 1 : 0;                      // the parts a race rider wears
+    }
+    return m;
 }
 
 unsigned int PcHubLookHash(const unsigned short* items, int character)

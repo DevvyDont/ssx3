@@ -168,6 +168,40 @@ extern "C" void func_0014C7A0(void* vself)
             }
         }
     }
+    {
+        // HOST (round N9; pc_hook.h bolt_db_keep, notes/online/SESSION.md section 24): an online race's humans past
+        // players 0 and 1 (a human's record: its profile, 0 or 1, and its character) keep their shown bolts as the
+        // players do; the cut kept only the computers' shown bolts of their characters, so such a rider wore a
+        // fragment of its look. An entry already kept is not counted twice.
+        int records[12];
+        int nRecords = 0;
+        PC_HOOK(bolt_db_keep, records, 12, &nRecords);
+        for (int x = 0; x < nRecords && x < 12; x++) {
+            int xp = records[x] >> 8;
+            int xid = records[x] & 0xff;
+            if (xp < 0 || xp > 1 || xid >= 10) {
+                continue;
+            }
+            sLibEnt_14C7A0* e = (sLibEnt_14C7A0*)func_0014D9D0((sBELibTables*)self, xid);
+            int n = func_0014D988(self, xid);
+            sProfile_14AFB0* prof = (sProfile_14AFB0*)((char*)cBELibrary_profileLib + xp * 0x9b50 + xid * 0xf88);
+            for (int k = 0; k < n; k++, e++) {
+                int fl = flags_14C7A0(e);
+                sFlagEntry_14AFB0* fe = isMarked_14C7A0(e) || hasFlag_14C7A0(fl, 0x80) ? 0
+                                                                                      : getEntry_14AFB0(prof, e->prof);
+                if (!fe || !(fe->flags & 0x10)) {
+                    continue;
+                }
+                if ((hasFlag_14C7A0(fl, 0x100) || hasFlag_14C7A0(fl, 0x200) || hasFlag_14C7A0(fl, 0x400)
+                     || hasFlag_14C7A0(fl, 0x800)) && e->name) {
+                    strBytes += strlen(e->name) + 1;    // the copy below keeps these entries' names
+                }
+                STRBYTES(e);
+                keep++;
+                e->marked = 1;
+            }
+        }
+    }
     for (id = 0; id < 10; id++) {
         sProfile_14AFB0* prof = (sProfile_14AFB0*)((char*)&D_004BA348 + id * 0xf88);
         sLibEnt_14C7A0* e = (sLibEnt_14C7A0*)func_0014D9D0((sBELibTables*)self, id);
