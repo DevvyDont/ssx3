@@ -45,6 +45,7 @@ typedef struct PcPackTrack {
     char picture[64];               /**< the picture's game path ("/DATA/WORLDS/X.SSH"), or "" */
     unsigned int modes;             /**< bit per PcPackMode: the modes its source game has on this track */
     unsigned int worlds;            /**< bit per PcPackMode: the mode's world is mounted */
+    char unbuilt[72];               /**< why a listed mode's world is missing (JSON "unbuilt", round T7G), or "" */
     PcTrackLocation loc;            /**< location 22's record for it (the engine name is the world's at the pick) */
 } PcPackTrack;
 

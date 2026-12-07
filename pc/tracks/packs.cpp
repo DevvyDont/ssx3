@@ -4,6 +4,8 @@
 // worlds) once, on the browser's first use. A track's JSON is one flat object:
 //   {"pack": "tricky", "order": 1, "engine": "TRK_GARI", "title": "Garibaldi", "description": "...",
 //    "modes": ["race", "freestyle", "freeride"], "row": "0/44/-1", "picture": "/DATA/WORLDS/TRK_GARI.SSH"}
+// and optionally "unbuilt": the help line for a listed mode whose world is missing (round T7G: a world the compiler
+// could not build, as SSX (2000)'s Tokyo Megaplex Slopestyle).
 // "engine" defaults to the file's name, "row" (the map row, as SSX3_DEV_TRACK_ROW's explicit form) to the host
 // event's, "order" to the title's. A malformed file is logged and skipped, never fatal: the browser shows what it can.
 // Starting a mode fills location 22 as the dev selector does (pc/tracks/devtrack.cpp), but at the pick, so the loading
@@ -203,6 +205,7 @@ int Load(const char* path)
         snprintf(t->title, sizeof t->title, "%s", engine);
     StringAt(json, "description", t->description, sizeof t->description);
     StringAt(json, "picture", t->picture, sizeof t->picture);
+    StringAt(json, "unbuilt", t->unbuilt, sizeof t->unbuilt);
     char pack[16] = "custom";
     StringAt(json, "pack", pack, sizeof pack);
     t->pack = kPcPackCustom;
@@ -328,7 +331,7 @@ extern "C" int PcPacksModeReady(const PcPackTrack* t, int mode, const char** why
     else if (!kModes[mode].ported)
         no = "Not available yet on imported tracks.";
     else if (!(t->worlds >> mode & 1))
-        no = "Its world is not built: run tools/port/play.sh with your disc.";
+        no = t->unbuilt[0] ? t->unbuilt : "Its world is not built: run tools/port/play.sh with your disc.";
     if (why)
         *why = no;
     return no == 0;

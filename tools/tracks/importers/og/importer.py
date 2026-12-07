@@ -40,7 +40,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 6            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 7            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -49,6 +49,8 @@ IMPORTER_VERSION = 6            # 1: the first slice (round T7A): terrain, light
                                 # 5: the animated meshes (round T7E): a node per mesh with its rest matrix and its
                                 # animation (oganim.py), the start chains' animation nodes as scripts (ogscripts.py)
                                 # 6: delayed dead toggles (round T7F): a State 2 behind waits (IR 1.35 `delay`)
+                                # 7: Showoff's race chunk (round T7G): race_freestyle.json with OG's own clock on
+                                # the courses OG offers Showoff on (OFFERS, SHOWOFF_CLOCK; OG.md 18.1)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -70,6 +72,28 @@ TRACKS = {
 # it (ograce.py). Warmup is entry 10, "Warm Up" (0x2c4648).
 COURSE = {'SNOW': 0, 'MESA': 1, 'PIPE': 3, 'MEGAPLEX': 4, 'ELYSIUM': 5, 'ALOHA': 6, 'MERQUERY': 8, 'UNTRACK': 9,
           'WARMUP': 10}
+# The game modes the track select screen offers each course in (round T7G; OG.md 18.1): SLUS_200.95 0x2aed90 holds,
+# per game mode (9 words), a mask of the courses it leaves out (bit = the course index); 0x154598 tests the current
+# mode's word (0x27ba88) for each course the screen lists (0x178190, its list 0x283860). OG's modes: 1 Freeride,
+# 2 / 4 Race (Single Event / World Circuit), 3 / 5 Showoff, 6 Warm Up (the jump table 0x2b1200 of 0x1798b8; 3 / 5
+# run the clock, 0x1024d0). The port's names: race, freestyle (SSX 3's Slopestyle) and freeride; OG's Warm Up mode,
+# which runs only the Warm Up course with no clock and no opponents, is the port's free ride. The left-out masks:
+LEFT_OUT = {1: 0x400, 2: 0x608, 3: 0x640, 4: 0x608, 5: 0x640, 6: 0x37b}
+LEFT_OUT_SITE = 'elf:0x2aed90'
+PORT_MODES = (('race', (2, 4)), ('freestyle', (3, 5)), ('freeride', (1, 6)))
+# Showoff's clock (1/100 s): the course table's word at +12 (0x27e140 + 24 x course + 12), which 0x1024d0 divides by
+# 100.0 into the rider's clock in modes 3 / 5 (a time gate, race-line code 12, adds its argument in seconds: OG.md 14.2)
+SHOWOFF_CLOCK = {'SNOW': 8845, 'MESA': 8345, 'PIPE': 15456, 'MEGAPLEX': 6000, 'ELYSIUM': 8345, 'ALOHA': 8345,
+                 'MERQUERY': 14000, 'UNTRACK': 66000, 'WARMUP': 30000}
+CLOCK_SITE = 'elf:0x1024d0'
+ELF_SHA256 = '899a586a'         # the executable these addresses belong to (its sha256's first digits, OG.md 1)
+
+
+def offers(name):
+    """The port's modes OG offers on track @p name (LEFT_OUT; OG.md 18.1), in the browser's order."""
+    return [m for m, og in PORT_MODES if any(not LEFT_OUT[k] >> COURSE[name] & 1 for k in og)]
+
+
 # sha256 of each track archive on the user's disc (SLUS_200.95 VER 1.00)
 KNOWN = {
     'DATA/MODELS/ALOHA.BIG':
@@ -132,6 +156,7 @@ class Track:
         if (serial, ver) != (SERIAL, VER):
             raise ImportError_('disc %s VER %s: this importer knows %s VER %s' % (serial, ver, SERIAL, VER))
         self.serial, self.ver = serial, ver
+        self.disc = disc
         self.path = 'DATA/MODELS/%s.BIG' % name
         self.big = disc.read(self.path)
         digest = hashlib.sha256(self.big).hexdigest()
@@ -240,6 +265,8 @@ def build(track, keep_shown=frozenset()):
                                      unsupported, out.provenance, keep_shown, starts)
     if lap:
         beh.append(lap)
+    if 'freestyle' in offers(up):
+        out.race_freestyle = showoff_race(up, out)
     out.scripts = ogscripts.build(up, wfx.read(track.member('.wfx')),
                                   list(ogobjects.instances(track.member('.wdf'), w)), out, unsupported, starts)
     if beh:
@@ -255,7 +282,8 @@ def build(track, keep_shown=frozenset()):
         'importer': {'name': 'og', 'version': IMPORTER_VERSION},
         'license': 'user-disc-derived',
         'event': {'kind': 'race', 'modes': ['freeride'] + (['race'] if any(
-            e[0] == 'finish' for p in out.race['track_paths'] for e in p['events']) else [])},
+            e[0] == 'finish' for p in out.race['track_paths'] for e in p['events']) else []) + (
+            ['freestyle'] if out.race_freestyle is not None else [])},
         'event_scripts': 'none',
         'peak': 0,
         'unsupported': unsupported,
@@ -269,6 +297,41 @@ def build(track, keep_shown=frozenset()):
 def _eval(coef, s, t):
     return [sum(coef[4 * a + k][j] * t ** (3 - a) * s ** (3 - k) for a in range(4) for k in range(4))
             for j in range(3)]
+
+
+def showoff_race(up, out):
+    """Showoff's race chunk (IR 1.10, race_freestyle.json; round T7G, OG.md 18.1). OG's Showoff rides the race's own
+    .aip (its world loader names no other paths file: 0x2be068), so the chunk is the race's (its paths, time gates =
+    the checkpoints, reset volumes) with the race's six lanes and OG's clock (SHOWOFF_CLOCK, 1/100 s). Megaplex's laps
+    keep the lap gate's marker (no `lap_marker`). OG's Showoff medal thresholds are not read: no `medals`."""
+    hx = lambda v: ['%08x' % struct.unpack('<I', struct.pack('<f', x))[0] if isinstance(x, float) else x for x in v]
+    r = {k: v for k, v in out.race.items()}
+    r['rules'] = dict(out.race['rules'], time_limit=SHOWOFF_CLOCK[up])
+    r['starts'] = [dict(st, pos=hx(st['pos']), dir=hx(st['dir'])) for st in out.starts if st['kind'] == 'lane']
+    out.provenance['freestyle_clock'] = [{'id': 'og:%s:%s' % (SERIAL, CLOCK_SITE),
+                                          'src': {'course': COURSE[up], 'table': 'elf:0x27e140+12'}}]
+    out.provenance['freestyle_offer'] = [{'id': 'og:%s:%s' % (SERIAL, LEFT_OUT_SITE), 'src': {'course': COURSE[up]}}]
+    return r
+
+
+def elf_claims(disc, claim):
+    """The executable's words behind LEFT_OUT and SHOWOFF_CLOCK, read on the disc (OG.md 18.1)."""
+    try:
+        e = disc.read(SERIAL)
+    except Exception as ex:     # noqa: BLE001 (a folder without the executable)
+        claim(False, '%s: not read (%s)' % (SERIAL, ex))
+        return
+    claim(hashlib.sha256(e).hexdigest().startswith(ELF_SHA256), '%s: sha256 %s...' % (SERIAL, ELF_SHA256))
+    ph, n = struct.unpack_from('<I', e, 0x1c)[0], struct.unpack_from('<H', e, 0x2c)[0]
+    segs = [struct.unpack_from('<8I', e, ph + 32 * i) for i in range(n)]
+
+    def word(va):
+        o = next(s[1] + va - s[2] for s in segs if s[2] <= va < s[2] + s[4])
+        return struct.unpack_from('<I', e, o)[0]
+    claim(all(word(0x2aed90 + 4 * k) == m for k, m in LEFT_OUT.items()),
+          'the track select screen\'s left-out masks (0x2aed90) are LEFT_OUT')
+    claim(all(word(0x27e140 + 24 * COURSE[t] + 12) == c for t, c in SHOWOFF_CLOCK.items()),
+          'the course table\'s Showoff clocks (0x27e140 + 12) are SHOWOFF_CLOCK')
 
 
 def check(track):
@@ -324,6 +387,7 @@ def check(track):
           'no lane is under the terrain; heights above it (cm; some lanes stand on objects): %s'
           % ', '.join('-' if h is None else '%.0f' % h for h in near))
     _check_objects(track, w, data, claim)
+    elf_claims(track.disc, claim)
     return fails
 
 

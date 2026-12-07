@@ -282,8 +282,9 @@ void cPCStateTrackPacks::rowHelp(int tab, int row, char* buf, int size)
         return;
     }
     if (PcPacksCount(tab) == 0) {
-        snprintf(buf, size, tab == kPcPackCustom ? "Custom tracks appear here once compiled and mounted." :
-                 "SSX (2000) tracks appear here once their importer is ready.");
+        snprintf(buf, size, "%s", tab == kPcPackCustom ? "Custom tracks appear here once compiled and mounted."
+                                  : tab == kPcPackSsx ? "SSX (2000) tracks appear here once imported from your disc."
+                                                      : "SSX Tricky tracks appear here once imported from your disc.");
         return;
     }
     if (row < PcPacksCount(tab) && t)
