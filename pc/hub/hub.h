@@ -272,6 +272,8 @@ struct PcHubStanding {
     bool finished;              ///< crossed the finish line
     int timeMs;                 ///< the race time (-1: did not finish)
     int slot;                   ///< the descriptor slot
+    int score;                  ///< round OM1a: a trick format's points (0 for a did-not-finish; -1: a race's row)
+    bool scoreFrozen;           ///< round OM1a: the bot rode this rider in: its score frozen at the drop (AUTO)
 };
 
 /** Round H6: how a race ended (race.results' `outcome`; HUB.md section 18). */
@@ -291,7 +293,14 @@ struct PcHubLastRace {
     PcHubTrack track;
     int count;
     PcHubStanding riders[kPcHubSlots];  ///< by place
+    int format;                 ///< round OM1a: kPcHubFormatNone, or kPcHubFormatShowoff (the 1v1 trick format)
+    int matchResult;            ///< round OM1a: a Showoff's kPcHubMatchWin or kPcHubMatchDraw (else kPcHubMatchNone)
+    int winnerSlot;             ///< round OM1a: the winner's descriptor slot (-1: a draw, or none)
 };
+
+/** Round OM1a: race.results' "format" and "match" (notes/online/MODES_ONLINE.md section 9). */
+enum PcHubFormat { kPcHubFormatNone = 0, kPcHubFormatShowoff = 1 };
+enum PcHubMatchResult { kPcHubMatchNone = 0, kPcHubMatchWin = 1, kPcHubMatchDraw = 2 };
 
 /** vote.updated: Quick Match's Race Again vote (a majority: match.found on a new track; 20 s without one: closed). */
 struct PcHubVote {

@@ -11,11 +11,13 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 8,    ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+    kNetProtocolVersion = 9,    ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
                                 ///< N3C: 4, the hashes are chained over every tick since the last check; H3: 5, the
                                 ///< load progress messages and START's late flag; N6: 6, the race tables' hash; N8:
                                 ///< 7, the accept's descriptor in parts: the riders' looks made it outgrow one; OF1:
-                                ///< 8, the descriptor's Free Ride lines: freeride, start, session, finish, end)
+                                ///< 8, the descriptor's Free Ride lines: freeride, start, session, finish, end; OM1a:
+                                ///< 9, the descriptor's "format" line, and the frames' kNetSlotAuto is simulation input
+                                ///< in a Showoff)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetMaxPacket = 1160,       ///< the largest message: with the 12-byte header and a secure transport's 25 bytes

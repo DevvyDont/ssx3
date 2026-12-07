@@ -34,11 +34,13 @@
 // freeride_hud, freeride_start, freeride_overlay, freeride_screen (pc/tracks/freeride.cpp);
 // freeroam_section, freeroam_game_mode, freeroam_cash, freeroam_collectible, freeroam_spawn, freeroam_finish,
 // freeroam_mission, freeroam_paths (pc/net/freeride.cpp);
+// net_trick_finish, net_trick_ranked, net_contact_off (pc/net/format.cpp);
 // world_alloc (pc/tracks/pools.cpp); track_packs_row, track_packs_select, track_packs_back, track_packs_return
 // (pc/fe/trackpacks.cpp); main_menu_online,
 // main_menu_select (pc/hub/hubpages.cpp); char_setup_event, char_select_event,
 // char_select_stats, char_select_render (pc/hub/hubriders.cpp); game_load_2d, game_load_pictures (pc/hub/hubload.cpp).
 // Hooks shared by several features dispatch here: tick_input and tick_end.
+#include "net/format.h"
 #include "net/freeride.h"
 #include "net/race.h"
 #include "net/rollback.h"
@@ -88,6 +90,7 @@ extern "C" void PcHook_tick_end(struct cGame* game)
     PcTracksSoundsTick(game);   // Tricky's delayed script sounds (pc/tracks/sounds.cpp): presentation only
     PcTracksCameraTick(game);   // the chase camera in a snap box (pc/tracks/tubecam.cpp): presentation only
     PcNetFreeRideTickEnd(game); // a multi-rider free ride's world and session (pc/net/freeride.cpp; re-simulated too)
+    PcNetFormatTickEnd(game);   // a Showoff's frozen scores and its log (pc/net/format.cpp; re-simulated too)
     if (PcRollbackTickEnd(game)) {
         return;
     }

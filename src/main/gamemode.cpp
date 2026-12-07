@@ -1354,6 +1354,8 @@ void cGMMPSlopeHandler::raceFinish(int idx)
     cAI* race = Race_239230();
     tRiderStats st = *(&race->Riders[idx]->mMetrix->Totals);
     bool dnf = Rider_239230(idx)->mDidNotFinish != 0;
+    if (PC_HOOK_HANDLED(net_trick_finish, idx, &st.TotalPoints, dnf)) // PC: online Showoff, a rider on AUTO
+        dnf = false;                                                   // (pc/net/format.cpp)
     if (dnf) {
         cGameModeMan::uiFinalScores[idx] = 0;
         cGameModeMan::bDidNotFinish[idx] = 1;
@@ -1367,6 +1369,7 @@ void cGMMPSlopeHandler::raceFinish(int idx)
         gm->bIsEventDone = 1;
         gm->bAreResultsLocked = 1;
         gm->sortScores(2);
+        PC_HOOK(net_trick_ranked, idx); // PC: online Showoff, the places follow its result (pc/net/format.cpp)
         if (cGameModeMan_iRanking[idx] > 0) {
             Rider_239230(idx)->ShouldCelebrateAtFinish = 0;
         }

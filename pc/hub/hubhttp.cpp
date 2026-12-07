@@ -850,7 +850,19 @@ struct HttpBackend : public PcHubBackend {
             s.finished = d.flag(c, "finished");
             s.timeMs = d.num(c, "time_ms", -1);
             s.slot = d.num(c, "slot", -1);
+            s.score = d.num(c, "score", -1);        // round OM1a: a Showoff's points, its frozen (AUTO) mark
+            s.scoreFrozen = d.flag(c, "frozen");
         }
+        char format[16];                            // round OM1a: the trick format and the 1v1's result
+        d.str(o, "format", format, sizeof format);
+        r.format = !strcmp(format, "showoff") ? kPcHubFormatShowoff : kPcHubFormatNone;
+        int match = d.get(o, "match");
+        char result[16] = "";
+        if (match >= 0)
+            d.str(match, "result", result, sizeof result);
+        r.matchResult = !strcmp(result, "win") ? kPcHubMatchWin : !strcmp(result, "draw") ? kPcHubMatchDraw
+                                                                                            : kPcHubMatchNone;
+        r.winnerSlot = match >= 0 ? d.num(match, "winner_slot", -1) : -1;
     }
     void vote(const Doc& d, int o)
     {

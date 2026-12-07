@@ -76,6 +76,8 @@ typedef struct PcRaceDesc {
      */
     unsigned short look[kPcRaceSlots][kPcRaceLookItems];
     PcFreeRideDesc fr;          ///< round OF1: the multi-rider free ride's settings (pc/net/freeride.h; off: all 0)
+    int format;                 ///< round OM1a: the trick events' format (pc/net/format.h PcRaceFormat; text: "format
+                                ///< showoff"; 0: none, the event's own rules)
 } PcRaceDesc;
 
 /**

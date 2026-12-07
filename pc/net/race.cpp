@@ -72,6 +72,7 @@
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
 #include "../hub/hub.h"
+#include "format.h"
 #include "race.h"
 #include "rollback.h"
 
@@ -1028,6 +1029,8 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
             n = Add(buf, size, n, " %u", d->look[i][k] - 1u);
         n = Add(buf, size, n, "\n");
     }
+    if (d->format)
+        n = Add(buf, size, n, "format %s\n", PcNetFormatName(d->format));     // round OM1a
     return PcNetFreeRideFormat(&d->fr, buf, size, n);    // round OF1
 }
 
@@ -1138,6 +1141,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
                 ok = ParseName(a + m, slotNames[i], (int)sizeof slotNames[i]);
         } else if (!strcmp(key, "look")) {
             ok = ParseLook(a, d);           // round N8
+        } else if (!strcmp(key, "format")) {
+            ok = PcNetFormatParse(a, &d->format);   // round OM1a: showoff (jam: refused below until round OM1b)
         } else if ((ok = PcNetFreeRideParseKey(key, a, &d->fr)) >= 0) {
             // round OF1: the free ride's keys (pc/net/freeride.cpp)
         } else {
@@ -1173,6 +1178,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
                  d->riders);
         return 0;
     }
+    if (!PcNetFormatCheck(d, err, errSize))     // round OM1a: the format's rules (Showoff: a 1v1 trick event)
+        return 0;
     return seen > 0;
 }
 
@@ -1225,6 +1232,7 @@ extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
         return 0;
     DropRaceTables();                                           // round G2: the previous race's results are over
     PcNetFreeRideLoad(&d->fr, d->location, d->humans);          // round OF1: the free ride's settings, its pool
+    PcNetFormatLoad(d);                                         // round OM1a: the trick format (Showoff)
     // the previous race's timeline, pads and cost go; the input files and the log stay for the process
     FileTrack keep[kPcRaceSlots];
     memcpy(keep, s.file, sizeof keep);
@@ -1396,8 +1404,9 @@ extern "C" void PcHook_net_results_name(struct cUIText* text, int rider)
         return;
     for (int k = 0; k < s.desc.humans && k < kPcRaceSlots; k++) {
         cRider* r = ai->Players[k];
-        char name[16];
+        char name[24];
         if (r && r->mAIIndex == rider && PcRaceSlotName(k, name, sizeof name) && name[0]) {
+            PcNetFormatRowName(rider, name, sizeof name);   // round OM1a: a Showoff rider who finished on AUTO
             text->setAsciiString(name);
             HostLog("race", "results: rider %d is P%d, %s", rider, k + 1, name);
             return;
@@ -1442,7 +1451,7 @@ extern "C" void PcHook_net_results_highlight(struct cUIState* state, int* first,
 extern "C" void PcHook_net_results_medals(struct cUIState* state)
 {
     cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
-    if (!s.results || !ai)
+    if (!s.results || !ai || PcNetFormatResultsScreen(state))  // round OM1a: a Showoff's medals and outcome line
         return;
     char* const icon[3] = {str_gold, str_silver, str_bronze};
     int mode = cBENewRaceInterface_newRace.cGameMode, heat = SSXApp->GameModeMan->iHeatNum;
@@ -1572,6 +1581,7 @@ void LogStandings(const cGame* game)
                       r ? (int)cBELibrary_getCharacterID(r->mAIIndex) : -1);
     }
     HostLog("race", "race %d characters (rider: character): %s", s.races, n ? line : "none");
+    PcNetFormatLogResults(game, s.races);   // round OM1a: a Showoff's result (outcome, scores, DNF, AUTO): the hub's
 }
 
 /**
@@ -2557,6 +2567,7 @@ extern "C" void PcRaceTickInput(struct cGame* game)
     }
     if (tick > s.loggedTick)
         s.loggedTick = tick;
+    PcNetFormatTickBegin(game);                                 // round OM1a: a Showoff's AUTO spells (inert else)
 }
 
 extern "C" void PcRaceTickEnd(struct cGame* game)

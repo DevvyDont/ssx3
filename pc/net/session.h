@@ -255,6 +255,9 @@ struct PcNetClient {
     PcNetPad used[kNetRing][kNetMaxSlots];   ///< what the simulation used, per tick and slot
     unsigned int usedMask[kNetRing];         ///< bit s: used[t][s] is valid for tick usedTick[t]
     int usedTick[kNetRing];
+    unsigned int usedAuto[kNetRing];         ///< round OM1a: bit s: the slot's AUTO flag (kNetSlotAuto) used then
+    int autoMatters;            ///< round OM1a: 1 when the AUTO flag is simulation input (a Showoff): a confirmed
+                                ///< flag that differs from the one used re-simulates, as a differing input does
     int pendingRollback;        ///< the first tick whose confirmed input differs from the used one (-1: none)
     uint64_t localHash[kNetRing];
     int localHashTick[kNetRing];
@@ -322,6 +325,14 @@ void PcNetClientLocal(PcNetClient* c, int tick, const PcNetPad* pad);
  * @return 1 when confirmed, 0 when predicted (or the local slot's own unconfirmed sample)
  */
 int PcNetClientInput(PcNetClient* c, int slot, int tick, PcNetPad* out);
+
+/**
+ * Round OM1a: the AUTO flag (the server's bot drove the slot: kNetSlotAuto) slot @p slot used at @p tick by the last
+ * PcNetClientInput for it: the confirmed frame's, else the newest confirmed frame's (the prediction; the local slot
+ * under its own control: 0).
+ * @return 1 for AUTO
+ */
+int PcNetClientUsedAuto(const PcNetClient* c, int slot, int tick);
 
 /** The state hash after simulating @p tick (each run: the first and every re-simulation) and its @p n groups. */
 void PcNetClientTickHash(PcNetClient* c, int tick, uint64_t hash, const uint32_t* groups, int n);

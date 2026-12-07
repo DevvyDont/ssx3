@@ -112,6 +112,7 @@
 #include "../../host/plat/audioout.h"
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
+#include "format.h"
 #include "freeride.h"
 #include "race.h"
 #include "rollback.h"
@@ -493,6 +494,8 @@ void BuildRanges(cGame* game)
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "race streams");
     PcNetFreeRideRollRange(&lo, &hi);       // round OF1: the free ride's riders' locations and committed sections
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "free ride");
+    PcNetFormatRollRange(&lo, &hi);         // round OM1a: a Showoff's AUTO spells and frozen scores (none else)
+    AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "showoff");
     s.setBytes = s.setPages = 0;
     for (i = 0; i < s.nset; i++) {
         s.tracked[i][0] = s.set[i].lo & ~(kPage - 1u);

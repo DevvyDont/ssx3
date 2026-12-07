@@ -4477,6 +4477,8 @@ void cRider::checkOpponentCollisions()
         cRider* other = SSXApp->Game->AI->Riders[i];
         if (other->mIsActor != 0)
             continue;
+        if (PC_HOOK_HANDLED(net_contact_off, this, other)) // PC: online, a ghosted pair (pc/net/format.cpp)
+            continue;
         sRiderPair* orec = &other->mRelations[mAIIndex];
         if (orec->OverlapTick < AITick()) {
             sRiderPair* srec = &mRelations[other->mAIIndex];

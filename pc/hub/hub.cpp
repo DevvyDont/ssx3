@@ -155,11 +155,13 @@ struct Client : public PcHubSink {
     {
         last_ = r;
         last_.known = true;
-        HostLog("hub", "race.results: race %d, %d riders", r.raceId, r.count);
+        HostLog("hub", "race.results: race %d, %d riders%s", r.raceId, r.count,
+                r.format != kPcHubFormatShowoff ? "" : r.matchResult == kPcHubMatchDraw ? ", Showoff: a draw"
+                : r.matchResult == kPcHubMatchWin ? ", Showoff: a win" : ", Showoff");
         for (int i = 0; i < r.count; i++)
-            HostLog("hub", "  %d %-12s %s%s%s", r.riders[i].place, r.riders[i].id < 0 ? "(AI)" : r.riders[i].name,
+            HostLog("hub", "  %d %-12s %s%s%s%s", r.riders[i].place, r.riders[i].id < 0 ? "(AI)" : r.riders[i].name,
                     PcHubCharacterName(r.riders[i].character), r.riders[i].finished ? "" : " (did not finish)",
-                    r.riders[i].autoRode ? " AUTO" : "");
+                    r.riders[i].autoRode ? " AUTO" : "", r.riders[i].scoreFrozen ? " (score frozen)" : "");
         add(kPcHubResultsChanged, 0, 0, 0, r.track.title);
         if (r.outcome != kPcHubRaceFinished)
             HostLog("hub", "race.results: race %d was %s", r.raceId,

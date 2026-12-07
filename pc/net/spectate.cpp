@@ -72,6 +72,7 @@
 #include "../../host/plat/input.h"
 #include "../../host/plat/settings.h"
 #include "colours.h"
+#include "format.h"
 #include "race.h"
 #include "rollback.h"
 #include "smooth.h"
@@ -247,6 +248,8 @@ void Label(cAI* ai, int i, char* buf, int size)
     for (; name[n] && n < size - 1; n++)
         buf[n] = name[n] >= 'a' && name[n] <= 'z' ? (char)(name[n] - 32) : name[n];   // the big font's capitals
     buf[n] = 0;
+    if (slot >= 0 && PcNetFormatSlotAuto(slot) && n + 5 < size)
+        memcpy(buf + n, " AUTO", 6);            // round OM1a: a Showoff rider on the server's bot (score frozen)
 }
 
 int Racing(cAI* ai, int i, const cRider* me)
@@ -343,7 +346,7 @@ void Apply(cGame* game, cAI* ai, cRider* me, int tick)
         h->mRiderInfo[0].rider = index;
     int shown = to == me ? -1 : want;
     if (shown != s.applied && !PcRollbackResimulating()) {
-        char label[16] = "";
+        char label[24] = "";
         if (shown >= 0)
             Label(ai, shown, label, sizeof label);
         HostLog("spectate", "race tick %d, frame %d: %s%s", tick, sSpecGrMan ? sSpecGrMan->getCurrentFrameCount() : -1,
@@ -635,7 +638,7 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         float near = c[2] < kNear ? 1.0f : kNear / c[2];
         float scale = kTagScale * (near < 0.55f ? 0.55f : near);
         float alpha = (c[2] <= kFadeFrom ? 1.0f : (kFar - c[2]) / (kFar - kFadeFrom)) * fade;
-        char label[16];
+        char label[24];
         Label(ai, ri, label, sizeof label);
         unsigned char rgb[3];
         PcNetSlotColour(slot, rgb);
@@ -670,7 +673,7 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
     unsigned char rgb[3] = {255, 255, 255};
     char line[48];
     if (watched >= 0) {
-        char label[16];
+        char label[24];
         Label(ai, watched, label, sizeof label);
         int slot = SlotOf(ai, ai->Riders[watched]);
         if (slot >= 0)

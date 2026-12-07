@@ -370,6 +370,15 @@ PC_HOOK_DECL(freeroam_spawn, (struct cRider* rider, struct tPathStartpoint** sta
 PC_HOOK_DECL(freeroam_finish, (struct cRider* rider, int type, int* finish));
 PC_HOOK_DECL_INT(freeroam_mission, (int cmd));
 PC_HOOK_DECL_INT(freeroam_paths, (int section));
+/* Round OM1a (pc/net/format.cpp; notes/online/MODES_ONLINE.md section 9): online Showoff, the 1v1 trick format.
+ * net_trick_finish (cGMMPSlopeHandler::raceFinish, a rider's finish or time-out, before the score is stored): a rider
+ * on AUTO (the server's bot) finishes with its frozen score (*points; nonzero: a finish, not a did-not-finish);
+ * net_trick_ranked (the same, the event over, after sortScores(2)): the places follow the format's result;
+ * net_contact_off (cRider::checkOpponentCollisions, each pair): nonzero, no contact for the pair (a rider on AUTO is
+ * ghosted). */
+PC_HOOK_DECL_INT(net_trick_finish, (int rider, int* points, int dnf));
+PC_HOOK_DECL(net_trick_ranked, (int rider));
+PC_HOOK_DECL_INT(net_contact_off, (struct cRider* a, struct cRider* b));
 /* Round N3E (pc/net/pause.cpp; notes/online/SESSION.md section 14): the pause menu of an online race runs over the
  * race. pause_open (cGame::update's overlays, the menu just triggered and its pause state pushed): nonzero, the pause
  * state keeps the race's flags, the pause sound plays and the frame simulates (no sound pause); pause_live (cGame::

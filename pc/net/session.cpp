@@ -1211,7 +1211,8 @@ void CliFrames(PcNetClient* c, const PcNetFrameMsg* m, uint64_t nowNs)
         }
         if (c->usedTick[r] == t) {
             for (s = 0; s < m->numSlots; s++) {
-                if ((c->usedMask[r] & (1u << s)) && !PadEq(&c->used[r][s], &f->pad[s])) {
+                if ((c->usedMask[r] & (1u << s)) && (!PadEq(&c->used[r][s], &f->pad[s]) || (c->autoMatters
+                    && ((c->usedAuto[r] >> s & 1u) != 0) != ((f->flags[s] & kNetSlotAuto) != 0)))) {
                     if (c->pendingRollback < 0 || t < c->pendingRollback) {
                         c->pendingRollback = t;
                     }
@@ -1640,25 +1641,35 @@ void PcNetClientLocal(PcNetClient* c, int tick, const PcNetPad* pad)
 
 int PcNetClientInput(PcNetClient* c, int slot, int tick, PcNetPad* out)
 {
-    int r = R(tick), conf = 0;
+    int r = R(tick), conf = 0, aut = 0;
     const PcNetFrameRec* f = Held(c, tick);
     if (f) {
         *out = f->pad[slot];
+        aut = (f->flags[slot] & kNetSlotAuto) != 0;
         conf = 1;
     } else if (slot == Own(c) && c->ctrl == kNetCtrlPlayer && tick >= c->ctrlFrom && c->localTick[r] == tick) {
         *out = c->local[r];
     } else if (c->confirmed >= 0) {
         *out = c->log[c->confirmed].pad[slot];      // the prediction: the newest confirmed input
+        aut = (c->log[c->confirmed].flags[slot] & kNetSlotAuto) != 0;
     } else {
         memset(out, 0, sizeof *out);
     }
     if (c->usedTick[r] != tick) {
         c->usedTick[r] = tick;
         c->usedMask[r] = 0;
+        c->usedAuto[r] = 0;
     }
     c->used[r][slot] = *out;
     c->usedMask[r] |= 1u << slot;
+    c->usedAuto[r] = (c->usedAuto[r] & ~(1u << slot)) | (unsigned int)aut << slot;
     return conf;
+}
+
+int PcNetClientUsedAuto(const PcNetClient* c, int slot, int tick)
+{
+    int r = R(tick);
+    return c->usedTick[r] == tick && (c->usedAuto[r] >> slot & 1u);
 }
 
 void PcNetClientTickHash(PcNetClient* c, int tick, uint64_t hash, const uint32_t* groups, int n)

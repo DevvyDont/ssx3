@@ -121,3 +121,6 @@ boost_bar_rider	src/sound/soundsys.cpp:cSSXAudio::UpdateBoostBar	online: the boo
 replay_cache_new	src/replay/playbackman.cpp:cReplayCache::cReplayCache	online: each human's replay input cache gets 0x4000 command runs (the PS2: 0x1000; round N11)	-
 replay_cache_add	src/replay/playbackman.cpp:cReplayCache::addCmdFrame	online: a cache with the larger buffer appends up to its room, then the game's full-cache error (round N11)	-
 grab_id	src/ai/ai.cpp:cSpinControl::update	a command's grab outside kGrabDB's 15 (a diverged replay's misread command) is no grab, not a read past the table (round N11)	-
+net_trick_finish	src/main/gamemode.cpp:cGMMPSlopeHandler::raceFinish	online Showoff: a rider on AUTO (the server's bot; never came back) finishes with its score frozen at the drop, no did-not-finish (pc/net/format.cpp; round OM1a)	showoff
+net_trick_ranked	src/main/gamemode.cpp:cGMMPSlopeHandler::raceFinish	online Showoff: the places follow the 1v1's result (a did-not-finish loses to a finisher; a draw in slot order) on every host (pc/net/format.cpp; round OM1a)	showoff
+net_contact_off	src/seg/seg_1218.cpp:cRider::checkOpponentCollisions	online Showoff: no contact between a rider on AUTO and the other (the bot is ghosted; contact returns at the handover) (pc/net/format.cpp; round OM1a)	showoff

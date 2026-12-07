@@ -68,6 +68,7 @@
 #include "../classic.h"
 #include "nethub.h"
 #include "procmem.h"
+#include "format.h"
 #include "race.h"
 #include "rollback.h"
 #include "session.h"
@@ -554,7 +555,9 @@ void ServerFrame(struct cGame* game, uint64_t now)
     PcNetServerClose(g.srv, t, now, pads, !PcNetGlueInputsLive(game));
     for (i = 0; i < g.numSlots; i++) {
         const PcNetServerClient* c = &g.srv->cl[i];
+        const PcNetFrameRec* fr = PcNetServerFrame(g.srv, t);
         Feed(i, t, &pads[i]);
+        PcNetFormatSetAuto(i, t, fr && (fr->flags[i] & kNetSlotAuto));     // round OM1a: a Showoff's input
         if (c->desyncTick >= 0 && c->desyncTick != g.loggedDesync[i]) {
             char names[600];
             int b, n = 0;
@@ -1046,6 +1049,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
         if (Hold(c, t, &now)) {
             return;                 // skipped: drawn, not simulated; the next frame tries again
         }
+        c->autoMatters = PcNetFormatAutoMatters();  // round OM1a: in a Showoff a differing AUTO flag re-simulates
         m = PcNetClientBeginTick(c, t, now);
         SnapKeep(c);                // round N4: a snapshot when a new hash matched
         if (m >= 0 && t - m > g.netDepth) {
@@ -1057,6 +1061,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
                 for (s = 0; s < g.numSlots; s++) {
                     PcNetClientInput(c, s, u, &p);
                     Feed(s, u, &p);
+                    PcNetFormatSetAuto(s, u, PcNetClientUsedAuto(c, s, u));  // round OM1a: a Showoff's input
                 }
             }
             if (PcRaceAiTick(m) >= 0) {
@@ -1091,6 +1096,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
         for (s = 0; s < g.numSlots; s++) {
             PcNetClientInput(c, s, t, &p);
             Feed(s, t, &p);
+            PcNetFormatSetAuto(s, t, PcNetClientUsedAuto(c, s, t));          // round OM1a: a Showoff's input
         }
     }
 }
