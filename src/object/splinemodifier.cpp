@@ -1502,9 +1502,9 @@ static inline tSplineRecord* toTrack_B708(unsigned int p)
     return (tSplineRecord*)(p << 2);
 }
 
-static inline tSplineRecord* refToTrack_B708(unsigned int v)
+static inline tSplineRecord* refToTrack_B708(WC_TAG_ARG v)
 {
-    unsigned int p = v >> 8;
+    unsigned int p = WC_TAG_LOC(v);
     if (p == 0) {
         return 0;
     }
@@ -1779,9 +1779,9 @@ static inline sSmTrack_BA88* toTrack_BA88(unsigned int p)
     return (sSmTrack_BA88*)(p << 2);
 }
 
-static inline sSmTrack_BA88* refToTrack_BA88(unsigned int v)
+static inline sSmTrack_BA88* refToTrack_BA88(WC_TAG_ARG v)
 {
-    unsigned int p = v >> 8;
+    unsigned int p = WC_TAG_LOC(v);
     if (p == 0) {
         return 0;
     }
@@ -1975,9 +1975,9 @@ static inline sSmTrack_BD70* toTrack_BD70(unsigned int p)
     return (sSmTrack_BD70*)(p << 2);
 }
 
-static inline sSmTrack_BD70* refToTrack_BD70(unsigned int v)
+static inline sSmTrack_BD70* refToTrack_BD70(WC_TAG_ARG v)
 {
-    unsigned int p = v >> 8;
+    unsigned int p = WC_TAG_LOC(v);
     if (p == 0) {
         return 0;
     }

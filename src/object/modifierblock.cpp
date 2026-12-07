@@ -1,4 +1,5 @@
 #include "vtable.h"
+#include "world/wctag.h"
 #include "common.h"
 #include "vu0.h"
 #include "object/railmodifier.h"
@@ -1182,7 +1183,7 @@ struct sMbModelRef3CF0 {
         if (set == 0) {
             return 0;
         }
-        unsigned int p = set->refs[id >> 8] >> 8;
+        unsigned int p = WC_TAG_LOC(set->refs[id >> 8]);
         if (p == 0) {
             return 0;
         }

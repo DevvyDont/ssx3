@@ -1,4 +1,5 @@
 #include "common.h"
+#include "world/wctag.h"
 #include "world/worldrecords.h"
 #include "vtable.h"
 #include "object/spline3d.h"
@@ -90,7 +91,7 @@ struct sTrackRef5570 {
     {
         sTrackSet5570* set = (*cObjectInterface_getWorld())->sets[id & 0xFF];
         if (set != 0) {
-            unsigned int p = set->refs[id >> 8] >> 8;
+            unsigned int p = WC_TAG_LOC(set->refs[id >> 8]);
             if (p != 0) {
                 return refToNode5570(p);
             }

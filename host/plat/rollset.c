@@ -10,7 +10,8 @@
 //   a restore of the game heap never takes back memory the stream manager, the sound thread or the file layer (all
 //   kept live) still own. Pool blocks have no stand-in in the game heap: with the pool on, the heap's layout differs
 //   from a run without it (every peer of an online race runs with it on).
-//   The pool stays below 64 MB: the world cache keeps addresses as (address >> 2) in 24 bits.
+//   Round MEM1: the arena's top 16 MB are 0x07000000-0x08000000, above the 64 MB a world cache tag's 24 bits reach:
+//   the pool's images and light pages are far tags (include/world/wctag.h).
 //   Round N0A3: also the world sound object ("cWorldSound", allocated by cGame's load outside the sound seam; the
 //   seamed cWorldSound_TriggerWorldAudio writes it), which belongs with the sound subsystem outside the set.
 // - The point copy on a worker thread (round N0A3, PlatSetCopyStart / PlatSetCopyWait): pc/net/rollback.cpp starts

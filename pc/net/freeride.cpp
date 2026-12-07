@@ -86,8 +86,9 @@ enum {
     kCommitDelay = 32,          // ticks from a decision to its commit (the results gate's delay: past the prediction
                                 // cap)
     kTicksPerSecond = 60,       // cAI ticks
-    kPoolBlocks = 120,          // 128 KB blocks while a free ride is loaded (15 MB; the PS2's 53, the host's 96): what
-                                // fits below 64 MB beside the rollback's 16 MB presentation pool (section 8.3)
+    kPoolBlocks = 384,          // 128 KB blocks while a free ride is loaded (48 MB; the PS2's 53, the host's 96 in a
+                                // race): the largest six-location union (287 estimated, 271 used) and room to keep
+                                // what riders left (round MEM1, the arena past 64 MB: MODES_ONLINE.md 12.6, LIMITS.md)
     kBlockMargin = 2,           // the estimate's blocks per section on top of its global page's size (packing)
     kSpacing = 250,             // the spawn row's spacing (world units)
     kCmdLoad = 0,               // SectionFunc's commands (src/seg/seg_1FBE38.cpp eSectionCmd)
@@ -333,6 +334,16 @@ void SetUp(cGame* game)
             n += snprintf(line + n, sizeof line - (size_t)n, "%s%d:%d", l ? " " : "", l,
                           MaskBlocks(game, LocationMask(l)));
         HostLog("freeroam", "location estimates (128 KB blocks): %s", line);
+        if (getenv("SSX3_FREEROAM_SETS")) { // round MEM1: the largest location sets (MODES_ONLINE.md 12.6)
+            n = 0;
+            for (int i = 0; i < kSections; i++)
+                n += snprintf(line + n, sizeof line - (size_t)n, "%s%d", i ? " " : "", SectionBlocks(game, i));
+            HostLog("freeroam", "section estimates (128 KB blocks, sections 0-%d): %s", kSections - 1, line);
+            for (int l = 0; l < kLocations; l++) {
+                char m[160];
+                HostLog("freeroam", "location %d sections %s", l, MaskText(LocationMask(l), m, sizeof m));
+            }
+        }
     }
     if (!Quiet()) {
         char m[160];

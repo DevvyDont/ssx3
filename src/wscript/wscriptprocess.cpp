@@ -1659,7 +1659,7 @@ static inline void* lookup_309270(sRefWorld_309270* w, unsigned int id)
     if (set == 0) {
         return 0;
     }
-    return toObj_309270(set->refs[id >> 8] >> 8);
+    return toObj_309270(WC_TAG_LOC(set->refs[id >> 8]));
 }
 
 /**

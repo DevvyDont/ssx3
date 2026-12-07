@@ -1217,7 +1217,11 @@ static inline char* release_8E20(tWorldCacheDataTag* tag)
 {
     if (--tag->m_bfuiRefCnt == 0) {
         unsigned int v = *(unsigned int*)tag;
+#ifdef HOST
+        char* d = (char*)(WC_TAG_LOC(*(unsigned int*)tag) << 2);   // a far tag's pointer (worldcache.h)
+#else
         char* d = (char*)((v >> 8) << 2);
+#endif /* HOST */
         *(unsigned int*)tag = v & 0xFF;
         return d;
     }

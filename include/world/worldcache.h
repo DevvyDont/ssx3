@@ -33,6 +33,7 @@
 #include "layout.h"
 #include "world/worldview.h"
 #include "world/streamman.h"
+#include "world/wctag.h"
 
 struct cChunkResolve;
 struct Nash;
@@ -213,10 +214,35 @@ CHECK_SIZE(cHullPage, 0x10);
 
 // One resource slot (On Tour tWorldCacheDataTag): refcount in the low byte, (pointer >> 2) in the high 24 bits.
 // Retail reads the count with lbu and the pointer as (word >> 8) << 2; cWorld_resetMap's view is the same bitfield.
+#ifdef HOST
+// PORT (round MEM1): the host form (world/wctag.h): the same word, its pointer field read and set through the far-tag
+// shadow. tWorldCacheMemLoc views the whole word: reads give (pointer >> 2), an assignment takes it, as retail's
+// bitfield does.
+struct tWorldCacheMemLoc {
+    unsigned int m_uiWord;
+    operator unsigned int() const { return WcTagLoc(&m_uiWord); }
+    tWorldCacheMemLoc& operator=(int loc)
+    {
+        PlatWcTagSet(&m_uiWord, (unsigned int)loc << 2);
+        return *this;
+    }
+};
+
+struct tWorldCacheDataTag {
+    union {
+        struct {
+            unsigned int m_bfuiRefCnt : 8;  // [P] assert m_pCacheTable[dataType].m_pDataTag[uiUID].m_bfuiRefCnt
+            unsigned int m_bfuiField : 24;  // (pointer >> 2), or kWcTagFar
+        };
+        tWorldCacheMemLoc m_bfuiMemLoc;     // [O]
+    };
+};
+#else
 struct tWorldCacheDataTag {
     unsigned int m_bfuiRefCnt : 8;  // [P] assert m_pCacheTable[dataType].m_pDataTag[uiUID].m_bfuiRefCnt
     unsigned int m_bfuiMemLoc : 24; // [O]
 };
+#endif /* HOST */
 
 CHECK_SIZE(tWorldCacheDataTag, 0x4);
 

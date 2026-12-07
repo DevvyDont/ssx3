@@ -651,7 +651,7 @@ struct sImRef {
         if (set == 0) {
             return 0;
         }
-        unsigned int p = (*(unsigned int**)((char*)set + 0x1C))[id >> 8] >> 8;
+        unsigned int p = WC_TAG_LOC((*(unsigned int**)((char*)set + 0x1C))[id >> 8]);
         if (p == 0) {
             return 0;
         }

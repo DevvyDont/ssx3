@@ -1,3 +1,4 @@
+#include "world/wctag.h"
 struct sTrackWorld51C0;
 extern "C" sTrackWorld51C0** func_002D1BD8();
 extern "C" void func_00344368(void* self, int a1);
@@ -21,7 +22,7 @@ struct sModelSet_3C60 {
 
     sModel_3C60* lookup(unsigned int idx)
     {
-        unsigned int p = refs[idx] >> 8;
+        unsigned int p = WC_TAG_LOC(refs[idx]);
         if (p == 0) {
             return 0;
         }

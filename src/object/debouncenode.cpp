@@ -829,7 +829,7 @@ struct sModelSet3F38 {
 
     tInstanceRecord* lookup(unsigned int idx)
     {
-        unsigned int p = refs[idx] >> 8;
+        unsigned int p = WC_TAG_LOC(refs[idx]);
         if (p == 0) {
             return 0;
         }
@@ -1143,7 +1143,7 @@ struct sDbModelSet_43A8 {
 
     tInstanceRecord* lookup(unsigned int idx)
     {
-        unsigned int p = refs[idx] >> 8;
+        unsigned int p = WC_TAG_LOC(refs[idx]);
         if (p == 0) {
             return 0;
         }
@@ -1298,7 +1298,7 @@ struct sModelSet4730 {
 
     tInstanceRecord* lookup(unsigned int idx)
     {
-        unsigned int p = refs[idx] >> 8;
+        unsigned int p = WC_TAG_LOC(refs[idx]);
         if (p == 0) {
             return 0;
         }
@@ -1473,7 +1473,7 @@ struct sDbModelSet_4AA0 {
 
     sDbInst_4AA0* lookup(unsigned int idx)
     {
-        unsigned int p = refs[idx] >> 8;
+        unsigned int p = WC_TAG_LOC(refs[idx]);
         if (p == 0) {
             return 0;
         }

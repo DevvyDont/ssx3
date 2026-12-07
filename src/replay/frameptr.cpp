@@ -1,4 +1,5 @@
 #include "vtable.h"
+#include "world/wctag.h"
 #include "common.h"
 #include "object/instancenode.h"
 #include "world/instancerecord.h"
@@ -243,7 +244,7 @@ static inline void* lookup_EB48(unsigned int id)
     if (set == 0) {
         return 0;
     }
-    unsigned int p = set->refs[id >> 8] >> 8;
+    unsigned int p = WC_TAG_LOC(set->refs[id >> 8]);
     if (p == 0) {
         return 0;
     }
@@ -321,7 +322,7 @@ static inline void* lookup_EC08(unsigned int id)
     if (set == 0) {
         return 0;
     }
-    unsigned int p = set->refs[id >> 8] >> 8;
+    unsigned int p = WC_TAG_LOC(set->refs[id >> 8]);
     if (p == 0) {
         return 0;
     }

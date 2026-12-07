@@ -4916,7 +4916,7 @@ extern "C" cLunoValue_1440 MovieFunc(int n, sBindArg_1FBE38_1440* params) {
     } else {
         sRefSet_1440 *section = ((sRefSet_1440*)(cWorld_m_pTheWorld->m_pWorldCache)->m_pSectionCacheTable[id & 0xFF]);
         unsigned i;
-        if (!section || (i = section->refs[id >> 8] >> 8) == 0)
+        if (!section || (i = WC_TAG_LOC(section->refs[id >> 8])) == 0)
             obj = 0;
         else
             obj = (char*)(i << 2);

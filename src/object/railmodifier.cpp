@@ -1,4 +1,5 @@
 #include "vtable.h"
+#include "world/wctag.h"
 #include "common.h"
 #include "minmax.h"
 #include "eefpu.h"
@@ -354,7 +355,7 @@ static inline void* refToPtr_C698(unsigned int p)
 
 static inline void* lookup_C698(sRmSet_C698* set, unsigned int idx)
 {
-    unsigned int p = set->refs[idx] >> 8;
+    unsigned int p = WC_TAG_LOC(set->refs[idx]);
     if (p == 0) {
         return 0;
     }

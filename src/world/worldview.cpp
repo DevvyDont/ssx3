@@ -1711,7 +1711,7 @@ static inline unsigned int cPS2ChunkResolve_resolveModel_lookup(cPS2ChunkResolve
     cPS2ChunkResolve_resolveModel_sTab* t = (*((cPS2ChunkResolve_resolveModel_sLib**)self->mp_World))->tables[id & 0xFF];
     unsigned int r;
     unsigned int v;
-    if (t == 0 || (v = t->entries[id >> 8] >> 8) == 0) {
+    if (t == 0 || (v = WC_TAG_LOC(t->entries[id >> 8])) == 0) {
         r = 0;
     } else {
         r = v << 2;
@@ -1967,7 +1967,7 @@ static inline cPS2ChunkResolve_resolveInstance_sRes* cPS2ChunkResolve_resolveIns
 {
     cPS2ChunkResolve_resolveInstance_sTab* t = (*((cPS2ChunkResolve_resolveInstance_sLib**)self->mp_World))->tables[id & 0xFF];
     unsigned int v;
-    if (t == 0 || (v = t->entries[id >> 8] >> 8) == 0) {
+    if (t == 0 || (v = WC_TAG_LOC(t->entries[id >> 8])) == 0) {
         return 0;
     }
     return (cPS2ChunkResolve_resolveInstance_sRes*)(v << 2);

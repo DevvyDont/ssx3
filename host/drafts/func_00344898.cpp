@@ -1,3 +1,4 @@
+#include "world/wctag.h"
 struct sTrackWorld51C0;
 extern "C" sTrackWorld51C0** func_002D1BD8();
 struct sDebounceState;
@@ -22,7 +23,7 @@ struct sModelSet4898 {
 
     sModel4898* lookup(unsigned int idx)
     {
-        unsigned int p = refs[idx] >> 8;
+        unsigned int p = WC_TAG_LOC(refs[idx]);
         if (p == 0) {
             return 0;
         }

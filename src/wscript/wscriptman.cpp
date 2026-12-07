@@ -394,7 +394,7 @@ static inline char* cWScriptMan_getHeightCurr_toPtr(unsigned int i)
 
 static inline char* cWScriptMan_getHeightCurr_get(char* e, unsigned int h)
 {
-    unsigned int i = ((unsigned int*)*(char**)(e + 0x1C))[h >> 8] >> 8;
+    unsigned int i = WC_TAG_LOC(((unsigned int*)*(char**)(e + 0x1C))[h >> 8]);
     if (i == 0) {
         return 0;
     }
@@ -2535,7 +2535,7 @@ static inline void* lookup_BFC0(unsigned int id)
     if (set == 0) {
         return 0;
     }
-    return toObj_BFC0(set->refs[id >> 8] >> 8);
+    return toObj_BFC0(WC_TAG_LOC(set->refs[id >> 8]));
 }
 
 
@@ -2721,7 +2721,7 @@ static inline void* lookup_C4A8(unsigned int id)
     if (set == 0) {
         return 0;
     }
-    return toObj_C4A8(set->refs[id >> 8] >> 8);
+    return toObj_C4A8(WC_TAG_LOC(set->refs[id >> 8]));
 }
 
 static inline void respawn_C4A8(unsigned int id)

@@ -118,7 +118,11 @@ static inline tInstanceRecord* sWRM_toPtr(unsigned int p)
 
 static inline tInstanceRecord* sWRM_lookup(sWRMTable* t, unsigned int idx)
 {
+#ifdef HOST
+    unsigned int p = WC_TAG_LOC(*(unsigned int*)&t->entries[idx]);    // a far tag (world/wctag.h)
+#else
     unsigned int p = t->entries[idx].ptr;
+#endif /* HOST */
     if (p == 0) return 0;
     return sWRM_toPtr(p);
 }

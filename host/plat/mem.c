@@ -42,27 +42,31 @@
 // Where it goes: low, as the PS2's main memory is (0x00000000-0x01FFFFFF).
 // - The game's code treats addresses as ints in places (dlmalloc's sizes and comparisons), so an arena above
 //   0x80000000, where Linux puts mmap by default for a 32-bit process, would be negative.
-// - The world cache keeps a stream block's address as (address >> 2) in 24 bits (tWorldCacheDataTag: worldcache.cpp
-//   release_8E20; the `(v >> 8) << 2` decoders in worldview.cpp, world.cpp, wscriptcache.cpp), so the stream data,
-//   which the arena holds, must lie below 64 MB (RACE.md, crash 3: at 0x08000000 the first resolved instance lost
-//   bit 27 of its model's address).
-// - The world cache stores the static cStreamMan_NULLCHUNK (.bss) the same way (addBxStreamDataSubmit, compared on
-//   removal), so the executable's .data / .bss must lie below 64 MB too; MEMSYS_validaddress also wants game
-//   addresses below 0x08000000. LayoutCheck stops at startup if either range moves above (both hosts).
+// - The world cache keeps a stream block's address as (address >> 2) in 24 bits (tWorldCacheDataTag), which reaches
+//   64 MB (RACE.md, crash 3: at 0x08000000 the first resolved instance lost bit 27 of its model's address). Since round
+//   MEM1 an address at or above 64 MB is stored "far" (include/world/wctag.h): the field holds a marker and the whole
+//   address sits in the tag word's shadow (PlatWcTagSet below), so the arena reaches past 64 MB.
+// - MEMSYS_validaddress (memstd's free-list check) wants game addresses in 0x00100000-0x07FFFFFF, and the EE mirrors
+//   (`(pointer & 0x0FFFFFFF) | 0x20000000`) want them below 256 MB: so the arena and the executable's .data / .bss
+//   lie below 128 MB (GAME_LIMIT). LayoutCheck stops at startup if either range moves above (both hosts).
 // The PS2 has 32 MB, of which the game's arena gets about 26; the host's polymorphic objects are a little larger than
-// the EE's (clang's vptr placement). The arena takes what lies between 20 MB and 64 MB: 44 MB (round B1; it was 48 MB
-// from 16 MB). The heaviest measured run used about 25 MB of it (the dedicated server of a six-human race), and an
-// online client about 21 MB of the 28 MB below its 16 MB presentation pool (notes/port/BOOT.md, "Memory layout").
+// the EE's (clang's vptr placement). The arena takes what lies between 20 MB and 128 MB: 108 MB (round MEM1; it was
+// 44 MB below 64 MB from round B1, 48 MB from 16 MB before). A race uses about 25 MB of it (the dedicated server of a
+// six-human race); a free ride's section pool for six riders on six locations takes most of the rest
+// (pc/net/freeride.cpp kPoolBlocks; notes/port/LIMITS.md). Nothing above the heap's high-water mark is touched, so the
+// size costs address space, not memory.
 // The executable sits below it on both hosts, and its code and static data grow with the PC features: at fork
 // b4a5bd9a the -O0 images ended near 16 MB. Linux's C library brk heap starts right after the image and stops at the
 // arena (NoRandomize, ReserveArena below); the Windows image's .arena section holds the arena's range (MemMapRam
 // below). tools/port/layout_check.py (tools/full_check.sh) fails a build whose image ends less than 2 MB below it.
 // The executable starts at IMAGE_BASE on both hosts, the PS2 executable's own address (round B2: 3 MB more room than
 // the linkers' default 0x400000; tools/port/host_build.py's Linux link, host_win32.IMAGE_BASE).
-#define ARENA_SIZE (44u * 1024u * 1024u)
+#define ARENA_SIZE (108u * 1024u * 1024u)
 #define ARENA_BASE 0x01400000u
 #define IMAGE_BASE 0x00100000u
-#define GAME_LIMIT 0x04000000u      // the world cache's 24-bit (address >> 2): every game object below 64 MB
+#define GAME_LIMIT 0x08000000u      // MEMSYS_validaddress's main memory: every game object below 128 MB
+#define WC_TAG_REACH 0x04000000u    // what a world cache tag's 24-bit (address >> 2) reaches; far above (wctag.h)
+#define WC_TAG_FAR 1u               // include/world/wctag.h kWcTagFar (the game's headers are not host/'s)
 #define PAGE 4096u
 
 static const unsigned int kMirrors[2] = { 0x20000000u, 0x30000000u };
@@ -74,6 +78,7 @@ static int gArenaWatched;            // the arena is a MEM_WRITE_WATCH allocatio
 
 static void HeapShift(void);
 static void MapLog(void);
+static void WcShadowMap(void);
 #ifdef _WIN32
 static void AddressSoak(void);
 #endif
@@ -96,7 +101,7 @@ static void LayoutCheck(unsigned int dataLo, unsigned int dataHi, unsigned int s
     if (ARENA_BASE + ARENA_SIZE > GAME_LIMIT || dataHi > GAME_LIMIT ||
         (dataLo < ARENA_BASE + ARENA_SIZE && dataHi > ARENA_BASE))
         HostFatal("mem", "layout: the game arena %#x..%#x and .data / .bss %#x..%#x must lie apart and below %#x "
-                  "(the world cache stores addresses as (address >> 2) in 24 bits)", ARENA_BASE,
+                  "(MEMSYS_validaddress's main memory)", ARENA_BASE,
                   ARENA_BASE + ARENA_SIZE, dataLo, dataHi, GAME_LIMIT);
     if (stackHi > 0x10000000u)
         HostFatal("mem", "layout: the main stack ends at %#x, above 0x10000000: its EE mirrors cannot be emulated",
@@ -112,12 +117,13 @@ static void LayoutCheck(unsigned int dataLo, unsigned int dataHi, unsigned int s
 // in the lowest free ranges, across 16-64 MB (WIN32.md, "Memory layout": in every measured run). The image is the one
 // thing mapped before all of them, so it holds the arena's range itself: an uninitialised section `.arena` (no bytes
 // in the file), which lld places right after .data. It starts below ARENA_BASE (after code and data) and is long
-// enough to cover the arena's range up to 64 MB from any start above the image base (IMAGE_BASE,
-// host_win32.IMAGE_BASE); the arena is that range of it. Image pages cannot be aliased, so the arena's mirrors are
-// emulated as .data / .bss's are: the game made no arena mirror access at the title, in the FE or loading a race
-// (hwmap.c counts them).
-#define ARENA_SPAN 0x03F00000u      // ARENA_BASE + ARENA_SIZE - the image base
-__asm__(".section .arena,\"bw\"\n.p2align 12\n.globl _gArenaImage\n_gArenaImage:\n.zero 0x3F00000\n.text");
+// enough to cover the arena's range up to 128 MB from any start above the image base (IMAGE_BASE,
+// host_win32.IMAGE_BASE); the arena is that range of it (round MEM1: 127 MB; the image now ends past 128 MB, and the
+// loader's later allocations, the main stack first, follow it, all below the hardware windows at 0x10000000). Image
+// pages cannot be aliased, so the arena's mirrors are emulated as .data / .bss's are: the game made no arena mirror
+// access at the title, in the FE or loading a race (hwmap.c counts them).
+#define ARENA_SPAN 0x07F00000u      // ARENA_BASE + ARENA_SIZE - the image base
+__asm__(".section .arena,\"bw\"\n.p2align 12\n.globl _gArenaImage\n_gArenaImage:\n.zero 0x7F00000\n.text");
 typedef char ArenaSpanCheck[ARENA_SPAN == ARENA_BASE + ARENA_SIZE - IMAGE_BASE ? 1 : -1];
 extern char gArenaImage[];
 
@@ -197,6 +203,7 @@ __attribute__((constructor(102))) static void MemMapRam(void)
             "below the arena), main stack %#x..%#x: mirrors at +0x20000000 and +0x30000000 emulated", gArena,
             ARENA_SIZE >> 20, imgLo, imgHi, lo, hi, (ARENA_BASE - hi) >> 10,
             (unsigned int)(unsigned long)stack.AllocationBase, (unsigned int)(unsigned long)tib->StackBase);
+    WcShadowMap();
     MapLog();
     HeapShift();
     AddressSoak();
@@ -373,6 +380,7 @@ __attribute__((constructor(102))) static void MemMapRam(void)
             "the image ends %u KB below the arena; brk heap end %#x at start-up, %#x now (then mmap)",
             gArena, ARENA_SIZE >> 20, data[0], data[1], (ARENA_BASE - data[1]) >> 10, gStartBrk,
             (unsigned int)(unsigned long)sbrk(0));
+    WcShadowMap();
     MapLog();
     HeapShift();
 }
@@ -446,6 +454,66 @@ static void HeapShift(void)
     mmap(NULL, kb * 1024u, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 #endif
     HostLog("mem", "SSX3_HEAPSHIFT: the host heap and address space moved by %u KB", kb);
+}
+
+// ---- the world cache tags' shadow (round MEM1; include/world/wctag.h, notes/port/LIMITS.md) -----------------------
+//
+// A tag word holds (address >> 2) in 24 bits: 64 MB. A tag whose address lies at or above that is "far": its field
+// holds kWcTagFar and the address sits in the word's shadow, a host mapping with one word per arena word, at the tag
+// word's offset in the arena (tag tables are game-heap allocations, so every tag word lies in the arena). Only the
+// pages of the tag tables are ever touched. The shadow is outside the rollback set (wctag.h says why).
+
+static unsigned int* gWcShadow;      // the shadow: gWcShadow[(word - ARENA_BASE) / 4]
+static int gWcAllFar;                // SSX3_WC_TAG_FAR=1: every tag far (a test: each decoder reads the shadow)
+static int gWcFarSeen;               // a tag at or above 64 MB stored far (logged once: the form in use)
+
+/** Maps the shadow (address space for the whole arena; untouched pages cost nothing). */
+static void WcShadowMap(void)
+{
+    const char* e = getenv("SSX3_WC_TAG_FAR");
+#ifdef _WIN32
+    gWcShadow = VirtualAlloc(NULL, ARENA_SIZE, MEM_RESERVE | MEM_COMMIT | MEM_TOP_DOWN, PAGE_READWRITE);
+#else
+    void* p = mmap(NULL, ARENA_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    gWcShadow = p == MAP_FAILED ? NULL : p;
+#endif
+    if (!gWcShadow)
+        HostFatal("mem", "cannot map the world cache tags' shadow (%u MB of address space)", ARENA_SIZE >> 20);
+    gWcAllFar = e && atoi(e) != 0;
+    if (gWcAllFar)
+        HostLog("mem", "SSX3_WC_TAG_FAR: every world cache tag is stored far (its address in the shadow)");
+}
+
+/** The shadow word of tag word @p at (fatal outside the arena: no tag lives there). */
+static unsigned int* WcShadowOf(unsigned int at, const char* what)
+{
+    if (at < ARENA_BASE || at > ARENA_BASE + ARENA_SIZE - 4 || (at & 3))
+        HostFatal("mem", "a far world cache tag %s at %#x, outside the arena: a decoder holds a copy of the tag word, "
+                  "not the word itself (include/world/wctag.h)", what, at);
+    return &gWcShadow[(at - ARENA_BASE) >> 2];
+}
+
+void PlatWcTagSet(unsigned int* word, unsigned int address)
+{
+    unsigned int field;
+    address &= ~3u;                 // retail keeps (address >> 2)
+    if (address >= WC_TAG_REACH || (gWcAllFar && address)) {
+        *WcShadowOf((unsigned int)(unsigned long)word, "set") = address;
+        field = WC_TAG_FAR;
+        if (address >= WC_TAG_REACH && !gWcFarSeen) {
+            gWcFarSeen = 1;
+            HostLog("mem", "the first world cache tag past 64 MB: %#x, stored far (its address in the shadow)",
+                    address);
+        }
+    } else {
+        field = address >> 2;
+    }
+    *word = (*word & 0xFFu) | field << 8;
+}
+
+unsigned int PlatWcTagFar(const unsigned int* word)
+{
+    return *WcShadowOf((unsigned int)(unsigned long)word, "read");
 }
 
 static char* Arena(void)

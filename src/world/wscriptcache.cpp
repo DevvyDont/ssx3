@@ -314,7 +314,7 @@ static inline void* toPtr_CCD8(unsigned int v)
 
 static inline void* lookup_CCD8(char* obj, int tblOff, unsigned int slot)
 {
-    unsigned int v = (*(unsigned int**)(obj + tblOff))[slot] >> 8;
+    unsigned int v = WC_TAG_LOC((*(unsigned int**)(obj + tblOff))[slot]);
     if (v == 0) {
         return 0;
     }

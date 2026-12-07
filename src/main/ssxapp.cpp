@@ -1842,7 +1842,7 @@ static inline sModel_229910* refToPtr_229910(unsigned int p)
 
 static inline sModel_229910* lookup_229910(sHTable_229910* t, unsigned int idx)
 {
-    unsigned int p = t->entries[idx] >> 8;
+    unsigned int p = WC_TAG_LOC(t->entries[idx]);
     if (p == 0) {
         return 0;
     }

@@ -3009,9 +3009,9 @@ static inline char* IdxToPtr_27BB08(unsigned int i)
     return (char*)(i << 2);
 }
 
-static inline char* RefToPtr_27BB08(unsigned int v)
+static inline char* RefToPtr_27BB08(WC_TAG_ARG v)
 {
-    unsigned int i = v >> 8;
+    unsigned int i = WC_TAG_LOC(v);
     if (i == 0)
         return 0;
     return IdxToPtr_27BB08(i);

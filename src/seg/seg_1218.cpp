@@ -656,7 +656,7 @@ static inline sObj_13A8* lookup_13A8(unsigned int id)
 {
     sBank_13A8* b = ((sWorld_13A8*)cWorld_m_pTheWorld->m_pWorldCache)->banks[id & 0xFF];
     if (b) {
-        unsigned int v = b->handles[id >> 8] >> 8;
+        unsigned int v = WC_TAG_LOC(b->handles[id >> 8]);
         if (v)
             return toPtr_13A8(v);
     }

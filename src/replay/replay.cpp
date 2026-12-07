@@ -1,4 +1,5 @@
 #include "common.h"
+#include "world/wctag.h"
 #include "object/objnode.h"
 #include "object/deadfadenode.h"
 #include "replay/frame.h"
@@ -340,7 +341,7 @@ struct sRdbRef {
         if (set == 0) {
             return 0;
         }
-        unsigned int p = set->refs[id >> 8] >> 8;
+        unsigned int p = WC_TAG_LOC(set->refs[id >> 8]);
         if (p == 0) {
             return 0;
         }

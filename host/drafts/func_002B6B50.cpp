@@ -1,3 +1,4 @@
+#include "world/wctag.h"
 struct sTriggerEntry18;
 extern "C" int func_002B6C90(void* self, int a1, sTriggerEntry18* entries, int n);
 
@@ -24,7 +25,7 @@ static inline void* lookup_6B50(unsigned int id)
     if (set == 0) {
         return 0;
     }
-    unsigned int p = set->refs[id >> 8] >> 8;
+    unsigned int p = WC_TAG_LOC(set->refs[id >> 8]);
     if (p == 0) {
         return 0;
     }
