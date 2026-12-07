@@ -147,7 +147,7 @@ void cGfxSoftwareBackend::EndFrame(const sGfxDrawList& list)
             }
         }
     }
-    GfxUiDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // pc/ui (round UX2)
+    GfxUiDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4, UiText, this);  // pc/ui (UX2)
     GfxPerfOverlayDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // round P1
     GfxConsoleDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // the dev console (C1)
     char path[1024];
@@ -156,6 +156,28 @@ void cGfxSoftwareBackend::EndFrame(const sGfxDrawList& list)
         fprintf(stderr, "[gfx] cannot write %s\n", path);
     mDumped++;
     mActive = 0;
+}
+
+void cGfxSoftwareBackend::UiText(void* self, const sGfxDraw* draws, int count, const sGfxVertex* vertices,
+                                 int numVertices, const int* rect)
+{
+    cGfxSoftwareBackend* b = static_cast<cGfxSoftwareBackend*>(self);
+    (void)rect;
+    // the canvas (GfxUiCanvasWidth x 1080) fills the frame: GS x of the 4:3 layout -> x * 1440 / the canvas's width
+    const float k = 1440.0f / GfxUiCanvasWidth();
+    for (int i = 0; i < count; i++) {
+        const sGfxDraw& d = draws[i];
+        if (d.mPass >= 0 || d.mRecord >= 0 || d.mTarget >= 0 || d.mFirstVertex + d.mNumVertices > numVertices)
+            continue;
+        for (int t = 0; t + 2 < d.mNumVertices; t += 3) {
+            sGfxVertex v[3];
+            for (int j = 0; j < 3; j++) {
+                v[j] = vertices[d.mFirstVertex + t + j];
+                v[j].mX = ((v[j].mX / v[j].mW + 1.0f) * k - 1.0f) * v[j].mW;
+            }
+            b->drawTriangle(d.mState, &v[0], &v[1], &v[2]);
+        }
+    }
 }
 
 // ---- triangles --------------------------------------------------------------------------------------------------

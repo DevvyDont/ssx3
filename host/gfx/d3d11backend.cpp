@@ -772,6 +772,17 @@ private:
     void drawMesh(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec, int d);
     void bindKind(int kind);
     void drawPatch(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec, int first);
+    /**
+     * Round H8: a run of pc/ui's text (tGfxUiTextDraw, uipass.h): the game's own 2D draws of it through drawRun (the
+     * front end's text pipeline: its shader, the font's texture, sampler and blend) onto the back buffer, in the 4:3
+     * layout's scale with its left edge at the picture's (@p rect: left, top, width, height).
+     */
+    void drawUiText(const sGfxDraw* draws, int count, const sGfxVertex* vertices, int numVertices, const int* rect);
+    static void UiText(void* self, const sGfxDraw* draws, int count, const sGfxVertex* vertices, int numVertices,
+                       const int* rect)
+    {
+        static_cast<cGfxD3D11Backend*>(self)->drawUiText(draws, count, vertices, numVertices, rect);
+    }
     void finalPass(ID3D11RenderTargetView* target, int x, int y, int width, int height, int point,
                    const sGfxDrawList& list);
     // round S8: resolution independence, the picture's spaces, MSAA, filtering (notes/port/SETTINGS.md)
@@ -909,6 +920,8 @@ private:
     int mPatchDraws;                            ///< patches filled since the last stats line
     ID3D11Buffer* mVertexBuffer;
     int mVertexCapacity;
+    ID3D11Buffer* mUiTextBuffer;                ///< round H8: pc/ui's text runs' vertices (drawUiText)
+    int mUiTextCapacity;
     ID3D11Buffer* mLineBuffer;                  ///< the 3D records' wireframes (SSX3_GFX_BOXES): a line list
     int mLineCapacity;
     sGfxVertex* mLines;                         ///< this frame's wireframe vertices (CPU side)
@@ -1213,6 +1226,8 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     mPatchDraws = 0;
     mVertexBuffer = 0;
     mVertexCapacity = 0;
+    mUiTextBuffer = 0;
+    mUiTextCapacity = 0;
     mLineBuffer = 0;
     mLineCapacity = 0;
     mLines = 0;
@@ -1398,6 +1413,7 @@ cGfxD3D11Backend::~cGfxD3D11Backend()
     Release(mPresentConstants);
     Release(mDrawConstants);
     Release(mVertexBuffer);
+    Release(mUiTextBuffer);
     Release(mLineBuffer);
     free(mLines);
     free(mLineFirst);
@@ -3639,6 +3655,66 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
     }
 }
 
+void cGfxD3D11Backend::drawUiText(const sGfxDraw* draws, int count, const sGfxVertex* vertices, int numVertices,
+                                  const int* rect)
+{
+    int lo = numVertices, hi = 0;               // the run's vertices
+    for (int i = 0; i < count; i++) {
+        lo = draws[i].mFirstVertex < lo ? draws[i].mFirstVertex : lo;
+        hi = draws[i].mFirstVertex + draws[i].mNumVertices > hi ? draws[i].mFirstVertex + draws[i].mNumVertices : hi;
+    }
+    if (!rect || count <= 0 || lo < 0 || hi > numVertices || hi <= lo || !mBackBufferView
+        || !growBuffer(&mUiTextBuffer, &mUiTextCapacity, hi - lo, (int)sizeof(sGfxVertex), "pc/ui's text"))
+        return;
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (FAILED(mContext->Map(mUiTextBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
+        return;
+    memcpy(m.pData, vertices + lo, (size_t)(hi - lo) * sizeof(sGfxVertex));
+    mContext->Unmap(mUiTextBuffer, 0);
+    D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)mBackWidth, (float)mBackHeight, 0.0f, 1.0f};
+    UINT stride = sizeof(sGfxVertex), offset = 0;
+    mContext->OMSetRenderTargets(1, &mBackBufferView, 0);
+    mContext->RSSetState(mRaster);
+    mContext->RSSetViewports(1, &vp);
+    mContext->IASetInputLayout(mLayout);
+    mContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    mContext->IASetVertexBuffers(0, 1, &mUiTextBuffer, &stride, &offset);
+    mContext->VSSetShader(mDrawVs, 0, 0);
+    mContext->PSSetShader(mDrawPs, 0, 0);
+    mContext->VSSetConstantBuffers(0, 1, &mDrawConstants);
+    mContext->PSSetConstantBuffers(0, 1, &mDrawConstants);
+    mBound = kBoundNone;                        // the next bindKind binds the frame's buffers again
+    // the front end's 2D space (layout(): mOverlay's scale, 640 x 448 units over the picture's 4:3 width and its
+    // height), moved so x 0 is the picture's left edge; the draws keep their full-width scissor
+    float w43 = rect[3] * (4.0f / 3.0f);
+    sSpace text = {kGfxScreenWidth * 0.5f, kGfxScreenHeight * 0.5f, w43 / (float)kGfxScreenWidth,
+                   rect[3] / (float)kGfxScreenHeight, (float)rect[0], (float)rect[1], 0.0f, 0.0f, 0.0f};
+    memset(&mSpace, 0, sizeof mSpace);
+    setSpace(text, mBackWidth, mBackHeight, 0.0f);
+    mScissorWide = 1;
+    // one glyph is one draw (cPCGraphicsMan::addSprite); a string's glyphs share the state and follow each other in
+    // the vertices, so each such stretch goes to drawRun once (the same pixels as a draw a glyph)
+    for (int i = 0; i < count;) {
+        const sGfxDraw& d = draws[i];
+        int end = d.mFirstVertex + d.mNumVertices, j = i + 1;
+        while (j < count && draws[j].mFirstVertex == end && d.mNumVertices % 3 == 0
+               && !memcmp(&draws[j].mState, &d.mState, sizeof d.mState))
+            end += draws[j++].mNumVertices;
+        int n = end - d.mFirstVertex;
+        n -= n % 3;
+        // uvAtPixel: each device pixel samples at its own point, as round RF1's characters do. The attribute shift
+        // (S8: the GS pixel's top-left sample point) is (N - 1) / 2 device pixels of UV: a fraction of a texel for
+        // the front end's own text (one texel a GS pixel), but pc/ui's small text has up to three texels a GS pixel,
+        // where it moves the glyph's cell over a texel or more (a neighbour's edge in, a stem cut off)
+        if (d.mPass < 0 && d.mRecord < 0 && d.mTarget < 0 && n > 0)
+            drawRun(d, d.mFirstVertex - lo, n, 0, 0, 1);
+        i = j;
+    }
+    mScissorWide = 0;
+    memset(&mSpace, 0, sizeof mSpace);          // the frame's next setSpace binds its own
+    mSpaceTargetW = 0;
+}
+
 /**
  * The frame's picture (mActive) through the display multiplier into @p target at (x, y, width, height); @p point:
  * 1:1 sampling.
@@ -3770,7 +3846,7 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
     int w = (int)((float)r[2] * mActive[2] / mFrameW + 0.5f);
     finalPass(mBackBufferView, x, r[1], w, r[3], w == mActive[2] && r[3] == mActive[3], list);
     GfxUiFrame(list);                       // pc/ui over the picture (round UX2)
-    GfxUiDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight, r);
+    GfxUiDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight, r, UiText, this);
     GfxPerfOverlayDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight);  // round P1
     GfxConsoleDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight);  // the dev console (round C1)
     GfxPerfGpuEnd(mContext);

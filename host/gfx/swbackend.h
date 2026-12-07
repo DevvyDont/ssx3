@@ -68,6 +68,12 @@ private:
         sGfxRenderState mLightState;    ///< CLAMP both, bilinear (CLAMP_2)
     };
     void drawTriangle(const sGfxRenderState& st, const sGfxVertex* v0, const sGfxVertex* v1, const sGfxVertex* v2);
+    /**
+     * Round H8: a run of pc/ui's text (tGfxUiTextDraw, uipass.h): the game's own 2D draws of it, rasterized as the
+     * frame's are, their x taken from the 4:3 layout (the canvas's left edge at 0) to the frame's display aspect.
+     */
+    static void UiText(void* self, const sGfxDraw* draws, int count, const sGfxVertex* vertices,
+                       int numVertices, const int* rect);
     void drawPatch(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec);
     void drawMesh(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec);
     void drawTerrainTriangle(const sGfxRenderState& st, const sTerrainPass& pass, const sTerrainClipVertex* v0,

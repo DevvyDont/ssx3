@@ -1,14 +1,7 @@
 // pc/ui/uiassets.cpp: the game's assets pc/ui draws with (round UX2; pc/ui/ui.h). Host build only.
 //
 // Read from the user's disc when the first pc/ui screen opens (plat/cdvd's PlatCdReadPath), never shipped:
-//   - the menu font, DATA/FONTS/FEFONT.SFN (FNTS: a glyph table and a PAL4 glyph sheet, cFont::linkFont's layout;
-//     TEXTURES.md section 7: the game draws index i at alpha i / 15). Each glyph becomes a signed distance field at
-//     twice the sheet's resolution (the sheet's coverage bilinearly sampled at 4x, thresholded at one half, the
-//     8-neighbour sequential Euclidean distance transform both ways, averaged down to 2x), so text scales to any
-//     size and can be emboldened or outlined. kPcUiFontSpread source pixels map onto the field's alpha. Round H7:
-//     within a source pixel of the edge the field is the coverage itself, and the pass ramps the edge over at least
-//     a source pixel (gfx/uipass), so large text has the soft edge of the game's own (the sheet drawn bilinear)
-//     instead of the sheet's pixel stairs drawn sharp.
+//   - (round H8: no font: pc/ui's text is the game's own, drawn by its text path: pc/ui/uitext.cpp)
 //   - the button page, shape "helpbutton_ps2" of DATA/UI/FE_1.SSH (PAL8 256 x 256; gfx/prompts' element rects), the
 //     PlayStation prompts;
 //   - on Windows, the port's icon atlas of the family in use (pc/assets/prompts, gfx/prompts: Xbox, PS4, PS5, Switch;
@@ -17,9 +10,10 @@
 //   - round UX4: the pictures the lobby, Match found and the loading screen show: the ten riders' portraits
 //     (CHARPIC.BIG's `<rider>_small_flat`, PAL8 256 x 128, the shape the game's Multi Play load screen uses) and the
 //     course pictures (COURSPIC.BIG's `<location code>.ssh`, PAL8 256 x 256), read when first asked for.
-// All of it lives in one RGBA8 page (host/gfx/uipass.h's atlas, 1024 x 2048): the font from the top, the button page at
-// (0, 512), a pad family's icons at (512, 512); the portraits from row 1024 (four a row), the course pictures in eight
-// 256 x 256 slots from row 1408 (the least recently used one makes room).
+// All of it lives in one RGBA8 page (host/gfx/uipass.h's atlas, 1024 x 2048): its top 512 rows unused (round H8: the
+// font's distance field was there), the button page at (0, 512), a pad family's icons at (512, 512); the portraits
+// from row 1024 (four a row), the course pictures in eight 256 x 256 slots from row 1408 (the least recently used one
+// makes room).
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,8 +28,6 @@
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/overlay.h"
 
-typedef char tPcUiSpreadsAgree[kPcUiFontSpread == kGfxUiGlyphSpread ? 1 : -1];   // the field and the pass's ramp
-
 namespace {
 
 enum {
@@ -43,8 +35,6 @@ enum {
     kAtlasH = kGfxUiAtlasHeight,
     kPortraitY = 1024, kPortraitW = 256, kPortraitH = 128,  ///< the riders' portraits: four a row
     kCourseY = 1408, kCourseSize = 256, kCourseSlots = 8,   ///< the course pictures' slots: four a row, two rows
-    kFontPad = 3,               ///< source pixels of field around each glyph (kPcUiFontSpread / 2)
-    kFontTop = 512,             ///< the font's part of the page (rows 0 .. kFontTop - 1)
     kPageX = 0, kPageY = 512,   ///< the button page
     kFamilyX = 512, kFamilyY = 512, kFamilySize = 256,
     kMaxCode = 0x2200
@@ -53,187 +43,12 @@ enum {
 unsigned char* gPixels;         // the atlas page
 int gVersion;
 int gState;                     // 0 not tried, 1 ready, -1 failed
-PcUiGlyphInfo gGlyph[256];      // Latin-1
-int gHaveGlyph[256];
 int gFamilyLoaded = -1;         // the pad family whose icons were tried at (512, 512)
 int gFamilyOk;                  // 1: they are there
 
 unsigned int Le32(const unsigned char* p)
 {
     return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned int)p[3] << 24);
-}
-
-/** The whole disc file @p path (malloc'd; free it), its size in @p size. */
-unsigned char* ReadFile(const char* path, unsigned int* size)
-{
-    unsigned int n = 0;
-    if (PlatCdReadPath(path, 0, 0, 0, &n) < 0 || n == 0)
-        return 0;
-    unsigned char* buf = (unsigned char*)malloc(n);
-    if (buf && PlatCdReadPath(path, 0, buf, n, 0) != (long)n) {
-        free(buf);
-        buf = 0;
-    }
-    *size = n;
-    return buf;
-}
-
-/** A cell of the 8SSEDT: the offset to the nearest seed. */
-struct Cell {
-    int dx, dy;
-};
-
-inline int Dist2(const Cell& c)
-{
-    return c.dx * c.dx + c.dy * c.dy;
-}
-
-inline void Compare(Cell* g, int w, int h, int x, int y, int ox, int oy)
-{
-    int nx = x + ox, ny = y + oy;
-    if (nx < 0 || ny < 0 || nx >= w || ny >= h)
-        return;
-    Cell o = g[ny * w + nx];
-    o.dx += ox, o.dy += oy;
-    if (Dist2(o) < Dist2(g[y * w + x]))
-        g[y * w + x] = o;
-}
-
-/** The 8-neighbour sequential Euclidean distance transform: each cell's offset to the nearest seed (offset 0). */
-void Edt(Cell* g, int w, int h)
-{
-    for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
-            Compare(g, w, h, x, y, -1, 0), Compare(g, w, h, x, y, 0, -1);
-            Compare(g, w, h, x, y, -1, -1), Compare(g, w, h, x, y, 1, -1);
-        }
-        for (int x = w - 1; x >= 0; x--)
-            Compare(g, w, h, x, y, 1, 0);
-    }
-    for (int y = h - 1; y >= 0; y--) {
-        for (int x = w - 1; x >= 0; x--) {
-            Compare(g, w, h, x, y, 1, 0), Compare(g, w, h, x, y, 0, 1);
-            Compare(g, w, h, x, y, -1, 1), Compare(g, w, h, x, y, 1, 1);
-        }
-        for (int x = 0; x < w; x++)
-            Compare(g, w, h, x, y, -1, 0);
-    }
-}
-
-/**
- * Glyph (@p gx, @p gy, @p gw x @p gh on the sheet @p cover, @p sw x @p sh coverages 0 .. 1) as a distance field
- * into the atlas at (@p ax, @p ay): (gw + 2 pad) x (gh + 2 pad) source pixels at 2 texels each.
- */
-void GlyphField(const float* cover, int sw, int sh, int gx, int gy, int gw, int gh, int ax, int ay)
-{
-    const int w4 = 4 * (gw + 2 * kFontPad), h4 = 4 * (gh + 2 * kFontPad);
-    const Cell kFar = {4000, 4000}, kSeed = {0, 0};
-    Cell* in = new Cell[w4 * h4];
-    Cell* out = new Cell[w4 * h4];
-    unsigned char* inside = new unsigned char[w4 * h4];
-    float* cov = new float[w4 * h4];
-    for (int y = 0; y < h4; y++)
-        for (int x = 0; x < w4; x++) {
-            float sx = gx - kFontPad + (x + 0.5f) / 4.0f - 0.5f, sy = gy - kFontPad + (y + 0.5f) / 4.0f - 0.5f;
-            int x0 = (int)(sx + 1.0f) - 1, y0 = (int)(sy + 1.0f) - 1;
-            float fx = sx - x0, fy = sy - y0, v = 0.0f;
-            for (int k = 0; k < 4; k++) {
-                int px = x0 + (k & 1), py = y0 + (k >> 1);
-                // only the glyph's own box (its neighbours on the sheet are not part of it)
-                bool own = px >= gx && py >= gy && px < gx + gw && py < gy + gh && px < sw && py < sh;
-                float c = own ? cover[py * sw + px] : 0.0f;
-                v += c * ((k & 1) ? fx : 1.0f - fx) * ((k >> 1) ? fy : 1.0f - fy);
-            }
-            int i = y * w4 + x;
-            cov[i] = v;
-            inside[i] = v >= 0.5f;
-            in[i] = inside[i] ? kSeed : kFar;       // to the nearest inside sample
-            out[i] = inside[i] ? kFar : kSeed;      // to the nearest outside sample
-        }
-    Edt(in, w4, h4);
-    Edt(out, w4, h4);
-    for (int y = 0; y < h4 / 2; y++)
-        for (int x = 0; x < w4 / 2; x++) {
-            float d = 0.0f;                         // signed (positive outside), 4x texels
-            for (int k = 0; k < 4; k++) {
-                int i = (2 * y + (k >> 1)) * w4 + 2 * x + (k & 1);
-                float a = __builtin_sqrtf((float)Dist2(in[i])), b = __builtin_sqrtf((float)Dist2(out[i]));
-                float e = inside[i] ? 0.5f - b : a - 0.5f;  // to the half-coverage line, 4x texels
-                // round H7: within a source pixel of the edge the coverage itself (0.5 - v source pixels, the way the
-                // game's bilinear text fades) takes over from the transform's distance, which follows the sheet's
-                // pixel stairs: so a ramp one source pixel wide shows the game's own edge
-                float t = __builtin_fabsf(e) / 4.0f;
-                if (t < 1.0f && cov[i] > 0.0f && cov[i] < 1.0f)
-                    e = (4.0f * (0.5f - cov[i])) * (1.0f - t) + e * t;
-                d += e;
-            }
-            float src = d / 4.0f / 4.0f;            // the mean, in source pixels
-            float alpha = 0.5f - src / kPcUiFontSpread;
-            alpha = alpha < 0.0f ? 0.0f : alpha > 1.0f ? 1.0f : alpha;
-            unsigned char* p = gPixels + ((size_t)(ay + y) * kAtlas + ax + x) * 4;
-            p[0] = p[1] = p[2] = 255;
-            p[3] = (unsigned char)(alpha * 255.0f + 0.5f);
-        }
-    delete[] in;
-    delete[] out;
-    delete[] inside;
-    delete[] cov;
-}
-
-/** FEFONT.SFN into the atlas's top. @return 1 */
-int LoadFont()
-{
-    unsigned int size = 0;
-    unsigned char* d = ReadFile("DATA/FONTS/FEFONT.SFN", &size);
-    if (!d || size < 0x24 || memcmp(d, "FNTS", 4)) {
-        HostLog("ui", "FEFONT.SFN: %s", d ? "not a font" : "not found on the disc");
-        free(d);
-        return 0;
-    }
-    int count = (short)(d[0xA] | (d[0xB] << 8));
-    unsigned int table = Le32(d + 0x14), sheet = Le32(d + 0x1C);
-    int sw = sheet + 16 <= size ? d[sheet + 4] | (d[sheet + 5] << 8) : 0;
-    int sh = sheet + 16 <= size ? d[sheet + 6] | (d[sheet + 7] << 8) : 0;
-    if ((d[sheet] & 0x7F) != 1 || sw <= 0 || sh <= 0 || sheet + 16 + (unsigned)(sw * sh / 2) > size
-        || table + 12u * count > size) {
-        HostLog("ui", "FEFONT.SFN: an unexpected glyph sheet (type %d, %d x %d)", d[sheet], sw, sh);
-        free(d);
-        return 0;
-    }
-    float* cover = new float[sw * sh];
-    const unsigned char* px = d + sheet + 16;
-    for (int i = 0; i < sw * sh; i++)
-        cover[i] = ((i & 1) ? px[i >> 1] >> 4 : px[i >> 1] & 15) / 15.0f;     // low nibble first (PSMT4)
-    int x = 0, y = 0, rowH = 0, made = 0;
-    for (int g = 0; g < count; g++) {
-        const unsigned char* e = d + table + 12 * g;
-        int code = e[0] | (e[1] << 8), w = e[2], h = e[3], u = e[4] | (e[5] << 8), v = e[6] | (e[7] << 8);
-        int advance = (signed char)e[8], xo = (signed char)e[9], yo = (signed char)e[10];
-        if (code >= 256 || h > 64)
-            continue;                               // Latin-1 only (the disc's English)
-        int cw = 2 * (w + 2 * kFontPad), ch = 2 * (h + 2 * kFontPad);
-        if (x + cw > kAtlas)
-            x = 0, y += rowH + 1, rowH = 0;
-        if (y + ch > kFontTop)
-            break;
-        if (w > 0 && h > 0)
-            GlyphField(cover, sw, sh, u, v, w, h, x, y);
-        PcUiGlyphInfo& gi = gGlyph[code];
-        gi.x = (float)(xo - kFontPad), gi.y = (float)(yo - kFontPad);
-        gi.w = (float)(w + 2 * kFontPad), gi.h = (float)(h + 2 * kFontPad);
-        gi.advance = (float)advance;
-        gi.ink = w > 0 && h > 0 && code != ' ' && code != 0xA0;
-        gi.u0 = (float)x / kAtlas, gi.v0 = (float)y / kAtlasH;
-        gi.u1 = (float)(x + cw) / kAtlas, gi.v1 = (float)(y + ch) / kAtlasH;
-        gHaveGlyph[code] = w > 0 && h > 0 ? 1 : 2;  // 2: a space (advance only)
-        x += cw + 1, rowH = ch > rowH ? ch : rowH, made++;
-    }
-    if (gHaveGlyph[' '] && !gHaveGlyph[0xA0])
-        gGlyph[0xA0] = gGlyph[' '], gHaveGlyph[0xA0] = 2;
-    delete[] cover;
-    free(d);
-    HostLog("ui", "FEFONT.SFN: %d glyphs as a distance field (%d rows of the atlas)", made, y + rowH);
-    return made > 0;
 }
 
 /**
@@ -323,12 +138,12 @@ pthread_t gWarm;                // the warm-up thread (PcUiWarm)
 int gWarmState;                 // 0 none, 1 running (gWarm to join), 2 joined
 int gBuilt;                     // Build's result
 
-/** The atlas's font and button page from the disc (PcUiAssetsLoad's work, on the warm-up thread or the caller's). */
+/** The atlas's button page from the disc (PcUiAssetsLoad's work, on the warm-up thread or the caller's). */
 int Build()
 {
     unsigned long long t0 = HostMonotonicNs();
     gPixels = (unsigned char*)calloc((size_t)kAtlas * kAtlasH, 4);
-    if (!gPixels || !LoadFont())
+    if (!gPixels)
         return 0;
     LoadShape("DATA/UI/FE_1.SSH", "help", "helpbutton_ps2", kPageX, kPageY);
     HostLog("ui", "the atlas built in %.1f ms", (HostMonotonicNs() - t0) / 1e6);
@@ -374,13 +189,6 @@ int PcUiAssetsLoad(void)
     gState = 1;
     GfxUiSetAtlas(gPixels, ++gVersion);
     return 1;
-}
-
-const PcUiGlyphInfo* PcUiFontGlyph(unsigned int code)
-{
-    if (code >= 256 || !gHaveGlyph[code])
-        code = '?';
-    return gHaveGlyph[code] ? &gGlyph[code] : 0;
 }
 
 int PcUiPageGlyph(int action, float uv[4], float* w, float* h)

@@ -133,6 +133,8 @@ public:
     static cPCGraphicsMan* sSunMan;    ///< round F2: the renderer the sun hooks reach (0: the null one)
     /** Round F2: the frame being built (sGfxDrawList::mFrame). */
     int frameCount() const { return mList.mFrame; }
+    /** Round H8: the frame's list being built (pc/ui takes its text's draws back out: GfxUiTextTake, uipass.h). */
+    sGfxDrawList& frameList() { return mList; }
 
 protected:
     /** A sprite corner (GS SPRITE vertex): screen pixels, GS depth, UV. */

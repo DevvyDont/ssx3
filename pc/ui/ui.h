@@ -3,7 +3,7 @@
 // A screen of the online menus is a thin cFEState of the game (the FE keeps its backdrop, transitions and sounds);
 // its 2D is drawn here instead of with the game's widgets. Immediate style: every frame the screen calls
 // PcUiBegin, builds its groups from the client's model (PcHub) with the calls below, and PcUiEnd hands the list to
-// the host's pass (host/gfx/uipass.h: D3D11 in one draw call; the software back end into its dumps).
+// the host's pass (host/gfx/uipass.h: D3D11 one draw call a run of shapes; the software back end into its dumps).
 //   - **Canvas:** units of a 1080-high picture, as wide as the picture's shape (1440 at 4:3, 1920 at 16:9, 2520 at
 //     21:9). Groups anchor to the safe area's edges (64 units in; the setting ui_width caps its width), nothing
 //     stretches (memory native-ui-no-stretch).
@@ -20,8 +20,11 @@
 //     PlayStation pads, the port's atlases for Xbox / Switch (pc/assets/prompts), key caps for the keyboard; its
 //     entries are clickable.
 //   - **Assets:** the game's own, read from the user's disc when the first screen opens (pc/ui/uiassets.cpp): the
-//     menu font FEFONT.SFN (made a distance field, so it scales and outlines cleanly) and the button page; nothing is
-//     added to the game's heaps or texture slots.
+//     button page and the pictures; nothing is added to the game's heaps or texture slots.
+//   - **Text** (round H8, pc/ui/uitext.cpp): no font of pc/ui's own. Every string is the game's: the front end's
+//     menu font (FEFONT.SFN as the game loaded it) drawn by the game's cFont::text into the renderer, its draws moved
+//     into pc/ui's list in order and drawn by each back end's own 2D drawing (the front-end text's texture, sampler
+//     and blend); widths by cFont::textExtent.
 // No simulation effect: pc/ui reads the model and the input, and never touches race state.
 #ifndef PC_UI_UI_H
 #define PC_UI_UI_H
@@ -68,8 +71,8 @@ enum PcUiTextFlags {
     kPcUiAlignLeft = 0,
     kPcUiAlignCentre = 1,
     kPcUiAlignRight = 2,
-    kPcUiShadow = 4,            ///< a soft dark shadow under it (on the backdrop)
-    kPcUiBold = 8               ///< heavier strokes (the field grown by a little)
+    kPcUiShadow = 4,            ///< the front end's drop shadow (cUIText's offset; pc/ui's dark colour)
+    kPcUiBold = 8               ///< round H8: no game equivalent (the font has one weight): the regular weight
 };
 
 /** Colours, 0xAABBGGRR. */
@@ -153,7 +156,8 @@ void PcUiPanel(const PcUiRect& r, float alpha);
 void PcUiFocusBox(const PcUiRect& r, float t, float shine, bool disabled);
 /**
  * Text in the game's menu font at @p size units (a line's height; the capitals are about 0.7 of it), top-left at
- * (@p x, @p y) (or its centre / right per @p flags). @return its width
+ * (@p x, @p y) (or its centre / right per @p flags), drawn by the game's own text path (round H8: pc/ui/uitext.cpp).
+ * @return its width (cFont::textExtent's)
  */
 float PcUiText(float x, float y, float size, unsigned int colour, const char* text, int flags);
 /** The width of @p text at @p size. */
@@ -208,7 +212,7 @@ unsigned int PcUiAlpha(unsigned int c, float a);
 unsigned int PcUiMix(unsigned int a, unsigned int b, float t);
 
 // ---- assets (pc/ui/uiassets.cpp) ----
-/** Loads the game's font and button page from the disc and builds the atlas, once. @return 1 when ready */
+/** Loads the game's button page from the disc and builds the atlas, once. @return 1 when ready */
 int PcUiAssetsLoad(void);
 /**
  * Starts building the atlas (and the D3D11 pass's shaders) on a thread, once, so the first pc/ui screen does not
@@ -229,20 +233,6 @@ int PcUiPortrait(int character, float uv[4]);
  */
 int PcUiCoursePicture(int location, float uv[4]);
 
-/** One glyph of the menu font: its box from the pen (source pixels), advance, and atlas cell (0 .. 1). */
-struct PcUiGlyphInfo {
-    float x, y, w, h;           ///< the cell's box from the pen and the line's top, source pixels (padding included)
-    float advance;
-    float u0, v0, u1, v1;
-    int ink;                    ///< 0: a space (an advance only)
-};
-/** The glyph of character @p code, or 0. */
-const PcUiGlyphInfo* PcUiFontGlyph(unsigned int code);
-enum {
-    kPcUiFontLine = 28,         ///< the menu font's line, source pixels (the baseline at 23)
-    kPcUiFontSpread = 6         ///< the distance field's alpha 0 .. 1 spans this many source pixels (the pass's
-                                ///< kGfxUiGlyphSpread: uiassets.cpp checks they agree)
-};
 /** The atlas rect (0 .. 1) of the game's button page element for @p action, and its texel size. @return 0: none */
 int PcUiPageGlyph(int action, float uv[4], float* w, float* h);
 /**

@@ -10,8 +10,6 @@
 #include "../plat/eekernel.h"
 #include "../plat/hostlog.h"
 
-typedef char tGfxUiGlyphSpreadIs6[kGfxUiGlyphSpread == 6 ? 1 : -1];   // the pixel shader's "i.prm.x / 6.0"
-
 namespace {
 
 unsigned long long gCostNs, gCostMax;   ///< GfxUiPassCost's sums
@@ -34,6 +32,8 @@ int gNextCount;
 int gSubmitted;                         // a list came since the last tick's picture
 pthread_mutex_t gNextLock = PTHREAD_MUTEX_INITIALIZER;  // round H5B: gNext .. gSubmitted (main submits; the picture's
                                                         // drawer takes them: the render thread with render_thread = 1)
+sGfxUiText gNextText;                   // round H8: the text submitted this tick (the game's draws of it)
+sGfxUiText gText;                       // the text shown (its runs: the kGfxUiText quads of gList)
 int gShown;
 const unsigned char* gAtlas;
 int gAtlasVersion;
@@ -70,6 +70,37 @@ void Sample(float u, float v, float out[4])
     }
 }
 
+/** Grows @p *p (@p *max items of @p size bytes) to at least @p need. @return 0 when there is no memory */
+int Grow(void** p, int* max, int need, size_t size)
+{
+    if (need <= *max)
+        return 1;
+    int n = *max ? *max : 256;
+    while (n < need)
+        n *= 2;
+    void* q = realloc(*p, size * (size_t)n);
+    if (!q)
+        return 0;
+    *p = q;
+    *max = n;
+    return 1;
+}
+
+/** Copies text @p from into @p to (its arrays grown). @return 0 when there was no memory (@p to emptied) */
+int CopyText(sGfxUiText* to, const sGfxUiText* from)
+{
+    to->mNumDraws = to->mNumVertices = 0;
+    if (!from || from->mNumDraws <= 0)
+        return 1;
+    if (!Grow((void**)&to->mDraws, &to->mMaxDraws, from->mNumDraws, sizeof(sGfxDraw))
+        || !Grow((void**)&to->mVertices, &to->mMaxVertices, from->mNumVertices, sizeof(sGfxVertex)))
+        return 0;
+    memcpy(to->mDraws, from->mDraws, sizeof(sGfxDraw) * (size_t)from->mNumDraws);
+    memcpy(to->mVertices, from->mVertices, sizeof(sGfxVertex) * (size_t)from->mNumVertices);
+    to->mNumDraws = from->mNumDraws, to->mNumVertices = from->mNumVertices;
+    return 1;
+}
+
 } // namespace
 
 float GfxUiCanvasWidth()
@@ -78,7 +109,7 @@ float GfxUiCanvasWidth()
     return (float)kGfxUiCanvasHeight * (a < 4.0f / 3.0f ? 4.0f / 3.0f : a);
 }
 
-void GfxUiSubmit(const sGfxUiQuad* quads, int count)
+void GfxUiSubmit(const sGfxUiQuad* quads, int count, const sGfxUiText* text)
 {
     pthread_mutex_lock(&gNextLock);
     if (!gList) {
@@ -93,6 +124,8 @@ void GfxUiSubmit(const sGfxUiQuad* quads, int count)
     gNextCount = count < 0 ? 0 : count > kGfxUiMaxQuads ? kGfxUiMaxQuads : count;
     if (gNextCount)
         memcpy(gNext, quads, sizeof(sGfxUiQuad) * gNextCount);
+    if (!CopyText(&gNextText, text))            // no memory for the text: its runs are skipped (no draws)
+        gNextText.mNumDraws = 0;
     gSubmitted = 1;
     pthread_mutex_unlock(&gNextLock);
 }
@@ -125,11 +158,25 @@ void GfxUiFrame(const sGfxDrawList& list)
     if (gShown) {
         memcpy(gList, gNext, sizeof(sGfxUiQuad) * gNextCount);
         gCount = gNextCount;
+        if (!CopyText(&gText, &gNextText))
+            gText.mNumDraws = 0;
     } else {
         gCount = 0;
+        gText.mNumDraws = gText.mNumVertices = 0;
     }
     gSubmitted = 0;
     pthread_mutex_unlock(&gNextLock);
+    // round H8: the game's text in the frame is shown through the display copy (sGfxDrawList::mPresent: min(255,
+    // C * k >> 7)); pc/ui draws over the shown picture, so its text takes the multiplier here. The font's texels are
+    // grey 0x80 (cFont::downloadTexture), so MODULATE gives the vertex colour itself and this is the frame's result
+    for (int i = 0; i < gText.mNumVertices; i++) {
+        sGfxVertex& v = gText.mVertices[i];
+        unsigned char* c[3] = {&v.mR, &v.mG, &v.mB};
+        for (int k = 0; k < 3; k++) {
+            unsigned int x = ((unsigned int)*c[k] * list.mPresent[k]) >> 7;
+            *c[k] = (unsigned char)(x > 255 ? 255 : x);
+        }
+    }
 }
 
 unsigned int GfxUiPassCost(unsigned long long* totalNs, unsigned long long* maxNs)
@@ -153,45 +200,36 @@ void GfxUiShade(const sGfxUiQuad& q, float x, float y, float pixel, float out[4]
     int kind = q.shape & kGfxUiKindMask;
     float d, w = pixel + q.soft, edge = 0.0f;
     float tex[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    if (kind == kGfxUiGlyph || kind == kGfxUiImage) {
+    if (kind == kGfxUiImage) {
         float s = hx > 0.0f ? Clamp01((lx + hx) / (2.0f * hx)) : 0.0f;
         float t = hy > 0.0f ? Clamp01((ly + hy) / (2.0f * hy)) : 0.0f;
         Sample(q.u0 + (q.u1 - q.u0) * s, q.v0 + (q.v1 - q.v0) * t, tex);
         if (q.shape & kGfxUiGrey)
             tex[0] = tex[1] = tex[2] = 0.299f * tex[0] + 0.587f * tex[1] + 0.114f * tex[2];
     }
-    if (kind == kGfxUiGlyph) {
-        float g = (0.5f - tex[3]) * q.radius;               // the glyph's distance, canvas units
-        d = g - q.stroke;
-        w = fmaxf(pixel, q.radius / kGfxUiGlyphSpread) + q.soft;  // at least a source texel (the game's bilinear)
-        w = fminf(w, fmaxf(q.radius - 2.0f * q.stroke, 0.05f));    // the field's reach: no edge beyond it
-        edge = q.stroke > 0.0f ? Clamp01(0.5f + g / pixel) : 0.0f;
-        tex[0] = tex[1] = tex[2] = tex[3] = 1.0f;
+    float ax = fabsf(lx), ay = fabsf(ly);
+    if (kind == kGfxUiCircle) {
+        d = sqrtf(lx * lx + ly * ly) - (hx < hy ? hx : hy);
+    } else if (kind == kGfxUiHexagon) {
+        const float kx = -0.866025404f, ky = 0.5f, kz = 0.577350269f;
+        float r = hy < hx * 0.866025404f ? hy : hx * 0.866025404f;
+        float px = ay, py = ax;                         // points left and right
+        float k = 2.0f * fminf(kx * px + ky * py, 0.0f);
+        px -= k * kx, py -= k * ky;
+        float cxl = px < -kz * r ? -kz * r : px > kz * r ? kz * r : px;
+        px -= cxl, py -= r;
+        d = sqrtf(px * px + py * py) * (py < 0.0f ? -1.0f : 1.0f);
+    } else if (q.radius >= 0.0f) {
+        float r = q.radius < hx ? q.radius : hx;
+        r = r < hy ? r : hy;
+        float qx = ax - hx + r, qy = ay - hy + r;
+        float mx = qx > 0.0f ? qx : 0.0f, my = qy > 0.0f ? qy : 0.0f;
+        d = sqrtf(mx * mx + my * my) + fminf(fmaxf(qx, qy), 0.0f) - r;
     } else {
-        float ax = fabsf(lx), ay = fabsf(ly);
-        if (kind == kGfxUiCircle) {
-            d = sqrtf(lx * lx + ly * ly) - (hx < hy ? hx : hy);
-        } else if (kind == kGfxUiHexagon) {
-            const float kx = -0.866025404f, ky = 0.5f, kz = 0.577350269f;
-            float r = hy < hx * 0.866025404f ? hy : hx * 0.866025404f;
-            float px = ay, py = ax;                         // points left and right
-            float k = 2.0f * fminf(kx * px + ky * py, 0.0f);
-            px -= k * kx, py -= k * ky;
-            float cxl = px < -kz * r ? -kz * r : px > kz * r ? kz * r : px;
-            px -= cxl, py -= r;
-            d = sqrtf(px * px + py * py) * (py < 0.0f ? -1.0f : 1.0f);
-        } else if (q.radius >= 0.0f) {
-            float r = q.radius < hx ? q.radius : hx;
-            r = r < hy ? r : hy;
-            float qx = ax - hx + r, qy = ay - hy + r;
-            float mx = qx > 0.0f ? qx : 0.0f, my = qy > 0.0f ? qy : 0.0f;
-            d = sqrtf(mx * mx + my * my) + fminf(fmaxf(qx, qy), 0.0f) - r;
-        } else {
-            float c = -q.radius;
-            d = fmaxf(fmaxf(ax - hx, ay - hy), (fabsf(lx - ly) - (hx + hy - c)) * 0.707106781f);
-        }
-        edge = q.stroke > 0.0f ? Clamp01(0.5f + (d + q.stroke) / pixel) : 0.0f;
+        float c = -q.radius;
+        d = fmaxf(fmaxf(ax - hx, ay - hy), (fabsf(lx - ly) - (hx + hy - c)) * 0.707106781f);
     }
+    edge = q.stroke > 0.0f ? Clamp01(0.5f + (d + q.stroke) / pixel) : 0.0f;
     float cover = Clamp01(0.5f - d / w);
     float t = (q.shape & kGfxUiVertical) ? (hy > 0.0f ? Clamp01((ly + hy) / (2.0f * hy)) : 0.0f)
                                          : (hx > 0.0f ? Clamp01((lx + hx) / (2.0f * hx)) : 0.0f);
@@ -204,7 +242,7 @@ void GfxUiShade(const sGfxUiQuad& q, float x, float y, float pixel, float out[4]
     out[0] = c[0] * a, out[1] = c[1] * a, out[2] = c[2] * a, out[3] = a;
 }
 
-void GfxUiDrawRgba(unsigned char* rgba, int width, int height, int pitch)
+void GfxUiDrawRgba(unsigned char* rgba, int width, int height, int pitch, tGfxUiTextDraw text, void* backend)
 {
     if (!GfxUiShown() || !rgba)
         return;
@@ -212,7 +250,12 @@ void GfxUiDrawRgba(unsigned char* rgba, int width, int height, int pitch)
     float pixel = 1.0f / (sx < sy ? sx : sy);
     for (int i = 0; i < gCount; i++) {
         const sGfxUiQuad& q = gList[i];
-        float m = q.soft + 2.0f * pixel + ((q.shape & kGfxUiKindMask) == kGfxUiGlyph ? q.stroke : 0.0f);
+        if ((q.shape & kGfxUiKindMask) == kGfxUiText) {     // round H8: a run of the game's text, its own drawing
+            if (text && q.fill + q.fill2 <= (unsigned int)gText.mNumDraws)
+                text(backend, gText.mDraws + q.fill, (int)q.fill2, gText.mVertices, gText.mNumVertices, 0);
+            continue;
+        }
+        float m = q.soft + 2.0f * pixel;
         float slant = fabsf(q.skew) * 0.5f * (q.y1 - q.y0);
         int px0 = (int)floorf((q.x0 - m - slant) * sx), px1 = (int)ceilf((q.x1 + m + slant) * sx);
         int py0 = (int)floorf((q.y0 - m) * sy), py1 = (int)ceilf((q.y1 + m) * sy);
@@ -250,19 +293,18 @@ const char kShader[] =
     "Buffer<uint4> gQuads : register(t0);\n"
     "Texture2D<float4> gAtlas : register(t1);\n"
     "SamplerState gLinear : register(s0);\n"
-    "cbuffer cMap : register(b0) { float4 gXf; float4 gInv; };\n"   // scale x, y, offset x, y; 1/w, 1/h, pixel
+    "cbuffer cMap : register(b0) { float4 gXf; float4 gInv; };\n"   // scale x, y, offset x, y; 1/w, 1/h, pixel, base
     "struct V { float4 pos : SV_Position; float2 c : CANVAS; nointerpolation float4 box : BOX;\n"
     "  nointerpolation float4 uv : UV; nointerpolation uint4 col : COL; nointerpolation float4 prm : PRM; };\n"
     "V vs(uint id : SV_VertexID)\n"
     "{\n"
-    "    uint q = id / 6, k = id % 6;\n"
+    "    uint q = id / 6 + (uint)gInv.w, k = id % 6;\n"
     "    V o;\n"
     "    o.box = asfloat(gQuads.Load(q * 4));\n"
     "    o.uv = asfloat(gQuads.Load(q * 4 + 1));\n"
     "    o.col = gQuads.Load(q * 4 + 2);\n"
     "    o.prm = asfloat(gQuads.Load(q * 4 + 3));\n"
-    "    uint kind = o.col.w & 255;\n"
-    "    float m = o.prm.z + 2.0 * gInv.z + (kind == 3 ? o.prm.y : 0.0);\n"
+    "    float m = o.prm.z + 2.0 * gInv.z;\n"
     "    float cx = (k == 1 || k == 2 || k == 4) ? o.box.z + m : o.box.x - m;\n"
     "    float cy = (k == 2 || k == 4 || k == 5) ? o.box.w + m : o.box.y - m;\n"
     "    float mid = 0.5 * (o.box.y + o.box.w);\n"
@@ -282,20 +324,13 @@ const char kShader[] =
     "    uint kind = i.col.w & 255;\n"
     "    float w = pixel + i.prm.z, d, edge = 0.0;\n"
     "    float4 tex = 1.0;\n"
-    "    if (kind == 3 || kind == 4) {\n"
+    "    if (kind == 4) {\n"
     "        float2 st = saturate((l + h) / (2.0 * max(h, 1e-5)));\n"
     "        tex = gAtlas.SampleLevel(gLinear, lerp(i.uv.xy, i.uv.zw, st), 0);\n"
     "        if (i.col.w & 512)\n"
     "            tex.rgb = dot(tex.rgb, float3(0.299, 0.587, 0.114));\n"
     "    }\n"
-    "    if (kind == 3) {\n"
-    "        float g = (0.5 - tex.a) * i.prm.x;\n"
-    "        d = g - i.prm.y;\n"
-    "        w = max(pixel, i.prm.x / 6.0) + i.prm.z;\n"     // kGfxUiGlyphSpread: at least a source texel
-    "        w = min(w, max(i.prm.x - 2.0 * i.prm.y, 0.05));\n"
-    "        edge = i.prm.y > 0.0 ? saturate(0.5 + g / pixel) : 0.0;\n"
-    "        tex = 1.0;\n"
-    "    } else {\n"
+    "    {\n"
     "        float2 a = abs(l);\n"
     "        if (kind == 1) {\n"
     "            d = length(l) - min(h.x, h.y);\n"
@@ -510,9 +545,31 @@ int Create(ID3D11Device* device)
 
 } // namespace
 
+/** Binds the pass's pipeline state for drawing on @p target (@p width x @p height). */
+static void Bind(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, int width, int height)
+{
+    D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)width, (float)height, 0.0f, 1.0f};
+    static const FLOAT kNoFactor[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    ID3D11ShaderResourceView* views[2] = {0, gPass.atlasView};
+    context->OMSetRenderTargets(1, &target, 0);
+    context->OMSetBlendState(gPass.blend, kNoFactor, 0xFFFFFFFFu);
+    context->OMSetDepthStencilState(0, 0);
+    context->RSSetState(gPass.raster);
+    context->RSSetViewports(1, &vp);
+    context->IASetInputLayout(0);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->VSSetShader(gPass.vs, 0, 0);
+    context->PSSetShader(gPass.ps, 0, 0);
+    context->VSSetShaderResources(0, 1, &gPass.quadView);
+    context->PSSetShaderResources(0, 2, views);
+    context->PSSetSamplers(0, 1, &gPass.sampler);
+    context->VSSetConstantBuffers(0, 1, &gPass.map);
+    context->PSSetConstantBuffers(0, 1, &gPass.map);
+}
+
 /** GfxUiDrawD3D11's work (see it). */
 static void DrawPass(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11RenderTargetView* target, int width,
-                     int height, const int rect[4])
+                     int height, const int rect[4], tGfxUiTextDraw text, void* backend)
 {
     for (int i = 0; i < 4; i++)
         gPicture[i] = rect[i];
@@ -549,30 +606,30 @@ static void DrawPass(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11R
     float sx = rect[2] / cw, sy = rect[3] / (float)kGfxUiCanvasHeight;
     float map[8] = {sx, sy, (float)rect[0], (float)rect[1], 1.0f / width, 1.0f / height, 1.0f / (sx < sy ? sx : sy),
                     0.0f};
-    if (FAILED(context->Map(gPass.map, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
-        return;
-    memcpy(m.pData, map, sizeof map);
-    context->Unmap(gPass.map, 0);
     sSaved saved;
     saved.save(context);
-    D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)width, (float)height, 0.0f, 1.0f};
-    static const FLOAT kNoFactor[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    ID3D11ShaderResourceView* views[2] = {0, gPass.atlasView};
-    context->OMSetRenderTargets(1, &target, 0);
-    context->OMSetBlendState(gPass.blend, kNoFactor, 0xFFFFFFFFu);
-    context->OMSetDepthStencilState(0, 0);
-    context->RSSetState(gPass.raster);
-    context->RSSetViewports(1, &vp);
-    context->IASetInputLayout(0);
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->VSSetShader(gPass.vs, 0, 0);
-    context->PSSetShader(gPass.ps, 0, 0);
-    context->VSSetShaderResources(0, 1, &gPass.quadView);
-    context->PSSetShaderResources(0, 2, views);
-    context->PSSetSamplers(0, 1, &gPass.sampler);
-    context->VSSetConstantBuffers(0, 1, &gPass.map);
-    context->PSSetConstantBuffers(0, 1, &gPass.map);
-    context->Draw((UINT)gCount * 6, 0);
+    Bind(context, target, width, height);
+    // the shapes in one draw call between text runs; each run is the back end's own 2D drawing (round H8)
+    int start = 0;
+    for (int i = 0; i <= gCount; i++) {
+        int run = i < gCount && (gList[i].shape & kGfxUiKindMask) == kGfxUiText;
+        if (i < gCount && !run)
+            continue;
+        if (i > start) {                // the run's first quad in the constants (SV_VertexID starts at 0 a draw)
+            map[7] = (float)start;
+            if (FAILED(context->Map(gPass.map, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
+                break;
+            memcpy(m.pData, map, sizeof map);
+            context->Unmap(gPass.map, 0);
+            context->Draw((UINT)(i - start) * 6, 0);
+        }
+        start = i + 1;
+        if (run && text && gList[i].fill + gList[i].fill2 <= (unsigned int)gText.mNumDraws) {
+            text(backend, gText.mDraws + gList[i].fill, (int)gList[i].fill2, gText.mVertices, gText.mNumVertices,
+                 rect);
+            Bind(context, target, width, height);
+        }
+    }
     saved.restore(context);
 }
 
@@ -582,10 +639,10 @@ void GfxUiPrecompile()
 }
 
 void GfxUiDrawD3D11(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11RenderTargetView* target, int width,
-                    int height, const int rect[4])
+                    int height, const int rect[4], tGfxUiTextDraw text, void* backend)
 {
     unsigned long long t0 = HostMonotonicNs();
-    DrawPass(device, context, target, width, height, rect);
+    DrawPass(device, context, target, width, height, rect, text, backend);
     if (GfxUiShown())
         Cost(t0);
 }

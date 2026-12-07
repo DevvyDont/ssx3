@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "ui.h"
+#include "uiint.h"
 #include "../../host/gfx/prompts.h"
 #include "../../host/gfx/uipass.h"
 #include "../../host/plat/eekernel.h"
@@ -183,6 +184,20 @@ void SetBox(sGfxUiQuad* q, const PcUiRect& r)
     q->x0 = r.x, q->y0 = r.y, q->x1 = r.x + r.w, q->y1 = r.y + r.h;
 }
 
+} // namespace
+
+sGfxUiQuad* PcUiQuadNew(int shape)
+{
+    return Quad(shape);
+}
+
+sGfxUiQuad* PcUiQuadLast(void)
+{
+    return gQuads && gNumQuads > 0 ? &gQuads[gNumQuads - 1] : 0;
+}
+
+namespace {
+
 /** The pad value (plat/input.h's 24) of @p action: Cross, Triangle, Square, Circle, L1, R1. */
 int PadValue(int action)
 {
@@ -234,7 +249,7 @@ void CostReport(const char* why)
     unsigned int passes = GfxUiPassCost(&passNs, &passMax);
     if (gBuildCount)
         HostLog("ui", "cost (%s): %u frames, build %.1f us mean (max %.1f), %d quads max; pass %.1f us mean (max %.1f) "
-                "over %u presents, 1 draw call", why, gBuildCount, gBuildNs / 1e3 / gBuildCount, gBuildMax / 1e3,
+                "over %u presents", why, gBuildCount, gBuildNs / 1e3 / gBuildCount, gBuildMax / 1e3,
                 gQuadMax, passes ? passNs / 1e3 / passes : 0.0, passMax / 1e3, passes);
     gBuildNs = gBuildMax = 0, gBuildCount = 0, gQuadMax = 0;
 }
@@ -273,6 +288,7 @@ void PcUiBegin(void)
     const int last = gCur ^ 1;
     gNumItems[gCur] = gNumHits[gCur] = 0;
     gNumQuads = 0;
+    PcUiTextBegin();
     gOpacity = 1.0f;
     gDepth = 0;
     gActions = 0;
@@ -477,7 +493,7 @@ void PcUiEnd(void)
             gQuads[i].fill2 = PcUiAlpha(gQuads[i].fill2, gOpacity);
             gQuads[i].line = PcUiAlpha(gQuads[i].line, gOpacity);
         }
-    GfxUiSubmit(gQuads, gNumQuads);
+    GfxUiSubmit(gQuads, gNumQuads, PcUiTextEnd(gOpacity));
     unsigned long long ns = HostMonotonicNs() - gBuildT0;
     gBuildNs += ns;
     gBuildMax = ns > gBuildMax ? ns : gBuildMax;
@@ -701,104 +717,6 @@ void PcUiFocusBox(const PcUiRect& r, float t, float shine, bool disabled)
             }
         }
     }
-}
-
-float PcUiTextWidth(float size, const char* text)
-{
-    float s = size / kPcUiFontLine, w = 0.0f;
-    for (const unsigned char* c = (const unsigned char*)text; c && *c; c++) {
-        const PcUiGlyphInfo* g = PcUiFontGlyph(*c);
-        w += g ? g->advance * s : 0.0f;
-    }
-    return w;
-}
-
-namespace {
-
-/** One run of glyphs at (@p x, @p y). */
-void Glyphs(float x, float y, float size, unsigned int colour, const char* text, float stroke, float soft)
-{
-    float s = size / kPcUiFontLine;
-    for (const unsigned char* c = (const unsigned char*)text; *c; c++) {
-        const PcUiGlyphInfo* g = PcUiFontGlyph(*c);
-        if (!g)
-            continue;
-        if (g->ink) {
-            sGfxUiQuad* q = Quad(kGfxUiGlyph);
-            if (!q)
-                return;
-            q->x0 = x + g->x * s, q->y0 = y + g->y * s, q->x1 = q->x0 + g->w * s, q->y1 = q->y0 + g->h * s;
-            q->u0 = g->u0, q->v0 = g->v0, q->u1 = g->u1, q->v1 = g->v1;
-            q->fill = q->fill2 = q->line = colour;
-            q->radius = kPcUiFontSpread * s, q->stroke = stroke, q->soft = soft;
-        }
-        x += g->advance * s;
-    }
-}
-
-} // namespace
-
-float PcUiText(float x, float y, float size, unsigned int colour, const char* text, int flags)
-{
-    if (!text || !*text)
-        return 0.0f;
-    float w = PcUiTextWidth(size, text);
-    int align = flags & 3;
-    if (align == kPcUiAlignCentre)
-        x -= 0.5f * w;
-    else if (align == kPcUiAlignRight)
-        x -= w;
-    float s = size / kPcUiFontLine;                 // canvas units a source pixel; the field reaches 3 of them
-    float bold = (flags & kPcUiBold) ? 0.55f * s : 0.0f;
-    if (flags & kPcUiShadow)
-        Glyphs(x, y + 1.6f * s, size, PcUiAlpha(0x8C1E0E00u, (colour >> 24) / 255.0f), text, bold + 0.5f * s,
-               1.2f * s);
-    Glyphs(x, y, size, colour, text, bold, 0.0f);
-    return w;
-}
-
-namespace {
-
-/** PcUiTextWrap's lines: drawn when @p draw. @return the height */
-float Wrap(float x, float y, float width, float size, unsigned int colour, const char* text, int flags, bool draw)
-{
-    char line[256];
-    float lh = size * 1.15f, top = y;
-    const char* p = text;
-    while (p && *p) {
-        int n = 0, cut = 0;
-        while (p[n] && p[n] != '\n' && n < (int)sizeof line - 1) {
-            memcpy(line, p, n + 1);
-            line[n + 1] = 0;
-            if (PcUiTextWidth(size, line) > width && cut > 0)
-                break;
-            if (p[n] == ' ')
-                cut = n;
-            n++;
-        }
-        int take = p[n] && p[n] != '\n' && cut > 0 ? cut : n;
-        memcpy(line, p, take);
-        line[take] = 0;
-        if (draw)
-            PcUiText(x, y, size, colour, line, flags);
-        y += lh;
-        p += take;
-        while (*p == ' ' || *p == '\n')
-            p++;
-    }
-    return y - top;
-}
-
-} // namespace
-
-float PcUiTextWrap(float x, float y, float width, float size, unsigned int colour, const char* text, int flags)
-{
-    return Wrap(x, y, width, size, colour, text, flags, true);
-}
-
-float PcUiTextHeight(float width, float size, const char* text)
-{
-    return Wrap(0.0f, 0.0f, width, size, 0, text, 0, false);
 }
 
 namespace {

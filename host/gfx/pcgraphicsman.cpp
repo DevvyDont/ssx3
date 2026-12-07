@@ -8,6 +8,7 @@
 #include "texdecode.h"
 #include "texpack.h"
 #include "prompts.h"
+#include "uipass.h"
 #include "../plat/hostlog.h"
 #include "../plat/perf.h"
 
@@ -774,6 +775,63 @@ void cPCGraphicsMan::DrawRotatedSprite(const t4Vector& pos, const t2Vector& half
         v[3] = quad[1], v[4] = quad[3], v[5] = quad[2];
         tagProj(screenWorld(), mList.mNumDraws - 1);
     }
+}
+
+// ---- pc/ui's text (round H8, uipass.h) ---------------------------------------------------------------------------
+
+int GfxUiTextMark(int mark[2])
+{
+    cPCGraphicsMan* gm = cPCGraphicsMan::sSunMan;   // the live PC renderer (0: the null one)
+    if (!gm)
+        return 0;
+    mark[0] = gm->frameList().mNumDraws;
+    mark[1] = gm->frameList().mNumVertices;
+    return 1;
+}
+
+int GfxUiTextTake(const int mark[2], sGfxUiText* into)
+{
+    cPCGraphicsMan* gm = cPCGraphicsMan::sSunMan;
+    if (!gm)
+        return 0;
+    sGfxDrawList& l = gm->frameList();
+    int draws = l.mNumDraws - mark[0], verts = l.mNumVertices - mark[1];
+    if (draws <= 0 || verts < 0 || mark[0] < 0 || mark[1] < 0)
+        return 0;
+    // the frame's own arrays only grow; the draws since the mark are this text's (the views and projections they
+    // interned stay: shared, and unused by orthographic 2D)
+    int nd = into->mNumDraws + draws, nv = into->mNumVertices + verts;
+    if (nd > into->mMaxDraws) {
+        int n = into->mMaxDraws ? into->mMaxDraws : 256;
+        while (n < nd)
+            n *= 2;
+        sGfxDraw* d = new sGfxDraw[n];
+        if (into->mNumDraws)
+            memcpy(d, into->mDraws, sizeof(sGfxDraw) * (size_t)into->mNumDraws);
+        delete[] into->mDraws;
+        into->mDraws = d, into->mMaxDraws = n;
+    }
+    if (nv > into->mMaxVertices) {
+        int n = into->mMaxVertices ? into->mMaxVertices : 1024;
+        while (n < nv)
+            n *= 2;
+        sGfxVertex* v = new sGfxVertex[n];
+        if (into->mNumVertices)
+            memcpy(v, into->mVertices, sizeof(sGfxVertex) * (size_t)into->mNumVertices);
+        delete[] into->mVertices;
+        into->mVertices = v, into->mMaxVertices = n;
+    }
+    for (int i = 0; i < draws; i++) {
+        sGfxDraw d = l.mDraws[mark[0] + i];
+        d.mFirstVertex = into->mNumVertices + (d.mFirstVertex - mark[1]);
+        into->mDraws[into->mNumDraws + i] = d;
+    }
+    if (verts > 0)
+        memcpy(into->mVertices + into->mNumVertices, l.mVertices + mark[1], sizeof(sGfxVertex) * (size_t)verts);
+    into->mNumDraws = nd, into->mNumVertices = nv;
+    l.mNumDraws = mark[0];
+    l.mNumVertices = mark[1];
+    return draws;
 }
 
 /** cFont's glyph lookup (Find9028 in render/particle.cpp): linear range, binary search above, the missing glyph. */
