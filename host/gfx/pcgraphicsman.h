@@ -126,6 +126,13 @@ public:
     virtual int GetOutCode(const t4Vector& point);
     static void PatchHook(void* ctx, const tPatchRecord* patch, const unsigned char* edgeLods,
                           const int* textureIds, int clip, int list);
+    /** Round F2 (GfxSunPlace): the sun of halo @p key placed at @p world this frame, through the current 3D view. */
+    void sunPlace(const void* key, const float world[4]);
+    /** Round F2: the world mark of the sun @p key placed this frame (sunPlace), or 0. */
+    const sGfxWorldMark* sunMark(const void* key) const;
+    static cPCGraphicsMan* sSunMan;    ///< round F2: the renderer the sun hooks reach (0: the null one)
+    /** Round F2: the frame being built (sGfxDrawList::mFrame). */
+    int frameCount() const { return mList.mFrame; }
 
 protected:
     /** A sprite corner (GS SPRITE vertex): screen pixels, GS depth, UV. */

@@ -26,6 +26,7 @@
 #include "world/world.h"
 #include "fe/ferider.h"
 #include "worldpainter/worldpainterquery.h"
+#include "pc_hook.h"
 
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cPS2VisualEffectsMan_cPS2VisualEffectsMan);
@@ -2908,8 +2909,10 @@ void cSunHalo::Render(tViewInfo* viewInfo, int viewId)
     SetDrawBits(gfx->m_pCurrentDrawState, 2, 8, 0x1F, 5);
     gfx->m_pCurrentDrawState->m_textureState.m_texid[0] = gfx->getEffectTexMap(tex + 51);
     t4VectorRef pos(mScreenPosition.x, mScreenPosition.y, 0.0f, 1.0f);
+    PC_HOOK(sun_flare, this, 1);        // PC: the flare's sprites move with the sun between ticks (pc/framerate.cpp)
     gfx->DrawSprite(pos, t2VectorRef(size, size), t2VectorRef(0.0f, 0.0f), t2VectorRef(1.0f, 1.0f), col);
     cSunHalo_RenderLens_4A08(this, viewInfo);
+    PC_HOOK(sun_flare, this, 0);
     gfx->m_pCurrentDrawState--;
     gfx->PopView();
     gfx->PopViewport();
@@ -3089,6 +3092,7 @@ extern "C" void cSunHalo_Process(cSunHalo* self, sCam_4DB8* cam, int flag)
     self->mbOnScreen = 1;
     self->mbRequestZSample = 1;
     self->mScreenPosition = ps2GraphicsMan->GetScreenCoord(sun);
+    PC_HOOK(sun_place, self, &sun);     // PC: the sun's point, its flare between ticks (pc/framerate.cpp)
     self->mZRect.X = self->mScreenPosition.x - 8.0f;
     self->mZRect.Y = self->mScreenPosition.y - 8.0f;
     self->mZRect.W = 16.0f;

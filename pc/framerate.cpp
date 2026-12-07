@@ -11,8 +11,21 @@
 // does the master switch `classic = 1` (classic.h); round O2: it changes live. The hook game_lock30fps runs after
 // the PS2's decision and clears it when off. render() only draws: the race is the same tick for tick with the lock
 // on and off (FRAMERATE.md §7).
+//
+// Round F2: the sun's lens flare between ticks (FRAMERATE.md section 12). cSunHalo::Render draws the sun and its lens
+// elements as 2D sprites at the sun's screen point of the tick; with `fps` not native the hooks sun_place and
+// sun_flare hand the pacer the sun's world point and the sprites' places on the flare's line, and each picture
+// moves them with the sun as its camera sees it (host/gfx: GfxSunPlace, GfxSunFlareBegin). Presentation only.
+#include <string.h>
+
 #define HOST 1
 #include "pc_hook.h"
+
+#define SKIP_ASM 1
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#include "visualfx/lensfx.h"
+#pragma clang diagnostic pop
 
 #include "classic.h"
 
@@ -20,7 +33,9 @@
 #include "../host/plat/input.h"
 #include "../host/plat/settings.h"
 
-#include <string.h>
+void GfxSunPlace(const void* key, const float world[4]);                   // host/gfx/gfxdraw.h
+void GfxSunFlareBegin(const void* key, const float* factors, int count);
+void GfxSunFlareEnd();
 
 namespace {
 
@@ -64,4 +79,38 @@ extern "C" void PcHook_game_lock30fps(int* lock, unsigned int views)
     }
     if (!Classic())
         *lock = 0;
+}
+
+/**
+ * cSunHalo_Process placed the sun at @p world this frame (on screen): kept for its flare (GfxSunPlace; with `fps`
+ * native nothing).
+ *
+ * @param sun  the view's sun
+ * @param world  the sun's world point (the camera plus its direction at the far clip less 500)
+ */
+extern "C" void PcHook_sun_place(struct cSunHalo* sun, const struct t4Vector* world)
+{
+    GfxSunPlace(sun, &world->x);
+}
+
+/**
+ * cSunHalo::Render: @p begin 1 before the sun's sprite, 0 after its lens elements. The flare's draws are tagged in
+ * that order: the sun (factor 1), then each element at its place on the line from the screen centre through the sun
+ * (cSunHalo_RenderLens: centre + (sun - centre) x mPosition).
+ *
+ * @param sun  the view's sun
+ * @param begin  1: its sprites follow; 0: they are done
+ */
+extern "C" void PcHook_sun_flare(struct cSunHalo* sun, int begin)
+{
+    if (!begin) {
+        GfxSunFlareEnd();
+        return;
+    }
+    float factors[17];
+    int n = sun->mNumLens < 0 ? 0 : (sun->mNumLens > 16 ? 16 : sun->mNumLens);
+    factors[0] = 1.0f;
+    for (int i = 0; i < n; i++)
+        factors[1 + i] = sun->mSunLens[i].mPosition;
+    GfxSunFlareBegin(sun, factors, 1 + n);
 }

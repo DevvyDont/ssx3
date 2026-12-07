@@ -266,7 +266,9 @@ enum eGfxFxKind {
     kGfxFxRibbonHead = 4,       ///< a board trail's newest batch: its last strip pair moves from the older tick's
     kGfxFxSilhouette = 5,       ///< a rider's shadow silhouette (its target's clip space): lerped vertex by vertex
     kGfxFxStrip = 6,            ///< round J1: a RenderTriStrip strip in world space (GfxStripEval): its rows paired
-    kGfxFxWorldMark = 7         ///< round N8: a 2D mark placed from a world point (sGfxWorldMark): moved with it
+    kGfxFxWorldMark = 7,        ///< round N8: a 2D mark placed from a world point (sGfxWorldMark): moved with it
+    kGfxFxSnow = 8,             ///< round F2: a snow box (GfxSnowEval): its flakes at the picture's camera turn
+    kGfxFxFlare = 9             ///< round F2: a sprite of the sun's lens flare (sGfxFlare): moved with the sun
 };
 
 /**
@@ -279,6 +281,17 @@ struct sGfxWorldMark {
     float mAnchor[3];           ///< the world point (the rider's drawn head)
     float mLayoutW, mLayoutH;   ///< the 2D view's layout the draws were made in (640 x 480: clip x / w = x * 2 / W - 1)
     float mToLayout[4][4];      ///< world -> that layout, row vectors: (x w, y w, -, w), as the mark was placed
+};
+
+/**
+ * Round F2: the state of a kGfxFxFlare: one sprite of the sun's flare (cSunHalo::Render: the sun, then its lens
+ * elements on the line from the screen centre through the sun, element i at centre + (sun - centre) x mPosition). A
+ * picture between two ticks moves it by the sun's own shift (mMark, the GS pixel layout 640 x 448) times mFactor (1
+ * for the sun, the element's mPosition).
+ */
+struct sGfxFlare {
+    sGfxWorldMark mMark;        ///< the sun's world point and the 3D view's world -> GS pixels, as the tick placed it
+    float mFactor;
 };
 
 /**
@@ -488,6 +501,25 @@ void GfxUiFadeEnd();
 void GfxWorldMarkBegin(const void* key, const float anchor[3], const float toLayout[4][4]);
 void GfxWorldMarkEnd();
 
+/**
+ * Round F2 (particles.cpp; hook sun_place, cSunHalo_Process): the sun of halo @p key was placed at world point
+ * @p world this frame, through the current 3D view (GetScreenCoord). Kept for its flare (GfxSunFlareBegin).
+ */
+void GfxSunPlace(const void* key, const float world[4]);
+/**
+ * Round F2 (hook sun_flare, cSunHalo::Render): with GfxPaceKeep, the draws from GfxSunFlareBegin to GfxSunFlareEnd
+ * are sun @p key's flare: draw j (from 0; j < @p count, the rest untagged) a kGfxFxFlare of factor @p factors[j] and
+ * key @p key + j, which the pacer moves with the sun in the pictures between ticks (not with SSX3_PACE_FLARES=0).
+ * Needs this frame's GfxSunPlace of @p key. Presentation only.
+ */
+void GfxSunFlareBegin(const void* key, const float* factors, int count);
+void GfxSunFlareEnd();
+/**
+ * Round F2 (gfxdraw.cpp): the draws added from here are flare @p key's (GfxSunFlareBegin's tagging: draw j gets
+ * @p factors[j] and @p mark); @p key 0 ends it.
+ */
+void GfxFlareTag(const void* key, const sGfxWorldMark* mark, const float* factors, int count);
+
 enum {
     kGfxMaxWireVertices = 128   ///< GfxRecordWireframe's most vertices for one record
 };
@@ -597,6 +629,22 @@ float GfxStripPairCost(const sGfxFx& a, const unsigned char* dataA, const sGfxFx
  */
 int GfxStripEval(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, const unsigned char* dataB,
                  float alpha, const float screenWorld[4][4], sGfxVertex* out);
+
+/**
+ * Round F2 (particles.cpp): snow box fx @p b (kGfxFxSnow) at @p alpha after its older tick's partner @p a, into
+ * @p state (sizeof b's state): the camera's turn (the box -> view matrix) and the cell lerped, the flakes' offset
+ * moved by its step (the camera's travel and the wind, modulo the box), the rest @p b's. @p ticks: the vblanks
+ * between the two. @return 0 when they are not one box's (another box, a cut, SSX3_PACE_SNOW=0, alpha 1)
+ */
+int GfxSnowAt(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, const unsigned char* dataB, float alpha,
+              int ticks, unsigned char* state);
+/** Round F2: the flakes of snow box state @p state (GfxSnowAt's, or a tick's) into @p out. @return the vertices */
+int GfxSnowDraw(const unsigned char* state, int maxVertices, sGfxVertex* out);
+/**
+ * Round F2, SSX3_PACE_TRACE: flake @p flake of snow box state @p state: its centre (GS pixels, @p x, @p y) and the
+ * vector from the eye to it in world units (@p rel). @return 0 when it is behind the eye or culled
+ */
+int GfxSnowFlake(const unsigned char* state, int flake, float* x, float* y, float rel[3]);
 
 /** The wireframes GfxBoxesEnabled selects: model boxes, patch lines. */
 enum { kGfxBoxesModels = 1, kGfxBoxesPatches = 2 };

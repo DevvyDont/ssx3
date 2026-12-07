@@ -253,6 +253,7 @@ cPCGraphicsMan::cPCGraphicsMan()
     mNumFrameViews = 0;
     mNumFrameScissors = 0;
     mBackend = GfxPaceWrap(CreateBackend(&mBackendName), TickSema);  // round F1: the settings' fps (framepace.h)
+    sSunMan = this;                     // round F2: the sun hooks (GfxSunPlace, particles.cpp)
     const char* trace = GfxGetEnv("SSX3_GFX_TRACE");
     mTraceFrame = -1;
     if (trace) {
@@ -307,6 +308,8 @@ cPCGraphicsMan::cPCGraphicsMan()
 
 cPCGraphicsMan::~cPCGraphicsMan()
 {
+    if (sSunMan == this)
+        sSunMan = 0;
     GfxSetPatchHook(0, 0);
     GfxSetPatchDrawHook(0, 0);
     GfxSetZSampleHook(0, 0);

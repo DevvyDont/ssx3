@@ -41,6 +41,7 @@
 // main_menu_select (pc/hub/hubpages.cpp); char_setup_event, char_select_event,
 // char_select_stats, char_select_render (pc/hub/hubriders.cpp); game_load_2d, game_load_pictures (pc/hub/hubload.cpp);
 // quirk_preevent_title, quirk_bx_find_one_of, quirk_bx_find (pc/quirks.cpp).
+// sun_place, sun_flare (pc/framerate.cpp, round F2).
 // Hooks shared by several features dispatch here: tick_input and tick_end.
 #include "net/format.h"
 #include "net/freeride.h"

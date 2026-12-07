@@ -548,9 +548,110 @@ static float WrapCell(float* v, const float* mn, const float* mx)
     return t;
 }
 
+/**
+ * Round F2: what one box's flakes are drawn from (a kGfxFxSnow's state): tSnowBoxData in host terms and the viewport's
+ * projection. The box -> view matrix carries the camera's turn (the view's rotation; the box sits at the eye), the
+ * offset its travel and the wind (modulo the box), the cell its direction.
+ */
+struct sSnowState {
+    t4Matrix mBox;                  ///< box -> view (tSnowBoxData::mSnowBoxToWorldMatrix)
+    t4Matrix mViewProj;             ///< view -> clip (mViewport.mProj.mViewProj)
+    t4Matrix mScreen;               ///< view -> pixels x w, GS depth x w (mViewport.mScreen)
+    float mOffset[3];               ///< mParticleOffset (box units)
+    float mMin[3], mMax[3];         ///< the cell
+    float mColour[4];               ///< R, G, B, A x 128
+    float mFlakeSize, mBoxScale;
+    int mSeed[3];
+    int mNumFlakes;
+    int mFluffs;                    ///< 0: program 0x0 (flakes), 1: 0x408 (fluffs)
+};
+
+/** The sink of @p s: box -> clip and box -> screen (the PS2's box matrix times mViewProj / the screen matrix). */
+void SnowSink(const sSnowState& s, sSnowSink* sink)
+{
+    for (int i = 0; i < 4; i++) {
+        const t4Vector& r = s.mBox.row[i];
+        const t4Matrix& vp = s.mViewProj;
+        const t4Matrix& sc = s.mScreen;
+        for (int c = 0; c < 4; c++) {
+            (&sink->mClip.row[i].x)[c] = r.x * (&vp.row[0].x)[c] + r.y * (&vp.row[1].x)[c] +
+                                         r.z * (&vp.row[2].x)[c] + r.w * (&vp.row[3].x)[c];
+            (&sink->mScreen.row[i].x)[c] = r.x * (&sc.row[0].x)[c] + r.y * (&sc.row[1].x)[c] +
+                                           r.z * (&sc.row[2].x)[c] + r.w * (&sc.row[3].x)[c];
+        }
+    }
+    sink->mHalfX = s.mFlakeSize * s.mScreen.row[0].x;
+    sink->mHalfY = s.mFlakeSize * s.mScreen.row[1].y;
+}
+
+/** Flake @p i's place in the cell (box units) after @p r's streams stepped; @return WrapCell's z - max.z. */
+float SnowFlakeAt(const sSnowState& s, float* r, float* p)
+{
+    for (int k = 0; k < 3; k++)
+        NextStream(&r[k]);
+    for (int k = 0; k < 3; k++)
+        p[k] = r[k] + s.mOffset[k];
+    return WrapCell(p, s.mMin, s.mMax);
+}
+
+/** Chain 5's loop for one box (both programs) into @p sink. @return the flakes drawn */
+int SnowLoop(const sSnowState& s, sSnowSink& sink)
+{
+    unsigned char rgb[3] = {(unsigned char)(int)s.mColour[0], (unsigned char)(int)s.mColour[1],
+                            (unsigned char)(int)s.mColour[2]};
+    float alpha = s.mColour[3];
+    float r[3] = {SeedStream(s.mSeed[0]), SeedStream(s.mSeed[1]), SeedStream(s.mSeed[2])};
+    float invScale = 1.0f / s.mBoxScale;
+    int drawn = 0;
+    for (int i = 0; i < s.mNumFlakes; i++) {
+        float p[3];
+        float t = SnowFlakeAt(s, r, p);
+        const t4Matrix& m = sink.mClip;
+        float cz = m.row[0].z * p[0] + m.row[1].z * p[1] + m.row[2].z * p[2] + m.row[3].z;
+        int a = (int)alpha;
+        if (!s.mFluffs) {
+            float cx = m.row[0].x * p[0] + m.row[1].x * p[1] + m.row[2].x * p[2] + m.row[3].x;
+            float cy = m.row[0].y * p[0] + m.row[1].y * p[1] + m.row[2].y * p[2] + m.row[3].y;
+            float cw = m.row[0].w * p[0] + m.row[1].w * p[1] + m.row[2].w * p[2] + m.row[3].w;
+            float aw = cw < 0.0f ? -cw : cw;
+            if (cx > aw || cx < -aw || cy > aw || cy < -aw || cz > aw || cz < -aw)
+                continue;
+        } else {
+            float d = cz * invScale, f;
+            if (!(t - d < 0.0f))
+                f = d * 3.33f;
+            else if (0.8f - d < 0.0f)
+                f = 1.0f - (d - 0.8f) * 3.33f;
+            else
+                f = 1.0f;
+            f = f < 1.0f ? f : 1.0f;
+            f = f > 0.0f ? f : 0.0f;
+            a = (int)(alpha * f);
+        }
+        int before = sink.mUsed;
+        sink.emit(p, rgb, a);
+        drawn += sink.mUsed != before;
+    }
+    return drawn;
+}
+
+/** SSX3_PACE_SNOW=0 (round F2): the snow boxes as the newer tick's (read once). */
+int SnowPaced()
+{
+    static int sOn = -1;
+    if (sOn < 0) {
+        const char* e = GfxGetEnv("SSX3_PACE_SNOW");
+        sOn = !e || *e != '0';
+    }
+    return sOn;
+}
+
 }  // namespace
 
-/** Chain 5 (both programs) for one box; @p fluffs 0: 0x0 (flakes), 1: 0x408 (fluffs). */
+/**
+ * Chain 5 (both programs) for one box; @p fluffs 0: 0x0 (flakes), 1: 0x408 (fluffs). Round F2: with GfxPaceKeep the
+ * draw keeps its state (kGfxFxSnow, keyed by the box's seeds), from which the pacer draws it at each picture's camera.
+ */
 void cPCGraphicsMan::snowBox(const tSnowBoxData& box, int fluffs)
 {
     double t0 = GfxNowMs();
@@ -563,62 +664,29 @@ void cPCGraphicsMan::snowBox(const tSnowBoxData& box, int fluffs)
     int n = box.mNumFlakes;
     if (n > 0 && GfxEffectsEnabled()) {
         int maxVerts = (n < 100000 ? n : 100000) * 6;
+        sSnowState st;
+        memset(&st, 0, sizeof st);
+        st.mBox = box.mSnowBoxToWorldMatrix;
+        st.mViewProj = mViewport.mProj.mViewProj;
+        st.mScreen = mViewport.mScreen;
+        memcpy(st.mOffset, &box.mParticleOffset.x, sizeof st.mOffset);
+        st.mMin[0] = box.mMinX, st.mMin[1] = box.mMinY, st.mMin[2] = box.mMinZ;
+        st.mMax[0] = box.mMaxX, st.mMax[1] = box.mMaxY, st.mMax[2] = box.mMaxZ;
+        memcpy(st.mColour, &box.mColour.A, sizeof st.mColour);  // cSnowBox::render's quadword: R, G, B, A x 128
+        st.mFlakeSize = box.mFlakeSize, st.mBoxScale = box.mBoxScale;
+        st.mSeed[0] = box.mRandSeed, st.mSeed[1] = box.mRandSeed2, st.mSeed[2] = box.mRandSeed3;
+        st.mNumFlakes = n;
+        st.mFluffs = fluffs;
         sSnowSink sink;
-        const t4Matrix& b = box.mSnowBoxToWorldMatrix;
-        for (int i = 0; i < 4; i++) {
-            const t4Vector& r = b.row[i];
-            const t4Matrix& vp = mViewport.mProj.mViewProj;
-            const t4Matrix& sc = mViewport.mScreen;
-            for (int c = 0; c < 4; c++) {
-                (&sink.mClip.row[i].x)[c] = r.x * (&vp.row[0].x)[c] + r.y * (&vp.row[1].x)[c] +
-                                            r.z * (&vp.row[2].x)[c] + r.w * (&vp.row[3].x)[c];
-                (&sink.mScreen.row[i].x)[c] = r.x * (&sc.row[0].x)[c] + r.y * (&sc.row[1].x)[c] +
-                                              r.z * (&sc.row[2].x)[c] + r.w * (&sc.row[3].x)[c];
-            }
-        }
-        sink.mHalfX = box.mFlakeSize * mViewport.mScreen.row[0].x;
-        sink.mHalfY = box.mFlakeSize * mViewport.mScreen.row[1].y;
+        SnowSink(st, &sink);
         sink.mOut = addDraw(maxVerts, !mViewport.mOrthographic);
         sink.mUsed = 0, sink.mMax = sink.mOut ? maxVerts : 0;
-        const float* col = &box.mColour.A;          // the quadword cSnowBox::render stores: R, G, B, A x 128
-        unsigned char rgb[3] = {(unsigned char)(int)col[0], (unsigned char)(int)col[1], (unsigned char)(int)col[2]};
-        float alpha = col[3];
-        float mn[3] = {box.mMinX, box.mMinY, box.mMinZ}, mx[3] = {box.mMaxX, box.mMaxY, box.mMaxZ};
-        const float* off = &box.mParticleOffset.x;
-        float r[3] = {SeedStream(box.mRandSeed), SeedStream(box.mRandSeed2), SeedStream(box.mRandSeed3)};
-        float invScale = 1.0f / box.mBoxScale;
-        int drawn = 0;
-        for (int i = 0; i < n; i++) {
-            for (int k = 0; k < 3; k++)
-                NextStream(&r[k]);
-            float p[3] = {r[0] + off[0], r[1] + off[1], r[2] + off[2]};
-            float t = WrapCell(p, mn, mx);
-            const t4Matrix& m = sink.mClip;
-            float cz = m.row[0].z * p[0] + m.row[1].z * p[1] + m.row[2].z * p[2] + m.row[3].z;
-            int a = (int)alpha;
-            if (!fluffs) {
-                float cx = m.row[0].x * p[0] + m.row[1].x * p[1] + m.row[2].x * p[2] + m.row[3].x;
-                float cy = m.row[0].y * p[0] + m.row[1].y * p[1] + m.row[2].y * p[2] + m.row[3].y;
-                float cw = m.row[0].w * p[0] + m.row[1].w * p[1] + m.row[2].w * p[2] + m.row[3].w;
-                float aw = cw < 0.0f ? -cw : cw;
-                if (cx > aw || cx < -aw || cy > aw || cy < -aw || cz > aw || cz < -aw)
-                    continue;
-            } else {
-                float d = cz * invScale, f;
-                if (!(t - d < 0.0f))
-                    f = d * 3.33f;
-                else if (0.8f - d < 0.0f)
-                    f = 1.0f - (d - 0.8f) * 3.33f;
-                else
-                    f = 1.0f;
-                f = f < 1.0f ? f : 1.0f;
-                f = f > 0.0f ? f : 0.0f;
-                a = (int)(alpha * f);
-            }
-            int before = sink.mUsed;
-            sink.emit(p, rgb, a);
-            drawn += sink.mUsed != before;
+        if (sink.mOut && GfxPaceKeep()) {
+            unsigned int key = (unsigned int)st.mSeed[0] ^ ((unsigned int)st.mSeed[1] << 1)
+                               ^ ((unsigned int)st.mSeed[2] << 2) ^ (unsigned int)fluffs;
+            GfxDrawListAddFx(&mList, kGfxFxSnow, (const void*)(unsigned long)key, &st, (int)sizeof st, maxVerts);
         }
+        int drawn = SnowLoop(st, sink);
         finishParticles(sink.mOut ? maxVerts : 0, sink.mUsed);
         mStats.mEmitters[3]++;
         mStats.mParticles += n;
@@ -643,6 +711,168 @@ void cPCGraphicsMan::RenderSnowBoxFluffs(const tSnowBoxData& box)
 {
     GFX_SLOT("RenderSnowBoxFluffs", "%p", (const void*)&box);
     snowBox(box, 1);
+}
+
+// ---- round F2: the snow boxes and the sun's flare between ticks (notes/port/FRAMERATE.md section 12) --------------
+
+int GfxSnowAt(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, const unsigned char* dataB, float alpha,
+              int ticks, unsigned char* state)
+{
+    if (!SnowPaced() || a.mSize != (int)sizeof(sSnowState) || b.mSize != (int)sizeof(sSnowState) || !(alpha < 1.0f))
+        return 0;
+    sSnowState sa, s;
+    memcpy(&sa, dataA, sizeof sa);
+    memcpy(&s, dataB, sizeof s);
+    if (memcmp(sa.mSeed, s.mSeed, sizeof s.mSeed) || sa.mFluffs != s.mFluffs || sa.mBoxScale != s.mBoxScale
+        || !(s.mBoxScale > 0.0f))
+        return 0;
+    // a cut: the view turned more than the pacer's views may (R_A R_B^T's trace = 1 + 2 cos, R = the box's rows /
+    // the box scale), or the camera moved more than 600 units a tick (the offset's step, box units, modulo 1)
+    float trace = 0.0f;
+    for (int i = 0; i < 3; i++)
+        trace += sa.mBox.row[i].x * s.mBox.row[i].x + sa.mBox.row[i].y * s.mBox.row[i].y
+                 + sa.mBox.row[i].z * s.mBox.row[i].z;
+    if (!(trace >= (1.0f + 2.0f * 0.9f) * s.mBoxScale * s.mBoxScale))
+        return 0;
+    const float k = 1.0f - alpha, maxD = 600.0f * (float)ticks / s.mBoxScale;
+    float d[3];
+    for (int e = 0; e < 3; e++) {
+        d[e] = s.mOffset[e] - sa.mOffset[e];
+        d[e] -= __builtin_roundf(d[e]);
+        if (!(d[e] <= maxD && d[e] >= -maxD))
+            return 0;
+    }
+    for (int j = 0; j < 16; j++)
+        (&s.mBox.row[0].x)[j] = (&sa.mBox.row[0].x)[j] * k + (&s.mBox.row[0].x)[j] * alpha;
+    for (int e = 0; e < 3; e++) {
+        s.mMin[e] = sa.mMin[e] * k + s.mMin[e] * alpha;
+        s.mMax[e] = sa.mMax[e] * k + s.mMax[e] * alpha;
+        // the offset where the PS2 keeps it for one wrap a flake (cSnowBox::render: min - 2 .. min)
+        float o = s.mOffset[e] - d[e] * k;
+        o = o < s.mMin[e] - 2.0f ? o + 1.0f : (o > s.mMin[e] ? o - 1.0f : o);
+        s.mOffset[e] = o;
+    }
+    memcpy(state, &s, sizeof s);
+    return 1;
+}
+
+int GfxSnowDraw(const unsigned char* state, int maxVertices, sGfxVertex* out)
+{
+    sSnowState s;
+    memcpy(&s, state, sizeof s);
+    sSnowSink sink;
+    SnowSink(s, &sink);
+    sink.mOut = out;
+    sink.mUsed = 0, sink.mMax = maxVertices;
+    SnowLoop(s, sink);
+    return sink.mUsed;
+}
+
+int GfxSnowFlake(const unsigned char* state, int flake, float* x, float* y, float rel[3])
+{
+    sSnowState s;
+    memcpy(&s, state, sizeof s);
+    if (flake < 0 || flake >= s.mNumFlakes)
+        return 0;
+    float r[3] = {SeedStream(s.mSeed[0]), SeedStream(s.mSeed[1]), SeedStream(s.mSeed[2])}, p[3];
+    for (int i = 0; i <= flake; i++)
+        SnowFlakeAt(s, r, p);
+    for (int e = 0; e < 3; e++)         // the box's axes are the world's, scaled (cSnowBox::mBoxMatrix)
+        rel[e] = p[e] * s.mBoxScale;
+    sSnowSink sink;
+    SnowSink(s, &sink);
+    const t4Matrix& m = sink.mScreen;
+    float sx = m.row[0].x * p[0] + m.row[1].x * p[1] + m.row[2].x * p[2] + m.row[3].x;
+    float sy = m.row[0].y * p[0] + m.row[1].y * p[1] + m.row[2].y * p[2] + m.row[3].y;
+    float sw = m.row[0].w * p[0] + m.row[1].w * p[1] + m.row[2].w * p[2] + m.row[3].w;
+    if (!(sw > 0.0f))
+        return 0;
+    *x = sx / sw, *y = sy / sw;
+    return 1;
+}
+
+namespace {
+
+/** A sun placed this frame (GfxSunPlace): its halo, the frame, its mark. */
+struct sSunPlaced {
+    const void* mKey;
+    int mFrame;
+    sGfxWorldMark mMark;
+};
+sSunPlaced sSuns[4];                ///< one per view's sun (cLensFxMan::mSunHalo[0][2]), a few spare
+
+}  // namespace
+
+cPCGraphicsMan* cPCGraphicsMan::sSunMan;
+
+/**
+ * The sun of @p key at world point @p world, as GetScreenCoord placed it: the mark's matrix is mNetMatrix then
+ * GetScreenCoord's screen scale and offset into GS pixels (x w, y w, -, w), as the sprites are laid out.
+ */
+void cPCGraphicsMan::sunPlace(const void* key, const float world[4])
+{
+    updateMatrices();
+    const sProjection& pr = mViewport.mProj;
+    sSunPlaced* slot = 0;
+    for (int i = 0; i < 4 && !slot; i++)
+        if (sSuns[i].mKey == key || !sSuns[i].mKey)
+            slot = &sSuns[i];
+    if (!slot)
+        slot = &sSuns[0];
+    slot->mKey = key;
+    slot->mFrame = mList.mFrame;
+    sGfxWorldMark& m = slot->mMark;
+    memcpy(m.mAnchor, world, sizeof m.mAnchor);
+    m.mLayoutW = (float)kGfxScreenWidth;
+    m.mLayoutH = (float)kGfxScreenHeight;
+    const float ox = pr.mScreenOffset.x - (2048.0f - (float)((unsigned int)kScreenWidth >> 1));
+    const float oy = pr.mScreenOffset.y - (2048.0f - (float)((unsigned int)kScreenHeight >> 1));
+    for (int i = 0; i < 4; i++) {
+        const t4Vector& r = mNetMatrix.row[i];
+        m.mToLayout[i][0] = pr.mScreenScale.x * r.x + ox * r.w;
+        m.mToLayout[i][1] = pr.mScreenScale.y * r.y + oy * r.w;
+        m.mToLayout[i][2] = r.z;
+        m.mToLayout[i][3] = r.w;
+    }
+}
+
+/** The mark of the sun @p key placed this frame, or 0. */
+const sGfxWorldMark* cPCGraphicsMan::sunMark(const void* key) const
+{
+    for (int i = 0; i < 4; i++)
+        if (sSuns[i].mKey == key && sSuns[i].mFrame == mList.mFrame)
+            return &sSuns[i].mMark;
+    return 0;
+}
+
+void GfxSunPlace(const void* key, const float world[4])
+{
+    static int sLog = -1;               // SSX3_FX_LOG: the first 20 suns placed
+    if (sLog < 0)
+        sLog = GfxGetEnv("SSX3_FX_LOG") ? 20 : 0;
+    if (sLog > 0 && sLog--)
+        HostLog("gfx", "sun %p placed at %.0f %.0f %.0f (frame %d)", key, world[0], world[1], world[2],
+                cPCGraphicsMan::sSunMan ? cPCGraphicsMan::sSunMan->frameCount() : -1);
+    if (cPCGraphicsMan::sSunMan && GfxPaceKeep())
+        cPCGraphicsMan::sSunMan->sunPlace(key, world);
+}
+
+void GfxSunFlareBegin(const void* key, const float* factors, int count)
+{
+    cPCGraphicsMan* gm = cPCGraphicsMan::sSunMan;
+    static int sLog = -1;               // SSX3_FX_LOG: the first 20 flares drawn
+    if (sLog < 0)
+        sLog = GfxGetEnv("SSX3_FX_LOG") ? 20 : 0;
+    if (sLog > 0 && sLog--)
+        HostLog("gfx", "sun %p flare: %d sprites, mark %s (frame %d)", key, count,
+                gm && gm->sunMark(key) ? "found" : "missing", gm ? gm->frameCount() : -1);
+    if (gm && GfxPaceKeep())
+        GfxFlareTag(key, gm->sunMark(key), factors, count);
+}
+
+void GfxSunFlareEnd()
+{
+    GfxFlareTag(0, 0, 0, 0);
 }
 
 // ---- fog-volume sprites (round S9) ----------------------------------------------------------------------------------

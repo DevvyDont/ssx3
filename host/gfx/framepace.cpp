@@ -388,19 +388,38 @@ int MarkProject(const float m[4][4], const float p[3], float* x, float* y)
 }
 
 /**
- * Round N8: whether world mark @p a of the older tick is @p b's own a tick earlier: both states whole, the point moved
- * at most @p maxStep and the camera neither jumped nor turned more than the views may (a cut: the mark stays put).
+ * Round N8: whether world mark @p a of the older tick is @p b's own a tick earlier: the point moved at most
+ * @p maxStep and the camera neither jumped nor turned more than the views may (a cut: the mark stays put).
  */
+int MarkPairsAt(const sGfxWorldMark& a, const sGfxWorldMark& b, float maxStep)
+{
+    float ea[3], fwa[3], eb[3], fwb[3];
+    return Dist3(a.mAnchor, b.mAnchor) <= maxStep && ViewEye(a.mToLayout, ea, fwa) && ViewEye(b.mToLayout, eb, fwb)
+           && Dist3(ea, eb) <= maxStep && fwa[0] * fwb[0] + fwa[1] * fwb[1] + fwa[2] * fwb[2] >= kMinCosTurn;
+}
+
+/** MarkPairsAt for two kGfxFxWorldMark entries (their states whole). */
 int MarkPairs(const sGfxFx& fa, const unsigned char* dataA, const sGfxFx& fb, const unsigned char* dataB,
               float maxStep)
 {
     if (fa.mSize != (int)sizeof(sGfxWorldMark) || fb.mSize != (int)sizeof(sGfxWorldMark))
         return 0;
-    const sGfxWorldMark& a = *(const sGfxWorldMark*)(dataA + fa.mData);
-    const sGfxWorldMark& b = *(const sGfxWorldMark*)(dataB + fb.mData);
-    float ea[3], fwa[3], eb[3], fwb[3];
-    return Dist3(a.mAnchor, b.mAnchor) <= maxStep && ViewEye(a.mToLayout, ea, fwa) && ViewEye(b.mToLayout, eb, fwb)
-           && Dist3(ea, eb) <= maxStep && fwa[0] * fwb[0] + fwa[1] * fwb[1] + fwa[2] * fwb[2] >= kMinCosTurn;
+    return MarkPairsAt(*(const sGfxWorldMark*)(dataA + fa.mData), *(const sGfxWorldMark*)(dataB + fb.mData),
+                       maxStep);
+}
+
+/**
+ * Round F2: whether flare sprite @p fa of the older tick is @p fb's a tick earlier: the same factor, and their suns'
+ * marks pair (MarkPairsAt: the sun's point follows the eye, so a cut snaps it).
+ */
+int FlarePairs(const sGfxFx& fa, const unsigned char* dataA, const sGfxFx& fb, const unsigned char* dataB,
+               float maxStep)
+{
+    if (fa.mSize != (int)sizeof(sGfxFlare) || fb.mSize != (int)sizeof(sGfxFlare))
+        return 0;
+    const sGfxFlare& a = *(const sGfxFlare*)(dataA + fa.mData);
+    const sGfxFlare& b = *(const sGfxFlare*)(dataB + fb.mData);
+    return a.mFactor == b.mFactor && MarkPairsAt(a.mMark, b.mMark, maxStep);
 }
 
 /**
@@ -422,6 +441,59 @@ int MarkShift(const sGfxWorldMark& a, const sGfxWorldMark& b, float alpha, float
     *dx = (x - xb) * 2.0f / b.mLayoutW;
     *dy = (yb - y) * 2.0f / b.mLayoutH;     // the layout's y runs down, clip y up
     return 1;
+}
+
+/** Round F2: @p a to @p b at @p alpha (k = 1 - alpha), rounded: a GS unit between the ticks'. */
+int LerpGs(int a, int b, float k, float alpha)
+{
+    return (int)lrintf((float)a * k + (float)b * alpha);
+}
+
+/**
+ * Round F2: full-screen pass @p p of the newer tick at @p alpha after its older tick's @p a (the same kind and view):
+ * the settings the world painter blends tick by tick (fog colour and table, tint, glow strengths) between the two;
+ * the glow's buffer size stays @p p's.
+ */
+void LerpPass(const sGfxPass& a, sGfxPass* p, float alpha)
+{
+    const float k = 1.0f - alpha;
+    for (int c = 0; c < 3; c++) {
+        p->mFogColour[c] = LerpGs(a.mFogColour[c], p->mFogColour[c], k, alpha);
+        p->mTintColour[c] = LerpGs(a.mTintColour[c], p->mTintColour[c], k, alpha);
+        p->mTintFill[c] = LerpGs(a.mTintFill[c], p->mTintFill[c], k, alpha);
+    }
+    for (int i = 0; i < 256; i++)
+        p->mFogAlpha[i] = (unsigned char)LerpGs(a.mFogAlpha[i], p->mFogAlpha[i], k, alpha);
+    p->mGlowSrcScale = LerpGs(a.mGlowSrcScale, p->mGlowSrcScale, k, alpha);
+    p->mGlowMinGrey = LerpGs(a.mGlowMinGrey, p->mGlowMinGrey, k, alpha);
+    p->mGlowMod = LerpGs(a.mGlowMod, p->mGlowMod, k, alpha);
+    p->mGlowCopy = LerpGs(a.mGlowCopy, p->mGlowCopy, k, alpha);
+    p->mGlowDstScale = LerpGs(a.mGlowDstScale, p->mGlowDstScale, k, alpha);
+    for (int i = 0; i < 4; i++)
+        p->mGlowAlpha[i] = LerpGs(a.mGlowAlpha[i], p->mGlowAlpha[i], k, alpha);
+    p->mGlowJitter = a.mGlowJitter * k + p->mGlowJitter * alpha;
+}
+
+/** SSX3_PACE_FLARES=0 (round F2): the sun's flare as the newer tick's (read once). */
+int FlaresPaced()
+{
+    static int sOn = -1;
+    if (sOn < 0) {
+        const char* e = getenv("SSX3_PACE_FLARES");
+        sOn = !e || *e != '0';
+    }
+    return sOn;
+}
+
+/** SSX3_PACE_PASSES=0 (round F2): the full-screen passes and the display copy as the newer tick's (read once). */
+int PassesPaced()
+{
+    static int sOn = -1;
+    if (sOn < 0) {
+        const char* e = getenv("SSX3_PACE_PASSES");
+        sOn = !e || *e != '0';
+    }
+    return sOn;
 }
 
 /** The key a record is matched by between two ticks (its owner, what it draws, its pass). */
@@ -534,8 +606,10 @@ private:
     void restoreNewer();
     void match();
     void matchImmediate(const sGfxDrawList& a, sGfxDrawList& b, float maxStep);
+    void matchPasses(const sGfxDrawList& a, const sGfxDrawList& b);
     void moveImmediate(sGfxDrawList& b, float alpha);
     void traceFx(const sGfxDrawList& b, float alpha);
+    void traceSnowFlare(const sGfxDrawList& b, float alpha);
     void draw(float alpha);
     void log(const sGfxDrawList& list, int pictures);
     unsigned long long intervalNs() const;
@@ -606,7 +680,12 @@ private:
     int mPicVertices;               ///< the newer tick's vertex count while a picture draws from mPic
     sDrawSave* mSaves;
     int mNumSaves, mMaxSaves;
-    int mLogProjs, mLogFx;
+    unsigned char* mSnow;           ///< round F2: a snow box's state at the picture (GfxSnowAt)
+    int mMaxSnow;
+    int* mPassPair;                 ///< round F2: per full-screen pass of the newer tick, the older tick's, or -1
+    sGfxPass* mPassSave;            ///< ... and the newer tick's own while a picture draws them lerped
+    int mMaxPassPair, mMaxPassSave, mNumPassPairs;
+    int mLogProjs, mLogFx, mLogPasses;
     int* mHash;                     ///< the older tick's records by RecordHash (open addressing, -1 empty)
     int mHashSize;
     unsigned char* mUsed;           ///< the older tick's records already matched
@@ -642,7 +721,9 @@ cGfxPaceBackend::cGfxPaceBackend(cGfxBackend* real)
     mInvA = 0, mInvAOk = 0, mMaxInvA = mMaxInvAOk = mNumFxPair = 0;
     mPic = 0, mMaxPic = mPicNeed = mPicVertices = 0;
     mSaves = 0, mNumSaves = mMaxSaves = 0;
-    mLogProjs = mLogFx = 0;
+    mSnow = 0, mMaxSnow = 0;
+    mPassPair = 0, mPassSave = 0, mMaxPassPair = mMaxPassSave = mNumPassPairs = 0;
+    mLogProjs = mLogFx = mLogPasses = 0;
     memset(mTicks, 0, sizeof mTicks);
     pthread_mutex_init(&mMutex, 0);
     pthread_mutex_init(&mHand, 0);
@@ -696,6 +777,9 @@ cGfxPaceBackend::~cGfxPaceBackend()
     free(mInvAOk);
     free(mPic);
     free(mSaves);
+    free(mSnow);
+    free(mPassPair);
+    free(mPassSave);
     if (mTrace)
         fclose(mTrace);
     delete mReal;
@@ -727,7 +811,7 @@ void cGfxPaceBackend::match()
     const sGfxDrawList& a = mTicks[mOlder].mList;
     sGfxDrawList& b = mTicks[mNewer].mList;
     mNumRecords = mNumViews = mNumOut = 0;
-    mNumProjLerps = mPicNeed = 0;
+    mNumProjLerps = mPicNeed = mNumPassPairs = 0;
     if (mHave < 2 || mTicksBetween > kMaxTicksBetween)
         return;
     const float maxStep = kMaxStep * (float)mTicksBetween;
@@ -736,6 +820,7 @@ void cGfxPaceBackend::match()
         sImmediate = !getenv("SSX3_PACE_FX") || atoi(getenv("SSX3_PACE_FX")) != 0;
     if (sImmediate)
         matchImmediate(a, b, maxStep);
+    matchPasses(a, b);
     if (a.mNumViews == b.mNumViews && Reserve((void**)&mViews, &mMaxViews, b.mNumViews, sizeof(sViewLerp))) {
         for (int v = 0; v < b.mNumViews; v++) {
             float ea[3], fa[3], eb[3], fb[3];
@@ -850,6 +935,34 @@ int ToWorld(const sGfxVertex& v, const double inv[4][4], float out[3])
 }
 
 /**
+ * Round F2: pairs each full-screen pass of the newer tick with the older tick's of the same kind and view rectangle,
+ * in order (mPassPair; mNumPassPairs: how many, the display copy's change counting as one).
+ */
+void cGfxPaceBackend::matchPasses(const sGfxDrawList& a, const sGfxDrawList& b)
+{
+    mNumPassPairs = 0;
+    if (!PassesPaced() || !Reserve((void**)&mPassPair, &mMaxPassPair, b.mNumPasses, sizeof(int)))
+        return;
+    for (int i = 0; i < b.mNumPasses; i++) {
+        const sGfxPass& p = b.mPasses[i];
+        int nth = 0;
+        for (int j = 0; j < i; j++)
+            nth += b.mPasses[j].mKind == p.mKind && !memcmp(b.mPasses[j].mRect, p.mRect, sizeof p.mRect);
+        mPassPair[i] = -1;
+        for (int j = 0; j < a.mNumPasses && mPassPair[i] < 0; j++)
+            if (a.mPasses[j].mKind == p.mKind && !memcmp(a.mPasses[j].mRect, p.mRect, sizeof p.mRect) && nth-- == 0)
+                mPassPair[i] = j;
+        if (mPassPair[i] >= 0 && p.mKind != kGfxPassZSamples
+            && memcmp(&a.mPasses[mPassPair[i]], &p, sizeof p))
+            mNumPassPairs++;
+        else
+            mPassPair[i] = -1;          // the same both ticks (or nothing to lerp): drawn as it is
+    }
+    mNumPassPairs += memcmp(a.mPresent, b.mPresent, sizeof b.mPresent) != 0;
+    mLogPasses += mNumPassPairs;
+}
+
+/**
  * Round FX1: the immediate draws' part of match. Each projection of the newer tick that moved is paired with the
  * nearest one of the older tick (a cut snaps, as for the views); each fx with the older tick's of the same kind and
  * key, in order. The newer tick's vertices are copied once into mPic, which the pictures change.
@@ -933,6 +1046,15 @@ void cGfxPaceBackend::matchImmediate(const sGfxDrawList& a, sGfxDrawList& b, flo
                     extra += most;
                     pairs++;
                 }
+                continue;
+            }
+            if (f.mKind == kGfxFxFlare) {       // round F2: the older tick's sprite of the same place in the flare
+                int found = -1;
+                for (int j = 0; j < a.mNumFx && found < 0; j++)
+                    if (a.mFx[j].mKind == kGfxFxFlare && a.mFx[j].mKey == f.mKey)
+                        found = j;
+                mFxPair[i] = found >= 0 && FlarePairs(a.mFx[found], a.mFxData, f, b.mFxData, maxStep) ? found : -1;
+                pairs += mFxPair[i] >= 0;
                 continue;
             }
             if (f.mKind == kGfxFxWorldMark) {   // round N8: the older tick's mark of the same key (its first draw)
@@ -1028,6 +1150,35 @@ void cGfxPaceBackend::moveImmediate(sGfxDrawList& b, float alpha)
                 vb[v].mX = va[v].mX * k + vs[v].mX * alpha;
                 vb[v].mY = va[v].mY * k + vs[v].mY * alpha;
             }
+            continue;
+        }
+        if (dr.mFx >= 0 && dr.mFx < mNumFxPair && mFxPair[dr.mFx] >= 0 && b.mFx[dr.mFx].mKind == kGfxFxFlare
+            && FlaresPaced()) {
+            // round F2: a sprite of the sun's flare: moved with the sun's screen point times its place on the line
+            const sGfxFlare& fa = *(const sGfxFlare*)(a.mFxData + a.mFx[mFxPair[dr.mFx]].mData);
+            const sGfxFlare& fb = *(const sGfxFlare*)(b.mFxData + b.mFx[dr.mFx].mData);
+            float dx, dy;
+            if (MarkShift(fa.mMark, fb.mMark, alpha, &dx, &dy))
+                for (int v = dr.mFirstVertex; v < dr.mFirstVertex + dr.mNumVertices; v++) {
+                    mPic[v] = b.mVertices[v];
+                    mPic[v].mX += dx * fb.mFactor * b.mVertices[v].mW;
+                    mPic[v].mY += dy * fb.mFactor * b.mVertices[v].mW;
+                }
+            continue;
+        }
+        if (dr.mFx >= 0 && dr.mFx < mNumFxPair && mFxPair[dr.mFx] >= 0 && b.mFx[dr.mFx].mKind == kGfxFxSnow) {
+            // round F2: a snow box drawn again at the picture's camera turn, travel and cell (GfxSnowAt)
+            const sGfxFx& fa = a.mFx[mFxPair[dr.mFx]];
+            const sGfxFx& fb = b.mFx[dr.mFx];
+            if (tail + fb.mMaxVertices > mMaxPic || !Reserve((void**)&mSnow, &mMaxSnow, fb.mSize, 1)
+                || !GfxSnowAt(fa, a.mFxData + fa.mData, fb, b.mFxData + fb.mData, alpha, mTicksBetween, mSnow)
+                || !Reserve((void**)&mSaves, &mMaxSaves, mNumSaves + 1, sizeof(sDrawSave)))
+                continue;               // B's own flakes
+            sDrawSave& sv = mSaves[mNumSaves++];
+            sv.mDraw = d, sv.mFirst = dr.mFirstVertex, sv.mNum = dr.mNumVertices;
+            dr.mFirstVertex = tail;
+            dr.mNumVertices = GfxSnowDraw(mSnow, fb.mMaxVertices, mPic + tail);
+            tail += dr.mNumVertices;
             continue;
         }
         if (dr.mFx >= 0 && dr.mFx < mNumFxPair && mFxPair[dr.mFx] >= 0 && b.mFx[dr.mFx].mKind == kGfxFxWorldMark) {
@@ -1155,6 +1306,7 @@ void cGfxPaceBackend::traceFx(const sGfxDrawList& b, float alpha)
         fprintf(mTrace, " m%x %.2f %.2f", (unsigned int)(unsigned long)b.mFx[dr.mFx].mKey & 0xFFFFF,
                 (v.mX / v.mW + 1.0) * 320.0, (1.0 - v.mY / v.mW) * 224.0);
     }
+    traceSnowFlare(b, alpha);
     for (int d = 0; d < b.mNumDraws && (parts < 3 || heads < 1); d++) {
         const sGfxDraw& dr = b.mDraws[d];
         if (dr.mFx < 0 || dr.mFx >= b.mNumFx || dr.mRecord >= 0)
@@ -1172,6 +1324,89 @@ void cGfxPaceBackend::traceFx(const sGfxDrawList& b, float alpha)
                 dr.mNumVertices);
     }
     fprintf(mTrace, "\n");
+}
+
+/**
+ * Round F2, SSX3_PACE_TRACE: per picture, the full-screen passes' settings (` qKIND:LEVEL ... PR,G,B`), the first
+ * snow box's flakes 0-7 (` wKEY` then per flake its centre and where its world point at the newer tick shows through
+ * the picture's camera, GS pixels: 0 0 0 0 behind the eye) and the first flare sprite's centre with the sun's point
+ * through the picture's mark (` fKEY x y rx ry`).
+ */
+void cGfxPaceBackend::traceSnowFlare(const sGfxDrawList& b, float alpha)
+{
+    const sGfxDrawList& a = mTicks[mOlder].mList;
+    // the full-screen passes as drawn: ` qKIND:LEVEL` (the sum of the pass's settings, GS units) for the first four
+    // that are not the depth reads, then the display copy's multiplier
+    for (int i = 0, n = 0; i < b.mNumPasses && n < 4; i++) {
+        const sGfxPass& p = b.mPasses[i];
+        if (p.mKind == kGfxPassZSamples)
+            continue;
+        int level = p.mGlowSrcScale + p.mGlowMinGrey + p.mGlowMod + p.mGlowCopy + p.mGlowDstScale;
+        for (int c = 0; c < 3; c++)
+            level += p.mFogColour[c] + p.mTintColour[c] + p.mTintFill[c];
+        for (int c = 0; c < 4; c++)
+            level += p.mGlowAlpha[c];
+        for (int c = 0; c < 256; c++)
+            level += p.mFogAlpha[c];
+        fprintf(mTrace, " q%d:%d", p.mKind, level);
+        n++;
+    }
+    fprintf(mTrace, " P%d,%d,%d", b.mPresent[0], b.mPresent[1], b.mPresent[2]);
+    int snow = 0, flare = 0;
+    for (int d = 0; d < b.mNumDraws && (!snow || !flare); d++) {
+        const sGfxDraw& dr = b.mDraws[d];
+        if (dr.mFx < 0 || dr.mFx >= b.mNumFx || dr.mRecord >= 0)
+            continue;
+        const sGfxFx& fb = b.mFx[dr.mFx];
+        int pa = dr.mFx < mNumFxPair ? mFxPair[dr.mFx] : -1;
+        if (fb.mKind == kGfxFxSnow && !snow++) {
+            const unsigned char* st = b.mFxData + fb.mData;
+            if (pa >= 0 && Reserve((void**)&mSnow, &mMaxSnow, fb.mSize, 1)
+                && GfxSnowAt(a.mFx[pa], a.mFxData + a.mFx[pa].mData, fb, st, alpha, mTicksBetween, mSnow))
+                st = mSnow;
+            fprintf(mTrace, " w%x", (unsigned int)(unsigned long)fb.mKey & 0xFFFFF);
+            for (int f = 0; f < 8; f++) {
+                float x, y, rel[3], xb, yb, relB[3], rx = 0.0f, ry = 0.0f;
+                if (!GfxSnowFlake(st, f, &x, &y, rel) || !GfxSnowFlake(b.mFxData + fb.mData, f, &xb, &yb, relB)) {
+                    fprintf(mTrace, " 0 0 0 0");
+                    continue;
+                }
+                // the camera's share: the flake's world point at B (that tick's eye + its offset) through the
+                // picture's projection, of the moving projection that shows it where B's flake is
+                float best = 4.0f;
+                for (int j = 0; j < mNumProjLerps; j++) {
+                    float eye[3], fwd[3], wp[3], px, py, qx, qy;
+                    if (!ViewEye(mProjLerps[j].mB, eye, fwd))
+                        continue;
+                    for (int e = 0; e < 3; e++)
+                        wp[e] = eye[e] + relB[e];
+                    if (MarkProject(mProjLerps[j].mB, wp, &px, &py) && fabsf(px - xb) + fabsf(py - yb) < best
+                        && MarkProject(mProjLerps[j].mNow, wp, &qx, &qy))
+                        best = fabsf(px - xb) + fabsf(py - yb), rx = qx, ry = qy;
+                }
+                fprintf(mTrace, " %.2f %.2f %.2f %.2f", x, y, rx, ry);
+            }
+        }
+        if (fb.mKind == kGfxFxFlare && !flare++ && dr.mNumVertices > 0) {
+            double x = 0.0, y = 0.0;
+            int n = 0;
+            for (int v = dr.mFirstVertex; v < dr.mFirstVertex + dr.mNumVertices; v++)
+                if (b.mVertices[v].mW > 0.0f)
+                    x += (b.mVertices[v].mX / b.mVertices[v].mW + 1.0) * 320.0,
+                    y += (1.0 - b.mVertices[v].mY / b.mVertices[v].mW) * 224.0, n++;
+            const sGfxFlare& lb = *(const sGfxFlare*)(b.mFxData + fb.mData);
+            const sGfxFlare& la = pa >= 0 ? *(const sGfxFlare*)(a.mFxData + a.mFx[pa].mData) : lb;
+            const float k = 1.0f - alpha;
+            float p[3], m[4][4], rx = 0.0f, ry = 0.0f;
+            for (int e = 0; e < 3; e++)
+                p[e] = la.mMark.mAnchor[e] * k + lb.mMark.mAnchor[e] * alpha;
+            for (int j = 0; j < 16; j++)
+                (&m[0][0])[j] = (&la.mMark.mToLayout[0][0])[j] * k + (&lb.mMark.mToLayout[0][0])[j] * alpha;
+            MarkProject(m, p, &rx, &ry);
+            fprintf(mTrace, " f%x %.2f %.2f %.2f %.2f", (unsigned int)(unsigned long)fb.mKey & 0xFFFFF,
+                    n ? x / n : 0.0, n ? y / n : 0.0, rx, ry);
+        }
+    }
 }
 
 /** The newer tick's list with its movable parts at @p alpha between the older tick (0) and it (1), drawn. */
@@ -1216,6 +1451,21 @@ void cGfxPaceBackend::draw(float alpha)
     sGfxVertex* own = b.mVertices;
     if (mPicNeed)
         moveImmediate(b, alpha);
+    // round F2: the full-screen passes and the display copy between the ticks' settings
+    unsigned char present[3];
+    memcpy(present, b.mPresent, sizeof present);
+    int passes = mNumPassPairs > 0 && alpha < 1.0f
+                 && Reserve((void**)&mPassSave, &mMaxPassSave, b.mNumPasses, sizeof(sGfxPass));
+    if (passes) {
+        const sGfxDrawList& a = mTicks[mOlder].mList;
+        if (b.mNumPasses > 0)
+            memcpy(mPassSave, b.mPasses, sizeof(sGfxPass) * (size_t)b.mNumPasses);
+        for (int i = 0; i < b.mNumPasses; i++)
+            if (mPassPair[i] >= 0)
+                LerpPass(a.mPasses[mPassPair[i]], &b.mPasses[i], alpha);
+        for (int c = 0; c < 3; c++)
+            b.mPresent[c] = (unsigned char)LerpGs(a.mPresent[c], b.mPresent[c], k, alpha);
+    }
     if (mTrace)
         traceFx(b, alpha);
     Stress();
@@ -1226,6 +1476,11 @@ void cGfxPaceBackend::draw(float alpha)
     if (b.mVertices != own)
         b.mNumVertices = mPicVertices;
     b.mVertices = own;
+    if (passes) {
+        if (b.mNumPasses > 0)
+            memcpy(b.mPasses, mPassSave, sizeof(sGfxPass) * (size_t)b.mNumPasses);
+        memcpy(b.mPresent, present, sizeof present);
+    }
     for (int i = 0; i < mNumSaves; i++) {
         b.mDraws[mSaves[i].mDraw].mFirstVertex = mSaves[i].mFirst;
         b.mDraws[mSaves[i].mDraw].mNumVertices = mSaves[i].mNum;
@@ -1849,10 +2104,11 @@ void cGfxPaceBackend::log(const sGfxDrawList& list, int pictures)
     double sec = (double)(now - mLogStartNs) / 1e9;
     HostLog("pace", "frame %d: %d ticks in %.2f s: %.1f pictures/s, %.2f per tick (%d..%d), longest gap %.2f ms; "
             "interpolated per tick: %.1f views (%d cuts), %.1f models, %.1f character parts, %.1f immediate "
-            "projections, %.1f effects; copy %.0f KB per tick; %d drops, %d skipped (no time)", list.mFrame, n, sec,
-            mLogPictures / sec, (double)mLogPictures / n, mLogMin, mLogMax, mLogMaxGapNs / 1e6,
+            "projections, %.1f effects, %.1f passes; copy %.0f KB per tick; %d drops, %d skipped (no time)",
+            list.mFrame, n, sec, mLogPictures / sec, (double)mLogPictures / n, mLogMin, mLogMax, mLogMaxGapNs / 1e6,
             (double)mLogLerpViews / n, mLogSnapViews, (double)mLogWorlds / n, (double)mLogChars / n,
-            (double)mLogProjs / n, (double)mLogFx / n, mLogCopyBytes / 1024.0 / n, mLogDropped, mLogSkipped);
+            (double)mLogProjs / n, (double)mLogFx / n, (double)mLogPasses / n, mLogCopyBytes / 1024.0 / n,
+            mLogDropped, mLogSkipped);
     mLogTicks = 1;
     mLogStartNs = now;
     mLogPictures = 0;
@@ -1860,7 +2116,7 @@ void cGfxPaceBackend::log(const sGfxDrawList& list, int pictures)
     mLogMax = 0;
     mLogMaxGapNs = 0;
     mLogLerpViews = mLogSnapViews = mLogWorlds = mLogChars = mLogDropped = mLogSkipped = 0;
-    mLogProjs = mLogFx = 0;
+    mLogProjs = mLogFx = mLogPasses = 0;
     mLogCopyBytes = 0.0;
 }
 

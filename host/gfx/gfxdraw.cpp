@@ -137,6 +137,22 @@ void GfxWorldMarkEnd()
     sMarkKey = 0;
 }
 
+static const char* sFlareKey;       ///< round F2: the sun's flare under way (0: none)
+static sGfxFlare sFlare;            ///< its sun
+static float sFlareFactors[32];     ///< draw j's factor
+static int sFlareNext, sFlareCount; ///< the next draw's j, and how many are tagged
+
+void GfxFlareTag(const void* key, const sGfxWorldMark* mark, const float* factors, int count)
+{
+    sFlareKey = key && mark && count > 0 ? (const char*)key : 0;
+    if (!sFlareKey)
+        return;
+    sFlare.mMark = *mark;
+    sFlareCount = count < 32 ? count : 32;
+    memcpy(sFlareFactors, factors, sizeof(float) * (size_t)sFlareCount);
+    sFlareNext = 0;
+}
+
 sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int numVertices,
                            const unsigned int* sortState, int sortView)
 {
@@ -184,6 +200,10 @@ sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int
     list->mNumVertices += numVertices;
     if (sMarkKey)                   // round N8: a world mark's draw (its own entry: the pacer pairs them by key)
         GfxDrawListAddFx(list, kGfxFxWorldMark, sMarkKey, &sMark, (int)sizeof sMark, 0);
+    if (sFlareKey && sFlareNext < sFlareCount) {     // round F2: a sprite of the sun's flare, keyed by its place
+        sFlare.mFactor = sFlareFactors[sFlareNext];
+        GfxDrawListAddFx(list, kGfxFxFlare, sFlareKey + sFlareNext++, &sFlare, (int)sizeof sFlare, 0);
+    }
     return v;
 }
 

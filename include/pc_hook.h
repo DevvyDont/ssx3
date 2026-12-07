@@ -502,6 +502,13 @@ PC_HOOK_DECL_INT(quirk_preevent_title, (unsigned short* line, unsigned short* fo
                                         unsigned short* event));
 PC_HOOK_DECL_INT(quirk_bx_find_one_of, (const char* string, const char* set, int* result));
 PC_HOOK_DECL_INT(quirk_bx_find, (const char* string, const char* subString, char** result));
+/* Round F2 (pc/framerate.cpp; notes/port/FRAMERATE.md section 12): the sun's lens flare between ticks at an uncapped
+ * frame rate. sun_place (cSunHalo_Process, after GetScreenCoord): the sun's world point @p world this frame;
+ * sun_flare (cSunHalo::Render): @p begin 1 before the sun's sprite, 0 after its lens elements (cSunHalo_RenderLens),
+ * which the pacer then moves with the sun in the pictures between ticks. Presentation only: nothing is changed. */
+struct cSunHalo;
+PC_HOOK_DECL(sun_place, (struct cSunHalo* sun, const struct t4Vector* world));
+PC_HOOK_DECL(sun_flare, (struct cSunHalo* sun, int begin));
 
 #else /* the PS2 build */
 
