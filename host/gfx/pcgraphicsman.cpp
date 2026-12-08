@@ -9,6 +9,7 @@
 #include "texpack.h"
 #include "prompts.h"
 #include "uipass.h"
+#include "versionlabel.h"
 #include "../plat/hostlog.h"
 #include "../plat/perf.h"
 
@@ -372,6 +373,7 @@ void cPCGraphicsMan::uploadTexture(int id)
         snprintf(path, sizeof path, "%s/tex_%04d_%s.png", sTexDump, id, name);
         GfxWritePng(path, pw, ph, rgba, pw * 4, 0);
     }
+    GfxVersionLabelNoteTexture(id, t.mName, rgba, pw, ph);    // round VS: the fonts' atlases (versionlabel.h)
     int levels = 1;
     unsigned char* chain = 0;
     if (t.mMipmaps > 0 && pw == t.mWidth && ph == t.mHeight)
@@ -2566,6 +2568,7 @@ void cPCGraphicsMan::DrawFrame()
         if (mFrameDir && mList.mNumRecords && mList.mFrame % mFrameEvery == 0)
             writeFrameFile();
         endFrameStats();
+        GfxVersionLabelUpdate();                // round VS: the version label's mask, once the game's font is there
         PlatPerfGameFrame(mList.mFrame);        // round P1: a game frame (TICK TIME; the latency's pad lines)
         mBackend->BeginFrame(mList);
         mBackend->Draw(mList);

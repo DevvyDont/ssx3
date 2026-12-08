@@ -13,11 +13,29 @@ void HostLog(const char* module, const char* fmt, ...) __attribute__((format(pri
 void HostFatal(const char* module, const char* fmt, ...) __attribute__((format(printf, 2, 3), noreturn));
 
 /**
- * The build's name: the fork commit it was built from (tools/pc/host_build.py's SSX3_BUILD_REV: 8 hex digits, as
- * play.sh names the .exe, plus "+local" when its host/ or pc/ were not that commit's), "unknown" outside host_build.
- * Logged at start-up ("[build] fork ...") and in the Windows crash report (round C2).
+ * The build's id (tools/pc/host_build.py's SSX3_BUILD_REV; round VS, tools/pc/VERSION): the version and the fork
+ * commit as SemVer, 0.2.0-alpha+579dd0a6 for a release (tools/pc/release.sh), 0.2.0-alpha.dev+2fd4882f[.local] for
+ * any other build (.local: its host/, pc/ or VERSION were not the commit's); "unknown" outside host_build. The online
+ * hub and the race server accept only their own id. Logged first at start-up ("[build] ..."), in the Windows crash
+ * report (round C2) and shown on screen (gfx/versionlabel).
  */
 const char* HostBuildRev(void);
+
+/** The fork commit alone: 8 hex digits, plus "+local" as for the id (SSX3_BUILD_COMMIT); at most 14 characters. */
+const char* HostBuildCommit(void);
+
+/**
+ * The build's id as people read it (round VS): "ALPHA 0.2.0 (579dd0a6)" for a release, "ALPHA 0.2.0 dev
+ * (2fd4882f+local)" for any other build; the on-screen label's text.
+ */
+const char* HostBuildLabel(void);
+
+/**
+ * Formats build id @p id as HostBuildLabel does into @p out (@p size bytes): MAJOR.MINOR.PATCH[-TAG][.dev]+COMMIT
+ * [.local] -> "TAG MAJOR.MINOR.PATCH[ dev] (COMMIT[+local])"; any other id (alpha 1's a1-579dd0a6-713e6c8d, "unknown")
+ * as it is. @return @p out
+ */
+char* HostBuildLabelOf(const char* id, char* out, int size);
 
 /**
  * The hit-array guard (round C2; declared for the game in include/intersect/worldinttypes.h): a world-intersection hit

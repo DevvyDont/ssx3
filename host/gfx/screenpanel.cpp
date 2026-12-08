@@ -14,16 +14,20 @@
 
 namespace {
 
+// One triangle over the viewport (the panel's rectangle); uv runs 0..1 across it, so a texel is read at the same
+// place wherever the viewport sits (round VS: panels away from the corner).
 const char kShader[] =
     "Texture2D<float4> gPanel : register(t0);\n"
-    "void vs(uint id : SV_VertexID, out float4 pos : SV_Position)\n"
+    "void vs(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD0)\n"
     "{\n"
-    "    float2 uv = float2((id << 1) & 2, id & 2);\n"
+    "    uv = float2((id << 1) & 2, id & 2);\n"
     "    pos = float4(uv * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);\n"
     "}\n"
-    "float4 ps(float4 pos : SV_Position) : SV_Target\n"
+    "float4 ps(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target\n"
     "{\n"
-    "    return gPanel.Load(int3(pos.xy, 0));\n"
+    "    uint w, h;\n"
+    "    gPanel.GetDimensions(w, h);\n"
+    "    return gPanel.Load(int3(min(int2(uv * float2(w, h)), int2(w, h) - 1), 0));\n"
     "}\n";
 
 /** Releases a COM object and clears the pointer. */
@@ -174,7 +178,7 @@ int cGfxScreenPanel::texture(ID3D11Device* device, int width, int height)
 }
 
 int cGfxScreenPanel::draw(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11RenderTargetView* target,
-                          const unsigned char* pixels, int width, int height, int changed)
+                          const unsigned char* pixels, int width, int height, int changed, int x, int y)
 {
     if (mFailed || !device || !context || !target || !pixels || width <= 0 || height <= 0)
         return 0;
@@ -200,8 +204,8 @@ int cGfxScreenPanel::draw(ID3D11Device* device, ID3D11DeviceContext* context, ID
     }
     sSavedState saved;
     saved.save(context);
-    D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)width, (float)height, 0.0f, 1.0f};
-    D3D11_RECT all = {0, 0, width, height};
+    D3D11_VIEWPORT vp = {(float)x, (float)y, (float)width, (float)height, 0.0f, 1.0f};
+    D3D11_RECT all = {x, y, x + width, y + height};
     static const FLOAT kNoFactor[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     context->OMSetRenderTargets(1, &target, 0);
     context->OMSetBlendState(mBlend, kNoFactor, 0xFFFFFFFFu);

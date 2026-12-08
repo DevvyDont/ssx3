@@ -1,0 +1,4 @@
+# The versions released (round VS; tools/pc/release.sh appends a line when it makes a release): the version, the fork
+# commit it was built from (8 hex digits), the date (UTC), the release's id. A version is released from one commit
+# only: release.sh refuses the same version from another commit (bump tools/pc/VERSION). Tab-separated.
+0.1.0-alpha	579dd0a6	2026-12-07	a1-579dd0a6-713e6c8d

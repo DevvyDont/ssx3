@@ -2,17 +2,90 @@
 // by the PS2 build.
 #include "hostlog.h"
 
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #ifndef SSX3_BUILD_REV
 #define SSX3_BUILD_REV "unknown"    // compiled outside tools/pc/host_build.py
+#endif
+#ifndef SSX3_BUILD_COMMIT
+#define SSX3_BUILD_COMMIT "unknown"
 #endif
 
 const char* HostBuildRev(void)
 {
     return SSX3_BUILD_REV;
+}
+
+const char* HostBuildCommit(void)
+{
+    return SSX3_BUILD_COMMIT;
+}
+
+/** @return the length of a run of decimal digits at @p s (0: none; a leading 0 only alone, as SemVer has it) */
+static int Digits(const char* s)
+{
+    int n = 0;
+    while (s[n] >= '0' && s[n] <= '9')
+        n++;
+    return n > 1 && s[0] == '0' ? 0 : n;
+}
+
+char* HostBuildLabelOf(const char* id, char* out, int size)
+{
+    const char* s = id ? id : "";
+    const char* plus = strchr(s, '+');
+    int core = 0, tag = 0, tagLen = 0, dev = 0, local = 0;
+    // MAJOR.MINOR.PATCH
+    for (int part = 0; part < 3; part++) {
+        int n = Digits(s + core);
+        if (!n || (part < 2 && s[core + n] != '.'))
+            goto raw;
+        core += n + (part < 2);
+    }
+    if (s[core] == '-') {                           // -TAG, letters only, then .dev
+        tag = core + 1;
+        while (isalpha((unsigned char)s[tag + tagLen]))
+            tagLen++;
+        if (!tagLen)
+            goto raw;
+    }
+    {
+        const char* rest = s + (tag ? tag + tagLen : core);
+        if (tagLen == 3 && !strncmp(s + tag, "dev", 3))
+            dev = 1, tagLen = 0;                    // a version with no tag: 1.0.0-dev+...
+        else if ((dev = !strncmp(rest, ".dev", 4)) != 0)
+            rest += 4;
+        if (rest != plus || !plus[1])
+            goto raw;
+        const char* commit = plus + 1;
+        int commitLen = (int)strlen(commit);
+        local = commitLen > 6 && !strcmp(commit + commitLen - 6, ".local");
+        if (local)
+            commitLen -= 6;
+        char tagUp[16];
+        int i = 0;
+        for (; i < tagLen && i < (int)sizeof tagUp - 1; i++)
+            tagUp[i] = (char)toupper((unsigned char)s[tag + i]);
+        tagUp[i] = 0;
+        snprintf(out, (size_t)size, "%s%s%.*s%s (%.*s%s)", tagUp, tagLen ? " " : "", core, s, dev ? " dev" : "",
+                 commitLen, commit, local ? "+local" : "");
+        return out;
+    }
+raw:
+    snprintf(out, (size_t)size, "%s", s);
+    return out;
+}
+
+const char* HostBuildLabel(void)
+{
+    static char label[64];
+    if (!label[0])
+        HostBuildLabelOf(SSX3_BUILD_REV, label, (int)sizeof label);
+    return label;
 }
 
 void HostLog(const char* module, const char* fmt, ...)
@@ -31,10 +104,13 @@ void HostLog(const char* module, const char* fmt, ...)
     fputc('\n', stderr);
 }
 
-/** The first line of every log: which build this is, for symbolizing a crash report with that build's executable. */
-__attribute__((constructor)) static void HostLogBuild(void)
+/**
+ * The first line of every log (round VS: the first constructor the host allows): which build this is, for telling
+ * testers' logs apart and symbolizing a crash report with that build's executable.
+ */
+__attribute__((constructor(101))) static void HostLogBuild(void)
 {
-    HostLog("build", "fork %s", SSX3_BUILD_REV);
+    HostLog("build", "%s, build id %s", HostBuildLabel(), SSX3_BUILD_REV);
 }
 
 void HostFatal(const char* module, const char* fmt, ...)

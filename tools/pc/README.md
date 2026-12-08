@@ -42,6 +42,16 @@ maintainers' workspace (`SSX3_WS`): its scripted controller input and its refere
 - Format readers used while writing the renderer and the track import: `model_convert.py`, `terrain_convert.py`,
   `tex_convert.py`, `vudis.py`, `track_fe.py`.
 
+## Versions
+
+`VERSION` holds the port's version, SemVer with the stage as its prerelease tag (`0.2.0-alpha`). Every build's id
+adds the fork commit as build metadata: a release is `0.2.0-alpha+<fork8>` (`release.sh`), any other build
+`0.2.0-alpha.dev+<fork8>`, with `.local` when `host/`, `pc/` or `VERSION` differ from the commit. The game shows it
+in the bottom-right corner of every screen (`ALPHA 0.2.0 (579dd0a6)`, `ALPHA 0.2.0 dev (2fd4882f+local)`), in the
+log's first line and in crash reports; the online hub accepts only the ids it is told to. `RELEASES` lists the
+versions released and their commits: `release.sh` refuses a version already released from another commit. To cut a
+release, bump `VERSION` in its own commit (alpha N is 0.N.0, a hotfix bumps the patch), then run `release.sh`.
+
 ## Settings
 
 `env.sh` (shell) and `paths.py` (Python) find the folders. Each setting comes from the environment, else from

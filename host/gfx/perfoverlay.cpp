@@ -479,6 +479,15 @@ int Boxes(const sPlatPerfView& v, const sPlatPerfNet& net, unsigned int items, s
     }
     if (net.on && PlatPerfOverlayOn())
         n += NetBoxes(net, items, out + n, kMaxBoxes - n);
+    if (PlatPerfOverlayOn() && n < kMaxBoxes) {     // round VS: the build's version (hostlog.h), last on the line
+        sBox& b = out[n++];
+        snprintf(b.label, kText, "BUILD:");
+        snprintf(b.value, kText, "%s", HostBuildLabel());
+        b.unit = "";
+        b.cells = (TextWidth(b.value) + gFont.digitW - 1) / (gFont.digitW > 0 ? gFont.digitW : 1);
+        b.colour = kLabel;
+        b.row = 0;
+    }
     return n;
 }
 

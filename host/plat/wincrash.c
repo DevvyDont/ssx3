@@ -5,12 +5,13 @@
 // the exception, the registers and an EBP-chain backtrace of the return addresses inside the image to stderr, then
 // the trap counts, and the process ends with the exception's code. Symbolize the addresses with
 // `llvm-symbolizer --obj=ssx3_host.exe` (DWARF in the image). No error dialogs: the run is headless.
-// Round C2: the report names the build (the fork commit, hostlog.h HostBuildRev) and the executable's path, and a
-// minidump (dbghelp's MiniDumpWriteDump: every thread's stack and registers, the memory their stacks point at, the
-// modules) and a copy of the report go next to the executable, named after it: <exe name>.crash-<date>-<time>.dmp and
-// .txt (SSX3_CRASH_DIR: another folder). play.sh names each build's .exe by its commit and keeps the ones with a crash
-// beside them, so a report and its dump always have their executable: `llvm-symbolizer --obj=<that exe> ADDR`, or
-// `lldb <that exe> --core <dump>` (llvm-mingw's lldb: the stacks with source lines and locals).
+// Round C2: the report names the build (round VS: its version and id, hostlog.h HostBuildLabel / HostBuildRev) and
+// the executable's path, and a minidump (dbghelp's MiniDumpWriteDump: every thread's stack and registers, the memory
+// their stacks point at, the modules) and a copy of the report go next to the executable, named after it:
+// <exe name>.crash-<date>-<time>.dmp and .txt (SSX3_CRASH_DIR: another folder). play.sh names each build's .exe by
+// its version and commit and keeps the ones with a crash beside them, so a report and its dump always have their
+// executable: `llvm-symbolizer --obj=<that exe> ADDR`, or `lldb <that exe> --core <dump>` (llvm-mingw's lldb: the
+// stacks with source lines and locals).
 //
 // Also: 1 ms timer resolution for the EE kernel's sleeps (the default 15.6 ms tick would stretch the vblank waits),
 // and a sampling profiler for stalls (the Linux scratch prof.so's twin): SSX3_PROF=START,SECONDS samples every thread
@@ -182,7 +183,7 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS* ep)
             Say(line);
         }
     }
-    snprintf(line, sizeof line, "\n[crash] build: fork %s, ", HostBuildRev());
+    snprintf(line, sizeof line, "\n[crash] build: %s, build id %s, ", HostBuildLabel(), HostBuildRev());
     Say(line);
     Say(gExePath);
     Say("\n");

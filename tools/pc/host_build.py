@@ -655,25 +655,53 @@ def elf_progs(b: bytes):
 # ---- host/ ---------------------------------------------------------------------------------------------------------
 
 # Round C2: the build's name in its logs (host/plat/hostlog.c's "[build]" line and the crash report), compiled into
-# host/ as SSX3_BUILD_REV; set by main (build_rev).
+# host/ as SSX3_BUILD_REV; set by main. Round VS: it is the build's id, tools/pc/VERSION's version with the fork commit
+# (build_id: 0.2.0-alpha.dev+<fork8>[.local]; a release's from tools/pc/release.sh, --build-id 0.2.0-alpha+<fork8>),
+# the online hub's and the race server's check; host/ shows it on screen (hostlog.h HostBuildLabel). BUILD_COMMIT is
+# the fork commit alone (build_commit), SSX3_BUILD_COMMIT: the input records' 16-byte field.
 BUILD_REV = "unknown"
+BUILD_COMMIT = "unknown"
 # --service: a release's online hub (host/plat/settings.c's SSX3_RELEASE_SERVICE); "" for every other build.
 SERVICE = ""
+# Round VS: the version file (MAJOR.MINOR.PATCH-TAG on its first line that is not a # comment) and an id's form
+VERSION_FILE = HERE / "VERSION"
+VERSION_RE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[a-z]+)?")
+BUILD_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+-]{0,47}")
 
 
-def build_rev(rev: str) -> str:
-    """The fork commit of REV (8 hex digits, as play.sh names the .exe), plus "+local" when the host/ or pc/ compiled
-    are not that commit's (the fork's working tree with changes or new files, or another --host-dir / --pc-dir)."""
+def read_version(path: Path = VERSION_FILE) -> str:
+    """Round VS: tools/pc/VERSION's version, e.g. 0.2.0-alpha (exits when the file has none in SemVer's form)."""
+    lines = [ln.strip() for ln in path.read_text().splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+    if not lines or not VERSION_RE.fullmatch(lines[0]):
+        sys.exit(f"{path}: no version line MAJOR.MINOR.PATCH[-TAG] (e.g. 0.2.0-alpha)")
+    return lines[0]
+
+
+def build_commit(rev: str) -> str:
+    """The fork commit of REV (8 hex digits, as play.sh names the .exe), plus "+local" when the host/ or pc/ compiled,
+    or tools/pc/VERSION, are not that commit's (the fork's working tree with changes or new files, or another
+    --host-dir / --pc-dir)."""
     short = run(["git", "rev-parse", "--short=8", rev], cwd=SSX3).stdout.strip() or "unknown"
     own = HOST == (SSX3 / "host").resolve() and PC == (SSX3 / "pc").resolve()
-    changed = run(["git", "diff", "--quiet", rev, "--", "host", "pc"], cwd=SSX3).returncode != 0
-    new = run(["git", "ls-files", "--others", "--exclude-standard", "--", "host", "pc"], cwd=SSX3).stdout.strip()
+    paths = ["host", "pc", str(VERSION_FILE.relative_to(SSX3))]
+    changed = run(["git", "diff", "--quiet", rev, "--"] + paths, cwd=SSX3).returncode != 0
+    new = run(["git", "ls-files", "--others", "--exclude-standard", "--"] + paths, cwd=SSX3).stdout.strip()
     return short if own and not changed and not new else short + "+local"
 
 
+def build_id(commit: str) -> str:
+    """Round VS: a development build's id: the version, "dev" and the commit, as SemVer (the prerelease tag gains
+    ".dev", the commit is build metadata and "+local" becomes ".local"): 0.2.0-alpha.dev+2fd4882f.local."""
+    version = read_version()
+    dev = version + (".dev" if "-" in version else "-dev")
+    return f"{dev}+{commit.replace('+', '.')}"
+
+
 def rev_define() -> list:
-    """The -D flags that name the build in host/ (BUILD_REV) and, for a release, its online hub (SERVICE)."""
-    return [f'-DSSX3_BUILD_REV="{BUILD_REV}"'] + ([f'-DSSX3_RELEASE_SERVICE="{SERVICE}"'] if SERVICE else [])
+    """The -D flags that name the build in host/ (BUILD_REV, BUILD_COMMIT) and, for a release, its online hub
+    (SERVICE)."""
+    return [f'-DSSX3_BUILD_REV="{BUILD_REV}"', f'-DSSX3_BUILD_COMMIT="{BUILD_COMMIT}"'] \
+        + ([f'-DSSX3_RELEASE_SERVICE="{SERVICE}"'] if SERVICE else [])
 
 
 def compile_host(out: Path, tree: Path, log) -> tuple[list, list]:
@@ -1364,8 +1392,9 @@ def main():
                          "whole backtraces and thread dumps (the default at --opt 2; docs/port/O2.md section 8.3)")
     ap.add_argument("--o0-units", type=Path,
                     help="--opt 2: a file of game units (src-relative paths) kept at -O0")
-    ap.add_argument("--build-id", help="the build's name in its logs, crash reports and the online CONNECT "
-                    "(SSX3_BUILD_REV) instead of the fork commit: tools/pc/release.sh's aN-<fork8>-<ws8>")
+    ap.add_argument("--build-id", help="the build's id in its logs, crash reports, on screen and in the online "
+                    "CONNECT (SSX3_BUILD_REV) instead of tools/pc/VERSION's development id: tools/pc/release.sh's "
+                    "release id, 0.2.0-alpha+<fork8>")
     ap.add_argument("--service", default="",
                     help="a release's online hub, https://DOMAIN[:PORT] (tools/pc/release.sh --service): the exe's "
                          "online settings are fixed to it (online, online_hub = http, online_service; "
@@ -1395,15 +1424,16 @@ def main():
         global EXE
         EXE = "ssx3_server"
         SERVER_DEFINES.append("-DSSX3_DEDICATED=1")
-    global HOST, PC, BUILD_REV, SERVICE
+    global HOST, PC, BUILD_REV, BUILD_COMMIT, SERVICE
     HOST = a.host_dir.resolve()
     PC = a.pc_dir.resolve()
     if not (HOST / "plat").is_dir():
         sys.exit(f"{HOST}: not a host/ tree (no plat/)")
-    BUILD_REV = build_rev(a.rev)
+    BUILD_COMMIT = build_commit(a.rev)
+    BUILD_REV = build_id(BUILD_COMMIT)
     if a.build_id:
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+-]{0,31}", a.build_id):
-            sys.exit(f"--build-id {a.build_id!r}: 1-32 letters, digits, '.', '+' or '-'")
+        if not BUILD_ID_RE.fullmatch(a.build_id):
+            sys.exit(f"--build-id {a.build_id!r}: 1-48 letters, digits, '.', '+' or '-'")
         BUILD_REV = a.build_id
     if a.service:
         if not re.fullmatch(r"https://[A-Za-z0-9.-]{1,200}(:[0-9]{1,5})?", a.service):
@@ -1422,6 +1452,7 @@ def main():
         print(s)
         logf.write(s + "\n")
 
+    log(f"build id {BUILD_REV} (fork {BUILD_COMMIT})")    # round VS: what the build shows on screen and online
     if a.host_only:
         return host_only(a, out, log)
     # 1-2. compile the snapshot, leave out the dropped units

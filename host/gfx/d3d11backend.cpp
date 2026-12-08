@@ -31,6 +31,7 @@ cGfxBackend* GfxCreateD3D11Backend()
 #include "fsr1.h"
 #include "perfoverlay.h"
 #include "uipass.h"
+#include "versionlabel.h"
 #include "../plat/eekernel.h"
 #include "../plat/hostlog.h"
 #include "../plat/perf.h"
@@ -3850,8 +3851,14 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
     GfxPerfOverlayDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight);  // round P1
     GfxConsoleDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight);  // the dev console (round C1)
     GfxPerfGpuEnd(mContext);
+    // round VS: the version label, always on screen; in the window dump only with SSX3_VERSION_LABEL=1
+    const int label = GfxVersionLabelMode();
+    if (label == kGfxVersionLabelDumps)
+        GfxVersionLabelDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight, r);
     if (mDumpDir && mDumpWindow && wantDump(list.mFrame))
         dumpBackBuffer(list);
+    if (label == kGfxVersionLabelScreen)
+        GfxVersionLabelDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight, r);
     double t0 = mStats ? NowMs() : 0.0;
     // vsync: shown at the display's next refresh. Round R2: with the settings' fps paced, the pacer waited for the
     // display (the waitable object), so this Present does not block; without the object the pacer keeps to the

@@ -10,6 +10,7 @@
 #include "framedump.h"
 #include "perfoverlay.h"
 #include "uipass.h"
+#include "versionlabel.h"
 #include "../plat/perf.h"
 
 cGfxSoftwareBackend::cGfxSoftwareBackend(const char* dirVariable)
@@ -150,6 +151,7 @@ void cGfxSoftwareBackend::EndFrame(const sGfxDrawList& list)
     GfxUiDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4, UiText, this);  // pc/ui (UX2)
     GfxPerfOverlayDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // round P1
     GfxConsoleDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // the dev console (C1)
+    GfxVersionLabelDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // VS: =1 only
     char path[1024];
     snprintf(path, sizeof path, "%s/frame_%06d%s.png", mDir, list.mFrame, GfxSubFrameSuffix(list));
     if (!GfxWritePng(path, kGfxScreenWidth, kGfxScreenHeight, mFrame, kGfxScreenWidth * 4, 1))

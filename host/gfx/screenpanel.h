@@ -3,8 +3,9 @@
 //
 // The developer console (gfx/console) and the performance overlay (gfx/perfoverlay) draw their text on the CPU into
 // an RGBA8 buffer at the window's resolution. A panel keeps that buffer in a dynamic texture (uploaded only when it
-// changes) and draws it as one alpha-blended quad at the render target's top-left corner, pixel for pixel; the
-// pipeline state the draw changes is saved and put back. Windows (D3D11) only.
+// changes) and draws it as one alpha-blended quad at the render target's top-left corner (round VS: or at any pixel,
+// for gfx/versionlabel), pixel for pixel; the pipeline state the draw changes is saved and put back. Windows (D3D11)
+// only.
 #ifndef HOST_GFX_SCREENPANEL_H
 #define HOST_GFX_SCREENPANEL_H
 
@@ -26,12 +27,13 @@ public:
     explicit cGfxScreenPanel(const char* name);
 
     /**
-     * Draws @p pixels (@p width x @p height RGBA8, rows of width * 4 bytes, straight alpha) at the top-left corner of
-     * @p target with @p context. The pixels are uploaded when @p changed, or when the texture was (re)made.
+     * Draws @p pixels (@p width x @p height RGBA8, rows of width * 4 bytes, straight alpha) on @p target with
+     * @p context, its top-left at pixel (@p x, @p y) (default the target's corner). The pixels are uploaded when
+     * @p changed, or when the texture was (re)made.
      * @return 0 when nothing was drawn (the shaders could not be made: logged once; or an upload failed)
      */
     int draw(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11RenderTargetView* target,
-             const unsigned char* pixels, int width, int height, int changed);
+             const unsigned char* pixels, int width, int height, int changed, int x = 0, int y = 0);
 
 private:
     int create(ID3D11Device* device);

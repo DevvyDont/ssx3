@@ -19,7 +19,7 @@
 //     (24), u8 flags (bit 0: the pad input came from SSX3_PAD_SCRIPT, a bot; bit 1: SSX3_LOCKSTEP), u8 0,
 //     s32 location (cBERaceDB::iLocationIdx: 0 ARA1 Snow Jam ...), s32 game event (eBEGameEvent), s32 game mode,
 //     s32 game path, s32 humans, s32 the first record's AI tick, u32 start time (seconds since 1970, UTC),
-//     char build[16] (the fork commit, HostBuildRev), 4 bytes 0;
+//     char build[16] (the fork commit, HostBuildCommit), 4 bytes 0;
 //   then one record per tick and player: u32 AI tick, s32 race tick (cAI::EventTimerTick), u8 player, u8 AI state
 //     (cAI::CurrentAIState: 2 free ride, 3 pre-race, 4 countdown, 5 race, 6 end of race), u8 flags (bit 0: the
 //     rider is past the finish line), u8 0, u32 mask (bit k: value k differs from this player's previous record; the
@@ -169,7 +169,7 @@ void Open(const cAI* ai, int players)
     Put(p, (unsigned int)race.iNumberHumans, 4);
     Put(p, (unsigned int)ai->AITick, 4);
     Put(p, (unsigned int)now, 4);
-    strncpy((char*)p, HostBuildRev(), 15);
+    strncpy((char*)p, HostBuildCommit(), 15);      // round VS: the commit (the build's id is longer)
     if (fwrite(hdr, 1, sizeof hdr, sRec.file) != sizeof hdr)
         HostLog("record", "write failed: %s", sRec.path);
     HostLog("record", "recording %s (%s, event %d, %d player%s%s)", sRec.path, code, race.cGameEvent, players,
