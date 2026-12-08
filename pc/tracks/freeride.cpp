@@ -58,6 +58,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "pc_hook.h"
+#include "../net/freeride.h"
 #include "packs.h"
 #include "tracks.h"
 
@@ -214,7 +215,8 @@ extern "C" void PcHook_freeride_hud(int* event, int* mode)
 
 /**
  * Hook freeride_start (cGFGateState::gainFocus, the gate that free ride and the peak challenges skip): a standalone
- * free ride's run starts with the race music's countdown cues, without the countdown:
+ * free ride's run, and an online Free Ride's (pc/net/freeride.cpp; round FR, fork issue #16: its song stayed in its
+ * intro too), start with the race music's countdown cues, without the countdown:
  *  - beep 1's (cSSXAudio::CountdownBeep(1)): with no song playing (a restart: the finish ended the last one) or a peak
  *    theme or character tune, a race song is picked and started paused (cSSXAudio::StartLocationMusic);
  *  - the gate drop's (cSSXAudio::CountdownGateDrop): the song resumes and leaves its intro (music state 36): the music
@@ -224,10 +226,13 @@ extern "C" void PcHook_freeride_hud(int* event, int* mode)
  */
 extern "C" void PcHook_freeride_start(int mode)
 {
-    if (mode != kGAMEMODE_FREERIDE || !PcFreeRideStandalone())
+    const int standalone = PcFreeRideStandalone();
+    if (mode != kGAMEMODE_FREERIDE || !(standalone || PcNetFreeRideOn()))
         return;
-    s.finishTick = -1;
-    s.finishPoints = 0;
+    if (standalone) {
+        s.finishTick = -1;
+        s.finishPoints = 0;
+    }
     cSSXAudio* audio = cAudioInterface_bxAudio();
     if (!audio || cSSXAudio_ReplayMode(audio))
         return;
