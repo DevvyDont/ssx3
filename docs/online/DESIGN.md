@@ -444,8 +444,13 @@ and byte compares per tick, the cost §4.2.3's journal removes.
 
 - **Other riders:** after a rollback, each one's corrected pose is drawn with a visual offset (old drawn pose minus new
   simulated pose) that decays over ~100-150 ms; riders move ~35 units per tick at race speed [M], so an 8-tick
-  steering misprediction is a short slide. Animations cannot be offset: a remote trick starts about one RTT into its
-  animation (visible, acceptable).
+  steering misprediction is a short slide. A remote trick still starts about one RTT into its animation (visible,
+  acceptable). **Round SM** (PLAYTEST.md (private notes) 41, pc/net/smooth.cpp): under input spam (carves, spin taps) a correction
+  comes every few ticks, so the offset is a critically damped spring (the drawn position and velocity stay continuous
+  through each one), on the hips bone's pose (the air's spin lives in the bones, not in mMatrix: N1D never saw a spin
+  correction) and on each bone's pose in the hips' frame (the lean, the crouch and the trick pose blend over ~90 ms).
+  Measured against an offline truth: the drawn rider's jerk at the truth's own level (N1D: 4-8 times it), the angle
+  and pose errors lower on average, the position a few units further off on carves.
 - **Your own rider** never mispredicts its inputs (R4); it can still move through a contact. Small corrections are
   smoothed, a knock-down that did or did not happen is applied at once.
 - **Contacts** are exact once confirmed. Under prediction a predicted hit can be undone, an unpredicted one appears
