@@ -122,7 +122,9 @@ void PcRollbackSnapDrop(int raceTick);
 /**
  * Round OF1 (pc/net/freeride.cpp): no rollback may cross the current tick. The ring ends at the next frame's entry and
  * starts again only once the free ride's sections have settled (PcNetFreeRideSettling): a section's data streams in
- * outside the simulation, so a restore before its commit could not be re-simulated. Inert without a ring.
+ * outside the simulation, so a restore before its commit could not be re-simulated. Inert without a ring. Round FR: an
+ * online client's restarted ring keeps its first point as a snapshot (the restart dropped the others), so a desync
+ * before the next hash-confirmed snapshot resynchronises in place.
  * @param why the log's reason
  */
 void PcRollbackFence(const char* why);

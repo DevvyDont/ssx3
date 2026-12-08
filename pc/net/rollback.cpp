@@ -366,6 +366,9 @@ struct sRollback {
     int request;                    // PcRollbackRequest: the AI tick to roll back to at the next frame (-1 none)
     int fence;                      // round OF1 PcRollbackFence: the ring ends at the next frame's entry
     unsigned int fences, fenceFrames;   // fences taken; first-run frames with no point while the sections settled
+    int fenced;                     // round FR: the ring was ended by a fence (the next ring is a free ride's restart)
+    int fenceSnap;                  // round FR: the AI tick before a restarted ring's first point, to keep (-1 none)
+    unsigned int fencedLost;        // round FR: corrections asked while a fence had ended the ring (logged)
     int inOnline;                   // the current re-simulation is an online correction
     unsigned int onlineRollbacks, onlineFrames, onlineTooDeep;
     unsigned int requestDropped;    // round HD: requests a ring's end dropped (Deactivate)
@@ -1322,6 +1325,9 @@ void Activate(cGame* game, unsigned int f)
 {
     s.request = -1;                         // round HD: a new ring starts with no rollback asked for
     SnapDrop(0, "a new ring: lean points of another split");    // round N4
+    // round FR: a free ride's ring restarted after a section commit keeps its first point as a snapshot (FenceSnap)
+    s.fenceSnap = s.fenced && s.onlineDepth && game->AI ? game->AI->AITick - 1 : -1;
+    s.fenced = 0;
     BuildRanges(game);
     s.ring = kRing;
     s.packed = 0;
@@ -2034,6 +2040,32 @@ void Summary(const char* when)
  * Off: returns at once; a re-simulated frame: the results gate only.
  * @param game the game module about to update
  */
+/**
+ * Round FR (fork issue #7): a free ride's ring restarted after a section commit (PcRollbackFence) keeps its first point
+ * as a snapshot, as round HD keeps a heat's start (pc/net/netgame.cpp HeatSnap). The restart dropped every snapshot
+ * (another split), and the next hash-confirmed one comes only with a matching hash: a desync in between (the user's
+ * 0.2.3 test: at the restart's first hash) found no snapshot and left the race for the lobby. The point is the state
+ * after the commit's sections settled, reached on confirmed ticks only (pc/net/freeride.cpp PcNetFreeRideLockFrom);
+ * the next hash check vouches for it, and a desync again before that drops it (SnapResync). Called at each first-run
+ * frame's entry until kept: the point is closed once a later frame is entered.
+ */
+void FenceSnap()
+{
+    if (!s.active || !s.onlineDepth || s.inResim || Rec(s.cur).aiTick <= s.fenceSnap + 1)
+        return;                             // (the ring's first frame: its point not closed yet)
+    const int ai = s.fenceSnap;
+    int rt = PcRaceTick();
+    for (int k = 0; k < 64 && rt > 0 && PcRaceAiTick(rt) > ai; k++)
+        rt--;
+    const int r = rt > 0 && PcRaceAiTick(rt) == ai
+                  ? PcRollbackSnapKeepWhy(rt, ai, "a free ride's ring after a section commit: its first point") : 0;
+    if (r < 0)
+        return;
+    HostLog("rollback", "online: the restarted ring's first point (AI tick %d, race tick %d) %s", ai + 1, rt,
+            r ? "kept as a snapshot: a desync before the next check goes back to it" : "not kept as a snapshot");
+    s.fenceSnap = -1;
+}
+
 extern "C" void PcHook_update_begin(struct cGame* game)
 {
     PcNetFreeRideFrame(game);                   // round OF1: the free ride's watchdog (inert otherwise)
@@ -2077,6 +2109,7 @@ extern "C" void PcHook_update_begin(struct cGame* game)
                         "settled", s.frame, game->AI->AITick);
             LoseRequest("a fence ends the ring");
             Deactivate();
+            s.fenced = 1;
         }
         s.fence = 0;
         if (PcNetFreeRideSettling()) {
@@ -2121,6 +2154,8 @@ extern "C" void PcHook_update_begin(struct cGame* game)
         s.catchUpSkipped = 0;
     }
     s.cur = f;
+    if (s.fenceSnap >= 0)
+        FenceSnap();                        // round FR: a free ride's restarted ring's first point as a snapshot
     s.diffCur = s.diffDir ? f + 1 : 0;
     if (!s.confirmedSet)                    // the stand-in: the sync test's window (or the lag) is not confirmed
         s.confirmed = game->AI->AITick - (s.gateLag >= 0 ? s.gateLag : s.depth);
@@ -2329,6 +2364,9 @@ extern "C" void PcRollbackOnline(int maxDepth)
     // ring are not this one's (the session's backstop compares the count, pc/net/netgame.cpp PcNetTickEnd)
     s.onlineRollbacks = s.onlineFrames = s.onlineTooDeep = 0;
     s.requestDropped = s.preRing = 0;
+    s.fenced = 0;
+    s.fenceSnap = -1;
+    s.fencedLost = 0;
     if (s.on <= 0)
         Init();                             // on now even without SSX3_ROLLBACK / SSX3_SYNCTEST
 }
@@ -2399,6 +2437,9 @@ extern "C" void PcRollbackGateOnly(void)
 
 extern "C" int PcRollbackRequest(int aiTick)
 {
+    if (s.on > 0 && !s.active && s.onlineDepth && s.fenced && s.fencedLost++ < 8)
+        HostLog("rollback", "online: a correction to AI tick %d while a free ride's section commit settles: no ring to "
+                "take it (a tick begun on predicted inputs after the commit)", aiTick);     // round FR: never expected
     if (s.on <= 0 || !s.active || !s.onlineDepth)
         return kPcRollbackInactive;
     if (aiTick == 0 && s.frame > s.base && Rec(s.base).valid && Rec(s.base).aiTick == 1
