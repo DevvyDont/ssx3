@@ -47,7 +47,7 @@ notes' own. When a note and the code disagree, trust the code.
 - [O2.md](port/O2.md), current: the -O2 host build.
 - [OPTIONS.md](port/OPTIONS.md), current: the Graphics Options menu.
 - [SETTINGS.md](port/SETTINGS.md), current: the PC settings.
-- [TELEMETRY.md](port/TELEMETRY.md), current: the performance overlay.
+- [TELEMETRY.md](port/TELEMETRY.md), current: the performance overlay; the version label.
 - [AA.md](port/AA.md), current: FXAA, TAA, DLSS / DLAA inputs.
 - [TEXT.md](port/TEXT.md), current: the PC wording.
 - [CONSOLE.md](port/CONSOLE.md), current: the developer console.

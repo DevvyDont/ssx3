@@ -191,3 +191,36 @@ The overlay's mean over every picture also leans high at very high fps (most pic
 the first responding picture is about 11 ms at vsync 0. Options offered: an honest press-to-first-response number,
 and an opt-in extrapolating ("low latency") pacing mode. The user declined both
 (under 20 ms of latency already feels right, and the game's feel must not change). Don't propose them again unless the user asks.
+
+## The version label (round VS, 2026-12-07)
+
+The user asked (2026-12-07) for the build's version on screen at all times, as many online games show theirs,
+tagged alpha, so a tester's screenshot or clip shows which build they run. The scheme (the fork's tools/pc/VERSION,
+the build ids, releases) is in online/ALPHA.md (private notes) section 5 and the fork's tools/pc/README.md "Versions".
+- **Where:** host/gfx/versionlabel.{h,cpp}, presentation only (it reads the font, never game state). The text is
+  host/plat/hostlog.h HostBuildLabel: "ALPHA 0.2.0 (579dd0a6)" for a release, "ALPHA 0.2.0 dev (2fd4882f+local)" for
+  any other build (HostBuildLabelOf turns a build id into it; other ids, such as alpha 1's a1-579dd0a6-713e6c8d, are
+  shown as they are).
+- **The font:** the game's front-end font (FEFONT.SFN, SSXApp->Fonts' entry 0, as pc/ui's text uses it). Its atlas
+  is kept as the renderer decodes it at upload (cPCGraphicsMan::uploadTexture -> GfxVersionLabelNoteTexture, the
+  textures named "font:"; the game's texels are gone by the next frame), and the first DrawFrame with the font loaded
+  composes the line once into a coverage mask at the font's size (29 px a line). The boot's first ~0.5 s (the load
+  icon, before the font) have no label; everything after, movies included, does.
+- **Layout:** anchored to the picture's bottom-right corner like the race HUD's right-hand groups (S10 / U1: never
+  stretched), in units of a 1080-high canvas: a 20-unit line, 12 units in from the right edge, the baseline 9 units
+  up, at least 12 px. Below everything in that corner at 4:3, 16:9 and 21:9: the race HUD's boost meter and "S",
+  the loading screen's "Press X to skip", the menus' button legends and pc/ui's prompt bar all end at least ~40
+  units higher (checked in frame dumps of the title, menus, loading, race, results and the hub's sign-in).
+- **Look:** white at 70% over a #000e1e shadow at 55%, offset 1.5 units down-right; the font's characters a pixel
+  apart (two more round '+'), scaled from the mask with 4 x 4 bilinear supersampling (rebuilt only when the size
+  changes). Drawn last: after the picture, pc/ui, the performance overlay and the console.
+- **Back ends:** D3D11 draws it in present() on the back buffer through a cGfxScreenPanel at a pixel position (the
+  panel's shader now samples by uv, so it can sit anywhere). The software back end (640 x 448 frames) blends it into
+  its frame only for dumps that ask for it.
+- **Frame dumps and gates:** `SSX3_VERSION_LABEL` unset: on screen, never in dumps (D3D11 draws it after its window
+  dump), so dumps compare across builds; `=1`: in the dumps too (for checking it by eye); `=0`: off (tests only).
+  No setting hides it.
+- **Elsewhere:** the log's first line (`[build] ALPHA 0.2.0 dev (...), build id ...`: HostLogBuild, before any
+  other line on both hosts), crash reports (host/plat/wincrash.c), the performance overlay's last box (BUILD), the
+  input record's header (the commit), the hub's admin status / accounts, and Update needed ("You have X; the server
+  needs Y": pc/hub PcHubUpdateText from the 426's `need`).
