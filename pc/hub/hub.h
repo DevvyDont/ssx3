@@ -225,7 +225,9 @@ enum PcHubLobbyState { kPcHubLobbyNone = 0, kPcHubLobbyOpen, kPcHubLobbyStarting
 
 /**
  * Round OL1b: the events (the course's: PcHubTrackEvent). 0-2 are PcPackMode's race, slopestyle and big air; Super
- * Pipe and Free Ride are SSX 3's own (docs/online/MODES_ONLINE.md 1.1).
+ * Pipe and Free Ride are SSX 3's own (docs/online/MODES_ONLINE.md 1.1). Round EV: Backcountry, SSX 3's backcountry
+ * trick event (Happiness Jam ...: the game's Rival Points, a 300 s run) at 14-16, a trick event (its label "Backcountry
+ * Jam" / "Backcountry Showoff"); the backcountry also runs a Race. A backcountry track's mode names its event.
  */
 enum PcHubEventKind {
     kPcHubEventRace = 0,
@@ -233,7 +235,8 @@ enum PcHubEventKind {
     kPcHubEventBigAir = 2,
     kPcHubEventSuperPipe = 3,
     kPcHubEventFreeRide = 4,
-    kPcHubEventCount = 5
+    kPcHubEventBackcountryJam = 5,
+    kPcHubEventCount = 6
 };
 /** Round OM1a / OL1b: the trick events' formats (PcHubRules::format; race.results' "format"). */
 enum PcHubFormat { kPcHubFormatNone = 0, kPcHubFormatShowoff = 1, kPcHubFormatJam = 2 };

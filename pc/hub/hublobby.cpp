@@ -124,8 +124,11 @@ namespace {
 
 /** The page id: the PS2's online menu, as the hub's (cFECustom::getPrevState(9) builds the main menu). */
 const int kPageId = 9;
-/** SSX 3's race tracks for online races (eBELocationID 0 .. 4: the five peaks' race events). */
-const int kSsx3Races[] = {0, 1, 2, 3, 4};
+/**
+ * SSX 3's race tracks for online races (eBELocationID 0 .. 4: the five peaks' race events; round EV: and the
+ * backcountry, 14 .. 16: Peak 1-3's backcountry runs, a track's mode Race).
+ */
+const int kSsx3Races[] = {0, 1, 2, 3, 4, 14, 15, 16};
 const int kSsx3RaceCount = (int)(sizeof kSsx3Races / sizeof kSsx3Races[0]);
 
 /** "m:ss" of @p ms. */
@@ -964,7 +967,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         HostLog("hub", "ui: lobby: track %s, %s; rules: %s", s.track.title, PcHubEventName(event), lines);
     }
 
-    /** Round OL1b: SSX 3's tracks of event @p event (the race locations, the trick events', Free Ride's). */
+    /**
+     * Round OL1b: SSX 3's tracks of event @p event (the race locations, the trick events', Free Ride's). Round EV:
+     * the races' include the backcountry (14-16), and the backcountry Jam's are 14-16.
+     */
     static int Ssx3Count(int event)
     {
         return event == kPcHubEventRace ? kSsx3RaceCount : event == kPcHubEventFreeRide ? PcHubFreeRideCount() : 3;
@@ -974,9 +980,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         if (event == kPcHubEventFreeRide)
             return PcHubFreeRideLocation(i);
         return event == kPcHubEventRace ? kSsx3Races[i] : event == kPcHubEventSlopestyle ? 5 + i
-               : event == kPcHubEventBigAir ? 8 + i : 11 + i;
+               : event == kPcHubEventBigAir ? 8 + i : event == kPcHubEventBackcountryJam ? 14 + i : 11 + i;
     }
-    /** The pack mode an SSX 3 event's track carries (PcHubTrack::mode). */
+    /**
+     * The pack mode an SSX 3 event's track carries (PcHubTrack::mode). Round EV: on the backcountry (14-16) it names
+     * the event: Race, Free Ride, or the backcountry Jam (kPcModeFreestyle; pc/hub/hubrules.cpp PcHubTrackEvent).
+     */
     static int Ssx3Mode(int event)
     {
         return event == kPcHubEventFreeRide ? kPcModeFreeRide : event == kPcHubEventBigAir ? kPcModeBigAir
@@ -1026,6 +1035,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                                                 PcHubGetLobby().settings.track) == e ? kPcUiDefault : 0,
                                             e == kPcHubEventFreeRide ? "Free Ride: explore the mountain together."
                                             : e == kPcHubEventRace   ? "Races: first to the bottom."
+                                            : e == kPcHubEventBackcountryJam
+                                                ? "Tricks down a backcountry run, 5 minutes: Jam (2-6 riders) or "
+                                                  "Showoff (1v1). Backcountry races are under Race."
                                                 : "A trick event: Jam (2-6 riders) or Showoff (1v1).");
                 // round HL2: a chip shows its event's tracks when chosen (a click, Cross) or reached by the pad or
                 // the keys, never when the pointer only passes over it on its way to a tile (a pass over Big Air
@@ -1058,7 +1070,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 char id[12];
                 snprintf(id, sizeof id, "t%d", i);
                 bool races = trackRaces(mSheetTab, i);
-                bool here = (mSheetTab == 0 && cur.pack < 0 && cur.location == Ssx3Location(mSheetEvent, i))
+                bool here = (mSheetTab == 0 && cur.pack < 0 && cur.location == Ssx3Location(mSheetEvent, i)
+                             && PcHubTrackEvent(cur) == mSheetEvent)       // round EV: the backcountry's 3 events
                             || (mSheetTab > 0 && cur.pack == mSheetTab - 1
                                 && !strcmp(cur.engine, PcPacksTrack(mSheetTab - 1, i)->engine));
                 PcUiItemState st = PcUiItem(id, tr, (races ? 0 : kPcUiDisabled) | (here ? kPcUiDefault : 0),
@@ -1201,7 +1214,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 label = "Format";
                 snprintf(value, sizeof value, "%s", PcHubFormatName(mRules.format));
                 help = mRules.format == kPcHubFormatShowoff     // round UX2: plain English (HUB.md 28.5)
-                           ? "Showoff: two riders on one shared clock, with checkpoints and pickups. Contact is on."
+                           ? (event == kPcHubEventBackcountryJam    // round EV: 5 minutes, no checkpoints
+                                  ? "Showoff: two riders, 5 minutes to the bottom; the best score wins. Contact is on."
+                                  : "Showoff: two riders on one shared clock, with checkpoints and pickups. Contact "
+                                    "is on.")
                            : "Jam: 2 to 6 riders, each on their own clock with their own pickups. Riders are ghosts.";
                 break;
             case kRowHeats:

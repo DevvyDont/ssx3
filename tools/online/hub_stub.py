@@ -395,12 +395,45 @@ def auth_self_test():
         pre = preset_settings("loc=12/format=showoff/heats=3/score=total/contact=0")
         check("presets: keys", (pre["track"]["location"], pre["rules"]["heats"], pre["rules"]["heat_score"],
                                 pre["rules"]["contact"]) == (12, 3, "total", 0))
-        for spec in ("event=race/loc=10", "loc=17", "colour=red", "event=halfpipe"):
+        for spec in ("event=race/loc=10", "loc=17", "colour=red", "event=halfpipe", "event=bcjam/loc=5"):
             try:
                 preset_settings(spec)
                 check(f"presets: {spec} refused", False)
             except ValueError:
                 pass
+        # round EV (fork issue #19): the backcountry's three events, by its track's mode
+        bc = {"pack": -1, "location": 15, "engine": "", "title": "", "mode": 0}
+        check("backcountry: the track's mode names the event (0 Race, 1 Jam, 4 Free Ride; no mode: Free Ride)",
+              [track_event(dict(bc, mode=m)) for m in (0, 1, 4)] == ["race", "bcjam", "freeride"]
+              and track_event({"pack": -1, "location": 16}) == "freeride")
+        st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": dict(bc, mode=1), "event": "bcjam",
+                                                              "rules": {"format": "jam", "heats": 2}}, tok[0])
+        r = d.get("lobby", {}).get("settings", {})
+        check("backcountry: a Jam on Ruthless taken (event bcjam, Jam, 2 heats)",
+              st == 200 and r.get("event") == "bcjam" and r.get("rules", {}).get("format") == "jam"
+              and r.get("rules", {}).get("heats") == 2)
+        st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": dict(bc, mode=0), "event": "bcjam"}, tok[0])
+        check("backcountry: an event the track's mode does not name refused", st == 409)
+        st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": dict(bc, mode=0), "event": "race"}, tok[0])
+        r = d.get("lobby", {}).get("settings", {})
+        check("backcountry: a Race on Ruthless taken (race rules: no format)",
+              st == 200 and r.get("event") == "race" and r.get("rules", {}).get("format") == "")
+        check("backcountry: the descriptor check takes a Race and a Jam at 14-16, not a Jam at 5 or a Race at 17",
+              not any(descriptor_problem(desc(loc, 2, e)) for e in ("race", "bcjam") for loc in BACKCOUNTRY)
+              and descriptor_problem(desc(5, 2, "bcjam")) and descriptor_problem(desc(17, 2, "race")))
+        check("backcountry: the Jam's lines", rules_lines(rules_default("bcjam", "showoff"), "bcjam")
+              == ["format showoff", "heats 1", "heat_score best", "contact 1"])
+        pre = [preset_settings(x) for x in ("bcrace", "bcjam", "bcjam-showoff", "loc=16")]
+        check("backcountry: presets bcrace, bcjam, bcjam-showoff (Happiness), loc=16 (Free Ride)",
+              [(x["track"]["location"], track_event(x["track"]), x["rules"]["format"]) for x in pre]
+              == [(14, "race", ""), (14, "bcjam", "jam"), (14, "bcjam", "showoff"), (16, "freeride", "")])
+        two = [m[0] for m in S.lobbies[code].members][:2]
+        port = S.port
+        texts = [Race(two, dict(bc, mode=m), None).descriptor().splitlines() for m in (0, 1)]
+        S.next_race, S.port = S.next_race - 2, port     # (not started: no race id or port spent)
+        check("backcountry: a Race's descriptor (path 2, mode 0, event 0, 4 AI) and a Jam's (mode 6, event 5, no AI)",
+              all(x in texts[0] for x in ("location 15", "path 2", "mode 0", "event 0", "ai 4", "riders 6"))
+              and all(x in texts[1] for x in ("location 15", "path 2", "mode 6", "event 5", "ai 0", "riders 2")))
         # six humans: the descriptor every member gets carries the lobby's rules (the text only: no server started)
         six = [call("POST", "/v1/auth/dev", {"name": f"six{i}"})[1].get("access", "") for i in range(6)]
         st, d = call("POST", "/v1/lobbies", {"settings": {"track": {"pack": -1, "location": 2, "engine": "",
@@ -840,22 +873,32 @@ def showoff_track():
 
 # ---- round OL1b: a lobby's rules and Quick Match's defaults (docs/online/HUB.md section 25) ----
 # The event follows the course: (descriptor mode, event) and SSX 3's locations per event (MODES_ONLINE.md 1.1).
-EVENT_CODES = {"race": (0, 0), "slopestyle": (1, 1), "bigair": (2, 3), "superpipe": (3, 2), "freeride": (4, 12)}
+# Round EV (fork issue #19; MODES_ONLINE.md section 16): the backcountry (14-16) runs three events, its track's `mode`
+# names which (BACKCOUNTRY_MODES: the client's PcPackMode): Free Ride, a Race (the online race on the course the
+# game's backcountry race rides) and Backcountry ("bcjam": the game's Rival Points event, Happiness Jam ..., a 300 s
+# trick run; Jam or Showoff).
+EVENT_CODES = {"race": (0, 0), "slopestyle": (1, 1), "bigair": (2, 3), "superpipe": (3, 2), "freeride": (4, 12),
+               "bcjam": (6, 5)}
 EVENT_NAMES = {"race": "Race", "slopestyle": "Slopestyle", "bigair": "Big Air", "superpipe": "Super Pipe",
-               "freeride": "Free Ride"}
-EVENT_LOCATIONS = {"race": [0, 1, 2, 3, 4], "slopestyle": [5, 6, 7], "bigair": [8, 9, 10],
-                   "superpipe": [11, 12, 13], "freeride": [14, 15, 16]}
+               "freeride": "Free Ride", "bcjam": "Backcountry"}
+EVENT_LOCATIONS = {"race": [0, 1, 2, 3, 4, 14, 15, 16], "slopestyle": [5, 6, 7], "bigair": [8, 9, 10],
+                   "superpipe": [11, 12, 13], "freeride": [14, 15, 16], "bcjam": [14, 15, 16]}
+BACKCOUNTRY = (14, 15, 16)
+BACKCOUNTRY_MODES = {"race": 0, "bcjam": 1, "freeride": 4}    # a backcountry track's mode per event
 QUEUE_EVENTS = ["race", "slopestyle", "bigair", "superpipe"]   # the client's PcHubEventKind 0-3 (no Free Ride)
 FREERIDE_STARTS = {14: 10, 15: 9, 16: 7}  # start points per location: Peak 1-3's backcountry (OF1, OF2)
 TIMERS = (300, 600, 900, 1800, 0)   # Free Ride's timer choices, seconds (0: no limit)
-TRICK = ("slopestyle", "bigair", "superpipe")
+TRICK = ("slopestyle", "bigair", "superpipe", "bcjam")
 
 
 def track_event(track):
-    """The event of TRACK (a lobby's or a match's): an SSX 3 location's, or a Track Packs track's mode."""
+    """The event of TRACK (a lobby's or a match's): an SSX 3 location's, or a Track Packs track's mode. Round EV: a
+    backcountry track's (14-16) mode names its event (BACKCOUNTRY_MODES; any other mode: Free Ride)."""
     if int(track.get("pack", -1)) >= 0:
         return {1: "slopestyle", 2: "bigair", 4: "freeride"}.get(int(track.get("mode", 0)), "race")
     loc = int(track.get("location", 0))
+    if loc in BACKCOUNTRY:
+        return {0: "race", 1: "bcjam"}.get(int(track.get("mode", 4)), "freeride")
     return next((e for e, locs in EVENT_LOCATIONS.items() if loc in locs), "race" if loc < 14 else "freeride")
 
 
@@ -902,9 +945,9 @@ def rules_fit(rules, event, location):
 # (src/be/beintnewrace.cpp, matched): 0-4 race, 5-7 Slopestyle, 8-10 Big Air, 11-13 Super Pipe, 14-21 Free Ride
 # (the hubs 17-21 have no start point of their own: not offered); the game's event and mode codes are EVENT_CODES
 # (gameEventDB's iValidMode).
-def course_event(loc):
-    """The event of SSX 3 course LOC that online offers (EVENT_LOCATIONS), or None."""
-    return next((e for e, locs in EVENT_LOCATIONS.items() if loc in locs), None)
+def course_events(loc):
+    """The events SSX 3 course LOC runs online (EVENT_LOCATIONS; round EV: the backcountry's three), or []."""
+    return [e for e, locs in EVENT_LOCATIONS.items() if loc in locs]
 
 
 def track_problem(track, event=None):
@@ -918,14 +961,17 @@ def track_problem(track, event=None):
         return "That track is not valid."
     if pack >= 0:
         return "Track Packs tracks can't be raced online yet."
-    course = course_event(loc)
-    if course is None:
+    course = course_events(loc)
+    if not course:
         return f"Location {loc} is not an online course."
     if event is not None and event not in EVENT_CODES:
         return f"There is no event {event!r}."
-    if event is not None and event != course:
-        title = track.get("title") or f"location {loc}"
-        return f"{EVENT_NAMES[event]} doesn't run on {title}: it is a {EVENT_NAMES[course]} course."
+    title = track.get("title") or f"location {loc}"
+    if event is not None and event not in course:
+        return (f"{EVENT_NAMES[event]} doesn't run on {title}: it is a "
+                f"{' / '.join(EVENT_NAMES[e] for e in course)} course.")
+    if event is not None and event != track_event(track):      # round EV: a backcountry track's mode is its event
+        return f"{EVENT_NAMES[event]} on {title} needs the track's mode {BACKCOUNTRY_MODES.get(event, 0)}."
     return None
 
 
@@ -942,7 +988,7 @@ def descriptor_problem(text):
     name = next((e for e, codes in EVENT_CODES.items() if codes == (mode, event)), None)
     if name is None:
         return f"mode {mode} and event {event} are not one event's"
-    if loc != 22 and course_event(loc) != name and not (name == "freeride" and 17 <= loc <= 21):
+    if loc != 22 and name not in course_events(loc) and not (name == "freeride" and 17 <= loc <= 21):
         return f"location {loc} is not a {EVENT_NAMES[name]} course"
     return None
 
@@ -953,7 +999,10 @@ PRESETS = {"race": "event=race", "race-3heats": "event=race/heats=3/score=time",
            "slopestyle": "event=slopestyle/format=jam", "slopestyle-showoff": "event=slopestyle/format=showoff",
            "bigair": "event=bigair/format=jam", "bigair-showoff": "event=bigair/format=showoff",
            "superpipe": "event=superpipe/format=jam", "superpipe-showoff": "event=superpipe/format=showoff",
-           "freeride": "event=freeride/session=300"}
+           "freeride": "event=freeride/session=300",
+           # round EV: the backcountry's Race and Jam (Happiness: location 14)
+           "bcrace": "event=race/loc=14", "bcjam": "event=bcjam/format=jam",
+           "bcjam-showoff": "event=bcjam/format=showoff"}
 
 
 def preset_settings(spec):
@@ -975,11 +1024,13 @@ def preset_settings(spec):
     if event is not None and event not in EVENT_LOCATIONS:
         raise ValueError(f"event {event!r}: one of {', '.join(EVENT_LOCATIONS)}")
     loc = int(kv["loc"]) if "loc" in kv else EVENT_LOCATIONS[event or "race"][0]
-    track = {"pack": -1, "location": loc, "engine": "", "title": "", "mode": 0}
+    # round EV: a backcountry track's mode names its event (Free Ride unless the preset names another)
+    mode = BACKCOUNTRY_MODES.get(event or "freeride", 4) if loc in BACKCOUNTRY else 0
+    track = {"pack": -1, "location": loc, "engine": "", "title": "", "mode": mode}
     why = track_problem(track, event)
     if why:
         raise ValueError(why)
-    event = course_event(loc)
+    event = track_event(track)
     rules = {"format": kv.get("format", "jam")}
     for k in ("heats", "contact", "start", "session", "finish"):
         if k in kv:
@@ -1877,7 +1928,8 @@ def clean_track(t):
     out.setdefault("location", 0)
     out.setdefault("engine", "")
     out.setdefault("title", "")
-    out.setdefault("mode", 0)
+    # round EV: a backcountry track (14-16) with no mode is the Free Ride it was before its mode named the event
+    out.setdefault("mode", 4 if out["pack"] < 0 and out["location"] in BACKCOUNTRY else 0)
     return out
 
 

@@ -287,7 +287,8 @@ int Simple(int kind)
  * test client's career profile; the looks go to the service). Round H4C: focus:ID (pc/ui's focus to item ID, as the
  * pad or the mouse would move it: the lobby's roster rows are m0 .. m5, its Ready / Start button cta).
  * Round OL1b: rules:K=V/K=V... (the host, in an open lobby: the rules sheet's call, PcHubLobbySetSettings; keys
- * loc (an SSX 3 location: the event follows), format (jam, showoff), heats (1-3), score (best, total, points, time),
+ * loc (an SSX 3 location: the event follows; round EV: event, after loc, the backcountry's: race, bcjam, freeride),
+ * format (jam, showoff), heats (1-3), score (best, total, points, time),
  * contact (0, 1), start (a start point), session (seconds), finish (0, 1); a refusal is logged and the next step goes
  * on), end (the host's End match, once the lobby's race is under way: the lobby's button's call; the step also runs
  * while this client races), open:rules / open:tracks (the lobby opens that sheet: frame dumps), quickmode:E.F (Quick
@@ -334,10 +335,17 @@ void TestRules(const char* text, PcHubLobbySettings* s)
             memset(&s->track, 0, sizeof s->track);
             s->track.pack = -1;
             s->track.location = v;
+            s->track.mode = v >= 14 && v <= 16 ? kPcModeFreeRide : kPcModeRace;  // round EV: the backcountry's
             s->track.mode = PcHubTrackEvent(s->track) == kPcHubEventFreeRide ? kPcModeFreeRide
                             : PcHubTrackEvent(s->track) == kPcHubEventBigAir  ? kPcModeBigAir
                             : PcHubTrackEvent(s->track) == kPcHubEventRace    ? kPcModeRace : kPcModeFreestyle;
             snprintf(s->track.title, sizeof s->track.title, "%s", PcHubLocationName(v));
+            PcHubRulesDefault(&s->rules, PcHubTrackEvent(s->track), s->rules.format);
+        } else if (!strcmp(key, "event")) {    // round EV: the backcountry's event (after loc): race, bcjam, freeride
+            for (int e = 0; e < kPcHubEventCount; e++)
+                if (!strcmp(val, PcHubEventKey(e)))
+                    s->track.mode = e == kPcHubEventRace ? kPcModeRace : e == kPcHubEventFreeRide ? kPcModeFreeRide
+                                                                                                  : kPcModeFreestyle;
             PcHubRulesDefault(&s->rules, PcHubTrackEvent(s->track), s->rules.format);
         } else if (!strcmp(key, "format")) {
             s->rules.format = !strcmp(val, "showoff") ? kPcHubFormatShowoff : kPcHubFormatJam;
@@ -598,8 +606,9 @@ void Load()
     if (!rules)
         PcHubRulesDefault(&gLobbyChoices.rules, event, kPcHubFormatJam);
     PcHubRulesFit(&gLobbyChoices.rules, event, gLobbyChoices.track.location);
-    if (!PcHubEventTrick(gQueueChoices.mode) && gQueueChoices.mode != kPcHubEventRace)
-        gQueueChoices.mode = kPcHubEventRace;               // Quick Match: races and the trick events (not Free Ride)
+    if ((!PcHubEventTrick(gQueueChoices.mode) && gQueueChoices.mode != kPcHubEventRace)
+        || gQueueChoices.mode > kPcHubEventSuperPipe)
+        gQueueChoices.mode = kPcHubEventRace;   // Quick Match: races and the trick events (not Free Ride, round EV's)
     if (gQueueChoices.format != kPcHubFormatShowoff)
         gQueueChoices.format = kPcHubFormatJam;
     if (ranks == kPcHubSlots && PcHubRidersValid(r))

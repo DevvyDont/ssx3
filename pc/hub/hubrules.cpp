@@ -8,7 +8,8 @@
 //   - races: heats (1-3), how heats add up (points per place, or total time), contact;
 //   - Slopestyle, Big Air and Super Pipe: the format (Jam: 2-6 riders, ghosted; Showoff: the 1v1), heats (1-3), how
 //     heats add up (the best heat or the total), contact;
-//   - Free Ride (private lobbies only): the location, the start point, the timer, the finish zones.
+//   - Free Ride (private lobbies only): the location, the start point, the timer, the finish zones;
+//   - round EV: the backcountry Jam (private lobbies only) as the trick events; a Race on the backcountry as a race.
 // Quick Match's defaults (the user's D2 and D7, main's choices): a race 1 heat with contact; Slopestyle 1 heat; Big
 // Air and Super Pipe 2 heats, the best counts; Jam without contact, Showoff with it. A new private lobby starts from
 // the same defaults.
@@ -62,7 +63,8 @@ const FreeRidePlace* Place(int location)
 
 bool Trick(int event)
 {
-    return event == kPcHubEventSlopestyle || event == kPcHubEventBigAir || event == kPcHubEventSuperPipe;
+    return event == kPcHubEventSlopestyle || event == kPcHubEventBigAir || event == kPcHubEventSuperPipe
+           || event == kPcHubEventBackcountryJam;
 }
 
 } // namespace
@@ -74,19 +76,24 @@ int PcHubTrackEvent(const PcHubTrack& t)
                : t.mode == kPcModeFreeRide ? kPcHubEventFreeRide : kPcHubEventRace;
     }
     int l = t.location;                     // SSX 3's locations (MODES_ONLINE.md 1.1)
+    if (l >= 14 && l <= 16)                 // round EV: the backcountry's three events, by the track's mode
+        return t.mode == kPcModeRace ? kPcHubEventRace : t.mode == kPcModeFreestyle ? kPcHubEventBackcountryJam
+                                                                                    : kPcHubEventFreeRide;
     return l >= 5 && l <= 7 ? kPcHubEventSlopestyle : l >= 8 && l <= 10 ? kPcHubEventBigAir
            : l >= 11 && l <= 13 ? kPcHubEventSuperPipe : l >= 14 && l <= 21 ? kPcHubEventFreeRide : kPcHubEventRace;
 }
 
 const char* PcHubEventName(int event)
 {
-    static const char* const kNames[kPcHubEventCount] = {"Race", "Slopestyle", "Big Air", "Super Pipe", "Free Ride"};
+    static const char* const kNames[kPcHubEventCount] = {"Race",      "Slopestyle", "Big Air",
+                                                         "Super Pipe", "Free Ride", "Backcountry"};
     return event >= 0 && event < kPcHubEventCount ? kNames[event] : "Race";
 }
 
 const char* PcHubEventKey(int event)
 {
-    static const char* const kKeys[kPcHubEventCount] = {"race", "slopestyle", "bigair", "superpipe", "freeride"};
+    static const char* const kKeys[kPcHubEventCount] = {"race",      "slopestyle", "bigair",
+                                                        "superpipe", "freeride",   "bcjam"};
     return event >= 0 && event < kPcHubEventCount ? kKeys[event] : "race";
 }
 

@@ -78,6 +78,8 @@
 # descriptor's riders (Showoff 2, a Jam its humans, a race 6); its results: a race marks the local human's row, a
 # trick event marks none, and a Showoff or a Jam has its outcome line and at most 2 or 3 medals. The stub's Race Again
 # keeps a trick event's event and format (with --showoff, every race a Showoff).
+# Round EV (MODES_ONLINE.md section 16, fork issue #19): the backcountry's events by --rules loc=14..16/event=race
+# (a Race: AI fill, 6 riders) or loc=14..16/event=bcjam/format=jam|showoff (Backcountry, a trick event: mode 6).
 # Round HL2 (HUB.md section 31): --next SPEC[;SPEC...] (with --lobby) plays a second match: after match 1 the host's
 # lobby shows the last match (its "view: the last match" line), switches to the lobby (open:lobby, as Select does),
 # sets each SPEC in turn as the rules sheet would (SSX3_HUB_TEST rules:SPEC; e.g.
@@ -602,7 +604,8 @@ for f in sorted(glob.glob(os.path.join(r, "*.log"))):
             results.setdefault(race, []).append(text)
 def what(d):
     mode, fmt = d.get("mode", "?"), d.get("format", "")
-    ev = {"0": "race", "1": "Slopestyle", "2": "Big Air", "3": "Super Pipe"}.get(mode, "event " + mode)
+    ev = {"0": "race", "1": "Slopestyle", "2": "Big Air", "3": "Super Pipe", "6": "Backcountry"}.get(mode,
+                                                                                                "event " + mode)
     return ev + (" " + fmt.capitalize() if fmt else "") + ", " + d.get("riders", "?") + " riders"
 bad, ok = [], []
 for race in sorted(set(k[0] for k in lines) | set(results)):
@@ -610,7 +613,7 @@ for race in sorted(set(k[0] for k in lines) | set(results)):
     if d.get("freeride") == "1":        # a Free Ride session: check_freeride's (round OF2)
         ok.append(f"race {race}: a free ride (check_freeride checks it)")
         continue
-    trick = d.get("mode") in ("1", "2", "3")
+    trick = d.get("mode") in ("1", "2", "3", "6")     # round EV: 6, the backcountry Jam (the game's Rival Points)
     fmt = d.get("format", "")
     said = []
     got = lines.get((race, "countdown"), {})

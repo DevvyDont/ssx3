@@ -130,12 +130,14 @@ const double kCrossHoldMs = 250.0, kCrossFadeMs = 700.0;
 
 /**
  * Round LS: the descriptor's event as the hub names it (pc/hub/hubrules.cpp PcHubEventName: the game mode 0 Race .. 3
- * Super Pipe; a free ride's descriptor is Free Ride).
+ * Super Pipe; a free ride's descriptor is Free Ride; round EV: mode 6, the game's Rival Points, the backcountry Jam).
  */
 int Event(const PcRaceDesc& d)
 {
     if (d.fr.on)
         return kPcHubEventFreeRide;
+    if (d.gameMode == 6)
+        return kPcHubEventBackcountryJam;
     return d.gameMode >= kPcHubEventRace && d.gameMode <= kPcHubEventSuperPipe ? d.gameMode : kPcHubEventRace;
 }
 
