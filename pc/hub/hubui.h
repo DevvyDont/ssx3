@@ -34,6 +34,25 @@ enum {
 void PcHubLoadSetSlot(int slot, int state, int pingMs);
 /** The time left before the AUTO deadline, ms (-1: none known). */
 void PcHubLoadSetDeadline(int msLeft);
+struct PcRaceDesc;
+/**
+ * Round LS: race @p d's event as the lobby names it ("Race", "Slopestyle Jam", "Big Air Showoff", "Free Ride"), with
+ * @p heat a match's first heat ("Race  -  Heat 1 of 3"); pc/hub/hubload.cpp.
+ */
+void PcHubLoadEventLabel(const PcRaceDesc& d, bool heat, char* buf, int size);
+/** Round LS: race @p d's hub event (kPcHubEvent*: the game mode, a free ride's Free Ride); pc/hub/hubload.cpp. */
+int PcHubLoadEvent(const PcRaceDesc& d);
+
+// ---- the way back from a race (pc/hub/hubreturn.cpp, round LS) ----
+/**
+ * The results screen's crossfade into the hub's page: the hub's pages call it last in their pc/ui frame (before
+ * PcUiEnd), so the results dissolve over the page's first frames. No-op otherwise.
+ */
+void PcHubReturnTop(void);
+/** hub_return (pc/hub/hubrace.cpp): the hub's page opens now: the crossfade begins (the front end's fade not drawn). */
+void PcHubReturnOpened(void);
+/** pc/hub/hubrace.cpp: 1 while the next front end's start opens the hub (a hub race under way or just over). */
+int PcHubRaceReturning(void);
 
 // ---- shared drawing (pc/hub/hublobby.cpp) ----
 /** The orange title plate at the top left ("Lobby", "Online - Race"), sliding in by @p in (0 .. 1). */

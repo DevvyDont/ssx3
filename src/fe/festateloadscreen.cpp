@@ -27,6 +27,7 @@
 #include "world/world.h"
 #include "world/worldcache.h"
 #include "placementnew.h"
+#include "pc_hook.h"
 
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_load);
@@ -314,7 +315,8 @@ bool cFELoadScreen::render()
         return false;
     }
     if (!drawFade()) {
-        cUIEngine_render2D(mpUI);
+        if (!PC_HOOK_HANDLED(fe_load_2d, this)) // PC: after an online race, pc/ui's results (pc/hub/hubreturn.cpp)
+            cUIEngine_render2D(mpUI);
     }
     graphicsMan = (cPS2GraphicsMan*)GrMan;
     graphicsMan->DrawFrame();

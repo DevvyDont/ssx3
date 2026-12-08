@@ -226,6 +226,26 @@ int PcRaceGetDesc(PcRaceDesc* out);
 /** Round N3H: the number of the race loaded last (1 for the process's first; a reload keeps it), 0 before any. */
 int PcRaceNumber(void);
 
+/** Round LS: one rider's result at the race's end (PcRaceLastResults; the return screen's card). */
+typedef struct PcRaceResultRow {
+    int rider;          ///< the rider: its descriptor slot
+    int place;          ///< 1-6, as the results screen ranks it
+    int score;          ///< races: the time in 1/60 s; trick events: points; over heats: the match's total
+    int dnf;            ///< did not finish (over heats: finished no heat)
+    int autoRode;       ///< the server's bot rode it (AUTO)
+    int character;      ///< the character ridden (-1: not known)
+} PcRaceResultRow;
+
+/**
+ * Round LS (the online return screen, pc/hub/hubreturn.cpp): the standings of the race that ended last on this machine
+ * (simulation state at its end, read when the race's standings are logged; a match's are its totals), by rider.
+ * @param race   out: its PcRaceNumber
+ * @param local  out: the local human's slot in it (-1: none, the server)
+ * @param desc   out: its descriptor
+ * @return the rows (0: no race has ended yet)
+ */
+int PcRaceLastResults(PcRaceResultRow* rows, int maxRows, int* race, int* local, PcRaceDesc* desc);
+
 /** pc/hooks.cpp's tick_input, before the rollback's: every human slot's pad from the race's input timeline. */
 struct cGame;
 void PcRaceTickInput(struct cGame* game);

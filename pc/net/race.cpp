@@ -1669,9 +1669,43 @@ int TopOverlay(const cGame* game)
     return st ? st->mOVID : 0;
 }
 
+/** Round LS: the last race's standings (PcRaceLastResults), kept when they are logged. */
+struct LastResults {
+    int count, race, local;
+    PcRaceDesc desc;
+    PcRaceResultRow row[kPcRaceSlots];
+} sLast;
+
+/** Round LS: the race's standings into sLast (a format's or a match's results over the game's tables). */
+void KeepResults(const cGame* game)
+{
+    int riders = game && game->AI ? game->AI->NumberOfRidersAllocated : 0;
+    sLast.count = 0;
+    sLast.race = s.races;
+    sLast.local = s.local;
+    sLast.desc = s.desc;
+    for (int i = 0; i < riders && i < kPcRaceSlots; i++) {
+        PcRaceResultRow& r = sLast.row[sLast.count++];
+        const cRider* rd = game->AI->Riders[i];
+        r.rider = i;
+        r.place = cGameModeMan_iRanking[i] + 1;
+        r.score = (int)cGameModeMan::uiFinalScores[i];
+        r.dnf = cGameModeMan::bDidNotFinish[i] != 0;
+        r.autoRode = i < s.desc.humans && PcNetSlotOnAuto(i);
+        r.character = rd ? (int)cBELibrary_getCharacterID(rd->mAIIndex) : -1;
+        int sc, pl, dnf, au, fin;
+        if (i < s.desc.humans && PcNetFormatSlotResult(i, &sc, &pl, &dnf, &au)) {
+            r.score = sc, r.place = pl, r.dnf = dnf, r.autoRode = r.autoRode || au;
+        }
+        if (PcNetMatchSlotTotal(i, &sc, &fin))
+            r.score = sc, r.dnf = !fin;         // a match: its total over the heats (its places are in the tables)
+    }
+}
+
 /** The race's standings at its end (simulation state, the same on every machine): each rider's place and score. */
 void LogStandings(const cGame* game)
 {
+    KeepResults(game);
     char line[400];
     int n = 0, riders = game && game->AI ? game->AI->NumberOfRidersAllocated : 0;
     for (int i = 0; i < riders && i < kPcRaceSlots && n < (int)sizeof line - 60; i++)
@@ -1736,6 +1770,17 @@ void ResultsFrame(struct cGame* game)
 }
 
 } // namespace
+
+extern "C" int PcRaceLastResults(PcRaceResultRow* rows, int maxRows, int* race, int* local, PcRaceDesc* desc)
+{
+    int n = sLast.count < maxRows ? sLast.count : maxRows;
+    for (int i = 0; i < n; i++)
+        rows[i] = sLast.row[i];
+    *race = sLast.race;
+    *local = sLast.local;
+    *desc = sLast.desc;
+    return n;
+}
 
 // ---- the hooks ------------------------------------------------------------------------------------------------------
 

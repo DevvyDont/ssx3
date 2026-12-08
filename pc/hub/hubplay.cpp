@@ -1070,6 +1070,7 @@ struct cPCHubPlay : public cFEState {
             actions[n] = kPcUiBack, labels[n++] = "Play";
         }
         PcUiPromptBar(mDialog ? "" : PcUiHelp(), actions, labels, n);
+        PcHubReturnTop();   // round LS: back from a race, its results dissolving over the page's first frames
         PcUiEnd();
     }
 

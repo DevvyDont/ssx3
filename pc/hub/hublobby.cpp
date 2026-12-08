@@ -276,6 +276,7 @@ struct cPCHubUiScreen : public cFEState {
         build();
         if (PcUiFocusMoved())
             sound(cUISoundInterface::kMenuNavVertical);
+        PcHubReturnTop();   // round LS: back from a race, its results dissolving over the page's first frames
         PcUiEnd();
     }
 

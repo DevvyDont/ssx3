@@ -101,6 +101,17 @@ struct cGameLoadScreen;
 PC_HOOK_DECL_INT(game_load_2d, (struct cGameLoadScreen* screen));
 PC_HOOK_DECL_INT(game_load_pictures, (struct cGameLoadScreen* screen));
 PC_HOOK_DECL_INT(game_load_hold, (struct cGameLoadScreen* screen));
+/* Round LS: the way back from an online race to the menus (pc/hub/hubreturn.cpp). fe_preload_2d (cPreFELoadScreen::
+ * render) and fe_load_2d (cFELoadScreen::render, when the fade does not cover the screen) draw pc/ui's results screen
+ * and nonzero skip the load indicator / the front-end load screen's own 2D; fe_load_hold (cLoadScreen::loseFocus, once
+ * the load is at 100%: every load screen's) nonzero keeps the screen up (the results' shortest showing). All 0 offline,
+ * in classic and for any other load screen. */
+struct cPreFELoadScreen;
+struct cFELoadScreen;
+struct cLoadScreen;
+PC_HOOK_DECL_INT(fe_preload_2d, (struct cPreFELoadScreen* screen));
+PC_HOOK_DECL_INT(fe_load_2d, (struct cFELoadScreen* screen));
+PC_HOOK_DECL_INT(fe_load_hold, (struct cLoadScreen* screen));
 /* cGame::update's 30 fps lock (cAppMan::mLock30Fps: split screen, or a painted area), kept or lifted by the setting
  * ps2_30fps_lock (pc/framerate.cpp); @p views is the number of views (2: split screen). */
 PC_HOOK_DECL(game_lock30fps, (int* lock, unsigned int views));

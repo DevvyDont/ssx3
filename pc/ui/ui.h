@@ -107,6 +107,16 @@ PcUiRect PcUiSafe(void);
 unsigned int PcUiNowMs(void);
 /** The whole list's opacity (a screen fading out as it leaves). */
 void PcUiSetOpacity(float alpha);
+/**
+ * Round LS: a mark in this frame's list (PcUiFadeSince): what is drawn after it can be faded on its own, e.g. a screen
+ * dissolving over the page drawn under it in the same frame.
+ */
+struct PcUiMarkPos {
+    int quads, textVertices;
+};
+PcUiMarkPos PcUiMark(void);
+/** Round LS: everything drawn since @p mark (its shapes and its text) at @p alpha of its opacity. */
+void PcUiFadeSince(const PcUiMarkPos& mark, float alpha);
 
 // ---- input ----
 /** Queues @p action (PcUiAction) for the next frame (the state's onInputBegin, the prompt bar's clicks). */

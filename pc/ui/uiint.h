@@ -14,5 +14,9 @@ sGfxUiQuad* PcUiQuadLast(void);
 void PcUiTextBegin(void);
 /** uitext.cpp: the frame's text for GfxUiSubmit, its alpha times @p opacity (PcUiSetOpacity). */
 const sGfxUiText* PcUiTextEnd(float opacity);
+/** Round LS: the text vertices drawn so far this frame (PcUiMark). */
+int PcUiTextVertices(void);
+/** Round LS: the text vertices from @p first on at @p alpha of their opacity (PcUiFadeSince). */
+void PcUiTextFadeFrom(int first, float alpha);
 
 #endif /* PC_UI_UIINT_H */

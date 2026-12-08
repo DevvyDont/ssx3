@@ -2500,6 +2500,8 @@ INCLUDE_ASM("main/gameload", cLoadScreen_loseFocus);
 bool cLoadScreen::loseFocus()
 {
     if (cAppMan_TheAppMan->LoadTimer.loadpercent == 100.0f) {
+        if (PC_HOOK_HANDLED(fe_load_hold, this))    // PC: the online results' shortest showing (pc/hub/hubreturn.cpp)
+            return false;
         return cFadeScreen::loseFocus();
     }
     return false;

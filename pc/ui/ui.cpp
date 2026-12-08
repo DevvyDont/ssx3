@@ -530,6 +530,24 @@ void PcUiSetOpacity(float alpha)
     gOpacity = alpha < 0.0f ? 0.0f : alpha > 1.0f ? 1.0f : alpha;
 }
 
+PcUiMarkPos PcUiMark(void)
+{
+    PcUiMarkPos m = {gNumQuads, PcUiTextVertices()};
+    return m;
+}
+
+void PcUiFadeSince(const PcUiMarkPos& mark, float alpha)
+{
+    if (alpha >= 1.0f)
+        return;
+    for (int i = mark.quads; i < gNumQuads; i++) {
+        gQuads[i].fill = PcUiAlpha(gQuads[i].fill, alpha);
+        gQuads[i].fill2 = PcUiAlpha(gQuads[i].fill2, alpha);
+        gQuads[i].line = PcUiAlpha(gQuads[i].line, alpha);
+    }
+    PcUiTextFadeFrom(mark.textVertices, alpha);
+}
+
 // ---- input ----
 
 void PcUiPushAction(int action)

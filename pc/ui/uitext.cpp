@@ -234,6 +234,18 @@ const sGfxUiText* PcUiTextEnd(float opacity)
     return &gText;
 }
 
+int PcUiTextVertices(void)
+{
+    return gText.mNumVertices;
+}
+
+void PcUiTextFadeFrom(int first, float alpha)
+{
+    float a = alpha < 0.0f ? 0.0f : alpha > 1.0f ? 1.0f : alpha;
+    for (int i = first < 0 ? 0 : first; i < gText.mNumVertices; i++)
+        gText.mVertices[i].mA = (unsigned char)(gText.mVertices[i].mA * a + 0.5f);
+}
+
 float PcUiTextWidth(float size, const char* text)
 {
     cFont* f = text && *text ? Font() : 0;

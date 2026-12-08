@@ -551,6 +551,16 @@ void Draw(float opacity)
 
 } // namespace
 
+void PcHubLoadEventLabel(const PcRaceDesc& d, bool heat, char* buf, int size)
+{
+    EventLabel(d, heat, buf, size);
+}
+
+int PcHubLoadEvent(const PcRaceDesc& d)
+{
+    return Event(d);
+}
+
 const char* PcHubLocationName(int location)
 {
     return location >= 0 && location <= 16 ? cBELibrary_locationDB[location].locationName : "";

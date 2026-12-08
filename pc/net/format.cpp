@@ -685,6 +685,25 @@ extern "C" void PcNetFormatHeatRestart(int heat, int base)
             : "playing", sSim.autoNow[1] ? "on AUTO (frozen at 0)" : "playing");
 }
 
+extern "C" int PcNetFormatSlotResult(int slot, int* score, int* place, int* dnf, int* autoRode)
+{
+    if (!Formatted() || slot < 0 || slot >= kSlots || slot >= sCfg.slots)
+        return 0;
+    *score = sSim.score[slot];
+    *autoRode = sSim.endedAuto[slot] || sSim.botTicks[slot] > 0;
+    if (Jam()) {
+        *place = sSim.place[slot] + 1;
+        *dnf = 0;
+        const cGame* game = SSXApp ? SSXApp->Game : 0;
+        if (game && game->AI && slot < game->AI->NumberOfPlayersAllocated && game->AI->Players[slot])
+            *dnf = cGameModeMan::bDidNotFinish[game->AI->Players[slot]->mAIIndex] != 0;
+        return 1;
+    }
+    *dnf = sSim.finished[slot] == 2;
+    *place = sSim.winner < 0 || sSim.winner == slot ? 1 : 2;
+    return 1;
+}
+
 extern "C" int PcNetFormatSlotAuto(int slot)
 {
     return Formatted() && slot >= 0 && slot < kSlots && sSim.autoNow[slot];

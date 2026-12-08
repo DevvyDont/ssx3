@@ -393,7 +393,8 @@ bool cPreFELoadScreen::render()
         return false;
     }
     GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
-    cLoadIndicator_render(SSXApp->LoadIndicator);
+    if (!PC_HOOK_HANDLED(fe_preload_2d, this))  // PC: after an online race, pc/ui's results instead (pc/hub)
+        cLoadIndicator_render(SSXApp->LoadIndicator);
     GrMan->DrawFrame();
     return true;
 }

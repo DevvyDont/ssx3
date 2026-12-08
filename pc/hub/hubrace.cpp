@@ -22,6 +22,7 @@
 #include "pc_hook.h"
 #include "hub.h"
 #include "hubpage.h"
+#include "hubui.h"
 
 #include "fe/fereal.h"
 #include "main/ssxapp.h"
@@ -288,6 +289,12 @@ int PcHubRacesBack(void)
     return gRacesBack;
 }
 
+/** Round LS: 1 while the next front end's start opens the hub (hub_return; the return screen's crossfade). */
+int PcHubRaceReturning(void)
+{
+    return gReturn;
+}
+
 /**
  * hub_return (cRealFE::loadStartState's title case: the front end after a game module): after a hub race the hub
  * opens in place of the title: the lobby when this client is in one (its post-race state), else the hub's first page
@@ -314,6 +321,7 @@ extern "C" int PcHook_hub_return(struct cUIEngine* ui)
     bool lobby = PcHubGetLobby().state != kPcHubLobbyNone;
     bool quick = !lobby && PcHubNewUi() && PcHubLastRaceShown() && !lr.fromLobby && lr.raceId == gRace.raceId;
     ui->mStateStack.push(lobby || quick ? PcHubNewLobby(ui, 0) : PcHubNewHub(ui, 0));
+    PcHubReturnOpened();    // round LS: the results screen dissolves over the page (pc/hub/hubreturn.cpp)
     HostLog("hub", "back from race %d: the %s; the account asked again (request %d)", gRace.raceId,
             lobby ? "lobby" : quick ? "quick match's results and vote" : "hub (no results yet)", meReq);
     return 1;
