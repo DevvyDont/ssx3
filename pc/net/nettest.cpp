@@ -191,13 +191,17 @@ void TestCodecs(void)
         ls.state[0] = kNetLoadReady;
         ls.state[1] = 40;
         ls.state[2] = kNetLoadAuto;
+        ls.pingMs[0] = 31;
+        ls.pingMs[1] = kNetNoPing;
+        ls.pingMs[2] = 1234;
         ls.deadlineMs = 12345;
         PcNetBufInit(&b, buf, sizeof buf, 0);
         n = PcNetWriteLoadState(&b, &k, &ls);
         PcNetBufInit(&b, buf, sizeof buf, n);
         CHECK(PcNetReadHead(&b, &k2) == kNetMsgLoadState && PcNetReadLoadState(&b, &ls2) && ls2.numSlots == 3
-              && ls2.state[1] == 40 && ls2.state[2] == kNetLoadAuto && ls2.deadlineMs == 12345,
-              "load state round trip");
+              && ls2.state[1] == 40 && ls2.state[2] == kNetLoadAuto && ls2.deadlineMs == 12345
+              && ls2.pingMs[0] == 31 && ls2.pingMs[1] == kNetNoPing && ls2.pingMs[2] == 1234,
+              "load state round trip (round LS: each slot's ping)");
         PcNetGoMsg go, go2;
         go.goUs = 0xFEDCBA98u;
         go.why = kNetGoDeadline;

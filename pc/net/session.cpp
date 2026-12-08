@@ -629,6 +629,9 @@ void SrvSendLoadState(PcNetServer* s, uint64_t nowNs)
         m.state[i] = (uint8_t)(c->late && !c->started ? kNetLoadAuto : !c->used ? kNetLoadNone
                                : c->loaded || c->ready || c->started ? kNetLoadReady
                                : c->loadPct < 100 ? c->loadPct : 100);
+        // round LS: its round trip as the server measures it (every loading card shows its rider's ping)
+        double rtt = c->used && c->peer >= 0 ? s->tr.peer[c->peer].rttMs : -1.0;
+        m.pingMs[i] = (uint16_t)(rtt >= 0.0 && rtt < kNetNoPing - 1 ? (int)(rtt + 0.5) : kNetNoPing);
     }
     m.deadlineMs = kNetLoadNoDeadline;
     if (s->goDeadlineNs && !s->goNs && !s->started) {
@@ -726,14 +729,18 @@ void SrvGoCheck(PcNetServer* s, uint64_t nowNs)
     int lead = kGoLeadMs + (int)(rtt + 0.5);
     lead = lead < kGoLeadMaxMs ? lead : kGoLeadMaxMs;
     s->goWhy = all ? kNetGoAll : stall && !due ? kNetGoStall : due ? kNetGoDeadline : kNetGoCap;
-    s->goNs = nowNs + (uint64_t)lead * 1000000ull;
+    // round LS: the loading screens' SYNCING (every rider READY together for a moment); none at the load cap, where
+    // no rider is loaded. Only the go's time moves: the intros, the start and every deadline count from it
+    int sync = s->goWhy == kNetGoCap || s->cfg.goSyncMs < 0 ? 0 : s->cfg.goSyncMs;
+    s->goSetNs = nowNs;
+    s->goNs = nowNs + (uint64_t)(lead + sync) * 1000000ull;
     if (s->loadCapNs && s->goWhy != kNetGoCap) {
         // the load cap (round N5: a race nobody readies) counts again from the go: the riders loaded at it are in
         // their intros now (a cap counted from the open fell during them after a long load: everyone AUTO)
         s->loadCapNs = s->goNs + (uint64_t)s->cfg.loadCapMs * 1000000ull;
     }
     fprintf(stderr, "[net] server: the go (%s): the loading screens are left in %d ms (the slowest round trip %.1f "
-            "ms)\n", kWhy[s->goWhy], lead, rtt);
+            "ms; %d ms of it syncing)\n", kWhy[s->goWhy], lead + sync, rtt, sync);
     for (i = 0; i < s->cfg.numSlots; i++) {
         PcNetServerClient* c = &s->cl[i];
         if (!c->loaded && !c->ready) {
@@ -891,8 +898,10 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             fprintf(stderr, "[net] server: slot %d is absent (silent %d ms)\n", i, kNetAbsentMs);
             BotTakes(s, c, "absent");
         }
+        // (the fast resends for a second from the go's decision: round LS's sync holds the go's time 2.5 s ahead)
         if (s->goNs && !c->spectator && !c->ready && !c->started
-            && (!c->goSentNs || nowNs - c->goSentNs > (nowNs < s->goNs + 1000000000ull ? 50000000ull : 250000000ull))) {
+            && (!c->goSentNs
+                || nowNs - c->goSentNs > (nowNs < s->goSetNs + 1000000000ull ? 50000000ull : 250000000ull))) {
             SrvSendGo(s, c, nowNs);         // round OL3: until it is at its barrier (a late loader's too)
         }
         if (!s->started && nowNs - c->lastInNs > 30000000000ull) {
@@ -1655,6 +1664,7 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
                 c->haveGo = 1;              // round OL3: the loading screen is left at its time (PcNetClientGoDue)
                 c->go = m;
                 c->goLocalNs = 0;
+                c->goRecvNs = nowNs;        // round LS: the SYNCING sweep runs from here to the go's time
                 fprintf(stderr, "[net] client: the server's go (%s)\n", kWhy[m.why]);
             }
         } else if (type == kNetMsgLoadState) {
@@ -1699,17 +1709,26 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
         int64_t due = (int64_t)nowNs + ((int64_t)inUs - lead) * 1000;
         c->heatLocalNs = due > 0 ? (uint64_t)due : 1;
     }
-    if (c->haveGo && !c->goLocalNs) {
+    if (c->haveGo && (!c->goLocalNs || (c->offsetOk && c->offsetUs != c->goOffUs && nowNs < c->goLocalNs))) {
         // round OL3: the go's server time in our clock (no lead: every client leaves its loading screen at the same
-        // instant); without a clock sample yet (none came during the load: unlikely), at once
+        // instant); without a clock sample yet (none came during the load: unlikely), at once. Round LS: while the
+        // go is ahead (the sync), the clock samples LOADSTATE brings every 250 ms go on: a newer offset (the fastest
+        // round trip of the last 16) works the time out again, so the screens leave closer together
         int32_t inUs = 0;
+        int64_t prevNs = (int64_t)c->goLocalNs;
         if (c->offsetOk) {
             inUs = (int32_t)(c->go.goUs - c->offsetUs - Us(nowNs));
         }
         int64_t due = (int64_t)nowNs + (int64_t)inUs * 1000;
         c->goLocalNs = due > 0 ? (uint64_t)due : 1;
-        fprintf(stderr, "[net] client: the go in %d ms (server clock offset %d us, rtt %.1f ms%s)\n", inUs / 1000,
-                (int)c->offsetUs, c->rttMs, c->offsetOk ? "" : ", no clock sample yet");
+        c->goOffUs = c->offsetUs;
+        int64_t movedUs = prevNs ? ((int64_t)c->goLocalNs - prevNs) / 1000 : 0;
+        if (!prevNs)
+            fprintf(stderr, "[net] client: the go in %d ms (server clock offset %d us, rtt %.1f ms%s)\n", inUs / 1000,
+                    (int)c->offsetUs, c->rttMs, !c->offsetOk ? ", no clock sample yet" : "");
+        else if (movedUs >= 1000 || movedUs <= -1000)
+            fprintf(stderr, "[net] client: the go moved %+d us by a newer clock estimate (offset %d us, rtt %.1f ms)\n",
+                    (int)movedUs, (int)c->offsetUs, c->rttMs);
     }
     if (c->heatWait && c->state == kNetStarted && nowNs - c->lastSendNs > 100000000ull) {
         k = CliClock(nowNs);        // round OL1a: between heats: READY (0 while loading) keeps the slot present

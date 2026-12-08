@@ -64,7 +64,18 @@ struct PcNetServerCfg {
                                 ///< on the bot (every slot late), or is called off with no client in it; 0: none
     int loadStallMs;            ///< round OL4: a slot whose load has not moved this long (its percent, its step, its
                                 ///< LOADING itself) is stalled: the go need not wait for it; 0: never stalled
+    int goSyncMs;               ///< round LS: the go comes this much later than its lead (the loading screens' SYNCING:
+                                ///< every rider READY for a moment before the intro); 0: none. Default kNetGoSyncMs
 };
+
+/**
+ * Round LS (HUB.md section 35): once the go's condition is met (every rider loaded, the load deadline or every slow
+ * load stalled; not the load cap, where nobody waits on a loading screen) the go's time is this much later than its
+ * lead, so every loading screen holds on SYNCING together before the intros. Presentation only: the race's timeline
+ * counts from the go (the intros, the barrier, the start) and the AUTO deadlines before the go are unchanged.
+ * SSX3_NET_GO_SYNC=MS overrides it on the race server (0: none, as before round LS).
+ */
+enum { kNetGoSyncMs = 2500 };
 
 /**
  * Round OL4 (SESSION.md section 33): a load that has not moved this long (no new percent from the slot) is stalled;
@@ -146,6 +157,7 @@ struct PcNetServer {
     int endReqSlot;             ///< round OL1a: the slot whose END request came (-1: none; the caller checks the host)
     uint64_t goDeadlineNs;      ///< round OL3: the go's deadline (cfg.loadWaitMs after the first loaded slot; 0: none)
     uint64_t goNs;              ///< round OL3: when the loading screens are left, the server's clock (0: no go yet)
+    uint64_t goSetNs;           ///< round LS: when the go was decided (the GO's fast resends count from it)
     int goWhy;                  ///< round OL3: kNetGo*
     uint64_t firstLoadedNs;     ///< round OL4: when the first slot was loaded (0: none yet)
     uint64_t waitLogNs;         ///< round OL4: the newest "waiting for" log line
@@ -335,6 +347,8 @@ struct PcNetClient {
     int haveGo;                 ///< round OL3: the server's go came (go)
     PcNetGoMsg go;
     uint64_t goLocalNs;         ///< round OL3: the go's time in this client's clock (0: not worked out yet)
+    uint64_t goRecvNs;          ///< round LS: when the GO came (the SYNCING sweep's start)
+    uint32_t goOffUs;           ///< round LS: the clock offset goLocalNs came from (a better sample redoes it)
 };
 
 /** Round OL1a: between heats: the client is at heat @p heat's barrier (0: still loading), kept present meanwhile. */

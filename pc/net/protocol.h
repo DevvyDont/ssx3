@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 12,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+    kNetProtocolVersion = 13,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
                                 ///< N3C: 4, the hashes are chained over every tick since the last check; H3: 5, the
                                 ///< load progress messages and START's late flag; N6: 6, the race tables' hash; N8:
                                 ///< 7, the accept's descriptor in parts: the riders' looks made it outgrow one; OF1:
@@ -20,7 +20,8 @@ enum {
                                 ///< in a Showoff; OL1a: 10, the match lines (heats, heat_score, race_score, contact,
                                 ///< host), START's and READY's heat, FRAME's end tick, the host's END request;
                                 ///< OL3: 11, LOADING's 101 (loaded, at the loading screen) and the GO message;
-                                ///< OL4: 12, GO's reason kNetGoStall, LOADSTATE's deadline the go's next time)
+                                ///< OL4: 12, GO's reason kNetGoStall, LOADSTATE's deadline the go's next time;
+                                ///< LS: 13, LOADSTATE's round trip per slot: every loading card's ping)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetMaxPacket = 1160,       ///< the largest message: with the 12-byte header and a secure transport's 25 bytes
@@ -146,8 +147,12 @@ struct PcNetStartMsg {
 struct PcNetLoadStateMsg {
     uint8_t numSlots;
     uint8_t state[kNetMaxSlots];
+    uint16_t pingMs[kNetMaxSlots];  ///< round LS: each slot's round trip to the server, ms (kNetNoPing: not known)
     uint16_t deadlineMs;        ///< kNetLoadNoDeadline: none runs (nobody is waiting yet)
 };
+
+/** Round LS: kNetMsgLoadState's pingMs for a slot with no round trip measured (no client, or no sample yet). */
+enum { kNetNoPing = 0xFFFF };
 
 /** kNetMsgGo's reasons (round OL3: why the server sent the go; the clients' logs). */
 enum {

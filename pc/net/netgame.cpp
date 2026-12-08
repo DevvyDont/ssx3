@@ -485,6 +485,9 @@ int Open()
             // is called off when no client is in it; unset: 3 times the load deadline (none without one)
             w = getenv("SSX3_NET_LOAD_CAP");
             cfg.loadCapMs = w && *w ? (atoi(w) > 0 ? atoi(w) : 0) : 3 * cfg.loadWaitMs;
+            // round LS: SSX3_NET_GO_SYNC=ms: the loading screens' SYNCING before the go (0: none); unset kNetGoSyncMs
+            w = getenv("SSX3_NET_GO_SYNC");
+            cfg.goSyncMs = w && *w ? (atoi(w) > 0 ? atoi(w) : 0) : kNetGoSyncMs;
         }
         g.srv = (PcNetServer*)calloc(1, sizeof(PcNetServer));
         if (!g.srv || PcNetServerOpen(g.srv, &cfg) < 0) {
@@ -2050,6 +2053,40 @@ extern "C" int PcNetLoadGo(void)
     }
     pthread_mutex_unlock(&g.mu);
     return why;
+}
+
+extern "C" int PcNetLoadSyncing(int* leftMs, int* spanMs)
+{
+    int on = 0;
+    *leftMs = *spanMs = 0;
+    pthread_mutex_lock(&g.mu);
+    const PcNetClient* c = g.cli;
+    if (g.mode == kClient && c && c->haveGo && c->goLocalNs && c->loaded && !g.started) {
+        uint64_t now = PlatNetNowNs();
+        if (now < c->goLocalNs) {
+            on = 1;
+            *leftMs = (int)((c->goLocalNs - now) / 1000000ull);
+            uint64_t from = c->goRecvNs && c->goRecvNs < c->goLocalNs ? c->goRecvNs : now;
+            *spanMs = (int)((c->goLocalNs - from) / 1000000ull);
+        }
+    }
+    pthread_mutex_unlock(&g.mu);
+    return on;
+}
+
+extern "C" int PcNetLoadPings(int* pingMs, int maxSlots)
+{
+    int n = 0;
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli) {
+        const PcNetClient* c = g.cli;
+        n = c->load.numSlots < maxSlots ? c->load.numSlots : maxSlots;
+        for (int i = 0; i < n; i++) {
+            pingMs[i] = c->load.pingMs[i] == kNetNoPing ? -1 : (int)c->load.pingMs[i];
+        }
+    }
+    pthread_mutex_unlock(&g.mu);
+    return n;
 }
 
 extern "C" int PcNetLoadState(unsigned char* state, int maxSlots, int* deadlineMs, int* pingMs)

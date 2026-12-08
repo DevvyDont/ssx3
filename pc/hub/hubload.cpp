@@ -102,6 +102,9 @@ struct LoadOverlay {
     unsigned long long feedNs;  ///< round OL4: the wall clock at the first NetFeed (the load's timeline, the log)
     float step;                 ///< round OL4: the game's load bar's step logged last (LoadTimer.target)
     bool doneSaid;              ///< round OL4: the load's time is logged
+    bool syncing;               ///< round LS: the go came and its time is ahead: SYNCING (PcNetLoadSyncing)
+    int syncLeftMs, syncSpanMs;
+    unsigned int syncMs;        ///< round LS: PcUiNowMs at SYNCING's first frame (its sweep), 0: not yet
 } gLoad;
 
 /**
@@ -283,6 +286,19 @@ void Card(int i, const PcUiRect& r, float in, int localPercent, unsigned int now
     }
     PcUiText(right, barY + (st == kPcHubLoadUnknown && !ready ? 6.0f : 0.0f), emS, PcUiAlpha(emC, a), em,
              kPcUiAlignRight | kPcUiBold | kPcUiShadow);
+    if (gLoad.syncing && ready && !autoRide) {
+        // round LS: SYNCING: a light sweeps along each ready card in start order, again every 1.2 s
+        unsigned int at = now - gLoad.syncMs, lag = 90u * (unsigned int)i;
+        if (at >= lag) {
+            float t = (float)((at - lag) % 1200u) / 700.0f;
+            if (t < 1.0f) {
+                PcUiRect sw = {r.x + 60.0f + t * (r.w - 60.0f) - 0.12f * r.w, r.y, 0.12f * r.w, ch};
+                PcUiSlantBox(sw, PcUiAlpha(0x00FFFFFFu, a), PcUiAlpha(0x30FFFFFFu, a * (1.0f - t)), -0.4f);
+                PcUiRect line = {track.x, track.y, track.w * t, track.h};
+                PcUiSlantBox(line, PcUiAlpha(0x00FFFFFFu, a), PcUiAlpha(0x90FFFFFFu, a * (1.0f - t)), -0.25f);
+            }
+        }
+    }
 }
 
 /** The event panel on the right. */
@@ -384,6 +400,12 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
             PcUiBox(o, 0, 0, false, 0.0f, PcUiAlpha(kPcUiOrange, in), 2.0f);
         }
     }
+    if (gLoad.syncing) {
+        // round LS: SYNCING: a light runs along the segments (the cards' sweep, once across the row a beat)
+        float t = (float)((now - gLoad.syncMs) % 1200u) / 1200.0f, rw = p.w - 2.0f * pad - 8.0f;
+        PcUiRect sw = {x + 4.0f + t * rw - 0.18f * rw, by - 2.0f, 0.18f * rw, 18.0f};
+        PcUiSlantBox(sw, PcUiAlpha(0x00FFFFFFu, in), PcUiAlpha(0xB0FFFFFFu, in), -0.25f);
+    }
     by -= 14.0f + 72.0f;
     char big[16], line[96];
     unsigned int bigC = kPcUiWhite, lineC = kPcUiWhite;
@@ -399,6 +421,26 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
             int sec = (gLoad.deadlineMs + 999) / 1000;
             snprintf(line, sizeof line, "Loading...  -  AUTO in %d:%02d", sec / 60, sec % 60);
             lineC = kPcUiAmber;
+        }
+    } else if (gLoad.syncing) {
+        // round LS: every rider loaded (or the late ones on AUTO): the go's time is ahead and every screen leaves
+        // then; meanwhile the loading screens hold here, together
+        snprintf(big, sizeof big, "SYNCING");
+        bigC = kPcUiInk;
+        char who[24];
+        if (autos) {
+            int why = PcNetLoadGo();
+            const char* because = why == kGoStall ? "load stalled" : why == kGoDeadline ? "60 s load limit"
+                                  : why == kGoCap ? "load cap" : "not loaded";
+            SlotName(autoSlot, who, sizeof who);
+            if (autos == 1)
+                snprintf(line, sizeof line, "%s on AUTO (%s)", who, because);
+            else
+                snprintf(line, sizeof line, "%d riders on AUTO (%s)", autos, because);
+            lineC = kPcUiAmber;
+        } else {
+            static const char* const kDots[] = {"All riders ready.", "All riders ready..", "All riders ready..."};
+            snprintf(line, sizeof line, "%s", kDots[((now - gLoad.syncMs) / 400u) % 3u]);
         }
     } else {
         snprintf(big, sizeof big, "READY");
@@ -545,13 +587,21 @@ void NetFeed()
         }
     }
     unsigned char st[kPcRaceSlots];
-    int deadline = -1, ping = -1;
+    int deadline = -1, ping = -1, pings[kPcRaceSlots];
     int n = PcNetLoadState(st, kPcRaceSlots, &deadline, &ping);
+    int np = PcNetLoadPings(pings, kPcRaceSlots);         // round LS: every rider's ping (protocol 13)
+    bool was = gLoad.syncing;
+    gLoad.syncing = PcNetLoadSyncing(&gLoad.syncLeftMs, &gLoad.syncSpanMs) != 0;
+    if (gLoad.syncing && !was) {
+        gLoad.syncMs = now ? now : 1;
+        HostLog("hub", "loading: SYNCING: the go in %d ms (%.2f s after the screen's first feed)", gLoad.syncLeftMs,
+                (wall - gLoad.feedNs) / 1e9);
+    }
     for (int i = 0; i < n && i < gLoad.desc.humans; i++) {
         if (i == gLoad.local)
             gLoad.ping[i] = ping, gLoad.localAuto = st[i] == 0xFE;  // (its load is the game's own counter)
         else
-            PcHubLoadSetSlot(i, st[i] == 0xFF ? kPcHubLoadUnknown : st[i], -1);
+            PcHubLoadSetSlot(i, st[i] == 0xFF ? kPcHubLoadUnknown : st[i], i < np ? pings[i] : -1);
         if (st[i] != gLoad.movePct[i] || !gLoad.moveMs[i])
             gLoad.movePct[i] = st[i], gLoad.moveMs[i] = now ? now : 1;     // round OL4: its load moved
     }

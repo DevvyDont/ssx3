@@ -80,6 +80,17 @@ int PcNetLoadState(unsigned char* state, int maxSlots, int* deadlineMs, int* pin
  */
 int PcNetLoadGo(void);
 /**
+ * Round LS (HUB.md section 35): the race server's go came and its time is still ahead: this client's loading screen
+ * shows SYNCING until then (kNetGoSyncMs and the go's lead). @p leftMs: the ms to the go, @p spanMs: from the GO's
+ * arrival to the go. @return 1 while syncing, 0 otherwise (before the go, once it is due, or without a client session)
+ */
+int PcNetLoadSyncing(int* leftMs, int* spanMs);
+/**
+ * Round LS: each slot's round trip to the race server as it last said (kNetMsgLoadState's, protocol 13) into
+ * @p pingMs[0 .. return - 1], -1 where not known. @return the slots (0: nothing heard yet)
+ */
+int PcNetLoadPings(int* pingMs, int maxSlots);
+/**
  * Round OL3 (SESSION.md section 32): the race's load is done and the game load screen would leave (pc/hub/hubload.cpp's
  * game_load_hold, every frame from then): nonzero holds it there until the race server's go, so every client starts its
  * intro together. The first call reports this client loaded. 0 (no hold) without a client session, for a spectator, a

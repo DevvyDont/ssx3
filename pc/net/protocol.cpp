@@ -529,6 +529,7 @@ int PcNetWriteLoadState(PcNetBuf* b, const PcNetClock* c, const PcNetLoadStateMs
     W8(b, m->numSlots);
     for (i = 0; i < m->numSlots && i < kNetMaxSlots; i++) {
         W8(b, m->state[i]);
+        W16(b, m->pingMs[i]);       // round LS (protocol 13)
     }
     W16(b, m->deadlineMs);
     return Done(b);
@@ -543,6 +544,7 @@ int PcNetReadLoadState(PcNetBuf* b, PcNetLoadStateMsg* m)
     }
     for (i = 0; i < m->numSlots; i++) {
         m->state[i] = (uint8_t)R8(b);
+        m->pingMs[i] = (uint16_t)R16(b);
     }
     m->deadlineMs = (uint16_t)R16(b);
     return b->ok;
