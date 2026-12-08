@@ -20,6 +20,11 @@
 //    black over kFadeOutMs; then the rest of the pre-race runs unseen at up to 32 times real time (the vblank rate,
 //    cNullGraphicsMan's discard: the catch-up's way) and the barrier's fade-in follows. Every tick of the pre-race
 //    still runs: the count at the countdown is the same as without the skip (the harness's "pre-race together").
+//  - Round FR (fork issue #12): a multi-rider Free Ride's opening (the location's start, kGFSM_TrackStart: the peak's
+//    introduction, about 920 pre-race ticks; then EventStart's few) is skipped at once, with no fade (the loading
+//    screen is the last picture shown): its pre-race runs unseen and fast from its first tick, the online loading
+//    screen's crossfade (pc/hub/hubload.cpp) holds meanwhile and then dissolves into the start, with no black fade-in
+//    under it.
 #define SKIP_ASM 1
 #define HOST 1
 #include "pc_hook.h"
@@ -45,6 +50,7 @@
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
+#include "freeride.h"
 #include "race.h"
 #include "../tracks/tracks.h"
 
@@ -55,6 +61,7 @@ extern "C" unsigned int BXrandom[6];            // bx/bxrandom.cpp: the presenta
 extern "C" void PcNetMatchRenderTop(struct cGame* game);       // pc/net/match.cpp
 extern "C" void PcHubLoadRenderTop(struct cGame* game);        // pc/hub/hubload.cpp (round LS: the crossfade)
 extern "C" void PcHubLoadTransition(float* alpha);              // pc/hub/hubload.cpp (round LS: the crossfade)
+extern "C" int PcHubLoadCovering(void);                         // pc/hub/hubload.cpp (round FR)
 extern "C" int PcNetMatchCardShown(void);                       // pc/net/match.cpp (round HT1)
 extern "C" void PcNetDrawBigText(struct cOVStateHUD1P* h, const char* id, const char* fallback, float r, float g,
                                  float b, float a);           // pc/net/notice.cpp
@@ -81,6 +88,7 @@ enum Skip { kNone, kFading, kFast, kDone };
 struct State {
     int on;                         ///< a descriptor race with the intro and a local rider (PcPreRaceBegin)
     Skip skip;
+    int autoSkip;                   ///< round FR: the skip was a free ride's own (no press, no fade)
     unsigned long long skipNs;      ///< the skip's press
     unsigned long long fastNs;      ///< the fast-forward's start
     int fastTicks;                  ///< the pre-race's ticks at the skip (logged)
@@ -324,7 +332,8 @@ extern "C" void PcPreRaceBegin(int on)
 
 /**
  * Each frame of the load (race_hold, before the barrier): the intro's skip. A press counts while the event's opening
- * plays (EventStart, its pre-race ticking: @p preTicks > 0); after kFadeOutMs of fading the rest runs fast.
+ * plays (EventStart, its pre-race ticking: @p preTicks > 0); after kFadeOutMs of fading the rest runs fast. Round FR:
+ * a free ride's opening (TrackStart, then EventStart) is skipped at its first pre-race tick, with no press or fade.
  * @param game     the game module
  * @param preTicks the pre-race's ticks so far
  */
@@ -333,13 +342,23 @@ extern "C" void PcPreRaceLoadFrame(struct cGame* game, int preTicks)
     unsigned int presses = PlatInputNeutralPresses();
     if (!s.on || !game)
         return;
-    if (s.skip == kNone && (presses & kCross) && preTicks > 0 && game->mCurrentStateID == kGFSM_EventStart) {
+    const bool opening = preTicks > 0 && game->mCurrentStateID == kGFSM_EventStart;
+    // Round FR: a free ride's opening is the location's start (kGFSM_TrackStart: the peak's introduction, about 920
+    // pre-race ticks), then EventStart's few ticks
+    if (s.skip == kNone && preTicks > 0 && PcNetFreeRideOn()
+        && (game->mCurrentStateID == kGFSM_TrackStart || game->mCurrentStateID == kGFSM_EventStart)) {
+        s.skip = kFading;               // round FR: a free ride's opening (the peak's introduction) is not shown
+        s.autoSkip = 1;
+        s.fastTicks = preTicks;
+        HostLog("race", "intro skipped (a free ride's) at pre-race tick %d", preTicks);
+    }
+    if (s.skip == kNone && (presses & kCross) && opening) {
         s.skip = kFading;
         s.skipNs = HostMonotonicNs();
         s.fastTicks = preTicks;
         HostLog("race", "intro skipped by the player at pre-race tick %d: fading out", preTicks);
     }
-    if (s.skip == kFading && MsSince(s.skipNs) >= kFadeOutMs) {
+    if (s.skip == kFading && (s.autoSkip || MsSince(s.skipNs) >= kFadeOutMs)) {
         s.skip = kFast;
         s.fastNs = HostMonotonicNs();
         s.wasDiscarding = cNullGraphicsMan::discarding();
@@ -377,6 +396,16 @@ extern "C" void PcPreRaceRelease(void)
         return;
     s.waiting = 0;
     s.releaseNs = HostMonotonicNs();
+}
+
+/**
+ * Round FR: the skipped pre-race runs unseen now (its frames discarded): pc/hub/hubload.cpp's crossfade keeps the
+ * loading screen whole meanwhile (a rollback's re-simulated frame, also discarded, is not this).
+ * @return nonzero during the fast-forward
+ */
+extern "C" int PcPreRaceFastForward(void)
+{
+    return s.on && s.skip == kFast;
 }
 
 /** The race left or ended (race.cpp's leave, abort): the rate and the pictures as before. */
@@ -476,6 +505,8 @@ extern "C" void PcHook_game_render_top(struct cGame* game)
         black = 1.0f;
     if (s.waiting)
         black = 1.0f - (float)(MsSince(s.waitNs) / kFadeInMs);
+    if (s.autoSkip && PcHubLoadCovering())
+        black = 0.0f;               // round FR: the loading screen dissolves into the start itself
     DrawBlack(black);
     if (s.waiting && game->UI) {
         static int hud;

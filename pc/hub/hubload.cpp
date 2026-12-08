@@ -43,7 +43,10 @@
 #include "../net/nethub.h"
 #include "../net/race.h"
 
+#include "../../host/gfx/nullgraphicsman.h"
+
 extern "C" unsigned long long PlatNetNowNs(void);  // host/plat/udp.h: the monotonic wall clock
+extern "C" int PcPreRaceFastForward(void);         // pc/net/prerace.cpp: a skipped pre-race's fast-forward
 #include "../../host/plat/hostlog.h"
 
 extern tBELocationDB cBELibrary_locationDB[];
@@ -666,6 +669,15 @@ extern "C" void PcHubLoadRenderTop(struct cGame* game)
     if (!gLoad.cross || gLoad.cross == 3 || !game)
         return;
     unsigned long long now = PlatNetNowNs();
+    if (cNullGraphicsMan::discarding()) {
+        // round FR: a skipped intro's fast-forward (pc/net/prerace.cpp) is never seen, so the last picture shown, the
+        // whole screen, stays: the hold starts again at the next drawn frame (a fade already under way runs on). A
+        // rollback's re-simulated frame, discarded too, leaves the clock alone (a rollback each frame would hold it).
+        if (gLoad.cross == 2 && PcPreRaceFastForward()
+            && now - gLoad.crossNs <= (unsigned long long)(kCrossHoldMs * 1e6))
+            gLoad.crossNs = now ? now : 1;
+        return;
+    }
     if (gLoad.cross == 1) {
         gLoad.cross = 2;
         gLoad.crossNs = now ? now : 1;
@@ -679,6 +691,16 @@ extern "C" void PcHubLoadRenderTop(struct cGame* game)
         return;
     }
     Draw(a);
+}
+
+/**
+ * Round FR: the loading screen is still drawn over the race (its crossfade not done): pc/net/prerace.cpp then leaves
+ * its own black fade-in out after a free ride's skipped opening.
+ * @return nonzero while the crossfade covers the race's frames
+ */
+extern "C" int PcHubLoadCovering(void)
+{
+    return gLoad.cross == 1 || gLoad.cross == 2;
 }
 
 /**
