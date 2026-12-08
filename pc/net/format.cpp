@@ -389,6 +389,16 @@ int Formatted()
     return (sCfg.format == kPcRaceFormatShowoff || sCfg.format == kPcRaceFormatJam) && sSim.on && PcRaceActive();
 }
 
+/**
+ * Round VF (fork issue #8): slot @p k's AUTO in the results: away at the event's end, i.e. it finished or timed out
+ * under the bot (never came back), or the event ended unfinished with the bot riding it (a left race). A rider who
+ * came back (a reconnect or a Rejoin Race) and finished is its own result, whatever the bot rode meanwhile (botTicks).
+ */
+int AwayAtEnd(int k)
+{
+    return sSim.endedAuto[k] || (sSim.autoNow[k] && !sSim.finished[k]);
+}
+
 /** The trick event's index for its locations: 0 Slopestyle, 1 Big Air, 2 Super Pipe; 3: not a trick event. */
 int TrickEvent(const PcRaceDesc* d)
 {
@@ -694,7 +704,7 @@ extern "C" int PcNetFormatSlotResult(int slot, int* score, int* place, int* dnf,
     if (!Formatted() || slot < 0 || slot >= kSlots || slot >= sCfg.slots)
         return 0;
     *score = sSim.score[slot];
-    *autoRode = sSim.endedAuto[slot] || sSim.botTicks[slot] > 0;
+    *autoRode = AwayAtEnd(slot);        // round VF (fork issue #8): not botTicks > 0 (a rider who came back)
     if (Jam()) {
         *place = sSim.place[slot] + 1;
         *dnf = 0;
@@ -819,7 +829,7 @@ extern "C" void PcNetFormatLogResults(const struct cGame* game, int race)
         for (int k = 0; k < sCfg.slots && k < ai->NumberOfPlayersAllocated && n < (int)sizeof line - 110; k++)
             n += snprintf(line + n, sizeof line - (size_t)n, "; %d: score %d, dnf %d, auto %d, bot_ticks %d, "
                           "spells %d, place %d, checkpoints %d, clock_ext %d", k, sSim.score[k],
-                          cGameModeMan::bDidNotFinish[ai->Players[k]->mAIIndex] != 0, sSim.endedAuto[k],
+                          cGameModeMan::bDidNotFinish[ai->Players[k]->mAIIndex] != 0, AwayAtEnd(k),
                           sSim.botTicks[k], sSim.spells[k], sSim.place[k] + 1, sSim.hits[k], sSim.ext[k]);
         HostLog("race", "race %d format jam: event %s, location %d, outcome %s, winner %d%s", race,
                 EventName(sCfg.event), sCfg.location, sSim.outcome == kOutcomeDraw ? "draw" : "win", sSim.winner,
@@ -834,7 +844,7 @@ extern "C" void PcNetFormatLogResults(const struct cGame* game, int race)
     int n = 0;
     for (int k = 0; k < kShowoffSlots && n < (int)sizeof line - 100; k++)
         n += snprintf(line + n, sizeof line - (size_t)n, "; %d: score %d, dnf %d, auto %d, bot_ticks %d, spells %d, "
-                      "discarded %d", k, sSim.score[k], sSim.finished[k] == 2, sSim.endedAuto[k], sSim.botTicks[k],
+                      "discarded %d", k, sSim.score[k], sSim.finished[k] == 2, AwayAtEnd(k), sSim.botTicks[k],
                       sSim.spells[k], sSim.discarded[k]);
     HostLog("race", "race %d format showoff: event %s, location %d, outcome %s, winner %d%s", race,
             EventName(sCfg.event), sCfg.location, sSim.outcome == kOutcomeDraw ? "draw" : "win", sSim.winner, line);

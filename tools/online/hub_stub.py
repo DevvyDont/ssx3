@@ -2102,9 +2102,11 @@ class Race:
             pm = re.match(r"(\d+): place (\d+), score (\d+)( \(did not finish\))?", part)
             if pm:
                 places[int(pm.group(1))] = (int(pm.group(2)), int(pm.group(3)), pm.group(4) is None)
-        auto = {int(s): (w == "the bot driving" or int(b) > 0)
-                for s, w, b in re.findall(r"slot (\d+) crossed the finish line at race tick \d+ \(([^;]+); the bot "
-                                          r"drove (\d+)", text)}
+        # round VF (fork issue #8): AUTO is the bot at the rider's finish (away at its end), not any bot ticks: a
+        # rider who came back (a reconnect, Rejoin Race) and finished is its own result
+        auto = {int(s): w == "the bot driving"
+                for s, w in re.findall(r"slot (\d+) crossed the finish line at race tick \d+ \(([^;]+); the bot "
+                                       r"drove \d+", text)}
         out = []
         fr = re.search(r"race \d+ free ride: (.*?) at race tick (\d+); riders (\d+); finished ([0-9 ]*)", text)
         if fr is not None and not places:
@@ -2124,10 +2126,11 @@ class Race:
                    "character": chars.get(slot, self.chars[slot] if human else -1), "auto": bool(auto.get(slot)),
                    "finished": fin, "time_ms": score * 1001 // 60 if fin else -1, "slot": slot}
             if so is not None and slot in so["slots"]:
-                # round OM1a: a Showoff's row: points, not a time; the score is frozen when the bot rode it in (AUTO)
+                # round OM1a: a Showoff's row: points, not a time; the score is frozen when the bot rode it in (AUTO;
+                # round VF: the format's auto, away at the event's end, not bot_ticks > 0: fork issue #8)
                 v = so["slots"][slot]
                 row.update({"time_ms": -1, "score": v["score"], "dnf": bool(v["dnf"]), "frozen": bool(v["auto"]),
-                            "bot_ticks": v["bot_ticks"], "auto": bool(auto.get(slot)) or v["bot_ticks"] > 0})
+                            "bot_ticks": v["bot_ticks"], "auto": bool(auto.get(slot)) or bool(v["auto"])})
             if mr is not None and slot in mr["riders"]:
                 # round OL1a: a match over heats (or ended by the host): its total and each heat's place / score / DNF
                 v = mr["riders"][slot]

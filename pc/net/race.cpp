@@ -1695,11 +1695,16 @@ void KeepResults(const cGame* game)
         r.character = rd ? (int)cBELibrary_getCharacterID(rd->mAIIndex) : -1;
         int sc, pl, dnf, au, fin;
         if (i < s.desc.humans && PcNetFormatSlotResult(i, &sc, &pl, &dnf, &au)) {
-            r.score = sc, r.place = pl, r.dnf = dnf, r.autoRode = r.autoRode || au;
+            r.score = sc, r.place = pl, r.dnf = dnf, r.autoRode = au;  // round VF: the format's word (issue #8)
         }
         if (PcNetMatchSlotTotal(i, &sc, &fin))
             r.score = sc, r.dnf = !fin;         // a match: its total over the heats (its places are in the tables)
     }
+    char tags[64];                              // round VF (fork issue #8): the results screen's AUTO tags
+    int n = 0;
+    for (int i = 0; i < sLast.count && n < (int)sizeof tags - 8; i++)
+        n += sLast.row[i].autoRode ? snprintf(tags + n, sizeof tags - (size_t)n, " %d", sLast.row[i].rider) : 0;
+    HostLog("race", "race %d results: AUTO for %s", s.races, n ? tags + 1 : "nobody (each rider its own result)");
 }
 
 /** The race's standings at its end (simulation state, the same on every machine): each rider's place and score. */

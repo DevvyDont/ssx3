@@ -131,7 +131,9 @@ void PcNetFormatHeatRestart(int heat, int base);
 /**
  * Round LS (the return screen's cards, pc/hub/hubreturn.cpp): a Showoff's or a Jam's result for human @p slot at the
  * race's end: its score, its place (1-based: a Jam's, a Showoff's winner 1 and the other 2, a draw 1 for both), did
- * not finish, and AUTO (finished or timed out under the server's bot). @return 1 in a Showoff or a Jam, else 0
+ * not finish, and AUTO (away at the event's end: finished or timed out under the server's bot, or still on it when
+ * the event ended unfinished; a rider who came back and finished is not AUTO: round VF, fork issue #8).
+ * @return 1 in a Showoff or a Jam, else 0
  */
 int PcNetFormatSlotResult(int slot, int* score, int* place, int* dnf, int* autoRode);
 
