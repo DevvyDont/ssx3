@@ -2985,6 +2985,7 @@ float cRider::objectIntersect(cWorldIntersectType* sc, tIntersectInfo* out)
     tIntersectInfoCtor hits[64];
     int n = cOverlapList_staticObjectIntersect_4E70(mOverlapList, sc, hits, 64, 0);
     PC_HOOK(track_object_hits, this, hits, n);  // PC: Tricky's Cracked panes read every hit (pc/tracks/hits.cpp)
+    PC_HOOK(jam_object_hits, this, hits, &n);   // PC: a Jam rider's own taken pickups are not hit (pc/net/jampickups)
     if (n == 0)
         return -1.0f;
     if (hits[0].Inst)

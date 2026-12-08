@@ -3,6 +3,7 @@
 #include "luno/lunotable.h"
 #include "luno/lunofunc.h"
 #include "replay/bxreplayframe.h"
+#include "pc_hook.h"
 #include "placementnew.h"
 
 // Table reference: the Data word of a type-4 (table) value (luno_cLunoTable's layout).
@@ -776,6 +777,11 @@ void cLunoVM::execute(const cLunoFunc& func, cLunoVar& result)
             break;
         case kLunoOp_CallC:
 #ifdef HOST
+            if (PC_HOOK_HANDLED(wscript_callc, op.CCall.CFunc, op.CCall.NumArgs, &args[argDepth - op.CCall.NumArgs],
+                                &m_Regs[op.CCall.Ret])) {
+                argDepth -= op.CCall.NumArgs;           // PC: a Jam pickup's take for one rider (pc/net/jampickups)
+                break;
+            }
             if (TakesResultArg(gLunoCFunctions[op.CCall.CFunc])) {
                 cLunoVar value;
                 ((tLunoCFuncResultArg)gLunoCFunctions[op.CCall.CFunc])(&value, op.CCall.NumArgs,

@@ -1,0 +1,445 @@
+// pc/net/jampickups.cpp: a Jam's own pickups on SSX 3's courses (round JP; docs/online/MODES_ONLINE.md section 13).
+// Host build only; nothing runs outside a Jam (pc/net/format.cpp).
+//
+// SSX 3's trick courses carry world-script pickups: trick multipliers (x2-x10, Slopestyle), point icons (+2000 to
+// +10000, every trick course) and the career's collectibles. Each is an instance whose focus script makes a move node
+// with a halo and a magnet (cMagnetModifier, radius 400 or 200). The game's rule (one shared world): the first human
+// that touches the magnet takes it (runCollide stores its being), the pickup flies to that rider (update) and, within
+// 50 units, its collide script gives the effect to that rider (AIEvent: points, or a multiplier in the air or on a
+// rail; Collect: the collectible's cash) and hides the instance until it leaves every human's focus. In a Jam every
+// rider has its own:
+//  - Touch (hook jam_pickup_touch, cMagnetModifier::runCollide): the shared magnet never takes a rider. A human that
+//    touches a pickup it has not taken in the heat, and has not in flight, starts its own flight from the pickup's
+//    place (a PcJamFlight in the format's page: the rollback set).
+//  - Flight (PcNetJamPickupsTick, hook tick_end, re-simulated ticks too): cMagnetModifier::update's step per flight;
+//    within 50 units (or a step past the rider) the rider takes it.
+//  - Take: the slot's bit is set and the pickup's own collide script runs for that rider (cWScriptMan's being and
+//    instance) with only its effect: hook wscript_callc answers AIEvent (cRider::flagEventWorld, as AIEventFunc) and
+//    Collect (the collectible's cash and event for that rider; no career record) and drops every other call (the
+//    debounce, the halo's removal, the burst, MakeDead: the shared object stays as it is for the others).
+//  - Drawing (hooks jam_pickup_hidden, jam_pickup_flight, jam_pickup_xf: cMoveNode::render; presentation only): the
+//    shown rider's (the local rider, or the watched one while spectating) taken pickups are not drawn; one in flight to
+//    it is drawn at its flight's place without its halo. The take's sound plays for the shown rider only (the game's
+//    icon sound plays for a local human; a watched rider's is played here; the collectible's chime, which the game
+//    plays for any taker, only for the shown rider).
+//  - Heats: the format's heat restart clears the state; the world's restart rebuilds the shared pickups.
+// Each rider takes a pickup once per heat (the game brings one back only after it left every human's focus: on these
+// one-way courses, not within a run). Showoff, races and offline play keep the game's shared rule.
+
+#include <stdio.h>
+#include <string.h>
+
+#define SKIP_ASM 1
+#define HOST 1
+#include "ai/ai.h"
+#include "ai/rider.h"
+#include "ai/riderhandler.h"
+#include "main/game.h"
+#include "main/ssxapp.h"
+#include "object/being.h"
+#include "object/movenode.h"
+#include "object/magnetmodifier.h"
+#include "object/modifierblock.h"
+#include "luno/lunovar.h"
+#include "world/instancerecord.h"
+#include "world/world.h"
+#include "world/worldcache.h"
+#include "wscript/wscriptcache.h"
+#include "wscript/wscriptman.h"
+
+#include "../../host/plat/hostlog.h"
+#include "jampickups.h"
+#include "rollback.h"
+
+struct cSSXAudio;
+struct cBEInterface;
+extern cWScriptMan* cWScriptMan_TheWScriptMan;
+extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
+extern "C" float cObjectInterface_getUpdateTime();
+extern "C" t4Vector* cObjectInterface_getPosition(int id);
+extern "C" cBeing* cObjectInterface_getBeing(int id);
+extern "C" cSSXAudio* cAudioInterface_bxAudio();
+extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);
+extern "C" void* cBE_getBE();
+cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
+extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
+extern "C" int cBEEconInterface_getCollectableCash(void* self, int level);
+extern "C" void cRider_flagEventAddCollectible(void* rider, int level, int a2);
+
+namespace {
+
+enum {
+    kFuncAIEvent = 27,          // gLunoCFunctions: AIEventFunc
+    kFuncCollect = 39,          // CollectFunc
+    kFuncCurrentInstance = 61,  // CurrentInstanceFunc (a query)
+    kFuncIsIconEnabled = 99,    // IsIconEnabledFunc (a query)
+    kIconTrickMultiplier = 2,   // cSSXAudio::PlayIconSound's kinds
+    kIconPoints = 3,
+    kIconCollectible = 5,
+    kWorldTrickMultiplier = 3,  // cRider::flagEventWorld's kinds
+    kWorldPoints = 6,
+};
+
+/** The take in progress (set while the pickup's collide script runs for one rider). */
+struct Take {
+    int on;
+    int slot;
+    cRider* rider;
+};
+Take sTake;
+
+/** Diagnostics (first runs only, never in the rollback set). */
+struct Stats {
+    int touches;                // a rider touched its own taken or in-flight pickup (0 with jam_object_hits)
+    int takes;
+    int logged;
+    int dropped;                // ticks a rider's own taken or in-flight pickup left its hits (jam_object_hits)
+    int freed;                  // of those, ticks another hit stayed (the collision went to it, not to the pickup)
+};
+Stats sStats;
+
+cRider* RiderOf(int aiIndex)
+{
+    cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    return ai && aiIndex >= 0 && aiIndex < 6 ? ai->Riders[aiIndex] : 0;
+}
+
+tInstanceRecord* InstanceOf(unsigned int rid)
+{
+    cWorldCache* wc = cWorld_m_pTheWorld ? cWorld_m_pTheWorld->m_pWorldCache : 0;
+    if (!wc || !wc->mp_DataHeader || !wc->m_pSectionCacheTable || (rid & 0xFF) >= wc->mp_DataHeader->m_uiNumSections)
+        return 0;
+    cWorldCacheTable* t = wc->m_pSectionCacheTable[rid & 0xFF];
+    if (!t)
+        return 0;
+    const tWorldCacheDataTable& d = t->m_pCacheTable[kBxStreamData_Instance];
+    if (!d.m_pDataTag || (rid >> 8) >= d.m_uiNumTag || !d.m_pDataTag[rid >> 8].m_bfuiMemLoc)
+        return 0;
+    return (tInstanceRecord*)(unsigned long)(d.m_pDataTag[rid >> 8].m_bfuiMemLoc << 2);
+}
+
+PcJamPickup* Find(PcJamPickups* s, unsigned int rid, int add)
+{
+    for (int k = 0; k < s->n; k++)
+        if (s->pickup[k].rid == rid)
+            return &s->pickup[k];
+    if (!add || s->n >= kPcJamPickups)
+        return 0;
+    PcJamPickup* p = &s->pickup[s->n++];
+    p->rid = rid;
+    p->taken = 0;
+    return p;
+}
+
+PcJamFlight* FlightOf(PcJamPickups* s, unsigned int rid, int slot)
+{
+    for (int k = 0; k < kPcJamFlights; k++)
+        if (s->flight[k].slot == slot + 1 && s->flight[k].rid == rid)
+            return &s->flight[k];
+    return 0;
+}
+
+/** The magnet node of @p node's pickup, or null (not a pickup: no magnet root transform). */
+cMagnetModifier* MagnetOf(cMoveNode* node)
+{
+    tModifierBlock* b = node ? node->ModifierBlock : 0;
+    cTransformModifier* t = b ? b->RootTransform : 0;
+    if (!t || t->getTransformType() != cTransformModifier::kTransform_Magnet)
+        return 0;
+    return static_cast<cMagnetModifier*>(t);
+}
+
+/** Whether the shown rider is @p r and another machine's (its icon sounds are not played by the game). */
+int ShownRemote(int slot, const cRider* r)
+{
+    return slot == PcNetFormatJamShownSlot() && r && !(r->mIsHuman && r->mIsLocal) && !PcRollbackResimulating();
+}
+
+/**
+ * The take: slot @p slot's rider takes pickup @p rid. Its bit is set and its collide script runs for that rider with
+ * only its effect (wscript_callc below), as cWScriptMan::doOnCollideScript runs it for the game's taker.
+ */
+void Land(PcJamPickups* s, unsigned int rid, int slot)
+{
+    PcJamPickup* p = Find(s, rid, 1);
+    const int aiIndex = PcNetFormatJamRider(slot);
+    cRider* r = RiderOf(aiIndex);
+    tInstanceRecord* inst = InstanceOf(rid);
+    if (p)
+        p->taken |= 1u << slot;
+    cWScriptMan* m = cWScriptMan_TheWScriptMan;
+    if (!r || !inst || !m)
+        return;
+    int id = cWorld_getWScriptHeaderId(m->World, inst, kInstScript_Collide);
+    if (id == -1)
+        return;
+    const int being = m->Being;
+    tInstanceRecord* const was = m->Inst;
+    cWScriptProcess* const process = m->CurrentProcess;
+    cWScriptTask* const task = m->CurrentTask;
+    m->Being = aiIndex;
+    m->Inst = inst;
+    m->CurrentProcess = 0;
+    m->CurrentTask = 0;
+    sTake.on = 1;
+    sTake.slot = slot;
+    sTake.rider = r;
+    m->runScript(&id);
+    sTake.on = 0;
+    m->Being = being;
+    m->Inst = was;
+    m->CurrentProcess = process;
+    m->CurrentTask = task;
+    if (!PcRollbackResimulating()) {
+        sStats.takes++;
+        if (sStats.logged < 400) {
+            sStats.logged++;
+            HostLog("jam", "slot %d (rider %d) took pickup %#x (its own) at AI tick %d: points %d, multiplier %g", slot,
+                    aiIndex, rid, SSXApp->Game->AI->AITick, r->mMetrix ? r->mMetrix->Totals.TotalPoints : -1,
+                    r->mMetrix ? (double)r->mMetrix->CurTrickPointMult : 0.0);
+        }
+    }
+}
+
+/** AIEvent for the taker (AIEventFunc's call: Being -1 is the script's rider, here the taker). */
+void TakeEvent(const luno_cLunoCArg* args, int n)
+{
+    int ev = 0;
+    float amt = 0.0f;
+    for (int k = 0; k < n; k++) {
+        const luno_cLunoVar& v = args[k].Arg;
+        const float f = v.Type == eLunoVar_Float ? v.Data.Float : (float)v.Data.Int;
+        if (args[k].Index == 1)
+            ev = v.Type == eLunoVar_Float ? (int)v.Data.Float : v.Data.Int;
+        else if (args[k].Index == 2)
+            amt = f;
+    }
+    cRider* r = sTake.rider;
+    const int motion = r->getMotionState();
+    r->flagEventWorld(ev, amt);
+    if (ShownRemote(sTake.slot, r)) {        // the game plays a local human's icon sound only
+        if (ev == kWorldPoints)
+            cSSXAudio_PlayIconSound(cAudioInterface_bxAudio(), kIconPoints, 0, 1.0f);
+        else if (ev == kWorldTrickMultiplier && (motion == MS_Air || motion == MS_Railslide))
+            cSSXAudio_PlayIconSound(cAudioInterface_bxAudio(), kIconTrickMultiplier, 0, amt);
+    }
+}
+
+/**
+ * Collect for the taker (CollectFunc, then cWScriptMan::collect): the cash and the add-collectible event for that
+ * rider, the chime for the shown rider only. The pool's collected bit (cCollectPool::collect: the career's record,
+ * which a restart's CollectInst reads to leave a collected one dead) is not set: each rider has its own collectibles
+ * in every heat, and an online race keeps no career record (pc/net/race.cpp puts the player's profiles back).
+ * @return Collect's result (1: collected)
+ */
+int TakeCollect(const luno_cLunoCArg* args, int n)
+{
+    cRider* r = sTake.rider;
+    if (r->isComputer())
+        return 0;
+    int pool = -1;
+    for (int k = 0; k < n; k++)
+        if (args[k].Index == 0)
+            pool = args[k].Arg.Type == eLunoVar_Float ? (int)args[k].Arg.Data.Float : args[k].Arg.Data.Int;
+    if (pool == -1)
+        return 0;
+    cWScriptMan* m = cWScriptMan_TheWScriptMan;
+    if (*(int*)&m->CollectPools[0] == pool) {
+        if (sTake.slot == PcNetFormatJamShownSlot() && !PcRollbackResimulating())
+            cSSXAudio_PlayIconSound(cAudioInterface_bxAudio(), kIconCollectible, 0, 1.0f);
+        void* newRace = cBE_getInterface_Fv(cBE_getBE(), 0);
+        void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
+        const int lvl = cBENewRaceInterface_getLocationPeak1(newRace);
+        const int cash = cBEEconInterface_getCollectableCash(econ, lvl);
+        cRider_flagEventAddCollectible(r, lvl, cash);
+        if (!PcRollbackResimulating())
+            HostLog("jam", "slot %d took collectible %#x: peak %d, cash %d (the game's collect for that rider)",
+                    sTake.slot, m->Inst->m_RID, lvl, cash);
+    }
+    return 1;
+}
+
+} // namespace
+
+/**
+ * jam_pickup_touch (cMagnetModifier::runCollide): in a Jam the shared magnet takes no rider; a human touching a pickup
+ * it has neither taken nor in flight starts its own flight. @return 1 in a Jam (the game's rule skipped), else 0
+ */
+extern "C" int PcHook_jam_pickup_touch(struct cMagnetModifier* magnet, int being)
+{
+    PcJamPickups* s = PcNetFormatJamPickups();
+    if (!s || !magnet || !magnet->Instance)
+        return 0;
+    const int slot = PcNetFormatJamSlot(being);
+    cBeing* b = cObjectInterface_getBeing(being);
+    if (slot < 0 || !b || !b->isHuman())
+        return 1;
+    const unsigned int rid = magnet->Instance->m_RID;
+    PcJamPickup* p = Find(s, rid, 1);
+    if ((p && (p->taken >> slot & 1)) || FlightOf(s, rid, slot)) {
+        if (!PcRollbackResimulating())
+            sStats.touches++;
+        return 1;
+    }
+    for (int k = 0; k < kPcJamFlights; k++) {
+        PcJamFlight& f = s->flight[k];
+        if (f.slot)
+            continue;
+        f.rid = rid;
+        f.slot = slot + 1;
+        f.off[0] = magnet->Offset.x;
+        f.off[1] = magnet->Offset.y;
+        f.off[2] = magnet->Offset.z;
+        f.time = 0.0f;
+        f.speed = magnet->Speed;
+        return 1;
+    }
+    Land(s, rid, slot);         // no free flight (24 at once): taken at the touch
+    return 1;
+}
+
+/**
+ * wscript_callc (luno's VM, a C call): during a Jam's take, the pickup's collide script gives only its effect to the
+ * taker: AIEvent and Collect are answered here, the queries run, every other call is dropped (nil).
+ * @return 1 when handled (*ret set)
+ */
+extern "C" int PcHook_wscript_callc(int func, int numArgs, void* args, void* ret)
+{
+    if (!sTake.on)
+        return 0;
+    if (func == kFuncCurrentInstance || func == kFuncIsIconEnabled)
+        return 0;
+    luno_cLunoVar* r = (luno_cLunoVar*)ret;
+    r->Type = eLunoVar_Nil;
+    r->Data.Int = 0;
+    if (func == kFuncAIEvent) {
+        TakeEvent((const luno_cLunoCArg*)args, numArgs);
+    } else if (func == kFuncCollect) {
+        r->Type = eLunoVar_Int;
+        r->Data.Int = TakeCollect((const luno_cLunoCArg*)args, numArgs);
+    }
+    return 1;
+}
+
+/** Hook tick_end: each flight steps as cMagnetModifier::update and lands within 50 units of its rider. */
+extern "C" void PcNetJamPickupsTick(struct cGame* game)
+{
+    (void)game;
+    PcJamPickups* s = PcNetFormatJamPickups();
+    if (!s)
+        return;
+    for (int k = 0; k < kPcJamFlights; k++) {
+        PcJamFlight& f = s->flight[k];
+        if (!f.slot)
+            continue;
+        const int slot = f.slot - 1;
+        const int aiIndex = PcNetFormatJamRider(slot);
+        if (aiIndex < 0) {
+            f.slot = 0;
+            continue;
+        }
+        f.time += cObjectInterface_getUpdateTime();
+        const t4Vector* pos = cObjectInterface_getPosition(aiIndex);
+        const float d[3] = {pos->x - f.off[0], pos->y - f.off[1], pos->z - f.off[2]};
+        const float len = __builtin_sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        int land = len < 50.0f;
+        if (!land) {
+            const float k2 = f.speed / len * f.time;
+            const float step[3] = {d[0] * k2, d[1] * k2, d[2] * k2};
+            if (len < __builtin_sqrtf(step[0] * step[0] + step[1] * step[1] + step[2] * step[2])) {
+                land = 1;
+                for (int i = 0; i < 3; i++)
+                    f.off[i] = d[i] + f.off[i];   // the rider's place
+            } else {
+                for (int i = 0; i < 3; i++)
+                    f.off[i] += step[i];
+            }
+        }
+        if (land) {
+            const unsigned int rid = f.rid;
+            f.slot = 0;
+            Land(s, rid, slot);
+        }
+    }
+}
+
+/** jam_pickup_hidden (cMoveNode::render; presentation only): @return 1 when the shown rider took this pickup */
+extern "C" int PcHook_jam_pickup_hidden(struct cMoveNode* node)
+{
+    PcJamPickups* s = PcNetFormatJamPickups();
+    if (!s || !node || !node->Instance || !MagnetOf(node))
+        return 0;
+    const int slot = PcNetFormatJamShownSlot();
+    const PcJamPickup* p = slot >= 0 ? Find(s, node->Instance->m_RID, 0) : 0;
+    return p && (p->taken >> slot & 1);
+}
+
+/** jam_pickup_flight (cMoveNode::render; presentation only): @return 1 when it is in flight to the shown rider */
+extern "C" int PcHook_jam_pickup_flight(struct cMoveNode* node)
+{
+    PcJamPickups* s = PcNetFormatJamPickups();
+    if (!s || !node || !node->Instance || !MagnetOf(node))
+        return 0;
+    const int slot = PcNetFormatJamShownSlot();
+    return slot >= 0 && FlightOf(s, node->Instance->m_RID, slot);
+}
+
+/** jam_pickup_xf (cMoveNode::render, the model's transform): a pickup in flight to the shown rider, at its place. */
+extern "C" void PcHook_jam_pickup_xf(struct cMoveNode* node, void* xf)
+{
+    static t4Matrix sFlightXf;
+    PcJamPickups* s = PcNetFormatJamPickups();
+    const t4Matrix** m = (const t4Matrix**)xf;
+    if (!s || !m || !*m || !node->Instance || !MagnetOf(node))
+        return;
+    const int slot = PcNetFormatJamShownSlot();
+    const PcJamFlight* f = slot >= 0 ? FlightOf(s, node->Instance->m_RID, slot) : 0;
+    if (!f)
+        return;
+    sFlightXf = **m;
+    sFlightXf.row[3].x = f->off[0];
+    sFlightXf.row[3].y = f->off[1];
+    sFlightXf.row[3].z = f->off[2];
+    *m = &sFlightXf;
+}
+
+/**
+ * jam_object_hits (cRider::objectIntersect, the rider's static-object hits): rider @p r's own taken or in-flight
+ * pickups leave its hits, as the game's taken pickup (hidden, not collidable) is not hit: the deepest-contact pick (one
+ * collision per rider and tick) goes to whatever else the rider touches.
+ */
+extern "C" void PcHook_jam_object_hits(struct cRider* r, struct tIntersectInfo* hits, int* n)
+{
+    PcJamPickups* s = PcNetFormatJamPickups();
+    if (!s || !r || !hits || !n || *n <= 0)
+        return;
+    const int slot = PcNetFormatJamSlot(r->mAIIndex);
+    if (slot < 0)
+        return;
+    int keep = 0;
+    for (int i = 0; i < *n; i++) {
+        const tInstanceRecord* inst = hits[i].Inst;
+        if (inst) {
+            const PcJamPickup* p = Find(s, inst->m_RID, 0);
+            if ((p && (p->taken >> slot & 1)) || FlightOf(s, inst->m_RID, slot))
+                continue;
+        }
+        if (keep != i)
+            hits[keep] = hits[i];
+        keep++;
+    }
+    if (keep != *n && !PcRollbackResimulating()) {
+        sStats.dropped++;
+        sStats.freed += keep > 0;
+    }
+    *n = keep;
+}
+
+/** The round's counts at the process's end (the log; tests). */
+__attribute__((destructor)) static void JamPickupsReport()
+{
+    if (sStats.takes || sStats.touches || sStats.dropped)
+        fprintf(stderr, "[jam] pickups: %d own takes; own taken or in-flight pickups left a rider's hits on %d ticks, "
+                "another hit stayed on %d; %d touches of an own pickup\n", sStats.takes, sStats.dropped, sStats.freed,
+                sStats.touches);
+}

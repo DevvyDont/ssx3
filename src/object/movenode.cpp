@@ -8,6 +8,7 @@
 #include "ai/rider.h"
 #include "world/worldview.h"
 #include "bx/appman.h"
+#include "pc_hook.h"
 #include "object/objectnode.h"
 #include "render/particle.h"
 #include "object/modifierblock.h"
@@ -1104,9 +1105,17 @@ void cMoveNode::render()
     if (!Visible_6298(cam, obj)) {
         return;
     }
+#ifdef HOST
+    if (PC_HOOK_HANDLED(jam_pickup_hidden, this))       // PC: a Jam's own pickups (pc/net/jampickups.cpp)
+        return;
+    const bool jamFlight = PC_HOOK_HANDLED(jam_pickup_flight, this);
+#endif /* HOST */
     int flags = 0;
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
     if (((sMnMod_6298*)ModifierBlock)) {
+#ifdef HOST
+        if (!jamFlight)                         // PC: one in flight to the shown rider: no halo at its home
+#endif /* HOST */
         tModifierBlock_render(((sMnMod_6298*)ModifierBlock));
         cTransformModifier* modOwner = ModifierBlock->RootTransform;
         if (modOwner) {
@@ -1181,6 +1190,7 @@ void cMoveNode::render()
         tex = 0;
         xf = getRootTransform();
     }
+    PC_HOOK(jam_pickup_xf, this, &xf);          // PC: a Jam pickup in flight to the shown rider (pc/net/jampickups)
     t4Matrix rm;
     if (HasRot_6298(((sMnMod_6298*)ModifierBlock))) {
         rot = RotOf_6298(this, &rm);
@@ -2088,6 +2098,8 @@ extern "C" cBeing* cObjectInterface_getBeing(int id);
  */
 bool cMagnetModifier::runCollide(int id)
 {
+    if (PC_HOOK_HANDLED(jam_pickup_touch, this, id))     // PC: a Jam's own pickups (pc/net/jampickups.cpp)
+        return false;
     int cur = Being;
     if (cur >= 0) {
         if (cur == id) {

@@ -548,6 +548,25 @@ PC_HOOK_DECL_INT(quirk_bx_find, (const char* string, const char* subString, char
 struct cSunHalo;
 PC_HOOK_DECL(sun_place, (struct cSunHalo* sun, const struct t4Vector* world));
 PC_HOOK_DECL(sun_flare, (struct cSunHalo* sun, int begin));
+/* Round JP (pc/net/jampickups.cpp; docs/online/MODES_ONLINE.md section 13): a Jam's own pickups on SSX 3's courses (the
+ * world scripts' trick multipliers, point icons and collectibles: a magnet node each). jam_pickup_touch
+ * (cMagnetModifier::runCollide, a being touching the pickup): nonzero, the shared magnet takes no rider (the rider's
+ * own catch, flight and take are the Jam's). wscript_callc (luno's VM, a script's C call): nonzero, handled, *ret set
+ * (the Jam's take of a pickup for one rider runs the pickup's collide script with only its effect: the shared object is
+ * not changed). jam_pickup_hidden (cMoveNode::render, after its visibility test): nonzero, the shown rider took it (not
+ * drawn); jam_pickup_flight (the same): nonzero, in flight to the shown rider (no halo at its home); jam_pickup_xf (the
+ * same, the model's transform just chosen): the flight's transform. Presentation only, both. jam_object_hits
+ * (cRider::objectIntersect, the rider's static-object hits): a rider's own taken or in-flight pickups leave its hits
+ * (*n less), as the game's hidden pickup is not hit: the rider's collision of the tick goes to whatever else it
+ * touches. */
+struct cMagnetModifier;
+struct cMoveNode;
+PC_HOOK_DECL_INT(jam_pickup_touch, (struct cMagnetModifier* magnet, int being));
+PC_HOOK_DECL_INT(wscript_callc, (int func, int numArgs, void* args, void* ret));
+PC_HOOK_DECL_INT(jam_pickup_hidden, (struct cMoveNode* node));
+PC_HOOK_DECL_INT(jam_pickup_flight, (struct cMoveNode* node));
+PC_HOOK_DECL(jam_pickup_xf, (struct cMoveNode* node, void* xf));
+PC_HOOK_DECL(jam_object_hits, (struct cRider* rider, struct tIntersectInfo* hits, int* n));
 
 #else /* the PS2 build */
 

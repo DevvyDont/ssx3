@@ -70,6 +70,7 @@
 #include "race.h"
 #include "rollback.h"
 #include "spectate.h"
+#include "jampickups.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern int cGameModeMan_iRanking[];         // main/gamemode: each rider's place (0-based)
@@ -149,8 +150,10 @@ struct Sim {
     int place[kSlots];                  // a Jam's places (0-based) at the event's end
     unsigned int taken[kSlots][kPickupWords];   // a Jam rider's taken pickups (an imported course's)
     int clockHeat;                      // an imported course: the heat whose clock the track's data set
+    PcJamPickups jp;                    // round JP: a Jam's own pickups on SSX 3's courses (pc/net/jampickups.cpp)
 } __attribute__((aligned(4096)));       // (one page: sizeof is 4096)
 Sim sSim;
+typedef char SimIsOnePage[sizeof(Sim) == 4096 ? 1 : -1];   // round JP: the pickups fit the page
 
 const char* EventName(int event)
 {
@@ -648,6 +651,7 @@ extern "C" void PcNetFormatHeatRestart(int heat, int base)
         memset(sSim.hits, 0, sizeof sSim.hits);
         memset(sSim.ext, 0, sizeof sSim.ext);
         memset(sSim.taken, 0, sizeof sSim.taken);
+        memset(&sSim.jp, 0, sizeof sSim.jp);   // round JP: SSX 3's pickups anew
         for (int k = 0; k < kSlots; k++)
             sSim.place[k] = 0;
     }
@@ -958,6 +962,31 @@ static int ViewSlot()
     const int w = PcNetSpectateWatched();
     const int k = w >= 0 ? SlotOfRider(Ai(), w) : PcRaceLocalSlot();
     return k >= 0 && k < kSlots ? k : -1;
+}
+
+// ---- round JP: a Jam's own pickups on SSX 3's courses (pc/net/jampickups.cpp) -----------------------------------
+
+extern "C" PcJamPickups* PcNetFormatJamPickups(void)
+{
+    return Jam() ? &sSim.jp : 0;
+}
+
+extern "C" int PcNetFormatJamSlot(int aiIndex)
+{
+    return Jam() ? SlotOfRider(Ai(), aiIndex) : -1;
+}
+
+extern "C" int PcNetFormatJamShownSlot(void)
+{
+    return Jam() ? ViewSlot() : -1;
+}
+
+extern "C" int PcNetFormatJamRider(int slot)
+{
+    const cAI* ai = Ai();
+    if (!Jam() || !ai || slot < 0 || slot >= kSlots || slot >= ai->NumberOfPlayersAllocated || !ai->Players[slot])
+        return -1;
+    return ai->Players[slot]->mAIIndex;
 }
 
 /** net_hud_clock (cOVStateHUD1P::onUpdate, the clock's ticks left): the shown rider's own clock in a Jam. */
