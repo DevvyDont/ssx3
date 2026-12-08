@@ -2549,6 +2549,7 @@ void cPCGraphicsMan::DrawFrame()
         classifyOverlay();
     GfxDrawListSortLikePs2(&mList);
     mList.mFrame = mFrameCount;
+    GfxUiFrameBuilt(mList.mFrame);              // round LS: pc/ui's lists from now on are the next frame's
     mList.mClear[0] = (unsigned char)(unsigned int)(mClearColour.R * 255.0f);
     mList.mClear[1] = (unsigned char)(unsigned int)(mClearColour.G * 255.0f);
     mList.mClear[2] = (unsigned char)(unsigned int)(mClearColour.B * 255.0f);

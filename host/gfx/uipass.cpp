@@ -24,15 +24,29 @@ void Cost(unsigned long long t0)
     gCostCount++;
 }
 
-sGfxUiQuad* gList;                      // the list shown (both allocated at the first submit: nothing in
-                                        // .bss, so the host's layout without pc/ui stays as it was)
+sGfxUiQuad* gList;                      // the list shown (the lists are allocated at the first submit: nothing
+                                        // in .bss, so the host's layout without pc/ui stays as it was)
 int gCount;
-sGfxUiQuad* gNext;                      // the list submitted this tick
-int gNextCount;
-int gSubmitted;                         // a list came since the last tick's picture
-pthread_mutex_t gNextLock = PTHREAD_MUTEX_INITIALIZER;  // round H5B: gNext .. gSubmitted (main submits; the picture's
-                                                        // drawer takes them: the render thread with render_thread = 1)
-sGfxUiText gNextText;                   // round H8: the text submitted this tick (the game's draws of it)
+/**
+ * Round LS: a submitted list and the game frame (sGfxDrawList::mFrame) it was built in. The render thread takes a
+ * tick before it draws the tick's first picture, and main goes on at once: when a picture is slow (a new world's
+ * first pictures, a frame dump) main builds the next frame's list before that picture takes one. Taking "the last
+ * submitted" showed the next frame's list a tick early and then none (a black picture where pc/ui is all of it: the
+ * online loading screen's hand-over at fps above 60); each picture now takes its own frame's list.
+ */
+struct sPending {
+    sGfxUiQuad* mQuads;                 // kGfxUiMaxQuads
+    int mCount;
+    sGfxUiText mText;                   // round H8: the text (the game's draws of it)
+    int mFrame;                         // the frame built when it came (gBuilding)
+};
+const int kPending = 3;                 // main is at most two frames ahead of a picture (the pacer's fence)
+sPending gPending[kPending];            // oldest first
+int gNumPending;
+int gBuilding;                          // the frame main builds: the last one DrawFrame ended, + 1 (main only)
+int gHeldCount;                         // pictures that kept a later frame's list for its own picture (the log)
+pthread_mutex_t gNextLock = PTHREAD_MUTEX_INITIALIZER;  // round H5B: gPending (main submits; the picture's drawer
+                                                        // takes them: the render thread with render_thread = 1)
 sGfxUiText gText;                       // the text shown (its runs: the kGfxUiText quads of gList)
 int gShown;
 const unsigned char* gAtlas;
@@ -109,24 +123,42 @@ float GfxUiCanvasWidth()
     return (float)kGfxUiCanvasHeight * (a < 4.0f / 3.0f ? 4.0f / 3.0f : a);
 }
 
+void GfxUiFrameBuilt(int frame)
+{
+    gBuilding = frame + 1;
+}
+
 void GfxUiSubmit(const sGfxUiQuad* quads, int count, const sGfxUiText* text)
 {
     pthread_mutex_lock(&gNextLock);
     if (!gList) {
-        gList = static_cast<sGfxUiQuad*>(malloc(sizeof(sGfxUiQuad) * kGfxUiMaxQuads));
-        gNext = static_cast<sGfxUiQuad*>(malloc(sizeof(sGfxUiQuad) * kGfxUiMaxQuads));
-        if (!gList || !gNext) {
-            free(gList), free(gNext), gList = gNext = 0;
+        bool ok = (gList = static_cast<sGfxUiQuad*>(malloc(sizeof(sGfxUiQuad) * kGfxUiMaxQuads))) != 0;
+        for (int i = 0; i < kPending && ok; i++)
+            ok = (gPending[i].mQuads = static_cast<sGfxUiQuad*>(malloc(sizeof(sGfxUiQuad) * kGfxUiMaxQuads))) != 0;
+        if (!ok) {
+            free(gList), gList = 0;
+            for (int i = 0; i < kPending; i++)
+                free(gPending[i].mQuads), gPending[i].mQuads = 0;
             pthread_mutex_unlock(&gNextLock);
             return;
         }
     }
-    gNextCount = count < 0 ? 0 : count > kGfxUiMaxQuads ? kGfxUiMaxQuads : count;
-    if (gNextCount)
-        memcpy(gNext, quads, sizeof(sGfxUiQuad) * gNextCount);
-    if (!CopyText(&gNextText, text))            // no memory for the text: its runs are skipped (no draws)
-        gNextText.mNumDraws = 0;
-    gSubmitted = 1;
+    // a second list of the frame (or a re-simulated earlier frame's: online rollback) replaces the later ones
+    while (gNumPending > 0 && gPending[gNumPending - 1].mFrame >= gBuilding)
+        gNumPending--;
+    if (gNumPending == kPending) {          // (not expected: the oldest goes)
+        sPending first = gPending[0];
+        memmove(&gPending[0], &gPending[1], sizeof(sPending) * (kPending - 1));
+        gPending[kPending - 1] = first;
+        gNumPending--;
+    }
+    sPending& p = gPending[gNumPending++];
+    p.mFrame = gBuilding;
+    p.mCount = count < 0 ? 0 : count > kGfxUiMaxQuads ? kGfxUiMaxQuads : count;
+    if (p.mCount)
+        memcpy(p.mQuads, quads, sizeof(sGfxUiQuad) * p.mCount);
+    if (!CopyText(&p.mText, text))          // no memory for the text: its runs are skipped (no draws)
+        p.mText.mNumDraws = 0;
     pthread_mutex_unlock(&gNextLock);
 }
 
@@ -154,18 +186,36 @@ void GfxUiFrame(const sGfxDrawList& list)
         return;                         // a later picture of the tick, or the tick's second back end: the same list
     gFrameSeen = list.mFrame;
     pthread_mutex_lock(&gNextLock);
-    gShown = gSubmitted && gNextCount > 0;
+    // round LS: the newest list built in this frame or before it (the older ones go); a later frame's stays for its
+    // own picture. None: the frame drew no pc/ui
+    int pick = -1;
+    for (int i = 0; i < gNumPending; i++)
+        if (gPending[i].mFrame <= list.mFrame)
+            pick = i;
+    gShown = pick >= 0 && gPending[pick].mCount > 0;
     if (gShown) {
-        memcpy(gList, gNext, sizeof(sGfxUiQuad) * gNextCount);
-        gCount = gNextCount;
-        if (!CopyText(&gText, &gNextText))
+        sGfxUiQuad* shown = gList;          // (swapped, not copied)
+        gList = gPending[pick].mQuads, gPending[pick].mQuads = shown;
+        gCount = gPending[pick].mCount;
+        if (!CopyText(&gText, &gPending[pick].mText))
             gText.mNumDraws = 0;
     } else {
         gCount = 0;
         gText.mNumDraws = gText.mNumVertices = 0;
     }
-    gSubmitted = 0;
+    int held = gNumPending - (pick + 1);
+    for (int n = pick + 1; n > 0; n--) {    // the taken list and the older ones to the end, free
+        sPending first = gPending[0];
+        memmove(&gPending[0], &gPending[1], sizeof(sPending) * (kPending - 1));
+        gPending[kPending - 1] = first;
+        gNumPending--;
+    }
+    int heldNow = held > 0 ? ++gHeldCount : 0;
+    int nextFrame = held > 0 ? gPending[0].mFrame : 0;
     pthread_mutex_unlock(&gNextLock);
+    if (heldNow > 0 && (heldNow <= 5 || heldNow % 600 == 0))
+        HostLog("ui", "pc/ui: frame %d's picture kept frame %d's list for its own (main ahead of a slow picture; "
+                "%d so far)", list.mFrame, nextFrame, heldNow);
     // round H8: the game's text in the frame is shown through the display copy (sGfxDrawList::mPresent: min(255,
     // C * k >> 7)); pc/ui draws over the shown picture, so its text takes the multiplier here. The font's texels are
     // grey 0x80 (cFont::downloadTexture), so MODULATE gives the vertex colour itself and this is the frame's result

@@ -80,6 +80,11 @@ struct sGfxUiText {
  * ends draw it from this game frame's picture on (and its paced pictures) until a frame ends without one.
  */
 void GfxUiSubmit(const sGfxUiQuad* quads, int count, const sGfxUiText* text);
+/**
+ * Round LS: main ended frame @p frame (cPCGraphicsMan::DrawFrame: its sGfxDrawList::mFrame); the lists submitted from
+ * now on are the next frame's, drawn from that frame's pictures on (a picture of an earlier frame does not take them).
+ */
+void GfxUiFrameBuilt(int frame);
 
 /**
  * Round H8 (host/gfx/pcgraphicsman.cpp): the renderer's frame list now, before pc/ui has the game draw a text: @p mark
