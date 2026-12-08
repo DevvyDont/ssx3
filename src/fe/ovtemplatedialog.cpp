@@ -204,7 +204,8 @@ extern "C" void cOVStateManager_gotoOverlay(int mode)
         int any = 0;
         if (scoreIface->mNewTrackHighScoreIndex[0] >= 0 || scoreIface->mNewTrackHighScoreIndex[1] >= 0) any = 1;
         if (any) {
-            if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
+            // PC: an online race has no records screen, as the 2003 network game had none (pc/net/race.cpp)
+            if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 || PC_HOOK_HANDLED(net_results_records, kind)) {
                 state = cOVStateManager_getResultsOverlay(kind, type);
             } else {
                 cOVStateManager_mMiscData = 0;

@@ -73,6 +73,7 @@ net_results_leave	src/fe/ovtemplatedialog.cpp:cOVStateManager_gotoNextOverlay	on
 net_results_name	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	online: a human's row of the results reads its player's name (the race's; PLAYER n only without one; pc/net)	-
 net_results_highlight	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainFocus	online: the results mark the local human's row (the game: humans 1 and 2, the split screen's; round N7)	-
 net_results_medals	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	online: every human in the first three gets its medal (the game: its two humans; round N7)	-
+net_results_records	src/fe/ovtemplatedialog.cpp:cOVStateManager_gotoOverlay	online: no records screen after the event, as the original network game (the top-5 tables put back at the leave; pc/net; round RS)	-
 net_radar	src/fe/ovstatetrophy.cpp:cHUDRadar::renderTracker	online: the course-progress widget draws another human's icon and arrow in its player's colour (P1-P6, pc/net/colours.cpp)	-
 snd_speaker	src/sound/ssxAudio.cpp:cSSXAudio::PlayPositional	online: another machine's human is heard as an AI rider (no two-player side pan; pc/net)	-
 snd_one_view	src/sound/ssxAudio.cpp:cSSXAudio::Calc3DPos	online: one view per machine, so no two-player side pan (pc/net)	-

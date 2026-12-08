@@ -54,6 +54,7 @@
 #include "be/beintplayer.h"
 #include "be/bedbprofile.h"
 #include "be/beintoption.h"
+#include "be/beintscore.h"
 #include "fe/bxloadindicator.h"
 #include "fe/ovstate.h"
 #include "fe/ovstatemanager.h"
@@ -102,6 +103,8 @@ extern cBERaceDB cBELibrary_raceDB;                     // the submitted race (c
 extern cBECharProfileDB cBELibrary_profileLib[][10];    // be/belibrary, [3][10]: players 1, 2, the computers
 extern tBEStatDB cBEStatInterface_currentStat[][10];    // be/beintplayer, [3][10]: the attributes a race reads
 extern tBEStatDefault cBELibrary_statDefault[];         // be/belibrary: each character's start and maximum levels
+extern char cBELibrary_highScores[];                    // be/belibrary: the 26 top-5 tables (the options save's)
+extern "C" void* cBELibrary_getHighScoreTable(int location, int event);    // be/belibrary: one of them, or null
 int cBELibrary_getProfileIndex(int index);              // be/belibrary: a race rider's profile (2: a computer)
 signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race rider's character
 extern int cBENewRaceInterface_bIsBamLocation;
@@ -290,6 +293,19 @@ tBERuleOptionDB sBootRules, sOwnRules, sRaceRules, sTickOwnRules;
 // back), which a career or a save in this process leaves as it was: pinned with the profiles.
 enum { kStatBytes = 3 * 10 * sizeof(tBEStatDB) };
 unsigned char sOwnStats[kStatBytes];
+// Round RS (fork issue #11): the top-5 tables (cBELibrary_highScores: 26 tables of 5 entries of 20 bytes, the options
+// save's, which the records screen saves). An event's end enters the scores of its slots 0 and 1 (the game's two human
+// profiles, cBEScoreInterface::processEventRiderStats), whoever plays here, ridden on maxed stats: the player's own
+// tables are kept with the profiles and put back at the race's end and again at its leave.
+enum { kHighScoreEntry = 20, kHighScoreBytes = 26 * 5 * kHighScoreEntry };
+unsigned char sOwnHighScores[kHighScoreBytes];
+int sHighScoresKept;
+// Round RS: the six player records the descriptor overwrites (cBELibrary_playerDB: the career save's rider name, the
+// options save's vibration and control map; cBENewPlayerInterface_tempPlayers: the front end's copy). The player's
+// own are kept at the race's first load and put back at its leave (after the results, whose replay reads them).
+enum { kPlayerBytes = 6 * sizeof(cBEPlayerDB) };
+unsigned char sOwnPlayers[kPlayerBytes], sOwnTempPlayers[kPlayerBytes];
+int sPlayersKept;
 int sProfilesPinned;
 // Round G2: the race's profiles and attributes, kept from its end to the leave for the results' ticks (the post-race
 // replay re-simulates the race), and the player's own while a tick runs on them. Round RP1: each results tick's
@@ -330,6 +346,47 @@ void SetPadHold(int on)
     HostLog("race", "pads %s", on ? "held neutral (the load and the pre-race)" : "live");
 }
 
+/**
+ * Round RS (fork issue #11): the player's own top-5 tables back (no-op when none are kept), the race's entries logged.
+ * @param when where (the log's)
+ */
+void RestoreHighScores(const char* when)
+{
+    if (!sHighScoresKept)
+        return;
+    int changed = 0;
+    for (int e = 0; e < kHighScoreBytes / kHighScoreEntry; e++)
+        changed += memcmp(cBELibrary_highScores + e * kHighScoreEntry, sOwnHighScores + e * kHighScoreEntry,
+                          kHighScoreEntry) != 0;
+    if (!changed)
+        return;
+    memcpy(cBELibrary_highScores, sOwnHighScores, kHighScoreBytes);
+    HostLog("race", "the records: %d entries of the top-5 tables the race took put back (%s): online records are not "
+            "the player's", changed, when);
+}
+
+/**
+ * Round RS: the player's own six player records back after a descriptor race (no-op when none are kept), the
+ * first record's name change logged (the career save's rider name).
+ * @param when where (the log's)
+ */
+void RestorePlayers(const char* when)
+{
+    if (!sPlayersKept)
+        return;
+    sPlayersKept = 0;
+    const int changed = memcmp(cBELibrary_playerDB, sOwnPlayers, kPlayerBytes) != 0
+                        || memcmp(cBENewPlayerInterface_tempPlayers, sOwnTempPlayers, kPlayerBytes) != 0;
+    char was[13] = "", own[13] = "";
+    memcpy(was, cBELibrary_playerDB[0].strUserName, 12);
+    memcpy(cBELibrary_playerDB, sOwnPlayers, kPlayerBytes);
+    memcpy(cBENewPlayerInterface_tempPlayers, sOwnTempPlayers, kPlayerBytes);
+    memcpy(own, cBELibrary_playerDB[0].strUserName, 12);
+    if (changed)
+        HostLog("race", "the player records put back (%s): the first one's name \"%s\" (the race's) -> \"%s\" (the "
+                "player's: the career save's rider name)", when, was, own);
+}
+
 /** Puts the player's own profiles and attributes back after a descriptor race (no-op when none are pinned). */
 void UnpinProfiles()
 {
@@ -337,6 +394,7 @@ void UnpinProfiles()
     PcPreRaceEnd();
     if (!sProfilesPinned)
         return;
+    RestoreHighScores("the race's end");
     memcpy(cBELibrary_profileLib, Table(&sOwnProfiles), kProfileBytes);
     memcpy(cBEStatInterface_currentStat, sOwnStats, sizeof sOwnStats);
     cBERules_mRules = sOwnRules;
@@ -1601,6 +1659,24 @@ extern "C" void PcHook_net_results_medals(struct cUIState* state)
 }
 
 /**
+ * net_results_records (cOVStateManager_gotoOverlay, the event's end, a top-5 table took a score; round RS, fork issue
+ * #11): a descriptor race has no records screen (cOVState_TOPTIMES: "save the records?"), as the 2003 network game had
+ * none: its results come next. The tables took the scores of slots 0 and 1 (the game's two human profiles), whoever
+ * plays here, ridden on maxed stats; they are put back at the race's end (RestoreHighScores). Online records are the
+ * hub's (global leaderboards, later).
+ * @param event the event (cGameEvent; unused)
+ * @return 1 in a descriptor race
+ */
+extern "C" int PcHook_net_results_records(int event)
+{
+    (void)event;
+    if (s.phase == kIdle)
+        return 0;
+    HostLog("race", "results: no records screen (online: the 2003 network game's way)");
+    return 1;
+}
+
+/**
  * net_results_leave (cOVStateManager_gotoNextOverlay, the final standings' choice 8): in a descriptor race's results,
  * back to the menus now (no Quit dialog), as the 2003 network game's leave did.
  * @param choice the choice (8)
@@ -1737,6 +1813,9 @@ void LogStandings(const cGame* game)
 void LeaveToMenus(struct cGame* game, const char* why)
 {
     DropRaceTables();
+    RestoreHighScores("the leave");         // round RS: whatever the results' replay entered since the race's end
+    sHighScoresKept = 0;
+    RestorePlayers("the leave");
     s.leaving = 1;
     if (s.results)
         HostLog("race", "back to the menus (%s, %.1f s after the results began)", why,
@@ -1799,6 +1878,11 @@ namespace {
 void Submit()
 {
     const PcRaceDesc& d = s.desc;
+    if (!sPlayersKept) {                    // round RS: the player's own records, before the descriptor's
+        memcpy(sOwnPlayers, cBELibrary_playerDB, kPlayerBytes);
+        memcpy(sOwnTempPlayers, cBENewPlayerInterface_tempPlayers, kPlayerBytes);
+        sPlayersKept = 1;
+    }
     cBERaceDB r;
     memset(&r, 0, sizeof r);
     for (int i = 0; i < kPcRaceSlots; i++) {
@@ -1835,11 +1919,23 @@ void Submit()
         memcpy(Table(&sOwnProfiles), cBELibrary_profileLib, kProfileBytes);
         memcpy(sOwnStats, cBEStatInterface_currentStat, sizeof sOwnStats);
         sOwnRules = cBERules_mRules;
+        memcpy(sOwnHighScores, cBELibrary_highScores, kHighScoreBytes);     // round RS: the player's own records
+        sHighScoresKept = 1;
         sProfilesPinned = 1;
     }
     memcpy(cBELibrary_profileLib, Table(&sBootProfiles), kProfileBytes);
     ApplyLooks(d);                          // round N8: the lobby's looks on the riders' records
     cBERules_mRules = sBootRules;           // round H3: My Rules as the boot's (every machine alike)
+    if (getenv("SSX3_RACE_RECORDS_TEST")) {
+        // a test fault (round RS, fork issue #11): the race's top-5 table emptied (a trick event's scores 0, a timed
+        // event's the slowest), so the event's end takes a record: the records screen's case; the player's own
+        // tables come back at the race's end as always
+        tBEHighScore* t = (tBEHighScore*)cBELibrary_getHighScoreTable(d.location, d.gameEvent);
+        const int timed = d.gameMode == kGAMEMODE_RACE || d.gameMode == kGAMEMODE_TIMECHALLENGE;
+        for (int i = 0; t && i < 5; i++)
+            t[i].uiHighScore = timed ? 0x7FFFFFFFu : 0u;
+        HostLog("race", "SSX3_RACE_RECORDS_TEST: the race's top-5 table %s", t ? "emptied" : "(none: no table)");
+    }
     SetPadHold(d.intro);
     PcPreRaceBegin(d.intro && s.local >= 0);                    // round N3G: the intro's presentation online
     if (const char* test = getenv("SSX3_RACE_STATS_TEST")) {
@@ -2581,6 +2677,8 @@ int Abandon(struct cGame* game)
     s.finished = 1;
     s.leaving = 1;
     UnpinProfiles();
+    sHighScoresKept = 0;                    // (put back by UnpinProfiles; the next race keeps them again)
+    RestorePlayers("an abort");             // round RS: a reload (a resync) keeps them again
     if (s.phase == kRunning)
         HostLog("race", "race %d aborted after race tick %d: back to the front end", s.races, s.curTick);
     else

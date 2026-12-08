@@ -323,6 +323,11 @@ PC_HOOK_DECL(net_results_name, (struct cUIText* text, int rider));
 struct cUIState;
 PC_HOOK_DECL(net_results_highlight, (struct cUIState* state, int* first, int* second));
 PC_HOOK_DECL(net_results_medals, (struct cUIState* state));
+/* Round RS (pc/net/race.cpp; docs/online/MODES_ONLINE.md section 15, fork issue #11): net_results_records
+ * (cOVStateManager_gotoOverlay, the event's end, a top-5 table took a score): nonzero, no records screen (the 2003
+ * network game's way: straight to the results). Online the records the game took are its slots 0 and 1, whoever plays
+ * here, on maxed stats; the race's end and its leave put the tables back. @p event: cGameEvent. */
+PC_HOOK_DECL_INT(net_results_records, (int event));
 /* Round N3H (pc/net/colours.cpp; docs/online/RACE.md section 14): the course-progress widget's marks of another
  * human in its player's colour (cHUDRadar::renderTracker). @p phase 0: rider @p rider's arrow was drawn from @p verts
  * (drawn again, tinted); 1: its icon is chosen (*icon); 2: its icon was drawn from @p verts (its fill painted). */
