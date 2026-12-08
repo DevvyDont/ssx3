@@ -37,8 +37,9 @@
 // faults: SSX3_NET_EXIT_AT=T (a client exits at race tick T without a goodbye: a crash), SSX3_NET_HITCH=T:MS[,T:MS]
 // (the client freezes MS ms at tick T), SSX3_NET_DESYNC=T[,T2,T3,T4] (the client moves its rider from tick T on until
 // the desync is seen; the Nth tick while the client has seen fewer than N desyncs; round N4B: a tick "f+N" is N ticks
-// after the local rider's finish, its first run's), SSX3_NET_PAUSE=T:MS[,T:MS]
-// (round N3E: the player opens the pause menu at tick T for MS ms),
+// after the local rider's finish, its first run's; round HD: "h+N" N ticks after a later heat's start),
+// SSX3_NET_FORCE_ROLLBACK=lock (round HD: each tick of a heat's lockstep asks for a one-tick rollback),
+// SSX3_NET_PAUSE=T:MS[,T:MS] (round N3E: the player opens the pause menu at tick T for MS ms),
 // SSX3_NET_TEST_BUILD=HEX / SSX3_NET_TEST_DATA=HEX (the build id / data hash a client sends: the refusal's test),
 // SSX3_NET_TEST_TABLES=HEX (round N6: the race tables' hash a client sends, as a save's career would make it),
 // SSX3_NET_LOAD_DELAY=MS (round OL3: a slow loader: its load screen and its "loaded" are held until MS after the load
@@ -141,6 +142,7 @@ struct Net {
     int resyncing;              ///< client: a desync's reload is under way
     int spectate, ring, pump, exitAt, hitch[4][2], nHitch, desync[4];
     int desyncRel[4];           ///< round N4B: SSX3_NET_DESYNC's "f+N" (N; -1: an absolute tick)
+    int desyncHeat[4];          ///< round HD: SSX3_NET_DESYNC's "h+N": N ticks after heat 2's (a later heat's) start
     int desyncDone;             ///< round N5: the SSX3_NET_DESYNC entries that fired (bit k; a hub's next race: off)
     int localFinish;            ///< client: the race tick its rider was first seen past the line (-1: not yet)
     int gapHeat;                ///< round HT1: client: the heat whose gap has been set up (rate, pictures)
@@ -206,6 +208,7 @@ struct Net {
     int loadHold;               ///< round OL3: client: 1 while the loading screen is held for the go; 2 once left
     uint64_t loadDoneNs;        ///< round OL3: client: when the load was done (the hold's first frame)
     int loadDelaySaid;          ///< round OL3: SSX3_NET_LOAD_DELAY's log line is out
+    int forceLock;              ///< round HD: SSX3_NET_FORCE_ROLLBACK=lock (a test: ReadOptions)
 } g;
 unsigned char sAutoShown[kNetMaxSlots];     ///< round OL4: PcNetSlotOnAuto (each human slot on the server's bot)
 
@@ -687,6 +690,13 @@ int ClientHeat(PcNetClient* c, struct cGame* game, uint64_t now)
         // instead of watching on as past the line (PcNetClientLostSync, ClientFrame's resync)
         c->finished = 0;
         g.localFinish = -1;
+        for (int k = 0; k < 4; k++) {
+            if (g.desyncHeat[k] >= 0 && g.desync[k] < 0) {
+                g.desync[k] = first + g.desyncHeat[k];      // round HD: SSX3_NET_DESYNC's "h+N" (a test)
+                fprintf(stderr, "[net] client: SSX3_NET_DESYNC: heat %d starts at race tick %d: the desync h+%d is "
+                        "race tick %d\n", next, first, g.desyncHeat[k], g.desync[k]);
+            }
+        }
         fprintf(stderr, "[net] client: heat %d starts at race tick %d\n", next, first);
     }
     (void)game;
@@ -1257,6 +1267,11 @@ void ClientFrame(struct cGame* game, uint64_t now)
         }
         c->autoMatters = PcNetFormatAutoMatters();  // round OM1a: in a Showoff a differing AUTO flag re-simulates
         m = PcNetClientBeginTick(c, t, now);
+        if (g.forceLock && m < 0 && c->lockFrom >= 0 && t >= c->lockFrom && t >= 1) {
+            m = t - 1;              // round HD: SSX3_NET_FORCE_ROLLBACK=lock (ReadOptions)
+            fprintf(stderr, "[net] client: SSX3_NET_FORCE_ROLLBACK: a rollback to race tick %d at the lockstep's "
+                    "tick %d\n", m, t);
+        }
         SnapKeep(c);                // round N4: a snapshot when a new hash matched
         if (m >= 0 && t - m > g.netDepth) {
             g.netDepth = t - m;     // round N3E: the window's deepest rollback (the overlay's network row)
@@ -1450,15 +1465,22 @@ void ReadOptions()
     g.resumePath = (e = getenv("SSX3_NET_RESUME")) && *e ? e : NULL;
     g.desync[0] = g.desync[1] = g.desync[2] = g.desync[3] = -1;
     g.desyncRel[0] = g.desyncRel[1] = g.desyncRel[2] = g.desyncRel[3] = -1;
+    g.desyncHeat[0] = g.desyncHeat[1] = g.desyncHeat[2] = g.desyncHeat[3] = -1;
     g.localFinish = -1;
     e = getenv("SSX3_NET_DESYNC");
     for (i = 0; e && *e && i < 4; i++, e = strchr(e, ',') ? strchr(e, ',') + 1 : NULL) {
         if (e[0] == 'f' && e[1] == '+') {
             g.desyncRel[i] = atoi(e + 2);   // round N4B: after the local rider's finish (PcNetTickEnd)
+        } else if (e[0] == 'h' && e[1] == '+') {
+            g.desyncHeat[i] = atoi(e + 2);  // round HD: after the next heat's start (ClientHeat)
         } else {
             g.desync[i] = atoi(e);
         }
     }
+    // round HD, a test: SSX3_NET_FORCE_ROLLBACK=lock: each tick begun in a heat's lockstep (or a free ride's commit)
+    // asks for a rollback of one tick with no correction due: a faithful re-simulation, the correction a slow client
+    // has due there (its predicted ticks confirmed at once)
+    g.forceLock = (e = getenv("SSX3_NET_FORCE_ROLLBACK")) && !strcmp(e, "lock");
     for (e = getenv("SSX3_NET_HITCH"); e && *e && g.nHitch < 4; e = strchr(e, ',') ? strchr(e, ',') + 1 : NULL) {
         if (sscanf(e, "%d:%d", &g.hitch[g.nHitch][0], &g.hitch[g.nHitch][1]) == 2) {
             g.nHitch++;
@@ -1819,7 +1841,7 @@ void ResetForHub()
     g.gapHeat = 0;                  // round HT1: per race
     for (int k = 0; k < 4; k++) {
         if (g.desyncDone >> k & 1) {
-            g.desync[k] = g.desyncRel[k] = -1;  // (a test's desync is its first race's: the next race runs clean)
+            g.desync[k] = g.desyncRel[k] = g.desyncHeat[k] = -1;   // (a test's desync is its first race's)
         }
     }
     g.unrollable = 0;
