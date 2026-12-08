@@ -861,11 +861,15 @@ void PublishNet(PcNetClient* c, uint64_t now)
  * (until the session's caughtUp; a notice already up stays through it, as after a restore, before the first tick sets
  * the catch-up's rate); later fast stretches (a hitch, a machine slower than real time: more than 30 ticks behind)
  * are a hitch's catch-up as a player's are (no notice; PcNetTickEnd draws one picture in kFastDrawEvery).
+ * Round VF: a hold with the link lost (a server's pause: the alpha VPS's hypervisor stopped it for 9 s) simulates
+ * nothing, so nothing runs fast to hide: its pictures stay drawn throughout (the race as it stands under the notice),
+ * and the window keeps presenting and pumping its events (before VF: a still picture, no window pump for 7 s).
  * @param c the client
  * @param now the clock
  */
 void Reconnect(PcNetClient* c, uint64_t now)
 {
+    static const char kLinkLost[] = "the link is lost";
     if (g.failNs) {
         // round N10: a failed session is not a recovery: the notice ends without RECONNECTED (the failure's line
         // and the overlay's notice say why), and the pictures come back
@@ -882,7 +886,7 @@ void Reconnect(PcNetClient* c, uint64_t now)
                       : c->state == kNetStarted && c->ctrl == kNetCtrlCatchUp ? "the server's bot has our rider"
                       : c->state == kNetStarted && c->ctrl == kNetCtrlWatch && !c->caughtUp && (fast || g.recon == 1)
                       ? "catching up to watch"
-                      : g.notice == 2 ? "the link is lost" : NULL;
+                      : g.notice == 2 ? kLinkLost : NULL;
     if (why && g.recon != 1) {
         fprintf(stderr, "[net] client: RECONNECTING... (%s) at race tick %d\n", why, PcRaceTick());
         g.recon = 1;
@@ -905,7 +909,7 @@ void Reconnect(PcNetClient* c, uint64_t now)
     if (g.recon == 1 && g.frozen) {
         g.frozenFrames++;
         PcNetGlueDiscard(1);
-    } else if (g.recon == 1 && g.reconShown++ >= kReconShowFrames) {
+    } else if (g.recon == 1 && g.reconShown++ >= kReconShowFrames && why != kLinkLost) {
         g.frozen = 1;
         PcNetGlueDiscard(1);
     } else if (g.recon == 1) {
