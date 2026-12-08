@@ -553,10 +553,13 @@ struct HttpBackend : public PcHubBackend {
     int myId;
     int lobbyId, ticket, raceId;
     int signIns;
+    /** Round HL (fork issue #6): a sign-in went through since the game started (the worker's). The first one says
+     *  "boot": the service drops what the account was in before (a lobby or a search of a game that closed). */
+    bool booted;
 
     HttpBackend(const char* address, const char* name)
         : port(0), threads(false), reqHead(0), reqCount(0), itemHead(0), itemCount(0), dev(false), nameSet(true),
-          session(0), myId(0), lobbyId(0), ticket(0), raceId(0), signIns(0)
+          session(0), myId(0), lobbyId(0), ticket(0), raceId(0), signIns(0), booted(false)
     {
         // round AH: an optional scheme (https://: TLS, port 443 by default), host[:port], a trailing path ignored
         const char* at = address ? address : "";
@@ -995,6 +998,7 @@ struct HttpBackend : public PcHubBackend {
             snprintf(refresh, sizeof refresh, "%s", rt);
         if (fresh)
             session++, lobbyId = ticket = raceId = 0;
+        booted = true;                      // round HL: the game signed in (later renewals are not its boot)
         apply(d, 0);
         setAuth(nameSet ? kPcHubAuthSignedIn : kPcHubAuthNeedName, kPcHubWhyNone, "");
         pthread_cond_broadcast(&cv);
@@ -1026,11 +1030,11 @@ struct HttpBackend : public PcHubBackend {
             }
             return renew(failSt, failReply);
         }
-        char body[96];
+        char body[112];
         Buf own;
         Buf& reply = failReply ? *failReply : own;  // round H3: a refusal's body goes back to the caller
         reply.clear();
-        snprintf(body, sizeof body, "{\"name\":\"%s\"}", name_);
+        snprintf(body, sizeof body, "{\"name\":\"%s\"%s}", name_, booted ? "" : ",\"boot\":true");   // round HL
         int st = call("POST", "/v1/auth/dev", body, &reply);
         Doc d;
         if (st != 200 || !d.parse(reply.c_str())) {
@@ -1042,6 +1046,7 @@ struct HttpBackend : public PcHubBackend {
         d.str(0, "access", access, sizeof access);
         apply(d, 0);
         signIns++;
+        booted = true;
         setAuth(kPcHubAuthSignedIn, kPcHubWhyNone, "");
         pthread_cond_broadcast(&cv);
         pthread_mutex_unlock(&mu);
@@ -1057,14 +1062,14 @@ struct HttpBackend : public PcHubBackend {
         Buf own;
         Buf& reply = failReply ? *failReply : own;
         reply.clear();
-        char* body = (char*)malloc(kPcHubTokenMax + 32);
+        char* body = (char*)malloc(kPcHubTokenMax + 48);
         if (!body)
             return false;
-        pthread_mutex_lock(&mu);
-        snprintf(body, kPcHubTokenMax + 32, "{\"refresh\":\"%s\"}", refresh);
+        pthread_mutex_lock(&mu);    // round HL (fork issue #6): the game's first renewal is its sign-in ("boot")
+        snprintf(body, kPcHubTokenMax + 48, "{\"refresh\":\"%s\"%s}", refresh, booted ? "" : ",\"boot\":true");
         pthread_mutex_unlock(&mu);
         int st = call("POST", "/v1/auth/refresh", body, &reply);
-        PcHubWipe(body, kPcHubTokenMax + 32);
+        PcHubWipe(body, kPcHubTokenMax + 48);
         free(body);
         Doc d;
         bool json = st >= 0 && d.parse(reply.c_str());

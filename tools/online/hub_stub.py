@@ -431,6 +431,135 @@ def auth_self_test():
     return 1 if fails else 0
 
 
+def presence_self_test():
+    """Round HL (fork issue #6): a lobby member whose game closes (its event stream ends) leaves after
+    --member-timeout s and the host's part passes on; a restarted game (its first sign-in says boot) loses what it was
+    in before at once, except a lobby whose race is under way with it (Rejoin Race), left at the race's end; create and
+    join clear a stale membership."""
+    global S
+    import io
+    import socket as so
+    import types
+    S = State()
+    ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.member_timeout = None, "", "", False, 30.0
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    httpd.daemon_threads = True
+    port = httpd.server_address[1]
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    out, real = io.StringIO(), sys.stdout
+    fails = []
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    def call(method, path, body=None, token=""):
+        h = {"Content-Type": "application/json"}
+        if token:
+            h["Authorization"] = "Bearer " + token
+        req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method, headers=h,
+                                     data=json.dumps(body).encode() if body is not None else None)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+
+    def sign_in(name, boot=True):
+        st, t = call("POST", "/v1/auth/dev", dict({"name": name}, **({"boot": True} if boot else {})))
+        check(f"{name}: signed in ({st})", st == 200)
+        return t.get("access", "")
+
+    def stream(tok):
+        c = so.create_connection(("127.0.0.1", port), timeout=5)
+        c.sendall(f"GET /v1/events HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {tok}\r\n\r\n".encode())
+        c.recv(4096)
+        return c
+
+    def wait(cond, secs=5.0):
+        end = time.time() + secs
+        while time.time() < end:
+            with LOCK:
+                if cond():
+                    return True
+            time.sleep(0.05)
+        return False
+
+    sys.stdout = out
+    try:
+        ta, tb = sign_in("HostA"), sign_in("JoinB")
+        a = next(x for x in S.accounts.values() if x.name == "HostA")
+        b = next(x for x in S.accounts.values() if x.name == "JoinB")
+        sa, sb = stream(ta), stream(tb)
+        st, lb = call("POST", "/v1/lobbies", {}, ta)
+        code = lb.get("lobby", {}).get("code", "")
+        check("create", st == 200 and code)
+        check("join", call("POST", f"/v1/lobbies/{code}/join", {}, tb)[0] == 200)
+        lobby = S.lobbies.get(code)
+        # the host's game closes: its stream ends within about a second; kept until the time-out, then removed
+        sa.close()
+        check("the closed stream seen", wait(lambda: a.events is None))
+        with LOCK:
+            presence_sweep(time.time() + 10)
+            check("still a member before the time-out", lobby.find(a) is not None)
+            presence_sweep(a.seen + 31)
+            check("removed after the time-out", lobby.find(a) is None and a.lobby is None)
+            check("the host's part passed on", lobby.host is b and code in S.lobbies)
+        # the restarted game: signs in (boot) and creates a lobby of its own
+        ta = sign_in("HostA")
+        sa = stream(ta)
+        st, lb2 = call("POST", "/v1/lobbies", {}, ta)
+        code2 = lb2.get("lobby", {}).get("code", "")
+        check(f"the restarted game creates a lobby ({st})", st == 200 and code2 and code2 != code)
+        # JoinB joins it from its old lobby (a stale membership cleared by the join; its old lobby closes, empty)
+        check("join from another lobby", call("POST", f"/v1/lobbies/{code2}/join", {}, tb)[0] == 200)
+        check("the old lobby closed", code not in S.lobbies and b.lobby is S.lobbies.get(code2))
+        # the host restarts before the time-out: its boot sign-in clears the membership at once
+        lobby2 = S.lobbies[code2]
+        sign_in("HostA")
+        with LOCK:
+            check("boot: the membership from before cleared", a.lobby is None and lobby2.find(a) is None)
+            check("boot: the host's part passed on", lobby2.host is b)
+        # a test sign-in again without boot (a renewal) keeps the lobby
+        ta = sign_in("HostA")
+        call("POST", f"/v1/lobbies/{code2}/join", {}, ta)
+        sign_in("HostA", boot=False)
+        with LOCK:
+            check("no boot: kept", a.lobby is lobby2)
+            # mid-race: never removed while the lobby's race runs; a boot keeps it for Rejoin Race
+            lobby2.race = types.SimpleNamespace(humans=[b, a])
+            presence_sweep(time.time() + 3600)
+            check("mid-race: kept", lobby2.find(a) is not None and lobby2.find(b) is not None)
+        ta = sign_in("HostA")
+        with LOCK:
+            check("mid-race boot: kept for the race", a.lobby is lobby2 and a.stale_lobby is lobby2)
+            sb.close()
+        check("JoinB's stream closed", wait(lambda: b.events is None))
+        with LOCK:
+            lobby2.after_race()
+            check("after the race: the restarted rider left", lobby2.find(a) is None and a.lobby is None)
+            presence_sweep(time.time() + 10)
+            check("after the race: the time-out counts from its end", lobby2.find(b) is not None)
+            presence_sweep(time.time() + 31)
+            check("after the race: the absent rider removed, the lobby closed", code2 not in S.lobbies)
+        # Quick Match: a search with no stream ends after the time-out
+        st, _ = call("POST", "/v1/queue", {"mode": 0}, ta)
+        with LOCK:
+            check(f"queue ({st})", st == 200 and a.ticket)
+            sa.close()
+        check("the closed stream seen (queue)", wait(lambda: a.events is None))
+        with LOCK:
+            presence_sweep(a.seen + 31)
+            check("queue: the search dropped", not a.ticket and not S.queue)
+    finally:
+        sys.stdout = real
+        httpd.shutdown()
+    for f in fails:
+        print("presence self-test FAILED:", f)
+    print(f"presence self-test: {'OK' if not fails else 'FAILED'}")
+    return 1 if fails else 0
+
+
 def alpha_self_test():
     """Round AH: the alpha's sign-in through tools/online/fake_discord.py, invites, bans, limits, crash reports,
     maintenance and the race cap, on a loopback port of this process (a fresh state; its files in a temp folder)."""
@@ -924,6 +1053,10 @@ class Account:
         self.created = time.time()
         self.banned = ""                       # round AH: the admin's ban (its reason): no sign-in
         self.invite = ""                       # round AH: the invite's note that let it in
+        # round HL (fork issue #6): the last time the account showed life (its event stream open, or a call), and a
+        # lobby it is kept in only for its race (a restarted game rode back in by Rejoin Race): it leaves at the end
+        self.seen = time.time()
+        self.stale_lobby = None
 
 
 class State:
@@ -971,6 +1104,7 @@ RESERVED = {"ai", "airider", "admin", "server", "host", "system", "guest", "play
             "moby", "kaori", "allegra", "mac", "zoe", "griff", "elise", "nate", "psymon", "viggo"}
 BLOCKED = ("admin", "moderator", "official", "staff")     # in any name (the real service's filter has its own list)
 GRACE = 60.0
+KEEPALIVE = 10                                   # an event stream's keep-alive, seconds
 
 
 def digest(token):
@@ -1077,8 +1211,9 @@ def revoke_family(fam, why):
     save_state()
 
 
-def refresh_tokens(token):
-    """POST /v1/auth/refresh: rotation (see the section's comment)."""
+def refresh_tokens(token, boot=False):
+    """POST /v1/auth/refresh: rotation (see the section's comment). Round HL (fork issue #6): @p boot, a game's first
+    sign-in since it started: what the account was in before (a game closed) is dropped (drop_stale)."""
     h = digest(token or "")
     fam = S.refresh.get(h)
     now = time.time()
@@ -1094,6 +1229,9 @@ def refresh_tokens(token):
         log(f"auth: {fam.acc.name or fam.acc.id}: the newest spent refresh token again (grace): a new pair")
     if now >= fam.expires:
         raise Fail(401, "signed_out", "Your sign-in expired. Sign in again.")
+    if boot:
+        log(f"auth: {fam.acc.name or fam.acc.id}: a new game session (the stored sign-in's first renewal)")
+        drop_stale(fam.acc, "a new game session")
     return issue(fam.acc, fam)
 
 
@@ -1147,6 +1285,7 @@ def device_token(body):
     fam = Family(d.acc, PROVIDERS[d.provider])
     S.families[fam.id] = fam
     log(f"auth: {d.acc.name or 'account ' + str(d.acc.id)} signed in ({fam.device}, device {d.shown()})")
+    drop_stale(d.acc, "a new sign-in")          # round HL (fork issue #6): a game with no stored sign-in
     return issue(d.acc, fam)
 
 
@@ -1696,10 +1835,10 @@ def crash_intake(acc, body):
 
 
 # Round AH: the request bodies' fields and their types (any other key is ignored); a wrong type is 400
-FIELD_TYPES = {"name": str, "provider": str, "device_code": str, "refresh": str, "ready": (bool, int),
-               "again": (bool, int), "member": int, "mode": int, "format": str, "rider": int, "event": str,
-               "visibility": (int, str), "region": (int, str), "pool": int, "empty_slots": int, "riders": list,
-               "looks": list, "cosmetics": list,
+FIELD_TYPES = {"name": str, "provider": str, "device_code": str, "refresh": str, "boot": (bool, int),
+               "ready": (bool, int), "again": (bool, int), "member": int, "mode": int, "format": str, "rider": int,
+               "event": str, "visibility": (int, str), "region": (int, str), "pool": int, "empty_slots": int,
+               "riders": list, "looks": list, "cosmetics": list,
                "settings": dict, "track": dict, "rules": dict, "text": str, "kind": str}
 TRACK_KEYS = {"pack": int, "location": int, "engine": str, "title": str, "mode": int, "format": str}
 SETTINGS_KEYS = ("track", "rules", "empty_slots", "visibility", "region")
@@ -1791,6 +1930,20 @@ class Lobby:
         self.state = "open"
         self.ready_counter = 0
         self.race = None
+        self.race_ended = 0.0                   # round HL (fork issue #6): when its last race ended (the absences)
+
+    def after_race(self):
+        """The lobby again after its race: open, nobody ready. Round HL (fork issue #6): absences count from here,
+        and a member kept only for the race (a restarted game back by Rejoin Race, its lobby not shown) leaves."""
+        self.state, self.race, self.ready_counter = "open", None, 0
+        self.race_ended = time.time()
+        for m in self.members:
+            m[2], m[3] = False, 0
+        for a in [m[0] for m in self.members if m[0].stale_lobby is self]:
+            log(f"lobby {self.code}: {a.name} leaves after the race (back from a restart by Rejoin Race)")
+            self.remove(a)
+        if self.code in S.lobbies:
+            self.broadcast()
 
     def json(self):
         return {"id": self.id, "code": self.code, "state": self.state, "settings": self.settings,
@@ -1809,6 +1962,8 @@ class Lobby:
             return
         self.members.remove(m)
         acc.lobby = None
+        if acc.stale_lobby is self:
+            acc.stale_lobby = None
         if why_event:
             S.push(acc, why_event, {"reason": why})
         if not self.members:
@@ -1817,6 +1972,7 @@ class Lobby:
             return
         if acc is self.host:                    # the longest-present member hosts
             self.host = min(self.members, key=lambda x: x[1])[0]
+            log(f"lobby {self.code}: {self.host.name} hosts now")   # round HL (fork issue #6)
         self.broadcast()
 
 
@@ -2232,11 +2388,7 @@ class Race:
             if a.race is self:
                 S.push(a, "race.results", {"results": self.results})
         if self.lobby is not None and self.lobby.code in S.lobbies:
-            lb = self.lobby
-            lb.state, lb.race, lb.ready_counter = "open", None, 0
-            for m in lb.members:
-                m[2], m[3] = False, 0
-            lb.broadcast()
+            self.lobby.after_race()
         elif self.lobby is None and rows:
             self.vote_open = True
             self.vote_ends = time.time() + ARGS.vote
@@ -2505,6 +2657,58 @@ def leave_everything(acc):
         acc.lobby.remove(acc)
 
 
+def drop_stale(acc, why, keep_race=True):
+    """Round HL (fork issue #6): what the account was in before this game (a restart, or a call made from the hub
+    while the service still lists it elsewhere): its Quick Match search and its lobby, which passes to another member
+    (or closes). With @p keep_race, a lobby whose race is under way with the account in it is kept for that race
+    (Rejoin Race), and left at the race's end (the client no longer shows it)."""
+    if acc.ticket:
+        S.queue[:] = [e for e in S.queue if e[0] is not acc]
+        acc.ticket = None
+        log(f"queue: {acc.name}'s search from before dropped ({why})")
+    lb = acc.lobby
+    if lb is None:
+        return
+    if keep_race and lb.race is not None and acc in lb.race.humans:
+        acc.stale_lobby = lb
+        log(f"lobby {lb.code}: {acc.name} is back ({why}); kept for the race under way, leaves at its end")
+        return
+    log(f"lobby {lb.code}: {acc.name}'s membership from before cleared ({why})")
+    lb.remove(acc)
+
+
+def presence_tick():
+    """Round HL (fork issue #6): every second, an account with no event stream for --member-timeout s (a game
+    closed, or its link lost) leaves its lobby (the host's part passes on: Lobby.remove) and its search. A lobby's
+    race under way keeps its members (the race's own connection may be what is live: Rejoin Race); after it ends,
+    they have the time-out again to come back."""
+    while not STOP.is_set():
+        time.sleep(1)
+        if ARGS.member_timeout > 0:
+            with LOCK:
+                presence_sweep(time.time())
+
+
+def presence_sweep(now):
+    """presence_tick's work at time @p now (under LOCK)."""
+    for a in S.accounts.values():
+        if a.events is not None:
+            a.seen = now
+    for lb in list(S.lobbies.values()):
+        if lb.race is not None:
+            continue
+        for a in [m[0] for m in lb.members]:
+            since = max(a.seen, lb.race_ended)
+            if a.events is None and now - since > ARGS.member_timeout and a.lobby is lb:
+                log(f"lobby {lb.code}: {a.name} removed: not connected for {now - since:.0f} s")
+                lb.remove(a)
+    for a, _ in list(S.queue):
+        if a.events is None and now - a.seen > ARGS.member_timeout and a.ticket:
+            log(f"queue: {a.name} removed: not connected for {now - a.seen:.0f} s")
+            S.queue[:] = [e for e in S.queue if e[0] is not a]
+            a.ticket = None
+
+
 def route(method, path, acc, body):
     """One call. @return the reply object (200), or raises Fail."""
     p = path.strip("/").split("/")
@@ -2513,6 +2717,7 @@ def route(method, path, acc, body):
         return {"status": status_json()}
     if acc is None:
         raise Fail(401, "signed_out", "Sign in first.")
+    acc.seen = time.time()                      # round HL (fork issue #6): a call is a sign of life
     gated = (p == ["v1", "queue"] and method == "POST") or (p[:2] == ["v1", "lobbies"] and method == "POST"
                                                             and (len(p) == 2 or p[-1] == "join"))
     check_client(acc, BUILD.get(), DATA.get(), gated)
@@ -2559,8 +2764,8 @@ def route(method, path, acc, body):
             look_changed(acc)
         return {"me": me_json(acc)}
     if p == ["v1", "queue"] and method == "POST":
-        if acc.lobby:
-            raise Fail(409, "not_allowed", "Leave the lobby first.")
+        if acc.lobby:                           # round HL (fork issue #6): the client searches from the hub only
+            drop_stale(acc, "Quick Match from the hub", keep_race=False)
         riders_of(body, acc)
         try:                                    # round OL1b: the event (PcHubEventKind 0-3) and a trick format
             event = QUEUE_EVENTS[int(body.get("mode", 0))]
@@ -2580,8 +2785,8 @@ def route(method, path, acc, body):
         leave_everything(acc) if acc.ticket else None
         return {"queue": queue_json(acc)}
     if p == ["v1", "lobbies"] and method == "POST":
-        if acc.lobby or acc.ticket:
-            raise Fail(409, "not_allowed", "You are already in a lobby or a search.")
+        if acc.lobby or acc.ticket:             # round HL (fork issue #6): the client creates from the hub only
+            drop_stale(acc, "a new lobby", keep_race=False)
         riders_of(body, acc)
         settings = clean_settings(body.get("settings") or {})      # round AH: the known keys, typed
         settings.setdefault("track", POOL[0])
@@ -2616,9 +2821,10 @@ def route(method, path, acc, body):
             if lb is None:
                 raise Fail(404, "not_found", "No lobby has that code.")
             if acc.lobby is lb:
+                acc.stale_lobby = None          # round HL: the client shows it again
                 return {"lobby": lb.json()}
-            if acc.lobby or acc.ticket:
-                raise Fail(409, "not_allowed", "You are already in a lobby or a search.")
+            if acc.lobby or acc.ticket:         # round HL (fork issue #6): the client joins from the hub only
+                drop_stale(acc, f"joins lobby {lb.code}", keep_race=False)
             if len(lb.members) >= ARGS.lobby_max:
                 raise Fail(409, "full", "That lobby is full.")
             if lb.settings["rules"]["format"] == "showoff" and len(lb.members) >= 2:     # round OL1b: a 1v1
@@ -2907,7 +3113,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if what == "device/token":
             return device_token(body)
         if what == "refresh":
-            return refresh_tokens(str(body.get("refresh") or ""))
+            return refresh_tokens(str(body.get("refresh") or ""), bool(body.get("boot")))
         if what == "logout":
             fam = S.refresh.get(digest(str(body.get("refresh") or "")))
             t = S.tokens.get(self.bearer())
@@ -2935,6 +3141,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 log(f"account {acc.id}: {acc.name}")
             for k in [k for k, (a, _, _) in S.tokens.items() if a is acc]:
                 del S.tokens[k]                     # one test sign-in at a time per name, as before
+            if body.get("boot"):                    # round HL (fork issue #6): the game's first sign-in
+                drop_stale(acc, "a new game session")
             self.reply(200, issue(acc, None))
 
     def events(self):
@@ -2952,14 +3160,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
-        seq = 0
+        seq, idle = 0, 0
+        if hasattr(socket, "TCP_USER_TIMEOUT"):     # round HL (fork issue #6): a game gone without a close (its PC
+            try:                                    # off, its link down): a keep-alive unacknowledged for 20 s ends
+                self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT, 20000)  # the stream (Linux)
+            except OSError:
+                pass
         try:
             self.wfile.write(b": hello\n\n")
             self.wfile.flush()
             while not STOP.is_set():
                 try:
-                    kind, data = q.get(timeout=10)
+                    kind, data = q.get(timeout=1)
                 except queue.Empty:
+                    if self.peer_gone():        # round HL (fork issue #6): the game closed (its end of the stream)
+                        break
+                    idle += 1
+                    if idle < KEEPALIVE:
+                        continue
+                    idle = 0
                     with LOCK:
                         live = access_account(token) is acc
                     if not live:                # round H5: the access token ran out or was revoked: the game
@@ -2978,6 +3197,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             with LOCK:
                 if acc.events is q:
                     acc.events = None
+                    acc.seen = time.time()      # round HL (fork issue #6): absent from here
+
+    def peer_gone(self):
+        """Round HL (fork issue #6): the game closed its end of the event stream (it never sends on it): an EOF or a
+        reset, seen within a second instead of at the next keep-alive's failed write."""
+        try:
+            ready, _, _ = select.select([self.connection], [], [], 0)
+            return bool(ready) and not self.connection.recv(1, socket.MSG_PEEK)
+        except (OSError, ValueError):
+            return True
 
     def do_GET(self):
         self.handle_call("GET")
@@ -3238,6 +3467,9 @@ def main():
     ap.add_argument("--builds", default="", help="the X-SSX3-Build ids accepted, comma-separated (default: any)")
     ap.add_argument("--data", default="", help="the X-SSX3-Data hashes accepted, comma-separated (default: any)")
     ap.add_argument("--lobby-max", type=int, default=6, help="a lobby's members (tests: a full lobby sooner)")
+    ap.add_argument("--member-timeout", type=float, default=30,
+                    help="round HL (fork issue #6): an account with no event stream for S s leaves its lobby and "
+                         "search (default 30; 0: never)")
     ap.add_argument("--bad-race-addr", action="store_true",
                     help="tests: race.ready names a port no server listens on (the client's 'server lost')")
     ap.add_argument("--ctl", help="stop when this file says exit; other lines are commands (approve, revoke, ...)")
@@ -3328,7 +3560,7 @@ def main():
         except (ValueError, OSError, Fail) as e:
             ap.error(f"--preset {ARGS.preset}: {getattr(e, 'message', '') or e}")
     if ARGS.self_test:
-        return self_test() or auth_self_test() or alpha_self_test()
+        return self_test() or auth_self_test() or presence_self_test() or alpha_self_test()
     if not ARGS.exe or not os.path.isfile(ARGS.exe):
         ap.error("--exe: the host exe (ssx3_host.exe) is required")
     ARGS.exe = os.path.abspath(ARGS.exe)
@@ -3359,6 +3591,7 @@ def main():
     S.port = ARGS.port
     threading.Thread(target=queue_tick, daemon=True).start()
     threading.Thread(target=auth_tick, daemon=True).start()
+    threading.Thread(target=presence_tick, daemon=True).start()     # round HL (fork issue #6)
     threading.Thread(target=watch_ctl, args=(servers,), daemon=True).start()
     for httpd in servers[1:]:                   # round XH1: --bind's other addresses
         threading.Thread(target=httpd.serve_forever, daemon=True).start()

@@ -14,7 +14,7 @@
 #   tools/online/hub_check.sh --exe EXE --out DIR [--profile P]... [--port P] [--frames N] [--no-race]
 #                             [--save fixture|DIR] [--humans 2-6] [--track N | --showoff LOC] [--dev-track CODE:MOUNT]
 #                             [--env K=V]... [--you-env K=V]... [--race-wait S] [--lobby] [--rules SPEC] [--third]
-#                             [--end S]
+#                             [--end S] [--exit-case]
 #
 # EXE: a host_build.py --target win32 ssx3_host.exe (its SDL3.dll: next to it, else play/SDL3.dll). DIR: the results,
 # outside the repos (logs; after a crash, minidumps: game memory; never commit them). P (repeatable; default: default
@@ -92,10 +92,14 @@
 # partners are HTTP-only riders
 # (tools/online/hub_bots.py: sign in, join, ready, hold the events; never in the race: the server's load limit starts
 # them on AUTO), so a lobby of six runs with two game processes (you and the race's server: this PC's limit).
+# Round HL (HUB.md section 36.1, fork issue #6): --exit-case (a --lobby of two, the partner an HTTP-only rider: --bots
+# 1): you create the lobby, Partner1 joins, then your game exits; the stub (--member-timeout 20) must remove you once
+# your event stream has been gone 20 s and pass the lobby to Partner1; your game starts again (its stored sign-in, the
+# first one "boot") and must create a lobby. No race.
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 EXE= OUT= PORT=47900 EVERY=0 PROFILES=() NORACE=0 SAVE= HUMANS=2 LOOKS=0 LSEED=0 CRASH= TRACK= SHOWOFF= ENVS=() YENVS=()
-RACEWAIT=600 LOBBY=0 RULES= THIRD=0 ENDS= NEXT= ALPHA=0 BOTS=0
+RACEWAIT=600 LOBBY=0 RULES= THIRD=0 ENDS= NEXT= ALPHA=0 BOTS=0 EXITCASE=0
 while [ $# -gt 0 ]; do
     case $1 in
         --exe) EXE=$2; shift 2;;
@@ -124,6 +128,7 @@ while [ $# -gt 0 ]; do
         --next) NEXT=$2; shift 2;;
         --alpha) ALPHA=1; shift;;
         --bots) BOTS=$2; shift 2;;
+        --exit-case) EXITCASE=1; LOBBY=1; shift;;
         *) echo "usage: $0 --exe EXE --out DIR [--profile default|pc|FILE]... [--port P] [--frames N] [--no-race]" \
                 "[--save fixture|DIR] [--humans 2|6 [--looks [--looks-seed S]]] [--server-crash load|end|T]" \
                 "[--track N | --showoff LOC] [--dev-track CODE:MOUNT] [--env K=V]... [--race-wait S]" >&2
@@ -145,6 +150,11 @@ case $BOTS in [0-5]) ;; *) echo "$0: --bots 0-5" >&2; exit 2;; esac
     || { echo "$0: --next needs --lobby (2 humans, no --third)" >&2; exit 2; }
 [ $THIRD = 0 ] || { [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ]; } \
     || { echo "$0: --third needs --lobby (2 humans)" >&2; exit 2; }
+if [ $EXITCASE = 1 ]; then              # round HL: a lobby of two, the partner HTTP-only
+    { [ "$HUMANS" = 2 ] && [ $THIRD = 0 ] && [ -z "$NEXT" ] && [ -z "$ENDS" ] && [ -z "$CRASH" ]; } \
+        || { echo "$0: --exit-case is a lobby of two (no --third, --next, --end or --server-crash)" >&2; exit 2; }
+    BOTS=1
+fi
 case $TRACK in ''|[0-4]) ;; *) echo "$0: --track 0-4 (an SSX 3 race location)" >&2; exit 2;; esac
 case $SHOWOFF in ''|[5-9]|1[0-3]) ;; *) echo "$0: --showoff 5-13 (a trick event's location)" >&2; exit 2;; esac
 case $CRASH in ''|load|end|[0-9]*) ;; *) echo "$0: --server-crash load, end or a race tick" >&2; exit 2;; esac
@@ -195,6 +205,7 @@ run_profile() {
         partners=$(echo $partners | tr ' ' '\n' | head -n $((HUMANS - 1 - BOTS)) | paste -sd ' ')
     fi
     [ -n "$RULES" ] && hubtest="${hubtest/create,/create,rules:$RULES,}"    # round OL1b: the host's rules first
+    [ $EXITCASE = 1 ] && hubtest="create"   # round HL: the lobby only (its member's game exits)
     local again=""                      # round HL2: --next's match 2 (the host's steps after match 1)
     [ -n "$NEXT" ] && again=",raced:1,ready" \
         && hubtest="$hubtest,raced:1,sleep:4,open:lobby,sleep:2,rules:${NEXT//;/,sleep:2,rules:},ready,start:2"
@@ -298,7 +309,7 @@ EOB
             > $wdir\\fake.log 2>&1" < /dev/null > /dev/null 2>&1 &)
     fi
     (cd /mnt/c && cmd.exe /d /c "${pre}py -3 $wdir\\hub_stub.py --exe $wdir\\ssx3_host.exe --port $port --ai-fill 40 \
-        --vote 15 --device-interval 1 --ctl $wdir\\stub.ctl --runs $wdir\\runs \
+        --vote 15 --device-interval 1 --ctl $wdir\\stub.ctl --runs $wdir\\runs --member-timeout 20 \
         --race-ports $((port - 400)) $code ${CRASH:+--server-env SSX3_NET_SERVER_CRASH=$CRASH} \
         ${TRACK:+--track $TRACK} ${SHOWOFF:+--showoff $SHOWOFF} ${ENVS[*]/#/--server-env } $auth \
         > $wdir\\stub.log 2>&1" < /dev/null > /dev/null 2>&1 &)
@@ -340,6 +351,7 @@ EOB
     [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ] && steps=("${steps[@]:0:4}"
         "ui: lobby: match found|1|240|the lobby: two riders, started"
         "race hand-off: race [0-9]* accepted|1|120|the lobby's race 1" "back from race|1|$RACEWAIT|race 1 over")
+    [ $EXITCASE = 1 ] && steps=("${steps[@]:0:4}")     # round HL: the lobby only (exit_case: no race)
     local nraces=1
     [ -n "$NEXT" ] && nraces=2 && steps+=("ui: lobby: view: the last match|1|60|match 1's results: the Last match view"
         "ui: lobby: view: the lobby|1|60|the lobby view again (open:lobby)"
@@ -368,6 +380,7 @@ EOB
             echo "[$name] FAIL: $what (no \"$pat\" line $count in $lim s)"; FAIL=1; break
         fi
     done
+    [ $EXITCASE = 1 ] && [ $FAIL = 0 ] && exit_case "$name" "$ldir"
     sleep 5
     for nm in $roles; do [ -f "$ldir/$nm/exit.txt" ] || echo exit > "$ldir/$nm/ctl"; done
     for ((w = 0; w < 30; w++)); do
@@ -388,7 +401,7 @@ EOB
             echo "[$name] FAIL: alpha: $n of $(echo $riders | wc -w) riders signed in through Discord"; FAIL=1
         fi
     fi
-    if [ -n "$bots" ]; then             # round AH: each bot had race 1's results
+    if [ -n "$bots" ] && [ $EXITCASE = 0 ]; then    # round AH: each bot had race 1's results
         n=$(grep -ac 'event race.results' "$r/bots.log" 2> /dev/null)
         if [ "$n" -ge "$BOTS" ]; then
             echo "[$name] ok: $BOTS HTTP-only riders joined, raced (AUTO) and had the results"
@@ -396,6 +409,7 @@ EOB
             echo "[$name] FAIL: $n of $BOTS HTTP-only riders had the results"; FAIL=1
         fi
     fi
+    [ -f "$ldir/you/client0.log" ] && cp "$ldir/you/client0.log" "$r/you0.log"     # round HL: before the exit
     for nm in $roles; do
         cp "$ldir/$nm/client.log" "$r/$nm.log" 2> /dev/null
         for f in "$ldir"/$nm/*.dmp "$ldir"/$nm/*.crash*.txt; do [ -f "$f" ] && cp "$f" "$r/$nm.${f##*/}"; done
@@ -452,10 +466,57 @@ EOB
     fi
     [ $LOOKS = 1 ] && check_looks "$name" "$r"
     [ -n "$CRASH" ] && check_crash "$name" "$r" "$roles"
-    { [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ]; } && check_rules "$name" "$r" "$roles"
+    { [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ]; } && [ $EXITCASE = 0 ] && check_rules "$name" "$r" "$roles"
     [ -n "$ENDS" ] && check_end "$name" "$r" "$roles"
     grep -aqs '^freeride 1' "$r"/race*.race.txt && check_freeride "$name" "$r" "$roles"
     rm -rf "$ldir"
+}
+
+# exit_case NAME LDIR (round HL, fork issue #6): the stub's lobby K7M2QA (you host, Partner1 joined); your game exits;
+# the stub must remove you after its member time-out (20 s from your event stream's end) and pass the lobby to
+# Partner1; your game starts again (its stored sign-in) and must create a lobby of its own. FAIL=1 on a miss.
+exit_case() {
+    local name=$1 ldir=$2 w pat what t0
+    wait_stub() {                       # PATTERN SECONDS WHAT
+        for ((w = 0; w < $2; w++)); do grep -aq -- "$1" "$ldir/stub.log" 2> /dev/null && break; sleep 1; done
+        if grep -aq -- "$1" "$ldir/stub.log" 2> /dev/null; then echo "[$name] ok: $3"
+        else echo "[$name] FAIL: $3 (no \"$1\" in the stub's log in $2 s)"; FAIL=1; return 1; fi
+    }
+    wait_stub "lobby K7M2QA: Partner1 joined" 90 "exit case: Partner1 joined your lobby K7M2QA" || return
+    t0=$(date +%s)
+    echo exit > "$ldir/you/ctl"
+    for ((w = 0; w < 30; w++)); do [ -f "$ldir/you/exit.txt" ] && break; sleep 1; done
+    [ -f "$ldir/you/exit.txt" ] || { echo "[$name] FAIL: exit case: your game did not exit"; FAIL=1; return; }
+    echo "[$name] ok: exit case: your game exited in the lobby (exit $(tr -d '\r\n ' < "$ldir/you/exit.txt"))"
+    wait_stub "lobby K7M2QA: hcyou removed: not connected for" 60 \
+        "exit case: you removed from the lobby after the time-out" || return
+    echo "[$name] note: exit case: removed $(( $(date +%s) - t0 )) s after the exit (time-out 20 s)"
+    wait_stub "lobby K7M2QA: Partner1 hosts now" 5 "exit case: the lobby passed to Partner1" || return
+    mv "$ldir/you/client.log" "$ldir/you/client0.log"; rm -f "$ldir/you/exit.txt" "$ldir/you/ctl"
+    {   # the game again: Online (its stored sign-in renews: the first renewal says boot), then Create Lobby
+        printf 'set "SSX3_ONLINE_SERVICE=127.0.0.1:%d"\r\n' "$(grep -o '127.0.0.1:[0-9]*' "$ldir/you/env.bat" \
+            | head -1 | cut -d: -f2)"
+        printf 'set "SSX3_GFX=d3d11"\r\nset "SSX3_HUB_TEST=create"\r\n'
+        printf 'set "SSX3_PAD_SCRIPT=900-+6:start,+300-+6:up,+60-+6:cross"\r\n'
+        extra_env
+    } > "$ldir/you/env2.bat"
+    mv "$ldir/you/env.bat" "$ldir/you/env1.bat"; cp "$ldir/you/env2.bat" "$ldir/you/env.bat"
+    (cd /mnt/c && cmd.exe /d /c "$wdir\\client.bat" you < /dev/null > /dev/null 2>&1 &)
+    for ((w = 0; w < 120; w++)); do
+        [ "$(grep -ac 'created by hcyou' "$ldir/stub.log")" -ge 2 ] && break
+        [ -f "$ldir/you/exit.txt" ] && break; sleep 1
+    done
+    if grep -aq 'auth: hcyou: a new game session' "$ldir/stub.log"; then
+        echo "[$name] ok: exit case: your game again: its stored sign-in renewed as a new game session (boot)"
+    else
+        echo "[$name] FAIL: exit case: your game again: no new game session (boot) in the stub's log"; FAIL=1
+    fi
+    if [ "$(grep -ac 'created by hcyou' "$ldir/stub.log")" -ge 2 ]; then
+        echo "[$name] ok: exit case: your game again created a lobby ($(grep -a 'created by hcyou' "$ldir/stub.log" \
+            | tail -1 | grep -o 'lobby [A-Z0-9]*'))"
+    else
+        echo "[$name] FAIL: exit case: your game again could not create a lobby"; FAIL=1
+    fi
 }
 
 # check_races NAME DIR ROLES (round N7, per race since round UX2): in every log that has race N (each client's lines
