@@ -1274,6 +1274,7 @@ int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint
     c->heat = 1;
     c->byeReason = -1;
     c->lockFrom = -1;
+    c->watchFrom = -1;
     c->rate = 1.0;
     c->rttMs = -1.0;
     c->earlySpread = 0x7FFF;
@@ -2069,6 +2070,9 @@ int PcNetClientMustHold(PcNetClient* c, int tick, uint64_t nowNs)
         if (c->lockFrom >= 0 && tick >= c->lockFrom && tick > c->confirmed) {
             return 1;               // round OL1a: a heat's last tick: confirmed only (its frame takes every rollback)
         }
+        if (c->watchOn && c->watchFrom >= 0 && tick >= c->watchFrom && tick > c->confirmed) {
+            return 1;               // round SR: past the local rider's finish: confirmed ticks only
+        }
         return c->confirmed >= 0 && tick - c->confirmed > c->holdDepth;   // the rollback ring's reach
     }
     return !Held(c, tick);          // catching up or watching: confirmed ticks only
@@ -2160,6 +2164,21 @@ double CliRate(PcNetClient* c, int tick, uint64_t nowNs)
     if (c->ctrl == kNetCtrlCatchUp && !c->caughtUp) {
         return fast;                // fast-forward through the confirmed frames
     }
+    if (c->ctrl == kNetCtrlPlayer && c->watchFrom >= 0 && tick >= c->watchFrom) {
+        // round SR: the local rider has finished: the race on from confirmed ticks only (no prediction: the riders
+        // still racing are drawn as the server ran them, never corrected), a round trip + kNetFinishLag ticks behind
+        // the server's estimated tick. First down to there, up to 10% slow (still predicting); then the ticks hold.
+        const double period = c->start.periodNs ? c->start.periodNs / 1e6 : 16.683;
+        const int lag = (c->rttMs > 0 ? (int)(c->rttMs / period + 0.999) : 3) + kNetFinishLag;
+        if (!c->watchOn && c->confirmed > tick) {
+            c->watchOn = 1;
+            fprintf(stderr, "[net] client: our rider has finished: confirmed ticks only from tick %d (%d ticks behind "
+                    "the server's estimate)\n", tick + 1, (int)(est - tick));
+        }
+        d = est >= 0 ? (est - lag - tick) * 0.02 : 0.0;
+        return 1.0 + (d > 0.05 ? 0.05 : d < -0.10 ? -0.10 : d);
+    }
+    c->watchOn = 0;
     c->cap = CliCap(c);
     if (c->confirmed >= 0 && depth > c->cap) {
         c->st.capTicks++;

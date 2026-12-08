@@ -32,6 +32,7 @@ enum {
     kNetMaxSpectators = 2,      ///< spectator connections a server takes besides the human slots
     kNetMaxClients = kNetMaxSlots + kNetMaxSpectators,
     kNetSpectateLag = 180,      ///< ticks a spectator stays behind the server (3 s)
+    kNetFinishLag = 3,          ///< round SR: ticks a finished player's client stays behind the frames' arrival
     kNetSpectatorResyncs = 3,   ///< a spectator's hash mismatches that reload and fast-forward (later ones only log)
     kNetHandoverTicks = 30,     ///< T_r: the caught-up tick + the round trip + this (a half second's notice)
     kNetBulkWindow = 1600,      ///< frames a client that is behind may have in flight beyond its acknowledgement
@@ -326,6 +327,8 @@ struct PcNetClient {
     uint64_t heatLocalNs;       ///< when its first tick is due locally (0: not computed yet)
     int byeReason;              ///< the server's goodbye's reason (kNetBye*; -1: none)
     int lockFrom;               ///< round OL1a: from this tick only confirmed ticks begin (-1: none; a heat's end)
+    int watchFrom;              ///< round SR: the local rider's finish: from there confirmed ticks only (-1: none)
+    int watchOn;                ///< round SR: watchFrom's slow-down has reached the confirmed ticks: they hold
     int loaded;                 ///< round OL3: the load is done (PcNetClientLoaded): LOADING says 101
     int haveGo;                 ///< round OL3: the server's go came (go)
     PcNetGoMsg go;

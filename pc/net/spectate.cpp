@@ -586,6 +586,14 @@ extern "C" int PcNetSpectateWatched(void)
     return ChoiceAt(PcRaceTick());
 }
 
+extern "C" int PcNetSpectateFrom(void)
+{
+    if (!PcRaceActive() || PcRaceLocalSlot() < 0)
+        return -1;
+    Sync();
+    return s.finishTick;
+}
+
 extern "C" void PcNetSpectateHeatRestart(struct cGame* game)
 {
     cAI* ai = game ? game->AI : 0;

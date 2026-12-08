@@ -27,6 +27,12 @@ void PcNetSpectateTick(struct cGame* game);
 int PcNetSpectateWatched(void);
 
 /**
+ * Round SR: the race tick spectating began on this machine (its rider's finish, or SSX3_NET_SPECTATE_FROM's tick), or
+ * -1 (racing, no race).
+ */
+int PcNetSpectateFrom(void);
+
+/**
  * Round HT1: a match's next heat restarts the event (pc/net/match.cpp, before cGame::restart): the finish, the choices
  * and the presses of the heat that ended are cleared, and a camera and HUD panel left on another rider go back to the
  * local rider's (the restart's camera snap then follows it), so a heat starts with no spectating.

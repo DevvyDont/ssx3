@@ -45,6 +45,10 @@
 // began; PcNetLoadHold), SSX3_NET_EXIT_HOLD=MS (round OL3b: the exit waits MS ms after the session's teardown, so the
 // game's thread runs frames past it, as a slow exit's would; AtExit).
 //
+// Round SR (notes/online/PLAYTEST.md 43): past the local rider's finish (or SSX3_NET_SPECTATE_FROM's tick) a client
+// runs confirmed ticks only (PcNetClient watchFrom: no prediction, so the riders still racing are drawn as the server
+// ran them, never corrected), a round trip and a few ticks behind the server. SSX3_NET_FINISH_WATCH=0 turns it off.
+//
 // Round N3A (pc/net/secure.h, docs/online/TOKENS.md): SSX3_NET_KEY_FILE=file (64 hex digits, the key the backend and
 // the servers share) makes the server accept connect tokens only and seal every packet; without it the server says
 // loudly that it runs plain (LAN / test mode). SSX3_NET_RACE_ID=N (the race id tokens must name; default the
@@ -87,6 +91,7 @@ extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);
 extern "C" int PcNetGlueRiderFinished(struct cGame* game, int rider);
 extern "C" void PcNetGluePerturb(struct cGame* game, int rider);
 extern "C" void PcNetGlueDiscard(int on);
+extern "C" int PcNetSpectateFrom(void);                         // pc/net/spectate.cpp
 extern "C" uint32_t PcNetDataHash(unsigned long long* bytes);   // pc/net/datahash.cpp
 extern "C" int PcNetPauseNeutral(const float* v, int n);       // pc/net/pause.cpp
 extern "C" volatile int gHostCtlEnd;                            // host/plat/eekernel.c: SSX3_CTL's "end"
@@ -184,6 +189,7 @@ struct Net {
     int hubFailed;              ///< and it failed before its race loaded (no exit: the hub goes on)
     int hubTokenSet;            ///< hubToken holds the connect token for Open
     int pumpStarted;            ///< the receive pump thread was started (joined before a hub session's reset)
+    int finishWatch;            ///< round SR: SSX3_NET_FINISH_WATCH (default 1): past the finish, confirmed ticks only
     uint8_t hubToken[kSecTokenBytes];
     char hubAddr[32];
     int heat;                   ///< round OL1a: the heat the session started last (1 after the race's start)
@@ -1240,6 +1246,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
                 c->lockFrom = fr;
             }
         }
+        c->watchFrom = g.finishWatch ? PcNetSpectateFrom() : -1;  // round SR: past the finish, confirmed ticks only
         if (Hold(c, t, &now)) {
             return;                 // skipped: drawn, not simulated; the next frame tries again
         }
@@ -1431,6 +1438,7 @@ void ReadOptions()
     g.spectate = (e = getenv("SSX3_NET_SPECTATE")) && atoi(e) > 0;
     g.ring = (e = getenv("SSX3_NET_RING")) && atoi(e) >= 8 ? atoi(e) : kRollbackDepth;
     g.pump = !((e = getenv("SSX3_NET_PUMP")) && !atoi(e));
+    g.finishWatch = !((e = getenv("SSX3_NET_FINISH_WATCH")) && !atoi(e));     // round SR
     g.exitAt = (e = getenv("SSX3_NET_EXIT_AT")) ? atoi(e) : -1;
     g.wantSlot = (e = getenv("SSX3_NET_SLOT")) && *e && atoi(e) >= 0 && atoi(e) < kNetMaxSlots ? atoi(e) : -1;
     g.resumePath = (e = getenv("SSX3_NET_RESUME")) && *e ? e : NULL;
