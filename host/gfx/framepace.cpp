@@ -46,6 +46,94 @@ int gGuard;                         ///< SSX3_PACE_GUARD=1: guard bytes after th
 unsigned long long gSlowPictureNs;  ///< SSX3_TEST_PICTURE_MS=MS[:F]: every picture takes at least MS ms (SlowPicture)
 int gSlowPictureFrom;               ///< ... from pad frame F on, and never on a loading screen (SlowPicture)
 int gSlowPictureLoads;              ///< round FP3: SSX3_TEST_PICTURE_LOADS=1: on loading screens too
+// round SR: a test trace, off by default (SSX3_VIEW_TRACE; ViewTracePicture)
+FILE* gViewTrace;                   ///< SSX3_VIEW_TRACE's file (0: off)
+int gViewTraceRead;                 ///< SSX3_VIEW_TRACE read
+int (*gViewTraceTag)(char* buf, int size);  ///< GfxPaceSetTraceTag's: a tick's own line (0: none)
+
+/** Round SR: SSX3_VIEW_TRACE's file, opened at the first call (0: off). */
+FILE* ViewTrace()
+{
+    if (!gViewTraceRead) {
+        gViewTraceRead = 1;
+        const char* path = getenv("SSX3_VIEW_TRACE");
+        gViewTrace = path && *path ? fopen(path, "w") : 0;
+    }
+    return gViewTrace;
+}
+
+/**
+ * Round SR (tests, tools/online/view_test.py), SSX3_VIEW_TRACE=file: what picture @p sub of tick @p l shows of the
+ * riders (@p alpha between the older tick and it, @p between ticks apart), as the back end gets it. One line:
+ * `P ns frame sub alpha between` (HostMonotonicNs), then `V` and the characters' view (world -> GS screen, row vectors,
+ * 16 numbers), then per character drawn in it (its model data) `O owner vertices sx sy wx wy wz`: the mean of its
+ * main-pass vertices on the screen (x / w, y / w: GS pixels, 640 x 448) and in the world. Every picture: native, paced,
+ * main's or the render thread's (one fprintf a line: the stream's lock keeps lines whole).
+ */
+void ViewTracePicture(const sGfxDrawList& l, float alpha, int sub, int between)
+{
+    FILE* f = ViewTrace();
+    if (!f)
+        return;
+    struct sAcc {
+        const void* owner;
+        int n;
+        double sx, sy, wx, wy, wz;
+    } acc[16];
+    int na = 0, view = -1;
+    for (int i = 0; i < l.mNumRecords; i++) {
+        const sGfxRecord& r = l.mRecords[i];
+        if (r.mCharPass != 1 || !r.mMeshVertices || r.mNumMeshVertices <= 0 || r.mView < 0 || r.mView >= l.mNumViews)
+            continue;
+        if (view < 0)
+            view = r.mView;
+        if (r.mView != view)
+            continue;
+        int k = 0;
+        while (k < na && acc[k].owner != r.mOwner)
+            k++;
+        if (k == na) {
+            if (na == 16)
+                continue;
+            memset(&acc[na], 0, sizeof acc[na]);
+            acc[na++].owner = r.mOwner;
+        }
+        const float (*c)[4] = l.mViews[view].mClip;     // characters are skinned in world space (mWorld identity)
+        for (int j = 0; j < r.mNumMeshVertices; j++) {
+            const sGfxModelVertex& v = r.mMeshVertices[j];
+            float w = v.mX * c[0][3] + v.mY * c[1][3] + v.mZ * c[2][3] + c[3][3];
+            if (!(w > 1e-3f))
+                continue;
+            acc[k].sx += (v.mX * c[0][0] + v.mY * c[1][0] + v.mZ * c[2][0] + c[3][0]) / w;
+            acc[k].sy += (v.mX * c[0][1] + v.mY * c[1][1] + v.mZ * c[2][1] + c[3][1]) / w;
+            acc[k].wx += v.mX, acc[k].wy += v.mY, acc[k].wz += v.mZ;
+            acc[k].n++;
+        }
+    }
+    if (view < 0)
+        view = l.mNumViews > 0 ? 0 : -1;
+    char line[2048];
+    int n = snprintf(line, sizeof line, "P %llu %d %d %.4f %d V", HostMonotonicNs(), l.mFrame, sub, alpha, between);
+    for (int j = 0; j < 16 && n < (int)sizeof line; j++)
+        n += snprintf(line + n, sizeof line - n, " %.7g", view >= 0 ? (&l.mViews[view].mClip[0][0])[j] : 0.0f);
+    for (int k = 0; k < na && n < (int)sizeof line; k++) {
+        const sAcc& a = acc[k];
+        const double d = a.n > 0 ? 1.0 / a.n : 0.0;
+        n += snprintf(line + n, sizeof line - n, " O %p %d %.3f %.3f %.2f %.2f %.2f", a.owner, a.n, a.sx * d, a.sy * d,
+                      a.wx * d, a.wy * d, a.wz * d);
+    }
+    if (n < (int)sizeof line - 1)
+        fprintf(f, "%s\n", line);
+}
+
+/** Round SR, SSX3_VIEW_TRACE: at each tick's frame end (main), `T ns frame` and GfxPaceSetTraceTag's line. */
+void ViewTraceTick(const sGfxDrawList& l)
+{
+    FILE* f = ViewTrace();
+    char tag[1024];
+    if (f && gViewTraceTag && gViewTraceTag(tag, sizeof tag) > 0)
+        fprintf(f, "T %llu %d %s\n", HostMonotonicNs(), l.mFrame, tag);
+}
 
 /** Round R1: settings render_thread (SSX3_RENDER_THREAD), read once: pictures drawn by a host thread of its own. */
 int RenderThreadWanted()
@@ -1507,6 +1595,8 @@ void cGfxPaceBackend::draw(float alpha)
     }
     if (mTrace)
         traceFx(b, alpha);
+    if (gViewTrace)
+        ViewTracePicture(b, alpha, mSubFrame, mTicksBetween);  // round SR (tests)
     Stress();
     Lock lock(this);
     unsigned long long startNs = gSlowPictureNs ? HostMonotonicNs() : 0;
@@ -1568,6 +1658,8 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
         return;                             // round FP1: the render thread was stopped (the process exits: StopThread)
     unsigned long long now = HostMonotonicNs();
     ReadMode();                             // round O2: the settings, the game's state and the focus, live
+    if (ViewTrace())
+        ViewTraceTick(list);                // round SR (tests): the tick's line
     if (gMode == 1 && !gKeep) {
         gKeep = 1;                          // the caches keep two ticks from now on; the kernel calls the presenter
         if (!RenderThreadWanted())          // (round R1: or the render thread draws, once it runs: below)
@@ -1585,6 +1677,8 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
         }
         int gs = HostGsWaitBegin();         // round FP3: the loaders run while main draws (the EE waits for the GS)
         unsigned long long start = gs ? giveWay(now) : now;
+        if (gViewTrace)
+            ViewTracePicture(list, 1.0f, 0, 1);  // round SR (tests): the tick's own picture
         {
             Lock lock(this);
             mReal->BeginFrame(list);
@@ -2247,6 +2341,11 @@ int PresenterTickSema()
 const sHostPresenter kPresenter = {PresenterNext, PresenterPresent, PresenterTickSema};
 
 } // namespace
+
+void GfxPaceSetTraceTag(int (*fn)(char* buf, int size))
+{
+    gViewTraceTag = fn;
+}
 
 void GfxPaceViewLeap(float units)
 {

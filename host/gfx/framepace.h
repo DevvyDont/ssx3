@@ -33,6 +33,12 @@ void GfxPaceSetGameplay(int gameplay);
 void GfxPaceViewLeap(float units);
 /** Round T5F14: the frame's GfxPaceViewLeap (0 when none), cleared for the next frame. */
 float GfxPaceTakeViewLeap();
+/**
+ * Round SR (tests, tools/online/view_test.py): with SSX3_VIEW_TRACE=file (framepace.cpp ViewTracePicture: what each
+ * picture shows of the riders), @p fn writes a tick's own line at its frame end (main thread; @return its length, 0
+ * for none): the race tick and the riders, as pc/net/viewtrace.cpp has them.
+ */
+void GfxPaceSetTraceTag(int (*fn)(char* buf, int size));
 /** Forgets the kept ticks (a cache they point into was freed whole); the pictures resume after two new ticks. */
 void GfxPaceDrop();
 

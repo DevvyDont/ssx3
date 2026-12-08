@@ -49,6 +49,7 @@
 // Tests: SSX3_NET_SPECTATE_TEST="T:b[,T:b...]" presses button b (l1, r1) on this machine's pad (PlatInputTestPress)
 // at race tick T, or "f+N:b" N ticks after the local rider's finish; SSX3_NET_SPECTATE_FROM=T lets this machine
 // spectate from race tick T as if its rider had finished there (its rider rides on: frames of any rider mid-race).
+// Round SR: "T:N" (a digit) watches rider N from race tick T, once this machine spectates.
 #include <stdio.h>
 #include <string.h>
 
@@ -95,6 +96,7 @@ extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* fon
 extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, tARGB* color, int alignX, int alignY);
 void GfxWorldMarkBegin(const void* key, const float anchor[3], const float toLayout[4][4]);   // host/gfx/gfxdraw.h
 void GfxWorldMarkEnd();
+extern "C" void PcViewTraceInit(void);                  // pc/net/viewtrace.cpp (round SR, tests)
 
 extern cGraphicsMan* sSpecGrMan __asm__("GrMan");
 extern sDrawState sSpecDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
@@ -138,7 +140,8 @@ struct sChoice {
 struct sTest {
     int tick;                   ///< race tick, or ticks after the finish (rel)
     int rel;
-    unsigned int button;
+    unsigned int button;        ///< 0: round SR's "T:N", watch rider N (rider)
+    int rider;
     int done;
 };
 
@@ -159,6 +162,7 @@ struct {
     int from;                   ///< SSX3_NET_SPECTATE_FROM (a test), 0 none
     int race;                   ///< the race (PcRaceNumber) the rest is for
     int heat;                   ///< round HT1: and its heat (PcNetMatchHeat)
+    int pick;                   ///< round SR (tests): a "T:N" test's rider N + 1 not yet used (0: none)
 } s = {-1, -1, -1, 0, 0, 0, -1, {}, 0, -2, 0, {}, 0, 0, 0, 0, 0};
 
 void Reset()
@@ -189,6 +193,7 @@ void Sync()
 void ReadTests()
 {
     s.testsRead = 1;
+    PcViewTraceInit();          // round SR: SSX3_VIEW_TRACE's tick lines (tests; pc/net/viewtrace.cpp)
     const char* f = getenv("SSX3_NET_SPECTATE_FROM");
     s.from = f ? atoi(f) : 0;
     const char* t = getenv("SSX3_NET_SPECTATE_TEST");
@@ -202,6 +207,9 @@ void ReadTests()
         if (!c)
             break;
         e.button = !strncmp(c + 1, "l1", 2) ? kButtonL1 : kButtonR1;
+        e.rider = c[1] >= '0' && c[1] <= '5' ? c[1] - '0' : -1;     // round SR: "T:N" watches rider N
+        if (e.rider >= 0)
+            e.button = 0;
         e.done = 0;
         s.nTests++;
         t = strchr(c, ',');
@@ -512,6 +520,11 @@ extern "C" void PcNetSpectateInput(struct cGame* game)
             continue;
         if (tick >= (e.rel ? s.finishTick + e.tick : e.tick)) {
             e.done = 1;
+            if (!e.button) {                    // round SR: watch rider N (at the next choice)
+                s.pick = e.rider + 1;
+                HostLog("spectate", "test: watch rider %d at race tick %d", e.rider, tick);
+                continue;
+            }
             PlatInputTestPress(0, e.button, 6);
             HostLog("spectate", "test: %s pressed at race tick %d", e.button == kButtonL1 ? "L1" : "R1", tick);
         }
@@ -552,7 +565,10 @@ extern "C" void PcNetSpectateTick(struct cGame* game)
             w = Next(ai, me, w, 1);             // it finished: the next one still racing, or none
         if (s.finishTick >= 0 && tick >= s.finishTick + kPromptTicks && s.press)
             w = Next(ai, me, w, s.press);
+        if (s.finishTick >= 0 && s.pick > 0 && Racing(ai, s.pick - 1, me))
+            w = s.pick - 1;                     // round SR: a "T:N" test
         s.press = 0;
+        s.pick = 0;
         s.watched = w;
         if (w != was)
             Note(tick, w);
