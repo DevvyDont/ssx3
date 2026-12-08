@@ -29,8 +29,7 @@
 //
 // Options: SSX3_NET_SIM (the conditioner, pc/net/transport.h; cut=MS,cutat=TICK cuts a client's link), SSX3_NET_LOG=N
 // (a statistics line every N ticks), SSX3_NET_PAD=file (tests: a scripted client's pad, pc/net/race's input format, in
-// place of the device; round SM: SSX3_NET_BOT_PAD=file, the same for a server's input bot, every slot it drives),
-// SSX3_NET_RESUME=file (a client's slot and resume token: written after the accept, read at
+// place of the device), SSX3_NET_RESUME=file (a client's slot and resume token: written after the accept, read at
 // the start, so a restarted process rejoins), SSX3_NET_SPECTATE=1 (watch), SSX3_NET_CAP=N|adaptive (the prediction
 // cap), SSX3_NET_RING=N (the rollback ring's depth, default 24), SSX3_NET_PUMP=0 (no receive pump), SSX3_NET_SLOT=N
 // (the human slot a client asks for: the launcher's; else the server's next free one), and the test
@@ -289,12 +288,12 @@ float sPadNow[kNetButtons];     ///< the scripted pad as of the last tick asked
 /**
  * Reads SSX3_NET_PAD=file (tests: a scripted client): pc/net/race's input format, "tick slot k=v ...", a value holding
  * until changed (tools: the n1a round's ride2in.py). Each session's Open reads it afresh (round H3: a hub process
- * races again; the last race's list went on from its count with no room, past its end into the heap). Round SM: a
- * server reads SSX3_NET_BOT_PAD the same way, its input bot's script (Bot). @param var the variable @return 1 when read
+ * races again; the last race's list went on from its count with no room, past its end into the heap). @return 1 when
+ * read
  */
-int ReadPadScript(const char* var)
+int ReadPadScript()
 {
-    const char* path = getenv(var);
+    const char* path = getenv("SSX3_NET_PAD");
     char line[512];
     FILE* f = path && *path ? fopen(path, "r") : 0;
     int cap = 0;
@@ -334,7 +333,7 @@ int ReadPadScript(const char* var)
         }
     }
     fclose(f);
-    fprintf(stderr, "[net] %s: %d changes from %s\n", var, sPadCount, path);
+    fprintf(stderr, "[net] SSX3_NET_PAD: %d changes from %s\n", sPadCount, path);
     return 1;
 }
 
@@ -364,18 +363,11 @@ void Feed(int slot, int tick, const PcNetPad* p)
     PcRaceSetInput(slot, tick, &smp);
 }
 
-/**
- * The server's input bot (PcNetBotFn) for absent slot @p slot: the glue's, quantised as any input. Round SM (tests,
- * tools/online/smooth_test.sh): with SSX3_NET_BOT_PAD, that script's pad for the slot at @p tick instead.
- */
+/** The server's input bot (PcNetBotFn) for absent slot @p slot: the glue's, quantised as any input. */
 void Bot(int slot, int tick, PcNetPad* out)
 {
     float v[kNetButtons];
-    if (sPadEv) {
-        ScriptedPad(slot, tick, v);
-        PcNetQuantise(v, out);
-        return;
-    }
+    (void)tick;
     if (PcNetGlueBot(g.game, g.srv->cfg.slotRider[slot], v)) {
         PcNetQuantise(v, out);
     }
@@ -478,14 +470,13 @@ int Open()
         }
         PcSecWipe(&sc, sizeof sc);
         g.srv->bot = Bot;
-        ReadPadScript("SSX3_NET_BOT_PAD");  // round SM: a scripted bot (tests)
         PcRollbackGateOnly();       // round N3C: the results at the clients' tick (finish + 32), without a ring
     } else {
         const char* cap = getenv("SSX3_NET_CAP");
         const char* tf = getenv("SSX3_NET_TOKEN");
         uint8_t tok[kSecTokenBytes];
         static char addr[32];       // (g.addr points here)
-        ReadPadScript("SSX3_NET_PAD");  // here, not in the constructor: the host's memory is set up by now
+        ReadPadScript();            // here, not in the constructor: the host's memory is set up by now
         if (g.hubTokenSet) {        // round H2: the hub's race.ready token (in memory), in place of a file
             memcpy(tok, g.hubToken, sizeof tok);
             PcSecWipe(g.hubToken, sizeof g.hubToken);

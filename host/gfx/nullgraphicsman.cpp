@@ -214,20 +214,11 @@ int cNullGraphicsMan::sDiscard;
 static tGfxDrawXformFn sDrawXform;
 static int sBodyXformOn;
 static t4Matrix sBodyXform;
-// round SM: GfxSetDrawPose's source, and the key of the open bracket (0: none)
-static tGfxDrawPoseFn sDrawPose;
-static const void* sBodyKey;
 
 void GfxSetDrawXform(tGfxDrawXformFn fn)
 {
     sDrawXform = fn;
     sBodyXformOn = 0;
-}
-
-void GfxSetDrawPose(tGfxDrawPoseFn fn)
-{
-    sDrawPose = fn;
-    sBodyKey = 0;
 }
 
 /**
@@ -668,7 +659,6 @@ void cNullGraphicsMan::SetViewportZBias(float worldBias, const t4Vector& wpos)
     GFX_SLOT("SetViewportZBias", "%g, (%g, %g, %g)", worldBias, wpos.x, wpos.y, wpos.z);
     // round N1D: a rider's body bracket (cRider::renderBody passes its position, then the zero vector)
     sBodyXformOn = sDrawXform && !sDiscard && sDrawXform(kGfxXformBody, &wpos, &sBodyXform);
-    sBodyKey = sDrawPose && !sDiscard ? (const void*)&wpos : 0;     // round SM: the bracket's rider, for its pose
     updateMatrices();
     float depthOffset = 0.0f;
     if (worldBias != 0.0f) {
@@ -1638,8 +1628,6 @@ void cNullGraphicsMan::GenerateBlendedMatrices(const t4Matrix* matList, int* par
         mPaletteSize = numMatrices;
     }
     if (numMatrices > 0) {
-        if (sBodyKey && out == mPalette)            // round SM: the smoothed rider's pose (a copy of matList, never
-            matList = sDrawPose(sBodyKey, matList); // the game's own)
         cPS2GraphicsMan_GenerateBlendedMatrices(this, matList, partBoneOffsets, translationTable, numMatrices, out);
         if (sBodyXformOn && out == mPalette)       // round N1D: the smoothed rider (the palette only, never the
             for (int i = 0; i < numMatrices; i++)  // game's own blendedMatList)
