@@ -444,4 +444,20 @@ typedef int (*tGfxDrawXformFn)(int kind, const void* key, t4Matrix* m);
  */
 void GfxSetDrawXform(tGfxDrawXformFn fn);
 
+/**
+ * The pose hook: inside the SetViewportZBias bracket of the rider whose key (the position the bracket passes) is
+ * @p key, the bone matrices @p mats a palette is about to be blended from (cAnimModel::render's), or a copy of them
+ * changed by the hook. Returns @p mats when it changes nothing.
+ */
+typedef const t4Matrix* (*tGfxDrawPoseFn)(const void* key, const t4Matrix* mats);
+
+/**
+ * Round SM (pc/net/smooth.cpp, notes/online/PLAYTEST.md): a presentation-only change of a rider's pose, set by online
+ * smoothing. Inside a body bracket, GenerateBlendedMatrices blends the palette from the bone matrices the hook returns
+ * (the body transform of GfxSetDrawXform then applies to it as before). Never in a discarded (re-simulated) render;
+ * the game's own matrices are never changed. 0 (the default): nothing changes.
+ * @param fn the hook, or 0
+ */
+void GfxSetDrawPose(tGfxDrawPoseFn fn);
+
 #endif /* HOST_GFX_NULLGRAPHICSMAN_H */
