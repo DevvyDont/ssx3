@@ -428,6 +428,11 @@ PC_HOOK_DECL(freeroam_hud_clock, (int* ticks, int* warn));
  * ghosted). */
 PC_HOOK_DECL_INT(net_trick_finish, (int rider, int* points, int dnf));
 PC_HOOK_DECL(net_trick_ranked, (int rider));
+/* Round EV (pc/net/format.cpp; docs/online/MODES_ONLINE.md section 16): net_event_finish (cGameModeMan::raceFinish,
+ * right after the event's handler stored a rider's result, before the back end records it): the backcountry Jam
+ * (cGMRivalPointHandler, path 2) in a Jam or a Showoff: a rider on AUTO finishes with its frozen score, and once the
+ * event is over every rider is ranked by the format's rules (the handler ranks riders 0 and 1 only). */
+PC_HOOK_DECL(net_event_finish, (int rider));
 PC_HOOK_DECL_INT(net_contact_off, (struct cRider* a, struct cRider* b));
 /* Round OL1a (pc/net/match.cpp; docs/online/MODES_ONLINE.md section 10): a private lobby's match. net_results_rows
  * (cOVState_FINAL_STANDINGS::onGainTransition, the rows' count just chosen, before they are filled): a match over

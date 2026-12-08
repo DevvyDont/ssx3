@@ -403,6 +403,7 @@ void cGameModeMan::raceFinish(int idx, int pRiderStats)
 {
     cGameModeHandler* obj = cGameModeMan_aHandler[iCurrModeHandler];
     obj->raceFinish(idx);
+    PC_HOOK(net_event_finish, idx); // PC: the online backcountry Jam: AUTO, every rider ranked (pc/net/format.cpp)
     if (*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0)) < 17) {
         int n = *(int*)SSXApp->Game->Replay;
         int ok = n != 0 && n < 10;

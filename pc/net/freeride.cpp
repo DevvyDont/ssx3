@@ -855,6 +855,8 @@ extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoi
 {
     if (PcNetFormatJamSpawn(rider, start))         // round OM1b: a Jam's riders across the gate's two spots
         return;
+    if (PcNetGateSpawn(rider, start))              // round EV: the backcountry's gate for 3-6 riders with contact
+        return;
     if (!PcNetFreeRideOn() || !rider || !start)
         return;
     const int* list = (const int*)(void*)gPaths;      // the path system: the start point count, then the array

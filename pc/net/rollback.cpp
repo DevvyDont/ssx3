@@ -1493,9 +1493,11 @@ bool Eligible(cGame* game)
 {
     const cAI* ai = game ? game->AI : 0;
     int replay = game && game->Replay ? game->Replay->State : kGameRecording;
-    // round OF1: a multi-rider free ride rides in AIS_Freeride from its first tick (no countdown)
+    // round OF1: a multi-rider free ride rides in AIS_Freeride from its first tick (no countdown); round EV: the
+    // backcountry Jam has no countdown either (game mode 6: AIS_PreRace, then AIS_Race): its pre-race ticks count
     const bool state = ai && (ai->CurrentAIState >= s.from
-                              || (ai->CurrentAIState == AIS_Freeride && PcNetFreeRideOn()));
+                              || (ai->CurrentAIState == AIS_Freeride && PcNetFreeRideOn())
+                              || (ai->CurrentAIState == AIS_PreRace && PcNetFormatNoCountdown()));
     return ai && ai->NumberOfRidersAllocated > 0 && ai->Riders[0] && state
            && SSXApp && SSXApp->InputPads[0] && SSXApp->InputPads[1] && game->World
            && (replay == kGameRecording || (replay >= kPreRace && replay <= kStartRace1))

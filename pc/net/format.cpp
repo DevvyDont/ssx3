@@ -52,6 +52,7 @@
 #include "ai/rider.h"
 #include "ai/ridermetrix.h"
 #include "ai/riderhandler.h"
+#include "path/pathsys.h"
 #include "main/game.h"
 #include "main/gamemode.h"
 #include "main/gamemodehandler.h"
@@ -96,6 +97,12 @@ enum {
     kRing = 256,                // ticks of AUTO flags kept per slot (as pc/net/race.cpp's input timeline)
     kSpellsMax = 8,             // SSX3_SHOWOFF_AUTO's spells
     kMPSlopeHandler = 9,        // cGameModeMan_aHandler[9]: cGMMPSlopeHandler (path 2's trick events)
+    kRivalPointHandler = 6,     // cGameModeMan_aHandler[6]: cGMRivalPointHandler (path 2's backcountry Jam; round EV)
+    kTrickEvents = 4,           // TrickEvent's events: Slopestyle, Big Air, Super Pipe, the backcountry Jam
+    kTrickBackcountry = 3,      // TrickEvent's backcountry Jam (event 5, mode 6 at 14-16; round EV)
+};
+const float kGateSpacing = 250.0f;     // round EV: the backcountry's gate for 3-6 riders, between neighbours (cm)
+enum {
     kOutcomeNone = 0,
     kOutcomeWin = 1,
     kOutcomeDraw = 2,
@@ -129,6 +136,10 @@ struct Cfg {
     int ghost;                          // rider_draw: 1 while a ghost's model is drawn
     float ghostPos[3];                  // ... and its position
     int ghostLogged;                    // the first ghost's alpha logged
+    int gate;                           // round EV: a backcountry event with contact and 3-6 riders: riders 2-5
+                                        // across the gate beside the game's two spots (PcNetGateSpawn)
+    tPathStartpoint gateSpot[kSlots];   // ... their start points (the game's, moved across the slope)
+    int gateLogged;                     // ... logged once a race: a bit per rider
 };
 Cfg sCfg;
 
@@ -159,7 +170,7 @@ typedef char SimIsOnePage[sizeof(Sim) == 4096 ? 1 : -1];   // round JP: the pick
 const char* EventName(int event)
 {
     return event == kGAMEEVENT_SLOPESTYLE ? "slopestyle" : event == kGAMEEVENT_BIGAIR ? "bigair"
-           : event == kGAMEEVENT_SUPERPIPE ? "superpipe" : "other";
+           : event == kGAMEEVENT_SUPERPIPE ? "superpipe" : event == kGAMEEVENT_RIVALPOINTS ? "backcountry" : "other";
 }
 
 /** The game's AI, or null outside a game. */
@@ -406,15 +417,25 @@ int AwayAtEnd(int k)
     return sSim.endedAuto[k] || (sSim.autoNow[k] && !sSim.finished[k]);
 }
 
-/** The trick event's index for its locations: 0 Slopestyle, 1 Big Air, 2 Super Pipe; 3: not a trick event. */
+/**
+ * The trick event's index: 0 Slopestyle, 1 Big Air, 2 Super Pipe, 3 the backcountry Jam (round EV: the game's Rival
+ * Points event, Happiness Jam ..., on path 2 cGMRivalPointHandler); kTrickEvents: not a trick event.
+ */
 int TrickEvent(const PcRaceDesc* d)
 {
-    static const int kEvents[3][2] = {{kGAMEMODE_SLOPESTYLE, kGAMEEVENT_SLOPESTYLE}, {2, kGAMEEVENT_BIGAIR},
-                                      {kGAMEMODE_HALFPIPE, kGAMEEVENT_SUPERPIPE}};
+    static const int kEvents[kTrickEvents][2] = {{kGAMEMODE_SLOPESTYLE, kGAMEEVENT_SLOPESTYLE}, {2, kGAMEEVENT_BIGAIR},
+                                                 {kGAMEMODE_HALFPIPE, kGAMEEVENT_SUPERPIPE},
+                                                 {kGAMEMODE_PNTSCHALLENGE, kGAMEEVENT_RIVALPOINTS}};
     int e = 0;
-    while (e < 3 && !(d->gameMode == kEvents[e][0] && d->gameEvent == kEvents[e][1]))
+    while (e < kTrickEvents && !(d->gameMode == kEvents[e][0] && d->gameEvent == kEvents[e][1]))
         e++;
     return e;
+}
+
+/** Trick event @p e's first SSX 3 location (each has three: eBELocationID); the backcountry Jam's are 14-16. */
+int TrickFirstLocation(int e)
+{
+    return e == kTrickBackcountry ? kLOCATION_ABC1 : 5 + 3 * e;
 }
 
 } // namespace
@@ -446,11 +467,11 @@ extern "C" int PcNetFormatCheck(const PcRaceDesc* d, char* err, int errSize)
     if (d->format != kPcRaceFormatShowoff && d->format != kPcRaceFormatJam)
         return 1;
     const char* name = PcNetFormatName(d->format);
-    const int e = TrickEvent(d), first = 5 + 3 * e;      // each trick event's three locations (eBELocationID)
-    if (d->gamePath != 2 || e == 3) {
+    const int e = TrickEvent(d), first = TrickFirstLocation(e);  // each trick event's three locations
+    if (d->gamePath != 2 || e == kTrickEvents) {
         snprintf(err, (size_t)errSize, "format %s is a trick event on path 2: Slopestyle (mode 1, event 1), Big "
-                 "Air (mode 2, event 3) or Super Pipe (mode 3, event 2), not path %d, mode %d, event %d", name,
-                 d->gamePath, d->gameMode, d->gameEvent);
+                 "Air (mode 2, event 3), Super Pipe (mode 3, event 2) or the backcountry Jam (mode 6, event 5), not "
+                 "path %d, mode %d, event %d", name, d->gamePath, d->gameMode, d->gameEvent);
         return 0;
     }
     const int dev = d->location == 0 && getenv("SSX3_DEV_TRACK");  // the dev selector: Snow Jam's event at 22
@@ -481,7 +502,10 @@ extern "C" int PcNetFormatCheck(const PcRaceDesc* d, char* err, int errSize)
 
 namespace {
 
-/** Round HL2: the event of SSX 3 location @p location (the game's getLocationDefaultGameEvent), or -1 past 21. */
+/**
+ * Round HL2: the event of SSX 3 location @p location (the game's getLocationDefaultGameEvent), or -1 past 21. Round
+ * EV: the backcountry (14-16) runs two more online events, CourseRuns.
+ */
 int CourseEvent(int location)
 {
     if (location < 0 || location > 21)
@@ -490,12 +514,27 @@ int CourseEvent(int location)
            : location <= 13 ? kGAMEEVENT_SUPERPIPE : kGAMEEVENT_FREERIDE;
 }
 
+/**
+ * Round EV: whether SSX 3 location @p location runs online event @p event: its own (CourseEvent), and on the
+ * backcountry (Happiness, Ruthless, The Throne: 14-16) a Race (the online race's handler on the course the game's
+ * backcountry race rides) and the backcountry Jam (the game's Rival Points event, Happiness Jam ...;
+ * MODES_ONLINE.md section 16).
+ */
+int CourseRuns(int location, int event)
+{
+    if (CourseEvent(location) == event)
+        return 1;
+    return location >= kLOCATION_ABC1 && location <= kLOCATION_EBC3
+           && (event == kGAMEEVENT_RACE || event == kGAMEEVENT_RIVALPOINTS);
+}
+
 /** Round HL2: the game mode of the online events (the game's getDefaultGameMode), or -1 for any other event. */
 int EventMode(int event)
 {
     return event == kGAMEEVENT_RACE ? kGAMEMODE_RACE : event == kGAMEEVENT_SLOPESTYLE ? kGAMEMODE_SLOPESTYLE
            : event == kGAMEEVENT_SUPERPIPE ? kGAMEMODE_HALFPIPE : event == kGAMEEVENT_BIGAIR ? kGAMEMODE_BIGAIR
-           : event == kGAMEEVENT_FREERIDE ? kGAMEMODE_FREERIDE : -1;
+           : event == kGAMEEVENT_FREERIDE ? kGAMEMODE_FREERIDE
+           : event == kGAMEEVENT_RIVALPOINTS ? kGAMEMODE_PNTSCHALLENGE : -1;     // round EV: the backcountry Jam
 }
 
 /** Round HL2: the event's name in the refusals. */
@@ -503,7 +542,8 @@ const char* CourseEventName(int event)
 {
     return event == kGAMEEVENT_RACE ? "Race" : event == kGAMEEVENT_SLOPESTYLE ? "Slopestyle"
            : event == kGAMEEVENT_SUPERPIPE ? "Super Pipe" : event == kGAMEEVENT_BIGAIR ? "Big Air"
-           : event == kGAMEEVENT_FREERIDE ? "Free Ride" : "no online event";
+           : event == kGAMEEVENT_FREERIDE ? "Free Ride" : event == kGAMEEVENT_RIVALPOINTS ? "Backcountry Jam"
+           : "no online event";
 }
 
 } // namespace
@@ -519,11 +559,11 @@ extern "C" int PcNetCourseCheck(const PcRaceDesc* d, char* err, int errSize)
         return 1;
     if (EventMode(d->gameEvent) < 0 || EventMode(d->gameEvent) != d->gameMode) {
         snprintf(err, (size_t)errSize, "mode %d, event %d: not one online event's (Race 0 / 0, Slopestyle 1 / 1, Big "
-                 "Air 2 / 3, Super Pipe 3 / 2, Free Ride 4 / 12)", d->gameMode, d->gameEvent);
+                 "Air 2 / 3, Super Pipe 3 / 2, Free Ride 4 / 12, Backcountry Jam 6 / 5)", d->gameMode, d->gameEvent);
         return 0;
     }
     const int dev = d->location == 0 && getenv("SSX3_DEV_TRACK");  // the dev selector: an imported course at 0
-    if (d->location == 22 || dev || CourseEvent(d->location) == d->gameEvent)
+    if (d->location == 22 || dev || CourseRuns(d->location, d->gameEvent))
         return 1;
     if (CourseEvent(d->location) < 0)
         snprintf(err, (size_t)errSize, "location %d is no SSX 3 course: %s (event %d) does not run there",
@@ -553,9 +593,15 @@ extern "C" void PcNetFormatLoad(const PcRaceDesc* d)
     memset(sCfg.seen, 0, sizeof sCfg.seen);
     sCfg.spells = 0;
     sCfg.slots = d->humans < kSlots ? d->humans : kSlots;
-    sCfg.wide = d->format == kPcRaceFormatNone && d->gamePath == 2 && TrickEvent(d) < 3 && d->riders > kShowoffSlots;
+    sCfg.wide = d->format == kPcRaceFormatNone && d->gamePath == 2 && TrickEvent(d) < kTrickEvents
+                && d->riders > kShowoffSlots;
     sCfg.ghost = 0;
     sCfg.ghostLogged = 0;
+    // round EV: the backcountry's start has the game's two spots (type-1 start points 0 and 1: its 1v1 events);
+    // a race or a contact event of 3-6 riders there spreads riders 2-5 across the gate (a Jam's ghosts share them)
+    sCfg.gate = d->gamePath == 2 && d->location >= kLOCATION_ABC1 && d->location <= kLOCATION_EBC3
+                && d->riders > kShowoffSlots && d->format != kPcRaceFormatJam;
+    sCfg.gateLogged = 0;
     sCfg.ghostAlpha = 0.45f, sCfg.ghostNear = 300.0f, sCfg.ghostFar = 1200.0f;
     if (const char* g = getenv("SSX3_JAM_GHOST"))           // tests: "alpha,near,far" (cm)
         sscanf(g, "%f,%f,%f", &sCfg.ghostAlpha, &sCfg.ghostNear, &sCfg.ghostFar);
@@ -597,6 +643,12 @@ extern "C" int PcNetFormatShowoff(void)
 extern "C" int PcNetFormatJam(void)
 {
     return Jam();
+}
+
+extern "C" int PcNetFormatNoCountdown(void)
+{
+    const cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+    return sSim.on && PcRaceActive() && gm && gm->iCurrModeHandler == kRivalPointHandler;
 }
 
 extern "C" int PcNetFormatAutoMatters(void)
@@ -801,6 +853,37 @@ extern "C" void PcHook_net_trick_ranked(int rider)
                 sSim.winner < 0 ? "a draw" : name, sSim.score[0], sSim.finished[0] == 2 ? " DNF" : "", sSim.score[1],
                 sSim.finished[1] == 2 ? " DNF" : "");
     }
+}
+
+/**
+ * net_event_finish (cGameModeMan::raceFinish, right after the event's handler stored rider @p rider's result, before
+ * the back end records it): round EV's backcountry Jam, the game's Rival Points event on path 2
+ * (cGMRivalPointHandler), gets the trick formats' rules that cGMMPSlopeHandler takes through net_trick_finish and
+ * net_trick_ranked: in a Jam or a Showoff a rider on AUTO (never came back) finishes with its frozen score, and once
+ * the event is over every rider is ranked (a Jam, or 3-6 riders without a format) or the 1v1 decided (Showoff). The
+ * handler's own ranking (sortScores(2)) covers riders 0 and 1 only (O1's L1), and its celebration the better of the
+ * two: the rider whose finish ended the event celebrates when it won.
+ * @param rider the rider index
+ */
+extern "C" void PcHook_net_event_finish(int rider)
+{
+    cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+    cAI* ai = Ai();
+    if (!gm || !ai || gm->iCurrModeHandler != kRivalPointHandler || !sSim.on || !PcRaceActive() || rider < 0
+        || rider >= kSlots)
+        return;
+    if (Formatted()) {
+        int points = (int)cGameModeMan::uiFinalScores[rider];
+        const int dnf = cGameModeMan::bDidNotFinish[rider] != 0;
+        if (PcHook_net_trick_finish(rider, &points, dnf))
+            cGameModeMan::bDidNotFinish[rider] = 0;     // on AUTO: its time-out is no did-not-finish
+        cGameModeMan::uiFinalScores[rider] = cGameModeMan::bDidNotFinish[rider] ? 0u : (unsigned int)points;
+    }
+    if (!cAI_isRaceFinished(ai))
+        return;
+    PcHook_net_trick_ranked(rider);
+    if (ai->Riders[rider])
+        ai->Riders[rider]->ShouldCelebrateAtFinish = cGameModeMan_iRanking[rider] == 0;
 }
 
 /**
@@ -1233,5 +1316,49 @@ extern "C" int PcNetFormatJamSpawn(struct cRider* rider, struct tPathStartpoint*
     if (!p)
         return 0;
     *start = (struct tPathStartpoint*)p;
+    return 1;
+}
+
+/**
+ * Round EV: the backcountry's start for 3-6 riders with contact (a Race at Happiness, Ruthless or The Throne; the
+ * backcountry Jam without a format). Its start points have the game's two spots only, the type-1 points 0 and 1 of
+ * its 1v1 events (cGMRivalTimeHandler / cGMRivalPointHandler); getStartpoint gives riders 2-5 the list's first entry,
+ * stacked on one spot (or a session point beside it). Here riders 2-5 stand on the gate's line beside the two spots,
+ * a row of six: rider k beside spot k & 1, outward (away from the other spot), kGateSpacing x (k / 2) across the
+ * spot's direction (horizontal), at its height (cRider_putAt drops a rider onto the ground), with the spot's paths. The
+ * same for every rider on every machine: the course's data only. Hook freeroam_spawn (pc/net/freeride.cpp) calls it.
+ * @return 1 when *start was replaced
+ */
+extern "C" int PcNetGateSpawn(struct cRider* rider, struct tPathStartpoint** start)
+{
+    if (!sCfg.gate || !PcRaceActive() || !rider || !start)
+        return 0;
+    const cRider* r = rider;
+    const int idx = r->mAIIndex;
+    if (idx < kShowoffSlots || idx >= kSlots)
+        return 0;                                   // riders 0 and 1: the game's own two spots
+    const tPathStartpoint* own = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, idx & 1);
+    const tPathStartpoint* other = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, 1 - (idx & 1));
+    if (!own || !other || own == other)
+        return 0;                                   // not two spots: the game's pick
+    float ax = -own->Dir.y, ay = own->Dir.x;        // across the spot's direction, horizontal
+    const float len = ax * ax + ay * ay;
+    if (len < 1e-6f)
+        return 0;
+    const float inv = 1.0f / __builtin_sqrtf(len);
+    ax *= inv, ay *= inv;
+    if (ax * (own->Pos.x - other->Pos.x) + ay * (own->Pos.y - other->Pos.y) < 0.0f)
+        ax = -ax, ay = -ay;                         // outward: away from the other spot
+    tPathStartpoint& sp = sCfg.gateSpot[idx];
+    sp = *own;
+    const float off = kGateSpacing * (float)(idx / 2);
+    sp.Pos.x += ax * off;
+    sp.Pos.y += ay * off;
+    *start = &sp;
+    if (!(sCfg.gateLogged & (1 << idx)) && !PcRollbackResimulating()) {
+        sCfg.gateLogged |= 1 << idx;
+        HostLog("race", "the backcountry's gate: rider %d beside spot %d, %.0f across (%.0f, %.0f, %.0f)", idx,
+                idx & 1, (double)off, (double)sp.Pos.x, (double)sp.Pos.y, (double)sp.Pos.z);
+    }
     return 1;
 }

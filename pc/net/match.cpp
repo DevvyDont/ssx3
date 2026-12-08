@@ -114,7 +114,7 @@ struct HeatRes {
 struct Cfg {
     PcMatchDesc m;
     int heats;                  // 1 .. 3 (1 without a line)
-    int trick;                  // a trick event (Slopestyle, Big Air, Super Pipe)
+    int trick;                  // a trick event (Slopestyle, Big Air, Super Pipe, the backcountry Jam: round EV)
     int contact;                // the contact in force (1 on, 0 off)
     int riders;                 // riders ranked (the race's riders)
     int humans;
@@ -149,6 +149,15 @@ Sim sSim;
 const char* EventName(int trick)
 {
     return trick ? "trick event" : "race";
+}
+
+/**
+ * Whether descriptor @p d is a trick event, scored in points: Slopestyle, Big Air and Super Pipe (modes 1-3), and
+ * round EV's backcountry Jam (mode 6, the game's Rival Points: cGMRivalPointHandler, a heat's clock its own: none).
+ */
+int Trick(const PcRaceDesc* d)
+{
+    return (d->gameMode >= 1 && d->gameMode <= 3) || d->gameMode == kGAMEMODE_PNTSCHALLENGE;
 }
 
 cAI* Ai()
@@ -398,13 +407,14 @@ extern "C" int PcNetMatchFormat(const PcMatchDesc* m, char* buf, int size, int n
 extern "C" int PcNetMatchCheck(const PcRaceDesc* d, char* err, int errSize)
 {
     const PcMatchDesc& m = d->match;
-    const int trick = d->gameMode >= 1 && d->gameMode <= 3;
+    const int trick = Trick(d);
     if (m.heats > 1 && d->fr.on) {
         snprintf(err, (size_t)errSize, "heats %d: a free ride has no heats", m.heats);
         return 0;
     }
     if (m.heatScore >= 0 && !trick) {
-        snprintf(err, (size_t)errSize, "heat_score is the trick events' (Slopestyle, Big Air, Super Pipe), not mode %d",
+        snprintf(err, (size_t)errSize, "heat_score is the trick events' (Slopestyle, Big Air, Super Pipe, the "
+                 "backcountry Jam), not mode %d",
                  d->gameMode);
         return 0;
     }
@@ -427,7 +437,7 @@ extern "C" void PcNetMatchLoad(const PcRaceDesc* d)
     memset(&sCfg, 0, sizeof sCfg);
     sCfg.m = d->match;
     sCfg.heats = d->match.heats > 1 ? d->match.heats : 1;
-    sCfg.trick = d->gameMode >= 1 && d->gameMode <= 3;
+    sCfg.trick = Trick(d);
     sCfg.humans = d->humans;
     sCfg.format = d->format;
     sCfg.contact = d->match.contact >= 0 ? d->match.contact : d->format == kPcRaceFormatJam ? 0 : 1;

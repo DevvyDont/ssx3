@@ -80,6 +80,21 @@ struct tPathStartpoint;
 int PcNetFormatJamSpawn(struct cRider* rider, struct tPathStartpoint** start);
 
 /**
+ * Round EV (freeroam_spawn, pc/net/freeride.cpp): a backcountry event of 3-6 riders with contact (a Race at
+ * Happiness, Ruthless or The Throne; the backcountry Jam with no format): riders 2-5 in a row beside the start's two
+ * spots, which the game's 1v1 events use. @return 1 when *start was replaced
+ */
+int PcNetGateSpawn(struct cRider* rider, struct tPathStartpoint** start);
+
+/**
+ * Round EV: nonzero in a descriptor event with no countdown (the backcountry Jam, game mode 6: cGFGateState
+ * skips the countdown for modes 4-6, so the AI goes from AIS_PreRace straight to AIS_Race): its pre-race ticks are
+ * race frames for the rollback ring (pc/net/rollback.cpp Eligible), so a correction to the race's first ticks (a slot
+ * on AUTO from the start) is in the ring.
+ */
+int PcNetFormatNoCountdown(void);
+
+/**
  * Round OM1b: the opacity of the character part host/gfx's DrawCharModel draws, @p cam the camera's world position:
  * 1 for a solid rider; a Jam's ghost (rider_draw) fades from its opacity far away to a quarter of it near the camera.
  */
