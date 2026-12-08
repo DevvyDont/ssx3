@@ -152,8 +152,17 @@ int PcNetSlotOnAuto(int slot);
 void PcNetFormatLogResults(const struct cGame* game, int race);
 
 /**
+ * net_results_rows (the final standings, the rows' count just chosen; round RS, fork issue #10): a Jam's or a 3-6 rider
+ * trick event's results list every rider (the game lists two in a two-player trick event). A Showoff keeps its two.
+ * @param count the rows the screen lists (raised)
+ */
+void PcNetFormatResultsRows(int* count);
+
+/**
  * net_results_medals (the final standings, its medals set): a Showoff's medals by place for both riders (none for a
- * did-not-finish) and its one-line outcome ("NAME wins", "Draw") in the screen's help line.
+ * did-not-finish) and its one-line outcome ("NAME wins", "Draw") in the screen's help line. A Jam and (round RS) a 3-6
+ * rider event without a format: each human in the first three its place's medal (none for a did-not-finish), the line
+ * "NAME wins" or "A tie for first", and every did-not-finish row "DNF".
  * @return 1 when the format handled the medals (the caller's rule is skipped), 0 otherwise
  */
 int PcNetFormatResultsScreen(struct cUIState* state);

@@ -426,7 +426,8 @@ PC_HOOK_DECL(net_trick_ranked, (int rider));
 PC_HOOK_DECL_INT(net_contact_off, (struct cRider* a, struct cRider* b));
 /* Round OL1a (pc/net/match.cpp; docs/online/MODES_ONLINE.md section 10): a private lobby's match. net_results_rows
  * (cOVState_FINAL_STANDINGS::onGainTransition, the rows' count just chosen, before they are filled): a match over
- * heats puts its standings into the game's tables. net_contact_off (above) also ghosts every pair with `contact 0`. */
+ * heats puts its standings into the game's tables; round RS: a Jam's or a 3-6 rider trick event's results list every
+ * rider (*count raised; pc/net/format.cpp). net_contact_off (above) also ghosts every pair with `contact 0`. */
 PC_HOOK_DECL(net_results_rows, (int* count));
 /* Round OM1b (pc/net/format.cpp; docs/online/MODES_ONLINE.md section 11): online Jam, the 2-6 rider trick format.
  * net_checkpoint (cGMMPSlopeHandler::riderCheckpointHit, a human's checkpoint): nonzero, handled, *secs (in: the

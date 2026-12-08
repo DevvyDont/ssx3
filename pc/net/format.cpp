@@ -85,6 +85,7 @@ extern char str_gold[];                     // the results' medal icons, one eac
 extern char str_silver[];
 extern char str_bronze[];
 extern char str_helptext_b[];               // the results' help line (the game's two-player "congratulations")
+extern char str_timePointspct_d[];          // the results' rows: "timePoints%d", each row's time or score
 
 namespace {
 
@@ -381,6 +382,12 @@ void ImportedClock(cGameModeMan* gm, int tick)
 int Jam()
 {
     return sCfg.format == kPcRaceFormatJam && sSim.on && PcRaceActive();
+}
+
+/** True while the loaded descriptor race is a path-2 trick event of 3-6 riders without a format (O1's L1, L2). */
+int Wide()
+{
+    return sCfg.wide && sSim.on && PcRaceActive();
 }
 
 /** True while a Showoff or a Jam is loaded (the AUTO spells, the frozen scores). */
@@ -850,16 +857,59 @@ extern "C" void PcNetFormatLogResults(const struct cGame* game, int race)
             EventName(sCfg.event), sCfg.location, sSim.outcome == kOutcomeDraw ? "draw" : "win", sSim.winner, line);
 }
 
+extern "C" void PcNetFormatResultsRows(int* count)
+{
+    const cAI* ai = Ai();
+    if (!ai || !(Jam() || Wide()))
+        return;
+    const int n = ai->NumberOfPlayersAllocated < kSlots ? ai->NumberOfPlayersAllocated : kSlots;
+    if (n <= *count)
+        return;
+    HostLog("jam", "results: %d rows, every rider (the game's two-player trick event lists %d)", n, *count);
+    *count = n;
+}
+
+namespace {
+
+/**
+ * Round RS (fork issue #10): in a Jam's or a 3-6 rider event's results, every row whose rider did not finish reads
+ * "DNF" (the game marks the rows of its two humans only; a did-not-finish scores 0, so the others read 0). A match's
+ * rows read its totals over the heats (PcNetMatchResultsScreen, before): left as they are.
+ * @return the rows marked
+ */
+int MarkDnfRows(const cAI* ai, const cUIState* st)
+{
+    int marked = 0;
+    for (int i = 0; i < ai->NumberOfPlayersAllocated && i < kSlots && st->mpScreen; i++) {
+        const int r = cGameModeMan_iCharRank[i];
+        const int k = SlotOfRider(ai, r);
+        int total, any;
+        if (k < 0 || !cGameModeMan::bDidNotFinish[r] || PcNetMatchSlotTotal(k, &total, &any))
+            continue;
+        char buf[32];
+        snprintf(buf, sizeof buf, str_timePointspct_d, i + 1);
+        cUIThing* t = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32(buf));
+        if (!t)
+            continue;
+        ((cUIText*)t)->setAsciiString("DNF");
+        marked++;
+    }
+    return marked;
+}
+
+} // namespace
+
 extern "C" int PcNetFormatResultsScreen(struct cUIState* state)
 {
     cAI* ai = Ai();
-    const int jam = Jam();
-    if (!(PcNetFormatShowoff() || jam) || !ai || !state || ai->NumberOfPlayersAllocated < kShowoffSlots)
+    const int jam = Jam(), wide = Wide();
+    if (!(PcNetFormatShowoff() || jam || wide) || !ai || !state || ai->NumberOfPlayersAllocated < kShowoffSlots)
         return 0;
-    if (sSim.outcome == kOutcomeNone && jam)
+    if (sSim.outcome == kOutcomeNone && (jam || wide))
         RankAll(ai);
     else if (sSim.outcome == kOutcomeNone)
         Decide(ai, 0);
+    const int dnfRows = jam || wide ? MarkDnfRows(ai, state) : 0;
     char* const icon[3] = {str_gold, str_silver, str_bronze};
     for (int m = 0; m < 3; m++)
         cUIState_hideObjSafe(state, icon[m]);
@@ -878,7 +928,7 @@ extern "C" int PcNetFormatResultsScreen(struct cUIState* state)
     char text[40], name[16];
     SlotName(sSim.winner, name, sizeof name);
     if (sSim.winner < 0)
-        snprintf(text, sizeof text, jam ? "A tie for first" : "Draw");
+        snprintf(text, sizeof text, jam || wide ? "A tie for first" : "Draw");
     else
         snprintf(text, sizeof text, "%s wins", name);
     const cUIState* st = state;
@@ -888,8 +938,8 @@ extern "C" int PcNetFormatResultsScreen(struct cUIState* state)
         line->setAsciiString(text);
         help->setVisible(1);
     }
-    HostLog(jam ? "jam" : "showoff", "results: medals %s; the outcome line \"%s\"%s", n ? shown : "none", text,
-            help ? "" : " (no help line on this screen)");
+    HostLog(jam || wide ? "jam" : "showoff", "results: medals %s; the outcome line \"%s\"%s; %d DNF rows",
+            n ? shown : "none", text, help ? "" : " (no help line on this screen)", dnfRows);
     return 1;
 }
 

@@ -641,12 +641,13 @@ extern "C" int PcNetMatchLiveScore(int rider, int heatScore)
 
 /**
  * net_results_rows (cOVState_FINAL_STANDINGS::onGainTransition, before its rows are filled): a match's last heat
- * puts its standings into the game's tables again (the post-race replay may have put a frame's tables back).
+ * puts its standings into the game's tables again (the post-race replay may have put a frame's tables back). Round
+ * RS (fork issue #10): a Jam's or a 3-6 rider trick event's results list every rider (pc/net/format.cpp).
  * @param count the rows the screen lists
  */
 extern "C" void PcHook_net_results_rows(int* count)
 {
-    (void)count;
+    PcNetFormatResultsRows(count);
     cAI* ai = Ai();
     if (!sSim.on || !sSim.standings || !ai)
         return;

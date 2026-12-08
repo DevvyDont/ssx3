@@ -563,7 +563,8 @@ PY
 # after its "race hand-off: race N accepted", race N's server's), the countdown's line is one line (a heat repeats
 # it), every rider's points 0 and boost meter <= 1, as many riders as the descriptor's (Showoff 2, a Jam its humans,
 # a race 6); the race's end line one line too. The results you saw for race N: a race marks the local human's row; a
-# trick event marks none; a Showoff or a Jam names its outcome, with at most 2 (Showoff) or 3 (Jam) medals.
+# trick event marks none; a Showoff or a Jam names its outcome, with at most 2 (Showoff) or 3 (Jam) medals. Round RS
+# (fork issue #10): a trick event of 3-6 riders lists every rider ("results: N rows").
 check_races() {
     local name=$1 r=$2 out
     out=$(python3 - "$r" "$3" <<'PY'
@@ -644,6 +645,12 @@ for race in sorted(set(k[0] for k in lines) | set(results)):
         else:
             said.append(f"results: {line[:100]}" + ("; no local row (a trick event's results mark none)" if trick
                                                     else "; the local row marked"))
+    rows = [int(m.group(1)) for x in res for m in [re.search(r"results: (\d+) rows, every rider", x)] if m]
+    if trick and medals and int(d.get("riders", "2")) > 2:
+        if rows[-1:] != [int(d["riders"])]:
+            bad.append(f"race {race}: the results listed {rows[-1] if rows else 2} rows, not its {d['riders']} riders")
+        else:
+            said.append(f"{rows[-1]} rows (every rider)")
     if said:
         ok.append(f"race {race} ({what(d)}): " + "; ".join(said))
 if not lines:
