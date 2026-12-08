@@ -573,6 +573,34 @@ void SrvCaughtUp(PcNetServer* s, PcNetServerClient* c, int simTick)
             SlotOf(s, c), simTick, s->lastClosed, c->handTick);
 }
 
+/**
+ * Round VF: the server did not poll for @p gapNs (kNetPauseMs or more): its own pause, as a hypervisor's on a shared
+ * VPS, or a stop. A paused machine receives nothing, so its clients' datagrams of that time are lost and their silence
+ * then is the server's, not theirs: each client's last arrival and load move by the gap (no absent rule, no bot, no
+ * AUTO and no stall from it; a player silent longer is absent as before). The ticks' schedule resumes where it stopped
+ * (the kernel's pacer drops a backlog past a few fields): the earliness' base moves by the gap too, so the inputs that
+ * come now are measured against the shifted schedule, and the clients' rate control brings them back to it.
+ */
+void SrvPaused(PcNetServer* s, uint64_t gapNs)
+{
+    const uint32_t ms = (uint32_t)(gapNs / 1000000ull);
+    int i;
+    s->pauses++;
+    s->pauseMaxMs = ms > s->pauseMaxMs ? ms : s->pauseMaxMs;
+    fprintf(stderr, "[net] server: the server was paused %u ms (no poll meanwhile; tick %d): its players' silence then "
+            "is not counted\n", ms, s->lastClosed);
+    for (i = 0; i < kNetMaxClients; i++) {
+        PcNetServerClient* c = &s->cl[i];
+        if (c->used) {
+            c->lastInNs += c->lastInNs ? gapNs : 0;
+            c->loadMoveNs += c->loadMoveNs ? gapNs : 0;
+        }
+    }
+    if (s->lastClosed >= 0) {
+        s->lastCloseNs += gapNs;
+    }
+}
+
 } // namespace
 
 /** Round OL4: when slot @p c's load counts as stalled (no move for cfg.loadStallMs; 0: never). */
@@ -761,6 +789,10 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
     unsigned char msg[kNetMaxPacket];
     PlatNetAddr from;
     int peer, n, i;
+    if (s->pollNs && nowNs >= s->pollNs + (uint64_t)kNetPauseMs * 1000000ull) {
+        SrvPaused(s, nowNs - s->pollNs);    // round VF: before the silence below is judged
+    }
+    s->pollNs = nowNs > s->pollNs ? nowNs : s->pollNs;
     s->sendNs = nowNs;
     while ((n = PcNetRecv(&s->tr, nowNs, &from, &peer, msg, sizeof msg)) > 0) {
         PcNetBuf b;
@@ -1207,8 +1239,9 @@ void PcNetServerReport(const PcNetServer* s, char* buf, int cap)
     if (n < cap) {
         char sec[640];
         PcSecStatsLine(&s->tr.secSt, sec, sizeof sec);
-        snprintf(buf + n, (size_t)(cap - n), "; %s: %s; bytes %u plain, %u on the wire", s->tr.secMode ? "secure"
-                 : "plain (no key)", s->tr.secMode ? sec : "no tokens", s->tr.plainBytes, s->tr.wireBytes);
+        snprintf(buf + n, (size_t)(cap - n), "; %s: %s; bytes %u plain, %u on the wire; the server's pauses %u "
+                 "(the longest %u ms)", s->tr.secMode ? "secure" : "plain (no key)", s->tr.secMode ? sec : "no tokens",
+                 s->tr.plainBytes, s->tr.wireBytes, s->pauses, s->pauseMaxMs);
     }
 }
 

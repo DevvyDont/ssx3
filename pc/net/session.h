@@ -29,6 +29,8 @@ enum {
     kNetEarlyWindow = 120,      ///< arrivals in the lead report's spread (2 s)
     kNetEarlyRecent = 15,       ///< arrivals in the lead report's mean (0.25 s)
     kNetAbsentMs = 500,         ///< a started client silent this long is absent: the bot drives its slot
+    kNetPauseMs = 250,          ///< round VF: no server poll for this long: the server's own pause (its host's),
+                                ///< not its clients' silence (PcNetServerPoll)
     kNetMaxSpectators = 2,      ///< spectator connections a server takes besides the human slots
     kNetMaxClients = kNetMaxSlots + kNetMaxSpectators,
     kNetSpectateLag = 180,      ///< ticks a spectator stays behind the server (3 s)
@@ -161,12 +163,18 @@ struct PcNetServer {
     int goWhy;                  ///< round OL3: kNetGo*
     uint64_t firstLoadedNs;     ///< round OL4: when the first slot was loaded (0: none yet)
     uint64_t waitLogNs;         ///< round OL4: the newest "waiting for" log line
+    uint64_t pollNs;            ///< round VF: the newest poll's time (0: none yet)
+    uint32_t pauses, pauseMaxMs;    ///< round VF: the server's own pauses (kNetPauseMs or more) and the longest
 };
 
 /** Opens the server's socket. @return 0, or -1 */
 int PcNetServerOpen(PcNetServer* s, const PcNetServerCfg* cfg);
 
-/** Receives everything due, answers connects and readies, sends the start while clients have not begun. */
+/**
+ * Receives everything due, answers connects and readies, sends the start while clients have not begun. Round VF:
+ * a gap of kNetPauseMs or more since the last poll is the server's own pause (logged "the server was paused N ms"):
+ * that time is not its clients' silence, and the ticks' schedule resumes where it stopped.
+ */
 void PcNetServerPoll(PcNetServer* s, uint64_t nowNs);
 
 /** True when every human slot has a client that reported ready (at the load barrier). */
