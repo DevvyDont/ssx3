@@ -1046,3 +1046,13 @@ const char* PcHubErrorText(int error)
 {
     return error > 0 && error < kPcHubErrorCount ? kErrors[error] : "";
 }
+
+char* PcHubUpdateText(const char* need, char* out, int size)
+{
+    char want[kPcHubBuildMax];
+    if (need && need[0])
+        HostBuildLabelOf(need, want, (int)sizeof want);
+    snprintf(out, (size_t)size, "You have %s; the server needs %s.", HostBuildLabel(),
+             need && need[0] ? want : "a newer version");
+    return out;
+}

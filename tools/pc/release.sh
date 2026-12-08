@@ -1,11 +1,14 @@
 #!/bin/bash
 # release.sh: the online alpha's release (round CL3; notes/online/ALPHA.md 2.1 step 7, 5, 6.8; decisions D5, D6).
 #
-#   tools/pc/release.sh [--alpha N] [--out DIR] [--jobs N] [--service https://DOMAIN]
+#   tools/pc/release.sh [--out DIR] [--jobs N] [--service https://DOMAIN] [--dry-run]
 #
-# 1. Refuses a fork with any change (git status): the release's id names its commit, `aN-<fork8>` (ALPHA.md 5), and
-#    the source offer points at it. The build tools are in the fork (tools/pc, tools/online) since 2026-12-07; ids
-#    before that were `aN-<fork8>-<ws8>`, with the private workspace's commit.
+# 1. Refuses a fork with any change (git status; tools/pc/RELEASES aside): the release's id names its commit and the
+#    source offer points at it. Round VS: the id is tools/pc/VERSION's version with the commit as SemVer build
+#    metadata, `0.2.0-alpha+<fork8>` (tools/pc/README.md "Versions", ALPHA.md 5), shown in the game's corner as
+#    `ALPHA 0.2.0 (<fork8>)`. Refuses a version that tools/pc/RELEASES lists from another commit (bump VERSION in its
+#    own commit first; a rebuild from the same commit is fine). Alpha 1's id was `a1-579dd0a6-713e6c8d` (0.1.0: `aN-`
+#    ids, with the private workspace's commit before 2026-12-07).
 # 2. Builds the clean Windows client (host_build.py --target win32 --opt 2 --clean: the pinned LLVM) and the clean
 #    Linux race server (--target server --opt 2 --clean) with that id as the build id, into DIR/aN-.../build_win and
 #    build_server (DIR: WS/releases, tools/pc/env.sh; gitignored). Round DP2: the client's online settings are fixed to
@@ -26,26 +29,38 @@
 #    release.env (SSX3_BUILDS = the id, SSX3_DATA = the disc's data hash). Deploy it (notes/online/OPS.md 3):
 #    `scp -r DIR/<id>/vps/<id> ssx-vps:/tmp/`, then on the box `sudo ssx3-ops release-add /tmp/<id> <id>`, maintenance
 #    on, `sudo ssx3-ops release-use <id>`, maintenance off.
+# 7. Round VS: records the release in tools/pc/RELEASES (a line: version, fork8, date, id), unless --dry-run (a test
+#    release, e.g. --out in a scratch folder): commit that file (notes/RUNBOOK.md, "Cutting a version").
 set -euo pipefail
 . "$(dirname "$0")/env.sh"      # FORK, WS, DEPS (tools/pc/env.sh)
-ALPHA=1 OUTROOT=$WS/releases JOBS=8 SERVICE=
+OUTROOT=$WS/releases JOBS=8 SERVICE= DRY=0
 while [ $# -gt 0 ]; do
     case "$1" in
-        --alpha) ALPHA=$2; shift 2;;
         --out) OUTROOT=$2; shift 2;;
         --jobs) JOBS=$2; shift 2;;
         --service) SERVICE=$2; shift 2;;
-        *) echo "usage: $0 [--alpha N] [--out DIR] [--jobs N] [--service https://DOMAIN]" >&2; exit 2;;
+        --dry-run) DRY=1; shift;;
+        --alpha) echo "release: --alpha is gone (round VS): the version comes from tools/pc/VERSION" >&2; exit 2;;
+        *) echo "usage: $0 [--out DIR] [--jobs N] [--service https://DOMAIN] [--dry-run]" >&2; exit 2;;
     esac
 done
 die() { echo "release: $*" >&2; exit 1; }
-[[ $ALPHA =~ ^[0-9]+$ ]] || die "--alpha takes a number"
 [ -n "$SERVICE" ] || [ ! -f "$OUTROOT/service.txt" ] || SERVICE=$(head -n1 "$OUTROOT/service.txt" | tr -d '[:space:]')
 [[ $SERVICE =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] \
     || die "the alpha hub's address: --service https://DOMAIN (or one line in $OUTROOT/service.txt)"
-[ -z "$(git -C "$FORK" status --porcelain)" ] || die "the fork has changes (git status): commit them first"
+[ -z "$(git -C "$FORK" status --porcelain -- . ':!tools/pc/RELEASES')" ] \
+    || die "the fork has changes (git status): commit them first"
 FORK8=$(git -C "$FORK" rev-parse --short=8 HEAD)
-ID=a$ALPHA-$FORK8
+VERSION=$(grep -v '^#' "$FORK/tools/pc/VERSION" | sed -n '/[^[:space:]]/{s/[[:space:]]//g;p;q}')
+[[ $VERSION =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-([a-z]+)$ ]] \
+    || die "tools/pc/VERSION: \"$VERSION\" is not MAJOR.MINOR.PATCH-TAG (e.g. 0.2.0-alpha)"
+CORE=${VERSION%%-*} TAG=${VERSION#*-}
+ID=$VERSION+$FORK8                          # SemVer: the commit as build metadata
+LABEL="${TAG^^} $CORE ($FORK8)"             # the game's corner (host/plat/hostlog.c HostBuildLabelOf)
+# tools/pc/RELEASES: version <TAB> fork8 <TAB> date <TAB> id; a version is released from one commit only
+prev=$(awk -F'\t' -v v="$VERSION" '!/^#/ && $1 == v {print $2; exit}' "$FORK/tools/pc/RELEASES")
+[ -z "$prev" ] || [ "$prev" = "$FORK8" ] \
+    || die "$VERSION was released from $prev (tools/pc/RELEASES): bump tools/pc/VERSION in its own commit first"
 R=$OUTROOT/$ID
 if [ "$OUTROOT" = "$WS/releases" ]; then
     ign=0; git -C "$WS" check-ignore -q "$R" 2> /dev/null || ign=$?
@@ -53,7 +68,7 @@ if [ "$OUTROOT" = "$WS/releases" ]; then
 fi
 [ ! -e "$R/ssx3-$ID.zip" ] || die "$R/ssx3-$ID.zip exists already"
 mkdir -p "$R"
-echo "release $ID: fork $(git -C "$FORK" rev-parse HEAD)"
+echo "release $ID ($LABEL): fork $(git -C "$FORK" rev-parse HEAD)"
 
 # 2. the builds
 for t in win server; do
@@ -101,7 +116,7 @@ stage, rid, fork, url = sys.argv[1:]
 url = url.replace("git@github.com:", "https://github.com/").removesuffix(".git")
 if not url.startswith("https://"):
     sys.exit(f"release: the fork's origin ({url}) is not a public https URL: the source offer names it")
-offer = f"""SSX 3 PC alpha {rid}: the written offer of source code
+offer = f"""SSX 3 PC {rid}: the written offer of source code
 
 This program contains libmpeg2 0.5.1 (the movies' MPEG-2 decoder), which is free software under the GNU General
 Public License, version 2 or later (licenses/libmpeg2_COPYING_GPL-2.txt). The program as a whole is distributed under
@@ -119,7 +134,8 @@ providing it. The source contains no game data: to build or run the game you nee
 """
 (Path(stage) / "SOURCE_OFFER.txt").write_text(offer.replace("\n", "\r\n"))
 PY
-sed -e "s/{ID}/$ID/g" -e 's/$/\r/' "$FORK/tools/pc/release_README.txt" > "$S/README.txt"
+sed -e "s/{ID}/$ID/g" -e "s/{VERSION}/$CORE/g" -e "s/{LABEL}/$LABEL/g" -e 's/$/\r/' \
+    "$FORK/tools/pc/release_README.txt" > "$S/README.txt"
 
 # 5. the zip
 Z=$R/ssx3-$ID.zip
@@ -159,7 +175,17 @@ cat > "$V/release.env" <<EOF
 # release $ID (tools/pc/release.sh): fork $(git -C "$FORK" rev-parse HEAD)
 SSX3_BUILDS=$ID
 SSX3_DATA=2cec1430
-SSX3_MESSAGE="SSX 3 alpha $ALPHA"
+SSX3_MESSAGE="SSX 3 PC $TAG $CORE"
 EOF
 (cd "$V" && find . -type f -print0 | sort -z | xargs -0 sha256sum > "$R/vps/$ID.sha256")
 echo "release: the alpha VPS's folder $V (deploy: notes/online/OPS.md 3)"
+
+# 7. the ledger (round VS)
+if [ "$DRY" = 1 ]; then
+    echo "release: --dry-run: tools/pc/RELEASES unchanged"
+elif [ -n "$prev" ]; then
+    echo "release: $VERSION from $FORK8 is in tools/pc/RELEASES already (a rebuild)"
+else
+    printf '%s\t%s\t%s\t%s\n' "$VERSION" "$FORK8" "$(date -u +%Y-%m-%d)" "$ID" >> "$FORK/tools/pc/RELEASES"
+    echo "release: recorded in tools/pc/RELEASES: commit it (git commit -m \"release $ID\" tools/pc/RELEASES)"
+fi

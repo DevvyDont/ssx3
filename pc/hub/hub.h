@@ -35,6 +35,7 @@ enum {
     kPcHubLookItems = 64,       ///< a look's shown bolts (round H4: the career record's flag 0x10 items)
     kPcHubLookProfile = 8,      ///< round H4: profile index of FE rider 0's look; rider i's is this + i (hubscene)
     kPcHubTextMax = 96,         ///< an event's text, a status message
+    kPcHubBuildMax = 64,        ///< round VS: a build id (host_build.py's at most 48 characters)
     kPcHubTokenBytes = 308      ///< a connect token (docs/online/TOKENS.md section 2; pc/net/secure.h kSecTokenBytes)
 };
 
@@ -169,6 +170,7 @@ struct PcHubStatus {
     char region[24];            ///< the region's name (one region: the server's city)
     int pingMs;
     int ridersOnline, racesRunning, searching;
+    char need[kPcHubBuildMax];  ///< round VS: the build id the service needs (its 426's "need"; "": not known)
 };
 
 /** GET /v1/me. */
@@ -599,6 +601,12 @@ const char* PcHubCharacterName(int character);
 int PcHubCharacterAt(int index);
 /** An error kind's words for the player. */
 const char* PcHubErrorText(int error);
+/**
+ * Round VS: Update needed's words, into @p out: "You have ALPHA 0.2.0 (579dd0a6); the server needs ALPHA 0.3.0
+ * (1234abcd)." (both as the corner's label shows them: host/plat/hostlog.h HostBuildLabelOf), @p need the build id
+ * the service named ("" or 0: "a newer version"). @return @p out
+ */
+char* PcHubUpdateText(const char* need, char* out, int size);
 
 // ---- round OL1b: the rules (pc/hub/hubrules.cpp; HUB.md section 25) ----
 

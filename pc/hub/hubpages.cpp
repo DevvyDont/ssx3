@@ -258,8 +258,11 @@ struct cPCHubHome : public cPCHubPage {
             refresh();
             if (ev.error == kPcHubUnreachable)
                 ask(kAskRetry, "Can't reach SSX 3 Online. Check your connection. Try again?");
-            else if (ev.error == kPcHubOldBuild)
-                ask(kAskUpdate, "This version is too old for SSX 3 Online. Open the download page?");
+            else if (ev.error == kPcHubOldBuild) {
+                char body[kPcHubTextMax + 32];      // round VS: ev.text names both versions (PcHubUpdateText)
+                snprintf(body, sizeof body, "%s Open the download page?", ev.text);
+                ask(kAskUpdate, body);
+            }
         } else if (ev.kind == kPcHubReqMe && ev.error) {
             ask(kAskInfo, ev.text);
         } else if (ev.request == mCreateReq || ev.request == mJoinReq) {

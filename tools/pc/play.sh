@@ -9,7 +9,9 @@
 # The default is the optimised build (2026-12-05, round O2B's evidence: 13 routes, sessions, sync tests and cross-OS
 # runs identical to -O0; docs/port/O2.md section 8): the pinned LLVM at -O2 (host_build.py --opt 2) in play/build_o2.
 # --opt 0 / SSX3_OPT=0 builds -O0 with the system clang in play/build: either is one flag away and neither rebuilds
-# the other. The launchers start the build made last (an -O2 exe's name says so: ssx3_host-<fork>-O2-<sha1>.exe).
+# the other. The launchers start the build made last (an -O2 exe's name says so:
+# ssx3_host-<version>-<fork>-O2-<sha1>.exe, the version from tools/pc/VERSION: round VS). The game shows its version
+# in the bottom-right corner (tools/pc/README.md "Versions": a play build's is "ALPHA 0.2.0 dev (<fork>[+local])").
 #
 # Everything lands in play/ (gitignored): the .exe and its data are built from your own disc's ELF (CLAUDE.md hard
 # rule 1), so they never go into git. play/ssx3.bat starts the game from Windows Explorer
@@ -91,11 +93,12 @@ fi
 # path on the \\wsl.localhost share: after a rebuild replaced ssx3_host.exe, a start from WSL ran a stale mix of old
 # and new pages and crashed in the CRT start-up (0xC0000005 before main, 2026-12-04); the same bytes under a new name
 # ran. A new name per build never meets a stale image, and the last few builds stay for symbolizing crash logs.
-# (the fork commit plus the first 6 hex digits of the file's sha1: a rebuild of the same commit with other bytes
-# still gets a new name)
+# (the version, the fork commit and the first 6 hex digits of the file's sha1: a rebuild of the same commit with other
+# bytes still gets a new name)
+ver=$(grep -v '^#' "$FORK/tools/pc/VERSION" | sed -n '/[^[:space:]]/{s/[[:space:]]//g;p;q}')
 rev=$(git -C "$FORK" rev-parse --short=8 HEAD)
 sum=$(sha1sum "$BUILD/ssx3_host.exe" | cut -c1-6)
-exe="ssx3_host-$rev$tag-$sum.exe"
+exe="ssx3_host-$ver-$rev$tag-$sum.exe"
 cp "$BUILD/ssx3_host.exe" "$PLAY/.$exe.new" && mv -f "$PLAY/.$exe.new" "$PLAY/$exe"
 # keep the 4 newest builds (a running one can be unlinked: its file stays until it exits), and every build with a crash
 # beside it: round C2's crash handler writes <exe name>.crash-<date>-<time>.dmp and .txt next to the .exe, and only

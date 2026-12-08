@@ -105,7 +105,8 @@ cleanup() {
 
 release_add() {
     local src=${1:?release-add DIR ID} id=${2:?release-add DIR ID}
-    [[ $id =~ ^[A-Za-z0-9._-]+$ ]] || die "bad release id"
+    # alpha 1's a1-<fork8>-<ws8> and round VS's SemVer ids (0.2.0-alpha+<fork8>); never "." / ".." or a leading "-"
+    [[ $id =~ ^[A-Za-z0-9][A-Za-z0-9.+_-]*$ ]] || die "bad release id"
     [ -x "$src/start-hub" ] || die "$src/start-hub: missing (the release's entry point)"
     [ -e $ROOT/releases/$id ] && die "release $id exists"
     cp -r "$src" $ROOT/releases/$id.tmp

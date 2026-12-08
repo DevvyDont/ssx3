@@ -88,11 +88,15 @@ const char* HostBuildLabel(void)
     return label;
 }
 
+static int gBuildLogged;             // HostLogBuild's line written (or under way)
+
 void HostLog(const char* module, const char* fmt, ...)
 {
     static int quiet = -1;
     va_list ap;
 
+    if (!gBuildLogged)
+        HostLogBuild();                 // round VS: the build's line first, whoever logs first
     if (quiet < 0)
         quiet = getenv("SSX3_HOST_QUIET") != NULL;
     if (quiet)
@@ -104,13 +108,18 @@ void HostLog(const char* module, const char* fmt, ...)
     fputc('\n', stderr);
 }
 
-/**
- * The first line of every log (round VS: the first constructor the host allows): which build this is, for telling
- * testers' logs apart and symbolizing a crash report with that build's executable.
- */
-__attribute__((constructor(101))) static void HostLogBuild(void)
+void HostLogBuild(void)
 {
+    if (gBuildLogged)
+        return;
+    gBuildLogged = 1;
     HostLog("build", "%s, build id %s", HostBuildLabel(), SSX3_BUILD_REV);
+}
+
+/** Round VS: the build's line even when nothing logs early (the first constructor the host allows). */
+__attribute__((constructor(101))) static void HostLogBuildAtStart(void)
+{
+    HostLogBuild();
 }
 
 void HostFatal(const char* module, const char* fmt, ...)

@@ -175,6 +175,7 @@ int HostLockstep(void)
         if (gLockstep) {
             gVirtualNs = LOCKSTEP_START_NS;
             gLsHostStart = HostNs();
+            HostLogBuild();                 // round VS: the log's first line names the build
             fprintf(stderr, "[clock] SSX3_LOCKSTEP: the EE clock is virtual: it moves with the EE threads' kernel "
                     "calls and clock readings, and jumps to the next interrupt when they all wait (SSX3_SPEED "
                     "ignored)\n");

@@ -4,10 +4,12 @@
 Sends one command to a running hub_stub.py --alpha over its --admin-sock Unix socket (0600, the hub's user; root can
 always connect) and prints the answer. On the alpha VPS it is `sudo ssx3-ops admin COMMAND ...` (tools/online/vps/
 ssx3-ops). The commands (`help` lists them):
-  status                      accounts, streams, the queue, lobbies, races of the cap, unused invites, maintenance
+  status                      accounts, streams, the queue, lobbies, races of the cap, unused invites, maintenance;
+                              round VS: the builds accepted and each signed-in player's build ("ALPHA 0.2.0 (...)")
   invite [NOTE]               a one-time invite code (shown here only: never logged or stored, only its hash)
   invites / uninvite NOTE     the invites (used by whom) / withdraw an unused one
-  accounts                    id, rider name, Discord name and id, the invite, bans
+  accounts                    id, rider name, Discord name and id, the invite, bans, signed in, the build of its
+                              newest call (round VS)
   kick WHO                    sign them out (they may sign in again)      WHO: an id, a rider name or discord:ID
   ban WHO [REASON] / unban    no sign-in (discord:ID also before they have an account)
   delete WHO                  deletion on request: the account and its sign-ins

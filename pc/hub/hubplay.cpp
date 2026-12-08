@@ -272,9 +272,12 @@ struct cPCHubPlay : public cFEState {
         mShownStatus = e;
         if (e == kPcHubUnreachable)
             error("Can't reach SSX 3 Online", "Check your connection, then choose Try again.");
-        else if (e == kPcHubOldBuild)
-            error("Update needed", "This version of the game is older than SSX 3 Online accepts. Update the game to "
-                  "race online.");
+        else if (e == kPcHubOldBuild) {
+            char have[kPcHubTextMax], body[kPcHubTextMax + 40];     // round VS: both versions
+            snprintf(body, sizeof body, "%s Update the game to race online.",
+                     PcHubUpdateText(PcHubGetStatus().need, have, (int)sizeof have));
+            error("Update needed", body);
+        }
         else if (e == kPcHubDataMismatch)
             error("Game data differs", "Your game data (the disc, or a Track Pack's files) is not what SSX 3 Online "
                   "races with. Quick Match and lobbies are off until it matches.");

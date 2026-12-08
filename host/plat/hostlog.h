@@ -29,6 +29,12 @@ const char* HostBuildCommit(void);
  * (2fd4882f+local)" for any other build; the on-screen label's text.
  */
 const char* HostBuildLabel(void);
+/**
+ * Round VS: the first line of every log, once: "[build] ALPHA 0.2.0 dev (2fd4882f+local), build id ...", for telling
+ * testers' logs apart and symbolizing a crash report with that build's executable. HostLog calls it before its first
+ * line, a constructor at start-up, and the few start-up lines printed without HostLog ([clock]) call it first.
+ */
+void HostLogBuild(void);
 
 /**
  * Formats build id @p id as HostBuildLabel does into @p out (@p size bytes): MAJOR.MINOR.PATCH[-TAG][.dev]+COMMIT

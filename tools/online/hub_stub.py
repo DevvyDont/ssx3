@@ -583,6 +583,22 @@ def alpha_self_test():
                                            "looks": [[], [], [], [], [], []]}, tok)
         check(f"maintenance off: the queue works (the client's body: {st} {r.get('message', '')})", st == 200)
         call("DELETE", "/v1/queue", {}, tok)
+        # round VS: the builds: the 426 names both, the admin lists each signed-in player's
+        ARGS.builds = "0.2.0-alpha+579dd0a6,a1-579dd0a6-713e6c8d"
+        h = dict(xff(), **{"X-SSX3-Build": "0.2.0-alpha.dev+2fd4882f.local"})
+        st, r = call("GET", "/v1/status", headers=h)
+        check(f"builds: another build gets 426 naming both ({st} {r.get('message', '')})", st == 426
+              and r.get("error") == "old_build" and r.get("need") == "0.2.0-alpha+579dd0a6"
+              and r.get("message", "").startswith("You have ALPHA 0.2.0 dev (2fd4882f+local); the server needs "
+                                                  "ALPHA 0.2.0 (579dd0a6)."))
+        h = dict(xff(), **{"X-SSX3-Build": "a1-579dd0a6-713e6c8d"})
+        st, r = call("GET", "/v1/me", token=tok, headers=dict(h, Authorization="Bearer " + tok))
+        check(f"builds: alpha 1's id still accepted ({st})", st == 200)
+        with LOCK:
+            text = adm_status([], "") + "\n" + adm_accounts([], "")
+        check(f"builds: the admin lists them ({text!r})", "builds accepted: ALPHA 0.2.0 (579dd0a6), "
+              "a1-579dd0a6-713e6c8d" in text and "build a1-579dd0a6-713e6c8d" in text)
+        ARGS.builds = "*"
         # crash reports: text, 0600, three a day
         st, r = call("POST", "/v1/crash", {"text": "EXCEPTION_ACCESS_VIOLATION\x00\x07 at 0x1234\n", "kind": "crash"},
                      tok)
@@ -655,7 +671,7 @@ def alpha_self_test():
     if fails and os.environ.get("HUB_TEST_LOG"):
         print(logged)
     print(f"alpha self-test: {'OK' if not fails else 'FAILED'} (Discord sign-in through the fake, invites, bans, "
-          f"limits, crash reports, maintenance, the race cap; {len(fake.calls)} calls to the fake)")
+          f"limits, crash reports, maintenance, the race cap, builds; {len(fake.calls)} calls to the fake)")
     return 1 if fails else 0
 
 
@@ -1233,10 +1249,14 @@ def adm_help(w, rest):
 
 def adm_status(w, rest):
     live = live_races()
-    return (f"accounts {len(S.accounts)}, signed-in streams {sum(a.events is not None for a in S.accounts.values())}, "
+    on = sorted((a for a in S.accounts.values() if a.events is not None), key=lambda a: a.id)
+    accepted = ", ".join(build_label(b) for b in ARGS.builds.split(",")) if ARGS.builds not in ("", "*") else "any"
+    return (f"accounts {len(S.accounts)}, signed-in streams {len(on)}, "
             f"searching {len(S.queue)}, lobbies {len(S.lobbies)}, races {len(live)} of "
             f"{S.max_races or 'no cap'}, invites {sum(not i['used_by'] for i in S.invites.values())} unused; "
-            f"maintenance: {S.maintenance or 'off'}")
+            f"maintenance: {S.maintenance or 'off'}\n"         # round VS: the builds
+            f"builds accepted: {accepted}; signed in: {len(on) or 'none'}"
+            + "".join(f"\n  {a.name or a.id}: {build_label(a.build)}" for a in on))
 
 
 def adm_invite(w, rest):
@@ -1270,6 +1290,8 @@ def adm_accounts(w, rest):
     rows = [f"  {a.id} {a.name or '(no name yet)'}: Discord {a.discord_name or '-'} ({a.discord_id or '-'}), "
             f"since {when(a.created)}, invite {a.invite or '-'}{', BANNED: ' + a.banned if a.banned else ''}"
             f"{', in a lobby' if a.lobby else ''}{', racing' if a.race and a.race.state == 'racing' else ''}"
+            f"{', signed in' if a.events is not None else ''}"
+            f"{', build ' + build_label(a.build) if a.build else ''}"       # round VS: its newest call's
             for a in sorted(S.accounts.values(), key=lambda a: a.id) if a.provider != "dev"]
     return "accounts:\n" + ("\n".join(rows) or "  none")
 
@@ -2391,12 +2413,37 @@ def me_json(acc):
             "active_race": acc.race.id if racing else None}
 
 
+BUILD_RE = re.compile(r"((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:-([A-Za-z]+))?(\.dev)?"
+                      r"\+(.+?)(\.local)?")
+
+
+def build_label(bid):
+    """Round VS: a build id as the game's corner shows it (host/plat/hostlog.c HostBuildLabelOf):
+    0.2.0-alpha+579dd0a6 -> "ALPHA 0.2.0 (579dd0a6)", 0.2.0-alpha.dev+2fd4882f.local -> "ALPHA 0.2.0 dev
+    (2fd4882f+local)"; any other id (alpha 1's a1-579dd0a6-713e6c8d) as it is."""
+    m = BUILD_RE.fullmatch(bid or "")
+    if not m:
+        return bid or "an unknown build"
+    core, tag, dev, commit, local = m.groups()
+    if tag == "dev":
+        if dev:
+            return bid
+        tag, dev = None, ".dev"                 # a version with no tag: 1.0.0-dev+...
+    return f"{tag.upper() + ' ' if tag else ''}{core}{' dev' if dev else ''} ({commit}{'+local' if local else ''})"
+
+
 def check_client(acc, build, data, gated):
     """Round H3: the build (426 old_build: Update needed) and, for queue and lobby calls, the game data (409
-    data_mismatch: S17). --builds / --data list what the service accepts; unset, anything goes."""
+    data_mismatch: S17). --builds / --data list what the service accepts; unset, anything goes. Round VS: the account
+    keeps the build of its newest call (the admin's status / accounts), and the 426 names both builds: the message
+    and "need" / "need_label" (the first --builds id, the current release)."""
+    if acc is not None:
+        acc.build, acc.data = build[:64], data[:16]
     if ARGS.builds and ARGS.builds != "*" and build not in ARGS.builds.split(","):
-        raise Fail(426, "old_build", "This build is older than SSX 3 Online accepts. Update the game."
-                   + (f" {ARGS.download}" if ARGS.download else ""))
+        need = ARGS.builds.split(",")[0]
+        raise Fail(426, "old_build", f"You have {build_label(build)}; the server needs {build_label(need)}. "
+                   "Update the game." + (f" {ARGS.download}" if ARGS.download else ""),
+                   {"need": need, "need_label": build_label(need), "have_label": build_label(build)})
     if gated and ARGS.data and ARGS.data != "*" and data.lower() not in ARGS.data.lower().split(","):
         raise Fail(409, "data_mismatch", "Your game data differs from SSX 3 Online's (the disc, or a Track Pack's "
                    "files).")

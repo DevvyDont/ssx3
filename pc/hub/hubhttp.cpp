@@ -747,6 +747,19 @@ struct HttpBackend : public PcHubBackend {
             member(d, c, &out[n++]);
         return n;
     }
+    /**
+     * Round VS: a refusal's words for the player, into @p text: for old_build (426, Update needed) the game's own
+     * "You have X; the server needs Y." from the reply's "need" (PcHubUpdateText); any other refusal as the service
+     * worded it.
+     */
+    static void RefusalText(const Doc& d, const char* word, char* text, int size)
+    {
+        if (strcmp(word, "old_build"))
+            return;
+        char need[kPcHubBuildMax] = "";
+        d.str(0, "need", need, sizeof need);
+        PcHubUpdateText(need, text, size);
+    }
     void status(const Doc& d, int o)
     {
         Item& it = push(Item::kStatus);
@@ -1121,7 +1134,7 @@ struct HttpBackend : public PcHubBackend {
             st = call("POST", "/v1/auth/device", body, &reply);
             bool json = st >= 0 && d.parse(reply.c_str());
             if (json)
-                d.str(0, "error", word, sizeof word), d.str(0, "message", text, size);
+                d.str(0, "error", word, sizeof word), d.str(0, "message", text, size), RefusalText(d, word, text, size);
             pthread_mutex_lock(&mu);
             if (st == 200 && json) {
                 d.str(0, "device_code", device, sizeof device);
@@ -1153,7 +1166,7 @@ struct HttpBackend : public PcHubBackend {
         PcHubWipe(body, sizeof body);
         bool json = st >= 0 && d.parse(reply.c_str());
         if (json)
-            d.str(0, "error", word, sizeof word), d.str(0, "message", text, size);
+            d.str(0, "error", word, sizeof word), d.str(0, "message", text, size), RefusalText(d, word, text, size);
         pthread_mutex_lock(&mu);
         bool current = !strcmp(device, dc);         // not cancelled meanwhile
         if (current && st == 200 && json)
@@ -1352,12 +1365,16 @@ struct HttpBackend : public PcHubBackend {
         if (json)
             d.str(0, "error", word, sizeof word), d.str(0, "message", it.text, sizeof it.text);
         it.error = st >= 200 && st < 300 ? kPcHubOk : ErrorKind(st, word);
+        if (json)
+            RefusalText(d, word, it.text, sizeof it.text);
         if ((r.kind == kPcHubReqStatus && st < 0) || it.error == kPcHubOldBuild || it.error == kPcHubDataMismatch) {
             // the status row: unreachable; round H3: any call's 426 (Update needed) or data_mismatch (S17) too
             Item& s = push(Item::kStatus);
             s.u.status.known = true;
             s.u.status.error = st < 0 ? kPcHubUnreachable : it.error;
             snprintf(s.u.status.message, sizeof s.u.status.message, "%s", it.text);
+            if (json && it.error == kPcHubOldBuild)
+                d.str(0, "need", s.u.status.need, sizeof s.u.status.need);     // round VS
         }
         pthread_mutex_unlock(&mu);
     }

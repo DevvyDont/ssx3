@@ -1,5 +1,6 @@
-SSX 3 PC - online alpha {ID}
-=============================
+SSX 3 PC - online alpha {VERSION}
+================================
+Version {ID}: the game shows it as "{LABEL}" in the bottom-right corner of every screen.
 
 1. What this is
 ---------------
@@ -76,9 +77,11 @@ pick a rider name (3 to 12 characters). Next time the game signs you in by itsel
 
 10. Reporting bugs and crashes
 ------------------------------
-Post in the testers' channel, with: the alpha id ({ID}, also in the title screen's corner), the time, the mode and
-course, what happened, the race id from the results screen if there was one, and a clip if you have one. Screenshots
-and clips are welcome. Never post files from your disc or the game's folder.
+Post in the testers' channel, with: the version ("{LABEL}", in the bottom-right corner of every screen), the time,
+the mode and course, what happened, the race id from the results screen if there was one, and a clip if you have
+one. Screenshots and clips are welcome: keep the corner in them. Never post files from your disc or the game's folder.
+If the game says "Update needed", your version is not the one the server takes: get the new zip from the testers'
+channel and unzip it over the old folder (your settings, saves and sign-in stay in %APPDATA%\SSX3).
 If the game crashes, the next start asks whether to send the crash report. It is text only (the build, the error,
 the call stack and the last lines of the log, with your Windows user name and the .iso's path removed); the memory
 dump stays on your PC (%LOCALAPPDATA%\SSX3\crashes) unless we ask you for it.
