@@ -2,23 +2,31 @@
 # Builds the PC port's Windows .exe (port milestones P1-P5) and launches it in a window on the Windows desktop.
 #
 #   SSX3_ISO=/mnt/c/.../SSX\ 3\ \(USA\).iso tools/pc/play.sh          # build (if needed) and run
-#   SSX3_ISO=... tools/pc/play.sh --build-only                        # build, and write play/ssx3.bat
+#   SSX3_ISO=... tools/pc/play.sh --build-only                        # build, and write play/dev/ssx3.bat
 #   SSX3_ISO=... tools/pc/play.sh --rebuild [--build-only]            # rebuild from scratch
 #   SSX3_ISO=... tools/pc/play.sh --opt 0 [...]                       # (or SSX3_OPT=0) the unoptimised build
 #
 # The default is the optimised build (2026-12-05, round O2B's evidence: 13 routes, sessions, sync tests and cross-OS
-# runs identical to -O0; docs/port/O2.md section 8): the pinned LLVM at -O2 (host_build.py --opt 2) in play/build_o2.
-# --opt 0 / SSX3_OPT=0 builds -O0 with the system clang in play/build: either is one flag away and neither rebuilds
+# runs identical to -O0; docs/port/O2.md section 8): the pinned LLVM at -O2 (host_build.py --opt 2) in
+# play/dev/.build/o2. --opt 0 / SSX3_OPT=0 builds -O0 with the system clang in play/dev/.build/o0: either is one flag
+# away and neither rebuilds
 # the other. The launchers start the build made last (an -O2 exe's name says so:
 # ssx3_host-<version>-<fork>-O2-<sha1>.exe, the version from tools/pc/VERSION: round VS). The game shows its version
 # in the bottom-right corner (tools/pc/README.md "Versions": a play build's is "ALPHA 0.2.0 dev (<fork>[+local])").
 #
-# Everything lands in play/ (gitignored): the .exe and its data are built from your own disc's ELF (CLAUDE.md hard
-# rule 1), so they never go into git. play/ssx3.bat starts the game from Windows Explorer
-# (\\wsl.localhost\<distro>\<path to play>\ssx3.bat; ssx3_race.bat starts in the debug front end, where Start
-# launches a race; ssx3_record.bat is ssx3.bat with the input recorder on; ssx3_online.bat races a scripted rider
-# through the online code on this PC: notes/online/PLAYTEST.md). A controller (Xbox / PlayStation /
-# Switch) or the keyboard works; docs/port/INPUT.md has the mapping. Closing the window quits.
+# Everything lands in play/dev/ (tools/pc/env.sh PLAY; gitignored): the .exe and its data are built from your own
+# disc's ELF (CLAUDE.md hard rule 1), so they never go into git. Round PF (2026-12-08) keeps the folder plain:
+#   ssx3.bat            the game (Windows Explorer: \\wsl.localhost\<distro>\<path to play>\dev\ssx3.bat)
+#   ssx3_hub.bat        online on this PC (the stand-in hub); ssx3_hub_host.bat: with your second PC too
+#   ssx3_host-*.exe     the newest build, with SDL3.dll, the DLSS helper, prompts\, licenses\, online\ (the hub's)
+#   tests\              test launchers: ssx3_race.bat (the debug front end, where Start launches a race),
+#                       ssx3_record.bat (the input recorder), ssx3_online.bat (a scripted rider online:
+#                       notes/online/PLAYTEST.md), ssx3_track.bat / ssx3_tracks.bat (Track Packs' worlds by hand)
+#   second_pc\          what tools/online/cross_pc.sh stage-hub sends to the second PC (ssx3_hub_join.bat, solo)
+#   old\                the previous builds (crash dumps beside theirs symbolize there)
+#   .build\             the build trees (o2, o0)
+# A controller (Xbox / PlayStation / Switch) or the keyboard works; docs/port/INPUT.md has the mapping. Closing the
+# window quits.
 set -euo pipefail
 . "$(dirname "$0")/env.sh"      # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 : "${SSX3_ISO:?set SSX3_ISO to your SSX 3 (USA) disc image (a /mnt/c/... path)}"
@@ -36,7 +44,7 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-case "$opt" in 0) BUILD=$PLAY/build; tag="" ;; 2) BUILD=$PLAY/build_o2; tag="-O2" ;; *) usage ;; esac
+case "$opt" in 0) BUILD=$PLAY/.build/o0; tag="" ;; 2) BUILD=$PLAY/.build/o2; tag="-O2" ;; *) usage ;; esac
 [ -n "$rebuild" ] && rm -rf "$BUILD"
 
 mkdir -p "$PLAY"
@@ -69,9 +77,10 @@ if ! build; then
 fi
 grep -q "win32 link OK" "$BUILD/play_build.log" || { grep -E "FAIL|error" "$BUILD/play_build.log" | head -3; exit 1; }
 # copy, then rename into place: a copy already running from play/ keeps its old file
-for f in ssx3_host.exe SDL3.dll; do
+for f in SDL3.dll; do
     cp "$BUILD/$f" "$PLAY/.$f.new" && mv -f "$PLAY/.$f.new" "$PLAY/$f"
 done
+rm -f "$PLAY/ssx3_host.exe"                     # round PF: only the named build (below), never a second copy
 # round D2 (docs/port/AA.md): the DLSS helper and NVIDIA's DLL when built (the DLSS SDK fetched), and the licences
 for f in ssx3_dlss.exe nvngx_dlss.dll; do
     if [ -f "$BUILD/$f" ]; then
@@ -100,13 +109,19 @@ rev=$(git -C "$FORK" rev-parse --short=8 HEAD)
 sum=$(sha1sum "$BUILD/ssx3_host.exe" | cut -c1-6)
 exe="ssx3_host-$ver-$rev$tag-$sum.exe"
 cp "$BUILD/ssx3_host.exe" "$PLAY/.$exe.new" && mv -f "$PLAY/.$exe.new" "$PLAY/$exe"
-# keep the 4 newest builds (a running one can be unlinked: its file stays until it exits), and every build with a crash
-# beside it: round C2's crash handler writes <exe name>.crash-<date>-<time>.dmp and .txt next to the .exe, and only
-# that .exe symbolizes them (docs/port/MODES.md). The 8 newest crashes are kept.
-{ ls -t "$PLAY"/ssx3_host-*.crash-*.dmp 2> /dev/null || true; } | tail -n +9 | while read -r old; do
-    rm -f "$old" "${old%.dmp}.txt"
+# Round PF: only the newest build stays beside the launchers; the previous ones move into old\ with their crashes
+# (round C2's crash handler writes <exe name>.crash-<date>-<time>.dmp and .txt next to the .exe, and only that .exe
+# symbolizes them: docs/port/MODES.md). A running one can be moved: Windows keeps its file open. old\ keeps the 3
+# newest builds and every build with a crash beside it; the 8 newest crashes are kept.
+mkdir -p "$PLAY/old"
+for old in "$PLAY"/ssx3_host-*.exe; do
+    [ -f "$old" ] && [ "${old##*/}" != "$exe" ] || continue
+    mv -f "$old" "$PLAY/old/"
+    for c in "${old%.exe}".crash-*; do [ -f "$c" ] && mv -f "$c" "$PLAY/old/"; done
 done
-ls -t "$PLAY"/ssx3_host-*.exe 2> /dev/null | tail -n +5 | while read -r old; do
+{ ls -t "$PLAY"/ssx3_host-*.crash-*.dmp "$PLAY"/old/ssx3_host-*.crash-*.dmp 2> /dev/null || true; } | tail -n +9 |
+    while read -r old; do rm -f "$old" "${old%.dmp}.txt"; done
+ls -t "$PLAY"/old/ssx3_host-*.exe 2> /dev/null | tail -n +4 | while read -r old; do
     compgen -G "${old%.exe}.crash-*.dmp" > /dev/null || rm -f "$old"
 done
 
@@ -293,7 +308,7 @@ track_launcher() {
         tail -n +4 "$PLAY/ssx3_tracks.bat"
     } > "$PLAY/.ssx3_tracks.bat.new" && mv -f "$PLAY/.ssx3_tracks.bat.new" "$PLAY/ssx3_tracks.bat"
     track_fatal_lines ssx3_tracks.bat ssx3_tracks.log
-    echo "track: $PLAY/ssx3_track.bat (Garibaldi) and ssx3_tracks.bat (a menu of ${#menu[@]} Tricky courses) through" \
+    echo "track: $PLAY/tests/ssx3_track.bat (Garibaldi) and ssx3_tracks.bat (a menu of ${#menu[@]} Tricky courses) through" \
         "location 22: pick a Snow Jam event (COMPILER.md \"Try it\")"
 }
 track_launcher
@@ -745,10 +760,35 @@ hub_solo_launcher
 printf '@echo off\r\nrem %s\r\ncall "%%~dp0ssx3_hub.bat" host %%*\r\n' \
     'ssx3_hub_host.bat [1-3,6]: ssx3_hub.bat host (the hub for your second PC too; PLAYTEST.md)' \
     > "$PLAY/ssx3_hub_host.bat"
-echo "built: $PLAY/$exe (launchers: $PLAY/ssx3.bat; $PLAY/ssx3_race.bat for a race via the debug front end;"\
-     "$PLAY/ssx3_record.bat records your input per race; $PLAY/ssx3_online.bat races a scripted rider online;"\
-     "$PLAY/ssx3_hub.bat: the online hub against the loopback stub; ssx3_hub_host.bat and, on the second PC,"\
-     "ssx3_hub_join.bat: the hub across your two PCs)"
+# Round PF (2026-12-08): the user's folder stays plain (the header's list). The test launchers go into tests\, each
+# pointed one folder up (its %~dp0 becomes %~dp0..\: the exe, online\ and its log stay beside ssx3.bat); the second
+# PC's into second_pc\ as they are (cross_pc.sh stage-hub sends them; there they sit beside their exe).
+mkdir -p "$PLAY/tests" "$PLAY/second_pc"
+for b in ssx3_race.bat ssx3_record.bat ssx3_online.bat ssx3_track.bat ssx3_tracks.bat; do
+    rm -f "$PLAY/tests/$b"
+    if [ -f "$PLAY/$b" ]; then
+        sed 's/%~dp0/%~dp0..\\/g' "$PLAY/$b" > "$PLAY/tests/$b" && rm -f "$PLAY/$b"
+    fi
+done
+for b in ssx3_hub_join.bat ssx3_solo.bat; do
+    rm -f "$PLAY/second_pc/$b"
+    [ ! -f "$PLAY/$b" ] || mv -f "$PLAY/$b" "$PLAY/second_pc/$b"
+done
+sed 's/$/\r/' > "$PLAY/README.txt" <<EOF
+SSX 3 PC - your dev build ($ver, fork $rev; written by tools/pc/play.sh)
+
+  ssx3.bat            play (offline; online too when settings.ini has online = 1: the stand-in hub)
+  ssx3_hub.bat        online on this PC, against the stand-in hub (ssx3_hub.bat 2 or 3: with a scripted partner)
+  ssx3_hub_host.bat   online with your second PC (it runs second_pc\ssx3_hub_join.bat, sent by cross_pc.sh)
+
+  $exe   the build those start; the version shows in the game's bottom-right corner
+  tests\              test launchers (a race from the debug front end, the input recorder, ...): when asked
+  second_pc\          the second PC's launchers
+  old\                previous builds, kept for crash reports
+  .build\             the build trees: never needed by hand
+EOF
+echo "built: $PLAY/$exe (launchers: $PLAY/ssx3.bat; $PLAY/ssx3_hub.bat (online on this PC) and ssx3_hub_host.bat"\
+     "(with your second PC); test launchers in tests\\, the second PC's in second_pc\\; $PLAY/README.txt)"
 [ "$mode" = build ] && exit 0
 
 cd "$PLAY"

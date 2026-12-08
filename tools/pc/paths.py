@@ -7,7 +7,7 @@ checkout's untracked tools/.local.env (KEY=value lines; # comments), else the de
              notes/renames and tools/.venv-clang. Building the game needs none of it.
   SSX3_DEPS  the pinned toolchain and libraries (tools/pc/fetch_deps.sh): the workspace's refs/toolchains when that
              folder exists, else deps/ in the checkout (gitignored).
-  SSX3_PLAY  tools/pc/play.sh's folder (default: the workspace's play/; never inside the checkout).
+  SSX3_PLAY  tools/pc/play.sh's folder (default: the workspace's play/dev/; never inside the checkout).
   SSX3_CLANG_PY  a Python with libclang for the source checks: the workspace's tools/.venv-clang when it exists,
              else tools/.venv-clang in the checkout (gitignored).
 """
@@ -49,7 +49,7 @@ def setting(name: str, default: str = "") -> str:
 WS = Path(os.path.abspath(setting("SSX3_WS", str(FORK.parent))))
 DEPS = Path(setting("SSX3_DEPS") or (WS / "refs/toolchains" if (WS / "refs/toolchains").is_dir() else FORK / "deps"))
 HARNESS = WS / "tools/.harness"
-PLAY = Path(setting("SSX3_PLAY") or WS / "play")  # tools/pc/play.sh's folder (env.sh)
+PLAY = Path(setting("SSX3_PLAY") or WS / "play" / "dev")  # tools/pc/play.sh's folder (env.sh)
 DATA = HERE / "data"                            # no_c_functions.tsv, sdk_calls.tsv: the host build's inputs
 CLANG_PY = Path(setting("SSX3_CLANG_PY") or next(
     (v / "bin/python" for v in (WS / "tools/.venv-clang", FORK / "tools/.venv-clang") if (v / "bin/python").exists()),

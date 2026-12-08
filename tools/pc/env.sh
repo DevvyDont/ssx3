@@ -6,7 +6,8 @@
 #   DEPS     SSX3_DEPS: the pinned toolchain (tools/pc/fetch_deps.sh): the workspace's refs/toolchains when it exists,
 #            else deps/ in the checkout (gitignored)
 #   HARNESS  WS/tools/.harness (the disc path in iso_path, check baselines, pad scripts)
-#   PLAY     SSX3_PLAY: tools/pc/play.sh's folder (default WS/play; never inside the checkout: it holds disc data)
+#   PLAY     SSX3_PLAY: tools/pc/play.sh's folder (default WS/play/dev; never inside the checkout: it holds disc
+#            data). WS/play/release holds the alpha release the server runs, unpacked (RUNBOOK; not a tool's).
 # and iso_path, the user's SSX 3 (USA) image: SSX3_ISO, else the first line of HARNESS/iso_path.
 # Settings come from the environment, else from the checkout's untracked tools/.local.env (KEY=value lines for
 # SSX3_* / XPC_* names; # comments; quotes stripped, a leading ~ expanded), else the defaults.
@@ -29,7 +30,7 @@ elif [ -d "$WS/refs/toolchains" ]; then DEPS=$WS/refs/toolchains
 else DEPS=$FORK/deps
 fi
 HARNESS=$WS/tools/.harness
-PLAY=${SSX3_PLAY:-$WS/play}
+PLAY=${SSX3_PLAY:-$WS/play/dev}
 
 iso_path() {
     if [ -n "${SSX3_ISO:-}" ]; then echo "$SSX3_ISO"

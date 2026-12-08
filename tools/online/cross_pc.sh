@@ -40,8 +40,8 @@
 # PC's folder, default C:\ssx3test\n1i), XPC_RISO (the disc image there, default C:\ssx3test\ssx3.iso), XPC_HUBDIR
 # (stage-hub's folder there, default C:\ssx3test\hub), XPC_PLAY (stage-hub's source, default PLAY (tools/pc/env.sh):
 # tools/pc/play.sh's folder; its ssx3_hub.bat names the exe, XPC_HUBEXE another), XPC_ISO
-# (this PC's, default play/ssx3.bat's), XPC_EXE (default play/build_o2/ssx3_host.exe,
-# tools/pc/play.sh's default; play/build/ssx3_host.exe is its -O0 one), XPC_OUT (results, default
+# (this PC's, default play/ssx3.bat's), XPC_EXE (default play/dev/.build/o2/ssx3_host.exe,
+# tools/pc/play.sh's default; play/dev/.build/o0/ssx3_host.exe is its -O0 one), XPC_OUT (results, default
 # $TMPDIR/ssx3_xpc). This PC's processes run from %TEMP%\ssx3_xpc (a write to the \\wsl.localhost share takes
 # 40-120 ms: round N1F).
 # Firewall: nothing is changed. Tailscale's own rule "Tailscale-In" admits any inbound traffic to the PC's Tailscale
@@ -60,7 +60,7 @@ esac
 RDIR=${XPC_RDIR:-'C:\ssx3test\n1i'}
 HDIR=${XPC_HUBDIR:-'C:\ssx3test\hub'}
 RISO=${XPC_RISO:-'C:\ssx3test\ssx3.iso'}
-EXE=${XPC_EXE:-$PLAY/build_o2/ssx3_host.exe}
+EXE=${XPC_EXE:-$PLAY/.build/o2/ssx3_host.exe}
 OUT=${XPC_OUT:-${TMPDIR:-/tmp}/ssx3_xpc}
 OSSH=/mnt/c/Windows/System32/OpenSSH
 TS="/mnt/c/Program Files/Tailscale/tailscale.exe"
@@ -298,17 +298,19 @@ stage() {
 # iso_path.txt: the second PC's existing one ($RDIR's), else XPC_RISO. The game's settings, saves, sign-in and logs
 # stay in that folder (save\, logs\), never in that PC's %APPDATA%. Stage while no game runs from that folder.
 stage_hub() {
-    local play=${XPC_PLAY:-$PLAY} exe st f sum have n=0 files
+    local play=${XPC_PLAY:-$PLAY} exe st f sum have n=0 files two
     exe=$(tr -d '\r' < "$play/ssx3_hub.bat" 2> /dev/null | sed -n 's/^set "EXE=\(.*\)"$/\1/p' | head -1 || true)
     exe=${XPC_HUBEXE:-$play/$exe}
-    [ -f "$exe" ] && [ -f "$play/ssx3_hub_join.bat" ] && [ -d "$play/prompts" ] ||
+    two=$play/second_pc                     # round PF: play.sh writes the second PC's launchers there
+    [ -f "$two/ssx3_hub_join.bat" ] || two=$play
+    [ -f "$exe" ] && [ -f "$two/ssx3_hub_join.bat" ] && [ -d "$play/prompts" ] ||
         { echo "no hub build in $play (its exe, ssx3_hub_join.bat, prompts\\): run tools/pc/play.sh first" >&2
           exit 1; }
     st=$(mktemp -d)
     mkdir "$st/prompts"
     cp "$exe" "$st/ssx3_host.exe"
-    cp "$play/SDL3.dll" "$play/ssx3_hub_join.bat" "$st/"
-    [ ! -f "$play/ssx3_solo.bat" ] || cp "$play/ssx3_solo.bat" "$st/"   # the offline launcher (play.sh)
+    cp "$play/SDL3.dll" "$two/ssx3_hub_join.bat" "$st/"
+    [ ! -f "$two/ssx3_solo.bat" ] || cp "$two/ssx3_solo.bat" "$st/"     # the offline launcher (play.sh)
     cp "$play"/prompts/* "$st/prompts/"
     rsh "if not exist $HDIR\\prompts mkdir $HDIR\\prompts" > /dev/null
     have=$(rsh "powershell -NoProfile -Command \"cd $HDIR; Get-ChildItem -Recurse -File | % {" \

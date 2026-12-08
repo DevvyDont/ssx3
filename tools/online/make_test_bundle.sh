@@ -1,8 +1,8 @@
 #!/bin/bash
 # make_test_bundle.sh: the cross-PC determinism test kit (online N0b, docs/online/DETERMINISM.md).
 #
-#   tools/online/make_test_bundle.sh [--build DIR]     # DIR: a host_build.py --target win32 output (default play/build)
-#   tools/online/make_test_bundle.sh --opt 2           # (or SSX3_OPT=2) the -O2 build: play/build_o2 (play.sh --opt 2)
+#   tools/online/make_test_bundle.sh [--build DIR]     # DIR: a host_build.py --target win32 output (default play/dev/.build/o0)
+#   tools/online/make_test_bundle.sh --opt 2           # (or SSX3_OPT=2) the -O2 build: play/dev/.build/o2 (play.sh --opt 2)
 #
 # Writes play/testbundle-<fork commit>[-O2]-<exe sha1, 6>/ (play/ is gitignored; -O2 when the build is: its
 # state.json): the Windows exe, SDL3.dll, the button
@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do
         *) echo "usage: $0 [--build DIR] [--opt 0|2]" >&2; exit 1;;
     esac
 done
-case "$opt" in 0) BUILD=${BUILD:-$PLAY/build};; 2) BUILD=${BUILD:-$PLAY/build_o2};;
+case "$opt" in 0) BUILD=${BUILD:-$PLAY/.build/o0};; 2) BUILD=${BUILD:-$PLAY/.build/o2};;
     *) echo "--opt: 0 or 2" >&2; exit 1;; esac
 EXE=$BUILD/ssx3_host.exe
 if [ ! -f "$EXE" ] || [ ! -f "$BUILD/SDL3.dll" ]; then
