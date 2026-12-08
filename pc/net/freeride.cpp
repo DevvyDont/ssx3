@@ -11,7 +11,8 @@
 //  - The world is the union of every rider's current and next locations (each location's list in
 //    cSectionMan_mLocationMap, its sky and transport sections). A change is decided at the tick it appears (D) and
 //    committed after tick D + kCommitDelay, before the next one, on every machine (cGame::update's entry, race_hold;
-//    an online client begins tick D + kCommitDelay only once it is confirmed: PcNetFreeRideLockFrom). The commit uses
+//    an online client begins tick D + kCommitDelay, and the tick after it, only once confirmed: PcNetFreeRideLockFrom;
+//    round FR: the tick after it runs outside any ring, so a correction of it was lost: fork issue #7). The commit uses
 //    the game's own section requests: activateSection for the new sections (the game stops the simulation until they
 //    are loaded: the stream pause), unloadSection for evicted ones (round OF2). A commit loads or unloads, never both
 //    (MODES_ONLINE.md 8.2: an unload queued with a load never settled); sections no rider needs stay until the pool
@@ -682,7 +683,12 @@ extern "C" int PcNetFreeRideLockFrom(void)
         return -1;
     const int commitAi = sSim.pendingTick + kCommitDelay;
     const int ahead = commitAi - SSXApp->Game->AI->AITick;
-    return ahead > 0 ? now + ahead : -1;            // tick C until it has run (the commit follows it)
+    // Tick C until it has run; then (ahead 0: the commit comes in this frame's race_hold, after the net layer's frame)
+    // the tick after it. Round FR (fork issue #7): that tick runs after the fence, outside any ring; begun predicted,
+    // a correction of it found no ring and was lost (PcRollbackRequest: inactive), so the client's own rider left the
+    // server's when its input reached the server late (a client held at C sends C + 1's late: the server's carried
+    // input; the user's 0.2.3 test, commit 2's AI tick 16343) and the next hash sent it to the lobby.
+    return ahead > 0 ? now + ahead : now + 1;
 }
 
 extern "C" void PcNetFreeRideFrame(struct cGame* game)
