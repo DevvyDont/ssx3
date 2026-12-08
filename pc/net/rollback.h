@@ -74,12 +74,20 @@ int PcRollbackRequest(int aiTick);
 void PcRollbackCatchUp(int untilAiTick);
 
 /**
+ * Round HD: the AI tick whose frame's entry the results gate releases the finish line at (the finish tick asked +
+ * 32, once confirmed), or -1 (no online ring, no finish asked yet). The frame of that tick is the ring's last in the
+ * race's flow: the next frame's entry ends it (the finish line's replay), so a heat's end takes its corrections there.
+ */
+int PcRollbackGateTick(void);
+
+/**
  * The AI ticks between the newest frame and the oldest point a rollback can still reach (the ring holds the
  * session's depth + 10 points, less a margin of 2; paused frames take points without ticks). 0 when no ring runs.
  */
 int PcRollbackRingTicks(void);
 
-/** Online statistics: rollbacks done, frames re-simulated, requests too deep for the ring. */
+/** Online statistics of the race (round HD: reset by PcRollbackOnline): rollbacks done, frames re-simulated, requests
+ * too deep for the ring. */
 void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* frames, unsigned int* tooDeep);
 /**
  * Round N4 (docs/online/ROLLBACK.md section 15): the server's state hash of race tick @p raceTick (AI tick @p aiTick)
@@ -91,6 +99,11 @@ void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* frames, unsign
  *         as soon as it simulates the tick: the caller asks again at the next frame)
  */
 int PcRollbackSnapKeep(int raceTick, int aiTick);
+/**
+ * Round HD: PcRollbackSnapKeep with the log's reason @p why (a heat's start: pc/net/netgame.cpp keeps the restart's
+ * state, the ring's first point, before any hash of the heat is compared).
+ */
+int PcRollbackSnapKeepWhy(int raceTick, int aiTick, const char* why);
 /**
  * Round N4: a desync's resynchronisation without the reload. Called at a frame's entry (pc/net/race's frame hook,
  * before cGame::update): puts the newest snapshot back, as a rollback's restore does (the kept ranges stay live:

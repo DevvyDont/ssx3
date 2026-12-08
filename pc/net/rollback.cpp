@@ -368,6 +368,8 @@ struct sRollback {
     unsigned int fences, fenceFrames;   // fences taken; first-run frames with no point while the sections settled
     int inOnline;                   // the current re-simulation is an online correction
     unsigned int onlineRollbacks, onlineFrames, onlineTooDeep;
+    unsigned int requestDropped;    // round HD: requests a ring's end dropped (Deactivate)
+    unsigned int preRing;           // round HD: requests for AI tick 0 served from the ring's first point
     int catchUpUntil;               // PcRollbackCatchUp: no points for ticks a rollback from this tick cannot reach
     unsigned int catchUpSkipped;    // points not taken (the fast-forward), and the last one's AI tick
     int catchUpLast;
@@ -1296,6 +1298,14 @@ void AsyncFinish(unsigned int f)
 
 void Deactivate()
 {
+    if (s.request >= 0) {
+        // round HD: a correction asked for in the frame the ring ends is not carried to the next ring (a heat's or a
+        // race's: its AI ticks are another timeline, and its first frame would read it as a rollback past the ring)
+        if (s.requestDropped++ < 8)
+            HostLog("rollback", "online: the ring ends with a rollback to AI tick %d still asked for: dropped (the "
+                    "state hashes check what it would have changed)", s.request);
+        s.request = -1;
+    }
     if (s.split && s.depth > 0)
         StaticCheck(s.arenaPages);          // the sync test: every static page once more at the race's end
     PlatSetProtectEnd();
@@ -1310,6 +1320,7 @@ void Deactivate()
 /** Starts the ring at point @p f of the race @p game runs: the set, the shadow (or the first copy). */
 void Activate(cGame* game, unsigned int f)
 {
+    s.request = -1;                         // round HD: a new ring starts with no rollback asked for
     SnapDrop(0, "a new ring: lean points of another split");    // round N4
     BuildRanges(game);
     s.ring = kRing;
@@ -1571,6 +1582,21 @@ void TooDeep(int tick, unsigned int f)
         HostLog("rollback", "online: AI tick %d not in the ring (the newest frame's tick %d, the oldest reachable %d: "
                 "%u points, %u frames back; the session's depth %d): not rolled back", tick, Rec(f - 1).aiTick,
                 Rec(OldestFrame(f)).aiTick, s.ring, f - OldestFrame(f), s.onlineDepth);
+}
+
+/**
+ * Round HD: the ring restarts within the race (a wider set, a free ride's fence) while a correction is asked for: it is
+ * lost, and counted as one the ring could not reach (the session's backstop resynchronises), as before HD when the new
+ * ring's first frame read it.
+ */
+void LoseRequest(const char* why)
+{
+    if (s.request < 0)
+        return;
+    s.onlineTooDeep++;
+    if (s.onlineTooDeep <= 10)
+        HostLog("rollback", "online: AI tick %d not rolled back: %s", s.request, why);
+    s.request = -1;
 }
 
 void OnlineRollback(cGame* game, unsigned int f)
@@ -1992,7 +2018,8 @@ void Summary(const char* when)
             s.releasesResim, s.gateLate, s.wrongRollbacks, s.wrongTicks, s.wrongDiffer, s.wrongFixed, s.wrongSkipped);
     if (s.onlineDepth)
         HostLog("rollback", "online: %u rollbacks (%u frames re-simulated), %u requests out of the ring (%u points, "
-                "%u frames back)", s.onlineRollbacks, s.onlineFrames, s.onlineTooDeep, s.ring, s.ring - 2);
+                "%u frames back); %u dropped at a ring's end, %u to AI tick 0 from the first point", s.onlineRollbacks,
+                s.onlineFrames, s.onlineTooDeep, s.ring, s.ring - 2, s.requestDropped, s.preRing);
     char seam[300];
     PcSndSeamStats(seam, sizeof seam);
     HostLog("rollback", "%s", seam);
@@ -2040,6 +2067,7 @@ extern "C" void PcHook_update_begin(struct cGame* game)
     if (s.active && PlatArenaHighWater() > s.set[0].hi) {   // the heap grew past the set: a new ring, a wider set
         HostLog("rollback", "the arena's high-water mark %#x passed the set's end %#x: the ring restarts",
                 PlatArenaHighWater(), s.set[0].hi);
+        LoseRequest("the ring restarts (a wider set)");
         Deactivate();
     }
     if (s.fence || PcNetFreeRideSettling()) {   // round OF1: no rollback crosses a free ride's section commit
@@ -2047,6 +2075,7 @@ extern "C" void PcHook_update_begin(struct cGame* game)
             if (s.fences++ < 64)
                 HostLog("rollback", "fence at frame %u (AI tick %d): the ring ends; a new one once the sections have "
                         "settled", s.frame, game->AI->AITick);
+            LoseRequest("a fence ends the ring");
             Deactivate();
         }
         s.fence = 0;
@@ -2296,6 +2325,10 @@ extern "C" void PcRollbackOnline(int maxDepth)
     s.onlineDepth = maxDepth < 1 ? 1 : maxDepth > kMaxDepth ? kMaxDepth : maxDepth;
     s.request = -1;
     s.catchUpUntil = 0;
+    // round HD: the online statistics are the race's (a load or a reload's): an earlier race's requests past the
+    // ring are not this one's (the session's backstop compares the count, pc/net/netgame.cpp PcNetTickEnd)
+    s.onlineRollbacks = s.onlineFrames = s.onlineTooDeep = 0;
+    s.requestDropped = s.preRing = 0;
     if (s.on <= 0)
         Init();                             // on now even without SSX3_ROLLBACK / SSX3_SYNCTEST
 }
@@ -2368,6 +2401,18 @@ extern "C" int PcRollbackRequest(int aiTick)
 {
     if (s.on <= 0 || !s.active || !s.onlineDepth)
         return kPcRollbackInactive;
+    if (aiTick == 0 && s.frame > s.base && Rec(s.base).valid && Rec(s.base).aiTick == 1
+        && OldestFrame(s.frame) == s.base) {
+        // round HD: AI tick 0 is the race's or a heat's first tick, its pre-race: the ring's first point is the
+        // countdown's first frame (AI tick 1). Its pads are neutral on every machine (inputs not live: the server
+        // closes it with every pad released), so what a correction there changes is a flag (a slot on AUTO from the
+        // start, round OM1a): the ticks from the ring's first point are re-simulated with it. Before HD it was a
+        // rollback past the ring: a desync at the start, every client's when a slot started on the bot.
+        if (s.preRing++ < 4)
+            HostLog("rollback", "online: a rollback to AI tick 0 (the pre-race's tick, before the ring's first "
+                    "point): from AI tick 1, the countdown's first frame");
+        aiTick = 1;
+    }
     if (s.frame > s.base && aiTick < Rec(OldestFrame(s.frame)).aiTick) {
         TooDeep(aiTick, s.frame);           // (the next frame's entry could not reach it either)
         return kPcRollbackOutOfRing;
@@ -2375,6 +2420,13 @@ extern "C" int PcRollbackRequest(int aiTick)
     if (s.request < 0 || aiTick < s.request)
         s.request = aiTick;
     return kPcRollbackQueued;
+}
+
+extern "C" int PcRollbackGateTick(void)
+{
+    if (s.on <= 0 || !s.active || !s.onlineDepth || !s.gate || s.finishTick < 0)
+        return -1;
+    return s.finishTick + kGateDelay;
 }
 
 extern "C" void PcRollbackCatchUp(int untilAiTick)
@@ -2398,6 +2450,11 @@ extern "C" void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* fra
 }
 
 extern "C" int PcRollbackSnapKeep(int raceTick, int aiTick)
+{
+    return PcRollbackSnapKeepWhy(raceTick, aiTick, "its hash the server's");
+}
+
+extern "C" int PcRollbackSnapKeepWhy(int raceTick, int aiTick, const char* why)
 {
     if (s.on <= 0 || !s.active || !s.packed || !s.onlineDepth || s.snapMax <= 0 || s.inResim || raceTick <= 0
         || aiTick < 0 || s.cur < s.base)
@@ -2458,9 +2515,8 @@ extern "C" int PcRollbackSnapKeep(int raceTick, int aiTick)
     s.snapNs += dt;
     s.snapMaxNs = dt > s.snapMaxNs ? dt : s.snapMaxNs;
     if (s.snapTaken++ < 3)
-        HostLog("rollback", "online: the snapshot of race tick %d (its hash the server's): %u arena pages, %.1f MB, "
-                "%.2f ms; %d kept every %d ticks", raceTick, p->pts, bytes / 1048576.0, dt / 1e6, s.snapMax,
-                s.snapEvery);
+        HostLog("rollback", "online: the snapshot of race tick %d (%s): %u arena pages, %.1f MB, %.2f ms; %d kept "
+                "every %d ticks", raceTick, why, p->pts, bytes / 1048576.0, dt / 1e6, s.snapMax, s.snapEvery);
     return 1;
 }
 

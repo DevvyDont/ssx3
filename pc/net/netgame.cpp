@@ -209,6 +209,8 @@ struct Net {
     uint64_t loadDoneNs;        ///< round OL3: client: when the load was done (the hold's first frame)
     int loadDelaySaid;          ///< round OL3: SSX3_NET_LOAD_DELAY's log line is out
     int forceLock;              ///< round HD: SSX3_NET_FORCE_ROLLBACK=lock (a test: ReadOptions)
+    int heatSnap;               ///< round HD: client: a heat's first race tick, its start due as a snapshot (0: none)
+    int heatSnapWait;           ///< round HD: frames HeatSnap has waited for the heat's ring
 } g;
 unsigned char sAutoShown[kNetMaxSlots];     ///< round OL4: PcNetSlotOnAuto (each human slot on the server's bot)
 
@@ -690,6 +692,8 @@ int ClientHeat(PcNetClient* c, struct cGame* game, uint64_t now)
         // instead of watching on as past the line (PcNetClientLostSync, ClientFrame's resync)
         c->finished = 0;
         g.localFinish = -1;
+        g.heatSnap = first;         // round HD: the heat's start, kept as a snapshot once its ring holds it
+        g.heatSnapWait = 0;
         for (int k = 0; k < 4; k++) {
             if (g.desyncHeat[k] >= 0 && g.desync[k] < 0) {
                 g.desync[k] = first + g.desyncHeat[k];      // round HD: SSX3_NET_DESYNC's "h+N" (a test)
@@ -934,6 +938,56 @@ void SnapKeep(PcNetClient* c)
         }
         g.snapPend = -1;
     }
+}
+
+/**
+ * Round HD: a heat's start (2 and later) kept as a snapshot: the state after its first tick (AI tick 0, the
+ * pre-race), the heat's ring's first point. Until the heat's first hash-confirmed snapshot (its first check, then one
+ * every 5 s) it is the only state a desync can go back to: without it a desync in the heat's first seconds reloaded
+ * the race, or, in a hub race, left it for the lobby (the user's 2026-12-08 heat 2). It is the restart's own state
+ * (the event restarted from the descriptor's seed and the heat number, every machine's alike), so it stands in for
+ * a hash-confirmed one as a reload's tick 0 does; the heat's first check vouches for it afterwards (a desync again
+ * before that drops it: SnapResync).
+ */
+void HeatSnap()
+{
+    if (g.heatSnap <= 0) {
+        return;
+    }
+    const int ai = PcRaceAiTick(g.heatSnap);
+    if (ai < 0 || PcRollbackRingTicks() <= 0) {
+        if (++g.heatSnapWait > 600) {   // (10 s: the heat's ring never started)
+            fprintf(stderr, "[net] client: no snapshot of heat %d's start (race tick %d): its ring did not start\n",
+                    g.heat, g.heatSnap);
+            g.heatSnap = 0;
+        }
+        return;                     // the heat's first frames: its ring holds no frame after its first point yet
+    }
+    const int r = PcRollbackSnapKeepWhy(g.heatSnap, ai, "a heat's start: the restart's state");
+    if (r < 0) {
+        return;
+    }
+    fprintf(stderr, "[net] client: heat %d's start (race tick %d) %s\n", g.heat, g.heatSnap,
+            r ? "kept as a snapshot: a desync before the heat's first check goes back to it" : "not kept as a "
+            "snapshot (none in the ring)");
+    g.heatSnap = 0;
+}
+
+/**
+ * Round HD: a heat with a next one ends at the results gate's release (the finish tick + 32, pc/net/rollback
+ * PcRollbackGateTick): that tick's frame is the ring's last in the race's flow (the next frame's entry ends the ring:
+ * the finish line's replay). Its tick is in lockstep, so that frame takes every correction of the heat; before HD the
+ * lockstep began a tick later (OL1a's E + 1), where a correction found no ring and outlived it into the next heat.
+ * @param t the tick the frame begins
+ * @return the release tick as a race tick, or -1 (not a heat with a next one, no finish asked yet)
+ */
+int HeatEndLock(int t)
+{
+    if (PcNetMatchHeats() < 2 || PcNetMatchHeat() >= PcNetMatchHeats() || PcNetMatchEnded() || t < 1) {
+        return -1;
+    }
+    const int gate = PcRollbackGateTick(), ai = PcRaceAiTick(t - 1);
+    return gate >= 0 && ai >= 0 ? t - 1 + (gate - ai) : -1;
 }
 
 /**
@@ -1212,6 +1266,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
             g.numSlots = c->acc.numSlots;
             if (!g.spectate) {
                 PcRollbackOnline(g.ring);
+                g.tooDeep = 0;      // round HD: the rollback's count of rollbacks past the ring is the race's now
             } else {
                 PcRollbackGateOnly();   // round N3C: a spectator enters the results at the players' tick
             }
@@ -1257,8 +1312,12 @@ void ClientFrame(struct cGame* game, uint64_t now)
         c->tapAware = g.tapAware;               // round SR
         {
             const int fr = PcNetFreeRideLockFrom();     // round OF2: a free ride's commit tick, its settling
+            const int he = HeatEndLock(t);              // round HD: from the results gate's release tick
             if (fr >= 0 && (c->lockFrom < 0 || fr < c->lockFrom)) {
                 c->lockFrom = fr;
+            }
+            if (he >= 0 && (c->lockFrom < 0 || he < c->lockFrom)) {
+                c->lockFrom = he;
             }
         }
         c->watchFrom = g.finishWatch ? PcNetSpectateFrom() : -1;  // round SR: past the finish, confirmed ticks only
@@ -1273,6 +1332,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
                     "tick %d\n", m, t);
         }
         SnapKeep(c);                // round N4: a snapshot when a new hash matched
+        HeatSnap();                 // round HD: a heat's start as a snapshot
         if (m >= 0 && t - m > g.netDepth) {
             g.netDepth = t - m;     // round N3E: the window's deepest rollback (the overlay's network row)
         }
@@ -1839,6 +1899,7 @@ void ResetForHub()
     g.lastClosed = g.lastBegun = -1;
     g.localFinish = -1;             // round N5: per race (the reload's watch-on and SSX3_NET_DESYNC's f+N read it)
     g.gapHeat = 0;                  // round HT1: per race
+    g.heatSnap = 0;                 // round HD: per race
     for (int k = 0; k < 4; k++) {
         if (g.desyncDone >> k & 1) {
             g.desync[k] = g.desyncRel[k] = g.desyncHeat[k] = -1;   // (a test's desync is its first race's)
