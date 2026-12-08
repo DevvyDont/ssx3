@@ -250,6 +250,10 @@ PC_HOOK_DECL_INT(race_player_rules, (struct cAI* ai, struct cPlayer* player, int
  * AI). */
 struct cGameModeMan;
 PC_HOOK_DECL_INT(race_mp_rules, (struct cGameModeMan* gm));
+/* Round HL (fork issue #9; cGMMPRaceHandler::init, after the game's AI line-up): a descriptor race's riders are all
+ * different characters: each human's and each AI slot's from the descriptor (the hub's picks), the game's next pick no
+ * rider has where a rider before it already has that one. */
+PC_HOOK_DECL(race_lineup, (struct cGameModeMan* gm));
 /* cGame::update's entry: nonzero skips the frame (a descriptor race waiting at its load barrier); also where the
  * pre-race intro ends on its tick. */
 PC_HOOK_DECL_INT(race_hold, (struct cGame* game));

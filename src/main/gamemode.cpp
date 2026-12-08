@@ -1979,6 +1979,7 @@ void cGMMPRaceHandler::init()
     if (cGameModeHandler_pManager->bIsEventDone == one) {
         func_0023B0A8(this);
     }
+    PC_HOOK(race_lineup, cGameModeHandler_pManager); // PC: online, every rider a different character (pc/net)
     cGameModeHandler_pManager->bIsEventDone = 0;
 }
 #endif

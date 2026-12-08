@@ -2501,6 +2501,74 @@ extern "C" int PcHook_race_mp_rules(struct cGameModeMan* gm)
     return s.phase == kLoading;
 }
 
+/**
+ * race_lineup (cGMMPRaceHandler::init, after the game's line-up; round HL, fork issue #9): in a descriptor race every
+ * rider is a different character. The 2003 network race kept only its two players' characters out of the AI riders'
+ * shuffle (func_0023B0A8 fills iCharacters[2..9]; cGFEventStartState::gainFocus gives AI rider i iCharacters[humans +
+ * i]), so online a third human's character could ride again as an AI rider (a human Elise and an AI Elise). Here
+ * each human's entry is the descriptor's character, and each AI slot's the descriptor's (the hub's pick among the
+ * characters no human took), unless a rider before it already has that one (an older descriptor's placeholder): then
+ * the game's next pick no rider has. A function of the descriptor and the game's seeded shuffle: the same on every
+ * machine. The humans' cheat characters stay the game's. Logged once a race.
+ * @param gm the game mode manager
+ */
+extern "C" void PcHook_race_lineup(struct cGameModeMan* gm)
+{
+    static int sLogged = -1;
+    if (s.phase == kIdle || !gm)
+        return;
+    const PcRaceDesc& d = s.desc;
+    const int n = d.riders < kPcRaceSlots ? d.riders : kPcRaceSlots;
+    int cand[30], nc = 0;                       // the game's picks for the AI slots first, then the rest, then 0-9
+    for (int k = d.humans; k < 10; k++)
+        cand[nc++] = gm->iCharacters[k];
+    for (int k = 0; k < d.humans && k < 10; k++)
+        cand[nc++] = gm->iCharacters[k];
+    for (int c = 0; c < 10; c++)
+        cand[nc++] = c;
+    unsigned int taken = 0;
+    for (int i = 0; i < d.humans && i < n; i++)
+        if (d.slot[i].character >= 0 && d.slot[i].character < 10)
+            taken |= 1u << d.slot[i].character;
+    char line[200], why[64] = "", game[48] = "";
+    int at = 0, wn = 0;
+    for (int i = d.humans, g = 0; i < n && g < (int)sizeof game - 8; i++)   // the game's own picks, for the log
+        g += snprintf(game + g, sizeof game - (size_t)g, " %d%s", gm->iCharacters[i],
+                      gm->iCharacters[i] >= 0 && gm->iCharacters[i] < 10 && (taken >> gm->iCharacters[i] & 1)
+                          ? " (a human's)" : "");
+    for (int i = 0; i < n; i++) {
+        int c = d.slot[i].character;
+        if (i >= d.humans) {
+            if (c < 0 || c >= 10 || (taken >> c & 1)) {
+                c = -1;
+                for (int k = 0; k < nc && c < 0; k++)
+                    if (cand[k] >= 0 && cand[k] < 10 && !(taken >> cand[k] & 1))
+                        c = cand[k];
+                if (c >= 0 && wn < (int)sizeof why - 8)  // (the slots whose descriptor character a rider had)
+                    wn += snprintf(why + wn, sizeof why - (size_t)wn, " %d", i);
+            }
+            if (c < 0)
+                continue;                       // (no character left: more than ten riders; never online)
+            taken |= 1u << c;
+            gm->iCheatCharacters[i] = 0;
+        } else if (c < 0 || c >= 10) {
+            continue;                           // (a human with no character: the game's entry stays)
+        }
+        gm->iCharacters[i] = c;
+        at += snprintf(line + at, sizeof line - (size_t)at, "%s%d: %d%s", i ? "; " : "", i, c,
+                       i >= d.humans ? " AI" : "");
+        if (at >= (int)sizeof line)
+            at = (int)sizeof line - 1;
+    }
+    if (sLogged != s.races) {
+        sLogged = s.races;
+        HostLog("race", "race %d line-up (rider: character): %s; %s%s%s%s", s.races, at ? line : "none",
+                wn ? "the game's next free pick for the descriptor's taken characters, slots" : n > d.humans
+                    ? "the AI riders' from the descriptor" : "no AI riders", why,
+                game[0] ? "; the game's own AI picks:" : "", game);
+    }
+}
+
 namespace {
 
 /**
@@ -2565,6 +2633,14 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         s.phase = kBarrier;
         s.barrierNs = HostMonotonicNs();
         HostLog("race", "barrier: in PreEvent, AI tick %d", game->AI->AITick);
+        char who[160];                                          // round HL (fork issue #9): the riders loaded
+        int wn = 0, riders = game->AI->NumberOfRidersAllocated;
+        for (int i = 0; i < riders && i < kPcRaceSlots && wn < (int)sizeof who - 16; i++) {
+            const cRider* r = game->AI->Riders[i];
+            wn += snprintf(who + wn, sizeof who - (size_t)wn, "%s%d: %d", i ? "; " : "", i,
+                           r ? (int)cBELibrary_getCharacterID(r->mAIIndex) : -1);
+        }
+        HostLog("race", "race %d riders at the barrier (rider: character): %s", s.races, wn ? who : "none");
         ApplyStats(game, "the barrier");
         LogWorn(game);                                          // round N9: the parts the riders wear
     }

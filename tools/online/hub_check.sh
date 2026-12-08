@@ -96,6 +96,9 @@
 # 1): you create the lobby, Partner1 joins, then your game exits; the stub (--member-timeout 20) must remove you once
 # your event stream has been gone 20 s and pass the lobby to Partner1; your game starts again (its stored sign-in, the
 # first one "boot") and must create a lobby. No race.
+# Round HL (section 36.2, fork issue #9): every run checks each race's riders (check_lineup): in every log, the riders
+# at the barrier ("race N riders at the barrier") are all different characters, and each race server's are its
+# descriptor's (the stub picks the AI riders' among the characters no human took).
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 EXE= OUT= PORT=47900 EVERY=0 PROFILES=() NORACE=0 SAVE= HUMANS=2 LOOKS=0 LSEED=0 CRASH= TRACK= SHOWOFF= ENVS=() YENVS=()
@@ -458,6 +461,7 @@ EOB
     # round N7: the riders' points, boost meters and start handicaps at the countdown and the race's end, every log;
     # round UX2: per race, with the format's expectations (check_races)
     check_races "$name" "$r" "$roles"
+    [ $EXITCASE = 0 ] && check_lineup "$name" "$r"     # round HL (fork issue #9)
     tabs=$(grep -aho 'the race tables [0-9a-f]*' "$r"/*.log 2> /dev/null | awk '{ print $4 }' | sort -u | paste -sd ' ')
     if [ "$(echo $tabs | wc -w)" = 1 ]; then
         echo "[$name] ok: the race tables $tabs on every machine ($(ls "$r"/*.log | wc -l) logs)"
@@ -517,6 +521,35 @@ exit_case() {
     else
         echo "[$name] FAIL: exit case: your game again could not create a lobby"; FAIL=1
     fi
+}
+
+# check_lineup NAME DIR (round HL, fork issue #9): every log's "race N riders at the barrier" line names different
+# characters, and each race server's equals its descriptor's slot lines (raceN_PORT.race.txt: the humans' and the
+# AI riders' the stub picked).
+check_lineup() {
+    local name=$1 r=$2 out
+    out=$(python3 - "$r" <<'PY'
+import glob, os, re, sys
+r = sys.argv[1]
+bad, lines = [], 0
+pat = r"race \d+ riders at the barrier \(rider: character\): ([^\r\n]*)"
+for f in sorted(glob.glob(os.path.join(r, "*.log"))):
+    for m in re.finditer(pat, open(f, errors="replace").read()):
+        chars = [int(x.split(": ")[1]) for x in m.group(1).split("; ")]
+        lines += 1
+        if len(set(chars)) != len(chars) or min(chars) < 0:
+            bad.append(f"{os.path.basename(f)}: {m.group(1)}")
+        desc = f[:-len(".server.log")] + ".race.txt"
+        if f.endswith(".server.log") and os.path.isfile(desc):
+            want = [int(x) for x in re.findall(r"^slot \d+ ctrl \d+ char (\d+)", open(desc).read(), re.M)]
+            if want[:len(chars)] != chars:
+                bad.append(f"{os.path.basename(f)}: {chars}, its descriptor {want}")
+print(f"FAIL: {'; '.join(bad)}" if bad else f"ok: every race's riders different characters, the servers' the "
+      f"descriptors' ({lines} barrier lines)" if lines else "FAIL: no riders at the barrier logged")
+PY
+)
+    echo "[$name] $out"
+    case $out in ok:*) ;; *) FAIL=1;; esac
 }
 
 # check_races NAME DIR ROLES (round N7, per race since round UX2): in every log that has race N (each client's lines

@@ -69,6 +69,7 @@ import http.server
 import json
 import os
 import queue
+import random
 import re
 import secrets
 import select
@@ -432,10 +433,10 @@ def auth_self_test():
 
 
 def presence_self_test():
-    """Round HL (fork issue #6): a lobby member whose game closes (its event stream ends) leaves after
+    """Round HL (fork issues #6, #9): a lobby member whose game closes (its event stream ends) leaves after
     --member-timeout s and the host's part passes on; a restarted game (its first sign-in says boot) loses what it was
     in before at once, except a lobby whose race is under way with it (Rejoin Race), left at the race's end; create and
-    join clear a stale membership."""
+    join clear a stale membership; the AI riders' characters are all different from the humans' and each other's."""
     global S
     import io
     import socket as so
@@ -551,6 +552,14 @@ def presence_self_test():
         with LOCK:
             presence_sweep(a.seen + 31)
             check("queue: the search dropped", not a.ticket and not S.queue)
+        # fork issue #9: the AI riders' characters
+        ok = True
+        for seed in range(1, 400, 7):
+            for h in range(1, 6):
+                humans = random.Random(seed).sample(range(10), h)
+                ai = assign_ai(humans, 6 - h, seed)
+                ok = ok and len(ai) == 6 - h and len(set(ai + humans)) == 6 and all(0 <= c < 10 for c in ai)
+        check("AI characters: six different riders", ok)
     finally:
         sys.stdout = real
         httpd.shutdown()
@@ -1901,9 +1910,10 @@ def member_json(acc, order=0, assigned=-1, host=False, ready=False, again=False)
             "assigned": assigned, "host": host, "ready": ready, "again": again}
 
 
-def ai_json():
+def ai_json(character=-1):
+    """An AI rider's row; round HL (fork issue #9): its character, the race's pick (-1: not known)."""
     return {"id": -1, "name": "AI rider", "level": 0, "progress": 0, "riders": [-1] * 6, "looks": [[]] * 6,
-            "order": 0, "assigned": -1,
+            "order": 0, "assigned": character,
             "host": False, "ready": False, "again": False}
 
 
@@ -1917,6 +1927,14 @@ def assign(humans):
         taken.add(pick)
         out.append(pick)
     return out
+
+
+def assign_ai(humans_chars, n, seed):
+    """Round HL (fork issue #9): N AI riders' characters, each one no human and no other AI rider has: the ten in an
+    order shuffled from the race's seed (the descriptor carries the picks, so every machine rides the same)."""
+    free = [c for c in range(10) if c not in humans_chars]
+    random.Random(seed).shuffle(free)
+    return free[:n]
 
 
 # ---- lobbies ---------------------------------------------------------------------------------------------------------
@@ -2007,6 +2025,7 @@ class Race:
             self.ai = 0                         # round OM1a / OL1b: trick events and Free Ride are humans only (D1)
         self.ended = False                      # round OL1b: the host ended the match (outcome "ended")
         self.seed = secrets.randbits(31) | 1
+        self.ai_chars = assign_ai(self.chars, self.ai, self.seed)     # round HL (fork issue #9): all different
         self.wire_id = secrets.randbits(31) + 1      # the token's race id (SSX3_NET_RACE_ID)
         if ARGS.race_hi is None:
             S.port += 1
@@ -2032,7 +2051,7 @@ class Race:
 
     def match_json(self):
         riders = [member_json(a, i + 1, c) for i, (a, c) in enumerate(zip(self.humans, self.chars))]
-        riders += [ai_json() for _ in range(self.ai)]
+        riders += [ai_json(c) for c in self.ai_chars]
         # round LS: the race server's region as /v1/status names it (the alpha's --region); the ping is the client's
         # to measure (its loading screen shows the race connection's)
         region = ARGS.region if ARGS is not None and ARGS.alpha else "Local (stub)"
@@ -2065,8 +2084,8 @@ class Race:
             log(f"race {self.id}: held back from the descriptor (this race server does not take them yet): "
                 f"{'; '.join(held)}")
         for s in range(6):                      # loopback_race.sh's slot lines: humans' characters and names
-            human = s < h
-            ch = self.chars[s] if human else 4
+            human = s < h                       # round HL (fork issue #9): the AI riders' characters too
+            ch = self.chars[s] if human else self.ai_chars[s - h] if s < n else 4
             fl = 2 | (s & 1) if human else 2
             name = self.humans[s].name.encode("ascii", "replace")[:12] if human else b""
             lines.append(f"slot {s} ctrl {1 if s == 1 else 0} char {ch} cheat 0 map 0 flags 0x0{fl} camera 0 aux 0 "
@@ -2279,7 +2298,9 @@ class Race:
             human = slot < len(self.humans)
             a = self.humans[slot] if human else None
             row = {"place": place, "id": a.id if a else -1, "name": a.name if a else "AI rider",
-                   "character": chars.get(slot, self.chars[slot] if human else -1), "auto": bool(auto.get(slot)),
+                   "character": chars.get(slot, self.chars[slot] if human else self.ai_chars[slot - len(self.humans)]
+                                          if slot - len(self.humans) < len(self.ai_chars) else -1),
+                   "auto": bool(auto.get(slot)),
                    "finished": fin, "time_ms": score * 1001 // 60 if fin else -1, "slot": slot}
             if so is not None and slot in so["slots"]:
                 # round OM1a: a Showoff's row: points, not a time; the score is frozen when the bot rode it in (AUTO;

@@ -30,6 +30,7 @@ race_players	src/ai/ai.cpp:cAI::InitPlayers	other machines' humans are remote (m
 race_player_input	src/ai/ai.cpp:cAI::InitPlayers	a descriptor race's humans past the app's two inputs (slots 2-5) get their own	-
 race_player_rules	src/ai/ai.cpp:cAI::applyPlayerRulesCustom	online: a descriptor race's humans past the two bragging-rights records (slots 2-5) get the rules with no handicap instead of reading past the table (round N7)	-
 race_mp_rules	src/main/gamemode.cpp:cGMMPRaceHandler::init	a descriptor race's AI count is the back end's (N humans + 6 - N AI), as a network game's	-
+race_lineup	src/main/gamemode.cpp:cGMMPRaceHandler::init	a descriptor race's riders are all different characters: the humans' and the AI slots' from the descriptor (fork issue #9)	-
 race_hold	src/main/gameload.cpp:cGame::update	a descriptor race's load barrier and its intro's end	-
 ai_rider	src/ai/ai.cpp:cAI::update	the rider being updated: per-rider AIrand streams	-
 game_start	src/main/ssxapp.cpp:cSSXApp::startGameLoad	a selected imported track enters location 22 (pc/tracks)	-

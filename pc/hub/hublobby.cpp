@@ -13,7 +13,7 @@
 //   - **The track sheet** (the host's Circle or Change track): tabs SSX 3 and each Track Pack on L1 / R1, the tracks as
 //     tiles with their pictures (every member is assumed to have every track until round H6), then the mode (Race).
 //   - **Match found:** a panel over the backdrop with one orange wipe: the track, the server and ping, the line-up
-//     (each rider's name; AI riders "AI" until the load names them), the countdown ("Loading in 3", round H7: no ring),
+//     (each rider's name; an AI rider by the character the service picked, round HL), the countdown ("Loading in 3"),
 //     then Race ready (round H2 hands over to pc/net from there).
 //   - **After a race** (UX1.md 8.6): the game's own results screen comes first; the lobby then shows the last race's
 //     standings where the race card sits (place, name, rider, AUTO / AI, the winner's time and the gaps) and, after a
