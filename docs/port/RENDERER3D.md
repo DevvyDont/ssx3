@@ -1670,7 +1670,7 @@ and Windows at -O2 and -O0; cc_check equal to the base build's (0 fatal); overri
 odr_check 5 (2 outside the baseline), the same as the base build; classic_check identical (3,000 ticks) at -O2 and
 -O0.
 
-**Frames for the user**: `play/review/v2/` (before | after | difference x 4).
+**Frames for the user**: `review/v2/` (before | after | difference x 4).
 
 ## S13 results (round S13, 2026-12-06): the pause menu's MComm frame at the window's edges (S13b: the default)
 
@@ -1759,7 +1759,7 @@ Gates (the patch on fe2bcf28, -O0): classic_check identical (3,000 ticks); trap_
 odr_check 4 (0 outside the baseline); override_check 0 findings; cc_check and pun_check counts equal to HEAD's;
 layout_check: room below the arena as before. -O2: classic_check identical (3,000 ticks), trap_check 0 on both,
 odr_check 5 (0 outside the -O2 baseline of 9). elf_check with the patch: checksum OK, hybrid byte-identical.
-Sheets in play/review/s13/: aspects.png (S13: the pause menu at 4:3, 16:10, 16:9, 21:9 and 32:9; rows today, `pause`,
+Sheets in review/s13/: aspects.png (S13: the pause menu at 4:3, 16:10, 16:9, 21:9 and 32:9; rows today, `pause`,
 `pause:edges`; replaced in S13b by today and the default), cmp_169.png (16:9 as the play-test screenshot), pages_3440.png
 and pages_5120.png (the pages), open_close_2560.png (the opening every 8 frames and the cut on Return), career_2560.png
 (the free roam's MComm and the Message Center, both variants).
@@ -1796,7 +1796,7 @@ menus at 2560x1080 (S12's route, 68 of 68). Byte-identical to HEAD with `pause:e
 classic_check identical (3,000 ticks); trap_check 0 on Linux and Windows; odr_check 4 / 5 (0 outside the baselines);
 override_check 0 findings; cc_check and pun_check counts equal to HEAD's; layout_check as before; elf_check with the
 patch: checksum OK, hybrid byte-identical.
-Sheet: play/review/s13/aspects.png (rows today and the new default at 4:3, 16:10, 16:9, 21:9 and 32:9). S13's other
+Sheet: review/s13/aspects.png (rows today and the new default at 4:3, 16:10, 16:9, 21:9 and 32:9). S13's other
 sheets there show both S13 layouts; the `pause:edges` rows are the default now.
 
 ## RF1 results (round RF1, 2026-12-07): the thin lines across the riders' faces (the attribute shift)

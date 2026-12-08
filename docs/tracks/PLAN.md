@@ -611,7 +611,7 @@ re-counted every row with `tools/tracks/sdb.py` (same counts) and described type
   - a CollideEmitter at the hit's contact
   - Flags and Movie (TRICKY.md 24.5)
 - **Round R2G (2026-12-06):** importer / compiler 22, IR 1.17, behaviour member version 11 (TRICKY.md 25).
-  - **The particles are on screen.** The draw was right (frames: play/review/r2g/). R2F's test fired a burst behind
+  - **The particles are on screen.** The draw was right (frames: review/r2g/). R2F's test fired a burst behind
     the camera, and no gem was ever taken.
   - **The gems are taken again.** Their spin node (R2A2A) cleared the drawn bit the pickup test asked for. A gem is
     now live while drawn by the world or by a live node. It is taken by Tricky's own test, the forces' sphere against

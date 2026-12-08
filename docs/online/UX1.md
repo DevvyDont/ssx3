@@ -18,7 +18,7 @@ sign-in, errors and reconnect. The offline Track Packs browser and the PC option
 ## 1. What holds H1's screens back
 
 H1 (HUB.md §12) builds every page from `cPCStateTabbedMenu` on the game's "11my_rules" screen (frames
-play/review/h1/, hub1/). That shape causes most of the friction:
+review/h1/, hub1/). That shape causes most of the friction:
 
 | Problem | Where it shows |
 |---|---|
@@ -442,7 +442,7 @@ included) and under the perf overlay and the console.
 ### 9.5 Checks (fork 10006fd7 + the patch)
 | Check | Result |
 |---|---|
-| Frames by eye (play/review/ux2/, next to the prototype's shot) | 16:9 (mouse), 4:3 (keyboard), 21:9 (Xbox pad): the prototype's layout, anchored, no stretch |
+| Frames by eye (review/ux2/, next to the prototype's shot) | 16:9 (mouse), 4:3 (keyboard), 21:9 (Xbox pad): the prototype's layout, anchored, no stretch |
 | Every item by pad, keyboard and mouse | pad: Square, L1 / R1, Circle sheet and flips, Triangle; keys (`kb:` script): down / up through the tiles, the sheet, the tabs; mouse (`SSX3_POINTER_SCRIPT`): hover, click on tiles / tabs / Done / the docked search / the prompt bar, the wheel on a flip row; Create lobby and Join lobby (code typed with `SSX3_TEXT_SCRIPT`) open H1's lobby |
 | CPU at 1920 x 1080 (D3D11, `[ui] cost` log) | build 35 us mean (max 103), pass 6 us mean (max 23), 383 quads, 1 draw call. First open only: about 33 ms building the font field and 21 ms compiling the shader (one frame, inside the FE's transition) |
 | Both hosts | Linux (-O0, -O2) and Windows (-O0, -O2) build; runs on both |
@@ -515,10 +515,10 @@ checklist: PLAYTEST.md (private notes) section 14.
 - host/gfx/uipass.cpp / .h: `GfxUiPrecompile`.
 - tools/port/host_build.py (workspace): the prompts fallback.
 
-### 10.2 Checks (fork b246547d + the patch; frames in play/review/ux3/)
+### 10.2 Checks (fork b246547d + the patch; frames in review/ux3/)
 | Check | Result |
 |---|---|
-| Frames (play/review/ux3/, 20 PNGs) | 16:9 by mouse, 4:3 by keyboard, 21:9 by Xbox pad: Riders (grabbed, saved, swap toast), Change rider, Setup Character and back, Profile, the code sheet, the Leave / error dialogs, the search refusal and cancel toasts. The prototype's 16:9 hub shot is beside them (00_); its other screens are only in the artifact |
+| Frames (review/ux3/, 20 PNGs) | 16:9 by mouse, 4:3 by keyboard, 21:9 by Xbox pad: Riders (grabbed, saved, swap toast), Change rider, Setup Character and back, Profile, the code sheet, the Leave / error dialogs, the search refusal and cancel toasts. The prototype's 16:9 hub shot is beside them (00_); its other screens are only in the artifact |
 | Every item by pad, keyboard and mouse | pad: L1 / R1, Cross / Square / Circle / Triangle on every tab, the selector in Change rider; keyboard (`kb:` script, `SSX3_TEXT_SCRIPT`): the same path, the code typed; mouse (`SSX3_POINTER_SCRIPT`): tabs, cards (click to pick up, click to drop elsewhere), the wheel on a grabbed card, the prompt bar (Change rider, Choose, Close, Main menu), the selector's arrows and wheel, the code keys and Del, the dialog's buttons |
 | The Riders order across a restart | saved by one run, read back by the next on the same save folder (pc/hub.txt) |
 | Customize there and back | Setup Character for the card's rider, Back to the Riders tab on that card |
@@ -588,10 +588,10 @@ alongside. Behaviour changes for the hub: HUB.md 12.7. The user's checklist: PLA
 - pc/net/race.h / race.cpp: `PcRaceGetDesc` (read-only).
 - src/main/loadscreens_prestart.cpp, include/pc_hook.h, pc/hooks.tsv, pc/hooks.cpp: the two hooks.
 
-### 11.2 Checks (fork f4bcd813 + the patch; frames in play/review/ux4/)
+### 11.2 Checks (fork f4bcd813 + the patch; frames in review/ux4/)
 | Check | Result |
 |---|---|
-| Frames (play/review/ux4/, 13 PNGs) | the prototype's lobby and loading (4:3, 16:9, 21:9, 2 humans) next to the port's: lobby (16:9 pad), Match found (16:9), the track sheet (21:9 mouse), the mode step (4:3 keyboard), loading with 6 humans (16:9; 4:3 as slot 3), 3 humans (21:9), and a real loopback race with 2 humans (READY, waiting for kaori_s) |
+| Frames (review/ux4/, 13 PNGs) | the prototype's lobby and loading (4:3, 16:9, 21:9, 2 humans) next to the port's: lobby (16:9 pad), Match found (16:9), the track sheet (21:9 mouse), the mode step (4:3 keyboard), loading with 6 humans (16:9; 4:3 as slot 3), 3 humans (21:9), and a real loopback race with 2 humans (READY, waiting for kaori_s) |
 | The Fake reaches Race ready | lobby: create, Change track (Metro-City), Ready, the fakes ready, Start, Match found, Race ready, back to the lobby, by pad (16:9), keyboard (4:3) and mouse (21:9); Quick Match: Match found, Race ready by mouse (16:9), Back to the hub by keyboard (4:3) |
 | Loading over a real loopback race | tools/online/loopback_race.sh --humans 2 --rendered user (Windows -O2): the pc/ui loading screen (2 humans, 4 AI), then the race to the finish; 268 hashes checked, 0 bad on both clients (an earlier run: 283, 0 bad) |
 | 6 humans' cards | a local descriptor race (SSX3_RACE, 6 humans; slots 0 and 2), 16:9 and 4:3 (the 3-process cap rules out a 6-client loopback) |

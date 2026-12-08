@@ -161,7 +161,7 @@ Without `regs=` / `args=` the counts are inferred (retail's rule). `check` also 
 - **A probe build** (scratch only: `[wscript]` lines from cLunoVM CallC, cWScriptMan::runScript, the UVScroll update
   and cAnimObjectNode::updateNode, `SSX3_WSCRIPT_LOG=1`).
 - **Rings.** The focus script ran 203 times in 6,000 ticks (rings entering focus); the modifier's v grows 0.1 a
-  second (0.001667 a tick). `play/review/r2a1/rings_uvscroll_diff_f1160.png`: the scripted frame, and the pixels that
+  second (0.001667 a tick). `review/r2a1/rings_uvscroll_diff_f1160.png`: the scripted frame, and the pixels that
   differ from the unscripted run's same frame (the same camera: the tick logs are identical): the rings only.
 - **Bumpers.** 20 trigger runs in 6,000 ticks, by all 6 riders (human and AI). The first: race tick 1176, rider 0
   through button RID 668: 4 `MakeAnimObject`, 3 `Signal` 100, `MakeDebounce`; the nodes wait out their delays.
@@ -221,7 +221,7 @@ assembler (`asm_file` on the compiled file's tables), ids resolved after the ins
 - Sounds and particles: left out, counted (R2c). Cracked, LapBoost, ZBoost, TubeEndBoost: pc/tracks.
 - Proof: every compiled world's type-16 file round trips through `check` (Megaplex 86 scripts, 2,836 instructions);
   retail's 44 files still round trip. In the port Megaplex's button hits sink their pillars and the rings scroll
-  (COMPILER.md §15.6, frames in play/review/r2a2b/).
+  (COMPILER.md §15.6, frames in review/r2a2b/).
 
 ## 9. Hit effects: expire scripts, MakeMeshAnim, MakeCounter (round R2B, 2026-12-05)
 

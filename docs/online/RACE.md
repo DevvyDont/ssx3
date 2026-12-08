@@ -632,7 +632,7 @@ viewer):
 
 An icon cut at the strip's end (its height and uvs shortened) keeps the computers' black. Its shape is no longer the
 whole chevron's, and the hook tells it from a whole one by its height-to-width ratio. The viewer's red icon and the
-computers' black-and-white icons stay the game's. Frames: `play/review/n3h/` (§13.5).
+computers' black-and-white icons stay the game's. Frames: `review/n3h/` (§13.5).
 
 ### 13.3 Overhead nametags
 
@@ -739,7 +739,7 @@ computers' black-and-white icons stay the game's. Frames: `play/review/n3h/` (§
 **Not reproduced at the real finish.** In the first run without `_FROM` the local rider finished after every
 computer, so nobody was left to watch. The prompt and the "past the line" path ran; nothing switched.
 
-**Frames** in `play/review/n3h/`:
+**Frames** in `review/n3h/`:
 - spectating a computer and a human (HUD switched)
 - the prompt
 - the tinted arrow

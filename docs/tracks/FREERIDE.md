@@ -7,7 +7,7 @@ event 12), on the single-event game path (1) on an imported track's `_F` world. 
 Conquer the Mountain (the career's path, `kGAMEPATH_WORLDCIRCUIT`, 0), so the game behaved as in the career: its HUD
 (collectibles and money), the race song stuck in its intro, and no end (the finish waited for the peak's transport).
 Round FR1 makes it a real standalone event in pc/, on the game's own screens. Fork 39cfcdc2 + the FR1 patch.
-Frames for the user: play/review/fr1/ (win32 -O2, hidden; 07 from the Linux run).
+Frames for the user: review/fr1/ (win32 -O2, hidden; 07 from the Linux run).
 
 ## 1. Recon: what free ride does in the career
 
@@ -132,7 +132,7 @@ Every other course's free ride is unchanged (no gate: `LapsOn` is 0 as before).
 | Check | Result |
 |---|---|
 | Megaplex free ride | the lap marker at race ticks 960, 6,120, 11,460, 16,500 (counter 4 -> 3 -> 2 -> 1 -> 0); "3 LAPS TO GO", "2 LAPS TO GO", "FINAL LAP" on the free-ride HUD; three lifts, then "Tricky's lap counter 0: LapBoost lets it through"; the finish at race tick 16,663 (04:37, 10,267 points); the overlay, then the results (Restart, Quit) |
-| Frames | play/review/fr2/: the three texts, frame 03 (FINAL LAP at 03:13, 6,187 points: where HEAD's ride ended), the finish, the results |
+| Frames | review/fr2/: the three texts, frame 03 (FINAL LAP at 03:13, 6,187 points: where HEAD's ride ended), the finish, the results |
 | Megaplex Race (Track Packs, 6 riders, SSX3_CLOCK fixed) | tick log identical to HEAD's: 15,949 lines in common (the race to the autopilot's let-go at AI tick 19,656, then the results' replay loops), the same 23 lap-marker lines. Without a fixed clock two runs of one build differ at race tick 0 (the AI riders' start offsets) |
 | Garibaldi free ride (no gate) | tick log identical to HEAD's (497 lines), the finish at race tick 14,890 and the results as at HEAD |
 | Megaplex free ride before HEAD's finish | tick lines identical to HEAD's up to race tick 11,640 (195 lines): the ride is the same, only the gate differs |

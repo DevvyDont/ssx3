@@ -970,9 +970,9 @@ reaches 256 ticks.
 
 | Gate | Result |
 |---|---|
-| Megaplex's tube, autopilot race | Volume 22 (the ring with the hole) resets 1 rider, against T5B's 21 (below). 18 lifts, 18 ZBoost moves, 0 resets in the tube. The human's teleport (race tick 1,078 -> 1,079) keeps x, y, the speed (2,327 cm/s) and MS_Air; the camera follows (play/review/t5c/tube_top_after_teleport.png) |
+| Megaplex's tube, autopilot race | Volume 22 (the ring with the hole) resets 1 rider, against T5B's 21 (below). 18 lifts, 18 ZBoost moves, 0 resets in the tube. The human's teleport (race tick 1,078 -> 1,079) keeps x, y, the speed (2,327 cm/s) and MS_Air; the camera follows (review/t5c/tube_top_after_teleport.png) |
 | The last lap | at the 4th pass of the marker (counter 1 -> 0) LapBoost lets the rider through, and it finishes: the human at race tick 17,751 (T5B 17,606, with its centring hold). Passive run: all 6 riders let through, all 6 finish |
-| Lap texts | "3 LAPS TO GO", "2 LAPS TO GO", "FINAL LAP" at the marker (race ticks 998, 6,167, 11,890 for the human), nothing at the 4th pass; the pop-out in play/review/t5c/ (contact sheets of each, Windows -O2 D3D11 frames) |
+| Lap texts | "3 LAPS TO GO", "2 LAPS TO GO", "FINAL LAP" at the marker (race ticks 998, 6,167, 11,890 for the human), nothing at the 4th pass; the pop-out in review/t5c/ (contact sheets of each, Windows -O2 D3D11 frames) |
 | Autopilot race, all 11 worlds | the human finishes on all 11 (tick logs and finish ticks as before the rebase) |
 | Passive race (the AI gate) | all 6 finish on 10 worlds, **Aloha included** (T5B: computer 3's 114-reset loop; now 7 resets, P1). Untracked: 3 of 6, tick log identical to T5B's (its stalls: §12.6) |
 | Windows -O2 = Linux | Megaplex (17,755 lines), Aloha (9,686): tick logs identical |
@@ -1081,7 +1081,7 @@ reaches 256 ticks.
   1,813) runs its collide script: the trigger's 3 s Debounce, the face's TexFlip and signal 301, its 0.5 s Debounce,
   then the 4 pillars' AnimObject with `Signal` 100 delays 0.2 / 0.4 / 0.6 / 0.8 s. The 4th pillar waits 48 ticks,
   plays 0 -> 10 s (sink in 0.68 s, hold, rise) and holds its last frame. The 113 chute rings' focus script scrolls v
-  by 0.1 a tick. Frames: play/review/r2a2b/m1_*.png (the pillars up, sunk, the rider over a sunk pillar; the rings).
+  by 0.1 a tick. Frames: review/r2a2b/m1_*.png (the pillars up, sunk, the rider over a sunk pillar; the rings).
 - Elysium: `Mdl_Trigger_iristrigger`'s hit opens `Mdl_Elys_Door_5000` (1.33 s, held open): elysium_door_*.png.
 - Over a passive race 965 script runs, 172 of them collide chains (AI riders hit buttons too).
 
@@ -1165,14 +1165,14 @@ What each world leaves out (IR instances; the PBD-level counts equal RECON_MODES
 | Garibaldi regression | the grind warp, the free ride (fence at 328) and the rock: output identical to R2A2B's |
 | Retail | classic_check identical at -O2 and -O0 (3,000 race ticks); `tools/elf_check.sh`: checksum OK, the hybrid byte-identical; `wscript.py check`: retail's 44 files round trip |
 | Checks | trap_check 0 / 0; cc_check 0 fatal; override_check 0 findings; odr_check 0 outside the baseline; the determinism audit OK on both |
-| Frames | `play/review/r3/`: Garibaldi `_R` against a race world with the Showoff objects (`--modes freestyle` under the `_R` name, scratch) at 0:31 (a bit-31 ramp, a multiplier), 0:44 and 2:35 (a bit-31 ramp with a snowflake); Megaplex 2:56 (the multipliers gone in `_R`, the frames otherwise equal); Snowdream `_S`'s gem line at 0:07 |
+| Frames | `review/r3/`: Garibaldi `_R` against a race world with the Showoff objects (`--modes freestyle` under the `_R` name, scratch) at 0:31 (a bit-31 ramp, a multiplier), 0:44 and 2:35 (a bit-31 ramp with a snowflake); Megaplex 2:56 (the multipliers gone in `_R`, the frames otherwise equal); Snowdream `_S`'s gem line at 0:07 |
 
 ### 16.4 Open
 
 - Merqury's pit (above) and Snowdream's passive human: course spots an input-less or autopilot rider can circle in;
   not R3's (the geometry is unchanged), worth a look in a geometry round.
 - No PCSX2 frame of a bit-31 ramp in Race against Showoff (RECON_MODES.md (private notes) §10); the port's frames are in
-  `play/review/r3/`.
+  `review/r3/`.
 - Picking a gem up and its multiplier (RECON_MODES.md (private notes) §3.4) is the pick-up round's (T5); the gems spin (§15).
 
 ## 17. R2B: Tricky's hit effects (round R2B, 2026-12-05)
@@ -1226,7 +1226,7 @@ world's own SSX 3 scripts, bound to the pane by the compiler.
 
 | Gate | Result |
 |---|---|
-| Megaplex glass | `_R` autopilot, seed 1, `SSX3_TRACK_HIT_LOG=1`: the human lands on pane 19 (3.40 km/h, 5 -> 1.60: cracked); AI 4 lands on pane 6 at 30 m/s (98.74 km/h: broken), AI 2 breaks pane 19 (2.72 km/h, 1.60 -> -1.12), AI 4 panes 7 and 8 (101.3, 105.8 km/h). AI 5 later drops through pane 6's plane (its hole). Frames: play/review/r2b/ (pane 19 before and after the human's landing, 1:41) |
+| Megaplex glass | `_R` autopilot, seed 1, `SSX3_TRACK_HIT_LOG=1`: the human lands on pane 19 (3.40 km/h, 5 -> 1.60: cracked); AI 4 lands on pane 6 at 30 m/s (98.74 km/h: broken), AI 2 breaks pane 19 (2.72 km/h, 1.60 -> -1.12), AI 4 panes 7 and 8 (101.3, 105.8 km/h). AI 5 later drops through pane 6's plane (its hole). Frames: review/r2b/ (pane 19 before and after the human's landing, 1:41) |
 | Pipedream's Counter | open (TRICKY.md §20.6): no hit reaches the floor-flush targets; the Counter stays at 24 (scratch diagnostic) |
 | Autopilot race `_R`, all 11 worlds | the human finishes on 10 with seed 1: Alaska P1 19,693, Aloha P5 10,579 (R3 10,169: its pylons, fans and covers now break), Elysium P1 19,998, Garibaldi P1 14,622, Megaplex P3 19,369 (R3 P4 19,396: the glass), Mesa P5 14,196, Pipedream P5 5,233, Snowdream P1 9,615, Trick P3 987, Untracked P1 15,514. Merqury seed 1: the known pit (62.9k, 249.0k, -193.6k), the 5 AI finish; seeds 2 and 3: P1 18,625 and P6 23,516 (as R3) |
 | Passive race (the AI gate) | all 6 finish on 9 worlds: Alaska 29,103, Aloha 13,739 (the 5 AI by 10,144; R3 10,730), Elysium 34,776, Garibaldi 17,384, Megaplex 22,883 (2 panes broken), Merqury 68,936, Mesa 18,885, Pipedream 5,745, Trick 1,046; Untracked 3 of 6 (known); Snowdream: the 5 AI by 12,073 (= R3), the input-less human circles (known) |

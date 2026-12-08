@@ -20,7 +20,7 @@ design and for a prototype against a stand-in backend. This note covers:
 Tags: [V] verified (code read, or seen in a frame of this round), [I] inferred, [A] from memory of public docs, to
 verify before use. Fork 738e30a8, workspace a2c3cf5 (the user's hub direction is online/PLAYTEST.md (private notes) §10).
 
-**Frames:** `play/review/hub1/` (gitignored: the user's folder), 1920 x 1080. They come from hidden Windows runs of a
+**Frames:** `review/hub1/` (gitignored: the user's folder), 1920 x 1080. They come from hidden Windows runs of a
 scratch build at 738e30a8. Its mock code (§10) stays in scratch: nothing goes into the fork.
 
 ## 1. Where online sits in SSX 3's front end
@@ -183,7 +183,7 @@ so a player meets the error in the menus, not at a race.
 Every page is a `cPCStateTabbedMenu` on the game's "11my_rules" screen, as Graphics Options and Track Packs are. It
 has the title banner, L1 / R1 tabs, a row list with a value column, the help line, the button legend, and Track
 Packs' info panel (picture, heading, lines). The rider scene (§4) is the other layout: lobbies, the party and Match
-Found. Rider pick always uses the retail Select Character screen (fe03 in play/review/fe/).
+Found. Rider pick always uses the retail Select Character screen (fe03 in review/fe/).
 
 Backend calls are written `GET /v1/...` (REST) and `event.name {fields}` (pushed over the WebSocket). §5 lists the
 surface.
@@ -677,7 +677,7 @@ All runs: hidden Windows, lockstep, audio null, on the fa69a8fc build unless mar
   odr_check, 0 outside the baselines; determinism audit OK (linux, win32).
 - **Windows boot:** online=0 boots to a main menu with the Online row greyed; online=1 reaches the hub.
 
-Frames are in play/review/h1/ (20 PNGs, 01-20: from the main menu through every page and back). Most come from
+Frames are in review/h1/ (20 PNGs, 01-20: from the main menu through every page and back). Most come from
 the 39cfcdc2 runs, which have the same UI; the popup wrap, the keyboard and Setup Character come from fa69a8fc.
 
 ### 12.6 UX3: what changed in the hub's behaviour (round UX3, 2026-12-06; UX1.md section 10)
@@ -951,7 +951,7 @@ Rejoin race.
 | Kill / relaunch / Rejoin / finish (rj) | rbravo exits at tick 1500 with no goodbye; the relaunched game (the same account) gets Rejoin, rejoins slot 1 at server tick 3171, catches up at tick 3768 in 10 s, finishes driving; 522 hashes, 0 bad, both |
 | Quitting during a load (ql) | the ctl's exit 1 s into the race's loading screen: exit 0, no crash report |
 | The popups (one hidden client each; the dialog's log line) | Can't reach SSX 3 Online (no service); Update needed (`--builds zzz`); Game data differs (`--data 00000000`); Can't join: That lobby is full (`--lobby-max 2`); Removed (the host's `kick`); Could not reach the race server: no reply from the race server in 10 s (`--bad-race-addr`, on Match Found) |
-| The loading cards (frames, play/review/h3/; d3d11 window dumps) | each view fills every card: the host READY with jill's and kim's bars loading (`h3_load_host_view`); jill at 3 % with the host at 100 % (`h3_load_jill_view`), then READY (`h3_load_jill_ready`); kim behind at 1 % (`h3_load_kim_slow_view`) and, after the start, at 2 % with both others READY (`h3_load_kim_late_view`); kim 12 s behind with a 30 s deadline: `3% Loading... - AUTO in 0:23` (`h3_load_auto_countdown`) |
+| The loading cards (frames, review/h3/; d3d11 window dumps) | each view fills every card: the host READY with jill's and kim's bars loading (`h3_load_host_view`); jill at 3 % with the host at 100 % (`h3_load_jill_view`), then READY (`h3_load_jill_ready`); kim behind at 1 % (`h3_load_kim_slow_view`) and, after the start, at 2 % with both others READY (`h3_load_kim_late_view`); kim 12 s behind with a 30 s deadline: `3% Loading... - AUTO in 0:23` (`h3_load_auto_countdown`) |
 | net_selftest (Linux, Windows) | PASSED (the new codec checks and fuzz seeds included) |
 | classic -O0 / -O2 (Linux) | identical, 3000 ticks, both |
 | elf_check | the retail checksum; the hybrid build byte-identical |
@@ -1140,7 +1140,7 @@ identity provider: the stub's own page stands in for Discord and email.
   - `h5frm` typed, Enter -> the hub with the welcome toast; Profile (Account: Discord; Sign out);
   - the stub's `revoke` -> the sign-in screen with the red toast and the reason.
 
-  The frames are in play/review/h5/. A long refusal first overlapped the suggestions; it now takes a row of its own.
+  The frames are in review/h5/. A long refusal first overlapped the suggestions; it now takes a row of its own.
 - **Classic:** -O0 (Linux) and -O2 (win32) identical, 3,000 race ticks.
 - **elf_check** (the fork patch on a scratch copy): the plain build's checksum OK, the hybrid build byte-identical.
 - **The static checks:**
@@ -1207,7 +1207,7 @@ identity provider: the stub's own page stands in for Discord and email.
       partner, race 1 (Snow Jam; 495 hashes, 0 bad), the results' vote, Race Again, race 2 (Metro-City; 542 hashes,
       0 bad), and back. Both clients exited 0.
     - pc/ui was drawn on every screen: 18,710 presents over 9 screens.
-    - Frames in play/review/h5b/: the sign-in screen before the fix (the bare backdrop) and after it, the rider name,
+    - Frames in review/h5b/: the sign-in screen before the fix (the bare backdrop) and after it, the rider name,
       the hub, Match found, race 1, and Race Again's Match found.
   - hub_check.sh on the build without the fix, the profile `pc`, `--no-race`: FAIL, as it should be ("pc/ui built
     but never drawn": 1,423 frames of the sign-in screen, 0 presents).
@@ -1363,7 +1363,7 @@ never reach, so the fixes keep the scene inside them; src is unchanged.
 ### 17.6 Gates (round H4B)
 Windows -O2, hidden, d3d11, fork b711a8c9 + H4B (the code delivered; the patch is rebased on b54c3137) unless noted.
 - **Six riders (g6: the host and five partners, `ssx3_hub.bat 6`'s set-up):** every client shows six riders, each
-  in its own look (play/review/h4b/h4b_lobby_6riders.png). The host's and p3's look changes reload only that rider
+  in its own look (review/h4b/h4b_lobby_6riders.png). The host's and p3's look changes reload only that rider
   (3-4 frames; the others stay). p5 sends a broken look (`rawoutfit:28`) and the others refuse its items (logged).
   0 crashes; before the second fix p4 and p5 crashed in every run.
 - **A lobby race and back (g2 lobby, 2 clients):** looks changed in the lobby on both (p1's `outfit:99` reaches the
@@ -1458,7 +1458,7 @@ side.
 
 ### 18.4 Gates (round H6)
 Windows -O2, hidden, fork 82f41495 + H6 (the patch applies to d6649f6d unchanged: T5F6a, T5F6b and N3L touch
-neither pc/hub nor settings.c), against hub_stub.py, unless noted. Frames: play/review/h6/.
+neither pc/hub nor settings.c), against hub_stub.py, unless noted. Frames: review/h6/.
 - **A leave in a quick match and Rejoin (rj1):** the ctl's desync (`SSX3_NET_DESYNC=3000`, `SSX3_NET_SNAPS=0`, as
   N5's gates) leaves race 1 at tick 3006 -> `back from race 1: the hub (no results yet); the account asked again`
   -> `Rejoin Race shown (race 1 is still on)` -> the test's `rejoin`. The server: `rejoins slot 0 (server tick 3589)`
@@ -1591,13 +1591,13 @@ runs marked "H6" are on it; "final": the last code, with the lobby's scene drawn
   to m2 and to m0 (you): 8 camera moves, each to the row's rider, 0 crashes on all six clients, every client shows
   six riders.
   - 16:9 with the move slowed to 4 s (`SSX3_HUB_SCENE_EASE_MS=4000`, frames every 90): each move mid-way and settled
-    (play/review/h4c/h4c_lobby_focus_16x9_slow_v1.png); the move from Partner4 (right) to Partner5 (left) passed
+    (review/h4c/h4c_lobby_focus_16x9_slow_v1.png); the move from Partner4 (right) to Partner5 (left) passed
     close in front of you and filled the screen with your rider mid-way: the camera now backs off on moves across
     (§19.2).
   - 21:9 (2520 x 1080), the real 500 ms move, frames every 240: each focus settled (h4c_lobby_focus_21x9.png).
   - H6 (final), the user's settings profile (their settings.ini without its texture pack line: 1920 x 1080, `aspect =
     auto`, `aspect_scaling = stretch`, the performance overlay), frames every 150: 8 moves, 0 crashes, six riders on
-    every client; each focus settled (play/review/h4c/h4c_lobby_focus_user_profile.png). Its first run (H6, every 1500)
+    every client; each focus settled (review/h4c/h4c_lobby_focus_user_profile.png). Its first run (H6, every 1500)
     caught Partner1's tag on the "Lobby" plate with Partner2 in focus: fixed (§19.3), gone in the second.
   - H6, 16:9 with the 4 s move again (frames every 90): the 8 moves mid-way and settled
     (h4c_lobby_focus_16x9_slow.png; before the plate fix, so one frame shows the tag on the plate).

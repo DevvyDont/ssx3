@@ -10,7 +10,7 @@ Track Packs' Freestyle starts SSX 3's slopestyle, `kGAMEMODE_SLOPESTYLE` / `kGAM
 event 1), on the single-event game path (1) on an imported track's `_S` world. Before T5F the row was listed but
 disabled ("Not available yet on imported tracks"). Round T5F makes it a runnable, solo event with Tricky's Showoff
 rules where they differ from SSX 3's, on the game's own screens. Fork 7cf0a8a8 + the T5F patch; importer 15,
-compiler 15, IR 1.10, behaviour member version 6. Frames for the user: play/review/t5f/.
+compiler 15, IR 1.10, behaviour member version 6. Frames for the user: review/t5f/.
 
 ## 1. Recon: Tricky's Showoff [verified: SLUS_203.26 sha256 checked by the importer, its data]
 
@@ -155,7 +155,7 @@ as before the first run; T5F's scripted presses chose No, so they never left the
 
 A Restart re-runs `freestyle_rules`: the clock starts at the course's again (Garibaldi 120 s, the others 90 s) and
 each gate adds its bonus once per pass of the new run (Garibaldi +75 / +75 / +45 s at race ticks 4,026 / 8,411 /
-12,480, then the finish, 2,277 points). Frames: play/review/t5f2/.
+12,480, then the finish, 2,277 points). Frames: review/t5f2/.
 
 **Open (found here): a second Freestyle after Quit stops at My Rules.** Back in Track Packs, a Freestyle on Snowdream
 (after Garibaldi's Quit) or on Megaplex (after Snowdream's) reaches My Rules, and its Continue (Cross, twice, 300 and
@@ -331,7 +331,7 @@ accept sets exactly these. Its rules:
 
 Fork f4bcd813 + the T5F4 patch (applies on fe2b73bf); importer 18, compiler 18, IR 1.13 (IR.md §24), behaviour member
 version 7 (COMPILER.md §21). The §7.4 design, built. Linux lockstep -O2 (`SSX3_CLOCK` fixed), the autopilot, the five
-worlds imported and compiled by the patch's tools. Frames: play/review/t5f4/.
+worlds imported and compiled by the patch's tools. Frames: review/t5f4/.
 
 ### 8.1 Untracked: SSX 3's Happiness Jam (the user's decision 2)
 
@@ -410,7 +410,7 @@ rival pre-event screen (§8.1).
 | trap / odr / override / cc | trap 0 (-O2, -O0); odr: -O2 5 within the baseline of 9, -O0 4 within 4; override_check 26 overrides, 82 hooks, 0 findings (on fe2b73bf + the patch); cc_check (win32) 0 fatal |
 | pun_check / determinism audit | pun_check: the same 430 sites as HEAD, none in the patch's files; determinism audit 0 findings (Linux, win32) |
 
-Frames (play/review/t5f4/): 1 the solo pre-event (Garibaldi, the best 55,000); 2-5 the results at 55,000 / 54,999 /
+Frames (review/t5f4/): 1 the solo pre-event (Garibaldi, the best 55,000); 2-5 the results at 55,000 / 54,999 /
 25,000 / 24,999 (gold, silver, bronze, none); 6-8 the jam's My Rules, pre-event and HUD; 9 the jam won; 10 the jam
 lost. Frames 2-5 and 9 come from the scratch build with the points switch (never delivered); 6-8 from a build of item
 1 alone.
@@ -577,7 +577,7 @@ flicker (12.6) and rides a handplant (12.7).
   `(spinning box)`.
 - **A / B:** ten warps 2 m beside Pipedream's floor snowflake 50 (-8,936, 98,903), outside its rest box (68 cm half
   width along x): the old build (rest box) took it at none of the ten; the new build took it at the first (`took pickup
-  50 (x3) ... (spinning box)`; play/review/t5f6/snowflake_grab_*.png).
+  50 (x3) ... (spinning box)`; review/t5f6/snowflake_grab_*.png).
 - Reach the spots: `SSX3_CONSOLE_SCRIPT=4800:warp X Y Z` after the Track Packs route to Pipedream Slopestyle (the race
   starts at pad frame ~4786) with `SSX3_TRACK_AUTOPILOT=0`; a warp lands on the ground under the point (the game's
   transport), so the air snowflakes (2.5 to 4 m over the ground) need a jump.
@@ -587,7 +587,7 @@ flicker (12.6) and rides a handplant (12.7).
   in cRider::objectIntersect. An A/B with the pane's box record removed let the rider through: the record itself was
   solid. Cause: the compiled trigger had one surface while SSX 3 reads a box's surface by model node (COMPILER.md 31).
 - With one surface per node the rider passes, SSX 3's flag-2 hit runs the pane's collide script and the pane breaks
-  (its shards fly: play/review/t5f6/pane_break_*.png; `warp -2400 89900 -21200`). Rail 435 runs through the left
+  (its shards fly: review/t5f6/pane_break_*.png; `warp -2400 89900 -21200`). Rail 435 runs through the left
   cut-out: a warp onto its line (x -2,626) meets the rail first.
 - The 24 glass targets use the same record form: they no longer hold the rider up (before, a rider could stand on
   one at z -20,003); Tricky's records are not solid either (TRICKY.md 32.3).
@@ -654,7 +654,7 @@ flicker (12.6) and rides a handplant (12.7).
 | A cut-out pane (Windows, `warp -2400 89900 -21200`) | the intact pane draws clean; after the hit its shards fly (the MeshAnim node draws the twin) |
 | The handplant run on Windows | motion state 5 from race tick 112; the tick log equals Linux's over 1,055 lines |
 
-Frames in play/review/t5f6/: `glass_before_*` / `glass_after_*` (frames 4878 and 4880, the same warp), `poles_4860`
+Frames in review/t5f6/: `glass_before_*` / `glass_after_*` (frames 4878 and 4880, the same warp), `poles_4860`
 (the stands holding the targets), `handplant_4964` / `_4980` (on the cane; "Handplant" scored), `pane_intact_4840` /
 `pane_shards_4856`.
 

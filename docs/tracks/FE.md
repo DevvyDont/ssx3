@@ -130,7 +130,7 @@ The 1v1 race keeps SSX 3's own text, "Rival Challenge" (`kT_TITLERivalChallenge`
 ## 5. Checks (round FE2, win32 -O2, hidden, lockstep, 2026-12-05)
 
 Builds at fork 622339d4 + FE2 (win32 and Linux, -O2). Mounts: the 11 converted Tricky courses plus their JSON /
-SSH (Tricky's text and pictures from the user's disc). Frames for the user: play/review/fe2/ (gitignored).
+SSH (Tricky's text and pictures from the user's disc). Frames for the user: review/fe2/ (gitignored).
 
 | Check | Result |
 |---|---|

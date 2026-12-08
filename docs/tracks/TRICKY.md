@@ -916,7 +916,7 @@ from a compressed image); the table gives 52, 115, 195.
     courses (Elysium 865 and Mesablanca 919 tree trunks, Snowdream 718 branches, Untracked 618 leaves, Alaska 549
     crowds and rail supports, the trick-multiplier gems everywhere, Garibaldi 326 with the billboards' art, ...).
   - Garibaldi's race, before and after: the tick logs identical (15,344 lines), the art drawn (PEEL, Kikomota, the
-    event screens, the finish jumbotron): play/review/r2a2a/gari_billboards_before_after*.png.
+    event screens, the finish jumbotron): review/r2a2a/gari_billboards_before_after*.png.
 - The tall yellow block is U5's trick-multiplier snowflake (static, not animated): not looked at here.
 ## 16. T5C: Megaplex's lap tube (round T5C, 2026-12-05)
 
@@ -1018,7 +1018,7 @@ user's disc (SLUS_203.26, read only) and is described here as rules, not code.*
 ### 17.5 The proof (scratch; Linux lockstep, autopilot race, 6 riders)
 
 - R2A1's Megaplex with its 49 scripts (`wscript.py inject`) on this importer's IR: the pillar nodes' time runs to 9.1 s
-  by race tick 1,800 (anim_time 10 s); the pillars sink: play/review/r2a2a/megaple_pillars_plain_vs_anim.png (plain
+  by race tick 1,800 (anim_time 10 s); the pillars sink: review/r2a2a/megaple_pillars_plain_vs_anim.png (plain
   and scripted frames 1,680-2,076).
 - `SSX3_SYNCTEST=8` on it to race tick 2,400: 2,392 rollbacks, 0 failures. `classic_check.sh` on the build:
   identical (3,000 race ticks). The delivery changes no binary (tools only).
@@ -1387,7 +1387,7 @@ Snowdream wait up to 0.6 s and Merqury 2.71 s before some. SSX 3's scripts have 
   stands' expire script (Tricky's slot 4) plays **sound 82 at the stands** (47, 97601, -20576 in the port). Measured (the targets are
   Showoff objects: since T5F only the freestyle world has them, so the runs free-ride a scratch compile of Pipedream's
   freestyle objects): warped onto the 23 floor targets, the rider counts them (23 hits, the Counter at 1; frames in
-  play/review/r2c2/); a scratch build with a 25 m
+  review/r2c2/); a scratch build with a 25 m
   reach (to pass 0x1b700) counts 24 and plays 82 [scratch diagnostic, not shipped]. A target hit before the stands
   have focus (a warp straight onto one) is lost, as the Counter does not exist yet; a rider coming from the course
   passes the stands first.
@@ -1449,8 +1449,8 @@ Snowdream wait up to 0.6 s and Merqury 2.71 s before some. SSX 3's scripts have 
 | classic_check | identical at -O0 and -O2 (3,000 race ticks) |
 | wscript.py check | 44 files byte-identical, 0 failures |
 | override / trap / odr / cc / determinism audit | 0 findings / 0 / -O0 clean, -O2 two new draft-test entries baselined (tools/port/odr_baseline_o2.txt) / 0 fatal / OK both |
-| Voice logs (play/review/r2c2/README_r2c2.txt) | Megaplex (to race tick 6000): 8 world + 31 hit sounds, cracks 65 and breaks 64, voices keyed at 0x200000 and up; Mesa (to 8000): 30 world + 7 hit, 40 skipped by the history; no failed voice |
-| Frames (play/review/r2c2/) | Pipedream's targets (23 hits), Megaplex's cracks |
+| Voice logs (review/r2c2/README_r2c2.txt) | Megaplex (to race tick 6000): 8 world + 31 hit sounds, cracks 65 and breaks 64, voices keyed at 0x200000 and up; Mesa (to 8000): 30 world + 7 hit, 40 skipped by the history; no failed voice |
+| Frames (review/r2c2/) | Pipedream's targets (23 hits), Megaplex's cracks |
 
 ### 22.8 The ambient emitters (round R2D, 2026-12-06) [verified: 0x22a6d8, 0x116774, 0x22b370, 0x22bc40, 0x22d260, 0x22d370, 0x22bf60, 0x22c5a0, 0x22c648, 0x22dc38, 0x22dc88; I: as marked]
 
@@ -1523,7 +1523,7 @@ as in the port (hits.cpp's 40 cm reach stays marked [I]). Left as it is.
 | Windows -O2 = Linux | Garibaldi 14,762 ticks |
 | Classic | identical at -O0 and -O2 (3,000 race ticks) |
 | Others | wscript check 0 failures (44 files); elf_check PASS; override 0, trap 0, odr baseline (O0 4/4, O2 5/9), cc 0 fatal, determinism audit OK both |
-| Frames, voice logs | play/review/r2d/ (Garibaldi's stands, Linux and Windows; the sound and key-on lines) |
+| Frames, voice logs | review/r2d/ (Garibaldi's stands, Linux and Windows; the sound and key-on lines) |
 
 Seen, not R2D's: a second race after the results (the stop window) crashes in cSpinControl_isGrabPlaying (Megaplex
 race tick 1798, Pipedream 2290), the same on R2C2's build.
@@ -1659,7 +1659,7 @@ from the track. This section reads which riders Tricky's force nodes act on and 
 | Windows -O2 = Linux | Megaplex Race 21,142 ticks |
 | Classic | identical at -O0 and -O2 (3,000 race ticks) |
 | Others | trap 0, odr baseline (O0 4/4, O2 5/9), override 0 findings, cc 0 fatal, determinism audit OK (Linux -O0 / -O2, win32) |
-| Frames | play/review/r2e/ (the corner drop, Linux; its warp log) |
+| Frames | review/r2e/ (the corner drop, Linux; its warp log) |
 
 - **-O0 memory note.** The catches started as a bit per rider and force (128 forces): the Linux -O0 binary's .bss grew
   by 40 KB and its heap then reached the fixed game arena (0x1000000: "cannot map the game arena"), so the classic gate
@@ -1810,7 +1810,7 @@ Particles took this round, so these two node types stay in the unsupported list.
   - check whether 0x1d8490 rotates Force by the instance matrix. The data's gravity is (0, -1183, 0), along -y
     in a z-up world [I].
 
-  The frames (play/review/r2f/) and the frame time with the show running wait on this.
+  The frames (review/r2f/) and the frame time with the show running wait on this.
 - An observation outside this round [I]: a scratch warp that dropped rider 0 straight through a Pipedream gem's
   centre (air state) did not take the gem. The autopilot's Freestyle runs take none on Pipedream.
 
@@ -1822,7 +1822,7 @@ Particles took this round, so these two node types stay in the unsupported list.
 
 - **The draw was right.** Moving every live emitter 15 m in front of the camera at the hook (a scratch diagnostic)
   draws them at once: additive sparks, darken smoke. At their own places they draw too: Snowdream's script-started
-  fountains, Pipedream's show along the stands, a gem's burst. Frames: play/review/r2g/ (`pipe_gem_burst.png`,
+  fountains, Pipedream's show along the stands, a gem's burst. Frames: review/r2g/ (`pipe_gem_burst.png`,
   `pipe_show_0.png` / `_1.png`, `snow_fountain.png`).
 - **Why R2F saw nothing.** Its burst diagnostic fired gem 1's rows 60 ticks after putting the rider near the gem. By
   then the rider had passed the gem, which lay behind the camera (w < 0). No gem was ever taken in a real run
@@ -1939,7 +1939,7 @@ Fork 47fe02c8 (B1) plus the R2G patch; scratch builds.
   - pun_check: race.cpp and particles.cpp count the same as at 47fe02c8;
   - the determinism audit: OK on both targets;
   - layout_check: 6,700 KB of room on Linux and 6,580 KB on Windows, below the arena.
-- **Frames**, checked by eye: play/review/r2g/.
+- **Frames**, checked by eye: review/r2g/.
 
 ## 26. Flags wave, the jumbotron plays, the boosts' particles, the solo results title (round R2H, 2026-12-06)
 
@@ -2042,7 +2042,7 @@ Fork d087aa34 (B2) plus the R2H patch; scratch builds.
 - **Races.** Autopilot races on all 11 worlds reach their end (Linux -O2), with no crash.
 - **Presentation only.** Each of the 11 races' tick logs equals R2G's (fork 8c2bbe8d, compiler 22's worlds) over
   their shared length (3,109 to 22,322 lines); so do Mesa's 2,455 race ticks with frames dumped, and Aloha's 9,399.
-- **On screen** (play/review/r2h/): a Mesa banner drawn as the grid (5,424 pixels differ from R2G's frame, all in the
+- **On screen** (review/r2h/): a Mesa banner drawn as the grid (5,424 pixels differ from R2G's frame, all in the
   banner; its colour is lit by Tricky's normal); Aloha's finish screen playing the video (R2G's frame shows the
   model's own texture there); a Megaplex speed boost's arrows around rider 0 (a scratch warp into the boost: `rider
   0 hit boost 0xde00`, its rows fired once); Pipedream's solo results "Pipedream - SHOWOFF".
@@ -2891,7 +2891,7 @@ No code change.
 L: Linux, the software back end; W: Windows, D3D11 (frames after the race's end differ in number, not in content).
 "Edges": a texture's soft border (alpha 21-92 on the 0x80 scale) now writes depth and is drawn in depth order; the
 change is a few pixels wide. The two back ends agree frame by frame, except where D3D11's wider view holds the sun
-(35.3). Contact sheets: play/review/t5f7/t5f7_sheet_d3d11.jpg and t5f7_sheet_software.jpg (before | after, one region
+(35.3). Contact sheets: review/t5f7/t5f7_sheet_d3d11.jpg and t5f7_sheet_software.jpg (before | after, one region
 per world), alaska_curtain_*.jpg, sun_flare_d3d11.jpg.
 
 ### 35.2 Alaska's ice curtain: holes, as Tricky's own state draws them [verified: frames, the ELF]
@@ -2958,7 +2958,7 @@ per world), alaska_curtain_*.jpg, sun_flare_d3d11.jpg.
 - **Tried and rejected** (scratch probes, Linux frames):
   - no depth writes at all (the Z mask on the same contexts): the curtain is smooth, but the spires lose their own
     depth and show their far faces over the near ones (race frame 18480; 476,000 changed pixels over the race against
-    the smooth look's, 98 of 168 frames): play/review/t5f13/alaska_nodepth_18480_software.jpg;
+    the smooth look's, 98 of 168 frames): review/t5f13/alaska_nodepth_18480_software.jpg;
   - AREF 0x7F (depth only from opaque texels): the same for the spires (their texels are under 0x7F), and the sun's
     flare shines through Megaplex's near-opaque pieces (frame 7200): rejected_aref7f_software.jpg;
   - Tricky's state with each mesh sorted by its box centre instead of its origin: the curtain's holes unchanged
@@ -2991,7 +2991,7 @@ per world), alaska_curtain_*.jpg, sun_flare_d3d11.jpg.
 
 L: Linux, the software back end (640 x 448); W: Windows, D3D11. The two back ends agree. The user's uncapped-fps
 profile (the render thread, MSAA 4x) on D3D11: Alaska's curtain the same both ways, its tick log the plain run's.
-Crops: play/review/t5f13/ (alaska_curtain_d3d11_vs_tricky.jpg: smooth, tricky and the user's Tricky frame;
+Crops: review/t5f13/ (alaska_curtain_d3d11_vs_tricky.jpg: smooth, tricky and the user's Tricky frame;
 alaska_curtain_software.jpg with HEAD; t5f13_sheet_software.jpg / t5f13_sheet_d3d11.jpg: each world's most changed
 region, smooth left).
 
@@ -3014,7 +3014,7 @@ have a bugged smoke. Presentation only: the races' tick logs are unchanged.*
   default. Garibaldi's scripts.json differs by that key only.
 - Mode 2 is on 7 courses (effects: Aloha 229, Elysium 112, Garibaldi 113, Merqury 735, Mesa 67, Pipedream 15,
   Snowdream 62), all with the same parameters. Mode 1 is on none; UVScrollTexFlip (19) is on none.
-- Checked: Garibaldi's start before / after (play/review/r2j/): the green board reads "TA | K..." before, the whole
+- Checked: Garibaldi's start before / after (review/r2j/): the green board reads "TA | K..." before, the whole
   ad after; the blue one swaps between its two ads and back.
 - [I] Thin lines of the other ad at the slats' edges: an on phase moves 29 / 240 of the texture (15.47 of a column's
   16 texels), in both games.
@@ -3035,7 +3035,7 @@ have a bugged smoke. Presentation only: the races' tick logs are unchanged.*
   clamps the alpha as Tricky's program does, for every Tricky emitter on every course (the rule is the program's, not
   the emitter's); it is kept with the draw for the uncapped frame rate's pictures (`sPtFxHead`). SSX 3's own emitters
   are drawn as before.
-- Checked: Snowdream's start before / after (play/review/r2j/): black blobs before, a faint grey smoke after, as in
+- Checked: Snowdream's start before / after (review/r2j/): black blobs before, a faint grey smoke after, as in
   the user's Tricky video (7-9 s), where the smoke is barely visible.
 
 ### 36.3 The flares' glow: Tricky's LensFX on lights [verified: the ELF, data; not ported]
@@ -3115,7 +3115,7 @@ Round T5F9 numbered this 36 / 36 / 1.28; round T5F10 rebased it onto R2K (§38) 
 
 - **Elysium:** r0 hits a pane at AI tick 17128. The Debounce runs 3 ticks; at 17131 the pane is dead and its twin's
   MeshAnim runs. More breaks follow at 17610, 17648 (r4), 17796 and later. Frames:
-  play/review/t5f9/elysium_glass_0208{12,18,24,36}.png (whole, shattering, a shard, gone; software back end).
+  review/t5f9/elysium_glass_0208{12,18,24,36}.png (whole, shattering, a shard, gone; software back end).
 - The race is unchanged up to race tick 17520, then differs (the riders pass broken glass): intended.
 - **Sync test** (K=8, WRONG=2) across the breaks to race tick 17880: 30 reports, 0 failures; its tick log is the
   plain run's.
@@ -3153,7 +3153,7 @@ Round T5F9 numbered this 36 / 36 / 1.28; round T5F10 rebased it onto R2K (§38) 
 - **The rebase:** the 11 worlds import, compile and validate (R2K's `.lfx` member present). Alaska and Pipedream
   compile byte-identical to fork 68d96278's tools; the trick world stays at IR 1.29 (a lens chunk, no reporter).
 - **Elysium** (T5F9's gates again, on the merged tools): the pane breaks; frames
-  play/review/t5f10/elysium_glass_0208{08,14,20,32}.png (whole, shattering, gone). The sync test (K=8, WRONG=2) to
+  review/t5f10/elysium_glass_0208{08,14,20,32}.png (whole, shattering, gone). The sync test (K=8, WRONG=2) to
   race tick 18120: 30 reports, 0 failures, its tick log the plain run's. The replay: the same over 291 ticks, past
   the break. **Windows = Linux** (hidden, D3D11): 303 tick lines to race tick 18120, all equal.
 - **A rider through a cover:** in Aloha's autopilot race, rider 3 follows AI path 67 through the cover at (5551,
@@ -3164,7 +3164,7 @@ Round T5F9 numbered this 36 / 36 / 1.28; round T5F10 rebased it onto R2K (§38) 
 - **Not seen by frame:** the camera follows rider 0, which never comes within 15 m of a cover. Warps onto path 67's
   ledge land on the ground 12-15 m below it (the teleport finds the terrain, not the ledge). From a warp onto path
   26 (-2444, -31732, 15295), the autopilot rides up the bank beside the cover and turns back 1 m before its plane,
-  as T5F8 saw at the large cover; play/review/t5f10/aloha_cover_approach_007437.png shows the disc there.
+  as T5F8 saw at the large cover; review/t5f10/aloha_cover_approach_007437.png shows the disc there.
 - **Nothing else moves:** Merqury's and Megaplex's autopilot races before and after the fix have the same tick
   logs (303 and 302 lines) and the same rider collide log; no rider touches the gargoyles or that bumper.
 
@@ -3275,7 +3275,7 @@ PLAYTEST_USER_1.md (private notes) N and Q).*
 - **All 11 worlds** import, compile and validate. 8 have the chunk and the member: Snowdream 122, Merqury 182, Mesa
   113, Megaplex 60, Aloha 42, Elysium 33, Untracked 9, TRICK 15. Garibaldi, Alaska and Pipedream are unchanged
   (schema 1.24).
-- **Snowdream** (the race of PLAYTEST_USER_1 N, frames 600-720; play/review/r2k/): each flare at the crest shows a
+- **Snowdream** (the race of PLAYTEST_USER_1 N, frames 600-720; review/r2k/): each flare at the crest shows a
   pink star and a soft glow, as on the Tricky side of the play-test video (9 s), on both back ends. Before the change
   there were none.
 - **Uncapped** (the user's settings: fps uncapped, interpolated pictures): 8 consecutive pictures (pad frames
@@ -3357,10 +3357,10 @@ balloons (not popped in the port; Tricky pops them). PLAYTEST_USER_1 R.*
 - **The 11 courses** import, compile and validate (rc 0; Merqury's S pool warning as before). Megaplex, the trick
   course and Untracked compile byte-identical to fork 9a3c997b's tools.
 - **A red gate:** Aloha, rider 0 (the camera's) through `Lcd_ScreenLogoRed_2000` at race tick 1590: the logo goes and
-  red pieces fly. play/review/t5f11/aloha_redgate_0020{64,76,82,94}.png (before, at the hit, the pieces, after).
+  red pieces fly. review/t5f11/aloha_redgate_0020{64,76,82,94}.png (before, at the hit, the pieces, after).
   Riders 2 and 4 break blue gates 2003 and 2002 in the same race (a scratch log of the rider's contacts).
 - **A blue gate:** Snowdream, rider 0 through `Lcd_ScreenLogo_3000` at race tick 5550:
-  play/review/t5f11/snow_bluegate_0060{30,45,60}.png. The rider jumps into the gate's frame there (a solid mesh)
+  review/t5f11/snow_bluegate_0060{30,45,60}.png. The rider jumps into the gate's frame there (a solid mesh)
   and wipes out, as before the fix (the same ticks): only the glass is new.
 - **A balloon:** Snowdream, rider 1 hits `BalloonAnimal_IanAnim_1000` at race tick ~2825 off the kicker: the hit
   sound, both bursts at the balloon, and the rider flies on (2148 -> 2234 -> 3333 cm/s, in the air) as in the user's
@@ -3440,14 +3440,14 @@ inside its geometry) and is knocked past it. PLAYTEST_USER_1 S.*
 - **The 11 worlds** import, compile (three modes) and validate with the patch, as with fork 895074ab's tools. Race
   files that change: COMPILER.md 37.
 - **Aloha's kicker, ridden** (seed 3: the autopilot's human takes the kicker's line; frames in software, cropped:
-  play/review/t5f12/aloha_kicker_{fix,head}_race26{10,20,30,40}.png, about those race ticks, beside the play-test
+  review/t5f12/aloha_kicker_{fix,head}_race26{10,20,30,40}.png, about those race ticks, beside the play-test
   video's frames user_video_{1.5,2.5,3.5}s.png). With the fix rider 0 rides up the striped ramp, z 30348 / 30326 /
   30345 at race ticks 2600 / 2610 / 2620 (2509 / 2446 / 2413 cm/s, on the ground), leaves the lip at 2630 (30365,
   2382 cm/s, airborne) and is 30369 at 2640. With 895074ab's world the same rider sinks into it (30238 / 30093 /
   29895 at 2610 / 2620 / 2630, 2521 to 2636 cm/s): the camera goes inside the ramp, as in the play-test video.
 - **Elysium's kicker, ridden** (`Mdl_DynKicker_Event1`, seed 1, rider 0): z 4473 at race tick 490, 4621 at 500 (on
   the ramp, 2277 cm/s), airborne at 510 (4774) to 4991 at 530; before, 4446 at 500 under it.
-  Frames: play/review/t5f12/elysium_kicker_fix_race{480,490,500,510}.png (the striped ramp, ridden and left).
+  Frames: review/t5f12/elysium_kicker_fix_race{480,490,500,510}.png (the striped ramp, ridden and left).
 - **The other races** (seed 1, to race tick 6000, the tick logs against 895074ab's worlds): Alaska, Mesa, Merqury,
   Snowdream and Untracked identical. Aloha from race tick 2190: rider 5 rides up the kicker (30316 against 30281 at
   2190; 30335 on the ground against 30171 in the air at 2200). Elysium from 490: rider 0 over its kicker (above).
@@ -3506,7 +3506,7 @@ out of view, until the landing. Without a jump the follow was fine.
   shape suits a jump's arc. A jump into the tube keeps the rider airborne and rising for about 3 s, so the eye rose
   past it. Scripted run (Cross released at the tube's lip, AI tick 1362): the eye went from 4.1 m below the rider at
   the snap to 2.7 m above it at AI tick 1640, with full-air deltas +280 (eye) and +210 (look-at). Frames:
-  play/review/t5f14/jump_exit_before_top_after_bottom.png (top: before). The trick score and the trick's smoke
+  review/t5f14/jump_exit_before_top_after_bottom.png (top: before). The trick score and the trick's smoke
   also cover the top centre, where the rider is while the lift carries it.
 - Only Megaplex has a snap box (the ZBoost `Mdl_Endboost_Z`); the other imported tracks have no tube.
 
@@ -3524,7 +3524,7 @@ out of view, until the landing. Without a jump the follow was fine.
 
 ### 41.4 Checked (round T5F14; Linux -O2 lockstep, Megaplex race, unless named)
 - **Frames** (software back end, every 3rd tick from the snap; Tricky's videos at 60 fps every 3rd frame above):
-  play/review/t5f14/jump_tricky_top_port_bottom.png (Cross released at the lip) and
+  review/t5f14/jump_tricky_top_port_bottom.png (Cross released at the lip) and
   nojump_tricky_top_port_bottom.png (the autopilot's line). Both now fly up the tube for about 16 ticks, rings
   passing, out of the top opening, with the rider centred and growing, as in Tricky. The catch-up ends after 48 ticks.
   The jump's exit: the eye stays 3.4 m to 0.6 m below the rider to the top (before: 2.7 m above it, the rider out of
@@ -3654,7 +3654,7 @@ Pipedream and the trick course have no reset objects.
   user's OFF LIMITS frame shows the same spot): rider 0 put on rail 135 at AI tick 600 (a scratch diagnostic; no
   input) grinds the four rails end to end, AI ticks 610-1390 (280 m, 14,910 points), and lands: no reset. With HEAD's
   world the same warp resets at once (volume 16, the stand's seating; motion state 1). Frames:
-  play/review/t5f15/elysium_stand_rail_your_videos_top_port_bottom.png (the play-test videos on top: the port's OFF
+  review/t5f15/elysium_stand_rail_your_videos_top_port_bottom.png (the play-test videos on top: the port's OFF
   LIMITS, Tricky's grind; below: HEAD's world, then the fix), elysium_stand_rail_after_001010 .. 001610.png and
   elysium_stand_rail_before_000970.png.
 - **The far stands** (rails 292 -> 284, 270 m): grinds AI ticks 605-1300, with no input and with the autopilot; HEAD's

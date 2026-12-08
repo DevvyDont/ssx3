@@ -1389,7 +1389,7 @@ rejoins. Not small enough for this round; for N4:
   run one 0.79 s host stall (the WAV and frame dumps; "longest gap between event pumps") went past the server's
   500 ms: the bot took the slot, RECONNECTING... showed for 302 ms, 61 ticks were re-run: a hitch, not the pause.
 - **Music and sounds** (lat 0, `SSX3_AUDIO=wav`): no silent 5 s window over the run, the 30 s pause included.
-- **Frames** (play/review/n3e/): the menu before the fade (opaque PDA backdrop), the menu over the live race (lat
+- **Frames** (review/n3e/): the menu before the fade (opaque PDA backdrop), the menu over the live race (lat
   80, the rider riding under it), the race with the network row, and the desync's RECONNECTING... on the held,
   dimmed picture (net CATCH-UP).
 - **A cut and forced desyncs** (GX: the client's conditioner lat 25, jit 5, loss 1, `cut=3000,cutat=2400`;
@@ -1606,7 +1606,7 @@ Offline the line has no network boxes, as before.
 
 - **The skip and the barrier** (`--intro-presses --bot-delay 6`, native fps): the user skipped at pre-race tick 2
   (the rest ran unseen in 481 ms) and waited 11.4 s at the barrier with the start shown; the bot did not skip.
-  Pre-race 419 on all three; 402 and 402 hashes, 0 bad; no DESYNC. Frames in play/review/n3g/ (01-03 the load and
+  Pre-race 419 on all three; 402 and 402 hashes, 0 bad; no DESYNC. Frames in review/n3g/ (01-03 the load and
   the fade out, 04-07 the fade in and the text, 08 waiting, 09-10 the countdown after the release).
 - **The pause** (`SSX3_NET_PAUSE=1500:9000 SSX3_PAUSE_HOLD=40:150`: Down held 150 frames at menu frame 40, Up held
   150 frames 30 later): offline (a solo descriptor race, PS2 pause), uncapped and native: 12 Down, 12 Up at menu frames
@@ -1741,7 +1741,7 @@ PLAYTEST.md (private notes) §20 (the user's test after N3I). All presentation, 
   nothing): `compare_runs.py --corrected --realtime` user vs server, identical over all 15,116 (R2, overlays on) and
   14,592 (R3, off) common ticks. R2's and R3's servers differ from race tick 1291 on (r0: the human's rider, whose
   inputs meet the 2% loss at other ticks in another run): the conditioner's, not the overlays'.
-- **Frames** (play/review/n3j/): the wait with Botty's tag (1), the race near, far, in a jump and at the start (2-5;
+- **Frames** (review/n3j/): the wait with Botty's tag (1), the race near, far, in a jump and at the start (2-5;
   5: a tag past the 4:3 area's edge is cut at it, the 2D scissor of the centred layout, as in N3H), the spectate line
   on the keyboard ("U / O": the keys bound to L1 / R1) and on an Xbox pad ("LB / RB") (6-8), the results with both
   names (9); a debug build's cut-scene tag off its rider (the reason none are drawn there); the stroke before
@@ -1797,7 +1797,7 @@ the Linux gates on b54c3137 + N3K):
   --corrected --realtime`, identical over all 14,592 common ticks), and R2's server equals R3's (tags on and off):
   identical over all 14,592 ticks, as is R4's (the profile). A first R4 whose settings path lost a backslash ran on
   the defaults: the same result.
-- **Frames** (play/review/n3k/): the scene's start (1: the local figure's tag as it turns into the picture), middle
+- **Frames** (review/n3k/): the scene's start (1: the local figure's tag as it turns into the picture), middle
   (2: close, just above the figure's hair; 3: Partner's close and Alex's far behind the glass), end (4: fading with
   the scene's fade out), Partner's tag cut at the 4:3 area's edge (5), a tag over a figure behind a post (6: as the
   race's tags show through the hill), and the user's profile (7, 8).
@@ -1859,7 +1859,7 @@ conditioner lat 100 / jit 10 / loss 2; frames 330-900 every 15th, 950-1200 every
 | R0 | 16:9, ca1af99f (before) | 486 hashes each, 0 bad; ends together at 14591; standings agree |
 | R0b | as R0 | 512 hashes each, 0 bad; ends together at 15392 (as R1); standings agree |
 
-- **Frames** (play/review/n3l/). The scene's start at 16:9: Alex's tag past the 4:3 area's right edge, whole (1;
+- **Frames** (review/n3l/). The scene's start at 16:9: Alex's tag past the 4:3 area's right edge, whole (1;
   before, cut there: 2; the crops side by side: 0a); the wait at the start line: Partner's tag across the area's left
   edge (3; before, NER: 4; 0b); 21:9: Alex's tag past the area's edge and Partner's cut at the window's (5); the race
   (6); the profile (7, 7b); Stretched: the tag at its own size over its rider (8); the software back end (9). The
@@ -2350,7 +2350,7 @@ input from the replay's start, as the user's hands-off pad, so only the recorded
 |---|---|---|
 | B6 | Linux, the build before the fix with this round's points log only, 6 humans | slots 2-5 as §22.2's table (slot 5: 84,215,045 points, meter 1.00); 524 hashes each, 0 bad (in sync, as the user's); the replay: riders 2-5 apart from race tick 60 (445 units), riders 0 and 1 from 180 and 1,080 (the others' paths) |
 | L6 | Linux, the fix, 6 humans | every rider 0 / 0.00 / 0 at the countdown and the race's end in all 7 logs; 524 hashes each, 0 bad; standings agree (7 logs); the replay equals the server's race for every rider on all six clients (116 lines, race ticks 60-6,960: max 0.000 units); medals P1 gold, P6 silver, P4 bronze (places 1-3); "the local human's row marked: P6, row 2"; exits 0 |
-| H6 | Windows, tools/online/hub_check.sh `--humans 6` (new: you creates a lobby, Partner1-5 join it by its code, `start:6`), the fix, frames every 120 | PASS: sign-in, hub, the lobby's six riders, race 1, back from it; countdown 0 / 0.00 / 0 for every rider, the same in 7 logs; the race's end the same in every log; 545 hashes each, 0 bad, desyncs 0; "the local human's row marked: P1, row 6", medals P5 gold, P4 silver, P6 bronze; the race tables 6cc49802 on all 8; all exits 0. Frames: play/review/n7/ (the local row in white, the medals by rows 1-3) |
+| H6 | Windows, tools/online/hub_check.sh `--humans 6` (new: you creates a lobby, Partner1-5 join it by its code, `start:6`), the fix, frames every 120 | PASS: sign-in, hub, the lobby's six riders, race 1, back from it; countdown 0 / 0.00 / 0 for every rider, the same in 7 logs; the race's end the same in every log; 545 hashes each, 0 bad, desyncs 0; "the local human's row marked: P1, row 6", medals P5 gold, P4 silver, P6 bronze; the race tables 6cc49802 on all 8; all exits 0. Frames: review/n7/ (the local row in white, the medals by rows 1-3) |
 | Sync | the classic route (debug FE, Snow Jam, S0c pad script, lockstep), `SSX3_SYNCTEST=8`, a wrong input every 2nd rollback | 50,062 rollbacks through the finish (race tick 14,826), 0 failures |
 | Classic | tools/port/classic_check.sh at -O2 and -O0 (Linux) | identical: 3,000 race ticks each, 0 logged by one run only |
 | ELF | tools/elf_check.sh (scratch copy of the fork) | plain build checksum OK (77114dfd...); hybrid (14,735 matched functions from C) byte-identical |
@@ -2462,7 +2462,7 @@ looks-on lockstep race again).
 Other gates: classic_check identical at -O2 and -O0 (3,000 race ticks; -O2 again on 29889d72 + N8);
 trap_check 0 (Linux -O0 / -O2, win32); odr_check 0 outside the baselines; override_check 26 overrides, 96 hooks,
 0 findings; cc_check 0 fatal; pun_check 91 283 55 0 1; the determinism audit OK (Linux, win32); layout_check 0
-FAIL; elf_check: retail checksum, hybrid byte-identical. Review frames: play/review/n8/.
+FAIL; elf_check: retail checksum, hybrid byte-identical. Review frames: review/n8/.
 
 ### 23.5 Open
 - **Looks are off by default: rider 1 crashes the load with a large outfit.** (Round N9: the cause found and
@@ -2552,7 +2552,7 @@ Other gates: classic_check identical at -O0 and -O2 (3,000 race ticks); trap_che
 odr_check 0 outside the baselines; override_check 26 overrides, 102 hooks, 0 findings; cc_check 0 fatal; pun_check
 91 283 55 0 1; the determinism audit OK (Linux, win32); layout_check 0 FAIL; elf_check: retail checksum, hybrid
 byte-identical. Self-test (tools/port/net_selftest.sh, Linux): PASSED. Review crop:
-`n9_lobby_vs_start_line_you.png` (in the round's scratch review/, for play/review/n9/).
+`n9_lobby_vs_start_line_you.png` (in the round's scratch review/, for review/n9/).
 
 ### 24.4 Open
 - **A look past the budget is cut, not refused whole:** the lobby and the race keep the look's items in their order
