@@ -1577,7 +1577,11 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         const char* pack = m.track.pack < 0 ? "SSX 3" : PcPacksName(m.track.pack);
         snprintf(line, sizeof line, "%s  -  %s", PcPacksModeName(m.track.mode), pack);
         PcUiText(ar.x - 20.0f, y + 48.0f, 22.0f, PcUiAlpha(0xFFF2E6CFu, in), line, kPcUiAlignRight);
-        snprintf(line, sizeof line, "%s server  -  %d ms", m.server[0] ? m.server : "Online", m.pingMs);
+        // round LS: the region as the hub's status names it ("Alpha"); the race server's ping is measured only once
+        // the race connects (the loading screen shows it), the match's ping_ms is a placeholder
+        const PcHubStatus& hs = PcHubGetStatus();
+        const char* region = hs.known && hs.region[0] ? hs.region : m.server[0] ? m.server : "Online";
+        snprintf(line, sizeof line, "%s server", region);
         PcUiText(ar.x - 20.0f, y + 80.0f, 22.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold);
         y += art + 24.0f;
         // the line-up
@@ -1611,9 +1615,12 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         if (mReady) {
             PcUiCircle(cx, cy, 40.0f, 0, PcUiAlpha(kPcUiLime, in), 6.0f);
             const PcHubRace& r = PcHubGetRace();
-            snprintf(line, sizeof line, "Race ready  -  slot %d", r.slot + 1);
+            // round LS: every event's (not "Race ready" in a Jam), and the server's region, not its address
+            snprintf(line, sizeof line, "Ready  -  slot %d", r.slot + 1);
             PcUiText(cx - 60.0f, cy - 34.0f, 30.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold);
-            PcUiText(cx - 60.0f, cy + 4.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), r.server, kPcUiAlignRight);
+            const PcHubStatus& st = PcHubGetStatus();
+            snprintf(line, sizeof line, "%s server", st.known && st.region[0] ? st.region : "Online");
+            PcUiText(cx - 60.0f, cy + 4.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
         } else {
             // round H7 (HUB.md 22.8): "Loading in N" as one line in one font, right-aligned to the panel's edge,
             // and a thin bar under it that drains with the time left (the ring shrank into the number)
@@ -1648,7 +1655,7 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         }
         int actions[1] = {kPcUiBack};
         const char* labels[1] = {mReady ? (m.fromLobby ? "Lobby" : "Hub") : "Leave"};
-        PcUiPromptBar(mReady ? "Race ready: the race takes it from here."
+        PcUiPromptBar(mReady ? "Ready: the race server takes it from here."
                              : "No accept step: the race loads by itself. AUTO rides for anyone not in after 20 s.",
                       actions, labels, 1);
     }

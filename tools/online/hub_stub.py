@@ -1877,7 +1877,10 @@ class Race:
     def match_json(self):
         riders = [member_json(a, i + 1, c) for i, (a, c) in enumerate(zip(self.humans, self.chars))]
         riders += [ai_json() for _ in range(self.ai)]
-        return {"id": self.id, "from_lobby": self.lobby is not None, "track": self.track, "server": "Local (stub)",
+        # round LS: the race server's region as /v1/status names it (the alpha's --region); the ping is the client's
+        # to measure (its loading screen shows the race connection's)
+        region = ARGS.region if ARGS is not None and ARGS.alpha else "Local (stub)"
+        return {"id": self.id, "from_lobby": self.lobby is not None, "track": self.track, "server": region,
                 "ping_ms": 1, "starts_in_ms": 5000, "riders": riders}
 
     def descriptor(self):

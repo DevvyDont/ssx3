@@ -57,11 +57,31 @@ enum { kGoAll = 0, kGoDeadline = 1, kGoCap = 2, kGoStall = 3 };
  */
 const unsigned int kStillMs = 15000;
 
-/** Tips for the panel's foot (one a race). */
-const char* const kTips[] = {
+/** Tips for the panel's foot (one a race), per event (round LS: a trick event's tips are not a race's). */
+const char* const kRaceTips[] = {
     "Online, every rider's stats are maxed: the line you pick is what counts.",
     "Lose the connection mid-race and AUTO rides for you until you are back.",
     "Boost is earned by tricks: a clean landing fills more of the bar.",
+};
+const char* const kTrickTips[] = {
+    "Online, every rider's stats are maxed: your tricks and your line are what count.",
+    "A trick scores only when you land it: a wipeout loses the points still in the air.",
+    "Lose the connection mid-run and AUTO rides for you: your score holds until you are back.",
+};
+const char* const kJamTips[] = {
+    "Jam: everyone rides the course at once, as ghosts. The best score wins.",
+    "A trick scores only when you land it: a wipeout loses the points still in the air.",
+    "Lose the connection mid-run and AUTO rides for you: your score holds until you are back.",
+};
+const char* const kShowoffTips[] = {
+    "Showoff: one on one, side by side. The higher score wins.",
+    "A trick scores only when you land it: a wipeout loses the points still in the air.",
+    "Lose the connection mid-run and AUTO rides for you: your score holds until you are back.",
+};
+const char* const kFreeRideTips[] = {
+    "Free Ride: no clock to beat and no score. Ride the mountain together.",
+    "Lose the connection and AUTO rides for you until you are back.",
+    "Online, every rider's stats are maxed: go where you like.",
 };
 
 struct LoadOverlay {
@@ -74,6 +94,7 @@ struct LoadOverlay {
     int deadlineMs;
     unsigned int readyMs[kPcRaceSlots];     ///< when the card turned ready (its shine), 0: not yet
     bool logged;
+    bool heatInMode;            ///< round LS: the plate had no room for the heat: the panel's mode line gives it
     bool fed;                   ///< the race server's load states have come (round H3)
     bool localAuto;             ///< round OL3: the server's word on this client: AUTO (not loaded at the go)
     int movePct[kPcRaceSlots];  ///< round OL4: each slot's percent as last heard, and when it last changed
@@ -82,6 +103,44 @@ struct LoadOverlay {
     float step;                 ///< round OL4: the game's load bar's step logged last (LoadTimer.target)
     bool doneSaid;              ///< round OL4: the load's time is logged
 } gLoad;
+
+/**
+ * Round LS: the descriptor's event as the hub names it (pc/hub/hubrules.cpp PcHubEventName: the game mode 0 Race .. 3
+ * Super Pipe; a free ride's descriptor is Free Ride).
+ */
+int Event(const PcRaceDesc& d)
+{
+    if (d.fr.on)
+        return kPcHubEventFreeRide;
+    return d.gameMode >= kPcHubEventRace && d.gameMode <= kPcHubEventSuperPipe ? d.gameMode : kPcHubEventRace;
+}
+
+/**
+ * Round LS: the event's label as the lobby gives it ("Race", "Slopestyle Jam", "Big Air Showoff", "Free Ride"; the
+ * descriptor's format values are the hub's: Showoff 1, Jam 2), and with @p heat a match's heat ("Race  -  Heat 1 of
+ * 3": the loading screen is a match's first heat; later heats have the between-heats card).
+ */
+void EventLabel(const PcRaceDesc& d, bool heat, char* buf, int size)
+{
+    int e = Event(d);
+    const char* f = PcHubEventTrick(e) ? PcHubFormatName(d.format) : "";
+    int n = snprintf(buf, size, "%s%s%s", PcHubEventName(e), *f ? " " : "", f);
+    if (heat && d.match.heats > 1 && n > 0 && n < size)
+        snprintf(buf + n, size - n, "  -  Heat 1 of %d", d.match.heats);
+}
+
+/** Round LS: the panel's tips for the event. @return their count, @p out the list */
+int Tips(const PcRaceDesc& d, const char* const** out)
+{
+    int e = Event(d);
+    if (e == kPcHubEventFreeRide)
+        *out = kFreeRideTips;
+    else if (!PcHubEventTrick(e))
+        *out = kRaceTips;
+    else
+        *out = d.format == kPcHubFormatJam ? kJamTips : d.format == kPcHubFormatShowoff ? kShowoffTips : kTrickTips;
+    return 3;
+}
 
 bool On()
 {
@@ -255,7 +314,13 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     PcUiText(tx + 10.0f, ty + 4.0f, 17.0f, PcUiAlpha(kPcUiInk, in), pack, kPcUiBold);
     ty += 40.0f;
     ty += PcUiTextWrap(tx, ty, tw, narrow ? 34.0f : 40.0f, PcUiAlpha(kPcUiWhite, in), track, 0) + 4.0f;
-    PcUiText(tx, ty, narrow ? 20.0f : 23.0f, PcUiAlpha(0xFFF2E6CFu, in), "Race  -  stats maxed", 0);
+    char mode[64];
+    EventLabel(d, gLoad.heatInMode, mode, sizeof mode);    // round LS: the event's, not always "Race"
+    if (d.statsMax) {
+        size_t ml = strlen(mode);
+        snprintf(mode + ml, sizeof mode - ml, "  -  stats maxed");
+    }
+    PcUiTextWrap(tx, ty, tw, narrow ? 20.0f : 23.0f, PcUiAlpha(0xFFF2E6CFu, in), mode, 0);
     // the facts: riders, the server
     float fy = y + art + 16.0f, fw = (p.w - 2.0f * pad - 8.0f) * 0.5f;
     char v[64];
@@ -267,16 +332,23 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     snprintf(v, sizeof v, aiCount > 0 ? "%d  -  %d AI" : "%d", d.riders, aiCount);
     PcUiText(f1.x + 14.0f, fy + 28.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), v, kPcUiBold);
     PcUiText(f2.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), "SERVER", kPcUiBold);
-    if (hub && m.server[0])
-        snprintf(v, sizeof v, "%s  -  %d ms", m.server, m.pingMs);
+    // round LS: the race server's region (the hub's status names it: "Alpha"; the match's own name before that) and
+    // this client's measured round trip to it (the race connection's), not the match's placeholder ping
+    const PcHubStatus& hs = PcHubGetStatus();
+    const char* region = hub && hs.known && hs.region[0] ? hs.region : hub && m.server[0] ? m.server : "Dedicated";
+    int ping = gLoad.ping[gLoad.local];
+    if (ping >= 0)
+        snprintf(v, sizeof v, "%s  -  %d ms", region, ping);
     else
-        snprintf(v, sizeof v, "Dedicated");
+        snprintf(v, sizeof v, "%s", region);
     PcUiText(f2.x + 14.0f, fy + 28.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), v, kPcUiBold);
     // the foot, from the bottom up: the tip, "N of 6 ready", the segments, the local load
-    int tip = (gLoad.race > 0 ? gLoad.race - 1 : 0) % (int)(sizeof kTips / sizeof kTips[0]);
-    float th = PcUiTextHeight(p.w - 2.0f * pad, 20.0f, kTips[tip]);
+    const char* const* tips;
+    int tipCount = Tips(d, &tips);
+    const char* tipText = tips[(gLoad.race > 0 ? gLoad.race - 1 : 0) % tipCount];
+    float th = PcUiTextHeight(p.w - 2.0f * pad, 20.0f, tipText);
     float by = p.y + p.h - pad - th;
-    PcUiTextWrap(x, by, p.w - 2.0f * pad, 20.0f, PcUiAlpha(0xFFF6EACFu, in), kTips[tip], 0);
+    PcUiTextWrap(x, by, p.w - 2.0f * pad, 20.0f, PcUiAlpha(0xFFF6EACFu, in), tipText, 0);
     PcUiRect rule = {x, by - 12.0f, p.w - 2.0f * pad, 1.0f};
     PcUiBox(rule, PcUiAlpha(0x40F5D678u, in), PcUiAlpha(0x40F5D678u, in), false, 0.0f, 0, 0.0f);
     by -= 12.0f + 14.0f + 21.0f;
@@ -394,10 +466,21 @@ void Draw(float opacity)
     PcUiBox(all, 0xFF5A2E0Cu, 0xFF1E1404u, true, 0.0f, 0, 0.0f);    // the night sky behind the line-up
     PcUiRect glow = {-0.1f * w, 700.0f, 1.2f * w, 600.0f};
     PcUiShadow(glow, 0x30F5D678u, 300.0f, 220.0f);
-    PcHubUiPlate("Online  -  Race", t / 0.2f > 1.0f ? 1.0f : t / 0.2f);
     PcUiRect safe = PcUiSafe();
     bool narrow = w < 1600.0f;
     float colW = narrow ? 760.0f : 940.0f, panelW = narrow ? 512.0f : 760.0f;
+    // round LS: the plate names the event as the lobby does, and a match's heat; what would run under the panel
+    // goes, the heat first (to the panel's mode line), then "Online"
+    char plate[96], event[64];
+    int k = 0;
+    for (; k < 3; k++) {
+        EventLabel(gLoad.desc, k == 0, event, sizeof event);
+        snprintf(plate, sizeof plate, k < 2 ? "Online  -  %s" : "%s", event);
+        if (safe.x + PcUiTextWidth(54.0f, plate) + 74.0f <= safe.x + safe.w - panelW)
+            break;
+    }
+    gLoad.heatInMode = k > 0;
+    PcHubUiPlate(plate, t / 0.2f > 1.0f ? 1.0f : t / 0.2f);
     int n = gLoad.desc.riders < 1 ? 1 : gLoad.desc.riders > kPcRaceSlots ? kPcRaceSlots : gLoad.desc.riders;
     float ch = (780.0f - 10.0f * (n - 1)) / n;
     ch = ch > 160.0f ? 160.0f : (float)(int)ch;
