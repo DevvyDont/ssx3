@@ -5,4 +5,4 @@
 # Alpha 1 (a1-579dd0a6-713e6c8d, released before this file) counts as 0.1.0. Alpha N is 0.N.0; a hotfix of a release
 # bumps PATCH. Bump this line in its own commit before release.sh, which refuses a version released from another
 # commit (tools/pc/RELEASES).
-0.2.0-alpha
+0.2.1-alpha
