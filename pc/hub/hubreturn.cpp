@@ -5,7 +5,7 @@
 // through two load screens: cPreFELoadScreen (black, the load indicator) and cFELoadScreen (the front end's load:
 // "data/ui/fl", the Multi Play statistics screen with two portraits on game path 2). Online both show this screen
 // instead, built like the loading screen (pc/hub/hubload.cpp):
-//   - the plate "Online  -  <event>  -  Results" ("Match results" after heats);
+//   - the plate "Results  -  <event>" ("Match results  -  <event>" after heats);
 //   - the riders down the left in finishing order, a landscape card each: the place (orange for you), the rider's
 //     portrait, the name and a badge (YOU, AI, AUTO), the rider, and the result (a race's time, a trick event's
 //     points, a match's total, DNF);
@@ -305,18 +305,14 @@ void Draw()
     PcUiRect safe = PcUiSafe();
     bool narrow = w < 1600.0f;
     float colW = narrow ? 760.0f : 940.0f, panelW = narrow ? 512.0f : 760.0f;
-    // the plate; what would run under the panel goes, "Online" first, then the event (the panel's mode line has it)
+    // the plate, "Results  -  <event>" ("Match results" after heats); with no room before the panel (24 short of
+    // it) the event goes: the panel's mode line has it
     char plate[96], event[64];
     PcHubLoadEventLabel(gRet.desc, false, event, sizeof event);
     const char* what = gRet.desc.match.heats > 1 ? "Match results" : "Results";
-    for (int k = 0; k < 3; k++) {
-        if (k == 0)
-            snprintf(plate, sizeof plate, "Online  -  %s  -  %s", event, what);
-        else
-            snprintf(plate, sizeof plate, k == 1 ? "%s  -  %s" : "%.0s%s", event, what);
-        if (safe.x + PcUiTextWidth(54.0f, plate) + 74.0f <= safe.x + safe.w - panelW)
-            break;
-    }
+    snprintf(plate, sizeof plate, "%s  -  %s", what, event);
+    if (safe.x + PcUiTextWidth(54.0f, plate) + 74.0f + 24.0f > safe.x + safe.w - panelW)
+        snprintf(plate, sizeof plate, "%s", what);
     PcHubUiPlate(plate, 1.0f);
     int n = gRet.count < 1 ? 1 : gRet.count > kPcRaceSlots ? kPcRaceSlots : gRet.count;
     float ch = (780.0f - 10.0f * (n - 1)) / n;

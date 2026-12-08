@@ -408,11 +408,25 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
             PcUiBox(o, 0, 0, false, 0.0f, PcUiAlpha(kPcUiOrange, in), 2.0f);
         }
     }
-    if (gLoad.syncing) {
-        // round LS: SYNCING: a light runs along the segments (the cards' sweep, once across the row a beat)
-        float t = (float)((now - gLoad.syncMs) % 1200u) / 1200.0f, rw = p.w - 2.0f * pad - 8.0f;
-        PcUiRect sw = {x + 4.0f + t * rw - 0.18f * rw, by - 2.0f, 0.18f * rw, 18.0f};
-        PcUiSlantBox(sw, PcUiAlpha(0x00FFFFFFu, in), PcUiAlpha(0xB0FFFFFFu, in), -0.25f);
+    int segs = d.riders < kPcRaceSlots ? d.riders : kPcRaceSlots;
+    if (gLoad.syncing && segs > 0) {
+        // round LS: SYNCING: a light runs along the segments once a beat, brightening to its leading edge: slices
+        // (PcUiSlantBox fills top to bottom) clipped to each segment's own rectangle and slant
+        const int kSlices = 24;
+        float x0 = x + 4.0f, span = segs * segW + (segs - 1) * 8.0f, sw = 0.18f * span;
+        float lead = x0 + (float)((now - gLoad.syncMs) % 1200u) / 1200.0f * (span + sw);
+        for (int k = 0; k < kSlices; k++) {
+            float s0 = lead - sw + sw * k / kSlices, s1 = s0 + sw / kSlices;
+            unsigned int c = PcUiAlpha(((0xB0u * (unsigned int)(k + 1) / kSlices) << 24) | 0xFFFFFFu, in);
+            for (int i = 0; i < segs; i++) {
+                float a = x0 + i * (segW + 8.0f), b = a + segW;
+                a = a > s0 ? a : s0, b = b < s1 ? b : s1;
+                if (b > a) {
+                    PcUiRect g = {a, by, b - a, 14.0f};
+                    PcUiSlantBox(g, c, c, -0.25f);
+                }
+            }
+        }
     }
     by -= 14.0f + 72.0f;
     char big[16], line[96];
@@ -526,8 +540,8 @@ void Draw(float opacity)
     for (; k < 3; k++) {
         EventLabel(gLoad.desc, k == 0, event, sizeof event);
         snprintf(plate, sizeof plate, k < 2 ? "Online  -  %s" : "%s", event);
-        if (safe.x + PcUiTextWidth(54.0f, plate) + 74.0f <= safe.x + safe.w - panelW)
-            break;
+        if (safe.x + PcUiTextWidth(54.0f, plate) + 74.0f + 24.0f <= safe.x + safe.w - panelW)
+            break;                          // (its end at least 24 short of the panel)
     }
     gLoad.heatInMode = k > 0;
     PcHubUiPlate(plate, t / 0.2f > 1.0f ? 1.0f : t / 0.2f);
