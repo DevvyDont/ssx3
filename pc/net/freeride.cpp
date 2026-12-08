@@ -30,8 +30,9 @@
 //    "start": an entry of the path system's start points, -1 the game's), in a row across its direction.
 //  - No collectibles or money (hooks freeroam_cash, freeroam_collectible; round FR: freeroam_collect_inst takes the
 //    career's collectibles out of the world, as every game path but the career's does). The HUD is the game's free-ride
-//    HUD without the collectibles, the money and the two-rider points comparison, plus the session's clock when the
-//    host set a timer (round OF2: hooks freeroam_hud, freeroam_hud_clock).
+//    HUD without the collectibles, the money, the two-rider points comparison and the place (round FR), with the
+//    points as single-player Free Ride shows them (round FR), plus the session's clock when the host set a timer
+//    (round OF2: hooks freeroam_hud, freeroam_hud_clock).
 //  - Finish zones (hook freeroam_finish in cRider::flagEventPathEvent): never the game's finish here; with "finish 1"
 //    a rider's first finish line is recorded, and once every rider has one the session ends. "finish 0" ignores them.
 //  - The session ends for everyone at one tick: the timer ("session" seconds), every rider finished, or the host's end
@@ -104,7 +105,10 @@ enum {
     kCmdUserSelectDJ = 3,
     kCmdUserSelect = 4,
     kPlaceMax = 32,             // SSX3_FREEROAM_PLACE entries
-    kHudClock = 0x4,            // cOVStateHUD1P's widget flags (docs/tracks/FREERIDE.md 1): the clock
+    kHudPlace = 0x1,            // cOVStateHUD1P's widget flags (docs/tracks/FREERIDE.md 1): the race's place (top
+                                // left; onUpdate sets it for two riders or more, and a free ride ranks nobody)
+    kHudPoints = 0x2,           // the points (top right; the points events' row, single-player Free Ride's HUD)
+    kHudClock = 0x4,            // the clock
     kHudCollectibles = 0x80,    // the collectibles' count
     kHudMoney = 0x100,          // the money
     kHudOpponent = 0x8000000    // the two-rider points comparison ("OPPONENT"): reads Players[1 - rider], so a
@@ -957,7 +961,9 @@ extern "C" int PcHook_freeroam_collect_inst(unsigned int inst)
 /**
  * Hook freeroam_hud (cOVStateHUD1P::onUpdate, its flags set, before the clock): a multi-rider free ride's HUD shows
  * neither collectibles nor money (D8) nor the two-rider points comparison (OF1's crash in slots 2-5: the row reads
- * Players[1 - rider]); with the host's timer, the session's clock.
+ * Players[1 - rider]) nor the race's place (round FR, fork issue #14: onUpdate shows it for two riders or more, and a
+ * free ride ranks nobody); it shows the rider's points top right, as single-player Free Ride's HUD does (fork issue
+ * #15; the career's free-ride row has no points); with the host's timer, the session's clock.
  * @param flags  the HUD's widget flags
  * @param timer  the clock's kind (0 none, 1 the event's, 2 a mission's): 1 with a timer
  */
@@ -965,7 +971,8 @@ extern "C" void PcHook_freeroam_hud(int* flags, int* timer)
 {
     if (!PcNetFreeRideOn() || !flags || !timer)
         return;
-    *flags &= ~(kHudCollectibles | kHudMoney | kHudOpponent);
+    *flags &= ~(kHudCollectibles | kHudMoney | kHudOpponent | kHudPlace);
+    *flags |= kHudPoints;
     if (sCfg.fr.session > 0)
         *timer = 1;                     // (onUpdate then sets kHudClock)
 }
