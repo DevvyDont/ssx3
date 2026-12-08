@@ -99,6 +99,8 @@
 # Round HL (section 36.2, fork issue #9): every run checks each race's riders (check_lineup): in every log, the riders
 # at the barrier ("race N riders at the barrier") are all different characters, and each race server's are its
 # descriptor's (the stub picks the AI riders' among the characters no human took).
+# Round HL (section 36.3, fork issue #18): a --lobby of two (no --next, --exit-case or --server-crash) also switches
+# race 1's results to the gaps to the leader and back (SSX3_HUB_TEST open:gaps / open:times, 6 s each).
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 EXE= OUT= PORT=47900 EVERY=0 PROFILES=() NORACE=0 SAVE= HUMANS=2 LOOKS=0 LSEED=0 CRASH= TRACK= SHOWOFF= ENVS=() YENVS=()
@@ -209,6 +211,9 @@ run_profile() {
     fi
     [ -n "$RULES" ] && hubtest="${hubtest/create,/create,rules:$RULES,}"    # round OL1b: the host's rules first
     [ $EXITCASE = 1 ] && hubtest="create"   # round HL: the lobby only (its member's game exits)
+    local toggle=0                      # round HL (fork issue #18): a lobby of two's results, both views
+    [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ] && [ $EXITCASE = 0 ] && [ -z "$NEXT" ] && [ -z "$CRASH" ] && toggle=1 \
+        && hubtest="$hubtest,raced:1,sleep:6,open:gaps,sleep:6,open:times"
     local again=""                      # round HL2: --next's match 2 (the host's steps after match 1)
     [ -n "$NEXT" ] && again=",raced:1,ready" \
         && hubtest="$hubtest,raced:1,sleep:4,open:lobby,sleep:2,rules:${NEXT//;/,sleep:2,rules:},ready,start:2"
@@ -355,6 +360,8 @@ EOB
         "ui: lobby: match found|1|240|the lobby: two riders, started"
         "race hand-off: race [0-9]* accepted|1|120|the lobby's race 1" "back from race|1|$RACEWAIT|race 1 over")
     [ $EXITCASE = 1 ] && steps=("${steps[@]:0:4}")     # round HL: the lobby only (exit_case: no race)
+    [ $toggle = 1 ] && steps+=("ui: lobby: results: the gaps to the leader|1|60|the results compared (open:gaps)"
+        "ui: lobby: results: each rider's score or time|1|30|the results' own scores or times again (open:times)")
     local nraces=1
     [ -n "$NEXT" ] && nraces=2 && steps+=("ui: lobby: view: the last match|1|60|match 1's results: the Last match view"
         "ui: lobby: view: the lobby|1|60|the lobby view again (open:lobby)"

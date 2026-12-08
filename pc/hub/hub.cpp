@@ -293,7 +293,8 @@ int Simple(int kind)
  * while this client races), open:rules / open:tracks (the lobby opens that sheet: frame dumps), quickmode:E.F (Quick
  * Match's event and format: PcHubEventKind, PcHubFormat). Round UX2: open:code (the hub's Play tab opens Join lobby's
  * keyboard: frame dumps). Round HL2: open:lobby / open:last (a private lobby after a match: its lobby view or the last
- * match's, as Select switches them).
+ * match's, as Select switches them). Round HL: open:gaps / open:times (the last match's results compared with the
+ * leader, or each rider's own score or time: the results' toggle).
  */
 struct TestDriver {
     char steps[384];

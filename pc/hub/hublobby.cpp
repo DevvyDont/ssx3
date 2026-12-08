@@ -16,9 +16,10 @@
 //     (each rider's name; an AI rider by the character the service picked, round HL), the countdown ("Loading in 3"),
 //     then Race ready (round H2 hands over to pc/net from there).
 //   - **After a race** (UX1.md 8.6): the game's own results screen comes first; the lobby then shows the last race's
-//     standings where the race card sits (place, name, rider, AUTO / AI, the winner's time and the gaps) and, after a
-//     quick match, the Race Again vote (Square or the button; a majority within 20 s starts Match found on a new
-//     track). PcHub's last-race model and vote are round H2's (PcHubGetLastRace, PcHubGetVote, PcHubRaceAgain).
+//     standings where the race card sits (place, name, rider, AUTO / AI, each rider's time or score; round HL: Show
+//     gaps, Circle or the button, compares them with the leader's, the riders behind in red) and, after a quick
+//     match, the Race Again vote (Square or the button; a majority within 20 s starts Match found on a new track).
+//     PcHub's last-race model and vote are round H2's (PcHubGetLastRace, PcHubGetVote, PcHubRaceAgain).
 #include <stdio.h>
 #include <string.h>
 #define HOST 1
@@ -321,6 +322,10 @@ enum { kDlgNone, kDlgLeave, kDlgKick, kDlgGone, kDlgFail, kDlgEnd };
  */
 enum { kViewLobby = 0, kViewLast = 1 };
 int gViewRace = -1;                 ///< round HL2: the race whose results last opened the Last match view
+/** Round HL (fork issue #18): the last match's results compare each rider with the leader (the gaps, the riders
+ *  behind in red) for this race id; any other race's open on each rider's own score or time. */
+int gCompareRace = -1;
+bool gCompareShown;                 ///< round HL: the results' toggle is on screen this frame (Option is its key)
 
 const float kRosterH = 16.0f + 46.0f + kPcHubSlots * (80.0f + 6.0f) + 10.0f;   ///< the roster panel's height
 const float kRulesW = 660.0f;           ///< the rules sheet's width (round OL1b)
@@ -610,6 +615,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         for (int i = 0; i < lr.count; i++)
             if (lr.riders[i].place == 1)
                 win = i;
+        const bool compare = gCompareRace == lr.raceId;    // round HL (fork issue #18)
         for (int p = 1; p <= kPcHubSlots; p++)
             for (int i = 0; i < lr.count; i++) {
                 const PcHubStanding& s = lr.riders[i];
@@ -636,23 +642,33 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     PcHubUiBadge(bx - 70.0f, y + 20.0f, "AUTO", 0xFFFF8CB1u, 0xFF330F1Au, in);
                 else if (s.id < 0)
                     PcHubUiBadge(bx - 50.0f, y + 20.0f, "AI", 0xFFF2E6CFu, 0xFF50350Bu, in);
+                // round HL (fork issue #18): each rider's score or time in white; compared, the gaps to the leader
+                // (today's view before the round), the riders behind the leader in red
                 char tm[24];
+                const bool behind = compare && win >= 0 && i != win;
                 if (ride)
                     tm[0] = 0;                  // round OF2: a Free Ride rider has no score or time
                 else if (s.score >= 0 && (PcHubEventTrick(event) || lr.format != kPcHubFormatNone))
-                    snprintf(tm, sizeof tm, "%s%d pts", !s.finished ? "DNF  " : "", s.score);   // round OL1b
+                    snprintf(tm, sizeof tm, behind ? "%s-%d pts" : "%s%d pts", !s.finished ? "DNF  " : "",
+                             behind ? lr.riders[win].score - s.score : s.score);   // round OL1b
                 else if (!s.finished || s.timeMs < 0)
                     snprintf(tm, sizeof tm, "DNF");
-                else if (i == win || win < 0)
+                else if (!behind || lr.riders[win].timeMs < 0)
                     snprintf(tm, sizeof tm, "%d:%02d.%02d", s.timeMs / 60000, s.timeMs / 1000 % 60,
                              s.timeMs / 10 % 100);
                 else {
                     int gap = s.timeMs - lr.riders[win].timeMs;
                     snprintf(tm, sizeof tm, "+%d.%02d", gap / 1000, gap / 10 % 100);
                 }
-                PcUiText(x + w, y + 7.0f, 23.0f, PcUiAlpha(kPcUiInk, in), tm, kPcUiAlignRight | kPcUiBold);
+                PcUiText(x + w, y + 7.0f, 23.0f, PcUiAlpha(behind ? kPcUiRed : kPcUiWhite, in), tm,
+                         kPcUiAlignRight | kPcUiBold);
                 y += 44.0f;
             }
+        float tx = x;                               // the toggle's place on the card's foot
+        if (!quickAfter())
+            tx += 300.0f + 12.0f;                   // (after Back to the lobby)
+        if (!ride && win >= 0)
+            compareButton(lr, tx, r.y + r.h - 22.0f - 54.0f, in);
         if (quickAfter())
             return;
         // round HL2: the next match as the lobby has it (the event and its format too), and the way back to the lobby
@@ -675,6 +691,49 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             setView(kViewLobby, "the button");
             sound(cUISoundInterface::kMenuSelect);
         }
+    }
+
+    /**
+     * Round HL (fork issue #18): the last match's toggle at (@p x, @p y): each rider's score or time (white), or the
+     * gaps to the leader (the riders behind in red). Its label says what it switches to.
+     */
+    void compareButton(const PcHubLastRace& lr, float x, float y, float in)
+    {
+        const bool compare = gCompareRace == lr.raceId;
+        const char* label = compareLabel(lr);
+        const float h = 54.0f, gh = 34.0f, ts = 26.0f;  // the code chip's buttons' look: the key's glyph, the label
+        float gw = PcUiGlyphWidth(gh, kPcUiOption), w = 16.0f + gw + 10.0f + PcUiTextWidth(ts, label) + 20.0f;
+        PcUiRect b = {x, y, w, h};
+        PcUiItemState st = PcUiItem("cmp", b, 0, compare ? "Each rider's own result."
+                                                         : "Each rider against the leader: the riders behind in red.");
+        PcUiPanel(b, in);
+        PcUiFocusBox(b, st.focus * in, st.shine, false);
+        PcUiGlyph(b.x + 16.0f, b.y + 0.5f * h, gh, kPcUiOption, in);
+        PcUiText(b.x + 16.0f + gw + 10.0f, b.y + 0.5f * h - 0.5f * ts - 1.0f, ts, PcUiAlpha(kPcUiWhite, in), label,
+                 kPcUiBold);
+        gCompareShown = true;
+        if (st.activated)
+            setCompare(lr, !compare, "the button");
+    }
+
+    /** Round HL: the results' toggle's label (the view it switches to) for @p lr. */
+    static const char* compareLabel(const PcHubLastRace& lr)
+    {
+        if (gCompareRace != lr.raceId)
+            return "Show gaps";
+        return PcHubEventTrick(PcHubTrackEvent(lr.track)) || lr.format != kPcHubFormatNone ? "Show scores"
+                                                                                          : "Show times";
+    }
+
+    /** Round HL (fork issue #18): the last match's results compared with the leader (@p on) or not, for @p why. */
+    void setCompare(const PcHubLastRace& lr, bool on, const char* why)
+    {
+        if (on == (gCompareRace == lr.raceId))
+            return;
+        gCompareRace = on ? lr.raceId : -1;
+        sound(cUISoundInterface::kMenuSelect);
+        HostLog("hub", "ui: lobby: results: %s (%s)", on ? "the gaps to the leader" : "each rider's score or time",
+                why);
     }
 
     /** The roster's rows and the button under it, at @p r (the panel). */
@@ -1320,6 +1379,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         bool quick = quickAfter();
         followLastRace();               // round HL2: a new match's results open the Last match view
         bool last = showLast();
+        gCompareShown = false;          // (lastRace sets it: the results' toggle drawn)
         PcUiRect safe = PcUiSafe();
         bool narrow = PcUiWidth() < 1600.0f;
         float rosterW = narrow ? 560.0f : 600.0f, cardW = narrow ? 640.0f : 720.0f;
@@ -1346,6 +1406,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             setView(kViewLobby, "SSX3_HUB_TEST");
         if (!mDialog && !mSheet && PcHubTestOpen("last"))
             setView(kViewLast, "SSX3_HUB_TEST");
+        if (!mDialog && !mSheet && PcHubTestOpen("gaps"))      // round HL (fork issue #18): the results' two views
+            setCompare(PcHubGetLastRace(), true, "SSX3_HUB_TEST");
+        if (!mDialog && !mSheet && PcHubTestOpen("times"))
+            setCompare(PcHubGetLastRace(), false, "SSX3_HUB_TEST");
         if (mSheet == kSheetRules)
             rulesSheet(safe);
         else if (mSheet)
@@ -1426,7 +1490,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     toggleReady();
             }
             if (PcUiTake(kPcUiOption)) {
-                if (host() && !quick)
+                if (gCompareShown)          // round HL (fork issue #18): the results' toggle (the lobby view's
+                    setCompare(PcHubGetLastRace(), gCompareRace != PcHubGetLastRace().raceId, "its key");  // sheet)
+                else if (host() && !quick)
                     openSheet();
                 else
                     sound(cUISoundInterface::kMenuError);
@@ -1452,10 +1518,14 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             actions[n] = kPcUiBack, labels[n++] = mSheet == kSheetModes ? "Tracks" : "Close";
         } else if (quick) {
             actions[n] = kPcUiAlt, labels[n++] = PcHubGetVote().mine ? "Take back" : "Race again";
+            if (gCompareShown)          // round HL: the results' toggle
+                actions[n] = kPcUiOption, labels[n++] = compareLabel(PcHubGetLastRace());
             actions[n] = kPcUiBack, labels[n++] = "Hub";
         } else {
             actions[n] = kPcUiAlt, labels[n++] = you && you->ready ? "Unready" : "Ready";
-            if (host())
+            if (gCompareShown)          // round HL: the results' toggle (the last match's view)
+                actions[n] = kPcUiOption, labels[n++] = compareLabel(PcHubGetLastRace());
+            else if (host())
                 actions[n] = kPcUiOption, labels[n++] = "Change track";
             if (twoViews())             // round HL2: the other view
                 actions[n] = kPcUiView, labels[n++] = mView == kViewLast ? "Lobby" : "Last match";
