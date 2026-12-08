@@ -49,8 +49,8 @@ is in this repository.
 
 The build runs on Linux or WSL2 (Ubuntu 24.04 here) and cross-compiles the Windows program.
 
-1. Set up the PS2 build first ([Setup](#setup)), up to `./configure.py`: the PC build reads its split and your
-   `disc/SLUS_207.72`.
+1. Set up and build the PS2 version first ([Setup](#setup), [Building](#building)): the PC build reads the split
+   that `./configure.py` makes (`asm/`) and your `disc/SLUS_207.72`.
 2. Install clang, lld and the 32-bit libraries: `sudo apt install clang lld gcc-multilib g++-multilib`.
 3. Fetch the pinned toolchain and libraries (llvm-mingw, SDL3, libmpeg2, Monocypher, FSR 1, the DLSS SDK), each
    checked against its sha256, into `deps/` (gitignored): `tools/pc/fetch_deps.sh`.
@@ -63,14 +63,29 @@ The build runs on Linux or WSL2 (Ubuntu 24.04 here) and cross-compiles the Windo
    `../ssx3-pc/ssx3_host.exe` runs with `SDL3.dll` beside it. `--clean` leaves every byte from your disc out of
    the program, which reads them from your disc image when it starts: the first start asks for your SSX 3 (USA)
    `.iso`. `python3 tools/pc/clean_check.py --build ../ssx3-pc` proves the result holds no disc bytes. Without
-   `--clean`, set `SSX3_ISO` to the image's path before starting it. The PC button pictures are optional:
-   `tools/pc/prompt_atlas.py` makes them from a free CC0 icon pack into `pc/assets/prompts` (gitignored), and the
-   build copies them beside the program.
-5. The online race server, a Linux program: `--target server` in place of `--target win32` builds
-   `ssx3_server`. The hub is `tools/online/hub_stub.py` (Python 3; `--self-test` checks it).
+   `--clean`, set `SSX3_ISO` to the image's path before starting it. `--opt 0` builds without optimisation (for
+   debugging), and `--jobs N` sets how many files compile at once (default 16; fewer on a small machine). The PC
+   button pictures are optional: `tools/pc/prompt_atlas.py` makes them from a free CC0 icon pack into
+   `pc/assets/prompts` (gitignored), and the build copies them beside the program.
+5. The online race server, a Linux program, into its own folder (one `--out` folder holds one target's build):
+
+   ```bash
+   python3 tools/pc/host_build.py --out ../ssx3-server --target server --opt 2 --clean
+   ```
+
+   That builds `../ssx3-server/ssx3_server`, which reads your disc image at `SSX3_ISO`. The hub is
+   `tools/online/hub_stub.py` (Python 3; `--self-test` checks it).
 
 `tools/pc/release.sh` makes a release (the Windows zip and the server's folder); `tools/online/vps/` sets up a
-server machine. The tools' settings and folders are in [tools/pc/env.sh](tools/pc/env.sh).
+server machine. [tools/pc/README.md](tools/pc/README.md) lists the tools and their settings.
+
+The tools take their settings from the environment, else from `tools/.local.env` (gitignored; `KEY=value` lines):
+`SSX3_ISO` (your disc image), `SSX3_DEPS` (the toolchain folder; default `deps/`), `SSX3_PLAY` and `SSX3_WS`.
+Two defaults suit the maintainers' layout, a workspace folder that holds this checkout: when the checkout's parent
+folder has `refs/toolchains`, that is the toolchain folder in place of `deps/`, and when it has
+`tools/.harness/iso_path`, that file's first line is the disc image when `SSX3_ISO` is unset. In a plain clone
+neither exists, and the build needs none of the workspace. Python with libclang (`tools/.venv-clang`) is optional:
+only the source checks use it (abi_check.py, pun_check.py, offset_check.py and the like), never the build.
 
 The track import used two projects as references, read only, with no code copied:
 [GlitcherOG/SSX-Library](https://github.com/GlitcherOG/SSX-Library) (GPL-3.0) for where to look in the SSX (2000)
@@ -80,35 +95,60 @@ and SSX Tricky file formats, and [npiriou/ssx3-decomp-more](https://github.com/n
 
 You will need:
 
-- a Linux system that can run 32 bit applications. WSL2 should work as well.
-- a copy of binutils for the `mips-linux-gnu` target
-- A NTSC-U disc image (obtained legally)
+- a Linux system that can run 32-bit programs (Ubuntu 24.04, natively or in WSL2, is what we test);
+- a copy of binutils for the `mips-linux-gnu` target;
+- an NTSC-U disc image (obtained legally).
 
 ### Debian/Ubuntu
 
-`# apt install -y binutils-mips-linux-gnu ninja-build wine`  
-
-Download required tools:  
-
-```bash  
-# ./scripts/setup.sh
-```
-
-Make a `disc` directory in the root of this repository, and copy the files from the NTSC-U game disc.
-
-Setup a venv for splat:
+The compilers are 32-bit programs: SN's run under Wine (`wine32`), Sony's ee-gcc 2.9 runs natively. `cpp`
+(build-essential) preprocesses the assembly, and 7-Zip reads the disc image.
 
 ```bash
-$ python -m venv venv  
-$ . venv/bin/activate  
-(venv) $ pip install -r requirements.txt  
+sudo dpkg --add-architecture i386
+sudo apt update
+sudo apt install -y binutils-mips-linux-gnu ninja-build wine wine32:i386 python3-venv build-essential p7zip-full
 ```
 
-`./configure.py` ultimately does the setup.
+Optional: create Wine's prefix (`~/.wine`) once without its Mono and Gecko installer prompts, which the build needs
+neither of: `WINEDLLOVERRIDES="mscoree,mshtml=" wineboot -u`.
+
+Download the compilers into `tools/cc/` (each checked against its sha1; [tools/cc/README.md](tools/cc/README.md)
+says where they come from):
+
+```bash
+./scripts/setup.sh
+```
+
+Copy the game's executable from your disc image into `disc/` (the build needs only `SLUS_207.72`) and check it:
+
+```bash
+mkdir -p disc
+7z e -odisc "/path/to/SSX 3 (USA).iso" SLUS_207.72
+sha1sum disc/SLUS_207.72    # 77114dfd1205eaccf1ccc18c5f9650097fa78bd8
+```
+
+Set up a venv for splat (`configure.py` runs it):
+
+```bash
+python3 -m venv venv
+. venv/bin/activate
+pip install -r requirements.txt
+```
 
 ## Building
 
-`ninja` should do the trick.
+In the venv:
+
+```bash
+./configure.py -c
+ninja
+```
+
+`configure.py` splits the executable into `asm/` (splat) and writes `build.ninja`; `-c` first removes the last
+split and build. `ninja` compiles and links `out/SLUS_207.72` and ends with `out/SLUS_207.72: OK` when it is
+byte-identical to your disc's. Always configure with `-c`: without it, a configure over an existing split writes
+an empty `config/undefined_syms_auto.txt`, and the link fails with undefined references.
 
 ## Progress
 
@@ -138,16 +178,17 @@ currently compiles to (`obj/current`) function-by-function — this is the
 same tool used interactively while matching (see
 [CONTRIBUTING.md](CONTRIBUTING.md)).
 
-To check current progress locally:
+To check current progress locally (in the venv):
 
 ```bash
-$ ./configure.py -c -o && ninja   # -o builds obj/target and obj/current
-$ python3 scripts/progress.py
+./configure.py -c -o && ninja   # -o builds obj/target and obj/current
+python3 scripts/progress.py
 ```
 
 The first step is a full dual build (everything compiles twice, once as
 reference bytes and once from our current source) so it's slower than a
-normal `ninja` build; only rerun it when you want a fresh number.
+normal `ninja` build; only rerun it when you want a fresh number. It
+doesn't link: `./configure.py -c && ninja` goes back to the linked build.
 
 The bars above are the current snapshot (regenerated as matches land).
 

@@ -42,6 +42,8 @@ STOCK_CC_DIR = f"{TOOLS_DIR}/cc/eegcc-2.95.3-V1.36"
 CC_DIR = f"{TOOLS_DIR}/cc/eegcc-2.95.3-V1.36-vecmark"
 if not os.path.isdir(CC_DIR) and os.path.isdir(STOCK_CC_DIR):
     subprocess.run([sys.executable, f"{TOOLS_DIR}/patch_vecmark.py", STOCK_CC_DIR, CC_DIR], check=True)
+if not os.path.isdir(CC_DIR):
+    print(f"warning: {STOCK_CC_DIR} missing: run scripts/setup.sh (tools/cc/README.md)")
 DRIVER_PATH_FLAG = f"-B{CC_DIR}/lib/gcc-lib/ee/2.95.3/"
 
 # See tools/cc/README.md for how these were gathered
@@ -90,7 +92,7 @@ UNIT_CC = {
 }
 for _u, _d in list(UNIT_CC.items()):
     if not os.path.isfile(f"{_d}/bin/ee-gcc2953.exe"):
-        print(f"warning: {_d} missing; {_u} builds with the default compiler")
+        print(f"warning: {_d} missing; {_u} builds with the default compiler (scripts/setup.sh fetches it)")
         del UNIT_CC[_u]
 # Fork-only (library tail Phase B, 2026-11-14; tools and evidence from peak3project's fork): units built with Sony's
 # ee-gcc 2.9-ee-991111 (Linux-native i386 build from the decomp.me PS2 compiler bundle, GPL; extract
@@ -115,7 +117,8 @@ UNIT_CC_NATIVE = {
 }
 if not sys.platform.startswith("linux") or not os.path.isfile(f"{EE_GCC29_DIR}/bin/ee-gcc"):
     if UNIT_CC_NATIVE:
-        print(f"warning: {EE_GCC29_DIR}/bin/ee-gcc missing or not on Linux; ee-gcc 2.9 units build with the default compiler")
+        print(f"warning: {EE_GCC29_DIR}/bin/ee-gcc missing or not on Linux; ee-gcc 2.9 units build with the default "
+              "compiler (scripts/setup.sh fetches it)")
     UNIT_CC_NATIVE = {}
 # Fork-only: the retail objects of the ee-gcc 2.9 units were assembled by a reorder-mode assembler that moves the
 # previous instruction into an unfilled branch delay slot (gas 2.9-era behaviour). The ee-as of 2.9-ee-991111 never
