@@ -3,7 +3,8 @@
 # The hub's own commands (invites, bans, accounts, kicks) are the hub's admin CLI (round AH); `ssx3-ops ctl` writes
 # one line to the hub's control file for them.
 #
-#   ssx3-ops status                    the hub, its races, the race ports, the site's mode, the last backup
+#   ssx3-ops status                    the hub, its races, the race ports, the site's mode, the last backup, the
+#                                      host's pauses (the steal over 2 s)
 #   ssx3-ops start | stop | restart    the hub (systemd)
 #   ssx3-ops ctl LINE...               one command to the running hub (its control file, state/hub.ctl)
 #   ssx3-ops admin COMMAND...          the alpha hub's admin, with its answer (invite, invites, accounts, kick, ban, ...;
@@ -16,6 +17,7 @@
 #   ssx3-ops cleanup                   runs/ after 14 days, crash/ after 30
 #   ssx3-ops release-add DIR ID | release-use ID | releases
 #   ssx3-ops image                     rebuild the runtime image (ubuntu:24.04's updates come in)
+#   ssx3-ops pauses [SECONDS]          the host's pauses, the steal measured over SECONDS (60; round VF)
 set -euo pipefail
 umask 027
 
@@ -57,6 +59,39 @@ ctl() {
 
 races() { ps -eo comm= | grep -c '^ssx3_server$' || true; }
 
+# Round VF (notes/online/OPS.md section 13): the host's pauses, read only. A shared plan's hypervisor can stop the
+# whole machine for seconds (2026-12-08: 1.5 s and 8.9 s in a race); the kernel logs some of them (its clocksource
+# watchdog's "Long readout interval" when a read straddles one), the race servers log every one they see ("the server
+# was paused N ms": no poll for 250 ms or more), and /proc/stat counts the steal (the time the hypervisor ran others).
+host_pauses() {   # host_pauses SECONDS: the steal's sample over SECONDS
+    local secs=${1:-2} now a b
+    now=$(date +%s)
+    journalctl _TRANSPORT=kernel --since -7d --no-pager -q -o short-unix 2>/dev/null \
+        | grep -a 'clocksource: Long readout interval' \
+        | awk -v now="$now" 'match($0, /cs_nsec: [0-9]+/) {
+              ns = substr($0, RSTART + 9, RLENGTH - 9) + 0; n7++; if (ns > m7) m7 = ns
+              if ($1 + 0 >= now - 86400) { n1++; if (ns > m1) m1 = ns } }
+          END { printf "host pauses, the kernel'\''s (clocksource \"Long readout interval\"): last 24 h %d (the " \
+                "longest %.1f s), last 7 days %d (the longest %.1f s)\n", n1, m1 / 1e9, n7, m7 / 1e9 }' || true
+    find $ROOT/runs -mindepth 2 -maxdepth 2 -name server.log -mtime -7 -printf '%T@ %p\n' 2>/dev/null \
+        | while read -r t f; do
+              grep -a -o 'the server was paused [0-9]* ms' "$f" | sed "s|^|${t%.*} ${f%/server.log} |" || true
+          done \
+        | awk -v now="$now" '{ ms = $7 + 0; n7++; r7[$2] = 1; if (ms > m7) m7 = ms
+              if ($1 + 0 >= now - 86400) { n1++; r1[$2] = 1; if (ms > m1) m1 = ms } }
+          END { for (r in r1) k1++; for (r in r7) k7++
+                printf "host pauses, the race servers'\'' (\"the server was paused\", by their logs'\'' last write): " \
+                "last 24 h %d in %d races (the longest %d ms), last 7 days %d in %d races (the longest %d ms)\n",
+                n1, k1, m1, n7, k7, m7 }' || true
+    a=$(head -1 /proc/stat)
+    sleep "$secs"
+    b=$(head -1 /proc/stat)
+    awk -v a="$a" -v b="$b" -v secs="$secs" -v up="$(cut -d' ' -f1 /proc/uptime)" 'BEGIN {
+            split(a, x, " "); split(b, y, " "); for (i = 2; i <= 9; i++) { ta += x[i]; tb += y[i] }
+            printf "steal (the hypervisor ran others): %.2f%% since boot (%.1f days), %.2f%% over the last %d s\n",
+                (ta ? 100 * x[9] / ta : 0), up / 86400, (tb > ta ? 100 * (y[9] - x[9]) / (tb - ta) : 0), secs }'
+}
+
 status() {
     echo "hub: $(systemctl is-active $UNIT) (enabled: $(systemctl is-enabled $UNIT 2>/dev/null || echo no)); release:" \
          "$(basename "$(readlink $ROOT/current 2>/dev/null || echo none)")"
@@ -66,6 +101,7 @@ status() {
     echo "site: $(site_mode)"
     echo "last backup: $(ls -1t $ROOT/backup/state-*.tar.gz 2>/dev/null | head -1 || true)"
     echo "timers:"; systemctl list-timers --no-pager 'ssx3-*' | sed -n '2,3p'
+    host_pauses 2
 }
 
 backup() {
@@ -136,7 +172,9 @@ case $cmd in
     start|stop|restart) systemctl "$cmd" $UNIT; echo "hub: $(systemctl is-active $UNIT || true)" ;;
     ctl) [ $# -gt 0 ] || die "ctl LINE"; ctl "$@" ;;
     maintenance) [ $# -gt 0 ] || die "maintenance MESSAGE|off"; ctl maintenance "$@" ;;
-    admin) python3 $ROOT/current/hub/hub_admin.py --sock $ROOT/state/admin.sock "${@:-help}" ;;
+    admin)
+        python3 $ROOT/current/hub/hub_admin.py --sock $ROOT/state/admin.sock "${@:-help}"
+        if [ "${1:-}" = status ]; then host_pauses 2; fi ;;   # round VF: the host's pauses under the hub's status
     cut)
         echo "$(site_mode)" > $ETC/site.before-cut
         systemctl stop $UNIT || true
@@ -156,8 +194,9 @@ case $cmd in
     release-add) release_add "$@" ;;
     release-use) release_use "$@" ;;
     releases) ls -l $ROOT/releases/; echo "current -> $(readlink $ROOT/current 2>/dev/null || echo none)" ;;
+    pauses) host_pauses "${1:-60}" ;;
     image)
         docker build --network host --pull -t "ssx3-alpha:$(date -u +%Y%m%d)" -t ssx3-alpha:current $SHARE/image
         echo "image rebuilt; restart the hub (ssx3-ops restart) between races to use it" ;;
-    *) sed -n '2,18p' "$0"; exit 2 ;;
+    *) sed -n '2,20p' "$0"; exit 2 ;;
 esac
