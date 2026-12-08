@@ -1,5 +1,5 @@
 // Host platform layer: host objects that stand in for the PS2's game-heap objects (arena.h, PlatHostObjectAlloc;
-// notes/online/ROLLBACK_HOST.md). The host's renderer, terrain and pad objects keep host state (host-heap pointers,
+// docs/online/ROLLBACK_HOST.md). The host's renderer, terrain and pad objects keep host state (host-heap pointers,
 // D3D / SDL handles, caches, counters) that a rollback restoring the arena must not revert, so they live in the host
 // heap; the game's heap still gets a block of the PS2 object's size at the same point, so the arena's allocations do
 // not depend on the back end. Each object carries a header (its stand-in block, size, tag) and is listed for the

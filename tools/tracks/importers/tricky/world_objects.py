@@ -1,5 +1,5 @@
 """Track import T2, the Tricky side: models, instances, collision, rails and the sky's geometry onto the Track IR
-schema 1.1 (notes/tracks/IR.md section 11; the formats: TRICKY.md section 9). Standard library only.
+schema 1.1 (docs/tracks/IR.md section 11; the formats: TRICKY.md section 9). Standard library only.
 
 build(world, out, tex_base, unsupported) adds the materials and the sky's geometry to `out` (an ir.IR) and returns
 {file name: bytes} of the 1.1 chunks; write_v11() lays them next to what ir.write() wrote and lists them in the

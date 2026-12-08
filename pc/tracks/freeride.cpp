@@ -1,4 +1,4 @@
-// pc/tracks/freeride.cpp: Free Ride as a standalone single event (round FR1; notes/tracks/FREERIDE.md). Host build
+// pc/tracks/freeride.cpp: Free Ride as a standalone single event (round FR1; docs/tracks/FREERIDE.md). Host build
 // only.
 //
 // SSX 3 has free ride only inside Conquer the Mountain: kGAMEMODE_FREERIDE / kGAMEEVENT_FREERIDE on the career's game

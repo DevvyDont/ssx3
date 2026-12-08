@@ -1,4 +1,4 @@
-// pc/prompts.cpp: the button prompts (round K1; notes/port/INPUT.md "Button prompts"). Host build only.
+// pc/prompts.cpp: the button prompts (round K1; docs/port/INPUT.md "Button prompts"). Host build only.
 //
 // The game's PS2 button pictures (the "helpbutton_ps2" page) are redrawn for the player's controller or keyboard by
 // host/gfx/prompts.cpp; this file decides which family. Setting button_prompts: auto (the device used last: a key
@@ -67,7 +67,7 @@ extern "C" int PcPromptFamily(int player, int* device)
 }
 
 /**
- * Whether family ps2 shows the game's button pictures whole (round P2, notes/port/INPUT.md "Button prompts"): the
+ * Whether family ps2 shows the game's button pictures whole (round P2, docs/port/INPUT.md "Button prompts"): the
  * .LUI rects stop on the last texel's centre, so the PS2 never drew the pictures' right column and bottom row.
  * Classic keeps the PS2's cut. @return 1 to draw them whole
  */

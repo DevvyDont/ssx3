@@ -1,4 +1,4 @@
-// pc/cutscene.cpp: the cut scenes' picture (round W1; notes/port/RENDERER3D.md "W1 results"). Host build only.
+// pc/cutscene.cpp: the cut scenes' picture (round W1; docs/port/RENDERER3D.md "W1 results"). Host build only.
 //
 // The game's cut scenes (the race intros, event intros and the other NIS of the cut-scene list) change the picture's
 // shape: cCutSceneTransitionMan::FindTVParameters derives a cut-scene TV format from the regular one (TV format 1: a

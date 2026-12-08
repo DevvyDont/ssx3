@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, the button prompts (see prompts.h; notes/port/INPUT.md "Button prompts"). Never
+// Host platform layer: plat/gfx, the button prompts (see prompts.h; docs/port/INPUT.md "Button prompts"). Never
 // compiled by the PS2 build.
 
 #include <stdio.h>

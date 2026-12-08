@@ -1,4 +1,4 @@
-// pc/hub/hubplay.cpp: the online hub on pc/ui: its frame and the Play tab (round UX2; notes/online/UX1.md sections
+// pc/hub/hubplay.cpp: the online hub on pc/ui: its frame and the Play tab (round UX2; docs/online/UX1.md sections
 // 2.2 and 5). Host build only.
 //
 // One thin front-end state (cPCHubPlay) on the game's state stack, as H1's pages: the FE keeps its backdrop, the

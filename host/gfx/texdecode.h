@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, the texture decoder (notes/port/TEXTURES.md; the C++ port of the decode in
+// Host platform layer: plat/gfx, the texture decoder (docs/port/TEXTURES.md; the C++ port of the decode in
 // tools/pc/tex_convert.py, checked against it pixel for pixel). Never compiled by the PS2 build.
 //
 // Turns a texture as the game hands it to the renderer (texels, CLUT, size, eGMTexelFormat) into RGBA8: bytes R, G, B,

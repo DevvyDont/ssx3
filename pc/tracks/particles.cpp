@@ -1,5 +1,5 @@
 // pc/tracks/particles.cpp: SSX Tricky's particle emitters (effect record 2) on imported tracks (round R2F;
-// notes/tracks/TRICKY.md 24, COMPILER.md 23). Host build only.
+// docs/tracks/TRICKY.md 24, COMPILER.md 23). Host build only.
 //
 // A compiled world may carry data/worlds/<world>.ptc (tools/tracks/ptcmember.py): Tricky's emitters as SSX 3
 // tParticleData, their fires (an emitter, a delay, a place), the instances that fire them without a script, and the
@@ -19,7 +19,7 @@
 // R5 a speed or trick boost: pc/tracks/race.cpp's Pickups, Tricky's static-object test in the tick; round R2H's own
 // test of the boosts on presented ticks is gone), a rider's object hit (hook track_object_hits, pc/tracks/hits.cpp) and
 // the world's start.
-// Round T7P (notes/tracks/OG.md 22): SSX (2000)'s emitters come the same way (the same parameter block), and a
+// Round T7P (docs/tracks/OG.md 22): SSX (2000)'s emitters come the same way (the same parameter block), and a
 // version-4 member adds trigger boxes (a hit-only trigger is no instance: a rider entering its box fires its fires,
 // each behind its record-4 test, drawn once per hit; the fireworks) and the snowfall (pc/tracks/snowfall.cpp).
 // Round T7T (OG.md 26): a version-5 member adds SSX 2000's TrickTrigger boxes (the fireworks of a landing that scored)

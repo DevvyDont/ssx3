@@ -1,4 +1,4 @@
-"""SSX Tricky's model packets in a PBD's mesh data (notes/tracks/TRICKY.md section 9.2). Standard library only.
+"""SSX Tricky's model packets in a PBD's mesh data (docs/tracks/TRICKY.md section 9.2). Standard library only.
 
 A packet is a DMA chain for VU1: per batch a CNT (the GIF tag, (strips, 0, n, 0) and the strip lengths as V2-8 (3 x
 length, 0)), a REF to a shared quadword (STMOD 1 and the start of a STROW that the next tag's upper half finishes), a

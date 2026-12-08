@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""fake_discord.py: a loopback stand-in for Discord's OAuth2 (round AH; tests only; notes/online/HUB.md section 34).
+"""fake_discord.py: a loopback stand-in for Discord's OAuth2 (round AH; tests only; docs/online/HUB.md section 34).
 
 The alpha hub (tools/online/hub_stub.py --alpha --discord-base http://127.0.0.1:PORT) signs testers in with Discord's
 authorization-code flow (docs.discord.com/developers/topics/oauth2). This serves the three calls it makes, with

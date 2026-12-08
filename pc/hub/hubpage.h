@@ -1,4 +1,4 @@
-// pc/hub/hubpage.h: the online hub's pages (round H1; notes/online/HUB.md sections 3 and 12). Host build only.
+// pc/hub/hubpage.h: the online hub's pages (round H1; docs/online/HUB.md sections 3 and 12). Host build only.
 //
 // Every page is a cPCStateTabbedMenu (pc/optionsmenu.h: the game's Custom Rules screen, its rows, tab strip, help
 // line, button help, fonts and sounds) with Track Packs' info panel on the right (pc/fe/trackpacks.cpp): a heading,

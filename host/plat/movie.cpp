@@ -1,4 +1,4 @@
-// Host platform layer: plat/movie, the game's movies on the PC (notes/port/MOVIES.md; PLATFORM.md plat/movie).
+// Host platform layer: plat/movie, the game's movies on the PC (docs/port/MOVIES.md; PLATFORM.md plat/movie).
 //
 // The game plays its movies (the EA and THX logos, the intro, the Previews and reward videos, the peak events' videos)
 // through cMoviePlayer, which drives EA's PS2 AV player RCMP_AV_PLAYER (On Tour's twin: PspAvPlayer). The player

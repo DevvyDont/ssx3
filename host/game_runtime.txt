@@ -1,6 +1,6 @@
 # host/game_runtime.txt: game functions of the units the host build drops (tools/pc/host_link.py DROPPED: the Sony
 # SDK and runtime) that the host build still compiles from the game's own C, so the host runs the PS2's algorithms
-# and not the host C library's (online N0b, notes/online/DETERMINISM.md): the same results on every machine, and the
+# and not the host C library's (online N0b, docs/online/DETERMINISM.md): the same results on every machine, and the
 # PS2's. tools/pc/host_build.py cuts each one's `#ifdef SKIP_ASM` block (its //100% C) out of its unit, in the
 # unit's order and after the unit's preamble, into OUT/hc/tree/src/hostrt/<unit>.c, compiled as a game unit.
 # One per line: SYMBOL UNIT REASON. A change here needs a full rebuild.

@@ -1,4 +1,4 @@
-# Game functions that host/ replaces at a platform seam (notes/port/PLATFORM.md, principle 3). tools/pc/host_build.py
+# Game functions that host/ replaces at a platform seam (docs/port/PLATFORM.md, principle 3). tools/pc/host_build.py
 # weakens exactly these in the game objects, so host/'s definitions win at link time; any other collision between
 # host/ and the game stays a duplicate-symbol error.
 # SYMBOL                MODULE      REASON

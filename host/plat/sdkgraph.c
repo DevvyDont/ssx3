@@ -1,6 +1,6 @@
 // Host platform layer: plat/gfx scaffolding, the libgraph / libdma / libdev calls of cPS2GraphicsMan's setup.
 //
-// While cPS2GraphicsMan runs headless on the host (notes/port/BOOT.md), its SDK calls act on the trapped registers
+// While cPS2GraphicsMan runs headless on the host (docs/port/BOOT.md), its SDK calls act on the trapped registers
 // of hwmap.c / eedevices.c: a DMA channel is its register block, every transfer completes at once, and the paths are
 // always idle. Nothing reaches a GS. TODO(plat/gfx): the renderer seam (cGraphicsMan) replaces these users.
 //

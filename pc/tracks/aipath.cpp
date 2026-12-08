@@ -1,5 +1,5 @@
 // pc/tracks/aipath.cpp: SSX Tricky's AI path rules on imported tracks, its reset placement and its path switch (track
-// import round R4; notes/tracks/TRICKY.md 27, COMPILER.md 24). Host build only.
+// import round R4; docs/tracks/TRICKY.md 27, COMPILER.md 24). Host build only.
 //
 // SSX 3 puts a reset rider back where it is: cRider::switchToResetPath picks a reset path near the rider and
 // cAIPath_getResetPos lands 50 cm ahead of the rider's own path position. SSX Tricky (SLUS_203.26) lands ahead of it:
@@ -18,7 +18,7 @@
 // SSX 3's code. The lead is kept per rider with the AI tick it was taken at, so a tick a rollback re-simulates reads
 // the lead its own reset took (a re-simulated reset start replaces the leads of the ticks after it).
 //
-// SSX (2000)'s placement (0x1071f0; notes/tracks/OG.md 14.3, 15.4) replaces it on a world whose rules word has
+// SSX (2000)'s placement (0x1071f0; docs/tracks/OG.md 14.3, 15.4) replaces it on a world whose rules word has
 // kRuleResetOwnPath (rider_rules.reset_nearest_path false): no lead and no path search, the rider stays on its own AI
 // path at its own path position, which 0x19c0b0 moves past a jump zone or to a reset zone's end / start by Tricky's
 // rule (TrickyResetPos). Not ported: OG's start speed along the path (833 cm/s, gp-32432): SSX 3's reset puts the

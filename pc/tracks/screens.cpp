@@ -1,5 +1,5 @@
 // pc/tracks/screens.cpp: SSX Tricky's waving flags (Flag, node 13) and jumbotron screens (Movie, node 23) on imported
-// tracks (round R2H; notes/tracks/TRICKY.md 26, COMPILER.md 26). Host build only.
+// tracks (round R2H; docs/tracks/TRICKY.md 26, COMPILER.md 26). Host build only.
 //
 // A compiled world may carry data/worlds/<world>.scn (tools/tracks/ptcmember.py screens_member): its flags (Tricky's
 // set-up, done at convert time: the 8 x 2 grid in the node's space, its texture coordinates, the draw matrix, the

@@ -1,4 +1,4 @@
-// pc/hub/hubsignin.cpp: the online hub's sign-in screen on pc/ui (round H5; notes/online/HUB.md sections 2.1 and 16,
+// pc/hub/hubsignin.cpp: the online hub's sign-in screen on pc/ui (round H5; docs/online/HUB.md sections 2.1 and 16,
 // UX1.md section 2.2's "Sign-in": one panel, three steps). Host build only.
 //
 // A thin front-end state as the hub's (pc/hub/hubplay.cpp): the FE's backdrop, transitions and sounds; the pc/ui frame

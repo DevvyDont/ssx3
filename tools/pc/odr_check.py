@@ -30,7 +30,7 @@ An -O2 build (host_build.py --opt 2; OUT/state.json) adds tools/pc/odr_baseline_
 are equal at -O0 (the same source) but differ at -O2 because their units can inline different callees (a weak inline
 function calling a function one of the units defines). The -O0 build stays the source-level check; the -O2 one adds
 the class -O0 cannot see (a callee declared with other attributes in one unit), and its baseline the inlining cases,
-each checked by hand (notes/port/O2.md section 8).
+each checked by hand (docs/port/O2.md section 8).
 """
 import argparse
 import collections

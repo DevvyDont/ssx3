@@ -1,4 +1,4 @@
-// pc/tracks/sounds.cpp: SSX Tricky's course sounds for imported tracks (round R2C; notes/tracks/TRICKY.md 22,
+// pc/tracks/sounds.cpp: SSX Tricky's course sounds for imported tracks (round R2C; docs/tracks/TRICKY.md 22,
 // COMPILER.md 19). Host build only.
 //
 // A compiled world may carry two sound members next to its .sdb / .ssb (tools/tracks/sndmember.py):

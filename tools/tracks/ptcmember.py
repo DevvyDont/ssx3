@@ -1,4 +1,4 @@
-"""The compiled world's particle member (round R2F; notes/tracks/COMPILER.md 23): data/worlds/<world>.ptc.
+"""The compiled world's particle member (round R2F; docs/tracks/COMPILER.md 23): data/worlds/<world>.ptc.
 
 Little-endian: "PCTP", u32 version 3 (1: round R2F; 2: round R2H, the boost rows' boxes; 3: round R5, no boxes: a
 boost's rows are `pickup` rows, fired by pc/tracks/race.cpp's one test), u32 the image count, u32 the emitter count,

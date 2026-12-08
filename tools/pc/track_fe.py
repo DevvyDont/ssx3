@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Round FE2: a converted course's description for the front end's Track Packs menu (notes/tracks/FE.md).
+"""Round FE2: a converted course's description for the front end's Track Packs menu (docs/tracks/FE.md).
 
     python3 -I tools/pc/track_fe.py DIR CODE ORDER [--iso TRICKY_ISO]
     python3 -I tools/pc/track_fe.py DIR CODE ORDER --og OG_IMAGE         # an SSX (2000) course (round T7G)
@@ -18,7 +18,7 @@ disc's own text), the file pc/tracks/packs.cpp reads through the mounts:
     front end's picture loader takes once its palette is in the order SSX 3's pictures keep (gs_clut below)), copied
     into the mount with --iso; kept from a previous run otherwise.
 
-With --og (round T7G; notes/tracks/OG.md 18), CODE is an SSX (2000) course (the OG importer's names: SNOW, MESA, ...)
+With --og (round T7G; docs/tracks/OG.md 18), CODE is an SSX (2000) course (the OG importer's names: SNOW, MESA, ...)
 and the file is DIR/mount/DATA/WORLDS/OG_<CODE>.JSON, "pack": "ssx", "engine": OG_<CODE>, from the user's SSX (2000)
 image (tools/tracks/importers/og: its disc reader, read only):
   - "modes": the modes SSX (2000)'s own track select screen offers the course in (importers/og importer.offers: its

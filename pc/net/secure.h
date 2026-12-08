@@ -1,5 +1,5 @@
 // pc/net/secure.h: connect tokens and authenticated encryption for the online session (round N3A;
-// notes/online/TOKENS.md, DESIGN.md 7.2, 8). Host build only; independent of the game (the self-test links it alone).
+// docs/online/TOKENS.md, DESIGN.md 7.2, 8). Host build only; independent of the game (the self-test links it alone).
 //
 // The netcode.io pattern. The backend (a stand-in: PcSecIssueMain) gives each player a connect token: a private part
 // sealed with a key the backend and the game servers share (the player, the race, the slot, the servers it is valid

@@ -41,6 +41,7 @@ is compiled only into the PC build.
   imported tracks (`pc/tracks`). [pc/README.md](pc/README.md) has the rules.
 - `tools/tracks/`: the track importers for SSX Tricky and SSX (2000).
 - `tools/pc/`: the PC build and its checks; `tools/online/`: the hub, the online tests and the server setup.
+- `docs/`: the design notes the code cites (port, online, tracks); [docs/README.md](docs/README.md) is the index.
 
 Like the PS2 build, the PC build needs your own disc: the game's data comes from your copy, and nothing from the game
 is in this repository.

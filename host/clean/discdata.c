@@ -1,5 +1,5 @@
 // Host platform layer, clean builds only: the game's data from the player's own disc (notes/online/ALPHA.md section 2,
-// round CL; notes/port/HOSTDATA.md, "Clean builds"). tools/pc/host_build.py compiles host/clean/ only with --clean.
+// round CL; docs/port/HOSTDATA.md, "Clean builds"). tools/pc/host_build.py compiles host/clean/ only with --clean.
 //
 // A clean build holds no bytes of the retail ELF. host_build.py --clean links hostdata.o and vutext.o with every byte
 // run that came from the ELF replaced by zeros (their pointer words stay: link addresses, not disc bytes), plus

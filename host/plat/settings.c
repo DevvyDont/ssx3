@@ -112,11 +112,11 @@ static const sSettingDef kDefs[] = {
     {"game", "fov", "0", "older files: degrees added to the PS2's 4:3 horizontal view (-10 to 30), read while "
                          "fov_vertical is empty; Graphics Options sets it to 0"},
     {"game", "pc_text", "1", "1: PC wording (save data instead of the memory card, the title's \"Press any button\"); "
-                            "0: the PS2's text (notes/port/TEXT.md)"},
+                            "0: the PS2's text (docs/port/TEXT.md)"},
     {"game", "classic", "0", "1: every PC feature that changes the game at its classic value (the PS2's behaviour), "
                              "whatever its own key says (tests: the classic gate); 0: each as set"},
     {"game", "input_record", "0", "1: record the riders' pad input at every race tick, a file per race in the save "
-                                  "folder's input_records (notes/online/INPUT_STATS.md); 0: off"},
+                                  "folder's input_records (docs/online/INPUT_STATS.md); 0: off"},
     {"online", "online", "0", "1: the main menu's Online row opens the online hub (round H1, pc/hub); 0: greyed, as "
                               "on the PS2 (classic = 1 too)"},
     {"online", "online_ui", "new", "the online hub's screens: new (pc/ui, round UX2) or h1 (round H1's pages, kept "
@@ -243,7 +243,7 @@ static void WriteDefaults(void)
 {
     static char text[12288];
     int n = snprintf(text, sizeof text,
-                     "; SSX 3 PC settings (notes/port/SETTINGS.md). Written with the defaults on the first run; edit "
+                     "; SSX 3 PC settings (docs/port/SETTINGS.md). Written with the defaults on the first run; edit "
                      "and restart.\n; Any key can be overridden by an environment variable SSX3_<KEY>, e.g. "
                      "SSX3_MSAA=1.\n");
     const char* section = "";

@@ -1,6 +1,6 @@
 /**
  * @file match.h
- * @brief A private lobby's match rules on the game and server side (round OL1a; notes/online/MODES_ONLINE.md section
+ * @brief A private lobby's match rules on the game and server side (round OL1a; docs/online/MODES_ONLINE.md section
  *        10): **heats** for every event (the descriptor's `heats N`, `heat_score best|total` for the trick events,
  *        `race_score points|time` for races), **contact** (`contact 0|1`: 0 ghosts every pair of riders) and the
  *        **host's end** (a server command, the host's pause menu's "End match", the descriptor's `end T` for tests)

@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, the stream resolver's renderer hook (round S2; notes/port/RENDERER3D.md §2).
+// Host platform layer: plat/gfx, the stream resolver's renderer hook (round S2; docs/port/RENDERER3D.md §2).
 // Never compiled by the PS2 build.
 //
 // cChunkResolve_construct (replaced, host/replaced_functions.txt) makes a cPCChunkResolve: the PS2 class (the pointer

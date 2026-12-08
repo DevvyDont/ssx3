@@ -1,4 +1,4 @@
-"""SSX Tricky's crowds (CrowdBox, node 17) -> the Track IR's crowds chunk (IR schema 1.12; notes/tracks/IR.md 23,
+"""SSX Tricky's crowds (CrowdBox, node 17) -> the Track IR's crowds chunk (IR schema 1.12; docs/tracks/IR.md 23,
 TRICKY.md 22.6).
 
 Sources, all on the user's disc, read only, at convert time: DATA/TEXTURES/CROWD.SSH (the 16 crowd images), the PBD

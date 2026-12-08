@@ -1,4 +1,4 @@
-"""SSX (2000)'s particles and snowfall -> the Track IR's particles chunk (IR 1.15, 1.38; notes/tracks/OG.md 22, IR.md
+"""SSX (2000)'s particles and snowfall -> the Track IR's particles chunk (IR 1.15, 1.38; docs/tracks/OG.md 22, IR.md
 26 and 47). Standard library only.
 
 Sources, all on the user's disc, read only: the .wfx's slot sets and effect records (wfx.py), the instances (.wdf,

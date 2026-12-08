@@ -1,4 +1,4 @@
-// pc/hub/hubhttp.cpp: the online hub's Http back end (round H2; notes/online/HUB.md sections 5, 6 and 14). Host
+// pc/hub/hubhttp.cpp: the online hub's Http back end (round H2; docs/online/HUB.md sections 5, 6 and 14). Host
 // build only.
 //
 // The client side of the service's /v1 API (today tools/online/hub_stub.py on loopback, plain HTTP) behind

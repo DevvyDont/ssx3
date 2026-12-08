@@ -9,7 +9,7 @@
 // EA's header is ../source/ai/ai.h (preview assert strings "idx >= 0 && idx < getNumRiders()" ...).
 //
 // Size 0xD0: [R] the allocation above. The 6-rider cap of the race is the fixed arrays at 0x28..0x74:
-// Riders[6], Players[2], Computers[5], Actors[5], MissionRiders[1] (notes/subsystems/riders-cap.md).
+// Riders[6], Players[2], Computers[5], Actors[5], MissionRiders[1] (docs/subsystems/riders-cap.md).
 // The host form has Players[6] (kMaxPlayers, below): online races seat up to 6 humans, one per rider.
 //
 // A real polymorphic class: every field at its retail offset; its virtuals (cAI_vtbl, 8 slots) put the vptr after
@@ -156,7 +156,7 @@ struct cAI {
     // guest's player 0 the remote input (cInputSync_createremoteinput), so the host is player 0, the guest player 1.
     enum { kHostPlayer = 0, kGuestPlayer = 1 };
     // Players[]'s size (name ours): 2 on the PS2. The host's online races seat up to 6 humans (one per rider:
-    // notes/online/DESIGN.md section 6, change 10), so the host form has 6 and the fields after Players move by 16
+    // docs/online/DESIGN.md section 6, change 10), so the host form has 6 and the fields after Players move by 16
     // bytes there. cAI is polymorphic, so its host layout is clang's anyway (include/layout.h): its users reach every
     // field by name, none by a literal offset (tools/port/offset_check.py), and new cAI allocates sizeof(cAI).
 #ifdef HOST

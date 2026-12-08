@@ -1,6 +1,6 @@
-"""SSX (2000) patch surfaces -> the IR surface enum (SSX 3's eSurfaceType, notes/tracks/IR.md 2.1).
+"""SSX (2000) patch surfaces -> the IR surface enum (SSX 3's eSurfaceType, docs/tracks/IR.md 2.1).
 
-Total over 0-19, like importers/tricky/surfaces.py, whose ids OG's line up with (notes/tracks/OG.md section 7):
+Total over 0-19, like importers/tricky/surfaces.py, whose ids OG's line up with (docs/tracks/OG.md section 7):
 the survey of all 9 tracks' 33,740 patches finds values 0-13, 16 and 17, and the single-track values sit where
 Tricky's do (12 yellow metal on Pipe Dream only, 13 dark metal on Megaplex only, 16 sand on Aloha only with the same
 10 patches, 7 dark teal on Aloha). Evidence per row: the mean colour of the patches' textures and the tracks.

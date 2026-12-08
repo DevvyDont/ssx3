@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, PCSX2-format texture packs (notes/port/SETTINGS.md, TEXTURES.md "Texture packs").
+// Host platform layer: plat/gfx, PCSX2-format texture packs (docs/port/SETTINGS.md, TEXTURES.md "Texture packs").
 // Never compiled by the PS2 build.
 //
 // PCSX2 names each texture it dumps or replaces after a hash of what the GS reads for it. This file computes the same

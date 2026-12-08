@@ -1,4 +1,4 @@
-// pc/tracks/packs.cpp: the Track Packs registry (round FE2; packs.h, notes/tracks/FE.md). Host build only.
+// pc/tracks/packs.cpp: the Track Packs registry (round FE2; packs.h, docs/tracks/FE.md). Host build only.
 //
 // The registry reads every "/DATA/WORLDS/<engine>.JSON" the file overlay lists (one per track, written beside its
 // worlds) once, on the browser's first use. A track's JSON is one flat object:

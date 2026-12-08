@@ -6,7 +6,7 @@
 
 DIR is a directory holding the disc's DATA/ tree (or the parts of it used); ISO is the user's own disc image. Output
 goes to OUTDIR (a scratch directory: the OBJs and PNGs are derived from the user's disc and are game data, never to
-be committed). This tool contains no game data. notes/port/MODELS.md describes the formats and has the evidence.
+be committed). This tool contains no game data. docs/port/MODELS.md describes the formats and has the evidence.
 
 Commands:
   world-list [--section S]          list the streamed models (type 2) and instance counts per section of bam.ssb

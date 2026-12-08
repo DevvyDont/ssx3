@@ -1,5 +1,5 @@
 // pc/net/race.cpp: a race from a descriptor, the same on every machine from its load barrier (online N1, round N1A;
-// notes/online/RACE.md, DESIGN.md §4.4, §5, §6 changes 11-13, COVERAGE.md §5-6). Host build only.
+// docs/online/RACE.md, DESIGN.md §4.4, §5, §6 changes 11-13, COVERAGE.md §5-6). Host build only.
 //
 // Nothing here runs without a descriptor race (SSX3_RACE at boot, or PcRaceLoad): offline play stays classic.
 //  - The load: the debug front end's menu (hook race_fe) writes the descriptor into the back end and starts the game
@@ -264,7 +264,7 @@ struct State {
 State s;
 
 /**
- * Round N5: State's two rings, on the heap (sRings, 404 KB: host buffers over 64 KB live there, notes/port/BOOT.md
+ * Round N5: State's two rings, on the heap (sRings, 404 KB: host buffers over 64 KB live there, docs/port/BOOT.md
  * "Memory layout"), allocated at the first race's load. Only copies of their entries leave race.cpp.
  */
 struct Rings {
@@ -416,7 +416,7 @@ void SetMaxStats(tBEStatDB& to, int c)
 }
 
 /**
- * Round N3F (notes/online/HUB.md section 13, RACE.md section 3 "The attributes"): the attributes a descriptor race
+ * Round N3F (docs/online/HUB.md section 13, RACE.md section 3 "The attributes"): the attributes a descriptor race
  * rides with, the same on every machine whatever career, save or gear this process holds. With @p max (the
  * descriptor's stats_max, the default) every profile's every character gets its own maximum: tBEStatDefault's cMax*
  * levels at 5 points each, so each of cBEStatInterface's attribute fractions (level / the character's maximum) is 1.
@@ -442,7 +442,7 @@ void LoadStats(int max)
 }
 
 /**
- * Round N8 (notes/online/SESSION.md section 23, HUB.md section 20): each slot's look from the descriptor (the hub's
+ * Round N8 (docs/online/SESSION.md section 23, HUB.md section 20): each slot's look from the descriptor (the hub's
  * lobby showed the riders in them; an AI rider's slot has none and keeps the boot profile's gear), built on the
  * character record its rider reads (cBELibrary_profileLib[its profile][its character]: a human's profile is its
  * human id, 0 or 1, a computer's 2) by the lobby's own rule (PcHubLookBuild), right after the boot's profiles are
@@ -795,7 +795,7 @@ int AbortDue(int race, int tick)
  * The boot's profiles, copied once: at the first save's load (hook race_save_load, round N6), else at the first front
  * end's start (hook race_boot, cSSXApp::startFELoad, round H2), else at the debug front end's first frame. The boot's
  * autoload (a memory card with a save) loads the options and the first profile before the first front end's start:
- * round N6's desync at race tick 240 (notes/online/SESSION.md section 21) was a career's profile copied as the boot's,
+ * round N6's desync at race tick 240 (docs/online/SESSION.md section 21) was a career's profile copied as the boot's,
  * its character records ridden by an AI rider on one machine only. Copied before any load, every machine holds the
  * game's own defaults, with or without a save; the log line's hashes show it (PcRaceTablesHash: without the records'
  * pointers, so machines compare).
@@ -1037,7 +1037,7 @@ extern "C" int PcRaceDescribe(PcRaceDesc* d)
 extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
 {
     int n = 0;
-    n = Add(buf, size, n, "# SSX 3 race descriptor (pc/net/race.cpp; notes/online/RACE.md)\nssx3race %d\n", d->version);
+    n = Add(buf, size, n, "# SSX 3 race descriptor (pc/net/race.cpp; docs/online/RACE.md)\nssx3race %d\n", d->version);
     n = Add(buf, size, n, "location %d\npath %d\nmode %d\nevent %d\ndifficulty %d\nrace_time %d\nbam %d\n", d->location,
             d->gamePath, d->gameMode, d->gameEvent, d->difficulty, d->raceTime, d->bamLocation);
     n = Add(buf, size, n, "humans %d\nmission %d\nai %d\nriders %d\n", d->humans, d->mission, d->ai, d->riders);
@@ -2218,7 +2218,7 @@ extern "C" void PcHook_replay_frame_room(struct cReplayFramePtr* frame, int byte
 }
 
 /**
- * replay_cache_new (cReplayCache::cReplayCache, round N11; notes/online/SESSION.md section 26): in a descriptor race
+ * replay_cache_new (cReplayCache::cReplayCache, round N11; docs/online/SESSION.md section 26): in a descriptor race
  * each human's replay input cache gets a buffer of kRaceCacheRuns command runs (the PS2's kPs2CacheRuns). A run is one
  * command for up to 4,095 ticks: a pad's analog input changes it every few ticks, so the PS2's buffer can fill in a
  * few minutes, and the first full cache of any human ends the whole replay's recording (ReplayError). The same on
@@ -2269,7 +2269,7 @@ extern "C" int PcHook_replay_cache_add(struct cReplayCache* cache, union tContro
 }
 
 /**
- * grab_id (cSpinControl::update, round N11; notes/online/SESSION.md section 26): the command's GrabID indexes kGrabDB
+ * grab_id (cSpinControl::update, round N11; docs/online/SESSION.md section 26): the command's GrabID indexes kGrabDB
  * (kGrabCount grabs; -1 is none). A race's commands always hold a valid one; a results' replay whose rider has left
  * the race's path (26.5) reads recorded commands in another state, and their other bits reached kGrabDB[-128 .. 127]:
  * a garbage animation id, then a fault in cRiderAnimBase::play. Such a grab is none; logged once a process.
@@ -2289,7 +2289,7 @@ extern "C" void PcHook_grab_id(struct cRider* rider, int* grab)
 }
 
 /**
- * boost_bar_rider (cSSXAudio::UpdateBoostBar, round N11; notes/online/SESSION.md section 26): the boost meter's
+ * boost_bar_rider (cSSXAudio::UpdateBoostBar, round N11; docs/online/SESSION.md section 26): the boost meter's
  * charge sound and the uber countdown's beeps loop over riders 0 and 1 (the split screen's humans) and play for those
  * that are local humans. In a descriptor race the local human rides any slot: view 0 is given its rider, and view 1
  * never is (another rider, not local: skipped). Before, a local human in slots 2-5 had neither sound.
@@ -2388,7 +2388,7 @@ extern "C" int PcHook_race_player_input(struct cPlayer* player, int slot, int ma
 }
 
 /**
- * race_player_rules (cAI::applyPlayerRulesCustom's entry, per human; round N7, notes/online/SESSION.md section 22):
+ * race_player_rules (cAI::applyPlayerRulesCustom's entry, per human; round N7, docs/online/SESSION.md section 22):
  * the custom rules' per-player records (cBERules::mRules.Bragging, the bragging rights' handicaps: flags, start points,
  * head start) are two, the PS2's humans, and the game reads record @p human for human @p human. Humans 2-5 of a
  * descriptor race read past the table, into My Rules and the characters' default attributes

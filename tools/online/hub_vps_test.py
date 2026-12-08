@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""hub_vps_test.py: the alpha VPS's start-hub flags on loopback (round AH; notes/online/HUB.md 34.6; Linux).
+"""hub_vps_test.py: the alpha VPS's start-hub flags on loopback (round AH; docs/online/HUB.md 34.6; Linux).
 
 Runs hub_stub.py --alpha as tools/online/vps/start-hub does (loopback HTTP, race servers bound to 0.0.0.0 with the
 public address in SSX3_NET_PUBLIC, --ctl, --admin-sock, --crash-dir), with tools/online/fake_discord.py as Discord and

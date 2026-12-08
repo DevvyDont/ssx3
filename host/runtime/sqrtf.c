@@ -1,4 +1,4 @@
-// host/runtime/sqrtf.c: sqrtf for the game and the host (online N0b, notes/online/DETERMINISM.md).
+// host/runtime/sqrtf.c: sqrtf for the game and the host (online N0b, docs/online/DETERMINISM.md).
 //
 // The PS2 has no sqrtf function: the EE compiler emits the FPU's sqrt.s for it. The host's game C still calls sqrtf,
 // which glibc implements with SSE's sqrtss and mingw-w64's static library with the x87's fsqrt; both are correctly

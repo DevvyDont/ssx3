@@ -1,4 +1,4 @@
-// pc/textentry.cpp: the PC keyboard types into the game's on-screen keyboard (round K4, notes/port/INPUT.md "Text
+// pc/textentry.cpp: the PC keyboard types into the game's on-screen keyboard (round K4, docs/port/INPUT.md "Text
 // input"). Host build only; never compiled by the PS2 build.
 //
 // The PS2 game already let a USB keyboard type into its on-screen keyboard (cKeyboardPopup::onInputBegin takes

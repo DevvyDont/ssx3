@@ -1,4 +1,4 @@
-// Host platform layer: plat/audio's output sinks: where the sound driver's mixed PCM goes (notes/port/AUDIO.md).
+// Host platform layer: plat/audio's output sinks: where the sound driver's mixed PCM goes (docs/port/AUDIO.md).
 //
 // audio.c's driver tick hands each mixed buffer here (AudioOutWrite) from the sound thread, and asks how much the
 // device still has queued (AudioOutQueued) to pace itself. Devices: null (discard), wav (a file only) and, on

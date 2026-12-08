@@ -1,4 +1,4 @@
-// pc/net/transport.h: the online session's datagram layer (round N1B; notes/online/SESSION.md, DESIGN.md 4.1,
+// pc/net/transport.h: the online session's datagram layer (round N1B; docs/online/SESSION.md, DESIGN.md 4.1,
 // 7.2). Host build only; independent of the game.
 //
 // One UDP socket (host/plat/udp) per process. Each datagram starts with a 12-byte header: the magic "S3N1", the
@@ -13,7 +13,7 @@
 // direction). Jitter may reorder datagrams, as real paths sometimes do. Round N1C: "cut=MS,cutat=TICK" adds a link
 // cut: a client drops every datagram both ways for MS ms from the end of its race tick TICK (a network drop).
 //
-// Round N3A (pc/net/secure.h, notes/online/TOKENS.md): a secure transport seals every datagram (DATA: the header and
+// Round N3A (pc/net/secure.h, docs/online/TOKENS.md): a secure transport seals every datagram (DATA: the header and
 // the message) with its connection's keys and drops what does not open, replays and plain datagrams; the connect
 // token's handshake (request, challenge, response) runs underneath the session's own connect. A secure client sends
 // its handshake in place of the session's messages until the server's first DATA; a secure server creates a peer

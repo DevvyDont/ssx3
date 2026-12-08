@@ -1,5 +1,5 @@
 // pc/net/datahash.cpp: the simulation-data hash every online connect is checked by (round N3A; DESIGN.md 5, 8;
-// notes/online/TOKENS.md section "The data hash"). Host build only.
+// docs/online/TOKENS.md section "The data hash"). Host build only.
 //
 // A BLAKE2b-256 (truncated to 32 bits for the connect message) over a version, then each file of kSimFiles: its game
 // path, its size and every byte, read as the game would get it (a file the overlay mounts, host/plat/overlay.h, in

@@ -1,4 +1,4 @@
-// pc/hub/hubload.cpp: the loading screen of an online race on pc/ui (round UX4; notes/online/UX1.md section 8.1,
+// pc/hub/hubload.cpp: the loading screen of an online race on pc/ui (round UX4; docs/online/UX1.md section 8.1,
 // UX1C). Host build only.
 //
 // An online race (a descriptor race with a local rider: pc/net/race.h, from the hub's hand-off or ssx3_online.bat)
@@ -444,7 +444,7 @@ void NetFeed()
     int pct = SSXApp ? (int)(SSXApp->LoadTimer.loadpercent + 0.5f) : 0;
     PcNetLoadProgress(pct);
     // round OL4: the load's timeline in the log (each step of the game's load bar, then the load's end), for the
-    // slow PCs' load times (notes/online/HUB.md section 32)
+    // slow PCs' load times (docs/online/HUB.md section 32)
     unsigned int now = PcUiNowMs();
     unsigned long long wall = PlatNetNowNs();   // the wall clock: PcUiNowMs counts drawn frames, few in a load
     if (!gLoad.feedNs)

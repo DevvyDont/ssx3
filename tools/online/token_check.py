@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""token_check.py: SSX 3 connect tokens with standard libraries (online round N3A; notes/online/TOKENS.md).
+"""token_check.py: SSX 3 connect tokens with standard libraries (online round N3A; docs/online/TOKENS.md).
 
 The cross-check of the token format: the game seals a token's private part with Monocypher's crypto_aead_lock
 (XChaCha20-Poly1305); this tool opens and makes them with the Python `cryptography` package's ChaCha20Poly1305 (the

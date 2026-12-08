@@ -1,4 +1,4 @@
-// Host platform layer: plat/audio's IOP-CPU voices: render kind 0x100 (notes/port/AUDIO.md, "The IOP-CPU voices").
+// Host platform layer: plat/audio's IOP-CPU voices: render kind 0x100 (docs/port/AUDIO.md, "The IOP-CPU voices").
 //
 // On the PS2, SNDDRV.IRX runs a copy of EA's MIX_ library on the IOP for these voices. Per key-on,
 // SNDIOP_updateiopvoices calls MIX_playinit with the sample's 16-byte header, MIX_setpitch, the gains

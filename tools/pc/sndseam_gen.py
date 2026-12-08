@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""sndseam_gen.py: the sound seam's function table (online rollback, notes/online/ROLLBACK.md section 6), from a
+"""sndseam_gen.py: the sound seam's function table (online rollback, docs/online/ROLLBACK.md section 6), from a
 Linux host build. tools/pc/host_build.py links every function in it with --wrap (its __wrap_ stub is in
 pc/net/sndseam.cpp).
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""hub_bots.py: HTTP-only humans for a hub's lobby (round AH; notes/online/HUB.md section 34; tests only).
+"""hub_bots.py: HTTP-only humans for a hub's lobby (round AH; docs/online/HUB.md section 34; tests only).
 
 Each bot is a rider with no game: it signs in (the alpha: the device flow through tools/online/fake_discord.py's
 browser and an invite; else POST /v1/auth/dev), names itself, joins lobby CODE and readies (--queue: enters Quick

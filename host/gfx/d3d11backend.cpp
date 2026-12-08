@@ -434,7 +434,7 @@ static const char kShaderSource[] =
     "}\n";
 
 /**
- * Round A1: the passes at the resolve (notes/port/AA.md), between the 3D (the frame, at the render resolution) and
+ * Round A1: the passes at the resolve (docs/port/AA.md), between the 3D (the frame, at the render resolution) and
  * the output target (the picture's size) the screen-space passes and the 2D draw into. FxaaPs: FXAA 3.11's quality
  * algorithm (Timothy Lottes' public description, written anew here), luma computed from RGB, preset 29's steps.
  */
@@ -785,7 +785,7 @@ private:
     }
     void finalPass(ID3D11RenderTargetView* target, int x, int y, int width, int height, int point,
                    const sGfxDrawList& list);
-    // round S8: resolution independence, the picture's spaces, MSAA, filtering (notes/port/SETTINGS.md)
+    // round S8: resolution independence, the picture's spaces, MSAA, filtering (docs/port/SETTINGS.md)
     /**
      * How the list's 640 x 448 clip space lands in a render target: half its logical size, device pixels per logical
      * one, and its origin in the target (device pixels).
@@ -1014,7 +1014,7 @@ private:
     ID3D11PixelShader* mPassPsMs[kPassShaders]; ///< MSAA: the per-sample fog, tint and glow add (others 0)
     float mTexLevelOffset[kGfxMaxTextures];     ///< per texture: log2(its width / the GS width) (replacements)
     unsigned char mTexHardwareLod[kGfxMaxTextures]; ///< per texture: 3D draws take the hardware's LOD
-    // ---- round A1 (notes/port/AA.md): anti-aliasing after the 3D: FXAA, TAA (and its upscaling) ----
+    // ---- round A1 (docs/port/AA.md): anti-aliasing after the 3D: FXAA, TAA (and its upscaling) ----
     enum { kAaClassic = 0, kAaFxaa = 1, kAaTaa = 2 };
     /**
      * A frame target set: the colour, its copy for the passes (also a render target: FXAA's scratch), the depth
@@ -1052,7 +1052,7 @@ private:
     ID3D11PixelShader* mCopyUpPs;
     ID3D11PixelShader* mDepthUpPs;
     ID3D11Buffer* mTaaConstants;                ///< cTaa (b8)
-    // round A1 (TAA): the motion vectors, the jitter, the previous picture (notes/port/AA.md)
+    // round A1 (TAA): the motion vectors, the jitter, the previous picture (docs/port/AA.md)
 public:
     /**
      * What a temporal resolve reads (our TAA now, DLSS / DLAA next): the frame's colour (the render size, jittered),
@@ -1140,7 +1140,7 @@ private:
     ID3D11ShaderResourceView* mHistSrv[2];
     int mHistW, mHistH, mHistCur, mHistValid;
     float mTaaWeight;                           ///< the current picture's weight (SSX3_TAA_ALPHA; 0.1)
-    // ---- round D2 (notes/port/AA.md): DLSS / DLAA (through ssx3_dlss.exe), FSR 1, sharpening ----
+    // ---- round D2 (docs/port/AA.md): DLSS / DLAA (through ssx3_dlss.exe), FSR 1, sharpening ----
     enum { kUpOff = 0, kUpTaa = 1, kUpDlss = 2, kUpFsr1 = 3 };
     int resolveDlss(ID3D11RenderTargetView* dest);
     int fsrResources();
@@ -3930,7 +3930,7 @@ void cGfxD3D11Backend::EndFrame(const sGfxDrawList& list)
     }
 }
 
-// ---- round A1: anti-aliasing after the 3D (notes/port/AA.md) -------------------------------------------------------
+// ---- round A1: anti-aliasing after the 3D (docs/port/AA.md) -------------------------------------------------------
 
 template <class tValue> static void Swap(tValue& a, tValue& b)
 {

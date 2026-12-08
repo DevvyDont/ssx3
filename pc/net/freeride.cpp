@@ -1,4 +1,4 @@
-// pc/net/freeride.cpp: Free Ride's world for 2-6 riders exploring the mountain (round OF1, 2026-12-07; notes/online/
+// pc/net/freeride.cpp: Free Ride's world for 2-6 riders exploring the mountain (round OF1, 2026-12-07; docs/online/
 // MODES_ONLINE.md section 8). Host build only; behind the descriptor's "freeride 1" (pc/net/race.cpp), off otherwise.
 //
 // SSX 3's free ride follows one rider: a world script's Section command, fired by any human, loads or activates a
@@ -102,7 +102,7 @@ enum {
     kCmdUserSelectDJ = 3,
     kCmdUserSelect = 4,
     kPlaceMax = 32,             // SSX3_FREEROAM_PLACE entries
-    kHudClock = 0x4,            // cOVStateHUD1P's widget flags (notes/tracks/FREERIDE.md 1): the clock
+    kHudClock = 0x4,            // cOVStateHUD1P's widget flags (docs/tracks/FREERIDE.md 1): the clock
     kHudCollectibles = 0x80,    // the collectibles' count
     kHudMoney = 0x100,          // the money
     kHudOpponent = 0x8000000    // the two-rider points comparison ("OPPONENT"): reads Players[1 - rider], so a

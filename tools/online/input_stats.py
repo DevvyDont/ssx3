@@ -10,7 +10,7 @@ folder it finds: $SSX3_SAVE_DIR, ~/.local/share/ssx3, the play folder (tools/pc/
 save folders under
 /mnt/c/Users/*/AppData/Roaming/SSX3.
 
-What it reports (notes/online/INPUT_STATS.md has the method; notes/online/DESIGN.md sections 4.1 / 4.4 the protocol):
+What it reports (docs/online/INPUT_STATS.md has the method; docs/online/DESIGN.md sections 4.1 / 4.4 the protocol):
 - per-tick change rates: the fraction of ticks whose input differs from the previous tick's, with every value
   quantised as cInputSync sends it ((int)(value * 255), 8 bits) and at 7 and 6 bits, per group (buttons 0-13, the
   analog triggers 14-15, the sticks 16-23) and for the whole pad; also at 30 Hz (a sample every second tick, as the

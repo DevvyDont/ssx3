@@ -1,6 +1,6 @@
 /**
  * @file anyinput.h
- * @brief Host platform layer: "any input" for the title screen (round T1, notes/port/TEXT.md). Never compiled by the
+ * @brief Host platform layer: "any input" for the title screen (round T1, docs/port/TEXT.md). Never compiled by the
  * PS2 build.
  *
  * The PS2's title continues on Start or Cross. With the setting title_any_input (pc/title.cpp) any fresh press does:

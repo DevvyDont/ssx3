@@ -1,5 +1,5 @@
 // pc/net/session.cpp: the online session's server and client state machines (rounds N1B, N1C;
-// notes/online/SESSION.md). Host build only. Single-threaded per object: the caller serialises the calls (the game's
+// docs/online/SESSION.md). Host build only. Single-threaded per object: the caller serialises the calls (the game's
 // adapter holds one lock for its main thread and its receive pump); every function takes the host clock reading it
 // acts at.
 #include "session.h"
@@ -1282,7 +1282,7 @@ int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint
     c->ctrlFrom = 0;
     c->lostAt = -1;
     c->loadPct = -1;
-    c->capFixed = kNetCapAdaptive;      // round N1C: the adaptive cap (notes/online/SESSION.md 8.6)
+    c->capFixed = kNetCapAdaptive;      // round N1C: the adaptive cap (docs/online/SESSION.md 8.6)
     c->cap = kNetPredictCap;
     c->holdDepth = 22;
     for (i = 0; i < kNetRing; i++) {

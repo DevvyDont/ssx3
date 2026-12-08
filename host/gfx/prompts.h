@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, the button prompts (round K1; notes/port/INPUT.md "Button prompts"). Never compiled
+// Host platform layer: plat/gfx, the button prompts (round K1; docs/port/INPUT.md "Button prompts"). Never compiled
 // by the PS2 build.
 //
 // Every PS2 button picture the game shows is a sub-rectangle of one texture page, "helpbutton_ps2" (256 x 256), which
@@ -36,7 +36,7 @@ void GfxPromptForgetTexture(int id);
 int GfxPromptIsPage(int id);
 
 /**
- * Round K3 (the Controls page's binding rows; notes/port/INPUT.md "The Controls page"): whether family @p family has
+ * Round K3 (the Controls page's binding rows; docs/port/INPUT.md "The Controls page"): whether family @p family has
  * an icon for one physical input. @p input is an SDL scancode for kGfxPromptKeyboard, else a gamepad input
  * (ePlatPadInput, plat/input.h; the face buttons by their label on @p device, an ePlatDevice). Family ps2 shows the
  * button page's picture of it, the others their atlas cell. @return 1 when it can be drawn (the PC renderer runs and

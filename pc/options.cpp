@@ -1,4 +1,4 @@
-// pc/options.cpp: the PC's entries in the game's Options screens (rounds P1, O1; notes/port/OPTIONS.md). Host build
+// pc/options.cpp: the PC's entries in the game's Options screens (rounds P1, O1; docs/port/OPTIONS.md). Host build
 // only.
 //
 // The Options list (cFEStateOptions, the screen "18options": entries "1".."8", Game Options, Sound Options,

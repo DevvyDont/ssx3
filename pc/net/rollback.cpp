@@ -1,5 +1,5 @@
 // pc/net/rollback.cpp: whole-state rollback of the simulation and its sync test (online N0a, part 1;
-// notes/online/ROLLBACK.md, DESIGN.md §4.2.3, §4.3, §4.3.1, RESIDENCY.md H1-H3). Host build only.
+// docs/online/ROLLBACK.md, DESIGN.md §4.2.3, §4.3, §4.3.1, RESIDENCY.md H1-H3). Host build only.
 //
 // The rollback set is the game's memory: the arena up to its high-water mark (the presentation pool above it is
 // outside, host/plat/rollset.c), the game's own .data / .bss (between the link's markers), the scratchpad and the VU
@@ -48,9 +48,9 @@
 // (a diagnostic) compares the set after each re-simulated frame's update with its first run's at the same point and
 // counts the words each frame's render changes: DIR/words.txt (per word: the count, the first frame, its depth in the
 // re-simulation, the two values, the render's count), DIR/frames.txt (per re-simulated frame, the differing runs),
-// DIR/diff.txt (the words that differ after whole rollbacks) and an arena dump (notes/online/ROLLBACK.md §7).
+// DIR/diff.txt (the words that differ after whole rollbacks) and an arena dump (docs/online/ROLLBACK.md §7).
 //
-// The results gate (round N0F, notes/online/COVERAGE.md): the finish's game-flow change (cRaceHandler::OnUpdate's
+// The results gate (round N0F, docs/online/COVERAGE.md): the finish's game-flow change (cRaceHandler::OnUpdate's
 // cGame::setState(kGFSM_Finishline), applied by the next frame's cGame::updateState) is held back while the tick that
 // asked for it is not confirmed, so a predicted finish never starts the results; once confirmed, the frame that
 // applies it is the first frame after that tick in every run (a rollback's re-simulation applies it there). On with
@@ -61,7 +61,7 @@
 // frame), and the rollback after it goes back to the same point with the recorded input; its re-simulated ticks
 // must match their first runs again, and the predicted frame's record takes the corrected hash.
 //
-// Round N0A4 (notes/online/ROLLBACK.md §11): the re-simulated tick's cost. In copy mode the arena's pages stay
+// Round N0A4 (docs/online/ROLLBACK.md §11): the re-simulated tick's cost. In copy mode the arena's pages stay
 // read-only from a race's first point until their first write (host/plat/rollset.c PlatSetProtectBegin; about 740 of
 // 3,950 pages are written in a race): points copy, and restores put back, only the written pages (a page a point did
 // not copy is put back from its contents before its first write). SSX3_ROLLBACK_SPLIT=0 copies the whole set;
@@ -72,7 +72,7 @@
 // (PcRollbackCatchUp; SSX3_ROLLBACK_CATCHUP=T tests it) takes no points for ticks a rollback at its target could not
 // reach. PcRollbackRequest answers whether the ring can serve the request (kPcRollbackOutOfRing: resynchronise).
 //
-// Round N0A5 (notes/online/ROLLBACK.md §12): BXrandom, the presentation's generator, is rolled back with the set and
+// Round N0A5 (docs/online/ROLLBACK.md §12): BXrandom, the presentation's generator, is rolled back with the set and
 // re-simulated (the re-simulated renders draw from it as the first runs did), so a correction leaves it as a run
 // without the wrong prediction would have: drawing it in a predicted frame no longer shifts every later draw (a
 // shattered tree's pieces, the particles). Each faithful re-simulated frame must start from its first run's value
@@ -80,7 +80,7 @@
 // takes the points of its first two frames after the target, then of every second frame, and its last
 // (SSX3_ROLLBACK_RESIM_POINTS=N, copy mode; 1: all); a point it skipped is stale, and a rollback to it starts a frame
 // earlier. SSX3_SYNCTEST_DIFF leaves wrong re-simulations out and takes a correction's state as the frame's reference.
-// Round N3D (notes/online/ROLLBACK.md section 14): lean points. With the split a point holds the set's other ranges and
+// Round N3D (docs/online/ROLLBACK.md section 14): lean points. With the split a point holds the set's other ranges and
 // only the arena pages written since the race's first point (the split's conversion log, in its order); every other
 // arena page is restored from the split's image. A point is ~4 MB, not a full copy's 22.7 MB, so the default ring fits
 // a rendered 32-bit client (SSX3_ROLLBACK_LEAN_POINTS=0: full copies). Each point's buffer grows on demand. An online
@@ -234,7 +234,7 @@ struct sCost {
 };
 
 /**
- * Round N4 (notes/online/ROLLBACK.md section 15): a snapshot of the chain, a copy of the lean point of the frame
+ * Round N4 (docs/online/ROLLBACK.md section 15): a snapshot of the chain, a copy of the lean point of the frame
  * entered after a race tick whose state hash the server confirmed (the other ranges, then the arena's written pages
  * convLog[0 .. pts)), and that tick's rebuilt pads (pc/net/race PcRaceSnapGet).
  */
@@ -1697,7 +1697,7 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
         s.cost.seamNs += tu1 - tu;
         s.cost.updateNs += Now() - tu1;
         if (s.resimRender && next.renders != r.renders) {   // its first run rendered after the update: so does
-            unsigned long long tr = Now();                  // this one, dropping the frame (notes/online/ROLLBACK.md
+            unsigned long long tr = Now();                  // this one, dropping the frame (docs/online/ROLLBACK.md
             const int discarding = cNullGraphicsMan::discarding();  // (round N3E: the session's freeze stays)
             cNullGraphicsMan::setDiscard(1);                // §9; its sound calls replay as the update's)
             GfxSetLean(s.lean);

@@ -78,7 +78,7 @@ struct sRiderChannel {
 };
 
 // One per rider in the race, indexed by the *other* rider's mAIIndex (cRider_checkOpponentCollisions: rider-vs-rider contact and shove
-// timing). 6 of them fill cRider 0x000-0x0D8 exactly: a fixed 6-rider table (notes/subsystems/riders-cap.md).
+// timing). 6 of them fill cRider 0x000-0x0D8 exactly: a fixed 6-rider table (docs/subsystems/riders-cap.md).
 // It is On Tour's struct tOpponentInfo (0x20: IsValid, IsHuman, XYDist, Theta, CollideTick, OverlapTick, PunchTick,
 // ShouldTaunt, LastTauntTick; its two leading bools are words in retail, so retail is 0x24 with the same order).
 // [Views group A: IsHuman added at 0x4; the other On Tour names are noted per field, not applied.]

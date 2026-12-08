@@ -1,4 +1,4 @@
-// pc/framerate.cpp: the PS2's 30 fps locks (round M2; notes/port/FRAMERATE.md §7). Host build only.
+// pc/framerate.cpp: the PS2's 30 fps locks (round M2; docs/port/FRAMERATE.md §7). Host build only.
 //
 // cGame::update (src/main/gameload.cpp) decides cAppMan::mLock30Fps once per tick: 1 with two views (split screen),
 // else when the world painter's value at view 0's camera is over 0.9 (render state 6, the SkyBox query's float,

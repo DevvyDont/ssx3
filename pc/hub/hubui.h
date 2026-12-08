@@ -1,4 +1,4 @@
-// pc/hub/hubui.h: round UX4's online screens on pc/ui (notes/online/UX1.md sections 2.2, 8 and 11). Host build only.
+// pc/hub/hubui.h: round UX4's online screens on pc/ui (docs/online/UX1.md sections 2.2, 8 and 11). Host build only.
 //
 //   - pc/hub/hublobby.cpp: the lobby (the roster, the live assignment, the race card, the host's actions, Ready and
 //     Leave), the track sheet over it, Match found (a quick match's line-up and "Loading in N"), and the lobby after a

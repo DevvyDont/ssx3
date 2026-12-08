@@ -1,4 +1,4 @@
-// Host platform layer: plat/iop, the IOP side of the PS2 as seen from the EE (notes/port/PLATFORM.md).
+// Host platform layer: plat/iop, the IOP side of the PS2 as seen from the EE (docs/port/PLATFORM.md).
 //
 // The game's bxIop_* functions (src/seg/seg_21A1C0.cpp) stay as they are; this file is the SIF library under them.
 // The host has no IOP: a reboot or a module load succeeds at once (except the drivers of hardware the host doesn't

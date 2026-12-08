@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, the D3D11 back end (notes/port/PORT_LAYER.md P3). Never compiled by the PS2 build.
+// Host platform layer: plat/gfx, the D3D11 back end (docs/port/PORT_LAYER.md P3). Never compiled by the PS2 build.
 // No game headers and no Windows headers here: cPCGraphicsMan includes this next to the game's.
 //
 // cGfxD3D11Backend (d3d11backend.cpp, Windows only) draws each frame's sGfxDrawList with Direct3D 11 into a 640 x 448

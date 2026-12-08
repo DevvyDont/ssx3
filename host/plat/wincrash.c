@@ -1,4 +1,4 @@
-// Host platform layer, Windows only: process setup and the crash report (notes/port/WIN32.md).
+// Host platform layer, Windows only: process setup and the crash report (docs/port/WIN32.md).
 //
 // The Linux host reports crashes with an LD_PRELOAD handler (BOOT.md, scratch boot/segv3.so); Windows has no
 // preload, so the image reports its own: an unhandled exception (after hwmap.c's vectored handler declined it) prints

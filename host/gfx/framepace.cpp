@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, the frame pacer (see framepace.h; notes/port/FRAMERATE.md). Never compiled by the PS2
+// Host platform layer: plat/gfx, the frame pacer (see framepace.h; docs/port/FRAMERATE.md). Never compiled by the PS2
 // build.
 #include <malloc.h>
 #include <math.h>
@@ -39,10 +39,10 @@ int gGameplay = 1;                  ///< round O2: a race, not paused (GfxPaceSe
 unsigned int gGen = ~0u;            ///< the settings' generation last read
 int gRenderThread = -1;             ///< round R1: settings render_thread (read once; -1: not yet)
 int gRtCheck;                       ///< round R1: SSX3_RT_CHECK=1: the render thread's ownership rules checked
-// round FP1: test switches, off by default (notes/port/RENDERTHREAD.md section 14)
+// round FP1: test switches, off by default (docs/port/RENDERTHREAD.md section 14)
 int gStressUs;                      ///< SSX3_PACE_STRESS=US: random pauses of up to US us in the hand-over's windows
 int gGuard;                         ///< SSX3_PACE_GUARD=1: guard bytes after the pacer's arrays; 2: + heap walks
-// round FP2: a test switch, off by default (notes/port/FRAMERATE.md section 13)
+// round FP2: a test switch, off by default (docs/port/FRAMERATE.md section 13)
 unsigned long long gSlowPictureNs;  ///< SSX3_TEST_PICTURE_MS=MS[:F]: every picture takes at least MS ms (SlowPicture)
 int gSlowPictureFrom;               ///< ... from pad frame F on, and never on a loading screen (SlowPicture)
 int gSlowPictureLoads;              ///< round FP3: SSX3_TEST_PICTURE_LOADS=1: on loading screens too
@@ -642,7 +642,7 @@ private:
     unsigned long long intervalNs() const;
     void scheduleNext(unsigned long long startNs);
     int copyTick(sTick& t, const sGfxDrawList& list);
-    // round R1: the render thread (notes/port/RENDERTHREAD.md)
+    // round R1: the render thread (docs/port/RENDERTHREAD.md)
     int startThread();
     void publish(const sGfxDrawList& list, unsigned long long now);
     void take();
@@ -1815,7 +1815,7 @@ void cGfxPaceBackend::Drop()
     mLogDropped++;
 }
 
-// ---- round R1: the render thread (notes/port/RENDERTHREAD.md) ------------------------------------------------------
+// ---- round R1: the render thread (docs/port/RENDERTHREAD.md) ------------------------------------------------------
 
 /** Round R1: the render thread's entry. */
 void* RenderMain(void* pacer)
@@ -1970,7 +1970,7 @@ void cGfxPaceBackend::StopThread()
     // game: main's EndFrame then returns at once (mStop). With mThreadOn 0 it took the single-threaded path, whose
     // two slots (mNewer ^= 1) do not include the render thread's third: from slot 2 it copied the tick into
     // mTicks[3], past the array, growing "arrays" read from the members after it (a realloc of a wild pointer: the
-    // heap reported a corruption, 0xC0000374, in copyTick; notes/port/RENDERTHREAD.md section 14).
+    // heap reported a corruption, 0xC0000374, in copyTick; docs/port/RENDERTHREAD.md section 14).
     HostLog("pace", "render thread: stopped; main waited %u times for it to take a tick (%.2f ms in all, %.2f ms at "
             "most) in %u ticks; its newer tick in slot %d", mFenceWaits, mFenceNs / 1e6, mFenceMaxNs / 1e6, mPubSeq,
             mNewer);

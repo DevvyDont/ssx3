@@ -1,4 +1,4 @@
-// Host platform layer: plat/input, cPCPadDevice at EA's pad factory seam (see input.h; notes/port/INPUT.md).
+// Host platform layer: plat/input, cPCPadDevice at EA's pad factory seam (see input.h; docs/port/INPUT.md).
 // Never compiled by the PS2 build.
 //
 // The class is a thin shell: it keeps a player number and forwards to input.c, so this C++ unit calls only C

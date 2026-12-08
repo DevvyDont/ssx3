@@ -1,9 +1,9 @@
-"""SSX Tricky patch surfaces (0-19) -> the IR surface enum (SSX 3's eSurfaceType, notes/tracks/IR.md 2.1).
+"""SSX Tricky patch surfaces (0-19) -> the IR surface enum (SSX 3's eSurfaceType, docs/tracks/IR.md 2.1).
 
 Total over Tricky's 20 values (PLAN 3.7 rule 2). Every row has a status: `verified` (the meaning is checked on the
 disc and the target is the obvious SSX 3 surface), `provisional` (a reasoned proposal, flagged for review), or
 `unseen` (no patch on the user's disc uses the value: mapped so the table is total; its meaning is unknown). The
-evidence per row is in notes/tracks/TRICKY.md section 4. Tricky's names in quotes are second-hand (the community's
+evidence per row is in docs/tracks/TRICKY.md section 4. Tricky's names in quotes are second-hand (the community's
 enum), not checked against the game's code; the "disc" column is what our survey of all 12 PBDs shows.
 """
 

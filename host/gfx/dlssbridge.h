@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, the game's side of DLSS / DLAA (round D2, notes/port/AA.md). Never compiled by the
+// Host platform layer: plat/gfx, the game's side of DLSS / DLAA (round D2, docs/port/AA.md). Never compiled by the
 // PS2 build. No NVIDIA code and no Windows headers here (d3d11backend.cpp and plat/gfxsettings.c include it).
 //
 // DLSS runs in a helper program, ssx3_dlss.exe (host/dlss/: 64-bit, linked with NVIDIA's NGX), because the game is

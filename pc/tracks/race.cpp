@@ -1,5 +1,5 @@
 // pc/tracks/race.cpp: race logic for imported tracks that SSX 3 has no native form for (track import round T3A;
-// notes/tracks/COMPILER.md 8, PLAN.md 4.3 and 4.5). Host build only.
+// docs/tracks/COMPILER.md 8, PLAN.md 4.3 and 4.5). Host build only.
 //
 // 1. Reset volumes. A compiled world may carry a behaviour member, data/worlds/<world>.beh (tools/tracks/compile.py),
 //    next to its .sdb / .ssb. It lists oriented boxes: a rider whose position is inside one resets, as SSX 3's own
@@ -841,7 +841,7 @@ AutopilotTick sAutopilotRing[kAutopilotRing];
  * pad only while the race is live: once the rider has finished (the bot releases it), the race is over (AIS_EndRace,
  * cAI::isRaceFinished) or a replay plays or has played (cReplay::State 1-9, 13, 14: the results' background replay),
  * it writes nothing, so the device pad (a pad script, or no input) drives the results (round FR1). The replay plays
- * its recorded input either way (it leaves the race's path with or without the autopilot: notes/online/RACE.md,
+ * its recorded input either way (it leaves the race's path with or without the autopilot: docs/online/RACE.md,
  * section 12).
  */
 void Autopilot(cGame* game)
@@ -1597,7 +1597,7 @@ void TrickBoost(cRider* r, float t)
  * timers; riders in the AI's order, one rider per pickup.
  */
 /**
- * Round OM1b: a Jam's pickups (notes/online/MODES_ONLINE.md section 11): each rider's own. A rider that hits a live
+ * Round OM1b: a Jam's pickups (docs/online/MODES_ONLINE.md section 11): each rider's own. A rider that hits a live
  * pickup it has not taken in this heat takes it (Pickups' effects); the pickup stays live for the others (never dead
  * here), and the rider's taken bit (pc/net/format.cpp, in the rollback set) stops it taking that one again. The burst
  * fires for every take; the shown rider's taken pickups are not drawn (PcTracksPickupHidden: presentation only).

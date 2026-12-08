@@ -1,4 +1,4 @@
-// Host platform layer: plat/perf, the performance telemetry (round P1; notes/port/TELEMETRY.md). Never compiled by the
+// Host platform layer: plat/perf, the performance telemetry (round P1; docs/port/TELEMETRY.md). Never compiled by the
 // PS2 build.
 //
 // The measurements behind the performance overlay (gfx/perfoverlay) and SSX3_PERF_LOG: pictures per second, the main

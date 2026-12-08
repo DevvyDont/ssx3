@@ -2,7 +2,7 @@
 #define PLAT_EESYSTEM_H
 // PORT: the EE system instructions the game issues as inline asm, as platform functions. The PS2 build keeps its asm
 // (`#if EE_INLINE_ASM`, eeasm.h); every other build calls these instead. Declared here only: the platform layer
-// implements them (notes/port/PLATFORM.md: interrupts become virtual INTC events, so ei / di guard those).
+// implements them (docs/port/PLATFORM.md: interrupts become virtual INTC events, so ei / di guard those).
 
 #ifdef __cplusplus
 extern "C" {

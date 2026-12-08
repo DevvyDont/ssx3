@@ -1,5 +1,5 @@
 // pc/tracks/hits.cpp: SSX Tricky's Cracked node (type 14) for imported tracks: the panes that crack and break under
-// the riders (Tokyo Megaplex's 20 Mdl_Glass_Pane; round R2B; notes/tracks/TRICKY.md 20, COMPILER.md 17). Host build
+// the riders (Tokyo Megaplex's 20 Mdl_Glass_Pane; round R2B; docs/tracks/TRICKY.md 20, COMPILER.md 17). Host build
 // only.
 //
 // SSX 3 has no node with a strength, so the strength lives here; everything else is the world's own SSX 3 scripts and

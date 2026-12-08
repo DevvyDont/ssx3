@@ -2,7 +2,7 @@
 """Self-test of the SSX (2000) readers on synthetic data only (no game data): BIGF, SHPS GIMX, .wdx, .wdf, .aip.
 
     python3 -I tools/tracks/importers/og/selftest.py
-Each format is built by hand from notes/tracks/OG.md's layouts, read back, and re-encoded byte for byte.
+Each format is built by hand from docs/tracks/OG.md's layouts, read back, and re-encoded byte for byte.
 """
 import struct
 import sys

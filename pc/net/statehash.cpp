@@ -1,5 +1,5 @@
-// pc/net/statehash.cpp: the per-tick state hash of the simulation (online N0b; notes/online/DESIGN.md §4.8,
-// notes/online/DETERMINISM.md). Host build only.
+// pc/net/statehash.cpp: the per-tick state hash of the simulation (online N0b; docs/online/DESIGN.md §4.8,
+// docs/online/DETERMINISM.md). Host build only.
 //
 // Two machines (or a run and its rollback replay) that simulate the same ticks must end each tick with the same
 // state. The hash covers the simulation's named numeric fields, never raw memory: the game's structs hold pointers

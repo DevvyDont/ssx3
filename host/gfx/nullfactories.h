@@ -1,5 +1,5 @@
-// Host platform layer: plat/gfx, the null twins of the other renderer factories (notes/port/PLATFORM.md plat/gfx;
-// notes/port/INVENTORY.md §8). Never compiled by the PS2 build.
+// Host platform layer: plat/gfx, the null twins of the other renderer factories (docs/port/PLATFORM.md plat/gfx;
+// docs/port/INVENTORY.md §8). Never compiled by the PS2 build.
 //
 // EA's factories pick the platform subclass of each generic renderer class. Per factory, on the host:
 //   cGraphicsMan_construct      cPS2GraphicsMan   -> cNullGraphicsMan (nullgraphicsman.h)

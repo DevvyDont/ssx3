@@ -1,5 +1,5 @@
 """SSX Tricky's waving flags (Flag, node 13) and jumbotron screens (Movie, node 23) -> the Track IR's screens chunk
-(IR schema 1.19; notes/tracks/IR.md 29, TRICKY.md 26). Render only.
+(IR schema 1.19; docs/tracks/IR.md 29, TRICKY.md 26). Render only.
 
 Sources, all on the user's disc, read only, at convert time: the SSF's effect records, the PBD's models, instances and
 mesh packets, DATA/VIDEO/J<course>.SSS. Nothing of them is in the source.

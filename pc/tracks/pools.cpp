@@ -1,4 +1,4 @@
-// pc/tracks/pools.cpp: the world cache's block pools on the host (track import round T0c; notes/tracks/T0.md 8,
+// pc/tracks/pools.cpp: the world cache's block pools on the host (track import round T0c; docs/tracks/T0.md 8,
 // PLAN.md D9 and D14). Host build only.
 //
 // cWorldCache::init builds a cWorldMemoryMan each time a world loads, and its constructor sizes the three block pools

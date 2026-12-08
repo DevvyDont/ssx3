@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The determinism audit (online N0b, notes/online/DETERMINISM.md; DESIGN.md section 4.7): both host binaries of a
+"""The determinism audit (online N0b, docs/online/DETERMINISM.md; DESIGN.md section 4.7): both host binaries of a
 build.
 
     python3 tools/pc/determinism_audit.py OUT [--target linux|win32|both] [--report FILE.md] [--quiet]

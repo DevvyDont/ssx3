@@ -1,4 +1,4 @@
-"""SSX Tricky's effect chains -> the Track IR's scripts chunk (IR schema 1.7; notes/tracks/IR.md 18, WSCRIPT.md 7-8,
+"""SSX Tricky's effect chains -> the Track IR's scripts chunk (IR schema 1.7; docs/tracks/IR.md 18, WSCRIPT.md 7-8,
 TRICKY.md 18).
 
 Sources, all on the user's disc, read only: the SSF's slot sets and effect streams (TRICKY.md 13.1), the PBD's

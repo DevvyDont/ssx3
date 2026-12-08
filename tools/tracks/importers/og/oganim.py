@@ -1,4 +1,4 @@
-"""SSX (2000)'s mesh animations -> the Track IR's node `anim` (IR.md 11.1, 17; round T7E, notes/tracks/OG.md 16).
+"""SSX (2000)'s mesh animations -> the Track IR's node `anim` (IR.md 11.1, 17; round T7E, docs/tracks/OG.md 16).
 Standard library only.
 
 The block (a .wdr mesh record's +0x1C, an offset from the mesh; 0xDEADBEEF none; 0x21a950 / 0x21aa08 make it and its

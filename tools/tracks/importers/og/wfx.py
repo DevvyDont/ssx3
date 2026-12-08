@@ -1,4 +1,4 @@
-"""SSX (2000)'s world effects and collision `<track>.wfx`: a reader and a byte-identical writer (notes/tracks/OG.md
+"""SSX (2000)'s world effects and collision `<track>.wfx`: a reader and a byte-identical writer (docs/tracks/OG.md
 13.4).
 
 Little-endian, read on the disc (all 9 tracks re-encode byte-identical, `importer.py check`):

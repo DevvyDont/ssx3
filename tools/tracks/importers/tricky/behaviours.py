@@ -1,5 +1,5 @@
 """SSX Tricky's object behaviours that SSX 3 has no native form for -> the Track IR's behaviours chunk (IR schema 1.3;
-notes/tracks/IR.md 13, TRICKY.md 13, COMPILER.md 11).
+docs/tracks/IR.md 13, TRICKY.md 13, COMPILER.md 11).
 
 Sources, all on the user's disc, read only: the SSF's effect stream (an object's slot set, slot 1 = a rider's hit;
 type-0 records construct a node whose word +8 is its type, type-7 records apply an effect to another instance), the
@@ -23,7 +23,7 @@ and is described (not transcribed) in TRICKY.md 13.
 - lap_gate: a race line holding Tricky's lap code 12 (Megaplex): the finish line counts on the 4th pass only (the
   game's own counter for that course: the start section and three laps). `marker_left`: the lap marker's distance
   left on its line (cm; Megaplex 3,612, 36 m before the finish), where the counter drops and the lap texts show.
-- pickup (round T5F; notes/tracks/FREESTYLE.md 2): an object whose hit effect holds record 14, Tricky's trick-multiplier
+- pickup (round T5F; docs/tracks/FREESTYLE.md 2): an object whose hit effect holds record 14, Tricky's trick-multiplier
   gem (0x11e660): `value` the multiplier (2, 3 or 5), `dead` when the chain then makes it dead (a State node of
   argument 2: hidden, no collision; the gems' chains: the pickup, two particle records, State 2). Its hit is
   Tricky's rider-versus-static-objects test (0x125088 -> 0x25b878; round R2G, TRICKY.md 25.3): the rider's body box

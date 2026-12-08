@@ -1,4 +1,4 @@
-// pc/hub/hubstore.cpp: round H5's stored sign-in and the sign-in page's browser (pc/hub/hubstore.h; notes/online/HUB.md
+// pc/hub/hubstore.cpp: round H5's stored sign-in and the sign-in page's browser (pc/hub/hubstore.h; docs/online/HUB.md
 // section 16). Host build only.
 //
 // Windows: crypt32.dll (CryptProtectData / CryptUnprotectData), shell32.dll (ShellExecuteW) and ole32.dll

@@ -19,7 +19,7 @@
 // the host still touches. Faults outside the trapped pages go to the previous handler (a crash reporter, or the
 // default action); they are never swallowed.
 //
-// Windows (notes/port/WIN32.md): the same layer on a vectored exception handler (an access violation, then
+// Windows (docs/port/WIN32.md): the same layer on a vectored exception handler (an access violation, then
 // EXCEPTION_SINGLE_STEP after the trap flag), the windows from VirtualAlloc, and the counts at exit or on the SSX3_CTL
 // control file (eekernel.c). The handler also emulates the EE mirrors of memory Windows cannot alias (mem.c,
 // HwMirrorRange): the image's .data / .bss, the game arena (a section of the image) and the host stacks.

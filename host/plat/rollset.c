@@ -1,4 +1,4 @@
-// Host platform layer: the memory online rollback works on (notes/online/ROLLBACK.md, ROLLBACK_HOST.md, RESIDENCY.md
+// Host platform layer: the memory online rollback works on (docs/online/ROLLBACK.md, ROLLBACK_HOST.md, RESIDENCY.md
 // H1). Host builds only; the PS2 build never compiles this file (configure.py globs only src/ and asm/).
 //
 // - The game's own .data / .bss: four marker objects that tools/pc/host_build.py links around the game units and

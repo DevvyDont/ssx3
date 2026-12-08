@@ -1,0 +1,165 @@
+<!-- Published copy of the working note tracks/FE.md (privacy-scrubbed and regenerated): do not edit it here. -->
+
+# Track import FE: the Track Packs menu (round FE2)
+
+The player's way into imported tracks, after the user's design (FE_PROPOSAL.md (private notes) §7, D6 in PLAN.md). Host build only:
+the PS2 build gains three `PC_HOOK` lines that compile to nothing there. Base: fork 15d08d58 (2026-12-05).
+
+## 1. The screens
+
+- **Select Peak** (`cUITemplate_MAP`, style 0, single player and Multi Play; not the online challenge path,
+  `cFEStateNet_fePath == 1`). A 4th row, "Track Packs", under Peak 1. It is the map's spare "Mountain" row (item 3 of
+  `SP_PeakList`, hidden by retail at style 0), shown and named by hook `track_packs_row`. With it focused the help line
+  reads "Imported tracks: SSX (2000), SSX Tricky and custom." (it fits at 4:3 and 16:9); the right panel keeps the
+  map's mountain picture (open item 5).
+- **Screen 1, track select** (`cPCStateTrackPacks`, pc/fe/trackpacks.cpp, a `cPCStateTabbedMenu` page on the game's
+  "11my_rules" screen, state id 20 as My Rules):
+  - L1 / R1 tabs "SSX 2000", "Tricky", "Custom" (wrapping), the current one highlighted; it opens on the first pack
+    with tracks.
+  - The tab's tracks on the left, in the pack's order; the focus bar ends at the dashed divider.
+  - Right of the divider, the focused track's modes, greyed: a peek, never focusable.
+  - The info panel: the picture in an orange frame, the name in the bar's orange, the description (word-wrapped to
+    4 lines, "..." after) and the mode list ("- Race") in the help line's dark text.
+  - An empty tab shows "No tracks yet" and a help line: "SSX (2000) tracks appear here once imported from your
+    disc.", "SSX Tricky tracks appear here once imported from your disc.", "Custom tracks appear here once compiled
+    and mounted." (round T7G: one per pack).
+- **Screen 2, mode select** (the same page, step 2): the left column holds the chosen track only; the modes are active,
+  the focus bar on them from the divider. Modes the port cannot start yet stay focusable but greyed, with the reason
+  as the help line and no Select prompt (as the map's locked peaks); Cross on one plays the error sound.
+- **Back:** step 2 -> step 1 (the same track focused); step 1 -> Select Peak (the map's own `getPrevState(20)`, focus on
+  Peak 1); My Rules / Bragging Rights -> step 2 of the same track and mode (hook `track_packs_back`; the pick is
+  dropped, location 22 left).
+- **Sounds and prompts** are the game's: kMenuSelect, kMenuCancel, kMenuError, kMenuNavHorizontal; the Select /
+  Previous legend; pad and keyboard through the game's input.
+
+## 2. The route
+
+| Step | What runs |
+|---|---|
+| Select Peak row | `track_packs_row` in `cUITemplate_MAP::setupPeakInfo` (after it hides the row) and `setupLayout`'s Select Peak case: un-static, show, name the row; its help while focused |
+| Cross on the row | `track_packs_select` first in `cFEStateEventSelect::onWidgetEvent`: on kONNEXT for the row (map state 0, style 0, not online) it runs the map's own exit (the transition's `handleEvent(1, 0)`, "TransitionOut", push) to the browser and returns handled |
+| Cross on a mode | `PcPacksStart` (pc/tracks/packs.cpp): location index 0 (Snow Jam, the host) and BAM as the map's accept, `setGameMode` / `setGameEvent` / `submit`, the world's reset volumes (`PcTracksRaceLoad`), then `PcTracksEnter` repoints the race to location 22 with the mode's world `<engine>_R` / `_F` / `_S` |
+| Next state | Race: the map's next state (`cFECustom::getNextState` as state 19): My Rules (game paths 0 / 1) or Bragging Rights (2), then the retail flow to loading. Free Ride: My Rules has no free-ride rule list (`cFEStateRuleSelect::onCreateScreen`: race, slopestyle, big air, superpipe, rival only; event 12 left it null and it faulted), so the page takes My Rules' own accept, `getNextState` as state 20, which sets the loading module |
+| Back from My Rules | `track_packs_back` in `cFEStateRuleSelect` / `cFEStateBraggingRights` kONPREV: while a pick is active, the browser at step 2 replaces the map state retail built |
+| Next front end | `fe_start` leaves location 22 (location.cpp); `PcPacksPicked` forgets the pick (`PcPacksEnded` keeps it once). After a free ride's or a Freestyle's Quit, `track_packs_return` (`cRealFE::loadStartState`'s title case) opens the browser on that track's modes, that mode focused (rounds FR1, T5F; FREERIDE.md, FREESTYLE.md), and first sets player 1's controller mask as the lodge does after a game (T5F3: the title's Press Start is skipped, and a retail state built with mask 0, My Rules, takes no pads; FREESTYLE.md 7.1); after a race, the title as before |
+
+The dev selector (`SSX3_DEV_TRACK`, T0.md §3) is untouched: it acts only when the race is still at location 0 at
+`game_start`, and a pick has moved it to 22, so a menu pick wins and a retail Snow Jam event still gets the dev track.
+
+## 3. The registry and the files of a track
+
+`PcPacksScan` (once, on the first browser) lists every `/DATA/WORLDS/*.JSON` the mounts serve
+(`PlatOverlayPathAt`, new in host/plat/overlay) and reads each with `PlatOverlayReadPath`:
+
+```
+{"pack": "tricky", "order": 7, "engine": "TRK_PIPE", "title": "Pipedream", "description": "...",
+ "modes": ["race", "freestyle", "freeride"], "row": "0/44/-1", "picture": "/DATA/WORLDS/TRK_PIPE.SSH"}
+```
+
+- `pack`: "ssx", "tricky", else Custom. `order`: the place in the pack (then the title). `engine`: the worlds' stem
+  (default: the file's name). `row`: the map row, as `SSX3_DEV_TRACK_ROW` (default: the host event's).
+- `modes`: "race", "freestyle", "bigair", "rival", "freeride". A mode is listed when the JSON names it; it can start
+  when its world is mounted (`<engine>_R.BIG` race / rival, `_F` free ride, `_S` freestyle / big air) and the port
+  runs it.
+- `picture`: an SSH in the mount (the front end's picture loader: 8-bit, at most 68,000 bytes, as SSX 3's map
+  pictures). `description`: ASCII, at most 199 bytes.
+- A malformed file is logged and skipped; at most 64 tracks.
+
+**How a pack is added.** tools/port/play.sh's track block runs tools/port/track_fe.py for each converted Tricky course:
+it writes `builds/x/tracks/<code>/mount/DATA/WORLDS/TRK_<CODE>.JSON` (gitignored, beside the worlds) from the IR
+manifest (title, modes) and report_F.json (row), in Tricky's course order. With `SSX3_TRICKY_ISO` set it also takes,
+from the user's disc (tools/tracks' disc reader and RefPack decoder, read only):
+
+- the description: Tricky's own course text, DATA/LANG/AMERICAN.LOC (the ten course strings from "Garibaldi is ...",
+  plus Trick Tutorial's "Practice all the tricks ..."); else a neutral line;
+- the picture: the course's loading picture, DATA/TEXTURES/PS2LOAD.BIG (a C0FB archive) `ldtrack<name>.ssh`, RefPack,
+  a 256x256 8-bit SSH of 66,768 bytes; its palette is reordered into the GS's CSM1 order SSX 3's pictures keep (plain
+  order shows scrambled colours). Trick Tutorial has none (no frame, no picture).
+
+play.sh's launcher list gains `ssx3.bat`, all the converted tracks' mounts at once (the menu needs them together).
+Custom packs need only the same JSON beside their worlds.
+
+**SSX (2000)** (round T7G, OG.md 18.1): play.sh converts the nine courses from the user's image (SSX3_OG_ISO, default
+`builds/SSX (USA).bin`) into `builds/x/tracks/og_<code>/` and runs `track_fe.py DIR CODE ORDER --og IMAGE`, which
+writes `OG_<CODE>.JSON` ("pack": "ssx", "engine": "OG_<CODE>") and `OG_<CODE>.SSH`:
+
+- the modes SSX (2000)'s own track select screen offers (the OG importer's `offers`: the executable's left-out masks);
+  Showoff is Slopestyle (its `_S` world takes OG's clock), OG's Warm Up mode is Free Ride;
+- the course's own description (AMERICAN.LOC's course blocks; Warm Up: its loading tip);
+- its loading picture (DATA/TEXTURES, 512 x 512) halved to the 256 x 256 the picture buffer holds, palette in CSM1;
+- `"unbuilt"`: a listed mode's world the compiler refused (Tokyo Megaplex's Slopestyle: 8 checkpoints over 6) gets this
+  help line instead of "Its world is not built" (packs.cpp).
+
+The order is OG's: Warm Up (its first mode), then its track select list (Snow Dream, Elysium Alps, Mesa Blanca,
+Merquery City, Tokyo Megaplex, Pipe Dream, Aloha Ice Jam, Untracked).
+
+## 4. Modes
+
+| Mode | World | Game mode / event | In the port | Why |
+|---|---|---|---|---|
+| Race | `_R` | 0 / 0 | starts | the race path the T0-T5 rounds run |
+| Freestyle | `_S` | 1 / 1 (Untracked: 6 / 5) | starts | since round T5F (FREESTYLE.md): solo slopestyle through My Rules' slopestyle page, Showoff's clock, time gates as checkpoints, the gems, Megaplex's laps; results with the rider alone. Round T5F4 (FREESTYLE.md 8): the medal by points from Tricky's thresholds, the bests in pc/freestyle.txt, the pre-event's goal and clock; a course with no Showoff clock (Untracked) runs SSX 3's Happiness Jam (game mode 6, event 5: 1v1 against Mac, 300 s, retail's screens) |
+| Big Air | `_S` | 2 / 3 | listed, disabled | not built for imported worlds |
+| Rival Challenge (`kT_TITLERivalChallenge`) | `_R` | 0 / 4 | listed, disabled | the 1v1 race's rival setup is not proven |
+| Free Ride | `_F` | 4 / 12 | starts | free ride through 22 (T0C); the menu skips My Rules (§2). A standalone event since FR1 (FREERIDE.md): the points challenge's HUD, finish overlay and results (time, points, Restart, Quit), the single events' pause menu, the race music past its intro, Quit back to Track Packs |
+
+**Tricky's per-course mode list.** The tracks list the manifest's modes (race, freestyle, freeride for every course).
+No per-course table of modes was found in Tricky's ELF (SLUS_203.26, read only):
+
+- the course table (0x332F28, 13 records of 28 bytes: id, name, upper-case name, a time in 1/100 s, file code twice,
+  5) has no mode field; the time is 0 for Untracked and Trick Tutorial;
+- the mode names (PRACTICE_KNOCKDOWN, PRACTICE_FREERIDE, PRACTICE_RACE, PRACTICE_SHOWOFF, CIRCUIT_RACE,
+  CIRCUIT_SHOWOFF, LESSON, PRACTICE_TIMEDRACE at 0x3AE5E8) are an enum's strings;
+- the front end's one course list (0x3AF8D0, beside "f3drraceMnu" and "f3drShowoffMnu"): 0 1 2 3 4 8 5 11 7 6, all
+  but Big Air Dome and Trick Tutorial, the same for the race and showoff menus;
+- no DATA/CONFIG file lists courses.
+
+So the availability is code, not data. **The user's list (2026-12-05)** is the pack's data instead
+(tools/port/track_fe.py COURSE_MODES). In Tricky every course offers race, freestyle (Showoff) and free ride, except
+Untracked (free ride only), Pipedream (freestyle and free ride) and Trick Tutorial (a tutorial). In SSX 3:
+
+| Course | Modes |
+|---|---|
+| every other course | Race, Freestyle, Free Ride |
+| Untracked | Freestyle, Rival Challenge (the 1v1 race; the user calls it "showdown"), Free Ride |
+| Pipedream | Freestyle, Rival Challenge, Free Ride |
+| Trick Tutorial | Big Air, Free Ride |
+
+The 1v1 race keeps SSX 3's own text, "Rival Challenge" (`kT_TITLERivalChallenge`).
+
+## 5. Checks (round FE2, win32 -O2, hidden, lockstep, 2026-12-05)
+
+Builds at fork 622339d4 + FE2 (win32 and Linux, -O2). Mounts: the 11 converted Tricky courses plus their JSON /
+SSH (Tricky's text and pictures from the user's disc). Frames for the user: play/review/fe2/ (gitignored).
+
+| Check | Result |
+|---|---|
+| Race from the menu, 3 worlds (Garibaldi, Snowdream, Elysium Alps) | picked, My Rules, loading, the race rides (6 riders); no fault |
+| Free Ride from the menu, the same 3 worlds | picked, loading (My Rules skipped), free ride on `_F`; no fault. Before the skip, My Rules faulted on event 12 (null rule list) |
+| Multi Play (pad 2 connected) | the row on Select Peak, the menu, Garibaldi Race, Bragging Rights (both players' Continue), the split-screen race |
+| Back from each screen | step 2 -> step 1; step 1 -> Select Peak (Peak 1 focused, retail's Select Mode follows); My Rules -> step 2 (the pick dropped) |
+| Tabs | L1 / R1 wrap over SSX 2000 / Tricky / Custom; the empty tabs show "No tracks yet" and their help |
+| 4:3 and 16:9 | Select Peak's help line and both screens fit (frames 01, 03, 03b) |
+| FE soak (17 cycles: open, tabs, step 2, a disabled mode, Race, My Rules, back x3; 61,200 pad frames, 17 min) | no fault, no race started, 18 opens, 17 picks dropped |
+| Retail route, no mounts (Peak 1 > Race > Snow Jam) | the race loads and runs as before |
+| Dev selector (`SSX3_DEV_TRACK=TRK_GARI`, `_ROW=0/44/-1`, retail Snow Jam race) | the race loads TRK_GARI_R and rides; no pick involved. Without `_ROW` it stopped at 43% loading (Snow Jam's own row, 3 sections, on a one-section world): T0 / T5B's area, not checked further |
+| classic_check (Linux) | identical: 3,000 race ticks, up to 6 riders each |
+| trap_check (both), odr_check (both), cc_check, override_check, determinism audit (both) | 0 / 0 new / 0 fatal / 0 findings (43 hooks) / 0 findings |
+| elf_check (fork 622339d4 + the patch, scratch copy) | asm-only build checksum OK; hybrid build byte-identical |
+
+## 6. Open items
+
+1. **Tricky's per-course modes** (§4): no table; every course lists race, freestyle and free ride. The user's checks
+   (Trick Tutorial: its lesson only; Pipedream: Freestyle and the 1v1 race) need either a rule from the user, written
+   into track_fe.py's modes, or more reverse engineering of Tricky's front end code.
+2. **Freestyle, Big Air, Rival Challenge** are listed and disabled until their events run on imported worlds.
+3. **Free Ride skips My Rules**, and Bragging Rights in Multi Play (no rules exist for it). Its end, HUD and music:
+   FREERIDE.md (round FR1); its open items there.
+4. **Select Peak's picture** stays the mountain while Track Packs is focused. A course picture there needs a picture
+   loader slot held for the map's lifetime (5 slots, shared by every screen) and the map's `onUpdate` shows the peak
+   outlines over its picture every frame: a hook in `onUpdate` and slot ownership, not a cheap change.
+5. **Text** is English only, as on every PC page; the game's other languages are not covered.
+6. **Packs**: Custom is empty until its importer writes the JSON (SSX (2000) since round T7G). An empty tab's help
+   line names its own pack (round T7G: an empty Tricky tab showed the SSX (2000) line). Trick Tutorial has no picture
+   (Tricky has none). Descriptions longer than 4 panel lines end in "...".
+7. **Back to Select Peak** focuses Peak 1 (retail's default), not the Track Packs row.

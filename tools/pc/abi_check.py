@@ -145,7 +145,7 @@ ASM_ONLY = re.compile(r'^INCLUDE_ASM\("[^"]+",\s*([\w$]+)\);[ \t]*\n(?!#ifdef SK
 LIBC = set("memset memcpy memmove memcmp memchr strcpy strncpy strlen strcmp strncmp strcat strncat strchr strrchr "
            "strstr strtok abs labs sprintf vsprintf printf atoi atof strtol strtoul toupper tolower qsort rand srand "
            "malloc free calloc realloc strcasecmp strncasecmp".split())
-# the boot path (notes/port/HOST_BUILD.md step 2): these units' functions, these symbols and these classes' methods,
+# the boot path (docs/port/HOST_BUILD.md step 2): these units' functions, these symbols and these classes' methods,
 # and what they reach over direct calls within --depth calls (virtual calls are not followed)
 BOOT_UNITS = {"src/bx/ps2main.cpp", "src/bx/appman.cpp", "src/main/ssxapp.cpp", "src/main/ssxapp2.cpp",
               "src/fe/feflowstate.cpp"}

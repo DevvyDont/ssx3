@@ -1,5 +1,5 @@
-// pc/net/statehash.h: the per-tick state hash of the simulation (online N0b; notes/online/DESIGN.md §4.8,
-// notes/online/DETERMINISM.md). Host build only.
+// pc/net/statehash.h: the per-tick state hash of the simulation (online N0b; docs/online/DESIGN.md §4.8,
+// docs/online/DETERMINISM.md). Host build only.
 #ifndef PC_NET_STATEHASH_H
 #define PC_NET_STATEHASH_H
 

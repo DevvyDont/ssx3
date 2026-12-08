@@ -1,5 +1,5 @@
 // pc/fov.cpp: the riding camera's field of view (round O2; round W1: riding only; round F2: the real angle;
-// notes/port/OPTIONS.md "Display"). Host build only.
+// docs/port/OPTIONS.md "Display"). Host build only.
 //
 // The riding camera is the chase camera's DEFAULT_3 algorithm (the PS2's only choice: cChaseCameraController::
 // processInput asks for type 61 every frame). Its view is constant: updateFOVWithSpeed with no speed or boost terms

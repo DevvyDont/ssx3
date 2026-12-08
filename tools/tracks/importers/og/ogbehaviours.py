@@ -1,5 +1,5 @@
 """SSX (2000)'s object behaviours -> the Track IR's behaviours chunk: forces, pickups and dead toggles (round T7D;
-notes/tracks/OG.md 15; IR.md 13, 16, 21, 25, 28, 30, 42). Standard library only.
+docs/tracks/OG.md 15; IR.md 13, 16, 21, 25, 28, 30, 42). Standard library only.
 
 Sources, all on the user's disc, read only: the .wfx's slot sets and effect records (wfx.py), the instances (.wdf,
 ogobjects.py) and the .wdr models' mesh boxes. What each record does was read in SLUS_200.95's effect reader 0x123098

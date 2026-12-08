@@ -1,4 +1,4 @@
-// pc/net/nethub.h: an online race started from the front end by the online hub (round H2; notes/online/HUB.md
+// pc/net/nethub.h: an online race started from the front end by the online hub (round H2; docs/online/HUB.md
 // section 14, SESSION.md). Host build only.
 //
 // Without SSX3_SERVER / SSX3_CONNECT, a process whose hub talks to a service (online = 1, online_hub = http) boots

@@ -1,4 +1,4 @@
-// Host graphics: gfx/perfoverlay, the performance overlay (see perfoverlay.h; notes/port/TELEMETRY.md). Never compiled
+// Host graphics: gfx/perfoverlay, the performance overlay (see perfoverlay.h; docs/port/TELEMETRY.md). Never compiled
 // by the PS2 build.
 #include "perfoverlay.h"
 

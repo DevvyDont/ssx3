@@ -1,5 +1,5 @@
 #!/bin/bash
-# make_test_bundle.sh: the cross-PC determinism test kit (online N0b, notes/online/DETERMINISM.md).
+# make_test_bundle.sh: the cross-PC determinism test kit (online N0b, docs/online/DETERMINISM.md).
 #
 #   tools/online/make_test_bundle.sh [--build DIR]     # DIR: a host_build.py --target win32 output (default play/build)
 #   tools/online/make_test_bundle.sh --opt 2           # (or SSX3_OPT=2) the -O2 build: play/build_o2 (play.sh --opt 2)
@@ -16,7 +16,7 @@
 # tools/online/compare_runs.py (real time: --realtime). Round FP3: the real-time run holds the route's pad frames while
 # the game loads a module (SSX3_PAD_SCRIPT_HOLD=loads, host/plat/input.c), so its presses meet the race's intro as in
 # lockstep however long the load takes (on a slow PC the route's crosses came during the race's load, the intro
-# waited for a press for good: notes/port/FRAMERATE.md section 14); the lockstep run is unchanged.
+# waited for a press for good: docs/port/FRAMERATE.md section 14); the lockstep run is unchanged.
 # The exe holds data from the user's disc (host data): the bundle is for the user's own machines only (CLAUDE.md hard
 # rule 1, its private-testing exception); never commit or upload it.
 set -euo pipefail
@@ -78,7 +78,7 @@ printf '%s,1700-1706:start,1900-1906:cross,2050-2056:cross,%s\r\n' "$(tr -d '\r\
 cp "$FORK/tools/online/compare_runs.py" "$OUT.new/"
 sed 's/$/\r/' > "$OUT.new/determinism_test.bat" <<'EOF'
 @echo off
-rem SSX 3 PC port: the determinism test (online N0b; notes/online/DETERMINISM.md in the workspace). One click: runs
+rem SSX 3 PC port: the determinism test (online N0b; docs/online/DETERMINISM.md in the workspace). One click: runs
 rem the Snow Jam route twice, hidden, to race tick 3000 (lockstep, then real time), and writes results\<computer>\.
 rem Needs your own SSX 3 (USA) disc image; nothing is sent anywhere.
 setlocal

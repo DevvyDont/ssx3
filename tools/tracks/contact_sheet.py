@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track import T6: a contact sheet, many frame dumps on one PNG grid (notes/tracks/TRICKY.md 12).
+"""Track import T6: a contact sheet, many frame dumps on one PNG grid (docs/tracks/TRICKY.md 12).
 
     python3 -I tools/tracks/contact_sheet.py OUT.png FRAME.png[=LABEL] ... [--cols 3] [--scale 4] [--title TEXT]
 

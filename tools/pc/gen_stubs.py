@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host build step 1.7: the weak named-abort stubs for the SDK / hardware names (notes/port/HOST_LINK_STEP1.md).
+"""Host build step 1.7: the weak named-abort stubs for the SDK / hardware names (docs/port/HOST_LINK_STEP1.md).
 
     python3 tools/pc/gen_stubs.py --probe OUT/probe [--out ssx3/host/stubs]
 

@@ -1,4 +1,4 @@
-"""SSX (2000)'s models `<track>.wdr` and the sky model `<track>_sky.mdr` (notes/tracks/OG.md 13.2). Standard
+"""SSX (2000)'s models `<track>.wdr` and the sky model `<track>_sky.mdr` (docs/tracks/OG.md 13.2). Standard
 library only.
 
 The .wdx gives each model's (offset, size) in the .wdr; the models tile the file. The sky's .mdr is one model of the

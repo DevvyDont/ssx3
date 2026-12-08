@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, the PC renderer's rider shadows (round S7; notes/port/RENDERER3D.md "S7 results").
+// Host platform layer: plat/gfx, the PC renderer's rider shadows (round S7; docs/port/RENDERER3D.md "S7 results").
 // Never compiled by the PS2 build.
 //
 // cRider::RenderShadow (ai/rider.cpp) on the PS2: LockFrameToTexture points the GS at the rider's 128 x 128 shadow

@@ -1,5 +1,5 @@
 #!/bin/bash
-# net_selftest.sh: the online session's self-test (notes/online/SESSION.md section 6.1). It builds
+# net_selftest.sh: the online session's self-test (docs/online/SESSION.md section 6.1). It builds
 # pc/net/{protocol,transport,session,nettest}.cpp and host/plat/udp.c alone (no game code, no disc) and runs it on
 # loopback UDP.
 #
@@ -7,7 +7,7 @@
 #
 # ARGS go to the test: [ticks] [sim...] (each sim an SSX3_NET_SIM string, "" for none, ",hitch=MS" a client stall),
 # or --serve [host:]port ticks / --join host:port ticks (one role per process), or (round N3A) --fuzz SECONDS,
-# --gen-key FILE, --issue-token SPEC (notes/online/TOKENS.md). Without ARGS: 1200 ticks over none,
+# --gen-key FILE, --issue-token SPEC (docs/online/TOKENS.md). Without ARGS: 1200 ticks over none,
 # lat 50 / 100 / 150 with jitter 10 and loss 2, and a 300 ms hitch. --win32 builds the Windows exe with llvm-mingw
 # (tools/pc/fetch_deps.sh) and runs it through WSL's interop. Exit status: the test's (0 when every check passed).
 set -e

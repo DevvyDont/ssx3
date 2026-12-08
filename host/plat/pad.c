@@ -1,5 +1,5 @@
 // Host platform layer: plat/input, the PS2 pad library (libpad) that the game's cPS2PadDevice calls
-// (notes/port/PLATFORM.md).
+// (docs/port/PLATFORM.md).
 //
 // Not used at run time: cPadDevice_construct is replaced (host/replaced_functions.txt), so the game's pads are
 // cPCPadDevice (input.h, paddevice.cpp) and no cPS2PadDevice is made. cPS2PadDevice's code is still linked, so libpad

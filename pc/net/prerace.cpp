@@ -1,4 +1,4 @@
-// pc/net/prerace.cpp: the online race's way from the intro to the countdown (round N3G; notes/online/SESSION.md
+// pc/net/prerace.cpp: the online race's way from the intro to the countdown (round N3G; docs/online/SESSION.md
 // section 16). Host build only; inert offline and in races without the intro (desc.intro 0) or a local rider.
 //
 // The pre-race (the event's opening: the riders' fly-by, 419 ticks of AI states 2-3 on Snow Jam) runs on each machine

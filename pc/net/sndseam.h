@@ -1,4 +1,4 @@
-// pc/net/sndseam.h: the sound seam of online rollback (pc/net/sndseam.cpp; notes/online/ROLLBACK.md §6). Host build
+// pc/net/sndseam.h: the sound seam of online rollback (pc/net/sndseam.cpp; docs/online/ROLLBACK.md §6). Host build
 // only.
 #ifndef PC_NET_SNDSEAM_H
 #define PC_NET_SNDSEAM_H

@@ -1,4 +1,4 @@
-// pc/tracks/stats.cpp: race statistics for the track gates (track import round T4A; notes/tracks/COMPILER.md 9).
+// pc/tracks/stats.cpp: race statistics for the track gates (track import round T4A; docs/tracks/COMPILER.md 9).
 // Host build only. A test switch, not a setting: SSX3_TRACK_RACE_STATS=1, read only from the environment.
 //
 // The T4 gate compares the AI on an imported track with retail Snow Jam's (PLAN.md 4.4): who finishes when, who

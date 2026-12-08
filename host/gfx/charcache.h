@@ -1,5 +1,5 @@
-// Host platform layer: plat/gfx, the PC renderer's character cache (round S4; notes/port/RENDERER3D.md §3.3,
-// notes/port/MODELS.md §7, notes/port/VU1.md §6). Never compiled by the PS2 build.
+// Host platform layer: plat/gfx, the PC renderer's character cache (round S4; docs/port/RENDERER3D.md §3.3,
+// docs/port/MODELS.md §7, docs/port/VU1.md §6). Never compiled by the PS2 build.
 //
 // Characters are not streamed: a cAnimModel unpacks each MPF part (a tMdfModelHeader with its data behind it) and
 // hands it to cGraphicsMan::ResolveCharModel (slot 109), which relocates it (cPS2GraphicsMan_ResolveCharModel: the

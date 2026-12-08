@@ -1,4 +1,4 @@
-"""SSX (2000)'s world chunks `<track>.wdf`: a reader and a byte-identical writer (notes/tracks/OG.md section 5).
+"""SSX (2000)'s world chunks `<track>.wdf`: a reader and a byte-identical writer (docs/tracks/OG.md section 5).
 
 The .wdx grid gives each non-empty cell's chunk (offset, size). The chunk layout is SLUS_200.95's (0x21b4f0 sets a
 cell's table pointers; 0x21e3c4 walks a sub-cell's patches for collision):

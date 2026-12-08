@@ -1,4 +1,4 @@
-// pc/graphicsoptions.cpp: the PC's Graphics Options page (round O1; notes/port/OPTIONS.md). Host build only.
+// pc/graphicsoptions.cpp: the PC's Graphics Options page (round O1; docs/port/OPTIONS.md). Host build only.
 //
 // The settings of OPTIONS.md in four tabs (Display, Quality, Frame Rate, Interface) on the PC's tabbed page
 // (pc/optionsmenu.h: the Custom Rules screen, the tab strip, the staged changes and their popups; round K2 moved them
@@ -71,7 +71,7 @@ const sRow kDisplayRows[] = {
     {"brightness", "Brightness", "The picture's brightness. 50 is the PS2's."},
 };
 
-const sRow kQualityRows[] = {   // round D2: upscaling, its quality, sharpening, the DLSS preset (notes/port/AA.md)
+const sRow kQualityRows[] = {   // round D2: upscaling, its quality, sharpening, the DLSS preset (docs/port/AA.md)
     {"upscaling", "Upscaling", "The 3D at a lower resolution, rebuilt at the window's. DLSS needs an NVIDIA RTX GPU."},
     {"upscaling_quality", "Upscaling quality",
      "Quality 67%, Balanced 58%, Performance 50%, Ultra Performance 33% of the window. Auto: by the window's size."},

@@ -1,4 +1,4 @@
-"""SSX (2000)'s course sounds -> the Track IR's sounds chunk (IR 1.11 / 1.36; notes/tracks/OG.md 19, IR.md 45). Standard
+"""SSX (2000)'s course sounds -> the Track IR's sounds chunk (IR 1.11 / 1.36; docs/tracks/OG.md 19, IR.md 45). Standard
 library only.
 
 Sources, all on the user's disc, read only, at convert time: DATA/CONFIG/BANKS.INF (the course's banks), the banks in

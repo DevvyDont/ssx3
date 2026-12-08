@@ -1,4 +1,4 @@
-// pc/net/pause.cpp: the pause menu in an online race (round N3E; notes/online/SESSION.md section 14). Host build only;
+// pc/net/pause.cpp: the pause menu in an online race (round N3E; docs/online/SESSION.md section 14). Host build only;
 // inert offline (the classic gate and split screen pause as on the PS2).
 //
 // Online the race is shared: a machine that stopped its simulation for the pause menu stopped sending its inputs, the
@@ -90,7 +90,7 @@ int HostRacing()
  * Round N3G: SSX3_PAUSE_LOG=1 logs each frame the open pause menu reads Up or Down (a move: online and offline),
  * first-run frames only, and a line per menu; SSX3_PAUSE_HOLD=D:H (a test) holds Down on player 1's device for H pad
  * samples D frames after the menu opens, then Up as long 30 frames later (back to the first row): the d-pad gate of
- * the user's "insanely sensitive" online pause (notes/online/SESSION.md section 16).
+ * the user's "insanely sensitive" online pause (docs/online/SESSION.md section 16).
  */
 struct Moves {
     int read, log, holdAt, hold;    ///< the options (read once)

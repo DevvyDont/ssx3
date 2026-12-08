@@ -1,11 +1,11 @@
-// pc/record/inputrecord.cpp: the per-tick input recorder (round N0d, notes/online/INPUT_STATS.md). Host build only.
+// pc/record/inputrecord.cpp: the per-tick input recorder (round N0d, docs/online/INPUT_STATS.md). Host build only.
 //
 // With the setting input_record = 1 (SSX3_INPUT_RECORD=1; off by default) every simulation tick of a race writes the
 // human riders' pads exactly as that tick's cAI::update reads them: the 24 values of each player's cInputPad (the
 // values cInputSync samples and sends online, main/inputsync.h), with the AI tick, the race clock and the AI state.
 // One file per race (a restart starts a new one) in the save folder's input_records/ (SaveFsRoot); the AI tick
 // restarts at the countdown within a file (cAI::commonInit), so a reader splits runs where it does not follow on.
-// The online design (notes/online/DESIGN.md §4.4) uses them to measure how often a remote rider's input changes, so
+// The online design (docs/online/DESIGN.md §4.4) uses them to measure how often a remote rider's input changes, so
 // how often rollback would mispredict: tools/online/input_stats.py reads them.
 //
 // The recorder only reads the game's state: it never calls game code, allocates nothing from the game's heap and

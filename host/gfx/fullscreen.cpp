@@ -1,6 +1,6 @@
 /**
  * @file fullscreen.cpp
- * The full-screen passes (round S7; notes/port/RENDERER3D.md §5 and "S7 results"): depth fog, light glow, screen tint
+ * The full-screen passes (round S7; docs/port/RENDERER3D.md §5 and "S7 results"): depth fog, light glow, screen tint
  * and the lens flares' depth test, queued at the PS2's layer splits.
  *
  * cPS2DeferManager_buildDmaChains cuts the sorted buckets at draw layers 6 and 9. After layers 0-5 it runs

@@ -4,7 +4,7 @@
     python3 -I tools/tracks/importers/og/importer.py (--image BIN_OR_ISO | --disc DIR) [--track SNOW] COMMAND
         info              the track's members, the .wdx tables, the chunks, the lanes
         survey            every track: the round trips, the counts and the surface values in use
-        check             every round trip and claim notes/tracks/OG.md tags "check", on the disc; exits 1 on a failure
+        check             every round trip and claim docs/tracks/OG.md tags "check", on the disc; exits 1 on a failure
         import -o DIR     write the IR (schema 1): patches, textures, light pages, sky images, starts
 
 The disc is the user's own SSX (2000) (NTSC-U, SLUS_200.95, VER 1.00), read only: the raw MODE2/2352 image, a 2048

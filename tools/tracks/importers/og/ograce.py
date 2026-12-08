@@ -1,4 +1,4 @@
-"""SSX (2000)'s race data -> the Track IR's race chunk and lap gate (round T7C; notes/tracks/OG.md 14, IR.md 12).
+"""SSX (2000)'s race data -> the Track IR's race chunk and lap gate (round T7C; docs/tracks/OG.md 14, IR.md 12).
 
 Sources, all on the user's disc, read only:
 - the .aip (ogaip.py): the race lines, the AI paths, the 8 start lanes and the start race line. Its path points are

@@ -1,4 +1,4 @@
-// Host platform layer: plat/misc, the console's system configuration (libscf) (notes/port/PLATFORM.md).
+// Host platform layer: plat/misc, the console's system configuration (libscf) (docs/port/PLATFORM.md).
 //
 // The game's cPS2ConsoleConfig reads the console's OSD settings through libscf; here they are fixed North American
 // defaults (the disc is NTSC-U) and the clock conversions use the host's time zone. TODO(plat/misc): language, date

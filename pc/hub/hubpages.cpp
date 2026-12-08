@@ -1,4 +1,4 @@
-// pc/hub/hubpages.cpp: the online hub's pages on PcHub (round H1; notes/online/HUB.md sections 2, 3 and 12). Host
+// pc/hub/hubpages.cpp: the online hub's pages on PcHub (round H1; docs/online/HUB.md sections 2, 3 and 12). Host
 // build only.
 //
 // The main menu's fifth row, "Online" (misc data 49), is live while the setting `online` is 1 (hook

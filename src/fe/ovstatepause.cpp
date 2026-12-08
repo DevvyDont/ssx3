@@ -1827,7 +1827,7 @@ static inline void* getObj_1FC878(cUIState* self, char* name)
  * cGameMode 5 / 1 / 2 / 3, kGAMEMODE_TIMECHALLENGE / _SLOPESTYLE / _BIGAIR / _HALFPIPE), or "<location> - Jam" for
  * cGameMode 6 (kGAMEMODE_PNTSCHALLENGE). Quirk: the "%s - %s" call passes only the location;
  * the event string reaches it because the compiler keeps it in $a3 (fine on the PS2, garbage elsewhere: the host's
- * hook quirk_preevent_title passes it, notes/port/QUIRKS.md). "name" gets
+ * hook quirk_preevent_title passes it, docs/port/QUIRKS.md). "name" gets
  * player 1 (the online player name cBENewPlayerInterface_getRiderName on game path 2, else cBECharacterInterface_getShortName of the first
  * human rider); "vs" gets kT_OVRCMNVs formatted with player 2's name, found the same way.
  *

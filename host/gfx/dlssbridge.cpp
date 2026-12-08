@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, the game's side of DLSS / DLAA (round D2; dlssbridge.h, notes/port/AA.md). Never
+// Host platform layer: plat/gfx, the game's side of DLSS / DLAA (round D2; dlssbridge.h, docs/port/AA.md). Never
 // compiled by the PS2 build. Our own code (no NVIDIA source): the helper it starts is host/dlss/.
 #include "dlssbridge.h"
 

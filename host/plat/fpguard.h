@@ -1,4 +1,4 @@
-// Host platform layer: the FP control-state guard (round N0E, notes/online/ROLLBACK_HOST.md). Never compiled by the
+// Host platform layer: the FP control-state guard (round N0E, docs/online/ROLLBACK_HOST.md). Never compiled by the
 // PS2 build.
 #ifndef HOST_PLAT_FPGUARD_H
 #define HOST_PLAT_FPGUARD_H

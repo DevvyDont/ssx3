@@ -1,5 +1,5 @@
 // pc/tracks/snowfall.h: SSX (2000)'s snowfall on an imported track (pc/tracks/snowfall.cpp, round T7P;
-// notes/tracks/OG.md 22). Host build only.
+// docs/tracks/OG.md 22). Host build only.
 #ifndef PC_TRACKS_SNOWFALL_H
 #define PC_TRACKS_SNOWFALL_H
 

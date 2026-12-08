@@ -12,7 +12,7 @@
 //
 // The 32-bit host build (-DHOST, clang) keeps the checks for every type except polymorphic classes: g++ 2.95 puts
 // the vptr after the first polymorphic class's own data, clang at offset 0, and the host build uses clang's layout
-// with real virtual calls (notes/port/PLATFORM.md, risk 1). Plain structs, including the records read from disc
+// with real virtual calls (docs/port/PLATFORM.md, risk 1). Plain structs, including the records read from disc
 // files, must still match the retail layout there.
 //
 // HOST_OWN_LAYOUT(T); before T's checks, with the reason, lets the host lay out a runtime-only plain struct its own

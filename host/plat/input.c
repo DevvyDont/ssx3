@@ -1,4 +1,4 @@
-// Host platform layer: plat/input, the players' controller state (see input.h; notes/port/INPUT.md). Never compiled
+// Host platform layer: plat/input, the players' controller state (see input.h; docs/port/INPUT.md). Never compiled
 // by the PS2 build.
 //
 // Two sides meet here. The game samples on the EE thread that runs the vblank tick (PlatInputSample); on Windows the
@@ -721,7 +721,7 @@ typedef struct {
 } sKeyBinding;
 
 /**
- * The default map's extra keys (input.h; notes/port/INPUT.md "Mapping"): each drives its button while no binding
+ * The default map's extra keys (input.h; docs/port/INPUT.md "Mapping"): each drives its button while no binding
  * names it (round K2: the bindings are kBind's, from the settings).
  */
 static const sKeyBinding kExtraKeys[] = {

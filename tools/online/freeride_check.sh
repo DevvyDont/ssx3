@@ -1,6 +1,6 @@
 #!/bin/bash
 # tools/online/freeride_check.sh: two offline Free Ride checks of a Linux host build (round FS1, 2026-12-07;
-# notes/online/MODES_ONLINE.md 12.7). Graphics and audio null, lockstep, the disc from tools/.harness/iso_path.
+# docs/online/MODES_ONLINE.md 12.7). Graphics and audio null, lockstep, the disc from tools/.harness/iso_path.
 #   tools/online/freeride_check.sh --exe OUT/ssx3_host --out DIR
 #  1. hub: the hub race's free ride (Peak 3's backcountry from the top, six humans, riders apart: SSX3_FREEROAM_SPAWN
 #     0,3,4,5,6,1) to race tick 17,000: commits load Peak 3's hub and ERA5 while riders ride, and rider 0 rides past

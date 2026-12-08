@@ -1,5 +1,5 @@
 // pc/net/spectate.cpp: an online race's spectating after the finish and its overhead nametags (round N3H;
-// notes/online/RACE.md section 13, PLAYTEST.md section 13). Host build only; nothing runs outside a descriptor race.
+// docs/online/RACE.md section 13, PLAYTEST.md section 13). Host build only; nothing runs outside a descriptor race.
 //
 // Spectating. Past the line the local rider gets the game's finish as before (its end-of-race camera, the HUD's finish
 // message). 3 s (180 ticks) later a prompt offers L1 / R1 (round N3J: as the game's button pictures, Buttons); each
@@ -36,7 +36,7 @@
 // shows them all), anchored to the head bone of the skeleton the figure is drawn from (FigureAnchor); none over a
 // figure the scene hides.
 // Round N8: at fps other than native the pictures between two ticks draw the camera and the riders between them
-// (notes/port/FRAMERATE.md), while the 2D is the newer tick's: a tag placed once a tick stood still for the pictures
+// (docs/port/FRAMERATE.md), while the 2D is the newer tick's: a tag placed once a tick stood still for the pictures
 // of a tick and then jumped (the user's "stuttery ... jagged"). Each tag's draws are now a world mark
 // (GfxWorldMarkBegin: its anchor and its projection as a matrix), which the pacer moves in every picture to where
 // the point between the two ticks' anchors projects through the camera between theirs, as the rider is drawn.
@@ -456,7 +456,7 @@ void Text(cOVStateHUD1P* h, const char* a, float x, float y, float scale, const 
  * and stroke (cOVStateHUD1P::renderNISSkipMessage: element 77, the FE font with ShadowOffset (2, 2)), centred on
  * (@p x, @p y). The picture "l2" is the page's element bsl2, which shows L1 (EA's page names its two left tiles the
  * other way round: host/gfx/prompts.cpp kSlotR1; "l1", bsl1, shows L2, as the game's own UBER TRICK = @l1 hint does).
- * The host draws a page picture as the device in use shows it (host/gfx/prompts.cpp, notes/port/INPUT.md "Button
+ * The host draws a page picture as the device in use shows it (host/gfx/prompts.cpp, docs/port/INPUT.md "Button
  * prompts"): the pad's own icons, or the keys bound to L1 / R1 on the keyboard.
  */
 void Buttons(cOVStateHUD1P* h, float x, float y)

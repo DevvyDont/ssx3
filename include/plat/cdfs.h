@@ -1,6 +1,6 @@
 #ifndef PLAT_CDFS_H
 #define PLAT_CDFS_H
-// PORT: the disc file system's platform seams (track import T0a, notes/tracks/T0.md). RealCore's CDVD_ code lists the
+// PORT: the disc file system's platform seams (track import T0a, docs/tracks/T0.md). RealCore's CDVD_ code lists the
 // disc once at boot and looks files up in its own hashed file table; the host's file overlay (host/plat/overlay.c)
 // adds mounted host files to that list as extents past the image's end, which host/plat/cdvd.c serves by sector.
 // Declared here only, for the host-only lines in src/ealib/seg_2DCAE8.c; the PS2 build never calls them.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Windows host target (port layer P1, notes/port/WIN32.md): helpers for host_build.py --target win32.
+"""The Windows host target (port layer P1, docs/port/WIN32.md): helpers for host_build.py --target win32.
 
 The target is i686-w64-mingw32 with llvm-mingw (tools/pc/fetch_deps.sh). Two things differ from the Linux i386
 host build at the object level, and this module handles both:
@@ -27,7 +27,7 @@ host build at the object level, and this module handles both:
 4. Assembler dialect. `coff_asm` rewrites the GNU-as text host_build and gen_hostdata generate for ELF (hostdata.s,
    vutext.s, the PROVIDE aliases) for COFF: '_' on every symbol, no .type / .size / .note.GNU-stack, .rodata ->
    .rdata.
-5. The memory layout (notes/port/WIN32.md, "Memory layout"). The game arena lies at 0x01400000-0x08000000 as on Linux
+5. The memory layout (docs/port/WIN32.md, "Memory layout"). The game arena lies at 0x01400000-0x08000000 as on Linux
    (round MEM1; 0x04000000 before, round B1; 0x01000000 before that), inside the image: host/plat/mem.c defines an
    uninitialised `.arena` section (127 MB, no file bytes) that lld places right after .data, so the image (IMAGE_BASE)
    holds the range from process creation, before the loader's stacks and heaps can take it, and the game's .data /
@@ -66,16 +66,16 @@ GAME_FLAGS_O0 = GAME_FLAGS      # host_build --opt 2 changes GAME_FLAGS; its --o
 # import library: SDL3.dll goes next to the .exe (host_build copies it into OUT; never into git).
 SDL3 = DEPS / "SDL3" / TRIPLE
 SDL3_DLL = SDL3 / "bin/SDL3.dll"
-# libmpeg2 0.5.1 (tools/pc/fetch_deps.sh; notes/port/MOVIES.md): the movies' MPEG-2 decoder, compiled from its pinned
+# libmpeg2 0.5.1 (tools/pc/fetch_deps.sh; docs/port/MOVIES.md): the movies' MPEG-2 decoder, compiled from its pinned
 # source for each target (host_build.mpeg2_objects, at -O2: the game's -O0 would slow the decode). host/ sees its
 # header and HOST_MPEG2; without it, plat/movie builds as the null movie.
 MPEG2 = DEPS / "libmpeg2"
 MPEG2_SRCS = ["alloc", "cpu_accel", "cpu_state", "decode", "header", "idct", "motion_comp", "slice"]
 MPEG2_FLAGS = ["-isystem", str(MPEG2 / "include"), "-DHOST_MPEG2=1"] if (MPEG2 / "include/mpeg2.h").exists() else []
-# Round D2 (notes/port/AA.md; tools/pc/fetch_deps.sh): AMD's FSR 1 shader headers, compiled into host/gfx/fsr1.cpp
+# Round D2 (docs/port/AA.md; tools/pc/fetch_deps.sh): AMD's FSR 1 shader headers, compiled into host/gfx/fsr1.cpp
 # (#embed; HOST_FSR1); without them FSR 1 and sharpening are unavailable. The DLSS SDK: host_build.win32_dlss links
 # NVIDIA's NGX static library into ssx3_dlss.exe (x86_64: NGX is 64-bit only), never into the game.
-# Monocypher 4.0.3 (tools/pc/fetch_deps.sh; notes/online/TOKENS.md): online round N3A's connect tokens and sealed
+# Monocypher 4.0.3 (tools/pc/fetch_deps.sh; docs/online/TOKENS.md): online round N3A's connect tokens and sealed
 # packets, compiled from its pinned source for each target at -O2 (host_build.crypto_objects). pc/net sees its header
 # and HOST_MONOCYPHER; without it the online session has no secure mode (a key file or a token is refused).
 MONO = DEPS / "monocypher"
@@ -91,7 +91,7 @@ HOST_FLAGS = ["-msse2", "-mfpmath=sse", "-ffp-contract=off", "-fno-auto-import",
     + MONO_FLAGS
 # The image: a fixed base (no ASLR: hostdata holds absolute pointers, the trap layer reserves fixed windows, and the
 # image holds the game arena: part 5), 8 MB for the main thread's stack as on Linux, libc++ / libunwind / winpthreads
-# linked in (a lone .exe). Large-address-aware (round N3D, notes/online/ROLLBACK.md section 14): on 64-bit Windows the
+# linked in (a lone .exe). Large-address-aware (round N3D, docs/online/ROLLBACK.md section 14): on 64-bit Windows the
 # 32-bit process has 4 GB of address space, not 2 (the host's own memory above 2 GB: the 3 GB address soak,
 # SSX3_ADDR_SOAK). The base (both hosts; the Linux link takes it too): 0x100000, the PS2 executable's own address, 3 MB
 # below the linkers' default 0x400000, for room below the game arena (round B2; host/plat/mem.c IMAGE_BASE, which sizes

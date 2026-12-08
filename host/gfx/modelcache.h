@@ -1,5 +1,5 @@
-// Host platform layer: plat/gfx, the PC renderer's world model cache (round S3; notes/port/RENDERER3D.md §2 / §3.1,
-// notes/port/MODELS.md §2-6). Never compiled by the PS2 build.
+// Host platform layer: plat/gfx, the PC renderer's world model cache (round S3; docs/port/RENDERER3D.md §2 / §3.1,
+// docs/port/MODELS.md §2-6). Never compiled by the PS2 build.
 //
 // The stream's model and instance records keep their PS2 form (the world, collision and object code read them); the
 // renderer converts them once, when cPCChunkResolve (chunkresolve.h) sees them resolved, and drops them when the

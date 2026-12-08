@@ -1,0 +1,671 @@
+<!-- Published copy of the working note port/AUDIO.md (privacy-scrubbed and regenerated): do not edit it here. -->
+
+# PC port audio (plat/audio, milestone P8)
+
+Rounds P8a, P8b, P8c and P8d (2026-12-03). They cover the driver tick, the output sinks (null / WAV / SDL3), a software
+SPU2 that follows SNDDRV.IRX (its envelope, Gaussian interpolation and reverb, at the chip's 48 kHz), and SNDDRV.IRX's
+own software mixer for the IOP-CPU voices, with IOP RAM as a host image. The FE title and main menu play their music
+and menu sounds; a race plays its music, speech, sound effects and the board. Read with PLATFORM.md (plat/audio, risk 6), BOOT.md (crashes 33, 37),
+RACE.md (crash 11) and INPUT.md (scripted input).
+
+## Status
+
+| Piece | State | Where |
+|---|---|---|
+| Driver tick (`SNDDRV_thread`'s work at the output rate) | done: the game's own thread, unchanged | host/plat/audio.c |
+| Output sink | null / WAV / SDL3 (Windows), 48 kHz | host/plat/audioout.c |
+| EE mixer (`MIX_`, render kind 4: music, movies, speech streams) | the game's C at 36 kHz, upsampled to 48 kHz | src (unchanged), audio.c `Upsample` |
+| SPU2 voices (render kind 8: FE menu sounds) | software SPU2 at 48 kHz: PS-ADPCM, flags, ADSR, Gaussian, volumes | host/plat/spu2.c |
+| SPU2 driver logic (key on / off, ended voices) | as SNDDRV.IRX's `SNDIOP_updatevoices` | audio.c `RunVoices` |
+| SPU2 reverb | both cores; libsd's presets read from the disc's LIBSD.IRX at start | spu2.c, audio.c `LoadReverbPresets` |
+| IOP-CPU voices (render kind 0x100: the board on surfaces above 3) | SNDDRV.IRX's mixer: 8 / 16-bit PCM, sustain loops, linear or nearest resampling, ramped gains, 24 kHz upsampled to 48 kHz | host/plat/iopcpu.c, audio.c `RunIopVoices` |
+| IOP RAM (heap, SIF DMA destinations) | a 2 MB image; IOP addresses stay IOP addresses | host/plat/iop.c `IopRamPtr` |
+| SPU2 RAM (kind-8 sample data) | **4 MB** (the PS2's 2 MB raised, round R2C2: "SPU2 RAM" below) | audio.c `SPU_RAM_SIZE`, hook spu_reverb_area |
+| IOP effect RPC (function 2) | dropped and logged (`SNDDRV_callIopRpc` replaced) | audio.c |
+| DTS output (spdif mode 2, SetMode 3) | not supported: init forces PCM stereo | audio.c |
+
+## Imported tracks' banks and the seam (round R2D, 2026-12-06)
+
+Tricky's crowd bank (Crowd.bnk's used patches, 0.39 MB of sound memory) goes to bank slot 9 and its swap banks (one
+patch each, samples in main memory: the EE mixer plays them) one at a time to slot 27, next to the course bank on
+slot 8 (docs/tracks/TRICKY.md 22.8). pc/tracks' sound calls run in the sound seam's presentation scope
+(PcSndSeamPresentation, pc/net/sndseam.cpp: not recorded with a frame, so a re-simulation does not undo them) and on
+pc/tracks' own copy of BXrandom.
+
+## SPU2 RAM: raised to 4 MB (round R2C2, 2026-12-05)
+
+Memory pc-raise-hardware-limits: an imported Tricky course's bank (pc/tracks/sounds.cpp, TRICKY.md 22) is 87-363 KB
+of PS-ADPCM, and a race leaves 251,136 bytes of the PS2's 2 MB free (Megaplex, SNDSYS_getLargestUnusedMem at the
+attach). An SSX (2000) course's bank (100-291 KB, round T7H) is its BNKl version-4 bank converted to version 5 at
+import (OG.md 19.1) and takes the same path; the host's audio is unchanged by it. The host's SPU2 RAM is now 4 MB:
+- `SPU_RAM_SIZE` 0x400000 (the image, `SNDPLATFORM_download`'s bound, `Spu2Init`). The allocator
+  (`SNDPLATFORM_memalloc`, `SNDDRV_clipFreeGap`) counts 64-byte units in unsigned 16-bit fields (SNDDRV_state
+  +0x1A98..+0x1A9E, the segment table), so its end (`SNDDRV_state.high`, `SPU_END_UNIT`) is unit 0xFFFF: 4 MB less
+  64 bytes. A voice key carries 23 address bits (8 MB): no change there.
+- The game's `SNDDRV_setupSpuReverb` puts the reverb work area at the top of the PS2's 2 MB ((0x200000 - its size) >>
+  6 into +0x1A9E) and `SNDDRV_clipFreeGap` keeps every allocation below it, so the raise alone would add nothing. The
+  host's reverb runs in its own buffer (spu2.c `ring`), not in SPU2 RAM, so hook **spu_reverb_area** (a host-only
+  PC_HOOK line after that store; pc/tracks/sounds.cpp) moves the start to the end (`PlatAudioSpuEndUnit`).
+- Every world, the classic one too: the allocator is first fit from the bottom, so every allocation that fitted under
+  the PS2's work area keeps its address; only one that failed before can succeed. No game code reads the limits
+  (`SNDSYS_getLargestUnusedMem` / `SNDSYS_setMemLimits` have no caller outside the library). Classic gate identical
+  (-O0 and -O2); the PS2 build byte-identical (elf_check).
+- Measured: Megaplex's attach finds 2,348,288 bytes free and its 329 KB bank attaches; every voice gets a handle.
+
+## Environment
+
+| Variable | Effect |
+|---|---|
+| `SSX3_AUDIO=null\|wav\|sdl` | the device. The default is `sdl` on Windows and `null` on Linux. Linux has no SDL audio, so `sdl` falls back to null. |
+| `SSX3_AUDIO_WAV=path` | tees any device into a 16-bit WAV. `wav` alone writes `ssx3_audio.wav`. The sizes are rewritten every 0.5 s, so a killed run still leaves a valid file. |
+| `SSX3_AUDIO_VOLUME=0..1` | SDL output gain (`SDL_SetAudioStreamGain`) |
+| `SSX3_AUDIO_LOG=1` | logs each voice start on all three engines (an IOP-CPU voice's sample: address, format, frames, loop), and each SPU2 / IOP-CPU voice's end |
+| `SSX3_AUDIO_SOLO=ee\|spu2\|iop` | keeps only one engine in the output (a listening / check aid) |
+| `SSX3_SPU2=0` | uses the null SPU2 engine instead (every keyed voice ends at once) |
+| `SSX3_AUDIO_REVERB=0..9` | sends every SPU2 voice to that reverb mode at return level 0x4000 (a listening / check aid; 5 is hall) |
+
+Windows recipe: add the variables to `WSLENV` (`SSX3_AUDIO_WAV/p` for the path). Example:
+`SSX3_AUDIO=sdl SSX3_AUDIO_VOLUME=0.2 ... WSLENV=...:SSX3_AUDIO:SSX3_AUDIO_VOLUME ./ssx3_host.exe`.
+Every 30 s of output the log reports the request-to-receipt time and the SDL queue checks, and (P8d) how many
+samples were at full scale: in the EE mixer's PCM (the game's own clamp) and in the output.
+
+## Retail: what `SNDDRV_thread` does per buffer
+
+Source: `src/ealib/seg_2B4578.c`. On the PS2, `SNDPLATFORM_init` does the following:
+- picks the frame length `SNDDRV_state+0x1AB0`: 0x100 / 0x180 / 0x200 frames at 24 / 36 / 48 kHz;
+- lays out the command buffer (`SNDDRV_buildIopCommandBuffer`);
+- loads SNDDRV.IRX, binds RPC 0x534E44 ("SND") and registers SIF command handler 1 (`SNDDRV_handleSifCommand`);
+- starts `SNDDRV_thread` at priority 6 (stack 0x6000), then sets the caller's priority to 100;
+- installs `SNDDRV_vblankHandler` on INTC 2 when `updateperiod == -1` (`sndgs.unk_1C4` = 16.68 ms NTSC);
+- sends RPC function 0 (20 bytes, below).
+
+The IOP asks for each buffer with SIF command mode 0. The handler stores the value at `+0x1B04` and signals the
+thread's semaphore `+0x1AA4` (max count 1). Mode 2 completes a sound-RAM transfer.
+
+Per signal, the thread (unchanged on the host) runs:
+1. the lock hook `gMutexLockFn` (`SNDI_mutexlock`), then `sndgs.profileenter`;
+2. `SNDSYSI_timerservice(94)`: 36000 / 384 = 93.75 buffers per second, which catches the 100 Hz server up;
+3. `updatetick++` when there is no vblank handler, then `SNDSYSI_variabletimerservice`;
+4. copies the IOP's 576-byte reply from `+0xA40` to `+0x800`, then `SNDDRV_getEndedVoices` frees ended voices;
+5. VU0 save, and the fast-RAM (scratchpad) save when `+0x1AAE` is set (0 in SSX 3);
+6. `MIX_audio(pcm blocks, frame length)`: the EE mixer writes 16-bit PCM straight into the command buffer;
+7. the DTS encoder hook when spdif mode bit 2 is set, or a copy of channel 0 to channel 1 for mono;
+8. restores VU0 and the scratchpad, then `SNDPKTPLAYI_flushcallbackdata`;
+9. stamps `servertick` into the head (tag 0) and tail (tag 5) words;
+10. `FlushCache(0)`, then with interrupts off `sceSifSetDma(D_0050C800, 1)`, which sends the whole command buffer
+    to the IOP;
+11. `profileleave`, then unlock.
+
+### Output format
+
+The output is set by `cPS2SoundManager::SetMode`, modes 0-2:
+- **Rate:** 36000 Hz for the EE mixer. The IOP-CPU voices run at 24000 Hz. The SPU2 itself always runs at 48 kHz:
+  a buffer is 512 SPU2 samples at any of the three rates.
+- **Buffers:** 384 frames each, 93.75 per second, as planar int16, one block per output channel.
+- **Channels:** 2 (`outputchannels`), no LFE.
+- **Voices:** 16 EE mixer, 8 IOP-CPU, 48 SPU2.
+- **Render modes:** 72, 320, 68, 40, 288, 36.
+  - Bit 4 is the EE mixer, bit 8 the SPU2 and bit 0x100 the IOP CPU.
+  - 0x20 / 0x40 are not decoded.
+
+Mode 3 (DTS) is different: 4 channels, 24 SPU2 voices doubled as "+0x18 twins", spdif mode 2, and `DTSENC_install`.
+
+### The command buffer (`D_00512B80`, 11264 bytes, `SNDDRV_buildIopCommandBuffer`)
+
+Tagged blocks, each a word tag first:
+
+| Tag | Contents | Pointer |
+|---|---|---|
+| 0 | 0xC bytes: word 0 the tick stamp, word 1 the total length | `+0xCB4` |
+| 3 | size word, then the 672-byte voice block (padded to 16) | `+0xCB0` |
+| 2 | only with `routemaincpufxtoiopcpu`: the EE mixer's effect send, rate*4 bytes | `MIX_setFxSendOutput` |
+| 1 | 0xC header (word 0 = PCM bytes), then per output channel `rate*512/48000` int16 frames | `+0x1ABC[]` |
+| 4 | only in DTS mode: a 0x800-byte encoded block | `+0x1AF4` |
+| 5 | 0xC bytes: word 0 the tick stamp again (a torn-read check) | `+0xCB8` |
+| 6 | the end | |
+
+### The voice block (672 bytes): what the voice engine reads
+
+| Offset | Field | Written by |
+|---|---|---|
+| 0x000 | u64 fx mask: SPU2 voices sent to the reverb | `SNDPLATFORM_setfxlevel` (bus-0 send != 0) |
+| 0x008 | u64 dry mask: SPU2 voices heard dry (init: all 48) | `SNDDRV_applyDryLevel` |
+| 0x010..0x012 | reverb mode 0..9, then the echo / delay modes' delay and feedback (libsd's attr) | `SNDDRV_setupSpuReverb` (mode from bus type: 5 room, 10/20/30 studio A/B/C, 40 hall, 50 space, 100 pipe, 110 delay, 120 echo) |
+| 0x013 | IOP-CPU resample quality | init |
+| 0x014 / 0x016 | reverb output levels (pan * 32767) | `SNDDRV_setSpuReverbLevels` |
+| 0x020 + 8*v | SPU2 voice v (48): `int key; short pitch; s8 gain[2]` | below |
+| 0x1A0 + 16*v | IOP-CPU voice v (16): `int key; short pitch; s8 vol[6]; s8 fxsend[4]` | below |
+
+- **Key.** `key = address | (sequence << 23)`. `SNDPLATFORM_playtimbre` adds 0x800000 to the sequence per voice.
+  - For kind 8 the address is the sample's SPU2 RAM byte address; for kind 0x100 it is in the IOP heap.
+  - 0 means off: `SNDPLATFORM_stop` clears it.
+  - A new non-zero key means key-on at `key & 0x7FFFFF`.
+- **SPU2 pitch.** `samplerate * 4096 / 48000 * finalpitch >> 12`, capped at 0x3FFF: a 4.12 step at 48 kHz.
+- **IOP-CPU pitch.** The same against `outputrateiopcpu` (24000).
+- **SPU2 gain bytes.** `speakerGain * finalvol * 127`.
+  - +6 gets speaker 1's gain and +7 speaker 0's (`SNDDRV_applyVolume`).
+  - The sign can be negative: phase inversion, used by surround panning.
+- **What is not sent.** No ADSR, loop address or start-address register is on the EE side. SNDDRV.IRX sets them
+  itself at each key-on: a fixed envelope and the safe loop (next section).
+
+### The reply (576 bytes at `SNDDRV_state+0xA40`; the init RPC passes its address)
+
+| Offset | Field |
+|---|---|
+| 0x000 | 15 words, not read on the EE side (found so far) |
+| 0x03C + 8*v | SPU2 voice v: key echo, then the voice's current SPU2 address, 0 once it has ended |
+| 0x1BC + 8*v | IOP-CPU voice v: key echo, then its play position in samples, -1 once it has ended |
+| 0x23C | 1 word |
+
+- **The EE's key copy.** `SNDDRV_getEndedVoices` compares the reply's key echo with the block's key. While they differ,
+  the IOP has not seen the key-on yet, so the EE copy's address resets to `key & 0x7FFFFF`.
+- **Ended voices.** When they match and the address is 0, the master voice's group is freed (`SNDVOICEI_free`).
+- **Play position.** `SNDPLATFORM_getcurframe` turns the address into a position: `(addr - start) * 28 / 16`.
+- **Init RPC (function 0).** 20 bytes: version 0x80303, reply address, a word, rate 36000 (u16), IOP-CPU rate 24000
+  (u16), output channels, LFE, IOP-CPU voices, and the SPU2-fx-to-IOP route.
+- **Other functions.** 1 stops the driver. 2 is the IOP-CPU effect (`SNDDRV_setupIopEffect`: "FX" or a custom effect's
+  data).
+
+## SNDDRV.IRX: the IOP side of the voices (round P8b)
+
+Source: SNDDRV.IRX from the user's disc (`DATA/MODULES`), read in scratch only. It keeps its symbol table, so the
+names below are its own. It drives the SPU2 through Sony's LIBSD.IRX (`sceSdSetParam` / `SetAddr` / `SetSwitch` /
+`SetEffectAttr`). Voice v is core v / 24, voice v % 24. Once per received buffer, `SNDIOP_updatevoices` does this:
+
+1. **Reverb** (`SNDIOP_checkspueffect`).
+   - The return volume EVOL (both cores) moves toward block +0x14 / +0x16 by 2048 per tick.
+   - A new mode at +0x10 first takes EVOL down to 0. Then it moves core 1's work-area end (0x1C0000 for a mode,
+     0x1E0000 for none) and calls `sceSdSetEffectAttr` on both cores. The attr is `{core, mode, depth L / R = 0,
+     delay = +0x11, feedback = +0x12}`.
+   - It clears the work area by DMA, 4 KB per tick, and only then raises EVOL again.
+2. **Routing.** A changed dry mask (+0x08) writes VMIXL / VMIXR, and a changed fx mask (+0x00) writes VMIXEL / VMIXER.
+3. **Pitch and volume.** Per voice, a changed pitch is written.
+   - A changed gain byte starts a hardware volume sweep (`SNDIOP_spusetvol`). It reads the current VOLX, then picks
+     a sweep rate from a 128-entry table in SNDDRV's .data, indexed by half the difference.
+   - The table is sized so the sweep covers the difference in about one tick. The next tick writes the fixed volume
+     once it is within 2.
+   - The host ramps linearly to the new gain across the buffer instead, and embeds no table.
+4. **Key-on.** A new non-zero key (`key & 0x7FFFFF`) is handled by its envelope:
+   - **ENVX != 0** (the voice is still sounding): the voice is only keyed off. The key stays unseen, so the key-on
+     happens on the next tick.
+   - **Otherwise:** SSA = the address, LSAX = 0x5000, ADSR1 = 0x000F, ADSR2 = 0x0005, and VOLL / VOLR are set as
+     fixed values: `b * 129` for b >= 0, else `(b << 7) & 0x7F80`. That is the 15-bit field, so a volume of about
+     b * 258.
+   - The voice joins the KON mask.
+   - A cleared key joins the KOFF mask.
+5. **Updates.** The IOP-CPU voices (`SNDIOP_updateiopvoices`), then KON and KOFF for both cores.
+6. **Reply.** The key echo, then the address:
+   - the key's address on a tick that keyed (or deferred) the voice;
+   - otherwise NAX, or 0 when NAX < 0x5040.
+
+What this means:
+- **The envelope is fixed.** ADSR1 0x000F is the fastest linear attack (0 to 0x7FFF in 3 samples), with no decay
+  because the sustain level is 0xF. ADSR2 0x0005 holds the sustain at the top (linear increase, rate 0) and releases
+  linearly with shift 5: -512 a sample, 64 samples, 1.3 ms. Every envelope you hear is the sample's own shape and
+  the EE's gains.
+- **The safe loop.** `SNDIOP_init` uploads four silent blocks with flag 7 (loop start, end, repeat) to 0x5000..0x503F.
+  This is why the sound-RAM range starts at unit 321 (0x5040).
+  - A voice ends when it reads there: its sample's last block ends (with or without repeat) and no loop-start flag
+    replaced LSAX.
+  - A sample with a loop-start flag loops in place and is never reported ended. It must be stopped.
+  - An end without repeat also mutes the voice at once (release, ENVX 0). An end with repeat into the safe loop
+    keeps ENVX at the top, so the next key-on of that voice goes through the one-tick key-off above.
+- **The reverb presets live in LIBSD.IRX,** not in the ELF or SNDDRV. Its .data holds 10 work-area sizes (32-bit
+  words, in 8-byte units), then 10 records of 0x44 bytes, one per mode. Each record is a 32-bit register mask (0
+  in the table: write all), then the 32 reverb registers in the psx-spx order (dAPF1 .. vRIN).
+  - The address registers count 8-byte units, and libsd writes them `<< 2` as SPU2 word addresses.
+  - These are the PS2 library's own values. The host uses them, not the PS1 presets psx-spx lists.
+  - For echo (7) and delay (8), `sceSdSetEffectAttr` rewrites mLSAME, mRSAME, dLSAME, mLCOMB1 and mLAPF1 / mRAPF1
+    from the delay, and vWALL = feedback * 258. It writes only those (mask 0x0C011C80). The other registers keep
+    whatever the previous mode left.
+  - The EE's `SNDDRV_reverbWorkSizeTable` is the same sizes in bytes, plus 0x20000 from mode 1 on: core 1's area.
+- **The FE never sets a reverb mode** (mode 0) and sends nothing wet.
+
+## SNDDRV.IRX: the IOP-CPU voices (round P8c)
+
+The IOP-CPU voices run on a copy of EA's `MIX_` library built into SNDDRV.IRX. It is an integer build (the IOP has no
+FPU), and older and smaller than the EE's: `MIX_playinit` knows three formats. Once per received buffer,
+`SNDIOP_updateiopvoices` does this for voices 0..7 (the voice block's +0x1A0 entries):
+
+1. A new resample quality (+0x13) goes to `MIX_setresamplequality`. Then each voice's key is echoed into the reply.
+2. A changed pitch goes to `MIX_setpitch(v, pitch << 4)`: a 16.16 step at 24 kHz, capped at 4.0.
+   - The first call puts a resampler node into the voice's chain: `SFILTERI_rs16linear` when the quality is 25 or
+     more, else `SFILTERI_rs16nearest`.
+   - SSX 3 sets quality 50, so the IOP-CPU voices interpolate linearly.
+3. Changed gain bytes call `SNDMIX_setdrygain` for every output channel (`SNDIOP_setiopvoicevol`).
+   - The gain is `b * 258` (or `b << 8` when negative). The mixer uses it `>> 8`, and the 24 kHz mix is `>> 7` on
+     output, so the gain is `b * 258 / 32768`, as for the SPU2.
+   - Channel j is speaker j, as for the EE mixer's blocks. `SNDDRV_applyVolume` writes `finalvol * drylevel / 127 *
+     speaker gain * 127`.
+4. A changed effect send (+0xC) calls `SNDMIX_setwetgain(v, 0, b << 8)`. It feeds the IOP's own effect, which
+   RPC 2 sets up.
+5. A new key does the following:
+   - `MIX_stop` if the voice plays;
+   - `MIX_playinit(v, hdr[1], 1, hdr + 16, -1, 0, 1, total, sustainStart, sustainEnd, 0, 0, hdr[0], 0)` on the
+     16-byte sample header at `key & 0x7FFFFF` (below);
+   - `MIX_setpitch`, the gains, the effect send, and `MIX_play`;
+   - position 0 in the reply.
+
+   A cleared key stops the voice and replies -1.
+6. A voice that plays replies `MIX_getframe` (the decoder's frame, at least 0).
+   - The mixer's channel-over callback `SNDIOP_mixvoicefree` clears the voice and replies -1 once its sample has run
+     out.
+   - `SNDDRV_getEndedVoices` on the EE then frees it.
+
+**The sample header** (IOP RAM, 16 bytes, then the data):
+
+| Offset | Field |
+|---|---|
+| +0 | the codec version |
+| +1 | the format: 8 is 16-bit PCM, 9 is 8-bit PCM (`SNDI_decode8to32`: the byte << 8), 10 is EA-XA |
+| +4 | sustain start |
+| +8 | sustain end |
+| +12 | the frame count |
+
+A sustain end of 1 or more picks the looping unpacker `SFILTER_unpacklf`. It plays up to the sustain end, then
+wraps to the sustain start for ever, so the voice has to be stopped. Otherwise `SFILTER_unpackf` plays the frame
+count and ends.
+
+**Output.** `SNDIOP_ee36_iop24_spu48` builds the SPU2's 48 kHz input:
+- the EE's 36 kHz PCM, interpolated linearly;
+- plus the 24 kHz IOP mix, each sample used twice through an average;
+- plus the SPU input buffer;
+- clamped to 16 bits.
+
+The host upsamples both with its windowed sinc instead (`Upsample`, 2 phases for 24 kHz).
+
+**What uses it.** Only the board. BANKS.INF has `BOARD = "zboard.bnk"` (the IOP bank) and `SPUBOARD =
+"zboardSPU.bnk"`. `cSSXAudio_GetBoardBank` picks BOARD for surfaces above 3 and SPUBOARD for 0..3. `BeginGlide` plays
+patch `n * 8 + 4` and `BeginCarve` plays `n * 8 + 3`. Their gains come every frame from `GlideProgram` / the carve
+program (the rider's speed), through a bank-monitor instance.
+
+A scan of every bank on the disc found exactly one with an IOP-CPU section (`iopcpusize` > 0): the 131 in AUDIO.BIG
+and the 11 loose ones. That bank is zboard.bnk, 0x40660 bytes. It holds six samples, all format 9 (8-bit), version 0:
+five sustain loops (115303, 35898, 29157, 40182 and 29220 frames) and one one-shot of 13858 frames. **EA-XA is never
+used on the IOP**, so the host has no decoder for it. A format-10 voice is logged and ends at once.
+
+**IOP addresses.** The key packs the sample's IOP address into 23 bits. The old host heap (`calloc`, mmap'd high) did
+not fit, so plat/iop now keeps IOP RAM as a 2 MB host image (`IopRamPtr`):
+- `sceSifAllocIopHeap` returns IOP addresses from 0x80000 up, first fit in 256-byte units.
+- `func_0042AD08` (`sceSifFreeIopHeap`, `SNDPLATFORM_memfree`'s kind 0x100) frees.
+- `sceSifSetDma` copies other transfers into the image. The sound driver's own transfer goes to `AudioSifDma`.
+- `SNDPLATFORM_download` and the voice engine translate through the image.
+
+The EE side never dereferences an IOP address. Its users are:
+- `SNDPLATFORM_memalloc` / `memfree` and `SNDbankadd`'s downloads;
+- the real `SNDPLATFORM_init`'s 4 KB block (replaced on the host);
+- `NetLib_startQueue`, which ORs KSEG1 into the address and passes it to the IOP by SIF DMA and command 1.
+
+## What a race plays (round P8c: Linux, `SSX3_DEBUGFE=1`, Start at 1300, scripted rides of 100 and 210 s)
+
+| Engine | What |
+|---|---|
+| EE mixer (kind 4, render mode 0x24) | the music (one 6-channel 32 kHz stream), and mono voices at 16 kHz (30 in 210 s) and 22.05 kHz (13), stereo ones at 22.05 / 32 kHz: speech, the crowd's MIDI cheers, ambience |
+| SPU2 (kind 8) | the sound effects: the board on surfaces 0..3 (zboardSPU.bnk: three voices keyed at the start, at gain 0), landings, the crowd's patches, the mountain's ambience. Mostly 16 / 22.05 kHz, all panned to the centre in this ride (L/R correlation 1.000) |
+| IOP-CPU (kind 0x100) | the board on surfaces 4..7 only (zboard.bnk). The scripted rides on ARA1 never reached one: the rider's surface stayed 0 |
+| SPU2 reverb | none: block +0x10 stays 0, the fx mask stays 0, no voice is sent wet |
+| IOP effect (RPC 2) | never called |
+
+## What the FE plays (`SSX3_AUDIO_LOG=1`, Linux, script `900-+6:start,+300-+6:down,...`)
+
+| When | Engine | What |
+|---|---|---|
+| 5.8 s (title) on | EE mixer voices 0-5 | one 6-channel 32 kHz stream, render mode 0x24: the FE music (likely 5.1: in stereo the layout mutes channel 5) |
+| 14.8 s (START) | SPU2 voices 0-5 | three stereo pairs at 44.1 kHz. Voices 2/3 are panned 40/0 and 0/40 and last 1.0 s. Voices 0/1 and 4/5 start at gain 0 and get gains later (the level after 1.0 s is theirs), and last 1.9 s. |
+| each menu move | SPU2, the next free voice | mono sample at 0x013020, pitch 0xEB3 (44.1 kHz), gains 73/73, 0.30 s, ended by its end flag |
+| (none) | IOP-CPU | no kind-0x100 voice in the FE |
+
+No effect sends (fx mask) in the FE, so there is no reverb.
+
+## Channel order (deduced, to confirm by ear)
+
+The speakers are numbered by the layout's angles. The stereo layout is `virtualspkrcfg3d` row 1 (0x4000, 0xC000).
+A stereo SFX pair puts sample channel 0 (left, by every EA convention) on gain byte +6, which is speaker 1's gain.
+So +6 is the SPU2's left volume, and **speaker 1 is left, speaker 0 is right** (clockwise angles: 0xC000 = 270° =
+left).
+
+The EE mixer writes output block i for speaker i, so the host sends block 1 as left and block 0 as right
+(`IopReceive`). The SPU2 voices use +6 as left. If the stereo image sounds mirrored, both of those lines flip
+together.
+
+## The race mix's clipping (round P8d)
+
+**Finding: the clipping is the game's own and a PS2 clips there too.** It happens inside the EE mixer, in
+`SFILTER_ft16`, the stage that clamps the float mix to 16 bits. The host leaves it as it is, and no host stage adds
+any.
+
+**Stage by stage.** Linux, `SSX3_DEBUGFE=1`, P8c's `ride2.txt` ride, Start at 21.7 s. A scratch measurement build
+read each stage. The counts are samples above full scale (both channels):
+
+| Stage | 20-30 s | 30-40 s | after 40 s |
+|---|---|---|---|
+| EE float mix (`pmixbuf`, before the clamp), 36 kHz | 874, max 43956 | 1551, max 60682 (+5.4 dBFS) | none, max 26-30k |
+| EE PCM (after the clamp) | 874 at full scale | 1551 | none |
+| EE PCM upsampled to 48 kHz | 591, max 32995 | 990, max 35850 | none |
+| plus the SPU2 and IOP-CPU voices | 591 | 997 | none |
+| output (int16), full scale per 10 s (`clip.py`; the patched build's own run) | 752 | 1120 | 26, then 0 |
+
+- The first two rows have the same counts: every sample over full scale in the float mix is clamped by the game's
+  own stage.
+- The upsampler's overshoot (to 35850) is ringing around clipped flat tops. The host clamps it at the output, and it
+  gives fewer full-scale samples at 48 kHz than the 36 kHz PCM holds. The PS2's linear interpolation has no overshoot.
+- The voices added after the EE stage add 7 clipped samples in 20 s.
+- The fork HEAD build gives the same profile: 753 / 1117 / 8.
+
+**What sums over full scale.** It all happens in the race intro, 22-40 s. Per class, as float mixes:
+
+| Source | Alone |
+|---|---|
+| The intro stream (6 channels, 32 kHz, 23.7-34.5 s, `finalvol` 0.82) | max 55884, 176 samples over full scale |
+| The other mixer voices | max 65848 |
+
+- **The 6-channel fold.** For 5 or 6 channels into 2 speakers, `func_003C38E0` takes layout row 3. That row is
+  `SNDI_setDefaultSpeakerLayouts`' copy of the retail table `D_0044E210`:
+  - channel azimuth offsets E000, 0, 2000, 2000, E000, with gain 0x7FFF, and channel 5 (the LFE) at gain 0;
+  - so front left and surround left go fully to the left speaker, front right and surround right fully to the right,
+    and the centre goes to both at 181/255 (0.71).
+  - The measured gains are exactly that: L = 0.82 x (FL + SL) + 0.58 x C. That fold has no headroom.
+- **A doubled sound.** Bank 9 patch 1 is a 7.1 s, 16 kHz positional sound. A Luno world script starts it (at 22.3 s
+  and 28.5 s) through `AttachAudioFunc`, `cSSXAudio_AttachSound`, `cBankSys_SFX_End` and `SNDBANK_play`.
+  - The patch has two timbres that are the same apart from their records: velocity and key 0..127, pan 64, volume
+    127, 114252 frames, sample offset 19776.
+  - `SNDBANKI_playpatch` (matched) starts both, so the same sample plays twice in step: +6 dB. The source peak is
+    30043, at about 0.46 per copy per speaker.
+- **Data and code.** The tables are retail data. `func_003C38E0`'s draft differs from retail only in relocation
+  spelling (stuck.md (private notes)). The bank comes from the disc. The volumes are the defaults (no memory card).
+
+**What a PS2 does after the EE.** From SNDDRV.IRX and LIBSD.IRX:
+1. `SNDIOP_ee36_iop24_spu48` interpolates the EE's PCM linearly, with no scale, adds the IOP mix (`>> 7`) and the SPU
+   buffer, and clamps to 16 bits.
+2. The SPU2 takes the result as core 0's sound-data input (`sceSdBlockTrans` core 0, write | loop).
+3. The volumes are all unity, so nothing attenuates:
+   - core 0's BVOL is 0x7FFF. `SNDIOP_updatevoices` sets it on its third tick (0 before that).
+   - MMIX is 0xFC0 on core 0 and 0xFCC on core 1.
+   - MVOL is 0x3FFF on both cores, from the end of `SNDIOP_init`.
+   - Core 1's AVOL is 0x7FFF, from libsd's init.
+4. In every stereo mode the command buffer carries two PCM blocks, so 6-channel content never leaves the EE.
+
+**A limiter.** It would have to act before the clamp, since a limiter after the IOP stage cannot undo it. One way is
+for plat/audio to replace the output nodes' `filterfn` (`sndmix.ft16s[i]`) with a host function that scales by a
+headroom and then calls `SFILTER_ft16`. It would be about 20 lines, off by default. Not built: the default stays
+faithful (a PS2 clips here too); an opt-in headroom setting belongs with the PC settings work (RENDERER3D S8).
+
+## The board's gains (round P8d)
+
+**Finding: the gain path works.** The zboardSPU voices' gain 0 in P8c's rides is the game's design: the rider was
+rarely on the ground.
+
+`cSSXAudio::HandleGlide` sets volume 0 in these cases:
+- in MS_Air or MS_Handplant (no glide program runs);
+- in MS_Wipeout;
+- when paused.
+
+In MS_Static (the intro) the speed is 0, so the glide program gives 0.
+
+A scratch src patch logged the glide's inputs every 30 calls. The ride (ride2, 22-69 s) ran:
+- MS_Static from 22 to 31 s;
+- then each time Air (2-3 s), MS_Wipeout (3-5 s) and the ground (3-6 s).
+
+That is 19 of 94 half-second samples on the ground.
+
+On the ground, the gains are not 0:
+
+| Surface | Glide volume | SPU2 gain bytes |
+|---|---|---|
+| 1 (powder, eST 2) | 13-34 | 2-15 (zboardSPU patch 12, the glide; patch 11, the carve, a stereo pair) |
+| 0 (packed snow, the normal piste) | 16-86 | 3-21 (patch 4) |
+
+- **Surface 0 is normal.** `cSSXAudio::Surface` maps packed snow (and undefined, slush, ...) to 0.
+- **For S0c.** In this scripted ride the rider wipes out after every jump, with SnowOffset -5..-41 while in
+  MS_Wipeout. Whether that comes from the script (input held through the landing) or from the landing physics is
+  worth a look.
+
+## The MicroTalk decoder trusts its stream (round N1J)
+
+`CMTBLKDecf_Decode` (codec version 1) applies raw-PCM patches whose offset and count come from the stream, with no
+bound (both are 16-bit). A decoder that reads bytes that are not its sample writes up to 32,767 samples from its
+frame buffer on, over whatever follows it in EA's sound heap. That happens when a bank is reloaded under a voice still
+playing it. Round N1J's crash was such a voice: a looped sound orphaned by a re-simulation without the sound seam
+(docs/online/ROLLBACK.md §6.1). It overwrote another voice's resampler node, and the mixer called a sample. The
+retail decoder behaves the same; the bug is a voice that outlives its bank, so the decoder stays as it is.
+
+## Host design
+
+- **Init.** `SNDPLATFORM_init` (replaced) does the real init's EE half in its order:
+  - frame length, the command buffer, dry mask, reverb levels, sound-RAM range 321..0x8000 units;
+  - the semaphore, the IOP heap block, `SNDDRV_thread` at priority 6, `applyFxBus(8 / 4)`;
+  - `MIX_create`, the vblank handler, `started`, `SNDI_setDefaultSpeakerLayouts`. The old null init skipped the
+    speaker layouts, so every gain would have been 0.
+  - It loads no module and binds no RPC.
+- **The IOP's request.** An EE kernel alarm chain (`TickAlarm`; alarms are delivered at scheduling points) calls the
+  game's `SNDDRV_handleSifCommand` with mode 0 once per buffer.
+  - The schedule comes from the host clock. A tick more than 100 ms late resynchronises instead of catching up.
+  - With SDL, the device's queue (`SDL_GetAudioStreamQueued`) also steers it: below 2 buffers it asks early, above 8
+    it waits a buffer.
+  - An underrun plays silence inside SDL. The game thread never waits on the device.
+- **The IOP's receipt.** `sceSifSetDma` is plat/iop's (P8c; P8a had it in audio.c).
+  - It hands the sound driver's descriptor `D_0050C800` to audio.c's `AudioSifDma`.
+  - It copies any other transfer into the IOP RAM image, and stops the run when the destination is outside IOP RAM.
+
+  On receipt, `IopReceive`:
+  - logs voice starts;
+  - upsamples the EE PCM (`Upsample`, below);
+  - runs the IOP-CPU voices (`RunIopVoices`, P8c) at 24 kHz and upsamples their mix the same way;
+  - runs the SPU2 voices (`RunVoices`): `SNDIOP_updatevoices`' logic above, a 512-sample render into the mix, and
+    the reply;
+  - clamps the mix to int16 and writes it to the sink.
+- **48 kHz output (P8b).** The SPU2 runs at 48 kHz, and the sink does too.
+  - The EE mixer's 384 frames at 36 kHz go up to 512 with a polyphase windowed sinc. It has 4 phases, 32 taps each,
+    a Blackman window, and a cutoff at 0.45 of the input rate. 24 kHz uses 2 phases; 48 kHz passes through.
+  - The PS2 is built the same way: the IOP resamples the EE PCM for the 48 kHz SPU2.
+  - The alternative was rendering the SPU2 at 48 kHz and then downsampling to 36 kHz. It needs the same kind of
+    filter, and the voices would then be resampled twice on a 48 kHz device (48 to 36 by the host, then 36 to 48 by
+    SDL). With a 48 kHz output, voices and reverb are rendered at their own rate and never resampled. The music is
+    resampled once (by the host instead of SDL), and SDL passes 48 kHz through on a 48 kHz device.
+- **The software SPU2 (spu2.c),** after psx-spx's SPU chapters (the SPU2 cores run the same voice and reverb logic):
+  - PS-ADPCM blocks and their flags. Loop start sets LSAX. End jumps to LSAX, and an end without repeat also sets
+    the release with ENVX 0. The voice keeps reading.
+  - A 4.12 pitch counter and the 4-point Gaussian interpolation over the chip's 512-entry table. The table is a
+    hardware constant documented in psx-spx and cross-checked.
+  - The ADSR: rates as shift / step, linear and exponential, and the exponential increase slowing above 0x6000.
+    Decay ends at once when the level is already below the sustain level. That differs from emulators that take
+    one decay step first: with sustain 0xF they dip to half for a sample at each key-on.
+  - Volumes are fixed at key-on, and later changes are ramped over the buffer.
+  - A voice silent in a block that loops on itself (the safe loop) is parked and costs nothing.
+  - **Reverb, per core** (24 voices each):
+    - The wet sum goes down to 24 kHz through the 39-tap half-band filter. The psx-spx formula (same-side and
+      cross reflections, 4 combs, 2 all-passes) runs in a ring the size of the mode's work area. The result comes
+      back up through the same filter, times EVOL.
+    - The two cores' outputs are summed; the PS2's core-to-core routing is not modelled.
+- **Reverb presets from the disc.** At the first tick, `LoadReverbPresets` reads `DATA/MODULES/LIBSD.IRX` from
+  `SSX3_ISO` through a small ISO 9660 walk. It finds the table by its shape in the module's .data, as described
+  above. `IsReverbTable` checks:
+  - the record shape;
+  - mode 0's input volumes at 0 and the other modes' at 0x8000;
+  - every address register inside its mode's work area;
+  - the sizes against the EE's `SNDDRV_reverbWorkSizeTable`.
+
+  Exactly one match is required, otherwise the reverb is off and the log says why. Nothing from the module is in
+  the source.
+- **Uncached command buffer.** The builder writes the command buffer through the EE's uncached view
+  (`D_00512B80 | 0x20000000`).
+  - On Windows that view of .data / .bss is emulated page by page (mem.c), and the mixer stalled the game: 14 frames
+    in 45 s.
+  - The init moves the buffer's pointers to the cached view (`UseCachedCommandBuffer`). The host is coherent, so
+    this is behaviour-preserving.
+  - Tag 2 (unused by SSX 3) would still sit in the mirror.
+
+## Verification (2026-12-03)
+
+- **Linux, 70 s run** (title, then START, then four menu moves; `final.wav` in scratch).
+  - 36000 Hz stereo; the first sound is 5.85 s into the output, and it is continuous from there to the end (69.2 s)
+    with no silent run of 192 frames or more.
+  - RMS: about -28 dBFS on the title, -16 dBFS in the main menu (louder music), -24 / -18 dBFS during the START
+    sound.
+  - Spectrum peaks at 59 / 177 / 156 Hz; centroid 3.6 kHz.
+  - No clicks: the mean |sample jump| at buffer joins is 476, against 470 elsewhere. No jump exceeds
+    max(4 x p99.9, 2000).
+  - The menu moves lift the mix from -16 to -12 dBFS for 0.3 s.
+  - Request to receipt: mean 0.07 ms, max 0.48 ms.
+- **SPU2 only** (`SSX3_AUDIO_SOLO=spu2`).
+  - The START sound is a 1.9 s whoosh decaying smoothly from -17 to -45 dBFS.
+  - Each menu move is a 0.30 s sound, peak -19 dBFS, centroid 1.6 kHz.
+  - Every voice ends by its own end flag, and the voices are freed.
+- **Windows, hidden, 45 s each.** A measurement-only `window.c` (not in the patch) gave the frame gaps after pump 600:
+
+  | Run | Mean | Max | > 20 ms | > 33 ms | Pumps |
+  |---|---|---|---|---|---|
+  | Before (fork HEAD, no sound), two runs | 16.68-16.71 ms | 35.8-38.3 ms | 323-410 | 28-48 | 2504-2524 |
+  | `SSX3_AUDIO=null` | 16.69 ms | 36.7 ms | 336 | 49 | 2504 |
+  | `SSX3_AUDIO=sdl` (volume 0.1) | 16.68 ms | 20.1 ms | 1 | 0 | 2534 |
+
+  - With `SSX3_AUDIO=sdl` there were 0 underrun checks, and the device asked early (low queue) 36 times in 30 s. The
+    SDL tee WAV matches the Linux one.
+  - The pacing is no worse. The SDL run was steadier, probably because an open audio device changes Windows' timer
+    behaviour.
+
+## Verification, round P8b (2026-12-03)
+
+Scratch `audio2/`: `ut/` holds the spu2.c unit checks, and `lin0` is the fork HEAD build used as the P8a baseline.
+
+**Envelope.**
+- The driver's ADSR traced per sample through `Spu2Envelope`: 14336, 28672, then 0x7FFF from the third sample. At
+  key-off, -512 a sample, so 0 after 64 samples (1.3 ms).
+- A general set of rates, against the psx-spx formulas:
+
+  | Case | Measured | Expected |
+  |---|---|---|
+  | Linear attack, rate 0x28 | 0x7FFF after 2340 samples | 2341 |
+  | Exponential decay, shift 4, 0x7FFF to sustain 0x4000 | 22 samples | 22 |
+  | Exponential release, shift 10, half level | 1299 samples | about 1420; the step's floor makes it shorter |
+
+**Interpolation.** A 1 s sine at 44.1 kHz was PS-ADPCM-encoded and played at pitch 0xEB3:
+
+| Tone | P8a (linear, 36 kHz): image | P8b (Gaussian, 48 kHz): image |
+|---|---|---|
+| 5 kHz | -35.5 dB, folded to 3.1 kHz | -57.7 dB at 8.9 kHz |
+| 12 kHz | -16.5 dB at 3.9 kHz | -29.4 dB at 15.9 kHz |
+
+- The Gaussian's high-frequency roll-off is the hardware's: -0.3 dB at 5 kHz and -1.8 dB at 12 kHz against linear.
+
+**Reverb.** A click on a wet voice, with LIBSD's presets read from the scratch copy of the module:
+- Stable in every mode: the output decays, with no growth.
+- Room falls 60 dB in 1.0 s; hall, space and pipe take longer than 4 s.
+- L/R correlation is 0.00-0.17.
+
+**In the game, Linux, 75 s** (title, START, four menu moves):
+
+| Check | P8b (48 kHz) | P8a |
+|---|---|---|
+| RMS | -28 dBFS title, -16 dBFS menu | the same |
+| Spectrum peaks | 59 / 177 / 156 Hz | the same |
+| Continuity | continuous from 5.87 s; no silent run of 256 frames or more | |
+| Mean jump at buffer joins | 367.6 (367.7 elsewhere) | |
+| Jumps above max(4 x p99.9, 2000) | none | |
+| Request to receipt | mean 0.06-0.07 ms | the same |
+
+The voice timings in the log are P8a's: START 1.0 s / 1.9 s, menu moves 28 buffers. Every voice ends through the
+safe loop.
+
+**SPU2 only.**
+
+| Sound | Onset | End | 10 ms RMS | 14-18 kHz | 18-22.05 kHz | > 22.05 kHz (images) |
+|---|---|---|---|---|---|---|
+| Menu move | about 2 samples (the Gaussian's history) | the end flag repeats into the safe loop, so the tail fades 93, 66, 6 | as P8a | -62.7 dB (P8a -57.9, with folded aliases) | -67.4 dB | -72.9 dB |
+| START | | | as P8a | -39.8 dB (P8a -36.5) | -47.9 dB | -55.5 dB |
+
+- The menu move's P8a end was a step from 95 to 0.
+
+**`SSX3_AUDIO_REVERB=5` (hall) on the menu.** The menu move gets a tail falling about 2 dB per 50 ms, and its L/R
+correlation drops from 1.00 to 0.84.
+
+**Windows, hidden.**
+- A 45 s WAV run: the presets load from the disc through the Windows path. No jumps, and the buffer joins match
+  elsewhere.
+- One SDL run of 40 s (volume 0.15): a 48 kHz stream; in 30 s the device asked early 48 times and had 1 underrun
+  check.
+
+## Verification, round P8c (2026-12-03)
+
+Scratch `audio3/`. `ut/ut_iop.c` runs the unit checks of iopcpu.c on zboard.bnk's IOP section. `tools/wavan.c` is the
+WAV statistics tool (no numpy on this machine). The `lint` / `wint` builds add a scratch-only src patch,
+`testpatch/90-test-surface.patch`, which is not delivered:
+- `SSX3_TEST_SURFACE=4` maps surfaces 0..3 to 4 in `BeginGlide` / `BeginCarve`, so the board plays from zboard.bnk on
+  the IOP-CPU voices;
+- `SSX3_TEST_MODE=3` forces `cPS2SoundManager::SetMode(3)` (DTS).
+
+**Unit checks.**
+
+| Check | Result |
+|---|---|
+| The 13858-frame one-shot at pitch 1.0 | ends in buffer 54 of 256 frames (expected 54); position -1 after |
+| The 115303-frame loop (sustain 5..115299), 20 s at pitch 1.0 | positions stay in 66..115266, 4 wraps (expected 4); the seam step is 0, and no output step exceeds the sample's own |
+| An 8-bit 1000 Hz sine at 22.05 kHz, pitch 0xEB3 | 1000.2 Hz out, peak 25604 (100 << 8 = 25600) |
+| Gain 1.0 to 0.5 | ramps across one render: peak 24921 in the first quarter, 15354 in the last, 12797 in the next |
+| Stop | the last level 12709 fades 12659, 6305, 0 over the next render; position -1 |
+
+**In the game, Linux, `SSX3_TEST_SURFACE=4`, ride script.**
+- At the race start, glide and carve key 4 IOP-CPU voices: the loop on two voices, the one-shot on two.
+- The one-shots end by themselves after 42 buffers (0.44 s). That matches 13858 frames at pitch 0x153E.
+- The loops take the game's gains: bytes 1..5 while riding, from `GlideProgram` and the carve program.
+- In 90 s, 36 key-ons and 16 self-ends.
+- The voice keys now carry the IOP addresses (0x081000, 0x09D280). A cross-check against the EE's copy of each start
+  (SNDDRV_state +0xEB0) matched on every key-on.
+
+`SSX3_AUDIO_SOLO=iop`:
+
+| Measure | Value |
+|---|---|
+| Sound | starts with the rider's movement (37 s): the gains are 0 while standing |
+| RMS | -43..-57 dBFS |
+| Peak | 1019 |
+| Spectrum | centroid 1.5 kHz; most energy 0.5-2 kHz; 12-18 kHz at -59.6 dB; above 18 kHz -61.4 dB |
+| Clicks | the mean step at buffer joins is 4.7 (4.6 elsewhere); no step above max(4 x p99.9, 2000) |
+
+**The full race mix** (Linux, ride script, 68 s from the Start):
+- The RMS is -8..-17 dBFS, dominated by the music (`SSX3_AUDIO_SOLO=ee` alone gives the same levels).
+- There are no steps at buffer joins: the mean is 790.7 there and 798.2 elsewhere.
+- Full scale is reached about 1000 times per 10 s in the 20 s after the Start. It is the same with `SSX3_AUDIO_SOLO=ee`,
+  so it comes from the EE mixer's own output (music plus speech at the race start), not from the voices added here.
+- The SPU2 voices alone stay below -17 dBFS RMS (peak 21586). They are mono and centred in this ride.
+
+**The FE** (the P8b script, 75 s) matches P8b: -28 / -16 dBFS, the same spectrum, joins 362.6 against 362.6
+elsewhere.
+
+**DTS at boot** (`SSX3_TEST_MODE=3`):
+- The init logs "DTS output (spdif mode 2, 4 channels) is not supported: PCM stereo instead" and runs with 2 channels
+  and the mode's 24 SPU2 voices.
+- The FE plays at P8b's levels. Its L/R correlation is 0.986 against 0.923 in stereo: the game's mode-3 panning,
+  mixed to two speakers.
+- At run time, `SNDPLATFORM_outputset` refuses any spdif-mode change once the system is installed.
+  `cPS2SoundManager::SetMode` refuses a switch between the stereo and DTS groups (its mModeGroup test). So DTS
+  arrives only through the init.
+
+**Windows, hidden, `SSX3_AUDIO=wav`, `SSX3_TEST_SURFACE=4`, 75 s.** The same key-ons at the same IOP addresses, the
+one-shots ending after 42 buffers, and the mix at Linux's levels (joins 777.1 against 776.3).
+
+## Verification, round P8d (2026-12-03)
+
+Scratch `audio4/`. The patch only adds the full-scale counts to the 30 s log line; the mix is unchanged.
+
+| Run | Result |
+|---|---|
+| Linux FE (the P8b script, 75 s) | the same as the fork HEAD build: -28 / -16 dBFS, peak 29800, joins 337.7 against 338.1; no full-scale line |
+| Linux race (ride2, 75 s) | full scale per 10 s 752 / 1120 / 26 (HEAD: 753 / 1117 / 8); joins 632.5 against 626.1, no jumps |
+| Windows, hidden, `SSX3_AUDIO=wav`, race | the same profile (756 / 908 / 594); log: 920 and 1267 PCM samples at full scale per 30 s |
+| `trap_check.py` | 0 (Linux and the .exe) |
+
+## Next (after round P8d)
+
+1. **Listen** to a race (a Windows SDL run). Expected:
+   - the music, loud at the start, with the announcer and the crowd's cheers;
+   - the sound effects on the SPU2;
+   - the board's glide and carve, quiet at low speed. On surfaces above 3 they come from the IOP-CPU voices: 8-bit
+     samples, so a grainier scrape.
+2. **A ride that reaches a surface above 3** (S0c's ride script), to hear the IOP-CPU voices without the test patch.
+   The SPU2 board voices' gain 0 is explained (P8d): the rider was off the ground.
+6. **The race intro clips** (P8d), as on a PS2: an opt-in headroom before `SFILTER_ft16` if the user wants one.
+3. **The IOP effect (RPC 2)** and the IOP-CPU wet send: not modelled. SSX 3 never calls it in the FE or a race.
+4. **`SNDPLATFORM_restore`** (the options screen's restart: SSXAUDIO_DeInit / Init) is still untested.
+5. **Not modelled in spu2.c:** noise, pitch modulation, the cores' routing into each other, the IRQ address, and the
+   driver's exact volume-sweep curve. The decay-step choice (P8b) stands until a hardware capture says otherwise.

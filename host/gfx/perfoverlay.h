@@ -1,4 +1,4 @@
-// Host graphics: gfx/perfoverlay, the performance overlay (round P1; notes/port/TELEMETRY.md). Never compiled by the
+// Host graphics: gfx/perfoverlay, the performance overlay (round P1; docs/port/TELEMETRY.md). Never compiled by the
 // PS2 build.
 //
 // One thin row at the window's top-left corner: a small dark translucent box per metric (FPS, CPU TIME, TICK TIME,

@@ -1,4 +1,4 @@
-"""SSX (2000)'s start chains -> the Track IR's scripts chunk (IR schema 1.7, IR.md 18; round T7E, notes/tracks/OG.md
+"""SSX (2000)'s start chains -> the Track IR's scripts chunk (IR schema 1.7, IR.md 18; round T7E, docs/tracks/OG.md
 16.2). Standard library only.
 
 OG's effect records are Tricky's in another form (OG.md 15.1-15.2: a u16 type and size, the node fields 4 bytes

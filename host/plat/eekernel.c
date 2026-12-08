@@ -1,6 +1,6 @@
 // Host platform layer: plat/thread, the EE kernel's threads, semaphores, alarms and interrupt handlers.
 //
-// Model (notes/port/PLATFORM.md, plat/thread and risk 3): each EE thread is a host thread, and exactly one of them
+// Model (docs/port/PLATFORM.md, plat/thread and risk 3): each EE thread is a host thread, and exactly one of them
 // runs at a time: the one holding the "EE baton". The scheduler is the EE kernel's: strict priority (a lower number
 // runs first), first come first served within a priority, a running thread is preempted only when a thread of a
 // higher priority becomes ready, and RotateThreadReadyQueue is the only way to yield to an equal one. So the game's
@@ -143,7 +143,7 @@ static uint64_t gVblankNs = VBLANK_NS;     // the vblank period in EE ns: VBLANK
 static unsigned int gClockSpeed;            // SSX3_SPEED, read on the first clock reading (0 = not read yet)
 static uint64_t gClockEpoch;                // the host time of that reading: the scaled clock starts there
 
-// ---- round D1: lockstep time (SSX3_LOCKSTEP; notes/port/HOST_BUILD.md, "The classic gate") --------------------------
+// ---- round D1: lockstep time (SSX3_LOCKSTEP; docs/port/HOST_BUILD.md, "The classic gate") --------------------------
 
 #define LOCKSTEP_START_NS 1000000000ull     // the virtual clock's first reading (a fixed value: the cycle counter too)
 #define LOCKSTEP_CALL_NS 1000ull            // what a kernel entry costs in virtual time
@@ -275,7 +275,7 @@ unsigned long long HostMainWaitNs(void)
     return __atomic_load_n(&gMainWaitNs, __ATOMIC_RELAXED);
 }
 
-// ---- round P1: the input pump before each vblank (plat/window; notes/port/TELEMETRY.md) -----------------------------
+// ---- round P1: the input pump before each vblank (plat/window; docs/port/TELEMETRY.md) -----------------------------
 
 static void TimedWait(pthread_cond_t* cv, uint64_t untilNs);
 
@@ -359,7 +359,7 @@ static void MainResumes(uint64_t fromNs)
         __atomic_store_n(&gMainWaitNs, gMainWaitNs + (HostNs() - fromNs), __ATOMIC_RELAXED);
 }
 
-// ---- round F1: the presenter of in-between pictures (notes/port/FRAMERATE.md) --------------------------------------
+// ---- round F1: the presenter of in-between pictures (docs/port/FRAMERATE.md) --------------------------------------
 
 static const sHostPresenter* gPresenter;    // gfx/framepace.cpp's, when settings fps is not native
 
@@ -727,7 +727,7 @@ static int AnySource(void)
 }
 
 // The callers pass __builtin_return_address(0..2) (WAIT_FROM): the frames above a kernel call are the game's, which
-// the host build compiles at -O0 with frame pointers, so the walk is safe there. An -O2 build (notes/port/O2.md)
+// the host build compiles at -O0 with frame pointers, so the walk is safe there. An -O2 build (docs/port/O2.md)
 // omits the frame pointers: there the walk would read whatever the callers keep in %ebp, so only the direct caller,
 // unless it keeps them (host_build.py --frame-pointers: every unit -fno-omit-frame-pointer, SSX3_FRAME_POINTERS).
 #pragma clang diagnostic ignored "-Wframe-address"
@@ -1046,7 +1046,7 @@ static void KLeave(EeThread* self)
     KUnlock();
 }
 
-// ---- round FP3: main waits for the graphics (notes/port/FRAMERATE.md section 14) -----------------------------------
+// ---- round FP3: main waits for the graphics (docs/port/FRAMERATE.md section 14) -----------------------------------
 
 static int gGsWaitOn = -1;                  // SSX3_GS_WAIT (a test switch): 0 off; -1 not read yet
 static unsigned long long gGsYields, gGsReclaimNs, gGsReclaimMaxNs;

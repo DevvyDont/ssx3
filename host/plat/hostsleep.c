@@ -1,4 +1,4 @@
-// Host platform layer: precise sleeps (round R2; notes/port/FRAMERATE.md 8). Never compiled by the PS2 build.
+// Host platform layer: precise sleeps (round R2; docs/port/FRAMERATE.md 8). Never compiled by the PS2 build.
 //
 // Windows' timed waits (Sleep, winpthreads' nanosleep and timed condition waits) count whole milliseconds, and a wait
 // ends up to a millisecond after its time even with timeBeginPeriod(1): a 0.3 ms sleep lasts 1-2 ms. That held the

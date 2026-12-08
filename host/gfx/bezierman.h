@@ -1,5 +1,5 @@
-// Host platform layer: plat/gfx, the PC renderer's terrain patch manager (round S2; notes/port/RENDERER3D.md §3.2,
-// notes/port/TERRAIN.md §3). Never compiled by the PS2 build.
+// Host platform layer: plat/gfx, the PC renderer's terrain patch manager (round S2; docs/port/RENDERER3D.md §3.2,
+// docs/port/TERRAIN.md §3). Never compiled by the PS2 build.
 //
 // cBezierMan_construct (replaced) makes a cPCBezierMan, or the cNullBezierMan with SSX3_GFX=null. It queues patches
 // as cNullBezierMan does (the PS2's lists, the patch hook) and owns the terrain grids: each patch's kGfxPatchGrid x

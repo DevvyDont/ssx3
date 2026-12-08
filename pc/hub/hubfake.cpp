@@ -1,4 +1,4 @@
-// pc/hub/hubfake.cpp: the online hub's Fake back end (round H1; notes/online/HUB.md sections 6 and 12). Host build
+// pc/hub/hubfake.cpp: the online hub's Fake back end (round H1; docs/online/HUB.md sections 6 and 12). Host build
 // only.
 //
 // An in-process stand-in for the online service: no network, scripted answers on timers of the client's clock (the

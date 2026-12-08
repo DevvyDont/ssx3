@@ -1,4 +1,4 @@
-// ssx3_dlss.exe: the PC port's DLSS helper (round D2, notes/port/AA.md). Never compiled by the PS2 build, nor into
+// ssx3_dlss.exe: the PC port's DLSS helper (round D2, docs/port/AA.md). Never compiled by the PS2 build, nor into
 // the game: tools/pc/host_build.py builds it alone, for x86_64-w64-mingw32, when the DLSS SDK is fetched
 // (tools/pc/fetch_deps.sh), and links NVIDIA's NGX static library (nvsdk_ngx_s.lib) with msvcshim.c.
 //

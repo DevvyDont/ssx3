@@ -1,4 +1,4 @@
-// pc/controls.cpp: the PC's Controls page (round K2; notes/port/INPUT.md "The Controls page", OPTIONS.md). Host build
+// pc/controls.cpp: the PC's Controls page (round K2; docs/port/INPUT.md "The Controls page", OPTIONS.md). Host build
 // only.
 //
 // The Options list's "Controls" (the PS2's Controller Settings, state 31, whose place it takes) opens this page, the

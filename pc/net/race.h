@@ -1,5 +1,5 @@
 // pc/net/race.h: a race started from a descriptor, the same on every machine from its load barrier on (online N1,
-// notes/online/RACE.md, DESIGN.md §4.4, §5, §6 changes 11-13). Host build only.
+// docs/online/RACE.md, DESIGN.md §4.4, §5, §6 changes 11-13). Host build only.
 //
 // The flow (one machine; the net session, round N1B, drives it, or SSX3_RACE at boot):
 //   PcRaceLoad(desc, slot)  the debug front end's next frame writes the descriptor into the back end and loads the

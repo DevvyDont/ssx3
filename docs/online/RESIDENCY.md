@@ -1,0 +1,232 @@
+<!-- Published copy of the working note online/RESIDENCY.md (privacy-scrubbed and regenerated): do not edit it here. -->
+
+# World residency for online races: measured, and the specification for N0a / N2 (round N0C, 2026-12-04)
+
+**Status:** measurement and design; no fork commits. Fork at 6841b32c (host/ with N0E's uncommitted work as it was on
+2026-12-04 22:40). Evidence tags as in DESIGN.md: **[V]** read in code, **[M]** measured, **[A]** assumed / estimated.
+Scratch: `n0c/` (probe `src/pc/n0cprobe.cpp`, scratch-only src patches `pdir2/`, scripts `tools/`, runs). Game data,
+logs and the parsed page tables stay in scratch.
+
+## 0. The answer, in plain terms
+
+- SSX 3's world streams at two levels. **Sections** (49 on the mountain; a race uses 4-5) are loaded with their
+  **global page**: every piece of data the simulation reads arrives there: terrain patches, collision models,
+  instances, rails (splines), AI paths, world scripts, missions, avalanches, camera triggers, NIS anchors, surface
+  painting. **Hull pages** (110 on the mountain; 7-10 per race) carry only **textures and light maps**
+  (`Image`, `LightPage`) [M: every block of `bam.ssb` decoded].
+- During a race the section set never changes [M NP3, and here on all five courses]. So **the simulation's world is
+  already fully resident and identical on every machine for the whole race**; it costs 4.6-6.3 MB (the PS2's own
+  section pool). Nothing that streams during the race is read by the simulation.
+- **Freeze-the-focus test:** freezing the stream focus at the start, making the whole course resident, or streaming
+  normally gives **byte-identical riders and `AIrand` for the whole race**, with the human riding (Snow Jam) and with
+  5 AI riders far from the focus (all 5 courses) [M]. AI riders and a riding human outside the focus read no hull
+  page. **The residency set does not have to follow any rider.**
+- One effect was found, and it is **before** the race: on course 1 (`BRA2`), changing which pages are
+  resident **during the pre-race intro** changes the riders from race tick 999; changing it from race tick 1 on
+  does not [M]. So the pre-race phase must start from the same streaming state on every machine: it belongs behind
+  the load barrier (§4.2).
+- So the §6.1 v3 machinery (per-tick residency decisions over 6 riders, staged commits at D + L, the late-page clock
+  hold) is **not needed for races**. What is needed: (1) the section set fixed by the race descriptor and loaded
+  behind the load barrier; (2) hull pages turned into a per-client presentation stream outside the rollback set and
+  out of the game heap; (3) the stream pause unable to stop the simulation online. The v3 machinery stays the plan
+  for free roam (Conquer the Mountain online, a stretch goal), with sections as the unit (§4.8).
+
+## 1. What streams, and who reads it
+
+**Sections and pages** [V `worldcache.h`, `worldview.h`, `cWorldView::update` worldcache.cpp:1439]. `bam.sdb` holds 49
+sections, 183 BSP nodes and 159 hulls. Each section has one **global hull page** (`m_BSP.m_iGlobalHull`), touched
+and **locked** when the section is queued; the section becomes Loaded only when that page is in. The other 110 pages
+hang off the sections' BSP trees and are touched by the stream foci (`refreshStreamFocus` worldview.cpp:378,
+`recursiveTreeFocus` :535) within the load radius (45,000 units in a race: `cCamera::updateStreamFocus`
+camera.cpp:735, `Far` 30,000 × 1.5), expire 6 ticks after the last touch and are freed 5 frames later
+(`updatePages` worldcache.cpp:920). Sky sections have no tree pages; transitions have 1; a race section 6 or 8.
+
+**Every block on the disc, by type and page kind** [M: `bam.ssb` decoded page by page, 159 pages = 159 hulls; the
+decoded sizes equal each hull's `m_uiTotalDataSize`]:
+
+| Type (`eBxStreamDataType`) | Global pages | Tree (streamed) pages | Readers (resolve: worldview.cpp) | Class |
+|---|---|---|---|---|
+| 1 Patch (terrain) | 30,644 / 12.9 MB | 0 | nash list 1 (:1389); `cBXNash_terrainIntersect1`: rider (rider.cpp:972, :5522), AI air predictor (airpredictor.cpp:294), camera | **sim** |
+| 3 Instance, 12 CollideModel | 41,113 / 23.2 MB; 4,616 / 6.1 MB | 0 | nash list 0 (:1403), `resolveCollideModel` (:1442); `staticObjectIntersect1` (airpredictor.cpp:296) | **sim** (+ render) |
+| 8 Spline (rails) | 2,659 / 1.7 MB | 0 | segments into nash list 2 (:1424): grinds | **sim** |
+| 14 AIPath | 147 / 0.7 MB | 0 | `cAI_swaploadInjectedPathFile` (:1478) | **sim** |
+| 16 ColdSpell (world scripts), 18 NISTable, 22 Avalanche, 21 Radar, 19 Mission | 49 / 1.4 MB; 49 / 4 KB; 49 / 0.2 MB; 11 / 64 KB; none on the disc | 0 | `cWScriptCache_load1` + `cGame_loadWScriptManSection` (:1456), script engine anchors (:1463), `cAvalanche_resolve` (:1485), `setRadarCourseData` (:1472), BE missions (:1469) | **sim** |
+| 15 WorldPainter, 17 CameraFile | 49 / 0.3 MB; 20 / 0.1 MB | 0 | `cWorldPainterMan_load1` (:1451), camera triggers (:1448) | sim-adjacent (audio / camera) |
+| 0 Material, 2 Model, 4-7 particles / lights / halos, 11 VisCurtain, 13 IcePick, 20 AudioBank | 30.6 MB together | 0 | graphics manager, occlusion, world audio | presentation |
+| **9 Image** | 56 / 1.7 MB | **6,147 / 52.1 MB** | `AddTexture(..., "strm_tex")` (:1393); texels read only by lens flares (`lensfx.cpp:619` `GetTexel`) | **presentation** |
+| **10 LightPage** | 0 | **623 / 26.7 MB** | `AddTexture(..., "strm_lpg")` (:1398); patches carry its id (:1390) | **presentation** |
+
+So **tree pages hold only Image and LightPage, all in the shared bank (`0xFF`)** [M]. Where they live
+[V `addBxStreamDataTest` worldcache.cpp:1113]: shared-bank blocks go through `operator new` (tag
+`BxStream SHAREDMEM`, type `0x45000000`, :1134) into **the game heap** (`cDynamicMemMan`, dlmalloc in the arena),
+the same heap as every simulation object; section-bank blocks go to the section's block allocator in the world pool;
+`AIPath` to the game heap (:1145). The page's `cHullPage` and its entry table are game-heap allocations too
+(`updatePages`, `cHullPage` ctor). A resource's address is kept as `(address >> 2)` in 24 bits
+(`tWorldCacheDataTag`), so all of it had to stay below 64 MB; since round MEM1 an address at or above 64 MB is a
+host-only "far" tag (the address in the tag word's shadow: include/world/wctag.h, docs/port/LIMITS.md), and the arena
+reaches 128 MB.
+
+## 2. Sizes
+
+**Per race course** [M: the section set logged during the race; page sizes decoded; unions from the riders' logged
+positions every 4 ticks through a replica of `recursiveTreeFocus`, checked against the logged Active set: the camera
+focus's computed maximum equals the logged maximum on every course]:
+
+| Course (debug FE order) | Sections (race) | Sim data (section pool) | Tree pages: n, min / mean / max | Whole course (tree) | Active at once, camera focus | 6 real riders' union | 6 riders 0.5 / 1 / 2 km apart |
+|---|---|---|---|---|---|---|---|
+| 0 Snow Jam (`ARA1`) | TRANSP, A_ARA1, ARA1, ARA1_B, ASKY | 6.1 MB | 10: 330 / 640 / 746 KB | 6.4 MB | 5 | 5 (3.6 MB) | 5 / 6 / 7 pages (3.6 / 4.3 / 5.0 MB) |
+| 1 `BRA2` | TRANSP, B_BRA2, BRA2, BSKY | 4.6 MB | 7: 492 / 731 / 1,015 KB | 5.1 MB | 4 | 5 (4.0 MB) | 5 / 5 / 6 (4.0 / 4.0 / 4.6 MB) |
+| 2 `CRA3` | TRANSP, C_CRA3, CRA3, CRA3_D, CSKY | 6.3 MB | 10: 476 / 792 / 883 KB | 7.9 MB | 5 | 6 (5.2 MB) | 6 / 6 / 8 (4.8 / 5.2 / 6.6 MB) |
+| 3 `DRA4` (avalanche) | TRANSP, D_DRA4, DRA4, DRA4_A, DSKY | 6.0 MB | 10: 318 / 734 / 868 KB | 7.3 MB | 6 | 7 (5.8 MB) | 7 / 7 / 8 (5.4 / 5.8 / 6.6 MB) |
+| 4 `ERA5` | TRANSP, E_ERA5, ERA5, ERA5_C, ESKY | 5.5 MB | 10: 622 / 709 / 762 KB | 7.1 MB | 5 | 7 (4.9 MB) | 6 / 7 / 8 (4.4 / 5.0 / 5.8 MB) |
+
+- Courses are 4.4-5.7 km of path. "Active at once" counts tree pages; NP3's "7-9 of 159" included the 5 locked
+  global pages.
+- The sim data (section-bank bytes of the global pages) fits the PS2's pool on every course (Snow Jam: 6,016 KB in
+  49 of 53 128 KB blocks [M NP3]); the global pages add 0.3 MB of shared data (sky textures).
+- **Following all 6 riders** would keep 5-8 tree pages (3.6-6.6 MB), close to the whole course (5.1-7.9 MB): little
+  to save, and nothing the simulation needs.
+
+**The open mountain** [M]: all 49 sections hold 74 MB of simulation data and 78.8 MB of tree pages (104 MB on the
+disc); per peak, sim / tree: A 19.5 / 20.8 MB, B 7.3 / 7.0, C 11.8 / 12.7, D 15.5 / 17.0, E 19.8 / 21.3. Global pages
+are 171 KB-5.3 MB, tree pages 318 KB-1,028 KB (median 726 KB; 0.80 of that on the disc). The arena had ~29 MB free
+below 64 MB [M NR2], so whole-mountain residency was impossible there and whole-peak residency tight. Round MEM1: the
+arena is 108 MB (to 128 MB), the game heap 92 MB with rollback on; a free ride's section pool of 384 blocks holds any
+six locations (the largest union: 287 estimated blocks); the whole mountain's 640 still does not fit beside the rest.
+
+## 3. The freeze-the-focus test and the residency perturbations
+
+**Setup** [M]: Linux headless host, null graphics and audio, lockstep, classic, debug FE Quick Play / Race / 5 AI; a
+probe at the top of `cGame::update` hashes each rider (position block 0x110 + 0x44, velocity, motion state) and
+`AIrand` every tick, and logs positions, the hull each rider is in and that page's state. Modes: **ALL** touches and
+locks every tree page of the loaded sections every update (the whole course resident); **FREEZE=t** keeps the
+camera's stream focus where it was at race tick t (a scratch src patch in `cCamera::updateStreamFocus`); **POOL**
+moves the streamed presentation data (tags `BxStream SHAREDMEM` / type `0x45000000`, `cHullPage`,
+`cHullPage Entries`) out of the game heap into a pool at 0x03000000-0x04000000.
+
+| Runs | Course, human | Result |
+|---|---|---|
+| normal vs normal (repeat) | 0, riding (s0c script) | identical, 14,826 ticks (the race is deterministic per configuration) |
+| normal vs ALL | 0, riding | **identical** (riders, `AIrand`) to the finish |
+| normal vs FREEZE=300 | 0, riding | **identical**: the human and the AI ride on non-resident pages from tick ~300 (the page set stops changing; 12 state changes against 41) |
+| normal vs ALL | 0, 2, 3, 4, idle at the start (the AI ride 4-6 km away from the focus) | **identical** for the whole race (14,667-16,000 ticks each) |
+| normal vs ALL | 1 (`BRA2`), idle | riders differ from race tick **999** (rider 4), `AIrand` from 1,318; repeats of each mode identical |
+| the same with POOL in both | 1, idle | the same ticks (999 / 1,318): the game-heap layout is not the cause |
+| normal vs ALL from race tick 1 / 500 / 2,000 | 1, idle | **identical** (6,000 ticks) |
+
+**Reading:** in-race residency never reaches the simulation, on any course, for any rider. On `BRA2` the extra
+pre-race page loads change the race start state: the pre-race phase made one `AnimSequence` allocation fewer (in
+the intro, beside the race cameras' allocations) with the same number of updates (495) before race tick 1, so some
+intro step depends on the stream's progress [M; the exact step not traced]. The pre-race phase is stream-gated by
+design: `cGFNextHeatState` waits for the start focus's safe radius (≥ 20,000) before the transport ends
+(gamestate.cpp:993-1003, also :1564-1571), and `cGame::update` skips the simulation while the views or the section
+manager are not ready (`updatePause_2306B8`, gameload.cpp:1478).
+
+## 4. Specification (for N0a, N0f and N2)
+
+### 4.1 The residency decision
+
+- **Unit:** the section, not the hull page. **Input:** the race descriptor (event, course; §6 #13). **Rule:** the
+  section set the game's own `cSectionMan::eventbegin` / `loadMode` picks for that event (4-5 sections). **Tick:**
+  before race tick 0, behind the load barrier; it never changes during a race. Every machine and the server load
+  the same set from the same data (the data hash in the descriptor, N3).
+- **Check (N0a sync test, N0f):** the section states and the section pool are part of the state hash at race tick 0
+  and stay constant; a section change during a race is a desync-class error (log and abort the race), since races
+  have none [M on all five courses].
+
+### 4.2 The load barrier covers the pre-race phase
+
+- A client reports ready when (1) its race sections are Loaded / Active, and (2) its start-area hull pages are
+  resident, i.e. the condition the game waits for (`getTestFocus` safe radius ≥ 20,000 at the event start position)
+  holds, (3) the riders and NIS data are loaded. The server starts the pre-race phase at a common tick after every
+  ready report.
+- Host-only, online: from the barrier on, the stream-gated waits in the pre-race phase (`cGFNextHeatState`
+  NH_READY's focus test, the transport-end test at gamestate.cpp:1571, `cSectionMan::m_bStreamReady`) read
+  "ready" (they were satisfied before the barrier), so the pre-race phase runs the same updates on every machine.
+- **Check:** the `BRA2` pair above (normal vs ALL) becomes identical with the barrier in place; N0f adds it to its
+  boot-path independence test (server-mode load vs FE).
+
+### 4.3 Hull pages: a per-client presentation stream
+
+Each client streams hull pages around its own camera(s) as today (1 focus; 2 in split screen; the spectator camera's
+target when spectating). They never enter the rollback set, the journal, the state hash or the server. Changes:
+
+| # | Change | Where | Size |
+|---|---|---|---|
+| H1 | Image / LightPage blocks of the shared bank (`addBxStreamDataTest`'s `0x45000000` case) and the `cHullPage` objects and entry tables come from a **presentation pool**, not the game heap. The pool sits in a fixed range (the arena's top: 0x07000000-0x08000000 since round MEM1, above 64 MB as far tags; below 64 MB before), excluded from the journal and the hash like the pad cache, e.g. carved from the arena's top: 16 MB (the probe's pool peaked at 3.6 MB on `BRA2` with every page resident); the game heap's `EndOfHeap` stops below it. Frees: `removeBxStreamData`'s `cMemMan_free` and the `cHullPage` destructor route by address | host-only forms in `world/worldcache.cpp` (the two allocations, the free), the pool in `host/plat` (N0E's area: coordinate) | S-M |
+| H2 | **Excluded from the rollback set and the hash:** `cWorldCache::m_StreamMan` (+0x300, 0xE8 bytes), `m_uiNumHullPage` .. `m_iTouchStaleAge` (+0x3EC .. +0x1BF4), the shared table's tag arrays for types 9 and 10 (`m_pSharedCacheTable->m_pCacheTable[9 / 10]`), the graphics manager's texture registry (host-side after N0E) | `pc/net/rollback` range list | S |
+| H3 | **Re-simulation skips the page work:** `cWorldCache::update` runs `m_WorldView.update()`'s section part only (no `refreshStreamFocus`), no `updatePages`, no `cStreamMan::update`; the forward (drawn) tick runs all of it. This replaces §4.3.1's render stream-focus replay; its timer and frame-counter replay stay (light clock, deferred deletes) | a host flag read by `cWorldCache::update` (host-only form) | S |
+| H4 | **The stream pause cannot stop the simulation online:** `updatePause_2306B8` takes the normal path regardless of `cGameViewMan_isStreamReady` once the race runs; `cGame::render`'s `StreamFocusRender` (ssxapp.cpp:3494, ssxappdtor.cpp:1734) draws with the textures it has instead of setting `IsStreamPaused`. Offline keeps the classic pause | host-only branches in `main/gameload.cpp`, `main/ssxapp.cpp` | S |
+| H5 | **No PS2 bandwidth model online:** `m_bLimitBandWidth` off (or a host rate) so a page arrives in milliseconds; decompression keeps a per-frame budget (e.g. ≤ 1 ms) on the main thread or moves to the loader thread | `cStreamMan` host-only form | S |
+
+With H1-H3 the streamer's state is outside the rollback set (§4.3's "Streaming" row), and §6.1 v3's staged commits
+are not needed: nothing it loads is read by the simulation.
+
+### 4.4 The late-page rule
+
+- **During a race:** a late hull page never holds the clock. It is a missing texture for a few frames at worst; with
+  a 45,000-unit load radius (~21 s of riding at 2,100 units/s) and H5, a page is requested long before it is seen.
+- **Before the race:** a client whose sections or start pages are late holds the barrier (the server waits up to its
+  join timeout, then starts without it and the automatic rider drives that slot, §4.6.1).
+- **Free roam (later):** see §4.8.
+
+### 4.5 The server's view
+
+The server loads the race's sections (4.6-6.3 MB of simulation data), never a tree page: null graphics, H4's path,
+no focus. Its world memory is the same on every course and needs no 6-focus residency (DESIGN §5's "extra residency
+of 6 foci" is zero). A data check (the descriptor's hash of `BAM.BIG`) stays.
+
+### 4.6 Cost per tick
+
+- Simulation: **zero** (no residency decision, no commit, no extra journal pages: H1 keeps 0.3-1 MB texture loads
+  out of the journal, which would otherwise add ~180 journal pages per page load).
+- Presentation, per drawn frame, client only: the camera focus walk (a 15-node BSP, microseconds), one stream chunk
+  (32 KB in, RefPack out) per budget [A ~0.1-0.5 ms at -O0; measure in N0a], `AddTexture` of what completed.
+
+### 4.7 Changes to cStreamMan / cGame::render / cGame::update, summarised
+
+`cStreamMan`: H5 (rate). `cWorldCache`: H1 (allocations), H3 (re-sim skip). `cGame::render`: H4 (no stream pause
+online); the focus still moves there, per drawn frame. `cGame::update`: H4 (`updatePause_2306B8`), §4.2's pre-race
+readiness. `pc/net`: H2's ranges, §4.1's hash check, §4.2's barrier. All host-only forms; the PS2 build unchanged.
+
+### 4.8 Free roam (Conquer the Mountain online, stretch)
+
+There sections change while riding (`cSectionMan::update`'s mode switches; the game holds the stream with
+`kStreamRate_WaitLoad` until `isPreLoadModeDone`), and sections carry all the simulation data, so §6.1 v3's
+mechanism applies with **sections** as the unit: the needed section set = the union of each rider's mode set from
+confirmed state at tick D, loads staged off the rollback set, committed at D + L, a late machine holds its clock. A
+section is 0.2-5.3 MB of global page; two riders on different peaks need two sets (~12 MB), above the PS2 pool
+(53 × 128 KB): raise the block count (host-only, `cWorldMemoryMan_m_BlockMemType`) within the arena's ~29 MB.
+
+## 5. How it was measured
+
+- `tools/sdb.py`, `tools/ssb.py`, `tools/pages.py`: parse `bam.sdb` (header, sections, nodes, hulls) and decode every
+  `bam.ssb` page (CBXS / CEND chunks, RefPack via `tools/port/tex_convert.py`) into blocks (type, size, resource id).
+- Probe `n0cprobe.cpp` (hooked from `PcHook_game_lock30fps`), scratch patches `pdir2/01_n0c_focus.patch`
+  (`N0C_FocusPos` in `cCamera::updateStreamFocus`) and `02_n0c_pool.patch` (`N0C_PoolAlloc` / `N0C_PoolFree` in
+  `cMemMan_alloc` / `cMemMan_internalFree`); `run.py OUT TRACK RIDE TICKS [N0C_ALL=1 N0C_FREEZE=t N0C_POOL=1
+  N0C_ALL_FROM=t]`; `tools/cmp.py`, `tools/union.py`, `tools/course.py`. Each run takes ~20 s.
+
+## 6. Open
+
+- **Free Ride (round OF1, MODES_ONLINE.md 8):** the section set is no longer fixed for a session: the union of the
+  riders' locations, committed on the tick (8.1), in a section pool raised to 120 blocks of 128 KB while a free ride
+  is loaded (8.2; with the 16 MB presentation pool the arena peaks near 60 MB). Sections are only added (an unload
+  under the stream pause did not settle); a location past the pool is left out.
+  **Round OF2 (MODES_ONLINE.md 12.1-12.2):** unloads, lazily (only when the pool needs the room; never a rider's
+  current or next location; a commit loads or unloads, never both: an unload settles in about 8 frames). The pool
+  stays 120 blocks: OF1's 224-block pool was the whole 28 MB game heap (the arena's 20-64 MB less the presentation
+  pool's 16 MB at its top), and the 64 MB ceiling is the world cache's 24-bit (address >> 2) tags. Measured at 120:
+  the arena's high-water 44.7 MB of 48 (6 riders) and 41.5 (a 2-human client); the presentation pool's peak 5.7 MB.
+  A whole mountain for six apart needs the ceiling lifted (a host-only wider tag) or a smaller presentation pool.
+  **Round MEM1 (MODES_ONLINE.md 12.6; docs/port/LIMITS.md):** H1's 64 MB ceiling is lifted on the host: a tag whose
+  address lies at or above 64 MB is stored far (its field a marker, the address in the tag word's shadow, outside the
+  rollback set), the arena is 0x01400000-0x08000000 (108 MB; 128 MB is MEMSYS_validaddress's main memory), the
+  presentation pool its top 16 MB (0x07000000-0x08000000), and a free ride's section pool 384 blocks: six riders on
+  six locations, the largest union (0, 2, 3, 4, 5, 16) 271 blocks used, the game heap's high-water at 80.8 MB with
+  rollback on (the heap ends at 0x07000000, 112 MB): its sections past 64 MB are far tags.
+
+- The pre-race step on `BRA2` that depends on stream progress is not traced (an intro `AnimSequence`); §4.2's
+  barrier removes the dependence either way. N0f should confirm it with the barrier implemented.
+- Course 1's name (`BRA2`) and the other courses' event names: the debug FE order is used here.
+- Split screen (2 foci, 22,500-unit radius) online and the spectator camera: presentation only, not measured.

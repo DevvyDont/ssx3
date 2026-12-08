@@ -44,7 +44,7 @@ static const sFixed kMsaa[] = {{"1", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x
 static const sFixed kAntialiasing[] = {{"off", "Off"},         {"fxaa", "FXAA"},       {"msaa2", "MSAA 2x"},
                                        {"msaa4", "MSAA 4x"},   {"msaa8", "MSAA 8x"},   {"taa", "TAA"},
                                        {"dlaa", "DLAA"}};
-// round D2 (notes/port/AA.md): upscaling, its quality (DLSS's modes and ratios), sharpening (RCAS), DLSS's preset
+// round D2 (docs/port/AA.md): upscaling, its quality (DLSS's modes and ratios), sharpening (RCAS), DLSS's preset
 static const sFixed kUpscaling[] = {{"off", "Off"}, {"taa", "TAA"}, {"dlss", "DLSS"}, {"fsr1", "FSR 1"}};
 static const sFixed kUpscalingQuality[] = {{"auto", "Auto"},           {"quality", "Quality"},
                                            {"balanced", "Balanced"},   {"performance", "Performance"},

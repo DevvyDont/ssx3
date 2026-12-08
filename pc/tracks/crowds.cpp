@@ -1,4 +1,4 @@
-// pc/tracks/crowds.cpp: SSX Tricky's crowds (CrowdBox, node 17) on imported tracks (round R2D; notes/tracks/TRICKY.md
+// pc/tracks/crowds.cpp: SSX Tricky's crowds (CrowdBox, node 17) on imported tracks (round R2D; docs/tracks/TRICKY.md
 // 22.6, COMPILER.md 20). Host build only.
 //
 // A compiled world may carry data/worlds/<world>.crw (tools/tracks/sndmember.py crowd_member): the crowd instances

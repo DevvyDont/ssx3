@@ -1,4 +1,4 @@
-"""SSX (2000)'s race and AI paths `<track>.aip`: a reader and a byte-identical writer (notes/tracks/OG.md section 6).
+"""SSX (2000)'s race and AI paths `<track>.aip`: a reader and a byte-identical writer (docs/tracks/OG.md section 6).
 
 Little-endian; closes exactly on all 9 tracks:
 

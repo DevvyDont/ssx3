@@ -1,6 +1,6 @@
 #!/bin/bash
 # tools/online/stop_check.sh: a race server stopped mid-race, as a hub stub's stop does (round OL3b, 2026-12-07;
-# notes/online/SESSION.md 32.2). Linux host builds, loopback, plain UDP, graphics and audio null, the disc from
+# docs/online/SESSION.md 32.2). Linux host builds, loopback, plain UDP, graphics and audio null, the disc from
 # tools/.harness/iso_path. Two processes per check: the server (SSX3_DEDICATED) and one client (slot 0, riding forward
 # with a jump every 300 ticks).
 #   tools/online/stop_check.sh --exe OUT/ssx3_host [--server OUT/ssx3_server] --out DIR [--port P] [--hold MS]

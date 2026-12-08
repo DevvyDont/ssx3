@@ -1,5 +1,5 @@
 // Host platform layer: the USB keyboard (libusbkb) and typing into the game's on-screen keyboard (round K4;
-// textinput.h, notes/port/INPUT.md "Text input"). Never compiled by the PS2 build.
+// textinput.h, docs/port/INPUT.md "Text input"). Never compiled by the PS2 build.
 #include "textinput.h"
 #include "console.h"
 #include "hostlog.h"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track import round T0c: a standalone world repacked from SSX 3's mountain (notes/tracks/T0.md 8, FORMAT.md 9).
+"""Track import round T0c: a standalone world repacked from SSX 3's mountain (docs/tracks/T0.md 8, FORMAT.md 9).
 
     python3 -I tools/tracks/repack.py (--iso ISO | --big BIG) --name NAME --out MOUNT [options]
 

@@ -1,6 +1,6 @@
 /**
  * @file sparkles.cpp
- * Round G1: the snow sparkles, the glimmer on the snow (notes/port/TERRAIN.md §11).
+ * Round G1: the snow sparkles, the glimmer on the snow (docs/port/TERRAIN.md §11).
  *
  * On the PS2, cPS2BezierMan::DrawPatches ends with drawSnowSparkles: for each queued 8 x 8 patch, and each mixed
  * patch with an 8 x 8 edge, whose record has flag 0x800000, addSnowSparklePass uploads the patch's 16 coefficient

@@ -1,5 +1,5 @@
 """SSX Tricky's world file, <world>.pbd (and <world>_sky.pbd): the header, its tables, and the patch and material
-records in full (notes/tracks/TRICKY.md section 3). Little-endian throughout; standard library only.
+records in full (docs/tracks/TRICKY.md section 3). Little-endian throughout; standard library only.
 
 Header (0x88 bytes): u32 magic 0x011B1500, 15 u32 counts, 18 u32 offsets from the file start (0 = absent). The
 patch table follows the header (16-aligned). Tables T1 decodes fully: patches (0x1C0 each) and materials (0x48 each);

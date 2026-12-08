@@ -1,4 +1,4 @@
-// pc/hub/hubstore.h: round H5's stored sign-in and the sign-in page's browser (notes/online/HUB.md section 16). Host
+// pc/hub/hubstore.h: round H5's stored sign-in and the sign-in page's browser (docs/online/HUB.md section 16). Host
 // build only.
 //
 // The online service's refresh token is kept per user so that the next visit signs in silently (pc/hub/hubhttp.cpp):

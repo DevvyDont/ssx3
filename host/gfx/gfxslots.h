@@ -1,7 +1,7 @@
 // Host platform layer: plat/gfx, the renderer slot counters (debug: SSX3_GFX_LOG). Never compiled by the PS2 build.
 //
 // Every cNullGraphicsMan slot counts its calls; the list of slots a run calls is the renderer interface the game
-// actually uses (notes/port/PORT_LAYER.md P2). C, so that the system headers stay out of the game's C++ units
+// actually uses (docs/port/PORT_LAYER.md P2). C, so that the system headers stay out of the game's C++ units
 // (glibc's sys/types.h `ulong` clashes with include/common.h's).
 #ifndef HOST_GFX_GFXSLOTS_H
 #define HOST_GFX_GFXSLOTS_H

@@ -1,10 +1,10 @@
 #!/bin/bash
 # loopback_race.sh: scripted online races on this PC's loopback (Windows host, from WSL): a dedicated server, the user
 # client (slot 0) and the bot client (slot 1, play\ssx3_online.bat's bot role), all hidden, real time, audio and
-# graphics null, the state hash on. Round N1J's regression test (notes/online/ROLLBACK.md section 6.1): with the
+# graphics null, the state hash on. Round N1J's regression test (docs/online/ROLLBACK.md section 6.1): with the
 # server's simulated latency at 65 ms the bot of fork 29fa9127 crashed in EA's mixer at race tick 15127. Round N2A:
 # --humans H (2-6) races H humans (the user client and H - 1 bots, slots 1 .. H-1) and 6 - H AI. Round N3A: secure by
-# default (notes/online/TOKENS.md): each session makes a fresh test key and a connect token per client with the exe's
+# default (docs/online/TOKENS.md): each session makes a fresh test key and a connect token per client with the exe's
 # stand-ins for the backend (SSX3_NET_GENKEY, SSX3_NET_ISSUE) in its %TEMP% folder, deleted with it (never in DIR, play/
 # or git); --plain runs the LAN mode (no key, plain UDP).
 #
@@ -37,7 +37,7 @@
 # each client's way to the menus.
 # Round N3F: --intro-presses makes the user client's own pad press Cross on every second pad frame from boot to pad
 # frame 4000 (SSX3_PAD_SCRIPT_FILE: the load, the pre-race and the barrier; its ride stays SSX3_NET_PAD's): the
-# regression test of the tick-30 desync (notes/online/SESSION.md section 15), where a local press cut one machine's
+# regression test of the tick-30 desync (docs/online/SESSION.md section 15), where a local press cut one machine's
 # pre-race short. Every process logs the pre-race's length at the countdown ("countdown: after N ticks of the
 # pre-race"): the summary's "pre-race together at N" (else "apart", a failure; "-" from a build before N3F).
 # Round N3G: --bot-delay S starts the bots S seconds after the user client (play\ssx3_online.bat's bot starts 10 s
@@ -169,7 +169,7 @@ if exist "%~3\%~1.env.bat" call "%~3\%~1.env.bat"
 EOB
 
 # keys RL RW PORT: a fresh test key (RL/test.key), a race id and a connect token per role (RL/ROLE.token) from the
-# exe's stand-ins for the backend (notes/online/TOKENS.md); RW: RL as a Windows path. They stay in %TEMP%.
+# exe's stand-ins for the backend (docs/online/TOKENS.md); RW: RL as a Windows path. They stay in %TEMP%.
 keys() {
     local rl=$1 rw=$2 port=$3 r slot=0 race=$(( (RANDOM << 15 | RANDOM) + 1 ))
     {

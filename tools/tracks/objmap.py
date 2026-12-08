@@ -1,4 +1,4 @@
-"""Track import T2 (round T2A): the IR 1.1 object kinds (notes/tracks/IR.md 11) <-> SSX 3's decoded object blocks
+"""Track import T2 (round T2A): the IR 1.1 object kinds (docs/tracks/IR.md 11) <-> SSX 3's decoded object blocks
 (objects.py), both directions: `*_to_ir` for the bam importer, `*_from_ir` for the compiler.
 
 A `*_to_ir` function returns the neutral element plus its native hint (IR.md 11.6: only what the compiler cannot

@@ -1,4 +1,4 @@
-// Host platform layer: plat/perf, the performance telemetry (see perf.h; notes/port/TELEMETRY.md). Never compiled by
+// Host platform layer: plat/perf, the performance telemetry (see perf.h; docs/port/TELEMETRY.md). Never compiled by
 // the PS2 build.
 #include "perf.h"
 

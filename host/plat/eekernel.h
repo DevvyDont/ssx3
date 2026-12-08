@@ -60,7 +60,7 @@ int HostWaitHandleNs(void* handle, unsigned long long untilNs);
 unsigned long long HostLastVblankNs(void);
 
 /**
- * Round N1B, the online client's time dilation (notes/online/SESSION.md): the vblank, so the game's tick, comes
+ * Round N1B, the online client's time dilation (docs/online/SESSION.md): the vblank, so the game's tick, comes
  * @p rate times as often as on NTSC (1.0: 59.94 Hz; clamped to 0.8 .. 32: above 1.25 only the catch-up's
  * fast-forward, round N1C, where the frames run back to back). From the next vblank on.
  */
@@ -92,7 +92,7 @@ void HostInputPumpStats(unsigned int* direct, unsigned int* woken, unsigned int*
                         unsigned long long* delayNs);
 
 /**
- * Round F1 (notes/port/FRAMERATE.md): a presenter of in-between pictures (gfx/framepace.cpp). The kernel calls it on
+ * Round F1 (docs/port/FRAMERATE.md): a presenter of in-between pictures (gfx/framepace.cpp). The kernel calls it on
  * the main thread (EE thread 1, the one that owns the window) while main waits for the game's next tick, and only
  * then (round F1_05: not in the waits inside a tick's update or render, a synchronous load's for one, which a picture
  * would make longer): when it idles until the next vblank or alarm (nothing else runs then), or while it waits for
@@ -118,7 +118,7 @@ typedef struct {
 } sHostPresenter;
 
 /**
- * Round FP3 (notes/port/FRAMERATE.md section 14): main waits for the graphics. Main calls HostGsWaitBegin before it
+ * Round FP3 (docs/port/FRAMERATE.md section 14): main waits for the graphics. Main calls HostGsWaitBegin before it
  * draws or presents a picture (or waits for the render thread to take its tick) and HostGsWaitEnd(token) after: as the
  * PS2's EE waits for the GS, the lower priority EE threads (the loaders, the streaming) run meanwhile, so a PC slower
  * than a tick per picture still loads. Nothing in lockstep, off main or nested (token 0). In between main must not
@@ -136,7 +136,7 @@ void HostSetPresenter(const sHostPresenter* presenter);
 /**
  * Round N0A3: @p hook runs whenever the main EE thread calls WaitSema(@p sema), on that thread and under the kernel
  * lock (it must not call the kernel): online rollback starts its point copy there, in the time main waits for its
- * next tick (pc/net/rollback.cpp, notes/online/ROLLBACK.md §8). A null @p hook removes it.
+ * next tick (pc/net/rollback.cpp, docs/online/ROLLBACK.md §8). A null @p hook removes it.
  */
 void HostSetMainWaitHook(void (*hook)(void), int sema);
 

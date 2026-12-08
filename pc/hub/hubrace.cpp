@@ -1,4 +1,4 @@
-// pc/hub/hubrace.cpp: the online hub's race hand-off (round H2; notes/online/HUB.md section 14). Host build only.
+// pc/hub/hubrace.cpp: the online hub's race hand-off (round H2; docs/online/HUB.md section 14). Host build only.
 //
 // race.ready with a connect token (the Http back end) starts pc/net's client race from the front end, with no .bat:
 //   1. PcHubRaceReady (the client's sink, during a pump): the race is noted;

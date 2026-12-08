@@ -1,4 +1,4 @@
-// pc/net/colours.cpp: the online players' colours (round N3H; notes/online/RACE.md section 13). Host build only.
+// pc/net/colours.cpp: the online players' colours (round N3H; docs/online/RACE.md section 13). Host build only.
 //
 // Slots P1-P6 have fixed colours, the same on every machine. P2 keeps the game's own colour of another human: the
 // green fill of the course-progress widget's human icon (cHUDRadar's icon 3, a texture: (80, 224, 16) as drawn).

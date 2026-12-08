@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, the PC renderer's front end (notes/port/PORT_LAYER.md P4; PLATFORM.md plat/gfx).
+// Host platform layer: plat/gfx, the PC renderer's front end (docs/port/PORT_LAYER.md P4; PLATFORM.md plat/gfx).
 // Never compiled by the PS2 build.
 //
 // cPCGraphicsMan is what cGraphicsMan_construct makes on the host (SSX3_GFX=null keeps the null renderer). It keeps
@@ -12,7 +12,7 @@
 // The back end: D3D11 in the game window on Windows (d3d11backend.h), the software rasterizer elsewhere or with
 // SSX3_GFX=software (swbackend.h).
 // Slots drawn so far (2D, P4a): RenderTriStrip, RenderIndexedTriList, DrawSprite, DrawRotatedSprite, DrawString3D(1).
-// 3D records (round S1; notes/port/RENDERER3D.md): RenderModel culls as the PS2 does (ClipBoundBox against the net
+// 3D records (round S1; docs/port/RENDERER3D.md): RenderModel culls as the PS2 does (ClipBoundBox against the net
 // matrix, the guard-band retest) and records the instance; the patch manager's AddPatch records each queued patch.
 // Each record carries the view it was drawn in (world -> clip) and the draw state the PS2 would sort it by. Round S2:
 // a patch record also carries its grid (cPCBezierMan, bezierman.h) and the back ends fill it (base x lightmap in one

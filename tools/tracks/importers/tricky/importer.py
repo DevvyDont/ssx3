@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track import T1-T2: SSX Tricky -> the Track IR: terrain (T1), objects (T2) (notes/tracks/TRICKY.md, IR.md 10-11).
+"""Track import T1-T2: SSX Tricky -> the Track IR: terrain (T1), objects (T2) (docs/tracks/TRICKY.md, IR.md 10-11).
 
     python3 -I tools/tracks/importers/tricky/importer.py (--iso ISO | --disc DIR) [--world GARI] COMMAND
         info              the world's members, the PBD tables (offsets, counts, spans), the AIP lanes
@@ -410,7 +410,7 @@ def build(world):
 
 
 def showoff_race(world, up, sd, pinst, names, unsupported, prov):
-    """Showoff's race chunk (IR 1.10, race_freestyle.json; round T5F, notes/tracks/FREESTYLE.md 1): Tricky's world
+    """Showoff's race chunk (IR 1.10, race_freestyle.json; round T5F, docs/tracks/FREESTYLE.md 1): Tricky's world
     loader reads <world>.sop in place of the AIP in game modes 3 / 5 (0x25F0B4, RECON_MODES.md 2), so the freestyle
     world takes its AI paths, race lines and six lanes (`starts`: the IR starts' form, hex floats, with their paths).
     Its time gates become checkpoints (race.time_gates), the clock is the executable's (`rules.time_limit`, 1/100 s, 0

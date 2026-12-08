@@ -1,4 +1,4 @@
-// pc/hub/hubscene.cpp: round H4's rider scene (notes/online/HUB.md sections 4 and 17). Host build only.
+// pc/hub/hubscene.cpp: round H4's rider scene (docs/online/HUB.md sections 4 and 17). Host build only.
 //
 // The hub's party page, the lobby and Match found show their riders as 3D front-end riders standing in a shallow arc
 // on the front end's backdrop, each in its player's look, with a name tag above the head. The riders are the front
@@ -191,7 +191,7 @@ tBEProfileBolt* Entry(cBECharProfileDB* rec, int id)
 }
 
 /**
- * Round N9 (notes/online/SESSION.md section 24): leaves look record @p rec of @p character as a race's load leaves a
+ * Round N9 (docs/online/SESSION.md section 24): leaves look record @p rec of @p character as a race's load leaves a
  * record the equip screen made. The equip screen keeps each item's shown flag (0x10) in flag 4 too
  * (cBEBoltInterface::storeVisibleFlags, on entry and after each change); the load's cBEBoltDB::refreshVisibleBolts then
  * shows every flag-4 item, the second bolt of each of the character's pairs whose first has flag 4, and bolt 4. A look

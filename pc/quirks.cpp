@@ -1,5 +1,5 @@
 // pc/quirks.cpp: retail calls that fed the callee an argument from a register the call left set (round QK1;
-// notes/port/QUIRKS.md). Host build only.
+// docs/port/QUIRKS.md). Host build only.
 //
 // The PS2 passes arguments in registers ($a0-$a3, then $t0-$t3), and a variadic callee spills all eight to its
 // argument area before va_arg reads them. So retail code could call a function with an argument missing and still

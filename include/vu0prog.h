@@ -9,7 +9,7 @@
 // table to VU0 data memory (vu0_programChainB). The PS2 build loads VU0 registers, starts a program with vcallms /
 // vcallmsr and reads its result with cfc2; each call site keeps that asm under #if EE_INLINE_ASM. Every other
 // compiler (the host port, the readability scorer) calls these functions instead: each takes what the EE hands the
-// program (registers and VU0 data memory) and returns what the EE reads back. notes/port/VU0_MICRO.md specifies them.
+// program (registers and VU0 data memory) and returns what the EE reads back. docs/port/VU0_MICRO.md specifies them.
 //
 // Float operations follow the program's order (accumulator chains left to right), so with SSE single precision and
 // no FP contraction they give the bits a VU0 interpreter gives. A real VU0 rounds toward zero and has no denormals,

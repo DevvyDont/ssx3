@@ -1,4 +1,4 @@
-// Host platform layer: the FP control-state guard (fpguard.h; round N0E, notes/online/ROLLBACK_HOST.md).
+// Host platform layer: the FP control-state guard (fpguard.h; round N0E, docs/online/ROLLBACK_HOST.md).
 //
 // Rollback and the server-paced timeline need every tick to compute the same bits on every machine (DESIGN.md §4.7),
 // and the FP control state is per thread and changes results: MXCSR (SSE: the game's float math, -mfpmath=sse) and

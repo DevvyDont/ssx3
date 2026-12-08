@@ -1,4 +1,4 @@
-// pc/hub/hub.h: the online hub's client (round H1; notes/online/HUB.md sections 5, 6 and 12). Host build only.
+// pc/hub/hub.h: the online hub's client (round H1; docs/online/HUB.md sections 5, 6 and 12). Host build only.
 //
 // The front end's online pages (pc/hub/hubpages.cpp, hubriders.cpp) talk to the online service through PcHub, never
 // to a network directly:
@@ -35,7 +35,7 @@ enum {
     kPcHubLookItems = 64,       ///< a look's shown bolts (round H4: the career record's flag 0x10 items)
     kPcHubLookProfile = 8,      ///< round H4: profile index of FE rider 0's look; rider i's is this + i (hubscene)
     kPcHubTextMax = 96,         ///< an event's text, a status message
-    kPcHubTokenBytes = 308      ///< a connect token (notes/online/TOKENS.md section 2; pc/net/secure.h kSecTokenBytes)
+    kPcHubTokenBytes = 308      ///< a connect token (docs/online/TOKENS.md section 2; pc/net/secure.h kSecTokenBytes)
 };
 
 /** The kinds of error a request can end with (HUB.md section 2.7). */
@@ -223,7 +223,7 @@ enum PcHubLobbyState { kPcHubLobbyNone = 0, kPcHubLobbyOpen, kPcHubLobbyStarting
 
 /**
  * Round OL1b: the events (the course's: PcHubTrackEvent). 0-2 are PcPackMode's race, slopestyle and big air; Super
- * Pipe and Free Ride are SSX 3's own (notes/online/MODES_ONLINE.md 1.1).
+ * Pipe and Free Ride are SSX 3's own (docs/online/MODES_ONLINE.md 1.1).
  */
 enum PcHubEventKind {
     kPcHubEventRace = 0,
@@ -243,7 +243,7 @@ enum {
     kPcHubShowoffRiders = 2     ///< a Showoff is a 1v1: the lobby holds two
 };
 /**
- * Round OL1b: a private lobby's rules (the host's rules sheet; notes/online/HUB.md section 25). The race descriptor
+ * Round OL1b: a private lobby's rules (the host's rules sheet; docs/online/HUB.md section 25). The race descriptor
  * gets them as `format`, `heats`, `heat_score`, `race_score`, `contact`, and for Free Ride `freeride 1`, `start`,
  * `session` and `finish` (RACE.md section 2). Only the fields of the course's event apply (PcHubRulesFit).
  */
@@ -338,7 +338,7 @@ struct PcHubLastRace {
     int winnerSlot;             ///< round OM1a: the winner's descriptor slot (-1: a draw, or none)
 };
 
-/** Round OM1a: race.results' "match" (notes/online/MODES_ONLINE.md section 9; the format: PcHubFormat). */
+/** Round OM1a: race.results' "match" (docs/online/MODES_ONLINE.md section 9; the format: PcHubFormat). */
 enum PcHubMatchResult { kPcHubMatchNone = 0, kPcHubMatchWin = 1, kPcHubMatchDraw = 2 };
 
 /** vote.updated: Quick Match's Race Again vote (a majority: match.found on a new track; 20 s without one: closed). */
@@ -536,7 +536,7 @@ void PcHubLooksFill(PcHubRiders* r);
  * Round N8: builds look @p items (PcHubLook::items) on character record @p record (a cBECharProfileDB with its bolt
  * map) of @p profile and @p character, as the lobby builds a member's: the character's starting bolts
  * (cBECharProfileDB::buildBoltList), then each item shown by the equip screen's rule and only with every texture file
- * on the disc (an item refused, or another character's, is skipped). Round N9 (notes/online/SESSION.md section 24):
+ * on the disc (an item refused, or another character's, is skipped). Round N9 (docs/online/SESSION.md section 24):
  * an item stays only when the outfit as a race loads it fits a rider (the equip screen's points limit, the rider's
  * 52 worn parts and 40 files), and the record is left as the race's load leaves it (the equip screen's flag 4 and the
  * load's refresh: its pairs, bolt 4), so the lobby shows what the race wears. The scene's look profiles (yours too)

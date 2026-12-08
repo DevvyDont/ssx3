@@ -1,4 +1,4 @@
-// pc/tracks/devtrack.cpp: the development track selector (track import rounds T0a, T0b, T2C; notes/tracks/T0.md).
+// pc/tracks/devtrack.cpp: the development track selector (track import rounds T0a, T0b, T2C; docs/tracks/T0.md).
 // Host build only.
 //
 // SSX3_DEV_TRACK=<engine name> (a development switch, not a setting; the FE rows come after decision D6): every event
@@ -6,7 +6,7 @@
 // loading a world big. cGame::loadTrack opens "data/worlds/" + bigfileName + ".big" and cWorld_load reads that big's
 // members "data/worlds/<world>.sdb" / ".ssb", so a big names its members after itself (tools/tracks/compile.py --name,
 // t0_devcopy.py --name). The bigs are served by the file overlay (SSX3_MOUNTS, host/plat/overlay.h).
-// One world per event mode (round T2C, notes/tracks/COMPILER.md 7.6): a T2 world cannot hide objects per event, so a
+// One world per event mode (round T2C, docs/tracks/COMPILER.md 7.6): a T2 world cannot hide objects per event, so a
 // track whose objects differ by mode is compiled once per mode (compile.py --modes). At the game module's start the
 // event's game mode picks <name>_F (free ride and the two challenges), <name>_R (race) or <name>_S (slopestyle, big
 // air, half pipe), else <name> itself (a world for every mode).
@@ -156,7 +156,7 @@ static void CheckWorldBig(const char* world, const char* path, int mount)
         *c = *c >= 'A' && *c <= 'Z' ? (char)(*c + 32) : *c;
     if (PlatOverlayReadPath(path, 0, dir, 16, &size) != 16 || memcmp(dir, "BIGF", 4) != 0)
         HostFatal("tracks", "SSX3_DEV_TRACK: %s (mount %d, %u bytes) is not a BIGF world big: compile the track "
-                  "with tools/tracks/compile.py (notes/tracks/COMPILER.md)", path, mount, size);
+                  "with tools/tracks/compile.py (docs/tracks/COMPILER.md)", path, mount, size);
     unsigned int count = Be32(dir + 8), hsize = Be32(dir + 12);
     if (count < 2 || hsize < 16 || hsize > kDevBigDirMax || hsize > size ||
         PlatOverlayReadPath(path, 0, dir, hsize, 0) != (long)hsize)

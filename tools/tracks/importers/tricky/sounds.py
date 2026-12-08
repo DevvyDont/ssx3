@@ -1,4 +1,4 @@
-"""SSX Tricky's course sounds -> the Track IR's sounds chunk (IR schema 1.11; notes/tracks/IR.md 22, TRICKY.md 22).
+"""SSX Tricky's course sounds -> the Track IR's sounds chunk (IR schema 1.11; docs/tracks/IR.md 22, TRICKY.md 22).
 
 Sources, all on the user's disc, read only, at convert time: DATA/CONFIG/BANKS.INF (the course's bank), the bank in
 DATA/AUDIO/AUDIO.BIG, the world's SSF (its sound records) and ADL member (the objects' hit sounds), the PBD's name

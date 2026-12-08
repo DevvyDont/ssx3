@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 3 step 0 triage: what stops the fork's C from compiling for a 32-bit x86 host (notes/port/PLATFORM.md).
+"""Phase 3 step 0 triage: what stops the fork's C from compiling for a 32-bit x86 host (docs/port/PLATFORM.md).
 
     tools/.venv-clang/bin/python tools/pc/host_parse.py [--jobs N] [--units PREFIX ...] [--out DIR]
 

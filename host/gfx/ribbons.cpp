@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, the board trails and the board wake (round S6; notes/port/RENDERER3D.md "S6 results",
+// Host platform layer: plat/gfx, the board trails and the board wake (round S6; docs/port/RENDERER3D.md "S6 results",
 // VU1.md §3). Never compiled by the PS2 build.
 //
 // Both slots send ribbons to chain 3's program 0x3A00 / 0x3A08 on the PS2. That program interleaves two rings of

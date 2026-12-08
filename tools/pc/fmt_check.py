@@ -3,7 +3,7 @@
     python3 tools/pc/fmt_check.py [--root FORK] [--elf ELF] [--syms SYMBOL_ADDRS] [--locale DIR] [-v] [--tsv FILE]
                                     [--baseline FILE]
 
-Background (notes/port/QUIRKS.md): a call such as `sprintf2(line, "%s - %s", title)` built byte-identical because
+Background (docs/port/QUIRKS.md): a call such as `sprintf2(line, "%s - %s", title)` built byte-identical because
 the PS2 fed the missing argument from a register the call left set ($a3: the PS2 vararg save area holds every
 argument register). On the host that argument is stack garbage. For each call of a formatter (sprintf / sprintf1 /
 sprintf2 / usprintf / USTR_sprintf / cBXString_printf / cFont_*textf / bxLogPrint / printf / sscanf ..., and every

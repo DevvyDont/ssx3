@@ -1,4 +1,4 @@
-"""The compiled world's sound members (round R2C; notes/tracks/COMPILER.md 19): data/worlds/<world>.snd and .bnk.
+"""The compiled world's sound members (round R2C; docs/tracks/COMPILER.md 19): data/worlds/<world>.snd and .bnk.
 
 - `.bnk`: the IR's sounds.bin as it is: an EA BNKl version 5 bank, the format SSX 3's SND library reads
   (SNDbankadd, include/ealib/sballoc.h). pc/tracks/sounds.cpp attaches it to bank slot 8 (SSX 3's first track bank

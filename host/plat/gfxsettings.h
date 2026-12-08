@@ -1,5 +1,5 @@
 // Host platform layer: plat/gfxsettings, the settings behind the PC's Graphics Options menu (round O2; the spec is
-// notes/port/OPTIONS.md, the keys notes/port/SETTINGS.md). Never compiled by the PS2 build. C API for pc/ and host/.
+// docs/port/OPTIONS.md, the keys docs/port/SETTINGS.md). Never compiled by the PS2 build. C API for pc/ and host/.
 //
 // One row of the menu is one name here (the spec's key, or a row made of several keys: resolution, refresh,
 // perf_<item>). For each row: its choices (PlatGfxChoices: value + label, dynamic where the spec says so: display

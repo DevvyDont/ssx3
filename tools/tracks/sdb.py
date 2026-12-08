@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track import round F1: a decoder for SSX 3's world files, <world>.sdb and <world>.ssb (notes/tracks/FORMAT.md).
+"""Track import round F1: a decoder for SSX 3's world files, <world>.sdb and <world>.ssb (docs/tracks/FORMAT.md).
 
     python3 -I tools/tracks/sdb.py (--iso ISO | --big BIG | --sdb SDB --ssb SSB) COMMAND [args]
 

@@ -1,4 +1,4 @@
-// Host platform layer: plat/cheats, the developer console's game commands (round C1; notes/port/CONSOLE.md). Never
+// Host platform layer: plat/cheats, the developer console's game commands (round C1; docs/port/CONSOLE.md). Never
 // compiled by the PS2 build.
 //
 // The console (plat/console.c) runs these on the game thread at a frame end, so game state is never touched in the
@@ -20,7 +20,7 @@
 //   command's GrabID out of kGrabDB in cSpinControl::isGrabPlaying). So `spectral`'s presses and `warp` are made at an
 //   AI tick (PlatCheatsTick, just before cAI::update) and kept by tick for the event; the replay (and a rollback's
 //   re-simulation) makes each again at its tick. The attributes are the profile's, not the race's: `stats` /
-//   `maxstats` in a race reach its replay from its start (notes/port/CONSOLE.md).
+//   `maxstats` in a race reach its replay from its start (docs/port/CONSOLE.md).
 //
 // To add a command: write a handler (int argc, char** argv) and add a row to kPlatGameCommands at the end of this file.
 #include "console.h"
@@ -469,7 +469,7 @@ void CmdSpectral(int argc, char** argv)
  * transport heads the rider along the matrix's row 0 (mMatrix's row 1 is the front) and adds its per-rider offset
  * (200 units ahead for rider 0). With no arguments it prints the position.
  * The world streams around the new position as it does after a Transport: a warp into a section that is not loaded
- * falls through until the game's out-of-bounds reset (round C1, notes/port/MODES.md).
+ * falls through until the game's out-of-bounds reset (round C1, docs/port/MODES.md).
  */
 void CmdWarp(int argc, char** argv)
 {
@@ -514,7 +514,7 @@ const sPlatConsoleCommand kPlatGameCommands[] = {
 const int kPlatNumGameCommands = sizeof kPlatGameCommands / sizeof kPlatGameCommands[0];
 
 /**
- * Round F1 (notes/port/FRAMERATE.md): SSX3_TICK_LOG=N logs the race at the first frame end of every N race ticks
+ * Round F1 (docs/port/FRAMERATE.md): SSX3_TICK_LOG=N logs the race at the first frame end of every N race ticks
  * (cAI::EventTimerTick, the race clock): the AI tick and each rider's position, speed and motion state, so two runs
  * (say the settings' fps native and uncapped) can be compared tick by tick.
  */
@@ -549,7 +549,7 @@ static void TickLogFrame()
 }
 
 /**
- * Round N0E (notes/online/ROLLBACK_HOST.md), at race frame ends: SSX3_ARENA_DUMP=TICK:DIR dumps the arena once at the
+ * Round N0E (docs/online/ROLLBACK_HOST.md), at race frame ends: SSX3_ARENA_DUMP=TICK:DIR dumps the arena once at the
  * first frame end at race tick TICK or later (PlatArenaDump, for tools/pc/arena_scan.py); SSX3_WW_TRACE=1 measures
  * the arena's write tracking (GetWriteWatch / soft-dirty and its reset) once per frame end (PlatArenaTrackTick).
  */
@@ -660,7 +660,7 @@ static void SyncLogFrame()
  * its update ticks (cAppMan::Tick), the vblanks delivered (one per pad line, HostVblankCount) and the frames drawn (the
  * game's renders: pictures at fps native), with where the game is (the FE's top state, or the race's game state, AI
  * state and race tick); and a line at each game state change (the intro is kGFSM_PreEvent: its wall length and ticks).
- * Game speed is 59.94 ticks a second whatever the picture rate (notes/port/FRAMERATE.md section 13).
+ * Game speed is 59.94 ticks a second whatever the picture rate (docs/port/FRAMERATE.md section 13).
  */
 static void RateLogFrame()
 {

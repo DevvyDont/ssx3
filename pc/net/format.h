@@ -1,6 +1,6 @@
 /**
  * @file format.h
- * @brief The online trick events' formats (round OM1a; notes/online/MODES_ONLINE.md sections 6.1 and 9): a descriptor
+ * @brief The online trick events' formats (round OM1a; docs/online/MODES_ONLINE.md sections 6.1 and 9): a descriptor
  *        race's "format" line beside its event. **Showoff** is the 1v1: exactly two humans and no AI on Slopestyle,
  *        Big Air or Super Pipe, contact on, run by SSX 3's own two-player rules (cGMMPSlopeHandler: one shared clock,
  *        the leader extends it at a checkpoint, the pickups and the world shared); a dropped rider's score frozen at
@@ -50,7 +50,7 @@ const char* PcNetFormatName(int format);
 int PcNetFormatCheck(const struct PcRaceDesc* d, char* err, int errSize);
 
 /**
- * Round HL2 (notes/online/HUB.md section 31): an online descriptor's event runs only on its own courses. For path 2
+ * Round HL2 (docs/online/HUB.md section 31): an online descriptor's event runs only on its own courses. For path 2
  * (Multi Play, every online race) and a free ride (`freeride 1`): `mode` and `event` must be one event's (the game's
  * cBENewRaceInterface::getDefaultGameMode: Race 0 / 0, Slopestyle 1 / 1, Super Pipe 3 / 2, Big Air 2 / 3, Free Ride
  * 4 / 12), and `location` that event's course (getLocationDefaultGameEvent: 0-4 races, 5-7 Slopestyle, 8-10 Big

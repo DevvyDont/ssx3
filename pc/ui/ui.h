@@ -1,4 +1,4 @@
-// pc/ui/ui.h: the PC port's own menu layer (round UX2; notes/online/UX1.md sections 3 and 4). Host build only.
+// pc/ui/ui.h: the PC port's own menu layer (round UX2; docs/online/UX1.md sections 3 and 4). Host build only.
 //
 // A screen of the online menus is a thin cFEState of the game (the FE keeps its backdrop, transitions and sounds);
 // its 2D is drawn here instead of with the game's widgets. Immediate style: every frame the screen calls

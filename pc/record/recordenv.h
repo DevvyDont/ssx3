@@ -6,7 +6,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-/** @return 1 when the pads are driven by a script (SSX3_PAD_SCRIPT set, notes/port/INPUT.md), else 0 */
+/** @return 1 when the pads are driven by a script (SSX3_PAD_SCRIPT set, docs/port/INPUT.md), else 0 */
 int PcRecordScriptedInput(void);
 /** Runs @p fn when the process exits through exit() (closing the window, the console's "exit", SIGTERM). */
 void PcRecordAtExit(void (*fn)(void));

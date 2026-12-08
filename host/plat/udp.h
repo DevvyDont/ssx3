@@ -1,4 +1,4 @@
-// Host platform layer: UDP sockets for the online session (round N1B, notes/online/SESSION.md). IPv4, non-blocking,
+// Host platform layer: UDP sockets for the online session (round N1B, docs/online/SESSION.md). IPv4, non-blocking,
 // one socket per process side; Linux (BSD sockets) and Windows (Winsock 2). Never compiled by the PS2 build.
 #ifndef HOST_PLAT_UDP_H
 #define HOST_PLAT_UDP_H

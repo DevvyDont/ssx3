@@ -1,5 +1,5 @@
 // pc/hub/hublobby.cpp: the online lobby, its track sheet, Match found and the lobby after a race on pc/ui (round UX4;
-// notes/online/UX1.md sections 2.2, 8.6 and 11). Host build only.
+// docs/online/UX1.md sections 2.2, 8.6 and 11). Host build only.
 //
 // Each screen is a thin front-end state as the hub's (pc/hub/hubplay.cpp): the FE keeps its backdrop, transitions and
 // sounds; the state's own screen ("11my_rules") is loaded for the FE's plumbing and never drawn; onRender2D builds

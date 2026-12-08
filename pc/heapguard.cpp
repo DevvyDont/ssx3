@@ -1,7 +1,7 @@
 /**
  * @file heapguard.cpp
  * @brief SSX3_HEAP_GUARD: a test switch that catches overruns of the game heap's blocks early (round N11,
- *        notes/online/SESSION.md section 26). Host only, off by default; it changes no simulation state.
+ *        docs/online/SESSION.md section 26). Host only, off by default; it changes no simulation state.
  *
  * SSX 3 sizes much of its per-player state for its two humans; online races run six (the replay's key frames past
  * their 0x14000 blocks, N10; a look's parts past a list of 52, N9). Such an overrun writes the next heap block and

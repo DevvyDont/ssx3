@@ -1,4 +1,4 @@
-// pc/net/sndseam.cpp: the sound seam of online rollback (notes/online/ROLLBACK.md §6; DESIGN.md §4.3's sound row).
+// pc/net/sndseam.cpp: the sound seam of online rollback (docs/online/ROLLBACK.md §6; DESIGN.md §4.3's sound row).
 // Host build only.
 //
 // The sound subsystem (cSSXAudio and the src/sound units, EA's snd / Pathfinder / speech library, its driver thread)
@@ -251,7 +251,7 @@ void Done(int id, const sPlatSeamResult* r)
  * a re-simulated frame played twice, and the copy the game no longer knew outlived its bank. When the next location's
  * bank was loaded into the same memory, that voice's MicroTalk decoder read the new bytes as a raw-sample patch, wrote
  * thousands of samples past itself over EA's sound heap, and the mixer thread called a sample as a filter function
- * (notes/online/ROLLBACK.md §6.1).
+ * (docs/online/ROLLBACK.md §6.1).
  */
 bool RollsBack()
 {

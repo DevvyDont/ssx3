@@ -1,4 +1,4 @@
-// Host graphics: gfx/uipass, the pc/ui layer's draw pass (round UX2; notes/online/UX1.md section 4). Never compiled
+// Host graphics: gfx/uipass, the pc/ui layer's draw pass (round UX2; docs/online/UX1.md section 4). Never compiled
 // by the PS2 build.
 //
 // pc/ui (the PC port's own menus: the online hub) builds a list of quads each frame it is up and hands it here; the

@@ -1,8 +1,8 @@
 // pc/tracks/frustum.cpp: an imported track's frustum lists, filed by the PS2's guard band (round T7B;
-// notes/tracks/OG.md 13.1). Host build only.
+// docs/tracks/OG.md 13.1). Host build only.
 //
 // FrustumIntersector (src/main/ssxapp.cpp) files each visible patch, instance and fog volume of a crossing octree cell
-// by VU0 0xDB8's test (notes/port/VU0_MICRO.md): inside the view (0, 3) or across the guard band (4), a band about
+// by VU0 0xDB8's test (docs/port/VU0_MICRO.md): inside the view (0, 3) or across the guard band (4), a band about
 // three view widths wide (the GS's 2048-pixel window). The lists are fixed arrays with no bounds check, sized for the
 // PS2's split: patches 2048 inside / 512 crossing, instances 2048 / 1024, fog volumes 128 / 64. The host clips in
 // hardware and stands the view frustum in for the band, so there "crossing" is every box across a screen edge.
@@ -16,7 +16,7 @@
 //    setPerspectiveProjection, which keeps the same product as mGuardBandMatrix). SSX 3's own tracks keep the
 //    host's stand-in.
 // Which list a box lands in changes nothing drawn on the host (the patch clip flag is unused, RenderModel drops the
-// band retest: notes/port/RENDERER3D.md 7.9): only the lists' sizes are protected.
+// band retest: docs/port/RENDERER3D.md 7.9): only the lists' sizes are protected.
 #define SKIP_ASM 1
 #define HOST 1
 #pragma clang diagnostic push

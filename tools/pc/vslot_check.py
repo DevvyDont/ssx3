@@ -8,7 +8,7 @@
 
 (re-executes itself under tools/.venv-clang when libclang is missing). Read-only on the fork.
 
-Background (notes/port/VTABLES_HOST.md): each hand virtual call that stays a hand call on the PS2 gets a dual form
+Background (docs/port/VTABLES_HOST.md): each hand virtual call that stays a hand call on the PS2 gets a dual form
     #if RETAIL_VTABLES
         sVEntry<...>* vt = (sVEntry<...>*)VPTR_OF(cRoot, obj);  vt[k].fn(vthis(obj, vt[k]), args);
     #else
@@ -56,7 +56,7 @@ Modes:
 --root DIR reads sources from DIR (a scratch copy of the fork tree, same layout) instead of the fork; retail data
 and config always come from the fork. Site mode builds its class model from DIR too, so DIR must hold the whole
 src/ and include/ (a class's identity is its definition's file and line: a header edited only in DIR would not
-match the fork's class, and its derived classes would be missed). Limits: see notes/port/VTABLES_HOST.md, "vslot_check".
+match the fork's class, and its derived classes would be missed). Limits: see docs/port/VTABLES_HOST.md, "vslot_check".
 """
 import argparse
 import collections

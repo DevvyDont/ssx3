@@ -1,4 +1,4 @@
-// Host platform layer: plat/console, the developer console (round C1; notes/port/CONSOLE.md). Never compiled by the
+// Host platform layer: plat/console, the developer console (round C1; docs/port/CONSOLE.md). Never compiled by the
 // PS2 build.
 //
 // A Quake-style drop-down console. The grave key (SDL_SCANCODE_GRAVE: the key left of 1, whatever the layout) opens

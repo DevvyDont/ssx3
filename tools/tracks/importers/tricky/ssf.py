@@ -1,5 +1,5 @@
 """SSX Tricky's <world>.ssf: collision meshes, sphere bodies, collision records, effects and events
-(notes/tracks/TRICKY.md section 9.3). Little-endian; standard library only.
+(docs/tracks/TRICKY.md section 9.3). Little-endian; standard library only.
 
 Header (0x4C bytes): u32 0x001E0200, u32 0x00101500, u32 a build time (Unix seconds), then eight (count, offset)
 pairs: effect slot sets, sphere body index, collision mesh index, effects, events, collision records, the instances'

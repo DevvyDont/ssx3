@@ -1,4 +1,4 @@
-// Host platform layer: plat/audio, the snd library's platform layer (notes/port/PLATFORM.md plat/audio, AUDIO.md).
+// Host platform layer: plat/audio, the snd library's platform layer (docs/port/PLATFORM.md plat/audio, AUDIO.md).
 //
 // On the PS2, SNDPLATFORM_* drive EA's SNDDRV.IRX on the IOP (SIF RPC, IOP heap, SPU2 voices). The host replaces
 // them at that seam (host/replaced_functions.txt). The driver here is the PS2 one minus the IOP:

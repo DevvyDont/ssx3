@@ -51,7 +51,7 @@ CHECK_SIZE(CellClipT, 0x8);
 struct cBXNash;
 
 // The lists' capacities (names ours). The PS2's are retail's ([O] On Tour's arrays; [P] the preview's arraysize
-// asserts). Round GB1 (notes/port/LIMITS.md, RENDERER3D.md "GB1 results"): the host's are larger, for the PC's wider
+// asserts). Round GB1 (docs/port/LIMITS.md, RENDERER3D.md "GB1 results"): the host's are larger, for the PC's wider
 // views (21:9 and 32:9 pictures, a vertical field of view up to 101 degrees) and imported tracks: each list is 4 times
 // retail's (SSX 3's own tracks at the widest settings file up to 484 crossing cells of 512; the view as the band puts
 // 765 patches of OG's Pipe Dream across the view's edges). FrustumIntersector is a stack object of cGame_render, never
@@ -115,7 +115,7 @@ struct FrustumIntersector {
 
     // Methods bound to their retail symbols by asm labels.
     // The VU0 occluder microprogram's (0xEF0) result for a bounding sphere that a masked occluder hides (name ours;
-    // notes/port/VU0_MICRO.md): [U] AddAllInstancesInside, AddAllPatchesInside and AddAllTypedInside keep a node
+    // docs/port/VU0_MICRO.md): [U] AddAllInstancesInside, AddAllPatchesInside and AddAllTypedInside keep a node
     // unless the test gives 2.
     enum { kSphereTestOccluded = 2 };
 
@@ -190,7 +190,7 @@ CHECK_SIZE(FrustumCallback, 0x10);
 
 #ifdef HOST
 /**
- * The host's bound on FrustumIntersector's lists (round GB1, notes/port/RENDERER3D.md "GB1 results"). Retail appends
+ * The host's bound on FrustumIntersector's lists (round GB1, docs/port/RENDERER3D.md "GB1 results"). Retail appends
  * to every list with no capacity check (the July 2003 preview asserted "numpatchescrossing < arraysize(...)"), so a
  * view with more objects than a list holds writes over the members after it: an imported track's 553 patches
  * crossing the view ran over patchescrossing[512] into the fog volumes (round T7B). On the host each append first asks

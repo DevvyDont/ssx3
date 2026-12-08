@@ -16,7 +16,7 @@ only the icons the game uses are written, scaled into cells of --cell pixels (bo
 Each atlas is padded to power-of-two sides (the host back ends' textures are), the cells row-major from the top left;
 the host takes the cell size from the width and the column count (4 for the pads, 16 for the keyboard).
 
-The host (host/gfx/prompts.cpp) maps the game's PS2 button pictures onto these cells; notes/port/INPUT.md
+The host (host/gfx/prompts.cpp) maps the game's PS2 button pictures onto these cells; docs/port/INPUT.md
 ("Button prompts") has the design. The output is the pack's own CC0 art, so it may be committed to the fork.
 """
 import argparse

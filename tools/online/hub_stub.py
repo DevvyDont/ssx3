@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""hub_stub.py: a loopback stand-in for SSX 3 Online's service (round H2; notes/online/HUB.md sections 5, 6 and 14).
+"""hub_stub.py: a loopback stand-in for SSX 3 Online's service (round H2; docs/online/HUB.md sections 5, 6 and 14).
 
 The /v1 API's first-release calls in memory, for the PC port's online hub (online_hub = http): sign-in (round H5:
 the device flow, access / refresh tokens with rotation and revocation, rider names; the rider-name stand-in for tests),
@@ -9,7 +9,7 @@ codes (ready, start, leave, kick, settings), the results and Quick Match's Race 
 server-sent events (GET /v1/events). Each race is real: the stub starts the game's exe as a dedicated race server (as
 tools/online/loopback_race.sh does) with a session key made at run time, the descriptor built from the lobby or the
 match (humans first, characters by the Riders priority rule, maxed stats; round N8: each human's look of that rider),
-and issues each human a real connect token (notes/online/TOKENS.md: token_check.py's issuer and layout). When the
+and issues each human a real connect token (docs/online/TOKENS.md: token_check.py's issuer and layout). When the
 server exits at the race's end its log gives the standings: race.results to the riders, then the lobby's post-race
 state or the vote.
 
@@ -29,15 +29,15 @@ the stub stops when FILE says "exit" (and stops its race servers); other lines a
 the host's End match in every lobby, or lobby CODE, with a match under way). --code: the first lobby's code
 (tests). The sign-in page: http://ADDR:PORT/device on the address the game called (the stand-in for Discord / email:
 any identity).
---bind ADDR[,ADDR...] (round XH1; notes/online/SESSION.md section 9.8): the IPv4 addresses the service listens on
+--bind ADDR[,ADDR...] (round XH1; docs/online/SESSION.md section 9.8): the IPv4 addresses the service listens on
 (default 127.0.0.1). The first one is the race address: the race servers bind it and race.ready and the connect
 tokens name it, so every client must reach it. Two PCs over Tailscale: --bind TAILSCALE_IP,127.0.0.1 (this PC's game
 keeps 127.0.0.1, the other PC calls TAILSCALE_IP); never 0.0.0.0, so nothing listens on the LAN or the internet.
 --showoff LOC (round OM1a; a test stand-in for round OL1's format picker): every race is a Showoff, the 1v1 trick
 format, at SSX 3 location LOC (5-7 Slopestyle, 8-10 Big Air, 11-13 Super Pipe): Quick Match pairs two players (no AI
 fill), a lobby starts with exactly two; the results carry the format, both scores, the DNF / AUTO flags and the
-outcome (the fields a rating reads; notes/online/MODES_ONLINE.md section 9).
-Round OL1b (notes/online/HUB.md section 25): a lobby's settings carry `rules` (format jam / showoff, heats 1-3,
+outcome (the fields a rating reads; docs/online/MODES_ONLINE.md section 9).
+Round OL1b (docs/online/HUB.md section 25): a lobby's settings carry `rules` (format jam / showoff, heats 1-3,
 heat_score best / total, race_score points / time, contact 0 / 1, Free Ride's start, session, finish), fitted to the
 course's event (rules_fit) and written into the race descriptor (rules_lines): round OL1a's keys are held back and
 logged once a server refuses one (server_keys; that server starts again without them); Jam is refused at the start
@@ -90,7 +90,7 @@ try:
 except ImportError:
     _Crypto = None
 
-# ---- connect tokens (notes/online/TOKENS.md; the layout of tools/online/token_check.py's issue) ----------------------
+# ---- connect tokens (docs/online/TOKENS.md; the layout of tools/online/token_check.py's issue) ----------------------
 
 MAGIC = b"SSX3TOK1"
 PROTOCOL_ID = 0x0000000133585353          # pc/net/secure.h kSecProtocolId
@@ -684,7 +684,7 @@ def showoff_track():
             "format": "showoff"}
 
 
-# ---- round OL1b: a lobby's rules and Quick Match's defaults (notes/online/HUB.md section 25) ----
+# ---- round OL1b: a lobby's rules and Quick Match's defaults (docs/online/HUB.md section 25) ----
 # The event follows the course: (descriptor mode, event) and SSX 3's locations per event (MODES_ONLINE.md 1.1).
 EVENT_CODES = {"race": (0, 0), "slopestyle": (1, 1), "bigair": (2, 3), "superpipe": (3, 2), "freeride": (4, 12)}
 EVENT_NAMES = {"race": "Race", "slopestyle": "Slopestyle", "bigair": "Big Air", "superpipe": "Super Pipe",
@@ -743,7 +743,7 @@ def rules_fit(rules, event, location):
     return r
 
 
-# ---- round HL2: only an event on its own courses (notes/online/HUB.md section 31, MODES_ONLINE.md section 1.1) ----
+# ---- round HL2: only an event on its own courses (docs/online/HUB.md section 31, MODES_ONLINE.md section 1.1) ----
 # SSX 3's own table: cBENewRaceInterface::getLocationDefaultGameEvent / getLocationDefaultGameMode
 # (src/be/beintnewrace.cpp, matched): 0-4 race, 5-7 Slopestyle, 8-10 Big Air, 11-13 Super Pipe, 14-21 Free Ride
 # (the hubs 17-21 have no start point of their own: not offered); the game's event and mode codes are EVENT_CODES

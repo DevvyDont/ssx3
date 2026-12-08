@@ -1,4 +1,4 @@
-"""SSX (2000)'s world index `<track>.wdx`: a reader and a byte-identical writer (notes/tracks/OG.md section 4).
+"""SSX (2000)'s world index `<track>.wdx`: a reader and a byte-identical writer (docs/tracks/OG.md section 4).
 
 Little-endian. The layout was read from SLUS_200.95's world loader (0x221a30: the version test and the table
 pointers at 0x221eb0-0x221f1c) and closes exactly on all 9 track files and the front end's:

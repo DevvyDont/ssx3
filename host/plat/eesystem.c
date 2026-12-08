@@ -1,7 +1,7 @@
 // Host platform layer: the EE system instructions (include/plat/eesystem.h) for the host build.
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/). On the PS2 each of these is inline
-// asm under `#if EE_INLINE_ASM`; every other build calls the functions below instead. Design: notes/port/PLATFORM.md
+// asm under `#if EE_INLINE_ASM`; every other build calls the functions below instead. Design: docs/port/PLATFORM.md
 // (plat/core, plat/thread).
 #define _POSIX_C_SOURCE 200809L
 

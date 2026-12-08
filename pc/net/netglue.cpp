@@ -1,4 +1,4 @@
-// pc/net/netglue.cpp: what the net session reads from the game (rounds N1B, N1C; notes/online/SESSION.md). Host build
+// pc/net/netglue.cpp: what the net session reads from the game (rounds N1B, N1C; docs/online/SESSION.md). Host build
 // only. Kept apart from pc/net/netgame.cpp: the game's headers and <stdint.h> do not mix (pc/net/rollback.cpp's note).
 #define SKIP_ASM 1
 #define HOST 1
@@ -45,7 +45,7 @@ extern "C" void PcNetGlueDevicePad(float* v)
 /**
  * The state hash the session compares: pc/net/statehash's groups without rand.bx, folded (FNV-1a 64). BXrandom is the
  * presentation's generator, drawn once per rendered frame: machines that render differently (a server's headless
- * frames, a client's uncapped ones) part there while the simulation agrees (notes/online/DETERMINISM.md section 6).
+ * frames, a client's uncapped ones) part there while the simulation agrees (docs/online/DETERMINISM.md section 6).
  * @param game   the game module
  * @param groups if not null, receives the kStateHashGroups group hashes, rand.bx's as 0 (a desync report's)
  * @return the hash, 0 without a race
@@ -126,7 +126,7 @@ struct BotState {
 } // namespace
 
 /**
- * The server's input bot for an absent human (DESIGN 4.6.1; the debug autopilot of notes/port/MODES.md as its model):
+ * The server's input bot for an absent human (DESIGN 4.6.1; the debug autopilot of docs/port/MODES.md as its model):
  * the left stick toward the race's AI path ahead (cRider::IntersectPos, the look-ahead path point), stick up (tuck)
  * on the ground, a jump (Cross) after two seconds slow on the ground, and the fall line for ten seconds when the rider
  * has not dropped 400 units in ten seconds (stuck). No tricks. It reads the state after the previous tick.

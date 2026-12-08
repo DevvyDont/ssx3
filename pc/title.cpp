@@ -1,4 +1,4 @@
-// pc/title.cpp: the title screen on the PC (round T1, notes/port/TEXT.md). Host build only; never compiled by the
+// pc/title.cpp: the title screen on the PC (round T1, docs/port/TEXT.md). Host build only; never compiled by the
 // PS2 build.
 //
 // The PS2's title ("06title", cFEStateTitle) continues on Start or Cross. With the setting title_any_input (1, the

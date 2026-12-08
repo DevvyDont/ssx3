@@ -1,5 +1,5 @@
 // pc/optionsmenu.h: the PC's tabbed option pages, Graphics Options and Controls (rounds O1, O3, K2;
-// notes/port/OPTIONS.md, INPUT.md "The Controls page"). Host build only.
+// docs/port/OPTIONS.md, INPUT.md "The Controls page"). Host build only.
 //
 // cPCStateTabbedMenu is a front-end state on the screen data of the game's Custom Rules screen ("11my_rules", which
 // cFEStateRuleSelect builds): eleven rows of a name and a value list box with arrows, the help line, the orange focus

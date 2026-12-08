@@ -98,7 +98,7 @@ struct cWorldIntersectType {
 
 #ifdef HOST
 /**
- * The host's hit-array guard (round C2, notes/port/MODES.md): the hit writers (IsMeshInt, intersect_instanceIntersect,
+ * The host's hit-array guard (round C2, docs/port/MODES.md): the hit writers (IsMeshInt, intersect_instanceIntersect,
  * the terrain patch writers) write one record per hit with no capacity check, on the PS2 too, so a query with more hits
  * than its caller's array holds (the 128 of cBXNash::staticObjectIntersect1, the 64 of intersect_instanceIntersect's
  * own array) writes over the stack. On the host each writer stops at the capacity instead and calls this, which logs

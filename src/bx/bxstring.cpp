@@ -825,7 +825,7 @@ extern "C" int strpbrk(int);
  * Returns the offset of the string's first character that belongs to a character set, or -1 when none does.
  *
  * strpbrk behaves like strpbrk. The set pointer @p set reaches strpbrk untouched in its register: the call passes
- * only the text (the host's hook quirk_bx_find_one_of passes both, notes/port/QUIRKS.md). Nothing in the C calls it.
+ * only the text (the host's hook quirk_bx_find_one_of passes both, docs/port/QUIRKS.md). Nothing in the C calls it.
  *
  * @param string  the string
  * @param set  the characters to look for
@@ -875,7 +875,7 @@ extern "C" char* strstr(char* str);
  *
  * strstr behaves like strstr. The substring is the second argument, declared as int @p subString; it reaches
  * strstr untouched in its register: the call passes only the text (the host's hook quirk_bx_find passes both,
- * notes/port/QUIRKS.md). Nothing in the C calls it.
+ * docs/port/QUIRKS.md). Nothing in the C calls it.
  *
  * @param subString  the substring to find (declared int; it is a const char*)
  * @param start  offset to start searching at

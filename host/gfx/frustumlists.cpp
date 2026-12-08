@@ -1,5 +1,5 @@
-// Host platform layer: plat/gfx, FrustumIntersector's lists on the host (round GB1; notes/port/RENDERER3D.md "GB1
-// results", notes/port/LIMITS.md). Never compiled by the PS2 build.
+// Host platform layer: plat/gfx, FrustumIntersector's lists on the host (round GB1; docs/port/RENDERER3D.md "GB1
+// results", docs/port/LIMITS.md). Never compiled by the PS2 build.
 //
 // FrustumIntersector (src/main/ssxapp.cpp, include/main/gamerender.h) gathers one view's visible world into fixed
 // arrays: on the PS2 cells 512 inside / 512 crossing, instances 2048 / 1024, patches 2048 / 512, fog volumes 128 / 64,

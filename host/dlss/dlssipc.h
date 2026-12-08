@@ -1,5 +1,5 @@
 // Host platform layer: what the game (ssx3_host.exe, 32-bit) and its DLSS helper (ssx3_dlss.exe, 64-bit) share
-// (round D2, notes/port/AA.md). Never compiled by the PS2 build. Plain C with fixed-width fields only, so the block
+// (round D2, docs/port/AA.md). Never compiled by the PS2 build. Plain C with fixed-width fields only, so the block
 // has the same layout in both programs. No NVIDIA code here: the game side includes it too.
 //
 // The game makes, unnamed and inheritable, a file mapping of one sDlssIpc and two auto-reset events (request: game

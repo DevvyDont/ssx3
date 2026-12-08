@@ -1,6 +1,6 @@
 """EA's BIGF archive as SSX (2000) stores each track (DATA/MODELS/<TRACK>.BIG): a reader and a writer.
 
-Layout (notes/tracks/OG.md section 1): `BIGF`; a u32 size field; u32 BE member count; u32 BE header length; then per
+Layout (docs/tracks/OG.md section 1): `BIGF`; a u32 size field; u32 BE member count; u32 BE header length; then per
 member a u32 BE offset, a u32 BE size and a NUL-terminated name. Standard library only.
 """
 import struct

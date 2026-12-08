@@ -169,7 +169,7 @@ extern "C" void func_0014C7A0(void* vself)
         }
     }
     {
-        // HOST (round N9; pc_hook.h bolt_db_keep, notes/online/SESSION.md section 24): an online race's humans past
+        // HOST (round N9; pc_hook.h bolt_db_keep, docs/online/SESSION.md section 24): an online race's humans past
         // players 0 and 1 (a human's record: its profile, 0 or 1, and its character) keep their shown bolts as the
         // players do; the cut kept only the computers' shown bolts of their characters, so such a rider wore a
         // fragment of its look. An entry already kept is not counted twice.

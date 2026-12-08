@@ -1,4 +1,4 @@
-// pc/tracks/look.cpp: how imported tracks draw their sorted translucent pieces (round T5F13; notes/tracks/TRICKY.md
+// pc/tracks/look.cpp: how imported tracks draw their sorted translucent pieces (round T5F13; docs/tracks/TRICKY.md
 // 35.5). Host build only.
 //
 // Tricky files a mesh whose PBD material has 0x40000 into its sorted list 2 (TRICKY.md 33.1); the compiler writes those
@@ -6,7 +6,7 @@
 // where alpha is over 0x0A, the rest not drawn (alpha test GREATER, AREF 0x0A, AFAIL KEEP; TRICKY.md 35.4). Sheets
 // that overlap (Alaska's ice-cave curtain) are sorted by their origins, so one drawn first writes depth and cuts
 // straight-edged holes in a later one behind it: Tricky's own look (the user's PCSX2 frame, PLAYTEST_USER_1 O1).
-// Setting `track_translucency` (host/plat/settings.c; notes/port/SETTINGS.md):
+// Setting `track_translucency` (host/plat/settings.c; docs/port/SETTINGS.md):
 //  - smooth (the default; the user's choice, O1): depth writes only where alpha is over 0x5C, the threshold of SSX 3's
 //    cut-out state and of the importer before round T5F7; fainter pixels are blended without depth, so overlapping
 //    sheets all show, still drawn far to near;

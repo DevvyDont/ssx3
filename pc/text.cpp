@@ -1,4 +1,4 @@
-// pc/text.cpp: the PC's wording (round T1, notes/port/TEXT.md). Host build only; never compiled by the PS2 build.
+// pc/text.cpp: the PC's wording (round T1, docs/port/TEXT.md). Host build only; never compiled by the PS2 build.
 //
 // The PS2 game's text names the PS2's hardware: the memory card and its slots, "do not reset or switch off the
 // console", the START button. Every text the game shows is looked up by cFELocale::getStringByHash; its hook
@@ -35,7 +35,7 @@ const unsigned int kTitlePrompt = 0x05678C5E;
 
 /**
  * English. The PC texts drop the PS2's slot number (`%s`) and keep no specifier, so the game's sprintf arguments go
- * unused. Where each one shows: notes/port/TEXT.md.
+ * unused. Where each one shows: docs/port/TEXT.md.
  */
 const sText kEnglish[] = {
     // the boot check and every save and load

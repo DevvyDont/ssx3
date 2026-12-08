@@ -1,5 +1,5 @@
-// Host platform layer: plat/input, the controllers (notes/port/PLATFORM.md plat/input, PORT_LAYER.md P5,
-// notes/port/INPUT.md). Never compiled by the PS2 build.
+// Host platform layer: plat/input, the controllers (docs/port/PLATFORM.md plat/input, PORT_LAYER.md P5,
+// docs/port/INPUT.md). Never compiled by the PS2 build.
 //
 // EA's seam: cPadDevice_construct (host/replaced_functions.txt) makes the pad devices that cPadCache samples once per
 // vblank tick (cSSXApp::timerCallback -> cPadCache::cacheInput -> sampleButtons). On the PS2 it makes a
@@ -24,7 +24,7 @@
 //     shoulders L1 / R1, triggers L2 / R2 (analog), stick clicks L3 / R3, Back / Share = Select, Start = Start.
 //     These are the defaults of settings.ini [pad] pad_* (round K2: the Controls page rebinds the 12 buttons).
 //   - The keyboard (Windows, the focused window): player 1 (SSX3_KEYBOARD=2: player 2, =0: off). The default map
-//     (settings.ini [keys] key_*, round K2: rebindable; notes/port/INPUT.md "Mapping"): arrows = D-pad, WASD = left
+//     (settings.ini [keys] key_*, round K2: rebindable; docs/port/INPUT.md "Mapping"): arrows = D-pad, WASD = left
 //     stick, TFGH = right stick, I J K L = Triangle Square Cross Circle, Y U O P = L2 L1 R1 R2, Q / E = L3 / R3,
 //     Enter = Start, Tab = Select; while no binding has them, Space = Cross, keypad Enter = Start and Esc /
 //     Backspace = Triangle (the menus' back).
@@ -32,7 +32,7 @@
 //     key reaches the pad, a key held then stays idle until it is released, and Esc holds Triangle (Previous).
 //   - The script, SSX3_PAD_SCRIPT (any host; no SDL): inputs held over ranges of pad frames, deterministic. A pad
 //     frame is one cacheInput tick (one vblank sample, the game's 60 Hz logic step: each preUpdate takes one sample
-//     from the ring in order); frame 0 is player 1's first sample. Syntax (notes/port/INPUT.md):
+//     from the ring in order); frame 0 is player 1's first sample. Syntax (docs/port/INPUT.md):
 //       SCRIPT := ENTRY[,ENTRY...]    ENTRY := [pN:]FROM[-TO]:INPUT[+INPUT...]
 //       FROM   := frame | +gap (gap frames after the previous entry's last frame)
 //       TO     := frame | +count (held for count frames); no TO: the one frame FROM
@@ -112,7 +112,7 @@ int PlatInputFaceLabel(int device, int face);
 int PlatInputKeysFor(int value, int* keys, int max);
 
 /**
- * Round K2 (the Controls page, notes/port/INPUT.md "Bindings"): the two binding families. Keys bind each of the 24
+ * Round K2 (the Controls page, docs/port/INPUT.md "Bindings"): the two binding families. Keys bind each of the 24
  * values (the buttons, the d-pad and both sticks' half-axes); a gamepad input binds each of the 12 buttons that are
  * not the d-pad (values 0..3, 8..15: Select, Start, L3, R3, the face buttons, the shoulders). The bindings are
  * settings (settings.ini [keys] key_cross = K, [pad] pad_cross = a: SDL3's scancode and gamepad names), read at start
@@ -189,7 +189,7 @@ void PlatInputRouteRumble(int port);
  * Round N3F (pc/net/race.cpp): with @p on 1 every port's samples are neutral (every button released, the sticks
  * centred, the ports still connected; the script's frames still count) until 0: an online race's load, pre-race and
  * barrier, which no machine's own pad may reach (a press there cut that machine's pre-race short: a desync;
- * notes/online/RACE.md section 3). Any thread.
+ * docs/online/RACE.md section 3). Any thread.
  */
 void PlatInputSetNeutral(int on);
 

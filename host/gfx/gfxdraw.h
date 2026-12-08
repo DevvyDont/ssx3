@@ -1,4 +1,4 @@
-// Host platform layer: plat/gfx, the back-end-neutral draw list (notes/port/PORT_LAYER.md P3 / P4). Never compiled by
+// Host platform layer: plat/gfx, the back-end-neutral draw list (docs/port/PORT_LAYER.md P3 / P4). Never compiled by
 // the PS2 build. No game headers: the software back end and the D3D11 one (round P3) include only this.
 //
 // cPCGraphicsMan (pcgraphicsman.h) turns the game's cGraphicsMan calls into one sGfxDrawList per frame: triangles in
@@ -151,7 +151,7 @@ enum eGfxRecordKind {
 };
 
 /**
- * A world model vertex (round S3; notes/port/MODELS.md §4): the position as the VU reads it, itof15 of the int16
+ * A world model vertex (round S3; docs/port/MODELS.md §4): the position as the VU reads it, itof15 of the int16
  * (x / 32768: the model's vertex scale and the instance scale are in the record's object matrix), the texture
  * coordinates (4.12 -> float) and the normal (itof15; lit models and pass 2 only).
  */
@@ -167,7 +167,7 @@ enum {
     kGfxPatchIndices = (kGfxPatchGrid - 1) * (kGfxPatchGrid - 1) * 6
 };
 
-/** A terrain grid vertex: world position, base-texture UV, lightmap UV (notes/port/TERRAIN.md §3). */
+/** A terrain grid vertex: world position, base-texture UV, lightmap UV (docs/port/TERRAIN.md §3). */
 struct sGfxTerrainVertex {
     float mX, mY, mZ;
     float mU, mV;
@@ -210,7 +210,7 @@ struct sGfxRecord {
     float mOpacity;             ///< models: RenderModel's opacity
     unsigned char mEdgeLods[4]; ///< patches: AddPatch's edge grid sizes (4, 6, 8) for edges 01, 23, 02, 13
     short mTextures[3];         ///< patches: base image, light page, shine (m_sTextures)
-    float mCoeff[16][3];        ///< patches: the 16 power-basis vectors m_fBm0..3 (notes/port/TERRAIN.md §3)
+    float mCoeff[16][3];        ///< patches: the 16 power-basis vectors m_fBm0..3 (docs/port/TERRAIN.md §3)
     float mUV[4][2];            ///< patches: the corner UVs (m_fUV0: first row left, right; last row left, right)
     float mMapScale[4];         ///< patches: the lightmap-UV rectangle (m_fMapScale: origin u, v; size u, v)
     int mQueue;                 ///< patches: the PS2 queue it went to (0: 4 x 4, 1: 6 x 6, 2: 8 x 8, 3: mixed)

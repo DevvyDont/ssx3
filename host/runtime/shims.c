@@ -1,5 +1,5 @@
 // Host runtime shims: the 16 runtime names the game calls directly whose PS2 definitions live in units the host
-// drops (libgcc's fp-bit soft-float, g++ 2.95's RTTI, newlib, libgcc2's __main). notes/port/HOST_LINK.md lists them
+// drops (libgcc's fp-bit soft-float, g++ 2.95's RTTI, newlib, libgcc2's __main). docs/port/HOST_LINK.md lists them
 // as category (d); each keeps the contract of the PS2 function (the C in src/seg/seg_312310.c, seg_313F58.c,
 // seg_315B68_tinfo.cpp, seg_316FB8.c and seg_2FE810.c documents those).
 //
@@ -8,7 +8,7 @@
 // Signatures. The PS2 passes and returns a double in one 64-bit GPR, so callers there could declare these names
 // with any 64-bit type. On i386 a double comes back in x87 st(0) and an int / int64_t in eax / edx:eax, so a caller
 // whose declaration disagrees with the canonical one below reads the wrong register (and leaves st(0) on the x87
-// stack). notes/port/HOST_LINK_STEP1.md lists those callers; they need their declarations fixed, not a shim.
+// stack). docs/port/HOST_LINK_STEP1.md lists those callers; they need their declarations fixed, not a shim.
 #include <errno.h>
 #include <limits.h>
 #include <stdint.h>

@@ -1,6 +1,6 @@
 # tools/pc/odr_check.py at -O2 (host_build.py --opt 2): weak copies that are equal at -O0 (the same source, checked
 # by the -O0 build's odr_check) and differ at -O2 only by what their unit can inline, each checked by disassembly
-# (round O2B, 2026-12-05; notes/port/O2.md section 8). One per line, the reason after the #.
+# (round O2B, 2026-12-05; docs/port/O2.md section 8). One per line, the reason after the #.
 #
 # ~cList: util/list.cpp defines cList_destroyList and inlines it into the destructor; the UI units call it.
 _ZN5cListD2Ev             # cList::~cList, util/list inlines cList_destroyList

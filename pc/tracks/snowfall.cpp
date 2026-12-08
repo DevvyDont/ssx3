@@ -1,4 +1,4 @@
-// pc/tracks/snowfall.cpp: SSX (2000)'s snowfall on an imported track (round T7P; notes/tracks/OG.md 22,
+// pc/tracks/snowfall.cpp: SSX (2000)'s snowfall on an imported track (round T7P; docs/tracks/OG.md 22,
 // COMPILER.md 44). Host build only.
 //
 // SSX 2000's SnowFallMan (SLUS_200.95, read only; described, not transcribed) fills a lattice of 350 cm cells around

@@ -1,4 +1,4 @@
-// pc/tracks/lens.cpp: SSX Tricky's per-light lens effect (LensFX) on imported tracks (round R2K; notes/tracks/TRICKY.md
+// pc/tracks/lens.cpp: SSX Tricky's per-light lens effect (LensFX) on imported tracks (round R2K; docs/tracks/TRICKY.md
 // 38, COMPILER.md 34). Host build only.
 //
 // A compiled world may carry data/worlds/<world>.lfx (tools/tracks/ptcmember.py lens_member): the light types' world

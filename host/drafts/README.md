@@ -1,6 +1,6 @@
 # host/drafts: the C of the functions src/ still keeps as asm (host build only)
 
-One `<sym>.cpp` per function of notes/port/no_c_functions.tsv (workspace) whose unit the host keeps. The host build
+One `<sym>.cpp` per function of tools/pc/data/no_c_functions.tsv whose unit the host keeps. The host build
 (tools/pc/host_build.py) splices each draft into its unit at the function's INCLUDE_ASM site, so it shares the
 unit's statics. It is never compiled alone, and the PS2 build never reads this folder. abi_check, offset_check and
 pun_check `--drafts` splice the same files.

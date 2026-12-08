@@ -1,4 +1,4 @@
-// pc/net/session.h: the online session's server and client state machines (round N1B; notes/online/SESSION.md,
+// pc/net/session.h: the online session's server and client state machines (round N1B; docs/online/SESSION.md,
 // DESIGN.md 4.1, 5). Host build only; independent of the game: the game's adapter (pc/net/netgame.cpp) and the
 // self-test's fake simulation (pc/net/nettest.cpp) drive it with ticks, pads, hashes and the host clock.
 //
@@ -431,7 +431,7 @@ void PcNetClientLostSync(PcNetClient* c, int tick, uint64_t nowNs, const char* w
 int PcNetClientResyncWanted(const PcNetClient* c);
 
 /**
- * Round N5 (notes/online/SESSION.md section 20): the local race is past the finish line's flow (the game flow is at
+ * Round N5 (docs/online/SESSION.md section 20): the local race is past the finish line's flow (the game flow is at
  * Finishline: the local rider has finished, the rollback ring has ended, no snapshot can be put back). A desync from
  * here is reported as before (the server's bot takes the slot) but not recovered (PcNetClientWatchOn): the server's
  * standings stand, the client shows the race as it has it to its end, then its results.

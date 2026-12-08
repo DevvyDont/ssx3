@@ -1,6 +1,6 @@
 // Host platform layer: the EE registers that must behave, on hwmap.c's trapped pages (plat/core). Boot scaffolding.
 //
-// Each behaviour is the minimum an init or a poll of the game needs (notes/port/BOOT.md), from the EE User's Manual:
+// Each behaviour is the minimum an init or a poll of the game needs (docs/port/BOOT.md), from the EE User's Manual:
 // - DMA channels: a write that sets CHCR.STR completes the transfer at once: STR clears, a normal-mode transfer
 //   advances MADR and clears QWC, D_STAT.CIS is set, and when D_STAT.CIM is set the channel's DMAC handlers run at
 //   the next scheduling point (eekernel.c). The scratchpad channels (fromSPR 8, toSPR 9) copy in normal mode; every

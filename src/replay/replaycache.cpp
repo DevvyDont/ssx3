@@ -550,7 +550,7 @@ static inline cAI* replayAI()
  * _eventWipeout, _eventReset, _eventWScript, _eventChapter) use it to file events per rider.
  *
  * The replay keeps highlights for two players (cReplay::Highlight[2]). The host's online races seat up to 6 humans
- * (cAI::Players, notes/online/DESIGN.md section 6): there the players past those two get -1, no highlights.
+ * (cAI::Players, docs/online/DESIGN.md section 6): there the players past those two get -1, no highlights.
  *
  * @param id  the player id to look for
  * @return the rider index, or -1 when no rider has that id

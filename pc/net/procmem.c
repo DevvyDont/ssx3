@@ -1,4 +1,4 @@
-// pc/net/procmem.c: the process's memory, for the online gates (round N3D; notes/online/ROLLBACK.md section 14). Host
+// pc/net/procmem.c: the process's memory, for the online gates (round N3D; docs/online/ROLLBACK.md section 14). Host
 // build only. A 32-bit client's address space is the limit a rendered client met (the rollback ring's full copies); the
 // line says how much of it a session used and how high its addresses went (a large-address-aware exe may use 4 GB).
 #ifdef _WIN32

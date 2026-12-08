@@ -62,5 +62,5 @@ void HostHitArrayFull(const char* writer, int cap)
     if (i < kWriters)
         seen[i] = writer;
     HostLog("guard", "%s: the hit array is full (%d records): its later hits are dropped, where the PS2 writes past "
-            "the array (round C2, notes/port/MODES.md); logged once", writer, cap);
+            "the array (round C2, docs/port/MODES.md); logged once", writer, cap);
 }

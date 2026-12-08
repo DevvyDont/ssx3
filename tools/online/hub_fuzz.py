@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""hub_fuzz.py: an HTTP fuzz of the alpha hub (round AH; notes/online/HUB.md section 34; Linux, loopback only).
+"""hub_fuzz.py: an HTTP fuzz of the alpha hub (round AH; docs/online/HUB.md section 34; Linux, loopback only).
 
 Starts tools/online/hub_stub.py --alpha on a loopback port (its sign-in through tools/online/fake_discord.py, a dummy
 race server that exits at once, every file in a temp folder), signs two riders in through the fake Discord and an

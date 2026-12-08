@@ -1,5 +1,5 @@
 // pc/tracks/catchup.cpp: SSX Tricky's AI catch-up on imported tracks, in place of SSX 3's rubber band (track import
-// round R4C; notes/tracks/TRICKY.md 29, COMPILER.md 28). Host build only.
+// round R4C; docs/tracks/TRICKY.md 29, COMPILER.md 28). Host build only.
 //
 // SSX 3's cComputer::getControlCmd moves a computer's time scale (mTimeScale, the factor on its physics' time step)
 // toward cComputer::setupWarp's warp by at most 1/1200 a tick. setupWarp measures the gap to the computer's rival (the

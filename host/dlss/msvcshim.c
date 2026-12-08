@@ -1,4 +1,4 @@
-// ssx3_dlss.exe (round D2, notes/port/AA.md): the Microsoft C / C++ runtime entries that NVIDIA's NGX static library
+// ssx3_dlss.exe (round D2, docs/port/AA.md): the Microsoft C / C++ runtime entries that NVIDIA's NGX static library
 // (nvsdk_ngx_s.lib, built with MSVC) refers to and the mingw-w64 runtime does not have. Never compiled by the PS2
 // build, nor into the game. host_build.py also hands the linker empty LIBCMT / OLDNAMES / libcpmt archives for the
 // library's /DEFAULTLIB directives (everything else it needs is in the UCRT and kernel32 / advapi32 / user32).

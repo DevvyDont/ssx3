@@ -1,4 +1,4 @@
-// Host platform layer: plat/pointer, the mouse for the PC's own menus (round UX2; notes/online/UX1.md section 4.2).
+// Host platform layer: plat/pointer, the mouse for the PC's own menus (round UX2; docs/online/UX1.md section 4.2).
 // Never compiled by the PS2 build.
 //
 // pc/ui takes the mouse from here: where it is over the window (pixels of the back buffer), its left button's

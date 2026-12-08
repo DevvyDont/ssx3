@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Track import T1: SSX 3's world texture records (stream types 9 and 10: bare EA SHAPE records) <-> IR textures.
 
-A world image or light page block is one SHAPE record (notes/port/TEXTURES.md 2, notes/tracks/COMPILER.md):
+A world image or light page block is one SHAPE record (docs/port/TEXTURES.md 2, docs/tracks/COMPILER.md):
     +0x00 u32  type (low byte: 1 PAL4, 2 PAL8, 5 RGB32) | the palette block's offset << 8 (0 = none)
     +0x04 u16  width, height, centerx, centery (the mip LOD words)
     +0x0C u32  flags: 0x1000 referenced (the pixels at the offset in +0x10), 0x2000 swizzled, mips << 28

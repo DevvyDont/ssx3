@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track import F3 (round T3A): codecs for SSX 3's race blocks (notes/tracks/FORMAT.md 16-18):
+"""Track import F3 (round T3A): codecs for SSX 3's race blocks (docs/tracks/FORMAT.md 16-18):
 
     type 14 AIPath  decode_paths / encode_paths (the path file: AI paths, track paths, checkpoints, start points)
     type 17 Camera  decode_camera / encode_camera (the camera-trigger file: its cookie and header; the triggers raw)

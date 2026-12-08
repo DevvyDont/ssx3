@@ -1,4 +1,4 @@
-// Host platform layer: plat/fs, the CD/DVD drive (libcdvd) over the user's own disc image (notes/port/PLATFORM.md).
+// Host platform layer: plat/fs, the CD/DVD drive (libcdvd) over the user's own disc image (docs/port/PLATFORM.md).
 //
 // The game's RealCore CDVD_ / FILEDEV_ / FILESYS_ code stays as it is: it reads the disc by sector (LSN) and parses
 // the ISO 9660 directory itself. So the host drive is the image file: sector n is the 2048 bytes at n * 2048. The

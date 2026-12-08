@@ -1,4 +1,4 @@
-// Host platform layer: "any input" for the title screen (round T1; anyinput.h, notes/port/TEXT.md). Never compiled
+// Host platform layer: "any input" for the title screen (round T1; anyinput.h, docs/port/TEXT.md). Never compiled
 // by the PS2 build.
 #include "anyinput.h"
 #include "input.h"

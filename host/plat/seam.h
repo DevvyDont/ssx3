@@ -1,4 +1,4 @@
-// Host platform layer: function seams at link time (online rollback's sound seam, notes/online/ROLLBACK.md §6). The
+// Host platform layer: function seams at link time (online rollback's sound seam, docs/online/ROLLBACK.md §6). The
 // host link wraps chosen game functions (i386 cdecl; tools/pc/host_build.py, --wrap) so that, once a seam is
 // installed, every call asks a decision function first: run the function as usual, run it with its result reported,
 // or return a given result without running it. Not installed, a call costs one test and a jump. Host builds only.

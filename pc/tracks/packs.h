@@ -1,4 +1,4 @@
-// pc/tracks/packs.h: the Track Packs registry (round FE2; notes/tracks/FE.md). Host build only.
+// pc/tracks/packs.h: the Track Packs registry (round FE2; docs/tracks/FE.md). Host build only.
 //
 // The front end's Track Packs browser (pc/fe/trackpacks.cpp) lists the imported tracks the mounts serve, by pack (SSX
 // (2000), SSX Tricky, Custom). Each track is described by a small JSON file next to its worlds in its mount,

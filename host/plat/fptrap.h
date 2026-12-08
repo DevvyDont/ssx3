@@ -1,5 +1,5 @@
 // Host platform layer: SSX3_FPTRAP, an opt-in floating-point trap on the game's threads. Never compiled by the PS2
-// build. notes/port/RIDER.md, "The FP trap switch".
+// build. docs/port/RIDER.md, "The FP trap switch".
 #ifndef HOST_PLAT_FPTRAP_H
 #define HOST_PLAT_FPTRAP_H
 

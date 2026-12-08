@@ -1,5 +1,5 @@
 // pc/tracks/freestyle.cpp: Freestyle (SSX Tricky's Showoff) as a standalone single event on an imported track (round
-// T5F; notes/tracks/FREESTYLE.md). Host build only.
+// T5F; docs/tracks/FREESTYLE.md). Host build only.
 //
 // Track Packs' Freestyle (pc/tracks/packs.cpp) starts SSX 3's slopestyle, kGAMEMODE_SLOPESTYLE / kGAMEEVENT_SLOPESTYLE,
 // on the single-event path on an imported track's freestyle world (`_S`: Showoff's objects, paths, lanes, time gates;

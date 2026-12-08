@@ -9,7 +9,7 @@ the inline asm: MIPS instruction text with no operands passes the parser but not
 The sources come from a snapshot (`git archive REV`, default HEAD) so an agent's edits in progress don't mix in;
 --worktree compiles the fork's working tree instead. Objects and per-unit .err files go to DIR (scratch).
 Flags: clang -m32 -malign-double -msse2 -mfpmath=sse -ffp-contract=off -O0, -DSKIP_ASM -DHOST, gnu++98 / gnu89,
--fno-strict-aliasing -fwrapv. --opt 2 (notes/port/O2.md): -O2 instead of -O0, with -fno-delete-null-pointer-checks
+-fno-strict-aliasing -fwrapv. --opt 2 (docs/port/O2.md): -O2 instead of -O0, with -fno-delete-null-pointer-checks
 (and the two above); --o0-units FILE keeps the units it lists (src-relative paths, '#' comments) at -O0. --cc pinned:
 llvm-mingw's clang (tools/pc/fetch_deps.sh) for i386-pc-linux-gnu instead of the system clang.
 Prints units OK / failing, the failing units that fail only in shared headers, and distinct errors by kind.
@@ -43,12 +43,12 @@ CLANG = ["clang"]
 # clang 23 makes this warning an error in C; clang 18 warns (-w silences it): 3 C units pass a mistyped pointer, as
 # host_win32.GAME_FLAGS has it
 PINNED_FLAGS = ["-Wno-error=incompatible-pointer-types"]
-# --opt 2: -O2 with the flags decompiled code needs (notes/port/O2.md): no type-based alias analysis (the game reads
+# --opt 2: -O2 with the flags decompiled code needs (docs/port/O2.md): no type-based alias analysis (the game reads
 # one object through pointers of several types), wrapping signed arithmetic, null checks kept; and no wcslen made of
 # a 16-bit string loop (Windows' wchar_t): the C runtime under game code (determinism_audit)
 OPT2 = ["-O2", "-fno-strict-aliasing", "-fwrapv", "-fno-delete-null-pointer-checks", "-fno-builtin-wcslen"]
 # host_build --frame-pointers: added to OPT2 (-O0 keeps every frame pointer already): crash backtraces and the thread
-# dump walk the frame-pointer chain (notes/port/O2.md section 8)
+# dump walk the frame-pointer chain (docs/port/O2.md section 8)
 FRAME_POINTERS = ["-fno-omit-frame-pointer", "-DSSX3_FRAME_POINTERS=1"]
 O0_UNITS = set()        # --o0-units: units compiled at -O0 in an -O2 build
 # set_toolchain: True when the compiler does not extend small return values itself (clang 23, or -O2): the game
@@ -112,7 +112,7 @@ _EXTCONST = re.compile(r"^(@\S+ = external (?:[a-z_]+ )*?)constant ")
 
 
 def unconst(text: str) -> str:
-    """-O2 (notes/port/O2.md, "Writes to const objects"): the declarations of other units' objects as `constant` (C
+    """-O2 (docs/port/O2.md, "Writes to const objects"): the declarations of other units' objects as `constant` (C
     `extern const`) become plain globals. The decompiled code writes some objects it declares const, through a cast
     (the random generators' states BXrandom / AIrandom, cGFFinishlineState_update_kVelocityStopThresholdCPS) or in
     another unit (the const-with-dynamic-initializer pattern, set by a __sti__ function): writing a const object is
@@ -125,7 +125,7 @@ _WEAKDEF = re.compile(r"^define (?:weak|weak_odr|linkonce|linkonce_odr) .*?(#\d+
 
 
 def no_weak_jump_tables(text: str) -> str:
-    """-O2 (notes/port/O2.md, "Jump tables in .text"): the functions a linker may replace (weak: the replaced and seam
+    """-O2 (docs/port/O2.md, "Jump tables in .text"): the functions a linker may replace (weak: the replaced and seam
     functions after `weaken`, the inline functions' linkonce_odr copies) get no jump tables. LLVM puts a weak
     function's jump table in the function's own section, .text, and determinism_audit then disassembles the table's
     addresses as instructions (an x87 `fidivs` in cSSXAudio_PlayScriptSpeechEvent). Their switches become compare
@@ -141,7 +141,7 @@ _OVERALIGN = re.compile(r"\balign (16|32|64|128)\b")
 
 
 def cap_align(text: str) -> str:
-    """-O2 (notes/port/O2.md, "Over-aligned view types"): the alignment the optimiser may assume of an access is at
+    """-O2 (docs/port/O2.md, "Over-aligned view types"): the alignment the optimiser may assume of an access is at
     most 8, the largest natural alignment of the i386 host (double, long long with -malign-double). The decompiled
     code declares ~200 types `__attribute__((aligned(16)))` (vectors, views of retail data) and some of their
     objects are not 16-aligned (a vector at an 8-aligned retail address, constructed in place): at -O0 clang
@@ -180,7 +180,7 @@ def _ir_args(args: str) -> list:
 
 
 def abi_mismatches(text: str) -> list:
-    """-O2 (notes/port/O2.md, "Two declarations of one function"): the calls in a module to a function the module
+    """-O2 (docs/port/O2.md, "Two declarations of one function"): the calls in a module to a function the module
     defines, through the definition's IR types but with other ABI attributes (byval, sret, inalloca, preallocated,
     inreg). The PORT pattern of a second declaration under an asm label (a by-value record where the definition
     takes a pointer) does this: the IR types match (`ptr`), so the optimiser treats the call as direct and inlines
@@ -209,7 +209,7 @@ def abi_mismatches(text: str) -> list:
 def widened(cmd: list, obj: Path, cwd=None, weak: set = frozenset()) -> subprocess.CompletedProcess:
     """Runs the compile CMD (... -c SRC -o OBJ) through LLVM IR with host_win32.widen_returns: the functions returning
     a bool, char or short extend it to 32 bits, as clang 18 does at -O0 and neither clang 23 nor clang 18 at -O2 do
-    (host_win32's docstring, part 3; notes/port/O2.md). At -O2 the IR is made without the optimiser's passes, which
+    (host_win32's docstring, part 3; docs/port/O2.md). At -O2 the IR is made without the optimiser's passes, which
     then run on the widened IR, after cap_align and `weaken` (WEAK: game units only)."""
     import host_win32 as hw
     o2 = "-O2" in cmd

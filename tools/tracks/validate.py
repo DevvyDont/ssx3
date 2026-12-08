@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track import T1: the validator for the Track IR, schema 1 (notes/tracks/IR.md 9; PLAN.md 3.4).
+"""Track import T1: the validator for the Track IR, schema 1 (docs/tracks/IR.md 9; PLAN.md 3.4).
 
     python3 -I tools/tracks/validate.py IR_DIR [--course SECTION] [--sky SECTION]
 

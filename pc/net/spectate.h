@@ -1,5 +1,5 @@
 // pc/net/spectate.h: an online race's spectating after the finish and its overhead nametags (round N3H;
-// notes/online/RACE.md section 13). Host build only; inert outside a descriptor race. Presentation only: the camera,
+// docs/online/RACE.md section 13). Host build only; inert outside a descriptor race. Presentation only: the camera,
 // the HUD and the listener follow the watched rider, the simulation never reads them.
 #ifndef PC_NET_SPECTATE_H
 #define PC_NET_SPECTATE_H

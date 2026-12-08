@@ -1,5 +1,5 @@
 // Host platform layer: plat/save's file system helpers: the save folder and crash-safe file writes
-// (notes/port/SAVE.md). Paths are UTF-8; the Windows side converts them to UTF-16. Never compiled by the PS2 build.
+// (docs/port/SAVE.md). Paths are UTF-8; the Windows side converts them to UTF-16. Never compiled by the PS2 build.
 #ifndef HOST_PLAT_SAVEFS_H
 #define HOST_PLAT_SAVEFS_H
 

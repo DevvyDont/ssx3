@@ -1,5 +1,5 @@
 // pc/net/transport.cpp: the online session's datagram layer and the network conditioner (round N1B;
-// notes/online/SESSION.md). Host build only.
+// docs/online/SESSION.md). Host build only.
 #include "transport.h"
 
 #include <stdio.h>

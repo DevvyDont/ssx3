@@ -1,11 +1,11 @@
-// Host platform layer: plat/gfx, the frame pacer (round F1; notes/port/FRAMERATE.md). Never compiled by the PS2 build.
+// Host platform layer: plat/gfx, the frame pacer (round F1; docs/port/FRAMERATE.md). Never compiled by the PS2 build.
 //
 // The game logic keeps its fixed tick (one per vblank, 59.94 Hz: cAppMan_mainLoop); with the settings' `fps` other
 // than native, the pictures are no longer tied to it. The pacer wraps the back end: the game's frame of each tick
 // (cPCGraphicsMan::DrawFrame) is kept instead of drawn, and the pictures are drawn from the last two ticks, the camera
 // (the 3D views), the models' object matrices and the characters' skinned vertices interpolated between them by the
 // time since the newer one came. The kernel (plat/eekernel.c) calls the presenter on the main thread while the game
-// waits for its next tick; round R1 (settings render_thread, notes/port/RENDERTHREAD.md): a host thread of its own
+// waits for its next tick; round R1 (settings render_thread, docs/port/RENDERTHREAD.md): a host thread of its own
 // draws them instead, main only hands each tick over. The rest of the frame (2D, particles, ribbons, lines, the
 // full-screen passes) is the newer tick's.
 #ifndef HOST_GFX_FRAMEPACE_H
@@ -40,7 +40,7 @@ void GfxPaceDrop();
  * Round R1: how many drawn frames the frame's storage (the frame arena, the caches' retired entries) must outlive the
  * frame that made it: 0 when the pacer has not paced (freed at once), 2 when main draws the pictures (the two ticks
  * shown), 3 with the render thread (settings render_thread; it may still draw the pair before the newest for a
- * moment after main published it: notes/port/RENDERTHREAD.md §3).
+ * moment after main published it: docs/port/RENDERTHREAD.md §3).
  */
 int GfxPaceKeepFrames();
 

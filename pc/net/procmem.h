@@ -1,4 +1,4 @@
-// pc/net/procmem.h: the process's memory, for the online gates (round N3D; notes/online/ROLLBACK.md section 14). Host
+// pc/net/procmem.h: the process's memory, for the online gates (round N3D; docs/online/ROLLBACK.md section 14). Host
 // build only.
 #ifndef PC_NET_PROCMEM_H
 #define PC_NET_PROCMEM_H

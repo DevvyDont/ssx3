@@ -1,4 +1,4 @@
-// pc/net/format.cpp: the online trick events' formats (round OM1a; notes/online/MODES_ONLINE.md sections 6.1 and 9).
+// pc/net/format.cpp: the online trick events' formats (round OM1a; docs/online/MODES_ONLINE.md sections 6.1 and 9).
 //
 // The descriptor's "format" line sits beside its event (pc/net/race.cpp). Showoff (the 1v1) is SSX 3's own two-player
 // trick event, the 2003 online game's and Multi Play's (game path 2, handler cGMMPSlopeHandler): one shared clock that

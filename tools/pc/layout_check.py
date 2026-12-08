@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The room below the game arena (round B1; notes/port/BOOT.md, "Memory layout"): how far each host build's image
+"""The room below the game arena (round B1; docs/port/BOOT.md, "Memory layout"): how far each host build's image
 ends below the arena, so a round whose static data grows sees it here, not as "cannot map the game arena" at start-up.
 
     python3 tools/pc/layout_check.py OUT [OUT ...] [--mem MEM_C] [--min-kb KB] [--log LOG ...]
@@ -165,7 +165,7 @@ def report_statics(out: Path, base: dict) -> dict:
         if base and (s >> 10) - was > GROWTH_WARN_KB:
             print(f"layout: WARNING: {out.name} {n}: static data {s >> 10:,} KB, {(s >> 10) - was:,} KB over the "
                   f"baseline's {was:,} KB{'' if n in base else ' (not listed)'}: host-only buffers belong on the "
-                  "heap (notes/port/BOOT.md, Memory layout)")
+                  "heap (docs/port/BOOT.md, Memory layout)")
     return sizes
 
 

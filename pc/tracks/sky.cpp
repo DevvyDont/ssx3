@@ -1,5 +1,5 @@
-// pc/tracks/sky.cpp: an imported track's sky clear colour (track import round R4; notes/tracks/COMPILER.md 14,
-// TRICKY.md 15) and its draw distance (round T7N; notes/tracks/OG.md 20.9, COMPILER.md 45). Host build only.
+// pc/tracks/sky.cpp: an imported track's sky clear colour (track import round R4; docs/tracks/COMPILER.md 14,
+// TRICKY.md 15) and its draw distance (round T7N; docs/tracks/OG.md 20.9, COMPILER.md 45). Host build only.
 //
 // SSX 3's game frames clear to black (the load screens, cGame::loseFocus and a scripted scene's frame,
 // cGame_renderVideo, set it; nothing sets another colour in the game). SSX Tricky's sky models are open bands (+19.7

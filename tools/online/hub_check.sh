@@ -1,5 +1,5 @@
 #!/bin/bash
-# hub_check.sh: the online hub's gate on this PC's loopback (Windows host, from WSL), round H5B (notes/online/HUB.md
+# hub_check.sh: the online hub's gate on this PC's loopback (Windows host, from WSL), round H5B (docs/online/HUB.md
 # section 16.6). Each settings profile runs the player's path through the hub against tools/online/hub_stub.py: a
 # rendered client ("you": hidden, the D3D11 back end, the profile's settings.ini) goes Online by its pad, signs in on
 # the sign-in screen (Cross on "Sign in with Discord"; the stub approves the code), types its rider name (the PC

@@ -1,4 +1,4 @@
-// Host platform layer: plat/save, the PS2 memory card library (libmc) over a folder (notes/port/SAVE.md).
+// Host platform layer: plat/save, the PS2 memory card library (libmc) over a folder (docs/port/SAVE.md).
 //
 // A folder memory card, as PCSX2 has: the game's own card code (cPS2MemCard, the save overlays, DirtySock's
 // sharedlogin records) runs unchanged on top of libmc, and libmc's calls are served here from a host directory per

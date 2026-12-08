@@ -1,8 +1,8 @@
-// Host platform layer: plat/gfx, the null renderer (notes/port/PLATFORM.md plat/gfx; notes/port/PORT_LAYER.md P2).
+// Host platform layer: plat/gfx, the null renderer (docs/port/PLATFORM.md plat/gfx; docs/port/PORT_LAYER.md P2).
 //
 // cNullGraphicsMan replaces cPS2GraphicsMan at EA's factory seam (cGraphicsMan_construct, host/replaced_functions.txt):
 // game code reaches the renderer through cGraphicsMan's virtual slots (real virtual calls on the host:
-// notes/port/VTABLES_HOST.md), so a class that implements every slot without touching the GS / GIF / VIF / DMA takes
+// docs/port/VTABLES_HOST.md), so a class that implements every slot without touching the GS / GIF / VIF / DMA takes
 // the PS2 renderer's place. It keeps the state the game reads back (screen size, display mode and TV format, view and
 // viewport stacks, texture ids and sizes, the frame counter) and draws nothing. The D3D11 renderer (round P3 and
 // later) derives from it and overrides the drawing slots; the state here is what it starts from.

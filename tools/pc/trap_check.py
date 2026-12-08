@@ -29,7 +29,7 @@ from pathlib import Path
 FUNC = re.compile(r"^([0-9a-f]+) <(.+)>:$")
 LINE = re.compile(r"^\s*([0-9a-f]+):\t((?:[0-9a-f]{2} )+)\s*(?:\t(.*))?$")
 TABLE = re.compile(r"0x([0-9a-f]+)\(,%e[a-z]{2},4\)")
-# PE (mingw) names carry one more leading _; at -O2 (notes/port/O2.md) the this-adjusting thunks (_ZThn / _ZTv)
+# PE (mingw) names carry one more leading _; at -O2 (docs/port/O2.md) the this-adjusting thunks (_ZThn / _ZTv)
 # inline the abstract-class destructor they call, so they hold its trap too
 ABSTRACT_DTOR = re.compile(r"^_?_Z(?:N|T[hv]\S*?_N).*D[01]Ev$")
 

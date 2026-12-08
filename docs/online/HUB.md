@@ -1,0 +1,2619 @@
+<!-- Published copy of the working note online/HUB.md (privacy-scrubbed and regenerated): do not edit it here. -->
+
+# The online hub: flows, screens, backend calls, the rider scene (round HUB1, 2026-12-05)
+
+The user asked whether the backend is far enough along to start on the front end and the online hub. Yes, for a
+design and for a prototype against a stand-in backend. This note covers:
+- the flows from the main menu to a race and back (§2);
+- one screen per step, each mocked with the game's own widgets (§3), plus the user's **rider scene** for lobbies and
+  parties (§4);
+- the backend calls each screen needs, and the API and data model that follow from them (§5);
+- the stand-in backend for the prototype (§6);
+- what the deferred decisions (login, hosting, backend stack) mean for the screens (§7);
+- phases H1-H7 with gates (§8), and questions for the user (§9).
+
+**Nothing here is decided.** The user decides; §9 lists the questions.
+
+**Status (2026-12-05):** H1 is done: the hub runs on the in-process Fake, with the Riders menu and the priority rule
+(§12). H2 (the loopback stub) is next.
+
+Tags: [V] verified (code read, or seen in a frame of this round), [I] inferred, [A] from memory of public docs, to
+verify before use. Fork 738e30a8, workspace a2c3cf5 (the user's hub direction is online/PLAYTEST.md (private notes) §10).
+
+**Frames:** `play/review/hub1/` (gitignored: the user's folder), 1920 x 1080. They come from hidden Windows runs of a
+scratch build at 738e30a8. Its mock code (§10) stays in scratch: nothing goes into the fork.
+
+## 1. Where online sits in SSX 3's front end
+
+**Today** [V, src/fe/ovstates.cpp]:
+- The main menu's fifth row, **"Online"** (`5online`, misc data 49), is greyed while `EnableOnline` is 0. It is always
+  0 in the port.
+- On the PS2, Cross on it sets the game path to Multi Play, then constructs `cCommSystem`, `LobbyMan`, `BuddyMan` and
+  `cVoipMan`, and pushes `getNextState(49)`.
+
+**The original chain** [V names, subsystems/online-network.md; I order]:
+1. network configuration (`cFEStateNetConfig`, the netcnf list);
+2. DNAS (`205AuthenticatingDNAS`, `207DNASerror`);
+3. the agreement (`cFEStateOnlineAgreement`);
+4. the account on the memory card (`cFEStateNetAccountMem`), then a persona (`220select_persona`);
+5. the online main menu (`cFEStateOnlineMainMenu`) and the lobby rooms (`231lobby_menu`), with chat, a messenger and
+   news;
+6. a challenge (`240challenge_popup`, `241challenge_received_popup`) or quick match (`cFEStateNetQuickPlayPopup`);
+7. the online character select, then the map at the online path's style;
+8. `cPreGameLoadScreen`, the race, and `cOVState_ONLINE_RACE_RESULTS`;
+9. back to the lobby (`248lobby_reconnect`).
+
+**Proposal:**
+- Keep the **Online** row. It is where an SSX 3 player looks, and it is already in every main-menu frame. The host
+  build makes it live when online is configured (a `main_menu` hook, as Track Packs' rows). Frame
+  `01_main_menu_online.png`.
+- Behind it, replace the whole chain with PC pages and the rider scene (§3, §4), built as Track Packs is (FE.md):
+  `cPCStateTabbedMenu` pages on the game's screens, the game's fonts, sounds and button prompts.
+
+| Original piece | Fate | Why |
+|---|---|---|
+| Network configuration, DNAS, the agreement | dropped | a PC has a network; the terms live on the web (sign-in page, §3 S1) |
+| Account on the memory card, personas | replaced by Sign In + Rider Name (S1-S3) | one web account per person, one rider name |
+| Online main menu, lobby rooms | replaced by the Online hub (S4) and the party scene (§4) | rooms become Quick Match and private lobbies |
+| Quick play popup | replaced by Quick Match (S5-S7) | fill to 6, AI after a timeout |
+| Create room popup, challenge popups | replaced by Create / Join Lobby (S8-S12) and invites | a lobby holds up to 6 |
+| Chat room, messenger | dropped for the first release | Discord carries chat; later behind moderation (§5.4) |
+| News | the hub's info line | `GET /v1/status` |
+| Online character select | the retail **Select Character** (`cFEStateCharSelect`) | the same screen offline; returns to the page that opened it |
+| The map at the online style | not used: the lobby's track picker is the Track Packs browser with an SSX 3 tab (S10) | FE.md: the Track Packs row stays hidden on the online path |
+| `cFEStateNetHelpPopup` (matched) | reusable for help popups | it already carries the L1 / R1 icons |
+| `cOVState_PAUSE_ONLINE_ERROR` (matched) | reusable for in-race connection notices | it shows ping and a continue option |
+| `cOVState_ONLINE_RACE_RESULTS`, final standings | the game's results screen online (round N3D, running); AUTO tags on it are H3's if N3D leaves them out | in the race module |
+| `248lobby_reconnect` | the idea is kept: the **Rejoin Race** row (S13) | |
+| `cKeyboardPopup` | names and lobby codes (round K4 types into it) | |
+| `cFEPopupOptionReset` (yes / no) | confirmations and errors (S16, S17), as Options does | |
+| `cPreGameLoadScreen` | kept: the loading screen, with a "Connecting to Frankfurt" line | |
+
+Open: whether FE.LUI still holds the original online screens' layouts (`231lobby_menu` and others) was not checked.
+The design does not need them.
+
+## 2. Flows
+
+```
+Main Menu -- Online --> [first time] Sign In --> browser / code --> Rider Name --+
+                     +--> Online hub (party scene) <-------------------------------+
+                           |- Quick Match --> Searching --> Match Found (scene) --> Loading --> Race
+                           |      --> results (in game, N3D) --> Race Over: Race Again / New Match / Online
+                           |- Create Lobby --> Lobby (scene; Riders | Race Settings --> track --> mode --> rules)
+                           |      --> all ready --> Start --> Loading --> Race --> results --> Lobby
+                           |- Join Lobby --> code --> Lobby
+                           |- Friends: join a friend's lobby, invite to the party (later)
+                           |- Rejoin Race (after a crash or a quit mid-race) --> catch-up --> Race
+                           +- Records, Profile
+```
+
+### 2.1 First run: sign-in and the rider name
+1. Online, with no stored session: **Sign In** (S1). Sign-in runs in the web browser (§7.1). The game shows a code and
+   waits (S2).
+2. A new account picks a **rider name** (S3), checked live for availability. Then the hub.
+3. Later visits: the stored refresh token signs in silently and the hub opens. An expired or revoked token goes back
+   to S1.
+
+### 2.2 Quick match (fill to 6, AI after a timeout)
+1. Hub, **Quick Match** (S5): mode tab (Race first), the track pool (any track, SSX 3 only, Track Packs), your rider,
+   the region (Auto). Then Find Match.
+2. **Searching** (S6): the riders found so far, by name and rider; the time; "AI riders fill the rest in 0:36".
+   Triangle cancels.
+3. **Match Found** (S7, or the scene §4.3): the track, the server, the line-up, then loading in 5 s.
+   - There is no accept / decline step: the client connects.
+   - A human who has not connected within 20 s is ridden by the server's input bot, shown as AUTO, as for a drop
+     (DESIGN §4.6.1).
+   - The allocation fixes the race descriptor's human count (RACE.md §2), so a no-show cannot become an AI rider
+     after the fact.
+4. **Loading, race, results:** the game's own screens. Round N3D (running) brings the results screen online; the 6
+   riders' AUTO tags on it are H3's if N3D leaves them out.
+5. **Race Over** (S14): the standings, then Race Again (a vote; the same riders, a new track), New Match or the
+   Online menu.
+
+### 2.3 Private lobby
+1. **Create Lobby** makes the lobby, with you as host, and gives it a code (6 characters, no ambiguous letters).
+   - Visibility: invite only, friends, or public.
+   - Region: the host's (several regions only, §7.2).
+2. Others join with the code (S12), an invite, or the Friends list.
+3. **Riders tab** (S8 page, or the scene §4.1): each rider's name, rider and status (Host, Ready, Not ready). Then the
+   open slots: Invite, or "AI rider" (an empty slot fills with an AI rider at the start).
+4. **Race Settings tab** (S9, host only; others see it read-only):
+   - Track: the picker S10, the Track Packs browser with an SSX 3 tab;
+   - Mode: the modes that track offers online, Race first;
+   - Rules: the race rules of My Rules;
+   - Empty slots: AI riders, or leave them empty;
+   - Visibility, and region.
+5. Each rider sets Ready (Square). The host's **Start Race** waits for all.
+6. After the race, the lobby again, with the last results on the card. The host picks the next track, or Race Again.
+7. If the host leaves, the longest-present rider becomes host. The lobby closes when empty.
+
+### 2.4 Party
+A party is a group that follows its leader (later, H6):
+- the leader queues for Quick Match and the party queues with them;
+- the leader joins a lobby and the party joins too, when there is room.
+
+The hub's scene shows the party (§4.2). Until parties exist, friends race together through a private lobby code
+(shared on Discord).
+
+### 2.5 Reconnect
+- **A network drop in a race:** the game reconnects by itself (pc/net, SESSION.md §8). The hub is not involved. The
+  race shows "Reconnecting...", then "Get ready 3-2-1" at the handover tick. Meanwhile the server's bot rides the
+  rider (AUTO).
+- **The game closed or crashed in a race:** on the next Online visit, `GET /v1/me` names the running race. The hub
+  shows **Rejoin Race** (S13). Rejoin gets a new connect token for the same slot, loads, catches up (2-3 s,
+  DESIGN §4.6.2) and hands over.
+  - Not rejoining: AUTO rides to the finish.
+  - Whether a bot-ridden finish counts, and when it becomes a DNF, are §12's deferred items.
+- **In the pause menu:** "Leave race" asks first: "Your rider rides on AUTO to the finish."
+
+### 2.6 Results
+1. **In the race module** (round N3D): the game's results for the 6 riders (AUTO tags: H3). Then back to the front
+   end, by the player's confirm or a timeout.
+2. **In the hub:** the standings as the API has them (S14).
+   - Source: the server's signed results (DESIGN §7.1). The client's own screen is not used.
+   - Each rider is selectable: profile, add friend, report.
+   - Quick Match offers Race Again (a vote), New Match and the Online menu.
+   - A private lobby returns to the lobby, with the results on its card.
+
+### 2.7 Errors
+
+| Condition | Where it is found | What the player sees |
+|---|---|---|
+| No network, or the service unreachable | the first call (`GET /v1/status`) | a popup: "Can't reach SSX 3 Online. Check your connection." Retry or Back |
+| Maintenance | `GET /v1/status` | the service's message on the hub's info line; Quick Match and lobbies greyed |
+| Signed out (refresh expired or revoked) | any call: 401 | Sign In (S1) |
+| Banned | `GET /v1/me` | a popup with the reason and the appeal page |
+| Older build than the service accepts | `GET /v1/status` (`min_build`), and 426 on every call | **Update needed** (S16): the hub's rows greyed, a popup with the download page |
+| Game data differs (the disc, or a Track Pack's files) | the data hash sent with queue and lobby calls (TOKENS.md §5) | a popup (S17); Quick Match and lobbies refused until fixed |
+| A lobby track someone lacks | the lobby's per-member track list | "1 missing" on the track (S11); the host cannot start on it |
+| Lobby full, closed, wrong code; kicked | `POST /v1/lobbies/{code}/join` (409, 404); event `lobby.kicked` | a popup naming it |
+| No server free in the region | the allocator | Searching stays up: "Waiting for a server"; after 60 s, another region is offered |
+| The race server unreachable (UDP blocked) | the client's connect, 10 s | "Could not reach the race server"; back to the lobby with Rejoin; AUTO rides meanwhile |
+| The race called off: nobody joined in time (round H6) | `race.results` with `outcome` `called_off` during the hand-off | "Race called off: The race was called off: nobody joined in time." (§18.2) |
+| The race's server never started (round H6) | `race.results` with `outcome` `failed` before race.ready | "Race did not start" (§18.2) |
+| The race server crashed (round N10) | `race.results` with `outcome` `crashed`; a racing client also by the server's silence | "Race server crashed": every client of the race and every lobby member, back in the hub (§21) |
+| The race server went silent mid-race or in the load (round N10) | the client's session (reconnects, then gives up) | back to the hub, no exit: "Lost the race server" (§21; "Race server crashed" once the service says so) |
+| A second desync in one race | the netcode (DESIGN §4.6.3) | "Out of sync: watching the rest of the race"; a report is sent |
+
+The UDP connect still refuses a build or data mismatch on its own (N3A, TOKENS.md §5). The hub's checks come first,
+so a player meets the error in the menus, not at a race.
+
+## 3. Screens
+
+Every page is a `cPCStateTabbedMenu` on the game's "11my_rules" screen, as Graphics Options and Track Packs are. It
+has the title banner, L1 / R1 tabs, a row list with a value column, the help line, the button legend, and Track
+Packs' info panel (picture, heading, lines). The rider scene (§4) is the other layout: lobbies, the party and Match
+Found. Rider pick always uses the retail Select Character screen (fe03 in play/review/fe/).
+
+Backend calls are written `GET /v1/...` (REST) and `event.name {fields}` (pushed over the WebSocket). §5 lists the
+surface.
+
+| # | Frame | Page | Shows | Inputs | Backend |
+|---|---|---|---|---|---|
+| S0 | 01_main_menu_online.png | Main Menu | the Online row live | Cross | `GET /v1/status` (reachability, min build, maintenance), then `GET /v1/me` with the stored token |
+| S1 | 02_sign_in.png | Sign In | Discord, email, play offline; what an account keeps | Cross | `POST /v1/auth/device {provider}` |
+| S2 | 03_sign_in_code.png | Sign In: waiting | the browser opened; a code and a short link for another device; the time left | Cancel; Open browser again | poll `POST /v1/auth/device/token {device_code}` every 5 s (or `auth.completed` on a pre-auth socket) -> `{access, refresh, account}` |
+| S3 | 04_rider_name.png | Rider Name | the name (game keyboard), the rules, availability | Cross types; Continue | `GET /v1/names/{name}` (availability), `PUT /v1/me/name` |
+| S4 | 05_hub.png | Online (Play tab) | Quick Match (riders searching), Create Lobby, Join Lobby, Rejoin Race (greyed); info: you, region, ping, online counts, party, news | L1 / R1 tabs; Cross | `GET /v1/me`, `GET /v1/status`, the WebSocket (`presence.*`, `invite.received`); UDP pings to each region (§7.2) |
+| S5 | 06_quick_match.png | Quick Match | tabs Race / Freestyle (later); track pool, rider, region, Find Match; info: the rules (6 riders, AI fill, default stats) | left / right on values; Cross | `POST /v1/queue {mode, pool, rider, cosmetics, region, pings, tracks, build, data}` |
+| S6 | 07_searching.png | Searching | the riders found (name, rider), the open spots; time; AI fill countdown | Triangle cancels | `queue.status {found, needed, elapsed, ai_fill_in}`; `DELETE /v1/queue/{ticket}` |
+| S7 | 08_match_found.png | Match Found | the line-up (AI slots say "AI rider": the game picks them at load, RACE.md §2), the track card, the server and ping, the countdown | none (5 s) | `match.found {match, track, mode, riders[], server_region, starts_at}`, then `race.ready {race_id, slot, servers[], token, expires}` |
+| S8 | 09_lobby_riders.png | Lobby, Riders | 6 slots: name, status (Host, Ready, Not ready), open slots (Invite, AI rider), Start Race (greyed until all ready); card: track, mode, visibility and code, region | Cross on a rider: profile / add friend / make host / kick; Square: ready | `POST /v1/lobbies`, `GET /v1/lobbies/{code}`, `POST .../ready`, `POST .../kick`, `POST .../start`; `lobby.updated {lobby}` |
+| S9 | 10_lobby_settings.png | Lobby, Race Settings | Track, Mode, Rules, Empty slots, Lobby (visibility), Region | Cross opens a picker; left / right | `PATCH /v1/lobbies/{id}/settings` (host); `lobby.updated` |
+| S10 | 11_track_picker.png | Lobby Track | the Track Packs browser plus an SSX 3 tab; per track its online modes and whether every member has it | L1 / R1 packs; Cross | the members' track lists in `lobby.updated` (each member's `tracks[]` with hashes); no call of its own |
+| S11 | 12_track_missing.png | Lobby Track, missing | a track one rider lacks: "1 missing", named in the help line | Cross: error sound | as S10 |
+| S12 | 13_join_code.png | Join Lobby | the code (game keyboard or paste), Join | Cross | `POST /v1/lobbies/{code}/join {rider, cosmetics, tracks, build, data}` |
+| S13 | 15_rejoin.png | Online, a race running | Rejoin Race first, the rest greyed; info: the race, when you dropped, AUTO, the catch-up | Cross | `GET /v1/me` (`active_race`), `POST /v1/races/{id}/rejoin` -> `{servers, token}` |
+| S14 | 14_results.png | Results (Race Over) | 6 standings with times, AUTO, DNF and AI; Race Again (votes), New Match, Online Menu; card: your place and best | Cross on a rider: profile / friend / report | `GET /v1/races/{id}/results`; `POST /v1/races/{id}/vote {again}`; `vote.updated` |
+| S15 | 16_friends.png, 17_records.png | Online, Friends / Records tabs (later) | friends with presence (In lobby, Racing, Online, Offline), Add Friend, Requests; info: the party. Records: your best online times and ranks; info: the top times | Cross | `GET /v1/friends`, `presence.updated`, `POST /v1/party/invite`; `GET /v1/records/{track}/{mode}?around=me` |
+| S16 | 18_update_popup.png | Update needed | the builds; the game's yes / no popup | Yes opens the download page | `GET /v1/status` (`min_build`) |
+| S17 | 19_data_popup.png | Data differs | the lobby, with the game's yes / no popup | Yes opens a file check | the data hash refused (409 `data_mismatch`) |
+
+Notes on the pages:
+- **Values are short.** The value column shows about 11 characters. Rider names longer than that are cut. So §5.1
+  caps names at 12 characters, which is also the race descriptor's name field (24 hex digits, 12 bytes; RACE.md §2).
+- **No settings-style lists for choices** (the user's FE_PROPOSAL §7): the track is a two-step picker (S10, then the
+  mode). Left / right only flips small values (region, empty slots, visibility).
+- **Rider pick** is a row (Quick Match) or your own slot (lobby). Both open Select Character and come back. The
+  default is the last rider used.
+- **Setup Character** (gear) is skipped online today: a descriptor race rides the boot's default profiles (RACE.md §3).
+  §4.5 covers what carrying cosmetics needs.
+
+## 4. The rider scene (the user's direction, 2026-12-05)
+
+The user wants each player's rider and cosmetics on show throughout the online menus. A lobby or party's riders stand
+together, posed with character select's idle animation, each with a floating name tag. The menus overlay the scene:
+the lobby list on one side, the upcoming track and mode card, and the hub's sections as tabs. Their reference is a
+recent shooter's lobby. It is used only as a reference: the base is SSX 3's own look, its widgets and colours.
+
+### 4.1 How the front end draws its riders [V]
+- **Two riders.** `cFERiderManager` (fe/feridermanager.h, 0x19C0 bytes inside the front end at `cFE + 0xB0`) holds two
+  `cFERider`s (0xCE0 bytes each), one per local player. SSX On Tour's has four.
+  - `setHumanCharacter(i, char, loadAll)` arms a load.
+  - `update` loads the model and the equipped items' textures and models.
+  - `render` draws each visible rider.
+- **One fixed camera, one rider.** `cRealFE::render` draws the front end's 3D pass with one camera (`cFE::mCamera`),
+  then the riders (`cFERiderManager_render`), then the 2D UI (fereal.cpp).
+  - Character select sets the camera at (0, 200, 0) looking at the origin, 25 degrees.
+  - It places its rider at (136, -250, -82), turned about the up axis.
+  - It plays animation **434**, the idle, and hides the board at (0, 10000, 0)
+    (`cFEStateCharSelect::updateCharacter3DPos`).
+- **The look comes from the player's profile.** A rider's look is its character plus the equipped bolt-ons of profile
+  `mProfileIndex` (0 or 1, the two local players): `cBEBoltInterface_getCharProfile(profile, char)` ->
+  `cBECharProfileDB::mBolts[525]` (owned / equipped flags per item); BOLTPS2.DAT holds the item definitions.
+- **The cache is per character, under a budget.** Files load through the front end's bolt file cache
+  (`cFEBoltFileManager`, cFE + 0x1A70): 10 character banks x 256 file slots, least recently used, under a
+  **9,999,999-byte budget** (feboltfilemanager.h).
+- **The environment is the front end's own.** The character-select rider stands on the FE backdrop: the mountain art,
+  drawn by the UI's 3D pass.
+  - There is no world location in the front end.
+  - The game module (a world, streaming) is not loaded until a race starts.
+
+### 4.2 The prototype (scratch, frame 20)
+The mock page draws the scene with:
+- six `cFERider`s of its own, built with the game's constructor; the rider manager's update and render also call
+  them (a scratch patch of two lines). The front end's own two riders stay as they are;
+- character select's camera, idle animation and hidden board;
+- the riders in a shallow arc: you in front, the others behind on either side;
+- name tags made from the page's own text objects, placed by projecting each rider's head (name; then rider and status);
+- the lobby list on the right (from the page's rows: header, riders, open slot, Start Race; the focus bar on the
+  selected one);
+- the track card bottom left (picture, track, mode, status);
+- the tab strip moved up to the title's line;
+- the help line and the button legend as on every page.
+
+**What the runs showed** (runs s1-s6, hidden, 20-40 s each):
+
+| | Result |
+|---|---|
+| The overlay | works (frame `20_scene_lobby_overlay.png`): the page's rows hidden, the list on the right with its heading and focus, the card bottom left, the tabs, help line and legend as on every page |
+| The riders' models | load: the bolt file cache holds 481,096 bytes with 2 riders and 962,796 with 5 (default gear), loaded within 10 frames |
+| The riders' textures | **never finish in the mock**, so no rider is shown. `isDoneLoadingTextures` waits on part texture files (`cBoltFileIndexManager` per profile -> the bolt cache) that never load. It is the same with profile 0 or 1, the page's user 0 or 1, and 2 or 5 riders. In one earlier run (s1), two riders did finish and pose (on profile 1, one of them the front end's own rider 1), then the run crashed (below). Open: what requests those files for a rider the rider manager does not own (char select goes through `cFERiderManager::setHumanCharacter`) |
+| Crash 1 | `cBoltOnFXInterface_rebuild` reads the current UI state's `mUserNum` as the FE rider's profile. A new page has -1, so the read crashed. Any page that shows FE riders sets `mUserNum`, as character select does |
+| Crash 2 | `GenerateBlendedMatrices` (from `cAnimModel_render`) read a null: a rider was made visible the frame it was posed, before `update` had run `updateAnimModelParts`. Show a rider only once `mDoneUpdatingModelParts` is set |
+
+**Costs, measured and from the headers:**
+- **Objects:** a `cFERider` is 0xCE0 bytes (3,296); six are about 20 KB. Each one also allocates an animation model
+  (352 bytes) and a rider animation.
+- **Bolt file cache:** about 190-240 KB of models per rider with default gear. In s1 the two riders that finished
+  added about 45-125 KB of textures. So six riders in default gear take roughly 1.5-2 MB of the 9,999,999-byte budget
+  [I: estimate from those runs]. Full custom outfits need more: to be measured in H4.
+- **Textures:** up to 256 texture references per rider (`mTextureRefs[256]`), from the graphics manager's texture
+  pool. On the PC they become D3D11 textures; the user's rule on PS2-era limits allows raising the pool on the host.
+- **Loading:** models were in the cache within 10 frames of the page opening (host file reads). Texture load time is
+  not measured (see above).
+- **No world:** none of this loads a world; the front end's backdrop stays (§4.4).
+
+Next step for the scene (H4): make the textures load for riders outside the rider manager (or give the manager six
+riders, §4.5 step 1, so they take the manager's path), then measure 6 riders with full outfits.
+
+### 4.3 Where the scene is used
+| Screen | Scene | Page parts over it |
+|---|---|---|
+| Online hub (party) | you and your party (1-6) | tabs Play / Friends / Records / Profile; the list: Play rows, then Party rows; the card: Quick Match's state |
+| Lobby | the lobby's riders (up to 6) | tabs Riders / Race Settings; the list: riders with status, the open slots, Start Race; the card: track, mode, status |
+| Match Found | the matched humans; AI slots stay empty (the game picks AI riders at load) | the list: the line-up; the card: track, server, countdown |
+| Pickers, settings, sign-in, records | no scene: pages | |
+
+Changing your rider or gear (the retail screens) and coming back reloads your rider in the scene. Every other
+member's change arrives as `lobby.updated` or `party.updated` and reloads that rider only.
+
+### 4.4 The environment behind the riders: options
+The user pictured riders at a location in the world. The front end has no world. There are three ways to
+get one:
+
+| | What | Cost | Risk |
+|---|---|---|---|
+| E0 (the prototype) | the front end's own backdrop: the mountain art and the snow | none | none |
+| E1 | a picture of a world location (a lodge deck, a peak's summit), made on the player's PC from their disc by the port's renderer (a one-time capture, never shipped). It is drawn full screen in the front end's 3D pass, before the riders: a hook beside `cFERiderManager_render` | S-M: the capture, a 2048 x 1152 texture (about 9 MB), the hook | low; a still picture, so no snow falling or light changing unless layered |
+| E2 | a live world location in the front end: a world loaded and streamed while the menus run | L: the front end and the game module are separate loads (`startFELoad` / `startGameLoad`), and their memory budgets are separate | high |
+| E3 | the lobby inside the race module: the riders idle at the next track's start gate, the menus as overlays (OV), and the race starts from there with no load screen | L: the descriptor and the load barrier move before the lobby; every lobby change reloads a world | high; a long-term idea |
+
+Recommended: E0 now, E1 as the scene's polish, E3 noted only.
+
+### 4.5 Riders and cosmetics as identity: what has to change
+1. **Six FE riders.** `cFERiderManager`'s `[2]` becomes `[6]` on the host. That is a host-only layout change inside
+   `cFE`: the bolt file cache follows it at + 0x1A70. The user's rule on PS2-era limits (2026-12-05) allows it. The
+   prototype's separate array avoids touching `cFE`.
+2. **Profiles for remote players.** The look comes from profile `mProfileIndex`, and the PS2 has two (the two local
+   players).
+   - Remote members need profile slots 2-5, filled from their `cosmetics` (§5.2).
+   - `cBELibrary_profileLib` gains slots on the host, or a small "look" table the FE riders read instead.
+   - Until then the prototype's riders all use one local profile (`SSX3_HUB1_PROFILE`), so they wear that player's
+     gear for their characters.
+3. **The cache budget.** Six riders in default gear take an estimated 1.5-2 MB of the 10 MB LRU budget (§4.2). With
+   full outfits they may pass it; then riders evict each other's files and reload. If H4 measures that, raise
+   `kMaxMemUsed` on the host.
+4. **In the race.** Cosmetics online need two pieces:
+   - **descriptor fields:** each slot's equipped bolt ids, next to `char`;
+   - **profile writes per slot at the load**, where today the race rides the boot's default profiles (RACE.md §3).
+   - [I, open] Whether any bolt changes the simulation (stats, a board's length) is not known. If one does, it enters
+     the data hash and the server's checks. If none does, cosmetics stay outside the simulation, and a mismatch can
+     only change a picture.
+   - Round N8 (§20) made both pieces (the `look` lines, `ApplyLooks`) and found no reach into the simulation.
+5. **What the server must check.** A fresh account owns only the default items. Unlocks are earned offline, in a save
+   file the server cannot verify. The options for the user (§9):
+   - (a) everything unlocked online: cosmetics only, no economy;
+   - (b) trust the save: cheatable, but harmless while cosmetic;
+   - (c) online-earned unlocks kept by the server.
+
+   Under (b) and (c) the server checks each equipped id against the account's owned set. Under every option it checks
+   that the id exists and belongs to the character, and the cosmetic limits (one board, one outfit per slot type).
+
+## 5. The API and the data model
+
+**Principles:**
+- REST + JSON over HTTPS for requests, under `/v1`. One WebSocket per signed-in client for pushed events
+  (`{type, seq, data}`).
+- The client sends `X-SSX3-Build` (the build id) and `X-SSX3-Data` (the simulation-data hash) on every call.
+- Bearer access tokens (15 min) and refresh tokens (DESIGN §7.1, §8).
+- After a socket reconnect, the client fetches its state again (`GET /v1/me`, the current lobby or party) rather
+  than replaying events.
+
+**M** marks what a first playable release needs (H1-H5); **L** marks later items.
+
+### 5.1 Calls
+| Area | Call | M / L |
+|---|---|---|
+| Status | `GET /v1/status` -> `{min_build, builds[], data_hashes[], maintenance, message, online: {riders, races}}` (no auth) | M |
+| Status | `GET /v1/regions` -> `[{id, name, ping: "ip:port"}]` (the client pings each over UDP) | M (one region: one entry) |
+| Auth | `POST /v1/auth/device {provider}` -> `{device_code, user_code, verify_url, interval, expires_in}` | M |
+| Auth | `POST /v1/auth/device/token {device_code}` -> 428 pending, or `{access, refresh, account}` | M |
+| Auth | `POST /v1/auth/refresh {refresh}`; `POST /v1/auth/logout` | M |
+| Me | `GET /v1/me` -> `{id, name, name_set, flags, rider, cosmetics, active_race?, lobby?, party?}` | M |
+| Me | `GET /v1/names/{name}` (available?); `PUT /v1/me/name {name}` (3-12 characters: letters, digits, - and _; unique; filtered) | M |
+| Me | `PUT /v1/me/look {rider, cosmetics}` (the last rider and gear, shown in presence and the party) | M |
+| Queue | `POST /v1/queue {mode, pool, rider, cosmetics, region, pings, tracks[]}` -> `{ticket}`; `DELETE /v1/queue/{ticket}` | M |
+| Queue | events `queue.status {found, needed, elapsed, ai_fill_in}`, `match.found {...}` | M |
+| Lobby | `POST /v1/lobbies {visibility, region, settings}`; `GET /v1/lobbies/{code}`; `POST /v1/lobbies/{code}/join {...}`; `POST /v1/lobbies/{id}/leave` | M |
+| Lobby | `PATCH /v1/lobbies/{id}/settings {track, mode, rules, empty_slots, visibility, region}` (host) | M |
+| Lobby | `POST /v1/lobbies/{id}/ready {ready}`; `PUT /v1/lobbies/{id}/look {rider, cosmetics}`; `POST .../kick {member}`; `POST .../start` (host) | M |
+| Lobby | events `lobby.updated {lobby}`, `lobby.closed {reason}`, `lobby.kicked` | M |
+| Lobby | `POST .../host {member}`; `GET /v1/lobbies?public=1&region=` (a public list) | L |
+| Race | event `race.ready {race_id, slot, servers[], token, expires}`: the hand-off to pc/net (the 308-byte connect token, TOKENS.md §2) | M |
+| Race | `GET /v1/races/{id}`; `POST /v1/races/{id}/rejoin` -> `{servers, token}`; `GET /v1/races/{id}/results` | M |
+| Race | `POST /v1/races/{id}/vote {again}`; event `vote.updated` | L (M if Race Again ships first) |
+| Friends | `GET /v1/friends`; `POST /v1/friends/requests {name}`; `POST .../{id}/accept`; `DELETE /v1/friends/{id}`; events `presence.updated`, `friend.request` | L |
+| Party | `POST /v1/party`; `POST /v1/party/invite {account}`; `POST /v1/party/join {party}`; `POST /v1/party/leave`; events `party.updated`, `invite.received` | L |
+| Records | `GET /v1/records/{track}/{mode}?around=me`; `GET /v1/me/records` | L |
+| Reports | `POST /v1/reports {race_id, account, reason}` | M before a public release |
+| Fleet (internal) | allocate a server; the server posts signed results; heartbeats (DESIGN §7.1) | M (the API side) |
+
+### 5.2 Data model (minimal first)
+
+**Accounts:**
+- `account {id, created, status, name, name_changed_at, flags}`
+- `identity {account_id, provider (discord | email), subject, verified}`
+- `refresh_token {id, account_id, hash, created, expires, revoked, device}`
+- `device_code {code, user_code, provider, account_id?, status, expires}`
+
+**The look** (the rider and cosmetics, the user's identity piece):
+- `look {account_id, rider (0-9), cosmetics: {bolt ids by slot type}}` is stored per account.
+- It travels in presence, party members, lobby members, match line-ups, results and records, so every screen and
+  name tag can show it.
+- `owned {account_id, bolt_id}` exists only under unlock options (b) and (c) (§4.5).
+
+**Lobbies, parties, the queue** (in memory; a restart loses them, by design):
+- `lobby {id, code, host, visibility, region, settings {track_id, mode, rules{}, empty_slots}, members[{account, look,
+  ready, tracks[], joined_at}], state (open | starting | racing), race_id?}`
+- `party {id, leader, members[{account, look}]}`
+- `queue_ticket {id, accounts[], party?, mode, pool, region, pings, tracks, created}`
+
+**Races:**
+- `race {id, lobby_id?, server {agent, address}, descriptor (text, below 4,096 bytes: N8), seed, slots[{slot, account?,
+  look, kind (human | ai)}], state (allocating | loading | racing | results | done), created, started, ended}`
+- `result {race_id, slot, account?, place, finish_ticks, score, dnf, auto_ticks, desyncs}`, plus the race's
+  `{input_log_hash, build, data_hash}`
+
+**Catalogue and moderation:**
+- `record {account_id, track_id, mode, best_ticks, race_id}` (derived)
+- `track {id (slug), pack, title, modes[], hashes per build}`: the tracks online accepts, and their data hashes
+  (imported tracks' sim ids)
+- `build {id, accepted, min}`
+- `report`, `ban`
+
+**From a lobby or match to the race descriptor** (RACE.md §2):
+- **filled from the lobby or match:** track -> `location` (22 + the track's slug for an imported track, after D6's
+  descriptor field); mode -> `mode` / `event`; humans first (slots 0..N-1); `ai` = 6 - N, or fewer with empty slots;
+  `char` per slot = the look's rider; `name` = the rider name (12 bytes); `seed` from the server;
+- **new descriptor fields:** the rules (My Rules: [I] today's descriptor has no rules key) and the cosmetics (§4.5).
+
+### 5.3 Must-have for a first playable release (H1-H5)
+Status, device sign-in, names, the look, Quick Match with AI fill, private lobbies with codes, the race hand-off,
+rejoin, results, reports.
+
+### 5.4 Later
+Friends, parties, invites, records, public lobbies, ranked (OpenSkill: the Records tab gains a rating; Quick Match
+gains a Ranked tab), chat, and Conquer the Mountain online.
+
+## 6. The stand-in backend for the prototype
+
+1. **The client side first:** a `PcHub` interface in pc/net.
+   - Calls run on a worker thread. Their results and pushed events arrive in a queue that the pages poll once a frame,
+     so no page blocks.
+   - Two back ends:
+     - **Fake**, in process: scripted answers and timers. "Searching" finds a rider every few seconds, then
+       `match.found`. It drives every page with no network and makes the frames and CI runs deterministic.
+     - **Http:** REST, plus the WebSocket or server-sent events.
+   - The HTTP client: WinHTTP on Windows (built in, TLS and WebSockets) and plain sockets on Linux for loopback. To be
+     checked in H1 (rule 5).
+2. **A local service:** `tools/online/hub_stub.py`, Python's standard library plus the already installed
+   `cryptography`. Loopback only; no accounts or services anywhere.
+   - It implements §5.1's M calls in memory, with server-sent events (`text/event-stream`) for the pushes. Python's
+     standard library has no WebSocket server, and nothing gets installed.
+   - It **issues real connect tokens** with token_check.py's issuer.
+   - It **starts real race servers** as loopback_race.sh does, with a session key.
+   - So two or three hidden clients on one PC can go hub -> Quick Match -> race -> results -> hub over the real pc/net
+     path. That is H2's gate.
+3. **The real backend (N4)** replaces the stub behind the same `/v1` surface. With Nakama (§7.3) the client's Http
+   back end speaks Nakama's API instead, and the `PcHub` interface stays.
+
+## 7. The deferred decisions and the screens
+
+### 7.1 Login (Discord OAuth, email)
+- **Sign-in in the browser with a code** (S1, S2) works for both providers:
+  - The game asks the API for a device code and opens the system browser at the API's page.
+  - The page does the Discord OAuth or the email sign-in. The game polls until done.
+  - The game never handles a password or runs a local web server. A second device works too (a phone), which suits a
+    controller on a couch.
+- **The provider changes only web pages:**
+  - **Discord:** consent on Discord, then back to our page. The rider name can be prefilled from the Discord name.
+  - **Email:** sign-up, verification and password reset are web pages; nothing in the game.
+- **Typing an email and a password with the game's keyboard** is the alternative. It is slow on a pad and puts
+  passwords in the game's text input, so it is not recommended.
+- **Guest play** (a device-bound account, no sign-up) would let Quick Match start at once. It weakens bans and
+  records. A question for the user.
+
+### 7.2 Hosting and region
+- **One region (one VPS):** no Region rows; the info line shows the server's city and ping.
+- **Several regions:**
+  - "Auto" picks by UDP ping to each region's agent (S4, S5, S9), with a manual override.
+  - Quick Match queues per region and widens after a minute.
+  - The lobby's host picks the region.
+- **Who pays and operates** changes no screen, apart from the status and maintenance texts. Capacity limits appear as
+  "Waiting for a server" in Searching.
+
+### 7.3 The backend stack
+- **Our own service:** §5 as written; the events are ours.
+- **Nakama** [A]: its built-ins cover most of §5's later items:
+  - accounts (device, email and custom ids, so Discord through custom auth), usernames and display names;
+  - friends and blocks, groups, parties with a leader, presence;
+  - a matchmaker (properties, queries, minimum and maximum counts), notifications, leaderboards, storage and chat.
+  - Ours, as server modules: the allocator call, the token issue, the results intake, OpenSkill.
+  - Fill-to-6 with AI after a timeout is ours: a ticket re-queued with a lower minimum after the timeout.
+- **The screens are the same either way.** Only ids differ (a lobby code maps to a Nakama match or party id), and the
+  client's Http back end speaks the other API.
+- **Before choosing:** Nakama's license, a client from the 32-bit exe, and the matchmaker calling our allocator
+  (DESIGN §7.3's spike).
+
+## 8. Phases
+
+| # | Slice | Gate | Effort |
+|---|---|---|---|
+| H1 **done (§12)** | The `PcHub` interface and the Fake back end; the Online row live behind an `online` setting (host only, classic gate off); the hub, Quick Match, Searching, Match Found and Lobby pages on the Fake | scripted pad runs reach every page; frames; classic gate identical; elf_check byte-identical | M |
+| H2 | `hub_stub.py` (loopback): the M calls, the events, real tokens, real servers | 2 hidden clients: hub -> Quick Match -> race -> results -> hub; 3 clients in a private lobby; 0 bad hashes | M-L |
+| H3 | The hand-off and back: `race.ready` -> pc/net from the front end (no .bat), the loading line, N3D's results -> Race Over / Lobby; Rejoin; the error popups | kill a client mid-race, relaunch, Rejoin, finish; an old build sees Update; a changed data file sees S17 | M |
+| H4 **done (§17; H4B)** | The rider scene: 6 FE riders (host), profiles 2-5 from looks, the cache budget raised, the list / card / tag overlay | 6 riders with different looks in a lobby on both PCs; memory and load times in §4.2's table; no regression in character select or Multi Play | M-L |
+| H5 **done (§16)** | Sign-in and names against the stub (device flow); stored refresh (%APPDATA%\SSX3, protected per user) | fresh profile -> sign in -> name -> hub; a revoked token -> S1 | M |
+| H6 | Track Packs online: the picker's SSX 3 tab, per-member availability, imported tracks in the descriptor (D6) | a lobby race on Garibaldi with 3 clients; a client without it sees "missing" | M |
+| H7 | Friends, party, invites, records (after the stack decision); cosmetics in races (§4.5 step 4) | per feature; a race with 6 looks, identical hashes | L |
+
+The real backend (N4) and ranked (N5) follow DESIGN §10. N6 ("client UI") is H1-H7.
+
+## 9. Questions for the user
+
+1. **The entry:** the main menu's existing Online row (recommended), or a new row?
+2. **The scene:** riders on the front end's backdrop (E0, what the prototype shows), or a world location behind them
+   (E1 a picture captured from your disc on your PC, E2 a live world, E3 the lobby at the start gate; §4.4)? Which
+   screens: the hub's party, the lobby and Match Found (proposed)?
+3. **Cosmetics online:** (a) everything unlocked, (b) trust the player's save, or (c) unlocks earned online? And in
+   races too (descriptor fields), or only in the menus at first?
+4. **Rider pick:** per match, from a row or your own slot (proposed), or once on entering Online? Duplicate
+   characters in one race (§12 of DESIGN, deferred): allowed?
+5. **Quick Match:** AI fill after 60 s? No accept / decline step (proposed)? Track pool default: every track all six
+   riders have, Track Packs included, or SSX 3 only?
+6. **Lobbies:** empty slots default to AI riders? Public lobbies in the first release, or codes and friends only?
+7. **Sign-in:** in the browser with a code for both Discord and email (recommended)? Guest play for Quick Match?
+8. **Names:** 3-12 characters (the race's name field holds 12), unique, changeable once a month?
+9. **After a race:** Quick Match's Race Again vote, or straight back to searching?
+10. **First release:** status, sign-in, names, looks, Quick Match, private lobbies, rejoin, results, reports (H1-H6),
+    with friends, party and records later. Agreed?
+
+## 10. Prototype record (scratch only)
+
+Scratch `$S/hub1/` at fork 738e30a8:
+- `src/pc/fe/hub1mock.cpp`: a data-driven `cPCStateTabbedMenu` page (a text table of screens: title, tabs, rows,
+  panel, popup, scene riders), the game's yes / no popup, the scene;
+- `patches/hub1_mainmenu.patch`: the Online row live; with `SSX3_HUB1=<screen>`, Cross on it opens that screen;
+- `patches/hub1_riders.patch`: the rider manager's update and render also run the scene's extra riders.
+
+Runs: hidden Windows, lockstep, audio null, fresh saves. The pad script goes title -> Start -> Up -> Cross. The
+pictures come from FE2's converted Tricky loading pictures (the JSON mount only). `SSX3_HUB1_C<i>` picks the riders'
+characters, `SSX3_HUB1_R<i>` their places.
+`SSX3_HUB1_TABLE_FILE` reads the screen table from a file (text edits without a rebuild); `SSX3_HUB1_PROFILE` and
+`SSX3_HUB1_USER` set the riders' profile and the page's user (§4.2's runs); `SSX3_HUB1_BOARD` shows the board beside
+its rider (not tried). The page reapplies the table's focus row 20 frames after opening (the screen's intro selects
+row 0 after `onEnter`).
+
+## 11. The user's decisions (2026-12-05)
+
+- **Cosmetics online: everything unlocked for now.** The user: online progression comes later and separately, with the online Conquer the Mountain; the UI keeps room for a rider level number, a progress icon or both. So
+  name tags, the lobby list, results and the profile keep a slot for a level number and / or a progress icon (shown
+  empty or as a default now), and the data model keeps room for account progression (option c later).
+- **Rider picks: a "Riders" option on the hub's main menu.** The user: a menu where a player ranks riders 1-6 (the order decides which rider they get online) and customises them. So: each account keeps a ranked list
+  of 6 riders (each with its outfit / board); a race assigns each human one rider from their list by priority (one
+  character per race; the assignment rule for conflicts is to be designed: e.g. the order players joined or
+  readied, then each takes their highest-ranked free rider); AI fill takes the remaining characters. This replaces
+  the per-match pick of §4 / Q4; the Riders menu is also where customisation lives (the scene shows the rider).
+- **The scene: the front end's backdrop for now.** The user: a real 3D environment here later, as PC-only changes once the PC build may diverge further from the PS2 build. Noted as a later goal (E2 / E3 in §4.4). The PS2 build
+  itself can stay byte-identical: host-only changes already let the PC build diverge (memory pc-features-layering).
+- **Sign-in: Discord + email, no guests** (the browser with a code, §6).
+- **The other questions (1, 5, 6, 8, 9, 10): the recommended defaults** (memory decisions-best-judgment), open to
+  the user's change: the main menu's existing Online row; Quick Match fills with AI after 60 s, no accept step, the
+  pool is every track all riders have (Track Packs included); empty lobby slots default to AI riders, no public
+  lobbies in the first release (codes and friends); names 3-12 characters, unique, changeable once a month; after a
+  race, Quick Match's Race Again vote; the first release is H1-H6 plus the Riders menu, with friends, party and
+  records later.
+- **Open, for a later round:** rider stats online (SSX 3's riders carry attribute points earned in the career: equal
+  stats online, or each player's own?), and the priority-assignment rule's details.
+
+## 12. H1: the hub's first slice (round H1, 2026-12-05)
+
+H1 is done (§8): the hub runs on an in-process Fake back end, behind the setting `online`. It is host only (the PS2
+build stays byte-identical), and the classic gate keeps the Online row greyed.
+
+### 12.1 What landed (the fork patch, on fa69a8fc)
+
+- **pc/hub/**:
+  - `hub.h` / `hub.cpp`: the client. Requests return ids; replies and events land in a 32-event ring that the pages
+    poll. `PcHubAssign` holds the priority rule (§12.2). The clock is the pad frame count (`PlatInputFrame`, 59.94
+    per second), so lockstep runs and the Fake's timers agree.
+  - `hubfake.cpp`: the Fake (§12.3).
+  - `hubpage.h` / `.cpp`: `cPCHubPage`, the page base. It is a `cPCStateTabbedMenu` on 11my_rules with a right panel
+    and an "Lv -" badge with an empty progress slot (§11). It also provides the game's yes / no popup with wrapped
+    text, the on-screen keyboard, and back handling.
+  - `hubpages.cpp`: the pages, plus the hook definitions.
+  - `hubriders.cpp`: the Riders menu.
+- **Hooks** (pc/hooks.tsv, all three gated by `online`):
+  - `main_menu_online` (`cFEStateMainMenu::onPreRender2D`): the Online row is live.
+  - `main_menu_select` (`onWidgetEvent`'s kONNEXT): Cross on the row opens the hub.
+  - `char_setup_event` (`cFEStateCharSetup::onWidgetEvent`): back and Continue return to the Riders menu.
+- **Settings** (SETTINGS.md):
+  - `online`: 0 by default; classic = 1 keeps the row greyed.
+  - `online_hub`: `fake`, the only back end until H2.
+  - `online_fake`: the Fake's script.
+- **Save:** `<save>/pc/hub.txt` holds the Riders list (rank -> character, plus 8 look slots, empty for now) and the
+  last Quick Match and lobby choices. It is written atomically on every change.
+- **H2 hook point:** H2's stub client replaces the Fake behind the same `PcHubBackend` (`send`, `pump`) /
+  `PcHubSink`. The pages do not change.
+
+**The pages.** Triangle goes back one step on every page; the hub's back returns to the main menu.
+- **Hub:** tabs Play, Friends and Records; Friends and Records show "Coming later". Play's rows:
+  - Quick Match, Create Lobby, Join Lobby (a 6-character code typed on the game's keyboard);
+  - Riders;
+  - Rejoin Race (greyed until H3).
+
+  The panel shows the service status, plus your ranked list while Riders is focused.
+- **Quick Match:** Tracks (any track, SSX 3 only, or Track Packs; saved), Riders, Region and Find Match.
+- **Searching:** six slots, plus Cancel; back also cancels.
+- **Match Found:** the line-up with each rider's assigned character, "Loading in N", then "Race ready" with the slot
+  and server. It ends there; H3 hands off to pc/net.
+- **Lobby:**
+  - Riders tab: six slots (open slots are AI riders), Ready, Start Race (host only, once everyone is ready), and
+    Leave Lobby. The host can kick, with a confirmation.
+  - Race Settings tab (host only): Track (opens the picker), Mode, Empty Slots, Lobby visibility and Region.
+  - Leaving asks first. A closed lobby or a kick shows a popup, then returns to the hub.
+- **Track picker:** tabs SSX 3, SSX 2000, Tricky and Custom, built from pc/tracks/packs.h. You pick a track, then
+  its mode; only Race is active. The SSX 3 tab lists only Snow Jam for now (H6).
+- **Errors:** the game's yes / no popup with the service's text. If the service is unreachable, the service rows are
+  greyed and Riders stays usable.
+
+### 12.2 The priority rule
+
+The user: a ranked list of riders 1-6 sets the assignment priority online.
+
+1. **Order the humans.** In a lobby, the order is when they pressed Ready (first ready, first pick). In Quick Match,
+   it is when they entered the queue. Ties go by account id.
+2. **Assign.** In that order, each human takes the highest-ranked character on their list that no one before them
+   took.
+3. **AI slots** take the remaining characters; the game picks them at load.
+
+Each list has six distinct characters, and at most five riders come before anyone, so everyone always gets one of
+their six.
+
+Where it runs: `PcHubAssign` in pc/hub/hub.cpp, used by the Fake now. Later the server is authoritative: match.found
+carries the assignment. Match Found and the panels show the result ("jmac rides Mac: rank 1 in their list").
+
+### 12.3 The Fake
+
+- **Account:** Rider1001.
+- **Quick Match:** a rider is found every 2 s (`every:S`); at six riders, match.found; race.ready 5 s later.
+  `fill_ai[:S]` fills the rest with AI riders.
+- **Create Lobby:** two riders join at 2 s and 4 s, and get ready at 6 s and 9 s.
+- **Join Lobby** (any code): host snowcat is ready, and kaori_s gets ready at 5 s. The host starts 3 s after everyone
+  is ready.
+- **Start:** match.found, then race.ready. The lobby then reopens with the readies cleared.
+- **Other scripts:** `leaver`, and `error:KIND` for each failure point in §2.7.
+
+### 12.4 Customize: what it reuses, and what online gear needs
+
+**What it reuses.** Customize opens the game's own Setup Character (09set_char: Equip Gear, Rider Details, Music) for
+the chosen character, as player 1:
+- The Riders menu saves player 1's character and controller mask, sets the character
+  (`cBENewPlayerInterface_setPlayerCharID`, `cFERiderManager_setHumanCharacter`), and pushes `cFEStateCharSetup`.
+- `char_setup_event` restores both and reopens the Riders menu on that rank.
+- The controller mask matters: Setup Character only takes the pads in player 1's mask. Character select normally
+  sets it.
+
+**What online gear still needs:**
+- **Reading the gear:** the equipped bolts must be read into `PcHubLook` (8 slots). `tBEProfileBolt`'s equipped flag
+  is not identified yet; 0x10 is "owned".
+- **Unlocks:** "Everything unlocked" (§11) needs its own profile, or a copy that is restored afterwards. Today
+  Customize shows, and writes to, the career profile's unlocks.
+- **Other riders' looks:** profiles 2-5 (H4).
+- **Gear affects stats:** bolts carry `equipPoints` (`cBEBoltInterface_getUsedEquipPoints` sums them), and these
+  feed rider stats. So if gear changes stats, looks are simulation inputs: they belong in the data hash, and they
+  bear on §11's open question about stats online.
+
+### 12.5 Gates
+
+All runs: hidden Windows, lockstep, audio null, on the fa69a8fc build unless marked; err2 ran on 39cfcdc2.
+
+- **Pages:** the scripted pad runs reach every page and come back to the main menu:
+  - qm4: hub -> Quick Match -> Searching -> Match Found -> race.ready -> hub -> main menu;
+  - lobby4: Create Lobby -> Ready -> Start -> Match Found -> Lobby -> Race Settings -> picker (Tricky, Garibaldi,
+    Race) -> leave (yes) -> hub -> main menu;
+  - join4: the keyboard (K7M2QA) -> Lobby -> Ready -> the host starts -> race.ready -> leave -> hub;
+  - riders4: rank changes, Customize -> Setup Character -> back -> Riders -> hub -> main menu;
+  - err2 (unreachable) and kick4 (kicked): the popups. Long questions now wrap inside the frame.
+- **Rule results:**
+  - Quick Match line-up: kaori_s (order 1) takes Zoe; Rider1001 (order 2) gets Moby, their second choice.
+  - Joined lobby: snowcat -> Psymon, kaori_s -> Zoe, Rider1001 -> Moby.
+- **Persistence:** riders3 (39cfcdc2) saved "Moby Psymon Zoe Griff Viggo Elise". persist1 (a restart on the
+  same save folder) loaded the same list.
+- **Classic gate** (online off): identical at -O0 and -O2 (3000 race ticks).
+- **elf_check:** the asm-only build passes its checksum, and the hybrid build is byte-identical.
+- **Other checks:** override_check, 0 findings (26 overrides, 56 hooks); trap_check, 0; cc_check, 0 fatal;
+  odr_check, 0 outside the baselines; determinism audit OK (linux, win32).
+- **Windows boot:** online=0 boots to a main menu with the Online row greyed; online=1 reaches the hub.
+
+Frames are in play/review/h1/ (20 PNGs, 01-20: from the main menu through every page and back). Most come from
+the 39cfcdc2 runs, which have the same UI; the popup wrap, the keyboard and Setup Character come from fa69a8fc.
+
+### 12.6 UX3: what changed in the hub's behaviour (round UX3, 2026-12-06; UX1.md section 10)
+
+With `online_ui = new` (the default) the Riders and Profile tabs are pc/ui screens; H1's Riders menu stays for
+`online_ui = h1`.
+- **The order:** the Riders tab's cards are the priority list. Pick up, move, drop: `PcHubSetRiders` saves
+  pc/hub.txt and sends it, as H1's menu did; the order survives a restart.
+- **Change rider:** the game's Select Character (`cFEStateCharSelect`), not H1's text list. Choosing a rider who is
+  already in the list swaps the two picks (`PcHubRidersPut`); the hub reopens on Riders, the card focused, a toast
+  saying what happened. Player 1's character, controller and cheat ids are saved first and restored (with
+  `submit`) after, so the career's selection is unchanged.
+- **Customize:** as §12.4, but it returns to the Riders tab on that card (`PcHubCustomize(..., kPcHubFromRidersTab)`).
+  **Still open:** it writes the career profile's gear (Setup Character edits player 1's career bolts); online
+  looks need their own store (§12.4).
+- **Back on Play** asks first (Leave Online?, Stay by default; "This cancels your search." while one runs).
+- **Service errors** (create, join, queue) show as a dialog with OK instead of H1's popup; cancelling a search
+  shows a toast.
+- **Join lobby** opens the code sheet (no 0 O 1 I L; the PC keyboard types into it), not the game's keyboard.
+- Change rider and Customize are refused (a toast) while a Quick Match search runs: the search would hand over to
+  the race with the game's front end on another screen.
+
+### 12.7 UX4: what changed in the hub's behaviour (round UX4, 2026-12-06; UX1.md section 11)
+
+With `online_ui = new` the lobby and Match found are pc/ui screens (`PcHubNewLobby` / `PcHubNewMatchFound` pick
+them); H1's pages stay for `online_ui = h1`.
+- **Ready is one button** whose role changes (Ready, Unready, Start race, Race again) under one focus id, so the
+  focus never drops when the role changes. The host can start only when every rider is ready; the button says
+  whom it waits for.
+- **The assignment is live in the roster:** each row shows the rider that member would ride now (`PcHubAssign`:
+  first ready, first pick), "for now" until they ready.
+- **Change track** is a sheet (host only): tabs SSX 3 and each Track Pack, then the mode (Race only). It sends
+  `PcHubLobbySetSettings` and the choices; a member sees the card change.
+- **Remove a member** (host): Cross on their row, then "Remove X?" (Stay first).
+- **Leave** asks first ("Leave the lobby?"); LobbyClosed and Kicked show a dialog, then the hub.
+- **Match found** has no accept step: the line-up, the server, "Loading in N", then Race ready. Back cancels a quick
+  match's queue.
+- **The loading screen** of an online race is pc/ui's (UX1C), not the game's Multi Play load screen; classic and
+  `online_ui = h1` keep the game's.
+- **After a race** (with H2's results API): the lobby shows the last race's standings and the Race Again vote in the
+  button (yes / take back), the count and the time left.
+
+## 13. Rider stats online (the user's decision, 2026-12-05)
+
+The user: maxed stats for every rider in online races for now; stat progression later, in the online career variant only. So in every online race (Quick Match, lobbies, the descriptor races today) every rider's attributes are
+the maximum, whatever the player's career save or gear (gear's equipPoints included): looks stay cosmetic, and no save
+can change the simulation. Stat progression comes later with online Conquer the Mountain. This answers §11's open
+"rider stats online" question and H1's equipPoints finding. Implemented in pc/net (round N3E's add-on, or the next N
+round): the descriptor carries the rule, every machine applies it at the load, the state hash covers it.
+
+**Status (round N3F, 2026-12-05): implemented** (SESSION.md §15.3, RACE.md §3 "The attributes"): the descriptor's
+`stats_max` (default 1), every rider's row at its character's maximum (11 / 11 on Snow Jam's cast) from the load,
+`mStatsIndex` cleared, the hash's `rN.stats` group. Gear turned out to add no attribute in SSX 3: a bolt's equip
+points are its polygon budget (`cBEBoltInterface::getUsedEquipPoints`), so the save's career levels were the only
+difference the rule removes.
+
+## 14. H2: the loopback stub, the Http back end, the race hand-off (round H2, 2026-12-06)
+
+H2 runs the hub against a service over HTTP and starts real online races from it. Everything is loopback; the real
+service is N4.
+
+### 14.1 The stub: tools/online/hub_stub.py
+
+- **What it is:** §5.1's first-release calls in memory, Python's standard library only. It runs under Windows' Python
+  (the race servers are Windows exes; a Windows client cannot reach a WSL listener, so every H2 run is Windows-only
+  loopback) and under WSL's.
+- **Sign-in stand-in:** `POST /v1/auth/dev {name}` -> `{access, me, status}`. The same name is the same account while
+  the stub runs; no name: `RiderNNNN`. H5's device flow replaces it.
+- **Calls:** status, me, `PUT /v1/me/riders`, queue / cancel, lobbies (create with a code, join by code, leave with
+  host hand-over, ready in order, settings, kick, start), `POST /v1/races/{id}/vote`, `GET /v1/races/{id}/results`.
+  Errors are `{error, message}` with §2.7's words (`full`, `not_found`, `not_allowed`, ...).
+- **Events:** `GET /v1/events`, server-sent events (`event:` / `data:` lines, a keep-alive comment every 10 s):
+  `queue.status`, `match.found`, `race.ready`, `lobby.updated`, `lobby.kicked`, `race.results`, `vote.updated`,
+  `vote.closed`. Each event's data is `{queue | match | race | lobby | results | vote: {...}}`, the same objects a
+  reply carries.
+- **Quick Match:** a full six makes a match at once; otherwise the oldest search's `--ai-fill` seconds (default 60)
+  make one with AI riders for the rest. Queue order is the priority order (§12.2).
+- **A race:** the stub assigns the characters (PcHubAssign's rule), writes the descriptor (humans first, `stats_max 1`,
+  the riders' names, a random seed), makes a session key (`os.urandom`, a file in the race's run folder, deleted when
+  the race ends), and starts the exe as a dedicated server (the env of loopback_race.sh's server role). match.found
+  goes out at once; race.ready (a real connect token per human, token_check.py's layout) once the server listens and
+  5 s have passed.
+- **Tokens:** XChaCha20-Poly1305 as token_check.py; with the `cryptography` package where it is installed (WSL), else
+  in Python (RFC 8439). `--self-test` checks the Python AEAD against RFC 8439's vector and, under WSL, against
+  `cryptography` on 200 random cases; a Python-issued token opens with token_check.py.
+- **After the race:** the server logs the standings at the race's end and exits; the stub reads the standings line
+  (places, scores, DNF) and AUTO (the bot drove a slot) and sends `race.results` to the race's humans at once, so they
+  usually arrive while the clients still show the game's results screen. A lobby goes back to `open` with the readies
+  cleared; a Quick Match opens the Race Again vote (`--vote` s, default 20): a majority makes a new match from the yes
+  voters on the pool's next track (the pool is Snow Jam alone until H6), else `vote.closed`.
+- **Options:** `--exe`, `--port` (47800), `--runs` (default %TEMP%\ssx3_hub), `--ai-fill`, `--vote`, `--race-ports`,
+  `--code` (the first lobby's code, for tests), `--ctl FILE` (stops on "exit", and stops its race servers).
+  Round XH1 (SESSION.md section 9.8): `--bind ADDR[,ADDR...]` (default 127.0.0.1), the addresses the service listens on;
+  the first is the race address (the race servers bind it, race.ready and the tokens name it). The race servers no
+  longer inherit a client's test variables (SSX3_NET_PAD, SSX3_PAD_SCRIPT, SSX3_HUB_TEST, SSX3_ONLINE*, ...).
+
+### 14.2 The Http back end: pc/hub/hubhttp.cpp
+
+- `online_hub = http`, `online_service` (127.0.0.1:47800), `online_name` (SETTINGS.md).
+- **Threads:** a worker runs the requests in order (sign-in first); an events thread holds `/v1/events` open,
+  reconnects after a drop and then asks for the status and `me` again. `pump()` hands both threads' results to the
+  client's sink on the main thread, in order (a 64-entry ring).
+- **Model updates:** any reply's or event's `status`, `me`, `queue`, `lobby`, `match`, `results`, `vote`, `race`
+  objects update the model, so a reply and the event it causes agree.
+- **Transport:** WinHTTP on Windows, loaded from winhttp.dll at the first call (no link change; prototypes and
+  constants as llvm-mingw's winhttp.h declares them). A synchronous `WinHttpReadData` waits to fill its buffer, so a
+  short event would sit in it: each read asks `WinHttpQueryDataAvailable` first. BSD sockets on Linux (loopback).
+- **Every call** sends `X-SSX3-Build` (the build id). The data hash header is H3's.
+- **No standard-library containers:** the host's C++ is gnu++98 without them. A small JSON reader and byte buffers.
+
+### 14.3 The hand-off: pc/hub/hubrace.cpp, pc/net/nethub.h
+
+1. **Boot:** a process with `online` 1 and `online_hub = http` boots *armed* (pc/net/netgame.cpp): the session's frame
+   hook is in place and the presentation pool is on from the arena's set-up, as for every online peer. No session runs.
+2. **race.ready** with a token: `PcHubUpdate` (any hub page's frame) starts a client session (`PcNetHubConnect`: the
+   server, the token in memory, the slot) and pumps it each frame (`PcNetHubPoll`: the data hash, the connect, the token
+   handshake, the accept).
+3. **The accept's descriptor** asks for the race (`PcRaceLoad`). The hub writes it into the back end
+   (`PcRaceFrontEndSubmit`: race_fe's submit, factored out) and starts the game module the front end's own way
+   (`cFECustom::getNextState`'s case 23: a cPreGameLoadScreen).
+4. **The race runs as a .bat client's:** N3G's wait at the barrier, maxed stats, N3H's spectating, N3D's results.
+5. **Back:** at the module's end, hook `hub_return` (cRealFE::loadStartState) opens, in place of the title, the lobby
+   screen: the lobby's post-race state when this client is in one, or (pc/ui's screens) a quick match's standings and
+   its Race Again vote when that race's results are in; else the hub's first page (results that come later stay in
+   `PcHubGetLastRace`).
+6. **A failure before the load** (the server unreachable, a refusal) ends the session with no exit: a log line, and
+   the hub stays up. The popups and Rejoin are H3's.
+7. **The boot's profiles** are now copied at the first front end's start (hook `race_boot`, cSSXApp::startFELoad), not
+   at the debug front end's first frame, so a hub client (the real front end: a title, then maybe a save loaded) pins
+   them before any save can change them. The log line's fnv is f7c428e9 in every process with the presentation pool
+   (hub and .bat clients alike) and 902bdf54 in the server (no pool): the copy holds heap pointers, not simulation
+   state; 0 bad hashes in every gate.
+8. **The sound seam:** an armed process installs pc/net/sndseam.cpp's seam at boot as a .bat client does
+   (`PcNetHubWanted`, read by both units, so static initialisation's order does not matter). Without it the first
+   rollback stopped the client ("online rollback without the sound seam").
+
+### 14.4 Results and the vote in the client (UX4's request)
+
+- `PcHubGetLastRace()` (`PcHubStanding`: place, id, name, character, you, AUTO, finished, time, slot) and event
+  `kPcHubResultsChanged`.
+- `PcHubGetVote()` (open, yes, needed, voters, time left, mine), `PcHubRaceAgain(yes)`, event `kPcHubVoteChanged`,
+  and `PcHubMember::again`.
+- The Fake's `race[:S]` script makes up results S s after race.ready, then a Quick Match vote with the fake riders
+  voting yes at 2 s and 4 s.
+- A time is the server's final score in race ticks (59.94 per second), as ms.
+- UX4's post-race lobby (pc/hub/hublobby.cpp) is compiled against them (its `PC_HUB_HAS_RESULTS` guards removed).
+  After a quick match its roster lists the match's riders with their votes (the sink's vote carries the yes voters,
+  so `PcHubGetMatch().riders[i].again` follows the vote). Match Found's Back after a quick match whose results are in
+  (the Fake's `race:S`, where no race runs) opens the same post-race view.
+- `hub_return` pumps the client before it picks the screen: no hub page runs during the race, so the results and any
+  lobby update that came in meanwhile are still in the back end's queue (64 entries, the oldest dropped).
+
+### 14.5 Gates
+
+All Windows hidden loopback runs (tools: the stub under Windows' Python; runner `h2run.sh` in the round's scratch):
+- **Quick Match, 2 clients** (fork 810a8412, UX3's screens): hub -> Quick Match (2 humans + 4 AI after the fill) ->
+  Match Found -> the race -> N3D's results -> the hub; 498 hashes checked, 0 bad on each client.
+- **Private lobby, 3 clients + their server** (810a8412): create (code K7M2QA), join by code, ready, start -> the
+  race -> back to the lobby (readies cleared); 536 hashes, 0 bad on each.
+- **On UX4's screens** (fe2b73bf): the quick match returns to the post-race view (standings, the riders' votes, Race
+  Again: 1 of 2 yes, closed after 15 s), 545 hashes, 0 bad; the lobby returns to the lobby with the last race's
+  standings, 456 hashes, 0 bad on each of 3.
+- **The Fake:** the hub, a quick match and Match Found frame for frame identical to the fork without H2 (835 frames,
+  Linux, lockstep); with `online_fake = race:12` the post-race view after Match Found's Back.
+- Classic identical -O0 / -O2 (online off); elf_check (retail checksum, hybrid byte-identical); trap, odr, cc,
+  override checks clean; pun_check unchanged (91 283 55 0 1); the determinism audit OK (Linux, Windows).
+
+Found on the way:
+- WinHTTP's synchronous `WinHttpReadData` returned an event only once its buffer filled (14.2).
+- An armed process rolled back without the sound seam and stopped at its first rollback (14.3, item 8).
+- The results came in during the race, but no hub page pumped them before the return (14.4).
+
+### 14.6 How to run
+
+- **The user:** `play\ssx3_hub.bat [1-3]` (tools/port/play.sh; PLAYTEST.md (private notes) section 16): the stub, the game with the
+  hub on http, and optionally a hidden partner.
+- **By hand (Windows):** `py -3 tools\online\hub_stub.py --exe C:\...\ssx3_host.exe` (add `--ai-fill 15`, `--code
+  K7M2QA`, `--ctl FILE`), then each client with `[online] online = 1`, `online_hub = http`, `online_name = NAME`
+  (or SSX3_ONLINE=1, SSX3_ONLINE_HUB=http, SSX3_ONLINE_NAME). `python3 tools/online/hub_stub.py --self-test` checks
+  the token code.
+- **Scripted clients:** SSX3_HUB_TEST (pc/hub/hub.cpp), steps run in order once the hub is up: `quick`, `create`,
+  `join:CODE` (retried for 2 s), `ready`, `start:N` (the host, once N members are all ready), `again` (votes Race
+  Again once the vote opens). With a pad script to the hub and SSX3_NET_PAD for the ride, as the gates.
+
+### 14.7 Open
+
+- A save's My Rules (`cBERules_mRules`) are not pinned for a descriptor race the way the profiles are. A hub client
+  with changed rules may differ from the server's boot rules (AI head start, ...). The gates use fresh saves.
+- The Race Again pool is Snow Jam alone until H6, so "a new track" is the same track.
+- A failure after the load still exits the process, as it does for a .bat client (H3).
+
+## 15. H3: Race Again's crash, the load cards, Rejoin, the error popups (round H3, 2026-12-06)
+
+### 15.1 The crash at the second race
+
+H2's qm5 lost a hub client at the second race's load (0xC0000374, heap corruption; some runs 0xC0000005 in
+pthread_create). The cause was a test input, not the hub: pc/net/netgame.cpp `ReadPadScript` reads `SSX3_NET_PAD`
+(the scripted rider every gate client uses) at each session `Open`, and it never reset its count. A hub process opens
+one session per race, so the second race appended its events after the first's while the capacity it sized the buffer
+from restarted at 0: about 19 KB written past the end. The minidump showed the pad records ({tick, slot, 10, 1.0f})
+inside a pthread structure. `ReadPadScript` now frees and resets the buffer, its counts and the held pads first. A
+player never sets `SSX3_NET_PAD`, so retail-like play could not hit it; every multi-race gate could.
+
+How it was found, for the next one: a heap corruption is a fail-fast that the unhandled-exception filter never sees, so
+there was no report. host/plat/wincrash.c now adds a vectored handler for 0xC0000374 that writes the crash report and
+the minidump first. llvm-mingw's lldb reads the dump (`lldb ssx3_host.exe --core crash.dmp`, then `memory read`), and
+llvm-symbolizer turns the report's addresses into lines.
+
+### 15.2 The loading screen's cards (protocol 5)
+
+Each client sends its load percent through the race server, and the server sends every slot's state and the AUTO
+deadline back every 250 ms (SESSION.md §19: `kNetMsgLoading` 11, `kNetMsgLoadState` 12, START's late byte).
+pc/hub/hubload.cpp `NetFeed` (each drawn frame of the loading screen) gives `PcNetLoadProgress` the game's own percent
+and feeds `PcNetLoadState` to `PcHubLoadSetSlot` (the other riders' cards: 0 .. 100, READY, AUTO; no word yet: the
+unknown state), the local ping, and `PcHubLoadSetDeadline` (the countdown). The server's deadline is the stub's
+`--load-wait` (20 s; `SSX3_NET_LOAD_WAIT` on the server): from the first ready rider, the rest have that long; a slot
+not ready then starts on the bot (AUTO) and its client catches up when it gets there. Ready means at the start line:
+a rider whose load is done (100 % on the cards) watches its intro first (N3G), and READY comes after it. No simulation effect: the cards
+are drawn from messages, and the start rule only moves the start of slots that would otherwise hold everyone.
+
+### 15.3 Rejoin
+
+The service names the race an account is still in (`GET /v1/me` `active_race`, while the race runs), and
+`POST /v1/races/{id}/rejoin` sends that account's `race.ready` again, with the same connect token (the stub keeps the
+tokens per race). The client: `PcHubMe.activeRace`, `PcHubRejoin` (`kPcHubReqRejoin`; the Fake answers not allowed),
+and a **Rejoin race** tile at the top of the hub's Play tab while it is set and no race is on. The hand-off is H2's;
+the race server finds the slot by the token (N3A's rejoin), the bot hands it back, and the client fast-forwards (N3's
+catch-up) and rides on. `play\ssx3_hub.bat` now asks, when the game is closed, whether to start it again (the service
+and the partner stay up), so a player can close the game mid-race and come back to Rejoin.
+
+### 15.4 The error popups and the version checks
+
+| Popup (pc/ui dialog) | Cause | Where | Test |
+|---|---|---|---|
+| Can't reach SSX 3 Online | the status call unreachable | the hub page, on the status change (`statusPopup`, once per change) | no service on the port |
+| Update needed | 426 `old_build` on any call | the same; the status row turns to Update needed | stub `--builds X` |
+| Game data differs (S17) | 409 `data_mismatch` on a queue or lobby call | the same | stub `--data 00000000` |
+| Can't join | 409 `full`, 404 | the hub page (its own join, or SSX3_HUB_TEST's) | stub `--lobby-max 2`, a third member |
+| Removed (Lobby closed) | `lobby.kicked` (`lobby.closed`) | the lobby screen (UX4), or the hub page if it shows | the host's `kick` step |
+| Could not reach the race server | no reply in 10 s after race.ready | Match Found (or the hub page, after a Rejoin) | stub `--bad-race-addr` |
+
+The data hash (pc/net/datahash.cpp, what the UDP connect checks) now starts at the hub's first pump in an armed
+process (`PcNetHubDataHash`) and goes on every call as `X-SSX3-Data: %08x`; queue and lobby calls wait for it (up to
+30 s). The build goes as before (`X-SSX3-Build`). The stub checks them only when given `--builds` / `--data`. The
+10 s is counted in pc/hub/hubrace.cpp from the connect (from the data hash's end if later); the session gives up after
+120 s of silence on its own, which the .bat flows keep. After the failure the race goes on with AUTO and the hub shows
+Rejoin race.
+
+### 15.5 H2's smaller open items
+
+- **My Rules pinned:** pc/net/race.cpp copies the boot's `cBERules_mRules` with the profiles (`sBootRules`) and puts
+  them in place for a descriptor race, the player's own back after it (`PinBootProfiles`, `UnpinProfiles`, the race
+  tables' save and restore). The log line: `the boot's profiles and rules copied at ... (fnv ..., rules ...)`.
+- **AI characters in the results:** the server's standings add `race N characters (rider: character): ...` (each
+  rider's `mAIIndex` through `cBELibrary_getCharacterID`); the stub fills the AI rows' `character` from it.
+- **The track pool:** the stub's pool is the five SSX 3 race locations the lobby picker lists (0 .. 4); Race Again
+  takes the next. The client names an SSX 3 track by the game's own name (`PcHubLocationName`), whatever the service
+  calls it.
+- **Test steps:** `SSX3_HUB_TEST` adds `raced:N`, `rejoin`, `kick`, `sleep:S`; `SSX3_HUB_TEST_HOLD=MS` holds the race
+  connect after race.ready (a slow rider: the deadline). The stub adds `--load-wait`, `--builds`, `--data`,
+  `--lobby-max`, `--bad-race-addr`.
+
+### 15.6 Gates (Windows -O2, hidden, loopback; fork 47fe02c8 .. d087aa34 + H3)
+
+| Gate | Result |
+|---|---|
+| Race Again, 1 human x 2 (qm3f) | 3 races each in one process, no crash, 477 .. 505 hashes, 0 bad |
+| Race Again, 2 humans (qm2h) | 3 races (Snow Jam, location 1, location 2), 476 / 541 / 534 hashes, 0 bad, both; exit 0 |
+| Lobby, 3 humans, 3 races (lb3) | the host starts 3 races in a row, back to the lobby each time; 536 / 487 / 513 hashes, 0 bad, all three; exit 0 |
+| The deadline (ld: `--load-wait 6000`, kim holds its connect 15 s) | `slot 2: no player at the deadline`; kim joins late at tick 32 and catches up at tick 531 in 8.3 s; 484 / 483 / 483 hashes, 0 bad; all back to the lobby |
+| Kill / relaunch / Rejoin / finish (rj) | rbravo exits at tick 1500 with no goodbye; the relaunched game (the same account) gets Rejoin, rejoins slot 1 at server tick 3171, catches up at tick 3768 in 10 s, finishes driving; 522 hashes, 0 bad, both |
+| Quitting during a load (ql) | the ctl's exit 1 s into the race's loading screen: exit 0, no crash report |
+| The popups (one hidden client each; the dialog's log line) | Can't reach SSX 3 Online (no service); Update needed (`--builds zzz`); Game data differs (`--data 00000000`); Can't join: That lobby is full (`--lobby-max 2`); Removed (the host's `kick`); Could not reach the race server: no reply from the race server in 10 s (`--bad-race-addr`, on Match Found) |
+| The loading cards (frames, play/review/h3/; d3d11 window dumps) | each view fills every card: the host READY with jill's and kim's bars loading (`h3_load_host_view`); jill at 3 % with the host at 100 % (`h3_load_jill_view`), then READY (`h3_load_jill_ready`); kim behind at 1 % (`h3_load_kim_slow_view`) and, after the start, at 2 % with both others READY (`h3_load_kim_late_view`); kim 12 s behind with a 30 s deadline: `3% Loading... - AUTO in 0:23` (`h3_load_auto_countdown`) |
+| net_selftest (Linux, Windows) | PASSED (the new codec checks and fuzz seeds included) |
+| classic -O0 / -O2 (Linux) | identical, 3000 ticks, both |
+| elf_check | the retail checksum; the hybrid build byte-identical |
+| trap / odr / cc / override / pun / determinism audit | 0 / 0 outside the baseline / 0 fatal / 0 / 91 283 55 0 1 (the base's) / OK both binaries |
+| layout_check (d087aa34 + H3) | -O0 8.4 MB, -O2 10.2 MB below the arena; H3 adds no static buffer over 1 KB |
+
+### 15.7 Open
+
+- The deadline arms at the first ready player only: a race no one connects to waits (the service should end it).
+  *Round N5 (SESSION.md section 20): the load cap (`SSX3_NET_LOAD_CAP`, by default 3 times the load wait: 60 s with
+  the stub's 20 s) starts a race nobody is ready in on AUTO (the connected riders join late), or calls it off when no
+  rider is in it (the server exits 5 with no standings: the stub's race is over with no results).*
+- A late join's server log counts the bot's ticks from the join, not from tick 0 (`the bot drove N ticks from 33`);
+  the results' AUTO mark is right.
+- The stub's 2-letter names are refused (3 .. 12): a test name like `ob` fails its sign-in. Since H3 the hub shows the
+  sign-in's own refusal (426, 400) instead of "Can't reach".
+- The loading screen shows only while this client loads: a rider done early goes on to its intro (N3G) within a
+  second, so its "Waiting for N riders - AUTO in m:ss" line is barely seen. Since H3 a rider still loading sees
+  "Loading... - AUTO in m:ss" once the deadline runs, which needs another rider at the start line, after its intro.
+  A rider 4 s behind with a 6 s deadline (lc) was still in its intro at the deadline and started on AUTO for a
+  moment; the default 20 s leaves room for that.
+
+## 16. H5: sign-in and rider names against the stub (round H5, 2026-12-06)
+
+H5 replaces H2's stand-in sign-in with §7.1's device flow, against the loopback stub. There is still no external
+identity provider: the stub's own page stands in for Discord and email.
+
+### 16.1 The stub: the device flow, tokens, names (tools/online/hub_stub.py)
+
+- **Device flow** (RFC 8628's shape):
+  - `POST /v1/auth/device {provider}` -> `{device_code, user_code, verify_url, verify_url_complete, interval,
+    expires_in}`. The device code is the game's secret for polling. The user code is shown in the game: 8 consonants,
+    `XXXX-XXXX` (no words, no look-alikes).
+  - `POST /v1/auth/device/token {device_code}` -> 428 `authorization_pending`, 410 `expired_token`, 403
+    `access_denied`, or 200 `{access, refresh, expires_in, refresh_expires_in, me, status}`. A code signs in once.
+- **Confirming a code**, three ways:
+  - the page `http://127.0.0.1:PORT/device` (`?code=` prefills it; round XH1: `verify_url` names the address and port
+    the game called, so a game on the other PC gets main's Tailscale address):
+    the code, an "identity" (any text: the stand-in for a Discord or email account; the same identity is the same
+    account), Approve or Decline;
+  - the `--ctl` file's `approve CODE [IDENTITY]`, `approve all`, `deny CODE`;
+  - `--auto-approve S` (tests): every code after S seconds, each as a new account.
+- **Tokens** are opaque random strings:
+  - the access token (Bearer, `--access-ttl`, default 900 s) lives in memory;
+  - the refresh token (`--refresh-ttl`, default 30 days) is kept only as its SHA-256, in a *family* (one sign-in on
+    one device).
+- **Rotation:** `POST /v1/auth/refresh {refresh}` spends the old refresh token and returns a new pair.
+  - A spent token coming back revokes its family (a copied token), with one exception: the newest spent token within
+    60 s gets a new pair again (its reply was lost on the way).
+  - Refusals are 401 `signed_out` with the reason: "Your sign-in expired." / "You were signed out." / "...used
+    somewhere else."
+- **Revocation:**
+  - `POST /v1/auth/logout {refresh}` revokes the family.
+  - The `--ctl` file's `revoke NAME|ID|all` revokes every family of the account: the account leaves its queue and
+    lobby, its stream gets `auth.revoked {reason}`, then the stream closes.
+  - `expire NAME|ID|all` ends the families as if their time had run out.
+  - An event stream closes when its access token stops being valid (checked every 10 s). The game then reconnects,
+    gets 401 and renews, or finds it is signed out.
+- **Names:**
+  - `GET /v1/names/{name}` -> 200 `{available}`, 400 `name_invalid` / `name_reserved`, or 409 `name_taken` with three
+    free `suggestions`.
+  - `PUT /v1/me/name {name}`: the same checks; 429 `name_cooldown` (`--name-cooldown`, 30 days, after the first
+    choice).
+  - The rules: 3-12 characters of letters, digits, `-` and `_`; a letter or digit first; unique in any case.
+  - Reserved: the 10 riders' names, `AI`, `Host`, `Server`, `Rider` and `RiderNNNN`, ...; names containing `admin`,
+    `moderator`, `official` or `staff` are refused (a placeholder for the real filter).
+  - A new account has no name (`me.name_set` false): queue and lobby calls answer 403 `name_required` until it picks
+    one.
+- **`--state FILE`** keeps the accounts, names, Riders lists, the identities' hashes and the live families' hashes
+  across restarts (0600, written atomically). No token is ever written there or logged.
+- **H2's `POST /v1/auth/dev {name}`** stays for tests and the scripted partner. It cannot take a name a device-flow
+  account owns (409).
+- **The self-test** runs the flow end to end on a loopback port in-process: the page; pending; the name rules
+  (invalid, reserved, taken with suggestions, cooldown); rotation, grace and reuse; logout; expire and revoke;
+  decline; the code's expiry. It also checks the stub's log: 21 tokens issued, none of them logged.
+
+### 16.2 The client: pc/hub/hubhttp.cpp, hubstore.cpp, hub.cpp
+
+- **The model:** `PcHubAuth` (`PcHubGetAuth`, event `kPcHubAuthChanged`) has these states:
+  - Checking: a stored sign-in renews;
+  - SignedOut, with why: none, ended (expired or revoked), player, cancelled, code expired, declined, failed;
+  - Starting, then Waiting: the code, its page, its expiry, the poll interval;
+  - NeedName, then SignedIn.
+
+  The tokens never enter the model: they stay in the back end, are wiped from the stack after use, and never reach a
+  log.
+- **At start** (the constructor, main thread), the back end reads the stored sign-in (§16.3):
+  - one for this service: Checking;
+  - none: SignedOut at once, so the main menu's Online opens the sign-in screen directly (`PcHubNewHub`).
+- **The silent sign-in:** the first call that needs the account renews the session (`POST /v1/auth/refresh`) and
+  stores the rotated token again. Each renewal rotates.
+  - A 401 on any call clears the access token, renews and retries once.
+  - The events thread's 401 sends a `me` request, so the worker renews at once.
+  - A refused renewal (400 / 401 / 403) forgets the stored token and signs out ("ended", with the service's words).
+  - Unreachable: Checking stays, and the hub's "Can't reach" popup shows as before.
+- **The device flow:**
+  - `PcHubSignIn(provider)` gets the code.
+  - The client's timer (`PcHubUpdate`) polls every interval until the code is confirmed, declined, or expires. At its
+    expiry the client drops it (SignedOut, code expired).
+  - `PcHubSignInCancel` drops it too. A poll answered after a cancel is ignored: the device code must still match.
+- **Names:** `PcHubCheckName` / `PcHubSetName`, the client-side rules in `PcHubNameValid`, and the service's
+  suggestions in `PcHubAuth::suggest`.
+- **`PcHubSignOut`:**
+  - `POST /v1/auth/logout {refresh}`;
+  - the tokens, the waiting code and the stored file are dropped whatever the service says;
+  - the session counter bumps, so the old event stream's events are dropped.
+- **`auth.revoked`** on the stream signs out the same way ("ended").
+- **`online_name`** (SETTINGS.md) stays the test override: `POST /v1/auth/dev`, signed in at the first call. It has
+  no refresh token, no sign-out, and Profile says "Test name".
+- **A bug found:** `send()` signalled the condition variable that both threads wait on, and the events thread
+  (waiting signed out, no access token) took the wakeup, so the worker never ran the polls. It broadcasts now.
+
+### 16.3 The stored refresh token (pc/hub/hubstore.cpp)
+
+- **Where:** `<save folder>/pc/online_session.bin`: Windows `%APPDATA%\SSX3\pc\` (or `SSX3_SAVE_DIR`'s). It holds
+  the text `ssx3-session 1`, `service ADDRESS`, `refresh TOKEN`.
+- **Windows:** DPAPI `CryptProtectData`, the current user's scope, `CRYPTPROTECT_UI_FORBIDDEN`, a fixed entropy
+  string (not a secret: it only keeps the blob apart from other programs' blobs).
+  - Another Windows user or another PC cannot read it; then it is forgotten.
+  - crypt32.dll is loaded at the first use (no link change), as winhttp.dll is.
+- **Linux:** a 0600 file, written as a 0600 temporary (`O_EXCL | O_NOFOLLOW`), then fsync and rename. A file that
+  other users can read is not used (it is forgotten).
+- **Other rules:**
+  - A token stored for another service address reads as none: it is never sent elsewhere.
+  - Never in settings.ini or a log: the log says only that a sign-in is stored, renewed or forgotten.
+  - The copies in memory are wiped after each use.
+- **The browser** (`PcHubOpenSignInPage`, `PcHubStoreOpenUrl`): ShellExecuteW on a thread of its own, with COM
+  initialised there. Only `http://` and `https://`; never in a hidden run (`SSX3_HIDDEN`); not on Linux.
+
+### 16.4 The screens (pc/hub/hubsignin.cpp; the hub's Profile)
+
+- **The sign-in screen** (UX1.md 2.2: one panel, three steps; the step follows `PcHubAuth`):
+  1. **Account:** Sign in with Discord, Sign in with email, Play offline (the main menu). An ended sign-in shows a
+     toast and its words; "Signing in..." while a stored sign-in renews.
+  2. **Confirm:** the code in eight cells and the page's address for another device. Then "Waiting for you to
+     confirm. The code expires in m:ss", or "Can't reach SSX 3 Online. Still trying". Open the page again; Cancel or
+     Back goes to step 1. The browser opens the page once per code.
+  3. **Rider name:**
+     - typed on a 4 x 10 key grid (letters with a case key, `-`, `_`, digits, Del) or on the PC keyboard
+       (plat/textinput); since round UX2 on the game's on-screen keyboard instead (section 28.2);
+     - the rules line, and the availability asked 0.5 s after the typing stops (Checking... / Available / the
+       service's refusal, in red);
+     - "Try:" with three suggestions: the service's for a taken name, else the #1 rider's name with a number;
+     - Continue. Square deletes, Circle switches the case. Back asks first: "Leave without a rider name?" (you stay
+       signed in).
+- **Signed in with a name:** the hub opens with a toast ("Welcome to SSX 3 Online, NAME", or "Signed in as NAME").
+- **The hub and the lobby screens** go to the sign-in screen whenever `PcHubNeedsSignIn()` (not during a race). An
+  ended sign-in's toast is red: "You were signed out by SSX 3 Online. Sign in again.", or "Your sign-in expired.
+  Sign in again."
+- **Profile:**
+  - Account shows Discord / Email / Test name.
+  - **Sign out** is live for a device-flow account: a dialog "Sign out?" (Stay first; while searching it says the
+    search is cancelled), then the sign-in screen with an info toast.
+  - Changing the name stays for later (the stub enforces the month).
+- **SSX3_HUB_TEST's new steps:**
+  - `signin` / `signin:email`;
+  - `name:NAME`: a refusal is logged and the next step goes on;
+  - `signout`;
+  - `signedin`: waits.
+
+  Every other step now waits until the client is signed in.
+
+### 16.5 The gates (Windows, hidden runs on loopback; scratch save folders)
+
+- **The stub's self-test:** OK (the whole flow; 21 tokens issued, none in its log).
+- **g1, the life cycle** (4 clients over time, `--access-ttl 25`):
+  - a fresh profile: Online -> the sign-in screen -> the code -> approved -> `Zoe` refused (reserved) -> `h5ann` ->
+    the hub;
+  - a second account: `H5ANN` refused (taken, any case) -> `h5bob`;
+  - the access token expired and renewed with no visible step;
+  - the stored file: 350 bytes of DPAPI blob, no plaintext;
+  - the game closed and started again on the same save folder: the hub opened at once (a silent sign-in, renewed);
+  - h5bob's sign-out: the sign-in screen;
+  - the stub's `revoke h5ann`: the restarted game at the sign-in screen with "You were signed out by SSX 3
+    Online. Sign in again.", and the stored file removed;
+  - a third account's `expire`: the sign-in screen.
+
+  No token in any client log, the stub's log, or the stub's state file (only hashes).
+- **g2:** two fresh profiles sign in, name themselves, Quick Match, a real race and back (`--access-ttl 30`, so they
+  renew during the race). Both rode the race out (Snow Jam, 2 humans + 4 AI): 547 hashes checked each, 0 bad; 7
+  renewals each, during the race and after it; both back on the hub.
+- **f1, frames** (d3d11, the pad and the PC keyboard, no test steps):
+  - Online -> the sign-in screen;
+  - Sign in with Discord -> the code (the stub approves it after 10 s);
+  - `Zoe` typed on the keyboard: refused (reserved), with three suggestions;
+  - `h5frm` typed, Enter -> the hub with the welcome toast; Profile (Account: Discord; Sign out);
+  - the stub's `revoke` -> the sign-in screen with the red toast and the reason.
+
+  The frames are in play/review/h5/. A long refusal first overlapped the suggestions; it now takes a row of its own.
+- **Classic:** -O0 (Linux) and -O2 (win32) identical, 3,000 race ticks.
+- **elf_check** (the fork patch on a scratch copy): the plain build's checksum OK, the hybrid build byte-identical.
+- **The static checks:**
+  - trap 0;
+  - odr: 0 outside the baseline;
+  - cc 0;
+  - override 0 findings;
+  - pun 91 283 55 0 1, the same as the base;
+  - the determinism audit OK on both targets;
+  - layout OK.
+- **The patches' secret scan:** no tokens, keys, e-mail addresses or user paths.
+
+### 16.6 Open items
+
+- **The H1 pages** (`online_ui=h1`) are not routed to the sign-in screen. They work with `online_name` (the dev
+  sign-in) only. *Round H6: routed (§18.3).*
+- **The Fake back end** is always signed in ("Test name").
+- **Name changes from Profile:** not yet. The stub has the 30-day cooldown ready.
+- **The real providers** (Discord OAuth, email links) and the real service's keys and token signing: N4's backend.
+  The game's side stays the same: a code, a page, polling.
+- **Linux** stores the token in a 0600 file. A desktop keyring (libsecret) could come later.
+- **The partner script** keeps `SSX3_ONLINE_NAME`, the dev sign-in.
+
+### 16.7 Round H5B: the hub opened on the bare backdrop (the user's `fps = uncapped`; 2026-12-06)
+
+- **The report** (play\ssx3_hub.bat, build 2d587247): the Online row did nothing when selected. The play-test video:
+  the main menu goes, then only the front end's backdrop (the ice mountain, the snowflakes) and the perf overlay
+  stay up; no sign-in screen. The log: the hub opened, the sign-in screen opened (step 1), and every pc/ui cost line
+  said "over 0 presents".
+- **Reproduced** with a scratch copy of the user's settings.ini (hidden, D3D11): the same backdrop. With
+  `SSX3_FPS=native` added, the screen draws. So the one setting is `fps = uncapped`; the window size, MSAA, the render
+  thread, the texture pack, `ui_images` and the overlay play no part.
+- **The cause** (host/gfx/uipass.cpp, since UX2): GfxUiFrame took the submitted list only from a picture with
+  mSubFrame 0, the tick's own. With fps above the game's 59.94 Hz the frame pacer draws every picture itself
+  (cGfxPaceBackend::draw numbers them 1, 2, ...), so no picture was 0 and pc/ui was never drawn. The sign-in screen
+  still ran (in the reproduction the pad's Cross started a sign-in), but it could not be seen. Every hidden gate before
+  this one ran the default settings (`fps = native`). The game's own screens are not pc/ui, so they were never
+  affected.
+- **The fix:** the tick's first picture takes the list, whatever its number (by mFrame alone). The hand-over is under
+  a mutex: GfxUiSubmit runs on main, and GfxUiFrame runs on the thread that draws (the render thread with
+  `render_thread = 1`).
+- **The launcher** (tools/port/play.sh, ssx3_hub.bat): at the second start, stub.log was not rotated.
+  - Why: the first start's window was still at its Y/N question, so its stub still ran and held stub.log. The move
+    failed, and so did the new stub's `> stub.log`, so the new stub never started. The second game used the first
+    stub. That stub (started 07:17:39) was still running at 08:30.
+  - Now a start that finds stub.log held asks the earlier service and partner to stop (through their ctl files),
+    waits 5 s, then rotates. If the log is still held, it says so and stops.
+  - hub_stub.py: on Windows, http.server's SO_REUSEADDR let a second stub bind 47800 beside a running one (tested
+    here: both bound, and the calls then go to either). There the port is now taken exclusively (SO_EXCLUSIVEADDRUSE).
+    A second start says "cannot serve on 127.0.0.1:47800 (another hub_stub still running?)" and exits 2. The stub
+    also binds before it clears its runs folder, so a running stub's races stay.
+- **The test:** tools/online/hub_check.sh runs the player's path through the hub once per settings profile.
+  - The path: Online by the pad, the sign-in screen's button, the name typed on the PC keyboard, Quick Match with a
+    hidden partner, a race, the results, Race Again, and the second race under way. The run stops there: the scripted
+    ride does not finish every track (in one run, Metro-City's).
+  - The profiles: `default`; `pc`, a tester's PC (the user's values: 1920 x 1080 grown to 2560 x 1369 at start,
+    `fps = uncapped`, MSAA 4, the render thread, the overlay, the texture pack, `ui_images = extend`, PS5 prompts);
+    or a settings.ini file. Without `--profile` it runs default, then pc.
+  - A run fails when a milestone is missed, a process crashes or exits non-zero, or a pc/ui screen built for 10
+    frames or more was presented 0 times. That last check catches this bug without anyone looking at the frames.
+- **Gates** (Windows -O2, fork 6abf5d7b + the patch):
+  - hub_check.sh with a scratch copy of the user's settings.ini: PASS.
+    - The path: Online by the pad, the sign-in screen's button, `hcyou` typed, the hub, Quick Match with the
+      partner, race 1 (Snow Jam; 495 hashes, 0 bad), the results' vote, Race Again, race 2 (Metro-City; 542 hashes,
+      0 bad), and back. Both clients exited 0.
+    - pc/ui was drawn on every screen: 18,710 presents over 9 screens.
+    - Frames in play/review/h5b/: the sign-in screen before the fix (the bare backdrop) and after it, the rider name,
+      the hub, Match found, race 1, and Race Again's Match found.
+  - hub_check.sh on the build without the fix, the profile `pc`, `--no-race`: FAIL, as it should be ("pc/ui built
+    but never drawn": 1,423 frames of the sign-in screen, 0 presents).
+  - hub_check.sh with the default profiles: PASS.
+    - default: race 1 511 hashes, 0 bad; race 2 under way.
+    - pc (with the window grown to 2560 x 1369): race 1 526 hashes, 0 bad; race 2 under way.
+    - pc/ui drawn: 4,323 presents over 8 screens (default, one picture a tick) and 17,315 (pc, uncapped).
+  - An earlier version ran on to race 2's end. Its pc run passed, with 2 races (456 and 514 hashes, 0 bad). Its
+    default run's own rider never finished Metro-City: the partner finished at race tick 16,045, and 7,500 ticks
+    later "you" still had not. That run also left an empty crash report (no minidump) as both clients exited 0 on
+    the ctl's exit mid-race. It did not come back in the final runs, which also exit mid-race. Open (16.8).
+  - The reproduction on build 2d587247 with the user's settings: 0 presents. On the fix: 5,939 presents over the
+    sign-in screen's 1,723 frames.
+  - Classic: -O0 (Linux) and -O2 identical, 3,000 race ticks.
+  - elf_check: the plain build's checksum OK, the hybrid build byte-identical.
+  - The launcher, a scratch copy of ssx3_hub.bat (its logs and port moved): a second start with the first start's
+    stub still up said so, stopped that stub, rotated its log (stub.prev.log ends "stopped") and started its own. A
+    second hub_stub.py on a held port: "cannot serve", exit 2, the first one's runs untouched.
+  - The static checks:
+    - trap 0, odr 0, cc 0, override 0;
+    - pun 91 283 55 0 1, the same as the base;
+    - the determinism audit OK on both targets;
+    - layout OK.
+
+### 16.8 Open after H5B
+
+- **An empty crash report at exit** (seen once, above): a client's unhandled-exception filter opened its report
+  but wrote nothing, and both clients exited 0. This happened on the ctl's exit during a network race. Look at
+  thread teardown at exit if it comes back. hub_check.sh names each crash report by its client and prints it as a
+  note when no minidump came with it.
+- **The scripted ride** (`SSX3_NET_PAD`'s forward-and-jump) does not finish every track: Snow Jam always, Metro-City
+  not always.
+
+## 17. H4: the rider scene (rounds H4 and H4B, 2026-12-06)
+
+The hub's Play page, the lobby and Match found show their riders in 3D on the front end's backdrop (§4.4's E0), as
+character select draws its two: the front end's own rider manager, the idle animation, the hidden board. Round H4
+built it; its reload crash (H4's 17.6) had two causes, both found and fixed by round H4B (§17.5).
+
+### 17.1 Six front-end riders (host only)
+- `cFERiderManager::mHumans` is `[kMaxHumans]`: 6 on the host, 2 on the PS2 (`HOST_OWN_LAYOUT`; its loops use the
+  constant). `cFE` grows by 4 riders (13,184 bytes); the members after it move on the host only. Raw offsets into
+  `cFE` were checked (offset_check: the same counts as the base); all_in_one_main's three getters read the members
+  by name on the host.
+- **Which rider is whose:** FE rider 0 is you, on profile 0 (your career record: the gear you set in character
+  select). The others take riders 2-5, then 1; rider 1 goes back to player 2 (purged, profile 1) when the scene
+  closes, so character select and Multi Play find it as before.
+- **Textures load:** the scene's riders are the manager's own, so they take its path (`cFERider::update` ->
+  `isDoneLoadingTextures`); §4.2's "never finish" was the prototype's riders outside the manager.
+- **Crash 1** (`cBoltOnFXInterface::rebuild` read the UI state's `mUserNum` as the rider's profile; -1 on a new page)
+  is fixed at its cause on the host: the rider's own profile when `mUserNum` is -1 or the rider is not player 1 / 2.
+- **Crash 2** (a rider shown before its first update): the scene shows a rider only once `mDoneUpdatingModelParts`,
+  `mCompiledModel` and the deferred init are done.
+- **Look changes** take the equip screen's path: the riders load every item of their character, as character
+  select's do (`setCharID(c, 1)`), and a look change of the same character changes the record's shown items and
+  reloads the textures only (`loadTextures`, as `cFEStateCharEquip::updateCharacterModel`); another character purges
+  that rider and inits it again. Either way only that rider reloads.
+- **At most two riders load at once** (`kMaxLoading`, as Multi Play's character select): a rider whose character or
+  look changed while two others load waits for a later frame (§17.5, the second cause). You arm first.
+
+### 17.2 Looks
+- **The wire:** each rank of a Riders list carries its look: the bolt ids its career record shows (flag 0x10), at
+  most `kPcHubLookItems` (64). `PUT /v1/me/riders` sends `"looks"` beside `"riders"`; the stub keeps them per account
+  (state file too), sends them in `me`, in lobby members and line-ups, and has `PUT /v1/me/look` and the lobby's
+  `look` verb ({rider, cosmetics}) for one rider's look. A change is broadcast to the lobby (`lobby.updated`).
+- **Your look** is read from your career record when the list is sent (`PcHubLooksFill`), so the gear you set in
+  character select goes with you.
+- **A member's look** (riders 2-5, 1) lives in a record of its own: profile `8 + FE rider`, answered by the PC hook
+  `look_profile` in `cBEBoltInterface::getCharProfile` (no growth of `cBELibrary_profileLib`). It is built from your
+  profile 0's record of that character (`buildBoltList`: the starting bolts), then each id of the look shown by the
+  equip screen's rule (`setBoltVisible`, `showDefaultBolts`, `reapplyBoltRules` on that record): an id the rule
+  refuses, or another character's, is skipped, so a look from the wire can never leave a model group empty or show
+  two items in one slot. Online cosmetics are all unlocked (§11), so ownership is not checked.
+- **Every texture file must exist** (round H4B): an item is kept only if, with the look's other items, every texture
+  file the rider will load is on the disc (`MissingTextureBolt`: the name `buildBoltModelFileName` makes for each
+  shown item and each loadAll item (model group 6), checked with `BXFILE_sizez`; a name left with a `$` fails too).
+  The equip screen only offers such outfits; the wire and the test's random outfits need not. Refused items are
+  logged ("N of the look's bolts refused ... the first: bolt B"). Your own rider used profile 0 as is, unless your
+  career record itself named a missing file (seen with saves written by H4's unchecked test outfits). **Round N9:**
+  your rider is always built on look profile 8 like a member's, from your career's ids (`PcHubLookOf`, what the
+  service is sent), so the lobby and the race build it by one rule (§20).
+- **Round N9: a look fits a rider, as loaded** (SESSION.md §24): an item is kept only if the outfit, as a race's load
+  leaves it, stays within the equip screen's points limit (`cFEStateCharEquip_polyLimit`, 3,392), 52 worn parts
+  (`cRider::parsePartsFromBuf`'s list) and 40 model and texture files (`tRiderLoadList`); the record is left as the
+  load leaves it (the equip screen's flag 4 = shown, then the load's refresh: each pair's second bolt, bolt 4), so the
+  lobby shows exactly the parts the race wears.
+- **Only that rider reloads:** the scene keeps a hash of each rider's character and look; a change re-arms that FE
+  rider only.
+
+### 17.3 The scene on the screens
+| Screen | Riders | Where |
+|---|---|---|
+| Hub, Play tab | you (the party's riders when H7 brings parties) | right of the rows, under the status card |
+| Lobby | the members, you in front | the arc under the race card (both tag rows below it), left of the roster |
+| Match found | the matched humans | either side of the line-up card |
+Round H4C (§19) gave the lobby and the Play tab the hero shot (your rider large in the middle, a camera that follows
+the roster's focus); Match found keeps this staging, as the user asked.
+The arc: column 0 front middle, then right / left alternating behind, each rank 8% smaller and raised 22 px;
+neighbours closer than a tag's width get their tags on alternating rows. The tag: the slot's colour bar, an empty
+hexagon for the level (§11), the name, then the character and the ready state. Leaving a screen hides the scene
+(onLoseFocus); a screen on its way out neither draws nor hides it, so the next one takes over without a flicker.
+
+### 17.4 Memory and load times (§4.2's table, measured)
+Windows -O2, hidden, d3d11 (the host of run g6; fork 6abf5d7b + H4). "Default gear" is the first build (each rider
+loads only its shown items); "loadAll" is the delivered one (every item of the character, as character select).
+
+| | Default gear (setCharID c, 0) | loadAll (setCharID c, 1) |
+|---|---|---|
+| 1 rider (you, Zoe), first load | 14 frames, 234 ms; cache 300,904 bytes; 6 textures | 51 frames, 851 ms; 1,396,416 bytes; 19 textures |
+| Your look changed (outfit:11) | re-armed: 13 frames, 200 ms; 526,104 bytes | 3 frames, 50 ms (textures only); 1,508,496 bytes |
+| + Moby (look profile 10) | 20 frames, 333 ms; 900,840 bytes | 54 frames, 901 ms; 3,004,452 bytes |
+| + Psymon (11) | 18 frames, 300 ms; 1,286,232 bytes | 55 frames, 917 ms; 4,359,364 bytes |
+| + Griff (12) | 16 frames, 267 ms; 1,587,544 bytes | 53 frames, 885 ms; 5,553,732 bytes |
+| + Viggo (13), + Elise (9) (H4B, fork b711a8c9 + H4B) | not measured | 53 / 40 frames, 884 / 668 ms; 6,878,192 / 8,093,192 bytes |
+| 5 riders armed together (a partner joining the full lobby; H4B, 2 at a time) | not measured | the last shown after 93-95 frames, about 1.6 s; 8,026,424 bytes |
+| A look changed with 6 shown (outfit:12, Griff; then yours) | | 4 frames, 66 ms; 3 frames, 33 ms; 8,337,464 bytes |
+
+The budget (9,999,999 bytes) holds six riders either way (8.1-8.3 MB measured), so `kMaxMemUsed` stays as it is.
+The bolt-file index (400 nodes) holds about 9 nodes per shown rider (345 free with six shown; H4 measured 9 nodes for
+4 riders), but a rider *loading* every item holds about 125 until its files are in: five loading at once asked for
+610 (§17.5). With two at a time the low point was 231 free (a partner joining the full lobby). Each character's
+bank (256 slots) held 16-31 files per rider.
+The texture references per rider: 6-12 (default gear), 19-25 (loadAll), of 256.
+
+### 17.5 The reload crash: two causes (round H4B)
+H4's crash (`cFERider::addTextureFile` -> `SetNewTextureData` / `AddTexture` on a package that is not a shape
+package, "texture N charshp: format 0 not decoded") reproduced with two clients and a random test outfit. A second
+crash showed once six riders could load: `cFERider::initBoneMap` -> `cAnimModel::getBoneSkelIndex` in
+`compileModel`, on the partners that join a full lobby. Both are limits of retail's front end that its own screens
+never reach, so the fixes keep the scene inside them; src is unchanged.
+1. **A look that names a missing texture file.** A rider's texture names come from
+   `cBEBoltInterface::buildBoltModelFileName`: the `$` wildcards of an item's name are filled from the shown items of
+   the same model group. The equip screen offers only outfits whose every name exists. A random outfit (H4's test
+   step `outfit:SEED`) or a look from the wire can show a combination whose name has no file on the disc (e.g.
+   `moby_Hats_A01_ssh.ssh`) or keeps a `$`. `cFEBoltFileManager::requestFile` then loads a file of 0 bytes
+   (`BXFILE_sizez` 0) and marks its slot done, and `addTextureFile` reads what lies after that empty block as a shape
+   package. It looked like a reload crash because H4's first loads used the default gear and the random outfit came
+   with the look change. **Fix:** a look keeps an item only if every texture name exists (§17.2,
+   `MissingTextureBolt`); the test step `outfit:SEED` follows the same rule, and `rawoutfit:SEED` (new) does not, so a
+   test can send a broken look to the others, whose checks must refuse it. Your career record falls back to look
+   profile 8 when it names a missing file.
+2. **The bolt file index runs out.** `cBoltFileIndexManager` has 400 nodes, one per profile and item id whose files
+   are requested; most are freed when the loads finish (about 9 stay per shown rider). That holds Multi Play's two
+   riders. A rider that loads every item of its character (loadAll, as character select's) asks for about 120 entries
+   (model parts and textures). A partner that joins a full lobby arms five riders in one frame: 610 entries (467
+   model, 143 texture; traced) against 400 nodes. Once the free list is empty, `findNode(..., create)` returns 0, the
+   later entries are never recorded, a rider whose model files were lost compiles an empty model, and `initBoneMap`
+   reads garbage. No file was evicted or freed during that burst (traced). **Fix:** the scene loads at most two
+   riders at once (`kMaxLoading`, Multi Play's envelope); the others wait for later frames, you first. The low point
+   is then 231 free nodes (the fifth partner of g6). The scene's log lines print the free nodes. Not taken: more
+   nodes on the host (a host-only layout change of the index in src): the scene does not need them.
+
+### 17.6 Gates (round H4B)
+Windows -O2, hidden, d3d11, fork b711a8c9 + H4B (the code delivered; the patch is rebased on b54c3137) unless noted.
+- **Six riders (g6: the host and five partners, `ssx3_hub.bat 6`'s set-up):** every client shows six riders, each
+  in its own look (play/review/h4b/h4b_lobby_6riders.png). The host's and p3's look changes reload only that rider
+  (3-4 frames; the others stay). p5 sends a broken look (`rawoutfit:28`) and the others refuse its items (logged).
+  0 crashes; before the second fix p4 and p5 crashed in every run.
+- **A lobby race and back (g2 lobby, 2 clients):** looks changed in the lobby on both (p1's `outfit:99` reaches the
+  host, whose FE rider 2 changes its look in 3 frames), the race from the lobby, then the lobby again with both
+  riders (h4b_lobby_after_race.png: the Last race card, the tags below it).
+- **Quick Match (g2 quick):** Match found with the two riders on either side of the line-up (h4b_match_found.png),
+  the race, then the lobby with both riders (the run's sheet: h4b_quick_sheet.png).
+- **The tag rows:** the stage starts under the race card (146 px below it with two rows of tags, 78 with one), so
+  the upper row is clear of the card in every frame (6 riders, 2 riders, the Last race card).
+- **Character select / Multi Play:** Multi Play's character select (two players, player 2 picks Moby; lockstep, fixed
+  clock): its 68 dumps (the frame and the window, frames 1400-4600 every 100) are byte-identical between fork b711a8c9
+  and b711a8c9 + H4B.
+- **The user's profile:** (H5B's copy of the user's settings.ini without its texture pack folder: fps uncapped,
+  1920x1080, 4x MSAA, the render thread on, the performance overlay; fork b54c3137 + H4B): the lobby run as above
+  passes, the looks changed on both and both riders shown again after the race, at 240 fps in the lobby
+  (h4b_user_profile_lobby_after_race.png); g6 too: six riders on all six clients, 0 crashes
+  (h4b_user_profile_lobby_6riders.png). One g6 attempt never started its stub (Windows interop dropped for a minute).
+- **Classic:** identical at -O2 (fork b54c3137 + H4B, Linux) and at -O0 (the same, Linux -O0): 3,000 race ticks
+  each.
+- **elf_check** (the fork patch on a scratch copy of b54c3137): the plain build's checksum OK; the hybrid build
+  byte-identical.
+- **The static checks:** (fork b54c3137 + H4B, Windows and Linux -O2): trap 0; odr 0 outside the baseline;
+  override 0 findings (26 overrides, 94 hooks); cc 0; pun 91 283 55 0 1, as the base; the determinism audit OK on both
+  targets (0 findings); layout_check 0.
+
+### 17.7 Open
+- **Load order:** with two loading at a time, the last rider of a full lobby shows about 1.6 s after the lobby opens
+  (a lone rider takes about 0.9 s). More index nodes on the host would let all five load at once; not needed now.
+- **Look size:** a full outfit shows more than 24 bolts (the first limit); 64 are sent. Ids the receiver's equip rule
+  or the texture-file check refuses are logged and skipped.
+- **The party view** (H7's parties) was built but not seen in a run.
+
+## 18. H6: Rejoin after a leave, the called-off race, the H1 pages' sign-in (round H6, 2026-12-06)
+
+Three open items from §15.7, §16.6 and SESSION.md §20.5. All in pc/hub and the stub; no protocol change on the race
+side.
+
+### 18.1 Rejoin Race after a leave in the same process
+- **The defect** (N5's HR2): the hub asked for `GET /v1/me` only while it was unknown. After a race left before its
+  end in the same process (§20.1's desync leave, or the pause menu's Quit), `active_race` stayed as it was before the
+  race (none), so Rejoin Race was not offered.
+- **Every return from a race asks again:** hook hub_return (pc/hub/hubrace.cpp) sends `GET /v1/me` as the front end
+  comes back. A race this client left is still on for the service (its bot rides the slot), so the answer names it and
+  the Play tab shows **Rejoin race** at its top (round H3's tile). The log: `back from race N: the hub (no results
+  yet); the account asked again (request R)`, then `ui: Rejoin Race shown (race N is still on)`.
+- **A lobby race:** the front end comes back to the lobby screen, which had no Rejoin. Its button (Ready / Start /
+  Starting...) now reads **Rejoin race** while the service names a race and the lobby is not open again; it sends the
+  same request. A refusal is a toast with the service's words; a failed hand-off is a popup on the lobby (it stays).
+- **No stale tile:** a race's `race.results` clears `active_race` when it names that race (the tile goes at the
+  race's end), and a `me` answer that crossed the results on the way (the service answered before the race ended) is
+  read as over. A Rejoin the service refuses (409 `not_allowed`: "That race is over.", 404) clears it too and asks
+  for `me` again.
+- **No stale search:** the Quick Match tile read "Searching 0:00, 0 of 6 found. Starting..." next to Rejoin race
+  after every quick match race: the service sends no `queue.status` after `match.found`, so the queue stayed
+  `found`. hub_return now sets a `found` queue back to idle (`PcHubSearchOver`).
+- **Rejoin itself** is H3's: `POST /v1/races/{id}/rejoin` sends `race.ready` again with the same connect token, the
+  server finds the slot by the token (N3A), its bot hands the rider back after the catch-up. After a goodbye
+  (a leave) the server takes the same token back as after a crash.
+
+### 18.2 A called-off race: its own popup
+- **The service says how a race ended:** `race.results` gains `outcome`: `finished` (standings), `called_off` (the
+  race server's load cap found no rider in the race: exit 5, no standings; SESSION.md §20.2) or `failed` (the server
+  did not start, or ended with no standings). The stub sets it from its server's exit; a missing `outcome` reads as
+  `finished` (older services).
+- **The client:** `PcHubLastRace::outcome`. A `race.results` for the race this client is still handing off (race.ready
+  noted, or connecting: a slow or held connect) ends the hand-off at once with the outcome's popup, instead of the late
+  connect's "no reply from the race server" 10 s after the server is gone. A results with no race.ready yet (the
+  server never started) ends Match found the same way. A race already loading or running is not touched.
+- **The popups** (pc/hub `PcHubRaceFailureText`, one place for the titles and bodies):
+
+| Kind | Title | Body |
+|---|---|---|
+| called off | Race called off | The race was called off: nobody joined in time. No result counts. |
+| not run | Race did not start | The race server did not start. No result counts. Try again. |
+| over (a late rejoin) | Race over | That race ended before you got back in. |
+| connect (H3, unchanged) | Could not reach the race server | AUTO rides for you meanwhile. ... (below) |
+
+- The connect popup's body: "AUTO rides for you meanwhile. Choose Rejoin Race on the hub when your connection is
+  back." (on the hub's own Rejoin: "Try Rejoin Race again ..."), then the reason in brackets.
+
+- OK goes back as before: the lobby (now open again) or the hub. A called-off race's empty results are not shown as
+  "the last race" (the lobby keeps its race card; a quick match goes to the hub, no vote).
+
+### 18.3 The H1 pages sign in
+- `online_ui = h1` keeps round H1's pages for developers' comparisons (UX1.md §4.4). They now go through the same
+  pc/ui sign-in screen: the Online row (and any H1 page when the sign-in ends: signed out, expired, revoked) opens the
+  sign-in screen while the player must sign in or pick a name, and the sign-in screen goes on to the hub `online_ui`
+  picks. Why route rather than mark them dev-only: the sign-in screen is its own pc/ui state with no dependence on
+  the hub's pages, so the change is three lines, and `online_name` (the dev sign-in) still works as before (its
+  sign-in passes through the screen for a moment, as with the new pages). The main menu warms pc/ui's atlas for both.
+  The setting's description says they are kept for comparisons.
+
+### 18.4 Gates (round H6)
+Windows -O2, hidden, fork 82f41495 + H6 (the patch applies to d6649f6d unchanged: T5F6a, T5F6b and N3L touch
+neither pc/hub nor settings.c), against hub_stub.py, unless noted. Frames: play/review/h6/.
+- **A leave in a quick match and Rejoin (rj1):** the ctl's desync (`SSX3_NET_DESYNC=3000`, `SSX3_NET_SNAPS=0`, as
+  N5's gates) leaves race 1 at tick 3006 -> `back from race 1: the hub (no results yet); the account asked again`
+  -> `Rejoin Race shown (race 1 is still on)` -> the test's `rejoin`. The server: `rejoins slot 0 (server tick 3589)`
+  from a new address; caught up at tick 4276 (11.4 s), the bot hands the rider back at 4306 (it drove 1,304 ticks).
+  The race finishes; the standings line is the same on both clients and the server; hashes 504 checked, 0 bad after
+  the rejoin (the first session's 1 bad is the forced desync). The stub: finished, `6. rjyou AUTO`; then the quick
+  match's results and vote. Both exit 0.
+- **A lobby race (rj2, the final exe):** the same leave -> `back from race 1: the lobby; the account asked again` ->
+  `lobby: Rejoin Race shown (race 1 is still on)` -> rejoin: `rejoins slot 0 (server tick 3561)`, caught up at 4169
+  (10.1 s), the player from tick 4200 (the bot drove 1,198 ticks; rejoins 1, handovers 1). The standings are the
+  same on the server and both clients (the rejoined client logs them as its process's race 2); hashes 0 bad. The
+  stub: finished, `6. rjyou AUTO`; both clients back in the lobby; exit 0.
+- **Frames:** the Play tab's Rejoin race tile with Quick Match idle (1_hub_rejoin_tile.png; before PcHubSearchOver
+  the tile read "Searching 0:00 ... Starting..."), the lobby's Rejoin race button (2_lobby_rejoin_button.png).
+- **Called off (nc2: a lobby of 2, the server's load cap 20 s, both clients hold their connect 45 s):** the stub's
+  `race is over (called_off)`; both clients: `race 1 was called off (nobody joined in time) before this client
+  joined` and the popup "Race called off" (3_called_off_popup.png on Match found); no late connect's popup; exit 0.
+- **The race server never starts (nf1, a bad key file):** `race is over (failed)`; Match found: "Race did not
+  start: The race server did not start. No result counts. Try again."
+- **Every other popup against the stub's answers (sweep, final exe):** no service: "Can't reach SSX 3 Online"; 426:
+  "Update needed"; 409 data: "Game data differs"; a full lobby: "Can't join: That lobby is full."; removed: "The
+  host removed you from the lobby."; a race server at a wrong address: "Could not reach the race server: AUTO rides
+  for you meanwhile. Choose Rejoin Race on the hub ..." (unchanged).
+- **The H1 pages (h1a, `online_ui = h1`):** the Online row opens the sign-in screen (4_h1_sign_in_screen.png),
+  signed in as a new name -> H1's Play page (5_h1_play_page_after_sign_in.png); the test's sign-out -> `not signed
+  in: the sign-in screen`; the second sign-in asks for a rider name (the stub's new account), as it should.
+- **hub_check.sh** (final exe): the pc profile passes every milestone (sign-in, the hub, Quick Match race 1, the
+  results' Race Again vote, race 2 under way; pc/ui drawn: 17,272 presents over 8 screens). The default profile's
+  first run never opened Online (its pad's up and cross after the title did not reach the Online row; no line from
+  pc/hub at all; the machine was busy with two other rounds' builds); run again alone, it passes every milestone.
+- **Classic:** identical over 3000 race ticks at -O0 and -O2 (Linux), and the two runs identical to each other.
+  elf_check: the asm-only build's checksum OK, the hybrid byte-identical (no src change).
+- **Static:** trap 0, odr 0, cc 0, override 0, pun_check 91 283 55 0 1 (unchanged), the determinism audit OK (linux,
+  win32), layout_check OK. hub_stub.py --self-test OK.
+
+### 18.5 Open
+- The race server logs a leaving client's goodbye three times with "is back" between them (the goodbye resent until
+  acknowledged, N5's); harmless, but the log reads oddly.
+- The pause menu's Quit in a hub race was not run by script (the desync leave was); it takes the same hub_return.
+- `race.ready` reaches a rejoining client twice (the event and the request's reply); the second is ignored, as in H3.
+- A late Rejoin of a race that ended meanwhile: the service's 409 clears the tile ("Race over" from the hand-off
+  when results arrive first); not run by script.
+- The H1 pages stay a developers' comparison: no new features there.
+
+## 19. H4C: the lobby's hero shot, the camera that follows the roster (round H4C, 2026-12-06)
+
+The review of H4B's lobby (2026-12-06): it works, but the characters are too small in their own unobstructed space.
+The proposal, after a recent shooter's lobby: your own character at the centre of the screen in full view, the other
+players elsewhere on the screen (behind UI elements is fine); hovering a player in the list on the right moves the
+camera (the riders do not move) to put that player in focus.
+
+On Match found (a screenshot of it, the same day): Match found approved as it is. Match
+found keeps H4's staging and camera exactly (§17.3), pixel for pixel (§19.5).
+
+### 19.1 The staging: one formation in the world (pc/hub/hubscene.cpp, PcHubSceneHero)
+- **Where:** the lobby (and the lobby's view after a quick match's race) and the hub's Play tab. Match found keeps
+  `PcHubScene` (§17.3) unchanged.
+- **The formation** (world units; the front end's world: z up, character select's camera at (0, 200, 0) looking
+  along -y): you stand at the front in the middle; the others by rank, alternating left and right in the order the
+  screen lists them (the roster's), rank r at r x 110 to the side and r x 90 behind you (`kSpreadX`, `kSpreadY`).
+  Two riders a rank apart are 110 apart across the view, more than a rider's width with its arms (about 90), so no
+  rider ever hides the one the camera frames, whichever it is; the ranks behind stand smaller, as in the reference.
+  Everyone stands on one floor, turned 60% of the way toward your camera (`kTurn`). They never move: the FE riders'
+  poses are the formation's, the same every frame; only the camera does.
+- **The framing:** the screen gives a canvas rect (`PcHubSceneHeroFrame`): between the race card and the roster in
+  the lobby (between the Play column and the Online now card on the Play tab), y 200 to 920. The camera frames the
+  focused rider full body in it: centred across it, the head (178 units, `kTall`) at its top, the feet at its bottom.
+  That fixes the camera's distance (about 382 units at 25 degrees: the front end's own lens, `cFE::mCamera.View`) and
+  its eye height (about 94 above the floor, a little below the shoulders: the camera looks level, slightly up at the
+  rider, as in the reference). Your camera is character select's own position, shifted across so you stand in the
+  free space's middle (60 px right of the screen's centre at 16:9, as the roster is wider than the card).
+- **Hor+:** the canvas is 1080 high at every aspect; the frame's height, and so the rider's size, is the same at
+  4:3, 16:9 and 21:9; wider pictures show more of the formation at the sides (nothing stretches; memory
+  native-ui-no-stretch). At 16:9 the others stand behind the card and the roster (their legs below them, their
+  bodies through the panels' glass, as the reference's); at 21:9 the first rank stands clear on both sides; at 4:3
+  the free space between the card and the roster is 64 px, so the panels cover your rider's sides (§19.6).
+
+### 19.2 The camera: it follows the roster's focus
+- **The focus:** the lobby's roster rows are pc/ui items (`m0` .. `m5`); the one in focus, by the pad, the keys or
+  the mouse's hover (pc/ui's hover focuses), names the member the camera frames. The roster builds after the scene,
+  so the scene takes the row the roster had in focus the frame before (`mFocusRow`; one frame, 16 ms, unseen). No
+  row in focus (the Ready / Start button, Change track, a sheet or a dialog over the lobby), an open slot, an AI
+  slot, or a member with no rider: the camera frames you. The row's member leaving: the row is gone or another member
+  takes it, and the camera goes back to you or to that member. Nothing else of the menus changes: the focus moves as
+  before and Confirm on a row does what it did (the host's Remove).
+- **The move:** the camera is a level camera at the focused rider's framing position (that rider's spot, `dist`
+  units in front of it, `shift` across); a new focus starts a move from where the camera is (a move half-way is
+  taken over from there) to the new spot's, over 500 ms (`kEaseMs`), eased in and out (cubic). It trucks across and
+  dollies in or out: the riders keep their places, so the move shows the formation's depth (the nearer riders pass
+  faster than the farther). It never passes through a rider: the camera stays in front of the front rank.
+- **A rider still loading:** its spot is in the formation from the start, so the camera goes there and frames the
+  empty spot; the rider appears in place when loaded (no camera pop, no rider pop elsewhere).
+- **When the scene starts** (the screen opens, or the hero shot follows Match found's staging), the camera starts
+  on the focused rider with no move. When the scene ends it puts character select's camera back, as H4 left it.
+- The log: "scene: on, the hero shot (N riders)", "scene: the camera moves to spot S (FE rider F), frame N".
+
+### 19.3 The tags
+- **Small, MW3-style:** a plate 46 px high: the slot's colour bar, the level hexagon (empty, §11), the name (21 px,
+  bold) and the character and ready state under it (15 px; the lobby's "Psymon  -  Ready"). H4's tag was 62 px with
+  a 28 px name. Names are at most 12 characters, so a tag stays under about 200 px; the line stays on the tag.
+- **At the head, projected:** each tag's bottom is 14 px above its rider's head as the camera sees it (the head point
+  projected through the same camera, every frame, so a tag follows its rider through a camera move). The ranks stand
+  at different depths, so their heads, and their tags, are at different heights and spread across: no rows.
+- **Behind the panels:** the scene draws before the panels, so a card or the roster in front of a tag covers it (its
+  glass shows it faintly, as the reference's tags behind its panels); a tag is never drawn over a panel. The lobby
+  draws its scene before the title plate and the code chip too: with Partner2 in focus, Partner1's tag stood on the
+  "Lobby" plate at 16:9 (the user's profile's run, §19.5) until the scene moved ahead of them. The tags draw
+  farthest first, so a nearer rider's tag is on top.
+- **The focused rider's tag stays,** the same size, above its head: when you hover a member in the roster it names
+  the rider the camera moved to, which is the point of the hover. Your own has the orange outline as before. A rider
+  nearer than a quarter of the framing distance (the camera beside it after a move) gets no tag: its head is off the
+  top of the screen anyway.
+
+### 19.4 The screens
+| Screen | Staging | Focus |
+|---|---|---|
+| Hub, Play tab | the hero shot, between the Play column and the Online now card | you (H7's party: later) |
+| Lobby (also after a quick match's race) | the hero shot, between the race card and the roster | the row in focus |
+| Match found | H4's (§17.3), character select's camera | none (unchanged) |
+| Character select, Multi Play | the game's own (no scene) | unchanged |
+- The test step `focus:ID` (SSX3_HUB_TEST, round H4C) moves pc/ui's focus to item ID as the pad or the mouse would:
+  the gates walk the roster with it. `SSX3_HUB_SCENE_EASE_MS` (tests) lengthens the camera's move to see it mid-way
+  in frame dumps.
+
+### 19.5 Gates
+Windows -O2, hidden, d3d11, loopback; fork 17839ad0 + H4C unless noted (the patch is rebased on H6's 777764ca: the
+runs marked "H6" are on it; "final": the last code, with the lobby's scene drawn before its title plate, §19.3).
+- **Six riders, the focus walk (`ssx3_hub.bat 6`'s set-up: the host and Partner1-5 on the stub):** the host's test
+  steps move the focus to each roster row (`focus:m1` .. `focus:m5`, 8 s each), to the Ready button (back to you),
+  to m2 and to m0 (you): 8 camera moves, each to the row's rider, 0 crashes on all six clients, every client shows
+  six riders.
+  - 16:9 with the move slowed to 4 s (`SSX3_HUB_SCENE_EASE_MS=4000`, frames every 90): each move mid-way and settled
+    (play/review/h4c/h4c_lobby_focus_16x9_slow_v1.png); the move from Partner4 (right) to Partner5 (left) passed
+    close in front of you and filled the screen with your rider mid-way: the camera now backs off on moves across
+    (§19.2).
+  - 21:9 (2520 x 1080), the real 500 ms move, frames every 240: each focus settled (h4c_lobby_focus_21x9.png).
+  - H6 (final), the user's settings profile (their settings.ini without its texture pack line: 1920 x 1080, `aspect =
+    auto`, `aspect_scaling = stretch`, the performance overlay), frames every 150: 8 moves, 0 crashes, six riders on
+    every client; each focus settled (play/review/h4c/h4c_lobby_focus_user_profile.png). Its first run (H6, every 1500)
+    caught Partner1's tag on the "Lobby" plate with Partner2 in focus: fixed (§19.3), gone in the second.
+  - H6, 16:9 with the 4 s move again (frames every 90): the 8 moves mid-way and settled
+    (h4c_lobby_focus_16x9_slow.png; before the plate fix, so one frame shows the tag on the plate).
+- **Match found stays as it was, pixel for pixel:** a lockstep run (SSX3_LOCKSTEP, a fixed clock, the Fake back
+  end: the hub's Play tab, Quick Match, the Fake's five riders, Match found with six riders) on fork 17839ad0 and on
+  17839ad0 + H4C: the 48 Match found frames (frames 3150-4150 every 25, 4500-7000 every 500; the window and the frame
+  dumps) are byte-identical; the 4 Play tab frames differ (the hero shot; h4c_play_tab_before_after.png). Two runs
+  of the base are identical (the comparison means something). Again on 777764ca and 777764ca + H4C (H6, final): the
+  94 Match found dumps (3150 on) byte-identical, the 8 Play tab dumps (1500-3000) differ.
+- **A race from the lobby, and Quick Match (H6, 2 clients, 1920 x 1080):** the lobby (the hero shot, a focus move
+  to Partner1 and back), Ready, the race, the results, back to the lobby (H6's last race card): the riders shown
+  again and the focus moves to Partner1 and back to you after it. Quick Match: the Play tab's hero shot, Match found
+  (H4's staging), the race, back to the Quick Match lobby with the hero shot (2 riders shown). 0 crashes, every
+  client exit 0 (h4c_race_round_trip.png: the lobby before and after the race, the Play tab, Match found). After the
+  race your rider wears the look the race load gave the profile (the test's `outfit:11` does not survive it): H4's
+  behaviour, not this round's.
+- **Character select / Multi Play (H6, and H6 final):** Multi Play's character select (2 players, the second picks Moby;
+  lockstep, a fixed clock, frames 1400-4600 every 100): the 68 frames byte-identical on 777764ca and on 777764ca +
+  H4C, both times.
+- **Classic:** identical at -O2 and at -O0 (Linux, fork 17839ad0 + H4C), and at -O2 on H6 + H4C: 3,000 race ticks
+  each (the classic game never opens the hub, so the final draw-order change is outside it).
+- **elf_check** (the final fork patch on a scratch copy of bc891295): the plain build's checksum OK; the hybrid build
+  byte-identical.
+- **The static checks** (H6 final, Windows and Linux -O2): trap 0; odr 0; cc 0; override 0; pun 91 283 55 0 1, as
+  the base; the determinism audit OK on both targets (0 findings); layout_check 0.
+
+### 19.6 Open
+- **4:3:** the free space between the race card and the roster is 64 px, so the panels cover both sides of the framed
+  rider (its middle shows). Narrower panels at 4:3, or the rider framed smaller there, are the user's call.
+- **16:9 hides the others:** at 16:9 the others stand behind the card and the roster (legs below, bodies through the
+  glass); their tags too. A narrower formation (`kSpreadX` under about 100) would show the first rank beside you, but
+  a rider a rank in front could then cover part of the one the camera frames; the user may prefer it.
+- **A rider's height:** the framing takes 178 units for every rider; Zoe's afro or Moby's hat stand taller (their
+  heads closer to the top, the tag 6 units above 178).
+- **Members leaving:** the formation is by roster order, so when a member leaves the riders after it change spots
+  (and, as in H4, FE riders: those reload). Spots kept by member would need the FE riders kept by member too.
+
+## 20. N8: the lobby's looks in the race (round N8, 2026-12-06)
+
+PLAYTEST.md (private notes) §28: the lobby showed each player's random cosmetics, the race did not. The lobby
+showed each member's look (§17.2), but the race descriptor named only each human's rider, so the race loaded the
+boot's profiles (SESSION.md §21: the game's own defaults on every machine) and every rider wore its starting gear. H4C
+saw the same for your own rider (§19.5). Details and gates: SESSION.md §23.
+
+- **The descriptor's `look` lines** (pc/net/race.cpp, `PcRaceFormat` / `PcRaceParse`): `look <slot> <id> <id> ...`,
+  the bolt ids the lobby showed for that human (at most `kPcRaceLookItems`, 64; the same ids as the wire's `looks`).
+  A slot without one (the AI fill, or a human whose service sent none) keeps the boot profile's gear. The stub writes
+  one per human from the member's look of its assigned rider (`acc.looks[rank]`, tools/online/hub_stub.py); **the
+  real service must do the same** (§5.2, "From a lobby or match to the race descriptor": the cosmetics field). Six
+  looks take the descriptor past 1,024 bytes, so it may now be 4,095 (protocol 7: the ACCEPT carries it in parts).
+- **On the race's machines** (the server and every client parse the one descriptor), **on by default since round N9**
+  (`SSX3_NET_LOOKS=0` turns them off; N8's crash at the load and its fix: SESSION.md §24): right after the boot's
+  profiles are copied in at the load (`ApplyLooks`), each look is built on the record its rider reads,
+  `cBELibrary_profileLib[profile][character]` (a human's profile is its human id, 0 or 1), by the lobby's own rule
+  (`PcHubLookBuild`, pc/hub/hubscene.cpp: the starting bolts, then each id the equip rule and the texture check
+  accept). So a race rider wears exactly the lobby's outfit, items the lobby refused are refused again, and no
+  machine depends on its save. Your career profiles come back after the race (`UnpinProfiles`). Round N9: the load's
+  cut of the bolt database (`func_0014C7A0`) kept only players 0 and 1's characters' items; the PC hook
+  `bolt_db_keep` keeps every human's shown items (SESSION.md §24.2), and each machine logs at the barrier the parts
+  each rider wears (`worn: rider R (RIDER, profile P): N parts (W); shown H of M: whole`).
+- **The real service** writes the same `look` lines as the stub (§5.2's cosmetics field: the ids of the member's look
+  of the rider assigned, at most 64); a race without them rides the default gear.
+- **The logs agree:** the lobby's scene logs each rider's `look` (the ids' hash) and now `shown` (the hash of the
+  outfit it built, `PcHubLookShown`); the race logs `look: slot S (RIDER, profile P): N bolts (look L), R refused
+  (first B); shown H of N` on every machine. hub_check.sh `--humans 6 --looks` checks that all of them agree (§20.1).
+- **Not in the simulation:** gear has no attributes (the stats come from `LoadStats`, forced to the maximum online:
+  §13); the outfit picks the parts and textures drawn. A lockstep race with and without the six looks gave identical
+  state hashes for 3,600 ticks (64 field groups), and the rollback sync test passes with them; the records are in the
+  rollback's game data and the same on every machine, so the tables' hash (SESSION.md §21) need not cover them.
+
+### 20.1 Gates
+The table is in SESSION.md §23.4. The hub's own: hub_check.sh `--humans 6 --looks` (round N8 on N7's lobby run): you
+create the lobby with random gear (`outfit:11`), five hidden partners (random gear each, `outfit:7i`) join it by its
+code and ready, you start it; `SSX3_NET_LOOKS=1` on every machine. The round ran it in an earlier form of its own (the
+same lobby, the race stopped 45 s in) on fork 29889d72 + N8: the race's server crashed at the load (SESSION.md §23.5);
+before that, its `look` lines for the five members equalled the lobby's (`look` and `shown`); yours did not (the
+lobby shows your career record as is, 40 items; the race built 39 from the ids). Without the looks (the default)
+every milestone passed: the race under way with six humans, every exit 0, the race tables equal on the 8 machines.
+
+Round N9 (SESSION.md §24.3): with the looks on by default, `--humans 6 --looks` passes on three outfit seeds
+(`--looks-seed`): every look agrees on the 7 machines and equals your lobby's (yours too), each is worn whole at the
+barrier (the `worn` lines: no part dropped by the load's cut, at most 52), 0 bad hashes. Each race's descriptor is
+kept in the results (`raceN_PORT.race.txt`) for an offline replay.
+
+## 21. N10: a race server's crash (round N10, 2026-12-06)
+
+The user's 6-human race from the hub lost its server mid-race (the server crashed: SESSION.md §25, the replay's key
+frames overran their blocks); their client reconnected, gave up and closed the game. Two hub-side changes:
+
+- **The service says the server crashed.** The stub's race ends with `outcome` `crashed` when its server exits by
+  itself with no standings and an exit code other than 0 and the load cap's 5 (`failed` stays for a server that did
+  not start, or that the stub stopped: `--race-minutes`). Its log names the crash and where the report is:
+  `race N: the server crashed (exit 0xC0000005): exception ...; crash report: <the race's folder>\ssx3_host.crash-*.txt,
+  ...dmp` (Windows: the host's crash handler writes them into `SSX3_CRASH_DIR`, the race's folder; Linux: the
+  server's log). The report and the minidump are game memory: they stay on the server's machine. `race.results` goes
+  to every human of the race and every lobby member, as for any end.
+- **The client says so.** `PcHubLastRace::outcome` reads `crashed` (`kPcHubRaceCrashed`). A client whose session lost
+  the server (silent past its reconnects) leaves the race (during the load: at its barrier) and comes back to the hub
+  instead of exiting (`PcHubRaceLost`, pc/net); the hub page's popup is "Lost the race server", or "Race server
+  crashed" once the service's results say so (read as the front end returns). A client already back (it finished,
+  watched from the hub, or left) and a lobby member not in the race get the "Race server crashed" popup when the
+  results come. A client still handing off ends its hand-off with it, as for `called_off`. No result counts.
+- **Test fault:** `SSX3_NET_SERVER_CRASH=load|end|T` on a race server (`--server-env`): it crashes at its barrier with a
+  player loading, at the race's end (the players in their results) or at race tick T. hub_check.sh `--server-crash`.
+
+### 21.1 Gates
+Windows -O2, hidden; hub_check.sh `--humans 6` (SESSION.md §25.5): `--looks` PASS on both profiles (race 1 to its
+end, as before); `--server-crash load`, `--server-crash 3000` and `--server-crash end` PASS: all six clients back in
+the lobby with "Race server crashed", every exit 0, and the stub's line names the crash (exit 0xC0000005, the
+exception and its address) and the report's files in the race's folder.
+
+## 22. H7: the hub's screens consistent with the game's front end (round H7, 2026-12-07)
+
+The user's review (2026-12-07): one consistent design for the hub's front end. Eight items,
+each with the user's line, then the sweep. Checked in hidden Windows runs (-O2, D3D11, the Fake back end, frame dumps
+cropped; `button_prompts = ps5` as the user's settings); the gates are in 22.10.
+
+### 22.1 The lobby's riders (the regression after round N9)
+the lobby's rider models had lost detail and their face and hand animations, held the MCOMM device, and one Psymon had two sets of hands
+- **Cause.** Round N9 left each look record as a race's load leaves it (`AsLoaded`: the load's refresh shows each
+  character pair's second bolt and bolt 4), so the lobby showed the race's parts: bolt 4 is the MComm in hand, and the
+  pairs' second bolts are the race's hands and head (no finger or face bones). Psymon's FE hands and his race hands
+  were both shown: two sets, one animated. The game's own front end never shows them: its load sequence runs
+  `cBEBoltInterface_restoreVisibleFlags` (shown = flag 4, the items the equip screen chose).
+- **Fix** (pc/hub/hubscene.cpp, `BuildLook`): the record is built as before (the race's rule, `PcHubLookBuild` with
+  `AsLoaded`), its `shown` hash taken for the log (the race's line still equals it: N9's check), then
+  `cBECharProfileDB::restoreVisibleFlags` gives the front end's view. The race is unchanged (its load re-derives the
+  race parts from flag 4).
+- Checked (on RF1's rider sampling, fork 2b3efdb3): your first pick through all 10 characters on the Play tab, each in
+  character select's pose with no MComm (Kaori's peace signs, fingers and face animated; Psymon one set of hands);
+  the lobby with 3 riders, Match found with 6.
+
+### 22.2 The Online row's confirm sound
+the confirm sound played about twice as loud as a normal confirm.
+It was played twice: the hook `main_menu_select` played `kMenuSelect` itself, then the main menu's `cUIMenu` played
+the row's select sound after the event, as for every row. The hook's own sound is gone. Checked with
+`SSX3_AUDIO_LOG=1`: before, the select sample (SPU2 0x014d50 / 0x01b8e0, a stereo pair) keyed on twice at 20.96 s;
+after, once, like every other row.
+
+### 22.3 pc/ui's text
+pc/ui's text looked jagged next to the game's; text must render one consistent way.
+pc/ui's field was the glyph sheet thresholded at one half, drawn with a one-pixel edge: large text showed the sheet's
+pixel stairs sharp. The game draws the same sheet bilinear, so its edge ramps over one source pixel. Now
+(pc/ui/uiassets.cpp, host/gfx/uipass): within a source pixel of the edge the field is the coverage itself, and the
+pass ramps a glyph's edge over at least one source texel (`kGfxUiGlyphSpread`; both the D3D11 shader and the software
+`GfxUiShade`). Bold, outlines and shadows still come from the field. Side by side at 1080p and 1440p (the main menu's
+"Conquer The Mountain" vs the hub's titles): the same soft edge.
+
+### 22.4 The prompts
+the bottom-right prompts used a different button set from the rest of the game. `PcUiGlyph` drew the atlas only for Xbox and Switch and the PS2 page for every other family, so PS4 / PS5
+showed the PS2 pictures; the keyboard drew pc/ui's own key caps. Now it draws exactly what
+`cPCGraphicsMan::promptStrip` draws: the family's atlas cell for Xbox, PS4, PS5 and Switch (its drawn part, as the
+swap fits it), the bound key's cell of the keyboard atlas (`GfxPromptKeyCell`, the swap's rule; the blank key with the
+key's name when the key has no cell), the game's page for `ps2` and classic. The Linux host (no atlas) keeps the PS2
+page and the key caps. `PcUiGlyphWidth` measures for the prompt bar.
+
+### 22.5 The code entry: the game's keyboard, with paste
+the code entry uses the game's own keyboard, with paste from the clipboard if needed.
+- Join lobby opens the game's `cKeyboardPopup` (`PcHubCodeKeyboard`, pc/hub/hubpage.cpp; H1's pages too): titled
+  "Lobby code", its keys only the code's characters (`kPcHubCodeChars`: no 0, 1, I, L, O) and the dash, capitals only
+  (L1 / R1 held back, Caps kept on), 6 characters or 7 with the dash, Accept from 6. A look-alike typed or pasted plays
+  the error sound and the title reads "Codes have no 0, 1, I, L or O" for two seconds (`PcTextEntryRules`,
+  pc/textentry.cpp). Accepted text that is not a code (a dash in the wrong place) gets the error sound and the toast "A
+  lobby code has six letters and digits."; the text is kept for the next try and Join lobby keeps the focus. pc/ui's
+  own key grid is gone; while the keyboard is up the hub's frame stays away (pc/ui draws over the picture) except a
+  prompt bar with Paste.
+- **Paste** (host/plat/textinput, any game keyboard while the PC keyboard types into it): Ctrl+V and Shift+Insert type
+  the clipboard's first line (trimmed, cut to the room left) through the box's own filter; a pad's Square on the
+  keyboard (free outside the PS2's online path, where it opened the keyboard's help) does the same, through the new
+  hook `keyboard_input` (cKeyboardPopup::onInputBegin); the bar's Paste can be clicked. Small letters type capitals in
+  a box of capitals. Tests: `SSX3_CLIPBOARD=TEXT` stands in for the clipboard (never the player's); the text script
+  takes `ctrl+V` / `shift+Insert`.
+- Checked: "hrb-t1e" typed -> "HRB-TE" and the reason in the title, Accept -> the toast; Ctrl+V of "hrb-t7e " ->
+  "HRB-T7E" -> joined HRBT7E; the pad's Square with "HRBT7E" -> joined.
+- No lobby links exist yet, so a pasted link is not parsed (a later round, with the service's share links).
+
+### 22.6 Copy and Show / Hide for the lobby code
+a Copy button and a Show / Hide button (a streamer-safe mode that persists across restarts). Two buttons right of the CODE chip, each with its shortcut's glyph: Copy (L1; the toast "Code copied";
+works while hidden) and Show / Hide (R1). Hidden, the chip shows six dots and the dash at the code's width; the state
+is `code_hidden` in pc/hub.txt, read at every start (checked: a second run on the saved folder opened the lobby
+hidden). H1's pages hide it too. The client shows the code nowhere else (no share line, window title or toast).
+At 4:3 the buttons reached the focused rider's name tag above its head: the lobby's tags now stay below the header
+row (`PcHubSceneHero`'s `tagTop`, 140; the Play tab unchanged).
+
+### 22.7 The pick-priority text
+no pick-priority text in online lobbies. The
+lobby roster's line is the rider's name alone (was "Ready - Zoe, pick 2" / "Not ready - Zoe for now"), Match found's
+line-up the name (AI riders "AI" until the load names them; "picked at load" and an explanation of a missed first pick are
+gone), the loading cards the name (no " - pick N"; an AI's once the race names it), the Ready button's help no longer
+explains the order, and the loading tip about it is gone. The Riders tab keeps its rule (that is where the order is
+set).
+
+### 22.8 Loading in N
+the loading widget on Match found looked broken: its shrinking circle collided with the number. The ring is gone: "Loading in 3" in one line of the bold font, right-aligned to the panel's corner, with a thin
+orange bar under it that drains with the time left (the same at every aspect: it grows left from the corner).
+
+### 22.9 The sweep (the same kind of mismatch on the other hub screens)
+Fixed above: the prompts on every pc/ui screen (one glyph source), the text everywhere, the keyboard, the sounds of
+join (the keyboard's Accept sound only; join no longer plays a second select). Listed for the user, not changed:
+- **Sign-in's rider name** (hubsignin.cpp) still types on pc/ui's own key grid: the same mismatch as 22.5; the game's
+  keyboard with the name's rules (`PcTextEntryRules`) is the next step. *Done in round UX2 (section 28.2).*
+- The game keyboard shows its own "L1 Shift / R1 Caps" prompts, which do nothing on the code's keyboard. *Done in
+  round UX2 (section 28.3).*
+- The hidden code's dots: the menu font has no dot glyph, so they are pc/ui circles.
+- At 4:3 the lobby's roster panel covers part of the focused rider and its tag (the panels cover what is behind them,
+  as designed in H4C; the narrow layout may want its own arrangement). *Done in round UX2 (section 28.4).*
+
+### 22.10 Gates
+On the fork at b6aad437, then rebased onto 2b3efdb3 (RF1, T7A; no conflicts) and checked again where marked (*):
+- elf_check (*): the plain build's checksum OK, the hybrid build byte-identical (the new src line is host-only).
+- classic -O0 / -O2 (Linux): identical, 3000 race ticks; layout_check OK (-O0 9,840 KB, -O2 11,752 KB below the
+  arena); trap_check 0 (both); odr 4 (the baseline's); override_check 0 findings (26 overrides, 105 hooks); pun_check
+  91 283 55 0 1 (the baseline's); cc_check 0 fatal.
+- hub_stub.py --self-test OK; net_selftest PASSED (Linux).
+- hub_check (Windows): 2 humans, profiles default and pc: PASS; 6 humans with looks: PASS ("the six riders' looks agree
+  on the 7 machines, each the lobby's, each worn whole (33-43 parts)": N9's worn lines unchanged by 22.1); 1 human
+  (`--no-race`, profile pc): PASS.
+- On 2b3efdb3 (*): the Windows -O2 build, the Linux -O2 build with classic, trap, odr, override, pun and layout again.
+  The rebase brought host/gfx/d3d11backend.cpp (RF1) and tools/tracks (T7A) only: the Linux sources differ from the
+  first pass by this round's tag line only.
+- On 9998c51d (OF1; its include/pc_hook.h and pc/hooks.tsv rows merge with this round's cleanly): override_check
+  (26 overrides, 113 hooks, 0 findings), elf_check and the Linux -O2 build. On a75a853d (N11, the same two files):
+  override_check (121 hooks, 0 findings).
+
+## 23. OM1a: a Showoff's results (round OM1a, 2026-12-07; the results' data path only)
+
+MODES_ONLINE.md section 9 has the format. What reaches the hub:
+
+- **The stub** (tools/online/hub_stub.py): `--showoff LOC` (5-13; a test switch until OL1's format picker): every
+  race is a Showoff there (the track's `format` `showoff`, title "Event - Showoff", no AI); Quick Match pairs two with
+  no AI fill and a lobby starts with exactly two ("Showoff is a 1v1: exactly 2 riders.", 409 `not_allowed`). The
+  descriptor carries `mode` / `event` and `format showoff`.
+- **`race.results` for a Showoff** gains `format` ("showoff"), `event` (slopestyle / bigair / superpipe) and `match`
+  (`result` win / draw, `winner_slot`, `winner_id`; -1 for a draw), read from the server's
+  `race N format showoff: ...` line. Each rider's row gains `score` (points; `time_ms` -1), `dnf`, `frozen` (the
+  bot rode it in: the score frozen at the drop, MODES_ONLINE.md 9.1) and `bot_ticks`; `auto` is true when the bot
+  rode the slot at all. These are the fields an Elo-style rating reads (D5); no rating maths yet.
+- **The client** (pc/hub/hub.h, hubhttp.cpp): `PcHubLastRace::format` (`kPcHubFormatShowoff`), `matchResult`
+  (`kPcHubMatchWin` / `kPcHubMatchDraw`) and `winnerSlot`; `PcHubStanding::score` and `scoreFrozen`. The results'
+  log line names the winner or the draw and a frozen score. H7's pages do not show them yet (OL1's).
+
+## 24. A match's results: heats and the host's end (round OL1a, 2026-12-07)
+
+The game side of the private lobby's rules (MODES_ONLINE §10); the lobby's sheet that writes them is round OL1b's.
+
+- **The server's log** gains one line at a match's end (heats >= 2, or ended by the host), after the standings:
+  `race N match: heats H, played P, scoring points|time|best|total, contact C, ended complete|by the host; R: place X,
+  total T, finished F, heats p/s/d ...` (R the rider index as in the standings line; per heat its place, score or
+  time in 1/60 s, DNF). Over heats the standings line already carries the match's places and totals (points, total
+  time, best or total score).
+- **hub_stub.py** reads it (`match_result`): each row gets `match_total` and `heats` (`time_ms` -1 unless scoring is
+  time), the results a `match` object (heats, played, scoring, contact, ended_by_host). A match the host ended has no
+  standings line: its rows come from the match line (the results so far).
+- **The host's command:** SSX3_CTL `end` in the race server's control file (the hub writes it; hub_stub has no route
+  for it yet: the lobby's button is OL1b's or later). The host's in-race End match needs no hub: the server checks
+  the descriptor's `host S`.
+
+## 25. OL1b: the private lobby's rules, the host's End match, Quick Match's defaults (round OL1b, 2026-12-07)
+
+The user (2026-12-07; MODES_ONLINE.md 6.1-6.2): heats heats adjustable in private lobbies, Quick Match "1 heat for
+slopestyle and 2-3 heats for superpipe and big air" (D2); Free Ride private only, a host-set timer and a switch for the finish zones, and a host command that ends the game and returns everyone to the lobby (D3); contact contact a private-lobby setting for races and trick events; in Quick Match, races contact on, Jam off, Showoff on (D7); the host picks the start point
+(D9). Round OL1a builds the race's side (heats, contact, the end; protocol 10); this round is the lobby's side.
+
+### 25.1 The rules (pc/hub/hub.h `PcHubRules`, pc/hub/hubrules.cpp)
+
+The event is the course's (`PcHubTrackEvent`: SSX 3 locations 0-4 a race, 5-7 Slopestyle, 8-10 Big Air, 11-13 Super
+Pipe, 14-21 Free Ride; a Track Packs track by its mode). Only the rules of that event exist for it (`PcHubRulesFit`):
+
+| Event | Rules (the sheet's rows) | Defaults (Quick Match's and a new lobby's: `PcHubRulesDefault`) |
+|---|---|---|
+| Race | Heats 1-3; Scoring (points per place, total time: shown with 2-3 heats); Contact | 1 heat, points, contact on |
+| Slopestyle, Big Air, Super Pipe | Format (Jam, Showoff); Heats 1-3; Scoring (best heat, total: with 2-3 heats); Contact | Slopestyle 1 heat; Big Air and Super Pipe 2 heats, best heat; Jam contact off, Showoff on |
+| Free Ride | Location; Start point; Timer (5, 10, 15, 30 min, no limit); Finish zones on / off | the location's first point, 10 min, finish zones on |
+
+- Rows that do not apply are hidden, not greyed (main's rule): Scoring (named Heats count before round UX2) with 1
+  heat, the timer outside Free Ride.
+- Free Ride offers round OF1's measured location only (14, Peak 1's backcountry; its start points 0-9 named "The
+  top, 1-3", "Down the peak, 1-6", "By the lodge": OF1's 0-2 at the top, 3-8 down the peak, 9 near HUB_A). Other
+  locations join the table (`kFreeRide`) once measured (OF2). "No limit" is the brief's "off / unlimited" (one
+  choice: `session 0`).
+- Switching the format to Showoff flips contact to Showoff's default (on), Jam's to off; the host can change it after.
+- The host's last rules are kept in pc/hub.txt (`lobby_rules`, `quick_format`) and start the next lobby.
+
+### 25.2 The sheets (pc/hub/hublobby.cpp, on pc/ui)
+
+- **The race card** (everyone): "NEXT RACE" or "NEXT EVENT", the track, the event with its format and pack ("Big Air
+  -  Jam  -  SSX 3"), the rules in two lines (`PcHubRulesText`: "2 heats  -  Best heat", "2-6 riders  -  contact off";
+  Free Ride "Start: The top, 1", "Timer: 10 min  -  finish zones on"), the slots line ("AI riders fill open
+  slots", "Riders only, no AI", "A 1v1: two riders"). Members read the rules here; only the host edits them. Two
+  buttons along the card's foot: Change track and Rules (disabled for members, with the reason in the help line);
+  while the match runs (lobby starting / racing) the host's second button is End match.
+- **The track sheet** (the host's Change track or Circle): the SSX 3 tab has a row of event chips (Race, Slopestyle,
+  Big Air, Super Pipe, Free Ride; the focused chip's tracks show) above the tiles (200 units for SSX 3: five in a row
+  at 4:3); a tile applies the track at once (the event is the course's: no mode step); a new event takes its
+  defaults, keeping Showoff only when the lobby has two riders or fewer. Track Packs tabs are unchanged (races).
+- **The rules sheet** (the host's Rules): a layer from the right like the hub's Match options (the same option rows:
+  the name left, the value between < and >; left / right, Cross or a click change it; Done, Back or Circle close it).
+  The race card stays visible on the left and follows each change. Each change is sent at once
+  (`PcHubLobbySetSettings`: every member's card updates by lobby.updated). The sounds: the game's horizontal
+  navigation for a change, error for a refusal, select / cancel to open and close.
+- **Showoff locks the lobby to two:** the Format row refuses Showoff while the lobby has three or more riders (the
+  error sound and the toast "Showoff is a 1v1: the lobby has N riders."); the roster reads "N of 2" and its third row
+  "Showoff is a 1v1"; Start needs exactly two ("Start  (Showoff needs 2 riders)"); the service refuses a third join.
+- **End match** (the host, the lobby starting or racing: a host who left the race, or one back early): the dialog "End
+  the match?" (Keep racing / End match) then `PcHubLobbyEnd`. A client back from an ended match gets the toast "The
+  host ended the match." (no error popup: `kPcHubFailEnded`); Match found says it in an info-toned popup. The last
+  race panel marks "Ended by the host", and shows trick scores ("1234 pts") and a Showoff's result line (HUB.md 23's
+  data, now shown).
+- **Quick Match** (hubplay.cpp's Match options): Mode cycles Race, Slopestyle, Big Air, Super Pipe (Free Ride is
+  private only); a Format row (Jam, Showoff) shows for trick events; the Play tab's tile names the format ("Big Air
+  -  Jam  -  2-6 riders", "Slopestyle  -  Showoff  -  1v1"). Quick Match plays the defaults above.
+- Pad, keys and mouse: every row and chip is a pc/ui item (spatial focus, hover, click, wheel on a row flips it).
+  Every aspect: the sheets anchor to the safe area (the rules sheet to its right edge, the track sheet centred), no
+  stretch (memory native-ui-no-stretch).
+
+### 25.3 The API (the stub; the real service keeps these names)
+
+- **Lobby settings** (POST /v1/lobbies `{settings}`, PATCH /v1/lobbies/{id}/settings, lobby.updated's
+  `lobby.settings`): `rules` = `{"format": "jam" | "showoff" | "", "heats": 1-3, "heat_score": "best" | "total",
+  "race_score": "points" | "time", "contact": 0 | 1, "start": N, "session": S, "finish": 0 | 1}`. The service fits
+  them to the track's event (`rules_fit`: a missing key the default's, heats clamped, the event's keys only) and sends
+  them back fitted. PATCH by a member, or Showoff with three or more members: 409 `not_allowed` with the reason; a
+  third join of a Showoff lobby: 409 `full` ("That lobby plays Showoff, a 1v1: it has its two riders.").
+- **The end:** POST /v1/lobbies/{id}/end (the host; 409 `not_allowed` with no match under way). The stub writes the
+  race server's end command (`--end-command`, default `end`, a line of the server's SSX3_CTL file: round OL1a's
+  command), and the server ends the match on every machine (mid-heat at its newest closed tick + 32, between heats at
+  once; HUB.md 24): every rider is back in the lobby. A server still up after `--end-grace` seconds (default 60: one
+  before OL1a ignores the line) is told to exit. race.results then has `outcome` `"ended"` with the standings so far
+  and, for every race, `event` and `rules`; "ended by the host" in a server's log (OL1a's match line, also the host's
+  in-race End match) is the same end.
+- **Quick Match:** POST /v1/queue `{mode, format, pool, region, riders}`: `mode` 0 race, 1 Slopestyle, 2 Big Air, 3
+  Super Pipe (`PcHubEventKind`); `format` "jam" / "showoff" for trick events. The stub matches per mode and format: a
+  race fills six (AI after the fill time), a Showoff pairs two, a Jam starts with 2-6 humans (no AI) after the fill
+  time; the course is the event's first location; the rules the defaults.
+- **The descriptor** (RACE.md 2; written by the stub for every member's race): `path 0` and `mode 4` / `event 12` for
+  Free Ride, else `path 2` with the event's mode / event; `ai 0` for trick events and Free Ride; then `format jam |
+  showoff`, `heats N`, `heat_score best | total` (trick events) or `race_score points | time` (races), `contact 0 | 1`;
+  Free Ride `freeride 1`, `start N`, `session S`, `finish 0 | 1`.
+- **Round OL1a's keys** (`heats`, `heat_score`, `race_score`, `contact`, and `host S`: the host's slot in a private
+  lobby's race, whose in-race End match the server takes) go into every descriptor. Against an older race server
+  (its parser refuses a key it does not know: "unknown key" in its log, then it exits) the stub holds them back
+  (logged: "held back from the descriptor") and starts that race's server again; such a race runs with the event's
+  own rules. Jam is refused by the server until round OM1b (its exe says "format jam is not available yet"), so the
+  stub refuses a Jam start or a Jam search with "Jam is not available on this race server yet: pick Showoff."
+  (Round OM1b: its servers run Jam, so the stub lets them start; MODES_ONLINE.md section 11.)
+
+### 25.4 Test steps (SSX3_HUB_TEST) and hub_check
+
+- `rules:K=V/K=V...` (the host's sheet call; keys loc, format, heats, score, contact, start, session, finish), `end`
+  (End match), `open:rules` / `open:tracks` (the lobby opens that sheet, for frame dumps), `quickmode:E.F`.
+- Each client logs "race hand-off: race N: the descriptor's rules: ..." (its race's descriptor as parsed: location,
+  path, mode, event, humans and the rules' keys the build knows).
+- hub_check.sh: `--lobby` (two humans in a private lobby), `--rules SPEC`, `--third` (a third client tries to join),
+  `--end S` (the stub's ctl `end` S seconds into race 1); every lobby run checks each member's race took the lobby's
+  rules (check_rules) and, with `--end`, that every client came back with "the host ended the match" (check_end).
+
+### 25.5 Found: every online trick event crashed on Windows (src/fe/ovstatepause.cpp)
+
+The first Windows hub_check of a trick event (a Showoff at Big Air) crashed the server and both clients at the
+Multi Play pre-event screen (`cOVState_MULTI_PREEVENT_onCreateScreen`; USTR_vsprintf reading 0x0F). The matched C
+calls `sprintf2(line, "%s %s", title)` with one argument: retail's asm moves the switch's caps string (BIG AIR,
+SLOPESTYLE, ...) into `$a3` before the branch (`daddu $7, $2, $0`), so the PS2 prints "LOCATION BIG AIR"; on the host
+the second `%s` reads whatever is on the stack. The fix is a pure `#ifdef HOST` insertion (the PS2 C is untouched,
+elf_check byte-identical): the host passes `str` (an empty string when the switch set none), like the other
+host-only retail-leftover fixes (`return 0; // retail returns no value here`). Round OM1a's trick-event loopbacks
+(lbs8, lbs11) did not crash; why is not known (another stack's leftovers, or the build they ran).
+
+**Landing (main, 2026-12-07):** OL1b's `#ifdef HOST` insertion was not landed: round QK1 fixes every
+register-leftover site (this one first) in one convention, the PC_HOOK_HANDLED guarded override (docs/port/QUIRKS.md).
+Until QK1 lands, online trick events still crash at this screen on Windows.
+
+### 25.6 Checks (round OL1b)
+
+- hub_check (Windows, -O2): a Big Air Showoff lobby (2 heats, total, contact on) with a third client refused ("That
+  lobby plays Showoff, a 1v1"); a race lobby (3 heats, total time, contact off); a Super Pipe Showoff lobby (3 heats,
+  best, contact off) with the host's end 40 s in (PASS). In each, both members' races took the lobby's rules (each
+  client's "the descriptor's rules" line against the stub's lobby and race.txt), with round OL1a's keys held back.
+  Quick Match: a Big Air Showoff got its defaults (`heats 2`, `heat_score best`, `contact 1`), a race `heats 1`,
+  `race_score points`, `contact 1`.
+- On round OL1a's build (fork 752c4294 + this round): a race lobby (3 heats, total time, contact off) took the rules
+  unchanged (`host 0` too: nothing held back) and the host's end 45 s in ended the match on both machines within a
+  second; both back in the lobby with the toast. The earlier runs above predate OL1a (its keys held back; mid-race the
+  riders rode on after the server's exit).
+- Six humans: the stub's self-test builds a six-human race lobby's descriptor (`humans 6`, `ai 0`, the rules' lines);
+  a six-client Windows run was not made (the round's limit of five game processes).
+- Not run: Jam (refused until OM1b; its hub_check: section 26), Free Ride lobbies through the hub (OF1's Free
+  Ride with the rules' `start`, `session`, `finish` is in the descriptor and the self-test, not raced here).
+- Frames (the Fake back end, `open:rules`): the rules sheet at 16:9 (a Big Air Jam), 4:3, 21:9 (a race: no Format
+  row); the sheet covers the roster (its translucent rows showed the names through).
+- classic -O0 / -O2 identical; elf_check (the asm build's checksum, the hybrid byte-identical, with 25.5's fix);
+  trap 0; odr 0 outside the baseline; override_check 0 findings; pun_check and cc_check as before; layout_check; the
+  stub's self-test (30 tokens).
+
+## 26. OM1b: Jam lobbies run (round OM1b, 2026-12-07; MODES_ONLINE.md section 11)
+
+- **The stub:** a race server of round OM1b runs `format jam` (its exe no longer holds "format jam is not available
+  yet"), so the stub starts Jam lobbies (OL1b's sheet offered Jam already); its results parser reads a Jam's
+  `race N format jam: ...` line as Showoff's (event, outcome, winner, each slot's score / dnf / auto / bot_ticks), and
+  the race's results carry `"format": "jam"`. No other lobby or protocol change.
+- **hub_check** (Windows, `--humans 6 --rules loc=6/format=jam`, profile default, 7 processes and nothing else; the
+  build: OM1b on d17deb7f with QK1's pre-event fix applied in scratch, before both landed):
+  PASS. The six members' races took the lobby's rules (format jam, heats 1, best, contact 0, location 6, path 2), the
+  race tables equal on all 8 logs, no desync; the results: P5 gold, P2 silver, P3 bronze, "Partner4 wins"; the note
+  "no local row marked" (a trick event's results: the game marks none) as for Showoff. hub_check itself unchanged:
+  its countdown-points check passed for a Jam (main's report of Showoff's two FAILs on the base is left to the round
+  that owns hub_check's Showoff expectations).
+
+## 27. OF2: Free Ride lobbies run (round OF2, 2026-12-07; MODES_ONLINE.md section 12)
+
+- **Locations:** the sheet's Location row offers 14, 15 and 16 (Peak 1's, Peak 2's and Peak 3's backcountry), the
+  three measured in OF1 and OF2; the hubs (17-21) are not offered (no start point of their own). The Start point row
+  names the points top down (`PcHubStartStep` walks a per-location order: Peak 2's points 0, 2 and 8 are its top, 1
+  and 3-7 down the peak): 14 as OL1b (10 points), 15 "The top, 1-3" and "Down the peak, 1-6", 16 "The top, 1-3" and
+  "Down the peak, 1-4". The stub's `FREERIDE_STARTS` has the same counts.
+- **The race:** 2-6 humans, no AI; the sheet's timer and finish zones; the HUD shows the session's clock when a timer
+  is set, and nothing of the game's free-ride HUD that the mode does not use (no money, no collectibles, no points
+  comparison). No intro skip: a free ride has no pre-event overlay (the race layer's skip asked the overlay manager
+  for the next overlay of a null state: both clients crashed at the start of the first lobby run).
+- **The end and the return:** the timer's end, every rider's finish (finish zones on) or the host's End match (OL1a's
+  path) ends it for everyone at one race tick; the race server exits, the clients go back to the lobby. No results
+  card (no objective). The last race panel says "Session over" (the timer or the finishes) or "Ended by the host",
+  the location and "Free Ride", and the riders who rode, with a dash for the place and no time or score. The stub's
+  results: outcome "finished" (or "ended"), a row per rider with `free_ride` set and no place, time or score.
+- **hub_check:** a race with `freeride 1` also runs `check_freeride`: the same end tick on every member (the free
+  ride's line or the host's end), every member back from the race, no "Race server crashed" or "Connection lost"
+  popup, the server's log has the end and the stub "race is over (finished|ended)". The descriptor's text no longer
+  writes OF1's scripted `end 0` (the rules check found it on the clients and not in the hub's descriptor).
+
+## 28. UX2: the online leftovers (round UX2, 2026-12-07; MODES_ONLINE.md L5)
+
+### 28.1 Live standings on a trick event's HUD (L5)
+- **Before:** with two or more riders `cOVStateHUD1P::onUpdate` clears the standings panel (flag 0x10) and shows the
+  course place ("3RD/3", RaceRanking); the panel itself reads `uiFinalScores`, so an opponent read 0 until finished.
+- **Now** (online Showoff, Jam, and any 3-6 rider trick event with a format): the hook `net_hud_standings`
+  (pc/net/format.cpp, at host/drafts/cOVStateHUD1P_onUpdate.cpp) gives the HUD the solo trick event's panel in place
+  of the course place: the top three by live score (each rider's `Totals.TotalPoints` while riding, 0 after a DNF;
+  ties keep OM1b's rule: a finisher before a DNF, then the slot), the shown rider's row named and highlighted when it
+  is in the three, the others "1ST" / "2ND" / "3RD" with their scores; a place no rider holds is not drawn (a 2-rider
+  Showoff shows two rows). Over 2-3 heats the score is the match's so far (`PcNetMatchLiveScore`: the heats before
+  this one plus this one, best or total as the rules say).
+- **Presentation only:** it reads; no game state changes (section 28.7's per-tick runs). The panel and the course
+  place share the top-left corner, so the place goes (a first try with both overlapped). A rider in 4th-6th sees the
+  podium only (the game's solo panel; the results card has every rider).
+
+### 28.2 Sign-in's rider name on the game keyboard
+- Step 3 (hubsignin.cpp) has no key grid of its own: `PcHubNameKeyboard` (hubpage.cpp) opens the game's on-screen
+  keyboard (as H7's lobby code, 22.5), titled "Rider name", holding the name so far: the name's characters only
+  (letters in both cases, digits, `-` and `_`; Space, Tab and the symbols greyed), 3 to 12 characters (Done greyed
+  under 3). It opens by itself 20 frames after the step shows with no name, and again from the name's field
+  (Select) or the prompt bar's Keyboard (Square). Accept takes the name and submits it (the availability as before);
+  Cancel keeps the step.
+- The PC keyboard types into it and Ctrl+V or the bar's Paste pastes (pc/textentry, round K4 / H7). Its rules:
+  `PcTextEntryRules(kb, 0, "*", "Rider name", ...)`: `"*"` names every character the box refuses (the error sound and
+  "Letters, digits, - and _ only" in the title for 2 s). A keyboard with rules types whatever `keyboard_typing` says
+  (the hub's; classic greys Online anyway), and `PcTextEntryRulesEnd` ends them when it closes (the lobby code's
+  keyboards in hubplay / hubpage too), so a later keyboard at the same address does not inherit them.
+- While a keyboard is up the page under it does not update (the game's popup: `mbCallParentsUpdate` 0), so the hub
+  is not pumped meanwhile, as under H7's code keyboard; the sign-in therefore opens no keyboard by itself while an
+  `SSX3_HUB_TEST` `name:` step is still to run (`PcHubTestNaming`: hub_check's partners name themselves that way; the
+  first gate run, without it, left every partner unnamed under its keyboard).
+
+### 28.3 The keyboard's L1 / R1 prompts
+- The "L1 Shift" and "R1 Caps" prompts are four widgets of the "Fullkeyboard" screen (their names are not in the
+  executable): the pictures 0x06F47762 (L1) and 0x07537762 (R1), the words 0x07577FF4 (Shift) and 0x0978E014 (Caps),
+  found with `SSX3_UI_TREE` and `SSX3_UI_LOG_DRAWS=1` (each draw's innermost widget). On a keyboard of capitals only
+  (the lobby code's, where L1 / R1 do nothing) `keyboard_update` hides them every step; on the rider name's they stay
+  and work (the game's own Shift and Caps; checked in frames: Shift shows the symbols and capitals, Caps the
+  capitals).
+- `SSX3_HUB_TEST` step `open:code`: the Play tab opens Join lobby's keyboard (frame dumps).
+
+### 28.4 The lobby at 4:3, and the name tags
+- **4:3** (canvas under 1600 wide): the card (640) and the roster (560) left a 64-px gap for the hero shot, so the
+  roster and the card each covered half of the focused rider. The narrow layout frames the hero shot under the card
+  instead (the card's width, from 56 px under the card to the frame's foot at 905: a smaller rider, about a quarter of
+  the height), its tags kept below the card; the roster stays on the right. 16:9 and 21:9 are unchanged.
+- **Tags** (all aspects): a tag that would meet another tag is not drawn (the lobby and the hub's Play tab), nor, in
+  the lobby, one that would meet a panel in front (the card, the roster with its button, the rules sheet while open),
+  rather than drawn cut, over the sheet (OL1b's crop: a tag over the sheet's corner) or under a nearer tag. The
+  focused rider's tag is kept first, then the nearest riders'; the roster names everyone.
+
+### 28.5 The rules sheet's wording
+- "Heats count" is "Scoring" (the values unchanged: Best heat / Total of the heats for a trick event, Points per
+  place / Total time for a race), and its help line says what the value does ("Each rider's best heat counts: the
+  best score wins", ...). The other rows' help lines are plain sentences (Format's Showoff and Jam, Heats, Timer,
+  Finish zones). Checked at 4:3, 16:9 and 21:9 (a Jam sheet): nothing clipped or overlapping; the help line takes two
+  rows at 4:3 and 16:9.
+
+### 28.6 hub_check's trick formats
+- **Per race** (`check_races`): each client's riders' lines (the countdown's and the end's points / boost / start
+  handicap) belong to the race its "race hand-off: race N accepted" names, each server's to its race. A race's lines
+  must agree across the logs, with the descriptor's rider count (Showoff 2, a Jam its humans, a race 6), points 0 and
+  boost <= 1 at the countdown; the results: a race marks the local human's row, a trick event marks none (it was the
+  "no local row" FAIL), a Showoff or a Jam has its outcome line and at most 2 or 3 medals. Before, Showoff's Race
+  Again (a 6-rider race: the stub's next pool track) was compared with race 1's 2 riders: the other FAIL.
+- **The stub's Race Again** keeps a trick event's event, format and rules (`again_track`; with `--showoff` every race
+  is a Showoff); a race moves to the pool's next track as before.
+- `--humans 2-6` (3-5: --humans 6's lobby with N - 1 partners; a Jam needs 3 or more), `--rules` with `--lobby` or
+  `--humans 3-6`, `--you-env K=V` (the client "you" only: frames, test steps). A free ride's race is
+  `check_freeride`'s (round OF2), not `check_races`'.
+
+### 28.7 Gates
+- **hub_check** (Windows, profiles default and pc, the build on fork b0e1ea5d; the patch then rebased on 19b92ed1,
+  which compiles): `--showoff 8` PASS (race 1 and its Race
+  Again both Big Air Showoffs of 2 riders; medals P1 gold, P2 silver; the outcome line; no local row, as a trick event
+  should); `--humans 3 --rules loc=6/format=jam/heats=2` PASS (each member's race took the rules; a Slopestyle Jam of 3,
+  medals and the outcome line, the live panel in frames); a race (Quick Match) PASS (6 riders, the local row marked,
+  its Race Again a 6-rider race). The first gate run
+  failed every partner (unnamed under its own keyboard: 28.2), fixed by `PcHubTestNaming`.
+- **Per tick** (Linux lockstep, base b0e1ea5d vs UX2, 7,000 ticks; Slopestyle Jam of 3, Big Air Jam of 3, a Showoff,
+  a race of 6): only `rand.bx` (and the hash that holds it) differs, as between any two builds: the HUD writes no game
+  state. classic -O0 and -O2: identical (3,000 race ticks). elf_check: the asm-only build's checksum OK, the hybrid
+  byte-identical. trap_check 0; odr_check 0 outside the baseline; override_check 0 findings (140 hooks); cc_check 0
+  fatal; pun_check 55 / 0 (the base's); fmt_check 0 SHORT; the determinism audit OK (Linux, Windows); layout_check
+  OK; hub_stub `--self-test` OK.
+- **Frames** (D3D11, by eye): the Jam's HUD with the live panel ("1ST 9740 / 2ND 8062 / ZOE 3664" in heat 1; the
+  software back end's frame the same); the sign-in keyboard at 4:3, 16:9 and 21:9 (its Shift and Caps checked); the
+  code keyboard at the three aspects with no L1 / R1 prompts; the lobby and its rules sheet at the three aspects (a
+  Jam's sheet; the fake back end's lobby). Under the code keyboard the hub's page shows dark shapes at the keyboard's
+  sides (the keyboard's own backing over the Play tab); UX2 does not change them and did not compare them with the
+  base.
+
+## 29. H8: every pc/ui text drawn by the game's own text path (round H8, 2026-12-07)
+
+The user (2026-12-07) asked again for the hub's text to be drawn the way the rest of the game draws text: H7
+(22.3) had only tuned pc/ui's own distance-field text. This round removes pc/ui's font: every string the hub, its
+dialogs, toasts and prompt bar show is drawn by the front end's font and code.
+
+### 29.1 Before (fork 5518fbe4)
+- Reproduced at 2000 x 1068 (the user's window), 1080p, 1440p and 4K: the Quick Match card, the Play page's six
+  regions the user boxed (the "Online" title, the Play / Riders / Profile tabs, "Quick Match", "Create lobby", "Join
+  lobby", the prompt bar's labels) and the front end's main menu ("Single Event") at frame 1200 of the same run.
+- H7's change (the field's ramp over at least a source texel) shows only as slightly softer edges: the stairs stay.
+  They are the glyph sheet's own pixel steps (FEFONT.SFN's 4-bit coverage), which the field followed and magnified
+  2-4 times; the front end draws the same sheet with bilinear filtering, so its curves blend across texels. Bold
+  (the field grown) and the soft shadow made the outlined labels look heavier and crunchier.
+
+### 29.2 The game's text path
+- **The font:** `SSXApp->Fonts` entry 0, FEFONT.SFN as `cSSXApp::initload` loads it (143 glyphs, line 29, offset 0,
+  base scale 1, texture 1501 in this run); entry 1 is HUDFONT.SFN. The glyph sheet is PAL4 (grey 0x80, alpha
+  `(i << 7) / 15`), converted at `AddTexture` like any texture.
+- **A widget's line:** `cUIText::render2D` sets the font's Scale (BaseScale x the widget's), Color, and with a shadow
+  ShadowColor (the widget's colour, the text's alpha) and ShadowOffset `kDefaultShadowOffset` (2, 2), then
+  `cFont::text`: the shadow first at the offset, then the text, both through `DrawString3D`.
+- **The renderer:** `cPCGraphicsMan::drawString` makes one sprite per glyph (`FindGlyph`: the linear range, a binary
+  search, else MissingGlyph; the glyph's UVs; R, G, B x 204 and A x 128; the 2D viewport's screen matrix, which puts
+  the 640 x 480 layout on the 448 lines) in the frame's draw list.
+- **The back ends:** D3D11 draws them with `drawRun` in the front end's 2D space (`mOverlay`: 640 x 448 units over the
+  picture's 4:3 width and its height), the draw shader, the font's texture, its sampler (TEX1 MMAG: bilinear) and
+  the state's blend; the software back end with `drawTriangle` into its 640 x 448 frame.
+
+### 29.3 pc/ui's text on it (pc/ui/uitext.cpp)
+- `PcUiText` sets the font up as `cUIText::render2D` does (Scale = size x 480 / 1080 / 28: a pc/ui size is its
+  line's height in canvas units; Color; the shadow) and calls `cFont::text` at the canvas position in layout units
+  (x x 640 / 1440, y x 480 / 1080). The font's state is put back after each call.
+- The new draws leave the frame's list (`GfxUiTextMark` / `GfxUiTextTake`, host/gfx/pcgraphicsman.cpp) for pc/ui's
+  (`sGfxUiText`), as a `kGfxUiText` quad in pc/ui's list: pc/ui's order (shapes, pictures, text) is kept, and the
+  game's draw sort never sees them.
+- `PcUiTextWidth` is `cFont::textExtent` (the shadow's offset left out), as cUIText measures a line; `PcUiTextWrap` /
+  `PcUiTextHeight` wrap by those widths.
+- **D3D11 (host/gfx/uipass.cpp, d3d11backend.cpp):** the pass draws pc/ui's shapes in runs, one draw call a run (the
+  run's first quad in the constants: SV_VertexID starts at 0 in each draw), and each text run with `drawUiText`:
+  the glyphs' vertices into a buffer of their own, `drawRun` in the front end's 2D space at the picture's height
+  with its left edge at the canvas's, on the back buffer (where pc/ui draws), its full-width scissor widened.
+  `uvAtPixel` is on, as for round RF1's characters: the attribute shift (S8, the GS pixel's top-left sample point,
+  (N - 1) / 2 device pixels of UV) is a fraction of a texel for the front end's own text (a texel a GS pixel), but
+  pc/ui's small text has up to three texels a GS pixel, and the shift moved each glyph's cell by a texel or more
+  (the neighbour's edge in, a stem cut off: seen at 4K before the change).
+- **Software (host/gfx/swbackend.cpp):** each text run with `drawTriangle`, x scaled from the 4:3 layout to the
+  canvas's width in its frame.
+- **Colours:** `GfxUiFrame` applies the display multiplier (`mPresent`) to the text's vertex colours, as the final pass
+  does to the front end's. pc/ui's colours are shown as given: Color = c / 204, so the packed colour is c (the front
+  end's 1.0 shows as 204: its widgets' palette); A = a / 255 (the GS's 0 .. 128).
+- **Removed:** the distance field (uiassets.cpp's 8SSEDT, `GlyphField`, `LoadFont`, `PcUiFontGlyph`; ui.h's
+  `PcUiGlyphInfo`, `kPcUiFontLine` / `kPcUiFontSpread`), uipass's glyph kind and `kGfxUiGlyphSpread`, the shader's
+  glyph branch. The atlas's top 512 rows are unused.
+
+### 29.4 Call sites (all through the four functions; none changed)
+| File | PcUiText | PcUiTextWidth | PcUiTextWrap | PcUiTextHeight |
+|---|---|---|---|---|
+| pc/hub/hublobby.cpp (lobby, rules, track sheet, Match found, results) | 51 | 11 | 7 | 0 |
+| pc/hub/hubplay.cpp (Play page, tabs, tiles, sheets) | 27 | 6 | 4 | 2 |
+| pc/hub/hubsignin.cpp (sign-in, name) | 14 | 5 | 4 | 0 |
+| pc/hub/hubload.cpp (the loading screen, game_load_2d) | 12 | 1 | 3 | 1 |
+| pc/ui/ui.cpp (toasts, dialogs, key caps, the prompt bar) | 7 | 6 | 2 | 2 |
+| pc/hub/hubriders.cpp (Riders, Profile) | 5 | 4 | 0 | 0 |
+| pc/hub/hubscene.cpp (the riders' name plates) | 4 | 4 | 0 | 0 |
+
+pc/fe has no pc/ui text (pc/fe/trackpacks.cpp is a page on the game's widgets).
+
+### 29.5 Styles
+- `kPcUiShadow` (8 sites: the page titles, the tabs, the load screen's lines, the riders' name card, the help
+  line): the front end's drop shadow, cFont's at `kDefaultShadowOffset` (2, 2 layout units). Its colour, widget data
+  for cUIText, is pc/ui's former shadow colour (#000e1e at 55% of the text's alpha).
+- `kPcUiBold` (81 sites): dropped, the regular weight (the font has one weight, the game no bold).
+- Outline and soft text styles: pc/ui had none of its own beyond the shadow's blur, which is gone.
+- Characters the font lacks are left out and logged once (`[ui] text: the game's font has no character`); none on
+  the pages run (the hub's strings are ASCII).
+
+### 29.6 Other text outside the hub
+- The performance overlay (host/gfx/perfoverlay.cpp): Windows GDI's font into a mask, else the dev console's 8 x 8
+  font scaled; the dev console (host/gfx/console.cpp): its 8 x 8 font. Neither used pc/ui's text: not moved.
+- pc/'s option pages (pc/optionsmenu.cpp, pc/options.cpp), pc/fe/trackpacks.cpp, pc/net (race, format, pause,
+  match), pc/tracks (freeride, freestyle), pc/title.cpp and pc/hub/hubpage.cpp: the game's cUIText widgets already.
+
+### 29.7 Left as the front end's differs
+- The final pass's gamma is not applied to pc/ui's text (nor to its shapes): at the default gamma nothing differs.
+- pc/ui draws at the window's pixels; the front end's text at `render_resolution` (100% by default: the same).
+- Weights: the hub's former bold labels are lighter now (the prompt bar, the tabs, card titles).
+
+### 29.8 Checks (fork a39fded7 + this round)
+- **Crops (scratch only):** the six regions the user boxed and the front end's main menu, base above new, at 2000 x
+  1068, 1920 x 1080, 2560 x 1440 and 3840 x 2160; the front end's "Online" row beside the hub's "Online" title at
+  each size. The hub's text has the front end's edges (the glyph sheet magnified with bilinear filtering): no pixel
+  stairs on the curves, no crunchy outline. The layout is unchanged (the same widths within a few units: the glyphs
+  keep the sheet's square pixels, as the front end's 640 x 480 layout does). The first try (the attribute shift on)
+  cut stems and pulled neighbours' edges into the small text at 4K: fixed by `uvAtPixel` (29.3).
+- **Pages at 16:9 (1920 x 1080) and 4:3 (1440 x 1080):** sign-in, Play, Quick Match searching, Match found, the
+  private lobby (`hub_check --lobby`), the game's own records screen after the race (its text and the hub's now
+  alike). No clipping, overlap or wrap worse than the base: the 4:3 Play page's riders' name plate under "Profile" /
+  R1 is the base's. The software back end (Linux -O2, 640 x 448): the Play page's text drawn.
+- **hub_check** (Windows -O2, a scratch copy using its own temp folder): 2 humans, the default profile and a 4:3
+  settings file, with frames: PASS (the race tables equal on every machine; pc/ui drawn). `--lobby --no-race` at both,
+  for the lobby's frames: the lobby opens and draws; its "two riders, started" step fails for want of a partner
+  (`--no-race` runs none), the base's run the same. The race card's lines wrap as the base's. The full 2-human
+  `--lobby` run was not repeated this round.
+- **Gates:** elf_check (plain checksum OK, hybrid byte-identical; no src change); classic -O0 / -O2 identical (3000
+  race ticks); trap_check 0 (both); odr 4 at -O0, 5 at -O2 (0 outside the baselines); override_check 0 findings (26
+  overrides, 143 hooks); pun_check 91 283 55 0 1 (the base's); cc_check 0 fatal; fmt_check 0 SHORT; layout_check
+  -O0 9,564 KB, -O2 11,512 KB below the arena; net_selftest PASSED; hub_stub.py --self-test OK.
+
+## 30. OL3: the loading screen waits for everyone; the intros start together (round OL3, 2026-12-07)
+
+The user, after the first two-PC test: the loading screen shows every player's progress, so a slow loader is visible; the race-prep cutscene starts only once all have loaded, which cuts the wait at the race gates. The wire and the server's rules are in SESSION.md section 32 (protocol 11).
+
+- **The screen stays** (pc/hub/hubload.cpp, hook game_load_hold on cGameLoadScreen::loseFocus): a client whose race has
+  loaded keeps its loading screen until the race server's go, which comes when every rider has loaded, or 20 s (the
+  stub's `--load-wait`) after the first rider loaded; a rider not loaded then goes AUTO and joins late. Every client
+  leaves at the go's one server time and starts its intro; the riders reach the start line together and the race starts
+  0.5 s later (the start's own lead), not after the slowest rider's whole load and intro.
+- **What it shows:** READY on a card now means loaded. The panel: `Waiting for kim` (one rider), `Waiting for 2 riders -
+  kim at 34%` (several: the slowest named, with its percent once heard), with `- AUTO in m:ss` while the deadline runs;
+  the slow rider sees `Loading... - AUTO in m:ss`, and after the go `Loading... - AUTO rides until you join`. `All
+  riders ready - starting` shows for the go's lead (200 ms plus the slowest round trip) before the screen fades.
+- **Unchanged:** a rider who loads after the go leaves at once and joins late as before (section 15.2's late start);
+  Rejoin, a resync's reload, heats after the first and spectators never wait here; offline, classic and the .bat races'
+  debug front end as before, except that a .bat race's client also waits on its loading screen for the other.
+- **Free Ride** has no intro: its riders wait here the same way and start riding at the go's start.
+- section 15.7's open item (an early rider went on to its intro and its waiting line was barely visible)
+  is closed by this.
+- Gates: SESSION.md section 32.1. Not run this round (WSL's Windows interop was down): hub_check (Quick Match, a lobby,
+  Race Again, Jam / Showoff / Free Ride formats), the Windows loopback and the two-PC run; queued.
+
+## 31. HL2: the lobby after a match, only an event's own courses, lobby presets (round HL2, 2026-12-07)
+
+After the first two-PC test (2026-12-07): the results screen needs a way to be dismissed, back to the lobby's own UI,
+so a custom lobby's rules can be changed (a toggle between the normal UI and the last match); a race event started
+on Much2Much, a Big Air course, and played as a race / trick hybrid; and custom game settings were hard to adjust,
+which made testing hard.
+
+### 31.1 What the "race on Much-2-Much" was (the user's main-PC logs, copied to scratch)
+- The stub's log: `lobby K7M2QA: Big Air at 10; rules: format jam; heats 1; heat_score best; contact 0`, then race 3 on
+  Much-2-Much. Its descriptor: `location 10`, `path 2`, `mode 2`, `event 3`, `format jam`, `heats 1`, `contact 0`,
+  `host 0`; both clients logged the same rules; the server's pre-event title "Much-2-Much - Big Air"; the result line
+  `race 1 format jam: event bigair, location 10, outcome win` (115,800 to 0). So no Race ran: it was a **Big Air Jam**
+  end to end. The handler was the game's own for path 2, `cGMMPSlopeHandler`, with round OM1b's Jam hooks: each rider's
+  own 60 s clock (`getTimeLimit` for location 10), the finish line, the places by score. A Big Air course in SSX 3 is a
+  short downhill with a clock and a finish: hence "a race/trick hybrid".
+- Why it looked like a Race: (1) the lobby was created right after a Quick Match race, and its card was the Quick
+  Match's "Last race ... Snow Jam - Race" with only "Next, the host's pick: Much-2-Much": no event, no rules, no Rules
+  button (the user's first complaint); (2) in Change track the event chips took the focus on hover and swapped the tiles
+  at once: the client loaded Big Air's, Slopestyle's, the races', Big Air's and Super Pipe's pictures in turn before the
+  pick (`COURSPIC.BIG: ...` lines), so a pointer crossing the chips toward a tile could land on Much-2-Much (Big Air's
+  third tile) where a race tile had been.
+- Nothing in the client could build a Race at a Big Air course (the event is the course's, `PcHubTrackEvent`), but
+  nothing refused one either: the stub took any track from the client, and a path-2 descriptor with no format line
+  passed `PcRaceParse` whatever its location (round OM1a's check covers the formats only). A Track Packs track in a
+  lobby raced SSX 3's location 0 under its own name (no imported-track key in the descriptor).
+
+### 31.2 The lobby's two views (pc/hub/hublobby.cpp; pc/ui's new action)
+- A private lobby with a last match has two views: **the lobby** (the race card: the next match's track, event,
+  format and rules, Change track and Rules for the host) and **the last match** (the results card). A new match's
+  results open the last match's view once (per race id, across the screen's re-creations); a lobby made after a Quick
+  Match opens on the lobby (its last match is the Quick Match's, one press away). Quick Match's own results and vote are
+  unchanged (one view).
+- The switch: pc/ui's new action `kPcUiView`, the pad's **Select** (`cUIInput::isSelect`, the FE's input state 113:
+  Xbox View, PlayStation Share / Create, Switch -; the keys' Tab), one action a press. Its prompt: the family's Select
+  cell (prompt_atlas.py cell 4), the PS2 page's Select picture (gfx/prompts' `btsl` rect), the bound key's cap. Select
+  was the one input free on the lobby: Cross select, Triangle leave, Square ready, Circle change track, L1 / R1 the
+  code's Copy and Hide (round H7). The prompt bar reads "Last match" or "Lobby" (clickable); the results card's foot has
+  **Back to the lobby** (every member) and "Next: TRACK  -  EVENT  -  FORMAT". Ready, Change track and Rules go to the
+  lobby view first ("once a member acts"). Logged: `ui: lobby: view: the last match | the lobby (WHY)`.
+- The host changes every rule between matches (the sheets were there; only the view hid them). Every member logs each
+  change as it arrives: `lobby CODE: the next match: TRACK, EVENT; rules: ...` (pc/hub/hub.cpp).
+- The track sheet: an event chip shows its tracks only when chosen (a click or Cross) or reached by the pad or the keys
+  (`PcUiFocusMoved`), never on the pointer passing over it; each SSX 3 tile names its event ("Big Air", "Big Air  -
+  Now"); the toast says "Much-2-Much  -  Big Air". Track Packs tiles are greyed: "Track Packs tracks can't be raced
+  online yet."
+- The results card's title is "Last match" (was "Last race").
+
+### 31.3 Only an event's own courses, end to end (MODES_ONLINE.md section 1.1's table)
+- **The client** sends the event it picked: lobby settings' `event` (`PcHubEventKey`: race, slopestyle, bigair,
+  superpipe, freeride).
+- **The service** (hub_stub.py `track_problem`): PATCH settings with a course of another event, a Track Packs track or a
+  location online does not offer is refused, 409 `not_allowed`, the lobby unchanged, with the reason the lobby shows as
+  a toast ("Race doesn't run on Much-2-Much: it is a Big Air course."; "Track Packs tracks can't be raced online yet.";
+  "Location 17 is not an online course."). A new lobby whose stored pick is no longer offered starts on Snow Jam
+  (logged). Start re-checks the track, and `descriptor_problem` checks the descriptor as the race server will before
+  any server starts ("That event can't run on that course."). Lobby JSON carries `settings.event` (the course's).
+- **The race server and every client** (pc/net/format.cpp `PcNetCourseCheck`, called by `PcRaceParse`): on path 2 or a
+  free ride, `mode` / `event` must be one online event's (the game's `getDefaultGameMode`) and `location` that event's
+  course (`getLocationDefaultGameEvent`), or 22, or 0 under SSX3_DEV_TRACK. A server refuses the race (SSX3_RACE's
+  fatal line: "location 10 is Big Air's course: Race (event 0) does not run there"; the stub logs `race N: the race
+  server refused the descriptor: ...` and the race fails: every member back in the lobby with the not-run popup); a
+  client never loads one (`[net] client: the server's descriptor: ...`, the connect failure's popup). Paths 0 and 1
+  without `freeride 1` (the career's and Single Event's, set by the game's own front end) are not checked.
+- **Tests only:** hub_stub.py `--test-force-event EVENT` writes that event's codes into every descriptor whatever the
+  course, past the stub's own checks, so the race server's refusal can be seen.
+
+### 31.4 Presets for tests (PLAYTEST.md (private notes) section 33)
+- hub_stub.py `--preset SPEC`: every new lobby starts with SPEC: a name (race, race-3heats, slopestyle,
+  slopestyle-showoff, bigair, bigair-showoff, superpipe, superpipe-showoff, freeride), keys as SSX3_HUB_TEST's `rules:`
+  plus `event` (`event=bigair/format=showoff/heats=2/score=total`), or `@FILE` (one key a line, # comments). A preset
+  that breaks the table or names an unknown key stops the stub at once (`error: --preset ...`). Logged: `lobby CODE:
+  preset ...`.
+- play.sh's ssx3_hub.bat / ssx3_hub_host.bat take a preset name after the partner count (`ssx3_hub_host.bat 3
+  bigair-showoff`), else use `play\online\lobby.txt` when it exists; play.sh writes `online\lobby.example.txt`. The
+  launcher stops with the stub's reason on a bad preset. Never a player-facing setting: the lobby's own sheets set the
+  rules.
+- SSX3_HUB_TEST gains `open:lobby` / `open:last` (the two views, for frames); hub_check.sh gains `--next
+  SPEC[;SPEC...]` (match 2: the host's lobby view after match 1, each SPEC as the rules sheet's call, match 2 checked)
+  and checks every race's rules (check_rules per race).
+
+### 31.5 Checks (fork 98b21cd9 + HL2)
+- hub_check.sh `--lobby --rules loc=10/format=jam --next
+  "loc=0;loc=5/format=jam;loc=8/format=showoff;loc=14/session=300" --end 30 --frames 60` on Windows (-O2), the default
+  profile at 16:9 (1920 x 1080) and again at 4:3 (`--you-env SSX3_WINDOW=1024x768`): PASS both. Match 1 Big Air Jam on
+  Much-2-Much (results: P1 gold, P2 silver), the Last match view, the lobby view (open:lobby), the four rules sets,
+  match 2 a Free Ride on both members (location 14, path 0, mode 4, event 12, session 300), ended by the host at tick
+  714 / 716, both back in the lobby; the race tables the same in 5 logs; no crash line in any log. The frames: the Last
+  match card ("Next: Much-2-Much  -  Big Air  -  Jam", Back to the lobby) and the lobby card, the prompt bar's "Tab
+  Lobby" / "Tab Last match" (the keyboard's caps: the last device), at both shapes.
+- Before interop came back, the same flow on the Linux host (fork e2491452 + HL2): the stub, two hidden clients and the
+  race servers with hub_check.sh's `--lobby --next` steps by hand: match 1, Much-2-Much Big Air Jam (both clients'
+  descriptor: location 10, path 2, mode 2, event 3, format jam); the results opened the Last match view on both; the
+  host's `open:lobby`, then the rules sheet's Race (Snow Jam) -> Slopestyle Jam (R&B) -> Big Air Showoff (Crow's Nest)
+  -> Free Ride (Happiness, session 300); the partner logged each change as it came (`lobby K7M2QA: the next match:
+  ...`); match 2 on both: location 14, path 0, mode 4, event 12, `freeride 1`, session 300. No crash in either client;
+  race 1's server exited 0.
+- Frames (the software back end, 640 x 448, 4:3): the Last match view (the results card, "Next: ...", Back to the
+  lobby, the prompt bar's Select "Lobby"), the lobby view (the race card, Change track, Rules, Select "Last match"),
+  and each rules change on the card. At 640 x 448 some small hyphens drop out of the text (the race card's own lines
+  too; the D3D11 frames have them).
+- The forced descriptor: the stub with `--test-force-event race`, a lobby on Much-2-Much: the race server refused it
+  (`race 1: the race server refused the descriptor: location 10 is Big Air's course: Race (event 0) does not run
+  there`), the race failed, both clients `race 1 was not run (no server)`, no hand-off. Offline (SSX3_RACE): Race at
+  10, Big Air at 0, mode 0 with event 3, and location 99 refused with their reasons; Big Air at 10 loads.
+- hub_stub.py --self-test OK (the refusals, the presets); net_selftest PASSED; classic -O0 / -O2 identical (3,000 race
+  ticks; -O2 again on 98b21cd9); elf_check OK (asm-only and hybrid byte-identical); trap 0 / 0; odr 4 / 5 (in the
+  baselines); override_check 0 findings (144 hooks); pun_check = the baseline; cc_check 0 fatal; fmt_check 0 SHORT;
+  layout_check 0 FAIL (Linux -O0 / -O2, win32 -O2).
+- Seen once, not HL2's: race 2's Linux server, stopped mid-Free-Ride by the stub's exit, logged a signal 11 after its
+  exit lines (`memory at exit`), in `PcNetServerPoll` (pc/net/session.cpp:608, address 0x000221ec): a poll after the
+  server's teardown. Fixed in round OL3b (SESSION.md 32.2; before OL3 too).
+
+## 32. OL4: pc/ui text in every state; each rider's load on the loading screen (round OL4, 2026-12-07)
+
+After the second two-PC test (build 5d4d33f8): most of the loading screen's front end no longer rendered; "waiting
+for players" did not show although the slower PC was not ready, and no AUTO showed in that rider's name. A play-test
+screenshot: OL3's loading screen with cards, bars, portraits and the course card, and no text.
+The wire, the server's rules and the pause are in SESSION.md section 33 (protocol 12).
+
+- **The cause** (a base-build loopback, the loading screen rendered at 1920 x 1080: the same picture). Round H8 draws
+  every pc/ui string through `cFont::text` (section 29). The hub's pages draw inside a UI engine's `onRender2D`, after
+  `cUIEngine::render2D` has set the front end's 2D: the default draw state, the 640 x 480 orthographic viewport, an
+  identity view, blend 5, alpha ref 20, no Z test or write, clamped texture. The loading screen's hook `game_load_2d`
+  replaces `cUIEngine_render2D`, so its strings went through whatever view and viewport the race module's load had
+  left: every glyph off the screen. The FE font and its texture were fine.
+- **The fix** (pc/ui/uitext.cpp): each string sets that 2D itself (`Scope2D`: pushes the draw state, the view and the
+  viewport, sets render2D's state, pops them after the draw), so pc/ui text draws in any state with H8's look (the
+  FEFONT glyphs, the drop shadow). `SSX3_UI_TEXT_SCOPE=0` turns it off (only to test the check below).
+- **The check:** after each string, its draws (`GfxUiTextTake`) are checked: none made, not the font's texture, a draw
+  the back ends skip (a pass, record or target), one that writes no colour, or the first glyph away from the place
+  asked for. Each fault is logged once per kind as `[ui] text: NOT DRAWN (why): "text" at x, y ...` and counted
+  (`PcUiTextFaults()`). tools/online/hub_check.sh fails on any such line (its "you" client renders with D3D11; the
+  null back end makes no draws, so hidden null runs are not checked). With the scope off, a rendered client logs it.
+- **The panel's line** (pc/hub/hubload.cpp), now with each rider's load:
+  - `Waiting for Kaori (79%)  -  AUTO in 0:41`: one rider still loading; the countdown is the 60 s load limit's.
+  - `No progress from Kaori (50%)  -  AUTO in 0:15`: that rider's percent has not moved for 15 s; the countdown is
+    then the stall's (30 s without progress).
+  - `Waiting for 2 riders  -  Kaori at 40%`: several.
+  - After the go with riders on AUTO, in amber: `Starting  -  Kaori on AUTO (load stalled)`, or `(60 s load limit)`,
+    `(load cap)`, `(not loaded)`; `Starting  -  2 riders on AUTO (...)`. It shows until the screen is left (~0.3 s);
+    the in-race name tags then say ` AUTO` (pc/net/spectate.cpp: also when this client sees the server's bot drive
+    the slot, `PcNetSlotOnAuto`), and the results as before.
+  - On a narrow panel (4:3) the line gets smaller (27 down to 19) and starts higher instead of running into the bar.
+- **The reported "waiting for players"** was this line on the loading screen (since OL3 the wait is there); the gates'
+  WAITING FOR PLAYERS is the HUD's big text and was not affected.
+- **The load's timeline** in each client's log (wall clock): `[hub] loading: the load bar's step to 43.5% at 0.01 s`
+  (each of cLoadTimer's steps), `loading: the race's load took 0.31 s (from the loading screen's first frame)`. The
+  race server's log has each slot's `slot 1 is loaded: 25.0 s after its connect, 24.0 s after the first loaded`.
+- **Load times (for round FP3):** the play-test logs give differences only: the second PC finished its load 23, 41, 16,
+  16 and 14 s after the main PC (races 1-5), and the main PC held 20.3, 20.3, 15.9, 16.6 and 14.7 s. A two-PC run of
+  this build (fork ef7be3dc + OL4: the server and slot 1 on the second PC, hidden, null graphics and audio): slot 0
+  (this PC) loaded 0.6 s after its connect, slot 1 (the second PC) 0.8 s; a rendered loopback client here (D3D11,
+  1920 x 1080) 0.6 s. So the race's load itself is under a second on both PCs; the user's 14-41 s came from
+  drawing on the second PC below 60 fps, where the loading threads ran only between pictures (round FP3, fork
+  ef7be3dc, PLAYTEST.md (private notes) 35). The new log lines give the absolute times in the next two-PC test.
+
+### 32.1 Checks (fork ef7be3dc + OL4, win32 -O2 unless named)
+- Loopback Race, 2 humans, the wait 60 s: a client 25 s slower and one 40 s slower: the go `every player is loaded`,
+  no AUTO; one frozen at 50 %: AUTO at the stall (30 s), late join; 0 bad hashes (SESSION.md 33.1). Pause: 33.2.
+- Frames (crops in scratch, not kept): `Waiting for Kaori (79%)  -  AUTO in 0:41` at 16:9 and `(78%) ... 0:30` at
+  4:3 (above the bar), `No progress from Kaori (50%)  -  AUTO in 0:01` at 16:9, the in-race tag `KAORI AUTO` at 16:9,
+  the online pause menu over the race at 16:9 (slot 0) and 4:3 (slot 1). Not taken: the AUTO tag at 4:3.
+- The check: with `SSX3_UI_TEXT_SCOPE=0` a rendered client logs `[ui] text: NOT DRAWN (drawn away from its place):
+  "Online  -  Race" at -56, 77 (first corner -43.063, -78.587), texture 1501`; with the scope, no such line in any run.
+- hub_check.sh (the default profile): Quick Match with Race Again, `--lobby`, and `--lobby --rules loc=10/format=jam
+  --next "loc=0;loc=5/format=jam" --end 30`: PASS, each with `ok: pc/ui text drawn (no NOT DRAWN line in any log)`.
+  stop_check.sh (Linux -O2): PASS (race, Free Ride). net_selftest PASSED; `hub_stub.py --self-test` OK.
+- classic -O0 / -O2: identical (3000 race ticks); elf_check: the plain build's checksum OK, the hybrid byte-identical;
+  trap 0, odr in the baseline, override_check 0 findings (149 hooks), pun = the baseline, cc 0 fatal, fmt_check 0
+  SHORT, layout_check 0 FAIL (Linux -O0 / -O2, win32 -O2). Built and run on fork ef7be3dc; the patch applies at
+  5e91ac86 (T7T: tracks only).
+
+## 33. HT1: a match's heats start clean; the between-heats card (round HT1, 2026-12-07)
+
+The user's 2-heat Jam (a private lobby, Super Pipe at Perpendiculous, total): between the heats both games froze, the
+host's screen showed text over text, a loading sign stayed bottom right, and in heat 2 each PC showed the post-finish
+SPECTATE prompt and switched to the other rider on L1 / R1 while its own rider still rode. MODES_ONLINE.md section 10.5
+has the causes (the spectating kept per race, not per heat; the finish line's load-indicator reason never hidden; a
+card counted in frames with its lines on one row; a client's dropped pictures through the gap) and the fixes.
+
+What the player sees now between heats (every format with 2-3 heats: Race, Slopestyle / Big Air / Super Pipe as Jam or
+Showoff):
+- FINISH! as before. Once the heat's end is confirmed, the picture fades to a dark card in 0.6 s: "HEAT 1 OF 2",
+  STANDINGS, a row per rider (place, name, the heat's result, the match's total or best; you in yellow), "NEXT: THE
+  FINAL HEAT" (or "NEXT: HEAT 2 OF 3") and its state (LOADING..., GET READY, WAITING FOR PLAYERS). No Loading sign.
+- About 5 s after it began (longer only while a slower PC still loads), the card fades out on the next heat's
+  countdown, with no spectate prompt and a fresh clock; the last heat ends in the match's results as before.
+- The hub side is unchanged: the race server's match line and the stub's `match` object (section 24).
+
+**Landing note (main, 2026-12-07):** the full check's determinism audit found x87 arithmetic in the card's fade
+(CardAlpha, inlined into PcNetMatchRenderTop at -O2). A 64-bit nanosecond count converted straight to float or double
+goes through the x87 unit on i386. Now match.cpp's MsSince converts to whole milliseconds in integer arithmetic first.
+
+## 34. AH: the alpha hub (round AH, 2026-12-07; ALPHA.md (private notes) sections 3-6, milestone A2)
+
+The stub grows into the alpha hub, as ALPHA.md (private notes) section 4 planned: `hub_stub.py --alpha` is still one Python process
+(the standard library, `cryptography` when installed) with one JSON state file. Without `--alpha` every local flow
+(ssx3_hub.bat, ssx3_hub_host.bat, the two-PC Tailscale test, hub_check) runs as before.
+
+### 34.1 Sign-in: Discord and invites (D1, D2)
+- **The game's side is unchanged:** the device flow (section 16): POST /v1/auth/device, the code on the screen, the
+  poll of /v1/auth/device/token. In alpha mode only `discord` is offered; `email` is 400.
+- **The page:** /device (the game opens `verify_url_complete`: DISCORD_REDIRECT_URI's origin + /device?code=...) shows
+  the code and "Continue with Discord", with the warning to continue only if the code is the one your own game shows
+  (a device code sent by someone else would sign in their game as you).
+- **The button** makes a one-time `state` (10 min, bound to that game code) and answers 303 to Discord's authorize
+  URL (`https://discord.com/oauth2/authorize`: response_type code, client_id, scope identify, state, redirect_uri).
+- **/auth/discord/callback** takes the state (once), exchanges the code at `https://discord.com/api/v10/oauth2/token`
+  (a form: grant_type authorization_code, code, the same redirect_uri; the client id and secret as HTTP Basic) and
+  reads `GET /api/v10/users/@me` (the id and username). Discord's token is used for that call and forgotten. The
+  exchange runs outside the hub's lock (Discord may take seconds).
+- **Then:**
+  - a Discord id bound to an account approves the game's code ("Signed in as NAME. Go back to the game.");
+  - a banned id (or one of a banned account) declines it: the game hears "This account can't sign in to the alpha.";
+  - an unknown id gets the invite page. A valid unused invite creates the account, binds the Discord id
+    (`digest("discord:" + id)`, the identities' hash as before; the id and username also kept for the admin, ALPHA.md (private notes)
+    6.9) and spends the invite. Wrong or used codes: "That invite code isn't valid" / "was already used", plus "This
+    alpha is invite-only"; after 5 wrong tries for one game code it is declined with that text (the game shows the
+    service's message).
+  - Discord's Cancel (error=access_denied) declines the code: "Sign-in was cancelled on Discord."
+- **Then the game** picks its rider name (PUT /v1/me/name), as every new account did.
+- **Invites** are made by the admin (`invite NOTE`): `XXXXX-XXXXX` from the lobby codes' alphabet (about 50 bits).
+  The code is shown once to the admin; the state keeps its SHA-256 only, with the note, who used it and when. Typed
+  in any case, with or without the dash.
+- **The pages** carry no script and no outside resource: `Cache-Control: no-store`, `Referrer-Policy: no-referrer`,
+  `X-Frame-Options: DENY`, and a CSP whose form-action allows only the hub and Discord's origin.
+- **Off in alpha mode:** POST /v1/auth/dev (404), `--auto-approve`, `--test-force-event`, `--bad-race-addr` (refused
+  at the start) and the ctl's `approve`.
+
+### 34.2 The service's settings
+- **Discord's,** from the environment only: DISCORD_CLIENT_ID (digits), DISCORD_CLIENT_SECRET, DISCORD_REDIRECT_URI
+  (`https://DOMAIN/auth/discord/callback`, exactly as in Discord's portal: no trailing slash). On the alpha VPS
+  /etc/ssx3/discord.env (root 0600) reaches the container through DP's `docker run --env-file` (OPS.md (private notes) 2; Docker
+  keeps quotes, so the hub strips one pair of matching quotes). The hub reads them once and removes every DISCORD_*
+  from its environment, and drops any DISCORD_* from a race server's. DISCORD_PUBLIC_KEY (in the same file) is not
+  used: it verifies interactions, which the hub has none of.
+- **The rest,** from the command line (tools/online/vps/start-hub, 34.6; the box's values in /etc/ssx3/hub.env, the
+  release's in its release.env):
+  `--http 127.0.0.1:47800` (loopback only: Caddy is the front), `--race-addr` (the public IPv4 the tokens name),
+  `--race-bind 0.0.0.0` (the servers bind any; SSX3_NET_PUBLIC names the public address), `--race-ports
+  37400-37403` (each race the first port no live race holds), `--max-races 4`, `--state`, `--runs`, `--crash-dir`,
+  `--admin-sock`, `--builds ID --data 2cec1430` (required; `*` = any, tests only), `--message`, `--download`.
+- **Runs are kept** in alpha mode (a race's folder is `raceN_PORT_YYYYmmdd-HHMMSS`, so tools that look for
+  runs/race*/ still find it; DP's clean-up deletes them after 14 days), where the local stub empties its run folder at
+  each start.
+
+### 34.3 Limits (ALPHA.md (private notes) section 4's "Input" and "Rate limits")
+| What | Limit | Answer |
+|---|---|---|
+| a body | 64 KB (/v1/crash 256 KB), a Content-Length required (no chunked) | 413 / 411 / 400 |
+| a body's JSON | an object; each known field's type (FIELD_TYPES), strings 512 characters | 400 bad_request |
+| a lobby's settings | the known keys only; a track's keys typed, its strings 48 characters | 400 |
+| calls, per address (Caddy's X-Forwarded-For, last entry) and per account | 10 a second, bursts of 20 (`--rate`) | 429 rate_limited, Retry-After |
+| device sign-ins per address | 5 a minute (`--device-rate`) | 429 |
+| sign-in pages per address / invite tries per address | 1 a second (bursts of 20) / 5 a minute (`--device-rate`) | a 429 page |
+| a request's reads | 15 s (a slow sender is dropped) | closed |
+| connections at once | 256 (`--max-conns`) | closed |
+| waiting device codes, OAuth states, invite tickets | 2000 each | 503 busy |
+| event streams | one per account: a new one closes the old | - |
+| crash reports | 3 a day per account | 429 |
+- Rates apply in alpha mode only; the size, type and stream rules in every mode.
+- **Any exception** in a request is caught: a 500 and one log line (`hub: TYPE in METHOD PATH`), never a thread's
+  traceback; the fuzz (34.7) found none left.
+
+### 34.4 Maintenance, the race cap, crash reports
+- **Maintenance** (the kill switch's first level, ALPHA.md (private notes) 3.12): `maintenance MESSAGE`. /v1/status says
+  `maintenance: true` and the message; POST /v1/queue, lobby create, join and start, and the Race Again vote answer
+  503 `maintenance` with it; running races finish; sign-in still works. It survives a restart (the state file), so
+  a release's cut-over (ALPHA.md (private notes) 5) can restart under it. `maintenance off` ends it.
+- **The race cap** (`--max-races`; with a port range, at most its size; `max-races N` until a restart): a race past
+  it is not started. Quick Match keeps searching with `waiting_server: true` (the client's "Waiting for a server",
+  section 7.2); a lobby's start answers 503 `no_server` ("Every race server is busy. Try again in a minute."); a Race
+  Again vote that carries sends its riders back to the hub (vote.closed).
+- **POST /v1/crash** {text, kind} (signed in; ALPHA.md (private notes) 6.7, D4: text only, opt-in): control characters dropped, saved
+  as crash/`YYYYmmdd-HHMMSS_accID_N.txt` (0600) with a header (account, name, kind, build, data hash, time); answers
+  {crash: {id}}. The client's upload is round A4's (the crash dialog); this is the intake.
+
+### 34.5 The admin (tools/online/hub_admin.py; `sudo ssx3-ops admin` on the box)
+- **The channel:** `--admin-sock PATH`, a Unix socket (0600, the hub's user; root can always connect): one command a
+  connection, the answer back. On Windows (no Unix sockets) the `--ctl` file takes the same commands, and each answer
+  is also appended to `CTL.out` (0600); an invite's code is never in the log ("invite: made (its code is in the .out
+  file)").
+- **The commands:** status; invite [NOTE]; invites; uninvite NOTE; accounts; kick WHO (signed out: revoke_account);
+  ban WHO [REASON] / unban WHO (also `discord:ID` before an account exists); delete WHO (deletion on request: the
+  account, its sign-ins and identity; its invite stays spent); maintenance MESSAGE | off; max-races N; races; end
+  CODE|all (`all`: every lobby's match and every Quick Match race). WHO: an account id, a rider name or discord:ID.
+  `exit` and `approve` are refused over the socket.
+- **The state file** is version 2: accounts gain discord_id, discord_name, created, banned, invite; plus invites
+  (hashes), bans and the maintenance message. Version 1 files load.
+
+### 34.6 On the alpha VPS: DP's runtime, AH's start-hub (tools/online/vps/)
+Round DP's image, unit, Caddy modes, timers and ssx3-ops (OPS.md (private notes)) run this hub; AH's own first draft of an image and
+units (tools/online/alpha/) was dropped for them. AH adds:
+- **start-hub,** the release's entry point (DP's start-hub.standin was the stand-in): `hub_stub.py --alpha` with
+  hub.env's SSX3_HUB_HTTP, SSX3_RACE_ADDR, SSX3_RACE_PORTS, SSX3_MAX_RACES (SSX3_ISO goes on to the race servers),
+  `--race-bind 0.0.0.0`, the container's /state (hub_state.json, hub.ctl, admin.sock), /runs, /crash, and the
+  release's own **release.env** (sourced): SSX3_BUILDS and SSX3_DATA (required: the clean exe's build id, the id
+  `aN-<fork8>-<ws8>` tools/port/release.sh builds both exes with, and the game data's hash, 2cec1430), SSX3_MESSAGE,
+  SSX3_DOWNLOAD. A release folder: start-hub, ssx3_server, hub/hub_stub.py,
+  hub/hub_admin.py, release.env; then `ssx3-ops release-add DIR ID`, `release-use ID`, `ssx3-ops site hub`.
+- **`ssx3-ops admin COMMAND`:** the box's python3 runs the release's hub_admin.py on /srv/ssx3/state/admin.sock and
+  prints the answer (an invite's code only there). `ssx3-ops ctl LINE` (the control file) still works for the rest:
+  with `--admin-sock` set its replies go to the log (the first line), no reply file is written, and `invite` there is
+  refused. `ssx3-ops maintenance MSG | off` is the kill switch's first level through the control file. The backup
+  skips the socket.
+- **tools/online/hub_vps_test.py** (Linux, loopback): start-hub's flags with the fake provider and a dummy race
+  server: quoted env-file values, an invite through the socket, the control file's maintenance and invite, a race's
+  environment (no DISCORD_*; SSX3_SERVER 0.0.0.0:PORT, SSX3_NET_PUBLIC, SSX3_ISO), SIGTERM. OK.
+- **Round DP2:** Discord's values reach the hub on its standard input, not the environment: the unit's
+  `StandardInput=file:/etc/ssx3/discord.env` and `docker run -i`, start-hub's `--discord-env -` (FILE or `-`:
+  NAME=value lines, DISCORD_* only, one pair of quotes stripped; the standard input read to its end within 10 s, then
+  /dev/null). In alpha mode on Linux the hub makes its process not dumpable (prctl PR_SET_DUMPABLE 0), so its memory
+  and /proc/PID/environ refuse the race servers (the same uid, no CAP_SYS_PTRACE); an exec makes a race server
+  dumpable again. hub_vps_test.py checks both (and `--env`, the environment's path). Still open: the race servers can
+  read the hub's state/ and crash/ files (ALPHA.md (private notes) P12, a Landlock plan).
+
+### 34.7 The client: HTTPS (pc/hub/hubhttp.cpp)
+- `online_service = https://host[:port]`: WinHTTP with WINHTTP_FLAG_SECURE (the certificate checked against Windows'
+  roots; a bad one is a failed call: "Can't reach"), port 443 by default. `http://host:port` and `host:port` stay
+  plain HTTP. A trailing path is ignored. The stored sign-in's service key is `https://host:port` for TLS
+  (`host:port` as before otherwise), so a plain-HTTP test token is never sent to the alpha.
+- Linux has no TLS here: an https address logs once and is unreachable (its hub runs are loopback tests).
+- `PcHubAuth::verifyUrl` grew to 160 characters (a domain's sign-in page).
+
+### 34.8 The gates (round AH)
+- `hub_stub.py --self-test`: the AEAD and H5's sign-in self-tests, plus the alpha's (alpha_self_test: through
+  tools/online/fake_discord.py on loopback): no test sign-in; an uninvited Discord id refused (the game hears
+  "invite-only" after 5 tries); an invite binds an id; **the same invite used again by another id is refused** (that
+  game keeps waiting); the bound id signs in again with no invite; Discord's Cancel declines; a state works once;
+  413 / 400 for size, non-JSON, a list, deep nesting, a wrong type; a lobby's track cleaned; the race cap's 503
+  no_server; maintenance refuses the queue and shows in the status; crash reports (0600, control characters dropped,
+  signed in only, 256 KB, 3 a day); the 6th sign-in a minute from one address 429; an account's burst past 20 429;
+  one event stream per account; a ban signs out and refuses the next sign-in; the admin's lists; delete; the state
+  file holds invite hashes only, 0600; no invite code, client secret or token in the log. 3 runs in a row OK.
+- **tools/online/hub_vps_test.py:** 34.6. OK.
+- **tools/online/hub_fuzz.py** (Linux; an alpha hub on loopback with the fake provider and a dummy race server):
+  6000 requests a seed (random methods and paths, random and well-typed JSON, broken JSON, bad UTF-8, wrong or huge
+  Content-Lengths, chunked bodies, bad tokens and headers), then a burst from one address (40 of 60 refused, another
+  address served), 100 idle connections past `--max-conns`, 20 slow senders (all dropped at 15 s): no 500, no hang,
+  no traceback, the hub answers at the end. Seeds 1-6 OK.
+- **hub_check.sh --alpha** (and `--bots N`): see 34.9.
+
+### 34.9 hub_check against the alpha hub
+- `--alpha`: the stub runs with `--alpha` (rates raised to 50/100 and 60 sign-ins a minute: every rider calls from
+  127.0.0.1), an invite per rider from its ctl, and fake_discord.py `--watch` as Discord and as each rider's browser:
+  each "http: sign-in code" a client logs goes through /device, the consent, the callback and the invite page.
+  Checked: every rider signed in through Discord ("approved for ... (Discord)" per rider).
+- `--bots N` (N below `--humans`, any flow): the last N partners are tools/online/hub_bots.py riders: HTTP only
+  (sign in through the fake or /v1/auth/dev, name, then join and ready, or in Quick Match enter the queue once a game
+  client searches and vote Race Again on the results; they hold the event stream). They never connect to the race:
+  the server's load limit (60 s, sooner on a stall; OL4) puts their slots on AUTO. So a race of six humans runs with
+  two game processes (you and the race's server), this PC's limit; each bot must get race 1's results.
+- **Found by it:** the client sends a queue's and a lobby's `region` and `visibility` as numbers (pc/hub/hubhttp.cpp),
+  which the first field check refused (400 "Bad field region"); they take a number or a short string now, and the
+  self-test sends the client's own body shapes. Under cmd.exe the Discord variables are set as `set NAME=VALUE&&`
+  (WSL passes quotes to cmd.exe as `\"`).
+- **Results (round AH, the win32 -O2 build, you + HTTP-only bots: two game processes at most on this PC):**
+  `--alpha --bots 1` (Quick Match: a race, Race Again, race 2), `--alpha --lobby --bots 1 --rules
+  loc=8/format=showoff/heats=1` (Showoff), `--alpha --humans 3 --bots 2 --rules loc=6/format=jam` (Jam),
+  `--alpha --lobby --bots 1 --rules loc=14/session=300` (Free Ride), `--alpha --humans 6 --bots 5` (a lobby of six
+  humans: 6 Discord sign-ins, the race, 5 bots' results) and the local stub's `--bots 1` (no --alpha): all PASS.
+  Fixed on the way: hub_check found no race descriptor while the alpha's run folders began with their time (now they
+  end with it), and the sixth invite from one address in a minute was refused (the invite page's rate follows
+  `--device-rate` now: 5 a minute by default, 60 in hub_check).
+  The six-human flow ran here with five bots, not on the alpha VPS: six headless clients there would have disturbed
+  DP's capacity measurements, and the deployed hub signs in only through the real Discord. A run of six real clients
+  through the deployed hub waits for six invited testers (A5).

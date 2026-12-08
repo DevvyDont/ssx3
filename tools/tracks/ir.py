@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track import T1: the Track IR, schema 1 (notes/tracks/IR.md): read, write, canonicalise, hash.
+"""Track import T1: the Track IR, schema 1 (docs/tracks/IR.md): read, write, canonicalise, hash.
 
     python3 -I tools/tracks/ir.py info DIR      the manifest and the element counts
     python3 -I tools/tracks/ir.py hash DIR      the IR hash (the cache key: sha256 of the canonical manifest)

@@ -62,7 +62,7 @@ Output: one line per class with wrong sites (sites, files), then `offset: N site
 --tsv FILE writes them all; --count prints only `wrong wrong_in_drafts same unknown` (the full_check gate).
 Baseline (round T2): `--drafts --count` = 55 0 ..: 55 known wrong sites in PS2-only code the host never runs
 (bezierman.cpp's Render_B370 / SetTexture_B370 views 53, particle.cpp lineStripPacket_close 1,
-cPS2FogParticleMan_platformrender 1; notes/port/RACE.md, offset_check's rules); a new wrong site raises the count.
+cPS2FogParticleMan_platformrender 1; docs/port/RACE.md, offset_check's rules); a new wrong site raises the count.
 Options:
   --root DIR    read the sources from DIR (a full copy of the fork's src/, include/ and host/); default the fork
   --drafts      splice the host drafts (abi_check --drafts: --draft-dir dirs first, then the root's host/drafts);

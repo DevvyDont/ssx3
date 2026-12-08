@@ -1,4 +1,4 @@
-// Host platform layer: the game arena as the rollback code sees it (mem.c; notes/online/ROLLBACK_HOST.md). The arena
+// Host platform layer: the game arena as the rollback code sees it (mem.c; docs/online/ROLLBACK_HOST.md). The arena
 // is the EE main memory the game's own allocator manages (cMemMan / TheDynamicMemMan, dlmalloc in one block): a
 // fixed 108 MB at 0x01400000 on both hosts (mem.c). Host builds only; the PS2 build never compiles this.
 #ifndef HOST_PLAT_ARENA_H
@@ -48,7 +48,7 @@ void PlatArenaDump(const char* dir);
  * ask zeroed (bit 31 of its flags; src/bx/memman.cpp calls this) and each host object's memory before its constructor
  * runs (PlatHostObjectAlloc, instead of zeros) with the byte HH (hex). A run whose frames or race ticks change with HH
  * reads memory that nothing set: on the PS2 that value is the heap's history, which a different layout, back end or
- * machine changes (notes/online/ROLLBACK_HOST.md §8). A null @p block (a failed allocation) is left alone.
+ * machine changes (docs/online/ROLLBACK_HOST.md §8). A null @p block (a failed allocation) is left alone.
  */
 void PlatAllocFill(void* block, int size, unsigned int flags);
 /**
@@ -75,7 +75,7 @@ void* PlatHostObjectAlloc(unsigned int size, unsigned int ps2Size, const char* t
  */
 int PlatHostObjectFree(void* object);
 
-/* ---- the rollback set (rollset.c; notes/online/ROLLBACK.md) ---------------------------------------------------- */
+/* ---- the rollback set (rollset.c; docs/online/ROLLBACK.md) ---------------------------------------------------- */
 
 /**
  * The game's own .data / .bss: the ranges between the link's markers (tools/pc/host_build.py brackets the game units

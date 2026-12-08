@@ -1,5 +1,5 @@
 """SSX (2000)'s objects -> the Track IR's schema 1.1 chunks: materials, models, instances, collision, rails and the sky
-model (notes/tracks/OG.md 13; IR.md 11). Standard library only.
+model (docs/tracks/OG.md 13; IR.md 11). Standard library only.
 
 The instance record (0x110, in the .wdf chunks; OG.md 13.3), read on the disc and in SLUS_200.95:
 

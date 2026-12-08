@@ -1,4 +1,4 @@
-// Host platform layer: plat/window, the game window (notes/port/PORT_LAYER.md P3). Never compiled by the PS2 build.
+// Host platform layer: plat/window, the game window (docs/port/PORT_LAYER.md P3). Never compiled by the PS2 build.
 //
 // One SDL3 window, opened by the D3D11 back end (host/gfx/d3d11backend.cpp) on the game's main thread at its first
 // present, so no window sits unpumped through the boot; that thread then owns it: SDL's event pump runs there, once

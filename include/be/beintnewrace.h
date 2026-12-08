@@ -13,7 +13,7 @@
 //
 // Size 0x4C: [R] cBENewRaceInterface_submit / cBENewRaceInterface_discard save and restore it whole into
 // cBELibrary_raceDB (a 0x4C-byte struct copy,
-// 0x00-0x4B). The six-rider cap is playerID[6] / riderID[6] (notes/subsystems/riders-cap.md).
+// 0x00-0x4B). The six-rider cap is playerID[6] / riderID[6] (docs/subsystems/riders-cap.md).
 // No vtable, no base class. A FLAT layout, like main/game.h.
 //
 // Member names are EA's, from SSX On Tour's PSP DWARF (class cBERaceDB, 0x48: 4-entry maps, iOpponentID, cMetaGame,

@@ -1,4 +1,4 @@
-// Host platform layer: plat/mem, the EE's main memory as the game manages it (notes/port/PLATFORM.md).
+// Host platform layer: plat/mem, the EE's main memory as the game manages it (docs/port/PLATFORM.md).
 //
 // The game keeps its own allocator (cMemMan, cMemBlockMan, RealCore MEM_*): it is handed one arena at boot and never
 // calls the C library's malloc again. On the PS2 the arena runs from just past newlib's first malloc block to
@@ -12,7 +12,7 @@
 // and libraries sit at 0xF0000000 and above, where OR-ing those bits changes nothing. The C library's brk heap and
 // the executable's read-only data have no mirror (none needed yet).
 //
-// Windows (notes/port/WIN32.md, "Memory layout"): the image's .data / .bss cannot be remapped (they belong to the
+// Windows (docs/port/WIN32.md, "Memory layout"): the image's .data / .bss cannot be remapped (they belong to the
 // image's own section view), and the host thread stacks sit low too, so 0x20000000-0x3FFFFFFF is reserved and hwmap.c
 // emulates an access there on the real page (HwMirrorRange). The loader fills the low 64 MB before the image's first
 // instruction, so the arena is a section of the image itself, and its mirrors are emulated too (MemMapRam below).
@@ -53,7 +53,7 @@
 // the EE's (clang's vptr placement). The arena takes what lies between 20 MB and 128 MB: 108 MB (round MEM1; it was
 // 44 MB below 64 MB from round B1, 48 MB from 16 MB before). A race uses about 25 MB of it (the dedicated server of a
 // six-human race); a free ride's section pool for six riders on six locations takes most of the rest
-// (pc/net/freeride.cpp kPoolBlocks; notes/port/LIMITS.md). Nothing above the heap's high-water mark is touched, so the
+// (pc/net/freeride.cpp kPoolBlocks; docs/port/LIMITS.md). Nothing above the heap's high-water mark is touched, so the
 // size costs address space, not memory.
 // The executable sits below it on both hosts, and its code and static data grow with the PC features: at fork
 // b4a5bd9a the -O0 images ended near 16 MB. Linux's C library brk heap starts right after the image and stops at the
@@ -210,7 +210,7 @@ __attribute__((constructor(102))) static void MemMapRam(void)
 }
 
 /**
- * SSX3_ADDR_SOAK=MB (round N3D, a test of the large-address-aware exe; notes/online/ROLLBACK.md section 14): the free
+ * SSX3_ADDR_SOAK=MB (round N3D, a test of the large-address-aware exe; docs/online/ROLLBACK.md section 14): the free
  * address space below MB megabytes (default 2048) is reserved before the game starts, so the host's later memory (its
  * heap's new segments, the large blocks, the rollback's points, the graphics driver's, the threads' stacks) lies above
  * it: pointers past 2 GB, negative as an int, everywhere the host hands one to the game.
@@ -271,7 +271,7 @@ static unsigned int gStartBrk;      // the C library's brk heap's end then
  * reaches a mapping, and the C library's malloc then continues in mmap, far above 64 MB. Without it every constructor
  * before MemMapRam allocated from the brk heap (about 400 KB), and once the image's end came within 390 KB of the
  * arena (round R2E's -O0 build) that heap had reached it before MemMapRam could map the arena ("cannot map the game
- * arena"; notes/port/BOOT.md, Memory layout).
+ * arena"; docs/port/BOOT.md, Memory layout).
  */
 static void ReserveArena(void)
 {
@@ -391,7 +391,7 @@ __attribute__((constructor(102))) static void MemMapRam(void)
  * SSX3_MEM_MAP=1 (round B2): what occupies the address space below 0x10000000 when the arena is mapped, one "[mem]
  * map" line per allocation (Windows: VirtualQuery's, among them the loader's early stacks, heaps and section views;
  * Linux: /proc/self/maps), so a change of the image base or of the arena can be checked against everything else that
- * lives low (notes/port/WIN32.md and BOOT.md, "Memory layout").
+ * lives low (docs/port/WIN32.md and BOOT.md, "Memory layout").
  */
 static void MapLog(void)
 {
@@ -456,7 +456,7 @@ static void HeapShift(void)
     HostLog("mem", "SSX3_HEAPSHIFT: the host heap and address space moved by %u KB", kb);
 }
 
-// ---- the world cache tags' shadow (round MEM1; include/world/wctag.h, notes/port/LIMITS.md) -----------------------
+// ---- the world cache tags' shadow (round MEM1; include/world/wctag.h, docs/port/LIMITS.md) -----------------------
 //
 // A tag word holds (address >> 2) in 24 bits: 64 MB. A tag whose address lies at or above that is "far": its field
 // holds kWcTagFar and the address sits in the word's shadow, a host mapping with one word per arena word, at the tag
@@ -567,7 +567,7 @@ void InvalidDCache(void* start, void* end)
     (void)end;
 }
 
-// ---- the arena for the rollback code (arena.h; notes/online/ROLLBACK_HOST.md) ------------------------------------
+// ---- the arena for the rollback code (arena.h; docs/online/ROLLBACK_HOST.md) ------------------------------------
 
 // TheDynamicMemMan (include/bx/dynamicmemman.h, cDynamicMemMan): the dlmalloc heap that is the whole arena (systemInit
 // hands it PlatHeapStart() .. EndOfHeap()): MallocState, Heap (the free area's start), CoreTop (its sbrk point),

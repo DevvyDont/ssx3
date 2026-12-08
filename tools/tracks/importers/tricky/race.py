@@ -1,4 +1,4 @@
-"""SSX Tricky's race data -> the Track IR's race chunk (IR schema 1.2; notes/tracks/TRICKY.md 10, IR.md 12).
+"""SSX Tricky's race data -> the Track IR's race chunk (IR schema 1.2; docs/tracks/TRICKY.md 10, IR.md 12).
 
 Sources, all on the user's disc, read only:
 - the AIP's group A, the AI paths, and group B, the race lines. Both use SSX 3's own serialized path (cPath::initPath:
@@ -6,7 +6,7 @@ Sources, all on the user's disc, read only:
   cm, a horizontal length), the events (code, argument, start / end distance)). Group B's header is (1, the byte size
   after these two words, the path count, 0).
 - the SSF's reset effect (effect record type 13, reached from an object's slot set): the objects that reset a rider.
-- Showoff's path file, <world>.sop (round T5F; notes/tracks/FREESTYLE.md): the same format; Tricky loads it in place of
+- Showoff's path file, <world>.sop (round T5F; docs/tracks/FREESTYLE.md): the same format; Tricky loads it in place of
   the AIP in Showoff (0x25F0B4). Its race lines' time gates (code 11) become SSX 3's path checkpoints (time_gates).
 
 The event codes are Tricky's own. Each is mapped by MAP_AI / MAP_TRACK below; a code with no entry goes to the

@@ -1,4 +1,4 @@
-// Host platform layer: plat/settings, the PC port's settings file (notes/port/SETTINGS.md). Never compiled by the PS2
+// Host platform layer: plat/settings, the PC port's settings file (docs/port/SETTINGS.md). Never compiled by the PS2
 // build.
 //
 // One INI file, settings.ini in the save folder (SaveFsRoot: %APPDATA%\SSX3 on Windows, SSX3_SAVE_DIR when set), or the

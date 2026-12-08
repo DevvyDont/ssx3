@@ -4,7 +4,7 @@
 // The EE FPU and VU0 have no Inf / NaN and never trap: x / 0 gives +-FLT_MAX, sqrt of a negative takes |x|, cvt.w.s
 // saturates. The host compiles the same C with SSE scalar float and IEEE results (tools/pc/host_compile.py), so a
 // game site that relies on the EE's answers silently gets Inf / NaN / 0x80000000 instead. This switch finds those
-// sites (notes/port/RIDER.md, "The FP trap switch"):
+// sites (docs/port/RIDER.md, "The FP trap switch"):
 //
 //   SSX3_FPTRAP=1        traps invalid operations (0/0, Inf - Inf, sqrt(-x), out-of-range cvttss2si, NaN compares
 //                        with comiss) and divisions by zero; =2 adds overflow; =3 adds underflow and denormal

@@ -1,5 +1,5 @@
 // pc/tracks/results.cpp: an imported track's results, kept out of the retail save (track import round T0b; PLAN.md
-// 2.5, notes/tracks/LOCATION22.md). Host build only.
+// 2.5, docs/tracks/LOCATION22.md). Host build only.
 //
 // The retail save never sees an imported track: hook track_save skips each location-keyed save write for location 22
 // while a track holds it (pc/tracks/location.cpp), and cGameModeMan::raceFinish already skips stats, rankings and

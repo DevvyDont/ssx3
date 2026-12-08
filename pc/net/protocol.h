@@ -1,4 +1,4 @@
-// pc/net/protocol.h: the online session's packet formats (round N1B; notes/online/SESSION.md, DESIGN.md 4.1, 7.2).
+// pc/net/protocol.h: the online session's packet formats (round N1B; docs/online/SESSION.md, DESIGN.md 4.1, 7.2).
 // Host build only; independent of the game (the self-test links it alone).
 //
 // Every datagram is the transport's header (pc/net/transport.h: magic, sequence, ack, ack bits) followed by one

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Port layer P1 (notes/port/PORT_LAYER.md decision 2 / 3): fetch the pinned Windows cross toolchain and SDL3; round M1
-# (notes/port/MOVIES.md): the MPEG-2 decoder; online round N3A: Monocypher.
+# Port layer P1 (docs/port/PORT_LAYER.md decision 2 / 3): fetch the pinned Windows cross toolchain and SDL3; round M1
+# (docs/port/MOVIES.md): the MPEG-2 decoder; online round N3A: Monocypher.
 #
 #   tools/pc/fetch_deps.sh            # download (if missing), verify, unpack; idempotent
 #   tools/pc/fetch_deps.sh --check    # verify what is there, download nothing
@@ -16,16 +16,16 @@
 #               same sha256); libmpeg2.sourceforge.net no longer serves it. Source only: host_build.py compiles its
 #               libmpeg2/*.c for each target (the movies' MPEG-2 video, host/plat/movie.cpp).
 #   Monocypher  LoupVaillant/Monocypher 4.0.3 (2026-06-15; BSD-2-Clause or CC0-1.0, its LICENCE.md stays in the
-#               unpacked tree): online round N3A's crypto (notes/online/TOKENS.md: connect tokens, XChaCha20-Poly1305,
+#               unpacked tree): online round N3A's crypto (docs/online/TOKENS.md: connect tokens, XChaCha20-Poly1305,
 #               BLAKE2b). Source only: host_build.py compiles src/monocypher.c for each target at -O2.
-# Round D2 (notes/port/AA.md), with the user's permission (2026-12-04): two SDKs that are git trees, not release
+# Round D2 (docs/port/AA.md), with the user's permission (2026-12-04): two SDKs that are git trees, not release
 # archives, so single files are fetched from raw.githubusercontent.com at the release tag's commit (the tag's
 # repository is 882 MB; we need 7 files of it). Each was checked against the commit's git blob sha1 (GitHub's tree
 # API) when pinned, and is checked here against its sha256.
 #   DLSS        NVIDIA/DLSS v310.9.16 (2026-10-16, commit 9981c635; DLSS 4.5: presets J / K / L / M): the NGX headers,
 #               the x64 static library (linked into ssx3_dlss.exe, host/dlss/), nvngx_dlss.dll (rel: shipped beside
 #               the .exe; dev: NGX's debug overlay, for development only, never shipped), the licence, the programming
-#               guide and the RTX UI guidelines. NVIDIA RTX SDK licence: notes/port/AA.md lists its obligations.
+#               guide and the RTX UI guidelines. NVIDIA RTX SDK licence: docs/port/AA.md lists its obligations.
 #   FSR 1       GPUOpen-Effects/FidelityFX-FSR v1.0.2 (2021, commit a21ffb8f; MIT): ffx_a.h, ffx_fsr1.h (EASU + RCAS),
 #               compiled into the D3D11 back end's shaders (#embed); the licence text goes beside the .exe.
 # Paths for the build: DEPS/llvm-mingw/bin (a symlink to the unpacked release) and DEPS/SDL3/i686-w64-mingw32,

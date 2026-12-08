@@ -1,7 +1,7 @@
 /**
  * @file textinput.h
  * @brief Host platform layer: the USB keyboard (Sony's libusbkb) and typing into the game's on-screen keyboard (round
- * K4, notes/port/INPUT.md "Text input"). Never compiled by the PS2 build.
+ * K4, docs/port/INPUT.md "Text input"). Never compiled by the PS2 build.
  *
  * The PS2 game reads a USB keyboard through libusbkb: kbReader_* (seg/seg_2F41F8) polls it once per logic step
  * (cSSXApp::preUpdate -> cUsbKeyboard::update), translates each new key code (its own US key-map, the virtual key,

@@ -1,4 +1,4 @@
-// pc/hub/hubriders.cpp: the Riders menu (round H1; the user's decision of 2026-12-05, notes/online/HUB.md sections
+// pc/hub/hubriders.cpp: the Riders menu (round H1; the user's decision of 2026-12-05, docs/online/HUB.md sections
 // 11 and 12). Host build only.
 //
 // "Selecting this will open a new menu that allows a player to pick their riders and rank them from 1-6. This

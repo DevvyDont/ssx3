@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host build step 1 probe: link every host object and classify what is missing (notes/port/HOST_LINK.md).
+"""Host build step 1 probe: link every host object and classify what is missing (docs/port/HOST_LINK.md).
 
     python3 tools/pc/host_link.py [--rev REV] [--out DIR] [--jobs N] [--no-compile] [--no-keyfn]
 

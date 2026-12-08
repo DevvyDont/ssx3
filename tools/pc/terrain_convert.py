@@ -6,7 +6,7 @@
 
 DIR holds the disc's DATA/ tree (or the parts used: DATA/WORLDS/BAM.BIG); ISO is the user's own disc image. Output
 goes to OUTDIR, a scratch directory: the OBJs and PNGs derive from the user's disc and are game data, never to be
-committed. This tool contains no game data. notes/port/TERRAIN.md describes the formats and the evidence.
+committed. This tool contains no game data. docs/port/TERRAIN.md describes the formats and the evidence.
 
 Commands:
   list                         sections (names from bam.sdb) with patch counts and bounds

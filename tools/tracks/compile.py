@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Track import T1: the native compiler. A Track IR (notes/tracks/IR.md) -> an SSX 3 world, <NAME>.BIG with
-data/worlds/<name>.sdb and .ssb in retail layout (notes/tracks/FORMAT.md, COMPILER.md).
+"""Track import T1: the native compiler. A Track IR (docs/tracks/IR.md) -> an SSX 3 world, <NAME>.BIG with
+data/worlds/<name>.sdb and .ssb in retail layout (docs/tracks/FORMAT.md, COMPILER.md).
 
     python3 -I tools/tracks/compile.py IR_DIR --out MOUNT [--name ENGINE] [--modes MODES] [--course SECTION]
             [--sky SECTION] [--report FILE.json] [--no-validate]

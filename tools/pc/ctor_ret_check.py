@@ -6,7 +6,7 @@
 
 (re-executes itself under tools/.venv-clang when libclang is missing). Read-only on the fork.
 
-The bug class (notes/port/VTABLES_HOST.md, "ctor_ret_check"): many constructors are members with an asm label naming
+The bug class (docs/port/VTABLES_HOST.md, "ctor_ret_check"): many constructors are members with an asm label naming
 the retail symbol, `cList() __asm__("cList_cList");`, while other units still call that symbol by a C name,
 `extern "C" void* cList_cList(void* self);`, often using its result (`p = cX_cX(mem, ..)`, `return cX_cX(..)`).
 Under g++ 2.95 (old ABI) a constructor returns `this` in $2, so that works on the PS2. Under clang (Itanium ABI) a
@@ -41,7 +41,7 @@ Options:
   --subst REL=PATH parse unit REL with PATH's text (planted test cases); repeatable
   --count          print only `used args discarded` (three numbers, for a baseline) and exit 0
   --quiet          print only the summary line
-Limits: see notes/port/VTABLES_HOST.md, "ctor_ret_check".
+Limits: see docs/port/VTABLES_HOST.md, "ctor_ret_check".
 """
 import argparse
 import collections

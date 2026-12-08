@@ -35,7 +35,7 @@ EVIDENCE = ("SLUS_203.26: 0x257dc0 fills a 13 x 148-byte world table; 0x17e5f0 c
             "on leaving (TRICKY.md 15)")
 
 
-# Round T5F (notes/tracks/FREESTYLE.md 1): Showoff's clock. The world-name table's word +12 is each course's Showoff
+# Round T5F (docs/tracks/FREESTYLE.md 1): Showoff's clock. The world-name table's word +12 is each course's Showoff
 # time in 1/100 s (Garibaldi 12,000, Alaska 13,500, Untracked and the tutorial 0, the others 9,000). The race manager's
 # set-up (0x113740, vtable 0x364808) stores table[course] +12 / 100 as its clock (+20, seconds) in game modes 3 / 5 and
 # 0 otherwise; its update (0x113820) takes 1/60 s off it each frame in modes 3 / 5 and at 0 runs the finish (0x11da40)
@@ -47,7 +47,7 @@ CLOCK_EVIDENCE = ("SLUS_203.26: 0x113784 stores the world-name table's +12 (0x33
                   "at 0 runs the finish (0x11da40) for every rider; race-line code 12 (the file's 11) adds its "
                   "argument (0x11e6f8)")
 
-# Round T5F4 (notes/tracks/FREESTYLE.md 7.2): Showoff's medals by points. The medal routine 0x16baa8 (score, course)
+# Round T5F4 (docs/tracks/FREESTYLE.md 7.2): Showoff's medals by points. The medal routine 0x16baa8 (score, course)
 # -> 0 gold, 1 silver, 2 bronze, 3 none, run by 0x114024 in game modes 3 / 5 with the rider's score: for course 6
 # (Pipedream) three constants in its code (score > each: gold, silver, bronze), for the others the row of the table at
 # 0x335370 that 0x16ba60 finds by the course's index (8 rows of 4 words: course, gold, silver, bronze; the first column

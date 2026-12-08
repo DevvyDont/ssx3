@@ -1,4 +1,4 @@
-// Host platform layer: plat/audio's software SPU2: the PS2 sound chip's voices (notes/port/AUDIO.md, "SPU2 voices").
+// Host platform layer: plat/audio's software SPU2: the PS2 sound chip's voices (docs/port/AUDIO.md, "SPU2 voices").
 //
 // audio.c plays SNDDRV.IRX's part: each tick it reads the game's voice block and writes the voices' registers here
 // (key on / off, start and loop address, ADSR, pitch, volumes, the dry / reverb switches, the reverb registers), then

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Track import T1: the `bam` importer, a test tool. One retail SSX 3 course section and a sky section -> the Track IR
-(notes/tracks/IR.md), for T1's kinds: patches, materials, images and light pages, the sky, the start markers.
+(docs/tracks/IR.md), for T1's kinds: patches, materials, images and light pages, the sky, the start markers.
 
     python3 -I tools/tracks/importers/bam/bam.py (--iso ISO | --big BAM.BIG) --out DIR
             [--course ARA1] [--sky ASKY] [--engine T1SJ] [--slug ssx3-snow-jam-terrain] [--title "Snow Jam terrain"]

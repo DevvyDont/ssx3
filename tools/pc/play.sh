@@ -7,7 +7,7 @@
 #   SSX3_ISO=... tools/pc/play.sh --opt 0 [...]                       # (or SSX3_OPT=0) the unoptimised build
 #
 # The default is the optimised build (2026-12-05, round O2B's evidence: 13 routes, sessions, sync tests and cross-OS
-# runs identical to -O0; notes/port/O2.md section 8): the pinned LLVM at -O2 (host_build.py --opt 2) in play/build_o2.
+# runs identical to -O0; docs/port/O2.md section 8): the pinned LLVM at -O2 (host_build.py --opt 2) in play/build_o2.
 # --opt 0 / SSX3_OPT=0 builds -O0 with the system clang in play/build: either is one flag away and neither rebuilds
 # the other. The launchers start the build made last (an -O2 exe's name says so: ssx3_host-<fork>-O2-<sha1>.exe).
 #
@@ -16,7 +16,7 @@
 # (\\wsl.localhost\<distro>\<path to play>\ssx3.bat; ssx3_race.bat starts in the debug front end, where Start
 # launches a race; ssx3_record.bat is ssx3.bat with the input recorder on; ssx3_online.bat races a scripted rider
 # through the online code on this PC: notes/online/PLAYTEST.md). A controller (Xbox / PlayStation /
-# Switch) or the keyboard works; notes/port/INPUT.md has the mapping. Closing the window quits.
+# Switch) or the keyboard works; docs/port/INPUT.md has the mapping. Closing the window quits.
 set -euo pipefail
 . "$(dirname "$0")/env.sh"      # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 : "${SSX3_ISO:?set SSX3_ISO to your SSX 3 (USA) disc image (a /mnt/c/... path)}"
@@ -70,7 +70,7 @@ grep -q "win32 link OK" "$BUILD/play_build.log" || { grep -E "FAIL|error" "$BUIL
 for f in ssx3_host.exe SDL3.dll; do
     cp "$BUILD/$f" "$PLAY/.$f.new" && mv -f "$PLAY/.$f.new" "$PLAY/$f"
 done
-# round D2 (notes/port/AA.md): the DLSS helper and NVIDIA's DLL when built (the DLSS SDK fetched), and the licences
+# round D2 (docs/port/AA.md): the DLSS helper and NVIDIA's DLL when built (the DLSS SDK fetched), and the licences
 for f in ssx3_dlss.exe nvngx_dlss.dll; do
     if [ -f "$BUILD/$f" ]; then
         cp "$BUILD/$f" "$PLAY/.$f.new" && mv -f "$PLAY/.$f.new" "$PLAY/$f"
@@ -99,7 +99,7 @@ exe="ssx3_host-$rev$tag-$sum.exe"
 cp "$BUILD/ssx3_host.exe" "$PLAY/.$exe.new" && mv -f "$PLAY/.$exe.new" "$PLAY/$exe"
 # keep the 4 newest builds (a running one can be unlinked: its file stays until it exits), and every build with a crash
 # beside it: round C2's crash handler writes <exe name>.crash-<date>-<time>.dmp and .txt next to the .exe, and only
-# that .exe symbolizes them (notes/port/MODES.md). The 8 newest crashes are kept.
+# that .exe symbolizes them (docs/port/MODES.md). The 8 newest crashes are kept.
 { ls -t "$PLAY"/ssx3_host-*.crash-*.dmp 2> /dev/null || true; } | tail -n +9 | while read -r old; do
     rm -f "$old" "${old%.dmp}.txt"
 done
@@ -132,9 +132,9 @@ launcher ssx3.bat ssx3.log
 # a second launcher straight into a race: the game's debug front end (SSX3_DEBUGFE; Start launches its Free Ride)
 launcher ssx3_race.bat ssx3_race.log SSX3_DEBUGFE=1
 # round N0d: the game with the per-tick input recorder on (a file per race in %APPDATA%\SSX3\input_records;
-# notes/online/INPUT_STATS.md says what to play and how the statistics are made)
+# docs/online/INPUT_STATS.md says what to play and how the statistics are made)
 launcher ssx3_record.bat ssx3_record.log SSX3_INPUT_RECORD=1
-# Round T1A (track import T1; notes/tracks/COMPILER.md "Try it"): ssx3_track.bat is ssx3.bat with SSX Tricky's
+# Round T1A (track import T1; docs/tracks/COMPILER.md "Try it"): ssx3_track.bat is ssx3.bat with SSX Tricky's
 # Garibaldi in the virtual location 22. Pick Snow Jam in the front end (Free Ride first, Race too) and the game loads
 # the compiled world instead (pc/tracks/devtrack.cpp: SSX3_DEV_TRACK; the file overlay serves SSX3_MOUNTS). With
 # SSX3_TRICKY_ISO set to your SSX Tricky (USA) image (a /mnt/c/... path, as SSX3_ISO), --build-only converts it
@@ -146,13 +146,13 @@ launcher ssx3_record.bat ssx3_record.log SSX3_INPUT_RECORD=1
 # falls back to retail Snow Jam) the .bat shows the log's FATAL line and waits for a key.
 # Round T3A: the worlds carry the race (AI paths, the race line, the finish, reset volumes: COMPILER.md 8), so a
 # Snow Jam race event (Quick Play, Race) rides Garibaldi to the results: the FE is the race launcher, no other .bat.
-# Round T6A (notes/tracks/T0.md 3, COMPILER.md 10): every Tricky course world is converted into
+# Round T6A (docs/tracks/T0.md 3, COMPILER.md 10): every Tricky course world is converted into
 # builds/x/tracks/<code>/ (the same rule: with SSX3_TRICKY_ISO, when missing or older than the converter), one big per
 # event mode (_F free ride, _R race, _S freestyle: Showoff's objects; its events wait for T5), and ssx3_tracks.bat
 # offers a menu of the converted courses (the selector takes any world by its engine name, SSX3_DEV_TRACK=TRK_<CODE>).
 # ssx3_track.bat stays Garibaldi.
 TRICKY_COURSES="GARI ALASKA ALOHA ELYSIUM MEGAPLE MERQUER MESA PIPE SNOW TRICK UNTRACK"
-# Round FE2 (notes/tracks/FE.md): the front end's Track Packs menu lists the tracks the mounts serve, each by its JSON
+# Round FE2 (docs/tracks/FE.md): the front end's Track Packs menu lists the tracks the mounts serve, each by its JSON
 # beside its worlds (<mount>/DATA/WORLDS/TRK_<CODE>.JSON, written here; gitignored with the worlds), in the order
 # SSX Tricky's own menus list its courses (the list in its executable, SLUS_203.26 0x3AF8D0: Garibaldi, Snowdream,
 # Elysium Alps, Mesablanca, Merqury City, Tokyo Megaplex, Aloha Ice Jam, Alaska, Untracked, Pipedream), then Trick
@@ -190,7 +190,7 @@ track_fatal_lines() {
     printf 'findstr /c:"FATAL: " "%%~dp0%s" > nul && (echo SSX 3 stopped: & ' "$2" >> "$PLAY/$1"
     printf 'findstr /c:"FATAL: " "%%~dp0%s" & pause)\r\n' "$2" >> "$PLAY/$1"
 }
-# Round T7G (notes/tracks/OG.md 18, FE.md): SSX (2000)'s nine courses in Track Packs' SSX 2000 tab. With SSX3_OG_ISO
+# Round T7G (docs/tracks/OG.md 18, FE.md): SSX (2000)'s nine courses in Track Packs' SSX 2000 tab. With SSX3_OG_ISO
 # set to your SSX (USA) image (the .bin of its .bin / .cue; default: builds/SSX (USA).bin when it is there), each
 # course is converted (tools/tracks: the OG importer, then the compiler) into builds/x/tracks/og_<code>/ (gitignored)
 # when missing or older than the converter: OG_<CODE>_F (free ride) always, _R (race) and _S (Slopestyle: OG's
@@ -303,13 +303,13 @@ track_launcher
 # ends the session (SSX3_CTL). Logs in play\online\ (server.log, bot.log, client.log; the run before as *.prev.log).
 # Round N3J: the riders have names (the nametags, spectating, the results): yours is the online_name setting
 # (SSX3_ONLINE_NAME, else your settings.ini's; empty: your Windows user name), the scripted rider's "Partner"; the .bat
-# adds them to a copy of race.txt in %TEMP% as the descriptor's "name" lines (notes/online/RACE.md section 2).
+# adds them to a copy of race.txt in %TEMP% as the descriptor's "name" lines (docs/online/RACE.md section 2).
 online_launcher() {
     local dir=$PLAY/online
     mkdir -p "$dir"
-    # the race: N1A's 2-human Multi Play descriptor (notes/online/RACE.md section 2)
+    # the race: N1A's 2-human Multi Play descriptor (docs/online/RACE.md section 2)
     {
-        printf '# SSX 3 race descriptor (pc/net/race.cpp; notes/online/RACE.md): written by tools/pc/play.sh\n'
+        printf '# SSX 3 race descriptor (pc/net/race.cpp; docs/online/RACE.md): written by tools/pc/play.sh\n'
         printf 'ssx3race 1\nlocation 0\npath 2\nmode 0\nevent 0\ndifficulty 0\nrace_time 0\nbam 1\nhumans 2\n'
         printf 'mission 0\nai 4\nriders 6\ngates 0 1 2 3 4 5\nplayers 0 1 2 3 4 5\nseed 0x00000001\nintro 1\n'
         printf 'rider_streams 1\n'
@@ -368,7 +368,7 @@ del /q "%LOGS%\*.ctl" 2> nul
 for %%r in (server bot client) do if exist "%LOGS%\%%r.log" (
   move /y "%LOGS%\%%r.log" online\%%r.prev.log > nul
 ) else if exist online\%%r.log move /y online\%%r.log online\%%r.prev.log > nul
-rem round N3A (notes/online/TOKENS.md): the race is secure, as an internet server's: a fresh test key each time, in
+rem round N3A (docs/online/TOKENS.md): the race is secure, as an internet server's: a fresh test key each time, in
 rem %TEMP% only (never in play\ or git), a race id, and a connect token per player made by the exe's stand-ins for
 rem the backend; all deleted when the race ends. A build without crypto: the LAN mode (plain UDP), said below.
 del /q "%LOGS%\test.key" "%LOGS%\*.token" 2> nul
@@ -471,7 +471,7 @@ EOF
 }
 online_launcher
 
-# round H2 (notes/online/HUB.md section 14, PLAYTEST.md): the online hub against the loopback stand-in service.
+# round H2 (docs/online/HUB.md section 14, PLAYTEST.md): the online hub against the loopback stand-in service.
 # ssx3_hub.bat starts tools/online/hub_stub.py (a copy in play\online\; Windows' py launcher, Python 3) and your game
 # with the hub on its http back end (online = 1, online_hub = http, through the environment: your settings.ini is
 # unchanged). Online on the main menu, then Quick Match (AI riders fill the rest after 15 s) or Create Lobby; each race

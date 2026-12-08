@@ -1,5 +1,5 @@
 // Host platform layer: plat/fs's file overlay and file-access log (track import T0a; overlay.h has the design,
-// notes/tracks/T0.md the evidence). Never compiled by the PS2 build.
+// docs/tracks/T0.md the evidence). Never compiled by the PS2 build.
 //
 // Mounts are read once, at the disc's listing (PlatOverlayList, from CDVD_initFileSystem): each mount's tree is walked
 // in name order, its files get game paths (upper case, '/'), a later mount's file replaces an earlier one's, and the

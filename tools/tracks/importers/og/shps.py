@@ -1,4 +1,4 @@
-"""SSX (2000)'s texture files: SHPS with the creator `GIMX` (notes/tracks/OG.md section 3).
+"""SSX (2000)'s texture files: SHPS with the creator `GIMX` (docs/tracks/OG.md section 3).
 
 The blocks are Tricky's (importers/tricky/ssh.py reads them: PAL8 / RGB32 images, 0x21 palettes, linear texels, no
 mips); OG differs only in the layout around them, which `write` reproduces byte for byte:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host build step 1: compile and link the i386 host executable (notes/port/HOST_LINK_STEP1.md).
+"""Host build step 1: compile and link the i386 host executable (docs/port/HOST_LINK_STEP1.md).
 
     python3 tools/pc/host_build.py --out DIR [--rev REV] [--jobs N] [--draft-dir DIR] [--host-dir HDIR] [--run]
     python3 tools/pc/host_build.py --out DIR --host-only [--run] [--hostdata]    # after a full build into DIR
@@ -24,7 +24,7 @@ holds the user's game data and the executable is built from it, so neither is ev
 6. A probe (host_link.py --no-compile) of everything but the stubs: its category (c) is what gen_stubs.py stubs, and
    it classifies whatever else is undefined.
 7. The real link: clang -m32 -fuse-ld=lld -no-pie with crt1 / libc / libstdc++ / libm, `main` from bx/ps2main; the
-   image at host_win32.IMAGE_BASE (0x100000, the PS2 executable's address) on both hosts (round B2: notes/port/BOOT.md,
+   image at host_win32.IMAGE_BASE (0x100000, the PS2 executable's address) on both hosts (round B2: docs/port/BOOT.md,
    "Memory layout").
    Undefined names are listed by the probe's category. --run then runs it once under `timeout 10`.
 
@@ -46,14 +46,14 @@ drafts/ are the default drafts. --pc-dir PDIR likewise for pc/ (object names pc_
 snapshot after the drafts are spliced in, and recompiles the units they change (headers: every unit that includes
 them). Dropping a patch from PDIR undoes it on the next run. The fork itself is never touched.
 
---clean (both targets and modes; round CL, notes/online/ALPHA.md section 2, notes/port/HOSTDATA.md "Clean builds"):
+--clean (both targets and modes; round CL, notes/online/ALPHA.md section 2, docs/port/HOSTDATA.md "Clean builds"):
 the build for other people's PCs, with no disc bytes in it. gen_hostdata.py --clean and the .vutext chains emit zeros
 for every byte run that came from the ELF (pointer words stay), OUT/discdata_recipe.o lists the runs (where each goes,
 its retail address, its size; the BLAKE2b-256 of their bytes), and host/clean/ (compiled only by --clean:
 discdata.c) copies them from the player's own SLUS_207.72 before any game constructor runs. Same layout and code as the
 default build otherwise; tools/pc/clean_check.py proves the result holds no disc bytes.
 
---cc pinned (both modes; notes/port/O2.md): the Linux objects and link with llvm-mingw's clang (the Windows build's,
+--cc pinned (both modes; docs/port/O2.md): the Linux objects and link with llvm-mingw's clang (the Windows build's,
 tools/pc/fetch_deps.sh) for i386-pc-linux-gnu, one LLVM release for both targets; default the system clang.
 --opt 2: game, host/ and pc/ code at -O2 with the flags decompiled code needs (host_compile.OPT2), both targets;
 --o0-units FILE keeps the game units it lists at -O0 (bisecting, or a written exception). --opt 2 builds with the
@@ -205,7 +205,7 @@ def runtime_unit(text: str, unit: str, syms: list) -> str:
 
 
 def game_runtime(tree: Path, objdir: Path, log) -> list:
-    """Step 2b (online N0b, notes/online/DETERMINISM.md): host/game_runtime.txt's functions of the dropped units (the
+    """Step 2b (online N0b, docs/online/DETERMINISM.md): host/game_runtime.txt's functions of the dropped units (the
     game's newlib: libm's expf / logf / tanf / fmodf / log, qsort, bsearch) from their own C, so the host runs the
     PS2's algorithms instead of the host C library's (glibc and the Windows CRT differ, and differ from the PS2).
     Each unit's functions go to TREE/src/hostrt/<unit>.c (runtime_unit), compiled as a game unit (host_compile's
@@ -475,14 +475,14 @@ def unit_deps(out: Path, tree: Path, units: list) -> dict:
 
 def o2_gate(objdir: Path, log):
     """--opt 2: refuses the build while a game object's compile reported a same-module ABI mismatch
-    (host_compile.abi_mismatches: two declarations of one function; notes/port/O2.md). Read after the --patch-dir
+    (host_compile.abi_mismatches: two declarations of one function; docs/port/O2.md). Read after the --patch-dir
     overlay, from the units' .err files, so a patch that fixes one clears it."""
     hits = [ln for e in sorted(objdir.glob("*.err")) for ln in e.read_text(errors="replace").splitlines()
             if hc.ABI_MARK in ln]
     for ln in hits:
         log(f"  {ln}")
     if hits:
-        sys.exit(f"-O2: {len(hits)} same-module ABI mismatches (notes/port/O2.md): fix them at the source")
+        sys.exit(f"-O2: {len(hits)} same-module ABI mismatches (docs/port/O2.md): fix them at the source")
 
 
 def overlay(a, out: Path, tree: Path, objdir: Path, objs: list, st: dict, log) -> bool:
@@ -759,7 +759,7 @@ CRYPTO_PREFIX = "monocypher_"
 
 
 def crypto_objects(out: Path, target: str, log) -> list:
-    """Monocypher (host_win32.MONO, tools/pc/fetch_deps.sh; online round N3A, notes/online/TOKENS.md) for TARGET
+    """Monocypher (host_win32.MONO, tools/pc/fetch_deps.sh; online round N3A, docs/online/TOKENS.md) for TARGET
     ("linux" / "win32") into OUT/crypto/TARGET at -O2 -> its object (linked as a platform object; never game code:
     the determinism audit's "crypto" origin). [] without the source: the online session has no secure mode."""
     if not hw.MONO_FLAGS:
@@ -829,7 +829,7 @@ def gen_data(a, out: Path, tree: Path, objs, plat, alias_extra, log) -> list:
 
 
 def data_marks(out: Path, target: str) -> list:
-    """The game-data markers (online rollback: host/plat/rollset.c PlatGameDataRanges, notes/online/ROLLBACK.md): four
+    """The game-data markers (online rollback: host/plat/rollset.c PlatGameDataRanges, docs/online/ROLLBACK.md): four
     objects of 4 bytes in .data and 4 in .bss each, GameMarkA..D, linked around the game units (A, B) and around
     hostdata, the ELF's data (C, D). The linkers keep input sections in command-line order (lld, both targets), so the
     game's own .data / .bss lie in [A, B) and [C, D) and no map is needed at run time."""
@@ -862,7 +862,7 @@ def with_marks(out: Path, target: str, game: list, mid: list, data: list) -> lis
 
 
 def seam_wraps() -> list:
-    """The linker's --wrap flags of the sound seam (online rollback, notes/online/ROLLBACK.md section 6): every
+    """The linker's --wrap flags of the sound seam (online rollback, docs/online/ROLLBACK.md section 6): every
     function of pc/net/sndseam_table.inc (tools/pc/sndseam_gen.py) is called through its __wrap_ stub in
     pc/net/sndseam_wrap.c, which goes straight to the function (__real_) unless rollback turned the seam on. Both
     targets' LLD accept it."""
@@ -1265,7 +1265,7 @@ def win32_link(out: Path, inputs: list, cats: dict, log) -> bool:
 
 
 def win32_dlss(out: Path, log) -> bool:
-    """Round D2 (notes/port/AA.md): ssx3_dlss.exe, the 64-bit DLSS helper (HOST/dlss: NVIDIA's NGX static library
+    """Round D2 (docs/port/AA.md): ssx3_dlss.exe, the 64-bit DLSS helper (HOST/dlss: NVIDIA's NGX static library
     and the MSVC runtime shim, for x86_64-w64-mingw32), nvngx_dlss.dll beside it (SSX3_DLSS_DEV=1 at build time:
     NVIDIA's development DLL, with its on-screen debug overlay; never shipped) and OUT/licenses (the DLSS SDK's and
     FSR 1's licence texts). Without the DLSS SDK (tools/pc/fetch_deps.sh) no helper: DLSS shows as unavailable.
@@ -1337,7 +1337,7 @@ def main():
                          "tools/pc/fetch_deps.sh); the Linux steps still run and do the analysis. server: the "
                          "Linux build as the dedicated server OUT/ssx3_server (host/ and pc/ with SSX3_DEDICATED: "
                          "null graphics, audio and movies, no window, a race descriptor required; "
-                         "notes/online/RACE.md)")
+                         "docs/online/RACE.md)")
     ap.add_argument("--win32-members", choices=("cdecl", "thiscall"), default="cdecl",
                     help="win32: the C++ member convention of the game (and host/ C++): cdecl (default; `this` on "
                          "the stack as on the Linux host, so free / member bindings of one symbol agree) or the "
@@ -1356,12 +1356,12 @@ def main():
     ap.add_argument("--cc", choices=("system", "pinned"),
                     help="the Linux compiler: system (the PATH's clang; the default at --opt 0) or pinned "
                          "(llvm-mingw's clang for i386-pc-linux-gnu: the Windows build's LLVM release; the default "
-                         "at --opt 2; notes/port/O2.md)")
+                         "at --opt 2; docs/port/O2.md)")
     ap.add_argument("--opt", type=int, choices=(0, 2), default=0,
-                    help="optimisation of game, host/ and pc/ code, both targets: 0 (default) or 2 (notes/port/O2.md)")
+                    help="optimisation of game, host/ and pc/ code, both targets: 0 (default) or 2 (docs/port/O2.md)")
     ap.add_argument("--frame-pointers", action=argparse.BooleanOptionalAction,
                     help="--opt 2: keep the frame pointer in every function (-fno-omit-frame-pointer), both targets: "
-                         "whole backtraces and thread dumps (the default at --opt 2; notes/port/O2.md section 8.3)")
+                         "whole backtraces and thread dumps (the default at --opt 2; docs/port/O2.md section 8.3)")
     ap.add_argument("--o0-units", type=Path,
                     help="--opt 2: a file of game units (src-relative paths) kept at -O0")
     ap.add_argument("--build-id", help="the build's name in its logs, crash reports and the online CONNECT "
@@ -1374,7 +1374,7 @@ def main():
                     help="no disc bytes in the build: zeros and a recipe, filled from the player's own disc at start "
                          "(host/clean/; round CL, notes/online/ALPHA.md section 2)")
     ap.add_argument("--cflag", action="append", default=[],
-                    help="an extra compiler flag for the game units, Linux target (a diagnosis, notes/port/O2.md: "
+                    help="an extra compiler flag for the game units, Linux target (a diagnosis, docs/port/O2.md: "
                          "--cflag=-ftrivial-auto-var-init=pattern)")
     a = ap.parse_args()
     a.cc = a.cc or ("pinned" if a.opt else "system")

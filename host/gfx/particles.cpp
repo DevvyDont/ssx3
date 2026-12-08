@@ -713,7 +713,7 @@ void cPCGraphicsMan::RenderSnowBoxFluffs(const tSnowBoxData& box)
     snowBox(box, 1);
 }
 
-// ---- round F2: the snow boxes and the sun's flare between ticks (notes/port/FRAMERATE.md section 12) --------------
+// ---- round F2: the snow boxes and the sun's flare between ticks (docs/port/FRAMERATE.md section 12) --------------
 
 int GfxSnowAt(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, const unsigned char* dataB, float alpha,
               int ticks, unsigned char* state)

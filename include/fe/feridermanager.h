@@ -31,7 +31,7 @@ void operator_delete(int* p);
 
 struct cFERiderManager {
     // The host has six (kMaxHumans): the online hub's rider scene shows a lobby's six riders (pc/hub/hubscene.cpp;
-    // notes/online/HUB.md section 17). Riders 0 and 1 stay the two local players'; the PS2 keeps retail's two.
+    // docs/online/HUB.md section 17). Riders 0 and 1 stay the two local players'; the PS2 keeps retail's two.
 #ifdef HOST
     enum { kMaxHumans = 6 };
 #else

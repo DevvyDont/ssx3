@@ -1,6 +1,6 @@
 /**
  * @file freeride.h
- * @brief Free Ride's world for 2-6 riders (round OF1; notes/online/MODES_ONLINE.md section 8): every rider's
+ * @brief Free Ride's world for 2-6 riders (round OF1; docs/online/MODES_ONLINE.md section 8): every rider's
  *        surroundings resident (the union of the riders' locations), the section commits staged on the tick, six
  *        spawns at the host's start point, the world's event triggers ignored, no collectibles or money, a session
  *        timer, finish zones on or off and the host's end. Behind the descriptor's "freeride 1" (pc/net/race.cpp).

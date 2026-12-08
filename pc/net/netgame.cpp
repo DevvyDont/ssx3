@@ -1,4 +1,4 @@
-// pc/net/netgame.cpp: the online session in the game (rounds N1B, N1C; notes/online/SESSION.md, DESIGN.md 4.1, 4.6,
+// pc/net/netgame.cpp: the online session in the game (rounds N1B, N1C; docs/online/SESSION.md, DESIGN.md 4.1, 4.6,
 // 5). Host build only; inert unless SSX3_SERVER or SSX3_CONNECT is set (the classic gate and offline play are
 // unchanged).
 //
@@ -44,7 +44,7 @@
 // began; PcNetLoadHold), SSX3_NET_EXIT_HOLD=MS (round OL3b: the exit waits MS ms after the session's teardown, so the
 // game's thread runs frames past it, as a slow exit's would; AtExit).
 //
-// Round N3A (pc/net/secure.h, notes/online/TOKENS.md): SSX3_NET_KEY_FILE=file (64 hex digits, the key the backend and
+// Round N3A (pc/net/secure.h, docs/online/TOKENS.md): SSX3_NET_KEY_FILE=file (64 hex digits, the key the backend and
 // the servers share) makes the server accept connect tokens only and seal every packet; without it the server says
 // loudly that it runs plain (LAN / test mode). SSX3_NET_RACE_ID=N (the race id tokens must name; default the
 // descriptor's seed) and SSX3_NET_PUBLIC=ip:port (the address tokens must name; default the bind address, or only the

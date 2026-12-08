@@ -1,4 +1,4 @@
-"""Track import T2 (round T2A): the validator's checks for IR 1.1's object kinds (notes/tracks/IR.md 11.7): models,
+"""Track import T2 (round T2A): the validator's checks for IR 1.1's object kinds (docs/tracks/IR.md 11.7): models,
 vertices, instances, colours, collision, rails (E1), the sky's 1.1 geometry, and their provenance."""
 import math
 

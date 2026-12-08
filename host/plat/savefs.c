@@ -1,4 +1,4 @@
-// Host platform layer: plat/save's file system helpers (savefs.h; notes/port/SAVE.md).
+// Host platform layer: plat/save's file system helpers (savefs.h; docs/port/SAVE.md).
 //
 // Windows: every path goes through the UTF-16 ("W") APIs, so a save folder under a non-ASCII user name works; a
 // replacing rename is MoveFileExW(REPLACE_EXISTING | WRITE_THROUGH) after FlushFileBuffers. POSIX: fsync the

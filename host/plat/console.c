@@ -1,4 +1,4 @@
-// Host platform layer: plat/console, the developer console (see console.h; notes/port/CONSOLE.md). Never compiled by
+// Host platform layer: plat/console, the developer console (see console.h; docs/port/CONSOLE.md). Never compiled by
 // the PS2 build.
 #include "console.h"
 #include "gfxsettings.h"

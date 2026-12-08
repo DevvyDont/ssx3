@@ -1,5 +1,5 @@
 // pc/net/secure.cpp: connect tokens and authenticated encryption for the online session (round N3A; pc/net/secure.h,
-// notes/online/TOKENS.md). Host build only. Every byte layout here is TOKENS.md's; all integers little-endian.
+// docs/online/TOKENS.md). Host build only. Every byte layout here is TOKENS.md's; all integers little-endian.
 #include "secure.h"
 
 #include <stdio.h>

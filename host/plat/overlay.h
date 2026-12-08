@@ -1,4 +1,4 @@
-// Host platform layer: plat/fs's file overlay and file-access log (track import T0a, notes/tracks/T0.md). Never
+// Host platform layer: plat/fs's file overlay and file-access log (track import T0a, docs/tracks/T0.md). Never
 // compiled by the PS2 build.
 //
 // The overlay: host directories mounted over the disc, in order (SSX3_MOUNTS, else the save folder's mounts.txt).

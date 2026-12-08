@@ -1,9 +1,9 @@
-// pc/net/match.cpp: a private lobby's match rules (round OL1a; notes/online/MODES_ONLINE.md section 10): heats for
+// pc/net/match.cpp: a private lobby's match rules (round OL1a; docs/online/MODES_ONLINE.md section 10): heats for
 // every event, contact, the host's end. The descriptor's lines (pc/net/race.cpp) are `heats N`, `heat_score
 // best|total`, `race_score points|time`, `contact 0|1` and `host S`; the free ride's `end T` ends any event for tests.
 //
 // Heats. A heat ends at the first tick the game flow is at the finish line (kGFSM_Finishline): the results gate
-// releases the finish there at finish + 32 on every machine (notes/online/ROLLBACK.md section 13), so the heat's end
+// releases the finish there at finish + 32 on every machine (docs/online/ROLLBACK.md section 13), so the heat's end
 // tick E is the same everywhere. Each rider's place, score (trick events: points; races: the finish time in 1/60 s)
 // and did-not-finish are recorded then, in a page the rollback keeps (a re-simulated end records again). After a heat
 // other than the last, no machine simulates a tick past E: an online client waits until E is confirmed (every input

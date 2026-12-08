@@ -1,5 +1,5 @@
 """SSX Tricky's particle emitters (effect record 2) -> the Track IR's particles chunk (IR schema 1.15;
-notes/tracks/IR.md 26, TRICKY.md 24).
+docs/tracks/IR.md 26, TRICKY.md 24).
 
 Sources, all on the user's disc, read only, at convert time: the SSF's effect records (each emitter's parameters),
 the PBD's instance matrices (an emitter placed on an instance the IR leaves out), DATA/TEXTURES/PARTICLE.SSH (the

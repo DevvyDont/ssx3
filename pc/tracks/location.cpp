@@ -1,4 +1,4 @@
-// pc/tracks/location.cpp: the virtual location 22 (track import round T0b; notes/tracks/PLAN.md 2.3, LOCATION22.md).
+// pc/tracks/location.cpp: the virtual location 22 (track import round T0b; docs/tracks/PLAN.md 2.3, LOCATION22.md).
 // Host build only.
 //
 // Location 22 is EA's debug slot: record "Debug Track" / dbg / DBG, a map row of one section (BE 49, named dbg) with no

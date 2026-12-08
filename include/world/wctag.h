@@ -5,7 +5,7 @@
 // the high 24 bits. Retail decodes it as (word >> 8) << 2, through the struct's bitfield or through views of the raw
 // word (tables read as unsigned int arrays, helpers that take the word by value).
 //
-// PORT (round MEM1; notes/port/LIMITS.md, "World cache tags"): 24 bits of (pointer >> 2) reach 64 MB, and the host's
+// PORT (round MEM1; docs/port/LIMITS.md, "World cache tags"): 24 bits of (pointer >> 2) reach 64 MB, and the host's
 // arena reaches 128 MB (host/plat/mem.c). On the host a pointer at or above 64 MB is stored "far": the field holds
 // kWcTagFar and the whole pointer sits in the tag word's shadow (host/plat/mem.c PlatWcTagSet: a host mapping
 // outside the arena, at the word's offset in it). Below 64 MB the word is the PS2's. Every decoder reads through
@@ -15,7 +15,7 @@
 // faults at once: it never reads the wrong data.
 //
 // The tag stays 4 bytes, so the tables and the game heap keep the PS2's layout. The shadow is outside the rollback
-// set: a far tag is written only while sections load (no rollback point is taken then: notes/online/DETERMINISM.md),
+// set: a far tag is written only while sections load (no rollback point is taken then: docs/online/DETERMINISM.md),
 // or it is one of the streamed image tags the rollback keeps live (pc/net/rollback.cpp BuildRanges).
 
 #ifdef HOST

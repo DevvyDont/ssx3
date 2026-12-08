@@ -1,4 +1,4 @@
-// pc/net/protocol.cpp: the online session's packet formats (round N1B; notes/online/SESSION.md). Host build only.
+// pc/net/protocol.cpp: the online session's packet formats (round N1B; docs/online/SESSION.md). Host build only.
 // The encoders write little-endian fields one by one (no struct images: the Linux and Windows builds must agree on
 // every byte); the decoders check every length and value domain, so a malformed or hostile packet is dropped whole.
 #include "protocol.h"

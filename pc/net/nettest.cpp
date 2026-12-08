@@ -1,4 +1,4 @@
-// pc/net/nettest.cpp: the online session's self-test (round N1B; notes/online/SESSION.md). Host build only.
+// pc/net/nettest.cpp: the online session's self-test (round N1B; docs/online/SESSION.md). Host build only.
 //
 // PcNetSelfTest runs the unit tests (quantisation against cInputSync's formulas, the packet codecs and a fuzz of their
 // decoders, the conditioner's loss and delay) and then a loopback race: a server and two clients in this process,

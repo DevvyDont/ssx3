@@ -1,4 +1,4 @@
-// pc/net/notice.cpp: the online race's "RECONNECTING..." (round N3E; notes/online/SESSION.md section 14) and the
+// pc/net/notice.cpp: the online race's "RECONNECTING..." (round N3E; docs/online/SESSION.md section 14) and the
 // big text of round N3G's "WAITING FOR PLAYERS" (pc/net/prerace.cpp, section 16). Host build only; draws nothing
 // offline.
 //

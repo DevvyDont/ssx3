@@ -1,4 +1,4 @@
-// pc/hub/hubrules.cpp: a private lobby's rules, and Quick Match's defaults (round OL1b; notes/online/HUB.md section
+// pc/hub/hubrules.cpp: a private lobby's rules, and Quick Match's defaults (round OL1b; docs/online/HUB.md section
 // 25, MODES_ONLINE.md sections 6.1-6.2 and 10.4). Host build only.
 //
 // The rules are the lobby settings' `rules` (PcHubRules): the host picks them on the lobby's rules sheet

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""save_fixture.py: a non-fresh memory card save for the online gates (round N6, notes/online/SESSION.md section 21).
+"""save_fixture.py: a non-fresh memory card save for the online gates (round N6, docs/online/SESSION.md section 21).
 
 Round N6's desync: the boot's autoload loaded a player's career save before the online races copied "the boot's
 profiles", so that player's AI riders rode with their career's records on their machine only. A gate that starts

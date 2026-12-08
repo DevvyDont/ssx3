@@ -15,7 +15,7 @@ Containers: SHPS shape files (also RefPack-packed whole, as the TXP.BIG members 
 Output: OUTDIR/<container>/<index>_<name>.png (and _mipN.png with --mips). The PNGs are derived from the user's disc:
 write them to a scratch directory, never to a tracked one. This tool contains no game data.
 
-What it reproduces (notes/port/TEXTURES.md has the evidence):
+What it reproduces (docs/port/TEXTURES.md has the evidence):
   - shape types 1 (PAL4), 2 (PAL8), 3 (RGB15 -> PSMCT16), 5 (RGB32), each optionally RefPack-packed (type | 0x80);
   - the "swizzled" flag 0x2000 (texel formats INDEX8S / INDEX4S): the data is a PSMCT32 image that the game uploads
     at half / quarter size; the texels are recovered by writing it into a model of GS local memory as PSMCT32 and

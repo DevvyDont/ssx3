@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track import T2 (round T2A): codecs for SSX 3's object blocks (notes/tracks/FORMAT.md 12-16):
+"""Track import T2 (round T2A): codecs for SSX 3's object blocks (docs/tracks/FORMAT.md 12-16):
 
     type 2  Model         decode_model / encode_model
     type 3  Instance      decode_instance / encode_instance (the record and its DMA data: chains + baked colours)

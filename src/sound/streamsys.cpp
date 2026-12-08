@@ -472,7 +472,7 @@ int cStreamInstance::GetCurrActiveSampleHandle()
 {
 #ifdef HOST
     // SNDSTRM_status fills a SNDSTREAMSTATUS, 3 words: with 2 the third overwrote the next stack slot (at -O2 a
-    // saved register: notes/port/O2.md)
+    // saved register: docs/port/O2.md)
     int st[3];
 #else
     int st[2];

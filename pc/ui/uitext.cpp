@@ -1,4 +1,4 @@
-// pc/ui/uitext.cpp: pc/ui's text, drawn by the game's own text path (round H8; notes/online/HUB.md section 29). Host
+// pc/ui/uitext.cpp: pc/ui's text, drawn by the game's own text path (round H8; docs/online/HUB.md section 29). Host
 // build only.
 //
 // pc/ui has no font of its own. Every string it shows goes through the front end's font and code:
@@ -19,7 +19,7 @@
 // a widget's data there, is pc/ui's own shadow colour, kShadow); kPcUiBold has no game equivalent (the font has one
 // weight): the regular weight is drawn. Colours: pc/ui's are the shown values (Argb). A character the font lacks is
 // left out (logged once).
-// Round OL4 (notes/online/HUB.md section 32): every draw sets up the front end's 2D itself (Scope2D:
+// Round OL4 (docs/online/HUB.md section 32): every draw sets up the front end's 2D itself (Scope2D:
 // cUIEngine::render2D's draw state, view and 640 x 480 orthographic viewport), so the text draws in any state. The
 // hub's pages draw inside a UI engine's render2D and had it; the loading screen (game_load_2d replaces
 // cUIEngine_render2D) did not, and its glyphs went through whatever view the game had left: no text at all on the

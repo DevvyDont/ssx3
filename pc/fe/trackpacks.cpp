@@ -1,4 +1,4 @@
-// pc/fe/trackpacks.cpp: the "Track Packs" menu for imported tracks (round FE2; notes/tracks/FE.md, FE_PROPOSAL.md
+// pc/fe/trackpacks.cpp: the "Track Packs" menu for imported tracks (round FE2; docs/tracks/FE.md, FE_PROPOSAL.md
 // section 7, the user's design). Host build only.
 //
 // Select Peak gets a 4th row, "Track Packs": the map template's spare "Mountain" row (FE.LUI), which setupPeakInfo

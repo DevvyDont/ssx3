@@ -2,7 +2,7 @@
 //
 // The algorithm and the default secret are xxHash's (Yann Collet, BSD 2-Clause: github.com/Cyan4973/xxHash), written
 // out here for the one use the port has, scalar and one-shot with seed 0; checked against xxhash.h 0.8.3 on inputs of
-// every length from 0 to 4,200 bytes and on longer ones (notes/port/SETTINGS.md, the texture pack).
+// every length from 0 to 4,200 bytes and on longer ones (docs/port/SETTINGS.md, the texture pack).
 #include "xxh3.h"
 
 #include <string.h>

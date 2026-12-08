@@ -1,4 +1,4 @@
-// pc/optionsmenu.cpp: the PC's tabbed option pages (see optionsmenu.h; rounds O1, O3, K2; notes/port/OPTIONS.md).
+// pc/optionsmenu.cpp: the PC's tabbed option pages (see optionsmenu.h; rounds O1, O3, K2; docs/port/OPTIONS.md).
 // Host build only.
 //
 // Round K2 moved the page itself here from pc/graphicsoptions.cpp (round O1 / O3), so that Graphics Options and

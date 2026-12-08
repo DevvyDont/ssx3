@@ -1,4 +1,4 @@
-// pc/net/rollback.h: whole-state rollback of the simulation, and its sync test (online N0a; notes/online/ROLLBACK.md,
+// pc/net/rollback.h: whole-state rollback of the simulation, and its sync test (online N0a; docs/online/ROLLBACK.md,
 // DESIGN.md §4.2.3, §4.3, §4.3.1, RESIDENCY.md H1-H3). Host build only.
 #ifndef PC_NET_ROLLBACK_H
 #define PC_NET_ROLLBACK_H
@@ -26,7 +26,7 @@ int PcRollbackTickEnd(struct cGame* game);
 int PcRollbackResimulating(void);
 /**
  * The online layer's confirmed tick (round N0F): a finish asked for at or before it may start the results (the results
- * gate, notes/online/COVERAGE.md); until the first call the sync test's window stands in.
+ * gate, docs/online/COVERAGE.md); until the first call the sync test's window stands in.
  * @param aiTick the newest AI tick whose inputs are all final
  */
 void PcRollbackConfirm(int aiTick);
@@ -82,7 +82,7 @@ int PcRollbackRingTicks(void);
 /** Online statistics: rollbacks done, frames re-simulated, requests too deep for the ring. */
 void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* frames, unsigned int* tooDeep);
 /**
- * Round N4 (notes/online/ROLLBACK.md section 15): the server's state hash of race tick @p raceTick (AI tick @p aiTick)
+ * Round N4 (docs/online/ROLLBACK.md section 15): the server's state hash of race tick @p raceTick (AI tick @p aiTick)
  * has matched this client's: when the newest snapshot is SSX3_NET_SNAP_EVERY seconds older (default 5), the ring's
  * point of the frame entered after that tick is copied into the chain (SSX3_NET_SNAPS of them, default 3; 0: none),
  * with the tick's rebuilt pads. A snapshot is only ever of a confirmed state the server's hash vouches for.

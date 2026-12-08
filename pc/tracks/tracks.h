@@ -1,4 +1,4 @@
-// pc/tracks: imported tracks (notes/tracks/PLAN.md). Rounds T0a (the development track selector), T0b (the virtual
+// pc/tracks: imported tracks (docs/tracks/PLAN.md). Rounds T0a (the development track selector), T0b (the virtual
 // location 22, results kept out of the retail save), T0b2 (collect pools, the menus that leave the world) and T0c
 // (the world cache's pools). Host build only.
 #ifndef PC_TRACKS_TRACKS_H
@@ -105,7 +105,7 @@ struct cAI;
 void PcTracksHitsTick(struct cAI* ai);
 
 /**
- * Tricky's course sounds (pc/tracks/sounds.cpp, round R2C; notes/tracks/TRICKY.md 22). PcTracksSoundsLoad: world
+ * Tricky's course sounds (pc/tracks/sounds.cpp, round R2C; docs/tracks/TRICKY.md 22). PcTracksSoundsLoad: world
  * @p world's .snd / .bnk members from the big at @p path (from PcTracksRaceLoad); PcTracksSoundsClear: none (the bank
  * detached); PcTracksSoundsTick (hook tick_end): the delayed script sounds; PcTracksSoundsHits (hook
  * track_object_hits, from hits.cpp): the hit sounds of rider @p r's @p n object hits.
@@ -134,7 +134,7 @@ void PcTracksSoundsAt(int patch, const float at[3]);
 int PcTracksBigMember(const char* path, const char* want, unsigned int* off, unsigned int* len);
 
 /**
- * Tricky's crowds (pc/tracks/crowds.cpp, round R2D; notes/tracks/TRICKY.md 22.6). PcTracksCrowdsLoad: world
+ * Tricky's crowds (pc/tracks/crowds.cpp, round R2D; docs/tracks/TRICKY.md 22.6). PcTracksCrowdsLoad: world
  * @p world's .crw member (from PcTracksSoundsLoad); PcTracksCrowdsClear: none; PcTracksCrowdsTick (from
  * PcTracksSoundsTick, presented ticks only): the cells' animation; PcTracksCrowdMaterial (the renderer's RenderModel):
  * the material block a crowd instance is drawn with.
@@ -152,7 +152,7 @@ const struct tMaterialBlockRecord* PcTracksCrowdMaterial(const struct tInstanceR
  */
 int PcTracksTranslucentState(int* aref, int* keep);
 /**
- * Tricky's particle emitters (pc/tracks/particles.cpp, round R2F; notes/tracks/TRICKY.md 24). PcTracksParticlesLoad:
+ * Tricky's particle emitters (pc/tracks/particles.cpp, round R2F; docs/tracks/TRICKY.md 24). PcTracksParticlesLoad:
  * world @p world's .ptc member (from PcTracksSoundsLoad); PcTracksParticlesClear: none; PcTracksParticlesTick (from
  * PcTracksSoundsTick, presented ticks only): the delayed fires, the emitters' steps; PcTracksParticlesScript (the
  * world-sound hook): a script's PlayAudio fire, nonzero when @p sound was one; PcTracksParticlesFire: instance
@@ -168,7 +168,7 @@ void PcTracksParticlesFire(unsigned int handle, int event);
 void PcTracksParticlesHits(struct cRider* r, struct tIntersectInfo* hits, int n);
 
 /**
- * Tricky's waving flags and jumbotron screens (pc/tracks/screens.cpp, round R2H; notes/tracks/TRICKY.md 26).
+ * Tricky's waving flags and jumbotron screens (pc/tracks/screens.cpp, round R2H; docs/tracks/TRICKY.md 26).
  * PcTracksScreensLoad: world @p world's .scn member (from PcTracksSoundsLoad); PcTracksScreensClear: none;
  * PcTracksScreensTick (from PcTracksSoundsTick, presented ticks only): the flags' waves, the video's frame. The
  * renderer's RenderModel draws a flag's grid (PcTracksFlagMesh) and a screen's video (PcTracksMovieMaterial).
@@ -179,7 +179,7 @@ void PcTracksScreensClear(void);
 void PcTracksScreensTick(struct cGame* game);
 
 /**
- * Tricky's per-light lens effect (pc/tracks/lens.cpp, round R2K; notes/tracks/TRICKY.md 38). PcTracksLensLoad: world
+ * Tricky's per-light lens effect (pc/tracks/lens.cpp, round R2K; docs/tracks/TRICKY.md 38). PcTracksLensLoad: world
  * @p world's .lfx member (from PcTracksSoundsLoad); PcTracksLensClear: none. Hook track_lens_render (cGame::render,
  * per view) draws it. Presentation only.
  */
@@ -232,7 +232,7 @@ void PcTracksPoolsReport(void);
 /** A retail save write (@p site, kPcTrackSave*) was skipped for the track in location 22 (counted; logged once). */
 void PcTracksNoteSkippedSave(int site);
 
-/* Free Ride as a standalone single event (round FR1; pc/tracks/freeride.cpp, notes/tracks/FREERIDE.md). */
+/* Free Ride as a standalone single event (round FR1; pc/tracks/freeride.cpp, docs/tracks/FREERIDE.md). */
 /** 1 while the race is a standalone free ride: kGAMEMODE_FREERIDE off the career's path, from a Track Packs pick. */
 int PcFreeRideStandalone(void);
 /**

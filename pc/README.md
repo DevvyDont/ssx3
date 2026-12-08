@@ -29,7 +29,7 @@ The PS2 build never compiles `host/` or `pc/`. The host build (tools/pc/host_bui
    may take over from the PS2 code, the expression form `if (PC_HOOK_HANDLED(name, args...)) ...` is the literal 0
    on the PS2 (the branch folds away) and `PcHook_<name>(args...) != 0` on the PC; its hook is declared with
    `PC_HOOK_DECL_INT` and returns int (round P1: Game Options' entry "7", pc/options.cpp). The same form fixes the
-   retail calls that relied on a register the call left set (round QK1, pc/quirks.cpp, notes/port/QUIRKS.md): the
+   retail calls that relied on a register the call left set (round QK1, pc/quirks.cpp, docs/port/QUIRKS.md): the
    `quirk_` hooks make the call with the value the PS2 passed, always, classic included.
 3. **Whole-function overrides.** host/replaced_functions.txt lists the function, and a pc/ (or host/) definition
    replaces the game's at link time (host_build weakens the game's). Each row carries a hash of the decomp's
@@ -41,7 +41,7 @@ The PS2 build never compiles `host/` or `pc/`. The host build (tools/pc/host_bui
 
 - **Settings:** keys in the PC port's `settings.ini` (host/plat/settings.c, `PlatSetting` / `PlatSettingInt`,
   `SSX3_<KEY>` environment overrides), one prefix per feature (`online_...`), documented in
-  notes/port/SETTINGS.md. A feature's default is off (classic) unless the user decides otherwise (round M2's
+  docs/port/SETTINGS.md. A feature's default is off (classic) unless the user decides otherwise (round M2's
   `ps2_30fps_lock` defaults to off, the lock lifted, at the user's request).
 - **Classic, the master switch** (round M2): `classic = 1` (`SSX3_CLASSIC=1`) puts every pc/ feature at its classic
   value, whatever its own key says. **Every pc/ feature that changes the game must honour it:** read its setting
@@ -50,7 +50,7 @@ The PS2 build never compiles `host/` or `pc/`. The host build (tools/pc/host_bui
   on the game, which stay as set (the performance overlay and the other display rows of Graphics Options,
   pc/graphicsoptions.cpp: the menu only sets them; the features read them as they decide).
 - **Save data:** PC-only data goes in its own file in the save folder (`%APPDATA%\SSX3` on Windows, `SSX3_SAVE_DIR`
-  when set): `pc/<feature>.*`. The game's own saves (the `mc0` folder memory card, notes/port/SAVE.md) keep the
+  when set): `pc/<feature>.*`. The game's own saves (the `mc0` folder memory card, docs/port/SAVE.md) keep the
   PS2 format and never hold pc/ data.
 
 ## Gates (tools/full_check.sh)

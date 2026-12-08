@@ -1,4 +1,4 @@
-"""SSX (2000)'s disc, read only (notes/tracks/OG.md section 1).
+"""SSX (2000)'s disc, read only (docs/tracks/OG.md section 1).
 
 The user's image is one raw MODE2/2352 track (`SSX (USA).bin`): each 2352-byte sector holds 2048 user bytes at +24
 (Mode 2 Form 1). A plain 2048-byte ISO of the same disc, or a folder the disc was extracted to, read the same. ISO

@@ -1,4 +1,4 @@
-// Host graphics: gfx/console, the developer console's drawing (round C1; notes/port/CONSOLE.md). Never compiled by
+// Host graphics: gfx/console, the developer console's drawing (round C1; docs/port/CONSOLE.md). Never compiled by
 // the PS2 build.
 //
 // The console's state lives in plat/console (../plat/console.h); this draws it over a finished picture, at the

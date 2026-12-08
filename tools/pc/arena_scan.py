@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""arena_scan.py: the "nothing host-owned inside the arena" check (round N0E, notes/online/ROLLBACK_HOST.md).
+"""arena_scan.py: the "nothing host-owned inside the arena" check (round N0E, docs/online/ROLLBACK_HOST.md).
 
     python3 tools/pc/arena_scan.py --dump DIR [--dump2 DIR2] --exe EXE --objs BUILD [--brief]
 

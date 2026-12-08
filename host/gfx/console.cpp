@@ -1,4 +1,4 @@
-// Host graphics: gfx/console, the developer console's drawing (see console.h; notes/port/CONSOLE.md). Never compiled
+// Host graphics: gfx/console, the developer console's drawing (see console.h; docs/port/CONSOLE.md). Never compiled
 // by the PS2 build.
 #include "console.h"
 

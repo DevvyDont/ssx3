@@ -1,0 +1,1158 @@
+<!-- Published copy of the working note online/MODES_ONLINE.md (privacy-scrubbed and regenerated): do not edit it here. -->
+
+# Online Free Ride, Slopestyle, Big Air and Super Pipe for 2-6 humans: the design (round O1, 2026-12-06)
+
+The user (2026-12-06): whether to start Free Ride and Slopestyle / Big Air online now or first make 2-6 player races robust
+
+Main's answer: harden races first (round N11, running meanwhile), and design the modes now, in notes; implementation
+after the user approves this design. This is that design: notes and measurements only, no code lands. Player-visible
+text says "Slopestyle" (memory mode-name-slopestyle); identifiers keep "freestyle". Read with DESIGN.md (the model),
+RACE.md (the descriptor), SESSION.md §20-25, RESIDENCY.md, docs/port/MODES.md, CAREER.md and docs/tracks/FREERIDE.md
+/ FREESTYLE.md (the single-player versions on imported tracks). Evidence tags as elsewhere: [M] measured this round,
+[C] read in the decomp (src/), [I] inferred.
+
+## 0. The answer, in plain terms
+
+- **The trick events are close.** SSX 3 already has an online version of Slopestyle, Big Air and Super Pipe: the
+  2003 online game's and Multi Play's (game path 2, handler `cGMMPSlopeHandler`), two humans on the course at once,
+  one shared clock, the best score wins. Our descriptor runs it today [M]: 2-human Big Air and Super Pipe run to the
+  results with no fault, and a 6-human Super Pipe passes the rollback sync test with wrong predictions (0 failures).
+- **Two two-player limits break 3-6 humans** [M]: (1) the results rank only riders 0 and 1
+  (`sortScores(2)`): with 6 humans the best score placed 5th; (2) Slopestyle's checkpoint counter is a 2-entry array
+  indexed by the rider: the first checkpoint a rider 2-5 takes writes past it, and the game hangs (3 humans) or
+  crashes (6 humans). A scratch switch that ignores those riders' checkpoints lets 3 and 6 humans ride to the
+  results. Both are small host-only fixes in the M1 slice below; the rest is lobby, HUD and results work.
+- **Free Ride is a different job.** Retail SSX 3 has free ride only inside Conquer the Mountain, for one rider. Its
+  world follows that one rider: world-script triggers that any human rides through load a new location and unload
+  every section outside it, and one rider's station menu or event start stops or switches the whole session. Six riders
+  spread over a peak therefore need a host-side section manager that keeps the union of the riders' locations, on
+  the rollback timeline. Measured below (section 3); planned as M2 (one location) and M3 (the whole peak).
+- **Recommendation:** M1 (the three trick events, 2-6 humans, humans only) right after N11; M2 (Free Ride on one
+  location, e.g. a backcountry run, as a timed session) next; M3 (Free Ride across a peak) only after M2 has been
+  played; whole-mountain and cross-peak free ride stay with online Conquer the Mountain (stretch).
+
+## 1. How each mode works in SSX 3
+
+### 1.1 The events and their locations [C: include/be/beintnewrace.h]
+
+| Mode (game mode / event) | Locations (`eBELocationID`) | Peak 1 event (single event) |
+|---|---|---|
+| Slopestyle (`kGAMEMODE_SLOPESTYLE` 1 / `kGAMEEVENT_SLOPESTYLE` 1) | `ASS1` 5, `DSS2` 6, `ESS3` 7 | R&B |
+| Big Air (2 / `kGAMEEVENT_BIGAIR` 3) | `ABA1` 8, `CBA2` 9, `EBA3` 10 | Crow's Nest |
+| Super Pipe (`kGAMEMODE_HALFPIPE` 3 / `kGAMEEVENT_SUPERPIPE` 2) | `BHP1` 11, `CHP2` 12, `EHP3` 13 | The Junction |
+| Free Ride (4 / `kGAMEEVENT_FREERIDE` 12) | the career's world (stations `HUB_A`-`HUB_E` 17-21, backcountry `ABC1`-`EBC3` 14-16) | none (career only) |
+
+**Online's valid combinations (round HL2; HUB.md section 31).** An online event runs only on its own courses. The
+table is the game's own: `cBENewRaceInterface::getLocationDefaultGameEvent` / `getLocationDefaultGameMode`
+(src/be/beintnewrace.cpp, matched) give each location its event and mode, `getDefaultGameMode` and gameEventDB's
+`iValidMode` each event its mode; the locations' file names say the same (`RA` race, `SS` Slopestyle, `BA` Big Air,
+`HP` the half pipe, `BC` backcountry):
+
+| Event (online name) | mode / event | Courses (`eBELocationID`) | Formats | Path |
+|---|---|---|---|---|
+| Race | 0 / 0 | 0-4 (`ARA1`-`ERA5`) | none | 2 |
+| Slopestyle | 1 / 1 | 5-7 (`ASS1`, `DSS2`, `ESS3`) | Jam, Showoff | 2 |
+| Big Air | 2 / 3 | 8-10 (`ABA1`, `CBA2`, `EBA3`: Much-2-Much is 10) | Jam, Showoff | 2 |
+| Super Pipe | 3 / 2 | 11-13 (`BHP1`, `CHP2`, `EHP3`) | Jam, Showoff | 2 |
+| Free Ride | 4 / 12 | 14-16 offered (`ABC1`-`EBC3`; the stations 17-21 are the game's too, not offered) | none | 0, `freeride 1` |
+
+Location 22 (an imported track) takes any of them, and location 0 under `SSX3_DEV_TRACK` (the dev selector's imported
+course). Track Packs tracks are not raced online yet: the descriptor has no imported-track key, so a pack track would
+race Snow Jam under its own name; the lobby greys them and the service refuses them.
+
+The fourth Peak 1 freestyle entry of Single Event, Happiness Jam, is the backcountry points event
+(`cGMRivalPointHandler`, location 14; FREESTYLE.md §7.3); it is not part of this design.
+
+### 1.2 The trick events: one handler per game path [C: src/main/gamemode.cpp]
+
+`cGameModeMan::initGameMode` picks the handler by game path. All three trick events share each handler.
+
+| | Career (path 0) | Single Event (path 1) | Multi Play and 2003 online (path 2) |
+|---|---|---|---|
+| Handler | `cGMBigAirHandler` (0x7C) | `cGMBigAirHandler` | `cGMMPSlopeHandler` (8 bytes: vptr + `short LastCheckpointHit[2]`) |
+| Heats | 3: heat 1, heat 2 (a retry), the final heat 3 for a top-3 place; scores summed per heat (`uiScore[3][10]`) | the final heat only | the final heat only (`iHeatNum` 3, `bIsLastHeat`) |
+| Riders on the course | the human + `iNumberAI - iSimAI` AI | the human + 1 AI rider in Slopestyle (`iNumberAI` 5, `iSimAI` 4); the human alone in Big Air and Super Pipe (`iSimAI` 5) | the humans only (`iNumberAI` 0, `iSimAI` 0) |
+| The other scores | simulated: `fillScoreTable` asks `cBENewRaceInterface_getSimThreshold` for each simulated rider's score per heat | the same | none: every score is ridden |
+| Clock | `getTimeLimit(race, heat)` x 60 (simDB per location and heat) | the same, heat 3 | `getTimeLimit(race, 3)` x 60, one clock for both riders |
+| Slopestyle checkpoints | each adds its seconds to the clock (`riderCheckpointHit`) | the same | only the rider whose checkpoint count passes the other rider's adds them (the leader extends the shared clock) |
+| Ranking | `sortScores(iNumberAI + 1)` | the same | `sortScores(2)` |
+| Career effect | `recordDifficultyWin / Loss`, unlocks, points | none | none |
+
+- **Scoring** is the rider's trick points, `cRiderMetrix::Totals.TotalPoints` (tricks, multipliers, the point
+  icons); there is no judging. `raceFinish` stores it when the rider crosses the finish.
+- **The clock running out** before the finish is a did-not-finish with score 0 (`cRider::updateFinishTest`,
+  `cGameModeMan::bDidNotFinish`; FREESTYLE.md §11.2). In Big Air and Super Pipe the riders normally finish well inside
+  it [M: section 4].
+- **The end:** `cAI_isRaceFinished` once every rider has finished or timed out; then Finishline, PostEvent and the
+  results (`cOVState_FINAL_STANDINGS`) over the replay, as for races (COVERAGE.md §2).
+- **Medals:** gold / silver / bronze icons by the first three rows in a final heat; in Multi Play's trick events
+  the better human's alone, none on a tie (round N7 applied it to every human of a descriptor race:
+  `PcHook_net_results_medals`).
+- **HUD:** one view per client online (`cOVStateHUD1P`). For events 1-3 its flags row has the standings panel (flag
+  0x10): the local score slotted into the top three of `uiFinalScores`. Offline those are the simulated scores; in
+  path 2 they are filled only as riders finish, so live opponents show 0 until then [C: host/drafts
+  cOVStateHUD1P_onUpdate.cpp].
+- **Contacts** between riders are the same simulation as in races (shoulder checks, knock-downs) [I]; the sync
+  test covered Multi Play contact in races (COVERAGE.md §4).
+
+### 1.3 Free ride [C: gamemode.cpp, game.cpp, seg_1FBE38.cpp; CAREER.md; FREERIDE.md]
+
+- **Where it exists:** only in Conquer the Mountain (path 0). `cGMFreerideHandler::init`: one rider
+  (`iCharacters[humanRider]`), no AI, no clock, no point target, results locked, `bIsTimedEvent` 0. The AI's
+  state is `AIS_Freeride` (2); the gate is skipped (`cGFGateState::gainFocus`, modes 4-6). On path 2 the event
+  falls to `cGMMPRaceHandler` (`initGameMode`'s default): Multi Play has no free ride.
+- **Its world is one location at a time.** `cSectionMan` (one per game) holds a current location (`+0x1BC`); its
+  `load` and `activate` unload every section outside the new location's list (the skies excepted). Locations change
+  through the world scripts' `Section` command (load, activate, user select) and `SetGameMode` (an event start),
+  run by whichever rider's script fires, **if that rider is not a computer** (`!isComputer()`: any human).
+  Each change goes SectionLoad (11) -> TrackStart (10) -> Riding, the rider riding on through it (CAREER.md).
+- **Riding into an event** (`SetGameMode` -> `cSectionMan::eventbegin`, path 0 and game mode 4 only) switches the
+  whole game into that event: EventStart, PreEvent (waits for Cross), the event's rules.
+- **Its end:** none; the career leaves through the pause menu's Transport or the lodge. Track Packs' standalone Free
+  Ride (FR1, pc/tracks/freeride.cpp) gives an imported track an end (its finish line) and shows the points
+  challenge's screens; a retail peak's standalone free ride is FREERIDE.md §4 item 4 (not built).
+- **What is tracked:** the trick points (`Totals.TotalPoints`), and in the career collectibles and money (the HUD's
+  free-ride row, event 12).
+
+### 1.4 Every two-player (or one-player) limit met, for 3-6 humans
+
+| # | Limit | Where [C] | Effect with 3-6 humans | Evidence |
+|---|---|---|---|---|
+| L1 | `sortScores(2)` | `cGMMPSlopeHandler::raceFinish` | only riders 0 and 1 are ranked; riders 2-5 keep places 3-6 by index, whatever their scores; the medal follows | [M] ba6, sp6, ss6cl |
+| L2 | `short LastCheckpointHit[2]` in an 8-byte object, indexed by `cRider::getAIIndex()` (`cRiderMetrix::evCheckpoint` -> `riderCheckpointHit`) | `cGMMPSlopeHandler` | Slopestyle: riders 2-5 write past the handler's allocation at their first checkpoint: a hang (3 humans) or a crash (6) | [M] ss3, ss6 (exit 139), confirmed by the scratch switch |
+| L3 | the leader rule compares a rider with "the other" of riders 0 and 1 only | `cGMMPSlopeHandler::riderCheckpointHit` | rider k extends the clock when it passes rider 0's count, not the field's | [C] |
+| L4 | `iCharacters[0..1]` / `iCheatCharacters[0..1]` set, the rest -1 | `cGMMPSlopeHandler::init` | none seen: the descriptor gives each human its character (as for `cGMMPRaceHandler`, RACE.md §11.4) | [M] the worn lines |
+| L5 | the standings panel shows `uiFinalScores` (finished riders only) | `cOVStateHUD1P::onUpdate` | live opponents' scores read 0 until they finish; closed in round UX2 (HUB.md 28.1: the live panel) | [C] |
+| L6 | the bragging-rights records, the replay's input caches, the results' rows and medals | (rounds N7, N10) | already handled for 6 humans in races; the same code serves the trick events | [M] ba6, sp6 results |
+| L7 | free ride: one rider; one `cSectionMan` location; any human's trigger moves it | `cGMFreerideHandler`, `cSectionMan::load / activate`, `SectionFunc` | other riders' sections unload under them | [C], [M] section 3 |
+| L8 | free ride: no start position for riders 1-5 | the location's start (one point) | riders 1-5 spawn at unrelated points far off the course and are reset near the start after 2,500-3,000 ticks | [M] fr6i0 |
+| L9 | free ride: a trigger's game state is global | `SectionFunc`'s UserSelect commands, `SetGameMode` -> `cSectionMan::eventbegin` | one human's station prompt (UserSelect) or event gate stops everyone's free ride | [M] UserSelect at AI 4,385 (fr1s, fr6s); [C] the event start |
+| L10 | free ride: no intro, no countdown | the descriptor's `intro 1` release | `intro 1` crashes at the release (`cOVStateManager_gotoNextOverlay` on no overlay); `intro 0` runs | [M] fr1, fr6 |
+
+Round N11 (hardening races) audits pc/net, pc/hub and the races' two-player limits; L1-L3 and L5 are in the trick
+events' handler and HUD, outside that audit (STATE_n11: see section 7).
+
+## 2. What online needs, per mode
+
+### 2.1 The descriptor and the lobby
+
+The descriptor already carries location, path, mode and event (RACE.md §2). Each mode online:
+
+| | Slopestyle | Big Air | Super Pipe | Free Ride (M2 / M3) |
+|---|---|---|---|---|
+| path / mode / event | 2 / 1 / 1 | 2 / 2 / 3 | 2 / 3 / 2 | a new host-only online free ride on path 2 (not path 0: no career, no transport, no events) [I] |
+| locations | 5-7 | 8-10 | 11-13 | M2: one location (e.g. a backcountry run, 14-16); M3: a peak |
+| humans / AI | 2-6 / 0 | 2-6 / 0 | 2-6 / 0 | 2-6 / 0 |
+| new fields | `runs` (1 by default; see D2), `clock` (the game's, or a lobby value) | `runs`, `clock` | `runs`, `clock` | `session` (seconds), `spawn` (start spread), `events` (0: event gates ignored) |
+
+Lobby options (the hub's Quick Match has a "Slopestyle" tab waiting for this: pc/hub/hubpages.cpp): the event
+(Slopestyle / Big Air / Super Pipe), the course, the run count, My Rules toggles that every rider shares (full boost,
+no ubers ...: the game's `My Rules` list, MODES.md), and later the peak for Free Ride.
+
+### 2.2 Authority, start and end
+
+- **The server simulates, as for races** (DESIGN.md §0): inputs only, rollback on the clients. The trick events are
+  the same `cAI` race loop with a different handler; nothing new on the wire. [M] the 6-human Super Pipe and the
+  2-human Big Air pass the sync test (K = 8, wrong predictions) with 0 failures.
+- **Start:** the countdown and the gate, as races (the barrier and the intro release work: [M] every trick probe).
+- **End:** every rider finished or timed out (the game's rule). The finish -> results gate (`PcRollbackGateOnly`,
+  finish + 32) applies unchanged [M: the sync runs end 32 ticks after the plain runs].
+- **Several runs** (D2): the game's online event is one run. A best-of-N would restart the heat per run on every
+  machine at the same tick (the restart path exists: the post-race menu's Restart, COVERAGE.md §5), keeping each
+  rider's best (the career's per-heat `uiScore` table is the model). Host-only, in the handler.
+- **Free Ride:** a timed session (D3) that ends for everyone at the same server tick; each rider's points shown as a
+  results table at the end; or no end and a leave button (the hub's).
+
+### 2.3 Results and rewards
+
+- The trick events' results screen is the races' (`cOVState_FINAL_STANDINGS`): place, rider, score; DNF rows; the
+  medal of the best human (the game's Multi Play rule) or of every human in the first three (D4).
+- To the backend: per rider, score, DNF, and later the run scores (DESIGN.md §6 item 18).
+- Career: none (the user's rule for standard play, HUB.md §13: maxed stats, no save effect). Career rewards belong
+  to online Conquer the Mountain (D5).
+
+### 2.4 Spectating, rejoin, bots, collisions, HUD
+
+- **Spectating** after the finish: the races' (RACE.md §13.4), unchanged; in Free Ride, any rider at any time.
+- **Rejoin:** the dropped rider continues under the server's input bot (DESIGN.md §4.6). A bot that rides forward
+  scores little in a trick event; that is the game's fairness question (D6: the bot's score counts, or a DNF).
+- **AI fill:** none in the trick events online (the game's Multi Play has none; Big Air and Super Pipe single events
+  put no AI rider on the course either; their AI are simulated scores). Optional "ghost" targets: the simulated
+  scores (`getSimThreshold`) shown as the medal thresholds (D1).
+- **Collisions:** on, as in races and Multi Play (the game's own); a lobby option "no contact" would be a new rule
+  (D7).
+- **HUD for six:** the 1P HUD plus the nametags and slot colours (RACE.md §13); the standings panel needs live
+  scores (L5): a host-only form that reads each rider's `Totals.TotalPoints` while riding. *Done in round UX2*
+  (HUB.md 28.1: hook `net_hud_standings`, the top three by live score in place of the course place).
+
+## 3. Free Ride's world: measured
+
+### 3.1 What the game does with six riders
+
+Runs fr1s / fr6s: the debug build d3 logs every `Section` command and `cSectionMan::load / activate`.
+
+| AI tick | Rider | World script | Effect on everyone |
+|---|---|---|---|
+| 0 | - | `activate(14)` | Happiness (`ABC1`) current |
+| 2,421 | 0 | `Section` Load, script location 18 -> `load(17)` (`HUB_A`, mode free ride) | location 17 queued; **every section outside its list unloaded at once**, Happiness's top among them |
+| 2,998 | 3 | the same Load (rider 3 reached the trigger) | nothing new (6 humans only) |
+| 3,061 | 0 | Activate -> `activate(17)` | SectionLoad -> TrackStart -> Riding; the descriptor's race tick restarts here |
+| 3,818 | 3 | SkySwap | the sky swap flag (6 humans only) |
+| 4,385 | 0 | UserSelect | the game enters UserSelect (the station's menu): every rider stops |
+
+- **Riders 1-5** spawned off the course (L8), were reset onto Happiness's top from AI ~2,500, and after rider 0's
+  Load fell through the void at the fall speed cap (3,333 units/s; 2-7 of 35 tick-log samples per rider after AI
+  2,421) and were reset again, until from AI ~3,450 they sat stuck at the void's edge (x ~ -40,500, speed < 400):
+  the endless out-of-bounds respawn MODES.md (C1) described for one rider, here caused by another rider's trigger.
+- **Rider 0's ride is the same with 1 and 6 humans** (identical positions at every logged tick to AI 3,001): the
+  simulation is otherwise unaffected, and deterministic (the hashes of two runs agree).
+- **So:** a shared free ride cannot follow the game's one-location rule. M2 holds one location for the session and
+  ignores the world's section triggers; M3 replaces the rule with a per-rider location and the union.
+
+### 3.2 What must be resident, and the memory budget
+
+Sizes from RESIDENCY.md §2 (decoded pages, round N0C) [M], the budget [I]:
+
+| Case | Server and every client (simulation: sections) | Each client only (hull pages: textures, light maps) | PS2 limit |
+|---|---|---|---|
+| M1 trick events | the event's location: 4.6-6.3 MB, constant | 4-6 pages around its camera, 3-5 MB | fits (53 x 128 KB = 6.6 MB) |
+| M2 one location | the same: one location, constant | the same | fits; nothing raised |
+| M3 a peak, 6 riders in up to 6 locations | the union of the riders' locations: up to the whole area set, peak 1 (areas A + B) 26.8 MB, peak 2 (C + D) 27.3 MB, peak 3 (E) 19.8 MB | its own camera's pages (the presentation pool, RESIDENCY H1) | the section pool (6.6 MB) must be raised; the arena has ~29 MB free below 64 MB |
+| Riders on two peaks | two peaks' unions plus a second sky (the sky pool holds two skies: 2 x 16 KB) | the same | not possible in the game (one location, one Transport); with online Conquer the Mountain |
+
+- **The server** loads sections only, never hull pages (as for races). For M3 it holds the same union as the
+  clients, since every machine re-simulates every rider.
+- **Raising the PS2's limits (memory pc-raise-hardware-limits):** M3 raises the section pool's block count
+  (`cWorldMemoryMan_m_BlockMemType`'s 0x35 blocks of 128 KB), host-only. A whole peak's union (up to 27.3 MB) and
+  the 16 MB presentation pool proposed by RESIDENCY H1 do not both fit below 64 MB (the 24-bit address tags); M3
+  therefore either caps the union (for example three locations at once, ~18 MB: a fourth rider's new location waits
+  or that rider is reset) or first lifts the 24-bit limit on the host. Recommendation: the cap, measured in M3.
+- **Not measured here:** six riders deliberately spread over Peak 1 at once (the scripted riders cannot be placed:
+  L8 puts them off the course, and a debug warp per rider is M3's first test tool). The table's union is the bound.
+
+## 4. Probes (the descriptor, offline lockstep, Linux -O2, fork a58a5e4f; scratch only, no fixes)
+
+All runs: `SSX3_RACE` with a hand-written descriptor (path 2 unless noted), every slot from one ride file (forward,
+a jump every 300 ticks, R1 and a spin in the air), state hashes every tick, the tick log every 60 ticks.
+
+| Run | Event, humans | Result | Notes |
+|---|---|---|---|
+| ba2 | Big Air (Crow's Nest, location 8), 2 | to the results, race tick 4,152; 1,560 / 1,020 | clean |
+| ba6 | Big Air, 6 | to the results, race tick 3,598; places 2, 1, 3, 4, **5 (3,138: the best)**, 6 | L1 |
+| sp2 | Super Pipe (The Junction, 11), 2 | to the results, 4,422; 2,610 / 2,610 (a tie: the same inputs) | clean |
+| sp6 | Super Pipe, 6 | to the results, 4,455; rider 1 first (4,410), then rider 0 (610) above rider 2 (1,020) | L1 |
+| ss2 | Slopestyle (R&B, 5), 2 | to the results, 5,868: both DNF, score 0 (the scripted ride is slow; one checkpoint, +60 s) | the game's rule |
+| ss3 | Slopestyle, 3 | **hangs** at AI tick 3,746 (rider 2's first checkpoint): race ticks stop, the frames go on | L2 |
+| ss6, ss6c | Slopestyle, 6 | **crash** (SIGSEGV) at race tick ~3,550 (rider 4's checkpoint, AI 3,747), both runs: deterministic | L2 |
+| ss6m | Slopestyle, 6, riders 0-1 scripted | crash at race tick ~3,180 | L2 |
+| ss3c, ss6cl | 3 and 6, debug build with riders 2-5's checkpoints ignored (`O1_CLAMP`) | to the results (9,468; 13,068); riders 3-5 finished (3,420 / 14,571 ...) but placed behind riders 0-2's DNFs | L2 confirmed; L1 |
+| sp6sync | Super Pipe, 6, sync test K = 8, wrong = 2 | **0 failures**, 1,358 wrong-prediction rollbacks, to the results | rollback covers the 6-human trick event |
+| ba2sync | Big Air, 2, the same | 0 failures, to the results | |
+| fr1, fr6 | Free Ride (Happiness, location 14, path 0), 1 and 6, `intro 1` | **crash** at the release: `cOVStateManager_gotoNextOverlay`, null + 0x98 | L10 |
+| fr1i0, fr6i0, fr1s, fr6s | the same, `intro 0` (s: debug build d3) | ride to AI 4,385, where rider 0's station trigger stops the game in UserSelect; see section 3 | L7-L9 |
+
+- **Hashes:** the same run twice gives identical simulation hashes at every tick (ba6 / ba6p; ss6 / ss6c up to the
+  crash); only `rand.bx` (presentation) differs between runs.
+- **A layout-sensitive side effect of L2:** with an LD_PRELOAD crash reporter the 6-human Slopestyle crashed earlier,
+  in `cGame_activatePauseMenu` -> `cInputMap_getState` (a corrupted input map): the overrun's victim depends on the
+  heap's layout.
+
+## 5. The plan
+
+Sizes as DESIGN.md §6 (S < 300 lines, M 300-1,500, L > 1,500) [I]. Each phase follows the layering rule: `src/`
+faithful and byte-identical on the PS2, host-only forms and `PC_HOOK`s, behaviour in `pc/`; elf_check, the classic
+gate, the sync test and the cross-host hashes as every N round.
+
+### M1: Slopestyle, Big Air and Super Pipe for 2-6 humans (after N11)
+
+| Step | What | Where | Size |
+|---|---|---|---|
+| M1a | `LastCheckpointHit[6]` (a host-only dual form of `cGMMPSlopeHandler`, 0x10 bytes; or a host table beside it) and the leader rule over every human: a rider extends the shared clock when its count passes every other rider's (the game's rule for two, generalised) | include/main/gamemodehandler.h, gamemode.cpp host-only forms | S |
+| M1b | `sortScores(humans)` in `raceFinish` (the descriptor's human count; 2 in Multi Play as before) | a `PC_HOOK` in `cGMMPSlopeHandler::raceFinish` | S |
+| M1c | `iCharacters` / `iCheatCharacters` for every human (from the back end's players, as `getPlayerCharID` does for two) | `cGMMPSlopeHandler::init` hook | S |
+| M1d | Live scores in the standings panel (each rider's `Totals.TotalPoints` while riding), the nametags' score line | host/drafts cOVStateHUD1P, pc/net | S-M |
+| M1e | The hub: Quick Match's Slopestyle tab and lobbies with the event, course and My Rules; the descriptor's mode / event / location from them; results to the backend (score, DNF) | pc/hub, tools/online/hub_stub.py, HUB.md | M |
+| M1f | Runs (if D2 says best-of-N): a heat restart per run at a server tick, each rider's best kept | pc/net/race.cpp, the handler hook | M |
+
+**Tests:** the nine locations (3 events x 3 peaks; peaks 2 and 3 need the locations only, not the unlock) with 2,
+3 and 6 humans to the results; the sync test (K = 8, wrong predictions) on each event with 6 humans; loopback
+sessions with 2 and 6 clients, lat 100 / jitter 10 / loss 2 %, 0 bad hashes, a drop and a rejoin mid-run; Windows
+-O2 and the second PC; places and medals checked against the scores; N11's heap guard on (it would have caught L2).
+**Risks:** low. The trick events are the races' loop; the game's own online mode exists; the two faults are
+understood. Scoring under rollback (trick points re-simulated) passed the sync test. **Effort:** S-M game side, M hub.
+
+### M2: Free Ride on one location (a run or a backcountry area), 2-6 humans
+
+| Step | What | Size |
+|---|---|---|
+| M2a | An online free-ride event on path 2: the free-ride rules (no AI, no clock in the game's sense) with a session clock on the server's tick (D3), a results table of points at the end | M |
+| M2b | Spawns for 6: start points spread along the location's start (or its race gates, where the location has them) instead of the one free-ride point (L8) | S-M |
+| M2c | The world held: the location's sections fixed by the descriptor and loaded behind the load barrier, as races (RESIDENCY.md §4.1); world-script `Section` / `SetGameMode` commands ignored online (L7, L9): a rider who leaves the location's area is reset by the game's own out-of-bounds reset | S |
+| M2d | The descriptor's `intro` for free ride: no intro release (L10); the pads live at the barrier's release | S |
+| M2e | Collectibles off (they belong to the career's save) or per-session (D8) | S |
+
+**Tests:** as M1 (sync test, loopback 2 and 6, both hosts) over 10-minute sessions; riders spread and rejoined.
+**Risks:** medium-low: the world never changes during the session, so residency is the races' solved case.
+**Effort:** M.
+
+### M3: Free Ride across a peak
+
+| Step | What | Size |
+|---|---|---|
+| M3a | A per-rider location: each human's `Section` triggers update that rider's location only (the script's being is known: `cWScriptMan::Being`) | M |
+| M3b | The section set = the union of the riders' locations (each location's list, `cSectionMan_mLocationMap`); loads decided from confirmed state at tick D, staged off the rollback set, committed at D + L on every machine; a late machine holds its clock (RESIDENCY.md §4.8, DESIGN.md §6.1 item 7) | L |
+| M3c | The section pool raised on the host (`cWorldMemoryMan_m_BlockMemType` 53 x 128 KB = 6.6 MB, PS2 sizing) to the union's peak (section 3), within the arena below 64 MB; the server too | S-M |
+| M3d | Event gates as per-rider prompts (D9), or off; Transport per rider (a reset to a chosen point) | M |
+| M3e | Hull pages per client (already a presentation stream, RESIDENCY.md §4.3): each client streams around its own camera | S |
+
+**Tests:** riders on opposite ends of the peak for 20 minutes, each riding through transitions; identical hashes;
+section commits at the same tick everywhere; memory high-water on server and clients; fps within DESIGN §4.2.1.
+**Risks:** high: the section set changes during play under rollback (a section load cannot be undone cheaply), and
+the union may exceed the arena on peaks 1 and 2 (section 3). **Effort:** L. Cross-peak free ride (riders on two
+peaks at once) and the whole mountain go with online Conquer the Mountain (stretch).
+
+## 6. Open decisions for the user, each with a recommendation
+
+| # | Decision | Options | Recommendation |
+|---|---|---|---|
+| D1 | AI in the trick events | none; simulated scores as extra rows (single event's way); AI riders on the course | **none**: humans only, as the game's online mode; show the game's simulated scores as medal targets later if wanted |
+| D2 | Runs per event | one run (the game's online rule); best of 2 or 3; total of N | **one run** in M1 (the game's), best-of-N as M1f after play tests |
+| D3 | Session length (Free Ride) | open-ended with a leave button; timed (5 / 10 / 15 min, a lobby option) | **timed, 10 minutes by default**, a lobby option; points ranked at the end |
+| D4 | Medals online | the game's Multi Play rule (the best human alone); everyone in the top three | **the top three**, as races (N7), since six humans share one event |
+| D5 | Career effects | none; points into the career save | **none** in standard play (HUB.md §13); rewards with online Conquer the Mountain |
+| D6 | A dropped rider's trick score | the bot's score counts; DNF; the score at the drop | **the score at the drop, marked AUTO**; the bot keeps riding so the replay and contacts stay whole |
+| D7 | Contact between riders | on (the game's); a lobby toggle | **on** (the game's); a "no contact" toggle only if play tests ask |
+| D8 | Free Ride's collectibles and money | off; per session | **off** (they belong to the career) |
+| D9 | Free Ride's event gates (M3) | ignored; a per-rider prompt that starts a solo run for that rider only; the lobby moves everyone | **ignored** until online Conquer the Mountain |
+| D10 | Order | M1 then M2; M2 first | **M1 first** (small, the game's own mode), then M2 |
+
+### 6.1 The user's formats for the trick events (2026-12-07)
+
+The user (2026-12-07) proposed two trick-event variants because a trick course's gate has room for two riders:
+Slopestyle online (Jam): riders split evenly between the course's two gates, other riders ghosted, each with their own timer and checkpoint bonuses and Showoff (the OG / Tricky name): a 1v1 like SSX 3's career trick 1v1, knockdowns allowed, multipliers and gems shared, one shared time limit and checkpoint bonuses (first to a checkpoint takes it), a draw when neither finishes; meant as a ranked variant. Main's review: make it a format axis beside the event (the event follows the
+course), not new modes. The user: the improved version accepted.
+
+| Setting | Values |
+|---|---|
+| Event (the course's) | Race, Slopestyle, Big Air, Super Pipe |
+| Format (trick events) | **Jam**: 2-6 humans, ghosted (no contact, drawn transparent, fading near the camera), each rider's own clock, checkpoints, score and pickups; riders split across the gate's two spots (they may overlap); best score wins; top three medalled. **Showoff**: 1v1, contact on, one shared clock, checkpoints and pickups (SSX 3's own two-player rules: `cGMMPSlopeHandler`, the leader extends the shared clock), DNF = 0; both DNF = a draw; meant for ranked play |
+
+- **Names** (user): Jam and Showoff. "Showoff" is now a player-visible format
+  name; the event stays "Slopestyle" (memory mode-name-slopestyle updated).
+- **World objects in Jam** (user): shared world objects first; per-rider worlds a stretch goal. Breakables, balloons, moving kickers, doors stay one shared world; pickups on
+  the Tricky courses (pc/tracks) are per rider. Stretch goal: per-rider worlds (a simulation per rider on the server,
+  ghosts streamed), which would also allow ghost leaderboards.
+- **A dropped Showoff rider** (user): a dropped player rides on autopilot until a reconnect; if none, the other wins easily and the match ends normally. Main's guard (D6): the autopilot never scores: the dropped rider's score is frozen at the drop (marked
+  AUTO) and resumes on a rejoin, so a bot can never win a match for anyone and dropping is never a tactic; the bot
+  keeps riding (the clock, the replay and the shared checkpoints stay whole). Its result counts as a finish with the
+  frozen score.
+  While on autopilot the rider is ghosted (no contact), so a bot never knocks the remaining human down; contact
+  returns with a rejoin.
+- **The plan:** M1 splits into **M1a Showoff** (1v1; the game's two-player rules run today; the lobby, results and the
+  ranked hooks) and **M1b Jam** (2-6: contact off, per-rider clocks / checkpoints / pickups, ghost drawing, L1's
+  ranking of every rider, L2's checkpoints for six).
+
+### 6.2 The user's decisions D1-D10 (2026-12-07)
+
+| # | The user's words | So |
+|---|---|---|
+| D1 | humans only: AI riders add nothing to trick events | no AI in trick events (Jam, Showoff) |
+| D2 | Slopestyle one run (course length); Big Air and Super Pipe two heats | **heats** for every event (races too), a private-lobby setting (count, and for trick events best or total); Quick Match defaults: Slopestyle 1, Big Air and Super Pipe 2-3. The game's own heats are the base (career: heat 1, heat 2, the final; `uiScore[3][10]`, `getTimeLimit(race, heat)`) |
+| D3 | Free Ride casual and private-lobby only: a host-set timer, finish zones switchable off for exploring, and a host command that ends the game and returns everyone to the lobby | Free Ride: private lobbies only, unranked; the host's settings: a timer (or none), finish zones on / off; **host controls**: end the session and bring everyone back to the lobby (for every private match, not only Free Ride) |
+| D4 | the top three get medals as usual | the top three medalled |
+| D5 | no career effects: unranked for fun, or ranked | no career effects; unranked or rated (Elo-like) |
+| D6 | the score frozen, the rider on auto, reconnects allowed, the score live again after one | as 6.1 |
+| D7 | contact a private-lobby setting for races and trick events; Quick Match fixed per format | contact: a private-lobby setting for every event; Quick Match: races on, Jam off, Showoff on |
+| D8 | no collectibles or money in Free Ride, no objective | Free Ride: no collectibles, no money |
+| D9 | no event triggers in Free Ride: pure exploration from a host-set start point, no objective or consequences | no event triggers; **the host picks the start point**; the whole mountain to explore |
+| D10 | the order left to the implementation plan | 6.3 |
+
+The user's aim beyond it: the hope that Free Ride's multiplayer exploration lays the groundwork for a 2-player online Conquer the Mountain So Free Ride's world is built as per-rider section sets across the mountain
+(M3), not one shared location; M2 (one location) is only a step.
+
+### 6.3 The order (main, D10)
+
+1. **N11** (hardening 2-6 human races) lands first: the base every mode runs on.
+2. **OF1, in parallel from now:** Free Ride's world, de-risked early because it is the long pole and the foundation for
+   online Conquer the Mountain: per-rider section sets on the server and clients (the union of every rider's
+   locations, staged on the rollback timeline), the section pool raised on the host (memory pc-raise-hardware-limits),
+   six spawns at a host-chosen start point, section triggers and event gates ignored; offline first, behind a switch;
+   built on the standalone Free Ride of rounds FR1 / FR2 (2026-12-05, docs/tracks/FREERIDE.md).
+3. **OM1a: M1a Showoff** (1v1, the game's own two-player rules) after N11.
+4. **OL1: lobby settings and host controls:** heats (count; best or total), contact, the timer, finish zones on / off,
+   the start point, and the host's "end and return to the lobby"; the descriptor fields; Quick Match defaults (D2,
+   D7). Every later mode uses it.
+5. **OM1b: M1b Jam** (2-6, ghosted) on OL1.
+6. **Free Ride online** (OF2: OF1's world in the hub's private lobbies with OL1's settings), then online Conquer the
+   Mountain for 2 (its own design).
+
+## 7. N11, and how this was measured
+
+- **N11** (STATE_n11, read at the end of this round): an array-bounds sanitizer audit of 6-human and mixed races
+  (offline and dedicated), a static audit of the `[2]` arrays (mostly per view; the boost bar's `Riders[0..1]` loop
+  to fix), the replay of mixed races (SESSION §22.7), and a heap guard for `cMemMan` blocks. Its runs are races;
+  the trick events' handler (L1-L3) and the free ride (L7-L10) are not in it. L2 writes through a `short*`, which the
+  bounds sanitizer does not see; N11's heap guard (room and a trailer after each block) would.
+- **Builds:** `host_build.py --opt 2` of fork a58a5e4f (Linux i386); two scratch debug builds with
+  `--patch-dir` (never delivered): d2 logs `cGMMPSlopeHandler::riderCheckpointHit` and, with `O1_CLAMP=1`, ignores
+  riders past 1; d3 logs the world scripts' `Section` command and `cSectionMan::load / activate`.
+- **Runs:** offline lockstep (`SSX3_LOCKSTEP=1 SSX3_RACE=desc SSX3_LOCAL_PAD / SSX3_REMOTE_PAD=ride`), graphics and
+  audio null, `SSX3_STATE_HASH=1`, `SSX3_TICK_LOG=60`, `SSX3_RACE_EXIT=1`; the sync test `SSX3_SYNCTEST=8
+  SSX3_SYNCTEST_WRONG=2`. A crash's stack came from a scratch LD_PRELOAD reporter (EBP chain, llvm-symbolizer-18).
+- **Scripts** (scratch, backed up to ~/ssx-scratch-backup/o1/modes): `gen.py` (descriptors and ride files),
+  `race.sh`, `probe.sh`, `dprobe.sh`, `hcmp.py` (hash comparison without `rand.bx`).
+
+## 8. Free Ride's world for 2-6 riders (round OF1, 2026-12-07: offline, behind the descriptor's switch)
+
+The user (verbatim). D3: Free Ride casual and private-lobby only: a host-set timer, finish zones switchable off for exploring, and a host command that ends the game and returns everyone to the lobby
+D8: no collectibles or money, no objective D9: no event triggers: pure exploration from a host-set start point And: the hope that Free Ride's multiplayer exploration lays the groundwork for a 2-player online Conquer the Mountain
+
+### 8.1 What was built (pc/net/freeride.{h,cpp}; src only as host-only hooks)
+
+- **The switch:** the descriptor's `freeride 1` (with `mode 4`, `ai 0`, `mission 0`), then `start N` (a start point
+  of the location, cPathSys type 1; -1 the location's first), `session S` (seconds, 0 none), `finish 0|1`, `end T`
+  (the host's end at race-relative AI tick T: a stand-in for the hub's command). The lines travel in the accept's
+  descriptor, so protocol 8. Off, nothing changes (the hooks answer 0; the classic check is identical).
+- **Per-rider locations (M3a):** the world scripts' `Section` command runs for the rider that touched the trigger
+  (`cWScriptMan::Being`); hook `freeroam_section` keeps it per rider: Load sets that rider's next location, Activate its
+  current one; UserSelect (the stations' menus, 3 / 4) is ignored, so no game state stops everyone; `SetGameMode`
+  (cSectionMan::eventbegin, the event gates) is ignored (`freeroam_game_mode`).
+- **The union, staged (M3b):** at each tick's end the wanted set is the union of the riders' locations (each
+  location's list in `cSectionMan_mLocationMap`, its sky and its transport). A change is decided at tick D and
+  committed after tick D + 32, before the next tick, on every machine (at `cGame::update`'s entry: race_hold;
+  `cSectionMan::activateSection` for each new section). The game's own stream pause then holds the simulation until
+  the data is in (2 ticks, 38-83 ms offline; 154 ms on the loopback server). Everything the decision reads is
+  simulation state (the rollback keeps one page: the riders' locations, the committed / pending sets, the finish
+  flags).
+- **The rollback (DETERMINISM.md):** a commit fences the ring (`PcRollbackFence`): no point before it can be restored,
+  and no point is taken until the sections have settled: the section map, the world view's state of every committed
+  section and the stream pause (`PcNetFreeRideSettling`). Online, a client should make the commit only once tick
+  D + 32 is confirmed, holding its clock until then. A first version did (`PcNetFreeRideHold`) and deadlocked the
+  loopback: a held client neither sends nor receives (the net client runs at its ticks' ends), so the server's bot
+  took both riders. Today every machine commits at once; a correction that reaches back past the commit is the ring's
+  backstop (a rollback past the ring: the desync's recovery). None happened in the loopback runs (8.3).
+- **Spawns (L8):** every rider at the host's start point, in a row of six 250 units apart across the point's
+  direction (`freeroam_spawn` at `cRider::initPath`, `putAtStartpoint` and `putAtDropOffBC`). The location's points
+  are logged at the session's start (the list the hub will offer; Happiness: 0-2 at the top, 3-8 down the peak, 9 near
+  HUB_A).
+- **The rules (D8, D9):** no money (`freeroam_cash`, `cRiderMetrix::evAddCash`), no collectibles
+  (`freeroam_collectible`), no missions and no message center (`freeroam_mission`: their offers push pause state 3 or
+  12, which stops every rider: a 6-rider run near HUB_A froze at AI 1,739 on the message center), finish zones on or
+  off (`freeroam_finish`: with them on, a rider's first finish line ends that rider's run; all finished ends the
+  session), the timer, the host's end; the end logs every rider's points and goes back to the menus (`PcRaceLeave`;
+  the hub's lobby later).
+- **The path system (a finding):** `gPaths` is one per game, and each newly loaded location's AIPath file replaces it
+  and re-attaches every rider (`cAI::swaploadInjectedPathFile`: a rider was moved to z 510,349). OF1 keeps the start
+  location's paths (`freeroam_paths` refuses the others); per-rider path systems are online Conquer the Mountain's
+  first need (8.5).
+- **The HUD:** the game's free-ride HUD. The standalone Free Ride's points-and-clock HUD (pc/tracks/freeride.cpp,
+  the points challenge's HUD row) crashed the clients in slots 2-5 at their first picture (`cOVStateHUD1P_onRender2D`
+  on a null at +0x198), so it stays the standalone mode's; a session clock for 6 is OF2's.
+
+### 8.2 Memory (Linux -O2, offline lockstep; 128 KB blocks of the section pool)
+
+| Riders' locations | Blocks used (estimate) | MB | Arena high-water |
+|---|---|---|---|
+| Happiness (14) alone | 40 | 5.0 | - |
+| 14 + HUB_A (17) | 67 (77) | 8.4 | 47.9 MB; 44.1 MB with the rollback (hull pages in its pool) |
+| 14 + hubs 17, 18 + 20, 21 (19 left out) | 90 (107) | 11.3 | 48.7 MB |
+| 14 + Peak 1's 0, 8 (1 left out) | 109 (116) | 13.6 | 48.5 MB |
+| 14 + the five hubs (pool raised to 224 for the test) | 170 | 21.3 | 63.6 MB: no room for the rollback |
+
+- **Per location** (the estimate: each section's global page rounded up to blocks, plus 2; shared sky and transport
+  sections counted in each): 0:55 1:41 2:55 3:54 4:50 5:47 6:38 7:36 8:27 9:25 10:27 11:22 12:25 13:22 14:42 15:43
+  16:46 17:46 18:34 19:40 20:34 21:43. The estimate is above the use by 7-17 blocks.
+- **The pool:** 120 blocks (15 MB) while a free ride is loaded (the PS2's 53, the host's 96 otherwise;
+  `SSX3_FREEROAM_BLOCKS` for tests). 224 blocks and the rollback's 16 MB presentation pool do not fit below 64 MB:
+  the sync test's load ran out (`cAIFwdDiffCache_Init` on a null block). With 120, the rollback's arena high-water is
+  ~44 MB + its 16 MB pool.
+- **The cap (decided):** the union is built from the riders' current locations first, by slot, then their next ones;
+  a location that would take the estimate past the pool is left out and logged (its rider rides on what is resident;
+  the game's own out-of-bounds reset catches a fall). Deterministic: the estimate reads the disc's data only. A peak's
+  union fits (8.2's rows); the whole mountain (all hubs and peaks) does not.
+- **No eviction yet:** OF1 never unloads. An unload committed with a load froze every rider: the unloading sections
+  stayed in UnLoading (7) behind the queued load (4) under the stream pause. Eviction (an unload in a commit of its own,
+  after the load settled, or EA's own location load) is the next step for riders on two peaks.
+
+### 8.3 Tests (offline lockstep, Linux -O2; scratch descriptors fr2 / fr6 at Happiness, fr2s9 / fr6s9 at point 9)
+
+| Run | Riders, ticks | Result |
+|---|---|---|
+| fr6s9 (point 9, near HUB_A) twice | 6, 8,000 | identical hashes; commit 1 (+17, 35, 37-39) at AI 558, settled in 2 ticks; riders cross into HUB_A, stations' menus (UserSelect 3 / 4) ignored, no menu opened |
+| fr6s9 plain against the sync test (K = 8, WRONG = 2) | 6, 6,000 | sync test passed: 0 failures over 5,972 rollbacks, 2 fences; hashes identical to the plain run |
+| fr2s9 plain against the sync test | 2, 6,000 | 0 failures over 5,981 rollbacks; identical |
+| place2: riders 1-5 placed at hubs 17-21 at AI 600, then at Peak 1's 0, 1, 5 (`SSX3_FREEROAM_PLACE`, a test tool) | 6, 4,000 | the cap left 19 out; sync test 0 failures over 3,991 rollbacks; identical to the plain run |
+| place1: riders 1-5 at Peak 1's 0, 1, 5, 8, 11 | 6, 4,000 | the cap left 1 out (116 of 120); sync test passed |
+| classic check (features off) | -O2 and -O0 | identical: 3,000 race ticks |
+| loopback, real time (a dedicated server, `lat=65`; lb2 / lb6: point 9, `session 75`) | 2 | server and both clients to the timer's end, the commit on all three; 149 hash checks a client, 0 bad; back to the menus |
+| the same | 6 | all 7 to the end, 0 bad hashes, all 6 back to the menus; client 5 hit the ring's backstop at tick 614 (a rollback past the commit's fence: the missing hold, 8.4) and rode on after a recovery (18 s) |
+
+- **Races unchanged (`freeride` absent):** fork 2b3efdb3 against it plus OF1, Linux -O2, offline lockstep, 3,600 AI
+  ticks, the same pads: a 2-human race (4 AI) and a 6-human race, both in the sync test (0 failures over 3,771
+  rollbacks each side), and a 2-human Slopestyle. Every tick's hash line and tick log is identical, except
+  Slopestyle's `rand.bx` (the presentation's draws), which differs from AI ~234 between two runs of the base build
+  too. The first comparison found the bug: a race's section pool was set to 0 (fixed before delivery).
+- **Found on the way:** the message center (pause state 12) froze six riders at AI 1,739 (now hooked); the session's
+  end crashed the clients on the menus' load screen until it said goodbye first (SESSION.md 27); an unload
+  with a load froze everyone (8.2); a 224-block pool crashed the sync test's load (8.2); and a ring restarted on the
+  section map's word alone made the sync-test run leave the plain one 100 ticks after a commit (DETERMINISM.md 7).
+- **Not tested:** falls through the world were not seen in any run (riders on a non-resident location ride on what is
+  resident: the cap's case is the only way to reach one), but no run rode deliberately off the resident set.
+
+### 8.4 Not done in OF1
+
+- **The client's hold** (8.1): the net layer must poll while a frame is held (receive the confirmations, send its
+  inputs and heartbeats), then `PcNetFreeRideHold` can hold until D + 32 is confirmed. Until then a late correction
+  costs a recovery.
+- The Windows = Linux hashes (Linux only here; the code adds no float or platform path of its own).
+- Eviction (8.2); riders on two peaks (Transport and the stations are ignored, so a rider reaches another peak only by
+  riding); the hub's start point list, its end command and the lobby's return (round OF2).
+
+### 8.5 What online Conquer the Mountain needs next
+
+- **Per-rider path systems:** each rider's `gPaths` (its location's AIPath file, start points, race lines, the
+  out-of-bounds reset's points), swapped in at the AI's per-rider update, instead of one per game.
+- **Per-rider missions and events:** the world script's mission queue and the event gates per rider: a prompt for that
+  rider only (today they push a pause state that stops the game), the event run for one rider while the other rides.
+- **Per-rider career data:** collectibles and money into each player's own save (today the career save is one).
+- **Stations and Transport per rider:** a teleport for one rider (UserSelect is a game state today), with the union
+  rule above loading the target location.
+- **Eviction**, so two riders on different peaks fit: each peak's union fits the 120-block pool alone (8.2).
+
+## 9. Showoff, the 1v1 trick format (round OM1a, 2026-12-07: server and game side; the lobby's picker is OL1's)
+
+The user (verbatim, 2026-12-07): Showoff (the OG / Tricky name): a 1v1 like SSX 3's career trick 1v1, knockdowns allowed, multipliers and gems shared, one shared time limit and checkpoint bonuses (first to a checkpoint takes it), a draw when neither finishes; meant as a ranked variant. On a dropped player: a dropped player rides on autopilot until a reconnect; if none, the other wins easily and the match ends normally. D1: humans only. D4: the top three medalled. D5: unranked for fun, or ranked. D6: the score frozen, the rider on auto, live again after a reconnect. D7: Showoff with contact on.
+
+### 9.1 What was built (pc/net/format.{h,cpp}; src only as three host-only hooks; protocol 9)
+
+- **The descriptor's `format` line** (RACE.md): `format showoff`; `format jam` is parsed and refused
+  ("format jam is not available yet (online Jam comes with round OM1b)"; OM1b runs it: section 11); no line, or
+  `format none`: nothing changes. Showoff's rules
+  (`PcNetFormatCheck`), each refused with its reason: path 2; Slopestyle (mode 1, event 1) at 5-7, Big Air (2 / 3) at
+  8-10 or Super Pipe (3 / 2) at 11-13 (or location 22, an imported track); exactly `humans 2`, `ai 0`, `mission 0`,
+  `riders 2`; no `freeride`. The line travels in the accept's descriptor: protocol 9.
+- **The game's own two-player rules run it, unchanged:** handler 9, `cGMMPSlopeHandler` (path 2's), one shared clock
+  (`getTimeLimit(race, 3)`), `riderCheckpointHit`: the first rider to reach a checkpoint adds its seconds to the shared
+  clock, the second gets nothing for it; contact between the riders as in races; pickups and every world object are
+  the one world's (a gem taken is gone for both: [C] the pickups are world state, FREESTYLE.md 2).
+- **A dropped rider (D6):** the server's bot rides the slot (SESSION.md 8.2) and the frames say so (`kNetSlotAuto`).
+  In a Showoff that flag is simulation input on every machine: `PcNetFormatSetAuto` beside each `Feed` (the server's
+  closed frame; a client's confirmed frame, else its prediction: the newest confirmed frame's flag), and a client
+  re-simulates when a confirmed flag differs from the one it used (`PcNetClient::usedAuto`, `autoMatters`), as for a
+  differing input. While a slot is on AUTO:
+  - its score is **frozen** at the value it had when the bot took over: `cRiderMetrix::Totals.TotalPoints` is held at
+    each tick's start and end (every source of points or losses: tricks, combos, the point icons, wipeouts), and a
+    finish under the bot stores the frozen score (hook `net_trick_finish` in `cGMMPSlopeHandler::raceFinish`);
+  - it is **ghosted**: no contact with the other rider (hook `net_contact_off` in `cRider::checkOpponentCollisions`:
+    no push apart, no momentum, no shove), so the bot never knocks the remaining human down;
+  - the nametag reads `NAME AUTO`.
+  The handover (SESSION.md 8.2's T_r) unfreezes the score from the frozen value, and contact returns. Offline tests
+  use `SSX3_SHOWOFF_AUTO=slot:from:to[,...]` (race ticks; `to` -1: to the end) for the same state.
+- **The clock and the checkpoints during a drop follow the game's rules** (the brief: "the clock and the shared
+  checkpoints run on as the game's rules say"): a checkpoint the bot reaches first extends the shared clock, as the
+  dropped player's would have. This can only ever give both riders more time; the bot scores nothing and cannot touch
+  the other rider. Freezing the bot's checkpoint count instead was considered and rejected: a rider who comes back
+  ahead of the other would then extend nothing and could run out of time because of the bot's ride.
+- **The result** (hook `net_trick_ranked`, after the game's `sortScores(2)`): a did-not-finish (the clock ran out)
+  scores 0; both did not finish: a draw; one did not finish: the finisher wins (even with 0 points); otherwise the
+  higher score wins and equal scores draw. A rider who never came back (finished or timed out under the bot) is a
+  finish with the frozen score: for Showoff, the answer to DESIGN.md section 12's "whether bot-ridden finishes count
+  for ranked" (D6; the brief's rule), marked `frozen` for the rating to weigh. The places follow the result: the winner
+  first, a draw in slot order (the same on every host, whatever the host's `qsort` does with equal scores).
+- **The results screen** (the game's, through `net_results_medals` / `net_results_name`): place, rider, score;
+  both riders get their place's medal (gold, silver; none for a did-not-finish: D4); the help line under the table
+  reads `asdfasdf wins` or `Draw` (the game's own two-player line names the winner and hides itself on a tie); a row of
+  a rider who finished under the bot reads `NAME AUTO`.
+- **To the hub / backend:** every machine logs `race N format showoff: event E, location L, outcome win|draw, winner
+  S; 0: score X, dnf D, auto A, bot_ticks B, spells N; 1: ...` beside the standings. The stub
+  (tools/online/hub_stub.py) reads the server's and adds to race.results: `format`, `event`, `match` (`result` win /
+  draw, `winner_slot`, `winner_id`), and per rider `score`, `dnf`, `frozen` (the score was frozen: AUTO at the end),
+  `bot_ticks`, `auto` (the bot rode it at all): the fields an Elo-style rating reads (no rating maths here). The hub
+  client (pc/hub/hub.h, hubhttp.cpp: the results' data path only) keeps them in `PcHubLastRace` (`format`,
+  `matchResult`, `winnerSlot`) and `PcHubStanding` (`score`, `scoreFrozen`) for H7's pages.
+- **Hub stub test switch:** `--showoff LOC` (5-13): every race is a Showoff there; Quick Match pairs two (no AI fill),
+  a lobby starts with exactly two ("Showoff is a 1v1: exactly 2 riders."). The lobby's real format picker is OL1's.
+
+### 9.2 The trick locations (offline, Linux -O2, `SSX3_RACE` with a Showoff descriptor, both slots human)
+
+Rides: `ride2` (both slots forward, generated) or the input bot's recorded pads (`SSX3_TRACK_AUTOPILOT=1` at that
+location) for one slot. `[showoff]` log lines give the clock, each checkpoint with the clock before and after, the
+contacts, the wipeouts, the finishes and the result.
+
+| Location | Clock | Checkpoints | Result |
+|---|---|---|---|
+| 5 Slopestyle | 90 s | P1 first at both: +60, +60 s; P2's later hits: no bonus | P2 timed out: asdfasdf wins (9,917 vs 0 DNF) |
+| 6 Slopestyle | 75 s | P1 first: +90, +60 s; P2's: no bonus | both finished: asdfasdf wins 28,468 vs 10,063 |
+| 7 Slopestyle | 60 s | P1 first: +70, +60 s; P2's: no bonus | P2 timed out: asdfasdf wins (8,390 vs 0 DNF) |
+| 5 Slopestyle, `ride2` both | 90 s | none reached | both timed out: a draw |
+| 8 / 9 / 10 Big Air | 60 / 60 / 60 s | none on the course | wins: 1,560-1,020, 960-410, 610-0 DNF |
+| 11 / 12 / 13 Super Pipe | 120 (11, 12), 150 s (13) | none on the course | 11: 2,610 each: a draw (places in slot order); 12, 13: wins |
+
+- **Contact (D7):** the riders bump (the game's push apart) on every course where they meet; a rear-end at speed
+  knocked P1 down (location 5, P1 braking at race tick 1,000 in front of P2: P1's wipeout at 1,152, logged as a
+  knock-down). The punch (`PunchTick`, "P1 shoves P2") never fired from the button sweeps tried; the log reports it
+  when it does.
+- **Pickups:** one world, so shared by construction (FREESTYLE.md 2); an imported course (location 22) in a trick
+  event was not run in this round.
+
+### 9.3 AUTO, the result, the results
+
+`SSX3_SHOWOFF_AUTO` (offline; the same `PcNetFormatSetAuto` as the frames' flag online):
+
+| Case | Run | Result |
+|---|---|---|
+| A rider who scores, dropped for good | location 6, P1 (bot pads) AUTO from race tick 200 | the score held at 0 to the line (3,850 points of the ride discarded); finished, 0 vs 8,260: Partner1 wins |
+| The same, back at 3,000 | AUTO 200-3,000 | 1,330 points discarded; unfrozen at 0, then 2,520 by the line: Partner1 wins |
+| Dropped late, never back | AUTO from 7,000 (P1 at 8,972) | finished under the bot with 8,972 (`AUTO`): asdfasdf wins |
+| Dropped and back | AUTO 7,000-9,000 | unfrozen at 8,972; the same finish |
+| The other rider dropped for good | P2 AUTO from 3,000 | P2 finished under the bot with its frozen 0 (`frozen`, a finish, not a DNF): asdfasdf wins |
+| Ghosting | location 5's rear-end, P1 AUTO 900-1,300 | no contact while AUTO (5 bumps outside), no knock-down; the score held at 1,220 |
+| Rollback | the rejoin case and the ghosting case under `SSX3_SYNCTEST=8 SSX3_SYNCTEST_WRONG=2` | 0 failures over 13,706 and 2,771 rollbacks; per-tick hashes equal to the plain runs (14,095 and 2,786 ticks, rand.bx aside) |
+| Windows = Linux | the rejoin case (P1 AUTO 3,000-5,000) on `ssx3_host.exe` (hidden, lockstep) | identical per-tick hashes, 14,095 ticks (rand.bx aside); the same result |
+
+- **Loopbacks** (Linux -O2, a dedicated server and two clients, `lat=65`, real time; both clients ride a recorded ride):
+
+| Run | Result |
+|---|---|
+| Big Air, location 8 | 0 bad hashes (139 / 139 checked); every machine logs `outcome win, winner 0` (1,560 vs 1,020) |
+| Super Pipe, location 11 | 0 bad hashes (148 / 148); `outcome draw, winner -1` (2,610 each) |
+| Slopestyle 6, client 0 leaves at race tick 7,000 and rejoins | 0 bad hashes (179 + 470 / 470); the server's bot from 7,029; P1 frozen at 1,570, back at 7,771 (742 ticks), unfrozen at 1,570, 2,000 at the line: asdfasdf wins |
+| Slopestyle 6, client 0 leaves at 7,000 for good | 0 bad hashes (179 / 470); frozen at 8,972 from 7,029; the bot rode it in (15,623 points of its riding discarded): a finish with 8,972, `frozen`: asdfasdf wins over Partner1's time-out |
+
+  The runs differ before the drop (P1 at 1,570 or 8,972): 29 of client 0's inputs reached the server late in the
+  first, and the server's substitute for a late input is part of the ride; every machine agreed in both. The stub's
+  results test (tools/online/hub_stub.py's `finish()` on the servers' logs) gives `format`, `event`, `match` and the
+  rows' `score` / `dnf` / `frozen` / `bot_ticks` as 9.1 says.
+- **Refused descriptors:** `format jam` ("not available yet (online Jam comes with round OM1b)"), `format showoff`
+  with `ai 4` ("a 1v1: exactly 2 humans and no AI") and at location 0 ("not a slopestyle course").
+
+- **Races and trick events without a format are unchanged:** the base (c03b0a70) against this round, 3,600 race ticks
+  each: a Multi Play race with 2 humans and 4 AI, a 6-human race under the sync test (0 failures in both builds),
+  Slopestyle and Big Air with no `format` line: identical tick logs and per-tick hashes (rand.bx aside, which differs
+  between two base runs too). The base refuses `format` ("unknown key").
+- **Checks:** elf_check (the PS2 build byte-identical; the hybrid too), override_check (26 overrides, 125 hooks, 0
+  findings), the ODR, trap, pun and determinism (Linux and Windows binaries) audits, all clean.
+- **Not in this round:** the lobby's format picker and its settings (OL1), Jam (OM1b), the rating maths; a Showoff on
+  an imported course; a Windows hub_check (`--showoff LOC` is there, run only through the stub's results test).
+
+## 10. Private-lobby rules: heats, contact, the host's end (round OL1a, 2026-12-07; protocol 10)
+
+The user's D2 / D3 / D7 (§6.2) on the game and server side; round OL1b's lobby writes the descriptor's lines (RACE.md
+§2): `heats N` (1-3), `heat_score best|total` (trick events), `race_score points|time` (races), `contact 0|1`,
+`host S`, and OF1's `end T` in any event. Without them nothing changes (the per-tick hashes match the base: §10.2).
+
+### 10.1 What was built (pc/net/match.{h,cpp}; src only as four host-only hooks)
+
+- **Heats, by the game's own restart.** A heat's end E is the first `kGFSM_Finishline` tick: the results gate (ROLLBACK
+  §13) makes it the same tick on every machine. pc/net/match.cpp's tick_end records each rider's heat (place, score
+  or time, DNF from `cGameModeMan`'s tables) at E; the heat's last tick E + 1 runs (an online client begins it only
+  once confirmed: `PcNetClientMustHold`'s lockstep tick, so its frame takes every correction); then race_hold holds
+  this machine, shows the card and restarts the event: `PcRaceHeatRestart` -> `cGame::restart` (COVERAGE.md's
+  post-race Restart: `partialRestart` without a reload, the handler's `restartHeat`, every boost bar emptied, the
+  event's start state), the race's streams seeded again from (seed, heat), a rollback fence, and the race back at its
+  load barrier (PreEvent). The next heat's first race tick is E + 2: race ticks run on across heats, so the session's
+  rings, acks and frames never see a tick twice.
+  - **Why the restart and not the career's heat path:** path 2's two-player handler (`cGMMPSlopeHandler`, and
+    Multi Play's race) is a single last heat; `cGFNextHeatState` on path 2 goes straight to EventStart, the same
+    place `cGame::restart` reaches without the career's heat bookkeeping (`iNextHeat`, the AI's score tables), and
+    the restart is the path the game's own Restart takes from the pause menu (no reload, no front end).
+- **Scores outside the restart:** `sSim` (one page, in the rollback set: `PcNetMatchRollRange`) keeps `res[3][6]`
+  (place, score, DNF) and the standings; the restart clears the game's tables, not this.
+- **Standings** (the last heat's end; then the game's results screen shows them, `net_results_rows` and the rows'
+  `timePoints%d` text): races by points 10 / 8 / 6 / 4 / 2 / 1 per place, DNF 0, ties by the best single heat then the
+  last heat's place; races by time: the total, a DNF in any heat after every finisher of all heats ("DNF"); trick
+  events: best or total. Showoff over heats: its result reads the match totals (`PcNetMatchSlotTotal`); a rider on
+  AUTO stays frozen at 0 in each later heat (`PcNetFormatHeatRestart`).
+- **The trick events' clock per heat:** the two-player handler runs the career's heat 3 on `getTimeLimit(race, 3)`;
+  a match of N heats runs the career's last N, heat h on `getTimeLimit(race, 3 - N + h)` (its last heat is the
+  event's own). At every trick location measured the three are equal (Big Air 60 / 60 / 60 s, Super Pipe 120 s), so
+  each heat has the event's clock.
+- **The between-heats card:** "HEAT h OF N" and the standings so far (place, name, points / time / score; the local
+  rider in yellow) in the HUD's big text over the frozen picture. Round HT1 (section 10.5) replaced it: a card by the
+  clock (`SSX3_HEAT_CARD_MS`, default 5000) that hides the restart's load and stays up to the next countdown.
+- **Contact:** `contact 0` ghosts every pair (`net_contact_off`, OM1a's hook: no collision, knock-down or shove) in
+  races and trick events; absent: the format's (races 1, Showoff 1, Jam 0).
+- **The host's end:** the server ends the match for everyone: SSX3_CTL's `end` (the hub's command) or the private
+  lobby's host's End match (its pause menu: a row only `host S`'s client sees, the game's yes / no dialog retitled
+  "END THE MATCH FOR EVERYONE?"; Yes sends kNetMsgEndReq; another slot's request is refused). In a heat it ends at the
+  server's newest closed tick + 32 on every machine (FRAME's end tick); between heats at once (a goodbye with
+  kNetByeHostEnd). Every machine logs the results so far ("race N match: ... ended by the host") and leaves for the
+  lobby / menus. The descriptor's `end T` is the offline stand-in; SSX3_NET_END_AT=T a client's (the host's Yes).
+- **Protocol 10:** START carries the heat and its first tick; READY the heat whose barrier the client is at (0: a
+  keep-alive between heats); FRAME the end tick; kNetMsgEndReq; Bye's reason (SESSION.md §29).
+
+### 10.2 Tests (Linux -O2 unless said; offline lockstep `SSX3_RACE`, scratch descriptors; card 120 frames)
+
+| Run | Result |
+|---|---|
+| Race, 2 humans + 4 AI, `heats 2` / `heats 3` (points), `heats 3 race_score time` | heats end at race ticks 19,240 / 33,677 / 47,975; standings by the rules (points 4 .. 28; time totals); the standings line carries the match |
+| Big Air `heats 2` best / total, `heats 3` (online), Super Pipe `heats 2` best / total | each heat on the event's clock (60 / 120 s at every heat); totals and places as the rules |
+| Slopestyle `heats 1` | nothing on (no match state): as without the line |
+| Showoff Big Air `heats 2 heat_score total`, P1 on AUTO for good from race tick 1,000 | heat 1 frozen at 610, heat 2 frozen at 0 from its start; P2 wins 1,630 to 610; the format's result reads the totals |
+| Sync test (K 8, wrong 2): race6 (6 humans) `heats 2`; Super Pipe `heats 2 total` | 0 failures over 35,786 and 7,465 rollbacks, through both restarts |
+| `contact 0` (race2) | first state difference from the base at race tick 2 (the start's bunch); `contact 1`: the base |
+| The descriptor's `end 1500` in a 2-heat race | every rider left at race tick 1,500, "ended by the host", 0 heats complete |
+| Races without the new lines (race2, race6 sync test, Slopestyle, Big Air, Showoff Big Air; 3,600 ticks) | no simulation difference from the base per tick (`rand.bx`, outside the simulation, aside) |
+| Loopback, 2 humans, Super Pipe `heats 2 total` (lat 65) | 262 / 262 hashes, 0 bad; heat 2 at tick 4,050 everywhere; the same ends as offline (7,889) |
+| Loopback, 2 humans, Super Pipe, `host 0`: slot 1's End match at 1,500, slot 0's at 2,500 | slot 1 refused; the match ends at 2,531 on all three machines, 0 bad |
+| Loopback, 2 humans, Big Air `heats 3`, SSX3_CTL `end` between heats 1 and 2 | ended at once on all three (the server in its card, the clients at their barrier), "played 1", 0 bad |
+| Loopback, 6 humans, Super Pipe `heats 2 total` | 423 hashes on each of the 6 clients, 0 bad; heat 2 at tick 7,416 everywhere; all 7 machines end at 12,702 with the same match line |
+| Windows = Linux: Showoff Slopestyle (location 6) `heats 2`, P1 on AUTO from 3,000 | no simulation difference over 27,662 ticks |
+| Gates | classic -O0 / -O2 identical; elf_check (retail checksum, hybrid byte-identical); trap 0; odr 0 outside the baseline; override 0 findings; cc 0 fatal; pun as the base (430 sites); determinism audit 0 findings (Linux, win32); layout 11.4 MB below the arena; net self-test and a 20 s fuzz pass |
+
+- **A Windows crash found, not this round's:** the win32 exe faults in `cOVState_MULTI_PREEVENT::onCreateScreen`'s
+  title `sprintf` (USTR_vsprintf reads 0xFFFFFF01) at Big Air (location 8), Super Pipe (11) and Slopestyle at
+  location 5, with or without a format; the base (fork 48405f27) does the same on Big Air. Showoff Slopestyle at
+  location 6 runs (OM1a's Windows check was there). Linux is unaffected.
+
+### 10.3 Not done in OL1a
+
+- Rejoin and spectators across heats: a rejoining client catches up within a heat; one that rejoins between heats or
+  in a later heat is untested. AI riders in a race are recorded as the game has them at E (a timed-out AI rider is
+  the game's DNF).
+- The lobby's settings sheet and the hub's End button (OL1b); Jam's transparency (OM1b).
+
+### 10.4 OL1b's part: the lobby, the service, Quick Match (round OL1b, 2026-12-07)
+
+HUB.md section 25 has it whole. In short:
+- **The host's rules sheet** in the private lobby (members read the rules on the race card): the format (Jam /
+  Showoff) for trick events, heats 1-3 and how they count (best / total for trick events; points per place / total
+  time for races), contact; Free Ride's location (OF1's location 14 for now), start point (OF1's ten, named), timer
+  (5, 10, 15, 30 min, no limit) and finish zones. Rows that do not apply are hidden.
+- **Carried to the race:** the lobby's `settings.rules` -> every member's descriptor: `format`, `heats`, `heat_score`
+  / `race_score`, `contact`; Free Ride `freeride 1`, `start`, `session`, `finish` (with `path 0`, `mode 4`, `event
+  12`, `ai 0`). Each client logs the rules its race took; hub_check compares them on every member.
+- **Showoff locks the lobby to two** (the picker, the roster, Start, and the service's join).
+- **End match:** the lobby's host button -> POST /v1/lobbies/{id}/end -> the race server's end command (OL1a's), the
+  results' outcome "ended", every client back in the lobby with a toast (checked on OL1a's build).
+- **Quick Match's defaults** (D2, D7): a race 1 heat, contact on; Slopestyle 1 heat; Big Air and Super Pipe 2 heats,
+  the best counts; Jam contact off, Showoff on, two humans; Free Ride is not in Quick Match.
+- The stub writes OL1a's `host S` (the host's slot) for private lobbies; against a server older than OL1a it holds
+  the rules' keys back. Jam starts are refused until round OM1b (since OM1b: run, section 11).
+
+### 10.5 Heats start clean; the between-heats card (round HT1, 2026-12-07; no protocol change)
+
+The user's first two-PC match with heats (a Super Pipe Jam at Perpendiculous, location 13, 2 heats, total): after the first heat both games froze, a text flashed for the host, and the next heat started broken, spectating others mid-heat, and a loading sign stayed
+in the bottom right. The logs (copied to scratch, never in git) and a loopback reproduction showed four causes:
+
+1. **The spectating in heat 2.** Each PC showed "SPECTATE L1 / R1", then "SPECTATING TESTPC", while its rider rode
+   (the main PC's log: `watching TESTPC` at race tick 8,344; its heat 2 began at 8,064). pc/net/spectate.cpp kept its
+   state per race number, so heat 1's finish tick (8,029) stood: the prompt came 180 ticks after it, inside heat 2, and
+   L1 / R1 (trick buttons) counted as spectate presses. **Fix:** the state is per race and heat (`Sync`), and
+   `PcNetSpectateHeatRestart` clears it at the restart. It also puts a camera or HUD panel left on another rider back
+   on the local one before `cCamera_onRestart` snaps it.
+2. **The Loading sign** bottom right through heat 2. `cGFFinishlineState::gainFocus` shows the load indicator's reason
+   4, and its `update` hides it once the results are in. A heat's end never gets that far (the hold stops the game at
+   E + 1). **Fix:** `PcRaceHeatEndSign` (pc/net/race.cpp) hides reason 4 as the update would, as the card begins
+   (logged).
+3. **The freeze and the overlapping text.** The card counted 300 frames, so its length followed the frame rate (under
+   a second at a high rate). It drew every line at one place: its offsets went through a view matrix that the native
+   2D layout ignores. The restart's load then showed the frozen picture. **Fix:** the card below.
+4. **No card on the second PC.** A client fast-forwarding at the heat's end kept its pictures dropped
+   (`PcNetGlueDiscard`) and its tick rate for the whole gap. **Fix:** `ClientHeat` sets the rate to 1 and draws every
+   picture once a gap begins.
+
+Also per heat now: the client's `finished` (a desync in heat 2 would have been "watched on" as past the line instead of
+recovered), `localFinish` (the resync's watch-on) and the server's finish-crossing log lines.
+
+**The card** (pc/net/match.cpp `PcNetMatchRenderTop`, drawn by pc/net/notice.cpp's `PcNetCard*` in the HUD's 640 x 480
+view, centred on any aspect, its backdrop a screen-wide fill):
+- It begins when the heat's end is confirmed (E + 1; an online client's lockstep tick), fades in over the finish's
+  picture in 0.6 s to an opaque dark backdrop, and the event restarts under it then (`kCardInMs`), so the restart's
+  load is never seen. It stays through the load and the barrier and fades out (0.5 s) as the next heat's countdown
+  begins.
+- Its content: "HEAT h OF N" (the HUD's big text, gold), STANDINGS, a panel with a row per rider in the match's places
+  after heat h (1ST .. 6TH, the player's name or a computer's character, the heat's result: a time, a score or DNF,
+  the match's total: points, total time, the best or total score), the local rider in yellow; the foot "NEXT: HEAT
+  h + 1 OF N" ("NEXT: THE FINAL HEAT" for the last) and what it waits for: LOADING..., GET READY, WAITING FOR
+  PLAYERS (nothing while it fades out: the countdown follows). The game's own Loading sign is down for the card.
+- Its shortest showing is `SSX3_HEAT_CARD_MS` (5000) from its start: the server's START is not earlier
+  (`PcNetMatchCardDueNs`; every machine's card begins within a round trip of the server's), nor an offline race's
+  release from the barrier. So the gap is a shown wait of about 5 s, longer only while someone still loads (then
+  WAITING FOR PLAYERS, up to the 20 s heat wait of section 10.1). pc/net/prerace.cpp leaves its WAITING FOR PLAYERS
+  and fade at the barrier to the card while it is up.
+- Logs: `[match] heat h of N over (race tick E): the card, at least M ms; the restart under it in 600 ms`, `[match]
+  the card: heat h of N's standings, next heat h + 1: STATE (T s)` per state, `[match] heat h + 1: the card is gone
+  (T s shown)`, `[spectate] heat h + 1's restart: the spectating cleared (...)`, `[race] heat h over: the finish
+  line's Loading sign hidden`, and on the server `heat h + 1: every player is at its barrier: it starts in M ms at race
+  tick B (the card's shortest showing)`.
+
+**Tests** (tools in scratch: a Linux loopback of the server and 2 clients with the descriptor's lines; a checker that
+fails a client's `watching` line in a heat before that client's own finish in the heat):
+
+- **Before** (fork 7ce394d1, a Super Pipe Jam at location 13, 2 heats): both clients log `watching` inside heat 2,
+  before their own finish in it (the checker's FAIL), as on the test PCs.
+- **After**, Linux -O2, 2 humans (asdfasdf, testpc) each pressing R1 every 1,000 ticks; per run: no `watching` line
+  in a heat before the client's own finish in it, the card's states and its `gone` line per gap, the match line the
+  same on the server and both clients and `ended complete`, 0 bad hashes:
+
+  | Run | Heats, scoring | Hashes (bad) | Heats' starts (race ticks) |
+  |---|---|---|---|
+  | Super Pipe Jam, location 13 | 2, total | 288 (0) | 0, 4,034 |
+  | Big Air Showoff, location 9 | 2, total, contact | 174 (0) | 0, 2,288 |
+  | Slopestyle Jam, location 6 | 2, best | 904 (0) | 0, 13,139 |
+  | Slopestyle Showoff, location 6 | 2, best, contact | 848 (0) | 0, 13,139 |
+  | Slopestyle Jam, location 6 | 1 (no card; `watching` only after the finish) | 451 (0) | 0 |
+  | Race, Snow Jam, 4 AI | 3, points, contact | 1,461 (0) | 0, 14,187, 29,672 |
+  | Race, Snow Jam, 4 AI | 2, time | 1,038 (0) | 0, 15,361 |
+
+- Windows -O2 (the user rendering with D3D11 at 1280 x 720, the partner at 960 x 720), Big Air Jam at location 9:
+  2 heats (best) and 3 heats (total): PASS, 185 and 274 hashes, 0 bad. Each card 5.5 s on screen; the server's START
+  4.3 s after the hold (the card's shortest showing). The frames (16:9 and 4:3, checked by eye, scratch only): the
+  card with no overlap, heat 2's start with the clock at 1:00, no spectate prompt and no Loading sign.
+- hub_check.sh `--lobby --rules loc=13/format=jam/heats=2/score=total --next "loc=0/heats=2" --end 60` (Windows -O2,
+  fork ef7be3dc + HT1): PASS on both profiles (default, pc). Match 1 the user's case (a Super Pipe Jam at
+  Perpendiculous, 2 heats, total): the card once on both members, heat 2 with no `watching` line, `ended complete`;
+  match 2 a 2-heat Race, ended by the host after 60 s as before. Again on OL4 (1afb93bd + HT1, OL4's hub_check):
+  PASS on both profiles, no `NOT DRAWN` line, the loopback Super Pipe Jam and Big Air Showoff runs PASS as above.
+- Gates (fork ef7be3dc + HT1, then again on OL4's 1afb93bd + HT1): classic -O0 and -O2 identical (3,000 race
+  ticks); elf_check (retail checksum, hybrid byte-identical); stop_check PASS (race, freeride); net_selftest Linux and
+  win32 PASSED; hub_stub.py --self-test OK; trap_check 0; odr_check 0 outside the baseline; override_check 0 findings
+  (149 hooks); cc_check 0 fatal; pun_check at the baseline (91 283 55 0 1); fmt_check 0 SHORT; layout_check OK.
+- Not run: the two-PC match (the second PC's game was running).
+
+## 11. Jam, the 2-6 human trick format (round OM1b, 2026-12-07: game and server side; the lobby offers it since OL1b)
+
+The user (MODES_ONLINE 6.1, 6.2): riders split evenly between the two gates, the others ghosted. D1 humans only, D4 the top three medalled, D6 a drop freezes the score (AUTO), D7 contact off; world
+objects stay shared (shared world objects first; per-rider worlds a stretch goal).
+
+### 11.1 What was built (pc/net/format.{h,cpp}; src only as five host-only hooks; no protocol change)
+
+- **The descriptor** (RACE.md section 2): `format jam` on path 2, Slopestyle (5-7), Big Air (8-10) or Super Pipe
+  (11-13), location 22, or location 0 under the dev track selector (SSX3_DEV_TRACK: an imported course); 2-6 humans,
+  `ai 0`, `mission 0`, riders = humans, no free ride; `contact 1` is refused ("the riders are ghosts, contact is always
+  off"). The game's own handler runs it (path 2's `cGMMPSlopeHandler`), with these changes:
+- **The start** (hook `freeroam_spawn`, OF1's, dispatching to `PcNetFormatJamSpawn` first): the gate's two spots are
+  the course's type-1 start points 0 and 1; riders 0, 2, 4 take the first, 1, 3, 5 the second (they overlap: ghosts).
+  Before, riders 2-5 took the course's third point or the first one's place.
+- **Ghosts:** contact is off for every pair (`net_contact_off`); the other riders are drawn transparent, fading near the
+  camera, the nametags kept (RENDERER3D.md "OM1b"; presentation only).
+- **Each rider's own clock** (hooks `net_checkpoint` in `cGMMPSlopeHandler::riderCheckpointHit`, `net_rider_clock` in
+  `cRider::updateFinishTest`): the event's clock (`uiTimeLimit`, the handler's, unchanged) plus the rider's own
+  checkpoints' seconds (`sSim.ext`). A checkpoint adds its seconds to the rider who hit it unless that rider's clock
+  had run out (the game's test against the AI tick), never to anyone else's; each rider times out alone (a
+  did-not-finish, score 0: the game's rule). The HUD's clock and the countdown's beeps are the shown rider's
+  (`net_hud_clock` in the HUD's draft, `net_sound_clock` in `cSSXAudio::UpdateTimedEvent`). Big Air and Super Pipe
+  have no checkpoints: each rider's clock is the event's.
+- **L1 and L2 for six** (section 1.4): `net_checkpoint` keeps each rider's count in the format's page (the handler's
+  `short LastCheckpointHit[2]` is never indexed past 1), and `net_trick_ranked` (after the game's `sortScores(2)`)
+  ranks every rider: the best score first, a finisher before a did-not-finish on equal scores, then slot order (a
+  stable sort: the same on every host). **Without a format** a path-2 trick event with 3-6 riders gets the game's own
+  rules over the whole field (L2's overrun and L3 gone: a rider extends the one clock when its count passes every
+  other rider's) and every rider ranked (L1); with two riders the game's code runs untouched.
+- **Pickups** (pc/tracks/race.cpp, `PickupsPerRider`, an early block in `Pickups`; main's coordination with T7D):
+  on an imported course each rider takes each pickup once on its own (its multiplier or boost); the pickup stays live
+  for the others, the rider's taken bit (the format's page: the rollback set) stops it taking it again in the heat,
+  and the shown rider's taken pickups are not drawn (`PcTracksPickupHidden` in host/gfx's `RenderModel`). **SSX 3's
+  own courses** have no pickups online: their trick courses' gems / point icons do not exist (the multipliers, boosts
+  and point bonuses of SSX 3 come from world-script events, `cRider::flagEventWorld` on the script's own rider:
+  `AIEventFunc`'s `Riders[Being]`), and the collectibles are the career's (off online, D8). The world's objects
+  (breakables, moving parts) stay one shared world (the user's choice; per-rider worlds are the stretch goal).
+- **An imported course's clock:** location 22 has no simDB row (the handler's `getTimeLimit` gave 71,582,787 s); in a
+  Showoff or a Jam each heat's clock is the course's own Showoff clock from its data (`PcTracksShowoffClock`, as Track
+  Packs' solo Freestyle; Garibaldi 120 s), set at the heat's first tick.
+- **Results:** the places above; the top three get their place's medal (none for a did-not-finish); the help line
+  reads `NAME wins` or `A tie for first`; a rider who finished under the bot reads `NAME AUTO`. Every machine logs
+  `race N format jam: event E, location L, outcome win|draw, winner S; k: score X, dnf D, auto A, bot_ticks B, spells
+  N, place P, checkpoints C, clock_ext E` (the stub's results parser reads Showoff's and Jam's lines alike: `format`,
+  `event`, `match`).
+- **Heats** (OL1a): each heat starts with fresh clocks, checkpoint counts and pickups; best or total as the match's.
+- **A drop** (D6): Showoff's AUTO for any of the six slots (the score frozen at the drop, unfrozen on a rejoin; the
+  bot is a ghost anyway). `SSX3_SHOWOFF_AUTO=slot:from:to` works for Jam too (offline tests).
+- **State:** the format's page (AUTO, frozen scores, finishes, places, each rider's clock and count, the taken
+  pickups) is in the rollback set in a Showoff, a Jam or a 3-6 rider event without a format; none in races.
+
+### 11.2 Tests (scratch builds; offline runs are lockstep descriptor races with ride files)
+
+The round's diff was built on fork 94acd3e7, then rebased onto T7D (d17deb7f) and QK1 (3b79d41c); on the last the
+6-rider Jam and Garibaldi sync tests, Windows = Linux, classic, elf_check and the static checks were run again, with
+the same results as below.
+
+- **Unchanged per tick** against the base (94acd3e7, the same OM1b diff before its rebase onto T7D): a race of 2
+  (3,600 ticks), a 6-rider race under the sync test (0 failures over 3,771 rollbacks), a format-less Slopestyle of 2
+  to its results, a format-less Big Air, a Showoff Slopestyle to its results: no simulation difference (the hash
+  groups; `rand.bx` aside, as every round).
+- **Jam offline:** Slopestyle (location 6) with 2, 3 and 6 humans, Big Air (8) with 2, 3 and 6, Super Pipe (11) with 2,
+  3 and 6, each to its results. Each rider's own checkpoints and clock: in the 6-rider Slopestyle P1 hit one
+  checkpoint (75 -> 165 s) and timed out alone at race tick 10,080, the others riding on (their clocks 225 s). Places
+  by score with DNFs last; medals (a 6-rider Big Air: P4 gold, P5 silver, P1 bronze, "Partner3 wins"; a 3-rider Super
+  Pipe with one finisher: one gold). Heats 2 (total) over 2 heats; AUTO on two slots (`2:3000:-1, 4:2000:6000`: P3
+  frozen at 2,520, P5 back at 6,000 with 1,510 of the bot's points dropped). Refused: `contact 1`, 7 humans, AI.
+- **The sync test** (SSX3_SYNCTEST=8, a wrong guess every 2nd tick): a 6-rider Jam Slopestyle 0 failures over 13,706
+  rollbacks, Big Air 3,806, both with the plain run's places.
+- **An imported course** (Garibaldi, Tricky, through SSX3_DEV_TRACK at location 0 -> 22): a 6-rider Jam (the
+  autopilot's recorded pads, slots offset 0-120 ticks): 12 takes, pickups 5, 9 and 48 each taken by 2-3 riders, the
+  places 1. P2 4,220, 2. P5 3,320, 3. P3 1,910; under the sync test 0 failures over 18,195 rollbacks, the same places
+  and takes (the taken bits in the rollback set). The heat's clock: the track's 120 s.
+- **Windows = Linux:** a 3-rider Jam (local slot 2), 14,020 hash lines, no difference (rand.bx aside).
+- **Loopback** (the race server and 2-3 clients on Linux): Slopestyle 2 humans 440 hashes / 0 bad, the results and a
+  gold; Big Air 3 humans with a drop at 1,200 ticks (P3 on AUTO at race tick 1,229) 103 / 0 bad; Super Pipe 3 humans
+  256 / 0 bad to its results. Six humans: the hub check (HUB.md section 26).
+- **The ghosts** (frame crops in the round's scratch): D3D11 at 1920 x 1080 and the software back end, near ones
+  faint (0.11-0.15 at 2.6-3.9 m) and further ones clearer, nametags drawn, the local rider solid.
+- **Gates** (on the rebased branch): elf_check (asm-only checksum OK, hybrid byte-identical); classic -O0 and -O2
+  identical (3,000 race ticks); trap_check 0; odr_check 0 outside the baseline; override_check 0 findings (134
+  hooks); cc_check 0 fatal; pun_check at the baseline (55 / 0); fmt_check 0 SHORT; the determinism audit OK (Linux
+  and Windows); layout_check OK.
+
+### 11.3 Limits and open points
+
+- **The HUD's standings** (L5) still show 0 for riders who have not finished (the game's live scores are the
+  finish's): a live per-rider standings panel is the lobby / HUD round's. *Closed in round UX2* (HUB.md 28.1).
+- **Far ghosts' alpha** (0.45) was checked by eye on a few frames only; `SSX3_JAM_GHOST` tunes it for the user's look.
+- **Shared world objects** (the user's choice): a breakable hit by one rider is gone for all; per-rider worlds stay
+  the stretch goal.
+- **SSX 3's own courses** have no per-rider pickups to give (11.1); if the user counts the world-script boosts as
+  pickups, they already go to the script's own rider (`Being`), not to the field.
+
+## 12. Free Ride online in the hub's private lobbies (round OF2, 2026-12-07; game, server and lobby side)
+
+The user's D3, D8, D9 (§6.2, §8): Free Ride is private-lobby only, the host sets the location, the start point, the
+timer and the finish zones, and can end the session for everyone; no money, collectibles, missions or events. OF1
+(§8) built the world for 2-6 riders offline; this round runs it from the lobby to the race and back, and closes OF1's
+open items (§8.4). No protocol change (protocol 10).
+
+### 12.1 What was built (pc/net/freeride.cpp, pc/net/netgame.cpp, pc/net/race.cpp, pc/hub/; src untouched)
+
+- **Hub to race:** the lobby's rules (HUB.md 25) start an online Free Ride with 2-6 humans and no AI: the sheet's
+  Location row now offers Peak 1's, Peak 2's and Peak 3's backcountry (locations 14, 15, 16), each with its measured
+  start points named for the player and listed top down (`PcHubStartStep`): 14 as OF1 (ten); 15: the top 1-3 (points
+  0, 2, 8, height 278,000), down the peak 1-6 (1, 3-7); 16: the top 1-3 (0-2, height 740,000), down the peak 1-4
+  (3-6). The stub offers the same (`FREERIDE_STARTS`). The hubs (17-21) are not offered: they have no start point of
+  their own in their path files (the path system is the start location's, §8.1).
+- **The client's hold (OF1's open item):** an online client begins a commit's tick C = D + 32 only once C is
+  confirmed, through the net layer's own hold (OL1a's `lockFrom`: `PcNetFreeRideLockFrom`, the earlier of it and the
+  match's). That hold polls, acknowledges and sends while it waits, so nothing deadlocks; C's frame takes every
+  correction, so the commit after it (race_hold) follows a final state and no correction can reach back past it.
+  While a commit's sections settle (no ring point is taken then) and for 8 AI ticks after (the new ring's first
+  points: a tick begun unconfirmed beside the restart found no point to roll back to) the client begins confirmed
+  ticks only. The cost: a
+  hold of about one round trip per commit (2-human loopback at 65 ms: 21 holds, 843 ms over six commits) and the
+  client's own inputs for the held ticks arrive late (the server's guess is used: 135 of 4,500 ticks).
+- **Eviction (OF1's open item):** the needed set is the union of the riders' locations within the pool (current
+  locations first, by slot, then next ones; the cap as OF1's). What no rider needs stays resident until the pool needs
+  its room (lazy). A commit loads or unloads, never both: when the needed sections do not fit beside the resident ones,
+  an unload commit comes first (its sections settle in about 8 frames, 10-22 ms, while the simulation runs; the
+  rollback takes no point meanwhile) and the loads follow in the next commit (decided the tick after, committed 32
+  later). Never evicted: any section of a rider's current or next location (even one the cap left out of the need)
+  and the sections the game keeps (43-48). If no room can be made, the needed locations that fit are added.
+- **The session HUD (OF1's crash found):** the game's free-ride HUD without the collectibles (0x80), the money
+  (0x100) and the two-rider points comparison (0x8000000), plus the session's clock counting down when the host set a
+  timer (hooks `freeroam_hud`, `freeroam_hud_clock` in host/drafts' `cOVStateHUD1P::onUpdate`). OF1's crash in slots
+  2-5 was that comparison row: `cOVStateHUD1P::onRender2D` reads `Players[1 - rider]`, so a rider in slot 2-5 read
+  before the array and dereferenced its `mMetrix->Totals.TotalPoints` (+0x198 = 0xFC + 0x9C) on a null. The standalone
+  points HUD (pc/tracks) set that row for every slot; the multi-rider Free Ride now clears it.
+- **The end:** the timer, every rider's finish (finish zones on) or the host's End match ends the session on every
+  machine at one race tick. Each machine logs `race N free ride: WHY at race tick T; riders H; finished F...`; the
+  race server then exits as at a race's end (`PcRaceSessionOver`: its goodbye at exit) and each client says its
+  goodbye and goes back to the front end, which opens the lobby (hub_return). The host's End match is OL1a's path
+  (the server's `end` command, `EndByHost`). The stub reads the free ride line (results `outcome` "finished", one row
+  per rider with `free_ride` set, no place, time or score; "ended" for the host's end).
+- **No intro skip in a free ride:** the race layer's skip of the pre-event overlay (a hub race's `intro 1`) asked the
+  overlay manager for the next overlay of a null state (a free ride has none): both clients of the first lobby run
+  crashed at the start (`cOVStateManager_gotoNextOverlay`, a read at +0x98).
+- **What the lobby shows after it** (no results card: no objective): the last race panel says "Session over" (or
+  "Ended by the host"), the track and "Free Ride", and the riders who rode, each with a dash for the place and no time
+  or score.
+- **Test options:** `SSX3_FREEROAM_SPAWN=i0,i1,...` (each slot at its own start point: riders apart); OF1's
+  `SSX3_FREEROAM_PLACE` (location labels moved, riders not); `SSX3_FREEROAM_BLOCKS`.
+
+### 12.2 Memory: the pool stays 120 blocks (measured)
+
+- **Why OF1's 224-block pool crashed:** 224 x 128 KB = 28 MB, the whole game heap. The arena is 44 MB (20-64 MB);
+  with rollback on, its top 16 MB is the presentation pool (hull pages, sound and file buffers), so the game heap is
+  20-48 MB, and the section pool comes out of it: the first allocation after it (`cAIFwdDiffCache_Init`) got null.
+- **The ceiling is 64 MB of address space:** the world cache stores stream data addresses as (address >> 2) in 24 bits
+  (mem.c, RESIDENCY 4.3 H1), so the arena, the presentation pool and the image all live below 64 MB.
+- **Measured at 120 blocks:** arena high-water 44.7 MB (offline sync test, 6 riders, pool on) and 41.5 MB (a 2-human
+  online client), of 48 MB; the presentation pool's peak 5.4-5.7 MB of 16 MB; a dedicated server (no presentation pool)
+  46.3 MB of 64. So 6 riders leave about 3 MB: about 16 more blocks with a thin margin, which buys no extra location
+  in most combinations. Decision (best judgment): keep 120 and the cap.
+- **What 120 holds:** two of the large locations (Peak 2 and Peak 3's backcountries: 85 estimated, 81 used) or a peak's
+  backcountry with one or two of its hubs; six riders on six different locations (up to about 300 blocks) do not fit.
+  A rider whose location the cap left out rides on what is resident (the game's out-of-bounds reset catches a fall).
+- **Lifted (round MEM1, 12.6):** the arena reaches 128 MB and the pool is 384 blocks. Before it, **the way to the
+  whole mountain for six (next):** lift the 64 MB ceiling: a host-only wider tag in the world cache
+  (its (address >> 2) encode and the `(v >> 8) << 2` decoders in worldcache.cpp, worldview.cpp, world.cpp,
+  wscriptcache.cpp, with 16-byte aligned stream data) and the arena moved above 64 MB; or shrink the presentation pool
+  (its peak is a third of it; a full pool is fatal, so only with a measured margin on every location).
+
+### 12.3 Tests (Linux -O0 builds unless said; offline runs are lockstep descriptor races)
+
+| Run | Result |
+|---|---|
+| 6 riders, labels moved over 4 phases (hubs, Peak 1's courses, Peaks 2-3, back), 5,000 ticks | 7 commits (3 unloads); unloads settle in 8 frames (10-22 ms), loads in 2 (36-108 ms); sync test (K 8, wrong 2) 0 failures over 4,894 rollbacks; plain == sync; Windows == Linux (5,923 hash lines) |
+| Riders apart (`SSX3_FREEROAM_SPAWN`): 6 riders over Peak 3 (points 0-6) and over Peak 1 (0-9), 20,000 ticks | no fall (the biggest drop after the spawn's settle 13,442 units/s; a fall through runs past 15,000); commits as riders reach HUB_E and course 4; the scripted pads do not cross a peak, so "the whole mountain" was not ridden |
+| Peak 3, 6 riders apart, sync test, 8,000 ticks | 0 failures over 7,981 rollbacks |
+| Loopback 2 humans (lat 65), labels moved (2 unloads, 4 loads), `session 75` | 3/3 exit 0; 149 / 0 bad hashes on both clients; 0 rollbacks out of the ring (OF1: a rollback past the ring on client 5); the timer at race tick 4,500 on all three; the server exits, both clients back to the menus |
+| Loopback 6 humans, labels moved (first builds) | every client desynced at 1,560: the cap had left the riders' own location out of the need and an unload evicted it under them (fixed: never evict a rider's location); then one client's "AI tick 643 not in the ring" (a tick begun unconfirmed beside the ring's restart after a settle: fixed, the client stays confirmed-only for 8 ticks after a settle), and two clients crashed once at race tick about 150 in the music (12.4) |
+| Loopback 6 humans, labels moved (fixed) | 7/7 exit 0; 149 / 0 bad hashes on all six; 0 desyncs; 0 requests out of the ring; 3 commits (1 unload); the timer at 4,500 on all; all six back to the menus; holds 28 (551 ms) on a client |
+| Loopback 6 humans on Peak 3, riders apart (`SSX3_FREEROAM_SPAWN=0,3,4,5,6,1`), 9,000 ticks | 7/7 exit 0; 0 bad hashes; 0 desyncs; a load commit as riders reach HUB_E (5 sections, 67 of 120 blocks); one client one request out of the ring at AI 3,534 (12.4), recovered (the bot, the reconnect, the reload) and finished; all six back to the menus |
+| hub_check, 2 humans, Peak 3 from the top, timer 5 min, the host's End match at 70 s (Windows) | first run: both clients crashed at the start (the intro skip, 12.1; fixed); then: the race, the host's end at race tick 2,919 on both members, both back in the lobby, the server ended by the host, the stub "race is over (ended)" |
+| hub_check, 2 humans, Peak 2 from the top, timer 5 min, finish zones off (Windows) | the timer's end at race tick 18,000 on both members, both back in the lobby, the server "free ride: the timer at race tick 18000", the stub "race is over (finished)": PASS |
+| hub_check, 6 humans, Peak 1 from point 9, the host's End match at 90 s (Windows; 7 processes alone) | the host's end at race tick 3,952 on all six members, all six back in the lobby, the server ended by the host, the stub "race is over (ended)"; no crash in slots 2-5: PASS |
+| Windows == Linux (the final build, the eviction run above) | no sim difference over 5,923 hash lines; 7 commits on each |
+| Races and trick events against the base (fork 2ecf5846's parent, c733b41f) | race2, race6, ss2, 3,600 ticks: no sim difference (4,201 / 4,201 / 3,786 lines) |
+
+**Gates** (the rebased branch): elf_check (asm-only checksum OK, hybrid byte-identical); classic -O0 and -O2 identical
+(3,000 race ticks); trap_check 0; odr_check 0 outside the baseline; override_check 0 findings (139 hooks); cc_check 0
+fatal; pun_check at the baseline (91 283 55 0 1); fmt_check 0 SHORT; the determinism audit OK (Linux and Windows;
+-O2 Linux); layout_check OK.
+
+### 12.4 Limits and open points
+
+- ~~**A section change the game makes itself**~~ (the 6-human Peak 3 run: a settle at AI tick 3,539 with no commit)
+  **Closed (round FS1, 12.7):** no section changed. It was client 4's own stream pause (its camera waiting for
+  streamed data), which the free ride counted as settling and which ended the ring.
+- ~~**The music crash**~~ (`cSongInstance::GetStreamHandle` read a null Pathfinder player under
+  `cMusicSys_UpdateSong`) **Closed (round FS1, 12.7):** the rollback restored the Pathfinder glue's player table,
+  which was not a kept range, under the live PATH layer.
+- **The whole mountain for six riders apart** needed the memory ceiling lifted (12.2; done in 12.6, round MEM1).
+  The scripted pads do not cross a peak: the spread across peaks was tested with moved labels and start points, not
+  with a ride across.
+- **The session clock's draw** was not checked by eye this round (its value comes from the hooks; the hub runs had
+  no frame dumps).
+- **The hubs (17-21) as a lobby location:** no start point of their own (their own path systems are a Conquer the
+  Mountain item, 12.5).
+
+### 12.5 What online Conquer the Mountain needs next (2 humans; a list for its design)
+
+The free ride's world carries over (per-rider locations, section commits and eviction, the client's hold, the end and
+the lobby's return). What it does not have:
+- **Per-rider paths and gates:** the path system and the event gates are the start location's (8.1); each rider needs
+  its own (the AI, the gate triggers, the out-of-bounds reset), decided from simulation state as the commits are.
+- **Missions and events per rider:** the game's mission and event state (`cGameEvent`, the event gates' menus, the
+  mission ticks, the results) is one rider's. Needs a decision: both riders enter an event together (a vote at the
+  gate, the event run as a 2-human race or trick event, the other rider waiting or ghosted), or each rider's own
+  events with the other as a ghost; and what a rider who is not in the event sees.
+- **Career data per player:** progress, money, unlocked peaks and gear, medals, the event list are one profile's
+  (the career DB, cBE's interfaces). Two profiles pinned on the race server, each player's own saved on their own
+  machine (P9's folder card), the server's word on what was earned; which player's mountain is unlocked (the host's,
+  or each rider limited to their own) is the user's call.
+- **Collectibles and money per rider:** the pickups' collected state is the world's (one bitfield); per-rider state in
+  the simulation, each client drawing its own rider's (presentation only, as OM1b's per-rider pickups), and the HUD's
+  money and collectible rows (0x100, 0x80) for the local rider.
+- **Memory:** two riders on two peaks fit (two backcountries: 85 of 120 blocks); a backcountry with its hubs for each
+  rider does not always: the 64 MB ceiling (12.2) is the limit to lift first. Lifted by round MEM1 (12.6): 384 blocks
+  hold any six locations.
+- **A partner's drop:** the free ride's bot takes the slot; in a career the partner's progress must not be earned by
+  the bot (frozen, or the session ends to the lobby with what was saved).
+
+### 12.6 The 64 MB ceiling lifted: six riders on six locations (round MEM1, 2026-12-07)
+
+12.2's follow-up. The world cache's tags keep (address >> 2) in 24 bits; on the host an address at or above 64 MB is
+now a "far" tag (the field a marker, the whole address in the tag word's shadow: include/world/wctag.h; the design,
+why not a shift or a wider tag, and the rollback's side in docs/port/LIMITS.md). The arena is 0x01400000-0x08000000
+(108 MB; 128 MB is MEMSYS_validaddress's main memory), the presentation pool its top 16 MB, the game heap 92 MB with
+rollback on. The free ride's section pool is 384 blocks (48 MB; `kPoolBlocks`, OF1-OF2's 120). The PS2 build is
+byte-identical; the classic run and races do not change (below).
+
+**The sets** (each section's estimate from its global page, sky and transport sections counted once;
+`SSX3_FREEROAM_SETS=1` logs the data):
+
+| Set | Estimated blocks |
+|---|---|
+| The largest six-location union: locations 0, 2, 3, 4, 5, 16 | 287 (271 used) |
+| The five hubs (17-21) | 181 |
+| The five hubs and a run (the largest: 2) | 221 |
+| The whole mountain (22 locations) | 640: does not fit beside the rest |
+
+384 blocks hold any six locations and keep about 100 blocks of what riders left (lazy eviction, 12.1).
+
+**The far form in use.** The game heap's high-water reaches 80.8 MB in the six-location set, and the presentation
+pool lies at 0x07000000-0x08000000: tags past 64 MB are stored far in every free ride and race with rollback on (the
+log's "the first world cache tag past 64 MB", e.g. 0x07180700, a presentation pool image). The oracle
+`SSX3_WC_TAG_FAR=1` (every tag far) gives the same per-tick hashes as the base build in race 2, race 6 and a trick
+event (ss2), at -O0 and -O2.
+
+**The checks (fork 92cf28c1 + MEM1):**
+
+| Check | Result |
+|---|---|
+| PS2 build (tools/elf_check.sh) | the checksum OK; the hybrid build byte-identical |
+| Races and a trick event per tick against the base (race 2, race 6, ss2; Linux -O0, -O2 with the oracle) | identical (the sim hashes; rand.bx is presentation) |
+| The six-location free ride offline (sync test; fr6: labels over the largest union, the hubs, a run, back) | 0 failures over 6,945 rollbacks; plain == sync over 7,923 lines; Windows == Linux |
+| Rollback snapshot cost, 384 against 120 blocks (fr6) | per point 0.074 against 0.078 ms, restore 0.240 against 0.242 ms, pages written ~550 both; lean points 65.2 against 70.7 MB |
+| Loopback, 6 humans, the same six sets (Linux, lat 65, 6,600 ticks) | 0 bad hashes, 0 desyncs on 5 clients; the sixth hit 12.4's music crash at race tick ~90 in both runs (so did one of the base's; the base's others: 4 desyncs at tick 4,650, the cap leaving 12 locations out) |
+| hub_check, 6 humans, the same six sets (Windows, ended by the host at race tick 9,945) | PASS: 0 bad hashes, 0 desyncs; peak working set 289-290 MB a hidden client, 458.5 MB the rendered one |
+| fmt / pun / override / cc / determinism audit / trap / odr | unchanged (pun 91 283 55 0 1; cc as the base) |
+| Windows memory before / after: hub_check, 6 humans, riders apart, no labels moved (the same sim on both; ended by the host at race tick ~9,950) | peak working set 301.8 -> 323.3 MB the rendered client, ~201.6 -> ~232.4 MB a hidden one; peak private 409 -> 608 MB and ~271 -> ~473 MB (commit: the shadow's 108 MB and the larger `.arena`, mostly untouched); address space 1,251 -> 1,455 MB of the large-address-aware 4 GB |
+| A free ride offline replayed from a hub race's descriptor, no labels moved (17,000 ticks, Linux) | the same hashes as the base over 17,091 lines, to the hub crash below on both |
+
+**Found: the hub crash (pre-existing; closed by round FS1, 12.7).** A free ride crashed on every machine at once
+when rider 0 entered a hub: in the 6-human hub run from Peak 3's backcountry (start 0, riders apart), rider 0
+enters location 21 at AI tick
+16,058 and the focus script it starts calls `MultiParticleInstFunc`, whose `cMultiParticleMan::addInst` reads a
+multi-particle system (`Particles[Id]`) that was never created (null; Windows: read of 0x4). Riders 1 and 5 entering
+location 21 earlier did not crash it (the focus follows rider 0). The base build crashes the same way at the same tick
+(offline: the hub race's descriptor `race1_*.race.txt`, hub_check's ride, `SSX3_FREEROAM_SPAWN=0,3,4,5,6,1`; the
+crash at tick ~16,170 in both, with the 120-block pool too). MEM1's suspect, the free ride's take-over of the world
+scripts' Section Activate (`PcHook_freeroam_section`), was not the cause: the sections a commit loads never had their
+global scripts run (12.7). The runs above end before it (the host's End match at 200 s).
+
+### 12.7 Free Ride's stability: the hub crash, the music crash, the stream pause (round FS1, 2026-12-07)
+
+12.4's and 12.6's three open crashes. Each was reproduced, its cause found and fixed on the host; the PS2 build is
+byte-identical and races do not change. `tools/online/freeride_check.sh` (offline, Linux) has the checks that would
+have caught the first and the third; the base build fails both.
+
+**1. The hub crash: a commit's sections never ran their global world scripts.** The game runs a section's global
+world scripts in one place, `cWScriptMan::runGlobalScripts`, for the sections loaded at a location's start
+(`cGFTrackStartState::gainFocus`, `cGame::partialRestart` / `resetWorld`, the replay's start). They set the section up:
+its multi-particle systems (the MultiParticle command: `cMultiParticleMan::addParticle`), avalanche nodes, emitters,
+the collectibles' pool. A free ride's commit loads sections later (12.1), so a hub's or a run's systems were never
+made. ERA5 (location 4, beside Peak 3's hub) has instances whose focus script adds itself to multi-particle system 0
+(`MultiParticleInst` -> `cMultiParticleMan::addInst` on a null `Particles[0]`): the crash when rider 0 rode past them
+(a debug build's log: `addParticle` never called in the free ride; ERA5's own global script makes `Particles[0]` once
+run). **Fix** (pc/net/freeride.cpp `RunSectionScripts`): the sections a commit adds are marked in the simulation's
+page (`Sim::scripts`); once the commit has settled, their global scripts run at the top of the frame, before its
+rollback point and tick, as `runGlobalScripts` runs them (no rider, no instance or process context), so every machine
+runs them at one AI tick. The collect pool is the game's one pool of 64 ids, unchecked: each location's scripts collect
+about 30 into pool 0, and emptied once for a commit of five locations, 115 ids ran into `cWScriptMan::GlobalTables` and
+ERA5's fifth script crashed in `cLunoTable`'s operator[] (the six-location run). It is now set aside, emptied before
+each section's scripts and put back (a free ride has no collectibles, D8). The simulation after a hub's commit differs
+from the base's from then on (the hub's systems exist): expected.
+
+**2. The music crash: the rollback restored the Pathfinder glue's player table.** The sound subsystem is outside the
+rollback set (ROLLBACK.md 3): its heap and EA's snd `.bss` / `.data` are kept ranges. Two pieces of it were not:
+`sound/bankmonitor`'s own `.bss`, `pathxSND_players[24]` and `pathxSND_banks[24]` (0x420 bytes, apart from EA's), and
+the sound units' `.sdata` (`gSSXAudio` .. `gMusicSys`: the subsystems' pointers, the mix scalings, Pathfinder's hooks;
+`cSSXAudio`'s long-air flags were the only kept words). The music's stream players open in the render's
+`cSSXAudio::Update` (`cSongInstance::Update`), outside the simulation; a restore across an open took the player table
+back to before it while EA's PATH layer (`PATHI_players`, kept) still held the voice, and `cSongInstance::
+GetStreamHandle` (`pathxSND_getPlayer(PATH_getVoiceMonitor(voice))`) read the null slot under `cMusicSys_UpdateSong`.
+A client's song opens inside its ring (the loopback's clients at race tick ~90: MEM1's crash came on the frame after a
+rollback re-simulated ticks 83-89); offline the first song opens before the ring starts, so the sync test never saw
+it. **Fix** (pc/net/rollback.cpp `BuildRanges`): both ranges kept (put back right after the restore, like EA's).
+The crash is a race between a client's rollbacks and its song's open (MEM1 saw it in both its 6-human loopbacks and a
+base run, at race tick ~90 on one client; this round's two, base and fix, ran clean): the cause is the mechanism
+above, read from the code and a debug build's log of the open (`cSongInstance::Update`), not a failing run of the
+fixed build. The kept ranges follow ROLLBACK.md 6's rule (the sound subsystem outside the set, all of it).
+
+**3. The section change the game made itself: a client's own stream pause.** A debug build's log of the settle
+(the 6-human loopback's descriptor, the camera on rider 4, the sync test): at AI ticks 46 and 3,539 no section's state
+changed (the section map's and the world view's states as before, no sky swap), and the game's stream pause was set:
+rider 4's camera waiting for streamed data (`cGame::IsStreamPaused` from `cGameViewMan::isStreamReady`), per machine
+and presentation. `PcNetFreeRideSettling` counted the stream pause and the world view's states at any time, so the
+client ended its ring with no commit and no hold (12.4's event: client 4, AI 3,539; also at AI 46 in every run).
+**Fix:** the world view's states and the stream pause count only while a commit's sections are on their way (a
+machine-local flag set by the commit, cleared when they have settled); the section map's own transitional states
+always count. A client's stream pause is now an ordinary paused frame of the ring (the race rollback copes with
+those). That showed a rollback bug: a frame's record took its stream pause from `IsStreamPaused` at the next frame's
+entry, which the render's readiness check (`cGame::render`'s `IsReady`) can set after an update that ticked, so the
+re-simulation paused where the first run had ticked (the sync test: "the frame simulated 0 ticks; its first run 1").
+The record now takes the update's own decision (`IsStreamPaused` at `update_end`).
+
+**The checks (fork FS1 on db5b84f5):**
+
+| Check | Result |
+|---|---|
+| PS2 build (tools/elf_check.sh) | the checksum OK; the hybrid build byte-identical |
+| `tools/online/freeride_check.sh`, the base (fork db5b84f5's parent 4c7bc020) | hub FAIL (the crash at ~16,170); own FAIL (3 ring fences, 1 commit) |
+| `tools/online/freeride_check.sh`, FS1 | hub PASS (no crash to 17,000); own PASS (1 fence, 1 commit, 0 failures); six PASS (3 / 3, 0 failures over 2,955 rollbacks; 17 sections' scripts twice) |
+| The six-location free ride (fr6, 8,000 ticks, 384 blocks, Linux -O0) | sync test 0 failures over 7,945 rollbacks; plain == sync == Windows over 8,923 lines |
+| Races and a trick event per tick against the base (race 2, race 6, ss2; Linux -O0 and -O2) | no sim difference (rand.bx is presentation) |
+| Loopback, 6 humans, the six sets (lb6: 110 s, lat 65; the fix and the base) | both 0 bad hashes (219 a client), 0 desyncs, no crash |
+| Loopback, 6 humans, the hub run (290 s: rider 0 past ERA5 at ~16,170; commits of 5, 1 and 2 sections) | 0 bad hashes (579 a client), 0 desyncs, no crash to race tick 17,400; 18 fences, 18 commits |
+| hub_check, 6 humans (Windows -O0; riders apart, their locations over six sets: the hubs 17-21 at 2,400; no end) | PASS: to the 600 s timer (race tick 36,000), 0 bad hashes (1,199 a client); the commits' scripts at one AI tick on all 7 processes (635, 2,468, 4,235, 21,159) |
+| fmt / pun / override / cc / determinism audit / trap / odr / classic -O0 and -O2 / layout | as the base (pun 91 283 55 0 1; cc 11764 159 142 12 7029 0 0, the base's sites); classic identical 3,000 ticks |

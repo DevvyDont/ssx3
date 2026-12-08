@@ -1,4 +1,4 @@
-// Host platform layer: function seams at link time (seam.h; notes/online/ROLLBACK.md §6). Host builds only.
+// Host platform layer: function seams at link time (seam.h; docs/online/ROLLBACK.md §6). Host builds only.
 //
 // tools/pc/host_build.py links each seamed function with --wrap: every call goes to its __wrap_ stub
 // (PLAT_SEAM_WRAPPER), which jumps straight to the function (__real_) while no seam is installed. Installed, the stub

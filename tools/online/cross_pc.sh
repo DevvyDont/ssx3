@@ -1,6 +1,6 @@
 #!/bin/bash
 # cross_pc.sh: an online race between this PC and a second Windows PC over Tailscale (rounds N1I, N1I2, N3B;
-# notes/online/SESSION.md section 9). Every process is the Windows exe, hidden, with null graphics and audio (WSL's NAT
+# docs/online/SESSION.md section 9). Every process is the Windows exe, hidden, with null graphics and audio (WSL's NAT
 # drops UDP from Windows to Linux, so nothing runs on Linux). Slot 0 (the "user", scripted) always runs on this PC and
 # slot 1 (the scripted "bot" rider) on the second PC; the server runs on either.
 #
@@ -27,7 +27,7 @@
 #   --port N             the UDP port (default 27800)
 #   --minutes N          the watchdog: every process is told to exit after N minutes (default 12; host: 20)
 #   --plain              the LAN mode: no key, plain UDP (round N3A; by default the race is secure, as below)
-# host takes --sim, --port, --minutes and --plain. Round N3A (notes/online/TOKENS.md): each run (and host) makes a
+# host takes --sim, --port, --minutes and --plain. Round N3A (docs/online/TOKENS.md): each run (and host) makes a
 # fresh test key, a race id and a connect token per player here, with the exe's stand-ins for the backend, in this
 # PC's %TEMP% folder; the second PC gets what its processes need (the server's key, the bot's or the player's token)
 # over the same SSH. They are deleted when the run ends (or is interrupted), before the results are fetched: never in
@@ -79,7 +79,7 @@ there_ip() { echo "${HOST#*@}"; }
 # launcher writes the same two files.
 race_files() {
     {
-        printf '# SSX 3 race descriptor (pc/net/race.cpp; notes/online/RACE.md): written by tools/online/cross_pc.sh\n'
+        printf '# SSX 3 race descriptor (pc/net/race.cpp; docs/online/RACE.md): written by tools/online/cross_pc.sh\n'
         printf 'ssx3race 1\nlocation 0\npath 2\nmode 0\nevent 0\ndifficulty 0\nrace_time 0\nbam 1\nhumans 2\n'
         printf 'mission 0\nai 4\nriders 6\ngates 0 1 2 3 4 5\nplayers 0 1 2 3 4 5\nseed 0x00000001\nintro 1\n'
         printf 'rider_streams 1\n'
@@ -108,7 +108,7 @@ race_files() {
 role_bat() {
     sed 's/$/\r/' > "$1/xpc_role.bat" <<'EOF'
 @echo off
-rem xpc_role.bat ROLE ADDR PORT DIR SIM: one process of a cross-PC online race (tools/online/cross_pc.sh; notes/online/
+rem xpc_role.bat ROLE ADDR PORT DIR SIM: one process of a cross-PC online race (tools/online/cross_pc.sh; docs/online/
 rem SESSION.md section 9). Hidden, null graphics and audio, its own saves and settings in DIR\ROLE\.
 setlocal
 set "HERE=%~dp0"
@@ -157,7 +157,7 @@ play_bat() {
     sed 's/$/\r/' > "$1/ssx3_xpc_play.bat" <<EOF
 @echo off
 rem ssx3_xpc_play.bat [--plain] [SERVER]: SSX 3 online over the internet, your game in a window on this PC (rounds
-rem N1I, N3B; notes/online/SESSION.md section 9). The server and a scripted rider run hidden on the main PC: start
+rem N1I, N3B; docs/online/SESSION.md section 9). The server and a scripted rider run hidden on the main PC: start
 rem them there first, in WSL:  tools/online/cross_pc.sh host   (or: host --sim lat=100,jit=10,loss=2)
 rem That sends this folder the race's connect token (play.token), which this file uses: the race is secure (connect
 rem tokens, every packet encrypted). Then run this file at this PC's desktop (not over SSH). You are slot 0 against
@@ -394,7 +394,7 @@ fetch() {
     rsh "cd /d $RDIR\\runs && del $name.tgz && rmdir /s /q $name" > /dev/null
 }
 
-# keys NAME ADDR [OTHER]: round N3A (notes/online/TOKENS.md): a fresh test key (test.key), a race id (race_id.txt)
+# keys NAME ADDR [OTHER]: round N3A (docs/online/TOKENS.md): a fresh test key (test.key), a race id (race_id.txt)
 # and the connect tokens user.token (slot 0) and bot.token (slot 1) for the server at ADDR (IP:PORT), made here by
 # the exe's stand-ins for the backend in this PC's run folder %TEMP%\ssx3_xpc\runs\NAME. With OTHER (run --reject,
 # round N3B) also two the server must refuse: stale.token (slot 0, expired 60 s ago) and other.token (slot 0, for the

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track import round T0a: a development copy of SSX 3's mountain under a new name (notes/tracks/T0.md).
+"""Track import round T0a: a development copy of SSX 3's mountain under a new name (docs/tracks/T0.md).
 
     python3 -I tools/tracks/t0_devcopy.py --iso ISO --name NAME --out MOUNT
 

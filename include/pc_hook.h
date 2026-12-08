@@ -121,7 +121,7 @@ struct cUIInput;
 PC_HOOK_DECL_INT(keyboard_input, (struct cKeyboardPopup* kb, struct cUIInput* input));
 /* cGame::update, once per simulation tick, just before cAI::update: the riders' pads hold this tick's input (after
  * cSSXApp::preUpdate's cInputPad::update and, online, cInputSync::aiupdate). Round N0d: the per-tick input recorder
- * (pc/record/inputrecord.cpp, setting input_record); later the online client's input seam (notes/online/DESIGN.md). */
+ * (pc/record/inputrecord.cpp, setting input_record); later the online client's input seam (docs/online/DESIGN.md). */
 struct cGame;
 PC_HOOK_DECL(tick_input, (struct cGame* game));
 /* cGame::update, at the end of each simulation tick (after cAI::update, the world script, the crowds and the particles,
@@ -135,15 +135,15 @@ PC_HOOK_DECL(update_begin, (struct cGame* game));
 /* cGame::update's end: online rollback closes the first-run frame's sound record (pc/net/sndseam.cpp). */
 PC_HOOK_DECL(update_end, (struct cGame* game));
 /* cWorldCache::update, after the world view's update: nonzero skips the hull-page work (updatePages, cStreamMan) in a
- * re-simulated tick (pc/net/rollback.cpp; notes/online/RESIDENCY.md H3). */
+ * re-simulated tick (pc/net/rollback.cpp; docs/online/RESIDENCY.md H3). */
 struct cWorldCache;
 PC_HOOK_DECL_INT(world_pages, (struct cWorldCache* cache));
 /* cWorldCache::addBxStreamDataTest, once a stream block's memory is taken (@p data; @p key its resource id): the world
  * pools' guard (a section resource bigger than its pool's block stops the game, naming it, instead of running past the
- * block) and their counters (pc/tracks/pools.cpp; notes/tracks/T0.md 8). */
+ * block) and their counters (pc/tracks/pools.cpp; docs/tracks/T0.md 8). */
 PC_HOOK_DECL(world_alloc, (struct cWorldCache* cache, int type, unsigned int key, int size, void* data));
 /* cSSXScriptEngine::GetScriptFromCategory's pick and OnStartScript's actor variations: 1 before the cast's BXrand
- * draws, 0 after them. In a descriptor race they draw from a stream of the race's own (pc/net/race.cpp; notes/online/
+ * draws, 0 after them. In a descriptor race they draw from a stream of the race's own (pc/net/race.cpp; docs/online/
  * RACE.md section 10): the cast poses the riders, and BXrand is the presentation's stream, drawn per view. */
 PC_HOOK_DECL(script_cast, (int on));
 /* cReplay::saveFrame, after the AI generator's state (AIgetseed) is written into a replay frame, and
@@ -152,7 +152,7 @@ PC_HOOK_DECL(script_cast, (int on));
 struct cBxReplayFrame;
 PC_HOOK_DECL(replay_frame_save, (struct cBxReplayFrame* frame));
 PC_HOOK_DECL(replay_frame_restore, (struct cBxReplayFrame* frame));
-/* Round N7 (pc/net/race.cpp; notes/online/SESSION.md section 22): the humans past the replay's two input caches
+/* Round N7 (pc/net/race.cpp; docs/online/SESSION.md section 22): the humans past the replay's two input caches
  * (cReplay::InputCache[2]; slots 2-5 of a descriptor race) get caches of their own at race_players, so the results'
  * replay plays every human's commands. replay_caches_move (cReplay::rewind, lastFrame, stepFrame, rewindFrame, after
  * the game moves its caches to PlaybackTick) moves those too; replay_cache_remove (cPlayer::~cPlayer, before the
@@ -161,7 +161,7 @@ struct cReplay;
 struct cPlayer;
 PC_HOOK_DECL(replay_caches_move, (struct cReplay* replay));
 PC_HOOK_DECL(replay_cache_remove, (struct cPlayer* player));
-/* Round N10 (pc/net/race.cpp; notes/online/SESSION.md section 25): the replay's key frames hold the whole race's
+/* Round N10 (pc/net/race.cpp; docs/online/SESSION.md section 25): the replay's key frames hold the whole race's
  * state every second (cReplay::saveFrame), in blocks of a fixed size (cReplay::init: 0x14000 bytes, ten of them) that
  * cReplayFramePtr::write never checks. Two humans fit (the PS2's); six humans' frames reach 0x14000 and wrote past
  * their block (the race server's crash, a zeroed cFlagManager). replay_frame_blocks (cReplay::init, before the blocks
@@ -204,11 +204,11 @@ struct cWorldView;
 PC_HOOK_DECL_INT(stream_refresh, (struct cWorldView* view));
 /* cGame::update's stream pause (updatePause_2306B8): *forced stays 0 to let the game decide; 1 pauses the frame as its
  * first run did, without the streamer flush (page work); 2 runs it unpaused. A re-simulated frame repeats its first
- * run's decision (pc/net/rollback.cpp; notes/online/ROLLBACK.md). */
+ * run's decision (pc/net/rollback.cpp; docs/online/ROLLBACK.md). */
 PC_HOOK_DECL(stream_pause, (struct cGame* game, int* forced));
 /* cGameViewMan::updateStreamFocus (from cGame::update and cGame::render): nonzero skips the cameras' stream focus
  * update; a re-simulated frame keeps the stream foci (the live streamer's) and sets each camera's readiness as its
- * first run's update or render left it (pc/net/rollback.cpp; notes/online/ROLLBACK.md §9). */
+ * first run's update or render left it (pc/net/rollback.cpp; docs/online/ROLLBACK.md §9). */
 struct cGameViewMan;
 PC_HOOK_DECL_INT(stream_focus, (struct cGameViewMan* views));
 /* cDebugMenuScreen::update: nonzero starts the game as the menu's Start does. Online N1 (pc/net/race.cpp): a race
@@ -243,10 +243,10 @@ PC_HOOK_DECL_INT(race_mp_rules, (struct cGameModeMan* gm));
  * pre-race intro ends on its tick. */
 PC_HOOK_DECL_INT(race_hold, (struct cGame* game));
 /* cAI::update, before each rider's part of each pass (and 0 after the passes): the rider being updated, for the
- * per-rider AIrand streams of a descriptor race (notes/online/DESIGN.md §4.4). */
+ * per-rider AIrand streams of a descriptor race (docs/online/DESIGN.md §4.4). */
 struct cRider;
 PC_HOOK_DECL(ai_rider, (struct cRider* rider));
-/* Track import (pc/tracks, notes/tracks/LOCATION22.md). cSSXApp::startGameLoad, before the game module is built: a
+/* Track import (pc/tracks, docs/tracks/LOCATION22.md). cSSXApp::startGameLoad, before the game module is built: a
  * selected track enters the virtual location 22. cSSXApp::startFELoad: location 22 is restored. */
 struct cSSXApp;
 PC_HOOK_DECL(game_start, (struct cSSXApp* app));
@@ -289,18 +289,18 @@ PC_HOOK_DECL(track_pause_menu, (int* options, int* count));
 /* cOVState_FINAL_STANDINGS's option buttons: nonzero hides the button of @p option (cOVState_overlayOptionTextIDs:
  * Go To Map, Next Event) for an imported track. */
 PC_HOOK_DECL_INT(track_results_option, (int option));
-/* Round N3D (pc/net/race.cpp; notes/online/RACE.md section 12): an online race's results. net_results_menu
+/* Round N3D (pc/net/race.cpp; docs/online/RACE.md section 12): an online race's results. net_results_menu
  * (cOVState_FINAL_STANDINGS::onGainTransition): nonzero gives the results the 2003 network game's menu, its one
  * choice (8, leave); net_results_leave (cOVStateManager_gotoNextOverlay, the final standings' choice 8): nonzero, the
  * online layer has gone back to the menus (cGame_exit, as the network game did) instead of the Quit dialog. */
 PC_HOOK_DECL_INT(net_results_menu, (struct cUIState* state));
 PC_HOOK_DECL_INT(net_results_leave, (int choice));
-/* Round N3J (pc/net/race.cpp; notes/online/SESSION.md section 17): net_results_name (cOVState_FINAL_STANDINGS::
+/* Round N3J (pc/net/race.cpp; docs/online/SESSION.md section 17): net_results_name (cOVState_FINAL_STANDINGS::
  * onGainTransition, a row's name just set): in a descriptor race the row of a human (@p rider: its rider index) reads
  * its player's name, every human's (the game names the first two humans only, the rest by character). */
 struct cUIText;
 PC_HOOK_DECL(net_results_name, (struct cUIText* text, int rider));
-/* Round N7 (pc/net/race.cpp; notes/online/SESSION.md section 22): an online race's results mark this machine's human
+/* Round N7 (pc/net/race.cpp; docs/online/SESSION.md section 22): an online race's results mark this machine's human
  * and every human's medal. net_results_highlight (cOVState_FINAL_STANDINGS::onGainFocus, before the rows' fades): in a
  * descriptor race the local human's row pulses (the game's: humans 1 and 2, the split screen's), and *first and
  * *second are cleared; net_results_medals (onGainTransition, the medals just set): each human in the top three gets
@@ -308,7 +308,7 @@ PC_HOOK_DECL(net_results_name, (struct cUIText* text, int rider));
 struct cUIState;
 PC_HOOK_DECL(net_results_highlight, (struct cUIState* state, int* first, int* second));
 PC_HOOK_DECL(net_results_medals, (struct cUIState* state));
-/* Round N3H (pc/net/colours.cpp; notes/online/RACE.md section 14): the course-progress widget's marks of another
+/* Round N3H (pc/net/colours.cpp; docs/online/RACE.md section 14): the course-progress widget's marks of another
  * human in its player's colour (cHUDRadar::renderTracker). @p phase 0: rider @p rider's arrow was drawn from @p verts
  * (drawn again, tinted); 1: its icon is chosen (*icon); 2: its icon was drawn from @p verts (its fill painted). */
 struct tBxVertex;
@@ -363,11 +363,11 @@ PC_HOOK_DECL(track_music_peak, (struct cSSXAudio* audio, int* peak, int type));
 PC_HOOK_DECL(track_clear_colour, (struct cGame* game));
 /* FrustumIntersector's constructor (host block), the guard band its VU0 test files boxes by (the host stands the view
  * frustum in): while an imported track holds location 22, the PS2's guard band, so the fixed crossing lists hold what
- * they hold on the PS2 (pc/tracks/frustum.cpp; notes/tracks/OG.md 13.1). @p m: 16 floats, row vectors. */
+ * they hold on the PS2 (pc/tracks/frustum.cpp; docs/tracks/OG.md 13.1). @p m: 16 floats, row vectors. */
 PC_HOOK_DECL(track_guard_band, (float* m));
 /* cCamera::updateCamMat, at its end: an imported track's far plane is its source game's course draw distance (SSX
  * 2000's: 400 m on Pipe Dream) in place of the painter's 300 m default and the view manager's MaxFar; the algorithms'
- * own far still caps it (pc/tracks/sky.cpp; notes/tracks/OG.md 20.9). */
+ * own far still caps it (pc/tracks/sky.cpp; docs/tracks/OG.md 20.9). */
 struct cCamera;
 PC_HOOK_DECL(track_draw_distance, (struct cCamera* camera));
 /* Free Ride as a standalone single event (Track Packs' Free Ride; pc/tracks/freeride.cpp). cOVStateHUD1P::onUpdate: the
@@ -396,7 +396,7 @@ PC_HOOK_DECL_INT(freeroam_paths, (int section));
  * host set a timer. freeroam_hud_clock (the same, the clock's ticks just taken): the session's ticks left. */
 PC_HOOK_DECL(freeroam_hud, (int* flags, int* timer));
 PC_HOOK_DECL(freeroam_hud_clock, (int* ticks, int* warn));
-/* Round OM1a (pc/net/format.cpp; notes/online/MODES_ONLINE.md section 9): online Showoff, the 1v1 trick format.
+/* Round OM1a (pc/net/format.cpp; docs/online/MODES_ONLINE.md section 9): online Showoff, the 1v1 trick format.
  * net_trick_finish (cGMMPSlopeHandler::raceFinish, a rider's finish or time-out, before the score is stored): a rider
  * on AUTO (the server's bot) finishes with its frozen score (*points; nonzero: a finish, not a did-not-finish);
  * net_trick_ranked (the same, the event over, after sortScores(2)): the places follow the format's result;
@@ -405,11 +405,11 @@ PC_HOOK_DECL(freeroam_hud_clock, (int* ticks, int* warn));
 PC_HOOK_DECL_INT(net_trick_finish, (int rider, int* points, int dnf));
 PC_HOOK_DECL(net_trick_ranked, (int rider));
 PC_HOOK_DECL_INT(net_contact_off, (struct cRider* a, struct cRider* b));
-/* Round OL1a (pc/net/match.cpp; notes/online/MODES_ONLINE.md section 10): a private lobby's match. net_results_rows
+/* Round OL1a (pc/net/match.cpp; docs/online/MODES_ONLINE.md section 10): a private lobby's match. net_results_rows
  * (cOVState_FINAL_STANDINGS::onGainTransition, the rows' count just chosen, before they are filled): a match over
  * heats puts its standings into the game's tables. net_contact_off (above) also ghosts every pair with `contact 0`. */
 PC_HOOK_DECL(net_results_rows, (int* count));
-/* Round OM1b (pc/net/format.cpp; notes/online/MODES_ONLINE.md section 11): online Jam, the 2-6 rider trick format.
+/* Round OM1b (pc/net/format.cpp; docs/online/MODES_ONLINE.md section 11): online Jam, the 2-6 rider trick format.
  * net_checkpoint (cGMMPSlopeHandler::riderCheckpointHit, a human's checkpoint): nonzero, handled, *secs (in: the
  * checkpoint's bonus) the verdict: in a Jam each rider's own count and clock; with 3-6 riders and no format the game's
  * rule over the whole field (L2: the handler holds two counts). net_rider_clock (cRider::updateFinishTest, the clock
@@ -421,7 +421,7 @@ PC_HOOK_DECL(net_rider_clock, (struct cRider* rider, int* secs));
 PC_HOOK_DECL(net_hud_clock, (int* ticksLeft));
 PC_HOOK_DECL(net_sound_clock, (int* secsLeft));
 PC_HOOK_DECL(rider_draw, (struct cRider* rider, int begin));
-/* Round UX2 (pc/net/format.cpp; notes/online/MODES_ONLINE.md L5): the HUD's live standings in a Showoff, a Jam or a
+/* Round UX2 (pc/net/format.cpp; docs/online/MODES_ONLINE.md L5): the HUD's live standings in a Showoff, a Jam or a
  * 3-6 rider trick event. net_hud_standings (cOVStateHUD1P::onUpdate, after the flags for two riders or more): nonzero,
  * the standings panel (flag 0x10) is shown instead of the course place (flag 1) with the riders' live scores (the
  * three places' ids and scores out). */
@@ -432,7 +432,7 @@ PC_HOOK_DECL_INT(net_hud_standings, (int* flags, int* rider, int* score));
 PC_HOOK_DECL(pause_menu_text, (void* screen, int* options, int count));
 PC_HOOK_DECL(net_end_title, (struct cUIText* title, int type));
 PC_HOOK_DECL_INT(net_end_yes, (int type));
-/* Round N3E (pc/net/pause.cpp; notes/online/SESSION.md section 14): the pause menu of an online race runs over the
+/* Round N3E (pc/net/pause.cpp; docs/online/SESSION.md section 14): the pause menu of an online race runs over the
  * race. pause_open (cGame::update's overlays, the menu just triggered and its pause state pushed): nonzero, the pause
  * state keeps the race's flags, the pause sound plays and the frame simulates (no sound pause); pause_live (cGame::
  * update with the menu open, cOVTemplate_PauseMenu::onCreateScreen's sound pause): nonzero, the race runs on;
@@ -452,7 +452,7 @@ PC_HOOK_DECL(pause_ctrl, (int* ctrlId));
  * gate's countdown): the menu would stay open as the race starts under it, the start dropped the menu but left its
  * pause state on the stack, and every later menu then stopped the race (the leftover state's flags). */
 PC_HOOK_DECL_INT(pause_hold, (struct cGame* game));
-/* Tricky's Cracked panes (pc/tracks/hits.cpp, round R2B; notes/tracks/TRICKY.md 20). track_object_hits
+/* Tricky's Cracked panes (pc/tracks/hits.cpp, round R2B; docs/tracks/TRICKY.md 20). track_object_hits
  * (cRider::objectIntersect, after the static-object test): the rider's @p n hits, all of them (the game keeps one);
  * track_rider_touchdown (cAirMotion::resolve, a touchdown): the surface landed on (a pane's glass cover stands for the
  * pane); track_rider_collide (cRider::updateSplit10, before the collide dispatch): the pane contacts kept for the rider
@@ -480,7 +480,7 @@ PC_HOOK_DECL(freestyle_results_medal, (struct cUIState* state));
  * keeps the track's bests; freestyle_preevent (cOVState_FREESTYLE_PREEVENT::onCreateScreen, at its end): a solo
  * course's goal (the medals' least scores) and clock in place of the single event's standings. */
 PC_HOOK_DECL(freestyle_preevent, (struct cUIState* state));
-/* Tricky's course sounds (pc/tracks/sounds.cpp, round R2C; notes/tracks/TRICKY.md 22). track_world_sound
+/* Tricky's course sounds (pc/tracks/sounds.cpp, round R2C; docs/tracks/TRICKY.md 22). track_world_sound
  * (cSSXAudio::WorldSound, a world script's PlayAudio): nonzero on an imported track, whose sounds are Tricky's
  * (its course bank in slot 8, Tricky's radius, the delayed ones queued); 0 elsewhere (SSX 3's world sound). */
 struct cSSXAudio;
@@ -488,9 +488,9 @@ struct tInstanceRecord;
 PC_HOOK_DECL_INT(track_world_sound, (struct cSSXAudio* audio, struct tInstanceRecord* inst, int sound));
 /* Round R2C2: spu_reverb_area (SNDDRV_setupSpuReverb): the start of the SPU2 reverb work area (64-byte units), which
  * the sound-RAM allocator stays below; the host moves it to the end of its raised SPU2 RAM (host/plat/audio.c), as its
- * reverb runs in its own buffer (pc/tracks/sounds.cpp; notes/port/AUDIO.md). */
+ * reverb runs in its own buffer (pc/tracks/sounds.cpp; docs/port/AUDIO.md). */
 PC_HOOK_DECL(spu_reverb_area, (short* start));
-/* Round N3G (pc/net/prerace.cpp; notes/online/SESSION.md section 16): an online race's way from the intro to the
+/* Round N3G (pc/net/prerace.cpp; docs/online/SESSION.md section 16): an online race's way from the intro to the
  * countdown. transition_alpha (cTransitionMan::render, the alpha just computed, after its world painter reset): the
  * alpha drawn (the intro's held fade is not drawn while the start is shown); game_render_top (cGame::render, after the
  * UI): the skip's fade to black, the barrier's fade in and "WAITING FOR PLAYERS". Offline both do nothing. */
@@ -501,23 +501,23 @@ PC_HOOK_DECL(game_render_top, (struct cGame* game));
  * before the views are drawn): the online wait's camera behind the local rider stands in for the camera's own pose
  * and lens for this render (game_render_top puts them back). Offline it does nothing. */
 PC_HOOK_DECL(game_render_views, (struct cGame* game));
-/* Tricky's particle emitters (pc/tracks/particles.cpp, round R2F; notes/tracks/TRICKY.md 24): track_particles_render
+/* Tricky's particle emitters (pc/tracks/particles.cpp, round R2F; docs/tracks/TRICKY.md 24): track_particles_render
  * (cGame::render, after SSX 3's own particles) draws an imported track's live emitters. */
 PC_HOOK_DECL(track_particles_render, (struct cGame* game));
-/* Tricky's per-light lens effect (pc/tracks/lens.cpp, round R2K; notes/tracks/TRICKY.md 38): track_lens_render
+/* Tricky's per-light lens effect (pc/tracks/lens.cpp, round R2K; docs/tracks/TRICKY.md 38): track_lens_render
  * (cGame::render, after SSX 3's light halos, per view) draws an imported track's lights' ring, glow and star. */
 PC_HOOK_DECL(track_lens_render, (struct cGame* game, int view));
-/* The online hub's rider scene (round H4, pc/hub/hubscene.cpp; notes/online/HUB.md section 17): a profile index from
+/* The online hub's rider scene (round H4, pc/hub/hubscene.cpp; docs/online/HUB.md section 17): a profile index from
  * kPcHubLookProfile (8) up names a scene rider's look (a lobby member's character and gear), not a saved profile.
  * look_profile (cBEBoltInterface::getCharProfile) sets *record to that look's character record; for any other index
  * it leaves *record as it was. */
 PC_HOOK_DECL(look_profile, (int profileIndex, int characterId, void** record));
-/* Round N9 (pc/net/race.cpp; notes/online/SESSION.md section 24): bolt_db_keep (func_0014C7A0, the race load's cut of
+/* Round N9 (pc/net/race.cpp; docs/online/SESSION.md section 24): bolt_db_keep (func_0014C7A0, the race load's cut of
  * the bolt database, host/drafts: it keeps the items of players 0 and 1's characters and the computers' shown ones)
  * lists more character records whose shown items it keeps: an online race's humans (profile << 8 | character, at
  * most @p max, *count of them). Offline it lists none. */
 PC_HOOK_DECL(bolt_db_keep, (int* records, int max, int* count));
-/* Round QK1 (pc/quirks.cpp; notes/port/QUIRKS.md): retail calls that fed the callee an argument from a register the
+/* Round QK1 (pc/quirks.cpp; docs/port/QUIRKS.md): retail calls that fed the callee an argument from a register the
  * call left set. The PS2 passes arguments in registers ($a0-$a3, $t0-$t3; a variadic callee spills all eight), so a
  * call written with an argument missing still passed whatever its register held; the decomp keeps the call as retail
  * wrote it (the PS2 objects match), and on the host the missing argument is stack garbage. At each site a hook makes
@@ -530,7 +530,7 @@ PC_HOOK_DECL_INT(quirk_preevent_title, (unsigned short* line, unsigned short* fo
                                         unsigned short* event));
 PC_HOOK_DECL_INT(quirk_bx_find_one_of, (const char* string, const char* set, int* result));
 PC_HOOK_DECL_INT(quirk_bx_find, (const char* string, const char* subString, char** result));
-/* Round F2 (pc/framerate.cpp; notes/port/FRAMERATE.md section 12): the sun's lens flare between ticks at an uncapped
+/* Round F2 (pc/framerate.cpp; docs/port/FRAMERATE.md section 12): the sun's lens flare between ticks at an uncapped
  * frame rate. sun_place (cSunHalo_Process, after GetScreenCoord): the sun's world point @p world this frame;
  * sun_flare (cSunHalo::Render): @p begin 1 before the sun's sprite, 0 after its lens elements (cSunHalo_RenderLens),
  * which the pacer then moves with the sun in the pictures between ticks. Presentation only: nothing is changed. */

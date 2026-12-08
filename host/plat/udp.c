@@ -1,4 +1,4 @@
-// Host platform layer: UDP sockets for the online session (round N1B, notes/online/SESSION.md). Never compiled by the
+// Host platform layer: UDP sockets for the online session (round N1B, docs/online/SESSION.md). Never compiled by the
 // PS2 build. The session (pc/net/transport.cpp) adds sequence numbers, acks and the network conditioner on top.
 #include "udp.h"
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compares two runs of the determinism test (online N0b, notes/online/DETERMINISM.md): their per-tick state hashes.
+"""Compares two runs of the determinism test (online N0b, docs/online/DETERMINISM.md): their per-tick state hashes.
 
     python3 tools/online/compare_runs.py A B          # A, B: a run's folder (hashes.txt, ticks.txt) or hashes.txt
     python3 tools/online/compare_runs.py --realtime A B   # real-time runs: from the countdown on, without rand.bx
@@ -19,7 +19,7 @@ that the runs are identical over N ticks. A run that stops early (a crash, a sho
 leaves field groups out (and the totals). --realtime is --from-state 4 --ignore rand.bx: in real time the pad
 script's frames meet the pre-race intro at other ticks (its length varies), and the presentation draws from the
 main random stream (BXrand: crowds, particles, camera jitter) once per rendered frame, so those differ between two
-real-time runs of one machine; the race itself must not (notes/online/DETERMINISM.md).
+real-time runs of one machine; the race itself must not (docs/online/DETERMINISM.md).
 --all (round N1I, an online session's files) counts every differing tick instead of stopping at the first, and groups
 them into runs of consecutive ticks: a client's file holds each tick's first run, so its predicted ticks that a
 rollback later corrected differ from the server's (whose inputs are always confirmed) for at most the prediction's
