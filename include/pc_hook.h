@@ -406,6 +406,10 @@ PC_HOOK_DECL(freeroam_spawn, (struct cRider* rider, struct tPathStartpoint** sta
 PC_HOOK_DECL(freeroam_finish, (struct cRider* rider, int type, int* finish));
 PC_HOOK_DECL_INT(freeroam_mission, (int cmd));
 PC_HOOK_DECL_INT(freeroam_paths, (int section));
+/* Round FR: freeroam_collect_inst (cCollectPool_collectInst, a location's global scripts listing its collectibles): a
+ * multi-rider free ride takes every collectible out of the world, as every game path but the career's does (nonzero:
+ * out; D8: no collectibles). */
+PC_HOOK_DECL_INT(freeroam_collect_inst, (unsigned int inst));
 /* Round OF2: freeroam_hud (cOVStateHUD1P::onUpdate, before its clock): the HUD's widget flags and its clock kind; a
  * multi-rider free ride shows no collectibles, money or two-rider points comparison, and the session's clock when the
  * host set a timer. freeroam_hud_clock (the same, the clock's ticks just taken): the session's ticks left. */

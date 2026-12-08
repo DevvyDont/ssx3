@@ -28,9 +28,10 @@
 //    pc-raise-hardware-limits): kPoolBlocks, SSX3_FREEROAM_BLOCKS to measure.
 //  - Spawns (hook freeroam_spawn in cRider::initPath): every rider starts at the host's start point (the descriptor's
 //    "start": an entry of the path system's start points, -1 the game's), in a row across its direction.
-//  - No collectibles or money (hooks freeroam_cash, freeroam_collectible). The HUD is the game's free-ride HUD without
-//    the collectibles, the money and the two-rider points comparison, plus the session's clock when the host set a
-//    timer (round OF2: hooks freeroam_hud, freeroam_hud_clock).
+//  - No collectibles or money (hooks freeroam_cash, freeroam_collectible; round FR: freeroam_collect_inst takes the
+//    career's collectibles out of the world, as every game path but the career's does). The HUD is the game's free-ride
+//    HUD without the collectibles, the money and the two-rider points comparison, plus the session's clock when the
+//    host set a timer (round OF2: hooks freeroam_hud, freeroam_hud_clock).
 //  - Finish zones (hook freeroam_finish in cRider::flagEventPathEvent): never the game's finish here; with "finish 1"
 //    a rider's first finish line is recorded, and once every rider has one the session ends. "finish 0" ignores them.
 //  - The session ends for everyone at one tick: the timer ("session" seconds), every rider finished, or the host's end
@@ -167,6 +168,7 @@ struct Config {
 };
 Config sCfg;
 int sSavedBlocks = -1;          // the 128 KB pool's count before a free ride raised it; -1: not raised
+int sCollectOut;                // round FR: the collectibles taken out of the world (the log's count)
 
 extern "C" FrLocation cSectionMan_mLocationMap_fr[] __asm__("cSectionMan_mLocationMap");
 extern "C" tSectionMap cSectionMan_mSectionMap_fr[] __asm__("cSectionMan_mSectionMap");
@@ -366,9 +368,11 @@ void SetUp(cGame* game)
     if (!Quiet()) {
         char m[160];
         HostLog("freeroam", "session: %d riders at location %d from AI tick %d; sections %s; timer %d s, finish zones "
-                "%s, host end %s", sCfg.humans, start, sSim.startTick, MaskText(sSim.committed, m, sizeof m),
-                sCfg.fr.session, sCfg.fr.finish ? "on" : "off", sCfg.fr.end ? "scripted" : "none");
+                "%s, host end %s; %d collectibles out of the world", sCfg.humans, start, sSim.startTick,
+                MaskText(sSim.committed, m, sizeof m), sCfg.fr.session, sCfg.fr.finish ? "on" : "off",
+                sCfg.fr.end ? "scripted" : "none", sCollectOut);
     }
+    sCollectOut = 0;
 }
 
 /** The commit of the decided set: the game's own section requests, then the rollback's fence. */
@@ -478,9 +482,11 @@ void RunSectionScripts(cGame* game)
     wm->CollectPools[0] = pool;
     if (!Quiet()) {
         char m[160];
-        HostLog("freeroam", "AI tick %d: the global world scripts of sections %s: %d scripts in %d sections",
-                game->AI->AITick, MaskText(sSim.scripts, m, sizeof m), scripts, sections);
+        HostLog("freeroam", "AI tick %d: the global world scripts of sections %s: %d scripts in %d sections; %d "
+                "collectibles out of the world", game->AI->AITick, MaskText(sSim.scripts, m, sizeof m), scripts,
+                sections, sCollectOut);
     }
+    sCollectOut = 0;
     sSim.scripts = 0;
 }
 
@@ -567,6 +573,7 @@ extern "C" int PcNetFreeRideFormat(const PcFreeRideDesc* fr, char* buf, int size
 extern "C" void PcNetFreeRideLoad(const PcFreeRideDesc* fr, int location, int humans)
 {
     memset(&sSim, 0, sizeof sSim);
+    sCollectOut = 0;
     sCfg.fr = *fr;
     sCfg.location = location;
     sCfg.humans = humans;
@@ -927,6 +934,23 @@ extern "C" int PcHook_freeroam_paths(int section)
     if (!Quiet() && section != last)
         HostLog("freeroam", "section %d's path files refused (the start's paths stay)", section);
     last = section;
+    return 1;
+}
+
+/**
+ * Hook freeroam_collect_inst (cCollectPool_collectInst: a location's global scripts list its collectibles, at its start
+ * or a commit's RunSectionScripts): on the career's game path (a free ride's) the game takes out only those the
+ * career has collected, so every other one sat in the world (round FR, fork issue #13); every other path takes them all
+ * out. A multi-rider free ride has none (D8): each becomes a dead node at its listing, on every machine at one tick.
+ * @param inst  the collectible's instance resource id
+ * @return 1 (out of the world) in the free ride, else 0
+ */
+extern "C" int PcHook_freeroam_collect_inst(unsigned int inst)
+{
+    (void)inst;
+    if (!PcNetFreeRideOn())
+        return 0;
+    sCollectOut++;
     return 1;
 }
 

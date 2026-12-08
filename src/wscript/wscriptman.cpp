@@ -2759,7 +2759,7 @@ extern "C" void cCollectPool_collectInst(void* ep, unsigned int* instIds, int si
             continue;
         (&pool->InstIds[0])[pool->NumInstIds] = id; // indexed from the element address: retail's addu order
         cBE_getInterface_C4A8(cBE_getBE(), 0);
-        if (beRaceDB->cGamePath == 0) {
+        if (beRaceDB->cGamePath == 0 && !PC_HOOK_HANDLED(freeroam_collect_inst, id)) { // PC: online Free Ride (pc/net)
             if (cBEMissionInterface_isBitSet(iface, 0, pool->NumInstIds, pool->PoolId))
                 respawn_C4A8(*ids);
         } else {
