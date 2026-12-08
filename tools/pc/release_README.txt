@@ -82,16 +82,22 @@ the mode and course, what happened, the race id from the results screen if there
 one. Screenshots and clips are welcome: keep the corner in them. Never post files from your disc or the game's folder.
 If the game says "Update needed", your version is not the one the server takes: get the new zip from the testers'
 channel and unzip it over the old folder (your settings, saves and sign-in stay in %APPDATA%\SSX3).
-If the game crashes, the next start asks whether to send the crash report. It is text only (the build, the error,
-the call stack and the last lines of the log, with your Windows user name and the .iso's path removed); the memory
-dump stays on your PC (%LOCALAPPDATA%\SSX3\crashes) unless we ask you for it.
+Every run writes its log to %LOCALAPPDATA%\SSX3\logs (paste that in Explorer's address bar; the newest 5 runs are
+kept, one ssx3-<date>-<time>.log each). Your Windows user name and the .iso's path are removed from it. Attach the
+run's log to a bug report.
+If the game crashes, it writes a crash report beside ssx3.exe: ssx3.crash-<date>-<time>.txt, text only (the build,
+the error, the call stack and the last 200 lines of the log, with your Windows user name and the .iso's path
+removed). Post it in the testers' channel. The memory dump beside it (the .dmp) stays on your PC unless we ask you
+for it.
 
 11. What is stored about you
 ----------------------------
 On the alpha's server: your Discord id and user name (as seen at sign-in), your rider name, Riders list and looks, the
 invite you used, race results, network addresses in the logs for 14 days, and the crash texts you chose to send, for
 30 days. Never your email, real name, password or payment details. Ask us in the channel to delete your account.
+On your PC: the game's logs (%LOCALAPPDATA%\SSX3\logs, the newest 5 runs); nothing is sent unless you post it.
 
 12. Uninstall
 -------------
-Delete the game's folder and %APPDATA%\SSX3 (settings, saves, the sign-in and disc.ini).
+Delete the game's folder, %APPDATA%\SSX3 (settings, saves, the sign-in and disc.ini) and %LOCALAPPDATA%\SSX3 (the
+logs).

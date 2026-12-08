@@ -25,6 +25,7 @@
 #ifdef _WIN32
 
 #include "hostlog.h"
+#include "logfile.h"
 #include "hwmap.h"
 
 #include <stdio.h>
@@ -45,12 +46,32 @@ static char gDumpBase[MAX_PATH];            // the dump's path without the "-<da
 static char gCrashBase[MAX_PATH + 32];      // this crash's: gDumpBase-<date>-<time> (OnCrash)
 static HANDLE gReport = INVALID_HANDLE_VALUE;   // the report's copy (OnCrash)
 
+/** Writes @p s to stderr and the report's copy, scrubbed as the log file is (round HD: logfile.h PlatLogScrub). */
 static void Say(const char* s)
 {
+    static char clean[2048];
     DWORD n;
-    WriteFile(GetStdHandle(STD_ERROR_HANDLE), s, (DWORD)strlen(s), &n, NULL);
+    int len = PlatLogScrub(s, clean, (int)sizeof clean);
+    WriteFile(GetStdHandle(STD_ERROR_HANDLE), clean, (DWORD)len, &n, NULL);
     if (gReport != INVALID_HANDLE_VALUE)
-        WriteFile(gReport, s, (DWORD)strlen(s), &n, NULL);
+        WriteFile(gReport, clean, (DWORD)len, &n, NULL);
+}
+
+/** Round HD: the log's last lines (logfile.h, scrubbed) at the end of the report's copy (not on stderr again). */
+static void ReportTail(void)
+{
+    static char tail[200 * 258];
+    DWORD n;
+    const char* head = "[crash] the log's last lines (logfile.h; the user's folder and the disc's path removed):\n";
+    int len;
+    if (gReport == INVALID_HANDLE_VALUE)
+        return;
+    len = PlatLogFileTail(tail, (int)sizeof tail);
+    if (!len) {
+        head = "[crash] no log lines kept (no log file this run: stderr was not a console, or SSX3_LOG_FILE=0)\n";
+    }
+    WriteFile(gReport, head, (DWORD)strlen(head), &n, NULL);
+    WriteFile(gReport, tail, (DWORD)len, &n, NULL);
 }
 
 static int InImage(unsigned int a)
@@ -189,10 +210,12 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS* ep)
     Say("\n");
     HwDumpCounts();
     WriteDump(ep);
+    ReportTail();
     if (gReport != INVALID_HANDLE_VALUE) {
         CloseHandle(gReport);
         gReport = INVALID_HANDLE_VALUE;
     }
+    PlatLogFileDrain();             // round HD: the report's lines into the log file before the process ends
     return EXCEPTION_EXECUTE_HANDLER;
 }
 

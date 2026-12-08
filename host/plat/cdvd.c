@@ -18,6 +18,7 @@
 #include "arena.h"
 #include "eekernel.h"
 #include "hostlog.h"
+#include "logfile.h"
 #include "overlay.h"
 
 #include <ctype.h>
@@ -70,6 +71,7 @@ static void Iso(void)
     if (gIso < 0)
         HostFatal("cdvd", "cannot open %s: %s", path, strerror(errno));
 #endif
+    PlatLogScrubAdd(path, "<disc>");    // round HD: the log file never names it (logfile.h)
     HostLog("cdvd", "disc image %s", path);
 }
 

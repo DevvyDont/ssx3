@@ -1,6 +1,7 @@
 // Host platform layer: the boot log (hostlog.h), the build's name and the hit-array guard's report. Never compiled
 // by the PS2 build.
 #include "hostlog.h"
+#include "logfile.h"
 
 #include <ctype.h>
 #include <stdarg.h>
@@ -113,7 +114,11 @@ void HostLogBuild(void)
     if (gBuildLogged)
         return;
     gBuildLogged = 1;
+    PlatLogFileStart();                 // round HD: the log file (logfile.h) from the first line on
     HostLog("build", "%s, build id %s", HostBuildLabel(), SSX3_BUILD_REV);
+    if (*PlatLogFilePath())
+        HostLog("log", "this run's log file: %s (the newest 5 kept; the Windows user's folder written as "
+                "%%USERPROFILE%%, the disc image's path as <disc>)", PlatLogFilePath());
 }
 
 /** Round VS: the build's line even when nothing logs early (the first constructor the host allows). */
@@ -132,6 +137,7 @@ void HostFatal(const char* module, const char* fmt, ...)
     va_end(ap);
     fputc('\n', stderr);
     fflush(stderr);
+    PlatLogFileDrain();                 // round HD: the line in the log file before the abort
     abort();
 }
 

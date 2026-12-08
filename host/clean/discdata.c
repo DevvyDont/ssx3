@@ -27,6 +27,7 @@
 #define _FILE_OFFSET_BITS 64    // a DVD image passes 2 GB
 
 #include "../plat/hostlog.h"
+#include "../plat/logfile.h"
 #include "../plat/savefs.h"
 
 #include <monocypher.h>
@@ -282,6 +283,7 @@ static int BootName(const unsigned char* s, unsigned int n)
  */
 static int CheckImage(const char* path, unsigned char** elf, unsigned int* elfSize, char* msg, size_t cap)
 {
+    PlatLogScrubAdd(path, "<disc>");    // round HD: the log file never names it (host/plat/logfile.h)
     unsigned char head[SECTOR], pvd[SECTOR], *dir = 0, *buf = 0;
     unsigned int rootLsn, rootLen, at, vol, n;
     unsigned long long need;
