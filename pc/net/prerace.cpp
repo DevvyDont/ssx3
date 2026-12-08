@@ -53,6 +53,8 @@ extern "C" char* getenv(const char* name);  // not <stdlib.h> / <math.h>: their 
 extern "C" float sqrtf(float x);
 extern "C" unsigned int BXrandom[6];            // bx/bxrandom.cpp: the presentation's generator (cBxPseudoRng)
 extern "C" void PcNetMatchRenderTop(struct cGame* game);       // pc/net/match.cpp
+extern "C" void PcHubLoadRenderTop(struct cGame* game);        // pc/hub/hubload.cpp (round LS: the crossfade)
+extern "C" void PcHubLoadTransition(float* alpha);              // pc/hub/hubload.cpp (round LS: the crossfade)
 extern "C" int PcNetMatchCardShown(void);                       // pc/net/match.cpp (round HT1)
 extern "C" void PcNetDrawBigText(struct cOVStateHUD1P* h, const char* id, const char* fallback, float r, float g,
                                  float b, float a);           // pc/net/notice.cpp
@@ -436,6 +438,7 @@ extern "C" void PcHook_transition_alpha(struct cTransitionMan* tm, float* alpha)
     (void)tm;
     if (s.on && alpha && (s.waiting || (s.releaseNs && MsSince(s.releaseNs) < kAfterMs)))
         *alpha = 0.0f;
+    PcHubLoadTransition(alpha);     // round LS: the intro's fade from black not drawn under the loading's crossfade
     if (alpha && sPreGrMan) {                   // round N3J: what is drawn, for PcNetTransitionAlpha
         sFade.frame = sPreGrMan->getCurrentFrameCount();
         sFade.alpha = *alpha;
@@ -459,6 +462,7 @@ extern "C" float PcNetTransitionAlpha(void)
 extern "C" void PcHook_game_render_top(struct cGame* game)
 {
     PcTracksCameraRestore();        // round T5F14: the camera's own eye back (pc/tracks/tubecam.cpp)
+    PcHubLoadRenderTop(game);       // round LS: the online loading screen dissolving over the race's first frames
     if (!s.on || !game || PcNetMatchCardShown()) {
         PcNetMatchRenderTop(game);  // round OL1a / HT1: the between-heats card (pc/net/match.cpp): it says what the
         if (s.on && game)           // next heat waits for, over its own backdrop (no fade or WAITING FOR PLAYERS)

@@ -32,6 +32,7 @@
 #include <string.h>
 
 #include "be/beintnewrace.h"
+#include "main/game.h"
 #include "main/loadscreens.h"
 #include "main/ssxapp.h"
 
@@ -105,7 +106,14 @@ struct LoadOverlay {
     bool syncing;               ///< round LS: the go came and its time is ahead: SYNCING (PcNetLoadSyncing)
     int syncLeftMs, syncSpanMs;
     unsigned int syncMs;        ///< round LS: PcUiNowMs at SYNCING's first frame (its sweep), 0: not yet
+    int cross;                  ///< round LS: the crossfade into the race: 1 the screen left without its fade to
+                                ///< black, 2 the game's first frame drawn (crossNs), 3 done
+    unsigned long long crossNs; ///< round LS: the wall clock at the game's first drawn frame
+    bool crossTrans;            ///< round LS: the intro's opening fade-in (cTransitionMan) not drawn yet
 } gLoad;
+
+/** Round LS: the crossfade's timing: the screen stays whole over the world's first frames, then dissolves. */
+const double kCrossHoldMs = 250.0, kCrossFadeMs = 700.0;
 
 /**
  * Round LS: the descriptor's event as the hub names it (pc/hub/hubrules.cpp PcHubEventName: the game mode 0 Race .. 3
@@ -615,6 +623,55 @@ void NetFeed()
 
 } // namespace
 
+/**
+ * Round LS (HUB.md section 35): the crossfade from the loading screen into the race. At the go the loading screen
+ * leaves without its fade to black (game_load_hold), the game's own fade from black is not drawn
+ * (PcHubLoadGameFrame), and the screen stays on top of the game's first frames (PcHubLoadRenderTop, from
+ * game_render_top): whole for kCrossHoldMs once the world is drawn, then 1 -> 0 over kCrossFadeMs. Render side only:
+ * the race's ticks and the intro run as before; offline, classic, Multi Play and races without pc/ui's screen keep
+ * the game's fades.
+ */
+extern "C" void PcHubLoadGameFrame(struct cGame* game)
+{
+    if (gLoad.cross == 1 && game)
+        game->FadeTimer = 0.0f;         // the race's fade from black: the loading screen covers its first frames
+}
+
+extern "C" void PcHubLoadRenderTop(struct cGame* game)
+{
+    if (!gLoad.cross || gLoad.cross == 3 || !game)
+        return;
+    unsigned long long now = PlatNetNowNs();
+    if (gLoad.cross == 1) {
+        gLoad.cross = 2;
+        gLoad.crossNs = now ? now : 1;
+        HostLog("hub", "loading: the crossfade: the race's first frame drawn under the loading screen");
+    }
+    double ms = (double)(unsigned int)((now - gLoad.crossNs) / 1000000ull);    // (whole ms first: no x87)
+    float a = ms <= kCrossHoldMs ? 1.0f : (float)(1.0 - (ms - kCrossHoldMs) / kCrossFadeMs);
+    if (a <= 0.0f || !PcUiAssetsLoad()) {
+        gLoad.cross = 3;
+        HostLog("hub", "loading: the crossfade done (%.0f ms after the race's first frame)", ms);
+        return;
+    }
+    Draw(a);
+}
+
+/**
+ * Round LS: transition_alpha (pc/net/prerace.cpp; cTransitionMan::render's alpha): the intro's opening fade from black
+ * is not drawn under the crossfade, until it has run out (its alpha 0) or for 3 s at most.
+ */
+extern "C" void PcHubLoadTransition(float* alpha)
+{
+    if (!gLoad.crossTrans || !alpha)
+        return;
+    if (*alpha <= 0.0f || (gLoad.crossNs && PlatNetNowNs() - gLoad.crossNs > 3000000000ull)) {
+        gLoad.crossTrans = false;
+        return;
+    }
+    *alpha = 0.0f;
+}
+
 /** game_load_pictures (cGameLoadScreen::loadTexture): online, the screen's pictures are not uploaded. */
 extern "C" int PcHook_game_load_pictures(struct cGameLoadScreen* screen)
 {
@@ -637,7 +694,17 @@ extern "C" int PcHook_game_load_hold(struct cGameLoadScreen* screen)
         return 0;
     if (!SSXApp || SSXApp->LoadState != cAppMan::kLoadFinished)
         return 0;               // (kLoadEnd: the game is closing; never held)
-    return PcNetLoadHold();
+    int hold = PcNetLoadHold();
+    if (!hold && screen && !gLoad.cross && On() && gLoad.race == PcRaceNumber() && gLoad.logged
+        && SSXApp->LoadTimer.loadpercent == 100.0f) {
+        // round LS: the screen leaves now (cLoadScreen::loseFocus's test passes: no fade to black) and stays on top of
+        // the race's first frames (the crossfade)
+        screen->FadeTimer = 0.2f;
+        gLoad.cross = 1;
+        gLoad.crossTrans = true;
+        HostLog("hub", "loading: the screen left with no fade to black: the crossfade into the race");
+    }
+    return hold;
 }
 
 /** game_load_2d (cGameLoadScreen::render): online, pc/ui's loading screen instead of the screen's 2D. */

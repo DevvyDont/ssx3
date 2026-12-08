@@ -2476,6 +2476,8 @@ int Abandon(struct cGame* game)
 
 } // namespace
 
+extern "C" void PcHubLoadGameFrame(struct cGame* game);    // pc/hub/hubload.cpp (round LS: the crossfade)
+
 /**
  * race_hold (cGame::update's entry): the load barrier and the intro's end. The barrier is the first frame that starts
  * in PreEvent: until PcRaceStart, every frame is skipped whole (no simulation, no game-flow step). With desc.intro 1
@@ -2488,6 +2490,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
 {
     if (s.phase == kIdle)
         return 0;
+    PcHubLoadGameFrame(game);       // round LS: the loading screen's crossfade: the race's fade from black not drawn
     s.skipFrame = 0;
     if (sFrameHook)
         sFrameHook(game);
