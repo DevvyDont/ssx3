@@ -48,6 +48,9 @@
 // Round SR (notes/online/PLAYTEST.md 43): past the local rider's finish (or SSX3_NET_SPECTATE_FROM's tick) a client
 // runs confirmed ticks only (PcNetClient watchFrom: no prediction, so the riders still racing are drawn as the server
 // ran them, never corrected), a round trip and a few ticks behind the server. SSX3_NET_FINISH_WATCH=0 turns it off.
+// The prediction of another slot's input is its newest confirmed one, but a
+// button pressed there is predicted released once the press outlasts the slot's previous press of that button (a tap
+// after one tick: PcNetClientInput's TapPredict). SSX3_NET_TAP_PREDICT=0: held, as before.
 //
 // Round N3A (pc/net/secure.h, docs/online/TOKENS.md): SSX3_NET_KEY_FILE=file (64 hex digits, the key the backend and
 // the servers share) makes the server accept connect tokens only and seal every packet; without it the server says
@@ -190,6 +193,7 @@ struct Net {
     int hubTokenSet;            ///< hubToken holds the connect token for Open
     int pumpStarted;            ///< the receive pump thread was started (joined before a hub session's reset)
     int finishWatch;            ///< round SR: SSX3_NET_FINISH_WATCH (default 1): past the finish, confirmed ticks only
+    int tapAware;               ///< round SR: SSX3_NET_TAP_PREDICT (default 1): the tap-aware prediction
     uint8_t hubToken[kSecTokenBytes];
     char hubAddr[32];
     int heat;                   ///< round OL1a: the heat the session started last (1 after the race's start)
@@ -1240,6 +1244,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
     if (t > g.lastBegun && c->state == kNetStarted) {
         CatchUpRing(c, t, now);
         c->lockFrom = PcNetMatchLockFrom();     // round OL1a: a heat's last tick in lockstep
+        c->tapAware = g.tapAware;               // round SR
         {
             const int fr = PcNetFreeRideLockFrom();     // round OF2: a free ride's commit tick, its settling
             if (fr >= 0 && (c->lockFrom < 0 || fr < c->lockFrom)) {
@@ -1439,6 +1444,7 @@ void ReadOptions()
     g.ring = (e = getenv("SSX3_NET_RING")) && atoi(e) >= 8 ? atoi(e) : kRollbackDepth;
     g.pump = !((e = getenv("SSX3_NET_PUMP")) && !atoi(e));
     g.finishWatch = !((e = getenv("SSX3_NET_FINISH_WATCH")) && !atoi(e));     // round SR
+    g.tapAware = !((e = getenv("SSX3_NET_TAP_PREDICT")) && !atoi(e));      // round SR
     g.exitAt = (e = getenv("SSX3_NET_EXIT_AT")) ? atoi(e) : -1;
     g.wantSlot = (e = getenv("SSX3_NET_SLOT")) && *e && atoi(e) >= 0 && atoi(e) < kNetMaxSlots ? atoi(e) : -1;
     g.resumePath = (e = getenv("SSX3_NET_RESUME")) && *e ? e : NULL;

@@ -33,6 +33,7 @@ enum {
     kNetMaxClients = kNetMaxSlots + kNetMaxSpectators,
     kNetSpectateLag = 180,      ///< ticks a spectator stays behind the server (3 s)
     kNetFinishLag = 3,          ///< round SR: ticks a finished player's client stays behind the frames' arrival
+    kNetTapLook = 60,           ///< round SR: ticks the tap-aware prediction looks back for a button's previous press
     kNetSpectatorResyncs = 3,   ///< a spectator's hash mismatches that reload and fast-forward (later ones only log)
     kNetHandoverTicks = 30,     ///< T_r: the caught-up tick + the round trip + this (a half second's notice)
     kNetBulkWindow = 1600,      ///< frames a client that is behind may have in flight beyond its acknowledgement
@@ -329,6 +330,7 @@ struct PcNetClient {
     int lockFrom;               ///< round OL1a: from this tick only confirmed ticks begin (-1: none; a heat's end)
     int watchFrom;              ///< round SR: the local rider's finish: from there confirmed ticks only (-1: none)
     int watchOn;                ///< round SR: watchFrom's slow-down has reached the confirmed ticks: they hold
+    int tapAware;               ///< round SR: the prediction releases a tap's button (PcNetClientInput; 0: held)
     int loaded;                 ///< round OL3: the load is done (PcNetClientLoaded): LOADING says 101
     int haveGo;                 ///< round OL3: the server's go came (go)
     PcNetGoMsg go;

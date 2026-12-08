@@ -2015,6 +2015,39 @@ void PcNetClientLocal(PcNetClient* c, int tick, const PcNetPad* pad)
     c->localTick[R(tick)] = tick;
 }
 
+namespace {
+
+/**
+ * Round SR: the tap-aware prediction of slot @p slot at tick @p tick from the newest confirmed input, @p out. A button
+ * held at the confirmed tick is predicted released from the tick its press would outlast the slot's previous press of
+ * it (within kNetTapLook ticks): after one tick for one-tick taps. With no such press (the first one, a long hold) the
+ * button stays held, as before. Only the prediction: confirmed inputs are the server's.
+ */
+void TapPredict(const PcNetClient* c, int slot, int tick, PcNetPad* out)
+{
+    const int conf = c->confirmed, lo = conf - kNetTapLook > 0 ? conf - kNetTapLook : 0;
+    int b, s, j, len;
+    for (b = 0; b < kNetCarryButtons; b++) {
+        if (!out->q[b]) {
+            continue;
+        }
+        for (s = conf; s > lo && c->log[s - 1].pad[slot].q[b]; s--) {
+        }
+        for (j = s - 1; j >= lo && !c->log[j].pad[slot].q[b]; j--) {
+        }
+        if (s == lo || j < lo) {
+            continue;               // a press older than the look, or none before it: held
+        }
+        for (len = 1; j - len >= lo && c->log[j - len].pad[slot].q[b]; len++) {
+        }
+        if (j - len >= lo && tick - s >= len) {
+            out->q[b] = 0;          // longer than the previous press (whole in the look): released
+        }
+    }
+}
+
+} // namespace
+
 int PcNetClientInput(PcNetClient* c, int slot, int tick, PcNetPad* out)
 {
     int r = R(tick), conf = 0, aut = 0;
@@ -2028,6 +2061,9 @@ int PcNetClientInput(PcNetClient* c, int slot, int tick, PcNetPad* out)
     } else if (c->confirmed >= 0) {
         *out = c->log[c->confirmed].pad[slot];      // the prediction: the newest confirmed input
         aut = (c->log[c->confirmed].flags[slot] & kNetSlotAuto) != 0;
+        if (c->tapAware) {
+            TapPredict(c, slot, tick, out);         // round SR: a tap's button released
+        }
     } else {
         memset(out, 0, sizeof *out);
     }
