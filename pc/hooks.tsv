@@ -92,6 +92,7 @@ track_rider_touchdown	src/ai/control/handplantcontrol.cpp:cAirMotion::resolve	a 
 track_rider_collide	src/ai/rider.cpp:cRider::updateSplit10	the pane hits of the tick: Tricky's Cracked strength, the crack and break scripts (pc/tracks/hits.cpp)	-
 track_world_sound	src/sound/soundsys.cpp:cSSXAudio::WorldSound	an imported track's world sounds are Tricky's: its course bank, radius, delays (pc/tracks/sounds.cpp)	-
 spu_reverb_area	src/ealib/seg_2B4578.c:SNDDRV_setupSpuReverb	the host's SPU2 RAM is raised to 4 MB and its reverb has its own buffer: the allocator may use it to the end (pc/tracks/sounds.cpp, host/plat/audio.c)	-
+mix_voice_out	src/ealib/seg_2B4578.c:MIX_audioslice	online: a catch-up out of sight (a rejoin behind the loading screen, RECONNECTING...) leaves the sound effects' EE mixer voices out, the music's play on (pc/net/netglue.cpp, pc/net/netgame.cpp, host/plat/audio.c)	-
 main_menu_online	src/fe/ovstates.cpp:cFEStateMainMenu::onPreRender2D	the main menu's Online row live (not greyed) behind the setting online (pc/hub)	online
 main_menu_select	src/fe/ovstates.cpp:cFEStateMainMenu::onWidgetEvent	Cross on the Online row opens the online hub (pc/hub/hubpages.cpp)	online
 char_setup_event	src/fe/festatecharsetup.cpp:cFEStateCharSetup::onWidgetEvent	Setup Character opened by the Riders menu (Customize): back and Continue return to it (pc/hub/hubriders.cpp)	online

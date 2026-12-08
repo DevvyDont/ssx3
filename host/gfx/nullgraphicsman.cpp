@@ -209,6 +209,7 @@ void cNullGraphicsMan::SetAIUpdatesPerRender(int aiUpdatesPerRender)
 
 int cNullGraphicsMan::sRenderCount;
 int cNullGraphicsMan::sDiscard;
+int cNullGraphicsMan::sUiOnly;
 
 // round N1D: GfxSetDrawXform's source, and the body transform of the open SetViewportZBias bracket
 static tGfxDrawXformFn sDrawXform;

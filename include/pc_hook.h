@@ -515,6 +515,10 @@ PC_HOOK_DECL_INT(track_world_sound, (struct cSSXAudio* audio, struct tInstanceRe
  * the sound-RAM allocator stays below; the host moves it to the end of its raised SPU2 RAM (host/plat/audio.c), as its
  * reverb runs in its own buffer (pc/tracks/sounds.cpp; docs/port/AUDIO.md). */
 PC_HOOK_DECL(spu_reverb_area, (short* start));
+/* Round RJ: mix_voice_out (MIX_audioslice: an EE mixer voice's frames pulled, before they are added to the outputs):
+ * while an online client's catch-up runs out of sight, a voice that is not the music's is added at the sound effects'
+ * fading gain or not at all (nonzero: done, the slice's adds skipped; host/plat/audio.c PlatAudioMixVoice). */
+PC_HOOK_DECL_INT(mix_voice_out, (int voice, int frames, int offset));
 /* Round N3G (pc/net/prerace.cpp; docs/online/SESSION.md section 16): an online race's way from the intro to the
  * countdown. transition_alpha (cTransitionMan::render, the alpha just computed, after its world painter reset): the
  * alpha drawn (the intro's held fade is not drawn while the start is shown); game_render_top (cGame::render, after the

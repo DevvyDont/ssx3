@@ -24,6 +24,10 @@
 // race server's go, which comes when every rider is loaded or at the load deadline (the late ones AUTO), so every
 // rider's intro starts together and the race starts with little wait at the gates. READY on a card means loaded; the
 // panel says who everyone waits for, the slowest named.
+// Round RJ (fork issue #17; SESSION.md section 36): a late join (a rejoin, a start that came while loading) leaves
+// this screen for a race far behind the server's: its catch-up runs behind it (pc/net PcNetCoverCatchUp: SYNCING,
+// "Catching up  -  N%", the screen whole over each picture), and once the race runs at the server's present
+// the screen dissolves as at a race's start (READY, "Caught up  -  in the race"). The plate names no heat then.
 #define SKIP_ASM 1
 #define HOST 1
 #include "pc_hook.h"
@@ -113,6 +117,12 @@ struct LoadOverlay {
                                 ///< black, 2 the game's first frame drawn (crossNs), 3 done
     unsigned long long crossNs; ///< round LS: the wall clock at the game's first drawn frame
     bool crossTrans;            ///< round LS: the intro's opening fade-in (cTransitionMan) not drawn yet
+    int cover;                  ///< round RJ: a late join's catch-up behind the screen: 1 under way, 2 over
+    int coverPct;               ///< its progress (PcNetCatchUpCover: 0 .. 99, -1 not known yet)
+    bool lateJoin;              ///< round RJ: the race was under way at the load (PcNetLateJoin): no "Heat 1 of N"
+    unsigned int coverUiMs;     ///< round RJ: PcUiNowMs at the cover's start
+    unsigned int skewMs;        ///< round RJ: the ms the screen's clock gains on PcUiNowMs (a drawn frame's count:
+                                ///< the cover draws a picture every 33 ms, and SYNCING's sweep keeps the wall's pace)
 } gLoad;
 
 /** Round LS: the crossfade's timing: the screen stays whole over the world's first frames, then dissolves. */
@@ -139,7 +149,7 @@ void EventLabel(const PcRaceDesc& d, bool heat, char* buf, int size)
     int e = Event(d);
     const char* f = PcHubEventTrick(e) ? PcHubFormatName(d.format) : "";
     int n = snprintf(buf, size, "%s%s%s", PcHubEventName(e), *f ? " " : "", f);
-    if (heat && d.match.heats > 1 && n > 0 && n < size)
+    if (heat && d.match.heats > 1 && !gLoad.lateJoin && n > 0 && n < size)
         snprintf(buf + n, size - n, "  -  Heat 1 of %d", d.match.heats);
 }
 
@@ -174,6 +184,8 @@ void Open()
     PcRaceGetDesc(&gLoad.desc);
     gLoad.local = PcRaceLocalSlot();
     gLoad.deadlineMs = -1;
+    gLoad.lateJoin = PcNetLateJoin() != 0;  // round RJ (a rejoin's is known at its load; a late start's may come later)
+    gLoad.coverPct = -1;
     for (int i = 0; i < kPcRaceSlots; i++) {
         gLoad.state[i] = i < gLoad.desc.humans ? kPcHubLoadUnknown : kPcHubLoadEmpty;
         gLoad.ping[i] = -1;
@@ -434,7 +446,20 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     by -= 14.0f + 72.0f;
     char big[16], line[96];
     unsigned int bigC = kPcUiWhite, lineC = kPcUiWhite;
-    if (localPercent < 100) {
+    if ((gLoad.cover == 1 || (gLoad.cover == 0 && gLoad.lateJoin)) && localPercent >= 100) {
+        // round RJ: a late join's catch-up runs behind the screen: SYNCING until the race is at the server's present
+        // (from its load's end: the go's words, "Starting  -  ...", are the race's start long ago)
+        snprintf(big, sizeof big, "SYNCING");
+        bigC = kPcUiInk;
+        if (gLoad.coverPct >= 0)
+            snprintf(line, sizeof line, "Catching up  -  %d%%", gLoad.coverPct);
+        else
+            snprintf(line, sizeof line, "Joining the race...");
+    } else if (gLoad.cover == 2 && localPercent >= 100) {
+        snprintf(big, sizeof big, "READY");     // round RJ: caught up: the screen dissolves into the race
+        bigC = kPcUiLime;
+        snprintf(line, sizeof line, "Caught up  -  in the race");
+    } else if (localPercent < 100) {
         snprintf(big, sizeof big, "%d%%", localPercent);
         snprintf(line, sizeof line, "Loading...");
         if (gLoad.localAuto) {
@@ -522,7 +547,7 @@ void Draw(float opacity)
 {
     PcUiBegin();
     PcUiSetOpacity(opacity);
-    unsigned int now = PcUiNowMs();
+    unsigned int now = PcUiNowMs() + gLoad.skewMs;
     if (!gLoad.openMs)
         gLoad.openMs = now ? now : 1;
     float t = (now - gLoad.openMs) / 1000.0f;
@@ -669,6 +694,28 @@ extern "C" void PcHubLoadRenderTop(struct cGame* game)
     if (!gLoad.cross || gLoad.cross == 3 || !game)
         return;
     unsigned long long now = PlatNetNowNs();
+    if (gLoad.cover == 1) {
+        // round RJ: a late join's catch-up behind the screen: the screen whole over each picture drawn (pc/net draws
+        // one every 33 ms), with SYNCING's sweep; at its end (the race at the server's present) the hold and the
+        // dissolve run from the next drawn picture, as at a race's start
+        int pct = -1;
+        if (!PcNetCatchUpCover(&pct)) {
+            gLoad.cover = 2;
+            gLoad.syncing = false;
+            gLoad.cross = 1;
+            HostLog("hub", "loading: SYNCING over: caught up %.2f s after the screen left; the crossfade into the race",
+                    (now - gLoad.crossNs) / 1e9);
+        } else {
+            gLoad.coverPct = pct > gLoad.coverPct ? pct : gLoad.coverPct;   // (the estimate's jitter: never back)
+            if ((!cNullGraphicsMan::discarding() || cNullGraphicsMan::uiOnly()) && PcUiAssetsLoad()) {
+                unsigned int wall = (unsigned int)((now - gLoad.crossNs) / 1000000ull), ui = PcUiNowMs() + 17u;
+                if (wall > ui - gLoad.coverUiMs + gLoad.skewMs)
+                    gLoad.skewMs = wall - (ui - gLoad.coverUiMs);   // (the coming frame's PcUiBegin adds one)
+                Draw(1.0f);
+            }
+            return;
+        }
+    }
     if (cNullGraphicsMan::discarding()) {
         // round FR: a skipped intro's fast-forward (pc/net/prerace.cpp) is never seen, so the last picture shown, the
         // whole screen, stays: the hold starts again at the next drawn frame (a fade already under way runs on). A
@@ -749,6 +796,17 @@ extern "C" int PcHook_game_load_hold(struct cGameLoadScreen* screen)
         gLoad.cross = 1;
         gLoad.crossTrans = true;
         HostLog("hub", "loading: the screen left with no fade to black: the crossfade into the race");
+        if (PcNetCoverCatchUp()) {
+            // round RJ: a late join: its catch-up runs behind the screen first (PcHubLoadRenderTop)
+            gLoad.cover = 1;
+            gLoad.coverPct = -1;
+            gLoad.lateJoin = true;
+            gLoad.syncing = true;
+            gLoad.syncMs = PcUiNowMs() ? PcUiNowMs() : 1;
+            gLoad.crossNs = PlatNetNowNs();
+            gLoad.coverUiMs = PcUiNowMs();
+            HostLog("hub", "loading: SYNCING: the race is under way: its catch-up runs behind the screen");
+        }
     }
     return hold;
 }

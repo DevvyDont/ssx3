@@ -41,6 +41,27 @@ unsigned int PlatAudioSpuEndUnit(void);
 /** The driver ticks postponed by holds so far (for the log). */
 unsigned int PlatAudioHeldTicks(void);
 
+/**
+ * Round RJ (fork issue #17; docs/online/SESSION.md section 36): an online client's catch-up runs out of sight (behind
+ * the loading screen, or under RECONNECTING...), so its sound effects are not heard: with @p on, the SPU2 and IOP-CPU
+ * voices (the board, landings, collisions, the crowd's and the mountain's patches) and every EE mixer voice but the
+ * music's (speech, cheers, ambience streams) fade out over 43 ms (a quarter a buffer); 0 fades them in again. The
+ * voices themselves run on as always (keys, envelopes, ends, the driver's replies; a stream keeps its place), only
+ * their output is left out, so the restore is exact. The game's sound thread is never paused.
+ * @param keep  with @p on, the music's 3 channel handles, whose EE mixer voices play on (-1: none): the song's stream,
+ *              its overlay stream (pc/net: cMusicSys' song) and the loading screen's loop (cSSXAudio's
+ *              mLoadingLoopHandle, fading out as the screen leaves)
+ */
+void PlatAudioMuteEffects(int on, const int* keep);
+/** Round RJ: 1 while PlatAudioMuteEffects has the effects muted. */
+int PlatAudioEffectsMuted(void);
+/**
+ * Round RJ, hook mix_voice_out (MIX_audioslice: EE mixer voice @p voice's @p frames are pulled, before they are added
+ * to the outputs at frame @p offset): below full gain, a voice that is not the music's is added at the effects' gain.
+ * @return 1 when done here (the slice's own adds skipped), 0 to mix as always
+ */
+int PlatAudioMixVoice(int voice, int frames, int offset);
+
 #ifdef __cplusplus
 }
 #endif

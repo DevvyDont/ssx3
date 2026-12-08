@@ -291,14 +291,23 @@ public:
      * (its state advances as in the first run); DrawFrame then drops the frame: nothing is drawn, presented, dumped
      * or counted, and the pacer, the overlay and the console see nothing.
      */
-    static void setDiscard(int on) { sDiscard = on; }
+    static void setDiscard(int on) { sDiscard = on; sUiOnly = 0; }
     static int discarding() { return sDiscard; }
+    /**
+     * Round RJ (fork issue #17): a discarded frame whose picture is pc/ui's alone: the game's frame is dropped as
+     * setDiscard's, and the back end draws none of its draws (an empty list: the clear colour) under pc/ui's list and
+     * presents. An online catch-up behind the loading screen draws its pictures so (the screen covers the whole
+     * picture: the race under it would be drawn for nothing). Cleared by setDiscard.
+     */
+    static void setUiOnly(int on) { sUiOnly = on; }
+    static int uiOnly() { return sUiOnly; }
     virtual void update();
     virtual void loadexecpurge();
 
 protected:
     static int sRenderCount;        ///< renderCount()
     static int sDiscard;            ///< setDiscard()
+    static int sUiOnly;             ///< setUiOnly()
     /** A texture as the game described it (the D3D11 renderer converts it at upload). */
     struct sTexture {
         const char* mData;          ///< texels (the game's memory: a SHAPE file or a copy it owns)

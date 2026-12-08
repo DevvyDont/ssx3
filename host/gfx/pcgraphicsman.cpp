@@ -2562,6 +2562,13 @@ void cPCGraphicsMan::DrawFrame()
     if (sDiscard) {
         mFrameHas3D = 0;                        // (its draws stay counted in the 3D statistics)
         GfxFrameArenaDiscard();
+        if (sUiOnly) {
+            // round RJ (setUiOnly): pc/ui's picture alone, over the clear colour; the game's draws are not drawn
+            mList.mNumDraws = 0;
+            mBackend->BeginFrame(mList);
+            mBackend->Draw(mList);
+            mBackend->EndFrame(mList);
+        }
     } else {
         mList.mOverlayState = GfxOverlayState(mFxLog > 0 && mList.mFrame % mFxLog == 0);  // round S9 (overlaystate.cpp)
         if (mList.mFrame == mTraceFrame)

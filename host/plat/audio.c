@@ -230,6 +230,15 @@ static unsigned long long gBuffers;     // buffers the IOP has received since gC
 static int gRequested;                  // a request is out (signalled, not yet received)
 static volatile int gHold;              // online rollback re-simulates: no request (PlatAudioHold)
 static unsigned int gHeldTicks;         // driver ticks postponed by holds
+// Round RJ (fork issue #17): an online client's catch-up out of sight plays no sound effects (PlatAudioMuteEffects)
+static volatile int gFxMute;            // the effects' target: 1 muted
+static volatile int gFxKeep[3] = {-1, -1, -1};  // the music's channels: their EE mixer voices play on (-1: none)
+static float gFxBus = 1.0f;             // the SPU2 / IOP-CPU voices' gain at the last buffer's end (ramped)
+static volatile float gFxEe = 1.0f;     // the other EE mixer voices' gain for the next slice (stepped a buffer)
+static int gFx[MAX_FRAMES * 2];         // the SPU2 and IOP-CPU voices' mix of the buffer, before that gain
+static double gFxSq, gOutSq;            // while not at full gain: the effects' squares (left out), the output's
+static unsigned long long gFxN, gFxBufs;    // samples summed (per channel), buffers below full gain
+static unsigned int gFxKept, gFxMuted;  // EE mixer voices seen playing while below full gain: kept, muted (masks)
 static uint64_t gRequestedAt;           // when (host ns)
 static uint64_t gTurnSum, gTurnMax;     // request -> received: the thread's latency plus its tick (the log)
 static unsigned long long gLow;         // requests made because the device ran low (SDL)
@@ -919,6 +928,140 @@ static unsigned FullScale(const short* pcm, int n)
     return count;
 }
 
+/** The bits set in @p m. */
+static int Bits(unsigned int m)
+{
+    int n = 0;
+    for (; m; m &= m - 1)
+        n++;
+    return n;
+}
+
+/** dBFS of a mean square @p sq over @p n samples (-200 for none). */
+static double Dbfs(double sq, unsigned long long n)
+{
+    return n && sq > 0.0 ? 10.0 * log10(sq / (double)n / (32768.0 * 32768.0)) : -200.0;
+}
+
+void PlatAudioMuteEffects(int on, const int* keep)
+{
+    int i, same = 1;
+
+    for (i = 0; i < 3; i++)
+        same &= gFxKeep[i] == (on ? keep[i] : -1);
+    if (on && !same)
+        HostLog("audio", "the sound effects' mute keeps the channels 0x%x (the song), 0x%x (its overlay) and 0x%x "
+                "(the loading screen's loop)", (unsigned)keep[0], (unsigned)keep[1], (unsigned)keep[2]);
+    for (i = 0; i < 3; i++)
+        gFxKeep[i] = on ? keep[i] : -1;
+    if (on == gFxMute)
+        return;
+    gFxMute = on;
+    if (on)
+        HostLog("audio", "the sound effects muted: the SPU2 and IOP-CPU voices, and the EE mixer's but the music's, "
+                "fade out over 43 ms; the voices run on");
+    else
+        HostLog("audio", "the sound effects restored: they fade in over 43 ms");
+}
+
+int PlatAudioEffectsMuted(void)
+{
+    return gFxMute;
+}
+
+/**
+ * Round RJ: EE mixer voice @p voice plays the music: a channel with the kept handle has it among its platform voices
+ * (the EE mixer's follow the SPU2's and the IOP-CPU's).
+ */
+static int IsMusicVoice(int voice)
+{
+    const struct SNDSYSSET* set = &sndgs.sso.set;
+    const int v = set->voicesspu + set->voicesiopcpu + voice;
+    int k, j;
+
+    if ((gFxKeep[0] < 0 && gFxKeep[1] < 0 && gFxKeep[2] < 0) || voice < 0 || voice >= set->voicesmaincpu
+        || !sndgs.chan)
+        return 0;
+    for (k = 0; k < sndgs.voicestotal; k++) {
+        const struct CHANPUB* c = &sndgs.chan[k];
+        if (c->handle < 0 || (c->handle != gFxKeep[0] && c->handle != gFxKeep[1] && c->handle != gFxKeep[2]))
+            continue;
+        for (j = 0; j < c->numchan && j < 6; j++) {
+            if (c->voices[j] == v)
+                return 1;
+        }
+    }
+    return 0;
+}
+
+extern struct {
+    float f0000[0x600];
+    int f1800;
+} MIX_fxSendBuffer;                     // the EE mixer's effect send (its slice clears the idle count at +0x1800)
+
+int PlatAudioMixVoice(int voice, int frames, int offset)
+{
+    const float g = gFxEe;
+    const struct SNDMIXVOICE* v;
+    int i;
+
+    if (g >= 1.0f || IsMusicVoice(voice))
+        return 0;                       // mixed as always
+    if (g <= 0.0f || !sndmix.mix)
+        return 1;                       // muted: the frames are pulled (the voice runs on), none is added
+    v = &sndmix.smv[voice];
+    for (i = 0; i < sndmix.mc.outputchannels; i++) {
+        if (v->drybusgain[i] != 0.0f)
+            sndmix.mix(frames, sndmix.ptempbuf[1], sndmix.pmixbuf[i] + offset, v->drybusgain[i] * g);
+    }
+    if (sndmix.unk_0F[0] != 0 && v->wetbusgain[0] != 0.0f) {
+        sndmix.mix(frames, sndmix.ptempbuf[1], MIX_fxSendBuffer.f0000 + offset, v->wetbusgain[0] * g);
+        MIX_fxSendBuffer.f1800 = 0;
+    }
+    return 1;
+}
+
+/**
+ * Round RJ: adds the SPU2 and IOP-CPU voices' mix (gFx) to the output at the effects' gain, ramped a quarter a buffer
+ * toward PlatAudioMuteEffects' target, linearly over the buffer's @p frames; the EE mixer's other voices take the
+ * buffer's end gain at the next slice (PlatAudioMixVoice). @return 1 while below full gain (the levels are summed)
+ */
+static int MixEffects(int frames)
+{
+    const float target = gFxMute ? 0.0f : 1.0f, from = gFxBus;
+    const float to = from < target ? (from + 0.25f < target ? from + 0.25f : target)
+                                   : (from - 0.25f > target ? from - 0.25f : target);
+    const struct SNDSYSSET* set = &sndgs.sso.set;
+    int i;
+
+    if (from >= 1.0f && to >= 1.0f) {
+        for (i = 0; i < 2 * frames; i++)
+            gAcc[i] += gFx[i];
+        return 0;
+    }
+    if (!gFxBufs)
+        gFxKept = gFxMuted = 0;         // the EE mixer's voices the mute meets (the log line at its end)
+    for (i = 0; i < sndmix.mc.inputchannels && i < set->voicesmaincpu && i < 32; i++) {
+        if (sndmix.smv && sndmix.smv[i].status == 2) {
+            if (IsMusicVoice(i))
+                gFxKept |= 1u << i;
+            else
+                gFxMuted |= 1u << i;
+        }
+    }
+    for (i = 0; i < frames; i++) {
+        const float g = from + (to - from) * (float)(i + 1) / (float)frames;
+        gFxSq += (double)gFx[2 * i] * gFx[2 * i] + (double)gFx[2 * i + 1] * gFx[2 * i + 1];
+        gAcc[2 * i] += (int)lrintf((float)gFx[2 * i] * g);
+        gAcc[2 * i + 1] += (int)lrintf((float)gFx[2 * i + 1] * g);
+    }
+    gFxN += 2u * (unsigned)frames;
+    gFxBufs++;
+    gFxBus = to;
+    gFxEe = to;
+    return 1;
+}
+
 /**
  * The IOP's side of one tick: the command buffer SNDDRV_thread has just sent. Answers the voice block and hands the
  * PCM blocks to the sink as left / right. Block i is speaker i of the speaker layout, and the stereo layout's
@@ -926,7 +1069,7 @@ static unsigned FullScale(const short* pcm, int n)
  */
 static void IopReceive(void)
 {
-    int frames = gOutFrames, i, loud = 0;
+    int frames = gOutFrames, i, loud = 0, summing;
     const short* r = SNDDRV_state.pcm[0];
     const short* l = SNDDRV_state.pcm[1] ? SNDDRV_state.pcm[1] : r;
     uint64_t turn = gRequested ? NowNs() - gRequestedAt : 0;
@@ -939,6 +1082,7 @@ static void IopReceive(void)
     }
     memset(gAcc, 0, sizeof gAcc);
     memset(gSoloScratch, 0, sizeof gSoloScratch);
+    memset(gFx, 0, sizeof gFx);
     Upsample(&gUpEe, l, r, SNDDRV_state.frameLength, gSolo && gSolo != 1 ? gSoloScratch : gAcc);
     memset(gIopMix, 0, sizeof gIopMix);
     RunIopVoices(SNDDRV_state.voiceBlock, gIopMix, gIopFrames);
@@ -947,12 +1091,23 @@ static void IopReceive(void)
         gIopPcm[1][i] = (short)(gIopMix[2 * i + 1] > 32767 ? 32767 : gIopMix[2 * i + 1] < -32768 ? -32768
                                 : gIopMix[2 * i + 1]);
     }
-    Upsample(&gUpIop, gIopPcm[0], gIopPcm[1], gIopFrames, gSolo && gSolo != 3 ? gSoloScratch : gAcc);
-    RunVoices(SNDDRV_state.voiceBlock, gSolo && gSolo != 2 ? gSoloScratch : gAcc, frames);
+    Upsample(&gUpIop, gIopPcm[0], gIopPcm[1], gIopFrames, gSolo && gSolo != 3 ? gSoloScratch : gFx);
+    RunVoices(SNDDRV_state.voiceBlock, gSolo && gSolo != 2 ? gSoloScratch : gFx, frames);
+    summing = MixEffects(frames);       // round RJ: the effects' voices at the mute's gain
     for (i = 0; i < 2 * frames; i++) {
         int v = gAcc[i] > 32767 ? 32767 : gAcc[i] < -32768 ? -32768 : gAcc[i];
         gOut[i] = (short)v;
         loud |= v;
+        if (summing)
+            gOutSq += (double)v * v;
+    }
+    if (summing && gFxBus >= 1.0f) {
+        HostLog("audio", "the sound effects back after %.2f s below full gain (%llu buffers): meanwhile the SPU2 and "
+                "IOP-CPU voices %.1f dBFS (left out), the output %.1f dBFS (the music played on); the EE mixer's "
+                "voices that played: %d kept (the music's), %d muted", (double)gFxBufs * frames / SPU2_RATE, gFxBufs,
+                Dbfs(gFxSq, gFxN), Dbfs(gOutSq, gFxN), Bits(gFxKept), Bits(gFxMuted));
+        gFxSq = gOutSq = 0.0;
+        gFxN = gFxBufs = 0;
     }
     gFullOut += FullScale(gOut, 2 * frames);
     AudioOutWrite(gOut, frames);

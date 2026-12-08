@@ -99,6 +99,25 @@ int PcNetLoadPings(int* pingMs, int maxSlots);
  */
 int PcNetLoadHold(void);
 /**
+ * Round RJ (fork issue #17; SESSION.md section 36): this client's race was under way when it loaded (a rejoin, a start
+ * that said late, a load done after the go): it catches up to the server's present. 0 without a client session, for
+ * a spectator or a resynchronising load.
+ */
+int PcNetLateJoin(void);
+/**
+ * Round RJ: the loading screen leaves for a late join's race (pc/hub/hubload.cpp's game_load_hold, with pc/ui's
+ * screen): its catch-up runs behind the screen (SYNCING; a picture every 33 ms, the screen whole over it) with the
+ * sound effects muted (the music plays on), until the race runs at the server's present (PcNetCatchUpCover then 0,
+ * and the screen dissolves). SSX3_NET_CATCHUP_COVER=0 leaves it out (RECONNECTING... as before).
+ * @return 1 when it starts
+ */
+int PcNetCoverCatchUp(void);
+/**
+ * Round RJ: 1 while PcNetCoverCatchUp's catch-up runs; @p percent: the race's tick against the server's as estimated
+ * (0 .. 99), -1 before the race's ticks begin.
+ */
+int PcNetCatchUpCover(int* percent);
+/**
  * Round N10 (pc/hub/hubrace.cpp; SESSION.md section 25): the session of the hub race under way failed after its load
  * (the race server silent, crashed or gone; @p over: the server had ended the race while this client was not racing).
  * pc/net leaves the race (no exit) and the hub, back after it, shows why (PcHubTakeRaceFailure: kPcHubFailLost, or

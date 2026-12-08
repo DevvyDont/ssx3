@@ -17897,6 +17897,10 @@ void MIX_audioslice(int *outs, int n) {
                     f8430_85D0(j);
                 } else if (framesMixed != 0) {
                     voiceState->lastmixed = sndmix_85D0.snd[framesMixed - 1];
+                    // PC: an online catch-up out of sight leaves the effects' voices out (host/plat/audio.c)
+                    if (PC_HOOK_HANDLED(mix_voice_out, j, framesMixed, k)) {
+                        continue;
+                    }
                     for (i = 0; i < sndmix_85D0.n; i++) {
                         if (voiceState->drybusgain[i] != 0.0f) {
                             sndmix_85D0.set(framesMixed, sndmix_85D0.snd, sndmix_85D0.names[i] + k, voiceState->drybusgain[i]);

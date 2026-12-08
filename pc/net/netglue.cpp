@@ -11,9 +11,13 @@
 #include "main/gamestate.h"
 #include "main/ssxapp.h"
 #include "replay/replay.h"
+#include "sound/pathfinderplat.h"
+#include "sound/ssxaudio.h"
+#include "ealib/sst.h"
 
 #include "statehash.h"
 #include "../../host/gfx/nullgraphicsman.h"
+#include "../../host/plat/audioout.h"
 
 /**
  * Whether the simulation takes the human slots' inputs at this frame's tick: the race proper (from the countdown,
@@ -196,8 +200,58 @@ extern "C" void PcNetGluePerturb(struct cGame* game, int rider)
         r->mPosition.x += 2.0f;
 }
 
-/** The catch-up's fast-forward: the frames' pictures are built and dropped (cNullGraphicsMan's discard) while on. */
+/**
+ * The catch-up's fast-forward: the frames' pictures are built and dropped (cNullGraphicsMan's discard) while @p on;
+ * round RJ: 2 drops the game's picture but presents pc/ui's (setUiOnly: the loading screen over a catch-up).
+ */
 extern "C" void PcNetGlueDiscard(int on)
 {
-    cNullGraphicsMan::setDiscard(on);
+    cNullGraphicsMan::setDiscard(on != 0);
+    cNullGraphicsMan::setUiOnly(on == 2);
+}
+
+extern "C" SNDSTREAMCHANNEL* SNDSTRMI_getstreamptr(int streamHandle);
+extern "C" void SNDSYS_entercritical(void);
+extern "C" void SNDSYS_leavecritical(void);
+
+extern "C" int PATH_getVoiceMonitor(int id);
+tPathPlayer* pathxSND_getPlayer(int slot);
+
+/**
+ * Round RJ: the channel of Pathfinder path @p id's stream (0x11000001 a song's main path, 0x11000002 its overlay: as
+ * cSongInstance::GetStreamHandle finds the stream; then the stream's voice, SNDSTREAMCHANNEL::shandle), or -1. Under
+ * the sound system's lock.
+ */
+static int PathChannel(int id)
+{
+    const int slot = PATH_getVoiceMonitor(id);
+    const tPathPlayer* p = slot >= 0 ? pathxSND_getPlayer(slot) : 0;
+    const SNDSTREAMCHANNEL* s = p && p->mHandle >= 0 ? SNDSTRMI_getstreamptr(p->mHandle) : 0;
+    return s ? s->shandle : -1;
+}
+
+/**
+ * Round RJ (fork issue #17): the music's channel handles into @p keep[3], which play on while a catch-up's sound
+ * effects are muted (host/plat/audio.c PlatAudioMuteEffects): the current song's stream and its overlay stream
+ * (cMusicSys' song: its Pathfinder paths), and the loading screen's loop (cSSXAudio's mLoadingLoopHandle); -1 where
+ * none. Read on the main thread, the sound system's state under its lock.
+ */
+extern "C" void PcNetGlueMusicChannels(int* keep)
+{
+    keep[0] = keep[1] = keep[2] = -1;
+    if (!gSSXAudio)
+        return;
+    SNDSYS_entercritical();
+    if (static_cast<cMusicSys*>(gSSXAudio)->MUSIC_Current()) {
+        keep[0] = PathChannel(0x11000001);
+        keep[1] = PathChannel(0x11000002);
+    }
+    keep[2] = gSSXAudio->mLoadingLoopHandle;
+    SNDSYS_leavecritical();
+}
+
+/** Round RJ, hook mix_voice_out (MIX_audioslice; the sound thread): the catch-up's mute (PlatAudioMixVoice). */
+extern "C" int PcHook_mix_voice_out(int voice, int frames, int offset)
+{
+    return PlatAudioMixVoice(voice, frames, offset);
 }

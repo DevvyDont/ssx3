@@ -25,6 +25,8 @@
 //    screen is the last picture shown): its pre-race runs unseen and fast from its first tick, the online loading
 //    screen's crossfade (pc/hub/hubload.cpp) holds meanwhile and then dissolves into the start, with no black fade-in
 //    under it.
+//  - Round RJ (fork issue #17): a late join's pre-race (a rejoin's) runs behind the loading screen's SYNCING with its
+//    catch-up (pc/net PcNetCatchUpCover): skipped at its first tick as a free ride's, so it runs fast.
 #define SKIP_ASM 1
 #define HOST 1
 #include "pc_hook.h"
@@ -51,6 +53,7 @@
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
 #include "freeride.h"
+#include "nethub.h"
 #include "race.h"
 #include "../tracks/tracks.h"
 
@@ -351,6 +354,13 @@ extern "C" void PcPreRaceLoadFrame(struct cGame* game, int preTicks)
         s.autoSkip = 1;
         s.fastTicks = preTicks;
         HostLog("race", "intro skipped (a free ride's) at pre-race tick %d", preTicks);
+    }
+    int coverPct;
+    if (s.skip == kNone && preTicks > 0 && PcNetCatchUpCover(&coverPct)) {
+        s.skip = kFading;               // round RJ: a late join's pre-race runs behind the loading screen, fast
+        s.autoSkip = 1;
+        s.fastTicks = preTicks;
+        HostLog("race", "intro skipped (a late join's, behind the loading screen) at pre-race tick %d", preTicks);
     }
     if (s.skip == kNone && (presses & kCross) && opening) {
         s.skip = kFading;

@@ -75,6 +75,7 @@
 
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/input.h"
+#include "../../host/plat/audioout.h"
 #include "../../host/plat/perf.h"
 #include "../../host/plat/settings.h"
 #include "../classic.h"
@@ -95,6 +96,7 @@ extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);
 extern "C" int PcNetGlueRiderFinished(struct cGame* game, int rider);
 extern "C" void PcNetGluePerturb(struct cGame* game, int rider);
 extern "C" void PcNetGlueDiscard(int on);
+extern "C" void PcNetGlueMusicChannels(int* keep);             // round RJ: the music plays on
 extern "C" int PcNetSpectateFrom(void);                         // pc/net/spectate.cpp
 extern "C" uint32_t PcNetDataHash(unsigned long long* bytes);   // pc/net/datahash.cpp
 extern "C" int PcNetPauseNeutral(const float* v, int n);       // pc/net/pause.cpp
@@ -116,7 +118,9 @@ enum {
     kFailShowMs = 8000,         ///< a refused client shows why this long, then exits
     kReconShowFrames = 30,      ///< round N3E: frames drawn with RECONNECTING... before the picture is held
     kExitCalledOff = 5,         ///< round N5: the server's exit code when the load cap finds no player in the race
-    kHeatWaitMs = 20000         ///< round OL1a: a later heat starts without a present player this late at its barrier
+    kHeatWaitMs = 20000,        ///< round OL1a: a later heat starts without a present player this late at its barrier
+    kCoverPicMs = 33,           ///< round RJ: under the loading screen, a catch-up draws a picture this often (30 Hz)
+    kCoverHoldMs = 250          ///< round RJ: the screen's hold after it (pc/hub/hubload.cpp kCrossHoldMs)
 };
 
 #ifndef SSX3_BUILD_REV
@@ -211,6 +215,17 @@ struct Net {
     int forceLock;              ///< round HD: SSX3_NET_FORCE_ROLLBACK=lock (a test: ReadOptions)
     int heatSnap;               ///< round HD: client: a heat's first race tick, its start due as a snapshot (0: none)
     int heatSnapWait;           ///< round HD: frames HeatSnap has waited for the heat's ring
+    int cover;                  ///< round RJ: a catch-up behind the loading screen: 0 none, 1 under way, 2 over
+    uint64_t coverNs;           ///< when it began (the load's end)
+    uint64_t coverPicNs;        ///< its last picture drawn
+    uint64_t coverEndNs;        ///< its end (the loading screen's hold, then its dissolve: the sound effects back)
+    int coverDraw;              ///< the frame's picture is drawn (decided at its entry, kept for its tick's end)
+    unsigned int coverPics, coverFrames;    ///< its pictures drawn, its frames
+    int coverQuiet;             ///< after it, until the handover: no RECONNECTING... for the catch-up it covered
+    int coverOpt;               ///< SSX3_NET_CATCHUP_COVER (default 1; 0: the presentation before round RJ)
+    int coverPicMs;             ///< SSX3_NET_COVER_PIC_MS (default kCoverPicMs; the tests' software back end: more)
+    int sfxMuted;               ///< round RJ: the sound effects are muted (PlatAudioMuteEffects)
+    int musicCh[3];             ///< the music's channel handles as the mute last had them (PcNetGlueMusicChannels)
 } g;
 unsigned char sAutoShown[kNetMaxSlots];     ///< round OL4: PcNetSlotOnAuto (each human slot on the server's bot)
 
@@ -867,6 +882,16 @@ void PublishNet(PcNetClient* c, uint64_t now)
  * @param c the client
  * @param now the clock
  */
+/**
+ * Round RJ: this client's race was under way when its load began or ended: a rejoin (ACCEPT's started), a start that
+ * said late, or a load done after the go (a slow loader on AUTO). Its race then catches up to the server's present.
+ */
+bool LateJoin(const PcNetClient* c)
+{
+    return g.mode == kClient && c && !g.spectate && !g.resyncing && c->acc.slot < kNetMaxSlots
+           && (c->acc.started || c->late || (c->haveGo && c->goLocalNs && g.loadDoneNs >= c->goLocalNs));
+}
+
 void Reconnect(PcNetClient* c, uint64_t now)
 {
     static const char kLinkLost[] = "the link is lost";
@@ -887,6 +912,12 @@ void Reconnect(PcNetClient* c, uint64_t now)
                       : c->state == kNetStarted && c->ctrl == kNetCtrlWatch && !c->caughtUp && (fast || g.recon == 1)
                       ? "catching up to watch"
                       : g.notice == 2 ? kLinkLost : NULL;
+    // round RJ: a late join's catch-up has the loading screen's SYNCING instead (from its load to the handover); a
+    // desync's or a lost link's notice is shown as ever
+    const bool catchUp = why && why != kLinkLost && !g.resyncing && !PcNetClientResyncWanted(c);
+    if (catchUp && (g.cover == 1 || g.coverQuiet || (g.cover == 0 && g.coverOpt && PcRaceTick() < 0 && LateJoin(c)))) {
+        why = NULL;
+    }
     if (why && g.recon != 1) {
         fprintf(stderr, "[net] client: RECONNECTING... (%s) at race tick %d\n", why, PcRaceTick());
         g.recon = 1;
@@ -1159,6 +1190,91 @@ int ReadyHeld(uint64_t now)
     return 1;
 }
 
+/**
+ * Round RJ (fork issue #17): the sound effects muted (@p on) or restored, at the host's audio (host/plat/audio.c
+ * PlatAudioMuteEffects: the SPU2 and IOP-CPU voices and the EE mixer's but the music's; the voices run on). While on,
+ * the music's channel is looked up again each frame (a new song keeps playing).
+ * @param why for the log
+ */
+void SfxMute(int on, const char* why)
+{
+    if (on) {
+        int keep[3];
+        PcNetGlueMusicChannels(keep);
+        if (!g.sfxMuted || memcmp(keep, g.musicCh, sizeof keep)) {
+            memcpy(g.musicCh, keep, sizeof keep);
+            PlatAudioMuteEffects(1, keep);
+        }
+    } else if (g.sfxMuted) {
+        PlatAudioMuteEffects(0, g.musicCh);
+    }
+    if (on != g.sfxMuted) {
+        fprintf(stderr, "[net] client: the sound effects %s (%s) at race tick %d\n", on ? "muted" : "restored", why,
+                PcRaceTick());
+    }
+    g.sfxMuted = on;
+}
+
+/**
+ * Round RJ: the catch-up behind the loading screen is over (@p why): its pictures as before (the screen dissolves from
+ * its next drawn one: pc/hub/hubload.cpp), the sound effects back (CoverFrame). Until the handover the catch-up it
+ * covered raises no RECONNECTING... (coverQuiet).
+ */
+void CoverEnd(const char* why)
+{
+    if (g.cover != 1) {
+        return;
+    }
+    g.cover = 2;
+    g.coverEndNs = PlatNetNowNs();
+    g.coverQuiet = g.cli && g.cli->ctrl == kNetCtrlCatchUp;
+    PcNetGlueDiscard(0);
+    fprintf(stderr, "[net] client: the catch-up behind the loading screen is over at race tick %d after %.0f ms "
+            "(%s; %u of its %u frames drawn): the screen dissolves\n", PcRaceTick(),
+            (double)(PlatNetNowNs() - g.coverNs) / 1e6, why, g.coverPics, g.coverFrames);
+}
+
+/**
+ * Round RJ, each frame of a client (after ClientFrame and Reconnect): the cover's end once the race runs at the
+ * server's present (caught up, or no catch-up at all: a load done after the go whose start was not late), its
+ * pictures (one every coverPicMs, the loading screen whole over each; every other frame's dropped), and the sound
+ * effects muted while it, or RECONNECTING..., is up.
+ * @param c the client
+ * @param now the clock
+ */
+void CoverFrame(PcNetClient* c, uint64_t now)
+{
+    if (g.cover == 1) {
+        const char* end = c->state == kNetFailed || c->state == kNetEnded || g.failNs ? "the session ended"
+                          : g.resyncing ? "a desync's reload"
+                          : !g.started || c->state != kNetStarted || (c->ctrl == kNetCtrlCatchUp && !c->caughtUp)
+                            || c->rate > 1.5 ? NULL
+                          : c->ctrl == kNetCtrlCatchUp ? "caught up: the handover follows"
+                          : c->ctrl == kNetCtrlWatch ? "caught up to watch" : "the race runs at the server's present";
+        if (end) {
+            CoverEnd(end);
+        }
+    }
+    if (g.cover == 1) {
+        g.coverFrames++;
+        g.coverDraw = !g.coverPicNs || now - g.coverPicNs >= (uint64_t)g.coverPicMs * 1000000ull;
+        if (g.coverDraw) {
+            g.coverPicNs = now;
+            g.coverPics++;
+        }
+        PcNetGlueDiscard(1 + g.coverDraw);  // (a picture: pc/ui's alone, the loading screen; the race's dropped)
+    }
+    if (g.coverQuiet && c->ctrl != kNetCtrlCatchUp) {
+        g.coverQuiet = 0;           // the handover (or watching): a later loss shows RECONNECTING... as ever
+    }
+    // the sound effects come back as the screen starts to dissolve: after its hold over the first picture at the
+    // present (pc/hub/hubload.cpp kCrossHoldMs, 250 ms)
+    const bool held = g.cover == 2 && now < g.coverEndNs + kCoverHoldMs * 1000000ull;
+    SfxMute(g.cover == 1 || held || g.recon == 1, g.cover == 1 ? "the catch-up behind the loading screen"
+            : held ? "the loading screen's hold" : g.recon == 1 && g.reconWhy ? g.reconWhy
+            : g.cover == 2 ? "the loading screen dissolves" : "the recovery is over");
+}
+
 /** The client's part of a frame's entry: connect, load, ready, start; then the frames, the rollback and the inputs. */
 void Finish(const char* when);
 
@@ -1282,6 +1398,9 @@ void ClientFrame(struct cGame* game, uint64_t now)
             }
             g.loaded = PcRaceLoad(&d, c->acc.slot < kNetMaxSlots ? c->acc.slot : -1);
             g.loadNs = now;
+            g.cover = g.coverQuiet = 0;     // round RJ: per load (PcNetCoverCatchUp at its end)
+            g.coverPics = g.coverFrames = 0;
+            g.coverPicNs = 0;
         }
         if (g.loaded && game && PcRaceAtBarrier() && !ReadyHeld(now)) {
             PcNetClientReady(c);
@@ -1417,11 +1536,14 @@ void Frame(struct cGame* game)
         if (g.mode == kServer) {
             ServerFrame(game, PlatNetNowNs());
         } else if (g.started && PcRaceFinished()) {
+            CoverEnd("the race finished");  // round RJ: its results are seen
+            SfxMute(0, "the race finished");
             ClientDone();           // round N3D (a race-exit client has exited at its race's end)
         } else {
             ClientFrame(game, PlatNetNowNs());
             if (g.mode == kClient && g.cli) {
                 Reconnect(g.cli, PlatNetNowNs());
+                CoverFrame(g.cli, PlatNetNowNs());  // round RJ
             }
             if (g.mode == kClient && g.cli && g.started && game) {
                 PublishNet(g.cli, PlatNetNowNs());
@@ -1479,6 +1601,9 @@ void Finish(const char* when)
     }
     g.frozen = 0;
     g.recon = 0;
+    CoverEnd(when);                 // round RJ: the loading screen dissolves, the sound effects come back
+    SfxMute(0, when);
+    g.coverQuiet = 0;
     PrintMemory(when);
 }
 
@@ -1530,6 +1655,8 @@ void ReadOptions()
     g.exitAt = (e = getenv("SSX3_NET_EXIT_AT")) ? atoi(e) : -1;
     g.wantSlot = (e = getenv("SSX3_NET_SLOT")) && *e && atoi(e) >= 0 && atoi(e) < kNetMaxSlots ? atoi(e) : -1;
     g.resumePath = (e = getenv("SSX3_NET_RESUME")) && *e ? e : NULL;
+    g.coverOpt = !((e = getenv("SSX3_NET_CATCHUP_COVER")) && !atoi(e));        // round RJ
+    g.coverPicMs = (e = getenv("SSX3_NET_COVER_PIC_MS")) && atoi(e) > 0 ? atoi(e) : kCoverPicMs;
     g.desync[0] = g.desync[1] = g.desync[2] = g.desync[3] = -1;
     g.desyncRel[0] = g.desyncRel[1] = g.desyncRel[2] = g.desyncRel[3] = -1;
     g.desyncHeat[0] = g.desyncHeat[1] = g.desyncHeat[2] = g.desyncHeat[3] = -1;
@@ -1861,7 +1988,9 @@ extern "C" void PcNetTickEnd(struct cGame* game)
         g.fastFrames += fast;
         // round N3E: frozen (a recovery: the last picture shown stays), else the notice's first pictures are drawn,
         // else a hitch's catch-up draws one picture in kFastDrawEvery
-        PcNetGlueDiscard(g.frozen || (g.recon != 1 && fast && t % kFastDrawEvery != 0));
+        // round RJ: behind the loading screen, the cover's pictures (CoverFrame: one every coverPicMs)
+        PcNetGlueDiscard(g.cover == 1 ? 1 + g.coverDraw
+                                      : g.frozen || (g.recon != 1 && fast && t % kFastDrawEvery != 0));
         if (conf >= 0 && PcRaceAiTick(conf) >= 0) {
             PcRollbackConfirm(PcRaceAiTick(conf));
         }
@@ -1947,6 +2076,9 @@ void ResetForHub()
     g.loadHold = 0;                 // round OL3: per race
     g.loadDoneNs = 0;
     g.loadDelaySaid = 0;
+    g.cover = g.coverQuiet = 0;     // round RJ: per race
+    g.coverPics = g.coverFrames = 0;
+    g.coverPicNs = 0;
 }
 
 } // namespace
@@ -2057,6 +2189,62 @@ extern "C" int PcNetLoadGo(void)
     }
     pthread_mutex_unlock(&g.mu);
     return why;
+}
+
+extern "C" int PcNetLateJoin(void)
+{
+    pthread_mutex_lock(&g.mu);
+    const int on = LateJoin(g.cli);
+    pthread_mutex_unlock(&g.mu);
+    return on;
+}
+
+extern "C" int PcNetCoverCatchUp(void)
+{
+    int on = 0;
+    pthread_mutex_lock(&g.mu);
+    PcNetClient* c = g.cli;
+    if (g.coverOpt && g.cover == 0 && !g.failNs && LateJoin(c)) {
+        on = 1;
+        g.cover = 1;
+        g.coverNs = PlatNetNowNs();
+        g.coverPicNs = 0;
+        g.coverPics = g.coverFrames = 0;
+        g.coverQuiet = 0;
+        fprintf(stderr, "[net] client: %s: the catch-up runs behind the loading screen (SYNCING), the sound effects "
+                "muted, until the race runs at the server's present%s\n",
+                c->acc.started ? "a rejoin" : c->late ? "a late start" : "loaded after the go",
+                g.recon == 1 ? " (RECONNECTING... gives way to it)" : "");
+        if (g.recon == 1) {
+            g.recon = 0;            // (its notice is the loading screen's now: no RECONNECTED follows)
+            g.frozen = 0;
+            PcNetGlueDiscard(0);
+        }
+        SfxMute(1, "the catch-up behind the loading screen");
+    }
+    pthread_mutex_unlock(&g.mu);
+    return on;
+}
+
+extern "C" int PcNetCatchUpCover(int* percent)
+{
+    int on = 0;
+    *percent = -1;
+    pthread_mutex_lock(&g.mu);
+    const PcNetClient* c = g.cli;
+    if (g.mode == kClient && c && g.cover == 1) {
+        on = 1;
+        if (g.started && c->state == kNetStarted) {
+            const double server = PcNetClientServerTick(c, PlatNetNowNs());
+            const int tick = PcRaceTick();
+            if (server > 0.0 && tick >= 0) {
+                const double f = (double)tick / server;
+                *percent = f >= 0.99 ? 99 : f <= 0.0 ? 0 : (int)(f * 100.0);
+            }
+        }
+    }
+    pthread_mutex_unlock(&g.mu);
+    return on;
 }
 
 extern "C" int PcNetLoadSyncing(int* leftMs, int* spanMs)
