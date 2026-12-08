@@ -377,6 +377,16 @@ change: (1) keep each player's ping on the card, small, as the prototype shows (
 their CharsOnline face framed at 2:1 in the portraits' style for now; a rendered card portrait is a later option.
 Everything is decided: round UX2 starts (the pc/ui core and the hub's Play tab, §5).
 
+### 8.9 The loading sequence (round LS, 2026-12-08; HUB.md section 35)
+- **The loading screen** names the event as the lobby does ("Online  -  Super Pipe Jam"), and after everyone has
+  loaded holds about 2.5 s on SYNCING (every card READY with its ping, a sweep along the cards and the panel), so it
+  is never just a flash.
+- **Into the race:** no fade to black and back. The loading screen stays on top of the race's first frames and
+  dissolves over 0.7 s once the world is drawn.
+- **Back to the hub:** after the game's results, a results screen built like the loading screen (the riders' cards
+  in finishing order with their results; the course, the event, "Back to the lobby" and the menus' load) replaces
+  the game's Multi Play load screen; it stays at least 2.5 s, then dissolves into the lobby's page.
+
 ## 9. UX2 done: the pc/ui layer and the hub's Play tab (round UX2, 2026-12-06)
 
 The hub now opens on pc/ui (`online_ui = new`, the default; `h1` keeps H1's pages for comparison, §4.4). On H1's

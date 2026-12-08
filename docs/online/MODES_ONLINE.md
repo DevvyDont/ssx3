@@ -811,6 +811,99 @@ fails a client's `watching` line in a heat before that client's own finish in th
   (149 hooks); cc_check 0 fatal; pun_check at the baseline (91 283 55 0 1); fmt_check 0 SHORT; layout_check OK.
 - Not run: the two-PC match (the second PC's game was running).
 
+### 10.6 Heat 2's start: a slow client's desync sent it to the lobby (round HD, 2026-12-08; no protocol change)
+
+**The report:** the user's 2-heat Super Pipe Jam at The Junction (location 11) on the alpha VPS, release
+0.2.1-alpha+1d4bda51, three clients: two on the main PC, one on the second PC over the internet (rtt up to 137 ms,
+many late inputs). After heat 1 the second PC was back in the lobby; the main PC's two clients rode on. The race
+server's log (round DC; the copies hold addresses and names and stay in scratch): heat 2 began at race tick 7,285 and
+`slot 0 DESYNC 1 at tick 7287`; 7,287 is no hash tick, so the client's reason was a rollback past the ring. The
+client's own log was not kept (the release wrote none: below).
+
+**The cause** (read in the code, then reproduced by `tools/online/heat_start_check.sh`):
+1. A heat ends at E, the results gate's release (the finish tick + 32, ROLLBACK section 13). OL1a put the client in
+   lockstep from E + 1 (`PcNetMatchLockFrom`) so that its frame would take every correction. But E + 1's frame
+   enters in the finish line's replay (game flow 5, replay state 13), where the ring ends at the frame's
+   update_begin, before the rollback the frame asked for is served. A slow client has a correction due there.
+2. The request stayed in pc/net/rollback's `s.request` through Deactivate, the restart's fence and Activate
+   (netgame's own `pendingRollback` was cleared, rollback's was not). Heat 2's first ring frame (its AI tick 1, race
+   tick 7,286) served it: "AI tick ... not in the ring", a TooDeep, and netgame's backstop (`onlineTooDeep` against
+   `g.tooDeep`) called LostSync at confirmed + 1 = 7,287.
+3. The consequence: a hub race with no snapshot to resynchronise from leaves for the lobby. A heat's first seconds
+   had none: Activate drops every snapshot at the restart's fence, and the heat's first hash-confirmed one comes with
+   its first checks.
+4. Found on the way (the repro's first run): a slot on the server's bot from tick 0 (an absent player) in Jam or
+   Showoff, whose AUTO flag is simulation input from tick 0, makes AI tick 0 a correction. AI tick 0 is the pre-race
+   tick, before the ring's first point: "AI tick 0 not in the ring", a desync at the start of every race and heat.
+   The user's run had no absent slot.
+5. Latent: `onlineTooDeep` was never reset per race (netgame's `g.tooDeep` was): one TooDeep in an earlier race of the
+   same process would have faked a desync at the next race's first tick.
+
+**The fix** (fork commits: the test, the fixes, the log file):
+- **The heat's lockstep from E** (netgame `HeatEndLock`, `PcRollbackGateTick`): for a heat with a next one, the
+  client is in lockstep from the gate's release tick, the ring's last frame, which takes every correction of the heat.
+  One lockstep tick earlier at a heat's end; the go, the barrier, the card and the restart are unchanged.
+- **No rollback request crosses a ring:** a request still pending when a ring ends is dropped and logged
+  (Deactivate: the state hashes check whatever it would have changed); Activate starts with none; an in-race ring
+  restart (the high water, a fence) counts its lost request as a TooDeep (a desync, as before, never carried). The
+  online counters are per race (`PcRollbackOnline`), and netgame re-bases `g.tooDeep` there.
+- **A rollback to AI tick 0 is served from AI tick 1,** the ring's first point (the countdown's first frame): AI tick
+  0's pads are neutral on every machine (the server closes it neutral). Only format counters outside the state hash
+  (`sSim`'s AUTO bookkeeping) may differ by that one tick. Logged once a race.
+- **A heat's start is a snapshot** (netgame `HeatSnap`, `PcRollbackSnapKeepWhy`): the state after a heat's first tick,
+  kept once the heat's ring holds it. A desync before the heat's first hash-confirmed snapshot resynchronises in place
+  (N4's SnapResync) instead of reloading, or, in a hub race, leaving for the lobby. A desync again before the next
+  check drops it (N4's rule): then the reload or the lobby as before. A catching-up client (a rejoin) has no ring yet
+  and logs "not kept".
+- **Rejoin Race between or in heats** (section 10.3's open item) works: a second process with the slot's resume token
+  catches up from tick 0 through heat 1, the restart and the barrier into heat 2, and takes its rider back.
+- Test knobs (off by default): `SSX3_NET_FORCE_ROLLBACK=lock` (each tick of a heat's lockstep asks for a faithful
+  one-tick rollback: the correction a slow client has due there) and `SSX3_NET_DESYNC=h+N` (N ticks after a later
+  heat's start).
+
+**Tests** (Linux -O2 loopback, the race server and one client at `lat=130,jit=30`, slot 1 on the server's bot;
+`tools/online/heat_start_check.sh`; the default: a 2-heat Super Pipe Jam at location 11, best heat):
+
+| Run | Result |
+|---|---|
+| The test alone on 0.2.1 (fork 90c1fb44): plain, forced | FAIL: heat 1's "AI tick 0 not in the ring" (the server: `DESYNC 1 at tick 0`), then heat 2's first frame "AI tick 3292 not in the ring" and a desync at 3,295: the user's case |
+| The same on 0.2.2 (c507b9ba, SR's watching from the finish): plain, forced | FAIL, as on 0.2.1: the AI tick 0 desync at the start and heat 2's "AI tick 3292 not in the ring" (SR's confirmed ticks past the finish do not cover the lockstep's request) |
+| Fixed, plain, forced (`SSX3_NET_FORCE_ROLLBACK=lock`) | PASS: heat 2 at 3,294; 249 hashes, 0 bad; the forced request at E + 1 dropped and logged; AI tick 0 served from AI tick 1 |
+| Fixed, plain, not forced | PASS: 249 hashes, 0 bad; nothing dropped at a ring's end |
+| Fixed, `--desync 4` (h+4) | PASS: the desync at 3,300 resynchronised from heat 2's start (3,294) in 35 ms; the server gave the slot back at 3,353; 1 bad hash (the desync's own) |
+| Fixed, `--rejoin 3400` (a crash 106 ticks into heat 2, Rejoin Race) | PASS: the second process caught up from tick 0 through heat 1 and the restart to 4,034 in 4.1 s; the player from 4,081; 0 bad hashes |
+| Super Pipe Jam, location 13, total | PASS: heat 2 at 4,251; 223 hashes, 0 bad |
+| Big Air Showoff, location 9, total | PASS: heat 2 at 2,502; 176 hashes, 0 bad |
+| Slopestyle Jam, location 6, best | PASS: heat 2 at 11,376; 725 hashes, 0 bad |
+| Race, Snow Jam, 4 AI, 3 heats, points, contact | PASS: heats at 14,842 and 28,524 (each kept as a snapshot); 1,460 hashes, 0 bad |
+| On 0.2.2: plain forced, `--desync 4`, `--rejoin 3400` | PASS, PASS, PASS (the same ticks and counts as above) |
+
+Round LS's race-start desync (its HUB.md 35.6: a hub Jam with a rider on AUTO, "a rollback past the ring" at race
+tick 0) is item 4 above, fixed by the rollback to AI tick 0 from AI tick 1: every run above starts clean.
+
+**The log file** (ALPHA.md (private notes) 6.7; host/plat/logfile): everything written to stderr also goes, a line at a time, to
+%LOCALAPPDATA%\SSX3\logs\ssx3-DATE-TIME.log (Linux: ~/.local/state/ssx3/logs; `SSX3_LOG_DIR`), the newest 5 kept. On
+while stderr is a console (a release, a developer's run), off when it is a file or a pipe (the tests, the race server,
+a .bat's redirect); `SSX3_LOG_FILE=1` / `0` forces it. Each line is scrubbed before it is written: the profile folder
+becomes %USERPROFILE% (Linux: `~`), the disc image's path `<disc>` (registered by cdvd's open and discdata's
+CheckImage). The Windows crash report's lines are scrubbed the same way and its copy ends with the log's last 200
+lines; the exit, HostFatal and a crash drain the pipe first. The release README (section 10) now says where the logs
+and the crash report are: the "next start asks to send" flow it promised is not built (ALPHA.md (private notes) 6.7).
+
+Tests: Linux, 6 runs with `SSX3_LOG_FILE=1`: 5 files kept; the newest equals the console with the scrubbing
+applied (95 lines); no $HOME and no disc path in any. Windows (win32 -O2, from WSL): the log file written, 8 lines with
+%USERPROFILE%, 4 with `<disc>`, the profile's path in none. Not exercised: a Windows crash's report with the log's
+tail (the test server never reached its load: no crash).
+
+Gates (Linux -O2 unless said): the state hashes unchanged (every loopback above: the client's hashes equal the
+server's); the sync test (SSX3_SYNCTEST=8, SSX3_SYNCTEST_WRONG=2) over the 2-heat Super Pipe Jam offline: 0 failures
+over 8,927 rollbacks, heat 1 identical to the plain run over 4,310 ticks (rand.bx aside); heat 2 starts from a different
+state, as the sync run's heat 1 ends 32 ticks later (the results gate, which the plain offline run has not); classic -O2
+(0.2.2 + HD) and -O0 identical over 3,000 race ticks; net_selftest Linux and win32 PASSED; elf_check (retail checksum;
+hybrid byte-identical); odr 0 outside the baseline, override_check 0 findings, trap_check 0, layout_check OK, fmt_check
+0 SHORT, cc_check 0 fatal; builds Linux -O2 / -O0, win32 -O2, the server target. Not run (3 game processes, over this
+round's cap of 2): hub_check.sh and loopback_race.sh.
+
 ## 11. Jam, the 2-6 human trick format (round OM1b, 2026-12-07: game and server side; the lobby offers it since OL1b)
 
 The user (MODES_ONLINE 6.1, 6.2): riders split evenly between the two gates, the others ghosted. D1 humans only, D4 the top three medalled, D6 a drop freezes the score (AUTO), D7 contact off; world
@@ -844,9 +937,9 @@ objects stay shared (shared world objects first; per-rider worlds a stretch goal
   on an imported course each rider takes each pickup once on its own (its multiplier or boost); the pickup stays live
   for the others, the rider's taken bit (the format's page: the rollback set) stops it taking it again in the heat,
   and the shown rider's taken pickups are not drawn (`PcTracksPickupHidden` in host/gfx's `RenderModel`). **SSX 3's
-  own courses** have no pickups online: their trick courses' gems / point icons do not exist (the multipliers, boosts
-  and point bonuses of SSX 3 come from world-script events, `cRider::flagEventWorld` on the script's own rider:
-  `AIEventFunc`'s `Riders[Being]`), and the collectibles are the career's (off online, D8). The world's objects
+  own courses** *(corrected in round JP, section 13)*: OM1b said they had no pickups to instance. They do: the trick
+  courses' multiplier and point icons and the career collectibles are world-script pickups (a magnet node each), and
+  the first rider's take hid one for everyone. Since JP each rider has its own (section 13). The world's objects
   (breakables, moving parts) stay one shared world (the user's choice; per-rider worlds are the stretch goal).
 - **An imported course's clock:** location 22 has no simDB row (the handler's `getTimeLimit` gave 71,582,787 s); in a
   Showoff or a Jam each heat's clock is the course's own Showoff clock from its data (`PcTracksShowoffClock`, as Track
@@ -902,8 +995,8 @@ the same results as below.
 - **Far ghosts' alpha** (0.45) was checked by eye on a few frames only; `SSX3_JAM_GHOST` tunes it for the user's look.
 - **Shared world objects** (the user's choice): a breakable hit by one rider is gone for all; per-rider worlds stay
   the stretch goal.
-- **SSX 3's own courses** have no per-rider pickups to give (11.1); if the user counts the world-script boosts as
-  pickups, they already go to the script's own rider (`Being`), not to the field.
+- **SSX 3's own courses** *(corrected in round JP)*: they have pickups (multipliers, point icons, collectibles), and
+  one rider's take removed them for all; each rider's own since JP (section 13).
 
 ## 12. Free Ride online in the hub's private lobbies (round OF2, 2026-12-07; game, server and lobby side)
 
@@ -1156,3 +1249,123 @@ The record now takes the update's own decision (`IsStreamPaused` at `update_end`
 | Loopback, 6 humans, the hub run (290 s: rider 0 past ERA5 at ~16,170; commits of 5, 1 and 2 sections) | 0 bad hashes (579 a client), 0 desyncs, no crash to race tick 17,400; 18 fences, 18 commits |
 | hub_check, 6 humans (Windows -O0; riders apart, their locations over six sets: the hubs 17-21 at 2,400; no end) | PASS: to the 600 s timer (race tick 36,000), 0 bad hashes (1,199 a client); the commits' scripts at one AI tick on all 7 processes (635, 2,468, 4,235, 21,159) |
 | fmt / pun / override / cc / determinism audit / trap / odr / classic -O0 and -O2 / layout | as the base (pun 91 283 55 0 1; cc 11764 159 142 12 7029 0 0, the base's sites); classic identical 3,000 ticks |
+
+## 13. Jam: each rider's own pickups on SSX 3's courses (round JP, 2026-12-08)
+
+The user's 0.2.2 test: in a Jam, a pickup one rider took vanished for every rider. OM1b (11.1) had made the imported
+courses' pickups per rider and said SSX 3's own courses had none to instance. They have.
+
+### 13.1 SSX 3's trick-course pickups (recon; the 9 courses' world scripts, the game's code)
+
+- **What they are:** world-script icons. An icon's focus script (`IsIconEnabled`: type 0 multiplier, 2 points, and
+  the custom-rules bits) makes the instance a move node (`MakeObject`) with a UV scroll, a halo and a magnet
+  (`AddMagnet`: radius 400, speed 10). The career's collectibles are the same with radius 200 and a type-5 halo.
+- **The game's rule (one world):** `cMagnetModifier::runCollide` gives the magnet to the first human that touches it
+  (its box: about 512 cm from the rider), `update` flies the icon to that rider (12-19 ticks) and, within 50 units,
+  the rider's next collision with it runs the collide script: `AIEvent` 3 (a multiplier: `flagEventTrickMultiplier`,
+  only in the air or on a rail) or 6 (points: `flagEventAddPoints`), the halo removed, a burst, and `MakeDebounce`
+  (restore after 1 s: hidden, no collision). It comes back only when it has left every human's focus box. A
+  collectible's script calls `Collect` (the career pool's bit, the chime, the cash: `cWScriptMan::collect`) and
+  `MakeDead`. Everyone else touching it meanwhile is refused (the magnet is taken).
+- **Where:** only Slopestyle has multipliers. Per course (icons; collectibles):
+
+| Course | Multipliers x2 / x3 / x5 / x10 | Points (+2000 .. +10000) | Collectibles |
+|---|---|---|---|
+| Slopestyle 5 (ASS1) | 20 / 10 / 5 / 3 | 2 / 2 / 2 / 1 | 30 |
+| Slopestyle 6 (DSS2) | 20 / 10 / 5 / 3 | 5 / 3 / 2 / 1 | 30 |
+| Slopestyle 7 (ESS3) | 20 / 10 / 6 / 4 | 5 / 3 / 2 / 1 | 30 |
+| Big Air 8 (ABA1) | - | 6 | 2 |
+| Big Air 9 (CBA2) | - | 9 | 4 |
+| Big Air 10 (EBA3) | - | 6 | 5 |
+| Super Pipe 11 (BHP1) | - | 14 | 4 |
+| Super Pipe 12 (CHP2) | - | 14 | 5 |
+| Super Pipe 13 (EHP3) | - | 33 | 8 |
+
+- **The proof (before JP):** a 3-rider Super Pipe Jam: rider 1 caught icon 0xb50f, riders 0 and 2 touched it a tick
+  later and were refused; icon 0x1eb0f, taken by rider 1, was hidden when riders 0 and 2 passed 3 cm from it. The same
+  on Big Air and Slopestyle.
+
+### 13.2 What was built (pc/net/jampickups.{h,cpp}; src only as six host-only hooks; no protocol change)
+
+Only in a Jam (`PcNetFormatJamPickups`: the format's page, null otherwise); Showoff, races, Free Ride, offline and
+classic keep the game's shared pickups.
+- **Touch** (`jam_pickup_touch` in `cMagnetModifier::runCollide`): the shared magnet never takes a rider, so the
+  shared icon is never flown, taken or hidden. A human touching an icon it has neither taken in the heat nor in
+  flight starts its own flight from the icon's place.
+- **Flight** (`PcNetJamPickupsTick`, tick_end; re-simulated ticks too): `cMagnetModifier::update`'s step per rider;
+  within 50 units the rider takes it.
+- **Take:** the slot's taken bit, then the icon's own collide script runs as the game's does (the manager's `Being`
+  and `Inst` set to that rider and icon) in a take mode: `wscript_callc` (luno's C call) answers `AIEvent`
+  (`cRider::flagEventWorld` on the taker: the same points and multipliers) and `Collect` (the collectible's cash and
+  add-collectible event: the same pay), lets the queries run (`CurrentInstance`, `IsIconEnabled`) and drops the rest
+  (`MakeDebounce`, `RemoveModifier`, `AddParticle`, `MakeDead`, `MakeMeshAnim`): the shared object is unchanged.
+  The collectible's career bit (`cCollectPool::collect`) is not set: a restart's `CollectInst` reads it and would
+  leave it dead for everyone in the next heat; an online race keeps no career record anyway (13.3).
+- **Collisions** (`jam_object_hits` in `cRider::objectIntersect`): a rider's own taken or in-flight icons leave its
+  hits, as the game's hidden icon is not hit, so its one collision of the tick goes to whatever else it touches.
+- **State** (the rollback set: the format's page, still one 4096-byte page): per icon (its resource id) the slots that
+  took it (128 icons), and up to 24 flights. Cleared at the load and at each heat's restart.
+- **Drawing** (presentation only; `jam_pickup_hidden`, `jam_pickup_flight`, `jam_pickup_xf` in `cMoveNode::render`):
+  the shown rider's (the local rider, or the watched one while spectating) taken icons are not drawn; one in flight
+  to it is drawn at its flight's place without its halo. **Sounds:** the game plays a local human's icon sound; a
+  watched rider's take plays it here; the collectible's chime (the game's: for any taker) only for the shown rider.
+
+### 13.3 Collectibles online (main's question)
+
+Before JP, the first human to touch a collectible took it for everyone: the career pool's bit and count
+(`cBEMissionInterface::setBit`), the cash (`cRiderMetrix::evAddCash` -> `cBERewardInterface::awardUserCash` ->
+`cBEEconInterface::addMoney`: the profile's `mMoney`, for profile slots 0-1), maybe a trophy or unlock
+(`awardUserCollectible`), the chime for all. **Career cash and the save are not touched online:** every one of these
+writes `cBELibrary_profileLib`, which a descriptor race pins to the boot's copy and puts back at the leave
+(pc/net/race.cpp `UnpinProfiles`, round N6 / H3), and a Jam run to its end wrote nothing to the memory-card folder.
+The cached targets `gNextEarningsLimit` / `gNextCollectiblesLimit` move, but `clearUserAwards` recomputes them at
+the next race's start. Since JP the cash and its pop-up are each taker's; the career bit is not set (13.2).
+
+### 13.4 Tests (Linux -O2 unless said; offline runs are lockstep descriptor races)
+
+- **The proof passes:** the 3-rider Super Pipe Jam (all three on the server's bot): icon 0x1eb0f taken by P2 at AI
+  tick 2896 and by P1 and P3 at 2946 (before: P2 only); Big Air (location 8): icon 0x2bd05 by P2 at 1127, by P1 and P3
+  at 1152 (before: refused). Each take hands its +2000 to its own rider (cRider::flagEventWorld). The rebased
+  build (fork ecd3c147) gives the same takes at the same ticks.
+- **Six riders on each kind of course** (one heat): Slopestyle 5 (ride files with jumps): 10 takes, the x2 icon
+  0x5ee0b by all six (P5's x2 in the air at 785 raised its trick's multiplier); Super Pipe 11 (the bot): 9 takes, two
+  icons by every rider; Big Air 8: 6 takes, one icon by all six. Places by score as before.
+- **All nine courses** (6 riders; ride files on slots 0-2 and the bot on 3-5, and the bot on all six): takes on
+  locations 5, 6, 7, 8, 9, 11 and 13 (53 in all); none on 10 and 12, where neither the ride files nor the bot pass
+  an icon. **The one-collision-per-tick question:** a rider's own taken or in-flight icon was in its hits on 1,865
+  ticks over these runs, and on none of them did the rider touch anything else (the hits filter, 13.2, keeps the
+  rider's collision for whatever else it touches all the same).
+- **The sync test** (SSX3_SYNCTEST=8, a wrong guess every 2nd tick): the 6-rider Slopestyle, 0 failures over 12,806
+  rollbacks; the same 10 takes, the same places and scores, the per-tick hashes identical to the plain run's (rand.bx
+  aside).
+- **Heats:** a 2-heat Big Air Jam: every rider takes the icon again in heat 2.
+- **Unchanged per tick** against the base (fork 97a7eed7, the same runs): a race of 2 + 4 AI (17,586 ticks), a
+  Showoff Slopestyle (12,145), a format-less Slopestyle of 2 (12,042) and a format-less Super Pipe of 3: identical
+  (rand.bx aside), the same results lines; no Jam take outside a Jam.
+- **Spectating** (frame crops in review/jp/, the software back end): in a 3-rider Super Pipe Jam the local P1's view
+  keeps icon 0xb50f at race ticks 1720-1741, while the view of the watched P2 shows it with its halo, then in flight to
+  P2 without the halo (1729), then gone with P2's +2000 (1741).
+- **Windows = Linux:** a 3-rider Super Pipe Jam on the server's bot, the win32 exe (under Windows) and the Linux one:
+  the per-tick hashes identical over 5,350 ticks (rand.bx aside), the same 4 takes.
+- **Loopback** (a race server and one client on this PC, 2 heats of Super Pipe: the client's P1 from a pad file, P2
+  never connects and rides the server's bot): 249 hashes checked, 0 bad; the same 3 takes on the server and the
+  client (P1's icons again in heat 2). Two and three clients over the hub: left to the full check and the playtest
+  (PLAYTEST.md (private notes) section 46).
+- **Gates:** classic identical at -O2 and -O0 (3,000 race ticks, up to 6 riders); the determinism audit OK (Linux,
+  win32); elf_check: the plain build's checksum OK and the hybrid build byte-identical; trap 0, odr 4 (the baseline),
+  layout OK; fmt_check 0 SHORT, override_check 0 findings (158 hooks), pun_check and offset_check at their baselines;
+  the host builds (Linux -O2 / -O0, win32) link.
+
+### 13.5 Limits and open points
+
+- **The results' replay** does not replay the takes (none is logged during it; main's call: fine for now).
+- **No burst** at a Jam take (the collide script's `AddParticle` is the shared world's; a per-rider presentation
+  burst would be a host-memory emitter as imported tracks have).
+- **Once per heat:** each rider takes an icon once per heat (the game brings one back only after it leaves every
+  human's focus box, which on these one-way courses does not happen within a run).
+- **A flight is drawn** only while the icon's home passes the visibility test (the flight is short: 12-19 ticks from
+  about 5 m).
+- **Bots** on dropped riders take icons too (their scores are frozen: main's call).
+- **A mispredicted take** (a rollback undoes it) may have played its sound, as any sound of a mispredicted tick.
+- **The collectibles** were not touched in any test run (they sit off the riders' lines); their take runs through
+  the same code as the icons' (13.2).

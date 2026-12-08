@@ -2617,3 +2617,125 @@ units (tools/online/alpha/) was dropped for them. AH adds:
   The six-human flow ran here with five bots, not on the alpha VPS: six headless clients there would have disturbed
   DP's capacity measurements, and the deployed hub signs in only through the real Discord. A run of six real clients
   through the deployed hub waits for six invited testers (A5).
+
+## 35. LS: the online loading sequence: labels, SYNCING, a crossfade, the results on the way back (round LS, 2026-12-08)
+
+The user, from a 3-rider Super Pipe Jam at The Junction (release 0.2.0): the loading screen flashes by; once everyone
+has loaded, hold 2-3 s on a SYNCING state; fade the loading screen out over the live 3D scene instead of fading to
+black and back; the plate read "Online - Race" in a Super Pipe Jam (the mode line "Race - stats maxed", a race's tip,
+SERVER "Local (stub) - 1 ms" on the alpha server while the card said 30 ms); and the screen after the event, back to
+the menus, was the game's default (Multi Play) loading screen. The wire is in SESSION.md section 34 (protocol 13).
+Offline, classic and Multi Play are unchanged: every change below is online (descriptor races with pc/ui's screens,
+`online_ui` new) and render-side, except the go's time.
+
+### 35.1 The labels (pc/hub/hubload.cpp, hublobby.cpp)
+- **The plate:** "Online  -  <event>[ <format>]" with the lobby's own names (pc/hub/hubrules.cpp `PcHubEventName`:
+  the track type, "Race", "Slopestyle", "Big Air", "Super Pipe", "Free Ride"; `PcHubFormatName`: "Jam" / "Showoff"),
+  so the user's match reads "Online  -  Super Pipe Jam" ("Slopestyle" is Quick Match's blanket term for the trick
+  events, not this label's); a match adds its first heat ("Race  -  Heat 1 of 3"; later heats have HT1's card,
+  section 33).
+  What would run under the panel goes: the heat first (to the panel's mode line, which wraps: "Super Pipe Jam  -
+  Heat 1 of 2  -  stats maxed"; Big Air and Super Pipe default to 2 heats), then "Online". The plate ends at least
+  24 short of the panel.
+- **The panel:** the mode line is the event's ("Super Pipe Jam  -  stats maxed"); the tips are per event (a race's, a
+  trick event's, a Jam's, a Showoff's, Free Ride's: three each, one a race).
+- **SERVER:** the region the hub's status names ("Alpha" on the alpha hub; the match's server name before a status,
+  "Dedicated" without a hub) and this client's measured round trip to the race server (the race connection's), not
+  the match's placeholder `ping_ms`. The stub's `server` is its `--region` with `--alpha` (else "Local (stub)").
+- **Match found:** "Alpha server" (no placeholder ping: the ping is measured once the race connects); "Ready  -  slot
+  N" and the region instead of "Race ready" and the race server's address.
+- **Other "Race" strings** on the online screens: Quick Match's tile says "Race" only for a race; the Track Packs mode
+  button is a race's; "Race again" is the vote's name. Left as they are.
+
+### 35.2 SYNCING (the race server's go, pc/net/session.cpp)
+- **The rule:** when the go's condition is met (every player loaded, every load not done stalled, or the deadline),
+  the go is scheduled `kNetGoSyncMs` (2500 ms; `SSX3_NET_GO_SYNC` overrides, 0: none) after OL3's lead (200 ms + the
+  slowest round trip, at most 1 s). None at the load cap (no rider is loaded there). Only the go's time moves: the
+  intros, the barrier, the start and every deadline count from the go as before (the load cap is counted again from
+  the go, OL4's rule), so the race's timeline, its determinism and the AUTO deadlines are unchanged.
+- **The window's free work:** LOADSTATE keeps coming every 250 ms with its clock echoes, so more clock samples land;
+  the client works the go's local time out again from each newer offset (the fastest round trip of the last 16) while
+  the go is ahead (`[net] client: the go moved ... by a newer clock estimate` when it moves 1 ms or more). The GO
+  message is resent every 50 ms for its first second. LOADSTATE carries each slot's round trip (protocol 13).
+- **What the player sees:** every card READY (a late rider's AUTO), with its ping; a light sweeps along each card in
+  start order and along the panel's segments, once a beat (1.2 s; on the panel, slices clipped to each segment's
+  rectangle and slant, as PcUiSlantBox shades top to bottom and one box cannot fade along the bar); the panel says
+  SYNCING with "All riders ready..." (or "<rider> on AUTO (load stalled)"). Then every screen leaves at the same
+  instant.
+- **A late rider** (AUTO at the go, then loaded) gets no sync phase: the go's time has passed when it loads.
+- **The screen's shortest showing:** the load itself takes 0.3-0.5 s on this PC; with the sync, the screen is up about
+  3 s at least, then dissolves (35.3).
+
+### 35.3 The crossfade into the race (pc/hub/hubload.cpp, pc/net/prerace.cpp, race.cpp)
+- At the go `game_load_hold` lets the loading screen leave with no fade to black (its FadeTimer set to the fade's
+  end), and the race's fade from black (cGame's FadeTimer) and the intro's opening fade (cTransitionMan's alpha, hook
+  `transition_alpha`) are not drawn.
+- The loading screen is drawn on top of the race's first frames (`game_render_top`, `PcHubLoadRenderTop`): whole for
+  250 ms once the world is drawn (no pop-in under it), then 1 -> 0 over 700 ms, on the wall clock. Logged: "the screen
+  left with no fade to black", "the race's first frame drawn under the loading screen", "the crossfade done (950 ms
+  after the race's first frame)".
+- Render side only: the intro's ticks, the barrier and the race are unchanged (the solo loopback's 466 state hashes,
+  0 bad, as before).
+
+### 35.4 Between FINISH and the lobby: today, and the results screen (pc/hub/hubreturn.cpp)
+**Today (0.2.1, measured on the loopback):** FINISH; the game's own results over the race (Multi Play Results: rank,
+riders, time or score, "Quit"), until the player's Quit or 6 s; then the race fades to black (0.2 s); cPreFELoadScreen
+(black, the load indicator; the front end loads in about 0.1 s here); cFELoadScreen, the front end's load screen
+("data/ui/fl": on game path 2 with the results locked, the Multi Play statistics screen with two CHARPIC portraits)
+fades in and out again (0.2 s each: it is up for about 0.4 s, the load screen a play test showed flash by); the
+front end fades in from black on the hub's page (the lobby, or the hub).
+
+**Now:** the game's results as before, the race's fade to black, then a pc/ui screen built like the loading screen
+in place of both load screens (hooks `fe_preload_2d`, `fe_load_2d`):
+- the plate "Results  -  <event>" ("Match results  -  <event>" after heats; after the user's review: the word
+  appended to the plate ran into the panel); with no room before the panel, the event goes (the panel's mode line has it);
+- the riders down the left in finishing order (a free ride's: the riders'), a card each: the place (orange for you,
+  gold / silver / bronze numerals), the portrait, the name with YOU / AI / AUTO, the rider, and the result: a race's
+  time (m:ss.cc), a trick event's points, a match's total over its heats, DNF;
+- the panel: the course picture, the track, the event (and its heats), YOUR PLACE and YOUR RESULT, "Back to the
+  lobby" ("Back to the hub" without a lobby) and the front end's load ("Loading the menus  -  N%", then "Ready").
+It fades in over the black in 250 ms and stays at least 2.5 s and until the front end has loaded (hook `fe_load_hold`
+in cLoadScreen::loseFocus: "held to 2.5 s"). Then the front-end load screen leaves with no fade to black, the front
+end's fade from black is not drawn (hub_return), and the hub's page draws the results on top of its first frames
+(`PcHubReturnTop`, from the lobby's and the hub's pc/ui frame) at 1 -> 0 over 700 ms. Without the hub (a
+play\ssx3_online.bat race) the screen fades out with the load screen's own fade to black and the menus fade in as
+before. The data is the race's own, read where its standings are logged (pc/net/race.h `PcRaceLastResults`: the
+game's places and scores, a format's places and DNF, a match's totals, AUTO); nothing new on the wire. A race left
+before its standings (a desync, Quit) shows the game's screens as before.
+
+### 35.5 Checked (win32 -O2 on this PC's loopback, D3D11, 1280 x 720; frames and videos in review/ls/)
+- **The solo loopback** (the race server and one rendered client, Race at Snow Jam, 60 fps): SYNCING 2.7 s, the
+  crossfade done 950 ms after the race's first frame, 466 state hashes 0 bad (as before LS), the results screen
+  held to 2.5 s (the front end was loaded after 0.1-0.4 s), no black frame from the loading screen into the intro.
+- **hub_check** (the alpha stub, a 3-rider Slopestyle Jam at Style Mile (location 6), two HTTP-only riders on AUTO,
+  `SSX3_NET_LOAD_STALL=5000`): PASS at 60 fps and uncapped. Seen: "Online  -  Slopestyle Jam", SERVER "Alpha  -  1
+  ms", SYNCING with "2 riders on AUTO (load stalled)", the results screen and its crossfade into the lobby.
+- **Gates:** net_selftest (Linux) PASS; the classic race identical at -O0 and -O2 (3000 ticks); the determinism audit
+  (Linux -O2) 0 findings; elf_check: the asm-only build's checksum and the hybrid build byte-identical; the Linux
+  -O0 / -O2, win32 -O2 and server builds link.
+
+### 35.6 Seen during the round
+- **A start-timing race (seen once, not LS's code; fixed by round HD):** one of three hub_check runs of LS desynced at
+  race tick 0: the client had simulated ticks 0-1 before the server's tick-0 frame came; in a Jam the AUTO flag
+  re-simulates (OM1a), and the rollback to AI tick 0 is before the ring's first point: "a rollback past the ring",
+  then the bot took the slot. Round HD fixed the desync at tick 0 with a slot on AUTO, at a race's start and a heat's
+  (fork ffb74ffe; LS is rebased onto it).
+
+### 35.7 Black pictures above 60 fps: pc/ui's list one frame early, then none (fixed)
+**Seen:** uncapped frame dumps showed 1-4 black pictures where the loading screen hands over to the race, and single
+ones during the hold. **The cause** (not LS's screens; every pc/ui screen at fps above 60): with the render thread
+(round R1), `take()` releases main as soon as it takes a tick, before the tick's first picture takes pc/ui's list
+(`GfxUiFrame`). When a picture is slow (a new world's first pictures, a frame dump), main builds the next frame or two
+and their `PcUiEnd` first; uipass.cpp kept only the last submitted list, so a picture showed a later frame's list and
+the later frame's pictures found none: no pc/ui, black where it is all of the picture. Measured with the old pick in
+a diagnostic build (uncapped, frames dumped across the hand-over): "frame 454's picture took frame 456's list", "frame
+455's took 457's", then 456 and 457 had no list: both black; 10 black pictures in the run. At 60 fps (native) main
+draws its own pictures: never seen.
+
+**The fix** (host/gfx/uipass.cpp, fork commit 5): each list carries the frame it was built in (cPCGraphicsMan::
+DrawFrame calls `GfxUiFrameBuilt`); a picture takes the newest list of its own frame or before, and a later frame's
+list waits for its own picture (3 slots: the pacer's fence keeps main at most two frames ahead of a picture). The log
+says "pc/ui: frame F's picture kept frame G's list for its own" when it happens (the first 5, then every 600th).
+**Checked:** 3 of 3 uncapped loopback runs with the fix, frames dumped from the loading screen's first picture through
+the crossfade: 0 black pictures (308-315 each), the held-list path taken each time (the round's review frames and video, kept
+private).

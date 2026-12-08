@@ -3142,3 +3142,25 @@ did not open in races. Their decision on the limit: 60 s, sooner when a client s
   pause_ctrl alone, START in the countdown stopped both races after ~20 hashes). With slot 1 stalled and on AUTO,
   slot 0 opened 12 menus; slot 1, after its late join, 3. The presses before the start log `no menu before the
   race's start`. Frames: the menu over the race at 16:9 and 4:3.
+
+## 34. The sync before the go; each slot's round trip in LOADSTATE (protocol 13; round LS, 2026-12-08)
+
+The user asked for a SYNCING moment once every rider has loaded (HUB.md section 35). `kNetProtocolVersion` is 13.
+
+| Message | Change |
+|---|---|
+| `kNetMsgLoadState` (12) | after each slot's state, its round trip to the race server, ms (u16; 0xFFFF unknown) |
+| `kNetMsgGo` (14) | unchanged; its time is `kNetGoSyncMs` later (below) |
+
+- **The go's time:** `SrvGoCheck` sets `goNs` = now + OL3's lead (200 ms + the slowest round trip, at most 1000 ms) +
+  `kNetGoSyncMs` (2500; the race server's `SSX3_NET_GO_SYNC`, ms, overrides; 0: none). The load cap's go has no sync
+  (nobody is loaded). The load cap is counted again from `goNs` (OL4's rule), so the intros keep their window.
+- **The GO's resends:** every 50 ms for a second from the decision (then as before), so a lost GO costs little of the
+  window.
+- **The client:** `PcNetLoadSyncing` (nethub.h) is 1 from the GO until the go's local time while this client is
+  loaded and not started: the loading screen's SYNCING. While the go is ahead, each newer clock offset (the fastest
+  round trip of the last 16 samples, which LOADSTATE's echoes keep bringing every 250 ms) works the go's local time
+  out again. `PcNetLoadPings` gives LOADSTATE's round trips (the loading screen's cards).
+- **Nothing else moves:** the go is the only time that changes; the barrier, the start, the AUTO deadline (60 s from
+  the first ready, at the barrier) and the race's ticks follow it as before. nettest checks LOADSTATE's round trip
+  with the new field (31, `kNetNoPing`, 1234).

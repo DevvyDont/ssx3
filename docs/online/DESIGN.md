@@ -445,12 +445,20 @@ and byte compares per tick, the cost §4.2.3's journal removes.
 - **Other riders:** after a rollback, each one's corrected pose is drawn with a visual offset (old drawn pose minus new
   simulated pose) that decays over ~100-150 ms; riders move ~35 units per tick at race speed [M], so an 8-tick
   steering misprediction is a short slide. A remote trick still starts about one RTT into its animation (visible,
-  acceptable). **Round SM** (PLAYTEST.md (private notes) 41, pc/net/smooth.cpp): under input spam (carves, spin taps) a correction
-  comes every few ticks, so the offset is a critically damped spring (the drawn position and velocity stay continuous
-  through each one), on the hips bone's pose (the air's spin lives in the bones, not in mMatrix: N1D never saw a spin
-  correction) and on each bone's pose in the hips' frame (the lean, the crouch and the trick pose blend over ~90 ms).
-  Measured against an offline truth: the drawn rider's jerk at the truth's own level (N1D: 4-8 times it), the angle
-  and pose errors lower on average, the position a few units further off on carves.
+  acceptable). **Under input spam** (carves, spin taps) a correction comes every few ticks. The air's spin lives in
+  the bones, not in mMatrix, so N1D's root offset never sees a spin correction (PLAYTEST.md (private notes) 41). Round SM's spring
+  offsets on the hips plus a pose blend measured well in world space per tick at 60 fps, but the user's 0.2.0 test
+  (spectating at ~1,000 fps over the alpha server) looked worse than N1D: the camera shook and the body slid against
+  it (PLAYTEST.md (private notes) 42). Reverted in 0.2.1 (fork 6c14bb23); N1D's smoothing is current. Any replacement is measured on
+  screen, picture by picture, relative to the camera, at the play-test frame rate (tools/online/view_test.py, PLAYTEST.md (private notes)
+  43).
+- **Chosen in round SR (PLAYTEST.md (private notes) 43.5):** (C) a client whose rider has finished runs confirmed ticks only, a round
+  trip and 3 ticks behind the server, after slowing down (at most 10%) to get there: a spectator's view is the
+  server's run, never corrected (rider and camera jitter -54% to -75% against N1D, within noise of the truth); (E) the
+  prediction releases a button whose press outlasts the slot's previous press of it, so a one-tick tap is predicted
+  released (spin-tap rollbacks -40% to -46%, the spinning rider's jitter -54% / -68%). N1D stays the smoothing.
+  Dropped: SM's pose blend on N1D's root (no frame beats N1D on every pattern), and one offset for body and camera
+  (not needed: N1D moves both by the same d; SM's split was the hips' lever arm).
 - **Your own rider** never mispredicts its inputs (R4); it can still move through a contact. Small corrections are
   smoothed, a knock-down that did or did not happen is applied at once.
 - **Contacts** are exact once confirmed. Under prediction a predicted hit can be undone, an unpredicted one appears
