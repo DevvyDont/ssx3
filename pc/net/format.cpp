@@ -524,6 +524,8 @@ int CourseRuns(int location, int event)
 {
     if (CourseEvent(location) == event)
         return 1;
+    if (event == kGAMEEVENT_FREERIDE && location >= kLOCATION_ARA1 && location <= kLOCATION_EHP3)
+        return 1;
     return location >= kLOCATION_ABC1 && location <= kLOCATION_EBC3
            && (event == kGAMEEVENT_RACE || event == kGAMEEVENT_RIVALPOINTS);
 }
@@ -1339,10 +1341,27 @@ extern "C" int PcNetGateSpawn(struct cRider* rider, struct tPathStartpoint** sta
     const int idx = r->mAIIndex;
     if (idx < kShowoffSlots || idx >= kSlots)
         return 0;                                   // riders 0 and 1: the game's own two spots
+    tPathStartpoint& sp = sCfg.gateSpot[idx];
+    if (!PcNetGateRow(idx, &sp))
+        return 0;                                   // not two spots: the game's pick
+    *start = &sp;
+    if (!(sCfg.gateLogged & (1 << idx)) && !PcRollbackResimulating()) {
+        sCfg.gateLogged |= 1 << idx;
+        HostLog("race", "the backcountry's gate: rider %d beside spot %d, %.0f across (%.0f, %.0f, %.0f)", idx,
+                idx & 1, (double)(kGateSpacing * (float)(idx / 2)), (double)sp.Pos.x, (double)sp.Pos.y,
+                (double)sp.Pos.z);
+    }
+    return 1;
+}
+
+extern "C" int PcNetGateRow(int idx, struct tPathStartpoint* out)
+{
+    if (idx < kShowoffSlots || idx >= kSlots || !out)
+        return 0;                                   // riders 0 and 1: the game's own two spots
     const tPathStartpoint* own = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, idx & 1);
     const tPathStartpoint* other = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, 1 - (idx & 1));
     if (!own || !other || own == other)
-        return 0;                                   // not two spots: the game's pick
+        return 0;                                   // not two spots
     float ax = -own->Dir.y, ay = own->Dir.x;        // across the spot's direction, horizontal
     const float len = ax * ax + ay * ay;
     if (len < 1e-6f)
@@ -1351,16 +1370,9 @@ extern "C" int PcNetGateSpawn(struct cRider* rider, struct tPathStartpoint** sta
     ax *= inv, ay *= inv;
     if (ax * (own->Pos.x - other->Pos.x) + ay * (own->Pos.y - other->Pos.y) < 0.0f)
         ax = -ax, ay = -ay;                         // outward: away from the other spot
-    tPathStartpoint& sp = sCfg.gateSpot[idx];
-    sp = *own;
+    *out = *own;
     const float off = kGateSpacing * (float)(idx / 2);
-    sp.Pos.x += ax * off;
-    sp.Pos.y += ay * off;
-    *start = &sp;
-    if (!(sCfg.gateLogged & (1 << idx)) && !PcRollbackResimulating()) {
-        sCfg.gateLogged |= 1 << idx;
-        HostLog("race", "the backcountry's gate: rider %d beside spot %d, %.0f across (%.0f, %.0f, %.0f)", idx,
-                idx & 1, (double)off, (double)sp.Pos.x, (double)sp.Pos.y, (double)sp.Pos.z);
-    }
+    out->Pos.x += ax * off;
+    out->Pos.y += ay * off;
     return 1;
 }

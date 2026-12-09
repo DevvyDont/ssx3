@@ -712,6 +712,7 @@ void cGFTrackStartState::gainFocus(int)
         mNextState = 1;
         mStartupFlag = flag == 0;
     }
+    PC_HOOK(freeroam_track_start, &mNextState, &mStartupFlag); // PC: a course's free ride starts as the backcountry's
     if (mode == kGAMEMODE_FREERIDE)
         cAI_setAIState(cGameState_mpGame->AI, 3);
     cBE_setState(0);

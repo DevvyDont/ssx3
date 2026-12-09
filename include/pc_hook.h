@@ -411,6 +411,11 @@ PC_HOOK_DECL(freeroam_spawn, (struct cRider* rider, struct tPathStartpoint** sta
 PC_HOOK_DECL(freeroam_finish, (struct cRider* rider, int type, int* finish));
 PC_HOOK_DECL_INT(freeroam_mission, (int cmd));
 PC_HOOK_DECL_INT(freeroam_paths, (int section));
+/* Round FC: freeroam_track_start (cGFTrackStartState::gainFocus, its next state chosen): the career's path rides a
+ * course's location straight from the track start (kGFSM_Riding: the career's free roam through the courses); a
+ * multi-rider free ride on a course goes through the event start (EventStart, PreEvent: the race layer's barrier, Gate,
+ * Riding) as the backcountry's does. @p next the next state, @p startup its startup flag. */
+PC_HOOK_DECL(freeroam_track_start, (int* next, int* startup));
 /* Round FR: freeroam_collect_inst (cCollectPool_collectInst, a location's global scripts listing its collectibles): a
  * multi-rider free ride takes every collectible out of the world, as every game path but the career's does (nonzero:
  * out; D8: no collectibles). */

@@ -87,6 +87,15 @@ int PcNetFormatJamSpawn(struct cRider* rider, struct tPathStartpoint** start);
 int PcNetGateSpawn(struct cRider* rider, struct tPathStartpoint** start);
 
 /**
+ * Round FC: rider @p idx's (2-5) place on the gate's line beside the start's two spots (the type-1 points 0 and 1 of
+ * the loaded path system), as PcNetGateSpawn places it: beside spot idx & 1, outward, 250 cm x (idx / 2) across its
+ * direction. A course's Free Ride uses it where the course has fewer spots than riders (pc/net/freeride.cpp).
+ * @param out  the place (the spot's copy, moved), written when it returns 1
+ * @return 1 when written; 0 for riders 0 and 1 or when the path system has not two spots
+ */
+int PcNetGateRow(int idx, struct tPathStartpoint* out);
+
+/**
  * Round EV: nonzero in a descriptor event with no countdown (the backcountry Jam, game mode 6: cGFGateState
  * skips the countdown for modes 4-6, so the AI goes from AIS_PreRace straight to AIS_Race): its pre-race ticks are
  * race frames for the rollback ring (pc/net/rollback.cpp Eligible), so a correction to the race's first ticks (a slot

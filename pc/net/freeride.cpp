@@ -48,6 +48,7 @@
 #include "ai/rider.h"
 #include "ai/ridermetrix.h"
 #include "main/game.h"
+#include "main/gamestate.h"
 #include "main/sectionman.h"
 #include "replay/replay.h"
 #include "main/ssxapp.h"
@@ -100,6 +101,10 @@ enum {
                                 // what riders left (round MEM1, the arena past 64 MB: MODES_ONLINE.md 12.6, LIMITS.md)
     kBlockMargin = 2,           // the estimate's blocks per section on top of its global page's size (packing)
     kSpacing = 250,             // the spawn row's spacing (world units)
+    kCourseFirst = 0,           // round FC: SSX 3's courses, eBELocationID 0-13 (races ARA1-ERA5, Slopestyle ASS1-ESS3,
+    kCourseLast = 13,           // Big Air ABA1-EBA3, Super Pipe BHP1-EHP3)
+    kRespawnDelay = 180,        // round FC: ticks from a course's finish line to the rider's next run (the game's own
+                                // delay from the line to its finish overlay: cGFFinishlineState's results delay)
     kCmdLoad = 0,               // SectionFunc's commands (src/seg/seg_1FBE38.cpp eSectionCmd)
     kCmdActivate = 2,
     kCmdUserSelectDJ = 3,
@@ -371,9 +376,9 @@ void SetUp(cGame* game)
     }
     if (!Quiet()) {
         char m[160];
-        HostLog("freeroam", "session: %d riders at location %d from AI tick %d; sections %s; timer %d s, finish zones "
-                "%s, host end %s; %d collectibles out of the world", sCfg.humans, start, sSim.startTick,
-                MaskText(sSim.committed, m, sizeof m), sCfg.fr.session, sCfg.fr.finish ? "on" : "off",
+        HostLog("freeroam", "session: %d riders at location %d from AI tick %d; sections %s (pool %d blocks); timer %d "
+                "s, finish zones %s, host end %s; %d collectibles out of the world", sCfg.humans, start, sSim.startTick,
+                MaskText(sSim.committed, m, sizeof m), Budget(game), sCfg.fr.session, sCfg.fr.finish ? "on" : "off",
                 sCfg.fr.end ? "scripted" : "none", sCollectOut);
     }
     sCollectOut = 0;
@@ -494,6 +499,35 @@ void RunSectionScripts(cGame* game)
     sSim.scripts = 0;
 }
 
+/**
+ * SSX3_FREEROAM_TRACE=N (a test): every N race ticks, each rider's position, speed, motion state and distance left on
+ * the start location's track path (the free ride's race tick: the game's event clock does not run in a free ride, so
+ * SSX3_TICK_LOG says nothing there).
+ */
+void Trace(cGame* game, int raceTick)
+{
+    static int every = -1;
+    if (every < 0) {
+        const char* e = getenv("SSX3_FREEROAM_TRACE");
+        every = e && *e ? atoi(e) : 0;
+    }
+    if (every <= 0 || raceTick % every || Quiet())
+        return;
+    char line[720];
+    int n = snprintf(line, sizeof line, "race tick %d:", raceTick);
+    for (int r = 0; r < sCfg.humans && r < kRiders && n < (int)sizeof line - 80; r++) {
+        cRider* rider = game->AI->Riders[r];
+        if (!rider)
+            continue;
+        const t4Vector& p = rider->mPosition;
+        const t4Vector& v = rider->mVelocity;
+        n += snprintf(line + n, sizeof line - (size_t)n, " r%d (%.0f %.0f %.0f) v %.0f m%d d %.0f", r, p.x, p.y, p.z,
+                      __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z), rider->getMotionState(),
+                      rider->MinDistanceLeft);
+    }
+    HostLog("freeroam", "%s", line);
+}
+
 /** SSX3_FREEROAM_PLACE ("tick:rider:location,..."): a test's location changes at race ticks (riders not moved). */
 void Place(int raceTick)
 {
@@ -509,6 +543,71 @@ void Place(int raceTick)
             HostLog("freeroam", "race tick %d: SSX3_FREEROAM_PLACE puts rider %d's location at %d (a test)", raceTick,
                     r, sCfg.place[i][2]);
     }
+}
+
+/**
+ * Round FC: the free ride is on one of SSX 3's courses (a race, Slopestyle, Big Air or Super Pipe course: locations
+ * 0-13), not the backcountry. A course is one run from its gate to its finish line: its riders start on the gate, and
+ * with finish zones on each rider rides it again from the gate after its finish line (Respawn).
+ */
+bool Course(void)
+{
+    return sCfg.location >= kCourseFirst && sCfg.location <= kCourseLast;
+}
+
+/**
+ * Round FC: the course's own start spots for riders 0 .. n - 1: the type-1 start points with those arguments (a race
+ * course's gate has six, the race's grid; a trick course's three). getStartpoint gives a rider with no spot of its own
+ * the list's first entry, so the count decides: below the riders, the gate's row (CourseSpawn).
+ */
+int CourseSpots(int n)
+{
+    const int count = ((const int*)(void*)gPaths)[0];
+    const tPathStartpoint* points = *(tPathStartpoint**)(void*)(gPaths + 4);
+    int spots = 0;
+    for (int k = 0; k < n; k++)
+        for (int i = 0; i < count; i++)
+            if (points[i].Type == 1 && points[i].Arg == k) {
+                spots++;
+                break;
+            }
+    return spots;
+}
+
+/**
+ * Round FC: rider @p idx's start on a course's gate (the descriptor's start -1, the course's start): its own spot when
+ * the course has one for every rider (a race course's six; up to three riders on a trick course), else the gate's two
+ * spots and a row beside them (riders 2-5: the backcountry Race's gate, round EV: PcNetGateRow). The course's data
+ * only: the same on every machine.
+ * @return the start point, or null for the game's pick
+ */
+tPathStartpoint* CourseSpawn(int idx)
+{
+    const int riders = sCfg.humans < kRiders ? sCfg.humans : kRiders;
+    if (CourseSpots(riders) == riders || idx < 2)
+        return (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, CourseSpots(riders) == riders ? idx : idx & 1);
+    return PcNetGateRow(idx, &sCfg.spawn[idx]) ? &sCfg.spawn[idx] : 0;
+}
+
+/**
+ * Round FC: a course's next run for rider @p r, kRespawnDelay ticks after its finish line (finish zones on): the
+ * game's own reset of a rider for a new run (cRider::initAlways: the run's points, path, timers and the start, which
+ * hook freeroam_spawn puts on its gate spot, as at the session's start), then the game's placement cleanup with the
+ * camera told (cleanupAfterPutAt(1), as the game's own resets: the chase camera following that rider snaps to it).
+ * At a tick's end on every machine, from simulation state only.
+ */
+void Respawn(cGame* game, int r)
+{
+    cRider* rider = r < game->AI->NumberOfRidersAllocated ? game->AI->Riders[r] : 0;
+    sSim.finished[r] = -1;
+    if (!rider)
+        return;
+    const int points = rider->mMetrix ? (int)rider->mMetrix->Totals.TotalPoints : 0;
+    rider->initAlways();
+    rider->cleanupAfterPutAt(1);
+    if (!Quiet())
+        HostLog("freeroam", "AI tick %d: rider %d rides the course again from the gate (the run before: %d points)",
+                game->AI->AITick, r, points);
 }
 
 /**
@@ -757,12 +856,19 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
     // The commit itself runs at cGame::update's entry after tick D + kCommitDelay (PcNetFreeRideHold), once that
     // tick is final everywhere: an online client's own input for it is only sent when it runs.
     const int raceTicks = t - sSim.startTick;
+    Trace(game, raceTicks);
     if (sCfg.fr.session > 0 && raceTicks >= sCfg.fr.session * kTicksPerSecond) {
         End(game, "the timer");
         return;
     }
     if (sCfg.fr.end > 0 && raceTicks >= sCfg.fr.end) {
         End(game, "the host's end");
+        return;
+    }
+    if (sCfg.fr.finish && Course()) {          // round FC: a course's riders ride it again after their finish line
+        for (int r = 0; r < sCfg.humans && r < kRiders; r++)
+            if (sSim.finished[r] >= 0 && t - sSim.finished[r] >= kRespawnDelay)
+                Respawn(game, r);
         return;
     }
     if (sCfg.fr.finish) {
@@ -847,7 +953,8 @@ extern "C" int PcHook_freeroam_collectible(struct cRider* rider)
 /**
  * Hook freeroam_spawn (cRider::initPath, the rider's start point): every rider starts at the host's start point, in a
  * row across its direction (rider 0 in the middle, then right, left, ...). The path system's start points are listed
- * once (the candidates the host can pick, by index).
+ * once (the candidates the host can pick, by index). Round FC: on a course with no start picked (-1), the course's
+ * gate (CourseSpawn), at the session's start and at each new run (Respawn).
  * @param rider  the rider being placed
  * @param start  the start point initPath uses, replaced
  */
@@ -874,6 +981,11 @@ extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoi
     if (idx < 0 || idx >= kRiders)
         return;
     const int pick = sCfg.spawnAt[idx] >= 0 ? sCfg.spawnAt[idx] : sCfg.fr.start;   // SSX3_FREEROAM_SPAWN: a test
+    if (pick < 0 && Course()) {                     // round FC: a course's start is its gate
+        if (tPathStartpoint* gate = CourseSpawn(idx))
+            *start = gate;
+        return;
+    }
     tPathStartpoint* base = pick >= 0 && pick < count ? &points[pick]
                                                       : (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, 0);
     if (!base)
@@ -893,8 +1005,9 @@ extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoi
 
 /**
  * Hook freeroam_finish (cRider::flagEventPathEvent, before its finish test): never the game's finish in the free ride;
- * with finish zones on, a rider's first finish line is recorded (the session ends once every rider has one). Round
- * AF: the test fault SSX3_RACE_MISS_TEST (PcRaceMissTest) clears it for its rider in any descriptor race.
+ * with finish zones on, a rider's first finish line is recorded (the backcountry's session ends once every rider has
+ * one; round FC: on a course the rider rides it again, PcNetFreeRideTickEnd's Respawn). Round AF: the test fault
+ * SSX3_RACE_MISS_TEST (PcRaceMissTest) clears it for its rider in any descriptor race.
  * @param rider   the rider at the path event
  * @param type    the event (ePathEventType; PE_FinishLine 1)
  * @param finish  the game's "trigger the finish line", cleared in the free ride
@@ -944,6 +1057,26 @@ extern "C" int PcHook_freeroam_paths(int section)
         HostLog("freeroam", "section %d's path files refused (the start's paths stay)", section);
     last = section;
     return 1;
+}
+
+/**
+ * Hook freeroam_track_start (cGFTrackStartState::gainFocus, its next state chosen; round FC). On the career's path the
+ * game rides a course's location straight from the track start (kGFSM_Riding: the career's free roam passes through
+ * the courses), and only the backcountry (14-16) goes through the event start. A multi-rider free ride on a course goes
+ * the backcountry's way, EventStart (the riders' free-ride start: cAI_initFreeride, the replay's race start), PreEvent
+ * (the race layer's load barrier: every machine starts the session at one tick) and Gate (skipped in a free ride) to
+ * Riding; without the barrier the race layer never started the session (no race ticks, no inputs, no rollback).
+ * @param next     the state after the track start, replaced
+ * @param startup  its startup flag, replaced (the backcountry's 1)
+ */
+extern "C" void PcHook_freeroam_track_start(int* next, int* startup)
+{
+    if (!PcNetFreeRideOn() || !Course() || !next || !startup || *next != kGFSM_Riding)
+        return;
+    *next = kGFSM_EventStart;
+    *startup = 1;
+    if (!Quiet())
+        HostLog("freeroam", "the course's track start goes on to the event start (the barrier), as the backcountry's");
 }
 
 /**
