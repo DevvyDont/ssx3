@@ -7,7 +7,7 @@
 // world (MODES_ONLINE.md 3.1). Here:
 //  - Per-rider locations (hook freeroam_section in SectionFunc): a rider's Load sets its next location, its Activate
 //    its current one; the game's cSectionMan::load / activate are not called. UserSelect (the stations' menus) and
-//    SetGameMode (the event gates, hook freeroam_game_mode) are ignored; SkySwap stays the game's.
+//    SetGameMode (the event gates, hook freeroam_game_mode) are ignored. SkySwap sets that rider's sky (round MW).
 //  - The world is the union of every rider's current and next locations (each location's list in
 //    cSectionMan_mLocationMap, its sky and transport sections). A change is decided at the tick it appears (D) and
 //    committed after tick D + kCommitDelay, before the next one, on every machine (cGame::update's entry, race_hold;
@@ -21,7 +21,12 @@
 //    an online client runs only confirmed ticks meanwhile).
 //  - The sections a commit loaded get their global world scripts once settled (round FS1: the game runs them only at a
 //    location's start; they make the sections' multi-particle systems and avalanches), before the frame's rollback
-//    point.
+//    point; then their missions' world-update scripts (round MW: the game runs them at every location's start, from
+//    cGFTrackStartState::loseFocus; with every mission answering 0 they take the Big Challenges' gates, objects and
+//    icons out of the world).
+//  - The sky (round MW, fork issue #31): every sky section stays loaded (the game never unloads one but in its swap,
+//    hook sky_swap), each rider's sky is the location of its last SkySwap (the start's before one: sSim), and each
+//    machine's view draws the sky of the rider it shows (hook sky_view; pc/net/viewer.cpp's PcNetViewRider).
 //  - The state that decides (the riders' locations, the committed set) is simulation state: one page, sSim, in the
 //    rollback set (PcNetFreeRideRollRange), so a re-simulated tick decides as its first run did.
 //  - The section pool (cWorldMemoryMan_m_BlockMemType's 128 KB blocks) is raised for the union (memory
@@ -54,6 +59,11 @@
 #include "main/ssxapp.h"
 #include "object/instancenode.h"
 #include "object/objnode.h"
+#include "object/skybox.h"
+#include "luno/lunofunc.h"
+#include "luno/lunotable.h"
+#include "luno/lunovar.h"
+#include "luno/lunovm.h"
 #include "path/pathsys.h"
 #include "world/instancerecord.h"
 #include "world/world.h"
@@ -72,6 +82,7 @@
 #include "pc_hook.h"
 #include "race.h"
 #include "rollback.h"
+#include "viewer.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int atoi(const char* s);
@@ -169,8 +180,8 @@ struct Sim {
     int commits;                // commits so far
     int unloads;                // unload commits among them (round OF2)
     Mask scripts;               // round FS1: sections a commit loaded whose global world scripts have not run yet
-    int sky;                    // round MR: a world script's sky swap, waiting for the next commit
-    char pad[4096 - 2 * 4 - 2 * kRiders * 4 - 3 * 8 - 4 - kRiders * 4 - 3 * 4 - 4];
+    int sky[kRiders];           // round MW: each rider's sky: the location of its last SkySwap (the start's first)
+    char pad[4096 - 2 * 4 - 2 * kRiders * 4 - 3 * 8 - 4 - kRiders * 4 - 3 * 4 - kRiders * 4];
 } __attribute__((aligned(4096)));
 Sim sSim;
 
@@ -370,6 +381,7 @@ void SetUp(cGame* game)
         sSim.cur[r] = r < sCfg.humans ? start : -1;
         sSim.next[r] = -1;
         sSim.finished[r] = -1;
+        sSim.sky[r] = start;
     }
     sSim.committed = LocationMask(start);
     if (!Quiet()) {                     // each location's estimate (the notes' table; the cap's data)
@@ -417,10 +429,6 @@ void Commit(cGame* game, int tick)
             sm->activateSection(i);
     sSim.unloads += drop != 0;
     sSim.scripts |= add;            // their global world scripts, once loaded (RunSectionScripts)
-    if (sSim.sky) {                 // round MR: the sky swap a world script asked for (PcHook_freeroam_section)
-        sm->m_bTriggerSkySwap = 1;
-        sSim.sky = 0;
-    }
     if (!Quiet() && sSim.commits != sCfg.lastLogged) {
         char a[160], d[160], w[160];
         HostLog("freeroam", "AI tick %d: commit %d (decided at %d): + %s, - %s; resident %s", tick, sSim.commits + 1,
@@ -458,6 +466,41 @@ void MeasureSettled(cGame* game)
             mem ? mem->m_BlockAllocator[2].m_uiTotalBlocks - mem->m_BlockAllocator[2].m_uiNumFreeBlocks : 0,
             mem ? mem->m_BlockAllocator[2].m_uiTotalBlocks : 0, MaskBlocks(game, sSim.committed),
             MaskText(sSim.committed, m, sizeof m), PlatArenaHighWater() / 1048576.0);
+}
+
+extern "C" void* luno_cLunoVM_cLunoVM(void* self);                                  // luno/lunovm
+extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
+
+/**
+ * Round MW (fork issue #29): the missions' world-update scripts of world section @p ws, as cWScriptMan::updateWorld
+ * runs them for every loaded section (cWScriptMan::setupMissions, from cGFTrackStartState::loseFocus at a location's
+ * start, on every game path and mode): each mission but the local one runs its script MissionScriptId[3] in a fresh
+ * 8-entry local table. They set the mission's objects as the career stands; here every mission query answers 0
+ * (freeroam_mission), so they hide the Big Challenges' gates, icons and objects (ERA5's first: 44 objects and its
+ * icons). The game's own updateWorld runs every loaded section's again; this one runs the commit's new ones only.
+ * @return the scripts run
+ */
+int RunMissionWorldScripts(cWScriptMan* wm, int ws)
+{
+    const int n = wm->World->getNumMissionScripts(ws);
+    const tWScriptMissionData* defs = (const tWScriptMissionData*)(unsigned long)wm->World->getMissionScripts(ws);
+    int ran = 0;
+    for (int j = 0; defs && j < n; j++) {
+        const int code = defs[j].ProcessId != wm->LocalMissionId ? wm->getScriptCode(defs[j].MissionScriptId[3]) : 0;
+        if (!code)
+            continue;
+        luno_cLunoTable table(8);
+        luno_cLunoFunc func;
+        luno_cLunoVar ret;
+        luno_cLunoVM vm;
+        func.init(code, 0);
+        ret.Type = eLunoVar_Nil;
+        ret.Data.Int = 0;
+        luno_cLunoVM_cLunoVM(&vm);
+        luno_cLunoVM_run(&vm, &func, &table, &ret);
+        ran++;
+    }
+    return ran;
 }
 
 /**
@@ -502,6 +545,12 @@ void RunSectionScripts(cGame* game)
         sections++;
         scripts += n;
     }
+    int missions = 0;                   // round MW: then their missions' world-update scripts (the game's order)
+    for (int i = 0; i < kSections; i++) {
+        const int ws = cSectionMan_mSectionMap_fr[i].iWorldSectionID;
+        if ((sSim.scripts >> i & 1) && ws >= 0 && wm->World->m_pWScriptCache->mpCache[ws].mState == kWSCacheState_Ready)
+            missions += RunMissionWorldScripts(wm, ws);
+    }
     wm->Inst = 0;
     wm->CollideInfo = 0;
     wm->IntersectInfo = 0;
@@ -512,8 +561,8 @@ void RunSectionScripts(cGame* game)
     if (!Quiet()) {
         char m[160];
         HostLog("freeroam", "AI tick %d: the global world scripts of sections %s: %d scripts in %d sections; %d "
-                "collectibles out of the world", game->AI->AITick, MaskText(sSim.scripts, m, sizeof m), scripts,
-                sections, sCollectOut);
+                "collectibles out of the world; %d missions' world updates", game->AI->AITick,
+                MaskText(sSim.scripts, m, sizeof m), scripts, sections, sCollectOut, missions);
     }
     sCollectOut = 0;
     sSim.scripts = 0;
@@ -874,7 +923,7 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
         Place(t - sSim.startTick);
     int capped, needBlocks = 0;
     const Mask want = Wanted(game, &capped, &needBlocks);
-    if (sSim.pendingTick < 0 && (want != sSim.committed || sSim.sky)) {    // (round MR: a sky swap commits too)
+    if (sSim.pendingTick < 0 && want != sSim.committed) {
         sSim.pending = want;
         sSim.pendingTick = t;
         if (capped >= 0 && !Quiet())
@@ -918,7 +967,8 @@ namespace {
  * its location stayed behind it (a Marathon run: the backcountry's paths in station D, its run's finish never
  * counted; Free Ride: its sections not in the union). Here the gate that ran the command is shown again as the game's
  * ShowInstance does (its Hide node deleted), in a collide script only; the gate it showed stays shown: from the first
- * rider through on, every rider passes both gates of a pair and has its own Load and Activate.
+ * rider through on, every rider passes both gates of a pair and has its own Load and Activate. Round MW: a SkySwap gate
+ * too (it hides itself: Peak 1's into station B gave the first rider through its sky, and nobody else's).
  * @param changed  the command changed the rider's location (the log)
  */
 void KeepGate(int being, int cmd, int location, bool changed)
@@ -930,7 +980,8 @@ void KeepGate(int being, int cmd, int location, bool changed)
     delete node;                    // (a rider still on the gate runs its script again: the command repeats, unlogged)
     if (changed && !Quiet())
         HostLog("freeroam", "AI tick %d: rider %d's %s gate to location %d (instance 0x%x) stays shown for the other "
-                "riders", SSXApp->Game->AI->AITick, being, cmd == kCmdLoad ? "Load" : "Activate", location,
+                "riders", SSXApp->Game->AI->AITick, being, cmd == kCmdLoad ? "Load" : cmd == kCmdActivate ?
+                "Activate" : "SkySwap", location,
                 inst->m_RID);
 }
 
@@ -939,7 +990,7 @@ void KeepGate(int being, int cmd, int location, bool changed)
 /**
  * Hook freeroam_section (SectionFunc, the world scripts' Section command, once the script's rider is known to be a
  * human): the command becomes that rider's location (Load: its next, Activate: its current); UserSelect is ignored;
- * SkySwap waits for the next commit (round MR).
+ * SkySwap becomes that rider's sky (round MW: sky_view draws it on the machines that show the rider).
  * @param being     the script's rider (cWScriptMan::Being)
  * @param cmd       the command (eSectionCmd)
  * @param location  the command's location (eBELocationID)
@@ -965,15 +1016,19 @@ extern "C" int PcHook_freeroam_section(int being, int cmd, int location)
         KeepGate(being, cmd, location, was != location);
         return 1;
     }
-    // Round MR: SkySwap (a station's gate) unloads the skies but the newest at once (cSectionMan::skySwap): a section
-    // change in the middle of the ring, a fence at no commit (a client's late correction from before it is past the
-    // ring: a desync, measured in a 6-rider Marathon loopback at a gate into Peak 1's B station). It waits for the next
-    // commit, made for it when none is pending (TickEnd): a confirmed tick, in the clients' lockstep.
+    // Round MW (fork issue #31): SkySwap (a station's or a course's gate) swaps the game's one sky to the newest loaded
+    // sky (cSectionMan::skySwap), unloading the others: one rider's gate gave every screen its sky (round MR had made
+    // it wait for a commit: the unload is a section change). Here it is that rider's sky, the command's location's;
+    // nothing is loaded or unloaded (sky_swap), and each machine draws the sky of the rider it shows (sky_view).
     if (cmd == kCmdSkySwap) {
-        if (!sSim.sky && !Quiet() && SSXApp && SSXApp->Game && SSXApp->Game->AI)
-            HostLog("freeroam", "AI tick %d: rider %d's sky swap waits for the next commit", SSXApp->Game->AI->AITick,
-                    being);
-        sSim.sky = 1;
+        if (SSXApp && SSXApp->Game && SSXApp->Game->AI && SSXApp->Game->SectionMan)
+            SetUp(SSXApp->Game);
+        const bool changed = sSim.sky[being] != location;
+        if (!Quiet() && changed)
+            HostLog("freeroam", "AI tick %d: rider %d's sky: location %d's (was %d's)", SSXApp->Game->AI->AITick,
+                    being, location, sSim.sky[being]);
+        sSim.sky[being] = location;
+        KeepGate(being, cmd, location, changed);
         return 1;
     }
     if (cmd == kCmdUserSelect || cmd == kCmdUserSelectDJ) {
@@ -996,6 +1051,69 @@ extern "C" int PcHook_freeroam_game_mode(int mode)
     if (!Quiet())
         HostLog("freeroam", "an event gate (mode %d) ignored", mode);
     return 1;
+}
+
+/**
+ * Hook sky_swap (cSectionMan::skySwap, a sky pending and its swap triggered: the game's load, a transport's end):
+ * round MW. The game's swap unloads every sky section but the newest loaded and points the one sky box at it; in the
+ * multi-rider world each rider has its own sky (sSim.sky, from its SkySwap commands) and every sky section stays
+ * loaded (Kept: the commits never unload one either; the 16 KB pool holds the five skies). The swap's flags clear as
+ * the game's do; what is drawn is each view's (sky_view).
+ * @param sm  the section manager
+ * @return 1 (handled) in the multi-rider world, else 0
+ */
+extern "C" int PcHook_sky_swap(cSectionMan* sm)
+{
+    if (!WorldOn())
+        return 0;
+    if (!Quiet())
+        HostLog("freeroam", "the game's sky swap (to section %d) left to each view: no sky unloaded",
+                sm->m_iNextSkySectionID);
+    sm->m_bTriggerSkySwap = 0;
+    sm->m_bSkySwapPending = 0;
+    sm->m_iNextSkySectionID = -1;
+    return 1;
+}
+
+/**
+ * Hook sky_view (cGame::render, before a view's sky box is drawn): round MW, presentation only. View 0 draws the sky
+ * of the rider this machine shows (PcNetViewRider: the local rider, or the watched one): the sky section of its sky
+ * location (sSim.sky; the descriptor's start before the session's first tick), once that section is loaded; until
+ * then, or for a location with no sky of its own, the sky drawn last stays. The sky box (cGame::SkyBox) is read by its
+ * render only (cSectionMan::skySwap, the only other user, is the game's no more here): the simulation never reads it.
+ * @param game  the game
+ * @param view  the view (ViewMan's index)
+ */
+extern "C" void PcHook_sky_view(cGame* game, int view)
+{
+    static int sLogged = -1;
+    if (!WorldOn() || view != 0 || !game || !game->SkyBox)
+        return;
+    const int rider = PcNetViewRider();
+    int loc = sCfg.location;
+    if (sSim.on && rider >= 0 && rider < kRiders && sSim.sky[rider] >= 0)
+        loc = sSim.sky[rider];
+    if (loc < 0 || loc >= kLocations)
+        return;
+    const int row = cSectionMan_mLocationMap_fr[loc].iBESkySectionID;
+    if (row <= kSkyFirst || row > kSkyLast || cSectionMan_mSectionMap_fr[row].State != kSectionMap_Active)
+        return;
+    const int ws = cSectionMan_mSectionMap_fr[row].iWorldSectionID;
+    cSkyBox* sky = game->SkyBox;
+    if (ws < 0 || sky->m_iSectionID == ws)
+        return;
+    const int was = sky->m_iSectionID;
+    tInstanceRecord* const inst = sky->m_pInstanceSky;
+    sky->reset();
+    sky->setSection(ws);
+    if (!sky->m_pInstanceSky) {         // (its model not there yet: the last sky stays)
+        sky->m_iSectionID = was;
+        sky->m_pInstanceSky = inst;
+        return;
+    }
+    if (!Quiet() && sLogged != ws)
+        HostLog("freeroam", "the sky shown: rider %d's, location %d's (world section %d, was %d)", rider, loc, ws, was);
+    sLogged = ws;
 }
 
 /**

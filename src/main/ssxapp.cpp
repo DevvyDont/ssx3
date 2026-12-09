@@ -3604,6 +3604,7 @@ bool cGame::render()
         GrMan->m_pCurrentDrawState->m_bitGroups[1] =
             (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFCFFFFF) | 0x300000;
         GrMan->m_pCurrentDrawState->m_bitGroups[1] = (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFF00FFF) | 0xD000;
+        PC_HOOK(sky_view, this, i); // PC: a multi-rider world: the shown rider's sky (pc/net/freeride.cpp)
         SkyBox->render();
         GrMan->SetViewportPerspective(cam->fov, cam->nearClip, cam->farClip);
         GrMan->RenderFullScreenEffects(i);

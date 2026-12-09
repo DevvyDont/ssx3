@@ -515,13 +515,15 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
         int range = locationId >= 14 && locationId <= 16;
         if (self->mPlayFirstTimeBCVideo != 0) {
             if (locationId == 14) {
-                cSSXScriptEngine_AddToNISListByVideoCategory(ScriptEngine, 1, 29, 3);
+                if (!PC_HOOK_HANDLED(story_movie, locationId)) // PC: no story movie online (pc/net/viewer.cpp)
+                    cSSXScriptEngine_AddToNISListByVideoCategory(ScriptEngine, 1, 29, 3);
                 cSSXAudio_PlayPkTransSong(cAudioInterface_bxAudio());
                 cAudioInterface_bxAudio()->PauseSong();
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 0, 3, 0, -1, -1, -1);
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 1, 3, 0, -1, -1, -1);
             } else {
-                cSSXScriptEngine_AddToNISListByVideoCategory(ScriptEngine, 1, locationId == 15 ? 0x1E : 0x1F, 3);
+                if (!PC_HOOK_HANDLED(story_movie, locationId)) // PC: no story movie online (pc/net/viewer.cpp)
+                    cSSXScriptEngine_AddToNISListByVideoCategory(ScriptEngine, 1, locationId == 15 ? 0x1E : 0x1F, 3);
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 0x10, 3, 0, -1, -1, -1);
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 17, 3, 0, -1, -1, -1);
             }

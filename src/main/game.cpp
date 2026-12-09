@@ -1455,6 +1455,8 @@ void cSectionMan::skySwap()
     if (m_bTriggerSkySwap == 0) {
         return;
     }
+    if (PC_HOOK_HANDLED(sky_swap, this)) // PC: a multi-rider world keeps every sky; each view draws its own
+        return;                         // rider's (pc/net/freeride.cpp)
     int i;
     for (i = 44; i < 49; i++) {
         if (i != m_iNextSkySectionID) {

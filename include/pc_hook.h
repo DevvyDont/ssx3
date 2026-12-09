@@ -618,6 +618,18 @@ PC_HOOK_DECL_INT(jam_pickup_flight, (struct cMoveNode* node));
 PC_HOOK_DECL(jam_pickup_xf, (struct cMoveNode* node, void* xf));
 PC_HOOK_DECL(jam_object_hits, (struct cRider* rider, struct tIntersectInfo* hits, int* n));
 
+/* Round MW (pc/net/viewer.cpp, pc/net/freeride.cpp; docs/online/MODES_ONLINE.md section 18.6): what one machine
+ * shows in an online race. story_movie (cGFTrackStartState_preloadUpdate, a peak's first-time intro, @p location its
+ * peak): nonzero, the career's story movie stays out of the intro's NIS list (the in-engine opening plays).
+ * world_flash (the world scripts' Lightning, @p being its rider): nonzero, no flash and no thunder on this machine (a
+ * rider it does not show). sky_swap (cSectionMan::skySwap, a sky pending and its swap triggered): nonzero, handled (a
+ * multi-rider world keeps every sky section loaded). sky_view (cGame::render, before view @p view's sky box): the sky
+ * of the rider that view shows. */
+struct cSectionMan;
+PC_HOOK_DECL_INT(story_movie, (int location));
+PC_HOOK_DECL_INT(world_flash, (int being));
+PC_HOOK_DECL_INT(sky_swap, (struct cSectionMan* sm));
+PC_HOOK_DECL(sky_view, (struct cGame* game, int view));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

@@ -8204,7 +8204,7 @@ extern "C" t3Vector LightningFunc(int n, luno_cLunoCArg *params) {
         cAI *ai = SSXApp->Game->AI;
         cRider *riderEntry = ai->Riders[k];
         cBeing *sh = riderEntry;
-        if (sh->isHuman())
+        if (sh->isHuman() && !PC_HOOK_HANDLED(world_flash, k)) // PC: online, the shown rider's only (pc/net/viewer.cpp)
             DoLightningFlash_5660(0.0f);
     }
     return luno_gLunoNil_5660;
