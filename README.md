@@ -6,27 +6,52 @@ The main goal of this project is to decompile the game code to matching source c
 
 ## Roadmap
 
-- [ ] **1. Matching decompilation.** All game code as C that compiles back into a byte-identical `SLUS_207.72`. The full executable already rebuilds byte-identical, with the unmatched functions still in assembly ([progress](#progress)).
-  *Status (2026-12-07): 15,025 of 15,107 functions match (99.5 %, 92.7 % of the code bytes); the 82 left are the
-  hardest.*
-- [ ] **2. Readability pass.** Replace `void*` access and pointer arithmetic with real types and classes, give functions meaningful names, and move toward an object-oriented structure.
+- [x] **1. Matching decompilation.** All game code as C that compiles back into a byte-identical `SLUS_207.72`.
+  *Status (2026-12-09): the full executable rebuilds byte-identical; 15,025 of 15,107 functions are matching C (99.5 %,
+  92.7 % of the code bytes); the last 82 are still assembly ([progress](#progress)).*
+- [x] **2. Readability pass.** Real types and classes instead of `void*` access and pointer arithmetic, meaningful
+  function names, an object-oriented structure.
   *Status: a mean of 4.77 of 5 points per function ([readability](#readability)).*
-- [ ] **3. Native PC port.** A DirectX renderer, keyboard and Xbox controller support, and modern graphics settings, with the whole game playable on PC.
-  *Status: playable on Windows: menus, races, the trick events and Conquer the Mountain, with sound, movies, saves and
-  a Graphics Options menu ([PC port](#pc-port)).*
-- [ ] **4. Online rework.** Dedicated servers and online races of up to 6 players.
-  *Status: races and trick events for up to 6 players on a dedicated server, with rollback netcode, a hub and
-  lobbies, work over the internet; a small private alpha with a few testers is being prepared.*
-
-Stretch goals:
-
-- [ ] **5. Track packs.** Import the tracks of SSX (2000), SSX Tricky and SSX On Tour from your own discs, with full online support.
-  *Status: SSX Tricky's 11 courses and SSX (2000)'s 9 import from your own discs and play from a Track Packs menu
-  (Race, Slopestyle, Free Ride) on the PC port. Not yet online; On Tour not started.*
-- [ ] **6. Co-op Conquer the Mountain.** Play the career mode online with a friend.
+- [x] **3. Native PC port.** A Direct3D 11 renderer, keyboard and controller support, modern graphics settings, the
+  whole game playable on Windows.
+  *Status: menus, races, the trick events and Conquer the Mountain, with sound, movies, saves and a Graphics Options
+  menu ([PC port](#pc-port)).*
+- [x] **4. Online rework.** Dedicated servers and online events of up to 6 players.
+  *Status: races, trick events (Jam and Showoff), Free Ride and heats for up to 6 players on a dedicated server, with
+  rollback netcode, an online hub and private lobbies; a private alpha is running with testers. Next: every course
+  and the Marathon runs (Peak 1, Peak 2, All Peaks) in a new lobby track browser.*
+- [ ] **5. Track packs.** Tracks from SSX (2000), SSX Tricky and SSX On Tour, imported from your own discs.
+  - [x] SSX Tricky: all 11 courses (Race, Slopestyle, Free Ride)
+  - [x] SSX (2000): all 9 courses
+  - [ ] Track packs online
+  - [ ] SSX On Tour
+- [ ] **6. Online global leaderboards.** All-time boards per track and event, from the server's own results.
+  - [ ] Recorded bests, with your rank and new bests in the lobby's results
+  - [ ] A Records page in the online hub
+  - [ ] Kept replays of the top runs, to verify and to watch
+  - [ ] The boards on a website
+- [ ] **7. Ranked mode, reimagined.** Competitive play built for 6-rider events.
+  - [ ] A skill rating made for free-for-all races of up to 6
+  - [ ] A ranked queue in Quick Match
+  - [ ] Seasons and visible ranks
+- [ ] **8. Social.** Friends, parties, invites and chat in the online hub.
+- [ ] **9. Co-op Conquer the Mountain.** Play the career mode online with a friend.
   *Status: designed, not built yet.*
-- [ ] **7. Mod manager.** Tooling for modding the game (details to come).
-  *Status: not started.*
+- [ ] **10. Readability pass 2.** Stricter rules, still byte-identical.
+  - [ ] The original C++ (mangled) symbol names, so the code links as plain C++ with no glue
+  - [ ] Real class declarations with inline accessors in the headers
+  - [ ] Plain code instead of matching workarounds
+  - [ ] Short comments that explain why, not what
+  - [ ] One class per source file
+  - [ ] Each file's data compiled from C
+- [ ] **11. Modding.** Built-in mod support and tools.
+  - [ ] Documented hook points into the game code
+  - [ ] A mod manager (online-safe and offline-only mods)
+  - [ ] Custom tracks
+  - [ ] A wiki on making mods
+  - [ ] A launcher: disc setup, updates, mods
+- [ ] **12. PC extras.** A 64-bit build; a Vulkan renderer (native Linux and Steam Deck) or Direct3D 12; frame
+  generation and low-latency modes.
 
 ## PC port
 
