@@ -115,6 +115,7 @@
 #include "format.h"
 #include "match.h"
 #include "freeride.h"
+#include "marathon.h"
 #include "race.h"
 #include "rollback.h"
 #include "smooth.h"
@@ -513,6 +514,8 @@ void BuildRanges(cGame* game)
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "showoff");
     PcNetMatchRollRange(&lo, &hi);          // round OL1a: a match's heats (each rider's results), its end
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "match");
+    PcNetMarathonRollRange(&lo, &hi);       // round MR: a Marathon run's riders' path attachments
+    AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "marathon");
     s.setBytes = s.setPages = 0;
     for (i = 0; i < s.nset; i++) {
         s.tracked[i][0] = s.set[i].lo & ~(kPage - 1u);

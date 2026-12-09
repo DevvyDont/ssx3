@@ -79,6 +79,7 @@
 #include "../../host/plat/input.h"
 #include "../hub/hub.h"
 #include "format.h"
+#include "marathon.h"
 #include "race.h"
 #include "rollback.h"
 
@@ -1284,6 +1285,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
     }
     if (!PcNetCourseCheck(d, err, errSize))     // round HL2: an online event only on its own courses
         return 0;
+    if (!PcNetMarathonCheck(d, err, errSize))   // round MR: a peak event on path 0: a Marathon run's rules
+        return 0;
     if (!PcNetFormatCheck(d, err, errSize))     // round OM1a: the format's rules (Showoff: a 1v1 trick event)
         return 0;
     if (!PcNetMatchCheck(d, err, errSize))      // round OL1a: the match's rules
@@ -1397,6 +1400,7 @@ extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
     if (!d || d->humans < 1 || d->humans > kHumans || localSlot < -1 || localSlot >= d->humans)
         return 0;
     DropRaceTables();                                           // round G2: the previous race's results are over
+    PcNetMarathonLoad(d);                                       // round MR: a Marathon run (before the world's load)
     PcNetFreeRideLoad(&d->fr, d->location, d->humans);          // round OF1: the free ride's settings, its pool
     PcNetFormatLoad(d);                                         // round OM1a: the trick format (Showoff)
     PcNetMatchLoad(d);                                          // round OL1a: heats, contact, the host's end
@@ -1947,6 +1951,7 @@ void LogStandings(const cGame* game)
                       r ? (int)cBELibrary_getCharacterID(r->mAIIndex) : -1);
     }
     HostLog("race", "race %d characters (rider: character): %s", s.races, n ? line : "none");
+    PcNetMarathonLogResults(game, s.races); // round MR: a Marathon run's times or points, places, locations
     PcNetFormatLogResults(game, s.races);   // round OM1a: a Showoff's result (outcome, scores, DNF, AUTO): the hub's
 }
 
@@ -2060,6 +2065,7 @@ void Submit()
     cBENewRaceInterface_newRace = r;
     cBELibrary_raceDB = r;
     cBENewRaceInterface_bIsBamLocation = d.bamLocation;
+    PcNetMarathonSubmit(&d);                // round MR: a Marathon run's handler, as the game's restart of a peak event
     if (!sProfilesPinned) {
         memcpy(Table(&sOwnProfiles), cBELibrary_profileLib, kProfileBytes);
         memcpy(sOwnStats, cBEStatInterface_currentStat, sizeof sOwnStats);
@@ -2968,6 +2974,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
 extern "C" void PcHook_ai_rider(struct cRider* rider)
 {
     sRoll.cur = rider && sRoll.on ? rider->mAIIndex : -1;
+    PcNetMarathonRider(rider);      // round MR: a Marathon rider's own path system in gPaths (null: the game's)
 }
 
 /**
@@ -3036,6 +3043,7 @@ extern "C" void PcRaceTickInput(struct cGame* game)
     sDevice.saved = 1;
     int tick = TickOf(ai);
     s.curTick = tick;
+    PcNetMarathonTestBots(game, tick);                          // round MR: SSX3_MARATHON_BOTS (a test switch)
     PcPadSample raw;
     memset(&raw, 0, sizeof raw);
     // Round N3F: until the countdown every human's pad is neutral, whatever a slot's samples hold (this machine's

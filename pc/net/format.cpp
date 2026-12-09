@@ -66,6 +66,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "format.h"
+#include "marathon.h"
 #include "match.h"
 #include "pc_hook.h"
 #include "race.h"
@@ -98,6 +99,7 @@ enum {
     kSpellsMax = 8,             // SSX3_SHOWOFF_AUTO's spells
     kMPSlopeHandler = 9,        // cGameModeMan_aHandler[9]: cGMMPSlopeHandler (path 2's trick events)
     kRivalPointHandler = 6,     // cGameModeMan_aHandler[6]: cGMRivalPointHandler (path 2's backcountry Jam; round EV)
+    kPointHandler = 7,          // cGameModeMan_aHandler[7]: cGMPointHandler (a Marathon points run; round MR)
     kTrickEvents = 4,           // TrickEvent's events: Slopestyle, Big Air, Super Pipe, the backcountry Jam
     kTrickBackcountry = 3,      // TrickEvent's backcountry Jam (event 5, mode 6 at 14-16; round EV)
 };
@@ -170,7 +172,8 @@ typedef char SimIsOnePage[sizeof(Sim) == 4096 ? 1 : -1];   // round JP: the pick
 const char* EventName(int event)
 {
     return event == kGAMEEVENT_SLOPESTYLE ? "slopestyle" : event == kGAMEEVENT_BIGAIR ? "bigair"
-           : event == kGAMEEVENT_SUPERPIPE ? "superpipe" : event == kGAMEEVENT_RIVALPOINTS ? "backcountry" : "other";
+           : event == kGAMEEVENT_SUPERPIPE ? "superpipe" : event == kGAMEEVENT_RIVALPOINTS ? "backcountry"
+           : event >= kGAMEEVENT_TIME_PEAK1 && event <= kGAMEEVENT_POINTS_PEAK3 ? "marathon" : "other";
 }
 
 /** The game's AI, or null outside a game. */
@@ -468,14 +471,20 @@ extern "C" int PcNetFormatCheck(const PcRaceDesc* d, char* err, int errSize)
         return 1;
     const char* name = PcNetFormatName(d->format);
     const int e = TrickEvent(d), first = TrickFirstLocation(e);  // each trick event's three locations
-    if (d->gamePath != 2 || e == kTrickEvents) {
+    const int marathon = PcNetMarathonKind(d);      // round MR: a Marathon points run (its own checks: marathon.cpp)
+    if (marathon == 1) {
+        snprintf(err, (size_t)errSize, "format %s: a Marathon time run (event %d) is a Race, no format", name,
+                 d->gameEvent);
+        return 0;
+    }
+    if (marathon == 0 && (d->gamePath != 2 || e == kTrickEvents)) {
         snprintf(err, (size_t)errSize, "format %s is a trick event on path 2: Slopestyle (mode 1, event 1), Big "
                  "Air (mode 2, event 3), Super Pipe (mode 3, event 2) or the backcountry Jam (mode 6, event 5), not "
                  "path %d, mode %d, event %d", name, d->gamePath, d->gameMode, d->gameEvent);
         return 0;
     }
     const int dev = d->location == 0 && getenv("SSX3_DEV_TRACK");  // the dev selector: Snow Jam's event at 22
-    if (d->location != 22 && !dev && (d->location < first || d->location > first + 2)) {
+    if (!marathon && d->location != 22 && !dev && (d->location < first || d->location > first + 2)) {
         snprintf(err, (size_t)errSize, "format %s: location %d is not a %s course (%d-%d, or 22: an imported "
                  "track; 0 with SSX3_DEV_TRACK)", name, d->location, EventName(d->gameEvent), first, first + 2);
         return 0;
@@ -601,8 +610,9 @@ extern "C" void PcNetFormatLoad(const PcRaceDesc* d)
     sCfg.ghostLogged = 0;
     // round EV: the backcountry's start has the game's two spots (type-1 start points 0 and 1: its 1v1 events);
     // a race or a contact event of 3-6 riders there spreads riders 2-5 across the gate (a Jam's ghosts share them)
-    sCfg.gate = d->gamePath == 2 && d->location >= kLOCATION_ABC1 && d->location <= kLOCATION_EBC3
-                && d->riders > kShowoffSlots && d->format != kPcRaceFormatJam;
+    // (round MR: a Marathon run starts there too, at the same two spots)
+    sCfg.gate = (d->gamePath == 2 || PcNetMarathonKind(d)) && d->location >= kLOCATION_ABC1
+                && d->location <= kLOCATION_EBC3 && d->riders > kShowoffSlots && d->format != kPcRaceFormatJam;
     sCfg.gateLogged = 0;
     sCfg.ghostAlpha = 0.45f, sCfg.ghostNear = 300.0f, sCfg.ghostFar = 1200.0f;
     if (const char* g = getenv("SSX3_JAM_GHOST"))           // tests: "alpha,near,far" (cm)
@@ -650,6 +660,8 @@ extern "C" int PcNetFormatJam(void)
 extern "C" int PcNetFormatNoCountdown(void)
 {
     const cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+    if (PcNetMarathonOn())
+        return 1;                       // round MR: a Marathon run (game modes 5 and 6) has no countdown either
     return sSim.on && PcRaceActive() && gm && gm->iCurrModeHandler == kRivalPointHandler;
 }
 
@@ -865,16 +877,20 @@ extern "C" void PcHook_net_trick_ranked(int rider)
  * the event is over every rider is ranked (a Jam, or 3-6 riders without a format) or the 1v1 decided (Showoff). The
  * handler's own ranking (sortScores(2)) covers riders 0 and 1 only (O1's L1), and its celebration the better of the
  * two: the rider whose finish ended the event celebrates when it won. Round AF: first, an online Race's places
- * (PcRaceEventFinish: a rider who never crossed the finish line is placed after every rider who did).
+ * (PcRaceEventFinish: a rider who never crossed the finish line is placed after every rider who did). Round MR: a
+ * Marathon run's places (PcNetMarathonEventFinish: by time or points, not the peak's goal).
  * @param rider the rider index
  */
 extern "C" void PcHook_net_event_finish(int rider)
 {
     PcRaceEventFinish(rider);   // round AF (fork issue #25): a Race's riders who never crossed (pc/net/race.cpp)
+    PcNetMarathonEventFinish(rider);    // round MR (fork issue #24): a Marathon run's places (pc/net/marathon.cpp)
     cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
     cAI* ai = Ai();
-    if (!gm || !ai || gm->iCurrModeHandler != kRivalPointHandler || !sSim.on || !PcRaceActive() || rider < 0
-        || rider >= kSlots)
+    // (round MR: a Marathon points run's Jam or Showoff, cGMPointHandler, the same way)
+    const bool points = gm && (gm->iCurrModeHandler == kRivalPointHandler
+                               || (gm->iCurrModeHandler == kPointHandler && PcNetMarathonOn()));
+    if (!gm || !ai || !points || !sSim.on || !PcRaceActive() || rider < 0 || rider >= kSlots)
         return;
     if (Formatted()) {
         int points = (int)cGameModeMan::uiFinalScores[rider];

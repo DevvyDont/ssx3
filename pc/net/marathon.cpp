@@ -1,0 +1,509 @@
+// pc/net/marathon.cpp: the Marathon runs online (round MR, fork issue #24; docs/online/MODES_ONLINE.md section 18).
+// Host build only; a descriptor race on game path 0 with a peak event (6-11) at its peak's backcountry, off otherwise.
+//
+// SSX 3's peak runs are the career's time and points challenges down a whole peak (Peak 1: Happiness, HUB_A, Snow
+// Jam, HUB_B, BRA2's finish; All Peaks: the mountain from The Throne). The 2003 game runs them for one rider on the
+// career's world: each location the rider reaches is loaded and activated for it (cSectionMan::load / activate: a
+// SectionLoad state, a TrackStart, the AI restarted), and its path file replaces the one path system (gPaths) and
+// re-attaches the rider (cAI::swaploadInjectedPathFile). For 2-6 riders:
+//  - The world is Free Ride's (pc/net/freeride.cpp, round OF1-FR): every rider's locations resident, the section
+//    commits staged on the tick, the event triggers, missions, money and collectibles off. Its sections switch no game
+//    state, so the run is one event from the gate to the last finish.
+//  - The event: the descriptor's submit sets up the event's handler as the 2003 game's restart of a peak event does
+//    (cOVTemplateDialog: the next location, cGameModeMan::initGameMode), which the game's load expects for events 6-11.
+//  - Each rider's paths (hook marathon_paths in swaploadInjectedPathFile, ai_rider in cAI::update): a location's path
+//    file, as the game's rule accepts it (the hubs' race or points file for the challenges), becomes that location's
+//    own path system here instead of replacing gPaths; each rider is attached to the system of its current location
+//    once it is resident (cRider::initPath, as the game's swap does for its rider), and gPaths holds the rider's own
+//    system while it updates (the start location's, the game's own, between riders).
+//  - The finish (hook freeroam_finish): in a challenge the game counts a finish line by the run's one location (the
+//    last course of the peak's run: BRA2 is in its list); here by the location of the path file the rider rides.
+//  - The result (hook net_event_finish): the handler grades one rider against the peak's goal; here, once every rider
+//    is done, the riders are ranked: by time in a race (did-not-finish last: the handler's clock, the peak's easiest
+//    goal, is the cut-off), by points in a points run.
+// The riders' path attachments are simulation state (one page in the rollback set); the path systems are made at a
+// section commit's load, which no rollback crosses (freeride.cpp's fence), and are only read after.
+#include <stdio.h>
+#include <string.h>
+
+#define SKIP_ASM 1
+#define HOST 1
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#include "ai/ai.h"
+#include "ai/player.h"
+#include "ai/rider.h"
+#include "ai/ridermetrix.h"
+#include "be/beintnewrace.h"
+#include "main/game.h"
+#include "main/gamemode.h"
+#include "main/sectionman.h"
+#include "main/ssxapp.h"
+#include "path/pathsys.h"
+#include "replay/replay.h"
+#pragma clang diagnostic pop
+
+#include "../../host/plat/hostlog.h"
+#include "format.h"
+#include "freeride.h"
+#include "marathon.h"
+#include "pc_hook.h"
+#include "race.h"
+#include "rollback.h"
+
+extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
+extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);  // pc/net/netglue.cpp
+extern "C" int PcNetFreeRideRiderLocation(int rider, int next);        // pc/net/freeride.cpp
+extern "C" int cAI_isRaceFinished(void* ai);                           // ai/ai: every human has crossed
+extern int cGameModeMan_iRanking[];                                    // main/gamemode: each rider's place (0-based)
+extern int cGameModeMan_iCharRank[];                                   // main/gamemode: the rider at each place
+extern int cBENewRaceInterface_mNextLocation_mr __asm__("cBENewRaceInterface_mNextLocation");
+extern char gPaths[];
+void cMemMan_free(void* p);
+
+namespace {
+
+enum {
+    kRiders = 6,
+    kLocations = 22,            // eBELocationID 0 .. 21: the locations whose path files the game takes (lvl < 22)
+    kTimeHandler = 4,           // cGameModeMan_aHandler[4]: cGMTimeHandler (events 6-8)
+    kPointHandler = 7,          // cGameModeMan_aHandler[7]: cGMPointHandler (events 9-11)
+};
+
+/** The simulation state: one page in the rollback set. */
+struct Sim {
+    int on;                     // the run's first rider update has adopted the start location's path system
+    int attached[kRiders];      // the location whose path system each rider rides (-1: the game's own, gPaths)
+    int switches;               // re-attachments so far (the log)
+    char pad[4096 - 4 - kRiders * 4 - 4];
+} __attribute__((aligned(4096)));
+Sim sSim;
+typedef char SimIsOnePage[sizeof(Sim) == 4096 ? 1 : -1];
+
+/** The loaded run and this machine's view (outside the rollback set). */
+struct Cfg {
+    int on;                     // the loaded descriptor is a Marathon run
+    int event;                  // 6-11
+    int location;               // 14-16: the run's start (its peak's backcountry)
+    int humans;
+    int reattaching;            // 1 while PcNetMarathonRider re-attaches a rider (freeroam_spawn leaves it alone)
+    int bots;                   // SSX3_MARATHON_BOTS
+    int lastLogged[kRiders];    // the last attachment logged per rider (a re-simulated tick logs nothing)
+};
+Cfg sCfg;
+
+/**
+ * The path systems by location: made from each location's path file as it arrives (a section commit's load, or the
+ * start location's own load, adopted from gPaths), kept for the whole run and only read after (no rollback crosses
+ * the commit that made one). The start location's is the game's own (gPaths' data: the game's unload frees it).
+ */
+cPathSys sSets[kLocations];
+int sHave[kLocations];          // 1: sSets[i] holds location i's path file
+int sGamePaths = -1;            // the location whose system is the game's own (gPaths' data at the run's start)
+
+cPathSys* Paths()
+{
+    return (cPathSys*)(void*)gPaths;
+}
+
+/** The peak a run's event belongs to: 0-2, or -1. */
+int PeakOf(int event)
+{
+    return event >= kGAMEEVENT_TIME_PEAK1 && event <= kGAMEEVENT_TIME_PEAK3 ? event - kGAMEEVENT_TIME_PEAK1
+           : event >= kGAMEEVENT_POINTS_PEAK1 && event <= kGAMEEVENT_POINTS_PEAK3 ? event - kGAMEEVENT_POINTS_PEAK1
+           : -1;
+}
+
+bool Points()
+{
+    return sCfg.event >= kGAMEEVENT_POINTS_PEAK1;
+}
+
+bool Quiet()
+{
+    return PcRollbackResimulating() != 0;
+}
+
+/** The handler of the loaded run, when it is the game's current one. */
+bool HandlerOn()
+{
+    const cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+    return gm && (gm->iCurrModeHandler == kTimeHandler || gm->iCurrModeHandler == kPointHandler);
+}
+
+/** gPaths := location @p loc's path system (the game's own when -1 or not held). */
+void Install(int loc)
+{
+    if (loc >= 0 && loc < kLocations && sHave[loc])
+        *Paths() = sSets[loc];
+    else if (sGamePaths >= 0)
+        *Paths() = sSets[sGamePaths];
+}
+
+/** The run's first rider update: the start location's path system, the game's own, adopted; every rider on it. */
+void SetUp()
+{
+    if (sSim.on)
+        return;
+    memset(&sSim, 0, sizeof sSim);
+    sSim.on = 1;
+    if (sGamePaths < 0 && Paths()->m_bIsFileLoaded) {
+        sGamePaths = sCfg.location;
+        sSets[sGamePaths] = *Paths();
+        sHave[sGamePaths] = 1;
+    }
+    for (int r = 0; r < kRiders; r++) {
+        sSim.attached[r] = sGamePaths;
+        sCfg.lastLogged[r] = sGamePaths;
+    }
+    if (!Quiet())
+        HostLog("marathon", "the run's paths: location %d's (the game's own: %d AI paths, %d track paths)",
+                sGamePaths, Paths()->NumAIPaths, Paths()->NumTrackPaths);
+}
+
+/**
+ * The location rider @p r should ride the paths of: the one it approaches (the world scripts' Section Load, per rider
+ * in Free Ride's world) once that location's path system is here, as the game swaps a location's file in when the
+ * location's load brings it (before the rider enters); else its current one (Section Activate); else the one it has.
+ */
+int Want(int r)
+{
+    const int next = PcNetFreeRideRiderLocation(r, 1);
+    if (next >= 0 && next < kLocations && sHave[next])
+        return next;
+    const int cur = PcNetFreeRideRiderLocation(r, 0);
+    if (cur >= 0 && cur < kLocations && sHave[cur])
+        return cur;
+    return sSim.attached[r];
+}
+
+/** True while a replay plays (cReplay::State 1-9, 13, 14: the results' background replay re-simulates from frames). */
+bool Replaying()
+{
+    const int st = SSXApp && SSXApp->Game && SSXApp->Game->Replay ? SSXApp->Game->Replay->State : kGameRecording;
+    return (st > kGameRecording && st < kPreRace) || st == kReplayEnd || st == kReplayPaused;
+}
+
+/** A replay frame's path id: the location (bits 16-23, + 1) and the index in its path system (0xFFFF: none). */
+int Encode(int loc, int index)
+{
+    return (loc + 1) << 16 | (index >= 0 ? index : 0xFFFF);
+}
+
+} // namespace
+
+extern "C" int PcNetMarathonKind(const PcRaceDesc* d)
+{
+    if (!d || d->gamePath != kGAMEPATH_WORLDCIRCUIT || PeakOf(d->gameEvent) < 0)
+        return 0;
+    return d->gameEvent >= kGAMEEVENT_POINTS_PEAK1 ? 2 : 1;
+}
+
+extern "C" void PcNetMarathonLoad(const PcRaceDesc* d)
+{
+    memset(&sSim, 0, sizeof sSim);
+    const int on = PcNetMarathonKind(d) != 0;
+    memset(sHave, 0, sizeof sHave);         // (the last run's systems: freed at its game's unload)
+    sGamePaths = -1;
+    memset(&sCfg, 0, sizeof sCfg);
+    if (!on)
+        return;
+    sCfg.on = 1;
+    sCfg.event = d->gameEvent;
+    sCfg.location = d->location;
+    sCfg.humans = d->humans;
+    const char* b = getenv("SSX3_MARATHON_BOTS");
+    sCfg.bots = b && *b == '1';
+    HostLog("marathon", "a Marathon run: event %d (%s, Peak %d's), location %d, %d humans%s", d->gameEvent,
+            Points() ? "points" : "time", PeakOf(d->gameEvent) + 1, d->location, d->humans,
+            sCfg.bots ? "; test: the other slots ride the input bot (SSX3_MARATHON_BOTS)" : "");
+}
+
+extern "C" int PcNetMarathonOn(void)
+{
+    return sCfg.on && PcRaceActive();
+}
+
+extern "C" int PcNetMarathonLoaded(void)
+{
+    return sCfg.on;
+}
+
+extern "C" int PcNetMarathonCheck(const PcRaceDesc* d, char* err, int errSize)
+{
+    const int peak = PeakOf(d->gameEvent);
+    if (d->gamePath != kGAMEPATH_WORLDCIRCUIT || peak < 0)
+        return 1;
+    const int mode = d->gameEvent >= kGAMEEVENT_POINTS_PEAK1 ? kGAMEMODE_PNTSCHALLENGE : kGAMEMODE_TIMECHALLENGE;
+    if (d->gameMode != mode || d->location != kLOCATION_ABC1 + peak || d->ai || d->mission || d->fr.on
+        || d->match.heats > 1) {
+        snprintf(err, (size_t)errSize, "a Marathon run (event %d) is mode %d at location %d, humans only, one heat "
+                 "(mode %d, location %d, ai %d, mission %d, freeride %d, heats %d)", d->gameEvent, mode,
+                 kLOCATION_ABC1 + peak, d->gameMode, d->location, d->ai, d->mission, d->fr.on, d->match.heats);
+        return 0;
+    }
+    return 1;
+}
+
+extern "C" void PcNetMarathonSubmit(const PcRaceDesc* d)
+{
+    if (!sCfg.on || !d || !SSXApp || !SSXApp->GameModeMan)
+        return;
+    cBENewRaceInterface_mNextLocation_mr = d->location;     // (cOVTemplateDialog's restart of a peak event)
+    SSXApp->GameModeMan->initGameMode((unsigned int)d->gameEvent);
+    HostLog("marathon", "the event's handler %d set up (cGameModeMan::initGameMode(%d), as the game's restart of a "
+            "peak event)", SSXApp->GameModeMan->iCurrModeHandler, d->gameEvent);
+}
+
+/**
+ * Hook marathon_paths (cAI::swaploadInjectedPathFile, a location's path file the game's rule accepted, before it would
+ * replace gPaths): in a running Marathon run the file becomes its location's own path system (a second copy of one,
+ * as when a location is loaded again, is freed); the riders are re-attached as they reach it (PcNetMarathonRider).
+ * Before the run's first update (the start location's load) the game swaps it in as always.
+ * @param section  the file's back-end section (its location: 0-21)
+ * @param data     the path file (the stream's block; the hook's when handled)
+ * @return 1 when handled (the file kept or freed here), 0 for the game's own swap
+ */
+extern "C" int PcHook_marathon_paths(int section, char* data)
+{
+    if (!PcNetMarathonOn() || !sSim.on || section < 0 || section >= kLocations || !data)
+        return 0;
+    if (sHave[section]) {
+        cMemMan_free(data);
+        if (!Quiet())
+            HostLog("marathon", "location %d's path file again: its system is kept (the copy freed)", section);
+        return 1;
+    }
+    cPathSys& ps = sSets[section];
+    memset(&ps, 0, sizeof ps);
+    ps.loadInjectedPaths(data);
+    sHave[section] = 1;
+    if (!Quiet())
+        HostLog("marathon", "location %d's path system: %d AI paths, %d track paths, %d start points", section,
+                ps.NumAIPaths, ps.NumTrackPaths, ps.NumStartpoints);
+    return 1;
+}
+
+extern "C" void PcNetMarathonRider(struct cRider* rider)
+{
+    if (!PcNetMarathonOn())
+        return;
+    if (!sSim.on) {
+        if (!rider || !Paths()->m_bIsFileLoaded)
+            return;
+        SetUp();
+    }
+    cRider* const rd = rider;
+    const int r = rd ? rd->mAIIndex : -1;
+    if (r < 0 || r >= kRiders || !rd->isHuman()) {
+        Install(sGamePaths);                // between riders (and the run's other riders): the game's own
+        return;
+    }
+    const int want = Replaying() ? sSim.attached[r] : Want(r);   // (a replay: the frames' attachments)
+    if (want == sSim.attached[r]) {
+        Install(want);
+        return;
+    }
+    const int was = sSim.attached[r];
+    Install(want);
+    sCfg.reattaching = 1;
+    rd->initPath(0);                        // as the game's swap re-attaches its rider (initPath(false))
+    sCfg.reattaching = 0;
+    sSim.attached[r] = want;
+    sSim.switches++;
+    if (!Quiet() && sCfg.lastLogged[r] != want) {
+        sCfg.lastLogged[r] = want;
+        HostLog("marathon", "AI tick %d: rider %d rides location %d's paths (was %d): distance left %.0f",
+                SSXApp->Game->AI->AITick, r, want, was, rd->MinDistanceLeft);
+    }
+}
+
+/**
+ * Hook marathon_replay_paths (cRiderHandler::writeToReplayFrame / readFromReplayFrame): the game keeps a rider's track
+ * and AI path in a replay frame by their index in gPaths, which outside the rider's update is the start location's
+ * system; a Marathon rider's are kept by its own location's (Encode) and put back from it, with the rider's
+ * attachment (a replay's ticks then ride that system: PcNetMarathonRider re-attaches no one while a replay plays).
+ */
+extern "C" void PcHook_marathon_replay_paths(struct cRider* rider, int* ids, int write)
+{
+    if (!PcNetMarathonOn() || !sSim.on || !rider || !ids)
+        return;
+    cRider* const rd = rider;
+    const int r = rd->mAIIndex;
+    if (r < 0 || r >= kRiders || !rd->isHuman())
+        return;
+    if (write) {
+        const int loc = sSim.attached[r];
+        if (loc < 0 || loc >= kLocations || !sHave[loc])
+            return;
+        ids[0] = Encode(loc, sSets[loc].getTrackPathIndex(rd->TrackPath));
+        ids[1] = Encode(loc, sSets[loc].getAIPathIndex(rd->AIPath));
+        return;
+    }
+    const int loc = (ids[0] >> 16) - 1, track = ids[0] & 0xFFFF, aiPath = ids[1] & 0xFFFF;
+    if (ids[0] < 0 || loc < 0 || loc >= kLocations || !sHave[loc] || (ids[1] >> 16) - 1 != loc)
+        return;                             // (a frame of the game's own: gPaths' indices, as read)
+    cPathSys& ps = sSets[loc];
+    rd->TrackPath = track < ps.NumTrackPaths ? ps.getTrackPath(track) : 0;
+    rd->AIPath = aiPath < ps.NumAIPaths ? ps.getAIPath(aiPath) : 0;
+    sSim.attached[r] = loc;
+}
+
+extern "C" int PcNetMarathonReattaching(void)
+{
+    return sCfg.reattaching;
+}
+
+extern "C" void PcNetMarathonFinish(struct cRider* rider, int type, int* finish)
+{
+    if (!PcNetMarathonOn() || !rider || !finish || type != PE_FinishLine || !HandlerOn())
+        return;
+    const cRider* const rd = rider;
+    const int r = rd->mAIIndex;
+    const int loc = r >= 0 && r < kRiders ? sSim.attached[r] : -1;
+    // cRider::flagEventPathEvent's rule for the challenges (bIsLastHeat stays 0 in them), the location the rider's own
+    switch (loc) {
+    case kLOCATION_ASS1: case kLOCATION_DSS2: case kLOCATION_ESS3:
+    case kLOCATION_ABA1: case kLOCATION_CBA2: case kLOCATION_EBA3:
+    case kLOCATION_BHP1: case kLOCATION_CHP2: case kLOCATION_EHP3:
+    case kLOCATION_BRA2:
+        *finish = 1;
+        break;
+    default:
+        *finish = 0;
+        break;
+    }
+    if (!Quiet() && rd->mFinishTime < 0.0f)
+        HostLog("marathon", "AI tick %d: rider %d at a finish line on location %d's paths: %s",
+                SSXApp->Game->AI->AITick, r, loc, *finish ? "the run's finish" : "not the run's (the game's rule)");
+}
+
+namespace {
+
+/** Rider @p r's result: its time (ticks) or points; @p dnf its did-not-finish. */
+unsigned int ResultOf(int r, int* dnf)
+{
+    *dnf = cGameModeMan::bDidNotFinish[r] != 0;
+    return cGameModeMan::uiFinalScores[r];
+}
+
+/** Every rider ranked: a finisher before a did-not-finish, then by time (less first) or points (more first), slot. */
+void RankAll(const cAI* ai)
+{
+    const int n = ai->NumberOfRidersAllocated < kRiders ? ai->NumberOfRidersAllocated : kRiders;
+    int order[kRiders];
+    for (int i = 0; i < n; i++)
+        order[i] = i;
+    for (int i = 1; i < n; i++)             // insertion sort: stable, the same everywhere
+        for (int j = i; j > 0; j--) {
+            int da, db;
+            const unsigned int a = ResultOf(order[j - 1], &da), b = ResultOf(order[j], &db);
+            const bool after = da != db ? da > db : Points() ? b > a : b < a;
+            if (!after)
+                break;
+            const int t = order[j - 1];
+            order[j - 1] = order[j];
+            order[j] = t;
+        }
+    for (int p = 0; p < n; p++) {
+        cGameModeMan_iRanking[order[p]] = p;
+        cGameModeMan_iCharRank[p] = order[p];
+    }
+}
+
+} // namespace
+
+extern "C" void PcNetMarathonEventFinish(int rider)
+{
+    cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (!PcNetMarathonOn() || !HandlerOn() || !ai || rider < 0 || rider >= kRiders)
+        return;
+    int dnf;
+    const unsigned int v = ResultOf(rider, &dnf);
+    if (!Quiet())
+        HostLog("marathon", "race tick %d: rider %d %s: %s %u", PcRaceTick(), rider,
+                dnf ? "did not finish (the clock)" : "finished", Points() ? "points" : "ticks", dnf ? 0u : v);
+    if (!cAI_isRaceFinished(ai) || PcNetFormatAutoMatters())
+        return;                             // (a points run's Jam or Showoff: the format's places, pc/net/format.cpp)
+    RankAll(ai);
+    if (ai->Riders[rider])
+        ai->Riders[rider]->ShouldCelebrateAtFinish = cGameModeMan_iRanking[rider] == 0 && !dnf;
+    if (!Quiet()) {
+        char line[200];
+        int n = 0;
+        for (int p = 0; p < ai->NumberOfRidersAllocated && p < kRiders && n < (int)sizeof line - 32; p++) {
+            const int r = cGameModeMan_iCharRank[p];
+            int d;
+            const unsigned int x = ResultOf(r, &d);
+            n += snprintf(line + n, sizeof line - (size_t)n, "%s%d. rider %d %u%s", p ? ", " : "", p + 1, r, d ? 0u : x,
+                          d ? " DNF" : "");
+        }
+        HostLog("marathon", "race tick %d: the run is over; the places (by %s): %s", PcRaceTick(),
+                Points() ? "points" : "time", line);
+    }
+}
+
+extern "C" void PcNetMarathonRollRange(unsigned int* lo, unsigned int* hi)
+{
+    *lo = (unsigned int)(size_t)&sSim;
+    *hi = *lo + sizeof sSim;
+}
+
+extern "C" void PcNetMarathonTestBots(struct cGame* game, int tick)
+{
+    if (!PcNetMarathonOn() || !sCfg.bots || !game || !game->AI || PcRollbackResimulating() || tick < 0)
+        return;
+    const int local = PcRaceLocalSlot();
+    for (int k = 0; k < sCfg.humans && k < kRiders && k < game->AI->NumberOfPlayersAllocated; k++) {
+        if (k == local || PcRaceGetInput(k, tick, 0))
+            continue;                                   // its own pad, or the tick's sample is already kept
+        PcPadSample smp;
+        memset(&smp, 0, sizeof smp);
+        const cRider* rd = game->AI->Players[k];       // (the slot's player: a cRider)
+        PcNetGlueBot(game, rd->mAIIndex, smp.v);
+        PcRaceSetInput(k, tick, &smp);
+    }
+}
+
+/**
+ * Hook marathon_paths_end (cGame::purge, the game's unload, before it purges gPaths): gPaths back to the game's own
+ * system (the start location's: the purge frees it), every other location's freed (the data the game's heap gave its
+ * file).
+ */
+extern "C" void PcHook_marathon_paths_end(char* paths)
+{
+    (void)paths;
+    int any = 0;
+    for (int i = 0; i < kLocations; i++)
+        any |= sHave[i];
+    if (!any)
+        return;
+    if (sGamePaths >= 0)
+        Install(sGamePaths);
+    int n = 0;
+    for (int i = 0; i < kLocations; i++)
+        if (sHave[i] && i != sGamePaths) {
+            sSets[i].purgePaths();
+            n++;
+        }
+    memset(sHave, 0, sizeof sHave);
+    sGamePaths = -1;
+    HostLog("marathon", "the run's path systems freed: %d besides the game's own", n);
+}
+
+extern "C" void PcNetMarathonLogResults(const struct cGame* game, int race)
+{
+    if (!sCfg.on || !game || !game->AI)
+        return;
+    const cAI* ai = game->AI;
+    char line[600];
+    int n = 0;
+    for (int r = 0; r < ai->NumberOfRidersAllocated && r < kRiders && n < (int)sizeof line - 80; r++) {
+        int d;
+        const unsigned int v = ResultOf(r, &d);
+        n += snprintf(line + n, sizeof line - (size_t)n, "; %d: %s %u, dnf %d, place %d, location %d", r,
+                      Points() ? "points" : "ticks", d ? 0u : v, d, cGameModeMan_iRanking[r] + 1, sSim.attached[r]);
+    }
+    HostLog("race", "race %d marathon: event %d, location %d, %d path switches%s", race, sCfg.event, sCfg.location,
+            sSim.switches, line);
+}

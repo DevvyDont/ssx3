@@ -65,6 +65,7 @@
 #include "../../host/plat/hostlog.h"
 #include "format.h"
 #include "freeride.h"
+#include "marathon.h"
 #include "pc_hook.h"
 #include "race.h"
 #include "rollback.h"
@@ -85,6 +86,16 @@ extern char gPaths[];
 extern cWScriptMan* sFrWScriptMan __asm__("cWScriptMan_TheWScriptMan");
 
 namespace {
+
+/**
+ * Round MR: the multi-rider world (the union of the riders' locations, the staged commits, the event triggers,
+ * missions, money and collectibles off) runs in a free ride and in a Marathon run (pc/net/marathon.cpp); Free Ride's
+ * own session (its start row's rules, timer, finish zones, host's end, HUD) in a free ride only.
+ */
+bool WorldOn()
+{
+    return PcNetFreeRideOn() || PcNetMarathonOn();
+}
 
 enum {
     kRiders = 6,
@@ -704,7 +715,7 @@ extern "C" void PcNetFreeRideLoad(const PcFreeRideDesc* fr, int location, int hu
         sp += *sp == ',';
     }
     FrBlockMemType& pool = cWorldMemoryMan_m_BlockMemType_fr[2];
-    if (!fr->on) {                      // a race: the pool as it was (untouched unless a free ride raised it)
+    if (!fr->on && !PcNetMarathonLoaded()) {   // a race: the pool as it was (untouched unless a free ride raised it)
         if (sSavedBlocks >= 0)
             pool.count = sSavedBlocks;
         sSavedBlocks = -1;
@@ -714,13 +725,21 @@ extern "C" void PcNetFreeRideLoad(const PcFreeRideDesc* fr, int location, int hu
         sSavedBlocks = pool.count;
     const char* e = getenv("SSX3_FREEROAM_BLOCKS");
     pool.count = e && *e ? atoi(e) : kPoolBlocks;
-    HostLog("freeroam", "free ride for %d riders at location %d, start point %d: the section pool %d x %d KB",
-                humans, location, fr->start, pool.count, pool.blockSize / 1024);
+    HostLog("freeroam", "%s for %d riders at location %d, start point %d: the section pool %d x %d KB",
+            fr->on ? "free ride" : "a Marathon run's world", humans, location, fr->start, pool.count,
+            pool.blockSize / 1024);
 }
 
 extern "C" int PcNetFreeRideOn(void)
 {
     return sCfg.fr.on && PcRaceActive();
+}
+
+extern "C" int PcNetFreeRideRiderLocation(int rider, int next)
+{
+    if (!WorldOn() || !sSim.on || rider < 0 || rider >= kRiders)
+        return -1;
+    return next ? sSim.next[rider] : sSim.cur[rider];
 }
 
 extern "C" void PcNetFreeRideRollRange(unsigned int* lo, unsigned int* hi)
@@ -731,7 +750,7 @@ extern "C" void PcNetFreeRideRollRange(unsigned int* lo, unsigned int* hi)
 
 extern "C" int PcNetFreeRideSettling(void)
 {
-    if (!PcNetFreeRideOn() || !sSim.on)
+    if (!WorldOn() || !sSim.on)
         return 0;
     for (int i = 0; i < kSections; i++) {
         const int st = cSectionMan_mSectionMap_fr[i].State;
@@ -764,7 +783,7 @@ extern "C" int PcNetFreeRideSettling(void)
 
 extern "C" int PcNetFreeRideHold(struct cGame* game)
 {
-    if (!PcNetFreeRideOn() || !game || !game->AI || !sSim.on || sSim.ended || sSim.pendingTick < 0)
+    if (!WorldOn() || !game || !game->AI || !sSim.on || sSim.ended || sSim.pendingTick < 0)
         return 0;
     const int next = game->AI->AITick + 1;          // the tick this frame would simulate
     const int last = next - 1;                      // the commit goes between ticks D + kCommitDelay and the next
@@ -779,7 +798,7 @@ extern "C" int PcNetFreeRideHold(struct cGame* game)
 
 extern "C" int PcNetFreeRideLockFrom(void)
 {
-    if (!PcNetFreeRideOn() || !sSim.on || sSim.ended || !SSXApp || !SSXApp->Game || !SSXApp->Game->AI)
+    if (!WorldOn() || !sSim.on || sSim.ended || !SSXApp || !SSXApp->Game || !SSXApp->Game->AI)
         return -1;
     const int now = PcRaceTick();                   // the race tick of the AI tick just run
     const int ai = SSXApp->Game->AI->AITick;
@@ -803,7 +822,7 @@ extern "C" int PcNetFreeRideLockFrom(void)
 
 extern "C" void PcNetFreeRideFrame(struct cGame* game)
 {
-    if (!PcNetFreeRideOn() || !game || !game->AI || !game->SectionMan || !sSim.on || sSim.ended)
+    if (!WorldOn() || !game || !game->AI || !game->SectionMan || !sSim.on || sSim.ended)
         return;
     if (sSim.scripts && !PcNetFreeRideSettling())   // round FS1: a commit's sections loaded: their global scripts
         RunSectionScripts(game);
@@ -837,7 +856,7 @@ extern "C" void PcNetFreeRideFrame(struct cGame* game)
 
 extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
 {
-    if (!PcNetFreeRideOn() || !game || !game->AI || !game->SectionMan || sSim.ended)
+    if (!WorldOn() || !game || !game->AI || !game->SectionMan || sSim.ended)
         return;
     SetUp(game);
     MeasureSettled(game);
@@ -890,7 +909,7 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
  */
 extern "C" int PcHook_freeroam_section(int being, int cmd, int location)
 {
-    if (!PcNetFreeRideOn() || being < 0 || being >= kRiders)
+    if (!WorldOn() || being < 0 || being >= kRiders)
         return 0;
     if (cmd == kCmdLoad || cmd == kCmdActivate) {
         if (SSXApp && SSXApp->Game && SSXApp->Game->AI && SSXApp->Game->SectionMan)
@@ -922,7 +941,7 @@ extern "C" int PcHook_freeroam_section(int being, int cmd, int location)
  */
 extern "C" int PcHook_freeroam_game_mode(int mode)
 {
-    if (!PcNetFreeRideOn())
+    if (!WorldOn())
         return 0;
     if (!Quiet())
         HostLog("freeroam", "an event gate (mode %d) ignored", mode);
@@ -937,7 +956,7 @@ extern "C" int PcHook_freeroam_cash(int kind, int amount)
 {
     (void)kind;
     (void)amount;
-    return PcNetFreeRideOn();
+    return WorldOn();
 }
 
 /**
@@ -947,7 +966,7 @@ extern "C" int PcHook_freeroam_cash(int kind, int amount)
 extern "C" int PcHook_freeroam_collectible(struct cRider* rider)
 {
     (void)rider;
-    return PcNetFreeRideOn();
+    return WorldOn();
 }
 
 /**
@@ -960,6 +979,8 @@ extern "C" int PcHook_freeroam_collectible(struct cRider* rider)
  */
 extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoint** start)
 {
+    if (PcNetMarathonReattaching())                // round MR: a Marathon rider re-attached to its location's paths:
+        return;                                    // its system's own start point (the game's swap), no row
     if (PcNetFormatJamSpawn(rider, start))         // round OM1b: a Jam's riders across the gate's two spots
         return;
     if (PcNetGateSpawn(rider, start))              // round EV: the backcountry's gate for 3-6 riders with contact
@@ -1014,6 +1035,7 @@ extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoi
  */
 extern "C" void PcHook_freeroam_finish(struct cRider* rider, int type, int* finish)
 {
+    PcNetMarathonFinish(rider, type, finish);   // round MR: a Marathon rider's finish line by its own location
     if (finish && type == PE_FinishLine && rider && PcRaceMissTest(((const cRider*)rider)->mAIIndex))
         *finish = 0;                    // round AF: a test fault, the rider misses the line (pc/net/race.cpp)
     if (!PcNetFreeRideOn() || !finish)
@@ -1038,7 +1060,7 @@ extern "C" void PcHook_freeroam_finish(struct cRider* rider, int type, int* fini
 extern "C" int PcHook_freeroam_mission(int cmd)
 {
     (void)cmd;
-    return PcNetFreeRideOn();
+    return WorldOn();
 }
 
 /**
@@ -1090,7 +1112,7 @@ extern "C" void PcHook_freeroam_track_start(int* next, int* startup)
 extern "C" int PcHook_freeroam_collect_inst(unsigned int inst)
 {
     (void)inst;
-    if (!PcNetFreeRideOn())
+    if (!WorldOn())
         return 0;
     sCollectOut++;
     return 1;

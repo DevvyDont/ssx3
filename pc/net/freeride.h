@@ -64,6 +64,12 @@ int PcNetFreeRideLockFrom(void);
 /** update_begin (pc/net/rollback.cpp, each frame's entry): a watchdog that logs why no tick ran for 600 frames. */
 void PcNetFreeRideFrame(struct cGame* game);
 
+/**
+ * Round MR (pc/net/marathon.cpp): rider @p rider's current location (@p next 0: the world scripts' Section Activate)
+ * or next one (@p next 1: Load), as the multi-rider world keeps them; -1 none, or outside a free ride or Marathon run.
+ */
+int PcNetFreeRideRiderLocation(int rider, int next);
+
 /** The simulation state the rollback keeps (pc/net/rollback.cpp's set): one page. */
 void PcNetFreeRideRollRange(unsigned int* lo, unsigned int* hi);
 
