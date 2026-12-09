@@ -819,14 +819,23 @@ void PutSet(const char* src)
     }
 }
 
-/** A word hash of the arena page @p p (the static part's check). */
+/**
+ * A word hash of the arena page @p p (the static part's check). Round SP (fork issue #30): four FNV-1a lanes over
+ * the page's words in turn, combined at the end: one lane's multiply chain made the hash of the whole arena at each
+ * ring start (a free ride's section commits: every machine at once) 10-19 ms on the user's PCs; the lanes run side by
+ * side. The values are only ever compared with this function's own.
+ */
 unsigned int PageHash(unsigned int p)
 {
     const unsigned int* w = (const unsigned int*)(unsigned long)(s.set[0].lo + p * kPage);
-    unsigned int h = 2166136261u;
-    for (int i = 0; i < kPage / 4; i++)
-        h = (h ^ w[i]) * 16777619u;
-    return h;
+    unsigned int a = 2166136261u, b = a ^ 1u, c = a ^ 2u, d = a ^ 3u;
+    for (int i = 0; i < kPage / 4; i += 4) {
+        a = (a ^ w[i]) * 16777619u;
+        b = (b ^ w[i + 1]) * 16777619u;
+        c = (c ^ w[i + 2]) * 16777619u;
+        d = (d ^ w[i + 3]) * 16777619u;
+    }
+    return ((a * 16777619u ^ b) * 16777619u ^ c) * 16777619u ^ d;
 }
 
 /**
@@ -1326,6 +1335,7 @@ void Deactivate()
 /** Starts the ring at point @p f of the race @p game runs: the set, the shadow (or the first copy). */
 void Activate(cGame* game, unsigned int f)
 {
+    const unsigned long long ta = Now();    // round SP: the ring's start, timed (a section commit's frame)
     s.request = -1;                         // round HD: a new ring starts with no rollback asked for
     SnapDrop(0, "a new ring: lean points of another split");    // round N4
     // round FR: a free ride's ring restarted after a section commit keeps its first point as a snapshot (FenceSnap)
@@ -1472,8 +1482,8 @@ void Activate(cGame* game, unsigned int f)
         const cPS2ExecutionMan* em = static_cast<const cPS2ExecutionMan*>(cAppMan_TheAppMan->ExecutionMan);
         HostSetMainWaitHook(MainWaits, em ? em->mSyncSema : 0);
     }
-    HostLog("rollback", "race frames from frame %u (AI tick %d, state %d)", f, game->AI->AITick,
-            game->AI->CurrentAIState);
+    HostLog("rollback", "race frames from frame %u (AI tick %d, state %d); the ring's start took %.2f ms", f,
+            game->AI->AITick, game->AI->CurrentAIState, (Now() - ta) / 1e6);
     if (s.onlineDepth)                      // round N0A4: what a correction can reach (PcRollbackRingTicks)
         HostLog("rollback", "online: the ring holds %u points: rollbacks reach %u frames back (the session's depth "
                 "%d)", s.ring, s.ring - 2, s.onlineDepth);
@@ -2101,7 +2111,9 @@ extern "C" void PcHook_update_begin(struct cGame* game)
         if (!Eligible(game))
             return;
     }
-    if (s.active && PlatArenaHighWater() > s.set[0].hi) {   // the heap grew past the set: a new ring, a wider set
+    // the heap grew past the set: a new ring, a wider set. Round SP: not at a fence, which ends the ring itself (a
+    // section commit's sections now load within its frame, before this check: its fence keeps the new ring's snapshot)
+    if (s.active && !s.fence && PlatArenaHighWater() > s.set[0].hi) {
         HostLog("rollback", "the arena's high-water mark %#x passed the set's end %#x: the ring restarts",
                 PlatArenaHighWater(), s.set[0].hi);
         LoseRequest("the ring restarts (a wider set)");

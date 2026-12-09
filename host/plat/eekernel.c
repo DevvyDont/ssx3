@@ -1417,6 +1417,25 @@ int iReferThreadStatus(int id, ThreadParam* info)
     return r;
 }
 
+/**
+ * Round SP (fork issue #30): the caller, the baton's holder, lets every other ready EE thread run, whatever its
+ * priority, until each waits; then it runs on. Pending device completions are delivered first, so a chain of disc
+ * reads (the CD reader thread at priority 12 under main's 1, the stream's refills) goes on to its end. No time passes
+ * for the kernel: no vblank or alarm is waited for, and with no other thread ready it returns at once. A section
+ * commit streams its sections in within one frame with it (pc/net/freeride.cpp), where main's wait for the next
+ * vblank let the reader refill one stream buffer a frame.
+ */
+void HostYieldEeThreads(void)
+{
+    EeThread* self = KEnter();
+    const int priority = self->priority;
+    self->priority = 0x7FFFFFFF;            // under every other: each ready thread runs first
+    self->state = THS_READY;
+    Reschedule(self);                       // back once no other thread is ready (Pick finds the caller)
+    self->priority = priority;
+    KLeave(self);
+}
+
 int SleepThread(void)
 {
     EeThread* self = KEnter();

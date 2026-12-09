@@ -43,6 +43,12 @@ unsigned int HostClockSpeed(void);
 unsigned long long HostMonotonicNs(void);
 
 /**
+ * Round SP: the calling EE thread lets every other ready EE thread run until each waits, then runs on; no time passes
+ * for the kernel (eekernel.c).
+ */
+void HostYieldEeThreads(void);
+
+/**
  * Round R2 (plat/hostsleep.c): sleeps @p ns of host time, precisely: on Windows a high-resolution waitable timer and
  * a spin of at most 0.3 ms at the end (Windows' own timed waits end up to a millisecond late); elsewhere nanosleep.
  */

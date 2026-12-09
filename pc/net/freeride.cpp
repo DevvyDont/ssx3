@@ -18,7 +18,9 @@
 //    (MODES_ONLINE.md 8.2: an unload queued with a load never settled); sections no rider needs stay until the pool
 //    needs their room. Section data streams in outside the simulation, so no rollback may cross a commit: the
 //    rollback ends its ring at the commit and takes no point until the sections have settled (PcNetFreeRideSettling;
-//    an online client runs only confirmed ticks meanwhile).
+//    an online client runs only confirmed ticks meanwhile). Round SP (fork issue #30): the commit streams its
+//    sections in within its own frame (Pump: the stream pause's frame work in rounds, the reader threads let run
+//    between them), not one stream buffer a frame over 2-13 frames.
 //  - The sections a commit loaded get their global world scripts once settled (round FS1: the game runs them only at a
 //    location's start; they make the sections' multi-particle systems and avalanches), before the frame's rollback
 //    point; then their missions' world-update scripts (round MW: the game runs them at every location's start, from
@@ -95,6 +97,10 @@ extern "C" int cPauseState_StackIdx;
 extern "C" int cPauseState_FlagsTable[];
 extern "C" int cOVStateManager_mStatus;
 extern "C" int cReplay_isPauseAI(void* replay);
+extern "C" void cGameViewMan_updateAll(void* viewMan);
+extern "C" void cSectionMan_update(void* sectionMan);
+extern "C" int cGameViewMan_isStreamReady(void* viewMan);
+extern "C" void HostYieldEeThreads(void);       // host/plat/eekernel.c (round SP)
 extern "C" int cPlaybackMan_isPauseAI(void* playback);
 extern char gPaths[];
 extern cWScriptMan* sFrWScriptMan __asm__("cWScriptMan_TheWScriptMan");
@@ -120,6 +126,8 @@ enum {
     kNoSection = 49,            // a location's "no sky" (0x31)
     kCommitDelay = 32,          // ticks from a decision to its commit (the results gate's delay: past the prediction
                                 // cap)
+    kPumpRounds = 4000,         // round SP: a commit's stream-in in its own frame: at most this many rounds
+    kPumpMs = 100,              // and this long (then the next frames, held, pump on)
     kTicksPerSecond = 60,       // cAI ticks
     kPoolBlocks = 384,          // 128 KB blocks while a free ride is loaded (48 MB; the PS2's 53, the host's 96 in a
                                 // race): the largest six-location union (287 estimated, 271 used) and room to keep
@@ -195,7 +203,10 @@ struct Config {
     tPathStartpoint spawn[kRiders];
     int settling;               // a commit's sections are on their way (its measure follows once they settle)
     unsigned long long settleNs;    // when that commit was made (wall clock)
-    unsigned int settleFrames;      // frames since
+    unsigned int settleFrames;      // ticks since
+    unsigned int pumpRounds;        // round SP: the commit's pump (Pump): its rounds, frames and time
+    unsigned int pumpFrames;
+    unsigned long long pumpNs;
     int place[kPlaceMax][3];    // SSX3_FREEROAM_PLACE: race tick, rider, location (a test: the location set, not
     int places;                 // the rider moved)
     int lastTick;               // the watchdog: the last AI tick seen at a frame, and frames since it changed
@@ -365,6 +376,13 @@ enum { kSettleLock = 8 };   ///< confirmed-only ticks after a commit has settled
  */
 int sInFlight;
 
+/**
+ * Round SP: 1 while a load commit's sections have not settled within the frames' pump (Pump): the frames are held
+ * whole (PcNetFreeRideHold: drawn, not simulated) and each pumps on, so the tick after the commit runs only once they
+ * have settled, on every machine, whether that took the commit's frame or more.
+ */
+int sPumping;
+
 /** The session's first tick: every rider at the start location, the committed set what the game loaded for it. */
 void SetUp(cGame* game)
 {
@@ -372,6 +390,7 @@ void SetUp(cGame* game)
         return;
     sLockUntil = -1;
     sInFlight = 0;
+    sPumping = 0;
     memset(&sSim, 0, sizeof sSim);
     sSim.on = 1;
     sSim.startTick = game->AI->AITick;
@@ -412,6 +431,74 @@ void SetUp(cGame* game)
     sCollectOut = 0;
 }
 
+/**
+ * PcNetFreeRideSettling's test. Round SP: @p pause 0 leaves the game's stream pause out (Pump's: the frames' views set
+ * it, at a render too, for their own pages, which the simulation does not read).
+ */
+int Settling(int pause)
+{
+    for (int i = 0; i < kSections; i++) {
+        const int st = cSectionMan_mSectionMap_fr[i].State;
+        if (st != kSectionMap_Empty && st != kSectionMap_Loaded && st != kSectionMap_Active)
+            return 1;
+    }
+    // The section map can call a section active before the world view has its data (its global page): while a commit's
+    // sections are on their way, the world view's own state for every committed section the map holds, and the game's
+    // stream pause, decide (a ring restarted on the map's word alone restored the world cache mid-load: the sync test
+    // held, but its run left the plain run's at AI 660). Round FS1: only then (sInFlight).
+    if (!sInFlight)
+        return 0;
+    const cGame* game = SSXApp ? SSXApp->Game : 0;
+    const cWorldCache* wc = game && game->World ? game->World->m_pWorldCache : 0;
+    if (!game || !wc || (pause && game->IsStreamPaused) || !game->SectionMan->m_bStreamReady)
+        return 1;
+    const cWorldView* view = &wc->m_WorldView;
+    for (int i = 0; i < kSections; i++) {
+        const int ws = cSectionMan_mSectionMap_fr[i].iWorldSectionID;
+        if (!(sSim.committed >> i & 1) || ws < 0 || ws >= 64
+            || cSectionMan_mSectionMap_fr[i].State == kSectionMap_Empty)   // (one the game left empty: not waited for)
+            continue;
+        const int st = view->mp_SectionState[ws].state;
+        if (st != kSection_Loaded && st != kSection_Active)
+            return 1;
+    }
+    sInFlight = 0;
+    return 0;
+}
+
+/**
+ * Round SP (fork issue #30): a load commit's sections streamed in at once. The game streams a section's data through
+ * one buffer that main empties once a frame, under the stream pause, and the CD reader thread (EE priority 12, under
+ * main's 1) refills it only while main waits for the next vblank: a commit took 2 to 13 frames (65-290 ms) on every
+ * machine at once, the race server's included (the user's All Peaks; measured: 0.3-0.7 MB read a frame). Here the
+ * stream pause's own frame work (cGame::update's paused branch, without the flow's step: the world's update with the
+ * bandwidth limit lifted, the views', the section manager's while its stream is not ready) runs in rounds, the reader
+ * threads let run between them (HostYieldEeThreads), until the sections are in (Settling(0)) and the views' pages too,
+ * or kPumpRounds / kPumpMs pass. Sections still out hold the next frames whole (PcNetFreeRideHold), each pumping on,
+ * so the tick after the commit always runs on them and after their scripts. No tick runs meanwhile; the frames and
+ * rounds it takes differ between machines as the count of paused frames did (the server's 7 and a client's 2 hashed
+ * alike), and a run pumped one round a frame hashes as one pumped at once.
+ */
+void Pump(cGame* game)
+{
+    const unsigned long long t0 = PlatNetNowNs();
+    unsigned int rounds = 0;
+    cSectionMan* sm = game->SectionMan;
+    while ((Settling(0) || !cGameViewMan_isStreamReady(game->ViewMan)) && rounds < kPumpRounds
+           && PlatNetNowNs() - t0 < kPumpMs * 1000000ull) {
+        game->World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 0;
+        game->World->update();
+        cGameViewMan_updateAll(game->ViewMan);
+        if (!sm->m_bStreamReady)
+            cSectionMan_update(sm);
+        HostYieldEeThreads();
+        rounds++;
+    }
+    sCfg.pumpRounds += rounds;
+    sCfg.pumpFrames++;
+    sCfg.pumpNs += PlatNetNowNs() - t0;
+}
+
 /** The commit of the decided set: the game's own section requests, then the rollback's fence. */
 void Commit(cGame* game, int tick)
 {
@@ -446,6 +533,15 @@ void Commit(cGame* game, int tick)
         sCfg.settleNs = PlatNetNowNs();
         sCfg.settleFrames = 0;
     }
+    sCfg.pumpRounds = sCfg.pumpFrames = 0;
+    sCfg.pumpNs = 0;
+    sLockUntil = tick + kSettleLock;    // round SP: an online client's confirmed-only ticks after the commit, as after
+                                        // a settle over frames (PcNetFreeRideLockFrom: one in its frame never shows)
+    if (add) {                      // round SP: a load's sections in now (an unload runs with the ticks)
+        cSectionMan_update(sm);     // (the requests taken, as the frame's own update would: its stream not ready)
+        Pump(game);
+        sPumping = Settling(0);
+    }
 }
 
 /** Once a commit's sections have settled: the frames and time it took, the section pool and the arena. */
@@ -460,9 +556,10 @@ void MeasureSettled(cGame* game)
     const cWorldCache* wc = game->World ? game->World->m_pWorldCache : 0;
     const cWorldMemoryMan* mem = wc ? wc->m_pWorldMemMan : 0;
     char m[160];
-    HostLog("freeroam", "commit %d settled after %u frames, %.1f ms: 128 KB blocks used %u of %u (estimate %d); "
-            "resident %s; arena high-water %.1f MB", sSim.commits, sCfg.settleFrames,
-            (PlatNetNowNs() - sCfg.settleNs) / 1e6,
+    HostLog("freeroam", "commit %d settled by tick %u after it, %.1f ms after it (the pump: %u rounds in %u frames, "
+            "%.1f ms); 128 KB blocks used %u of %u (estimate %d); resident %s; arena high-water %.1f MB", sSim.commits,
+            sCfg.settleFrames, (PlatNetNowNs() - sCfg.settleNs) / 1e6, sCfg.pumpRounds, sCfg.pumpFrames,
+            sCfg.pumpNs / 1e6,
             mem ? mem->m_BlockAllocator[2].m_uiTotalBlocks - mem->m_BlockAllocator[2].m_uiNumFreeBlocks : 0,
             mem ? mem->m_BlockAllocator[2].m_uiTotalBlocks : 0, MaskBlocks(game, sSim.committed),
             MaskText(sSim.committed, m, sizeof m), PlatArenaHighWater() / 1048576.0);
@@ -808,39 +905,17 @@ extern "C" void PcNetFreeRideRollRange(unsigned int* lo, unsigned int* hi)
 
 extern "C" int PcNetFreeRideSettling(void)
 {
-    if (!WorldOn() || !sSim.on)
-        return 0;
-    for (int i = 0; i < kSections; i++) {
-        const int st = cSectionMan_mSectionMap_fr[i].State;
-        if (st != kSectionMap_Empty && st != kSectionMap_Loaded && st != kSectionMap_Active)
-            return 1;
-    }
-    // The section map can call a section active before the world view has its data (its global page): while a commit's
-    // sections are on their way, the world view's own state for every committed section the map holds, and the game's
-    // stream pause, decide (a ring restarted on the map's word alone restored the world cache mid-load: the sync test
-    // held, but its run left the plain run's at AI 660). Round FS1: only then (sInFlight).
-    if (!sInFlight)
-        return 0;
-    const cGame* game = SSXApp ? SSXApp->Game : 0;
-    const cWorldCache* wc = game && game->World ? game->World->m_pWorldCache : 0;
-    if (!game || !wc || game->IsStreamPaused || !game->SectionMan->m_bStreamReady)
-        return 1;
-    const cWorldView* view = &wc->m_WorldView;
-    for (int i = 0; i < kSections; i++) {
-        const int ws = cSectionMan_mSectionMap_fr[i].iWorldSectionID;
-        if (!(sSim.committed >> i & 1) || ws < 0 || ws >= 64
-            || cSectionMan_mSectionMap_fr[i].State == kSectionMap_Empty)   // (one the game left empty: not waited for)
-            continue;
-        const int st = view->mp_SectionState[ws].state;
-        if (st != kSection_Loaded && st != kSection_Active)
-            return 1;
-    }
-    sInFlight = 0;
-    return 0;
+    return WorldOn() && sSim.on ? Settling(1) : 0;
 }
 
 extern "C" int PcNetFreeRideHold(struct cGame* game)
 {
+    if (sPumping && WorldOn() && game && game->AI && sSim.on && !sSim.ended) {
+        Pump(game);                     // round SP: a load commit's sections still on their way: this frame held
+        sPumping = Settling(0);
+        return sPumping;
+    }
+    sPumping = 0;
     if (!WorldOn() || !game || !game->AI || !sSim.on || sSim.ended || sSim.pendingTick < 0)
         return 0;
     const int next = game->AI->AITick + 1;          // the tick this frame would simulate
@@ -851,7 +926,7 @@ extern "C" int PcNetFreeRideHold(struct cGame* game)
     // the net layer's own hold, which polls and sends while it waits, so nothing deadlocks), so C's state is final
     // here and no correction can reach back past the commit. The server and offline runs commit at once.
     Commit(game, last);
-    return 0;
+    return sPumping;                    // round SP: held while its sections settle
 }
 
 extern "C" int PcNetFreeRideLockFrom(void)
