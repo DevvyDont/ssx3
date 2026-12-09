@@ -294,6 +294,8 @@ void cBEScoreInterface::processRiderRanking(int rider, int result, int score)
     if (profile >= 2)
         return;
     LastEventStats[profile].rank = result;
+    if (PC_HOOK_HANDLED(marathon_rewards, rider)) // PC: a Marathon run: no career medal or prize (pc/net)
+        return;
     void* be = cBE_getInterface_Fv(cBE_getBE(), 0);
     int charID = cBELibrary_getCharacterID(rider);
     int mode = cBENewRaceInterface_newRace.cGameEvent;

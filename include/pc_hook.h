@@ -425,6 +425,10 @@ PC_HOOK_DECL(marathon_paths_end, (char* paths));
 /* Round MR: a replay frame's path ids (cRiderHandler::writeToReplayFrame / readFromReplayFrame, @p write 1 / 0): a
  * Marathon rider's paths are its own location's, not gPaths' (@p ids: the track and AI path's). */
 PC_HOOK_DECL(marathon_replay_paths, (struct cRider* rider, int* ids, int write));
+/* Round MR: cBEScoreInterface::processRiderRanking (a human's place, after the race): a Marathon run has no career
+ * medal, prize, trophy or rival messages (the race layer ranks the riders); nonzero: handled, the career's step
+ * skipped. @p rider the race rider. */
+PC_HOOK_DECL_INT(marathon_rewards, (int rider));
 /* Round FR: freeroam_collect_inst (cCollectPool_collectInst, a location's global scripts listing its collectibles): a
  * multi-rider free ride takes every collectible out of the world, as every game path but the career's does (nonzero:
  * out; D8: no collectibles). */

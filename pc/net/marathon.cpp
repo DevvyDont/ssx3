@@ -470,6 +470,21 @@ extern "C" void PcNetMarathonTestBots(struct cGame* game, int tick)
  * system (the start location's: the purge frees it), every other location's freed (the data the game's heap gave its
  * file).
  */
+/**
+ * Hook marathon_rewards (cBEScoreInterface::processRiderRanking, a human's place after the race): a Marathon run has
+ * no career medal, prize, trophy or rival messages; the game's peak run grades its one player against the career's
+ * goal (the medal from the place the race layer wrote: a first place was a gold and $5,000 on the rewards screen).
+ * @param rider  the race rider
+ * @return 1 (the career's step skipped) in a Marathon run, else 0
+ */
+extern "C" int PcHook_marathon_rewards(int rider)
+{
+    if (!PcNetMarathonOn())
+        return 0;
+    HostLog("marathon", "rider %d: no career medal or prize (a Marathon run)", rider);
+    return 1;
+}
+
 extern "C" void PcHook_marathon_paths_end(char* paths)
 {
     (void)paths;
