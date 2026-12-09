@@ -1264,7 +1264,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         float pw = 330.0f, ph = 92.0f + n * 66.0f;
         for (int k = 0; k < n; k++) {      // as wide as its longest mode ("Backcountry Showoff") and the title
             char label[48];
-            float lw = PcUiTextWidth(28.0f, PcHubModeLabel(c->type, modes[k], label, sizeof label)) + 80.0f;
+            // + the button's margins, its slanted corners (14 each) and the focus shift (6): "Slopestyle Showoff"
+            // clipped at +80
+            float lw = PcUiTextWidth(28.0f, PcHubModeLabel(c->type, modes[k], label, sizeof label)) + 116.0f;
             pw = lw > pw ? lw : pw;
         }
         pw = PcUiTextWidth(26.0f, t.title) + 48.0f > pw ? PcUiTextWidth(26.0f, t.title) + 48.0f : pw;
