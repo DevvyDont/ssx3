@@ -35,8 +35,10 @@
 #include "ai/rider.h"
 #include "ai/ridermetrix.h"
 #include "be/beintnewrace.h"
+#include "fe/hudradar.h"
 #include "main/game.h"
 #include "main/gamemode.h"
+#include "main/gamemodehandler.h"
 #include "main/sectionman.h"
 #include "main/ssxapp.h"
 #include "path/basepath.h"
@@ -59,9 +61,13 @@ extern "C" int PcNetFreeRideRiderLocation(int rider, int next);        // pc/net
 extern "C" int cAI_isRaceFinished(void* ai);                           // ai/ai: every human has crossed
 extern int cGameModeMan_iRanking[];                                    // main/gamemode: each rider's place (0-based)
 extern int cGameModeMan_iCharRank[];                                   // main/gamemode: the rider at each place
+extern cGameModeHandler* cGameModeMan_aHandler[];                       // main/gamemode: the event handlers
 extern int cBENewRaceInterface_mNextLocation_mr __asm__("cBENewRaceInterface_mNextLocation");
 extern char gPaths[];
 void cMemMan_free(void* p);
+extern char* cHUDRadar_markerTable;                                    // fe/ovstatetrophy: the course data's markers
+extern int cHUDRadar_ridersResetFlag;                                  // ... its riders' table waits for an update
+extern "C" void clearRadarCourseData(void);
 
 namespace {
 
@@ -77,7 +83,8 @@ struct Sim {
     int on;                     // the run's first rider update has adopted the start location's path system
     int attached[kRiders];      // the location whose path system each rider rides (-1: the game's own, gPaths)
     int switches;               // re-attachments so far (the log)
-    char pad[4096 - 4 - kRiders * 4 - 4];
+    float progress[kRiders];    // round MH: each rider's progress along the run at the last places (Progress)
+    char pad[4096 - 4 - kRiders * 4 - 4 - kRiders * 4];
 } __attribute__((aligned(4096)));
 Sim sSim;
 typedef char SimIsOnePage[sizeof(Sim) == 4096 ? 1 : -1];
@@ -195,6 +202,9 @@ int Encode(int loc, int index)
     return (loc + 1) << 16 | (index >= 0 ? index : 0xFFFF);
 }
 
+void ResetMeasure();            // round MH: the run's measure forgotten (below)
+void LogPlaces(int rider);
+
 } // namespace
 
 extern "C" int PcNetMarathonKind(const PcRaceDesc* d)
@@ -211,6 +221,7 @@ extern "C" void PcNetMarathonLoad(const PcRaceDesc* d)
     memset(sHave, 0, sizeof sHave);         // (the last run's systems: freed at its game's unload)
     sGamePaths = -1;
     memset(&sCfg, 0, sizeof sCfg);
+    ResetMeasure();
     if (!on)
         return;
     sCfg.on = 1;
@@ -342,6 +353,7 @@ extern "C" void PcNetMarathonRider(struct cRider* rider)
         sCfg.lastLogged[r] = want;
         HostLog("marathon", "AI tick %d: rider %d rides location %d's paths (was %d): distance left %.0f",
                 SSXApp->Game->AI->AITick, r, want, was, rd->MinDistanceLeft);
+        LogPlaces(r);
     }
 }
 
@@ -512,6 +524,361 @@ extern "C" int PcNetMarathonBotTarget(const struct cRider* rider, int stuck, flo
     return 1;
 }
 
+// ---- round MH (fork issues #34, #36): each rider's progress along the whole run ------------------------------------
+
+namespace {
+
+/**
+ * Each run's locations in its order (MODES_ONLINE.md 18.5's routes, ridden): the Races 6-8 and All Peak's Jam (11, the
+ * Race's way: UID 1 as the game takes it); the Jams of Peak 1 and 2 (9, 10) end at ASS1 and DSS2 (the stations' UID 2).
+ * -1 ends a route.
+ */
+const signed char kRoutes[6][12] = {
+    {kLOCATION_ABC1, kLOCATION_HUB_A, kLOCATION_ARA1, kLOCATION_HUB_B, kLOCATION_BRA2, -1},
+    {kLOCATION_DBC2, kLOCATION_HUB_D, kLOCATION_DRA4, kLOCATION_HUB_A, kLOCATION_ARA1, kLOCATION_HUB_B, kLOCATION_BRA2,
+     -1},
+    {kLOCATION_EBC3, kLOCATION_HUB_E, kLOCATION_ERA5, kLOCATION_HUB_C, kLOCATION_CRA3, kLOCATION_HUB_D, kLOCATION_DRA4,
+     kLOCATION_HUB_A, kLOCATION_ARA1, kLOCATION_HUB_B, kLOCATION_BRA2, -1},
+    {kLOCATION_ABC1, kLOCATION_HUB_A, kLOCATION_ASS1, -1},
+    {kLOCATION_DBC2, kLOCATION_HUB_D, kLOCATION_DSS2, -1},
+    {kLOCATION_EBC3, kLOCATION_HUB_E, kLOCATION_ERA5, kLOCATION_HUB_C, kLOCATION_CRA3, kLOCATION_HUB_D, kLOCATION_DRA4,
+     kLOCATION_HUB_A, kLOCATION_ARA1, kLOCATION_HUB_B, kLOCATION_BRA2, -1},
+};
+
+/**
+ * Each run's length (the progress at its finish line), for the progress bar's scale before the run's last location is
+ * here: measured from the disc's path files by this file's rules (the runs' own lengths, logged when the last
+ * location's path system arrives: "the run's length").
+ */
+const float kRunLength[6] = {1283782.0f, 1881168.0f, 2845331.0f, 682972.0f, 702628.0f, 2845331.0f};
+
+/** One location's measure: what its path system says about the run (made once its system is here; static data). */
+struct Measure {
+    int made;                   // 1 once made from the location's path system
+    int fin;                    // the track path with the finish line (-1: none, a station)
+    int runout;                 // the track path past the finish track's end (the run-out to the next station; -1)
+    float finD;                 // the finish line's distance left
+    float startD;               // the largest distance left on the location's paths (its race path's start)
+    float exitD;                // the distance left where the next location's paths begin
+    float exitPt[3];            // ... and that point: the finish track's end, else the end of the path with the least
+};
+Measure sMeasure[kLocations];
+float sOffset[kLocations];      // the run's progress plus a location's distance left (its offset); for the run's own
+int sOffsetMade[kLocations];    // locations, once it and the one before it are here
+int sLengthSaid;                // the run's length logged
+
+const int* Route()
+{
+    static int r[12];
+    const int k = sCfg.event - kGAMEEVENT_TIME_PEAK1;
+    for (int i = 0; i < 12; i++)
+        r[i] = k >= 0 && k < 6 ? kRoutes[k][i] : -1;
+    return r;
+}
+
+/** The path system of location @p loc, when it is here: the start location's is the game's own (sGamePaths). */
+const cPathSys* SetOf(int loc)
+{
+    return loc >= 0 && loc < kLocations && sHave[loc] ? &sSets[loc] : 0;
+}
+
+/** Location @p loc's measure (made the first time its path system is here). @return 0 while it is not */
+const Measure* MeasureOf(int loc)
+{
+    const cPathSys* ps = SetOf(loc);
+    if (!ps)
+        return 0;
+    Measure& m = sMeasure[loc];
+    if (m.made)
+        return &m;
+    memset(&m, 0, sizeof m);
+    m.made = 1;
+    m.fin = m.runout = -1;
+    for (int i = 0; i < ps->NumTrackPaths && m.fin < 0; i++) {
+        const cTrackPath& t = ps->TrackPaths[i];
+        for (int e = 0; e < t.NumEvents; e++)
+            if (t.Events[e].Type == PE_FinishLine) {
+                m.fin = i;
+                m.finD = t.BaseDistanceLeft - t.Events[e].ParamStart;
+                break;
+            }
+    }
+    if (m.fin >= 0) {                       // a course: the next location's paths begin at the finish track's end
+        const cTrackPath& f = ps->TrackPaths[m.fin];
+        m.exitD = f.BaseDistanceLeft - EndOf(f, m.exitPt);
+        float best = 2000.0f * 2000.0f;     // (kJoin: the run-out starts there)
+        for (int i = 0; i < ps->NumTrackPaths; i++) {
+            const float* st = ps->TrackPaths[i].Start;
+            const float dx = st[0] - m.exitPt[0], dy = st[1] - m.exitPt[1], dz = st[2] - m.exitPt[2];
+            const float d2 = dx * dx + dy * dy + dz * dz;
+            if (i != m.fin && d2 < best) {
+                best = d2;
+                m.runout = i;
+            }
+        }
+    } else {                                // a station: they begin where its race path ends (its gate's end)
+        m.exitD = 3.0e38f;
+        for (int i = 0; i < ps->NumTrackPaths; i++) {
+            const cTrackPath& t = ps->TrackPaths[i];
+            float end[3];
+            const float e = t.BaseDistanceLeft - EndOf(t, end);
+            if (t.BaseDistanceLeft >= 0.0f && e < m.exitD) {
+                m.exitD = e;
+                memcpy(m.exitPt, end, sizeof end);
+            }
+        }
+    }
+    for (int i = 0; i < ps->NumTrackPaths; i++)
+        if (i != m.runout && ps->TrackPaths[i].BaseDistanceLeft > m.startD)
+            m.startD = ps->TrackPaths[i].BaseDistanceLeft;
+    HostLog("marathon", "location %d's measure: finish track %d (line at %.0f), run-out track %d, start %.0f, the "
+            "next location's paths from %.0f", loc, m.fin, m.finD, m.runout, m.startD, m.exitD);
+    return &m;
+}
+
+/**
+ * Location @p loc's distance left at @p pos: the nearest point of its track paths (but the run-out's, whose distances
+ * are not the race path's) as the game measures a rider on its track path (cRider_checkTrackPathEvents: the path's
+ * BaseDistanceLeft less the distance along it), here without the rider's track path and hint, so the same wherever
+ * the rider came from (a re-attached rider's track path is its start point's for a while). @p pastEnd: 1 when the
+ * nearest point is the finish track's end (the rider is in the run-out).
+ */
+float DistLeft(int loc, const float* pos, int* pastEnd)
+{
+    const cPathSys* ps = SetOf(loc);
+    const Measure* m = MeasureOf(loc);
+    float best = 3.0e38f, d = 0.0f;
+    *pastEnd = 0;
+    for (int i = 0; ps && i < ps->NumTrackPaths; i++) {
+        const cTrackPath& t = ps->TrackPaths[i];
+        if (i == m->runout || t.BaseDistanceLeft < 0.0f)
+            continue;
+        float along;
+        const float d2 = Nearest(t, pos, &along);
+        if (d2 < best) {
+            best = d2;
+            d = t.BaseDistanceLeft - along;
+            *pastEnd = i == m->fin && d <= m->exitD;
+        }
+    }
+    return d;
+}
+
+/**
+ * The offset of the run's location @p loc (the progress at a point of it plus its distance left there): the start's
+ * is its largest distance left (progress 0 at the top); each next one's continues the one before at the point where
+ * its paths begin (a course's finish track's end, a station's gate's end). Made once both are here. @return 0 when not
+ */
+const float* OffsetOf(int loc)
+{
+    if (loc < 0 || loc >= kLocations)
+        return 0;
+    if (sOffsetMade[loc])
+        return &sOffset[loc];
+    const int* route = Route();
+    int k = 0;
+    while (k < 12 && route[k] >= 0 && route[k] != loc)
+        k++;
+    if (k >= 12 || route[k] != loc)
+        return 0;                           // (not on the run's way)
+    const Measure* m = MeasureOf(loc);
+    if (!m)
+        return 0;
+    if (k == 0) {
+        sOffset[loc] = m->startD;
+    } else {
+        const float* prev = OffsetOf(route[k - 1]);
+        const Measure* pm = MeasureOf(route[k - 1]);
+        if (!prev || !pm)
+            return 0;
+        int past;
+        sOffset[loc] = *prev - pm->exitD + DistLeft(loc, pm->exitPt, &past);
+    }
+    sOffsetMade[loc] = 1;
+    const bool last = k == 11 || route[k + 1] < 0;
+    HostLog("marathon", "location %d's offset on the run: %.0f (the run's %s location)", loc, sOffset[loc],
+            k == 0 ? "first" : last ? "last" : "next");
+    if (last && !sLengthSaid) {
+        sLengthSaid = 1;
+        const int e = sCfg.event - kGAMEEVENT_TIME_PEAK1;
+        HostLog("marathon", "the run's length: %.0f (the progress bar's table: %.0f)", sOffset[loc] - m->finD,
+                e >= 0 && e < 6 ? kRunLength[e] : 0.0f);
+    }
+    return &sOffset[loc];
+}
+
+/**
+ * Rider @p r's progress along the run (units from the top): its location's offset less its distance left there; past
+ * a course's finish track's end (the run-out to the next station, before the station's paths take the rider), the
+ * distance along the run-out's track path on top. A rider on a location off the run's way (or before its measure is
+ * here) keeps @p last. Reads only (simulation state when the places read it, presentation for the progress bar).
+ */
+float Progress(int r, float last)
+{
+    const cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    const cRider* rd = ai && r >= 0 && r < kRiders && r < ai->NumberOfRidersAllocated ? ai->Riders[r] : 0;
+    if (!rd || !sSim.on)
+        return last;
+    const int loc = sSim.attached[r] >= 0 ? sSim.attached[r] : sGamePaths;
+    const float* off = OffsetOf(loc);
+    if (!off)
+        return last;
+    const float pos[3] = {rd->mPosition.x, rd->mPosition.y, rd->mPosition.z};
+    int past;
+    float p = *off - DistLeft(loc, pos, &past);
+    const Measure* m = MeasureOf(loc);
+    if (past && m->runout >= 0) {
+        float along;
+        Nearest(SetOf(loc)->TrackPaths[m->runout], pos, &along);
+        p += along;
+    }
+    return p;
+}
+
+/** The run's length for the progress bar: from the last location's offset once it is here, else the table's. */
+float RunLength()
+{
+    const int* route = Route();
+    int k = 0;
+    while (k < 11 && route[k + 1] >= 0)
+        k++;
+    const int last = route[k];
+    if (last >= 0 && last < kLocations && sOffsetMade[last])
+        return sOffset[last] - sMeasure[last].finD;
+    const int e = sCfg.event - kGAMEEVENT_TIME_PEAK1;
+    return e >= 0 && e < 6 ? kRunLength[e] : 0.0f;
+}
+
+void ResetMeasure()
+{
+    memset(sMeasure, 0, sizeof sMeasure);
+    memset(sOffsetMade, 0, sizeof sOffsetMade);
+    sLengthSaid = 0;
+}
+
+/**
+ * The log's line of every rider's place and progress at rider @p rider's section change (its re-attachment; its
+ * progress at the last places before it, to show the measure continues across the change).
+ */
+void LogPlaces(int rider)
+{
+    const cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (!ai || Quiet() || Points())
+        return;
+    char line[300];
+    int n = 0;
+    for (int r = 0; r < ai->NumberOfRidersAllocated && r < kRiders && n < (int)sizeof line - 48; r++) {
+        const cRider* rd = ai->Riders[r];
+        n += snprintf(line + n, sizeof line - (size_t)n, "%s%d: place %d, location %d, %.0f%s", r ? "; " : "", r,
+                      rd->RaceRanking + 1, sSim.attached[r], Progress(r, sSim.progress[r]),
+                      rd->mFinishTime >= 0.0f ? (rd->mDidNotFinish ? " DNF" : " finished") : "");
+    }
+    HostLog("marathon", "AI tick %d: rider %d's section change (its progress at the last places %.0f): places and "
+            "progress: %s", ai->AITick, rider, sSim.progress[rider], line);
+}
+
+} // namespace
+
+/**
+ * Hook marathon_rank (cAI::UpdateRankingPlacement, its keys just taken, before the sort): a Marathon Race's places
+ * follow each rider's progress along the whole run (Progress), not its distance left on its location's paths (the run's
+ * locations each measure their own, and past a course's finish line, in the run-out to the next station, there is
+ * none). The game's hysteresis kept (a rider must gain 20 units a place to pass); a rider past the run's finish
+ * before every one who is not, by its finish tick (the results' order); a did-not-finish by its progress. A points run
+ * keeps the game's (its places are the points'). Simulation state (RaceRanking): the same on every machine.
+ * @param ai    the AI
+ * @param keys  the riders' keys (larger first), by rider index
+ */
+extern "C" void PcHook_marathon_rank(struct cAI* ai, int* keys)
+{
+    if (!PcNetMarathonOn() || !sSim.on || !ai || !keys || Points())
+        return;
+    const cAI* a = ai;
+    for (int i = 0; i < a->NumberOfRidersAllocated && i < kRiders; i++) {
+        const cRider* rd = a->Riders[i];
+        if (!rd || rd->mIsActor || rd->mAIIndex != i)
+            continue;
+        const float p = Progress(i, sSim.progress[i]);
+        sSim.progress[i] = p;
+        if (rd->mFinishTime >= 0.0f && !rd->mDidNotFinish)
+            keys[i] = 0x10000000 - rd->mFinishTick;
+        else
+            keys[i] = (int)p - rd->RaceRanking * 20;
+    }
+}
+
+/**
+ * Hook marathon_radar (cOVStateHUD1P::onUpdate, after the course-progress tracker's riders were updated): a Marathon
+ * run's progress bar (cHUDRadar, the strip on the left of a course race's HUD) is the whole run's: its course is the
+ * run (its length, the start and the finish markers), each rider at its progress (Progress); lateral offsets none (the
+ * run's locations have no common across-the-course axis). Presentation only. Off a Marathon run, the run's course data
+ * is taken out again if it is still installed.
+ * @param flags  the HUD's widget flags (0x40: the tracker shown)
+ */
+extern "C" void PcHook_marathon_radar(int flags)
+{
+    static struct {
+        sRadarHeader h;
+        sRadarPathNode node[2];
+        struct {
+            int type;
+            float dist;
+        } marker[2];
+    } sRun;
+    if (!PcNetMarathonOn() || !sSim.on) {
+        if (cHUDRadar_mpRadarHeader == &sRun.h)
+            clearRadarCourseData();
+        return;
+    }
+    const cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    const float len = RunLength();
+    if (!ai || len <= 0.0f || !(flags & 0x40))
+        return;
+    memset(&sRun, 0, sizeof sRun);
+    sRun.h.numRadarPathNodes = 2;
+    sRun.h.mPathNodeOffset = (int)((char*)sRun.node - (char*)&sRun.h);
+    sRun.h.mNumMarkers = 2;
+    sRun.h.mMarkerOffset = (int)((char*)sRun.marker - (char*)&sRun.h);
+    sRun.h.mCourseLength = len;
+    sRun.node[1].mDistance = len;
+    sRun.marker[1].type = 2;                // (0 the start, 2 the finish: the type 21 data's markers)
+    sRun.marker[1].dist = len;
+    cHUDRadar_mpRadarHeader = &sRun.h;
+    cHUDRadar_segmentTable = sRun.node;
+    cHUDRadar_markerTable = (char*)sRun.marker;
+    for (int r = 0; r < ai->NumberOfRidersAllocated && r < kRiders; r++) {
+        float p = Progress(r, sSim.progress[r]);
+        p = p < 0.0f ? 0.0f : p > len ? len : p;
+        tRadarRiderInfo& s = cHUDRadar_riderSlots[r];
+        s.mReset = 0;
+        s.mPathNode = p >= len ? 1 : 0;
+        s.mDistance = p;
+        s.mLateralPos = 0.0f;
+    }
+    cHUDRadar_ridersResetFlag = 0;
+}
+
+/** freeroam_hud's part (round MH): a Marathon run's HUD shows the progress bar (the course-progress tracker). */
+extern "C" void PcNetMarathonHud(int* flags)
+{
+    if (PcNetMarathonOn() && flags)
+        *flags |= 0x40;                     // (cOVStateHUD1P's tracker flag: cHUDRadar_showRadarFlag)
+}
+
+/**
+ * freeroam_hud_clock's part (round MH, fork issue #33): a Marathon Race's clock is the race's stopwatch (the time since
+ * the start, as a race on a course shows it), not the career's countdown to the peak's goal; the run's limit (the
+ * server's shutoff, PcHook_marathon_lineup) is not shown. A points run keeps its countdown (its event's clock).
+ */
+extern "C" void PcNetMarathonHudClock(int* ticks, int* warn)
+{
+    const cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (!PcNetMarathonOn() || Points() || !ticks || !warn || !ai)
+        return;
+    *ticks = ai->EventTimerTick;
+    *warn = 0;
+}
+
 extern "C" void PcNetMarathonFinish(struct cRider* rider, int type, int* finish)
 {
     if (!PcNetMarathonOn() || !rider || !finish || type != PE_FinishLine || !HandlerOn())
@@ -663,12 +1030,28 @@ extern "C" int PcHook_marathon_results(int event)
  * Hook marathon_lineup (cGMTimeHandler::init, cGMPointHandler::init): a Marathon run's character table holds every
  * rider's character and cheat character, from the descriptor (as the riders ride them). The peak events' handlers
  * write the one player's and leave the rest -1: the results named rider 0 alone, the other rows blank.
+ * Round MH (fork issue #32): a Race's clock is the server's shutoff, not the career's goal (Peak 2's 19 minutes, All
+ * Peak's 30, the easiest tier's): Peak 1 30 minutes, Peak 2 45, All Peak 60 (kClockMinutes; the hub's race server
+ * limit is each run's clock and 10 minutes more, tools/online/hub_stub.py MARATHON_CLOCK). The handler's time to beat
+ * is the same (a finish inside it is the event's, as before), and a rider still riding at it does not finish (the
+ * game's rule, cRider::updateFinishTest). A points run keeps its event's clock.
  * @param gm  the game mode manager
  */
 extern "C" void PcHook_marathon_lineup(struct cGameModeMan* gm)
 {
     if (!PcNetMarathonOn() || !gm)
         return;
+    static const int kClockMinutes[3] = {30, 45, 60};
+    const int peak = PeakOf(sCfg.event);
+    if (!Points() && peak >= 0 && gm->iCurrModeHandler == kTimeHandler && cGameModeMan_aHandler[kTimeHandler]) {
+        cGMTimeHandler* h = static_cast<cGMTimeHandler*>(cGameModeMan_aHandler[kTimeHandler]);
+        const unsigned int career = h->uiTimeToBeat, ticks = (unsigned int)kClockMinutes[peak] * 60u * 60u;
+        h->uiTimeToBeat = ticks;
+        gm->uiTimeLimit = ticks;
+        if (!PcRollbackResimulating())
+            HostLog("marathon", "the run's clock: %u ticks (%d minutes; the career's goal %u: not the online run's)",
+                    ticks, kClockMinutes[peak], career);
+    }
     char line[120];
     int n = 0;
     for (int i = 0; i < kRiders && i < sCfg.humans; i++) {
@@ -702,6 +1085,7 @@ extern "C" void PcHook_marathon_paths_end(char* paths)
         }
     memset(sHave, 0, sizeof sHave);
     sGamePaths = -1;
+    ResetMeasure();
     HostLog("marathon", "the run's path systems freed: %d besides the game's own", n);
 }
 

@@ -2323,6 +2323,7 @@ void cAI::UpdateRankingPlacement()
             break;
         }
     }
+    PC_HOOK(marathon_rank, self, keys); // PC: a Marathon Race's places by progress along the run (pc/net)
     // Re-read count into a local: GCSE makes this load redundant with the loop-test
     // loads and leaves a copy (a0 = v0) after each of them.
     int n = self->NumberOfRidersAllocated;

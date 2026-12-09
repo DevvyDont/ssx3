@@ -643,4 +643,5 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
     }
     cHUDRadar_showRadarFlag = (self->flags >> 6) & 1;
     func_0020ED20();
+    PC_HOOK(marathon_radar, self->flags); // PC: a Marathon run's progress bar: the whole run (pc/net/marathon.cpp)
 }

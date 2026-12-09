@@ -1297,6 +1297,7 @@ extern "C" int PcHook_freeroam_collect_inst(unsigned int inst)
  */
 extern "C" void PcHook_freeroam_hud(int* flags, int* timer)
 {
+    PcNetMarathonHud(flags);                    // round MH: a Marathon run's progress bar
     if (!PcNetFreeRideOn() || !flags || !timer)
         return;
     *flags &= ~(kHudCollectibles | kHudMoney | kHudOpponent | kHudPlace);
@@ -1313,6 +1314,7 @@ extern "C" void PcHook_freeroam_hud(int* flags, int* timer)
  */
 extern "C" void PcHook_freeroam_hud_clock(int* ticks, int* warn)
 {
+    PcNetMarathonHudClock(ticks, warn);         // round MH: a Marathon Race's stopwatch
     if (!PcNetFreeRideOn() || !sSim.on || sCfg.fr.session <= 0 || !ticks || !warn || !SSXApp || !SSXApp->Game
         || !SSXApp->Game->AI)
         return;

@@ -434,9 +434,15 @@ PC_HOOK_DECL_INT(marathon_rewards, (int rider));
  * handled. @p event the game event. */
 PC_HOOK_DECL_INT(marathon_results, (int event));
 /* Round MR: cGMTimeHandler::init, cGMPointHandler::init (the peak events' handlers): a Marathon run's character table
- * (cGameModeMan::iCharacters, iCheatCharacters: the results' rows) holds every rider's, not the one player's alone.
- * @p gm the game mode manager. */
+ * (cGameModeMan::iCharacters, iCheatCharacters: the results' rows) holds every rider's, not the one player's alone;
+ * round MH: a Race's clock is the run's lenient limit, not the career's goal. @p gm the game mode manager. */
 PC_HOOK_DECL(marathon_lineup, (struct cGameModeMan* gm));
+/* Round MH: cAI::UpdateRankingPlacement (the riders' keys just taken, before the sort): a Marathon Race's places by
+ * each rider's progress along the whole run (@p keys by rider index, larger first). cOVStateHUD1P::onUpdate (after
+ * updateRadarRiders): a Marathon run's course-progress tracker is the whole run's (@p flags the HUD's widget flags). */
+struct cAI;
+PC_HOOK_DECL(marathon_rank, (struct cAI* ai, int* keys));
+PC_HOOK_DECL(marathon_radar, (int flags));
 /* Round FR: freeroam_collect_inst (cCollectPool_collectInst, a location's global scripts listing its collectibles): a
  * multi-rider free ride takes every collectible out of the world, as every game path but the career's does (nonzero:
  * out; D8: no collectibles). */

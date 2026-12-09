@@ -84,6 +84,15 @@ int PcNetMarathonReattaching(void);
  */
 int PcNetMarathonBotTarget(const struct cRider* rider, int stuck, float* out);
 
+/** Round MH: freeroam_hud's part (pc/net/freeride.cpp): a Marathon run's HUD shows the progress bar (@p flags). */
+void PcNetMarathonHud(int* flags);
+
+/**
+ * Round MH (fork issue #33): freeroam_hud_clock's part (pc/net/freeride.cpp): a Marathon Race's HUD clock is the race's
+ * stopwatch (@p ticks: the time since the start; @p warn 0), not the career's countdown.
+ */
+void PcNetMarathonHudClock(int* ticks, int* warn);
+
 /** Hook net_event_finish's part (pc/net/format.cpp): every rider ranked by time or points once the run is over. */
 void PcNetMarathonEventFinish(int rider);
 

@@ -562,8 +562,13 @@ def auth_self_test():
                                  (16, "marathon", "peakjam", "jam"), (14, "marathon", "peakjam", "showoff")])
         port = S.port
         two = [m[0] for m in S.lobbies[tcode].members][:2]
-        texts = [Race(two, dict(mt, mode=m), None).descriptor().splitlines() for m in (0, 1)]
+        runs = [Race(two, dict(mt, mode=m), None) for m in (0, 1)]
+        texts = [r.descriptor().splitlines() for r in runs]
         S.next_race, S.port = S.next_race - 2, port     # (not started: no race id or port spent)
+        check("marathon: the race server's limit is the run's clock and 10 min (Peak 2 Race 55, Peak 2 Jam 22); every "
+              "run has its clock (round MH)",
+              [r.limit_minutes() for r in runs] == [55.0, 22.0]
+              and set(MARATHON_CLOCK) == {(e, loc) for e in MARATHON for loc in BACKCOUNTRY})
         check("marathon: a Race's descriptor (path 0, mode 5, event 7, no AI) and a Jam's (mode 6, event 10)",
               all(x in texts[0] for x in ("location 15", "path 0", "mode 5", "event 7", "ai 0", "riders 2"))
               and all(x in texts[1] for x in ("location 15", "path 0", "mode 6", "event 10", "ai 0", "riders 2")))
@@ -1197,6 +1202,12 @@ FREERIDE_STARTS = {14: 10, 15: 9, 16: 7}  # start points per location: Peak 1-3'
 TIMERS = (300, 600, 900, 1800, 0)   # Free Ride's timer choices, seconds (0: no limit)
 TRICK = ("slopestyle", "bigair", "superpipe", "bcjam", "peakjam")
 MARATHON = ("peakrace", "peakjam")      # round MR: the Marathon runs' events (one run: one heat, no AI)
+# Round MH (fork issue #32): each Marathon run's clock in minutes, by event and start (14-16): a Race's is the server's
+# shutoff (pc/net/marathon.cpp PcHook_marathon_lineup: Peak 1 30, Peak 2 45, All Peak 60; the career's goal was 13,
+# 19 and 30), a Jam's its event's (720, 720 and 2,100 s). The race server's limit is the run's clock and 10 minutes
+# more (Race.limit_minutes: the loading, the results).
+MARATHON_CLOCK = {("peakrace", 14): 30, ("peakrace", 15): 45, ("peakrace", 16): 60,
+                  ("peakjam", 14): 12, ("peakjam", 15): 12, ("peakjam", 16): 35}
 
 
 def event_codes(event, loc):
@@ -2492,12 +2503,12 @@ class Race:
 
     def limit_minutes(self):
         """How long this race server may run before the stub tells it to exit: --race-minutes (12) per heat, and
-        longer for the events whose own clock runs past it: a Marathon run (its career clock: Peak 2 19 min, All Peak
-        30 min) and a Free Ride session (its timer; no timer: 3 hours, the host ends it), each with 10 min for the
+        longer for the events whose own clock runs past it: a Marathon run (its clock, MARATHON_CLOCK: round MH, per
+        run) and a Free Ride session (its timer; no timer: 3 hours, the host ends it), each with 10 min for the
         loading, the results and slow riders."""
         base = ARGS.race_minutes * max(1, int(self.rules.get("heats", 1) or 1))
         if self.event in MARATHON:
-            return max(base, 45.0)
+            return max(base, MARATHON_CLOCK.get((self.event, int(self.track.get("location", 0))), 60) + 10.0)
         if self.event == "freeride":
             session = int(self.rules.get("session", 0) or 0)
             return max(base, session / 60.0 + 10.0 if session > 0 else 180.0)
