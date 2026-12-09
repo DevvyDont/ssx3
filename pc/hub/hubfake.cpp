@@ -18,6 +18,7 @@
 //   race[:S]        round H2: S s after race.ready (default 20) made-up results (race.results); after a quick match
 //                   the Race Again vote opens: the fake riders vote yes at 2 s and 4 s; a majority gives match.found on
 //                   the next track, 20 s without one closes the vote (back to the hub). Off by default.
+//   gap:S           round MH: the made-up results' places S s apart (default 2.3; past a minute: fork issue #38's gaps)
 //   error:KIND      KIND fails where the service would report it (HUB.md section 2.7): unreachable, maintenance,
 //                   old_build, signed_out, banned (status); data (queue, create, join); full, not_found (join);
 //                   not_allowed (settings, start); no_server (quick match waits 8 s for a server); kicked, closed
@@ -84,6 +85,7 @@ struct FakeBackend : public PcHubBackend {
     bool fillAi, leaver;
     int fillAiMs, everyMs;
     int raceMs;                     ///< race:S (0: off)
+    int gapMs;                      ///< round MH: gap:S, the made-up results' places apart (ms)
     int error;                      ///< PcHubError to inject (0 none)
     int gone;                       ///< kPcHubLobbyKicked / kPcHubLobbyClosed to inject (0 none)
     // the state
@@ -106,7 +108,8 @@ struct FakeBackend : public PcHubBackend {
     int nextTrack;
 
     FakeBackend()
-        : fillAi(false), leaver(false), fillAiMs(10000), everyMs(2000), raceMs(0), error(0), gone(0), now(0),
+        : fillAi(false), leaver(false), fillAiMs(10000), everyMs(2000), raceMs(0), gapMs(2300), error(0), gone(0),
+          now(0),
           started(false),
           numActions(0), queueStart(0), readyCounter(0), matchId(0), raceId(0), ticket(0), lobbyId(0),
           codeSeed(0x5eed1234u), pushQueue(false), pushLobby(false)
@@ -151,6 +154,8 @@ struct FakeBackend : public PcHubBackend {
                 everyMs = atoi(arg) * 1000;
             } else if (!strcmp(tok, "race")) {
                 raceMs = (*arg ? atoi(arg) : 20) * 1000;
+            } else if (!strcmp(tok, "gap") && *arg) {
+                gapMs = (int)(atof(arg) * 1000.0);
             } else if (!strcmp(tok, "leaver")) {
                 leaver = true;
             } else if (!strcmp(tok, "error")) {
@@ -425,7 +430,7 @@ struct FakeBackend : public PcHubBackend {
 
     // ---- round H2: results and the Race Again vote (race:S) ----
 
-    /** Made-up standings of the raced match: its riders in a fixed shuffle, times 1:58 + 2.3 s a place. */
+    /** Made-up standings of the raced match: its riders in a fixed shuffle, times 1:58 + 2.3 s a place (gap:S). */
     void sendResults(PcHubSink& out, bool fromLobby)
     {
         static const int kOrder[kPcHubSlots] = {2, 0, 4, 1, 5, 3};
@@ -445,7 +450,7 @@ struct FakeBackend : public PcHubBackend {
             st.you = m.you;
             st.autoRode = m.id > 0 && p == 4;
             st.finished = p < 5;
-            st.timeMs = st.finished ? 118000 + 2300 * p : -1;
+            st.timeMs = st.finished ? 118000 + gapMs * p : -1;
             st.slot = slot;
         }
         out.results(r);

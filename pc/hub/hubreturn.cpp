@@ -151,11 +151,13 @@ void Result(const PcRaceResultRow& r, char* buf, int size)
         snprintf(buf, size, "%s", r.dnf ? "-" : "Done");
         return;
     }
-    if (r.dnf && (d.match.heats <= 1 || e == kPcHubEventRace)) {
+    // round MH (fork issue #35): a Marathon Race is a race (its riders' times; it listed them as points)
+    const bool race = e == kPcHubEventRace || e == kPcHubEventMarathonRace;
+    if (r.dnf && (d.match.heats <= 1 || race)) {
         snprintf(buf, size, "DNF");
         return;
     }
-    if (e == kPcHubEventRace && (d.match.heats <= 1 || d.match.raceScore == kPcMatchTime))
+    if (race && (d.match.heats <= 1 || d.match.raceScore == kPcMatchTime))
         Time(r.score, buf, size);
     else
         Points(r.score, buf, size);

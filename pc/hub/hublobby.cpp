@@ -678,9 +678,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 else if (!behind || lr.riders[win].timeMs < 0)
                     snprintf(tm, sizeof tm, "%d:%02d.%02d", s.timeMs / 60000, s.timeMs / 1000 % 60,
                              s.timeMs / 10 % 100);
-                else {
+                else {                          // round MH (fork issue #38): past a minute as the times
                     int gap = s.timeMs - lr.riders[win].timeMs;
-                    snprintf(tm, sizeof tm, "+%d.%02d", gap / 1000, gap / 10 % 100);
+                    if (gap >= 60000)
+                        snprintf(tm, sizeof tm, "+%d:%02d.%02d", gap / 60000, gap / 1000 % 60, gap / 10 % 100);
+                    else
+                        snprintf(tm, sizeof tm, "+%d.%02d", gap / 1000, gap / 10 % 100);
                 }
                 PcUiText(x + w, y + 7.0f, 23.0f, PcUiAlpha(behind ? kPcUiRed : kPcUiWhite, in), tm,
                          kPcUiAlignRight | kPcUiBold);
