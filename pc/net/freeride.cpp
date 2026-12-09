@@ -52,7 +52,10 @@
 #include "main/sectionman.h"
 #include "replay/replay.h"
 #include "main/ssxapp.h"
+#include "object/instancenode.h"
+#include "object/objnode.h"
 #include "path/pathsys.h"
+#include "world/instancerecord.h"
 #include "world/world.h"
 #include "world/worldcache.h"
 #include "wscript/wscriptcache.h"
@@ -905,6 +908,34 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
     }
 }
 
+namespace {
+
+/**
+ * Round MR2: a Section command's gate stays shown. The stations' gates come in pairs that take turns, made for the
+ * career's one rider: the Load gate's collide script hides itself and shows the Activate gate, whose script hides
+ * itself and shows the Load gate again (HideInstance, ShowInstance, Section; DBC2_D's instances 120 and 148, before
+ * station D). With several riders, a rider close behind another found the gate hidden and had no Load or Activate:
+ * its location stayed behind it (a Marathon run: the backcountry's paths in station D, its run's finish never
+ * counted; Free Ride: its sections not in the union). Here the gate that ran the command is shown again as the game's
+ * ShowInstance does (its Hide node deleted), in a collide script only; the gate it showed stays shown: from the first
+ * rider through on, every rider passes both gates of a pair and has its own Load and Activate.
+ * @param changed  the command changed the rider's location (the log)
+ */
+void KeepGate(int being, int cmd, int location, bool changed)
+{
+    tInstanceRecord* inst = sFrWScriptMan && sFrWScriptMan->CollideInfo ? sFrWScriptMan->Inst : 0;
+    cInstanceNode* node = inst ? inst->m_pActiveNode : 0;
+    if (!node || !node->isType(ATYPE_HIDE))
+        return;
+    delete node;                    // (a rider still on the gate runs its script again: the command repeats, unlogged)
+    if (changed && !Quiet())
+        HostLog("freeroam", "AI tick %d: rider %d's %s gate to location %d (instance 0x%x) stays shown for the other "
+                "riders", SSXApp->Game->AI->AITick, being, cmd == kCmdLoad ? "Load" : "Activate", location,
+                inst->m_RID);
+}
+
+} // namespace
+
 /**
  * Hook freeroam_section (SectionFunc, the world scripts' Section command, once the script's rider is known to be a
  * human): the command becomes that rider's location (Load: its next, Activate: its current); UserSelect is ignored;
@@ -931,6 +962,7 @@ extern "C" int PcHook_freeroam_section(int being, int cmd, int location)
         if (!Quiet() && was != location)
             HostLog("freeroam", "AI tick %d: rider %d %s location %d", SSXApp->Game->AI->AITick, being,
                     cmd == kCmdLoad ? "approaches" : "enters", location);
+        KeepGate(being, cmd, location, was != location);
         return 1;
     }
     // Round MR: SkySwap (a station's gate) unloads the skies but the newest at once (cSectionMan::skySwap): a section
