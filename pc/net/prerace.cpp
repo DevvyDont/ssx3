@@ -128,8 +128,11 @@ void EndFast(const char* why)
     HostLog("race", "intro skipped: the rest of the pre-race ran unseen in %.0f ms (%s)", MsSince(s.fastNs), why);
 }
 
-/** The black quad over the whole picture (cFadeScreen::drawFade's draw, any alpha). */
-void DrawBlack(float alpha)
+/**
+ * The black quad over the whole picture (cFadeScreen::drawFade's draw, any alpha), in 2D layer @p layer (0-31: the
+ * draw state's layer bits; 31, the top, over everything; round SP: 8, the game's transitions' layer, under the HUD).
+ */
+void DrawBlack(float alpha, int layer = 31)
 {
     if (alpha <= 0.0f || !sPreG2D || !sPreGrMan)
         return;
@@ -139,7 +142,8 @@ void DrawBlack(float alpha)
     *gm->m_pCurrentDrawState = sPreDefaultDrawState;
     gm->SetViewportOrthographic(-1.0f, -1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0, 0);
     gm->SetView1(sPreIdentity);
-    gm->m_pCurrentDrawState->m_bitGroups[2] |= 0x3E0;
+    gm->m_pCurrentDrawState->m_bitGroups[2] = (gm->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0u)
+                                              | (((unsigned int)layer << 5) & 0x3E0u);
     gm->m_pCurrentDrawState->m_bitGroups[1] = (gm->m_pCurrentDrawState->m_bitGroups[1] & ~0x1800000) | 0x1000000;
     gm->m_pCurrentDrawState->m_bitGroups[1] &= ~0x300000;
     gm->m_pCurrentDrawState->m_bitGroups[1] &= ~0xFF000;
@@ -482,6 +486,22 @@ extern "C" void PcHook_transition_alpha(struct cTransitionMan* tm, float* alpha)
         sFade.frame = sPreGrMan->getCurrentFrameCount();
         sFade.alpha = *alpha;
     }
+}
+
+/**
+ * Round SP (fork issue #37; pc/net/spectate.cpp's switch between riders far apart): a black quad over the whole
+ * picture at @p alpha in the game's transitions' layer (8: under the HUD and the spectate prompt). The caller's
+ * viewport and view are kept.
+ */
+extern "C" void PcNetDrawBlackUnderHud(float alpha)
+{
+    if (alpha <= 0.0f || !sPreGrMan)
+        return;
+    sPreGrMan->PushViewport();
+    sPreGrMan->PushView();
+    DrawBlack(alpha, 8);
+    sPreGrMan->PopViewport();
+    sPreGrMan->PopView();
 }
 
 /**

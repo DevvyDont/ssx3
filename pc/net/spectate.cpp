@@ -46,6 +46,16 @@
 // whenever the heat under way differs from theirs; before, heat 1's finish stayed and heat 2 showed the prompt and
 // took L1 / R1 (trick buttons) as spectate presses while the rider still rode (the user's 2-heat Jam, 2026-12-07).
 //
+// Round SP (fork issue #37): a switch to a rider far from the one watched (kFarApart: another zone of a Marathon run
+// or a Free Ride, a far part of a course) fades. The old view is held while the picture fades to black (kFadeOutMs,
+// in the game's transitions' layer: under the HUD and the prompt); at black the choice is noted at that tick (the
+// camera jumps there), the black holds until the new place's streamed pages are in (cGameViewMan_isStreamReady and
+// no stream pause, at least kBlackFrames pictures, at most kLoadMaxMs), then it fades in (kFadeInMs). Presses while a
+// switch fades out move its target (no load: the camera has not moved); presses from the jump to kCooldownMs after the
+// fade-in wait, the last one kept, and act when the cooldown ends, so rapid presses no longer start a load each. A
+// switch to a rider near the watched one cuts at once, as before. The fade and the cooldown are this machine's
+// presentation (wall clock, first runs); only the choice by tick reaches the camera, as before.
+//
 // Tests: SSX3_NET_SPECTATE_TEST="T:b[,T:b...]" presses button b (l1, r1) on this machine's pad (PlatInputTestPress)
 // at race tick T, or "f+N:b" N ticks after the local rider's finish; SSX3_NET_SPECTATE_FROM=T lets this machine
 // spectate from race tick T as if its rider had finished there (its rider rides on: frames of any rider mid-race).
@@ -92,6 +102,9 @@ signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race 
 extern "C" int cOVStateManager_pauseOverlayActive(void);
 extern "C" float PcFovScale(float halfFov);              // pc/fov.cpp
 extern "C" float PcNetTransitionAlpha(void);             // pc/net/prerace.cpp: the game's fade drawn this frame
+extern "C" void PcNetDrawBlackUnderHud(float alpha);     // pc/net/prerace.cpp (round SP)
+extern "C" int cGameViewMan_isStreamReady(void* viewMan);
+extern "C" unsigned long long HostMonotonicNs(void);     // host/plat/eekernel.c
 extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, const t2Vector& scale);
 extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, tARGB* color, int alignX, int alignY);
 void GfxWorldMarkBegin(const void* key, const float anchor[3], const float toLayout[4][4]);   // host/gfx/gfxdraw.h
@@ -128,6 +141,14 @@ const float kHeadUp = 150.0f;   ///< the tag's anchor above the rider's position
 const float kFigureUp = 30.0f;  ///< round N3K: the anchor above a cut-scene figure's head bone (world z units)
 const float kTagScale = 0.42f;  ///< the tag's size at 100%, of the pop-out element's
 const float kNear = 2500.0f, kFar = 14000.0f, kFadeFrom = 6000.0f;
+/// round SP: riders further apart than this (world units) switch through a fade: the stream focus's radius is 45,000
+/// (RESIDENCY.md section 1), so a view this far off brings pages the old one did not hold
+const float kFarApart = 20000.0f;
+const double kFadeOutMs = 150.0;    ///< round SP: the old view's fade to black
+const double kFadeInMs = 250.0;     ///< the new view's fade from black
+const double kLoadMaxMs = 2000.0;   ///< the longest hold at black for the new place's pages
+const double kCooldownMs = 600.0;   ///< after a far switch's fade-in, presses wait this long
+const int kBlackFrames = 3;         ///< pictures at black after the jump (its camera placed, its pages asked for)
 
 const char* const kCharName[10] = {"MOBY", "KAORI", "ALLEGRA", "MAC", "ZOE", "GRIFF", "ELISE", "NATE", "PSYMON",
                                    "VIGGO"};
@@ -165,6 +186,41 @@ struct {
     int pick;                   ///< round SR (tests): a "T:N" test's rider N + 1 not yet used (0: none)
 } s = {-1, -1, -1, 0, 0, 0, -1, {}, 0, -2, 0, {}, 0, 0, 0, 0, 0};
 
+/** Round SP: a switch between riders far apart, this machine's presentation (first runs, wall clock). */
+enum eFade { kFadeNone, kFadeOut, kFadeBlack, kFadeIn };
+struct {
+    int phase;                  ///< eFade
+    int target;                 ///< the rider the fade-out leads to (-1: the local rider's own view)
+    unsigned long long t0;      ///< the phase's start (HostMonotonicNs)
+    int frame;                  ///< the jump's picture (the black's first)
+    unsigned long long coolUntil;   ///< presses wait until then (0: none)
+    int switches, faded;        ///< switches made, those through a fade (the log)
+} sFade;
+
+double MsSince(unsigned long long t)
+{
+    return (double)(HostMonotonicNs() - t) / 1e6;
+}
+
+/** The black's alpha this picture (0: no fade). */
+float FadeAlpha()
+{
+    switch (sFade.phase) {
+    case kFadeOut: {
+        const double a = MsSince(sFade.t0) / kFadeOutMs;
+        return a >= 1.0 ? 1.0f : (float)a;
+    }
+    case kFadeBlack:
+        return 1.0f;
+    case kFadeIn: {
+        const double a = 1.0 - MsSince(sFade.t0) / kFadeInMs;
+        return a <= 0.0 ? 0.0f : (float)a;
+    }
+    default:
+        return 0.0f;
+    }
+}
+
 void Reset()
 {
     s.finishTick = -1;
@@ -174,6 +230,7 @@ void Reset()
     s.applied = -2;
     for (int i = 0; i < s.nTests; i++)
         s.tests[i].done = 0;
+    memset(&sFade, 0, sizeof sFade);
 }
 
 /** Round HT1: the state is the race's and the heat's under way; a new race or heat starts it again. */
@@ -348,6 +405,98 @@ bool FigureAnchor(const cRider* r, float p[3])
     p[1] = head->y;
     p[2] = head->z + kFigureUp;
     return true;
+}
+
+/** Rider @p i of the view (-1: the local rider @p me, whose finish camera is near it). */
+const cRider* ViewRider(cAI* ai, const cRider* me, int i)
+{
+    return i >= 0 && i < kPcRaceSlots && ai->Riders[i] ? ai->Riders[i] : me;
+}
+
+/** Round SP: the distance between the riders of views @p a and @p b (world units). */
+float Apart(cAI* ai, const cRider* me, int a, int b)
+{
+    const cRider* ra = ViewRider(ai, me, a);
+    const cRider* rb = ViewRider(ai, me, b);
+    const float dx = ra->mPosition.x - rb->mPosition.x, dy = ra->mPosition.y - rb->mPosition.y;
+    const float dz = ra->mPosition.z - rb->mPosition.z;
+    return __builtin_sqrtf(dx * dx + dy * dy + dz * dz);
+}
+
+/** Round SP: presses wait (the black, the fade-in, the cooldown after it). */
+bool Cooling()
+{
+    return sFade.phase == kFadeBlack || sFade.phase == kFadeIn
+           || (sFade.coolUntil && HostMonotonicNs() < sFade.coolUntil);
+}
+
+/**
+ * Round SP: the view's way from @p was to @p w on a tick's first run. A near rider: noted at once (the cut). A far one:
+ * the fade-out starts, the view held; at black the choice is noted (the jump). A target changed back to the view
+ * held turns the fade-out into a fade-in from where it is.
+ */
+void Switch(cAI* ai, cRider* me, int tick, int was, int w)
+{
+    if (sFade.phase == kFadeOut) {
+        if (w == was) {                         // back to the view held: fade in from here
+            const double a = FadeAlpha();
+            sFade.phase = kFadeIn;
+            sFade.t0 = HostMonotonicNs() - (unsigned long long)((1.0 - a) * kFadeInMs * 1e6);
+            return;
+        }
+        sFade.target = w;
+        if (FadeAlpha() < 1.0f)
+            return;
+        Note(tick, w);                          // black: the jump
+        sFade.phase = kFadeBlack;
+        sFade.t0 = HostMonotonicNs();
+        sFade.frame = sSpecGrMan ? sSpecGrMan->getCurrentFrameCount() : 0;
+        return;
+    }
+    if (w == was)
+        return;
+    sFade.switches++;
+    const float apart = Apart(ai, me, was, w);
+    if (sFade.phase != kFadeNone || apart <= kFarApart) {
+        Note(tick, w);                          // near (or at black already: the black waits for this one's pages)
+        if (sFade.phase == kFadeBlack) {
+            sFade.t0 = HostMonotonicNs();
+            sFade.frame = sSpecGrMan ? sSpecGrMan->getCurrentFrameCount() : 0;
+        }
+        return;
+    }
+    sFade.faded++;
+    sFade.phase = kFadeOut;
+    sFade.target = w;
+    sFade.t0 = HostMonotonicNs();
+    HostLog("spectate", "race tick %d: the view fades to %s %d (%.0f units away: another place's pages)", tick,
+            w >= 0 ? "rider" : "the local rider's finish, rider", w >= 0 ? w : me->getAIIndex(), apart);
+}
+
+/**
+ * Round SP: once a picture, the black's end (the new place's pages in, or kLoadMaxMs) and the fade-in's (the
+ * cooldown's start).
+ */
+void Advance(cGame* game)
+{
+    static int sLast = -1;
+    const int frame = sSpecGrMan ? sSpecGrMan->getCurrentFrameCount() : 0;
+    if (frame == sLast || sFade.phase == kFadeNone || sFade.phase == kFadeOut)
+        return;
+    sLast = frame;
+    if (sFade.phase == kFadeBlack) {
+        const bool ready = game->ViewMan && cGameViewMan_isStreamReady(game->ViewMan) && !game->IsStreamPaused;
+        const double ms = MsSince(sFade.t0);
+        if ((!ready || frame - sFade.frame < kBlackFrames) && ms < kLoadMaxMs)
+            return;
+        HostLog("spectate", "the view's new place %s after %.0f ms at black (%d pictures)",
+                ready ? "streamed in" : "not streamed in yet (the hold's limit)", ms, frame - sFade.frame);
+        sFade.phase = kFadeIn;
+        sFade.t0 = HostMonotonicNs();
+    } else if (MsSince(sFade.t0) >= kFadeInMs) {
+        sFade.phase = kFadeNone;
+        sFade.coolUntil = HostMonotonicNs() + (unsigned long long)(kCooldownMs * 1e6);
+    }
 }
 
 /**
@@ -540,6 +689,7 @@ extern "C" void PcNetSpectateInput(struct cGame* game)
     }
     s.prevL1 = l1;
     s.prevR1 = r1;
+    Advance(game);
 }
 
 extern "C" void PcNetSpectateTick(struct cGame* game)
@@ -560,18 +710,19 @@ extern "C" void PcNetSpectateTick(struct cGame* game)
                     me->mFinishTime >= 0.0f ? "past the line" : "riding (SSX3_NET_SPECTATE_FROM)", tick + kPromptTicks);
         }
         // From the choice in force before this tick (a reload's first runs replay older ticks: the history holds)
-        int was = ChoiceAt(tick - 1), w = was;
+        const int was = ChoiceAt(tick - 1);
+        int w = sFade.phase == kFadeOut ? sFade.target : was;  // round SP: a fade-out leads on to its target
         if (w >= 0 && !Racing(ai, w, me))
             w = Next(ai, me, w, 1);             // it finished: the next one still racing, or none
-        if (s.finishTick >= 0 && tick >= s.finishTick + kPromptTicks && s.press)
+        const bool cooling = Cooling();         // round SP: the press waits (kept) until the cooldown's end
+        if (s.finishTick >= 0 && tick >= s.finishTick + kPromptTicks && s.press && !cooling)
             w = Next(ai, me, w, s.press);
-        if (s.finishTick >= 0 && s.pick > 0 && Racing(ai, s.pick - 1, me))
-            w = s.pick - 1;                     // round SR: a "T:N" test
-        s.press = 0;
-        s.pick = 0;
+        if (s.finishTick >= 0 && s.pick > 0 && Racing(ai, s.pick - 1, me) && !cooling)
+            w = s.pick - 1;                     // round SR: a "T:N" test (round SP: it waits as a press does)
+        if (!cooling)
+            s.press = s.pick = 0;
         s.watched = w;
-        if (w != was)
-            Note(tick, w);
+        Switch(ai, me, tick, was, w);
     }
     Apply(game, ai, me, tick);
 }
@@ -638,7 +789,7 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
     // (its transitions draw in layer 8, under these tags: the tags fade with them). Round N3K: and through the
     // race-prep cut scene, over the figures as its animation poses them (FigureAnchor)
     const bool shown = ai->CurrentAIState >= AIS_PreRace && ai->CurrentAIState <= AIS_EndRace;
-    const float fade = 1.0f - PcNetTransitionAlpha();
+    const float fade = (1.0f - PcNetTransitionAlpha()) * (1.0f - FadeAlpha());  // round SP: and a switch's fade
     if (!sOn || !shown || fade <= 0.0f || !h || !h->mpHUDFont || !cam)
         return;
     cRider* me = LocalRider(ai);
@@ -731,11 +882,14 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
     cOVStateHUD1P* h = Hud(game);
     if (!h || state != h)
         return;                                 // drawn over the HUD state only
+    Advance(game);                              // round SP: a switch's fade (also when no tick runs: a stream pause)
+    PcNetDrawBlackUnderHud(FadeAlpha());
     cRider* me = LocalRider(ai);
     int tick = PcRaceTick();
     if (!h->mpHUDFont || !me || tick < s.finishTick + kPromptTicks)
         return;
-    int watched = ChoiceAt(tick);
+    // round SP: a fade-out names the rider it leads to (the view still the old one)
+    int watched = sFade.phase == kFadeOut ? sFade.target : ChoiceAt(tick);
     if (watched < 0 && Next(ai, me, -1, 1) < 0)
         return;                                 // nobody left to watch
     unsigned char rgb[3] = {255, 255, 255};
