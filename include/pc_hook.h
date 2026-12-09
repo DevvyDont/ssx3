@@ -433,6 +433,10 @@ PC_HOOK_DECL_INT(marathon_rewards, (int rider));
  * network game's one choice), not the career's peak challenge screen (its Transport and Restart choices); nonzero:
  * handled. @p event the game event. */
 PC_HOOK_DECL_INT(marathon_results, (int event));
+/* Round MR: cGMTimeHandler::init, cGMPointHandler::init (the peak events' handlers): a Marathon run's character table
+ * (cGameModeMan::iCharacters, iCheatCharacters: the results' rows) holds every rider's, not the one player's alone.
+ * @p gm the game mode manager. */
+PC_HOOK_DECL(marathon_lineup, (struct cGameModeMan* gm));
 /* Round FR: freeroam_collect_inst (cCollectPool_collectInst, a location's global scripts listing its collectibles): a
  * multi-rider free ride takes every collectible out of the world, as every game path but the career's does (nonzero:
  * out; D8: no collectibles). */

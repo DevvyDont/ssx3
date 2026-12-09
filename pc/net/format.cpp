@@ -968,7 +968,7 @@ extern "C" void PcNetFormatResultsRows(int* count)
     const int n = ai->NumberOfPlayersAllocated < kSlots ? ai->NumberOfPlayersAllocated : kSlots;
     if (n <= *count)
         return;
-    HostLog("jam", "results: %d rows, every rider (the game's two-player trick event lists %d)", n, *count);
+    HostLog("jam", "results: %d rows, every rider (the game lists %d: a two-rider event's screen)", n, *count);
     *count = n;
 }
 

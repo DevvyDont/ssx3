@@ -2266,6 +2266,7 @@ void cGMTimeHandler::init()
     gm3->bIsLastHeat = 0;
     gm3->bAreResultsLocked = 0;
     uiTrackProgress = 0;
+    PC_HOOK(marathon_lineup, cGameModeHandler_pManager); // PC: a Marathon run: every rider's character (pc/net)
 }
 #endif
 
@@ -2832,6 +2833,7 @@ void cGMPointHandler::init()
     gm4->bIsLastHeat = 0;
     gm4->bAreResultsLocked = 0;
     uiTrackProgress = 0;
+    PC_HOOK(marathon_lineup, cGameModeHandler_pManager); // PC: a Marathon run: every rider's character (pc/net)
 }
 #endif
 

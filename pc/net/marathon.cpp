@@ -89,6 +89,8 @@ struct Cfg {
     int reattaching;            // 1 while PcNetMarathonRider re-attaches a rider (freeroam_spawn leaves it alone)
     int bots;                   // SSX3_MARATHON_BOTS
     int lastLogged[kRiders];    // the last attachment logged per rider (a re-simulated tick logs nothing)
+    int character[kRiders];     // the descriptor's characters and cheat characters (marathon_lineup)
+    int cheat[kRiders];
 };
 Cfg sCfg;
 
@@ -212,6 +214,10 @@ extern "C" void PcNetMarathonLoad(const PcRaceDesc* d)
     sCfg.event = d->gameEvent;
     sCfg.location = d->location;
     sCfg.humans = d->humans;
+    for (int i = 0; i < kRiders; i++) {
+        sCfg.character[i] = i < d->riders ? d->slot[i].character : -1;
+        sCfg.cheat[i] = i < d->riders ? d->slot[i].cheatCharacter : -1;
+    }
     const char* b = getenv("SSX3_MARATHON_BOTS");
     sCfg.bots = b && *b == '1';
     HostLog("marathon", "a Marathon run: event %d (%s, Peak %d's), location %d, %d humans%s", d->gameEvent,
@@ -499,6 +505,31 @@ extern "C" int PcHook_marathon_results(int event)
         return 0;
     HostLog("marathon", "event %d's results: the final standings, every rider (not the peak challenge screen)", event);
     return 1;
+}
+
+/**
+ * Hook marathon_lineup (cGMTimeHandler::init, cGMPointHandler::init): a Marathon run's character table holds every
+ * rider's character and cheat character, from the descriptor (as the riders ride them). The peak events' handlers
+ * write the one player's and leave the rest -1: the results named rider 0 alone, the other rows blank.
+ * @param gm  the game mode manager
+ */
+extern "C" void PcHook_marathon_lineup(struct cGameModeMan* gm)
+{
+    if (!PcNetMarathonOn() || !gm)
+        return;
+    char line[120];
+    int n = 0;
+    for (int i = 0; i < kRiders && i < sCfg.humans; i++) {
+        if (sCfg.character[i] < 0 || sCfg.character[i] >= 10)
+            continue;                       // (a slot with no character: the game's entry stays)
+        gm->iCharacters[i] = sCfg.character[i];
+        gm->iCheatCharacters[i] = sCfg.cheat[i] > 0 ? sCfg.cheat[i] : 0;
+        n += snprintf(line + n, sizeof line - (size_t)n, "%s%d: %d", n ? "; " : "", i, sCfg.character[i]);
+        if (n >= (int)sizeof line)
+            n = (int)sizeof line - 1;
+    }
+    if (!PcRollbackResimulating())
+        HostLog("marathon", "the line-up (rider: character): %s", n ? line : "none");
 }
 
 extern "C" void PcHook_marathon_paths_end(char* paths)
