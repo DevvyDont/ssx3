@@ -893,13 +893,16 @@ extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoi
 
 /**
  * Hook freeroam_finish (cRider::flagEventPathEvent, before its finish test): never the game's finish in the free ride;
- * with finish zones on, a rider's first finish line is recorded (the session ends once every rider has one).
+ * with finish zones on, a rider's first finish line is recorded (the session ends once every rider has one). Round
+ * AF: the test fault SSX3_RACE_MISS_TEST (PcRaceMissTest) clears it for its rider in any descriptor race.
  * @param rider   the rider at the path event
  * @param type    the event (ePathEventType; PE_FinishLine 1)
  * @param finish  the game's "trigger the finish line", cleared in the free ride
  */
 extern "C" void PcHook_freeroam_finish(struct cRider* rider, int type, int* finish)
 {
+    if (finish && type == PE_FinishLine && rider && PcRaceMissTest(((const cRider*)rider)->mAIIndex))
+        *finish = 0;                    // round AF: a test fault, the rider misses the line (pc/net/race.cpp)
     if (!PcNetFreeRideOn() || !finish)
         return;
     *finish = 0;

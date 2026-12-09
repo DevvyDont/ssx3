@@ -119,6 +119,10 @@ unsigned int AIrand();
 extern "C" void cCamera_switchChaseControllerTargetRider(void* camera, void* rider);
 extern "C" void cGame_exit(void* game, int toFrontEnd);
 extern int cGameModeMan_iRanking[];                     // main/gamemode: each rider's place (0-based)
+extern int cGameModeMan_iCharRank[];                    // main/gamemode: the rider in each place
+extern "C" int cAI_isRaceFinished(void* ai);            // ai/ai: every human has crossed the finish line
+extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cBERules_getMaxDelaySecs();             // be/beintoption: the largest head start of the rules
 extern "C" void cOVState_triggerTextFade(void* state, char* objName, char* animName);
 extern "C" void cUIState_hideObjSafe(void* state, char* name);
@@ -1602,6 +1606,37 @@ extern "C" void PcHook_net_results_highlight(struct cUIState* state, int* first,
     HostLog("race", "results: the local human's row marked: P%d, row %d", s.view + 1, row);
 }
 
+namespace {
+
+/**
+ * Round AF (fork issue #25): a Race's results (no match over heats: its rows are the match's) read "DNF" on every row
+ * whose rider did not finish. The game writes it on its two humans' rows only; an AI rider's or slots 2-5's row read
+ * the did-not-finish time (360000 ticks: "100:00").
+ * @return the rows marked
+ */
+int MarkRaceDnfRows(const cUIState* st, const cAI* ai)
+{
+    int marked = 0;
+    for (int i = 0; i < ai->NumberOfRidersAllocated && i < kPcRaceSlots && st->mpScreen; i++) {
+        const int r = cGameModeMan_iCharRank[i];
+        if (r < 0 || r >= kPcRaceSlots || !cGameModeMan::bDidNotFinish[r])
+            continue;
+        char buf[32];
+        snprintf(buf, sizeof buf, str_timePointspct_d, i + 1);
+        cUIThing* t = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32(buf));
+        if (!t)
+            continue;
+        ((cUIText*)t)->setAsciiString("DNF");
+        marked++;
+    }
+    return marked;
+}
+
+const int kRaceDnfTicks = 360000;       // cGMMPRaceHandler's did-not-finish time (100 minutes)
+int sFinishLogged = -1;                 // round AF: the race and heat whose finish was logged (its first simulation)
+
+} // namespace
+
 /**
  * net_results_medals (cOVState_FINAL_STANDINGS::onGainTransition, its medals just set; round N7): the screen has one
  * gold, one silver and one bronze icon, by the first three rows, and the game shows the medal of each of its two
@@ -1617,6 +1652,11 @@ extern "C" void PcHook_net_results_medals(struct cUIState* state)
     PcNetMatchResultsScreen(state);                             // round OL1a: a match's rows read its totals
     if (!s.results || !ai || PcNetFormatResultsScreen(state))  // round OM1a: a Showoff's medals and outcome line
         return;
+    if (cBENewRaceInterface_newRace.cGameMode == 0 && PcNetMatchHeats() < 2) {
+        const int marked = MarkRaceDnfRows(state, ai);          // round AF: every did-not-finish row reads DNF
+        if (marked)
+            HostLog("race", "results: %d rows read DNF", marked);
+    }
     char* const icon[3] = {str_gold, str_silver, str_bronze};
     int mode = cBENewRaceInterface_newRace.cGameMode, heat = SSXApp->GameModeMan->iHeatNum;
     if (heat != 3 && mode != 5 && mode != 6) {
@@ -1656,6 +1696,111 @@ extern "C" void PcHook_net_results_medals(struct cUIState* state)
             n = (int)sizeof shown - 1;
     }
     HostLog("race", "results: medals (every human's): %s", n ? shown : "none");
+}
+
+/** Round AF: the test fault SSX3_RACE_MISS_TEST, a rider who misses the finish line (pc/net/race.h). */
+extern "C" int PcRaceMissTest(int rider)
+{
+    static int sMiss = -2;
+    if (sMiss == -2) {
+        const char* e = getenv("SSX3_RACE_MISS_TEST");
+        sMiss = e && *e >= '0' && *e <= '9' ? atoi(e) : -1;
+    }
+    if (sMiss < 0 || rider != sMiss || s.phase == kIdle)
+        return 0;
+    static int sLogged = -1;
+    if (sLogged != s.races * 16 + PcNetMatchHeat() && !PcRollbackResimulating()) {
+        sLogged = s.races * 16 + PcNetMatchHeat();
+        HostLog("race", "race %d: rider %d misses the finish line at race tick %d (SSX3_RACE_MISS_TEST, a test fault)",
+                s.races, rider, s.curTick);
+    }
+    return 1;
+}
+
+/**
+ * Round AF (fork issue #25), from hook net_event_finish (cGameModeMan::raceFinish, right after cGMMPRaceHandler ranked
+ * the riders): an online Race's places once every human has crossed. The handler gives each rider still on the course
+ * the game's estimate (cRider_estimateFinishTick: the race clock plus its distance left at its average speed) and
+ * ranks by time. A rider past its track path's end without the finish line's event (an AI rider stood at the bottom of
+ * a backcountry course: round EV's known issue) has a negative distance left: its estimate fell before the clock, and
+ * it was placed ahead of humans who crossed after it. Here a rider who did not cross is never placed ahead of one who
+ * did: an estimate later than every crossing stays its result (the 2003 game's projection for a rider still racing);
+ * an earlier one is a did-not-finish (360000, the handler's). The places are then the crossings and the projections by
+ * time, the did-not-finish riders after them by their estimate, equal times in rider order (an insertion sort: the same
+ * places on every machine). A race whose every estimate is after every crossing keeps the game's tables untouched.
+ * The game's tables only (no rider state): the results, the server's standings line and the hub read them.
+ * @param rider the rider whose result the handler just stored
+ */
+extern "C" void PcRaceEventFinish(int rider)
+{
+    cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+    cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (s.phase == kIdle || !gm || !ai || gm->iCurrModeHandler != cGameModeMan::kHANDLER_MPRACE
+        || !gm->bAreResultsLocked || !cAI_isRaceFinished(ai) || rider < 0 || rider >= kPcRaceSlots)
+        return;
+    const int n = ai->NumberOfRidersAllocated < kPcRaceSlots ? ai->NumberOfRidersAllocated : kPcRaceSlots;
+    int key[kPcRaceSlots], crossed[kPcRaceSlots], dnf[kPcRaceSlots], order[kPcRaceSlots];
+    int latest = -1, act = 0;
+    for (int i = 0; i < n; i++) {
+        const cRider* r = ai->Riders[i];
+        key[i] = (int)cGameModeMan::uiFinalScores[i];
+        // crossed: its own finish tick is its result (an AI rider crossing after the race's end keeps its estimate)
+        crossed[i] = r && r->mFinishTime >= 0.0f && !cGameModeMan::bDidNotFinish[i] && key[i] == r->mFinishTick;
+        if (crossed[i] && key[i] > latest)
+            latest = key[i];
+    }
+    for (int i = 0; i < n; i++) {
+        const int was = cGameModeMan::bDidNotFinish[i] != 0;
+        dnf[i] = !crossed[i] && (was || key[i] <= latest);
+        act |= dnf[i] && (was ? key[i] != kRaceDnfTicks : 1);  // (the handler re-estimates a marked rider each time)
+    }
+    if (sFinishLogged != s.races * 16 + PcNetMatchHeat() && !PcRollbackResimulating()) {
+        sFinishLogged = s.races * 16 + PcNetMatchHeat();
+        char line[400];
+        int k = 0;
+        for (int i = 0; i < n && k < (int)sizeof line - 70; i++) {
+            const cRider* r = ai->Riders[i];
+            if (crossed[i] || !r)
+                k += snprintf(line + k, sizeof line - (size_t)k, "%s%d: crossed, %d", i ? "; " : "", i, key[i]);
+            else
+                k += snprintf(line + k, sizeof line - (size_t)k, "%s%d: not across, %s %d, %.0f cm left", i ? "; " : "",
+                              i, cGameModeMan::bDidNotFinish[i] ? "did not finish" : "estimate", key[i],
+                              r->mDistToFinish);
+        }
+        HostLog("race", "race %d at the finish (race tick %d; rider: state, time): %s", s.races, s.curTick, line);
+    }
+    if (!act)
+        return;
+    for (int i = 0; i < n; i++) {
+        order[i] = i;
+        if (!dnf[i] || cGameModeMan::bDidNotFinish[i])
+            continue;
+        if (!PcRollbackResimulating())
+            HostLog("race", "race %d: rider %d did not cross the finish line; its estimate %d is not after the last "
+                    "crossing (%d): did not finish", s.races, i, key[i], latest);
+        cGameModeMan::bDidNotFinish[i] = 1;
+    }
+    for (int i = 1; i < n; i++) {               // (dnf, time, rider), smallest first: a stable insertion sort
+        const int r = order[i];
+        int j = i;
+        while (j > 0 && (dnf[order[j - 1]] > dnf[r] || (dnf[order[j - 1]] == dnf[r] && key[order[j - 1]] > key[r]))) {
+            order[j] = order[j - 1];
+            j--;
+        }
+        order[j] = r;
+    }
+    const int before = cGameModeMan_iRanking[rider];
+    for (int p = 0; p < n; p++) {
+        cGameModeMan_iRanking[order[p]] = p;
+        cGameModeMan_iCharRank[p] = order[p];
+        if (dnf[order[p]])
+            cGameModeMan::uiFinalScores[order[p]] = kRaceDnfTicks;
+    }
+    cRider* r = ai->Riders[rider];
+    if (r && cGameModeMan_iRanking[rider] >= 3)
+        r->ShouldCelebrateAtFinish = 0;         // the handler's rule (4th or worse) on the new place
+    else if (r && before >= 3 && !cGameModeMan::bDidNotFinish[rider])
+        r->ShouldCelebrateAtFinish = 1;         // (the rider's default, which the handler cleared)
 }
 
 /**

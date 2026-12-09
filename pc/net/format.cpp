@@ -862,11 +862,13 @@ extern "C" void PcHook_net_trick_ranked(int rider)
  * net_trick_ranked: in a Jam or a Showoff a rider on AUTO (never came back) finishes with its frozen score, and once
  * the event is over every rider is ranked (a Jam, or 3-6 riders without a format) or the 1v1 decided (Showoff). The
  * handler's own ranking (sortScores(2)) covers riders 0 and 1 only (O1's L1), and its celebration the better of the
- * two: the rider whose finish ended the event celebrates when it won.
+ * two: the rider whose finish ended the event celebrates when it won. Round AF: first, an online Race's places
+ * (PcRaceEventFinish: a rider who never crossed the finish line is placed after every rider who did).
  * @param rider the rider index
  */
 extern "C" void PcHook_net_event_finish(int rider)
 {
+    PcRaceEventFinish(rider);   // round AF (fork issue #25): a Race's riders who never crossed (pc/net/race.cpp)
     cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
     cAI* ai = Ai();
     if (!gm || !ai || gm->iCurrModeHandler != kRivalPointHandler || !sSim.on || !PcRaceActive() || rider < 0

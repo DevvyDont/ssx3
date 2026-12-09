@@ -237,6 +237,22 @@ typedef struct PcRaceResultRow {
 } PcRaceResultRow;
 
 /**
+ * Round AF (fork issue #25; hook net_event_finish, after the event's handler stored rider @p rider's result): an online
+ * Race's places once every human has crossed: a rider who never crossed the finish line is placed after every rider
+ * who did (its estimate when that is later than every crossing, else a did-not-finish). Nothing outside a descriptor
+ * race's Race (cGMMPRaceHandler), nor when the game's places already hold.
+ */
+void PcRaceEventFinish(int rider);
+
+/**
+ * Round AF (a test fault, fork issue #25): SSX3_RACE_MISS_TEST=R makes race rider R (cRider::mAIIndex) of a descriptor
+ * race miss the finish line: its track path's finish event does not count (hook freeroam_finish), so it rides on past
+ * the line and the game estimates its time at the race's end. It changes the simulation: set it on every machine.
+ * @return 1 when rider @p rider's finish line does not count
+ */
+int PcRaceMissTest(int rider);
+
+/**
  * Round LS (the online return screen, pc/hub/hubreturn.cpp): the standings of the race that ended last on this machine
  * (simulation state at its end, read when the race's standings are logged; a match's are its totals), by rider.
  * @param race   out: its PcRaceNumber
