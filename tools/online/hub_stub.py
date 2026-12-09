@@ -1173,7 +1173,8 @@ def settings_line(settings):
     (hub_check's check_rules compares the race's descriptor with the last one before each start)."""
     track, event = settings["track"], track_event(settings["track"])
     c = course_of(track)
-    mode, code = lobby_mode(event, settings["rules"].get("format")), EVENT_CODES[event]
+    mode = lobby_mode(event, settings["rules"].get("format"))
+    code = event_codes(event, int(track.get("location", 0)))       # a Marathon run's: its start's peak's event
     return (f"{EVENT_NAMES[event]} at {track.get('location')} ({c.type if c else 'pack'} {mode}: mode {code[0]}, "
             f"event {code[1]}); rules: {'; '.join(rules_lines(settings['rules'], event))}")
 
@@ -2489,6 +2490,19 @@ class Race:
         self.told_exit = False                  # round N10: the stub told the server to exit (--race-minutes)
         self.tokens = {}                        # slot -> the connect token sent (a Rejoin sends it again)
 
+    def limit_minutes(self):
+        """How long this race server may run before the stub tells it to exit: --race-minutes (12) per heat, and
+        longer for the events whose own clock runs past it: a Marathon run (its career clock: Peak 2 19 min, All Peak
+        30 min) and a Free Ride session (its timer; no timer: 3 hours, the host ends it), each with 10 min for the
+        loading, the results and slow riders."""
+        base = ARGS.race_minutes * max(1, int(self.rules.get("heats", 1) or 1))
+        if self.event in MARATHON:
+            return max(base, 45.0)
+        if self.event == "freeride":
+            session = int(self.rules.get("session", 0) or 0)
+            return max(base, session / 60.0 + 10.0 if session > 0 else 180.0)
+        return base
+
     def match_json(self):
         riders = [member_json(a, i + 1, c) for i, (a, c) in enumerate(zip(self.humans, self.chars))]
         riders += [ai_json(c) for c in self.ai_chars]
@@ -2633,7 +2647,7 @@ class Race:
             log(f"race {self.id}: race.ready to {', '.join(a.name for a in self.humans)}")
         # the results at the race's end: the server's standings line (it exits just after; a real service gets them
         # from the server's report), else its exit; a server past --race-minutes is told to exit
-        end = time.time() + ARGS.race_minutes * 60
+        end = time.time() + self.limit_minutes() * 60
         while self.proc.poll() is None and not self.standings() and time.time() < end:
             time.sleep(0.25)
         if self.proc.poll() is None and not self.standings():
