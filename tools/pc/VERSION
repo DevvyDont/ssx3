@@ -1,8 +1,1 @@
-# The PC port's version (round VS; tools/pc/README.md "Versions"): SemVer, MAJOR.MINOR.PATCH-TAG, on the first line
-# that is not a comment. TAG is the stage, "alpha" for now. A build's id adds the fork commit as SemVer build metadata:
-#   a release (tools/pc/release.sh)   0.2.0-alpha+<fork8>                e.g. 0.2.0-alpha+579dd0a6
-#   any other build (host_build.py)   0.2.0-alpha.dev+<fork8>[.local]    .local: host/, pc/ or this file changed
-# Alpha 1 (a1-579dd0a6-713e6c8d, released before this file) counts as 0.1.0. Alpha N is 0.N.0; a hotfix of a release
-# bumps PATCH. Bump this line in its own commit before release.sh, which refuses a version released from another
-# commit (tools/pc/RELEASES).
-0.3.0-alpha
+0.4.0-alpha
