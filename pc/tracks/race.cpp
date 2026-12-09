@@ -102,6 +102,7 @@
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/overlay.h"
 #include "../net/format.h"
+#include "../net/race.h"
 #include "../net/rollback.h"
 #include "tracks.h"
 
@@ -856,7 +857,10 @@ void Autopilot(cGame* game)
             HostLog("tracks", "SSX3_TRACK_AUTOPILOT: the input bot drives player 1 (a test switch)");
     }
     cInputPad* dev = SSXApp ? SSXApp->InputPads[0] : 0;
-    if (!sRace.autopilot || !dev || !game->AI || !game->AI->Players[0])
+    // round MR2: the local slot's player (SSX3_RACE_SLOT); Players[0] is slot 0's: it steered another slot's rider
+    const int local = PcRaceLocalSlot() > 0 && game->AI && PcRaceLocalSlot() < game->AI->NumberOfPlayersAllocated
+                          ? PcRaceLocalSlot() : 0;
+    if (!sRace.autopilot || !dev || !game->AI || !game->AI->Players[local])
         return;
     // The input bot keeps counters of its own (pc/net/netglue.cpp: the server's, which never rolls back), so a
     // re-simulated tick replays the pad its first run drove, as a recorded human pad is replayed; computed again,
@@ -876,7 +880,7 @@ void Autopilot(cGame* game)
     float v[24];
     const bool replayed = (replay > 0 && replay < 10) || replay == 13 || replay == 14;
     if (replayed || game->AI->CurrentAIState == AIS_EndRace || game->AI->isRaceFinished() ||
-        !PcNetGlueBot(game, static_cast<cRider*>(game->AI->Players[0])->mAIIndex, v)) {
+        !PcNetGlueBot(game, static_cast<cRider*>(game->AI->Players[local])->mAIIndex, v)) {
         if (sRace.autopilotHeld)
             HostLog("tracks", "autopilot: lets go of the pad at AI tick %d (AI state %d, replay state %d)",
                     game->AI->AITick, game->AI->CurrentAIState, replay);
