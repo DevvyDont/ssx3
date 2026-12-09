@@ -3078,6 +3078,7 @@ void cRiderHandler::writeToReplayFrame(cBxReplayFrame* data)
     int ids[2];
     ids[0] = cPathSys_getTrackPathIndex(gPaths, this->cGroundMotion::TrackPath);
     ids[1] = cPathSys_getAIPathIndex(gPaths, this->cGroundMotion::AIPath);
+    PC_HOOK(marathon_replay_paths, this, ids, 1); // PC: a Marathon rider's own path system's (pc/net/marathon.cpp)
     st->write((const char*)ids, 8);
 }
 #endif
@@ -3192,6 +3193,7 @@ void cRiderHandler::readFromReplayFrame(cBxReplayFrame* data)
     st->read((char*)ids, 8);
     this->cGroundMotion::TrackPath = (cTrackPath*)cPathSys_getTrackPath(gPaths, ids[0]);
     this->cGroundMotion::AIPath = (cAIPath*)cPathSys_getAIPath(gPaths, ids[1]);
+    PC_HOOK(marathon_replay_paths, this, ids, 0); // PC: a Marathon rider's own path system's (pc/net/marathon.cpp)
     cFocusBox* focusBox = this->cGroundMotion::mFocusBox;
     if (focusBox != 0) {
         focusBox->Position = this->cGroundMotion::mPosition;

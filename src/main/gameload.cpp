@@ -878,6 +878,7 @@ void cGame::purge()
     delete SkyBox;
     delete FogMan;
     delete LensFxMan;
+    PC_HOOK(marathon_paths_end, gPaths); // PC: a Marathon run's other path systems freed (pc/net/marathon.cpp)
     cPathSys_purgePaths(gPaths);
     cBXNash_purgeTheAIFwdDiffCache(BXNash);
     delete MenuSys;

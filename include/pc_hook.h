@@ -416,6 +416,15 @@ PC_HOOK_DECL_INT(freeroam_paths, (int section));
  * multi-rider free ride on a course goes through the event start (EventStart, PreEvent: the race layer's barrier, Gate,
  * Riding) as the backcountry's does. @p next the next state, @p startup its startup flag. */
 PC_HOOK_DECL(freeroam_track_start, (int* next, int* startup));
+/* Round MR (pc/net/marathon.cpp; docs/online/MODES_ONLINE.md section 18): a Marathon run (a peak run for 1-6 riders)
+ * keeps each location's path file as that location's own path system instead of replacing gPaths (marathon_paths:
+ * cAI::swaploadInjectedPathFile, a file the game's rule accepted; nonzero, handled: the file is the hook's); the game's
+ * unload frees them before it purges gPaths (marathon_paths_end: cGame::purge, @p paths gPaths). */
+PC_HOOK_DECL_INT(marathon_paths, (int section, char* data));
+PC_HOOK_DECL(marathon_paths_end, (char* paths));
+/* Round MR: a replay frame's path ids (cRiderHandler::writeToReplayFrame / readFromReplayFrame, @p write 1 / 0): a
+ * Marathon rider's paths are its own location's, not gPaths' (@p ids: the track and AI path's). */
+PC_HOOK_DECL(marathon_replay_paths, (struct cRider* rider, int* ids, int write));
 /* Round FR: freeroam_collect_inst (cCollectPool_collectInst, a location's global scripts listing its collectibles): a
  * multi-rider free ride takes every collectible out of the world, as every game path but the career's does (nonzero:
  * out; D8: no collectibles). */

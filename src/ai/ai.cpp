@@ -1072,6 +1072,8 @@ bool cAI::swaploadInjectedPathFile(int uiSectionID, int mode, int data)
 ok:
     if (lvl < 22)
     {
+        if (PC_HOOK_HANDLED(marathon_paths, lvl, (char*)data)) // PC: a Marathon run keeps each location's (pc/net)
+            return true;
         cPathSys_purgePaths(gPaths);
         cPathSys_loadInjectedPaths(gPaths, data);
         if ((void*)SSXApp->Game->AI == 0)
