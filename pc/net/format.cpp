@@ -963,7 +963,7 @@ extern "C" void PcNetFormatLogResults(const struct cGame* game, int race)
 extern "C" void PcNetFormatResultsRows(int* count)
 {
     const cAI* ai = Ai();
-    if (!ai || !(Jam() || Wide()))
+    if (!ai || !(Jam() || Wide() || PcNetMarathonOn()))   // round MR: a Marathon run's too (the game lists 2)
         return;
     const int n = ai->NumberOfPlayersAllocated < kSlots ? ai->NumberOfPlayersAllocated : kSlots;
     if (n <= *count)

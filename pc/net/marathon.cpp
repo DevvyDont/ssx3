@@ -485,6 +485,22 @@ extern "C" int PcHook_marathon_rewards(int rider)
     return 1;
 }
 
+/**
+ * Hook marathon_results (cOVStateManager_getResultsOverlay): a Marathon run's results are the final standings, every
+ * rider by place with the network game's one choice (to the menus), as every online race's. The game's peak events
+ * open the career's peak challenge screen: one player's time or points against the goal, and the choices Transport,
+ * Restart and Quit, which an online race cannot take.
+ * @param event  the game event (6-11)
+ * @return 1 (the final standings) in a Marathon run, else 0
+ */
+extern "C" int PcHook_marathon_results(int event)
+{
+    if (!PcNetMarathonOn())
+        return 0;
+    HostLog("marathon", "event %d's results: the final standings, every rider (not the peak challenge screen)", event);
+    return 1;
+}
+
 extern "C" void PcHook_marathon_paths_end(char* paths)
 {
     (void)paths;

@@ -35,7 +35,8 @@
 // freeroam_section, freeroam_game_mode, freeroam_cash, freeroam_collectible, freeroam_spawn, freeroam_finish,
 // freeroam_mission, freeroam_paths, freeroam_collect_inst, freeroam_hud, freeroam_hud_clock, freeroam_track_start
 // (pc/net/freeride.cpp);
-// marathon_paths, marathon_paths_end, marathon_replay_paths, marathon_rewards (pc/net/marathon.cpp);
+// marathon_paths, marathon_paths_end, marathon_replay_paths, marathon_rewards,
+// marathon_results (pc/net/marathon.cpp);
 // net_trick_finish, net_trick_ranked, net_event_finish, net_contact_off, net_checkpoint, net_rider_clock,
 // net_hud_clock, net_sound_clock, rider_draw, net_hud_standings (pc/net/format.cpp);
 // jam_pickup_touch, wscript_callc, jam_pickup_hidden, jam_pickup_flight, jam_pickup_xf, jam_object_hits

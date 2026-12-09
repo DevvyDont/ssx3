@@ -118,6 +118,8 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_getResultsOverlay);
  */
 extern "C" int cOVStateManager_getResultsOverlay(int currentGameEvent, int currentHeat)
 {
+    if (PC_HOOK_HANDLED(marathon_results, currentGameEvent)) // PC: an online Marathon run: every rider (pc/net)
+        return kOVSTATE_FINAL_STANDINGS;
     if ((unsigned int)(currentGameEvent - kGAMEEVENT_TIME_PEAK1) < 6) {
         return kOVSTATE_PEAKCHAL_RESULTS;
     }

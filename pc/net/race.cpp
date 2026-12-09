@@ -134,6 +134,9 @@ extern char str_at_TextPulseWhiteOrange[];  // the rows' highlight: the human's 
 extern char str_gold[];                 // the results' medal icons, one each, by the first three rows
 extern char str_silver[];
 extern char str_bronze[];
+extern char str_title_b[];              // "title": the results' title
+extern char str_helptext_b[];           // "helptext": its help line
+extern char str_kT_OVRCMNMultiPlayResults[];    // the title of the network game's results (game path 2)
 extern const char str_ReplayCache[];    // the replay caches' memory tag
 // the game's tagged operator new (cMemMan_alloc), as cReplay::addCache allocates a cache
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1641,6 +1644,31 @@ int sFinishLogged = -1;                 // round AF: the race and heat whose fin
 
 } // namespace
 
+namespace {
+
+/**
+ * Round MR (fork issue #24): a Marathon run's results (hook marathon_results: the final standings) read as an online
+ * race's. The game fills them as its peak events' rival challenge (game modes 5 and 6 on game path 0): the title
+ * "Rival Challenge" and, for a time run, two rows and the challenge's won or lost line. The title is the network
+ * game's results' (game path 2's, as every online race); a time run's help line is hidden, as a 3-6 rider online
+ * race's (the game shows it with two riders only). Its rows (all: PcNetFormatResultsRows), DNF and medals follow
+ * (PcHook_net_results_medals); a points run's are its format's (Jam, Showoff).
+ * @return 1 in a Marathon run, else 0
+ */
+int MarathonResults(const cUIState* st)
+{
+    if (!PcNetMarathonOn() || !st->mpScreen)
+        return 0;
+    if (cUIThing* t = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32(str_title_b)))
+        ((cUIText*)t)->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNMultiPlayResults));
+    cUIThing* help = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32(str_helptext_b));
+    if (help && cBENewRaceInterface_newRace.cGameMode == 5)
+        help->setVisible(0);
+    return 1;
+}
+
+} // namespace
+
 /**
  * net_results_medals (cOVState_FINAL_STANDINGS::onGainTransition, its medals just set; round N7): the screen has one
  * gold, one silver and one bronze icon, by the first three rows, and the game shows the medal of each of its two
@@ -1654,9 +1682,10 @@ extern "C" void PcHook_net_results_medals(struct cUIState* state)
 {
     cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
     PcNetMatchResultsScreen(state);                             // round OL1a: a match's rows read its totals
+    const int marathon = MarathonResults(state);                // round MR: a Marathon run's title and help line
     if (!s.results || !ai || PcNetFormatResultsScreen(state))  // round OM1a: a Showoff's medals and outcome line
         return;
-    if (cBENewRaceInterface_newRace.cGameMode == 0 && PcNetMatchHeats() < 2) {
+    if ((cBENewRaceInterface_newRace.cGameMode == 0 || marathon) && PcNetMatchHeats() < 2) {
         const int marked = MarkRaceDnfRows(state, ai);          // round AF: every did-not-finish row reads DNF
         if (marked)
             HostLog("race", "results: %d rows read DNF", marked);
@@ -1667,7 +1696,7 @@ extern "C" void PcHook_net_results_medals(struct cUIState* state)
         HostLog("race", "results: no medals (heat %d, event mode %d: the game's rule)", heat, mode);
         return;
     }
-    int trick = (mode >= 1 && mode <= 3) || mode == 5 || mode == 6;
+    int trick = (mode >= 1 && mode <= 3) || ((mode == 5 || mode == 6) && !marathon); // MR: a time run: a race's
     int best = -1, tie = 0;
     for (int k = 0; k < s.desc.humans && k < kHumans; k++) {
         const cPlayer* pl = ai->Players[k];
@@ -1694,6 +1723,8 @@ extern "C" void PcHook_net_results_medals(struct cUIState* state)
         int place = cGameModeMan_iRanking[pl->mAIIndex];
         if (place < 0 || place > 2 || (trick && (pl->mAIIndex != best || tie)))
             continue;
+        if (marathon && cGameModeMan::bDidNotFinish[pl->mAIIndex])
+            continue;                                           // MR: a run's did-not-finish gets no medal
         cUIState_showObjSafe(state, icon[place]);
         n += snprintf(shown + n, sizeof shown - (size_t)n, "%sP%d %s", n ? ", " : "", k + 1, icon[place]);
         if (n >= (int)sizeof shown)
