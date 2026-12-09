@@ -54,6 +54,9 @@ const PcHubCourse kCourses[] = {
     {14, kPcHubTypeBackcountry, 1, kRace | kJam | kShowoff | kFreeRide, 0},    // Happiness
     {15, kPcHubTypeBackcountry, 2, kRace | kJam | kShowoff | kFreeRide, 0},    // Ruthless
     {16, kPcHubTypeBackcountry, 3, kRace | kJam | kShowoff | kFreeRide, 0},    // The Throne
+    {14, kPcHubTypeMarathon, 1, kRace | kJam | kShowoff | kFreeRide, "Peak 1"},   // from Happiness (round MR)
+    {15, kPcHubTypeMarathon, 2, kRace | kJam | kShowoff | kFreeRide, "Peak 2"},   // from Ruthless
+    {16, kPcHubTypeMarathon, 3, kRace | kJam | kShowoff | kFreeRide, "All Peaks"},    // from The Throne
 };
 const int kCourseCount = (int)(sizeof kCourses / sizeof kCourses[0]);
 
@@ -77,13 +80,18 @@ const TypeRow kTypes[kPcHubTypeCount] = {
      {-1, kPcHubEventSuperPipe, kPcHubEventSuperPipe, kPcHubEventFreeRide}},
     {"Backcountry", "backcountry", kPcHubModeFreeRide,
      {kPcHubEventRace, kPcHubEventBackcountryJam, kPcHubEventBackcountryJam, kPcHubEventFreeRide}},
-    {"Marathon", "marathon", kPcHubModeRace, {-1, -1, -1, -1}},    // round MR (fork issue #24): the peak runs' events
+    // round MR (fork issue #24): the peak runs (Race: the time run; Jam / Showoff: the points run); Free Ride from the
+    // run's top is the backcountry's
+    {"Marathon", "marathon", kPcHubModeRace,
+     {kPcHubEventMarathonRace, kPcHubEventMarathonJam, kPcHubEventMarathonJam, kPcHubEventFreeRide}},
 };
 
 /** The PcPackMode a track carries for event @p event (PcHubTrack::mode: race, free ride, else the trick events'). */
 int PackMode(int event)
 {
-    return event == kPcHubEventRace ? kPcModeRace : event == kPcHubEventFreeRide ? kPcModeFreeRide
+    // (round MR: a Marathon Race is a race's mode, its points run a trick event's)
+    return event == kPcHubEventRace || event == kPcHubEventMarathonRace ? kPcModeRace
+           : event == kPcHubEventFreeRide ? kPcModeFreeRide
            : event == kPcHubEventBigAir ? kPcModeBigAir : kPcModeFreestyle;
 }
 

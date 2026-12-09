@@ -129,6 +129,19 @@ const int kPageId = 9;
 const float kSheetTop = 112.0f, kSheetBottom = 948.0f;
 const float kCardW = 140.0f, kCardH = 184.0f, kCardGap = 14.0f, kGroupGap = 32.0f, kHeadH = 30.0f, kLineGap = 12.0f;
 
+/**
+ * Round MR: track table row @p row is its location's first row with Free Ride (a Marathon run's Free Ride is the
+ * backcountry's at the same location: the Rules' Location row lists each location once).
+ */
+bool FirstFreeRide(int row)
+{
+    for (int i = 0; i < row; i++)
+        if (PcHubCourseAt(i)->location == PcHubCourseAt(row)->location
+            && PcHubCourseAt(i)->modes & (1u << kPcHubModeFreeRide))
+            return false;
+    return true;
+}
+
 /** "m:ss" of @p ms. */
 void Clock(char* buf, int size, int ms)
 {
@@ -1404,7 +1417,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         if (event == kPcHubEventFreeRide) {
             rows[n++] = kRowPlace, rows[n++] = kRowStart, rows[n++] = kRowTimer, rows[n++] = kRowFinish;
         } else {
-            rows[n++] = kRowHeats;
+            if (!PcHubEventMarathon(event))     // round MR: a Marathon run is one run (one heat)
+                rows[n++] = kRowHeats;
             if (mRules.heats > 1)       // hidden, not greyed, when it does not apply (main's rule)
                 rows[n++] = kRowScore;
             rows[n++] = kRowContact;
@@ -1528,7 +1542,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 int next = at;
                 for (int step = 0; step < PcHubCourseCount(); step++) {
                     next = (next + PcHubCourseCount() + flip) % PcHubCourseCount();
-                    if (PcHubCourseAt(next)->modes & (1u << kPcHubModeFreeRide))
+                    if (PcHubCourseAt(next)->modes & (1u << kPcHubModeFreeRide) && FirstFreeRide(next))
                         break;
                 }
                 pick(next, kPcHubModeFreeRide, "the Rules' Location row");

@@ -229,7 +229,9 @@ enum PcHubLobbyState { kPcHubLobbyNone = 0, kPcHubLobbyOpen, kPcHubLobbyStarting
  * Round OL1b: the events (the course's: PcHubTrackEvent). 0-2 are PcPackMode's race, slopestyle and big air; Super
  * Pipe and Free Ride are SSX 3's own (docs/online/MODES_ONLINE.md 1.1). Round EV: Backcountry, SSX 3's backcountry
  * trick event (Happiness Jam ...: the game's Rival Points, a 300 s run) at 14-16, a trick event (its label "Backcountry
- * Jam" / "Backcountry Showoff"); the backcountry also runs a Race. A backcountry track's mode names its event.
+ * Jam" / "Backcountry Showoff"); the backcountry also runs a Race. A backcountry track's mode names its event. Round MR
+ * (fork issue #24): the Marathon runs, the career's peak runs from the backcountry's top: Marathon Race (the time run)
+ * and Marathon (the points run, a trick event: "Marathon Jam" / "Marathon Showoff"); the run is the start's peak's.
  */
 enum PcHubEventKind {
     kPcHubEventRace = 0,
@@ -238,7 +240,9 @@ enum PcHubEventKind {
     kPcHubEventSuperPipe = 3,
     kPcHubEventFreeRide = 4,
     kPcHubEventBackcountryJam = 5,
-    kPcHubEventCount = 6
+    kPcHubEventMarathonRace = 6,
+    kPcHubEventMarathonJam = 7,
+    kPcHubEventCount = 8
 };
 /** Round OM1a / OL1b: the trick events' formats (PcHubRules::format; race.results' "format"). */
 enum PcHubFormat { kPcHubFormatNone = 0, kPcHubFormatShowoff = 1, kPcHubFormatJam = 2 };
@@ -663,6 +667,8 @@ const char* PcHubEventName(int event);
  * the lobby settings' `event`, which the service checks against the course (HUB.md section 31).
  */
 const char* PcHubEventKey(int event);
+/** Round MR (fork issue #24): 1 for a Marathon run's events (one run down the peak: one heat), else 0. */
+int PcHubEventMarathon(int event);
 /** 1 for a trick event (Slopestyle, Big Air, Super Pipe: they have a format). */
 int PcHubEventTrick(int event);
 /** The format's name for the player ("Jam", "Showoff"; "" for none). */

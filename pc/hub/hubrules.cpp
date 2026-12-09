@@ -65,7 +65,7 @@ const FreeRidePlace* Place(int location)
 bool Trick(int event)
 {
     return event == kPcHubEventSlopestyle || event == kPcHubEventBigAir || event == kPcHubEventSuperPipe
-           || event == kPcHubEventBackcountryJam;
+           || event == kPcHubEventBackcountryJam || event == kPcHubEventMarathonJam;
 }
 
 } // namespace
@@ -102,16 +102,23 @@ int PcHubTrackEvent(const PcHubTrack& t)
 
 const char* PcHubEventName(int event)
 {
-    static const char* const kNames[kPcHubEventCount] = {"Race",      "Slopestyle", "Big Air",
-                                                         "Super Pipe", "Free Ride", "Backcountry"};
+    static const char* const kNames[kPcHubEventCount] = {"Race",      "Slopestyle",  "Big Air",
+                                                         "Super Pipe", "Free Ride",   "Backcountry",
+                                                         "Marathon Race", "Marathon"};
     return event >= 0 && event < kPcHubEventCount ? kNames[event] : "Race";
 }
 
 const char* PcHubEventKey(int event)
 {
     static const char* const kKeys[kPcHubEventCount] = {"race",      "slopestyle", "bigair",
-                                                        "superpipe", "freeride",   "bcjam"};
+                                                        "superpipe", "freeride",   "bcjam",
+                                                        "peakrace",  "peakjam"};
     return event >= 0 && event < kPcHubEventCount ? kKeys[event] : "race";
+}
+
+int PcHubEventMarathon(int event)
+{
+    return event == kPcHubEventMarathonRace || event == kPcHubEventMarathonJam ? 1 : 0;
 }
 
 int PcHubEventTrick(int event)
@@ -160,6 +167,8 @@ void PcHubRulesFit(PcHubRules* r, int event, int location)
             r->finish = 1;                      // service's rules_fit keeps it on)
     } else {
         r->heats = r->heats < 1 ? 1 : r->heats > kPcHubHeatsMax ? kPcHubHeatsMax : r->heats;
+        if (PcHubEventMarathon(event))      // round MR: one run down the peak (the service's rules_fit, the race
+            r->heats = 1;                   // server's check)
         r->contact = r->contact ? 1 : 0;
         r->start = -1;
         r->session = 0;

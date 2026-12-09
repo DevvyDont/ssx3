@@ -382,14 +382,14 @@ def auth_self_test():
         check("courses: Big Air on Much-2-Much taken (event bigair)",
               st == 200 and d.get("lobby", {}).get("settings", {}).get("event") == "bigair")
         def desc(loc, path, ev):
-            mode, event = EVENT_CODES[ev]
+            mode, event = event_codes(ev, loc)
             return f"ssx3race 1\nlocation {loc}\npath {path}\nmode {mode}\nevent {event}\n" + \
                 ("freeride 1\n" if ev == "freeride" else "")
         check("courses: the descriptor check refuses a Race at 10 and Big Air at 0",
               descriptor_problem(desc(10, 2, "race")) and descriptor_problem(desc(0, 2, "bigair")))
         check("courses: the descriptor check takes each event's courses, 22, and path 1's anything",
-              not any(descriptor_problem(desc(loc, 0 if e == "freeride" else 2, e))
-                      for e, locs in EVENT_LOCATIONS.items() for loc in locs + [22])
+              not any(descriptor_problem(desc(loc, 0 if e == "freeride" or e in MARATHON else 2, e))
+                      for e, locs in EVENT_LOCATIONS.items() for loc in locs + ([] if e in MARATHON else [22]))
               and not descriptor_problem(desc(10, 1, "race")))
         pre = preset_settings("bigair-showoff")
         check("presets: bigair-showoff", pre["track"]["location"] == 8 and pre["rules"]["format"] == "showoff")
@@ -531,6 +531,48 @@ def auth_self_test():
                 check(f"table: preset {spec} refused", False)
             except ValueError:
                 pass
+        # round MR (fork issue #24): the Marathon runs (the table's Marathon rows; the lobby of two above)
+        mt = {"pack": -1, "location": 15, "engine": "", "title": "Peak 2", "mode": 0, "type": "marathon"}
+        check("marathon: a Marathon track's mode names the run (0 Race, 1 Jam / Showoff, 4 Free Ride)",
+              [track_event(dict(mt, mode=m)) for m in (0, 1, 4)] == ["peakrace", "peakjam", "freeride"])
+        st, d = call("PATCH", f"/v1/lobbies/{tlid}/settings", {"track": dict(mt, mode=0), "event": "peakrace",
+                                                               "rules": {"heats": 3}}, tb[0])
+        r = d.get("lobby", {}).get("settings", {})
+        check("marathon: a Marathon Race from Ruthless taken (one heat, no format)",
+              st == 200 and r.get("event") == "peakrace" and r.get("rules", {}).get("heats") == 1
+              and r.get("rules", {}).get("format") == "")
+        st, d = call("PATCH", f"/v1/lobbies/{tlid}/settings", {"track": dict(mt, mode=1), "event": "peakjam",
+                                                               "rules": {"format": "showoff", "heats": 2}}, tb[0])
+        r = d.get("lobby", {}).get("settings", {})
+        check("marathon: a Marathon Showoff from Ruthless taken (one heat); the rules' lines",
+              st == 200 and r.get("event") == "peakjam" and r.get("rules", {}).get("format") == "showoff"
+              and r.get("rules", {}).get("heats") == 1
+              and rules_lines(r.get("rules", {}), "peakjam") == ["format showoff", "heats 1", "heat_score best",
+                                                                 "contact 1"]
+              and rules_lines(rules_fit({}, "peakrace", 15), "peakrace") == ["heats 1", "contact 1"])
+        st, d = call("PATCH", f"/v1/lobbies/{tlid}/settings", {"track": dict(mt, mode=0), "event": "peakjam"}, tb[0])
+        st2, _ = call("PATCH", f"/v1/lobbies/{tlid}/settings", {"track": dict(mt, location=5), "event": "peakrace"},
+                      tb[0])
+        check("marathon: a run the track's mode does not name, and a Marathon track at 5, refused",
+              st == 409 and st2 == 409)
+        pre = [preset_settings(x) for x in ("peak1race", "peak2race", "allpeaksjam", "peak1showoff")]
+        check("marathon: presets peak1race, peak2race, allpeaksjam, peak1showoff",
+              [(x["track"]["location"], x["track"]["type"], track_event(x["track"]), x["rules"]["format"])
+               for x in pre] == [(14, "marathon", "peakrace", ""), (15, "marathon", "peakrace", ""),
+                                 (16, "marathon", "peakjam", "jam"), (14, "marathon", "peakjam", "showoff")])
+        port = S.port
+        two = [m[0] for m in S.lobbies[tcode].members][:2]
+        texts = [Race(two, dict(mt, mode=m), None).descriptor().splitlines() for m in (0, 1)]
+        S.next_race, S.port = S.next_race - 2, port     # (not started: no race id or port spent)
+        check("marathon: a Race's descriptor (path 0, mode 5, event 7, no AI) and a Jam's (mode 6, event 10)",
+              all(x in texts[0] for x in ("location 15", "path 0", "mode 5", "event 7", "ai 0", "riders 2"))
+              and all(x in texts[1] for x in ("location 15", "path 0", "mode 6", "event 10", "ai 0", "riders 2")))
+        check("marathon: the descriptor check takes each run at its start, refuses another start, AI, heats, path 2",
+              not any(descriptor_problem(desc(loc, 0, e)) for e in MARATHON for loc in BACKCOUNTRY)
+              and descriptor_problem(desc(14, 0, "peakrace").replace("event 6", "event 7"))
+              and descriptor_problem(desc(14, 0, "peakrace") + "ai 2\n")
+              and descriptor_problem(desc(16, 0, "peakjam") + "heats 2\n")
+              and descriptor_problem(desc(14, 2, "peakrace")))
         # six humans: the descriptor every member gets carries the lobby's rules (the text only: no server started)
         six = [call("POST", "/v1/auth/dev", {"name": f"six{i}"})[1].get("access", "") for i in range(6)]
         st, d = call("POST", "/v1/lobbies", {"settings": {"track": {"pack": -1, "location": 2, "engine": "",
@@ -574,7 +616,8 @@ def tracks_self_test():
     bits = {"kRace": "race", "kJam": "jam", "kShowoff": "showoff", "kFreeRide": "freeride"}
     events = {"-1": None, "kPcHubEventRace": "race", "kPcHubEventSlopestyle": "slopestyle",
               "kPcHubEventBigAir": "bigair", "kPcHubEventSuperPipe": "superpipe", "kPcHubEventFreeRide": "freeride",
-              "kPcHubEventBackcountryJam": "bcjam"}     # (a new event: add its PcHubEventKind here)
+              "kPcHubEventBackcountryJam": "bcjam", "kPcHubEventMarathonRace": "peakrace",
+              "kPcHubEventMarathonJam": "peakjam"}      # (a new event: add its PcHubEventKind here)
     fails = []
     rows = []
     for loc, typ, peak, modes, title in re.findall(r'^\s*\{(\d+), kPcHubType(\w+), (\d+), ([\w |]+), (0|"[^"]*")\},',
@@ -1026,10 +1069,13 @@ def showoff_track():
 # a 300 s trick run; Jam or Showoff). Round FC (fork issue #27; MODES_ONLINE.md section 17): Free Ride runs on every
 # SSX 3 course too (0-13: the course's gate to its finish, again and again): the table's courses offer it, and a
 # course's track with mode 4 (PcPackMode's free ride, as the backcountry's) is its Free Ride.
+# Round MR (fork issue #24; MODES_ONLINE.md section 18): the Marathon runs, the career's peak runs (path 0) from the
+# backcountry's top, the table's Marathon rows: "peakrace" (the time run, a Race: mode 5, events 6-8) and "peakjam"
+# (the points run, Jam or Showoff: mode 6, events 9-11); the event is the start's peak's (event_codes).
 EVENT_CODES = {"race": (0, 0), "slopestyle": (1, 1), "bigair": (2, 3), "superpipe": (3, 2), "freeride": (4, 12),
-               "bcjam": (6, 5)}
+               "bcjam": (6, 5), "peakrace": (5, 6), "peakjam": (6, 9)}
 EVENT_NAMES = {"race": "Race", "slopestyle": "Slopestyle", "bigair": "Big Air", "superpipe": "Super Pipe",
-               "freeride": "Free Ride", "bcjam": "Backcountry"}
+               "freeride": "Free Ride", "bcjam": "Backcountry", "peakrace": "Marathon Race", "peakjam": "Marathon"}
 
 # ---- round TB (fork issue #26): the lobby's track table (docs/online/HUB.md section 37) ----
 # One row per SSX 3 track a private lobby offers: Course(location, type, peak, modes[, title]). The client's twin is
@@ -1051,7 +1097,8 @@ TYPE_EVENTS = {"race": {"race": "race", "freeride": "freeride"},
                "bigair": {"jam": "bigair", "showoff": "bigair", "freeride": "freeride"},
                "superpipe": {"jam": "superpipe", "showoff": "superpipe", "freeride": "freeride"},
                "backcountry": {"race": "race", "jam": "bcjam", "showoff": "bcjam", "freeride": "freeride"},
-               "marathon": {}}      # round MR (fork issue #24): the peak runs' events
+               # round MR (fork issue #24): the peak runs; Free Ride from the run's top is the backcountry's
+               "marathon": {"race": "peakrace", "jam": "peakjam", "showoff": "peakjam", "freeride": "freeride"}}
 TYPE_DEFAULT = {"race": "race", "slopestyle": "jam", "bigair": "jam", "superpipe": "jam", "backcountry": "freeride",
                 "marathon": "race"}
 COURSES = [
@@ -1072,6 +1119,9 @@ COURSES = [
     Course(14, "backcountry", 1, ("race", "jam", "showoff", "freeride")),  # Happiness
     Course(15, "backcountry", 2, ("race", "jam", "showoff", "freeride")),  # Ruthless
     Course(16, "backcountry", 3, ("race", "jam", "showoff", "freeride")),  # The Throne
+    Course(14, "marathon", 1, ("race", "jam", "showoff", "freeride"), "Peak 1"),     # from Happiness (round MR)
+    Course(15, "marathon", 2, ("race", "jam", "showoff", "freeride"), "Peak 2"),     # from Ruthless
+    Course(16, "marathon", 3, ("race", "jam", "showoff", "freeride"), "All Peaks"),  # from The Throne
 ]
 
 
@@ -1108,7 +1158,7 @@ def course_default(c):
 
 def pack_mode(event):
     """The client's PcPackMode a track carries for EVENT (its `mode`: 0 race, 4 free ride, 2 Big Air, else 1)."""
-    return {"race": 0, "freeride": 4, "bigair": 2}.get(event, 1)
+    return {"race": 0, "peakrace": 0, "freeride": 4, "bigair": 2}.get(event, 1)     # (round MR: peakrace a race's)
 
 
 def lobby_mode(event, fmt):
@@ -1144,7 +1194,15 @@ BACKCOUNTRY = tuple(c.location for c in COURSES if c.type == "backcountry")
 QUEUE_EVENTS = ["race", "slopestyle", "bigair", "superpipe"]   # the client's PcHubEventKind 0-3 (no Free Ride)
 FREERIDE_STARTS = {14: 10, 15: 9, 16: 7}  # start points per location: Peak 1-3's backcountry (OF1, OF2)
 TIMERS = (300, 600, 900, 1800, 0)   # Free Ride's timer choices, seconds (0: no limit)
-TRICK = ("slopestyle", "bigair", "superpipe", "bcjam")
+TRICK = ("slopestyle", "bigair", "superpipe", "bcjam", "peakjam")
+MARATHON = ("peakrace", "peakjam")      # round MR: the Marathon runs' events (one run: one heat, no AI)
+
+
+def event_codes(event, loc):
+    """The descriptor's (mode, event) of EVENT at SSX 3 location LOC: EVENT_CODES'; round MR: a Marathon run's event
+    is its start's peak's (Peak 1's at 14, Peak 2's at 15, All Peaks' at 16)."""
+    mode, ev = EVENT_CODES[event]
+    return (mode, ev + loc - BACKCOUNTRY[0]) if event in MARATHON and loc in BACKCOUNTRY else (mode, ev)
 
 
 def track_event(track):
@@ -1193,6 +1251,8 @@ def rules_fit(rules, event, location):
         r["format"] = "showoff" if r["format"] == "showoff" else "jam"
     else:
         r["format"] = ""
+    if event in MARATHON:
+        r["heats"] = 1                      # round MR: one run down the peak (the race server's check)
     if event == "freeride":
         r.update({"heats": 1, "contact": 1})
         if not 0 <= r["start"] < FREERIDE_STARTS.get(location, 0):
@@ -1260,17 +1320,29 @@ def mode_problem(track, rules):
 
 def descriptor_problem(text):
     """Round HL2: the race server's own check (pc/net/format.cpp PcNetCourseCheck), on a descriptor's text: a path-2
-    or free ride descriptor's mode and event are one event's, and its location is a course of that event."""
+    or free ride descriptor's mode and event are one event's, and its location is a course of that event. Round MR:
+    a path-0 peak event (6-11) is a Marathon run (pc/net/marathon.cpp PcNetMarathonCheck): its peak's mode and start,
+    humans only, one heat."""
     d = dict(line.split(" ", 1) for line in text.splitlines() if " " in line)
     try:
         loc, path, mode, event = (int(d.get(k, "-1")) for k in ("location", "path", "mode", "event"))
     except ValueError:
         return "bad numbers"
+    if path == 0 and 6 <= event <= 11:
+        run = "peakrace" if event <= 8 else "peakjam"
+        peak = (event - 6) % 3
+        if (mode, loc) != (EVENT_CODES[run][0], BACKCOUNTRY[peak]):
+            return f"event {event} is mode {EVENT_CODES[run][0]}'s Marathon run from {BACKCOUNTRY[peak]}"
+        if d.get("ai", "0").strip() != "0" or d.get("heats", "1").strip() != "1" or d.get("freeride") == "1":
+            return "a Marathon run is humans only, one heat, no free ride"
+        return None
     if path != 2 and d.get("freeride") != "1":
         return None
     name = next((e for e, codes in EVENT_CODES.items() if codes == (mode, event)), None)
     if name is None:
         return f"mode {mode} and event {event} are not one event's"
+    if name in MARATHON:
+        return "a Marathon run is on path 0"            # round MR
     if loc != 22 and name not in course_events(loc) and not (name == "freeride" and 17 <= loc <= 21):
         return f"location {loc} is not a {EVENT_NAMES[name]} course"
     return None
@@ -1287,7 +1359,12 @@ PRESETS = {"race": "event=race", "race-3heats": "event=race/heats=3/score=time",
            "freeride-race": "event=freeride/loc=0/session=300", "freeride-bigair": "event=freeride/loc=8/session=300",
            # round EV: the backcountry's Race and Jam (Happiness: location 14)
            "bcrace": "event=race/loc=14", "bcjam": "event=bcjam/format=jam",
-           "bcjam-showoff": "event=bcjam/format=showoff"}
+           "bcjam-showoff": "event=bcjam/format=showoff",
+           # round MR: the Marathon runs (the table's Marathon rows: Peak 1, Peak 2, All Peaks)
+           "peak1race": "event=peakrace/loc=14", "peak2race": "event=peakrace/loc=15",
+           "allpeaksrace": "event=peakrace/loc=16", "peak1jam": "event=peakjam/loc=14/format=jam",
+           "peak2jam": "event=peakjam/loc=15/format=jam", "allpeaksjam": "event=peakjam/loc=16/format=jam",
+           "peak1showoff": "event=peakjam/loc=14/format=showoff"}
 
 
 def preset_settings(spec):
@@ -1315,6 +1392,8 @@ def preset_settings(spec):
     # round TB: the location's first row of the track table; the event the preset names (round EV: a backcountry
     # track's mode names it), or its mode's, or the row's default mode's (Free Ride on the backcountry)
     c = course_of({"location": loc})
+    if event is not None:       # round MR: the location's row that runs the event (a Marathon run: its own row)
+        c = next((x for x in COURSES if x.location == loc and x.modes and event in TYPE_EVENTS[x.type].values()), c)
     if c is not None and mode is not None:
         if course_event(c, mode) is None:
             raise ValueError(f"{MODE_NAMES[mode]} doesn't run on location {loc} ({TYPE_NAMES[c.type]}).")
@@ -1345,7 +1424,10 @@ def rules_lines(r, event):
         return ["freeride 1", f"start {r['start']}", f"session {r['session']}", f"finish {r['finish']}"]
     lines = [f"format {r['format']}"] if event in TRICK else []
     lines.append(f"heats {r['heats']}")
-    lines.append(f"heat_score {r['heat_score']}" if event in TRICK else f"race_score {r['race_score']}")
+    if event in TRICK:
+        lines.append(f"heat_score {r['heat_score']}")
+    elif event not in MARATHON:             # round MR: a Marathon Race is one heat (race_score is mode 0's)
+        lines.append(f"race_score {r['race_score']}")
     return lines + [f"contact {r['contact']}"]
 
 
@@ -2418,10 +2500,11 @@ class Race:
 
     def descriptor(self):
         h, n = len(self.humans), len(self.humans) + self.ai
-        mode, event = EVENT_CODES[self.event]
+        mode, event = event_codes(self.event, int(self.track.get("location", 0)))
         if ARGS is not None and ARGS.test_force_event:     # round HL2: tests only: another event's codes
             mode, event = EVENT_CODES[ARGS.test_force_event]
-        path = 0 if self.event == "freeride" else 2     # Free Ride is the career path's (MODES_ONLINE.md 1.3, 8.1)
+        # Free Ride is the career path's (MODES_ONLINE.md 1.3, 8.1); round MR: a Marathon run too (the peak runs')
+        path = 0 if self.event == "freeride" or self.event in MARATHON else 2
         lines = ["ssx3race 1", f"location {self.track.get('location', 0)}", f"path {path}", f"mode {mode}",
                  f"event {event}", "difficulty 0", "race_time 0", "bam 1", f"humans {h}", "mission 0", f"ai {self.ai}",
                  f"riders {n}", "gates 0 1 2 3 4 5", "players 0 1 2 3 4 5", f"seed 0x{self.seed:08x}", "intro 1",

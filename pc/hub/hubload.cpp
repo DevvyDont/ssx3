@@ -136,6 +136,10 @@ int Event(const PcRaceDesc& d)
 {
     if (d.fr.on)
         return kPcHubEventFreeRide;
+    if (d.gameMode == 5)                    // round MR: a Marathon run's time run (events 6-8)
+        return kPcHubEventMarathonRace;
+    if (d.gameMode == 6 && d.gameEvent >= 9)    // ... its points run (9-11)
+        return kPcHubEventMarathonJam;
     if (d.gameMode == 6)
         return kPcHubEventBackcountryJam;
     return d.gameMode >= kPcHubEventRace && d.gameMode <= kPcHubEventSuperPipe ? d.gameMode : kPcHubEventRace;
