@@ -627,6 +627,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         if (lr.format == kPcHubFormatShowoff)   // round OM1a's result, shown (round OL1b)
             snprintf(line, sizeof line, "%s  -  Showoff: %s", lr.track.title, lr.matchResult == kPcHubMatchDraw
                      ? "a draw" : lr.winnerSlot >= 0 ? "a win" : "over");
+        else if (PcHubEventMarathon(event))    // round MR2: the run as the 2003 game names it ("Peak 2 Race")
+            snprintf(line, sizeof line, "%s %s", lr.track.title, event == kPcHubEventMarathonRace ? "Race" : "Jam");
         else
             snprintf(line, sizeof line, "%s  -  %s", lr.track.title, PcHubEventName(event));
         PcUiText(x + w, y + 6.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);

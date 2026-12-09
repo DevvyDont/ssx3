@@ -44,6 +44,7 @@
 #include "hubpage.h"
 #include "hubui.h"
 #include "../classic.h"
+#include "../net/marathon.h"
 #include "../net/nethub.h"
 #include "../net/race.h"
 
@@ -349,8 +350,7 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     }
     const PcHubMatch& m = PcHubGetMatch();
     bool hub = m.known && PcHubEnabled();
-    const char* track = hub && m.track.title[0] ? m.track.title
-                        : d.location >= 0 && d.location <= 16 ? PcHubLocationName(d.location) : "Track";
+    const char* track = hub && m.track.title[0] ? m.track.title : PcHubLoadTrackName(d);
     float tx = x + art + (narrow ? 16.0f : 24.0f), tw = p.x + p.w - pad - tx, ty = y + 4.0f;
     const char* pack = hub && m.track.pack >= 0 ? "Track Packs" : "SSX 3";
     float cw = PcUiTextWidth(17.0f, pack) + 20.0f;
@@ -607,6 +607,13 @@ void PcHubLoadEventLabel(const PcRaceDesc& d, bool heat, char* buf, int size)
 int PcHubLoadEvent(const PcRaceDesc& d)
 {
     return Event(d);
+}
+
+const char* PcHubLoadTrackName(const PcRaceDesc& d)
+{
+    if (PcNetMarathonKind(&d))              // round MR2: a Marathon run's own name (the game's: "Peak 2")
+        return PcNetMarathonName(d.gameEvent);
+    return d.location >= 0 && d.location <= 16 ? PcHubLocationName(d.location) : "Track";
 }
 
 const char* PcHubLocationName(int location)

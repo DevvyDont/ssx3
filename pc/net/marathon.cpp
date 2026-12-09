@@ -2,7 +2,7 @@
 // Host build only; a descriptor race on game path 0 with a peak event (6-11) at its peak's backcountry, off otherwise.
 //
 // SSX 3's peak runs are the career's time and points challenges down a whole peak (Peak 1: Happiness, HUB_A, Snow
-// Jam, HUB_B, BRA2's finish; All Peaks: the mountain from The Throne). The 2003 game runs them for one rider on the
+// Jam, HUB_B, BRA2's finish; All Peak: the mountain from The Throne). The 2003 game runs them for one rider on the
 // career's world: each location the rider reaches is loaded and activated for it (cSectionMan::load / activate: a
 // SectionLoad state, a TrackStart, the AI restarted), and its path file replaces the one path system (gPaths) and
 // re-attaches the rider (cAI::swaploadInjectedPathFile). For 2-6 riders:
@@ -226,6 +226,24 @@ extern "C" void PcNetMarathonLoad(const PcRaceDesc* d)
     HostLog("marathon", "a Marathon run: event %d (%s, Peak %d's), location %d, %d humans%s", d->gameEvent,
             Points() ? "points" : "time", PeakOf(d->gameEvent) + 1, d->location, d->humans,
             sCfg.bots ? "; test: the other slots ride the input bot (SSX3_MARATHON_BOTS)" : "");
+}
+
+extern "C" const char* PcNetMarathonName(int event)
+{
+    // the 2003 game's names for its peak runs (DATA/LOCALE: kT_EventPk1Race "Peak 1 Race", kT_EventPk2Race "Peak 2
+    // Race", kT_EventAllPeakRace "All Peak Race"; the points runs' kT_EventPk1Jam .. "All Peak Jam")
+    static const char* const kNames[3] = {"Peak 1", "Peak 2", "All Peak"};
+    const int peak = PeakOf(event);
+    return peak >= 0 ? kNames[peak] : "";
+}
+
+extern "C" int PcNetMarathonTitle(int event, int format, char* buf, int size)
+{
+    if (PeakOf(event) < 0 || !buf || size <= 0)
+        return 0;
+    const char* mode = event < kGAMEEVENT_POINTS_PEAK1 ? "Race" : format == kPcRaceFormatShowoff ? "Showoff" : "Jam";
+    snprintf(buf, (size_t)size, "%s %s", PcNetMarathonName(event), mode);
+    return 1;
 }
 
 extern "C" int PcNetMarathonOn(void)

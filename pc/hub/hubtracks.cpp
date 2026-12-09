@@ -3,7 +3,7 @@
 //
 // One row per SSX 3 track a private lobby offers: its location (the race descriptor's), its type (the track browser's
 // group and the card's green label), its peak (the browser's Peak filter; a Marathon run sits under the peak it starts
-// on, All Peaks under Peak 3) and the modes the lobby offers on it (Race, Jam, Showoff, Free Ride). kTypes says which
+// on, All Peak under Peak 3) and the modes the lobby offers on it (Race, Jam, Showoff, Free Ride). kTypes says which
 // event each mode runs on a track of that type: Jam and Showoff are one trick event's two formats.
 //
 // Everything that asks "what runs on this track" reads these two tables: the track browser and the Rules' Mode row
@@ -14,7 +14,8 @@
 //   - The rows of a type follow the peaks' order (the game's own: cBELibrary_locationDB's segmentID); the types' order
 //     is the browser's (PcHubTrackType).
 //   - Round FC (fork issue #27): Free Ride on every course's row (the course's gate to its finish, again and again;
-//     MODES_ONLINE.md section 17). Round MR (#24) adds the Marathon rows and kTypes' Marathon events. A new event
+//     MODES_ONLINE.md section 17). Round MR (#24) adds the Marathon rows and kTypes' Marathon events; their titles
+//     are the 2003 game's names for its peak runs (round MR2: "Peak 1 Race" .. "All Peak Jam"). A new event
 //     also needs PcHubEventKind, the stub's EVENT_CODES and the race server's own check (pc/net/format.cpp
 //     CourseRuns).
 #include <stdio.h>
@@ -56,7 +57,7 @@ const PcHubCourse kCourses[] = {
     {16, kPcHubTypeBackcountry, 3, kRace | kJam | kShowoff | kFreeRide, 0},    // The Throne
     {14, kPcHubTypeMarathon, 1, kRace | kJam | kShowoff | kFreeRide, "Peak 1"},   // from Happiness (round MR)
     {15, kPcHubTypeMarathon, 2, kRace | kJam | kShowoff | kFreeRide, "Peak 2"},   // from Ruthless
-    {16, kPcHubTypeMarathon, 3, kRace | kJam | kShowoff | kFreeRide, "All Peaks"},    // from The Throne
+    {16, kPcHubTypeMarathon, 3, kRace | kJam | kShowoff | kFreeRide, "All Peak"},     // from The Throne
 };
 const int kCourseCount = (int)(sizeof kCourses / sizeof kCourses[0]);
 

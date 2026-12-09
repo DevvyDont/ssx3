@@ -1121,7 +1121,7 @@ COURSES = [
     Course(16, "backcountry", 3, ("race", "jam", "showoff", "freeride")),  # The Throne
     Course(14, "marathon", 1, ("race", "jam", "showoff", "freeride"), "Peak 1"),     # from Happiness (round MR)
     Course(15, "marathon", 2, ("race", "jam", "showoff", "freeride"), "Peak 2"),     # from Ruthless
-    Course(16, "marathon", 3, ("race", "jam", "showoff", "freeride"), "All Peaks"),  # from The Throne
+    Course(16, "marathon", 3, ("race", "jam", "showoff", "freeride"), "All Peak"),   # from The Throne
 ]
 
 
@@ -1200,7 +1200,7 @@ MARATHON = ("peakrace", "peakjam")      # round MR: the Marathon runs' events (o
 
 def event_codes(event, loc):
     """The descriptor's (mode, event) of EVENT at SSX 3 location LOC: EVENT_CODES'; round MR: a Marathon run's event
-    is its start's peak's (Peak 1's at 14, Peak 2's at 15, All Peaks' at 16)."""
+    is its start's peak's (Peak 1's at 14, Peak 2's at 15, All Peak's at 16)."""
     mode, ev = EVENT_CODES[event]
     return (mode, ev + loc - BACKCOUNTRY[0]) if event in MARATHON and loc in BACKCOUNTRY else (mode, ev)
 
@@ -1360,7 +1360,7 @@ PRESETS = {"race": "event=race", "race-3heats": "event=race/heats=3/score=time",
            # round EV: the backcountry's Race and Jam (Happiness: location 14)
            "bcrace": "event=race/loc=14", "bcjam": "event=bcjam/format=jam",
            "bcjam-showoff": "event=bcjam/format=showoff",
-           # round MR: the Marathon runs (the table's Marathon rows: Peak 1, Peak 2, All Peaks)
+           # round MR: the Marathon runs (the table's Marathon rows: Peak 1, Peak 2, All Peak)
            "peak1race": "event=peakrace/loc=14", "peak2race": "event=peakrace/loc=15",
            "allpeaksrace": "event=peakrace/loc=16", "peak1jam": "event=peakjam/loc=14/format=jam",
            "peak2jam": "event=peakjam/loc=15/format=jam", "allpeaksjam": "event=peakjam/loc=16/format=jam",

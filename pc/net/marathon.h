@@ -1,7 +1,7 @@
 /**
  * @file marathon.h
  * @brief The Marathon runs online (round MR, fork issue #24; docs/online/MODES_ONLINE.md section 18): the career's
- *        peak runs (Peak 1, Peak 2, All Peaks) from a descriptor, for 1-6 humans and no AI. A descriptor on game path
+ *        peak runs (Peak 1, Peak 2, All Peak) from a descriptor, for 1-6 humans and no AI. A descriptor on game path
  *        0 with a peak event (6-8: the time challenges, cGMTimeHandler; 9-11: the points challenges, cGMPointHandler)
  *        at the peak's backcountry is a Marathon run. Its world is Free Ride's (pc/net/freeride.cpp: every rider's
  *        locations resident, the section commits staged on the tick); here: the event's handler set up as the 2003
@@ -29,6 +29,19 @@ void PcNetMarathonLoad(const struct PcRaceDesc* d);
 
 /** The kind of run descriptor @p d is: 0 none (no peak event on path 0), 1 a time run (6-8), 2 a points run (9-11). */
 int PcNetMarathonKind(const struct PcRaceDesc* d);
+
+/**
+ * Round MR2: the run's name as the 2003 game names its peak runs ("Peak 1", "Peak 2", "All Peak": its "Peak 1 Race" ..
+ * "All Peak Jam") for event @p event (6-11), "" for any other.
+ */
+const char* PcNetMarathonName(int event);
+
+/**
+ * Round MR2: the run and its mode, "Peak 2 Race", "All Peak Jam" (the game's own names) or "Peak 1 Showoff", into
+ * @p buf for event @p event and descriptor format @p format (PcRaceFormat).
+ * @return 1 for a peak event, else 0 (@p buf untouched)
+ */
+int PcNetMarathonTitle(int event, int format, char* buf, int size);
 
 /** 1 while a Marathon run's descriptor race is loaded or running. */
 int PcNetMarathonOn(void);

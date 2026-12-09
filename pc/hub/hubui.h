@@ -40,6 +40,11 @@ struct PcRaceDesc;
  * @p heat a match's first heat ("Race  -  Heat 1 of 3"); pc/hub/hubload.cpp.
  */
 void PcHubLoadEventLabel(const PcRaceDesc& d, bool heat, char* buf, int size);
+/**
+ * Round MR2: descriptor @p d's track as the loading and return screens name it without the hub's title: a Marathon
+ * run's name ("Peak 2", the game's), else the location's own ("Track" past 16).
+ */
+const char* PcHubLoadTrackName(const PcRaceDesc& d);
 /** Round LS: race @p d's hub event (kPcHubEvent*: the game mode, a free ride's Free Ride); pc/hub/hubload.cpp. */
 int PcHubLoadEvent(const PcRaceDesc& d);
 

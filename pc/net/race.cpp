@@ -1664,6 +1664,15 @@ int MarathonResults(const cUIState* st)
     cUIThing* help = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32(str_helptext_b));
     if (help && cBENewRaceInterface_newRace.cGameMode == 5)
         help->setVisible(0);
+    // round MR2: the event line names the run and its mode ("Peak 2 Race", "All Peak Jam": the game's own names for
+    // its peak runs; "Peak 1 Showoff"), where the game wrote the start's location and the event ("Happiness - Race")
+    static char kTrackEvent[] = "track_event";
+    char line[48];
+    cUIThing* ev = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32(kTrackEvent));
+    if (ev && PcNetMarathonTitle(s.desc.gameEvent, s.desc.format, line, sizeof line)) {
+        ((cUIText*)ev)->setAsciiString(line);
+        HostLog("race", "results: the event line reads \"%s\"", line);
+    }
     return 1;
 }
 

@@ -231,8 +231,7 @@ void Panel(const PcUiRect& p, float in)
     }
     const PcHubMatch& m = PcHubGetMatch();
     bool hub = m.known && PcHubEnabled();
-    const char* track = hub && m.track.title[0] ? m.track.title
-                        : d.location >= 0 && d.location <= 16 ? PcHubLocationName(d.location) : "Track";
+    const char* track = hub && m.track.title[0] ? m.track.title : PcHubLoadTrackName(d);
     float tx = x + art + (narrow ? 16.0f : 24.0f), tw = p.x + p.w - pad - tx, ty = y + 4.0f;
     const char* pack = hub && m.track.pack >= 0 ? "Track Packs" : "SSX 3";
     float cw = PcUiTextWidth(17.0f, pack) + 20.0f;
