@@ -39,7 +39,9 @@
 #include "main/gamemode.h"
 #include "main/sectionman.h"
 #include "main/ssxapp.h"
+#include "path/basepath.h"
 #include "path/pathsys.h"
+#include "path/trackpath.h"
 #include "replay/replay.h"
 #pragma clang diagnostic pop
 
@@ -89,6 +91,7 @@ struct Cfg {
     int reattaching;            // 1 while PcNetMarathonRider re-attaches a rider (freeroam_spawn leaves it alone)
     int bots;                   // SSX3_MARATHON_BOTS
     int lastLogged[kRiders];    // the last attachment logged per rider (a re-simulated tick logs nothing)
+    int botLoc[kRiders];        // round MR2: the location whose run-out the bot last followed, + 1 (the log)
     int character[kRiders];     // the descriptor's characters and cheat characters (marathon_lineup)
     int cheat[kRiders];
 };
@@ -358,6 +361,137 @@ extern "C" void PcHook_marathon_replay_paths(struct cRider* rider, int* ids, int
 extern "C" int PcNetMarathonReattaching(void)
 {
     return sCfg.reattaching;
+}
+
+namespace {
+
+/** The point of track path @p p nearest @p pos (3D): its distance along the path in @p along; @return the distance. */
+float Nearest(const cPath& p, const float* pos, float* along)
+{
+    float a[3] = {p.Start[0], p.Start[1], p.Start[2]}, best = 3.0e38f, run = 0.0f;
+    *along = 0.0f;
+    for (int i = 0; i < p.NumNodes; i++) {
+        const tPathNode& n = p.Nodes[i];
+        float t = (pos[0] - a[0]) * n.Dir[0] + (pos[1] - a[1]) * n.Dir[1] + (pos[2] - a[2]) * n.Dir[2];
+        t = t < 0.0f ? 0.0f : t > n.Len ? n.Len : t;
+        const float d[3] = {a[0] + n.Dir[0] * t - pos[0], a[1] + n.Dir[1] * t - pos[1], a[2] + n.Dir[2] * t - pos[2]};
+        const float d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        if (d2 < best) {
+            best = d2;
+            *along = run + t;
+        }
+        for (int k = 0; k < 3; k++)
+            a[k] += n.Dir[k] * n.Len;
+        run += n.Len;
+    }
+    return best;
+}
+
+/** Track path @p p's point @p along its length (clamped to its ends): x, y in @p out. */
+void PointAt(const cPath& p, float along, float* out)
+{
+    float a[3] = {p.Start[0], p.Start[1], p.Start[2]};
+    for (int i = 0; i < p.NumNodes; i++) {
+        const tPathNode& n = p.Nodes[i];
+        if (along <= n.Len || i == p.NumNodes - 1) {
+            const float t = along < 0.0f ? 0.0f : along < n.Len ? along : n.Len;
+            out[0] = a[0] + n.Dir[0] * t;
+            out[1] = a[1] + n.Dir[1] * t;
+            return;
+        }
+        for (int k = 0; k < 3; k++)
+            a[k] += n.Dir[k] * n.Len;
+        along -= n.Len;
+    }
+    out[0] = a[0];
+    out[1] = a[1];
+}
+
+/** Track path @p p's length; its end point (3D) in @p end. */
+float EndOf(const cPath& p, float* end)
+{
+    float len = 0.0f;
+    for (int k = 0; k < 3; k++)
+        end[k] = p.Start[k];
+    for (int i = 0; i < p.NumNodes; i++) {
+        for (int k = 0; k < 3; k++)
+            end[k] += p.Nodes[i].Dir[k] * p.Nodes[i].Len;
+        len += p.Nodes[i].Len;
+    }
+    return len;
+}
+
+} // namespace
+
+/**
+ * The input bot's target in a Marathon run (pc/net/netglue.cpp PcNetGlueBot: the test autopilot, SSX3_MARATHON_BOTS
+ * and the race server's bot on an absent slot), round MR2. The bot steers at the rider's AI-path look-ahead
+ * (IntersectPos), but past a finish line that is not the run's (the backcountry's, DRA4's, ERA5's ...) the game stops
+ * switching the rider's AI and track paths (cRider::updateAIPath / updateTrackPath switch only while MinDistanceLeft >
+ * 0), so the look-ahead stays where the course's AI paths end, in the finish area, and the bot rode circles there
+ * (round MR's riders in DRA4's and ERA5's run-outs). A human rides on: each location's path file carries the run-out
+ * to the next station as a track path (DRA4's track 10, ERA5's 8, CRA3's 7, the backcountries' gate paths), and the
+ * next station's file re-attaches the rider (MinDistanceLeft positive again). There the bot follows the track paths of
+ * the rider's location instead: 2,500 units past the nearest point of the nearest one, on into the path that starts
+ * where it ends. The same while the bot is stuck (no drop in ten seconds: it steered the fall line, which in a hollow
+ * beside the course (BRA2, All Peak) led back into it).
+ * @param rider  the rider
+ * @param stuck  1 while the bot is stuck
+ * @param out    receives the target (x, y)
+ * @return 1 when the target is set here, 0 for the game's look-ahead
+ */
+extern "C" int PcNetMarathonBotTarget(const struct cRider* rider, int stuck, float* out)
+{
+    if (!PcNetMarathonOn() || !sSim.on || !rider || (rider->MinDistanceLeft > 0.0f && !stuck))
+        return 0;
+    const int r = rider->mAIIndex;
+    int loc = r >= 0 && r < kRiders ? sSim.attached[r] : -1;
+    if (loc < 0 || loc >= kLocations || !sHave[loc])
+        loc = sGamePaths;
+    if (loc < 0 || loc >= kLocations || !sHave[loc] || sSets[loc].NumTrackPaths <= 0)
+        return 0;
+    const cPathSys& ps = sSets[loc];
+    const float pos[3] = {rider->mPosition.x, rider->mPosition.y, rider->mPosition.z};
+    int best = 0;
+    float bestD = 3.0e38f, along = 0.0f;
+    for (int i = 0; i < ps.NumTrackPaths; i++) {
+        float s;
+        const float d = Nearest(ps.TrackPaths[i], pos, &s);
+        if (d < bestD) {
+            bestD = d;
+            best = i;
+            along = s;
+        }
+    }
+    const float kAhead = 2500.0f, kJoin = 2000.0f;
+    const cPath& p = ps.TrackPaths[best];
+    float end[3];
+    const float len = EndOf(p, end);
+    if (along + kAhead <= len) {
+        PointAt(p, along + kAhead, out);
+        return 1;
+    }
+    int next = -1;
+    float nextD = kJoin * kJoin;
+    for (int i = 0; i < ps.NumTrackPaths; i++) {
+        const float* st = ps.TrackPaths[i].Start;
+        const float d2 = (st[0] - end[0]) * (st[0] - end[0]) + (st[1] - end[1]) * (st[1] - end[1])
+                         + (st[2] - end[2]) * (st[2] - end[2]);
+        if (i != best && d2 < nextD) {
+            nextD = d2;
+            next = i;
+        }
+    }
+    if (next < 0)
+        PointAt(p, len, out);
+    else
+        PointAt(ps.TrackPaths[next], along + kAhead - len, out);
+    if (r >= 0 && r < kRiders && sCfg.botLoc[r] != loc + 1 && !stuck && !Quiet()) {
+        sCfg.botLoc[r] = loc + 1;
+        HostLog("marathon", "AI tick %d: rider %d's bot past a finish line: it follows location %d's track paths "
+                "(track %d at %.0f of %.0f)", SSXApp->Game->AI->AITick, r, loc, best, along, len);
+    }
+    return 1;
 }
 
 extern "C" void PcNetMarathonFinish(struct cRider* rider, int type, int* finish)

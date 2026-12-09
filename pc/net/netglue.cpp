@@ -15,6 +15,7 @@
 #include "sound/ssxaudio.h"
 #include "ealib/sst.h"
 
+#include "marathon.h"
 #include "statehash.h"
 #include "../../host/gfx/nullgraphicsman.h"
 #include "../../host/plat/audioout.h"
@@ -155,10 +156,13 @@ extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v)
         b.refTick = tick;
         b.refZ = r->mPosition.z;
     }
-    float tgt = Atan2(r->IntersectPos.y - r->mPosition.y, r->IntersectPos.x - r->mPosition.x);
+    float aim[2] = {r->IntersectPos.x, r->IntersectPos.y};
+    const int run = PcNetMarathonBotTarget(r, b.fall > 0, aim);    // round MR2: a Marathon run's own (marathon.cpp)
+    float tgt = Atan2(aim[1] - r->mPosition.y, aim[0] - r->mPosition.x);
     if (b.fall > 0) {
         b.fall--;
-        tgt = Atan2(r->mGroundNormal.y, r->mGroundNormal.x);
+        if (!run)
+            tgt = Atan2(r->mGroundNormal.y, r->mGroundNormal.x);
     }
     float lx = -Wrap(tgt - Atan2(r->mMatrix.row[1].y, r->mMatrix.row[1].x)) * 3.0f;
     lx = lx > 1.0f ? 1.0f : lx < -1.0f ? -1.0f : lx;

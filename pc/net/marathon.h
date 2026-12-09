@@ -63,6 +63,14 @@ void PcNetMarathonFinish(struct cRider* rider, int type, int* finish);
 /** Hook freeroam_spawn's part: 1 while a rider is re-attached to its location's paths (no start row) */
 int PcNetMarathonReattaching(void);
 
+/**
+ * The input bot's target (pc/net/netglue.cpp PcNetGlueBot; round MR2): past a finish line that is not the run's, or
+ * while the bot is @p stuck, a point ahead on the track paths of the rider's location (past a line: the run-out to
+ * the next station), where the game's AI-path look-ahead stays in the finish area.
+ * @return 1 with @p out (x, y) set, 0 for the game's look-ahead (no Marathon run, or the rider has distance left)
+ */
+int PcNetMarathonBotTarget(const struct cRider* rider, int stuck, float* out);
+
 /** Hook net_event_finish's part (pc/net/format.cpp): every rider ranked by time or points once the run is over. */
 void PcNetMarathonEventFinish(int rider);
 
