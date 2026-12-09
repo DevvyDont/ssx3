@@ -434,6 +434,40 @@ def auth_self_test():
         check("backcountry: a Race's descriptor (path 2, mode 0, event 0, 4 AI) and a Jam's (mode 6, event 5, no AI)",
               all(x in texts[0] for x in ("location 15", "path 2", "mode 0", "event 0", "ai 4", "riders 6"))
               and all(x in texts[1] for x in ("location 15", "path 2", "mode 6", "event 5", "ai 0", "riders 2")))
+        # round FC (fork issue #27): Free Ride on every SSX 3 course, by the course's track mode 4
+        crs = {"pack": -1, "location": 8, "engine": "", "title": "", "mode": 4}
+        check("courses' Free Ride: mode 4 names it at 0, 5, 8, 11; the courses' own modes their events",
+              [track_event(dict(crs, location=x)) for x in (0, 5, 8, 11)] == ["freeride"] * 4
+              and [track_event(dict(crs, location=x, mode=m)) for x, m in ((0, 0), (5, 1), (8, 2), (13, 1))]
+              == ["race", "slopestyle", "bigair", "superpipe"])
+        st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": crs, "event": "freeride",
+                                                              "rules": {"start": 3, "session": 300, "finish": 1}},
+                     tok[0])
+        r = d.get("lobby", {}).get("settings", {})
+        check("courses' Free Ride: taken on Crow's Nest (the start the course's gate: -1; the timer kept)",
+              st == 200 and r.get("event") == "freeride" and (r.get("rules", {}).get("start"),
+                                                             r.get("rules", {}).get("session")) == (-1, 300))
+        st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"rules": {"finish": 0}}, tok[0])
+        check("courses' Free Ride: the finish zones stay on (a course's line starts the next run)",
+              st == 200 and d.get("lobby", {}).get("settings", {}).get("rules", {}).get("finish") == 1
+              and rules_fit({"finish": 0}, "freeride", 15)["finish"] == 0)
+        st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": dict(crs, mode=2), "event": "freeride"},
+                     tok[0])
+        check("courses' Free Ride: refused on a course track whose mode names its own event", st == 409)
+        port = S.port
+        text = Race([m[0] for m in S.lobbies[code].members][:3], crs, None,
+                    rules_fit({"session": 300}, "freeride", 8)).descriptor().splitlines()
+        S.next_race, S.port = S.next_race - 1, port     # (not started: no race id or port spent)
+        check("courses' Free Ride: the descriptor (path 0, mode 4, event 12, no AI, the gate, the timer)",
+              all(x in text for x in ("location 8", "path 0", "mode 4", "event 12", "ai 0", "riders 3",
+                                      "freeride 1", "start -1", "session 300", "finish 1")))
+        check("courses' Free Ride: the descriptor check takes it at 0-13, not at 99",
+              not any(descriptor_problem(desc(loc, 0, "freeride")) for loc in range(14))
+              and descriptor_problem(desc(5, 0, "race")) is None and descriptor_problem(desc(99, 0, "freeride")))
+        pre = [preset_settings(x) for x in ("freeride-race", "freeride-bigair", "event=freeride/loc=11")]
+        check("courses' Free Ride: presets freeride-race (Snow Jam), freeride-bigair, event=freeride/loc=11",
+              [(x["track"]["location"], track_event(x["track"]), x["rules"]["start"]) for x in pre]
+              == [(0, "freeride", -1), (8, "freeride", -1), (11, "freeride", -1)])
         # six humans: the descriptor every member gets carries the lobby's rules (the text only: no server started)
         six = [call("POST", "/v1/auth/dev", {"name": f"six{i}"})[1].get("access", "") for i in range(6)]
         st, d = call("POST", "/v1/lobbies", {"settings": {"track": {"pack": -1, "location": 2, "engine": "",
@@ -876,13 +910,15 @@ def showoff_track():
 # Round EV (fork issue #19; MODES_ONLINE.md section 16): the backcountry (14-16) runs three events, its track's `mode`
 # names which (BACKCOUNTRY_MODES: the client's PcPackMode): Free Ride, a Race (the online race on the course the
 # game's backcountry race rides) and Backcountry ("bcjam": the game's Rival Points event, Happiness Jam ..., a 300 s
-# trick run; Jam or Showoff).
+# trick run; Jam or Showoff). Round FC (fork issue #27; MODES_ONLINE.md section 17): Free Ride runs on every SSX 3
+# course too (0-13: the course's gate to its finish, again and again); a course's track with mode 4 (PcPackMode's free
+# ride, as the backcountry's) is its Free Ride, any other mode the course's own event.
 EVENT_CODES = {"race": (0, 0), "slopestyle": (1, 1), "bigair": (2, 3), "superpipe": (3, 2), "freeride": (4, 12),
                "bcjam": (6, 5)}
 EVENT_NAMES = {"race": "Race", "slopestyle": "Slopestyle", "bigair": "Big Air", "superpipe": "Super Pipe",
                "freeride": "Free Ride", "bcjam": "Backcountry"}
 EVENT_LOCATIONS = {"race": [0, 1, 2, 3, 4, 14, 15, 16], "slopestyle": [5, 6, 7], "bigair": [8, 9, 10],
-                   "superpipe": [11, 12, 13], "freeride": [14, 15, 16], "bcjam": [14, 15, 16]}
+                   "superpipe": [11, 12, 13], "freeride": list(range(17)), "bcjam": [14, 15, 16]}
 BACKCOUNTRY = (14, 15, 16)
 BACKCOUNTRY_MODES = {"race": 0, "bcjam": 1, "freeride": 4}    # a backcountry track's mode per event
 QUEUE_EVENTS = ["race", "slopestyle", "bigair", "superpipe"]   # the client's PcHubEventKind 0-3 (no Free Ride)
@@ -893,12 +929,15 @@ TRICK = ("slopestyle", "bigair", "superpipe", "bcjam")
 
 def track_event(track):
     """The event of TRACK (a lobby's or a match's): an SSX 3 location's, or a Track Packs track's mode. Round EV: a
-    backcountry track's (14-16) mode names its event (BACKCOUNTRY_MODES; any other mode: Free Ride)."""
+    backcountry track's (14-16) mode names its event (BACKCOUNTRY_MODES; any other mode: Free Ride). Round FC: a
+    course's (0-13) mode 4 names Free Ride; any other mode, the course's own event."""
     if int(track.get("pack", -1)) >= 0:
         return {1: "slopestyle", 2: "bigair", 4: "freeride"}.get(int(track.get("mode", 0)), "race")
     loc = int(track.get("location", 0))
     if loc in BACKCOUNTRY:
         return {0: "race", 1: "bcjam"}.get(int(track.get("mode", 4)), "freeride")
+    if 0 <= loc <= 13 and int(track.get("mode", 0)) == BACKCOUNTRY_MODES["freeride"]:
+        return "freeride"
     return next((e for e, locs in EVENT_LOCATIONS.items() if loc in locs), "race" if loc < 14 else "freeride")
 
 
@@ -935,6 +974,8 @@ def rules_fit(rules, event, location):
             r["start"] = 0 if location in FREERIDE_STARTS else -1
         if r["session"] not in TIMERS:
             r["session"] = 600
+        if 0 <= location <= 13:     # round FC: a course's finish line starts the rider's next run (the trick courses'
+            r["finish"] = 1         # bottoms and some race courses' lead nowhere: MODES_ONLINE.md 17.2)
     else:
         r.update({"start": -1, "session": 0, "finish": 1})
     return r
@@ -1000,6 +1041,8 @@ PRESETS = {"race": "event=race", "race-3heats": "event=race/heats=3/score=time",
            "bigair": "event=bigair/format=jam", "bigair-showoff": "event=bigair/format=showoff",
            "superpipe": "event=superpipe/format=jam", "superpipe-showoff": "event=superpipe/format=showoff",
            "freeride": "event=freeride/session=300",
+           # round FC: Free Ride on a course (Snow Jam; Crow's Nest, a Big Air course)
+           "freeride-race": "event=freeride/loc=0/session=300", "freeride-bigair": "event=freeride/loc=8/session=300",
            # round EV: the backcountry's Race and Jam (Happiness: location 14)
            "bcrace": "event=race/loc=14", "bcjam": "event=bcjam/format=jam",
            "bcjam-showoff": "event=bcjam/format=showoff"}
@@ -1024,8 +1067,9 @@ def preset_settings(spec):
     if event is not None and event not in EVENT_LOCATIONS:
         raise ValueError(f"event {event!r}: one of {', '.join(EVENT_LOCATIONS)}")
     loc = int(kv["loc"]) if "loc" in kv else EVENT_LOCATIONS[event or "race"][0]
-    # round EV: a backcountry track's mode names its event (Free Ride unless the preset names another)
-    mode = BACKCOUNTRY_MODES.get(event or "freeride", 4) if loc in BACKCOUNTRY else 0
+    # round EV: a backcountry track's mode names its event (Free Ride unless the preset names another); round FC: a
+    # course's Free Ride is its mode 4 too
+    mode = BACKCOUNTRY_MODES.get(event or "freeride", 4) if loc in BACKCOUNTRY else 4 if event == "freeride" else 0
     track = {"pack": -1, "location": loc, "engine": "", "title": "", "mode": mode}
     why = track_problem(track, event)
     if why:
