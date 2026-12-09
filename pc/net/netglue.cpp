@@ -175,6 +175,8 @@ extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v)
     if (b.slow > 120 && b.jump == 0)
         b.jump = 40;
     v[10] = b.jump > 20 ? 1.0f : 0.0f;                  // Cross (input.c's value order)
+    if (run && b.fall > 0 && b.fall % 60 < 20)
+        v[10] = 1.0f;       // round MR2: stuck in a Marathon run (a rail it stopped on, a hollow): a jump each second
     if (ground) {
         v[20] = lx < 0 ? -lx : 0.0f;                    // the left stick: x-, x+, y- (up: forward, the tuck)
         v[21] = lx > 0 ? lx : 0.0f;
