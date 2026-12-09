@@ -3164,3 +3164,232 @@ The user asked for a SYNCING moment once every rider has loaded (HUB.md section 
 - **Nothing else moves:** the go is the only time that changes; the barrier, the start, the AUTO deadline (60 s from
   the first ready, at the barrier) and the race's ticks follow it as before. nettest checks LOADSTATE's round trip
   with the new field (31, `kNetNoPing`, 1234).
+
+## 35. The server's own pause (no AUTO from it), a lost link's hold that draws, the results' AUTO (round VF, 2026-12-08)
+
+**What happened (0.2.3, the user's 3-player Jam on R&B, race 4):** the alpha VPS is a shared plan (2 vCPU) and its
+hypervisor stopped the whole machine near the end of the race. The kernel logged two of the stops (its clocksource
+watchdog's "Long readout interval": 1.5 s, then 8.9 s, 7 s apart; the watchdog sees only a pause that falls inside one
+of its reads). The main PC's client log has eleven link-lost holds (0.04 to 7.5 s) between race ticks 10895 and 12148
+that the server's log does not show (it saw no silence): most likely stops of the machine whose datagrams were still
+delivered when it ran again. At the last one they were not: a paused machine receives nothing, so the race server's
+first poll found all three slots silent for longer than `kNetAbsentMs` (500 ms); each went absent, the bot drove all
+three from tick 12149 (AUTO, the Jam's scores frozen), and the results came out with every rider AUTO (the hub's tag:
+bot ticks above 0; 50-54 ticks each). During the 7.5 s hold the client's window showed one still picture ("longest gap
+between event pumps so far: 7.02 s").
+
+**The fix, the server (pc/net/session.cpp `SrvPaused`, `kNetPauseMs` = 250):** `PcNetServerPoll` keeps the newest
+poll's time. The receive pump polls every 2 ms and the game's frame once a tick, so a gap of 250 ms or more is the
+server's own stop (its host's pause, or a stop of the process), not its players' silence:
+- it logs `[net] server: the server was paused N ms (no poll meanwhile; tick T): its players' silence then is not
+  counted`, and the report at the end says `the server's pauses N (the longest M ms)` (ssx3-ops counts the lines:
+  OPS.md (private notes) section 13);
+- each client's last arrival (`lastInNs`) and load move (`loadMoveNs`) move by the gap: no absent, no bot, no AUTO
+  and no load stall from the pause. A player silent before it, or after it, counts as before: the gap is all that is
+  taken out;
+- the earliness' base (`lastCloseNs`, the newest close) moves by the gap too (below).
+
+**The time base: the race resumes where it stopped (the shift).** The server's ticks follow the kernel's vblank
+pacer (host/plat/eekernel.c), which delivers at most `VBLANK_CATCH_UP` (8) missed fields at once and drops the rest:
+after a 9 s pause the server's race goes on 8 ticks from where it stopped, not 540. So the shift is what the server
+already did; VF makes the session's clocks follow it. Catching up the 540 ticks instead (the pacer at 32x) would run
+9 s of race in a burst with no player's inputs (the last ones repeated, or the bot) while every client fast-forwards
+after it: far more disruption, and not built. The earliness' base matters: the inputs that come right after a pause
+were measured against the close before it (-540 ticks, clamped), which sent the client's rate control into its +20%
+catch-up for two seconds (the lead report's window) and into holds at the ring's reach.
+
+**The fix, the client (pc/net/netgame.cpp `Reconnect`):** a hold with the link lost simulates nothing, so nothing
+runs fast to hide: its pictures are no longer dropped after `kReconShowFrames`. The held frames are drawn (the race as
+it stands under RECONNECTING...), as the hold meant (section 14), and the window presents and pumps its events every
+frame. The other recoveries (a catch-up after the bot, a rejoin, a desync, a watcher's catch-up) still freeze the
+picture after 30 frames. Before VF the window's events were still read during the frozen hold (the kernel's input
+pump before each vblank: the play-test log has a focus change handled mid-hold), but the picture stood still and the
+frame's own pump (the "longest gap" line) did not run.
+
+**The test (tools/online/pause_check.sh; a server and one client, 2 game processes, a relay in the script):** a Super
+Pipe Jam at The Junction, slot 1 on the bot from tick 0, the client riding slot 0 through the relay (+20 ms, 5 ms
+jitter). Each pause stops the server's PID with SIGSTOP 10 s and 20 s after the start's announcement for 1.5 s and
+9 s. On loopback a stopped process finds the datagrams queued in its socket, which hides the absent rule, so the
+default mode (vm) also drops the client's datagrams in the relay while the server is stopped, as a paused machine
+receives none; `--mode stop` leaves them queued, `--mode cut` cuts the player's own link (both ways, nothing stopped).
+
+| Run (Linux -O2) | Server | Slot 0 | Client |
+|---|---|---|---|
+| 0.2.3, vm | absent at ticks 630, 1153 | the bot 271 ticks, 2 AUTO spells | holds 1.0 / 8.5 s; 10 + 416 dropped |
+| VF, vm | paused 1643 ms, 9011 ms | the bot 0 ticks; finish at 3258 | holds 1.2 / 8.6 s; 0 dropped |
+| 0.2.3, stop | (nothing) | no AUTO; finish at 3258 | 108 holds (10.4 s), 239 catch-up ticks; 7 + 418 dropped |
+| VF, stop | paused 1543 ms, 9010 ms | no AUTO; finish at 3258 | 2 holds (9.6 s), 0 catch-up ticks; 0 dropped |
+| VF, cut 1.5 s | absent at 586, back at 685 | the bot 99 ticks; its own result | 69 dropped (the catch-up) |
+
+("Dropped": pictures not shown.) Every run: 0 bad hashes; the client's corrected timeline identical to the server's
+from the countdown (compare_runs.py --corrected --realtime). Slot 0 finishes at tick 3258 in both VF pause runs and in
+0.2.3's stop run: the race resumed where it stopped, the same race as without the pauses' AUTO. 0.2.3's stop run shows
+the earliness' stale base (no AUTO there: the datagrams waited in the socket): after each pause the client ran its
++20% catch-up and held at the ring's reach 108 times. A pause costs the player a few corrections of their own rider:
+the 8 caught-up ticks close before the client's re-sent inputs arrive (11 inputs missing over the two pauses, a
+press carried as before).
+
+**On Windows** (the win32 client, D3D11, its window hidden; the Linux server in vm mode through the same relay,
+WSL's address): 0.2.3 put slot 0 on AUTO twice (the bot 197 ticks, 2 spells) and its window's longest gap between
+event pumps was 6.87 s (the 9 s pause's hold, 369 pictures dropped). VF: "paused 1503 ms", "paused 9181 ms", the
+bot 0 ticks, 0 pictures dropped, and the longest gap 2.69 s, the load before the race (0.2.3's load: 2.34 s); the
+client's corrected timeline identical to the server's (3714 ticks).
+
+**The results' AUTO (fork issue #8, added to VF; the same path):** a friend dropped, came back with Rejoin Race and
+finished the race riding, yet the results said AUTO. Three places tagged a slot AUTO when the bot had ridden it at
+all: the format's result (pc/net/format.cpp `PcNetFormatSlotResult`: `botTicks > 0`, though its header said
+"finished or timed out under the bot"), the return screen's rows (pc/net/race.cpp `KeepResults`, which also ORed in
+this machine's live AUTO mark at the end) and the hub's standings (tools/online/hub_stub.py: the finish line's bot
+ticks above 0, a Showoff's or a Jam's `bot_ticks` above 0). Since VF, AUTO is presence at the event's end:
+- a format (Showoff, Jam): `AwayAtEnd` = finished or timed out under the bot (`endedAuto`, the frozen score), or still
+  on the bot when the event ended unfinished (a left race). The Jam / Showoff line's `auto` is the same value
+  (simulation state, the same on every machine) and the return screen's rows take it as they are;
+- a race: the hub takes the finish line's "the bot driving" (the bot at the rider's finish); the return screen keeps
+  this machine's AUTO mark at the end (as before);
+- `bot_ticks` and `spells` stay in the line and in the hub's rows (the bot's share, for a rating later); `frozen` is
+  the line's `auto`.
+
+Each machine logs the return screen's tags at the end: `[race] race N results: AUTO for 1` (rider indices) or `AUTO
+for nobody (each rider its own result)`. pause_check.sh checks the tags in every mode: the Jam line, both processes'
+results line and the hub's own parser (hub_stub.py's `Race.standings` over the server's log: `0:own 1:AUTO`), and
+gains `--mode rejoin` (a Slopestyle Jam at location 6: the client exits at race tick 600 without a goodbye,
+`SSX3_NET_EXIT_AT`; a second process rejoins with `SSX3_NET_RESUME`, straight to the server, and finishes). On 0.2.3's
+pause log the hub's parser gives `0:AUTO 1:AUTO` (slot 0 rode 271 bot ticks and finished itself); on VF's, `0:own
+1:AUTO`. The rejoin run (VF, Linux -O2): slot 0 absent at 628, the second process rejoins at server tick 994 (about
+6 s after the crash), catches up and takes the rider back at 1117 (the bot 489 ticks); it finishes at 12190 riding
+(score 17974, the Jam line's `auto 0, bot_ticks 489, spells 1`), `results: AUTO for 1` on both processes, the hub's
+`0:own 1:AUTO`, 420 hashes with 0 bad and the rejoin's corrected timeline identical to the server's (12631 ticks). The
+cut run (above) is the same for a reconnect: its own result, the hub's `0:own`.
+
+The test found one more thing, not changed: the server takes a connect from an address it knows for that
+connection's repeat (`SrvConnect`: a lost accept, a loading client's keep-alive), so a rejoin from the old address
+and port is not a rejoin. The test met it through its relay's single socket, so its rejoin goes straight to the
+server. A real rejoin is a new process on a new port: only a NAT that maps it to the old public port would meet it.
+
+**Limits:** a client gives up after 10 s of the server's silence (`PcNetClientPoll`), so a pause of more than about
+10 s still ends the session; the heats' barrier wait (`kHeatWaitMs`, 20 s) and the load deadlines count wall time, a
+pause included (unchanged: rare, and the riders' own clocks ran meanwhile).
+
+## 36. A late join catches up behind the loading screen; the sound effects muted (round RJ, 2026-12-08)
+
+**What was seen (fork issue #17):** Rejoin Race (and the .bat's `SSX3_NET_RESUME`) left the online loading screen at
+once into a race thousands of ticks behind the server's: the dissolve started over the race's start with
+RECONNECTING... ("the server's bot has our rider") on top, 30 pictures of the catch-up were shown, then the last one
+stood still until the catch-up was done (the Jam test below: 2,343 frames not shown, the picture frozen about 1.6 s;
+a late rejoin in a long race: 20 s and more). Meanwhile every sound of the race played at up to 32 times its pace: the
+landings, the board, the crowd and the commentary of the minutes missed, in a burst. The loading screen's panel still
+said what the race's go said long before ("READY  Starting  -  Player 2 on AUTO (60 s load limit)").
+
+**Which catch-ups get the loading screen.** A *late join*: the race was under way when this client loaded (pc/net
+`LateJoin`): a rejoin (ACCEPT's `started`: Rejoin Race after a restart or a crash, in a race or in any heat of a
+match), a start that said late (the slot left to the bot at the start, START's late byte), or a load done after the go
+(a slow loader on AUTO). Those come out of a loading screen anyway, and their catch-up runs from tick 0. Everything
+else stays in place, as before (sections 14, 35): a reconnect within the race (the lost link's hold, which draws, and
+the catch-up after the bot gives the rider back), a desync's recovery from a snapshot (N4), the .bat's desync reload,
+and a spectator's catch-up. Those happen in the race the player is watching: a short loss (a second or less) recovers
+in a few frames, a long one shows RECONNECTING... over the race as it stood. A cover would put a loading screen in
+the middle of the race and take more than it hides.
+
+**The cover (pc/net/netgame.cpp `CoverFrame`, pc/hub/hubload.cpp).** At the load's end (hook game_load_hold, where
+round LS's crossfade starts) the screen asks pc/net (`PcNetCoverCatchUp`); for a late join the catch-up runs behind
+it until the race runs at the server's present:
+- the panel says SYNCING (LS's sweep along the cards and the segments) with "Joining the race..." until the race's
+  ticks begin, then "Catching up  -  N%" (the race's tick over the server's as the client estimates it; never back);
+  a late join's plate names no heat (it was "Heat 1 of N" whatever heat the match was in);
+- one picture every 33 ms (30 a second) is drawn, and it is pc/ui's alone: the frame's game picture is dropped as a
+  discarded frame's and the back end draws an empty list (the clear colour) under pc/ui's list and presents
+  (`cNullGraphicsMan::setUiOnly`, `PcNetGlueDiscard(2)`). The race under the screen is never drawn, so the pictures
+  cost the catch-up next to nothing. The other frames are dropped, as the catch-up's always were;
+- the pre-race (the intro) is skipped at its first tick and runs fast (pc/net/prerace.cpp, as a free ride's);
+- RECONNECTING... for the catch-up ("the server's bot has our rider", "catching up to watch") is not raised from the
+  load until the handover, a few ticks after the cover's end; a desync or a lost link still raise theirs (a desync
+  under the cover ends it: its own recovery follows, as before);
+- it ends when the race runs at the server's present: caught up (CAUGHTUP sent; the handover gives the rider back about
+  30 ticks plus the round trip later) with the tick rate back at 1.5 or below (a start that came late without a
+  catch-up ends it at once); or when the session ends, the race finishes, or a desync reloads. Then the screen dissolves
+  as at a race's start: whole over the first picture at the present for 250 ms (READY, "Caught up  -  in the race"),
+  then gone over 700 ms (LS's timing).
+`SSX3_NET_CATCHUP_COVER=0` leaves it out (the catch-up as before: RECONNECTING... and the frozen picture; the sound
+effects are muted under the notice all the same); `SSX3_NET_COVER_PIC_MS=N` sets the pictures' spacing (a test's
+software back end, whose every picture is a PNG).
+
+**The sound effects (host/plat/audio.c `PlatAudioMuteEffects`).** Muted at EA's sound seam on the host, the game's
+sound thread untouched (it runs, ticks and answers as always; pc/net/sndseam's recording is not involved):
+- the SPU2 and IOP-CPU voices (the board, landings, collisions, the crowd's and the mountain's patches) are mixed into
+  a bus of their own, whose gain goes to 0 in a quarter a buffer (43 ms at 512 frames) and back the same way;
+- the EE mixer's voices (the streams: commentary, cheers, ambience; the music) are left out one by one at
+  MIX_audioslice (hook mix_voice_out, src/ealib/seg_2B4578.c, `PC_HOOK_HANDLED`): the voice's frames are pulled as
+  always, only their add to the outputs and the effect send is skipped (or scaled during the ramp). The music's voices
+  play on: the song's two Pathfinder streams (0x11000001 and the overlay 0x11000002, as cSongInstance finds them) and
+  the loading screen's loop (cSSXAudio's `mLoadingLoopHandle`, fading out as the screen leaves), looked up each frame
+  on the main thread (pc/net/netglue.cpp `PcNetGlueMusicChannels`): the race's song starts under the cover and is heard;
+- every voice keeps running (keys, envelopes, a stream's place, the driver's replies), so the restore is exact: the
+  gain comes back when the screen starts to dissolve (250 ms after the cover's end). The mute is also on while
+  RECONNECTING... is up (an in-place recovery's catch-up: its sounds at 32x), and comes off with RECONNECTED.
+The log has both ends (`[net] client: the sound effects muted (why) / restored`, `[audio] ... muted / restored`) and
+the levels: `[audio] the sound effects back after S s below full gain: meanwhile the SPU2 and IOP-CPU voices D dBFS
+(left out), the output D dBFS (the music played on); the EE mixer's voices that played: K kept, M muted`.
+Presentation only: no simulation word moves (the state hashes below), and the PS2 build is unchanged (the hook's line
+is the host's: `PC_HOOK_HANDLED` is 0 there; elf_check byte-identical).
+
+**Tests** (Linux -O2 loopback; the race server and one client process, then a second process that rejoins the
+slot with its resume token, as Rejoin Race; a Slopestyle Jam at location 6 unless said):
+
+| Run | Result |
+|---|---|
+| Before (fork add04b13), the Jam, the first client gone at race tick 1,800, the rejoin on the software back end with every picture dumped | The loading screen's last frame half dissolved over the race's start under RECONNECTING...; 30 pictures, then one frozen picture; caught up at 2,370 in 2,862 ms; RECONNECTED 1,647 ms after the notice (2,343 frames not shown); the catch-up's sounds in a burst |
+| RJ, the same | SYNCING ("Joining the race...", then "Catching up  -  N%") until race tick 2,389; caught up in 3,236 ms (the cover 2,446 ms: 73 of its 2,409 frames drawn, pc/ui alone); READY, the dissolve at the present (962 ms), the handover at 2,423; no RECONNECTING...; 446 hashes checked, 0 bad. Sound: muted at the load's end (the loading loop kept), the race's song kept from the start (its channel looked up again), restored 14 ticks (250 ms) after the cover's end; meanwhile the SPU2 and IOP-CPU voices -13.2 dBFS left out, the output -24.6 dBFS (the music), 3 EE mixer voices kept, 15 muted |
+| RJ's first try (the cover's pictures drawn with the race under them, 30 a second) | The catch-up took 5,961 ms on the software back end (its pictures cost 40 ms each): hence the pc/ui-only pictures |
+| `tools/online/heat_start_check.sh --rejoin 3400` (a 2-heat Super Pipe Jam at location 11; null graphics) | PASS: the cover from the load through heat 1, the between-heats card and heat 2's barrier: caught up at 4,000 in 3,726 ms (cover 3,160 ms), the handover at 4,050; 165 hashes, 0 bad; the effects muted 3.47 s (-11.6 dBFS left out) |
+| `heat_start_check.sh` (plain) | PASS |
+| `tools/online/pause_check.sh --mode rejoin` (VF's; null graphics) | PASS: the cover 785 ms (caught up at 1,071 in 1,402 ms), the handover at 1,104; 422 hashes, 0 bad; the Jam line the server's |
+| `pause_check.sh --mode cut` (the player's link down 1.5 s: an in-place recovery) | PASS: RECONNECTING... over the race as before (no loading screen); the sound effects muted from the notice (race tick 619) to RECONNECTED (688) |
+| `pause_check.sh` (vm: the server's own pauses) | PASS |
+| `SSX3_NET_CATCHUP_COVER=0` (the Jam rejoin) | As before RJ: RECONNECTING... and the frozen picture (the effects muted under it) |
+| The determinism gates | sync test 0 failures over 8,927 rollbacks; classic identical at -O0 and -O2 (3,000 race ticks); net self-test PASSED on Linux and win32 |
+| Builds (on fork b80a7d8d) | Linux -O2 / -O0, win32, server link; elf_check byte-identical (the hook's line is host-only); `pause_check.sh --mode rejoin` on the rebased build: PASS |
+
+**Not covered, or open:**
+- Windows: the pc/ui-only pictures go through the D3D11 back end's frame without draws (Draw returns at once; the
+  resolve and the present as for a frame with no 2D) and the frame pacer; tested here on Linux's software back end
+  and null graphics only. The user's first rejoin on Windows is the check (PLAYTEST.md (private notes) section 51).
+- Seen in a test, not RJ's: a rejoin into a match's last heat whose catch-up is still short of that heat when the
+  server ends the match (the goodbye) stays at the between-heats card: `ClientFrame` takes the goodbye as an end only
+  before the start (`ended = kNetEnded && !g.started`) and `ClientHeat` waits on for a heat start that never comes.
+  It took a slow catch-up (the software back end writing every picture as a PNG) to show it; a fix belongs with the
+  heats (ClientHeat: a goodbye between heats is the match's end). Fixed by round HE: 36.1.
+- A long race's rejoin still costs its catch-up's time (about 14 times real time on the test PC: a rejoin 5 minutes
+  in waits about 20 s under SYNCING); a snapshot from the server would cut it (not built).
+
+### 36.1 A goodbye between heats ends the match (round HE, fork issue #22, 2026-12-08)
+
+**What was seen (36's open item):** a client between heats when the server says a plain goodbye (it exits: its match
+over while a rejoin still catches up, the hub told it to exit, a shutdown) never left the between-heats card.
+`ClientFrame` takes a goodbye as the race's end only before the start (`!g.started`, N3C), and `ClientHeat` handled
+only the host's goodbye (`kNetByeHostEnd`, OL1a): it kept waiting for a heat's START that no server would send. Worse
+when the START had come just before the goodbye: at its time the client rode the next heat alone, every other rider
+predicted, and held at its finish for good (the results gate: "the finish tick 4212 is not confirmed (confirmed
+3293)").
+
+**The fix (pc/net/netgame.cpp `ClientHeat`, host only):** after its poll, any goodbye between heats (the session
+`kNetEnded`) ends the match as the host's end does (`PcNetMatchEndAt(-1)`, match.cpp `EndByHost`): the match's results
+so far in the log ("ended by the host", the heats played), the session over, the race left: at the next heat's barrier
+by the abort (back to the front end: a hub client's lobby, with the results the service has), at the heat's end by the
+leave. A goodbye inside a heat is as before (the client rides on to the heat's end with the frames it has, then this).
+The same for a player who never left, a rejoin, and a spectator.
+
+**Tests** (`tools/online/heat_start_check.sh --end-gap`, new: the 2-heat Super Pipe Jam at location 11, Linux -O2, null
+graphics; the server told to exit by SSX3_CTL while the process under test is between heats; heat 1 ends at race tick
+3292):
+
+| Case | Before (fork d7255329) | HE |
+|---|---|---|
+| The player (never left); the server's exit 2 s into heat 1's card (held 60 s) | FAIL: on the card 20 s after the goodbye (heat 2's START came first: at its time, 57 s on, heat 2 alone and its finish held; 7 min in the first try) | PASS: the match ended at the goodbye ("1 heat complete"), back to the front end; 109 hashes, 0 bad |
+| `--spectate 2400` (the player gone at 2400, a spectator in its place) | FAIL: on the card | PASS: the same; 99 hashes, 0 bad |
+| `--rejoin 3400` (the rejoin in heat 2; the server's exit as its catch-up from tick 0 begins) | FAIL: through heat 1 on the frames it had, then into heat 2 alone (it had heat 2's START), still there 120 s later | PASS: the loading screen dissolved at the goodbye (race tick 1211), the rest of heat 1 at the catch-up's rate (32x), the match ended at its end (race tick 3293), back to the menus; 40 hashes, 0 bad |
+| Gates (HE) | | `heat_start_check.sh` plain and `--rejoin 3400`: PASS; `pause_check.sh` rejoin, cut, vm: PASS; sync test 0 failures over 8,927 rollbacks; classic identical at -O0 and -O2 (3,000 race ticks); net self-test PASSED on Linux and win32; builds Linux -O2 / -O0, win32, server; elf_check byte-identical |
+
+**Seen, not this round's (open):** a rejoin or a spectator that connects while the server is between heats gets no
+frames until the next heat starts (between heats no tick closes); the start it is given is heat 2's ("the start in
+53774 ms"). A gap longer than 10 s (the test's held card; a heat's barrier waiting for a slow player) makes it
+give up ("the server is silent"). With the usual 5 s card the heat starts first.

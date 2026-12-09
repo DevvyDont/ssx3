@@ -1834,7 +1834,9 @@ MODES_ONLINE.md section 9 has the format. What reaches the hub:
   (`result` win / draw, `winner_slot`, `winner_id`; -1 for a draw), read from the server's
   `race N format showoff: ...` line. Each rider's row gains `score` (points; `time_ms` -1), `dnf`, `frozen` (the
   bot rode it in: the score frozen at the drop, MODES_ONLINE.md 9.1) and `bot_ticks`; `auto` is true when the bot
-  rode the slot at all. These are the fields an Elo-style rating reads (D5); no rating maths yet.
+  rode the slot at all (since round VF: when the rider was away at the event's end, the bot at its finish; a rider
+  who came back and finished is not AUTO, `bot_ticks` still counts the bot's share: fork issue #8, SESSION.md
+  35). These are the fields an Elo-style rating reads (D5); no rating maths yet.
 - **The client** (pc/hub/hub.h, hubhttp.cpp): `PcHubLastRace::format` (`kPcHubFormatShowoff`), `matchResult`
   (`kPcHubMatchWin` / `kPcHubMatchDraw`) and `winnerSlot`; `PcHubStanding::score` and `scoreFrozen`. The results'
   log line names the winner or the draw and a frozen score. H7's pages do not show them yet (OL1's).
@@ -2739,3 +2741,78 @@ says "pc/ui: frame F's picture kept frame G's list for its own" when it happens 
 **Checked:** 3 of 3 uncapped loopback runs with the fix, frames dumped from the loading screen's first picture through
 the crossfade: 0 black pictures (308-315 each), the held-list path taken each time (the round's review frames and video, kept
 private).
+
+## 36. HL: a closed game leaves its lobby; every rider a different character; the results' toggle (round HL, 2026-12-08)
+
+Three of the user's alpha findings (fork issues #6, #9, #18). The PS2 build is unchanged (one host-only `PC_HOOK`
+line in src/main/gamemode.cpp); offline, classic and Multi Play are unchanged. The descriptor's format is unchanged
+(the AI slots' `char` values change: the determinism gates are re-run, section 36.4).
+
+### 36.1 A closed game leaves its lobby (fork issue #6; tools/online/hub_stub.py, pc/hub/hubhttp.cpp)
+**What happened:** a player who closed the game stayed in the lobby (the service never heard they left), and after a
+restart could not host: the stub refused Create Lobby, Join and Quick Match with 409 ("Leave the lobby first." / "You
+are already in a lobby or a search.").
+- **Presence:** an account is present while its event stream (`GET /v1/events`) is open. The stub now sees a closed
+  stream within about a second (a peek every second) and a game gone without a close (its PC off, its link down)
+  once a keep-alive (every 10 s) goes unacknowledged for 20 s (`TCP_USER_TIMEOUT`, Linux: the alpha VPS), and marks
+  the time (`seen`; any call marks it too). `presence_sweep` (every second, `--member-timeout`, default 30 s,
+  0: off) removes a lobby member absent that long, counted from its stream's end or from the lobby's last race's end
+  if later, and drops a Quick Match search the same way. The stub logs `lobby CODE: NAME removed: not connected for
+  N s`; the host's part passes to the next member in join order (`lobby CODE: NAME hosts now`), and an empty lobby
+  closes. **Never mid-race:** a lobby whose race is under way keeps every member (a dropped rider has Rejoin Race).
+- **A restarted game:** the client's first sign-in of a run (the stored sign-in's renewal, or a dev sign-in) carries
+  `"boot": true` (pc/hub/hubhttp.cpp; later renewals do not). The service then drops what the account was in before at
+  once (its lobby, the host's part passing on, and its search), except a lobby whose race is under way with it: that
+  membership stays for Rejoin Race and the rider leaves at the race's end (`Lobby.after_race`). A device-flow sign-in
+  always drops it (a new game). Clients before this build send no `boot`: the time-out covers them.
+- **Create, join, Quick Match:** a stale membership is cleared instead of refused (leaving the old lobby as Leave
+  would), so a restarted game can always create or join.
+
+### 36.2 Every rider a different character (fork issue #9; hub_stub.py, pc/net/race.cpp, src/main/gamemode.cpp)
+**What happened:** an AI rider rode as a human's character. **The cause:** the 2003 network race keeps only its two
+players' characters out of the AI riders' shuffle (`cGMMPRaceHandler::init` -> `func_0023B0A8` shuffles 0-9 into
+`iCharacters[2..9]`; `cGFEventStartState::gainFocus` gives AI rider i `iCharacters[humans + i]`), so with three or more
+humans online a third human's character could come up again for an AI rider. The descriptor's AI slots said `char 4`
+(a placeholder the game ignored).
+- **The hub picks:** the race's AI riders get characters no human took (`assign_ai`: the free characters shuffled with
+  the race's seed); the descriptor's AI slot lines carry them, the match's riders name them (`assigned`), and the
+  standings fall back to them. Two humans never share one already: the stub's and the client's assignment
+  (`PcHubAssign`) give each human, in ready order, the best-ranked character of theirs no one took; unchanged.
+- **The game applies:** hook `race_lineup` (pc/net/race.cpp; one `PC_HOOK` line after the game's line-up in
+  `cGMMPRaceHandler::init`) sets each human's entry to the descriptor's character and each AI slot's to the
+  descriptor's, unless a rider before it has that one (an older descriptor's placeholder): then the game's next pick no
+  rider has. A function of the descriptor and the game's seeded shuffle: the same on every machine. Logged once a race:
+  `race N line-up (rider: character): ...` with the game's own picks (marked "(a human's)" where 2003's line-up would
+  have repeated one), and at the barrier `race N riders at the barrier (rider: character): ...` (the riders loaded).
+  No descriptor (offline, classic): the hook does nothing.
+
+### 36.3 The results' toggle (fork issue #18; pc/hub/hublobby.cpp)
+The lobby's last match (and Quick Match's results) shows each rider's own result by default, in white: a race's time
+(m:ss.cc), a trick event's or a format's points (DNF as before). **Show gaps** (Circle, the prompt bar's and the
+button's glyph, or the button at the card's foot, next to Back to the lobby) switches to the comparison: the leader's
+own result in white, every rider behind in red with the gap (`+s.cc`, `-N pts`); the button then reads Show times /
+Show scores. The choice holds for that match's results; a new match opens on the riders' own results. In the last
+match's view Circle is the toggle (the host's Change track is Circle in the lobby view, as before). Free Ride's
+results have no toggle. Logged `ui: lobby: results: ...`; SSX3_HUB_TEST `open:gaps` / `open:times`.
+
+### 36.4 Checks
+- **The stub:** `--self-test` OK, its new `presence_self_test` too: a closed stream seen; kept before the time-out,
+  removed after it, the host's part passed on; a restarted game (boot) creates a lobby; a join from another lobby
+  clears the old one; a boot before the time-out clears at once, a renewal without boot keeps the lobby; mid-race
+  nobody removed, a mid-race boot kept for Rejoin Race and gone at the race's end; a search with no stream dropped;
+  `assign_ai` six different riders for 1-5 humans over 58 seeds. Each issue's stage passes alone (#6's stub with no
+  #9 code).
+- **hub_check.sh** (this PC, win32 -O2, profile default): `--lobby --bots 1` PASS: the lobby's race, the results'
+  toggle both ways (`open:gaps`, `open:times`), check_lineup (the barrier's riders 4, 0, 3, 6, 9, 1 in the client's
+  and the race server's logs, the descriptor's slot lines the same), the race tables the same, no desync.
+  `--exit-case`: Partner1 joins your lobby; your game exits; you are removed 21 s later (time-out 20 s), Partner1
+  hosts; the game again (its stored sign-in renewed as a new game session, boot) creates a lobby.
+- **#9 offline** (Linux, SSX3_RACE descriptors of 3 humans and 3 AI, scratch `lineup.sh`): with the old placeholder
+  `char 4` the game's own AI picks repeat a human's (seed 1: "3 6 (a human's) 2"); the hook's riders at the barrier
+  are six different characters in every run (5 runs), the hub's picks used as they are when free.
+- **#18 frames:** the lobby run with `--frames 300`: the last match's card with each rider's time in white (Show
+  gaps), then the gaps in red (+9.55 .. +50.40; Show times), the prompt bar's Circle entry the button's (the
+  keyboard's L); crops kept private (the round's review folder).
+- **The rest:** elf_check (the PS2 build and the hybrid byte-identical: the one `PC_HOOK` line is `((void)0)` there),
+  classic_check identical (3000 race ticks), override_check 0 findings; no nettest or timeline gate was needed (the
+  descriptor's format and pc/net's session code are unchanged; the line-up is a function of the descriptor).
