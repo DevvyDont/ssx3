@@ -144,6 +144,8 @@ struct PcHubTrack {
     char engine[12];            ///< the Track Packs track's engine name when pack >= 0
     char title[32];             ///< the name the pages show
     int mode;                   ///< PcPackMode (0 race)
+    int type;                   ///< round TB: an SSX 3 track's PcHubTrackType (with the location: its row of the
+                                ///< track table, pc/hub/hubtracks.cpp); the service's track `type` (its key)
 };
 
 /** One rider in a lobby, a queue's line-up or a match. */
@@ -240,6 +242,41 @@ enum PcHubEventKind {
 };
 /** Round OM1a / OL1b: the trick events' formats (PcHubRules::format; race.results' "format"). */
 enum PcHubFormat { kPcHubFormatNone = 0, kPcHubFormatShowoff = 1, kPcHubFormatJam = 2 };
+/**
+ * Round TB (fork issue #26): an SSX 3 track's type: the track browser's groups (in this order) and each card's label;
+ * the track table's (pc/hub/hubtracks.cpp). A Marathon run is round MR's (fork issue #24).
+ */
+enum PcHubTrackType {
+    kPcHubTypeRace = 0,
+    kPcHubTypeSlopestyle = 1,
+    kPcHubTypeBigAir = 2,
+    kPcHubTypeSuperPipe = 3,
+    kPcHubTypeBackcountry = 4,
+    kPcHubTypeMarathon = 5,
+    kPcHubTypeCount = 6
+};
+/**
+ * Round TB: the lobby's modes (the track browser's Mode filter and pop-out, the Rules' Mode row). Jam and Showoff are a
+ * trick event's two formats (PcHubFormat); which event a mode runs on a track is its type's (PcHubModeEvent).
+ */
+enum PcHubMode {
+    kPcHubModeRace = 0,
+    kPcHubModeJam = 1,
+    kPcHubModeShowoff = 2,
+    kPcHubModeFreeRide = 3,
+    kPcHubModeCount = 4
+};
+/**
+ * Round TB: one row of the track table (pc/hub/hubtracks.cpp; the service's twin is tools/online/hub_stub.py COURSES):
+ * an SSX 3 track a private lobby offers.
+ */
+struct PcHubCourse {
+    int location;               ///< eBELocationID: the race descriptor's location
+    int type;                   ///< PcHubTrackType: the browser's group and the card's label
+    int peak;                   ///< 1-3: the Peak filter (a Marathon run: the peak it starts on)
+    unsigned int modes;         ///< bit (1 << PcHubMode) per mode the lobby offers on it; none: not listed
+    const char* title;          ///< the card's name; 0: the game's own location name (PcHubLocationName)
+};
 /** Round OL1b: how heats add up: a trick event's (PcHubRules::heatScore), a race's (PcHubRules::raceScore). */
 enum PcHubHeatScore { kPcHubHeatBest = 0, kPcHubHeatTotal = 1 };
 enum PcHubRaceScore { kPcHubRacePoints = 0, kPcHubRaceTime = 1 };
@@ -614,8 +651,9 @@ char* PcHubUpdateText(const char* need, char* out, int size);
 // ---- round OL1b: the rules (pc/hub/hubrules.cpp; HUB.md section 25) ----
 
 /**
- * The event of track @p t: an SSX 3 location's (0-4 a race, 5-7 Slopestyle, 8-10 Big Air, 11-13 Super Pipe, 14-21
- * Free Ride), a Track Packs track's by its mode. @return PcHubEventKind
+ * The event of track @p t: an SSX 3 track's from the track table (round TB: its row's type and the track's mode:
+ * PcPackMode race, free ride, else the type's trick event; a location with no row: 0-4 a race, 5-7 Slopestyle, 8-10
+ * Big Air, 11-13 Super Pipe, 14-21 Free Ride), a Track Packs track's by its mode. @return PcHubEventKind
  */
 int PcHubTrackEvent(const PcHubTrack& t);
 /** The event's name for the player: "Race", "Slopestyle", "Big Air", "Super Pipe", "Free Ride". */
@@ -643,9 +681,6 @@ const char* PcHubScoreName(const PcHubRules& r, int event);
 const char* PcHubTimerName(int seconds, char* buf, int size);
 /** The timer's choice @p step (-1 / +1) from @p seconds: 5, 10, 15, 30 min, no limit. @return seconds */
 int PcHubTimerStep(int seconds, int step);
-/** Free Ride's locations the host can pick (round OF1's: Peak 1's backcountry), by index. */
-int PcHubFreeRideCount(void);
-int PcHubFreeRideLocation(int i);
 /** Location @p location's start points (0: none known), and point @p point's name for the player. */
 int PcHubStartPoints(int location);
 const char* PcHubStartName(int location, int point);
@@ -655,6 +690,54 @@ int PcHubStartStep(int location, int point, int step);
 int PcHubRulesText(const PcHubRules& r, int event, int location, char* line1, int size1, char* line2, int size2);
 /** The descriptor's lines of the rules, one line for the log ("format jam; heats 2; heat_score best; contact 0"). */
 int PcHubRulesLines(const PcHubRules& r, int event, char* buf, int size);
+
+// ---- round TB: the track table (pc/hub/hubtracks.cpp; HUB.md section 37) ----
+
+/** The track table's rows (in the browser's order: by type, then peak). */
+int PcHubCourseCount(void);
+/** Row @p i, or 0 past the end. */
+const PcHubCourse* PcHubCourseAt(int i);
+/**
+ * The row of SSX 3 track @p t: its location and type (a track with no row of its type, as an older service's: the
+ * location's first row). @return the row's index, or -1 (a Track Packs track; a location the lobby does not offer)
+ */
+int PcHubCourseIndex(const PcHubTrack& t);
+/** The name of SSX 3 track @p t for the pages: its row's title, else the game's location name. */
+const char* PcHubCourseTitle(const PcHubTrack& t);
+/** The type's name ("Race", "Slopestyle", "Big Air", "Super Pipe", "Backcountry", "Marathon"). */
+const char* PcHubTypeName(int type);
+/** The type's key on the wire ("race", "slopestyle", "bigair", "superpipe", "backcountry", "marathon"). */
+const char* PcHubTypeKey(int type);
+/** The type of key @p key (PcHubTypeKey's), or -1. */
+int PcHubTypeOfKey(const char* key);
+/** The mode's name ("Race", "Jam", "Showoff", "Free Ride"). */
+const char* PcHubModeName(int mode);
+/** The mode's key ("race", "jam", "showoff", "freeride": the tests' `mode=`, the logs). */
+const char* PcHubModeKey(int mode);
+/**
+ * Row @p row's default mode: its type's (Race; Jam on the trick courses; Free Ride on the backcountry, the game's own
+ * event there) when the row offers it, else its first. @return PcHubMode, or -1 (no such row, or no modes)
+ */
+int PcHubCourseDefaultMode(int row);
+/** The event (PcHubEventKind) mode @p mode runs on a track of type @p type, or -1 when the type has no such mode. */
+int PcHubModeEvent(int type, int mode);
+/**
+ * The mode a lobby plays: the event of track @p t with rules @p r (Free Ride; a trick event's Jam or Showoff by its
+ * format; else Race). @return PcHubMode
+ */
+int PcHubLobbyMode(const PcHubTrack& t, const PcHubRules& r);
+/** The track of row @p row in mode @p mode into @p t (location, type, the event's PcPackMode, title). */
+void PcHubCourseTrack(int row, int mode, PcHubTrack* t);
+/**
+ * The words for mode @p mode on a track of type @p type ("Race", "Slopestyle Jam", "Backcountry Showoff", "Free Ride")
+ * into @p buf. @return buf
+ */
+const char* PcHubModeLabel(int type, int mode, char* buf, int size);
+/**
+ * Whether a lobby of @p riders can play mode @p mode: 1, else 0 with the reason in @p why ("Showoff is 1v1: this lobby
+ * has 4 riders").
+ */
+int PcHubModePlayable(int mode, int riders, char* why, int size);
 
 /** Round H7: 1 when the lobby code is hidden (the lobby's Show / Hide; pc/hub.txt's code_hidden, every start). */
 int PcHubCodeHidden(void);

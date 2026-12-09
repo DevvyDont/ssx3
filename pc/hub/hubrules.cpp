@@ -10,6 +10,7 @@
 //     heats add up (the best heat or the total), contact;
 //   - Free Ride (private lobbies only): the location, the start point, the timer, the finish zones;
 //   - round EV: the backcountry Jam (private lobbies only) as the trick events; a Race on the backcountry as a race.
+// Round TB: which events a track runs is the track table's (pc/hub/hubtracks.cpp): PcHubTrackEvent reads it.
 // Quick Match's defaults (the user's D2 and D7, main's choices): a race 1 heat with contact; Slopestyle 1 heat; Big
 // Air and Super Pipe 2 heats, the best counts; Jam without contact, Showoff with it. A new private lobby starts from
 // the same defaults.
@@ -75,10 +76,26 @@ int PcHubTrackEvent(const PcHubTrack& t)
         return t.mode == kPcModeFreestyle ? kPcHubEventSlopestyle : t.mode == kPcModeBigAir ? kPcHubEventBigAir
                : t.mode == kPcModeFreeRide ? kPcHubEventFreeRide : kPcHubEventRace;
     }
+    int row = PcHubCourseIndex(t);          // round TB: the track table's row (pc/hub/hubtracks.cpp)
+    if (row >= 0) {
+        const PcHubCourse* c = PcHubCourseAt(row);
+        // the track's mode says which: a race, a free ride, else the type's trick event (Jam or Showoff)
+        int mode = t.mode == kPcModeRace ? kPcHubModeRace : t.mode == kPcModeFreeRide ? kPcHubModeFreeRide
+                                                                                      : kPcHubModeJam;
+        int event = PcHubModeEvent(c->type, mode), first = -1;
+        bool runs = false;              // the row offers that event (a mode it lacks: the row's first mode's)
+        for (int m = kPcHubModeCount - 1; m >= 0; m--) {
+            if (!(c->modes & (1u << m)))
+                continue;
+            runs = runs || (event >= 0 && PcHubModeEvent(c->type, m) == event);
+            first = PcHubModeEvent(c->type, m);
+        }
+        if (runs)
+            return event;
+        if (first >= 0)
+            return first;
+    }
     int l = t.location;                     // SSX 3's locations (MODES_ONLINE.md 1.1)
-    if (l >= 14 && l <= 16)                 // round EV: the backcountry's three events, by the track's mode
-        return t.mode == kPcModeRace ? kPcHubEventRace : t.mode == kPcModeFreestyle ? kPcHubEventBackcountryJam
-                                                                                    : kPcHubEventFreeRide;
     return l >= 5 && l <= 7 ? kPcHubEventSlopestyle : l >= 8 && l <= 10 ? kPcHubEventBigAir
            : l >= 11 && l <= 13 ? kPcHubEventSuperPipe : l >= 14 && l <= 21 ? kPcHubEventFreeRide : kPcHubEventRace;
 }
@@ -139,6 +156,8 @@ void PcHubRulesFit(PcHubRules* r, int event, int location)
         if (k == kTimerCount)
             r->session = 600;
         r->finish = r->finish ? 1 : 0;
+        if (location >= 0 && location <= 13)    // round FC: a course's line starts the rider's next run (the
+            r->finish = 1;                      // service's rules_fit keeps it on)
     } else {
         r->heats = r->heats < 1 ? 1 : r->heats > kPcHubHeatsMax ? kPcHubHeatsMax : r->heats;
         r->contact = r->contact ? 1 : 0;
@@ -173,16 +192,6 @@ int PcHubTimerStep(int seconds, int step)
         k++;
     k = k == kTimerCount ? 1 : (k + kTimerCount + step) % kTimerCount;
     return kTimers[k];
-}
-
-int PcHubFreeRideCount(void)
-{
-    return kFreeRideCount;
-}
-
-int PcHubFreeRideLocation(int i)
-{
-    return i >= 0 && i < kFreeRideCount ? kFreeRide[i].location : -1;
 }
 
 int PcHubStartPoints(int location)

@@ -711,9 +711,14 @@ struct HttpBackend : public PcHubBackend {
         d.str(o, "engine", t->engine, sizeof t->engine);
         d.str(o, "title", t->title, sizeof t->title);
         t->mode = d.num(o, "mode", 0);
-        const char* own = t->pack < 0 ? PcHubLocationName(t->location) : "";
-        if (own && own[0])
-            snprintf(t->title, sizeof t->title, "%s", own);     // round H3: an SSX 3 track's name is the game's own
+        char type[16] = "";             // round TB: an SSX 3 track's type (its track table row); none: the location's
+        d.str(o, "type", type, sizeof type);
+        t->type = PcHubTypeOfKey(type);
+        if (t->pack < 0 && t->type < 0 && PcHubCourseIndex(*t) >= 0)
+            t->type = PcHubCourseAt(PcHubCourseIndex(*t))->type;
+        t->type = t->type < 0 ? kPcHubTypeRace : t->type;
+        if (t->pack < 0)                // round H3: an SSX 3 track's name is the game's own (TB: or its table row's)
+            snprintf(t->title, sizeof t->title, "%s", PcHubCourseTitle(*t));
     }
     void member(const Doc& d, int o, PcHubMember* m)
     {
@@ -1232,13 +1237,14 @@ struct HttpBackend : public PcHubBackend {
     {
         const PcHubRules& r = s.rules;      // round OL1b: the rules (the service fits them to the event too)
         // round HL2: `event`, the event the host picked; the service refuses it on a course of another event
-        snprintf(out, size, "{\"track\":{\"pack\":%d,\"location\":%d,\"engine\":\"%s\",\"title\":\"%s\",\"mode\":%d},"
-                 "\"event\":\"%s\",\"empty_slots\":%d,\"visibility\":%d,\"region\":%d,"
+        // round TB: the track's `type` (its track table row, with the location)
+        snprintf(out, size, "{\"track\":{\"pack\":%d,\"location\":%d,\"engine\":\"%s\",\"title\":\"%s\",\"mode\":%d,"
+                 "\"type\":\"%s\"},\"event\":\"%s\",\"empty_slots\":%d,\"visibility\":%d,\"region\":%d,"
                  "\"rules\":{\"format\":\"%s\",\"heats\":%d,"
                  "\"heat_score\":\"%s\",\"race_score\":\"%s\",\"contact\":%d,\"start\":%d,\"session\":%d,"
                  "\"finish\":%d}}",
                  s.track.pack, s.track.location, s.track.engine, s.track.title, s.track.mode,
-                 PcHubEventKey(PcHubTrackEvent(s.track)), s.emptySlots,
+                 PcHubTypeKey(s.track.type), PcHubEventKey(PcHubTrackEvent(s.track)), s.emptySlots,
                  s.visibility, s.region, r.format == kPcHubFormatShowoff ? "showoff" : r.format ? "jam" : "",
                  r.heats, r.heatScore == kPcHubHeatTotal ? "total" : "best",
                  r.raceScore == kPcHubRaceTime ? "time" : "points", r.contact, r.start, r.session, r.finish);

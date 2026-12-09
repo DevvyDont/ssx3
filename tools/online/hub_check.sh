@@ -13,7 +13,8 @@
 #
 #   tools/online/hub_check.sh --exe EXE --out DIR [--profile P]... [--port P] [--frames N] [--no-race]
 #                             [--save fixture|DIR] [--humans 2-6] [--track N | --showoff LOC] [--dev-track CODE:MOUNT]
-#                             [--env K=V]... [--you-env K=V]... [--race-wait S] [--lobby] [--rules SPEC] [--third]
+#                             [--env K=V]... [--you-env K=V]... [--race-wait S] [--lobby] [--rules SPEC]
+#                             [--browse STEPS] [--third]
 #                             [--end S] [--exit-case]
 #
 # EXE: a host_build.py --target win32 ssx3_host.exe (its SDL3.dll: next to it, else play/SDL3.dll). DIR: the results,
@@ -98,6 +99,12 @@
 # 1): you create the lobby, Partner1 joins, then your game exits; the stub (--member-timeout 20) must remove you once
 # your event stream has been gone 20 s and pass the lobby to Partner1; your game starts again (its stored sign-in, the
 # first one "boot") and must create a lobby. No race.
+# Round TB (HUB.md section 37, fork issue #26): --browse STEPS (with --lobby or --humans 3-6) runs the host's steps
+# after create (and --rules): SSX3_HUB_TEST steps, "/"-separated, e.g. the track browser driven as a pad would:
+# "press:option/sleep:2/focus:fmd/press:right/press:right/focus:c8/press:confirm" (the Mode filter on Jam, then Big Air
+# Peak 1 played in Jam at once) or a card's mode pop-out ("focus:c14/press:confirm/press:down/press:confirm").
+# check_rules then also checks the race's track and mode: the descriptor's location, mode and event are the lobby's last
+# settings (the stub's "lobby CODE: EVENT at LOC (TYPE MODE: mode M, event E)" line), on every member.
 # Round HL (section 36.2, fork issue #9): every run checks each race's riders (check_lineup): in every log, the riders
 # at the barrier ("race N riders at the barrier") are all different characters, and each race server's are its
 # descriptor's (the stub picks the AI riders' among the characters no human took).
@@ -106,7 +113,7 @@
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 EXE= OUT= PORT=47900 EVERY=0 PROFILES=() NORACE=0 SAVE= HUMANS=2 LOOKS=0 LSEED=0 CRASH= TRACK= SHOWOFF= ENVS=() YENVS=()
-RACEWAIT=600 LOBBY=0 RULES= THIRD=0 ENDS= NEXT= ALPHA=0 BOTS=0 EXITCASE=0
+RACEWAIT=600 LOBBY=0 RULES= BROWSE= THIRD=0 ENDS= NEXT= ALPHA=0 BOTS=0 EXITCASE=0
 while [ $# -gt 0 ]; do
     case $1 in
         --exe) EXE=$2; shift 2;;
@@ -130,6 +137,7 @@ while [ $# -gt 0 ]; do
         --race-wait) RACEWAIT=$2; shift 2;;
         --lobby) LOBBY=1; shift;;
         --rules) RULES=$2; shift 2;;
+        --browse) BROWSE=$2; shift 2;;
         --third) THIRD=1; shift;;
         --end) ENDS=$2; shift 2;;
         --next) NEXT=$2; shift 2;;
@@ -153,6 +161,9 @@ case $BOTS in [0-5]) ;; *) echo "$0: --bots 0-5" >&2; exit 2;; esac
 [ $LOOKS = 0 ] || [ "$HUMANS" = 6 ] || { echo "$0: --looks needs --humans 6" >&2; exit 2; }
 [ -z "$RULES" ] || [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ] \
     || { echo "$0: --rules needs --lobby or --humans 3-6" >&2; exit 2; }
+[ -z "$BROWSE" ] || [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ] \
+    || { echo "$0: --browse needs --lobby or --humans 3-6" >&2; exit 2; }
+case $BROWSE in *,*) echo "$0: --browse: steps are \"/\"-separated" >&2; exit 2;; esac
 [ -z "$NEXT" ] || { [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ] && [ $THIRD = 0 ]; } \
     || { echo "$0: --next needs --lobby (2 humans, no --third)" >&2; exit 2; }
 [ $THIRD = 0 ] || { [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ]; } \
@@ -212,6 +223,7 @@ run_profile() {
         partners=$(echo $partners | tr ' ' '\n' | head -n $((HUMANS - 1 - BOTS)) | paste -sd ' ')
     fi
     [ -n "$RULES" ] && hubtest="${hubtest/create,/create,rules:$RULES,}"    # round OL1b: the host's rules first
+    [ -n "$BROWSE" ] && hubtest="${hubtest/,ready/,${BROWSE//\//,},ready}"   # round TB: the host's browsing, then ready
     [ $EXITCASE = 1 ] && hubtest="create"   # round HL: the lobby only (its member's game exits)
     local toggle=0                      # round HL (fork issue #18): a lobby of two's results, both views
     [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ] && [ $EXITCASE = 0 ] && [ -z "$NEXT" ] && [ -z "$CRASH" ] && toggle=1 \
@@ -721,6 +733,15 @@ for k, path in enumerate(races):
     desc = dict(line.split(" ", 1) for line in open(path).read().splitlines()
                 if " " in line and not line.startswith(("slot", "look", "name")))
     want = re.findall(r"lobby \w+: .*?; rules: (.*)", starts[k]) if k < len(starts) else []
+    # round TB: the track and mode: the lobby's last "EVENT at LOC (TYPE MODE: mode M, event E)" before the start
+    picks = re.findall(r"lobby \w+: (?:preset '[^']*': )?(.+?) at (\d+) \((\w+) (\w+): mode (\d+), "
+                       r"event (\d+)\); rules:", starts[k]) if k < len(starts) else []
+    if picks:
+        ev, loc, ty, md, mcode, ecode = picks[-1]
+        for key, v in (("location", loc), ("mode", mcode), ("event", ecode)):
+            if desc.get(key) != v:
+                bad.append(f"race {k + 1}: the descriptor's {key} {desc.get(key)!r}, the lobby's {v!r} ({ev} at {loc})")
+        notes.append(f"race {k + 1}: the lobby's track and mode: {ev} at {loc} ({ty} {md}) in the descriptor")
     hb = re.findall(rf"race {rid}: held back from the descriptor \(.*?\): (.*)", stub)
     lines = [x.strip() for x in want[-1].split(";")] if want else []
     held = [x.strip() for x in hb[0].split(";")] if hb else []

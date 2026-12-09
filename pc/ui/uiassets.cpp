@@ -13,7 +13,7 @@
 // All of it lives in one RGBA8 page (host/gfx/uipass.h's atlas, 1024 x 2048): its top 512 rows unused (round H8: the
 // font's distance field was there), the button page at (0, 512), a pad family's icons at (512, 512); the portraits
 // from row 1024 (four a row), the course pictures in eight 256 x 256 slots from row 1408 (the least recently used one
-// makes room).
+// makes room); round TB: the course pictures halved (128 x 128), a slot each by location, from row 0 (eight a row).
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,6 +35,7 @@ enum {
     kAtlasH = kGfxUiAtlasHeight,
     kPortraitY = 1024, kPortraitW = 256, kPortraitH = 128,  ///< the riders' portraits: four a row
     kCourseY = 1408, kCourseSize = 256, kCourseSlots = 8,   ///< the course pictures' slots: four a row, two rows
+    kThumbY = 0, kThumbSize = 128, kThumbRow = 8,           ///< round TB: the halved course pictures, by location
     kPageX = 0, kPageY = 512,   ///< the button page
     kFamilyX = 512, kFamilyY = 512, kFamilySize = 256,
     kMaxCode = 0x2200
@@ -317,6 +318,7 @@ struct CourseSlot {
 } gCourse[kCourseSlots];
 unsigned int gCourseClock;
 unsigned int gCourseMissing;    // bit per location: tried, not on the disc
+int gThumb[32][2];              // round TB: a location's halved picture's size (0: not made yet)
 
 unsigned int Be32(const unsigned char* p)
 {
@@ -434,5 +436,35 @@ int PcUiCoursePicture(int location, float uv[4])
     float x = (float)((slot % 4) * kCourseSize), y = (float)(kCourseY + (slot / 4) * kCourseSize);
     uv[0] = x / kAtlas, uv[1] = y / kAtlasH;
     uv[2] = (x + gCourse[slot].w) / kAtlas, uv[3] = (y + gCourse[slot].h) / kAtlasH;
+    return 1;
+}
+
+int PcUiCourseThumb(int location, float uv[4])
+{
+    if (location < 0 || location >= kCourseCount || location >= (int)(sizeof gThumb / sizeof gThumb[0]))
+        return 0;
+    int tx = (location % kThumbRow) * kThumbSize, ty = kThumbY + (location / kThumbRow) * kThumbSize;
+    if (!gThumb[location][0]) {
+        float full[4];
+        if (!PcUiCoursePicture(location, full))     // the picture first (a slot of eight), then halved into its own
+            return 0;
+        int sx = (int)(full[0] * kAtlas + 0.5f), sy = (int)(full[1] * kAtlasH + 0.5f);
+        int w = (int)((full[2] - full[0]) * kAtlas + 0.5f) / 2, h = (int)((full[3] - full[1]) * kAtlasH + 0.5f) / 2;
+        w = w > kThumbSize ? kThumbSize : w < 1 ? 1 : w;
+        h = h > kThumbSize ? kThumbSize : h < 1 ? 1 : h;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                unsigned char* d = gPixels + ((size_t)(ty + y) * kAtlas + tx + x) * 4;
+                const unsigned char* s0 = gPixels + ((size_t)(sy + 2 * y) * kAtlas + sx + 2 * x) * 4;
+                const unsigned char* s1 = s0 + (size_t)kAtlas * 4;
+                for (int c = 0; c < 4; c++)             // a 2 x 2 box
+                    d[c] = (unsigned char)((s0[c] + s0[c + 4] + s1[c] + s1[c + 4] + 2) / 4);
+            }
+        }
+        gThumb[location][0] = w, gThumb[location][1] = h;
+        GfxUiSetAtlas(gPixels, ++gVersion);
+    }
+    uv[0] = (float)tx / kAtlas, uv[1] = (float)ty / kAtlasH;
+    uv[2] = (float)(tx + gThumb[location][0]) / kAtlas, uv[3] = (float)(ty + gThumb[location][1]) / kAtlasH;
     return 1;
 }

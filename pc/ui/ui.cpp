@@ -324,7 +324,8 @@ void PcUiBegin(void)
     gPressed = p.pressed > 0;
     const Item* under = 0;
     for (int i = 0; gPointer && i < gNumItems[last]; i++)
-        if (gItems[last][i].layer == gTopLast && Inside(gItems[last][i].r, gPx, gPy))
+        if (gItems[last][i].layer == gTopLast && !(gItems[last][i].flags & kPcUiNoPointer)
+            && Inside(gItems[last][i].r, gPx, gPy))
             under = &gItems[last][i];
     const unsigned int before = gFocus;
     if (under && (p.moved || p.pressed))

@@ -54,7 +54,9 @@ enum PcUiAction {
 enum PcUiItemFlags {
     kPcUiDisabled = 1,          ///< focusable, but Confirm only shakes it (the help line says why)
     kPcUiDefault = 2,           ///< takes the focus when its layer opens
-    kPcUiFlip = 4               ///< left / right change its value (state.flip) instead of moving the focus
+    kPcUiFlip = 4,              ///< left / right change its value (state.flip) instead of moving the focus
+    kPcUiNoPointer = 8          ///< round TB: the mouse neither hovers nor clicks it (a card scrolled out of view: the
+                                ///< pad and the keys still reach it, and the screen scrolls it in)
 };
 
 /** What PcUiItem reports for this frame. */
@@ -248,6 +250,11 @@ int PcUiPortrait(int character, float uv[4]);
  * 256 x 256), read when first asked for into one of eight slots. @return 1 with its atlas rect in @p uv, else 0
  */
 int PcUiCoursePicture(int location, float uv[4]);
+/**
+ * Round TB: the course picture of @p location halved (128 x 128), each location's in a slot of its own once read (the
+ * track browser shows them all at once: more than PcUiCoursePicture's eight). @return 1 with its atlas rect in @p uv
+ */
+int PcUiCourseThumb(int location, float uv[4]);
 
 /** The atlas rect (0 .. 1) of the game's button page element for @p action, and its texel size. @return 0: none */
 int PcUiPageGlyph(int action, float uv[4], float* w, float* h);

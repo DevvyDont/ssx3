@@ -286,8 +286,11 @@ int Simple(int kind)
  * Round H4: riders:C.C.C.C.C.C (the Riders list by character id), outfit:SEED (random gear on those riders in the
  * test client's career profile; the looks go to the service). Round H4C: focus:ID (pc/ui's focus to item ID, as the
  * pad or the mouse would move it: the lobby's roster rows are m0 .. m5, its Ready / Start button cta).
+ * Round TB: press:ACTION (pc/ui's action, as the pad or the keys press it: confirm, back, alt, option, tabprev,
+ * tabnext, up, down, left, right, view; the track browser's gate drives it this way).
  * Round OL1b: rules:K=V/K=V... (the host, in an open lobby: the rules sheet's call, PcHubLobbySetSettings; keys
- * loc (an SSX 3 location: the event follows; round EV: event, after loc, the backcountry's: race, bcjam, freeride),
+ * loc (an SSX 3 location: the event follows; round EV: event, after loc, the backcountry's: race, bcjam, freeride;
+ * round TB: mode, after loc, one of the track's modes: race, jam, showoff, freeride),
  * format (jam, showoff), heats (1-3), score (best, total, points, time),
  * contact (0, 1), start (a start point), session (seconds), finish (0, 1); a refusal is logged and the next step goes
  * on), end (the host's End match, once the lobby's race is under way: the lobby's button's call; the step also runs
@@ -298,7 +301,7 @@ int Simple(int kind)
  * leader, or each rider's own score or time: the results' toggle).
  */
 struct TestDriver {
-    char steps[384];
+    char steps[1024];                ///< (round TB: 1024, the track browser's steps)
     char* at;
     bool read;
     unsigned int nextTry;
@@ -332,21 +335,34 @@ void TestRules(const char* text, PcHubLobbySettings* s)
     for (const char* q = text; sscanf(q, "%15[^=]=%15[^/]%n", key, val, &used) == 2; q += used + (q[used] == '/')) {
         int v = atoi(val);
         if (!strcmp(key, "loc")) {
-            memset(&s->track, 0, sizeof s->track);
-            s->track.pack = -1;
-            s->track.location = v;
-            s->track.mode = v >= 14 && v <= 16 ? kPcModeFreeRide : kPcModeRace;  // round EV: the backcountry's
-            s->track.mode = PcHubTrackEvent(s->track) == kPcHubEventFreeRide ? kPcModeFreeRide
-                            : PcHubTrackEvent(s->track) == kPcHubEventBigAir  ? kPcModeBigAir
-                            : PcHubTrackEvent(s->track) == kPcHubEventRace    ? kPcModeRace : kPcModeFreestyle;
-            snprintf(s->track.title, sizeof s->track.title, "%s", PcHubLocationName(v));
+            int row = -1;                   // round TB: the location's first row of the track table, its default mode
+            for (int i = 0; i < PcHubCourseCount() && row < 0; i++)
+                row = PcHubCourseAt(i)->location == v ? i : -1;
+            if (row >= 0 && PcHubCourseDefaultMode(row) >= 0) {
+                PcHubCourseTrack(row, PcHubCourseDefaultMode(row), &s->track);
+            } else {                        // a location the table lacks (the service refuses it: a test of that)
+                memset(&s->track, 0, sizeof s->track);
+                s->track.pack = -1;
+                s->track.location = v;
+                snprintf(s->track.title, sizeof s->track.title, "%s", PcHubLocationName(v));
+            }
             PcHubRulesDefault(&s->rules, PcHubTrackEvent(s->track), s->rules.format);
-        } else if (!strcmp(key, "event")) {    // round EV: the backcountry's event (after loc): race, bcjam, freeride
-            for (int e = 0; e < kPcHubEventCount; e++)
-                if (!strcmp(val, PcHubEventKey(e)))
-                    s->track.mode = e == kPcHubEventRace ? kPcModeRace : e == kPcHubEventFreeRide ? kPcModeFreeRide
-                                                                                                  : kPcModeFreestyle;
-            PcHubRulesDefault(&s->rules, PcHubTrackEvent(s->track), s->rules.format);
+        } else if (!strcmp(key, "event") || !strcmp(key, "mode")) {
+            // round EV: event (after loc): the backcountry's race, bcjam, freeride; round TB: mode (after loc): the
+            // track's race, jam, showoff, freeride (its track table row's)
+            int row = PcHubCourseIndex(s->track);
+            int type = row >= 0 ? PcHubCourseAt(row)->type : kPcHubTypeRace;
+            for (int m = 0; m < kPcHubModeCount; m++) {
+                int e = PcHubModeEvent(type, m);
+                bool hit = key[0] == 'e' ? e >= 0 && !strcmp(val, PcHubEventKey(e)) && m != kPcHubModeShowoff
+                                         : !strcmp(val, PcHubModeKey(m));
+                if (hit && row >= 0) {
+                    PcHubCourseTrack(row, m, &s->track);
+                    PcHubRulesDefault(&s->rules, PcHubTrackEvent(s->track),
+                                      m == kPcHubModeShowoff ? kPcHubFormatShowoff : s->rules.format);
+                    break;
+                }
+            }
         } else if (!strcmp(key, "format")) {
             s->rules.format = !strcmp(val, "showoff") ? kPcHubFormatShowoff : kPcHubFormatJam;
         } else if (!strcmp(key, "heats")) {
@@ -500,6 +516,20 @@ void TestStep()
     } else if (!strncmp(step, "focus:", 6)) {
         PcUiFocus(step + 6);                        // round H4C: the scene's camera follows the roster's focus
         done = true;
+    } else if (!strncmp(step, "press:", 6)) {
+        // round TB: press:ACTION, the pad's or the keys' press of pc/ui's action (confirm, back, alt, option,
+        // tabprev, tabnext, up, down, left, right, view) on the screen showing: its own code takes it (the track
+        // browser's filters, cards and pop-out); a step every 0.5 s at most
+        static const char* const kActions[] = {"confirm", "back", "alt", "option", "tabprev", "tabnext",
+                                               "up", "down", "left", "right", "view"};
+        int a = 0;
+        while (a < (int)(sizeof kActions / sizeof kActions[0]) && strcmp(step + 6, kActions[a]) != 0)
+            a++;
+        if (a < (int)(sizeof kActions / sizeof kActions[0]))
+            PcUiPushAction(a);
+        else
+            HostLog("hub", "SSX3_HUB_TEST: %s: no such action", step);
+        done = true;
     } else if (!strcmp(step, "rejoin")) {
         done = PcHubGetMe().known && PcHubGetMe().activeRace > 0 && PcHubRejoin() > 0;
     } else if (!strcmp(step, "again")) {
@@ -550,7 +580,7 @@ void Load()
     DefaultTrack(&gLobbyChoices.track);
     gQueueChoices.format = kPcHubFormatJam;     // round OL1b: a trick event's format, Jam until the player picks
     PcHubRulesDefault(&gLobbyChoices.rules, PcHubTrackEvent(gLobbyChoices.track), kPcHubFormatJam);
-    bool rules = false;
+    bool rules = false, typed = false;
     char path[512];
     Path(path, sizeof path);
     unsigned char* data = 0;
@@ -599,9 +629,15 @@ void Load()
             t.pack = a, t.location = b, t.mode = c;
             snprintf(t.engine, sizeof t.engine, "%s", strcmp(engine, "-") ? engine : "");
             snprintf(t.title, sizeof t.title, "%s", title);
+        } else if (sscanf(line, "lobby_track_type %15s", engine) == 1) {     // round TB: after lobby_track
+            gLobbyChoices.track.type = PcHubTypeOfKey(engine) < 0 ? kPcHubTypeRace : PcHubTypeOfKey(engine);
+            typed = true;
         }
     }
     free(data);
+    PcHubTrack& lt = gLobbyChoices.track;   // round TB: a save before the track's type: its location's first row
+    if (!typed && lt.pack < 0 && PcHubCourseIndex(lt) >= 0)
+        lt.type = PcHubCourseAt(PcHubCourseIndex(lt))->type;
     int event = PcHubTrackEvent(gLobbyChoices.track);   // round OL1b: the rules fit the track (the defaults if none)
     if (!rules)
         PcHubRulesDefault(&gLobbyChoices.rules, event, kPcHubFormatJam);
@@ -637,8 +673,8 @@ void Save()
                   gQueueChoices.pool, gQueueChoices.region, gLobbyChoices.emptySlots, gLobbyChoices.visibility,
                   gLobbyChoices.region);
     const PcHubTrack& t = gLobbyChoices.track;
-    n += snprintf(text + n, sizeof text - n, "lobby_track %d %d %d %s %s\n", t.pack, t.location, t.mode,
-                  t.engine[0] ? t.engine : "-", t.title);
+    n += snprintf(text + n, sizeof text - n, "lobby_track %d %d %d %s %s\nlobby_track_type %s\n", t.pack, t.location,
+                  t.mode, t.engine[0] ? t.engine : "-", t.title, PcHubTypeKey(t.type));
     const PcHubRules& ru = gLobbyChoices.rules;
     n += snprintf(text + n, sizeof text - n, "quick_format %d\nlobby_rules %d %d %d %d %d %d %d %d\n",
                   gQueueChoices.format, ru.format, ru.heats, ru.heatScore, ru.raceScore, ru.contact, ru.start,

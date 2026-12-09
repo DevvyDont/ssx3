@@ -63,6 +63,7 @@ alpha hub's process is not dumpable (its memory and /proc/PID/environ closed to 
 """
 import argparse
 import base64
+import collections
 import hashlib
 import html
 import http.server
@@ -468,6 +469,68 @@ def auth_self_test():
         check("courses' Free Ride: presets freeride-race (Snow Jam), freeride-bigair, event=freeride/loc=11",
               [(x["track"]["location"], track_event(x["track"]), x["rules"]["start"]) for x in pre]
               == [(0, "freeride", -1), (8, "freeride", -1), (11, "freeride", -1)])
+        # round TB (fork issue #26): the track table decides: every row's modes taken, every other mode refused (a
+        # lobby of two, so Showoff is open); a track's type; a mode the row lacks (mode_problem); presets' mode=
+        tb = [call("POST", "/v1/auth/dev", {"name": n})[1].get("access", "") for n in ("tableA", "tableB")]
+        st, d = call("POST", "/v1/lobbies", {"settings": {"track": {"pack": -1, "location": 0}}}, tb[0])
+        tlid, tcode = d.get("lobby", {}).get("id"), d.get("lobby", {}).get("code", "")
+        check("table: a lobby of two", call("POST", f"/v1/lobbies/{tcode}/join", {}, tb[1])[0] == 200)
+        foreign = {"race": "race", "jam": "slopestyle", "showoff": "slopestyle", "freeride": "freeride"}
+        took = bad = 0
+        for c in COURSES:
+            for m in MODES:
+                ev = TYPE_EVENTS[c.type].get(m) or foreign[m]
+                if ev == foreign[m] and m not in c.modes and c.type == "slopestyle":
+                    ev = "bigair"           # (a trick event that is not the course's own)
+                t = {"pack": -1, "location": c.location, "engine": "", "title": f"row {c.location}",
+                     "mode": pack_mode(ev), "type": c.type}
+                st, d = call("PATCH", f"/v1/lobbies/{tlid}/settings",
+                             {"track": t, "event": ev, "rules": {"format": "showoff" if m == "showoff" else "jam"}},
+                             tb[0])
+                got = d.get("lobby", {}).get("settings", {})
+                ok = (st == 200 and lobby_mode(got.get("event"), got.get("rules", {}).get("format")) == m
+                      and got.get("track", {}).get("type") == c.type) if m in c.modes else st == 409
+                took += st == 200
+                bad += not ok
+        check(f"table: each row's modes taken, the rest refused ({took} taken, {bad} wrong)",
+              bad == 0 and took == sum(len(c.modes) for c in COURSES))
+        bc14 = {"pack": -1, "location": 14, "engine": "", "title": "Happiness", "mode": 0}
+        st, d = call("PATCH", f"/v1/lobbies/{tlid}/settings", {"track": dict(bc14, type="slopestyle"),
+                                                               "event": "race"}, tb[0])
+        check("table: a type with no row there refused (409)", st == 409 and "not a Slopestyle" in d.get("message", ""))
+        st, d = call("PATCH", f"/v1/lobbies/{tlid}/settings", {"track": dict(bc14, type="nope")}, tb[0])
+        check("table: an unknown type refused (400)", st == 400)
+        st, d = call("PATCH", f"/v1/lobbies/{tlid}/settings", {"track": bc14, "event": "race"}, tb[0])
+        check("table: no type (a client before TB): the location's row (backcountry), its Race",
+              st == 200 and d.get("lobby", {}).get("settings", {}).get("track", {}).get("type") == "backcountry"
+              and d.get("lobby", {}).get("settings", {}).get("event") == "race")
+        rb = {"pack": -1, "location": 5, "engine": "", "title": "R&B", "mode": 1, "type": "slopestyle"}
+        keep = COURSES[5]
+        COURSES[5] = Course(5, "slopestyle", 1, ("jam",))   # (a row with Jam only, for the check)
+        try:
+            st, d = call("PATCH", f"/v1/lobbies/{tlid}/settings",
+                         {"track": rb, "event": "slopestyle", "rules": {"format": "showoff"}}, tb[0])
+            check("table: a mode the row lacks refused (Showoff on a Jam-only R&B: 409, the reason)",
+                  st == 409 and d.get("message") == "Showoff doesn't run on R&B.")
+            st, d = call("PATCH", f"/v1/lobbies/{tlid}/settings",
+                         {"track": rb, "event": "slopestyle", "rules": {"format": "jam"}}, tb[0])
+            check("table: ... and its Jam taken", st == 200)
+        finally:
+            COURSES[5] = keep
+        pre = [preset_settings(x) for x in ("loc=5/mode=showoff", "loc=14/mode=jam", "loc=14", "loc=10",
+                                            "loc=0/mode=freeride")]
+        check("table: presets with mode= (R&B Showoff, Happiness Jam, Snow Jam's Free Ride: round FC's); loc=14 Free "
+              "Ride, loc=10 Big Air Jam",
+              [(x["track"]["location"], track_event(x["track"]), x["rules"]["format"], x["track"]["type"])
+               for x in pre] == [(5, "slopestyle", "showoff", "slopestyle"), (14, "bcjam", "jam", "backcountry"),
+                                 (14, "freeride", "", "backcountry"), (10, "bigair", "jam", "bigair"),
+                                 (0, "freeride", "", "race")])
+        for spec in ("loc=0/mode=jam", "loc=5/mode=race", "loc=0/mode=solo"):
+            try:
+                preset_settings(spec)
+                check(f"table: preset {spec} refused", False)
+            except ValueError:
+                pass
         # six humans: the descriptor every member gets carries the lobby's rules (the text only: no server started)
         six = [call("POST", "/v1/auth/dev", {"name": f"six{i}"})[1].get("access", "") for i in range(6)]
         st, d = call("POST", "/v1/lobbies", {"settings": {"track": {"pack": -1, "location": 2, "engine": "",
@@ -496,6 +559,56 @@ def auth_self_test():
     for f in fails:
         print("auth self-test FAILED:", f)
     print(f"auth self-test: {'OK' if not fails else 'FAILED'} ({len(secrets_seen)} tokens issued, none logged)")
+    return 1 if fails else 0
+
+
+def tracks_self_test():
+    """Round TB (fork issue #26): the track table against the client's, pc/hub/hubtracks.cpp (when the fork's tree is
+    beside this script: tools/online/../../pc/hub): the same rows in the same order (location, type, peak, modes,
+    title), the same types in the same order with the same event per mode and the same default mode."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pc", "hub", "hubtracks.cpp")
+    if not os.path.exists(path):
+        print("tracks self-test: no pc/hub/hubtracks.cpp beside this script: the client's table not compared")
+        return 0
+    text = open(path, encoding="utf-8", errors="replace").read()
+    bits = {"kRace": "race", "kJam": "jam", "kShowoff": "showoff", "kFreeRide": "freeride"}
+    events = {"-1": None, "kPcHubEventRace": "race", "kPcHubEventSlopestyle": "slopestyle",
+              "kPcHubEventBigAir": "bigair", "kPcHubEventSuperPipe": "superpipe", "kPcHubEventFreeRide": "freeride",
+              "kPcHubEventBackcountryJam": "bcjam"}     # (a new event: add its PcHubEventKind here)
+    fails = []
+    rows = []
+    for loc, typ, peak, modes, title in re.findall(r'^\s*\{(\d+), kPcHubType(\w+), (\d+), ([\w |]+), (0|"[^"]*")\},',
+                                                   text, re.M):
+        names = [x.strip() for x in modes.split("|") if x.strip() != "0"]
+        if any(x not in bits for x in names):
+            fails.append(f"row {loc}: modes {modes!r}")
+        offered = [bits.get(x) for x in names]
+        rows.append(Course(int(loc), typ.lower(), int(peak), tuple(m for m in MODES if m in offered),
+                           None if title == "0" else title.strip('"')))
+    want = [Course(c.location, c.type, c.peak, tuple(m for m in MODES if m in c.modes), c.title) for c in COURSES]
+    for i in range(max(len(rows), len(want))):
+        a, b = rows[i] if i < len(rows) else None, want[i] if i < len(want) else None
+        if a != b:
+            fails.append(f"row {i}: the client's {a}, the stub's {b}")
+    types = re.findall(r'\{"([^"]+)", "(\w+)", kPcHubMode(\w+),\s*\{([^}]*)\}\}', text)
+    if [t[1] for t in types] != list(TYPES):
+        fails.append(f"the types differ: client {[t[1] for t in types]}, the stub's {list(TYPES)}")
+    for name, key, default, evs in types:
+        ev = [events.get(x.strip(), "?" + x.strip()) for x in evs.split(",")]
+        mine = [TYPE_EVENTS.get(key, {}).get(m) for m in MODES]
+        if ev != mine:
+            fails.append(f"type {key}: the client's events {ev}, the stub's {mine}")
+        if {"Race": "race", "Jam": "jam", "Showoff": "showoff", "FreeRide": "freeride"}.get(default) != \
+                TYPE_DEFAULT.get(key):
+            fails.append(f"type {key}: the client's default mode {default}, the stub's {TYPE_DEFAULT.get(key)}")
+        if TYPE_NAMES.get(key) != name:
+            fails.append(f"type {key}: the client's name {name!r}, the stub's {TYPE_NAMES.get(key)!r}")
+    if len(set((c.location, c.type) for c in COURSES)) != len(COURSES):
+        fails.append("two rows share a location and a type")
+    for f in fails:
+        print("tracks self-test FAILED:", f)
+    print(f"tracks self-test: {'OK' if not fails else 'FAILED'} ({len(rows)} rows, {len(types)} types: the client's "
+          "pc/hub/hubtracks.cpp and the stub's COURSES agree)" if not fails else "tracks self-test: FAILED")
     return 1 if fails else 0
 
 
@@ -906,21 +1019,128 @@ def showoff_track():
 
 
 # ---- round OL1b: a lobby's rules and Quick Match's defaults (docs/online/HUB.md section 25) ----
-# The event follows the course: (descriptor mode, event) and SSX 3's locations per event (MODES_ONLINE.md 1.1).
-# Round EV (fork issue #19; MODES_ONLINE.md section 16): the backcountry (14-16) runs three events, its track's `mode`
-# names which (BACKCOUNTRY_MODES: the client's PcPackMode): Free Ride, a Race (the online race on the course the
-# game's backcountry race rides) and Backcountry ("bcjam": the game's Rival Points event, Happiness Jam ..., a 300 s
-# trick run; Jam or Showoff). Round FC (fork issue #27; MODES_ONLINE.md section 17): Free Ride runs on every SSX 3
-# course too (0-13: the course's gate to its finish, again and again); a course's track with mode 4 (PcPackMode's free
-# ride, as the backcountry's) is its Free Ride, any other mode the course's own event.
+# The event follows the course: (descriptor mode, event) per event (MODES_ONLINE.md 1.1); which events each course runs
+# is the track table's (round TB, below). Round EV (fork issue #19; MODES_ONLINE.md section 16): the backcountry (14-16)
+# runs three events, its track's `mode` names which (the client's PcPackMode): Free Ride, a Race (the online race on the
+# course the game's backcountry race rides) and Backcountry ("bcjam": the game's Rival Points event, Happiness Jam ...,
+# a 300 s trick run; Jam or Showoff). Round FC (fork issue #27; MODES_ONLINE.md section 17): Free Ride runs on every
+# SSX 3 course too (0-13: the course's gate to its finish, again and again): the table's courses offer it, and a
+# course's track with mode 4 (PcPackMode's free ride, as the backcountry's) is its Free Ride.
 EVENT_CODES = {"race": (0, 0), "slopestyle": (1, 1), "bigair": (2, 3), "superpipe": (3, 2), "freeride": (4, 12),
                "bcjam": (6, 5)}
 EVENT_NAMES = {"race": "Race", "slopestyle": "Slopestyle", "bigair": "Big Air", "superpipe": "Super Pipe",
                "freeride": "Free Ride", "bcjam": "Backcountry"}
-EVENT_LOCATIONS = {"race": [0, 1, 2, 3, 4, 14, 15, 16], "slopestyle": [5, 6, 7], "bigair": [8, 9, 10],
-                   "superpipe": [11, 12, 13], "freeride": list(range(17)), "bcjam": [14, 15, 16]}
-BACKCOUNTRY = (14, 15, 16)
-BACKCOUNTRY_MODES = {"race": 0, "bcjam": 1, "freeride": 4}    # a backcountry track's mode per event
+
+# ---- round TB (fork issue #26): the lobby's track table (docs/online/HUB.md section 37) ----
+# One row per SSX 3 track a private lobby offers: Course(location, type, peak, modes[, title]). The client's twin is
+# pc/hub/hubtracks.cpp (kCourses, kTypes): the same rows in the same order; change both together (--self-test reads
+# that file when the fork's tree is beside this script, and compares). A row with no modes is not offered (the
+# client's browser hides it). TYPES: the client's PcHubTrackType order (a track's `type` on the wire is its key).
+# TYPE_EVENTS: the event (EVENT_CODES' key) each mode runs on a track of that type ("jam" and "showoff" are a trick
+# event's formats). TYPE_DEFAULT: a type's mode when a pick names none (the presets; the game's own event: Free Ride on
+# the backcountry).
+# Round FC (fork issue #27): "freeride" on every course's row; round MR (#24) adds the Marathon rows and events.
+Course = collections.namedtuple("Course", "location type peak modes title", defaults=(None,))
+MODES = ("race", "jam", "showoff", "freeride")
+MODE_NAMES = {"race": "Race", "jam": "Jam", "showoff": "Showoff", "freeride": "Free Ride"}
+TYPES = ("race", "slopestyle", "bigair", "superpipe", "backcountry", "marathon")
+TYPE_NAMES = {"race": "Race", "slopestyle": "Slopestyle", "bigair": "Big Air", "superpipe": "Super Pipe",
+              "backcountry": "Backcountry", "marathon": "Marathon"}
+TYPE_EVENTS = {"race": {"race": "race", "freeride": "freeride"},
+               "slopestyle": {"jam": "slopestyle", "showoff": "slopestyle", "freeride": "freeride"},
+               "bigair": {"jam": "bigair", "showoff": "bigair", "freeride": "freeride"},
+               "superpipe": {"jam": "superpipe", "showoff": "superpipe", "freeride": "freeride"},
+               "backcountry": {"race": "race", "jam": "bcjam", "showoff": "bcjam", "freeride": "freeride"},
+               "marathon": {}}      # round MR (fork issue #24): the peak runs' events
+TYPE_DEFAULT = {"race": "race", "slopestyle": "jam", "bigair": "jam", "superpipe": "jam", "backcountry": "freeride",
+                "marathon": "race"}
+COURSES = [
+    Course(0, "race", 1, ("race", "freeride")),                          # Snow Jam
+    Course(1, "race", 1, ("race", "freeride")),                          # Metro-City
+    Course(2, "race", 2, ("race", "freeride")),                          # Ruthless Ridge
+    Course(3, "race", 2, ("race", "freeride")),                          # Intimidator
+    Course(4, "race", 3, ("race", "freeride")),                          # Gravitude
+    Course(5, "slopestyle", 1, ("jam", "showoff", "freeride")),          # R&B
+    Course(6, "slopestyle", 2, ("jam", "showoff", "freeride")),          # Style Mile
+    Course(7, "slopestyle", 3, ("jam", "showoff", "freeride")),          # Kick Doubt
+    Course(8, "bigair", 1, ("jam", "showoff", "freeride")),              # Crow's Nest
+    Course(9, "bigair", 2, ("jam", "showoff", "freeride")),              # Launch Time
+    Course(10, "bigair", 3, ("jam", "showoff", "freeride")),             # Much-2-Much
+    Course(11, "superpipe", 1, ("jam", "showoff", "freeride")),          # The Junction
+    Course(12, "superpipe", 2, ("jam", "showoff", "freeride")),          # Schizophrenia
+    Course(13, "superpipe", 3, ("jam", "showoff", "freeride")),          # Perpendiculous
+    Course(14, "backcountry", 1, ("race", "jam", "showoff", "freeride")),  # Happiness
+    Course(15, "backcountry", 2, ("race", "jam", "showoff", "freeride")),  # Ruthless
+    Course(16, "backcountry", 3, ("race", "jam", "showoff", "freeride")),  # The Throne
+]
+
+
+def course_of(track, strict=False):
+    """Round TB: the COURSES row of TRACK (an SSX 3 track: its location and `type`; with no type, the location's first
+    row, as the client; STRICT: a type with no row there is None), or None (a Track Packs track, a location not
+    offered)."""
+    try:
+        if int(track.get("pack", -1)) >= 0:
+            return None
+        loc = int(track.get("location", 0))
+    except (TypeError, ValueError):
+        return None
+    rows = [c for c in COURSES if c.location == loc and c.modes]
+    typ = track.get("type")
+    hit = next((c for c in rows if c.type == typ), None)
+    return hit if hit or (strict and typ is not None) else (rows[0] if rows else None)
+
+
+def course_event(c, mode):
+    """The event (EVENT_CODES' key) MODE runs on course row C, or None."""
+    return TYPE_EVENTS.get(c.type, {}).get(mode) if mode in c.modes else None
+
+
+def course_first(c):
+    """Course row C's first mode in MODES' order (the client's bit order), or None."""
+    return next((m for m in MODES if m in c.modes), None)
+
+
+def course_default(c):
+    """Course row C's mode when a pick names none: its type's default if offered, else its first."""
+    return TYPE_DEFAULT.get(c.type) if TYPE_DEFAULT.get(c.type) in c.modes else course_first(c)
+
+
+def pack_mode(event):
+    """The client's PcPackMode a track carries for EVENT (its `mode`: 0 race, 4 free ride, 2 Big Air, else 1)."""
+    return {"race": 0, "freeride": 4, "bigair": 2}.get(event, 1)
+
+
+def lobby_mode(event, fmt):
+    """Round TB: the lobby's mode (MODES) of EVENT with format FMT: Free Ride, a trick event's Jam or Showoff, else
+    Race."""
+    return "freeride" if event == "freeride" else ("showoff" if fmt == "showoff" else "jam") if event in TRICK \
+        else "race"
+
+
+def settings_line(settings):
+    """Round TB: the lobby's next match as the log names it: "EVENT at LOC (TYPE MODE: mode M, event E); rules: ..."
+    (hub_check's check_rules compares the race's descriptor with the last one before each start)."""
+    track, event = settings["track"], track_event(settings["track"])
+    c = course_of(track)
+    mode, code = lobby_mode(event, settings["rules"].get("format")), EVENT_CODES[event]
+    return (f"{EVENT_NAMES[event]} at {track.get('location')} ({c.type if c else 'pack'} {mode}: mode {code[0]}, "
+            f"event {code[1]}); rules: {'; '.join(rules_lines(settings['rules'], event))}")
+
+
+def event_locations():
+    """Each event's locations, from the track table (the races 0-4 and 14-16, ...): every event some row offers."""
+    out = {}
+    for c in COURSES:
+        for m in c.modes:
+            e = TYPE_EVENTS.get(c.type, {}).get(m)
+            if e and c.location not in out.setdefault(e, []):
+                out[e].append(c.location)
+    return {e: out[e] for e in EVENT_CODES if e in out}
+
+
+EVENT_LOCATIONS = event_locations()
+BACKCOUNTRY = tuple(c.location for c in COURSES if c.type == "backcountry")
 QUEUE_EVENTS = ["race", "slopestyle", "bigair", "superpipe"]   # the client's PcHubEventKind 0-3 (no Free Ride)
 FREERIDE_STARTS = {14: 10, 15: 9, 16: 7}  # start points per location: Peak 1-3's backcountry (OF1, OF2)
 TIMERS = (300, 600, 900, 1800, 0)   # Free Ride's timer choices, seconds (0: no limit)
@@ -928,17 +1148,22 @@ TRICK = ("slopestyle", "bigair", "superpipe", "bcjam")
 
 
 def track_event(track):
-    """The event of TRACK (a lobby's or a match's): an SSX 3 location's, or a Track Packs track's mode. Round EV: a
-    backcountry track's (14-16) mode names its event (BACKCOUNTRY_MODES; any other mode: Free Ride). Round FC: a
-    course's (0-13) mode 4 names Free Ride; any other mode, the course's own event."""
+    """The event of TRACK (a lobby's or a match's): a Track Packs track's by its mode; an SSX 3 track's from the track
+    table: its row's type and the track's `mode` (0 a race, 4 a free ride, else the type's trick event; a mode the type
+    lacks: the row's first). Round EV: so a backcountry track's mode names its event."""
     if int(track.get("pack", -1)) >= 0:
         return {1: "slopestyle", 2: "bigair", 4: "freeride"}.get(int(track.get("mode", 0)), "race")
+    c = course_of(track)
+    if c is not None:
+        if "mode" not in track:         # (round EV: no mode, the location's own: Free Ride on the backcountry)
+            return course_event(c, course_default(c)) or "race"
+        m = int(track.get("mode", 0))
+        ev = TYPE_EVENTS.get(c.type, {}).get("race" if m == 0 else "freeride" if m == 4 else "jam")
+        if ev is not None and any(TYPE_EVENTS[c.type].get(x) == ev for x in c.modes):
+            return ev
+        return course_event(c, course_first(c)) or "race"
     loc = int(track.get("location", 0))
-    if loc in BACKCOUNTRY:
-        return {0: "race", 1: "bcjam"}.get(int(track.get("mode", 4)), "freeride")
-    if 0 <= loc <= 13 and int(track.get("mode", 0)) == BACKCOUNTRY_MODES["freeride"]:
-        return "freeride"
-    return next((e for e, locs in EVENT_LOCATIONS.items() if loc in locs), "race" if loc < 14 else "freeride")
+    return "race" if loc < 14 else "freeride"
 
 
 def rules_default(event, fmt="jam"):
@@ -987,13 +1212,15 @@ def rules_fit(rules, event, location):
 # (the hubs 17-21 have no start point of their own: not offered); the game's event and mode codes are EVENT_CODES
 # (gameEventDB's iValidMode).
 def course_events(loc):
-    """The events SSX 3 course LOC runs online (EVENT_LOCATIONS; round EV: the backcountry's three), or []."""
+    """The events SSX 3 location LOC runs online (every row of the track table there; round EV: the backcountry's
+    three), or []."""
     return [e for e, locs in EVENT_LOCATIONS.items() if loc in locs]
 
 
 def track_problem(track, event=None):
     """Round HL2: why TRACK (a lobby's) cannot be raced online with EVENT (a PcHubEventKind key, or None: the
-    course's), in the player's words; None when it can."""
+    course's), in the player's words; None when it can. Round TB: the track table's row (its location and type) must
+    offer the event."""
     if not isinstance(track, dict):
         return "That track is not valid."
     try:
@@ -1002,18 +1229,33 @@ def track_problem(track, event=None):
         return "That track is not valid."
     if pack >= 0:
         return "Track Packs tracks can't be raced online yet."
-    course = course_events(loc)
-    if not course:
-        return f"Location {loc} is not an online course."
     if event is not None and event not in EVENT_CODES:
         return f"There is no event {event!r}."
     title = track.get("title") or f"location {loc}"
-    if event is not None and event not in course:
-        return (f"{EVENT_NAMES[event]} doesn't run on {title}: it is a "
-                f"{' / '.join(EVENT_NAMES[e] for e in course)} course.")
+    c = course_of(track, strict=True)
+    if c is None:
+        typ = track.get("type")
+        if typ is not None and course_of(track) is not None:
+            return f"{title} is not a {TYPE_NAMES.get(typ, typ)} track online."
+        return f"Location {loc} is not an online course."
+    runs = [course_event(c, m) for m in MODES if m in c.modes]
+    if event is not None and event not in runs:
+        return (f"{EVENT_NAMES[event]} doesn't run on {title}: it is a {TYPE_NAMES[c.type]} course "
+                f"({', '.join(MODE_NAMES[m] for m in MODES if m in c.modes)}).")
     if event is not None and event != track_event(track):      # round EV: a backcountry track's mode is its event
-        return f"{EVENT_NAMES[event]} on {title} needs the track's mode {BACKCOUNTRY_MODES.get(event, 0)}."
+        return f"{EVENT_NAMES[event]} on {title} needs the track's mode {pack_mode(event)}."
     return None
+
+
+def mode_problem(track, rules):
+    """Round TB: why the lobby's mode (TRACK's event with RULES' format: Race, Jam, Showoff, Free Ride) is not one its
+    row of the track table offers, in the player's words; None when it is (or TRACK has no row: track_problem's)."""
+    c = course_of(track)
+    mode = lobby_mode(track_event(track), (rules or {}).get("format"))
+    if c is None or mode in c.modes:
+        return None
+    title = track.get("title") or f"location {c.location}"
+    return f"{MODE_NAMES[mode]} doesn't run on {title}."
 
 
 def descriptor_problem(text):
@@ -1059,29 +1301,42 @@ def preset_settings(spec):
     kv = {}
     for part in filter(None, re.split(r"[/\s]+", spec)):
         k, sep, v = part.partition("=")
-        if not sep or k not in ("event", "loc", "format", "heats", "score", "contact", "start", "session", "finish"):
-            raise ValueError(f"{part!r}: a preset is one of {', '.join(PRESETS)}, or keys event, loc, format, heats, "
-                             "score, contact, start, session, finish (K=V, /-separated)")
+        if not sep or k not in ("event", "mode", "loc", "format", "heats", "score", "contact", "start", "session",
+                                "finish"):
+            raise ValueError(f"{part!r}: a preset is one of {', '.join(PRESETS)}, or keys event, mode, loc, format, "
+                             "heats, score, contact, start, session, finish (K=V, /-separated)")
         kv[k] = v
-    event = kv.get("event")
+    event, mode = kv.get("event"), kv.get("mode")
     if event is not None and event not in EVENT_LOCATIONS:
         raise ValueError(f"event {event!r}: one of {', '.join(EVENT_LOCATIONS)}")
+    if mode is not None and mode not in MODES:
+        raise ValueError(f"mode {mode!r}: one of {', '.join(MODES)}")
     loc = int(kv["loc"]) if "loc" in kv else EVENT_LOCATIONS[event or "race"][0]
-    # round EV: a backcountry track's mode names its event (Free Ride unless the preset names another); round FC: a
-    # course's Free Ride is its mode 4 too
-    mode = BACKCOUNTRY_MODES.get(event or "freeride", 4) if loc in BACKCOUNTRY else 4 if event == "freeride" else 0
-    track = {"pack": -1, "location": loc, "engine": "", "title": "", "mode": mode}
+    # round TB: the location's first row of the track table; the event the preset names (round EV: a backcountry
+    # track's mode names it), or its mode's, or the row's default mode's (Free Ride on the backcountry)
+    c = course_of({"location": loc})
+    if c is not None and mode is not None:
+        if course_event(c, mode) is None:
+            raise ValueError(f"{MODE_NAMES[mode]} doesn't run on location {loc} ({TYPE_NAMES[c.type]}).")
+        event = course_event(c, mode)
+    ev = event or (course_event(c, course_default(c)) if c is not None else "race")
+    track = {"pack": -1, "location": loc, "engine": "", "title": "", "mode": pack_mode(ev),
+             "type": c.type if c is not None else "race"}
     why = track_problem(track, event)
     if why:
         raise ValueError(why)
     event = track_event(track)
-    rules = {"format": kv.get("format", "jam")}
+    rules = {"format": "showoff" if mode == "showoff" else kv.get("format", "jam")}
     for k in ("heats", "contact", "start", "session", "finish"):
         if k in kv:
             rules[k] = kv[k]
     if "score" in kv:
         rules["heat_score" if event in TRICK else "race_score"] = kv["score"]
-    return {"track": track, "rules": rules_fit(rules, event, loc)}
+    rules = rules_fit(rules, event, loc)
+    why = mode_problem(track, rules)            # round TB: a mode the track's row offers
+    if why:
+        raise ValueError(why)
+    return {"track": track, "rules": rules}
 
 
 def rules_lines(r, event):
@@ -1944,7 +2199,8 @@ FIELD_TYPES = {"name": str, "provider": str, "device_code": str, "refresh": str,
                "event": str, "visibility": (int, str), "region": (int, str), "pool": int, "empty_slots": int,
                "riders": list, "looks": list, "cosmetics": list,
                "settings": dict, "track": dict, "rules": dict, "text": str, "kind": str}
-TRACK_KEYS = {"pack": int, "location": int, "engine": str, "title": str, "mode": int, "format": str}
+TRACK_KEYS = {"pack": int, "location": int, "engine": str, "title": str, "mode": int, "format": str,
+              "type": str}             # round TB: an SSX 3 track's type (TYPES), its track table row with the location
 SETTINGS_KEYS = ("track", "rules", "empty_slots", "visibility", "region")
 
 
@@ -1972,8 +2228,14 @@ def clean_track(t):
     out.setdefault("location", 0)
     out.setdefault("engine", "")
     out.setdefault("title", "")
-    # round EV: a backcountry track (14-16) with no mode is the Free Ride it was before its mode named the event
-    out.setdefault("mode", 4 if out["pack"] < 0 and out["location"] in BACKCOUNTRY else 0)
+    if "type" in out and out["type"] not in TYPES:
+        raise Fail(400, "bad_request", "Bad track field type.")
+    c = course_of(out)                  # round TB: a client before the track's type: its location's first row
+    if c is not None:
+        out.setdefault("type", c.type)
+    # round EV: a backcountry track (14-16) with no mode is the Free Ride it was before its mode named the event (TB:
+    # its row's default mode)
+    out.setdefault("mode", pack_mode(course_event(c, course_default(c))) if c is not None else 0)
     return out
 
 
@@ -2927,9 +3189,7 @@ def route(method, path, acc, body):
         acc.lobby = lb
         log(f"lobby {lb.code}: created by {acc.name}")
         if preset:
-            rules = "; ".join(rules_lines(settings["rules"], settings["event"]))
-            log(f"lobby {lb.code}: preset {ARGS.preset!r}: {EVENT_NAMES[settings['event']]} at "
-                f"{settings['track']['location']}; rules: {rules}")
+            log(f"lobby {lb.code}: preset {ARGS.preset!r}: {settings_line(settings)}")
         return {"lobby": lb.json()}
     if len(p) == 4 and p[:2] == ["v1", "lobbies"]:
         verb = p[3]
@@ -2992,13 +3252,16 @@ def route(method, path, acc, body):
             new["event"] = track_event(new["track"])
             # round OL1b: the rules fit the track's event; Showoff only with two riders at most
             new["rules"] = rules_fit(new.get("rules"), track_event(new["track"]), int(new["track"].get("location", 0)))
+            why = mode_problem(new["track"], new["rules"])  # round TB: a mode the track table offers on the track
+            if why:
+                log(f"lobby {lb.code}: settings refused: {why}")
+                raise Fail(409, "not_allowed", why)
             if new["rules"]["format"] == "showoff" and len(lb.members) > 2:
                 raise Fail(409, "not_allowed", f"Showoff is a 1v1: the lobby has {len(lb.members)} riders.")
             if lb.state != "open":
                 raise Fail(409, "not_allowed", "The race is under way.")
             lb.settings = new
-            log(f"lobby {lb.code}: {EVENT_NAMES[track_event(new['track'])]} at {new['track'].get('location')}; "
-                f"rules: {'; '.join(rules_lines(new['rules'], track_event(new['track'])))}")
+            log(f"lobby {lb.code}: {settings_line(new)}")      # round TB: with the type and mode
             lb.broadcast()
             return {"lobby": lb.json()}
         if verb == "end":                       # round OL1b: the host's End match
@@ -3677,7 +3940,7 @@ def main():
         except (ValueError, OSError, Fail) as e:
             ap.error(f"--preset {ARGS.preset}: {getattr(e, 'message', '') or e}")
     if ARGS.self_test:
-        return self_test() or auth_self_test() or presence_self_test() or alpha_self_test()
+        return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test()
     if not ARGS.exe or not os.path.isfile(ARGS.exe):
         ap.error("--exe: the host exe (ssx3_host.exe) is required")
     ARGS.exe = os.path.abspath(ARGS.exe)
