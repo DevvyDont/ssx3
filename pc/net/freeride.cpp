@@ -120,6 +120,7 @@ enum {
     kCmdActivate = 2,
     kCmdUserSelectDJ = 3,
     kCmdUserSelect = 4,
+    kCmdSkySwap = 5,
     kPlaceMax = 32,             // SSX3_FREEROAM_PLACE entries
     kHudPlace = 0x1,            // cOVStateHUD1P's widget flags (docs/tracks/FREERIDE.md 1): the race's place (top
                                 // left; onUpdate sets it for two riders or more, and a free ride ranks nobody)
@@ -165,7 +166,8 @@ struct Sim {
     int commits;                // commits so far
     int unloads;                // unload commits among them (round OF2)
     Mask scripts;               // round FS1: sections a commit loaded whose global world scripts have not run yet
-    char pad[4096 - 2 * 4 - 2 * kRiders * 4 - 3 * 8 - 4 - kRiders * 4 - 3 * 4];
+    int sky;                    // round MR: a world script's sky swap, waiting for the next commit
+    char pad[4096 - 2 * 4 - 2 * kRiders * 4 - 3 * 8 - 4 - kRiders * 4 - 3 * 4 - 4];
 } __attribute__((aligned(4096)));
 Sim sSim;
 
@@ -412,6 +414,10 @@ void Commit(cGame* game, int tick)
             sm->activateSection(i);
     sSim.unloads += drop != 0;
     sSim.scripts |= add;            // their global world scripts, once loaded (RunSectionScripts)
+    if (sSim.sky) {                 // round MR: the sky swap a world script asked for (PcHook_freeroam_section)
+        sm->m_bTriggerSkySwap = 1;
+        sSim.sky = 0;
+    }
     if (!Quiet() && sSim.commits != sCfg.lastLogged) {
         char a[160], d[160], w[160];
         HostLog("freeroam", "AI tick %d: commit %d (decided at %d): + %s, - %s; resident %s", tick, sSim.commits + 1,
@@ -865,7 +871,7 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
         Place(t - sSim.startTick);
     int capped, needBlocks = 0;
     const Mask want = Wanted(game, &capped, &needBlocks);
-    if (sSim.pendingTick < 0 && want != sSim.committed) {
+    if (sSim.pendingTick < 0 && (want != sSim.committed || sSim.sky)) {    // (round MR: a sky swap commits too)
         sSim.pending = want;
         sSim.pendingTick = t;
         if (capped >= 0 && !Quiet())
@@ -901,7 +907,8 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
 
 /**
  * Hook freeroam_section (SectionFunc, the world scripts' Section command, once the script's rider is known to be a
- * human): the command becomes that rider's location (Load: its next, Activate: its current); UserSelect is ignored.
+ * human): the command becomes that rider's location (Load: its next, Activate: its current); UserSelect is ignored;
+ * SkySwap waits for the next commit (round MR).
  * @param being     the script's rider (cWScriptMan::Being)
  * @param cmd       the command (eSectionCmd)
  * @param location  the command's location (eBELocationID)
@@ -924,6 +931,17 @@ extern "C" int PcHook_freeroam_section(int being, int cmd, int location)
         if (!Quiet() && was != location)
             HostLog("freeroam", "AI tick %d: rider %d %s location %d", SSXApp->Game->AI->AITick, being,
                     cmd == kCmdLoad ? "approaches" : "enters", location);
+        return 1;
+    }
+    // Round MR: SkySwap (a station's gate) unloads the skies but the newest at once (cSectionMan::skySwap): a section
+    // change in the middle of the ring, a fence at no commit (a client's late correction from before it is past the
+    // ring: a desync, measured in a 6-rider Marathon loopback at a gate into Peak 1's B station). It waits for the next
+    // commit, made for it when none is pending (TickEnd): a confirmed tick, in the clients' lockstep.
+    if (cmd == kCmdSkySwap) {
+        if (!sSim.sky && !Quiet() && SSXApp && SSXApp->Game && SSXApp->Game->AI)
+            HostLog("freeroam", "AI tick %d: rider %d's sky swap waits for the next commit", SSXApp->Game->AI->AITick,
+                    being);
+        sSim.sky = 1;
         return 1;
     }
     if (cmd == kCmdUserSelect || cmd == kCmdUserSelectDJ) {
