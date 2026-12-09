@@ -351,6 +351,19 @@ void TestRules(const char* text, PcHubLobbySettings* s)
             // round EV: event (after loc): the backcountry's race, bcjam, freeride; round TB: mode (after loc): the
             // track's race, jam, showoff, freeride (its track table row's)
             int row = PcHubCourseIndex(s->track);
+            for (int i = 0; key[0] == 'e' && s->track.pack < 0 && i < PcHubCourseCount(); i++) {
+                // round MR2: the location's row that runs the event (a Marathon run's own: loc=15/event=peakrace),
+                // as the stub's preset_settings; the location's first row took Free Ride for a Marathon event
+                const PcHubCourse* c = PcHubCourseAt(i);
+                int runs = 0;
+                for (int m = 0; c->location == s->track.location && m < kPcHubModeCount; m++)
+                    runs |= (c->modes & (1u << m)) && PcHubModeEvent(c->type, m) >= 0
+                            && !strcmp(val, PcHubEventKey(PcHubModeEvent(c->type, m)));
+                if (runs) {
+                    row = i;
+                    break;
+                }
+            }
             int type = row >= 0 ? PcHubCourseAt(row)->type : kPcHubTypeRace;
             for (int m = 0; m < kPcHubModeCount; m++) {
                 int e = PcHubModeEvent(type, m);
