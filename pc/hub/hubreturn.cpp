@@ -124,10 +124,11 @@ void Name(const PcRaceResultRow& r, char* buf, int size)
         snprintf(buf, size, "Player %d", r.rider + 1);
 }
 
-/** A race time in 1/60 s ticks (59.94 Hz, as the hub's results) as m:ss.cc. */
+/** A race time in ticks as m:ss.cc, by the game's own clock (a tick is 1/60 s on its HUD and results; the hub's
+ *  results the same), though a tick lasts 1001/60 ms of real time at 59.94 Hz. */
 void Time(int ticks, char* buf, int size)
 {
-    long long ms = (long long)ticks * 1001 / 60;
+    long long ms = (long long)ticks * 1000 / 60;
     snprintf(buf, size, "%d:%02d.%02d", (int)(ms / 60000), (int)(ms / 1000 % 60), (int)(ms / 10 % 100));
 }
 

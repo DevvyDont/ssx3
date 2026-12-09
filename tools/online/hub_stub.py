@@ -2767,7 +2767,7 @@ class Race:
                    "character": chars.get(slot, self.chars[slot] if human else self.ai_chars[slot - len(self.humans)]
                                           if slot - len(self.humans) < len(self.ai_chars) else -1),
                    "auto": bool(auto.get(slot)),
-                   "finished": fin, "time_ms": score * 1001 // 60 if fin else -1, "slot": slot}
+                   "finished": fin, "time_ms": score * 1000 // 60 if fin else -1, "slot": slot}
             if so is not None and slot in so["slots"]:
                 # round OM1a: a Showoff's row: points, not a time; the score is frozen when the bot rode it in (AUTO;
                 # round VF: the format's auto, away at the event's end, not bot_ticks > 0: fork issue #8)
