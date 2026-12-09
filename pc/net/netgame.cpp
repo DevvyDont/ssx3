@@ -664,6 +664,8 @@ int ServerHeat(struct cGame* game, uint64_t now)
  * (READY 0 while it loads, READY heat at the barrier) and leaves the barrier at the heat's START; the host's end (a
  * goodbye between heats, or the frames' end tick) ends the match here too. SSX3_NET_END_AT=T (a test) sends End
  * match's request (the host's pause menu's Yes) at race tick T.
+ * Round HE (fork issue #22): so does any other goodbye between heats: the server has gone (its match over while this
+ * client still caught up, or it was told to exit), so no next heat's START will come.
  * @return 1 when the frame begins no tick
  */
 int ClientHeat(PcNetClient* c, struct cGame* game, uint64_t now)
@@ -700,6 +702,13 @@ int ClientHeat(PcNetClient* c, struct cGame* game, uint64_t now)
         return 1;
     }
     PcNetClientPoll(c, now);
+    if (!g.endDone && c->state == kNetEnded) {
+        // round HE (fork issue #22): the server's goodbye between heats: the match ends here as at the host's end
+        // (the results so far, the race left: the hub's lobby), not on the card waiting for a heat that never starts
+        g.endDone = 1;
+        PcNetMatchEndAt(-1, "the server's goodbye between heats");
+        return 1;
+    }
     PcNetClientHeatWait(c, next > g.heat && PcRaceAtBarrier() ? next : 0);
     const int first = PcNetClientHeatStartDue(c, now);
     if (first >= 0 && next > g.heat) {
@@ -1285,6 +1294,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
     int t, s, u, m;
     // round N3C: the server ended the race (its goodbye) while this client was not racing: a desync's reload at the
     // race's end, a rejoin still loading. Nothing will start: it leaves, as a failed session does, but exits 0.
+    // (Round HE: a goodbye between heats ends the match in ClientHeat.)
     int ended = c->state == kNetEnded && !g.started;
     if (c->state == kNetFailed || ended) {
         if (!g.failNs) {
