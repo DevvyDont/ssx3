@@ -747,14 +747,42 @@ enum {
     kRumbleRenewMs = 500
 };
 
-/** An open gamepad. */
+/** Round ST: a gamepad's inputs as the pads thread last read them. */
+typedef struct {
+    Uint64 buttons;                 ///< bit b: SDL_GamepadButton b is down
+    Sint16 axes[SDL_GAMEPAD_AXIS_COUNT];
+} sPadRaw;
+
+/** An open gamepad (main's view: the pads thread's link copied at each update). */
 typedef struct {
     SDL_JoystickID id;              ///< 0: a free entry
-    SDL_Gamepad* pad;
     int player;                     ///< 0 / 1, or -1: waiting for a free player
-    Uint16 rumbleLow, rumbleHigh;   ///< the levels last sent
-    Uint64 rumbleAt;                ///< SDL_GetTicks of the last send
+    int device;                     ///< its ePlatDevice (PadDevice at its open)
+    char name[64];
+    sPadRaw raw;                    ///< its inputs at the last update
+    Uint16 rumbleLow, rumbleHigh;   ///< the levels last asked for
+    Uint64 rumbleAt;                ///< SDL_GetTicks of the last request
 } sPad;
+
+/**
+ * Round ST (fork issue #47): a gamepad the pads thread has open, and what main asks of it. SDL's device detection runs
+ * in SDL_UpdateJoysticks (DirectInput's and HIDAPI's enumerations after any USB change: about 175 ms on the user's PC)
+ * with SDL's joystick lock held, and opening a pad talks to it; on main's event pump that stalled the game and the
+ * sound (the EE threads wait for main's baton). So SDL's automatic joystick update is off, a host thread updates the
+ * joysticks, opens and closes the pads, reads their inputs and sends main's rumble and player lights, and main reads
+ * its copy of these links only (no SDL gamepad call that takes the lock).
+ */
+typedef struct {
+    SDL_JoystickID id;              ///< 0: a free entry
+    SDL_Gamepad* pad;               ///< the pads thread's
+    int device, rumble;             ///< its ePlatDevice; it has rumble
+    char name[64];
+    sPadRaw raw;
+    Uint16 low, high;               ///< main's rumble request ...
+    Uint32 ms;
+    unsigned int want, sent;        ///< ... its serial, and the last one the thread sent
+    int player, playerSent;         ///< main's player for its lights (-1: none), and the last one set
+} sPadLink;
 
 /** A keyboard binding: a key and the button bit or the axis (with its direction) it drives. */
 typedef struct {
@@ -787,6 +815,10 @@ static const struct {
 };
 
 static sPad gPads[kMaxPads];
+static sPadLink gLinks[kMaxPads];   // round ST: the pads thread's (under gLinkLock)
+static SDL_SpinLock gLinkLock;
+static SDL_Thread* gPadThread;
+static SDL_AtomicInt gPadStop;
 static unsigned char gKeyDown[SDL_SCANCODE_COUNT];     // from the key events (all up when the focus goes)
 static unsigned char gKeyHeldBack[SDL_SCANCODE_COUNT];  // round K4: down while typing; no pad input until released
 static int gSdl;                    // the gamepad subsystem is up
@@ -836,6 +868,17 @@ static int FreePlayer(void)
 
 static void NoteFirstPad(int slot);
 
+/** Round ST, main: asks the pads thread to show player @p player on gamepad @p id's light (LinkRead sends it). */
+static void PostPlayer(SDL_JoystickID id, int player)
+{
+    int k;
+    SDL_LockSpinlock(&gLinkLock);
+    for (k = 0; k < kMaxPads; k++)
+        if (gLinks[k].id == id)
+            gLinks[k].player = player;
+    SDL_UnlockSpinlock(&gLinkLock);
+}
+
 /** Gives waiting gamepads the free players, oldest first. */
 static void AssignPlayers(void)
 {
@@ -845,8 +888,8 @@ static void AssignPlayers(void)
             continue;
         gPads[i].player = p;
         NoteFirstPad(i);
-        SDL_SetGamepadPlayerIndex(gPads[i].pad, p);
-        HostLog("input", "gamepad \"%s\" is player %d", SDL_GetGamepadName(gPads[i].pad), p + 1);
+        PostPlayer(gPads[i].id, p);
+        HostLog("input", "gamepad \"%s\" is player %d", gPads[i].name, p + 1);
     }
 }
 
@@ -1096,7 +1139,7 @@ static void OnSettingChanged(const char* key, const char* value, void* user)
 /** Notes the first gamepad (any, and per player) for PlatInputLastDevice before any input. */
 static void NoteFirstPad(int slot)
 {
-    int dev = PadDevice(gPads[slot].pad), p = gPads[slot].player;
+    int dev = gPads[slot].device, p = gPads[slot].player;
     if (gFirstPad[0] == kPlatDeviceNone)
         gFirstPad[0] = dev;
     if (p >= 0 && p < kPlatInputPlayers && gFirstPad[1 + p] == kPlatDeviceNone)
@@ -1113,46 +1156,175 @@ static int PadSlot(SDL_JoystickID id)
     return -1;
 }
 
-static void OpenPad(SDL_JoystickID id)
+/** Round ST, the pads thread: opens gamepad @p id into a free link (the lock not held while SDL opens it). */
+static void LinkOpen(SDL_JoystickID id)
 {
-    int i, slot = -1;
+    static SDL_JoystickID sFailed[16];
+    static int sFails;
+    sPadLink l;
+    int i, free = -1;
+    for (i = 0; i < sFails; i++)
+        if (sFailed[i] == id)
+            return;                 // (tried once: logged, not again each millisecond)
     for (i = 0; i < kMaxPads; i++) {
-        if (gPads[i].id == id)
-            return;                 // already open (the startup scan and its ADDED event)
-        if (!gPads[i].id && slot < 0)
-            slot = i;
+        if (gLinks[i].id == id)
+            return;
+        if (!gLinks[i].id && free < 0)
+            free = i;
     }
-    if (slot < 0) {
+    if (free < 0) {
         HostLog("input", "gamepad %u ignored: %d already open", (unsigned)id, kMaxPads);
+        if (sFails < 16)
+            sFailed[sFails++] = id;
         return;
     }
-    gPads[slot].pad = SDL_OpenGamepad(id);
-    if (!gPads[slot].pad) {
+    memset(&l, 0, sizeof l);
+    l.pad = SDL_OpenGamepad(id);
+    if (!l.pad) {
         HostLog("input", "SDL_OpenGamepad(%u) failed: %s", (unsigned)id, SDL_GetError());
+        if (sFails < 16)
+            sFailed[sFails++] = id;
         return;
     }
-    gPads[slot].id = id;
-    gPads[slot].player = -1;
-    gPads[slot].rumbleLow = gPads[slot].rumbleHigh = 0;
-    HostLog("input", "gamepad connected: \"%s\"%s", SDL_GetGamepadName(gPads[slot].pad),
-            SDL_GetBooleanProperty(SDL_GetGamepadProperties(gPads[slot].pad), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN,
-                                   false) ? " (rumble)" : "");
-    NoteFirstPad(slot);
-    AssignPlayers();
+    l.id = id;
+    l.device = PadDevice(l.pad);
+    l.rumble = SDL_GetBooleanProperty(SDL_GetGamepadProperties(l.pad), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
+    snprintf(l.name, sizeof l.name, "%s", SDL_GetGamepadName(l.pad) ? SDL_GetGamepadName(l.pad) : "?");
+    l.player = l.playerSent = -1;
+    SDL_LockSpinlock(&gLinkLock);
+    gLinks[free] = l;
+    SDL_UnlockSpinlock(&gLinkLock);
 }
 
-static void ClosePad(SDL_JoystickID id)
+/** Round ST, the pads thread: the links follow SDL's gamepads (new ones opened, gone ones closed). */
+static void LinkSync(void)
 {
-    int i;
+    int i, k, count = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
     for (i = 0; i < kMaxPads; i++) {
-        if (gPads[i].id != id)
+        SDL_Gamepad* pad = gLinks[i].pad;
+        if (!gLinks[i].id)
             continue;
+        for (k = 0; ids && k < count && ids[k] != gLinks[i].id; k++) {
+        }
+        if (ids && k < count && SDL_GamepadConnected(pad))
+            continue;
+        SDL_LockSpinlock(&gLinkLock);
+        memset(&gLinks[i], 0, sizeof gLinks[i]);
+        SDL_UnlockSpinlock(&gLinkLock);
+        SDL_CloseGamepad(pad);
+    }
+    for (k = 0; ids && k < count; k++)
+        LinkOpen(ids[k]);
+    SDL_free(ids);
+}
+
+/** Round ST, the pads thread: each link's inputs read, main's rumble and player light requests sent. */
+static void LinkRead(void)
+{
+    int i, b, a;
+    for (i = 0; i < kMaxPads; i++) {
+        sPadRaw raw;
+        sPadLink req;
+        if (!gLinks[i].id)
+            continue;
+        memset(&raw, 0, sizeof raw);
+        for (b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++)
+            if (SDL_GetGamepadButton(gLinks[i].pad, (SDL_GamepadButton)b))
+                raw.buttons |= 1ull << b;
+        for (a = 0; a < SDL_GAMEPAD_AXIS_COUNT; a++)
+            raw.axes[a] = SDL_GetGamepadAxis(gLinks[i].pad, (SDL_GamepadAxis)a);
+        SDL_LockSpinlock(&gLinkLock);
+        gLinks[i].raw = raw;
+        req = gLinks[i];
+        gLinks[i].sent = req.want;
+        gLinks[i].playerSent = req.player;
+        SDL_UnlockSpinlock(&gLinkLock);
+        if (req.want != req.sent)
+            SDL_RumbleGamepad(req.pad, req.low, req.high, req.ms);
+        if (req.player != req.playerSent)
+            SDL_SetGamepadPlayerIndex(req.pad, req.player);
+    }
+}
+
+/**
+ * Round ST: the pads thread (see sPadLink): SDL's joystick update (the device detection with it), the links, the
+ * inputs, about a thousand times a second.
+ */
+static int SDLCALL PadThread(void* arg)
+{
+    (void)arg;
+    while (!SDL_GetAtomicInt(&gPadStop)) {
+        Uint64 t0 = SDL_GetTicksNS();
+        SDL_UpdateJoysticks();
+        t0 = SDL_GetTicksNS() - t0;
+        if (t0 >= 50000000u)        // a device change's detection: off main now (the log: a stall that used to be)
+            HostLog("input", "SDL's joystick update took %.0f ms (a device change; the pads thread's)", t0 / 1e6);
+        LinkSync();
+        LinkRead();
+        SDL_DelayNS(1000000);           // (a sleep: SDL_DelayPrecise spins the last millisecond)
+    }
+    return 0;
+}
+
+/** At exit: the pads thread stops before the process tears SDL down. */
+static void StopPadThread(void)
+{
+    if (!gPadThread)
+        return;
+    SDL_SetAtomicInt(&gPadStop, 1);
+    SDL_WaitThread(gPadThread, NULL);
+    gPadThread = NULL;
+}
+
+/**
+ * Round ST, main: its gamepads follow the links (@p links, a copy): a new one is connected (logged, a player given),
+ * a gone one removed; each one's inputs copied.
+ */
+static void FollowLinks(const sPadLink* links)
+{
+    int i, k;
+    for (i = 0; i < kMaxPads; i++) {
+        if (!gPads[i].id)
+            continue;
+        for (k = 0; k < kMaxPads && links[k].id != gPads[i].id; k++) {
+        }
+        if (k < kMaxPads) {
+            gPads[i].raw = links[k].raw;
+            continue;
+        }
         HostLog("input", "gamepad removed: player %d", gPads[i].player + 1);
-        SDL_CloseGamepad(gPads[i].pad);
         memset(&gPads[i], 0, sizeof gPads[i]);
         AssignPlayers();
-        return;
     }
+    for (k = 0; k < kMaxPads; k++) {
+        int slot = -1;
+        if (!links[k].id || PadSlot(links[k].id) >= 0)
+            continue;
+        for (i = 0; i < kMaxPads && slot < 0; i++)
+            if (!gPads[i].id)
+                slot = i;
+        if (slot < 0)
+            break;
+        memset(&gPads[slot], 0, sizeof gPads[slot]);
+        gPads[slot].id = links[k].id;
+        gPads[slot].player = -1;
+        gPads[slot].device = links[k].device;
+        gPads[slot].raw = links[k].raw;
+        snprintf(gPads[slot].name, sizeof gPads[slot].name, "%s", links[k].name);
+        HostLog("input", "gamepad connected: \"%s\"%s", gPads[slot].name, links[k].rumble ? " (rumble)" : "");
+        NoteFirstPad(slot);
+        AssignPlayers();
+    }
+}
+
+/** Round ST, main: the links copied (@p links) and main's gamepads following them. */
+static void ReadLinks(sPadLink* links)
+{
+    SDL_LockSpinlock(&gLinkLock);
+    memcpy(links, gLinks, sizeof gLinks);
+    SDL_UnlockSpinlock(&gLinkLock);
+    FollowLinks(links);
 }
 
 void PlatInputSdlInit(void)
@@ -1160,7 +1332,7 @@ void PlatInputSdlInit(void)
     const char* kb = getenv("SSX3_KEYBOARD");
     const char* dz = getenv("SSX3_PAD_DEADZONE");
     const char* rumble = getenv("SSX3_RUMBLE");
-    SDL_JoystickID* ids;
+    sPadLink links[kMaxPads];
     int i, count = 0;
 
     if (gSdl)
@@ -1174,17 +1346,26 @@ void PlatInputSdlInit(void)
         gDeadZone = strtof(dz, 0) < 0.0f ? 0.0f : strtof(dz, 0) > 0.9f ? 0.9f : strtof(dz, 0);
     if (rumble && *rumble)
         gRumbleScale = Clamp01(strtof(rumble, 0));
+    // round ST: SDL's event pump does not update the joysticks (their device detection stalled main); the pads
+    // thread does (PadThread)
+    SDL_SetHint(SDL_HINT_AUTO_UPDATE_JOYSTICKS, "0");
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
         HostLog("input", "SDL_InitSubSystem(gamepad) failed: %s (keyboard and script only)", SDL_GetError());
         return;
     }
     gSdl = 1;
-    ids = SDL_GetGamepads(&count);
-    for (i = 0; ids && i < count; i++)
-        OpenPad(ids[i]);
-    SDL_free(ids);
+    SDL_UpdateJoysticks();          // round ST: the pads connected now, opened here (main, at start), then the thread
+    LinkSync();
+    ReadLinks(links);
+    for (i = 0; i < kMaxPads; i++)
+        count += links[i].id != 0;
     HostLog("input", "SDL gamepads: %d connected; keyboard: %s; stick dead zone %.2f; rumble %.2f", count,
             gKeyboardPlayer ? (gKeyboardPlayer == 1 ? "player 1" : "player 2") : "off", gDeadZone, gRumbleScale);
+    gPadThread = SDL_CreateThread(PadThread, "pads", NULL);
+    if (gPadThread)
+        atexit(StopPadThread);
+    else                            // no thread: SDL's event pump updates the joysticks (the stalls come back)
+        HostLog("input", "the pads thread could not start: %s (SDL's event pump updates the pads)", SDL_GetError());
 }
 
 /** Round P1: an SDL input event's timestamp (SDL_GetTicksNS time) as HostMonotonicNs time, to plat/perf. */
@@ -1205,11 +1386,8 @@ int PlatInputSdlEvent(const void* sdlEvent)
         NoteInputEvent(e->common.timestamp);
     switch (e->type) {
     case SDL_EVENT_GAMEPAD_ADDED:
-        OpenPad(e->gdevice.which);
-        return 1;
     case SDL_EVENT_GAMEPAD_REMOVED:
-        ClosePad(e->gdevice.which);
-        return 1;
+        return 1;                   // round ST: the pads thread opens and closes them (FollowLinks: main's view)
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_KEY_UP:
         if (e->key.scancode > SDL_SCANCODE_UNKNOWN && e->key.scancode < SDL_SCANCODE_COUNT) {
@@ -1227,7 +1405,7 @@ int PlatInputSdlEvent(const void* sdlEvent)
         int slot = PadSlot(e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? e->gbutton.which : e->gaxis.which);
         if (slot >= 0 && (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e->gaxis.value > 16384
                           || e->gaxis.value < -16384))
-            NoteDevice(gPads[slot].player, PadDevice(gPads[slot].pad));
+            NoteDevice(gPads[slot].player, gPads[slot].device);
         if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)
             CapturePress(kPlatBindPad, e->gbutton.button);
         else if (e->gaxis.value > 16384 && (e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER
@@ -1252,10 +1430,10 @@ void PlatInputReleaseKeys(void)
 }
 
 /** A stick pair (SDL's -32768..32767) through the radial dead zone, rescaled so its edge reads 0. */
-static void ReadStick(SDL_Gamepad* pad, SDL_GamepadAxis ax, SDL_GamepadAxis ay, float* x, float* y)
+static void ReadStick(const sPadRaw* pad, SDL_GamepadAxis ax, SDL_GamepadAxis ay, float* x, float* y)
 {
-    float fx = SDL_GetGamepadAxis(pad, ax) / 32767.0f;
-    float fy = SDL_GetGamepadAxis(pad, ay) / 32767.0f;
+    float fx = pad->axes[ax] / 32767.0f;
+    float fy = pad->axes[ay] / 32767.0f;
     float m = sqrtf(fx * fx + fy * fy);
     float k;
     if (m <= gDeadZone) {
@@ -1268,15 +1446,25 @@ static void ReadStick(SDL_Gamepad* pad, SDL_GamepadAxis ax, SDL_GamepadAxis ay, 
 }
 
 /** A trigger (0..32767) through its dead zone, rescaled to 0..1. */
-static float ReadTrigger(SDL_Gamepad* pad, SDL_GamepadAxis axis)
+static float ReadTrigger(const sPadRaw* pad, SDL_GamepadAxis axis)
 {
-    float v = SDL_GetGamepadAxis(pad, axis) / 32767.0f, dz = kTriggerDeadZone / 255.0f;
+    float v = pad->axes[axis] / 32767.0f, dz = kTriggerDeadZone / 255.0f;
     return v <= dz ? 0.0f : Clamp01((v - dz) / (1.0f - dz));
 }
 
-/** Sends @p pad's motor levels when they changed, and renews a running rumble before it times out. */
+/** Round ST: whether button @p b of @p pad is down. */
+static int RawButton(const sPadRaw* pad, int b)
+{
+    return (int)((pad->buttons >> b) & 1u);
+}
+
+/**
+ * Asks for @p pad's motor levels when they changed, and renews a running rumble before it times out (round ST: the
+ * pads thread sends them, LinkRead).
+ */
 static void Rumble(sPad* pad, float big, float small)
 {
+    int k;
     Uint16 low = 0, high = 0;
     Uint64 now = SDL_GetTicks();
     if (big > 0.0f)                 // the PS2's big motor: speed 50..255 for a level above 0
@@ -1285,19 +1473,27 @@ static void Rumble(sPad* pad, float big, float small)
         high = (Uint16)(gRumbleScale * 65535.0f);
     if (low == pad->rumbleLow && high == pad->rumbleHigh && (!(low | high) || now - pad->rumbleAt < kRumbleRenewMs))
         return;
-    SDL_RumbleGamepad(pad->pad, low, high, (low | high) ? kRumbleMs : 0);
+    SDL_LockSpinlock(&gLinkLock);
+    for (k = 0; k < kMaxPads; k++)
+        if (gLinks[k].id == pad->id) {
+            gLinks[k].low = low;
+            gLinks[k].high = high;
+            gLinks[k].ms = (low | high) ? kRumbleMs : 0;
+            gLinks[k].want++;
+        }
+    SDL_UnlockSpinlock(&gLinkLock);
     pad->rumbleLow = low;
     pad->rumbleHigh = high;
     pad->rumbleAt = now;
 }
 
 /** A gamepad input's level (ePlatPadInput): a button 0 / 1, a trigger 0..1 past its dead zone. */
-static float PadLevel(SDL_Gamepad* pad, int input)
+static float PadLevel(const sPadRaw* pad, int input)
 {
     if (input == kPlatPadLeftTrigger || input == kPlatPadRightTrigger)
         return ReadTrigger(pad, input == kPlatPadLeftTrigger ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER
                                                              : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
-    return input >= 0 && input < SDL_GAMEPAD_BUTTON_COUNT && SDL_GetGamepadButton(pad, (SDL_GamepadButton)input);
+    return input >= 0 && input < SDL_GAMEPAD_BUTTON_COUNT && RawButton(pad, input);
 }
 
 /**
@@ -1305,12 +1501,12 @@ static float PadLevel(SDL_Gamepad* pad, int input)
  * their analog pressure, any other input bound to a button presses it (a trigger past half way); the d-pad is its
  * own; the touchpad is Select while no binding names it. @return 1 when an input is down (a capture's release)
  */
-static int PadButtons(SDL_Gamepad* pad, const int* source, sPadState* st)
+static int PadButtons(const sPadRaw* pad, const int* source, sPadState* st)
 {
     int v, down = 0, touchpadBound = 0;
     unsigned k;
     for (k = 0; k < sizeof kPadDpad / sizeof kPadDpad[0]; k++)
-        if (SDL_GetGamepadButton(pad, kPadDpad[k].button))
+        if (RawButton(pad, kPadDpad[k].button))
             st->buttons |= kPadDpad[k].bit;
     for (v = 0; v < 16; v++) {
         float level = source[v] >= 0 ? PadLevel(pad, source[v]) : 0.0f;
@@ -1323,10 +1519,9 @@ static int PadButtons(SDL_Gamepad* pad, const int* source, sPadState* st)
         else if (source[v] < kPlatPadLeftTrigger || level > 0.5f)
             st->buttons |= kValueButton[v];
     }
-    if (!touchpadBound && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_TOUCHPAD))
+    if (!touchpadBound && RawButton(pad, SDL_GAMEPAD_BUTTON_TOUCHPAD))
         st->buttons |= kBtnSelect;
-    for (k = 0; !down && k < SDL_GAMEPAD_BUTTON_COUNT; k++)
-        down = SDL_GetGamepadButton(pad, (SDL_GamepadButton)k);
+    down |= pad->buttons != 0;
     return down || PadLevel(pad, kPlatPadLeftTrigger) > 0.0f || PadLevel(pad, kPlatPadRightTrigger) > 0.0f;
 }
 
@@ -1336,9 +1531,12 @@ void PlatInputSdlUpdate(void)
     int connected[kPlatInputPlayers];
     float act[kPlatInputPlayers][kPlatInputActuators];
     sKeyBinding keys[sizeof gKeyMap / sizeof gKeyMap[0]];
+    sPadLink links[kMaxPads];
     int source[16];
     int i, k, p, numKeys, down = 0, typing = PlatTextEntryActive();
 
+    if (gSdl)
+        ReadLinks(links);           // round ST: the pads thread's view (pads come and go here)
     memset(live, 0, sizeof live);
     memset(connected, 0, sizeof connected);
     SDL_LockSpinlock(&gLock);
@@ -1370,9 +1568,9 @@ void PlatInputSdlUpdate(void)
         if (!gPads[i].id || (p = gPads[i].player) < 0)
             continue;
         memset(&st, 0, sizeof st);
-        down |= PadButtons(gPads[i].pad, source, &st);
-        ReadStick(gPads[i].pad, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, &st.axis[kAxisLX], &st.axis[kAxisLY]);
-        ReadStick(gPads[i].pad, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, &st.axis[kAxisRX],
+        down |= PadButtons(&gPads[i].raw, source, &st);
+        ReadStick(&gPads[i].raw, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, &st.axis[kAxisLX], &st.axis[kAxisLY]);
+        ReadStick(&gPads[i].raw, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, &st.axis[kAxisRX],
                   &st.axis[kAxisRY]);
         MergeState(&live[p], &st);
         connected[p] = 1;
