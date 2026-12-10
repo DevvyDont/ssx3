@@ -111,6 +111,9 @@
 # descriptor's (the stub picks the AI riders' among the characters no human took).
 # Round HL (section 36.3, fork issue #18): a --lobby of two (no --next, --exit-case or --server-crash) also switches
 # race 1's results to the gaps to the leader and back (SSX3_HUB_TEST open:gaps / open:times, 6 s each).
+# Round LB1 (fork issue #20; notes/online/LEADERBOARDS.md): every run reads back each board a race put a run on, through
+# the API v1 (GET /v1/records/BOARD, no sign-in) while the stub runs, and checks each rider the stub ranked is on it and
+# that a client's race.results said the same rank (check_records; no eligible run: a note).
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 EXE= OUT= PORT=47900 EVERY=0 PROFILES=() NORACE=0 SAVE= HUMANS=2 LOOKS=0 LSEED=0 CRASH= TRACK= SHOWOFF= ENVS=() YENVS=()
@@ -407,6 +410,7 @@ EOB
     done
     [ $EXITCASE = 1 ] && [ $FAIL = 0 ] && exit_case "$name" "$ldir"
     sleep 5
+    records_fetch "$ldir" "$wdir" "$port"       # round LB1: the races' boards, read back through the API v1
     for nm in $roles; do [ -f "$ldir/$nm/exit.txt" ] || echo exit > "$ldir/$nm/ctl"; done
     for ((w = 0; w < 30; w++)); do
         n=0; for nm in $roles; do [ -f "$ldir/$nm/exit.txt" ] || n=1; done
@@ -495,7 +499,66 @@ EOB
     { [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ]; } && [ $EXITCASE = 0 ] && check_rules "$name" "$r" "$roles"
     [ -n "$ENDS" ] && check_end "$name" "$r" "$roles"
     grep -aqs '^freeride 1' "$r"/race*.race.txt && check_freeride "$name" "$r" "$roles"
+    cp "$ldir"/records_*.json "$r/" 2> /dev/null
+    check_records "$name" "$r"                  # round LB1 (fork issue #20)
     rm -rf "$ldir"
+}
+
+# records_fetch LDIR WDIR PORT (round LB1, fork issue #20): each board the stub put a run on ("race N: records: heat H:
+# K run(s) on BOARD"), read back through the API v1 (GET /v1/records/BOARD, no sign-in) by Windows' Python into
+# LDIR/records_BOARD.json, while the stub still runs.
+records_fetch() {
+    local ldir=$1 wdir=$2 port=$3 b
+    printf '%s\n' 'import sys, urllib.request' \
+        'open(sys.argv[2], "wb").write(urllib.request.urlopen(sys.argv[1], timeout=10).read())' > "$ldir/records_get.py"
+    for b in $(grep -ao 'records: heat [0-9]*: [1-9][0-9]* run(s) on [a-z0-9-]*' "$ldir/stub.log" 2> /dev/null \
+               | awk '{ print $NF }' | sort -u); do
+        (cd /mnt/c && cmd.exe /d /c "py -3 $wdir\\records_get.py http://127.0.0.1:$port/v1/records/$b?limit=50 \
+            $wdir\\records_$b.json" < /dev/null > /dev/null 2>&1)
+    done
+}
+
+# check_records NAME DIR (round LB1, fork issue #20): every rider the stub ranked at a race's end ("race N: records:
+# NAME #R[ NEW BEST], ...") is on that race's board as read back through the API (DIR/records_BOARD.json), under its
+# name; no account id in the reply; a client's race.results gave it the same rank ("(board #R" in its log: you's, and
+# the partners'). No eligible run (a ride that did not finish, AUTO): a note.
+check_records() {
+    local name=$1 r=$2 out
+    out=$(python3 - "$r" <<'PY'
+import glob, json, os, re, sys
+r = sys.argv[1]
+stub = open(os.path.join(r, "stub.log"), errors="replace").read()
+ranked = re.findall(r"race (\d+): records: ((?:[A-Za-z0-9_-]+ #\d+(?: NEW BEST)?(?:, )?)+)\r?$", stub, re.M)
+boards = dict(re.findall(r"race (\d+): records: heat \d+: [1-9]\d* run\(s\) on ([a-z0-9-]+)", stub))
+if not ranked:
+    why = re.findall(r"records: (no board \([^)]*\)|heat \d+: 0 run\(s\) on \S+)", stub)
+    print(f"note: records: no run on a board ({'; '.join(sorted(set(why))) or 'no race finished'})")
+    sys.exit()
+bad, seen = [], []
+logs = {f: open(f, errors="replace").read() for f in glob.glob(os.path.join(r, "*.log"))}
+for race, rows in ranked:
+    f = os.path.join(r, f"records_{boards.get(race, '?')}.json")
+    if not os.path.isfile(f):
+        bad.append(f"race {race}: board {boards.get(race)} not read back")
+        continue
+    raw = open(f).read()
+    shown = {x["name"]: x["rank"] for x in json.loads(raw)["rows"]}
+    if "account_id" in raw:
+        bad.append(f"{os.path.basename(f)}: an account id in the reply")
+    for nm, rank, new in re.findall(r"([A-Za-z0-9_-]+) #(\d+)( NEW BEST)?", rows):
+        if nm not in shown:
+            bad.append(f"race {race}: {nm} not on {boards[race]} as read back")
+        elif not any(re.search(rf"\s{re.escape(nm)}\s.*\(board #{rank}, best -?\d+{', NEW BEST' if new else ''}\)",
+                               t) for t in logs.values()):
+            bad.append(f"race {race}: no client logged {nm}'s board #{rank}{new} (race.results)")
+        else:
+            seen.append(f"{nm} #{rank}{' new best' if new else ''} (now #{shown[nm]})")
+print(f"FAIL: records: {'; '.join(bad)}" if bad else
+      f"ok: records: {', '.join(sorted(set(boards.values())))} read back through the API v1: {', '.join(seen)}")
+PY
+)
+    echo "[$name] $out"
+    case $out in FAIL:*) FAIL=1;; esac
 }
 
 # exit_case NAME LDIR (round HL, fork issue #6): the stub's lobby K7M2QA (you host, Partner1 joined); your game exits;

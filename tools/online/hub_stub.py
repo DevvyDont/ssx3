@@ -1858,7 +1858,8 @@ def find_one(what):
 def adm_help(w, rest):
     return ("commands: status | invite [NOTE] | invites | uninvite NOTE | accounts | kick WHO | ban WHO [REASON] | "
             "unban WHO | delete WHO | revoke WHO|all | expire WHO|all | maintenance MESSAGE | maintenance off | "
-            "max-races N | races | end CODE|all   (WHO: an account id, a rider name or discord:ID)")
+            "max-races N | races | end CODE|all | records ... (round LB1: `records help`)   (WHO: an account id, a "
+            "rider name or discord:ID)")
 
 
 def adm_status(w, rest):
@@ -2515,6 +2516,11 @@ class Race:
         # the folder ends in its start time (raceN_PORT_YYYYmmdd-HHMMSS: tools that look for runs/race*/ still do)
         stamp = time.strftime("_%Y%m%d-%H%M%S") if ARGS.alpha else ""
         self.dir = os.path.join(ARGS.runs, f"race{self.id}_{self.port}{stamp}")
+        # round LB1 (fork issue #20): the race's key in the records (its run folder's name; outside the alpha, whose
+        # folders have no time, with the start time too), its board (or why none) and what went in so far
+        self.run_key = os.path.basename(self.dir) + ("" if stamp else time.strftime("_%Y%m%d-%H%M%S"))
+        self.board, self.board_why = board_of(self)
+        self.heats_done, self.recorded, self.in_records = set(), set(), False
         self.key = os.urandom(32)
         self.state = "allocating"
         self.results = None
@@ -2680,11 +2686,16 @@ class Race:
                 self.tokens[slot] = issue_token(self.key, self.wire_id, [self.server], slot, a.id, 3600)
                 S.push(a, "race.ready", {"race": self.ready_json(slot)})
             log(f"race {self.id}: race.ready to {', '.join(a.name for a in self.humans)}")
+        self.records_start()                    # round LB1: the race's row in the records
         # the results at the race's end: the server's standings line (it exits just after; a real service gets them
         # from the server's report), else its exit; a server past --race-minutes is told to exit
         end = time.time() + self.limit_minutes() * 60
+        polls = 0
         while self.proc.poll() is None and not self.standings() and time.time() < end:
             time.sleep(0.25)
+            polls += 1
+            if polls % 4 == 0:
+                self.record_heats()             # round LB1: each heat's runs at the heat's end
         if self.proc.poll() is None and not self.standings():
             self.told_exit = True
             with open(os.path.join(self.dir, "server.ctl"), "w") as f:
@@ -2899,6 +2910,7 @@ class Race:
                 + ("a draw" if w < 0 else f"{self.humans[w].name} wins")
                 + "; " + ", ".join(f"{r['name']} {r.get('score', 0)}{' DNF' if r.get('dnf') else ''}"
                                    f"{' AUTO' if r.get('frozen') else ''}" for r in rows))
+        self.record_results(rows, outcome)      # round LB1: the records, and the results' badges (L2)
         for a in self.humans:
             if a.race is self:
                 S.push(a, "race.results", {"results": self.results})
@@ -2909,6 +2921,112 @@ class Race:
             self.vote_ends = time.time() + ARGS.vote
             self.push_vote()
             threading.Timer(ARGS.vote, self.close_vote).start()
+
+    # ---- round LB1 (fork issue #20): the records (notes/online/LEADERBOARDS.md) ----
+
+    def records_start(self):
+        """The race's row in the records (once)."""
+        if RECORDS is None or self.in_records:
+            return
+        self.in_records = True
+        try:
+            RECORDS.race_start(self)
+        except Exception as e:                  # (the records never stop a race or its results)
+            log(f"race {self.id}: records: {type(e).__name__}: {e}")
+
+    def heat_results(self, text, rows=None):
+        """Each heat's results in the server's log TEXT: [(heat, {slot: {place, value, dnf, auto}})], the value in
+        the board's units (a race's ms: its 1/60 s ticks; a trick event's points). A match over heats: its "[match]
+        heat H of N over at race tick T" lines. One heat (no such line): the standings ROWS (none: []). AUTO: the bot
+        drove the slot's finish crossing in the heat's ticks (round VF's rule); -1: no crossing seen."""
+        cross = [(int(s), int(t), who == "the bot") for s, t, who in CROSS_RE.findall(text)]
+        out, prev = [], -1
+        for h, _, end, rest in HEAT_RE.findall(text):
+            end = int(end)
+            slots = {}
+            for slot, place, kind, v, dnf in HEAT_ROW_RE.findall(rest):
+                s, v = int(slot), int(v)
+                c = [bot for cs, ct, bot in cross if cs == s and prev < ct <= end]
+                slots[s] = {"place": int(place), "value": v * 1000 // 60 if kind == "time" else v, "dnf": int(dnf),
+                            "auto": int(c[-1]) if c else -1}
+            out.append((int(h), slots))
+            prev = end
+        if out or not rows:
+            return out
+        slots = {}
+        for r in rows:
+            c = [bot for cs, _, bot in cross if cs == r["slot"]]
+            timed = self.event in TIME_EVENTS
+            slots[r["slot"]] = {"place": r["place"], "value": r["time_ms"] if timed else r.get("score", -1),
+                                "dnf": int(not r["finished"] or bool(r.get("dnf"))),
+                                "auto": 1 if r["auto"] else int(c[-1]) if c else -1}
+        return [(1, slots)]
+
+    def build_id(self, text):
+        """The race server's build id (its log's first line, "[build] LABEL, build id ID"), else a human's."""
+        m = BUILD_LINE_RE.search(text)
+        return m.group(2) if m else (self.humans[0].build if self.humans else "")
+
+    def add_heat_runs(self, h, slots, text):
+        """Heat H's eligible runs onto the board: a human's, finished, the player at the finish (not AUTO: a crossing
+        by the player seen), a value above 0 (a trick run of no points enters no board)."""
+        runs = []
+        for s, v in sorted(slots.items()):
+            if s >= len(self.humans) or v["dnf"] or v["auto"] != 0 or v["value"] <= 0:
+                continue
+            a = self.humans[s]
+            runs.append({"account_id": a.id, "name": a.name, "character": self.chars[s], "value": v["value"],
+                         "run_key": self.run_key, "heat": h, "slot": s, "build": self.build_id(text),
+                         "at": time.time()})
+        n = RECORDS.add_runs(self.board, runs) if runs else 0
+        self.recorded |= {r["account_id"] for r in runs}
+        log(f"race {self.id}: records: heat {h}: {n} run(s) on {self.board} (of {len(self.humans)} human(s))")
+
+    def record_heats(self):
+        """A match's heats that have ended (their lines in the server's log): their eligible runs, once each."""
+        if RECORDS is None or self.board is None or not self.in_records:
+            return
+        try:
+            text = self.log_text()
+            for h, slots in self.heat_results(text):
+                if h not in self.heats_done:
+                    self.heats_done.add(h)
+                    self.add_heat_runs(h, slots, text)
+        except Exception as e:
+            log(f"race {self.id}: records: {type(e).__name__}: {e}")
+
+    def record_results(self, rows, outcome):
+        """The race's end in the records: its heats not in yet (a single heat's runs only when it finished), the race
+        with every rider and heat; then each eligible human's badges in the results (L2: best, rank, new_best) and the
+        board ({id, kind, epoch})."""
+        if RECORDS is None:
+            return
+        try:
+            self.records_start()
+            text = self.log_text()
+            heats = self.heat_results(text, rows)
+            if self.board is None:
+                if rows and any(r["slot"] < len(self.humans) for r in rows):
+                    log(f"race {self.id}: records: no board ({self.board_why})")
+            elif HEAT_RE.search(text):
+                for h, slots in heats:
+                    if h not in self.heats_done:
+                        self.heats_done.add(h)
+                        self.add_heat_runs(h, slots, text)
+            elif outcome == "finished" and heats:
+                self.add_heat_runs(1, heats[0][1], text)
+            RECORDS.race_end(self, rows, heats, outcome, self.build_id(text))
+            if self.board is not None and self.recorded:
+                badges = records_badges(self, self.recorded)
+                for r in rows:
+                    if 0 <= r["slot"] < len(self.humans) and r["id"] in badges:
+                        r.update(badges[r["id"]])
+                self.results["board"] = {"id": self.board, "kind": BOARDS[self.board]["kind"],
+                                         "epoch": RECORDS.epoch}
+                log(f"race {self.id}: records: " + ", ".join(
+                    f"{r['name']} #{r['rank']}{' NEW BEST' if r['new_best'] else ''}" for r in rows if "rank" in r))
+        except Exception as e:
+            log(f"race {self.id}: records: {type(e).__name__}: {e}")
 
     def vote_json(self):
         voters = len(self.humans)
@@ -2981,6 +3099,761 @@ def start_race(humans, track, lobby, rules=None):
         lobby.broadcast()
     r.start()
     return r
+
+
+# ---- round LB1 (fork issue #20): the leaderboards' records (notes/online/LEADERBOARDS.md) ---------------------------
+# Every race's result goes into one SQLite file (--records; default results.db beside --state; no --state: in memory):
+# the race (races), each of its riders, AI and DNF too (race_riders), each heat's places and values (race_heats), and
+# each eligible human run (runs: LEADERBOARDS.md section 2) on its board and epoch. A heat's runs go in at the heat's
+# end (its "[match] heat H of N over" line in the server's log), a single-heat race's at the race's end. The boards are
+# COURSES' (table boards); a board's rows are each account's best run there (the view bests, the tie rule: one value
+# shares a rank, the earlier run listed first). The reads (board_json, bests_json, boards_json) take the viewer and the
+# account explicitly: the API v1 (Handler.records_call) serves them, and the website's internal API will serve the
+# same. Moderation (runs_moderate: remove / restore, each logged in mod_log) is the admin socket's `records` command
+# until the internal API. Values are never edited. One connection under its own lock (never the hub's LOCK inside it);
+# WAL; `records backup` writes a consistent copy (the sqlite3 backup API) for the ops backup (notes/online/OPS.md).
+
+LOCATION_CODES = ("ARA1", "BRA2", "CRA3", "DRA4", "ERA5", "ASS1", "DSS2", "ESS3", "ABA1", "CBA2", "EBA3", "BHP1",
+                  "CHP2", "EHP3", "ABC1", "DBC2", "EBC3")     # eBELocationID 0-16 (pc/record/inputrecord.cpp's)
+COURSE_TITLES = ("Snow Jam", "Metro-City", "Ruthless Ridge", "Intimidator", "Gravitude", "R&B", "Style Mile",
+                 "Kick Doubt", "Crow's Nest", "Launch Time", "Much-2-Much", "The Junction", "Schizophrenia",
+                 "Perpendiculous", "Happiness", "Ruthless", "The Throne")
+TIME_EVENTS = ("race", "peakrace")      # boards of the finish time (ms, lower is better); the others: score, higher
+DELETED_RIDER = "Deleted rider"         # a deleted account's runs stay, under this name (the user, 2026-12-10)
+RECORDS_SCHEMA = 1
+RECORDS = None                          # the open Records (main; the self-test's own)
+HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
+HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
+CROSS_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving")
+BUILD_LINE_RE = re.compile(r"^\[build\] (.*?), build id (\S+)", re.M)
+
+
+def iso(t):
+    """A time as the API gives it: ISO 8601 in UTC to the second ("2026-12-10T15:20:31Z"), or None."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t)) if t else None
+
+
+def board_catalogue():
+    """The boards: one per COURSES row and board mode (a Race; a trick event's Jam: a solo run is a Jam of one). No
+    board: Showoff (shared pickups, LEADERBOARDS.md 1), Free Ride (no objective), Track Packs (alpha A7: a board id of
+    their own then, keyed by the track's content hash). @return [dict] in COURSES' order"""
+    out = []
+    for c in COURSES:
+        for mode in ("race", "jam"):
+            ev = course_event(c, mode)
+            if ev is None:
+                continue
+            timed = ev in TIME_EVENTS
+            title = c.title or COURSE_TITLES[c.location]
+            name = f"{title} {'Race' if timed else 'Jam'}" if c.type == "marathon" else f"{title} - {EVENT_NAMES[ev]}"
+            out.append({"id": f"{ev}-{LOCATION_CODES[c.location].lower()}", "game": "ssx3", "pack": -1,
+                        "location": c.location, "code": LOCATION_CODES[c.location], "type": c.type, "peak": c.peak,
+                        "event": ev, "event_name": EVENT_NAMES[ev], "format": "" if timed else "jam", "title": title,
+                        "name": name, "kind": "time_ms" if timed else "score",
+                        "better": "lower" if timed else "higher"})
+    return out
+
+
+BOARDS = {b["id"]: b for b in board_catalogue()}
+
+
+def board_of(race):
+    """RACE's board: (board id, "") or (None, why it has none: LEADERBOARDS.md sections 1 and 2)."""
+    if ARGS is not None and ARGS.test_force_event:
+        return None, "a test race (--test-force-event)"
+    if int(race.track.get("pack", -1)) >= 0:
+        return None, "a Track Packs track (its boards come with alpha A7)"
+    if race.event == "freeride":
+        return None, "Free Ride (no objective)"
+    if race.rules.get("format") == "showoff":
+        return None, "Showoff (its riders share the pickups)"
+    loc = int(race.track.get("location", 0))
+    bid = f"{race.event}-{LOCATION_CODES[loc].lower()}" if 0 <= loc < len(LOCATION_CODES) else ""
+    if bid not in BOARDS:
+        return None, f"no board for {race.event} at location {loc}"
+    d = rules_default(race.event, race.rules.get("format") or "jam")
+    if race.rules.get("contact") != d["contact"]:          # Q-LB1: the event's default rules only
+        return None, f"not the default rules (contact {race.rules.get('contact')}, the default {d['contact']})"
+    ai = 6 - len(race.humans) if race.event == "race" else 0
+    if race.ai != ai:                                        # (a race's open slots: AI riders, as Quick Match's)
+        return None, f"not the default rules ({race.ai} AI riders, the default {ai})"
+    return bid, ""
+
+
+def shown_name(account_id, stored):
+    """The name a board row shows: the account's current rider name; a deleted account's "Deleted rider" (the user,
+    2026-12-10: its runs stay). Offline (--records-dump with no --state) the name stored with the run."""
+    if account_id is None:
+        return DELETED_RIDER
+    acc = S.accounts.get(account_id)
+    if acc is not None and acc.name_set and acc.name:
+        return acc.name
+    return stored if not S.accounts else DELETED_RIDER
+
+
+class Records:
+    """The records file (round LB1): its tables, the writes at a heat's and a race's end, the reads, moderation."""
+
+    SCHEMA = """
+    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE IF NOT EXISTS epochs (id TEXT PRIMARY KEY, label TEXT NOT NULL, started_at REAL NOT NULL,
+        ended_at REAL);
+    CREATE TABLE IF NOT EXISTS boards (id TEXT PRIMARY KEY, game TEXT NOT NULL, pack INTEGER NOT NULL,
+        location INTEGER, code TEXT, type TEXT, peak INTEGER, event TEXT NOT NULL, kind TEXT NOT NULL,
+        better TEXT NOT NULL, title TEXT, json TEXT NOT NULL, updated_at REAL);
+    CREATE TABLE IF NOT EXISTS races (run_key TEXT PRIMARY KEY, race_id INTEGER, started_at REAL, ended_at REAL,
+        outcome TEXT NOT NULL, pack INTEGER, location INTEGER, engine TEXT, title TEXT, mode INTEGER, type TEXT,
+        format TEXT, event TEXT, rules_json TEXT, from_lobby INTEGER, humans INTEGER, ai INTEGER, heats INTEGER,
+        build TEXT, data_hash TEXT, epoch TEXT, board TEXT, board_why TEXT);
+    CREATE TABLE IF NOT EXISTS race_riders (run_key TEXT NOT NULL, slot INTEGER NOT NULL, account_id INTEGER,
+        name_at_time TEXT, character INTEGER, place INTEGER, finished INTEGER, dnf INTEGER, auto INTEGER,
+        time_ms INTEGER, score INTEGER, match_total INTEGER, PRIMARY KEY (run_key, slot));
+    CREATE TABLE IF NOT EXISTS race_heats (run_key TEXT NOT NULL, heat INTEGER NOT NULL, slot INTEGER NOT NULL,
+        place INTEGER, value INTEGER, dnf INTEGER, auto INTEGER, PRIMARY KEY (run_key, heat, slot));
+    CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY AUTOINCREMENT, board TEXT NOT NULL, epoch TEXT NOT NULL,
+        account_id INTEGER, name_at_time TEXT NOT NULL, character INTEGER, value INTEGER NOT NULL,
+        sv INTEGER NOT NULL, run_key TEXT NOT NULL, heat INTEGER NOT NULL, slot INTEGER NOT NULL, build TEXT,
+        at REAL NOT NULL, removed_at REAL, removed_by TEXT, removed_reason TEXT, UNIQUE (run_key, heat, slot));
+    CREATE INDEX IF NOT EXISTS runs_board ON runs (board, epoch, account_id, sv);
+    CREATE INDEX IF NOT EXISTS runs_account ON runs (account_id);
+    CREATE TABLE IF NOT EXISTS mod_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, actor TEXT NOT NULL,
+        action TEXT NOT NULL, target TEXT NOT NULL, reason TEXT NOT NULL, runs INTEGER NOT NULL);
+    CREATE VIEW IF NOT EXISTS bests AS SELECT * FROM (SELECT runs.*, ROW_NUMBER() OVER (PARTITION BY board, epoch,
+        account_id ORDER BY sv, at, id) AS nth FROM runs WHERE removed_at IS NULL) WHERE nth = 1;
+    """
+
+    def __init__(self, path, epoch, label="", readonly=False):
+        import sqlite3
+        self.path, self.epoch, self.mu = path or ":memory:", epoch, threading.Lock()
+        if readonly:                            # --records-dump: the file as it is (its open epoch the current)
+            self.db = sqlite3.connect(f"file:{urllib.parse.quote(path)}?mode=ro", uri=True, check_same_thread=False)
+            self.db.row_factory = sqlite3.Row
+            row = self.db.execute("SELECT id FROM epochs WHERE ended_at IS NULL").fetchone()
+            self.epoch = row[0] if row else epoch
+            return
+        self.db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA busy_timeout = 5000")
+        if path:
+            self.db.execute("PRAGMA journal_mode = WAL")
+            self.db.execute("PRAGMA synchronous = NORMAL")
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
+        with self.mu:
+            self.db.executescript(self.SCHEMA)  # (its own transaction: executescript commits first)
+        with self.mu, self.tx():
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (str(RECORDS_SCHEMA),))
+            for b in BOARDS.values():
+                self.db.execute("INSERT INTO boards (id, game, pack, location, code, type, peak, event, kind, better, "
+                                "title, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE "
+                                "SET title = excluded.title, json = excluded.json",
+                                (b["id"], b["game"], b["pack"], b["location"], b["code"], b["type"], b["peak"],
+                                 b["event"], b["kind"], b["better"], b["title"], json.dumps(b)))
+            now = time.time()
+            if not self.db.execute("SELECT 1 FROM epochs WHERE id = ?", (epoch,)).fetchone():
+                self.db.execute("UPDATE epochs SET ended_at = ? WHERE ended_at IS NULL", (now,))
+                self.db.execute("INSERT INTO epochs VALUES (?, ?, ?, NULL)", (epoch, label or epoch.capitalize(), now))
+            else:
+                self.db.execute("UPDATE epochs SET ended_at = ? WHERE ended_at IS NULL AND id != ?", (now, epoch))
+                self.db.execute("UPDATE epochs SET ended_at = NULL WHERE id = ?", (epoch,))
+                if label:
+                    self.db.execute("UPDATE epochs SET label = ? WHERE id = ?", (label, epoch))
+            lost = self.db.execute("UPDATE races SET outcome = 'lost' WHERE outcome = 'racing'").rowcount
+        if lost:
+            log(f"records: {lost} race(s) under way at the hub's last stop marked lost")
+
+    def tx(self):
+        """A write transaction (BEGIN IMMEDIATE .. COMMIT, ROLLBACK on an error). Under self.mu."""
+        db = self.db
+
+        class Tx:
+            def __enter__(self):
+                db.execute("BEGIN IMMEDIATE")
+
+            def __exit__(self, kind, *a):
+                db.execute("COMMIT" if kind is None else "ROLLBACK")
+        return Tx()
+
+    # ---- the writes -------------------------------------------------------------------------------------------------
+
+    def race_start(self, race):
+        """The race's row as it starts (outcome "racing": a hub stopped meanwhile leaves it "lost")."""
+        t = race.track
+        c = course_of(t)
+        with self.mu, self.tx():
+            self.db.execute("INSERT OR REPLACE INTO races (run_key, race_id, started_at, outcome, pack, location, "
+                            "engine, title, mode, type, format, event, rules_json, from_lobby, humans, ai, heats, "
+                            "data_hash, epoch, board, board_why) VALUES (?, ?, ?, 'racing', ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+                            "?, ?, ?, ?, ?, ?, ?, ?)",
+                            (race.run_key, race.id, time.time(), int(t.get("pack", -1)), int(t.get("location", 0)),
+                             str(t.get("engine", "")), str(t.get("title", "")), int(t.get("mode", 0)),
+                             c.type if c else "pack", race.rules.get("format", ""), race.event,
+                             json.dumps(race.rules, sort_keys=True), int(race.lobby is not None), len(race.humans),
+                             race.ai, int(race.rules.get("heats", 1) or 1), race.humans[0].data if race.humans else "",
+                             self.epoch, race.board, race.board_why))
+
+    def add_runs(self, board, runs):
+        """Eligible runs (dicts: account_id, name, character, value, run_key, heat, slot, build, at) onto BOARD in
+        this epoch; a run already in (its race, heat and slot) is kept. @return the runs added"""
+        better = BOARDS[board]["better"]
+        n = 0
+        with self.mu, self.tx():
+            for r in runs:
+                n += self.db.execute(
+                    "INSERT OR IGNORE INTO runs (board, epoch, account_id, name_at_time, character, value, sv, "
+                    "run_key, heat, slot, build, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (board, self.epoch, r["account_id"], r["name"], r["character"], r["value"],
+                     r["value"] if better == "lower" else -r["value"], r["run_key"], r["heat"], r["slot"],
+                     r["build"], r["at"])).rowcount
+            if n:
+                self.db.execute("UPDATE boards SET updated_at = ? WHERE id = ?", (time.time(), board))
+        return n
+
+    def race_end(self, race, rows, heats, outcome, build):
+        """The race's end: its row, every rider (AI and DNF too), every heat's places and values."""
+        with self.mu, self.tx():
+            self.db.execute("UPDATE races SET ended_at = ?, outcome = ?, build = ?, heats = ? WHERE run_key = ?",
+                            (time.time(), outcome, build, max([1] + [h for h, _ in heats]), race.run_key))
+            for r in rows:
+                human = 0 <= r["slot"] < len(race.humans)
+                self.db.execute("INSERT OR REPLACE INTO race_riders VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                (race.run_key, r["slot"], r["id"] if human else None, r["name"], r["character"],
+                                 r["place"], int(bool(r["finished"])), int(bool(r.get("dnf", not r["finished"]))),
+                                 int(bool(r["auto"])), r["time_ms"], r.get("score", -1), r.get("match_total")))
+            for h, slots in heats:
+                for slot, v in slots.items():
+                    self.db.execute("INSERT OR REPLACE INTO race_heats VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                    (race.run_key, h, slot, v["place"], v["value"], v["dnf"], v["auto"]))
+
+    # ---- the reads --------------------------------------------------------------------------------------------------
+
+    def epoch_ok(self, epoch):
+        with self.mu:
+            return self.db.execute("SELECT 1 FROM epochs WHERE id = ?", (epoch,)).fetchone() is not None
+
+    def board_rows(self, board, epoch):
+        """BOARD's ranked rows in EPOCH (each account's best; RANK: one value, one rank), in the board's order."""
+        with self.mu:
+            return self.db.execute("SELECT *, RANK() OVER (ORDER BY sv) AS rank FROM bests WHERE board = ? AND "
+                                   "epoch = ? ORDER BY sv, at, id", (board, epoch)).fetchall()
+
+    def best_of(self, board, epoch, account_id, without_key=None):
+        """ACCOUNT_ID's best run on BOARD in EPOCH (WITHOUT_KEY: leaving that race's runs out), or None."""
+        with self.mu:
+            return self.db.execute("SELECT * FROM runs WHERE board = ? AND epoch = ? AND account_id = ? AND "
+                                   "removed_at IS NULL AND run_key != ? ORDER BY sv, at, id LIMIT 1",
+                                   (board, epoch, account_id, without_key or "")).fetchone()
+
+    def rank_of(self, board, epoch, sv):
+        with self.mu:
+            return 1 + self.db.execute("SELECT COUNT(*) FROM bests WHERE board = ? AND epoch = ? AND sv < ?",
+                                       (board, epoch, sv)).fetchone()[0]
+
+    def counts(self, epoch):
+        with self.mu:
+            return {r[0]: r[1] for r in self.db.execute("SELECT board, COUNT(*) FROM bests WHERE epoch = ? GROUP BY "
+                                                        "board", (epoch,))}
+
+    def updated(self):
+        with self.mu:
+            return {r[0]: r[1] for r in self.db.execute("SELECT id, updated_at FROM boards")}
+
+    def epochs(self):
+        with self.mu:
+            return [{"id": r["id"], "label": r["label"], "started_at": iso(r["started_at"]),
+                     "ended_at": iso(r["ended_at"]), "current": r["id"] == self.epoch}
+                    for r in self.db.execute("SELECT * FROM epochs ORDER BY started_at")]
+
+    def removed_runs(self, board, epoch):
+        with self.mu:
+            return self.db.execute("SELECT *, NULL AS rank FROM runs WHERE board = ? AND epoch = ? AND removed_at IS "
+                                   "NOT NULL ORDER BY sv, at, id", (board, epoch)).fetchall()
+
+    def account_bests(self, account_id, epoch):
+        with self.mu:
+            return self.db.execute("SELECT * FROM bests WHERE account_id = ? AND epoch = ? ORDER BY board",
+                                   (account_id, epoch)).fetchall()
+
+    # ---- moderation (the user, 2026-12-10: separate from an account's deletion; values are never edited) ----------
+
+    def moderate(self, action, actor, reason, run_id=None, account_id=None, board=None):
+        """ACTION "remove" or "restore": one run (RUN_ID), or all of ACCOUNT_ID's runs on BOARD (None: every board),
+        by ACTOR for REASON (both required); logged in mod_log. @return the runs changed"""
+        if action not in ("remove", "restore") or not actor or not reason.strip():
+            raise ValueError("remove|restore, an actor and a reason")
+        if run_id is not None:
+            where, args, target = "id = ?", [int(run_id)], f"run {int(run_id)}"
+        elif account_id is not None:
+            where, args = "account_id = ?", [int(account_id)]
+            target = f"account {int(account_id)}, " + (f"board {board}" if board else "every board")
+            if board:
+                where, args = where + " AND board = ?", args + [board]
+        else:
+            raise ValueError("a run id or an account")
+        now = time.time()
+        with self.mu, self.tx():
+            boards = [r[0] for r in self.db.execute(f"SELECT DISTINCT board FROM runs WHERE {where}", args)]
+            if action == "remove":
+                n = self.db.execute(f"UPDATE runs SET removed_at = ?, removed_by = ?, removed_reason = ? WHERE {where} "
+                                    "AND removed_at IS NULL", [now, actor[:64], reason.strip()[:200]] + args).rowcount
+            else:
+                n = self.db.execute(f"UPDATE runs SET removed_at = NULL, removed_by = NULL, removed_reason = NULL "
+                                    f"WHERE {where} AND removed_at IS NOT NULL", args).rowcount
+            self.db.execute("INSERT INTO mod_log (at, actor, action, target, reason, runs) VALUES (?, ?, ?, ?, ?, ?)",
+                            (now, actor[:64], action, target, reason.strip()[:200], n))
+            for b in boards:
+                self.db.execute("UPDATE boards SET updated_at = ? WHERE id = ?", (now, b))
+        log(f"records: {actor} {action}s {target}: {n} run(s) ({reason.strip()[:80]})")
+        return n
+
+    def mod_log(self, limit=50, offset=0):
+        with self.mu:
+            return [{"id": r["id"], "at": iso(r["at"]), "actor": r["actor"], "action": r["action"],
+                     "target": r["target"], "reason": r["reason"], "runs": r["runs"]}
+                    for r in self.db.execute("SELECT * FROM mod_log ORDER BY id DESC LIMIT ? OFFSET ?",
+                                             (limit, offset))]
+
+    def backup(self, dest):
+        """A consistent copy of the file (the sqlite3 backup API) at DEST (0600, atomic)."""
+        import sqlite3
+        tmp = dest + ".tmp"
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        out = sqlite3.connect(tmp)
+        try:
+            with self.mu:
+                self.db.backup(out)
+            out.execute("PRAGMA journal_mode = DELETE")     # (the copy one file: no WAL beside it)
+        finally:
+            out.close()
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, dest)
+        return dest
+
+
+def records_open():
+    """--records FILE (default: results.db beside --state; none: in memory) and --records-epoch. @return Records"""
+    path = ARGS.records if ARGS.records not in (None, "") else (
+        os.path.join(os.path.dirname(os.path.abspath(ARGS.state)), "results.db") if ARGS.state else "")
+    if path == ":memory:":
+        path = ""
+    rec = Records(path, ARGS.records_epoch, ARGS.records_epoch_label)
+    with rec.mu:
+        n = rec.db.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
+    log(f"records: {path or 'in memory'}, epoch {ARGS.records_epoch}, {n} runs, {len(BOARDS)} boards")
+    return rec
+
+
+def row_json(r, viewer=None, admin=False):
+    """One board row as the API gives it: never an account id (the admin read's aside), the name the account has now."""
+    ch = r["character"] if r["character"] is not None else -1
+    out = {"rank": r["rank"], "run_id": r["id"], "name": shown_name(r["account_id"], r["name_at_time"]),
+           "character": ch, "character_name": NAMES[ch] if 0 <= ch < len(NAMES) else "", "value": r["value"],
+           "at": iso(r["at"]), "build": r["build"] or "", "build_label": build_label(r["build"]) if r["build"] else "",
+           "epoch": r["epoch"], "run_key": r["run_key"], "heat": r["heat"],
+           "you": viewer is not None and r["account_id"] == viewer}
+    if admin:
+        out.update({"account_id": r["account_id"], "name_at_time": r["name_at_time"],
+                    "removed": None if r["removed_at"] is None else {"at": iso(r["removed_at"]), "by": r["removed_by"],
+                                                                      "reason": r["removed_reason"]}})
+    return out
+
+
+def board_meta(board, epoch, counts=None, updated=None):
+    b = dict(BOARDS[board])
+    b["entries"] = (counts if counts is not None else RECORDS.counts(epoch)).get(board, 0)
+    b["updated_at"] = iso((updated if updated is not None else RECORDS.updated()).get(board))
+    return b
+
+
+def boards_json(epoch=None):
+    """GET /v1/records: every board with its entries in EPOCH (default: the current), and the epochs."""
+    epoch = epoch or RECORDS.epoch
+    counts, updated = RECORDS.counts(epoch), RECORDS.updated()
+    return {"epoch": epoch, "epochs": RECORDS.epochs(), "boards": [board_meta(b, epoch, counts, updated)
+                                                                     for b in BOARDS]}
+
+
+def board_json(board, epoch=None, offset=0, limit=25, viewer=None, around=None, admin=False):
+    """GET /v1/records/{board}: BOARD's rows OFFSET .. OFFSET + LIMIT in EPOCH (default: the current), the total,
+    VIEWER's rows marked `you` (an account id, or None), AROUND (an account id) the rows around that account's (two
+    above, two below: `around`; [] when it has no entry), its own row (`viewer_row`, with VIEWER). ADMIN: the removed
+    runs too, unranked, each with `removed` (and the account ids)."""
+    epoch = epoch or RECORDS.epoch
+    rows = RECORDS.board_rows(board, epoch)
+    if admin:
+        rows = sorted(list(rows) + list(RECORDS.removed_runs(board, epoch)), key=lambda r: (r["sv"], r["at"], r["id"]))
+    out = {"board": board_meta(board, epoch), "epoch": epoch, "total": len(rows), "offset": offset, "limit": limit,
+           "rows": [row_json(r, viewer, admin) for r in rows[offset:offset + limit]], "around": None,
+           "viewer_row": None}
+    if around is not None:
+        k = next((i for i, r in enumerate(rows) if r["account_id"] == around and r["rank"] is not None), None)
+        out["around"] = [] if k is None else [row_json(r, viewer, admin) for r in rows[max(0, k - 2):k + 3]]
+    if viewer is not None:
+        mine = next((r for r in rows if r["account_id"] == viewer and r["rank"] is not None), None)
+        out["viewer_row"] = row_json(mine, viewer, admin) if mine else None
+    return out
+
+
+def bests_json(account_id, epoch=None):
+    """GET /v1/me/records (and the website's per-account bests): ACCOUNT_ID's best on each board in EPOCH, its rank
+    and the board's entries."""
+    epoch = epoch or RECORDS.epoch
+    counts = RECORDS.counts(epoch)
+    out = []
+    for r in RECORDS.account_bests(account_id, epoch):
+        row = row_json(dict(r, rank=RECORDS.rank_of(r["board"], epoch, r["sv"])), account_id)
+        row.update({"board": r["board"], "board_name": BOARDS[r["board"]]["name"], "kind": BOARDS[r["board"]]["kind"],
+                    "entries": counts.get(r["board"], 0)})
+        out.append(row)
+    return {"epoch": epoch, "bests": out}
+
+
+def records_badges(race, eligible):
+    """L2: each human's `best`, `rank` and `new_best` on RACE's board and epoch (ELIGIBLE: the accounts with a run
+    of this race on it). @return {account id: {best, rank, new_best}}"""
+    out = {}
+    for aid in eligible:
+        after = RECORDS.best_of(race.board, RECORDS.epoch, aid)
+        if after is None:
+            continue
+        before = RECORDS.best_of(race.board, RECORDS.epoch, aid, without_key=race.run_key)
+        out[aid] = {"best": after["value"], "rank": RECORDS.rank_of(race.board, RECORDS.epoch, after["sv"]),
+                    "new_best": after["run_key"] == race.run_key and (before is None or after["sv"] < before["sv"])}
+    return out
+
+
+def adm_records(w, rest):
+    """The admin's `records` command (round LB1; until the website's internal API): the boards, a board as the admin
+    reads it (removed runs too), remove / restore (a run, or an account's runs on a board or every board), the
+    moderation log, the consistent copy for the backup."""
+    if RECORDS is None:
+        return "records: off"
+    sub = w[0] if w else "help"
+    try:
+        if sub == "boards":
+            d = boards_json(w[1] if len(w) > 1 else None)
+            return f"records: epoch {d['epoch']}\n" + "\n".join(f"  {b['id']}: {b['entries']} entries ({b['name']})"
+                                                                 for b in d["boards"] if b["entries"])
+        if sub == "board" and len(w) >= 2 and w[1] in BOARDS:
+            d = board_json(w[1], w[2] if len(w) > 2 else None, 0, 50, admin=True)
+            return f"records: {w[1]}, epoch {d['epoch']}, {d['total']} rows\n" + "\n".join(
+                f"  {r['rank'] or '-'}. run {r['run_id']} {r['name']} (account {r['account_id']}) {r['value']}"
+                f" {r['run_key']} heat {r['heat']}" + (f"  REMOVED {r['removed']['at']} by {r['removed']['by']}: "
+                                                       f"{r['removed']['reason']}" if r["removed"] else "")
+                for r in d["rows"])
+        if sub in ("remove", "restore") and len(w) >= 3:
+            return f"records {sub}: {RECORDS.moderate(sub, 'ops', ' '.join(w[2:]), run_id=int(w[1]))} run(s)"
+        if sub in ("remove-account", "restore-account") and len(w) >= 4:
+            acc, why = find_one(w[1])
+            aid = acc.id if acc is not None else int(w[1]) if w[1].isdigit() else None    # (a deleted account: its id)
+            if aid is None:
+                return f"records {sub}: {why}"
+            if w[2] != "all" and w[2] not in BOARDS:
+                return f"records {sub}: no board {w[2]!r}"
+            n = RECORDS.moderate(sub.split("-")[0], "ops", " ".join(w[3:]), account_id=aid,
+                                 board=None if w[2] == "all" else w[2])
+            return f"records {sub}: {n} run(s) of account {aid}"
+        if sub == "log":
+            return "records log:\n" + "\n".join(f"  {m['at']} {m['actor']} {m['action']} {m['target']}: {m['runs']} "
+                                                f"run(s); {m['reason']}" for m in RECORDS.mod_log(int(w[1]) if
+                                                                                                 len(w) > 1 else 20))
+        if sub == "backup":
+            if RECORDS.path == ":memory:":
+                return "records backup: in memory (no file)"
+            dest = os.path.join(os.path.dirname(RECORDS.path), "results.backup.db")
+            return f"records backup: {RECORDS.backup(dest)}"
+    except ValueError as e:
+        return f"records {sub}: {e}"
+    return ("records boards [EPOCH] | board BOARD [EPOCH] | remove RUN_ID REASON | restore RUN_ID REASON | "
+            "remove-account WHO BOARD|all REASON | restore-account WHO BOARD|all REASON | log [N] | backup")
+
+
+ADMIN_COMMANDS["records"] = adm_records
+
+
+def records_dump(board=None):
+    """--records-dump [BOARD]: the records file's boards (entries) and each board's top 10 (or BOARD's 50), offline."""
+    d = boards_json()
+    print(f"records: {RECORDS.path}, epoch {d['epoch']} (epochs: "
+          f"{', '.join(e['id'] + ('*' if e['current'] else '') for e in d['epochs'])})")
+    for b in d["boards"]:
+        if (board and b["id"] != board) or (not board and not b["entries"]):
+            continue
+        rows = board_json(b["id"], None, 0, 50 if board else 10)["rows"]
+        print(f"{b['id']} ({b['name']}): {b['entries']} entries")
+        for r in rows:
+            v = (f"{r['value'] // 60000}:{r['value'] // 1000 % 60:02d}.{r['value'] // 10 % 100:02d}"
+                 if b["kind"] == "time_ms" else f"{r['value']:,} pts")
+            print(f"  {r['rank']:>3}. {r['name']:<12} {r['character_name']:<8} {v:>12}  {r['at']}  {r['run_key']} "
+                  f"heat {r['heat']}")
+    return 0
+
+
+def records_self_test():
+    """Round LB1 (fork issue #20): the records end to end, on a temporary file: races from made-up server logs (the
+    lines pc/net writes) through Race.record_heats / finish; eligibility (DNF, AUTO, AI, the rules, Showoff, Free Ride
+    and a 0-point run left out; a match's heats each a run); each account's best; the badges in race.results (L2);
+    epochs; the API v1 (public reads, around=me, /v1/me/records, paging, the ETag, the errors; no account id in any
+    reply; the current name, "Deleted rider"); moderation (a run, an account on a board, restore; the log); the
+    consistent copy; the offline dump."""
+    global S, RECORDS
+    import io
+    import types
+    S = State()
+    ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.test_force_event = None, "", "", False, None
+    rate, ARGS.rate = ARGS.rate, (1000.0, 1000.0)
+    tmp = tempfile.mkdtemp(prefix="ssx3_records_test_")
+    out, real = io.StringIO(), sys.stdout
+    fails = []
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    accs = []
+    for i, name in enumerate(["Rider_A", "Rider_B", "Rider_C", "Rider_D"]):
+        a = Account(9100001 + i, name, "email")
+        S.accounts[a.id] = a
+        accs.append(a)
+    A, B, C, D = accs
+    lobby = types.SimpleNamespace(code="LB1TST", host=A, settings={"empty_slots": 0})
+    build = "[build] ALPHA 0.5.0 (0123abcd), build id 0.5.0-alpha+0123abcd\n"
+
+    def cross(slot, tick, bot=False):
+        return (f"[net] server: slot {slot} crossed the finish line at race tick {tick} "
+                f"(the {'bot' if bot else 'player'} driving; the bot drove {900 if bot else 0} ticks)\n")
+
+    def race(humans, loc, text, rules=None, mode=0, lb=lobby):
+        track = {"pack": -1, "location": loc, "engine": "", "title": f"loc {loc}", "mode": mode}
+        r = Race(humans, track, lb, rules)
+        r.dir = os.path.join(tmp, r.run_key)
+        os.makedirs(r.dir, exist_ok=True)
+        r.log_path = os.path.join(r.dir, "server.log")
+        with open(r.log_path, "w") as f:
+            f.write(build + text)
+        r.proc = None
+        for a in humans:
+            a.race, a.events = r, queue.Queue()
+        r.records_start()
+        r.record_heats()
+        r.finish()
+        got = {}
+        for a in humans:
+            while not a.events.empty():
+                kind, data = a.events.get()
+                if kind == "race.results":
+                    got[a.id] = data["results"]
+            a.race = a.events = None
+        return r, got
+
+    def standings(rows, chars):
+        return ("[race] race 1 standings (rider: place, final score): " + "; ".join(
+            f"{s}: place {p}, score {v}{'' if fin else ' (did not finish)'}" for s, p, v, fin in rows) + "\n"
+            + "[race] race 1 characters (rider: character): " + "; ".join(f"{s}: {c}" for s, c in chars) + "\n")
+
+    def board_runs(board):
+        with RECORDS.mu:
+            return RECORDS.db.execute("SELECT account_id, value, heat FROM runs WHERE board = ? ORDER BY id",
+                                      (board,)).fetchall()
+
+    sys.stdout = out
+    try:
+        RECORDS = Records(os.path.join(tmp, "results.db"), "alpha")
+        check("catalogue: Snow Jam's race board", BOARDS.get("race-ara1", {}).get("kind") == "time_ms")
+        check("catalogue: no Showoff or Free Ride board", not [b for b in BOARDS if "showoff" in b or "freeride" in b])
+        check("catalogue: Big Air Jam, Peak 1 Race", "bigair-aba1" in BOARDS and "peakrace-abc1" in BOARDS
+              and BOARDS["peakrace-abc1"]["name"] == "Peak 1 Race")
+        # 1. a race (A, B humans + 4 AI): A finishes as itself, B's finish the bot's (AUTO); AI never recorded
+        txt = cross(0, 7000) + cross(1, 7060, bot=True) + standings(
+            [(0, 1, 7000, 1), (1, 2, 7060, 1), (2, 3, 7100, 1), (3, 4, 7200, 1), (4, 5, 7300, 1), (5, 6, 0, 0)],
+            [(0, 4), (1, 0), (2, 8), (3, 5), (4, 9), (5, 6)])
+        r1, res = race([A, B], 0, txt)
+        runs = board_runs("race-ara1")
+        check("race: one run (A's; B AUTO, AI left out)", [(x[0], x[1]) for x in runs] == [(A.id, 7000 * 1000 // 60)])
+        ra = next((x for x in res.get(A.id, {}).get("riders", []) if x["id"] == A.id), {})
+        rb = next((x for x in res.get(A.id, {}).get("riders", []) if x["id"] == B.id), {})
+        check("badges: A new best #1", ra.get("new_best") is True and ra.get("rank") == 1 and ra.get("best") == 116666)
+        check("badges: none for B (AUTO)", "rank" not in rb)
+        check("results: the board", res.get(A.id, {}).get("board") == {"id": "race-ara1", "kind": "time_ms",
+                                                                         "epoch": "alpha"})
+        with RECORDS.mu:
+            riders = RECORDS.db.execute("SELECT COUNT(*), SUM(account_id IS NULL) FROM race_riders WHERE run_key = ?",
+                                        (r1.run_key,)).fetchone()
+            row = RECORDS.db.execute("SELECT outcome, board, build, humans, ai FROM races WHERE run_key = ?",
+                                     (r1.run_key,)).fetchone()
+        check("race: every rider kept (4 AI)", tuple(riders) == (6, 4))
+        check("race: its row", row is not None
+              and tuple(row) == ("finished", "race-ara1", "0.5.0-alpha+0123abcd", 2, 4))
+        # 2. again: A slower (no new best), C faster (#1), B as itself (#3 of 3); then A faster than C
+        _, res = race([A, B, C], 0, cross(0, 7200) + cross(1, 7600) + cross(2, 6900) + standings(
+            [(2, 1, 6900, 1), (0, 2, 7200, 1), (1, 3, 7600, 1), (3, 4, 7700, 1), (4, 5, 7800, 1), (5, 6, 7900, 1)],
+            [(0, 4), (1, 0), (2, 8), (3, 5), (4, 9), (5, 6)]))
+        rows = {x["id"]: x for x in res.get(A.id, {}).get("riders", [])}
+        check("best: A's stays (not new), now #2", rows.get(A.id, {}).get("new_best") is False
+              and rows.get(A.id, {}).get("rank") == 2 and rows.get(A.id, {}).get("best") == 116666)
+        check("best: C new #1, B #3", rows.get(C.id, {}).get("rank") == 1 and rows.get(C.id, {}).get("new_best")
+              and rows.get(B.id, {}).get("rank") == 3)
+        _, res = race([A], 0, cross(0, 6800) + standings([(0, 1, 6800, 1)] + [(s, s + 1, 7000 + s, 1)
+                                                                               for s in range(1, 6)],
+                                                          [(s, s) for s in range(6)]))
+        ra = res.get(A.id, {}).get("riders", [{}])[0]
+        check("best: A (1 human + AI) new #1", ra.get("new_best") is True and ra.get("rank") == 1)
+        # 3. the excluded: a DNF, contact off (not the default), no AI fill, Showoff, Free Ride, a test race
+        n0 = len(board_runs("race-ara1"))
+        race([D], 0, standings([(0, 6, 0, 0)] + [(s, s, 7000 + s, 1) for s in range(1, 6)], [(s, s) for s in range(6)]))
+        race([D], 0, cross(0, 6000) + standings([(0, 1, 6000, 1)], [(0, 3)]), rules={"contact": 0})
+        race([D], 0, cross(0, 6000) + standings([(0, 1, 6000, 1)], [(0, 3)]),
+             lb=types.SimpleNamespace(code="LB1TS2", host=D, settings={"empty_slots": 1}))
+        race([D], 0, cross(0, 6000) + standings([(0, 1, 6000, 1)], [(0, 3)]), rules={"ai": 0})
+        check("excluded: DNF, contact off, no AI fill", len(board_runs("race-ara1")) == n0)
+        so = (cross(0, 3000) + cross(1, 3100) + standings([(0, 1, 5000, 1), (1, 2, 4000, 1)], [(0, 3), (1, 4)])
+              + "[race] race 1 format showoff: event bigair, location 8, outcome win, winner 0; 0: score 5000, dnf 0, "
+                "auto 0, bot_ticks 0, spells 0, discarded 0; 1: score 4000, dnf 0, auto 0, bot_ticks 0, spells 0, "
+                "discarded 0\n")
+        race([C, D], 8, so, rules={"format": "showoff"}, mode=2)
+        race([C, D], 14, "[race] race 1 free ride: the timer at race tick 36000; riders 2; finished 1 1\n", mode=4)
+        ARGS.test_force_event = "bigair"
+        r_t = Race([D], {"pack": -1, "location": 0, "mode": 0, "title": "t"}, lobby)
+        ARGS.test_force_event = None
+        check("excluded: Showoff, Free Ride, a test race", not board_runs("bigair-aba1") and r_t.board is None
+              and not board_runs("race-abc1"))
+        # 4. a 2-heat Big Air Jam of 3: heat 1 all three; heat 2: C on AUTO at its finish, D a DNF, A 0 points
+        jam = (cross(0, 1200) + cross(1, 1300) + cross(2, 1400)
+               + "[match] heat 1 of 2 over at race tick 1434: 0: place 2, score 3000, dnf 0; 1: place 1, score 4000, "
+                 "dnf 0; 2: place 3, score 2000, dnf 0\n"
+               + cross(0, 3000) + cross(1, 3100, bot=True)
+               + "[match] heat 2 of 2 over at race tick 3434: 0: place 2, score 0, dnf 0; 1: place 1, score 9000, "
+                 "dnf 0; 2: place 3, score 0, dnf 1\n"
+               + standings([(1, 1, 13000, 1), (0, 2, 3000, 1), (2, 3, 2000, 1)], [(0, 1), (1, 2), (2, 3)])
+               + "[race] race 1 format jam: event bigair, location 8, outcome win, winner 1; 0: score 0, dnf 0, auto "
+                 "0, bot_ticks 0, spells 0, place 2, checkpoints 0, clock_ext 0; 1: score 9000, dnf 0, auto 1, "
+                 "bot_ticks 900, spells 1, place 1, checkpoints 0, clock_ext 0; 2: score 0, dnf 1, auto 0, "
+                 "bot_ticks 0, spells 0, place 3, checkpoints 0, clock_ext 0\n")
+        rj, res = race([A, C, D], 8, jam, rules={"format": "jam", "heats": 2}, mode=2)
+        check("heats: heat 1's three runs, heat 2 none (AUTO, DNF, 0 points)",
+              sorted((x[0], x[1], x[2]) for x in board_runs("bigair-aba1")) == [(A.id, 3000, 1), (C.id, 4000, 1),
+                                                                                (D.id, 2000, 1)])
+        rows = {x["id"]: x for x in res.get(A.id, {}).get("riders", [])}
+        check("heats: badges (C #1, A #2, D #3; all new)", [rows.get(a.id, {}).get("rank") for a in (C, A, D)]
+              == [1, 2, 3] and all(rows.get(a.id, {}).get("new_best") for a in (A, C, D)))
+        with RECORDS.mu:
+            nh = RECORDS.db.execute("SELECT COUNT(*) FROM race_heats WHERE run_key = ?", (rj.run_key,)).fetchone()[0]
+        check("heats: race_heats 2 x 3", nh == 6)
+        # 5. the API v1 on a loopback port
+        A.name, D.name_set = "Rider_A2", True                       # a rename: the board shows the current name
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        httpd.daemon_threads = True
+        port = httpd.server_address[1]
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        tok_a = issue(A, None)["access"]
+
+        def call(path, token="", etag=""):
+            h = {"Authorization": "Bearer " + token} if token else {}
+            if etag:
+                h["If-None-Match"] = etag
+            req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers=h)
+            try:
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    raw, st, hd = resp.read(), resp.status, resp.headers
+            except urllib.error.HTTPError as e:
+                raw, st, hd = e.read(), e.code, e.headers
+            return st, (json.loads(raw) if raw else None), hd, raw.decode(errors="replace")
+
+        st, d, hd, raw = call("/v1/records")
+        ent = {b["id"]: b["entries"] for b in (d or {}).get("boards", [])}
+        check("api: /v1/records", st == 200 and ent.get("race-ara1") == 3 and ent.get("bigair-aba1") == 3
+              and d["epoch"] == "alpha" and hd.get("Cache-Control") == "public, max-age=60")
+        st, d, hd, raw = call("/v1/records/race-ara1?limit=2")
+        names = [x["name"] for x in (d or {}).get("rows", [])]
+        check("api: a board's top 2 of 3, the current name", st == 200 and d["total"] == 3 and names ==
+              ["Rider_A2", "Rider_C"] and d["rows"][0]["rank"] == 1 and d["rows"][0]["value"] == 113333)
+        check("api: no account id in a reply", str(A.id) not in raw and "account_id" not in raw)
+        st2, _, hd2, _ = call("/v1/records/race-ara1?limit=2", etag=hd.get("ETag", ""))
+        check("api: If-None-Match 304", st2 == 304 and hd2.get("ETag") == hd.get("ETag"))
+        st, d, _, _ = call("/v1/records/race-ara1?page=2&limit=2")
+        check("api: page 2", st == 200 and [x["rank"] for x in d["rows"]] == [3] and d["offset"] == 2)
+        check("api: around=me needs sign-in", call("/v1/records/race-ara1?around=me")[0] == 401)
+        st, d, hd, raw = call("/v1/records/race-ara1?around=me", tok_a)
+        check("api: around=me", st == 200 and [x["you"] for x in d["around"]] == [True, False, False]
+              and d["viewer_row"]["rank"] == 1 and hd.get("Cache-Control") == "private, no-store")
+        st, d, _, raw = call("/v1/me/records", tok_a)
+        mine = {x["board"]: x["rank"] for x in (d or {}).get("bests", [])}
+        check("api: /v1/me/records", st == 200 and mine == {"race-ara1": 1, "bigair-aba1": 2}
+              and str(A.id) not in raw)
+        check("api: /v1/me/records signed out", call("/v1/me/records")[0] == 401)
+        check("api: errors", call("/v1/records/nope")[0] == 404 and call("/v1/records?epoch=nope")[0] == 404
+              and call("/v1/records/race-ara1?limit=500")[0] == 400
+              and call("/v1/records/race-ara1?around=7")[0] == 400)
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/records", data=b"{}", method="POST")
+        try:
+            urllib.request.urlopen(req, timeout=5)
+            check("api: POST 405", False)
+        except urllib.error.HTTPError as e:
+            check("api: POST 405", e.code == 405)
+        # 6. moderation: a run, an account on a board, restore; the log; the admin read; a deleted account
+        best_c = next(x for x in call("/v1/records/race-ara1")[1]["rows"] if x["name"] == "Rider_C")
+        check("mod: remove a run", RECORDS.moderate("remove", "test-mod", "a test", run_id=best_c["run_id"]) == 1)
+        check("mod: the board without it", [x["name"] for x in call("/v1/records/race-ara1")[1]["rows"]] ==
+              ["Rider_A2", "Rider_B"])
+        adm = board_json("race-ara1", admin=True)
+        gone = [x for x in adm["rows"] if x["removed"]]
+        check("mod: the admin read", len(gone) == 1 and gone[0]["removed"]["by"] == "test-mod" and
+              gone[0]["rank"] is None and adm["total"] == 3)
+        check("mod: an account on every board", RECORDS.moderate("remove", "test-mod", "all", account_id=A.id) == 4)
+        check("mod: restore", RECORDS.moderate("restore", "test-mod", "back", account_id=A.id, board="race-ara1") == 3
+              and RECORDS.moderate("restore", "test-mod", "back", run_id=best_c["run_id"]) == 1)
+        check("mod: the log", [m["action"] for m in RECORDS.mod_log()] == ["restore", "restore", "remove", "remove"])
+        try:
+            RECORDS.moderate("remove", "test-mod", " ", run_id=1)
+            check("mod: a reason required", False)
+        except ValueError:
+            pass
+        check("mod: the admin command", "1 run(s)" in adm_records(["remove", str(best_c["run_id"]), "x"], "")
+              and "1 run(s)" in adm_records(["restore", str(best_c["run_id"]), "x"], ""))
+        S.accounts.pop(B.id)                                        # B deleted: its runs stay
+        check("deleted: 'Deleted rider'", "Deleted rider" in [x["name"] for x in call("/v1/records/race-ara1")[1]
+                                                                ["rows"]])
+        # 7. epochs: a new one starts empty; the old one stays readable
+        dest = RECORDS.backup(os.path.join(tmp, "results.backup.db"))
+        RECORDS.db.close()
+        RECORDS = Records(os.path.join(tmp, "results.db"), "beta", "Beta")
+        d = call("/v1/records")[1]
+        check("epoch: beta empty, alpha kept", d["epoch"] == "beta" and not any(b["entries"] for b in d["boards"])
+              and [(e["id"], e["current"], e["ended_at"] is not None) for e in d["epochs"]]
+              == [("alpha", False, True), ("beta", True, False)]
+              and call("/v1/records/race-ara1?epoch=alpha")[1]["total"] == 3)
+        _, res = race([C], 0, cross(0, 7300) + standings([(0, 1, 7300, 1)], [(0, 8)]))
+        check("epoch: a new best in beta", res.get(C.id, {}).get("riders", [{}])[0].get("rank") == 1
+              and res[C.id]["board"]["epoch"] == "beta")
+        httpd.shutdown()
+        httpd.server_close()
+        # 8. the consistent copy and the offline dump
+        RECORDS.db.close()
+        RECORDS = Records(dest, "alpha", readonly=True)
+        dump = io.StringIO()
+        sys.stdout = dump
+        records_dump()
+        sys.stdout = out
+        check("backup + dump", "race-ara1 (Snow Jam - Race): 3 entries" in dump.getvalue()
+              and "Rider_A2" in dump.getvalue())
+        RECORDS.db.close()
+    except Exception as e:                      # (a test's own bug: reported, not a traceback)
+        import traceback
+        fails.append(f"{type(e).__name__}: {e} ({traceback.format_exc().strip().splitlines()[-3].strip()})")
+    finally:
+        sys.stdout = real
+        RECORDS, ARGS.rate = None, rate
+        shutil.rmtree(tmp, ignore_errors=True)
+    for f in fails:
+        print("records self-test FAILED:", f)
+    if fails:
+        print(out.getvalue()[-3000:])
+    print(f"records self-test: {'OK' if not fails else 'FAILED'} (recording, eligibility, bests, heats, badges, the API"
+          " v1, moderation, epochs, the copy and the dump)")
+    return 1 if fails else 0
 
 
 # ---- quick match -----------------------------------------------------------------------------------------------------
@@ -3459,11 +4332,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def account(self):
         return access_account(self.bearer())
 
-    def reply(self, status, obj):
-        data = json.dumps(obj).encode()
+    def reply(self, status, obj, headers=None):
+        data = json.dumps(obj).encode() if status != 304 else b""
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
+        for k, v in (headers or {}).items():        # round LB1: the records' Cache-Control and ETag
+            self.send_header(k, v)
         if status == 429 and isinstance(obj, dict) and obj.get("retry_ms"):
             self.send_header("Retry-After", str(obj["retry_ms"] // 1000 + 1))
         self.send_header("Connection", "close")
@@ -3598,6 +4473,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply(f.status, dict(f.extra, error=f.word, message=f.message))
         if path == "/v1/events" and method == "GET":
             return self.events()
+        if path in ("/v1/records", "/v1/me/records") or path.startswith("/v1/records/"):
+            return self.records_call(method, path, split.query)     # round LB1: public reads (no sign-in, no LOCK)
         BUILD.set(self.headers.get("X-SSX3-Build", "")[:64])
         DATA.set(self.headers.get("X-SSX3-Data", "")[:16])
         if path == "/v1/auth/dev" and method == "POST" and ARGS.alpha:      # round AH: no test names in the alpha
@@ -3621,6 +4498,66 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.reply(200, obj)
         except Fail as f:
             self.reply(f.status, dict(f.extra, error=f.word, message=f.message))
+
+    def records_call(self, method, path, query):
+        """Round LB1 (fork issue #20): the records' reads, the API v1 (notes/online/LEADERBOARDS.md section 9).
+        GET /v1/records, /v1/records/{board} (public: no sign-in; around=me needs the access token), /v1/me/records
+        (the access token). Never an account id in a reply. Public replies: Cache-Control public, max-age=60, and an
+        ETag (If-None-Match: 304); a reply for a signed-in viewer (its rows marked `you`): private, no-store."""
+        if method != "GET":
+            return self.reply(405, {"error": "not_allowed", "message": "The records are read-only."})
+        if RECORDS is None:
+            return self.reply(503, {"error": "records_off", "message": "The records are off on this service."})
+        q = urllib.parse.parse_qs(query, keep_blank_values=True)
+
+        def arg(k, default=""):
+            return q.get(k, [default])[0]
+
+        def number(k, default, lo, hi):
+            try:
+                v = int(arg(k, str(default)) or default)
+            except ValueError:
+                v = lo - 1
+            if not lo <= v <= hi:
+                raise Fail(400, "bad_request", f"{k}: a whole number from {lo} to {hi}.")
+            return v
+        acc = None
+        if self.bearer():
+            with LOCK:
+                acc = self.account()
+        p = path.strip("/").split("/")
+        try:
+            epoch = arg("epoch") or RECORDS.epoch
+            if not RECORDS.epoch_ok(epoch):
+                raise Fail(404, "not_found", "No such epoch.")
+            if p == ["v1", "me", "records"]:
+                if acc is None:
+                    raise Fail(401, "signed_out", "Sign in first.")
+                obj = bests_json(acc.id, epoch)
+            elif p == ["v1", "records"]:
+                obj = boards_json(epoch)
+            elif len(p) == 3 and p[:2] == ["v1", "records"] and urllib.parse.unquote(p[2]) in BOARDS:
+                limit = number("limit", 25, 1, 50)
+                offset = (number("page", 1, 1, 100000) - 1) * limit if arg("page") else number("offset", 0, 0, 10**7)
+                around = arg("around")
+                if around not in ("", "me"):
+                    raise Fail(400, "bad_request", "around: me (the signed-in rider) only.")
+                if around and acc is None:
+                    raise Fail(401, "signed_out", "Sign in first (around=me).")
+                obj = board_json(urllib.parse.unquote(p[2]), epoch, offset, limit, acc.id if acc else None,
+                                 acc.id if around else None)
+            else:
+                raise Fail(404, "not_found", "No such board." if p[:2] == ["v1", "records"] else "No such call.")
+        except Fail as f:
+            return self.reply(f.status, dict(f.extra, error=f.word, message=f.message),
+                              {"Cache-Control": "no-store"})
+        if acc is not None:
+            return self.reply(200, obj, {"Cache-Control": "private, no-store"})
+        tag = '"' + hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()[:32] + '"'
+        head = {"Cache-Control": "public, max-age=60", "ETag": tag}
+        if tag in [x.strip() for x in self.headers.get("If-None-Match", "").split(",")]:
+            return self.reply(304, None, head)
+        return self.reply(200, obj, head)
 
     def auth(self, what, body):
         """POST /v1/auth/device, /device/token, /refresh, /logout (round H5). Under LOCK."""
@@ -3954,7 +4891,7 @@ def stop_races():
 
 
 def main():
-    global ARGS
+    global ARGS, RECORDS
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--exe", help="the host exe that runs the race servers")
     ap.add_argument("--bind", default="127.0.0.1", metavar="ADDR[,ADDR...]",
@@ -4002,6 +4939,15 @@ def main():
     ap.add_argument("--test-force-event", choices=sorted(EVENT_CODES), default=None,
                     help="round HL2 (tests only): every race's descriptor takes this event's codes whatever the "
                          "course, and the stub's own checks let it through: the race server must refuse it")
+    ap.add_argument("--records", default=None, metavar="FILE",
+                    help="round LB1: the leaderboards' records, SQLite (default: results.db beside --state; without "
+                         "--state, or :memory:, in memory)")
+    ap.add_argument("--records-epoch", default="alpha",
+                    help="round LB1: the epoch new runs go in (default alpha; a new one starts empty, the old ones "
+                         "stay readable)")
+    ap.add_argument("--records-epoch-label", default="", help="round LB1: the epoch's label (default: its id)")
+    ap.add_argument("--records-dump", nargs="?", const="*", default=None, metavar="BOARD",
+                    help="round LB1: print the records file's boards (or BOARD's rows) and exit (--state: the names)")
     ap.add_argument("--self-test", action="store_true")
     # round AH: the alpha hub (notes/online/ALPHA.md section 4)
     ap.add_argument("--alpha", action="store_true",
@@ -4075,8 +5021,19 @@ def main():
             preset_settings(ARGS.preset)
         except (ValueError, OSError, Fail) as e:
             ap.error(f"--preset {ARGS.preset}: {getattr(e, 'message', '') or e}")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", ARGS.records_epoch):
+        ap.error("--records-epoch: 1-32 of a-z, 0-9 and -")
     if ARGS.self_test:
-        return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test()
+        return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test() \
+            or records_self_test()
+    if ARGS.records_dump is not None:           # round LB1: offline, read-only
+        path = ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(ARGS.state)), "results.db")
+                                if ARGS.state else "")
+        if not path or not os.path.isfile(path):
+            ap.error("--records-dump: --records FILE (or --state beside it)")
+        load_state()
+        RECORDS = Records(path, ARGS.records_epoch, readonly=True)
+        return records_dump(None if ARGS.records_dump == "*" else ARGS.records_dump)
     if not ARGS.exe or not os.path.isfile(ARGS.exe):
         ap.error("--exe: the host exe (ssx3_host.exe) is required")
     ARGS.exe = os.path.abspath(ARGS.exe)
@@ -4102,6 +5059,7 @@ def main():
     if ARGS.crash_dir:
         os.makedirs(ARGS.crash_dir, mode=0o700, exist_ok=True)
     load_state()
+    RECORDS = records_open()                    # round LB1 (fork issue #20)
     if ARGS.admin_sock:
         threading.Thread(target=admin_serve, args=(admin_listen(ARGS.admin_sock),), daemon=True).start()
     S.port = ARGS.port

@@ -13,7 +13,7 @@
 #   ssx3-ops cut                       kill switch 3: the hub stopped (2), the race ports closed, the placeholder site
 #   ssx3-ops uncut                     the race ports open, the site as before the cut, the hub started
 #   ssx3-ops site placeholder|standin|hub   what Caddy serves on the alpha's domain
-#   ssx3-ops backup | backups | restore FILE
+#   ssx3-ops backup | backups | restore FILE   (state/; round LB1: the records file as the hub's consistent copy)
 #   ssx3-ops cleanup                   runs/ after 14 days, crash/ after 30
 #   ssx3-ops release-add DIR ID | release-use ID | releases
 #   ssx3-ops image                     rebuild the runtime image (ubuntu:24.04's updates come in)
@@ -105,11 +105,22 @@ status() {
 }
 
 backup() {
-    local t f
+    local t f live=()
     t=$(date -u +%Y%m%dT%H%M%SZ)
     f=$ROOT/backup/state-$t.tar.gz
+    # round LB1: the records (state/results.db, SQLite in WAL mode) go in as the running hub's consistent copy
+    # (`records backup`: state/results.backup.db, sqlite3's backup API), not as the live file and its WAL, which a tar
+    # can catch between two writes. A stopped hub's results.db is at rest: it goes in as it is.
+    rm -f -- $ROOT/state/results.backup.db
+    if systemctl is-active -q $UNIT && [ -S $ROOT/state/admin.sock ] \
+            && python3 $ROOT/current/hub/hub_admin.py --sock $ROOT/state/admin.sock records backup > /dev/null 2>&1 \
+            && [ -f $ROOT/state/results.backup.db ]; then
+        live=(--exclude=state/results.db --exclude=state/results.db-wal --exclude=state/results.db-shm)
+    fi
     # state/ only: accounts, invites, bans, the hub's own keys. Never /etc/ssx3 (Discord's values: by hand).
-    tar -C $ROOT --exclude=state/hub.ctl --exclude=state/hub.ctl.new --exclude=state/admin.sock -czf "$f.tmp" state
+    tar -C $ROOT --exclude=state/hub.ctl --exclude=state/hub.ctl.new --exclude=state/admin.sock "${live[@]}" \
+        --exclude=state/results.backup.db.tmp -czf "$f.tmp" state
+    rm -f -- $ROOT/state/results.backup.db
     mv -f "$f.tmp" "$f"
     chmod 0600 "$f"
     ls -1t $ROOT/backup/state-*.tar.gz | tail -n +$((KEEP_BACKUPS + 1)) | while read -r old; do rm -f -- "$old"; done
@@ -126,6 +137,10 @@ restore() {
     t=$(date -u +%Y%m%dT%H%M%SZ)
     if [ -d $ROOT/state ]; then mv $ROOT/state "$ROOT/backup/state.before-restore-$t"; fi
     tar -C $ROOT -xzf "$f"
+    if [ -f $ROOT/state/results.backup.db ]; then   # round LB1: the records' copy becomes the records file
+        rm -f -- $ROOT/state/results.db-wal $ROOT/state/results.db-shm
+        mv -f $ROOT/state/results.backup.db $ROOT/state/results.db
+    fi
     chown -R ssx3:ssx3 $ROOT/state
     chmod 0700 $ROOT/state
     echo "restore: $f; the state before it is $ROOT/backup/state.before-restore-$t"
