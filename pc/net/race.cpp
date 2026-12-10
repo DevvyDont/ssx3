@@ -1475,6 +1475,11 @@ extern "C" int PcRaceActive(void)
     return s.phase != kIdle;
 }
 
+extern "C" int PcRaceBeforeCountdown(void)
+{
+    return s.phase != kIdle && !s.finished && !s.countdown;
+}
+
 extern "C" int PcRaceFinished(void)
 {
     return s.finished;

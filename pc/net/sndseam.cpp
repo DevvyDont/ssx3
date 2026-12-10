@@ -42,6 +42,7 @@
 #undef SEAM
 
 extern "C" int SNDstop(int handle);
+extern "C" void PcNetGlueMusicTrace(const char* why);   // pc/net/netglue.cpp (round MU)
 extern "C" unsigned int BXrandom[6];    // bx/bxrandom.cpp: the presentation generator (cSoundSys_SndRand draws it)
 
 namespace {
@@ -214,8 +215,34 @@ int Decide(int id, const unsigned int* args, int depth, sPlatSeamResult* replay)
     return kPlatSeamReport;                 // run, inside (the pool takes its allocations)
 }
 
+/**
+ * Round MU: whether seamed function @p id moves the music (a song's start or stop, its state; the loading loop): its
+ * calls are traced (PcNetGlueMusicTrace, after the call, under the function's name).
+ */
+bool MusicFn(int id)
+{
+    static signed char music[kFnCount + 1];
+    if (!music[kFnCount]) {
+        static const char* const kNames[] = {
+            "cSSXAudio_InGameInit", "cSSXAudio_InGameDeInit", "cSSXAudio_StartLocationMusic",
+            "cSSXAudio_CountdownBeep", "cSSXAudio_CountdownGateDrop", "cSSXAudio_OnFinishEvent",
+            "cSSXAudio_PartialRestart", "cSSXAudio_RestartEvent", "cSSXAudio_StartLoadingLoop",
+            "cSSXAudio_StopLoadingLoop", "cSSXAudio_StopSong__FPv", "cSSXAudio_StartEventWithNoStartGate",
+            "cSSXAudio_HandleMusicEvent", "cSSXAudio_PlayPkTransSong", "cMusicSys_PauseSong", "cMusicSys_ResumeSong"};
+        for (int i = 0; i < kFnCount; i++) {
+            music[i] = 0;
+            for (unsigned int k = 0; k < sizeof kNames / sizeof kNames[0]; k++)
+                music[i] |= !strcmp(kFns[i].name, kNames[k]);
+        }
+        music[kFnCount] = 1;
+    }
+    return music[id] != 0;
+}
+
 void Done(int id, const sPlatSeamResult* r)
 {
+    if (!kFns[id].inner && MusicFn(id))
+        PcNetGlueMusicTrace(kFns[id].name);
     if (kFns[id].inner) {
         if (s.outer && s.outer->nh < kHandles)
             s.outer->handles[s.outer->nh++] = (int)r->eax;

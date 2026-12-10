@@ -1626,6 +1626,7 @@ void cSSXAudio::OnFinishEvent(cRider* rider)
     cGameModeMan* cfg = SSXApp->GameModeMan;
     int nextHeat = cfg->iNextHeat;
     int heatNum = cfg->iHeatNum;
+    PC_HOOK(music_heats, &heatNum, &nextHeat); // PC: online, a match's heats (pc/net/match.cpp)
     cBE_getInterface_Fv(cBE_getBE(), 0);
     int mode = cBENewRaceInterface_newRace.cGameMode;
     if ((mode == kGAMEMODE_BIGAIR || mode == kGAMEMODE_HALFPIPE) && heatNum < nextHeat) {
@@ -2249,6 +2250,8 @@ static inline void duckVolumeSet(cSSXAudio* self, int j, float v)
  */
 void cSSXAudio::DuckVolume(int mask, float finalLevel, float time)
 {
+    if (PC_HOOK_HANDLED(audio_duck, this, mask, finalLevel)) // PC: an online catch-up's hold (pc/net/netglue.cpp)
+        return;
     if (time == 0.0f) {
         if (mask & 1)
             duckVolumeSet(this, 1, finalLevel);

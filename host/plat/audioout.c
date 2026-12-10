@@ -194,6 +194,15 @@ int AudioOutQueued(void)
     return -1;
 }
 
+double AudioOutSeconds(void)
+{
+    double s;
+    pthread_mutex_lock(&gLock);
+    s = gOpen && gRate > 0 ? (double)gFrames / (double)gRate : -1.0;
+    pthread_mutex_unlock(&gLock);
+    return s;
+}
+
 void AudioOutClose(void)
 {
     pthread_mutex_lock(&gLock);

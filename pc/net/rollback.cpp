@@ -124,6 +124,7 @@
 
 // (no <stdlib.h>: its int64_t is not the game headers' one; host/plat/cheats.cpp does the same)
 extern "C" void PcHeapGuardTick(void);                         // pc/heapguard.cpp (round N11)
+extern "C" void PcNetGlueMusicTrace(const char* why);          // pc/net/netglue.cpp (round MU)
 extern "C" char* getenv(const char* name);
 extern "C" int atoi(const char* s);
 extern "C" void* malloc(unsigned int n);
@@ -2194,8 +2195,10 @@ extern "C" void PcHook_update_begin(struct cGame* game)
 extern "C" void PcHook_update_end(struct cGame* game)
 {
     PcRaceTickTablesOut();                  // round RP1: a replay frame restored, no tick after it (pc/net/race.cpp)
-    if (!s.inResim)
+    if (!s.inResim) {
         PcHeapGuardTick();                  // SSX3_HEAP_GUARD (a test switch; pc/heapguard.cpp, round N11)
+        PcNetGlueMusicTrace("a game frame");    // round MU: the music's trace (pc/net/netglue.cpp)
+    }
     if ((s.on > 0 || s.gateOnly) && game && game->AI)
         GateEnd(game);
     if (s.active && !s.inResim && game) {

@@ -94,6 +94,7 @@ extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base);  // pc
 extern "C" int PcNetConfirmedTick(void);    // pc/net/netgame.cpp: an online client's confirmed tick (else INT_MAX)
 extern "C" int PcNetIsServer(void);         // pc/net/netgame.cpp
 extern "C" void PcNetClientQuit(const char* why);
+extern "C" int PcNetGlueMusicKeep(void);    // pc/net/netglue.cpp (round MU)
 extern "C" void* cBE_getBE();
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -532,6 +533,31 @@ extern "C" int PcNetMatchHeats(void)
 extern "C" int PcNetMatchHeat(void)
 {
     return PcRaceActive() ? sSim.heat : 0;
+}
+
+/**
+ * Round MU (fork issue #53), hook music_heats (cSSXAudio::OnFinishEvent, the local rider's finish; *@p heat and
+ * *@p next its cGameModeMan iHeatNum and iNextHeat). The career's rule (OnFinishEvent): in Big Air and Super Pipe
+ * (game modes kGAMEMODE_BIGAIR, kGAMEMODE_HALFPIPE) a heat with another to come (iHeatNum < iNextHeat) holds the song
+ * in its prepare phase (music state 36, mRaceMusicOn cleared), and the next heat's gate drop takes it on (state 37:
+ * cSSXAudio::CountdownGateDrop); any other finish ends the song (state 10: it plays out its ending, and the next
+ * countdown's last beep picks another: cSSXAudio::CountdownBeep). Races and Slopestyle end theirs at every heat. Online
+ * the Multi Play handler runs each heat as its one final heat (3 of 3), so every heat ended the song. Here a match's
+ * heat with another to come reads as the career's heat before the next one, and its last as a final heat; the game's
+ * rule does the rest, by mode. SSX3_NET_MUSIC_KEEP=0: as before.
+ */
+extern "C" void PcHook_music_heats(int* heat, int* next)
+{
+    if (!sSim.on || sCfg.heats < 2 || !PcRaceActive() || !PcNetGlueMusicKeep())
+        return;
+    *heat = sSim.heat;
+    *next = sSim.heat < sCfg.heats ? sSim.heat + 1 : sSim.heat;
+    const int mode = cBENewRaceInterface_newRace.cGameMode;
+    const bool hold = (mode == kGAMEMODE_BIGAIR || mode == kGAMEMODE_HALFPIPE) && *heat < *next;
+    HostLog("music", "heat %d of %d finished (game mode %d): %s", sSim.heat, sCfg.heats, mode,
+            hold ? "the song holds its prepare phase until the next heat's gate (the career's rule for Big Air and "
+            "Super Pipe)" : sSim.heat < sCfg.heats ? "the song ends here (not Big Air or Super Pipe: a song per heat, "
+            "as the career)" : "the match's last heat: the song ends");
 }
 
 extern "C" int PcNetMatchIsHost(int slot)

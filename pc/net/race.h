@@ -164,6 +164,12 @@ int PcRaceTick(void);
 int PcRaceActive(void);
 
 /**
+ * Round MU: 1 while a descriptor race (or a match's next heat) has not reached its countdown: its load, its opening
+ * (the pre-race), the barrier; else 0.
+ */
+int PcRaceBeforeCountdown(void);
+
+/**
  * 1 once the race is over: its game flow reached the finish line (Finishline: the finish tick is simulated; from there
  * every human's input is neutral, so no pad picks a menu choice) and has left it (the results), else 0. The game then
  * shows its results (round N3D: PostEvent's, the network game's one choice; SSX3_RACE_RESULTS seconds at most, default

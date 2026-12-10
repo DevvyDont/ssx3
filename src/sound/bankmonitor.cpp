@@ -3,6 +3,7 @@
 #include "ealib/snd.h"
 #include "ealib/hlafile.h"
 #include "vtable.h"
+#include "pc_hook.h"
 #include "sound/ssxaudio.h"
 #include "sound/songinstance.h"
 #include "sound/speechinstance.h"
@@ -5691,6 +5692,7 @@ void cMusicSys::StartSong(const char* songName, int bankIndex, int syncLoad)
     LoadRandomLoopBank();
     mMusicState = -1;
     mSongPlaying = 1;
+    PC_HOOK(music_song, this); // PC: the music's trace counts the song (pc/net/netglue.cpp)
 }
 #endif
 

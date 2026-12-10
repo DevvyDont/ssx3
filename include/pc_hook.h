@@ -666,6 +666,24 @@ PC_HOOK_DECL(sky_view, (struct cGame* game, int view));
  * online event on the backcountry (14-16) opens with the helicopter's arrival, as the career's first visit does. */
 PC_HOOK_DECL(start_sequence, (int** table));
 PC_HOOK_DECL(track_intro, (int* first));
+
+/* Round MU (fork issues #51-#53; docs/port/AUDIO.md): the online events' music. music_song (cMusicSys::StartSong, at
+ * its end): a song starts (the [music] trace counts it; pc/net/netglue.cpp). music_event (cSSXAudio::HandleMusicEvent:
+ * a script's music event @p id, or the transport's, @p transport set): nonzero, left out: online, a script's song
+ * change (21-25) while the event's song plays, before the countdown or under a catch-up's music hold
+ * (pc/net/netglue.cpp).
+ * music_heats (cSSXAudio::OnFinishEvent, the focus rider's finish: *@p heat and *@p next its cGameModeMan iHeatNum and
+ * iNextHeat): online, a match's heat with another to come reads as the career's heat before the next one, so Big Air
+ * and Super Pipe hold their song between heats as the career does (pc/net/match.cpp). */
+struct cMusicSys;
+PC_HOOK_DECL(music_song, (struct cMusicSys* music));
+PC_HOOK_DECL_INT(music_event, (struct cSSXAudio* audio, int id, int transport));
+PC_HOOK_DECL(music_heats, (int* heat, int* next));
+/* Round MU (fork issue #52): audio_duck (cSSXAudio::DuckVolume: the controls of @p mask ducked to @p level, the music
+ * under a speech line among them): nonzero, left out: a duck (a level below 1) under an online catch-up's music hold,
+ * whose speech is muted and whose ducks, stepped per frame at up to 32 times the race's pace, cut the music in and out
+ * (pc/net/netglue.cpp). */
+PC_HOOK_DECL_INT(audio_duck, (struct cSSXAudio* audio, int mask, float level));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

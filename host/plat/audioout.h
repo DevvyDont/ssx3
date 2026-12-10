@@ -23,6 +23,12 @@ void AudioOutWrite(const short* pcm, int frames);
  */
 int AudioOutQueued(void);
 
+/**
+ * Round MU: the output's position: the frames written so far over the rate, in seconds (a WAV's time; the music
+ * trace's lines give it), or -1 before the sink opens.
+ */
+double AudioOutSeconds(void);
+
 /** Finishes the WAV file (its sizes) and closes the device. Safe to call more than once; also run at exit. */
 void AudioOutClose(void);
 

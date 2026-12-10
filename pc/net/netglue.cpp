@@ -20,6 +20,7 @@
 #include "statehash.h"
 #include "../../host/gfx/nullgraphicsman.h"
 #include "../../host/plat/audioout.h"
+#include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
@@ -240,11 +241,15 @@ static int PathChannel(int id)
     return s ? s->shandle : -1;
 }
 
+extern "C" int PcNetGlueMusicKeep(void);
+static const unsigned long long kLoopFadeNs = 2000000000ull;   ///< round MU: the loading loop's fade out kept (2 s)
+
 /**
  * Round RJ (fork issue #17): the music's channel handles into @p keep[3], which play on while a catch-up's sound
  * effects are muted (host/plat/audio.c PlatAudioMuteEffects): the current song's stream and its overlay stream
- * (cMusicSys' song: its Pathfinder paths), and the loading screen's loop (cSSXAudio's mLoadingLoopHandle); -1 where
- * none. Read on the main thread, the sound system's state under its lock.
+ * (cMusicSys' song: its Pathfinder paths), and the loading screen's loop (cSSXAudio's mLoadingLoopHandle; round MU:
+ * for 2 s after its stop too, while it fades out); -1 where none. Read on the main thread, the sound system's state
+ * under its lock.
  */
 extern "C" void PcNetGlueMusicChannels(int* keep)
 {
@@ -256,7 +261,19 @@ extern "C" void PcNetGlueMusicChannels(int* keep)
         keep[0] = PathChannel(0x11000001);
         keep[1] = PathChannel(0x11000002);
     }
+    // round MU (fork issue #52): the loading screen's loop, and after its stop its fade out (cSSXAudio::StopLoadingLoop
+    // fades it over 1 s in the sound driver's time, SNDautovol): before, the mute took it the moment its handle was
+    // cleared, so the loading music stopped abruptly as the race's song began
+    static int lastLoop = -1;
+    static unsigned long long lastLoopNs;
+    const unsigned long long now = HostMonotonicNs();
     keep[2] = gSSXAudio->mLoadingLoopHandle;
+    if (keep[2] >= 0) {
+        lastLoop = keep[2];
+        lastLoopNs = now;
+    } else if (lastLoop >= 0 && now - lastLoopNs < kLoopFadeNs && PcNetGlueMusicKeep()) {
+        keep[2] = lastLoop;
+    }
     SNDSYS_leavecritical();
 }
 
@@ -289,8 +306,10 @@ struct sMusicHold {
     int changes;                ///< the music state's changes (cMusicSys::mMusicState) under it
     int lastState;              ///< the music state at the last frame
     int painter;                ///< the world painter's calls left out (hook audio_world_painter)
+    int ducks;                  ///< round MU: the volume ducks left out (hook audio_duck)
+    float volMin, volMax;       ///< round MU: the music's volume control (cSSXAudio::mSoundVolume[1]) under the hold
     int fromTick;               ///< the race tick the hold began at
-} gMusic = {-1, 0, 0, -1, 0, 0, -1, 0, 0};
+} gMusic = {-1, 0, 0, -1, 0, 0, -1, 0, 0, 0.0f, 0.0f, 0};
 
 /** The game's music system, or null before the audio is up. */
 cMusicSys* Music()
@@ -322,6 +341,8 @@ void MusicWatch(cMusicSys* m)
 
 }  // namespace
 
+static double PcNetGlueMusicSecs(void);   // round MU: the music trace's time (below)
+
 /**
  * Round AU (fork issue #41): the music while a catch-up runs out of sight, each frame from pc/net's SfxMute (the
  * sound effects' mute). With @p on the song keeps the phase it has (a rejoin's: the race song's prepare phase, music
@@ -345,7 +366,8 @@ extern "C" void PcNetGlueMusicHold(int on, int raceTick)
         gMusic.on = 1;
         gMusic.song = m && m->mSongPlaying ? m->MUSIC_Current() : 0;
         gMusic.songState = gMusic.lastState = m ? m->mMusicState : -1;
-        gMusic.songs = gMusic.changes = gMusic.painter = 0;
+        gMusic.songs = gMusic.changes = gMusic.painter = gMusic.ducks = 0;
+        gMusic.volMin = gMusic.volMax = gSSXAudio ? gSSXAudio->mSoundVolume[1].appliedVolume : 0.0f;
         gMusic.fromTick = raceTick;
         HostLog("music", "%s at race tick %d: the song %s (state %d)", gMusic.opt ? "held for the catch-up: the race's "
                 "state changes and the world's music triggers wait" : "SSX3_NET_MUSIC_HOLD=0: the music follows the "
@@ -354,6 +376,11 @@ extern "C" void PcNetGlueMusicHold(int on, int raceTick)
     if (!gMusic.on)
         return;
     MusicWatch(m);
+    if (gSSXAudio) {            // round MU: the music's volume control under the hold (fork issue #52)
+        const float v = gSSXAudio->mSoundVolume[1].appliedVolume;
+        gMusic.volMin = v < gMusic.volMin ? v : gMusic.volMin;
+        gMusic.volMax = v > gMusic.volMax ? v : gMusic.volMax;
+    }
     if (on) {
         if (gMusic.opt && m)
             m->SetHoldEvents(1);    // (the current song's: a new song gets it here, after its first state)
@@ -374,9 +401,32 @@ extern "C" void PcNetGlueMusicHold(int on, int raceTick)
         song->mPendingEvent = now;  // (its streams not open yet: the state it gets then, forced, as the game does)
     else if (send)
         song->SendMusicEvent(now, 1);
-    HostLog("music", "released at race tick %d (held from %d): the song in state %d%s; %d state changes and %d world "
-            "painter calls held back, %d songs started", raceTick, gMusic.fromTick, send ? now : gMusic.songState,
-            send ? " (the race's, was the held one's)" : "", gMusic.changes, gMusic.painter, gMusic.songs);
+    HostLog("music", "released at race tick %d, %.2f s (held from %d): the song in state %d%s; %d state changes and %d "
+            "world painter calls held back, %d songs started", raceTick, PcNetGlueMusicSecs(), gMusic.fromTick,
+            send ? now : gMusic.songState, send ? " (the race's, was the held one's)" : "", gMusic.changes,
+            gMusic.painter, gMusic.songs);
+    HostLog("music", "the music's volume control under the hold: %.2f .. %.2f; %d volume ducks left out", gMusic.volMin,
+            gMusic.volMax, gMusic.ducks);
+}
+
+/**
+ * Round MU (fork issue #52), hook audio_duck (cSSXAudio::DuckVolume: the controls of @p mask ducked to @p level, the
+ * music among them under a speech line, cSSXAudio::DuckToStream and DuckByRMS). Under the catch-up's music hold a duck
+ * (a level below 1) is left out: the speech it makes room for is muted, and its fade, stepped per frame
+ * (cSSXAudio::UpdateDuck) at up to 32 times the race's pace, cut the music in and out (a race's rejoin on loopback:
+ * the music's control from 0.91 to 0.61, -3.5 dB, and back, twice in 0.8 s). An un-duck (level 1) still runs, so a
+ * duck from before the hold ends.
+ * SSX3_NET_MUSIC_KEEP=0: as before.
+ * @return 1 to leave the duck out
+ */
+extern "C" int PcHook_audio_duck(struct cSSXAudio* audio, int mask, float level)
+{
+    (void)audio;
+    (void)mask;
+    if (!gMusic.on || !gMusic.opt || level >= 1.0f || !PcNetGlueMusicKeep())
+        return 0;
+    gMusic.ducks++;
+    return 1;
 }
 
 /**
@@ -393,4 +443,170 @@ extern "C" int PcHook_audio_world_painter(struct cSSXAudio* audio, struct cRider
         return 0;
     gMusic.painter++;
     return 1;
+}
+
+// ---- round MU (fork issues #51-#53): the music's trace ------------------------------------------------------------
+
+namespace {
+
+/** What the trace last logged: the song (its start, number), the music state, the loading loop. */
+struct sMusicTrace {
+    int opt;                    ///< SSX3_MUSIC_TRACE (1 default; 0 off; 2 every state change; 3 also the volume)
+    unsigned int starts;        ///< songs started (cMusicSys::StartSong, hook music_song)
+    unsigned int logged;        ///< the starts the trace has logged
+    int playing;                ///< cMusicSys::mSongPlaying
+    int num;                    ///< cMusicSys::mCurrentSongNum (the next song once picked)
+    int cur;                    ///< the playing song's number (at its start)
+    char name[12];              ///< and its name
+    int state;                  ///< cMusicSys::mMusicState
+    int loading;                ///< cSSXAudio::mLoadingLoopHandle (>= 0: the loading screen's loop plays)
+    int changes;                ///< state changes of this song
+    unsigned long long t0;      ///< the clock at the first line (the times count from it when no audio plays)
+} gTrace = {-1, 0, 0, 0, -1, -1, "-", -1, -1, 0, 0};
+
+enum { kTraceStates = 24 };     ///< a song's state changes logged at most (opt 1); the rest counted at its end
+
+/** The current song's short name (the music .ini's section, cMusicSys::mSongName), or "-". */
+const char* SongName(cMusicSys* m)
+{
+    static char name[12];
+    if (!m || m->mCurrentSongNum < 0 || m->mCurrentSongNum >= 64)
+        return "-";
+    memcpy(name, m->mSongName[m->mCurrentSongNum], 11);
+    name[11] = 0;
+    return name;
+}
+
+/** The audio output's position (seconds written: a WAV's time), else the seconds since the trace's first line. */
+double TraceSecs()
+{
+    const double out = AudioOutSeconds();
+    const unsigned long long now = HostMonotonicNs();
+    if (!gTrace.t0)
+        gTrace.t0 = now;
+    return out >= 0.0 ? out : (double)(now - gTrace.t0) / 1e9;
+}
+
+}  // namespace
+
+/** Round MU: the music trace's time (TraceSecs: the audio output's seconds, a WAV's time), for the hold's lines. */
+static double PcNetGlueMusicSecs(void)
+{
+    return TraceSecs();
+}
+
+extern "C" int PcRaceTick(void);
+
+/** Round MU, hook music_song (cMusicSys::StartSong, at its end): a song starts (the trace's count). */
+extern "C" void PcHook_music_song(struct cMusicSys* music)
+{
+    (void)music;
+    gTrace.starts++;
+}
+
+/**
+ * Round MU: the music's trace, each game frame (pc/net/rollback.cpp, update_end; not a re-simulated frame's) and after
+ * the music calls the sound seam sees (pc/net/sndseam.cpp): a song's start (its number and name: cMusicSys::StartSong,
+ * hook music_song), a change of its music state (cMusicSys::mMusicState: 36 the prepare phase, 0 the event's, 37 a
+ * later heat's, 10 the end, 18 a song switch's), its end (states 10, 11 and 18: the song plays out its ending and no
+ * song is current), the loading screen's loop. One [music] line each, with the race tick and the audio output's
+ * position in seconds (a WAV's time; with no audio, the seconds since the first line). SSX3_MUSIC_TRACE=0 turns it
+ * off; 2 logs every state change (else a song's first 24); 3 also the music's volume control (cSSXAudio::mSoundVolume
+ * [1]: its moves of 0.04 or more, with its duck and mix levels).
+ * @param why the place it was called from (the log)
+ */
+extern "C" void PcNetGlueMusicTrace(const char* why)
+{
+    if (gTrace.opt < 0) {
+        const char* e = getenv("SSX3_MUSIC_TRACE");
+        gTrace.opt = e && *e ? (*e - '0') : 1;
+    }
+    cMusicSys* m = Music();
+    if (gTrace.opt <= 0 || !m)
+        return;
+    const int playing = m->mSongPlaying, num = m->mCurrentSongNum, state = m->mMusicState;
+    const int loading = gSSXAudio->mLoadingLoopHandle;
+    if (gTrace.starts != gTrace.logged) {
+        if (gTrace.changes > kTraceStates && gTrace.opt == 1)
+            HostLog("music", "(the last song's state changed %d times in all)", gTrace.changes);
+        HostLog("music", "song %d '%s' (tag %d) starts in state %d at race tick %d, %.2f s (%s)%s", num, SongName(m),
+                m->GetSongTag(), state, PcRaceTick(), TraceSecs(), why,
+                gTrace.starts - gTrace.logged > 1 ? " (after another start in the same frame)" : "");
+        gTrace.logged = gTrace.starts;
+        gTrace.changes = 0;
+        gTrace.cur = num;
+        memcpy(gTrace.name, SongName(m), sizeof gTrace.name);
+    } else if (playing != gTrace.playing || (playing && state != gTrace.state)) {
+        if (++gTrace.changes <= kTraceStates || gTrace.opt > 1 || !playing)
+            HostLog("music", "song %d '%s': state %d -> %d%s at race tick %d, %.2f s (%s)", gTrace.cur,
+                    gTrace.name, gTrace.state, state,
+                    playing ? "" : !gTrace.playing ? " (no song is current)"
+                    : state == 10 || state == 11 || state == 18 ? ": the song ends (it plays out its ending; no song "
+                    "is current)" : ": the song stops", PcRaceTick(), TraceSecs(), why);
+    } else if (playing && num != gTrace.num) {
+        HostLog("music", "the next song is %d '%s' (picked; song %d plays on) at race tick %d, %.2f s (%s)", num,
+                SongName(m), gTrace.cur, PcRaceTick(), TraceSecs(), why);
+    }
+    if ((loading >= 0) != (gTrace.loading >= 0))
+        HostLog("music", "the loading screen's loop %s at race tick %d, %.2f s (%s)", loading >= 0 ? "plays" : "stops",
+                PcRaceTick(), TraceSecs(), why);
+    static float vol = -1.0f;
+    const float v = gSSXAudio->mSoundVolume[1].appliedVolume;
+    if (gTrace.opt >= 3 && (v - vol > 0.04f || vol - v > 0.04f)) {
+        HostLog("music", "the music's volume %.2f (duck %.2f, mix %.2f) at race tick %d, %.2f s (%s)", v,
+                gSSXAudio->mDuckLevel[1], gSSXAudio->mMixLevel[1], PcRaceTick(), TraceSecs(), why);
+        vol = v;
+    }
+    gTrace.playing = playing;
+    gTrace.num = num;
+    gTrace.state = state;
+    gTrace.loading = loading;
+}
+
+extern "C" int PcRaceActive(void);              // pc/net/race.cpp
+extern "C" int PcRaceBeforeCountdown(void);
+
+/**
+ * Round MU: SSX3_NET_MUSIC_KEEP (1 default): an online event keeps one song from its opening into the event (fork
+ * issue #51), through a rejoin's catch-up at a steady volume, the loading loop fading out (#52) and, in Big Air and
+ * Super Pipe, through its heats (#53); 0 the music as before (0.5.0: tests).
+ */
+extern "C" int PcNetGlueMusicKeep(void)
+{
+    static int keep = -1;
+    if (keep < 0) {
+        const char* e = getenv("SSX3_NET_MUSIC_KEEP");
+        keep = !(e && e[0] == '0');
+    }
+    return keep;
+}
+
+/**
+ * Round MU (fork issues #51, #52), hook music_event (cSSXAudio::HandleMusicEvent: a script's music event @p id, the
+ * opening's or the race's; @p transport set for the transport's 19 / 20). Events 21-25 change the song: a new one is
+ * picked, the playing one fades out over 1 s and the new one starts 3 s later in its prepare phase (PostMusicRequest
+ * kind 3). The career comes to an event with the transport's song playing ("pktrans": cSSXAudio::InGameInit leaves
+ * it), so its opening's change starts the event's song, which carries on into the event. Online InGameInit has already
+ * started the event's song in its prepare phase (music state 36), so the change gave a second song at the start; a
+ * rejoin's opening, run fast behind the loading screen, gave it at the hand-back. Here, in a descriptor race, a change
+ * is left out while a song of the playlist plays (tag kSONGTAG_None) and the event has not reached its countdown (its
+ * load, opening and barrier; a later heat's too) or a catch-up's music hold is on: that song carries on. Every music
+ * event of a descriptor race is logged.
+ * @return 1 to leave the event out
+ */
+extern "C" int PcHook_music_event(struct cSSXAudio* audio, int id, int transport)
+{
+    cMusicSys* m = Music();
+    (void)audio;
+    if (!PcRaceActive() || !m)
+        return 0;
+    const bool change = id >= 21 && id <= 25;
+    const bool before = PcRaceBeforeCountdown() != 0, held = gMusic.on && gMusic.opt;
+    const bool keep = change && PcNetGlueMusicKeep() && m->mSongPlaying && m->GetSongTag() == kSONGTAG_None
+                      && (before || held);
+    HostLog("music", "music event %d%s at race tick %d, %.2f s (%s)%s", id, transport ? " (the transport's)" : "",
+            PcRaceTick(), TraceSecs(), before ? "before the countdown" : held ? "under the catch-up's hold"
+                                              : "the event", keep ? ": a song change, left out: the song carries on"
+                                              : change ? ": a song change" : "");
+    return keep;
 }

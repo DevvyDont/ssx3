@@ -2103,6 +2103,8 @@ typedef int (*tBmSetE8C0)(void*, int);
  */
 void cSSXAudio::HandleMusicEvent(int id, int transportCall)
 {
+    if (PC_HOOK_HANDLED(music_event, this, id, transportCall)) // PC: online, one song (pc/net/netglue.cpp)
+        return;
     if (id == 19 && transportCall != 0 && mRaceMusicOn != 0) {
         if (cSSXAudio_IsInBackCountry(((char*)this)) != 0 && mFirstTimeOnPeak == 0) {
             if (IsMusicRadioMode()) {
