@@ -1,0 +1,23 @@
+@* Round WB0 (WEB.md 5 "Admin invites", 6.5): an invite code in the hub's 8-cell style. The cells are decoration;
+   screen readers get the code as one hidden string. Never log the code (privacy rule). *@
+<p class="hub-code">
+    <span class="hub-visually-hidden">@Code</span>
+    @foreach (var c in Code)
+    {
+        <span class="hub-code__cell" aria-hidden="true">@c</span>
+    }
+</p>
+
+@code {
+    /// <summary>The 8-character code.</summary>
+    [Parameter, EditorRequired] public string Code { get; set; } = "";
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (Code.Length != 8)
+        {
+            throw new ArgumentOutOfRangeException(nameof(Code), "A code has 8 characters.");
+        }
+    }
+}

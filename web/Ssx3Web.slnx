@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Ssx3Web/Ssx3Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ssx3Web.Components.Tests/Ssx3Web.Components.Tests.csproj" />
+    <Project Path="tests/Ssx3Web.E2E/Ssx3Web.E2E.csproj" />
+  </Folder>
+</Solution>

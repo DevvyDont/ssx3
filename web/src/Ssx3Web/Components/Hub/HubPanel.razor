@@ -1,0 +1,39 @@
+@* Round WB0 (WEB.md 6.5): the glass panel (PcUiPanel): gradient, 2px line, the 3px top light, chamfered. *@
+@if (Title is not null)
+{
+    <section class="@Css" aria-labelledby="@titleId" @attributes="Attributes">
+        <div class="hub-panel__head">
+            <h2 id="@titleId" class="hub-title">@Title</h2>
+            @Head
+        </div>
+        @ChildContent
+    </section>
+}
+else
+{
+    <div class="@Css" @attributes="Attributes">@ChildContent</div>
+}
+
+@code {
+    private readonly string titleId = HubCss.NewId("pnl");
+
+    /// <summary>The section title (Audiowide); a panel with a title is a named region.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>Extra content at the title's end, such as a link.</summary>
+    [Parameter] public RenderFragment? Head { get; set; }
+
+    /// <summary>The chamfer's cut (L by default).</summary>
+    [Parameter] public HubCut Cut { get; set; } = HubCut.L;
+
+    /// <summary>The content.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Extra classes.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Other attributes, passed through.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string Css => $"hub-panel {HubCss.Cut(Cut)} {Class}".TrimEnd();
+}

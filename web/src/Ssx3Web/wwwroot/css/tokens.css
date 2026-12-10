@@ -1,0 +1,38 @@
+/* Round WB0 (WEB.md 6.3): the hub's design tokens, on the web. Colours, geometry and timings come from the online
+   hub (UX1); the plate, button, gap and bronze-text values are the web's contrast corrections (WEB.md 6.0, 6.6). */
+:root {
+  /* ink */
+  --ink: #EAF7FF; --muted: #A9D6EA; --soft: #BFE3F2; --caption: #9FD3EA; --white: #FFFFFF;
+  /* signals: #FF6A22 is for edges, bars and focus rings only; white text on it fails */
+  --orange: #FF6A22; --orange-hi: #FF8638; --orange-lo: #E9530F; --orange-text: #C2410C;
+  --lime: #B8F03C; --amber: #FFC23D; --red: #FF4E4E; --violet: #B18CFF;
+  /* the web's text-safe oranges: plate titles (24px+) and buttons (any size) */
+  --plate-hi: #EE5A14; --plate-lo: #D4470C;
+  --btn-hi: #CC450C; --btn-lo: #B23A09;
+  /* a gap behind the leader, as text on the glass (--red is 3.3:1 there) */
+  --gap: #FF9A9A;
+  /* surfaces */
+  --bg-top: #0C2E5A; --bg-bottom: #04141E; --glow: rgb(120 214 245 / .19);
+  --panel-top: rgb(16 70 96 / .90); --panel-bottom: rgb(14 32 48 / .94);
+  --panel-line: rgb(120 214 245 / .32); --panel-toplight: rgb(200 240 255 / .22);
+  --card-top: #0E4660; --card-bottom: #052030;
+  --dim: rgb(2 6 10 / .55);
+  /* places and slots; bronze numerals use --bronze-text (#C8803C is 3.4:1 on the glass) */
+  --gold: #F5C83C; --silver: #C8D0D8; --bronze: #C8803C; --bronze-text: #E0A066;
+  --p1: #46A0FF; --p2: #50E010; --p3: #FF9600; --p4: #EB6EC8; --p5: #F5E63C; --p6: #00D7D7;
+  /* badges */
+  --badge-host-ink: #4A3314; --badge-ai: #CFE6F2; --badge-ai-ink: #0B3550;
+  --badge-auto-ink: #1A0F33; --badge-now-ink: #082A1A;
+  /* the level hexagon */
+  --hex-fill: #124A7A; --hex-line: #78D6F5;
+  /* geometry: the chamfer cuts the top-right and bottom-left corners only */
+  --cut-l: 20px; --cut-m: 16px; --cut-s: 14px;
+  /* type */
+  --font-display: "Audiowide", "Saira", system-ui, sans-serif;
+  --font-body: "Saira", system-ui, sans-serif;
+  --text-shadow: 0 2px 0 rgb(0 14 30 / .55);
+  /* layout (WEB.md 6.6) */
+  --gutter: max(24px, 4vw); --page-max: 1440px;
+  /* motion */
+  --t-focus: 120ms; --t-sheet: 220ms; --t-screen: 300ms; --t-shine: 500ms; --ease-out: cubic-bezier(.22, 1, .36, 1);
+}

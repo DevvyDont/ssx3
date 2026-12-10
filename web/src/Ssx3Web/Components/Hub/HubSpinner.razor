@@ -1,0 +1,10 @@
+@* Round WB0 (WEB.md 6.5): the spinner. *@
+<svg class="hub-spinner" viewBox="0 0 28 28" role="img" aria-label="@Label">
+    <circle class="hub-spinner__track" cx="14" cy="14" r="11" />
+    <circle class="hub-spinner__arc" cx="14" cy="14" r="11" />
+</svg>
+
+@code {
+    /// <summary>What is loading.</summary>
+    [Parameter] public string Label { get; set; } = "Loading";
+}

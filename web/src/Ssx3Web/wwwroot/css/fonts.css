@@ -1,0 +1,23 @@
+/* Round WB0 (WEB.md 6.4): the self-hosted fonts (web/tools/fonts.sh; their licences beside them in fonts/).
+   Audiowide is served unmodified (its licence reserves the name); Saira is a Latin subset. */
+@font-face {
+  font-family: "Audiowide";
+  src: url("../fonts/Audiowide-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Saira";
+  src: url("../fonts/Saira-Latin.woff2") format("woff2");
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Saira";
+  src: url("../fonts/Saira-Latin-Italic-800.woff2") format("woff2");
+  font-weight: 800;
+  font-style: italic;
+  font-display: swap;
+}

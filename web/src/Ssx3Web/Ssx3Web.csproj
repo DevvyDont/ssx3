@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Round WB0 (WEB.md 3.4, 9): the website, a Blazor Web App (static SSR; Interactive Server for admin). -->
+  <PropertyGroup>
+    <RootNamespace>Ssx3Web</RootNamespace>
+    <NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ssx3Web.Components.Tests" />
+  </ItemGroup>
+</Project>

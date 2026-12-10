@@ -1,0 +1,356 @@
+/* Round WB0 (WEB.md 6.5-6.7): the Hub components (Components/Hub/). Classes only: the CSP blocks style attributes
+   (SecurityHeaders.cs), so every state is a class. */
+
+/* ---- base ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font: 400 17px/1.5 var(--font-body);
+  color: var(--ink);
+  background: var(--bg-bottom);
+}
+h1, h2, h3, h4 { margin: 0; font-weight: 400; line-height: 1.15; }
+p { margin: 0; }
+a { color: var(--soft); text-underline-offset: 3px; }
+a:hover { color: var(--white); }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+::selection { background: var(--btn-lo); color: var(--white); }
+.hub-visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* ---- type (WEB.md 6.4) ---- */
+.hub-title { font: 400 28px/1.15 var(--font-display); color: var(--ink); text-shadow: var(--text-shadow); }
+.hub-caption {
+  font: 600 13px/1.2 var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--caption);
+}
+.hub-num { font-weight: 800; font-style: italic; font-variant-numeric: tabular-nums lining-nums; }
+.hub-muted { color: var(--muted); }
+.hub-gap { color: var(--gap); }
+.hub-place {
+  display: inline-block; min-width: 1.4em; text-align: center;
+  font: italic 800 24px/1 var(--font-body); font-variant-numeric: tabular-nums lining-nums;
+  color: var(--ink); paint-order: stroke fill; -webkit-text-stroke: 4px rgb(0 14 30 / .85);
+}
+.hub-place--1 { color: var(--gold); }
+.hub-place--2 { color: var(--silver); }
+.hub-place--3 { color: var(--bronze-text); }
+@media (max-width: 640px) { .hub-title { font-size: 24px; } }
+
+/* ---- the chamfer: top-right and bottom-left cuts of --c; the ring is a 2px line along it ---- */
+.hub-panel, .hub-btn, .hub-ridercard, .hub-trackcard__link, .hub-dialog, .hub-toast, .hub-code__cell {
+  clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c)));
+}
+.hub-panel::after, .hub-btn--secondary::after, .hub-dialog::after, .hub-toast::after, .hub-trackcard__link::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--panel-line);
+  clip-path: polygon(evenodd,
+    0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 0,
+    2px 2px, 2px calc(100% - var(--c) - .83px), calc(var(--c) + .83px) calc(100% - 2px),
+    calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) calc(var(--c) + .83px),
+    calc(100% - var(--c) - .83px) 2px, 2px 2px);
+}
+.hub-cut-l { --c: var(--cut-l); }
+.hub-cut-m { --c: var(--cut-m); }
+.hub-cut-s { --c: var(--cut-s); }
+
+/* ---- glass panel (PcUiPanel) ---- */
+.hub-panel {
+  --c: var(--cut-l);
+  position: relative;
+  padding: 24px;
+  background:
+    linear-gradient(var(--panel-toplight), var(--panel-toplight)) 2px 2px / calc(100% - 4px - var(--c)) 3px no-repeat,
+    linear-gradient(var(--panel-top), var(--panel-bottom));
+}
+.hub-panel__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px;
+  margin-bottom: 16px; }
+.hub-panel--flush { padding: 0; }
+
+/* ---- title plate (PcHubUiPlate): bleeds off the left edge; a "/" end at about 27.5 degrees ---- */
+.hub-plate-row { margin: 32px 0 28px; }
+.hub-plate {
+  --h: calc(clamp(32px, 4vw, 48px) * 1.15 + 16px);
+  display: flex; align-items: center;
+  width: max-content; max-width: calc(100% - 24px);
+  height: var(--h);
+  padding: 0 calc(var(--h) * .52 + 32px) 0 calc(var(--gutter) + max(0px, (100% - var(--page-max)) / 2));
+  font: 400 clamp(32px, 4vw, 48px)/1.15 var(--font-display);
+  color: var(--white);
+  text-shadow: var(--text-shadow);
+  background: linear-gradient(var(--plate-hi), var(--plate-lo));
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--h) * .52) 100%, 0 100%);
+  animation: hub-plate-in var(--t-screen) var(--ease-out) both;
+}
+@keyframes hub-plate-in { from { transform: translateX(-120px); opacity: 0; } }
+
+/* ---- focus box (PcUiFocusBox): rows and buttons nudge right, cards nudge up; one shine when focus arrives ---- */
+.hub-focusable { position: relative; overflow: hidden; transition: transform var(--t-focus) var(--ease-out); }
+.hub-focusable:is(:hover, :focus-visible, .hub-focus) {
+  background: linear-gradient(var(--btn-hi), var(--btn-lo));
+  box-shadow: inset 0 0 0 3px var(--white);
+  color: var(--white);
+  outline: none;
+  transform: translateX(6px);
+}
+.hub-focusable.hub-focusable--card:is(:hover, :focus-visible, .hub-focus) { transform: translateY(-6px); }
+/* On the orange box every text is white (gap pink, bronze, lime and muted all fail contrast there); badges keep
+   their own fill and ink. */
+.hub-focusable:is(:hover, :focus-visible, .hub-focus) :not(.hub-badge, .hub-badge *) { color: var(--white); }
+.hub-focusable::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 50%; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .5), transparent);
+  transform: skewX(-20deg);
+}
+.hub-focusable:is(:focus-visible, .hub-focus)::before { animation: hub-shine var(--t-shine) var(--ease-out) 1; }
+@keyframes hub-shine { from { left: -60%; opacity: 1; } to { left: 120%; opacity: 0; } }
+
+/* ---- buttons (PcHubUiButton): at least 44x44 ---- */
+.hub-btn {
+  --c: var(--cut-s);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; min-width: 44px; padding: 0 24px;
+  font: 600 17px/1 var(--font-body); color: var(--white); text-decoration: none;
+  border: 0; cursor: pointer;
+}
+.hub-btn--primary { background: linear-gradient(var(--btn-hi), var(--btn-lo)); }
+.hub-btn--secondary { background: linear-gradient(var(--panel-top), var(--panel-bottom)); }
+.hub-btn:disabled, .hub-btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.hub-btn:disabled:hover { background: linear-gradient(var(--panel-top), var(--panel-bottom)); box-shadow: none;
+  transform: none; }
+.hub-btn--primary:disabled:hover { background: linear-gradient(var(--btn-hi), var(--btn-lo)); }
+.hub-btn-row { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* ---- badges: YOU / HOST / AI / AUTO / NOW ---- */
+.hub-badge {
+  display: inline-flex; align-items: center; padding: 4px 7px; border-radius: 4px;
+  font: 700 12px/1 var(--font-body); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+}
+.hub-badge--you { background: var(--white); color: var(--orange-text); }
+.hub-badge--host { background: var(--amber); color: var(--badge-host-ink); }
+.hub-badge--ai { background: var(--badge-ai); color: var(--badge-ai-ink); }
+.hub-badge--auto { background: var(--violet); color: var(--badge-auto-ink); }
+.hub-badge--now { background: var(--lime); color: var(--badge-now-ink); }
+
+/* ---- level hexagon ---- */
+.hub-hex { display: inline-grid; place-items: center; flex: none; vertical-align: middle; }
+.hub-hex > * { grid-area: 1 / 1; }
+.hub-hex__shape { fill: var(--hex-fill); stroke: var(--hex-line); stroke-width: 2.5; }
+.hub-hex__value { font: italic 800 13px/1 var(--font-body); color: var(--white); }
+.hub-hex--lg .hub-hex__value { font-size: 19px; }
+
+/* ---- slot colours (always beside a name or number) ---- */
+.hub-slot-1 { --slot: var(--p1); } .hub-slot-2 { --slot: var(--p2); } .hub-slot-3 { --slot: var(--p3); }
+.hub-slot-4 { --slot: var(--p4); } .hub-slot-5 { --slot: var(--p5); } .hub-slot-6 { --slot: var(--p6); }
+.hub-slotbar {
+  display: inline-block; flex: none; width: 5px; height: 32px; border-radius: 3px; background: var(--slot);
+}
+
+/* ---- roster / result rows ---- */
+.hub-rows {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px;
+  container: hub-rows / inline-size;
+}
+.hub-row, .hub-row__link {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 14px;
+  background: rgb(255 255 255 / .05);
+}
+.hub-row:has(> .hub-row__link) { padding: 0; background: none; }
+.hub-row__link { flex: 1; color: inherit; text-decoration: none; }
+.hub-row__who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.hub-row__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-row__detail { font-size: 14px; color: var(--muted); }
+.hub-row__badges { display: flex; gap: 6px; }
+.hub-row__value { min-width: 84px; text-align: right; font-size: 18px; }
+.hub-row--you, .hub-row--you > .hub-row__link {
+  background: linear-gradient(90deg, rgb(255 106 34 / .19), rgb(255 106 34 / .03));
+  box-shadow: inset 0 0 0 2px var(--orange);
+}
+.hub-row--you:has(> .hub-row__link) { background: none; box-shadow: none; }
+.hub-row--open { background: none; border: 1px dashed var(--panel-line); color: var(--muted); }
+.hub-row--open .hub-slotbar { background: rgb(255 255 255 / .18); }
+.hub-row--ai .hub-row__name { font-weight: 400; color: var(--soft); }
+/* Narrow lists (phones): the badges go under the name, so a long name keeps its room. */
+@container hub-rows (max-width: 440px) {
+  .hub-row:not(:has(> .hub-row__link)), .hub-row__link {
+    display: grid; gap: 2px 12px; align-content: center; align-items: center;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "place bar who value" "place bar badges value";
+  }
+  .hub-row:not(:has(.hub-place)), .hub-row__link:not(:has(.hub-place)) {
+    grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "bar who value" "bar badges value";
+  }
+  .hub-row .hub-place { grid-area: place; }
+  .hub-row .hub-slotbar { grid-area: bar; }
+  .hub-row__who { grid-area: who; }
+  .hub-row__badges { grid-area: badges; }
+  .hub-row__value { grid-area: value; min-width: 0; }
+}
+
+/* ---- rider card (results / loading) ---- */
+.hub-ridercard {
+  --c: var(--cut-m);
+  container-type: inline-size;
+  background: linear-gradient(var(--card-top), var(--card-bottom));
+}
+.hub-ridercard__in {
+  display: grid; grid-template-columns: 44px 56px minmax(0, 1fr) auto; align-items: center; gap: 0 14px;
+  grid-template-areas: "strip avatar body value"; min-height: 96px; padding-right: 18px;
+}
+.hub-ridercard__strip { grid-area: strip; }
+.hub-ridercard__avatar { grid-area: avatar; }
+.hub-ridercard__body { grid-area: body; }
+.hub-ridercard__value { grid-area: value; }
+.hub-ridercard__strip {
+  align-self: stretch; display: grid; place-items: center;
+  font: italic 800 22px/1 var(--font-body); color: var(--ink); background: rgb(255 255 255 / .1);
+}
+.hub-ridercard--you .hub-ridercard__strip { background: linear-gradient(var(--btn-hi), var(--btn-lo));
+  color: var(--white); }
+.hub-ridercard__avatar { width: 56px; height: 62px; }
+.hub-ridercard__avatar path { fill: rgb(255 255 255 / .06); stroke: var(--slot); stroke-width: 3; }
+.hub-ridercard__body { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 12px 0; }
+.hub-ridercard__name {
+  font: 600 19px/1.2 var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hub-ridercard__char { font-size: 14px; color: var(--muted); }
+.hub-ridercard__value { font-size: 22px; text-align: right; }
+/* A narrow card (phones): the time goes under the name. */
+@container (max-width: 360px) {
+  .hub-ridercard__in {
+    grid-template-columns: 44px 56px minmax(0, 1fr); grid-template-areas: "strip avatar body" "strip avatar value";
+    align-content: center;
+  }
+  .hub-ridercard__body { padding-bottom: 0; }
+  .hub-ridercard__value { text-align: left; padding-bottom: 12px; }
+}
+
+/* ---- track card (track browser): 140 x 184 ---- */
+.hub-trackcard { width: 100%; max-width: 280px; }
+.hub-trackcard__link {
+  --c: var(--cut-m);
+  position: relative; display: flex; flex-direction: column; aspect-ratio: 140 / 184;
+  color: var(--ink); text-decoration: none; background: linear-gradient(var(--card-top), var(--card-bottom));
+}
+.hub-trackcard__art { display: block; width: 100%; flex: 1; min-height: 0; object-fit: cover; }
+.hub-trackcard__text { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 16px; }
+.hub-trackcard__type { color: var(--lime); }
+.hub-trackcard__name { font: 600 19px/1.2 var(--font-body); }
+.hub-trackcard__meta { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+
+/* ---- tabs (L1 / R1): links to filtered URLs in static SSR ---- */
+.hub-tabs ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.hub-tab {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px;
+  font: 600 20px/1 var(--font-body); color: rgb(234 247 255 / .72); text-decoration: none;
+  border-bottom: 5px solid transparent;
+}
+.hub-tab:hover { color: var(--white); }
+.hub-tab[aria-current="page"] { color: var(--white); border-bottom-color: var(--orange); }
+
+/* ---- dialog and sheet (native <dialog>; the previews render the same box in place) ---- */
+.hub-dialog {
+  --c: var(--cut-l);
+  width: min(560px, calc(100vw - 32px)); padding: 28px 28px 24px; border: 0; color: var(--ink);
+  background: linear-gradient(var(--panel-top), var(--panel-bottom)), var(--bg-bottom);
+}
+.hub-dialog[open] { animation: hub-rise var(--t-sheet) var(--ease-out) both; }
+.hub-dialog::backdrop, .hub-sheet::backdrop { background: var(--dim); }
+.hub-dialog--network { border-top: 6px solid var(--violet); }
+.hub-dialog--error { border-top: 6px solid var(--red); }
+.hub-dialog__title { margin-bottom: 12px; }
+.hub-dialog__body { color: var(--soft); }
+.hub-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+.hub-dialog--preview { position: relative; margin: 0; width: auto; max-width: 560px; }
+@keyframes hub-rise { from { transform: translateY(30px); opacity: 0; } }
+.hub-sheet {
+  position: fixed; inset: 0 0 0 auto; width: min(480px, 100vw); max-width: 100vw; height: 100%; max-height: 100%;
+  margin: 0; padding: 28px 24px; border: 0; border-left: 2px solid var(--panel-line); color: var(--ink);
+  background: linear-gradient(var(--panel-top), var(--panel-bottom)), var(--bg-bottom);
+}
+.hub-sheet[open] { animation: hub-slide-in var(--t-sheet) var(--ease-out) both; }
+.hub-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.hub-sheet--preview { position: relative; inset: auto; width: 100%; max-width: 480px; height: auto; }
+@keyframes hub-slide-in { from { transform: translateX(100%); } }
+
+/* ---- toast: bottom centre, up 16px, 2.4 s ---- */
+.hub-toast-region { position: fixed; left: 50%; bottom: 24px; z-index: 20; transform: translateX(-50%);
+  pointer-events: none; }
+.hub-toast {
+  --c: var(--cut-s);
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 12px 22px;
+  color: var(--ink); background: linear-gradient(var(--panel-top), var(--panel-bottom)), var(--bg-bottom);
+  animation: hub-toast-in 200ms var(--ease-out) both, hub-toast-out 300ms ease-in 2.1s forwards;
+}
+.hub-toast--network { border-left: 6px solid var(--violet); }
+.hub-toast--error { border-left: 6px solid var(--red); }
+.hub-toast--inline { animation: none; }
+@keyframes hub-toast-in { from { transform: translateY(16px); opacity: 0; } }
+@keyframes hub-toast-out { to { transform: translateY(16px); opacity: 0; visibility: hidden; } }
+
+/* ---- spinner, ping bars, search pips ---- */
+.hub-spinner { display: inline-block; width: 28px; height: 28px; animation: hub-spin 900ms linear infinite; }
+.hub-spinner circle { fill: none; stroke-width: 4; }
+.hub-spinner__track { stroke: rgb(255 255 255 / .15); }
+.hub-spinner__arc { stroke: var(--orange); stroke-linecap: round; stroke-dasharray: 30 100; }
+@keyframes hub-spin { to { transform: rotate(360deg); } }
+.hub-ping { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
+.hub-ping__bar { width: 4px; border-radius: 1px; background: rgb(255 255 255 / .18); }
+.hub-ping__bar:nth-child(1) { height: 25%; } .hub-ping__bar:nth-child(2) { height: 50%; }
+.hub-ping__bar:nth-child(3) { height: 75%; } .hub-ping__bar:nth-child(4) { height: 100%; }
+.hub-ping__bar--on { background: var(--lime); }
+.hub-pips { display: inline-flex; gap: 6px; }
+.hub-pips__pip { width: 9px; height: 9px; border-radius: 50%; background: var(--orange);
+  animation: hub-pip 1.2s ease-in-out infinite both; }
+.hub-pips__pip:nth-child(2) { animation-delay: .2s; } .hub-pips__pip:nth-child(3) { animation-delay: .4s; }
+@keyframes hub-pip { 0%, 80%, 100% { opacity: .25; transform: scale(.8); } 40% { opacity: 1; transform: none; } }
+
+/* ---- the 8-cell code (invites) ---- */
+/* The cells shrink with the viewport so the code stays on one line on a 390px phone. */
+.hub-code { display: inline-flex; flex-wrap: wrap; gap: clamp(4px, 1vw, 6px); margin: 0; }
+.hub-code__cell {
+  --c: 8px;
+  display: grid; place-items: center; width: clamp(30px, 8vw, 40px); aspect-ratio: 40 / 52;
+  font: italic 800 clamp(20px, 6.5vw, 26px)/1 var(--font-body); color: var(--ink);
+  background: linear-gradient(var(--card-top), var(--card-bottom));
+}
+
+/* ---- Blazor's reconnect modal and error bar, in the hub's look ---- */
+.components-reconnect-first-attempt-visible, .components-reconnect-repeated-attempt-visible,
+.components-reconnect-failed-visible, .components-pause-visible, .components-resume-failed-visible,
+.components-rejoining-animation { display: none; }
+#components-reconnect-modal.components-reconnect-show .components-reconnect-first-attempt-visible,
+#components-reconnect-modal.components-reconnect-show .components-rejoining-animation,
+#components-reconnect-modal.components-reconnect-paused .components-pause-visible,
+#components-reconnect-modal.components-reconnect-resume-failed .components-resume-failed-visible,
+#components-reconnect-modal.components-reconnect-retrying .components-reconnect-repeated-attempt-visible,
+#components-reconnect-modal.components-reconnect-retrying .components-rejoining-animation,
+#components-reconnect-modal.components-reconnect-failed .components-reconnect-failed-visible { display: block; }
+.components-reconnect-container { display: flex; flex-direction: column; align-items: center; gap: 14px;
+  text-align: center; }
+.components-rejoining-animation.hub-pips { display: none; }
+#components-reconnect-modal.components-reconnect-show .components-rejoining-animation.hub-pips,
+#components-reconnect-modal.components-reconnect-retrying .components-rejoining-animation.hub-pips {
+  display: inline-flex; }
+#blazor-error-ui {
+  display: none; position: fixed; inset: auto 0 0 0; z-index: 30; padding: 12px var(--gutter);
+  color: var(--badge-host-ink); background: var(--amber); font-weight: 600;
+}
+#blazor-error-ui .reload { color: var(--badge-host-ink); margin-left: 12px; }
+#blazor-error-ui .dismiss { float: right; min-height: 32px; font: inherit; color: inherit; background: none;
+  border: 2px solid currentColor; cursor: pointer; }
+
+/* ---- motion: fades only when reduced motion is asked for (UX1.md) ---- */
+@keyframes hub-fade-in { from { opacity: 0; } }
+@keyframes hub-fade-out { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .hub-plate, .hub-dialog[open], .hub-sheet[open], .hub-toast { animation-name: hub-fade-in; }
+  .hub-toast { animation: hub-fade-in 200ms both, hub-fade-out 300ms ease-in 2.1s forwards; }
+  .hub-focusable:is(:hover, :focus-visible, .hub-focus),
+  .hub-focusable.hub-focusable--card:is(:hover, :focus-visible, .hub-focus) { transform: none; }
+  .hub-focusable:is(:focus-visible, .hub-focus)::before { animation: none; }
+  .hub-spinner { animation-duration: 3s; }
+  .hub-pips__pip { animation: none; opacity: .8; }
+}

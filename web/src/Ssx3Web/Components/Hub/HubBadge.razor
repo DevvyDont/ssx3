@@ -1,0 +1,19 @@
+@* Round WB0 (WEB.md 6.5): the hub's badges: YOU, HOST, AI, AUTO, NOW (the text is upper-cased by CSS). *@
+<span class="hub-badge hub-badge--@Kind.ToString().ToLowerInvariant()">@(Text ?? DefaultText)</span>
+
+@code {
+    /// <summary>Which badge.</summary>
+    [Parameter] public HubBadgeKind Kind { get; set; }
+
+    /// <summary>Other text in the badge's colours (for example "New best").</summary>
+    [Parameter] public string? Text { get; set; }
+
+    private string DefaultText => Kind switch
+    {
+        HubBadgeKind.You => "You",
+        HubBadgeKind.Host => "Host",
+        HubBadgeKind.Ai => "AI",
+        HubBadgeKind.Auto => "Auto",
+        _ => "Now",
+    };
+}

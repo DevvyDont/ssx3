@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Round WB0 (WEB.md 8): Playwright end-to-end tests against the real site: axe-core on every page, the CSP,
+       the live dialogs, and the gallery's snapshots. They start the built site themselves (SiteFixture.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Deque.AxeCore.Playwright" />
+    <PackageReference Include="Microsoft.Playwright" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Ssx3Web/Ssx3Web.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

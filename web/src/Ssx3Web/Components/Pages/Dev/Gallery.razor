@@ -1,0 +1,244 @@
+@page "/dev/gallery"
+@* Round WB0 (WEB.md 8): the component gallery: every Hub component in every state, on the real backdrop. It is
+   WEB.md section 6 made live and the user's review surface for the look. Development only (SecurityHeaders.cs:
+   /dev is 404 elsewhere). Static SSR, except the live demos at the end (Interactive Server). Names, times and
+   scores are samples. *@
+
+<PageTitle>Component gallery - SSX 3 Online</PageTitle>
+<HeadContent><link rel="stylesheet" href="@Assets["css/gallery.css"]" /></HeadContent>
+
+<HubPlate>Gallery</HubPlate>
+<div class="site-wrap site-stack">
+    <HubPanel Cut="HubCut.M">
+        <p class="site-text">Every Hub component (WEB.md 6.5) in every state. Development only. Names, times and
+            scores are samples.</p>
+        <nav class="gallery-toc" aria-label="Sections">
+            <ul>
+                @foreach (var (id, text) in Sections)
+                {
+                    <li><a href="dev/gallery#@id">@text</a></li>
+                }
+            </ul>
+        </nav>
+    </HubPanel>
+
+    <HubPanel Title="Colours" id="colours" class="gallery-section">
+        <div class="gallery-swatches">
+            @foreach (var (css, name, value) in Swatches)
+            {
+                <div class="gallery-swatch">
+                    <span class="gallery-swatch__chip @css"></span>
+                    <span class="gallery-swatch__name">@name</span>
+                    <span class="gallery-swatch__value">@value</span>
+                </div>
+            }
+        </div>
+    </HubPanel>
+
+    <HubPanel Title="Type" id="type" class="gallery-section">
+        <div class="gallery-type">
+            <p class="gallery-type__plate">Plate title, Audiowide</p>
+            <p class="hub-title">Section title, Audiowide</p>
+            <p class="gallery-type__tab">Tab, Saira 600</p>
+            <p>Body text, Saira 400 at 17px. <strong>Names in Saira 600.</strong> Sentence case, short.</p>
+            <p class="hub-caption">Next race &middot; Your place &middot; Riders</p>
+            <p><span class="hub-num gallery-type__numeral">2:41.08</span> <span class="hub-num hub-gap">+0:01.37</span>
+                <span class="hub-num">48,210 pts</span></p>
+        </div>
+    </HubPanel>
+
+    <div class="site-grid">
+        <HubPanel Title="Panel, cut L" id="panels" class="gallery-section">
+            <p class="site-text">The glass panel: gradient, the 2px line, the 3px top light, 20px chamfer.</p>
+        </HubPanel>
+        <HubPanel Title="Cut M" Cut="HubCut.M">
+            <p class="site-text">16px chamfer: cards.</p>
+        </HubPanel>
+        <HubPanel Title="Cut S" Cut="HubCut.S">
+            <Head><a href="dev/gallery#panels">A head link</a></Head>
+            <ChildContent><p class="site-text">14px chamfer: buttons and small boxes.</p></ChildContent>
+        </HubPanel>
+    </div>
+
+    <HubPanel Title="Buttons" id="buttons" class="gallery-section">
+        <div class="gallery-row">
+            <span class="hub-caption gallery-label">Primary and secondary</span>
+            <HubButton>Find a race</HubButton>
+            <HubButton Kind="HubButtonKind.Secondary">Leaderboards</HubButton>
+            <HubButton Href="dev/gallery#buttons">A link as a button</HubButton>
+        </div>
+        <div class="gallery-row">
+            <span class="hub-caption gallery-label">Focus (keyboard or hover): the focus box, nudged right</span>
+            <HubButton ShowFocus="true">Find a race</HubButton>
+            <HubButton Kind="HubButtonKind.Secondary" ShowFocus="true">Leaderboards</HubButton>
+        </div>
+        <div class="gallery-row">
+            <span class="hub-caption gallery-label">Disabled</span>
+            <HubButton Disabled="true">Find a race</HubButton>
+            <HubButton Kind="HubButtonKind.Secondary" Disabled="true">Leaderboards</HubButton>
+        </div>
+    </HubPanel>
+
+    <div class="site-grid">
+        <HubPanel Title="Badges" id="badges" class="gallery-section">
+            <div class="gallery-row">
+                <HubBadge Kind="HubBadgeKind.You" />
+                <HubBadge Kind="HubBadgeKind.Host" />
+                <HubBadge Kind="HubBadgeKind.Ai" />
+                <HubBadge Kind="HubBadgeKind.Auto" />
+                <HubBadge Kind="HubBadgeKind.Now" />
+                <HubBadge Kind="HubBadgeKind.Host" Text="New best" />
+            </div>
+        </HubPanel>
+        <HubPanel Title="Level hexagon" id="hexagon" class="gallery-section">
+            <div class="gallery-row">
+                <LevelHex />
+                <LevelHex Value="7" />
+                <LevelHex Value="42" Size="44" />
+            </div>
+        </HubPanel>
+        <HubPanel Title="Signals" id="signals" class="gallery-section">
+            <div class="gallery-row">
+                <HubSpinner />
+                <Pips />
+                @for (var level = 0; level <= 4; level++)
+                {
+                    <PingBars Level="level" />
+                }
+            </div>
+        </HubPanel>
+    </div>
+
+    <HubPanel Title="Last match" id="rows" class="gallery-section">
+        <Head><span class="hub-caption">Snow Jam &middot; Race &middot; rows</span></Head>
+        <ChildContent>
+            <ol class="hub-rows">
+                <HubRow Place="1" Slot="3" Name="snowcat" Detail="Psymon" Value="@HubFormat.Time(159710)"
+                        Href="dev/gallery#rows" />
+                <HubRow Place="2" Slot="1" Name="FreshTracks" Detail="Zoe" IsYou="true"
+                        Value="@HubFormat.Gap(1370)" ValueClass="hub-gap">
+                    <Badges><HubBadge Kind="HubBadgeKind.You" /><HubBadge Kind="HubBadgeKind.Host" /></Badges>
+                </HubRow>
+                <HubRow Place="3" Slot="2" Name="kaori_s" Detail="Kaori" Value="@HubFormat.Gap(4810)"
+                        ValueClass="hub-gap" Href="dev/gallery#rows" ShowFocus="true" />
+                <HubRow Place="4" Slot="5" Name="AI rider" Detail="Mac" IsAi="true" Value="@HubFormat.Gap(8190)"
+                        ValueClass="hub-gap">
+                    <Badges><HubBadge Kind="HubBadgeKind.Ai" /></Badges>
+                </HubRow>
+                <HubRow Place="5" Slot="4" Name="jmac" Detail="Elise" Value="@HubFormat.Gap(12420)"
+                        ValueClass="hub-gap">
+                    <Badges><HubBadge Kind="HubBadgeKind.Auto" /></Badges>
+                </HubRow>
+                <HubRow Slot="6" IsOpen="true" />
+            </ol>
+        </ChildContent>
+    </HubPanel>
+
+    <HubPanel Title="Places" id="places" class="gallery-section">
+        <div class="gallery-row">
+            @for (var place = 1; place <= 6; place++)
+            {
+                <span class="hub-place hub-place--@place">@place</span>
+            }
+        </div>
+    </HubPanel>
+
+    <HubPanel Title="Rider cards" id="cards" class="gallery-section">
+        <div class="gallery-cards">
+            <RiderCard StartNumber="1" Slot="1" Name="FreshTracks" Character="Zoe" IsYou="true"
+                       Value="@HubFormat.Time(161080)">
+                <Badges><HubBadge Kind="HubBadgeKind.You" /></Badges>
+            </RiderCard>
+            <RiderCard StartNumber="3" Slot="3" Name="snowcat" Character="Psymon" Value="@HubFormat.Time(159710)" />
+            <RiderCard StartNumber="5" Slot="5" Name="AI rider" Character="Mac">
+                <Badges><HubBadge Kind="HubBadgeKind.Ai" /></Badges>
+            </RiderCard>
+        </div>
+    </HubPanel>
+
+    <HubPanel Title="Track cards" id="tracks" class="gallery-section">
+        <div class="gallery-tracks">
+            <TrackCard Name="Snow Jam" Type="Race" Peak="Peak 1" Badge="Record" Href="dev/gallery#tracks" />
+            <TrackCard Name="Crow's Nest" Type="Big Air" Peak="Peak 1" Badge="New" Href="dev/gallery#tracks" />
+            <TrackCard Name="The Junction" Type="Super Pipe" Peak="Peak 1" Href="dev/gallery#tracks"
+                       ShowFocus="true" />
+        </div>
+    </HubPanel>
+
+    <HubPanel Title="Tabs" id="tabs" class="gallery-section">
+        <HubTabs Label="Game" Tabs="GameTabs" />
+    </HubPanel>
+
+    <HubPanel Title="Dialogs" id="dialogs" class="gallery-section">
+        <div class="gallery-previews">
+            <HubDialog Preview="true" Title="End the race?">
+                <ChildContent><p>Race 212 on Snow Jam ends for all riders. Their results are kept.</p></ChildContent>
+                <Actions>
+                    <HubButton Kind="HubButtonKind.Secondary">Keep racing</HubButton>
+                    <HubButton>End the race</HubButton>
+                </Actions>
+            </HubDialog>
+            <HubDialog Preview="true" Title="Connection lost" Tone="HubTone.Network">
+                <ChildContent><p>The server stopped answering. Your result is safe.</p></ChildContent>
+                <Actions><HubButton>Back to the lobby</HubButton></Actions>
+            </HubDialog>
+            <HubDialog Preview="true" Title="Ban failed" Tone="HubTone.Error">
+                <ChildContent><p>The hub refused the request: the account no longer exists.</p></ChildContent>
+                <Actions><HubButton>OK</HubButton></Actions>
+            </HubDialog>
+        </div>
+    </HubPanel>
+
+    <div class="gallery-previews">
+        <HubPanel Title="Sheet" id="sheet" class="gallery-section">
+            <HubSheet Preview="true" Title="snowcat">
+                <p class="hub-caption">Rider</p>
+                <p>Member since Dec 7 &middot; 0.4.1</p>
+            </HubSheet>
+        </HubPanel>
+        <HubPanel Title="Toasts and code" id="toasts" class="gallery-section">
+            <div class="site-stack">
+                <HubToast Inline="true">Race ended</HubToast>
+                <HubToast Inline="true" Tone="HubTone.Network">Reconnecting to the server</HubToast>
+                <HubToast Inline="true" Tone="HubTone.Error">Couldn't end the race</HubToast>
+                <CodeCells Code="K7QX2M9D" />
+            </div>
+        </HubPanel>
+    </div>
+
+    <HubPanel Title="Live demos" id="live" class="gallery-section">
+        <InteractiveDemos @rendermode="InteractiveServer" />
+    </HubPanel>
+</div>
+
+@code {
+    private static readonly (string Id, string Text)[] Sections =
+    [
+        ("colours", "Colours"), ("type", "Type"), ("panels", "Panels"), ("buttons", "Buttons"),
+        ("badges", "Badges"), ("hexagon", "Level"), ("signals", "Signals"), ("rows", "Rows"),
+        ("places", "Places"), ("cards", "Rider cards"), ("tracks", "Track cards"), ("tabs", "Tabs"),
+        ("dialogs", "Dialogs"), ("sheet", "Sheet"), ("toasts", "Toasts and code"), ("live", "Live demos"),
+    ];
+
+    private static readonly (string Css, string Name, string Value)[] Swatches =
+    [
+        ("sw-ink", "Ink", "#EAF7FF"), ("sw-soft", "Soft", "#BFE3F2"), ("sw-muted", "Muted", "#A9D6EA"),
+        ("sw-caption", "Caption", "#9FD3EA"), ("sw-bg", "Backdrop", "#0C2E5A \u2192 #04141E"),
+        ("sw-panel", "Glass", "panel top \u2192 bottom"), ("sw-card", "Card", "#0E4660 \u2192 #052030"),
+        ("sw-orange", "Orange (edges)", "#FF6A22"), ("sw-orange-hi", "Orange hi", "#FF8638"),
+        ("sw-orange-lo", "Orange lo", "#E9530F"), ("sw-plate", "Plate", "#EE5A14 \u2192 #D4470C"),
+        ("sw-btn", "Button", "#CC450C \u2192 #B23A09"), ("sw-orange-text", "Orange text", "#C2410C"),
+        ("sw-lime", "Lime", "#B8F03C"), ("sw-amber", "Amber", "#FFC23D"), ("sw-red", "Red", "#FF4E4E"),
+        ("sw-gap", "Gap text", "#FF9A9A"), ("sw-violet", "Violet", "#B18CFF"), ("sw-gold", "Gold", "#F5C83C"),
+        ("sw-silver", "Silver", "#C8D0D8"), ("sw-bronze", "Bronze", "#C8803C"),
+        ("sw-bronze-text", "Bronze text", "#E0A066"),
+        ("sw-p1", "Slot 1", "#46A0FF"), ("sw-p2", "Slot 2", "#50E010"), ("sw-p3", "Slot 3", "#FF9600"),
+        ("sw-p4", "Slot 4", "#EB6EC8"), ("sw-p5", "Slot 5", "#F5E63C"), ("sw-p6", "Slot 6", "#00D7D7"),
+    ];
+
+    private static readonly HubTab[] GameTabs =
+    [
+        new("SSX 3", "dev/gallery#tabs", Active: true), new("SSX (2000)", "dev/gallery#tabs"),
+        new("SSX Tricky", "dev/gallery#tabs"), new("Custom", "dev/gallery#tabs"),
+    ];
+}

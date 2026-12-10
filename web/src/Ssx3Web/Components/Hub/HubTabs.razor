@@ -1,0 +1,19 @@
+@* Round WB0 (WEB.md 6.5): tabs (L1 / R1) with the 5px orange underline. In static SSR a tab is a link to a filtered
+   URL, so this is a navigation list with aria-current, not an ARIA tablist (that needs arrow-key handling; an
+   interactive admin page that swaps panels in place would add it). *@
+<nav class="hub-tabs" aria-label="@Label">
+    <ul>
+        @foreach (var tab in Tabs)
+        {
+            <li><a class="hub-tab" href="@tab.Href" aria-current="@(tab.Active ? "page" : null)">@tab.Text</a></li>
+        }
+    </ul>
+</nav>
+
+@code {
+    /// <summary>What the tabs choose, for screen readers ("Game").</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The tabs.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HubTab> Tabs { get; set; } = [];
+}

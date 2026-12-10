@@ -1,0 +1,41 @@
+@* Round WB0 (WEB.md 6.5): buttons (PcHubUiButton): primary is the plate's orange, secondary is glass; chamfer 14,
+   at least 44x44. A button with Href is a link. *@
+@if (Href is not null)
+{
+    <a href="@Href" class="@Css" @attributes="Attributes">@ChildContent</a>
+}
+else
+{
+    <button type="@Type" class="@Css" disabled="@Disabled" @onclick="OnClick"
+            @attributes="Attributes">@ChildContent</button>
+}
+
+@code {
+    /// <summary>Primary or secondary.</summary>
+    [Parameter] public HubButtonKind Kind { get; set; } = HubButtonKind.Primary;
+
+    /// <summary>A link target: renders an <c>&lt;a&gt;</c>.</summary>
+    [Parameter] public string? Href { get; set; }
+
+    /// <summary>The button's type (button by default; submit in forms).</summary>
+    [Parameter] public string Type { get; set; } = "button";
+
+    /// <summary>Disabled.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Show the focus box without focus (the gallery).</summary>
+    [Parameter] public bool ShowFocus { get; set; }
+
+    /// <summary>The click handler (interactive components only).</summary>
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+    /// <summary>The label.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Other attributes, passed through.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string Css =>
+        $"hub-btn hub-btn--{(Kind == HubButtonKind.Primary ? "primary" : "secondary")} hub-focusable"
+        + (ShowFocus ? " hub-focus" : "");
+}

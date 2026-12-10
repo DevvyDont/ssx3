@@ -1,0 +1,21 @@
+@* Round WB0 (WEB.md 6.5): the level hexagon; empty until progression exists. The number is HTML over the SVG
+   (Razor reserves <text>). *@
+<span class="hub-hex@(Size >= 40 ? " hub-hex--lg" : "")" role="img" aria-label="@Label">
+    <svg width="@Size" height="@(Size * 30 / 26)" viewBox="0 0 26 30" aria-hidden="true">
+        <path class="hub-hex__shape" d="M13 1.5 24.5 8v14L13 28.5 1.5 22V8Z" />
+    </svg>
+    @if (Value is not null)
+    {
+        <span class="hub-hex__value" aria-hidden="true">@Value</span>
+    }
+</span>
+
+@code {
+    /// <summary>The level, or none.</summary>
+    [Parameter] public int? Value { get; set; }
+
+    /// <summary>The width in pixels (the height follows); 40 and up uses the larger number.</summary>
+    [Parameter] public int Size { get; set; } = 30;
+
+    private string Label => Value is null ? "No level yet" : $"Level {Value}";
+}

@@ -1,0 +1,68 @@
+@* Round WB0 (WEB.md 8): the gallery's live demos (Interactive Server, as the admin panel will run): a real modal
+   dialog, the sheet and a toast. The e2e tests drive these. *@
+
+<div class="gallery-row" data-live="@(live ? "ready" : "prerendered")">
+    <HubButton Kind="HubButtonKind.Secondary" OnClick="() => dialogOpen = true" data-test="open-dialog">
+        Open a dialog
+    </HubButton>
+    <HubButton Kind="HubButtonKind.Secondary" OnClick="() => sheetOpen = true" data-test="open-sheet">
+        Open a sheet
+    </HubButton>
+    <HubButton Kind="HubButtonKind.Secondary" OnClick="ShowToastAsync" data-test="show-toast">
+        Show a toast
+    </HubButton>
+</div>
+
+<HubDialog @bind-Open="dialogOpen" Title="End the race?">
+    <ChildContent><p>Race 212 on Snow Jam ends for all riders. Their results are kept.</p></ChildContent>
+    <Actions>
+        <HubButton Kind="HubButtonKind.Secondary" OnClick="() => dialogOpen = false">Keep racing</HubButton>
+        <HubButton OnClick="EndRaceAsync">End the race</HubButton>
+    </Actions>
+</HubDialog>
+
+<HubSheet @bind-Open="sheetOpen" Title="snowcat">
+    <p class="hub-caption">Rider</p>
+    <p>Member since Dec 7 &middot; 0.4.1</p>
+</HubSheet>
+
+<HubToast Key="toastKey" Message="@toast" />
+
+@code {
+    private bool live;
+    private bool dialogOpen;
+    private bool sheetOpen;
+    private string? toast;
+    private int toastKey;
+
+    /// <inheritdoc />
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // The e2e tests wait for this: clicks do nothing until the circuit is up.
+        if (firstRender && RendererInfo.IsInteractive)
+        {
+            live = true;
+            StateHasChanged();
+        }
+    }
+
+    private Task EndRaceAsync()
+    {
+        dialogOpen = false;
+        return ShowToastAsync("Race ended");
+    }
+
+    private Task ShowToastAsync() => ShowToastAsync("Race ended");
+
+    private async Task ShowToastAsync(string message)
+    {
+        var key = ++toastKey;
+        toast = message;
+        StateHasChanged();
+        await Task.Delay(TimeSpan.FromSeconds(2.6));
+        if (key == toastKey)
+        {
+            toast = null;
+        }
+    }
+}

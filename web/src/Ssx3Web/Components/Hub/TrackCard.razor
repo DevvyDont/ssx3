@@ -1,0 +1,42 @@
+@* Round WB0 (WEB.md 6.5, 6.8): a track browser card, 140x184: an original SVG in place of the game's course picture,
+   the lime type label, and a badge (Record / New) where the hub shows NOW. *@
+<div class="hub-trackcard">
+    <a class="hub-trackcard__link hub-focusable hub-focusable--card@(ShowFocus ? " hub-focus" : "")" href="@Href">
+        <img class="hub-trackcard__art" src="@(Art ?? Assets["art/tracks/generic.svg"])" alt=""
+             width="280" height="240" />
+        <span class="hub-trackcard__text">
+            <span class="hub-caption hub-trackcard__type">@Type</span>
+            <span class="hub-trackcard__name">@Name</span>
+            <span class="hub-trackcard__meta">
+                @Peak
+                @if (Badge is not null)
+                {
+                    <HubBadge Kind="HubBadgeKind.Now" Text="@Badge" />
+                }
+            </span>
+        </span>
+    </a>
+</div>
+
+@code {
+    /// <summary>The course name.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    /// <summary>The event type: Race, Slopestyle, Big Air, Super Pipe, Backcountry.</summary>
+    [Parameter] public string? Type { get; set; }
+
+    /// <summary>The peak (or pack).</summary>
+    [Parameter] public string? Peak { get; set; }
+
+    /// <summary>The badge text: "Record", "New".</summary>
+    [Parameter] public string? Badge { get; set; }
+
+    /// <summary>The card's link.</summary>
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+
+    /// <summary>The illustration (art/tracks/&lt;COURSES key&gt;.svg); a generic one by default.</summary>
+    [Parameter] public string? Art { get; set; }
+
+    /// <summary>Show the focus box without focus (the gallery).</summary>
+    [Parameter] public bool ShowFocus { get; set; }
+}

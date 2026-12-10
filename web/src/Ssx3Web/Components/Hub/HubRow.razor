@@ -1,0 +1,76 @@
+@* Round WB0 (WEB.md 5 "Race result", 6.5): a roster or result row: place, slot bar, name and detail, badges,
+   value. Your row has the orange wash and outline; an open slot is dashed. Rows go in an <ol class="hub-rows">. *@
+<li class="@Css">
+    @if (Href is not null)
+    {
+        <a class="hub-row__link hub-focusable@(ShowFocus ? " hub-focus" : "")" href="@Href">@Inner</a>
+    }
+    else
+    {
+        @Inner
+    }
+</li>
+
+@code {
+    /// <summary>The place (1-3 in gold, silver and bronze).</summary>
+    [Parameter] public int? Place { get; set; }
+
+    /// <summary>The rider's slot, 1 to 6.</summary>
+    [Parameter] public int Slot { get; set; } = 1;
+
+    /// <summary>The rider name ("AI rider" for bots).</summary>
+    [Parameter] public string? Name { get; set; }
+
+    /// <summary>The second line: the character.</summary>
+    [Parameter] public string? Detail { get; set; }
+
+    /// <summary>The value: a time, gap or score.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>Extra classes for the value (hub-gap for a gap).</summary>
+    [Parameter] public string? ValueClass { get; set; }
+
+    /// <summary>Badges after the name.</summary>
+    [Parameter] public RenderFragment? Badges { get; set; }
+
+    /// <summary>The signed-in rider's row.</summary>
+    [Parameter] public bool IsYou { get; set; }
+
+    /// <summary>An AI rider (lighter name, no profile link).</summary>
+    [Parameter] public bool IsAi { get; set; }
+
+    /// <summary>An open slot.</summary>
+    [Parameter] public bool IsOpen { get; set; }
+
+    /// <summary>A link for the whole row (a profile or result).</summary>
+    [Parameter] public string? Href { get; set; }
+
+    /// <summary>Show the focus box without focus (the gallery).</summary>
+    [Parameter] public bool ShowFocus { get; set; }
+
+    private string Css => "hub-row" + (IsYou ? " hub-row--you" : "") + (IsAi ? " hub-row--ai" : "")
+        + (IsOpen ? " hub-row--open" : "");
+
+    private RenderFragment Inner => @<text>
+        @if (Place is not null)
+        {
+            <span class="hub-place hub-place--@Place"><span class="hub-visually-hidden">Place </span>@Place</span>
+        }
+        <SlotBar Slot="Slot" />
+        <span class="hub-row__who">
+            <span class="hub-row__name">@(IsOpen ? "Open slot" : Name)</span>
+            @if (Detail is not null)
+            {
+                <span class="hub-row__detail">@Detail</span>
+            }
+        </span>
+        @if (Badges is not null)
+        {
+            <span class="hub-row__badges">@Badges</span>
+        }
+        @if (Value is not null)
+        {
+            <span class="hub-row__value hub-num @ValueClass">@Value</span>
+        }
+    </text>;
+}

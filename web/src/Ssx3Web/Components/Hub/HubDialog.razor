@@ -1,0 +1,32 @@
+@* Round WB0 (WEB.md 6.5): the dialog (PcUiDialog): a native <dialog>, a 6px violet (network) or red (error) top
+   strip, the safe choice first and the primary last in Actions. *@
+@inherits HubModalBase
+@if (Preview)
+{
+    <div class="hub-dialog hub-dialog--preview hub-dialog--@HubCss.Tone(Tone)" role="group" aria-labelledby="@TitleId">
+        @Content
+    </div>
+}
+else
+{
+    <dialog @ref="Element" class="hub-dialog hub-dialog--@HubCss.Tone(Tone)" aria-labelledby="@TitleId">
+        @Content
+    </dialog>
+}
+
+@code {
+    /// <summary>The tone.</summary>
+    [Parameter] public HubTone Tone { get; set; }
+
+    /// <summary>The buttons: the safe choice first, the primary last.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    private RenderFragment Content => @<text>
+        <h2 id="@TitleId" class="hub-title hub-dialog__title">@Title</h2>
+        <div class="hub-dialog__body">@ChildContent</div>
+        @if (Actions is not null)
+        {
+            <div class="hub-dialog__actions">@Actions</div>
+        }
+    </text>;
+}

@@ -1,0 +1,26 @@
+@* Round WB0 (WEB.md 3.4, 6, 7): the document. No <ImportMap />: it renders an inline script, which the CSP blocks;
+   scripts are loaded by their fingerprinted URLs instead. noindex until the site goes public (Q-WEB2). *@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#0C2E5A" />
+    <BasePath />
+    <ResourcePreloader />
+    <link rel="preload" href="fonts/Audiowide-Regular.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="fonts/Saira-Latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="@Assets["css/tokens.css"]" />
+    <link rel="stylesheet" href="@Assets["css/fonts.css"]" />
+    <link rel="stylesheet" href="@Assets["css/hub.css"]" />
+    <link rel="stylesheet" href="@Assets["css/site.css"]" />
+    <link rel="icon" href="@Assets["favicon.svg"]" type="image/svg+xml" />
+    <HeadOutlet />
+</head>
+<body>
+    <Routes />
+    <ReconnectModal />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+</html>

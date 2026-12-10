@@ -1,0 +1,21 @@
+@* Round WB0 (WEB.md 5 "Admin accounts", 6.5): the sheet from the right (the hub's Match options sheet): admin detail
+   panes; 220 ms in, the page dimmed. *@
+@inherits HubModalBase
+@if (Preview)
+{
+    <div class="hub-sheet hub-sheet--preview" role="group" aria-labelledby="@TitleId">@Content</div>
+}
+else
+{
+    <dialog @ref="Element" class="hub-sheet" aria-labelledby="@TitleId">@Content</dialog>
+}
+
+@code {
+    private RenderFragment Content => @<text>
+        <div class="hub-sheet__head">
+            <h2 id="@TitleId" class="hub-title">@Title</h2>
+            <HubButton Kind="HubButtonKind.Secondary" OnClick="CloseAsync">Close</HubButton>
+        </div>
+        @ChildContent
+    </text>;
+}

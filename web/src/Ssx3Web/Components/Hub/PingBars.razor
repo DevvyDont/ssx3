@@ -1,0 +1,25 @@
+@* Round WB0 (WEB.md 5 "Home", 6.5): the ping bars, 0 to 4 lit. *@
+<span class="hub-ping" role="img" aria-label="@Label">
+    @for (var i = 1; i <= 4; i++)
+    {
+        <span class="hub-ping__bar@(i <= Level ? " hub-ping__bar--on" : "")"></span>
+    }
+</span>
+
+@code {
+    private static readonly string[] Words = ["none", "poor", "fair", "good", "excellent"];
+
+    /// <summary>Bars lit, 0 to 4.</summary>
+    [Parameter] public int Level { get; set; }
+
+    private string Label => $"Connection: {Words[Level]}";
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (Level is < 0 or > 4)
+        {
+            throw new ArgumentOutOfRangeException(nameof(Level), Level, "Ping bars light 0 to 4.");
+        }
+    }
+}

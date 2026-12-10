@@ -1,0 +1,17 @@
+@* Round WB0 (WEB.md 6.5): a rider slot's colour bar (p1-p6): always beside a name or number, never colour alone,
+   so it is hidden from screen readers. *@
+<span class="hub-slotbar hub-slot-@Slot" aria-hidden="true"></span>
+
+@code {
+    /// <summary>The slot, 1 to 6.</summary>
+    [Parameter, EditorRequired] public int Slot { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (Slot is < 1 or > 6)
+        {
+            throw new ArgumentOutOfRangeException(nameof(Slot), Slot, "A slot is 1 to 6.");
+        }
+    }
+}

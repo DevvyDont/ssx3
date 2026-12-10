@@ -1,0 +1,29 @@
+@page "/error"
+@using System.Diagnostics
+@* Round WB0: the error page (UseExceptionHandler outside Development). Shows only the request id, never details. *@
+
+<PageTitle>Error - SSX 3 Online</PageTitle>
+
+<HubPlate>Error</HubPlate>
+<div class="site-wrap site-stack">
+    <HubPanel>
+        <p class="site-text">Something went wrong while loading this page. Try again in a moment.</p>
+        @if (!string.IsNullOrEmpty(RequestId))
+        {
+            <p class="site-text">Request id: <code>@RequestId</code></p>
+        }
+    </HubPanel>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    /// <summary>The request's trace id, for the logs.</summary>
+    [PersistentState]
+    public string? RequestId { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnInitialized() =>
+        RequestId ??= Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

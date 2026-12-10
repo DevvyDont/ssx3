@@ -1,0 +1,22 @@
+/* Round WB0 (WEB.md 6.6): the page frame: the backdrop, the content column, the footer. The header and its
+   navigation come with round WB1's shell. Breakpoints: 640, 960, 1280. */
+.site {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background:
+    url("../art/backdrop-mountains.svg") center bottom / max(1200px, 100%) auto no-repeat,
+    radial-gradient(ellipse 70% 40% at 50% 0%, var(--glow), transparent 70%),
+    linear-gradient(var(--bg-top), var(--bg-bottom) 70%);
+}
+.site-main { flex: 1; padding-bottom: 72px; }
+.site-wrap { width: 100%; max-width: var(--page-max); margin: 0 auto; padding-inline: var(--gutter); }
+.site-stack { display: flex; flex-direction: column; gap: 24px; }
+.site-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 24px; }
+.site-text { max-width: 68ch; color: var(--soft); }
+.site-text + .site-text { margin-top: 12px; }
+.site-footer { font-size: 14px; color: var(--muted); background: rgb(4 20 30 / .72);
+  border-top: 1px solid var(--panel-line); }
+.site-footer__inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px;
+  padding-block: 28px 36px; }
+.site-footer__note { max-width: 72ch; }

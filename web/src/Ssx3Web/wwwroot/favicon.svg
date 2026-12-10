@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Round WB0: the site's icon, original: the level hexagon with an orange slash. -->
+  <path d="M16 2 28 9v14l-12 7-12-7V9Z" fill="#124A7A" stroke="#78D6F5" stroke-width="2.5"/>
+  <path d="M19 8h5l-11 16H8Z" fill="#EE5A14"/>
+</svg>

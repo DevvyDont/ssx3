@@ -1,0 +1,10 @@
+@* Round WB0 (WEB.md 6.5): the title plate (PcHubUiPlate): the page's h1, bleeding off the left edge, with a "/"
+   end; it slides in from -120px. Place it outside the content column (it aligns its text with the column). *@
+<div class="hub-plate-row">
+    <h1 class="hub-plate">@ChildContent</h1>
+</div>
+
+@code {
+    /// <summary>The page title.</summary>
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+}

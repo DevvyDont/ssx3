@@ -1,0 +1,56 @@
+# The website (web/; docs/online/WEB.md 8, round WB0, Q-WEB4): build, the component tests, the vulnerable-package
+# check and the browser tests (axe-core, the CSP, the live dialogs) on every change under web/. It runs
+# web/build.sh, the same script as a developer's machine: the SDK is the one pinned there, checked by sha512.
+# No secrets; the token is read-only. Actions are pinned by commit (the tag in the comment).
+name: web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "tools/pc/env.sh"
+      - ".github/workflows/web.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - "tools/pc/env.sh"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain folder
+        run: echo "SSX3_DEPS=$RUNNER_TEMP/deps" >> "$GITHUB_ENV"
+
+      - name: .NET SDK (pinned in web/build.sh)
+        run: web/build.sh sdk
+
+      - name: Chromium for the browser tests
+        run: web/build.sh browsers --with-deps
+
+      - name: Restore (locked), build, tests, vulnerable packages, browser tests
+        run: web/build.sh ci
+
+      - name: Gallery snapshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery
+          path: web/TestResults/gallery/
+          if-no-files-found: ignore
+          retention-days: 14

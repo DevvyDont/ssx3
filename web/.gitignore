@@ -1,0 +1,5 @@
+# Round WB0: build outputs and test results (WEB.md 9)
+bin/
+obj/
+TestResults/
+*.part

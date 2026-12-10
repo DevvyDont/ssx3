@@ -1,0 +1,46 @@
+@* Round WB0 (WEB.md 6.5, 6.8): the results / loading card: chamfer 16, the start-number strip (orange for you), and
+   an original slot-coloured hexagon where the game shows a portrait. The card is a size container: below 360px
+   wide the time moves under the name (hub.css). *@
+<article class="hub-ridercard@(IsYou ? " hub-ridercard--you" : "") hub-slot-@Slot" aria-label="@Name">
+  <div class="hub-ridercard__in">
+    <span class="hub-ridercard__strip"><span class="hub-visually-hidden">Start number </span>@StartNumber</span>
+    <svg class="hub-ridercard__avatar" viewBox="0 0 56 62" aria-hidden="true">
+        <path d="M28 3 53 17v28L28 59 3 45V17Z" />
+    </svg>
+    <div class="hub-ridercard__body">
+        <p class="hub-ridercard__name">@Name</p>
+        <p class="hub-ridercard__char">@Character</p>
+        @if (Badges is not null)
+        {
+            <div class="hub-row__badges">@Badges</div>
+        }
+    </div>
+    @if (Value is not null)
+    {
+        <p class="hub-ridercard__value hub-num">@Value</p>
+    }
+  </div>
+</article>
+
+@code {
+    /// <summary>The start number.</summary>
+    [Parameter] public int StartNumber { get; set; }
+
+    /// <summary>The rider's slot, 1 to 6.</summary>
+    [Parameter] public int Slot { get; set; } = 1;
+
+    /// <summary>The rider name.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    /// <summary>The character's name, as text.</summary>
+    [Parameter] public string? Character { get; set; }
+
+    /// <summary>A time, place or score.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>Badges.</summary>
+    [Parameter] public RenderFragment? Badges { get; set; }
+
+    /// <summary>The signed-in rider's card.</summary>
+    [Parameter] public bool IsYou { get; set; }
+}

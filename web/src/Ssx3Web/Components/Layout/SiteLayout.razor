@@ -1,0 +1,19 @@
+@* Round WB0 (WEB.md 6.2, 6.6): the page frame: the backdrop, main, and the footer every page carries. The header
+   and its navigation come with round WB1's shell. *@
+@inherits LayoutComponentBase
+
+<div class="site">
+    <main class="site-main">@Body</main>
+    <footer class="site-footer">
+        <div class="site-wrap site-footer__inner">
+            <p class="site-footer__note">A fan project. Not affiliated with or endorsed by Electronic Arts. SSX is a
+                trademark of Electronic Arts. You need your own copy of the game.</p>
+        </div>
+    </footer>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Something went wrong on this page.
+    <a href="." class="reload">Reload</a>
+    <button type="button" class="dismiss">Dismiss</button>
+</div>

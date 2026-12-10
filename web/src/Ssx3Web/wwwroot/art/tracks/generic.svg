@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB0 (WEB.md 6.8): an original, generic course illustration for track cards until a course has its own
+       (art/tracks/<COURSES key>.svg, round WB5). Sky, snow, a dashed orange route. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1B6A9A"/><stop offset="1" stop-color="#7FC4E4"/>
+    </linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <path d="M0 240V150l60-50 40 30 70-80 50 50 60-40V240Z" fill="#3E7FA6"/>
+  <path d="M170 50l26 34-14-2-10 18-12-22-12 10-8-8Zm-70 80l-14 0 6-10Z" fill="#F2FAFF"/>
+  <path d="M0 240V196q70-30 140-14t140-26V240Z" fill="#F2FAFF"/>
+  <path d="M168 58q-34 60 4 96t-46 86" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8"
+    stroke-linecap="round"/>
+</svg>
