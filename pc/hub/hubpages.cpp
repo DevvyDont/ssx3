@@ -584,7 +584,9 @@ struct cPCHubFound : public cPCHubPage {
 
 struct cPCHubLobby : public cPCHubPage {
     enum { kRowReady = kPcHubSlots, kRowStart, kRowLeave, kRiderRows };
-    enum { kSetTrack, kSetMode, kSetEmpty, kSetVisibility, kSetRegion, kSetRows };
+    // round PM (fork issue #49): the Empty Slots row is gone: the Rules sheet's AI riders (PcHubRules::ai) is the one
+    // control (kSetEmpty matches no row; the lobby's emptySlots stays 0)
+    enum { kSetTrack, kSetMode, kSetVisibility, kSetRegion, kSetRows, kSetEmpty = -1 };
 
     cPCHubLobby(cUIEngine* engine, int tab)
         : cPCHubPage(engine, "Lobby", "lobby", kLobbyTabs, 2), mStartTab(tab), mKick(0)
@@ -611,7 +613,7 @@ struct cPCHubLobby : public cPCHubPage {
         const PcHubLobby& l = PcHubGetLobby();
         char* b = label(row);
         if (tab == 1) {
-            static const char* const kLabels[kSetRows] = {"Track", "Mode", "Empty Slots", "Lobby", "Region"};
+            static const char* const kLabels[kSetRows] = {"Track", "Mode", "Lobby", "Region"};
             return row < kSetRows ? kLabels[row] : "";
         }
         if (row < l.count)
@@ -756,7 +758,9 @@ struct cPCHubLobby : public cPCHubPage {
         snprintf(lines[n++], kLineMax, "%s", PcPacksModeName(l.settings.track.mode));
         snprintf(lines[n++], kLineMax, "Code: %s", PcHubCodeHidden() ? "****** (hidden)" : l.code);   // round H7
         snprintf(lines[n++], kLineMax, "%s, region Auto", kVisibility[l.settings.visibility & 1]);
-        snprintf(lines[n++], kLineMax, "Open slots: %s", kEmpty[l.settings.emptySlots & 1]);
+        const int ai = !l.settings.emptySlots && l.settings.rules.ai     // round PM: the AI riders rule (races only)
+                       && PcHubEventTakesAi(PcHubTrackEvent(l.settings.track));
+        snprintf(lines[n++], kLineMax, "Open slots: %s", kEmpty[!ai]);
         snprintf(lines[n++], kLineMax, "%s", l.state == kPcHubLobbyStarting ? "Starting..." : "");
         return RuleLines(lines, n, kMaxLines, true);
     }
