@@ -230,3 +230,72 @@ section is 0.2-5.3 MB of global page; two riders on different peaks need two set
   barrier removes the dependence either way. N0f should confirm it with the barrier implemented.
 - Course 1's name (`BRA2`) and the other courses' event names: the debug FE order is used here.
 - Split screen (2 foci, 22,500-unit radius) online and the spectator camera: presentation only, not measured.
+
+## 7. A section commit without the stall; spectating across zones (round SP, 2026-12-09; fork issues #30, #37)
+
+**#30, measured.** The user's 3-player All Peaks (0.4.0-alpha) froze every machine at each section commit of the
+multi-rider world (MODES_ONLINE.md 8, 18): 110-290 ms on the test PCs and on the race server alike. A wall-clock
+sampler on the main thread and per-frame disc counters (Linux loopback, scratch only) found the cost is not the CPU
+(the stream's decompression, `REF_decode`, about 3.5 ms in all) but the stream's shape: one stream buffer, emptied
+once a frame by main under the game's stream pause, refilled by the CD reader thread (EE priority 12, under main's 1)
+only while main waits for the next vblank: 0.3-0.7 MB a frame, 2-13 frames a commit. Then, on an online client: the
+ring's restart (`PageHash` over 14,533 arena pages: 11-19 ms), waiting for the server's own slower settle, the
+confirmed-only ticks around the commit (one round trip before it, kSettleLock's 8 after).
+
+**#30, changed (fork, pc/net/freeride.cpp `Pump`; host/plat/eekernel.c `HostYieldEeThreads`).**
+- A load commit runs the stream pause's own frame work in rounds within its frame: the world's update with the
+  bandwidth limit lifted, the views', the section manager's while its stream is not ready; between rounds main lets
+  every other ready EE thread run until each waits (`HostYieldEeThreads`: the reader's chain of reads goes on to its
+  end; no kernel time passes). Until the sections are in (the settle test without the views' pause flag), and the
+  views' pages too, at most 100 ms a frame.
+- Sections still out after that hold the next frames whole (race_hold: drawn, not simulated), each pumping on. So
+  the tick after the commit always runs on the loaded sections and after their scripts, whatever the frames it took:
+  an offline All Peaks pumped one round a frame (6 held frames at commit 1, 3 at commit 2) hashes as one pumped at
+  once (every group but rand.bx, the presentation's, to race tick 15,000). Before, the tick after the commit ran on
+  the old sections and the next one on the new: a run's state after a commit differs from 0.4.0's (not a desync:
+  every machine runs the same code).
+- Unloads run with the ticks as before. An online client keeps its confirmed-only ticks after the commit
+  (`sLockUntil`, which a settle within the frame never set).
+- The ring's start: `PageHash` runs four FNV-1a lanes (11.2 -> 7.4 ms on Windows); the start is timed in its log line.
+- A pending fence goes before the ring's arena high-water restart: a commit's load, now within its frame, can grow the
+  arena before the ring's frame check (freeride_check's six-location run, All Peaks' commit 8); the fence keeps the
+  new ring's first point as the snapshot an online desync recovers from.
+
+**Numbers** (Windows loopback: race server + one D3D11 client, 1920x1080 windowed, uncapped, render thread; the
+3-human All Peaks descriptor, slots 1-2 the server's bots; SSX3_NET_SIM lat 40 jitter 10; 0.4.0's exe against
+this one; logs and SSX3_PERF_TIMES):
+
+| | commit 1 (+5 sections) | commit 2 (+2, Peak 2's) |
+|---|---|---|
+| server: commit to its settled tick | 117.0 -> 7.9 ms (pump 7.2) | 66.5 -> 15.3 ms (pump 14.4) |
+| client: longest wall time without a new game frame | 154.2 -> 68.2 ms | 124.1 -> 96.7 ms |
+| client: the pump / the ring's start | 29.6 / 14.1 ms | 60.5 / 14.0 ms |
+
+- Pictures: no long picture in either run (the render thread presents on: longest 14-16 ms, p99 2.2 ms over the
+  whole run); a commit shows as motion standing still, which the game-frame gaps measure. Elsewhere the gap's p99
+  is 26 ms in both runs.
+- Hashes 485 / 485, 0 bad in each. Linux loopbacks (null graphics, the disc over /mnt/c): the server's pump 22-23 /
+  35-37 ms, the client's 26-30 / 43-49 ms; 566 hashes, 0 bad, 1,946 rollbacks. The sync test (8 ticks, wrong
+  guesses) over a whole offline All Peaks to every rider's finish (11 commits, each pumped in its frame): 162
+  windows, 0 failures.
+- The spectate switch across zones (below) cost one 83 ms game-frame gap in both runs (the new place's pages); the
+  fade now shows black there, not a frozen view.
+- What is left on a client: the new sections' own load work on main (their pages' resolve: decompression and the
+  PC's texture and model conversion at load), 28 ms / 60 ms against the null-graphics server's 7 / 14 (a scratch
+  timing of the pump's rounds on Windows: all of it in the world's update, 4-8 ms a round on the client against
+  0.5-3 on the server; the yields to the reader take no time: the disc is not the limit there); the ring's
+  restart (14 ms); the round trip before the commit and the confirmed-only ticks after it. Next steps, not built:
+  the texture conversion off the main thread, or a prefetch of the next sections' disc ranges at the decision
+  (32 ticks ahead) into memory.
+
+**#37 (fork, pc/net/spectate.cpp; pc/net/prerace.cpp `PcNetDrawBlackUnderHud`).** A switch to a rider more than
+20,000 units from the watched one (the stream focus's radius is 45,000: another zone) fades: the old view is held
+while the picture fades to black (150 ms, in the game's transitions' layer under the HUD and the prompt), the choice
+is noted at black (the camera jumps), the black holds until the new place's pages are in (the views' stream ready
+and no stream pause; 3 pictures at least, 2 s at most), then a fade-in (250 ms) and a 600 ms cooldown. Presses while
+it fades out move its target (no load yet); presses from the jump to the cooldown's end wait, the last one kept, and
+act then. Near switches cut as before, with no cooldown. All of it is this machine's presentation (wall clock, first
+runs only); the choice by tick, which the camera follows, is as before. Linux loopback: the fade to rider 1 (67,613
+units away) at race tick 14,501, a test pick of rider 2 during the fade-out moved it (the jump at 14,510), picks at
+14,512 and 14,530 waited out the cooldown (the last one, rider 2, already watched); 117 ms at black (3 pictures) on
+Windows. Frames: ~/ssx/review/sp/.

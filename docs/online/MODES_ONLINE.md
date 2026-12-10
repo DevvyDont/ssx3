@@ -1732,3 +1732,421 @@ passes it), so a miss would come from it or from the course's path data. The rul
 | heat_start_check (Linux loopback, lat 130 jit 30, slot 1 on the server's bot, forced rollbacks): Race at 15 with 4 AI, 2 heats | PASS: 1,135 hashes, 0 bad; every rider crossed in both heats |
 | The same at 14, the fault on rider 5 (server and client) | PASS: 913 hashes, 0 bad; in both heats rider 5's estimate (13,594 / 12,820) fell before human 0's crossing (13,681 / 12,907): DNF on the server and the client alike; the match: 6th, 0 points, "(did not finish)" |
 | Unchanged | classic_check identical at -O2 and -O0 (3,000 race ticks); elf_check: asm-only and hybrid byte-identical; net_selftest PASSED; override_check 0 findings (163 hooks); fmt_check 0 SHORT; Linux -O2 / -O0, server and win32 builds link |
+
+## 17. Free Ride on every SSX 3 course (round FC, 2026-12-09; fork issue #27)
+
+The lobby's track browser (round TB, #26) offers Free Ride on every track. Until FC an online Free Ride ran only on
+the backcountry (14-16). FC runs it on the race courses (0-4) and the trick courses (Slopestyle 5-7, Big Air 8-10,
+Super Pipe 11-13), 1-6 riders, with section 12 / 14's rules: the session timer, the host's end, no collectibles, the
+points top right, the song from the start. A course's finish line starts the rider's next run from the gate (17.2:
+the finish zones stay on at a course). MR (#24) works on Free Ride across a peak; FC is the single-course case only.
+
+### 17.1 What it takes (the survey, measured on Linux lockstep runs at 0, 5, 8 and 11, 6 humans)
+
+- **The load.** A course free ride is a path 0 descriptor at the course's location (mode 4, event 12, no AI), the
+  backcountry's. The world loads the course's own section and the shared ones: 0 = 0, 37, 40, 43, 44; 5 = 5, 38, 43,
+  44; 8 = 8, 39, 43, 44; 11 = 11, 42, 43, 45. That is about 22-55 of the pool's 384 blocks, where 6 riders across Peak
+  3 need about 300 (12.2). The per-rider union streaming, the section commits and the rollback fence are FR's,
+  unchanged. With the finish zones on, a course session made no commit: the riders never leave the course.
+- **The race server's course check** (pc/net/format.cpp `CourseRuns`) refused event 12 at 0-13. It now takes it.
+- **The flow: no barrier at a course.** On path 0, `cGFTrackStartState::gainFocus` goes on to the event start only
+  at 14-16. At any other location it goes straight to Riding: the career's free roam, which has no event start. The
+  race layer's barrier is at PreEvent, so an online course free ride never reached it. It had no race ticks, no
+  inputs and no rollback, and the riders slid down without input. Fix: the hook `freeroam_track_start` (below).
+- **The start points.** Race courses: type 1, args 0-5, one per rider (the race's grid), and type 2, args 1-7 (the
+  career's session points down the course; arg 1 is the game's own free-ride start, behind the gate). Trick courses:
+  type 1, args 0-2 (the gate's spots), and type 2, args 1-2 (3-7 on Slopestyle). The event gate (mode 1) of a trick
+  course is ignored, as the backcountry's (12).
+- **What ends a run.** In the 2003 game a single event's finish line ends the event: the finish overlay, then the
+  results with Restart (docs/tracks/FREERIDE.md). Online the free ride takes the game's finish out (hook
+  `freeroam_finish`) and records the first crossing. On the backcountry the session ended when every rider had
+  crossed (FR). At Big Air and Super Pipe each run reaches the bottom in 30-80 s, so the session ended after about a
+  minute.
+- **The game's new run.** `cRider::initAlways` is the game's own reset of a rider for a run: the run's points
+  (metrix), the path (`initPath(1)`), the timers, and the free ride's start (`putAtStartpoint(1, 2)` and
+  `cleanupAfterPutAt(0)`). The Restart option runs it. `cleanupAfterPutAt(1)` also snaps view 0's chase camera when it
+  follows that rider.
+- **The finish zones off: where a course's bottom leads.** The finish line then counts for nothing, and a rider rides
+  on past it. Measured with 2 scripted riders (forward held, a jump every 5 s) for 18,000 ticks on each of the 14
+  courses: past Snow Jam's bottom they reach location 18 and past CRA3's location 20 (Peak stations, loaded by the
+  union streaming: a commit; 68 of 384 blocks at Snow Jam). Past every trick course (5-13) and BRA2 they circle in the course's
+  run-out with nowhere to go, until the session ends. DRA4 and ERA5 were not finished in that time.
+- **The timer and the host's end** are the race layer's (10, 12), unchanged on a course.
+
+### 17.2 Decisions
+
+- **The flow:** a course free ride goes through the event start, as the backcountry's: the intro skipped, the barrier,
+  the run.
+- **The start:** the default (start -1) is the course's gate. Each rider takes the course's own spot when the course
+  has one per rider (the race courses' grid: type 1, args 0 .. n - 1). Otherwise riders 1-2 take the gate's two spots
+  and riders 3-6 take EV's gate row (16.2: beside the two spots, outward, 250 apart). The backcountry's named start
+  points are unchanged. A course has no named starts in the lobby: its start is its gate.
+- **Ride the course again.** A rider who crosses the finish line rides the course again from its own gate spot, 180
+  ticks later (3 s: the game's own delay from the line to the finish overlay). This uses the game's own reset,
+  `initAlways` and then `cleanupAfterPutAt(1)`. The points are per run, as in the game: the HUD's points start from 0
+  at each new run. The session ends only by the timer or the host. There is no "every rider finished" end on a
+  course.
+- **The finish zones stay on at a course** (the lobby's rule; the stub's `rules_fit`). With them off a rider past the
+  bottom of a trick course or BRA2 is stuck in the run-out for the rest of the session (17.1): the setting does not
+  fit a course. Riding on from Snow Jam or CRA3 into the peak's stations is Free Ride across a peak (round MR, #24).
+  The game still follows a descriptor's `finish 0` on a course (the line counts for nothing; tests use it), and the
+  backcountry keeps both settings. If the setting is wanted on courses, a pause-menu "Back to the start" (below)
+  would make it fit.
+- **The backcountry is unchanged** (14-16: the session ends when every rider has finished, FR's).
+- **Not built:** a pause-menu "Back to the start" (a rider's own restart mid-run). It would need an input bit (a
+  restart is game state, so it must reach every machine as an input). Proposed as a follow-up.
+
+### 17.3 What was built (fork, round FC)
+
+| Part | Where | What |
+|---|---|---|
+| The course check | pc/net/format.cpp `CourseRuns` | event 12 (Free Ride) at 0-13 |
+| The flow | hook `freeroam_track_start` (src/main/gamestate.cpp `cGFTrackStartState::gainFocus`, one host-only PC_HOOK line) | a multi-rider free ride on a course goes on to the event start, as 14-16's |
+| The start | hook `freeroam_spawn` (pc/net/freeride.cpp `CourseSpawn`), `PcNetGateRow` (pc/net/format.cpp, EV's gate row shared with the race's) | the course's spots, else the gate row |
+| Ride again | pc/net/freeride.cpp `TickEnd` / `Respawn` | 180 ticks after a rider's finish line: `initAlways` + `cleanupAfterPutAt(1)`; the log line "rides the course again from the gate (the run before: N points)" |
+| The stub | tools/online/hub_stub.py | a course track with mode 4 is its Free Ride (as the backcountry's); `EVENT_LOCATIONS["freeride"]` 0-16; `rules_fit`: a course's start -1 (its gate) and the finish zones on; presets `freeride-race` (Snow Jam), `freeride-bigair` (Crow's Nest); 7 self-test checks |
+| Test aids | `SSX3_FREEROAM_TRACE=N` | every N race ticks each rider's position, speed, motion state and distance left (the session line also gives the pool's size) |
+
+**The lobby (not in FC):** TB had not landed when FC finished. The client's lobby rows come from TB's track table
+(pc/hub/hubtracks.cpp, kFreeRide on the courses' rows) and its stub twin (`COURSES`). Main adds the bit to the 14
+course rows when it merges TB and FC. The race side needs nothing more: the stub's descriptor for a course free ride
+is path 0, mode 4, event 12, `start -1`, `finish 1`. For main with TB: the lobby's Rules sheet on a course's Free
+Ride shows no start points (`PcHubStartPoints` 0, as now) and should hide the finish zones row or show it fixed on
+(the client's `PcHubRulesFit`: finish 1 at 0-13, as the stub).
+
+**Shared with MR (#24):** pc/net/freeride.cpp's spawn hook, `TickEnd` and `Respawn` (`Course()` is locations 0-13
+only), and `PcNetGateRow` in pc/net/format.cpp.
+
+### 17.4 Tests
+
+| Run (Linux -O2 unless said; descriptors path 0, mode 4, event 12, start -1, the scripted ride) | Result |
+|---|---|
+| Before FC: lockstep, 6 humans at 0, 5, 8 and 11 | the course check refused event 12; with it allowed, no barrier: no race ticks, the riders slid without input |
+| Lockstep, 6 humans at 0, 5, 8 and 11, 7,000 ticks, finish zones on | the barrier and race tick 0 at all four; Snow Jam's riders on the race's grid, Big Air's and The Junction's on the gate's two spots and the row; 12 and 11 new runs at 8 and 11; the song from the start; 30 / 30 / 2 / 4 collectibles out of the world |
+| Sync test (K 8, 2 wrong), the same four | 0 failures (6,991-6,993 rollbacks each); the hashes equal to the plain runs' tick for tick (7,006 ticks, rand.bx aside) |
+| Sync test, longer: Snow Jam 6 humans 16,000 ticks (6 new runs); R&B 4 humans 12,000 (2) | 0 failures |
+| Sync test, the finish zones off: Snow Jam 16,000 (a rider past the bottom reaches location 18: a commit, 68 of 384 blocks); R&B 12,000; Big Air 3 humans and The Junction 2 humans, 6,000 | 0 failures |
+| Sync test, every other course (1-4, 6, 7, 9, 10, 12, 13), 2-6 humans, 4,000 ticks; Big Air 9 with 1 human | 0 failures; new runs at 9, 10, 12, 13 and the solo 9 |
+| Loopback (Linux: race server + 1 client, lat 65 jit 10; the server's bot rides the other slots): Big Air 6 humans, client slot 3, timer 120 s | 0 bad hashes (239 checked), 81 rollbacks; the client's corrected timeline equal to the server's to its last confirmed tick (7,193); the session's end at race tick 7,200 on both; 12 new runs |
+| Loopback: Snow Jam 6 humans, slot 4, timer 120 s | 0 bad (239); equal to 7,193; the end at 7,200 on both |
+| Loopback: R&B 3 humans, slot 2, the host's end at race tick 6,000 | 0 bad (199); equal to 5,993; the end at 6,000 on both |
+| Loopback: The Junction 2 humans, slot 1, timer 120 s | 0 bad (239); equal to 7,193; the end at 7,200 on both; 5 new runs |
+| The finish zones off, all 14 courses (2 humans, 18,000 ticks, plain) | where the bottom leads: 17.1 (Snow Jam to 18, CRA3 to 20; the trick courses and BRA2 nowhere) |
+| Rendered (software back end, lockstep, 6 humans): Big Air and Snow Jam | ~/ssx/review/fc/: Big Air's gate row; the points top right at the finish (1,330); past the line; the next run at the gate with 0 points, the camera with the rider; Snow Jam's grid |
+| freeride_check (the backcountry: hub / own / six; run 2 at a time, the third after) | PASS (own: 1 fence = 1 commit, 0 failures; six: 3 = 3, 0 failures) |
+| Unchanged | classic_check identical at -O2 and -O0 (3,000 race ticks); elf_check: asm-only and hybrid byte-identical; net_selftest PASSED; override_check 0 findings (164 hooks); fmt_check 0 SHORT; trap_check 0; odr 0 outside the baseline; pun_check at the baseline; determinism audit 0 findings; layout_check OK; hub_stub --self-test OK |
+| Builds | Linux -O2 and -O0, server, win32: link OK |
+| Single-player Free Ride (Track Packs) | unchanged by construction: every FC path needs a descriptor free ride (`PcNetFreeRideOn`) at 0-13; a Track Packs course is location 22, outside it. Not run |
+| Not run here (WSL interop down) | hub_check and the win32 exe's runs: main, after TB (17.5) |
+
+### 17.5 Open
+
+- The lobby rows (TB's table: kFreeRide on the 14 course rows, client and stub), the client's finish-zones fit at a
+  course (17.3), and hub_check on a course: main, after TB and FC are merged (`hub_check --humans 3 --rules
+  loc=0/event=freeride/session=120`, then `loc=8/...`; check_freeride checks the session's end).
+- A pause-menu "Back to the start" (17.2): a rider's own restart mid-run, sent as an input bit.
+- Riding on past a race course's bottom into the peak (Snow Jam, CRA3): Free Ride across a peak (MR, #24).
+- The results list each rider's last run's points. The best run would need the run's points kept per rider: a
+  follow-up if testers ask.
+
+## 18. The Marathon runs online: Peak 1, Peak 2, All Peaks (round MR, 2026-12-09; fork issue #24)
+
+The career's peak runs (16.4's plan, P1-P5) for 2-6 humans in a lobby: a Race (the time run, `cGMTimeHandler`,
+mode 5, events 6 / 7 / 8) and a Jam or Showoff (the points run, `cGMPointHandler`, mode 6, events 9 / 10 / 11),
+from the peak's backcountry top (14 / 15 / 16, path 0, no AI). Free Ride from the run's top is the backcountry's
+Free Ride (14-16, unchanged). In the lobby's track browser they are the type "Marathon" (TB's track table, HUB.md
+37): the cards Peak 1, Peak 2 and All Peaks, each under the peak it starts on.
+
+### 18.1 What the game does (the decomp; measured offline)
+
+- **The start:** `cGameModeMan::initGameMode(event)` as the game's restart of a peak event (`cOVTemplateDialog`):
+  the handler's goal from the peak's tier (the profile's medals; the profiles are the boot's on every machine, so
+  tier 0): Peak 1's clock 48,000 ticks (800 s), Peak 2's 68,400, All Peaks' 108,000; the Jams' limit 720 / 720 /
+  2,100 s, their point targets unused online.
+- **The route's path files:** `cAI::swaploadInjectedPathFile` takes, in the stations (17-21), UID 1 for a time run
+  (and event 11) and UID 2 for a points run; elsewhere UID 0 (the course's own). The game keeps one path system
+  (`gPaths`) and swaps it when its one rider's section loads. UID 2 exists only in stations A and D (the Jams' way to
+  ASS1 and DSS2).
+- **The finish:** `cRider::flagEventPathEvent` counts a finish line in modes 5 / 6 only at ASS1, DSS2, ESS3, ABA1,
+  CBA2, EBA3, BHP1, CHP2, EHP3 or BRA2 (`bIsLastHeat` is 0 in both handlers; the path is 0). So Peak 1's Race ends at
+  BRA2: ARA1's finish line counts for nothing and the rider rides on.
+- **The route (measured, and the world scripts' gates):** Peak 1's Race 14 -> 17 (A) -> 0 (ARA1) -> 18 (B) -> 1
+  (BRA2, the finish); Peak 1's Jam 14 -> 17 (UID 2) -> 5 (ASS1, the finish). Peak 2 and All Peaks: 15 -> 20 (D) -> 3
+  (DRA4) and 16 -> 21 (E) -> 4 (ERA5) measured; past DRA4 and ERA5 the world's gate sections DRA4_A (to A) and
+  ERA5_C (to C), CRA3_D (to D) lead on, so both Races end at BRA2 (the whole of Peak 1 after their own) [from the
+  sections' names and their Section commands; not ridden].
+- **The splits:** `cGMTimeHandler::riderCheckpointHit` splits for `Riders[0]` only, while the BE's location is a
+  station (17-21). Online the BE's location stays at the start: no splits (18.4).
+
+### 18.2 What was built (fork, round MR)
+
+| Part | Where | What |
+|---|---|---|
+| The descriptor | pc/net/marathon.cpp `PcNetMarathonCheck` / `Submit` | path 0, mode 5 with events 6-8 or mode 6 with 9-11, the event's own start (14 + peak), ai 0, no mission, no `freeride`, heats 1; the handler from `initGameMode` |
+| Each location's paths | hook `marathon_paths` (src/ai/ai.cpp, `swaploadInjectedPathFile`), `PcNetMarathonRider` (from hook `ai_rider`) | each file the game's rule accepts becomes its location's own path system; each rider rides its own location's (its approached location from its Section Load, as the game swaps on a load), re-attached with `initPath(0)` (the spawn hook bypassed); `gPaths` is the start's between riders |
+| The unload | hook `marathon_paths_end` (src/main/gameload.cpp, `cGame::purge`) | the other systems purged, the game's own back in `gPaths` before its purge |
+| The replay | hook `marathon_replay_paths` (src/ai/computer.cpp) | a frame's path ids carry the location: (location + 1) << 16 \| index |
+| The world | pc/net/freeride.cpp `WorldOn` | Free Ride's per-rider union streaming, staged commits and fences, no missions / money / collectibles, for a Marathon run too; Free Ride's session (timer, finish zones, HUD) stays its own |
+| The finish | hook `freeroam_finish` -> `PcNetMarathonFinish` | the game's rule on the rider's own location |
+| The places | `PcNetMarathonEventFinish` (from `net_event_finish`) | when every rider is done (`cAI::isRaceFinished`): DNF last (AF's rule), then time ascending or points descending, by slot; Jam / Showoff through the format's `RankAll` (handler 7 joins handler 6 there) |
+| The start | pc/net/format.cpp | riders 2-5 on EV's gate row beside the two spots; no countdown (the rollback ring from race tick 0, `PcNetFormatNoCountdown`) |
+| Rollback | pc/net/rollback.cpp | the run's page (attachments, switches) rolled back; `kMaxRanges` 16 |
+| The track table | pc/hub/hubtracks.cpp `kCourses` / `kTypes`, the stub's `COURSES` / `TYPE_EVENTS` | three Marathon rows (14 "Peak 1", 15 "Peak 2", 16 "All Peaks"; peaks 1-3) with Race, Jam, Showoff, Free Ride; the type's events: Race `peakrace`, Jam / Showoff `peakjam`, Free Ride the backcountry's `freeride` |
+| The client | pc/hub/hub.h, hubrules.cpp, hublobby.cpp, hubload.cpp | `kPcHubEventMarathonRace` ("Marathon Race") and `kPcHubEventMarathonJam` ("Marathon", a trick event: "Marathon Jam" / "Marathon Showoff"); one heat (`PcHubRulesFit`; the Rules sheet hides Heats); the Rules' Location row lists each Free Ride location once (`FirstFreeRide`); the loading screen's label from the descriptor (mode 5; mode 6 with events 9-11) |
+| The stub | tools/online/hub_stub.py | events `peakrace` / `peakjam` (EVENT_CODES; `event_codes`: the start's peak's event), path 0, heats 1, no `race_score`, the descriptor check (`descriptor_problem`, the server's own), presets `peak1race` `peak2race` `allpeaksrace` `peak1jam` `peak2jam` `allpeaksjam` `peak1showoff`; self-test checks (the tracks self-test: 20 rows agree) |
+| Test aid | `SSX3_MARATHON_BOTS=1` (offline) | every other human slot rides the input bot |
+| No career rewards | hook `marathon_rewards` (src/be/beintscore.cpp `cBEScoreInterface::processRiderRanking`, one host-only PC_HOOK line) | the career's grading of a human's place is skipped: no medal, prize, trophy or rival messages (a first place had been a gold, $5,000 and the career's rewards screen after the race, seen on the rendered run) |
+| The results screen | hook `marathon_results` (src/fe/ovtemplatedialog.cpp `cOVStateManager_getResultsOverlay`, one host-only PC_HOOK line); pc/net/race.cpp `MarathonResults`, `PcHook_net_results_medals`; pc/net/format.cpp `PcNetFormatResultsRows` | the final standings (every rider, the network game's one choice, to the menus), not the career's peak challenge screen (one player's time against the goal; Transport, Restart and Quit, which an online race cannot take). The game fills modes 5 and 6 as a rival challenge: the race layer sets the network game's title, every rider's row, DNF rows, each human's medal in a time run (none for a did-not-finish) and hides the help line (as a 3-6 rider race's); a points run's rows, medals and outcome line are its format's (Jam, Showoff) |
+| The results' names | hook `marathon_lineup` (src/main/gamemode.cpp `cGMTimeHandler::init`, `cGMPointHandler::init`, one host-only PC_HOOK line each) | the character table (`cGameModeMan::iCharacters`, `iCheatCharacters`) holds every rider's from the descriptor; the peak handlers write the one player's and leave the rest -1 (the results' other rows were blank). The hub's account names still replace the humans' (`net_results_name`) |
+| The sky swap | pc/net/freeride.cpp (shared with Free Ride) | a world script's SkySwap (a station's gate) waits for the next section commit, made for it when none is pending: `cSectionMan::skySwap` unloaded the other skies at once, a fence at no commit, and a client's late correction from before it was past the ring (a desync at race tick 29,788 of a 6-rider loopback, at the gate into Peak 1's B station). Free Ride across the peaks had the same hole |
+
+### 18.3 Tests
+
+Linux -O2 unless said. Offline runs: lockstep, slot 0 the scripted ride (forward held, a jump every 5 s) or the
+autopilot, every other human slot the input bot (`SSX3_MARATHON_BOTS=1`). Loopbacks: the race server and one client
+(slot 0, the autopilot; SSX3_NET_SIM lat 130 jit 30), the server's bot on the other slots.
+
+| Run | Result |
+|---|---|
+| Peak 1 Race, offline, 2 and 6 humans | route 14 -> 17 -> 0 -> 18 -> 1; 2 humans: rider 1 at BRA2's line at race tick 45,774, rider 0 DNF at the clock (48,000), places by time; 6: riders 4 and 3 at 44,946 and 46,716, the rest DNF last; ARA1's line logged "not the run's (the game's rule)" |
+| Peak 1 Jam, offline, 6 humans, format jam | route 14 -> 17 (UID 2) -> 5 (ASS1's line ends the run); points 6,460 and 5,640, the rest DNF at 720 s; the Jam's pickups; places from the format's RankAll |
+| Peak 2 and All Peaks Races, offline, 2 humans, to the clock (68,400 / 108,000) | 15 -> 20 -> 3 and 16 -> 21 -> 4 with their commits (101 / 106 blocks); then the test riders stay in DRA4's and ERA5's run-outs (the scripted one rides straight past the gate, the bot follows the course's own paths): both DNF, ranked. The rest of the route was not ridden (18.4) |
+| Sync tests (K 8, every 2nd mispredicted), Peak 1 Race 2 and 6 humans (local slot 3), to 18,000 | 0 failures over 17,971 rollbacks, re-attachments inside rings included |
+| Memory, 6 riders over the whole of Peak 1 | 161 of 384 blocks (estimate 176), the arena's high-water 84.3 MB; MEM1's largest six-location union (287) stays under 384 for runs spread over the mountain |
+| Results shown (2 humans): the results 20 s, then the menus | no crash; "the run's path systems freed: 4 besides the game's own" |
+| Loopback, Peak 1 Race, 6 humans (before the sky fix) | a desync at race tick 29,788 (the sky swap: 18.2); with `SSX3_NET_FORCE_ROLLBACK=lock` also at every commit (that test switch forces a rollback into a commit's lockstep, which a client never asks for: heats only) |
+| Loopback, Peak 1 Race, 6 humans (the final build) | 0 bad hashes (1,610 checked), 12,339 rollbacks, none out of the ring, no desync; the sky swap at 29,786 committed at 29,819; the server's and the client's standings equal (rider 4 44,786, rider 3 46,484, 4 DNF); 5 commits, 161 of 384 blocks |
+| Loopback, Peak 1 Jam, 2 humans, format jam | 0 bad hashes (1,108), 2,122 rollbacks, none out of the ring, no desync; route 14 -> 17 -> 5, the run's finish at ASS1's line (the server's bot at 25,083 with 0 points, the client's autopilot at 32,807 with 11,410); the standings equal on both |
+| Loopback, Peak 1 Showoff, 2 humans | 0 bad hashes (1,108), no desync; the server's bot on AUTO (its score frozen at 0, no contact: the Showoff's rule), the client 11,410 at ASS1; the standings equal |
+| Rendered, Peak 1 Race, 6 humans (software back end, a frame every 150; slot 0 the autopilot, the rest the input bot) | the loading screen's six players, the start, the HUD, the first section boundary (14 -> 17), the results: `~/ssx/review/mr/`. Seen there and fixed: the career's medal, $5,000 and rewards screen after the race (`marathon_rewards`), the peak challenge screen with Transport / Restart / Quit (`marathon_results`), the other rows' names blank (`marathon_lineup`). Now: "Multi Play Results", six named rows by time, 4 DNF, gold and silver by the first two, the one choice (Quit, to the menus) |
+| Loopback, Peak 1 Jam, 2 humans, format jam (the final build) | PASS: 0 bad hashes (1,108), 2,112 rollbacks, none out of the ring, no desync; the standings equal; the line-up from the descriptor; event 9's results the final standings |
+| Unchanged behaviour (final build) | classic_check identical at -O2 and -O0 (3,000 race ticks, 6 riders); freeride_check hub / own / six PASS (0 sync test failures); net_selftest; elf_check byte-identical; override_check (170 hooks), fmt_check, odr_check (baseline), trap_check 0 |
+
+### 18.4 Open
+
+- **Peak 2 and All Peaks end to end** (M, risk medium). **Closed (round MR2, 18.5):** both ridden to BRA2 by 6
+  riders, offline and on loopback.
+- **Splits** (S-M, low): the game splits for `Riders[0]` only, while the BE's location is a station; per-rider splits
+  would need the stations' checkpoints per rider and a HUD line. Round MR2: not cheap, not done (18.5).
+- **hub_check on Windows** (S): interop was down. Main: `hub_check --humans 2 --rules loc=14/event=peakrace` and
+  `--rules loc=14/event=peakjam/format=jam` (the presets peak1race, peak1jam). Round MR2: the client's test rules
+  (`--rules`) took the backcountry's row for these (its Free Ride); fixed (18.5). Main's Windows checks of Peak 1
+  Race and Jam with 3 humans passed (2026-12-09).
+- **The cards' names.** **Closed (round MR2, 18.5):** the game's own, "Peak 1", "Peak 2", "All Peak".
+- **The results' track line.** **Closed (round MR2, 18.5):** "Peak 2 Race", "All Peak Jam", "Peak 1 Showoff".
+- **The goal tier:** the clock is the career's easiest tier (the boot's profile on every machine); a lobby rule for
+  the tier is a small follow-up. Round MR2: left (the test riders' margins: 18.5).
+
+### 18.5 Peak 2 and All Peak end to end; the runs' names (round MR2, 2026-12-09; fork issue #24)
+
+**Why the test riders stayed in DRA4's and ERA5's run-outs: the test bot.** Past a course's finish line that is not
+the run's (DRA4, ERA5, CRA3, ARA1), the game stops switching the rider's AI and track paths
+(`cRider::updateAIPath` / `updateTrackPath` switch only while `MinDistanceLeft` > 0), and the course's AI paths end at
+the line: the input bot's target (`IntersectPos`, the AI paths' look-ahead) stayed in the finish area and the bot rode
+circles there. Nothing blocks a human: each location's path file carries the run-out to the next station as a
+track path (DRA4's track 10, ERA5's 8, CRA3's 7, the backcountries' gate paths), and the track paths chain end to
+start (within 2,000 units) along both routes (measured from the path files). The bot now follows them (below).
+
+**A real block, found on the way: the stations' Section gates are one-shot.** Each gate into a location is a pair
+of instances that take turns (DBC2_D: instance 120's collide script hides itself, shows 148 and loads location 20;
+148's hides itself, shows 120 and activates 20), made for the career's one rider. A rider close behind another
+found the gate hidden and got no Load or Activate: in a Peak 2 run the second rider (350 ticks behind) kept the
+backcountry as its location, rode station D on its paths and could never have its finish counted (Free Ride: its
+sections left out of the union). Fixed for Free Ride and Marathon: the gate that ran a Section Load or Activate in a
+collide script stays shown (its Hide node deleted, as ShowInstance does), so every rider gets its own Load and
+Activate.
+
+| Part | Where | What |
+|---|---|---|
+| The gates | pc/net/freeride.cpp `KeepGate` (from the Section hook) | a collide script's Section Load / Activate gate stays shown; logged once per rider and location ("stays shown for the other riders") |
+| The bot past a line | pc/net/marathon.cpp `PcNetMarathonBotTarget`, pc/net/netglue.cpp `PcNetGlueBot` | in a Marathon run, past a line that is not the run's (`MinDistanceLeft` <= 0) or while stuck, the bot aims 2,500 units ahead on its location's nearest track path, on into the track path that starts at its end; a stuck bot (a hollow beside BRA2, a rail in DRA4) also jumps each second. The test autopilot, `SSX3_MARATHON_BOTS` and the race server's bot on an absent slot |
+| The autopilot | pc/tracks/race.cpp `Autopilot` | drives the local slot's rider (`SSX3_RACE_SLOT`): it steered slot 3's rider by slot 0's position in a sync test |
+| The names | pc/net/marathon.cpp `PcNetMarathonName` / `PcNetMarathonTitle`; pc/hub/hubtracks.cpp, the stub's `COURSES` | the game's own: its peak runs are "Peak 1 Race", "Peak 2 Race", "All Peak Race", "Peak 1 Jam" .. "All Peak Jam" (DATA/LOCALE kT_EventPk1Race .. kT_EventAllPeakJam; kT_Peak1name .. kT_Peak3name "Peak 1" .. "Peak 3"; no "All Peaks" string). The cards and the pop-out: "Peak 1", "Peak 2", "All Peak" (the table's titles) |
+| The results | pc/net/race.cpp `MarathonResults` | the final standings' event line ("track_event") reads "Peak 2 Race", "All Peak Jam" or "Peak 1 Showoff" (it read "Happiness - Race") |
+| The lobby's last match | pc/hub/hublobby.cpp | "Peak 2 Race" / "Peak 2 Jam" (Showoff keeps "title  -  Showoff: ...") |
+| The loading and return screens | pc/hub/hubload.cpp `PcHubLoadTrackName`, hubreturn.cpp | the run's name without the hub's title (offline, a descriptor alone: it read "Happiness") |
+| The test rules | pc/hub/hub.cpp `TestRules` | `event=` picks the location's row that runs the event: `loc=15/event=peakrace` took the backcountry's row (its Free Ride), as the stub's presets already did |
+
+**The routes (measured, 6 riders).** Peak 2 Race 15 -> 20 (D) -> 3 (DRA4) -> 17 (A) -> 0 (ARA1) -> 18 (B) -> 1
+(BRA2); All Peak Race 16 -> 21 (E) -> 4 (ERA5) -> 19 (C) -> 2 (CRA3) -> 20 -> 3 -> 17 -> 0 -> 18 -> 1. Peak 2 Jam
+15 -> 20 (UID 2) -> 6 (Style Mile's line ends it); All Peak Jam (event 11, UID 1 as the game takes it) the Race's
+route to BRA2.
+
+**Splits: not done (not cheap).** `cGMTimeHandler::riderCheckpointHit` splits for `Riders[0]` while the BE's
+location is a station: one checkpoint counter (`uiTrackProgress`) for the handler, the split the clock minus
+`getPeakSplitTimePoints(event, tier, checkpoint)` on rider 0's metrix. Per-rider splits need a counter per rider in
+the run's rolled-back page, the BE's location per rider and a HUD line per human: a round of its own.
+
+**The goal tier: left.** The clocks (Peak 2 68,400 ticks, All Peak 108,000) end nobody's run early: the input bot
+(no tricks, no shortcuts, its line the AI paths') finishes Peak 2 at 62,423-64,619 and All Peak at
+96,258-103,385; a human who falls often can run out of clock, as in the career.
+
+**Memory (6 riders, the whole route):** the section pool's high-water 326 of 384 blocks (estimate 366; lazy eviction
+keeps what riders left) on All Peak, 223 (247) on Peak 2, 88 (97) on the Peak 2 Jam; the arena's high-water
+87.5 MB.
+
+**Tests** (Linux -O2, the final build unless said; offline runs as in 18.3: slot 0 the autopilot, the other human
+slots the input bot):
+
+| Run | Result |
+|---|---|
+| Peak 2 Race, offline, 2 riders (round MR's build + the gate fix and the bot) | both at BRA2's line: 62,423 and 62,781 of 68,400; before the gate fix rider 1 (350 ticks behind) stayed in station D on location 15 |
+| Peak 2 Race, offline, 6 riders | 6 of 6 at BRA2, 62,772-64,619; before the stuck bot's jump one bot sat on a rail in DRA4 (motion state 4) to the clock |
+| All Peak Race, offline, 6 riders | 6 of 6 at BRA2, 96,962-102,798 of 108,000 |
+| Peak 2 Jam and All Peak Jam, offline, 6 riders, format jam (the -O0 build before the jump) | Peak 2: 15 -> 20 (UID 2) -> 6, all 6 at Style Mile's line by 25,448 (points 18,584-38,395); All Peak: the Race's route, all 6 at BRA2 by 109,763 of 126,000 |
+| Sync tests (K 8, every 2nd mispredicted), Peak 2 and All Peak Race, 6 riders, local slot 3 (the autopilot), to the end | 0 failures over 64,553 and 102,645 rollbacks, across 8 and 15 section commits, 36 and 60 path switches; the places and times the same as the plain runs' to the tick |
+| Loopback, Peak 2 Race, 6 humans (the race server, one client: slot 0, the autopilot, lat 130 jit 30; the server's bot on slots 1-5) | PASS: 0 bad hashes (2,290 checked), 21,527 rollbacks, none out of the ring, no desync; the server's and the client's standings equal; the server's 5 bots at BRA2 61,927-67,415; 8 commits, 223 of 384 blocks. The client's autopilot rode about 45% slower than offline from the start (the backcountry's own AI paths, before any of this round's code) and missed the clock at Snow Jam, as in round MR's Peak 1 loopback (4 DNF): see below |
+| Loopback, All Peak Race, 6 humans (as above) | PASS: 0 bad hashes (3,610 checked), 31,487 rollbacks, none out of the ring, no desync; the standings equal; the server's 5 bots at BRA2 98,117-100,841; 15 commits, 326 of 384 blocks (estimate 366). The client's autopilot entered ERA5 at 20,356 and was still there at the clock |
+| Loopback, Peak 2 Jam, 2 humans, format jam | PASS: 0 bad hashes (1,300 checked), 1,848 rollbacks, none out of the ring, no desync; the standings equal; route 15 -> 20 -> 6, both at Style Mile's line (the server's bot at 24,013 with 0 points, the client's autopilot at 38,579 with 11,831) |
+| Loopback, Peak 1 Race, 6 humans (unchanged check) | PASS: 0 bad hashes (1,610 checked), 13,887 rollbacks, none out of the ring, no desync; the standings equal; the server's 5 bots at BRA2 42,722-43,329 (round MR's build: 2 finished); the client's autopilot DNF in station A |
+| Rendered, Peak 2 and All Peak Race, 2 riders (software back end, a frame every 150) | the loading screen names the run ("Peak 2"), the start, a section boundary (DRA4 -> station A; ERA5 -> station C), the finish at BRA2 (17:20; 26:59), the results' line "Peak 2 Race" / "All Peak Race": `~/ssx/review/mr2/` |
+| Unchanged behaviour (the final build) | classic_check identical at -O0 and -O2 (3,000 race ticks); freeride_check hub / own / six PASS (0 sync test failures; the gates kept for every rider); net_selftest PASSED; elf_check byte-identical; override_check (26 overrides, 170 hooks), fmt_check, trap_check, odr_check clean; hub_stub --self-test (the table, "All Peak"); Linux, server and win32 builds link |
+
+**Open (round MR2):**
+- **The client's autopilot over the network** (the dev switch `SSX3_TRACK_AUTOPILOT` on a loopback client) rides far
+  slower than the same bot offline, in a sync test or as the server's bot: Peak 2 about 45% slower from the start, All
+  Peak stalled in ERA5, Peak 1 short of the clock (round MR's Peak 1 loopback the same). The server and the client
+  agree (0 bad hashes), and the sync tests' autopilot (rollbacks every frame, mispredictions) rides as fast as offline,
+  so a likely cause is the pad's sample tick against the client's lead; not looked into. The friends' test (PLAYTEST
+  55 item 3) shows whether a human client's rider is affected.
+- **Windows hub_check for Peak 2 and All Peak** (main): the stub's presets peak2race and allpeaksrace, or
+  `--rules loc=15/event=peakrace` and `--rules loc=16/event=peakrace` (the client's test rules: they need this round's
+  TestRules fix, without which loc=N/event=peakrace set up the backcountry's Free Ride; the presets were right).
+- Splits and a lobby rule for the goal tier (above).
+
+### 18.6 The run's world as each player sees it (round MW, 2026-12-09; fork issues #28, #29, #31)
+
+The user's first 3-player All Peak Race (2026-12-09) showed three faults: the career's peak 3 story movie at the load
+(on the machines with movies on), Big Challenge gates, objects and their icons along the run, and one rider's sky
+(and Intimidator's thunder) on every screen.
+
+**What the game does (the decomp):**
+- **The story movie (#28).** `cGFTrackStartState_preloadInit` sets `mPlayFirstTimeBCVideo` on the career's path (0)
+  at a peak's top (14-16) when the profile has not been there (`cBENewPlayerInterface::isFirstTimeOnTrack`): online
+  that is the boot profile, always. `preloadUpdate` then adds the peak's video (NIS video category 29, 30 or 31; peak
+  3's is data/movies/EBC3ws.mpc) before the helicopter opening's scripts (script categories 0 and 1 at peak 1, 16
+  and 17 at peaks 2 and 3), and `gainFocus` plays the list. Every Marathon run and Free Ride on the backcountry start
+  there; races, trick events and Free Ride on a course (locations 0-13) never add a video (the only video adds).
+- **The Big Challenges (#29).** Each mission record of a section (`tWScriptMissionData`) carries a world-update
+  script (`MissionScriptId[3]`) that sets the mission's objects as the career stands. `cWScriptMan::updateWorld` runs
+  them for every loaded section at a location's start (`setupMissions` from `cGFTrackStartState::loseFocus`, every
+  game path and mode) and around a mission's start or end. With every mission query answering 0 (`freeroam_mission`)
+  they hide the gates, the icons and the challenges' objects (ERA5's first mission: 44 objects and its icons). The
+  multi-rider world loads the sections past the start by its commits, and round FS1 ran only their global scripts
+  there: the Big Challenges of every section past the start stayed in the world.
+- **The sky (#31).** A gate's world script SkySwap (Section command 5) triggers `cSectionMan::skySwap`: it unloads
+  every sky section but the newest loaded and points the one sky box (`cGame::SkyBox`) at it. In the multi-rider
+  world the newest loaded sky is any rider's: the first rider through a gate swapped every screen's sky (round MR's
+  wait for a commit kept the machines in step, not their screens apart). Only the sky box's own render and `skySwap`
+  read it.
+- **Lightning (#31).** DRA4's (Intimidator) and EBA3's world scripts call Lightning after an `AIRandom` draw (below
+  66): `LightningFunc` flashes the screen and brings the thunder (`DoLightningFlash`) for any human rider.
+- **Already one per screen:** fog, the screen tint, the weather and the world painter's lighting (per camera:
+  `cVisualEffectsMan::commonUpdate`), the camera shake (`CameraShakeFunc`: the local riders' cameras), world sounds
+  (played at their instances, heard from the camera), the audio world painter (ambience, music triggers:
+  `cSSXAudio::UpdateAudioWorldPainter`, views 0 and 1 only: another machine's rider has view -2).
+
+**What was built (fork, round MW):**
+
+| Part | Where | What |
+|---|---|---|
+| No story movie | hook `story_movie` (src/main/gamestate.cpp `cGFTrackStartState_preloadUpdate`, two host-only lines); pc/net/viewer.cpp | in a descriptor race the peak's video stays out of the intro's NIS list; the helicopter opening (its scripts) plays as before |
+| The Big Challenges out | pc/net/freeride.cpp `RunMissionWorldScripts` (from `RunSectionScripts`) | after a commit's sections' global scripts, their missions' world-update scripts, as `updateWorld` runs them (a fresh 8-entry local table each, the local mission's skipped), for the commit's new sections only (the game's own updateWorld runs every loaded section's again); logged as "N missions' world updates" |
+| Each rider's sky | pc/net/freeride.cpp `PcHook_freeroam_section`, `sSim.sky[]` | a rider's SkySwap sets that rider's sky: the command's location (the start's before one); simulation state in the rolled-back page; no commit for it (MR's wait removed) |
+| No sky unload | hook `sky_swap` (src/main/game.cpp `cSectionMan::skySwap`, one host-only line) | in the multi-rider world the game's swap unloads no sky and sets no sky box (its flags clear as the game's); every sky stays loaded (the commits never evict one: `Kept`) |
+| The shown rider's sky | hook `sky_view` (src/main/ssxapp.cpp `cGame::render`, before view 0's sky box) | the sky box points at the shown rider's sky (its location's sky section, once loaded; until then, or for a location with no sky, the last one stays); presentation only |
+| The shown rider | pc/net/viewer.cpp `PcNetViewRider` | the watched rider while spectating, else the local slot's; -1 on the dedicated server |
+| Lightning | hook `world_flash` (src/seg/seg_1FBE38.cpp `LightningFunc`, one host-only line) | in a descriptor race the flash and its thunder only where the script's rider is shown |
+| Every rider's SkySwap | pc/net/freeride.cpp `KeepGate` (round MR2's) | a SkySwap gate's collide script hides the gate (one-shot, for the career's one rider): it stays shown, as a Load or Activate gate does, so every rider through it gets the sky (before, only the first rider's swap ran: Peak 1's B gate measured) |
+
+**Tests** (Linux -O2 unless said; offline runs lockstep, slot 0 the autopilot, the other humans the input bot):
+
+| Run | Result |
+|---|---|
+| All Peak Race, 3 humans, movies on, to race tick 24,000 (before / after) | before: data/movies/EBC3ws.mpc played (928 frames) before the loading screen; after: "location 16's career story movie left out of the intro (online)", the loading screen, then the helicopter opening (frames: ~/ssx/review/mw/movie_*) |
+| The commits' missions (All Peak Race, 6 humans, whole run) | world updates run for ERA5 (4 missions), CRA3 (5), DRA4 (5), ARA1 (10), BRA2 (8); the stations' sections have none |
+| Rendered, All Peak Race, 3 humans, ERA5 (before / after) | before: up to 10 of ERA5's mission objects drawn in a frame (a Big Challenge gate beside the course: two posts and a beam); after: 1-4 (those the scripts keep), the gate gone (~/ssx/review/mw/bc_*) |
+| Peak 1 Race, 3 humans, to race tick 28,100 | the B station's SkySwap for each rider: rider 2 at AI tick 27,604, rider 0 27,746, rider 1 27,867 (before the KeepGate fix only rider 2's ran); rider 0's machine switched its sky at 27,746; the same run spectating rider 1 from 27,200 switched at 27,867. The two runs' simulations identical (every state-hash field but `rand.bx`, the presentation stream) |
+| Rendered, All Peak Race, 6 humans, to race tick 33,100 | SkySwaps into station C's area between AI ticks 30,490 and 31,829, rider 4's at 34,396. At race tick 33,000 rider 0's machine draws station C's sunset sky (world section 26), the same run spectating rider 4 from 32,100 draws peak 3's night sky (section 47) (~/ssx/review/mw/sky_*) |
+| Sync test (K 8, every 2nd mispredicted), All Peak Race, 6 humans, local slot 3, whole run | 0 failures over 102,872 rollbacks; every rider finished (94,031 to 102,962) |
+| Peak 2 Race, 3 humans, to race tick 40,000 (the final build: the hook logs its decision) | Intimidator's lightning between AI ticks 26,291 and 28,262: rider 0's three shown on rider 0's machine, rider 2's five not shown there (rider 1's AIRandom draws gave none) |
+| Loopback, All Peak Race, 3 humans (the race server and one client, SSX3_NET_SIM lat 130 jit 30; the server's bot on slots 1-2) | PASS: 0 bad hashes (3,610 checked), 14,564 rollbacks, none out of the ring, no desync; the standings equal on both (riders 1 and 2 at BRA2's line at 94,507 and 96,805; the client's autopilot DNF in station E: the test rider over the network, as in round MR2) |
+| Unchanged behaviour | freeride_check hub / own / six PASS (0 sync test failures; six's commit of five locations ran 32 missions' world updates); classic_check identical at -O2 and -O0 (3,000 race ticks); net_selftest PASSED; elf_check byte-identical; override_check (174 hooks), fmt_check, trap_check 0, odr_check (baseline) |
+
+**Open:**
+- **The music and ambience while spectating** (S, risk low): the audio world painter and its music triggers follow
+  the audio's focus rider, the local human (`cSSXAudio::GetFocusRider`), also while this machine watches another
+  rider; following the watched one means moving the focus (round SP's area, spectating).
+- **A rider that misses a SkySwap gate** keeps its last sky until the next one (the game's own rule for its one
+  rider); the sky follows SkySwap, not the rider's location.
+- **Lightning not rendered:** the flash is checked by the log (the hook's decisions), not by a frame.
+
+### 18.7 The Marathon's HUD and results (round MH, 2026-12-09; fork issues #32-#36, #38)
+
+The user's first All Peak Race with friends (0.4.0-alpha) showed six problems: the career's clock ended a run that
+was going well, the HUD counted down instead of up, the places went wrong between courses, the career's progress bar
+was missing, the return screen listed points, and the gaps past a minute read "95.40".
+
+| Issue | Where | What |
+|---|---|---|
+| #32 the clocks | pc/net/marathon.cpp `PcHook_marathon_lineup`; tools/online/hub_stub.py `MARATHON_CLOCK`, `Race.limit_minutes` | a Race's clock is a server shutoff, not the career's goal: Peak 1 30 min, Peak 2 45, All Peak 60 (108,000 / 162,000 / 216,000 ticks; the career's easiest tier gave 13:20, 19:00, 30:00). The handler's `uiTimeToBeat` and `cGameModeMan::uiTimeLimit` both: a finish inside it is the event's, a rider still riding at it is DNF (the game's rule, `cRider::updateFinishTest`). Logged "the run's clock". Jam and Showoff keep their event's clock (12, 12, 35 min). The race server's limit is each run's clock + 10 min (Peak 1 Race 40, Peak 2 55, All Peak 70; the Jams 22, 22, 45), not a flat 45 |
+| #33 the stopwatch | pc/net/marathon.cpp `PcNetMarathonHudClock` (from freeride.cpp's `freeroam_hud_clock`) | a Race's HUD clock is the race's own (`EventTimerTick`, the time since the start, as a course race shows it); the limit is not shown and the countdown's warning (the last 10 s flashing) is off. The countdown beeps stay the game's (`net_sound_clock`). Jam and Showoff: unchanged |
+| #35 the return screen | pc/hub/hubreturn.cpp `Result` | a Marathon Race is a race: each rider's time (m:ss.cc), DNF for a rider who did not finish (it listed the finish ticks as points) |
+| #38 Show gaps | pc/hub/hublobby.cpp (the last match's card) | a gap past a minute reads +m:ss.cc ("+1:37.36"), as the times; under a minute +s.cc as before. The only gaps the game and the hub show (the in-game results list times, no gaps) |
+| #34 the places | pc/net/marathon.cpp `PcHook_marathon_rank` (hook `marathon_rank` in `cAI::UpdateRankingPlacement`, src/ai/computer.cpp) | a Race's places follow each rider's progress along the whole run (below), not its distance left on its own location's paths; the game's hysteresis kept (20 units a place); a rider past the run's finish ahead of everyone still riding, by finish tick; a DNF by its progress. The results' order stays the game's (by time, `RankAll`). Simulation state: the progress is in the run's rolled-back page (`Sim::progress`) |
+| #36 the progress bar | pc/net/marathon.cpp `PcHook_marathon_radar` (hook `marathon_radar` in `cOVStateHUD1P::onUpdate`, after `updateRadarRiders`); `PcNetMarathonHud` sets the HUD's tracker flag (0x40) | the course-progress tracker on the left of a race's HUD (`cHUDRadar`, the career's bar: a 10,000-unit window around the viewer, the riders in it as markers, those beyond as arrows at its ends, tinted by slot; the viewer's "N%") over the whole run: a run's own course data (two nodes, the start and the finish markers, the run's length), each rider at its progress. Presentation only. Race, Jam and Showoff |
+
+**Why the places went wrong.** The game ranks by `getDistanceLeft()` (`mDistToFinish`), which each location measures
+on its own track paths: a station's run from 128,693 down to 0, a course's from about 400,000. A rider in a station
+compared its station distance with another rider's course distance. Past a course's finish line that is not the
+run's (Snow Jam, Intimidator, Gravitude, Ruthless Ridge), the game stops switching the rider's track path
+(`MinDistanceLeft` <= 0): its distance froze at the finish track's end (negative) through the run-out, and after a
+re-attachment it stayed the new location's start point's until the rider reached that track path. So a rider in a
+run-out read as far ahead of everyone, and the order flipped at each section change.
+
+**The measure (the run's progress, units from the top).** Made from the run's path files, a pure function of them
+(the same on every machine; floats with + - * / and compares only):
+- **Each run's locations in order** (18.5's routes; the Jams of Peak 1 and 2 end at ASS1 and DSS2 by the stations'
+  UID 2).
+- **Each location** (once its path system is here): the finish track (the one with `PE_FinishLine`), the run-out
+  track (the one whose start is within 2,000 units of the finish track's end), and where the next location's paths
+  begin: a course's finish track's end, a station's gate end (the track path ending lowest: distance 0).
+- **A rider's distance left on a location:** the nearest point of the location's track paths (the run-out's and
+  those with no distance, base -1, left out), BaseDistanceLeft less the distance along. No hint and no track path of
+  the rider's: the same wherever it came from.
+- **Offsets:** the first location's is its largest distance left (progress 0 at the top); each next one continues
+  the one before at the point its paths begin (its distance left there). Made once both are here.
+- **Progress** = the offset less the distance left; past a course's finish track's end (the run-out, before the next
+  station's paths take the rider) plus the distance along the run-out's track path.
+- The runs' lengths (the progress at the last line): Peak 1 Race 1,283,782, Peak 2 1,881,168, All Peak 2,845,331;
+  Peak 1 Jam 682,972, Peak 2 Jam 702,628, All Peak Jam the Race's. The bar uses a table of them until the last
+  location's offset is made (logged "the run's length: N (the progress bar's table: N)": they agree).
+
+The offsets agree between the runs (Peak 2's DRA4 -> station A -> ARA1 steps equal All Peak's and Peak 1's), and at a
+section change the switching rider's progress moves by -485 .. +321 units (the last places are up to 6 ticks old;
+a station's paths begin about 300 units from the course's end). Logged at every section change: "rider R's section
+change (its progress at the last places P): places and progress: 0: place N, location L, P; ...".
+
+**Tests** (Linux -O2; offline runs as in 18.3: slot 0 the autopilot, the other human slots the input bot):
+
+| Run | Result |
+|---|---|
+| Peak 1, Peak 2, All Peak Race, offline, 6 humans | Peak 1: route 14 -> 17 -> 0 -> 18 -> 1, all 6 at BRA2 42,671-45,352 of 108,000; Peak 2: 6 of 6 at BRA2 62,772-64,619 (36 section changes); All Peak: 6 of 6 at BRA2 96,962-102,798 (60). Each rider's progress never drops more than 500 units between section changes; at each change the places are the riders' progress order (a script checks both); the results by time as before (the finish order and places equal round MR2's runs) |
+| Peak 1, Peak 2, All Peak Jam, offline, 6 humans | Peak 1 Jam 14 -> 17 -> 5, Peak 2 Jam 15 -> 20 -> 6, All Peak Jam the Race's route: all 6 at the last line; the clocks unchanged (the Jams' handler); the runs' lengths logged equal to the table |
+| Sync tests (K 8, every 2nd mispredicted), Peak 2 and All Peak Race, 6 humans, local slot 3, whole runs | 0 failures over 64,553 and 102,645 rollbacks (whole runs, every rider at BRA2); the section-change lines (places and progress) and the finish ticks identical to the plain runs' |
+| Loopback, Peak 2 Race, 6 humans (the race server and one client, slot 0, the autopilot; lat 130 jit 30) | PASS: 0 bad hashes (3,227 checked), 21,654 rollbacks, none out of the ring, no desync; the server's and the client's standings equal. The client's autopilot (round MR2's slow network autopilot) finished at 96,391: past the old clock (68,400), inside the new one; the server's 5 bots 61,927-67,415. 36 section changes on the server: progress never back more than 44 units between them, the places its order; the client's lines the same (35: one change came first in a re-simulation, not logged). The client rendered: the stopwatch and the bar online |
+| Loopback, All Peak Race, 6 humans | PASS: 0 bad hashes (7,210 checked), 31,532 rollbacks, none out of the ring, no desync; the standings equal. The server's 5 bots at BRA2 98,117-100,841; the client's autopilot stalled in ERA5's finish area (round MR2's network autopilot) and rode to the clock: DNF at race tick 216,001 (60 min), last. 52 section changes, the same lines on both; progress never back more than 125 units. The client's frame at 00:39:06 (past the old 30:00) is in the review folder |
+| The hub's JSON | The stub's standings rows (its race.results JSON, `Race.standings` on the race servers' logs): Peak 2 `time_ms` 1,033,148 .. 1,608,123 (17:13.14 .. 26:48.12), All Peak 1,636,918 .. 1,682,364 and the client's row `finished` false, `time_ms` -1 (DNF). The lobby's Show gaps for them: +40.19 .. +1:31.55, +9:34.97 (Peak 2), +10.41 .. +45.44 and DNF (All Peak). The return screen: times (frames) |
+| Frames (`~/ssx/review/mh/`) | Peak 2 Race, 3 riders offline, rendered (software back end): the HUD's stopwatch (00:08:49 counting up) and the bar (50%, the riders ahead and behind as the tracker's arrows and tags), the place in DRA4's run-out (2nd of 3 at 47%: the rider ahead already in station A's paths), the game's results (times), the return screen's times (17:09.06, 17:35.17, 17:58.66: it listed points); the lobby's last match with Show gaps past a minute (+47.30, +1:34.60, +2:21.90, +3:09.20; the fake back end's made-up results, gap:47.3) |
+| Unchanged behaviour | classic_check identical at -O0 and -O2 (3,000 race ticks); net_selftest PASSED; elf_check byte-identical (the one `PC_HOOK` line in src/ai/computer.cpp is `((void)0)` on the PS2); override_check (26 overrides, 172 hooks, 0 findings), fmt_check (0 SHORT), trap_check 0, odr_check (0 outside the baseline); hub_stub --self-test OK (the new check: Peak 2 Race 55 min, Peak 2 Jam 22, every run has its clock); Linux, server and win32 builds link |
+
+**Open (round MH):**
+- **Two clocks' rates** (S, low; not this round's): the game's results divide the finish ticks by 60 (17:08 on the
+  frames' Peak 2 run), the hub, the return screen and the lobby multiply them by 1001/60 ms (17:09.06): about 1 s
+  apart on Peak 2, 2 s on All Peak. The same for every race online; one rule for both would be a small change.
+- **The bar is the game's tracker:** a 10,000-unit window around the viewer (riders further away are arrows at its
+  ends, tinted by slot), with the whole run's percentage under it, as in the career. A strip of the whole run with
+  every rider on it would be a change to `cHUDRadar_renderTracker` (asm today) or a pc/ui overlay.
+- **Splits** (unchanged: 18.5) and a lobby rule for the clock (now the run's length is enough for anyone who keeps
+  riding, the rule is less needed).
+- **Windows hub_check** for Peak 2 and All Peak Race (main), and the friends' test (PLAYTEST 57).

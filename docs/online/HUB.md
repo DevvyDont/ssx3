@@ -1895,6 +1895,7 @@ Pipe, 14-21 Free Ride; a Track Packs track by its mode). Only the rules of that 
   Big Air, Super Pipe, Free Ride; the focused chip's tracks show) above the tiles (200 units for SSX 3: five in a row
   at 4:3); a tile applies the track at once (the event is the course's: no mode step); a new event takes its
   defaults, keeping Showoff only when the lobby has two riders or fewer. Track Packs tabs are unchanged (races).
+  (Round TB replaced it with the track browser: section 37.)
 - **The rules sheet** (the host's Rules): a layer from the right like the hub's Match options (the same option rows:
   the name left, the value between < and >; left / right, Cross or a click change it; Done, Back or Circle close it).
   The race card stays visible on the left and follows each change. Each change is sent at once
@@ -2816,3 +2817,128 @@ results have no toggle. Logged `ui: lobby: results: ...`; SSX3_HUB_TEST `open:ga
 - **The rest:** elf_check (the PS2 build and the hybrid byte-identical: the one `PC_HOOK` line is `((void)0)` there),
   classic_check identical (3000 race ticks), override_check 0 findings; no nettest or timeline gate was needed (the
   descriptor's format and pc/net's session code are unchanged; the line-up is a function of the descriptor).
+
+## 37. TB: the track browser; one table of modes per track (round TB, 2026-12-09; fork issue #26)
+
+The user's design (approved): the private lobby's **Change track** sheet (section 28's event chips and tiles, HL2's
+fixes) becomes a track browser, and what each track offers comes from one table. The PS2 build is unchanged (no src/
+line); offline, classic and Quick Match are unchanged; the race descriptor's format is unchanged (the server's own
+course check, pc/net/format.cpp `CourseRuns`, too).
+
+### 37.1 The track table (pc/hub/hubtracks.cpp; tools/online/hub_stub.py `COURSES`)
+- **One row per SSX 3 track** a private lobby offers: `{location, type, peak, modes, title}` (`PcHubCourse`;
+  `title` 0: the game's location name). The **types** (`PcHubTrackType`, the browser's order): Race, Slopestyle, Big
+  Air, Super Pipe, Backcountry, Marathon. The **modes** (`PcHubMode`): Race, Jam, Showoff, Free Ride (a bit each).
+  `kTypes` says which event each mode runs on a track of that type (Jam and Showoff are one trick event's two
+  formats) and the type's default mode:
+
+  | Type (locations) | Race | Jam | Showoff | Free Ride | Default |
+  |---|---|---|---|---|---|
+  | Race (0-4) | Race | | | Free Ride (round FC) | Race |
+  | Slopestyle (5-7), Big Air (8-10), Super Pipe (11-13) | | its event, Jam | its event, Showoff | Free Ride | Jam |
+  | Backcountry (14-16) | Race | Backcountry, Jam | Backcountry, Showoff | Free Ride | Free Ride |
+  | Marathon | (round MR) | | | | |
+
+- The peaks from the game's location table (`cBELibrary_locationDB`, segmentID): Snow Jam, Metro-City, R&B, Crow's
+  Nest, The Junction, Happiness on Peak 1; Ruthless Ridge, Intimidator, Style Mile, Launch Time, Schizophrenia,
+  Ruthless on Peak 2; Gravitude, Kick Doubt, Much-2-Much, Perpendiculous, The Throne on Peak 3. A Marathon run sits
+  under the peak it starts on (All Peaks under Peak 3).
+- **A row with no modes is not listed** (hidden, not greyed). Track Packs tracks have no rows: their tabs say
+  "TAB's tracks can't be played online yet." (they were greyed tiles).
+- **Who reads it:** the browser and the Rules' Mode row (pc/hub/hublobby.cpp), the track's event
+  (`PcHubTrackEvent`, pc/hub/hubrules.cpp: the event of the track's mode class on its row's type, else the row's first
+  mode's), the test presets (`loc=`, `mode=`), and the service's twin (`COURSES`, `TYPE_EVENTS`, `TYPE_DEFAULT`: the
+  same rows in the same order; `hub_stub.py --self-test` parses hubtracks.cpp and compares, row by row).
+- **Rounds FC (#27) and MR (#24)** add rows and modes without touching the browser. FC landed first: TB's rebase set
+  `kFreeRide` on every course's row (both tables), and the client's Free Ride rules follow FC's service on a course
+  (start -1, the gate; finish zones on: the rules sheet's Start point and Finish zones rows are fixed there). MR adds
+  the Marathon rows and `kTypes`' Marathon events (plus a new event's `PcHubEventKind`, `EVENT_CODES` and
+  `CourseRuns`).
+- **On the wire:** a lobby track gains `"type"` (the type's key: race, slopestyle, bigair, superpipe, backcountry,
+  marathon): a row is (location, type), so a Marathon row can share a location with a Backcountry one. A track without
+  `type` (an older client, a stored hub.txt) takes its location's first row; `lobby_track_type KEY` in hub.txt. The
+  track's `mode` keeps its meaning (the game's `PcPackMode`: race 0, free ride 4, a trick event otherwise; the event
+  is the type's for that class).
+
+### 37.2 The browser (pc/hub/hublobby.cpp `sheet`; the host's Change track or Circle)
+- **Game tabs** on L1 / R1 (the keys U / O; a click): SSX 3, SSX (2000), SSX Tricky, Custom; it opens on the lobby's.
+- **One filter row:** `Peak < All >` (All, Peak 1-3; SSX 3 only) and `Mode < All >` (All, Race, Jam, Showoff, Free
+  Ride); left / right (or Cross, a click) switch one; both on All each time the browser opens.
+- **The grid:** the rows that pass the filters, grouped under headings by type in the table's order (the peaks' order
+  inside); a group that fits beside the one before shares its line (at 4:3: Race | Slopestyle, Big Air | Super Pipe,
+  Backcountry). Cards 140 x 184: the course's picture (128 x 128 thumbnails made once into the UI atlas's free top rows,
+  `PcUiCourseThumb`), the name (shrunk to fit: "Perpendiculous"), the green type label; the lobby's track carries a
+  NOW badge and has the focus when the browser opens. Lines that do not fit scroll whole, following the focus ("More
+  above" / "More below"; cards out of view take no pointer: `kPcUiNoPointer`). The help line names the track, its
+  peak and its modes ("Happiness, Peak 1: Race, Jam, Showoff, Free Ride.").
+- **A pick** with the Mode filter on All opens the mode pop-out (37.3). **With the Mode filter set** there is no
+  pop-out: the pick plays that mode at once ("Crow's Nest  -  Big Air Jam"); a mode the lobby can't play greys every
+  card, its reason on the help line ("Showoff is 1v1: this lobby has 3 riders.").
+- **What a pick sends:** the row's track in that mode (`PcHubCourseTrack`); a new event takes its default rules
+  (section 25), the same event with another mode keeps the host's rules with the mode's format and contact (Jam off,
+  Showoff on). The toast "TRACK  -  MODE" and the log `ui: lobby: track TRACK, EVENT, mode MODE (FROM); rules: ...`.
+- **The prompt bar:** Cross "Pick", Circle "Close" (the keyboard's prompts: K, L; the tabs U, O). Circle, Triangle
+  and Escape all close it.
+
+### 37.3 The mode pop-out
+A panel grows out of the picked card (180 ms) beside it (left when there is no room right, up when it would leave
+the sheet): the track's name, "TYPE  -  Peak N", and a button per mode the table offers ("Race", "Backcountry Jam",
+"Big Air Showoff", "Free Ride"; as wide as the longest). The focus starts on the lobby's mode when the track has it,
+else the first playable one. A mode the lobby can't play is greyed, its reason on the help line; picking it says so
+(toast, `ui: lobby: the mode pop-out: MODE refused: ...`). Circle, Escape or Triangle closes it back to the grid
+(prompt Circle "Tracks"). Logged `ui: lobby: the mode pop-out: TRACK` / `... closed`.
+
+### 37.4 The Rules' Mode row
+The rules sheet's first row is now **Mode** (it was Format: Jam / Showoff): left / right step through the modes the
+table offers on the lobby's track, passing a mode the lobby can't play (its reason toasted); fixed when the track has
+one mode. A mode of another event (a backcountry's Race to Jam) changes the track's event and takes its defaults, as
+the browser's pick does (logged `(the Rules' Mode row)`). Free Ride's **Location** row steps through the table's rows
+that offer Free Ride. The race card follows the sheet's track; a refused change (409) puts the sheet back on the
+lobby's settings.
+
+### 37.5 The service (tools/online/hub_stub.py)
+- `clean_track`: a known `type` or 400; a track without one takes its location's first row's type and mode.
+- `track_problem` (strict rows): "TITLE is not a TYPE track online." / "Location N is not an online course."; an event
+  the row does not offer: "X doesn't run on TITLE: it is a TYPE course (MODES)."; `mode_problem`: the lobby's mode
+  (from the event and the format) must be one of the row's ("Showoff doesn't run on R&B.").
+- The settings log line names the track's type and mode and the descriptor's codes: `lobby CODE: Big Air at 8 (bigair
+  jam: mode 2, event 3); rules: ...` (hub_check compares them, 37.6).
+- Presets and SSX3_HUB_TEST `rules:` take `mode=race|jam|showoff|freeride` (`loc=14/mode=jam`); `loc=` alone takes the
+  row's default mode (so `loc=14..16` stays Free Ride); a mode the row does not offer is refused.
+
+### 37.6 Tests
+- **SSX3_HUB_TEST** `press:ACTION` (confirm, back, alt, option, tabprev, tabnext, up, down, left, right, view): the
+  pad's or the keys' press of a pc/ui action on the screen showing; with `focus:ID` (cards `cROW`, the table's row;
+  filters `fpk` / `fmd`; the pop-out's `pmN`, N the mode 0-3; the rules rows `ruN`) the browser runs as a pad would.
+- **hub_check.sh** `--browse STEPS` (with `--lobby` or `--humans 3-6`; "/"-separated) runs the host's steps after
+  create, before ready. `check_rules` now also checks each race's track and mode: the descriptor's location, mode and
+  event are the stub's last settings line's before that start, on every member's race.
+- **The stub's `--self-test`:** `tracks_self_test` (the client's table and the stub's agree: rows, types' order,
+  events per mode, defaults, names, unique (location, type)); `auth_self_test`'s TB block: every row x mode taken iff
+  offered, with its event and lobby mode; a type mismatch 409, an unknown type 400, no type the location's row; a
+  Jam-only row refuses Showoff; the presets (`loc=5/mode=showoff`, `loc=14/mode=jam`, `loc=14`, `loc=10`) and the
+  refusals (`loc=0/mode=freeride`, `loc=5/mode=race`, an unknown mode).
+
+### 37.7 Checks
+- **The stub:** `--self-test` OK (with round FC's checks: its course Free Ride through the table's rows),
+  `tracks_self_test` OK (17 rows, 6 types); `hub_fuzz.py --n 3000` OK (no 500, no hang, no traceback).
+- **Lobby runs** (Linux -O2, the software renderer; this PC's WSL interop was down, so hub_check.sh, which is
+  Windows-only, is queued for main): a private lobby, the host a game client and two HTTP-only members
+  (hub_bots.py), the race on this PC's two game processes (the client and the race server). The host's steps, as a
+  pad: the browser on All / All, SSX (2000)'s tab and back, Peak 1-3, Mode Race / Jam / Showoff / Free Ride,
+  Happiness's pop-out (Race in focus) closed with Triangle, Launch Time's pop-out to Big Air Showoff, the Rules' Mode
+  row one step on; then with three riders: the Showoff filter (every card greyed, the reason on the help line), Style
+  Mile's pop-out (Showoff greyed; before FC's rows, picking it refused with "Showoff is 1v1: this lobby has 3
+  riders."), closed with Circle, the Jam filter and Crow's Nest: Big Air Jam at once; ready, start. Pass in each run:
+  the race's descriptor `location 8; path 2; mode 2; event 3; humans 3; format jam` equals the stub's last settings
+  line (check_rules: the lobby's track and mode in the descriptor), the client's race took it, the race ran to the
+  results and back, no desync. On the tree rebased on round FC the Mode row stepped Showoff to Free Ride (the next
+  mode Launch Time offers) and Style Mile's pop-out opened on Free Ride, the lobby's mode. A further run with
+  keyboard prompts (`button_prompts = keyboard`: U / O tabs, K Pick, L Close).
+- **Frames** (640 x 448 software frames, kept private: the round's review folder): the grid on All / All (pad and
+  keyboard prompts), SSX (2000)'s tab, Peak 1 and 3, each Mode filter, the pop-out (pad and keyboard), the Showoff
+  filter and the pop-out's greyed Showoff with three riders, the Rules' Mode row (Showoff, then Jam), and after FC's
+  rows the Free Ride filter (every track) and the trick courses' pop-outs with Free Ride. The 1920 x 1080 crops
+  (D3D11) come with main's Windows hub_check run (`--frames`).
+- **Builds:** the Linux host (-O2) and win32 (-O2) link; elf_check (the PS2 build and the hybrid byte-identical: no
+  src/ change in TB); fmt_check 0 SHORT.
