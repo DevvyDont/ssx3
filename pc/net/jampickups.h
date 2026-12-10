@@ -50,6 +50,8 @@ int PcNetFormatJamRider(int slot);
 
 /** Hook tick_end (pc/hooks.cpp; re-simulated ticks too): the flights step and land. */
 void PcNetJamPickupsTick(struct cGame* game);
+/** Hook track_particles_render (pc/tracks/particles.cpp): the shown rider's take bursts (round PM, fork issue #39). */
+void PcNetJamPickupsRender(struct cGame* game);
 
 #ifdef __cplusplus
 }

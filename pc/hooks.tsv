@@ -116,7 +116,7 @@ pause_hold	src/main/gameload.cpp:cGame::activatePauseMenu	online: no pause menu 
 transition_alpha	src/visualfx/boardwakefx.cpp:cTransitionMan::render	online: the intro's held fade is not drawn while the start is shown at the load barrier (pc/net/prerace.cpp)	-
 game_render_top	src/main/ssxapp.cpp:cGame::render	online: the intro skip's fade to black, the barrier's fade in and WAITING FOR PLAYERS (pc/net/prerace.cpp)	-
 game_render_views	src/main/ssxapp.cpp:cGame::render	online: the wait at the load barrier shows the countdown's camera behind the local rider (pc/net/prerace.cpp)	-
-track_particles_render	src/main/ssxapp.cpp:cGame::render	an imported track's Tricky particle emitters, after SSX 3's own particles (pc/tracks/particles.cpp)	-
+track_particles_render	src/main/ssxapp.cpp:cGame::render	an imported track's Tricky particle emitters, after SSX 3's own particles (pc/tracks/particles.cpp); a Jam's take bursts (pc/net/jampickups.cpp, round PM)	-
 track_lens_render	src/main/ssxapp.cpp:cGame::render	an imported track's Tricky light lens effect (ring, glow, star), after SSX 3's light halos, per view (pc/tracks/lens.cpp)	-
 look_profile	src/be/belibrary.cpp:cBEBoltInterface::getCharProfile	the online hub's scene riders: profiles 8 and up are lobby members' looks, not saved profiles (pc/hub/hubscene.cpp)	-
 bolt_db_keep	host/drafts/func_0014C7A0.cpp:func_0014C7A0	an online race's humans keep their shown gear in the load's cut of the bolt database, past players 0 and 1's characters (pc/net/race.cpp)	-

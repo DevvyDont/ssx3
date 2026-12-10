@@ -51,6 +51,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/overlay.h"
+#include "../net/jampickups.h"
 #include "../net/rollback.h"
 #include "snowfall.h"
 #include "tracks.h"
@@ -866,9 +867,13 @@ extern "C" void PcTracksParticlesTick(struct cGame* game)
     }
 }
 
-/** Hook track_particles_render (cGame::render, after SSX 3's own particles): the live emitters. */
+/**
+ * Hook track_particles_render (cGame::render, after SSX 3's own particles): the live emitters; first a Jam's take
+ * bursts (round PM, fork issue #39: pc/net/jampickups.cpp).
+ */
 extern "C" void PcHook_track_particles_render(struct cGame* game)
 {
+    PcNetJamPickupsRender(game);
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
     if (!sPt.loaded || !gfx)
         return;
