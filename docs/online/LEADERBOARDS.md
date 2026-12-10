@@ -1,0 +1,413 @@
+<!-- Published copy of the working note online/LEADERBOARDS.md (privacy-scrubbed and regenerated): do not edit it here. -->
+
+# Global leaderboards: design v1 (fork issue #20; 2026-12-08)
+
+Status (2026-12-10, round LB1): the user's decisions are in (section 8). **L1 (the records) and L2 (the results'
+badges) are built**, with the read API v1 a website builds against (section 9; the build and its checks: section
+10). Next: L3 (the hub's Records page), the website's internal API (WEB.md H2), L4 / L5.
+
+## 0. The ask
+
+The play-test report on the in-game records screen (fork issue #11, fixed by round RS: online races skip it) went on to
+ask for a replacement:
+- global, all-time leaderboards for the tracks and events;
+- shown in the online hub, and later on a website.
+
+Today nothing is recorded. The hub stub keeps each race's results in memory only, until the lobby's next race.
+
+## 1. What a board is
+
+One board per **track x event x board kind**:
+
+| Event | Value | Better | Board kinds |
+|---|---|---|---|
+| Race (locations 0-4; more with fork issue #19) | the finish time | lower | Race |
+| Slopestyle, Big Air, Super Pipe | the event's score | higher | Jam (and a solo run, which is a Jam of one) |
+| Free Ride | none | | no board (no objective) |
+
+- **Each account's best run** is its row. The board shows the top N, plus the rows around the viewer's own.
+- **The rider character is shown on the row** (a column), not split into separate boards. A per-character filter can
+  come later without new data.
+- **Showoff is left out of the score boards.** Showoff shares the pickups between its two riders (a rival can take
+  your multiplier), so its scores aren't comparable with Jam's (per-rider pickups since round JP). Showoff wins feed
+  ranked later (DESIGN.md 7.1, N5).
+- **Heats:** each finished heat is a run of its own, so a 3-heat Jam can put three entries in. Only the best counts on
+  the board.
+- **Imported tracks (Track Packs):** keyed by the track's content hash, when Track Packs go online (alpha A7). A
+  changed track is a new board.
+- **Board ids (round LB1):** `<event>-<location code>`, lower case: `race-ara1` (Snow Jam's race), `bigair-cba2`,
+  `bcjam-abc1` (Happiness's Backcountry Jam), `peakrace-ebc3` (the All Peak Race). The event is the hub's key
+  (race, slopestyle, bigair, superpipe, bcjam, peakrace, peakjam), the code SSX 3's eBELocationID name (ARA1 .. EBC3).
+  Stable, URL-safe. Track Packs (A7) will add ids of their own form (`<event>-pack-<content hash>`), with `game` and
+  `pack` set. The full list: section 9.6.
+
+## 2. Which runs count
+
+A run is recorded when all of these hold:
+1. It's the race server's own result (section 3). The client never reports a time or a score.
+2. The rider finished, and was present at the finish. Not DNF, not AUTO (round VF's rule: the bot at the finish).
+3. A human rode it. AI riders never enter a board.
+4. The race used the event's **default rules** (Q-LB1 below): the contact setting, no house rules. Runs under other
+   rules are kept in the run log but shown on no board.
+5. The build is a live alpha build (the hub already refuses others at sign-in).
+
+**As built (round LB1):**
+- *Default rules:* the rules a run feels are the event's defaults: the contact rule (a race's: on; a Jam's riders
+  are always ghosts) and, in a race, the open slots filled with AI riders (Quick Match's way; a lobby with the AI
+  riders off is a different race). The heats and the match's scoring (points / time, best / total) change no run: each
+  heat is a run of its own.
+- *AUTO:* the bot drove the rider's finish crossing (round VF's rule: the server's "slot S crossed the finish line at
+  race tick T (the bot driving | the player driving ...)" line, in that heat's ticks). A finish with no crossing seen
+  counts as AUTO.
+- *A trick run of 0 points* enters no board.
+- *Not on a board* (their races and riders are still kept, section 10.2): Showoff, Free Ride, Track Packs tracks (A7),
+  the test races (`--test-force-event`).
+- *Which heats:* a match's heats each count once their heat ends (the server's "heat H of N over" line), whatever
+  ends the match later (the host's End match, a crash). A single-heat race counts only when it finished (not ended by
+  the host).
+
+## 3. Why the results can be trusted
+
+- **The race server runs the race itself.** It simulates every rider from their inputs, on its own copy of the game
+  data, and the clients' state is corrected to it. A modified client or modified data can't change a time or a score;
+  it can only send pad inputs.
+- **What it can't catch:** inputs made by a program (a macro, or a tool-assisted run). No server can tell those from a
+  skilled human.
+- **Answer for later:** keep the input log of every run that enters a board's top 10. The server already has the
+  inputs. A run is a few minutes of 60 Hz pad states, which compresses to tens of KB.
+  - Anyone can re-simulate a kept log on the server and get the same result (the determinism gates guarantee it).
+  - A replay viewer can show it.
+  - A moderator can remove a run that looks inhuman.
+- **The time is exact:** the finish tick x the field period (the server logs "crossed the finish line at race tick
+  T"), shown as the game's own clock would show it. As built: `time_ms` = the game's finish time in 1/60 s x 1000 /
+  60, rounded down (the hub's `time_ms`, the clock at 60 ticks a second).
+
+## 4. Storage and service
+
+- **SQLite on the alpha VPS:** one file next to the hub's state. Python's own sqlite3, so nothing to install. It
+  outgrows nothing at alpha scale. As built: `state/results.db` (WEB.md's name); the tables in section 10.2.
+- **Tables:**
+  - `runs`: id, board, account, display name at the time, character, value, race id, heat, build, epoch, time, and a
+    kept input log reference (or null).
+  - The board view: each account's best per board and epoch.
+- **Epochs:** a change to the simulation (a physics fix that moves times) would make old runs unfair. Each board
+  carries an epoch: a new simulation hash starts a new epoch, and the old boards stay readable as archives.
+  - The alpha's boards are their own epoch: Q-LB5.
+- **The calls (HUB.md 5.1's Records row, already planned):**
+  - `GET /v1/records/{board}?around=me`
+  - `GET /v1/me/records`
+  - The results' `race.results` event gains each human's `best` / `rank` / `new_best`.
+
+## 5. Where it shows
+
+| Where | What | Step |
+|---|---|---|
+| The lobby's results (after a race) | per human: "New best", "#N on the board" | L2 |
+| The online hub: a Records page (HUB.md S15, planned) | the track and event pickers; the top 10 and the rows around you; your bests | L3 |
+| The in-game records screen | stays skipped online (round RS) | |
+| A website (later) | the same boards, read-only, from the same calls, on the alpha's https domain; rider names only, never Discord ids | L5 |
+
+## 6. Steps and sizes
+
+| Step | What | Size | Needs |
+|---|---|---|---|
+| L1 | Record: the hub writes each eligible run to SQLite at the race's end (section 2); the epoch; a test that runs a race and reads the board back. **Built (round LB1, section 10)** | M | Q-LB1..4 |
+| L2 | Results badges: new best and rank in the lobby's results. **Built (round LB1)** | S | L1 |
+| L3 | The Records page in the online hub (pc/ui): pickers, the top 10, around me, your bests | M-L | L1 |
+| L4 | Kept input logs for top-10 runs, and a re-simulation check tool | M | L1 |
+| L5 | The website's read-only pages | M | L1, Q-LB6 |
+
+Suggested order: L1 + L2 together (small, and every race from then on feeds the boards), then L3, then L4 / L5 when
+the user wants them.
+
+## 7. Not in this design
+
+- Ranked ratings (OpenSkill, DESIGN.md 7.1 / N5): a separate system. It shares only the result source.
+- Per-character boards, filters by region or by date ("this week"): later, from the same `runs` table.
+- Friends' boards: with the friends feature (HUB.md H7).
+
+## 8. The user's decisions
+
+| # | Question | Decided |
+|---|---|---|
+| Q-LB1 | Which rules count? Only the default rules, or a board per rule set (contact on / off)? | **Default rules only** (2026-12-10, the suggested answer; as built: section 2) |
+| Q-LB2 | One board per track and event, with the character shown; or a board per character too? | **One board, the character shown** (2026-12-10) |
+| Q-LB3 | Do runs in private lobbies count, or only Quick Match? | **Both** (2026-12-10): the server checks them the same way |
+| Q-LB4 | Does a run with no other human count (1 human + AI)? | **Yes**, a time trial (2026-12-10) |
+| Q-LB5 | Reset the boards when the alpha ends (archived, not deleted)? | **Yes**: the alpha is its own epoch (2026-12-10; `--records-epoch alpha`) |
+| Q-LB6 | A public website showing rider names: OK when it comes? | **Yes, for the alpha** (2026-12-10): public reads need no sign-in, rows show the rider names; account and Discord ids are never exposed |
+
+**More of the user's decisions (2026-12-10):**
+- **Deleted accounts** (WEB.md Q-WEB8): their runs stay, shown as "Deleted rider".
+- **An account's deletion and the removal of records are separate.** Deleting an account removes none of its runs.
+  An admin (the website's panel later, through the internal API) can moderate the records: remove or restore one
+  run, or all of an account's runs on a board or on every board, each with the actor and a reason; an admin read
+  shows the removed runs with when, by whom and why. Every moderation action is logged (who, what, why, when) in a
+  table the panel can list. Until the internal API, an ops command does it (section 10.4).
+- **No editing of a run's value** (its time or score). Nothing edits one.
+
+
+## 9. API v1: the records (for the website and the game; round LB1)
+
+The hub serves these on its HTTP API, beside the game's calls: on the alpha `https://<the alpha's domain>/v1/...`
+(Caddy routes `/v1/*` to the hub). The website's server will call the same reads over the hub's internal API later
+(WEB.md H2, `/i/v1/records*`): the hub builds every reply below in one function per read, which takes the viewer and
+the account explicitly (`boards_json`, `board_json`, `bests_json` in tools/online/hub_stub.py), so both APIs give the
+same JSON. This section is the contract: a change to a shape is a change here first.
+
+### 9.1 Conventions
+- **JSON**, UTF-8, `Content-Type: application/json`. Times are ISO 8601 in UTC to the second (`"2026-12-10T15:20:31Z"`).
+- **No sign-in** for the public reads (Q-LB6). `around=me` and `/v1/me/records` need the game's access token:
+  `Authorization: Bearer <access>` (HUB.md section 7). A public read with a valid token marks the viewer's rows
+  (`"you": true`) and is then private (below); an expired or unknown token on a public read is ignored.
+- **Never an id that leads to a person:** no account id, no Discord id or name, in any reply. Rows carry the rider
+  name the account has **now** (a rename shows on every board at once), and a deleted account's rows read
+  `"Deleted rider"`. `run_id` (a run's number) and `run_key` (its race) identify runs, not accounts.
+- **Values are raw:** `kind` says which: `time_ms`, the finish time in milliseconds on the game's clock (60 ticks a
+  second: the finish tick x 1000 / 60, rounded down), shown `m:ss.cc`; or `score`, the event's points. `better` says
+  the order: `lower` (times) or `higher` (scores).
+- **Ranks and ties:** a board's row is each account's best run in the epoch (removed runs left out). `rank` = 1 + the
+  number of rows strictly better: one value shares a rank (two at 1:56.66 are both #1, the next #3), and rows of one
+  value are listed earlier run first (then the lower `run_id`).
+- **Epochs:** every read takes `epoch=` (default: the current one, the epoch new runs go in). The alpha's is `alpha`
+  (Q-LB5); a new epoch starts empty and the old ones stay readable.
+- **Rate limit:** the hub's per-address limit (on the alpha: 10 calls a second, a burst of 20): over it `429` with
+  `Retry-After` (seconds).
+- **Caching:** a public `200` has `Cache-Control: public, max-age=60` and an `ETag` (strong, quoted); send it back as
+  `If-None-Match` and an unchanged reply is `304 Not Modified` with no body. A reply for a signed-in viewer has
+  `Cache-Control: private, no-store`; errors `no-store`. Each board's `updated_at` changes when a run goes on it or a
+  run of it is removed or restored.
+
+### 9.2 `GET /v1/records`: the boards
+Query: `epoch` (optional). Every board of the catalogue, with or without entries, in the hub's track order.
+
+```json
+{
+  "epoch": "alpha",
+  "epochs": [
+    {"id": "alpha", "label": "Alpha", "started_at": "2026-12-10T15:00:00Z", "ended_at": null, "current": true}
+  ],
+  "boards": [
+    {"id": "race-ara1", "game": "ssx3", "pack": -1, "location": 0, "code": "ARA1", "type": "race", "peak": 1,
+     "event": "race", "event_name": "Race", "format": "", "title": "Snow Jam", "name": "Snow Jam - Race",
+     "kind": "time_ms", "better": "lower", "entries": 12, "updated_at": "2026-12-10T15:20:31Z"},
+    {"id": "bigair-cba2", "game": "ssx3", "pack": -1, "location": 9, "code": "CBA2", "type": "bigair", "peak": 2,
+     "event": "bigair", "event_name": "Big Air", "format": "jam", "title": "Launch Time",
+     "name": "Launch Time - Big Air", "kind": "score", "better": "higher", "entries": 0, "updated_at": null}
+  ]
+}
+```
+
+A board's fields:
+
+| Field | Meaning |
+|---|---|
+| `id` | the board id (section 1): stable, URL-safe, the path of `/v1/records/{board}` |
+| `game`, `pack` | `"ssx3"` and -1 today; Track Packs (A7) will add `"ssx"` (SSX (2000)), `"tricky"`, `"custom"` with the pack |
+| `location`, `code`, `type`, `peak` | the track: SSX 3's location (0-16) and its code, the hub's track type (race, slopestyle, bigair, superpipe, backcountry, marathon: with `location`, the key of the hub's track table, HUB.md section 37), its peak (1-3) |
+| `event`, `event_name`, `format` | the event (race, slopestyle, bigair, superpipe, bcjam, peakrace, peakjam), its name, and `"jam"` for a trick event's board (`""` for a race) |
+| `title`, `name` | the track's name ("Snow Jam", "Peak 2"), and the board's ("Snow Jam - Race", "Peak 2 Race") |
+| `kind`, `better` | `time_ms` / `lower`, or `score` / `higher` |
+| `entries` | the rows on it in that epoch (accounts with a best) |
+| `updated_at` | its last change (a run in, or moderation), or null |
+
+An epoch: `id` (1-32 of `a-z 0-9 -`), `label`, `started_at`, `ended_at` (null while current), `current`.
+
+### 9.3 `GET /v1/records/{board}`: one board
+Query (all optional):
+
+| Parameter | Meaning |
+|---|---|
+| `epoch` | the epoch (default: the current) |
+| `limit` | rows a page, 1-50 (default 25) |
+| `offset` | the first row (0-based; default 0), or |
+| `page` | a 1-based page of `limit` rows (wins over `offset`) |
+| `around` | `me`: also the rows around the signed-in viewer's (two above, two below); needs the access token |
+
+```json
+{
+  "board": {"id": "race-ara1", "game": "ssx3", "pack": -1, "location": 0, "code": "ARA1", "type": "race", "peak": 1,
+            "event": "race", "event_name": "Race", "format": "", "title": "Snow Jam", "name": "Snow Jam - Race",
+            "kind": "time_ms", "better": "lower", "entries": 3, "updated_at": "2026-12-10T15:20:31Z"},
+  "epoch": "alpha",
+  "total": 3,
+  "offset": 0,
+  "limit": 25,
+  "rows": [
+    {"rank": 1, "run_id": 41, "name": "Zephyr", "character": 4, "character_name": "Zoe", "value": 113333,
+     "at": "2026-12-10T15:20:31Z", "build": "0.5.0-alpha+b5f7075d", "build_label": "ALPHA 0.5.0 (b5f7075d)",
+     "epoch": "alpha", "run_key": "race7_37401_20261210-151812", "heat": 1, "you": false},
+    {"rank": 2, "run_id": 17, "name": "Kestrel", "character": 8, "character_name": "Psymon", "value": 115000,
+     "at": "2026-12-10T14:02:10Z", "build": "0.5.0-alpha+b5f7075d", "build_label": "ALPHA 0.5.0 (b5f7075d)",
+     "epoch": "alpha", "run_key": "race3_37400_20261210-135955", "heat": 2, "you": false},
+    {"rank": 3, "run_id": 9, "name": "Deleted rider", "character": 0, "character_name": "Moby", "value": 126666,
+     "at": "2026-12-10T13:41:02Z", "build": "0.5.0-alpha+b5f7075d", "build_label": "ALPHA 0.5.0 (b5f7075d)",
+     "epoch": "alpha", "run_key": "race1_37400_20261210-133844", "heat": 1, "you": false}
+  ],
+  "around": null,
+  "viewer_row": null
+}
+```
+
+- `total`: the rows on the board (for paging); `rows`: `offset` .. `offset + limit - 1` of them.
+- `around`: null without `around=me`; with it, up to five rows around the viewer's (`[]`: the viewer has no row).
+- `viewer_row`: the signed-in viewer's own row (null: signed out, or no row), whatever the page.
+
+A row's fields:
+
+| Field | Meaning |
+|---|---|
+| `rank` | the rank (9.1's tie rule) |
+| `run_id` | the run's number (the moderation's handle) |
+| `name` | the account's rider name now; `"Deleted rider"` |
+| `character`, `character_name` | the rider ridden: 0-9 (Moby, Kaori, Allegra, Mac, Zoe, Griff, Elise, Nate, Psymon, Viggo) |
+| `value` | ms (`time_ms`) or points (`score`) |
+| `at` | when the run went in (its heat's end) |
+| `build`, `build_label` | the race server's build id, and as the game shows it |
+| `epoch` | the epoch |
+| `run_key`, `heat` | the race (its run folder's name, `race<N>_<port>_<start YYYYmmdd-HHMMSS>` on the hub's clock, UTC on the alpha VPS; unique) and the heat (1-3) |
+| `you` | the signed-in viewer's row |
+
+### 9.4 `GET /v1/me/records`: the viewer's bests (access token)
+Query: `epoch` (optional). The viewer's best on each board it has a row on, with its rank and the board's entries.
+
+```json
+{
+  "epoch": "alpha",
+  "bests": [
+    {"board": "race-ara1", "board_name": "Snow Jam - Race", "kind": "time_ms", "entries": 3,
+     "rank": 1, "run_id": 41, "name": "Zephyr", "character": 4, "character_name": "Zoe", "value": 113333,
+     "at": "2026-12-10T15:20:31Z", "build": "0.5.0-alpha+b5f7075d", "build_label": "ALPHA 0.5.0 (b5f7075d)",
+     "epoch": "alpha", "run_key": "race7_37401_20261210-151812", "heat": 1, "you": true}
+  ]
+}
+```
+
+The website's per-account bests (a rider's profile) are the same function for an account given by id
+(`bests_json(account_id, epoch)`), over the internal API; `/v1` has no call that takes an account id.
+
+### 9.5 Errors
+Every error is JSON `{"error": WORD, "message": TEXT}` (the hub's shape everywhere; TEXT is for people):
+
+| Status | `error` | When |
+|---|---|---|
+| 400 | `bad_request` | `limit` not 1-50, `offset` / `page` not a whole number in range, `around` other than `me` |
+| 401 | `signed_out` | `/v1/me/records` or `around=me` without a valid access token |
+| 404 | `not_found` | no such board (`"No such board."`), no such epoch (`"No such epoch."`), no such call |
+| 405 | `not_allowed` | a method other than GET |
+| 429 | `rate_limited` | over the rate limit (`Retry-After`, and `retry_ms` in the body) |
+| 503 | `records_off` | the hub runs without records |
+
+```json
+{"error": "not_found", "message": "No such board."}
+```
+
+### 9.6 The boards (26 today)
+
+| Board | Name | Type | Peak | Kind |
+|---|---|---|---|---|
+| `race-ara1` | Snow Jam - Race | race | 1 | time_ms |
+| `race-bra2` | Metro-City - Race | race | 1 | time_ms |
+| `race-cra3` | Ruthless Ridge - Race | race | 2 | time_ms |
+| `race-dra4` | Intimidator - Race | race | 2 | time_ms |
+| `race-era5` | Gravitude - Race | race | 3 | time_ms |
+| `slopestyle-ass1` | R&B - Slopestyle | slopestyle | 1 | score |
+| `slopestyle-dss2` | Style Mile - Slopestyle | slopestyle | 2 | score |
+| `slopestyle-ess3` | Kick Doubt - Slopestyle | slopestyle | 3 | score |
+| `bigair-aba1` | Crow's Nest - Big Air | bigair | 1 | score |
+| `bigair-cba2` | Launch Time - Big Air | bigair | 2 | score |
+| `bigair-eba3` | Much-2-Much - Big Air | bigair | 3 | score |
+| `superpipe-bhp1` | The Junction - Super Pipe | superpipe | 1 | score |
+| `superpipe-chp2` | Schizophrenia - Super Pipe | superpipe | 2 | score |
+| `superpipe-ehp3` | Perpendiculous - Super Pipe | superpipe | 3 | score |
+| `race-abc1` | Happiness - Race | backcountry | 1 | time_ms |
+| `bcjam-abc1` | Happiness - Backcountry | backcountry | 1 | score |
+| `race-dbc2` | Ruthless - Race | backcountry | 2 | time_ms |
+| `bcjam-dbc2` | Ruthless - Backcountry | backcountry | 2 | score |
+| `race-ebc3` | The Throne - Race | backcountry | 3 | time_ms |
+| `bcjam-ebc3` | The Throne - Backcountry | backcountry | 3 | score |
+| `peakrace-abc1` | Peak 1 Race | marathon | 1 | time_ms |
+| `peakjam-abc1` | Peak 1 Jam | marathon | 1 | score |
+| `peakrace-dbc2` | Peak 2 Race | marathon | 2 | time_ms |
+| `peakjam-dbc2` | Peak 2 Jam | marathon | 2 | score |
+| `peakrace-ebc3` | All Peak Race | marathon | 3 | time_ms |
+| `peakjam-ebc3` | All Peak Jam | marathon | 3 | score |
+
+### 9.7 The results' badges (L2: race.results)
+The game's `race.results` event (HUB.md section 2.6) gains, on the row of each human whose run of this race went on a
+board: `best` (the account's best there now: ms or points), `rank` (its rank) and `new_best` (true when this race
+set that best); and the results gain `"board": {"id": "race-ara1", "kind": "time_ms", "epoch": "alpha"}`. Rows of
+riders with no run on the board (AI, DNF, AUTO, not the default rules) have none of the three.
+
+## 10. The build: round LB1 (2026-12-10; L1 + L2)
+
+### 10.1 Where
+- **tools/online/hub_stub.py** (the alpha hub; Python's standard library only): the section "round LB1" (class
+  `Records`, the catalogue `BOARDS`, `board_of`, the reads, `adm_records`), the race's hooks (`Race.records_start`,
+  `record_heats`, `record_results`), the API (`Handler.records_call`) and the options:
+  - `--records FILE`: the SQLite file. Default `results.db` beside `--state` (the alpha: `/state/results.db`, so
+    `/srv/ssx3/state/results.db` on the box); without `--state` (tests, the dev hub) in memory; `:memory:` too.
+  - `--records-epoch ID` (default `alpha`), `--records-epoch-label TEXT`: the epoch new runs go in. Starting the hub
+    with a new id closes the open epoch (`ended_at`) and opens the new one, empty; an old id reopens it.
+  - `--records-dump [BOARD]`: offline and read-only, the file's boards (entries) and each one's top 10 (BOARD: its
+    top 50); with `--state` the current names.
+- **pc/hub** (the game): race.results' `rank` / `best` / `new_best` (hub.h `PcHubStanding`, hubhttp.cpp), the
+  client's log line (`(board #N, best V, NEW BEST)`), and the lobby's Last match card (hublobby.cpp): on the row of
+  each rider with a run on the board, a "#N" badge (gold for the top 3) where the AUTO badge sits (a run the bot rode
+  in never counts) and a lime "New best" before it. hubfake.cpp's made-up results show both on your row.
+
+### 10.2 The tables (schema_version 1)
+
+| Table | One row per | Columns |
+|---|---|---|
+| `meta` | setting | `schema_version` |
+| `epochs` | epoch | id, label, started_at, ended_at |
+| `boards` | board (section 9.6; rewritten from the hub's table at each start) | id, game, pack, location, code, type, peak, event, kind, better, title, json, updated_at |
+| `races` | race (its run folder's name, `run_key`) | race_id, started_at, ended_at, outcome (racing, finished, ended, crashed, called_off, failed; lost: the hub stopped during it), the track (pack, location, engine, title, mode, type), format, event, rules_json, from_lobby (no code), humans, ai, heats, build, data_hash, epoch, board, board_why (why it has none) |
+| `race_riders` | rider of a race, AI and DNF too | run_key, slot, account_id (null: AI), name_at_time, character, place, finished, dnf, auto, time_ms, score, match_total |
+| `race_heats` | heat x rider (a single-heat race: heat 1) | run_key, heat, slot, place, value (ms or points), dnf, auto (-1: no finish seen) |
+| `runs` | eligible run (a human's, on a board) | id, board, epoch, account_id, name_at_time, character, value, sv (the sort value: the time, or minus the score), run_key, heat, slot, build, at, removed_at, removed_by, removed_reason |
+| `mod_log` | moderation action | id, at, actor, action (remove, restore), target ("run 41", "account N, board B", "account N, every board"), reason, runs (changed) |
+| view `bests` | account x board x epoch | the account's best run there (removed runs left out; ties: the earlier run) |
+
+- **Times are Unix seconds** (REAL) in the file; the API gives ISO 8601.
+- **The display name** is stored with each run (`name_at_time`); the board shows the account's current one
+  (`shown_name`: the one place that decides, so Q-WEB8's answer can change it).
+- **Writes:** a heat's runs at its end (the run loop reads the server's log each second), the race's row at its start,
+  its riders and heats at its end (before race.results goes out, so the badges are in it). One connection under the
+  records' own lock (never inside the hub's `LOCK` the other way round); WAL; a failed write is logged and never
+  stops a race or its results.
+
+### 10.3 Per-heat results: the server's lines (no new line needed)
+The stub learns a heat's results from the race server's log: "[match] heat H of N over at race tick T: R: place P,
+time|score V, dnf D; ..." (pc/net/match.cpp `LogHeat`, every heat of a match of 2-3 heats) and AUTO from "[net]
+server: slot S crossed the finish line at race tick T (the bot driving | the player driving; ...)" (netgame.cpp: each
+heat's crossings, round HT1), matched to the heat by its ticks (the crossing lines come before the heat's line,
+about 34 ticks earlier: the results gate). A single heat: the standings, the characters, the format's line (Jam) and
+the crossings. So no server change was needed.
+
+### 10.4 Moderation and ops (until the website's internal API)
+The admin's `records` command (the admin socket: `sudo ssx3-ops admin records ...`; the actor is `ops`):
+
+| Command | What |
+|---|---|
+| `records boards [EPOCH]` | the boards with entries |
+| `records board BOARD [EPOCH]` | the admin read: the ranked rows and the removed runs (unranked, with when, by whom, why), with account ids |
+| `records remove RUN_ID REASON` / `records restore RUN_ID REASON` | one run |
+| `records remove-account WHO BOARD\|all REASON` / `records restore-account ...` | an account's runs on a board, or every board (WHO: an account id, or a rider name; a deleted account: its id) |
+| `records log [N]` | the moderation log, newest first |
+| `records backup` | the consistent copy `state/results.backup.db` (OPS.md (private notes) section 6) |
+
+The functions behind them take the actor and the reason (`Records.moderate`, `board_json(..., admin=True)`,
+`Records.mod_log`): the internal API will call them with the website's actor (WEB.md H2's `X-Actor`, `X-Reason`).
+Account deletion (`delete WHO`) leaves the runs; they read "Deleted rider".
+
+### 10.5 Checks (round LB1)
+- `hub_stub.py --self-test`: `records_self_test` runs races from made-up server logs through the real code paths:
+  recording; eligibility (a DNF, AUTO, AI riders, contact off, no AI fill, Showoff, Free Ride, a test race, a 0-point
+  run all left out; 1 human + AI counted); the best per account (a slower run keeps the best, a faster one is "new");
+  a 2-heat Jam's heats (each a run; heat 2's AUTO, DNF and 0 points out); the badges in race.results; the API (the
+  index, a board, paging, the ETag's 304, around=me, /v1/me/records, every error, no account id in a reply, the
+  current name, "Deleted rider"); moderation (a run, an account's runs on every board, restore, the log, a reason
+  required, the admin command); epochs (a new one empty, the old one readable); the consistent copy and the dump.
+- hub_check.sh's `check_records` (every run, Windows) and the Linux hub race: HUB.md section 39.4.

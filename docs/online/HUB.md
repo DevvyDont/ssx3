@@ -375,7 +375,7 @@ Recommended: E0 now, E1 as the scene's polish, E3 noted only.
 | Race | `POST /v1/races/{id}/vote {again}`; event `vote.updated` | L (M if Race Again ships first) |
 | Friends | `GET /v1/friends`; `POST /v1/friends/requests {name}`; `POST .../{id}/accept`; `DELETE /v1/friends/{id}`; events `presence.updated`, `friend.request` | L |
 | Party | `POST /v1/party`; `POST /v1/party/invite {account}`; `POST /v1/party/join {party}`; `POST /v1/party/leave`; events `party.updated`, `invite.received` | L |
-| Records | `GET /v1/records/{track}/{mode}?around=me`; `GET /v1/me/records` | L |
+| Records | `GET /v1/records/{board}?around=me`; `GET /v1/me/records` (built: round LB1, section 39; LEADERBOARDS.md section 9) | L |
 | Reports | `POST /v1/reports {race_id, account, reason}` | M before a public release |
 | Fleet (internal) | allocate a server; the server posts signed results; heartbeats (DESIGN §7.1) | M (the API side) |
 
@@ -2975,3 +2975,65 @@ lobby's settings.
   end, a Linux loopback): the unused icons side by side, the host's menu (Return, Options, End Match, Quit) with the
   U-turn on End Match's row, and End Match focused with its help line. The client's Rules sheet with the AI riders row
   and without Jam's Contact row: left to main's Windows hub_check run (`--frames`).
+
+## 39. LB1: the leaderboards' records, the API v1 and the results' badges (round LB1, 2026-12-10; fork issue #20)
+
+The global leaderboards' foundation (LEADERBOARDS.md: the design, the user's decisions in section 8, the API v1 a
+website builds against in section 9, the build in section 10). In short:
+
+### 39.1 The hub (tools/online/hub_stub.py)
+- **The records file** (`--records`, default `results.db` beside `--state`; in memory without it): SQLite through
+  Python's own `sqlite3`, WAL. Every race (`races`), every rider of it, AI and DNF too (`race_riders`), every heat
+  (`race_heats`), and every eligible human run (`runs`) on its board (`<event>-<location code>`, 26 of them from the
+  track table) and epoch (`--records-epoch`, default `alpha`). Each account's best per board and epoch is the view
+  `bests`. Moderation fields on each run (removed_at / _by / _reason) and a `mod_log`.
+- **When:** a match's heat at the heat's end (the server's "[match] heat H of N over" line, read each second while the
+  race runs; AUTO from the heat's finish crossings), a single heat at the race's end, the race's riders and heats at
+  its end; all before race.results goes out.
+- **Eligible** (LEADERBOARDS.md section 2): the server's result, a human, finished, the player at the finish (not
+  AUTO), the event's default rules (contact, a race's open slots filled with AI), a value above 0; not Showoff, Free
+  Ride, Track Packs (A7) or a test race.
+- **The reads:** `GET /v1/records`, `GET /v1/records/{board}?epoch=&limit=&offset=|page=&around=me`, `GET
+  /v1/me/records` (`Handler.records_call`, outside the hub's LOCK): public without sign-in except around=me and
+  /v1/me/records; no account or Discord id in any reply; the current rider name ("Deleted rider" for a deleted
+  account); ETag and `Cache-Control: public, max-age=60` (signed in: private, no-store).
+- **Ops:** the admin's `records` command (boards, the admin read with removed runs, remove / restore a run or an
+  account's runs on a board or all, the log, `backup`); `--records-dump [BOARD]` offline. ssx3-ops backup tars the
+  hub's consistent copy (OPS.md (private notes) section 6).
+
+### 39.2 race.results (L2)
+On each human's row whose run went on the board: `best`, `rank`, `new_best`; on the results: `board` ({id, kind,
+epoch}). The stub logs "race N: records: NAME #R[ NEW BEST], ..." and, per heat, "race N: records: heat H: K run(s)
+on BOARD (of M human(s))", or why a race has no board ("records: no board (Showoff ...)").
+
+### 39.3 The game (pc/hub)
+`PcHubStanding` gains `boardRank`, `boardBest`, `newBest` (hubhttp.cpp reads them; absent: 0 / -1 / false). The
+client logs them on race.results' rider lines ("(board #2, best 116666, NEW BEST)"). The lobby's Last match card
+(hublobby.cpp `lastRace`) draws them on the rider's row, in the hub's badge style (`PcHubUiBadge`, as YOU / AI / AUTO)
+where AUTO sits, right-aligned before the time: "#N" (the muted blue, gold `#F5C83C` for 1-3) and a lime "New best"
+to its left. The fake back end (hubfake.cpp) puts both on your row.
+
+### 39.4 Checks (round LB1)
+- **The stub:** `--self-test` OK, with `records_self_test` (LEADERBOARDS.md 10.5). The presence self-test is
+  timing-sensitive on a loaded PC: it failed now and then before this round too (the unchanged stub's run, the same
+  checks); it passes on a quiet run.
+- **A Linux hub race** (-O2, the null back ends; the stub with `--state`, so results.db beside it): one client signs
+  in, creates a lobby and starts it alone (5 AI riders) on Snow Jam, rides hub_check's forward ride to the finish
+  (4:03.03, sixth); the stub: "records: heat 1: 1 run(s) on race-ara1 (of 1 human(s))", "records: lbtest #1 NEW
+  BEST"; the client's race.results line "(board #1, best 243033, NEW BEST)"; `GET /v1/records/race-ara1` read back
+  (200, `Cache-Control: public, max-age=60`, an ETag; the row: rank 1, the name, Zoe, 243033, the build, the run key;
+  no account id), `GET /v1/records` (26 boards, race-ara1 1 entry, the epoch alpha); results.db: 1 race, 6 riders
+  (5 AI), 6 heat rows, 1 run; `--records-dump` after the stub's exit; hub_check's `check_records` on its files: ok.
+- **The Windows check:** `hub_check.sh --profile pc --humans 3 --frames 120` (-O2 win32; the lobby of three, 3 AI
+  riders, Snow Jam): PASS, every milestone, 3 exits 0, the race tables equal on every machine; the stub: "records:
+  heat 1: 3 run(s) on race-ara1 (of 3 human(s))", "Partner1 #1 NEW BEST, hcyou #2 NEW BEST, Partner2 #3 NEW BEST";
+  `check_records`: "race-ara1 read back through the API v1: Partner1 #1 new best (now #1), hcyou #2 new best (now
+  #2), Partner2 #3 new best (now #3)". The frame of the Last match card (2560x1369, frame 19320): each human's row
+  carries a lime "New best" and a gold "#1" / "#2" / "#3" before the time, right-aligned on one edge, the AI rows
+  their "AI"; the names and characters clear of them (a 12-character name and the longest character still clear
+  a score's width).
+- **The fuzz:** hub_fuzz.py now sends the records' paths too (bad paging, epoch and around queries): 3,000 calls,
+  seed 20, OK (no 500, no hang, no traceback).
+- **The gates:** classic race identical at -O0 and -O2 (3,000 ticks); fmt_check 0 SHORT; override_check 0
+  findings; trap_check 0; odr_check 4 (the baseline's 4); pun_check 91 283 55 0 1 (the baseline); net_selftest
+  PASSED; elf_check: the retail checksum and the hybrid build byte-identical; the win32 build links.

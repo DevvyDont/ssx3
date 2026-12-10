@@ -25,7 +25,7 @@ this doc makes, and Q-WEBn is a question for the user.
 - notes/online/ALPHA.md (private notes): the alpha's constraints, D1-D11, and P12.
 - OPS.md (private notes): the VPS, Caddy, ssx3-ops and the kill switch.
 - HUB.md section 5 (the API) and section 34 (the alpha hub).
-- LEADERBOARDS.md (private notes): Q-LB1..6 are still open.
+- LEADERBOARDS.md: Q-LB1..6 are still open.
 - UX1.md: the hub's look.
 - This doc, sections 2-3, before writing code.
 
@@ -117,7 +117,7 @@ Research on 2026-12-10, against fork HEAD. 0.4.1-alpha is live (OPS.md (private 
 | Admin | A Unix socket `state/admin.sock` (0600) with text commands: status, invite, invites, uninvite, accounts, kick, ban, unban, delete, revoke, expire, maintenance, max-races, races, end. Run as `sudo ssx3-ops admin ...`. "Admin" means root on the box [R] | H2 adds a structured JSON twin of these commands with an `actor` and a `reason` |
 | Ops | `ssx3-ops`: start, stop, restart, cut, uncut, site MODE, backup, restore, release-add, release-use, image, pauses. The kill switch: 1 maintenance, 2 stop, 3 cut. Daily backup of state/ at 09:30 UTC, 14 kept [R] | The web gets level 1 only. Levels 2-3 and releases stay with root over SSH (D-WEB7) |
 | Web precedent | hub_stub.py serves 3 inline pages (`ALPHA_PAGE`, `DEVICE_FORM`, `INVITE_FORM`): no script, a strict CSP, the hub's colours (`#0d2a3a` / `#eaf7ff` / `#a9d6ea` / `#ffc23d`) [R] | Keep those pages in the hub. The site links to them and matches their look |
-| Leaderboards | LEADERBOARDS.md (private notes) v1 is a draft: one board per track × event × kind, a best run per account, SQLite, epochs. Section L5 says: "the website's read-only pages … rider names only, never Discord ids". **Q-LB1..6 are unanswered**; Q-LB6 asks whether a public website may show rider names [R] | WB5 waits on Q-LB1..6. Public pages wait on Q-LB6 |
+| Leaderboards | LEADERBOARDS.md v1 is a draft: one board per track × event × kind, a best run per account, SQLite, epochs. Section L5 says: "the website's read-only pages … rider names only, never Discord ids". **Q-LB1..6 are unanswered**; Q-LB6 asks whether a public website may show rider names [R] | WB5 waits on Q-LB1..6. Public pages wait on Q-LB6 |
 | Privacy | Stored: Discord id and username, rider name, riders and looks, token hashes, invites; IPs in logs for 14 days; crash texts for 30 days. Never stored: email, real names, passwords, payment. Deletion on request. DESIGN.md 8: a 13+ age gate in the terms, GDPR-style export and delete, a privacy policy before public sign-up [R] | The site adds export and deletion, and the legal pages, before going public |
 | Known holes | **P12**: race servers run as the hub's uid and can read state/ (ALPHA.md (private notes)). TODO.md (private notes): the Discord secret is visible in the hub container's `/proc/1/environ` [R] | The admin write API must not be reachable from race servers. Fix P12 before WB3 goes live (D-WEB9) |
 
@@ -208,8 +208,10 @@ These land in the hub first, each with self-tests, and `hub_check.sh` must still
 
 **H1. The results store** (this is LEADERBOARDS L1; it doesn't need Q-LB answers to *record* results, only to
 *rank* them).
-- **2026-12-10: the game session's round LB1 builds it** (fork issue #20, the 0.6.0 update). Its schema and the
-  "API v1" section of LEADERBOARDS.md (private notes) replace the proposal below. What the web asked for, and LB1 agreed to: one
+- **2026-12-10: built by the game session's round LB1** (fork issue #20, the 0.6.0 update; fork d92168c4). The
+  contract is LEADERBOARDS.md section 9 (API v1: `/v1/records`, `/v1/records/{board}`, `/v1/me/records`, errors, the
+  26 boards) and its tables are section 10.2; they replace the proposal below. Moderation is an ops command until H2
+  (section 10.4). What the web asked for, and LB1 agreed to: one
   query function per read, taking the account explicitly, with one JSON row shape served on the game's
   `/v1/records*` and later on this internal API as `/i/v1/records*`; URL-safe board ids with metadata (game or
   pack, peak, event, COURSES key and title, value kind, better, entry count, current epoch, updated_at / ETag); raw
@@ -218,7 +220,7 @@ These land in the hub first, each with self-tests, and `hub_check.sh` must still
   behind one function. The internal socket itself (H2) is scheduled with WB5 or earlier.
 - Python `sqlite3`, `state/results.db`, WAL. The hub is its only writer.
 - Each finished race is written in one transaction when `finish` runs.
-- Tables (a proposal; the agent refines it with LEADERBOARDS.md (private notes)):
+- Tables (a proposal; the agent refines it with LEADERBOARDS.md):
   - `schema_version`.
   - `races`:
     - `run_key` (the run folder name; unique);
@@ -232,7 +234,7 @@ These land in the hub first, each with self-tests, and `hub_check.sh` must still
     - `name_at_time`, `character`;
     - `place`, `finished`, `dnf`, `auto`, `time_ms`, `score`, `match_total`.
   - `race_heats`: `run_key`, `slot`, `heat`, `place`, `score`, `dnf`.
-  - `runs`: LEADERBOARDS.md (private notes)'s eligible rows (board, account, value, `run_key`, heat, epoch, `removed_at`, `removed_by`, `removed_reason`).
+  - `runs`: LEADERBOARDS.md's eligible rows (board, account, value, `run_key`, heat, epoch, `removed_at`, `removed_by`, `removed_reason`).
   - `boards`: the catalogue from `COURSES`.
 - **Keep results after an account is deleted?** Q-WEB8. Suggested: the rows stay, but the account id is nulled and the name
   becomes "Deleted rider".
@@ -273,7 +275,7 @@ Endpoints (v1):
 | `PUT /i/v1/maintenance {message}` / `DELETE` | Kill switch level 1 | Admin |
 | `GET /i/v1/races/live`, `POST /i/v1/races/{id}/end` | Live races | Admin |
 | `GET /i/v1/races?account=&track=&after=&limit=`, `GET /i/v1/races/{run_key}` | Race history and one result (H1) | The public view drops AI slot details it doesn't need, and never shows Discord data |
-| `GET /i/v1/records`, `GET /i/v1/records/{board}?epoch=&page=&around={account}`, `GET /i/v1/accounts/{id}/records` | Boards (WB5), mirroring LEADERBOARDS.md (private notes) API v1 | Public fields only |
+| `GET /i/v1/records`, `GET /i/v1/records/{board}?epoch=&page=&around={account}`, `GET /i/v1/accounts/{id}/records` | Boards (WB5), mirroring LEADERBOARDS.md API v1 | Public fields only |
 | `POST /i/v1/runs/{id}/remove {reason}`, `/restore`; the same for all of an account's runs, on one board or all | Leaderboard moderation (Q-WEB8), with an action log the panel lists | Moderator |
 | `GET /i/v1/crashes?after=`, `GET /i/v1/crashes/{id}` | Crash texts (30 days) | Admin |
 | `GET /i/v1/accounts/{id}/export` | Everything the hub holds about the account, as JSON | Owner (data export) |
@@ -471,7 +473,7 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
     accepted build ("ALPHA 0.4.1"), and the last update time.
   - "Unreachable" means the web couldn't reach the internal socket. Say so honestly; never fake it.
 - **Leaderboards.**
-  - Boards follow LEADERBOARDS.md (private notes) exactly: one per track × event × kind; lower is better for Race, higher for Jam scores.
+  - Boards follow LEADERBOARDS.md exactly: one per track × event × kind; lower is better for Race, higher for Jam scores.
   - Rows show the rider name, never a Discord name.
   - Times are shown as `m:ss.cc` from `time_ms`, which runs on the game clock: 60 ticks a second since fork f2dab81b.
     HUB.md 14.4's "59.94" is stale.

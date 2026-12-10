@@ -111,7 +111,7 @@
 # descriptor's (the stub picks the AI riders' among the characters no human took).
 # Round HL (section 36.3, fork issue #18): a --lobby of two (no --next, --exit-case or --server-crash) also switches
 # race 1's results to the gaps to the leader and back (SSX3_HUB_TEST open:gaps / open:times, 6 s each).
-# Round LB1 (fork issue #20; notes/online/LEADERBOARDS.md): every run reads back each board a race put a run on, through
+# Round LB1 (fork issue #20; docs/online/LEADERBOARDS.md): every run reads back each board a race put a run on, through
 # the API v1 (GET /v1/records/BOARD, no sign-in) while the stub runs, and checks each rider the stub ranked is on it and
 # that a client's race.results said the same rank (check_records; no eligible run: a note).
 set -u

@@ -2922,7 +2922,7 @@ class Race:
             self.push_vote()
             threading.Timer(ARGS.vote, self.close_vote).start()
 
-    # ---- round LB1 (fork issue #20): the records (notes/online/LEADERBOARDS.md) ----
+    # ---- round LB1 (fork issue #20): the records (docs/online/LEADERBOARDS.md) ----
 
     def records_start(self):
         """The race's row in the records (once)."""
@@ -3101,7 +3101,7 @@ def start_race(humans, track, lobby, rules=None):
     return r
 
 
-# ---- round LB1 (fork issue #20): the leaderboards' records (notes/online/LEADERBOARDS.md) ---------------------------
+# ---- round LB1 (fork issue #20): the leaderboards' records (docs/online/LEADERBOARDS.md) ---------------------------
 # Every race's result goes into one SQLite file (--records; default results.db beside --state; no --state: in memory):
 # the race (races), each of its riders, AI and DNF too (race_riders), each heat's places and values (race_heats), and
 # each eligible human run (runs: LEADERBOARDS.md section 2) on its board and epoch. A heat's runs go in at the heat's
@@ -4500,7 +4500,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.reply(f.status, dict(f.extra, error=f.word, message=f.message))
 
     def records_call(self, method, path, query):
-        """Round LB1 (fork issue #20): the records' reads, the API v1 (notes/online/LEADERBOARDS.md section 9).
+        """Round LB1 (fork issue #20): the records' reads, the API v1 (docs/online/LEADERBOARDS.md section 9).
         GET /v1/records, /v1/records/{board} (public: no sign-in; around=me needs the access token), /v1/me/records
         (the access token). Never an account id in a reply. Public replies: Cache-Control public, max-age=60, and an
         ETag (If-None-Match: 304); a reply for a signed-in viewer (its rows marked `you`): private, no-store."""

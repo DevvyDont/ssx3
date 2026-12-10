@@ -758,3 +758,143 @@ muted voice that stopped left a step.
 | Track Packs: Garibaldi's Free Ride, Quit from the pause menu, back to the browser | silent | -16 dBFS |
 
 Both log `menu music: ... front-end music mode 10 -> 1, music state -1 -> 1 (song tag 301)`.
+
+## The online events' music: the opening's song, the rejoin, Big Air's heats (round MU, 2026-12-10)
+
+Fork issues #51, #52 and #53, from the user's 0.5.0 test: one song should play from an event's opening into the
+event, through a rejoin's catch-up and, in Big Air, through every heat.
+
+### How a song starts and ends (the game's rules)
+
+- **The event's song:** `cSSXAudio::InGameInit` (from `cGame::gainFocus`) picks a song and starts it in its prepare
+  phase, music state 36 (`StartLocationMusic(36)`). The gate drop (`CountdownGateDrop`) sets state 0, the event's.
+  In the career the transport's song is still playing at that point, so `InGameInit` starts nothing.
+- **A script's song change:** the openings' NIS scripts send music events (`cScriptObjEvent::OnInSeqKeyEvent` ->
+  `cSSXAudio::HandleMusicEvent`). Ids 21-25 pick a new song, fade the current one out over 1 s and start the new one
+  3 s later (`PostMusicRequest` kind 3, then `StartLocationMusic(36)`). In the career this is how the event's song
+  replaces the transport's.
+- **A heat's end:** `cSSXAudio::OnFinishEvent` (the focus rider's finish). In Big Air and Super Pipe (game modes 2
+  and 3) with another heat to come (`iHeatNum < iNextHeat`), the song goes back to state 36 and `mRaceMusicOn` is
+  cleared, so the next gate drop sets state 37 instead of 0. Otherwise it sets state 10: the song plays out its ending
+  and no song is current (`cSSXAudio::SetMusicState` clears `mSongPlaying`). The next heat's countdown then picks a
+  new song (`CountdownBeep(1)`).
+
+### The trace
+
+Every change of the music is logged as a `[music]` line (pc/net/netglue.cpp `PcNetGlueMusicTrace`, each online game
+frame and after each music call through the sound seam): a song's start (its number, name and tag), each change of its
+music state, its end, the next song picked, the loading screen's loop. Each line has the race tick and the audio
+output's time (a WAV's seconds). `SSX3_MUSIC_TRACE=0` turns it off; 2 logs every state change (else a song's first
+24); 3 also logs the music's volume control (`mSoundVolume[1]`, with its duck and mix levels). `SSX3_NET_MUSIC_KEEP=0`
+turns off this round's three fixes (the 0.5.0 music, for comparison).
+
+### The opening's song (#51)
+
+**Cause:** the online events have no transport, so `InGameInit` starts song A in state 36. The trick events'
+openings (round IS) then send music event 23 at the opening's start, which picks song B and starts it 3 s later. Song B
+took the gate (Slopestyle Jam on loopback: `'Night'` started, then `'Silver'` played the event). The race's quick
+fly-by sends no music event, so races already kept one song.
+
+**Fix:** hook `music_event` (`HandleMusicEvent`) leaves out a script's song change (21-25) while a playlist song (tag
+-1) plays and the event is before its countdown (`PcRaceBeforeCountdown`, pc/net/race.cpp) or under the rejoin's
+music hold. It logs `music event 23 ... (before the countdown): a song change, left out: the song carries on`.
+
+**Checked** (Linux loopbacks, a client and the server's bot; the client's `[music]` lines):
+
+| Event | Before (`SSX3_NET_MUSIC_KEEP=0`) | After |
+|---|---|---|
+| Slopestyle Jam, Snow Jam (location 6) | `'Night'` starts in 36; event 23 picks `'Silver'`, which starts 3 s later and takes the gate (36 -> 0) | event 23 left out; `'Night'` 36 -> 0 at the gate (race tick 179), on to the finish (state 10 at race tick 13192) |
+| Race, Snow Jam (the quick fly-by) | one song: `'Knows'` 36 -> 0 at the gate (no music event) | the same |
+| Backcountry Race, Happiness (location 14: the helicopter) | - | the transport's song (`'pktrans'`, tag 401, started by the helicopter's arrival) 1 -> 0 at the gate, then the race's variations: one song from the drop to the finish, as the game's countdown keeps a transport song (`CountdownBeep` picks a new one only after a peak or character song) |
+
+Hashes: 0 bad in every run.
+
+### The rejoin's catch-up (#52)
+
+The user heard: the loading music stop abruptly, a song whose volume cut in and out, then a skip to the next song at
+the hand-back. The chosen sequence is the issue's (b): one song in its prepare phase through the catch-up, its state
+0 at the hand-back.
+
+**Causes:**
+- **The skip:** the same music event as #51. Under round AU's hold the new song's start waited, and it began at the
+  hand-back in state 36 mid-event; it then stayed in its prepare phase until the finish.
+- **The volume:** the speech's ducking. `DuckVolume` / `UpdateDuck` lower the music's control for each DJ or PA line
+  and step it back per frame. The speech itself is muted during the catch-up, but its ducks ran at the catch-up's 32
+  times the race's pace: the music's control went from 0.91 to 0.61 (-3.5 dB) and back, twice in 0.8 s.
+- **The abrupt stop:** `StopLoadingLoop` fades the loop out over 1 s, but RJ's mute stopped keeping its channel as soon
+  as its handle was cleared, so it went silent at once.
+
+**Fixes:**
+- Hook `music_event`, as for #51.
+- Hook `audio_duck` (`cSSXAudio::DuckVolume`) leaves out a duck (a level below 1) under the hold. An un-duck still
+  runs, so a duck from before the hold ends.
+- `PcNetGlueMusicChannels` keeps the loading loop's channel for 2 s after its stop, while it fades out.
+
+**Checked** (Linux loopback, Slopestyle Jam on Snow Jam; the first client gone at race tick 2400 and back 10 s
+later; the rejoiner's `[music]` lines with `SSX3_MUSIC_TRACE=3`, its audio into a WAV):
+
+| | Before (`SSX3_NET_MUSIC_KEEP=0`) | After |
+|---|---|---|
+| The opening's music event (run fast behind the loading screen) | `'Silver'` picked; `'Night'` fades | left out |
+| The music's control under the hold (`mSoundVolume[1]`) | 0.59 .. 0.91 (21 moves of 0.04 or more in 0.84 s: down, up, down) | 0.91 .. 0.91 (2 ducks left out) |
+| At the hand-back | released in state 0, then `'Silver'` starts in state 36 and stays there to the finish | `'Night'` released in state 0 (36 -> 0), plays on |
+| The loading loop's stop (a race's rejoin, the WAV's 100 ms levels) | from -22 dBFS to silence within 0.1 s | fades over 1 s (-21 .. -37 dBFS, then silence) |
+| Hashes (the rejoiner) | 404 checked, 0 bad | 454 checked, 0 bad |
+
+In these loopbacks the ducks fell in the silent second before the song's stream started (the disc read from the
+Windows drive through WSL), so the WAV shows the song's level unchanged. On the test PC the catch-up lasts 7-32 s
+(the 0.4.1 logs: 12,190 race ticks in 7.7 s, 58,309 in 32.1 s), so most of the ducks there fell on the playing song.
+
+**The quiet before the song** (about 0.8 s after the loop's fade, 1.7 s before; rejoin WAVs): the song's stream
+starts its voice about 1.8 s after `StartSong` (its disc reads run in real time, here from the Windows drive through
+WSL). The mute keeps that voice from the next frame after it starts (the `[audio] ... keeps the channels` lines), so
+the quiet is the stream's start, not the mute. Outside a catch-up the sound effects play over it.
+
+With the fixes the rejoin's `[music]` lines read:
+
+```
+[music] the loading screen's loop stops at race tick -1, 6.51 s (cSSXAudio_StopLoadingLoop)
+[music] song 1 'Night' (tag -1) starts in state 36 at race tick -1, 6.51 s (cSSXAudio_InGameInit)
+[music] a song starts under the catch-up's hold (song 1, tag -1): its state 36
+[music] music event 23 at race tick -1, 6.57 s (before the countdown): a song change, left out: the song carries on
+[music] the music state 36 -> 0 under the catch-up's hold (held back)
+[music] released at race tick 3601 (held from -1): the song in state 0 (the race's, was the held one's); ...
+[music] the music's volume control under the hold: 0.91 .. 0.91; 2 volume ducks left out
+[music] song 1 'Night': state 0 -> 10: the song ends (it plays out its ending; no song is current) at race tick 13192
+```
+
+A race's rejoin (Snow Jam, no music event) gives the same: `'Knows'` from the rejoin's start to the finish, the
+control 0.91 .. 0.91 with 2 ducks left out (before: 0.61 .. 0.91, down and up twice), 438 hashes checked, 0 bad.
+
+### Big Air's heats (#53)
+
+**The career's rule** (`OnFinishEvent`, above): Big Air and Super Pipe keep their song between heats; races and
+Slopestyle end it at each heat, and the next heat picks a new one. A restart (`cGame::restart`, `PartialRestart`,
+`RestartEvent`) does not touch the song.
+
+**Cause online:** the online events use the quick event's handler, which sets `iHeatNum = iNextHeat = 3` (heat 3 of
+3) at every heat's start. So every heat read as the last, and each one ended the song.
+
+**Fix:** hook `music_heats` (pc/net/match.cpp), in `OnFinishEvent`, gives the career's rule the match's heats: heat
+`h` of `n` reads as `iHeatNum = h`, `iNextHeat = h + 1` while `h < n`. So Big Air and Super Pipe keep their song as in
+the career, and the other events end it per heat, also as in the career. The last heat ends the song. Races and
+Slopestyle play as in 0.5.0 (a song per heat), which is already the career's rule for them.
+
+**Checked** (Linux loopback, Big Air Jam on Launch Time (location 9), 3 heats, the total; the client's lines):
+
+```
+[music] song 13 'Ride' (tag -1) starts in state 36 at race tick -1 (cSSXAudio_InGameInit)
+[music] song 13 'Ride': state 36 -> 0 at race tick 179 (cSSXAudio_CountdownGateDrop)
+[music] heat 1 of 3 finished (game mode 2): the song holds its prepare phase until the next heat's gate (...)
+[music] song 13 'Ride': state 0 -> 36 at race tick 2524 (cSSXAudio_OnFinishEvent)
+[music] song 13 'Ride': state 36 -> 37 at race tick 2739 (cSSXAudio_CountdownGateDrop)
+[music] song 13 'Ride': state 37 -> 36 at race tick 5099 (cSSXAudio_OnFinishEvent)
+[music] song 13 'Ride': state 36 -> 37 at race tick 5314 (cSSXAudio_CountdownGateDrop)
+[music] heat 3 of 3 finished (game mode 2): the match's last heat: the song ends
+[music] song 13 'Ride': state 37 -> 10: the song ends (it plays out its ending; no song is current) at race tick 7607
+```
+
+One song from the opening to the last heat's finish; 268 hashes checked, 0 bad. Before (`SSX3_NET_MUSIC_KEEP=0`), the
+same match played four songs: `'Ride'` from `InGameInit`, `'Care'` from the opening's music event (it took the gate),
+then `'Patrol'` and `'Like This'`, each started by its heat's countdown (`CountdownBeep`) after the previous heat's
+finish ended its song (state 10).

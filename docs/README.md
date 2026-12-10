@@ -76,6 +76,8 @@ notes' own. When a note and the code disagree, trust the code.
 - [HEATS_UI.md](online/HEATS_UI.md), current: the career's heat standings between an online match's heats.
 - [WEB.md](online/WEB.md), current (design v1; WB0 landed): the website: architecture, the hub's internal API, pages,
   the design system, security.
+- [LEADERBOARDS.md](online/LEADERBOARDS.md), current: the global leaderboards: design, decisions, the hub's API v1 (the
+  website's contract).
 
 ## tracks/: track import
 
