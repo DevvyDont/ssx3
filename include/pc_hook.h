@@ -515,6 +515,10 @@ PC_HOOK_DECL(pause_ctrl, (int* ctrlId));
  * gate's countdown): the menu would stay open as the race starts under it, the start dropped the menu but left its
  * pause state on the stack, and every later menu then stopped the race (the leftover state's flags). */
 PC_HOOK_DECL_INT(pause_hold, (struct cGame* game));
+/* Round PM (fork issue #46): net_finish_unpause (cGFFinishlineState::gainFocus, first: an event's or a heat's end):
+ * online, a pause menu still open is closed as its Return closes it (its states, the PDA backdrop, its pause state);
+ * the finish line's purge took the menu but left its pause state, and the next heat's menu then stopped the race. */
+PC_HOOK_DECL(net_finish_unpause, (struct cGame* game));
 /* Tricky's Cracked panes (pc/tracks/hits.cpp, round R2B; docs/tracks/TRICKY.md 20). track_object_hits
  * (cRider::objectIntersect, after the static-object test): the rider's @p n hits, all of them (the game keeps one);
  * track_rider_touchdown (cAirMotion::resolve, a touchdown): the surface landed on (a pane's glass cover stands for the

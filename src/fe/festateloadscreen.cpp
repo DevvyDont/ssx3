@@ -533,6 +533,7 @@ extern "C" void cBXLoadIndicator_Show(void* self, int bit);
  */
 void cGFFinishlineState::gainFocus(int)
 {
+    PC_HOOK(net_finish_unpause, cGameState_mpGame); // PC: online, a pause menu open at the end closed (pc/net/pause.cpp)
     cReplay_endReplay(cGameState_mpGame->Replay);
     cUIStateStack_purgeNormalStates(&cGameState_mpGame->UI->mStateStack);
     cSSXScriptEngine_ResetNISList(ScriptEngine, 0);

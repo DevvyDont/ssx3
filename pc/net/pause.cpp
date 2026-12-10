@@ -30,6 +30,9 @@
 #include "main/game.h"
 #include "main/gamestate.h"
 #include "main/ssxapp.h"
+#include "ui/uiengine.h"
+#include "ui/uistate.h"
+#include "ui/uistatestack.h"
 #include "race.h"
 #include "../classic.h"
 #include "../../host/plat/input.h"
@@ -43,6 +46,9 @@ extern "C" int cOVStateManager_pauseOverlayActive(void);
 extern "C" int PcNetRequestEnd(void);                           // pc/net/netgame.cpp (round OL1a)
 extern "C" int PcNetMatchIsHost(int slot);                      // pc/net/match.cpp
 extern "C" int PcRaceLocalSlot(void);                           // pc/net/race.cpp
+extern "C" int PcNetMatchHeats(void);                           // pc/net/match.cpp
+extern "C" int PcNetMatchBetweenHeats(void);
+extern "C" int PcNetPauseForceClose(const char* why);           // below
 struct cUIText;
 struct cUIThing;
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -57,6 +63,8 @@ extern int cPauseState_StackIdx;
 extern int cPauseState_Flags;
 extern int cPauseState_Stack[];
 extern int cPauseState_FlagsTable[];
+extern char str_cOVTemplate_PauseMenu[];                        // the pause menu's state name (its UI state's hash)
+extern "C" void cOVStateManager_removePDATemplate(void);
 
 namespace {
 
@@ -68,7 +76,10 @@ enum {
     kReleaseTicks = 60,             ///< after the menu, neutral until the pad is released (at most this long)
     kUiUp = 114,                    ///< the UI's input states (cFEInput::isUp, isDown: cInput_getState)
     kUiDown = 115,
-    kMaxMoveLines = 400
+    kMaxMoveLines = 400,
+    kPauseMenuState = 2,            ///< the pause menu's pause state (cGame::update's push; cPauseState_FlagsTable[2])
+    kStartButton = 0x0008,          ///< the DualShock's START (PlatInputTestPress)
+    kTestPressSamples = 4
 };
 
 const float kBackdropAlpha = 0.45f; ///< the PDA template (the full-screen MComm backdrop) over the live race
@@ -79,6 +90,36 @@ int sNeutralTicks;
 int sOpens;                         ///< menus opened this run (logged)
 int sEndRow;                        ///< round OL1a: this pause menu shows End match (the private lobby's host)
 int sEndAsk;                        ///< round OL1a: End match chose: the game's Quit dialog asks it
+
+/**
+ * Round PM: SSX3_PAUSE_AT=T (a test) presses START on player 1's pad at this machine's first-run race tick T (heats
+ * count on: a tick of a later heat is past the earlier heats' ticks), so the pause menu opens there: fork issue #46's
+ * pause just before an event's end. Online only (the first-run ticks of PcNetPauseNeutral).
+ */
+void PauseAtTest()
+{
+    static int sAt = -2;
+    if (sAt == -2) {
+        const char* e = getenv("SSX3_PAUSE_AT");
+        sAt = e && *e ? atoi(e) : -1;
+    }
+    if (sAt < 0 || PcRaceTick() < sAt)
+        return;
+    fprintf(stderr, "[pause] SSX3_PAUSE_AT=%d: START at race tick %d (game state %d)\n", sAt, PcRaceTick(),
+            SSXApp && SSXApp->Game ? SSXApp->Game->mCurrentStateID : -1);
+    sAt = -1;
+    PlatInputTestPress(0, kStartButton, kTestPressSamples);
+}
+
+/**
+ * Round PM: the event is over: the game flow at or past the finish line (its results, the podium, the next heat), or
+ * a match between heats (the card, the next heat's load and barrier).
+ */
+int EventOver(int st)
+{
+    return st == kGFSM_Finishline || st == kGFSM_End || st == kGFSM_PostEvent || st == kGFSM_EndWait
+           || st == kGFSM_Podium || st == kGFSM_NextHeat || PcNetMatchBetweenHeats();
+}
 
 /** Round OL1a: the private lobby's host's own online race (End match is its pause menu's). */
 int HostRacing()
@@ -270,9 +311,19 @@ extern "C" int PcHook_pause_quit(int option)
  */
 extern "C" int PcHook_pause_hold(struct cGame* game)
 {
-    static int sLogged;
+    static int sLogged, sLoggedEnd;
     int st = game ? game->mCurrentStateID : -1;
-    if (PcClassic() || !PcRaceActive() || !(PcRaceTick() < 0 || (st >= kGFSM_EventStart && st <= kGFSM_Gate)))
+    if (PcClassic() || !PcRaceActive())
+        return 0;
+    if (EventOver(st)) {        // round PM (fork issue #46): none once the event is over (the finish, a heat's card)
+        if (!sLoggedEnd && !PcRollbackResimulating()) {
+            sLoggedEnd = 1;
+            fprintf(stderr, "[net] pause: no menu after the event's end (race tick %d, game state %d)\n",
+                    PcRaceTick(), st);
+        }
+        return 1;
+    }
+    if (!(PcRaceTick() < 0 || (st >= kGFSM_EventStart && st <= kGFSM_Gate)))
         return 0;
     if (!sLogged && !PcRollbackResimulating()) {
         sLogged = 1;
@@ -280,6 +331,27 @@ extern "C" int PcHook_pause_hold(struct cGame* game)
                 st);
     }
     return 1;
+}
+
+/**
+ * Round PM (fork issue #46): net_finish_unpause (cGFFinishlineState::gainFocus, first: the event's end, a heat's
+ * too): a descriptor race's pause menu open at the event's end is closed first, as its Return closes it
+ * (cOVTemplate_PauseMenu::onWidgetEvent): the menu's states, the PDA backdrop, the menu's pause state.
+ *
+ * Online the race runs on under the menu, so the event could end with it open (the user's 2-heat Big Air Jam, the
+ * menu open from heat 1). The finish line's gainFocus purges the UI's normal states, the menu with them, but left the
+ * menu's pause state on the pause stack and its PDA backdrop on the explicit stack: the backdrop stayed over the
+ * finish (no longer faded: the menu was gone), and the next heat's restart ran with the stale pause state under the
+ * race's, so the next menu's close reloaded that state's flags (0xFFFFFFDF: the simulation stops): the client
+ * stopped at its next pause, the server's bot took its rider (RECONNECTING) and the match was lost. The menu and its
+ * pause state are in the rollback set, so a re-simulated finish closes it alike; logged in a first run only.
+ * @param game the game module (the finish line's)
+ */
+extern "C" void PcHook_net_finish_unpause(struct cGame* game)
+{
+    if (PcClassic() || !PcRaceActive() || !game)
+        return;
+    PcNetPauseForceClose(PcNetMatchHeats() > 1 ? "a heat's end" : "the event's end");
 }
 
 /**
@@ -304,6 +376,50 @@ extern "C" void PcHook_pause_ctrl(int* ctrlId)
 }
 
 /**
+ * Round PM (fork issue #46): closes an open pause menu as its Return does (cOVTemplate_PauseMenu::onWidgetEvent, case
+ * 1): the UI states from the top down to the menu (the menu, and an Options or End match dialog over it), the PDA
+ * backdrop, and the pause stack back under the menu's pause state (its flags reloaded). Nothing when no menu is open:
+ * neither the menu's state on the UI stack nor the menu's pause state on top of the pause stack with the backdrop up
+ * (the finish line's purge takes the menu's UI state, not the other two).
+ * @param why logged (first runs)
+ * @return 1 when a menu was closed
+ */
+extern "C" int PcNetPauseForceClose(const char* why)
+{
+    cGame* game = SSXApp ? SSXApp->Game : 0;
+    if (!game || !game->UI)
+        return 0;
+    cUIStateStack* stack = &game->UI->mStateStack;
+    cUIState* menu = (cUIState*)stack->findState(GetHashValue32(str_cOVTemplate_PauseMenu));
+    int top = -1;                   // the menu's pause state: the topmost kPauseMenuState
+    for (int i = cPauseState_StackIdx; i > 0 && top < 0; i--)
+        top = cPauseState_Stack[i] == kPauseMenuState ? i : -1;
+    if (!menu && !(top > 0 && top == cPauseState_StackIdx && cOVStateManager_mpPDATemplate))
+        return 0;
+    int above = 0;
+    if (menu) {                     // the states over the menu, then the menu (cUIStateStack::pop marks them leaving)
+        for (cUIState* s = (cUIState*)stack->mStack.first(); s && s != menu && above < 16; s = (cUIState*)s->mpNext)
+            above++;
+        stack->pop(above + 1);
+    }
+    const int pda = cOVStateManager_mpPDATemplate != 0;
+    cOVStateManager_removePDATemplate();
+    const int was = cPauseState_StackIdx;
+    if (top > 0) {
+        cPauseState_StackIdx = top - 1;
+        cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[cPauseState_StackIdx]];
+    }
+    sEndAsk = 0;
+    sNeutral = 1;                   // the pad stays neutral until its buttons are released (the menu had it)
+    sNeutralTicks = 0;
+    if (!PcRollbackResimulating())
+        fprintf(stderr, "[net] pause: %s with the pause menu open: the menu closed first (UI states %d, PDA %d, "
+                "pause stack %d -> %d, flags %#x; game state %d, race tick %d)\n", why, menu ? above + 1 : 0, pda, was, cPauseState_StackIdx, (unsigned int)cPauseState_Flags,
+                game->mCurrentStateID, PcRaceTick());
+    return 1;
+}
+
+/**
  * The local pad of a first-run tick while online (pc/net/netgame.cpp): 1 when it must be neutral, the pause menu
  * having the pad, or the button that closed it still held (at most kReleaseTicks).
  * @param v       the device's sample (the menu reads the same pad)
@@ -311,6 +427,7 @@ extern "C" void PcHook_pause_ctrl(int* ctrlId)
  */
 extern "C" int PcNetPauseNeutral(const float* v, int n)
 {
+    PauseAtTest();
     if (cOVStateManager_pauseOverlayActive()) {
         sNeutral = 1;
         sNeutralTicks = 0;
