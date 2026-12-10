@@ -64,6 +64,7 @@ extern int cPauseState_Flags;
 extern int cPauseState_Stack[];
 extern int cPauseState_FlagsTable[];
 extern char str_cOVTemplate_PauseMenu[];                        // the pause menu's state name (its UI state's hash)
+extern char* gMenuItemIcons[];                                  // each option's PDA icon group ("<name>_group")
 extern "C" void cOVStateManager_removePDATemplate(void);
 
 namespace {
@@ -79,9 +80,19 @@ enum {
     kMaxMoveLines = 400,
     kPauseMenuState = 2,            ///< the pause menu's pause state (cGame::update's push; cPauseState_FlagsTable[2])
     kStartButton = 0x0008,          ///< the DualShock's START (PlatInputTestPress)
+    kDownButton = 0x0040,           ///< its DOWN (SSX3_PAUSE_DOWN)
     kTestPressSamples = 4
 };
 
+/**
+ * Round PM (fork issue #45): End Match's PDA icon: Restart's U-turn arrow (rstarticon: back, here to the lobby), which
+ * no online pause menu shows (Return conticon, Options opticon, Quit hexicon; an online race has no Restart). Option
+ * 13 (the 2003 network game's quit) had Quit's hexagon, so the one hexagon group went to Quit's row and End Match's
+ * row had none. The other unused icons (SSX3_PAUSE_ROWS=1,0,10,11,12,3,5): transporticon (arrows three ways),
+ * sessionicon (an S), mapicon (peaks), messicon (an envelope), radioicon (headphones).
+ */
+char kEndIcon[] = "rstarticon";
+const char kEndLabel[] = "End Match";  ///< the rows' case ("Return", "Options", "Quit")
 const float kBackdropAlpha = 0.45f; ///< the PDA template (the full-screen MComm backdrop) over the live race
 const float kMenuAlpha = 0.9f;      ///< the menu's own screens (the rows, Options)
 
@@ -90,6 +101,7 @@ int sNeutralTicks;
 int sOpens;                         ///< menus opened this run (logged)
 int sEndRow;                        ///< round OL1a: this pause menu shows End match (the private lobby's host)
 int sEndAsk;                        ///< round OL1a: End match chose: the game's Quit dialog asks it
+int sTestRows;                      ///< round PM: SSX3_PAUSE_ROWS set this menu's rows (a test: option 13 labelled)
 
 /**
  * Round PM: SSX3_PAUSE_AT=T (a test) presses START on player 1's pad at this machine's first-run race tick T (heats
@@ -98,16 +110,25 @@ int sEndAsk;                        ///< round OL1a: End match chose: the game's
  */
 void PauseAtTest()
 {
-    static int sAt = -2;
+    static int sAt = -2, sDown, sDownAt;
     if (sAt == -2) {
         const char* e = getenv("SSX3_PAUSE_AT");
         sAt = e && *e ? atoi(e) : -1;
+        e = getenv("SSX3_PAUSE_DOWN");      // round PM: then N presses of DOWN in the menu (a row's help line)
+        sDown = e && *e ? atoi(e) : 0;
+    }
+    if (sDown > 0 && sAt == -1 && PcRaceTick() >= sDownAt) {
+        fprintf(stderr, "[pause] SSX3_PAUSE_DOWN: DOWN at race tick %d\n", PcRaceTick());
+        PlatInputTestPress(0, kDownButton, kTestPressSamples);
+        sDown--;
+        sDownAt = PcRaceTick() + 45;
     }
     if (sAt < 0 || PcRaceTick() < sAt)
         return;
     fprintf(stderr, "[pause] SSX3_PAUSE_AT=%d: START at race tick %d (game state %d)\n", sAt, PcRaceTick(),
             SSXApp && SSXApp->Game ? SSXApp->Game->mCurrentStateID : -1);
     sAt = -1;
+    sDownAt = PcRaceTick() + 60;
     PlatInputTestPress(0, kStartButton, kTestPressSamples);
 }
 
@@ -119,6 +140,42 @@ int EventOver(int st)
 {
     return st == kGFSM_Finishline || st == kGFSM_End || st == kGFSM_PostEvent || st == kGFSM_EndWait
            || st == kGFSM_Podium || st == kGFSM_NextHeat || PcNetMatchBetweenHeats();
+}
+
+/**
+ * Round PM: SSX3_PAUSE_ROWS=a,b,... (a test, online and offline) gives the pause menu these option ids (at most 8;
+ * cOVTemplate_PauseMenu's, by gMenuItemIcons: 0 transporticon, 1 conticon (Return), 2 rstarticon (Restart), 3 opticon
+ * (Options), 4 radioicon (Audio), 5 hexicon (Quit), 10 sessionicon, 11 mapicon, 12 messicon, 13 the online quit):
+ * their labels and PDA icons side by side (fork issue #45's choice of End Match's icon).
+ * @return 1 when the test set the rows
+ */
+int TestRows(int* options, int* count)
+{
+    const char* e = getenv("SSX3_PAUSE_ROWS");
+    if (!e || !*e || !options || !count)
+        return 0;
+    int n = 0;
+    for (const char* p = e; *p && n < 8; p = strchr(p, ',') ? strchr(p, ',') + 1 : p + strlen(p)) {
+        const int v = atoi(p);
+        if (v >= 0 && v < 14)
+            options[n++] = v;
+    }
+    *count = n;
+    fprintf(stderr, "[pause] SSX3_PAUSE_ROWS=%s: %d rows\n", e, n);
+    sTestRows = 1;
+    return 1;
+}
+
+/**
+ * Round PM (fork issue #45): option 13 (End Match) gets its own PDA icon. cOVTemplate_PauseMenu::onGainTransition
+ * shows each row's "<icon>_group" at its row; option 13 shared Quit's hexicon with option 5, so the host's menu
+ * (Return, Options, End Match, Quit) moved the one hexagon to Quit's row and End Match's row had none.
+ */
+void EndIcon(const int* options, int count)
+{
+    for (int i = 0; i < count; i++)
+        if (options[i] == kOptQuitOnline)
+            gMenuItemIcons[kOptQuitOnline] = kEndIcon;
 }
 
 /** Round OL1a: the private lobby's host's own online race (End match is its pause menu's). */
@@ -217,6 +274,10 @@ extern "C" int PcHook_pause_live(struct cGame* game)
  */
 extern "C" void PcHook_pause_menu(int* options, int* count)
 {
+    if (TestRows(options, count)) {
+        EndIcon(options, *count);
+        return;
+    }
     if (!PcNetClientRacing() || !options || !count)
         return;
     options[0] = kOptReturn;
@@ -229,6 +290,7 @@ extern "C" void PcHook_pause_menu(int* options, int* count)
         options[2] = kOptQuitOnline;    // round OL1a: End match (its label: pause_menu_text), then Quit
         options[3] = kOptQuit;
         *count = 4;
+        EndIcon(options, *count);
     }
 }
 
@@ -241,14 +303,14 @@ extern "C" void PcHook_pause_menu(int* options, int* count)
  */
 extern "C" void PcHook_pause_menu_text(void* screen, int* options, int count)
 {
-    if (!sEndRow || !screen || !options)
+    if (!(sEndRow || sTestRows) || !screen || !options)
         return;
     char name[2] = {0, 0};
     for (int i = 0; i < count && i < 8; i++) {
         name[0] = (char)('0' + i);
         cUIThing* row = options[i] == kOptQuitOnline ? cUIScreen_getObjectByHashName(screen, GetHashValue32(name)) : 0;
         if (row)
-            cUIText_setAsciiString((cUIText*)row, "END MATCH");
+            cUIText_setAsciiString((cUIText*)row, kEndLabel);   // round PM (fork issue #45): was "END MATCH"
     }
 }
 
@@ -414,8 +476,8 @@ extern "C" int PcNetPauseForceClose(const char* why)
     sNeutralTicks = 0;
     if (!PcRollbackResimulating())
         fprintf(stderr, "[net] pause: %s with the pause menu open: the menu closed first (UI states %d, PDA %d, "
-                "pause stack %d -> %d, flags %#x; game state %d, race tick %d)\n", why, menu ? above + 1 : 0, pda, was, cPauseState_StackIdx, (unsigned int)cPauseState_Flags,
-                game->mCurrentStateID, PcRaceTick());
+                "pause stack %d -> %d, flags %#x; game state %d, race tick %d)\n", why, menu ? above + 1 : 0, pda,
+                was, cPauseState_StackIdx, (unsigned int)cPauseState_Flags, game->mCurrentStateID, PcRaceTick());
     return 1;
 }
 

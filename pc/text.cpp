@@ -58,6 +58,9 @@ const sText kEnglish[] = {
     // round N3E: an online race's recovery (pc/net/notice.cpp; the PC's own texts, no game string behind them)
     {"kT_PCNetReconnecting", 0, "RECONNECTING..."},
     {"kT_PCNetReconnected", 0, "RECONNECTED"},
+    // round PM (fork issue #45): the help line of the private lobby host's End Match row (pc/net/pause.cpp: option
+    // 13, the 2003 network game's quit, which no other PC menu shows)
+    {"kT_CMNQuitToOnline", 0, "End the match for every rider."},
     // round N3G: an online race's load barrier (pc/net/prerace.cpp)
     {"kT_PCNetWaiting", 0, "WAITING FOR PLAYERS"},
 };
