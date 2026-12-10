@@ -33,6 +33,21 @@
 // place (its offsets went through a view matrix the native 2D layout does not take) and the restart's load then
 // froze the picture under the game's Loading sign (the user's 2-heat Jam, 2026-12-07).
 //
+// The heat standings (round HR, fork issue #43; docs/online/HEATS_UI.md). Between heats the career shows its own
+// screen: cOVState_HEAT_STANDINGS ("42freestyle_standings" over "OV_darkblue": the location and event, "Qualifier Heat
+// 1 Standings", a row per rider with its heats and total, "You are currently in 6th place.", the menu). Online the same
+// overlay opens over the heat's last picture as the hold begins, filled with the match's (hooks net_heat_standings,
+// net_heat_standings_focus): "Heat h of N Standings", each rider's heats and the total (points, a total time, the best
+// or total score), the match's places, the local rider's row pulsing and its place line; the menu's first row says what
+// comes next ("Next heat", "Final heat"), with no button picture, and the others are hidden: the server starts the
+// heat, not a choice. The heat and total columns sit further right than the career's so that a player's name of about
+// 12 letters fits (StLayout); longer names are cut with "..". The held frames update the UI (the overlay's own
+// entrance, its pulse) and nothing else. After kStandingsMs (SSX3_HEAT_STANDINGS_MS) the card fades in over it, the
+// overlay goes, and the restart, the load and the wait at the barrier happen under the card, as before; the card now
+// says only which heat comes and what it waits for. SSX3_HEAT_STANDINGS_MS=0 gives round HT1's card with its own
+// standings panel. A dedicated server shows nothing but keeps the same times, so every machine's restart and the
+// server's START agree.
+//
 // The host's end. The session's (pc/net/netgame.cpp: the hub's command on the server, or the host's pause menu's End
 // match through the server) or the descriptor's `end T`: at race tick T on every machine the results so far are
 // logged, marked "ended by the host", and the race is left for the lobby. Between heats the match ends at once.
@@ -51,11 +66,15 @@
 #include "main/gamestate.h"
 #include "main/ssxapp.h"
 #include "be/beintnewrace.h"
+#include "ui/uidata.h"
 #include "ui/uiscreen.h"
 #include "ui/uistate.h"
 #include "ui/uiengine.h"
 #include "ui/uitext.h"
+#include "fe/ovstate.h"
 #include "fe/ovstatehud.h"
+#include "util/list.h"
+#include "util/locale.h"
 #pragma clang diagnostic pop
 
 #include "../../host/plat/hostlog.h"
@@ -88,6 +107,29 @@ extern "C" void PcNetSpectateHeatRestart(struct cGame* game);              // pc
 extern "C" void PcRaceHeatEndSign(struct cGame* game);                     // pc/net/race.cpp
 extern "C" unsigned long long PlatNetNowNs(void);                          // host/plat/udp.h: the session's clock
 signed char cBELibrary_getCharacterID(int index);                         // be/belibrary: a race rider's character
+extern "C" void cOVStateManager_triggerOverlay(int state);                // fe/ovtemplatedialog (round HR)
+extern "C" void cUIEngine_update(void* engine);                           // ui/uiengine: the UI's frame
+extern "C" void cUIState_hideObjSafe(void* state, char* name);
+extern "C" void cUIState_showObjSafe(void* state, char* name);
+extern "C" void cOVState_triggerTextFade(void* state, char* objName, char* animName);
+extern "C" void* cAudioInterface_bxAudio(void);
+extern "C" void cSSXAudio_MenuSound(void* audio, int sound);
+extern "C" const char* cBENewRaceInterface_getLocationName1(void* iface);
+extern "C" char* cBECharacterInterface_getShortNameByCharacter(void* iface, int character, int cheat);
+extern char str_rider_pct_d[];              // the heat standings' objects (cOVState_HEAT_STANDINGS): "rider_%d",
+extern char str_run_1_pct_d[];              // "run_1.%d", "run_2.%d", "total_%d", the "total" head, "title",
+extern char str_run_2_pct_d[];              // "track_event", "help_current0%d", "help_advance", "help_sorry",
+extern char str_total_pct_d[];              // "overlayOpt%d", "run_%d.%d"
+extern char str_total[];
+extern char str_title_b[];
+extern char str_track_event[];
+extern char str_help_current0pct_d[];
+extern char str_help_advance[];
+extern char str_help_sorry[];
+extern char str_overlayOptpct_d[];
+extern char str_run_pct_d_pct_d[];
+extern char str_at_TextPulseWhiteOrange[];
+extern char str_dash_sp_dash_sp_dash[];     // "- - -": a heat not ridden yet
 
 namespace {
 
@@ -97,6 +139,11 @@ enum {
     kCardMs = 5000,             ///< the between-heats card's shortest showing, from its start (SSX3_HEAT_CARD_MS)
     kCardInMs = 600,            ///< its fade in over the finish's picture; the restart follows, under it
     kCardOutMs = 500,           ///< its fade out as the next heat's countdown begins
+    kStandingsMs = 7000,        ///< round HR: the career's heat standings shown first (SSX3_HEAT_STANDINGS_MS)
+    kReadyMs = 2000,            ///< round HR: then the card's shortest showing after its fade in (the gap's default)
+    kOVHeatStandings = 10,      ///< kOVSTATE_HEAT_STANDINGS (the career's trick events' heat standings)
+    kUIIcon = 0x11,             ///< cUIIcon::getType (the menu's button picture)
+    kUIText = 0x17,             ///< cUIText::getType
     kNever = 0x7FFFFFFF,
 };
 
@@ -122,7 +169,10 @@ struct Cfg {
     int format;
     int endAt;                  // the descriptor's `end T` (race tick; 0 none)
     int sessionEnd;             // the session's host's end (race tick; -1 none)
-    int cardMs;                 // the card's shortest showing (round HT1)
+    int cardMs;                 // the card's shortest showing (round HT1); with the standings, the whole gap's
+    int standingsMs;            // round HR: the heat standings' showing before the card (0: HT1's card alone)
+    int standings;              // round HR: 1 once this machine opened the standings overlay for the gap
+    int nextShown;              // round HR: the seconds the menu's row last said (-1: not yet)
     unsigned long long cardNs;  // the card's start (PlatNetNowNs; 0: no card)
     unsigned long long outNs;   // its fade out's start (the next heat's countdown; 0: not yet)
     int cardStatus;             // the foot's last state logged (round HT1)
@@ -346,6 +396,10 @@ void EndByHost(const cAI* ai, const char* why)
     PcRaceAbort();              // between heats: the race is at its load or barrier (the leave's own way there)
 }
 
+void StandingsOpen(cGame* game);                            // round HR: the heat standings (below)
+void StandingsFrame(cGame* game, unsigned long long now);
+void StandingsClose(cGame* game);
+
 } // namespace
 
 
@@ -448,8 +502,12 @@ extern "C" void PcNetMatchLoad(const PcRaceDesc* d)
     sCfg.contact = d->match.contact >= 0 ? d->match.contact : d->format == kPcRaceFormatJam ? 0 : 1;
     sCfg.endAt = !d->fr.on && d->fr.end > 0 ? d->fr.end : 0;     // a free ride ends itself (pc/net/freeride.cpp)
     sCfg.sessionEnd = -1;
+    const char* st = getenv("SSX3_HEAT_STANDINGS_MS");         // round HR: the career's screen first
+    sCfg.standingsMs = st && *st ? atoi(st) : kStandingsMs;
+    if (sCfg.standingsMs < 0)
+        sCfg.standingsMs = 0;
     const char* e = getenv("SSX3_HEAT_CARD_MS");
-    sCfg.cardMs = e && *e ? atoi(e) : kCardMs;
+    sCfg.cardMs = e && *e ? atoi(e) : sCfg.standingsMs ? sCfg.standingsMs + kCardInMs + kReadyMs : kCardMs;
     sSim.heat = 1;
     sSim.endTick = -1;
     sSim.endedTick = -1;
@@ -543,12 +601,23 @@ extern "C" int PcNetMatchHold(struct cGame* game)
         sCfg.cardNs = now;
         sCfg.outNs = 0;
         sCfg.cardStatus = -1;
+        sCfg.standings = 0;
+        sCfg.nextShown = -1;
         PcRaceHeatEndSign(game);                                // the finish line's Loading sign down
-        HostLog("match", "heat %d of %d over (race tick %d): the card, at least %d ms; the restart under it in %d ms",
-                sSim.heat, sCfg.heats, sSim.endTick, sCfg.cardMs, kCardInMs);
+        if (sCfg.standingsMs)
+            HostLog("match", "heat %d of %d over (race tick %d): the heat standings for %d ms, then the card (at "
+                    "least %d ms from now in all); the restart under it in %d ms", sSim.heat, sCfg.heats,
+                    sSim.endTick, sCfg.standingsMs, sCfg.cardMs, sCfg.standingsMs + kCardInMs);
+        else
+            HostLog("match", "heat %d of %d over (race tick %d): the card, at least %d ms; the restart under it in "
+                    "%d ms", sSim.heat, sCfg.heats, sSim.endTick, sCfg.cardMs, kCardInMs);
+        StandingsOpen(game);                                    // round HR: the career's heat standings
     }
-    if (now - sCfg.cardNs < (unsigned long long)kCardInMs * 1000000ull)
+    if (now - sCfg.cardNs < (unsigned long long)(sCfg.standingsMs + kCardInMs) * 1000000ull) {
+        StandingsFrame(game, now);                              // round HR: the standings, then the card's fade in
         return 1;                                               // the card fades in over the finish's picture
+    }
+    StandingsClose(game);
     const int base = sSim.endTick + 2;
     sCfg.waitLogged = 0;
     sSim.heat++;
@@ -796,7 +865,8 @@ float CardAlpha(unsigned long long now, int* over)
     *over = 0;
     if (!sCfg.cardNs)
         return 0.0f;
-    const float in = (float)MsSince(now, sCfg.cardNs) / (float)kCardInMs;
+    const unsigned long long from = sCfg.cardNs + (unsigned long long)sCfg.standingsMs * 1000000ull;
+    const float in = (float)MsSince(now, from) / (float)kCardInMs;  // round HR: after the heat standings
     float a = in < 1.0f ? in : 1.0f;
     const int running = PcRaceTick() >= 0 && sSim.endTick < 0;  // the next heat's countdown or race
     if (running && !sCfg.outNs)
@@ -855,6 +925,19 @@ extern "C" void PcNetMatchRenderTop(struct cGame* game)
     // panel and its rules
     const float back[4] = {alpha, 0.01f, 0.02f, 0.06f};
     PcNetCardQuad(h, 0.0f, -16.0f, 640.0f, 512.0f, back);      // (past the 448 lines' layout at both ends)
+    char text[48];
+    if (sCfg.standingsMs) {
+        // round HR: the standings were the career's screen; the card says which heat comes and what it waits for
+        if (next == sCfg.heats)
+            snprintf(text, sizeof text, "FINAL HEAT");
+        else
+            snprintf(text, sizeof text, "HEAT %d OF %d", next, sCfg.heats);
+        PcNetCardText(h, 0, text, 320.0f, 214.0f, 0, 1.1f, gold);
+        if (status != 3)                                        // (fading out: the countdown speaks for itself)
+            PcNetCardText(h, 1, kStatus[status], 320.0f, 258.0f, 0, 0.5f, grey);
+        PcNetCardEnd();
+        return;
+    }
     const int n = Riders(ai);
     const float rowH = 30.0f, top = 206.0f, panelX = 110.0f, panelW = 420.0f;
     const float panelY = top - 34.0f, panelH = rowH * (float)n + 38.0f;
@@ -864,7 +947,6 @@ extern "C" void PcNetMatchRenderTop(struct cGame* game)
     PcNetCardQuad(h, panelX, panelY, panelW, 2.0f, rule);
     PcNetCardQuad(h, panelX, panelY + panelH - 2.0f, panelW, 2.0f, rule);
     // the title and the columns' heads
-    char text[48];
     snprintf(text, sizeof text, "HEAT %d OF %d", done, sCfg.heats);
     PcNetCardText(h, 0, text, 320.0f, 120.0f, 0, 1.1f, gold);
     PcNetCardText(h, 1, "STANDINGS", 320.0f, 150.0f, 0, 0.5f, grey);
@@ -911,4 +993,384 @@ extern "C" void PcNetMatchRollRange(unsigned int* lo, unsigned int* hi)
 {
     *lo = (unsigned int)(size_t)&sSim;
     *hi = sSim.on ? *lo + (unsigned int)sizeof sSim : *lo;
+}
+
+// ---- the heat standings (round HR, fork issue #43; docs/online/HEATS_UI.md) ---------------------------------------
+
+namespace {
+
+/**
+ * The table's columns online, by their heads (the layout's units, 640 x 480; the career's: the table at 110, Rank at
+ * 93, the riders at 160, Heat 1 at 254, Heat 2 at 359, the total at 464, the panel's inner edge near 580): Rank 12
+ * and the riders 15 to the left, the heats and the total to the right, so a name gets about 12 letters' room (145 to
+ * 298), the heat columns are 90 apart (a time, "3:00.03", is 75 wide) and the total ("10:31.45" at most, 88) ends by
+ * 566. Kept relative to the table's group (the heads' columns' parent), so they move with the panel.
+ */
+const char* const kColumnHead[5] = {"rank", "riders", "heat1", "heat2", "total"};
+const float kTableX = 110.0f;
+const float kColumnX[5] = {81.0f, 145.0f, 298.0f, 388.0f, 478.0f};
+/** The menu's button picture: an icon (cUIIcon::getType 0x11) at most this far left of, and level with, its row. */
+const float kButtonReach = 40.0f;
+
+/**
+ * A name's room in the standings' rows, in the font's extent units (cUIText::getTextExtent; about 1.5 to the layout's
+ * unit, measured: "PlayerOne" is 165 wide, 108 units on the screen): from the riders' column to the first heat's
+ * (kColumnX), less a small gap, about 12 letters. A constant: the objects' places are not set yet when the screen is
+ * filled, and the layout scales as a whole, so the room is the same at every window size.
+ */
+const float kNameRoom = 220.0f;
+
+/** The text object @p name of @p state's screen, or null (also when it is not a text). */
+cUIText* StText(cUIState* state, const char* name)
+{
+    cUIThing* t = state && state->mpScreen ? cUIScreen_getObjectByHashName(state->mpScreen, GetHashValue32(name)) : 0;
+    return t && t->getType() == kUIText ? (cUIText*)t : 0;
+}
+
+void StAscii(cUIState* state, const char* name, const char* text)
+{
+    if (cUIText* t = StText(state, name))
+        t->setAsciiString(text);
+}
+
+/** Row @p row's object of pattern @p fmt ("rider_%d", "run_1.%d", ...) shown with @p text, or hidden (null). */
+void StCell(cUIState* state, const char* fmt, int row, const char* text)
+{
+    char name[32];
+    snprintf(name, sizeof name, fmt, row);
+    if (!text) {
+        cUIState_hideObjSafe(state, name);
+        return;
+    }
+    cUIState_showObjSafe(state, name);
+    StAscii(state, name, text);
+}
+
+/**
+ * Row @p row's name @p full fitted to its column (the career's names are a character's, up to seven letters; a
+ * player's may be 16): cut with ".." while the font's extent of it is past kNameRoom.
+ */
+void StFitName(cUIState* state, int row, const char* full)
+{
+    char name[32];
+    snprintf(name, sizeof name, str_rider_pct_d, row);
+    cUIText* t = StText(state, name);
+    if (!t)
+        return;
+    t3Vector ext;
+    t->getTextExtent(&ext);
+    const float first = ext.x;
+    if (ext.x <= kNameRoom)
+        return;
+    char cut[40];
+    snprintf(cut, sizeof cut, "%s", full);
+    for (int len = (int)strlen(full) - 1; len > 0 && ext.x > kNameRoom; len--) {
+        snprintf(cut, sizeof cut, "%.*s..", len, full);
+        t->setAsciiString(cut);
+        t->getTextExtent(&ext);
+    }
+    HostLog("match", "the heat standings: row %d's name (%.0f wide, the room %.0f) cut to \"%s\"", row, first,
+            kNameRoom, cut);
+}
+
+/** A rider's cell for heat @p h (0-based): a trick event's score, a points race's points, a time race's time. */
+void StHeat(int h, int r, char* buf, int size)
+{
+    const HeatRes& x = sSim.res[h][r];
+    if (x.dnf)
+        snprintf(buf, (size_t)size, "DNF");
+    else if (sCfg.trick)
+        snprintf(buf, (size_t)size, "%d", x.score);             // (the career's form: no separators)
+    else if (sCfg.m.raceScore == kPcMatchTime)
+        TimeText(x.score, buf, size);
+    else
+        snprintf(buf, (size_t)size, "%d", x.place >= 0 && x.place < kRiders ? kPlacePoints[x.place] : 0);
+}
+
+/** A rider's total cell: the best or total score, the points, the total time (DNF: a heat not finished). */
+void StTotal(int r, char* buf, int size)
+{
+    if (!sCfg.trick && sCfg.m.raceScore == kPcMatchTime && sSim.fin[r] < sSim.recorded)
+        snprintf(buf, (size_t)size, "DNF");
+    else if (!sCfg.trick && sCfg.m.raceScore == kPcMatchTime)
+        TimeText(sSim.total[r], buf, size);
+    else
+        snprintf(buf, (size_t)size, "%d", sSim.total[r]);
+}
+
+/** The total column's head: "Best", "Total" or "Points". */
+const char* StTotalHead(void)
+{
+    if (sCfg.trick)
+        return sCfg.m.heatScore == kPcMatchTotal ? "Total" : "Best";
+    return sCfg.m.raceScore == kPcMatchTime ? "Total" : "Points";
+}
+
+/** The local rider's index, or -1 (a spectator, the server). */
+int LocalRider(const cAI* ai)
+{
+    const int k = PcRaceLocalSlot();
+    return ai && k >= 0 && k < sCfg.humans && k < ai->NumberOfPlayersAllocated && ai->Players[k]
+           ? ai->Players[k]->mAIIndex : -1;
+}
+
+/** A rider's name on the standings: a player's name; a computer rider's the game's short name ("Mac"). */
+void StName(const cAI* ai, int r, char* buf, int size)
+{
+    if (SlotOfRider(ai, r) >= 0) {
+        RiderName(ai, r, buf, size);
+        return;
+    }
+    cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+    const char* n = gm ? cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2),
+                                                                       gm->iCharacters[r], gm->iCheatCharacters[r])
+                       : 0;
+    if (n && n[0])
+        snprintf(buf, (size_t)size, "%s", n);
+    else
+        RiderName(ai, r, buf, size);
+}
+
+/** "<location> - <event>", as the career's line (the game's location name and event word). */
+void StEventLine(cUIState* state)
+{
+    static const char* const kEvent[4] = {"kT_cmnRaceCaps", "kT_cmnSlopeCaps", "kT_cmnBigAirCaps", "kT_cmnPipeCaps"};
+    cUIText* t = StText(state, str_track_event);
+    if (!t)
+        return;
+    const int mode = cBENewRaceInterface_newRace.cGameMode;
+    const char* loc = cBENewRaceInterface_getLocationName1(cBE_getInterface_Fv(cBE_getBE(), 0));
+    cUILocaleInterface* li = state->mpEngine ? state->mpEngine->mpLocaleInterface : 0;
+    const unsigned short* ev = li && mode >= 0 && mode < 4
+                               ? li->getStringByHash((unsigned int)GetHashValue32(kEvent[mode])) : 0;
+    unsigned short line[96];
+    int n = 0;
+    for (int i = 0; loc && loc[i] && n < 60; i++)
+        line[n++] = (unsigned short)(unsigned char)loc[i];
+    const char* sep = mode == kGAMEMODE_PNTSCHALLENGE ? " - Jam" : ev && ev[0] && ev[0] != ' ' ? " - " : "";
+    for (int i = 0; sep[i] && n < 70; i++)
+        line[n++] = (unsigned short)sep[i];
+    for (int i = 0; mode != kGAMEMODE_PNTSCHALLENGE && *sep && ev && ev[i] && n < 94; i++)
+        line[n++] = ev[i];
+    line[n] = 0;
+    t->setUnicodeString(line);
+}
+
+/** The menu's first row: what comes next ("Next heat in 5", "Final heat in 5"); the other rows hidden. */
+void StMenu(cUIState* state, int seconds)
+{
+    char text[48];
+    const int next = sSim.recorded + 1;
+    snprintf(text, sizeof text, "%s heat in %d", next == sCfg.heats ? "Final" : "Next", seconds);
+    for (int i = 0; i < 5; i++) {
+        char name[16];
+        snprintf(name, sizeof name, str_overlayOptpct_d, i);
+        cUIThing* b = state->mpScreen ? cUIScreen_getObjectByHashName(state->mpScreen, GetHashValue32(name)) : 0;
+        if (!b)
+            continue;
+        b->setStatic(1);                                        // nothing to choose: the server starts the heat
+        b->mMiscData = 0;
+        if (i == 0 && b->getType() == kUIText) {
+            ((cUIText*)b)->setAsciiString(text);
+            b->setVisible(1);
+        } else {
+            b->setVisible(0);
+        }
+    }
+}
+
+/** The overlay's state (ours: pushed by StandingsOpen), or null once it is gone. */
+cUIState* sStState;
+
+/**
+ * The online layout of the career's table, after each UI update (its entrance may move any object): the rank and
+ * riders' columns a little left and the heat and total columns further right (kColumnX), so that a player's name of
+ * about 12 letters fits; the button picture beside the menu's row hidden (pressing does nothing).
+ */
+void StLayout(cUIState* state)
+{
+    cUIScreen* sc = state ? state->mpScreen : 0;
+    cUIThing* rank = sc ? cUIScreen_getObjectByHashName(sc, GetHashValue32(kColumnHead[0])) : 0;
+    cUIThing* table = rank && rank->mpParent ? rank->mpParent->mpParent : 0;
+    if (!table)
+        return;
+    t3Vector from, at;
+    table->getAbsPosition(&from);
+    for (int k = 0; k < 5; k++) {
+        cUIThing* head = cUIScreen_getObjectByHashName(sc, GetHashValue32(kColumnHead[k]));
+        cUIThing* column = head ? head->mpParent : 0;           // the column's group: its head and its six cells
+        if (!column)
+            continue;
+        head->getAbsPosition(&at);
+        column->mPosition.x += kColumnX[k] - kTableX - (at.x - from.x);
+    }
+    char name[16];
+    snprintf(name, sizeof name, str_overlayOptpct_d, 0);
+    cUIThing* row = cUIScreen_getObjectByHashName(sc, GetHashValue32(name));
+    if (!row || !sc->mpObjectBlock || !sc->mppObjectList)
+        return;
+    row->getAbsPosition(&from);
+    for (unsigned i = 0; i < sc->mpObjectBlock->mNumObjects; i++) {  // the menu's button picture: an icon at its left
+        cUIThing* t = sc->mppObjectList[i];
+        if (!t || t->getType() != kUIIcon || !t->mAttr.isVisible())
+            continue;
+        t->getAbsPosition(&at);
+        const float dy = at.y - from.y;
+        if (at.x < from.x && at.x > from.x - kButtonReach && dy > -kButtonReach && dy < kButtonReach)
+            t->setVisible(0);
+    }
+}
+
+void StandingsOpen(cGame* game)
+{
+    if (!sCfg.standingsMs || PcNetIsServer() || getenv("SSX3_DEDICATED") || !game || !game->UI || !game->AI
+        || sSim.recorded < 1)
+        return;
+    cUIStateStack& stack = game->UI->mStateStack;
+    if (cUIState* fin = (cUIState*)stack.findState(GetHashValue32("finishov"))) {
+        fin->mAttrBits.mMode = 7;                               // the finish's panel goes, as purgeNormalStates
+        fin->mAttrBits.mPendingDelete = 1;                      // removes a state (the UI's next update)
+        fin->mAttrBits.mEnabled = 1;
+    }
+    sCfg.standings = 1;                                         // (before the push: its screen's hook reads it)
+    cOVStateManager_triggerOverlay(kOVHeatStandings);
+    sStState = (cUIState*)stack.getTopState();
+    const cOVState* ov = (const cOVState*)sStState;
+    if (!sStState || ov->mOVID != kOVHeatStandings) {
+        HostLog("match", "the heat standings: not opened (the top state is not the overlay); the card alone");
+        sStState = 0;
+        sCfg.standings = 0;
+        return;
+    }
+    cUIEngine_update(game->UI);                                 // its screen is built now (the hook fills it)
+    StLayout(sStState);
+}
+
+void StandingsFrame(cGame* game, unsigned long long now)
+{
+    if (!sCfg.standings || !sStState || !game || !game->UI)
+        return;
+    const int ms = MsSince(now, sCfg.cardNs);
+    if (ms >= sCfg.standingsMs)
+        return;                                                 // the card fades in over it: held as it is
+    const int left = (sCfg.standingsMs - ms + 999) / 1000;
+    if (left != sCfg.nextShown) {
+        sCfg.nextShown = left;
+        StMenu(sStState, left);
+    }
+    cUIEngine_update(game->UI);                                 // the overlay's entrance and its row's pulse only
+    StLayout(sStState);
+}
+
+void StandingsClose(cGame* game)
+{
+    (void)game;
+    if (!sCfg.standings)
+        return;
+    if (sStState) {
+        sStState->mAttrBits.mMode = 7;                          // gone at the UI's next update (the restart's load)
+        sStState->mAttrBits.mPendingDelete = 1;
+        sStState->mAttrBits.mEnabled = 1;
+    }
+    sStState = 0;
+    sCfg.standings = 0;
+    HostLog("match", "the heat standings closed under the card: the restart follows");
+}
+
+} // namespace
+
+/**
+ * net_heat_standings (cOVState_HEAT_STANDINGS::onCreateScreen, its screens added): between a match's heats the
+ * career's screen shows the match: "Heat h of N Standings", a row per rider in the match's places (its heats, the
+ * total from heat 2 on), the local rider's place line, the menu's one row.
+ * @return 1 (handled: the career's own filling skipped) for the standings this machine opened, else 0
+ */
+extern "C" int PcHook_net_heat_standings(struct cUIState* state)
+{
+    cAI* ai = Ai();
+    if (!sCfg.standings || !sSim.on || !ai || !state)
+        return 0;
+    const int n = Riders(ai), done = sSim.recorded;
+    int place[kRiders];
+    Totals(n, place);
+    char text[48], name[32];
+    StEventLine(state);
+    snprintf(text, sizeof text, "Heat %d of %d Standings", done, sCfg.heats);
+    StAscii(state, str_title_b, text);
+    if (done >= 2) {
+        cUIState_showObjSafe(state, str_total);
+        StAscii(state, str_total, StTotalHead());
+    } else {
+        cUIState_hideObjSafe(state, str_total);                // the career's heat 1: no total yet
+    }
+    const int local = LocalRider(ai);
+    char line[400];
+    int k = 0;
+    for (int p = 0; p < kRiders; p++) {
+        int r = -1;
+        for (int o = 0; o < n; o++)
+            r = place[o] == p ? o : r;
+        if (r < 0) {
+            StCell(state, "rank_%d", p + 1, 0);
+            StCell(state, str_rider_pct_d, p + 1, 0);
+            StCell(state, str_run_1_pct_d, p + 1, 0);
+            StCell(state, str_run_2_pct_d, p + 1, 0);
+            StCell(state, str_total_pct_d, p + 1, 0);
+            continue;
+        }
+        char heat1[24], heat2[24], total[24];
+        StName(ai, r, name, sizeof name);
+        StHeat(0, r, heat1, sizeof heat1);
+        if (done >= 2)
+            StHeat(1, r, heat2, sizeof heat2);
+        else
+            snprintf(heat2, sizeof heat2, "%s", str_dash_sp_dash_sp_dash);
+        StTotal(r, total, sizeof total);
+        StCell(state, str_rider_pct_d, p + 1, name);
+        StFitName(state, p + 1, name);
+        StCell(state, str_run_1_pct_d, p + 1, heat1);
+        StCell(state, str_run_2_pct_d, p + 1, heat2);
+        StCell(state, str_total_pct_d, p + 1, done >= 2 ? total : 0);
+        if (k < (int)sizeof line - 80)
+            k += snprintf(line + k, sizeof line - (size_t)k, "%s%d. rider %d%s: %s / %s / %s", p ? "; " : "",
+                          p + 1, r, r == local ? " (local)" : "", heat1, heat2, done >= 2 ? total : "-");
+    }
+    for (int row = 1; row <= kRiders; row++) {                  // "You are currently in Nth place."
+        snprintf(name, sizeof name, str_help_current0pct_d, row);
+        if (local >= 0 && place[local] + 1 == row)
+            cUIState_showObjSafe(state, name);
+        else
+            cUIState_hideObjSafe(state, name);
+    }
+    cUIState_hideObjSafe(state, str_help_advance);
+    cUIState_hideObjSafe(state, str_help_sorry);
+    sCfg.nextShown = (sCfg.standingsMs + 999) / 1000;
+    StMenu(state, sCfg.nextShown);
+    HostLog("match", "the heat standings (the career's screen): heat %d of %d, %s; %s", done, sCfg.heats,
+            StTotalHead(), line);
+    return 1;
+}
+
+/**
+ * net_heat_standings_focus (cOVState_HEAT_STANDINGS::onGainFocus, after the base's): the local rider's row and its
+ * latest heat pulse (the career pulses human 1's), the career's sound.
+ * @return 1 (handled) for the standings this machine opened, else 0
+ */
+extern "C" int PcHook_net_heat_standings_focus(struct cUIState* state)
+{
+    cAI* ai = Ai();
+    if (!sCfg.standings || !sSim.on || !ai || !state)
+        return 0;
+    const int local = LocalRider(ai);
+    if (local >= 0) {
+        int place[kRiders];
+        Totals(Riders(ai), place);
+        char buf[32];
+        snprintf(buf, sizeof buf, str_rider_pct_d, place[local] + 1);
+        cOVState_triggerTextFade(state, buf, str_at_TextPulseWhiteOrange);
+        snprintf(buf, sizeof buf, str_run_pct_d_pct_d, sSim.recorded < 2 ? 1 : 2, place[local] + 1);
+        cOVState_triggerTextFade(state, buf, str_at_TextPulseWhiteOrange);
+    }
+    cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 0xE);
+    return 1;
 }

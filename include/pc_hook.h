@@ -472,6 +472,13 @@ PC_HOOK_DECL_INT(net_contact_off, (struct cRider* a, struct cRider* b));
  * heats puts its standings into the game's tables; round RS: a Jam's or a 3-6 rider trick event's results list every
  * rider (*count raised; pc/net/format.cpp). net_contact_off (above) also ghosts every pair with `contact 0`. */
 PC_HOOK_DECL(net_results_rows, (int* count));
+/* Round HR (pc/net/match.cpp; docs/online/HEATS_UI.md, fork issue #43): between a match's heats each player sees
+ * the career's heat standings (cOVState_HEAT_STANDINGS, "42freestyle_standings"). net_heat_standings
+ * (cOVState_HEAT_STANDINGS::onCreateScreen, its screens just added): nonzero, handled: the match fills it (the
+ * career's rows, scores and menu are not); net_heat_standings_focus (its onGainFocus, after the base's): nonzero,
+ * handled: the local rider's row pulses (the career pulses human 1's heat row). */
+PC_HOOK_DECL_INT(net_heat_standings, (struct cUIState* state));
+PC_HOOK_DECL_INT(net_heat_standings_focus, (struct cUIState* state));
 /* Round OM1b (pc/net/format.cpp; docs/online/MODES_ONLINE.md section 11): online Jam, the 2-6 rider trick format.
  * net_checkpoint (cGMMPSlopeHandler::riderCheckpointHit, a human's checkpoint): nonzero, handled, *secs (in: the
  * checkpoint's bonus) the verdict: in a Jam each rider's own count and clock; with 3-6 riders and no format the game's

@@ -8022,6 +8022,9 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
         cUIScreen_playFrame(screen, 0, 0);
     }
     cOVState_onCreateScreen(this);
+    // PC: online, between a match's heats: the career's heat standings with the match's (pc/net/match.cpp)
+    if (PC_HOOK_HANDLED(net_heat_standings, this))
+        return;
     void* iface0 = cBE_getInterface_Fv(cBE_getBE(), 0);
     void* iface1 = cBE_getInterface_Fv(cBE_getBE(), 1);
     void* iface2 = cBE_getInterface_Fv(cBE_getBE(), 2);
@@ -8238,6 +8241,9 @@ void cOVState_HEAT_STANDINGS::onGainFocus(cUIState*)
 {
     char buf[32];
     cUIState_onGainFocus_v(this);
+    // PC: online, between a match's heats: the match's standings, the local rider's row (pc/net/match.cpp)
+    if (PC_HOOK_HANDLED(net_heat_standings_focus, this))
+        return;
     int* heatData = (int*)SSXApp->GameModeMan;
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
     int x = *heatData;
