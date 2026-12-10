@@ -26,6 +26,7 @@
 
 #include "fe/fereal.h"
 #include "main/ssxapp.h"
+#include "sound/ssxaudio.h"
 #include "ui/uiengine.h"
 #include "ui/uistate.h"
 #include "ui/uistatestack.h"
@@ -296,6 +297,26 @@ int PcHubRaceReturning(void)
 }
 
 /**
+ * Round AU (fork issue #42): the menu music when a PC page opens in place of the title after a game module (hooks
+ * track_packs_return, hub_return). cSSXAudio::FrontEndLoad (cRealFE_load) starts the menu song with no music state
+ * (front-end music mode 10), and the song plays from a state on: the title sets mode 0 (cFEStateTitle::onCreateScreen;
+ * cSSXAudio::SetFrontEndMusicMode), the menus after it 1. With the title skipped no state came, so the menus were
+ * silent until a retail screen set its mode. The page sets mode 1, the main menu's and the online main menu's.
+ * @param page the page that opens (the log)
+ */
+extern "C" void PcFeMenuMusic(const char* page)
+{
+    cSSXAudio* a = gSSXAudio;
+    if (!a)
+        return;
+    const int was = static_cast<cMusicSys*>(a)->mMusicState, mode = a->mFrontEndMusicMode;
+    a->SetFrontEndMusicMode(1);
+    HostLog("pc", "menu music: %s opens in place of the title: front-end music mode %d -> 1, music state %d -> %d "
+            "(song tag %d)", page, mode, was, static_cast<cMusicSys*>(a)->mMusicState,
+            static_cast<cMusicSys*>(a)->GetSongTag());
+}
+
+/**
  * hub_return (cRealFE::loadStartState's title case: the front end after a game module): after a hub race the hub
  * opens in place of the title: the lobby when this client is in one (its post-race state), else the hub's first page
  * (Quick Match's results and the Race Again vote are the hub's).
@@ -321,6 +342,7 @@ extern "C" int PcHook_hub_return(struct cUIEngine* ui)
     bool lobby = PcHubGetLobby().state != kPcHubLobbyNone;
     bool quick = !lobby && PcHubNewUi() && PcHubLastRaceShown() && !lr.fromLobby && lr.raceId == gRace.raceId;
     ui->mStateStack.push(lobby || quick ? PcHubNewLobby(ui, 0) : PcHubNewHub(ui, 0));
+    PcFeMenuMusic("the hub");   // round AU (fork issue #42): the menu music, as the title would have started it
     PcHubReturnOpened();    // round LS: the results screen dissolves over the page (pc/hub/hubreturn.cpp)
     HostLog("hub", "back from race %d: the %s; the account asked again (request %d)", gRace.raceId,
             lobby ? "lobby" : quick ? "quick match's results and vote" : "hub (no results yet)", meReq);

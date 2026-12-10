@@ -56,6 +56,7 @@ struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* self, int player);
 extern "C" void cFECustom_setPlayerCtrlMask(void* self, int player, unsigned char mask);
+extern "C" void PcFeMenuMusic(const char* page);    // pc/hub/hubrace.cpp (round AU)
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern unsigned int cUITemplate_MAP_mMapStyle;
 extern unsigned int cUITemplate_MAP_mMapState;
@@ -730,6 +731,7 @@ extern "C" int PcHook_track_packs_return(struct cUIEngine* ui)
     if (ui->mpCustom)
         cFECustom_setPlayerCtrlMask(ui->mpCustom, 0, (unsigned char)(1 << ctrl));
     ui->mStateStack.push(PcNewTrackPacks(ui, t->pack, index, mode));
+    PcFeMenuMusic("Track Packs");   // round AU (fork issue #42)
     HostLog("pc", "track packs: back to \"%s\"'s modes after its %s (player 1 on controller %d)", t->title,
             mode == kPcModeFreestyle ? "Slopestyle" : "free ride", ctrl);
     return 1;
