@@ -820,22 +820,12 @@ void PutSet(const char* src)
 }
 
 /**
- * A word hash of the arena page @p p (the static part's check). Round SP (fork issue #30): four FNV-1a lanes over
- * the page's words in turn, combined at the end: one lane's multiply chain made the hash of the whole arena at each
- * ring start (a free ride's section commits: every machine at once) 10-19 ms on the user's PCs; the lanes run side by
- * side. The values are only ever compared with this function's own.
+ * A word hash of the arena page @p p (the static part's check): round SP's four FNV-1a lanes (fork issue #30), now
+ * host/plat's PlatPageHash (round ST: the ring's start hashes the arena on four threads, PlatPageHashes).
  */
 unsigned int PageHash(unsigned int p)
 {
-    const unsigned int* w = (const unsigned int*)(unsigned long)(s.set[0].lo + p * kPage);
-    unsigned int a = 2166136261u, b = a ^ 1u, c = a ^ 2u, d = a ^ 3u;
-    for (int i = 0; i < kPage / 4; i += 4) {
-        a = (a ^ w[i]) * 16777619u;
-        b = (b ^ w[i + 1]) * 16777619u;
-        c = (c ^ w[i + 2]) * 16777619u;
-        d = (d ^ w[i + 3]) * 16777619u;
-    }
-    return ((a * 16777619u ^ b) * 16777619u ^ c) * 16777619u ^ d;
+    return PlatPageHash((const void*)(unsigned long)(s.set[0].lo + p * kPage));
 }
 
 /**
@@ -1388,8 +1378,7 @@ void Activate(cGame* game, unsigned int f)
             HostFatal("rollback", "out of host memory (the static part's split)");
         memset(s.has[f % s.ring], 0xFF, s.hasWords * 4);   // the race's first point: a whole copy
         unsigned long long th = Now();
-        for (unsigned int p = 0; p < s.arenaPages; p++)
-            s.pageHash[p] = PageHash(p);
+        PlatPageHashes(s.set[0].lo, s.arenaPages, s.pageHash);     // round ST: four threads (fork issue #40)
         th = Now() - th;
         if (PlatSetProtectBegin(s.set[0].lo, s.set[0].hi, s.dyn, s.image, s.convLog)) {
             HostLog("rollback", "the arena cannot be write-protected: points copy the whole set");

@@ -157,6 +157,19 @@ unsigned long long PlatSetCopyWait(void);
  */
 int PlatSetProtectBegin(unsigned int lo, unsigned int hi, unsigned int* dyn, char* image, unsigned int* log);
 
+/**
+ * Round ST (fork issue #40): a word hash of the 4 KB page at @p page (four FNV-1a lanes over its words in turn,
+ * combined at the end; round SP's PageHash). The values are only ever compared with this function's own.
+ */
+unsigned int PlatPageHash(const void* page);
+
+/**
+ * Round ST: PlatPageHash of each of the @p pages 4 KB pages from @p lo into @p out, on four threads side by side (the
+ * caller's and three helpers; the pages only read): the static part's hashes at each ring start, every machine at
+ * each section commit of a free ride (7-9 ms on one thread on the user's PCs).
+ */
+void PlatPageHashes(unsigned int lo, unsigned int pages, unsigned int* out);
+
 /** Ends PlatSetProtectBegin: the whole range writable again. */
 void PlatSetProtectEnd(void);
 

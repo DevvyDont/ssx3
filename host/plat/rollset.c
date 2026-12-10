@@ -606,3 +606,57 @@ unsigned int PlatSetCopyPages(char* dst, unsigned int lo, const unsigned int* lo
         memcpy(dst + (unsigned long)i * PAGE, (const void*)(unsigned long)(lo + log[i] * PAGE), PAGE);
     return to > from ? to - from : 0;
 }
+
+// ---- round ST (fork issue #40): the static part's page hashes, side by side --------------------------------------
+
+unsigned int PlatPageHash(const void* page)
+{
+    const unsigned int* w = (const unsigned int*)page;
+    unsigned int a = 2166136261u, b = a ^ 1u, c = a ^ 2u, d = a ^ 3u;
+    unsigned int i;
+    for (i = 0; i < PAGE / 4; i += 4) {
+        a = (a ^ w[i]) * 16777619u;
+        b = (b ^ w[i + 1]) * 16777619u;
+        c = (c ^ w[i + 2]) * 16777619u;
+        d = (d ^ w[i + 3]) * 16777619u;
+    }
+    return ((a * 16777619u ^ b) * 16777619u ^ c) * 16777619u ^ d;
+}
+
+/** A share of PlatPageHashes: pages [from, to) of the range at lo. */
+typedef struct {
+    unsigned int lo, from, to;
+    unsigned int* out;
+} sHashShare;
+
+static void* HashShare(void* arg)
+{
+    const sHashShare* j = (const sHashShare*)arg;
+    unsigned int i;
+    for (i = j->from; i < j->to; i++)
+        j->out[i] = PlatPageHash((const void*)(unsigned long)(j->lo + i * PAGE));
+    return 0;
+}
+
+void PlatPageHashes(unsigned int lo, unsigned int pages, unsigned int* out)
+{
+    enum { kLanes = 4 };
+    sHashShare share[kLanes];
+    pthread_t th[kLanes];
+    int started[kLanes];
+    unsigned int per = (pages + kLanes - 1) / kLanes;
+    int k;
+    for (k = 0; k < kLanes; k++) {
+        share[k].lo = lo;
+        share[k].from = (unsigned int)k * per < pages ? (unsigned int)k * per : pages;
+        share[k].to = (unsigned int)(k + 1) * per < pages ? (unsigned int)(k + 1) * per : pages;
+        share[k].out = out;
+        started[k] = k > 0 && share[k].from < share[k].to && !pthread_create(&th[k], 0, HashShare, &share[k]);
+    }
+    for (k = 0; k < kLanes; k++)
+        if (!started[k])
+            HashShare(&share[k]);       // the caller's share, and any a helper could not take
+    for (k = 1; k < kLanes; k++)
+        if (started[k])
+            pthread_join(th[k], 0);
+}
