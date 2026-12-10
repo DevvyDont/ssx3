@@ -3393,3 +3393,15 @@ graphics; the server told to exit by SSX3_CTL while the process under test is be
 frames until the next heat starts (between heats no tick closes); the start it is given is heat 2's ("the start in
 53774 ms"). A gap longer than 10 s (the test's held card; a heat's barrier waiting for a slow player) makes it
 give up ("the server is silent"). With the usual 5 s card the heat starts first.
+
+### 36.2 The catch-up's crackle; the music holds its prepare phase (round AU, fork issue #41, 2026-12-09)
+
+- **The crackle:** the mixer's gain ramp (`SNDMIXI_volramp`) mixed the first 16 frames of every voice whose volume
+  had moved past RJ's mute, so a 94 Hz buzz of fragments leaked out. New hook `mix_voice_ramp`; the catch-up is now
+  silent but for the music and the loading screen's loop.
+- **The music:** while the sound effects are muted (the catch-up, RECONNECTING...), the song keeps the phase it had.
+  A rejoin's song starts in the prepare phase, state 36, as before the gate. The game's own hold
+  (`cMusicSys::SetHoldEvents`) keeps the race's state changes from the song. Hook `audio_world_painter` leaves out
+  the world's music, mix and ambience triggers.
+- **At the restore** the song gets the race's present state. `SSX3_NET_MUSIC_HOLD=0` turns this off.
+- The details and the measurements: docs/port/AUDIO.md, "The rejoin's catch-up".

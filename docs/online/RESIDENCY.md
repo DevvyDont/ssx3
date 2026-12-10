@@ -299,3 +299,32 @@ runs only); the choice by tick, which the camera follows, is as before. Linux lo
 units away) at race tick 14,501, a test pick of rider 2 during the fade-out moved it (the jump at 14,510), picks at
 14,512 and 14,530 waited out the cooldown (the last one, rider 2, already watched); 117 ms at black (3 pictures) on
 Windows. Frames: ~/ssx/review/sp/.
+
+**#40, round ST (2026-12-10): what is left at a commit, measured deeper.** Windows loopback as above (the -O0 client
+with a scratch stall sampler on main; five rounds' builds on the same PC, so single runs vary by 10-20 %), the base
+(fork c7df15d5) against this round:
+
+| | commit 1 | commit 2 |
+|---|---|---|
+| client: the ring's start | 13.4 -> 9.0 ms | 12.3 -> 6.7 ms |
+| client: the pump (within its frame) | 25.3 -> 37.3 ms | 52.3 -> 63.0 ms |
+| client: settled after the commit | 42.3 -> 50.5 ms | 69.1 -> 74.6 ms |
+
+- Changed: the ring's start hashes the static part on four threads (host/plat/rollset.c `PlatPageHashes`, the same
+  hashes). Hashes 485 / 485, 0 bad, in both runs.
+- The sampler at the commit frames (74-90 ms without a new game frame) splits the pump's work three ways: the PC
+  renderer's terrain at resolve (`cPCBezierMan::PatchResolved`: `GfxEvalPatchGrid`, then `weld`, which alone held 17
+  of 38 samples at commit 2 and 5 of 34 at commit 1); the stream's own decode and copies (`REF_decode`, `MEM_copy`, a
+  few samples); and 30-50 % with the instruction pointer in ntdll and KERNELBASE on the stack, which looks like the
+  rollback split's write faults: each arena page the load writes for the first time since the ring's start faults
+  once (Windows' exception dispatch, the page copied, VirtualProtect). Not proven: the next step is to count the
+  faults (`PlatSetConversions`) across a commit.
+- Tried and dropped: a weld hash that grows with its points (2^15 buckets up to 2^21). The weld's share did not fall
+  (17 of 46 samples at commit 2): the cost is the 27-cell search per boundary vertex itself, not long chains (and
+  at -O0; the release's -O2 is several times faster there).
+- Next steps, not built: (1) the terrain off the commit frame: PatchResolved only queues; grids built under a
+  per-frame budget at the frame's end and on demand at a patch's first draw (the weld then runs in another order:
+  renderer only, never the state). (2) The split's protection lifted for a commit's load: the ring restarts right
+  after the commit and no rollback crosses it (the confirmed-only ticks), so those faults buy nothing; this needs the
+  fault count first and a sync-test run. (3) The round trip before the commit and kSettleLock's 8 ticks after it,
+  unchanged.

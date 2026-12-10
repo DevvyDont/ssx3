@@ -2942,3 +2942,36 @@ lobby's settings.
   (D3D11) come with main's Windows hub_check run (`--frames`).
 - **Builds:** the Linux host (-O2) and win32 (-O2) link; elf_check (the PS2 build and the hybrid byte-identical: no
   src/ change in TB); fmt_check 0 SHORT.
+
+## 38. PM: no Contact for Jam; the rule AI riders; End Match (round PM, 2026-12-09; fork issues #50, #49, #45)
+
+- **No Contact for a Jam (#50).** A Jam's riders are always ghosts (MODES_ONLINE.md section 13), so its Contact rule
+  could only mislead. The Rules sheet (pc/hub/hublobby.cpp) shows the Contact row only where it applies
+  (`PcHubRulesHaveContact`: Race, Showoff; not Jam, not Free Ride); the client's rules (`PcHubRulesFit`) and the
+  stub's (`rules_fit`) force contact 0 for a Jam; the stub's descriptor rules lines carry no contact line for a Jam;
+  the race server refuses a Jam descriptor with contact 1 (pc/net/match.cpp `PcNetMatchCheck`). The rules' text: a
+  Jam reads "2-6 riders - ghosts".
+- **AI riders (#49).** A race lobby's new rule (`PcHubRules::ai`, on by default; settings JSON `"ai"`): on, AI riders
+  fill the open slots at the start (six riders race, as before); off, the open slots stay empty (the descriptor's
+  `ai 0`, `riders` = the humans). Only races take AI riders (`PcHubEventTakesAi`); the trick events never had any. The
+  Rules sheet's row "AI riders" (On / Off, with its help line), the race card's slot text and the lobby's open-slot
+  rows follow it; the hub stub fits it (`rules_fit`: 0 for every event but race; presets and `--rules` take `ai=`),
+  logs it ("rules: ...; AI riders on|off") and sets the descriptor's ai count from it (and from the lobby's empty
+  slots, as before). hub_check's rules check compares the stub's "AI riders" with the descriptor's `ai` (on: 6 -
+  humans; off: 0). SSX3_HUB_TEST's `rules:` takes `ai=0|1`. The lobby settings page's older row "Empty Slots" (AI
+  riders / Empty: the lobby's `empty_slots`, which the stub still honours) did the same lobby-wide; it is gone, so the
+  rule is the one control (pc/hub/hubpages.cpp; the lobby's "Open slots" line follows the rule).
+- **End Match (#45).** The private lobby host's pause menu row reads "End Match" (the other rows' case: Return,
+  Options, Quit), not "END MATCH". Its PDA icon was Quit's hexagon (option 13 shares hexicon with option 5 in
+  gMenuItemIcons), so the one hexagon group went to Quit's row and End Match's row had none; option 13 now uses
+  Restart's U-turn arrow (rstarticon: back, here to the lobby), which no online pause menu shows. The other unused
+  icons, side by side with SSX3_PAUSE_ROWS=1,0,10,11,12,3,5: transporticon (arrows three ways), sessionicon (an S),
+  mapicon (peaks), messicon (an envelope); radioicon is Audio's headphones. The row's help line (the game's
+  kT_CMNQuitToOnline, the PC's text in pc/text.cpp): "End the match for every rider." Test switches (pc/net/pause.cpp):
+  `SSX3_PAUSE_ROWS=a,b,...` gives the pause menu these option ids; `SSX3_PAUSE_DOWN=N` presses DOWN N times after
+  `SSX3_PAUSE_AT`'s START.
+- **Tests:** hub_stub --self-test (new checks: a Jam's contact is always off and its lines have no contact line; AI
+  riders a race's only; a Race with AI riders off: `ai 0`, `riders 2`); the frames of the menus (the software back
+  end, a Linux loopback): the unused icons side by side, the host's menu (Return, Options, End Match, Quit) with the
+  U-turn on End Match's row, and End Match focused with its help line. The client's Rules sheet with the AI riders row
+  and without Jam's Contact row: left to main's Windows hub_check run (`--frames`).

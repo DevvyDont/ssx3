@@ -53,6 +53,7 @@ notes' own. When a note and the code disagree, trust the code.
 - [CONSOLE.md](port/CONSOLE.md), current: the developer console.
 - [LIMITS.md](port/LIMITS.md), current: PS2-era limits raised or bounded on the host.
 - [QUIRKS.md](port/QUIRKS.md), current: retail calls that relied on a leftover register value.
+- [STALLS.md](port/STALLS.md), current: hitches on device changes, display modes, window drags and UI loads.
 
 ## online/: online play
 
@@ -72,6 +73,7 @@ notes' own. When a note and the code disagree, trust the code.
 - [MODES_ONLINE.md](online/MODES_ONLINE.md), current: Free Ride, Slopestyle, Big Air and Super Pipe online; Jam and
   Showoff.
 - [CTM.md](online/CTM.md), current (design; open questions): 2-player online Conquer the Mountain: design v2.
+- [HEATS_UI.md](online/HEATS_UI.md), current: the career's heat standings between an online match's heats.
 
 ## tracks/: track import
 

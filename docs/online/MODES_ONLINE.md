@@ -1361,7 +1361,7 @@ the next race's start. Since JP the cash and its pop-up are each taker's; the ca
 
 - **The results' replay** does not replay the takes (none is logged during it; main's call: fine for now).
 - **No burst** at a Jam take (the collide script's `AddParticle` is the shared world's; a per-rider presentation
-  burst would be a host-memory emitter as imported tracks have).
+  burst would be a host-memory emitter as imported tracks have). Round PM (fork issue #39) adds it: section 19.3.
 - **Once per heat:** each rider takes an icon once per heat (the game brings one back only after it leaves every
   human's focus box, which on these one-way courses does not happen within a run).
 - **A flight is drawn** only while the icon's home passes the visibility test (the flight is short: 12-19 ticks from
@@ -2150,3 +2150,173 @@ change (its progress at the last places P): places and progress: 0: place N, loc
 - **Splits** (unchanged: 18.5) and a lobby rule for the clock (now the run's length is enough for anyone who keeps
   riding, the rule is less needed).
 - **Windows hub_check** for Peak 2 and All Peak Race (main), and the friends' test (PLAYTEST 57).
+
+## 19. The pause menu at an event's end, rumble, Jam's take bursts (round PM, 2026-12-09; fork issues #46, #44, #39)
+
+### 19.1 An event's end with the pause menu open (#46)
+
+- **The bug** (reproduced: a 2-heat Big Air Jam loopback, `SSX3_PAUSE_AT=1500` presses START at race tick 1500, the
+  menu stays open): heat 1 ended at 2575 under the menu; online the menu keeps the race running under it (its pause
+  flags are the state's below), but the finish line's state left the menu's UI state, the PDA template and the pause
+  stack in place, so heat 2 started with them: the client fell behind ("the server's bot drives our rider from tick
+  2605 (we are at 2577)") and RECONNECTING.
+- **The fix** (pc/net/pause.cpp; hook `net_finish_unpause`, the first line of cGFFinishlineState::gainFocus): online,
+  at the finish line (an event's end or a heat's) an open pause menu is closed first as the game's Return closes it:
+  its UI states popped (cUIStateStack::pop), the PDA template removed, the pause stack's menu entry popped and its
+  flags reloaded (`PcNetPauseForceClose`, logged "[net] pause: a heat's end with the pause menu open: the menu closed
+  first (UI states 1, PDA 1, pause stack 1 -> 0, flags 0; game state 5, race tick 2574)"). After the event's end no
+  menu opens (pause_hold: "no menu after the event's end"; the results, the heat card and the next heat's load).
+  The host's End Match and the server's end of a session leave the race the way the menu's own Quit does
+  (PcRaceLeave -> cGame::exit purges the menu with the race).
+- **Tests (Linux -O2 loopback, 2 processes):** the 2-heat Jam paused in heat 1: the menu closed at heat 1's end, heat
+  2 rode to its end (5035), 181 hashes checked, 0 bad, both exits 0. A 1-heat Jam paused at 2000: the menu closed at
+  the end (2554), the results 8 s, then the menus. The host's end (`end 2000`) with the menu open since 1500: back to
+  the menus ("the match was ended by the host"), exits 0.
+
+### 19.2 Rumble after a race (#44)
+
+- **The bug:** the game sets the motors every tick while a player rides (cPlayer::vibrationUpdate ->
+  updatePadVibration -> cPCPadDevice::setActuator); when the race ends or a menu takes over, nothing sets them again,
+  so a match ended mid-vibration left the pad rumbling.
+- **The fix** (host/plat/input.c, the platform layer; the game unchanged): a lease. The levels the game sets are kept;
+  each of the player's pad samples (a vblank) ages them, and 12 samples (about 200 ms) without a set turn the motors
+  off ("[input] rumble: player 1's motors stopped: the game has not driven them for 12 vblanks"). pc/controls.cpp's
+  test buzz (Controller Settings) renews its level each update, so it lasts as long as before and stops when the menu
+  is left. Every state change that stops the game driving the motors (an event's end, the host's end, the menus, the
+  pause menu offline) is covered, online and offline; classic = 1 too (output only, no game state).
+
+### 19.3 Jam's take bursts (#39)
+
+- **The bug:** a pickup's collide script plays a particle burst (`AddParticle` on the pickup's move node: a
+  cParticleModifier). Round JP's Jam takes run the script for the taker with only its effect and drop every other call
+  (13.2), so a Jam take had no burst.
+- **The fix** (pc/net/jampickups.cpp): during a take, `AddParticle` (gLunoCFunctions 25) builds AddParticleFunc's
+  parameter block (its defaults, each argument stored by its field type, LifeR at most Life) and, for the shown
+  rider's take only (the local rider, or the watched one while spectating), starts an emitter in host memory at the
+  take's place (the flight's end), set up as cParticleModifier sets its cStaticEmitter up (with this file's seeds in
+  place of BXrand's), stepped 1/60 s on first-run ticks and drawn after the game's particles (hook
+  track_particles_render) with cStaticEmitter::render1 (the game's effect texture, blend and culling). Another
+  rider's take draws nothing on this screen. Nothing of it is in the rollback set; a take re-simulated within 2 s of
+  one already shown is not shown again, and a take first seen in a re-simulation (a remote rider's) is shown then.
+- **Tests:** see 19.4.
+
+### 19.4 Tests (Linux -O2 loopbacks: a race server and one client, slot 1 on the server's bot)
+
+- **#46:** 19.1's three runs.
+- **#39, Slopestyle 5 Jam** (the client's P1 from a pad file): 394 hashes checked, 0 bad, exits 0; P1's takes at AI
+  ticks 520 (x2, in the air off a rail: 56 particles, texture 24, 0.5 s) and 1051 (46 particles) burst ("[jam] burst:
+  slot 0's take of pickup 0x7810b at AI tick 520: 56 particles, texture 24, ..."); P2's three takes burst nothing on
+  P1's screen ("bursts: 3 shown, 3 not"). Frames (the software back end, every 3rd): the green burst around P1 at the
+  x2's take, gone 0.5 s later. The same ride with the game's own rule (a format-less Slopestyle of 2: the shared
+  pickup, the game's AddParticle; 80 hashes, 0 bad): the same green burst at the same frames (the icon's flight,
+  then the burst at the rider, 3 frames later than the Jam's, as the game's node reaches the rider after its flight).
+- **#44:** the host's end (`end T`) of the Slopestyle 5 Jam, the client back at the menus: at T = 700 the motors
+  were on at the leave: "[input] rumble: player 1's motors stopped: the game has not driven them for 12 vblanks"
+  (the exit's count: 343 motor sets above 0, 1 lease ended); at T = 380 and 520 they were already off (0 leases).
+- **#49:** a race descriptor as the stub writes it with AI riders off (`ai 0`, `riders 2`, `humans 2`; the stub's
+  self-test checks it from the lobby's rules) at Race location 1: "race 1 line-up (rider: character): 0: 5; 1: 1; no
+  AI riders", 79 hashes checked, 0 bad.
+- **Gates:** classic identical at -O2 and -O0 (3,000 race ticks); net_selftest PASSED; elf_check: the plain build's
+  checksum OK and the hybrid build byte-identical (src/ has one host-only PC_HOOK line more); trap 0 (-O2, -O0), odr 5
+  (0 outside the baseline of 9); fmt_check 0 SHORT; override_check 0 findings (177 hooks); pun_check --count 91 283 55
+  0 1 (the baseline); hub_stub --self-test OK; the host builds (Linux -O2 / -O0, win32 -O2) link.
+
+## 20. The online events' openings (round IS, 2026-12-10; fork issue #48)
+
+The user's ask: an in-engine opening (the camera sequence before the start, as the All Peak runs play the career's
+helicopter arrival) for as many online events as possible, chiefly the trick events and the backcountry's. Host-only
+(pc/net/intro.cpp, two PC_HOOK lines in src); no protocol or descriptor change; races, heats after the first, Free
+Ride, the imported tracks (22) and classic unchanged.
+
+### 20.1 What the game has (the disc's script tables; the decomp)
+
+Each location's in-game scripts (NIS) are listed by category in its script filter table (`scfilter<location>.dat` in
+the disc's SCRIPTS archive; `eSSXScriptCategory`, include/scripter/nislist.h). Read for every location (a script of
+ours, run on the user's disc; no disc bytes kept):
+
+| Locations | Start categories | Scripts | Online before this round |
+|---|---|---|---|
+| Races (0-4) | establish 2, entrance 3, gate 4, frame 5 | the course's establishing shot (ra_sga_<course>), eight approaches, the fly-by past the riders at the gate (ra_sgb_var1 / var2), the start's held shot (ra_sgb_static) | the fly-by and the start shot (the quick event's) |
+| Trick courses (5-13) | establish 2, entrance 3, frame 5 (no gate) | the course's own establishing shot (ss_sga_ass1, ba_sga_cba2, hp_sga_ehp3, ...), the approach (sga_approach1-4 and their fast variants: one rider rides into the start), the start shot (sgb_static) | the start shot only: the network list asks for a gate script, which a trick course has none of |
+| Backcountry (14-16) | none of 2-5; 16 helicopter arrival, 17 its unload (Peak 1 also 0 / 1, the first visit's pair) | <peak>_heli_arr, then heli_arrb_<character> (the character of the script's Player0 role: the drop) | path 2 (Race, Backcountry Jam / Showoff): nothing; path 0 (Free Ride, the Marathon): the helicopter (the boot profile's first visit), Free Ride's skipped by round FR (14.3) |
+
+How the game queues them:
+- **An event's start:** `cSSXScriptEngine::AppendStartSequence(InitEvent)` queues NIS list 0 from
+  `kpFlyInScriptSequenceTable[game path]`: the career's {establish, entrance, frame}, Single Event's and Multi Play's
+  {gate, frame}; the 2003 network game's {gate} (descriptor races are not the network game: path 2's list). Each entry's
+  control bits: bit 0 skippable (the "Press X to skip" prompt), bit 1 a skip passes it. A category's script is the
+  least played (play counts reset at each load by the race layer), then `BXrand` among equals (the cast on the race's
+  own stream online, hook `script_cast`). The start's state (`kGFSM_EventStart`) waits until list 0 reaches its frame
+  script.
+- **The backcountry's arrival:** `cGFTrackStartState::preloadInit` sets `mPlayFirstTimeBCVideo` on path 0 at 14-16
+  when the profile has not been to the peak; `preloadUpdate` then queues NIS list 1 (the career's video, kept out
+  online by hook `story_movie`, then categories 16 / 17, at Peak 1 0 / 1) and holds the load about 180 ticks;
+  `gainFocus` plays list 1. About 918 ticks; the rider of Player0's role (rider 0) drops; the event then starts from
+  its own start (the restart puts the riders at the gate).
+- **Heats:** a heat after the first starts through `RestartEvent` (`AppendStartSequence(RestartEvent)`: the start
+  shot only).
+
+### 20.2 What was built (fork, round IS)
+
+| Part | Where | What |
+|---|---|---|
+| The trick events' opening | hook `start_sequence` (src/scripter/ssxscriptengine.cpp `AppendStartSequence`, one host-only PC_HOOK line); pc/net/intro.cpp `PcHook_start_sequence` | a descriptor race on path 2 at 5-13 (Slopestyle, Big Air, Super Pipe; Jam and Showoff; any number of riders), at its first start: the career's list with the establishing shot skippable too, {2 establish, 3 entrance, 5 frame} with control bits {3, 3, 0}: the course's establishing shot, the approach, the start shot with every rider at the gate. About 8.5 s (510 pre-race ticks; before, 4) |
+| The backcountry's opening | hook `track_intro` (src/main/gamestate.cpp `cGFTrackStartState::preloadInit`, one host-only PC_HOOK line); `PcHook_track_intro` | a descriptor race at 14-16 but a free ride, any path: `mPlayFirstTimeBCVideo` set, so the helicopter's arrival plays on every machine from the descriptor alone (the Race and Backcountry Jam / Showoff on path 2 gain it; the Marathon had it from the boot profile). About 15 s (918 ticks of the track start), then the event's own start at its gate |
+| The skip | pc/net/prerace.cpp `PcPreRaceLoadFrame` | Cross skips the opening while it plays: the event start's pre-race as before, and now the track start's NIS too (the helicopter: path 2's AI is not in its pre-race states there, so the pre-race tick count stays 0). Fade, then the rest unseen at up to 32 times real time; presentation only |
+| Free Ride | pc/net/intro.cpp (`d.fr.on`) | unchanged: round FR's start (the helicopter runs unseen at its first pre-race tick, 14.3; fork issue #12): 20.4 |
+| The log | pc/net/race.cpp | `opening: ...` at the load; the countdown's line adds the ticks since the load's first tick (the helicopter is not in the pre-race count): `countdown: after N ticks of the pre-race (M since the load's first tick)` |
+| Test switch | `SSX3_NET_INTRO=0` | the game's own openings, as before |
+
+### 20.3 Tests
+
+Linux -O2. Rendered: offline lockstep descriptor races, the software renderer, a frame every 30 (`~/ssx/review/is/`,
+README.txt there). Loopbacks: the race server and one client (slot 0, the autopilot; SSX3_NET_SIM lat 130 jit 30),
+the server's bot on the other slots; the loopback script also compares the server's and the client's
+`countdown: ...` line (the pre-race's ticks and the ticks since the load: the openings' length on each machine).
+
+| Run | Result |
+|---|---|
+| Rendered: Slopestyle Jam at 5, Big Air Jam at 9, Super Pipe Jam at 12 (6 riders each) | the course's establishing shot, the approach (rider 0 rides in), the start shot with P1-P6 at the gate, "Press X to skip" from the first shot, then the countdown; 510 pre-race ticks (before: 4) |
+| Rendered: backcountry Race at 15 (2 humans, 4 AI), Backcountry Jam at 14 (6), Backcountry Showoff at 16 (2), Free Ride at 16 (3) | the helicopter's arrival, rider 0's drop, then the event's own start (the Race's riders at the gate with the countdown; the Jams start riding as before); 922 ticks from the load to the countdown (before: 6); at 14 the game's Loading mark for a moment at the start (20.4) |
+| Loopback, Slopestyle Jam at 5, 6 humans | PASS: 0 bad hashes (347), 2,716 rollbacks, none out of the ring; pre-race 510 / 512 on both |
+| Loopback, Slopestyle Showoff at 5, 2 humans | PASS: 0 bad (347), 816 rollbacks; 510 / 512 on both |
+| Loopback, Slopestyle Jam at 6, 2 humans, 2 heats | PASS: 0 bad (821), 1,221 rollbacks; heat 1 510 / 512 on both, heat 2 the game's restart (3 pre-race ticks) |
+| Loopback, Big Air Jam at 9, 6 humans | PASS: 0 bad (97), 229 rollbacks; 510 / 512 on both |
+| Loopback, Super Pipe Jam at 12, 6 humans | PASS: 0 bad (123), 433 rollbacks; 510 / 512 on both |
+| Loopback, backcountry Race at 15, 2 humans + 4 AI | PASS: 0 bad (568), 1,058 rollbacks; 5 / 922 on both; the standings equal |
+| Loopback, Backcountry Jam at 14, 6 humans | PASS: 0 bad (475), 3,230 rollbacks; 6 / 922 on both |
+| Loopback, Backcountry Showoff at 16, 2 humans | PASS: 0 bad (462), 658 rollbacks; 6 / 922 on both |
+| Loopback, Free Ride at 16, 3 humans, the helicopter played (first build) | FAIL: the hashes agreed through the helicopter (AI ticks 1-917) and parted at its last tick in rider 0's groups; DESYNC at race tick 30, the client reloaded |
+| The same, final build (Free Ride as before: round FR's auto-skip) | FAIL the same way, the same hashes: not the opening's |
+| The same with the client's autopilot off (`SSX3_TRACK_AUTOPILOT=0`) | 0 bad hashes (239), no desync, the session to its timer: the desync is the test autopilot's (its input reaches rider 0 at the drop's end, the pre-race's first controllable tick, on the client only); real pads are held neutral there |
+| Slopestyle Jam at 5, 6 humans, offline, slot 0 the autopilot, openings on / off | both finish (4,490 / 12,980 points): the loopback's DNF of the client's autopilot with the opening (twice, the same) is that bot's line from a different start pose, not a stuck rider |
+| Loopback, backcountry Race at 15, the client pressing Cross through the opening | PASS: 0 bad (678); skipped at its first tick, the rest unseen in 468 ms; 5 / 922 on both |
+| Loopback, Slopestyle Showoff at 5, the client pressing Cross | PASS: 0 bad (436); skipped at pre-race tick 40, the rest unseen in 251 ms; 510 / 512 on both |
+| Offline (lockstep), Cross pressed vs not: backcountry Race at 15; Slopestyle Jam at 5 | 15: every hash line the same (603). 5: the same through the pre-race, the barrier and race ticks 0-51; apart from race tick 52, after the pads went live, where the test's later presses (Cross until frame 1002) reach the rider |
+| Final build: Slopestyle Jam at 5, 6 humans (again) | PASS: 0 bad (347); 510 / 512 |
+| Loopback, Slopestyle Jam at 5, 6 humans, the openings off (`SSX3_NET_INTRO=0`) | PASS: 0 bad (408); 4 / 6 (the game's start shot only) |
+| Unchanged behaviour and gates | classic_check identical at -O2 and -O0 (3,000 race ticks); net_selftest PASS; elf_check byte-identical; fmt_check 0 SHORT, override_check 0 findings, trap_check 0, odr_check -O0 within its baseline (-O2: the base's own two findings), pun_check 91 283 55 0 1; the win32 build links |
+
+### 20.4 What was not possible, and open
+
+- **The other riders in the openings.** The trick approach and the helicopter's drop each have one rider: the
+  script's Player0 role, rider 0 (slot 0's character on every machine, not each player's own). The scripts move that
+  rider in the simulation, so choosing each machine's own rider would make the machines' pre-races differ (a desync
+  at the start); the others wait at the gate and show in the start shot (the trick courses) or at the start after the
+  drop (the backcountry). Scripts with several riders exist for neither.
+- **A fly-by for the trick courses** (the races' gate script): the disc has none for 5-13; the career's establishing
+  shot and approach are what they have.
+- **The races (0-4)** keep the quick event's fly-by and start shot (the user's rule: the career's race intros are not
+  wanted). The establishing shots and approaches are there if that changes (hook `start_sequence`, one table).
+- **Heats after the first** keep the game's restart (the start shot); the opening plays once per match.
+- **Free Ride on 14-16** keeps round FR's start (fork issue #12: the helicopter runs unseen, 14.3). Played (as first
+  built), its loopback desynced at race tick 30; the same loopback desyncs the same way with FR's start, and not at
+  all with the client's test autopilot off (20.3): the opening itself is deterministic. It stays off because the
+  user had it cut (#12); to play it, `PcHook_track_intro` drops its `d.fr.on` return and round FR's auto-skip
+  (pc/net/prerace.cpp) must not fire for it. The test autopilot's input in the pre-race (a test switch) is left.
+- **The offline Single Event / Multi Play trick events** (path 1, the game's own menus) are unchanged: a setting with
+  the classic gate would be needed (TODO.md (private notes)).
+- **The imported tracks (22)** keep their own (no scripts of these kinds on the disc for them).
+- **After the drop at Peak 1** (Backcountry Jam, 14) the start area streams in during the first frames (the game's
+  "Loading" mark at the bottom right for under a second: Peak 1's drop is the career's first-visit pair, 0 / 1,
+  away from the start). Peaks 2 and 3 showed none.

@@ -669,3 +669,92 @@ Scratch `audio4/`. The patch only adds the full-scale counts to the 30 s log lin
 4. **`SNDPLATFORM_restore`** (the options screen's restart: SSXAUDIO_DeInit / Init) is still untested.
 5. **Not modelled in spu2.c:** noise, pitch modulation, the cores' routing into each other, the IRQ address, and the
    driver's exact volume-sweep curve. The decay-step choice (P8b) stands until a hardware capture says otherwise.
+
+## The rejoin's catch-up: the crackle and the music's hold; the menu music after a PC return (round AU, 2026-12-09)
+
+Fork issues #41 and #42. Round RJ (docs/online/SESSION.md section 36) mutes the sound effects while a rejoin or a
+late start catches up behind the loading screen: hook `mix_voice_out` (MIX_audioslice) leaves every EE mixer voice but
+the music's out, PlatAudioMuteEffects the SPU2 and IOP-CPU voices. The player still heard a crackle, and the music
+followed the catch-up's world: variation changes and song skips at 32 times the race's speed.
+
+### The crackle (#41): the mixer's gain ramp
+
+**Measured** (a Linux loopback rejoin, Snow Jam race, the first client gone at race tick 2400, the rejoin 20 s later,
+its audio into a WAV; `wavclick.py`: clicks = a second difference of 2000 or more and 6 times the block's RMS):
+
+| Window | Before (HEAD) | After |
+|---|---|---|
+| The catch-up behind the loading screen (about 1.3 s) | -36 dBFS, 74-90 clicks/s | silent (-180 dBFS), 0 clicks |
+| The race after the restore | -14..-20 dBFS, 0-8 clicks/s | the same |
+| Hashes | 460 checked, 0 bad | 485 checked, 0 bad |
+| The driver's requests | request to receipt mean 0.05 ms, max 4.0 ms | mean 0.05 ms, max 3.7 ms |
+
+Not a starved thread: the driver's ticks were answered on time throughout. Every click sat at a buffer offset of
+21-23 or 42-44 frames, 10.67 ms apart: the 32-tap resampler's delay (about 21 output frames) after the start of a 36 kHz
+slice. So the leaked sound was the first frames of each slice.
+
+**Cause:** in `MIX_audioslice`, a voice whose gains changed since the last slice (`gainchanged`: the game moves its
+volumes and pans every frame for the rider's sounds, the crowd and the wind) first goes through `SNDMIXI_volramp`.
+That routine pulls 16 frames and mixes them into the outputs and the effect send itself, ramping from the old gains
+to the new ones. Only then does the slice pull the rest and reach the `mix_voice_out` hook. So under RJ's mute every
+moving voice still leaked 16 frames per slice: a 94 Hz buzz of fragments. A second, smaller leak: `MIX_stop` adds a
+stopping voice's last sample times its gains (`lastmixed`) to the leftovers that `MIXI_interpolateto0` fades out, so a
+muted voice that stopped left a step.
+
+**Fix:**
+- A new hook, `mix_voice_ramp`, in `SNDMIXI_volramp` (src/ealib/seg_2B4578.c; one host-only line, after the pull):
+  `PlatAudioMixRamp` (host/plat/audio.c) applies RJ's rule to those 16 frames. Below full gain, a voice other than the
+  music's is ramped at the effects' gain (the same `MIXI_interpolatemix` / `sndmix.mix` calls, gains scaled), or left
+  out at 0. Its previous gains are then set to the targets, as the ramp would leave them.
+- Both hooks scale `lastmixed` by the effects' gain, so `MIX_stop` fades out only what was heard.
+
+### The music during the catch-up (#41): the prepare phase held
+
+- **The game's own prepare phase:** music state 36. `cSSXAudio::InGameInit` starts a race's song in it before the
+  gate (`StartLocationMusic(36, ...)`; the career's transport and loading too, through `PostMusicRequest` kinds 2 and
+  3; `OnFinishEvent` between heats). The gate drop (`CountdownGateDrop`) sets state 0.
+- **The game's own hold:** `cMusicSys::SetHoldEvents` (used by `PlayCharTune`). `cSongInstance::SendMusicEvent`
+  then drops every unforced event, though `cMusicSys::SetMusicState` still records the state in `mMusicState`. A
+  parked event (the song's first state, sent when its streams open) is forced, so a song that starts meanwhile still
+  gets its prepare phase.
+- **What changes** (pc/net/netglue.cpp `PcNetGlueMusicHold`, from RJ's `SfxMute`, each frame of the mute): the hold
+  is set on the current song (each frame, so a new song gets it too).
+- **The world's triggers:** hook `audio_world_painter` (`cSSXAudio::UpdateAudioWorldPainter`) skips the painter's
+  music triggers (`func_0028D988`: variation changes, `SwitchToNextSong`), its mix presets and the mountain's
+  ambience. They write only the audio's own state, which is outside the rollback set and the hashes. The call itself
+  stays in the sound seam's record.
+- **At the restore:** the hold ends and the song gets the race's present state (`mMusicState`, forced; parked in
+  `mPendingEvent` if its streams are not open yet). The painter's next tick reads the rider's region afresh.
+- **The log:**
+
+  ```
+  [music] held for the catch-up ... at race tick -1
+  [music] a song starts under the catch-up's hold (song 14, tag -1): its state 36
+  [music] the music state 36 -> 0 under the catch-up's hold (held back)
+  [music] released at race tick 4240 (held from -1): the song in state 0 (the race's, was the held one's);
+          1 state changes and 4661 world painter calls held back, 1 songs started
+  ```
+
+- `SSX3_NET_MUSIC_HOLD=0` turns the hold off and logs the changes the music then plays.
+
+### No menu music after an online or Track Packs event (#42)
+
+- **How the music starts:** after a game module, `cRealFE_load` runs `cSSXAudio::FrontEndLoad`, which starts the
+  menu song with no music state (front-end music mode 10). Retail's return path then pushes the title, whose screen
+  sets mode 0 (`SetFrontEndMusicMode`: state 0, or 9 when a state was already set), and the menus after it set mode 1
+  (main menu, online main menu, lodge, rider screens).
+- **The cause:** the PC's return hooks (`hub_return`, `track_packs_return`, in `cRealFE::loadStartState`'s title
+  case) open the hub or the Track Packs browser in place of the title. So no state came, and the song stayed silent
+  until a retail screen set its mode, as the issue says (change rider, leaving the hub).
+- **The fix:** both hooks call `PcFeMenuMusic` (pc/hub/hubrace.cpp), which sets mode 1, the main menu's, and logs
+  it.
+- **A Track Packs race** still returns through the title, as retail's single events do, so it already had its music.
+
+**Checked** (Linux, real time, audio into a WAV; the level over the 20-25 s after the return):
+
+| Path | Before (HEAD) | After |
+|---|---|---|
+| Hub loopback: a lobby started alone (5 AI), the host's End match 30 s in, back to the lobby | silent (-180 dBFS) | -16 dBFS, as in the lobby before the race |
+| Track Packs: Garibaldi's Free Ride, Quit from the pause menu, back to the browser | silent | -16 dBFS |
+
+Both log `menu music: ... front-end music mode 10 -> 1, music state -1 -> 1 (song tag 301)`.
