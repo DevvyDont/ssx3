@@ -61,6 +61,15 @@ int PlatAudioEffectsMuted(void);
  * @return 1 when done here (the slice's own adds skipped), 0 to mix as always
  */
 int PlatAudioMixVoice(int voice, int frames, int offset);
+struct SNDMIXVOICE;
+/**
+ * Round AU (fork issue #41), hook mix_voice_ramp (SNDMIXI_volramp: a voice whose gains changed has had its first 16
+ * frames pulled, which the ramp adds itself): the same rule as PlatAudioMixVoice for them, the ramp at the effects'
+ * gain or left out; the voice's gains reach their targets as the ramp's do, and its last level is scaled alike (the
+ * level MIX_stop fades out).
+ * @return 1 when done here (the ramp's own adds skipped), 0 to mix as always
+ */
+int PlatAudioMixRamp(struct SNDMIXVOICE* voice);
 
 #ifdef __cplusplus
 }

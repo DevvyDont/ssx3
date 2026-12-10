@@ -21,8 +21,8 @@
 // race_player_input, race_player_rules, race_mp_rules, race_lineup, race_hold, ai_rider, script_cast,
 // replay_caches_move, replay_cache_remove, net_results_menu, net_results_leave, net_results_name,
 // net_results_highlight, net_results_medals, net_results_records, snd_speaker, snd_one_view (pc/net/race.cpp);
-// pause_open, pause_live, pause_menu, pause_quit (pc/net/pause.cpp); mix_voice_out (pc/net/netglue.cpp);
-// game_start, fe_start,
+// pause_open, pause_live, pause_menu, pause_quit (pc/net/pause.cpp); mix_voice_out, mix_voice_ramp,
+// audio_world_painter (pc/net/netglue.cpp); game_start, fe_start,
 // track_save, track_anchor, track_pause_menu, track_results_option (pc/tracks/location.cpp); track_finish
 // (pc/tracks/results.cpp); track_path_init, track_path_dist, takeoff_damping, track_start, track_powerup_speed,
 // track_rail_spheres (pc/tracks/race.cpp);

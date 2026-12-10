@@ -1002,14 +1002,15 @@ extern struct {
 int PlatAudioMixVoice(int voice, int frames, int offset)
 {
     const float g = gFxEe;
-    const struct SNDMIXVOICE* v;
+    struct SNDMIXVOICE* v;
     int i;
 
     if (g >= 1.0f || IsMusicVoice(voice))
         return 0;                       // mixed as always
+    v = &sndmix.smv[voice];
+    v->lastmixed *= g > 0.0f ? g : 0.0f;    // round AU: a muted voice's stop fades out no level it never had
     if (g <= 0.0f || !sndmix.mix)
         return 1;                       // muted: the frames are pulled (the voice runs on), none is added
-    v = &sndmix.smv[voice];
     for (i = 0; i < sndmix.mc.outputchannels; i++) {
         if (v->drybusgain[i] != 0.0f)
             sndmix.mix(frames, sndmix.ptempbuf[1], sndmix.pmixbuf[i] + offset, v->drybusgain[i] * g);
@@ -1018,6 +1019,48 @@ int PlatAudioMixVoice(int voice, int frames, int offset)
         sndmix.mix(frames, sndmix.ptempbuf[1], MIX_fxSendBuffer.f0000 + offset, v->wetbusgain[0] * g);
         MIX_fxSendBuffer.f1800 = 0;
     }
+    return 1;
+}
+
+extern void MIXI_interpolatemix(float* input, float* accum, float from, float to);
+
+/**
+ * SNDMIXI_volramp's adds (its 16 pulled frames in the temp buffer: each bus from its last gain to its target, or at
+ * the target when unchanged) at @p g times those gains.
+ */
+static void RampAdd(struct SNDMIXVOICE* v, float g)
+{
+    float* in = sndmix.ptempbuf[1];
+    int i;
+
+    if (sndmix.unk_0F[0] != 0) {
+        if (v->wetbusgainprev[0] != v->wetbusgain[0])
+            MIXI_interpolatemix(in, MIX_fxSendBuffer.f0000, v->wetbusgainprev[0] * g, v->wetbusgain[0] * g);
+        else if (v->wetbusgain[0] != 0.0f)
+            sndmix.mix(16, in, MIX_fxSendBuffer.f0000, v->wetbusgain[0] * g);
+    }
+    for (i = 0; i < sndmix.mc.outputchannels; i++) {
+        if (v->drybusgainprev[i] != v->drybusgain[i])
+            MIXI_interpolatemix(in, sndmix.pmixbuf[i], v->drybusgainprev[i] * g, v->drybusgain[i] * g);
+        else if (v->drybusgain[i] != 0.0f)
+            sndmix.mix(16, in, sndmix.pmixbuf[i], v->drybusgain[i] * g);
+    }
+}
+
+int PlatAudioMixRamp(struct SNDMIXVOICE* v)
+{
+    const float g = gFxEe;
+    int i;
+
+    if (g >= 1.0f || !sndmix.smv || IsMusicVoice((int)(v - sndmix.smv)))
+        return 0;                       // ramped as always
+    if (g > 0.0f && sndmix.mix)
+        RampAdd(v, g);
+    if (sndmix.unk_0F[0] != 0)
+        v->wetbusgainprev[0] = v->wetbusgain[0];    // the gains where the ramp leaves them
+    for (i = 0; i < sndmix.mc.outputchannels; i++)
+        v->drybusgainprev[i] = v->drybusgain[i];
+    v->lastmixed *= g > 0.0f ? g : 0.0f;
     return 1;
 }
 

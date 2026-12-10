@@ -97,6 +97,7 @@ extern "C" int PcNetGlueRiderFinished(struct cGame* game, int rider);
 extern "C" void PcNetGluePerturb(struct cGame* game, int rider);
 extern "C" void PcNetGlueDiscard(int on);
 extern "C" void PcNetGlueMusicChannels(int* keep);             // round RJ: the music plays on
+extern "C" void PcNetGlueMusicHold(int on, int raceTick);       // round AU: and holds its phase
 extern "C" int PcNetSpectateFrom(void);                         // pc/net/spectate.cpp
 extern "C" uint32_t PcNetDataHash(unsigned long long* bytes);   // pc/net/datahash.cpp
 extern "C" int PcNetPauseNeutral(const float* v, int n);       // pc/net/pause.cpp
@@ -1202,11 +1203,13 @@ int ReadyHeld(uint64_t now)
 /**
  * Round RJ (fork issue #17): the sound effects muted (@p on) or restored, at the host's audio (host/plat/audio.c
  * PlatAudioMuteEffects: the SPU2 and IOP-CPU voices and the EE mixer's but the music's; the voices run on). While on,
- * the music's channel is looked up again each frame (a new song keeps playing).
+ * the music's channel is looked up again each frame (a new song keeps playing). Round AU (fork issue #41): the music
+ * holds its phase meanwhile (PcNetGlueMusicHold), and takes the race's present state with the restore.
  * @param why for the log
  */
 void SfxMute(int on, const char* why)
 {
+    PcNetGlueMusicHold(on, PcRaceTick());
     if (on) {
         int keep[3];
         PcNetGlueMusicChannels(keep);

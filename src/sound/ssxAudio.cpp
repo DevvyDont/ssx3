@@ -3499,6 +3499,8 @@ void cSSXAudio::UpdateAudioWorldPainter(cRider* rider)
 {
     unsigned int idx = (unsigned int)rider->mViewIndex;
     if (idx >= 2) return;
+    if (PC_HOOK_HANDLED(audio_world_painter, this, rider)) // PC: an online catch-up's music hold (pc/net/netglue.cpp)
+        return;
     t4Vector pos;
     {
         pos = *rider->getPosition();

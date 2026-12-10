@@ -12,6 +12,7 @@
 #include "main/ssxapp.h"
 #include "replay/replay.h"
 #include "sound/pathfinderplat.h"
+#include "sound/songinstance.h"
 #include "sound/ssxaudio.h"
 #include "ealib/sst.h"
 
@@ -19,6 +20,9 @@
 #include "statehash.h"
 #include "../../host/gfx/nullgraphicsman.h"
 #include "../../host/plat/audioout.h"
+#include "../../host/plat/hostlog.h"
+
+extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 
 /**
  * Whether the simulation takes the human slots' inputs at this frame's tick: the race proper (from the countdown,
@@ -260,4 +264,133 @@ extern "C" void PcNetGlueMusicChannels(int* keep)
 extern "C" int PcHook_mix_voice_out(int voice, int frames, int offset)
 {
     return PlatAudioMixVoice(voice, frames, offset);
+}
+
+/** Round AU, hook mix_voice_ramp (SNDMIXI_volramp; the sound thread): the same mute for a gain ramp's 16 frames. */
+extern "C" int PcHook_mix_voice_ramp(struct SNDMIXVOICE* voice)
+{
+    return PlatAudioMixRamp(voice);
+}
+
+// ---- round AU (fork issue #41): the music while a catch-up runs out of sight --------------------------------------
+
+namespace {
+
+/**
+ * The music's hold: while the sound effects are muted for a catch-up (behind the loading screen, under
+ * RECONNECTING...), the song keeps the phase it has, the race's own state changes and the world's triggers wait.
+ */
+struct sMusicHold {
+    int opt;                    ///< SSX3_NET_MUSIC_HOLD (1 default; 0: the music follows the catch-up, as before)
+    int on;                     ///< the hold is on (or, opt 0, the catch-up is watched for the log)
+    cSongInstance* song;        ///< the song the hold last saw
+    int songState;              ///< the state that song's music plays (its first state: the hold lets no other in)
+    int songs;                  ///< songs started under the hold
+    int changes;                ///< the music state's changes (cMusicSys::mMusicState) under it
+    int lastState;              ///< the music state at the last frame
+    int painter;                ///< the world painter's calls left out (hook audio_world_painter)
+    int fromTick;               ///< the race tick the hold began at
+} gMusic = {-1, 0, 0, -1, 0, 0, -1, 0, 0};
+
+/** The game's music system, or null before the audio is up. */
+cMusicSys* Music()
+{
+    return gSSXAudio ? static_cast<cMusicSys*>(gSSXAudio) : 0;
+}
+
+/** Round AU: what the hold sees each frame: a new song (its first state is the one it plays), a state change. */
+void MusicWatch(cMusicSys* m)
+{
+    cSongInstance* song = m && m->mSongPlaying ? m->MUSIC_Current() : 0;
+    const int state = m ? m->mMusicState : -1;
+    if (song != gMusic.song) {
+        gMusic.song = song;
+        gMusic.songState = state;
+        if (song) {
+            gMusic.songs++;
+            HostLog("music", "a song starts under the catch-up's %s (song %d, tag %d): its state %d", gMusic.opt
+                    ? "hold" : "mute", m->mCurrentSongNum, m->GetSongTag(), state);
+        }
+    } else if (state != gMusic.lastState) {
+        gMusic.changes++;
+        if (gMusic.changes <= 8 || !gMusic.opt)
+            HostLog("music", "the music state %d -> %d under the catch-up's %s%s", gMusic.lastState, state,
+                    gMusic.opt ? "hold" : "mute", gMusic.opt ? " (held back)" : " (played)");
+    }
+    gMusic.lastState = state;
+}
+
+}  // namespace
+
+/**
+ * Round AU (fork issue #41): the music while a catch-up runs out of sight, each frame from pc/net's SfxMute (the
+ * sound effects' mute). With @p on the song keeps the phase it has (a rejoin's: the race song's prepare phase, music
+ * state 36, as cSSXAudio::InGameInit starts it before the gate): the game's own hold (cMusicSys::SetHoldEvents: only
+ * forced events reach the song's Pathfinder players) keeps the race's state changes (the gate drop's, the air time's)
+ * from it, and the world painter's music, mix and ambience triggers are left out (hook audio_world_painter), so no
+ * variation changes and no song skips. At the end the song gets the race's present state (cMusicSys::mMusicState,
+ * forced) and the world painter's next tick its region's. SSX3_NET_MUSIC_HOLD=0: the music follows the catch-up as
+ * before (its state changes logged).
+ * @param on 1 while the sound effects are muted for a catch-up
+ * @param raceTick the race tick (the log)
+ */
+extern "C" void PcNetGlueMusicHold(int on, int raceTick)
+{
+    cMusicSys* m = Music();
+    if (gMusic.opt < 0) {
+        const char* e = getenv("SSX3_NET_MUSIC_HOLD");
+        gMusic.opt = !(e && e[0] == '0');
+    }
+    if (on && !gMusic.on) {
+        gMusic.on = 1;
+        gMusic.song = m && m->mSongPlaying ? m->MUSIC_Current() : 0;
+        gMusic.songState = gMusic.lastState = m ? m->mMusicState : -1;
+        gMusic.songs = gMusic.changes = gMusic.painter = 0;
+        gMusic.fromTick = raceTick;
+        HostLog("music", "%s at race tick %d: the song %s (state %d)", gMusic.opt ? "held for the catch-up: the race's "
+                "state changes and the world's music triggers wait" : "SSX3_NET_MUSIC_HOLD=0: the music follows the "
+                "catch-up", raceTick, gMusic.song ? "plays" : "has not started yet", gMusic.lastState);
+    }
+    if (!gMusic.on)
+        return;
+    MusicWatch(m);
+    if (on) {
+        if (gMusic.opt && m)
+            m->SetHoldEvents(1);    // (the current song's: a new song gets it here, after its first state)
+        return;
+    }
+    gMusic.on = 0;
+    if (!gMusic.opt) {
+        HostLog("music", "the catch-up is over at race tick %d (from %d): %d state changes and %d songs played under "
+                "it", raceTick, gMusic.fromTick, gMusic.changes, gMusic.songs);
+        return;
+    }
+    cSongInstance* song = m && m->mSongPlaying ? m->MUSIC_Current() : 0;
+    if (song)
+        m->SetHoldEvents(0);
+    const int now = m ? m->mMusicState : -1;
+    const bool send = song && song == gMusic.song && now >= 0 && now != gMusic.songState;
+    if (send && !song->mStreamsOpen)
+        song->mPendingEvent = now;  // (its streams not open yet: the state it gets then, forced, as the game does)
+    else if (send)
+        song->SendMusicEvent(now, 1);
+    HostLog("music", "released at race tick %d (held from %d): the song in state %d%s; %d state changes and %d world "
+            "painter calls held back, %d songs started", raceTick, gMusic.fromTick, send ? now : gMusic.songState,
+            send ? " (the race's, was the held one's)" : "", gMusic.changes, gMusic.painter, gMusic.songs);
+}
+
+/**
+ * Round AU, hook audio_world_painter (cSSXAudio::UpdateAudioWorldPainter, a local rider's every tick): under the
+ * catch-up's music hold the world painter's music, mix and ambience triggers are left out (the next tick after the
+ * hold reads the rider's region afresh).
+ * @return 1 to leave them out
+ */
+extern "C" int PcHook_audio_world_painter(struct cSSXAudio* audio, struct cRider* rider)
+{
+    (void)audio;
+    (void)rider;
+    if (!gMusic.on || !gMusic.opt)
+        return 0;
+    gMusic.painter++;
+    return 1;
 }

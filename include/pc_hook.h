@@ -557,6 +557,15 @@ PC_HOOK_DECL(spu_reverb_area, (short* start));
  * while an online client's catch-up runs out of sight, a voice that is not the music's is added at the sound effects'
  * fading gain or not at all (nonzero: done, the slice's adds skipped; host/plat/audio.c PlatAudioMixVoice). */
 PC_HOOK_DECL_INT(mix_voice_out, (int voice, int frames, int offset));
+/* Round AU (fork issue #41): mix_voice_ramp (SNDMIXI_volramp: a voice whose gains changed, its first 16 frames
+ * pulled, before they are added at the ramping gains): the same, for those frames (nonzero: done, the ramp's adds
+ * skipped; host/plat/audio.c PlatAudioMixRamp). Without it every voice whose gains moved leaked 16 frames a buffer. */
+struct SNDMIXVOICE;
+PC_HOOK_DECL_INT(mix_voice_ramp, (struct SNDMIXVOICE* voice));
+/* Round AU (fork issue #41): audio_world_painter (cSSXAudio::UpdateAudioWorldPainter, a local rider's tick, before
+ * the painter's queries): under an online catch-up's music hold the world's music, mix and ambience triggers are left
+ * out (nonzero: skipped; pc/net/netglue.cpp PcNetGlueMusicHold). */
+PC_HOOK_DECL_INT(audio_world_painter, (struct cSSXAudio* audio, struct cRider* rider));
 /* Round N3G (pc/net/prerace.cpp; docs/online/SESSION.md section 16): an online race's way from the intro to the
  * countdown. transition_alpha (cTransitionMan::render, the alpha just computed, after its world painter reset): the
  * alpha drawn (the intro's held fade is not drawn while the start is shown); game_render_top (cGame::render, after the

@@ -17305,6 +17305,10 @@ int SNDMIXI_volramp(struct S_7AB0 *mixVoice) {
         return 0;
     }
     mixVoice->f3C = ((struct Snd_7AB0*)sndmix.ptempbuf[1])->f3C;
+    // PC: an online catch-up out of sight leaves the effects' voices out of the gain ramp too (host/plat/audio.c)
+    if (PC_HOOK_HANDLED(mix_voice_ramp, (struct SNDMIXVOICE*)mixVoice)) {
+        return 0x10;
+    }
     for (i = 0; i < 1; i++) {
         if (sndmix.unk_0F[i] != 0) {
             if (mixVoice->a[i] != mixVoice->b[i]) {
