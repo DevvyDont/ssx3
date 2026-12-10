@@ -35,6 +35,8 @@ void PlatWindowPictureRect(int width, int height, float aspect, int rect[4])
 #include <stdlib.h>
 #include <string.h>
 #include <SDL3/SDL.h>
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>                    // round ST: SSX3_WINDOW_MOVELOOP (tests) runs Windows' move loop
 
 enum {
     kWindowWidth = 1920,            ///< the initial size when the settings give none
@@ -53,6 +55,10 @@ static volatile int gApplyWanted;   // round O2: the window settings changed (Pl
 static int gFocused = 1;            // round O2: the window has the focus (PlatWindowFocused)
 static int gFocusAt = -1, gFocusTo; // SSX3_WINDOW_FOCUS: the pump that reports the focus lost / gained
 static Uint64 gLastPump, gMaxGap;   // SDL_GetTicksNS of the last pump (or the window's creation); the longest gap
+static int gFramePump;              // round ST: PlatWindowPump's own events (not the kernel's vblank pump)
+static int gModalGs;                // round ST: a move / resize loop handed main's baton on (HostGsWaitBegin's token)
+static Uint64 gModalFrom;           // round ST: when it did
+static int gMoveLoopAt = -1, gMoveLoopMs; // SSX3_WINDOW_MOVELOOP (tests): the pump that starts a keyboard move loop
 
 enum { kGapReportMs = 250 };        ///< a new longest gap between pumps is logged from this length on
 
@@ -299,6 +305,61 @@ int PlatWindowInit(void)
     return 1;
 }
 
+/**
+ * Round ST (fork issue #47): while the user drags the window's edge or title bar Windows runs its own message loop
+ * inside main's event pump until the button is released, and SDL sends a live-resize SDL_EVENT_WINDOW_EXPOSED (data1
+ * 1) from a timer in it. Main held the baton through it: the game stopped and so did the sound thread (an EE thread),
+ * and the device ran dry until the button was released. Seen from the frame's pump (PlatWindowPump), main hands the
+ * baton on (HostGsWaitBegin, as while it draws a picture) and takes it back once the loop is over: the game waits, the
+ * sound and the loaders run on. The kernel's vblank pump (inside a kernel entry) cannot hand it on: a loop that starts
+ * there still holds everything (STALLS.md).
+ */
+static bool SDLCALL ModalWatch(void* data, SDL_Event* e)
+{
+    (void)data;
+    if (e->type == SDL_EVENT_WINDOW_EXPOSED && e->window.data1 == 1 && gFramePump && !gModalGs
+        && SDL_GetCurrentThreadID() == gOwner && (gModalGs = HostGsWaitBegin()) != 0)
+        gModalFrom = SDL_GetTicksNS();
+    return true;
+}
+
+/** SSX3_WINDOW_MOVELOOP (tests): after @p arg ms, Escape for the keyboard move loop (it ends the loop). */
+static int SDLCALL MoveLoopEnd(void* arg)
+{
+    HWND hwnd = (HWND)PlatWindowNativeHandle();
+    SDL_Delay((Uint32)(uintptr_t)arg);
+    PostMessageA(hwnd, WM_KEYDOWN, VK_ESCAPE, 1);
+    return 0;
+}
+
+/** SSX3_WINDOW_MOVELOOP=PUMP:MS (tests): Windows' move loop (Alt+Space, Move) from PlatWindowPump, ended after MS. */
+static void MoveLoop(void)
+{
+    HWND hwnd = (HWND)PlatWindowNativeHandle();
+    SDL_Thread* t = SDL_CreateThread(MoveLoopEnd, "moveloop", (void*)(uintptr_t)gMoveLoopMs);
+    Uint64 t0 = SDL_GetTicksNS();
+    HostLog("window", "SSX3_WINDOW_MOVELOOP: a move loop for %d ms", gMoveLoopMs);
+    SendMessageA(hwnd, WM_SYSCOMMAND, SC_MOVE, 0);
+    HostLog("window", "SSX3_WINDOW_MOVELOOP: the loop took %.1f ms", (SDL_GetTicksNS() - t0) / 1e6);
+    SDL_WaitThread(t, 0);
+}
+
+/**
+ * Round ST (fork issue #47): SDL reads a monitor's fullscreen modes the first time they are asked for (Windows' display
+ * settings and DXGI: 0.8 s for the window's monitor on the user's PC) and keeps them; the Graphics Options menu asks
+ * for them on main, so the menu's first opening froze the game and starved the sound for that long. The window's
+ * monitor's (DisplayAt(0), the menu's) are read here instead, at start (the window is up and the game's loading
+ * follows: nothing moves or plays yet). Another monitor's are read when the menu's Monitor row picks it.
+ */
+static void WarmDisplayModes(void)
+{
+    int n = 0;
+    Uint64 t0 = SDL_GetTicksNS();
+    SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(DisplayAt(0), &n);
+    SDL_free(modes);
+    HostLog("window", "the monitor's %d display modes read at start in %.1f ms", n, (SDL_GetTicksNS() - t0) / 1e6);
+}
+
 int PlatWindowOpen(void)
 {
     const char* hidden = getenv("SSX3_HIDDEN");
@@ -326,6 +387,9 @@ int PlatWindowOpen(void)
     }
     if (getenv("SSX3_WINDOW_FULLSCREEN"))
         gFullscreenAt = atoi(getenv("SSX3_WINDOW_FULLSCREEN"));
+    if (getenv("SSX3_WINDOW_MOVELOOP")
+        && sscanf(getenv("SSX3_WINDOW_MOVELOOP"), "%d:%d", &gMoveLoopAt, &gMoveLoopMs) != 2)
+        gMoveLoopAt = -1;
     if (getenv("SSX3_WINDOW_FOCUS") && sscanf(getenv("SSX3_WINDOW_FOCUS"), "%d:%d", &gFocusAt, &gFocusTo) != 2)
         gFocusAt = -1;
     if ((gHidden || getenv("SSX3_WINDOW")) && !getenv("SSX3_WINDOW_MODE") && SettingMode() != 0) {
@@ -352,6 +416,8 @@ int PlatWindowOpen(void)
     // round O2: the window mode and monitor as the settings say (windowed: as created), and live from now on
     if (SettingMode() != 0 || PlatSettingInt("monitor", 0) > 0)
         ApplyWindow();
+    WarmDisplayModes();                 // round ST: before the game runs (the Graphics Options menu reads them)
+    SDL_AddEventWatch(ModalWatch, 0);   // round ST: a move / resize loop hands main's baton on
     gFocused = gHidden || (SDL_GetWindowFlags(gWindow) & SDL_WINDOW_INPUT_FOCUS) != 0;
     static const char* const kKeys[] = {"window_mode", "window_width", "window_height", "fullscreen_mode", "monitor"};
     for (int i = 0; i < (int)(sizeof kKeys / sizeof kKeys[0]); i++)
@@ -454,7 +520,17 @@ void PlatWindowPump(void)
     }
     PlatConsolePump(gWindow);
     PlatTextPump(gWindow);              // round K4: its script, SDL's text input on while the game's keyboard is up
+    gFramePump = 1;                     // round ST: a move / resize loop in here hands main's baton on (ModalWatch)
+    if (gPumps - 1 == gMoveLoopAt)
+        MoveLoop();
     PumpEvents();
+    gFramePump = 0;
+    if (gModalGs) {
+        HostLog("window", "a move or resize loop held the window for %.0f ms: the game waited, the sound went on",
+                (SDL_GetTicksNS() - gModalFrom) / 1e6);
+        HostGsWaitEnd(gModalGs);
+        gModalGs = 0;
+    }
     {
         int w, h;
         PlatWindowPixelSize(&w, &h);    // round R1: the size and refresh rate for the render thread (cached)
