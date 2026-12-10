@@ -2671,6 +2671,10 @@ class Race:
             self.proc.wait(timeout=60)
         except subprocess.TimeoutExpired:
             self.proc.kill()
+            try:                                # reap it: a killed server left unwaited stays a zombie that
+                self.proc.wait(timeout=10)      # ssx3-ops counts as a running race (2026-12-09)
+            except subprocess.TimeoutExpired:
+                pass
         log(f"race {self.id}: the server exited ({self.proc.returncode})")
         try:
             os.remove(os.path.join(self.dir, "test.key"))
