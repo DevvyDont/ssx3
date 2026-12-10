@@ -528,6 +528,36 @@ void PlatInputRouteRumble(int port)
     gRumblePort = port < 0 ? -1 : port;
 }
 
+// ---- round PM (fork issue #44): the rumble's lease ------------------------------------------------------------------
+// The game drives the motors from per-frame updates only (cPlayer::vibrationUpdate each tick, the options screen's
+// vibratePad each update) and stops them itself only at the pause (cPadCache::clearAllVibrations). A state change that
+// stops those updates mid-rumble (a race's end, the online leave to the menus, a heat's end, a menu left) left the
+// last level running until the next vibration: SDL renews it, and so does a DualShock 2 holding its act data. So a
+// player's motors stop when the game has not set them for kRumbleLeaseSamples of that player's samples (vblanks:
+// cPadCache::cacheInput; a stall counts none). The levels are output only: no game state changes.
+enum { kRumbleLeaseSamples = 12 };  ///< about 200 ms of vblanks
+
+static float gActLevel[kPlatInputPlayers][kPlatInputActuators];    // the game's last levels (after the routing)
+static int gActAge[kPlatInputPlayers];                              // the player's samples since the game set one
+static int gRumbleStops;                                            // leases ended (logged: the first 50)
+
+/** Ends @p player's rumble when the game has stopped driving it (a sample: one vblank of the player's). */
+static void RumbleLease(int player)
+{
+    int a, on = 0;
+    for (a = 0; a < kPlatInputActuators; a++)
+        on |= gActLevel[player][a] > 0.0f;
+    if (!on || ++gActAge[player] <= kRumbleLeaseSamples)
+        return;
+    for (a = 0; a < kPlatInputActuators; a++) {
+        gActLevel[player][a] = 0.0f;
+        LiveActuator(player, a, 0.0f);
+    }
+    if (gRumbleStops++ < 50)
+        HostLog("input", "rumble: player %d's motors stopped: the game has not driven them for %d vblanks (a state "
+                "change: an event's end, the menus, a menu left)", player + 1, kRumbleLeaseSamples);
+}
+
 /** Round FP3: whether the script holds an input of @p player at pad frame @p frame (ScriptState, no side effects). */
 static int ScriptActive(int player, int frame)
 {
@@ -580,6 +610,7 @@ int PlatInputSample(int player, float* values, int maxValues)
 
     if (player < 0 || player >= kPlatInputPlayers)
         return 0;
+    RumbleLease(player);                // round PM: motors the game no longer drives stop (fork issue #44)
     if (!gScriptParsed)
         ParseScript();
     if (player == 0) {
@@ -637,8 +668,11 @@ void PlatInputSetActuator(int player, int actuator, float level)
             return;
         player = 0;
     }
-    if (player >= 0 && player < kPlatInputPlayers && actuator >= 0 && actuator < kPlatInputActuators)
+    if (player >= 0 && player < kPlatInputPlayers && actuator >= 0 && actuator < kPlatInputActuators) {
+        gActLevel[player][actuator] = level;
+        gActAge[player] = 0;
         LiveActuator(player, actuator, level);
+    }
 }
 
 void PlatInputSetNeutral(int on)

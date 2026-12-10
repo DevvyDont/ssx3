@@ -466,9 +466,10 @@ void cPCStateControls::onUpdate()
 {
     cPCStateTabbedMenu::onUpdate();
     for (int p = 0; p < 2; p++)
-        if (mBuzz[p] > 0 && !--mBuzz[p]) {
-            PlatInputSetActuator(p, 0, 0.0f);
-            PlatInputSetActuator(p, 1, 0.0f);
+        if (mBuzz[p] > 0) {             // renewed each update, as the game drives its own (plat/input.c's lease)
+            const float level = --mBuzz[p] ? 1.0f : 0.0f;
+            PlatInputSetActuator(p, 0, level);
+            PlatInputSetActuator(p, 1, level);
         }
     if (!mCapturing)
         return;
