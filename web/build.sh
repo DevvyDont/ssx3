@@ -24,6 +24,8 @@ set -euo pipefail
 
 WEB=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$WEB/../tools/pc/env.sh"      # FORK, WS, DEPS
+# dotnet reads global.json (the SDK and the test runner) from the current folder up, not from the project's path.
+cd "$WEB"
 
 SDK_VERSION=11.0.101
 SDK_NAME=dotnet-sdk-$SDK_VERSION-linux-x64.tar.gz
