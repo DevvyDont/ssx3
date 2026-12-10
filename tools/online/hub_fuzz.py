@@ -33,7 +33,8 @@ PATHS = ["/v1/status", "/v1/me", "/v1/me/name", "/v1/me/riders", "/v1/me/look", 
          "/v1/lobbies/{i}/settings", "/v1/lobbies/{i}/kick", "/v1/lobbies/{i}/start", "/v1/lobbies/{i}/end",
          "/v1/lobbies/{i}/look", "/v1/races/{i}/vote", "/v1/races/{i}/results", "/v1/races/{i}/rejoin",
          "/v1/auth/device", "/v1/auth/device/token", "/v1/auth/refresh", "/v1/auth/logout", "/v1/auth/dev",
-         "/v1/crash", "/v1/events", "/device", "/auth/discord/callback", "/auth/invite", "/", "/v1", "/v1/../etc"]
+         "/v1/crash", "/v1/events", "/device", "/auth/discord/callback", "/auth/invite", "/", "/v1", "/v1/../etc",
+         "/v1/records", "/v1/records/{s}", "/v1/records/race-ara1", "/v1/me/records"]     # (round LB1)
 KEYS = ["name", "provider", "device_code", "refresh", "ready", "again", "member", "mode", "format", "rider", "event",
         "visibility", "region", "empty_slots", "riders", "looks", "cosmetics", "settings", "track", "rules", "text",
         "kind", "pack", "location", "engine", "title", "heats", "contact", "start", "session", "finish", "junk"]
@@ -184,7 +185,8 @@ def main():
                                             i=rng.choice(["1", "2", "0", "-1", "99999999999", "\u0662", "x"]))
             if rng.random() < 0.1:
                 path += "?" + rng.choice(["code=BCDF-GHJK", "state=x&code=y", "error=access_denied&state=z",
-                                          "a=" + "b" * 5000])
+                                          "a=" + "b" * 5000, "limit=0&offset=-1", "page=x&around=me",
+                                          "epoch=%00&limit=99999999999999999999", "around=7&page=2"])
             headers = {"X-Forwarded-For": f"10.{rng.randrange(4)}.{rng.randrange(256)}.{rng.randrange(256)}"}
             r = rng.random()
             if r < 0.6 and path != "/v1/auth/logout":       # (the riders stay signed in: deeper calls)
