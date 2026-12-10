@@ -292,7 +292,8 @@ int Simple(int kind)
  * loc (an SSX 3 location: the event follows; round EV: event, after loc, the backcountry's: race, bcjam, freeride;
  * round TB: mode, after loc, one of the track's modes: race, jam, showoff, freeride),
  * format (jam, showoff), heats (1-3), score (best, total, points, time),
- * contact (0, 1), start (a start point), session (seconds), finish (0, 1); a refusal is logged and the next step goes
+ * contact (0, 1), ai (0, 1: a race's AI riders; round PM), start (a start point), session (seconds), finish (0, 1); a
+ * refusal is logged and the next step goes
  * on), end (the host's End match, once the lobby's race is under way: the lobby's button's call; the step also runs
  * while this client races), open:rules / open:tracks (the lobby opens that sheet: frame dumps), quickmode:E.F (Quick
  * Match's event and format: PcHubEventKind, PcHubFormat). Round UX2: open:code (the hub's Play tab opens Join lobby's
@@ -385,6 +386,8 @@ void TestRules(const char* text, PcHubLobbySettings* s)
             s->rules.raceScore = !strcmp(val, "time") ? kPcHubRaceTime : kPcHubRacePoints;
         } else if (!strcmp(key, "contact")) {
             s->rules.contact = v;
+        } else if (!strcmp(key, "ai")) {          // round PM (fork issue #49): AI riders in the open slots
+            s->rules.ai = v;
         } else if (!strcmp(key, "start")) {
             s->rules.start = v;
         } else if (!strcmp(key, "session")) {

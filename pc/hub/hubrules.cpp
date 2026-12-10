@@ -5,9 +5,11 @@
 // (pc/hub/hublobby.cpp), the service keeps them with the lobby and writes them into every member's race descriptor
 // (tools/online/hub_stub.py: `format`, `heats`, `heat_score`, `race_score`, `contact`; Free Ride's `freeride 1`,
 // `start`, `session`, `finish`). The event is the course's (PcHubTrackEvent); only the rules of that event apply:
-//   - races: heats (1-3), how heats add up (points per place, or total time), contact;
+//   - races: heats (1-3), how heats add up (points per place, or total time), contact, AI riders in the open slots
+//     (round PM, fork issue #49; the service's `ai` count, 0 with them off);
 //   - Slopestyle, Big Air and Super Pipe: the format (Jam: 2-6 riders, ghosted; Showoff: the 1v1), heats (1-3), how
-//     heats add up (the best heat or the total), contact;
+//     heats add up (the best heat or the total), contact for Showoff (round PM, fork issue #50: a Jam's riders are
+//     always ghosts, so a Jam has no contact rule and its descriptor no `contact` line);
 //   - Free Ride (private lobbies only): the location, the start point, the timer, the finish zones;
 //   - round EV: the backcountry Jam (private lobbies only) as the trick events; a Race on the backcountry as a race.
 // Round TB: which events a track runs is the track table's (pc/hub/hubtracks.cpp): PcHubTrackEvent reads it.
@@ -126,6 +128,16 @@ int PcHubEventTrick(int event)
     return Trick(event) ? 1 : 0;
 }
 
+int PcHubEventTakesAi(int event)
+{
+    return event == kPcHubEventRace ? 1 : 0;
+}
+
+int PcHubRulesHaveContact(const PcHubRules& r, int event)
+{
+    return event != kPcHubEventFreeRide && !(Trick(event) && r.format == kPcHubFormatJam) ? 1 : 0;
+}
+
 const char* PcHubFormatName(int format)
 {
     return format == kPcHubFormatJam ? "Jam" : format == kPcHubFormatShowoff ? "Showoff" : "";
@@ -143,6 +155,7 @@ void PcHubRulesDefault(PcHubRules* r, int event, int format)
     r->start = event == kPcHubEventFreeRide ? 0 : -1;
     r->session = event == kPcHubEventFreeRide ? 600 : 0;  // MODES_ONLINE.md D3: 10 minutes by default
     r->finish = 1;
+    r->ai = PcHubEventTakesAi(event);                     // round PM (fork issue #49): a race's open slots: AI riders
 }
 
 void PcHubRulesFit(PcHubRules* r, int event, int location)
@@ -170,12 +183,15 @@ void PcHubRulesFit(PcHubRules* r, int event, int location)
         if (PcHubEventMarathon(event))      // round MR: one run down the peak (the service's rules_fit, the race
             r->heats = 1;                   // server's check)
         r->contact = r->contact ? 1 : 0;
+        if (Trick(event) && r->format == kPcHubFormatJam)
+            r->contact = 0;                 // round PM (fork issue #50): a Jam's riders are ghosts, no contact rule
         r->start = -1;
         r->session = 0;
         r->finish = 1;
     }
     r->heatScore = r->heatScore == kPcHubHeatTotal ? kPcHubHeatTotal : kPcHubHeatBest;
     r->raceScore = r->raceScore == kPcHubRaceTime ? kPcHubRaceTime : kPcHubRacePoints;
+    r->ai = PcHubEventTakesAi(event) && r->ai ? 1 : 0;   // round PM: only a race takes AI riders
 }
 
 const char* PcHubScoreName(const PcHubRules& r, int event)
@@ -244,8 +260,13 @@ int PcHubRulesText(const PcHubRules& r, int event, int location, char* line1, in
         snprintf(line1, size1, "%d heats  -  %s", r.heats, PcHubScoreName(r, event));
     else
         snprintf(line1, size1, "1 heat");
-    if (Trick(event))
-        snprintf(line2, size2, "%s  -  %s", r.format == kPcHubFormatShowoff ? "A 1v1" : "2-6 riders", contact);
+    if (Trick(event) && r.format != kPcHubFormatShowoff)
+        snprintf(line2, size2, "2-6 riders  -  ghosts");     // round PM (fork issue #50): no contact rule in a Jam
+    else if (Trick(event))
+        snprintf(line2, size2, "A 1v1  -  %s", contact);
+    else if (PcHubEventTakesAi(event))
+        snprintf(line2, size2, "%s  -  %s", r.contact ? "Contact on" : "Contact off",
+                 r.ai ? "AI riders on" : "AI riders off");  // round PM (fork issue #49)
     else
         snprintf(line2, size2, "%s", r.contact ? "Contact on" : "Contact off");
     return 2;
@@ -265,7 +286,12 @@ int PcHubRulesLines(const PcHubRules& r, int event, char* buf, int size)
             n += snprintf(buf + n, size - n, "heat_score %s; ", r.heatScore == kPcHubHeatTotal ? "total" : "best");
         else
             n += snprintf(buf + n, size - n, "race_score %s; ", r.raceScore == kPcHubRaceTime ? "time" : "points");
-        n += snprintf(buf + n, size - n, "contact %d", r.contact);
+        if (PcHubRulesHaveContact(r, event))       // round PM (fork issue #50): a Jam has no contact line
+            n += snprintf(buf + n, size - n, "contact %d", r.contact);
+        else if (n >= 2)
+            buf[n -= 2] = 0;                        // (the last "; ")
+        if (PcHubEventTakesAi(event))               // round PM (fork issue #49): the open slots (not a line)
+            n += snprintf(buf + n, size - n, "; AI riders %s", r.ai ? "on" : "off");
     }
     return n;
 }

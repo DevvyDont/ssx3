@@ -833,8 +833,8 @@ struct HttpBackend : public PcHubBackend {
     }
     /**
      * Round OL1b: settings.rules (HUB.md section 25): format ("jam", "showoff" or ""), heats, heat_score ("best",
-     * "total"), race_score ("points", "time"), contact, and Free Ride's start, session, finish; missing ones are the
-     * event's defaults, then fitted to the event.
+     * "total"), race_score ("points", "time"), contact, ai (round PM: a race's AI riders, 1 or 0), and Free Ride's
+     * start, session, finish; missing ones are the event's defaults, then fitted to the event.
      */
     void rules(const Doc& d, int o, PcHubLobbySettings* s)
     {
@@ -854,6 +854,7 @@ struct HttpBackend : public PcHubBackend {
         r.start = d.num(o, "start", r.start);
         r.session = d.num(o, "session", r.session);
         r.finish = d.num(o, "finish", r.finish);
+        r.ai = d.num(o, "ai", r.ai);            // round PM (fork issue #49): absent (an older service): the default
         PcHubRulesFit(&r, event, s->track.location);
     }
     void match(const Doc& d, int o)
@@ -1242,12 +1243,12 @@ struct HttpBackend : public PcHubBackend {
                  "\"type\":\"%s\"},\"event\":\"%s\",\"empty_slots\":%d,\"visibility\":%d,\"region\":%d,"
                  "\"rules\":{\"format\":\"%s\",\"heats\":%d,"
                  "\"heat_score\":\"%s\",\"race_score\":\"%s\",\"contact\":%d,\"start\":%d,\"session\":%d,"
-                 "\"finish\":%d}}",
+                 "\"finish\":%d,\"ai\":%d}}",
                  s.track.pack, s.track.location, s.track.engine, s.track.title, s.track.mode,
                  PcHubTypeKey(s.track.type), PcHubEventKey(PcHubTrackEvent(s.track)), s.emptySlots,
                  s.visibility, s.region, r.format == kPcHubFormatShowoff ? "showoff" : r.format ? "jam" : "",
                  r.heats, r.heatScore == kPcHubHeatTotal ? "total" : "best",
-                 r.raceScore == kPcHubRaceTime ? "time" : "points", r.contact, r.start, r.session, r.finish);
+                 r.raceScore == kPcHubRaceTime ? "time" : "points", r.contact, r.start, r.session, r.finish, r.ai);
     }
 
     void run(const PcHubRequest& r)

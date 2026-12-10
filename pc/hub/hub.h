@@ -298,10 +298,12 @@ struct PcHubRules {
     int heats;                  ///< races and trick events: 1-3
     int heatScore;              ///< trick events over heats: PcHubHeatScore
     int raceScore;              ///< races over heats: PcHubRaceScore
-    int contact;                ///< races and trick events: 1 the riders collide, 0 they ride through each other
+    int contact;                ///< races and Showoff: 1 the riders collide, 0 they ride through each other (a Jam:
+                                ///< always 0, its riders are ghosts: round PM, fork issue #50)
     int start;                  ///< Free Ride: the start point (-1: the location's first)
     int session;                ///< Free Ride: the timer, seconds (0: no limit)
     int finish;                 ///< Free Ride: 1 the finish zones end a rider's run, 0 they are ignored (explore)
+    int ai;                     ///< races: 1 AI riders fill the open slots, 0 they stay empty (round PM, fork #49)
 };
 /** A lobby's race settings (PATCH /v1/lobbies/{id}/settings). */
 struct PcHubLobbySettings {
@@ -675,8 +677,9 @@ int PcHubEventTrick(int event);
 const char* PcHubFormatName(int format);
 /**
  * Fills @p r with @p event's defaults in @p format (Quick Match's, and a new lobby's): a race 1 heat, points per
- * place, contact on; Slopestyle 1 heat; Big Air and Super Pipe 2 heats, the best counts; Jam contact off, Showoff on;
- * Free Ride the location's first start point, 10 minutes, finish zones on.
+ * place, contact on, AI riders in the open slots; Slopestyle 1 heat; Big Air and Super Pipe 2 heats, the best counts;
+ * Jam contact off (always: ghosts), Showoff on; Free Ride the location's first start point, 10 minutes, finish zones
+ * on.
  */
 void PcHubRulesDefault(PcHubRules* r, int event, int format);
 /** Keeps @p r within what @p event (at SSX 3 location @p location, for Free Ride's start points) takes. */
@@ -692,7 +695,14 @@ int PcHubStartPoints(int location);
 const char* PcHubStartName(int location, int point);
 /** Round OF2: the start point @p step (+1 / -1) from @p point in the sheet's order (top down); -1 when none. */
 int PcHubStartStep(int location, int point, int step);
-/** The race card's two lines of the rules ("2 heats  -  Best heat", "Jam: 2-6 riders  -  contact off"). @return 2 */
+/**
+ * Round PM: 1 when @p event takes AI riders in its open slots (a race; not a trick event, Free Ride or a Marathon run:
+ * the service's rule, D1), so its rules have the AI riders row.
+ */
+int PcHubEventTakesAi(int event);
+/** Round PM: 1 when the rules have a contact choice: races and Showoff (a Jam's riders are always ghosts). */
+int PcHubRulesHaveContact(const PcHubRules& r, int event);
+/** The race card's two lines of the rules ("2 heats  -  Best heat", "2-6 riders  -  ghosts"). @return 2 */
 int PcHubRulesText(const PcHubRules& r, int event, int location, char* line1, int size1, char* line2, int size2);
 /** The descriptor's lines of the rules, one line for the log ("format jam; heats 2; heat_score best; contact 0"). */
 int PcHubRulesLines(const PcHubRules& r, int event, char* buf, int size);

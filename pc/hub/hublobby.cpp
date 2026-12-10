@@ -576,7 +576,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         ty += PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(0xFFF2E6CFu, in), r2, 0) + 4.0f;
         const char* slots = event != kPcHubEventRace ? (ru.format == kPcHubFormatShowoff ? "A 1v1: two riders"
                                                                                          : "Riders only, no AI")
-                            : l.settings.emptySlots ? "Open slots stay empty" : "AI riders fill open slots";
+                            : !ru.ai ? "Open slots stay empty" : "AI riders fill open slots";   // (round PM)
         snprintf(line, sizeof line, "%s  -  maxed stats", slots);
         PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
         // the host's buttons along the card's foot: Change track and Rules; while the match runs, End match
@@ -839,8 +839,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                          kPcUiAlignCentre | kPcUiBold);
                 PcUiText(shown.x + 66.0f, shown.y + 10.0f, 27.0f, PcUiAlpha(kPcUiSoft, in), "Open slot", kPcUiBold);
                 PcUiText(shown.x + 66.0f, shown.y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, in),
-                         l.settings.emptySlots || PcHubTrackEvent(l.settings.track) != kPcHubEventRace
-                             ? "Stays empty" : "AI rider at the start", 0);
+                         !l.settings.rules.ai || !PcHubEventTakesAi(PcHubTrackEvent(l.settings.track))
+                             ? "Stays empty" : "AI rider at the start", 0);        // (round PM: the rules' AI riders)
             }
             y += rowH + 6.0f;
         }
@@ -1386,8 +1386,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     /**
      * Round OL1b: the rules sheet (the host's; a layer from the right, as the hub's Match options): the game's option
      * rows (the name on the left, the value between < and > on the right; left / right, Cross or a click change it),
-     * only the rows of the course's event: a race's heats, how they add up and contact; a trick event's format, heats,
-     * how they add up and contact; Free Ride's location, start point, timer and finish zones. Each change goes to the
+     * only the rows of the course's event: a race's heats, how they add up, contact and AI riders (round PM); a trick
+     * event's format, heats, how they add up and contact (Showoff's: round PM, a Jam has none, its riders are
+     * ghosts); Free Ride's location, start point, timer and finish zones. Each change goes to the
      * service at once (lobby.updated shows it on every member's race card). Showoff is refused while the lobby holds
      * more than two riders. Round TB: the first row is the Mode (Race, Jam, Showoff, Free Ride: the modes the track
      * table offers on the track; it was the Format row, Jam or Showoff); a mode of another event changes the track's
@@ -1415,8 +1416,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         snprintf(sub, sizeof sub, "%s  -  %s. Every rider sees these on the race card.", PcHubEventName(event),
                  t.title[0] ? t.title : PcHubLocationName(t.location));
         PcUiTextWrap(x + 34.0f, r.y + 82.0f, w - 68.0f, 23.0f, kPcUiMuted, sub, 0);
-        enum { kRowMode, kRowHeats, kRowScore, kRowContact, kRowPlace, kRowStart, kRowTimer, kRowFinish };
-        int rows[8], n = 0;
+        enum { kRowMode, kRowHeats, kRowScore, kRowContact, kRowPlace, kRowStart, kRowTimer, kRowFinish, kRowAi };
+        int rows[9], n = 0;
         if (course)                     // round TB: the mode, as the track table offers it on the track
             rows[n++] = kRowMode;
         if (event == kPcHubEventFreeRide) {
@@ -1426,7 +1427,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 rows[n++] = kRowHeats;
             if (mRules.heats > 1)       // hidden, not greyed, when it does not apply (main's rule)
                 rows[n++] = kRowScore;
-            rows[n++] = kRowContact;
+            if (PcHubRulesHaveContact(mRules, event))   // round PM (fork issue #50): a Jam's riders are ghosts
+                rows[n++] = kRowContact;
+            if (PcHubEventTakesAi(event))               // round PM (fork issue #49): a race's open slots
+                rows[n++] = kRowAi;
         }
         float y = r.y + 140.0f;
         char value[48];
@@ -1459,6 +1463,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 snprintf(value, sizeof value, "%s", mRules.contact ? "On" : "Off");
                 help = mRules.contact ? "Riders collide and can knock each other down."
                                       : "Riders ride through each other.";
+                break;
+            case kRowAi:                    // round PM (fork issue #49)
+                label = "AI riders";
+                snprintf(value, sizeof value, "%s", mRules.ai ? "On" : "Off");
+                help = mRules.ai ? "Computer riders fill the open slots at the start: six riders race."
+                                 : "The open slots stay empty: only the lobby's riders race.";
                 break;
             case kRowPlace:
                 label = "Location";
@@ -1542,6 +1552,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 break;
             case kRowContact:
                 mRules.contact = !mRules.contact;
+                break;
+            case kRowAi:
+                mRules.ai = !mRules.ai;
                 break;
             case kRowPlace: {               // round TB: the next track table row with Free Ride
                 int next = at;

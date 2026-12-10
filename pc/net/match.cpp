@@ -20,7 +20,8 @@
 //  - trick events: the best heat's score or the heats' total (a did-not-finish scores 0); ties by the last heat.
 //
 // Contact. `contact 0` ghosts every pair of riders (net_contact_off: no push apart, no momentum, no shove, so no
-// knock-down), in races and trick events; absent, the format's default (races and Showoff on, Jam off).
+// knock-down), in races and Showoff; absent, the format's default (races and Showoff on, Jam off). Round PM (fork
+// issue #50): a Jam's riders are always ghosts: its descriptor has no `contact` line (`contact 1` is refused).
 //
 // The between-heats card (round HT1). Once a heat's end is confirmed, a card fades in over the finish's picture
 // (kCardInMs: the picture to the card's dark backdrop): "HEAT h OF N", the match's standings after it (place, name,
@@ -420,6 +421,10 @@ extern "C" int PcNetMatchCheck(const PcRaceDesc* d, char* err, int errSize)
     }
     if (m.raceScore >= 0 && d->gameMode != 0) {
         snprintf(err, (size_t)errSize, "race_score is the races', not mode %d", d->gameMode);
+        return 0;
+    }
+    if (m.contact == 1 && d->format == kPcRaceFormatJam) {     // round PM (fork issue #50)
+        snprintf(err, (size_t)errSize, "contact 1: a Jam's riders are ghosts (a Jam has no contact rule)");
         return 0;
     }
     if (m.host >= d->humans) {

@@ -62,7 +62,8 @@
 # Round OL1b (HUB.md section 25): --lobby runs --humans 2 as a private lobby (you create it, the partner joins and
 # readies) instead of Quick Match; --rules SPEC (with --lobby or --humans 3-6) sets the lobby's rules as the host's
 # sheet does (SSX3_HUB_TEST rules:SPEC, e.g. loc=8/format=showoff/heats=2/score=total/contact=1; the keys loc,
-# format, heats, score, contact, start, session, finish). Every lobby run then checks that each member's race took
+# format, heats, score, contact, start, session, finish; round PM: ai=0|1, a race's AI riders, checked as the
+# descriptor's ai count). Every lobby run then checks that each member's race took
 # the lobby's rules: the client's "the descriptor's rules" line on every member equals the race's descriptor
 # (raceN.race.txt), and the descriptor carries the host's rules (the stub's last "rules:" line), the lines the race
 # server does not take yet (before round OL1a) named as held back. --third (with a 2-human --lobby): a third client
@@ -748,6 +749,11 @@ for k, path in enumerate(races):
     tag = f"race {k + 1}: " if len(races) > 1 else ""
     for line in lines:
         key, v = line.split(" ", 1)
+        if line.startswith("AI riders "):   # round PM (fork issue #49): a race's open slots, the descriptor's ai
+            ai = str(6 - int(desc.get("humans", 0))) if line.endswith(" on") else "0"
+            if desc.get("ai") != ai:
+                bad.append(f"{tag}the descriptor's ai {desc.get('ai')!r}, the lobby's {line} ({ai})")
+            continue
         if line not in held and desc.get(key) != v:
             bad.append(f"{tag}the descriptor's {key} {desc.get(key)!r}, the lobby's {v!r}")
     seen = {}

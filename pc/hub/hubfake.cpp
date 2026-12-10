@@ -509,7 +509,7 @@ struct FakeBackend : public PcHubBackend {
         match.startsInMs = 5000;
         for (int i = 0; i < lobby.count; i++)
             match.riders[match.count++] = lobby.members[i];
-        int total = lobby.settings.emptySlots == 0 ? kPcHubSlots : match.count;
+        int total = lobby.settings.emptySlots == 0 && lobby.settings.rules.ai ? kPcHubSlots : match.count;  // (PM)
         while (match.count < total) {
             PcHubMember& ai = match.riders[match.count++];
             memset(&ai, 0, sizeof ai);

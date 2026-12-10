@@ -365,8 +365,15 @@ def auth_self_test():
                                                                            "finish 0"])
         check("rules: a race's lines", rules_lines(rules_fit({"heats": 2, "race_score": "time"}, "race", 0), "race")
               == ["heats 2", "race_score time", "contact 1"])
-        check("rules: a Slopestyle Jam's lines", rules_lines(rules_default("slopestyle"), "slopestyle")
-              == ["format jam", "heats 1", "heat_score best", "contact 0"])
+        check("rules: a Slopestyle Jam's lines (no contact line: round PM)",
+              rules_lines(rules_default("slopestyle"), "slopestyle") == ["format jam", "heats 1", "heat_score best"])
+        check("rules: a Jam's contact is always off (round PM, fork issue #50)",
+              rules_fit({"format": "jam", "contact": 1}, "bigair", 8)["contact"] == 0
+              and rules_fit({"format": "showoff", "contact": 1}, "bigair", 8)["contact"] == 1)
+        check("rules: AI riders, a race's only (round PM, fork issue #49)",
+              rules_fit({}, "race", 0)["ai"] == 1 and rules_fit({"ai": 0}, "race", 0)["ai"] == 0
+              and rules_fit({"ai": 1}, "bigair", 8)["ai"] == 0 and rules_fit({"ai": 1}, "peakrace", 15)["ai"] == 0
+              and rules_log(rules_fit({"ai": 0}, "race", 0), "race")[-1] == "AI riders off")
         # round HL2: an event only on its own courses; the presets; the race server's check on a descriptor
         m2m = {"pack": -1, "location": 10, "engine": "", "title": "Much-2-Much", "mode": 0}
         st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": m2m, "event": "race"}, tok[0])
@@ -431,7 +438,11 @@ def auth_self_test():
         two = [m[0] for m in S.lobbies[code].members][:2]
         port = S.port
         texts = [Race(two, dict(bc, mode=m), None).descriptor().splitlines() for m in (0, 1)]
-        S.next_race, S.port = S.next_race - 2, port     # (not started: no race id or port spent)
+        # round PM (fork issue #49): the lobby's AI riders off: no AI in a race's descriptor
+        noai = Race(two, dict(bc, mode=0), None, rules_fit({"ai": 0}, "race", 15)).descriptor().splitlines()
+        S.next_race, S.port = S.next_race - 3, port     # (not started: no race id or port spent)
+        check("AI riders off: a Race's descriptor has no AI (ai 0, riders 2; round PM)",
+              "ai 0" in noai and "riders 2" in noai and "humans 2" in noai)
         check("backcountry: a Race's descriptor (path 2, mode 0, event 0, 4 AI) and a Jam's (mode 6, event 5, no AI)",
               all(x in texts[0] for x in ("location 15", "path 2", "mode 0", "event 0", "ai 4", "riders 6"))
               and all(x in texts[1] for x in ("location 15", "path 2", "mode 6", "event 5", "ai 0", "riders 2")))
@@ -1181,7 +1192,7 @@ def settings_line(settings):
     mode = lobby_mode(event, settings["rules"].get("format"))
     code = event_codes(event, int(track.get("location", 0)))       # a Marathon run's: its start's peak's event
     return (f"{EVENT_NAMES[event]} at {track.get('location')} ({c.type if c else 'pack'} {mode}: mode {code[0]}, "
-            f"event {code[1]}); rules: {'; '.join(rules_lines(settings['rules'], event))}")
+            f"event {code[1]}); rules: {'; '.join(rules_log(settings['rules'], event))}")
 
 
 def event_locations():
@@ -1241,7 +1252,7 @@ def rules_default(event, fmt="jam"):
     fmt = (fmt if fmt in ("jam", "showoff") else "jam") if event in TRICK else ""
     return {"format": fmt, "heats": 2 if event in ("bigair", "superpipe") else 1, "heat_score": "best",
             "race_score": "points", "contact": 0 if fmt == "jam" else 1, "start": 0 if event == "freeride" else -1,
-            "session": 600 if event == "freeride" else 0, "finish": 1}
+            "session": 600 if event == "freeride" else 0, "finish": 1, "ai": 1 if event == "race" else 0}
 
 
 def rules_fit(rules, event, location):
@@ -1255,12 +1266,15 @@ def rules_fit(rules, event, location):
         r["heats"] = min(3, max(1, int(r["heats"])))
         r["contact"] = 1 if int(r["contact"]) else 0
         r["start"], r["session"], r["finish"] = int(r["start"]), int(r["session"]), 1 if int(r["finish"]) else 0
+        r["ai"] = 1 if int(r["ai"]) and event == "race" else 0     # round PM (fork issue #49): a race's open slots
     except (TypeError, ValueError):
         raise Fail(400, "bad_request", "Bad rules.")
     r["heat_score"] = "total" if r["heat_score"] == "total" else "best"
     r["race_score"] = "time" if r["race_score"] == "time" else "points"
     if event in TRICK:
         r["format"] = "showoff" if r["format"] == "showoff" else "jam"
+        if r["format"] == "jam":
+            r["contact"] = 0                # round PM (fork issue #50): a Jam's riders are ghosts, no contact rule
     else:
         r["format"] = ""
     if event in MARATHON:
@@ -1361,7 +1375,7 @@ def descriptor_problem(text):
 
 
 # Round HL2: the host launcher's lobby presets (ssx3_hub.bat / ssx3_hub_host.bat PRESET; --preset): a name, or keys as
-# SSX3_HUB_TEST's rules: (event, loc, format, heats, score, contact, start, session, finish), "/"-separated.
+# SSX3_HUB_TEST's rules: (event, loc, format, heats, score, contact, start, session, finish, ai), "/"-separated.
 PRESETS = {"race": "event=race", "race-3heats": "event=race/heats=3/score=time",
            "slopestyle": "event=slopestyle/format=jam", "slopestyle-showoff": "event=slopestyle/format=showoff",
            "bigair": "event=bigair/format=jam", "bigair-showoff": "event=bigair/format=showoff",
@@ -1391,9 +1405,9 @@ def preset_settings(spec):
     for part in filter(None, re.split(r"[/\s]+", spec)):
         k, sep, v = part.partition("=")
         if not sep or k not in ("event", "mode", "loc", "format", "heats", "score", "contact", "start", "session",
-                                "finish"):
+                                "finish", "ai"):
             raise ValueError(f"{part!r}: a preset is one of {', '.join(PRESETS)}, or keys event, mode, loc, format, "
-                             "heats, score, contact, start, session, finish (K=V, /-separated)")
+                             "heats, score, contact, start, session, finish, ai (K=V, /-separated)")
         kv[k] = v
     event, mode = kv.get("event"), kv.get("mode")
     if event is not None and event not in EVENT_LOCATIONS:
@@ -1418,7 +1432,7 @@ def preset_settings(spec):
         raise ValueError(why)
     event = track_event(track)
     rules = {"format": "showoff" if mode == "showoff" else kv.get("format", "jam")}
-    for k in ("heats", "contact", "start", "session", "finish"):
+    for k in ("heats", "contact", "start", "session", "finish", "ai"):
         if k in kv:
             rules[k] = kv[k]
     if "score" in kv:
@@ -1440,7 +1454,15 @@ def rules_lines(r, event):
         lines.append(f"heat_score {r['heat_score']}")
     elif event not in MARATHON:             # round MR: a Marathon Race is one heat (race_score is mode 0's)
         lines.append(f"race_score {r['race_score']}")
+    if event in TRICK and r.get("format") == "jam":
+        return lines                        # round PM (fork issue #50): a Jam has no contact line (always ghosts)
     return lines + [f"contact {r['contact']}"]
+
+
+def rules_log(r, event):
+    """The rules as the log names them (hub_check's check_rules): the descriptor's lines, and a race's AI riders
+    (round PM, fork issue #49: "AI riders on|off", the descriptor's `ai` count: the open slots, or 0)."""
+    return rules_lines(r, event) + ([f"AI riders {'on' if r.get('ai', 1) else 'off'}"] if event == "race" else [])
 
 
 SERVER_KEYS = {}
@@ -2473,6 +2495,8 @@ class Race:
         self.event = track_event(track)
         self.rules = rules_fit(rules if rules is not None else rules_default(self.event, track.get("format") or "jam"),
                                self.event, int(track.get("location", 0)))
+        if not self.rules.get("ai", 1):
+            self.ai = 0                         # round PM (fork issue #49): the lobby's AI riders off
         if self.event != "race":
             self.ai = 0                         # round OM1a / OL1b: trick events and Free Ride are humans only (D1)
         self.ended = False                      # round OL1b: the host ended the match (outcome "ended")
