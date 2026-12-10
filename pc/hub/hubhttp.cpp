@@ -920,6 +920,9 @@ struct HttpBackend : public PcHubBackend {
             s.slot = d.num(c, "slot", -1);
             s.score = d.num(c, "score", -1);        // round OM1a: a Showoff's points, its frozen (AUTO) mark
             s.scoreFrozen = d.flag(c, "frozen");
+            s.boardRank = d.num(c, "rank", 0);      // round LB1: the leaderboard's badges (a human's eligible run)
+            s.boardBest = d.num(c, "best", -1);
+            s.newBest = d.flag(c, "new_best");
         }
         char format[16];                            // round OM1a: the trick format and the 1v1's result
         d.str(o, "format", format, sizeof format);

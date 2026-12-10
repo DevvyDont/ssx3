@@ -687,6 +687,19 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 }
                 PcUiText(x + w, y + 7.0f, 23.0f, PcUiAlpha(behind ? kPcUiRed : kPcUiWhite, in), tm,
                          kPcUiAlignRight | kPcUiBold);
+                if (s.boardRank > 0 && !s.autoRode && s.id >= 0) {
+                    // round LB1 (fork issue #20): the leaderboard's badges where AUTO sits (a run the bot rode in
+                    // enters no board), clear of a long score: the rider's rank on this run's board (gold in the top
+                    // 3), "New best" before it
+                    char rk[16];
+                    snprintf(rk, sizeof rk, "#%d", s.boardRank);
+                    float right = x + w - PcUiTextWidth(23.0f, tm) - 24.0f;
+                    float left = (right < bx - 8.0f ? right : bx - 8.0f) - (PcUiTextWidth(16.0f, rk) + 18.0f);
+                    PcHubUiBadge(left, y + 20.0f, rk, s.boardRank <= 3 ? 0xFF3CC8F5u : kPcUiMuted, 0xFF50350Bu, in);
+                    if (s.newBest)
+                        PcHubUiBadge(left - 8.0f - (PcUiTextWidth(16.0f, "New best") + 18.0f), y + 20.0f, "New best",
+                                     kPcUiLime, 0xFF50350Bu, in);
+                }
                 y += 44.0f;
             }
         float tx = x;                               // the toggle's place on the card's foot

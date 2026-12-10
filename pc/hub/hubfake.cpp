@@ -452,6 +452,11 @@ struct FakeBackend : public PcHubBackend {
             st.finished = p < 5;
             st.timeMs = st.finished ? 118000 + gapMs * p : -1;
             st.slot = slot;
+            if (st.you && st.finished && !st.autoRode) {
+                st.boardRank = 3;       // round LB1: made-up leaderboard badges on your row ("New best", "#3")
+                st.boardBest = st.timeMs;
+                st.newBest = true;
+            }
         }
         out.results(r);
         if (fromLobby)

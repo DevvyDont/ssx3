@@ -361,6 +361,9 @@ struct PcHubStanding {
     int slot;                   ///< the descriptor slot
     int score;                  ///< round OM1a: a trick format's points (0 for a did-not-finish; -1: a race's row)
     bool scoreFrozen;           ///< round OM1a: the bot rode this rider in: its score frozen at the drop (AUTO)
+    int boardRank;              ///< round LB1: the rider's rank on this run's leaderboard (`rank`; 0: no entry)
+    int boardBest;              ///< round LB1: the rider's best there (`best`: ms or points; -1: no entry)
+    bool newBest;               ///< round LB1: this match set that best (`new_best`)
 };
 
 /** Round H6: how a race ended (race.results' `outcome`; HUB.md section 18). */

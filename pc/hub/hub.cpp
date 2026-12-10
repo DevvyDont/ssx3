@@ -161,10 +161,15 @@ struct Client : public PcHubSink {
         HostLog("hub", "race.results: race %d, %d riders%s", r.raceId, r.count,
                 r.format != kPcHubFormatShowoff ? "" : r.matchResult == kPcHubMatchDraw ? ", Showoff: a draw"
                 : r.matchResult == kPcHubMatchWin ? ", Showoff: a win" : ", Showoff");
-        for (int i = 0; i < r.count; i++)
-            HostLog("hub", "  %d %-12s %s%s%s%s", r.riders[i].place, r.riders[i].id < 0 ? "(AI)" : r.riders[i].name,
+        for (int i = 0; i < r.count; i++) {
+            char board[48] = "";        // round LB1: the leaderboard's rank and best (race.results' rank / best)
+            if (r.riders[i].boardRank > 0)
+                snprintf(board, sizeof board, " (board #%d, best %d%s)", r.riders[i].boardRank, r.riders[i].boardBest,
+                         r.riders[i].newBest ? ", NEW BEST" : "");
+            HostLog("hub", "  %d %-12s %s%s%s%s%s", r.riders[i].place, r.riders[i].id < 0 ? "(AI)" : r.riders[i].name,
                     PcHubCharacterName(r.riders[i].character), r.riders[i].finished ? "" : " (did not finish)",
-                    r.riders[i].autoRode ? " AUTO" : "", r.riders[i].scoreFrozen ? " (score frozen)" : "");
+                    r.riders[i].autoRode ? " AUTO" : "", r.riders[i].scoreFrozen ? " (score frozen)" : "", board);
+        }
         add(kPcHubResultsChanged, 0, 0, 0, r.track.title);
         if (r.outcome != kPcHubRaceFinished)
             HostLog("hub", "race.results: race %d was %s", r.raceId,
