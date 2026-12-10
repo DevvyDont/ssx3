@@ -74,6 +74,8 @@ notes' own. When a note and the code disagree, trust the code.
   Showoff.
 - [CTM.md](online/CTM.md), current (design; open questions): 2-player online Conquer the Mountain: design v2.
 - [HEATS_UI.md](online/HEATS_UI.md), current: the career's heat standings between an online match's heats.
+- [WEB.md](online/WEB.md), current (design v1; WB0 landed): the website: architecture, the hub's internal API, pages,
+  the design system, security.
 
 ## tracks/: track import
 

@@ -1,0 +1,912 @@
+<!-- Published copy of the working note online/WEB.md (privacy-scrubbed and regenerated): do not edit it here. -->
+
+# The website: design v1 (WEB.md)
+
+*Status: design v1; round WB0 landed (2026-12-10, fork ce3eef2d): the toolchain, the solution skeleton, CI, the
+tokens, the fonts and the component gallery are in the fork's `web/` (section 10). The look: direction A, Hub
+(Q-WEB13, section 6.0). Answered: Q-WEB1, 2, 4, 5, 8, 12, 13 (section 12). Open: Q-WEB3, 6, 7, 9, 10, 11; the user's
+review of the gallery (WB0's last "done when").*
+
+The site has three parts, all built on the online services that already exist:
+- a public site: status, news, leaderboards, track pages, rider profiles, race results;
+- a signed-in area for players;
+- an admin panel.
+
+It should look like the online hub (UX1.md). It runs on ASP.NET Core + Blazor (.NET 11) next to the hub on the alpha VPS. The
+markers below follow the notes' convention: [R] was read in code or notes, [I] is inferred, D-WEBn is a decision
+this doc makes, and Q-WEBn is a question for the user.
+
+---
+
+## 0. For the agent picking this up
+
+**Read first:**
+- CLAUDE.md (private notes): hard rules 1-3, and the privacy rule for git and notes.
+- notes/online/ALPHA.md (private notes): the alpha's constraints, D1-D11, and P12.
+- OPS.md (private notes): the VPS, Caddy, ssx3-ops and the kill switch.
+- HUB.md section 5 (the API) and section 34 (the alpha hub).
+- LEADERBOARDS.md (private notes): Q-LB1..6 are still open.
+- UX1.md: the hub's look.
+- This doc, sections 2-3, before writing code.
+
+**Rules that apply here:**
+1. **No game data on the site, ever** (hard rule 1).
+   - That includes:
+     - the game font (FEFONT.SFN);
+     - the button glyphs;
+     - rider portraits (CHARPIC) and course pictures (COURSPIC);
+     - the front-end backdrop, the logos, sounds and models;
+     - any screenshot from review/: every in-game frame there contains disc data.
+   - The site uses its own fonts (OFL) and its own SVG art (section 6.2).
+2. **The fork is public.** Code under `ssx3/web/` is public. Never commit:
+   - the VPS hostname or IP, or the domain;
+   - Discord ids, the user's name or email;
+   - secrets or invite codes.
+   
+   Configuration comes from `/etc/ssx3/web.env` and systemd credentials on the box (section 3.8).
+3. **Don't invent APIs** (hard rule 5). The .NET 11 features named in section 3.4 come from the .NET Conf 2026
+   ASP.NET Core / Blazor sessions. Check every type, attribute and package name against the .NET 11 docs or the
+   templates before using it, and record what you verified in PROGRESS.md (private notes).
+4. **The hub is the only authority** for accounts, bans, sessions, invites, lobbies, races and results. The
+   website **never** reads or writes the hub's files. It goes through the hub's internal API (section 3.5).
+5. **Work in rounds, like the rest of the project** (RUNBOOK.md (private notes)):
+   - Name the rounds WB0, WB1, ...
+   - Each fork change follows RUNBOOK section 2.
+   - Commit messages are prefixed `web WBn: ...` in the fork, and `web WBn notes: ... (fork <sha>)` in the workspace.
+   - Keep this doc, notes/README.md's index, PROGRESS.md (private notes)'s Now block and OPS.md (private notes) up to date.
+
+---
+
+## 1. Goal and scope
+
+**Goal:** a site the testers, and later the public, use around the game:
+- Is it up? What's new?
+- Who holds the record on Snow Jam? What did I ride last night?
+- Account settings.
+
+The admins also get a panel, so that daily moderation doesn't need SSH and `sudo ssx3-ops admin`.
+
+**In scope (v1, milestones WB0-WB7):**
+- Public:
+  - home: status and news;
+  - server status;
+  - leaderboards (index, board, track pages);
+  - rider profiles;
+  - race results;
+  - patch notes;
+  - legal pages.
+- Signed in (Discord):
+  - my account: rider name, sign-ins and devices, data export, deletion request;
+  - my records and races.
+- Admin (by role):
+  - dashboard;
+  - accounts: view, kick, ban and unban, revoke sign-ins, delete;
+  - invites;
+  - maintenance (kill switch level 1);
+  - live races (end a race);
+  - race history;
+  - leaderboard moderation;
+  - crash reports;
+  - news;
+  - roles;
+  - the audit log.
+
+**Not in v1 (later rows in section 10):**
+- creating accounts on the web: invites are still redeemed in the game's sign-in, ALPHA.md (private notes) D1;
+- email sign-in;
+- ranked, friends and parties;
+- replays: they need LEADERBOARDS L4's kept input logs;
+- the wiki and the mod registry (roadmap step 11);
+- the launcher's update API (TODO.md (private notes), parked);
+- an agent-driven admin assistant (section 10, "later").
+
+---
+
+## 2. What exists today (the facts the design rests on)
+
+Research on 2026-12-10, against fork HEAD. 0.4.1-alpha is live (OPS.md (private notes) 12).
+
+| Area | Today | Consequence for the site |
+|---|---|---|
+| Hub | `ssx3/tools/online/hub_stub.py --alpha`: one Python 3 standard-library process. `ThreadingHTTPServer`, one global `LOCK`, SSE on `/v1/events`. It runs in the `ssx3-hub` Docker container (host network, read-only, `--user ssx3`), listening on 127.0.0.1:47800 [R] | The site is a separate process. Web code must not go into hub_stub.py: one lock, a 2.5 GB container cap, and P12 |
+| Edge | Caddy 2.6 with automatic HTTPS on the box's existing domain (D10). `hub.caddy` proxies `/v1/* /device* /auth/*` to the hub, `/alpha/*` goes to `alpha.caddy`, and **everything else is 404**. The header `X-Robots-Tag: noindex` is set site-wide; there is no access log [R] | A new site mode routes everything else to the web app (section 3.9) |
+| Store | One JSON file, `state/hub_state.json` (version 2). It holds accounts, identities (`sha256("discord:"+id)`), refresh families, invites (hashed), bans and maintenance. Lobbies, races, results and access tokens are **in memory only**, so a hub restart loses them; race ids restart at 1 [R] | Profiles, history and leaderboards need a persistent results store first (H1 = LEADERBOARDS L1) |
+| Results | The hub regex-parses each race server's `server.log` into `race.results`: track, mode, format, rules, and per-rider place, account id, name, character, `time_ms`, score, dnf, auto, heats. The stable key is the run folder `race{N}_{port}_{YYYYmmdd-HHMMSS}`. Runs are deleted after 14 days. No ghosts or replays are kept [R] | H1 writes each finished race into SQLite as it ends |
+| Auth | Discord OAuth2 runs as a device flow for the game (`/device`, `/auth/discord/callback`, scope `identify`, no PKCE). The Discord token is used once and never stored. Game sessions use opaque access tokens (900 s, memory only) and rotating refresh families (30 days). There are no cookies, no web sessions and no JWT. `alpha_config` accepts only the redirect path `/auth/discord/callback` [R] | The site runs its own Discord sign-in on its own callback path (a second redirect URI in the same Discord app) and its own cookie session (section 3.6) |
+| API gate | Every `/v1` call, `/v1/status` included, must carry the current `X-SSX3-Build`, or it gets 426 in alpha mode. Rate limits are 10/s, burst 20, per address and per account; the address comes from the last X-Forwarded-For entry when the peer is loopback [R] | The browser never calls the hub. The web server calls the internal API, which has its own gate and limits |
+| Admin | A Unix socket `state/admin.sock` (0600) with text commands: status, invite, invites, uninvite, accounts, kick, ban, unban, delete, revoke, expire, maintenance, max-races, races, end. Run as `sudo ssx3-ops admin ...`. "Admin" means root on the box [R] | H2 adds a structured JSON twin of these commands with an `actor` and a `reason` |
+| Ops | `ssx3-ops`: start, stop, restart, cut, uncut, site MODE, backup, restore, release-add, release-use, image, pauses. The kill switch: 1 maintenance, 2 stop, 3 cut. Daily backup of state/ at 09:30 UTC, 14 kept [R] | The web gets level 1 only. Levels 2-3 and releases stay with root over SSH (D-WEB7) |
+| Web precedent | hub_stub.py serves 3 inline pages (`ALPHA_PAGE`, `DEVICE_FORM`, `INVITE_FORM`): no script, a strict CSP, the hub's colours (`#0d2a3a` / `#eaf7ff` / `#a9d6ea` / `#ffc23d`) [R] | Keep those pages in the hub. The site links to them and matches their look |
+| Leaderboards | LEADERBOARDS.md (private notes) v1 is a draft: one board per track × event × kind, a best run per account, SQLite, epochs. Section L5 says: "the website's read-only pages … rider names only, never Discord ids". **Q-LB1..6 are unanswered**; Q-LB6 asks whether a public website may show rider names [R] | WB5 waits on Q-LB1..6. Public pages wait on Q-LB6 |
+| Privacy | Stored: Discord id and username, rider name, riders and looks, token hashes, invites; IPs in logs for 14 days; crash texts for 30 days. Never stored: email, real names, passwords, payment. Deletion on request. DESIGN.md 8: a 13+ age gate in the terms, GDPR-style export and delete, a privacy policy before public sign-up [R] | The site adds export and deletion, and the legal pages, before going public |
+| Known holes | **P12**: race servers run as the hub's uid and can read state/ (ALPHA.md (private notes)). TODO.md (private notes): the Discord secret is visible in the hub container's `/proc/1/environ` [R] | The admin write API must not be reachable from race servers. Fix P12 before WB3 goes live (D-WEB9) |
+
+---
+
+## 3. Architecture
+
+### 3.1 The picture
+
+```
+ Browser ──HTTPS──> Caddy (existing domain, D10)
+                      ├── /v1/*  /device*  /auth/*   ──> hub_stub.py      127.0.0.1:47800   (unchanged)
+                      ├── /alpha/*                   ──> alpha.caddy (unchanged)
+                      └── everything else            ──> ssx3-web (ASP.NET Core)  127.0.0.1:47810
+
+ ssx3-web ──HTTP over a Unix socket──> hub internal API  /srv/ssx3/web/sock/internal.sock  (new, H2)
+     │                                     └── hub: hub_state.json, results.db (new, H1), runs/, crash/
+     └── web.db (SQLite, its own: roles, audit, news, deletion requests)  /srv/ssx3/web/data/
+```
+
+### 3.2 One writer per piece of data (D-WEB1)
+
+| Data | Writer | The web's access |
+|---|---|---|
+| Accounts, identities, bans, invites, refresh families, maintenance | hub (hub_state.json) | through internal API calls only |
+| Lobbies, live races, the queue | hub (memory) | read through internal API calls |
+| Race results, runs, boards | hub (results.db, H1) | read through internal API calls |
+| Crash texts | hub (crash/) | read through internal API calls (admin) |
+| Web roles, audit log, news posts, deletion requests | web (web.db) | direct (EF Core) |
+| ASP.NET Data Protection keys | web | a directory, 0700 |
+
+**Why the API and not the hub's files:**
+- It keeps the Python and C# sides from depending on each other's schemas.
+- It avoids two processes sharing SQLite files across containers: a WAL database on a read-only mount needs care.
+- It means the web never sees token hashes.
+- If the "real backend" (ALPHA.md (private notes) 9.2) replaces hub_stub.py, only the internal API's contract has to survive.
+
+The web caches what it reads (section 3.4), so the hub's load stays tiny.
+
+### 3.3 Why a separate process (D-WEB2)
+
+- **The hub is one process with one global lock and a 2.5 GB cap.** Page rendering, Discord round-trips for web sign-in and
+  admin grids don't belong under that lock.
+- **The web can be released, restarted and rolled back without touching live races.**
+- **The web runs as its own uid in its own container.** Race servers (P12) and the hub can't read the web's
+  secrets, cookies' keys or web.db, and the web can't read the hub's.
+
+### 3.4 Stack (D-WEB3): ASP.NET Core + Blazor on .NET 11
+
+**The stack:**
+- **.NET 11** [R, verified 2026-12-10 against Microsoft's release metadata]: GA; 11.0.1 / SDK 11.0.101 (2026-12-08,
+  a security release) is the pin. STS, end of support 2028-11-14, the same day as .NET 10 LTS. Plan the move to
+  .NET 12 (LTS) when it ships.
+- ASP.NET Core, Blazor Web App, C#.
+- EF Core with SQLite for web.db, so a later move to Postgres is a provider swap.
+- No Blazor WebAssembly in v1: nothing on the site needs offline use or client-side computation.
+
+**Render mode by area (D-WEB4):**
+
+| Area | Render mode | Why |
+|---|---|---|
+| Public pages (home, status, boards, tracks, profiles, results, news, legal) | **Static server-side rendering** + enhanced navigation, no circuit | Fast first paint, cacheable, indexable later, almost no JavaScript, no per-visitor server state |
+| Signed-in account pages | Static SSR with enhanced forms | Forms post normally; no circuit needed |
+| Admin panel | **Interactive Server** | Live dashboard, grids, dialogs; its users are few, so the circuits' cost doesn't matter |
+
+**.NET 11 features this design relies on.** Verify each name against the docs before use (section 0, rule 3).
+
+| Feature (as presented at .NET Conf 2026) | Where it's used |
+|---|---|
+| Automatic CSRF protection from the browser's fetch-metadata headers, on by default | Every form and admin action. Don't hand-roll anti-forgery tokens; keep Blazor's form antiforgery as it ships |
+| QuickGrid in static SSR (sorting and paging through URL query strings) | Leaderboard boards, race history, public lists |
+| The new `CacheView` component (vary by query values, expiry, HybridCache) and `[OutputCache]` | A board's rows (vary by board, page, sort), track pages, the status block (short expiry) |
+| Client-side validation in static SSR; TempData and session values as component parameters | Account forms (rider name). Post-redirect-get confirmations ("Name changed") |
+| Async validation (`AsyncValidationAttribute`, `IAsyncValidatableObject`) with a pending state in `EditForm` | The rider-name check: it asks the hub whether the name is free, taken, reserved or on cooldown, and the field shows a spinner (the hub's own rules: 3-12 characters, `[A-Za-z0-9_-]`, 30-day cooldown) |
+| Label and DisplayName components | Every form label, read from the model's `[Display]` |
+| Persistent component state (`[PersistentState]`, .NET 10) | Admin pages load once while prerendering, not twice |
+| Circuit persistence on disconnect, `RequestCircuitPauseAsync` on graceful shutdown, and the auto-pause package | Admin sessions survive a web release (ssx3-ops web restart pauses circuits first) and idle tabs free memory |
+| SignalR / Blazor Server authentication refresh on the open connection | A revoked admin role or a ban takes effect in an open admin panel without a reload (it refreshes on the auth refresh interval) |
+| C# unions, serialized by System.Text.Json and described in OpenAPI 3.2 | Internal API result types (e.g. a race result that is either a Race, a Jam or a Showoff). Use them only if the hub side can produce the same JSON shapes; contract tests decide |
+| Virtualize: variable-height items, `ScrollToItemAsync`, anchor modes | Admin audit log and account list; the live log tail on the dashboard |
+| Aspire (with the Python app integration), Razor tooling | Local dev: one AppHost runs `hub_stub.py`, `fake_discord.py` and the web together |
+
+**Not used in v1:** the Blazor AI components and AG-UI. They are experimental or in preview (section 10, "later").
+
+### 3.5 Hub-side changes (Python, `ssx3/tools/online/hub_stub.py`), H1-H6
+
+These land in the hub first, each with self-tests, and `hub_check.sh` must still pass. The web depends on them.
+
+**H1. The results store** (this is LEADERBOARDS L1; it doesn't need Q-LB answers to *record* results, only to
+*rank* them).
+- **2026-12-10: the game session's round LB1 builds it** (fork issue #20, the 0.6.0 update). Its schema and the
+  "API v1" section of LEADERBOARDS.md (private notes) replace the proposal below. What the web asked for, and LB1 agreed to: one
+  query function per read, taking the account explicitly, with one JSON row shape served on the game's
+  `/v1/records*` and later on this internal API as `/i/v1/records*`; URL-safe board ids with metadata (game or
+  pack, peak, event, COURSES key and title, value kind, better, entry count, current epoch, updated_at / ETag); raw
+  values (ms, points); paging with a total and a stated tie rule; `run_key` on rows; the current rider name; an
+  epoch list; moderation columns and functions; race-level records with every rider, AI and DNFs; "Deleted rider"
+  behind one function. The internal socket itself (H2) is scheduled with WB5 or earlier.
+- Python `sqlite3`, `state/results.db`, WAL. The hub is its only writer.
+- Each finished race is written in one transaction when `finish` runs.
+- Tables (a proposal; the agent refines it with LEADERBOARDS.md (private notes)):
+  - `schema_version`.
+  - `races`:
+    - `run_key` (the run folder name; unique);
+    - `started_at`, `ended_at`;
+    - `outcome`;
+    - track `pack`, `location`, `engine`, `title`, `mode`, `type`, `format`, `event`;
+    - `rules_json`, `from_lobby` (bool, not the code);
+    - `build`, `data_hash`, `epoch`.
+  - `race_riders`:
+    - `run_key`, `slot`, `account_id` (NULL for AI);
+    - `name_at_time`, `character`;
+    - `place`, `finished`, `dnf`, `auto`, `time_ms`, `score`, `match_total`.
+  - `race_heats`: `run_key`, `slot`, `heat`, `place`, `score`, `dnf`.
+  - `runs`: LEADERBOARDS.md (private notes)'s eligible rows (board, account, value, `run_key`, heat, epoch, `removed_at`, `removed_by`, `removed_reason`).
+  - `boards`: the catalogue from `COURSES`.
+- **Keep results after an account is deleted?** Q-WEB8. Suggested: the rows stay, but the account id is nulled and the name
+  becomes "Deleted rider".
+- Backups: `ssx3-ops backup` already tars state/, so results.db rides along. Use `sqlite3 .backup` or the
+  `VACUUM INTO` API for a consistent copy instead of tarring a live WAL file.
+
+**H2. The internal API.** JSON over HTTP on a **Unix socket**, not TCP:
+- the socket is `/srv/ssx3/web/sock/internal.sock`, mode 0660, group `ssx3web`;
+  - `sock/` is a dedicated directory, setgid, group `ssx3web`, so the socket the hub creates (running as `ssx3`)
+    inherits the group;
+  - the directory, not the file, is mounted into both containers (read-write for the hub). A bind-mounted socket
+    file goes stale when the hub restarts and recreates it;
+  - `ssx3-hub.service` needs that one new mount;
+- the hub serves it on its own thread (`socketserver.UnixStreamServer` with the hub's existing handler pattern);
+- Caddy never routes it.
+
+Requests carry:
+- `Authorization: Bearer <secret>`, from a file the hub reads **on stdin at start**, like `discord.env`, so it is in
+  no environment and on no disk the ssx3 uid can read (D-WEB9);
+- `X-Actor: <web account id>` and `X-Reason: <text>` on every write. The hub logs them next to the action.
+
+The contract lives in the fork as an OpenAPI document (`ssx3/web/contracts/internal-api.yaml`), checked by tests on
+both sides.
+
+Endpoints (v1):
+
+| Call | What | Notes |
+|---|---|---|
+| `GET /i/v1/status` | The `/v1/status` payload + accepted builds + maintenance + max races + uptime | No build-header gate |
+| `GET /i/v1/accounts?query=&after=&limit=` | The account list (admin) | Keyset paging. Discord id and name only in this admin view |
+| `GET /i/v1/accounts/{id}` | One account: name, created, invite note, banned, lobby, racing, signed in, build, families (id, created, last used, expires; never hashes) | Admin, and the account owner (the web checks which) |
+| `GET /i/v1/accounts/by-discord/{discord_id}` | Account id + status (ok, banned, none) | Web sign-in. Returns nothing else |
+| `GET /i/v1/names/{name}` | free, taken, reserved, invalid, cooldown (with until) | Feeds async validation |
+| `PUT /i/v1/accounts/{id}/name` | Rename with the hub's rules | Owner (cooldown applies) or admin (`force`, audited) |
+| `POST /i/v1/accounts/{id}/kick`, `/ban`, `/unban`, `/revoke`, `/delete` | The admin socket's verbs, structured | `ban` also accepts `discord:ID` before an account exists (as today) |
+| `DELETE /i/v1/accounts/{id}/families/{fid}` | Sign a device out | Owner or admin |
+| `GET /i/v1/invites`, `POST /i/v1/invites {note}`, `DELETE /i/v1/invites/{note}` | Invites | The new code comes back **once**, in the POST reply only |
+| `PUT /i/v1/maintenance {message}` / `DELETE` | Kill switch level 1 | Admin |
+| `GET /i/v1/races/live`, `POST /i/v1/races/{id}/end` | Live races | Admin |
+| `GET /i/v1/races?account=&track=&after=&limit=`, `GET /i/v1/races/{run_key}` | Race history and one result (H1) | The public view drops AI slot details it doesn't need, and never shows Discord data |
+| `GET /i/v1/records`, `GET /i/v1/records/{board}?epoch=&page=&around={account}`, `GET /i/v1/accounts/{id}/records` | Boards (WB5), mirroring LEADERBOARDS.md (private notes) API v1 | Public fields only |
+| `POST /i/v1/runs/{id}/remove {reason}`, `/restore`; the same for all of an account's runs, on one board or all | Leaderboard moderation (Q-WEB8), with an action log the panel lists | Moderator |
+| `GET /i/v1/crashes?after=`, `GET /i/v1/crashes/{id}` | Crash texts (30 days) | Admin |
+| `GET /i/v1/accounts/{id}/export` | Everything the hub holds about the account, as JSON | Owner (data export) |
+
+**H3. The rider-name check** is the same code path `PUT /v1/me/name` uses today. Refactor it so both callers share it.
+
+**H4. Hide the hub's `/auth/*` page details from the web.** Nothing changes for the game: its device flow stays as it is.
+
+**H5. Live data for the admin dashboard.** The web polls `GET /i/v1/status` and `/races/live` every 3 s while a
+dashboard circuit is open, and the polling stops when the circuit auto-pauses. There is no new event stream in v1.
+
+**H6. Tests:**
+- `hub_stub.py --self-test` gains internal-API cases: auth refused without the secret; a write without `X-Actor` refused.
+- `hub_fuzz.py` gains the socket.
+- A results.db fixture builder makes web tests deterministic.
+
+### 3.6 Signing in to the website (D-WEB5)
+
+- **Flow:** ASP.NET Core's OAuth handler for Discord (the `AspNet.Security.OAuth.Discord` package; verify its .NET
+  11 version).
+  - Scope `identify` only. PKCE if Discord accepts it; verify.
+  - Callback path `/signin-discord`, **registered as a second redirect URI in the existing Discord application**
+    (a user action: Q-WEB3).
+  - The secret comes to the web through systemd `LoadCredential=` from `/etc/ssx3/web-discord.env` (root 0600). It
+    never goes in environment variables or the image.
+- **After Discord** (`GET /i/v1/accounts/by-discord/{id}`):
+  - `ok`: sign in.
+  - `banned`: a "This account can't sign in" page.
+  - `none`: the "SSX 3 Online is invite-only: redeem your invite in the game's sign-in" page. The web creates no accounts (D1).
+- **Session:**
+  - A cookie named `__Host-ssx3web`: Secure, HttpOnly, SameSite=Lax, Path=/.
+  - Players: 8 hours sliding, 7 days maximum.
+  - Admins: 1 hour idle.
+  - The claims hold only the hub account id, the rider name and the web roles. The Discord id is never in the
+    cookie and never in a page.
+- **Revalidation:** `OnValidatePrincipal` re-checks the account's status (ok or banned) and roles at most every 5
+  minutes, with a cache. Admin circuits use the .NET 11 authentication refresh, so a ban or role removal ends access
+  in an open panel too.
+- **Step-up for destructive admin actions** (ban, delete, end all races, maintenance, roles): the sign-in must be
+  fresher than 15 minutes, or the admin goes back through Discord. The action also needs a typed reason and a
+  confirm dialog.
+- **Sign-out** clears the cookie. Game sessions are separate and untouched; signing out devices is a separate,
+  explicit action.
+
+### 3.7 web.db (EF Core, SQLite, migrations in the repo)
+
+- `roles`: `account_id`, `role` (`moderator` | `admin`), `granted_by`, `granted_at`.
+  - Bootstrap: `ssx3-ops web role grant <account-id> admin`, which runs the web image's CLI as root. The web UI can't
+    grant the first admin.
+- `audit_log`, append-only (no UPDATE or DELETE in code or migrations): `at`, `actor_account_id`, `action`, `target`,
+  `reason`, `result`, `request_id`. Every write the web sends to the hub is logged here **and** by the hub (H2).
+- `news_posts`: `slug`, `title`, `body_md`, `published_at`, `author_account_id`, `kind` (news, patch).
+- `deletion_requests`: `account_id`, `requested_at`, `state`, `handled_by`.
+- Backups: `ssx3-ops backup` adds `/srv/ssx3/web/data` (a `VACUUM INTO` copy) and the Data Protection keys.
+
+### 3.8 Deployment on the alpha VPS (D-WEB6)
+
+**Container**
+- An `ssx3-web` container: a pinned `mcr.microsoft.com/dotnet/aspnet:11.0` digest, built from
+  `ssx3/web/deploy/Dockerfile`.
+- `--user ssx3web`: a new system user. It is not `ssx3`, and the race servers can't become it.
+- Run options: `--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 400m
+  --pids-limit 256 --network host`.
+- It listens on `127.0.0.1:47810` (Kestrel, loopback only).
+- Mounts:
+  - `/srv/ssx3/web/data` (rw: web.db and the keys);
+  - `/srv/ssx3/web/sock/` (the internal socket's directory, section 3.5 H2). It holds nothing else.
+  - **No** state/, runs/, discs/ or crash/.
+- The unit is `ssx3-web.service`, shaped like `ssx3-hub.service`.
+
+**Releases**
+- `/srv/ssx3/web/releases/<id>/` holding the published app and SHA256SUMS, plus a `current` symlink.
+- New `ssx3-ops` verbs: `web-release-add`, `web-release-use`, `web start|stop|restart|status`, `web role ...`.
+- A web release never needs a hub release, and the other way round.
+
+**Configuration**
+- `/etc/ssx3/web.env` holds the public origin, the Discord client id, the feature flags (section 4) and the cache
+  times. It is never in git.
+- The site's own hostname is read from config, never compiled in.
+
+**Graceful restart**
+- On SIGTERM the app pauses live admin circuits (`RequestCircuitPauseAsync`, then a short delay) before stopping.
+
+**Memory budget** [I]
+- The box has 3.7 GB, and the hub is capped at 2.5 GB.
+- The web should idle under 150 MB, with a cap of 400 MB. Measure it in WB1 and record it in OPS.md (private notes).
+
+### 3.9 Caddy (ALPHA.md (private notes) D10: same domain, no DNS change)
+
+- A new site mode `web` (`vps/caddy/web.caddy`) = today's `hub.caddy` routes, plus a final `reverse_proxy 127.0.0.1:47810`
+  for everything else.
+  - `ssx3-ops site web` switches to it; `site hub` stays as the rollback.
+  - Blazor's paths (`/_blazor`, `/_framework`, `/_content`) don't collide with `/v1`, `/device*`, `/auth/*` or `/alpha/*`.
+- Keep the site-wide `X-Robots-Tag: noindex` until the user makes the site public (Q-WEB2). The web adds a
+  `robots.txt` to match.
+- Security headers are the app's job (section 7), so they're tested with the app. Caddy keeps HSTS.
+- Caddy still writes no access log. The web logs no IPs (section 7).
+- The hub's own pages (`/device`, the invite form) stay in the hub. The web links to them and copies their colours.
+
+### 3.10 Environments and tooling
+
+**Local dev** [verify the Aspire API names]
+- An Aspire AppHost (`ssx3/web/src/Ssx3Web.AppHost`) runs:
+  - `hub_stub.py` (non-alpha mode, or `--alpha` with `fake_discord.py`);
+  - `fake_discord.py`;
+  - the web, with the internal socket and secret wired in.
+- One F5 gives the whole stack, with the Aspire dashboard for logs and traces.
+- The Discord handler is pointed at `fake_discord.py`'s endpoints in Development only.
+
+**Toolchain** (Q-WEB1; built in WB0)
+- The workspace rule is that nothing gets installed on the main PC.
+- The suggestion was the pinned SDK container. The `ssx` distro has no Docker and no passwordless sudo, so WB0 does
+  the same thing without a container: `web/build.sh` pins the SDK tarball by version and sha512 (from Microsoft's
+  release metadata) and unpacks it into DEPS (`tools/pc/env.sh`, like `tools/pc/fetch_deps.sh`). Nothing is
+  installed system-wide; telemetry is off. The deploy image (WB1) still uses the pinned container images.
+- Playwright's Chromium goes into DEPS too (`build.sh browsers`). The three system libraries it lacked on the
+  distro (libnss3, libnssutil3, libnspr4) are unpacked from `apt-get download` into DEPS, without sudo.
+- Visual Studio on Windows is optional, and the user's choice.
+
+**CI** (Q-WEB4; `.github/workflows/web.yml` since WB0: `build.sh` itself, so CI and the PC run the same SDK; the
+contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/**` join with WB1; the SBOM later)
+- A GitHub Actions workflow in the fork, limited to `web/**` and `tools/online/**` paths:
+  - restore with lock files;
+  - build with warnings as errors;
+  - unit, bUnit and contract tests;
+  - Playwright end-to-end tests against `hub_stub.py` + `fake_discord.py`;
+  - `dotnet list package --vulnerable`;
+  - an SBOM.
+- No secrets in CI.
+
+---
+
+## 4. Information architecture
+
+**Feature flags** (web.env):
+- `Site__Public`: false until Q-WEB2/Q-LB6. When false, every page except home, status, legal and sign-in needs sign-in.
+- `Site__Leaderboards`: off until WB5.
+- `Site__Downloads`: off until Q-WEB7.
+
+| Route | Page | Render | Who | Cache | Round |
+|---|---|---|---|---|---|
+| `/` | Home: status block, the latest news, the board highlights | static SSR | public* | CacheView 30 s (status) / 5 min (rest) | WB1 |
+| `/status` | Server status: up or maintenance message, riders online, races, queue, accepted build | static SSR | public | 15 s | WB1 |
+| `/news`, `/news/{slug}` | News and patch notes | static SSR | public* | OutputCache 10 min, evicted on publish | WB6 |
+| `/leaderboards` | Board index: game tabs (SSX 3 / SSX (2000) / SSX Tricky / Custom) and Peak / Event filters, like the track browser | static SSR | public* | 5 min | WB5 |
+| `/leaderboards/{board}` | One board: QuickGrid (place, rider, character, value, date, build), paging and sort by URL, "Jump to me" when signed in | static SSR | public* | CacheView by board, page and sort, 60 s | WB5 |
+| `/tracks/{track}` | Track page: an original SVG illustration, facts, its boards' top 5s, recent races | static SSR | public* | 5 min | WB5 |
+| `/riders/{name}` | Rider profile: name, member since, level hexagon (empty until progression), riders list (character names), bests per board, recent races | static SSR | public* | 2 min | WB4 / WB5 |
+| `/races/{run_key}` | Race result: the "Last match" card (places, slot colours, times, gaps / times / scores toggles, heats) | static SSR | public* | immutable once finished | WB4 |
+| `/account` | My account: rider name (async check), devices (sign out one or all), my races, export my data, request deletion | static SSR + enhanced forms | signed in | none | WB2 |
+| `/signin`, `/signout`, `/signin-discord` | Web sign-in (section 3.6) | static SSR | anyone | none | WB2 |
+| `/legal/privacy`, `/legal/terms`, `/legal/notices` | Privacy, terms (13+), font licences, and "not affiliated with Electronic Arts" | static SSR | public | 1 day | WB1 / WB7 |
+| `/get` | Get the game: what you need (your own disc), the clean exe for signed-in testers (if Q-WEB7), patch notes | static SSR | signed in | none | WB6 |
+| `/admin` | Dashboard: status, live races, queue, signed-in riders, maintenance toggle, recent audit | Interactive Server | moderator+ | none | WB3 |
+| `/admin/accounts`, `/admin/accounts/{id}` | Accounts: search, detail, kick, ban, unban, revoke, rename (force), delete | Interactive Server | moderator+ (delete: admin) | none | WB3 |
+| `/admin/invites` | Invites: create (shown once, copy button), list, uninvite | Interactive Server | admin | none | WB3 |
+| `/admin/races`, `/admin/races/{run_key}` | Live and past races, end a race, result detail with AUTO / bot ticks | Interactive Server | moderator+ (end: admin) | none | WB3 / WB4 |
+| `/admin/boards` | Moderation: remove or restore a run with a reason | Interactive Server | moderator+ | none | WB5 |
+| `/admin/crashes` | Crash texts (30 days) | Interactive Server | admin | none | WB3 |
+| `/admin/news` | Write, preview and publish news / patch notes (Markdown) | Interactive Server | admin | none | WB6 |
+| `/admin/roles`, `/admin/audit` | Roles; the audit log (Virtualize, filters) | Interactive Server | admin | none | WB3 |
+
+\* "public" means signed-in-only while `Site__Public` is false.
+
+**Admin capabilities by role** (D-WEB7):
+- Moderators: view accounts (without Discord ids), kick, ban, unban, revoke, remove or restore runs.
+- Admins: everything a moderator can do, plus:
+  - Discord ids;
+  - invites;
+  - maintenance;
+  - max-races;
+  - ending races;
+  - deleting accounts;
+  - crash texts;
+  - news;
+  - roles.
+- **Never on the web:** stopping or cutting the service (kill switch levels 2-3), releases, restore, image builds,
+  the site mode. They stay root-only through `ssx3-ops` over SSH. The web can't be the off switch for the thing it
+  runs behind, and the web never holds root.
+
+---
+
+## 5. Pages: what each one must get right
+
+- **Home.**
+  - Layout: the hub's frame.
+    - A top-left orange plate reading "Online".
+    - Top-right chips: "Alpha server" + ping bars (decorative, from status), and the signed-in rider's name + hexagon.
+    - On the left, a hero tile: "Get the game" for guests, or "Your last race" when signed in.
+    - On the right, the "Online now" panel: riders, races, searching, the maintenance message in amber.
+  - Below: the latest news, then three board highlights.
+  - No 3D riders: use original illustrated SVG riders, if any (section 6.8).
+- **Status.**
+  - One glass panel: a state chip ("Online" lime / "Maintenance" amber / "Unreachable" red), the counts, the
+    accepted build ("ALPHA 0.4.1"), and the last update time.
+  - "Unreachable" means the web couldn't reach the internal socket. Say so honestly; never fake it.
+- **Leaderboards.**
+  - Boards follow LEADERBOARDS.md (private notes) exactly: one per track × event × kind; lower is better for Race, higher for Jam scores.
+  - Rows show the rider name, never a Discord name.
+  - Times are shown as `m:ss.cc` from `time_ms`, which runs on the game clock: 60 ticks a second since fork f2dab81b.
+    HUB.md 14.4's "59.94" is stale.
+  - Your row uses the hub's "your row" wash. Places 1-3 use gold `#F5C83C`, silver `#C8D0D8` and bronze `#C8803C`
+    numerals.
+  - Removed runs are invisible to the public and shown struck through in admin.
+- **Race result.**
+  - Mirrors the lobby's Last match card: place, slot colour bar, name, character, badges (YOU / AI / AUTO),
+    value, and the "Show gaps / Show times / Show scores" toggles (links with `?view=`).
+  - Matches show their heats. Showoff shows the winner.
+  - AI rows say "AI rider" and carry no profile link.
+- **Rider profile.**
+  - Shows only public fields: rider name, member since, riders list order, bests per board, recent races (Q-WEB9).
+  - Deleted accounts return 404.
+  - Name history is not shown.
+- **Account.**
+  - **Rider name:** the hub's rules, with an async availability check and a spinner, and the "Name changed" message
+    via TempData.
+  - **Devices:** a list of sign-in families (created, last used, expires) with "Sign out" and "Sign out everywhere".
+  - **Export:** a JSON download of what the hub and web.db hold about the account.
+  - **Delete:** a request with a typed confirmation. An admin executes it (Q-WEB8 says whether that becomes self-serve).
+- **Admin dashboard.**
+  - The same panels, live: status, live races (track, mode, riders, elapsed; "End" behind a confirm dialog),
+    signed-in riders with their builds (amber when off the current build), and the maintenance switch with its message.
+  - It uses the hub's dialog ("End the race?") and toast ("Race ended") patterns.
+- **Admin accounts.**
+  - A QuickGrid with search; the detail is a sheet sliding in from the right, like the hub's Match options sheet.
+  - Each action needs a reason, and step-up for destructive ones. The audit row is linked from the toast.
+- **Admin invites.**
+  - The new code is shown once, in the hub's 8-cell code style, with a Copy button and a warning that it won't be shown again.
+  - The note is required.
+  - Never log the code (privacy rule).
+
+---
+
+## 6. Design system: the hub, on the web
+
+### 6.0 The design variants (WB0's look, 2026-12-10)
+
+Before WB0's gallery, four directions were drawn as a claude.ai design canvas, "Website design variants" (private to
+the user): https://claude.ai/artifact/RPNDUawKRdWgxi7knH2wBd. Each row is one direction with the same four screens and
+the same sample data: Home, the Snow Jam race board, the admin dashboard, and a race result on a phone (390 px). The
+pages are fluid. Riders, times and counts are made up; the course names are the game's (hub_stub.py COURSES). No game
+art: OFL fonts and SVG drawn for the canvas (D-WEB8). The canvas loads its fonts from Google Fonts; the site self-hosts.
+
+| | Direction | Fonts | In short |
+|---|---|---|---|
+| A | **Hub**: this section as written | Audiowide, Saira | Glass chamfered panels on the navy-to-teal backdrop, the orange plate, outlined italic numerals, the hub's badges and slot colours. The closest to the game; heavy on long reading pages |
+| B | **Whiteout**: daylight editorial | Saira Extra Condensed, Saira | Snow-white ground, navy ink, one orange accent, huge condensed headlines, hairline rules, flat poster art. Best for long pages and going public; the furthest from the hub |
+| C | **Timing**: data first | Barlow Condensed, Barlow, JetBrains Mono | A near-black race-timing screen: monospaced times, the six slot colours as the colour system, a live strip, dense tables. Best for boards and admin, cheapest to build; cold for newcomers |
+| D | **Trail Map**: the mountain as a resort map | Overpass, Overpass Mono | Navy signboards, a drawn map of the three peaks, colour = peak (green, blue, black), shape = event (circle Race, square Slopestyle, diamond Big Air, double diamond Super Pipe, triangle Backcountry), the status as a lift board. The most original; the most art to keep up |
+
+**The pick (Q-WEB13; the user's choice, 2026-12-10): A, Hub.** Sections 6.1-6.8 stand as written,
+with the canvas's row A as the gallery's reference beside the UX1 prototype. One correction came from drawing it: the
+hub's plate gradient `#FF8638 → #E9530F` gives white text 2.4:1 at its light end (large text needs 3:1), so the site's
+plate is `#EE5A14 → #D4470C` (3.4:1 at its lightest) and primary buttons `#CC450C → #B23A09` (4.75:1 at their
+lightest) [computed]; on dark panels, a gap behind the leader reads in `#FF9A9A`. Sections 6.5 and 6.6 carry these.
+
+**Fonts with a Reserved Font Name.** Audiowide (A) and Saira Extra Condensed (B) have one (the RFN list in
+github.com/google/fonts, checked 2026-12-10); Saira, Barlow, JetBrains Mono and Overpass do not. Under the OFL a
+modified font may not keep a reserved name, and the OFL FAQ counts subsetting as a modification. So section 6.4's
+"subset to Latin" needs a check in WB0 for those two: serve the unmodified font files, or rename the subsets.
+
+### 6.1 Sources (in order)
+
+1. **The UX1 prototype**, the user's private prototype page:
+   https://claude.ai/artifact/3vnhr3ZtXZ5Jdyq8eXA4u6. It is private to the user; read it with `read_artifact`.
+   - **If this session has no claude-artifacts connector,** the HTML is not on disk: `~/ssx-scratch-backup/ux1/` has
+     only `UX1.patch`. Ask the user to export it to `~/ssx-scratch-backup/ux1/online_hub.html` (outside git)
+     before WB0 (Q-WEB12).
+   - It's all CSS and SVG with Audiowide and Saira (OFL). It already has the chamfer `--cut` clip-path, the
+     panels, plates, badges, rows, the prompt bar and a design-system section.
+   - Start from its CSS. Replace its Google Fonts `<link>` with self-hosted files: no third-party requests.
+   - Its frames are `review/ux2/00_prototype_hub_16x9.png`, `review/ux4/00_prototype_lobby_16x9.png` and
+     `review/ux4/00_prototype_loading_16x9.png`. They predate H7: the prototype still has "pick" text and a crown
+     where the build now shows a HOST badge. Follow the build's current wording (UX1.md, HUB.md).
+2. **The build's numbers:**
+   - `ssx3/pc/ui/ui.h:82-90` and `ui.cpp`: palette, panel, focus box, toast, dialog, prompt bar;
+   - `ssx3/pc/hub/hublobby.cpp`: plate, buttons, badges, rows, track browser;
+   - `hubload.cpp` and `hubreturn.cpp`: cards and the backdrop;
+   - `ssx3/pc/net/colours.cpp:36-43`: the slot colours.
+   
+   Colours in code are `0xAABBGGRR`. Swap the bytes, e.g. `0xFF226AFF` is `#FF6A22`.
+3. **The current frames, for reference only, never on the site:**
+   - `review/ls/ls_8_results_jam.png` (results);
+   - `review/hl/hl18_gaps_card.png` (Last match);
+   - `review/tb/1080/02_popout_happiness.png` (track browser);
+   - `review/h5/1_account.png` (sign-in).
+
+### 6.2 What may be on the site (D-WEB8)
+
+| Allowed (original or freely licensed) | Never (disc data or EA's) |
+|---|---|
+| Every colour, gradient, geometry, metric and timing below; all UI copy the project wrote | FEFONT.SFN and the HUD font, even as a web font or a traced copy |
+| Audiowide and Saira (SIL OFL 1.1), self-hosted woff2, with the licence texts at `/legal/notices` | Rider portraits (CHARPIC), course pictures (COURSPIC), the FE ice backdrop and snowflake art, logos, models, sounds |
+| Original SVG: mountains and course silhouettes in the prototype's flat style, the hexagon, ping bars, pips, spinner, badges | Screenshots or video frames of the game |
+| Track, event and rider *names* as text (they describe the game) | The SSX / EA logos or their lettering; anything that looks official |
+| CC0 icons, if any are needed (re-fetch them from their source; the fork's `assets/` rule ignores the local copies) | PlayStation button glyphs from the disc. The web is mouse- and touch-first and needs none |
+
+A footer on every page: "A fan project. Not affiliated with or endorsed by Electronic Arts. SSX is a trademark of
+Electronic Arts. You need your own copy of the game." The site's name is Q-WEB5.
+
+### 6.3 Tokens (`ssx3/web/src/Ssx3Web/wwwroot/css/tokens.css`)
+
+```css
+:root {
+  /* ink */
+  --ink: #EAF7FF; --muted: #A9D6EA; --soft: #BFE3F2; --caption: #9FD3EA; --white: #FFFFFF;
+  /* signals */
+  --orange: #FF6A22; --orange-hi: #FF8638; --orange-lo: #E9530F; --orange-text: #C2410C;
+  --lime: #B8F03C; --amber: #FFC23D; --red: #FF4E4E; --violet: #B18CFF;
+  /* surfaces */
+  --bg-top: #0C2E5A; --bg-bottom: #04141E; --glow: rgb(120 214 245 / .19);
+  --panel-top: rgb(16 70 96 / .90); --panel-bottom: rgb(14 32 48 / .94);
+  --panel-line: rgb(120 214 245 / .32); --panel-toplight: rgb(200 240 255 / .22);
+  --dim: rgb(2 6 10 / .55);
+  /* places and slots */
+  --gold: #F5C83C; --silver: #C8D0D8; --bronze: #C8803C;
+  --p1: #46A0FF; --p2: #50E010; --p3: #FF9600; --p4: #EB6EC8; --p5: #F5E63C; --p6: #00D7D7;
+  /* geometry: chamfer cuts the top-right and bottom-left corners only */
+  --cut-l: 20px; --cut-m: 16px; --cut-s: 14px;
+  /* motion */
+  --t-focus: 120ms; --t-sheet: 220ms; --t-screen: 300ms; --t-shine: 500ms; --ease-out: cubic-bezier(.22,1,.36,1);
+}
+```
+
+What WB0 changed (the file is the reference now):
+- **Added:** the web plate and button gradients (`--plate-hi/lo` #EE5A14 -> #D4470C, `--btn-hi/lo` #CC450C ->
+  #B23A09; 6.0), `--gap` #FF9A9A for gap text (5.29:1 on the glass; `--red` is 3.30), `--bronze-text` #E0A066 for
+  bronze numerals (4.80:1; `--bronze` is 3.38), `--card-top/bottom`, the badge inks, `--hex-fill/line`, the fonts,
+  `--text-shadow`, `--gutter`, `--page-max`.
+- **Dropped `--chamfer`:** a custom property that uses `var(--c)` resolves where it is declared (`:root`), not where
+  it is used. Each chamfered class writes the polygon itself, from its own `--c`.
+
+### 6.4 Typography
+
+| Role | Font | Size, desktop → mobile | Hub equivalent |
+|---|---|---|---|
+| Plate / page title | Audiowide 400 | clamp(32px, 4vw, 48px) | 54 |
+| Section title, dialog title | Audiowide 400 | 28 → 24px | 40 |
+| Tabs | Saira 600 | 20px | 34 |
+| Body, rows | Saira 400 / 600 (names) | 16-17px | 22-27 |
+| ALL-CAPS captions ("NEXT RACE", "YOUR PLACE", "RIDERS") | Saira 600, letter-spacing .06em | 12-13px | 15-20 |
+| Numerals (places, times, codes, big status) | Saira 800 italic, tabular figures; places outlined as in the prototype | 18-56px | 72 status |
+
+- Line height is 1.15 for display text and 1.5 for body text.
+- Text on the backdrop gets the hub's drop shadow: `0 2px 0 rgb(0 14 30 / .55)`.
+- Self-host the fonts: subset to Latin (except a font with a Reserved Font Name: section 6.0), `font-display: swap`, and preload the two that render above the fold.
+
+### 6.5 Components: hub element → Razor component (`Components/Hub/`)
+
+| Hub element (source) | Web component | Notes |
+|---|---|---|
+| Glass panel, `PcUiPanel` (ui.cpp:709) | `<HubPanel Cut="L">` | Gradient, 2px inner line, the 3px top light, chamfer 20 |
+| Title plate, `PcHubUiPlate` (hublobby.cpp:50) | `<HubPlate>` | Bleeds off the left edge, `#EE5A14 → #D4470C` (the hub's `#FF8638 → #E9530F` is too light for white text: 6.0), a "/" end at ~27.5° (skewX or clip-path), slides in from -120px |
+| Focus box, `PcUiFocusBox` (ui.cpp:717) | `:focus-visible` + `:hover` on `.hub-focusable` | Orange gradient, 3px inner white edge, nudge 6px right (rows, buttons) or up (cards), **one** shine sweep (a skewed white 50% band, 500 ms) when focus arrives. Keyboard focus must always be visible |
+| Buttons, `PcHubUiButton` | `<HubButton Kind="Primary/Secondary">` | Primary = plate gradient, chamfer 14; secondary = glass. At least 44×44 px tap target |
+| Badges YOU / HOST / AI / AUTO / NOW | `<HubBadge>` | 4px radius, the hub's fills: YOU white with `#C2410C`, HOST amber with `#4A3314`, AI `#CFE6F2` with `#0B3550`, AUTO violet with `#1A0F33`, NOW lime with `#082A1A` |
+| Level hexagon | `<LevelHex Value=?>` | Fill `#124A7A`, 2.5px `#78D6F5` line. Empty until progression exists |
+| Slot colour bar | `<SlotBar Slot="n">` | 5px bar, always next to a name or number, never colour alone |
+| Roster row / your row / open slot | `<HubRow>` | Your row: orange wash 19% → 3% and a 2px orange outline |
+| Results / loading card | `<RiderCard>` | Gradient `#0E4660 → #052030`, chamfer 16, start-number strip (orange for you). An original avatar takes the portrait's place (6.8) |
+| Track browser card | `<TrackCard>` | 140×184 ratio, an SVG illustration in place of COURSPIC, lime type label, NOW badge → "Record" or "New" |
+| Tabs (L1 / R1) | `<HubTabs>` | 5px orange underline on the active tab; inactive at 72%. Built in WB0 as a `nav` of links with `aria-current="page"`, not `role=tablist`: on the site each tab is its own URL (static SSR), and a tablist needs script for its arrow keys |
+| Sheet from the right | `<HubSheet>` | Admin detail panes, 220 ms enter, dims the page `--dim` |
+| Dialog, `PcUiDialog` | `<HubDialog Tone="Normal/Network/Error">` | Native `<dialog>`, a 6px violet or red top strip for the tones, the safe choice first and the primary last |
+| Toast | `<HubToast>` | Bottom-centre glass, slides up 16px, 2.4 s, violet or red edge tones. `role=status` |
+| Spinner, ping bars, search pips | `<HubSpinner>`, `<PingBars>`, `<Pips>` | SVG |
+| Prompt bar | Desktop admin only: a keyboard-shortcut bar (`/` search, `Esc` close sheet) | Optional; no controller glyphs on the web |
+| 8-cell code | `<CodeCells>` | Invite codes in admin |
+
+### 6.6 Making it a website
+
+- **Layout:**
+  - The hub's 1080-high canvas becomes a fluid page.
+  - The 64-unit safe margin becomes `padding-inline: max(24px, 4vw)`, with content capped at 1440px. The hub caps
+    ultrawide widths too.
+  - Breakpoints at 640, 960 and 1280. Panels stack on mobile.
+- **Backdrop:**
+  - The hub's own loading-screen gradient (`--bg-top → --bg-bottom`) with the low `--glow`, plus an original SVG
+    mountain line.
+  - Optional CSS snow, off when `prefers-reduced-motion` is set, and paused when the tab is hidden.
+  - The FE ice backdrop is disc art: don't use it.
+- **Accessibility (WCAG 2.2 AA)** [computed]:
+  - White on `#FF6A22` is about 2.9:1, so it **fails**, even for large text.
+  - Text on orange needs the darker end:
+    - white on `#E9530F` is about 3.7:1: plate titles at 24px+ bold only;
+    - the plate is `#EE5A14 → #D4470C` (3.4:1 at its lightest: titles 24px+ bold only), primary buttons
+      `#CC450C → #B23A09` (4.75:1 at their lightest: any text size);
+    - small text on or as orange uses `--orange-text #C2410C` (about 5.2:1 with white).
+  - Keep `#FF6A22` for edges, bars and focus rings.
+  - Ink, muted and lime on the panel colours pass.
+  - Slot colours are always paired with text.
+  - Every interactive control works by keyboard, with a visible focus.
+  - Dialogs trap focus.
+  - Motion respects `prefers-reduced-motion`: fades only, as UX1.md's rule says.
+- **Copy:**
+  - The hub's words: "Rider name", "Riders", "Last match", "YOUR PLACE", "Back to the lobby", "Online now", "AI rider", "AUTO".
+  - Sentence case, short.
+  - Times as `m:ss.cc`, scores as "1,234 pts", gaps as `+0:09.55` in `--red`.
+
+### 6.7 Motion map
+
+| Hub | Web |
+|---|---|
+| Screen enter: 300 ms, left panels from -60, right panels from +60 | Page enter (enhanced navigation): 300 ms, plate from -120px, panels ±24px |
+| Focus blend 120 ms + one 500 ms shine | `:hover` / `:focus-visible` transition 120 ms. The shine runs once per focus (animation on `:focus-visible`), never looping |
+| Sheet 220 ms; dialog 220 ms from 30 lower, cubic ease-out | The same |
+| Toast up 16, in 200 / out 300 ms | The same |
+| Match found orange wipe (0.7 s) | Used once: when a new personal best shows on a profile, or for the "New record" banner. Not on every load |
+
+### 6.8 Illustrations instead of disc art
+
+- **Tracks:** one SVG per course, a flat silhouette in the prototype's style (sky gradient, snow, a dashed orange
+  line for the route). They are original, kept in `wwwroot/art/tracks/`, and named by the hub's `COURSES` key.
+- **Riders:** no character art at all. Show a slot-coloured hexagon with the character's name as text ("Psymon").
+  Generic flat riders like the prototype's are allowed if made original.
+- **Don't name a folder `assets/`:** the fork's `.gitignore` rule `assets/` (line 17) matches it at any depth. Use
+  `wwwroot/art/` and `wwwroot/fonts/`.
+
+---
+
+## 7. Security, privacy and operations
+
+**Target:** OWASP ASVS 4.0 level 2. Keep a checklist in `ssx3/web/SECURITY.md` and walk it before WB7.
+
+**Auth and sessions:**
+- The settings in section 3.6.
+- No JWTs in the browser.
+- Data Protection keys are persisted to `/srv/ssx3/web/data/keys` (0700). Ask Q-WEB10 whether to also encrypt them
+  at rest with a certificate.
+- Sign-in attempts are rate-limited per IP: ASP.NET Core's rate limiter, fixed window.
+
+**CSRF:**
+- The .NET 11 default (fetch metadata) stays on, with Blazor's form antiforgery.
+- No state-changing GETs.
+
+**Headers (from the app):**
+- CSP: `default-src 'self'; script-src 'self'` (plus Blazor's nonce or hash if .NET 11 still needs one; .NET 11
+  improved strict-CSP support, so verify), `style-src 'self'`, `img-src 'self' data:`, `font-src 'self'`,
+  `connect-src 'self'`, `form-action 'self' https://discord.com`, `frame-ancestors 'none'`, `base-uri 'none'`.
+  - **As built (WB0):** no nonce or hash is needed. Blazor's `<ImportMap />` is left out (it renders an inline
+    script). `base-uri 'self'`, because `<BasePath />` renders `<base href="/">`. `object-src 'none'` added. Blazor
+    sends its own `frame-ancestors` header with compressed WebSockets: `Program.cs` sets it to `'none'` too
+    (`ContentSecurityFrameAncestorsPolicy`), so the two policies agree. `style-src 'self'` blocks `style`
+    attributes, so components style through classes only.
+- `Referrer-Policy: no-referrer`.
+- `X-Content-Type-Options: nosniff`.
+- `Permissions-Policy` locked down.
+- `Cross-Origin-Opener-Policy: same-origin`.
+- **No third-party requests**: no CDNs, analytics or fonts.
+
+**Input:**
+- Typed models with validation.
+- Markdown (news) is rendered with Markdig and then an allow-list HTML sanitizer.
+- Rider names are rendered as text only.
+
+**Authorization:**
+- Policies per action (`Moderator`, `Admin`, `AccountOwner`), checked on the server for every call. Hiding a button
+  is not a check.
+- The hub checks the bearer secret and logs `X-Actor`.
+
+**Secrets:**
+- Discord's client secret and the internal-API bearer come through systemd credentials. They are never in env vars,
+  never in the image, never in logs.
+- `/proc/1/environ` holds nothing secret (the lesson from TODO.md (private notes)'s AH item).
+
+**Privacy:**
+- Public pages show rider names only.
+- The Discord id and name are shown only to admins.
+- No IPs in the web's logs; Caddy has no access log.
+- Logs are kept 14 days (journald cap).
+- Data export and deletion (section 5).
+- A privacy policy listing exactly what ALPHA.md (private notes) 6.9 lists, plus web.db's tables.
+- The 13+ age line in the terms.
+- No cookies besides the session cookie and the antiforgery cookie, so no consent banner is needed. Say so in the policy.
+
+**Supply chain:**
+- Central package management (`Directory.Packages.props`) and lock files.
+- Pinned image digests.
+- A Dependabot / `dotnet list package --vulnerable` check in CI.
+- `<TreatWarningsAsErrors>`, nullable enabled, the .NET analyzers plus the new Blazor analyzers.
+
+**Observability:**
+- OpenTelemetry (traces, metrics, logs) to the Aspire dashboard in development.
+- On the box: journald (structured), and a `/healthz` on loopback that checks web.db and the internal socket.
+  `ssx3-ops status` shows it.
+- No third-party telemetry.
+
+**Ops runbook:**
+- Add OPS.md (private notes) section "web": install, release, rollback, roles, backup and restore, the site mode switch, and what to
+  do when the hub is down. The site shows "Unreachable" and its static pages still work.
+- The kill switch is unchanged. `cut` also switches Caddy to the placeholder, which takes the site down too. That's
+  intended.
+
+**Threat notes:**
+- **Race servers (P12)** must not reach `internal.sock`: separate uids plus the bearer read from stdin (D-WEB9).
+  Until P12 is fixed, ship the internal API **read-only** (no write verbs registered).
+- **A stolen admin cookie** is limited by the 1-hour idle timeout, step-up for destructive actions, the audit log, and
+  root being able to `ssx3-ops web role revoke`.
+- **Enumeration:** `/riders/{name}` reveals only what is public anyway. `by-discord` is internal only.
+
+---
+
+## 8. Quality bar
+
+**Tests:**
+- xUnit for services.
+- bUnit for components: each Hub component renders its states.
+- Contract tests: the web's internal-API client against `hub_stub.py` running for real (Python is already in the dev
+  container), and the hub's self-test against the same OpenAPI file.
+- Playwright end-to-end tests:
+  - web sign-in through `fake_discord.py`;
+  - rename with the async check;
+  - an admin ban that a second browser sees take effect;
+  - invite create;
+  - maintenance on and off;
+  - a board page's paging by URL.
+- axe-core accessibility checks inside Playwright on every page.
+- Visual snapshots of the component gallery (below).
+- **As built (WB0):** xUnit v3 on Microsoft.Testing.Platform (the .NET 10+ SDK no longer runs VSTest through
+  `dotnet test`; global.json names the runner). bUnit 2.x needs a `RendererInfo` set in tests. The browser tests run
+  axe (WCAG 2.2 AA tags plus best practice) at 1440 and 390 px, fail on any console error (a CSP violation is one),
+  on sideways scrolling, and on any text on the orange focus box that isn't white (axe can't measure text on a
+  gradient). The analyzer BL0016 (JS interop inside try/catch) is on.
+
+**A component gallery:** `/dev/gallery`, Development only, renders every Hub component in every state. It is this
+doc's section 6 made live, the first thing built in WB0, and the user's review surface for the look.
+
+**Performance budgets** (public pages, mid-range phone over 4G):
+- LCP under 2.0 s.
+- Under 60 KB of JavaScript: just blazor.web.js for enhanced navigation and forms. No WebAssembly download.
+- Under 150 KB of fonts.
+- A board page's server time under 50 ms when cached and under 300 ms when not.
+
+**Load:** a quick k6 or bombardier run against a board page and the status page on the box, and
+`ssx3-ops pauses` during it. The web must not starve race servers: give the web container fewer CPU shares than the
+hub (`--cpu-shares 256`).
+
+**Code conventions:**
+- Lines up to 120 characters, ASCII.
+- XML doc comments on public types.
+- Comments cite the round and this doc's section ("round WB3: ... (WEB.md 3.6)"), like the rest of the fork.
+
+---
+
+## 9. Repository layout (in the fork, public)
+
+```
+ssx3/web/
+  README.md                      how to build, run, test (no hostnames)
+  SECURITY.md                    the ASVS L2 checklist and threat notes
+  build.sh                       the pinned SDK (version + sha512, into DEPS; Q-WEB1, 3.10)
+  ART.md                         every served asset and its origin (a test enforces it: section 13)
+  tools/fonts.sh                 the fonts, rebuilt from pinned google/fonts files
+  Directory.Packages.props, global.json, .editorconfig, NuGet lock files
+  contracts/internal-api.yaml    the hub <-> web contract (OpenAPI)
+  src/
+    Ssx3Web/                     the Blazor Web App (pages, Components/Hub/, wwwroot/css|fonts|art)
+    Ssx3Web.Hub/                 the internal-API client (Unix socket HttpClient, typed models, caching)
+    Ssx3Web.Data/                EF Core web.db (roles, audit, news, deletion requests) + migrations
+    Ssx3Web.Cli/                 `role grant/revoke`, `migrate`, used by ssx3-ops
+    Ssx3Web.AppHost/             Aspire, dev only (hub_stub.py + fake_discord.py + web)
+    Ssx3Web.ServiceDefaults/
+  tests/  Ssx3Web.Tests/  Ssx3Web.Components.Tests/  Ssx3Web.E2E/ (Playwright)
+  deploy/ Dockerfile, ssx3-web.service, web.caddy, web.env.example (placeholders only)
+ssx3/tools/online/               hub-side changes H1-H6 (hub_stub.py, hub_admin.py, vps/ssx3-ops)
+docs/online/WEB.md              this doc (workspace); published to the fork as docs/online/WEB.md
+```
+
+`web.env.example` uses `example.invalid` as the domain and placeholder ids, never real values.
+
+---
+
+## 10. Milestones
+
+Each round lands with its tests green, the notes updated, and (from WB1 on) a release on the box the user can look at.
+
+| Round | What | Done when |
+|---|---|---|
+| **WB0** (landed 2026-12-10) | The user's Q-WEB answers. The toolchain (Q-WEB1). The solution skeleton, CI, tokens.css and the fonts; the component gallery with every Hub component | The gallery renders and passes axe (done). The user approves the look (their review, as UX1 was done: open) |
+| **WB1** | H2 read-only + H4 / H6 (status, accounts read). The web shell (frame, plate, footer, legal stubs), `/` and `/status`. The deploy: container, unit, `ssx3-ops web ...`, the `web` site mode | `/status` on the box shows live counts. `site hub` rolls back. The memory use is measured |
+| **WB2** | Web sign-in (the second redirect URI registered by the user), the session, `/account` (rename with the async check, devices, export) | A tester signs in on the web. Rename and sign-out-device work. A ban on the hub ends the web session within 5 minutes |
+| **WB3** | P12 fixed (or confirmed fixed). H2 write verbs. web.db roles and audit. Admin: dashboard, accounts, invites, maintenance, live races, crashes, roles, audit. Step-up | Every `ssx3-ops admin` verb the user uses day to day works from the web, audited on both sides. Levels 2-3 stay SSH-only |
+| **WB4** | H1 results.db (recording only). `/races/{run_key}`, recent races on profiles and in admin | A race on the box appears on the web after it ends and survives a hub restart |
+| **WB5** | After Q-LB1..6: boards and runs (LEADERBOARDS L1 ranking), `/leaderboards`, boards, track pages, moderation | Boards match the server's results. A removed run disappears publicly and is audited |
+| **WB6** | News and patch notes (admin editor). `/get` for testers (if Q-WEB7) | A post published in admin appears on `/news`, with its cache evicted |
+| **WB7** | Going public (Q-WEB2, Q-LB6): legal pages final, deletion flow, ASVS walk-through, `/security-review`, load test, drop `noindex` | The user flips `Site__Public` |
+| Later | Wiki / modding docs and a mod registry (roadmap 11). The launcher's signed update manifest API (TODO.md (private notes)). Replays (LEADERBOARDS L4 input logs). Ranked and friends pages (steps 7-8). An **admin assistant** with the Blazor AI components + AG-UI: approval-required tools over the internal API ("ban X?" needs a click), only once those packages are stable | Each needs its own design round |
+
+---
+
+## 11. Decisions this doc makes (D-WEB)
+
+| # | Decision |
+|---|---|
+| D-WEB1 | One writer per piece of data. The hub owns all game and account data; the web reaches it only through the internal API |
+| D-WEB2 | The site is a separate process and container, not part of hub_stub.py |
+| D-WEB3 | ASP.NET Core + Blazor on .NET 11, EF Core + SQLite for web.db, no WebAssembly in v1 |
+| D-WEB4 | Public pages are static SSR (cached); the admin panel is Interactive Server |
+| D-WEB5 | The web's own Discord sign-in and cookie session. It creates no accounts and issues no game tokens |
+| D-WEB6 | Same VPS, same domain (ALPHA.md (private notes) D10), its own uid, container and release line, loopback only behind Caddy |
+| D-WEB7 | The web gets kill switch level 1 only. Stop, cut, releases and restore stay root-only over SSH |
+| D-WEB8 | No disc data or EA art on the site. Audiowide and Saira (OFL), original SVG art, the hub's numbers |
+| D-WEB9 | The internal API is on a Unix socket, with a bearer read on stdin. It stays read-only until P12 is fixed |
+
+---
+
+## 12. Questions for the user (Q-WEB)
+
+| # | Question | Suggested |
+|---|---|---|
+| Q-WEB1 | Toolchain: how do we build .NET without installing on the main PC? | **Answered (2026-12-10): the suggestion.** Built without a container (no Docker in the distro): the SDK pinned by sha512 into DEPS (3.10) |
+| Q-WEB2 | When does the site go public (index, no sign-in wall)? This is also Q-LB6 (rider names on a public site) | **Answered (2026-12-10, relayed by the game session): the boards are public during the alpha**, with no sign-in to view them; rows show rider names only. Search indexing (dropping `noindex`) stays with WB7 |
+| Q-WEB3 | Register `https://<domain>/signin-discord` as a second redirect URI in the existing Discord app? (You do this in Discord's developer portal) | Yes, the same app: players see one consent screen |
+| Q-WEB4 | A GitHub Actions workflow in the public fork for `web/**`? | **Answered (2026-12-10): yes** (`.github/workflows/web.yml`) |
+| Q-WEB5 | The site's name and header text: "SSX 3 Online"? (the game's sign-in says "Sign in to SSX 3 Online"). "SSX" is EA's trademark | **Answered (2026-12-10): the suggestion**: "SSX 3 Online" as plain text, the not-affiliated footer, no logo art |
+| Q-WEB6 | Who gets roles at the start? | You as admin. Moderators later, by name |
+| Q-WEB7 | Should `/get` serve the clean exe zip to signed-in testers, replacing `/alpha/`'s per-tester basic-auth (D3)? | Yes after WB2: the account is the access control and is revocable. Keep `/alpha/` until then |
+| Q-WEB8 | Account deletion: self-serve or admin-executed? And when an account is deleted, its races (other riders' results) are kept and anonymized? | **Answered in part (2026-12-10, relayed by the game session):** a deleted account's runs stay on the boards as "Deleted rider". Removing records and deleting an account are separate: the admin panel moderates records on their own (remove or restore one run; all of an account's runs on one board or on every board; an action log), with no editing of values. Self-serve or admin-executed deletion: still open (suggested: admin-executed during the alpha) |
+| Q-WEB9 | Are a rider's recent races public on their profile, or only to themselves? | Public (names only), like the boards. Revisit with Q-LB6 |
+| Q-WEB10 | Encrypt the Data Protection keys at rest (a certificate on the box) or rely on file permissions? | File permissions (0700, its own uid) for the alpha |
+| Q-WEB11 | News: written in the admin panel (web.db), or Markdown files in the repo, published by release? | Admin panel for news. Patch notes generated from `tools/pc/RELEASES` |
+| Q-WEB12 | The UX1 prototype's HTML (original CSS/SVG) is only in your claude.ai artifact. Export it to `~/ssx-scratch-backup/ux1/online_hub.html` so the repo agent can read it? Then: copy its CSS into the repo, or keep it private? | Yes, export it before WB0. Copy its CSS tokens into `web/` (they're ours); leave the artifact private. (2026-12-10: a session with the claude-artifacts connector reads it directly, so the export is only needed for sessions without one). **Answered (2026-12-10): the suggestion** (tokens.css) |
+| Q-WEB13 | The site's look: which of the four directions in section 6.0 (A Hub, B Whiteout, C Timing, D Trail Map), or which mix? | **Answered (2026-12-10): A, Hub** (the user's choice); section 6.0 |
+
+---
+
+## 13. Risks
+
+- **The hub is a prototype** (ALPHA.md (private notes) 9.2: "No Postgres or Nakama until the real backend"). The internal-API contract
+  is the seam that lets a future backend replace hub_stub.py without the site changing. Keep the contract tests honest.
+- **A .NET 11 feature is still preview, or named differently than presented.** Section 0, rule 3: verify, fall back
+  to the .NET 10 way, and note it.
+- **Memory on a 3.7 GB box shared with live races.** Measure in WB1. If it's tight, the site can move to a second
+  small box later (the internal socket becomes mTLS over a private link: a new design round, not a hack).
+- **Copyright drift:** someone adds a screenshot or "just the logo". The WB0 CI step fails the build on any image in
+  `wwwroot` not listed in `web/ART.md` with its origin.
