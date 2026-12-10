@@ -17,11 +17,12 @@
 //    instance) with only its effect: hook wscript_callc answers AIEvent (cRider::flagEventWorld, as AIEventFunc) and
 //    Collect (the collectible's cash and event for that rider; no career record) and drops every other call (the
 //    debounce, the halo's removal, the burst, MakeDead: the shared object stays as it is for the others).
-//  - Drawing (hooks jam_pickup_hidden, jam_pickup_flight, jam_pickup_xf: cMoveNode::render; presentation only): the
-//    shown rider's (the local rider, or the watched one while spectating) taken pickups are not drawn; one in flight to
-//    it is drawn at its flight's place without its halo. The take's sound plays for the shown rider only (the game's
-//    icon sound plays for a local human; a watched rider's is played here; the collectible's chime, which the game
-//    plays for any taker, only for the shown rider).
+//  - Drawing (hooks jam_pickup_hidden, jam_pickup_flight, jam_pickup_xf, jam_pickup_box: cMoveNode::render;
+//    presentation only): the shown rider's (the local rider, or the watched one while spectating) taken pickups are
+//    not drawn; one in flight to it is drawn and culled at its flight's place, its halo with it (round PM, fork issue
+//    #39: the X's flight, which only the game's rule showed, and the icons' glow). The take's sound plays for the shown
+//    rider only (the game's icon sound plays for a local human; a watched rider's is played here; the collectible's
+//    chime, which the game plays for any taker, only for the shown rider).
 //  - Bursts (round PM, fork issue #39): the collide script's AddParticle (the take's particle burst, which the game
 //    adds to the shared move node) is the shown rider's only: its parameters (AddParticleFunc's defaults and the
 //    script's arguments) go to an emitter in host memory at the take's place, stepped on first-run ticks and drawn
@@ -44,6 +45,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "object/being.h"
+#include "object/effectmodifier.h"
 #include "object/movenode.h"
 #include "object/magnetmodifier.h"
 #include "object/modifierblock.h"
@@ -73,6 +75,8 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
 extern "C" int cBEEconInterface_getCollectableCash(void* self, int level);
 extern "C" void cRider_flagEventAddCollectible(void* rider, int level, int a2);
+extern "C" void cInstanceNode_buildMeshMat(tInstanceRecord* inst, int mesh, t4Matrix* out);
+extern "C" void cObjectInterface_renderSimpleLightHalo(t4Vector* pos, void* colour, int type, float size, float angle);
 extern const int AddParticleFunc_types[];   // AddParticle's argument types (eLunoVar_Int / eLunoVar_Float per word)
 
 namespace {
@@ -579,33 +583,87 @@ extern "C" int PcHook_jam_pickup_hidden(struct cMoveNode* node)
     return p && (p->taken >> slot & 1);
 }
 
-/** jam_pickup_flight (cMoveNode::render; presentation only): @return 1 when it is in flight to the shown rider */
-extern "C" int PcHook_jam_pickup_flight(struct cMoveNode* node)
+/**
+ * The way pickup @p node has flown to the shown rider: its flight's place less its home (the shared magnet's Offset,
+ * which a Jam never moves). @return 0 when it is not in flight to the shown rider
+ */
+static int FlightMove(cMoveNode* node, float* d)
 {
     PcJamPickups* s = PcNetFormatJamPickups();
-    if (!s || !node || !node->Instance || !MagnetOf(node))
-        return 0;
+    cMagnetModifier* g = s && node && node->Instance ? MagnetOf(node) : 0;
     const int slot = PcNetFormatJamShownSlot();
-    return slot >= 0 && FlightOf(s, node->Instance->m_RID, slot);
+    const PcJamFlight* f = g && slot >= 0 ? FlightOf(s, node->Instance->m_RID, slot) : 0;
+    if (!f)
+        return 0;
+    d[0] = f->off[0] - g->Offset.x;
+    d[1] = f->off[1] - g->Offset.y;
+    d[2] = f->off[2] - g->Offset.z;
+    return 1;
 }
 
-/** jam_pickup_xf (cMoveNode::render, the model's transform): a pickup in flight to the shown rider, at its place. */
+/**
+ * jam_pickup_flight (cMoveNode::render, before its modifier block's render; presentation only): a pickup in flight to
+ * the shown rider. The block (its halo at home) is not rendered: its halos are drawn here at the flight's place, as
+ * cHaloModifier::render draws each (the instance's mesh matrix's translation, moved by the flight's way), so the
+ * icon's glow flies with it as in the game's rule (round PM, fork issue #39). @return 1 when it is in flight to the
+ * shown rider
+ */
+extern "C" int PcHook_jam_pickup_flight(struct cMoveNode* node)
+{
+    float d[3];
+    if (!FlightMove(node, d))
+        return 0;
+    for (cEffectLink* e = node->ModifierBlock ? node->ModifierBlock->Effect.Next : 0; e; e = e->Next) {
+        if (e->getType() != cEffectLink::kEffect_Halo)
+            continue;
+        cHaloModifier* h = static_cast<cHaloModifier*>(e);
+        t4Matrix m;
+        cInstanceNode_buildMeshMat(h->Instance, h->Mesh, &m);
+        t4Vector at = m.row[3];
+        at.x += d[0], at.y += d[1], at.z += d[2];
+        cObjectInterface_renderSimpleLightHalo(&at, &h->Color, h->Type, h->Radius, h->Angle);
+    }
+    return 1;
+}
+
+/**
+ * jam_pickup_xf (cMoveNode::render, the model's transform): a pickup in flight to the shown rider, at its place. The
+ * transform moves by the flight's way from home: the root transform's translation goes to the flight's place, and the
+ * identity that a model with animation matrices is drawn with (the trick multipliers' spinning X: its matrices hold
+ * the world transform at home) becomes that move. Round PM (fork issue #39): the flight's place replaced the identity's
+ * translation, which drew such a pickup at about twice its coordinates, out of sight, from its flight's first tick.
+ */
 extern "C" void PcHook_jam_pickup_xf(struct cMoveNode* node, void* xf)
 {
     static t4Matrix sFlightXf;
-    PcJamPickups* s = PcNetFormatJamPickups();
     const t4Matrix** m = (const t4Matrix**)xf;
-    if (!s || !m || !*m || !node->Instance || !MagnetOf(node))
-        return;
-    const int slot = PcNetFormatJamShownSlot();
-    const PcJamFlight* f = slot >= 0 ? FlightOf(s, node->Instance->m_RID, slot) : 0;
-    if (!f)
+    float d[3];
+    if (!m || !*m || !FlightMove(node, d))
         return;
     sFlightXf = **m;
-    sFlightXf.row[3].x = f->off[0];
-    sFlightXf.row[3].y = f->off[1];
-    sFlightXf.row[3].z = f->off[2];
+    sFlightXf.row[3].x += d[0];
+    sFlightXf.row[3].y += d[1];
+    sFlightXf.row[3].z += d[2];
     *m = &sFlightXf;
+}
+
+/**
+ * jam_pickup_box (cMoveNode::render, its cull box; round PM, fork issue #39): a pickup in flight to the shown rider is
+ * culled at its flight's place, as the game's box moves with its magnet (cMoveNode::updateOverlapSystem). The shared
+ * magnet's stays at home, which the camera passes before the flight ends: the pickup would be culled there, or drawn
+ * without the clip flag where its model crosses the screen's edge.
+ */
+extern "C" void PcHook_jam_pickup_box(struct cMoveNode* node, void* box)
+{
+    static tBoundBox sFlightBox;
+    const tBoundBox** b = (const tBoundBox**)box;
+    float d[3];
+    if (!b || !*b || !FlightMove(node, d))
+        return;
+    sFlightBox = **b;
+    sFlightBox.MinPoint.x += d[0], sFlightBox.MinPoint.y += d[1], sFlightBox.MinPoint.z += d[2];
+    sFlightBox.MaxPoint.x += d[0], sFlightBox.MaxPoint.y += d[1], sFlightBox.MaxPoint.z += d[2];
+    *b = &sFlightBox;
 }
 
 /**

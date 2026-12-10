@@ -623,11 +623,12 @@ PC_HOOK_DECL(sun_flare, (struct cSunHalo* sun, int begin));
  * own catch, flight and take are the Jam's). wscript_callc (luno's VM, a script's C call): nonzero, handled, *ret set
  * (the Jam's take of a pickup for one rider runs the pickup's collide script with only its effect: the shared object is
  * not changed). jam_pickup_hidden (cMoveNode::render, after its visibility test): nonzero, the shown rider took it (not
- * drawn); jam_pickup_flight (the same): nonzero, in flight to the shown rider (no halo at its home); jam_pickup_xf (the
- * same, the model's transform just chosen): the flight's transform. Presentation only, both. jam_object_hits
- * (cRider::objectIntersect, the rider's static-object hits): a rider's own taken or in-flight pickups leave its hits
- * (*n less), as the game's hidden pickup is not hit: the rider's collision of the tick goes to whatever else it
- * touches. */
+ * drawn); jam_pickup_flight (the same): nonzero, in flight to the shown rider (its halos drawn at the flight's place,
+ * none at home: round PM); jam_pickup_xf (the same, the model's transform just chosen): the flight's transform;
+ * jam_pickup_box (the same, the cull box): the box at the flight's place (round PM). Presentation only, all four.
+ * jam_object_hits (cRider::objectIntersect, the rider's static-object hits): a rider's own taken or in-flight pickups
+ * leave its hits (*n less), as the game's hidden pickup is not hit: the rider's collision of the tick goes to whatever
+ * else it touches. */
 struct cMagnetModifier;
 struct cMoveNode;
 PC_HOOK_DECL_INT(jam_pickup_touch, (struct cMagnetModifier* magnet, int being));
@@ -635,6 +636,7 @@ PC_HOOK_DECL_INT(wscript_callc, (int func, int numArgs, void* args, void* ret));
 PC_HOOK_DECL_INT(jam_pickup_hidden, (struct cMoveNode* node));
 PC_HOOK_DECL_INT(jam_pickup_flight, (struct cMoveNode* node));
 PC_HOOK_DECL(jam_pickup_xf, (struct cMoveNode* node, void* xf));
+PC_HOOK_DECL(jam_pickup_box, (struct cMoveNode* node, void* box));
 PC_HOOK_DECL(jam_object_hits, (struct cRider* rider, struct tIntersectInfo* hits, int* n));
 
 /* Round MW (pc/net/viewer.cpp, pc/net/freeride.cpp; docs/online/MODES_ONLINE.md section 18.6): what one machine

@@ -1134,6 +1134,7 @@ void cMoveNode::render()
     int res;
     if (hasBox) {
         const tBoundBox* boundBox = getBoundBox();
+        PC_HOOK(jam_pickup_box, this, &boundBox);   // PC: a Jam pickup in flight: culled at its flight's place
 #if RETAIL_VTABLES
         sMnGfxVt_6298* vt = (sMnGfxVt_6298*)VPTR_OF(cGraphicsMan, gfx);
         char* thisp = (char*)gfx + vt[93].delta;

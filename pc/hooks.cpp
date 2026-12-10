@@ -39,7 +39,8 @@
 // marathon_results, marathon_lineup, marathon_rank, marathon_radar (pc/net/marathon.cpp);
 // net_trick_finish, net_trick_ranked, net_event_finish, net_contact_off, net_checkpoint, net_rider_clock,
 // net_hud_clock, net_sound_clock, rider_draw, net_hud_standings (pc/net/format.cpp);
-// jam_pickup_touch, wscript_callc, jam_pickup_hidden, jam_pickup_flight, jam_pickup_xf, jam_object_hits
+// jam_pickup_touch, wscript_callc, jam_pickup_hidden, jam_pickup_flight, jam_pickup_xf, jam_pickup_box,
+// jam_object_hits
 // (pc/net/jampickups.cpp);
 // world_alloc (pc/tracks/pools.cpp); track_packs_row, track_packs_select, track_packs_back, track_packs_return
 // (pc/fe/trackpacks.cpp); main_menu_online,
