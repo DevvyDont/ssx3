@@ -540,6 +540,15 @@ enum { kRumbleLeaseSamples = 12 };  ///< about 200 ms of vblanks
 static float gActLevel[kPlatInputPlayers][kPlatInputActuators];    // the game's last levels (after the routing)
 static int gActAge[kPlatInputPlayers];                              // the player's samples since the game set one
 static int gRumbleStops;                                            // leases ended (logged: the first 50)
+static int gRumbleSets;                                             // levels above 0 the game set (the exit's line)
+
+/** The run's rumble at the exit (round PM: the lease's test evidence). */
+__attribute__((destructor)) static void RumbleReport(void)
+{
+    if (gRumbleSets || gRumbleStops)
+        fprintf(stderr, "[input] rumble: the game set a motor above 0 %d times; %d leases ended\n", gRumbleSets,
+                gRumbleStops);
+}
 
 /** Ends @p player's rumble when the game has stopped driving it (a sample: one vblank of the player's). */
 static void RumbleLease(int player)
@@ -669,6 +678,7 @@ void PlatInputSetActuator(int player, int actuator, float level)
         player = 0;
     }
     if (player >= 0 && player < kPlatInputPlayers && actuator >= 0 && actuator < kPlatInputActuators) {
+        gRumbleSets += level > 0.0f;
         gActLevel[player][actuator] = level;
         gActAge[player] = 0;
         LiveActuator(player, actuator, level);
