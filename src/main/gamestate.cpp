@@ -359,6 +359,7 @@ void cGFTrackStartState::preloadInit()
     } else {
         cSSXScriptEngine_AppendStartSequence(ScriptEngine, 0);
     }
+    PC_HOOK(track_intro, &mPlayFirstTimeBCVideo); // PC: online, the backcountry's helicopter opening (pc/net/intro.cpp)
     mPreLoadState = 0;
 }
 #endif

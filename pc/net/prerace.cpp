@@ -46,6 +46,8 @@
 #include "main/ssxapp.h"
 #include "render/2drender.h"
 #include "render/graphicsman.h"
+#include "scripter/nislist.h"
+#include "scripter/ssxscriptengine.h"
 #include "ui/uiengine.h"
 
 #include "../../host/gfx/nullgraphicsman.h"
@@ -339,8 +341,9 @@ extern "C" void PcPreRaceBegin(int on)
 
 /**
  * Each frame of the load (race_hold, before the barrier): the intro's skip. A press counts while the event's opening
- * plays (EventStart, its pre-race ticking: @p preTicks > 0); after kFadeOutMs of fading the rest runs fast. Round FR:
- * a free ride's opening (TrackStart, then EventStart) is skipped at its first pre-race tick, with no press or fade.
+ * plays (EventStart, its pre-race ticking: @p preTicks > 0; round IS: or the track start's NIS, the backcountry's
+ * helicopter arrival); after kFadeOutMs of fading the rest runs fast. Round FR: a free ride's opening (TrackStart,
+ * then EventStart) is skipped at its first pre-race tick, with no press or fade.
  * @param game     the game module
  * @param preTicks the pre-race's ticks so far
  */
@@ -349,7 +352,9 @@ extern "C" void PcPreRaceLoadFrame(struct cGame* game, int preTicks)
     unsigned int presses = PlatInputNeutralPresses();
     if (!s.on || !game)
         return;
-    const bool opening = preTicks > 0 && game->mCurrentStateID == kGFSM_EventStart;
+    const bool nis = ScriptEngine && ScriptEngine->mPlayingNISList != keNISList_Num;
+    const bool opening = (preTicks > 0 && game->mCurrentStateID == kGFSM_EventStart)
+                         || (nis && game->mCurrentStateID == kGFSM_TrackStart);
     // Round FR: a free ride's opening is the location's start (kGFSM_TrackStart: the peak's introduction, about 920
     // pre-race ticks), then EventStart's few ticks
     if (s.skip == kNone && preTicks > 0 && PcNetFreeRideOn()

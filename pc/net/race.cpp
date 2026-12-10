@@ -240,6 +240,7 @@ struct State {
     int introEnded;
     int countdown;                  // round N3F: the countdown's first frame logged (the pre-race's length)
     int preTicks;                   // round N3F: the pre-race's ticks (AI states 2-3, before the countdown)
+    int loadTicks;                  // round IS: every tick before the countdown (the track start's opening too)
     int atFinish;                   // the game flow has reached the finish line (Finishline)
     int leaving;                    // cGame_exit called after the race
     int abort;                      // PcRaceAbort: leave the race at the next frame (online N1C)
@@ -1379,6 +1380,7 @@ extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base)
     s.introEnded = 0;
     s.countdown = 0;
     s.preTicks = 0;
+    s.loadTicks = 0;
     s.atFinish = 0;
     s.resetSeen = 0;
     s.resetTick = 0x7FFFFFFF;
@@ -2957,7 +2959,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         SetPadHold(game->mCurrentStateID < kGFSM_Gate);         // live from the countdown on
     if (s.phase == kRunning && !s.countdown && game->AI && game->mCurrentStateID >= kGFSM_Gate) {
         s.countdown = 1;                                        // the same on every machine (tools/online's check)
-        HostLog("race", "countdown: after %d ticks of the pre-race", s.preTicks);
+        HostLog("race", "countdown: after %d ticks of the pre-race (%d since the load's first tick)", s.preTicks,
+                s.loadTicks);
         ApplyStats(game, "the countdown");
         LogPoints(game, "the countdown");
     }
@@ -3070,6 +3073,8 @@ extern "C" void PcRaceTickInput(struct cGame* game)
     RaceTablesIn();                                             // round G2: a results tick (no-op otherwise)
     if (s.phase >= kLoading && !s.finished)
         ScrambleBx();
+    if (s.phase >= kLoading && !s.countdown && game && game->AI)
+        s.loadTicks++;                                          // round IS: the openings' length on every machine
     if (s.phase >= kLoading && !s.countdown && game && game->AI
         && (game->AI->CurrentAIState == AIS_Freeride || game->AI->CurrentAIState == AIS_PreRace)
         && ++s.preTicks == 1)                                   // the pre-race's ticks (the countdown's log)

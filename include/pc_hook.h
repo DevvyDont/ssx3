@@ -649,6 +649,14 @@ PC_HOOK_DECL_INT(story_movie, (int location));
 PC_HOOK_DECL_INT(world_flash, (int being));
 PC_HOOK_DECL_INT(sky_swap, (struct cSectionMan* sm));
 PC_HOOK_DECL(sky_view, (struct cGame* game, int view));
+
+/* Round IS (pc/net/intro.cpp; docs/online/MODES_ONLINE.md section 20; fork issue #48): the in-engine openings of the
+ * online events. start_sequence (cSSXScriptEngine::AppendStartSequence, an event's first start; *@p table the game
+ * path's fly-in list): a trick course opens as the career's event start does (the course's establishing shot, the
+ * approach, the start). track_intro (cGFTrackStartState::preloadInit; *@p first its mPlayFirstTimeBCVideo): every
+ * online event on the backcountry (14-16) opens with the helicopter's arrival, as the career's first visit does. */
+PC_HOOK_DECL(start_sequence, (int** table));
+PC_HOOK_DECL(track_intro, (int* first));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

@@ -2291,6 +2291,7 @@ void cSSXScriptEngine::AppendStartSequence(int state)
         if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
             tbl = kTrackStartSequenceMPNet;
         }
+        PC_HOOK(start_sequence, &tbl); // PC: online, a trick course opens as the career's (pc/net/intro.cpp)
         if (tbl != 0 && tbl[0] >= 0) {
             do {
                 ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, tbl[0], tbl[1], 0, -1, -1, -1);
