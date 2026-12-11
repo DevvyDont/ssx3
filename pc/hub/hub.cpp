@@ -75,6 +75,7 @@ struct Client : public PcHubSink {
     PcHubQueue queue_;
     PcHubLobby lobby_;
     char lobbyNext_[192];           ///< round HL2: the next match as last logged ("" outside a lobby)
+    char lobbyRiders_[512];         ///< round PT (fork issue #54): the lobby's riders as last logged
     PcHubMatch match_;
     PcHubRace race_;
     PcHubLastRace last_;
@@ -273,6 +274,25 @@ struct Client : public PcHubSink {
         if (l.state != kPcHubLobbyNone && (strcmp(now, lobbyNext_) != 0 || strcmp(l.code, lobby_.code) != 0))
             HostLog("hub", "lobby %s: the next match: %s", l.code, now);
         snprintf(lobbyNext_, sizeof lobbyNext_, "%s", l.state != kPcHubLobbyNone ? now : "");
+        // round PT (fork issue #54): the riders as the Riders panel shows them (the service's assignment), each change
+        // logged (tools/online/hub_check.sh check_panel: the last one before a match.found is its line-up)
+        char riders[sizeof lobbyRiders_];
+        int k = 0;
+        riders[0] = 0;
+        for (int i = 0; i < l.count && i < kPcHubSlots && l.state != kPcHubLobbyNone; i++) {
+            const PcHubMember& m = l.members[i];
+            if (m.id <= 0 || k >= (int)sizeof riders - 1)
+                continue;
+            if (m.ready)
+                k += snprintf(riders + k, sizeof riders - k, "%s%s %s, ready %d", k ? "; " : "", m.name,
+                              PcHubCharacterName(m.assigned), m.order);
+            else
+                k += snprintf(riders + k, sizeof riders - k, "%s%s %s, not ready", k ? "; " : "", m.name,
+                              PcHubCharacterName(m.assigned));
+        }
+        if (riders[0] && strcmp(riders, lobbyRiders_) != 0)
+            HostLog("hub", "lobby %s: riders: %s", l.code, riders);
+        snprintf(lobbyRiders_, sizeof lobbyRiders_, "%s", riders);
         lobby_ = l;
         add(kPcHubLobbyChanged, 0, 0, 0, l.code);
     }
@@ -1232,41 +1252,55 @@ void PcHubSetLobbyChoices(const PcHubLobbySettings& s)
     Save();
 }
 
+namespace {
+
+/**
+ * The priority rule's pick for @p r: the highest-ranked character of the list not in @p taken (a bit per character),
+ * else (only with a list that is not six distinct) the first free one in character select's order.
+ */
+signed char FirstFree(const PcHubRiders& r, unsigned int taken)
+{
+    for (int k = 0; k < kPcHubSlots; k++) {
+        int c = r.rank[k].character;
+        if (c >= 0 && c < kPcHubCharacters && !(taken >> c & 1))
+            return (signed char)c;
+    }
+    for (int c = 0; c < kPcHubCharacters; c++)
+        if (!(taken >> PcHubCharacterAt(c) & 1))
+            return (signed char)PcHubCharacterAt(c);
+    return -1;
+}
+
+} // namespace
+
 void PcHubAssign(PcHubMember* m, int n)
 {
-    int idx[kPcHubSlots], humans = 0;
+    int idx[kPcHubSlots], ordered = 0;
     for (int i = 0; i < n && i < kPcHubSlots; i++) {
         m[i].assigned = -1;
-        if (m[i].id > 0)
-            idx[humans++] = i;
+        if (m[i].id > 0 && m[i].order > 0)
+            idx[ordered++] = i;
     }
-    for (int a = 1; a < humans; a++)        // by order, then account id (insertion sort: six at most)
+    for (int a = 1; a < ordered; a++)       // by order, then account id (insertion sort: six at most)
         for (int b = a; b > 0; b--) {
             const PcHubMember& x = m[idx[b - 1]];
             const PcHubMember& y = m[idx[b]];
-            int xo = x.order > 0 ? x.order : 1 << 30, yo = y.order > 0 ? y.order : 1 << 30;
-            if (xo < yo || (xo == yo && x.id <= y.id))
+            if (x.order < y.order || (x.order == y.order && x.id <= y.id))
                 break;
             int t = idx[b - 1];
             idx[b - 1] = idx[b];
             idx[b] = t;
         }
     unsigned int taken = 0;
-    for (int h = 0; h < humans; h++) {
+    for (int h = 0; h < ordered; h++) {
         PcHubMember& p = m[idx[h]];
-        for (int k = 0; k < kPcHubSlots && p.assigned < 0; k++) {
-            int c = p.riders.rank[k].character;
-            if (c >= 0 && c < kPcHubCharacters && !(taken >> c & 1)) {
-                p.assigned = (signed char)c;
-                taken |= 1u << c;
-            }
-        }
-        for (int c = 0; p.assigned < 0 && c < kPcHubCharacters; c++)   // only with a list that is not six distinct
-            if (!(taken >> PcHubCharacterAt(c) & 1)) {
-                p.assigned = (signed char)PcHubCharacterAt(c);
-                taken |= 1u << p.assigned;
-            }
+        p.assigned = FirstFree(p.riders, taken);
+        if (p.assigned >= 0)
+            taken |= 1u << p.assigned;
     }
+    for (int i = 0; i < n && i < kPcHubSlots; i++)  // fork issue #54: not ready yet: what readying now would give
+        if (m[i].id > 0 && m[i].order <= 0)
+            m[i].assigned = FirstFree(m[i].riders, taken);
 }
 
 const char* PcHubCharacterName(int character)

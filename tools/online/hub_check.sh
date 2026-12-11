@@ -108,7 +108,8 @@
 # settings (the stub's "lobby CODE: EVENT at LOC (TYPE MODE: mode M, event E)" line), on every member.
 # Round HL (section 36.2, fork issue #9): every run checks each race's riders (check_lineup): in every log, the riders
 # at the barrier ("race N riders at the barrier") are all different characters, and each race server's are its
-# descriptor's (the stub picks the AI riders' among the characters no human took).
+# descriptor's (the stub picks the AI riders' among the characters no human took). Round PT (fork issue #54): and
+# (check_panel) each match from a lobby gives every human the rider the client's Riders panel showed last.
 # Round HL (section 36.3, fork issue #18): a --lobby of two (no --next, --exit-case or --server-crash) also switches
 # race 1's results to the gaps to the leader and back (SSX3_HUB_TEST open:gaps / open:times, 6 s each).
 # Round LB1 (fork issue #20; docs/online/LEADERBOARDS.md): every run reads back each board a race put a run on, through
@@ -510,6 +511,7 @@ EOB
     # round UX2: per race, with the format's expectations (check_races)
     check_races "$name" "$r" "$roles"
     [ $EXITCASE = 0 ] && check_lineup "$name" "$r"     # round HL (fork issue #9)
+    check_panel "$name" "$r"                            # round PT (fork issue #54)
     tabs=$(grep -aho 'the race tables [0-9a-f]*' "$r"/*.log 2> /dev/null | awk '{ print $4 }' | sort -u | paste -sd ' ')
     if [ "$(echo $tabs | wc -w)" = 1 ]; then
         echo "[$name] ok: the race tables $tabs on every machine ($(ls "$r"/*.log | wc -l) logs)"
@@ -697,6 +699,49 @@ PY
 )
     echo "[$name] $out"
     case $out in ok:*) ;; *) FAIL=1;; esac
+}
+
+# check_panel NAME DIR (round PT, fork issue #54): in every client's log, each match.found from a lobby gives every
+# human the character the lobby's Riders panel showed last ("lobby CODE: riders: NAME CHARACTER, ready N; ..."; the
+# service's assignment as it stands), everyone ready. A run with no lobby match: a note.
+check_panel() {
+    local name=$1 r=$2 out
+    out=$(python3 - "$r" <<'PY'
+import glob, os, re, sys
+r = sys.argv[1]
+bad, n = [], 0
+for f in sorted(glob.glob(os.path.join(r, "*.log"))):
+    panel = None
+    lines = open(f, errors="replace").read().splitlines()
+    for i, line in enumerate(lines):
+        m = re.search(r"\] lobby \S+: riders: (.*)$", line)
+        if m:
+            panel = {}
+            for e in m.group(1).split("; "):
+                x = re.fullmatch(r"(.+) (\S+), (ready \d+|not ready)", e)
+                if x:
+                    panel[x.group(1)] = (x.group(2), x.group(3) != "not ready")
+            continue
+        m = re.search(r"\] match\.found (\d+): .*from a lobby$", line)
+        if not m:
+            continue
+        got = {}
+        for nxt in lines[i + 1:i + 7]:
+            x = re.search(r"\]\s+\d+ (.+?)\s+order -?\d+ -> (\S+)$", nxt)
+            if not x:
+                break
+            if x.group(1) != "(AI)":
+                got[x.group(1)] = x.group(2)
+        n += 1
+        shown = {k: v[0] for k, v in (panel or {}).items()}
+        if shown != got or not all(v[1] for v in (panel or {}).values()):
+            bad.append(f"{os.path.basename(f)} match {m.group(1)}: the panel {panel}, the race {got}")
+print(f"FAIL: {'; '.join(bad)}" if bad else f"ok: every lobby match gave each human the rider the Riders panel "
+      f"showed last ({n} in the clients' logs)" if n else "note: no match from a lobby (no Riders panel to compare)")
+PY
+)
+    echo "[$name] $out"
+    case $out in FAIL:*) FAIL=1;; esac
 }
 
 # check_races NAME DIR ROLES (round N7, per race since round UX2): in every log that has race N (each client's lines

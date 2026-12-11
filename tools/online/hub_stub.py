@@ -685,7 +685,8 @@ def presence_self_test():
     """Round HL (fork issues #6, #9): a lobby member whose game closes (its event stream ends) leaves after
     --member-timeout s and the host's part passes on; a restarted game (its first sign-in says boot) loses what it was
     in before at once, except a lobby whose race is under way with it (Rejoin Race), left at the race's end; create and
-    join clear a stale membership; the AI riders' characters are all different from the humans' and each other's."""
+    join clear a stale membership; the AI riders' characters are all different from the humans' and each other's.
+    Round PT (fork issue #54): a lobby's members show the characters its race gives them (lobby_picks)."""
     global S
     import io
     import socket as so
@@ -812,6 +813,41 @@ def presence_self_test():
                 ai = assign_ai(humans, 6 - h, seed)
                 ok = ok and len(ai) == 6 - h and len(set(ai + humans)) == 6 and all(0 <= c < 10 for c in ai)
         check("AI characters: six different riders", ok)
+        # fork issue #54: three riders with the same list; the lobby's `assigned` (the Riders panel shows it) is the
+        # race's line-up: the ready ones in ready order, each one not ready what readying now would give them
+        tok3 = {n: sign_in(n) for n in ("LineA", "LineB", "LineC")}
+        with LOCK:
+            for x in S.accounts.values():
+                if x.name in tok3:
+                    x.riders = [4, 0, 8, 5, 9, 6]
+        st, d = call("POST", "/v1/lobbies", {}, tok3["LineA"])
+        code3, lid3 = d.get("lobby", {}).get("code", ""), d.get("lobby", {}).get("id", 0)
+
+        def shown(reply):
+            return {m["name"]: m["assigned"] for m in reply[1].get("lobby", {}).get("members", [])}
+
+        def ready(name, on=True):
+            return shown(call("POST", f"/v1/lobbies/{lid3}/ready", {"ready": on}, tok3[name]))
+
+        call("POST", f"/v1/lobbies/{code3}/join", {}, tok3["LineB"])
+        seen = [shown(call("POST", f"/v1/lobbies/{code3}/join", {}, tok3["LineC"]))]
+        seen += [ready("LineC"), ready("LineA"), ready("LineB"), ready("LineA", False), ready("LineA")]
+        want = [{"LineA": 4, "LineB": 4, "LineC": 4},   # nobody ready: each would take Zoe (4) by readying now
+                {"LineA": 0, "LineB": 0, "LineC": 4},   # C ready first: Zoe; A and B would take Moby (0) next
+                {"LineA": 0, "LineB": 8, "LineC": 4},   # A ready second: Moby; B would take Psymon (8)
+                {"LineA": 0, "LineB": 8, "LineC": 4},
+                {"LineA": 8, "LineB": 0, "LineC": 4},   # A not ready again: B moves up to Moby
+                {"LineA": 8, "LineB": 0, "LineC": 4}]   # A ready again, third
+        check(f"fork issue #54: the lobby's riders as they ready ({seen})", seen == want)
+        made, real_start = [], start_race      # the host's Start, its race not launched (this hub runs none)
+        globals()["start_race"] = lambda humans, track, lobby, rules=None: made.append(Race(humans, track, lobby,
+                                                                                               rules))
+        try:
+            st, _ = call("POST", f"/v1/lobbies/{lid3}/start", {}, tok3["LineA"])
+        finally:
+            globals()["start_race"] = real_start
+        line = {r["name"]: r["assigned"] for r in made[0].match_json()["riders"] if r["id"] > 0} if made else {}
+        check(f"fork issue #54: the race's line-up is the lobby's ({st}, {line})", st == 200 and line == seen[-1])
     finally:
         sys.stdout = real
         httpd.shutdown()
@@ -2533,6 +2569,25 @@ def assign(humans):
     return out
 
 
+def lobby_order(lb):
+    """Fork issue #54 (HUB.md section 12.2): the order a lobby's race takes its humans in, which assign follows: the
+    ready members by when they pressed Ready (first ready, first served; ties, none in practice, by account id)."""
+    return [m[0] for m in sorted((m for m in lb.members if m[2]), key=lambda m: (m[3], m[0].id))]
+
+
+def lobby_picks(lb):
+    """Fork issue #54: each member's character as the lobby shows it (its members' `assigned`), by the race's rule
+    and code: the ready members, in lobby_order, take theirs by assign, as the race does at the start (everyone
+    ready, in that order); a member not ready yet has the character they would take by readying now (the
+    highest-ranked one on their list no ready member took: two not ready may show the same one; the first to ready
+    takes it). @return {account id: character}."""
+    ready = lobby_order(lb)
+    picks = dict(zip((a.id for a in ready), assign(ready)))
+    for a in [m[0] for m in lb.members if not m[2]]:
+        picks[a.id] = assign(ready + [a])[-1]
+    return picks
+
+
 def assign_ai(humans_chars, n, seed):
     """Round HL (fork issue #9): N AI riders' characters, each one no human and no other AI rider has: the ten in an
     order shuffled from the race's seed (the descriptor carries the picks, so every machine rides the same)."""
@@ -2569,8 +2624,9 @@ class Lobby:
             self.broadcast()
 
     def json(self):
+        picks = lobby_picks(self)               # fork issue #54: the race's assignment, as it stands
         return {"id": self.id, "code": self.code, "state": self.state, "settings": self.settings,
-                "members": [member_json(a, o, -1, a is self.host, r) for a, _, r, o in self.members]}
+                "members": [member_json(a, o, picks[a.id], a is self.host, r) for a, _, r, o in self.members]}
 
     def broadcast(self):
         for a, *_ in self.members:
@@ -4923,7 +4979,7 @@ def route(method, path, acc, body):
         if verb == "start":
             if lb.state != "open" or not all(r for _, _, r, _ in lb.members):
                 raise Fail(409, "not_allowed", "Everyone must be ready.")
-            humans = [a for a, *_ in sorted(lb.members, key=lambda m: (m[3], m[0].id))]
+            humans = lobby_order(lb)            # fork issue #54: the order its members' `assigned` came from
             showoff = ARGS.showoff is not None or lb.settings["rules"]["format"] == "showoff"
             if showoff and len(humans) != 2:
                 raise Fail(409, "not_allowed", "Showoff is a 1v1: exactly 2 riders.")

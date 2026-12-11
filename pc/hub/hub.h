@@ -163,7 +163,8 @@ struct PcHubMember {
     PcHubRiders riders;         ///< their ranked riders
     int order;                  ///< the priority rule's order: a lobby's ready order (1, 2, ...; 0 not ready), a
                                 ///< quick match's queue order (1: the longest waiting)
-    signed char assigned;       ///< the character the race gives them (PcHubAssign; -1: not yet)
+    signed char assigned;       ///< the character the race gives them (the service's; in a lobby, fork issue #54: as
+                                ///< it stands, and one not ready the character readying now gives; -1: not known)
     bool host;                  ///< the lobby's host
     bool ready;                 ///< ready in a lobby
     bool again;                 ///< voted Race Again (after a quick match's race)
@@ -715,11 +716,15 @@ void PcHubSetLobbyChoices(const PcHubLobbySettings& s);
 // ---- shared rules ----
 
 /**
- * The priority rule (HUB.md section 12): the humans of a race, in the rule's order (PcHubMember::order ascending,
- * then the account id), each take the highest-ranked character of their Riders list that no one before them took.
- * Six distinct ranks against at most five riders ahead means everyone gets one of their six. AI slots are left to
- * the game, which picks AI riders from the characters left at the load (RACE.md section 2). Fills @p m[i].assigned
- * for the humans (id > 0) of @p m[0 .. @p n - 1].
+ * The priority rule (HUB.md section 12.2), the Fake's copy of the service's (tools/online/hub_stub.py assign and
+ * lobby_picks): the humans of a race, in the rule's order (PcHubMember::order ascending, then the account id), each
+ * take the highest-ranked character of their Riders list that no one before them took. Six distinct ranks against at
+ * most five riders ahead means everyone gets one of their six. A lobby member not ready yet (order 0; fork issue
+ * #54) gets the character they would take by readying now: the highest-ranked one no ready member took (two may show
+ * the same one: the first to ready takes it). AI slots are left to the game, which picks AI riders from the
+ * characters left at the load (RACE.md section 2). Fills @p m[i].assigned for the humans (id > 0) of
+ * @p m[0 .. @p n - 1]. The pages show the service's `assigned` (a real service's, or the Fake's from here; a
+ * service before round PT sent none: the lobby's pages apply this rule then).
  */
 void PcHubAssign(PcHubMember* m, int n);
 /** A character's name ("Zoe"), or "?" for an id out of range. */

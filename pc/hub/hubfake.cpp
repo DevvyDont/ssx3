@@ -8,7 +8,8 @@
 //   - quick match finds a rider every 2 s until six (you included), then match.found (the priority rule's riders),
 //     then race.ready 5 s later; the first rider found was waiting before you (queue order 1), the others came after;
 //   - Create Lobby makes a lobby with a code, two riders join (2 s, 4 s) and ready (6 s, 9 s); Join Lobby with any
-//     code joins a lobby hosted by another rider, who starts the race once everyone is ready;
+//     code joins a lobby hosted by another rider, who starts the race once everyone is ready; every lobby it sends
+//     carries each member's rider as it stands (PcHubAssign, as the hub's lobby_picks: fork issue #54);
 //   - Start Race (the host, everyone ready) gives match.found with the riders assigned in ready order, race.ready 5 s
 //     later, and the lobby opens again (H3 runs the race and its results in between).
 // The setting online_fake changes the script, comma separated:
@@ -758,8 +759,10 @@ struct FakeBackend : public PcHubBackend {
         }
         if (pushQueue)
             out.queue(queue), pushQueue = false;
-        if (pushLobby && lobby.state != kPcHubLobbyNone)
+        if (pushLobby && lobby.state != kPcHubLobbyNone) {
+            PcHubAssign(lobby.members, lobby.count);    // fork issue #54: each member's rider, as the hub's lobby_picks
             out.lobby(lobby), pushLobby = false;
+        }
         if (pushVote) {
             pushVote = false;
             if (voteState.open && voteState.yes >= voteState.needed) {

@@ -6,10 +6,10 @@
 // the pc/ui frame from the client's model (PcHub) every frame. What they show, after the prototype:
 //   - **Lobby:** the title plate and the code chip; the race card on the left (the course picture, the track, the
 //     mode and pack, the open-slot rule, Change track for the host); the roster on the right (six rows: the level
-//     slot, the name, the host's crown, the rider assigned from PcHubAssign as members join and ready (its name
-//     alone: round H7 dropped the pick numbers), Ready / Waiting) and its button: Ready (Square anywhere), or the
-//     host's Start once everyone is ready. The host's Cross on a member asks to kick them (a dialog, Stay first).
-//     Back asks to leave (Stay first).
+//     slot, the name, the host's crown, the rider the service assigns as members join and ready (its name alone:
+//     round H7 dropped the pick numbers; fork issue #54: one not ready "NAME if ready now"), Ready / Waiting) and
+//     its button: Ready (Square anywhere), or the host's Start once everyone is ready. The host's Cross on a member
+//     asks to kick them (a dialog, Stay first). Back asks to leave (Stay first).
 //   - **The track browser** (the host's Circle or Change track; round TB, fork issue #26): game tabs SSX 3 and each
 //     Track Pack on L1 / R1, the Peak and Mode filters, the track table's tracks (pc/hub/hubtracks.cpp) grouped by
 //     type, and the mode pop-out out of the picked card (HUB.md section 37).
@@ -147,6 +147,19 @@ void Clock(char* buf, int size, int ms)
 {
     int s = ms < 0 ? 0 : (ms + 999) / 1000;
     snprintf(buf, size, "%d:%02d", s / 60, s % 60);
+}
+
+/**
+ * Round PT (fork issue #54): the riders of @p m (@p count members) as the service assigned them (HUB.md section 12.2:
+ * the race's rule and order; in a lobby, one not ready has what readying now gives). A service before round PT sent
+ * none (-1 for every human): the rule is applied here then (PcHubAssign, the Fake's copy of it).
+ */
+void Assigned(PcHubMember* m, int count)
+{
+    for (int i = 0; i < count; i++)
+        if (m[i].id > 0 && m[i].assigned >= 0)
+            return;
+    PcHubAssign(m, count);
 }
 
 /** The rank (1 .. 6) member @p p's assigned rider has in their list, or 0. */
@@ -797,7 +810,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 if (qm.riders[i].id > 0)
                     m[count++] = qm.riders[i];
         }
-        PcHubAssign(m, count);                      // the live assignment: who would ride whom right now
+        Assigned(m, count);                         // the live assignment: who would ride whom right now
         float x = r.x + 20.0f, y = r.y + 16.0f, w = r.w - 40.0f;
         float rowH = 80.0f, panelH = kRosterH;
         PcUiRect pr = {r.x, r.y, r.w, panelH};
@@ -835,7 +848,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 if (quick) {
                     snprintf(line, sizeof line, "%s", p.again ? "Votes to race again" : "Deciding");
                 } else {                            // round H7: the rider alone (Ready / Waiting is on the right)
-                    snprintf(line, sizeof line, "%s", PcHubCharacterName(p.assigned));
+                    snprintf(line, sizeof line, "%s%s", PcHubCharacterName(p.assigned), p.ready ? "" : " if ready now");
                 }
                 PcUiText(nx, shown.y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
                 bool ok = p.ready;
@@ -1669,7 +1682,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 if (qm.riders[i].id > 0)
                     m[count++] = qm.riders[i];
         }
-        PcHubAssign(m, count);
+        Assigned(m, count);
         PcHubSceneRider sr[kPcHubSlots];
         char sub[kPcHubSlots][48];
         int n = SceneRiders(m, count, sr, sub, false);
