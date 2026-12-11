@@ -18,7 +18,10 @@ web-20261211-1848c6a5; `ssx3-ops web backup` fixed at the deploy: fork b02df822;
 (2026-12-11, fork 02ded625, race251): `/admin/accounts`, `/admin/accounts/{id}`, `/admin/invites`, the staff guard
 (section 3.7, 5); live since 19:47 UTC (release web-20261211-02ded625; OPS.md (private notes) 16). Round WB3c built (2026-12-11,
 race252): "End" on live races (one, or all), `/admin/races`, `/admin/races/{run_key}`, `/admin/crashes`,
-`/admin/crashes/{id}` (section 5); live since 20:05 UTC (release web-20261211-11a97927, fork 11a97927). Next: WB4.*
+`/admin/crashes/{id}` (section 5); live since 20:05 UTC (release web-20261211-11a97927, fork 11a97927). Rounds WB4,
+WB5a and WB5c built (2026-12-11, fork 20bc05b6, 30ce8388, 5d8853f4, race254): `/races/{run_key}`, `/riders/{name}`,
+the profile setting in `/account`, home's "Your last race"; `/leaderboards`, `/leaderboards/{board}`, the profile's
+bests, home's board highlights; `/admin/boards` (section 5). Next: WB5b (track pages).*
 
 The site has three parts, all built on the online services that already exist:
 - a public site: status, news, leaderboards, track pages, rider profiles, race results;
@@ -636,6 +639,13 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
   - Your row uses the hub's "your row" wash. Places 1-3 use gold `#F5C83C`, silver `#C8D0D8` and bronze `#C8803C`
     numerals.
   - Removed runs are invisible to the public and shown struck through in admin.
+  - *As built (WB5a):* `/leaderboards` lists every board by peak, with Peak and Event filters as tab links, game tabs
+    once a second game has boards (A7), and the seasons (epochs) newest first when there is more than one.
+    `/leaderboards/{board}`: 25 rows a page (`?page=`, `?epoch=`) as hub rows, not a QuickGrid table (rows read on a
+    phone; the hub orders by rank, so there is no sort): rank (ties shared), rider (their profile), the "1v1" tag of a
+    Showoff's run (round LE's `format`), character and day, the value opening the run's race; your row's wash and,
+    when it isn't on the page, "Around you" (the hub's `around`). Home shows the three boards changed last, their top
+    3. The header's "Leaderboards" and home's highlights show for whoever may see the boards.
 - **Race result.**
   - Mirrors the lobby's Last match card: place, slot colour bar, name, character, badges (YOU / AI / AUTO),
     value, and the "Show gaps / Show times / Show scores" toggles (links with `?view=`).
@@ -646,6 +656,21 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
     public by default; the rider can hide them in `/account`).
   - Deleted accounts return 404.
   - Name history is not shown.
+  - *As built (WB4, WB5a):* `/riders/{name}` looks the name up with by-name (another case redirects to its spelling;
+    deleted is 404; a banned rider keeps their profile) and shows the name, member since, the empty level hexagon,
+    their bests (every board they have a row on: rank of entries, value, the "1v1" tag; public like the boards), and
+    their 10 latest races as hub rows (place, their slot's colour, track, event and day, their time or points; each
+    opens the race), unless they hid them in `/account` (web.db `profile_prefs`, migration 0002; public by default),
+    when others read "X keeps their races private" and the rider still sees them, marked "Only you see these". The
+    Riders list waits for an optional `riders` field on the hub's account reply (agreed with the game session for a
+    round after 0.6.2).
+- *Race result as built (WB4):* `/races/{run_key}` is the lobby's Last match card: places (DNFs last), slot colours,
+  names linked to profiles (AI and deleted riders not), characters, the You / AI / Auto badges, a race's gaps or
+  times (`?view=gaps|times`, tabs), a trick event's points (a match's totals), a match's heats in a table, Showoff's
+  winner, a notice when the race didn't finish normally, and the build. A race under way isn't recorded yet: 404.
+  Home's hero tile for a signed-in rider is "Your last race" (their row, "See the result", "Your profile").
+- *Caches (WB4):* none yet. While `Site:Public` is off, every reader of these pages is signed in and gets `no-store`;
+  the cache times in section 4's table start with the public site (WB7), for anonymous answers only.
 - **Account.**
   - **Rider name:** the hub's rules, with an async availability check and a spinner, and the "Name changed" message
     via TempData.
@@ -666,6 +691,11 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
   their character and time or points, a match's total and heats, notes (DNF, AUTO: the bot rode the finish, deleted
   riders, runs on the board), and the race server's rules. A race's riders carry no account ids in the contract, so
   rider names don't link.
+- **Admin boards (WB5c, as built).** `/admin/boards` (`runs.moderate`): every run newest first, 50 at a time, removed
+  ones struck through with when, by whom and why; filters by board, rider (an account's page links "Their runs"),
+  state and season. Remove or Restore one run, or all of a rider's runs on the chosen board or every board, each with
+  a reason through `AdminActions` (audited; never on one's own runs; a staff member's or the root admin's only by the
+  root admin; reversible, so no fresh sign-in). Then the hub's moderation log, 20 at a time.
 - **Admin crash reports (WB3c, as built).** `/admin/crashes`: the last 30 days (the hub keeps no more), newest first;
   `/admin/crashes/{id}`: the facts, the rider (linked with `accounts.view`), and the text as text, in a scrolling
   box.
@@ -1064,8 +1094,8 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | **WB1** (done 2026-12-11: fork b1d92ac0 WB1a, 91053257 WB1b, b4d46e2a WB1c; live on the box with 0.6.0) | The web's client for H2 (built by LB2: HUB.md 40), read-only, and `web/contracts/internal-api.json` with contract tests against the real hub on LB2's fixture. The web shell (frame, plate, footer, legal stubs), `/` and `/status`. The deploy: container, unit, `ssx3-ops web ...`, the `web` site mode | `/status` on the box shows live counts. `site hub` rolls back. The memory use is measured |
 | **WB2** (built and live 2026-12-11: fork ce3201b4 + fix 0c3b7c27 (a pre-LB2 device's null `created_at`), release web-20261211-0c3b7c27, the hub's writes on; OPS.md (private notes) 16) | P12 live on the box first (live: 0.6.0 includes it) (built 2026-12-10; a replaced socket could answer sign-in falsely: section 7's threat notes). Built: Discord sign-in with PKCE, the `__Host-` session re-checked with the hub every 5 minutes, `/account` with rename (the hub's check first), one device at a time, the export, sign out; the root admin from the box's web.env; a signed-in user's responses `no-store`; sign-in rate-limited. Signing out every device at once, my races (WB4) and deletion (Q-WEB8, WB7) wait. Its rename and device sign-out are writes, so hub.env's `SSX3_INTERNAL_WRITES=1` comes on with it (the user's decision). Web sign-in (the second redirect URI registered by the user), the session, `/account` (rename with the async check, devices, export) | A tester signs in on the web. Rename and sign-out-device work. A ban on the hub ends the web session within 5 minutes |
 | **WB3** (WB3a: web.db, staff and permissions, the audit log, step-up, `/admin` dashboard, `/admin/staff`, `/admin/audit`; WB3b: accounts and invites; WB3c: races and crashes. WB3a built 2026-12-11: fork 1848c6a5, race248; maintenance on and off from the dashboard, through `AdminActions`, audited on both sides; live on the box 18:32 UTC, release web-20261211-1848c6a5, backup fix b02df822, race250. WB3b built 2026-12-11, fork 02ded625, race251: accounts, an account's page, invites, the staff guard; live 19:47 UTC, release web-20261211-02ded625. WB3c built 2026-12-11, fork 11a97927, race252: End on live races, races and a race's result, crash reports; live 20:05 UTC, release web-20261211-11a97927) | H2's admin write verbs (built by LB2; P12 fixed in WB2). web.db roles and audit. Admin: dashboard, accounts, invites, maintenance, live races, crashes, roles, audit. Step-up | Every `ssx3-ops admin` verb the user uses day to day works from the web, audited on both sides. Levels 2-3 stay SSH-only |
-| **WB4** | H1 results.db (built by LB1, live since 0.5.1). `/races/{run_key}`, recent races on profiles and in admin | A race on the box appears on the web after it ends and survives a hub restart |
-| **WB5** | After Q-LB1..6: boards and runs (LEADERBOARDS L1 ranking), `/leaderboards`, boards, track pages, moderation | Boards match the server's results. A removed run disappears publicly and is audited |
+| **WB4** (built 2026-12-11: fork 20bc05b6, race254) | H1 results.db (built by LB1, live since 0.5.1). `/races/{run_key}`, recent races on profiles and in admin | A race on the box appears on the web after it ends and survives a hub restart |
+| **WB5** (WB5a boards and WB5c moderation built 2026-12-11: fork 30ce8388, 5d8853f4, race254; WB5b track pages next) | After Q-LB1..6: boards and runs (LEADERBOARDS L1 ranking), `/leaderboards`, boards, track pages, moderation | Boards match the server's results. A removed run disappears publicly and is audited |
 | **WB6** | News and patch notes (admin editor). `/get` for testers (if Q-WEB7) | A post published in admin appears on `/news`, with its cache evicted |
 | **WB7** | Going public (Q-WEB2, Q-LB6): legal pages final, deletion flow, ASVS walk-through, `/security-review`, load test, drop `noindex` | The user flips `Site__Public` |
 | Later | Wiki / modding docs and a mod registry (roadmap 11). The launcher's signed update manifest API (TODO.md (private notes)). Replays (LEADERBOARDS L4 input logs). Ranked and friends pages (steps 7-8). An **admin assistant** with the Blazor AI components + AG-UI: approval-required tools over the internal API ("ban X?" needs a click), only once those packages are stable | Each needs its own design round |
@@ -1100,7 +1130,7 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | Q-WEB6 | Who gets roles at the start? | **Answered (2026-12-11):** the user alone, as the **root admin**, fixed by Discord id in the box's configuration (`/etc/ssx3/web.env`; never in git or the notes): always an admin, and the web can't demote or remove them. The root admin sets other users' roles and permissions in the admin panel (`/admin/roles`, WB3). This replaces the `ssx3-ops web role grant` bootstrap (3.7) |
 | Q-WEB7 | Should `/get` serve the clean exe zip to signed-in testers, replacing `/alpha/`'s per-tester basic-auth (D3)? | **Answered (2026-12-11): yes** (WB6). `/alpha/` stays until then |
 | Q-WEB8 | Account deletion: self-serve or admin-executed? And when an account is deleted, its races (other riders' results) are kept and anonymized? | **Answered in part (2026-12-10, relayed by the game session):** a deleted account's runs stay on the boards as "Deleted rider". Removing records and deleting an account are separate: the admin panel moderates records on their own (remove or restore one run; all of an account's runs on one board or on every board; an action log), with no editing of values. Self-serve or admin-executed deletion: still open (suggested: admin-executed during the alpha) |
-| Q-WEB9 | Are a rider's recent races public on their profile, or only to themselves? | **Answered (2026-12-11): public**, with a privacy setting in `/account` to hide them (public by default; WB4) |
+| Q-WEB9 | Are a rider's recent races public on their profile, or only to themselves? | **Answered (2026-12-11): public**, with a privacy setting in `/account` to hide them (public by default; WB4). Built in WB4 (web.db `profile_prefs`) |
 | Q-WEB10 | Encrypt the Data Protection keys at rest (a certificate on the box) or rely on file permissions? | **Answered (2026-12-11): the suggestion**: file permissions (0700, its own uid) for the alpha |
 | Q-WEB11 | News: written in the admin panel (web.db), or Markdown files in the repo, published by release? | **Answered (2026-12-11): the admin panel** for news (WB6). Patch notes generated from `tools/pc/RELEASES` |
 | Q-WEB12 | The UX1 prototype's HTML (original CSS/SVG) is only in your claude.ai artifact. Export it to `~/ssx-scratch-backup/ux1/online_hub.html` so the repo agent can read it? Then: copy its CSS into the repo, or keep it private? | Yes, export it before WB0. Copy its CSS tokens into `web/` (they're ours); leave the artifact private. (2026-12-10: a session with the claude-artifacts connector reads it directly, so the export is only needed for sessions without one). **Answered (2026-12-10): the suggestion** (tokens.css) |

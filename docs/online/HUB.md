@@ -3635,3 +3635,14 @@ showoff`, from `format`); the columns stay put (LEADERBOARDS.md 13.4). An older 
   Race with contact off (both runs on the board, `format` race). Windows `--profile pc` hub_check: PASS, its
   check_records_ui now also compares the view's "1v1" count with the API's showoff rows (hub_check.sh).
 - Details and the C/C++ gates: LEADERBOARDS.md 13.6.
+
+## 45. RD: the Riders list on the internal API's account detail (round RD, 2026-12-11; section 40)
+
+The website's rider profiles list a rider's Riders list (the lobby's character priority, section 12.2). The internal
+API's account detail (`GET /i/v1/accounts/{id}` and every `AccountChanged` answer: rename, kick, revoke, ban, unban,
+a device's sign-out) gains an optional `riders`: `[{"character": 0-9, "name": "Moby"}, ...]`, in rank order with the
+first pick first, the names from the hub's character table. The accounts list is unchanged (no `riders`), and so is
+the export (its own list of character numbers). The contract gains a `RiderPick` schema (web/contracts, the one file
+of web/ this kind of round may change). Checked: the internal self-test (the fixture's account 1001: six different
+characters, each with its name, in its order); `web/build.sh contract` 10 of 10. It reaches the box with the next hub
+release.
