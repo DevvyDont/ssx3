@@ -726,9 +726,12 @@ def presence_self_test():
         c.recv(4096)
         return c
 
-    def wait(cond, secs=5.0):
-        end = time.time() + secs
-        while time.time() < end:
+    def wait(cond, secs=10.0):
+        """Round PT: COND within SECS seconds of the monotonic clock (a stream's end is seen within about a second).
+        The wall clock here may step (a PC's time sync stepped it 7 s each way every 5.5 s: the waits gave up early,
+        and an absence stamped in the step's window ran 7 s longer: this suite failed 2 runs in 3)."""
+        end = time.monotonic() + secs
+        while time.monotonic() < end:
             with LOCK:
                 if cond():
                     return True
@@ -750,7 +753,7 @@ def presence_self_test():
         sa.close()
         check("the closed stream seen", wait(lambda: a.events is None))
         with LOCK:
-            presence_sweep(time.time() + 10)
+            presence_sweep(time.monotonic() + 10)
             check("still a member before the time-out", lobby.find(a) is not None)
             presence_sweep(a.seen + 31)
             check("removed after the time-out", lobby.find(a) is None and a.lobby is None)
@@ -778,7 +781,7 @@ def presence_self_test():
             check("no boot: kept", a.lobby is lobby2)
             # mid-race: never removed while the lobby's race runs; a boot keeps it for Rejoin Race
             lobby2.race = types.SimpleNamespace(humans=[b, a])
-            presence_sweep(time.time() + 3600)
+            presence_sweep(time.monotonic() + 3600)
             check("mid-race: kept", lobby2.find(a) is not None and lobby2.find(b) is not None)
         ta = sign_in("HostA")
         with LOCK:
@@ -788,9 +791,9 @@ def presence_self_test():
         with LOCK:
             lobby2.after_race()
             check("after the race: the restarted rider left", lobby2.find(a) is None and a.lobby is None)
-            presence_sweep(time.time() + 10)
+            presence_sweep(time.monotonic() + 10)
             check("after the race: the time-out counts from its end", lobby2.find(b) is not None)
-            presence_sweep(time.time() + 31)
+            presence_sweep(time.monotonic() + 31)
             check("after the race: the absent rider removed, the lobby closed", code2 not in S.lobbies)
         # Quick Match: a search with no stream ends after the time-out
         st, _ = call("POST", "/v1/queue", {"mode": 0}, ta)
@@ -1539,8 +1542,10 @@ class Account:
         self.banned = ""                       # round AH: the admin's ban (its reason): no sign-in
         self.invite = ""                       # round AH: the invite's note that let it in
         # round HL (fork issue #6): the last time the account showed life (its event stream open, or a call), and a
-        # lobby it is kept in only for its race (a restarted game rode back in by Rejoin Race): it leaves at the end
-        self.seen = time.time()
+        # lobby it is kept in only for its race (a restarted game rode back in by Rejoin Race): it leaves at the end.
+        # Round PT: on the monotonic clock (time.monotonic), as every time-out of this process: a wall clock that
+        # steps (NTP, a VM's time sync) never cuts an absence short or stretches it
+        self.seen = time.monotonic()
         self.stale_lobby = None
 
 
@@ -2543,17 +2548,18 @@ class Lobby:
         self.id = S.next_lobby
         S.next_lobby += 1
         self.code, self.host, self.settings = code, host, settings
-        self.members = [[host, time.time(), False, 0]]   # [account, joined, ready, ready order]
+        self.members = [[host, time.monotonic(), False, 0]]  # [account, joined (monotonic), ready, ready order]
         self.state = "open"
         self.ready_counter = 0
         self.race = None
-        self.race_ended = 0.0                   # round HL (fork issue #6): when its last race ended (the absences)
+        self.race_ended = 0.0                   # round HL (fork issue #6): when its last race ended (the absences;
+                                                # round PT: monotonic)
 
     def after_race(self):
         """The lobby again after its race: open, nobody ready. Round HL (fork issue #6): absences count from here,
         and a member kept only for the race (a restarted game back by Rejoin Race, its lobby not shown) leaves."""
         self.state, self.race, self.ready_counter = "open", None, 0
-        self.race_ended = time.time()
+        self.race_ended = time.monotonic()
         for m in self.members:
             m[2], m[3] = False, 0
         for a in [m[0] for m in self.members if m[0].stale_lobby is self]:
@@ -2788,8 +2794,8 @@ class Race:
         return True
 
     def wait_listening(self, timeout):
-        end = time.time() + timeout
-        while time.time() < end:
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
             if self.proc.poll() is not None:
                 return False
             try:
@@ -2802,7 +2808,7 @@ class Race:
         return False
 
     def run(self):
-        t0 = time.time()
+        t0 = time.monotonic()                   # (round PT: this process's time-outs on the monotonic clock)
         with LOCK:
             self.state = "loading"
             for a in self.humans:
@@ -2811,7 +2817,7 @@ class Race:
         if not up and self.proc.poll() is not None and self.refused_rules():
             self.launch()                       # round OL1b: once more without the keys it refused
             up = self.wait_listening(90)
-        time.sleep(max(0.0, 5.0 - (time.time() - t0)))   # Match Found's "loading in 5"
+        time.sleep(max(0.0, 5.0 - (time.monotonic() - t0)))  # Match Found's "loading in 5"
         with LOCK:
             if not up:
                 m = re.search(r"SSX3_RACE: [^\n]*?race\.txt: ([^\n]*)", self.log_text())   # round HL2: refused
@@ -2831,9 +2837,9 @@ class Race:
         self.records_start()                    # round LB1: the race's row in the records
         # the results at the race's end: the server's standings line (it exits just after; a real service gets them
         # from the server's report), else its exit; a server past --race-minutes is told to exit
-        end = time.time() + self.limit_minutes() * 60
+        end = time.monotonic() + self.limit_minutes() * 60
         polls = 0
-        while self.proc.poll() is None and not self.standings() and time.time() < end:
+        while self.proc.poll() is None and not self.standings() and time.monotonic() < end:
             time.sleep(0.25)
             polls += 1
             if polls % 4 == 0:
@@ -3061,7 +3067,7 @@ class Race:
             self.lobby.after_race()
         elif self.lobby is None and rows:
             self.vote_open = True
-            self.vote_ends = time.time() + ARGS.vote
+            self.vote_ends = time.monotonic() + ARGS.vote     # (round PT: monotonic)
             self.push_vote()
             threading.Timer(ARGS.vote, self.close_vote).start()
 
@@ -3195,7 +3201,7 @@ class Race:
     def vote_json(self):
         voters = len(self.humans)
         return {"open": self.vote_open, "yes": len(self.votes), "needed": voters // 2 + 1, "voters": voters,
-                "left_ms": max(0, int((self.vote_ends - time.time()) * 1000)), "yes_ids": sorted(self.votes)}
+                "left_ms": max(0, int((self.vote_ends - time.monotonic()) * 1000)), "yes_ids": sorted(self.votes)}
 
     def push_vote(self):
         for a in self.humans:
@@ -4507,11 +4513,12 @@ def queue_json(acc):
     showoff = ARGS.showoff is not None or acc.queue_key[1] == "showoff"     # round OL1b: per event and format
     need = 2 if showoff else 6
     entries = same[:need]
-    oldest = same[0][1] if same else time.time()
-    left = max(0, int((oldest + ARGS.ai_fill - time.time()) * 1000)) if acc.queue_key[0] == "race" else -1
-    joined = next((j for a, j in S.queue if a is acc), time.time())
+    now = time.monotonic()                      # (round PT: the queue's times are monotonic)
+    oldest = same[0][1] if same else now
+    left = max(0, int((oldest + ARGS.ai_fill - now) * 1000)) if acc.queue_key[0] == "race" else -1
+    joined = next((j for a, j in S.queue if a is acc), now)
     return {"state": "searching", "ticket": acc.ticket, "found": len(entries), "needed": need,
-            "elapsed_ms": int((time.time() - joined) * 1000), "ai_fill_in_ms": -1 if showoff else left,
+            "elapsed_ms": int((now - joined) * 1000), "ai_fill_in_ms": -1 if showoff else left,
             "waiting_server": S.waiting, "members": [member_json(a, i + 1) for i, (a, _) in enumerate(entries)]}
 
 
@@ -4546,7 +4553,7 @@ def queue_tick():
                     entries = [(a, j) for a, j in S.queue if a.queue_key == key]
                 event, fmt = key
                 need = 2 if fmt == "showoff" else 6
-                waited = time.time() - entries[0][1] >= ARGS.ai_fill
+                waited = time.monotonic() - entries[0][1] >= ARGS.ai_fill
                 enough = waited and fmt != "showoff" and (event == "race" or len(entries) >= 2)
                 if not (len(entries) >= need or enough):
                     continue
@@ -4716,11 +4723,11 @@ def presence_tick():
         time.sleep(1)
         if ARGS.member_timeout > 0:
             with LOCK:
-                presence_sweep(time.time())
+                presence_sweep(time.monotonic())
 
 
 def presence_sweep(now):
-    """presence_tick's work at time @p now (under LOCK)."""
+    """presence_tick's work at time @p now (under LOCK; round PT: the monotonic clock's, as Account.seen)."""
     for a in S.accounts.values():
         if a.events is not None:
             a.seen = now
@@ -4747,7 +4754,7 @@ def route(method, path, acc, body):
         return {"status": status_json()}
     if acc is None:
         raise Fail(401, "signed_out", "Sign in first.")
-    acc.seen = time.time()                      # round HL (fork issue #6): a call is a sign of life
+    acc.seen = time.monotonic()                 # round HL (fork issue #6): a call is a sign of life
     gated = (p == ["v1", "queue"] and method == "POST") or (p[:2] == ["v1", "lobbies"] and method == "POST"
                                                             and (len(p) == 2 or p[-1] == "join"))
     check_client(acc, BUILD.get(), DATA.get(), gated)
@@ -4796,7 +4803,7 @@ def route(method, path, acc, body):
             acc.queue_key = (event, fmt)
             acc.ticket = S.next_ticket
             S.next_ticket += 1
-            S.queue.append((acc, time.time()))
+            S.queue.append((acc, time.monotonic()))     # (round PT: monotonic, as every time-out here)
             log(f"queue: {acc.name} ({len(S.queue)} searching)")
         return {"queue": queue_json(acc)}
     if p[:2] == ["v1", "queue"] and method == "DELETE":
@@ -4848,7 +4855,7 @@ def route(method, path, acc, body):
             if lb.state != "open":
                 raise Fail(409, "not_allowed", "That lobby is racing. Try again after the race.")
             riders_of(body, acc)
-            lb.members.append([acc, time.time(), False, 0])
+            lb.members.append([acc, time.monotonic(), False, 0])
             acc.lobby = lb
             log(f"lobby {lb.code}: {acc.name} joined ({len(lb.members)})")
             lb.broadcast()
@@ -5268,7 +5275,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             with LOCK:
                 if acc.events is q:
                     acc.events = None
-                    acc.seen = time.time()      # round HL (fork issue #6): absent from here
+                    acc.seen = time.monotonic()     # round HL (fork issue #6): absent from here
 
     def peer_gone(self):
         """Round HL (fork issue #6): the game closed its end of the event stream (it never sends on it): an EOF or a
@@ -7158,8 +7165,8 @@ def main():
         internal_stop(isrv)
     stop_races()
     if ARGS.alpha:                              # (their exits within a few seconds; the container's end takes the rest)
-        end = time.time() + 10
-        while time.time() < end and any(r.proc and r.proc.poll() is None for r in list(S.races.values())):
+        end = time.monotonic() + 10
+        while time.monotonic() < end and any(r.proc and r.proc.poll() is None for r in list(S.races.values())):
             time.sleep(0.25)
     log("hub_stub: stopped")
     return 0
