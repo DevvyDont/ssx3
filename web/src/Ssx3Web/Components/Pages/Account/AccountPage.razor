@@ -1,11 +1,13 @@
 @page "/account"
 @* Round WB2 (WEB.md 4 "/account", 3.6): the signed-in rider's own account: the rider name (renamed with the hub's own
    rules and cooldown), the devices signed in to the game (each can be signed out), the data export, and signing out of
-   the website. Static SSR with plain forms; every change is the hub's, made as this account (X-Actor). *@
+   the website. Static SSR with plain forms; every change is the hub's, made as this account (X-Actor). Round WB4:
+   the profile (a link to it, and whether its recent races are public: web.db, Q-WEB9) and the rider's own races. *@
 @attribute [Authorize]
 @inject HubClient Hub
 @inject StaffAccess Access
 @inject NavigationManager Navigation
+@inject ProfileStore Profiles
 
 <PageTitle>Your account - SSX 3 Online</PageTitle>
 
@@ -54,6 +56,34 @@
                 }
                 <HubButton Type="submit">Change name</HubButton>
             </form>
+        </HubPanel>
+
+        <HubPanel Title="Your profile" Cut="HubCut.M" Class="site-prose" data-test="profile">
+            @if (account.NameSet)
+            {
+                <p class="site-text">Your public profile: <a class="admin-link" href="@RaceResult.Profile(account.Name)">@account.Name</a>.
+                    It shows your rider name, when you joined and, unless you hide them, your recent races.</p>
+            }
+            <form method="post" @formname="privacy" @onsubmit="SavePrivacyAsync" class="site-form">
+                <AntiforgeryToken />
+                <label class="admin-check">
+                    <input type="checkbox" name="RacesShown" value="on" checked="@racesPublic" />
+                    Show my recent races on my profile
+                </label>
+                <p class="site-help">Race results still list every rider who raced, and the boards show their runs.</p>
+                <HubButton Type="submit" Kind="HubButtonKind.Secondary">Save</HubButton>
+            </form>
+        </HubPanel>
+
+        <HubPanel Title="Your races" Cut="HubCut.M" Class="site-prose" data-test="my-races">
+            @if (races is null)
+            {
+                <p class="site-text hub-muted">Your races couldn't be read from the game server. Try again later.</p>
+            }
+            else
+            {
+                <RecentRaces Races="races" RiderName="@account.Name" Label="Your recent races" />
+            }
         </HubPanel>
 
         <HubPanel Title="Devices" Cut="HubCut.M" Class="site-prose">
@@ -112,6 +142,8 @@
     private string? renameError;
     private IReadOnlyList<string>? suggestions;
     private string? deviceError;
+    private bool racesPublic = true;
+    private IReadOnlyList<HubRace>? races;
 
     [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
 
@@ -121,12 +153,15 @@
 
     [SupplyParameterFromForm(FormName = "device")] private string? Family { get; set; }
 
+    [SupplyParameterFromForm(FormName = "privacy")] private string? RacesShown { get; set; }
+
     [SupplyParameterFromQuery(Name = "done")] private string? Done { get; set; }
 
     private string? Notice => Done switch
     {
         "renamed" => "Your rider name is changed. The game shows it the next time it signs in.",
         "device" => "That device is signed out.",
+        "privacy" => "Your profile setting is saved.",
         _ => null,
     };
 
@@ -142,6 +177,23 @@
         role = staff.IsStaff ? staff.RoleLabel : null;
         var reply = await Hub.GetAccountAsync(id, Cancel);
         account = reply is { Outcome: HubOutcome.Ok, Value.Account: { } a } ? a : null;
+        racesPublic = await Profiles.RacesPublicAsync(id, Cancel);
+        if (account is not null)
+        {
+            var list = await Hub.GetRacesAsync(id, null, null, false, null, 10, Cancel);
+            races = list.Outcome == HubOutcome.Ok ? list.Value!.Items : null;
+        }
+    }
+
+    private async Task SavePrivacyAsync()
+    {
+        if (await Me() is not { } id)
+        {
+            return;
+        }
+        // A checkbox sends its value only when ticked: the form's post without it means "hide".
+        await Profiles.SetRacesPublicAsync(id, RacesShown == "on", Cancel);
+        Navigation.NavigateTo("account?done=privacy");
     }
 
     private async Task RenameAsync()

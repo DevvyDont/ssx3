@@ -116,6 +116,17 @@ walk, then keep one version throughout.
 - **Crash texts render as text only** (a `<pre>` with Razor's encoding; never markup), behind `crashes`; the hub keeps
   them 30 days. Race results only read.
 
+## In place since WB4 (race results and rider profiles)
+
+- **`/races/{run_key}` and `/riders/{name}` need a sign-in while `Site:Public` is false** (the `viewer` policy;
+  signed-in answers are `no-store`). Their caches (WEB.md 4) start with the public site (WB7), for anonymous answers
+  only, so a "You" badge never lands in a shared cache.
+- **A profile shows public fields only:** the rider name, member since, and recent races unless the rider hid them.
+  Never devices, Discord, invites or ban reasons, though the hub's account reply carries them. A deleted account is
+  404; a banned one keeps its profile. The run key and the name are escaped into the hub's path.
+- **The profile setting** (web.db `profile_prefs`) is a plain antiforgery form on `/account` that changes only the
+  signed-in rider's own row. A rider who hid their races still sees them on their own profile.
+
 ## ASVS chapters (4.0 numbering)
 
 - **V1 Architecture and threat modelling:** WEB.md 3 and 7's threat notes; review at WB7.
@@ -125,7 +136,8 @@ walk, then keep one version throughout.
 - **V4 Access control:** WB2: a player's pages and writes act on their own account only, checked on the server;
   WB3a: a permission per admin action read from web.db at each action, a fresh sign-in for destructive ones, staff
   management by the root admin only; WB3b: staff and the root admin's accounts acted on by the root admin only,
-  Discord ids and Discord-matched searches behind `accounts.discord`.
+  Discord ids and Discord-matched searches behind `accounts.discord`; WB4: race and rider pages signed-in only until
+  `Site:Public`, a profile's races hidden from others when its rider says so.
 - **V5 Validation, sanitisation and encoding:** rider names and crash texts render as text only (Razor's
   encoding; WB0, WB3c); planned for
   WB6: Markdig plus an allow-list sanitizer for news.
@@ -133,8 +145,8 @@ walk, then keep one version throughout.
   rest (Q-WEB10: file permissions for the alpha).
 - **V7 Error handling and logging:** the error page (above); the site logs no IP addresses (ASP.NET Core's request
   logs are off at `Warning`); planned for WB1's deploy: journald, 14 days (`MaxRetentionSec`).
-- **V8 Data protection:** public pages show rider names only; the data export on `/account` (WB2); deletion
-  planned (Q-WEB8).
+- **V8 Data protection:** public pages show rider names only; the data export on `/account` (WB2); a profile's
+  recent races can be hidden (WB4, Q-WEB9); deletion planned (Q-WEB8).
 - **V9 Communication:** Caddy terminates TLS (WEB.md 3.9); the site listens on loopback only.
 - **V10 Malicious code:** the supply-chain checks (above).
 - **V11 Business logic:** no state-changing GETs; an audit log entry for every admin write, refusals included

@@ -33,4 +33,5 @@ namespace Ssx3Web.Hub;
 [JsonSerializable(typeof(HubRacesEnded))]
 [JsonSerializable(typeof(HubCrashList))]
 [JsonSerializable(typeof(HubCrashReply))]
+[JsonSerializable(typeof(HubByName))]
 internal sealed partial class HubJson : JsonSerializerContext;

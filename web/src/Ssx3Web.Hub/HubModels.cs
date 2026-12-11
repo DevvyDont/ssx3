@@ -242,3 +242,9 @@ public sealed record HubCrashDetail(string Id, long AccountId, string Name, bool
 
 /// <summary>GET /i/v1/crashes/{id} [CrashReply].</summary>
 public sealed record HubCrashReply(HubCrashDetail Crash);
+
+// Round WB4 (WEB.md 4 "/riders/{name}", "/races/{run_key}"): the public profile's lookup.
+
+/// <summary>GET /i/v1/accounts/by-name/{name} [ByName]: ok, banned or none (a deleted account is none); the id and
+/// the canonical spelling when found.</summary>
+public sealed record HubByName(string Status, long? Id = null, string? Name = null);

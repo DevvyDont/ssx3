@@ -61,10 +61,16 @@
                         <dt>Next own rename</dt><dd>@AdminText.Day(until)</dd>
                     }
                 </dl>
-                @if (staff.Can(Permissions.RacesView))
-                {
-                    <p><a class="admin-link" href="@($"admin/races?account={Id}")">Their races</a></p>
-                }
+                <p class="admin-chips">
+                    @if (staff.Can(Permissions.RacesView))
+                    {
+                        <a class="admin-link" href="@($"admin/races?account={Id}")">Their races</a>
+                    }
+                    @if (account.NameSet)
+                    {
+                        <a class="admin-link" href="@RaceResult.Profile(account.Name)">Public profile</a>
+                    }
+                </p>
             </HubPanel>
 
             @if (Acts(staff))

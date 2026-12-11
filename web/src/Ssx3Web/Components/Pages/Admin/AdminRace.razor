@@ -39,6 +39,7 @@
                     <dt>Board</dt><dd>@(race.Board is { } board ? $"{board} ({race.Epoch})" : race.BoardWhy.Length > 0 ? $"None: {race.BoardWhy}" : "None")</dd>
                     <dt>Run key</dt><dd><code>@race.RunKey</code></dd>
                 </dl>
+                <p><a class="admin-link" href="@RaceResult.Page(race.RunKey)">The public result page</a></p>
             </HubPanel>
 
             <HubPanel Title="Riders" Cut="HubCut.M" data-test="riders">

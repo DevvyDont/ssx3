@@ -1,0 +1,177 @@
+using System.Net;
+using Deque.AxeCore.Commons;
+using Deque.AxeCore.Playwright;
+using Microsoft.Playwright;
+using Xunit;
+
+namespace Ssx3Web.E2E;
+
+/// <summary>
+/// Round WB4 (WEB.md 4 "/riders/{name}", "/races/{run_key}", Q-WEB9): the rider and race pages against the real hub on
+/// its fixture: a profile's recent races to a result card and back, a match's heats, the gaps / times views, the
+/// canonical name, 404s, signed-in only while the site isn't public, and the profile setting that hides a rider's races.
+/// Fixture accounts 1044-1049 (race10's riders, Slope37-Slope42) are this class's alone. Round WB4 too: home's
+/// "Your last race".
+/// </summary>
+public sealed class PublicPagesTests(SiteFixture site)
+{
+    private static string Discord(int account) => (100000000000000000L + account).ToString(
+        System.Globalization.CultureInfo.InvariantCulture);
+
+    [Theory]
+    [InlineData(1440, 900)]
+    [InlineData(390, 844)]
+    public async Task A_profiles_races_open_their_result_card_and_its_heats(int width, int height)
+    {
+        var page = await SignedInAsync(1044, width, height);
+        var errors = SiteTests.WatchErrors(page);
+        await page.GotoAsync(new Uri(site.ProdUrl, "/riders/Zephyr").ToString());
+        await Assertions.Expect(page.Locator("[data-test=rider] h2")).ToHaveTextAsync("Zephyr");
+        var races = page.Locator("[data-test=recent] .hub-row");
+        await Assertions.Expect(races.First).ToBeVisibleAsync();
+        await CheckAsync(page, errors, $"rider-{width}");
+
+        var match = races.Filter(new() { HasText = "Crow's Nest" });
+        await Assertions.Expect(match.Locator(".hub-row__detail")).ToHaveTextAsync("Big Air · Jam · 2 heats · 3 riders · 2 Dec 2026");
+        await Assertions.Expect(match.Locator(".hub-place")).ToContainTextAsync("2");
+        await Assertions.Expect(match.Locator(".hub-row__value")).ToHaveTextAsync("35,000 pts");
+        await match.GetByRole(AriaRole.Link).ClickAsync();
+
+        var card = page.Locator("[data-test=result]");
+        await Assertions.Expect(card.Locator(".hub-row")).ToHaveCountAsync(3);
+        await Assertions.Expect(card.Locator(".hub-row").Last).ToContainTextAsync("DNF");
+        await Assertions.Expect(card.Locator(".hub-row").First).ToContainTextAsync("Auto");
+        await Assertions.Expect(page.Locator("[data-test=heats] tbody tr")).ToHaveCountAsync(3);
+        await Assertions.Expect(page.Locator(".hub-tab")).ToHaveCountAsync(0);
+        await CheckAsync(page, errors, $"race-{width}");
+
+        await card.GetByRole(AriaRole.Link, new() { Name = "Zephyr" }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/riders/Zephyr").ToString());
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task A_race_shows_gaps_or_times_and_marks_the_viewer()
+    {
+        var page = await SignedInAsync(1001);
+        await page.GotoAsync(new Uri(site.ProdUrl, "/races/race1_37401_20261201-130100").ToString());
+        var rows = page.Locator("[data-test=result] .hub-row");
+        await Assertions.Expect(rows).ToHaveCountAsync(6);
+        await Assertions.Expect(rows.First).ToContainTextAsync("Zephyr");
+        await Assertions.Expect(rows.First).ToContainTextAsync("You");
+        await Assertions.Expect(rows.Nth(1).Locator(".hub-gap")).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(@"^\+\d+:\d\d\.\d\d$"));
+        await Assertions.Expect(rows.Nth(2)).ToContainTextAsync("AI rider");
+        await Assertions.Expect(rows.Nth(2).Locator("a")).ToHaveCountAsync(0);
+        await Assertions.Expect(rows.Last).ToContainTextAsync("DNF");
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Times" }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Times" })).ToHaveAttributeAsync("aria-current", "page");
+        await Assertions.Expect(rows.Nth(1).Locator(".hub-gap")).ToHaveCountAsync(0);
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task Names_go_to_their_spelling_and_unknown_riders_and_races_are_404()
+    {
+        var page = await SignedInAsync(1047);
+        await page.GotoAsync(new Uri(site.ProdUrl, "/riders/zEPHYR").ToString());
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/riders/Zephyr").ToString());
+        foreach (var path in new[] { "/riders/Gone_Rider", "/riders/Nobody_Here", "/races/race99_1_20261201-000000" })
+        {
+            var response = await page.GotoAsync(new Uri(site.ProdUrl, path).ToString());
+            Assert.True(response!.Status == 404, $"{path}: {response.Status}\n{site.Logs()}");
+        }
+        var banned = await page.GotoAsync(new Uri(site.ProdUrl, "/riders/Hailstorm").ToString());
+        Assert.Equal(200, banned!.Status);
+        await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1440, 900)]
+    [InlineData(390, 844)]
+    public async Task Home_shows_a_signed_in_riders_last_race(int width, int height)
+    {
+        var page = await SignedInAsync(1048, width, height);
+        var errors = SiteTests.WatchErrors(page);
+        await page.GotoAsync(site.ProdUrl.ToString());
+        var tile = page.Locator("[data-test=last-race]");
+        await Assertions.Expect(tile.Locator(".hub-row__name")).ToHaveTextAsync("Snow Jam");
+        await Assertions.Expect(tile.Locator(".hub-place")).ToContainTextAsync("5");
+        await CheckAsync(page, errors, $"home-signed-in-{width}");
+        await tile.GetByRole(AriaRole.Link, new() { Name = "See the result" }).ClickAsync();
+        await Assertions.Expect(page.Locator("[data-test=result] .hub-row--you")).ToContainTextAsync("Slope41");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task The_pages_need_a_sign_in_while_the_site_isnt_public()
+    {
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        foreach (var path in new[] { "/riders/Zephyr", "/races/race1_37401_20261201-130100" })
+        {
+            using var answer = await http.GetAsync(new Uri(site.ProdUrl, path), TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
+            Assert.Equal("/signin", new Uri(site.ProdUrl, answer.Headers.Location!).AbsolutePath);
+        }
+    }
+
+    [Fact]
+    public async Task A_rider_hides_their_races_from_others_and_shows_them_again()
+    {
+        var owner = await SignedInAsync(1045);
+        await owner.GotoAsync(new Uri(site.ProdUrl, "/account").ToString());
+        var setting = owner.GetByLabel("Show my recent races on my profile");
+        await Assertions.Expect(setting).ToBeCheckedAsync();
+        await Assertions.Expect(owner.Locator("[data-test=my-races] .hub-row")).ToHaveCountAsync(1);
+        await setting.UncheckAsync();
+        await owner.Locator("[data-test=profile]").GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await Assertions.Expect(owner.GetByRole(AriaRole.Status)).ToContainTextAsync("Your profile setting is saved.");
+        await Assertions.Expect(setting).Not.ToBeCheckedAsync();
+
+        var other = await SignedInAsync(1046);
+        await other.GotoAsync(new Uri(site.ProdUrl, "/riders/Slope38").ToString());
+        await Assertions.Expect(other.Locator("[data-test=recent]")).ToContainTextAsync("Slope38 keeps their races private.");
+        await Assertions.Expect(other.Locator("[data-test=recent] .hub-row")).ToHaveCountAsync(0);
+
+        await owner.Locator("[data-test=profile]").GetByRole(AriaRole.Link, new() { Name = "Slope38" }).ClickAsync();
+        await Assertions.Expect(owner.Locator("[data-test=recent]")).ToContainTextAsync("Only you see these");
+        await Assertions.Expect(owner.Locator("[data-test=recent] .hub-row")).ToHaveCountAsync(1);
+
+        await owner.GotoAsync(new Uri(site.ProdUrl, "/account").ToString());
+        await setting.CheckAsync();
+        await owner.Locator("[data-test=profile]").GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await Assertions.Expect(owner.GetByRole(AriaRole.Status)).ToContainTextAsync("Your profile setting is saved.");
+        await other.ReloadAsync();
+        await Assertions.Expect(other.Locator("[data-test=recent] .hub-row")).ToHaveCountAsync(1);
+        await owner.Context.CloseAsync();
+        await other.Context.CloseAsync();
+    }
+
+    private async Task<IPage> SignedInAsync(int account, int width = 1440, int height = 900)
+    {
+        var context = await site.Browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            ViewportSize = new ViewportSize { Width = width, Height = height },
+        });
+        var page = await context.NewPageAsync();
+        Assert.Equal("/account", await site.SignInAsync(page, Discord(account)));
+        return page;
+    }
+
+    private async Task CheckAsync(IPage page, List<string> errors, string shot)
+    {
+        await page.EvaluateAsync("document.fonts.ready");
+        var result = await page.RunAxe(new AxeRunOptions { RunOnly = RunOnlyOptions.Tags(SiteTests.AxeTags) });
+        Assert.True(result.Violations.Length == 0, SiteTests.Describe(result.Violations));
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
+        var wide = await page.EvaluateAsync<string[]>(SiteTests.OverflowScript);
+        Assert.True(wide.Length == 0, "Wider than the viewport:\n" + string.Join("\n", wide));
+        Directory.CreateDirectory(site.SnapshotDir);
+        await page.ScreenshotAsync(new PageScreenshotOptions
+        {
+            Path = Path.Combine(site.SnapshotDir, $"{shot}-hub.png"),
+            FullPage = true,
+            Animations = ScreenshotAnimations.Disabled,
+        });
+    }
+}

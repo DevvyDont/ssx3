@@ -1,0 +1,110 @@
+@page "/riders/{Name}"
+@* Round WB4 (WEB.md 4 "/riders/{name}", 5 "Rider profile", Q-WEB9): a rider's public profile: the name, member since,
+   the level hexagon (empty until progression), and their recent races unless they hid them in /account (they still
+   see their own). Deleted accounts are 404; a name in another case goes to its canonical spelling. Signed-in only
+   until the site is public. Bests per board come with the boards (WB5). *@
+@attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
+@inject HubClient Hub
+@inject ProfileStore Profiles
+@inject NavigationManager Navigation
+
+<PageTitle>@(account?.Name ?? "Rider") - SSX 3 Online</PageTitle>
+
+<HubPlate>Rider</HubPlate>
+<div class="site-wrap site-stack">
+    @if (account is null)
+    {
+        <HubPanel Cut="HubCut.M">
+            <p class="site-notice">This rider couldn't be read from the game server. Try again later.</p>
+        </HubPanel>
+    }
+    else
+    {
+        <HubPanel Cut="HubCut.L" data-test="rider">
+            <div class="site-rider">
+                <LevelHex Size="56" />
+                <div>
+                    <h2 class="hub-title">@account.Name</h2>
+                    <p class="site-text">Member since @AdminText.Day(account.CreatedAt)</p>
+                </div>
+            </div>
+        </HubPanel>
+
+        <HubPanel Title="Recent races" Cut="HubCut.M" data-test="recent">
+            @if (races is null && !shown)
+            {
+                <p class="site-text hub-muted">@account.Name keeps their races private.</p>
+            }
+            else if (races is null)
+            {
+                <p class="site-text hub-muted">The races couldn't be read from the game server. Try again later.</p>
+            }
+            else
+            {
+                @if (own && !shown)
+                {
+                    <p class="site-help">Only you see these: your races are hidden from others (<a class="admin-link" href="account">change it</a>).</p>
+                }
+                <RecentRaces Races="races" RiderName="@account.Name" Label="@($"{account.Name}'s races, newest first")" />
+            }
+        </HubPanel>
+    }
+</div>
+
+@code {
+    private const int Recent = 10;
+    private HubAccount? account;
+    private IReadOnlyList<HubRace>? races;
+    private bool shown;
+    private bool own;
+
+    /// <summary>The rider name, as typed.</summary>
+    [Parameter] public string Name { get; set; } = "";
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    private CancellationToken Cancel => Context?.RequestAborted ?? CancellationToken.None;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var found = await Hub.GetByNameAsync(Name, Cancel);
+        if (found.Outcome != HubOutcome.Ok)
+        {
+            if (found.Status is 404 or 400)
+            {
+                Navigation.NotFound();
+            }
+            return;
+        }
+        if (found.Value is not { Status: "ok" or "banned", Id: { } id } hit)
+        {
+            Navigation.NotFound();
+            return;
+        }
+        if (hit.Name is { Length: > 0 } canonical && canonical != Name)
+        {
+            Navigation.NavigateTo(RaceResult.Profile(canonical), replace: true);
+            return;
+        }
+        var reply = await Hub.GetAccountAsync(id, Cancel);
+        if (reply is not { Outcome: HubOutcome.Ok, Value.Account: { } a })
+        {
+            if (reply.Status == 404)
+            {
+                Navigation.NotFound();
+            }
+            return;
+        }
+        account = a;
+        own = Auth is not null && (await Auth).User.AccountId() == id;
+        shown = await Profiles.RacesPublicAsync(id, Cancel);
+        if (shown || own)
+        {
+            var list = await Hub.GetRacesAsync(id, null, null, false, null, Recent, Cancel);
+            races = list.Outcome == HubOutcome.Ok ? list.Value!.Items : null;
+        }
+    }
+}

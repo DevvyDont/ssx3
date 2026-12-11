@@ -105,6 +105,9 @@
 .admin-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .admin-link:is(:hover, :focus-visible) { color: var(--white); text-decoration-thickness: 2px; }
 .admin-link:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+.site-rider { display: flex; align-items: center; gap: 16px; }
+.site-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.site-rider .hub-title { margin: 0 0 4px; }
 .admin-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
 .admin-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
 .admin-invite { margin: 8px 0 12px; }

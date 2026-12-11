@@ -1,0 +1,130 @@
+@page "/races/{RunKey}"
+@* Round WB4 (WEB.md 4 "/races/{run_key}", 5 "Race result"): one recorded race as the lobby's Last match card: places,
+   slot colours, names (each a profile link; AI riders none), characters, the YOU / AI / AUTO badges, a race's gaps or
+   times (?view=), a trick event's points, a match's heats, Showoff's winner. Signed-in only until the site is
+   public (SiteAuth.ViewerPolicy). A race under way isn't recorded yet: 404 until it ends. *@
+@attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
+@inject HubClient Hub
+@inject NavigationManager Navigation
+
+<PageTitle>@(race is null ? "Race" : $"{race.Track.Title}, {race.EventName}") - SSX 3 Online</PageTitle>
+
+<HubPlate>Race</HubPlate>
+<div class="site-wrap site-stack">
+    @if (race is null)
+    {
+        <HubPanel Cut="HubCut.M">
+            <p class="site-notice">The race couldn't be read from the game server. Try again later.</p>
+        </HubPanel>
+    }
+    else
+    {
+        var rows = RaceResult.Rows(race, View, viewer);
+        <HubPanel Title="@($"{race.Track.Title}: {AdminText.Event(race.EventName, race.Format)}")" Cut="HubCut.L" data-test="result">
+            <Head><span class="hub-caption">@AdminText.Day(race.StartedAt) · @(race.FromLobby ? "Private lobby" : "Quick Match")@(race.Heats > 1 ? $" · {race.Heats} heats" : "")</span></Head>
+            <ChildContent>
+                @if (RaceResult.Notice(race.Outcome) is { } notice)
+                {
+                    <p class="site-notice" role="status">@notice</p>
+                }
+                @if (race.Format == "showoff" && rows.FirstOrDefault(r => r.Place == 1) is { } winner)
+                {
+                    <p class="site-text">Winner: <strong>@winner.Name</strong></p>
+                }
+                @if (RaceResult.Timed(race.Event) && rows.Count(r => !r.Dnf && r.Value != "-") > 1)
+                {
+                    <HubTabs Label="Show" Tabs="@([new HubTab("Gaps", RaceResult.Page(race.RunKey) + "?view=gaps", View != RaceResult.Times),
+                                                  new HubTab("Times", RaceResult.Page(race.RunKey) + "?view=times", View == RaceResult.Times)])" />
+                }
+                <ol class="hub-rows">
+                    @foreach (var row in rows)
+                    {
+                        <HubRow Place="row.Place" Slot="row.Slot" Name="@row.Name" Detail="@row.Character" Value="@row.Value"
+                                ValueClass="@(row.Gap ? "hub-gap" : null)" IsYou="row.You" IsAi="row.Ai" Href="@row.Href">
+                            <Badges>
+                                @if (row.You)
+                                {
+                                    <HubBadge Kind="HubBadgeKind.You" />
+                                }
+                                @if (row.Ai)
+                                {
+                                    <HubBadge Kind="HubBadgeKind.Ai" />
+                                }
+                                @if (row.Auto)
+                                {
+                                    <HubBadge Kind="HubBadgeKind.Auto" />
+                                }
+                            </Badges>
+                        </HubRow>
+                    }
+                </ol>
+                <p class="site-help">@(race.BuildLabel.Length > 0 ? race.BuildLabel : race.Build)@(race.Board is not null ? " · counts on the boards" : "")</p>
+            </ChildContent>
+        </HubPanel>
+
+        @if (race.Heats > 1)
+        {
+            <HubPanel Title="Heats" Cut="HubCut.M" data-test="heats">
+                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Each rider's heats">
+                    <table class="admin-table site-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Rider</th>
+                                @for (var h = 1; h <= race.Heats; h++)
+                                {
+                                    <th scope="col">Heat @h</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var rider in race.Riders.OrderBy(r => r.Place > 0 && !r.Dnf ? r.Place : int.MaxValue).ThenBy(r => r.Slot))
+                            {
+                                <tr>
+                                    <td>@(rider.Ai ? "AI rider" : rider.Deleted ? "Deleted rider" : rider.Name)</td>
+                                    @for (var h = 1; h <= race.Heats; h++)
+                                    {
+                                        var heat = rider.Heats.FirstOrDefault(x => x.Heat == h);
+                                        <td class="hub-num">@(heat is null ? "-" : RaceResult.Heat(race.Event, heat))</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </HubPanel>
+        }
+    }
+</div>
+
+@code {
+    private HubRaceDetail? race;
+    private string? viewer;
+
+    /// <summary>The race's run key.</summary>
+    [Parameter] public string RunKey { get; set; } = "";
+
+    /// <summary>gaps (the default) or times.</summary>
+    [SupplyParameterFromQuery(Name = "view")] private string? View { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth is not null && (await Auth).User is { Identity.IsAuthenticated: true } user)
+        {
+            viewer = user.Identity?.Name;
+        }
+        var reply = await Hub.GetRaceAsync(RunKey, Context?.RequestAborted ?? CancellationToken.None);
+        if (reply.Outcome == HubOutcome.Ok && reply.Value?.Race is { } found)
+        {
+            race = found;
+        }
+        else if (reply.Status == 404)
+        {
+            Navigation.NotFound();
+        }
+    }
+}

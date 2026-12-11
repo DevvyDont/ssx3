@@ -35,6 +35,10 @@ public static class SiteAuth
     /// <summary>The root admin's role (Q-WEB6): fixed by the box's configuration, never changed from the web.</summary>
     public const string RootRole = "root";
 
+    /// <summary>Round WB4: the policy of the pages marked "public*" in WEB.md 4: anyone once <c>Site:Public</c> is
+    /// true, signed-in users until then.</summary>
+    public const string ViewerPolicy = "viewer";
+
     /// <summary>When the session's sign-in happened (Unix seconds): the 7-day limit, later the step-up.</summary>
     public const string SignedInClaim = "ssx3:signed_in";
 
@@ -74,7 +78,11 @@ public static class SiteAuth
         var api = (config["Discord:ApiUrl"] ?? "https://discord.com/api/v10").TrimEnd('/');
 
         services.AddCascadingAuthenticationState();
-        services.AddAuthorization();
+        // Round WB4 (WEB.md 4: "public" means signed-in only while Site:Public is false): the riders' and races'
+        // pages need a sign-in until the site goes public (WB7).
+        var sitePublic = site.GetValue("Public", false);
+        services.AddAuthorization(options => options.AddPolicy(ViewerPolicy, policy =>
+            policy.RequireAssertion(context => sitePublic || context.User.Identity?.IsAuthenticated == true)));
         services.AddAuthentication(CookieScheme)
             .AddCookie(CookieScheme, options =>
             {

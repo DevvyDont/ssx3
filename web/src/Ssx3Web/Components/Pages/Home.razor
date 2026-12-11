@@ -1,21 +1,43 @@
 @page "/"
 @* Round WB1 (WEB.md 5 "Home"): the hub's frame: the "Online" plate, the hero tile on the left ("Get the game" for
    guests; "Your last race" once sign-in comes, round WB2), and the "Online now" panel on the right. The news and
-   the board highlights come with rounds WB5-WB6. *@
+   the board highlights come with rounds WB5-WB6. Round WB4: a signed-in rider's hero tile is "Your last race", a
+   row like their profile's that opens the race's result. *@
 @inject HubStatusService ServerStatus
+@inject HubClient Hub
 
 <PageTitle>SSX 3 Online</PageTitle>
 
 <HubPlate>Online</HubPlate>
 <div class="site-wrap site-stack">
     <div class="site-home">
-        <HubPanel Title="Get the game" Class="site-hero">
-            <p class="site-text">SSX 3 Online brings back online races for SSX 3, on PC, for up to six riders.</p>
-            <p class="site-text">It is in a closed alpha: you join with an invite from the team, and sign in from the
-                game with Discord.</p>
-            <p class="site-text">You need your own copy of the game on disc. Nothing from the disc is ever shared
-                here.</p>
-        </HubPanel>
+        @if (signedIn)
+        {
+            <HubPanel Title="Your last race" Class="site-hero" data-test="last-race">
+                @if (lastRace is null)
+                {
+                    <p class="site-text hub-muted">@(racesRead ? "No races yet. Race online from the game's Online menu: your results show here." : "Your races couldn't be read from the game server. Try again later.")</p>
+                }
+                else
+                {
+                    <RecentRaces Races="[lastRace]" RiderName="@riderName" Label="Your last race" />
+                    <p class="site-actions">
+                        <HubButton Href="@RaceResult.Page(lastRace.RunKey)">See the result</HubButton>
+                        <HubButton Kind="HubButtonKind.Secondary" Href="@RaceResult.Profile(riderName)">Your profile</HubButton>
+                    </p>
+                }
+            </HubPanel>
+        }
+        else
+        {
+            <HubPanel Title="Get the game" Class="site-hero">
+                <p class="site-text">SSX 3 Online brings back online races for SSX 3, on PC, for up to six riders.</p>
+                <p class="site-text">It is in a closed alpha: you join with an invite from the team, and sign in from the
+                    game with Discord.</p>
+                <p class="site-text">You need your own copy of the game on disc. Nothing from the disc is ever shared
+                    here.</p>
+            </HubPanel>
+        }
         @if (snapshot is not null)
         {
             <OnlineNow Snapshot="snapshot" />
@@ -26,7 +48,28 @@
 @code {
     // Null until the hub's status arrives: Blazor renders once while OnInitializedAsync waits on the socket.
     private HubStatusSnapshot? snapshot;
+    private bool signedIn;
+    private bool racesRead;
+    private string riderName = "";
+    private HubRace? lastRace;
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
 
     /// <inheritdoc />
-    protected override async Task OnInitializedAsync() => snapshot = await ServerStatus.GetAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        var user = Auth is null ? null : (await Auth).User;
+        if (user?.AccountId() is { } id)
+        {
+            signedIn = true;
+            riderName = user.Identity?.Name ?? "";
+            var reply = await Hub.GetRacesAsync(id, null, null, false, null, 1,
+                Context?.RequestAborted ?? CancellationToken.None);
+            racesRead = reply.Outcome == HubOutcome.Ok;
+            lastRace = racesRead && reply.Value!.Items.Count > 0 ? reply.Value.Items[0] : null;
+        }
+        snapshot = await ServerStatus.GetAsync();
+    }
 }

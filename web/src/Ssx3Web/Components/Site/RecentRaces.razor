@@ -1,0 +1,29 @@
+@* Round WB4 (WEB.md 4 "/riders/{name}", "/account"): a rider's recent races as hub rows, like the Last match card:
+   their place, their slot's colour, the track, the event and day, and their time or points; each row opens the race's
+   result page. *@
+@if (Races.Count == 0)
+{
+    <p class="site-text hub-muted">No races yet.</p>
+}
+else
+{
+    <ol class="hub-rows" aria-label="@Label">
+        @foreach (var race in Races)
+        {
+            var mine = RaceResult.Mine(race, RiderName);
+            <HubRow Place="mine.Place" Slot="mine.Slot" Name="@race.Track.Title" Detail="@RaceResult.Line(race)"
+                    Value="@mine.Value" Href="@RaceResult.Page(race.RunKey)" />
+        }
+    </ol>
+}
+
+@code {
+    /// <summary>The races, newest first.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HubRace> Races { get; set; } = [];
+
+    /// <summary>Whose races (their rider name now).</summary>
+    [Parameter, EditorRequired] public string RiderName { get; set; } = "";
+
+    /// <summary>The list's name for screen readers.</summary>
+    [Parameter] public string Label { get; set; } = "Recent races";
+}

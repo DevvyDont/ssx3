@@ -42,6 +42,10 @@ public sealed partial class HubClient
         GetAsync("i/v1/accounts/by-discord/" + Uri.EscapeDataString(discordId), HubJson.Default.HubByDiscord, null,
             cancel);
 
+    /// <summary>A rider name's account (GET /i/v1/accounts/by-name/{name}): /riders/{name}'s lookup.</summary>
+    public Task<HubResult<HubByName>> GetByNameAsync(string name, CancellationToken cancel = default) =>
+        GetAsync("i/v1/accounts/by-name/" + Uri.EscapeDataString(name), HubJson.Default.HubByName, null, cancel);
+
     /// <summary>One account with its devices (GET /i/v1/accounts/{id}).</summary>
     public Task<HubResult<HubAccountReply>> GetAccountAsync(long id, CancellationToken cancel = default) =>
         GetAsync(FormattableString.Invariant($"i/v1/accounts/{id}"), HubJson.Default.HubAccountReply, null, cancel);

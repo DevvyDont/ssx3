@@ -42,6 +42,7 @@ public abstract class HubTestContext : BunitContext
         Services.AddSingleton<TimeProvider>(Clock);
         Services.AddSingleton<StaffStore>();
         Services.AddSingleton<AuditStore>();
+        Services.AddSingleton<ProfileStore>();
         Services.AddSingleton<StaffAccess>();
         Services.AddSingleton(Options.Create(new AdminOptions()));
         Services.AddSingleton<Microsoft.Extensions.Logging.ILogger<AdminActions>>(NullLogger<AdminActions>.Instance);
