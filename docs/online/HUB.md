@@ -2566,8 +2566,16 @@ units (tools/online/alpha/) was dropped for them. AH adds:
   NAME=value lines, DISCORD_* only, one pair of quotes stripped; the standard input read to its end within 10 s, then
   /dev/null). In alpha mode on Linux the hub makes its process not dumpable (prctl PR_SET_DUMPABLE 0), so its memory
   and /proc/PID/environ refuse the race servers (the same uid, no CAP_SYS_PTRACE); an exec makes a race server
-  dumpable again. hub_vps_test.py checks both (and `--env`, the environment's path). Still open: the race servers can
-  read the hub's state/ and crash/ files (ALPHA.md (private notes) P12, a Landlock plan).
+  dumpable again. hub_vps_test.py checks both (and `--env`, the environment's path). Still open then: the race servers
+  could read the hub's state/ and crash/ files (ALPHA.md (private notes) P12).
+- **Round P12 (2026-12-10; OPS.md (private notes) 15):** `--sandbox PATH` starts every race server through the Landlock launcher
+  tools/online/race_sandbox.py (read the release and the disc's folder, write only its runs/ folder and /tmp; no
+  state/, crash/ or web/sock/; `--sandbox-ro PATH` adds a readable path; `--sandbox-optional`, dev machines without
+  Landlock only, runs them unsandboxed); the hub logs "race servers: sandboxed by PATH (Landlock ABI N)" at its start
+  and each race's server.log starts with its ruleset. `--admin-uid UID` (repeatable): the admin socket answers only
+  these uids (SO_PEERCRED), since Landlock cannot stop a connect() to it on the box's kernel. start-hub passes
+  `--sandbox /opt/ssx3/race_sandbox.py --admin-uid 0`; hub_vps_test.py checks both, with probes from inside the
+  sandbox.
 
 ### 34.7 The client: HTTPS (pc/hub/hubhttp.cpp)
 - `online_service = https://host[:port]`: WinHTTP with WINHTTP_FLAG_SECURE (the certificate checked against Windows'
@@ -3054,7 +3062,7 @@ under "round LB2", and the shared rules it calls (below, 40.8).
 |---|---|
 | `--internal-sock PATH` | serve the API on the Unix socket PATH. Without it the API is off (the default). On the alpha VPS (start-hub, when hub.env sets `SSX3_INTERNAL_SOCK`): `/web/sock/internal.sock` in the container, `/srv/ssx3/web/sock/internal.sock` on the box. `--exe` may then be left out: a hub that runs no races (tests; a race start is `503 no_server`) |
 | `--internal-secret FILE\|-` | the bearer secret: the `SSX3_INTERNAL_SECRET=VALUE` line of NAME=value lines (blank lines and `#` comments skipped; one pair of quotes around VALUE stripped) in FILE, or on the standard input (`-`, the default). The standard input is read once, to its end (10 s at most, 64 KB), and shared with `--discord-env -`: on the alpha VPS both come from `/etc/ssx3/discord.env` (the unit's `StandardInput=file:`). The hub never reads the secret from its environment: an `SSX3_INTERNAL_SECRET` there is removed at start (logged), so no race server inherits it |
-| `--internal-writes` | the writes (40.5) run. Without it every write is `403 writes_off` and `/i/v1/status` says `"internal_writes": false`. start-hub never passes it (D-WEB9: until P12's launcher) |
+| `--internal-writes` | the writes (40.5) run. Without it every write is `403 writes_off` and `/i/v1/status` says `"internal_writes": false`. Round P12: start-hub passes it only when hub.env says `SSX3_INTERNAL_WRITES=1` (off by default; D-WEB9: on when the user and the website decide, the race servers sandboxed: OPS.md (private notes) 14-15) |
 | `--fixture DIR` | write the website's test data (40.7) and exit |
 | `--port 0` | the public API on a free loopback port (the tests'; one `--bind` address) |
 
