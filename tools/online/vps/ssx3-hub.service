@@ -13,6 +13,10 @@
 #   container's: the hub reads it there once (start-hub's --discord-env -). Not --env-file, which put the values in
 #   every container process's initial environment (/proc/1/environ, docker-init's, readable by the race servers) and in
 #   the container's configuration.
+# - Round LB2 (fork issue #20): /srv/ssx3/web/sock (ssx3:ssx3web 2750, setgid) is mounted at /web/sock: the folder,
+#   not the socket, so a restarted hub's new socket is the one the website sees. The hub serves the website's
+#   internal API there (internal.sock, 0660, group ssx3web) only when hub.env sets SSX3_INTERNAL_SOCK; its secret,
+#   SSX3_INTERNAL_SECRET, is a line of discord.env (the standard input below), never an environment variable.
 [Unit]
 Description=SSX 3 online alpha: the hub and its race servers
 Documentation=file:///usr/local/share/ssx3/OPS.md
@@ -28,13 +32,14 @@ ExecStart=/usr/bin/docker run --rm --name ssx3-hub --pull never --init --network
     --user ${SSX3_UID}:${SSX3_GID} --read-only --tmpfs /tmp:rw,nosuid,nodev,size=256m \
     --memory 2500m --memory-swap 2500m --pids-limit 512 --cap-drop ALL --security-opt no-new-privileges \
     --log-driver none -i \
-    -e SSX3_HUB_HTTP -e SSX3_RACE_ADDR -e SSX3_RACE_PORTS -e SSX3_MAX_RACES \
+    -e SSX3_HUB_HTTP -e SSX3_RACE_ADDR -e SSX3_RACE_PORTS -e SSX3_MAX_RACES -e SSX3_INTERNAL_SOCK \
     -e SSX3_ISO=/discs/ssx3_usa.iso \
     -v /srv/ssx3/discs:/discs:ro \
     -v /srv/ssx3/current:/opt/ssx3:ro \
     -v /srv/ssx3/state:/state \
     -v /srv/ssx3/runs:/runs \
     -v /srv/ssx3/crash:/crash \
+    -v /srv/ssx3/web/sock:/web/sock \
     ${SSX3_IMAGE} /opt/ssx3/start-hub
 StandardInput=file:/etc/ssx3/discord.env
 StandardOutput=journal

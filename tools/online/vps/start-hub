@@ -14,6 +14,10 @@
 # /etc/ssx3/discord.env, which the unit hands to the container's standard input (round DP2): the hub reads them there
 # once (--discord-env -), so no process's environment holds them (docker-init's, PID 1, included) and no race server
 # can read them. (An older unit's --env-file put them in the environment: then the hub reads and removes them there.)
+# Round LB2 (fork issue #20): the website's internal API, when hub.env names its socket (SSX3_INTERNAL_SOCK, in the
+# container: /web/sock/internal.sock, the unit's mount of /srv/ssx3/web/sock): its secret is discord.env's
+# SSX3_INTERNAL_SECRET line, read in the same pass. Its writes stay off here (no --internal-writes: D-WEB9, until
+# P12's launcher), so the website shows them as off.
 # The admin's commands: `sudo ssx3-ops admin ...` (the socket state/admin.sock) or `sudo ssx3-ops ctl LINE`.
 set -eu
 R=/opt/ssx3
@@ -23,10 +27,12 @@ R=/opt/ssx3
 http=${SSX3_HUB_HTTP:-127.0.0.1:47800}
 denv=-
 [ -z "${DISCORD_CLIENT_ID:-}" ] || denv=
+set --
+[ -z "${SSX3_INTERNAL_SOCK:-}" ] || set -- --internal-sock "$SSX3_INTERNAL_SOCK" --internal-secret -
 exec python3 $R/hub/hub_stub.py --alpha --http "$http" --discord-env "$denv" \
     --race-addr "${SSX3_RACE_ADDR:?hub.env: SSX3_RACE_ADDR (the box public IPv4 address)}" --race-bind 0.0.0.0 \
     --race-ports "${SSX3_RACE_PORTS:-37400-37403}" --max-races "${SSX3_MAX_RACES:-4}" \
     --exe $R/ssx3_server --runs /runs --state /state/hub_state.json --ctl /state/hub.ctl \
     --admin-sock /state/admin.sock --crash-dir /crash \
     --builds "${SSX3_BUILDS:?release.env: SSX3_BUILDS}" --data "${SSX3_DATA:?release.env: SSX3_DATA}" \
-    --message "${SSX3_MESSAGE:-SSX 3 alpha}" --download "${SSX3_DOWNLOAD:-}"
+    --message "${SSX3_MESSAGE:-SSX 3 alpha}" --download "${SSX3_DOWNLOAD:-}" "$@"

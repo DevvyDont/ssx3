@@ -1,9 +1,10 @@
 #!/bin/bash
 # install.sh: sets up (or brings up to date) the alpha VPS's runtime from this folder (notes/online/OPS.md, round DP).
 # Run as root on the box, from a copy of tools/online/vps:   sudo ./install.sh
-# Idempotent. It never touches /srv/ssx3/discs' files, /etc/ssx3/discord.env, or a release; it keeps an existing
-# /etc/ssx3/hub.env and Caddy's alpha.caddy (the testers). SSH: it installs the keys-only drop-in, checks `sshd -t`
-# and reloads sshd (existing sessions stay). ufw: 22/tcp stays open at every step.
+# Idempotent. It never touches /srv/ssx3/discs' files or a release; it keeps an existing /etc/ssx3/hub.env and Caddy's
+# alpha.caddy (the testers); /etc/ssx3/discord.env only gains the internal API's secret once (round LB2). SSH: it
+# installs the keys-only drop-in, checks `sshd -t` and reloads sshd (existing sessions stay). ufw: 22/tcp stays open at
+# every step.
 set -euo pipefail
 umask 022
 cd "$(dirname "$0")"
@@ -23,6 +24,14 @@ install -d -o root -g root -m 0755 /srv/www
 install -d -o root -g caddy -m 0750 /srv/www/alpha
 install -d -o root -g root -m 0700 /etc/ssx3
 install -d -o root -g root -m 0755 /usr/local/share/ssx3 /usr/local/share/ssx3/image
+# Round LB2 (fork issue #20; WEB.md 3.5, 3.8): the website's internal API's socket folder. The group ssx3web only (its
+# user, container and unit come with the website's deploy); sock/ setgid, so the socket the hub makes there (as ssx3)
+# is group ssx3web; the website can search it but not write in it. /srv/ssx3/web's other folders are the website's.
+getent group ssx3web >/dev/null || groupadd --system ssx3web
+[ -d /srv/ssx3/web ] || install -d -o root -g root -m 0755 /srv/ssx3/web
+install -d -o ssx3 -g ssx3web -m 2750 /srv/ssx3/web/sock
+chown ssx3:ssx3web /srv/ssx3/web/sock
+chmod 2750 /srv/ssx3/web/sock
 
 # 2. The hub's settings (kept if present). The race address is the box's public IPv4 (never written in git).
 if [ ! -f /etc/ssx3/hub.env ]; then
@@ -37,10 +46,21 @@ SSX3_HUB_HTTP=127.0.0.1:47800
 SSX3_RACE_ADDR=$addr
 SSX3_RACE_PORTS=37400-37403
 SSX3_MAX_RACES=4
+# Round LB2: the website's internal API (OPS.md "The website's internal API"): set when the website deploys, then
+# \`ssx3-ops restart\` between races. Its secret is discord.env's SSX3_INTERNAL_SECRET.
+# SSX3_INTERNAL_SOCK=/web/sock/internal.sock
 EOF
     chmod 0600 /etc/ssx3/hub.env
 fi
 [ -f /etc/ssx3/discord.env ] || echo "note: /etc/ssx3/discord.env is missing (the user's Discord values; OPS.md)"
+# Round LB2: the internal API's bearer secret, one line of discord.env (the hub's and the website's standard input:
+# one copy, one rotation point). Made once, 64 hex characters; never printed. An older hub ignores the line.
+if [ -f /etc/ssx3/discord.env ] && ! grep -q '^SSX3_INTERNAL_SECRET=' /etc/ssx3/discord.env; then
+    [ -z "$(tail -c1 /etc/ssx3/discord.env)" ] || echo >> /etc/ssx3/discord.env
+    printf 'SSX3_INTERNAL_SECRET=%s\n' "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" >> /etc/ssx3/discord.env
+    chmod 0600 /etc/ssx3/discord.env
+    echo "note: SSX3_INTERNAL_SECRET added to /etc/ssx3/discord.env (the internal API's secret; not shown)"
+fi
 
 # 3. The box's drop-ins: journald's cap, no LLMNR, SSH keys only.
 install -d /etc/systemd/journald.conf.d /etc/systemd/resolved.conf.d
