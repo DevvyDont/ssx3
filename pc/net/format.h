@@ -25,7 +25,7 @@ struct PcRaceDesc;
 enum PcRaceFormat {
     kPcRaceFormatNone = 0,      ///< no line: the event's own rules (races, offline-style trick events)
     kPcRaceFormatShowoff = 1,   ///< "format showoff": the 1v1 trick format
-    kPcRaceFormatJam = 2        ///< "format jam": the 2-6 human ghosted trick format (round OM1b)
+    kPcRaceFormatJam = 2        ///< "format jam": the 1-6 human ghosted trick format (round OM1b; SJ: 1-6)
 };
 
 /**
@@ -42,8 +42,9 @@ const char* PcNetFormatName(int format);
 /**
  * The format's rules on a parsed descriptor: Showoff takes a trick event on path 2 (Slopestyle 2 / 1 / 1, Big Air
  * 2 / 2 / 3, Super Pipe 2 / 3 / 2) at one of that event's locations (or the imported track's location 22), exactly
- * two humans, no AI, no mission riders and no free ride; Jam the same events and locations with 2-6 humans, no AI and
- * contact off (`contact 1` refused).
+ * two humans, no AI, no mission riders and no free ride; Jam the same events and locations with 1-6 humans, no AI and
+ * contact off (`contact 1` refused). Round SJ: the line-ups are one table, format.cpp's kLineups (the hub's LINEUPS
+ * has the same rows).
  * @param err     receives the reason when refused (may be null)
  * @return 1 when the descriptor may run, 0 when refused
  */

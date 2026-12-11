@@ -1080,8 +1080,13 @@ void PcHubRaceFailureText(int kind, const char* why, bool rejoin, char* title, i
         snprintf(title, titleSize, "Race called off");
         snprintf(body, bodySize, "The race was called off: nobody joined in time. No result counts.");
     } else if (kind == kPcHubFailNotRun) {
+        // round SJ: the service's reason when it gave one (race.results' `reason`: the race server refused the race)
+        const PcHubLastRace& lr = Get().last_;
         snprintf(title, titleSize, "Race did not start");
-        snprintf(body, bodySize, "The race server did not start. No result counts. Try again.");
+        if (lr.known && lr.outcome == kPcHubRaceFailed && lr.reason[0])
+            snprintf(body, bodySize, "%s No result counts.", lr.reason);
+        else
+            snprintf(body, bodySize, "The race server did not start. No result counts. Try again.");
     } else if (kind == kPcHubFailOver) {
         snprintf(title, titleSize, "Race over");
         snprintf(body, bodySize, "That race ended before you got back in.");

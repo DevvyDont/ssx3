@@ -5,7 +5,8 @@
 // the leader extends at each checkpoint (the first rider to reach it), the pickups and every world object shared, and
 // contact between the riders (shoulder checks, shoves, knock-downs) as in races. This file adds what the user's rules
 // (MODES_ONLINE 6.1, 6.2: D4, D6, D7) need on top:
-//  - The descriptor's rules (PcNetFormatCheck): a trick event on path 2, exactly two humans, no AI, no free ride.
+//  - The descriptor's rules (PcNetFormatCheck): a trick event on path 2, exactly two humans (round SJ: kLineups), no
+//    AI, no free ride.
 //  - A dropped rider (D6): while the server's bot rides the slot (the frames' kNetSlotAuto, simulation input on every
 //    machine: PcNetFormatSetAuto beside each Feed; offline, SSX3_SHOWOFF_AUTO for tests) its score is frozen at the
 //    value it had when the bot took over (cRiderMetrix::Totals.TotalPoints held at each tick's start and end, and the
@@ -20,8 +21,9 @@
 //    the result (the winner first; a draw in slot order), the same on every machine whatever the host's qsort does
 //    with equal scores. The results screen gives both riders their place's medal (none for a did-not-finish; D4) and
 //    a one-line outcome; the race's end logs the result line the hub reads (tools/online/hub_stub.py).
-// Jam (round OM1b; MODES_ONLINE section 11) is the 2-6 human trick format: the same handler (path 2's), the riders
-// ghosts of each other, each with its own clock, checkpoints, score and pickups:
+// Jam (round OM1b; MODES_ONLINE section 11) is the 1-6 human trick format (round SJ: a Jam of one is a private
+// lobby's solo run; it was 2-6): the same handler (path 2's), the riders ghosts of each other, each with its own
+// clock, checkpoints, score and pickups:
 //  - Contact is always off (net_contact_off: every pair); the other riders are drawn transparent, fading near the
 //    camera (rider_draw -> PcNetFormatGhostAlpha, host/gfx's DrawCharModel; presentation only), the nametags kept.
 //  - Each rider's own clock (hooks net_checkpoint, net_rider_clock): a checkpoint adds its seconds to the rider who hit
@@ -103,6 +105,49 @@ enum {
     kTrickEvents = 4,           // TrickEvent's events: Slopestyle, Big Air, Super Pipe, the backcountry Jam
     kTrickBackcountry = 3,      // TrickEvent's backcountry Jam (event 5, mode 6 at 14-16; round EV)
 };
+
+/**
+ * Round SJ: who a descriptor race may hold, per format: the humans (fewest, most) and whether AI riders may fill the
+ * other slots (mission riders count as AI). The hub keeps the same rows in the same order (tools/online/hub_stub.py
+ * LINEUPS; its self-test reads this table and compares the two) and refuses a lobby's start that this table would
+ * refuse, so a race server never starts for a line-up it rejects. Format none is a Race, Free Ride or a Marathon run;
+ * Free Ride and a Marathon run are humans only by their own checks (pc/net/race.cpp, pc/net/marathon.cpp).
+ */
+struct Lineup {
+    int format;                 // PcRaceFormat
+    int fewest, most;           // the humans
+    int ai;                     // 1: AI riders may fill the other slots
+};
+const Lineup kLineups[] = {
+    //  format                fewest  most  ai
+    {kPcRaceFormatNone,       1,      6,    1},     // a Race (AI riders or none), Free Ride, a Marathon run
+    {kPcRaceFormatJam,        1,      6,    0},     // ghosts, each rider's own clock: a Jam of one is a solo run
+    {kPcRaceFormatShowoff,    2,      2,    0},     // the 1v1
+};
+
+/**
+ * Round SJ: descriptor @p d's line-up against its format's kLineups row ("format jam takes 1-6 humans and no AI (...)"
+ * into @p err when refused). @return 1 when the row takes it (or the format has no row), 0 when refused
+ */
+int LineupCheck(const PcRaceDesc* d, char* err, int errSize)
+{
+    const Lineup* row = 0;
+    for (const Lineup& l : kLineups)
+        if (l.format == d->format)
+            row = &l;
+    if (!row || (d->humans >= row->fewest && d->humans <= row->most
+                 && (row->ai || (!d->ai && !d->mission && !d->fr.on))))
+        return 1;
+    char humans[16];
+    if (row->fewest == row->most)
+        snprintf(humans, sizeof humans, "exactly %d", row->fewest);
+    else
+        snprintf(humans, sizeof humans, "%d-%d", row->fewest, row->most);
+    snprintf(err, (size_t)errSize, "format %s takes %s humans%s (humans %d, ai %d, mission %d, riders %d%s)",
+             PcNetFormatName(d->format), humans, row->ai ? "" : " and no AI", d->humans, d->ai, d->mission, d->riders,
+             d->fr.on ? ", freeride 1" : "");
+    return 0;
+}
 const float kGateSpacing = 250.0f;     // round EV: the backcountry's gate for 3-6 riders, between neighbours (cm)
 enum {
     kOutcomeNone = 0,
@@ -468,7 +513,7 @@ extern "C" int PcNetFormatCheck(const PcRaceDesc* d, char* err, int errSize)
         errSize = sizeof dummy;
     }
     if (d->format != kPcRaceFormatShowoff && d->format != kPcRaceFormatJam)
-        return 1;
+        return LineupCheck(d, err, errSize);    // round SJ: format none's row (pc/net/race.cpp checks it first)
     const char* name = PcNetFormatName(d->format);
     const int e = TrickEvent(d), first = TrickFirstLocation(e);  // each trick event's three locations
     const int marathon = PcNetMarathonKind(d);      // round MR: a Marathon points run (its own checks: marathon.cpp)
@@ -489,21 +534,10 @@ extern "C" int PcNetFormatCheck(const PcRaceDesc* d, char* err, int errSize)
                  "track; 0 with SSX3_DEV_TRACK)", name, d->location, EventName(d->gameEvent), first, first + 2);
         return 0;
     }
-    if (d->format == kPcRaceFormatJam) {
-        if (d->humans < 2 || d->humans > kSlots || d->ai || d->mission || d->riders != d->humans || d->fr.on) {
-            snprintf(err, (size_t)errSize, "format jam takes 2-6 humans and no AI (humans %d, ai %d, mission %d, "
-                     "riders %d%s)", d->humans, d->ai, d->mission, d->riders, d->fr.on ? ", freeride 1" : "");
-            return 0;
-        }
-        if (d->match.contact == 1) {
-            snprintf(err, (size_t)errSize, "format jam: the riders are ghosts, contact is always off (contact 1)");
-            return 0;
-        }
-        return 1;
-    }
-    if (d->humans != 2 || d->ai || d->mission || d->riders != 2 || d->fr.on) {
-        snprintf(err, (size_t)errSize, "format showoff is a 1v1: exactly 2 humans and no AI (humans %d, ai %d, "
-                 "mission %d, riders %d%s)", d->humans, d->ai, d->mission, d->riders, d->fr.on ? ", freeride 1" : "");
+    if (!LineupCheck(d, err, errSize))          // round SJ: the line-up, kLineups' row (Jam 1-6, Showoff 2)
+        return 0;
+    if (d->format == kPcRaceFormatJam && d->match.contact == 1) {
+        snprintf(err, (size_t)errSize, "format jam: the riders are ghosts, contact is always off (contact 1)");
         return 0;
     }
     return 1;

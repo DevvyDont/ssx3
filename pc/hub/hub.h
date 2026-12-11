@@ -395,6 +395,7 @@ struct PcHubLastRace {
     int matchResult;            ///< round OM1a: a Showoff's kPcHubMatchWin or kPcHubMatchDraw (else kPcHubMatchNone)
     int winnerSlot;             ///< round OM1a: the winner's descriptor slot (-1: a draw, or none)
     char board[kPcHubBoardIdMax];   ///< round LB3: the leaderboard its runs went on (`board.id`; "": none)
+    char reason[kPcHubTextMax];     ///< round SJ: why a failed race did not start, in the player's words (`reason`)
 };
 
 /** Round OM1a: race.results' "match" (docs/online/MODES_ONLINE.md section 9; the format: PcHubFormat). */
@@ -606,6 +607,7 @@ int PcHubTakeRaceFailure(char* why, int size);
  * Round H6: the error popup for a hand-off failure (PcHubTakeRaceFailure's @p kind and @p why): its title and body.
  * A race the service ended first (called off, never started, over) has its own words; a connect failure is "Could not
  * reach the race server", @p rejoin choosing the body's advice (the hub's Rejoin Race tile, or Rejoin Race on the hub).
+ * Round SJ: a race that never started says why when the service's results gave a reason (PcHubLastRace::reason).
  */
 void PcHubRaceFailureText(int kind, const char* why, bool rejoin, char* title, int titleSize, char* body,
                           int bodySize);

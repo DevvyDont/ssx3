@@ -952,6 +952,7 @@ struct HttpBackend : public PcHubBackend {
                     : !strcmp(outcome, "crashed")  ? kPcHubRaceCrashed
                     : !strcmp(outcome, "ended")    ? kPcHubRaceEnded      // round OL1b: the host ended it
                                                    : kPcHubRaceFinished;
+        d.str(o, "reason", r.reason, sizeof r.reason);  // round SJ: a failed race's reason (optional; "": none)
         track(d, d.get(o, "track"), &r.track);
         int arr = d.get(o, "riders");
         for (int c = d.at(arr, 0); c >= 0 && r.count < kPcHubSlots; c = d.n[c].next) {

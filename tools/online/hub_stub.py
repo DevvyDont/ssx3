@@ -66,6 +66,11 @@ Round LB2 (fork issue #20; docs/online/HUB.md section 40): the website's interna
 --internal-secret FILE|- (default: the standard input, read once with --discord-env -); writes only with
 --internal-writes. --fixture DIR writes the website's deterministic test data and exits. With --internal-sock, --exe
 may be left out (a hub that runs no races); --port 0 takes a free port.
+
+Round SJ (docs/online/HUB.md section 43): who a race holds is one table, LINEUPS, the twin of the race server's
+(pc/net/format.cpp kLineups): a private lobby starts a Race (AI riders or none), Free Ride and every Jam with one
+human; Showoff takes exactly two. A lobby's start that the race server would refuse is refused first, in the player's
+words (lineup_problem); a race server's own refusal reaches the game as race.results' optional `reason`.
 """
 import argparse
 import base64
@@ -400,7 +405,7 @@ def auth_self_test():
               st == 200 and d.get("lobby", {}).get("settings", {}).get("event") == "bigair")
         def desc(loc, path, ev):
             mode, event = event_codes(ev, loc)
-            return f"ssx3race 1\nlocation {loc}\npath {path}\nmode {mode}\nevent {event}\n" + \
+            return f"ssx3race 1\nlocation {loc}\npath {path}\nmode {mode}\nevent {event}\nhumans 1\nriders 1\n" + \
                 ("freeride 1\n" if ev == "freeride" else "")
         check("courses: the descriptor check refuses a Race at 10 and Big Air at 0",
               descriptor_problem(desc(10, 2, "race")) and descriptor_problem(desc(0, 2, "bigair")))
@@ -599,6 +604,75 @@ def auth_self_test():
               and descriptor_problem(desc(14, 0, "peakrace") + "ai 2\n")
               and descriptor_problem(desc(16, 0, "peakjam") + "heats 2\n")
               and descriptor_problem(desc(14, 2, "peakrace")))
+        # round SJ: one human, every format a private lobby offers: the start is refused only where the race server
+        # would refuse it (Showoff), in the player's words; else it reaches the race server (503: no --exe here)
+        keys = dict(SERVER_KEYS)
+        SERVER_KEYS.update(ol1a=True, jam=True, jam_two=False)     # (a race server of round SJ)
+        solo = call("POST", "/v1/auth/dev", {"name": "soloA"})[1].get("access", "")
+        st, d = call("POST", "/v1/lobbies", {"settings": {"track": {"pack": -1, "location": 0}}}, solo)
+        slid, scode = d.get("lobby", {}).get("id"), d.get("lobby", {}).get("code", "")
+        refuse = "Showoff is a 1v1: exactly 2 riders."
+        took, wrong = 0, []
+        for spec, want in (("race", None), ("loc=0/ai=0", None), ("bcrace", None), ("freeride", None),
+                           ("freeride-race", None), ("freeride-bigair", None), ("slopestyle", None), ("bigair", None),
+                           ("superpipe", None), ("bcjam", None), ("peak1race", None), ("peak2race", None),
+                           ("allpeaksrace", None), ("peak1jam", None), ("peak2jam", None), ("allpeaksjam", None),
+                           ("loc=16", None), ("slopestyle-showoff", refuse), ("bigair-showoff", refuse),
+                           ("superpipe-showoff", refuse), ("bcjam-showoff", refuse), ("peak1showoff", refuse)):
+            pre = preset_settings(spec)
+            st1, _ = call("PATCH", f"/v1/lobbies/{slid}/settings", {"track": pre["track"], "rules": pre["rules"],
+                                                                    "event": track_event(pre["track"])}, solo)
+            call("POST", f"/v1/lobbies/{slid}/ready", {"ready": True}, solo)
+            st, d = call("POST", f"/v1/lobbies/{slid}/start", {}, solo)
+            lb1 = S.lobbies[scode]
+            port = S.port
+            r1 = Race([lb1.members[0][0]], lb1.settings["track"], lb1, lb1.settings["rules"])
+            S.next_race, S.port = S.next_race - 1, port     # (not started: no race id or port spent)
+            dp = descriptor_problem(r1.descriptor())
+            ok = st1 == 200 and ((st == 503 and d.get("error") == "no_server" and dp is None) if want is None
+                                 else (st == 409 and d.get("message") == want and dp is not None
+                                       and "takes exactly 2 humans" in dp))
+            took += ok and want is None
+            if not ok:
+                wrong.append(f"{spec}: {st1} {st} {d.get('message')} / {dp}")
+        check(f"solo: Race (AI on, off), Free Ride, every Jam (Marathon's too) start alone; every Showoff refused in "
+              f"words ({took} taken; wrong: {'; '.join(wrong) or 'none'})", not wrong and took == 17)
+        # one table: the race server's kLineups (pc/net/format.cpp, beside this file in the fork) has LINEUPS' rows
+        src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pc", "net", "format.cpp")
+        if os.path.exists(src):
+            m = re.search(r"const Lineup kLineups\[\] = \{(.*?)\n\};", open(src, encoding="utf-8").read(), re.S)
+            rows = [(f, int(lo), int(hi), int(ai)) for f, lo, hi, ai in
+                    re.findall(r"\{kPcRaceFormat(\w+),\s*(\d+),\s*(\d+),\s*(\d)\}", m.group(1) if m else "")]
+            mine = [(f.capitalize() or "None", lo, hi, int(ai)) for f, (lo, hi, ai, _) in LINEUPS.items()]
+            check(f"lineups: the race server's table equals the hub's ({rows} / {mine})", rows == mine)
+        else:
+            print(f"lineups: no {src} here (not the fork's tree): the comparison with the server's table is skipped")
+        check("lineups: Quick Match's Jam still waits for two, its Showoff pairs two",
+              LINEUPS["jam"][3] == 2 and LINEUPS["showoff"][3] == 2 and LINEUPS[""][3] == 1)
+        SERVER_KEYS["jam_two"] = True       # a race server before round SJ: its Jam 2-6 only
+        jam1 = desc(6, 2, "slopestyle") + "format jam\n"
+        check("lineups: an older race server's Jam: 2-6 (the start's words, its descriptor refused)",
+              lineup_problem("jam", 1) == "Jam takes 2-6 riders on this race server."
+              and lineup_problem("jam", 2) is None and descriptor_problem(jam1))
+        SERVER_KEYS.clear()
+        SERVER_KEYS.update(keys)
+        check("lineups: the descriptor check: a Jam of 1 and 6, not 7 or with AI; Showoff of 2 only",
+              descriptor_problem(jam1) is None and descriptor_problem(jam1 + "humans 6\nriders 6\n") is None
+              and descriptor_problem(jam1 + "humans 7\nriders 7\n")
+              and descriptor_problem(jam1 + "ai 1\nriders 2\n")
+              and descriptor_problem(desc(6, 2, "slopestyle") + "format showoff\nhumans 2\nriders 2\n") is None
+              and descriptor_problem(desc(6, 2, "slopestyle") + "format showoff\n"))
+        check("lineups: a race server's refusal in words (race.results' reason)",
+              refusal_words("format jam takes 2-6 humans and no AI (humans 1, ai 0, mission 0, riders 1)")
+              == "The race server can't run this race: Jam needs 2-6 riders there."
+              and refusal_words("format showoff takes exactly 2 humans and no AI (humans 1, ai 0)")
+              == refusal_words("format showoff is a 1v1: exactly 2 humans and no AI (humans 1)")
+              == "The race server can't run this race: Showoff is a 1v1, exactly 2 riders."
+              and refusal_words("format jam: location 3 is not a Slopestyle course")
+              == "The race server can't run this race with these settings."
+              and all(len(refusal_words(x)) < 96 for x in ("format jam takes 2-6 humans", "format showoff takes "
+                                                           "exactly 2 humans", "x")))
+        call("POST", f"/v1/lobbies/{slid}/leave", {}, solo)
         # six humans: the descriptor every member gets carries the lobby's rules (the text only: no server started)
         six = [call("POST", "/v1/auth/dev", {"name": f"six{i}"})[1].get("access", "") for i in range(6)]
         st, d = call("POST", "/v1/lobbies", {"settings": {"track": {"pack": -1, "location": 2, "engine": "",
@@ -1393,12 +1467,93 @@ def mode_problem(track, rules):
     return f"{MODE_NAMES[mode]} doesn't run on {title}."
 
 
+# ---- round SJ: who a race holds (docs/online/HUB.md section 43) ----------------------------------------------------
+# One rule for the hub and the race server: the server's is pc/net/format.cpp's kLineups (PcNetFormatCheck), this its
+# twin, the same rows in the same order (the self-test reads format.cpp's table, when the fork's source is beside this
+# file, and compares). Per format (a lobby's rules' "format"; "" a Race, Free Ride or a Marathon run): the humans
+# (fewest, most), whether AI riders may fill the other slots, and Quick Match's own fewest (where Quick Match waits for
+# more than a lobby may start with: a Jam waits for a second rider, a lobby's Jam starts alone). Free Ride and a
+# Marathon run are humans only by their events' rules (Race: the AI fill is a Race's alone), as on the server. A
+# lobby's start is refused, in the player's words (lineup_problem), when this table would refuse it, so a race server
+# never starts for a line-up it rejects; descriptor_problem checks the descriptor against the same rows.
+LINEUPS = {
+    #  format      fewest  most  AI     Quick Match's fewest
+    "":         (1,      6,    True,  1),       # a Race (AI riders or none), Free Ride, a Marathon run
+    "jam":      (1,      6,    False, 2),       # ghosts, each rider's own clock: a Jam of one is a solo run (SJ)
+    "showoff":  (2,      2,    False, 2),       # the 1v1
+}
+LINEUP_NAMES = {"": "A race", "jam": "Jam", "showoff": "Showoff"}
+OLD_JAM_REFUSAL = b"format jam takes 2-6 humans"    # a race server before round SJ (its Jam: 2-6 humans)
+
+
+def lineups():
+    """LINEUPS as this hub's race server takes them: a server before round SJ (its exe has OLD_JAM_REFUSAL) takes a
+    Jam of 2-6 humans only (server_keys reads its exe)."""
+    if server_keys().get("jam_two"):
+        return dict(LINEUPS, jam=(2,) + LINEUPS["jam"][1:])
+    return LINEUPS
+
+
+def lineup_problem(fmt, humans, ai=0):
+    """Round SJ: why a race of format FMT ("" / jam / showoff) cannot start with HUMANS humans and AI AI riders, in
+    the player's words ("Showoff is a 1v1: exactly 2 riders."), or None when it can."""
+    fewest, most, ai_ok, _ = lineups().get(fmt or "", LINEUPS[""])
+    if fewest <= humans <= most and (ai_ok or not ai):
+        return None
+    if fmt == "showoff":
+        return f"Showoff is a 1v1: exactly {fewest} riders."
+    if fewest <= humans <= most:
+        return f"{LINEUP_NAMES.get(fmt, fmt)} has no AI riders."
+    return f"{LINEUP_NAMES.get(fmt, fmt)} takes {fewest}-{most} riders" + \
+        (" on this race server." if lineups() is not LINEUPS else ".")
+
+
+def refusal_words(why):
+    """Round SJ: a race server's refusal of its descriptor (its log's words, PcNetFormatCheck's and the others') in
+    the player's words, for race.results' `reason` (the game's "Race did not start" popup)."""
+    m = re.search(r"format (\w+) takes (?:exactly )?(\d+)(?:-(\d+))? humans", why or "")
+    if m and m.group(1) == "showoff":
+        return "The race server can't run this race: Showoff is a 1v1, exactly 2 riders."
+    if m:
+        lo, hi = m.group(2), m.group(3) or m.group(2)
+        return f"The race server can't run this race: {LINEUP_NAMES.get(m.group(1), m.group(1))} needs {lo}-{hi} " \
+            "riders there."
+    if re.search(r"format showoff is a 1v1", why or ""):          # (a race server before round SJ)
+        return "The race server can't run this race: Showoff is a 1v1, exactly 2 riders."
+    return "The race server can't run this race with these settings."
+
+
+def descriptor_lineup_problem(d):
+    """Round SJ: PcNetFormatCheck's line-up (kLineups' row: lineups()) on a descriptor's keys D, in the server's
+    words, or None."""
+    try:
+        h, ai, mission, riders = (int(d.get(k, "0")) for k in ("humans", "ai", "mission", "riders"))
+    except ValueError:
+        return "bad numbers"
+    fmt = (d.get("format") or "none").split()[0]
+    fmt = "" if fmt == "none" else fmt
+    if fmt not in LINEUPS:
+        return f"format {fmt}: not a format"
+    fewest, most, ai_ok, _ = lineups()[fmt]
+    fr = d.get("freeride", "0").strip() == "1"
+    if fewest <= h <= most and (ai_ok or not (ai or mission or fr)):
+        return None
+    span = f"exactly {fewest}" if fewest == most else f"{fewest}-{most}"
+    return f"format {fmt or 'none'} takes {span} humans{'' if ai_ok else ' and no AI'} (humans {h}, ai {ai}, " \
+        f"mission {mission}, riders {riders}{', freeride 1' if fr else ''})"
+
+
 def descriptor_problem(text):
     """Round HL2: the race server's own check (pc/net/format.cpp PcNetCourseCheck), on a descriptor's text: a path-2
     or free ride descriptor's mode and event are one event's, and its location is a course of that event. Round MR:
     a path-0 peak event (6-11) is a Marathon run (pc/net/marathon.cpp PcNetMarathonCheck): its peak's mode and start,
-    humans only, one heat."""
+    humans only, one heat. Round SJ: then the format's line-up (PcNetFormatCheck: descriptor_lineup_problem)."""
     d = dict(line.split(" ", 1) for line in text.splitlines() if " " in line)
+    return descriptor_course_problem(d) or descriptor_lineup_problem(d)
+
+
+def descriptor_course_problem(d):
+    """descriptor_problem's course and Marathon checks (rounds HL2, MR) on a descriptor's keys D."""
     try:
         loc, path, mode, event = (int(d.get(k, "-1")) for k in ("location", "path", "mode", "event"))
     except ValueError:
@@ -1521,7 +1676,8 @@ def server_keys():
     """What the race server takes. Round OL1a's keys (heats, heat_score, race_score, contact) are sent until a server
     refuses one (the descriptor's parser refuses a key it does not know: "unknown key" in its log, before round OL1a):
     then they are held back (logged) and that race's server starts again (Race.refused_rules). Jam: the exe's own
-    refusal ("format jam is not available yet", round OM1a) means it does not run Jam (round OM1b's)."""
+    refusal ("format jam is not available yet", round OM1a) means it does not run Jam (round OM1b's). Round SJ: an
+    exe with OLD_JAM_REFUSAL takes a Jam of 2-6 humans only ("jam_two": lineups())."""
     if not SERVER_KEYS:
         try:
             exe = open(ARGS.exe, "rb").read() if ARGS.exe else b""
@@ -1529,7 +1685,9 @@ def server_keys():
             exe = b""
         SERVER_KEYS["ol1a"] = True
         SERVER_KEYS["jam"] = b"format jam is not available yet" not in exe and bool(exe)
-        log(f"race server: Jam {'runs' if SERVER_KEYS['jam'] else 'not available yet (round OM1b)'}")
+        SERVER_KEYS["jam_two"] = OLD_JAM_REFUSAL in exe      # round SJ: a server before SJ: a Jam of 2-6 only
+        log(f"race server: Jam {'runs' if SERVER_KEYS['jam'] else 'not available yet (round OM1b)'}"
+            + (" (2-6 humans: a race server before round SJ)" if SERVER_KEYS["jam_two"] else ""))
     return SERVER_KEYS
 
 
@@ -2687,6 +2845,7 @@ class Race:
         if self.event != "race":
             self.ai = 0                         # round OM1a / OL1b: trick events and Free Ride are humans only (D1)
         self.ended = False                      # round OL1b: the host ended the match (outcome "ended")
+        self.refusal = ""                       # round SJ: the race server's refusal, in the player's words
         self.seed = secrets.randbits(31) | 1
         self.ai_chars = assign_ai(self.chars, self.ai, self.seed)     # round HL (fork issue #9): all different
         self.wire_id = secrets.randbits(31) + 1      # the token's race id (SSX3_NET_RACE_ID)
@@ -2879,6 +3038,7 @@ class Race:
                 m = re.search(r"SSX3_RACE: [^\n]*?race\.txt: ([^\n]*)", self.log_text())   # round HL2: refused
                 if m:
                     log(f"race {self.id}: the race server refused the descriptor: {m.group(1).strip()}")
+                    self.refusal = refusal_words(m.group(1))     # round SJ: race.results' reason (the popup's)
                 m = re.search(r"\[sandbox\] refused[^\n]*", self.log_text())     # round P12: no Landlock
                 if m:
                     log(f"race {self.id}: {m.group(0).strip()}")
@@ -3099,6 +3259,8 @@ class Race:
                 pass
         self.results = {"race_id": self.id, "from_lobby": self.lobby is not None, "track": self.track,
                         "outcome": outcome, "riders": rows, "event": self.event, "rules": self.rules}
+        if outcome == "failed" and getattr(self, "refusal", ""):
+            self.results["reason"] = self.refusal       # round SJ: why it did not start, in the player's words
         mr = self.match_result(self.log_text()) if rows else None
         if mr is not None:
             # round OL1a: the match's rules and how it ended (the host's end: the results so far)
@@ -3317,7 +3479,9 @@ def start_race(humans, track, lobby, rules=None):
         S.next_race = S.next_race - 1           # (no race id or port spent)
         S.port -= ARGS.race_hi is None
         log(f"race {r.id}: not started: its descriptor is refused ({why})")
-        raise Fail(409, "not_allowed", "That event can't run on that course.")
+        # round SJ: a line-up the server refuses in the player's words (the lobby's start checked it already)
+        raise Fail(409, "not_allowed", lineup_problem(r.rules.get("format", ""), len(humans), r.ai)
+                   or "That event can't run on that course.")
     if why:
         log(f"race {r.id}: TEST (--test-force-event): the descriptor the server must refuse ({why})")
     S.races[r.id] = r
@@ -3509,7 +3673,8 @@ def board_of(race):
     if race.rules.get("contact") != d["contact"]:          # Q-LB1: the event's default rules only
         return None, f"not the default rules (contact {race.rules.get('contact')}, the default {d['contact']})"
     ai = 6 - len(race.humans) if race.event == "race" else 0
-    if race.ai != ai:                                        # (a race's open slots: AI riders, as Quick Match's)
+    # (a race's open slots: AI riders, as Quick Match's; the user, 2026-12-11: a solo race counts with AI or without)
+    if race.ai != ai and not (race.event == "race" and len(race.humans) == 1 and race.ai == 0):
         return None, f"not the default rules ({race.ai} AI riders, the default {ai})"
     return bid, ""
 
@@ -4249,10 +4414,16 @@ def records_self_test():
         n0 = len(board_runs("race-ara1"))
         race([D], 0, standings([(0, 6, 0, 0)] + [(s, s, 7000 + s, 1) for s in range(1, 6)], [(s, s) for s in range(6)]))
         race([D], 0, cross(0, 6000) + standings([(0, 1, 6000, 1)], [(0, 3)]), rules={"contact": 0})
-        race([D], 0, cross(0, 6000) + standings([(0, 1, 6000, 1)], [(0, 3)]),
+        race([C, D], 0, cross(0, 6000) + cross(1, 6100) + standings([(0, 1, 6000, 1), (1, 2, 6100, 1)],
+                                                                    [(0, 3), (1, 4)]), rules={"ai": 0})
+        check("excluded: DNF, contact off, two humans with no AI fill", len(board_runs("race-ara1")) == n0)
+        # round SJ (the user, 2026-12-11): a solo race counts with AI riders or without (a lobby's empty slots, or its
+        # AI riders off); a solo Jam is a Jam of one (below: 4b). On Metro-City's board (Snow Jam's ranks stay).
+        race([D], 1, cross(0, 6000) + standings([(0, 1, 6000, 1)], [(0, 3)]),
              lb=types.SimpleNamespace(code="LB1TS2", host=D, settings={"empty_slots": 1}))
-        race([D], 0, cross(0, 6000) + standings([(0, 1, 6000, 1)], [(0, 3)]), rules={"ai": 0})
-        check("excluded: DNF, contact off, no AI fill", len(board_runs("race-ara1")) == n0)
+        race([D], 1, cross(0, 5940) + standings([(0, 1, 5940, 1)], [(0, 3)]), rules={"ai": 0})
+        check("solo: a race of one human with no AI counts (empty slots; AI riders off)",
+              [(x[0], x[1]) for x in board_runs("race-bra2")] == [(D.id, 100000), (D.id, 99000)])
         so = (cross(0, 3000) + cross(1, 3100) + standings([(0, 1, 5000, 1), (1, 2, 4000, 1)], [(0, 3), (1, 4)])
               + "[race] race 1 format showoff: event bigair, location 8, outcome win, winner 0; 0: score 5000, dnf 0, "
                 "auto 0, bot_ticks 0, spells 0, discarded 0; 1: score 4000, dnf 0, auto 0, bot_ticks 0, spells 0, "
@@ -4286,6 +4457,14 @@ def records_self_test():
         with RECORDS.mu:
             nh = RECORDS.db.execute("SELECT COUNT(*) FROM race_heats WHERE run_key = ?", (rj.run_key,)).fetchone()[0]
         check("heats: race_heats 2 x 3", nh == 6)
+        # 4b. round SJ: a solo Jam (a private lobby's Jam of one: Launch Time's Big Air) is a run like any Jam's
+        _, res = race([B], 9, cross(0, 2000) + standings([(0, 1, 7000, 1)], [(0, 2)])
+                      + "[race] race 1 format jam: event bigair, location 9, outcome win, winner 0; 0: score 7000, "
+                        "dnf 0, auto 0, bot_ticks 0, spells 0, place 1, checkpoints 0, clock_ext 0\n",
+                      rules={"format": "jam", "heats": 1}, mode=2)
+        rb = res.get(B.id, {}).get("riders", [{}])[0]
+        check("solo: a Jam of one recorded (#1, new best)", [(x[0], x[1]) for x in board_runs("bigair-cba2")]
+              == [(B.id, 7000)] and rb.get("rank") == 1 and rb.get("new_best") is True)
         # 5. the API v1 on a loopback port
         A.name, D.name_set = "Rider_A2", True                       # a rename: the board shows the current name
         httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -4610,7 +4789,8 @@ def queue_tick():
                 event, fmt = key
                 need = 2 if fmt == "showoff" else 6
                 waited = time.monotonic() - entries[0][1] >= ARGS.ai_fill
-                enough = waited and fmt != "showoff" and (event == "race" or len(entries) >= 2)
+                # round SJ: Quick Match's fewest (LINEUPS: a Jam waits for a second rider; a lobby's starts alone)
+                enough = waited and fmt != "showoff" and len(entries) >= LINEUPS.get(fmt, LINEUPS[""])[3]
                 if not (len(entries) >= need or enough):
                     continue
                 group = [a for a, _ in entries[:need]]
@@ -4980,11 +5160,13 @@ def route(method, path, acc, body):
             if lb.state != "open" or not all(r for _, _, r, _ in lb.members):
                 raise Fail(409, "not_allowed", "Everyone must be ready.")
             humans = lobby_order(lb)            # fork issue #54: the order its members' `assigned` came from
-            showoff = ARGS.showoff is not None or lb.settings["rules"]["format"] == "showoff"
-            if showoff and len(humans) != 2:
-                raise Fail(409, "not_allowed", "Showoff is a 1v1: exactly 2 riders.")
-            if lb.settings["rules"]["format"] == "jam" and not server_keys()["jam"] and ARGS.showoff is None:
+            fmt = "showoff" if ARGS.showoff is not None else lb.settings["rules"]["format"]
+            if fmt == "jam" and not server_keys()["jam"]:
                 raise Fail(409, "not_allowed", "Jam is not available on this race server yet: pick Showoff.")
+            why = lineup_problem(fmt, len(humans))      # round SJ: the line-up the race server takes (LINEUPS)
+            if why:
+                log(f"lobby {lb.code}: start refused: {why} ({len(humans)} rider(s), format {fmt or 'none'})")
+                raise Fail(409, "not_allowed", why)
             why = None if ARGS.track is not None or ARGS.showoff is not None else track_problem(lb.settings["track"])
             if why and not ARGS.test_force_event:          # round HL2: never start an impossible event
                 log(f"lobby {lb.code}: start refused: {why}")

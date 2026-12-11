@@ -7,7 +7,7 @@
 // `start`, `session`, `finish`). The event is the course's (PcHubTrackEvent); only the rules of that event apply:
 //   - races: heats (1-3), how heats add up (points per place, or total time), contact, AI riders in the open slots
 //     (round PM, fork issue #49; the service's `ai` count, 0 with them off);
-//   - Slopestyle, Big Air and Super Pipe: the format (Jam: 2-6 riders, ghosted; Showoff: the 1v1), heats (1-3), how
+//   - Slopestyle, Big Air and Super Pipe: the format (Jam: 1-6 riders, ghosted; Showoff: the 1v1), heats (1-3), how
 //     heats add up (the best heat or the total), contact for Showoff (round PM, fork issue #50: a Jam's riders are
 //     always ghosts, so a Jam has no contact rule and its descriptor no `contact` line);
 //   - Free Ride (private lobbies only): the location, the start point, the timer, the finish zones;
@@ -261,7 +261,8 @@ int PcHubRulesText(const PcHubRules& r, int event, int location, char* line1, in
     else
         snprintf(line1, size1, "1 heat");
     if (Trick(event) && r.format != kPcHubFormatShowoff)
-        snprintf(line2, size2, "2-6 riders  -  ghosts");     // round PM (fork issue #50): no contact rule in a Jam
+        snprintf(line2, size2, "1-6 riders  -  ghosts");     // round PM (fork issue #50): no contact rule in a Jam
+                                                                // (round SJ: a private lobby's Jam starts alone too)
     else if (Trick(event))
         snprintf(line2, size2, "A 1v1  -  %s", contact);
     else if (PcHubEventTakesAi(event))

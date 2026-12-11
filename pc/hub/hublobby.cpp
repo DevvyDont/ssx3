@@ -468,9 +468,13 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             go(PcHubNewFoundUi(mpEngine));
             break;
         case kPcHubReply:
+            // (round SJ: any refused start says why: the service's words, as "Showoff is a 1v1: exactly 2 riders.")
             if (ev.error && (ev.request == mReadyReq || ev.request == mStartReq || ev.kind == kPcHubReqLobbySettings
-                             || ev.kind == kPcHubReqLobbyKick))
+                             || ev.kind == kPcHubReqLobbyKick || ev.kind == kPcHubReqLobbyStart)) {
                 PcUiToast(ev.text[0] ? ev.text : PcHubErrorText(ev.error), kPcUiToneBad);
+                if (ev.kind == kPcHubReqLobbyStart)
+                    HostLog("hub", "ui: lobby: start refused: %s", ev.text[0] ? ev.text : PcHubErrorText(ev.error));
+            }
             if (ev.error && ev.kind == kPcHubReqLobbySettings && mSheet == kSheetRules) {
                 mRulesTrack = PcHubGetLobby().settings.track;      // round TB: refused: the lobby's, as they stand
                 mRules = PcHubGetLobby().settings.rules;
@@ -934,6 +938,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             }
             if (st.refused)
                 sound(cUISoundInterface::kMenuError);
+            if (st.refused && !pair) {      // round SJ: why, in words (the button's label says it too)
+                PcUiToast("Showoff is a 1v1: it needs 2 riders. Pick Jam to ride alone.", kPcUiToneBad);
+                HostLog("hub", "ui: lobby: start refused: Showoff needs 2 riders (the lobby has %d)", l.count);
+            }
         } else {
             if (l.state == kPcHubLobbyStarting)
                 snprintf(line, sizeof line, "Starting...");
@@ -1401,8 +1409,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         bool bc = type == kPcHubTypeBackcountry;
         switch (mode) {
         case kPcHubModeJam:
-            return bc ? "Jam: 2 to 6 riders, 5 minutes down the run, each on their own clock. Riders are ghosts."
-                      : "Jam: 2 to 6 riders, each on their own clock with their own pickups. Riders are ghosts.";
+            return bc ? "Jam: 1 to 6 riders, 5 minutes down the run, each on their own clock. Riders are ghosts."
+                      : "Jam: 1 to 6 riders, each on their own clock with their own pickups. Riders are ghosts.";
         case kPcHubModeShowoff:
             return bc ? "Showoff: two riders, 5 minutes to the bottom; the best score wins. Contact is on."
                       : "Showoff: two riders on one shared clock, with checkpoints and pickups. Contact is on.";
