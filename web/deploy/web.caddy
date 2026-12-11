@@ -3,7 +3,16 @@
 # then the website for everything else. `ssx3-ops site hub` is the rollback. Blazor's paths (/_blazor, /_framework,
 # /_content) don't meet the hub's. /healthz is the box's (ssx3-ops web status): never served here (the site also
 # answers it only for a loopback Host). Caddy forwards the scheme and the client's address; the site believes them
-# from loopback only.
+# from loopback only. WEB_CANONICAL is the site's own name, put in by install-web.sh (the first name on Caddy's site
+# line): a browser on another of the site's names (an old domain, kept a while during a move) is sent there, but
+# the hub's routes, the download and /healthz answer on every name. With one name it never fires.
+@elsewhere {
+	not host WEB_CANONICAL
+	not path /v1/* /device* /auth/* /alpha/* /healthz
+}
+handle @elsewhere {
+	redir https://WEB_CANONICAL{uri} 308
+}
 @hub path /v1/* /device* /auth/*
 handle @hub {
 	request_body {

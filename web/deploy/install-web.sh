@@ -25,16 +25,26 @@ WUID=$(id -u ssx3web) WGID=$(getent group ssx3web | cut -d: -f3)
 install -d -o root -g ssx3web -m 0750 /srv/ssx3/web/releases
 install -d -o ssx3web -g ssx3web -m 0700 /srv/ssx3/web/data
 
-# 3. /etc/ssx3/web.env: the uid, the gid and the names the site answers (the alpha's domain, from Caddy's site
-#    block, and loopback for /healthz). Rewritten each time from the box itself; nothing secret (WEB.md 3.6).
-domain=$(awk '!/^[[:space:]]*#/ && NF >= 2 && $NF == "{" && $1 !~ /^[({]/ {print $1; exit}' /etc/caddy/Caddyfile)
-[ -n "$domain" ] || { echo "no site address in /etc/caddy/Caddyfile"; exit 1; }
+# 3. /etc/ssx3/web.env: the uid, the gid and the names the site answers (every name on Caddy's site line, and
+#    loopback for /healthz). A move to a new domain lists both, the new one first (`new.example, old.example {`;
+#    the hub's install.sh, OPS.md 1): the first is the site's own name (web.caddy sends browsers there), and all of
+#    them are allowed hosts. Rewritten each time from the box itself; nothing secret (WEB.md 3.6).
+site_re='!/^[[:space:]]*#/ && NF >= 2 && $NF == "{" && $1 !~ /^[({]/'
+names=$(awk "$site_re"' {sub(/[[:space:]]*\{[[:space:]]*$/, ""); gsub(/,/, " "); print; exit}' /etc/caddy/Caddyfile)
+hosts=
+for name in $names; do
+    name=${name#*://}; name=${name%%/*}; name=${name%:*}
+    [[ $name =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || { echo "unexpected site address: $name"; exit 1; }
+    hosts=$hosts${hosts:+;}$name
+done
+[ -n "$hosts" ] || { echo "no site address in /etc/caddy/Caddyfile"; exit 1; }
+canonical=${hosts%%;*}
 cat > /etc/ssx3/web.env.new <<EOT
 # /etc/ssx3/web.env (web/deploy/install-web.sh rewrites it): the website's settings. Nothing secret: the internal
 # API's secret comes on standard input (/etc/ssx3/discord.env).
 WEB_UID=$WUID
 WEB_GID=$WGID
-WEB_ALLOWED_HOSTS=$domain;localhost;127.0.0.1
+WEB_ALLOWED_HOSTS=$hosts;localhost;127.0.0.1
 EOT
 chmod 0600 /etc/ssx3/web.env.new
 mv -f /etc/ssx3/web.env.new /etc/ssx3/web.env
@@ -51,8 +61,13 @@ image=$image@$(sed -n 's/^Environment=WEB_IMAGE_DIGEST=//p' ssx3-web.service)
 docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image" >/dev/null
 echo "image: $image"
 
-# 5. Caddy's web mode (not switched to: ssx3-ops site web).
-install -o root -g caddy -m 0640 web.caddy /etc/caddy/ssx3/modes/web.caddy
+# 5. Caddy's web mode, with the site's own name in place of WEB_CANONICAL (not switched to: ssx3-ops site web, which
+#    validates first). When the web mode is already the site's, Caddy reads the new file at its next reload.
+sed "s/WEB_CANONICAL/$canonical/g" web.caddy > /etc/caddy/ssx3/modes/web.caddy.new
+chown root:caddy /etc/caddy/ssx3/modes/web.caddy.new
+chmod 0640 /etc/caddy/ssx3/modes/web.caddy.new
+mv -f /etc/caddy/ssx3/modes/web.caddy.new /etc/caddy/ssx3/modes/web.caddy
 
-echo "website installed: user ssx3web (uid $WUID). The hub's /etc/ssx3/hub.env: SSX3_WEB_UID=$WUID."
+echo "website installed: user ssx3web (uid $WUID), answering $hosts (its own name first)."
+echo "The hub's /etc/ssx3/hub.env: SSX3_WEB_UID=$WUID."
 echo "next: ssx3-ops web release-add DIR ID; ssx3-ops web release-use ID; ssx3-ops web status; ssx3-ops site web"

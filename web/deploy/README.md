@@ -10,7 +10,7 @@ domain: they come from the box itself at install.
 | `install-web.sh` | (run from a copy) | Sets up or updates the website's part of the box; idempotent |
 | `ssx3-web.service` | `/etc/systemd/system/ssx3-web.service` | The container: the pinned image, its limits and mounts |
 | `ssx3-web-ops` | `/usr/local/sbin/ssx3-web-ops` | `ssx3-ops web ...`: status, health, memory, start / stop, releases |
-| `web.caddy` | `/etc/caddy/ssx3/modes/web.caddy` | `ssx3-ops site web`: the hub's routes, then the website |
+| `web.caddy` | `/etc/caddy/ssx3/modes/web.caddy` | `ssx3-ops site web`: hub routes, then the site; other names move |
 
 ## On the box
 
@@ -28,7 +28,11 @@ domain: they come from the box itself at install.
   `no-new-privileges`, 400 MB of memory (no swap), 256 pids, a quarter of the hub's CPU weight; host networking with
   Kestrel on `127.0.0.1:47810` only.
 - **Settings:** `/etc/ssx3/web.env` (install-web.sh rewrites it): the uid, the gid, and the host names the site answers
-  (the alpha's domain from Caddy's site block, and loopback for `/healthz`). Everything else is in the unit.
+  (every name on Caddy's site line, and loopback for `/healthz`). Everything else is in the unit.
+- **The site's own name** is the first on Caddy's site line: a move to a new domain lists both, the new one first
+  (`new.example, old.example {`). install-web.sh writes it into the web mode in place of `WEB_CANONICAL`; a browser
+  on another name gets a 308 to it, while the hub's routes, `/alpha/*` and `/healthz` answer on every name. Re-run
+  install-web.sh after the site line changes (then `systemctl reload caddy` if the web mode is the site's).
 - **The secret:** the internal API's bearer, `SSX3_INTERNAL_SECRET`, a line of `/etc/ssx3/discord.env` (the hub's
   install made it). systemd hands that file to the container's standard input; the site reads it once at start. It
   is never in an environment variable, the image, a log or git.
