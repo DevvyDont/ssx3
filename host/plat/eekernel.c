@@ -380,12 +380,12 @@ static void TimedWait(pthread_cond_t* cv, uint64_t untilNs)
     rt.tv_nsec = (long)(rel % 1000000000ull);
     pthread_cond_timedwait_relative_np(cv, &gK, &rt);
 #else
-    uint64_t abs;
-    clock_gettime(CLOCK_REALTIME, &rt);
-    abs = (uint64_t)rt.tv_sec * 1000000000ull + (uint64_t)rt.tv_nsec + rel;
+    // round CK: the deadline on HostNs's own clock (CLOCK_MONOTONIC). pthread_cond_timedwait's is the realtime clock,
+    // which a time sync can step: a step back stalled this wait by the step (WSL's clock jumps ~7 s every ~5.5 s)
+    uint64_t abs = now + rel;
     rt.tv_sec = (time_t)(abs / 1000000000ull);
     rt.tv_nsec = (long)(abs % 1000000000ull);
-    pthread_cond_timedwait(cv, &gK, &rt);
+    pthread_cond_clockwait(cv, &gK, CLOCK_MONOTONIC, &rt);
 #endif
 }
 
