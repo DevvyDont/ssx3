@@ -1,0 +1,121 @@
+@page "/admin/audit"
+@* Round WB3 (WEB.md 3.7, 4 "/admin/audit"): the audit log, newest first, 50 at a time ("Older entries" pages by id):
+   filters by action (a kind, such as every staff change, or one name), by actor (an account id) and by target. It
+   only reads: the log is append-only, here and in web.db's triggers. *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject AuditStore Audit
+
+<PageTitle>Audit log · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="audit" Permission="@Permissions.AuditView" AccessChanged="OnAccessAsync">
+    <ChildContent Context="staff">
+        <HubPanel Title="Audit log" Cut="HubCut.M">
+            <form class="admin-filters" @onsubmit="SearchAsync" @onsubmit:preventDefault="true">
+                <div>
+                    <label class="site-label" for="audit-action">Action</label>
+                    <select id="audit-action" class="site-input" @bind="action">
+                        <option value="">All</option>
+                        <option value="staff.">Staff changes</option>
+                        <option value="maintenance.">Maintenance</option>
+                        <option value="accounts.">Accounts</option>
+                        <option value="invites.">Invites</option>
+                        <option value="races.">Races</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="site-label" for="audit-actor">Who (account number)</label>
+                    <input id="audit-actor" class="site-input" inputmode="numeric" maxlength="12" @bind="actor" />
+                </div>
+                <div>
+                    <label class="site-label" for="audit-target">Target</label>
+                    <input id="audit-target" class="site-input" maxlength="80" placeholder="account:1030" @bind="target" />
+                </div>
+                <HubButton Type="submit" Kind="HubButtonKind.Secondary">Show</HubButton>
+            </form>
+            @if (filterError is not null)
+            {
+                <p class="site-error" role="alert">@filterError</p>
+            }
+            @if (rows.Count == 0)
+            {
+                <p class="site-text hub-muted">No entries.</p>
+            }
+            else
+            {
+                <AuditTable Rows="rows" ShowRequestIds="true" />
+                @if (more)
+                {
+                    <p><HubButton Kind="HubButtonKind.Secondary" OnClick="OlderAsync">Older entries</HubButton></p>
+                }
+            }
+        </HubPanel>
+    </ChildContent>
+</AdminShell>
+
+@code {
+    private const int Page = 50;
+    private readonly CancellationTokenSource stop = new();
+    private readonly List<AuditEntry> rows = [];
+    private bool loaded;
+    private bool more;
+    private string action = "";
+    private string actor = "";
+    private string target = "";
+    private string? filterError;
+    private AuditQuery query = new(Limit: Page);
+
+    private async Task OnAccessAsync(StaffView view)
+    {
+        if (!loaded && view.Can(Permissions.AuditView))
+        {
+            loaded = true;
+            await LoadAsync(reset: true);
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        filterError = null;
+        long? who = null;
+        if (actor.Trim() is { Length: > 0 } text)
+        {
+            if (!long.TryParse(text, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out var id))
+            {
+                filterError = "Who: an account number, such as 1030.";
+                return;
+            }
+            who = id;
+        }
+        query = new AuditQuery(who, action.Length > 0 ? action : null, target.Trim() is { Length: > 0 } t ? t : null,
+            Limit: Page);
+        await LoadAsync(reset: true);
+    }
+
+    private async Task OlderAsync()
+    {
+        query = query with { Before = rows[^1].Id };
+        await LoadAsync(reset: false);
+    }
+
+    private async Task LoadAsync(bool reset)
+    {
+        // One more than a page tells whether there are older entries.
+        var found = await Audit.QueryAsync(query with { Limit = Page + 1 }, stop.Token);
+        if (reset)
+        {
+            rows.Clear();
+        }
+        rows.AddRange(found.Take(Page));
+        more = found.Count > Page;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

@@ -82,7 +82,19 @@ public sealed class SiteFixture : IAsyncLifetime
         {
             await hub.DisposeAsync();
         }
+        foreach (var file in new[] { DatabasePath, DatabasePath + "-wal", DatabasePath + "-shm" })
+        {
+            File.Delete(file);
+        }
     }
+
+    /// <summary>The collection of the tests that change the hub's shared state (maintenance): they run one at a time.
+    /// </summary>
+    public const string HubState = "Hub state";
+
+    /// <summary>The Production site's web.db (round WB3): a fresh file per run, removed at the end.</summary>
+    public string DatabasePath { get; } = Path.Combine(Path.GetTempPath(),
+        "ssx3web-e2e-" + Guid.NewGuid().ToString("N") + ".db");
 
     /// <summary>Turns the hub's maintenance on with <paramref name="message"/>, or off when it is null.</summary>
     public Task SetMaintenanceAsync(string? message) => HubWriteAsync(message is null ? HttpMethod.Delete
@@ -96,13 +108,31 @@ public sealed class SiteFixture : IAsyncLifetime
     /// </summary>
     public async Task<string> SignInAsync(IPage page, string? discordId)
     {
-        Discord.NextUser = discordId;
+        await page.Context.AddCookiesAsync(
+        [
+            new Microsoft.Playwright.Cookie
+            {
+                Name = FakeDiscord.UserCookie, Value = discordId ?? "-", Domain = "127.0.0.1", Path = "/oauth2",
+            },
+        ]);
         await page.GotoAsync(new Uri(ProdUrl, "/signin").ToString());
         await page.GetByRole(AriaRole.Link, new() { Name = "Sign in with Discord" }).ClickAsync();
         // Through the fake Discord and back: the account page, or the page saying why not.
-        await page.WaitForURLAsync(url => new Uri(url) is var u && u.Port == ProdUrl.Port
-            && (u.AbsolutePath == "/account"
-                || u.AbsolutePath.StartsWith("/signin/denied/", StringComparison.Ordinal)));
+        try
+        {
+            // The URL, then the footer (the layout's end: the page is parsed). Not the load event: after the
+            // redirects back from Discord, Playwright sometimes misses it (1 run in 5 timed out on a loaded page).
+            await page.WaitForURLAsync(url => new Uri(url) is var u && u.Port == ProdUrl.Port
+                && (u.AbsolutePath == "/account"
+                    || u.AbsolutePath.StartsWith("/signin/denied/", StringComparison.Ordinal)),
+                new() { WaitUntil = WaitUntilState.Commit });
+            await page.Locator("footer.site-footer").WaitForAsync();
+        }
+        catch (TimeoutException e)
+        {
+            throw new TimeoutException($"Sign-in as {discordId ?? "(refused)"} stopped at {page.Url}; the fake "
+                + $"Discord refused: {string.Join(" | ", Discord.Problems)}", e);
+        }
         return new Uri(page.Url).AbsolutePath;
     }
 
@@ -180,6 +210,7 @@ public sealed class SiteFixture : IAsyncLifetime
             info.Environment["Site__RootAdminDiscordId"] = RootAdminDiscordId;
             info.Environment["Site__RevalidateSeconds"] = "2";
             info.Environment["Site__SignInPerMinute"] = "1000";
+            info.Environment["Site__DatabasePath"] = DatabasePath;
         }
         else
         {

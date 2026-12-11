@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Ssx3Web.Admin;
+using Ssx3Web.Data;
 using Ssx3Web.Hub;
 
 namespace Ssx3Web.Components.Tests;
@@ -14,7 +16,9 @@ namespace Ssx3Web.Components.Tests;
 /// Round WB1: the pages' hub, unreachable until a test says otherwise (<see cref="UseHub"/>); it can hold its
 /// answer back (<see cref="HoldHub"/>), as the real socket does, so a page renders once before the status arrives.
 /// Round WB2: the hub can answer one path with its own reply (<see cref="UseHubPath"/>); the secrets carry a Discord
-/// pair (sign-in on), and <see cref="Auth"/> signs a test's user in (signed out until it does).
+/// pair (sign-in on), and <see cref="Auth"/> signs a test's user in (signed out until it does). Round WB3: web.db in
+/// memory (<see cref="Db"/>, migrated), the staff and audit stores and the admin write path, on the test's clock
+/// (<see cref="Clock"/>).
 /// </summary>
 public abstract class HubTestContext : BunitContext
 {
@@ -33,10 +37,25 @@ public abstract class HubTestContext : BunitContext
         Services.AddSingleton(secrets);
         Services.AddSingleton(client);
         Services.AddSingleton(new HubStatusService(client, Options.Create(new HubOptions()), new FakeHub.StepTime()));
+        Db.MigrateAsync().GetAwaiter().GetResult();
+        Services.AddSingleton(Db);
+        Services.AddSingleton<TimeProvider>(Clock);
+        Services.AddSingleton<StaffStore>();
+        Services.AddSingleton<AuditStore>();
+        Services.AddSingleton<StaffAccess>();
+        Services.AddSingleton(Options.Create(new AdminOptions()));
+        Services.AddSingleton<Microsoft.Extensions.Logging.ILogger<AdminActions>>(NullLogger<AdminActions>.Instance);
+        Services.AddSingleton<AdminActions>();
         Auth = AddAuthorization();
         SetRendererInfo(new RendererInfo("Static", isInteractive: false));
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
+
+    /// <summary>The test's web.db, in memory.</summary>
+    protected WebDb Db { get; } = new(null);
+
+    /// <summary>The test's clock (the stores' and the admin path's).</summary>
+    internal FakeHub.StepTime Clock { get; } = new();
 
     /// <summary>The test's signed-in user (bUnit's): signed out until the test signs one in.</summary>
     protected BunitAuthorizationContext Auth { get; }
@@ -57,6 +76,16 @@ public abstract class HubTestContext : BunitContext
         Auth.SetRoles(roles);
         Auth.SetClaims(new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier,
             id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    /// <inheritdoc />
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            Db.Dispose();
+        }
     }
 
     /// <summary>The hub holds its answers until <see cref="ReleaseHub"/>.</summary>

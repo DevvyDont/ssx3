@@ -17,4 +17,9 @@
   <ItemGroup>
     <ProjectReference Include="../Ssx3Web.Hub/Ssx3Web.Hub.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Round WB3 (WEB.md 3.7): web.db and its migrations, numbered SQL files run in order at start. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <EmbeddedResource Include="Data/Migrations/*.sql" LogicalName="migrations/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

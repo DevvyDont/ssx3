@@ -20,8 +20,9 @@ domain: they come from the box itself at install.
 - **Folders:**
   - `/srv/ssx3/web/releases/ID/`: the published sites (root:ssx3web 0750, files 0640, with `SHA256SUMS`);
     `/srv/ssx3/web/current` points at the one in use.
-  - `/srv/ssx3/web/data/` (ssx3web 0700): the only folder the site writes: `keys/` (ASP.NET Core Data Protection),
-    later `web.db`.
+  - `/srv/ssx3/web/data/` (ssx3web 0700): the only folder the site writes: `keys/` (ASP.NET Core Data Protection)
+    and `web.db` (round WB3: the staff and their permissions, and the admin audit log; SQLite in WAL mode).
+  - `/srv/ssx3/web/backup/` (root 0700): `ssx3-ops web backup`'s copies of `web.db` (`web-TIME.db.gz`, 30 kept).
   - `/srv/ssx3/web/sock/` (ssx3:ssx3web 2750) is the hub's: the internal API's socket (HUB.md 40), mounted read-only.
 - **The container** (`ssx3-web.service`): Microsoft's ASP.NET Core 11 runtime image, chiseled (no shell, no package
   manager), pinned by digest; the release mounted read-only at `/app`; `--read-only`, `--cap-drop ALL`,
@@ -71,6 +72,22 @@ domain: they come from the box itself at install.
 3. **The WB2 release:** steps 3 and 4 of the first install (`release-add`, `release-use`, `status`).
 4. **Check it:** sign in at `/signin` with an alpha account; `/account` shows its rider name and devices; sign out.
    A Discord account without an alpha account is sent to `/signin/denied/invite`.
+
+## The admin panel (round WB3a, in this order)
+
+1. **The unit and the backup folder:** copy the new `web/deploy/` and run `sudo ./install-web.sh` (the unit gains
+   `Site__DatabasePath=/data/web.db`; `backup/` is made; the ops script gains `backup`).
+2. **The WB3a release:** steps 3 and 4 of the first install. The site makes `web.db` at its first start (its log:
+   `web.db: migrated from version 0 to 1`).
+3. **Check it:** signed in as the root admin, the header shows Admin; `/admin` shows the server, maintenance, the races
+   and the riders signed in; `/admin/staff` and `/admin/audit` open. Turning maintenance on and off from the panel
+   asks for a reason, and both writes are in the audit log (and in the hub's log, with the same request id).
+4. **A first backup:** `sudo ssx3-ops web backup`, then `sudo ssx3-ops web backups`.
+
+**Restoring web.db** (from `ssx3-ops web backups`): `sudo ssx3-ops web stop`; move `data/web.db` and any
+`web.db-wal` / `web.db-shm` aside; `gunzip -c backup/web-TIME.db.gz > data/web.db`, then
+`chown ssx3web:ssx3web data/web.db && chmod 0600 data/web.db`; `sudo ssx3-ops web start`. Staff and the audit log go
+back to that time; the hub's own log keeps every write regardless.
 
 ## Later
 

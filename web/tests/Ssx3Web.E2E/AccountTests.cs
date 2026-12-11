@@ -129,7 +129,9 @@ public sealed class AccountTests(SiteFixture site)
         Assert.Equal("/account", await site.SignInAsync(page, Discord(1004)));
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign out of the website" }).ClickAsync();
-        await page.WaitForURLAsync(new Uri(site.ProdUrl, "/").ToString());
+        // The URL, then the footer: not the load event, which Playwright sometimes misses after a redirect (SiteFixture).
+        await page.WaitForURLAsync(new Uri(site.ProdUrl, "/").ToString(), new() { WaitUntil = WaitUntilState.Commit });
+        await page.Locator("footer.site-footer").WaitForAsync();
 
         Assert.DoesNotContain(await page.Context.CookiesAsync(), c => c.Name == "__Host-ssx3web");
         await page.GotoAsync(new Uri(site.ProdUrl, "/account").ToString());
@@ -147,7 +149,9 @@ public sealed class AccountTests(SiteFixture site)
         await Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);   // re-checked every 2 s
 
         await page.GotoAsync(new Uri(site.ProdUrl, "/account").ToString());
-        Assert.Equal("/signin", new Uri(page.Url).AbsolutePath);
+        Assert.True(new Uri(page.Url).AbsolutePath == "/signin", "Still at " + page.Url + "; the sites' log:\n"
+            + string.Join("\n", site.Logs().Split('\n').Where(l => l.Contains("hub", StringComparison.Ordinal)
+                || l.Contains("1020", StringComparison.Ordinal)).TakeLast(40)));
         Assert.DoesNotContain(await page.Context.CookiesAsync(), c => c.Name == "__Host-ssx3web");
         await page.Context.CloseAsync();
     }

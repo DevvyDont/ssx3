@@ -1,0 +1,287 @@
+@page "/admin/staff"
+@* Round WB3 (WEB.md 3.7, Q-WEB6): staff and their permissions, the root admin's alone. Find an account, choose a
+   preset (moderator, admin), then tick or untick any permission (the preset becomes custom). Every change and removal
+   needs a reason and a fresh sign-in, and is audited with the new set. The root admin isn't listed and can't be
+   added: the box's configuration names them. *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject HubClient Hub
+@inject StaffStore Store
+@inject AdminActions Actions
+
+<PageTitle>Staff · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="staff" RootOnly="true" AccessChanged="OnAccessAsync">
+    <ChildContent Context="staff">
+        <HubPanel Title="Staff" Cut="HubCut.M" data-test="staff-list">
+            @if (entries.Count == 0)
+            {
+                <p class="site-text hub-muted">Only you, the root admin. Add someone below.</p>
+            }
+            else
+            {
+                <ul class="admin-list">
+                    @foreach (var entry in entries)
+                    {
+                        <li>
+                            <span class="admin-list__name">@NameOf(entry.AccountId)</span>
+                            <span class="hub-muted">#@entry.AccountId</span>
+                            <HubChip>@Presets.Label(entry.Preset)</HubChip>
+                            <span class="hub-muted">@entry.Permissions.Count permission@(entry.Permissions.Count == 1 ? "" : "s"),
+                                changed @AdminText.When(entry.UpdatedAt)</span>
+                            <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Edit(entry.AccountId)"
+                                       aria-label="@($"Change {NameOf(entry.AccountId)}'s permissions")">Change</HubButton>
+                        </li>
+                    }
+                </ul>
+            }
+        </HubPanel>
+
+        <HubPanel Title="Add staff" Cut="HubCut.M">
+            <form class="admin-filters" @onsubmit="SearchAsync" @onsubmit:preventDefault="true">
+                <div>
+                    <label class="site-label" for="staff-search">Rider name or account number</label>
+                    <input id="staff-search" class="site-input" maxlength="64" @bind="search" />
+                </div>
+                <HubButton Type="submit" Kind="HubButtonKind.Secondary">Find</HubButton>
+            </form>
+            @if (searchError is not null)
+            {
+                <p class="site-error" role="alert">@searchError</p>
+            }
+            @if (found is not null)
+            {
+                @if (found.Count == 0)
+                {
+                    <p class="site-text hub-muted" role="status">No account matches.</p>
+                }
+                else
+                {
+                    <ul class="admin-list" aria-label="Accounts found">
+                        @foreach (var account in found)
+                        {
+                            <li>
+                                <span class="admin-list__name">@(account.Name.Length > 0 ? account.Name : "(no name yet)")</span>
+                                <span class="hub-muted">#@account.Id</span>
+                                @if (account.Banned)
+                                {
+                                    <HubChip Tone="HubChipTone.Bad">Banned</HubChip>
+                                }
+                                else if (account.Id == access.AccountId)
+                                {
+                                    <span class="hub-muted">You (root admin)</span>
+                                }
+                                else
+                                {
+                                    <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Edit(account.Id, account.Name)"
+                                               aria-label="@($"Choose {account.Name}")">@(entries.Any(e => e.AccountId == account.Id) ? "Change" : "Choose")</HubButton>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        </HubPanel>
+
+        @if (editing is { } id)
+        {
+            <HubPanel Title="@($"{NameOf(id)}'s permissions")" Cut="HubCut.M" data-test="staff-editor">
+                <p class="site-text">Start from a role, then tick or untick anything. Now:
+                    <strong>@Presets.Label(Permissions.PresetOf(chosen))</strong>.</p>
+                <div class="hub-btn-row">
+                    <HubButton Kind="HubButtonKind.Secondary" OnClick="() => UsePreset(Presets.Moderator)">Moderator</HubButton>
+                    <HubButton Kind="HubButtonKind.Secondary" OnClick="() => UsePreset(Presets.Admin)">Admin</HubButton>
+                </div>
+                <fieldset class="admin-perms">
+                    <legend class="site-label">Permissions</legend>
+                    @foreach (var permission in Permissions.All)
+                    {
+                        <label class="admin-perm">
+                            <input type="checkbox" checked="@chosen.Contains(permission.Name)"
+                                   @onchange="e => Toggle(permission.Name, e.Value is true)" />
+                            <span><span class="admin-perm__name">@permission.Label</span>
+                                <span class="site-help">@permission.Allows</span></span>
+                        </label>
+                    }
+                </fieldset>
+                <p class="site-help">Managing staff isn't a permission: only you, the root admin, can do it.</p>
+                <div class="hub-btn-row">
+                    <HubButton Kind="HubButtonKind.Secondary" OnClick="() => editing = null">Cancel</HubButton>
+                    @if (entries.Any(e => e.AccountId == id))
+                    {
+                        <HubButton Kind="HubButtonKind.Secondary" OnClick="() => AskAsync(remove: true)">Remove from staff</HubButton>
+                    }
+                    <HubButton OnClick="() => AskAsync(remove: false)" Disabled="@(chosen.Count == 0)">Save</HubButton>
+                </div>
+            </HubPanel>
+        }
+
+        <ReasonDialog @bind-Open="dialogOpen" Destructive="true" NeedsStepUp="needsStepUp" Error="@dialogError"
+                      Title="@(removing ? $"Remove {NameOf(editing ?? 0)} from staff?" : $"Save {NameOf(editing ?? 0)}'s permissions?")"
+                      ConfirmText="@(removing ? "Remove" : "Save")" OnConfirm="SaveAsync">
+            <Body>
+                @if (removing)
+                {
+                    <p>They lose the admin panel at once, even a page they have open.</p>
+                }
+                else
+                {
+                    <p>@Presets.Label(Permissions.PresetOf(chosen)): @string.Join(", ", Permissions.All.Where(p => chosen.Contains(p.Name)).Select(p => p.Label)).</p>
+                }
+            </Body>
+        </ReasonDialog>
+        <HubToast Message="@toast" Key="toastKey" />
+    </ChildContent>
+</AdminShell>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthTask { get; set; } = default!;
+
+    private readonly CancellationTokenSource stop = new();
+    private readonly Dictionary<long, string> names = [];
+    private StaffView access = StaffView.None;
+    private IReadOnlyList<StaffEntry> entries = [];
+    private bool loaded;
+    private string search = "";
+    private string? searchError;
+    private IReadOnlyList<HubAccountListed>? found;
+    private long? editing;
+    private HashSet<string> chosen = new(StringComparer.Ordinal);
+    private bool dialogOpen;
+    private bool removing;
+    private bool needsStepUp;
+    private string? dialogError;
+    private string? toast;
+    private int toastKey;
+
+    private async Task OnAccessAsync(StaffView view)
+    {
+        access = view;
+        if (!loaded && view.CanManageStaff)
+        {
+            loaded = true;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        entries = await Store.ListAsync(stop.Token);
+        foreach (var entry in entries.Where(e => !names.ContainsKey(e.AccountId)))
+        {
+            var reply = await Hub.GetAccountAsync(entry.AccountId, stop.Token);
+            if (reply.Outcome == HubOutcome.Ok)
+            {
+                names[entry.AccountId] = reply.Value!.Account.Name;
+            }
+        }
+    }
+
+    private string NameOf(long id) =>
+        names.TryGetValue(id, out var name) && name.Length > 0 ? name
+            : FormattableString.Invariant($"Account {id}");
+
+    private async Task SearchAsync()
+    {
+        searchError = null;
+        var text = search.Trim();
+        if (text.Length == 0)
+        {
+            searchError = "Type a rider name or an account number.";
+            return;
+        }
+        var reply = await Hub.ListAccountsAsync(text, null, 10, stop.Token);
+        if (reply.Outcome != HubOutcome.Ok)
+        {
+            searchError = "The game server couldn't be asked. Try again later.";
+            found = null;
+            return;
+        }
+        found = reply.Value!.Items;
+        foreach (var account in found)
+        {
+            names[account.Id] = account.Name;
+        }
+    }
+
+    private void Edit(long id, string? name = null)
+    {
+        if (name is not null)
+        {
+            names[id] = name;
+        }
+        editing = id;
+        var entry = entries.FirstOrDefault(e => e.AccountId == id);
+        chosen = new HashSet<string>(entry?.Permissions ?? Permissions.Moderator, StringComparer.Ordinal);
+    }
+
+    private void UsePreset(string preset) => chosen = new HashSet<string>(Permissions.Of(preset), StringComparer.Ordinal);
+
+    private void Toggle(string permission, bool on)
+    {
+        if (on)
+        {
+            chosen.Add(permission);
+        }
+        else
+        {
+            chosen.Remove(permission);
+        }
+    }
+
+    private async Task AskAsync(bool remove)
+    {
+        removing = remove;
+        dialogError = null;
+        needsStepUp = !Actions.IsFresh((await AuthTask).User);
+        dialogOpen = true;
+    }
+
+    private async Task SaveAsync(string reason)
+    {
+        if (editing is not { } id)
+        {
+            return;
+        }
+        var user = (await AuthTask).User;
+        var target = FormattableString.Invariant($"account:{id}");
+        var set = chosen.Order(StringComparer.Ordinal).ToArray();
+        var result = removing
+            ? await Actions.RunLocalAsync(user, AdminCatalog.StaffRemove, target, reason,
+                (_, cancel) => Store.RemoveAsync(id, cancel), stop.Token)
+            : await Actions.RunLocalAsync(user, AdminCatalog.StaffSet, target, reason,
+                async (actor, cancel) => actor == id
+                    ? throw new ArgumentException("You're the root admin already.")
+                    : await Store.SetAsync(id, set, actor, cancel) is not null,
+                stop.Token, detail: Permissions.PresetOf(chosen) + ": " + string.Join(" ", set));
+        switch (result.Outcome)
+        {
+            case AdminOutcome.Ok:
+                dialogOpen = false;
+                Toast(result.Message ?? (removing ? $"{NameOf(id)} is no longer staff" : $"{NameOf(id)}'s permissions are saved"));
+                editing = null;
+                await LoadAsync();
+                break;
+            case AdminOutcome.StepUp:
+                needsStepUp = true;
+                break;
+            default:
+                dialogError = result.Message;
+                break;
+        }
+    }
+
+    private void Toast(string text)
+    {
+        toast = text;
+        toastKey++;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

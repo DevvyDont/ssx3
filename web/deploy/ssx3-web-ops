@@ -10,12 +10,15 @@
 #   ssx3-ops web release-use ID           check its SHA256SUMS, point current at it, restart the website
 #   ssx3-ops web releases                 the releases, and the one in use
 #   ssx3-ops web memory                   the container's memory now (docker stats)
+#   ssx3-ops web backup | backups         web.db (staff, the audit log; round WB3) copied to backup/, 30 kept
 set -euo pipefail
 umask 027
 
 ROOT=/srv/ssx3/web
 UNIT=ssx3-web
 URL=http://127.0.0.1:47810
+
+KEEP_BACKUPS=30
 
 die() { echo "ssx3-ops web: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "run as root (sudo)"
@@ -68,6 +71,34 @@ release_use() {
     echo "web release $id in use; website restarted"
 }
 
+# web.db through SQLite's backup API (a consistent copy while the site writes, its WAL included), run as the site's
+# user: root opening the live file could leave a root-owned -wal or -shm the site can't open. Checked, then gzipped
+# into backup/ (root only).
+backup() {
+    local db=$ROOT/data/web.db t f tmp=$ROOT/data/web.backup.db.tmp
+    [ -f $db ] || { echo "web backup: no web.db yet (the site makes it at its first start)"; return 0; }
+    t=$(date -u +%Y%m%d-%H%M%S)
+    f=$ROOT/backup/web-$t.db.gz
+    rm -f -- $tmp
+    setpriv --reuid=ssx3web --regid=ssx3web --clear-groups python3 -I -c '
+import sqlite3, sys
+src = sqlite3.connect("file:" + sys.argv[1] + "?mode=rw", uri=True, timeout=10)
+dst = sqlite3.connect(sys.argv[2])
+src.backup(dst)
+dst.close()
+src.close()' $db $tmp || die "backup: the copy failed"
+    mv -f -- $tmp $ROOT/backup/web-$t.db
+    chown root:root $ROOT/backup/web-$t.db
+    python3 -I -c '
+import sqlite3, sys
+db = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
+ok = db.execute("PRAGMA integrity_check").fetchone()[0]
+sys.exit(0 if ok == "ok" else "integrity: " + ok)' $ROOT/backup/web-$t.db || die "backup: the copy isn't sound"
+    gzip -9 $ROOT/backup/web-$t.db
+    ls -1t $ROOT/backup/web-*.db.gz | tail -n +$((KEEP_BACKUPS + 1)) | while read -r old; do rm -f -- "$old"; done
+    echo "web backup: $f ($(stat -c %s "$f") bytes)"
+}
+
 cmd=${1:-status}
 shift || true
 case $cmd in
@@ -81,5 +112,7 @@ case $cmd in
     release-add) release_add "$@" ;;
     release-use) release_use "$@" ;;
     releases) ls -l $ROOT/releases/; echo "current -> $(readlink $ROOT/current 2>/dev/null || echo none)" ;;
-    *) sed -n '2,12p' "$0"; exit 2 ;;
+    backup) backup ;;
+    backups) ls -lt $ROOT/backup/ ;;
+    *) sed -n '2,13p' "$0"; exit 2 ;;
 esac

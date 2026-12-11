@@ -4,6 +4,7 @@
    the website. Static SSR with plain forms; every change is the hub's, made as this account (X-Actor). *@
 @attribute [Authorize]
 @inject HubClient Hub
+@inject StaffAccess Access
 @inject NavigationManager Navigation
 
 <PageTitle>Your account - SSX 3 Online</PageTitle>
@@ -137,7 +138,8 @@
             return;
         }
         var user = (await Auth!).User;
-        role = user.IsInRole(SiteAuth.RootRole) ? "Root admin" : user.IsInRole(SiteAuth.AdminRole) ? "Admin" : null;
+        var staff = await Access.GetAsync(user, Cancel);       // round WB3: from web.db, as the panel reads it
+        role = staff.IsStaff ? staff.RoleLabel : null;
         var reply = await Hub.GetAccountAsync(id, Cancel);
         account = reply is { Outcome: HubOutcome.Ok, Value.Account: { } a } ? a : null;
     }

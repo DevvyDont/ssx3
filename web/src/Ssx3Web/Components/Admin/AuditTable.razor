@@ -1,0 +1,44 @@
+@* Round WB3 (WEB.md 3.7): audit rows, newest first: when, who, what, on what, why, how it ended, and the request id
+   the hub logged with it (to find the same write in the hub's log). *@
+<div class="admin-table-wrap" tabindex="0" role="region" aria-label="Audit entries">
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th scope="col">When (UTC)</th><th scope="col">Who</th><th scope="col">Action</th>
+                <th scope="col">Target</th><th scope="col">Reason</th><th scope="col">Result</th>
+                @if (ShowRequestIds)
+                {
+                    <th scope="col">Request id</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Rows)
+            {
+                <tr>
+                    <td class="hub-num" title="@AdminText.Exact(row.At)">@AdminText.When(row.At)</td>
+                    <td>@row.ActorName <span class="hub-muted">(@row.ActorId)</span></td>
+                    <td><code>@row.Action</code>@if (row.Detail.Length > 0)
+                        {
+                            <span class="admin-table__detail">@row.Detail</span>
+                        }</td>
+                    <td>@(row.Target.Length > 0 ? row.Target : "-")</td>
+                    <td class="admin-table__reason">@row.Reason</td>
+                    <td class="@(row.Result == "ok" ? "" : "admin-bad")">@AdminText.Result(row.Result)</td>
+                    @if (ShowRequestIds)
+                    {
+                        <td><code class="admin-rid">@row.RequestId</code></td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    /// <summary>The rows, newest first.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<AuditEntry> Rows { get; set; } = [];
+
+    /// <summary>Show each row's request id (the audit page).</summary>
+    [Parameter] public bool ShowRequestIds { get; set; }
+}

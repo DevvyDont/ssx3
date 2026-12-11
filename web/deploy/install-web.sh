@@ -20,10 +20,11 @@ id ssx3web >/dev/null 2>&1 \
 WUID=$(id -u ssx3web) WGID=$(getent group ssx3web | cut -d: -f3)
 
 # 2. Folders: releases/ (root, readable by the site), data/ (the site's only writable folder: the Data Protection
-#    keys; later web.db). sock/ is the hub's install's.
+#    keys and web.db), backup/ (root only: `ssx3-ops web backup`'s copies of web.db). sock/ is the hub's install's.
 [ -d /srv/ssx3/web ] || install -d -o root -g root -m 0755 /srv/ssx3/web
 install -d -o root -g ssx3web -m 0750 /srv/ssx3/web/releases
 install -d -o ssx3web -g ssx3web -m 0700 /srv/ssx3/web/data
+install -d -o root -g root -m 0700 /srv/ssx3/web/backup
 
 # 3. /etc/ssx3/web.env: the uid, the gid, the root admin and the names the site answers (every name on Caddy's site
 #    line, and loopback for /healthz). A move to a new domain lists both, the new one first

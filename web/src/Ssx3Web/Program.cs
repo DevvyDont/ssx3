@@ -1,12 +1,14 @@
 // Round WB0 (WEB.md 3.4, 7): the SSX 3 Online website. Public pages render as static SSR; the admin panel
 // (round WB3) runs Interactive Server. The hub stays the only authority (WEB.md 3.2): this process never reads the
 // hub's files. Round WB1 (WEB.md 3.5 H2, 3.6, 3.8): the hub's internal API, its secret read once at start, and
-// the site behind Caddy. Round WB2 (WEB.md 3.6): Discord sign-in and the session cookie.
+// the site behind Caddy. Round WB2 (WEB.md 3.6): Discord sign-in and the session cookie. Round WB3 (WEB.md 3.7):
+// web.db, staff and their permissions, the audit log, and the admin panel's circuits.
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Ssx3Web;
 using Ssx3Web.Account;
+using Ssx3Web.Admin;
 using Ssx3Web.Components;
 using Ssx3Web.Hub;
 
@@ -17,8 +19,15 @@ var builder = WebApplication.CreateBuilder(args);
 var secrets = HubSecrets.Load(builder.Configuration["Hub:SecretSource"]);
 builder.Services.AddSsx3Hub(builder.Configuration, secrets);
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveServerComponents(options =>
+    {
+        // A small box: few circuits kept after a disconnect, and not for long (WEB.md 3.8's memory budget).
+        options.DisconnectedCircuitMaxRetained = 20;
+        options.DisconnectedCircuitRetentionPeriod = TimeSpan.FromMinutes(1);
+        options.DetailedErrors = builder.Environment.IsDevelopment();
+    });
 builder.Services.AddSiteAuth(builder.Configuration, secrets);
+builder.Services.AddSiteAdmin(builder.Configuration);
 
 // Sign-in is rate-limited per caller (WEB.md 7): its pages, Discord's callback (a sign-in is 3-4 requests). Nothing
 // else is limited here.
@@ -71,6 +80,7 @@ app.UseDevelopmentOnlyPaths(app.Environment);
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseCircuitGuard(app.Environment);
 app.UsePrivateNoStore();
 app.UseAuthorization();
 app.MapSiteEndpoints();
@@ -80,4 +90,5 @@ app.MapRazorComponents<App>()
     // Blazor sends its own frame-ancestors policy with compressed WebSockets; make it agree with ours (WEB.md 7).
     .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = "'none'");
 
-app.Run();
+await app.UseWebDbAsync();
+await app.RunAsync();

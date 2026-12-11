@@ -5,7 +5,8 @@
 #   the published site is mounted read-only from the release in use (/srv/ssx3/web/current). No image is built.
 #   The entrypoint is set here (the image's is /usr/bin/dotnet with `--info`), so the run doesn't depend on it.
 # - It runs as the box's ssx3web user (not ssx3: the race servers can't become it), read-only, with no capabilities;
-#   the only writable folder is /srv/ssx3/web/data (the Data Protection keys; later web.db).
+#   the only writable folder is /srv/ssx3/web/data (the Data Protection keys and web.db, round WB3: staff and the
+#   audit log; `ssx3-ops web backup` copies it).
 # - Host networking: Kestrel listens on 127.0.0.1:47810 only; Caddy, on the same box, is its only client.
 # - It reaches the hub through the internal API's socket folder (/srv/ssx3/web/sock, mounted read-only: a socket
 #   still connects). Nothing of the hub's: no state/, runs/, discs/ or crash/.
@@ -37,6 +38,7 @@ ExecStart=/usr/bin/docker run --rm --name ssx3-web --pull never --init --network
     -e AllowedHosts=${WEB_ALLOWED_HOSTS} -e Site__RootAdminDiscordId=${WEB_ROOT_ADMIN_DISCORD_ID} \
     -e Logging__Console__FormatterName=systemd \
     -e Hub__SocketPath=/web/sock/internal.sock -e Hub__SecretSource=stdin -e DataProtection__KeysPath=/data/keys \
+    -e Site__DatabasePath=/data/web.db \
     -e DOTNET_EnableDiagnostics=0 -e HOME=/tmp \
     -v /srv/ssx3/web/current:/app:ro \
     -v /srv/ssx3/web/data:/data \

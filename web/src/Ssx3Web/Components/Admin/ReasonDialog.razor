@@ -1,0 +1,105 @@
+@* Round WB3 (WEB.md 3.6, 5): the confirm dialog every admin write goes through: what will happen, a required reason
+   (kept in both audit logs, 1-200 characters), and, for a destructive action with a sign-in older than 15 minutes,
+   "Confirm with Discord" in place of the button (a fresh sign-in that comes back to this page). The page runs the
+   action in OnConfirm and shows its answer in Error, or closes the dialog. *@
+@inject NavigationManager Navigation
+
+<HubDialog Open="Open" OpenChanged="OpenChanged" Title="@Title" Tone="@(Destructive ? HubTone.Error : HubTone.Network)">
+    <ChildContent>
+        @Body
+        @if (NeedsStepUp)
+        {
+            <p class="site-notice" role="alert">This needs a recent sign-in (the last was over 15 minutes ago).
+                Confirm with Discord, then do it again.</p>
+        }
+        else
+        {
+            <div class="site-form admin-reason">
+                <label class="site-label" for="@fieldId">Reason</label>
+                <textarea id="@fieldId" class="site-input admin-reason__field" maxlength="200" rows="3" required
+                          aria-describedby="@(fieldId)-help" @bind="reason" @bind:event="oninput"></textarea>
+                <p id="@(fieldId)-help" class="site-help">Kept in the audit log with your name. 1 to 200 characters.</p>
+                @if (Error is not null)
+                {
+                    <p class="site-error" role="alert">@Error</p>
+                }
+            </div>
+        }
+    </ChildContent>
+    <Actions>
+        <HubButton Kind="HubButtonKind.Secondary" OnClick="CancelAsync">Cancel</HubButton>
+        @if (NeedsStepUp)
+        {
+            <HubButton Href="@StepUpUrl" data-enhance-nav="false">Confirm with Discord</HubButton>
+        }
+        else
+        {
+            <HubButton OnClick="ConfirmAsync" Disabled="@(busy || AdminActions.CleanReason(reason) is null)"
+                       data-test="confirm">@ConfirmText</HubButton>
+        }
+    </Actions>
+</HubDialog>
+
+@code {
+    private readonly string fieldId = "reason-" + Guid.NewGuid().ToString("N")[..8];
+    private string reason = "";
+    private bool busy;
+
+    /// <summary>Open or closed; bind with @bind-Open.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    /// <summary>Raised when the dialog closes.</summary>
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The question, such as "Turn maintenance on?".</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>What will happen.</summary>
+    [Parameter] public RenderFragment? Body { get; set; }
+
+    /// <summary>The button's text, such as "Turn it on".</summary>
+    [Parameter, EditorRequired] public string ConfirmText { get; set; } = "";
+
+    /// <summary>A destructive action (red tone; step-up applies).</summary>
+    [Parameter] public bool Destructive { get; set; }
+
+    /// <summary>The sign-in is too old for this action.</summary>
+    [Parameter] public bool NeedsStepUp { get; set; }
+
+    /// <summary>The action's answer when it didn't work.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Runs the action with the reason.</summary>
+    [Parameter] public EventCallback<string> OnConfirm { get; set; }
+
+    private string StepUpUrl => "signin/discord?returnUrl="
+        + Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (!Open)
+        {
+            reason = "";
+        }
+    }
+
+    private async Task ConfirmAsync()
+    {
+        busy = true;
+        try
+        {
+            await OnConfirm.InvokeAsync(reason);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task CancelAsync()
+    {
+        Open = false;
+        await OpenChanged.InvokeAsync(false);
+    }
+}

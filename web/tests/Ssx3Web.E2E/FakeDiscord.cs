@@ -9,7 +9,7 @@ namespace Ssx3Web.E2E;
 
 /// <summary>
 /// Round WB2 (WEB.md 3.6): a stand-in for Discord's OAuth, enough for the site's sign-in: the authorize page
-/// (it approves at once as <see cref="NextUser"/>, or refuses), the token exchange (the client's id and secret, and
+/// (it approves at once as the browser's <see cref="UserCookie"/> says, or refuses), the token exchange (the client's id and secret, and
 /// PKCE's verifier against the challenge), and /users/@me. On a free loopback port; no real Discord is ever called.
 /// </summary>
 public sealed class FakeDiscord : IDisposable
@@ -37,8 +37,10 @@ public sealed class FakeDiscord : IDisposable
     /// <summary>Where it listens, without a trailing slash.</summary>
     public string BaseUrl { get; }
 
-    /// <summary>The Discord user the next authorize approves as; null refuses (access_denied).</summary>
-    public string? NextUser { get; set; }
+    /// <summary>The cookie (on /oauth2, so the site never gets it) naming the Discord user a browser context's
+    /// authorize approves as; "-" or none refuses (access_denied). Per context, not shared: tests sign in at once.
+    /// </summary>
+    public const string UserCookie = "e2e_discord_user";
 
     /// <summary>The token exchanges whose PKCE verifier matched its challenge.</summary>
     public int PkceVerified => pkceVerified;
@@ -102,7 +104,7 @@ public sealed class FakeDiscord : IDisposable
                 return;
             }
             var state = Uri.EscapeDataString(q["state"]!);
-            if (NextUser is not { } user)
+            if (request.Cookies[UserCookie]?.Value is not { Length: > 0 } user || user == "-")
             {
                 context.Response.Redirect($"{redirect}?error=access_denied&state={state}");
                 return;

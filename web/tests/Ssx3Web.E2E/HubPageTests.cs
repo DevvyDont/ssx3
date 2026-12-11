@@ -9,6 +9,7 @@ namespace Ssx3Web.E2E;
 /// message, "Unreachable" with no hub, /healthz on loopback only, robots.txt, no cookies, and HSTS behind the proxy.
 /// One class, so its maintenance switch never races another test's reading of the state.
 /// </summary>
+[Collection(SiteFixture.HubState)]
 public sealed class HubPageTests(SiteFixture site)
 {
     [Fact]

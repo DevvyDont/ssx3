@@ -1,0 +1,343 @@
+@page "/admin"
+@* Round WB3 (WEB.md 4 "/admin", 5 "Admin dashboard", 3.5 H5): the dashboard, live: the server's state, the
+   maintenance switch, the races under way, the riders signed in (amber when their build is no longer accepted), and
+   the latest audit rows. Each panel shows only with its permission, and loads only then. The hub is read every 3 s
+   while the panel is open (accounts and the audit every 15 s); a closed circuit stops it. *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject HubClient Hub
+@inject AuditStore Audit
+@inject AdminActions Actions
+@inject TimeProvider Time
+
+<PageTitle>Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="dashboard" AccessChanged="OnAccessAsync">
+    <ChildContent Context="staff">
+        <div class="admin-panels">
+            <HubPanel Title="Server" Cut="HubCut.M" data-test="server">
+                @if (status is null)
+                {
+                    <p class="site-text"><HubChip Tone="HubChipTone.Bad">Unreachable</HubChip>
+                        The website can't reach the game server.</p>
+                }
+                else
+                {
+                    <p class="site-text">
+                        @if (status.Maintenance.On)
+                        {
+                            <HubChip Tone="HubChipTone.Warn">Maintenance</HubChip>
+                        }
+                        else
+                        {
+                            <HubChip Tone="HubChipTone.Good">Online</HubChip>
+                        }
+                    </p>
+                    <dl class="site-pairs admin-facts">
+                        <dt>Riders signed in</dt><dd class="hub-num">@status.SignedIn</dd>
+                        <dt>Races under way</dt><dd class="hub-num">@status.RacesLive@(status.MaxRaces > 0 ? " of " + status.MaxRaces : "")</dd>
+                        <dt>Lobbies</dt><dd class="hub-num">@status.Lobbies</dd>
+                        <dt>Searching</dt><dd class="hub-num">@status.Searching</dd>
+                        <dt>Accounts</dt><dd class="hub-num">@status.Accounts</dd>
+                        <dt>Unused invites</dt><dd class="hub-num">@status.InvitesUnused</dd>
+                        <dt>Accepted builds</dt><dd>@(status.BuildsAny ? "Any" : string.Join(", ", status.Builds.Select(b => b.Label)))</dd>
+                        <dt>Writes from the website</dt><dd>@(status.InternalWrites ? "On" : "Off")</dd>
+                        <dt>Records</dt><dd>@(status.Records.On ? "On, epoch " + status.Records.Epoch : "Off")</dd>
+                        <dt>Up for</dt><dd title="@AdminText.Exact(status.StartedAt)">@AdminText.Uptime(status.UptimeS)</dd>
+                    </dl>
+                }
+            </HubPanel>
+
+            @if (staff.Can(Permissions.Maintenance))
+            {
+                <HubPanel Title="Maintenance" Cut="HubCut.M" data-test="maintenance">
+                    @if (status is null)
+                    {
+                        <p class="site-text hub-muted">Unavailable while the game server can't be reached.</p>
+                    }
+                    else if (status.Maintenance.On)
+                    {
+                        <p class="site-text"><HubChip Tone="HubChipTone.Warn">On</HubChip> Players see:</p>
+                        <blockquote class="admin-quote">@status.Maintenance.Message</blockquote>
+                        <HubButton OnClick="() => Ask(false)">Turn maintenance off</HubButton>
+                    }
+                    else
+                    {
+                        <p class="site-text">Off. While it's on, races under way finish, and nobody can queue,
+                            start or join a lobby.</p>
+                        <div class="site-form">
+                            <label class="site-label" for="maintenance-message">Message for players</label>
+                            <input id="maintenance-message" class="site-input" maxlength="200" @bind="message"
+                                   @bind:event="oninput" aria-describedby="maintenance-help" />
+                            <p id="maintenance-help" class="site-help">1 to 200 characters, shown in the game.</p>
+                            @if (messageError is not null)
+                            {
+                                <p class="site-error" role="alert">@messageError</p>
+                            }
+                            <HubButton OnClick="() => Ask(true)">Turn maintenance on</HubButton>
+                        </div>
+                    }
+                </HubPanel>
+            }
+
+            @if (staff.Can(Permissions.RacesView))
+            {
+                <HubPanel Title="Races under way" Cut="HubCut.M" Class="admin-wide" data-test="races">
+                    @if (races is null)
+                    {
+                        <p class="site-text hub-muted">The races couldn't be read.</p>
+                    }
+                    else if (races.Count == 0)
+                    {
+                        <p class="site-text hub-muted">No races right now.</p>
+                    }
+                    else
+                    {
+                        <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Races under way">
+                            <table class="admin-table">
+                                <thead><tr><th scope="col">Race</th><th scope="col">Track</th><th scope="col">Event</th>
+                                    <th scope="col">State</th><th scope="col">Riders</th><th scope="col">Time</th></tr></thead>
+                                <tbody>
+                                    @foreach (var race in races)
+                                    {
+                                        <tr>
+                                            <td class="hub-num">@race.Id</td>
+                                            <td>@race.Track.Title</td>
+                                            <td>@AdminText.Event(race)</td>
+                                            <td>@AdminText.State(race.State)</td>
+                                            <td>@string.Join(", ", race.Riders.OrderBy(r => r.Slot).Select(r => r.Name))@(race.Ai > 0 ? $" + {race.Ai} AI" : "")</td>
+                                            <td class="hub-num">@AdminText.Elapsed(race.StartedAt, Time.GetUtcNow())</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </HubPanel>
+            }
+
+            @if (staff.Can(Permissions.AccountsView))
+            {
+                <HubPanel Title="Signed in" Cut="HubCut.M" data-test="signed-in">
+                    @if (signedIn is null)
+                    {
+                        <p class="site-text hub-muted">The accounts couldn't be read.</p>
+                    }
+                    else if (signedIn.Count == 0)
+                    {
+                        <p class="site-text hub-muted">Nobody is signed in.</p>
+                    }
+                    else
+                    {
+                        <ul class="admin-list">
+                            @foreach (var rider in signedIn)
+                            {
+                                <li>
+                                    <span class="admin-list__name">@rider.Name</span>
+                                    <span class="hub-muted">@(rider.Racing ? "Racing" : rider.Lobby is not null ? "In a lobby" : "In the hub")</span>
+                                    @if (AdminText.OffBuild(rider.Build, status))
+                                    {
+                                        <HubChip Tone="HubChipTone.Warn">@(rider.BuildLabel is { Length: > 0 } label ? label : "Old build")</HubChip>
+                                    }
+                                    else if (rider.BuildLabel.Length > 0)
+                                    {
+                                        <span class="hub-muted">@rider.BuildLabel</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                </HubPanel>
+            }
+
+            @if (staff.Can(Permissions.AuditView))
+            {
+                <HubPanel Title="Latest in the audit log" Cut="HubCut.M" Class="admin-wide" data-test="recent-audit">
+                    @if (recent.Count == 0)
+                    {
+                        <p class="site-text hub-muted">Nothing yet.</p>
+                    }
+                    else
+                    {
+                        <AuditTable Rows="recent" />
+                    }
+                    <p class="site-text"><a href="admin/audit" class="hub-focusable">The whole audit log</a></p>
+                </HubPanel>
+            }
+        </div>
+
+        <ReasonDialog @bind-Open="dialogOpen" Destructive="true" NeedsStepUp="needsStepUp" Error="@dialogError"
+                      Title="@(turningOn ? "Turn maintenance on?" : "Turn maintenance off?")"
+                      ConfirmText="@(turningOn ? "Turn it on" : "Turn it off")" OnConfirm="SetMaintenanceAsync">
+            <Body>
+                @if (turningOn)
+                {
+                    <p>Races under way finish; nobody can queue, start or join a lobby until it's off. Players see:</p>
+                    <blockquote class="admin-quote">@message.Trim()</blockquote>
+                }
+                else
+                {
+                    <p>Players can queue and start races again.</p>
+                }
+            </Body>
+        </ReasonDialog>
+        <HubToast Message="@toast" Key="toastKey" />
+    </ChildContent>
+</AdminShell>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthTask { get; set; } = default!;
+
+    private StaffView access = StaffView.None;
+    private HubStatus? status;
+    private IReadOnlyList<HubLiveRace>? races = [];
+    private List<HubAccountListed>? signedIn = [];
+    private IReadOnlyList<AuditEntry> recent = [];
+    private PeriodicTimer? timer;
+    private readonly CancellationTokenSource stop = new();
+    private bool started;
+    private string message = "Back soon: the server is being updated.";
+    private string? messageError;
+    private bool dialogOpen;
+    private bool needsStepUp;
+    private bool turningOn;
+    private string? dialogError;
+    private string? toast;
+    private int toastKey;
+
+    private async Task OnAccessAsync(StaffView view)
+    {
+        access = view;
+        if (!view.IsStaff)
+        {
+            return;
+        }
+        if (!started)
+        {
+            started = true;
+            await RefreshAsync(full: true);
+            if (RendererInfo.IsInteractive)
+            {
+                _ = PollAsync();
+            }
+        }
+    }
+
+    private async Task PollAsync()
+    {
+        timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+        var tick = 0;
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop.Token))
+            {
+                tick++;
+                await InvokeAsync(async () =>
+                {
+                    await RefreshAsync(full: tick % 5 == 0);
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task RefreshAsync(bool full)
+    {
+        var cancel = stop.Token;
+        var reply = await Hub.GetStatusAsync(cancel);
+        status = reply.Outcome == HubOutcome.Ok ? reply.Value : null;
+        if (access.Can(Permissions.RacesView))
+        {
+            var live = await Hub.GetLiveRacesAsync(cancel);
+            races = live.Outcome == HubOutcome.Ok ? live.Value!.Items : null;
+        }
+        if (full && access.Can(Permissions.AccountsView))
+        {
+            signedIn = await SignedInAsync(cancel);
+        }
+        if (full && access.Can(Permissions.AuditView))
+        {
+            recent = await Audit.QueryAsync(new AuditQuery(Limit: 8), cancel);
+        }
+    }
+
+    /// <summary>The signed-in accounts, from the account list's pages (at most 500 accounts: the alpha has far
+    /// fewer).</summary>
+    private async Task<List<HubAccountListed>?> SignedInAsync(CancellationToken cancel)
+    {
+        var found = new List<HubAccountListed>();
+        string? after = null;
+        for (var page = 0; page < 5; page++)
+        {
+            var reply = await Hub.ListAccountsAsync(null, after, 100, cancel);
+            if (reply.Outcome != HubOutcome.Ok)
+            {
+                return null;
+            }
+            found.AddRange(reply.Value!.Items.Where(a => a.SignedIn));
+            if ((after = reply.Value.Next) is null)
+            {
+                break;
+            }
+        }
+        found.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+        return found;
+    }
+
+    private async Task Ask(bool on)
+    {
+        messageError = null;
+        if (on && AdminActions.CleanReason(message) is null)
+        {
+            messageError = "Write a message of 1 to 200 characters for the players.";
+            return;
+        }
+        turningOn = on;
+        dialogError = null;
+        needsStepUp = !Actions.IsFresh((await AuthTask).User);
+        dialogOpen = true;
+    }
+
+    private async Task SetMaintenanceAsync(string reason)
+    {
+        var user = (await AuthTask).User;
+        var text = message.Trim();
+        var result = turningOn
+            ? await Actions.RunAsync(user, AdminCatalog.MaintenanceOn, "server", reason,
+                (write, cancel) => Hub.SetMaintenanceAsync(text, write, cancel), stop.Token, detail: text)
+            : await Actions.RunAsync(user, AdminCatalog.MaintenanceOff, "server", reason,
+                (write, cancel) => Hub.ClearMaintenanceAsync(write, cancel), stop.Token);
+        switch (result.Outcome)
+        {
+            case AdminOutcome.Ok:
+                dialogOpen = false;
+                Toast(result.Message ?? (turningOn ? "Maintenance is on" : "Maintenance is off"));
+                await RefreshAsync(full: true);
+                break;
+            case AdminOutcome.StepUp:
+                needsStepUp = true;
+                break;
+            default:
+                dialogError = result.Message;
+                break;
+        }
+    }
+
+    private void Toast(string text)
+    {
+        toast = text;
+        toastKey++;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        stop.Cancel();
+        timer?.Dispose();
+        stop.Dispose();
+    }
+}

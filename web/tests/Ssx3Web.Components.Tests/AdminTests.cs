@@ -1,0 +1,495 @@
+using System.Globalization;
+using System.Net;
+using System.Security.Claims;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Ssx3Web.Account;
+using Ssx3Web.Admin;
+using Ssx3Web.Components.Admin;
+using Ssx3Web.Components.Pages.Admin;
+using Ssx3Web.Data;
+using Ssx3Web.Hub;
+using Xunit;
+using static Ssx3Web.Components.Tests.FakeHub;
+
+namespace Ssx3Web.Components.Tests;
+
+/// <summary>
+/// Round WB3a (WEB.md 3.7): web.db (its migrations, the staff table, the append-only audit log), the permissions and
+/// their presets, a user's access, and the one admin write path: permission, fresh sign-in, reason, the hub's headers,
+/// and the audit row that matches the hub's log by request id.
+/// </summary>
+public sealed class AdminDataTests : IDisposable
+{
+    private readonly WebDb db = new(null);
+    private readonly StepTime clock = new();
+    private readonly StaffStore staff;
+    private readonly AuditStore audit;
+
+    public AdminDataTests()
+    {
+        staff = new StaffStore(db, clock);
+        audit = new AuditStore(db, clock);
+    }
+
+    private static CancellationToken Cancel => Xunit.TestContext.Current.CancellationToken;
+
+    public void Dispose() => db.Dispose();
+
+    [Fact]
+    public async Task A_new_database_migrates_once_to_the_latest_version()
+    {
+        Assert.True(db.InMemory);
+        Assert.Equal(0, await db.VersionAsync(Cancel));
+        Assert.Equal(0, await db.MigrateAsync(Cancel));
+        Assert.Equal(WebDb.LatestVersion, await db.VersionAsync(Cancel));
+        Assert.Equal(WebDb.LatestVersion, await db.MigrateAsync(Cancel));
+        Assert.Equal(WebDb.LatestVersion, await db.VersionAsync(Cancel));
+    }
+
+    [Fact]
+    public async Task A_database_newer_than_the_site_is_refused()
+    {
+        await db.MigrateAsync(Cancel);
+        await ExecAsync(FormattableString.Invariant($"PRAGMA user_version = {WebDb.LatestVersion + 1};"));
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => db.MigrateAsync(Cancel));
+        Assert.Contains("newer than this site", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_file_database_keeps_its_data_in_wal_mode()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "ssx3web-unit-" + Guid.NewGuid().ToString("N") + ".db");
+        try
+        {
+            using (var file = new WebDb(path))
+            {
+                Assert.False(file.InMemory);
+                await file.MigrateAsync(Cancel);
+                await new StaffStore(file, clock).SetAsync(1030, Permissions.Moderator, 1002, Cancel);
+                await using var connection = await file.OpenAsync(Cancel);
+                await using var command = connection.CreateCommand();
+                command.CommandText = "PRAGMA journal_mode;";
+                Assert.Equal("wal", (string?)await command.ExecuteScalarAsync(Cancel));
+            }
+            using var again = new WebDb(path);
+            Assert.Equal(WebDb.LatestVersion, await again.MigrateAsync(Cancel));
+            Assert.Equal(Presets.Moderator, (await new StaffStore(again, clock).GetAsync(1030, Cancel))?.Preset);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var file in new[] { path, path + "-wal", path + "-shm" })
+            {
+                File.Delete(file);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task The_audit_log_refuses_updates_and_deletes()
+    {
+        await db.MigrateAsync(Cancel);
+        await audit.AppendAsync(Draft(1002, "maintenance.on"), Cancel);
+        var update = await Assert.ThrowsAsync<SqliteException>(() => ExecAsync("UPDATE audit_log SET reason = 'x';"));
+        Assert.Contains("append-only", update.Message, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<SqliteException>(() => ExecAsync("DELETE FROM audit_log;"));
+        Assert.Equal("why", Assert.Single(await audit.QueryAsync(new AuditQuery(), Cancel)).Reason);
+    }
+
+    [Fact]
+    public async Task Staff_are_set_with_known_permissions_and_their_preset_follows_the_set()
+    {
+        await db.MigrateAsync(Cancel);
+        var moderator = await staff.SetAsync(1030, Permissions.Moderator, 1002, Cancel);
+        Assert.Equal(Presets.Moderator, moderator.Preset);
+        Assert.Equal(1002, moderator.GrantedBy);
+        Assert.Equal(Permissions.Moderator.Order(StringComparer.Ordinal),
+            moderator.Permissions.Order(StringComparer.Ordinal));
+
+        clock.Advance(TimeSpan.FromMinutes(5));
+        var custom = await staff.SetAsync(1030, [Permissions.AccountsView, Permissions.News], 1002, Cancel);
+        Assert.Equal(Presets.Custom, custom.Preset);
+        Assert.Equal(moderator.GrantedAt, custom.GrantedAt);
+        Assert.Equal(moderator.GrantedAt + TimeSpan.FromMinutes(5), custom.UpdatedAt);
+        Assert.Equal([Permissions.AccountsView, Permissions.News], (await staff.GetAsync(1030, Cancel))!.Permissions
+            .Order(StringComparer.Ordinal));
+
+        await staff.SetAsync(1040, Permissions.Admin, 1002, Cancel);
+        Assert.Equal([1030L, 1040L], (await staff.ListAsync(Cancel)).Select(s => s.AccountId));
+        Assert.Equal(Presets.Admin, (await staff.GetAsync(1040, Cancel))!.Preset);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => staff.SetAsync(1050, [], 1002, Cancel));
+        await Assert.ThrowsAsync<ArgumentException>(() => staff.SetAsync(1050, ["root"], 1002, Cancel));
+        Assert.Null(await staff.GetAsync(1050, Cancel));
+
+        Assert.True(await staff.RemoveAsync(1030, Cancel));
+        Assert.False(await staff.RemoveAsync(1030, Cancel));
+        Assert.Null(await staff.GetAsync(1030, Cancel));
+        Assert.Equal(0L, await CountAsync("SELECT count(*) FROM staff_permissions WHERE account_id = 1030;"));
+    }
+
+    [Fact]
+    public async Task The_audit_log_reads_newest_first_with_filters_and_pages()
+    {
+        await db.MigrateAsync(Cancel);
+        var first = await audit.AppendAsync(Draft(1002, "staff.set", "account:1030"), Cancel);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await audit.AppendAsync(Draft(1030, "maintenance.on", "server"), Cancel);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await audit.AppendAsync(Draft(1002, "staff.remove", "account:1030"), Cancel);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var last = await audit.AppendAsync(Draft(1002, "maintenance.off", "server", reason: new string('r', 1000)),
+            Cancel);
+
+        var all = await audit.QueryAsync(new AuditQuery(), Cancel);
+        Assert.Equal(["maintenance.off", "staff.remove", "maintenance.on", "staff.set"], all.Select(r => r.Action));
+        Assert.Equal(last, all[0].Id);
+        Assert.Equal(AuditStore.MaxField, all[0].Reason.Length);
+        Assert.Equal(new DateTimeOffset(2026, 12, 10, 12, 0, 3, TimeSpan.Zero), all[0].At);
+
+        Assert.Equal(["staff.remove", "staff.set"],
+            (await audit.QueryAsync(new AuditQuery(Action: "staff."), Cancel)).Select(r => r.Action));
+        Assert.Equal(["maintenance.on"],
+            (await audit.QueryAsync(new AuditQuery(Action: "maintenance.on"), Cancel)).Select(r => r.Action));
+        Assert.Empty(await audit.QueryAsync(new AuditQuery(Action: "maintenance"), Cancel));
+        Assert.Equal(["maintenance.on"],
+            (await audit.QueryAsync(new AuditQuery(ActorId: 1030), Cancel)).Select(r => r.Action));
+        Assert.Equal(2, (await audit.QueryAsync(new AuditQuery(Target: "account:1030"), Cancel)).Count);
+
+        var page = await audit.QueryAsync(new AuditQuery(Limit: 2), Cancel);
+        var older = await audit.QueryAsync(new AuditQuery(Before: page[^1].Id, Limit: 2), Cancel);
+        Assert.Equal(["maintenance.on", "staff.set"], older.Select(r => r.Action));
+        Assert.Equal(first, older[^1].Id);
+        Assert.Single(await audit.QueryAsync(new AuditQuery(Limit: 0), Cancel));
+    }
+
+    [Fact]
+    public void Presets_name_the_set_they_match()
+    {
+        Assert.Equal(Presets.Moderator, Permissions.PresetOf(Permissions.Moderator));
+        Assert.Equal(Presets.Admin, Permissions.PresetOf(Permissions.Admin));
+        Assert.Equal(Presets.Custom, Permissions.PresetOf(new HashSet<string> { Permissions.AccountsView }));
+        Assert.Equal(Permissions.All.Count, Permissions.Admin.Count);
+        Assert.All(Permissions.All, p => Assert.True(Permissions.IsKnown(p.Name)));
+        Assert.True(Permissions.Moderator.IsSubsetOf(Permissions.Admin));
+        Assert.DoesNotContain(Permissions.Maintenance, Permissions.Moderator);
+        Assert.False(Permissions.IsKnown("staff"));
+        Assert.Equal("Moderator", Presets.Label(Presets.Moderator));
+    }
+
+    [Fact]
+    public async Task Access_comes_from_the_root_role_or_web_db_at_each_read()
+    {
+        await db.MigrateAsync(Cancel);
+        var access = new StaffAccess(staff);
+
+        Assert.False((await access.GetAsync(new ClaimsPrincipal(new ClaimsIdentity()), Cancel)).IsStaff);
+
+        var root = await access.GetAsync(User(1002, "Kestrel", root: true), Cancel);
+        Assert.True(root.IsRoot && root.CanManageStaff && root.Can(Permissions.AccountsDelete));
+        Assert.Equal("Root admin", root.RoleLabel);
+
+        var player = await access.GetAsync(User(1030, "Slope23"), Cancel);
+        Assert.Equal(1030, player.AccountId);
+        Assert.False(player.IsStaff || player.Can(Permissions.AccountsView));
+
+        await staff.SetAsync(1030, Permissions.Moderator, 1002, Cancel);
+        var moderator = await access.GetAsync(User(1030, "Slope23"), Cancel);
+        Assert.True(moderator.IsStaff && moderator.Can(Permissions.AccountsBan));
+        Assert.False(moderator.Can(Permissions.Maintenance) || moderator.CanManageStaff);
+        Assert.Equal("Moderator", moderator.RoleLabel);
+
+        await staff.RemoveAsync(1030, Cancel);
+        Assert.False((await access.GetAsync(User(1030, "Slope23"), Cancel)).IsStaff);
+    }
+
+    [Fact]
+    public async Task A_write_without_the_permission_is_refused_and_audited()
+    {
+        await db.MigrateAsync(Cancel);
+        await staff.SetAsync(1030, Permissions.Moderator, 1002, Cancel);
+        var actions = NewActions();
+        var (hub, handler) = Client(_ => Json(HttpStatusCode.OK, "{}"));
+
+        var result = await actions.RunAsync(User(1030, "Slope23"), AdminCatalog.MaintenanceOn, "server", "testing",
+            (write, cancel) => hub.SetMaintenanceAsync("x", write, cancel), Cancel);
+        var staffChange = await actions.RunLocalAsync(User(1030, "Slope23"), AdminCatalog.StaffSet, "account:1040",
+            "testing", (_, _) => Task.FromResult(true), Cancel);
+
+        Assert.Equal(AdminOutcome.Denied, result.Outcome);
+        Assert.Equal(AdminOutcome.Denied, staffChange.Outcome);
+        Assert.Equal(0, handler.Calls);
+        Assert.Equal(["denied", "denied"], (await audit.QueryAsync(new AuditQuery(ActorId: 1030), Cancel))
+            .Select(r => r.Result));
+
+        var stranger = await actions.RunAsync(User(1050, "Slope43"), AdminCatalog.MaintenanceOn, "server", "x",
+            (write, cancel) => hub.SetMaintenanceAsync("x", write, cancel), Cancel);
+        Assert.Equal(AdminOutcome.Denied, stranger.Outcome);
+        var signedOut = await actions.RunAsync(new ClaimsPrincipal(new ClaimsIdentity()), AdminCatalog.MaintenanceOn,
+            "server", "x", (write, cancel) => hub.SetMaintenanceAsync("x", write, cancel), Cancel);
+        Assert.Equal(AdminOutcome.Denied, signedOut.Outcome);
+        Assert.Equal(3, (await audit.QueryAsync(new AuditQuery(), Cancel)).Count);
+    }
+
+    [Fact]
+    public async Task A_destructive_write_needs_a_sign_in_from_the_last_15_minutes_and_a_reason()
+    {
+        await db.MigrateAsync(Cancel);
+        var actions = NewActions();
+        var (hub, handler) = Client(_ => Json(HttpStatusCode.OK, "{}"));
+        Task<HubResult<HubMaintenanceChanged>> Write(HubWrite write, CancellationToken cancel) =>
+            hub.SetMaintenanceAsync("x", write, cancel);
+
+        var stale = User(1002, "Kestrel", root: true, age: TimeSpan.FromMinutes(16));
+        Assert.False(actions.IsFresh(stale));
+        Assert.Equal(AdminOutcome.StepUp,
+            (await actions.RunAsync(stale, AdminCatalog.MaintenanceOn, "server", "ok", Write, Cancel)).Outcome);
+        var noTime = User(1002, "Kestrel", root: true, noTime: true);
+        Assert.Equal(AdminOutcome.StepUp,
+            (await actions.RunAsync(noTime, AdminCatalog.MaintenanceOn, "server", "ok", Write, Cancel)).Outcome);
+
+        var fresh = User(1002, "Kestrel", root: true, age: TimeSpan.FromMinutes(14));
+        Assert.True(actions.IsFresh(fresh));
+        foreach (var reason in new[] { null, "", "   ", new string('x', 201), "line\nbreak" })
+        {
+            Assert.Equal(AdminOutcome.BadReason,
+                (await actions.RunAsync(fresh, AdminCatalog.MaintenanceOn, "server", reason, Write, Cancel)).Outcome);
+        }
+        Assert.Equal(0, handler.Calls);
+        Assert.Empty(await audit.QueryAsync(new AuditQuery(), Cancel));
+        Assert.Equal("trimmed", AdminActions.CleanReason("  trimmed  "));
+        Assert.Equal(200, AdminActions.CleanReason(new string('y', 200))!.Length);
+    }
+
+    [Fact]
+    public async Task A_write_sends_the_actor_reason_and_request_id_and_audits_the_same_id()
+    {
+        await db.MigrateAsync(Cancel);
+        var actions = NewActions();
+        var (hub, handler) = Client(_ => Json(HttpStatusCode.OK,
+            """{"maintenance": {"on": true, "message": "Back at 20:00"}, "changed": true}"""));
+        var root = User(1002, "Kestrel", root: true);
+
+        var result = await actions.RunAsync(root, AdminCatalog.MaintenanceOn, "server", " deploy 0.6.1, 10 min ",
+            (write, cancel) => hub.SetMaintenanceAsync("Back at 20:00", write, cancel), Cancel,
+            detail: "Back at 20:00");
+
+        Assert.Equal(AdminOutcome.Ok, result.Outcome);
+        Assert.True(result.Value!.Maintenance.On);
+        Assert.Null(result.Message);
+        var request = handler.Last!;
+        Assert.Equal(HttpMethod.Put, request.Method);
+        Assert.Equal("/i/v1/maintenance", request.RequestUri!.AbsolutePath);
+        Assert.Equal("1002", request.Headers.GetValues("X-Actor").Single());
+        Assert.Equal("deploy%200.6.1%2C%2010%20min", request.Headers.GetValues("X-Reason").Single());
+        var rid = request.Headers.GetValues("X-Request-Id").Single();
+        Assert.Matches("^web-[0-9a-f]{32}$", rid);
+        Assert.Equal(rid, result.RequestId);
+
+        var row = Assert.Single(await audit.QueryAsync(new AuditQuery(), Cancel));
+        Assert.Equal((1002L, "Kestrel", "maintenance.on", "server", "deploy 0.6.1, 10 min", "Back at 20:00", "ok", rid),
+            (row.ActorId, row.ActorName, row.Action, row.Target, row.Reason, row.Detail, row.Result, row.RequestId));
+    }
+
+    [Fact]
+    public async Task A_write_the_hub_refuses_or_misses_is_audited_with_how_it_ended()
+    {
+        await db.MigrateAsync(Cancel);
+        var actions = NewActions();
+        var (off, _) = Client(_ => Json(HttpStatusCode.Forbidden,
+            """{"error": "writes_off", "message": "Internal writes are off."}"""));
+        var (gone, _) = Client(_ => throw new HttpRequestException("Connection refused"));
+        var root = User(1002, "Kestrel", root: true);
+
+        var refused = await actions.RunAsync(root, AdminCatalog.MaintenanceOff, "server", "done",
+            (write, cancel) => off.ClearMaintenanceAsync(write, cancel), Cancel);
+        var missed = await actions.RunAsync(root, AdminCatalog.MaintenanceOff, "server", "done",
+            (write, cancel) => gone.ClearMaintenanceAsync(write, cancel), Cancel);
+
+        Assert.Equal(AdminOutcome.Failed, refused.Outcome);
+        Assert.Equal("Internal writes are off.", refused.Message);
+        Assert.Equal(AdminOutcome.Failed, missed.Outcome);
+        Assert.Equal(["unreachable", "403 writes_off"],
+            (await audit.QueryAsync(new AuditQuery(), Cancel)).Select(r => r.Result));
+    }
+
+    [Fact]
+    public async Task A_staff_change_runs_the_same_path_and_a_failed_one_is_audited()
+    {
+        await db.MigrateAsync(Cancel);
+        var actions = NewActions();
+        var root = User(1002, "Kestrel", root: true);
+
+        var saved = await actions.RunLocalAsync(root, AdminCatalog.StaffSet, "account:1030", "new moderator",
+            (by, cancel) => staff.SetAsync(1030, Permissions.Moderator, by, cancel), Cancel, detail: "moderator");
+        var bad = await actions.RunLocalAsync(root, AdminCatalog.StaffSet, "account:1031", "typo",
+            (by, cancel) => staff.SetAsync(1031, ["nope"], by, cancel), Cancel);
+
+        Assert.Equal(AdminOutcome.Ok, saved.Outcome);
+        Assert.Equal(1002, saved.Value!.GrantedBy);
+        Assert.Equal(AdminOutcome.Failed, bad.Outcome);
+        Assert.StartsWith("The change wasn't saved", bad.Message, StringComparison.Ordinal);
+        Assert.Null(await staff.GetAsync(1031, Cancel));
+        Assert.Equal(["failed", "ok"], (await audit.QueryAsync(new AuditQuery(), Cancel)).Select(r => r.Result));
+    }
+
+    private AdminActions NewActions() => new(new StaffAccess(staff), audit, clock, Options.Create(new AdminOptions()),
+        NullLogger<AdminActions>.Instance);
+
+    /// <summary>A signed-in user: account <paramref name="id"/>, signed in <paramref name="age"/> ago (none with
+    /// <paramref name="noTime"/>).</summary>
+    private ClaimsPrincipal User(long id, string name, bool root = false, TimeSpan age = default,
+        bool noTime = false) => Principal(id, name, root, noTime ? null : clock.GetUtcNow() - age);
+
+    internal static ClaimsPrincipal Principal(long id, string name, bool root, DateTimeOffset? signedIn)
+    {
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, id.ToString(CultureInfo.InvariantCulture)),
+            new(ClaimTypes.Name, name),
+        };
+        if (root)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, SiteAuth.AdminRole));
+            claims.Add(new Claim(ClaimTypes.Role, SiteAuth.RootRole));
+        }
+        if (signedIn is { } at)
+        {
+            claims.Add(new Claim(SiteAuth.SignedInClaim,
+                at.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)));
+        }
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+    }
+
+    private static AuditDraft Draft(long actor, string action, string target = "", string reason = "why") =>
+        new(actor, "Rider" + actor, action, target, reason, "", "ok", "web-" + Guid.NewGuid().ToString("N"));
+
+    private async Task ExecAsync(string sql)
+    {
+        await using var connection = await db.OpenAsync(Cancel);
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync(Cancel);
+    }
+
+    private async Task<long> CountAsync(string sql)
+    {
+        await using var connection = await db.OpenAsync(Cancel);
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return (long)(await command.ExecuteScalarAsync(Cancel))!;
+    }
+}
+
+/// <summary>Round WB3a: the admin pages as they first render (prerendered, before the circuit): the shell's access,
+/// its menu, and "No access".</summary>
+public sealed class AdminPageTests : HubTestContext
+{
+    [Fact]
+    public void The_shell_shows_no_access_to_a_player_and_a_signed_out_user()
+    {
+        SignIn(1030, "Slope23");
+        var player = Render<AdminShell>(p => p
+            .Add(s => s.Current, "dashboard")
+            .Add(s => s.ChildContent, (RenderFragment<StaffView>)(_ => b => b.AddContent(0, "secret"))));
+        player.WaitForAssertion(() => Assert.Contains("No access", player.Markup, StringComparison.Ordinal));
+        Assert.Contains("The admin panel is for the alpha's staff.", player.Find(".admin").TextContent,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", player.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_shell_shows_a_moderator_their_pages_and_refuses_the_root_only_one()
+    {
+        await Services.GetRequiredService<StaffStore>().SetAsync(1030, Permissions.Moderator, 1002,
+            Xunit.TestContext.Current.CancellationToken);
+        SignIn(1030, "Slope23");
+        var dashboard = Render<AdminShell>(p => p
+            .Add(s => s.Current, "dashboard")
+            .Add(s => s.ChildContent, (RenderFragment<StaffView>)(v => b => b.AddContent(0, "page for " + v.Name))));
+        dashboard.WaitForAssertion(() =>
+            Assert.Contains("page for Slope23", dashboard.Markup, StringComparison.Ordinal));
+        Assert.Equal(["Dashboard"], dashboard.FindAll(".admin-nav__link").Select(a => a.TextContent));
+        Assert.Equal("Slope23 · Moderator", dashboard.Find(".admin-nav__who").TextContent);
+        Assert.Equal("page", dashboard.Find(".admin-nav__link").GetAttribute("aria-current"));
+
+        var staffPage = Render<AdminShell>(p => p
+            .Add(s => s.Current, "staff")
+            .Add(s => s.RootOnly, true)
+            .Add(s => s.ChildContent, (RenderFragment<StaffView>)(_ => b => b.AddContent(0, "staff list"))));
+        staffPage.WaitForAssertion(() => Assert.Contains("No access", staffPage.Markup, StringComparison.Ordinal));
+        Assert.Contains("Your role doesn't include this page.", staffPage.Find(".admin").TextContent,
+            StringComparison.Ordinal);
+
+        var audit = Render<AdminShell>(p => p
+            .Add(s => s.Current, "audit")
+            .Add(s => s.Permission, Permissions.AuditView)
+            .Add(s => s.ChildContent, (RenderFragment<StaffView>)(_ => b => b.AddContent(0, "audit rows"))));
+        audit.WaitForAssertion(() => Assert.Contains("No access", audit.Markup, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_root_admin_sees_the_whole_menu_and_the_header_link()
+    {
+        SignIn(1002, "Kestrel", SiteAuth.AdminRole, SiteAuth.RootRole);
+        var shell = Render<AdminShell>(p => p
+            .Add(s => s.Current, "audit")
+            .Add(s => s.ChildContent, (RenderFragment<StaffView>)(_ => b => b.AddContent(0, "audit rows"))));
+        shell.WaitForAssertion(() => Assert.Contains("audit rows", shell.Markup, StringComparison.Ordinal));
+        Assert.Equal(["Dashboard", "Staff", "Audit log"], shell.FindAll(".admin-nav__link").Select(a => a.TextContent));
+        Assert.Equal("Kestrel · Root admin", shell.Find(".admin-nav__who").TextContent);
+    }
+
+    [Fact]
+    public void The_reason_dialog_asks_for_a_fresh_sign_in_when_the_last_is_old()
+    {
+        var dialog = Render<ReasonDialog>(p => p
+            .Add(d => d.Open, true)
+            .Add(d => d.Title, "Turn maintenance on?")
+            .Add(d => d.ConfirmText, "Turn it on")
+            .Add(d => d.Destructive, true)
+            .Add(d => d.NeedsStepUp, true));
+        Assert.Contains("needs a recent sign-in", dialog.Markup, StringComparison.Ordinal);
+        var link = dialog.Find("a[href^='signin/discord?returnUrl=']");
+        Assert.Equal("false", link.GetAttribute("data-enhance-nav"));
+        Assert.Empty(dialog.FindAll("textarea"));
+
+        var asks = Render<ReasonDialog>(p => p
+            .Add(d => d.Open, true)
+            .Add(d => d.Title, "Turn maintenance on?")
+            .Add(d => d.ConfirmText, "Turn it on")
+            .Add(d => d.Error, "Internal writes are off."));
+        Assert.Equal("200", asks.Find("textarea").GetAttribute("maxlength"));
+        Assert.True(asks.Find("[data-test=confirm]").HasAttribute("disabled"));
+        Assert.Contains("Internal writes are off.", asks.Find(".site-error").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Admin_words_read_well()
+    {
+        var now = new DateTimeOffset(2026, 12, 11, 17, 5, 9, TimeSpan.Zero);
+        Assert.Equal("11 Dec 17:05", AdminText.When(now));
+        Assert.Equal("11 Dec 2026 17:05:09 UTC", AdminText.Exact(now));
+        Assert.Equal("4:07", AdminText.Elapsed(now - TimeSpan.FromSeconds(247), now));
+        Assert.Equal("Starting", AdminText.Elapsed(null, now));
+        Assert.Equal("45 min", AdminText.Uptime(45 * 60));
+        Assert.Equal("3 h 12 min", AdminText.Uptime(3 * 3600 + 12 * 60));
+        Assert.Equal("1 day 4 h", AdminText.Uptime(28 * 3600));
+        Assert.Equal("2 days 0 h", AdminText.Uptime(48 * 3600));
+        Assert.Equal("Racing", AdminText.State("racing"));
+        Assert.Equal("Refused: no permission", AdminText.Result("denied"));
+        Assert.Equal("Refused (403 writes_off)", AdminText.Result("403 writes_off"));
+        var status = HubClientJson();
+        Assert.True(AdminText.OffBuild("0.5.0-alpha+old", status));
+        Assert.False(AdminText.OffBuild("0.6.0-alpha+abc", status));
+        Assert.False(AdminText.OffBuild("", status));
+    }
+
+    private static HubStatus HubClientJson() =>
+        System.Text.Json.JsonSerializer.Deserialize(StatusJson, HubJson.Default.HubStatus)!;
+}

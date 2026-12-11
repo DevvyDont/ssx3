@@ -28,9 +28,11 @@ public sealed record HubStatus(
     HubMaintenance Maintenance,
     int MaxRaces,
     int RacesLive,
+    int Accounts,
     int SignedIn,
     int Lobbies,
     int Searching,
+    int InvitesUnused,
     HubRecordsState Records,
     DateTimeOffset StartedAt,
     long UptimeS);
@@ -78,3 +80,63 @@ public sealed record HubNameVerdict(
 
 /// <summary>PUT /i/v1/accounts/{id}/name's body [RenameBody]. The site never sends <c>force</c> in WB2.</summary>
 public sealed record HubRenameBody(string Name);
+
+// Round WB3 (WEB.md 3.7, 4 "/admin"): the admin panel's reads and writes.
+
+/// <summary>An account in the admin list [AccountListed]. The Discord id and name are shown only to staff with the
+/// accounts.discord permission.</summary>
+public sealed record HubAccountListed(
+    long Id,
+    string Name,
+    bool NameSet,
+    string Provider,
+    DateTimeOffset CreatedAt,
+    string Invite,
+    bool Banned,
+    string BanReason,
+    string? Lobby,
+    bool Racing,
+    bool SignedIn,
+    string Build,
+    string BuildLabel,
+    string DiscordId,
+    string DiscordName);
+
+/// <summary>GET /i/v1/accounts [AccountList]: a page, with the next page's cursor (null: the last).</summary>
+public sealed record HubAccountList(IReadOnlyList<HubAccountListed> Items, string? Next);
+
+/// <summary>A live race's track [LiveTrack].</summary>
+public sealed record HubLiveTrack(int Pack, int Location, string Title, string Code);
+
+/// <summary>A human in a live race [LiveRider].</summary>
+public sealed record HubLiveRider(int Slot, long Id, string Name);
+
+/// <summary>A race under way [LiveRace].</summary>
+public sealed record HubLiveRace(
+    long Id,
+    string RunKey,
+    string State,
+    DateTimeOffset? StartedAt,
+    string Event,
+    string EventName,
+    string Format,
+    HubLiveTrack Track,
+    IReadOnlyList<HubLiveRider> Riders,
+    int Ai,
+    string? Lobby,
+    bool EndedByHost);
+
+/// <summary>GET /i/v1/races/live [LiveRaceList].</summary>
+public sealed record HubLiveRaceList(IReadOnlyList<HubLiveRace> Items);
+
+/// <summary>PUT /i/v1/maintenance's body [MaintenanceBody]: the message players see (1-200 characters).</summary>
+public sealed record HubMaintenanceBody(string Message);
+
+/// <summary>A maintenance write's reply [MaintenanceChanged].</summary>
+public sealed record HubMaintenanceChanged(HubMaintenance Maintenance, bool Changed);
+
+/// <summary>
+/// A write's headers: the acting hub account (<c>X-Actor</c>), its reason (<c>X-Reason</c>, 1-200 characters, sent
+/// percent-encoded) and the request id both audit logs record (<c>X-Request-Id</c>: 1-64 of A-Z, a-z, 0-9, -).
+/// </summary>
+public sealed record HubWrite(long Actor, string Reason, string? RequestId = null);

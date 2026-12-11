@@ -11,7 +11,8 @@ namespace Ssx3Web.Hub;
 /// Round WB1 (WEB.md 3.5 H2): the hub's internal API. Every call carries the bearer secret; none throws for a hub
 /// that is down or answers badly: the result says so (<see cref="HubResult{T}"/>), and the site shows it honestly.
 /// Reads only in WB1. Round WB2 (HUB.md 40.2): the account calls web sign-in and /account need, and writes: each
-/// names its actor (a hub account id: the signed-in owner, later an admin) and its reason, percent-encoded.
+/// names its actor (a hub account id: the signed-in owner, later an admin) and its reason, percent-encoded. Round WB3:
+/// the admin panel's reads and writes; every write can carry a request id, which both audit logs record.
 /// </summary>
 public sealed partial class HubClient
 {
@@ -59,27 +60,65 @@ public sealed partial class HubClient
         CancellationToken cancel = default)
     {
         var body = JsonSerializer.SerializeToUtf8Bytes(new HubRenameBody(name), HubJson.Default.HubRenameBody);
-        return WriteAsync(HttpMethod.Put, FormattableString.Invariant($"i/v1/accounts/{id}/name"), body, actor, reason,
-            HubJson.Default.HubAccountChanged, cancel);
+        return WriteAsync(HttpMethod.Put, FormattableString.Invariant($"i/v1/accounts/{id}/name"), body,
+            new HubWrite(actor, reason), HubJson.Default.HubAccountChanged, cancel);
     }
 
     /// <summary>Signs one of an account's devices out (DELETE /i/v1/accounts/{id}/families/{family}).</summary>
     public Task<HubResult<HubAccountChanged>> SignOutDeviceAsync(long id, string family, long actor, string reason,
         CancellationToken cancel = default) =>
         WriteAsync(HttpMethod.Delete,
-            FormattableString.Invariant($"i/v1/accounts/{id}/families/") + Uri.EscapeDataString(family), null, actor,
-            reason, HubJson.Default.HubAccountChanged, cancel);
+            FormattableString.Invariant($"i/v1/accounts/{id}/families/") + Uri.EscapeDataString(family), null,
+            new HubWrite(actor, reason), HubJson.Default.HubAccountChanged, cancel);
+
+    /// <summary>The account list (GET /i/v1/accounts): <paramref name="query"/> matches a rider or Discord name
+    /// (any case) or an exact account or Discord id; <paramref name="after"/> is the previous page's next.</summary>
+    public Task<HubResult<HubAccountList>> ListAccountsAsync(string? query, string? after, int limit,
+        CancellationToken cancel = default)
+    {
+        var path = FormattableString.Invariant($"i/v1/accounts?limit={Math.Clamp(limit, 1, 100)}");
+        if (!string.IsNullOrEmpty(query))
+        {
+            path += "&query=" + Uri.EscapeDataString(query);
+        }
+        if (!string.IsNullOrEmpty(after))
+        {
+            path += "&after=" + Uri.EscapeDataString(after);
+        }
+        return GetAsync(path, HubJson.Default.HubAccountList, null, cancel);
+    }
+
+    /// <summary>The races under way (GET /i/v1/races/live).</summary>
+    public Task<HubResult<HubLiveRaceList>> GetLiveRacesAsync(CancellationToken cancel = default) =>
+        GetAsync("i/v1/races/live", HubJson.Default.HubLiveRaceList, null, cancel);
+
+    /// <summary>Maintenance on, with the message players see (PUT /i/v1/maintenance): the kill switch's level 1.
+    /// </summary>
+    public Task<HubResult<HubMaintenanceChanged>> SetMaintenanceAsync(string message, HubWrite write,
+        CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Put, "i/v1/maintenance",
+            JsonSerializer.SerializeToUtf8Bytes(new HubMaintenanceBody(message), HubJson.Default.HubMaintenanceBody),
+            write, HubJson.Default.HubMaintenanceChanged, cancel);
+
+    /// <summary>Maintenance off (DELETE /i/v1/maintenance).</summary>
+    public Task<HubResult<HubMaintenanceChanged>> ClearMaintenanceAsync(HubWrite write,
+        CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Delete, "i/v1/maintenance", null, write, HubJson.Default.HubMaintenanceChanged, cancel);
 
     /// <summary>
-    /// One write: <paramref name="method"/> on <paramref name="path"/> with an optional JSON body, as
-    /// <paramref name="actor"/> (a hub account id) for <paramref name="reason"/> (sent percent-encoded).
+    /// One write: <paramref name="method"/> on <paramref name="path"/> with an optional JSON body, with
+    /// <paramref name="write"/>'s actor, reason (sent percent-encoded) and request id.
     /// </summary>
-    public Task<HubResult<T>> WriteAsync<T>(HttpMethod method, string path, byte[]? body, long actor, string reason,
+    public Task<HubResult<T>> WriteAsync<T>(HttpMethod method, string path, byte[]? body, HubWrite write,
         JsonTypeInfo<T> type, CancellationToken cancel)
     {
         var request = new HttpRequestMessage(method, path);
-        request.Headers.TryAddWithoutValidation("X-Actor", actor.ToString(CultureInfo.InvariantCulture));
-        request.Headers.TryAddWithoutValidation("X-Reason", Uri.EscapeDataString(reason));
+        request.Headers.TryAddWithoutValidation("X-Actor", write.Actor.ToString(CultureInfo.InvariantCulture));
+        request.Headers.TryAddWithoutValidation("X-Reason", Uri.EscapeDataString(write.Reason));
+        if (write.RequestId is { Length: > 0 } rid)
+        {
+            request.Headers.TryAddWithoutValidation("X-Request-Id", rid);
+        }
         if (body is not null)
         {
             request.Content = new ByteArrayContent(body);
@@ -134,7 +173,13 @@ public sealed partial class HubClient
             return Fail<T>((int)response.StatusCode, error?.Error ?? "bad_reply",
                 error?.Message ?? "The hub's reply was not JSON.", path);
         }
-        catch (Exception e) when (e is JsonException or InvalidDataException)
+        catch (JsonException e)
+        {
+            // Where in the reply, never its values: the WB2 sign-in's null created_at took a probe on the box to find.
+            LogUnreadable(path, e.Path ?? "$");
+            return Fail<T>(status, "bad_reply", "The hub's reply could not be read.", path);
+        }
+        catch (InvalidDataException)
         {
             return Fail<T>(status, "bad_reply", "The hub's reply could not be read.", path);
         }
@@ -176,6 +221,9 @@ public sealed partial class HubClient
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "hub: {Path}: no answer ({Kind}: {Why})")]
     private partial void LogUnreachable(string path, string kind, string why);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "hub: {Path}: unreadable at {Where}")]
+    private partial void LogUnreadable(string path, string where);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "hub: {Path}: {Status} {Error}")]
     private partial void LogError(string path, int status, string error);

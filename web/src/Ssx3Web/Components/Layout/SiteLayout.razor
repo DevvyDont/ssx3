@@ -1,8 +1,9 @@
 @* Round WB0 (WEB.md 6.2, 6.6): the page frame: the backdrop, main, and the footer every page carries. Round WB1
    (WEB.md 4, 5): the header: the site's name, its pages, and the server's state (linked to /status). Round WB2:
-   "Sign in", or the rider's account. *@
+   "Sign in", or the rider's account. Round WB3: "Admin" for staff (web.db, read per page). *@
 @inherits LayoutComponentBase
 @inject HubStatusService ServerStatus
+@inject StaffAccess Access
 @inject NavigationManager Navigation
 
 <div class="site">
@@ -13,6 +14,10 @@
                 <ul>
                     <li><a href="" aria-current="@Current("")">Home</a></li>
                     <li><a href="status" aria-current="@Current("status")">Status</a></li>
+                    @if (staff)
+                    {
+                        <li><a href="admin" aria-current="@Current("admin")" data-enhance-nav="false">Admin</a></li>
+                    }
                     @if (signedIn)
                     {
                         <li><a href="account" aria-current="@Current("account")">Account</a></li>
@@ -60,13 +65,16 @@
 @code {
     private HubStatusSnapshot? snapshot;
     private bool signedIn;
+    private bool staff;
 
     [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        signedIn = Auth is not null && (await Auth).User.AccountId() is not null;
+        var user = Auth is null ? null : (await Auth).User;
+        signedIn = user?.AccountId() is not null;
+        staff = signedIn && (await Access.GetAsync(user!)).IsStaff;
         snapshot = await ServerStatus.GetAsync();
     }
 

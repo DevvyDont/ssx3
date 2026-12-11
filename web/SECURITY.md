@@ -74,14 +74,35 @@ walk, then keep one version throughout.
   reason (`X-Reason`); a player writes only to their own account (rename after the hub's name check, sign out a
   device). The export is the hub's, served as a download to its owner only.
 
+## In place since WB3a (the admin panel)
+
+- **Permissions from web.db at every read** (`Admin/StaffAccess.cs`): the root admin (the cookie's `root` role, from
+  the box's configuration) has every permission; anyone else has exactly their `staff_permissions` rows. Every admin
+  page reads them when it opens and every 30 s, and every action reads them again: a removed moderator loses an open
+  panel within 30 s and can't act at all. The cookie's `admin` role only gives staff the 1-hour session.
+- **Managing staff is the root admin's alone:** no permission grants it, so nobody can make an admin or raise
+  themselves; the root admin can't be added or edited.
+- **One write path** (`Admin/AdminActions.cs`): permission (a refusal is audited), then a sign-in under 15 minutes old
+  for destructive actions (maintenance, staff; ban, delete and ending races with WB3b-c), then a reason of 1-200
+  characters, then the hub write with `X-Actor`, `X-Reason` and a fresh `X-Request-Id`, then the audit row with the
+  hub's answer and the same id. The pages call nothing else to change anything.
+- **The audit log** (`Data/AuditStore.cs`, web.db's `audit_log`): append-only; database triggers refuse UPDATE and
+  DELETE. Read by `audit.view` only.
+- **The panel's circuits** (Blazor Server, `/admin` only): `/_blazor` answers the site's own `Origin` only (403
+  otherwise, the WebSocket included), and outside Development a signed-in user only (401); a circuit re-checks its
+  user with the hub every minute (banned or deleted ends it). At most 20 disconnected circuits are kept, for a minute.
+- **web.db** (`/srv/ssx3/web/data/web.db`, the site's 0700 folder): numbered SQL migrations, parameterized queries
+  only; backups (`ssx3-ops web backup`) are root-only on the box.
+
 ## ASVS chapters (4.0 numbering)
 
 - **V1 Architecture and threat modelling:** WEB.md 3 and 7's threat notes; review at WB7.
 - **V2 Authentication:** Discord OAuth (`identify` only, PKCE), no local passwords, a sign-in rate limit (WB2).
 - **V3 Session management:** a `__Host-` cookie (Secure, HttpOnly, SameSite=Lax); players 8 hours sliding and 7 days
-  at most, admins 1 hour; status revalidated every 5 minutes (WB2). Roles from web.db with WB3.
+  at most, admins and staff 1 hour; status revalidated every 5 minutes (WB2); an admin circuit every minute (WB3a).
 - **V4 Access control:** WB2: a player's pages and writes act on their own account only, checked on the server;
-  planned for WB3: a policy per admin action, a fresh sign-in for destructive admin actions.
+  WB3a: a permission per admin action read from web.db at each action, a fresh sign-in for destructive ones, staff
+  management by the root admin only.
 - **V5 Validation, sanitisation and encoding:** rider names render as text only (the WB0 components); planned for
   WB6: Markdig plus an allow-list sanitizer for news.
 - **V6 Stored cryptography:** Data Protection keys on disk in the site's own folder, mode 0700, not encrypted at
@@ -92,7 +113,8 @@ walk, then keep one version throughout.
   planned (Q-WEB8).
 - **V9 Communication:** Caddy terminates TLS (WEB.md 3.9); the site listens on loopback only.
 - **V10 Malicious code:** the supply-chain checks (above).
-- **V11 Business logic:** planned for WB3-WB5: no state-changing GETs; an audit log entry for every admin write.
+- **V11 Business logic:** no state-changing GETs; an audit log entry for every admin write, refusals included
+  (WB3a; WB3b-WB5 add their actions to the same path).
 - **V12 Files and resources:** not applicable while the site takes no uploads (none are planned).
 - **V13 API and web service:** the internal API's bearer secret and the contract tests (WB1, above); `X-Actor` /
   `X-Reason` on every write (WB2).

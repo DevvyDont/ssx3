@@ -52,6 +52,9 @@ public static class SiteAuth
 
     private const string DeniedKey = "ssx3.denied";
 
+    /// <summary>When the user last signed in through Discord (step-up's clock: WEB.md 3.6), or null.</summary>
+    public static DateTimeOffset? SignedInAt(this ClaimsPrincipal user) => Seconds(user, SignedInClaim);
+
     /// <summary>The account id of a signed-in user, or null.</summary>
     public static long? AccountId(this ClaimsPrincipal user) =>
         user.Identity?.IsAuthenticated == true
@@ -187,8 +190,26 @@ public static class SiteAuth
             claims.Add(new Claim(ClaimTypes.Role, AdminRole));
             claims.Add(new Claim(ClaimTypes.Role, RootRole));
         }
+        else if (await IsStaffAsync(context.HttpContext.RequestServices, a.Id, cancel))
+        {
+            // Round WB3: staff get the admin session (1 hour idle). Only that: what they may do is read from web.db
+            // at each page and each action, never from this role.
+            claims.Add(new Claim(ClaimTypes.Role, AdminRole));
+        }
         context.Principal = new ClaimsPrincipal(new ClaimsIdentity(claims, DiscordScheme, ClaimTypes.Name,
             ClaimTypes.Role));
+    }
+
+    private static async Task<bool> IsStaffAsync(IServiceProvider services, long id, CancellationToken cancel)
+    {
+        try
+        {
+            return await services.GetRequiredService<Data.StaffStore>().GetAsync(id, cancel) is not null;
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException)
+        {
+            return false;                       // web.db unreadable: a player's session; the panel says no access
+        }
     }
 
     private static async Task<string?> DiscordUserIdAsync(OAuthCreatingTicketContext context, CancellationToken cancel)
@@ -236,7 +257,9 @@ public static class SiteAuth
             await Reject(context);
             return;
         }
-        if (Seconds(user, CheckedClaim) is { } checkedAt && now - checkedAt < recheck)
+        // Due when the last check is older than the interval, or stamped ahead of now: a clock stepped back (WSL does
+        // it; so can a box's) must not put off a ban.
+        if (Seconds(user, CheckedClaim) is { } checkedAt && now >= checkedAt && now - checkedAt < recheck)
         {
             return;
         }
@@ -259,7 +282,9 @@ public static class SiteAuth
             return;
         }
         // Unreachable or an error: keep the session, and ask again in a minute rather than on every request.
-        context.ReplacePrincipal(Stamp(user, now - recheck + TimeSpan.FromMinutes(1), null));
+        // (Never stamped ahead of now: with an interval under a minute, as in the tests, it asks again at the interval.)
+        var retry = now - recheck + TimeSpan.FromMinutes(1);
+        context.ReplacePrincipal(Stamp(user, retry < now ? retry : now, null));
         context.ShouldRenew = true;
     }
 
