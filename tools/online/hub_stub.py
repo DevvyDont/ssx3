@@ -5759,6 +5759,8 @@ def account_json(acc, detail=False, discord=False):
     if discord:
         out.update(discord_id=acc.discord_id, discord_name=acc.discord_name)
     if detail:
+        # round RD: the Riders list in rank order, with the characters' names (the website's profile; WEB.md 3.x)
+        out["riders"] = [{"character": ch, "name": NAMES[ch]} for ch in acc.riders if 0 <= ch < len(NAMES)]
         out["families"] = [{"id": f.id, "device": f.device, "created_at": iso(f.created), "last_used_at": iso(f.used),
                             "expires_at": iso(f.expires)}
                            for f in sorted(S.families.values(), key=lambda f: (f.created, f.id))
@@ -6763,6 +6765,10 @@ def internal_self_test():
         acc = (d or {}).get("account", {})
         check("account: one (two devices, no hash, no Discord)", st == 200 and len(acc.get("families", [])) == 2
               and "discord_id" not in acc and "current" not in json.dumps(acc))
+        rd = acc.get("riders", [])                # round RD: the Riders list, rank order, with the characters' names
+        check("account: its Riders list", len(rd) == 6 and len({r["character"] for r in rd}) == 6
+              and all(r["name"] == NAMES[r["character"]] for r in rd)
+              and [r["character"] for r in rd] == S.accounts[1001].riders)
         check("account: errors", call("GET", "/i/v1/accounts/999")[0] == 404
               and call("GET", "/i/v1/accounts/x")[0] == 400)
         check("by-discord", call("GET", "/i/v1/accounts/by-discord/100000000000001001")[1] == {"status": "ok",

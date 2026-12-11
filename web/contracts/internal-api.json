@@ -2232,6 +2232,13 @@
               "$ref": "#/components/schemas/Family"
             },
             "description": "Oldest first."
+          },
+          "riders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderPick"
+            },
+            "description": "Round RD: the Riders list, first pick first. An older hub omits it."
           }
         },
         "required": [
@@ -4682,6 +4689,26 @@
           "board"
         ],
         "additionalProperties": false
+      },
+      "RiderPick": {
+        "type": "object",
+        "description": "Round RD: one entry of an account's Riders list (its character priority).",
+        "properties": {
+          "character": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9,
+            "description": "SSX 3's character index."
+          },
+          "name": {
+            "type": "string",
+            "description": "The character's name (Moby, Kaori, ...)."
+          }
+        },
+        "required": [
+          "character",
+          "name"
+        ]
       }
     }
   }
