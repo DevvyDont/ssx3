@@ -62,6 +62,15 @@ if ! grep -q 'SSX3_INTERNAL_WRITES' /etc/ssx3/hub.env; then
 # SSX3_INTERNAL_WRITES=1
 EOF
 fi
+# Round P12b: the internal API answers only the website's user (--internal-uid): its uid, added once (commented out
+# until the website's user exists; OPS.md 14).
+if ! grep -q 'SSX3_WEB_UID' /etc/ssx3/hub.env; then
+    cat >> /etc/ssx3/hub.env <<'EOF'
+# Round P12b: the internal API answers only this uid (the website's user: `id -u ssx3web`); set it with the internal
+# socket, then `ssx3-ops restart` between races (OPS.md 14).
+# SSX3_WEB_UID=
+EOF
+fi
 [ -f /etc/ssx3/discord.env ] || echo "note: /etc/ssx3/discord.env is missing (the user's Discord values; OPS.md)"
 # Round LB2: the internal API's bearer secret, one line of discord.env (the hub's and the website's standard input:
 # one copy, one rotation point). Made once, 64 hex characters; never printed. An older hub ignores the line.

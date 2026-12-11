@@ -18,7 +18,9 @@
 # Round LB2 (fork issue #20): the website's internal API, when hub.env names its socket (SSX3_INTERNAL_SOCK, in the
 # container: /web/sock/internal.sock, the unit's mount of /srv/ssx3/web/sock): its secret is discord.env's
 # SSX3_INTERNAL_SECRET line, read in the same pass. Its writes (D-WEB9) only with hub.env's SSX3_INTERNAL_WRITES=1
-# (round P12; off until the user and the website turn them on: OPS.md 14).
+# (round P12; off until the user and the website turn them on: OPS.md 14). Round P12b: hub.env's SSX3_WEB_UID (the
+# website's user, ssx3web) makes the internal API answer that uid only (--internal-uid; SO_PEERCRED), so a race
+# server can neither call it nor hold its connections.
 # Round P12 (ALPHA.md P12): every race server starts through race_sandbox.py (--sandbox: Landlock; it reads the
 # release and /discs, writes only its own runs/ folder and /tmp; not /state, /crash or /web/sock; no ptrace of the hub),
 # and the admin socket answers root only (--admin-uid 0: `sudo ssx3-ops admin`), since Landlock cannot stop a race
@@ -36,6 +38,7 @@ denv=-
 set --
 [ -z "${SSX3_INTERNAL_SOCK:-}" ] || set -- --internal-sock "$SSX3_INTERNAL_SOCK" --internal-secret -
 [ "${SSX3_INTERNAL_WRITES:-0}" != 1 ] || set -- "$@" --internal-writes
+[ -z "${SSX3_WEB_UID:-}" ] || set -- "$@" --internal-uid "$SSX3_WEB_UID"
 exec python3 $R/hub/hub_stub.py --alpha --http "$http" --discord-env "$denv" \
     --race-addr "${SSX3_RACE_ADDR:?hub.env: SSX3_RACE_ADDR (the box public IPv4 address)}" --race-bind 0.0.0.0 \
     --race-ports "${SSX3_RACE_PORTS:-37400-37403}" --max-races "${SSX3_MAX_RACES:-4}" \

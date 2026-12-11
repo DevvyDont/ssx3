@@ -71,7 +71,7 @@ hub = subprocess.Popen([sys.executable, os.path.join(O, "hub_stub.py"), "--alpha
     "--ctl", ctl, "--admin-sock", sock, "--crash-dir", os.path.join(T, "crash"), "--builds", "*", "--data", "*",
     "--discord-base", base, "--admin-uid", str(os.getuid()), "--sandbox", SANDBOX]
     + ([] if LANDLOCK else ["--sandbox-optional"]) + ([] if ENV_MODE else ["--discord-env", "-"])
-    + ["--internal-sock", isock, "--internal-secret", "-"], env=env, stdout=log,
+    + ["--internal-sock", isock, "--internal-secret", "-", "--internal-uid", str(os.getuid())], env=env, stdout=log,
     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL if ENV_MODE else subprocess.PIPE)
 if not ENV_MODE:                        # as systemd's StandardInput=file: through `docker run -i`
     hub.stdin.write(("# the user's Discord values\n" + "".join(f"{k}={v}\n" for k, v in dvals.items())

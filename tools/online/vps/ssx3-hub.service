@@ -19,7 +19,8 @@
 #   SSX3_INTERNAL_SECRET, is a line of discord.env (the standard input below), never an environment variable.
 # - Round P12 (ALPHA.md P12): the release's start-hub starts each race server through its Landlock launcher
 #   (race_sandbox.py; no-new-privileges below is what it needs). hub.env's SSX3_INTERNAL_WRITES=1 turns on the internal
-#   API's writes (off until the user and the website decide: OPS.md 14).
+#   API's writes (off until the user and the website decide: OPS.md 14). Round P12b: hub.env's SSX3_WEB_UID (the
+#   website's user's uid) makes the internal API answer only that uid (start-hub's --internal-uid).
 [Unit]
 Description=SSX 3 online alpha: the hub and its race servers
 Documentation=file:///usr/local/share/ssx3/OPS.md
@@ -36,7 +37,7 @@ ExecStart=/usr/bin/docker run --rm --name ssx3-hub --pull never --init --network
     --memory 2500m --memory-swap 2500m --pids-limit 512 --cap-drop ALL --security-opt no-new-privileges \
     --log-driver none -i \
     -e SSX3_HUB_HTTP -e SSX3_RACE_ADDR -e SSX3_RACE_PORTS -e SSX3_MAX_RACES -e SSX3_INTERNAL_SOCK \
-    -e SSX3_INTERNAL_WRITES \
+    -e SSX3_INTERNAL_WRITES -e SSX3_WEB_UID \
     -e SSX3_ISO=/discs/ssx3_usa.iso \
     -v /srv/ssx3/discs:/discs:ro \
     -v /srv/ssx3/current:/opt/ssx3:ro \

@@ -5598,6 +5598,10 @@ if hasattr(socketserver, "UnixStreamServer"):
                 os.umask(old)
             os.chmod(self.server_address, 0o660)
 
+        def verify_request(self, request, client_address):
+            """Round P12b: --internal-uid, before a slot or a thread (socketserver closes a refused connection)."""
+            return internal_peer_ok(request)
+
         def process_request(self, request, client_address):
             if not self.conns.acquire(blocking=False):
                 self.shutdown_request(request)
@@ -5676,7 +5680,8 @@ def internal_start():
     except (ImportError, KeyError):
         group = str(gid)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    log(f"internal API: {path} (0660, group {group}); writes {'ON' if INTERNAL['writes'] else 'off'}")
+    peers = f"uid {','.join(map(str, ARGS.internal_uid))}" if ARGS.internal_uid else "any uid the mode lets in"
+    log(f"internal API: {path} (0660, group {group}; peers: {peers}); writes {'ON' if INTERNAL['writes'] else 'off'}")
     return srv
 
 
@@ -5867,28 +5872,32 @@ def records_fixture(out, announce=False):
 
 
 def sandbox_self_test():
-    """Round P12: the admin socket's uid guard (--admin-uid) on a socket pair (SO_PEERCRED: this process's uid), and
-    the race servers' launcher's own test (race_sandbox.py --self-test, when it is beside this file and the kernel
-    has Landlock). @return 0 when they pass"""
+    """Rounds P12 / P12b: the admin socket's and the internal API's uid guards (--admin-uid, --internal-uid) on a
+    socket pair (SO_PEERCRED: this process's uid), and the race servers' launcher's own test (race_sandbox.py
+    --self-test, when it is beside this file and the kernel has Landlock). @return 0 when they pass"""
     if os.name == "nt":
         print("sandbox self-test: skipped (Windows)")
         return 0
     bad = []
-    old, logged = ARGS.admin_uid, []
+    old, logged = (ARGS.admin_uid, ARGS.internal_uid), []
     real_log = globals()["log"]
     globals()["log"] = lambda m: logged.append(m)
     try:
         a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
         with a, b:
-            for uids, want in (([], True), ([os.getuid()], True), ([os.getuid() + 1, 0 if os.getuid() else 1], False)):
-                ARGS.admin_uid = uids
-                ADMIN_REFUSED[1] = 0.0
-                if admin_peer_ok(a) != want:
-                    bad.append(f"--admin-uid {uids}: {'refused' if want else 'let in'} uid {os.getuid()}")
-        if not any(f"refused a connection from uid {os.getuid()}" in m for m in logged):
-            bad.append("the refusal is not logged")
+            for flag, attr, ok, refused, what in (("--admin-uid", "admin_uid", admin_peer_ok, ADMIN_REFUSED, "admin"),
+                                                  ("--internal-uid", "internal_uid", internal_peer_ok,
+                                                   INTERNAL_REFUSED, "internal API")):
+                for uids, want in (([], True), ([os.getuid()], True),
+                                   ([os.getuid() + 1, 0 if os.getuid() else 1], False)):
+                    setattr(ARGS, attr, uids)
+                    refused[1] = 0.0
+                    if ok(a) != want:
+                        bad.append(f"{flag} {uids}: {'refused' if want else 'let in'} uid {os.getuid()}")
+                if not any(m.startswith(f"{what}: refused a connection from uid {os.getuid()}") for m in logged):
+                    bad.append(f"{flag}: the refusal is not logged")
     finally:
-        ARGS.admin_uid = old
+        ARGS.admin_uid, ARGS.internal_uid = old
         globals()["log"] = real_log
     sb = os.path.join(os.path.dirname(os.path.abspath(__file__)), "race_sandbox.py")
     if os.path.isfile(sb):
@@ -6014,6 +6023,17 @@ def internal_self_test():
         st2, d2, _ = call("GET", "/i/v1/status", token="wrong")
         check("auth: none and a wrong one: the same 401", st1 == st2 == 401 and d1 == d2
               and d1.get("error") == "unauthorized")
+        # round P12b: --internal-uid: another uid's connection is closed with no answer; its own uid's is answered
+        ARGS.internal_uid = [os.getuid() + 1]
+        try:
+            call("GET", "/i/v1/status")
+            closed = False
+        except (http.client.HTTPException, OSError):
+            closed = True
+        ARGS.internal_uid = [os.getuid()]
+        st3 = call("GET", "/i/v1/status")[0]
+        ARGS.internal_uid = []
+        check(f"--internal-uid: another uid closed at once, its own answered ({st3})", closed and st3 == 200)
         st, d, _ = call("GET", "/i/v1/status")
         check("status", st == 200 and d["internal_writes"] is True and d["records"]["epoch"] == "alpha"
               and d["accounts"] == 60 and d["maintenance"]["on"] is False and "status" in d)
@@ -6365,27 +6385,42 @@ def admin_listen(path):
 
 
 ADMIN_REFUSED = [0, 0.0]                        # round P12: refused connections, the last log line's time
+INTERNAL_REFUSED = [0, 0.0]                     # round P12b: the internal API's
 
 
-def admin_peer_ok(conn):
-    """Round P12: --admin-uid: the admin socket's peer (SO_PEERCRED) must be one of these uids (the alpha VPS: root,
-    `sudo ssx3-ops admin`). Landlock cannot stop a race server's connect() to a pathname socket on the box's kernel
-    (ABI 2; RESOLVE_UNIX is ABI 9), and the race servers run as the hub's uid: so the uid is the guard. A refusal is
-    logged at most once a minute, with the count. @return True when the peer may send a command"""
-    if not ARGS.admin_uid:
+def peer_uid_ok(conn, uids, refused, what, flag):
+    """Rounds P12 / P12b: a Unix socket's peer (SO_PEERCRED) must be one of UIDS (empty: any its file mode lets in).
+    Landlock cannot stop a race server's connect() to a pathname socket on the box's kernel (ABI 2; RESOLVE_UNIX is
+    ABI 9), and the race servers run as the hub's uid: so the uid is the guard. A refusal is logged at most once a
+    minute, with the count (REFUSED: [count, the last line's time]). @return True when the peer may go on"""
+    if not uids:
         return True
     try:
         _, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
     except (OSError, AttributeError):
         uid = -1
-    if uid in ARGS.admin_uid:
+    if uid in uids:
         return True
-    ADMIN_REFUSED[0] += 1
-    if time.time() - ADMIN_REFUSED[1] >= 60:
-        ADMIN_REFUSED[1] = time.time()
-        log(f"admin: refused a connection from uid {uid} (--admin-uid {','.join(map(str, ARGS.admin_uid))}; "
-            f"{ADMIN_REFUSED[0]} refused so far)")
+    refused[0] += 1
+    if time.time() - refused[1] >= 60:
+        refused[1] = time.time()
+        log(f"{what}: refused a connection from uid {uid} ({flag} {','.join(map(str, uids))}; "
+            f"{refused[0]} refused so far)")
     return False
+
+
+def admin_peer_ok(conn):
+    """Round P12: --admin-uid: the admin socket's peer must be one of these uids (the alpha VPS: root, `sudo ssx3-ops
+    admin`). @return True when the peer may send a command"""
+    return peer_uid_ok(conn, ARGS.admin_uid, ADMIN_REFUSED, "admin", "--admin-uid")
+
+
+def internal_peer_ok(conn):
+    """Round P12b: --internal-uid: the internal API's peer must be one of these uids (the alpha VPS: the website's
+    user, ssx3web; hub.env SSX3_WEB_UID). Checked right after the accept, before a thread starts or the connection
+    takes one of the INTERNAL_CONNS slots, so a race server can neither call the API nor hold its slots; the bearer
+    secret stays the second check. @return True when the peer may call"""
+    return peer_uid_ok(conn, ARGS.internal_uid, INTERNAL_REFUSED, "internal API", "--internal-uid")
 
 
 def admin_serve(srv):
@@ -6604,6 +6639,9 @@ def main():
     ap.add_argument("--internal-secret", default="-", metavar="FILE|-",
                     help="round LB2: its bearer secret, the SSX3_INTERNAL_SECRET line (32+ characters) of NAME=value "
                          "lines in FILE or on the standard input (-, the default; read once with --discord-env -)")
+    ap.add_argument("--internal-uid", type=int, action="append", default=[], metavar="UID",
+                    help="round P12b: the internal API answers only these uids (repeatable; the alpha VPS: the "
+                         "website's user, hub.env SSX3_WEB_UID); default: any its file mode lets in")
     ap.add_argument("--internal-writes", action="store_true",
                     help="round LB2: the internal API's writes (off: every write is 403 writes_off; D-WEB9: off on "
                          "the alpha until P12)")
