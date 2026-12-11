@@ -3063,6 +3063,7 @@ under "round LB2", and the shared rules it calls (below, 40.8).
 | `--internal-sock PATH` | serve the API on the Unix socket PATH. Without it the API is off (the default). On the alpha VPS (start-hub, when hub.env sets `SSX3_INTERNAL_SOCK`): `/web/sock/internal.sock` in the container, `/srv/ssx3/web/sock/internal.sock` on the box. `--exe` may then be left out: a hub that runs no races (tests; a race start is `503 no_server`) |
 | `--internal-secret FILE\|-` | the bearer secret: the `SSX3_INTERNAL_SECRET=VALUE` line of NAME=value lines (blank lines and `#` comments skipped; one pair of quotes around VALUE stripped) in FILE, or on the standard input (`-`, the default). The standard input is read once, to its end (10 s at most, 64 KB), and shared with `--discord-env -`: on the alpha VPS both come from `/etc/ssx3/discord.env` (the unit's `StandardInput=file:`). The hub never reads the secret from its environment: an `SSX3_INTERNAL_SECRET` there is removed at start (logged), so no race server inherits it |
 | `--internal-writes` | the writes (40.5) run. Without it every write is `403 writes_off` and `/i/v1/status` says `"internal_writes": false`. Round P12: start-hub passes it only when hub.env says `SSX3_INTERNAL_WRITES=1` (off by default; D-WEB9: on when the user and the website decide, the race servers sandboxed: OPS.md (private notes) 14-15) |
+| `--internal-uid UID` | round P12b: answer only these peers (repeatable; SO_PEERCRED, checked right after the accept, before a thread or one of the 16 slots: another uid's connection is closed at once, logged at most once a minute with the count). Without it any uid the socket's mode lets in (the CI fixture's form). On the alpha VPS start-hub passes it when hub.env sets `SSX3_WEB_UID` (the website's user, ssx3web): a race server (uid ssx3) can then neither call the API nor hold its connections; the bearer stays the second check |
 | `--fixture DIR` | write the website's test data (40.7) and exit |
 | `--port 0` | the public API on a free loopback port (the tests'; one `--bind` address) |
 
@@ -3074,7 +3075,8 @@ under "round LB2", and the shared rules it calls (below, 40.8).
   bind fails; Windows (Python has no Unix sockets there). Never a default secret. On: "internal API: PATH (0660, group
   G); writes ON|off".
 - **Its own server** (`InternalServer`: `socketserver.ThreadingMixIn` + `UnixStreamServer`, daemon threads): a thread
-  per connection, at most 16 at once (a 17th is closed at once); not the public API's connection cap (`--max-conns`) or
+  per connection, at most 16 at once (a 17th is closed at once; with `--internal-uid` another uid's before it takes a
+  slot); not the public API's connection cap (`--max-conns`) or
   its rate limits. A request is read to its end (10 s time-out per read) before the hub's lock is taken, and its reply
   is written after the lock is released. Replies are HTTP/1.0 with `Connection: close` (one request per connection).
   `Host` is ignored.
