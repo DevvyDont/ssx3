@@ -83,6 +83,22 @@ float PcHubUiBadge(float x, float cy, const char* text, unsigned int fill, unsig
 PcUiItemState PcHubUiButton(const char* id, const PcUiRect& r, const char* text, int flags, const char* help,
                             bool primary, float a);
 
+// ---- round LB3: the Records view (pc/hub/hubrecords.cpp; HUB.md section 41) ----
+/**
+ * The Records view opens: on board @p board (its track focused), on your bests (@p bests), or as it was left (0).
+ * The view keeps its board, peak and view between opens.
+ */
+void PcHubRecordsOpen(const char* board, bool bests);
+/**
+ * The Records view in canvas rect @p area at @p in (0 .. 1): with @p picker the picker (Your bests, the peak, the
+ * tracks) on the left and the board or your bests on the right; without, the board alone (the lobby's sheet). It
+ * fetches what it shows (pc/hub's records reads: each once a minute at most) and draws the loading, empty and error
+ * states. Call it each frame inside the screen's pc/ui frame; Back stays the screen's.
+ */
+void PcHubRecordsBuild(const PcUiRect& area, float in, bool picker);
+/** The view's own prompt-bar entries (at most @p max) into @p actions / @p labels. @return their count */
+int PcHubRecordsPrompts(int* actions, const char** labels, int max);
+
 // ---- round H4: the rider scene (pc/hub/hubscene.cpp; HUB.md section 17) ----
 /** One rider of the scene. */
 struct PcHubSceneRider {

@@ -36,7 +36,8 @@ enum {
     kPcHubLookProfile = 8,      ///< round H4: profile index of FE rider 0's look; rider i's is this + i (hubscene)
     kPcHubTextMax = 96,         ///< an event's text, a status message
     kPcHubBuildMax = 64,        ///< round VS: a build id (host_build.py's at most 48 characters)
-    kPcHubTokenBytes = 308      ///< a connect token (docs/online/TOKENS.md section 2; pc/net/secure.h kSecTokenBytes)
+    kPcHubTokenBytes = 308,     ///< a connect token (docs/online/TOKENS.md section 2; pc/net/secure.h kSecTokenBytes)
+    kPcHubBoardIdMax = 40       ///< round LB3: a leaderboard's id and its NUL ("race-ara1"; LEADERBOARDS.md 9.2)
 };
 
 /** The kinds of error a request can end with (HUB.md section 2.7). */
@@ -56,6 +57,7 @@ enum PcHubError {
     kPcHubNameInvalid,          ///< round H5: the name breaks the rules or is reserved (400 name_invalid / reserved)
     kPcHubCodeExpired,          ///< round H5: the sign-in code expired before it was confirmed (410 expired_token)
     kPcHubDeclined,             ///< round H5: the sign-in was declined on the web page (403 access_denied)
+    kPcHubRecordsOff,           ///< round LB3: the service runs without its records (503 records_off)
     kPcHubErrorCount
 };
 
@@ -72,7 +74,8 @@ enum PcHubEventType {
     kPcHubLobbyKicked,          ///< lobby.kicked: the host removed you
     kPcHubResultsChanged,       ///< race.results: the last race's standings, PcHubGetLastRace()
     kPcHubVoteChanged,          ///< vote.updated / vote.closed: the Race Again vote, PcHubGetVote()
-    kPcHubAuthChanged           ///< round H5: the sign-in's state, PcHubGetAuth() (text: the service's words)
+    kPcHubAuthChanged,          ///< round H5: the sign-in's state, PcHubGetAuth() (text: the service's words)
+    kPcHubRecordsChanged        ///< round LB3: a records read answered (text: the board's id, or "" for the others)
 };
 
 /** The requests (PcHubRequest::kind). */
@@ -97,7 +100,10 @@ enum PcHubRequestKind {
     kPcHubReqNameCheck,         ///< GET /v1/names/{name} (name): free and allowed?
     kPcHubReqSetName,           ///< PUT /v1/me/name {name}
     kPcHubReqSignOut,           ///< POST /v1/auth/logout {refresh}; the stored sign-in is forgotten
-    kPcHubReqLobbyEnd           ///< round OL1b: POST /v1/lobbies/{id}/end (host): the match ends, back to the lobby
+    kPcHubReqLobbyEnd,          ///< round OL1b: POST /v1/lobbies/{id}/end (host): the match ends, back to the lobby
+    kPcHubReqRecords,           ///< round LB3: GET /v1/records (no sign-in; flag 1: If-None-Match, the index is held)
+    kPcHubReqBoard,             ///< round LB3: GET /v1/records/{board}?limit=10&around=me (board)
+    kPcHubReqBests              ///< round LB3: GET /v1/me/records
 };
 
 /** Round H5: where the sign-in page signs in (POST /v1/auth/device's provider). */
@@ -387,6 +393,7 @@ struct PcHubLastRace {
     int format;                 ///< round OM1a: kPcHubFormatNone, or kPcHubFormatShowoff (the 1v1 trick format)
     int matchResult;            ///< round OM1a: a Showoff's kPcHubMatchWin or kPcHubMatchDraw (else kPcHubMatchNone)
     int winnerSlot;             ///< round OM1a: the winner's descriptor slot (-1: a draw, or none)
+    char board[kPcHubBoardIdMax];   ///< round LB3: the leaderboard its runs went on (`board.id`; "": none)
 };
 
 /** Round OM1a: race.results' "match" (docs/online/MODES_ONLINE.md section 9; the format: PcHubFormat). */
@@ -400,6 +407,70 @@ struct PcHubVote {
     int voters;                 ///< humans of the race who can vote
     int leftMs;                 ///< time left (at the event)
     bool mine;                  ///< you voted yes
+};
+
+/**
+ * Round LB3 (fork issue #20): the leaderboards the Records view reads (docs/online/LEADERBOARDS.md section 9: API v1,
+ * GET /v1/records, /v1/records/{board}?around=me, /v1/me/records). Only SSX 3's own boards (`game` ssx3, `pack` -1):
+ * Track Packs boards come with alpha A7.
+ */
+enum {
+    kPcHubBoardsMax = 40,       ///< boards in the index (26 today)
+    kPcHubBoardTop = 10,        ///< a board's rows the view asks for (its top 10)
+    kPcHubAroundMax = 5,        ///< the rows around the viewer's (two above, two below)
+    kPcHubRecordNameMax = 24,   ///< a row's name and its NUL ("Deleted rider" is longer than a rider name)
+    kPcHubRecordsMaxAgeMs = 60000   ///< a read is asked for again once its answer is this old (the API's max-age)
+};
+/** One board of GET /v1/records (9.2): its id, names and the track it is on. */
+struct PcHubBoardInfo {
+    char id[kPcHubBoardIdMax];  ///< "race-ara1"
+    char name[40];              ///< "Snow Jam - Race", "Peak 2 Race"
+    char title[28];             ///< the track's: "Snow Jam", "Peak 2"
+    char eventName[20];         ///< "Race", "Big Air", "Backcountry", "Marathon Race"
+    int location;               ///< SSX 3's location (0-16)
+    int type;                   ///< PcHubTrackType (the hub's track type)
+    int peak;                   ///< 1-3
+    bool time;                  ///< `kind` time_ms (lower is better: m:ss.cc); else score (higher)
+    int entries;                ///< rows on it in the epoch
+};
+/** GET /v1/records: the boards in the hub's track order, and the epoch. */
+struct PcHubBoards {
+    bool known;
+    char epoch[33];             ///< the epoch's id ("alpha")
+    char epochLabel[33];        ///< its label for the player ("Alpha")
+    int count;
+    PcHubBoardInfo boards[kPcHubBoardsMax];
+};
+/** A board's row (9.3), or a best (9.4). Rows are shown as the API gives them; none is acted on. */
+struct PcHubRecordRow {
+    int rank;                   ///< 1 + the rows strictly better (ties share a rank)
+    char name[kPcHubRecordNameMax];     ///< the rider name now; "Deleted rider"
+    signed char character;      ///< the rider ridden, 0-9 (-1: not known)
+    int value;                  ///< ms (a time board) or points
+    bool you;                   ///< the viewer's row
+};
+/** GET /v1/records/{board}?limit=10&around=me: its top 10, the rows around yours, and yours. */
+struct PcHubBoard {
+    char id[kPcHubBoardIdMax];
+    int total;                  ///< rows on the board
+    int count;                  ///< rows[] (the top, at most kPcHubBoardTop)
+    PcHubRecordRow rows[kPcHubBoardTop];
+    int aroundCount;            ///< around[] (none: you have no row there)
+    PcHubRecordRow around[kPcHubAroundMax];
+    bool hasYou;                ///< viewer_row given
+    PcHubRecordRow you;
+};
+/** One of your bests (GET /v1/me/records). */
+struct PcHubBest {
+    char board[kPcHubBoardIdMax];
+    int entries;                ///< the board's rows
+    PcHubRecordRow row;         ///< your rank, value and character there
+};
+/** GET /v1/me/records: your best on every board you have a row on. */
+struct PcHubBests {
+    bool known;
+    int count;
+    PcHubBest bests[kPcHubBoardsMax];
 };
 
 /** An event (PcHubPoll). */
@@ -424,6 +495,7 @@ struct PcHubRequest {
     int member;                 ///< kick: the member's account id
     int race;                   ///< rejoin: the race's id (PcHubMe::activeRace)
     char name[kPcHubNameMax];   ///< round H5: name check / set: the rider name
+    char board[kPcHubBoardIdMax];   ///< round LB3: kPcHubReqBoard's board id
 };
 
 /** Where a back end puts what it has for the client (main thread, during pump). */
@@ -445,6 +517,12 @@ struct PcHubSink {
     virtual void vote(const PcHubVote& v, const int* yesIds, int yesCount) = 0;
     /** Round H5: the sign-in changed (the model's PcHubAuth; the client stamps expiresAt). */
     virtual void auth(const PcHubAuth& a) = 0;
+    /** Round LB3: GET /v1/records answered (before the request's reply; a 304 sends no boards, only the reply). */
+    virtual void boards(const PcHubBoards& b) = 0;
+    /** Round LB3: GET /v1/records/{board} answered (before the request's reply). */
+    virtual void board(const PcHubBoard& b) = 0;
+    /** Round LB3: GET /v1/me/records answered (before the request's reply). */
+    virtual void bests(const PcHubBests& b) = 0;
 };
 
 /** A back end: the Fake (in process) or the Http one (round H2). */
@@ -757,6 +835,53 @@ const char* PcHubModeLabel(int type, int mode, char* buf, int size);
  * has 4 riders").
  */
 int PcHubModePlayable(int mode, int riders, char* why, int size);
+
+// ---- round LB3: the records (pc/hub/hub.cpp; the Records view: pc/hub/hubrecords.cpp; HUB.md section 41) ----
+
+/** The records reads (PcHubRecordsFetch, PcHubRecordsState). */
+enum PcHubRecordsRead {
+    kPcHubReadBoards = 0,       ///< GET /v1/records: the boards and the epoch
+    kPcHubReadBests = 1,        ///< GET /v1/me/records: your bests
+    kPcHubReadBoard = 2         ///< GET /v1/records/{board}?limit=10&around=me: one board
+};
+/** A records read's state. */
+struct PcHubReadState {
+    bool known;                 ///< answered once at least: its data is in the model
+    bool busy;                  ///< a request is under way
+    int error;                  ///< the last answer's PcHubError (kPcHubOk: the data is current)
+    char text[kPcHubTextMax];   ///< the last error's words
+    unsigned int at;            ///< PcHubNowMs of the last good answer
+};
+/**
+ * Asks the service for read @p what (PcHubRecordsRead; @p board: kPcHubReadBoard's id) unless one is under way or the
+ * last good answer is younger than kPcHubRecordsMaxAgeMs; @p force asks unless one is under way (Try again). The view
+ * calls it each frame for what it shows: what it shows is fetched when it opens, when the board changes, and once a
+ * minute while it stays. The index is asked for without the sign-in, so the service's ETag holds: an unchanged one
+ * answers 304 (LEADERBOARDS.md 9.1). @return the request id, or 0 when none was sent
+ */
+int PcHubRecordsFetch(int what, const char* board, bool force);
+/** Read @p what's state (@p board: kPcHubReadBoard's; a board never asked for reads all zero). */
+const PcHubReadState& PcHubRecordsState(int what, const char* board);
+/** GET /v1/records' boards and epoch (known once answered). */
+const PcHubBoards& PcHubGetBoards(void);
+/** GET /v1/me/records (known once answered). */
+const PcHubBests& PcHubGetBests(void);
+/** Board @p id as last read, or 0 (never read, or dropped from the client's few). */
+const PcHubBoard* PcHubGetBoard(const char* id);
+/** The index's board @p id, or 0. */
+const PcHubBoardInfo* PcHubBoardInfoOf(const char* id);
+/** Your best on board @p id, or 0. */
+const PcHubBest* PcHubBestOf(const char* id);
+/** A record's value as the boards show it: m:ss.cc on the game's clock (@p time), else "N pts". @return @p buf */
+const char* PcHubRecordValue(int value, bool time, char* buf, int size);
+/** SSX 3 location @p location's code ("ARA1" .. "EBC3": eBELocationID's names), or "". */
+const char* PcHubLocationCode(int location);
+/**
+ * The leaderboard a match of track @p t in format @p format puts its runs on (LEADERBOARDS.md 1: `<event>-<code>`,
+ * lower case; none for Showoff, Free Ride or a Track Packs track) into @p out (kPcHubBoardIdMax). @return 1, else 0
+ * with ""
+ */
+int PcHubBoardIdOf(const PcHubTrack& t, int format, char* out, int size);
 
 /** Round H7: 1 when the lobby code is hidden (the lobby's Show / Hide; pc/hub.txt's code_hidden, every start). */
 int PcHubCodeHidden(void);

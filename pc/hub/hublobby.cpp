@@ -358,7 +358,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     }
 
   private:
-    enum { kSheetClosed = 0, kSheetTracks = 1, kSheetModes = 2, kSheetRules = 3 };
+    enum { kSheetClosed = 0, kSheetTracks = 1, kSheetModes = 2, kSheetRules = 3, kSheetRecords = 4 };
 
     bool host() const
     {
@@ -695,6 +695,14 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     snprintf(rk, sizeof rk, "#%d", s.boardRank);
                     float right = x + w - PcUiTextWidth(23.0f, tm) - 24.0f;
                     float left = (right < bx - 8.0f ? right : bx - 8.0f) - (PcUiTextWidth(16.0f, rk) + 18.0f);
+                    if (s.you && lr.board[0] && !mSheet) {
+                        // round LB3: your "#N" opens that board (the Records view, as a sheet over the lobby)
+                        PcUiRect hit = {left - 4.0f, y + 3.0f, PcUiTextWidth(16.0f, rk) + 26.0f, 34.0f};
+                        PcUiItemState st = PcUiItem("lrk", hit, 0, "Your rank on this board: opens the board.");
+                        PcUiFocusBox(hit, st.focus * in, st.shine, false);
+                        if (st.activated)
+                            openRecords(lr.board, "the badge");
+                    }
                     PcHubUiBadge(left, y + 20.0f, rk, s.boardRank <= 3 ? 0xFF3CC8F5u : kPcUiMuted, 0xFF50350Bu, in);
                     if (s.newBest)
                         PcHubUiBadge(left - 8.0f - (PcUiTextWidth(16.0f, "New best") + 18.0f), y + 20.0f, "New best",
@@ -945,6 +953,32 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     };
 
     /** Opens the track browser: the lobby's game tab, the filters on All, the lobby's track in focus. */
+    /** Round LB3: board @p board on the Records view, as a sheet over the lobby (Back closes it). */
+    void openRecords(const char* board, const char* why)
+    {
+        mSheet = kSheetRecords;
+        PcHubRecordsOpen(board, false);
+        sound(cUISoundInterface::kMenuSelect);
+        HostLog("hub", "ui: lobby: the board %s (%s)", board, why);
+    }
+
+    /** Round LB3: the Records sheet: the board alone (the hub's Records tab has the picker). */
+    void recordsSheet(float in)
+    {
+        PcUiPushLayer("records");
+        float w = PcUiWidth(), sw = w < 1600.0f ? 1180.0f : 1240.0f;      // (the track browser's dim)
+        PcUiRect dim = {0.0f, 0.0f, w, 1080.0f};
+        PcUiBox(dim, PcUiAlpha(0xD00A0703u, in), PcUiAlpha(0xD00A0703u, in), false, 0.0f, 0, 0.0f);
+        PcUiRect r = {0.5f * (w - sw), kSheetTop + (1.0f - in) * 60.0f, sw, kSheetBottom - kSheetTop};
+        PcHubRecordsBuild(r, in, false);
+        if (PcUiTake(kPcUiBack) || PcUiTake(kPcUiOption)) {
+            mSheet = kSheetClosed;
+            sound(cUISoundInterface::kMenuCancel);
+            HostLog("hub", "ui: lobby: the board closed");
+        }
+        PcUiPopLayer();
+    }
+
     void openSheet()
     {
         if (!host() || quickAfter())
@@ -1691,7 +1725,11 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             setCompare(PcHubGetLastRace(), true, "SSX3_HUB_TEST");
         if (!mDialog && !mSheet && PcHubTestOpen("times"))
             setCompare(PcHubGetLastRace(), false, "SSX3_HUB_TEST");
-        if (mSheet == kSheetRules)
+        if (!mDialog && !mSheet && PcHubTestOpen("records") && PcHubGetLastRace().board[0])
+            openRecords(PcHubGetLastRace().board, "SSX3_HUB_TEST");        // round LB3: the last match's board
+        if (mSheet == kSheetRecords)
+            recordsSheet(PcUiAppear("records", 220.0f));
+        else if (mSheet == kSheetRules)
             rulesSheet(safe);
         else if (mSheet)
             sheet(in);
@@ -1793,7 +1831,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         const char* labels[6];
         int n = 0;
         actions[n] = kPcUiConfirm, labels[n++] = "Select";
-        if (mSheet == kSheetRules) {    // (left / right change a row: the d-pad has no prompt; Match options' way)
+        if (mSheet == kSheetRecords) {  // round LB3: the board (Try again its only item)
+            n = 0;
+            actions[n] = kPcUiBack, labels[n++] = "Close";
+        } else if (mSheet == kSheetRules) { // (left / right change a row: the d-pad has no prompt; Match options' way)
             actions[n] = kPcUiBack, labels[n++] = "Done";
         } else if (mSheet) {            // round TB: the browser; Circle steps back (so do Triangle and Escape)
             labels[0] = mSheet == kSheetModes ? "Select" : "Pick";

@@ -5,6 +5,7 @@
 // list and the player's hub choices in <save folder>/pc/hub.txt. Round H2: the last race's results and the Race Again
 // vote in the model; PcHubUpdate also drives the race hand-off (pc/hub/hubrace.cpp). Round H5: the sign-in in the model
 // (PcHubAuth), the device code's poll timer and expiry, the rider name's rules, the test driver's sign-in steps.
+// Round LB3: the records the Records view reads (the boards, your bests, the last few boards read; each read's state).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,6 +52,16 @@ const char* const kErrors[kPcHubErrorCount] = {
     "That name is not allowed. Try another.",
     "The code expired. Start again for a new one.",
     "Sign-in was declined.",
+    "The records are off right now.",
+};
+
+enum { kBoardSlots = 8 };           ///< round LB3: the boards the client keeps (the last ones read)
+
+/** Round LB3: a board the client keeps: its last page and its read's state. */
+struct BoardSlot {
+    PcHubBoard b;                   ///< b.id names the slot ("": free)
+    PcHubReadState st;
+    unsigned int used;              ///< the slot clock at its last use (the least recently used goes first)
 };
 
 /** The client: the model and the event queue (the back end's sink). */
@@ -75,6 +86,53 @@ struct Client : public PcHubSink {
     int testReq;                    ///< SSX3_HUB_TEST: the request a step waits for, and its reply's error
     int testError;
     bool testReplied;
+    PcHubBoards boards_;            ///< round LB3: the records (PcHubRecordsFetch)
+    PcHubBests bests_;
+    PcHubReadState boardsSt_, bestsSt_;
+    BoardSlot slots_[kBoardSlots];
+    unsigned int slotClock;
+
+    /** Round LB3: board @p id's slot; @p make: the least recently used one becomes its. @return it, or 0 */
+    BoardSlot* slot(const char* id, bool make)
+    {
+        BoardSlot* lru = &slots_[0];
+        for (int i = 0; id && id[0] && i < kBoardSlots; i++) {
+            if (!strcmp(slots_[i].b.id, id)) {
+                slots_[i].used = ++slotClock;
+                return &slots_[i];
+            }
+            if (slots_[i].used < lru->used)
+                lru = &slots_[i];
+        }
+        if (!make || !id || !id[0])
+            return 0;
+        memset(lru, 0, sizeof *lru);
+        snprintf(lru->b.id, sizeof lru->b.id, "%s", id);
+        lru->used = ++slotClock;
+        return lru;
+    }
+
+    /** Round LB3: a records read's reply: its state (the data came just before, through the sink). */
+    void recordsReply(const PcHubRequest& req, int error, const char* text)
+    {
+        BoardSlot* s = req.kind == kPcHubReqBoard ? slot(req.board, false) : 0;
+        PcHubReadState* st = req.kind == kPcHubReqRecords ? &boardsSt_ : req.kind == kPcHubReqBests ? &bestsSt_
+                             : s ? &s->st : 0;
+        if (!st)
+            return;
+        st->busy = false;
+        st->error = error;
+        st->at = PcHubNowMs();
+        snprintf(st->text, sizeof st->text, "%s", error ? (text && text[0] ? text : PcHubErrorText(error)) : "");
+        add(kPcHubRecordsChanged, req.id, req.kind, error, req.kind == kPcHubReqBoard ? req.board : "");
+    }
+
+    /** Round LB3: a read's data is due again at the next fetch (a race just put a run on that board). */
+    static void Due(PcHubReadState* st)
+    {
+        if (st->known && !st->busy)
+            st->at = PcHubNowMs() - kPcHubRecordsMaxAgeMs;
+    }
 
     void add(int type, int request, int kind, int error, const char* text)
     {
@@ -107,6 +165,8 @@ struct Client : public PcHubSink {
             me_.activeRace = 0;         // round H6: the service refused the rejoin (the race is over): the tile goes
             add(kPcHubMeChanged, 0, 0, 0, me_.name);
         }
+        if (req.kind == kPcHubReqRecords || req.kind == kPcHubReqBoard || req.kind == kPcHubReqBests)
+            recordsReply(req, error, text);
         add(kPcHubReply, req.id, req.kind, error, text && text[0] ? text : PcHubErrorText(error));
         if (over)
             PcHubRequestMe();           // and the account's own state again
@@ -171,6 +231,13 @@ struct Client : public PcHubSink {
                     r.riders[i].autoRode ? " AUTO" : "", r.riders[i].scoreFrozen ? " (score frozen)" : "", board);
         }
         add(kPcHubResultsChanged, 0, 0, 0, r.track.title);
+        if (r.board[0]) {               // round LB3: its board, your bests and the index: read again when next shown
+            BoardSlot* s = slot(r.board, false);
+            if (s)
+                Due(&s->st);
+            Due(&bestsSt_);
+            Due(&boardsSt_);
+        }
         if (r.outcome != kPcHubRaceFinished)
             HostLog("hub", "race.results: race %d was %s", r.raceId,
                     r.outcome == kPcHubRaceCalledOff ? "called off (nobody joined in time)"
@@ -223,8 +290,36 @@ struct Client : public PcHubSink {
             memset(&me_, 0, sizeof me_);        // another account may sign in next: its own model
             memset(&queue_, 0, sizeof queue_);
             memset(&lobby_, 0, sizeof lobby_);
+            memset(&bests_, 0, sizeof bests_);  // round LB3: the records marked for this account (the index stays)
+            memset(&bestsSt_, 0, sizeof bestsSt_);
+            memset(slots_, 0, sizeof slots_);
         }
         add(kPcHubAuthChanged, 0, 0, 0, a.text);
+    }
+    virtual void boards(const PcHubBoards& b)
+    {
+        boards_ = b;
+        boards_.known = boardsSt_.known = true;
+        HostLog("hub", "records: %d boards (epoch %s, \"%s\")", b.count, b.epoch, b.epochLabel);
+    }
+    virtual void board(const PcHubBoard& b)
+    {
+        BoardSlot* s = slot(b.id, true);
+        bool busy = s->st.busy;
+        s->b = b;
+        s->st.known = true;
+        s->st.busy = busy;
+        char you[24] = "no row of yours";
+        if (b.hasYou)
+            snprintf(you, sizeof you, "you #%d", b.you.rank);
+        HostLog("hub", "records: board %s: %d of %d rows, %d around you, %s", b.id, b.count, b.total, b.aroundCount,
+                you);
+    }
+    virtual void bests(const PcHubBests& b)
+    {
+        bests_ = b;
+        bests_.known = bestsSt_.known = true;
+        HostLog("hub", "records: your bests on %d board(s)", b.count);
     }
     virtual void lobbyGone(int type, const char* why)
     {
@@ -863,6 +958,84 @@ const PcHubLobby& PcHubGetLobby(void) { return Get().lobby_; }
 const PcHubMatch& PcHubGetMatch(void) { return Get().match_; }
 const PcHubRace& PcHubGetRace(void) { return Get().race_; }
 const PcHubLastRace& PcHubGetLastRace(void) { return Get().last_; }
+
+// ---- round LB3: the records ----
+
+int PcHubRecordsFetch(int what, const char* board, bool force)
+{
+    Client& c = Get();
+    PcHubReadState* st = &c.boardsSt_;
+    if (what == kPcHubReadBests)
+        st = &c.bestsSt_;
+    else if (what == kPcHubReadBoard) {
+        BoardSlot* s = c.slot(board, true);
+        if (!s)
+            return 0;
+        st = &s->st;
+    }
+    bool answered = st->known || st->error;
+    if (st->busy || (!force && answered && PcHubNowMs() - st->at < (unsigned int)kPcHubRecordsMaxAgeMs))
+        return 0;
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = what == kPcHubReadBests ? kPcHubReqBests : what == kPcHubReadBoard ? kPcHubReqBoard : kPcHubReqRecords;
+    r.flag = what == kPcHubReadBoards && c.boards_.known;  // the index held: an unchanged one may answer 304
+    if (what == kPcHubReadBoard)
+        snprintf(r.board, sizeof r.board, "%s", board);
+    st->busy = true;
+    return Send(r);
+}
+
+namespace {
+PcHubReadState gNoRead;             ///< round LB3: a board never asked for
+} // namespace
+
+const PcHubReadState& PcHubRecordsState(int what, const char* board)
+{
+    Client& c = Get();
+    if (what == kPcHubReadBoards)
+        return c.boardsSt_;
+    if (what == kPcHubReadBests)
+        return c.bestsSt_;
+    BoardSlot* s = c.slot(board, false);
+    return s ? s->st : gNoRead;
+}
+
+const PcHubBoards& PcHubGetBoards(void) { return Get().boards_; }
+const PcHubBests& PcHubGetBests(void) { return Get().bests_; }
+
+const PcHubBoard* PcHubGetBoard(const char* id)
+{
+    BoardSlot* s = Get().slot(id, false);
+    return s && s->st.known ? &s->b : 0;
+}
+
+const PcHubBoardInfo* PcHubBoardInfoOf(const char* id)
+{
+    const PcHubBoards& b = Get().boards_;
+    for (int i = 0; id && i < b.count; i++)
+        if (!strcmp(b.boards[i].id, id))
+            return &b.boards[i];
+    return 0;
+}
+
+const PcHubBest* PcHubBestOf(const char* id)
+{
+    const PcHubBests& b = Get().bests_;
+    for (int i = 0; id && i < b.count; i++)
+        if (!strcmp(b.bests[i].board, id))
+            return &b.bests[i];
+    return 0;
+}
+
+const char* PcHubRecordValue(int value, bool time, char* buf, int size)
+{
+    if (time)       // the game's clock: m:ss.cc, as the results show a time
+        snprintf(buf, size, "%d:%02d.%02d", value / 60000, value / 1000 % 60, value / 10 % 100);
+    else
+        snprintf(buf, size, "%d pts", value);
+    return buf;
+}
 
 void PcHubSearchOver(void)
 {

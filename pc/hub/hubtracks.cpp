@@ -228,3 +228,28 @@ int PcHubModePlayable(int mode, int riders, char* why, int size)
         why[0] = 0;
     return 1;
 }
+
+// ---- round LB3: a match's leaderboard (docs/online/LEADERBOARDS.md section 1; the service's board_of) ----
+
+const char* PcHubLocationCode(int location)
+{
+    static const char* const kCodes[] = {"ARA1", "BRA2", "CRA3", "DRA4", "ERA5", "ASS1", "DSS2", "ESS3", "ABA1",
+                                         "CBA2", "EBA3", "BHP1", "CHP2", "EHP3", "ABC1", "DBC2", "EBC3"};
+    return location >= 0 && location < (int)(sizeof kCodes / sizeof kCodes[0]) ? kCodes[location] : "";
+}
+
+int PcHubBoardIdOf(const PcHubTrack& t, int format, char* out, int size)
+{
+    if (size > 0)
+        out[0] = 0;
+    int event = PcHubTrackEvent(t);
+    const char* code = PcHubLocationCode(t.location);
+    // no board: a Track Packs track (alpha A7), Free Ride (no objective), Showoff (its riders share the pickups)
+    if (t.pack >= 0 || event == kPcHubEventFreeRide || !code[0]
+        || (PcHubEventTrick(event) && format == kPcHubFormatShowoff))
+        return 0;
+    int n = snprintf(out, size, "%s-%s", PcHubEventKey(event), code);
+    for (int i = (int)strlen(PcHubEventKey(event)) + 1; i < n && i < size; i++)
+        out[i] = (char)(out[i] >= 'A' && out[i] <= 'Z' ? out[i] - 'A' + 'a' : out[i]);
+    return 1;
+}

@@ -15,6 +15,7 @@
 //     as a banner with Try again;
 //   - Riders and Profile: placeholders until UX3 (Riders opens H1's Riders list); the search stays docked at the
 //     top right while browsing them (click: back to Play);
+//   - Records (round LB3, fork issue #20): the leaderboards (pc/hub/hubrecords.cpp; HUB.md section 41);
 //   - Back (Triangle / Y / Esc): closes the sheet, else Play from the other tabs, else the main menu (a search is
 //     cancelled; UX3's dialog will ask first).
 // Match found, Create lobby and Join lobby open round UX4's pc/ui screens (pc/hub/hublobby.cpp).
@@ -52,8 +53,8 @@ namespace {
 
 /** The page's id: the PS2's online menu (cFECustom::getPrevState(9) builds the main menu offline), as H1's hub. */
 const int kPageId = 9;
-const char* const kTabs[] = {"Play", "Riders", "Profile"};
-enum { kTabPlay, kTabRiders, kTabProfile, kTabCount };
+const char* const kTabs[] = {"Play", "Riders", "Records", "Profile"};
+enum { kTabPlay, kTabRiders, kTabRecords, kTabProfile, kTabCount };
 /** The dialog up (PcUiDialog). */
 enum { kDlgNone, kDlgLeave, kDlgError, kDlgSignOut };
 const char* const kPools[] = {"Any track", "SSX 3 only", "Track Packs"};
@@ -168,6 +169,14 @@ struct cPCHubPlay : public cFEState {
         if (input->isRight())
             PcUiPushAction(kPcUiRight);
         return true;                                // the screen's widgets never see it
+    }
+
+    /** Round LB3: the Records tab opens on board @p board (0: as it was left; "*": your bests). */
+    void records(const char* board)
+    {
+        PcHubRecordsOpen(board && strcmp(board, "*") ? board : 0, board && !strcmp(board, "*"));
+        if (mTab != kTabRecords)
+            setTab(kTabRecords);
     }
 
     /**
@@ -422,6 +431,8 @@ struct cPCHubPlay : public cFEState {
         mSheet = false;
         sound(cUISoundInterface::kMenuNavHorizontal);
         HostLog("hub", "ui: tab %s", kTabs[mTab]);
+        if (mTab == kTabRecords)
+            PcHubRecordsOpen(0, false);             // round LB3: as it was left (its reads refresh when due)
     }
 
     /** A tile: a small caption, a title, a line; focusable. @return its height */
@@ -1024,8 +1035,16 @@ struct cPCHubPlay : public cFEState {
             play(safe, in);
         else if (mTab == kTabRiders)
             riders(safe, in), docked(safe);
-        else
+        else if (mTab == kTabRecords) {             // round LB3: clear of the docked search (y 136 .. 188)
+            PcUiRect area = {safe.x + (1.0f - in) * -60.0f, 198.0f, safe.w, 1080.0f - 128.0f - 12.0f - 198.0f};
+            PcHubRecordsBuild(area, in, true);
+            docked(safe);
+        } else
             profile(safe, in), docked(safe);
+        if (!over && PcHubTestOpen("records"))      // round LB3: SSX3_HUB_TEST's open:records / open:bests
+            records(0);
+        if (!over && PcHubTestOpen("bests"))
+            records("*");
         if (mSheet)
             sheet(safe);
         if (mDialog)
@@ -1065,6 +1084,9 @@ struct cPCHubPlay : public cFEState {
             labels[0] = "Move";
             actions[n] = kPcUiAlt, labels[n++] = "Change rider";
             actions[n] = kPcUiOption, labels[n++] = "Customize";
+            actions[n] = kPcUiBack, labels[n++] = "Play";
+        } else if (mTab == kTabRecords) {           // round LB3
+            n = PcHubRecordsPrompts(actions, labels, 4);
             actions[n] = kPcUiBack, labels[n++] = "Play";
         } else {
             actions[n] = kPcUiBack, labels[n++] = "Play";

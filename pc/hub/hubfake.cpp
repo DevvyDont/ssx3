@@ -22,7 +22,12 @@
 //   error:KIND      KIND fails where the service would report it (HUB.md section 2.7): unreachable, maintenance,
 //                   old_build, signed_out, banned (status); data (queue, create, join); full, not_found (join);
 //                   not_allowed (settings, start); no_server (quick match waits 8 s for a server); kicked, closed
-//                   (10 s into a lobby)
+//                   (10 s into a lobby); unreachable also fails the records' reads
+//   records:KIND    round LB3: the leaderboards the Records view reads (made-up riders on the track table's 26
+//                   boards; you on a few: #3 on Snow Jam's race as the made-up results say, #27 of 41 on Metro-City's,
+//                   #1 alone on Crow's Nest's; a tie, a "Deleted rider"): full (the default); empty (no runs yet);
+//                   alone (only your run, on Snow Jam's race); off (the service runs without records); slow (each read
+//                   answers after 3 s: the loading state). Repeatable (records:slow,records:empty).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,7 +55,8 @@ enum Act {
     kActGone,           ///< kicked or closed (arg: the event type)
     kActResults,        ///< round H2 (race:S): made-up results (arg 1: from a lobby)
     kActVoteYes,        ///< a fake rider votes Race Again (arg: the account id)
-    kActVoteClose       ///< the vote's 20 s are up
+    kActVoteClose,      ///< the vote's 20 s are up
+    kActRecords         ///< round LB3: a records read's answer (req)
 };
 
 struct Action {
@@ -77,6 +83,27 @@ const Fake kFakes[] = {
     {"allegra22", 0, {2, 6, 1, 4, 7, 0}},
 };
 const int kNumFakes = sizeof kFakes / sizeof kFakes[0];
+
+/** Round LB3: made-up rider names for the made-up boards (never a player's). */
+const char* const kBoardNames[] = {
+    "Zephyr", "Kestrel", "Nimbus",  "Glacier", "Corvid", "Tundra",  "Vapor",   "Sable",  "Fjord",  "Quartz", "Lumen",
+    "Cinder", "Brisk",   "Halcyon", "Ember",   "Drift",  "Talon",   "Aurora",  "Basalt", "Cirrus", "Dune",   "Echo",
+    "Flint",  "Gale",    "Haze",    "Iris",    "Juniper", "Kite",   "Lynx",    "Moss",   "Nova",   "Onyx",   "Pike",
+    "Quill",  "Raven",   "Slate",   "Thistle", "Umber",  "Vale",    "Wren",    "snowcat", "jmac",  "kaori_s", "Yarrow"};
+const int kNumBoardNames = sizeof kBoardNames / sizeof kBoardNames[0];
+
+/** Round LB3: a made-up board's shape (records:full): its rows, your rank, a deleted rider's, a tie's first rank. */
+struct FakeShape {
+    const char* id;
+    int entries, you, deleted, tie;
+};
+const FakeShape kShapes[] = {
+    {"race-ara1", 34, 3, 0, 5},  {"race-bra2", 41, 27, 0, 0},     {"race-cra3", 8, 0, 0, 0},
+    {"race-dra4", 3, 0, 0, 0},   {"slopestyle-ass1", 12, 1, 0, 0}, {"slopestyle-dss2", 5, 0, 0, 0},
+    {"bigair-aba1", 1, 1, 0, 0}, {"bigair-cba2", 6, 0, 4, 0},      {"superpipe-bhp1", 9, 9, 0, 0},
+    {"superpipe-chp2", 2, 0, 0, 0}, {"race-abc1", 4, 0, 0, 0},     {"bcjam-abc1", 7, 0, 4, 0},
+    {"race-dbc2", 3, 0, 0, 0},   {"peakrace-abc1", 2, 2, 0, 0},    {"peakrace-dbc2", 1, 0, 0, 0},
+};
 const int kYouId = 1001;
 const char kYouName[] = "Rider1001";    // the Fake is signed in as this (sign-in is the Http back end's)
 
@@ -106,6 +133,10 @@ struct FakeBackend : public PcHubBackend {
     bool pushVote;                  ///< the vote changed: sent (or carried) at the end of the pump
     unsigned int voteEnds;
     int nextTrack;
+    int records;                    ///< round LB3: records:KIND (kRecordsFull ...)
+    bool recordsSlow;               ///< records:slow
+    PcHubBoards catalogue;          ///< round LB3: the boards (from the track table, at the first read)
+    enum { kRecordsFull = 0, kRecordsEmpty, kRecordsAlone, kRecordsOff };
 
     FakeBackend()
         : fillAi(false), leaver(false), fillAiMs(10000), everyMs(2000), raceMs(0), gapMs(2300), error(0), gone(0),
@@ -122,6 +153,9 @@ struct FakeBackend : public PcHubBackend {
         voteEnds = 0;
         nextTrack = 0;
         pushVote = false;
+        records = kRecordsFull;
+        recordsSlow = false;
+        memset(&catalogue, 0, sizeof catalogue);
     }
 
     virtual const char* name() const { return "fake"; }
@@ -158,6 +192,19 @@ struct FakeBackend : public PcHubBackend {
                 gapMs = (int)(atof(arg) * 1000.0);
             } else if (!strcmp(tok, "leaver")) {
                 leaver = true;
+            } else if (!strcmp(tok, "records")) {      // round LB3
+                if (!strcmp(arg, "slow"))
+                    recordsSlow = true;
+                else if (!strcmp(arg, "empty"))
+                    records = kRecordsEmpty;
+                else if (!strcmp(arg, "alone"))
+                    records = kRecordsAlone;
+                else if (!strcmp(arg, "off"))
+                    records = kRecordsOff;
+                else if (!strcmp(arg, "full"))
+                    records = kRecordsFull;
+                else
+                    HostLog("hub", "fake: unknown records kind \"%s\"", arg);
             } else if (!strcmp(tok, "error")) {
                 bool known = false;
                 for (unsigned i = 0; i < sizeof kErrors / sizeof kErrors[0]; i++)
@@ -259,6 +306,136 @@ struct FakeBackend : public PcHubBackend {
             if (!lobby.members[i].ready)
                 return false;
         return lobby.count > 0;
+    }
+
+    // ---- round LB3: the made-up records ----
+
+    /** The boards: one per track table row and board mode (a Race; a trick event's Jam), as the service's. */
+    void buildCatalogue()
+    {
+        if (catalogue.known)
+            return;
+        catalogue.known = true;
+        snprintf(catalogue.epoch, sizeof catalogue.epoch, "alpha");
+        snprintf(catalogue.epochLabel, sizeof catalogue.epochLabel, "Alpha");
+        for (int i = 0; i < PcHubCourseCount(); i++) {
+            const PcHubCourse* c = PcHubCourseAt(i);
+            for (int m = kPcHubModeRace; m <= kPcHubModeJam; m++) {
+                int ev = PcHubModeEvent(c->type, m);
+                if (ev < 0 || ev == kPcHubEventFreeRide || !(c->modes & (1u << m))
+                    || catalogue.count == kPcHubBoardsMax)
+                    continue;
+                PcHubTrack tr;
+                PcHubCourseTrack(i, m, &tr);
+                PcHubBoardInfo& b = catalogue.boards[catalogue.count++];
+                PcHubBoardIdOf(tr, kPcHubFormatNone, b.id, sizeof b.id);
+                b.time = ev == kPcHubEventRace || ev == kPcHubEventMarathonRace;
+                snprintf(b.title, sizeof b.title, "%s", tr.title);
+                snprintf(b.eventName, sizeof b.eventName, "%s", PcHubEventName(ev));
+                if (c->type == kPcHubTypeMarathon)      // the 2003 game's names ("Peak 2 Race", "All Peak Jam")
+                    snprintf(b.name, sizeof b.name, "%s %s", tr.title, b.time ? "Race" : "Jam");
+                else
+                    snprintf(b.name, sizeof b.name, "%s - %s", tr.title, PcHubEventName(ev));
+                b.location = c->location;
+                b.type = c->type;
+                b.peak = c->peak;
+            }
+        }
+    }
+    int boardIndex(const char* id) const
+    {
+        for (int i = 0; i < catalogue.count; i++)
+            if (!strcmp(catalogue.boards[i].id, id))
+                return i;
+        return -1;
+    }
+    /** Board @p id's shape under records:KIND. */
+    FakeShape shapeOf(const char* id) const
+    {
+        FakeShape s = {id, 0, 0, 0, 0};
+        if (records == kRecordsAlone && !strcmp(id, "race-ara1"))
+            s.entries = s.you = 1;
+        for (unsigned i = 0; records == kRecordsFull && i < sizeof kShapes / sizeof kShapes[0]; i++)
+            if (!strcmp(kShapes[i].id, id))
+                s = kShapes[i];
+        return s;
+    }
+    /** Board @p bi's row at position @p pos (1-based): made-up times a step apart (scores down), the tie's pair. */
+    PcHubRecordRow fakeRow(int bi, const FakeShape& s, int pos) const
+    {
+        static const int kRaceMs[5] = {113330, 128500, 151200, 162800, 176400};
+        const PcHubBoardInfo& b = catalogue.boards[bi];
+        PcHubRecordRow r;
+        memset(&r, 0, sizeof r);
+        int at = s.tie && pos > s.tie ? pos - 1 : pos;          // the tied pair shares a value
+        r.rank = s.tie && pos == s.tie + 1 ? s.tie : pos;
+        unsigned int h = (unsigned int)(bi * 7919 + at * 104729) * 2654435761u;
+        if (b.time) {
+            int base = b.type == kPcHubTypeMarathon ? (b.location == 14 ? 412000 : b.location == 15 ? 1040000 : 1630000)
+                       : b.location <= 4 ? kRaceMs[b.location] : 205000 + (b.location - 14) * 16000;
+            int step = base / 150;
+            r.value = base + (at - 1) * step + (int)(h % (unsigned int)(step / 2));
+        } else {
+            int top = b.type == kPcHubTypeSlopestyle ? 64850 : b.type == kPcHubTypeBigAir ? 41200
+                      : b.type == kPcHubTypeSuperPipe ? 52300 : b.type == kPcHubTypeMarathon ? 152000 : 38400;
+            int step = top / 45;
+            r.value = top - (at - 1) * step - (int)(h % (unsigned int)(step / 2));
+        }
+        if (pos == s.you) {
+            snprintf(r.name, sizeof r.name, "%s", kYouName);
+            r.character = PcHubGetRiders().rank[0].character;
+            r.you = true;
+        } else {
+            snprintf(r.name, sizeof r.name, "%s", pos == s.deleted ? "Deleted rider"
+                                                                   : kBoardNames[(pos + bi * 3) % kNumBoardNames]);
+            r.character = (signed char)((pos * 3 + bi) % kPcHubCharacters);
+        }
+        return r;
+    }
+    /** A records read's answer (the request @p q): its data, then the reply. */
+    void recordsAnswer(const PcHubRequest& q, PcHubSink& out)
+    {
+        buildCatalogue();
+        int err = error == kPcHubUnreachable ? kPcHubUnreachable : records == kRecordsOff ? kPcHubRecordsOff : 0;
+        int bi = q.kind == kPcHubReqBoard ? boardIndex(q.board) : 0;
+        if (!err && bi < 0)
+            err = kPcHubLobbyNotFound;
+        if (!err && q.kind == kPcHubReqRecords) {
+            PcHubBoards b = catalogue;
+            for (int i = 0; i < b.count; i++)
+                b.boards[i].entries = shapeOf(b.boards[i].id).entries;
+            out.boards(b);
+        } else if (!err && q.kind == kPcHubReqBoard) {
+            PcHubBoard pb;
+            memset(&pb, 0, sizeof pb);
+            snprintf(pb.id, sizeof pb.id, "%s", q.board);
+            FakeShape s = shapeOf(q.board);
+            pb.total = s.entries;
+            for (int pos = 1; pos <= s.entries && pb.count < kPcHubBoardTop; pos++)
+                pb.rows[pb.count++] = fakeRow(bi, s, pos);
+            if (s.you) {                        // two above, two below (LEADERBOARDS.md 9.3)
+                for (int pos = s.you > 2 ? s.you - 2 : 1; pos <= s.you + 2 && pos <= s.entries; pos++)
+                    pb.around[pb.aroundCount++] = fakeRow(bi, s, pos);
+                pb.hasYou = true;
+                pb.you = fakeRow(bi, s, s.you);
+            }
+            out.board(pb);
+        } else if (!err) {
+            PcHubBests b;
+            memset(&b, 0, sizeof b);
+            for (int i = 0; i < catalogue.count && b.count < kPcHubBoardsMax; i++) {
+                FakeShape s = shapeOf(catalogue.boards[i].id);
+                if (!s.you)
+                    continue;
+                PcHubBest& x = b.bests[b.count++];
+                snprintf(x.board, sizeof x.board, "%s", catalogue.boards[i].id);
+                x.entries = s.entries;
+                x.row = fakeRow(i, s, s.you);
+            }
+            out.bests(b);
+        }
+        out.reply(q, err, err == kPcHubRecordsOff ? "The records are off on this service."
+                          : err == kPcHubLobbyNotFound ? "No such board." : 0);
     }
 
     // ---- requests ----
@@ -413,6 +590,11 @@ struct FakeBackend : public PcHubBackend {
         case kPcHubReqRejoin:
             at(100, kActReply, 0, &r, kPcHubNotAllowed);    // round H3: the Fake runs no races to rejoin
             break;
+        case kPcHubReqRecords:                              // round LB3: the made-up records
+        case kPcHubReqBoard:
+        case kPcHubReqBests:
+            at(recordsSlow ? 3000 : 250, kActRecords, 0, &r);
+            break;
         case kPcHubReqVote:
             if (!voteState.open) {
                 at(100, kActReply, 0, &r, kPcHubNotAllowed);
@@ -458,6 +640,7 @@ struct FakeBackend : public PcHubBackend {
                 st.newBest = true;
             }
         }
+        PcHubBoardIdOf(r.track, kPcHubFormatNone, r.board, sizeof r.board);     // round LB3: its board
         out.results(r);
         if (fromLobby)
             return;
@@ -699,6 +882,9 @@ struct FakeBackend : public PcHubBackend {
             break;
         case kActVoteYes:
             voteYes(a.arg);
+            break;
+        case kActRecords:
+            recordsAnswer(a.req, out);
             break;
         case kActVoteClose:
             if (voteState.open) {

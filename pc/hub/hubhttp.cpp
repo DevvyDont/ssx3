@@ -21,6 +21,8 @@
 // Round AH (notes/online/ALPHA.md 3.6): online_service = https://host[:port] is the alpha hub behind Caddy: WinHTTP's
 // TLS (WINHTTP_FLAG_SECURE; the certificate checked against Windows' roots, a bad one refused); http://host:port and
 // host:port stay plain HTTP (loopback, the two-PC test). Linux has no TLS here: an https address is unreachable.
+// Round LB3: the records' three reads (LEADERBOARDS.md section 9); the boards' index goes without the sign-in, so the
+// service's ETag holds: the worker keeps the last one and sends it back as If-None-Match (304: unchanged).
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,6 +34,7 @@
 #else
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <strings.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -365,19 +368,19 @@ struct Conn {
      * @return the HTTP status, or -1
      */
     int open(const char* host, int port, bool secure, const char* method, const char* path, const char* auth,
-             const char* body, int recvMs)
+             const char* body, int recvMs, const char* extra = "")
     {
-        char headers[kPcHubTokenMax + 256], data[40] = "";
+        char headers[kPcHubTokenMax + 384], data[40] = "";
         int blen = body ? (int)strlen(body) : 0;
         if (__atomic_load_n(&gDataKnown, __ATOMIC_ACQUIRE))
             snprintf(data, sizeof data, "X-SSX3-Data: %08x\r\n", gDataHash);   // round H3: TOKENS.md 5's check
-        snprintf(headers, sizeof headers, "X-SSX3-Build: %s\r\n%s%s%s%s%s", SSX3_BUILD_REV, data,
+        snprintf(headers, sizeof headers, "X-SSX3-Build: %s\r\n%s%s%s%s%s%s", SSX3_BUILD_REV, data,
                  auth[0] ? "Authorization: Bearer " : "", auth, auth[0] ? "\r\n" : "",
-                 body ? "Content-Type: application/json\r\n" : "");
+                 body ? "Content-Type: application/json\r\n" : "", extra ? extra : "");
 #ifdef _WIN32
         if (!WinLoad())
             return status = -1;
-        wchar_t wh[128], wm[16], wp[128], wx[kPcHubTokenMax + 256];
+        wchar_t wh[128], wm[16], wp[128], wx[kPcHubTokenMax + 384];
         con = gWin.connect(gWin.session, Wide(host, wh, 128), (INTERNET_PORT)port, 0);
         req = con ? gWin.openRequest(con, Wide(method, wm, 16), Wide(path, wp, 128), NULL, WINHTTP_NO_REFERER,
                                      WINHTTP_DEFAULT_ACCEPT_TYPES, secure ? WINHTTP_FLAG_SECURE : 0) : 0;
@@ -385,7 +388,7 @@ struct Conn {
             return status = -1;
         gWin.setTimeouts(req, 2000, 2000, 5000, recvMs);
         DWORD code = 0, size = sizeof code;
-        if (!gWin.sendRequest(req, Wide(headers, wx, kPcHubTokenMax + 256), (DWORD)-1L, (LPVOID)body, (DWORD)blen,
+        if (!gWin.sendRequest(req, Wide(headers, wx, kPcHubTokenMax + 384), (DWORD)-1L, (LPVOID)body, (DWORD)blen,
                               (DWORD)blen, 0)
             || !gWin.receiveResponse(req, NULL)
             || !gWin.queryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
@@ -439,6 +442,41 @@ struct Conn {
         return status = code;
 #endif
     }
+    /**
+     * Round LB3: response header @p name's value (ASCII) into @p out (@p size bytes; "" when absent), after open().
+     * @return 1 when present
+     */
+    int header(const char* name, char* out, int size)
+    {
+        out[0] = 0;
+#ifdef _WIN32
+        wchar_t wn[64], wv[128];
+        DWORD bytes = sizeof wv;
+        if (!req || !gWin.queryHeaders(req, WINHTTP_QUERY_CUSTOM, Wide(name, wn, 64), wv, &bytes,
+                                       WINHTTP_NO_HEADER_INDEX))
+            return 0;
+        int k = 0;
+        for (int i = 0; i < (int)(bytes / sizeof(wchar_t)) && wv[i] && k < size - 1; i++)
+            out[k++] = wv[i] < 0x80 ? (char)wv[i] : '?';
+        out[k] = 0;
+        return k > 0;
+#else
+        int len = (int)strlen(name);
+        for (const char* l = strstr(pending.c_str(), "\r\n"); l && l + 2 < pending.p + pendingAt;
+             l = strstr(l + 2, "\r\n")) {
+            const char* h = l + 2;
+            if (strncasecmp(h, name, (size_t)len) != 0 || h[len] != ':')
+                continue;
+            h += len + 1;
+            while (*h == ' ')
+                h++;
+            int k = (int)strcspn(h, "\r\n");
+            snprintf(out, size, "%.*s", k, h);
+            return 1;
+        }
+        return 0;
+#endif
+    }
     /** Up to @p n body bytes. @return the count, 0 at the end, -1 on an error or a time-out */
     int read(char* buf, int n)
     {
@@ -486,7 +524,8 @@ enum { kItemMax = 64, kRequestMax = 32 };
 
 /** What the threads hand to pump(): a reply, or one model update. */
 struct Item {
-    enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote, kAuth } kind;
+    enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote, kAuth, kBoards,
+                kBoard, kBests } kind;
     PcHubRequest req;
     int error;
     char text[kPcHubTextMax];
@@ -501,6 +540,9 @@ struct Item {
         PcHubVote vote;
         PcHubAuth auth;
         int goneType;
+        PcHubBoards boards;         ///< round LB3: the records' reads
+        PcHubBoard board;
+        PcHubBests bests;
     } u;
     int yesIds[kPcHubSlots];        ///< kVote: the accounts voting yes
     int yesCount;
@@ -518,6 +560,7 @@ int ErrorKind(int status, const char* word)
         {"not_found", kPcHubLobbyNotFound}, {"not_allowed", kPcHubNotAllowed}, {"no_server", kPcHubNoServer},
         {"name_taken", kPcHubNameTaken},    {"name_invalid", kPcHubNameInvalid}, {"name_reserved", kPcHubNameInvalid},
         {"expired_token", kPcHubCodeExpired}, {"access_denied", kPcHubDeclined},
+        {"records_off", kPcHubRecordsOff},
     };
     for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)
         if (!strcmp(word, kWords[i].word))
@@ -556,6 +599,7 @@ struct HttpBackend : public PcHubBackend {
     /** Round HL (fork issue #6): a sign-in went through since the game started (the worker's). The first one says
      *  "boot": the service drops what the account was in before (a lobby or a search of a game that closed). */
     bool booted;
+    char recordsTag[80];            ///< round LB3: the boards' index's last ETag (the worker's own)
 
     HttpBackend(const char* address, const char* name)
         : port(0), threads(false), reqHead(0), reqCount(0), itemHead(0), itemCount(0), dev(false), nameSet(true),
@@ -578,7 +622,7 @@ struct HttpBackend : public PcHubBackend {
             port = secure ? 443 : 47800;
         snprintf(name_, sizeof name_, "%s", name ? name : "");
         snprintf(service, sizeof service, "%s%s:%d", secure ? "https://" : "", host, port);
-        access[0] = refresh[0] = device[0] = 0;
+        access[0] = refresh[0] = device[0] = recordsTag[0] = 0;
         memset(&authNow, 0, sizeof authNow);
         dev = name_[0] != 0;
         authNow.dev = dev;
@@ -697,6 +741,9 @@ struct HttpBackend : public PcHubBackend {
             case Item::kResults: out.results(it.u.results); break;
             case Item::kVote: out.vote(it.u.vote, it.yesIds, it.yesCount); break;
             case Item::kAuth: out.auth(it.u.auth); break;
+            case Item::kBoards: out.boards(it.u.boards); break;
+            case Item::kBoard: out.board(it.u.board); break;
+            case Item::kBests: out.bests(it.u.bests); break;
             }
         }
     }
@@ -934,6 +981,12 @@ struct HttpBackend : public PcHubBackend {
         r.matchResult = !strcmp(result, "win") ? kPcHubMatchWin : !strcmp(result, "draw") ? kPcHubMatchDraw
                                                                                             : kPcHubMatchNone;
         r.winnerSlot = match >= 0 ? d.num(match, "winner_slot", -1) : -1;
+        int board = d.get(o, "board");          // round LB3: the leaderboard its runs went on (an older hub: the
+        if (board >= 0)                         // track's, when a rider has a rank there)
+            d.str(board, "id", r.board, sizeof r.board);
+        for (int i = 0; !r.board[0] && i < r.count; i++)
+            if (r.riders[i].boardRank > 0)
+                PcHubBoardIdOf(r.track, r.format, r.board, sizeof r.board);
     }
     void vote(const Doc& d, int o)
     {
@@ -950,6 +1003,81 @@ struct HttpBackend : public PcHubBackend {
             v.mine = v.mine || (myId > 0 && (int)d.n[c].num == myId);
             if (it.yesCount < kPcHubSlots)
                 it.yesIds[it.yesCount++] = (int)d.n[c].num;
+        }
+    }
+    /** Round LB3: a board's row or a best (LEADERBOARDS.md 9.3, 9.4) into @p row. */
+    static void RecordRow(const Doc& d, int o, PcHubRecordRow* row)
+    {
+        memset(row, 0, sizeof *row);
+        row->rank = d.num(o, "rank", 0);
+        d.str(o, "name", row->name, sizeof row->name);
+        row->character = (signed char)d.num(o, "character", -1);
+        row->value = d.num(o, "value", 0);
+        row->you = d.flag(o, "you");
+    }
+    /** Round LB3: a records read's answer (@p r: which) into the model. Under mu. */
+    void records(const PcHubRequest& r, const Doc& d)
+    {
+        if (r.kind == kPcHubReqRecords) {           // GET /v1/records (9.2)
+            Item& it = push(Item::kBoards);
+            PcHubBoards& b = it.u.boards;
+            b.known = true;
+            d.str(0, "epoch", b.epoch, sizeof b.epoch);
+            int epochs = d.get(0, "epochs");
+            for (int c = d.at(epochs, 0); c >= 0; c = d.n[c].next) {
+                char id[33];
+                d.str(c, "id", id, sizeof id);
+                if (!strcmp(id, b.epoch))
+                    d.str(c, "label", b.epochLabel, sizeof b.epochLabel);
+            }
+            if (!b.epochLabel[0])
+                snprintf(b.epochLabel, sizeof b.epochLabel, "%s", b.epoch);
+            int arr = d.get(0, "boards");
+            for (int c = d.at(arr, 0); c >= 0 && b.count < kPcHubBoardsMax; c = d.n[c].next) {
+                char game[16], kind[16], type[16];
+                d.str(c, "game", game, sizeof game);
+                if (strcmp(game, "ssx3") != 0 || d.num(c, "pack", -1) >= 0)
+                    continue;                       // a Track Packs board: alpha A7's
+                PcHubBoardInfo& x = b.boards[b.count++];
+                d.str(c, "id", x.id, sizeof x.id);
+                d.str(c, "name", x.name, sizeof x.name);
+                d.str(c, "title", x.title, sizeof x.title);
+                d.str(c, "event_name", x.eventName, sizeof x.eventName);
+                d.str(c, "kind", kind, sizeof kind);
+                d.str(c, "type", type, sizeof type);
+                x.location = d.num(c, "location", 0);
+                x.type = PcHubTypeOfKey(type);
+                x.type = x.type < 0 ? kPcHubTypeRace : x.type;
+                x.peak = d.num(c, "peak", 1);
+                x.time = !strcmp(kind, "time_ms");
+                x.entries = d.num(c, "entries", 0);
+            }
+        } else if (r.kind == kPcHubReqBoard) {      // GET /v1/records/{board}?limit=10&around=me (9.3)
+            Item& it = push(Item::kBoard);
+            PcHubBoard& b = it.u.board;
+            snprintf(b.id, sizeof b.id, "%s", r.board);
+            b.total = d.num(0, "total", 0);
+            int arr = d.get(0, "rows");
+            for (int c = d.at(arr, 0); c >= 0 && b.count < kPcHubBoardTop; c = d.n[c].next)
+                RecordRow(d, c, &b.rows[b.count++]);
+            arr = d.get(0, "around");               // null: not asked; []: no row of yours
+            for (int c = d.at(arr, 0); c >= 0 && b.aroundCount < kPcHubAroundMax; c = d.n[c].next)
+                RecordRow(d, c, &b.around[b.aroundCount++]);
+            int you = d.get(0, "viewer_row");
+            b.hasYou = you >= 0 && d.n[you].type == Node::kObj;
+            if (b.hasYou)
+                RecordRow(d, you, &b.you);
+        } else {                                    // GET /v1/me/records (9.4)
+            Item& it = push(Item::kBests);
+            PcHubBests& b = it.u.bests;
+            b.known = true;
+            int arr = d.get(0, "bests");
+            for (int c = d.at(arr, 0); c >= 0 && b.count < kPcHubBoardsMax; c = d.n[c].next) {
+                PcHubBest& x = b.bests[b.count++];
+                d.str(c, "board", x.board, sizeof x.board);
+                x.entries = d.num(c, "entries", 0);
+                RecordRow(d, c, &x.row);
+            }
         }
     }
     /** A reply's or an event's objects into the model, in a fixed order. Under mu. */
@@ -986,6 +1114,26 @@ struct HttpBackend : public PcHubBackend {
         Conn c;
         int st = c.open(host, port, secure, method, path, auth, body, 5000);
         PcHubWipe(auth, sizeof auth);
+        char buf[2048];
+        int k;
+        while (st >= 0 && (k = c.read(buf, sizeof buf)) > 0)
+            out->add(buf, k);
+        return st;
+    }
+
+    /**
+     * Round LB3: a public GET of @p path without the sign-in (the boards' index: so its ETag holds), with
+     * If-None-Match @p tag when it is not "" (304: unchanged); the reply's ETag into @p etag. @return the status
+     */
+    int callPublic(const char* path, const char* tag, char* etag, int etagSize, Buf* out)
+    {
+        char extra[128] = "";
+        if (tag[0])
+            snprintf(extra, sizeof extra, "If-None-Match: %s\r\n", tag);
+        Conn c;
+        int st = c.open(host, port, secure, "GET", path, "", 0, 5000, extra);
+        if (st >= 0)
+            c.header("ETag", etag, etagSize);
         char buf[2048];
         int k;
         while (st >= 0 && (k = c.read(buf, sizeof buf)) > 0)
@@ -1345,17 +1493,36 @@ struct HttpBackend : public PcHubBackend {
             snprintf(path, sizeof path, "/v1/races/%d/vote", race);
             snprintf(body, sizeof body, "{\"again\":%s}", r.flag ? "true" : "false");
             break;
+        case kPcHubReqRecords:              // round LB3: the records (LEADERBOARDS.md section 9)
+            method = "GET", hasBody = false;
+            snprintf(path, sizeof path, "/v1/records");
+            break;
+        case kPcHubReqBoard: {              // (board ids keep to a-z, 0-9 and -: nothing to escape)
+            method = "GET", hasBody = false;
+            bool safe = r.board[0] != 0;
+            for (const char* q = r.board; *q; q++)
+                safe = safe && ((*q >= 'a' && *q <= 'z') || (*q >= '0' && *q <= '9') || *q == '-');
+            snprintf(path, sizeof path, "/v1/records/%s?limit=%d&around=me", safe ? r.board : "-", kPcHubBoardTop);
+            break;
+        }
+        case kPcHubReqBests:
+            method = "GET", hasBody = false;
+            snprintf(path, sizeof path, "/v1/me/records");
+            break;
         default:
             snprintf(path, sizeof path, "/v1/unknown");
             break;
         }
         Buf reply;
         int st = -1;
+        char etag[80] = "";
         if (r.kind == kPcHubReqStatus)          // round H5: the status needs no account (the sign-in screen's too)
             st = call(method, path, 0, &reply);
+        else if (r.kind == kPcHubReqRecords)    // round LB3: public, so the service's ETag holds
+            st = callPublic(path, r.flag ? recordsTag : "", etag, sizeof etag, &reply);
         else if (signIn(&st, &reply))
             st = call(method, path, hasBody ? body : 0, &reply);
-        if (st == 401 && r.kind != kPcHubReqStatus) {
+        if (st == 401 && r.kind != kPcHubReqStatus && r.kind != kPcHubReqRecords) {
             // the access token ran out (or the stub restarted): renew (or the test name signs in again), once
             pthread_mutex_lock(&mu);
             PcHubWipe(access, sizeof access);
@@ -1367,8 +1534,16 @@ struct HttpBackend : public PcHubBackend {
         }
         Doc d;
         bool json = st >= 0 && d.parse(reply.c_str());
+        bool records = r.kind == kPcHubReqRecords || r.kind == kPcHubReqBoard || r.kind == kPcHubReqBests;
+        bool unchanged = r.kind == kPcHubReqRecords && st == 304;     // round LB3: the index the client holds
+        if (r.kind == kPcHubReqRecords && st == 200 && json)
+            snprintf(recordsTag, sizeof recordsTag, "%s", etag);
+        if (unchanged)
+            HostLog("hub", "http: records: the boards unchanged (304)");
         pthread_mutex_lock(&mu);
-        if (json && st >= 200 && st < 300)
+        if (json && st >= 200 && st < 300 && records)
+            this->records(r, d);
+        else if (json && st >= 200 && st < 300)
             apply(d, 0);
         if (json && (r.kind == kPcHubReqNameCheck || r.kind == kPcHubReqSetName))
             suggestions(d);                     // round H5: a taken name's three free ones
@@ -1379,7 +1554,7 @@ struct HttpBackend : public PcHubBackend {
         char word[32] = "";
         if (json)
             d.str(0, "error", word, sizeof word), d.str(0, "message", it.text, sizeof it.text);
-        it.error = st >= 200 && st < 300 ? kPcHubOk : ErrorKind(st, word);
+        it.error = (st >= 200 && st < 300) || unchanged ? kPcHubOk : ErrorKind(st, word);
         if (json)
             RefusalText(d, word, it.text, sizeof it.text);
         if ((r.kind == kPcHubReqStatus && st < 0) || it.error == kPcHubOldBuild || it.error == kPcHubDataMismatch) {
