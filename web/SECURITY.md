@@ -176,6 +176,25 @@ walk, then keep one version throughout.
 - **What is kept:** a count per account and build, with the first and last time (web.db `downloads`), for the admin
   panel. A resumed download (a Range request) isn't counted again. No IP addresses.
 
+## In place since WB7b (the public site's switches and output cache)
+
+- **Two switches, both off** (`WEB_PUBLIC`, `WEB_INDEXING` in web.env; only "true" turns either on; indexing only
+  counts while public). The user flips them (WB7's acceptance). Public pages show rider names only (Q-LB6), never an
+  account or Discord id; the account, `/get`, the export and the admin panel keep needing a sign-in (tested on a
+  public site in E2E).
+- **The output cache stores and serves anonymous answers only:** our own policy (`SiteCache`), no default. It looks up
+  and stores only a GET or HEAD with no session cookie (not even an expired one), no Authorization header and no
+  signed-in user, and stores only a 200 without Set-Cookie. A signed-in rider's page (their name, `no-store`) is never
+  stored and never served from the cache (tested).
+- **No cache busting:** each page varies by its own query keys only, so a made-up key is served from the cache instead
+  of reaching the hub (tested). 64 MiB in all, 2 MiB per answer.
+- **Changes show at once:** every admin write to the hub evicts the pages showing its data (a removed run, a rename, a
+  deletion); news changes evict the news pages; a rider's profile setting evicts too. A change made outside the panel
+  (the hub's console) shows within the page's time: 60 s for a board, 5 min for the indexes and tracks, 1 day for a
+  race result (which doesn't change once recorded, except a deletion's "Deleted rider").
+- **Indexing:** no `noindex` (header or meta) and a robots.txt that disallows `/admin`, `/account`, `/get`, `/signin`
+  and `/_blazor`; while not indexed, both stay as they were.
+
 ## In place since WB7a (deletion requests and the export's website part)
 
 - **Only the account itself asks or withdraws** (V4): the account id comes from the session, never the form; both are

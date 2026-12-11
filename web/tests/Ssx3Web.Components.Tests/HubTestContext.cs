@@ -52,6 +52,7 @@ public abstract class HubTestContext : BunitContext
         Services.AddSingleton<WebExport>();
         Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(Configuration);
         Services.AddSingleton<Ssx3Web.Downloads.ClientDownloads>();
+        Services.AddSingleton<Microsoft.AspNetCore.OutputCaching.IOutputCacheStore>(CacheStore);
         Services.AddSingleton<StaffAccess>();
         Services.AddSingleton(Options.Create(new AdminOptions()));
         Services.AddSingleton<Microsoft.Extensions.Logging.ILogger<AdminActions>>(NullLogger<AdminActions>.Instance);
@@ -59,6 +60,32 @@ public abstract class HubTestContext : BunitContext
         Auth = AddAuthorization();
         SetRendererInfo(new RendererInfo("Static", isInteractive: false));
         JSInterop.Mode = JSRuntimeMode.Loose;
+    }
+
+    /// <summary>The output cache (round WB7b): records the tags evicted.</summary>
+    internal RecordingCache CacheStore { get; } = new();
+
+    /// <summary>An output cache store that keeps nothing and records evictions.</summary>
+    internal sealed class RecordingCache : Microsoft.AspNetCore.OutputCaching.IOutputCacheStore
+    {
+        private readonly List<string> evicted = [];
+
+        /// <summary>The tags evicted, in order.</summary>
+        public IReadOnlyList<string> Evicted { get { lock (evicted) { return [.. evicted]; } } }
+
+        public ValueTask EvictByTagAsync(string tag, CancellationToken cancellationToken)
+        {
+            lock (evicted)
+            {
+                evicted.Add(tag);
+            }
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask<byte[]?> GetAsync(string key, CancellationToken cancellationToken) => ValueTask.FromResult<byte[]?>(null);
+
+        public ValueTask SetAsync(string key, byte[] value, string[]? tags, TimeSpan validFor, CancellationToken cancellationToken) =>
+            ValueTask.CompletedTask;
     }
 
     /// <summary>The site's settings (round WB6b): empty; a test sets what it needs before it renders.</summary>

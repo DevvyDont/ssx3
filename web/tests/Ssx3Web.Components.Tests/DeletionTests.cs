@@ -125,6 +125,7 @@ public sealed class DeletionTests : HubTestContext
             StringComparison.Ordinal);
         var audit = Assert.Single(await Services.GetRequiredService<AuditStore>().QueryAsync(new AuditQuery(), Cancel));
         Assert.Equal(("deletions.close", "account:1001", "ok"), (audit.Action, audit.Target, audit.Result));
+        Assert.Equal([SiteCache.HubTag], CacheStore.Evicted);
     }
 
     [Fact]

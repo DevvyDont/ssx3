@@ -1,4 +1,5 @@
 @page "/news"
+@attribute [OutputCache(PolicyName = SiteCache.News)]
 @* Round WB6a (WEB.md 4 "/news", Q-WEB11): the published news and patch notes, newest first, 10 a page, with tabs
    for all, news only and patch notes only (which also lists every released version, from the fork's
    tools/pc/RELEASES, with its notes when they are written). Signed-in only until the site is public. *@

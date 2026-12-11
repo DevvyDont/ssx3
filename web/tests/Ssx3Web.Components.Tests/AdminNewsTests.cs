@@ -92,6 +92,7 @@ public sealed class AdminNewsTests : HubTestContext
         Assert.Equal("news/hello", page.Find("[data-test=public-link]").GetAttribute("href"));
         Assert.True(page.Find("#news-slug").HasAttribute("disabled"));                  // fixed once published
         Assert.NotNull(await Store.PublishedBySlugAsync("hello", Cancel));
+        Assert.Contains(SiteCache.NewsTag, CacheStore.Evicted);      // round WB7b: the cached news pages go
 
         Button(page, "Take down").Click();
         page.Find("dialog textarea, [role=dialog] textarea").Input("posted too early");

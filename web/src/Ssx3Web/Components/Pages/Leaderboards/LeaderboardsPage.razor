@@ -1,4 +1,5 @@
 @page "/leaderboards"
+@attribute [OutputCache(PolicyName = SiteCache.Leaderboards)]
 @* Round WB5a (WEB.md 4 "/leaderboards", 5 "Leaderboards", LEADERBOARDS.md 9.2): every board, by peak, with the game
    tabs (shown once a second game has boards: Track Packs, A7), Peak and Event filters as links, and the epoch when
    there is more than one. Signed-in only until the site is public. *@

@@ -1,4 +1,5 @@
 @page "/riders/{Name}"
+@attribute [OutputCache(PolicyName = SiteCache.Rider)]
 @* Round WB4 (WEB.md 4 "/riders/{name}", 5 "Rider profile", Q-WEB9): a rider's public profile: the name, member since,
    the level hexagon (empty until progression), and their recent races unless they hid them in /account (they still
    see their own). Deleted accounts are 404; a name in another case goes to its canonical spelling. Signed-in only

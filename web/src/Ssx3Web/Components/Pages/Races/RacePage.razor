@@ -1,4 +1,5 @@
 @page "/races/{RunKey}"
+@attribute [OutputCache(PolicyName = SiteCache.Race)]
 @* Round WB4 (WEB.md 4 "/races/{run_key}", 5 "Race result"): one recorded race as the lobby's Last match card: places,
    slot colours, names (each a profile link; AI riders none), characters, the YOU / AI / AUTO badges, a race's gaps or
    times (?view=), a trick event's points, a match's heats, Showoff's winner. Signed-in only until the site is

@@ -8,6 +8,10 @@ internal static class SiteEndpoints
     /// <summary>Nothing is indexed until the site goes public (Q-WEB2; WB7 drops it with Caddy's noindex).</summary>
     internal const string Robots = "User-agent: *\nDisallow: /\n";
 
+    /// <summary>Round WB7b: once the site is public and indexed, everything but the signed-in and admin paths.</summary>
+    internal const string RobotsIndexed =
+        "User-agent: *\nDisallow: /admin\nDisallow: /account\nDisallow: /get\nDisallow: /signin\nDisallow: /_blazor\n";
+
     /// <summary>
     /// <c>/robots.txt</c>, and <c>/healthz</c> for the box (<c>ssx3-ops web status</c>): the web is up, and what it
     /// sees of the hub. Health answers only a loopback Host, so it is never served through Caddy (whose requests
@@ -15,7 +19,7 @@ internal static class SiteEndpoints
     /// </summary>
     internal static void MapSiteEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/robots.txt", () => Results.Text(Robots, "text/plain"));
+        app.MapGet("/robots.txt", (SiteMode mode) => Results.Text(mode.Indexed ? RobotsIndexed : Robots, "text/plain"));
         app.MapGet("/healthz", async (HubStatusService hub, CancellationToken cancel) =>
             {
                 var status = await hub.GetAsync(cancel);

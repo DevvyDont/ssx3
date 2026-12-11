@@ -1,4 +1,5 @@
 @page "/tracks/{Track}"
+@attribute [OutputCache(PolicyName = SiteCache.Tracks)]
 @* Round WB5b (WEB.md 4 "/tracks/{track}", 6.8): one of SSX 3's courses: its original illustration, its facts (peak,
    type, when a run last reached its boards), each of its boards' top 5 (the current season, "You" on your row) with a
    link to the whole board, and its 10 latest recorded races with each one's winner. The hub's board catalogue says

@@ -29,6 +29,10 @@ builder.Services.AddRazorComponents()
     });
 builder.Services.AddSiteAuth(builder.Configuration, secrets);
 builder.Services.AddSiteAdmin(builder.Configuration);
+// Round WB7b (WEB.md 4): how public the site is, and the public pages' output cache (anonymous answers only).
+var siteMode = SiteMode.From(builder.Configuration);
+builder.Services.AddSingleton(siteMode);
+builder.Services.AddSiteCache();
 
 // Sign-in is rate-limited per caller (WEB.md 7): its pages, Discord's callback (a sign-in is 3-4 requests). Nothing
 // else is limited here.
@@ -76,7 +80,7 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/error", createScopeForErrors: true);
     app.UseHsts();
 }
-app.UseSecurityHeaders();
+app.UseSecurityHeaders(siteMode.Indexed);
 app.UseDevelopmentOnlyPaths(app.Environment);
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseRateLimiter();
@@ -84,6 +88,10 @@ app.UseAuthentication();
 app.UseCircuitGuard(app.Environment);
 app.UsePrivateNoStore();
 app.UseAuthorization();
+if (SiteCache.Enabled(app.Configuration))
+{
+    app.UseOutputCache();           // round WB7b: after authentication, which tells who is signed in
+}
 app.MapSiteEndpoints();
 app.MapAccountEndpoints();
 app.MapDownloads();                 // round WB6b: /get/download/{id}

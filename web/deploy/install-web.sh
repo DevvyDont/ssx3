@@ -50,6 +50,10 @@ root_admin=
     || { echo "WEB_ROOT_ADMIN_DISCORD_ID in /etc/ssx3/web.env isn't a Discord id"; exit 1; }
 downloads=true
 [ -f /etc/ssx3/web.env ] && grep -q '^WEB_DOWNLOADS=false$' /etc/ssx3/web.env && downloads=false
+site_public=false
+[ -f /etc/ssx3/web.env ] && grep -q '^WEB_PUBLIC=true$' /etc/ssx3/web.env && site_public=true
+site_indexing=false
+[ -f /etc/ssx3/web.env ] && grep -q '^WEB_INDEXING=true$' /etc/ssx3/web.env && site_indexing=true
 cat > /etc/ssx3/web.env.new <<EOT
 # /etc/ssx3/web.env (web/deploy/install-web.sh rewrites it): the website's settings. Nothing secret: the internal
 # API's secret comes on standard input (/etc/ssx3/discord.env).
@@ -61,6 +65,10 @@ WEB_ROOT_ADMIN_DISCORD_ID=$root_admin
 # Round WB6b: /get serves the client zip to signed-in riders (true), or says it isn't available (false; kept by a
 # rewrite). Then: systemctl restart ssx3-web.
 WEB_DOWNLOADS=$downloads
+# Round WB7b: the public pages without a sign-in (true), and search engines may index them (true; only while
+# WEB_PUBLIC is true). Both false until the user says so; kept by a rewrite. Then: systemctl restart ssx3-web.
+WEB_PUBLIC=$site_public
+WEB_INDEXING=$site_indexing
 EOT
 chmod 0600 /etc/ssx3/web.env.new
 mv -f /etc/ssx3/web.env.new /etc/ssx3/web.env

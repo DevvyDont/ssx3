@@ -27,8 +27,9 @@ internal static class SecurityHeaders
     /// </summary>
     internal const string RobotsTag = "noindex, nofollow, noarchive";
 
-    /// <summary>Adds the headers before the rest of the pipeline runs.</summary>
-    internal static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) =>
+    /// <summary>Adds the headers before the rest of the pipeline runs; <paramref name="indexed"/> (round WB7b:
+    /// Site:Public and Site:Indexing) drops the robots header.</summary>
+    internal static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app, bool indexed = false) =>
         app.Use((context, next) =>
         {
             var headers = context.Response.Headers;
@@ -38,7 +39,10 @@ internal static class SecurityHeaders
             headers.XFrameOptions = "DENY";
             headers["Permissions-Policy"] = PermissionsPolicy;
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
-            headers["X-Robots-Tag"] = RobotsTag;
+            if (!indexed)
+            {
+                headers["X-Robots-Tag"] = RobotsTag;
+            }
             return next(context);
         });
 

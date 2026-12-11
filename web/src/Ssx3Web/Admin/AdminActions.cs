@@ -160,7 +160,8 @@ public sealed class AdminOptions
 /// staff member's or the root admin's and the actor isn't the root admin, and when it bans or deletes the actor's own.
 /// </summary>
 public sealed partial class AdminActions(StaffAccess access, AuditStore audit, StaffStore staff, HubClient hub,
-    TimeProvider time, IOptions<AdminOptions> options, ILogger<AdminActions> log)
+    TimeProvider time, IOptions<AdminOptions> options, ILogger<AdminActions> log,
+    Microsoft.AspNetCore.OutputCaching.IOutputCacheStore cache)
 {
     /// <summary>The longest reason (the hub's limit for X-Reason).</summary>
     public const int MaxReason = 200;
@@ -198,6 +199,7 @@ public sealed partial class AdminActions(StaffAccess access, AuditStore audit, S
         {
             return new(AdminOutcome.Failed, default, result.Message ?? "The game server didn't do it.", rid);
         }
+        await cache.EvictHubAsync(CancellationToken.None);       // round WB7b: the public pages show it at once
         return new(AdminOutcome.Ok, result.Value, audited ? null : NotAudited, rid);
     }
 
@@ -222,6 +224,15 @@ public sealed partial class AdminActions(StaffAccess access, AuditStore audit, S
             return new(AdminOutcome.Failed, default, "The change wasn't saved: " + e.Message, rid);
         }
         var audited = await AuditAsync(view, action, target, clean!, detail, "ok", rid, cancel);
+        // Round WB7b: a news change leaves the cached news pages; a deletion request's end, the rider's pages.
+        if (action.Name.StartsWith("news.", StringComparison.Ordinal))
+        {
+            await cache.EvictByTagAsync(SiteCache.NewsTag, CancellationToken.None);
+        }
+        else if (action.Name.StartsWith("deletions.", StringComparison.Ordinal))
+        {
+            await cache.EvictHubAsync(CancellationToken.None);
+        }
         return new(AdminOutcome.Ok, value, audited ? null : NotAudited, rid);
     }
 

@@ -80,7 +80,7 @@ public static class SiteAuth
         services.AddCascadingAuthenticationState();
         // Round WB4 (WEB.md 4: "public" means signed-in only while Site:Public is false): the riders' and races'
         // pages need a sign-in until the site goes public (WB7).
-        var sitePublic = site.GetValue("Public", false);
+        var sitePublic = SiteMode.From(config).Public;          // round WB7b: one reading of the switch
         services.AddAuthorization(options => options.AddPolicy(ViewerPolicy, policy =>
             policy.RequireAssertion(context => sitePublic || context.User.Identity?.IsAuthenticated == true)));
         services.AddAuthentication(CookieScheme)

@@ -38,6 +38,14 @@ public sealed class SiteFixture : IAsyncLifetime
     /// <summary>The Production site.</summary>
     public Uri ProdUrl { get; private set; } = default!;
 
+    /// <summary>Round WB7b: a Production site on the same hub with Site:Public and Site:Indexing on, its own web.db.
+    /// </summary>
+    public Uri PublicUrl { get; private set; } = default!;
+
+    /// <summary>The public site's web.db.</summary>
+    public string PublicDatabasePath { get; } = Path.Combine(Path.GetTempPath(),
+        "ssx3web-e2e-public-" + Guid.NewGuid().ToString("N") + ".db");
+
     /// <summary>Playwright.</summary>
     public IPlaywright Playwright { get; private set; } = default!;
 
@@ -56,8 +64,10 @@ public sealed class SiteFixture : IAsyncLifetime
         MakeDownload();
         DevUrl = Start("Development", null);
         ProdUrl = Start("Production", hub);
+        PublicUrl = Start("Production", hub, open: true);
         await WaitReadyAsync(DevUrl);
         await WaitReadyAsync(ProdUrl);
+        await WaitReadyAsync(PublicUrl);
         Playwright = await Microsoft.Playwright.Playwright.CreateAsync();
         Browser = await Playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
     }
@@ -83,7 +93,8 @@ public sealed class SiteFixture : IAsyncLifetime
         {
             await hub.DisposeAsync();
         }
-        foreach (var file in new[] { DatabasePath, DatabasePath + "-wal", DatabasePath + "-shm" })
+        foreach (var file in new[] { DatabasePath, DatabasePath + "-wal", DatabasePath + "-shm", PublicDatabasePath,
+                     PublicDatabasePath + "-wal", PublicDatabasePath + "-shm" })
         {
             File.Delete(file);
         }
@@ -133,7 +144,7 @@ public sealed class SiteFixture : IAsyncLifetime
     /// <paramref name="discordId"/> (the fixture's account N has the Discord id 100000000000000000 + N), through the
     /// sign-in page's button; returns where the browser ended up.
     /// </summary>
-    public async Task<string> SignInAsync(IPage page, string? discordId)
+    public async Task<string> SignInAsync(IPage page, string? discordId, Uri? site = null)
     {
         await page.Context.AddCookiesAsync(
         [
@@ -142,14 +153,14 @@ public sealed class SiteFixture : IAsyncLifetime
                 Name = FakeDiscord.UserCookie, Value = discordId ?? "-", Domain = "127.0.0.1", Path = "/oauth2",
             },
         ]);
-        await page.GotoAsync(new Uri(ProdUrl, "/signin").ToString());
+        await page.GotoAsync(new Uri(site ?? ProdUrl, "/signin").ToString());
         await page.GetByRole(AriaRole.Link, new() { Name = "Sign in with Discord" }).ClickAsync();
         // Through the fake Discord and back: the account page, or the page saying why not.
         try
         {
             // The URL, then the footer (the layout's end: the page is parsed). Not the load event: after the
             // redirects back from Discord, Playwright sometimes misses it (1 run in 5 timed out on a loaded page).
-            await page.WaitForURLAsync(url => new Uri(url) is var u && u.Port == ProdUrl.Port
+            await page.WaitForURLAsync(url => new Uri(url) is var u && u.Port == (site ?? ProdUrl).Port
                 && (u.AbsolutePath == "/account"
                     || u.AbsolutePath.StartsWith("/signin/denied/", StringComparison.Ordinal)),
                 new() { WaitUntil = WaitUntilState.Commit });
@@ -197,7 +208,7 @@ public sealed class SiteFixture : IAsyncLifetime
     private static string WebRoot() =>
         Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
 
-    private Uri Start(string environment, HubProcess? withHub)
+    private Uri Start(string environment, HubProcess? withHub, bool open = false)
     {
         var bin = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         var tfm = bin.Name;
@@ -237,7 +248,18 @@ public sealed class SiteFixture : IAsyncLifetime
             info.Environment["Site__RootAdminDiscordId"] = RootAdminDiscordId;
             info.Environment["Site__RevalidateSeconds"] = "2";
             info.Environment["Site__SignInPerMinute"] = "1000";
-            info.Environment["Site__DatabasePath"] = DatabasePath;
+            info.Environment["Site__DatabasePath"] = open ? PublicDatabasePath : DatabasePath;
+            if (open)
+            {
+                info.Environment["Site__Public"] = "true";
+                info.Environment["Site__Indexing"] = "true";
+            }
+            else
+            {
+                // Round WB7b: the private site's tests change the hub and read the result at once (as the hub
+                // status cache is off for them); the public site keeps the output cache, which PublicTests checks.
+                info.Environment["Site__OutputCache"] = "false";
+            }
             info.Environment["Site__Downloads"] = "true";
             info.Environment["Site__DownloadsPath"] = DownloadsPath;
         }

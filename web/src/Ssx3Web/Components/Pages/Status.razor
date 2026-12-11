@@ -1,4 +1,5 @@
 @page "/status"
+@attribute [OutputCache(PolicyName = SiteCache.Status)]
 @* Round WB1 (WEB.md 5 "Status"): one glass panel: the state chip, the counts, the accepted builds and when the site
    asked. "Unreachable" means the site couldn't reach the hub's internal socket, and says only that. *@
 @inject HubStatusService ServerStatus

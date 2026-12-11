@@ -107,6 +107,18 @@ back to that time; the hub's own log keeps every write regardless.
    **Rollback:** `sudo ssx3-ops web downloads-use OLD-ID` (`ssx3-ops web downloads` lists them). **Off:** set
    `WEB_DOWNLOADS=false` in `/etc/ssx3/web.env` (kept by a rewrite), then `sudo ssx3-ops web restart`.
 
+## The public site (round WB7b)
+
+1. **The release first:** steps 3 and 4 of the first install (it reads `Site__Public` and `Site__Indexing` leniently:
+   only "true" turns either on), **then** copy the new `web/deploy/` and run `sudo ./install-web.sh` (the unit passes
+   `WEB_PUBLIC` and `WEB_INDEXING` from `web.env`, both `false`), then `sudo ssx3-ops web restart`. Nothing changes for
+   visitors yet.
+2. **Going public is the user's call** (WEB.md 10, WB7): set `WEB_PUBLIC=true` in `/etc/ssx3/web.env`, then
+   `sudo ssx3-ops web restart`. The pages marked public* in WEB.md 4 then answer without a sign-in, from the output
+   cache (anonymous answers only); the account, `/get` and the admin panel still need one. **Indexing** is a second
+   switch: `WEB_INDEXING=true` (only counts with `WEB_PUBLIC=true`) drops `noindex` and opens robots.txt to the
+   public pages. A rewrite by `install-web.sh` keeps both. **Back:** set them to `false`, restart.
+
 ## Later
 
 - **A new web release:** steps 3 and 4. A web release never needs a hub release, and the other way round.

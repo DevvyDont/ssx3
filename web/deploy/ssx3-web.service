@@ -39,6 +39,7 @@ ExecStart=/usr/bin/docker run --rm --name ssx3-web --pull never --init --network
     -e Logging__Console__FormatterName=systemd \
     -e Hub__SocketPath=/web/sock/internal.sock -e Hub__SecretSource=stdin -e DataProtection__KeysPath=/data/keys \
     -e Site__DatabasePath=/data/web.db -e Site__DownloadsPath=/downloads -e Site__Downloads=${WEB_DOWNLOADS} \
+    -e Site__Public=${WEB_PUBLIC} -e Site__Indexing=${WEB_INDEXING} \
     -e DOTNET_EnableDiagnostics=0 -e HOME=/tmp \
     -v /srv/ssx3/web/current:/app:ro \
     -v /srv/ssx3/web/data:/data \

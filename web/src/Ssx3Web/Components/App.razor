@@ -1,11 +1,16 @@
 @* Round WB0 (WEB.md 3.4, 6, 7): the document. No <ImportMap />: it renders an inline script, which the CSP blocks;
-   scripts are loaded by their fingerprinted URLs instead. noindex until the site goes public (Q-WEB2). *@
+   scripts are loaded by their fingerprinted URLs instead. noindex until the site goes public and indexed (Q-WEB2;
+   round WB7b: Site:Public and Site:Indexing). *@
+@inject Ssx3Web.SiteMode Mode
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex" />
+    @if (!Mode.Indexed)
+    {
+        <meta name="robots" content="noindex" />
+    }
     <meta name="theme-color" content="#0C2E5A" />
     <BasePath />
     <ResourcePreloader />

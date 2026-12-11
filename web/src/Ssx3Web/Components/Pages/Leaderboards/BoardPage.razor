@@ -1,4 +1,5 @@
 @page "/leaderboards/{Board}"
+@attribute [OutputCache(PolicyName = SiteCache.Board)]
 @* Round WB5a (WEB.md 4 "/leaderboards/{board}", 5 "Leaderboards", LEADERBOARDS.md 9.3): one board, 25 rows a page
    (?page=, ?epoch=): rank (ties share one), rider (their profile; "Deleted rider" unlinked), the "1v1" tag of a
    Showoff's run, character and day, and the value, which opens the run's race. The signed-in rider's row has the

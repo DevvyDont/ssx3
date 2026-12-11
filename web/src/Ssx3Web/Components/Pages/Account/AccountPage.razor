@@ -11,6 +11,7 @@
 @inject NavigationManager Navigation
 @inject ProfileStore Profiles
 @inject DeletionStore Deletions
+@inject Microsoft.AspNetCore.OutputCaching.IOutputCacheStore Cache
 
 <PageTitle>Your account - SSX 3 Online</PageTitle>
 
@@ -234,6 +235,7 @@
         }
         // A checkbox sends its value only when ticked: the form's post without it means "hide".
         await Profiles.SetRacesPublicAsync(id, RacesShown == "on", Cancel);
+        await Cache.EvictHubAsync(Cancel);                  // round WB7b: the cached profile follows at once
         Navigation.NavigateTo("account?done=privacy");
     }
 

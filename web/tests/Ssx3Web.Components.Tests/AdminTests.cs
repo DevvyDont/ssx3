@@ -28,6 +28,7 @@ public sealed class AdminDataTests : IDisposable
 {
     private readonly WebDb db = new(null);
     private readonly StepTime clock = new();
+    private readonly HubTestContext.RecordingCache cache = new();
     private readonly StaffStore staff;
     private readonly AuditStore audit;
 
@@ -295,6 +296,7 @@ public sealed class AdminDataTests : IDisposable
         var row = Assert.Single(await audit.QueryAsync(new AuditQuery(), Cancel));
         Assert.Equal((1002L, "Kestrel", "maintenance.on", "server", "deploy 0.6.1, 10 min", "Back at 20:00", "ok", rid),
             (row.ActorId, row.ActorName, row.Action, row.Target, row.Reason, row.Detail, row.Result, row.RequestId));
+        Assert.Equal([SiteCache.HubTag], cache.Evicted);        // round WB7b: the cached public pages go
     }
 
     [Fact]
@@ -342,7 +344,7 @@ public sealed class AdminDataTests : IDisposable
     private AdminActions NewActions(string? root = null) => new(new StaffAccess(staff), audit, staff,
         new HubClient(new HttpClient(new MapHandler(this)) { BaseAddress = HubConnection.BaseAddress },
             HubSecrets.Parse("SSX3_INTERNAL_SECRET=" + Secret + "\n"), NullLogger<HubClient>.Instance),
-        clock, Options.Create(new AdminOptions { RootAdminDiscordId = root }), NullLogger<AdminActions>.Instance);
+        clock, Options.Create(new AdminOptions { RootAdminDiscordId = root }), NullLogger<AdminActions>.Instance, cache);
 
     // Round WB3b: the hub the staff guard asks whose account a Discord id is (GET .../by-discord/{id}).
     private readonly Dictionary<string, string> hubPaths = new(StringComparer.Ordinal);
