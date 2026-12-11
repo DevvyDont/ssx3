@@ -556,7 +556,8 @@ EOB
 # check_records_ui NAME DIR (round LB3, fork issue #20): every board you's Records views showed with rows ("ui:
 # records: board B: N of T rows, K around, you #R" or "no row of yours"; its last line per board) agrees with the board
 # as read back through the API v1 after the race (DIR/records_B.json): T rows on it, you (hcyou) at #R, or not on it.
-# A board shown that no race put a run on is not read back: a note. No board shown: a FAIL.
+# A board shown that no race put a run on is not read back: a note. No board shown: a FAIL. Round LE: the line's
+# ", M 1v1" (the top's rows tagged as a Showoff's) agrees with the API's top 10 rows of `format` showoff.
 check_records_ui() {
     local name=$1 r=$2 out
     out=$(python3 - "$r" <<'PY'
@@ -564,14 +565,14 @@ import json, os, re, sys
 r = sys.argv[1]
 log = open(os.path.join(r, "you.log"), errors="replace").read() if os.path.isfile(os.path.join(r, "you.log")) else ""
 shown = {}
-for b, n, total, you in re.findall(r"ui: records: board ([a-z0-9-]+): (\d+) of (\d+) rows, \d+ around, "
-                                   r"(you #\d+|no row of yours)", log):
-    shown[b] = (int(n), int(total), you)
+for b, n, total, you, tags in re.findall(r"ui: records: board ([a-z0-9-]+): (\d+) of (\d+) rows, \d+ around, "
+                                         r"(you #\d+|no row of yours)(?:, (\d+) 1v1)?", log):
+    shown[b] = (int(n), int(total), you, int(tags or 0))
 if not shown:
     print("FAIL: records ui: no board shown with rows (\"ui: records: board B: N of T rows\")")
     sys.exit()
 bad, ok, notes = [], [], []
-for b, (n, total, you) in sorted(shown.items()):
+for b, (n, total, you, tags) in sorted(shown.items()):
     f = os.path.join(r, f"records_{b}.json")
     if not os.path.isfile(f):
         notes.append(f"{b} not read back")
@@ -579,10 +580,11 @@ for b, (n, total, you) in sorted(shown.items()):
     d = json.load(open(f))
     rank = next((x["rank"] for x in d["rows"] if x["name"] == "hcyou"), None)
     want = f"you #{rank}" if rank else "no row of yours"
-    if d["total"] != total or want != you or n != min(10, total):
-        bad.append(f"{b}: shown {n} of {total}, {you}; the API: {d['total']} rows, {want}")
+    api_tags = sum(x.get("format") == "showoff" for x in d["rows"][:10])
+    if d["total"] != total or want != you or n != min(10, total) or tags != api_tags:
+        bad.append(f"{b}: shown {n} of {total}, {you}, {tags} 1v1; the API: {d['total']} rows, {want}, {api_tags} 1v1")
     else:
-        ok.append(f"{b} ({total} rows, {you})")
+        ok.append(f"{b} ({total} rows, {you}" + (f", {tags} 1v1" if tags else "") + ")")
 print(f"FAIL: records ui: {'; '.join(bad)}" if bad else
       f"ok: records ui: the client's Records views agree with the API v1: {', '.join(ok) or 'none read back'}"
       + (f" (note: {'; '.join(notes)})" if notes else ""))
