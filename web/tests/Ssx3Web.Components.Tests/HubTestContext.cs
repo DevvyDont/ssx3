@@ -1,5 +1,6 @@
 using System.Net;
 using Bunit;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,9 +13,12 @@ namespace Ssx3Web.Components.Tests;
 /// Round WB0: bUnit for the Hub components, rendered as static SSR renders them (no circuit, so no JS calls).
 /// Round WB1: the pages' hub, unreachable until a test says otherwise (<see cref="UseHub"/>); it can hold its
 /// answer back (<see cref="HoldHub"/>), as the real socket does, so a page renders once before the status arrives.
+/// Round WB2: the hub can answer one path with its own reply (<see cref="UseHubPath"/>); the secrets carry a Discord
+/// pair (sign-in on), and <see cref="Auth"/> signs a test's user in (signed out until it does).
 /// </summary>
 public abstract class HubTestContext : BunitContext
 {
+    private readonly Dictionary<string, string> paths = new(StringComparer.Ordinal);
     private string? statusJson;
     private TaskCompletionSource? hold;
 
@@ -23,15 +27,37 @@ public abstract class HubTestContext : BunitContext
     {
         // Services first: the next two lines read from the container, which closes it to new services.
         var http = new HttpClient(new PageHubHandler(this)) { BaseAddress = HubConnection.BaseAddress };
-        var client = new HubClient(http, HubSecrets.Parse("SSX3_INTERNAL_SECRET=" + FakeHub.Secret),
-            NullLogger<HubClient>.Instance);
+        var secrets = HubSecrets.Parse("SSX3_INTERNAL_SECRET=" + FakeHub.Secret
+            + "\nDISCORD_CLIENT_ID=123456789012345678\nDISCORD_CLIENT_SECRET=bunit-secret\n");
+        var client = new HubClient(http, secrets, NullLogger<HubClient>.Instance);
+        Services.AddSingleton(secrets);
+        Services.AddSingleton(client);
         Services.AddSingleton(new HubStatusService(client, Options.Create(new HubOptions()), new FakeHub.StepTime()));
+        Auth = AddAuthorization();
         SetRendererInfo(new RendererInfo("Static", isInteractive: false));
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
+    /// <summary>The test's signed-in user (bUnit's): signed out until the test signs one in.</summary>
+    protected BunitAuthorizationContext Auth { get; }
+
     /// <summary>The hub answers every status read with <paramref name="json"/>. Call before rendering.</summary>
     protected void UseHub(string json) => statusJson = json;
+
+    /// <summary>The hub answers <paramref name="path"/> (such as /i/v1/accounts/1001) with <paramref name="json"/>.
+    /// </summary>
+    protected void UseHubPath(string path, string json) => paths[path] = json;
+
+    /// <summary>Signs in fixture account <paramref name="id"/> as <paramref name="name"/>, with
+    /// <paramref name="roles"/>.</summary>
+    protected void SignIn(long id, string name, params string[] roles)
+    {
+        // Roles before claims: in bUnit 2.15, SetRoles rebuilds the user without the claims set before it.
+        Auth.SetAuthorized(name);
+        Auth.SetRoles(roles);
+        Auth.SetClaims(new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier,
+            id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    }
 
     /// <summary>The hub holds its answers until <see cref="ReleaseHub"/>.</summary>
     protected void HoldHub() => hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -47,6 +73,10 @@ public abstract class HubTestContext : BunitContext
             if (test.hold is { } wait)
             {
                 await wait.Task.WaitAsync(cancel);
+            }
+            if (test.paths.TryGetValue(request.RequestUri!.AbsolutePath, out var reply))
+            {
+                return FakeHub.Json(HttpStatusCode.OK, reply);
             }
             return test.statusJson is { } json
                 ? FakeHub.Json(HttpStatusCode.OK, json)

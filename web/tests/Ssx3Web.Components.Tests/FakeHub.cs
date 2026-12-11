@@ -68,6 +68,20 @@ internal static class FakeHub
         public void StepWall(TimeSpan by) => now += by;
     }
 
+    /// <summary>An account reply for 1001 Zephyr with two devices: a read's [AccountReply], or with
+    /// <paramref name="write"/> a write's [AccountChanged].</summary>
+    internal static string AccountJson(bool write = false) => (write ? "{\"changed\": true, " : "{") + """
+        "account": {"id": 1001, "name": "Zephyr", "name_set": true, "provider": "discord",
+          "created_at": "2026-12-01T10:00:00Z", "invite": "fixture", "banned": false, "ban_reason": "",
+          "lobby": null, "racing": false, "signed_in": false, "build": "", "build_label": "",
+          "name_changed_at": null, "name_cooldown_until": null,
+          "families": [
+            {"id": "fx1001a", "device": "Discord", "created_at": "2026-12-01T10:00:00Z",
+             "last_used_at": "2026-12-02T10:00:00Z", "expires_at": "2036-01-01T00:00:00Z"},
+            {"id": "fx1001b", "device": "Steam Deck", "created_at": "2026-12-01T10:01:00Z",
+             "last_used_at": "2026-12-03T10:00:00Z", "expires_at": "2036-01-01T00:00:00Z"}]}}
+        """;
+
     /// <summary>The status reply with maintenance on and its message.</summary>
     internal static string MaintenanceJson(string message) => StatusJson.Replace(
         "\"maintenance\": {\"on\": false, \"message\": \"\"}",

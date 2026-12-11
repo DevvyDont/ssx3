@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -9,7 +10,8 @@ namespace Ssx3Web.Hub;
 /// <summary>
 /// Round WB1 (WEB.md 3.5 H2): the hub's internal API. Every call carries the bearer secret; none throws for a hub
 /// that is down or answers badly: the result says so (<see cref="HubResult{T}"/>), and the site shows it honestly.
-/// Reads only in WB1; the writes (X-Actor, X-Reason) come with the rounds that use them.
+/// Reads only in WB1. Round WB2 (HUB.md 40.2): the account calls web sign-in and /account need, and writes: each
+/// names its actor (a hub account id: the signed-in owner, later an admin) and its reason, percent-encoded.
 /// </summary>
 public sealed partial class HubClient
 {
@@ -34,23 +36,81 @@ public sealed partial class HubClient
     public Task<HubResult<HubStatus>> GetStatusAsync(CancellationToken cancel = default) =>
         GetAsync("i/v1/status", HubJson.Default.HubStatus, null, cancel);
 
+    /// <summary>Web sign-in's lookup (GET /i/v1/accounts/by-discord/{id}): ok, banned or none.</summary>
+    public Task<HubResult<HubByDiscord>> GetByDiscordAsync(string discordId, CancellationToken cancel = default) =>
+        GetAsync("i/v1/accounts/by-discord/" + Uri.EscapeDataString(discordId), HubJson.Default.HubByDiscord, null,
+            cancel);
+
+    /// <summary>One account with its devices (GET /i/v1/accounts/{id}).</summary>
+    public Task<HubResult<HubAccountReply>> GetAccountAsync(long id, CancellationToken cancel = default) =>
+        GetAsync(FormattableString.Invariant($"i/v1/accounts/{id}"), HubJson.Default.HubAccountReply, null, cancel);
+
+    /// <summary>The rider-name check (GET /i/v1/names/{name}), as the hub's own rules see it.</summary>
+    public Task<HubResult<HubNameVerdict>> CheckNameAsync(string name, CancellationToken cancel = default) =>
+        GetAsync("i/v1/names/" + Uri.EscapeDataString(name), HubJson.Default.HubNameVerdict, null, cancel);
+
+    /// <summary>Everything the hub holds about an account (GET /i/v1/accounts/{id}/export), as it came.</summary>
+    public Task<HubResult<JsonElement>> GetExportAsync(long id, CancellationToken cancel = default) =>
+        GetAsync(FormattableString.Invariant($"i/v1/accounts/{id}/export"), HubJson.Default.JsonElement, null,
+            cancel);
+
+    /// <summary>Renames an account with the hub's rules (PUT /i/v1/accounts/{id}/name).</summary>
+    public Task<HubResult<HubAccountChanged>> RenameAsync(long id, string name, long actor, string reason,
+        CancellationToken cancel = default)
+    {
+        var body = JsonSerializer.SerializeToUtf8Bytes(new HubRenameBody(name), HubJson.Default.HubRenameBody);
+        return WriteAsync(HttpMethod.Put, FormattableString.Invariant($"i/v1/accounts/{id}/name"), body, actor, reason,
+            HubJson.Default.HubAccountChanged, cancel);
+    }
+
+    /// <summary>Signs one of an account's devices out (DELETE /i/v1/accounts/{id}/families/{family}).</summary>
+    public Task<HubResult<HubAccountChanged>> SignOutDeviceAsync(long id, string family, long actor, string reason,
+        CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Delete,
+            FormattableString.Invariant($"i/v1/accounts/{id}/families/") + Uri.EscapeDataString(family), null, actor,
+            reason, HubJson.Default.HubAccountChanged, cancel);
+
+    /// <summary>
+    /// One write: <paramref name="method"/> on <paramref name="path"/> with an optional JSON body, as
+    /// <paramref name="actor"/> (a hub account id) for <paramref name="reason"/> (sent percent-encoded).
+    /// </summary>
+    public Task<HubResult<T>> WriteAsync<T>(HttpMethod method, string path, byte[]? body, long actor, string reason,
+        JsonTypeInfo<T> type, CancellationToken cancel)
+    {
+        var request = new HttpRequestMessage(method, path);
+        request.Headers.TryAddWithoutValidation("X-Actor", actor.ToString(CultureInfo.InvariantCulture));
+        request.Headers.TryAddWithoutValidation("X-Reason", Uri.EscapeDataString(reason));
+        if (body is not null)
+        {
+            request.Content = new ByteArrayContent(body);
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        }
+        return SendAsync(request, path, type, null, cancel);
+    }
+
     /// <summary>
     /// One read: <paramref name="path"/> relative to the hub (no leading slash), its reply read as
     /// <paramref name="type"/>. With <paramref name="etag"/>, a 304 comes back as <see cref="HubOutcome.NotModified"/>.
     /// </summary>
-    public async Task<HubResult<T>> GetAsync<T>(string path, JsonTypeInfo<T> type, string? etag,
-        CancellationToken cancel)
+    public Task<HubResult<T>> GetAsync<T>(string path, JsonTypeInfo<T> type, string? etag, CancellationToken cancel)
     {
-        if (off is not null || http is null)
-        {
-            return HubResult<T>.Unreachable(off ?? "no hub");
-        }
-        using var request = new HttpRequestMessage(HttpMethod.Get, path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
         if (etag is not null)
         {
             request.Headers.TryAddWithoutValidation("If-None-Match", etag);
         }
+        return SendAsync(request, path, type, etag, cancel);
+    }
+
+    private async Task<HubResult<T>> SendAsync<T>(HttpRequestMessage request, string path, JsonTypeInfo<T> type,
+        string? etag, CancellationToken cancel)
+    {
+        using var owned = request;
+        if (off is not null || http is null)
+        {
+            return HubResult<T>.Unreachable(off ?? "no hub");
+        }
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
         var status = 0;
         try
         {

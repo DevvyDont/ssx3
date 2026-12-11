@@ -14,7 +14,7 @@ namespace Ssx3Web.E2E;
 /// </summary>
 public sealed class SiteTests(SiteFixture site)
 {
-    private static readonly string[] AxeTags =
+    internal static readonly string[] AxeTags =
         ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
     [Theory]
@@ -32,6 +32,9 @@ public sealed class SiteTests(SiteFixture site)
     [InlineData("/", 390, 844, true)]
     [InlineData("/status", 1440, 900, true)]
     [InlineData("/status", 390, 844, true)]
+    [InlineData("/signin", 1440, 900, true)]
+    [InlineData("/signin", 390, 844, true)]
+    [InlineData("/signin/denied/invite", 1440, 900, true)]
     public async Task Page_passes_axe_with_no_console_errors(string path, int width, int height, bool withHub)
     {
         var page = await NewPageAsync(width, height);
@@ -184,7 +187,7 @@ public sealed class SiteTests(SiteFixture site)
         return page;
     }
 
-    private const string OverflowScript = """
+    internal const string OverflowScript = """
         () => {
             const width = document.documentElement.clientWidth;
             if (document.documentElement.scrollWidth <= width) return [];
@@ -196,7 +199,7 @@ public sealed class SiteTests(SiteFixture site)
         }
         """;
 
-    private static List<string> WatchErrors(IPage page)
+    internal static List<string> WatchErrors(IPage page)
     {
         var errors = new List<string>();
         page.Console += (_, message) =>
@@ -210,6 +213,6 @@ public sealed class SiteTests(SiteFixture site)
         return errors;
     }
 
-    private static string Describe(AxeResultItem[] violations) => string.Join("\n", violations.Select(v =>
+    internal static string Describe(AxeResultItem[] violations) => string.Join("\n", violations.Select(v =>
         $"{v.Id} ({v.Impact}): {v.Help}\n    " + string.Join("\n    ", v.Nodes.Take(5).Select(n => n.Html))));
 }

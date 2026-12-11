@@ -89,7 +89,7 @@ public sealed class SitePageTests : HubTestContext
         UseHub(FakeHub.StatusJson);
         var cut = Render<SiteLayout>(p => p.Add(l => l.Body, (RenderFragment)(b => b.AddContent(0, "page"))));
         Assert.Equal("SSX 3 Online", cut.Find(".site-brand").TextContent);
-        Assert.Equal(["Home", "Status"], cut.FindAll(".site-nav a").Select(a => a.TextContent));
+        Assert.Equal(["Home", "Status", "Sign in"], cut.FindAll(".site-nav a").Select(a => a.TextContent));
         Assert.Equal("page", cut.Find(".site-nav a[aria-current=page]").GetAttribute("aria-current"));
         var state = cut.Find(".site-header__state");
         Assert.Equal("status", state.GetAttribute("href"));
@@ -104,7 +104,8 @@ public sealed class SitePageTests : HubTestContext
         var privacy = Render<Privacy>().Markup;
         Assert.Contains("for 14 days", privacy, StringComparison.Ordinal);
         Assert.Contains("for 30 days", privacy, StringComparison.Ordinal);
-        Assert.Contains("sets no cookies", privacy, StringComparison.Ordinal);
+        Assert.Contains("__Host-ssx3web", privacy, StringComparison.Ordinal);
+        Assert.Contains("never your Discord id", privacy, StringComparison.Ordinal);
         Assert.Contains("13 or older", Render<Terms>().Markup, StringComparison.Ordinal);
         var notices = Render<Notices>();
         Assert.Contains("not affiliated with", notices.Markup, StringComparison.Ordinal);

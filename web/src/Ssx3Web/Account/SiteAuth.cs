@@ -1,0 +1,290 @@
+using System.Globalization;
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OAuth;
+using Ssx3Web.Hub;
+
+namespace Ssx3Web.Account;
+
+/// <summary>
+/// Round WB2 (WEB.md 3.6, D-WEB5): web sign-in. Discord's OAuth (scope <c>identify</c>, PKCE) through ASP.NET Core's
+/// own OAuth handler, no third-party package; the hub decides who may sign in (by-discord: ok, banned, none; the web
+/// creates no accounts). The session is a cookie holding the hub account id, the rider name and the web roles,
+/// never the Discord id; it is re-checked with the hub every few minutes, so a ban or a deletion ends it.
+/// </summary>
+public static class SiteAuth
+{
+    /// <summary>The cookie scheme (the session).</summary>
+    public const string CookieScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+
+    /// <summary>The Discord scheme (the sign-in).</summary>
+    public const string DiscordScheme = "Discord";
+
+    /// <summary>The session cookie's name: <c>__Host-</c> (Secure, Path=/, no Domain).</summary>
+    public const string CookieName = "__Host-ssx3web";
+
+    /// <summary>Discord's callback, registered in the Discord application (Q-WEB3).</summary>
+    public const string CallbackPath = "/signin-discord";
+
+    /// <summary>The role every admin has; the root admin also has <see cref="RootRole"/>.</summary>
+    public const string AdminRole = "admin";
+
+    /// <summary>The root admin's role (Q-WEB6): fixed by the box's configuration, never changed from the web.</summary>
+    public const string RootRole = "root";
+
+    /// <summary>When the session's sign-in happened (Unix seconds): the 7-day limit, later the step-up.</summary>
+    public const string SignedInClaim = "ssx3:signed_in";
+
+    /// <summary>When the hub last confirmed the account (Unix seconds).</summary>
+    public const string CheckedClaim = "ssx3:checked";
+
+    /// <summary>A player's session: idle this long ends it (sliding).</summary>
+    public static readonly TimeSpan PlayerIdle = TimeSpan.FromHours(8);
+
+    /// <summary>An admin's session: idle this long ends it (sliding).</summary>
+    public static readonly TimeSpan AdminIdle = TimeSpan.FromHours(1);
+
+    /// <summary>Any session ends this long after its sign-in.</summary>
+    public static readonly TimeSpan MaxSession = TimeSpan.FromDays(7);
+
+    private const string DeniedKey = "ssx3.denied";
+
+    /// <summary>The account id of a signed-in user, or null.</summary>
+    public static long? AccountId(this ClaimsPrincipal user) =>
+        user.Identity?.IsAuthenticated == true
+        && long.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), NumberStyles.None,
+            CultureInfo.InvariantCulture, out var id)
+            ? id
+            : null;
+
+    /// <summary>Adds the cookie session and Discord sign-in (WEB.md 3.6).</summary>
+    public static IServiceCollection AddSiteAuth(this IServiceCollection services, IConfiguration config,
+        HubSecrets secrets)
+    {
+        var site = config.GetSection("Site");
+        var rootAdmin = site["RootAdminDiscordId"] is { Length: > 0 } r && r.All(char.IsAsciiDigit) ? r : null;
+        var recheck = TimeSpan.FromSeconds(site.GetValue("RevalidateSeconds", 300.0));
+        var authorize = config["Discord:AuthorizeUrl"] ?? "https://discord.com/oauth2/authorize";
+        var api = (config["Discord:ApiUrl"] ?? "https://discord.com/api/v10").TrimEnd('/');
+
+        services.AddCascadingAuthenticationState();
+        services.AddAuthorization();
+        services.AddAuthentication(CookieScheme)
+            .AddCookie(CookieScheme, options =>
+            {
+                options.Cookie.Name = CookieName;
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                options.Cookie.SameSite = SameSiteMode.Lax;
+                options.Cookie.Path = "/";
+                options.ExpireTimeSpan = PlayerIdle;
+                options.SlidingExpiration = true;
+                options.LoginPath = "/signin";
+                options.AccessDeniedPath = "/signin/denied/forbidden";
+                options.ReturnUrlParameter = "returnUrl";
+                options.Events.OnSigningIn = context =>
+                {
+                    // An admin's session is shorter; the sliding renewal keeps the span it starts with.
+                    var now = context.Properties.IssuedUtc ?? TimeProvider.System.GetUtcNow();
+                    context.Properties.IssuedUtc = now;
+                    context.Properties.ExpiresUtc = now + (context.Principal?.IsInRole(AdminRole) == true
+                        ? AdminIdle : PlayerIdle);
+                    context.Properties.IsPersistent = true;
+                    return Task.CompletedTask;
+                };
+                options.Events.OnValidatePrincipal = context => Revalidate(context, recheck);
+                options.Events.OnRedirectToAccessDenied = context =>
+                {
+                    context.Response.Redirect(options.AccessDeniedPath);
+                    return Task.CompletedTask;
+                };
+            })
+            .AddOAuth(DiscordScheme, "Discord", options =>
+            {
+                // Without the Discord pair the handler still needs values; /signin then says sign-in is off.
+                options.ClientId = secrets.DiscordClientId ?? "0";
+                options.ClientSecret = secrets.DiscordClientSecret ?? "unset";
+                options.AuthorizationEndpoint = authorize;
+                options.TokenEndpoint = api + "/oauth2/token";
+                options.UserInformationEndpoint = api + "/users/@me";
+                options.CallbackPath = CallbackPath;
+                options.AccessDeniedPath = "/signin/denied/cancelled";
+                options.Scope.Clear();
+                options.Scope.Add("identify");
+                options.UsePkce = true;
+                options.SaveTokens = false;
+                options.SignInScheme = CookieScheme;
+                options.CorrelationCookie.Name = "__Secure-ssx3web-signin.";
+                options.Events.OnCreatingTicket = context => CreateTicket(context, rootAdmin);
+                options.Events.OnTicketReceived = context =>
+                {
+                    if (context.Properties?.Items.TryGetValue(DeniedKey, out var why) == true)
+                    {
+                        context.Response.Redirect("/signin/denied/" + why);
+                        context.HandleResponse();
+                    }
+                    return Task.CompletedTask;
+                };
+                options.Events.OnRemoteFailure = context =>
+                {
+                    context.Response.Redirect("/signin/denied/failed");
+                    context.HandleResponse();
+                    return Task.CompletedTask;
+                };
+            });
+        return services;
+    }
+
+    /// <summary>
+    /// After Discord: its user's id, then the hub's verdict. Only <c>ok</c> signs in; the reason otherwise goes in
+    /// the properties for <c>OnTicketReceived</c>, which sends the browser to the matching page.
+    /// </summary>
+    private static async Task CreateTicket(OAuthCreatingTicketContext context, string? rootAdmin)
+    {
+        var cancel = context.HttpContext.RequestAborted;
+        var discordId = await DiscordUserIdAsync(context, cancel);
+        if (discordId is null)
+        {
+            Deny(context, "failed");
+            return;
+        }
+        var hub = context.HttpContext.RequestServices.GetRequiredService<HubClient>();
+        var lookup = await hub.GetByDiscordAsync(discordId, cancel);
+        if (lookup is not { Outcome: HubOutcome.Ok, Value: { } verdict })
+        {
+            Deny(context, "unavailable");
+            return;
+        }
+        if (verdict.Status != "ok" || verdict.Id is not { } id)
+        {
+            Deny(context, verdict.Status == "banned" ? "banned" : "invite");
+            return;
+        }
+        var account = await hub.GetAccountAsync(id, cancel);
+        if (account is not { Outcome: HubOutcome.Ok, Value.Account: { } a })
+        {
+            Deny(context, "unavailable");
+            return;
+        }
+        if (a.Banned)
+        {
+            Deny(context, "banned");
+            return;
+        }
+        var now = TimeProvider.System.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, a.Id.ToString(CultureInfo.InvariantCulture)),
+            new(ClaimTypes.Name, a.Name),
+            new(SignedInClaim, now),
+            new(CheckedClaim, now),
+        };
+        if (rootAdmin is not null && discordId == rootAdmin)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, AdminRole));
+            claims.Add(new Claim(ClaimTypes.Role, RootRole));
+        }
+        context.Principal = new ClaimsPrincipal(new ClaimsIdentity(claims, DiscordScheme, ClaimTypes.Name,
+            ClaimTypes.Role));
+    }
+
+    private static async Task<string?> DiscordUserIdAsync(OAuthCreatingTicketContext context, CancellationToken cancel)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, context.Options.UserInformationEndpoint);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", context.AccessToken);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        try
+        {
+            using var response = await context.Backchannel.SendAsync(request, cancel);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+            using var user = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancel));
+            return user.RootElement.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
+                && id.GetString() is { Length: > 0 and <= 20 } value && value.All(char.IsAsciiDigit)
+                ? value
+                : null;
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or IOException)
+        {
+            return null;
+        }
+    }
+
+    private static void Deny(OAuthCreatingTicketContext context, string why)
+    {
+        context.Properties.Items[DeniedKey] = why;
+        context.Principal = new ClaimsPrincipal(new ClaimsIdentity());
+    }
+
+    /// <summary>
+    /// Every request: the 7-day limit; every <paramref name="recheck"/>, the hub's word on the account (banned or
+    /// deleted ends the session; a new rider name replaces the old). A hub that doesn't answer keeps the session and
+    /// is asked again a minute later.
+    /// </summary>
+    private static async Task Revalidate(CookieValidatePrincipalContext context, TimeSpan recheck)
+    {
+        var user = context.Principal;
+        var now = TimeProvider.System.GetUtcNow();
+        if (user?.AccountId() is not { } id || Seconds(user, SignedInClaim) is not { } signedIn
+            || now - signedIn > MaxSession)
+        {
+            await Reject(context);
+            return;
+        }
+        if (Seconds(user, CheckedClaim) is { } checkedAt && now - checkedAt < recheck)
+        {
+            return;
+        }
+        var hub = context.HttpContext.RequestServices.GetRequiredService<HubClient>();
+        var reply = await hub.GetAccountAsync(id, context.HttpContext.RequestAborted);
+        if (reply is { Outcome: HubOutcome.Ok, Value.Account: { } account })
+        {
+            if (account.Banned)
+            {
+                await Reject(context);
+                return;
+            }
+            context.ReplacePrincipal(Stamp(user, now, account.Name));
+            context.ShouldRenew = true;
+            return;
+        }
+        if (reply is { Outcome: HubOutcome.Error, Status: 404 })
+        {
+            await Reject(context);
+            return;
+        }
+        // Unreachable or an error: keep the session, and ask again in a minute rather than on every request.
+        context.ReplacePrincipal(Stamp(user, now - recheck + TimeSpan.FromMinutes(1), null));
+        context.ShouldRenew = true;
+    }
+
+    private static ClaimsPrincipal Stamp(ClaimsPrincipal user, DateTimeOffset checkedAt, string? name)
+    {
+        var identity = new ClaimsIdentity(user.Claims.Where(c => c.Type != CheckedClaim
+                && (name is null || c.Type != ClaimTypes.Name)),
+            user.Identity?.AuthenticationType, ClaimTypes.Name, ClaimTypes.Role);
+        identity.AddClaim(new Claim(CheckedClaim,
+            checkedAt.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)));
+        if (name is not null)
+        {
+            identity.AddClaim(new Claim(ClaimTypes.Name, name));
+        }
+        return new ClaimsPrincipal(identity);
+    }
+
+    private static DateTimeOffset? Seconds(ClaimsPrincipal user, string type) =>
+        long.TryParse(user.FindFirstValue(type), NumberStyles.None, CultureInfo.InvariantCulture, out var s)
+            ? DateTimeOffset.FromUnixTimeSeconds(s)
+            : null;
+
+    private static async Task Reject(CookieValidatePrincipalContext context)
+    {
+        context.RejectPrincipal();
+        await context.HttpContext.SignOutAsync(CookieScheme);
+    }
+}

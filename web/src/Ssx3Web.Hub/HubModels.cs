@@ -34,3 +34,46 @@ public sealed record HubStatus(
     HubRecordsState Records,
     DateTimeOffset StartedAt,
     long UptimeS);
+
+// Round WB2 (WEB.md 3.6, 4 "/account"): web sign-in and the account page.
+
+/// <summary>GET /i/v1/accounts/by-discord/{id} [ByDiscord]: <c>ok</c>, <c>banned</c> or <c>none</c>.</summary>
+public sealed record HubByDiscord(string Status, long? Id);
+
+/// <summary>A device's sign-in [Family]. Never a token or a hash.</summary>
+public sealed record HubFamily(
+    string Id,
+    string Device,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset LastUsedAt,
+    DateTimeOffset ExpiresAt);
+
+/// <summary>One account with its devices [AccountDetail]: the fields the site shows.</summary>
+public sealed record HubAccount(
+    long Id,
+    string Name,
+    bool NameSet,
+    DateTimeOffset CreatedAt,
+    bool Banned,
+    DateTimeOffset? NameCooldownUntil,
+    IReadOnlyList<HubFamily> Families);
+
+/// <summary>GET /i/v1/accounts/{id} [AccountReply].</summary>
+public sealed record HubAccountReply(HubAccount Account);
+
+/// <summary>A write's reply on an account [AccountChanged].</summary>
+public sealed record HubAccountChanged(HubAccount Account, bool Changed);
+
+/// <summary>
+/// GET /i/v1/names/{name} [NameVerdict]: <c>free</c>, <c>taken</c> (with suggestions), <c>reserved</c>,
+/// <c>invalid</c>, <c>cooldown</c> (with until) or <c>not_allowed</c>; the message is for people.
+/// </summary>
+public sealed record HubNameVerdict(
+    string Name,
+    string Status,
+    string Message,
+    IReadOnlyList<string>? Suggestions,
+    DateTimeOffset? Until);
+
+/// <summary>PUT /i/v1/accounts/{id}/name's body [RenameBody]. The site never sends <c>force</c> in WB2.</summary>
+public sealed record HubRenameBody(string Name);

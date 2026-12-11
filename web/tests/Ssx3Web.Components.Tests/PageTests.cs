@@ -35,7 +35,9 @@ public sealed class PageTests : HubTestContext
         {
             Render<Gallery>().Markup, Render<Home>().Markup, Render<NotFound>().Markup, Render<Status>().Markup,
             Render<Pages.Legal.Privacy>().Markup, Render<Pages.Legal.Terms>().Markup,
-            Render<Pages.Legal.Notices>().Markup,
+            Render<Pages.Legal.Notices>().Markup, Render<Pages.Account.SignIn>().Markup,
+            Render<Pages.Account.Denied>(p => p.Add(d => d.Why, "invite")).Markup,
+            Render<Pages.Account.AccountPage>().Markup,
             Render<Layout.SiteLayout>(p => p.Add(l => l.Body, b => b.AddContent(0, "page"))).Markup,
         };
         foreach (var markup in pages)

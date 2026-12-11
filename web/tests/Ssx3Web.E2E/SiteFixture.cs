@@ -17,12 +17,20 @@ namespace Ssx3Web.E2E;
 /// build output, outside Development, it can't serve the precompressed assets its manifest names (a browser asking
 /// for gzip gets a 404 for every stylesheet). It reads a real hub on its fixture (tests/Shared), with
 /// writes on and no status cache, and gets the secret on standard input as on the box; the Development site has no
-/// hub, so it shows the hub as unreachable.
+/// hub, so it shows the hub as unreachable. Round WB2: the Production site signs in against a fake Discord
+/// (FakeDiscord.cs) with the Discord pair on standard input too; fixture account 1002 is its root admin, and it asks
+/// the hub about a session every 2 s instead of every 5 minutes, with sign-in's rate limit out of the way.
 /// </summary>
 public sealed class SiteFixture : IAsyncLifetime
 {
     private readonly List<(Process Process, StringBuilder Log)> sites = [];
     private HubProcess? hub;
+
+    /// <summary>The root admin's Discord id in the Production site's configuration (fixture account 1002).</summary>
+    public const string RootAdminDiscordId = "100000000000001002";
+
+    /// <summary>The fake Discord the Production site signs in against.</summary>
+    public FakeDiscord Discord { get; private set; } = default!;
 
     /// <summary>The Development site.</summary>
     public Uri DevUrl { get; private set; } = default!;
@@ -44,6 +52,7 @@ public sealed class SiteFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         hub = await HubProcess.StartAsync(writes: true, CancellationToken.None);
+        Discord = new FakeDiscord(FreePort());
         DevUrl = Start("Development", null);
         ProdUrl = Start("Production", hub);
         await WaitReadyAsync(DevUrl);
@@ -60,6 +69,7 @@ public sealed class SiteFixture : IAsyncLifetime
             await Browser.CloseAsync();
         }
         Playwright?.Dispose();
+        Discord?.Dispose();
         foreach (var (process, _) in sites)
         {
             if (!process.HasExited)
@@ -75,7 +85,29 @@ public sealed class SiteFixture : IAsyncLifetime
     }
 
     /// <summary>Turns the hub's maintenance on with <paramref name="message"/>, or off when it is null.</summary>
-    public async Task SetMaintenanceAsync(string? message)
+    public Task SetMaintenanceAsync(string? message) => HubWriteAsync(message is null ? HttpMethod.Delete
+        : HttpMethod.Put, "i/v1/maintenance", message is null ? null
+        : System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["message"] = message }));
+
+    /// <summary>
+    /// Signs <paramref name="page"/>'s browser context in to the Production site as the Discord user
+    /// <paramref name="discordId"/> (the fixture's account N has the Discord id 100000000000000000 + N), through the
+    /// sign-in page's button; returns where the browser ended up.
+    /// </summary>
+    public async Task<string> SignInAsync(IPage page, string? discordId)
+    {
+        Discord.NextUser = discordId;
+        await page.GotoAsync(new Uri(ProdUrl, "/signin").ToString());
+        await page.GetByRole(AriaRole.Link, new() { Name = "Sign in with Discord" }).ClickAsync();
+        // Through the fake Discord and back: the account page, or the page saying why not.
+        await page.WaitForURLAsync(url => new Uri(url) is var u && u.Port == ProdUrl.Port
+            && (u.AbsolutePath == "/account"
+                || u.AbsolutePath.StartsWith("/signin/denied/", StringComparison.Ordinal)));
+        return new Uri(page.Url).AbsolutePath;
+    }
+
+    /// <summary>One write on the hub's internal API as account 1001 (e2e set-up, not the site's).</summary>
+    public async Task HubWriteAsync(HttpMethod method, string path, string? json = null)
     {
         var socket = hub!.SocketPath;
         using var handler = new SocketsHttpHandler
@@ -88,16 +120,13 @@ public sealed class SiteFixture : IAsyncLifetime
             },
         };
         using var http = new HttpClient(handler) { BaseAddress = new Uri("http://hub/") };
-        using var request = new HttpRequestMessage(message is null ? HttpMethod.Delete : HttpMethod.Put,
-            "i/v1/maintenance");
+        using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", hub.Secret);
         request.Headers.Add("X-Actor", "1001");
         request.Headers.Add("X-Reason", "e2e%20test");
-        if (message is not null)
+        if (json is not null)
         {
-            request.Content = new StringContent(
-                System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["message"] = message }),
-                Encoding.UTF8, "application/json");
+            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
         }
         using var response = await http.SendAsync(request);
         response.EnsureSuccessStatusCode();
@@ -146,6 +175,16 @@ public sealed class SiteFixture : IAsyncLifetime
             info.Environment["Hub__SecretSource"] = "stdin";
             info.Environment["Hub__StatusCacheSeconds"] = "0";
             info.Environment["Hub__UnreachableCacheSeconds"] = "0";
+            info.Environment["Discord__AuthorizeUrl"] = Discord.BaseUrl + "/oauth2/authorize";
+            info.Environment["Discord__ApiUrl"] = Discord.BaseUrl + "/api";
+            info.Environment["Site__RootAdminDiscordId"] = RootAdminDiscordId;
+            info.Environment["Site__RevalidateSeconds"] = "2";
+            info.Environment["Site__SignInPerMinute"] = "1000";
+        }
+        else
+        {
+            // The Development site serves no sign-in tests: a low limit, which AccountTests checks.
+            info.Environment["Site__SignInPerMinute"] = "5";
         }
 
         var log = new StringBuilder();
@@ -158,7 +197,8 @@ public sealed class SiteFixture : IAsyncLifetime
         if (withHub is not null)
         {
             // As the box's unit does: the env file on standard input, then end of file.
-            process.StandardInput.Write($"# e2e\nSSX3_INTERNAL_SECRET={withHub.Secret}\n");
+            process.StandardInput.Write($"# e2e\nSSX3_INTERNAL_SECRET={withHub.Secret}\n"
+                + $"DISCORD_CLIENT_ID={FakeDiscord.ClientId}\nDISCORD_CLIENT_SECRET={FakeDiscord.ClientSecret}\n");
             process.StandardInput.Close();
         }
         sites.Add((process, log));

@@ -25,10 +25,12 @@ WUID=$(id -u ssx3web) WGID=$(getent group ssx3web | cut -d: -f3)
 install -d -o root -g ssx3web -m 0750 /srv/ssx3/web/releases
 install -d -o ssx3web -g ssx3web -m 0700 /srv/ssx3/web/data
 
-# 3. /etc/ssx3/web.env: the uid, the gid and the names the site answers (every name on Caddy's site line, and
-#    loopback for /healthz). A move to a new domain lists both, the new one first (`new.example, old.example {`;
-#    the hub's install.sh, OPS.md 1): the first is the site's own name (web.caddy sends browsers there), and all of
-#    them are allowed hosts. Rewritten each time from the box itself; nothing secret (WEB.md 3.6).
+# 3. /etc/ssx3/web.env: the uid, the gid, the root admin and the names the site answers (every name on Caddy's site
+#    line, and loopback for /healthz). A move to a new domain lists both, the new one first
+#    (`new.example, old.example {`; the hub's install.sh, OPS.md 1): the first is the site's own name (web.caddy sends
+#    browsers there), and all of them are allowed hosts. Rewritten each time from the box itself; nothing secret
+#    (WEB.md 3.6). The root admin's Discord id (WEB.md 3.6, Q-WEB6) is set by hand on the box, never in git: a rewrite
+#    keeps the line as it was.
 site_re='!/^[[:space:]]*#/ && NF >= 2 && $NF == "{" && $1 !~ /^[({]/'
 names=$(awk "$site_re"' {sub(/[[:space:]]*\{[[:space:]]*$/, ""); gsub(/,/, " "); print; exit}' /etc/caddy/Caddyfile)
 hosts=
@@ -39,12 +41,18 @@ for name in $names; do
 done
 [ -n "$hosts" ] || { echo "no site address in /etc/caddy/Caddyfile"; exit 1; }
 canonical=${hosts%%;*}
+root_admin=
+[ -f /etc/ssx3/web.env ] && root_admin=$(sed -n 's/^WEB_ROOT_ADMIN_DISCORD_ID=//p' /etc/ssx3/web.env | tail -1)
+[[ $root_admin =~ ^[0-9]{0,20}$ ]] \
+    || { echo "WEB_ROOT_ADMIN_DISCORD_ID in /etc/ssx3/web.env isn't a Discord id"; exit 1; }
 cat > /etc/ssx3/web.env.new <<EOT
 # /etc/ssx3/web.env (web/deploy/install-web.sh rewrites it): the website's settings. Nothing secret: the internal
 # API's secret comes on standard input (/etc/ssx3/discord.env).
 WEB_UID=$WUID
 WEB_GID=$WGID
 WEB_ALLOWED_HOSTS=$hosts;localhost;127.0.0.1
+# The root admin's Discord id (set by hand; kept by a rewrite; empty: none).
+WEB_ROOT_ADMIN_DISCORD_ID=$root_admin
 EOT
 chmod 0600 /etc/ssx3/web.env.new
 mv -f /etc/ssx3/web.env.new /etc/ssx3/web.env

@@ -1,0 +1,42 @@
+@page "/signin/denied/{Why}"
+@* Round WB2 (WEB.md 3.6): why a sign-in didn't happen. The hub decides who may sign in; each reason says only what
+   the rider can do about it. *@
+
+<PageTitle>Not signed in - SSX 3 Online</PageTitle>
+
+<HubPlate>Not signed in</HubPlate>
+<div class="site-wrap site-stack">
+    <HubPanel Cut="HubCut.M" Class="site-prose">
+        <h2 class="hub-title">@Title</h2>
+        <p class="site-text">@Text</p>
+        <p><HubButton Kind="HubButtonKind.Secondary" Href="">Home</HubButton></p>
+    </HubPanel>
+</div>
+
+@code {
+    /// <summary>banned, invite, cancelled, unavailable, forbidden or failed.</summary>
+    [Parameter] public string Why { get; set; } = "";
+
+    private string Title => Why switch
+    {
+        "banned" => "This account can't sign in",
+        "invite" => "SSX 3 Online is invite-only",
+        "cancelled" => "Sign-in cancelled",
+        "unavailable" => "Signing in isn't available right now",
+        "forbidden" => "Not allowed",
+        _ => "Sign-in didn't work",
+    };
+
+    private string Text => Why switch
+    {
+        "banned" => "This Discord account is banned from the alpha. If you think that's a mistake, ask the alpha's "
+            + "team.",
+        "invite" => "This Discord account has no SSX 3 Online account yet. Accounts start in the game: redeem your "
+            + "invite in the game's sign-in, then sign in here.",
+        "cancelled" => "Discord didn't share your account, so you aren't signed in. You can try again any time.",
+        "unavailable" => "The website couldn't reach the game server, or signing in on the website is off. Try again "
+            + "later; the game's own sign-in is not affected.",
+        "forbidden" => "Your account can't open that page.",
+        _ => "Something went wrong between the website and Discord. Try again.",
+    };
+}

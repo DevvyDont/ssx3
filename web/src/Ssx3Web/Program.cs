@@ -1,10 +1,12 @@
 // Round WB0 (WEB.md 3.4, 7): the SSX 3 Online website. Public pages render as static SSR; the admin panel
 // (round WB3) runs Interactive Server. The hub stays the only authority (WEB.md 3.2): this process never reads the
 // hub's files. Round WB1 (WEB.md 3.5 H2, 3.6, 3.8): the hub's internal API, its secret read once at start, and
-// the site behind Caddy.
+// the site behind Caddy. Round WB2 (WEB.md 3.6): Discord sign-in and the session cookie.
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Ssx3Web;
+using Ssx3Web.Account;
 using Ssx3Web.Components;
 using Ssx3Web.Hub;
 
@@ -16,6 +18,25 @@ var secrets = HubSecrets.Load(builder.Configuration["Hub:SecretSource"]);
 builder.Services.AddSsx3Hub(builder.Configuration, secrets);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddSiteAuth(builder.Configuration, secrets);
+
+// Sign-in is rate-limited per caller (WEB.md 7): its pages, Discord's callback (a sign-in is 3-4 requests). Nothing
+// else is limited here.
+var signInPerMinute = builder.Configuration.GetValue("Site:SignInPerMinute", 30);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        context.Request.Path.StartsWithSegments("/signin") || context.Request.Path.StartsWithSegments(
+            SiteAuth.CallbackPath)
+            ? RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "-",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = signInPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                })
+            : RateLimitPartition.GetNoLimiter("-"));
+});
 
 // No Server header: Caddy sends its own, and the site's stack is nobody's business (WB1's deploy).
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
@@ -48,7 +69,12 @@ if (!app.Environment.IsDevelopment())
 app.UseSecurityHeaders();
 app.UseDevelopmentOnlyPaths(app.Environment);
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UsePrivateNoStore();
+app.UseAuthorization();
 app.MapSiteEndpoints();
+app.MapAccountEndpoints();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     // Blazor sends its own frame-ancestors policy with compressed WebSockets; make it agree with ours (WEB.md 7).

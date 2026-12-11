@@ -1,0 +1,196 @@
+@page "/account"
+@* Round WB2 (WEB.md 4 "/account", 3.6): the signed-in rider's own account: the rider name (renamed with the hub's own
+   rules and cooldown), the devices signed in to the game (each can be signed out), the data export, and signing out of
+   the website. Static SSR with plain forms; every change is the hub's, made as this account (X-Actor). *@
+@attribute [Authorize]
+@inject HubClient Hub
+@inject NavigationManager Navigation
+
+<PageTitle>Your account - SSX 3 Online</PageTitle>
+
+<HubPlate>Account</HubPlate>
+<div class="site-wrap site-stack">
+    @if (Notice is { } notice)
+    {
+        <p class="site-notice site-notice--good" role="status">@notice</p>
+    }
+    else if (Done == "export")
+    {
+        <p class="site-notice" role="status">Your data couldn't be read from the game server. Try again later.</p>
+    }
+    @if (account is null)
+    {
+        <HubPanel Cut="HubCut.M">
+            <p class="site-notice">Your account couldn't be read from the game server. Try again later.</p>
+        </HubPanel>
+    }
+    else
+    {
+        <HubPanel Title="Rider name" Cut="HubCut.M" Class="site-prose">
+            <dl class="site-pairs">
+                <div><dt>Rider name</dt><dd>@(account.NameSet ? account.Name : "Not chosen yet")</dd></div>
+                <div><dt>Member since</dt><dd>@AccountText.Date(account.CreatedAt)</dd></div>
+                @if (role is not null)
+                {
+                    <div><dt>Role</dt><dd>@role</dd></div>
+                }
+            </dl>
+            <form method="post" @formname="rename" @onsubmit="RenameAsync" class="site-form">
+                <AntiforgeryToken />
+                <label class="site-label" for="rider-name">New rider name</label>
+                <input id="rider-name" class="site-input" name="NewName" value="@NewName" autocomplete="off"
+                       minlength="3" maxlength="12" pattern="[A-Za-z0-9_\-]{3,12}" required
+                       aria-describedby="@DescribedBy" />
+                <p id="rider-name-help" class="site-help">3 to 12 letters, digits, - or _.
+                    @AccountText.Cooldown(account.NameCooldownUntil)</p>
+                @if (renameError is not null)
+                {
+                    <p id="rider-name-error" class="site-error" role="alert">@renameError</p>
+                    @if (suggestions is { Count: > 0 })
+                    {
+                        <p class="site-help">Free names: @string.Join(", ", suggestions)</p>
+                    }
+                }
+                <HubButton Type="submit">Change name</HubButton>
+            </form>
+        </HubPanel>
+
+        <HubPanel Title="Devices" Cut="HubCut.M" Class="site-prose">
+            <p class="site-text">Where your account is signed in to the game. Signing a device out makes it sign in
+                again with Discord; it doesn't affect this website.</p>
+            @if (deviceError is not null)
+            {
+                <p class="site-error" role="alert">@deviceError</p>
+            }
+            @if (account.Families.Count == 0)
+            {
+                <p class="site-text hub-muted">No device is signed in.</p>
+            }
+            else
+            {
+                <form method="post" @formname="device" @onsubmit="SignOutDeviceAsync">
+                    <AntiforgeryToken />
+                    <ul class="site-devices">
+                        @foreach (var family in account.Families)
+                        {
+                            <li class="site-device">
+                                <div>
+                                    <p class="site-device__name">@family.Device</p>
+                                    <p class="site-help">Signed in @AccountText.Date(family.CreatedAt) · last used
+                                        @AccountText.Date(family.LastUsedAt)</p>
+                                </div>
+                                <HubButton Type="submit" Kind="HubButtonKind.Secondary" name="Family" value="@family.Id"
+                                           aria-label="@AccountText.SignOutLabel(family)">Sign out</HubButton>
+                            </li>
+                        }
+                    </ul>
+                </form>
+            }
+        </HubPanel>
+
+        <HubPanel Title="Your data" Cut="HubCut.M" Class="site-prose">
+            <p class="site-text">Everything the game server holds about your account, as a JSON file.</p>
+            @* No download attribute: the answer's Content-Disposition makes it a download, and a failure is a
+               redirect to this page with a notice, which the attribute would save as a file. *@
+            <p><HubButton Kind="HubButtonKind.Secondary" Href="account/export" data-enhance-nav="false">Download my
+                data</HubButton></p>
+        </HubPanel>
+    }
+
+    <HubPanel Title="This website" Cut="HubCut.M" Class="site-prose">
+        <p class="site-text">Signing out removes the website's sign-in cookie from this browser. The game stays signed
+            in.</p>
+        <form method="post" action="signout">
+            <HubButton Type="submit" Kind="HubButtonKind.Secondary">Sign out of the website</HubButton>
+        </form>
+    </HubPanel>
+</div>
+
+@code {
+    private HubAccount? account;
+    private string? role;
+    private string? renameError;
+    private IReadOnlyList<string>? suggestions;
+    private string? deviceError;
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    [SupplyParameterFromForm(FormName = "rename")] private string? NewName { get; set; }
+
+    [SupplyParameterFromForm(FormName = "device")] private string? Family { get; set; }
+
+    [SupplyParameterFromQuery(Name = "done")] private string? Done { get; set; }
+
+    private string? Notice => Done switch
+    {
+        "renamed" => "Your rider name is changed. The game shows it the next time it signs in.",
+        "device" => "That device is signed out.",
+        _ => null,
+    };
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        if (await Me() is not { } id)
+        {
+            return;
+        }
+        var user = (await Auth!).User;
+        role = user.IsInRole(SiteAuth.RootRole) ? "Root admin" : user.IsInRole(SiteAuth.AdminRole) ? "Admin" : null;
+        var reply = await Hub.GetAccountAsync(id, Cancel);
+        account = reply is { Outcome: HubOutcome.Ok, Value.Account: { } a } ? a : null;
+    }
+
+    private async Task RenameAsync()
+    {
+        if (account is null || await Me() is not { } id)
+        {
+            return;
+        }
+        var name = NewName?.Trim() ?? "";
+        var check = await Hub.CheckNameAsync(name.Length == 0 ? "-" : name, Cancel);
+        if (check is not { Outcome: HubOutcome.Ok, Value: { } verdict })
+        {
+            renameError = "The name couldn't be checked. Try again later.";
+            return;
+        }
+        if (verdict.Status != "free")
+        {
+            renameError = verdict.Message;
+            suggestions = verdict.Suggestions;
+            return;
+        }
+        var result = await Hub.RenameAsync(id, name, id, "rename on the website", Cancel);
+        if (result.Outcome != HubOutcome.Ok)
+        {
+            renameError = result.Message ?? "The name couldn't be changed. Try again later.";
+            return;
+        }
+        Navigation.NavigateTo("account?done=renamed");
+    }
+
+    private async Task SignOutDeviceAsync()
+    {
+        if (account is null || await Me() is not { } id || Family is not { Length: > 0 } family
+            || account.Families.All(f => f.Id != family))
+        {
+            deviceError = "That device isn't signed in.";
+            return;
+        }
+        var result = await Hub.SignOutDeviceAsync(id, family, id, "device signed out on the website", Cancel);
+        if (result.Outcome != HubOutcome.Ok)
+        {
+            deviceError = result.Message ?? "The device couldn't be signed out. Try again later.";
+            return;
+        }
+        Navigation.NavigateTo("account?done=device");
+    }
+
+    private string DescribedBy => renameError is null ? "rider-name-help" : "rider-name-help rider-name-error";
+
+    private CancellationToken Cancel => Context?.RequestAborted ?? CancellationToken.None;
+
+    private async Task<long?> Me() => Auth is null ? null : (await Auth).User.AccountId();
+}

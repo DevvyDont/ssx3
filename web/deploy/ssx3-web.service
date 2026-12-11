@@ -11,7 +11,9 @@
 #   still connects). Nothing of the hub's: no state/, runs/, discs/ or crash/.
 # - Secrets: systemd opens /etc/ssx3/discord.env as standard input and `docker run -i` hands it to the site, which
 #   reads SSX3_INTERNAL_SECRET there once (Hub__SecretSource=stdin). Never --env-file or -e: nothing secret in an
-#   environment, the image or a log. /etc/ssx3/web.env (install-web.sh) holds only the uid, gid and allowed hosts.
+#   environment, the image or a log. The Discord client id and secret (website sign-in, round WB2) come the same way.
+#   /etc/ssx3/web.env (install-web.sh) holds the uid, gid, allowed hosts and the root admin's Discord id (Q-WEB6: set
+#   on the box only, never in git; empty means no root admin).
 # - The memory cap and budget: WEB.md 3.8 (idle under 150 MB, cap 400 MB).
 [Unit]
 Description=SSX 3 Online: the website
@@ -32,7 +34,8 @@ ExecStart=/usr/bin/docker run --rm --name ssx3-web --pull never --init --network
     --memory 400m --memory-swap 400m --pids-limit 256 --cpu-shares 256 \
     --cap-drop ALL --security-opt no-new-privileges --log-driver none -i \
     -e ASPNETCORE_ENVIRONMENT=Production -e ASPNETCORE_URLS=http://127.0.0.1:47810 \
-    -e AllowedHosts=${WEB_ALLOWED_HOSTS} -e Logging__Console__FormatterName=systemd \
+    -e AllowedHosts=${WEB_ALLOWED_HOSTS} -e Site__RootAdminDiscordId=${WEB_ROOT_ADMIN_DISCORD_ID} \
+    -e Logging__Console__FormatterName=systemd \
     -e Hub__SocketPath=/web/sock/internal.sock -e Hub__SecretSource=stdin -e DataProtection__KeysPath=/data/keys \
     -e DOTNET_EnableDiagnostics=0 -e HOME=/tmp \
     -v /srv/ssx3/web/current:/app:ro \

@@ -1,13 +1,21 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Ssx3Web.Hub;
 
 /// <summary>
 /// Round WB1: System.Text.Json's source-generated metadata for the hub's replies: snake_case names, unknown fields
-/// ignored (a field the hub adds needs no new version: HUB.md 40.3).
+/// ignored (a field the hub adds needs no new version: HUB.md 40.3). Round WB2: the account calls, and the export
+/// passed through as it came (JsonElement).
 /// </summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower,
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip)]
 [JsonSerializable(typeof(HubError))]
 [JsonSerializable(typeof(HubStatus))]
+[JsonSerializable(typeof(HubByDiscord))]
+[JsonSerializable(typeof(HubAccountReply))]
+[JsonSerializable(typeof(HubAccountChanged))]
+[JsonSerializable(typeof(HubNameVerdict))]
+[JsonSerializable(typeof(HubRenameBody))]
+[JsonSerializable(typeof(JsonElement))]
 internal sealed partial class HubJson : JsonSerializerContext;

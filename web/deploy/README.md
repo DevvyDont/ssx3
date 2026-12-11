@@ -27,15 +27,21 @@ domain: they come from the box itself at install.
   manager), pinned by digest; the release mounted read-only at `/app`; `--read-only`, `--cap-drop ALL`,
   `no-new-privileges`, 400 MB of memory (no swap), 256 pids, a quarter of the hub's CPU weight; host networking with
   Kestrel on `127.0.0.1:47810` only.
-- **Settings:** `/etc/ssx3/web.env` (install-web.sh rewrites it): the uid, the gid, and the host names the site answers
-  (every name on Caddy's site line, and loopback for `/healthz`). Everything else is in the unit.
+- **Settings:** `/etc/ssx3/web.env` (install-web.sh rewrites it): the uid, the gid, the host names the site answers
+  (every name on Caddy's site line, and loopback for `/healthz`), and `WEB_ROOT_ADMIN_DISCORD_ID`, the root admin's
+  Discord id (WEB.md 3.6). That one is set by hand on the box and never in git; a rewrite keeps it, and empty means
+  no root admin. Everything else is in the unit.
 - **The site's own name** is the first on Caddy's site line: a move to a new domain lists both, the new one first
   (`new.example, old.example {`). install-web.sh writes it into the web mode in place of `WEB_CANONICAL`; a browser
   on another name gets a 308 to it, while the hub's routes, `/alpha/*` and `/healthz` answer on every name. Re-run
   install-web.sh after the site line changes (then `systemctl reload caddy` if the web mode is the site's).
-- **The secret:** the internal API's bearer, `SSX3_INTERNAL_SECRET`, a line of `/etc/ssx3/discord.env` (the hub's
-  install made it). systemd hands that file to the container's standard input; the site reads it once at start. It
-  is never in an environment variable, the image, a log or git.
+- **The secrets:** the internal API's bearer, `SSX3_INTERNAL_SECRET`, and for the website's sign-in the Discord
+  application's `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` (the game's application), lines of
+  `/etc/ssx3/discord.env` (the hub's install made it). systemd hands that file to the container's standard input; the
+  site reads it once at start. They are never in an environment variable, the image, a log or git. Without the
+  Discord pair the site runs with sign-in off.
+- **Sign-in's redirect:** the Discord application lists `https://SITE/signin-discord` (the site's own name) as a
+  redirect, next to the game's. Sign-in works on the site's own name only (other names get the 308 first).
 - **Logs:** journald (`journalctl -u ssx3-web`), the systemd format with priorities; no IP addresses; kept 14 days
   (`MaxRetentionSec` in the hub's `journald-ssx3.conf`).
 
@@ -55,6 +61,16 @@ domain: they come from the box itself at install.
    game's sign-in still working (`/device`, `/auth/...` are still the hub's). **Rollback:** `sudo ssx3-ops site hub`.
 6. **Measure the memory** (WEB.md 3.8: idle under 150 MB, cap 400 MB): `sudo ssx3-ops web memory` when idle, then
    after a few page loads, and during a race. Record it in the box's runbook.
+
+## Website sign-in (round WB2, in this order)
+
+1. **The root admin:** in `/etc/ssx3/web.env`, set `WEB_ROOT_ADMIN_DISCORD_ID=` to the root admin's Discord id (by
+   hand; install-web.sh keeps it). Copy the new `web/deploy/` and run `sudo ./install-web.sh` (the unit passes it on).
+2. **The hub's writes** (the hub's runbook, between races): maintenance on, `SSX3_INTERNAL_WRITES=1` in `hub.env`, the
+   hub restarted, its log says the internal writes are on, maintenance off.
+3. **The WB2 release:** steps 3 and 4 of the first install (`release-add`, `release-use`, `status`).
+4. **Check it:** sign in at `/signin` with an alpha account; `/account` shows its rider name and devices; sign out.
+   A Discord account without an alpha account is sent to `/signin/denied/invite`.
 
 ## Later
 

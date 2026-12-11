@@ -63,3 +63,19 @@
 .site-prose li + li { margin-top: 6px; }
 .site-prose { max-width: 880px; }
 .site-text + .site-facts { margin-top: 16px; }
+
+/* Round WB2: the account page: its forms (label above the field, help and error below) and the devices list. */
+.site-form { display: grid; gap: 8px; max-width: 480px; margin-top: 20px; }
+.site-label { font-weight: 600; color: var(--ink); }
+.site-input { min-height: 44px; padding: 8px 12px; font: inherit; color: var(--ink);
+  background: rgb(2 18 30 / .72); border: 1px solid var(--panel-line); border-radius: 0; }
+.site-input:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; border-color: var(--white); }
+.site-help { margin: 0; color: var(--muted); font-size: 15px; }
+.site-error { margin: 0; color: var(--gap); font-weight: 600; }
+.site-form .hub-btn { justify-self: start; margin-top: 4px; }
+.site-notice--good { background: rgb(184 240 60 / .10); border-left-color: var(--lime); }
+.site-devices { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+.site-device { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: 12px 16px; border: 1px solid var(--panel-line); background: rgb(2 18 30 / .4); }
+.site-device p { margin: 0; }
+.site-device__name { font-weight: 600; color: var(--ink); }

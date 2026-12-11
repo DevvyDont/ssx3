@@ -1,0 +1,46 @@
+@page "/signin"
+@* Round WB2 (WEB.md 3.6, 4): signing in to the website with Discord, the same Discord application as the game's
+   sign-in. The website creates no accounts: a Discord account the game server doesn't know is told how to join
+   (Denied). *@
+@inject HubSecrets Secrets
+
+<PageTitle>Sign in - SSX 3 Online</PageTitle>
+
+<HubPlate>Sign in</HubPlate>
+<div class="site-wrap site-stack">
+    <HubPanel Cut="HubCut.M" Class="site-prose">
+        @if (signedIn)
+        {
+            <p class="site-text">You're signed in. <a href="account">Your account</a></p>
+        }
+        else if (Secrets.HasDiscord)
+        {
+            <p class="site-text">Sign in with the Discord account you use in the game. Discord tells the website your
+                Discord id only; the website keeps a sign-in cookie on this browser until you sign out.</p>
+            @* A full page load, not Blazor's enhanced navigation: the answer is a redirect to Discord. *@
+            <p><HubButton Href="@DiscordUrl" data-enhance-nav="false">Sign in with Discord</HubButton></p>
+            <p class="site-text hub-muted">New to the alpha? Accounts start in the game: redeem your invite in the
+                game's sign-in first.</p>
+        }
+        else
+        {
+            <p class="site-notice">Signing in on the website isn't available right now. The game's own sign-in is not
+                affected.</p>
+        }
+    </HubPanel>
+</div>
+
+@code {
+    private bool signedIn;
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    private string DiscordUrl =>
+        "signin/discord?returnUrl=" + Uri.EscapeDataString(AccountEndpoints.LocalUrl(ReturnUrl));
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() =>
+        signedIn = Auth is not null && (await Auth).User.AccountId() is not null;
+}

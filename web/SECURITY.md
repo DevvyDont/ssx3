@@ -35,8 +35,8 @@ walk, then keep one version throughout.
   or configuration. Without one the site runs and shows the hub as unreachable. The tests make a fresh random secret
   each run.
 - **The hub over a Unix socket only** (`HubConnection.cs`): no redirects, cookies or proxy; a 5 s timeout; replies
-  over 8 MiB refused; a reply the site can't read is an error, never a guess. The site writes nothing to the hub in
-  WB1 (writes stay off on the hub: `SSX3_INTERNAL_WRITES`).
+  over 8 MiB refused; a reply the site can't read is an error, never a guess. WB1 wrote nothing; WB2's writes are
+  below (the hub takes them only with `SSX3_INTERNAL_WRITES` on).
 - **The contract** (`contracts/internal-api.json`): every hub reply the site reads is checked field by field against
   the real hub in CI (`build.sh contract`); a field the contract doesn't list fails.
 - **HSTS from the app** (`max-age` 180 days) outside Development, over HTTPS only: Caddy forwards the scheme
@@ -45,30 +45,56 @@ walk, then keep one version throughout.
   `web.caddy` refuses the path too. It says "ok" and the hub's state, nothing else.
 - **`/robots.txt`** disallows everything until WB7, beside the `noindex` meta and the app's `X-Robots-Tag` (the app
   sends it: the box's Caddy 2.6.2 never sent the Caddyfile's `header >X-Robots-Tag`). No `Server` header from Kestrel.
-- **No cookies on public pages:** the browser tests check every WB1 page for `Set-Cookie`.
+- **No cookies on public pages:** the browser tests check every public page for `Set-Cookie`; only signing in sets
+  one (WB2, below).
 - **The legal pages** (`/legal/privacy`, `/legal/terms`, `/legal/notices`): the privacy page lists exactly what the
   alpha stores (WEB.md section 2, "Privacy"); the terms carry the 13+ line.
+
+## In place since WB2 (website sign-in)
+
+- **Discord OAuth** (`Account/SiteAuth.cs`), ASP.NET Core's own OAuth handler (no third-party package): the game's
+  Discord application, scope `identify` only, PKCE (S256), the state checked against a `__Secure-` correlation
+  cookie, callback `/signin-discord`, no tokens kept. The client id and secret come on standard input with the
+  internal secret (`HubSecrets.cs`; never the environment); without them sign-in is off. The site creates no
+  accounts: the hub's `by-discord` answers ok, banned or none, and only ok signs in (banned and unknown ids get a page
+  saying why).
+- **The session:** one cookie, `__Host-ssx3web` (Secure, HttpOnly, SameSite=Lax, path `/`), Data Protection
+  encrypted; it holds the account id, rider name and roles, never the Discord id. Players 8 hours sliding, admins
+  1 hour, 7 days at most from sign-in. Every 5 minutes the hub is asked again: a ban or a deleted account ends the
+  session at the next request; an unreachable hub is asked again a minute later. Signing out is a POST.
+- **The root admin** (Q-WEB6) is a Discord id in the box's `/etc/ssx3/web.env`, never in git; it gets the `admin`
+  and `root` roles at sign-in. Other admins come with WB3.
+- **Forged requests:** .NET 11's cross-origin check (`Sec-Fetch-Site`, then `Origin`) on every POST; the account
+  forms and `/signout` refuse a cross-site POST with 400 (the browser tests forge both). No state-changing GETs.
+- **Open redirects:** the return address after sign-in is a local path only (`AccountEndpoints.LocalUrl`).
+- **No caching of a signed-in user's pages:** every response to a signed-in user is `Cache-Control: no-store`
+  unless it sets its own (the static files; `SecurityHeaders.UsePrivateNoStore`).
+- **Rate limit:** sign-in (`/signin*`, `/signin-discord`) allows 30 requests a minute per caller.
+- **Writes to the hub** (`HubClient.WriteAsync`): each names its actor (`X-Actor`: the signed-in account) and a
+  reason (`X-Reason`); a player writes only to their own account (rename after the hub's name check, sign out a
+  device). The export is the hub's, served as a download to its owner only.
 
 ## ASVS chapters (4.0 numbering)
 
 - **V1 Architecture and threat modelling:** WEB.md 3 and 7's threat notes; review at WB7.
-- **V2 Authentication:** planned for WB2: Discord OAuth (`identify` only), no local passwords, a sign-in rate limit.
-- **V3 Session management:** planned for WB2: a `__Host-` cookie (Secure, HttpOnly, SameSite=Lax); players 8 hours
-  sliding and 7 days at most, admins 1 hour idle; status and roles revalidated every 5 minutes.
-- **V4 Access control:** planned for WB2-WB3: a policy per action, checked on the server; a fresh sign-in for
-  destructive admin actions.
+- **V2 Authentication:** Discord OAuth (`identify` only, PKCE), no local passwords, a sign-in rate limit (WB2).
+- **V3 Session management:** a `__Host-` cookie (Secure, HttpOnly, SameSite=Lax); players 8 hours sliding and 7 days
+  at most, admins 1 hour; status revalidated every 5 minutes (WB2). Roles from web.db with WB3.
+- **V4 Access control:** WB2: a player's pages and writes act on their own account only, checked on the server;
+  planned for WB3: a policy per admin action, a fresh sign-in for destructive admin actions.
 - **V5 Validation, sanitisation and encoding:** rider names render as text only (the WB0 components); planned for
   WB6: Markdig plus an allow-list sanitizer for news.
-- **V6 Stored cryptography:** planned for WB2: Data Protection keys on disk, mode 0700 (Q-WEB10: encrypted at rest
-  or not).
+- **V6 Stored cryptography:** Data Protection keys on disk in the site's own folder, mode 0700, not encrypted at
+  rest (Q-WEB10: file permissions for the alpha).
 - **V7 Error handling and logging:** the error page (above); the site logs no IP addresses (ASP.NET Core's request
   logs are off at `Warning`); planned for WB1's deploy: journald, 14 days (`MaxRetentionSec`).
-- **V8 Data protection:** public pages show rider names only; planned for WB2-WB7: data export and deletion.
+- **V8 Data protection:** public pages show rider names only; the data export on `/account` (WB2); deletion
+  planned (Q-WEB8).
 - **V9 Communication:** Caddy terminates TLS (WEB.md 3.9); the site listens on loopback only.
 - **V10 Malicious code:** the supply-chain checks (above).
 - **V11 Business logic:** planned for WB3-WB5: no state-changing GETs; an audit log entry for every admin write.
 - **V12 Files and resources:** not applicable while the site takes no uploads (none are planned).
 - **V13 API and web service:** the internal API's bearer secret and the contract tests (WB1, above); `X-Actor` /
-  `X-Reason` on writes from WB3.
+  `X-Reason` on every write (WB2).
 - **V14 Configuration:** the headers and `/dev` gating (above); the secret on standard input (WB1, above; the hub
   does the same, so `/proc/PID/environ` holds nothing secret).

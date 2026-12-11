@@ -1,3 +1,6 @@
+using Microsoft.Net.Http.Headers;
+using Ssx3Web.Account;
+
 namespace Ssx3Web;
 
 /// <summary>
@@ -36,6 +39,28 @@ internal static class SecurityHeaders
             headers["Permissions-Policy"] = PermissionsPolicy;
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
             headers["X-Robots-Tag"] = RobotsTag;
+            return next(context);
+        });
+
+    /// <summary>
+    /// Round WB2: a signed-in user's responses are <c>no-store</c> (their account page, devices and export never sit
+    /// in a browser's or a proxy's cache), unless a response sets its own Cache-Control (the static files). After
+    /// UseAuthentication, which tells who is signed in.
+    /// </summary>
+    internal static IApplicationBuilder UsePrivateNoStore(this IApplicationBuilder app) =>
+        app.Use((context, next) =>
+        {
+            if (context.User.AccountId() is not null)
+            {
+                context.Response.OnStarting(() =>
+                {
+                    if (!context.Response.Headers.ContainsKey(HeaderNames.CacheControl))
+                    {
+                        context.Response.Headers.CacheControl = "no-store";
+                    }
+                    return Task.CompletedTask;
+                });
+            }
             return next(context);
         });
 

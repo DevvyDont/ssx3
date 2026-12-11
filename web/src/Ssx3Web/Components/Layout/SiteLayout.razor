@@ -1,5 +1,6 @@
 @* Round WB0 (WEB.md 6.2, 6.6): the page frame: the backdrop, main, and the footer every page carries. Round WB1
-   (WEB.md 4, 5): the header: the site's name, its pages, and the server's state (linked to /status). *@
+   (WEB.md 4, 5): the header: the site's name, its pages, and the server's state (linked to /status). Round WB2:
+   "Sign in", or the rider's account. *@
 @inherits LayoutComponentBase
 @inject HubStatusService ServerStatus
 @inject NavigationManager Navigation
@@ -12,6 +13,14 @@
                 <ul>
                     <li><a href="" aria-current="@Current("")">Home</a></li>
                     <li><a href="status" aria-current="@Current("status")">Status</a></li>
+                    @if (signedIn)
+                    {
+                        <li><a href="account" aria-current="@Current("account")">Account</a></li>
+                    }
+                    else
+                    {
+                        <li><a href="signin" aria-current="@Current("signin")">Sign in</a></li>
+                    }
                 </ul>
             </nav>
             @if (snapshot is { } s)
@@ -50,9 +59,16 @@
 
 @code {
     private HubStatusSnapshot? snapshot;
+    private bool signedIn;
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
 
     /// <inheritdoc />
-    protected override async Task OnInitializedAsync() => snapshot = await ServerStatus.GetAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        signedIn = Auth is not null && (await Auth).User.AccountId() is not null;
+        snapshot = await ServerStatus.GetAsync();
+    }
 
     private string? Current(string page)
     {
