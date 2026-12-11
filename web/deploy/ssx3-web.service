@@ -3,6 +3,7 @@
 #
 # - The image is Microsoft's ASP.NET Core runtime, chiseled (no shell, no package manager), pinned by digest below;
 #   the published site is mounted read-only from the release in use (/srv/ssx3/web/current). No image is built.
+#   The entrypoint is set here (the image's is /usr/bin/dotnet with `--info`), so the run doesn't depend on it.
 # - It runs as the box's ssx3web user (not ssx3: the race servers can't become it), read-only, with no capabilities;
 #   the only writable folder is /srv/ssx3/web/data (the Data Protection keys; later web.db).
 # - Host networking: Kestrel listens on 127.0.0.1:47810 only; Caddy, on the same box, is its only client.
@@ -37,7 +38,7 @@ ExecStart=/usr/bin/docker run --rm --name ssx3-web --pull never --init --network
     -v /srv/ssx3/web/current:/app:ro \
     -v /srv/ssx3/web/data:/data \
     -v /srv/ssx3/web/sock:/web/sock:ro \
-    -w /app ${WEB_IMAGE}@${WEB_IMAGE_DIGEST} dotnet /app/Ssx3Web.dll
+    -w /app --entrypoint /usr/bin/dotnet ${WEB_IMAGE}@${WEB_IMAGE_DIGEST} /app/Ssx3Web.dll
 StandardInput=file:/etc/ssx3/discord.env
 StandardOutput=journal
 StandardError=journal
