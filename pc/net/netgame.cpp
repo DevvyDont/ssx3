@@ -67,6 +67,16 @@
 // online_hub http) boots armed (the frame hook, the presentation pool) and the hub starts a client session at run
 // time with race.ready's token (PcNetHubConnect); its connect is pumped by the hub's frames (PcNetHubPoll) until the
 // accept asks for the race, which the front end then starts. A failure before the load ends the session (no exit).
+//
+// Round L4 (pc/net/inputlog.h, docs/online/LEADERBOARDS.md section 12): SSX3_NET_INPUT_LOG=file makes the server
+// write the race's input log there (every closed frame, the heats, the host's end, the finish crossings, its state
+// hashes; SSX3_NET_EPOCH names the records' epoch in it) at each heat's end and at its exit. SSX3_NET_REPLAY=file
+// (with SSX3_RACE = the log's descriptor: tools/online/inputlog_check.py) re-runs a log offline: the server's own
+// path with no socket and no client, each tick's frame from the log, the heats started at their barriers, the
+// host's end where the log has it, fast (the vblank 32 times as often); every state hash is compared with the log's
+// ("[replay] MISMATCH" at the first difference) and the server's usual lines (the crossings, the heats, the
+// standings) come out for the tool to compare with the records. A log from another build, data or tables is refused
+// ("[replay] REFUSED: ...", exit 6).
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,6 +93,7 @@
 #include "procmem.h"
 #include "format.h"
 #include "freeride.h"
+#include "inputlog.h"
 #include "match.h"
 #include "race.h"
 #include "rollback.h"
@@ -121,7 +132,9 @@ enum {
     kExitCalledOff = 5,         ///< round N5: the server's exit code when the load cap finds no player in the race
     kHeatWaitMs = 20000,        ///< round OL1a: a later heat starts without a present player this late at its barrier
     kCoverPicMs = 33,           ///< round RJ: under the loading screen, a catch-up draws a picture this often (30 Hz)
-    kCoverHoldMs = 250          ///< round RJ: the screen's hold after it (pc/hub/hubload.cpp kCrossHoldMs)
+    kCoverHoldMs = 250,         ///< round RJ: the screen's hold after it (pc/hub/hubload.cpp kCrossHoldMs)
+    kExitReplayRefused = 6,     ///< round L4: SSX3_NET_REPLAY's log is not this server's (its build, data, tables)
+    kReplayRate = 32            ///< round L4: a replay's vblank rate (the catch-up's)
 };
 
 #ifndef SSX3_BUILD_REV
@@ -229,6 +242,21 @@ struct Net {
     int musicCh[3];             ///< the music's channel handles as the mute last had them (PcNetGlueMusicChannels)
 } g;
 unsigned char sAutoShown[kNetMaxSlots];     ///< round OL4: PcNetSlotOnAuto (each human slot on the server's bot)
+
+/** Round L4 (pc/net/inputlog.h): the server's input log, written (SSX3_NET_INPUT_LOG) or re-run (SSX3_NET_REPLAY). */
+struct InputLogState {
+    const char* path;           ///< SSX3_NET_INPUT_LOG: where the server writes it (null: nowhere)
+    const char* replay;         ///< SSX3_NET_REPLAY: the log this process re-runs (null: a real server or a client)
+    PcInputLog rp;              ///< the replay's log
+    int heats;                  ///< heats started, and each one's first race tick
+    int heatFirst[kPcInputLogHeats];
+    int endClosed, endTick;     ///< the host's end as the server took it (PcInputLog's)
+    int numFinish;              ///< the finish crossings the server logged
+    PcInputLogFinish finish[kPcInputLogFinish];
+    int gapWritten;             ///< the heat whose end was written last (the log so far, at each heat's end)
+    unsigned int compared, differ;  ///< the replay's state hashes compared with the log's, and those that differ
+    int firstBad;               ///< the first race tick whose hash differs (-1: none)
+} sLog;
 
 /** The build id every connect is checked against: the fork revision the build was made from. */
 uint32_t BuildId()
@@ -454,6 +482,209 @@ void WriteResume(const PcNetClient* c)
     }
 }
 
+/**
+ * Round L4: writes the server's input log (SSX3_NET_INPUT_LOG) as it stands: frames 0 .. the newest closed tick, the
+ * hashes, the heats, the host's end and the crossings so far; the descriptor with its player names blank.
+ * @param when for the log line
+ */
+void WriteInputLog(const char* when)
+{
+    PcNetServer* srv = g.srv;
+    PcInputLog L;
+    char desc[kNetMaxDesc], err[200];
+    const char* ep = getenv("SSX3_NET_EPOCH");
+    long bytes = 0;
+    if (!sLog.path || sLog.replay || !srv || g.lastClosed < 0) {
+        return;
+    }
+    memset(&L, 0, sizeof L);
+    snprintf(L.build, sizeof L.build, "%s", SSX3_BUILD_REV);
+    snprintf(L.epoch, sizeof L.epoch, "%s", ep && *ep ? ep : "-");
+    L.buildId = srv->cfg.buildId;
+    L.dataHash = srv->cfg.dataHash;
+    L.tablesHash = srv->cfg.tablesHash;
+    L.slots = srv->cfg.numSlots;
+    L.ticks = g.lastClosed + 1 < srv->logCap ? g.lastClosed + 1 : srv->logCap;
+    L.heats = sLog.heats;
+    memcpy(L.heatFirst, sLog.heatFirst, sizeof L.heatFirst);
+    L.endClosed = sLog.endClosed;
+    L.endTick = sLog.endTick;
+    L.numFinish = sLog.numFinish;
+    memcpy(L.finish, sLog.finish, sizeof L.finish);
+    L.hashEvery = kNetHashEvery;
+    L.numHashes = g.lastClosed / kNetHashEvery + 1 < srv->hashCap ? g.lastClosed / kNetHashEvery + 1 : srv->hashCap;
+    L.hashes = (uint64_t*)calloc((size_t)L.numHashes + 1, sizeof *L.hashes);
+    L.frames = (PcNetFrameRec*)calloc((size_t)L.ticks + 1, sizeof *L.frames);
+    if (!L.hashes || !L.frames || !PcInputLogBlankNames(g.desc, desc, (int)sizeof desc)) {
+        fprintf(stderr, "[net] server: the input log (%s): out of memory\n", when);
+        free(L.hashes);
+        free(L.frames);
+        return;
+    }
+    for (int k = 0; k < L.numHashes; k++) {
+        L.hashes[k] = srv->hashHave[k] ? srv->hashLog[k] : 0;
+    }
+    for (int t = 0; t < L.ticks; t++) {
+        if (srv->log[t].tick == t) {
+            L.frames[t] = srv->log[t];
+        }
+        L.frames[t].tick = t;
+    }
+    L.desc = desc;
+    L.descLen = (int)strlen(desc);
+    if (PcInputLogWrite(sLog.path, &L, &bytes, err, (int)sizeof err)) {
+        fprintf(stderr, "[net] server: the input log (%s): %d ticks of %d human slot(s), %d heat(s), %d crossing(s), "
+                "%ld bytes (the frames raw %ld) in %s\n", when, L.ticks, L.slots, L.heats, L.numFinish, bytes,
+                (long)L.ticks * L.slots * kPcInputLogColumns, sLog.path);
+    } else {
+        fprintf(stderr, "[net] server: the input log (%s): %s\n", when, err);
+    }
+    free(L.hashes);
+    free(L.frames);
+}
+
+/**
+ * Round L4: SSX3_NET_REPLAY's start (the server's Open, its configuration made): reads the log and refuses one from
+ * another build, data or tables, or another descriptor than SSX3_RACE's (the process exits, kExitReplayRefused); else
+ * the server runs with no socket (g.srv holds the configuration and the slots' bot state only).
+ */
+void ReplayOpen(const PcNetServerCfg* cfg)
+{
+    PcInputLog* L = &sLog.rp;
+    char err[200], why[480];
+    why[0] = 0;
+    if (!PcInputLogRead(sLog.replay, L, err, (int)sizeof err)) {
+        snprintf(why, sizeof why, "%s: %s", sLog.replay, err);
+    } else if (L->buildId != cfg->buildId) {
+        snprintf(why, sizeof why, "the log is from build %s (id %08x); this server is build %s (id %08x)", L->build,
+                 L->buildId, SSX3_BUILD_REV, cfg->buildId);
+    } else if (L->dataHash != cfg->dataHash) {
+        snprintf(why, sizeof why, "the log's simulation data hash is %08x; this server's disc gives %08x (another "
+                 "disc, or another data set)", L->dataHash, cfg->dataHash);
+    } else if (L->tablesHash != cfg->tablesHash) {
+        snprintf(why, sizeof why, "the log's race tables hash is %08x; this server's is %08x", L->tablesHash,
+                 cfg->tablesHash);
+    } else if (strcmp(L->desc, g.desc) != 0) {
+        snprintf(why, sizeof why, "SSX3_RACE is not the log's descriptor (tools/online/inputlog_check.py writes it)");
+    } else if (L->slots != cfg->numSlots || L->hashEvery != kNetHashEvery) {
+        snprintf(why, sizeof why, "the log has %d human slot(s) and a hash every %d ticks; the descriptor %d, this "
+                 "server %d", L->slots, L->hashEvery, cfg->numSlots, kNetHashEvery);
+    }
+    if (why[0]) {
+        fprintf(stderr, "[replay] REFUSED: %s\n", why);
+        fflush(stderr);
+        _exit(kExitReplayRefused);
+    }
+    g.srv = (PcNetServer*)calloc(1, sizeof(PcNetServer));
+    if (!g.srv) {
+        fprintf(stderr, "[replay] out of memory\n");
+        _exit(4);
+    }
+    g.srv->cfg = *cfg;
+    g.srv->lastClosed = g.srv->endTick = -1;
+    sLog.firstBad = -1;
+    g.pump = 0;
+    PcRollbackGateOnly();           // the server's results gate (finish + 32), as Open's
+    fprintf(stderr, "[replay] %s: %d ticks of %d human slot(s), %d heat(s), %d crossing(s), %d hashes; build %s, "
+            "data %08x, epoch %s\n", sLog.replay, L->ticks, L->slots, L->heats, L->numFinish, L->numHashes, L->build,
+            L->dataHash, L->epoch);
+}
+
+/**
+ * Round L4: a replay between heats (ServerHeat's part): the host's end where the log has it between heats; the next
+ * heat starts once the race is at its barrier and the card's shortest showing is over.
+ * @return 1 when the frame closes no tick
+ */
+int ReplayHeat(uint64_t now)
+{
+    const PcInputLog* L = &sLog.rp;
+    const int next = PcNetMatchNextHeat();
+    const int gap = PcNetMatchBetweenHeats() || next > g.heat;
+    if (!gap) {
+        return 0;
+    }
+    if (!g.endDone && L->endClosed >= 0 && L->endTick < 0 && g.lastClosed >= L->endClosed) {
+        g.endDone = 1;
+        fprintf(stderr, "[replay] the log's host's end between heats (after race tick %d)\n", L->endClosed);
+        PcNetMatchEndAt(-1, "the log's host's end between heats");
+        return 1;
+    }
+    if (next <= g.heat || g.endDone) {
+        return 1;
+    }
+    if (PcRaceAtBarrier() && now >= PcNetMatchCardDueNs()) {
+        fprintf(stderr, "[replay] heat %d starts at race tick %d (the log: %d)\n", next, PcNetMatchHeatBase(),
+                next - 1 < L->heats ? L->heatFirst[next - 1] : -1);
+        PcRaceStart();
+        g.heat = next;
+        memset(g.finished, 0, sizeof g.finished);
+    }
+    return 1;
+}
+
+/** Round L4: a replay's frame entry (ServerFrame's): the start, the heats, then the coming tick's frame from the log. */
+void ReplayFrame(struct cGame* game, uint64_t now)
+{
+    const PcInputLog* L = &sLog.rp;
+    if (!g.started) {
+        if (!game || !PcRaceAtBarrier()) {
+            return;
+        }
+        fprintf(stderr, "[replay] the race starts: %d ticks to re-run\n", L->ticks);
+        HostSetVblankRate(kReplayRate);
+        PcRaceStart();              // this frame leaves the barrier: it simulates tick 0
+        g.started = 1;
+        g.heat = 1;
+    }
+    if (!game || ReplayHeat(now)) {
+        return;
+    }
+    const int t = PcRaceTick() + 1;
+    if (t <= g.lastClosed) {
+        return;
+    }
+    if (t >= L->ticks) {
+        fprintf(stderr, "[replay] the log ends at race tick %d (the race server's last frame): the re-run stops\n",
+                L->ticks - 1);
+        fflush(stderr);
+        exit(0);
+    }
+    if (!g.endDone && L->endClosed >= 0 && L->endTick >= 0 && g.lastClosed >= L->endClosed) {
+        g.endDone = 1;              // the host's end in a heat, as ServerHostEnd took it before closing this tick
+        fprintf(stderr, "[net] server: the log's host's end: the match ends at race tick %d\n", L->endTick);
+        PcNetMatchEndAt(L->endTick, "the log's host's end");
+    }
+    g.game = game;
+    for (int i = 0; i < g.numSlots; i++) {
+        PcNetServerClient* c = &g.srv->cl[i];
+        const int bot = (L->frames[t].flags[i] & kNetSlotAuto) != 0;
+        c->autoMode = bot;
+        c->botTicks += (unsigned)bot;
+        Feed(i, t, &L->frames[t].pad[i]);
+        PcNetFormatSetAuto(i, t, bot);
+    }
+    g.lastClosed = g.srv->lastClosed = t;
+}
+
+/** Round L4: a replay's state hash of race tick @p t (a multiple of kNetHashEvery) against the log's. */
+void ReplayHash(int t, uint64_t h)
+{
+    const PcInputLog* L = &sLog.rp;
+    const int k = t / kNetHashEvery;
+    if (k >= L->numHashes || !L->hashes[k]) {
+        return;
+    }
+    sLog.compared++;
+    if (L->hashes[k] != h) {
+        if (!sLog.differ) {
+            sLog.firstBad = t;
+            fprintf(stderr, "[replay] MISMATCH: the state hash of race tick %d is %016llx, the log's %016llx\n", t,
+                    (unsigned long long)h, (unsigned long long)L->hashes[k]);
+        }
+        sLog.differ++;
+    }
+}
+
 /** Opens the socket (the first frame hook). @return 1 when the session runs */
 int Open()
 {
@@ -484,6 +715,11 @@ int Open()
         cfg.tablesHash = PcRaceTablesHash("the server's open");    // round N6: the boot's profiles and rules
         cfg.raceId = (uint32_t)raceId;
         cfg.desc = g.desc;
+        if (sLog.replay) {
+            ReplayOpen(&cfg);       // round L4: no socket, no client (exits on a refused log)
+            g.lastClosed = g.lastBegun = -1;
+            return 1;
+        }
         if ((secure = ServerKeys(&sc, &cfg, raceId)) < 0) {
             return g.mode = kOff, 0;
         }
@@ -594,12 +830,15 @@ void ServerHostEnd(int gap)
     }
     const char* who = gHostCtlEnd ? "the hub's command" : "the host's End match";
     g.endDone = 1;
+    sLog.endClosed = g.lastClosed;  // round L4: the input log's "end"
     if (gap) {
+        sLog.endTick = -1;
         fprintf(stderr, "[net] server: %s between heats: the match ends now\n", who);
         PcNetMatchEndAt(-1, who);   // (ServerHeat: the goodbye, the results so far, the race left)
         return;
     }
     const int end = g.lastClosed + kPcMatchCommitTicks;
+    sLog.endTick = end;
     fprintf(stderr, "[net] server: %s: the match ends at race tick %d\n", who, end);
     PcNetServerEnd(srv, end);
     PcNetMatchEndAt(end, who);
@@ -628,6 +867,12 @@ int ServerHeat(struct cGame* game, uint64_t now)
     if (next <= g.heat) {
         return 1;                   // the card: the heat is over, its restart not begun
     }
+    if (sLog.gapWritten != g.heat) {
+        sLog.gapWritten = g.heat;   // round L4: the input log so far, at each heat's end
+        char when[32];
+        snprintf(when, sizeof when, "heat %d's end", g.heat);
+        WriteInputLog(when);
+    }
     if (!g.heatAnnounced && PcRaceAtBarrier()) {
         if (!g.heatBarrierNs) {
             g.heatBarrierNs = now;
@@ -654,6 +899,10 @@ int ServerHeat(struct cGame* game, uint64_t now)
     }
     PcRaceStart();                  // this frame leaves the barrier; the heat's ticks close from the next
     g.heat = next;
+    if (next - 1 < kPcInputLogHeats) {
+        sLog.heatFirst[next - 1] = PcNetMatchHeatBase();     // round L4: the input log's heats
+        sLog.heats = next;
+    }
     g.heatAnnounced = 0;
     g.heatBarrierNs = 0;
     memset(g.finished, 0, sizeof g.finished);   // round HT1: each heat's finish crossings are logged
@@ -740,6 +989,10 @@ void ServerFrame(struct cGame* game, uint64_t now)
 {
     PcNetPad pads[kNetMaxSlots];
     int t, i;
+    if (sLog.replay) {
+        ReplayFrame(game, now);     // round L4: the frames from the log
+        return;
+    }
     PcNetServerPoll(g.srv, now);
     if (!g.started) {
         int all = PcNetServerAllReady(g.srv);
@@ -774,6 +1027,8 @@ void ServerFrame(struct cGame* game, uint64_t now)
         PcRaceStart();              // this frame leaves the barrier: it simulates tick 0
         g.started = 1;
         g.heat = 1;                 // round OL1a: the first heat
+        sLog.heats = 1;             // round L4: the input log's first heat starts at race tick 0
+        sLog.heatFirst[0] = 0;
     }
     if (!game) {
         return;
@@ -1589,7 +1844,21 @@ void Finish(const char* when)
                     (double)g.chainMax[k] / 1e3);
         }
     }
+    if (g.srv && sLog.replay) {
+        // round L4: the replay's summary (no socket: nothing to report or close)
+        const PcInputLog* L = &sLog.rp;
+        fprintf(stderr, "[replay] done (%s): race ticks 0 .. %d re-run of the log's %d; state hashes compared %u, "
+                "differ %u%s\n", when, g.lastClosed, L->ticks, sLog.compared, sLog.differ,
+                sLog.differ ? "" : sLog.compared ? ": MATCH" : " (none compared)");
+        if (sLog.differ) {
+            fprintf(stderr, "[replay] the first state hash that differs: race tick %d\n", sLog.firstBad);
+        }
+        free(g.srv);
+        g.srv = NULL;
+        PcInputLogFree(&sLog.rp);
+    }
     if (g.srv) {
+        WriteInputLog(when);        // round L4: the race's input log (SSX3_NET_INPUT_LOG)
         PcNetServerReport(g.srv, line, sizeof line);
         fprintf(stderr, "[net] server at tick %d: %s\n", g.lastClosed, line);
         PcNetServerShutdown(g.srv);
@@ -1734,6 +2003,7 @@ __attribute__((constructor)) void Boot()
     const char* lg = getenv("SSX3_NET_LOG");
     const char* gk = getenv("SSX3_NET_GENKEY");
     const char* is = getenv("SSX3_NET_ISSUE");
+    const char* rp = getenv("SSX3_NET_REPLAY");
     pthread_mutexattr_t a;
     if ((gk && *gk) || (is && *is)) {
         // round N3A's tools: a key, or a token (the backend's stand-in); the game does not start
@@ -1744,7 +2014,11 @@ __attribute__((constructor)) void Boot()
         fflush(stderr);
         _exit(rc);
     }
-    if (sv && *sv) {
+    if (rp && *rp) {
+        g.mode = kServer;           // round L4: a replay is the server's path, offline
+        g.addr = "replay";
+        sLog.replay = rp;
+    } else if (sv && *sv) {
         g.mode = kServer;
         g.addr = sv;
     } else if ((cn && *cn) || (tk && *tk)) {
@@ -1760,6 +2034,9 @@ __attribute__((constructor)) void Boot()
     pthread_mutex_init(&g.mu, &a);
     g.logEvery = lg ? atoi(lg) : 0;
     ReadOptions();
+    sLog.endClosed = sLog.endTick = -1;     // round L4
+    sLog.path = g.mode == kServer && !sLog.replay && getenv("SSX3_NET_INPUT_LOG") && *getenv("SSX3_NET_INPUT_LOG")
+                ? getenv("SSX3_NET_INPUT_LOG") : NULL;
     if ((g.mode == kClient || g.armed) && !getenv("SSX3_PRES_POOL")) {
         // a client rolls back: the presentation pool (host/plat/rollset.c) must be on from the arena's set-up
 #ifdef _WIN32
@@ -1854,7 +2131,9 @@ void TickHash(struct cGame* game, int t)
             h = (h ^ (v & 0xFF)) * 1099511628211ull;
         }
     }
-    if (g.srv) {
+    if (sLog.replay) {
+        ReplayHash(t, h);           // round L4: against the log's
+    } else if (g.srv) {
         PcNetServerHash(g.srv, t, h, e->g, kStateHashGroups);
     } else {
         PcNetClientTickHash(g.cli, t, h, e->g, kStateHashGroups);
@@ -2018,12 +2297,19 @@ extern "C" void PcNetTickEnd(struct cGame* game)
         for (i = 0; i < g.numSlots; i++) {
             if (!g.finished[i] && PcNetGlueRiderFinished(game, g.srv->cfg.slotRider[i])) {
                 g.finished[i] = 1;
+                if (sLog.numFinish < kPcInputLogFinish) {
+                    PcInputLogFinish* x = &sLog.finish[sLog.numFinish++];   // round L4: the input log's
+                    x->heat = g.heat;
+                    x->slot = i;
+                    x->tick = t;
+                    x->bot = g.srv->cl[i].autoMode != 0;
+                }
                 fprintf(stderr, "[net] server: slot %d crossed the finish line at race tick %d (%s; the bot drove %u "
                         "ticks)\n", i, t, g.srv->cl[i].autoMode ? "the bot driving" : "the player driving",
                         g.srv->cl[i].botTicks);
             }
         }
-        if (g.logEvery > 0 && t % g.logEvery == 0) {
+        if (g.logEvery > 0 && t % g.logEvery == 0 && !sLog.replay) {
             char line[1600];
             PcNetServerReport(g.srv, line, sizeof line);
             fprintf(stderr, "[net] tick %d: %s\n", t, line);

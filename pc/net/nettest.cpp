@@ -8,7 +8,9 @@
 // states agree tick for tick, and that no scripted press is lost. tools/pc/net_selftest.sh builds it as its own
 // binary (PC_NET_SELFTEST_MAIN) for Linux and Windows; in the game it is linked but never called. Round N3A: the
 // secure layer's tests (pc/net/sectest.cpp), races with connect tokens ("secure" in a race's spec), the fuzz
-// (--fuzz SECONDS) and the backend's stand-ins (--gen-key FILE, --issue-token SPEC).
+// (--fuzz SECONDS) and the backend's stand-ins (--gen-key FILE, --issue-token SPEC). Round L4: the input log's
+// encoding, file and refusals (pc/net/inputlog.h; TestInputLog).
+#include "inputlog.h"
 #include "session.h"
 
 #include <stdio.h>
@@ -860,6 +862,115 @@ int Solo(int serve, const char* addr, int ticks)
     return 0;
 }
 
+/**
+ * Round L4 (pc/net/inputlog.h): the input log's frames survive the encoding (runs, literals, every slot), the file
+ * keeps every header field, and a changed or cut file, or another version's, is refused.
+ */
+void TestInputLog(void)
+{
+    enum { kTicks = 3000, kLogSlots = 4 };
+    static PcNetFrameRec fr[kTicks], back[kTicks];
+    static uint64_t hashes[kTicks / kNetHashEvery + 1];
+    PcInputLog L, R;
+    char err[200], desc[600];
+    long bytes = 0, raw = (long)kTicks * kLogSlots * kPcInputLogColumns;
+    const char* path = "selftest_inputlog.tmp";
+    int t, s, k, same = 1;
+    memset(fr, 0, sizeof fr);
+    for (t = 0; t < kTicks; t++) {
+        fr[t].tick = t;
+        for (s = 0; s < kLogSlots; s++) {
+            const uint32_t r = Mix((uint32_t)(t / (s + 3)) * 2654435761u + (uint32_t)s);
+            fr[t].flags[s] = (unsigned char)(t > 2000 && s == 2 ? kNetSlotAuto : t % 97 == 0 ? kNetSlotLate : 0);
+            fr[t].pad[s].q[0] = (unsigned char)((t / 40 + s) % 3 == 0 ? 255 : 0);       // a held button
+            fr[t].pad[s].q[16] = (unsigned char)(r & 0xFF);                             // a wandering stick
+            fr[t].pad[s].q[17] = (unsigned char)(s == 3 ? Mix((uint32_t)t) : 128);      // noise; centred
+        }
+    }
+    const long n = PcInputLogEncode(fr, kTicks, kLogSlots, NULL);
+    unsigned char* enc = (unsigned char*)malloc((size_t)n + 1);
+    CHECK(enc && PcInputLogEncode(fr, kTicks, kLogSlots, enc) == n, "input log: the encoding's two passes differ");
+    CHECK(enc && PcInputLogDecode(enc, n, kTicks, kLogSlots, back), "input log: its own encoding is refused");
+    for (t = 0; t < kTicks && same; t++) {
+        same = !memcmp(fr[t].flags, back[t].flags, kLogSlots) && !memcmp(fr[t].pad, back[t].pad,
+                                                                          kLogSlots * sizeof fr[t].pad[0]);
+    }
+    CHECK(same, "input log: tick %d decodes to other bytes", t - 1);
+    CHECK(n < raw / 3, "input log: %ld bytes for %ld raw (the runs are not taken)", n, raw);
+    CHECK(enc && !PcInputLogDecode(enc, n - 1, kTicks, kLogSlots, back), "input log: a cut encoding is taken");
+    CHECK(enc && !PcInputLogDecode(enc, n, kTicks + 1, kLogSlots, back), "input log: too few bytes are taken");
+    free(enc);
+    // the descriptor's names: blank in the slot lines, the name lines left out
+    CHECK(PcInputLogBlankNames("ssx3race 1\nslot 0 ctrl 0 char 4 cheat 0 map 0 flags 0x02 camera 0 aux 0 name "
+                               "4b657374726f6e0000000000\nname 0 Kestron\nseed 0x1\n", desc, (int)sizeof desc)
+          && !strcmp(desc, "ssx3race 1\nslot 0 ctrl 0 char 4 cheat 0 map 0 flags 0x02 camera 0 aux 0 name "
+                     "000000000000000000000000\nseed 0x1\n"), "input log: the names are not blank: %s", desc);
+    // the file
+    memset(&L, 0, sizeof L);
+    snprintf(L.build, sizeof L.build, "0.0.0-test+00000000");
+    snprintf(L.epoch, sizeof L.epoch, "alpha");
+    L.buildId = 0x12345678u;
+    L.dataHash = 0x9abcdef0u;
+    L.tablesHash = 0x0badf00du;
+    L.slots = kLogSlots;
+    L.ticks = kTicks;
+    L.heats = 2;
+    L.heatFirst[1] = 1500;
+    L.endClosed = 2800;
+    L.endTick = 2832;
+    L.numFinish = 2;
+    L.finish[0].heat = 1, L.finish[0].slot = 1, L.finish[0].tick = 1400, L.finish[0].bot = 0;
+    L.finish[1].heat = 2, L.finish[1].slot = 2, L.finish[1].tick = 2700, L.finish[1].bot = 1;
+    L.hashEvery = kNetHashEvery;
+    L.numHashes = kTicks / kNetHashEvery;
+    for (k = 1; k < L.numHashes; k++) {
+        hashes[k] = ((uint64_t)Mix((uint32_t)k) << 32) | Mix((uint32_t)k + 7u);
+    }
+    L.hashes = hashes;
+    L.desc = desc;
+    L.descLen = (int)strlen(desc);
+    L.frames = fr;
+    CHECK(PcInputLogWrite(path, &L, &bytes, err, (int)sizeof err), "input log: not written: %s", err);
+    CHECK(PcInputLogRead(path, &R, err, (int)sizeof err), "input log: not read back: %s", err);
+    CHECK(!strcmp(R.build, L.build) && !strcmp(R.epoch, "alpha") && R.buildId == L.buildId
+          && R.dataHash == L.dataHash && R.tablesHash == L.tablesHash && R.slots == kLogSlots && R.ticks == kTicks
+          && R.heats == 2 && R.heatFirst[1] == 1500 && R.endClosed == 2800 && R.endTick == 2832 && R.numFinish == 2
+          && R.finish[1].tick == 2700 && R.finish[1].bot == 1 && R.numHashes == L.numHashes
+          && R.hashes && !memcmp(R.hashes, hashes, sizeof(uint64_t) * (size_t)L.numHashes)
+          && R.desc && !strcmp(R.desc, desc) && R.frames && !memcmp(R.frames[1234].pad, fr[1234].pad,
+                                                                     sizeof fr[0].pad),
+          "input log: the file does not give back what was written");
+    PcInputLogFree(&R);
+    fprintf(stderr, "[selftest] input log: %d ticks of %d slots: %ld bytes (the frames %ld, raw %ld)\n", kTicks,
+            kLogSlots, bytes, n, raw);
+    // a changed byte, a cut file, another version: refused
+    FILE* f = fopen(path, "r+b");
+    if (f) {
+        fseek(f, -9, SEEK_END);
+        const int c = fgetc(f);
+        fseek(f, -9, SEEK_END);
+        fputc(c ^ 1, f);
+        fclose(f);
+    }
+    CHECK(!PcInputLogRead(path, &R, err, (int)sizeof err) && strstr(err, "changed or damaged"),
+          "input log: a changed byte is taken (%s)", err);
+    f = fopen(path, "ab");
+    if (f) {
+        fputc(0, f);
+        fclose(f);
+    }
+    CHECK(!PcInputLogRead(path, &R, err, (int)sizeof err) && strstr(err, "size"), "input log: a longer file is "
+          "taken (%s)", err);
+    f = fopen(path, "wb");
+    if (f) {
+        fputs("ssx3inputlog 2\nslots 1\nticks 0\nhashes 0\ndesc 0\nframes 0\nsum 0\n.\n", f);
+        fclose(f);
+    }
+    CHECK(!PcInputLogRead(path, &R, err, (int)sizeof err) && strstr(err, "version"), "input log: version 2 is "
+          "taken (%s)", err);
+    remove(path);
+}
+
 } // namespace
 
 int PcSecSelfTest(void);            // pc/net/sectest.cpp
@@ -887,6 +998,7 @@ int PcNetSelfTest(int ticks, const char* const* sims)
     TestCodecs();
     TestFinishAndCap();
     TestConditioner();
+    TestInputLog();                 // round L4
     fprintf(stderr, "[selftest] unit tests: %s\n", gFails ? "FAILED" : "OK");
     gFails += PcSecSelfTest();
     for (i = 0; (sims ? sims : kDefault)[i]; i++) {

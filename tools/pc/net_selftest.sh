@@ -26,7 +26,7 @@ done
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 SRC="$FORK/pc/net/protocol.cpp $FORK/pc/net/transport.cpp $FORK/pc/net/session.cpp $FORK/pc/net/nettest.cpp"
-SRC="$SRC $FORK/pc/net/secure.cpp $FORK/pc/net/sectest.cpp"
+SRC="$SRC $FORK/pc/net/secure.cpp $FORK/pc/net/sectest.cpp $FORK/pc/net/inputlog.cpp"     # (round L4: inputlog)
 # -msse2 -mfpmath=sse as the host build compiles pc/: x87 excess precision changes the quantisation
 FLAGS="-O1 -g -Wall -Wextra -Wno-unused-parameter -std=gnu++98 -msse2 -mfpmath=sse -DPC_NET_SELFTEST_MAIN"
 # round N3A: Monocypher (tools/pc/fetch_deps.sh) at -O2, as host_build.py compiles it; without it the secure tests

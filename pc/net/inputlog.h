@@ -1,0 +1,113 @@
+/**
+ * @file inputlog.h
+ * @brief The race's input log (round L4, fork issue #20; docs/online/LEADERBOARDS.md section 12): every confirmed
+ *        frame of a race as the race server closed it, with what a re-simulation needs to reproduce the race: the
+ *        descriptor (the player names blanked), the build, the data and tables hashes, the epoch, the heats' first
+ *        ticks, the host's end, each finish crossing and the server's state hashes. Slots only: no name, account,
+ *        Discord id or address. The race server writes it into its runs/ folder (SSX3_NET_INPUT_LOG); the hub keeps the
+ *        logs of top-10 runs; the race server re-runs one offline (SSX3_NET_REPLAY, tools/online/inputlog_check.py).
+ *
+ * The file: a text header, one "key value..." line each, ended by a line "." and followed by the payload (the
+ * descriptor's text, the frames' encoding, the hashes: 8 bytes each, little-endian, 0 for a tick not hashed):
+ *
+ *     ssx3inputlog 1
+ *     build <SSX3_BUILD_REV>         build_id <8 hex>       data <8 hex>      tables <8 hex>     epoch <id | ->
+ *     slots <human slots>            ticks <frames: race ticks 0 .. N - 1>
+ *     heats <N> <first tick of heat 1> ...                  end <closed tick> <end tick>  (-1 -1: no host's end)
+ *     finish <heat> <slot> <race tick> <1: the bot drove it>   (one line per crossing, in order)
+ *     hash_every <ticks>   hashes <count>   desc <bytes>   frames <bytes>   sum <FNV-1a 64 of the payload, 16 hex>
+ *
+ * The frames' encoding: the slots' columns one after another (slot 0's flags byte over every tick, then its pad's 24
+ * values, then slot 1's ...), run-length coded: a token n (LEB128) is followed by one byte repeated n >> 1 times when
+ * n is odd, else by n >> 1 literal bytes. A 3-minute 6-rider race (10,800 ticks, 1.6 MB raw) is tens of KB.
+ */
+#ifndef PC_NET_INPUTLOG_H
+#define PC_NET_INPUTLOG_H
+
+#include <stdint.h>
+
+#include "protocol.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum {
+    kPcInputLogVersion = 1,     ///< the format's version (the header's first line)
+    kPcInputLogHeats = 8,       ///< heats a log can hold (a match has 1-3)
+    kPcInputLogFinish = 64,     ///< finish crossings a log can hold (6 slots x 3 heats, and a rejoin's)
+    kPcInputLogColumns = 1 + kNetButtons    ///< a slot's bytes per tick: its flags, then its pad
+};
+
+/** One finish crossing as the race server logged it ("slot S crossed the finish line at race tick T"). */
+typedef struct PcInputLogFinish {
+    int heat, slot, tick, bot;
+} PcInputLogFinish;
+
+/** A race's input log, in memory. */
+typedef struct PcInputLog {
+    char build[80];             ///< the race server's SSX3_BUILD_REV
+    uint32_t buildId;           ///< its build id (the connects' check)
+    uint32_t dataHash;          ///< the simulation's disc data (pc/net/datahash.cpp)
+    uint32_t tablesHash;        ///< the race tables (PcRaceTablesHash)
+    char epoch[40];             ///< the records' epoch the hub gave the race (SSX3_NET_EPOCH); "-" none
+    int slots;                  ///< human slots (the frames' slots 0 .. slots - 1)
+    int ticks;                  ///< frames: race ticks 0 .. ticks - 1
+    int heats;                  ///< heats started
+    int heatFirst[kPcInputLogHeats];    ///< each heat's first race tick
+    int endClosed, endTick;     ///< the host's end: after closing tick endClosed, the match ends at endTick (-1: at
+                                ///< once, between heats); -1 -1: none
+    int numFinish;
+    PcInputLogFinish finish[kPcInputLogFinish];
+    int hashEvery;              ///< kNetHashEvery
+    int numHashes;              ///< hashes[k]: the state hash of race tick k * hashEvery (0: not hashed)
+    uint64_t* hashes;
+    char* desc;                 ///< the descriptor's text (NUL-terminated), the player names blank
+    int descLen;
+    PcNetFrameRec* frames;      ///< ticks frames (tick, flags and pads of slots 0 .. slots - 1)
+} PcInputLog;
+
+/**
+ * Writes @p log to @p path: into "<path>.tmp", then renamed over @p path (a reader never sees half a file).
+ * @param bytes receives the file's size (may be null)
+ * @return 1, or 0 with @p err set
+ */
+int PcInputLogWrite(const char* path, const PcInputLog* log, long* bytes, char* err, int errSize);
+
+/**
+ * Reads @p path into @p log (its arrays allocated: PcInputLogFree). A file whose payload's sum or sizes do not hold
+ * is refused (damaged, or changed after the race server wrote it).
+ * @return 1, or 0 with @p err set (and nothing allocated)
+ */
+int PcInputLogRead(const char* path, PcInputLog* log, char* err, int errSize);
+
+/** Frees what PcInputLogRead allocated, and clears @p log. */
+void PcInputLogFree(PcInputLog* log);
+
+/**
+ * The frames' encoding (the header's "frames"): @p ticks frames of @p slots slots into @p out (null: the size only).
+ * @return the encoding's size in bytes
+ */
+long PcInputLogEncode(const PcNetFrameRec* frames, int ticks, int slots, unsigned char* out);
+
+/**
+ * Decodes @p n bytes of an encoding into @p ticks frames of @p slots slots (each frame's tick set; other slots 0).
+ * @return 1, or 0 when the bytes are not exactly an encoding of that many frames
+ */
+int PcInputLogDecode(const unsigned char* in, long n, int ticks, int slots, PcNetFrameRec* frames);
+
+/** FNV-1a 64 of @p n bytes, continued from @p h (start: 14695981039346656037). */
+uint64_t PcInputLogFnv64(const void* data, long n, uint64_t h);
+
+/**
+ * Blanks the player names of descriptor text @p desc into @p out (@p size bytes): every slot line's name field to
+ * zeros and every "name <slot> <text>" line left out; the rest as it was, line for line. @return 1, or 0 when it
+ * does not fit
+ */
+int PcInputLogBlankNames(const char* desc, char* out, int size);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif  // PC_NET_INPUTLOG_H
