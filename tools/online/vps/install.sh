@@ -121,7 +121,10 @@ for m in placeholder standin hub; do
 done
 [ -f /etc/caddy/ssx3/alpha.caddy ] || install -o root -g caddy -m 0640 caddy/alpha.caddy /etc/caddy/ssx3/alpha.caddy
 [ -L /etc/caddy/ssx3/site.caddy ] || ln -s modes/placeholder.caddy /etc/caddy/ssx3/site.caddy
-domain=$(awk '!/^[[:space:]]*#/ && NF >= 2 && $NF == "{" && $1 !~ /^[({]/ {print $1; exit}' /etc/caddy/Caddyfile)
+# The site's addresses: every name before the block's "{" (a move to a new domain lists both, the new one first:
+# `new.example, old.example {`; OPS.md 1), kept as they are.
+site_re='!/^[[:space:]]*#/ && NF >= 2 && $NF == "{" && $1 !~ /^[({]/'
+domain=$(awk "$site_re"' {sub(/[[:space:]]*\{[[:space:]]*$/, ""); print; exit}' /etc/caddy/Caddyfile)
 [ -n "$domain" ] || { echo "no site address in /etc/caddy/Caddyfile"; exit 1; }
 [ -f /etc/caddy/Caddyfile.before-ssx3 ] || cp -a /etc/caddy/Caddyfile /etc/caddy/Caddyfile.before-ssx3
 sed "s/^ALPHA_DOMAIN {/$domain {/" caddy/Caddyfile.in > /etc/caddy/Caddyfile.new
