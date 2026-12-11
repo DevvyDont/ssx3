@@ -11,6 +11,10 @@
 #   ssx3-ops web releases                 the releases, and the one in use
 #   ssx3-ops web memory                   the container's memory now (docker stats)
 #   ssx3-ops web backup | backups         web.db (staff, the audit log; round WB3) copied to backup/, 30 kept
+#   ssx3-ops web downloads-add DIR        round WB6b: a release's ssx3-<version>+<fork8>.zip, its .sha256 and README.txt
+#                                         (the game's release flow) checked, then in use for /get; 3 kept
+#   ssx3-ops web downloads-use ID         /get serves an older one again (a rollback)
+#   ssx3-ops web downloads                the downloads kept, and the one in use
 set -euo pipefail
 umask 027
 
@@ -19,6 +23,7 @@ UNIT=ssx3-web
 URL=http://127.0.0.1:47810
 
 KEEP_BACKUPS=30
+KEEP_DOWNLOADS=3
 
 die() { echo "ssx3-ops web: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "run as root (sudo)"
@@ -71,6 +76,100 @@ release_use() {
     echo "web release $id in use; website restarted"
 }
 
+# Round WB6b (WEB.md 4 "/get", Q-WEB7): the clean client zip signed-in testers download from /get. The game's release
+# flow copies a release's ssx3-<id>.zip, ssx3-<id>.zip.sha256 and README.txt (the tester guide) into DIR and calls
+# downloads-add. The box is the last check before a download: the name, the checksum, every member under the one top
+# folder ssx3-<id>/ with nothing disc-like in it (no disc images, no PS2 executables or modules), sizes within
+# bounds (a zip bomb), and the guide plain UTF-8 text. downloads/<id>/ (root:ssx3web 0750, files 0640) holds them;
+# downloads/current names the one /get serves (the site reads it per request, read-only: no restart).
+downloads_add() {
+    local src=${1:?downloads-add DIR} name id want got d n
+    n=$(find "$src" -maxdepth 1 -name 'ssx3-*.zip' -type f | wc -l)
+    [ "$n" = 1 ] || die "$src: expected one ssx3-<version>+<fork8>.zip, found $n"
+    name=$(basename "$(find "$src" -maxdepth 1 -name 'ssx3-*.zip' -type f)")
+    [[ $name =~ ^ssx3-([0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?\+[0-9a-f]{8})\.zip$ ]] \
+        || die "$name: not ssx3-<version>+<fork8>.zip"
+    id=${BASH_REMATCH[1]}
+    [ -f "$src/$name.sha256" ] || die "$src/$name.sha256: missing"
+    [ -f "$src/README.txt" ] || die "$src/README.txt: missing (the tester guide)"
+    read -r want n < "$src/$name.sha256" || true
+    [[ $want =~ ^[0-9a-f]{64}$ && ${n#\*} = "$name" ]] || die "$name.sha256: not '<sha256>  $name'"
+    got=$(sha256sum "$src/$name" | cut -d' ' -f1)
+    [ "$got" = "$want" ] || die "$name: its sha256 isn't the one in $name.sha256"
+    python3 -I - "$src/$name" "$id" "$src/README.txt" <<'PY' || die "$name: refused (above)"
+import sys, zipfile
+path, rid, guide = sys.argv[1], sys.argv[2], sys.argv[3]
+top = "ssx3-" + rid + "/"
+DISC = (".iso", ".bin", ".img", ".cue", ".mdf", ".mds", ".nrg", ".chd", ".cso", ".zso", ".ecm", ".elf", ".irx",
+        ".erx", ".bak", ".ps2", ".mcd", ".vmc")
+MAX_MEMBER, MAX_TOTAL, MAX_MEMBERS = 256 << 20, 1 << 30, 2000
+bad = []
+with zipfile.ZipFile(path) as z:
+    members = z.infolist()
+    if not members or len(members) > MAX_MEMBERS:
+        bad.append(f"{len(members)} members")
+    total = 0
+    for m in members:
+        name = m.filename
+        low = name.lower()
+        if not name.startswith(top) or ".." in name.split("/") or "\\" in name or name.startswith("/"):
+            bad.append(f"{name}: outside {top}")
+        if low.endswith(DISC) or "slus_207" in low or "slus-207" in low:
+            bad.append(f"{name}: disc-like")
+        if m.file_size > MAX_MEMBER:
+            bad.append(f"{name}: {m.file_size} bytes")
+        total += m.file_size
+    if total > MAX_TOTAL:
+        bad.append(f"{total} bytes in all")
+    if not bad and z.testzip() is not None:
+        bad.append("a member fails its CRC")
+raw = open(guide, "rb").read()
+if len(raw) > 64 << 10 or b"\0" in raw:
+    bad.append("README.txt: not a short text file")
+else:
+    try:
+        raw.decode("utf-8")
+    except UnicodeDecodeError:
+        bad.append("README.txt: not UTF-8")
+for b in bad[:20]:
+    print("  " + b, file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+    install -d -o root -g ssx3web -m 0750 $ROOT/downloads
+    d=$ROOT/downloads/$id
+    [ -e "$d" ] && die "download $id exists (downloads-use $id serves it again)"
+    rm -rf -- "$d.tmp"
+    install -d -o root -g ssx3web -m 0750 "$d.tmp"
+    install -o root -g ssx3web -m 0640 "$src/$name" "$src/$name.sha256" "$src/README.txt" "$d.tmp/"
+    mv -T "$d.tmp" "$d"
+    ln -sfn "$id" $ROOT/downloads/current.new && mv -Tf $ROOT/downloads/current.new $ROOT/downloads/current
+    # Keep the newest few (the one in use always).
+    local keep cur
+    cur=$(readlink $ROOT/downloads/current)
+    keep=0
+    while IFS= read -r d; do
+        d=$(basename "$d")
+        [ "$d" = "$cur" ] && continue
+        keep=$((keep + 1))
+        [ $keep -lt $KEEP_DOWNLOADS ] || rm -rf -- "${ROOT:?}/downloads/$d"
+    done < <(find $ROOT/downloads -mindepth 1 -maxdepth 1 -type d ! -name '*.tmp' -printf '%T@ %p\n' | sort -rn | cut -d' ' -f2-)
+    echo "download $id added and in use on /get (sha256 $got)"
+}
+
+downloads_use() {
+    local id=${1:?downloads-use ID}
+    [[ $id =~ ^[0-9A-Za-z.+-]+$ && -d $ROOT/downloads/$id ]] || die "no download $id (ssx3-ops web downloads)"
+    (cd $ROOT/downloads/$id && sha256sum --quiet -c "ssx3-$id.zip.sha256") || die "download $id: its zip fails its sha256"
+    ln -sfn "$id" $ROOT/downloads/current.new && mv -Tf $ROOT/downloads/current.new $ROOT/downloads/current
+    echo "download $id in use on /get"
+}
+
+downloads() {
+    [ -d $ROOT/downloads ] || { echo "no downloads yet"; return 0; }
+    ls -lt $ROOT/downloads/
+    echo "current -> $(readlink $ROOT/downloads/current 2>/dev/null || echo none)"
+}
+
 # web.db through SQLite's backup API (a consistent copy while the site writes, its WAL included), checked, then
 # gzipped into backup/ (root only). Run as root: the site's user can't reach /srv/ssx3/web/data from the host (the
 # hub's /srv/ssx3 is root:ssx3 0750), and SQLite resolves a /proc/self/fd path back to it. While the site runs, its
@@ -119,5 +218,8 @@ case $cmd in
     releases) ls -l $ROOT/releases/; echo "current -> $(readlink $ROOT/current 2>/dev/null || echo none)" ;;
     backup) backup ;;
     backups) ls -lt $ROOT/backup/ ;;
+    downloads-add) downloads_add "$@" ;;
+    downloads-use) downloads_use "$@" ;;
+    downloads) downloads ;;
     *) sed -n '2,13p' "$0"; exit 2 ;;
 esac

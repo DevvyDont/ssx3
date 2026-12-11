@@ -163,6 +163,19 @@ walk, then keep one version throughout.
 - **Packages:** Markdig 1.6.0 (BSD-2-Clause), HtmlSanitizer 11.0.88 (MIT; AngleSharp 1.11.1, AngleSharp.Css 1.6.0,
   MIT), pinned in Directory.Packages.props and the lock files; CI's vulnerability check covers them.
 
+## In place since WB6b (downloads from /get)
+
+- **Only signed-in accounts** see `/get` and download (V4): both need a sign-in (an account comes with an invite;
+  banned accounts can't sign in). Only the build /get shows is served (another id is 404); the id never names a path:
+  the file is the one `downloads/current` points at.
+- **The box checks every zip before it is offered** (`ssx3-ops web downloads-add`, root): the name, the sha256, one
+  top folder, nothing disc-like (images, PS2 executables and modules, memory cards; rule 1), size and member limits
+  (a zip bomb), a short UTF-8 guide. The site's container mounts the folder read-only and can't change it.
+- **The guide shows as text** (Razor encodes it). The sha256 on the page is the release's own `.sha256`, which
+  downloads-add checked against the zip.
+- **What is kept:** a count per account and build, with the first and last time (web.db `downloads`), for the admin
+  panel. A resumed download (a Range request) isn't counted again. No IP addresses.
+
 ## In place since WB5c (the boards' moderation)
 
 - **Removing and restoring runs** (one run, or all of an account's on one board or every board) needs

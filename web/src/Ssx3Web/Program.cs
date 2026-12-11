@@ -10,6 +10,7 @@ using Ssx3Web;
 using Ssx3Web.Account;
 using Ssx3Web.Admin;
 using Ssx3Web.Components;
+using Ssx3Web.Downloads;
 using Ssx3Web.Hub;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -85,6 +86,7 @@ app.UsePrivateNoStore();
 app.UseAuthorization();
 app.MapSiteEndpoints();
 app.MapAccountEndpoints();
+app.MapDownloads();                 // round WB6b: /get/download/{id}
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     // Blazor sends its own frame-ancestors policy with compressed WebSockets; make it agree with ours (WEB.md 7).

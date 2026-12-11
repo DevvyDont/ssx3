@@ -38,10 +38,11 @@ ExecStart=/usr/bin/docker run --rm --name ssx3-web --pull never --init --network
     -e AllowedHosts=${WEB_ALLOWED_HOSTS} -e Site__RootAdminDiscordId=${WEB_ROOT_ADMIN_DISCORD_ID} \
     -e Logging__Console__FormatterName=systemd \
     -e Hub__SocketPath=/web/sock/internal.sock -e Hub__SecretSource=stdin -e DataProtection__KeysPath=/data/keys \
-    -e Site__DatabasePath=/data/web.db \
+    -e Site__DatabasePath=/data/web.db -e Site__DownloadsPath=/downloads -e Site__Downloads=${WEB_DOWNLOADS} \
     -e DOTNET_EnableDiagnostics=0 -e HOME=/tmp \
     -v /srv/ssx3/web/current:/app:ro \
     -v /srv/ssx3/web/data:/data \
+    -v /srv/ssx3/web/downloads:/downloads:ro \
     -v /srv/ssx3/web/sock:/web/sock:ro \
     -w /app --entrypoint /usr/bin/dotnet ${WEB_IMAGE}@${WEB_IMAGE_DIGEST} /app/Ssx3Web.dll
 StandardInput=file:/etc/ssx3/discord.env

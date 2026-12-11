@@ -89,6 +89,24 @@ domain: they come from the box itself at install.
 `chown ssx3web:ssx3web data/web.db && chmod 0600 data/web.db`; `sudo ssx3-ops web start`. Staff and the audit log go
 back to that time; the hub's own log keeps every write regardless.
 
+## Downloads from /get (round WB6b, in this order)
+
+1. **The unit and the folder:** copy the new `web/deploy/` and run `sudo ./install-web.sh` (the unit mounts
+   `/srv/ssx3/web/downloads` read-only at `/downloads`; `web.env` gains `WEB_DOWNLOADS=true`; the ops script gains
+   `downloads-add`, `downloads-use` and `downloads`).
+2. **The WB6b release:** steps 3 and 4 of the first install (web.db migrates to version 4: the download counts).
+   Until a build is added, `/get` says the download isn't available.
+3. **A build:** the game's release flow (OPS.md 12) copies a release's `ssx3-<version>+<fork8>.zip`, its `.sha256` and
+   `README.txt` into a folder on the box and runs `sudo ssx3-ops web downloads-add DIR`. It refuses a wrong name, a
+   checksum that differs, a member outside the zip's one top folder `ssx3-<id>/`, anything disc-like (disc images,
+   PS2 executables and modules, memory cards), oversized or too many members, and a guide that isn't short UTF-8
+   text; then `downloads/<id>/` (root:ssx3web 0750, files 0640) holds them and `downloads/current` names it. The site
+   reads it per request: no restart. The three newest builds stay.
+4. **Check it:** signed in, `/get` shows the build, its size and sha256, the guide and (when published) its patch
+   notes; the download's sha256 matches; the admin panel's account page shows the download.
+   **Rollback:** `sudo ssx3-ops web downloads-use OLD-ID` (`ssx3-ops web downloads` lists them). **Off:** set
+   `WEB_DOWNLOADS=false` in `/etc/ssx3/web.env` (kept by a rewrite), then `sudo ssx3-ops web restart`.
+
 ## Later
 
 - **A new web release:** steps 3 and 4. A web release never needs a hub release, and the other way round.

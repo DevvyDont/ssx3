@@ -20,6 +20,7 @@
                 @if (lastRace is null)
                 {
                     <p class="site-text hub-muted">@(racesRead ? "No races yet. Race online from the game's Online menu: your results show here." : "Your races couldn't be read from the game server. Try again later.")</p>
+                    <p class="site-actions"><HubButton Kind="HubButtonKind.Secondary" Href="get">Get the game</HubButton></p>
                 }
                 else
                 {
@@ -27,6 +28,7 @@
                     <p class="site-actions">
                         <HubButton Href="@RaceResult.Page(lastRace.RunKey)">See the result</HubButton>
                         <HubButton Kind="HubButtonKind.Secondary" Href="@RaceResult.Profile(riderName)">Your profile</HubButton>
+                        <HubButton Kind="HubButtonKind.Secondary" Href="get">Get the game</HubButton>
                     </p>
                 }
             </HubPanel>
@@ -39,6 +41,7 @@
                     game with Discord.</p>
                 <p class="site-text">You need your own copy of the game on disc. Nothing from the disc is ever shared
                     here.</p>
+                <p class="site-actions"><HubButton Href="get">Get the game</HubButton></p>
             </HubPanel>
         }
         @if (snapshot is not null)

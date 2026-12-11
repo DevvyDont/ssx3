@@ -53,6 +53,7 @@ public sealed class SiteFixture : IAsyncLifetime
     {
         hub = await HubProcess.StartAsync(writes: true, CancellationToken.None);
         Discord = new FakeDiscord(FreePort());
+        MakeDownload();
         DevUrl = Start("Development", null);
         ProdUrl = Start("Production", hub);
         await WaitReadyAsync(DevUrl);
@@ -86,6 +87,32 @@ public sealed class SiteFixture : IAsyncLifetime
         {
             File.Delete(file);
         }
+        if (Directory.Exists(DownloadsPath))
+        {
+            Directory.Delete(DownloadsPath, recursive: true);
+        }
+    }
+
+    /// <summary>Round WB6b: the Production site's downloads folder, as <c>ssx3-ops web downloads-add</c> lays it out,
+    /// with one made-up build (<see cref="DownloadId"/>: a zip of zeros, its .sha256 and a guide); removed at the end.
+    /// </summary>
+    public string DownloadsPath { get; } = Path.Combine(Path.GetTempPath(), "ssx3web-e2e-dl-" + Guid.NewGuid().ToString("N"));
+
+    /// <summary>The made-up build's id.</summary>
+    public const string DownloadId = "0.6.2-alpha+a70a1d1c";
+
+    /// <summary>The made-up build's zip size.</summary>
+    public const int DownloadSize = 2 * 1024 * 1024;
+
+    private void MakeDownload()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(DownloadsPath, DownloadId)).FullName;
+        var zip = Path.Combine(dir, $"ssx3-{DownloadId}.zip");
+        File.WriteAllBytes(zip, new byte[DownloadSize]);
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(zip)));
+        File.WriteAllText(zip + ".sha256", $"{hash}  ssx3-{DownloadId}.zip\n");
+        File.WriteAllText(Path.Combine(dir, "README.txt"), "SSX 3 Online alpha: the tester guide.\n");
+        Directory.CreateSymbolicLink(Path.Combine(DownloadsPath, "current"), DownloadId);
     }
 
     /// <summary>The collection of the tests that change the hub's shared state (maintenance): they run one at a time.
@@ -211,6 +238,8 @@ public sealed class SiteFixture : IAsyncLifetime
             info.Environment["Site__RevalidateSeconds"] = "2";
             info.Environment["Site__SignInPerMinute"] = "1000";
             info.Environment["Site__DatabasePath"] = DatabasePath;
+            info.Environment["Site__Downloads"] = "true";
+            info.Environment["Site__DownloadsPath"] = DownloadsPath;
         }
         else
         {

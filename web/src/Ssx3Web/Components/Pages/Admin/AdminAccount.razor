@@ -10,6 +10,7 @@
 @inject HubClient Hub
 @inject AdminActions Actions
 @inject AuditStore Audit
+@inject DownloadStore Downloads
 
 <PageTitle>@(account is { NameSet: true } ? account.Name : "Account") · Admin · SSX 3 Online</PageTitle>
 
@@ -51,6 +52,7 @@
                     <dt>Joined</dt><dd>@AdminText.Day(account.CreatedAt)</dd>
                     <dt>Invite</dt><dd>@(account.Invite.Length > 0 ? account.Invite : "-")</dd>
                     <dt>Build</dt><dd>@(account.BuildLabel.Length > 0 ? account.BuildLabel : "-")</dd>
+                    <dt>Downloads</dt><dd data-test="downloads">@(downloads.Count == 0 ? "none from /get" : string.Join(", ", downloads.Select(d => $"{d.DownloadId} ({d.Count}×, last {AdminText.Day(d.LastAt)})")))</dd>
                     @if (discord is not null)
                     {
                         <dt>Discord</dt><dd>@discord.Value.Name <span class="hub-muted hub-num">@discord.Value.Id</span></dd>
@@ -189,6 +191,7 @@
     private readonly CancellationTokenSource stop = new();
     private HubAccount? account;
     private (string Name, string Id)? discord;
+    private IReadOnlyList<DownloadCount> downloads = [];
     private IReadOnlyList<AuditEntry> history = [];
     private string? error;
     private bool deleted;
@@ -280,6 +283,7 @@
             return;
         }
         account = reply.Value!.Account;
+        downloads = await Downloads.ForAccountAsync(Id, stop.Token);      // round WB6b: from /get
         if (view.Can(Permissions.AccountsDiscord))
         {
             var listed = await Hub.ListAccountsAsync(Id.ToString(CultureInfo.InvariantCulture), null, 5, stop.Token);

@@ -2,6 +2,7 @@ using System.Net;
 using Bunit;
 using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -45,6 +46,9 @@ public abstract class HubTestContext : BunitContext
         Services.AddSingleton<AuditStore>();
         Services.AddSingleton<ProfileStore>();
         Services.AddSingleton<NewsStore>();
+        Services.AddSingleton<DownloadStore>();
+        Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(Configuration);
+        Services.AddSingleton<Ssx3Web.Downloads.ClientDownloads>();
         Services.AddSingleton<StaffAccess>();
         Services.AddSingleton(Options.Create(new AdminOptions()));
         Services.AddSingleton<Microsoft.Extensions.Logging.ILogger<AdminActions>>(NullLogger<AdminActions>.Instance);
@@ -53,6 +57,10 @@ public abstract class HubTestContext : BunitContext
         SetRendererInfo(new RendererInfo("Static", isInteractive: false));
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
+
+    /// <summary>The site's settings (round WB6b): empty; a test sets what it needs before it renders.</summary>
+    protected Microsoft.Extensions.Configuration.IConfigurationRoot Configuration { get; } =
+        new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddInMemoryCollection().Build();
 
     /// <summary>The test's web.db, in memory.</summary>
     protected WebDb Db { get; } = new(null);

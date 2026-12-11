@@ -146,6 +146,12 @@
 .admin-news .site-field { display: grid; gap: 6px; }
 .admin-news__body { width: 100%; min-height: 20rem; resize: vertical; font-family: ui-monospace, monospace; }
 .admin-news__preview { min-height: 10rem; padding: 16px; border: 1px dashed var(--panel-line); }
+/* Round WB6b: /get. */
+.site-list { max-width: 68ch; margin: 0 0 12px; padding-left: 1.2em; color: var(--soft); }
+.site-list li + li { margin-top: 6px; }
+.site-hash { overflow-wrap: anywhere; font-size: 14px; }
+.site-guide { max-height: 28rem; overflow: auto; margin: 12px 0 0; padding: 12px 14px; background: var(--dim);
+  color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, monospace; }
 /* Round WB5b: the tracks. */
 .site-links { display: flex; flex-wrap: wrap; gap: 6px 20px; }
 .site-track { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 20px 24px; align-items: center; }

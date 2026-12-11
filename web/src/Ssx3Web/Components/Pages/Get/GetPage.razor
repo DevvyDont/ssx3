@@ -1,0 +1,82 @@
+@page "/get"
+@* Round WB6b (WEB.md 4 "/get", Q-WEB7): get the game, for signed-in riders (an account comes with an invite): what you
+   need (your own disc), the client build in use (version, release day, size, sha256) with its download, its patch
+   notes when published, and the tester guide that ships in the zip. When downloads are off or no build is there yet,
+   it says so. The download holds no game data: the game reads the rider's own disc image. *@
+@attribute [Authorize]
+@inject ClientDownloads Downloads
+@inject NewsStore News
+
+<PageTitle>Get the game - SSX 3 Online</PageTitle>
+
+<HubPlate>Get the game</HubPlate>
+<div class="site-wrap site-stack">
+    <HubPanel Title="What you need" Cut="HubCut.M" data-test="needs">
+        <ul class="site-list">
+            <li>Your own SSX 3 disc for North America (the PlayStation 2 release, SLUS-20772), as an uncompressed .iso
+                file you made from it yourself (the tester guide says how).</li>
+            <li>Windows 10 or 11 (64-bit) and a graphics card with DirectX 11.</li>
+            <li>A controller (Xbox, PlayStation or Switch), or the keyboard.</li>
+            <li>Your invite's account: the game signs in with Discord, as this site does.</li>
+        </ul>
+        <p class="site-text">The download is only the game's program: it holds nothing from the disc, and the game reads
+            your own disc image.</p>
+    </HubPanel>
+
+    @if (build is null)
+    {
+        <HubPanel Title="The download" Cut="HubCut.M" data-test="download">
+            <p class="site-notice">The download isn't available right now. Ask the team in Discord.</p>
+        </HubPanel>
+    }
+    else
+    {
+        <HubPanel Title="@($"The download: {build.Version}")" Cut="HubCut.L" data-test="download">
+            <dl class="site-pairs">
+                <div><dt>Build</dt><dd>@build.Id</dd></div>
+                <div><dt>File</dt><dd>@build.FileName</dd></div>
+                @if (NewsText.Releases.FirstOrDefault(r => r.Id == build.Id) is { } release)
+                {
+                    <div><dt>Released</dt><dd>@release.Date.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</dd></div>
+                }
+                <div><dt>Size</dt><dd>@Size(build.Size)</dd></div>
+                <div><dt>SHA-256</dt><dd><code class="site-hash">@build.Sha256</code></dd></div>
+            </dl>
+            <p class="site-actions">
+                <HubButton Href="@($"get/download/{Uri.EscapeDataString(build.Id)}")" download="@build.FileName" data-test="download-button">Download (@Size(build.Size))</HubButton>
+                @if (notes is not null)
+                {
+                    <HubButton Kind="HubButtonKind.Secondary" Href="@NewsText.Page(notes)">Its patch notes</HubButton>
+                }
+            </p>
+        </HubPanel>
+
+        <HubPanel Title="The tester guide" Cut="HubCut.M" data-test="guide">
+            <p class="site-help">README.txt, as it ships in the zip.</p>
+            <pre class="site-guide">@build.Guide</pre>
+        </HubPanel>
+    }
+</div>
+
+@code {
+    private ClientDownload? build;
+    private string? notes;
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        build = Downloads.Current();
+        if (build is not null)
+        {
+            var (patches, _) = await News.PublishedAsync(NewsStore.Patch, 0, 50, Context?.RequestAborted ?? CancellationToken.None);
+            notes = patches.FirstOrDefault(p => p.Version == build.Version || p.Version == build.Id)?.Slug;
+        }
+    }
+
+    private static string Size(long bytes) =>
+        bytes >= 1 << 20
+            ? (bytes / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " MB"
+            : (bytes / 1024.0).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " KB";
+}

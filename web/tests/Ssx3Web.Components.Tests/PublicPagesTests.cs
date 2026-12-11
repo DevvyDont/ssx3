@@ -227,9 +227,9 @@ public sealed class PublicPagesTests : HubTestContext
 
         var tile = home.Find("[data-test=last-race]");
         Assert.Equal("Snow Jam", tile.QuerySelector(".hub-row__name")!.TextContent);
-        Assert.Equal(["races/r1", "races/r1", "riders/Twelve_Chars"],
+        Assert.Equal(["races/r1", "races/r1", "riders/Twelve_Chars", "get"],
             tile.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
-        Assert.DoesNotContain("Get the game", home.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(home.FindAll("h2"), h => h.TextContent.Trim() == "Get the game");   // the guests' tile
     }
 
     [Fact]
