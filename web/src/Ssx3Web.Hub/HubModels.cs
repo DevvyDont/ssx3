@@ -69,7 +69,12 @@ public sealed record HubAccount(
     bool SignedIn = false,
     string Build = "",
     string BuildLabel = "",
-    DateTimeOffset? NameChangedAt = null);
+    DateTimeOffset? NameChangedAt = null,
+    IReadOnlyList<HubRiderPick>? Riders = null);
+
+/// <summary>Round WB5b (the game session's round RD): one of an account's Riders list [RiderPick], in rank order, the
+/// first pick first; an older hub sends no list.</summary>
+public sealed record HubRiderPick(int Character, string Name);
 
 /// <summary>GET /i/v1/accounts/{id} [AccountReply].</summary>
 public sealed record HubAccountReply(HubAccount Account);

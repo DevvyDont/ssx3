@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB5b (WEB.md 6.8): Ruthless, original, drawn by web/tools/track_art.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E5A84"/><stop offset="1" stop-color="#E8C48E"/></linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <circle cx="227.8" cy="58" r="16" fill="#FFE2A3" opacity=".9"/>
+  <path d="M0 240V126.1L0 126.1 35 110.9 70 112.1 105 106.4 140 119.8 175 99.6 210 131 245 112.5 280 118.2V240Z" fill="#6C8FA8"/>
+  <path d="M18 170 84.1 89.5 136.7 52.7 184.4 85.9 247.1 165V240H18Z" fill="#3F6A8C"/>
+  <path d="M136.7 52.7 158.7 78.7 145.7 74.7 136.7 84.7 126.7 73.7 112.7 80.7Z" fill="#F2FAFF"/>
+  <path d="M0 240V187.5Q84 161.5 154 171.6T280 155.7V240Z" fill="#F2FAFF"/>
+  <path d="M0 205.5Q112 185.5 280 185.7" fill="none" stroke="#D6E2EC" stroke-width="3"/>
+  <path d="M136.7 86.7c-50 30 40 60 -20 92s-30 40 -60 74" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+  <path d="M28 175.1l10.9 26.2h-21.8z" fill="#1F4A3A"/>
+  <path d="M74 159.2l12.9 30.9h-25.8z" fill="#1F4A3A"/>
+  <path d="M61.9 134l12.2 29.3h-24.4z" fill="#1F4A3A"/>
+  <path d="M50.1 131.7l9.4 22.5h-18.8z" fill="#1F4A3A"/>
+  <path d="M205.8 144.3l14.3 34.2h-28.5z" fill="#1F4A3A"/>
+  <path d="M180.8 137.6l14.2 34.2h-28.5z" fill="#1F4A3A"/>
+  <path d="M57.6 186.8l14 33.6h-28z" fill="#1F4A3A"/>
+  <path d="M55 176l14.4 34.5h-28.7z" fill="#1F4A3A"/>
+  <path d="M197.3 170.2l14.6 35.1h-29.3z" fill="#1F4A3A"/>
+</svg>

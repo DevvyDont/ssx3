@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB5b (WEB.md 6.8): The Throne, original, drawn by web/tools/track_art.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#28265A"/><stop offset="1" stop-color="#F08A4B"/></linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <circle cx="249" cy="89.9" r="22" fill="#FFB46B" opacity=".9"/>
+  <path d="M0 240V104.3L0 104.3 40 76.8 80 118.5 120 66.5 160 110.5 200 102.5 240 123.3 280 103.3V240Z" fill="#5C4E86"/>
+  <path d="M22.2 170 122.2 80.8 171.5 39 223.5 84.2 317.3 165V240H22.2Z" fill="#3B356A"/>
+  <path d="M171.5 39 193.5 65 180.5 61 171.5 71 161.5 60 147.5 67Z" fill="#F2FAFF"/>
+  <path d="M0 240V184.1Q84 158.1 154 174.4T280 164.8V240Z" fill="#F2FAFF"/>
+  <path d="M0 202.1Q112 182.1 280 194.8" fill="none" stroke="#DCCFE3" stroke-width="3"/>
+  <path d="M171.5 73c-50 30 40 60 -20 92s-30 40 -60 74" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+  <path d="M231.7 152.3l11.8 28.4h-23.7z" fill="#1F4A3A"/>
+  <path d="M263.6 138.2l11 26.4h-22z" fill="#1F4A3A"/>
+  <path d="M21.8 164l14.6 35.1h-29.2z" fill="#1F4A3A"/>
+  <path d="M40.6 129.7l10.2 24.4h-20.4z" fill="#1F4A3A"/>
+  <path d="M242.2 158.2l11.8 28.2h-23.5z" fill="#1F4A3A"/>
+  <path d="M236.6 146.8l10.9 26.2h-21.9z" fill="#1F4A3A"/>
+  <path d="M240.4 127l12.1 29h-24.2z" fill="#1F4A3A"/>
+  <path d="M23.4 145.6l13.9 33.4h-27.9z" fill="#1F4A3A"/>
+  <path d="M209.2 179.7l15.8 37.8h-31.5z" fill="#1F4A3A"/>
+</svg>

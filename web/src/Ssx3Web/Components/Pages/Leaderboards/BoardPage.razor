@@ -12,7 +12,13 @@
 
 <HubPlate>Leaderboards</HubPlate>
 <div class="site-wrap site-stack">
-    <p><a class="admin-link" href="@BoardText.Index(null, null, null, Epoch)">All boards</a></p>
+    <p class="site-links">
+        <a class="admin-link" href="@BoardText.Index(null, null, null, Epoch)">All boards</a>
+        @if (page is { Board: { Game: "ssx3", Pack: -1, Title.Length: > 0 } b })
+        {
+            <a class="admin-link" href="@TrackText.Page(TrackText.Slug(b.Title))">The track: @b.Title</a>
+        }
+    </p>
     @if (page is null)
     {
         <HubPanel Cut="HubCut.M">

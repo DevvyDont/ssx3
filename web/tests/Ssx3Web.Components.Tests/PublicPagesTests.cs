@@ -24,7 +24,7 @@ public sealed class PublicPagesTests : HubTestContext
 
     private const string RaceJson = """
         {"race":{"run_key":"r1","started_at":"2026-12-02T13:00:00Z","ended_at":"2026-12-02T13:04:07Z",
-         "outcome":"finished","track":{"pack":0,"location":0,"code":"ara1","title":"Snow Jam","type":"race","peak":null},
+         "outcome":"finished","track":{"pack":-1,"location":0,"code":"ara1","title":"Snow Jam","type":"race","peak":null},
          "event":"race","event_name":"Race","format":"","from_lobby":false,"humans":3,"ai":1,"heats":1,
          "build":"aaa25bd6","build_label":"0.6.1-alpha","epoch":"alpha","board":"race-ara1","rules":{},"board_why":"",
          "riders":[
@@ -44,7 +44,7 @@ public sealed class PublicPagesTests : HubTestContext
 
     private const string MatchJson = """
         {"race":{"run_key":"m1","started_at":"2026-12-02T13:06:00Z","ended_at":"2026-12-02T13:14:00Z",
-         "outcome":"finished","track":{"pack":0,"location":9,"code":"aba1","title":"Crow's Nest","type":"bigair","peak":null},
+         "outcome":"finished","track":{"pack":-1,"location":9,"code":"aba1","title":"Crow's Nest","type":"bigair","peak":null},
          "event":"bigair","event_name":"Big Air","format":"showoff","from_lobby":true,"humans":2,"ai":0,"heats":2,
          "build":"aaa25bd6","build_label":"0.6.1-alpha","epoch":"alpha","board":null,"rules":{},"board_why":"a lobby",
          "riders":[
@@ -141,7 +141,7 @@ public sealed class PublicPagesTests : HubTestContext
     private const string RacesJson = """
         {"items":[
           {"run_key":"r1","started_at":"2026-12-02T13:00:00Z","ended_at":"2026-12-02T13:04:07Z","outcome":"finished",
-           "track":{"pack":0,"location":0,"code":"ara1","title":"Snow Jam","type":"race","peak":null},"event":"race",
+           "track":{"pack":-1,"location":0,"code":"ara1","title":"Snow Jam","type":"race","peak":null},"event":"race",
            "event_name":"Race","format":"","from_lobby":false,"humans":2,"ai":0,"heats":1,"build":"b","build_label":"",
            "epoch":"alpha","board":"race-ara1",
            "riders":[{"slot":0,"ai":false,"name":"Twelve_Chars","name_at_time":"Twelve_Chars","deleted":false,
@@ -257,5 +257,39 @@ public sealed class PublicPagesTests : HubTestContext
         var home = Render<Home>();
         Assert.Contains("Get the game", home.Markup, StringComparison.Ordinal);
         Assert.Empty(home.FindAll("[data-test=last-race]"));
+    }
+
+    [Fact]
+    public void A_profile_shows_the_riders_list_first_pick_first_when_the_hub_sends_one()
+    {
+        SignIn(1030, "Slope23");
+        UseTwelve();
+        UseHubPath("/i/v1/accounts/1007", TwelveJson.Replace("\"families\":", """
+            "riders":[{"character":1,"name":"Kaori"},{"character":3,"name":"Mac"},{"character":8,"name":"Psymon"}],"families":
+            """.Trim(), StringComparison.Ordinal));
+        var page = Render<RiderPage>(p => p.Add(x => x.Name, "Twelve_Chars"));
+        Assert.Equal("Riders: Kaori · Mac · Psymon", page.Find("[data-test=riders]").TextContent);
+    }
+
+    [Fact]
+    public void A_profile_from_an_older_hub_has_no_riders_line()
+    {
+        SignIn(1030, "Slope23");
+        UseTwelve();
+        Assert.Empty(Render<RiderPage>(p => p.Add(x => x.Name, "Twelve_Chars")).FindAll("[data-test=riders]"));
+    }
+
+    [Fact]
+    public void A_race_links_its_track_and_its_seasons_board_and_a_packs_race_only_its_board()
+    {
+        SignIn(1001, "Zephyr");
+        UseHubPath("/i/v1/races/r1", RaceJson);
+        var page = Render<RacePage>(p => p.Add(x => x.RunKey, "r1"));
+        var links = page.Find("[data-test=track-link]").ParentElement!.QuerySelectorAll("a");
+        Assert.Equal(["tracks/snow-jam", "leaderboards/race-ara1?epoch=alpha"], links.Select(a => a.GetAttribute("href")));
+        Assert.Equal("More on Snow Jam", links[0].TextContent);
+
+        UseHubPath("/i/v1/races/r2", RaceJson.Replace("\"pack\":-1,", "\"pack\":3,", StringComparison.Ordinal));
+        Assert.Empty(Render<RacePage>(p => p.Add(x => x.RunKey, "r2")).FindAll("[data-test=track-link]"));
     }
 }

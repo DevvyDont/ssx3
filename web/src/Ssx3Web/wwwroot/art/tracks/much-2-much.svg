@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB5b (WEB.md 6.8): Much-2-Much, original, drawn by web/tools/track_art.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#28265A"/><stop offset="1" stop-color="#F08A4B"/></linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <circle cx="236.7" cy="90.1" r="22" fill="#FFB46B" opacity=".9"/>
+  <path d="M0 240V119.9L0 119.9 56 99.8 112 114.5 168 75.2 224 120.8 280 78.2V240Z" fill="#5C4E86"/>
+  <path d="M11.3 170 100 82.2 147.8 39.3 192.6 70.1 259.1 165V240H11.3Z" fill="#3B356A"/>
+  <path d="M147.8 39.3 169.8 65.3 156.8 61.3 147.8 71.3 137.8 60.3 123.8 67.3Z" fill="#F2FAFF"/>
+  <path d="M0 240V176.3Q84 150.3 154 170.9T280 165.5V240Z" fill="#F2FAFF"/>
+  <path d="M0 194.3Q112 174.3 280 195.5" fill="none" stroke="#DCCFE3" stroke-width="3"/>
+  <path d="M75.5 214Q125.5 214 145.5 176V214Z" fill="#F2FAFF" stroke="#3B356A" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M25.5 150Q75.5 214 145.5 176Q215.5 70 275.5 200" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB5b (WEB.md 6.8): Gravitude, original, drawn by web/tools/track_art.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#28265A"/><stop offset="1" stop-color="#F08A4B"/></linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <circle cx="213.1" cy="99" r="22" fill="#FFB46B" opacity=".9"/>
+  <path d="M0 240V124.8L0 124.8 40 66.2 80 119.6 120 84.8 160 115 200 93.8 240 121 280 105.7V240Z" fill="#5C4E86"/>
+  <path d="M21.8 170 92.6 79.7 151.5 33.7 195.3 66.8 278 165V240H21.8Z" fill="#3B356A"/>
+  <path d="M151.5 33.7 173.5 59.7 160.5 55.7 151.5 65.7 141.5 54.7 127.5 61.7Z" fill="#F2FAFF"/>
+  <path d="M0 240V182.6Q84 156.6 154 172T280 161.4V240Z" fill="#F2FAFF"/>
+  <path d="M0 200.6Q112 180.6 280 191.4" fill="none" stroke="#DCCFE3" stroke-width="3"/>
+  <path d="M157.1 63.7q-52.8 50 -10 80t-30 70t-40 70" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+  <path d="M127.1 103.7v-16l11 5-11 5" fill="#FF6A22" stroke="#16384C" stroke-width="1.2"/>
+  <path d="M151.1 151.7v-16l11 5-11 5" fill="#2F80C0" stroke="#16384C" stroke-width="1.2"/>
+  <path d="M105.1 193.7v-16l11 5-11 5" fill="#FF6A22" stroke="#16384C" stroke-width="1.2"/>
+</svg>

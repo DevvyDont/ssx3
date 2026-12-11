@@ -84,6 +84,23 @@ public static class RaceResult
     /// whether they didn't finish.</summary>
     public sealed record Part(int? Place, int Slot, string Value, bool Dnf);
 
+    /// <summary>Round WB5b: a race's winner for a track's recent races: their name ("AI rider", "Deleted rider") and
+    /// part; "No finisher" when nobody finished.</summary>
+    public static (string Name, Part Part) Winner(HubRace race)
+    {
+        var first = race.Riders.Where(r => r.Place > 0 && !r.Dnf).OrderBy(r => r.Place).ThenBy(r => r.Slot)
+            .FirstOrDefault();
+        if (first is null)
+        {
+            return ("No finisher", new Part(null, 1, "-", false));
+        }
+        var points = race.Heats > 1 && first.MatchTotal is { } total ? total : first.Score;
+        var value = Timed(race.Event) ? (first.TimeMs >= 0 ? HubFormat.Time(first.TimeMs) : "-")
+            : points >= 0 ? HubFormat.Score(points) : "-";
+        return (first.Ai ? "AI rider" : first.Deleted ? "Deleted rider" : first.Name,
+            new Part(first.Place, first.Slot + 1, value, false));
+    }
+
     /// <summary>A rider's part in <paramref name="race"/>, found by their rider name now.</summary>
     public static Part Mine(HubRace race, string name)
     {

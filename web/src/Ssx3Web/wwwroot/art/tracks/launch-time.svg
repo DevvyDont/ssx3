@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB5b (WEB.md 6.8): Launch Time, original, drawn by web/tools/track_art.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E5A84"/><stop offset="1" stop-color="#E8C48E"/></linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <circle cx="34.1" cy="59.3" r="16" fill="#FFE2A3" opacity=".9"/>
+  <path d="M0 240V131.7L0 131.7 56 89 112 115.6 168 91.3 224 122.4 280 114.4V240Z" fill="#6C8FA8"/>
+  <path d="M10.8 170 103.3 78.5 156.8 43.2 211.7 75.4 286.2 165V240H10.8Z" fill="#3F6A8C"/>
+  <path d="M156.8 43.2 178.8 69.2 165.8 65.2 156.8 75.2 146.8 64.2 132.8 71.2Z" fill="#F2FAFF"/>
+  <path d="M0 240V187.3Q84 161.3 154 175.2T280 163.1V240Z" fill="#F2FAFF"/>
+  <path d="M0 205.3Q112 185.3 280 193.1" fill="none" stroke="#D6E2EC" stroke-width="3"/>
+  <path d="M58.6 214Q108.6 214 128.6 176V214Z" fill="#F2FAFF" stroke="#3F6A8C" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M8.6 150Q58.6 214 128.6 176Q198.6 70 258.6 200" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+</svg>

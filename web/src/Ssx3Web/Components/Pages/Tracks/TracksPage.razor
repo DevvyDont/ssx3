@@ -1,0 +1,55 @@
+@page "/tracks"
+@* Round WB5b (WEB.md 4 "/tracks/{track}", 6.5 "Track browser card"): SSX 3's courses as the hub's track browser
+   shows them, a card each (its original illustration, type, name, peak), grouped by type in the board catalogue's
+   order; each opens its track page. Signed-in only until the site is public. *@
+@attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
+@inject HubClient Hub
+
+<PageTitle>Tracks - SSX 3 Online</PageTitle>
+
+<HubPlate>Tracks</HubPlate>
+<div class="site-wrap site-stack">
+    <p class="site-links"><a class="admin-link" href="leaderboards">All boards</a></p>
+    @if (tracks is null)
+    {
+        <HubPanel Cut="HubCut.M">
+            <p class="site-notice">@(off ? "The leaderboards are off on the game server right now." : "The tracks couldn't be read from the game server. Try again later.")</p>
+        </HubPanel>
+    }
+    else
+    {
+        @foreach (var group in tracks.GroupBy(t => t.Type))
+        {
+            <HubPanel Title="@TrackText.TypeName(group.Key)" Cut="HubCut.M" data-test="@($"type-{group.Key}")">
+                <ul class="site-tracks" aria-label="@($"{TrackText.TypeName(group.Key)} tracks")">
+                    @foreach (var t in group)
+                    {
+                        <li><TrackCard Name="@t.Title" Type="@TrackText.TypeName(t.Type)" Peak="@TrackText.PeakName(t)"
+                                       Href="@TrackText.Page(t.Slug)" Art="@Assets[TrackText.Art(t.Slug)]" /></li>
+                    }
+                </ul>
+            </HubPanel>
+        }
+    }
+</div>
+
+@code {
+    private IReadOnlyList<SiteTrack>? tracks;
+    private bool off;
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var reply = await Hub.GetBoardsAsync(null, Context?.RequestAborted ?? CancellationToken.None);
+        if (reply is { Outcome: HubOutcome.Ok, Value.Boards: { } boards })
+        {
+            tracks = TrackText.Tracks(boards);
+        }
+        else
+        {
+            off = reply.Status == 503;
+        }
+    }
+}

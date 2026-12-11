@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB5b (WEB.md 6.8): Crow's Nest, original, drawn by web/tools/track_art.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B6A9A"/><stop offset="1" stop-color="#7FC4E4"/></linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <circle cx="79.9" cy="38.4" r="12" fill="#FFFFFF" opacity=".9"/>
+  <path d="M0 240V129.1L0 129.1 35 104 70 125.4 105 122.1 140 132.8 175 99.4 210 137.9 245 118.5 280 132.3V240Z" fill="#5E9DC2"/>
+  <path d="M-7.3 170 73.7 99.3 133.6 61.1 187.2 93.1 276.4 165V240H-7.3Z" fill="#3E7FA6"/>
+  <path d="M133.6 61.1 155.6 87.1 142.6 83.1 133.6 93.1 123.6 82.1 109.6 89.1Z" fill="#F2FAFF"/>
+  <path d="M0 240V182.5Q84 156.5 154 174.1T280 165.7V240Z" fill="#F2FAFF"/>
+  <path d="M0 200.5Q112 180.5 280 195.7" fill="none" stroke="#CFE6F3" stroke-width="3"/>
+  <path d="M79.8 214Q129.8 214 149.8 176V214Z" fill="#F2FAFF" stroke="#3E7FA6" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M29.8 150Q79.8 214 149.8 176Q219.8 70 279.8 200" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+</svg>

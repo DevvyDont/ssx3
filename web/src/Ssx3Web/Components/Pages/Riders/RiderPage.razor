@@ -2,7 +2,8 @@
 @* Round WB4 (WEB.md 4 "/riders/{name}", 5 "Rider profile", Q-WEB9): a rider's public profile: the name, member since,
    the level hexagon (empty until progression), and their recent races unless they hid them in /account (they still
    see their own). Deleted accounts are 404; a name in another case goes to its canonical spelling. Signed-in only
-   until the site is public. Round WB5a: their best on each board (public, like the boards themselves). *@
+   until the site is public. Round WB5a: their best on each board (public, like the boards themselves). Round WB5b:
+   their Riders list, first pick first (the hub's `riders`, round RD; none from an older hub). *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject ProfileStore Profiles
@@ -26,6 +27,10 @@
                 <div>
                     <h2 class="hub-title">@account.Name</h2>
                     <p class="site-text">Member since @AdminText.Day(account.CreatedAt)</p>
+                    @if (account.Riders is { Count: > 0 } picks)
+                    {
+                        <p class="site-help" data-test="riders">Riders: @string.Join(" · ", picks.Select(r => r.Name))</p>
+                    }
                 </div>
             </div>
         </HubPanel>

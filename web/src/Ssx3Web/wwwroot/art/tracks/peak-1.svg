@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB5b (WEB.md 6.8): Peak 1, original, drawn by web/tools/track_art.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B6A9A"/><stop offset="1" stop-color="#7FC4E4"/></linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <circle cx="242.3" cy="39.4" r="12" fill="#FFFFFF" opacity=".9"/>
+  <path d="M0 240V128.1L0 128.1 56 120.4 112 123.5 168 125 224 123.5 280 117.2V240Z" fill="#5E9DC2"/>
+  <path d="M33.3 170 124.7 102.6 169.3 65 226.7 110.4 297.8 165V240H33.3Z" fill="#3E7FA6"/>
+  <path d="M169.3 65 191.3 91 178.3 87 169.3 97 159.3 86 145.3 93Z" fill="#F2FAFF"/>
+  <path d="M0 240V189.4Q84 163.4 154 177T280 164.5V240Z" fill="#F2FAFF"/>
+  <path d="M0 207.4Q112 187.4 280 194.5" fill="none" stroke="#CFE6F3" stroke-width="3"/>
+  <path d="M169.3 67v-20" stroke="#16384C" stroke-width="2.5"/>
+  <path d="M169.3 47l14 5-14 5z" fill="#FF6A22"/>
+  <path d="M169.3 71C239.3 115 79.3 120 149.3 150S249.3 200 129.3 236" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+  <circle cx="183.3" cy="105" r="4" fill="#F2FAFF" stroke="#FF6A22" stroke-width="2"/>
+  <circle cx="135.3" cy="128" r="4" fill="#F2FAFF" stroke="#FF6A22" stroke-width="2"/>
+  <circle cx="189.3" cy="186" r="4" fill="#F2FAFF" stroke="#FF6A22" stroke-width="2"/>
+</svg>

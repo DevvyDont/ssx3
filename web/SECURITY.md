@@ -137,6 +137,18 @@ walk, then keep one version throughout.
   epoch go into the hub's query escaped.
 - **Removed runs never show:** the hub leaves them out of every public read (moderation is WB5c's).
 
+## In place since WB5b (the tracks) and round RD (the profile's Riders list)
+
+- **`/tracks` and `/tracks/{track}` are read-only** and need a sign-in until `Site:Public`, like the boards.
+- **A track's address is checked** (`^[a-z0-9-]{1,40}$`) before any hub call, then matched against the hub's board
+  catalogue; anything else is 404. Only the catalogue's own code and event go into the races query, escaped.
+- **The illustrations are original** (`web/tools/track_art.py` draws them from shapes; ART.md lists each, and a test
+  fails the build on an unlisted file or one the site doesn't know).
+- **A track's recent races show each race's winner by rider name**, as the race result pages already do (public
+  results, Q-WEB9); the profile setting hides a rider's own races list, not their results.
+- **The Riders list** is the hub's optional `riders` (character names only); an older hub omits it and the profile
+  shows none.
+
 ## In place since WB5c (the boards' moderation)
 
 - **Removing and restoring runs** (one run, or all of an account's on one board or every board) needs

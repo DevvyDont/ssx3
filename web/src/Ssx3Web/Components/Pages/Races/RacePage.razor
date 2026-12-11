@@ -59,6 +59,13 @@
                     }
                 </ol>
                 <p class="site-help">@(race.BuildLabel.Length > 0 ? race.BuildLabel : race.Build)@(race.Board is not null ? " · counts on the boards" : "")</p>
+                @if (TrackText.Page(race.Track) is { } trackPage)
+                {
+                    <p class="site-links"><a class="admin-link" href="@trackPage" data-test="track-link">More on @race.Track.Title</a>@if (race.Board is { } board)
+                        {
+                            <a class="admin-link" href="@BoardText.Page(board, race.Epoch)">Its board</a>
+                        }</p>
+                }
             </ChildContent>
         </HubPanel>
 

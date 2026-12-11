@@ -25,6 +25,15 @@ public sealed class ArtListTests
         Assert.True(missing.Count == 0, "Not in web/ART.md:\n" + string.Join("\n", missing));
     }
 
+    [Fact]
+    public void Every_track_illustration_is_one_the_site_knows_and_the_other_way_round()
+    {
+        var folder = Path.Combine(FindWeb(), "src", "Ssx3Web", "wwwroot", "art", "tracks");
+        var files = Directory.EnumerateFiles(folder, "*.svg").Select(Path.GetFileNameWithoutExtension)
+            .Where(f => f != "generic").Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(Ssx3Web.Components.Site.TrackText.Drawn.Order(StringComparer.Ordinal), files);
+    }
+
     private static bool IsOwnCode(string path) =>
         (path.StartsWith("css/", StringComparison.Ordinal) && path.EndsWith(".css", StringComparison.Ordinal))
         || (path.StartsWith("js/", StringComparison.Ordinal) && path.EndsWith(".js", StringComparison.Ordinal));

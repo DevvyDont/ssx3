@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB5b (WEB.md 6.8): Snow Jam, original, drawn by web/tools/track_art.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B6A9A"/><stop offset="1" stop-color="#7FC4E4"/></linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <circle cx="34.1" cy="31.8" r="12" fill="#FFFFFF" opacity=".9"/>
+  <path d="M0 240V125.9L0 125.9 35 102.5 70 133.2 105 129.4 140 136.6 175 125.3 210 126.1 245 107.8 280 122.7V240Z" fill="#5E9DC2"/>
+  <path d="M31.7 170 123.4 94 168.9 59.9 221.2 105.9 290.1 165V240H31.7Z" fill="#3E7FA6"/>
+  <path d="M168.9 59.9 190.9 85.9 177.9 81.9 168.9 91.9 158.9 80.9 144.9 87.9Z" fill="#F2FAFF"/>
+  <path d="M0 240V184.4Q84 158.4 154 168.8T280 153.1V240Z" fill="#F2FAFF"/>
+  <path d="M0 202.4Q112 182.4 280 183.1" fill="none" stroke="#CFE6F3" stroke-width="3"/>
+  <path d="M163.7 89.9q-67.9 50 -10 80t-30 70t-40 70" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+  <path d="M133.7 129.9v-16l11 5-11 5" fill="#FF6A22" stroke="#16384C" stroke-width="1.2"/>
+  <path d="M157.7 177.9v-16l11 5-11 5" fill="#2F80C0" stroke="#16384C" stroke-width="1.2"/>
+  <path d="M111.7 219.9v-16l11 5-11 5" fill="#FF6A22" stroke="#16384C" stroke-width="1.2"/>
+</svg>

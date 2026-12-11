@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB5b (WEB.md 6.8): R&B, original, drawn by web/tools/track_art.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B6A9A"/><stop offset="1" stop-color="#7FC4E4"/></linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <circle cx="52.4" cy="31" r="12" fill="#FFFFFF" opacity=".9"/>
+  <path d="M0 240V127L0 127 46.7 125.1 93.3 137.4 140 103.2 186.7 122.4 233.3 117.9 280 123.1V240Z" fill="#5E9DC2"/>
+  <path d="M18.8 170 116.8 105.5 167.5 61.8 210.1 100.8 287.6 165V240H18.8Z" fill="#3E7FA6"/>
+  <path d="M167.5 61.8 189.5 87.8 176.5 83.8 167.5 93.8 157.5 82.8 143.5 89.8Z" fill="#F2FAFF"/>
+  <path d="M0 240V186.3Q84 160.3 154 169.4T280 152.5V240Z" fill="#F2FAFF"/>
+  <path d="M0 204.3Q112 184.3 280 182.5" fill="none" stroke="#CFE6F3" stroke-width="3"/>
+  <path d="M167.5 95.8C97.5 120 227.5 160 30 230" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+  <path d="M129.5 132h32v-11z" fill="#F2FAFF" stroke="#3E7FA6" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M147.5 192h32v-11z" fill="#F2FAFF" stroke="#3E7FA6" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M191.5 166l46 -10" stroke="#16384C" stroke-width="4" stroke-linecap="round"/>
+  <path d="M197.5 165v10M231.5 158v10" stroke="#16384C" stroke-width="2.5"/>
+</svg>

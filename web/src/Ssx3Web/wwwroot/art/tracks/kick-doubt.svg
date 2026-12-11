@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB5b (WEB.md 6.8): Kick Doubt, original, drawn by web/tools/track_art.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#28265A"/><stop offset="1" stop-color="#F08A4B"/></linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <circle cx="190.8" cy="97" r="22" fill="#FFB46B" opacity=".9"/>
+  <path d="M0 240V109.9L0 109.9 35 107.3 70 121.4 105 99.6 140 108.8 175 97.8 210 124.6 245 69.3 280 118.7V240Z" fill="#5C4E86"/>
+  <path d="M44.2 170 128.5 79.7 170 32 215.1 72.3 294.6 165V240H44.2Z" fill="#3B356A"/>
+  <path d="M170 32 192 58 179 54 170 64 160 53 146 60Z" fill="#F2FAFF"/>
+  <path d="M0 240V176.3Q84 150.3 154 168.1T280 159.9V240Z" fill="#F2FAFF"/>
+  <path d="M0 194.3Q112 174.3 280 189.9" fill="none" stroke="#DCCFE3" stroke-width="3"/>
+  <path d="M170 66C100 120 230 160 30 230" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+  <path d="M132 132h32v-11z" fill="#F2FAFF" stroke="#3B356A" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M150 192h32v-11z" fill="#F2FAFF" stroke="#3B356A" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M194 166l46 -10" stroke="#16384C" stroke-width="4" stroke-linecap="round"/>
+  <path d="M200 165v10M234 158v10" stroke="#16384C" stroke-width="2.5"/>
+</svg>

@@ -1,0 +1,150 @@
+@page "/tracks/{Track}"
+@* Round WB5b (WEB.md 4 "/tracks/{track}", 6.8): one of SSX 3's courses: its original illustration, its facts (peak,
+   type, when a run last reached its boards), each of its boards' top 5 (the current season, "You" on your row) with a
+   link to the whole board, and its 10 latest recorded races with each one's winner. The hub's board catalogue says
+   which courses there are; an address that isn't one is 404. Signed-in only until the site is public. *@
+@attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
+@inject HubClient Hub
+@inject NavigationManager Navigation
+
+<PageTitle>@(track?.Title ?? "Track") - SSX 3 Online</PageTitle>
+
+<HubPlate>Tracks</HubPlate>
+<div class="site-wrap site-stack">
+    <p class="site-links"><a class="admin-link" href="tracks">All tracks</a> <a class="admin-link" href="leaderboards">All boards</a></p>
+    @if (track is null)
+    {
+        <HubPanel Cut="HubCut.M">
+            <p class="site-notice">@(off ? "The leaderboards are off on the game server right now." : "The track couldn't be read from the game server. Try again later.")</p>
+        </HubPanel>
+    }
+    else
+    {
+        var last = track.Boards.Select(b => b.UpdatedAt).Where(d => d is not null).Max();
+        <HubPanel Cut="HubCut.L" data-test="track">
+            <div class="site-track">
+                <img class="site-track__art" src="@Assets[TrackText.Art(track.Slug)]" alt="" width="280" height="240" />
+                <div class="site-track__text">
+                    <span class="hub-caption site-track__type">@TrackText.TypeName(track.Type)</span>
+                    <h2 class="hub-title">@track.Title</h2>
+                    <dl class="site-pairs site-track__facts">
+                        @if (TrackText.PeakName(track) is { Length: > 0 } peak)
+                        {
+                            <div><dt>Peak</dt><dd>@peak</dd></div>
+                        }
+                        <div><dt>Boards</dt><dd>@string.Join(" · ", track.Boards.Select(b => b.Format == "jam" ? "Jam (Showoff runs count too)" : "Race"))</dd></div>
+                        <div><dt>Last run on the boards</dt><dd>@(last is { } at ? AdminText.Day(at) : "None yet")</dd></div>
+                    </dl>
+                </div>
+            </div>
+        </HubPanel>
+
+        @foreach (var board in track.Boards)
+        {
+            tops.TryGetValue(board.Id, out var top);
+            <HubPanel Title="@board.Name" Cut="HubCut.M" data-test="@($"top-{board.Id}")">
+                <Head><span class="hub-caption">Top 5 · @BoardText.Riders(board.Entries) · @BoardText.Order(board)</span></Head>
+                <ChildContent>
+                    @if (top is null)
+                    {
+                        <p class="site-text hub-muted">This board couldn't be read from the game server.</p>
+                    }
+                    else if (top.Rows.Count == 0)
+                    {
+                        <p class="site-text hub-muted">No runs on this board yet. Race it online: every finished run counts.</p>
+                    }
+                    else
+                    {
+                        <ol class="hub-rows" aria-label="@($"{board.Name}, the top {top.Rows.Count}")">
+                            @foreach (var row in top.Rows)
+                            {
+                                <BoardRow Row="row" Kind="@board.Kind" />
+                            }
+                        </ol>
+                    }
+                    <p class="site-actions"><HubButton Kind="HubButtonKind.Secondary" Href="@BoardText.Page(board.Id)">The whole board</HubButton></p>
+                </ChildContent>
+            </HubPanel>
+        }
+
+        <HubPanel Title="Recent races" Cut="HubCut.M" data-test="recent">
+            @if (races is null)
+            {
+                <p class="site-text hub-muted">The races couldn't be read from the game server.</p>
+            }
+            else if (races.Count == 0)
+            {
+                <p class="site-text hub-muted">No races recorded here yet.</p>
+            }
+            else
+            {
+                <ol class="hub-rows" aria-label="@($"Races on {track.Title}, newest first, with each one's winner")">
+                    @foreach (var race in races)
+                    {
+                        var (name, part) = RaceResult.Winner(race);
+                        <HubRow Place="part.Place" Slot="part.Slot" Name="@name" Detail="@RaceResult.Line(race)"
+                                Value="@part.Value" Href="@RaceResult.Page(race.RunKey)" />
+                    }
+                </ol>
+            }
+        </HubPanel>
+    }
+</div>
+
+@code {
+    private const int Top = 5, Recent = 10;
+    private SiteTrack? track;
+    private bool off;
+    private readonly Dictionary<string, HubBoardPage> tops = new(StringComparer.Ordinal);
+    private List<HubRace>? races;
+
+    /// <summary>The track's slug ("snow-jam").</summary>
+    [Parameter] public string Track { get; set; } = "";
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        if (!TrackText.IsSlug(Track))
+        {
+            Navigation.NotFound();
+            return;
+        }
+        var cancel = Context?.RequestAborted ?? CancellationToken.None;
+        var reply = await Hub.GetBoardsAsync(null, cancel);
+        if (reply is not { Outcome: HubOutcome.Ok, Value.Boards: { } boards })
+        {
+            off = reply.Status == 503;
+            return;
+        }
+        var found = TrackText.Tracks(boards).FirstOrDefault(t => t.Slug == Track);
+        if (found is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+        var me = Auth is null ? null : (await Auth).User.AccountId();
+
+        // The boards' top 5s and the races of each board's event, at once.
+        var topCalls = found.Boards.Select(b => (b.Id, Call: Hub.GetBoardAsync(b.Id, null, 1, Top, me, null, cancel)))
+            .ToList();
+        var raceCalls = found.Boards.Select(b => b.Event).Distinct(StringComparer.Ordinal)
+            .Select(e => Hub.GetRacesAsync(null, found.Code, e, false, null, Recent, cancel)).ToList();
+        await Task.WhenAll(topCalls.Select(c => (Task)c.Call).Concat(raceCalls));
+        foreach (var (id, call) in topCalls)
+        {
+            if (call.Result is { Outcome: HubOutcome.Ok, Value: { Board: not null, Rows: not null } page })
+            {
+                tops[id] = page;
+            }
+        }
+        if (raceCalls.All(c => c.Result is { Outcome: HubOutcome.Ok, Value.Items: not null }))
+        {
+            races = [.. raceCalls.SelectMany(c => c.Result.Value!.Items).OrderByDescending(r => r.StartedAt).Take(Recent)];
+        }
+        track = found;
+    }
+}

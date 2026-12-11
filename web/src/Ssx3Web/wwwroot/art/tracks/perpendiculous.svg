@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB5b (WEB.md 6.8): Perpendiculous, original, drawn by web/tools/track_art.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#28265A"/><stop offset="1" stop-color="#F08A4B"/></linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <circle cx="60.6" cy="96.4" r="22" fill="#FFB46B" opacity=".9"/>
+  <path d="M0 240V117.6L0 117.6 56 73.8 112 120 168 95.7 224 113.9 280 75.5V240Z" fill="#5C4E86"/>
+  <path d="M33.3 170 122.1 73 179.9 35.8 233.1 73.5 308.1 165V240H33.3Z" fill="#3B356A"/>
+  <path d="M179.9 35.8 201.9 61.8 188.9 57.8 179.9 67.8 169.9 56.8 155.9 63.8Z" fill="#F2FAFF"/>
+  <path d="M0 240V183.4Q84 157.4 154 168.8T280 154.3V240Z" fill="#F2FAFF"/>
+  <path d="M0 201.4Q112 181.4 280 184.3" fill="none" stroke="#DCCFE3" stroke-width="3"/>
+  <path d="M145.9 132L30 236H250L213.9 132Z" fill="#DCCFE3"/>
+  <path d="M159.9 132Q169.9 138 179.9 138T199.9 132L200 236Q140 200 80 236Z" fill="#F2FAFF"/>
+  <path d="M157.9 136L197.9 154L149.9 182L229.9 218L109.9 232" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+</svg>

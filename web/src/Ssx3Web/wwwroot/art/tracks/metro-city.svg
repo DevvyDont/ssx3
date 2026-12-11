@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240">
+  <!-- Round WB5b (WEB.md 6.8): Metro-City, original, drawn by web/tools/track_art.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B6A9A"/><stop offset="1" stop-color="#7FC4E4"/></linearGradient>
+  </defs>
+  <rect width="280" height="240" fill="url(#sky)"/>
+  <circle cx="83.3" cy="40.3" r="12" fill="#FFFFFF" opacity=".9"/>
+  <path d="M0 240V132.8L0 132.8 40 98 80 134.1 120 99 160 139.2 200 123.3 240 134.5 280 133.3V240Z" fill="#5E9DC2"/>
+  <path d="M21.2 170 106.2 109.5 148.5 66.5 204 109.9 297.4 165V240H21.2Z" fill="#3E7FA6"/>
+  <path d="M148.5 66.5 170.5 92.5 157.5 88.5 148.5 98.5 138.5 87.5 124.5 94.5Z" fill="#F2FAFF"/>
+  <rect x="8" y="151.5" width="13.3" height="34.5" fill="#5E9DC2" opacity=".85"/>
+  <rect x="24.4" y="136.3" width="17.2" height="49.7" fill="#5E9DC2" opacity=".85"/>
+  <rect x="46.6" y="155" width="15.2" height="31" fill="#5E9DC2" opacity=".85"/>
+  <rect x="66.7" y="155.5" width="17" height="30.5" fill="#5E9DC2" opacity=".85"/>
+  <rect x="86" y="157.2" width="12" height="28.8" fill="#5E9DC2" opacity=".85"/>
+  <rect x="102.4" y="147.7" width="15.8" height="38.3" fill="#5E9DC2" opacity=".85"/>
+  <rect x="123.5" y="134.2" width="13.9" height="51.8" fill="#5E9DC2" opacity=".85"/>
+  <rect x="140" y="140.5" width="15.3" height="45.5" fill="#5E9DC2" opacity=".85"/>
+  <rect x="159.6" y="136.3" width="13.6" height="49.7" fill="#5E9DC2" opacity=".85"/>
+  <rect x="175.1" y="153.6" width="13.3" height="32.4" fill="#5E9DC2" opacity=".85"/>
+  <rect x="191.4" y="148.8" width="11.2" height="37.2" fill="#5E9DC2" opacity=".85"/>
+  <rect x="204.7" y="142.8" width="13.6" height="43.2" fill="#5E9DC2" opacity=".85"/>
+  <rect x="221.8" y="159.5" width="15.4" height="26.5" fill="#5E9DC2" opacity=".85"/>
+  <rect x="243.1" y="141.2" width="12.6" height="44.8" fill="#5E9DC2" opacity=".85"/>
+  <rect x="259.7" y="157.8" width="15.8" height="28.2" fill="#5E9DC2" opacity=".85"/>
+  <path d="M0 240V183.2Q84 157.2 154 171.4T280 159.5V240Z" fill="#F2FAFF"/>
+  <path d="M0 201.2Q112 181.2 280 189.5" fill="none" stroke="#CFE6F3" stroke-width="3"/>
+  <path d="M144.6 96.5q-50.4 50 -10 80t-30 70t-40 70" fill="none" stroke="#FF6A22" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+  <path d="M114.6 136.5v-16l11 5-11 5" fill="#FF6A22" stroke="#16384C" stroke-width="1.2"/>
+  <path d="M138.6 184.5v-16l11 5-11 5" fill="#2F80C0" stroke="#16384C" stroke-width="1.2"/>
+  <path d="M92.6 226.5v-16l11 5-11 5" fill="#FF6A22" stroke="#16384C" stroke-width="1.2"/>
+</svg>

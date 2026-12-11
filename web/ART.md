@@ -12,6 +12,26 @@ Each entry: the path under `wwwroot/`, its origin, its licence.
 - `art/backdrop-mountains.svg`: original (round WB0): the page backdrop's mountain line. This repository's licence.
 - `art/tracks/generic.svg`: original (round WB0): a generic course illustration for track cards. This repository's
   licence.
+- `art/tracks/snow-jam.svg`: original (round WB5b), drawn by `tools/track_art.py`: Snow Jam. This repository's licence.
+- `art/tracks/metro-city.svg`: original (round WB5b), drawn by `tools/track_art.py`: Metro-City. This repository's licence.
+- `art/tracks/ruthless-ridge.svg`: original (round WB5b), drawn by `tools/track_art.py`: Ruthless Ridge. This repository's licence.
+- `art/tracks/intimidator.svg`: original (round WB5b), drawn by `tools/track_art.py`: Intimidator. This repository's licence.
+- `art/tracks/gravitude.svg`: original (round WB5b), drawn by `tools/track_art.py`: Gravitude. This repository's licence.
+- `art/tracks/r-and-b.svg`: original (round WB5b), drawn by `tools/track_art.py`: R&B. This repository's licence.
+- `art/tracks/style-mile.svg`: original (round WB5b), drawn by `tools/track_art.py`: Style Mile. This repository's licence.
+- `art/tracks/kick-doubt.svg`: original (round WB5b), drawn by `tools/track_art.py`: Kick Doubt. This repository's licence.
+- `art/tracks/crows-nest.svg`: original (round WB5b), drawn by `tools/track_art.py`: Crow's Nest. This repository's licence.
+- `art/tracks/launch-time.svg`: original (round WB5b), drawn by `tools/track_art.py`: Launch Time. This repository's licence.
+- `art/tracks/much-2-much.svg`: original (round WB5b), drawn by `tools/track_art.py`: Much-2-Much. This repository's licence.
+- `art/tracks/the-junction.svg`: original (round WB5b), drawn by `tools/track_art.py`: The Junction. This repository's licence.
+- `art/tracks/schizophrenia.svg`: original (round WB5b), drawn by `tools/track_art.py`: Schizophrenia. This repository's licence.
+- `art/tracks/perpendiculous.svg`: original (round WB5b), drawn by `tools/track_art.py`: Perpendiculous. This repository's licence.
+- `art/tracks/happiness.svg`: original (round WB5b), drawn by `tools/track_art.py`: Happiness. This repository's licence.
+- `art/tracks/ruthless.svg`: original (round WB5b), drawn by `tools/track_art.py`: Ruthless. This repository's licence.
+- `art/tracks/the-throne.svg`: original (round WB5b), drawn by `tools/track_art.py`: The Throne. This repository's licence.
+- `art/tracks/peak-1.svg`: original (round WB5b), drawn by `tools/track_art.py`: Peak 1. This repository's licence.
+- `art/tracks/peak-2.svg`: original (round WB5b), drawn by `tools/track_art.py`: Peak 2. This repository's licence.
+- `art/tracks/all-peak.svg`: original (round WB5b), drawn by `tools/track_art.py`: All Peak. This repository's licence.
 - `fonts/Audiowide-Regular.ttf`: Audiowide by Astigmatic, from google/fonts, unmodified (its licence reserves the
   name). SIL OFL 1.1.
 - `fonts/OFL-Audiowide.txt`: Audiowide's licence, from google/fonts.
