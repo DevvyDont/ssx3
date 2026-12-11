@@ -1,8 +1,9 @@
 # web/deploy: the website on the alpha VPS
 
 Round WB1 (docs/online/WEB.md 3.8, 3.9). The website runs on the same box as the online hub, behind the same Caddy,
-in its own container and as its own user. The hub's files are in `tools/online/vps/` (docs/online/OPS.md); these are
-the website's. Nothing here names the box, its address or the domain: they come from the box itself at install.
+in its own container and as its own user. The hub's files are in `tools/online/vps/` (their runbook is installed on
+the box as `/usr/local/share/ssx3/OPS.md`); these are the website's. Nothing here names the box, its address or the
+domain: they come from the box itself at install.
 
 | File | Installed as | What it is |
 |---|---|---|
@@ -39,7 +40,7 @@ the website's. Nothing here names the box, its address or the domain: they come 
 1. **The website's part:** copy `web/deploy/` to the box, then `sudo ./install-web.sh`. It makes the user and the
    folders, writes `web.env`, installs the unit (enabled, not started), the ops script and the `web` site mode, and
    pulls the image. It prints the user's uid.
-2. **The hub's release** (its own runbook, OPS.md): `hub.env` gains `SSX3_INTERNAL_SOCK=/web/sock/internal.sock` and
+2. **The hub's release** (its own runbook): `hub.env` gains `SSX3_INTERNAL_SOCK=/web/sock/internal.sock` and
    `SSX3_WEB_UID=<that uid>`, so the internal API answers the website's user only. `SSX3_INTERNAL_WRITES` stays off.
 3. **A web release:** on a development machine, at a committed `web/`: `web/build.sh release`. Copy
    `web/out/ID.tar.gz` to the box, unpack it in a temporary folder, then
@@ -49,7 +50,7 @@ the website's. Nothing here names the box, its address or the domain: they come 
 5. **Switch the site:** `sudo ssx3-ops site web`. In a browser: the home page, `/status` with the live counts, the
    game's sign-in still working (`/device`, `/auth/...` are still the hub's). **Rollback:** `sudo ssx3-ops site hub`.
 6. **Measure the memory** (WEB.md 3.8: idle under 150 MB, cap 400 MB): `sudo ssx3-ops web memory` when idle, then
-   after a few page loads, and during a race. Record it in OPS.md.
+   after a few page loads, and during a race. Record it in the box's runbook.
 
 ## Later
 

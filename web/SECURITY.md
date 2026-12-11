@@ -45,8 +45,8 @@ walk, then keep one version throughout.
   `web.caddy` refuses the path too. It says "ok" and the hub's state, nothing else.
 - **`/robots.txt`** disallows everything until WB7, beside the `noindex` meta and Caddy's `X-Robots-Tag`.
 - **No cookies on public pages:** the browser tests check every WB1 page for `Set-Cookie`.
-- **The legal pages** (`/legal/privacy`, `/legal/terms`, `/legal/notices`): the privacy page lists exactly what
-  docs/online/ALPHA.md 6.9 lists; the terms carry the 13+ line.
+- **The legal pages** (`/legal/privacy`, `/legal/terms`, `/legal/notices`): the privacy page lists exactly what the
+  alpha stores (WEB.md section 2, "Privacy"); the terms carry the 13+ line.
 
 ## ASVS chapters (4.0 numbering)
 
