@@ -79,6 +79,7 @@ import hashlib
 import hmac
 import html
 import http.server
+import ipaddress
 import json
 import os
 import queue
@@ -1139,6 +1140,16 @@ def alpha_self_test():
         one = {"X-Forwarded-For": "198.51.100.7"}
         sts = [call("POST", "/v1/auth/device", {"provider": "discord"}, headers=one)[0] for _ in range(6)]
         check(f"rate: the 6th sign-in a minute from one address 429 ({sts})", sts[:5] == [200] * 5 and sts[5] == 429)
+        # round V6: an IPv6 caller counts by its /64 (stepping through one /64's addresses doesn't reset it)
+        sts = [call("POST", "/v1/auth/device", {"provider": "discord"},
+                    headers={"X-Forwarded-For": f"2001:db8:5:6::{k + 1:x}"})[0] for k in range(6)]
+        other = call("POST", "/v1/auth/device", {"provider": "discord"},
+                     headers={"X-Forwarded-For": "2001:db8:5:7::1"})[0]
+        check(f"rate: one /64's 6th sign-in 429, another /64's 200 ({sts}, {other})",
+              sts[:5] == [200] * 5 and sts[5] == 429 and other == 200)
+        check("rate: the keys", rate_addr("2001:db8:5:6::abcd") == "2001:db8:5:6::/64"
+              and rate_addr("::ffff:198.51.100.7") == "198.51.100.7" and rate_addr("198.51.100.7") == "198.51.100.7"
+              and rate_addr("not an address") == "not an address")
         time.sleep(2.1)
         sts = [call("GET", "/v1/me", token=tok)[0] for _ in range(40)]
         check(f"rate: an account's burst past 20 is 429 ({sts.count(429)})", 429 in sts and sts[:15] == [200] * 15)
@@ -2481,6 +2492,21 @@ class Limiter:
 
 
 LIMITS = Limiter()
+
+
+def rate_addr(addr):
+    """Round V6: a caller's address as the rate limits key it: an IPv6 caller by its /64 (one host or home network
+    holds a whole /64, 2^64 addresses to step through; the website counts the same way), an IPv4-mapped one by its
+    IPv4, IPv4 as it is; anything unparsable as given."""
+    try:
+        ip = ipaddress.ip_address(addr.split("%", 1)[0])
+    except ValueError:
+        return addr
+    if ip.version == 6:
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return str(ip)
 
 
 def rate_check(key, rate, burst):
@@ -5384,13 +5410,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         """Round AH: /device, /auth/discord/callback and /auth/invite in alpha mode."""
         form = urllib.parse.parse_qs(raw.decode(errors="replace")) if method == "POST" else {}
         try:
-            rate_check(("page", self.addr()), 1.0, 20)
+            rate_check(("page", rate_addr(self.addr())), 1.0, 20)
             if path == "/device" and method == "GET":
                 code = urllib.parse.parse_qs(query).get("code", [""])[0][:12]
                 return self.alpha_page(200, "Confirm the code the game shows." if code else
                                        "Type the code the game shows.", DEVICE_FORM.format(code=html.escape(code)))
             if path == "/device" and method == "POST":
-                rate_check(("flow", self.addr()), ARGS.device_rate / 60.0, ARGS.device_rate)
+                rate_check(("flow", rate_addr(self.addr())), ARGS.device_rate / 60.0, ARGS.device_rate)
                 code = form.get("code", [""])[0][:12]
                 with LOCK:
                     try:
@@ -5401,7 +5427,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/auth/discord/callback" and method == "GET":
                 return self.alpha_page(*flow_callback(query))
             if path == "/auth/invite" and method == "POST":
-                rate_check(("invite", self.addr()), ARGS.device_rate / 60.0, ARGS.device_rate)   # (5 a minute)
+                rate_check(("invite", rate_addr(self.addr())), ARGS.device_rate / 60.0, ARGS.device_rate)  # 5 a minute
                 with LOCK:
                     return self.alpha_page(*flow_invite(form))
         except Fail as f:
@@ -5474,9 +5500,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except Fail as f:
             return self.reply(f.status, dict(f.extra, error=f.word, message=f.message))
         try:
-            rate_check(("ip", self.addr()), ARGS.rate[0], ARGS.rate[1])     # round AH: per address
+            rate_check(("ip", rate_addr(self.addr())), ARGS.rate[0], ARGS.rate[1])     # round AH: per address
             if path == "/v1/auth/device" and method == "POST":
-                rate_check(("device", self.addr()), ARGS.device_rate / 60.0, ARGS.device_rate)
+                rate_check(("device", rate_addr(self.addr())), ARGS.device_rate / 60.0, ARGS.device_rate)
         except Fail as f:
             return self.reply(f.status, dict(f.extra, error=f.word, message=f.message))
         if path == "/v1/events" and method == "GET":
