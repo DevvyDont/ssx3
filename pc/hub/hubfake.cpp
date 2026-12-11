@@ -28,7 +28,9 @@
 //                   boards; you on a few: #3 on Snow Jam's race as the made-up results say, #27 of 41 on Metro-City's,
 //                   #1 alone on Crow's Nest's; a tie, a "Deleted rider"): full (the default); empty (no runs yet);
 //                   alone (only your run, on Snow Jam's race); off (the service runs without records); slow (each read
-//                   answers after 3 s: the loading state). Repeatable (records:slow,records:empty).
+//                   answers after 3 s: the loading state). Repeatable (records:slow,records:empty). Round LE: on a
+//                   trick event's board every third row (3, 6, 9 ...) is a Showoff's run (the "1v1" tag; your #9 on
+//                   The Junction's too).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -391,6 +393,7 @@ struct FakeBackend : public PcHubBackend {
                                                                    : kBoardNames[(pos + bi * 3) % kNumBoardNames]);
             r.character = (signed char)((pos * 3 + bi) % kPcHubCharacters);
         }
+        r.showoff = !b.time && pos % 3 == 0;   // round LE: a Showoff's run on the event's Jam board
         return r;
     }
     /** A records read's answer (the request @p q): its data, then the reply. */

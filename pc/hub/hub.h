@@ -450,6 +450,7 @@ struct PcHubRecordRow {
     signed char character;      ///< the rider ridden, 0-9 (-1: not known)
     int value;                  ///< ms (a time board) or points
     bool you;                   ///< the viewer's row
+    bool showoff;               ///< round LE: a Showoff's run (`format` showoff): the view's "1v1" tag
 };
 /** GET /v1/records/{board}?limit=10&around=me: its top 10, the rows around yours, and yours. */
 struct PcHubBoard {
@@ -885,8 +886,8 @@ const char* PcHubRecordValue(int value, bool time, char* buf, int size);
 const char* PcHubLocationCode(int location);
 /**
  * The leaderboard a match of track @p t in format @p format puts its runs on (LEADERBOARDS.md 1: `<event>-<code>`,
- * lower case; none for Showoff, Free Ride or a Track Packs track) into @p out (kPcHubBoardIdMax). @return 1, else 0
- * with ""
+ * lower case; round LE: a Showoff's on its event's Jam board; none for Free Ride or a Track Packs track) into @p out
+ * (kPcHubBoardIdMax). @return 1, else 0 with ""
  */
 int PcHubBoardIdOf(const PcHubTrack& t, int format, char* out, int size);
 

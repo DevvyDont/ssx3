@@ -3248,6 +3248,15 @@
           "heat": {
             "type": "integer"
           },
+          "format": {
+            "type": "string",
+            "enum": [
+              "race",
+              "jam",
+              "showoff"
+            ],
+            "description": "Round LE: the run's format; showoff: a Showoff's run (the 1v1 tag). An older hub omits it."
+          },
           "you": {
             "type": "boolean",
             "description": "The viewer's row."
@@ -3314,6 +3323,15 @@
           },
           "heat": {
             "type": "integer"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "race",
+              "jam",
+              "showoff"
+            ],
+            "description": "Round LE: the run's format; showoff: a Showoff's run (the 1v1 tag). An older hub omits it."
           },
           "you": {
             "type": "boolean",
@@ -3527,6 +3545,15 @@
           },
           "heat": {
             "type": "integer"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "race",
+              "jam",
+              "showoff"
+            ],
+            "description": "Round LE: the run's format; showoff: a Showoff's run (the 1v1 tag). An older hub omits it."
           },
           "you": {
             "type": "boolean",

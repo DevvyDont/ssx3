@@ -3520,6 +3520,8 @@ HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
 CROSS_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving")
 BUILD_LINE_RE = re.compile(r"^\[build\] (.*?), build id (\S+)", re.M)
 INPUTLOG_NAME = "inputs.ssx3il"         # round L4: the race server's input log in its runs/ folder (pc/net/inputlog.h)
+# round LE: a run row's race format (races.format, the same file since LB1: derived, no schema change; run_format)
+RUN_FORMAT_SQL = "(SELECT races.format FROM races WHERE races.run_key = {0}.run_key) AS race_format"
 
 
 def fnv64(data, h=0xCBF29CE484222325):
@@ -3632,9 +3634,10 @@ def iso(t):
 
 
 def board_catalogue():
-    """The boards: one per COURSES row and board mode (a Race; a trick event's Jam: a solo run is a Jam of one). No
-    board: Showoff (shared pickups, LEADERBOARDS.md 1), Free Ride (no objective), Track Packs (alpha A7: a board id of
-    their own then, keyed by the track's content hash). @return [dict] in COURSES' order"""
+    """The boards: one per COURSES row and board mode (a Race; a trick event's Jam: a solo run is a Jam of one; round
+    LE: a Showoff's runs go on its event's Jam board, each row tagged by run_format). No board: Free Ride (no
+    objective), Track Packs (alpha A7: a board id of their own then, keyed by the track's content hash). @return [dict]
+    in COURSES' order"""
     out = []
     for c in COURSES:
         for mode in ("race", "jam"):
@@ -3656,27 +3659,30 @@ BOARDS = {b["id"]: b for b in board_catalogue()}
 
 
 def board_of(race):
-    """RACE's board: (board id, "") or (None, why it has none: LEADERBOARDS.md sections 1 and 2)."""
+    """RACE's board: (board id, "") or (None, why it has none: LEADERBOARDS.md sections 1 and 2). Round LE (the user,
+    2026-12-11): every online run counts, whatever its lobby's rules (contact on or off, any humans / AI split) or
+    format (a Showoff on its event's Jam board); left out: a test race, a Track Packs track, Free Ride. Which runs of
+    a race go on: Race.add_heat_runs (a human's, finished, not AUTO at the finish, above 0; each heat its own run)."""
     if ARGS is not None and ARGS.test_force_event:
         return None, "a test race (--test-force-event)"
     if int(race.track.get("pack", -1)) >= 0:
         return None, "a Track Packs track (its boards come with alpha A7)"
     if race.event == "freeride":
         return None, "Free Ride (no objective)"
-    if race.rules.get("format") == "showoff":
-        return None, "Showoff (its riders share the pickups)"
     loc = int(race.track.get("location", 0))
     bid = f"{race.event}-{LOCATION_CODES[loc].lower()}" if 0 <= loc < len(LOCATION_CODES) else ""
     if bid not in BOARDS:
         return None, f"no board for {race.event} at location {loc}"
-    d = rules_default(race.event, race.rules.get("format") or "jam")
-    if race.rules.get("contact") != d["contact"]:          # Q-LB1: the event's default rules only
-        return None, f"not the default rules (contact {race.rules.get('contact')}, the default {d['contact']})"
-    ai = 6 - len(race.humans) if race.event == "race" else 0
-    # (a race's open slots: AI riders, as Quick Match's; the user, 2026-12-11: a solo race counts with AI or without)
-    if race.ai != ai and not (race.event == "race" and len(race.humans) == 1 and race.ai == 0):
-        return None, f"not the default rules ({race.ai} AI riders, the default {ai})"
     return bid, ""
+
+
+def run_format(board, race_format):
+    """Round LE: a run's format as the API gives it (a row's `format`): "showoff" (its race a Showoff: the "1v1"
+    tag), else "jam" on a trick event's board, "race" on a race's. RACE_FORMAT: its race's (races.format, stored for
+    every race since LB1: "" / jam / showoff; None when the row lacks it)."""
+    if race_format == "showoff":
+        return "showoff"
+    return "race" if BOARDS.get(board, {}).get("kind") == "time_ms" else "jam"
 
 
 def rider_shown(account_id, stored):
@@ -3850,8 +3856,9 @@ class Records:
     def board_rows(self, board, epoch):
         """BOARD's ranked rows in EPOCH (each account's best; RANK: one value, one rank), in the board's order."""
         with self.mu:
-            return self.db.execute("SELECT *, RANK() OVER (ORDER BY sv) AS rank FROM bests WHERE board = ? AND "
-                                   "epoch = ? ORDER BY sv, at, id", (board, epoch)).fetchall()
+            return self.db.execute("SELECT *, RANK() OVER (ORDER BY sv) AS rank, " + RUN_FORMAT_SQL.format("bests")
+                                   + " FROM bests WHERE board = ? AND epoch = ? ORDER BY sv, at, id",
+                                   (board, epoch)).fetchall()
 
     def best_of(self, board, epoch, account_id, without_key=None):
         """ACCOUNT_ID's best run on BOARD in EPOCH (WITHOUT_KEY: leaving that race's runs out), or None."""
@@ -3882,13 +3889,14 @@ class Records:
 
     def removed_runs(self, board, epoch):
         with self.mu:
-            return self.db.execute("SELECT *, NULL AS rank FROM runs WHERE board = ? AND epoch = ? AND removed_at IS "
-                                   "NOT NULL ORDER BY sv, at, id", (board, epoch)).fetchall()
+            return self.db.execute("SELECT *, NULL AS rank, " + RUN_FORMAT_SQL.format("runs") + " FROM runs WHERE "
+                                   "board = ? AND epoch = ? AND removed_at IS NOT NULL ORDER BY sv, at, id",
+                                   (board, epoch)).fetchall()
 
     def account_bests(self, account_id, epoch):
         with self.mu:
-            return self.db.execute("SELECT * FROM bests WHERE account_id = ? AND epoch = ? ORDER BY board",
-                                   (account_id, epoch)).fetchall()
+            return self.db.execute("SELECT *, " + RUN_FORMAT_SQL.format("bests") + " FROM bests WHERE account_id = ? "
+                                   "AND epoch = ? ORDER BY board", (account_id, epoch)).fetchall()
 
     # ---- round LB2: the race reads and the moderation's lists (the internal API: HUB.md section 40) -----------------
 
@@ -3940,7 +3948,8 @@ class Records:
 
     def run_one(self, run_id):
         with self.mu:
-            return self.db.execute("SELECT *, NULL AS rank FROM runs WHERE id = ?", (run_id,)).fetchone()
+            return self.db.execute("SELECT *, NULL AS rank, " + RUN_FORMAT_SQL.format("runs") + " FROM runs WHERE "
+                                   "id = ?", (run_id,)).fetchone()
 
     def run_page(self, account_id=None, board=None, epoch=None, removed=None, before=None, limit=50):
         """Runs newest first (id descending), removed ones too (REMOVED True: only them; False: none of them), of
@@ -3956,8 +3965,8 @@ class Records:
             where.append("id < ?")
             args.append(before)
         with self.mu:
-            return self.db.execute(f"SELECT *, NULL AS rank FROM runs WHERE {' AND '.join(where)} ORDER BY id DESC "
-                                   "LIMIT ?", args + [limit + 1]).fetchall()
+            return self.db.execute(f"SELECT *, NULL AS rank, {RUN_FORMAT_SQL.format('runs')} FROM runs WHERE "
+                                   f"{' AND '.join(where)} ORDER BY id DESC LIMIT ?", args + [limit + 1]).fetchall()
 
     def best_id(self, board, epoch, account_id):
         """The run that is ACCOUNT_ID's best on BOARD in EPOCH (the view bests), or None."""
@@ -4108,13 +4117,15 @@ def records_open():
 
 
 def row_json(r, viewer=None, admin=False):
-    """One board row as the API gives it: never an account id (the admin read's aside), the name the account has now."""
+    """One board row as the API gives it: never an account id (the admin read's aside), the name the account has now;
+    round LE: its run's `format` (race | jam | showoff: run_format; a Showoff's run shows the "1v1" tag)."""
     ch = r["character"] if r["character"] is not None else -1
     name, deleted = rider_shown(r["account_id"], r["name_at_time"])
     out = {"rank": r["rank"], "run_id": r["id"], "name": name, "deleted": deleted,     # (round LB2: deleted)
            "character": ch, "character_name": NAMES[ch] if 0 <= ch < len(NAMES) else "", "value": r["value"],
            "at": iso(r["at"]), "build": r["build"] or "", "build_label": build_label(r["build"]) if r["build"] else "",
            "epoch": r["epoch"], "run_key": r["run_key"], "heat": r["heat"],
+           "format": run_format(r["board"], r["race_format"] if "race_format" in r.keys() else None),
            "you": viewer is not None and r["account_id"] == viewer}
     if admin:
         out.update({"account_id": r["account_id"], "name_at_time": r["name_at_time"],
@@ -4230,7 +4241,8 @@ def adm_records(w, rest):
                                                            "NULL", (w[1],))}
             return f"records: {w[1]}, epoch {d['epoch']}, {d['total']} rows\n" + "\n".join(
                 f"  {r['rank'] or '-'}. run {r['run_id']} {r['name']} (account {r['account_id']}) {r['value']}"
-                f" {r['run_key']} heat {r['heat']}" + ("  LOG" if r["run_id"] in logged else "")
+                f" {r['run_key']} heat {r['heat']}" + ("  1v1" if r["format"] == "showoff" else "")
+                + ("  LOG" if r["run_id"] in logged else "")
                 + (f"  REMOVED {r['removed']['at']} by {r['removed']['by']}: {r['removed']['reason']}"
                    if r["removed"] else "") for r in d["rows"])
         if sub == "inputlogs":                  # round L4: the kept input logs, newest first
@@ -4297,14 +4309,16 @@ def records_dump(board=None):
             v = (f"{r['value'] // 60000}:{r['value'] // 1000 % 60:02d}.{r['value'] // 10 % 100:02d}"
                  if b["kind"] == "time_ms" else f"{r['value']:,} pts")
             print(f"  {r['rank']:>3}. {r['name']:<12} {r['character_name']:<8} {v:>12}  {r['at']}  {r['run_key']} "
-                  f"heat {r['heat']}")
+                  f"heat {r['heat']}" + ("  1v1" if r["format"] == "showoff" else ""))
     return 0
 
 
 def records_self_test():
     """Round LB1 (fork issue #20): the records end to end, on a temporary file: races from made-up server logs (the
-    lines pc/net writes) through Race.record_heats / finish; eligibility (DNF, AUTO, AI, the rules, Showoff, Free Ride
-    and a 0-point run left out; a match's heats each a run); each account's best; the badges in race.results (L2);
+    lines pc/net writes) through Race.record_heats / finish; eligibility (DNF, AUTO, Free Ride, a test race and a
+    0-point run left out; a match's heats each a run; round LE: contact off, any AI count and Showoff counted, a
+    Showoff's rows `format` showoff; the format derived, the file still schema 2); each account's best; the badges in
+    race.results (L2);
     epochs; the API v1 (public reads, around=me, /v1/me/records, paging, the ETag, the errors; no account id in any
     reply; the current name, "Deleted rider"); moderation (a run, an account on a board, restore; the log); the
     consistent copy; the offline dump."""
@@ -4410,13 +4424,22 @@ def records_self_test():
                                                           [(s, s) for s in range(6)]))
         ra = res.get(A.id, {}).get("riders", [{}])[0]
         check("best: A (1 human + AI) new #1", ra.get("new_best") is True and ra.get("rank") == 1)
-        # 3. the excluded: a DNF, contact off (not the default), no AI fill, Showoff, Free Ride, a test race
+        # 3. the excluded: a DNF, Free Ride, a test race. Round LE (the user, 2026-12-11): every other online run counts
+        # whatever its rules: contact off, two or three humans with no AI riders (AI off; a lobby's empty slots), a
+        # Showoff (on its event's Jam board, its rows `format` showoff), each heat of a Showoff its own run
         n0 = len(board_runs("race-ara1"))
         race([D], 0, standings([(0, 6, 0, 0)] + [(s, s, 7000 + s, 1) for s in range(1, 6)], [(s, s) for s in range(6)]))
-        race([D], 0, cross(0, 6000) + standings([(0, 1, 6000, 1)], [(0, 3)]), rules={"contact": 0})
-        race([C, D], 0, cross(0, 6000) + cross(1, 6100) + standings([(0, 1, 6000, 1), (1, 2, 6100, 1)],
+        check("excluded: a DNF", len(board_runs("race-ara1")) == n0)
+        race([D], 2, cross(0, 6000) + standings([(0, 1, 6000, 1)], [(0, 3)]), rules={"contact": 0})
+        race([C, D], 2, cross(0, 5900) + cross(1, 6100) + standings([(0, 1, 5900, 1), (1, 2, 6100, 1)],
                                                                     [(0, 3), (1, 4)]), rules={"ai": 0})
-        check("excluded: DNF, contact off, two humans with no AI fill", len(board_runs("race-ara1")) == n0)
+        r3h, _ = race([B, C, D], 3, cross(0, 6000) + cross(1, 6050) + cross(2, 6100, bot=True) + standings(
+            [(0, 1, 6000, 1), (1, 2, 6050, 1), (2, 3, 6100, 1)], [(0, 3), (1, 4), (2, 5)]), rules={"contact": 0},
+            lb=types.SimpleNamespace(code="LB1TS3", host=B, settings={"empty_slots": 1}))
+        check("counted (LE): contact off; two humans with AI off; three with empty slots and contact off (AUTO out)",
+              [(x[0], x[1]) for x in board_runs("race-cra3")] == [(D.id, 100000), (C.id, 98333), (D.id, 101666)]
+              and r3h.ai == 0 and [(x[0], x[1]) for x in board_runs("race-dra4")] == [(B.id, 100000),
+                                                                                       (C.id, 100833)])
         # round SJ (the user, 2026-12-11): a solo race counts with AI riders or without (a lobby's empty slots, or its
         # AI riders off); a solo Jam is a Jam of one (below: 4b). On Metro-City's board (Snow Jam's ranks stay).
         race([D], 1, cross(0, 6000) + standings([(0, 1, 6000, 1)], [(0, 3)]),
@@ -4425,16 +4448,37 @@ def records_self_test():
         check("solo: a race of one human with no AI counts (empty slots; AI riders off)",
               [(x[0], x[1]) for x in board_runs("race-bra2")] == [(D.id, 100000), (D.id, 99000)])
         so = (cross(0, 3000) + cross(1, 3100) + standings([(0, 1, 5000, 1), (1, 2, 4000, 1)], [(0, 3), (1, 4)])
-              + "[race] race 1 format showoff: event bigair, location 8, outcome win, winner 0; 0: score 5000, dnf 0, "
+              + "[race] race 1 format showoff: event bigair, location 10, outcome win, winner 0; 0: score 5000, dnf 0, "
                 "auto 0, bot_ticks 0, spells 0, discarded 0; 1: score 4000, dnf 0, auto 0, bot_ticks 0, spells 0, "
                 "discarded 0\n")
-        race([C, D], 8, so, rules={"format": "showoff"}, mode=2)
+        rso, res = race([C, D], 10, so, rules={"format": "showoff"}, mode=2)
+        rc = next((x for x in res.get(C.id, {}).get("riders", []) if x["id"] == C.id), {})
+        check("counted (LE): a Showoff of two on Much-2-Much's Big Air board (C #1 new best; the board in results)",
+              rso.board == "bigair-eba3" and [(x[0], x[1]) for x in board_runs("bigair-eba3")]
+              == [(C.id, 5000), (D.id, 4000)] and rc.get("rank") == 1 and rc.get("new_best") is True
+              and res.get(C.id, {}).get("board", {}).get("id") == "bigair-eba3")
+        # a 2-heat Super Pipe Showoff (The Junction): heat 1 both; heat 2 B better, D a DNF; B's board row its best heat
+        so2 = (cross(0, 1200) + cross(1, 1300)
+               + "[match] heat 1 of 2 over at race tick 1434: 0: place 2, score 3000, dnf 0; 1: place 1, score 3500, "
+                 "dnf 0\n" + cross(0, 3000)
+               + "[match] heat 2 of 2 over at race tick 3434: 0: place 1, score 6000, dnf 0; 1: place 2, score 0, "
+                 "dnf 1\n"
+               + standings([(0, 1, 9000, 1), (1, 2, 3500, 1)], [(0, 1), (1, 2)])
+               + "[race] race 1 format showoff: event superpipe, location 11, outcome win, winner 0; 0: score 6000, "
+                 "dnf 0, auto 0, bot_ticks 0, spells 0, discarded 0; 1: score 0, dnf 1, auto 0, bot_ticks 0, spells 0, "
+                 "discarded 0\n")
+        race([B, D], 11, so2, rules={"format": "showoff", "heats": 2}, mode=2)
+        check("counted (LE): a 2-heat Showoff: each heat its own run (B's two, D's heat 1; D's DNF out)",
+              sorted((x[0], x[1], x[2]) for x in board_runs("superpipe-bhp1"))
+              == sorted([(B.id, 3000, 1), (D.id, 3500, 1), (B.id, 6000, 2)])
+              and [(x["account_id"], x["value"]) for x in RECORDS.board_rows("superpipe-bhp1", "alpha")]
+              == [(B.id, 6000), (D.id, 3500)])
         race([C, D], 14, "[race] race 1 free ride: the timer at race tick 36000; riders 2; finished 1 1\n", mode=4)
         ARGS.test_force_event = "bigair"
         r_t = Race([D], {"pack": -1, "location": 0, "mode": 0, "title": "t"}, lobby)
         ARGS.test_force_event = None
-        check("excluded: Showoff, Free Ride, a test race", not board_runs("bigair-aba1") and r_t.board is None
-              and not board_runs("race-abc1"))
+        check("excluded: Free Ride, a test race", r_t.board is None and not board_runs("race-abc1")
+              and not board_runs("freeride-abc1"))
         # 4. a 2-heat Big Air Jam of 3: heat 1 all three; heat 2: C on AUTO at its finish, D a DNF, A 0 points
         jam = (cross(0, 1200) + cross(1, 1300) + cross(2, 1400)
                + "[match] heat 1 of 2 over at race tick 1434: 0: place 2, score 3000, dnf 0; 1: place 1, score 4000, "
@@ -4507,6 +4551,20 @@ def records_self_test():
         check("api: /v1/me/records", st == 200 and mine == {"race-ara1": 1, "bigair-aba1": 2}
               and str(A.id) not in raw)
         check("api: /v1/me/records signed out", call("/v1/me/records")[0] == 401)
+        # round LE: each row's `format` (race | jam | showoff): a Showoff's runs tagged on their event's Jam board
+        fm = {b: [x["format"] for x in call(f"/v1/records/{b}")[1]["rows"]]
+              for b in ("race-ara1", "bigair-aba1", "bigair-eba3", "superpipe-bhp1")}
+        check("format: race rows, Jam rows, Showoff rows (LE)", fm == {
+            "race-ara1": ["race"] * 3, "bigair-aba1": ["jam"] * 3, "bigair-eba3": ["showoff"] * 2,
+            "superpipe-bhp1": ["showoff"] * 2})
+        st, d, _, _ = call("/v1/me/records", issue(C, None)["access"])
+        mine = {x["board"]: x["format"] for x in (d or {}).get("bests", [])}
+        check("format: /v1/me/records (C: a Showoff best tagged)", st == 200 and mine.get("bigair-eba3") == "showoff"
+              and mine.get("race-ara1") == "race" and mine.get("bigair-aba1") == "jam")
+        adm = board_json("bigair-eba3", admin=True)["rows"]
+        check("format: the admin's rows and runs", [x["format"] for x in adm] == ["showoff"] * 2
+              and run_admin_json(RECORDS.run_one(adm[0]["run_id"]))["format"] == "showoff"
+              and "1v1" in adm_records(["board", "bigair-eba3"], ""))
         check("api: errors", call("/v1/records/nope")[0] == 404 and call("/v1/records?epoch=nope")[0] == 404
               and call("/v1/records/race-ara1?limit=500")[0] == 400
               and call("/v1/records/race-ara1?around=7")[0] == 400)
@@ -4539,6 +4597,27 @@ def records_self_test():
         S.accounts.pop(B.id)                                        # B deleted: its runs stay
         check("deleted: 'Deleted rider'", "Deleted rider" in [x["name"] for x in call("/v1/records/race-ara1")[1]
                                                                 ["rows"]])
+        # 6b. round LE: the format is derived (races.format, kept for every race since LB1), so the file is still
+        # schema 2 with L4's columns: an older hub opens it as before, its own reads (L4's SQL, below) work on it and
+        # show the Showoff runs untagged; a run whose race row is missing reads as its board's format
+        with RECORDS.mu:
+            ver = RECORDS.db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()[0]
+            cols = {tb: [c[1] for c in RECORDS.db.execute(f"PRAGMA table_info({tb})")] for tb in ("runs", "races")}
+            old = RECORDS.db.execute("SELECT *, RANK() OVER (ORDER BY sv) AS rank FROM bests WHERE board = ? AND "
+                                     "epoch = ? ORDER BY sv, at, id", ("bigair-eba3", "alpha")).fetchall()
+            olds = RECORDS.db.execute("SELECT * FROM bests WHERE account_id = ? AND epoch = ? ORDER BY board",
+                                      (C.id, "alpha")).fetchall()
+            RECORDS.db.execute("INSERT INTO runs (board, epoch, account_id, name_at_time, character, value, sv, "
+                               "run_key, heat, slot, build, at) VALUES ('slopestyle-ass1', 'alpha', ?, 'x', 1, 10, "
+                               "-10, 'race0_orphan', 1, 0, '', 1.0)", (C.id,))
+        check("schema: still 2, L4's columns (no migration: an older hub reads this file)", ver == "2"
+              and cols["runs"] == ["id", "board", "epoch", "account_id", "name_at_time", "character", "value", "sv",
+                                   "run_key", "heat", "slot", "build", "at", "removed_at", "removed_by",
+                                   "removed_reason", "input_log"] and "format" in cols["races"])
+        check("schema: L4's reads on it (Showoff rows, untagged)", [x["value"] for x in old] == [5000, 4000]
+              and "bigair-eba3" in [x["board"] for x in olds])
+        check("format: a run with no race row reads as its board's", [x["format"] for x in call(
+            "/v1/records/slopestyle-ass1")[1]["rows"]] == ["jam"])
         # 7. epochs: a new one starts empty; the old one stays readable
         dest = RECORDS.backup(os.path.join(tmp, "results.backup.db"))
         RECORDS.db.close()
@@ -4561,7 +4640,7 @@ def records_self_test():
         records_dump()
         sys.stdout = out
         check("backup + dump", "race-ara1 (Snow Jam - Race): 3 entries" in dump.getvalue()
-              and "Rider_A2" in dump.getvalue())
+              and "Rider_A2" in dump.getvalue() and re.search(r"bigair-eba3 .*\n.* 1v1\n", dump.getvalue()))
         RECORDS.db.close()
     except Exception as e:                      # (a test's own bug: reported, not a traceback)
         import traceback

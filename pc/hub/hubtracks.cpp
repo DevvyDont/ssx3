@@ -244,9 +244,10 @@ int PcHubBoardIdOf(const PcHubTrack& t, int format, char* out, int size)
         out[0] = 0;
     int event = PcHubTrackEvent(t);
     const char* code = PcHubLocationCode(t.location);
-    // no board: a Track Packs track (alpha A7), Free Ride (no objective), Showoff (its riders share the pickups)
-    if (t.pack >= 0 || event == kPcHubEventFreeRide || !code[0]
-        || (PcHubEventTrick(event) && format == kPcHubFormatShowoff))
+    // no board: a Track Packs track (alpha A7), Free Ride (no objective); round LE (the user, 2026-12-11): a Showoff's
+    // runs go on its event's Jam board, the format only tags their rows
+    (void)format;
+    if (t.pack >= 0 || event == kPcHubEventFreeRide || !code[0])
         return 0;
     int n = snprintf(out, size, "%s-%s", PcHubEventKey(event), code);
     for (int i = (int)strlen(PcHubEventKey(event)) + 1; i < n && i < size; i++)

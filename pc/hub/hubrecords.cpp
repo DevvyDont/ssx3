@@ -13,6 +13,8 @@
 //     then the rows around yours when you are not in the top 10;
 //   - your bests (right, from the picker's first row): your rank and value on every board you have run; Confirm on
 //     one opens its board;
+//   - round LE: a Showoff's run (the API's `format` showoff; it shares its event's Jam board) carries a small "1v1"
+//     tag after its row's text, on a board and in your bests; the columns stay where they are;
 //   - the empty, loading and error states (no runs yet; only you; the service unreachable, with Try again).
 // Rows are shown as the API gives them ("Deleted rider" included); none links anywhere or is acted on.
 #include <stdio.h>
@@ -162,7 +164,13 @@ bool Error(const PcUiRect& r, const PcHubReadState& st, float in)
     return s.activated;
 }
 
-/** One board row at @p y: rank, portrait, name, character, value; yours highlighted. */
+/** Round LE: the "1v1" tag of a Showoff's run at (@p x, @p cy), discreet (the epoch badge's look). @return its width */
+float ShowoffTag(float x, float cy, float in)
+{
+    return PcHubUiBadge(x, cy, "1v1", 0x40FFFFFFu, kPcUiInk, in);
+}
+
+/** One board row at @p y: rank, portrait, name, character, value (round LE: a Showoff's tag); yours highlighted. */
 void Row(const PcUiRect& r, float y, const PcHubRecordRow& row, bool time, float in)
 {
     const float x = r.x + 22.0f, w = r.w - 44.0f;
@@ -176,10 +184,12 @@ void Row(const PcUiRect& r, float y, const PcHubRecordRow& row, bool time, float
              kPcUiAlignCentre | kPcUiBold);
     PcUiRect pic = {x + 60.0f, y + 2.0f, 64.0f, 32.0f};
     PcHubUiPortrait(pic, row.character >= 0 && row.character < kPcHubCharacters ? row.character : -1, false, in);
-    float nw = PcUiText(x + 140.0f, y + 6.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), row.name, kPcUiBold);
+    float tx = x + 140.0f + PcUiText(x + 140.0f, y + 6.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), row.name, kPcUiBold);
     if (row.character >= 0 && row.character < kPcHubCharacters)
-        PcUiText(x + 140.0f + nw + 10.0f, y + 10.0f, 18.0f, PcUiAlpha(kPcUiMuted, in),
-                 PcHubCharacterName(row.character), 0);
+        tx += 10.0f + PcUiText(tx + 10.0f, y + 10.0f, 18.0f, PcUiAlpha(kPcUiMuted, in),
+                               PcHubCharacterName(row.character), 0);
+    if (row.showoff)                            // round LE: after the row's text (the columns stay put)
+        ShowoffTag(tx + 12.0f, y + 18.0f, in);
     PcUiText(x + w, y + 6.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), PcHubRecordValue(row.value, time, val, sizeof val),
              kPcUiAlignRight | kPcUiBold);
 }
@@ -236,9 +246,11 @@ void Board(const PcUiRect& r, const char* id, float in)
     PcUiText(x + w, y, 16.0f, PcUiAlpha(kPcUiSmall, in), time ? "TIME" : "SCORE", kPcUiAlignRight | kPcUiBold);
     y += 28.0f;
     bool youTop = false;
+    int tagged = 0;                             // round LE: the top's Showoff runs (the log's "K 1v1")
     for (int i = 0; i < b->count; i++) {
         Row(r, y, b->rows[i], time, in);
         youTop = youTop || b->rows[i].you;
+        tagged += b->rows[i].showoff;
         y += 37.0f;
     }
     y += 10.0f;
@@ -264,7 +276,9 @@ void Board(const PcUiRect& r, const char* id, float in)
     char you[24] = "no row of yours";
     if (b->hasYou)
         snprintf(you, sizeof you, "you #%d", b->you.rank);
-    snprintf(log, sizeof log, "board %s: %d of %d rows, %d around, %s", id, b->count, b->total, shown, you);
+    int n = snprintf(log, sizeof log, "board %s: %d of %d rows, %d around, %s", id, b->count, b->total, shown, you);
+    if (tagged && n > 0 && n < (int)sizeof log)
+        snprintf(log + n, sizeof log - (size_t)n, ", %d 1v1", tagged);
     LogState(log);
 }
 
@@ -334,8 +348,10 @@ void Bests(const PcUiRect& r, float in)
         snprintf(rk, sizeof rk, "#%d", be.row.rank);
         const float cy = row.y + row.h * 0.5f, bx = row.x + 14.0f;
         PcHubUiBadge(bx, cy, rk, be.row.rank <= 3 ? 0xFF3CC8F5u : kPcUiMuted, 0xFF50350Bu, in);
-        PcUiText(bx + BadgeColumn() + 14.0f, row.y + 10.0f, 23.0f, PcUiAlpha(kPcUiWhite, in),
-                 info ? info->name : be.board, kPcUiBold);
+        float nx = bx + BadgeColumn() + 14.0f;
+        nx += PcUiText(nx, row.y + 10.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), info ? info->name : be.board, kPcUiBold);
+        if (be.row.showoff)                     // round LE: after the board's name (the columns stay put)
+            ShowoffTag(nx + 12.0f, cy, in);
         bool time = info ? info->time : true;
         const float vx = row.x + row.w - 14.0f;        // the value's column, right-aligned, as wide as the widest
         PcUiText(vx, row.y + 10.0f, 23.0f, PcUiAlpha(kPcUiWhite, in),
@@ -348,8 +364,14 @@ void Bests(const PcUiRect& r, float in)
         PcUiText(x + w, top - 26.0f, 18.0f, PcUiAlpha(kPcUiSmall, in), "more above", kPcUiAlignRight);
     if (gView.firstBest + fit < n)
         PcUiText(x + w, r.y + r.h - 30.0f, 18.0f, PcUiAlpha(kPcUiSmall, in), "more below", kPcUiAlignRight);
+    int tagged = 0;                             // round LE: your bests set in a Showoff (the log's "K 1v1")
+    for (int j = 0; j < n; j++)
+        tagged += bs.bests[order[j]].row.showoff;
     char log[64];
-    snprintf(log, sizeof log, "bests: %d board(s)", n);
+    if (tagged)
+        snprintf(log, sizeof log, "bests: %d board(s), %d 1v1", n, tagged);
+    else
+        snprintf(log, sizeof log, "bests: %d board(s)", n);
     LogState(log);
 }
 

@@ -1015,6 +1015,9 @@ struct HttpBackend : public PcHubBackend {
         row->character = (signed char)d.num(o, "character", -1);
         row->value = d.num(o, "value", 0);
         row->you = d.flag(o, "you");
+        char format[16];                            // round LE: race | jam | showoff (an older hub: none)
+        d.str(o, "format", format, sizeof format);
+        row->showoff = !strcmp(format, "showoff");
     }
     /** Round LB3: a records read's answer (@p r: which) into the model. Under mu. */
     void records(const PcHubRequest& r, const Doc& d)
