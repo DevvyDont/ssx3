@@ -14,7 +14,7 @@
 #   tools/online/hub_check.sh --exe EXE --out DIR [--profile P]... [--port P] [--frames N] [--no-race]
 #                             [--save fixture|DIR] [--humans 2-6] [--track N | --showoff LOC] [--dev-track CODE:MOUNT]
 #                             [--env K=V]... [--you-env K=V]... [--race-wait S] [--lobby] [--rules SPEC]
-#                             [--browse STEPS] [--third]
+#                             [--browse STEPS] [--third] [--after STEPS]
 #                             [--end S] [--exit-case]
 #
 # EXE: a host_build.py --target win32 ssx3_host.exe (its SDL3.dll: next to it, else play/SDL3.dll). DIR: the results,
@@ -114,10 +114,17 @@
 # Round LB1 (fork issue #20; docs/online/LEADERBOARDS.md): every run reads back each board a race put a run on, through
 # the API v1 (GET /v1/records/BOARD, no sign-in) while the stub runs, and checks each rider the stub ranked is on it and
 # that a client's race.results said the same rank (check_records; no eligible run: a note).
+# Round LB3 (HUB.md section 41, fork issue #20): --after STEPS (with --lobby or --humans 3-6) runs the host's steps once
+# race 1 is back (after a lobby of two's results toggle): SSX3_HUB_TEST steps, "/"-separated, e.g. the Records views:
+# "sleep:4/open:records/sleep:6/press:back/sleep:2/press:back/sleep:1/press:right/press:confirm/sleep:6/open:records/
+# sleep:8/open:bests/sleep:6" (the last match's board as the lobby's sheet, the lobby left, the hub's Records tab on
+# that board, then your bests). Its last step is a milestone; check_records_ui then checks that every board the
+# client's Records views showed with rows ("ui: records: board B: N of T rows, K around, you #R") agrees with the
+# board as read back through the API v1 (T its total; R your rank on it, or no row of yours).
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 EXE= OUT= PORT=47900 EVERY=0 PROFILES=() NORACE=0 SAVE= HUMANS=2 LOOKS=0 LSEED=0 CRASH= TRACK= SHOWOFF= ENVS=() YENVS=()
-RACEWAIT=600 LOBBY=0 RULES= BROWSE= THIRD=0 ENDS= NEXT= ALPHA=0 BOTS=0 EXITCASE=0
+RACEWAIT=600 LOBBY=0 RULES= BROWSE= THIRD=0 ENDS= NEXT= ALPHA=0 BOTS=0 EXITCASE=0 AFTER=
 while [ $# -gt 0 ]; do
     case $1 in
         --exe) EXE=$2; shift 2;;
@@ -142,6 +149,7 @@ while [ $# -gt 0 ]; do
         --lobby) LOBBY=1; shift;;
         --rules) RULES=$2; shift 2;;
         --browse) BROWSE=$2; shift 2;;
+        --after) AFTER=$2; shift 2;;
         --third) THIRD=1; shift;;
         --end) ENDS=$2; shift 2;;
         --next) NEXT=$2; shift 2;;
@@ -168,6 +176,9 @@ case $BOTS in [0-5]) ;; *) echo "$0: --bots 0-5" >&2; exit 2;; esac
 [ -z "$BROWSE" ] || [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ] \
     || { echo "$0: --browse needs --lobby or --humans 3-6" >&2; exit 2; }
 case $BROWSE in *,*) echo "$0: --browse: steps are \"/\"-separated" >&2; exit 2;; esac
+[ -z "$AFTER" ] || [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ] \
+    || { echo "$0: --after needs --lobby or --humans 3-6" >&2; exit 2; }
+case $AFTER in *,*) echo "$0: --after: steps are \"/\"-separated" >&2; exit 2;; esac
 [ -z "$NEXT" ] || { [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ] && [ $THIRD = 0 ]; } \
     || { echo "$0: --next needs --lobby (2 humans, no --third)" >&2; exit 2; }
 [ $THIRD = 0 ] || { [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ]; } \
@@ -232,6 +243,10 @@ run_profile() {
     local toggle=0                      # round HL (fork issue #18): a lobby of two's results, both views
     [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ] && [ $EXITCASE = 0 ] && [ -z "$NEXT" ] && [ -z "$CRASH" ] && toggle=1 \
         && hubtest="$hubtest,raced:1,sleep:6,open:gaps,sleep:6,open:times"
+    if [ -n "$AFTER" ]; then            # round LB3: the host's steps once race 1 is back
+        [ $toggle = 1 ] || hubtest="$hubtest,raced:1"
+        hubtest="$hubtest,${AFTER//\//,}"
+    fi
     local again=""                      # round HL2: --next's match 2 (the host's steps after match 1)
     [ -n "$NEXT" ] && again=",raced:1,ready" \
         && hubtest="$hubtest,raced:1,sleep:4,open:lobby,sleep:2,rules:${NEXT//;/,sleep:2,rules:},ready,start:2"
@@ -380,6 +395,13 @@ EOB
     [ $EXITCASE = 1 ] && steps=("${steps[@]:0:4}")     # round HL: the lobby only (exit_case: no race)
     [ $toggle = 1 ] && steps+=("ui: lobby: results: the gaps to the leader|1|60|the results compared (open:gaps)"
         "ui: lobby: results: each rider's score or time|1|30|the results' own scores or times again (open:times)")
+    if [ -n "$AFTER" ]; then            # round LB3: --after's last step other than a sleep, run (each logs a line)
+        local last k
+        last=$(echo "$AFTER" | tr / '\n' | grep -v '^sleep:' | tail -1)
+        k=$(echo "$hubtest" | tr , '\n' | grep -cxF -- "$last")
+        lim=$((60 + 10 * $(echo "$AFTER" | tr -cd / | wc -c)))
+        [ -n "$last" ] && steps+=("SSX3_HUB_TEST: $last|$k|$lim|the host's steps after race 1 (--after: $last)")
+    fi
     local nraces=1
     [ -n "$NEXT" ] && nraces=2 && steps+=("ui: lobby: view: the last match|1|60|match 1's results: the Last match view"
         "ui: lobby: view: the lobby|1|60|the lobby view again (open:lobby)"
@@ -501,7 +523,47 @@ EOB
     grep -aqs '^freeride 1' "$r"/race*.race.txt && check_freeride "$name" "$r" "$roles"
     cp "$ldir"/records_*.json "$r/" 2> /dev/null
     check_records "$name" "$r"                  # round LB1 (fork issue #20)
+    [ -n "$AFTER" ] && check_records_ui "$name" "$r"    # round LB3
     rm -rf "$ldir"
+}
+
+# check_records_ui NAME DIR (round LB3, fork issue #20): every board you's Records views showed with rows ("ui:
+# records: board B: N of T rows, K around, you #R" or "no row of yours"; its last line per board) agrees with the board
+# as read back through the API v1 after the race (DIR/records_B.json): T rows on it, you (hcyou) at #R, or not on it.
+# A board shown that no race put a run on is not read back: a note. No board shown: a FAIL.
+check_records_ui() {
+    local name=$1 r=$2 out
+    out=$(python3 - "$r" <<'PY'
+import json, os, re, sys
+r = sys.argv[1]
+log = open(os.path.join(r, "you.log"), errors="replace").read() if os.path.isfile(os.path.join(r, "you.log")) else ""
+shown = {}
+for b, n, total, you in re.findall(r"ui: records: board ([a-z0-9-]+): (\d+) of (\d+) rows, \d+ around, "
+                                   r"(you #\d+|no row of yours)", log):
+    shown[b] = (int(n), int(total), you)
+if not shown:
+    print("FAIL: records ui: no board shown with rows (\"ui: records: board B: N of T rows\")")
+    sys.exit()
+bad, ok, notes = [], [], []
+for b, (n, total, you) in sorted(shown.items()):
+    f = os.path.join(r, f"records_{b}.json")
+    if not os.path.isfile(f):
+        notes.append(f"{b} not read back")
+        continue
+    d = json.load(open(f))
+    rank = next((x["rank"] for x in d["rows"] if x["name"] == "hcyou"), None)
+    want = f"you #{rank}" if rank else "no row of yours"
+    if d["total"] != total or want != you or n != min(10, total):
+        bad.append(f"{b}: shown {n} of {total}, {you}; the API: {d['total']} rows, {want}")
+    else:
+        ok.append(f"{b} ({total} rows, {you})")
+print(f"FAIL: records ui: {'; '.join(bad)}" if bad else
+      f"ok: records ui: the client's Records views agree with the API v1: {', '.join(ok) or 'none read back'}"
+      + (f" (note: {'; '.join(notes)})" if notes else ""))
+PY
+)
+    echo "[$name] $out"
+    case $out in FAIL*) FAIL=1;; esac
 }
 
 # records_fetch LDIR WDIR PORT (round LB1, fork issue #20): each board the stub put a run on ("race N: records: heat H:
