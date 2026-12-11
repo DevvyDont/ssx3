@@ -70,6 +70,35 @@ public sealed partial class HubClient
         GetAsync("i/v1/accounts/" + account.ToString(CultureInfo.InvariantCulture) + "/records" + Query(("epoch", epoch)),
             HubJson.Default.HubBests, null, cancel);
 
+    /// <summary>Round WB5c: runs, removed ones too, newest first (GET /i/v1/runs): one account's, one board's, removed
+    /// only (true) or none removed (false), in an epoch.</summary>
+    public Task<HubResult<HubRunList>> GetRunsAsync(long? account, string? board, bool? removed, string? epoch,
+        string? after, int limit, CancellationToken cancel = default) =>
+        GetAsync("i/v1/runs" + Query(("account", account?.ToString(CultureInfo.InvariantCulture)), ("board", board),
+                ("removed", removed is { } r ? (r ? "true" : "false") : null), ("epoch", epoch), ("after", after),
+                ("limit", Math.Clamp(limit, 1, 100).ToString(CultureInfo.InvariantCulture))),
+            HubJson.Default.HubRunList, null, cancel);
+
+    /// <summary>Round WB5c: takes a run off the boards, or puts it back (POST /i/v1/runs/{id}/remove|restore).</summary>
+    public Task<HubResult<HubRunChanged>> ModerateRunAsync(long runId, bool remove, HubWrite write,
+        CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Post, FormattableString.Invariant($"i/v1/runs/{runId}/") + (remove ? "remove" : "restore"),
+            null, write, HubJson.Default.HubRunChanged, cancel);
+
+    /// <summary>Round WB5c: every run of an account off one board (or "all"), or back on
+    /// (POST /i/v1/accounts/{id}/runs/remove|restore).</summary>
+    public Task<HubResult<HubAccountRunsChanged>> ModerateAccountRunsAsync(long account, string board, bool remove,
+        HubWrite write, CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Post, FormattableString.Invariant($"i/v1/accounts/{account}/runs/") + (remove ? "remove" : "restore"),
+            JsonSerializer.SerializeToUtf8Bytes(new HubBoardBody(board), HubJson.Default.HubBoardBody), write,
+            HubJson.Default.HubAccountRunsChanged, cancel);
+
+    /// <summary>Round WB5c: the moderation log, newest first (GET /i/v1/runs/log).</summary>
+    public Task<HubResult<HubModLog>> GetModLogAsync(string? after, int limit, CancellationToken cancel = default) =>
+        GetAsync("i/v1/runs/log" + Query(("after", after),
+            ("limit", Math.Clamp(limit, 1, 100).ToString(CultureInfo.InvariantCulture))), HubJson.Default.HubModLog, null,
+            cancel);
+
     /// <summary>A rider name's account (GET /i/v1/accounts/by-name/{name}): /riders/{name}'s lookup.</summary>
     public Task<HubResult<HubByName>> GetByNameAsync(string name, CancellationToken cancel = default) =>
         GetAsync("i/v1/accounts/by-name/" + Uri.EscapeDataString(name), HubJson.Default.HubByName, null, cancel);

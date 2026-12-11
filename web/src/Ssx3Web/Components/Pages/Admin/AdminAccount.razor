@@ -66,6 +66,10 @@
                     {
                         <a class="admin-link" href="@($"admin/races?account={Id}")">Their races</a>
                     }
+                    @if (staff.Can(Permissions.RunsModerate))
+                    {
+                        <a class="admin-link" href="@($"admin/boards?account={Id}")">Their runs</a>
+                    }
                     @if (account.NameSet)
                     {
                         <a class="admin-link" href="@RaceResult.Profile(account.Name)">Public profile</a>

@@ -30,7 +30,7 @@ public sealed partial class AdminTests(SiteFixture site)
             await Assertions.Expect(page.Locator($"[data-test={panel}]")).ToBeVisibleAsync();
         }
         await Assertions.Expect(page.Locator("[data-test=races]")).ToContainTextAsync("No races right now.");
-        Assert.Equal(["Dashboard", "Accounts", "Invites", "Races", "Crash reports", "Staff", "Audit log"],
+        Assert.Equal(["Dashboard", "Accounts", "Invites", "Races", "Boards", "Crash reports", "Staff", "Audit log"],
             await page.Locator(".admin-nav__link").AllTextContentsAsync());
         await Assertions.Expect(page.Locator(".admin-nav__who")).ToContainTextAsync("· Root admin");
         await Assertions.Expect(page.Locator(".site-nav").GetByRole(AriaRole.Link, new() { Name = "Admin" }))
@@ -97,7 +97,7 @@ public sealed partial class AdminTests(SiteFixture site)
         await Assertions.Expect(moderator.Locator("[data-test=signed-in]")).ToBeVisibleAsync();
         await Assertions.Expect(moderator.Locator("[data-test=maintenance]")).ToHaveCountAsync(0);
         await Assertions.Expect(moderator.Locator("[data-test=recent-audit]")).ToHaveCountAsync(0);
-        Assert.Equal(["Dashboard", "Accounts", "Races"],
+        Assert.Equal(["Dashboard", "Accounts", "Races", "Boards"],
             await moderator.Locator(".admin-nav__link").AllTextContentsAsync());
         await Assertions.Expect(moderator.Locator(".admin-nav__who")).ToContainTextAsync("Moderator");
         await GotoLiveAsync(moderator, "/admin/staff");
@@ -279,6 +279,46 @@ public sealed partial class AdminTests(SiteFixture site)
         await page.Context.CloseAsync();
     }
 
+    // Round WB5c: the boards' moderation, on the fixture's run of Slope50 (1057), restored before the test ends.
+
+    [Fact]
+    public async Task A_run_comes_off_the_boards_and_back_with_reasons_in_the_log()
+    {
+        var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/boards?account=1057");
+        var run = page.Locator("[data-test=runs] tbody tr");
+        await Assertions.Expect(run).ToHaveCountAsync(1);
+        await Assertions.Expect(run).ToContainTextAsync("Snow Jam - Race");
+        await Assertions.Expect(run).ToContainTextAsync("On the board: #");
+        await CheckPageAsync(page, "-boards", 1440);
+
+        var viewer = await NewPageAsync();
+        Assert.Equal("/account", await site.SignInAsync(viewer, Discord(1052)));
+        await viewer.GotoAsync(new Uri(site.ProdUrl, "/riders/Slope50").ToString());
+        await Assertions.Expect(viewer.Locator("[data-test=bests] .hub-row")).ToHaveCountAsync(1);
+
+        await run.Locator(".hub-btn").ClickAsync();
+        await ConfirmAsync(page, null, "e2e: moderation check");
+        await Assertions.Expect(page.Locator(".hub-toast")).ToHaveTextAsync(RunToast());
+        await Assertions.Expect(run).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("admin-row--removed"));
+        await Assertions.Expect(run).ToContainTextAsync("e2e: moderation check");
+        await Assertions.Expect(page.Locator("[data-test=modlog] tbody tr").First).ToContainTextAsync("e2e: moderation check");
+        await viewer.ReloadAsync();
+        await Assertions.Expect(viewer.Locator("[data-test=bests]")).ToContainTextAsync("No runs on the boards yet.");
+
+        await run.Locator(".hub-btn").ClickAsync();
+        await ConfirmAsync(page, null, "e2e: restored after the check");
+        await Assertions.Expect(page.Locator(".hub-toast")).ToHaveTextAsync(
+            new System.Text.RegularExpressions.Regex(@"^Run \d+ restored$"));
+        await Assertions.Expect(page.Locator("[data-test=modlog] tbody tr").First).ToContainTextAsync("Restored run");
+        await viewer.ReloadAsync();
+        await Assertions.Expect(viewer.Locator("[data-test=bests] .hub-row")).ToHaveCountAsync(1);
+        await viewer.Context.CloseAsync();
+        await page.Context.CloseAsync();
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^Run \d+ removed$")]
+    private static partial System.Text.RegularExpressions.Regex RunToast();
+
     // Round WB3b: accounts and invites. Fixture accounts 1050-1061 (Slope43-Slope54) are this class's alone.
 
     [Fact]
@@ -418,6 +458,15 @@ public sealed partial class AdminTests(SiteFixture site)
             await dialog.GetByLabel("Reason").FillAsync("e2e: should be refused");
             await dialog.Locator("[data-test=confirm]").ClickAsync();
             await Assertions.Expect(dialog.Locator(".site-error"))
+                .ToHaveTextAsync("Only the root admin can do that to the root admin's account.");
+
+            // Round WB5c: nor on the root admin's runs.
+            await GotoLiveAsync(moderator, "/admin/boards?account=1002");
+            await moderator.Locator("[data-test=runs] tbody tr").First.Locator(".hub-btn").ClickAsync();
+            var remove = moderator.GetByRole(AriaRole.Dialog);
+            await remove.GetByLabel("Reason").FillAsync("e2e: should be refused");
+            await remove.Locator("[data-test=confirm]").ClickAsync();
+            await Assertions.Expect(remove.Locator(".site-error"))
                 .ToHaveTextAsync("Only the root admin can do that to the root admin's account.");
             await moderator.Context.CloseAsync();
         }

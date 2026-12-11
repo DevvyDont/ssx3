@@ -1,0 +1,371 @@
+@page "/admin/boards"
+@* Round WB5c (WEB.md 4 "/admin/boards", 3.7, LEADERBOARDS.md 9.8): the boards' moderation, with runs.moderate: every
+   run (removed ones too), newest first, 50 at a time, filtered by board, rider (an account number; the account page
+   links here with ?account=N), state and season; Remove or Restore one run, or all of a rider's runs on one board or
+   every board, each with a reason, through AdminActions (audited; never one's own runs; a staff member's only by the
+   root admin). A removed run leaves every public read at once. Then the hub's moderation log. *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject HubClient Hub
+@inject AdminActions Actions
+
+<PageTitle>Boards · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="boards" Permission="@Permissions.RunsModerate" AccessChanged="OnAccessAsync">
+    <ChildContent Context="staff">
+        <HubPanel Title="Runs" Cut="HubCut.M" data-test="runs">
+            <form class="admin-filters" @onsubmit="SearchAsync" @onsubmit:preventDefault="true">
+                <div>
+                    <label class="site-label" for="run-board">Board</label>
+                    <select id="run-board" class="site-input" @bind="board">
+                        <option value="">All boards</option>
+                        @foreach (var b in boards)
+                        {
+                            <option value="@b.Id">@b.Name</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="site-label" for="run-account">Rider (account number)</label>
+                    <input id="run-account" class="site-input" inputmode="numeric" maxlength="12" @bind="account" />
+                </div>
+                <div>
+                    <label class="site-label" for="run-state">Show</label>
+                    <select id="run-state" class="site-input" @bind="state">
+                        <option value="">Every run</option>
+                        <option value="false">On the boards</option>
+                        <option value="true">Removed</option>
+                    </select>
+                </div>
+                @if (epochs.Count > 1)
+                {
+                    <div>
+                        <label class="site-label" for="run-epoch">Season</label>
+                        <select id="run-epoch" class="site-input" @bind="epoch">
+                            @foreach (var e in epochs)
+                            {
+                                <option value="@e.Id">@e.Label@(e.Current ? " (now)" : "")</option>
+                            }
+                        </select>
+                    </div>
+                }
+                <HubButton Type="submit" Kind="HubButtonKind.Secondary">Show</HubButton>
+            </form>
+            @if (filterError is not null)
+            {
+                <p class="site-error" role="alert">@filterError</p>
+            }
+            @if (accountFilter is { } rider && error is null)
+            {
+                <div class="admin-actions" data-test="rider-actions">
+                    <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(new Pending(null, rider, true))">Remove all their runs @(BoardWords)</HubButton>
+                    <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(new Pending(null, rider, false))">Restore all their runs @(BoardWords)</HubButton>
+                </div>
+            }
+            @if (error is not null)
+            {
+                <p class="site-error" role="alert">@error</p>
+            }
+            else if (loaded && rows.Count == 0)
+            {
+                <p class="site-text hub-muted" role="status">No runs match.</p>
+            }
+            else if (rows.Count > 0)
+            {
+                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Run list">
+                    <table class="admin-table admin-table--wide">
+                        <thead>
+                            <tr><th scope="col">Run</th><th scope="col">When</th><th scope="col">Board</th>
+                                <th scope="col">Rider</th><th scope="col">Result</th><th scope="col">State</th>
+                                <th scope="col"><span class="hub-visually-hidden">Action</span></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var run in rows)
+                            {
+                                <tr class="@(run.Removed is not null ? "admin-row--removed" : null)">
+                                    <td class="hub-num">@run.RunId</td>
+                                    <td><span title="@AdminText.Exact(run.At)">@AdminText.When(run.At)</span></td>
+                                    <td>@run.BoardName@if (BoardText.Tag(run.Format) is { } tag) { <span class="hub-tag">@tag</span> }</td>
+                                    <td><a class="admin-link" href="@($"admin/accounts/{run.AccountId}")">@run.Name</a>@(run.NameAtTime != run.Name && !run.Deleted ? $" (raced as {run.NameAtTime})" : "")</td>
+                                    <td class="hub-num"><a class="admin-link" href="@($"admin/races/{Uri.EscapeDataString(run.RunKey)}")">@BoardText.Value(run.Kind, run.Value)</a></td>
+                                    <td>@State(run)</td>
+                                    <td>
+                                        @if (run.Removed is null)
+                                        {
+                                            <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(new Pending(run, run.AccountId, true))"
+                                                       aria-label="@FormattableString.Invariant($"Remove run {run.RunId}")">Remove</HubButton>
+                                        }
+                                        else
+                                        {
+                                            <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(new Pending(run, run.AccountId, false))"
+                                                       aria-label="@FormattableString.Invariant($"Restore run {run.RunId}")">Restore</HubButton>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (next is not null)
+                {
+                    <p><HubButton Kind="HubButtonKind.Secondary" OnClick="OlderAsync">Older runs</HubButton></p>
+                }
+            }
+        </HubPanel>
+
+        <HubPanel Title="Moderation log" Cut="HubCut.M" data-test="modlog">
+            @if (log is null)
+            {
+                <p class="site-error" role="alert">The moderation log couldn't be read from the game server.</p>
+            }
+            else if (log.Count == 0)
+            {
+                <p class="site-text hub-muted">Nothing moderated yet.</p>
+            }
+            else
+            {
+                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Moderation log entries">
+                    <table class="admin-table admin-table--wide">
+                        <thead>
+                            <tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th>
+                                <th scope="col">Runs</th><th scope="col">Reason</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var entry in log)
+                            {
+                                <tr>
+                                    <td><span title="@AdminText.Exact(entry.At)">@AdminText.When(entry.At)</span></td>
+                                    <td>@if (Actor(entry.Actor) is { } id) { <a class="admin-link" href="@($"admin/accounts/{id}")">@id</a> } else { <span>On the server (ops)</span> }</td>
+                                    <td>@(entry.Action == "remove" ? "Removed" : "Restored") @entry.Target</td>
+                                    <td class="hub-num">@entry.Runs</td>
+                                    <td>@entry.Reason</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (logNext is not null)
+                {
+                    <p><HubButton Kind="HubButtonKind.Secondary" OnClick="OlderLogAsync">Older entries</HubButton></p>
+                }
+            }
+        </HubPanel>
+    </ChildContent>
+</AdminShell>
+
+<ReasonDialog @bind-Open="dialogOpen" Error="@dialogError" Title="@DialogTitle" ConfirmText="@(pending?.Remove == true ? "Remove" : "Restore")"
+              OnConfirm="ModerateAsync">
+    <Body>
+        <p>@DialogBody</p>
+    </Body>
+</ReasonDialog>
+<HubToast Message="@toast" Key="toastKey" />
+
+@code {
+    private const int Page = 50;
+    private const int LogPage = 20;
+
+    /// <summary>What the dialog asks: one run (or, with no run, all of an account's runs on the filter's board).
+    /// </summary>
+    private sealed record Pending(HubRun? Run, long Account, bool Remove);
+
+    private readonly CancellationTokenSource stop = new();
+    private readonly List<HubRun> rows = [];
+    private List<HubModEntry>? log = [];
+    private IReadOnlyList<HubBoard> boards = [];
+    private IReadOnlyList<HubEpoch> epochs = [];
+    private string board = "";
+    private string account = "";
+    private string state = "";
+    private string epoch = "";
+    private string? boardFilter;
+    private long? accountFilter;
+    private string? next;
+    private string? logNext;
+    private string? error;
+    private string? filterError;
+    private bool loaded;
+    private bool started;
+    private Pending? pending;
+    private bool dialogOpen;
+    private string? dialogError;
+    private string? toast;
+    private int toastKey;
+
+    /// <summary>A rider to start with (the account page's link).</summary>
+    [SupplyParameterFromQuery(Name = "account")] public long? StartAccount { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthTask { get; set; } = default!;
+
+    private string BoardWords => boardFilter is null ? "on every board"
+        : "on " + (boards.FirstOrDefault(b => b.Id == boardFilter)?.Name ?? boardFilter);
+
+    private static long? Actor(string actor) =>
+        long.TryParse(actor, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+
+    private static string State(HubRun run) => run.Removed is { } removed
+        ? $"Removed {AdminText.Day(removed.At)} by {(Actor(removed.By) is { } id ? id.ToString(CultureInfo.InvariantCulture) : "ops")}: {removed.Reason}"
+        : run.Best ? $"On the board: #{run.Rank}" : "On the board (not their best)";
+
+    private string DialogTitle => pending switch
+    {
+        { Run: { } run, Remove: true } => FormattableString.Invariant($"Remove run {run.RunId}?"),
+        { Run: { } run } => FormattableString.Invariant($"Restore run {run.RunId}?"),
+        { Remove: true } => "Remove all their runs?",
+        _ => "Restore all their runs?",
+    };
+
+    private string DialogBody => pending switch
+    {
+        { Run: { } run, Remove: true } => $"{run.Name}'s {BoardText.Value(run.Kind, run.Value)} on {run.BoardName} leaves the boards: no public page shows it, and their next best run there (if any) takes its place. You can restore it.",
+        { Run: { } run } => $"{run.Name}'s {BoardText.Value(run.Kind, run.Value)} on {run.BoardName} goes back on the boards.",
+        { Remove: true } => $"Every run of account {pending.Account} {BoardWords} leaves the boards. You can restore them.",
+        _ => $"Every removed run of account {pending?.Account} {BoardWords} goes back on the boards.",
+    };
+
+    private async Task OnAccessAsync(StaffView view)
+    {
+        if (!started && view.Can(Permissions.RunsModerate))
+        {
+            started = true;
+            var reply = await Hub.GetBoardsAsync(null, stop.Token);
+            if (reply is { Outcome: HubOutcome.Ok, Value: { Boards: { } b, Epochs: { } e } } ok)
+            {
+                boards = b;
+                epochs = [.. e.OrderByDescending(x => x.StartedAt)];
+                epoch = ok.Value.Epoch;
+            }
+            if (StartAccount is > 0 and var id)
+            {
+                accountFilter = id;
+                account = id.ToString(CultureInfo.InvariantCulture);
+            }
+            await LoadAsync(reset: true);
+            await LoadLogAsync(reset: true);
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        filterError = null;
+        accountFilter = null;
+        if (account.Trim() is { Length: > 0 } text)
+        {
+            if (!long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            {
+                filterError = "Rider: an account number, such as 1030.";
+                return;
+            }
+            accountFilter = id;
+        }
+        await LoadAsync(reset: true);
+    }
+
+    private Task OlderAsync() => LoadAsync(reset: false);
+
+    private Task OlderLogAsync() => LoadLogAsync(reset: false);
+
+    private async Task LoadAsync(bool reset)
+    {
+        error = null;
+        if (reset)
+        {
+            boardFilter = board.Length > 0 ? board : null;
+        }
+        bool? removed = state switch { "true" => true, "false" => false, _ => null };
+        var reply = await Hub.GetRunsAsync(accountFilter, boardFilter, removed, epoch.Length > 0 ? epoch : null,
+            reset ? null : next, Page, stop.Token);
+        if (reply is not { Outcome: HubOutcome.Ok, Value.Items: { } items })
+        {
+            error = reply.Status == 404 ? "No such rider or board." : "The game server couldn't be asked. Try again later.";
+            return;
+        }
+        if (reset)
+        {
+            rows.Clear();
+        }
+        rows.AddRange(items);
+        next = reply.Value.Next;
+        loaded = true;
+    }
+
+    private async Task LoadLogAsync(bool reset)
+    {
+        var reply = await Hub.GetModLogAsync(reset ? null : logNext, LogPage, stop.Token);
+        if (reply is not { Outcome: HubOutcome.Ok, Value.Items: { } items })
+        {
+            log = null;
+            return;
+        }
+        if (reset || log is null)
+        {
+            log = [];
+        }
+        log.AddRange(items);
+        logNext = reply.Value.Next;
+    }
+
+    private void Ask(Pending what)
+    {
+        pending = what;
+        dialogError = null;
+        dialogOpen = true;
+    }
+
+    private async Task ModerateAsync(string reason)
+    {
+        if (pending is not { } what)
+        {
+            return;
+        }
+        var user = (await AuthTask).User;
+        AdminOutcome outcome;
+        string? message;
+        string done;
+        if (what.Run is { } run)
+        {
+            var result = await Actions.RunAsync(user, what.Remove ? AdminCatalog.RunRemove : AdminCatalog.RunRestore,
+                FormattableString.Invariant($"run:{run.RunId}"), reason,
+                (write, cancel) => Hub.ModerateRunAsync(run.RunId, what.Remove, write, cancel), stop.Token,
+                detail: $"{run.BoardName}: {BoardText.Value(run.Kind, run.Value)} by {run.Name} ({run.RunKey})",
+                account: run.AccountId);
+            (outcome, message) = (result.Outcome, result.Message);
+            done = result.Value is { Changed: false }
+                ? (what.Remove ? "It was already removed" : "It was already on the board")
+                : FormattableString.Invariant($"Run {run.RunId} {(what.Remove ? "removed" : "restored")}");
+        }
+        else
+        {
+            var target = boardFilter ?? "all";
+            var result = await Actions.RunAsync(user,
+                what.Remove ? AdminCatalog.RunsRemoveAccount : AdminCatalog.RunsRestoreAccount,
+                FormattableString.Invariant($"account:{what.Account}"), reason,
+                (write, cancel) => Hub.ModerateAccountRunsAsync(what.Account, target, what.Remove, write, cancel),
+                stop.Token, detail: target == "all" ? "every board" : target, account: what.Account);
+            (outcome, message) = (result.Outcome, result.Message);
+            var n = result.Value?.Runs ?? 0;
+            done = n == 0 ? "No run changed"
+                : $"{(n == 1 ? "1 run" : $"{n} runs")} {(what.Remove ? "removed" : "restored")}";
+        }
+        if (outcome == AdminOutcome.Ok)
+        {
+            dialogOpen = false;
+            toast = message ?? done;
+            toastKey++;
+            await LoadAsync(reset: true);
+            await LoadLogAsync(reset: true);
+        }
+        else
+        {
+            dialogError = message;
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

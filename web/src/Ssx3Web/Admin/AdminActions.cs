@@ -10,7 +10,7 @@ namespace Ssx3Web.Admin;
 /// One kind of admin write: its audit name, the permission it needs (null: the root admin only), and whether it is
 /// destructive (step-up: a fresh sign-in; WEB.md 3.6).
 /// </summary>
-public sealed record AdminAction(string Name, string? Permission, bool Destructive);
+public sealed record AdminAction(string Name, string? Permission, bool Destructive, bool NeverOwn = false);
 
 /// <summary>Round WB3: the admin writes the panel can make.</summary>
 public static class AdminCatalog
@@ -70,6 +70,23 @@ public static class AdminCatalog
 
     /// <summary>End every race under way.</summary>
     public static readonly AdminAction RacesEndAll = new("races.end-all", Permissions.RacesEnd, true);
+
+    // Round WB5c: the boards' moderation. Never on one's own runs (NeverOwn: a moderator doesn't restore a run of theirs
+    // that someone removed); reversible, so no fresh sign-in.
+
+    /// <summary>One run off the boards.</summary>
+    public static readonly AdminAction RunRemove = new("runs.remove", Permissions.RunsModerate, false, NeverOwn: true);
+
+    /// <summary>One run back on the boards.</summary>
+    public static readonly AdminAction RunRestore = new("runs.restore", Permissions.RunsModerate, false, NeverOwn: true);
+
+    /// <summary>Every run of an account off one board or all.</summary>
+    public static readonly AdminAction RunsRemoveAccount = new("runs.remove-account", Permissions.RunsModerate, false,
+        NeverOwn: true);
+
+    /// <summary>Every run of an account back on one board or all.</summary>
+    public static readonly AdminAction RunsRestoreAccount = new("runs.restore-account", Permissions.RunsModerate, false,
+        NeverOwn: true);
 }
 
 /// <summary>How an admin write ended.</summary>
@@ -266,7 +283,7 @@ public sealed partial class AdminActions(StaffAccess access, AuditStore audit, S
             }
         }
         var id = account!.Value;
-        if (id == actor.AccountId && action.Destructive)
+        if (id == actor.AccountId && (action.Destructive || action.NeverOwn))
         {
             return ("You can't do that to your own account here.", "own account");
         }

@@ -535,7 +535,7 @@ public sealed class AdminPageTests : HubTestContext
             .Add(s => s.ChildContent, (RenderFragment<StaffView>)(v => b => b.AddContent(0, "page for " + v.Name))));
         dashboard.WaitForAssertion(() =>
             Assert.Contains("page for Slope23", dashboard.Markup, StringComparison.Ordinal));
-        Assert.Equal(["Dashboard", "Accounts", "Races"],
+        Assert.Equal(["Dashboard", "Accounts", "Races", "Boards"],
             dashboard.FindAll(".admin-nav__link").Select(a => a.TextContent));
         Assert.Equal("Slope23 · Moderator", dashboard.Find(".admin-nav__who").TextContent);
         Assert.Equal("page", dashboard.Find(".admin-nav__link").GetAttribute("aria-current"));
@@ -563,7 +563,7 @@ public sealed class AdminPageTests : HubTestContext
             .Add(s => s.Current, "audit")
             .Add(s => s.ChildContent, (RenderFragment<StaffView>)(_ => b => b.AddContent(0, "audit rows"))));
         shell.WaitForAssertion(() => Assert.Contains("audit rows", shell.Markup, StringComparison.Ordinal));
-        Assert.Equal(["Dashboard", "Accounts", "Invites", "Races", "Crash reports", "Staff", "Audit log"],
+        Assert.Equal(["Dashboard", "Accounts", "Invites", "Races", "Boards", "Crash reports", "Staff", "Audit log"],
             shell.FindAll(".admin-nav__link").Select(a => a.TextContent));
         Assert.Equal("Kestrel · Root admin", shell.Find(".admin-nav__who").TextContent);
     }

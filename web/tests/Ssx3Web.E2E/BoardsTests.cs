@@ -12,6 +12,7 @@ namespace Ssx3Web.E2E;
 /// out, the epochs, a profile's bests, home's highlights, 404s, and signed-in only while the site isn't public. It only
 /// reads, so it shares accounts 1044-1049 with PublicPagesTests.
 /// </summary>
+[Collection(SiteFixture.HubState)]       // AdminTests' moderation takes a race-ara1 run off for a moment
 public sealed class BoardsTests(SiteFixture site)
 {
     private static string Discord(int account) => (100000000000000000L + account).ToString(

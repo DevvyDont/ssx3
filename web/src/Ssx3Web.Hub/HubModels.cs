@@ -280,3 +280,34 @@ public sealed record HubBestRow(int Rank, long RunId, string Name, bool Deleted,
 
 /// <summary>GET /i/v1/accounts/{id}/records [BestsReply].</summary>
 public sealed record HubBests(string Epoch, IReadOnlyList<HubBestRow> Bests);
+
+// Round WB5c (WEB.md 3.7, 4 "/admin/boards", LEADERBOARDS.md 9.8): the boards' moderation.
+
+/// <summary>When, by whom (an account id or "ops") and why a run was removed [Removed].</summary>
+public sealed record HubRemoved(DateTimeOffset At, string By, string Reason);
+
+/// <summary>Any run, removed ones too [Run]: <see cref="Rank"/> is its best's rank (null when not its account's best).
+/// </summary>
+public sealed record HubRun(int? Rank, long RunId, string Name, bool Deleted, int Character, string CharacterName,
+    long Value, DateTimeOffset At, string Build, string BuildLabel, string Epoch, string RunKey, int Heat, bool You,
+    long AccountId, string NameAtTime, HubRemoved? Removed, string Board, string BoardName, string Kind, bool Best,
+    string? Format = null);
+
+/// <summary>GET /i/v1/runs [RunList]: newest first, keyset pages.</summary>
+public sealed record HubRunList(IReadOnlyList<HubRun> Items, string? Next);
+
+/// <summary>POST /i/v1/runs/{id}/remove|restore [RunChanged]: false when it already was.</summary>
+public sealed record HubRunChanged(HubRun Run, bool Changed);
+
+/// <summary>POST /i/v1/accounts/{id}/runs/remove|restore [AccountRunsChanged]: how many runs changed.</summary>
+public sealed record HubAccountRunsChanged(long AccountId, string Board, int Runs, bool Changed);
+
+/// <summary>A moderation log entry [ModEntry]: the actor is an account id or "ops" (the admin socket).</summary>
+public sealed record HubModEntry(long Id, DateTimeOffset At, string Actor, string Action, string Target, string Reason,
+    int Runs, long? RunId, long? AccountId, string? Board);
+
+/// <summary>GET /i/v1/runs/log [ModLog]: newest first.</summary>
+public sealed record HubModLog(IReadOnlyList<HubModEntry> Items, string? Next);
+
+/// <summary>The body of an account's runs' remove or restore [BoardBody]: a board id, or "all".</summary>
+public sealed record HubBoardBody(string Board);

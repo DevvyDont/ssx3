@@ -25,7 +25,7 @@ public abstract class HubTestContext : BunitContext
     private readonly Dictionary<string, string> paths = new(StringComparer.Ordinal);
     private string? statusJson;
     private TaskCompletionSource? hold;
-    private readonly List<string> requests = [];
+    private readonly List<SeenRequest> requests = [];
 
     /// <summary>A static renderer and loose JS interop.</summary>
     protected HubTestContext()
@@ -105,8 +105,11 @@ public abstract class HubTestContext : BunitContext
         }
     }
 
-    /// <summary>Round WB5a: every path and query the stand-in hub was asked for, in order.</summary>
-    protected IReadOnlyList<string> Requests
+    /// <summary>Round WB5a: a request the stand-in hub saw: its method, path and query, body and X-Reason.</summary>
+    protected sealed record SeenRequest(string Method, string Path, string? Body, string? Reason);
+
+    /// <summary>Round WB5a: every request the stand-in hub saw, in order.</summary>
+    protected IReadOnlyList<SeenRequest> Requests
     {
         get
         {
@@ -134,9 +137,11 @@ public abstract class HubTestContext : BunitContext
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
             CancellationToken cancel)
         {
+            var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancel);
             lock (test.requests)
             {
-                test.requests.Add(request.RequestUri!.PathAndQuery);
+                test.requests.Add(new SeenRequest(request.Method.Method, request.RequestUri!.PathAndQuery, body,
+                    request.Headers.TryGetValues("X-Reason", out var why) ? Uri.UnescapeDataString(why.Single()) : null));
             }
             if (test.hold is { } wait)
             {

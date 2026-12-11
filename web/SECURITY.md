@@ -137,6 +137,14 @@ walk, then keep one version throughout.
   epoch go into the hub's query escaped.
 - **Removed runs never show:** the hub leaves them out of every public read (moderation is WB5c's).
 
+## In place since WB5c (the boards' moderation)
+
+- **Removing and restoring runs** (one run, or all of an account's on one board or every board) needs
+  `runs.moderate` and a reason, goes through `AdminActions` (audited on the website's side, `mod_log` on the hub's
+  with the actor's account id), and is reversible, so it asks for no fresh sign-in.
+- **Never on one's own runs** (`NeverOwn`: a moderator can't restore a run of theirs that someone removed), and a staff
+  member's or the root admin's runs only by the root admin; refusals are audited as `denied: ...`.
+
 ## ASVS chapters (4.0 numbering)
 
 - **V1 Architecture and threat modelling:** WEB.md 3 and 7's threat notes; review at WB7.
@@ -147,7 +155,8 @@ walk, then keep one version throughout.
   WB3a: a permission per admin action read from web.db at each action, a fresh sign-in for destructive ones, staff
   management by the root admin only; WB3b: staff and the root admin's accounts acted on by the root admin only,
   Discord ids and Discord-matched searches behind `accounts.discord`; WB4: race and rider pages signed-in only until
-  `Site:Public`, a profile's races hidden from others when its rider says so.
+  `Site:Public`, a profile's races hidden from others when its rider says so; WB5c: run moderation never on one's
+  own runs, staff's by the root admin only.
 - **V5 Validation, sanitisation and encoding:** rider names and crash texts render as text only (Razor's
   encoding; WB0, WB3c); planned for
   WB6: Markdig plus an allow-list sanitizer for news.
@@ -160,7 +169,7 @@ walk, then keep one version throughout.
 - **V9 Communication:** Caddy terminates TLS (WEB.md 3.9); the site listens on loopback only.
 - **V10 Malicious code:** the supply-chain checks (above).
 - **V11 Business logic:** no state-changing GETs; an audit log entry for every admin write, refusals included
-  (WB3a; WB3b's accounts and invites and WB3c's race ends go the same path; WB4-WB5 add theirs).
+  (WB3a; WB3b's accounts and invites, WB3c's race ends and WB5c's run moderation go the same path).
 - **V12 Files and resources:** not applicable while the site takes no uploads (none are planned).
 - **V13 API and web service:** the internal API's bearer secret and the contract tests (WB1, above); `X-Actor` /
   `X-Reason` on every write (WB2).
