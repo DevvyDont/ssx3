@@ -621,8 +621,34 @@ The user: a ranked list of riders 1-6 sets the assignment priority online.
 Each list has six distinct characters, and at most five riders come before anyone, so everyone always gets one of
 their six.
 
-Where it runs: `PcHubAssign` in pc/hub/hub.cpp, used by the Fake now. Later the server is authoritative: match.found
-carries the assignment. Match Found and the panels show the result ("jmac rides Mac: rank 1 in their list").
+Where it runs: the service. `assign` in tools/online/hub_stub.py gives a race its line-up (match.found's `assigned`).
+Match Found and the panels show the result ("jmac rides Mac: rank 1 in their list"). `PcHubAssign` in
+pc/hub/hub.cpp is the Fake's copy of the rule; the client draws the service's values and computes none (a service
+before round PT sent -1 for every lobby member: the lobby page applies `PcHubAssign` itself then).
+
+**In a lobby, before the start (round PT, fork issue #54).** The lobby's members carry `assigned` too (the field was
+always -1 there; no field added). The service fills it with the race's own code: `lobby_order` (the ready members by
+ready order, ties by account id; the Start verb takes its humans from it) and `assign`, in `lobby_picks`. The Riders
+panel and the rider scene show:
+- **A ready member:** the character the race will give them. It changes only if someone who readied before them
+  un-readies: they then move up, and may get a higher pick.
+- **A member not ready yet:** "Zoe if ready now", the character they would get by readying now: the highest-ranked
+  one on their list that no ready member took. Two members not ready may show the same character. Whoever readies
+  first takes it, and the other's row moves on to their next pick.
+- **At the start:** Start needs everyone ready, so every row is then the race's line-up.
+
+Before round PT, the client computed the panel itself, with the members not ready after the ready ones in account id
+order. When they readied in another order, the panel named the wrong rider. Round LB1's Windows test saw it: three
+players with the same list, and the race's riders rotated by one from the panel's. Checks:
+- the presence self-test's case: three riders with one list, readied out of id order, then one un-readies and
+  readies again, each step's `assigned` as above, and the race's line-up equal to the lobby's;
+- hub_check.sh's `check_panel`: each client logs the riders as its panel shows them (`lobby CODE: riders: NAME
+  CHARACTER, ready N; ...`), and the last line before a lobby's match.found must equal that match's line-up;
+- round PT's Windows hub_check (`--profile pc --humans 3 --bots 2`, the host readying 30 s after the two partners,
+  all three with the default list): while waiting, the host's row read "Psymon if ready now" (Zoe and Moby taken by
+  the partners, ready 1 and 2); match.found gave Zoe, Moby and Psymon as shown (`check_panel` ok). Back in the lobby
+  after the race, nobody ready, all three rows read "Zoe if ready now" and the scene showed three Zoes, drawn whole.
+  (Its one FAIL, `records ui`, is `--after`'s Records check: these runs used `--after` only to stay in the lobby.)
 
 ### 12.3 The Fake
 
@@ -2776,6 +2802,11 @@ are already in a lobby or a search.").
   always drops it (a new game). Clients before this build send no `boot`: the time-out covers them.
 - **Create, join, Quick Match:** a stale membership is cleared instead of refused (leaving the old lobby as Leave
   would), so a restarted game can always create or join.
+- **The monotonic clock (round PT):** `seen`, the lobby's race end, and every other time-out of the stub (Quick
+  Match's waits and AI fill, the vote, the race server's start and limit) use `time.monotonic()`. The test PC's wall
+  clock stepped 7 s ahead and back every 5.5 s (its VM's time sync). The presence self-test failed 2 runs in 3: its
+  waits ended early, and an absence stamped during a step ran 7 s longer. On the alpha VPS the clock is stable, but a
+  step there would have cut absences short or stretched them the same way.
 
 ### 36.2 Every rider a different character (fork issue #9; hub_stub.py, pc/net/race.cpp, src/main/gamemode.cpp)
 **What happened:** an AI rider rode as a human's character. **The cause:** the 2003 network race keeps only its two
