@@ -11,7 +11,14 @@ section 40 (section 3.5). Round WB1 done (2026-12-11, fork b1d92ac0, 91053257, b
 3a4e5a58): the contract and its tests, the client, the shell, `/`, `/status`, the legal pages, the deploy files
 (section 10); live on the alpha VPS with 0.6.0 since 2026-12-11 (OPS.md (private notes) 16). Round WB2 built (2026-12-11, fork
 ce3201b4): web sign-in, the session, `/account` (section 10); live on the box since 2026-12-11 with the hub's
-writes on (OPS.md (private notes) 16). Next: the user's first sign-in, then WB3 (the admin panel).*
+writes on (OPS.md (private notes) 16); the user signed in (a hub fix for pre-LB2 devices first: fork 0c3b7c27). Round WB3a built
+(2026-12-11, fork 1848c6a5): web.db, staff and permissions, the audit log, step-up, the circuits' guard, `/admin`,
+`/admin/staff`, `/admin/audit` (section 3.7, 10); live on the box since 2026-12-11 18:32 UTC (release
+web-20261211-1848c6a5; `ssx3-ops web backup` fixed at the deploy: fork b02df822; OPS.md (private notes) 16). Round WB3b built
+(2026-12-11, fork 02ded625, race251): `/admin/accounts`, `/admin/accounts/{id}`, `/admin/invites`, the staff guard
+(section 3.7, 5); live since 19:47 UTC (release web-20261211-02ded625; OPS.md (private notes) 16). Round WB3c built (2026-12-11,
+race252): "End" on live races (one, or all), `/admin/races`, `/admin/races/{run_key}`, `/admin/crashes`,
+`/admin/crashes/{id}` (section 5); live since 20:05 UTC (release web-20261211-11a97927, fork 11a97927). Next: WB4.*
 
 The site has three parts, all built on the online services that already exist:
 - a public site: status, news, leaderboards, track pages, rider profiles, race results;
@@ -433,13 +440,31 @@ and WB7.*
     then the audit row with the hub's result and the same request id (so both logs line up).
   - **Step-up** (3.6): ban, delete, ending races, maintenance and staff changes need a sign-in under 15 minutes old;
     otherwise the panel offers "Confirm with Discord" (a fresh sign-in that comes back to the same page).
+  - **The staff guard (WB3b):** an action on an account names it (`account`, or a Discord id's), and only the root
+    admin acts on a staff member's account or the root admin's own (found by the hub's by-Discord lookup of the
+    configured id; when the hub can't answer, only the root admin acts). Nobody bans or deletes their own account
+    from the web. Refusals are audited (`denied: staff account`, `root account`, `own account`).
+  - **`accounts.discord` (WB3b)** also filters the account search: without it, a row the hub matched by Discord
+    name or id only is dropped, so the search can't map a Discord id to an account.
   - **The admin panel's circuits** accept a WebSocket only from the site's own origin (a check on `/_blazor`), on
     top of the SameSite=Lax cookie.
 - `audit_log`, append-only (no UPDATE or DELETE in code or migrations): `at`, `actor_account_id`, `action`, `target`,
   `reason`, `result`, `request_id`. Every write the web sends to the hub is logged here **and** by the hub (H2).
+  - **As built (WB3a):** also `actor_name` (the rider name then) and `detail` (what was set: a staff member's new
+    permissions, the maintenance message). Triggers refuse UPDATE and DELETE. A refused action (no permission) is a
+    row too (`denied`); a hub refusal keeps its status and error word (`403 writes_off`), an unanswered write
+    `unreachable`.
+  - **Staff sessions (WB3a):** staff get the `admin` role at sign-in, which gives them the admin session (1 hour idle,
+    3.6); the role does nothing else. Access is still read from web.db at every page and action.
 - `news_posts`: `slug`, `title`, `body_md`, `published_at`, `author_account_id`, `kind` (news, patch).
 - `deletion_requests`: `account_id`, `requested_at`, `state`, `handled_by`.
 - Backups: `ssx3-ops backup` adds `/srv/ssx3/web/data` (a `VACUUM INTO` copy) and the Data Protection keys.
+  - **As built (WB3a):** `ssx3-ops web backup` copies web.db with SQLite's backup API, as root (the site's user
+    can't reach `/srv/ssx3/web/data` from the host: the hub's `/srv/ssx3` is root:ssx3 0750, and SQLite resolves a
+    `/proc/self/fd` path back to it); any `-wal` or `-shm` root's open creates goes back to the site's user at once.
+    It checks the copy (`integrity_check`) and gzips it into `/srv/ssx3/web/backup/` (root 0700, 30 kept); `ssx3-ops web backups` lists them; the restore steps are in the
+    fork's `web/deploy/README.md`. The keys aren't copied: losing them only signs everyone out. The nightly
+    `ssx3-backup.timer` calling it is the game session's file (asked).
 
 ### 3.8 Deployment on the alpha VPS (D-WEB6)
 
@@ -464,7 +489,8 @@ and WB7.*
 - `/srv/ssx3/web/releases/<id>/` holding the published app and SHA256SUMS, plus a `current` symlink.
 - New `ssx3-ops` verbs: `web-release-add`, `web-release-use`, `web start|stop|restart|status`, `web role ...`.
   - **As built (WB1):** `ssx3-ops web ...` runs the website's own script, `ssx3-web-ops`: `status`, `health`,
-    `memory`, `start|stop|restart`, `release-add DIR ID`, `release-use ID`, `releases`; `web role` comes with WB3.
+    `memory`, `start|stop|restart`, `release-add DIR ID`, `release-use ID`, `releases`; WB3a adds `backup` and
+    `backups`. No `web role`: staff are managed in `/admin/staff` only, by the root admin (Q-WEB6).
     `web/build.sh release` makes a release from a committed `web/`.
 - A web release never needs a hub release, and the other way round.
 
@@ -630,13 +656,39 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
   - The same panels, live: status, live races (track, mode, riders, elapsed; "End" behind a confirm dialog),
     signed-in riders with their builds (amber when off the current build), and the maintenance switch with its message.
   - It uses the hub's dialog ("End the race?") and toast ("Race ended") patterns.
+  - *As built (WB3c):* the live races are one component (`LiveRaces`) on the dashboard and `/admin/races`: "End" on
+    each race the host hasn't ended, "End all races" when more than one can end; both need `races.end`, a reason and
+    a fresh sign-in.
+- **Admin races (WB3c, as built).** `/admin/races`: the live races, then the recorded ones newest first, 50 at a time,
+  filtered by rider (account number; an account's page links "Their races"), track code, event, and whether to
+  include crashed, failed and called-off races. `/admin/races/{run_key}`: started, how long, the track, lobby or
+  Quick Match, humans and AI, heats, the build, the board and epoch (or why none), every rider in place order with
+  their character and time or points, a match's total and heats, notes (DNF, AUTO: the bot rode the finish, deleted
+  riders, runs on the board), and the race server's rules. A race's riders carry no account ids in the contract, so
+  rider names don't link.
+- **Admin crash reports (WB3c, as built).** `/admin/crashes`: the last 30 days (the hub keeps no more), newest first;
+  `/admin/crashes/{id}`: the facts, the rider (linked with `accounts.view`), and the text as text, in a scrolling
+  box.
 - **Admin accounts.**
-  - A QuickGrid with search; the detail is a sheet sliding in from the right, like the hub's Match options sheet.
-  - Each action needs a reason, and step-up for destructive ones. The audit row is linked from the toast.
+  - A table with search (rider name, number; Discord name with `accounts.discord`), 25 at a time with "More".
+  - *As built (WB3b):* the detail is its own page, `/admin/accounts/{id}`, not a sheet, so the audit log and the
+    invites page can link to it. It shows where the account is now (racing, in a lobby, in the hub, signed out), its
+    facts (Discord with `accounts.discord`), its devices with "Sign out" each, and its history (its audit rows, with
+    `audit.view`, linked to the full log filtered on `account:N`).
+  - Each action needs a reason, and step-up for destructive ones (ban, delete); delete also asks for the rider name,
+    typed exactly. **Kick and "sign out everywhere" are one button:** on the hub both end every sign-in (only the
+    player's message differs), so the page shows Kick to whoever may kick, and "Sign out everywhere" only to staff
+    with `accounts.revoke` but not `accounts.kick`.
+  - Rename uses the hub's name rules with `force` (no cooldown); a Discord id with no account can be banned from the
+    list page (`accounts.ban` and `accounts.discord`).
 - **Admin invites.**
-  - The new code is shown once, in the hub's 8-cell code style, with a Copy button and a warning that it won't be shown again.
-  - The note is required.
-  - Never log the code (privacy rule).
+  - The new code is shown once in the hub's cells, with a Copy button (the Clipboard API) and a warning that it
+    won't be shown again. *As built:* the hub's codes are two groups of five (`ABCDE-FGHJK`); the cells keep each
+    group whole and wrap between groups on a phone.
+  - The note is required (printable ASCII, 60 characters).
+  - Never log the code (privacy rule): it is in no audit row (the note is) and no later page.
+  - *As built:* the unused invites first, with "Withdraw" (every unused invite with that note: the hub's verb), then
+    the used ones, the newest 20 with "Show all".
 
 ---
 
@@ -1011,7 +1063,7 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | **WB0** (landed 2026-12-10) | The user's Q-WEB answers. The toolchain (Q-WEB1). The solution skeleton, CI, tokens.css and the fonts; the component gallery with every Hub component | The gallery renders and passes axe (done). The user approves the look (done: approved 2026-12-10) |
 | **WB1** (done 2026-12-11: fork b1d92ac0 WB1a, 91053257 WB1b, b4d46e2a WB1c; live on the box with 0.6.0) | The web's client for H2 (built by LB2: HUB.md 40), read-only, and `web/contracts/internal-api.json` with contract tests against the real hub on LB2's fixture. The web shell (frame, plate, footer, legal stubs), `/` and `/status`. The deploy: container, unit, `ssx3-ops web ...`, the `web` site mode | `/status` on the box shows live counts. `site hub` rolls back. The memory use is measured |
 | **WB2** (built and live 2026-12-11: fork ce3201b4 + fix 0c3b7c27 (a pre-LB2 device's null `created_at`), release web-20261211-0c3b7c27, the hub's writes on; OPS.md (private notes) 16) | P12 live on the box first (live: 0.6.0 includes it) (built 2026-12-10; a replaced socket could answer sign-in falsely: section 7's threat notes). Built: Discord sign-in with PKCE, the `__Host-` session re-checked with the hub every 5 minutes, `/account` with rename (the hub's check first), one device at a time, the export, sign out; the root admin from the box's web.env; a signed-in user's responses `no-store`; sign-in rate-limited. Signing out every device at once, my races (WB4) and deletion (Q-WEB8, WB7) wait. Its rename and device sign-out are writes, so hub.env's `SSX3_INTERNAL_WRITES=1` comes on with it (the user's decision). Web sign-in (the second redirect URI registered by the user), the session, `/account` (rename with the async check, devices, export) | A tester signs in on the web. Rename and sign-out-device work. A ban on the hub ends the web session within 5 minutes |
-| **WB3** (WB3a: web.db, staff and permissions, the audit log, step-up, `/admin` dashboard, `/admin/staff`, `/admin/audit`; WB3b: accounts and invites; WB3c: races and crashes) | H2's admin write verbs (built by LB2; P12 fixed in WB2). web.db roles and audit. Admin: dashboard, accounts, invites, maintenance, live races, crashes, roles, audit. Step-up | Every `ssx3-ops admin` verb the user uses day to day works from the web, audited on both sides. Levels 2-3 stay SSH-only |
+| **WB3** (WB3a: web.db, staff and permissions, the audit log, step-up, `/admin` dashboard, `/admin/staff`, `/admin/audit`; WB3b: accounts and invites; WB3c: races and crashes. WB3a built 2026-12-11: fork 1848c6a5, race248; maintenance on and off from the dashboard, through `AdminActions`, audited on both sides; live on the box 18:32 UTC, release web-20261211-1848c6a5, backup fix b02df822, race250. WB3b built 2026-12-11, fork 02ded625, race251: accounts, an account's page, invites, the staff guard; live 19:47 UTC, release web-20261211-02ded625. WB3c built 2026-12-11, fork 11a97927, race252: End on live races, races and a race's result, crash reports; live 20:05 UTC, release web-20261211-11a97927) | H2's admin write verbs (built by LB2; P12 fixed in WB2). web.db roles and audit. Admin: dashboard, accounts, invites, maintenance, live races, crashes, roles, audit. Step-up | Every `ssx3-ops admin` verb the user uses day to day works from the web, audited on both sides. Levels 2-3 stay SSH-only |
 | **WB4** | H1 results.db (built by LB1, live since 0.5.1). `/races/{run_key}`, recent races on profiles and in admin | A race on the box appears on the web after it ends and survives a hub restart |
 | **WB5** | After Q-LB1..6: boards and runs (LEADERBOARDS L1 ranking), `/leaderboards`, boards, track pages, moderation | Boards match the server's results. A removed run disappears publicly and is audited |
 | **WB6** | News and patch notes (admin editor). `/get` for testers (if Q-WEB7) | A post published in admin appears on `/news`, with its cache evicted |

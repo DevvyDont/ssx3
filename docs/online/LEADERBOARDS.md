@@ -6,7 +6,9 @@ Status (2026-12-11, round L4): the user's decisions are in (section 8). **L1 (th
 badges) are built**, with the read API v1 a website builds against (section 9; the build and its checks: section
 10). **L3, the hub's Records tab, is built** (round LB3: section 11; HUB.md section 41). The website's internal API
 is built too (round LB2: section 9.8; HUB.md section 40). **L4, the kept input logs of top-10 runs and their
-re-simulation check, is built** (round L4: section 12; HUB.md section 42; OPS.md (private notes) section 17). Next: L5.
+re-simulation check, is built** (round L4: section 12; HUB.md section 42; OPS.md (private notes) section 17). **Round LE
+(2026-12-11): every online run counts**, whatever the lobby's rules, and Showoff shares its event's Jam board with a
+"1v1" tag on its rows (the user's decision: section 8; the build: section 13). Next: L5.
 
 ## 0. The ask
 
@@ -24,15 +26,17 @@ One board per **track x event x board kind**:
 | Event | Value | Better | Board kinds |
 |---|---|---|---|
 | Race (locations 0-4; more with fork issue #19) | the finish time | lower | Race |
-| Slopestyle, Big Air, Super Pipe | the event's score | higher | Jam (and a solo run, which is a Jam of one: a private lobby starts one since round SJ) |
+| Slopestyle, Big Air, Super Pipe | the event's score | higher | Jam (and a solo run, which is a Jam of one: a private lobby starts one since round SJ; round LE: a Showoff's runs too, tagged "1v1") |
 | Free Ride | none | | no board (no objective) |
 
 - **Each account's best run** is its row. The board shows the top N, plus the rows around the viewer's own.
 - **The rider character is shown on the row** (a column), not split into separate boards. A per-character filter can
   come later without new data.
-- **Showoff is left out of the score boards.** Showoff shares the pickups between its two riders (a rival can take
-  your multiplier), so its scores aren't comparable with Jam's (per-rider pickups since round JP). Showoff wins feed
-  ranked later (DESIGN.md 7.1, N5).
+- **Showoff shares its event's Jam board** (round LE, the user's decision of 2026-12-11: section 8). Its row carries a
+  small "1v1" tag (the API's `format`: 9.3), so a score set in a Showoff stays recognisable. Before LE, Showoff was
+  left out: it shares the pickups between its two riders (a rival can take your multiplier), so its scores were held
+  not comparable with Jam's (per-rider pickups since round JP); the user ruled a 1v1's high score at least as
+  impressive. Showoff wins still feed ranked later (DESIGN.md 7.1, N5).
 - **Heats:** each finished heat is a run of its own, so a 3-heat Jam can put three entries in. Only the best counts on
   the board.
 - **Imported tracks (Track Packs):** keyed by the track's content hash, when Track Packs go online (alpha A7). A
@@ -49,26 +53,36 @@ A run is recorded when all of these hold:
 1. It's the race server's own result (section 3). The client never reports a time or a score.
 2. The rider finished, and was present at the finish. Not DNF, not AUTO (round VF's rule: the bot at the finish).
 3. A human rode it. AI riders never enter a board.
-4. The race used the event's **default rules** (Q-LB1 below): the contact setting, no house rules. Runs under other
-   rules are kept in the run log but shown on no board.
+4. ~~The race used the event's **default rules** (Q-LB1 below)~~. **Round LE (2026-12-11): any rules.** The lobby's
+   options (contact on or off, the AI riders on or off, any humans / AI split, the heats and their scoring) change
+   no run's validity: online, every rider has maxed stats and the hub writes `cheat 0` for every slot.
 5. The build is a live alpha build (the hub already refuses others at sign-in).
 
-**As built (round LB1):**
-- *Default rules:* the rules a run feels are the event's defaults: the contact rule (a race's: on; a Jam's riders
-  are always ghosts) and, in a race, the open slots filled with AI riders (Quick Match's way; a lobby with the AI
-  riders off is a different race). The heats and the match's scoring (points / time, best / total) change no run: each
-  heat is a run of its own.
+**As built (round LB1; round LE's changes marked):**
+- *Default rules (superseded by round LE: any rules count):* the rules a run feels are the event's defaults: the
+  contact rule (a race's: on; a Jam's riders are always ghosts) and, in a race, the open slots filled with AI riders
+  (Quick Match's way; a lobby with the AI riders off is a different race). The heats and the match's scoring (points
+  / time, best / total) change no run: each heat is a run of its own.
 - *Solo runs (the user's decision, 2026-12-11, round SJ; paraphrased):* a private lobby's solo Jam and solo Race both
   count, the Race with the AI riders on or off: a Jam's riders are ghosts, so a Jam is a solo run anyway, and race
   records usually come from one human against five AI. So one human with no AI riders is the default rules' equal
   (hub_stub.py `board_of`); a Race of 2-6 humans with the AI riders off still counts on no board (not part of the
-  decision). Free Ride alone has no board, as Free Ride never has. HUB.md 43.5; MODES_ONLINE.md 21.
+  decision; it counts since round LE). Free Ride alone has no board, as Free Ride never has. HUB.md 43.5;
+  MODES_ONLINE.md 21.
+- *Every online run (the user's decision, 2026-12-11, round LE; paraphrased):* any online race counts on its board,
+  whatever the humans / AI split, contact on or off, a private lobby or Quick Match: today's lobby options don't
+  change whether a run is valid. Jam and Showoff both count, on one board per course and event (still 26): a high
+  score in a 1v1 is at least as impressive as in a Jam, and a Showoff's row shows a small "1v1" tag, in the game's
+  Records tab and in the API (for the website later). Unchanged: AUTO (a run counts unless the bot was riding at the
+  finish: round VF, fork issue #8), each heat its own run (the board keeps the best single heat; never a match's
+  total), Free Ride off the boards, and a did-not-finish, a 0-point run and a test race left out. Track Packs'
+  boards come with alpha A7. Section 13.
 - *AUTO:* the bot drove the rider's finish crossing (round VF's rule: the server's "slot S crossed the finish line at
   race tick T (the bot driving | the player driving ...)" line, in that heat's ticks). A finish with no crossing seen
   counts as AUTO.
 - *A trick run of 0 points* enters no board.
-- *Not on a board* (their races and riders are still kept, section 10.2): Showoff, Free Ride, Track Packs tracks (A7),
-  the test races (`--test-force-event`).
+- *Not on a board* (their races and riders are still kept, section 10.2): Free Ride, Track Packs tracks (A7), the
+  test races (`--test-force-event`). (Showoff until round LE.)
 - *Which heats:* a match's heats each count once their heat ends (the server's "heat H of N over" line), whatever
   ends the match later (the host's End match, a crash). A single-heat race counts only when it finished (not ended by
   the host).
@@ -137,7 +151,7 @@ the user wants them.
 
 | # | Question | Decided |
 |---|---|---|
-| Q-LB1 | Which rules count? Only the default rules, or a board per rule set (contact on / off)? | **Default rules only** (2026-12-10, the suggested answer; as built: section 2) |
+| Q-LB1 | Which rules count? Only the default rules, or a board per rule set (contact on / off)? | **Default rules only** (2026-12-10, the suggested answer; as built: section 2). **Superseded 2026-12-11 (round LE): every rule set counts, on the one board** |
 | Q-LB2 | One board per track and event, with the character shown; or a board per character too? | **One board, the character shown** (2026-12-10) |
 | Q-LB3 | Do runs in private lobbies count, or only Quick Match? | **Both** (2026-12-10): the server checks them the same way |
 | Q-LB4 | Does a run with no other human count (1 human + AI)? | **Yes**, a time trial (2026-12-10) |
@@ -152,6 +166,19 @@ the user wants them.
   shows the removed runs with when, by whom and why. Every moderation action is logged (who, what, why, when) in a
   table the panel can list. Until the internal API, an ops command does it (section 10.4).
 - **No editing of a run's value** (its time or score). Nothing edits one.
+
+**The user's decisions of 2026-12-11 (round LE; paraphrased):**
+- **Every online run counts**, whatever its humans / AI split, contact on or off, a private lobby or Quick Match.
+  Today's lobby options don't change whether a run is valid (online every rider has maxed stats, and the hub writes
+  `cheat 0` for every slot, so no option can skew a run). This replaces Q-LB1's "default rules only".
+- **Jam and Showoff both count**: a high score in a 1v1 is at least as impressive as in a Jam. **Showoff shares the
+  course's board with Jam** (one board per course and event, still 26), and a Showoff's row carries a small "1v1"
+  tag in the game's Records tab and in the API (so the website can show it later).
+- **Bot-ridden runs:** today's rule stays: a run counts unless the bot was riding at the finish (round VF, fork issue
+  #8).
+- **Free Ride** stays off the boards. **Heats:** each heat is its own run; the board keeps the best single heat (as
+  before), never a match's total.
+- **Unchanged:** a did-not-finish, a 0-point run and a test race are left out. Track Packs' boards come with alpha A7.
 
 
 ## 9. API v1: the records (for the website and the game; round LB1)
@@ -249,7 +276,7 @@ Query (all optional):
     {"rank": 1, "run_id": 41, "name": "Zephyr", "deleted": false, "character": 4, "character_name": "Zoe",
      "value": 113333,
      "at": "2026-12-10T15:20:31Z", "build": "0.5.0-alpha+b5f7075d", "build_label": "ALPHA 0.5.0 (b5f7075d)",
-     "epoch": "alpha", "run_key": "race7_37401_20261210-151812", "heat": 1, "you": false},
+     "epoch": "alpha", "run_key": "race7_37401_20261210-151812", "heat": 1, "format": "race", "you": false},
     {"rank": 2, "run_id": 17, "name": "Kestrel", "deleted": false, "character": 8, "character_name": "Psymon",
      "value": 115000,
      "at": "2026-12-10T14:02:10Z", "build": "0.5.0-alpha+b5f7075d", "build_label": "ALPHA 0.5.0 (b5f7075d)",
@@ -282,6 +309,7 @@ A row's fields:
 | `build`, `build_label` | the race server's build id, and as the game shows it |
 | `epoch` | the epoch |
 | `run_key`, `heat` | the race (its run folder's name, `race<N>_<port>_<start YYYYmmdd-HHMMSS>` on the hub's clock, UTC on the alpha VPS; unique) and the heat (1-3) |
+| `format` | (round LE) the run's own format: `race` (a race's board), `jam` or `showoff` (a trick event's board: a Showoff's run, shown with the "1v1" tag). Every row of a hub since LE carries it; an older hub's rows have none (read a missing one as the board's) |
 | `you` | the signed-in viewer's row |
 
 ### 9.4 `GET /v1/me/records`: the viewer's bests (access token)
@@ -354,7 +382,8 @@ Every error is JSON `{"error": WORD, "message": TEXT}` (the hub's shape everywhe
 The game's `race.results` event (HUB.md section 2.6) gains, on the row of each human whose run of this race went on a
 board: `best` (the account's best there now: ms or points), `rank` (its rank) and `new_best` (true when this race
 set that best); and the results gain `"board": {"id": "race-ara1", "kind": "time_ms", "epoch": "alpha"}`. Rows of
-riders with no run on the board (AI, DNF, AUTO, not the default rules) have none of the three.
+riders with no run on the board (AI, DNF, AUTO, 0 points) have none of the three. (Round LE: a Showoff's results get
+them too, on its event's Jam board.)
 
 ### 9.8 The internal API's records calls (round LB2; HUB.md section 40)
 The website's server reads and moderates the records through the hub's internal API (a Unix socket and a bearer
@@ -362,7 +391,8 @@ secret; never public). Its records calls:
 - `GET /i/v1/records`, `/i/v1/records/{board}`, `/i/v1/accounts/{id}/records`: 9.2-9.4's replies from the same
   functions and checks, with an ETag (`Cache-Control: no-cache`; 304). Instead of `around=me` and the access token:
   `around={account id}` (the rows around that account's) and `viewer={account id}` (its rows `you`, `viewer_row`);
-  the account's bests take the account id in the path.
+  the account's bests take the account id in the path. Round LE: their rows carry 9.3's `format` too, and so do the
+  moderation's runs (web/contracts/internal-api.json: RecordRow, BestRow, Run).
 - **The race reads** (H1): `GET /i/v1/races?account=&track=&event=&outcome=&after=&limit=` (a rider's or any race
   history, newest first, keyset pages) and `GET /i/v1/races/{run_key}` (one race's result: every rider, AI and DNF
   too, their heats and their runs on the board; ETag). Each rider's `name` and `deleted` come from `rider_shown`
@@ -614,3 +644,101 @@ disc on the Linux file system:
 - **Not checked here:** `ssx3-ops inputlog-check` on the alpha VPS (no Docker on this PC; the brief keeps the box out
   of the round): its container is sandbox_check.sh's with `--network none` and the records read-only; run it once
   after the next release's deploy (OPS.md (private notes) 17).
+
+## 13. The build: round LE (2026-12-11): every online run counts; Showoff on the Jam board, tagged "1v1"
+
+The user's decisions: section 8 (2026-12-11). What changed:
+
+### 13.1 Eligibility (tools/online/hub_stub.py `board_of`)
+- **Gone:** the Showoff exclusion and the default-rules checks (the contact rule, the AI riders' count). A race's
+  board is its event's at its course whatever the lobby set: contact on or off, the AI riders on or off, any number
+  of humans (a Race of 2-6 humans with the AI riders off counts now: TODO.md (private notes)'s item).
+- **Still no board** (`board_why`): a test race (`--test-force-event`), a Track Packs track (A7), Free Ride.
+- **Still left out run by run** (`Race.add_heat_runs`, unchanged): an AI rider, a did-not-finish, AUTO at the finish
+  (round VF), a value of 0 or less (a trick run of no points). Each heat is its own run; the board's row is the
+  account's best single run.
+- **A Showoff's runs** are read as a Jam's: one heat from the standings and the server's per-slot line ("race N
+  format showoff: ...; S: score X, dnf D, auto A, ..."), its `auto` (away at the end) counting as AUTO; a match over
+  heats from each "heat H of N over" line. Its board is its event's Jam board (`slopestyle-dss2`, `bigair-eba3`,
+  `bcjam-abc1`, `peakjam-abc1` ...): still 26 boards, the catalogue unchanged (a board's own `format` stays `jam`).
+  Its results get the badges (9.7) and the board, as a Jam's.
+
+### 13.2 A run's format: derived, not stored
+Each run's format is **derived from its race's row**: `races.format` (the race's rules' format: `""`, `jam`,
+`showoff`), which the records have kept for every race since LB1 (schema 1). A run's `run_key` is its race's, and the
+hub writes the race's row (`race_start`) before any of its runs. The reads that build rows (`board_rows`,
+`removed_runs`, `account_bests`, `run_one`, `run_page`) add the race's format by a subquery on the races table's
+primary key (`RUN_FORMAT_SQL`); `run_format` maps it to the API's value.
+- **Why not a schema 3 column:** the value already exists once, in the race's row; a copy in `runs` would need a
+  migration and a backfill, and a rollback to an older hub, which writes runs without it, would leave new runs
+  without a format that the newer hub would then have to derive anyway. Derived, **the file stays schema 2 with L4's
+  columns**: an older hub opens it, reads it (its own SQL) and shows the Showoff runs, untagged; nothing to migrate
+  either way. A run whose race row is missing (none should be) reads as its board's format.
+
+### 13.3 The API: `format` on every row
+Every board row (9.3: `rows`, `around`, `viewer_row`), every best (9.4, and the internal API's account records) and
+every moderation run (HUB.md 40.4's Run) carries `format`: `race`, `jam` or `showoff`. Present on every row (not only
+a Showoff's), so a client needs no knowledge of the board to read it; an older hub sends none (read it as the board's
+format). Example row of a Showoff's run on Style Mile's board:
+
+```json
+{"rank": 1, "run_id": 7, "name": "Zephyr", "deleted": false, "character": 4, "character_name": "Zoe", "value": 9683,
+ "at": "2026-12-11T15:20:31Z", "build": "0.6.1-alpha+aaa25bd6", "build_label": "ALPHA 0.6.1 (aaa25bd6)",
+ "epoch": "alpha", "run_key": "race3_37403_20261211-151812", "heat": 1, "format": "showoff", "you": false}
+```
+
+- `/i/v1` mirrors `/v1` (the same functions). web/contracts/internal-api.json lists `format` (optional, the enum race
+  / jam / showoff) in RecordRow, BestRow and Run: the one web/ edit, agreed with the website session for this kind of
+  land. The website's fixture (`--fixture`, HUB.md 40.7) is unchanged (no Showoff run in it: its rows carry `race`
+  and `jam`, which the contract tests check); a Showoff run for WB5's pages can be added with the website's tests.
+- The admin's `records board` and `--records-dump` mark a Showoff's run `1v1`.
+
+### 13.4 The game's Records tab (pc/hub)
+- `PcHubRecordRow::showoff` (hubhttp.cpp reads `format`); the view (hubrecords.cpp) draws a small "1v1" tag after a
+  Showoff run's text: on a board after the rider's character name, in Your bests after the board's name. The epoch
+  badge's discreet look (a translucent white badge, the ink text); the rank, rider and value columns don't move.
+- The view's log line adds the top's tagged rows: `ui: records: board B: N of T rows, K around, you #R, M 1v1`, and
+  `bests: N board(s), M 1v1` (hub_check's check_records_ui reads the line as before).
+- `PcHubBoardIdOf` (an older hub's results with no `board`: the client's own guess) puts a Showoff on its event's Jam
+  board.
+- The Fake (`online_fake` records:full): every third row of a trick event's board is a Showoff's (your #9 on The
+  Junction too), for the view's pictures.
+
+### 13.5 Backfill
+None needed and none built. The hub has no re-evaluation path (nothing re-reads a finished race's rows into runs).
+The live box's records hold one race, with no standings; any earlier Showoff or other-rules race stays off the
+boards (its race, riders and heats are kept: section 10.2, so a later tool could re-evaluate them from
+`race_heats`).
+
+### 13.6 Checks (round LE)
+Scratch builds of the round's commit (Linux -O2 client and race server; the hub stub with `--state`, its internal
+API on), one headless client per human (null graphics and audio, the autopilot's ride), a private lobby:
+- **A 2-human Showoff** (Style Mile, the lobby's rules `format showoff`, contact 0 as the host's rules left it) to its
+  results: the host wins (10,496 to 660), both medals; **both runs on `slopestyle-dss2`**, #1 and #2, each `"format":
+  "showoff"` in `/v1/records/slopestyle-dss2`; `/i/v1`'s rows the same; badges "#1 NEW BEST", "#2 NEW BEST" in the
+  results; 446 hashes, 0 bad, 0 desyncs.
+- **A race with contact off** (Snow Jam, 2 humans, contact off, the AI riders off): both runs on `race-ara1` (3:25.88,
+  3:32.50), `"format": "race"`, `/i/v1` the same; 445 hashes, 0 bad.
+- **An older hub on the new file:** the pre-LE hub (fork c39d3cb9) `--records-dump` reads the Showoff's file
+  (schema 2): both rows, untagged; this hub's dump marks them `1v1`.
+- **The hub:** `--self-test` 10 runs of 10, every suite OK; the records suite's cases: Showoff (one heat on Much-2-Much
+  and two heats on The Junction, each heat its own run, the board the best heat), contact off, two humans with the AI
+  off and three with empty slots counted; a DNF, AUTO (also a third human's in that race), Free Ride, a test race and
+  0 points left out; `format` in /v1's boards and bests and the admin's rows and runs; the file still schema 2 with
+  L4's columns and L4's own reads on it; a run with no race row. hub_vps_test.py OK with and without `--env`.
+  `web/build.sh contract`: 10 of 10 (the fixture's rows carry `format` race / jam, checked by the strict validator).
+- **Windows** (`hub_check.sh --profile pc --lobby --rules loc=6/format=showoff --after ...`: the stub, a 2-human
+  Showoff on Style Mile, the win32 client at 2560 x 1369): **PASS**. The Last match card shows "New best" and "#1" /
+  "#2" on the Showoff's rows; the lobby's board sheet and the hub's Records tab show `slopestyle-dss2` with both
+  rows tagged "1v1"; Your bests shows the tag after the board's name; check_records and check_records_ui agree with
+  the API (2 rows, you #2, 2 1v1). Pictures: ~/ssx/review/le/ (01 the board, 02 your bests, 03 the tags close up,
+  04 the Last match card).
+- **The fit** (the Fake's records:full, the win32 client hidden at 1280 x 720 and 1920 x 1080, one canvas 1080 units
+  high): the tags sit after the character's name on rows 3, 6 and 9 of R&B's board and after "The Junction - Super
+  Pipe" in Your bests; the rank, rider and score columns as before; readable at both sizes (smallest at 720, still
+  clear). Pictures: ~/ssx/review/le/ 05-07 (1080), 09-10 (720), 08 the lobby's board sheet on Windows.
+- **The gates:** classic -O2 and -O0 identical (3,000 race ticks); net_selftest Linux and win32 PASSED (win32 first
+  failed: STATUS_HEAP_CORRUPTION in the input log test, a test bug since round NL that the round fixed in its own
+  commit: the test's decode buffer one frame short); elf_check: checksum OK and the hybrid byte-identical; fmt 0
+  short, override 0, trap 0 (-O0, win32), ODR 4 (-O0, the baseline's 4) and 5 (win32, within 9), pun_check 91 283
+  55 0 1; the win32 exe links.

@@ -573,6 +573,8 @@ The user (verbatim, 2026-12-07): Showoff (the OG / Tricky name): a 1v1 like SSX 
   `matchResult`, `winnerSlot`) and `PcHubStanding` (`score`, `scoreFrozen`) for H7's pages.
 - **Hub stub test switch:** `--showoff LOC` (5-13): every race is a Showoff there; Quick Match pairs two (no AI fill),
   a lobby starts with exactly two ("Showoff is a 1v1: exactly 2 riders."). The lobby's real format picker is OL1's.
+- **The leaderboards (round LE, 2026-12-11; section 22):** a Showoff's runs count, on its event's Jam board, each row
+  tagged "1v1". Before LE, Showoff had no board (its shared pickups).
 
 ### 9.2 The trick locations (offline, Linux -O2, `SSX3_RACE` with a Showoff descriptor, both slots human)
 
@@ -2384,3 +2386,20 @@ desyncs in every race.
   the popup with race.results' `reason` (HUB.md 43.6).
 - **The race server alone** on a solo Jam's descriptor and on a format-less solo Slopestyle (TODO.md (private notes)'s crash): both
   load and listen, no crash.
+
+## 22. Showoff on the leaderboards; every online run counts (round LE, 2026-12-11)
+
+**The user's decision (2026-12-11, paraphrased; LEADERBOARDS.md 8):** every online run counts on its board, whatever
+its lobby's rules (contact on or off, any humans / AI split, a private lobby or Quick Match). Jam and Showoff both
+count: a high score in a 1v1 is at least as impressive as in a Jam. Showoff shares the course's board with Jam (still
+one board per course and event, 26), and a Showoff's row carries a small "1v1" tag, in the game's Records tab and in
+the API. A run the bot was riding at the finish (AUTO: for Showoff, the format's `auto`, away at the event's end, its
+score frozen), a did-not-finish (in Showoff: the clock ran out, 0 points), a 0-point run, a test race and Free Ride
+stay out; each heat of a match stays its own run.
+
+- **What changed:** the hub's `board_of` (no Showoff exclusion, no default-rules checks); a Showoff's runs are read as
+  a Jam's (its one heat from the standings and the per-slot `format showoff` line, a match's heats from the "heat H of
+  N over" lines). The race server, the descriptor and the game's rules are unchanged. The build and the API field:
+  LEADERBOARDS.md 13, HUB.md 44.
+- **Tests:** LEADERBOARDS.md 13.6 (a 2-human Showoff on Style Mile to its results, both runs on the board tagged
+  `showoff` in /v1; a race with contact off on the board).

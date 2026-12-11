@@ -3205,7 +3205,8 @@ left out).
 `racing`, `done`), `started_at`, `event`, `event_name`, `format`, `track` (`{pack, location, title, code}`), `riders`
 (the humans: `{slot, id, name}`), `ai`, `lobby` (code or null), `board`, `ended_by_host`.
 
-**Run** (the moderation's; `run_admin_json`): LEADERBOARDS.md 9.3's row (`rank` null), plus `account_id`,
+**Run** (the moderation's; `run_admin_json`): LEADERBOARDS.md 9.3's row (`rank` null; round LE: its `format`, section
+44), plus `account_id`,
 `name_at_time`, `removed` (null, or `{at, by, reason}`), `board`, `board_name`, `kind` (`time_ms`, `score`), `best` (it
 is the account's best on its board now) and `rank` (that best's rank; null when not `best`).
 
@@ -3571,7 +3572,8 @@ LEADERBOARDS.md 2).
 A solo run counts as any run under LEADERBOARDS.md 2 (the user, 2026-12-11): a Jam of one was already a run (a
 Jam's default rules; LEADERBOARDS.md 1 called a solo run a Jam of one); a solo Race counts now with the AI riders off
 too (`board_of`: one human and no AI is the default rules' equal). A Race of 2-6 humans with the AI riders off still
-counts on no board (not the default rules: unchanged, and not part of the decision).
+counts on no board (not the default rules: unchanged, and not part of the decision). Round LE (section 44): it counts
+now, as does every online run whatever its rules.
 
 ### 43.6 Tests
 - `--self-test` (auth suite): every format a private lobby offers with one human, from the presets (Race, Race with
@@ -3593,3 +3595,43 @@ counts on no board (not the default rules: unchanged, and not part of the decisi
   win32, elf_check byte-identical, fmt / override / trap / ODR, pun_check at its baseline, the win32 link) all
   passed. The Windows `hub_check.sh --profile pc` run (a solo Jam, then a solo Showoff's toast) was not run: the
   user's game was open on the PC (no test game beside it); its steps are in hub_check.sh's round SJ comment.
+
+## 44. LE: every online run counts; a Showoff's runs on the Jam board, tagged "1v1" (round LE, 2026-12-11)
+
+The user's decision (2026-12-11, paraphrased; LEADERBOARDS.md 8): any online run counts on its board whatever the
+humans / AI split, contact on or off, a private lobby or Quick Match; Jam and Showoff both count, a Showoff on its
+course's Jam board with a small "1v1" tag on its row, in the game and in the API. Free Ride, a did-not-finish, a
+0-point run, a test race and a run the bot was riding at the finish stay out; each heat stays its own run.
+
+### 44.1 The hub
+- `board_of` keeps only: a test race, a Track Packs track and Free Ride have no board. No Showoff exclusion and no
+  default-rules checks (contact, the AI riders). `add_heat_runs`'s per-run rules are unchanged (LEADERBOARDS.md 13.1).
+- A run's format is derived from its race's row (`races.format`, kept since LB1): no schema change, the file stays
+  schema 2 (LEADERBOARDS.md 13.2 says why).
+
+### 44.2 The API: one field on the records' rows
+- **`format`** on every row of the records (`/v1/records/{board}`'s `rows`, `around` and `viewer_row`;
+  `/v1/me/records`' `bests`; the internal API's `/i/v1/records/{board}`, `/i/v1/accounts/{id}/records`, and the
+  moderation's runs `/i/v1/runs`, `/i/v1/runs/{id}`): a string, `race` (a race's board), `jam` or `showoff` (a trick
+  event's board; `showoff`: a Showoff's run, the "1v1" tag). Example: `{"rank": 1, ..., "heat": 1, "format":
+  "showoff", "you": false}`. Always present from this hub; an older hub sends none (read a missing one as the board's
+  format: `""` or `jam` in the board's own `format`).
+- No field renamed or removed; the boards' catalogue (`/v1/records`) is unchanged (26 boards; a trick board's
+  `format` stays `jam`). race.results gains nothing new: a Showoff's results now carry the board and the badges
+  (LEADERBOARDS.md 9.7) as a Jam's do.
+- web/contracts/internal-api.json: `format` added to RecordRow, BestRow and Run (optional; enum race, jam, showoff).
+  The fixture (40.7) is unchanged.
+
+### 44.3 The game
+The Records tab's rows (a board, Your bests) show a small "1v1" tag after a Showoff run's text (`PcHubRecordRow::
+showoff`, from `format`); the columns stay put (LEADERBOARDS.md 13.4). An older hub (no `format`): no tag.
+
+### 44.4 Tests and checks
+- The hub's `--self-test` (records suite: section 3's cases rewritten for the new rules, `format` on every read, the
+  file still schema 2 with L4's columns and reads, a run with no race row read as `jam`): 10 runs of 10. An older
+  hub (fork c39d3cb9) reads the new file. hub_vps_test.py OK with and without `--env`; `web/build.sh contract` 10 of
+  10.
+- Linux end to end: a 2-human Showoff (both runs on the Slopestyle board, `format` showoff in /v1 and /i/v1) and a
+  Race with contact off (both runs on the board, `format` race). Windows `--profile pc` hub_check: PASS, its
+  check_records_ui now also compares the view's "1v1" count with the API's showoff rows (hub_check.sh).
+- Details and the C/C++ gates: LEADERBOARDS.md 13.6.
