@@ -5,8 +5,10 @@
 *Status: design v1; round WB0 done (2026-12-10, fork ce3eef2d): the toolchain, the solution skeleton, CI, the
 tokens, the fonts and the component gallery are in the fork's `web/` (section 10). The look: direction A, Hub
 (Q-WEB13, section 6.0); the user approved the gallery (2026-12-10). Answered: Q-WEB1, 2, 4, 5, 8, 12, 13 (section
-12). Open: Q-WEB3, 6, 7, 9, 10, 11 (none blocks WB1). The hub's internal API (H2) is built: the game session's round
-LB2, HUB.md section 40 (section 3.5).*
+12). Open: Q-WEB3, 6, 7, 9, 10, 11. The hub's internal API (H2) is built: the game session's round LB2, HUB.md
+section 40 (section 3.5). Round WB1 built (2026-12-11, fork b1d92ac0, 91053257, b4d46e2a): the contract and its
+tests, the client, the shell, `/`, `/status`, the legal pages, the deploy files (section 10); it goes on the box with
+alpha 0.6.0.*
 
 The site has three parts, all built on the online services that already exist:
 - a public site: status, news, leaderboards, track pages, rider profiles, race results;
@@ -44,7 +46,7 @@ this doc makes, and Q-WEBn is a question for the user.
    - Discord ids, the user's name or email;
    - secrets or invite codes.
    
-   Configuration comes from `/etc/ssx3/web.env` and systemd credentials on the box (section 3.8).
+   Configuration comes from `/etc/ssx3/web.env` and, for secrets, the site's standard input on the box (section 3.8).
 3. **Don't invent APIs** (hard rule 5). The .NET 11 features named in section 3.4 come from the .NET Conf 2026
    ASP.NET Core / Blazor sessions. Check every type, attribute and package name against the .NET 11 docs or the
    templates before using it, and record what you verified in PROGRESS.md (private notes).
@@ -412,6 +414,10 @@ dashboard circuit is open, and the polling stops when the circuit auto-pauses. T
 **Container**
 - An `ssx3-web` container: a pinned `mcr.microsoft.com/dotnet/aspnet:11.0` digest, built from
   `ssx3/web/deploy/Dockerfile`.
+  - **As built (WB1):** no Dockerfile. The unit runs Microsoft's chiseled image as it is
+    (`aspnet:11.0.1-resolute-chiseled`, Ubuntu 26.04, no shell or package manager), pinned by digest, with the
+    published release mounted read-only at `/app`. The site runs in invariant globalization (the image has no ICU)
+    with the workstation GC. Files and runbook: the fork's `web/deploy/` (README.md); OPS.md (private notes) section 16.
 - `--user ssx3web`: a new system user. It is not `ssx3`, and the race servers can't become it.
 - Run options: `--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 400m
   --pids-limit 256 --network host`.
@@ -425,11 +431,17 @@ dashboard circuit is open, and the polling stops when the circuit auto-pauses. T
 **Releases**
 - `/srv/ssx3/web/releases/<id>/` holding the published app and SHA256SUMS, plus a `current` symlink.
 - New `ssx3-ops` verbs: `web-release-add`, `web-release-use`, `web start|stop|restart|status`, `web role ...`.
+  - **As built (WB1):** `ssx3-ops web ...` runs the website's own script, `ssx3-web-ops`: `status`, `health`,
+    `memory`, `start|stop|restart`, `release-add DIR ID`, `release-use ID`, `releases`; `web role` comes with WB3.
+    `web/build.sh release` makes a release from a committed `web/`.
 - A web release never needs a hub release, and the other way round.
 
 **Configuration**
 - `/etc/ssx3/web.env` holds the public origin, the Discord client id, the feature flags (section 4) and the cache
   times. It is never in git.
+  - **As built (WB1):** install-web.sh writes it from the box: the uid, the gid, and the host names the site answers
+    (the domain from Caddy's site block, and loopback for `/healthz`). The origin, the Discord client id and the flags
+    join it with WB2 onwards. Secrets never: the internal API's secret comes on standard input (section 7).
 - The site's own hostname is read from config, never compiled in.
 
 **Graceful restart**
@@ -447,13 +459,16 @@ dashboard circuit is open, and the polling stops when the circuit auto-pauses. T
   - Blazor's paths (`/_blazor`, `/_framework`, `/_content`) don't collide with `/v1`, `/device*`, `/auth/*` or `/alpha/*`.
 - Keep the site-wide `X-Robots-Tag: noindex` until the user makes the site public (Q-WEB2). The web adds a
   `robots.txt` to match.
-- Security headers are the app's job (section 7), so they're tested with the app. Caddy keeps HSTS.
+- Security headers are the app's job (section 7), so they're tested with the app. HSTS too (as built, WB1: the
+  Caddyfile has none; the app sends it, 180 days, over HTTPS from Caddy's forwarded scheme).
 - Caddy still writes no access log. The web logs no IPs (section 7).
 - The hub's own pages (`/device`, the invite form) stay in the hub. The web links to them and copies their colours.
 
 ### 3.10 Environments and tooling
 
-**Local dev** [verify the Aspire API names]
+**Local dev** [verify the Aspire API names; **deferred** (WB1): the tests start the hub on its fixture themselves
+(`web/tests/Shared`), and `build.sh run` gives Development without a hub. An AppHost waits until WB2's Discord sign-in
+makes the stack worth one F5.]
 - An Aspire AppHost (`ssx3/web/src/Ssx3Web.AppHost`) runs:
   - `hub_stub.py` (non-alpha mode, or `--alpha` with `fake_discord.py`);
   - `fake_discord.py`;
@@ -815,6 +830,9 @@ What WB0 changed (the file is the reference now):
 **Secrets:**
 - Discord's client secret and the internal-API bearer come through systemd credentials. They are never in env vars,
   never in the image, never in logs.
+  - **As built (WB1, section 3.6):** not systemd credentials: like the hub, the site reads them once from its
+    standard input (`StandardInput=file:/etc/ssx3/discord.env`, `docker run -i`; `Hub:SecretSource=stdin`). Only
+    `SSX3_INTERNAL_SECRET` is kept in WB1. Checked on a development machine: in no log, not in the environment.
 - `/proc/1/environ` holds nothing secret (the lesson from TODO.md (private notes)'s AH item).
 
 **Privacy:**
@@ -951,7 +969,7 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | Round | What | Done when |
 |---|---|---|
 | **WB0** (landed 2026-12-10) | The user's Q-WEB answers. The toolchain (Q-WEB1). The solution skeleton, CI, tokens.css and the fonts; the component gallery with every Hub component | The gallery renders and passes axe (done). The user approves the look (done: approved 2026-12-10) |
-| **WB1** | The web's client for H2 (built by LB2: HUB.md 40), read-only, and `web/contracts/internal-api.json` with contract tests against the real hub on LB2's fixture. The web shell (frame, plate, footer, legal stubs), `/` and `/status`. The deploy: container, unit, `ssx3-ops web ...`, the `web` site mode | `/status` on the box shows live counts. `site hub` rolls back. The memory use is measured |
+| **WB1** (built 2026-12-11: fork b1d92ac0 WB1a, 91053257 WB1b, b4d46e2a WB1c; on the box with 0.6.0) | The web's client for H2 (built by LB2: HUB.md 40), read-only, and `web/contracts/internal-api.json` with contract tests against the real hub on LB2's fixture. The web shell (frame, plate, footer, legal stubs), `/` and `/status`. The deploy: container, unit, `ssx3-ops web ...`, the `web` site mode | `/status` on the box shows live counts. `site hub` rolls back. The memory use is measured |
 | **WB2** | P12 live on the box first (built 2026-12-10; a replaced socket could answer sign-in falsely: section 7's threat notes). Its rename and device sign-out are writes, so hub.env's `SSX3_INTERNAL_WRITES=1` comes on with it (the user's decision). Web sign-in (the second redirect URI registered by the user), the session, `/account` (rename with the async check, devices, export) | A tester signs in on the web. Rename and sign-out-device work. A ban on the hub ends the web session within 5 minutes |
 | **WB3** | H2's admin write verbs (built by LB2; P12 fixed in WB2). web.db roles and audit. Admin: dashboard, accounts, invites, maintenance, live races, crashes, roles, audit. Step-up | Every `ssx3-ops admin` verb the user uses day to day works from the web, audited on both sides. Levels 2-3 stay SSH-only |
 | **WB4** | H1 results.db (built by LB1, live since 0.5.1). `/races/{run_key}`, recent races on profiles and in admin | A race on the box appears on the web after it ends and survives a hub restart |

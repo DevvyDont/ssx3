@@ -3412,3 +3412,54 @@ the last match's board.
   findings; trap_check 0; odr_check 4 (-O0, the baseline's 4) and 5 (win32, within its 9); pun_check 91 283 55 0 1
   (the baseline); net_selftest PASSED; elf_check: the retail checksum and the hybrid build byte-identical; the win32
   build links. The hub_check ran against the stub before round LB2's changes (the API v1 it reads is LB1's).
+
+## 42. L4: kept input logs and their re-simulation (round L4, 2026-12-11; fork issue #20; LEADERBOARDS.md step L4)
+
+The format, the keeping rules and the check tool: LEADERBOARDS.md section 12. The hub's part, in hub_stub.py:
+
+### 42.1 Flags and the race server's environment
+- `--input-logs DIR`: where kept logs go (default `inputlogs/` beside `--state`; with neither, none is kept and
+  that is logged when a run would have kept one). `--input-logs-cap MB` (default 512).
+- Each race server gets `SSX3_NET_INPUT_LOG=<its runs folder>/inputs.ssx3il` and `SSX3_NET_EPOCH=<the records'
+  epoch>` (`-` with no records). `SSX3_NET_REPLAY` is never passed on (a stub started from a test's environment).
+  The race server writes the log inside its own runs folder, which its sandbox (P12, OPS.md (private notes) 15) already allows.
+- The alpha VPS's start-hub passes neither flag: the logs go to `/state/inputlogs` (the box's
+  `/srv/ssx3/state/inputlogs`), in the nightly backup with the rest of state/.
+
+### 42.2 The flow
+1. `add_heat_runs` (each heat's runs, LB1) asks `Records.top10` which of the runs just written are in their board's
+   top 10 now, and remembers them on the race (`keep_runs`).
+2. When the race server exits (whatever ended it: a finish, End match, a crash after a heat), `Race.keep_inputlog`
+   copies its log once for all the race's marked runs (`inputlog_keep`: the header and sum read first, the cap made
+   room for, the copy 0600 through a `.tmp`, its sha256 and header recorded in `input_logs`, the runs' `input_log`
+   set). A multi-heat match keeps one log for every heat's runs; the server rewrites it at each heat's end, so a
+   crash in heat 3 still leaves heats 1-2's.
+3. Nothing in it can stop a race or its results: a failure is one log line (`records: the input log: ...`).
+
+### 42.3 The admin socket (hub_admin.py, `ssx3-ops admin`)
+- `records board BOARD [EPOCH]`: a run whose log is kept ends with `LOG`.
+- `records inputlogs [N]`: the kept logs, newest first: file, size, ticks, heats, epoch, build, its runs; and the
+  folder's total against the cap.
+- `records inputlog RUN_ID`: a run's kept log (path, size, sha256, when) and the command that checks it.
+- `remove` / `restore` are unchanged: a removed run's log stays (LEADERBOARDS.md 12.2).
+
+### 42.4 The API
+No JSON field added: /v1's and the internal API's objects (RecordRow, BestRow, Run, ExportRun, RaceRun) name their
+fields one by one, and `runs.input_log` is in none of them. The website's contract (web/contracts/internal-api.json)
+needs no change.
+
+### 42.5 Tests
+- `inputlog_self_test` (in `--self-test`, after the records'): on a temporary state folder, with logs written as the
+  race server writes them: a #1 run's log kept and referenced (0600, its row, sha256, ticks, epoch), the log line; an
+  account's slower run, a damaged log and a missing one keep none (each logged); an 11th run keeps none and the
+  first run's log stays after it drops out; a removed run keeps its log and the admin's `LOG`, `inputlogs` and
+  `inputlog` lines show it; the cap drops the log of a run no longer in a top 10 and keeps the removed run's;
+  restore leaves the log; a cap full of top-10 and removed runs' logs refuses a new one, logged; the table and the
+  folder agree; a schema-1 file gains `runs.input_log`.
+- hub_vps_test: the race server's environment has `SSX3_NET_INPUT_LOG` in its runs folder and `SSX3_NET_EPOCH`.
+
+### 42.6 The checks (round L4)
+- The hub's part of LEADERBOARDS.md 12.4: in each Linux hub race (the sandbox on), a top-10 run's log kept from the
+  race server's runs folder, its reference set, and its re-run MATCH (a race of 1 player + 5 AI, a 2-heat Big Air
+  Jam with 2 HTTP-only humans on AUTO, a race of 6 human slots); `--self-test` OK (the presence suite: once flaky
+  in the chain, OK alone); hub_vps_test OK with and without `--env`.

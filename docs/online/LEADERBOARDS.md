@@ -2,10 +2,11 @@
 
 # Global leaderboards: design v1 (fork issue #20; 2026-12-08)
 
-Status (2026-12-10, round LB3): the user's decisions are in (section 8). **L1 (the records) and L2 (the results'
+Status (2026-12-11, round L4): the user's decisions are in (section 8). **L1 (the records) and L2 (the results'
 badges) are built**, with the read API v1 a website builds against (section 9; the build and its checks: section
 10). **L3, the hub's Records tab, is built** (round LB3: section 11; HUB.md section 41). The website's internal API
-is built too (round LB2: section 9.8; HUB.md section 40). Next: L4 / L5.
+is built too (round LB2: section 9.8; HUB.md section 40). **L4, the kept input logs of top-10 runs and their
+re-simulation check, is built** (round L4: section 12; HUB.md section 42; OPS.md (private notes) section 17). Next: L5.
 
 ## 0. The ask
 
@@ -115,7 +116,7 @@ A run is recorded when all of these hold:
 | L1 | Record: the hub writes each eligible run to SQLite at the race's end (section 2); the epoch; a test that runs a race and reads the board back. **Built (round LB1, section 10)** | M | Q-LB1..4 |
 | L2 | Results badges: new best and rank in the lobby's results. **Built (round LB1)** | S | L1 |
 | L3 | The Records page in the online hub (pc/ui): pickers, the top 10, around me, your bests. **Built (round LB3, section 11)** | M-L | L1 |
-| L4 | Kept input logs for top-10 runs, and a re-simulation check tool | M | L1 |
+| L4 | Kept input logs for top-10 runs, and a re-simulation check tool. **Built (round L4, section 12)** | M | L1 |
 | L5 | The website's read-only pages | M | L1, Q-LB6 |
 
 Suggested order: L1 + L2 together (small, and every race from then on feeds the boards), then L3, then L4 / L5 when
@@ -455,3 +456,156 @@ data, the lobby's "#N", the tests). For the API, in short:
   change to the API was needed.
 - **The check:** hub_check.sh `--after` (the host's steps after race 1) and `check_records_ui` (the client's views
   against the board read back).
+
+## 12. The build: round L4 (2026-12-11; L4)
+
+The input log of every run that enters a board's top 10 is kept, and a tool re-runs a kept log offline on the
+release's own race server and compares what comes out with the records. Section 3's "answer for later", built; no
+replay viewer.
+
+### 12.1 The log (pc/net/inputlog.h, inputlog.cpp; pc/net/netgame.cpp)
+
+Every race server writes its race's input log, `runs/<race>/inputs.ssx3il` (the hub's `SSX3_NET_INPUT_LOG`), at
+each heat's end and again at its exit (each write replaces the last, through a `.tmp`):
+`[net] server: the input log (exit): 14295 ticks of 1 human slot(s), 1 heat(s), 1 crossing(s), 5177 bytes (the
+frames raw 357375) in ...`.
+
+- **The frames:** every frame the server closed, from race tick 0 to the last: each human slot's flags (late,
+  carried, absent, AUTO) and its 24 pad values as the server simulated them. An absent rider's frames hold the bot's
+  commands with its AUTO flag, and the frames between heats are the neutral ones the server recorded, so the re-run
+  needs nothing else. The AI riders need no input: the race's seed and the simulation make them.
+- **What a re-run needs besides:** the descriptor (the race server's `race.txt`, with every player name blanked), the
+  build (`SSX3_BUILD_REV` and its id), the disc's data hash and the race tables' hash, the epoch (`SSX3_NET_EPOCH`:
+  the hub's records epoch), each heat's first tick, the host's End match (the closed tick it came at and the tick it
+  ended the match), each finish crossing (heat, slot, race tick, the bot's or the player's) and the server's state
+  hash every 30 ticks.
+- **Never in it:** names, account ids, Discord ids, addresses. Slots only.
+- **The format** (version 1; a reader refuses any other): a text header of `key value` lines ending in `.`, then the
+  payload: the descriptor, the frames, the hashes (8 bytes each, little-endian, 0 for a tick not hashed). The frames
+  are stored slot by slot and column by column (a slot's flags over every tick, then each pad value over every tick),
+  run-length coded (a LEB128 token: odd = a run of one byte, even = literal bytes): a pad value held for seconds is
+  a few bytes. The header's `sum` (FNV-1a 64 of the payload) catches a damaged or edited file; it is no signature
+  (the format is public), so the hub records each kept file's sha256 too.
+
+| Header line | Example |
+|---|---|
+| `ssx3inputlog 1` | the format and its version |
+| `build`, `build_id` | `0.5.1-alpha.dev+8cd350d3.local`, `b7f5d599` |
+| `data`, `tables` | `2cec1430` (the disc's data hash, as the hub's `--data`), `6cc49802` |
+| `epoch` | `alpha` (`-` with no records) |
+| `slots`, `ticks` | `1`, `14295` (race ticks 0 .. 14294) |
+| `heats N first...` | `heats 2 0 2145` |
+| `end CLOSED TICK` | `-1 -1` (no host's end) |
+| `finish H S T B` | `finish 1 0 13853 0` (one line per crossing, in order) |
+| `hash_every`, `hashes` | `30`, `477` |
+| `desc`, `frames`, `sum` | the payload's parts in bytes; the sum in 16 hex |
+
+**Sizes (measured, round L4):**
+
+| Race | Ticks | Human slots | Frames raw | The file |
+|---|---|---|---|---|
+| Snow Jam race, 1 human + 5 AI (scripted ride) | 14,295 (3:58) | 1 | 357 KB | 5.2 KB |
+| Crow's Nest Big Air Jam, 2 heats, 1 player + 2 on AUTO | 4,593 | 3 | 161 KB (heat 1) | 3.8 KB |
+| Snow Jam race, 6 human slots: 1 player, 5 on AUTO (the bots' commands in the frames) | 14,107 (3:55) | 6 | 2.1 MB | 15.3 KB |
+| net_selftest's log (a stick moving every 3-6 ticks in each slot, one slot's stick noise every tick) | 3,000 | 4 | 300 KB | 10.9 KB |
+
+The state hashes are 8 bytes per 30 ticks (2.9 KB for 3 minutes), the descriptor about 1 KB. So a 3-minute race of
+6 is about 12 KB as the bots ride it; the unit test's pads would make it about 60 KB. The ceiling: both sticks of
+every slot changing every tick are 2 literal bytes a tick a slot, about 130 KB for 3 minutes of 6 humans.
+
+### 12.2 Keeping (tools/online/hub_stub.py)
+
+- **When:** as each heat's runs are recorded (section 10.1), the runs that are in their board's top 10 at that
+  moment are marked: the account's best there (the view `bests`) with fewer than 10 better bests (ties are in).
+  When the race server exits, the hub reads its log's header (its version, its sum), copies it to
+  `state/inputlogs/<run_key>.ssx3il` (0600; `--input-logs DIR` for another folder; the default sits beside
+  `--state`, so the backup's tar of state/ takes the logs with it), sets those runs' `input_log` and adds a row to
+  `input_logs`. The hub's log: `records: heat 1: run(s) 41 in the top 10 of race-ara1: the race's input log will
+  be kept`, then `records: input log kept for run(s) 41: <run_key>.ssx3il, 5,177 bytes, ...`.
+- **Not kept:** a run outside the top 10, an account's run slower than its best, a log whose header or sum fails, a
+  race server that wrote none (each logged). Those races' logs stay only in their runs/ folder and go with it
+  (`ssx3-ops cleanup`: 14 days).
+- **A run that drops out of the top 10 keeps its log** until the cap needs the room.
+- **The cap:** `--input-logs-cap MB` (default 512). Before a new log is kept, if the folder would pass the cap, the
+  logs that no run needs any more go first, oldest first: none of their runs is in its board's top 10 now, and none
+  is removed. Logged: `records: input logs over the cap (512 MB): 3 log(s) of runs no longer in a top 10 dropped
+  (...)`. If that frees too little, the new log is not kept: `records: input logs at the cap (...), every one a
+  top-10 or a removed run's: this log is not kept (raise --input-logs-cap)`. At 5-60 KB a log, 512 MB holds about
+  ten thousand; 26 boards x 10 places need 260 at a time.
+- **Moderation:** removing a run leaves its log (the evidence), and the cap never drops a removed run's log; restoring
+  changes nothing. A deleted account's runs stay (section 8), and so do their logs (they hold no name).
+- **The records' schema 2:** `runs.input_log` (the file's name or null) and the table `input_logs` (file, run_key,
+  bytes, sha256, kept_at, build, data_hash, epoch, ticks, heats). A schema-1 file gains the column when the hub
+  opens it (logged).
+- **The API:** no field is added to /v1 or to the internal API (their objects name their fields; the new column
+  is in none). The admin socket (HUB.md 42): `records board` marks a run with a kept log `LOG`; `records inputlogs
+  [N]` lists the kept logs; `records inputlog RUN_ID` shows a run's.
+
+### 12.3 The re-simulation (SSX3_NET_REPLAY; tools/online/inputlog_check.py)
+
+**The race server's replay mode.** `SSX3_NET_REPLAY=FILE` with `SSX3_RACE` = the log's descriptor runs the race
+server with no socket: it refuses a log of another version, build id, data hash or tables hash (exit 6, `[replay]
+REFUSED: the log is from build ... ; this server is build ...`), starts the race at once, closes each tick with the
+log's frames (the bots' AUTO frames included), starts each next heat at its barrier as the race server did (after
+the heat card's shortest showing: about 10 s a heat; its first tick printed beside the log's), ends the match where
+the log's host did, and compares its state hash every 30 ticks with the log's (`[replay] MISMATCH: the
+state hash of race tick T is ..., the log's ...`, the first only). It runs at 32 vblanks a tick (4 minutes of racing
+in about 18 s), prints its crossings and standings as a race does, and ends `[replay] done (exit): race ticks 0 ..
+N re-run of the log's M; state hashes compared C, differ D: MATCH`.
+
+**The tool.** `tools/online/inputlog_check.py` (offline, no network, Python's standard library):
+
+    python3 -I inputlog_check.py --server ssx3_server --iso DISC (--run ID --records results.db | --log FILE)
+        [--sandbox race_sandbox.py] [--epoch ID] [--out DIR --keep]
+    python3 -I inputlog_check.py --info FILE        # the header and the frames' summary
+
+- **It compares:** the state hashes (the server's), each crossing (heat, slot, tick, bot or player) with the log's,
+  each rider-heat's place, value and DNF with `race_heats`, and each run's value with `runs` (a time as the board
+  has it: ms on the game's clock; a score in points).
+- **It prints** `MATCH` (exit 0), or `MISMATCH: <the first difference>` (exit 1), or `REFUSED: <why>` (exit 3).
+- **It refuses:** no such run, or no kept log for it; a log whose sum fails; a log of another epoch than the race's
+  in the records, or than the epoch checked (default: the records' open epoch; an older epoch's log is checked with
+  that epoch's release: `--epoch`); a build other than the race's in the records; and, through the server, another
+  build id, data hash or tables hash.
+- **It proves** that the records are what these inputs give on this build. It can't tell a human's inputs from a
+  program's (section 3); a moderator reads the log for that (`--info`, or a viewer later).
+- **Where:** on the alpha VPS, `sudo ssx3-ops inputlog-check RUN_ID` (OPS.md (private notes) section 17: the running release, in the
+  hub's image and sandbox, no network, a copy of the records); on a dev PC, the command above with a build's
+  `ssx3_server` (a Linux server build: `host_build.py --target server`) and the user's disc.
+
+### 12.4 Checks (round L4)
+
+Linux hub races through the sandbox (round P12's launcher), the clean -O2 race server and the -O2 Linux client, the
+disc on the Linux file system:
+- **Snow Jam race, 1 player + 5 AI:** the server wrote the log under the sandbox; run 1 (#1) kept it, its reference
+  set; 476 hashes, 0 bad. `inputlog_check.py --run 1 --sandbox`: re-run in 18 s under the sandbox, 476 state hashes
+  equal, the crossing equal, 6 rider-heats equal, the run's 3:47.90 equal: **MATCH**.
+- **Tampered:** Cross pressed at one tick (race tick 3000) with the sum redone: **MISMATCH** (the state hash of race
+  tick 3000 first; the run 3:40.13 against 3:47.90). Pad value 16 (a stick) set to 100 at that tick instead left
+  every state hash and the result as they were (MATCH): that one value at that tick did not reach the simulation.
+  A changed value with the old sum kept: **REFUSED** (the sum).
+- **Another build** (the header's build and id changed, the sum redone): **REFUSED** by the tool against the records
+  (the race's build), and by the race server itself without records (`the log is from build ... (id 0badc0de); this
+  server is build ... (id b7f5d599)`). Another data hash: REFUSED by the server. `--epoch beta`: REFUSED. A run
+  with no log: REFUSED.
+- **A 2-heat Big Air Jam on Crow's Nest** (1 player, 2 HTTP-only humans on AUTO; heat 1 at 0 points, heat 2 2,000):
+  heat 2's run (#1) kept the log (3.8 KB, 4,593 ticks); re-run in 24 s, 153 hashes, 6 crossings, 6 rider-heats and
+  the run's 2,000 points equal: **MATCH**. Cross pressed at tick 3000 (heat 2): **MISMATCH**.
+- **Snow Jam with 6 human slots** (1 player, 5 HTTP-only humans on AUTO): 15.3 KB; **MATCH** (470 hashes, 6
+  crossings).
+- **A Windows client against the Linux race server:** the win32 client (hidden, D3D11) on Windows, the clean Linux
+  race server on WSL's address, r1's descriptor (no hub): 451 hashes checked, 0 bad, both exits 0; the server's log
+  (6.3 KB, 13,568 ticks) re-run offline on Linux: **MATCH** (452 hashes, the crossing).
+- **The hub:** `--self-test`: every suite OK, the new `inputlog_self_test` included; the presence suite failed once
+  in the full chain ("JoinB's stream closed"; "after the race: the absent rider removed, the lobby closed") and
+  passed alone right after (the flakiness the brief describes; not chased). hub_vps_test.py OK with and without
+  `--env` (its new check: the race server's `SSX3_NET_INPUT_LOG` and `SSX3_NET_EPOCH`).
+- **The gates:** the classic race identical at -O0 and -O2 (3,000 ticks); the sync test (8 ticks, 2 wrong guesses)
+  0 failures over 13,879 rollbacks on r1's descriptor, identical to the plain run but for rand.bx; net_selftest
+  PASSED on Linux and win32 (its new input log test: the format round trip, a refused version, size and sum);
+  elf_check: the retail checksum and the hybrid build byte-identical; fmt_check 0 SHORT; override_check 0 findings;
+  trap_check 0 (-O0, -O2); odr_check 4 (-O0, the baseline's 4) and 5 (-O2, within its 9); pun_check 91 283 55 0 1;
+  the win32 build links.
+- **Not checked here:** `ssx3-ops inputlog-check` on the alpha VPS (no Docker on this PC; the brief keeps the box out
+  of the round): its container is sandbox_check.sh's with `--network none` and the records read-only; run it once
+  after the next release's deploy (OPS.md (private notes) 17).
