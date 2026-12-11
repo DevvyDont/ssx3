@@ -4,11 +4,14 @@
 
 *Status: design v1; round WB0 done (2026-12-10, fork ce3eef2d): the toolchain, the solution skeleton, CI, the
 tokens, the fonts and the component gallery are in the fork's `web/` (section 10). The look: direction A, Hub
-(Q-WEB13, section 6.0); the user approved the gallery (2026-12-10). Answered: Q-WEB1, 2, 4, 5, 8, 12, 13 (section
-12). Open: Q-WEB3, 6, 7, 9, 10, 11. The hub's internal API (H2) is built: the game session's round LB2, HUB.md
-section 40 (section 3.5). Round WB1 built (2026-12-11, fork b1d92ac0, 91053257, b4d46e2a): the contract and its
-tests, the client, the shell, `/`, `/status`, the legal pages, the deploy files (section 10); it goes on the box with
-alpha 0.6.0.*
+(Q-WEB13, section 6.0); the user approved the gallery (2026-12-10). Answered: every Q-WEB (section 12; Q-WEB3, 6,
+7, 9, 10, 11 on 2026-12-11), except Q-WEB8's deletion mode. The internal API's writes: yes (the user, 2026-12-11),
+on with WB2. The hub's internal API (H2) is built: the game session's round LB2, HUB.md
+section 40 (section 3.5). Round WB1 done (2026-12-11, fork b1d92ac0, 91053257, b4d46e2a; deploy fixes e913792a,
+3a4e5a58): the contract and its tests, the client, the shell, `/`, `/status`, the legal pages, the deploy files
+(section 10); live on the alpha VPS with 0.6.0 since 2026-12-11 (OPS.md (private notes) 16). Round WB2 built (2026-12-11, fork
+ce3201b4): web sign-in, the session, `/account` (section 10); live on the box since 2026-12-11 with the hub's
+writes on (OPS.md (private notes) 16). Next: the user's first sign-in, then WB3 (the admin panel).*
 
 The site has three parts, all built on the online services that already exist:
 - a public site: status, news, leaderboards, track pages, rider profiles, race results;
@@ -149,7 +152,7 @@ Research on 2026-12-10, against fork HEAD. 0.4.1-alpha is live (OPS.md (private 
 | Lobbies, live races, the queue | hub (memory) | read through internal API calls |
 | Race results, runs, boards | hub (results.db, H1) | read through internal API calls |
 | Crash texts | hub (crash/) | read through internal API calls (admin) |
-| Web roles, audit log, news posts, deletion requests | web (web.db) | direct (EF Core) |
+| Web roles, audit log, news posts, deletion requests | web (web.db) | direct (Microsoft.Data.Sqlite; 3.7) |
 | ASP.NET Data Protection keys | web | a directory, 0700 |
 
 **Why the API and not the hub's files:**
@@ -175,7 +178,7 @@ The web caches what it reads (section 3.4), so the hub's load stays tiny.
   a security release) is the pin. STS, end of support 2028-11-14, the same day as .NET 10 LTS. Plan the move to
   .NET 12 (LTS) when it ships.
 - ASP.NET Core, Blazor Web App, C#.
-- EF Core with SQLite for web.db, so a later move to Postgres is a provider swap.
+- SQLite for web.db (WB3: Microsoft.Data.Sqlite and SQL migrations, not EF Core: 3.7).
 - No Blazor WebAssembly in v1: nothing on the site needs offline use or client-side computation.
 
 **Render mode by area (D-WEB4):**
@@ -357,7 +360,8 @@ Endpoints (v1):
 **H3. The rider-name check** is the same code path `PUT /v1/me/name` uses today. Refactor it so both callers share it.
 
 **H4. Hide the hub's `/auth/*` page details from the web.** Nothing changes for the game: its device flow stays as it is.
-*Not built in LB2; revisit with WB2 (the web's sign-in), the first round it could matter to.*
+*Not built in LB2. WB2 didn't need it: the web's sign-in has its own callback (`/signin-discord`) and never shows
+the hub's `/auth/*` pages; they stay the game's.*
 
 **H5. Live data for the admin dashboard.** The web polls `GET /i/v1/status` and `/races/live` every 3 s while a
 dashboard circuit is open, and the polling stops when the circuit auto-pauses. There is no new event stream in v1.
@@ -389,6 +393,9 @@ dashboard circuit is open, and the polling stops when the circuit auto-pauses. T
   - Admins: 1 hour idle.
   - The claims hold only the hub account id, the rider name and the web roles. The Discord id is never in the
     cookie and never in a page.
+  - **The root admin (Q-WEB6, 2026-12-11):** the account whose Discord id matches the box's configured one
+    (`/etc/ssx3/web.env`, never in git) gets the `admin` role at every sign-in, plus `root`. The id is compared at
+    sign-in only and never stored in web.db.
 - **Revalidation:** `OnValidatePrincipal` re-checks the account's status (ok or banned) and roles at most every 5
   minutes, with a cache. Admin circuits use the .NET 11 authentication refresh, so a ban or role removal ends access
   in an open panel too.
@@ -398,11 +405,36 @@ dashboard circuit is open, and the polling stops when the circuit auto-pauses. T
 - **Sign-out** clears the cookie. Game sessions are separate and untouched; signing out devices is a separate,
   explicit action.
 
-### 3.7 web.db (EF Core, SQLite, migrations in the repo)
+### 3.7 web.db (SQLite, migrations in the repo)
+
+*WB3 (2026-12-11): `Microsoft.Data.Sqlite` with numbered SQL migrations (`PRAGMA user_version`), not EF Core: four
+small tables don't need an ORM, it adds one package family instead of a dozen, and the audit log's append-only rule
+is a pair of triggers the database enforces. The tables below are WB3's; news and deletion requests come with WB6
+and WB7.*
 
 - `roles`: `account_id`, `role` (`moderator` | `admin`), `granted_by`, `granted_at`.
-  - Bootstrap: `ssx3-ops web role grant <account-id> admin`, which runs the web image's CLI as root. The web UI can't
-    grant the first admin.
+  - Bootstrap (Q-WEB6, 2026-12-11): the root admin, from the box's configuration (3.6), not a CLI. Only the root
+    admin grants or removes `admin`; no one can change the root admin's roles. WB3 decides how fine the permissions
+    are (roles as presets, with per-user permissions the root admin can tune).
+  - **WB3's decision (2026-12-11): permissions, with roles as presets.** `staff` (`account_id`, `preset`
+    moderator | admin | custom, `granted_by`, `granted_at`, `updated_at`) and `staff_permissions` (`account_id`,
+    `permission`). The permissions: `accounts.view`, `accounts.discord` (Discord ids and names), `accounts.kick`,
+    `accounts.ban` (and unban), `accounts.revoke`, `accounts.rename`, `accounts.delete`, `invites`, `maintenance`,
+    `races.view`, `races.end`, `crashes`, `runs.moderate` (WB5), `news` (WB6), `audit.view`. The moderator preset is
+    4's list (view, kick, ban, revoke, races.view, runs.moderate); admin is every permission. Choosing a preset fills
+    the set; the root admin can then tick or untick any permission (the preset becomes "custom").
+  - **Managing staff is the root admin's alone** (`/admin/staff`): it isn't a permission anyone can be given, so no
+    admin can make another admin or raise themselves. The root admin isn't in `staff` and can't be edited.
+  - **Checked at every action, from web.db:** the cookie's roles only shape the menus. Every page load and every
+    write reads the actor's permissions from web.db (a removed moderator loses access at once, even in an open
+    panel); a circuit also re-checks the account (banned, deleted) and its staff entry every minute.
+  - **One path for every admin write** (`AdminActions`): permission, then step-up when destructive, then the
+    reason (1-200 characters, required), then the hub write with `X-Actor`, `X-Reason` and a fresh `X-Request-Id`,
+    then the audit row with the hub's result and the same request id (so both logs line up).
+  - **Step-up** (3.6): ban, delete, ending races, maintenance and staff changes need a sign-in under 15 minutes old;
+    otherwise the panel offers "Confirm with Discord" (a fresh sign-in that comes back to the same page).
+  - **The admin panel's circuits** accept a WebSocket only from the site's own origin (a check on `/_blazor`), on
+    top of the SameSite=Lax cookie.
 - `audit_log`, append-only (no UPDATE or DELETE in code or migrations): `at`, `actor_account_id`, `action`, `target`,
   `reason`, `result`, `request_id`. Every write the web sends to the hub is logged here **and** by the hub (H2).
 - `news_posts`: `slug`, `title`, `body_md`, `published_at`, `author_account_id`, `kind` (news, patch).
@@ -450,6 +482,7 @@ dashboard circuit is open, and the polling stops when the circuit auto-pauses. T
 **Memory budget** [I]
 - The box has 3.7 GB, and the hub is capped at 2.5 GB.
 - The web should idle under 150 MB, with a cap of 400 MB. Measure it in WB1 and record it in OPS.md (private notes).
+  - **Measured (WB1, on the box, 2026-12-11):** 55 MiB idle, 70 MiB after 300 page loads (OPS.md (private notes) 16).
 
 ### 3.9 Caddy (ALPHA.md (private notes) D10: same domain, no DNS change)
 
@@ -510,7 +543,7 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
 **Feature flags** (web.env):
 - `Site__Public`: false until Q-WEB2/Q-LB6. When false, every page except home, status, legal and sign-in needs sign-in.
 - `Site__Leaderboards`: off until WB5.
-- `Site__Downloads`: off until Q-WEB7.
+- `Site__Downloads`: off until WB6 (Q-WEB7: yes).
 
 | Route | Page | Render | Who | Cache | Round |
 |---|---|---|---|---|---|
@@ -583,7 +616,8 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
   - Matches show their heats. Showoff shows the winner.
   - AI rows say "AI rider" and carry no profile link.
 - **Rider profile.**
-  - Shows only public fields: rider name, member since, riders list order, bests per board, recent races (Q-WEB9).
+  - Shows only public fields: rider name, member since, riders list order, bests per board, recent races (Q-WEB9:
+    public by default; the rider can hide them in `/account`).
   - Deleted accounts return 404.
   - Name history is not shown.
 - **Account.**
@@ -800,8 +834,8 @@ What WB0 changed (the file is the reference now):
 **Auth and sessions:**
 - The settings in section 3.6.
 - No JWTs in the browser.
-- Data Protection keys are persisted to `/srv/ssx3/web/data/keys` (0700). Ask Q-WEB10 whether to also encrypt them
-  at rest with a certificate.
+- Data Protection keys are persisted to `/srv/ssx3/web/data/keys` (0700), not encrypted at rest (Q-WEB10: file
+  permissions for the alpha).
 - Sign-in attempts are rate-limited per IP: ASP.NET Core's rate limiter, fixed window.
 
 **CSRF:**
@@ -873,7 +907,7 @@ What WB0 changed (the file is the reference now):
 - **Race servers (P12)** must not reach `internal.sock`: separate uids plus the bearer read from stdin (D-WEB9).
   The internal API ships **read-only**. LB2: every write is `403 writes_off` without `--internal-writes`. Since P12,
   start-hub passes it only when hub.env sets `SSX3_INTERNAL_WRITES=1`, and that stays off until the user and the web
-  turn it on (WB2).
+  turn it on (WB2). *The user said yes on 2026-12-11; it comes on with WB2's deploy.*
   - **P12 landed (2026-12-10, fork cabc3934..dace4496; OPS.md (private notes) 15, ALPHA.md (private notes) P12):** each race server runs under a
     Landlock ruleset, from the hub's next release on. The box's `sandbox_check` passed: kernel 6.1, Landlock ABI 2,
     Docker 29's seccomp allows it. The race servers can no longer read state/ or crash/, trace the hub, or make or
@@ -954,7 +988,7 @@ ssx3/web/
   src/
     Ssx3Web/                     the Blazor Web App (pages, Components/Hub/, wwwroot/css|fonts|art)
     Ssx3Web.Hub/                 the internal-API client (Unix socket HttpClient, typed models, caching)
-    Ssx3Web.Data/                EF Core web.db (roles, audit, news, deletion requests) + migrations
+    Ssx3Web/Data/                web.db (staff, audit; later news, deletion requests) + SQL migrations
     Ssx3Web.Cli/                 `role grant/revoke`, `migrate`, used by ssx3-ops
     Ssx3Web.AppHost/             Aspire, dev only (hub_stub.py + fake_discord.py + web)
     Ssx3Web.ServiceDefaults/
@@ -975,9 +1009,9 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | Round | What | Done when |
 |---|---|---|
 | **WB0** (landed 2026-12-10) | The user's Q-WEB answers. The toolchain (Q-WEB1). The solution skeleton, CI, tokens.css and the fonts; the component gallery with every Hub component | The gallery renders and passes axe (done). The user approves the look (done: approved 2026-12-10) |
-| **WB1** (built 2026-12-11: fork b1d92ac0 WB1a, 91053257 WB1b, b4d46e2a WB1c; on the box with 0.6.0) | The web's client for H2 (built by LB2: HUB.md 40), read-only, and `web/contracts/internal-api.json` with contract tests against the real hub on LB2's fixture. The web shell (frame, plate, footer, legal stubs), `/` and `/status`. The deploy: container, unit, `ssx3-ops web ...`, the `web` site mode | `/status` on the box shows live counts. `site hub` rolls back. The memory use is measured |
-| **WB2** | P12 live on the box first (built 2026-12-10; a replaced socket could answer sign-in falsely: section 7's threat notes). Its rename and device sign-out are writes, so hub.env's `SSX3_INTERNAL_WRITES=1` comes on with it (the user's decision). Web sign-in (the second redirect URI registered by the user), the session, `/account` (rename with the async check, devices, export) | A tester signs in on the web. Rename and sign-out-device work. A ban on the hub ends the web session within 5 minutes |
-| **WB3** | H2's admin write verbs (built by LB2; P12 fixed in WB2). web.db roles and audit. Admin: dashboard, accounts, invites, maintenance, live races, crashes, roles, audit. Step-up | Every `ssx3-ops admin` verb the user uses day to day works from the web, audited on both sides. Levels 2-3 stay SSH-only |
+| **WB1** (done 2026-12-11: fork b1d92ac0 WB1a, 91053257 WB1b, b4d46e2a WB1c; live on the box with 0.6.0) | The web's client for H2 (built by LB2: HUB.md 40), read-only, and `web/contracts/internal-api.json` with contract tests against the real hub on LB2's fixture. The web shell (frame, plate, footer, legal stubs), `/` and `/status`. The deploy: container, unit, `ssx3-ops web ...`, the `web` site mode | `/status` on the box shows live counts. `site hub` rolls back. The memory use is measured |
+| **WB2** (built and live 2026-12-11: fork ce3201b4 + fix 0c3b7c27 (a pre-LB2 device's null `created_at`), release web-20261211-0c3b7c27, the hub's writes on; OPS.md (private notes) 16) | P12 live on the box first (live: 0.6.0 includes it) (built 2026-12-10; a replaced socket could answer sign-in falsely: section 7's threat notes). Built: Discord sign-in with PKCE, the `__Host-` session re-checked with the hub every 5 minutes, `/account` with rename (the hub's check first), one device at a time, the export, sign out; the root admin from the box's web.env; a signed-in user's responses `no-store`; sign-in rate-limited. Signing out every device at once, my races (WB4) and deletion (Q-WEB8, WB7) wait. Its rename and device sign-out are writes, so hub.env's `SSX3_INTERNAL_WRITES=1` comes on with it (the user's decision). Web sign-in (the second redirect URI registered by the user), the session, `/account` (rename with the async check, devices, export) | A tester signs in on the web. Rename and sign-out-device work. A ban on the hub ends the web session within 5 minutes |
+| **WB3** (WB3a: web.db, staff and permissions, the audit log, step-up, `/admin` dashboard, `/admin/staff`, `/admin/audit`; WB3b: accounts and invites; WB3c: races and crashes) | H2's admin write verbs (built by LB2; P12 fixed in WB2). web.db roles and audit. Admin: dashboard, accounts, invites, maintenance, live races, crashes, roles, audit. Step-up | Every `ssx3-ops admin` verb the user uses day to day works from the web, audited on both sides. Levels 2-3 stay SSH-only |
 | **WB4** | H1 results.db (built by LB1, live since 0.5.1). `/races/{run_key}`, recent races on profiles and in admin | A race on the box appears on the web after it ends and survives a hub restart |
 | **WB5** | After Q-LB1..6: boards and runs (LEADERBOARDS L1 ranking), `/leaderboards`, boards, track pages, moderation | Boards match the server's results. A removed run disappears publicly and is audited |
 | **WB6** | News and patch notes (admin editor). `/get` for testers (if Q-WEB7) | A post published in admin appears on `/news`, with its cache evicted |
@@ -992,7 +1026,7 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 |---|---|
 | D-WEB1 | One writer per piece of data. The hub owns all game and account data; the web reaches it only through the internal API |
 | D-WEB2 | The site is a separate process and container, not part of hub_stub.py |
-| D-WEB3 | ASP.NET Core + Blazor on .NET 11, EF Core + SQLite for web.db, no WebAssembly in v1 |
+| D-WEB3 | ASP.NET Core + Blazor on .NET 11, SQLite for web.db (Microsoft.Data.Sqlite since WB3, 3.7), no WebAssembly in v1 |
 | D-WEB4 | Public pages are static SSR (cached); the admin panel is Interactive Server |
 | D-WEB5 | The web's own Discord sign-in and cookie session. It creates no accounts and issues no game tokens |
 | D-WEB6 | Same VPS, same domain (ALPHA.md (private notes) D10), its own uid, container and release line, loopback only behind Caddy |
@@ -1008,15 +1042,15 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 |---|---|---|
 | Q-WEB1 | Toolchain: how do we build .NET without installing on the main PC? | **Answered (2026-12-10): the suggestion.** Built without a container (no Docker in the distro): the SDK pinned by sha512 into DEPS (3.10) |
 | Q-WEB2 | When does the site go public (index, no sign-in wall)? This is also Q-LB6 (rider names on a public site) | **Answered (2026-12-10, relayed by the game session): the boards are public during the alpha**, with no sign-in to view them; rows show rider names only. Search indexing (dropping `noindex`) stays with WB7 |
-| Q-WEB3 | Register `https://<domain>/signin-discord` as a second redirect URI in the existing Discord app? (You do this in Discord's developer portal) | Yes, the same app: players see one consent screen |
+| Q-WEB3 | Register `https://<domain>/signin-discord` as a second redirect URI in the existing Discord app? (You do this in Discord's developer portal) | **Answered (2026-12-11): registered** in the same Discord application, on the site's own name (since the domain move). To check at WB2's first sign-in: the registered path is exactly `/signin-discord` |
 | Q-WEB4 | A GitHub Actions workflow in the public fork for `web/**`? | **Answered (2026-12-10): yes** (`.github/workflows/web.yml`) |
 | Q-WEB5 | The site's name and header text: "SSX 3 Online"? (the game's sign-in says "Sign in to SSX 3 Online"). "SSX" is EA's trademark | **Answered (2026-12-10): the suggestion**: "SSX 3 Online" as plain text, the not-affiliated footer, no logo art |
-| Q-WEB6 | Who gets roles at the start? | You as admin. Moderators later, by name |
-| Q-WEB7 | Should `/get` serve the clean exe zip to signed-in testers, replacing `/alpha/`'s per-tester basic-auth (D3)? | Yes after WB2: the account is the access control and is revocable. Keep `/alpha/` until then |
+| Q-WEB6 | Who gets roles at the start? | **Answered (2026-12-11):** the user alone, as the **root admin**, fixed by Discord id in the box's configuration (`/etc/ssx3/web.env`; never in git or the notes): always an admin, and the web can't demote or remove them. The root admin sets other users' roles and permissions in the admin panel (`/admin/roles`, WB3). This replaces the `ssx3-ops web role grant` bootstrap (3.7) |
+| Q-WEB7 | Should `/get` serve the clean exe zip to signed-in testers, replacing `/alpha/`'s per-tester basic-auth (D3)? | **Answered (2026-12-11): yes** (WB6). `/alpha/` stays until then |
 | Q-WEB8 | Account deletion: self-serve or admin-executed? And when an account is deleted, its races (other riders' results) are kept and anonymized? | **Answered in part (2026-12-10, relayed by the game session):** a deleted account's runs stay on the boards as "Deleted rider". Removing records and deleting an account are separate: the admin panel moderates records on their own (remove or restore one run; all of an account's runs on one board or on every board; an action log), with no editing of values. Self-serve or admin-executed deletion: still open (suggested: admin-executed during the alpha) |
-| Q-WEB9 | Are a rider's recent races public on their profile, or only to themselves? | Public (names only), like the boards. Revisit with Q-LB6 |
-| Q-WEB10 | Encrypt the Data Protection keys at rest (a certificate on the box) or rely on file permissions? | File permissions (0700, its own uid) for the alpha |
-| Q-WEB11 | News: written in the admin panel (web.db), or Markdown files in the repo, published by release? | Admin panel for news. Patch notes generated from `tools/pc/RELEASES` |
+| Q-WEB9 | Are a rider's recent races public on their profile, or only to themselves? | **Answered (2026-12-11): public**, with a privacy setting in `/account` to hide them (public by default; WB4) |
+| Q-WEB10 | Encrypt the Data Protection keys at rest (a certificate on the box) or rely on file permissions? | **Answered (2026-12-11): the suggestion**: file permissions (0700, its own uid) for the alpha |
+| Q-WEB11 | News: written in the admin panel (web.db), or Markdown files in the repo, published by release? | **Answered (2026-12-11): the admin panel** for news (WB6). Patch notes generated from `tools/pc/RELEASES` |
 | Q-WEB12 | The UX1 prototype's HTML (original CSS/SVG) is only in your claude.ai artifact. Export it to `~/ssx-scratch-backup/ux1/online_hub.html` so the repo agent can read it? Then: copy its CSS into the repo, or keep it private? | Yes, export it before WB0. Copy its CSS tokens into `web/` (they're ours); leave the artifact private. (2026-12-10: a session with the claude-artifacts connector reads it directly, so the export is only needed for sessions without one). **Answered (2026-12-10): the suggestion** (tokens.css) |
 | Q-WEB13 | The site's look: which of the four directions in section 6.0 (A Hub, B Whiteout, C Timing, D Trail Map), or which mix? | **Answered (2026-12-10): A, Hub** (the user's choice); section 6.0 |
 

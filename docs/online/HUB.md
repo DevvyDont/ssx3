@@ -170,7 +170,7 @@ The hub's scene shows the party (§4.2). Until parties exist, friends race toget
 | No server free in the region | the allocator | Searching stays up: "Waiting for a server"; after 60 s, another region is offered |
 | The race server unreachable (UDP blocked) | the client's connect, 10 s | "Could not reach the race server"; back to the lobby with Rejoin; AUTO rides meanwhile |
 | The race called off: nobody joined in time (round H6) | `race.results` with `outcome` `called_off` during the hand-off | "Race called off: The race was called off: nobody joined in time." (§18.2) |
-| The race's server never started (round H6) | `race.results` with `outcome` `failed` before race.ready | "Race did not start" (§18.2) |
+| The race's server never started (round H6) | `race.results` with `outcome` `failed` before race.ready | "Race did not start" (§18.2; round SJ: with `reason`, why) |
 | The race server crashed (round N10) | `race.results` with `outcome` `crashed`; a racing client also by the server's silence | "Race server crashed": every client of the race and every lobby member, back in the hub (§21) |
 | The race server went silent mid-race or in the load (round N10) | the client's session (reconnects, then gives up) | back to the hub, no exit: "Lost the race server" (§21; "Race server crashed" once the service says so) |
 | A second desync in one race | the netcode (DESIGN §4.6.3) | "Out of sync: watching the rest of the race"; a report is sent |
@@ -1463,7 +1463,7 @@ side.
 | Kind | Title | Body |
 |---|---|---|
 | called off | Race called off | The race was called off: nobody joined in time. No result counts. |
-| not run | Race did not start | The race server did not start. No result counts. Try again. |
+| not run | Race did not start | The race server did not start. No result counts. Try again. (Round SJ: race.results' `reason` and "No result counts." when the service gives one: 43.4.) |
 | over (a late rejoin) | Race over | That race ended before you got back in. |
 | connect (H3, unchanged) | Could not reach the race server | AUTO rides for you meanwhile. ... (below) |
 
@@ -3494,3 +3494,102 @@ needs no change.
   race server's runs folder, its reference set, and its re-run MATCH (a race of 1 player + 5 AI, a 2-heat Big Air
   Jam with 2 HTTP-only humans on AUTO, a race of 6 human slots); `--self-test` OK (the presence suite: once flaky
   in the chain, OK alone); hub_vps_test OK with and without `--env`.
+
+## 43. SJ: one line-up rule for the hub and the race server; a private lobby starts alone (round SJ, 2026-12-11)
+
+The report (the live 0.6.0): alone in a private lobby, a Slopestyle Jam started, its race server refused the
+descriptor (`format jam takes 2-6 humans and no AI`) and the game said only that the race server did not start. The
+hub's start check (Showoff's two riders only) and the race server's descriptor check (a Jam of 2-6) disagreed, and
+nothing told the player why. Behind it, once the server took a Jam of one: a race of one rider on path 2 crashed the
+race server at load (MODES_ONLINE.md 21.1). The user's decision (2026-12-11, paraphrased): in a private lobby a Race
+(AI riders on or off), Free Ride and every Jam start with one human, and their runs count for the records under the
+usual rules; Showoff needs two and is refused before the start, with its reason (MODES_ONLINE.md 21,
+LEADERBOARDS.md 2).
+
+### 43.1 Every format a private lobby offers, with one human
+| Format | 0.6.0 | Now (SJ) |
+|---|---|---|
+| Race, AI riders on | starts (1 + 5 AI) | the same |
+| Race, AI riders off | the hub starts it; the race server crashed at load (a race of one rider on path 2) | rides to the finish; its run counts for the records |
+| Free Ride (a course, the backcountry, a Marathon peak's) | starts (path 0) | the same |
+| Jam: Slopestyle, Big Air, Super Pipe, the backcountry Jam | the hub starts it, the race server refuses it: "Race did not start" | rides to the finish alone; its run counts |
+| Marathon Race | starts (path 0) | the same |
+| Marathon Jam | as the Jams: refused by the race server | rides alone |
+| Showoff (Slopestyle, Big Air, Super Pipe, the backcountry, a Marathon peak) | refused before the start (the hub's 409 "Showoff is a 1v1: exactly 2 riders."; the host's Start greyed, "Start  (Showoff needs 2 riders)") | the same; the refusal is a toast with its words |
+| Quick Match | a Race fills AI, a Jam waits for 2, a Showoff pairs 2 | unchanged (LINEUPS' Quick Match column) |
+
+### 43.2 One rule: two tables, side by side
+- **The race server:** pc/net/format.cpp `kLineups`, per format: the humans (fewest, most) and whether AI riders may
+  fill the other slots (mission riders count as AI). PcNetFormatCheck checks the descriptor against its format's row
+  (`LineupCheck`), and the refusal's words come from the row (`format jam takes 1-6 humans and no AI (humans 7, ...)`,
+  `format showoff takes exactly 2 humans and no AI (...)`). Free Ride and a Marathon run (format none) are humans
+  only by their own checks (pc/net/race.cpp, marathon.cpp), as before.
+- **The hub:** tools/online/hub_stub.py `LINEUPS`, the same rows in the same order, plus Quick Match's own fewest:
+
+| Format | Humans (server and hub) | AI | Quick Match's fewest |
+|---|---|---|---|
+| none (a Race, Free Ride, a Marathon run) | 1-6 | a Race's open slots (the hub's `ai` rule) | 1 (a Race fills AI) |
+| jam | 1-6 | no | 2 |
+| showoff | exactly 2 | no | 2 |
+
+- **They are not one file:** the race server is C++ and the hub Python, and the hub runs where no source is (the
+  alpha VPS). So the hub's self-test reads format.cpp's `kLineups` when the fork's tree is beside it and fails when
+  the two tables differ; elsewhere it says the comparison was skipped.
+- **The hub refuses first:** a lobby's start checks `lineup_problem(format, humans)` before the race is made and
+  refuses with the player's words (409 `not_allowed`, `message`); `start_race` checks the descriptor with
+  `descriptor_problem`, which now also runs the server's line-up check (`descriptor_lineup_problem`, the same rows),
+  so no path starts a race server for a line-up it rejects.
+- **An older race server:** an exe with the old refusal (`format jam takes 2-6 humans`) takes a Jam of 2-6 only:
+  `server_keys()` reads the exe (as for Jam itself, round OM1b) and `lineups()` keeps the Jam row at 2-6 for it ("Jam
+  takes 2-6 riders on this race server.").
+
+### 43.3 What the player sees
+- **The host's start, refused by the hub:** a toast with the service's words, for any refused start (the lobby's
+  `kPcHubReqLobbyStart` replies; before, only the Start button's own request showed one), and the log line `ui: lobby:
+  start refused: ...`. A solo Showoff: "Showoff is a 1v1: exactly 2 riders.".
+- **The host's Start on a solo Showoff:** the button stays greyed ("Start  (Showoff needs 2 riders)"); pressing it
+  says why: "Showoff is a 1v1: it needs 2 riders. Pick Jam to ride alone."
+- **A race server's own refusal (the fallback):** the "Race did not start" popup's body is race.results' `reason`
+  when the service gives one ("The race server can't run this race: Jam needs 2-6 riders there. No result counts."),
+  else the old words.
+- **The lobby's Jam reads 1-6:** the race card's "1-6 riders  -  ghosts", the mode help "Jam: 1 to 6 riders, ...".
+  Quick Match's texts keep 2-6.
+- **A Jam of one's results:** the Jam's screen (a did-not-finish reads "DNF", with no medal), its outcome line "A solo
+  run" or "Did not finish" (MODES_ONLINE.md 21.2).
+
+### 43.4 The API: one optional field
+- **`race.results`** (the event, and `GET /v1/races/{id}/results`): `results.reason`, a string, only when `outcome` is
+  `failed` because the race server refused the race's descriptor: the refusal in the player's words (under 96
+  characters; `refusal_words`). Example: `{"race_id": 7, "outcome": "failed", "riders": [], ..., "reason": "The race
+  server can't run this race: Showoff is a 1v1, exactly 2 riders."}`. Absent otherwise. An older client ignores it;
+  the client keeps it as `PcHubLastRace::reason`.
+- No field renamed or removed; the internal API (`/i/v1`) is unchanged and `reason` is in none of its answers (the
+  live races' items are `live_race_json`, which never carries the results), so the website's contract
+  (web/contracts/internal-api.json) needs no change.
+
+### 43.5 Records
+A solo run counts as any run under LEADERBOARDS.md 2 (the user, 2026-12-11): a Jam of one was already a run (a
+Jam's default rules; LEADERBOARDS.md 1 called a solo run a Jam of one); a solo Race counts now with the AI riders off
+too (`board_of`: one human and no AI is the default rules' equal). A Race of 2-6 humans with the AI riders off still
+counts on no board (not the default rules: unchanged, and not part of the decision).
+
+### 43.6 Tests
+- `--self-test` (auth suite): every format a private lobby offers with one human, from the presets (Race, Race with
+  the AI off, the backcountry Race, three Free Rides, Slopestyle / Big Air / Super Pipe Jam, the backcountry Jam, the
+  Marathon's three Races and three Jams, the backcountry's Free Ride: 17 reach the race server; the five Showoffs
+  refused in words), and each one's descriptor through `descriptor_problem`; the two tables compared; Quick Match's
+  column; an older server's Jam (2-6); the descriptor check's Jam of 1, 6, 7 and with AI, Showoff's 2 and 1; the
+  refusal's words. Records suite: a solo race without AI (empty slots; the AI riders off) recorded, a 2-human race
+  without AI not, a solo Jam recorded (#1, new best).
+- hub_check.sh `--humans 1 --lobby` (a private lobby of one; `--after` for the host's steps after race 1).
+- The private lobby of one, end to end (MODES_ONLINE.md 21.3): a solo Jam on each kind of course, a solo Race with
+  the AI riders off and a solo Free Ride reach their results; a solo Showoff is refused before any race server
+  (`start refused: Showoff is a 1v1: exactly 2 riders. (1 rider(s), format showoff)` in the hub's log, the client's
+  `ui: lobby: start refused: ...`); the fallback, a race server's refusal (`--test-force-event bigair` on Snow Jam):
+  the popup "Race did not start: The race server can't run this race with these settings. No result counts." (a
+  course refusal has no line-up words: the generic sentence).
+- The gates: `--self-test` 10 runs of 10; hub_vps_test OK with and without `--env`; `web/build.sh contract` OK (10
+  tests: `reason` is in no `/i/v1` answer); the C++ side's (classic -O0 / -O2 identical, net_selftest Linux and
+  win32, elf_check byte-identical, fmt / override / trap / ODR, pun_check at its baseline, the win32 link) all
+  passed. The Windows `hub_check.sh --profile pc` run (a solo Jam, then a solo Showoff's toast) was not run: the
+  user's game was open on the PC (no test game beside it); its steps are in hub_check.sh's round SJ comment.

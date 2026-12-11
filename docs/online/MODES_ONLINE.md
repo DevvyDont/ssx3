@@ -2320,3 +2320,67 @@ the server's bot on the other slots; the loopback script also compares the serve
 - **After the drop at Peak 1** (Backcountry Jam, 14) the start area streams in during the first frames (the game's
   "Loading" mark at the bottom right for under a second: Peak 1's drop is the career's first-visit pair, 0 / 1,
   away from the start). Peaks 2 and 3 showed none.
+
+## 21. A private lobby alone: every format with one human (round SJ, 2026-12-11)
+
+The play-test report (the live 0.6.0): alone in a private lobby, a Slopestyle Jam (which should work) got only "Race
+did not start". **The user's decision (2026-12-11, paraphrased):** in a private lobby a Race (with AI riders or
+without), Free Ride and every Jam (Slopestyle, Big Air, Super Pipe, the backcountry's, the Marathon's) start with one
+human, and their eligible runs count for the records under the existing rules: a Jam is a solo run anyway (its riders
+are ghosts), and race records usually come from one human against five AI. Showoff (the 1v1) still needs two and is
+refused before the start with a clear message. Quick Match keeps its minimums (a Jam waits for a second rider). The
+design's "2-6 humans" for the trick events (2.1, 6.1, 11) reads 1-6 in a private lobby since this round.
+
+### 21.1 What happened with one human (0.6.0)
+- **The hub and the race server disagreed:** the hub's lobby start refused only a Showoff of other than two; the
+  race server's descriptor check (PcNetFormatCheck) refused a Jam of fewer than two. So a solo Jam's server started,
+  refused its descriptor and exited; the hub sent race.results `failed`, and the game's popup said only that the race
+  server did not start.
+- **A race of one rider on path 2 crashed the race server at load** (also a client): cSSXAudio::UpdateBoostBar loops
+  over riders 0 and 1 on path 2 (the split screen's two humans) and reads rider 1's `mIsHuman`; with one rider there
+  is no rider 1 (a null rider: signal 11 at address 0x874). That was the private lobby's solo Race with the AI riders
+  off on 0.6.0 [M: the hub's lobby of one, Snow Jam, AI off: the server's crash at load, the generic popup], and the
+  solo Jam once the server took it. TODO.md (private notes)'s "Slopestyle with no format crashes in cSSXAudio_UpdateBoostBar" (T7T's
+  one-rider loopback) was the same.
+- Free Ride and the Marathon runs (path 0: the loop takes rider 0 only) started alone; Showoff was refused before the
+  start (the hub's 409, the host's Start greyed).
+
+### 21.2 What was built (fork, round SJ)
+- **One line-up rule:** pc/net/format.cpp `kLineups` (format none 1-6 with AI as the event allows, Jam 1-6 no AI,
+  Showoff exactly 2) and its twin in the hub (`LINEUPS`, with Quick Match's own fewest); the hub refuses a lobby's
+  start the table would refuse, in the player's words (HUB.md 43).
+- **The boost bar's rider 1** (hook boost_bar_rider, pc/net/race.cpp): when there is no rider 1, view 1 is a zeroed
+  stand-in rider (no local human: the loop skips it), in any phase: the race server (no local slot) and a client,
+  also at the leave after the results (path 2 for a frame more, pc/net idle again: the client's crash in the first
+  solo Jam run). Only where the game would crash: an offline path 2 always has both riders. Presentation only (the
+  boost meter's charge sound and the uber countdown's beeps); the simulation is untouched.
+- **A Jam of one:** RankAll ranks one rider (place 1, no tie), and the heats and the standings run as for more
+  riders. The results screen was the Jam's only from two riders (PcNetFormatResultsScreen), so a Jam of one took the
+  race's rule: a did-not-finish got the gold, and its row no "DNF" [M: the first runs]. It is the Jam's from one
+  rider now, and with one its outcome line reads "A solo run" (or "Did not finish") in place of "NAME wins".
+- **Open:** the server's outcome for a Jam of one is still a win for its rider (`outcome win, winner 0`; race.results'
+  `match.result` `win`, also after a did-not-finish). Nothing reads it today; a rating (ranked, later) must skip a
+  Jam of one.
+- **What the player sees:** HUB.md 43.3.
+
+### 21.3 Tests (scratch builds of the round's last commit; the hub stub and headless Linux clients, a private lobby)
+Each run: the local hub (`hub_stub.py`), one headless client creating, readying and starting a private lobby
+(`SSX3_HUB_TEST`), the autopilot's ride (forward, a jump every 5 s), the race server the hub starts; 0 bad hashes and 0
+desyncs in every race.
+- **Solo Slopestyle Jam** (Style Mile, the report's course): rides to its end, the standings, the results screen and
+  back in the lobby. The autopilot finished one run (9,683 points, #1 new best, the same score as P1 in the 2-human
+  Jam below) and timed out in two (its own clock ran out at 225 s: the ride, seed-dependent after the second
+  checkpoint; OM1b's autopilot timed out as well): those two read "DNF", no medal, "Did not finish", no record.
+- **Solo Big Air Jam** (Crow's Nest, 2 heats) and **solo Super Pipe Jam** (The Junction, 2 heats): both heats, the heat
+  standings and the card between them, the match's standings (best heat), a record (#1 new best).
+- **Solo backcountry Jam** (Happiness): to its results ("A solo run", gold), a record.
+- **Solo Race, AI riders off** (Snow Jam): to the finish, a record (#1 new best). With fork d0231a11 (before the
+  boost bar's fix) the same lobby crashed the race server at load (0x874): 0.6.0's behaviour.
+- **A 2-human Slopestyle Jam** (two headless clients): unchanged (both finished: 9,683 and 3,950; P1 gold, P2 silver,
+  "NAME wins"; both runs recorded).
+- **Solo Marathon Jam** (Peak 1): to its final standings (18,188 points), a record (#1 new best).
+- **Solo Free Ride** (Happiness): starts, the host's end, "ended by the host", no board (as ever).
+- **A solo Showoff:** refused by the hub before any race server; **the fallback** (a race server's refusal, forced):
+  the popup with race.results' `reason` (HUB.md 43.6).
+- **The race server alone** on a solo Jam's descriptor and on a format-less solo Slopestyle (TODO.md (private notes)'s crash): both
+  load and listen, no crash.

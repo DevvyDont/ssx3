@@ -24,7 +24,7 @@ One board per **track x event x board kind**:
 | Event | Value | Better | Board kinds |
 |---|---|---|---|
 | Race (locations 0-4; more with fork issue #19) | the finish time | lower | Race |
-| Slopestyle, Big Air, Super Pipe | the event's score | higher | Jam (and a solo run, which is a Jam of one) |
+| Slopestyle, Big Air, Super Pipe | the event's score | higher | Jam (and a solo run, which is a Jam of one: a private lobby starts one since round SJ) |
 | Free Ride | none | | no board (no objective) |
 
 - **Each account's best run** is its row. The board shows the top N, plus the rows around the viewer's own.
@@ -58,6 +58,11 @@ A run is recorded when all of these hold:
   are always ghosts) and, in a race, the open slots filled with AI riders (Quick Match's way; a lobby with the AI
   riders off is a different race). The heats and the match's scoring (points / time, best / total) change no run: each
   heat is a run of its own.
+- *Solo runs (the user's decision, 2026-12-11, round SJ; paraphrased):* a private lobby's solo Jam and solo Race both
+  count, the Race with the AI riders on or off: a Jam's riders are ghosts, so a Jam is a solo run anyway, and race
+  records usually come from one human against five AI. So one human with no AI riders is the default rules' equal
+  (hub_stub.py `board_of`); a Race of 2-6 humans with the AI riders off still counts on no board (not part of the
+  decision). Free Ride alone has no board, as Free Ride never has. HUB.md 43.5; MODES_ONLINE.md 21.
 - *AUTO:* the bot drove the rider's finish crossing (round VF's rule: the server's "slot S crossed the finish line at
   race tick T (the bot driving | the player driving ...)" line, in that heat's ticks). A finish with no crossing seen
   counts as AUTO.
