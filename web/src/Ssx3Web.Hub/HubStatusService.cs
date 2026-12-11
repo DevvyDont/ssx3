@@ -18,39 +18,41 @@ public enum HubState
 /// <summary>Round WB1: one status read, as the pages show it.</summary>
 /// <param name="State">The chip.</param>
 /// <param name="Status">The hub's status; null when unreachable.</param>
-/// <param name="CheckedAt">When the site asked.</param>
+/// <param name="CheckedAt">When the site asked: the wall clock, for display (freshness is monotonic).</param>
 public sealed record HubStatusSnapshot(HubState State, HubStatus? Status, DateTimeOffset CheckedAt);
 
 /// <summary>
 /// Round WB1 (WEB.md 3.4, 4): the hub's status, read at most every <see cref="HubOptions.StatusCacheSeconds"/>
 /// (an unreachable hub every <see cref="HubOptions.UnreachableCacheSeconds"/>), so pages never wait on the hub
-/// more than once per window. One read at a time.
+/// more than once per window. One read at a time. The windows run on the monotonic clock
+/// (<see cref="TimeProvider.GetTimestamp"/>), so a wall clock stepped back can't hold a stale status.
 /// </summary>
 public sealed class HubStatusService(HubClient hub, IOptions<HubOptions> options, TimeProvider time) : IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
-    private HubStatusSnapshot? last;
+    private Entry? last;
 
     /// <summary>The cached status, or a fresh read when it is older than its window.</summary>
     public async Task<HubStatusSnapshot> GetAsync(CancellationToken cancel = default)
     {
         if (Fresh(last) is { } cached)
         {
-            return cached;
+            return cached.Snapshot;
         }
         await gate.WaitAsync(cancel);
         try
         {
             if (Fresh(last) is { } again)
             {
-                return again;
+                return again.Snapshot;
             }
             var result = await hub.GetStatusAsync(cancel);
             var now = time.GetUtcNow();
-            last = result is { Outcome: HubOutcome.Ok, Value: { } status }
+            var snapshot = result is { Outcome: HubOutcome.Ok, Value: { } status }
                 ? new HubStatusSnapshot(status.Maintenance.On ? HubState.Maintenance : HubState.Online, status, now)
                 : new HubStatusSnapshot(HubState.Unreachable, null, now);
-            return last;
+            last = new Entry(snapshot, time.GetTimestamp());
+            return snapshot;
         }
         finally
         {
@@ -61,15 +63,18 @@ public sealed class HubStatusService(HubClient hub, IOptions<HubOptions> options
     /// <inheritdoc />
     public void Dispose() => gate.Dispose();
 
-    private HubStatusSnapshot? Fresh(HubStatusSnapshot? snapshot)
+    private Entry? Fresh(Entry? entry)
     {
-        if (snapshot is null)
+        if (entry is null)
         {
             return null;
         }
-        var window = snapshot.State == HubState.Unreachable
+        var window = entry.Snapshot.State == HubState.Unreachable
             ? options.Value.UnreachableCacheSeconds
             : options.Value.StatusCacheSeconds;
-        return time.GetUtcNow() - snapshot.CheckedAt < TimeSpan.FromSeconds(window) ? snapshot : null;
+        return time.GetElapsedTime(entry.ReadAt) < TimeSpan.FromSeconds(window) ? entry : null;
     }
+
+    /// <summary>A read and its monotonic timestamp, swapped as one reference (read without the gate).</summary>
+    private sealed record Entry(HubStatusSnapshot Snapshot, long ReadAt);
 }

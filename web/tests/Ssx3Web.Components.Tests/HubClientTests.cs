@@ -128,6 +128,24 @@ public sealed class HubClientTests
     }
 
     [Fact]
+    public async Task Status_cache_ignores_wall_clock_steps()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var (client, handler) = Client(_ => Json(HttpStatusCode.OK, StatusJson));
+        var time = new StepTime();
+        using var service = new HubStatusService(client, Options.Create(new HubOptions()), time);
+        await service.GetAsync(cancel);
+        time.StepWall(TimeSpan.FromHours(1));
+        await service.GetAsync(cancel);
+        Assert.Equal(1, handler.Calls);
+        time.StepWall(TimeSpan.FromHours(-2));
+        time.Advance(TimeSpan.FromSeconds(16));
+        var fresh = await service.GetAsync(cancel);
+        Assert.Equal(2, handler.Calls);
+        Assert.Equal(time.GetUtcNow(), fresh.CheckedAt);
+    }
+
+    [Fact]
     public async Task Maintenance_is_its_own_state()
     {
         var (client, _) = Client(_ => Json(HttpStatusCode.OK, MaintenanceJson("Soon")));

@@ -46,13 +46,26 @@ internal static class FakeHub
         }
     }
 
+    /// <summary>A clock the tests step: <see cref="Advance"/> moves both clocks, <see cref="StepWall"/> only the
+    /// wall clock (as an NTP step or a WSL clock jump does).</summary>
     internal sealed class StepTime : TimeProvider
     {
         private DateTimeOffset now = new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
+        private long ticks = 1_000_000;
 
         public override DateTimeOffset GetUtcNow() => now;
 
-        public void Advance(TimeSpan by) => now += by;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => ticks;
+
+        public void Advance(TimeSpan by)
+        {
+            now += by;
+            ticks += by.Ticks;
+        }
+
+        public void StepWall(TimeSpan by) => now += by;
     }
 
     /// <summary>The status reply with maintenance on and its message.</summary>
