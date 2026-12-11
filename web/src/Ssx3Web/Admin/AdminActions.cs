@@ -102,6 +102,13 @@ public static class AdminCatalog
 
     /// <summary>Delete a post that was never published.</summary>
     public static readonly AdminAction NewsDelete = new("news.delete", Permissions.News, false);
+
+    /// <summary>Close a rider's deletion request without deleting the account (round WB7a).</summary>
+    public static readonly AdminAction DeletionClose = new("deletions.close", Permissions.AccountsDelete, false);
+
+    /// <summary>Finish a deletion request whose account is already gone from the game server: the site's own data
+    /// about it goes too (round WB7a).</summary>
+    public static readonly AdminAction DeletionFinish = new("deletions.finish", Permissions.AccountsDelete, false);
 }
 
 /// <summary>How an admin write ended.</summary>

@@ -1,7 +1,9 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.Features;
+using Ssx3Web.Data;
 using Ssx3Web.Hub;
 
 namespace Ssx3Web.Account;
@@ -33,7 +35,10 @@ public static class AccountEndpoints
             return Results.Redirect("/");
         }).WithMetadata(new RequireAntiforgeryTokenAttribute());
 
-        app.MapGet("/account/export", async (HttpContext context, HubClient hub, CancellationToken cancel) =>
+        // Round WB7a (WEB.md 4 "/account"): the export holds what the game server holds (as it sent it) and what this
+        // website keeps about the account in web.db.
+        app.MapGet("/account/export", async (HttpContext context, HubClient hub, WebExport web,
+            CancellationToken cancel) =>
         {
             if (context.User.AccountId() is not { } id)
             {
@@ -44,7 +49,12 @@ public static class AccountEndpoints
             {
                 return Results.Redirect("/account?done=export");
             }
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(export, ExportJson.Options);
+            var whole = new JsonObject
+            {
+                ["game_server"] = JsonNode.Parse(export.GetRawText()),
+                ["website"] = await web.ForAccountAsync(id, cancel),
+            };
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(whole, ExportJson.Options);
             return Results.File(bytes, "application/json", "ssx3-online-account.json");
         }).RequireAuthorization();
 

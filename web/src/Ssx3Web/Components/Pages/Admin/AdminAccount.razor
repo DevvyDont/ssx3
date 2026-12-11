@@ -11,6 +11,7 @@
 @inject AdminActions Actions
 @inject AuditStore Audit
 @inject DownloadStore Downloads
+@inject DeletionStore Deletions
 
 <PageTitle>@(account is { NameSet: true } ? account.Name : "Account") · Admin · SSX 3 Online</PageTitle>
 
@@ -82,6 +83,11 @@
             @if (Acts(staff))
             {
                 <HubPanel Title="Actions" Cut="HubCut.M" data-test="actions">
+                    @if (deletion is not null && staff.Can(Permissions.AccountsDelete))
+                    {
+                        <p class="site-notice" data-test="deletion-request">The rider asked to delete this account on
+                            @AdminText.Day(deletion.RequestedAt). "Delete account" carries it out.</p>
+                    }
                     <div class="admin-actions">
                         @if (staff.Can(Permissions.AccountsKick))
                         {
@@ -192,6 +198,7 @@
     private HubAccount? account;
     private (string Name, string Id)? discord;
     private IReadOnlyList<DownloadCount> downloads = [];
+    private DeletionRequest? deletion;
     private IReadOnlyList<AuditEntry> history = [];
     private string? error;
     private bool deleted;
@@ -284,6 +291,7 @@
         }
         account = reply.Value!.Account;
         downloads = await Downloads.ForAccountAsync(Id, stop.Token);      // round WB6b: from /get
+        deletion = await Deletions.OpenForAsync(Id, stop.Token);           // round WB7a: the rider asked
         if (view.Can(Permissions.AccountsDiscord))
         {
             var listed = await Hub.ListAccountsAsync(Id.ToString(CultureInfo.InvariantCulture), null, 5, stop.Token);
@@ -320,6 +328,8 @@
             if (Settle(gone.Outcome, gone.Message))
             {
                 deleted = true;
+                // Round WB7a: the rider's request (if any) is done, and the site's own data about them goes.
+                await Deletions.AccountDeletedAsync(Id, user.AccountId()!.Value, stop.Token);
             }
             return;
         }

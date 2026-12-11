@@ -1,0 +1,185 @@
+@page "/admin/deletions"
+@* Round WB7a (WEB.md 4 "/account", Q-WEB8: admin-executed during the alpha): riders' requests to delete their
+   accounts, with the accounts.delete permission. Each open request shows whether the account is still on the game
+   server; "Open the account" leads to its page, whose Delete (typed confirmation, a fresh sign-in) carries it out and
+   erases the site's own data. "Close" ends a request without deleting (a reason, audited); "Finish" ends one whose
+   account was already deleted another way (the hub's console), erasing the site's data too. The latest handled
+   requests follow. *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject DeletionStore Deletions
+@inject HubClient Hub
+@inject AdminActions Actions
+
+<PageTitle>Deletions · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="deletions" Permission="@Permissions.AccountsDelete">
+    <ChildContent Context="staff">
+        <HubPanel Title="Open requests" Cut="HubCut.M" data-test="deletions-open">
+            @if (open is null)
+            {
+                <p class="site-text hub-muted">Reading the requests…</p>
+            }
+            else if (open.Count == 0)
+            {
+                <p class="site-text hub-muted">No open requests. A rider asks from their account page.</p>
+            }
+            else
+            {
+                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Open deletion requests">
+                    <table class="admin-table">
+                        <thead><tr><th scope="col">Rider</th><th scope="col">Asked</th><th scope="col">On the game server</th><th scope="col"><span class="hub-visually-hidden">Actions</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var (request, there) in open)
+                            {
+                                <tr data-test="deletion-row">
+                                    <td>@(request.Name.Length > 0 ? request.Name : "(no name yet)") <span class="hub-muted hub-num">#@request.AccountId</span></td>
+                                    <td>@AdminText.Day(request.RequestedAt)</td>
+                                    <td>@(there switch { true => "Still there", false => "Already deleted", null => "Couldn't ask" })</td>
+                                    <td><div class="admin-row-actions">
+                                        @if (there == false)
+                                        {
+                                            <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(request, finishing: true)">Finish</HubButton>
+                                        }
+                                        else
+                                        {
+                                            <a class="admin-link" href="@($"admin/accounts/{request.AccountId}")">Open the account</a>
+                                            <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(request, finishing: false)">Close</HubButton>
+                                        }
+                                    </div></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </HubPanel>
+
+        <HubPanel Title="Handled" Cut="HubCut.M" data-test="deletions-handled">
+            @if (handled is { Count: > 0 })
+            {
+                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Handled deletion requests">
+                    <table class="admin-table">
+                        <thead><tr><th scope="col">Account</th><th scope="col">Asked</th><th scope="col">Outcome</th><th scope="col">When</th><th scope="col">Note</th></tr></thead>
+                        <tbody>
+                            @foreach (var request in handled)
+                            {
+                                <tr>
+                                    <td>@(request.Name.Length > 0 ? request.Name + " " : "")<span class="hub-muted hub-num">#@request.AccountId</span></td>
+                                    <td>@AdminText.Day(request.RequestedAt)</td>
+                                    <td>@Outcome(request)</td>
+                                    <td>@(request.HandledAt is { } at ? AdminText.Day(at) : "")</td>
+                                    <td>@request.Note</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <p class="site-text hub-muted">None yet.</p>
+            }
+        </HubPanel>
+    </ChildContent>
+</AdminShell>
+
+<ReasonDialog @bind-Open="dialogOpen" Error="@dialogError"
+              Title="@(finishing ? "Finish the request?" : "Close the request?")"
+              ConfirmText="@(finishing ? "Finish" : "Close")" OnConfirm="ConfirmAsync">
+    <Body>
+        <p>@(finishing
+            ? "The account is already gone from the game server. Finishing marks the request done and erases what this website keeps about it."
+            : "The account stays. Say why (for example: the rider asked to keep it). The rider can ask again.")</p>
+    </Body>
+</ReasonDialog>
+<HubToast Message="@toast" Key="toastKey" />
+
+@code {
+    private readonly CancellationTokenSource stop = new();
+    private List<(DeletionRequest Request, bool? There)>? open;
+    private List<DeletionRequest>? handled;
+    private DeletionRequest? pending;
+    private bool finishing;
+    private bool dialogOpen;
+    private string? dialogError;
+    private string? toast;
+    private int toastKey;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthTask { get; set; } = null!;
+
+    /// <inheritdoc />
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var requests = await Deletions.OpenListAsync(stop.Token);
+        var checks = await Task.WhenAll(requests.Select(async r =>
+        {
+            var reply = await Hub.GetAccountAsync(r.AccountId, stop.Token);
+            return reply.Outcome == HubOutcome.Ok ? true : reply.Status == 404 ? false : (bool?)null;
+        }));
+        open = [.. requests.Zip(checks)];
+        handled = await Deletions.HandledAsync(20, stop.Token);
+    }
+
+    private static string Outcome(DeletionRequest request) => request.State switch
+    {
+        DeletionStore.Done => "Deleted",
+        DeletionStore.Closed => "Closed, the account kept",
+        DeletionStore.Withdrawn => "Withdrawn by the rider",
+        _ => request.State,
+    };
+
+    private void Ask(DeletionRequest request, bool finishing)
+    {
+        pending = request;
+        this.finishing = finishing;
+        dialogError = null;
+        dialogOpen = true;
+    }
+
+    private async Task ConfirmAsync(string reason)
+    {
+        if (pending is not { } request)
+        {
+            return;
+        }
+        var user = (await AuthTask).User;
+        var target = "account:" + request.AccountId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (finishing)
+        {
+            var gone = await Hub.GetAccountAsync(request.AccountId, stop.Token);
+            if (gone.Status != 404)
+            {
+                dialogError = gone.Outcome == HubOutcome.Ok ? "The account is still on the game server: delete it from its page."
+                    : "The game server couldn't be asked. Try again later.";
+                return;
+            }
+        }
+        var (ok, message) = finishing
+            ? Settled(await Actions.RunLocalAsync(user, AdminCatalog.DeletionFinish, target, reason,
+                (by, cancel) => Deletions.AccountDeletedAsync(request.AccountId, by, cancel), stop.Token))
+            : Settled(await Actions.RunLocalAsync(user, AdminCatalog.DeletionClose, target, reason,
+                (by, cancel) => Deletions.CloseAsync(request.Id, by, reason.Trim(), cancel), stop.Token));
+        if (!ok)
+        {
+            dialogError = message;
+            return;
+        }
+        dialogOpen = false;
+        toast = message ?? (finishing ? "Finished" : "Closed");
+        toastKey++;
+        await LoadAsync();
+    }
+
+    private static (bool Ok, string? Message) Settled<T>(AdminResult<T> result) => (result.Ok, result.Message);
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

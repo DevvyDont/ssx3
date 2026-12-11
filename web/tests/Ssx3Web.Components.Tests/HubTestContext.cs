@@ -24,6 +24,7 @@ namespace Ssx3Web.Components.Tests;
 public abstract class HubTestContext : BunitContext
 {
     private readonly Dictionary<string, string> paths = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HttpStatusCode> statuses = new(StringComparer.Ordinal);
     private string? statusJson;
     private TaskCompletionSource? hold;
     private readonly List<SeenRequest> requests = [];
@@ -47,6 +48,8 @@ public abstract class HubTestContext : BunitContext
         Services.AddSingleton<ProfileStore>();
         Services.AddSingleton<NewsStore>();
         Services.AddSingleton<DownloadStore>();
+        Services.AddSingleton<DeletionStore>();
+        Services.AddSingleton<WebExport>();
         Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(Configuration);
         Services.AddSingleton<Ssx3Web.Downloads.ClientDownloads>();
         Services.AddSingleton<StaffAccess>();
@@ -77,6 +80,14 @@ public abstract class HubTestContext : BunitContext
     /// <summary>The hub answers <paramref name="path"/> (such as /i/v1/accounts/1001) with <paramref name="json"/>.
     /// </summary>
     protected void UseHubPath(string path, string json) => paths[path] = json;
+
+    /// <summary>The hub answers <paramref name="path"/> with <paramref name="status"/> and <paramref name="json"/> (such
+    /// as a 404 for an account that is gone).</summary>
+    protected void UseHubPath(string path, string json, HttpStatusCode status)
+    {
+        paths[path] = json;
+        statuses[path] = status;
+    }
 
     /// <summary>Signs in fixture account <paramref name="id"/> as <paramref name="name"/>, with
     /// <paramref name="roles"/>.</summary>
@@ -158,7 +169,8 @@ public abstract class HubTestContext : BunitContext
             }
             if (test.paths.TryGetValue(request.RequestUri!.AbsolutePath, out var reply))
             {
-                return FakeHub.Json(HttpStatusCode.OK, reply);
+                return FakeHub.Json(test.statuses.GetValueOrDefault(request.RequestUri!.AbsolutePath, HttpStatusCode.OK),
+                    reply);
             }
             return test.statusJson is { } json
                 ? FakeHub.Json(HttpStatusCode.OK, json)

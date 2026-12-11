@@ -176,6 +176,20 @@ walk, then keep one version throughout.
 - **What is kept:** a count per account and build, with the first and last time (web.db `downloads`), for the admin
   panel. A resumed download (a Range request) isn't counted again. No IP addresses.
 
+## In place since WB7a (deletion requests and the export's website part)
+
+- **Only the account itself asks or withdraws** (V4): the account id comes from the session, never the form; both are
+  antiforgery-checked posts; asking needs the rider name typed (case ignored), so a stray click can't ask.
+- **A request widens nobody's powers.** The account is deleted only by the admin account page's Delete
+  (`accounts.delete`, destructive: a sign-in from the last 15 minutes, the name typed, a reason, audited here and in
+  the hub's log). Closing a request and finishing one need `accounts.delete` and a reason, audited; finishing first
+  asks the hub, and only a 404 (the account is gone) lets it through.
+- **The erasure is one transaction** (web.db): the request's name, the profile setting, the download counts and any
+  staff role. The audit log stays (append-only; the privacy page says so).
+- **The export's website part** holds only the signed-in account's own rows; for staff, their own admin actions (the
+  newest 1,000), which they saw when they did them. Still a download with `no-store`, signed in only.
+- **The privacy page** now lists what web.db keeps (it said the website stored nothing, untrue since WB3).
+
 ## In place since WB5c (the boards' moderation)
 
 - **Removing and restoring runs** (one run, or all of an account's on one board or every board) needs

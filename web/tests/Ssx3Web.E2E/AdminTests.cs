@@ -30,7 +30,7 @@ public sealed partial class AdminTests(SiteFixture site)
             await Assertions.Expect(page.Locator($"[data-test={panel}]")).ToBeVisibleAsync();
         }
         await Assertions.Expect(page.Locator("[data-test=races]")).ToContainTextAsync("No races right now.");
-        Assert.Equal(["Dashboard", "Accounts", "Invites", "Races", "Boards", "Crash reports", "News", "Staff", "Audit log"],
+        Assert.Equal(["Dashboard", "Accounts", "Deletions", "Invites", "Races", "Boards", "Crash reports", "News", "Staff", "Audit log"],
             await page.Locator(".admin-nav__link").AllTextContentsAsync());
         await Assertions.Expect(page.Locator(".admin-nav__who")).ToContainTextAsync("· Root admin");
         await Assertions.Expect(page.Locator(".site-nav").GetByRole(AriaRole.Link, new() { Name = "Admin" }))
@@ -382,6 +382,49 @@ public sealed partial class AdminTests(SiteFixture site)
         await Assertions.Expect(page.Locator(".site-error")).ToHaveTextAsync("There's no account with that number.");
         await GotoLiveAsync(page, "/admin/audit?target=account:1060");
         await Assertions.Expect(page.Locator(".admin-table tbody tr").First).ToContainTextAsync("accounts.delete");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task A_riders_deletion_request_is_carried_out_from_the_admin_panel()
+    {
+        // Round WB7a: Slope52 (1059) asks on /account, withdraws, asks again; the root admin finds the request, deletes
+        // the account from its page, and the request is done.
+        var rider = await NewPageAsync(1440, 900);
+        Assert.Equal("/account", await site.SignInAsync(rider, Discord(1059)));
+        var panel = rider.Locator("[data-test=delete]");
+        await panel.GetByLabel("Type Slope52 to confirm").FillAsync("nope");
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Ask to delete my account" }).ClickAsync();
+        await Assertions.Expect(panel.Locator(".site-error")).ToHaveTextAsync("Type Slope52 exactly to ask for the deletion.");
+        await panel.GetByLabel("Type Slope52 to confirm").FillAsync("Slope52");
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Ask to delete my account" }).ClickAsync();
+        await Assertions.Expect(rider.Locator(".site-notice--good")).ToContainTextAsync("Your request to delete your account is in.");
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Withdraw the request" }).ClickAsync();
+        await Assertions.Expect(rider.Locator(".site-notice--good")).ToHaveTextAsync("Your request is withdrawn: your account stays.");
+        await panel.GetByLabel("Type Slope52 to confirm").FillAsync("slope52");          // either case
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Ask to delete my account" }).ClickAsync();
+        await Assertions.Expect(panel.GetByRole(AriaRole.Button, new() { Name = "Withdraw the request" })).ToBeVisibleAsync();
+        await rider.Context.CloseAsync();
+
+        var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/deletions");
+        var row = page.Locator("[data-test=deletion-row]", new() { HasText = "#1059" });
+        await Assertions.Expect(row).ToContainTextAsync("Slope52");
+        await Assertions.Expect(row).ToContainTextAsync("Still there");
+        await GotoLiveAsync(page, "/admin/accounts/1059");
+        await Assertions.Expect(page.Locator("[data-test=deletion-request]")).ToContainTextAsync("The rider asked to delete this account");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete account" }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Delete Slope52?" });
+        await dialog.GetByLabel("Reason").FillAsync("e2e: the rider asked");
+        await dialog.GetByLabel("Type Slope52 to confirm").FillAsync("Slope52");
+        await dialog.Locator("[data-test=confirm]").ClickAsync();
+        await Assertions.Expect(page.Locator("[data-test=deleted]")).ToContainTextAsync("Deleted rider");
+
+        await GotoLiveAsync(page, "/admin/deletions");
+        await Assertions.Expect(page.Locator("[data-test=deletion-row]", new() { HasText = "#1059" })).ToHaveCountAsync(0);
+        var handled = page.Locator("[data-test=deletions-handled] tbody tr", new() { HasText = "#1059" });
+        await Assertions.Expect(handled.First).ToContainTextAsync("Deleted");
+        await Assertions.Expect(handled.First).Not.ToContainTextAsync("Slope52");       // the name is gone
+        await Assertions.Expect(handled.Nth(1)).ToContainTextAsync("Withdrawn by the rider");
         await page.Context.CloseAsync();
     }
 

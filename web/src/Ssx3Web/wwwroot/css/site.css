@@ -146,6 +146,8 @@
 .admin-news .site-field { display: grid; gap: 6px; }
 .admin-news__body { width: 100%; min-height: 20rem; resize: vertical; font-family: ui-monospace, monospace; }
 .admin-news__preview { min-height: 10rem; padding: 16px; border: 1px dashed var(--panel-line); }
+/* Round WB7a: the deletion requests' row actions. */
+.admin-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 /* Round WB6b: /get. */
 .site-list { max-width: 68ch; margin: 0 0 12px; padding-left: 1.2em; color: var(--soft); }
 .site-list li + li { margin-top: 6px; }

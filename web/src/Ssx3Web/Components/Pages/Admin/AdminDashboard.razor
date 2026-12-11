@@ -10,11 +10,17 @@
 @inject AuditStore Audit
 @inject AdminActions Actions
 @inject TimeProvider Time
+@inject DeletionStore Deletions
 
 <PageTitle>Admin · SSX 3 Online</PageTitle>
 
 <AdminShell Current="dashboard" AccessChanged="OnAccessAsync">
     <ChildContent Context="staff">
+        @if (waitingDeletions > 0)
+        {
+            <p class="site-notice" data-test="deletions-waiting">@(waitingDeletions == 1 ? "A rider is waiting" : $"{waitingDeletions} riders are waiting")
+                for their account to be deleted: <a class="admin-link" href="admin/deletions">Deletions</a>.</p>
+        }
         <div class="admin-panels">
             <HubPanel Title="Server" Cut="HubCut.M" data-test="server">
                 @if (status is null)
@@ -216,6 +222,8 @@
         }
     }
 
+    private int waitingDeletions;
+
     private async Task RefreshAsync(bool full)
     {
         var cancel = stop.Token;
@@ -233,6 +241,10 @@
         if (full && access.Can(Permissions.AuditView))
         {
             recent = await Audit.QueryAsync(new AuditQuery(Limit: 8), cancel);
+        }
+        if (full && access.Can(Permissions.AccountsDelete))
+        {
+            waitingDeletions = (await Deletions.OpenListAsync(cancel)).Count;       // round WB7a
         }
     }
 

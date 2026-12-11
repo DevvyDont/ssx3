@@ -72,6 +72,7 @@
     [
         ("dashboard", "Dashboard", "admin", true),
         ("accounts", "Accounts", "admin/accounts", staff.Can(Permissions.AccountsView)),
+        ("deletions", "Deletions", "admin/deletions", staff.Can(Permissions.AccountsDelete)),
         ("invites", "Invites", "admin/invites", staff.Can(Permissions.Invites)),
         ("races", "Races", "admin/races", staff.Can(Permissions.RacesView)),
         ("boards", "Boards", "admin/boards", staff.Can(Permissions.RunsModerate)),

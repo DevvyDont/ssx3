@@ -1,7 +1,7 @@
 @page "/legal/privacy"
 @* Round WB1 (WEB.md 4, 7 "Privacy"): the privacy notice for the closed alpha: exactly what the alpha stores (WEB.md
    section 2, "Privacy"). A draft until the site goes public (WB7, Q-WEB2); every round that stores something new
-   updates it. *@
+   updates it (round WB7a: what web.db keeps, the export and the deletion request). *@
 
 <PageTitle>Privacy - SSX 3 Online</PageTitle>
 
@@ -26,8 +26,17 @@
             Discord sign-in tells the server your Discord id and username only.</p>
 
         <h2 class="hub-title">This website</h2>
-        <p class="site-text">The website reads what it shows from the game server and stores nothing about you
-            itself. It runs no analytics, loads nothing from other sites, and its logs hold no network addresses.</p>
+        <p class="site-text">The website reads most of what it shows from the game server. It keeps a little of its
+            own:</p>
+        <ul>
+            <li>Your profile setting: whether your recent races show on your public profile.</li>
+            <li>Which builds of the game you downloaded from Get the game, how many times, and when first and last.</li>
+            <li>Your requests to delete your account, and what became of them.</li>
+            <li>For the alpha's team only: their role, and a log of what they did in the admin panel (which account,
+                and what changed: a rename, for example, keeps both names).</li>
+        </ul>
+        <p class="site-text">It runs no analytics, loads nothing from other sites, and its logs hold no network
+            addresses.</p>
         <p class="site-text">It sets cookies only when you sign in on it:</p>
         <ul>
             <li><strong>__Host-ssx3web</strong>: your sign-in on this browser. It holds your account number, your rider
@@ -43,9 +52,13 @@
         <p class="site-text">Other riders see your rider name, your riders and your race results. The alpha's team
             sees the rest, to run the alpha. Nothing is sold or shared with anyone else.</p>
 
-        <h2 class="hub-title">Deleting your account</h2>
-        <p class="site-text">Ask the alpha's team on its Discord server. They delete your account, its sign-in
-            records and its link to your Discord account. Your past race results stay, under the name "Deleted rider"
-            instead of yours.</p>
+        <h2 class="hub-title">Your copy, and deleting your account</h2>
+        <p class="site-text">"Download my data" on your account page gives you everything the game server and this
+            website hold about your account.</p>
+        <p class="site-text">To delete your account, ask on your account page (or ask the alpha's team on its Discord
+            server). An admin carries it out: the game server deletes your account, its sign-in records and its link to
+            your Discord account, and this website erases what it keeps about you. Your past race results and runs
+            stay, under the name "Deleted rider" instead of yours. The request itself stays as a number and its dates,
+            and the admin panel's log keeps its record of what the team did, the deletion included.</p>
     </HubPanel>
 </div>

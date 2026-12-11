@@ -34,6 +34,8 @@ public static partial class AdminServices
         services.AddSingleton<ProfileStore>();      // round WB4: web.db's profile settings (Q-WEB9)
         services.AddSingleton<NewsStore>();         // round WB6a: web.db's news and patch notes (Q-WEB11)
         services.AddSingleton<DownloadStore>();     // round WB6b: web.db's download counts (Q-WEB7)
+        services.AddSingleton<DeletionStore>();     // round WB7a: web.db's deletion requests (Q-WEB8)
+        services.AddSingleton<WebExport>();         // round WB7a: web.db's part of a rider's data export
         services.AddSingleton<Ssx3Web.Downloads.ClientDownloads>();   // round WB6b: the zip /get serves
         services.AddSingleton<StaffAccess>();
         services.AddSingleton<AdminActions>();

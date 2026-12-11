@@ -104,7 +104,12 @@ public sealed class AccountTests(SiteFixture site)
         Assert.Equal("ssx3-online-account.json", download.SuggestedFilename);
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync((await download.PathAsync())!,
             TestContext.Current.CancellationToken));
-        Assert.Equal(1003, json.RootElement.GetProperty("export").GetProperty("account").GetProperty("id").GetInt64());
+        var game = json.RootElement.GetProperty("game_server");
+        Assert.Equal(1003, game.GetProperty("export").GetProperty("account").GetProperty("id").GetInt64());
+        var web = json.RootElement.GetProperty("website");                 // round WB7a: web.db's part
+        Assert.True(web.GetProperty("profile").GetProperty("races_public").GetBoolean());
+        Assert.Equal(JsonValueKind.Array, web.GetProperty("deletion_requests").ValueKind);
+        Assert.Equal(JsonValueKind.Null, web.GetProperty("staff").ValueKind);
 
         // The answer itself: an attachment, never cached; and nothing without the session.
         var cookie = (await page.Context.CookiesAsync()).Single(c => c.Name == "__Host-ssx3web");

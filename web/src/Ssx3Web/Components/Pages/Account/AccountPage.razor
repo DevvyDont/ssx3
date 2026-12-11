@@ -2,12 +2,15 @@
 @* Round WB2 (WEB.md 4 "/account", 3.6): the signed-in rider's own account: the rider name (renamed with the hub's own
    rules and cooldown), the devices signed in to the game (each can be signed out), the data export, and signing out of
    the website. Static SSR with plain forms; every change is the hub's, made as this account (X-Actor). Round WB4:
-   the profile (a link to it, and whether its recent races are public: web.db, Q-WEB9) and the rider's own races. *@
+   the profile (a link to it, and whether its recent races are public: web.db, Q-WEB9) and the rider's own races.
+   Round WB7a (Q-WEB8): asking to delete the account (a typed confirmation; web.db), or withdrawing that request; an
+   admin carries it out. *@
 @attribute [Authorize]
 @inject HubClient Hub
 @inject StaffAccess Access
 @inject NavigationManager Navigation
 @inject ProfileStore Profiles
+@inject DeletionStore Deletions
 
 <PageTitle>Your account - SSX 3 Online</PageTitle>
 
@@ -119,11 +122,42 @@
         </HubPanel>
 
         <HubPanel Title="Your data" Cut="HubCut.M" Class="site-prose">
-            <p class="site-text">Everything the game server holds about your account, as a JSON file.</p>
+            <p class="site-text">Everything the game server and this website hold about your account, as a JSON file.</p>
             @* No download attribute: the answer's Content-Disposition makes it a download, and a failure is a
                redirect to this page with a notice, which the attribute would save as a file. *@
             <p><HubButton Kind="HubButtonKind.Secondary" Href="account/export" data-enhance-nav="false">Download my
                 data</HubButton></p>
+        </HubPanel>
+
+        <HubPanel Title="Delete your account" Cut="HubCut.M" Class="site-prose" data-test="delete">
+            @if (deletion is { } asked)
+            {
+                <p class="site-text">You asked to delete your account on @AccountText.Date(asked.RequestedAt). An admin
+                    carries it out; until then everything works as before, and you can change your mind.</p>
+                <form method="post" @formname="withdraw" @onsubmit="WithdrawAsync">
+                    <AntiforgeryToken />
+                    <HubButton Type="submit" Kind="HubButtonKind.Secondary">Withdraw the request</HubButton>
+                </form>
+            }
+            else
+            {
+                <p class="site-text">Deleting your account removes your rider name, your sign-ins and the link to your
+                    Discord account from the game server, and what this website keeps about you. Your runs stay on the
+                    boards and in race results as "Deleted rider". Your invite stays used: coming back needs a new
+                    one.</p>
+                <p class="site-text">An admin carries out the request. Download your data first if you want a copy.</p>
+                <form method="post" @formname="delete" @onsubmit="RequestDeletionAsync" class="site-form">
+                    <AntiforgeryToken />
+                    <label class="site-label" for="delete-confirm">Type @ConfirmWord to confirm</label>
+                    <input id="delete-confirm" class="site-input" name="DeleteConfirm" autocomplete="off" required
+                           maxlength="40" aria-describedby="@(deleteError is null ? null : "delete-error")" />
+                    @if (deleteError is not null)
+                    {
+                        <p id="delete-error" class="site-error" role="alert">@deleteError</p>
+                    }
+                    <HubButton Type="submit" Kind="HubButtonKind.Secondary">Ask to delete my account</HubButton>
+                </form>
+            }
         </HubPanel>
     }
 
@@ -144,6 +178,8 @@
     private string? deviceError;
     private bool racesPublic = true;
     private IReadOnlyList<HubRace>? races;
+    private DeletionRequest? deletion;
+    private string? deleteError;
 
     [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
 
@@ -155,6 +191,8 @@
 
     [SupplyParameterFromForm(FormName = "privacy")] private string? RacesShown { get; set; }
 
+    [SupplyParameterFromForm(FormName = "delete")] private string? DeleteConfirm { get; set; }
+
     [SupplyParameterFromQuery(Name = "done")] private string? Done { get; set; }
 
     private string? Notice => Done switch
@@ -162,6 +200,8 @@
         "renamed" => "Your rider name is changed. The game shows it the next time it signs in.",
         "device" => "That device is signed out.",
         "privacy" => "Your profile setting is saved.",
+        "delete-asked" => "Your request to delete your account is in. An admin carries it out; you can withdraw it below until then.",
+        "delete-withdrawn" => "Your request is withdrawn: your account stays.",
         _ => null,
     };
 
@@ -178,6 +218,7 @@
         var reply = await Hub.GetAccountAsync(id, Cancel);
         account = reply is { Outcome: HubOutcome.Ok, Value.Account: { } a } ? a : null;
         racesPublic = await Profiles.RacesPublicAsync(id, Cancel);
+        deletion = await Deletions.OpenForAsync(id, Cancel);
         if (account is not null)
         {
             var list = await Hub.GetRacesAsync(id, null, null, false, null, 10, Cancel);
@@ -194,6 +235,34 @@
         // A checkbox sends its value only when ticked: the form's post without it means "hide".
         await Profiles.SetRacesPublicAsync(id, RacesShown == "on", Cancel);
         Navigation.NavigateTo("account?done=privacy");
+    }
+
+    /// <summary>The rider name (or "delete" before one is chosen), typed to confirm a deletion request.</summary>
+    private string ConfirmWord => account is { NameSet: true } a ? a.Name : "delete";
+
+    private async Task RequestDeletionAsync()
+    {
+        if (account is null || await Me() is not { } id)
+        {
+            return;
+        }
+        if (!string.Equals(DeleteConfirm?.Trim(), ConfirmWord, StringComparison.OrdinalIgnoreCase))
+        {
+            deleteError = $"Type {ConfirmWord} exactly to ask for the deletion.";
+            return;
+        }
+        await Deletions.RequestAsync(id, account.NameSet ? account.Name : "", Cancel);
+        Navigation.NavigateTo("account?done=delete-asked");
+    }
+
+    private async Task WithdrawAsync()
+    {
+        if (await Me() is not { } id)
+        {
+            return;
+        }
+        await Deletions.WithdrawAsync(id, Cancel);
+        Navigation.NavigateTo("account?done=delete-withdrawn");
     }
 
     private async Task RenameAsync()

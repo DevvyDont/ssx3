@@ -563,7 +563,7 @@ public sealed class AdminPageTests : HubTestContext
             .Add(s => s.Current, "audit")
             .Add(s => s.ChildContent, (RenderFragment<StaffView>)(_ => b => b.AddContent(0, "audit rows"))));
         shell.WaitForAssertion(() => Assert.Contains("audit rows", shell.Markup, StringComparison.Ordinal));
-        Assert.Equal(["Dashboard", "Accounts", "Invites", "Races", "Boards", "Crash reports", "News", "Staff", "Audit log"],
+        Assert.Equal(["Dashboard", "Accounts", "Deletions", "Invites", "Races", "Boards", "Crash reports", "News", "Staff", "Audit log"],
             shell.FindAll(".admin-nav__link").Select(a => a.TextContent));
         Assert.Equal("Kestrel · Root admin", shell.Find(".admin-nav__who").TextContent);
     }
