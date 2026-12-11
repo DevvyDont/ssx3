@@ -48,6 +48,8 @@ extern tBEStatDefault cBELibrary_statDefault[];         // be/belibrary: each ch
 int cBELibrary_getProfileIndex(int index);              // be/belibrary: a race rider's profile (2: a computer)
 signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race rider's character
 int cBENewPlayerInterface_isMissionMan(int index);      // be: a mission rider (its attributes are 0.5)
+extern "C" int cBEBAGTInterface_chooseUberVar(void* self, int rider, int idx, int second);  // be/beintbagt
+extern "C" int PcRaceUberGrab(int g);                    // pc/net/race.cpp: the grabs with ubers (kGrabDB indices)
 
 namespace {
 
@@ -184,7 +186,8 @@ unsigned int RiderGroup(cRider* r, int g)
         h.i(r->PissedOffType);
         break;
     case 9: {   // stats (round N3F): what the attribute getters read (be/beintstat, beintplayer): the rider's
-                // profile and character, their row of the working table, the character's maxima, the forced level
+                // profile and character, their row of the working table, the character's maxima, the forced level;
+                // round DS: what the uber getters read (be/beintbagt)
         int p = cBELibrary_getProfileIndex(r->mAIIndex), c = cBELibrary_getCharacterID(r->mAIIndex);
         h.i(p);
         h.i(c);
@@ -198,6 +201,13 @@ unsigned int RiderGroup(cRider* r, int g)
         }
         h.i(r->mStatsIndex);
         h.i(cBENewPlayerInterface_isMissionMan(r->mAIIndex));
+        // round DS (SESSION.md section 37): the rider's uber tricks, each grab's two variants as the uber getters
+        // choose them (cBEBAGTInterface_chooseUberVar: the staged trick records, a career's store choice): a machine
+        // that rides another choice differs from the race's first tick, not at the trick (0.6.2's r0.mat at 2490)
+        for (int g = 0; g < 6; g++) {
+            h.i(cBEBAGTInterface_chooseUberVar(0, r->mAIIndex, PcRaceUberGrab(g), 0));
+            h.i(cBEBAGTInterface_chooseUberVar(0, r->mAIIndex, PcRaceUberGrab(g), 1));
+        }
         break;
     }
     default:    // rel: the per-opponent table (rider-vs-rider timing)

@@ -16,6 +16,7 @@
 #include "../tracks/packs.h"
 #include "../ui/ui.h"
 #include "../classic.h"
+#include "../net/race.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
 #include "../../host/plat/savefs.h"
@@ -379,6 +380,7 @@ int Send(PcHubRequest& r)
     r.id = ++c.nextId;
     r.riders = PcHubGetRiders();
     PcHubLooksFill(&r.riders);          // round H4: each rider's career look goes with the list
+    PcHubUbersFill(&r.riders, r.ubers); // round DS: and its career uber tricks
     c.backend->send(r);
     return r.id;
 }
@@ -1210,6 +1212,12 @@ void PcHubLooksFill(PcHubRiders* r)
 {
     for (int i = 0; i < kPcHubSlots; i++)
         PcHubLookOf(r->rank[i].character, r->rank[i].items);
+}
+
+void PcHubUbersFill(const PcHubRiders* r, unsigned char out[kPcHubSlots][kPcHubUberGrabs])
+{
+    for (int i = 0; i < kPcHubSlots; i++)
+        PcRaceOwnUbers(r->rank[i].character, out[i]);
 }
 
 void PcHubDefaultRiders(PcHubRiders* r)

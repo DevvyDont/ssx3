@@ -55,6 +55,7 @@
 #include "be/bedbprofile.h"
 #include "be/beintoption.h"
 #include "be/beintscore.h"
+#include "be/beintbagt.h"
 #include "fe/bxloadindicator.h"
 #include "fe/ovstate.h"
 #include "fe/ovstatemanager.h"
@@ -103,6 +104,7 @@ extern "C" void exit(int code) __attribute__((noreturn));
 extern cBERaceDB cBELibrary_raceDB;                     // the submitted race (cBENewRaceInterface::submit)
 extern cBECharProfileDB cBELibrary_profileLib[][10];    // be/belibrary, [3][10]: players 1, 2, the computers
 extern tBEStatDB cBEStatInterface_currentStat[][10];    // be/beintplayer, [3][10]: the attributes a race reads
+extern unsigned char cBEBAGTInterface_stagedTricks[];   // be/beintbagt, [3][10] records of 0x1FE: the riders' ubers
 extern tBEStatDefault cBELibrary_statDefault[];         // be/belibrary: each character's start and maximum levels
 extern char cBELibrary_highScores[];                    // be/belibrary: the 26 top-5 tables (the options save's)
 extern "C" void* cBELibrary_getHighScoreTable(int location, int event);    // be/belibrary: one of them, or null
@@ -302,6 +304,14 @@ tBERuleOptionDB sBootRules, sOwnRules, sRaceRules, sTickOwnRules;
 // back), which a career or a save in this process leaves as it was: pinned with the profiles.
 enum { kStatBytes = 3 * 10 * sizeof(tBEStatDB) };
 unsigned char sOwnStats[kStatBytes];
+// Round DS (SESSION.md section 37): the uber tricks a race rides with are not the profiles' trick records either but
+// the BAGT interface's staged copy of them (cBEBAGTInterface_stagedTricks, [3 profiles][10 characters] records of
+// 0x1FE bytes: cBEBAGTInterface::discard fills it from the profiles' mTrickChoices; a save's load and the uber-trick
+// store change it), which cBEBAGTInterface_chooseUberVar reads: a career's store choice made a player's uber at level 5
+// another animation on their machine than on the server's (r0.mat at tick 2490, 0.6.2). Pinned with the profiles: the
+// boot's records, then each human's own choice from the descriptor (PcRaceDesc::ubers, ApplyUbers).
+enum { kTrickRecordBytes = 0x1FE, kTrickBytes = 3 * 10 * kTrickRecordBytes };
+unsigned char sOwnTricks[kTrickBytes];
 // Round RS (fork issue #11): the top-5 tables (cBELibrary_highScores: 26 tables of 5 entries of 20 bytes, the options
 // save's, which the records screen saves). An event's end enters the scores of its slots 0 and 1 (the game's two human
 // profiles, cBEScoreInterface::processEventRiderStats), whoever plays here, ridden on maxed stats: the player's own
@@ -321,8 +331,10 @@ int sProfilesPinned;
 // changes stay in the race's set (RaceTablesOut), and a replay frame's restore writes into it (replay_frame_restore).
 unsigned char* sRaceProfiles;
 unsigned char sRaceStats[kStatBytes];
+unsigned char sRaceTricks[kTrickBytes];      // round DS: the race's staged trick records, as sRaceStats
 unsigned char* sTickOwnProfiles;
 unsigned char sTickOwnStats[kStatBytes];
+unsigned char sTickOwnTricks[kTrickBytes];
 int sResultsTables;                         // 1: the race's tables are kept (its end to the leave)
 int sResultsTablesIn;                       // 1: a results tick runs on them (tick_input to tick_end)
 
@@ -406,6 +418,7 @@ void UnpinProfiles()
     RestoreHighScores("the race's end");
     memcpy(cBELibrary_profileLib, Table(&sOwnProfiles), kProfileBytes);
     memcpy(cBEStatInterface_currentStat, sOwnStats, sizeof sOwnStats);
+    memcpy(cBEBAGTInterface_stagedTricks, sOwnTricks, kTrickBytes);      // round DS
     cBERules_mRules = sOwnRules;
     sProfilesPinned = 0;
 }
@@ -417,6 +430,7 @@ void KeepRaceTables()
         return;
     memcpy(Table(&sRaceProfiles), cBELibrary_profileLib, kProfileBytes);
     memcpy(sRaceStats, cBEStatInterface_currentStat, sizeof sRaceStats);
+    memcpy(sRaceTricks, cBEBAGTInterface_stagedTricks, kTrickBytes);     // round DS
     sRaceRules = cBERules_mRules;
     sResultsTables = 1;
 }
@@ -431,8 +445,10 @@ void RaceTablesIn()
         return;
     memcpy(Table(&sTickOwnProfiles), cBELibrary_profileLib, kProfileBytes);
     memcpy(sTickOwnStats, cBEStatInterface_currentStat, sizeof sTickOwnStats);
+    memcpy(sTickOwnTricks, cBEBAGTInterface_stagedTricks, kTrickBytes);  // round DS
     memcpy(cBELibrary_profileLib, Table(&sRaceProfiles), kProfileBytes);
     memcpy(cBEStatInterface_currentStat, sRaceStats, sizeof sRaceStats);
+    memcpy(cBEBAGTInterface_stagedTricks, sRaceTricks, kTrickBytes);
     sTickOwnRules = cBERules_mRules;
     cBERules_mRules = sRaceRules;
     sResultsTablesIn = 1;
@@ -455,9 +471,11 @@ void RaceTablesOut()
         return;
     memcpy(Table(&sRaceProfiles), cBELibrary_profileLib, kProfileBytes);
     memcpy(sRaceStats, cBEStatInterface_currentStat, sizeof sRaceStats);
+    memcpy(sRaceTricks, cBEBAGTInterface_stagedTricks, kTrickBytes);     // round DS
     sRaceRules = cBERules_mRules;
     memcpy(cBELibrary_profileLib, Table(&sTickOwnProfiles), kProfileBytes);
     memcpy(cBEStatInterface_currentStat, sTickOwnStats, sizeof sTickOwnStats);
+    memcpy(cBEBAGTInterface_stagedTricks, sTickOwnTricks, kTrickBytes);
     cBERules_mRules = sTickOwnRules;
     sResultsTablesIn = 0;
 }
@@ -578,6 +596,72 @@ void ApplyLooks(const PcRaceDesc& d)
         HostLog("race", "look: slot %d (%s, profile %d): %d bolts (look %08x), %d refused (first %d); shown %08x of %d",
                 i, PcHubCharacterName(o.character), profile, items, PcHubLookHash(look, o.character), refused,
                 first, shownHash, shown);
+    }
+}
+
+/** Round DS: the staged trick record of profile @p p, character @p c (85 grab entries of 6 bytes). */
+unsigned char* Tricks(int p, int c)
+{
+    return cBEBAGTInterface_stagedTricks + (p * 10 + c) * kTrickRecordBytes;
+}
+
+/** Round DS: the grabs with ubers (kGrabDB's records with numUbers: L2, L1, R1, R2, L2 + L1, R1 + R2). */
+const int kUberGrab[kPcRaceUberGrabs] = {kGrabButtons_L2, kGrabButtons_L1, kGrabButtons_R1, kGrabButtons_R2,
+                                         kGrabButtons_L2L1, kGrabButtons_R1R2};
+
+/** Round DS: a second-tier variant the uber-trick store offers for uber grab @p g (2 .. kGrabDB's numUbers - 1). */
+int UberOk(int g, int v)
+{
+    return v >= 2 && v < kGrabDB[kUberGrab[g]].numUbers;
+}
+
+/**
+ * Round DS (SESSION.md section 37): the uber tricks a descriptor race rides with, the same on every machine whatever
+ * career, save or store choice this process holds: every profile's staged trick records from the pinned (boot)
+ * profiles' mTrickChoices (cBEBAGTInterface::discard's copy, done here without the interface), then each human slot's
+ * own second-tier variants from the descriptor (PcRaceDesc::ubers; 0: the character's default) on the record its
+ * rider reads (its profile, 0 or 1, and character). Two humans on one profile with one character share a record: the
+ * first one's choice stays (as ApplyLooks). Logs each human's ubers and how many of this machine's own differed (a
+ * career's choice, the race's now).
+ */
+void ApplyUbers(const PcRaceDesc& d)
+{
+    int differ[3] = {0, 0, 0};
+    for (int p = 0; p < 3; p++)
+        for (int c = 0; c < 10; c++) {
+            differ[p] += memcmp(Tricks(p, c), cBELibrary_profileLib[p][c].mTrickChoices, kTrickRecordBytes) != 0;
+            memcpy(Tricks(p, c), cBELibrary_profileLib[p][c].mTrickChoices, kTrickRecordBytes);
+        }
+    HostLog("race", "uber tricks: this machine's staged trick records that differ from the boot profiles' (profiles 0, "
+            "1, computers): %d, %d, %d of 10; the race's: the boot's, then the humans' own", differ[0], differ[1],
+            differ[2]);
+    int done[kPcRaceSlots], n = 0;
+    for (int i = 0; i < d.humans && i < kPcRaceSlots; i++) {
+        const PcRaceSlot& o = d.slot[i];
+        if (o.controller < 0 || o.character < 0 || o.character >= 10)
+            continue;
+        const int profile = o.flags & 1, key = profile * 10 + o.character;
+        int shared = 0, own = 0, set = 0;
+        for (int k = 0; k < n; k++)
+            shared |= done[k] == key;
+        unsigned char* rec = Tricks(profile, o.character);
+        const unsigned char* mine = sOwnTricks + (rec - cBEBAGTInterface_stagedTricks);
+        char line[96];
+        int m = 0;
+        for (int g = 0; g < kPcRaceUberGrabs; g++) {
+            unsigned char* b = rec + kUberGrab[g] * 6 + 1;     // the entry's second chosen-variant byte
+            if (!shared && d.ubers[i][g]) {
+                *b = d.ubers[i][g];
+                set++;
+            }
+            own += mine[kUberGrab[g] * 6 + 1] != *b;
+            m += snprintf(line + m, sizeof line - (size_t)m, " %d", *b);
+        }
+        if (!shared)
+            done[n++] = key;
+        HostLog("race", "the race's uber tricks: slot %d (%s, profile %d):%s (%s); this machine's own record differs "
+                "in %d", i, PcHubCharacterName(o.character), profile, line, shared ? "shares an earlier slot's record"
+                : set ? "the descriptor's" : "the character's defaults", own);
     }
 }
 
@@ -1132,12 +1216,40 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
             n = Add(buf, size, n, " %u", d->look[i][k] - 1u);
         n = Add(buf, size, n, "\n");
     }
+    for (int i = 0; i < kPcRaceSlots; i++)       // round DS: the humans' uber tricks
+        if (d->ubers[i][0])
+            n = Add(buf, size, n, "ubers %d %d %d %d %d %d %d\n", i, d->ubers[i][0], d->ubers[i][1], d->ubers[i][2],
+                    d->ubers[i][3], d->ubers[i][4], d->ubers[i][5]);
     if (d->format)
         n = Add(buf, size, n, "format %s\n", PcNetFormatName(d->format));     // round OM1a
     n = PcNetMatchFormat(&d->match, buf, size, n);       // round OL1a: heats, contact, the host
     if (!d->fr.on && d->fr.end > 0)
         n = Add(buf, size, n, "end %d\n", d->fr.end);      // round OL1a: the host's end (a test stand-in) in any event
     return PcNetFreeRideFormat(&d->fr, buf, size, n);    // round OF1
+}
+
+extern "C" int PcRaceUberGrab(int g)
+{
+    return g >= 0 && g < kPcRaceUberGrabs ? kUberGrab[g] : -1;
+}
+
+extern "C" int PcRaceOwnUbers(int character, unsigned char out[kPcRaceUberGrabs])
+{
+    memset(out, 0, kPcRaceUberGrabs);
+    if (character < 0 || character >= 10)
+        return 0;
+    // the player's own: the live records outside a descriptor race, the copy kept from its load while one runs
+    const unsigned char* rec = (sProfilesPinned ? sOwnTricks : cBEBAGTInterface_stagedTricks)
+                               + character * kTrickRecordBytes;
+    for (int g = 0; g < kPcRaceUberGrabs; g++) {
+        const int v = rec[kUberGrab[g] * 6 + 1];
+        if (!UberOk(g, v)) {
+            memset(out, 0, kPcRaceUberGrabs);
+            return 0;
+        }
+        out[g] = (unsigned char)v;
+    }
+    return 1;
 }
 
 namespace {
@@ -1248,6 +1360,14 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
                 ok = ParseName(a + m, slotNames[i], (int)sizeof slotNames[i]);
         } else if (!strcmp(key, "look")) {
             ok = ParseLook(a, d);           // round N8
+        } else if (!strcmp(key, "ubers")) {
+            int i, v[kPcRaceUberGrabs];     // round DS: a human's uber tricks (second-tier variants)
+            ok = sscanf(a, "%d %d %d %d %d %d %d", &i, v, v + 1, v + 2, v + 3, v + 4, v + 5) == 7 && i >= 0
+                 && i < kPcRaceSlots;
+            for (int g = 0; ok && g < kPcRaceUberGrabs; g++) {
+                ok = UberOk(g, v[g]);
+                d->ubers[i][g] = (unsigned char)v[g];
+            }
         } else if (!strcmp(key, "format")) {
             ok = PcNetFormatParse(a, &d->format);   // round OM1a: showoff (jam: refused below until round OM1b)
         } else if ((ok = PcNetMatchParseKey(key, a, &d->match)) >= 0) {
@@ -2116,6 +2236,7 @@ void Submit()
     if (!sProfilesPinned) {
         memcpy(Table(&sOwnProfiles), cBELibrary_profileLib, kProfileBytes);
         memcpy(sOwnStats, cBEStatInterface_currentStat, sizeof sOwnStats);
+        memcpy(sOwnTricks, cBEBAGTInterface_stagedTricks, kTrickBytes);  // round DS
         sOwnRules = cBERules_mRules;
         memcpy(sOwnHighScores, cBELibrary_highScores, kHighScoreBytes);     // round RS: the player's own records
         sHighScoresKept = 1;
@@ -2123,6 +2244,7 @@ void Submit()
     }
     memcpy(cBELibrary_profileLib, Table(&sBootProfiles), kProfileBytes);
     ApplyLooks(d);                          // round N8: the lobby's looks on the riders' records
+    ApplyUbers(d);                          // round DS: the boot's uber tricks, then each human's own
     cBERules_mRules = sBootRules;           // round H3: My Rules as the boot's (every machine alike)
     if (getenv("SSX3_RACE_RECORDS_TEST")) {
         // a test fault (round RS, fork issue #11): the race's top-5 table emptied (a trick event's scores 0, a timed

@@ -31,8 +31,9 @@
 # ("the race tables HASH": the boot's profiles and rules every online race starts from) that differ between the
 # clients and the races' servers. --save S starts the client "you" from a save folder instead of an empty one: S =
 # fixture makes one (tools/online/save_fixture.py: a career save whose records differ from the boot's, from the exe's
-# own profile 0, SSX3_NET_TABLES_DUMP: one boot of about 30 s more), else S is a folder (mc0/ and pc/, copied; never a
-# player's real %APPDATA%\SSX3: a copy). Round N6's desync rode only with a loaded save.
+# own profile 0, SSX3_NET_TABLES_DUMP: one boot of about 30 s more; round DS: every uber choice changed as well), else
+# S is a folder (mc0/ and pc/, copied; never a player's real %APPDATA%\SSX3: a copy). Round N6's desync rode only
+# with a loaded save; so did 0.6.2's uber (SESSION.md section 37).
 # Round N7: --humans 6 runs play\ssx3_hub.bat 6's set-up instead of Quick Match: you create the lobby (the stub's
 # first lobby code, K7M2QA), five hidden partners (Partner1-5, the defaults) join it and ready, you start it with six;
 # the run stops after race 1's results. Every run checks each rider's points, boost meter and start handicap in every
@@ -336,8 +337,9 @@ EOB
         done
         echo exit > "$ldir/fixture/ctl"
         for ((w = 0; w < 30; w++)); do [ -f "$ldir/fixture/exit.txt" ] && break; sleep 1; done
+        # round DS: every uber choice changed too (SESSION.md section 37: the race must ride the descriptor's)
         if python3 "$FORK/tools/online/save_fixture.py" --tables "$ldir/fixture/tables.bin" --out "$ldir/you" \
-                > "$r/fixture.txt" 2>&1; then
+                --ubers rotate > "$r/fixture.txt" 2>&1; then
             echo "[$name] ok: the fixture save ($(tail -1 "$r/fixture.txt" | sed 's/.*bytes, //'))"
         else
             echo "[$name] FAIL: no fixture save ($(tail -1 "$r/fixture.txt"))"; FAIL=1

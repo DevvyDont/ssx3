@@ -1374,8 +1374,9 @@ struct HttpBackend : public PcHubBackend {
         setAuth(authNow.state, authNow.why, authNow.text, true);
     }
 
-    /** The Riders list as the value of "riders", then round H4's "looks" (each rank's shown bolt ids). */
-    void riders(const PcHubRiders& r, char* out, int size)
+    /** The Riders list as the value of "riders", then round H4's "looks" (each rank's shown bolt ids) and round DS's
+     *  "ubers" (each rank's career uber tricks, the second-tier variants; [] for the character's defaults). */
+    void riders(const PcHubRiders& r, const unsigned char (*ubers)[kPcHubUberGrabs], char* out, int size)
     {
         int n = snprintf(out, size, "[%d,%d,%d,%d,%d,%d],\"looks\":[", r.rank[0].character, r.rank[1].character,
                          r.rank[2].character, r.rank[3].character, r.rank[4].character, r.rank[5].character);
@@ -1385,6 +1386,14 @@ struct HttpBackend : public PcHubBackend {
                 n += snprintf(out + n, size - n, "%s%d", j ? "," : "", r.rank[k].items[j] - 1);
             if (n < size)
                 n += snprintf(out + n, size - n, "]");
+        }
+        if (n < size)
+            n += snprintf(out + n, size - n, "],\"ubers\":[");
+        for (int k = 0; k < kPcHubSlots && n < size; k++) {
+            const unsigned char* u = ubers[k];
+            n += u[0] ? snprintf(out + n, size - n, "%s[%d,%d,%d,%d,%d,%d]", k ? "," : "", u[0], u[1], u[2], u[3],
+                                 u[4], u[5])
+                      : snprintf(out + n, size - n, "%s[]", k ? "," : "");
         }
         if (n < size)
             snprintf(out + n, size - n, "]");
@@ -1420,14 +1429,14 @@ struct HttpBackend : public PcHubBackend {
             pthread_mutex_unlock(&mu);
             return;
         }
-        char path[96], body[3072], rid[2560], set[512];
+        char path[96], body[4096], rid[3072], set[512];
         const char* method = "POST";
         bool hasBody = true;
         int lid, tk, race;
         pthread_mutex_lock(&mu);
         lid = lobbyId, tk = ticket, race = raceId;
         pthread_mutex_unlock(&mu);
-        riders(r.riders, rid, sizeof rid);
+        riders(r.riders, r.ubers, rid, sizeof rid);
         snprintf(body, sizeof body, "{}");
         if (r.kind == kPcHubReqQueue || r.kind == kPcHubReqLobbyCreate || r.kind == kPcHubReqLobbyJoin) {
             // round H3: these carry the data hash (TOKENS.md 5): wait for it (the hub's first pump starts it), 30 s

@@ -33,6 +33,7 @@ enum {
     kPcHubNameMax = 13,         ///< a rider name: 3-12 characters and the NUL (the race descriptor's 12 bytes)
     kPcHubCodeLen = 6,          ///< a lobby code's characters
     kPcHubLookItems = 64,       ///< a look's shown bolts (round H4: the career record's flag 0x10 items)
+    kPcHubUberGrabs = 6,        ///< round DS: a rider's uber tricks (pc/net/race.h kPcRaceUberGrabs)
     kPcHubLookProfile = 8,      ///< round H4: profile index of FE rider 0's look; rider i's is this + i (hubscene)
     kPcHubTextMax = 96,         ///< an event's text, a status message
     kPcHubBuildMax = 64,        ///< round VS: a build id (host_build.py's at most 48 characters)
@@ -491,6 +492,9 @@ struct PcHubRequest {
     int id;
     int kind;                   ///< PcHubRequestKind
     PcHubRiders riders;         ///< riders, queue, create, join: the account's riders
+    /** Round DS: each rank's career uber tricks (PcRaceOwnUbers; a rank all 0: the character's defaults), sent with
+     *  the riders ("ubers"): every machine of an online race rides each human's own (the descriptor's ubers lines). */
+    unsigned char ubers[kPcHubSlots][kPcHubUberGrabs];
     PcHubQueueRequest queue;
     PcHubLobbySettings settings;
     char code[kPcHubCodeLen + 1];
@@ -665,6 +669,8 @@ int PcHubNameValid(const char* name, char* why, int size);
 int PcHubLookOf(int character, unsigned short* items);
 /** Fills every rank of @p r with its character's career look (PcHubLookOf): what the service is sent. */
 void PcHubLooksFill(PcHubRiders* r);
+/** Round DS: each rank's career uber tricks (PcRaceOwnUbers) into @p out, in @p r's rank order. */
+void PcHubUbersFill(const PcHubRiders* r, unsigned char out[kPcHubSlots][kPcHubUberGrabs]);
 /**
  * Round N8: builds look @p items (PcHubLook::items) on character record @p record (a cBECharProfileDB with its bolt
  * map) of @p profile and @p character, as the lobby builds a member's: the character's starting bolts

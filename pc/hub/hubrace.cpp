@@ -185,7 +185,7 @@ static void LogRules()
 {
     static const char* const kSkip[] = {"ssx3race", "difficulty", "race_time", "bam", "mission", "ai", "riders",
                                         "gates", "players", "seed", "intro", "rider_streams", "stats_max", "slot",
-                                        "name", "look"};
+                                        "name", "look", "ubers"};
     PcRaceDesc d;
     char text[kPcRaceTextMax], out[256];
     if (!PcRaceGetDesc(&d) || PcRaceFormat(&d, text, sizeof text) <= 0)

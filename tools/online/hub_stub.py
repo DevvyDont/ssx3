@@ -458,6 +458,27 @@ def auth_self_test():
         S.next_race, S.port = S.next_race - 3, port     # (not started: no race id or port spent)
         check("AI riders off: a Race's descriptor has no AI (ai 0, riders 2; round PM)",
               "ai 0" in noai and "riders 2" in noai and "humans 2" in noai)
+        # round DS: the humans' career uber tricks: an invalid rank is its defaults; "ubers" lines only with a race
+        # server that takes them and every human's client having sent its own (a client before DS refuses the key)
+        keep, port = (SERVER_KEYS.get("ubers"), [a.ubers for a in two]), S.port
+        riders_of({"ubers": [[2, 2, 3, 3, 2, 10], [], [1, 2, 3, 3, 2, 9], [2, 2, 3, 3, 2], [2, 2, 3, 3, 2, 11],
+                             [2, 2, 3, True, 2, 9]]}, two[0])
+        check("ubers: the riders' body's ranks kept when valid, else the defaults ([])",
+              two[0].ubers == [[2, 2, 3, 3, 2, 10], [], [], [], [], []])
+        SERVER_KEYS["ubers"], two[0].ubers, two[1].ubers = True, [[2, 2, 3, 3, 2, 10]] * 6, None
+        ur = Race(two, dict(bc, mode=0), None)
+        lines = [ur.uber_lines()]
+        two[1].ubers = [[]] * 6
+        lines.append(ur.uber_lines())
+        two[1].ubers = [[5, 4, 3, 2, 10, 2]] * 6
+        lines.append([x for x in ur.descriptor().splitlines() if x.startswith("ubers")])
+        SERVER_KEYS["ubers"] = False
+        lines.append(ur.uber_lines())
+        S.next_race, S.port = S.next_race - 1, port     # (not started: no race id or port spent)
+        SERVER_KEYS["ubers"], (two[0].ubers, two[1].ubers) = keep[0], keep[1]
+        check(f"ubers: the descriptor's lines (none while a client sent none, or for the defaults, or for a server "
+              f"before DS) {lines}", lines == [[], ["ubers 0 2 2 3 3 2 10"],
+                                               ["ubers 0 2 2 3 3 2 10", "ubers 1 5 4 3 2 10 2"], []])
         check("backcountry: a Race's descriptor (path 2, mode 0, event 0, 4 AI) and a Jam's (mode 6, event 5, no AI)",
               all(x in texts[0] for x in ("location 15", "path 2", "mode 0", "event 0", "ai 4", "riders 6"))
               and all(x in texts[1] for x in ("location 15", "path 2", "mode 6", "event 5", "ai 0", "riders 2")))
@@ -1686,6 +1707,7 @@ def server_keys():
         SERVER_KEYS["ol1a"] = True
         SERVER_KEYS["jam"] = b"format jam is not available yet" not in exe and bool(exe)
         SERVER_KEYS["jam_two"] = OLD_JAM_REFUSAL in exe      # round SJ: a server before SJ: a Jam of 2-6 only
+        SERVER_KEYS["ubers"] = UBERS_MARK in exe             # round DS: the descriptor's ubers lines
         log(f"race server: Jam {'runs' if SERVER_KEYS['jam'] else 'not available yet (round OM1b)'}"
             + (" (2-6 humans: a race server before round SJ)" if SERVER_KEYS["jam_two"] else ""))
     return SERVER_KEYS
@@ -1724,6 +1746,8 @@ class Account:
         self.name_changed = 0.0
         self.riders = [4, 0, 8, 5, 9, 6]       # the game's default list until PUT /v1/me/riders
         self.looks = [[] for _ in range(6)]    # round H4: each rank's look, its shown bolt ids ([]: default gear)
+        self.ubers = None                      # round DS: each rank's career uber tricks ([]: the defaults); None:
+                                               # this client sent none (a build before DS: no ubers lines then)
         self.events = None                     # the open event stream's queue
         self.ticket = None
         self.queue_key = ("race", "")           # round OL1b: Quick Match's event and format
@@ -2939,7 +2963,22 @@ class Race:
             look = acc.looks[k] if 0 <= k < len(acc.looks or []) else []
             if look:
                 lines.append(f"look {s} " + " ".join(str(i) for i in look[:LOOK_MAX]))
+        lines += self.uber_lines()
         return "\n".join(lines) + "\n"
+
+    def uber_lines(self):
+        """Round DS (SESSION.md section 37): each human's career uber tricks of the rider assigned ("ubers <slot> v x
+        6"), so every machine rides the player's own choice; none (every machine on the defaults) unless the race
+        server takes the lines and every human's client sent its ubers (a client before round DS refuses the key)."""
+        if not server_keys().get("ubers") or any(acc.ubers is None for acc in self.humans):
+            return []
+        lines = []
+        for s, (acc, ch) in enumerate(zip(self.humans, self.chars)):
+            k = acc.riders.index(ch) if ch in acc.riders else -1
+            u = acc.ubers[k] if 0 <= k < len(acc.ubers) else []
+            if uber_ok(u) and u:
+                lines.append(f"ubers {s} " + " ".join(str(v) for v in u))
+        return lines
 
     def start(self):
         os.makedirs(os.path.join(self.dir, "server"), exist_ok=True)
@@ -4969,8 +5008,20 @@ def look_ok(look):
             and all(isinstance(i, int) and 0 <= i < 65535 for i in look))
 
 
+UBER_VARIANTS = (6, 6, 6, 6, 11, 11)   # round DS: kGrabDB's uber variants of the grabs L2, L1, R1, R2, L2+L1, R1+R2
+UBERS_MARK = b"the race's uber tricks"     # round DS: in a race server that takes "ubers" lines (its log's text)
+
+
+def uber_ok(u):
+    """Round DS: one rider's uber tricks: [] (the character's defaults) or each grab's second-tier variant, one the
+    career's uber-trick store offers (2 .. the grab's variants - 1; pc/net/race.cpp UberOk)."""
+    return isinstance(u, list) and (not u or len(u) == 6 and all(
+        isinstance(v, int) and not isinstance(v, bool) and 2 <= v < n for v, n in zip(u, UBER_VARIANTS)))
+
+
 def riders_of(body, acc):
-    """The Riders list and (round H4) its looks, in rank order. @return True when either changed."""
+    """The Riders list and (round H4) its looks, in rank order; round DS: each rank's career uber tricks ("ubers",
+    a rank that is not valid: its defaults). @return True when the riders or looks changed."""
     before = (list(acc.riders), [list(x) for x in acc.looks])
     r = body.get("riders")
     if isinstance(r, list) and len(r) == 6 and len(set(r)) == 6 and all(isinstance(c, int) and 0 <= c < 10 for c in r):
@@ -4978,6 +5029,9 @@ def riders_of(body, acc):
     looks = body.get("looks")
     if isinstance(looks, list) and len(looks) == 6 and all(look_ok(x) for x in looks):
         acc.looks = looks
+    ubers = body.get("ubers")
+    if isinstance(ubers, list) and len(ubers) == 6:
+        acc.ubers = [list(u) if uber_ok(u) else [] for u in ubers]
     return before != (acc.riders, acc.looks)
 
 

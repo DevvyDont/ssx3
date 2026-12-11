@@ -29,6 +29,7 @@ enum {
     kPcRaceTextMax = 4096,      ///< PcRaceFormat's longest text, the NUL included (every field at its widest; round
                                 ///< N8: the looks too, 6 x 64 ids of 5 digits)
     kPcRaceLookItems = 64,      ///< round N8: a look's most bolts (pc/hub/hub.h kPcHubLookItems)
+    kPcRaceUberGrabs = 6,       ///< round DS: the grabs with uber tricks (L2, L1, R1, R2, L2 + L1, R1 + R2)
 };
 
 /** One tick of one pad: the 24 values cInputPad::update takes (host/plat/input.c StateToValues' order). */
@@ -76,6 +77,13 @@ typedef struct PcRaceDesc {
      * descriptors without "look" lines). Text: "look <slot> <id> <id> ..." (the bolt ids themselves).
      */
     unsigned short look[kPcRaceSlots][kPcRaceLookItems];
+    /**
+     * Round DS: each human slot's uber tricks, the second-tier variant of each grab with ubers (kPcRaceUberGrabs, in
+     * the order of PcRaceUberGrab), as the player's own career holds them (the uber-trick store's choice: the second
+     * byte of the grab's entry in cBEBAGTInterface_stagedTricks, which cBEBAGTInterface_chooseUberVar reads from uber
+     * level 5); all 0: the character's defaults (the boot profiles'), on every machine. Text: "ubers <slot> <v> x 6".
+     */
+    unsigned char ubers[kPcRaceSlots][kPcRaceUberGrabs];
     PcFreeRideDesc fr;          ///< round OF1: the multi-rider free ride's settings (pc/net/freeride.h; off: all 0)
     int format;                 ///< round OM1a: the trick events' format (pc/net/format.h PcRaceFormat; text: "format
                                 ///< showoff"; 0: none, the event's own rules)
@@ -104,6 +112,17 @@ int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSize);
 
 /** Writes @p d's text form into @p buf. @return the length it needs (as snprintf). */
 int PcRaceFormat(const PcRaceDesc* d, char* buf, int size);
+
+/** Round DS: the kGrabDB index of uber grab @p g (0 .. kPcRaceUberGrabs - 1: L2, L1, R1, R2, L2 + L1, R1 + R2). */
+int PcRaceUberGrab(int g);
+
+/**
+ * Round DS: the player's own uber tricks for @p character (the second-tier variants, PcRaceDesc::ubers' form), as
+ * this machine's career holds them (profile 0's staged trick record; the player's own copy while a descriptor race
+ * runs on the race's): what the hub is told, so every machine of an online race rides the player's choice.
+ * @return 1, or 0 (@p out all 0) for a character out of range or a record with an invalid variant
+ */
+int PcRaceOwnUbers(int character, unsigned char out[kPcRaceUberGrabs]);
 
 /**
  * Asks for the race @p d with the human of slot @p localSlot on this machine (-1: none, the server). The debug front
