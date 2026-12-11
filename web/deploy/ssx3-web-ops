@@ -71,24 +71,28 @@ release_use() {
     echo "web release $id in use; website restarted"
 }
 
-# web.db through SQLite's backup API (a consistent copy while the site writes, its WAL included), run as the site's
-# user: root opening the live file could leave a root-owned -wal or -shm the site can't open. Checked, then gzipped
-# into backup/ (root only).
+# web.db through SQLite's backup API (a consistent copy while the site writes, its WAL included), checked, then
+# gzipped into backup/ (root only). Run as root: the site's user can't reach /srv/ssx3/web/data from the host (the
+# hub's /srv/ssx3 is root:ssx3 0750), and SQLite resolves a /proc/self/fd path back to it. While the site runs, its
+# pooled connections keep web.db-wal and -shm in place, so root creates neither; with the site stopped, root's
+# open may make them, and they go back to the site's user at once (the site could not open root's).
 backup() {
-    local db=$ROOT/data/web.db t f tmp=$ROOT/data/web.backup.db.tmp
+    local db=$ROOT/data/web.db t f tmp x
     [ -f $db ] || { echo "web backup: no web.db yet (the site makes it at its first start)"; return 0; }
     t=$(date -u +%Y%m%d-%H%M%S)
     f=$ROOT/backup/web-$t.db.gz
+    tmp=$ROOT/backup/web-$t.db.tmp
     rm -f -- $tmp
-    setpriv --reuid=ssx3web --regid=ssx3web --clear-groups python3 -I -c '
+    python3 -I -c '
 import sqlite3, sys
 src = sqlite3.connect("file:" + sys.argv[1] + "?mode=rw", uri=True, timeout=10)
 dst = sqlite3.connect(sys.argv[2])
 src.backup(dst)
+dst.execute("PRAGMA journal_mode = DELETE")         # a plain file: no -wal or -shm beside the copy
 dst.close()
-src.close()' $db $tmp || die "backup: the copy failed"
+src.close()' $db $tmp || { rm -f -- $tmp; die "backup: the copy failed"; }
+    for x in $db-wal $db-shm; do [ ! -e "$x" ] || chown ssx3web:ssx3web "$x"; done
     mv -f -- $tmp $ROOT/backup/web-$t.db
-    chown root:root $ROOT/backup/web-$t.db
     python3 -I -c '
 import sqlite3, sys
 db = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
