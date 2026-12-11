@@ -17,6 +17,9 @@ builder.Services.AddSsx3Hub(builder.Configuration, secrets);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+// No Server header: Caddy sends its own, and the site's stack is nobody's business (WB1's deploy).
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
+
 // Data Protection's keys (antiforgery, later the session cookie) live in the data folder on the box (WEB.md 7);
 // without one, ASP.NET Core's default applies (the user's profile, else memory: a development machine).
 var protection = builder.Services.AddDataProtection().SetApplicationName("ssx3web");

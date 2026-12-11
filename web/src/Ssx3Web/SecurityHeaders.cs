@@ -1,7 +1,7 @@
 namespace Ssx3Web;
 
 /// <summary>
-/// Round WB0 (WEB.md 7, "Headers"): the app's security headers, on every response. Caddy keeps HSTS.
+/// Round WB0 (WEB.md 7, "Headers"): the app's security headers, on every response. HSTS is UseHsts's (Program.cs).
 /// </summary>
 internal static class SecurityHeaders
 {
@@ -17,6 +17,13 @@ internal static class SecurityHeaders
 
     internal const string PermissionsPolicy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
 
+    /// <summary>
+    /// Not indexed until the site goes public (WB7, Q-WEB2), beside the robots meta and <c>/robots.txt</c>. The app
+    /// sends it rather than relying on Caddy's site-wide header: on the box's Caddy (2.6.2) the Caddyfile's
+    /// <c>header &gt;X-Robots-Tag</c> was never sent (WB1's deploy, 2026-12-11).
+    /// </summary>
+    internal const string RobotsTag = "noindex, nofollow, noarchive";
+
     /// <summary>Adds the headers before the rest of the pipeline runs.</summary>
     internal static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) =>
         app.Use((context, next) =>
@@ -28,6 +35,7 @@ internal static class SecurityHeaders
             headers.XFrameOptions = "DENY";
             headers["Permissions-Policy"] = PermissionsPolicy;
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
+            headers["X-Robots-Tag"] = RobotsTag;
             return next(context);
         });
 

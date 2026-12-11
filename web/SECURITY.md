@@ -43,7 +43,8 @@ walk, then keep one version throughout.
   (`X-Forwarded-Proto`), believed from loopback only (the forwarded-headers default). The browser tests check both.
 - **`/healthz`** answers a loopback `Host` only (`RequireHost`), so it is never served through Caddy;
   `web.caddy` refuses the path too. It says "ok" and the hub's state, nothing else.
-- **`/robots.txt`** disallows everything until WB7, beside the `noindex` meta and Caddy's `X-Robots-Tag`.
+- **`/robots.txt`** disallows everything until WB7, beside the `noindex` meta and the app's `X-Robots-Tag` (the app
+  sends it: the box's Caddy 2.6.2 never sent the Caddyfile's `header >X-Robots-Tag`). No `Server` header from Kestrel.
 - **No cookies on public pages:** the browser tests check every WB1 page for `Set-Cookie`.
 - **The legal pages** (`/legal/privacy`, `/legal/terms`, `/legal/notices`): the privacy page lists exactly what the
   alpha stores (WEB.md section 2, "Privacy"); the terms carry the 13+ line.

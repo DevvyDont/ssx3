@@ -75,6 +75,8 @@ public sealed class SiteTests(SiteFixture site)
         Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
         var permissions = response.Headers.GetValues("Permissions-Policy").Single();
         Assert.Contains("camera=()", permissions, StringComparison.Ordinal);
+        Assert.Equal("noindex, nofollow, noarchive", response.Headers.GetValues("X-Robots-Tag").Single());
+        Assert.False(response.Headers.Contains("Server"));
     }
 
     [Fact]
