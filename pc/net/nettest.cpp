@@ -871,7 +871,8 @@ void TestInputLog(void)
     enum { kTicks = 3000, kLogSlots = 4 };
     // on the heap, not static: ~940 KB that would sit in the exe's image below the game arena (layout_check; BOOT.md)
     PcNetFrameRec* fr = (PcNetFrameRec*)calloc(kTicks, sizeof(PcNetFrameRec));
-    PcNetFrameRec* back = (PcNetFrameRec*)calloc(kTicks, sizeof(PcNetFrameRec));
+    // (one more: the "too few bytes" case decodes kTicks + 1 ticks into it, and the decoder clears them all first)
+    PcNetFrameRec* back = (PcNetFrameRec*)calloc(kTicks + 1, sizeof(PcNetFrameRec));
     uint64_t* hashes = (uint64_t*)calloc(kTicks / kNetHashEvery + 1, sizeof(uint64_t));
     PcInputLog L, R;
     char err[200], desc[600];
