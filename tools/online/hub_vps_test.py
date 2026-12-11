@@ -11,11 +11,15 @@ an invite through the admin socket (hub_admin.py), a sign-in with it; `ssx3-ops 
 refused there, "maintenance MSG" in /v1/status and refusing the queue, "maintenance off"; a lobby's race: its folder
 raceN_PORT_TIME, no DISCORD_* in its environment, SSX3_SERVER / SSX3_NET_PUBLIC / SSX3_ISO; no secret or invite in
 the log; no reply file; SIGTERM stops the hub.
+Round LB2 (fork issue #20): the website's internal API as start-hub turns it on (SSX3_INTERNAL_SOCK: --internal-sock
+in a setgid folder, --internal-secret -): its secret a line beside Discord's on the standard input (one read for
+both); the socket 0660 with the folder's group; status with the bearer, 401 without; writes off (403 writes_off);
+the secret in no log and no race server's environment. With --env (no standard input) the socket stays off, logged.
 
     python3 tools/online/hub_vps_test.py [--env] [SCRATCH_DIR]
 """
 import json, os, signal, subprocess, sys, time, urllib.request, urllib.error
-import tempfile
+import tempfile, secrets, socket, stat
 O = os.path.dirname(os.path.abspath(__file__))
 ENV_MODE = "--env" in sys.argv[1:]
 ARGV = [a for a in sys.argv[1:] if a != "--env"]
@@ -23,8 +27,10 @@ T = ARGV[0] if ARGV else tempfile.mkdtemp(prefix="hub_vps_test_")
 sys.path.insert(0, O)
 import fake_discord
 P = 47820
-for d in ("state", "runs", "crash"):
+for d in ("state", "runs", "crash", "web/sock"):
     os.makedirs(os.path.join(T, d), exist_ok=True)
+os.chmod(os.path.join(T, "web", "sock"), 0o2750)     # (as install.sh's /srv/ssx3/web/sock, the group here the user's)
+isock, isecret = os.path.join(T, "web", "sock", "internal.sock"), secrets.token_hex(32)
 exe = os.path.join(T, "ssx3_server")
 open(exe, "w").write("#!/bin/sh\nenv > \"$SSX3_CRASH_DIR/env.txt\"\nsleep 3\nexit 0\n"); os.chmod(exe, 0o755)
 redirect = f"http://127.0.0.1:{P}/auth/discord/callback"
@@ -42,10 +48,12 @@ hub = subprocess.Popen([sys.executable, os.path.join(O, "hub_stub.py"), "--alpha
     "--race-addr", "127.0.0.1", "--race-bind", "0.0.0.0", "--race-ports", "47310-47313", "--max-races", "4",
     "--exe", exe, "--runs", os.path.join(T, "runs"), "--state", os.path.join(T, "state", "hub_state.json"),
     "--ctl", ctl, "--admin-sock", sock, "--crash-dir", os.path.join(T, "crash"), "--builds", "*", "--data", "*",
-    "--discord-base", base] + ([] if ENV_MODE else ["--discord-env", "-"]), env=env, stdout=log,
-    stderr=subprocess.STDOUT, stdin=None if ENV_MODE else subprocess.PIPE)
+    "--discord-base", base] + ([] if ENV_MODE else ["--discord-env", "-"])
+    + ["--internal-sock", isock, "--internal-secret", "-"], env=env, stdout=log,
+    stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL if ENV_MODE else subprocess.PIPE)
 if not ENV_MODE:                        # as systemd's StandardInput=file: through `docker run -i`
-    hub.stdin.write(("# the user's Discord values\n" + "".join(f"{k}={v}\n" for k, v in dvals.items())).encode())
+    hub.stdin.write(("# the user's Discord values\n" + "".join(f"{k}={v}\n" for k, v in dvals.items())
+                     + f"SSX3_INTERNAL_SECRET={isecret}\n").encode())
     hub.stdin.close()
 bad = []
 def check(what, ok):
@@ -61,6 +69,19 @@ def call(m, path, body=None, tok=""):
 def admin(line):
     return subprocess.run([sys.executable, os.path.join(O, "hub_admin.py"), "--sock", sock] + line.split(),
                           capture_output=True, text=True, timeout=15).stdout
+def icall(m, path, tok=isecret, hdr=None):     # round LB2: the internal API, on its Unix socket
+    c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); c.settimeout(10); c.connect(isock)
+    hs = dict({"Authorization": "Bearer " + tok} if tok else {}, **(hdr or {}))
+    h = "".join(f"{k}: {v}\r\n" for k, v in hs.items())
+    c.sendall(f"{m} {path} HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n{h}\r\n".encode())
+    data = b""
+    while True:
+        chunk = c.recv(65536)
+        if not chunk: break
+        data += chunk
+    c.close()
+    head, _, body = data.partition(b"\r\n\r\n")
+    return int(head.split()[1]), json.loads(body or b"{}")
 def ctl_write(line):                    # as ssx3-ops ctl: an atomic replace
     open(ctl + ".new", "w").write(line + "\n"); os.replace(ctl + ".new", ctl); time.sleep(2.5)
 try:
@@ -112,6 +133,22 @@ try:
     check("no secret or invite in the log",
           "fake-test-secret" not in open(log.name).read() and code not in open(log.name).read())
     check("no .out file next to the control file", not os.path.exists(ctl + ".out"))
+    text = open(log.name).read()
+    if ENV_MODE:
+        check("--env (no standard input): the internal API off, logged", not os.path.exists(isock)
+              and "internal API: off (no SSX3_INTERNAL_SECRET" in text)
+    else:
+        st = os.stat(isock) if os.path.exists(isock) else None
+        check("the internal API's socket: 0660, the folder's group", st is not None and stat.S_ISSOCK(st.st_mode)
+              and stat.S_IMODE(st.st_mode) == 0o660 and st.st_gid == os.stat(os.path.dirname(isock)).st_gid)
+        s1, d1 = icall("GET", "/i/v1/status")
+        check(f"internal status with the bearer ({s1}; writes {d1.get('internal_writes')})",
+              s1 == 200 and d1.get("internal_writes") is False and d1.get("alpha") is True)
+        check("internal: no bearer 401", icall("GET", "/i/v1/status", tok="")[0] == 401)
+        s2, d2 = icall("POST", "/i/v1/accounts/1/kick", hdr={"X-Actor": "1", "X-Reason": "test"})
+        check(f"internal: writes off ({s2} {d2.get('error')})", s2 == 403 and d2.get("error") == "writes_off")
+        check("the internal API's secret in no log and no race server's environment",
+              isecret not in text and isecret not in e)
 finally:
     hub.send_signal(signal.SIGTERM)
     try: rc = hub.wait(15)

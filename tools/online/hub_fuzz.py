@@ -9,9 +9,16 @@ tokens and headers; then rate bursts, a connection flood past --max-conns and sl
 answers 500 (an exception its guard caught), never crashes or hangs, logs no traceback, and still answers
 /v1/status and a signed-in /v1/me at the end.
 
+Round LB2 (fork issue #20): the hub also serves the website's internal API (HUB.md section 40) on a Unix socket, its
+secret on the hub's standard input and its writes on; N/3 more requests go there (the right, a wrong and no bearer;
+good and bad X-Actor / X-Reason / X-Request-Id; every path, junk paths, queries and cursors; the same bodies and
+Content-Lengths), then raw junk, a flood past its 16 connections and slow senders (its 10 s time-out). The same gate
+there, and the secret never in the log.
+
     tools/online/hub_fuzz.py [--n 3000] [--seed 1] [--keep DIR]
 """
 import argparse
+import base64
 import json
 import os
 import random
@@ -35,6 +42,16 @@ PATHS = ["/v1/status", "/v1/me", "/v1/me/name", "/v1/me/riders", "/v1/me/look", 
          "/v1/auth/device", "/v1/auth/device/token", "/v1/auth/refresh", "/v1/auth/logout", "/v1/auth/dev",
          "/v1/crash", "/v1/events", "/device", "/auth/discord/callback", "/auth/invite", "/", "/v1", "/v1/../etc",
          "/v1/records", "/v1/records/{s}", "/v1/records/race-ara1", "/v1/me/records"]     # (round LB1)
+IPATHS = ["/i/v1/status", "/i/v1/accounts", "/i/v1/accounts/{a}", "/i/v1/accounts/by-discord/{d}",   # (round LB2)
+          "/i/v1/accounts/by-name/{s}", "/i/v1/names/{s}", "/i/v1/accounts/{a}/name", "/i/v1/accounts/{a}/kick",
+          "/i/v1/accounts/{a}/ban", "/i/v1/accounts/{a}/unban", "/i/v1/accounts/{a}/revoke",
+          "/i/v1/accounts/{a}/delete", "/i/v1/accounts/{a}/families/{s}", "/i/v1/invites", "/i/v1/invites/{s}",
+          "/i/v1/maintenance", "/i/v1/races/live", "/i/v1/races/{i}/end", "/i/v1/races", "/i/v1/races/{s}",
+          "/i/v1/records", "/i/v1/records/{b}", "/i/v1/accounts/{a}/records", "/i/v1/runs", "/i/v1/runs/{i}",
+          "/i/v1/runs/log", "/i/v1/runs/{i}/remove", "/i/v1/runs/{i}/restore", "/i/v1/accounts/{a}/runs/remove",
+          "/i/v1/accounts/{a}/runs/restore", "/i/v1/crashes", "/i/v1/crashes/{s}", "/i/v1/accounts/{a}/export",
+          "/i/v1", "/i/v1/../v1/status", "/v1/status", "/", "/i/v1/accounts/{a}/name/x"]
+IKEYS = ["name", "force", "board", "note", "message", "reason", "junk"]
 KEYS = ["name", "provider", "device_code", "refresh", "ready", "again", "member", "mode", "format", "rider", "event",
         "visibility", "region", "empty_slots", "riders", "looks", "cosmetics", "settings", "track", "rules", "text",
         "kind", "pack", "location", "engine", "title", "heats", "contact", "start", "session", "finish", "junk"]
@@ -96,7 +113,8 @@ def rand_body(rng):
 
 
 def raw_request(port, method, path, body=b"", headers=None, cl=None, timeout=5.0):
-    """One request on a fresh socket. @return the status (int), or a word: timeout, reset, closed"""
+    """One request on a fresh socket (PORT: a TCP port, or a Unix socket's path). @return the status (int), or a
+    word: timeout, reset, closed"""
     h = {"Host": "127.0.0.1", "Connection": "close"}
     h.update(headers or {})
     head = f"{method} {path} HTTP/1.1\r\n".encode("utf-8", "surrogateescape")
@@ -105,7 +123,13 @@ def raw_request(port, method, path, body=b"", headers=None, cl=None, timeout=5.0
     for k, v in h.items():
         head += f"{k}: {v}\r\n".encode("latin-1", "replace")
     try:
-        with socket.create_connection(("127.0.0.1", port), timeout=timeout) as s:
+        if isinstance(port, str):
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.settimeout(timeout)
+            s.connect(port)
+        else:
+            s = socket.create_connection(("127.0.0.1", port), timeout=timeout)
+        with s:
             s.sendall(head + b"\r\n" + body)
             data = b""
             while b"\r\n" not in data:
@@ -119,6 +143,131 @@ def raw_request(port, method, path, body=b"", headers=None, cl=None, timeout=5.0
         return "timeout"
     except OSError:
         return "reset"
+
+
+def internal_fuzz(rng, n, isock, secret, hubp, fails):
+    """Round LB2: the internal API's socket: N requests at random, raw junk, a connection flood, slow senders."""
+    if raw_request(isock, "GET", "/i/v1/status", headers={"Authorization": "Bearer " + secret}) != 200:
+        fails.append("the internal API does not answer")
+        return
+    statuses = {}
+    t0 = time.time()
+    for k in range(n):
+        method = rng.choice(["GET", "POST", "PUT", "DELETE", "GET", "POST", "PATCH", "HEAD", "BREW"])
+        path = rng.choice(IPATHS).format(
+            a=rng.choice(["1", "2", "3", "0", "-1", "99999999999999", "x", "\u0662", "discord:400000000000000000",
+                          "discord:x"]),
+            d=rng.choice(["400000000000000000", "400000000000000001", "1" * 40, "x", "%00"]),
+            s=rng.choice(["Fuzz0", "fuzz1", "%00", "x" * 300, "\u00e9", "..%2F..%2Fetc", "20261202-130000_acc1_1",
+                          "race1_47300_20261210-120000", "fuzz 0"]),
+            i=rng.choice(["1", "2", "0", "-1", "99999999999999999999", "\u0662", "x", "all"]),
+            b=rng.choice(["race-ara1", "nope", "%00", "x" * 200]))
+        if rng.random() < 0.3:
+            path += "?" + rng.choice([
+                "limit=0", "limit=101", "limit=x", "after=junk", "after=" + "A" * 300, "around=1&viewer=2",
+                "around=me", "epoch=%00", "epoch=nope", "page=0", "page=99999999", "offset=-1",
+                "account=1&track=ara1&event=race&outcome=all", "track=xx&event=nope&outcome=x", "removed=maybe",
+                "removed=true&board=race-ara1&epoch=alpha", "query=%ff%fe", "query=fuzz", "account=x",
+                "after=" + base64.urlsafe_b64encode(json.dumps(rng.choice(
+                    [[1], ["x"], [1e300], [10 ** 30], [1.5, "k"], [None], {"a": 1}, "x" * 50])).encode()).decode()])
+        headers = {}
+        r = rng.random()
+        if r < 0.8:
+            headers["Authorization"] = "Bearer " + secret
+        elif r < 0.9:
+            headers["Authorization"] = rng.choice(["Bearer ", "Bearer x", "Basic abc", "Bearer " + secret[:-1],
+                                                   "Bearer " + "A" * 5000, "bearer " + secret])
+        if rng.random() < 0.85:
+            headers["X-Actor"] = rng.choice(["1", "42", "", "x", "1" * 20, "-1", "\u0662"])
+        if rng.random() < 0.85:
+            headers["X-Reason"] = rng.choice(["fuzz", "a%20b", "%0A", "%FF", "%", "x" * 300, "%E2%9C%93", " ",
+                                              "\u00e9"])
+        if rng.random() < 0.3:
+            headers["X-Request-Id"] = rng.choice(["abc-123", "", "x" * 65, "a b", "\u00e9"])
+        if rng.random() < 0.1:
+            headers["If-None-Match"] = rng.choice(['"x"', "*", "", '"' + "a" * 32 + '"'])
+        if method == "GET" and rng.random() < 0.8:
+            body = b""                          # (most reads carry no body: deeper into the routes)
+        elif rng.random() < 0.45:
+            body = json.dumps({rng.choice(IKEYS): rng.choice([
+                "Fuzz0", "fuzzy", "x" * 300, "all", "race-ara1", True, 1, None, [], {}, "", " "])
+                for _ in range(rng.randrange(3))}).encode()
+        else:
+            body = rand_body(rng)
+        cl = None
+        r = rng.random()
+        if r < 0.03:
+            cl = -5
+        elif r < 0.05:
+            cl = "abc"
+        elif r < 0.07:
+            cl = 10 ** 9
+        elif r < 0.09:
+            cl, headers["Transfer-Encoding"] = False, "chunked"
+        elif r < 0.1:
+            body = b"{" + b" " * (70 * 1024) + b"}"
+        st = raw_request(isock, method, path, body, headers, cl)
+        statuses[st] = statuses.get(st, 0) + 1
+        if st == 500 or st in ("timeout", "garbled"):
+            fails.append(f"internal request {k}: {method} {path[:60]!r} -> {st}")
+        if hubp.poll() is not None:
+            fails.append(f"the hub exited ({hubp.returncode}) at internal request {k}")
+            return
+    print(f"hub_fuzz: internal API: {sum(statuses.values())} requests in {time.time() - t0:.0f} s: "
+          + ", ".join(f"{k} x{v}" for k, v in sorted(statuses.items(), key=lambda x: str(x[0]))))
+    # raw junk: no request line, binary, a huge header, HTTP/0.9
+    for junk in (b"\r\n\r\n", bytes(range(256)) * 4, b"GET / HTTP/1.1\r\nX: " + b"a" * 70000 + b"\r\n\r\n",
+                 b"GET /i/v1/status\r\n", b"POST /i/v1/invites HTTP/1.1\r\nContent-Length: 5\r\n\r\n"):
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
+                c.settimeout(12)
+                c.connect(isock)
+                c.sendall(junk)
+                c.shutdown(socket.SHUT_WR)
+                c.recv(4096)
+        except OSError:
+            pass
+    # a flood of idle connections past its 16, then they go: it serves again
+    held = []
+    for _ in range(40):
+        try:
+            c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            c.settimeout(2)
+            c.connect(isock)
+            held.append(c)
+        except OSError:
+            break
+    for c in held:
+        c.close()
+    time.sleep(1)
+    after = raw_request(isock, "GET", "/i/v1/status", headers={"Authorization": "Bearer " + secret})
+    # slow senders: half a request each (its 10 s read time-out frees them)
+    slow = []
+    for _ in range(8):
+        c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        c.settimeout(2)
+        c.connect(isock)
+        c.sendall(b"PUT /i/v1/maintenance HTTP/1.1\r\nAuthorization: Bearer " + secret.encode()
+                  + b"\r\nContent-Length: 100\r\n\r\n{\"me")
+        slow.append(c)
+    time.sleep(12)
+    freed = 0
+    for c in slow:
+        try:
+            c.settimeout(1)
+            data = c.recv(100)
+            freed += data == b"" or data.startswith(b"HTTP/")
+        except OSError:
+            pass
+        c.close()
+    # the end: maintenance off (a write may have set it), and the API answers
+    raw_request(isock, "DELETE", "/i/v1/maintenance", headers={"Authorization": "Bearer " + secret,
+                                                                "X-Actor": "1", "X-Reason": "fuzz"})
+    last = raw_request(isock, "GET", "/i/v1/status", headers={"Authorization": "Bearer " + secret})
+    print(f"hub_fuzz: internal API: {len(held)} idle connections, after them {after}; 8 slow senders: {freed} "
+          f"dropped; at the end {last}")
+    if after != 200 or last != 200 or freed < 8:
+        fails.append("the internal API: no answer after the flood or at the end, or slow senders kept")
 
 
 def main():
@@ -141,13 +290,17 @@ def main():
     env = dict(os.environ, DISCORD_CLIENT_ID="100000000000000001", DISCORD_CLIENT_SECRET="fuzz-secret",
                DISCORD_REDIRECT_URI=hub + "/auth/discord/callback")
     sock = os.path.join(tmp, "admin.sock")
+    isock, secret = os.path.join(tmp, "internal.sock"), base64.b16encode(os.urandom(32)).decode().lower()
     log = open(os.path.join(tmp, "hub.log"), "w")
     hubp = subprocess.Popen([sys.executable, os.path.join(HERE, "hub_stub.py"), "--alpha", "--exe", exe, "--http",
                              f"127.0.0.1:{port}", "--race-addr", "127.0.0.1", "--race-ports", "47300-47303",
                              "--state", os.path.join(tmp, "state.json"), "--runs", os.path.join(tmp, "runs"),
                              "--crash-dir", os.path.join(tmp, "crash"), "--admin-sock", sock, "--builds", "*",
-                             "--data", "*", "--discord-base", base, "--ai-fill", "5", "--max-conns", "64"],
-                            env=env, stdout=log, stderr=subprocess.STDOUT)
+                             "--data", "*", "--discord-base", base, "--ai-fill", "5", "--max-conns", "64",
+                             "--internal-sock", isock, "--internal-writes"],
+                            env=env, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
+    hubp.stdin.write(f"# the internal API's secret (round LB2)\nSSX3_INTERNAL_SECRET={secret}\n".encode())
+    hubp.stdin.close()
     fails = []
     try:
         for _ in range(50):
@@ -267,6 +420,8 @@ def main():
             fails.append(f"the end: /v1/status or /v1/me does not answer ({last})")
         if hubp.poll() is not None:
             fails.append(f"the hub exited ({hubp.returncode})")
+        else:
+            internal_fuzz(rng, args.n // 3, isock, secret, hubp, fails)
     finally:
         hubp.terminate()
         try:
@@ -279,7 +434,7 @@ def main():
     caught = re.findall(r"^\S+ hub: \w+ in .*$", text, re.M)
     if "Traceback" in text or caught:
         fails.append(f"the hub's log: {'a traceback' if 'Traceback' in text else ''} {caught[:3]}")
-    if any(t in text for t in toks) or "fuzz-secret" in text:
+    if any(t in text for t in toks) or "fuzz-secret" in text or secret in text:
         fails.append("a token or the client secret in the hub's log")
     if args.keep:
         shutil.copytree(tmp, args.keep, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.sock"))
