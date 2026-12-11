@@ -869,14 +869,20 @@ int Solo(int serve, const char* addr, int ticks)
 void TestInputLog(void)
 {
     enum { kTicks = 3000, kLogSlots = 4 };
-    static PcNetFrameRec fr[kTicks], back[kTicks];
-    static uint64_t hashes[kTicks / kNetHashEvery + 1];
+    // on the heap, not static: ~940 KB that would sit in the exe's image below the game arena (layout_check; BOOT.md)
+    PcNetFrameRec* fr = (PcNetFrameRec*)calloc(kTicks, sizeof(PcNetFrameRec));
+    PcNetFrameRec* back = (PcNetFrameRec*)calloc(kTicks, sizeof(PcNetFrameRec));
+    uint64_t* hashes = (uint64_t*)calloc(kTicks / kNetHashEvery + 1, sizeof(uint64_t));
     PcInputLog L, R;
     char err[200], desc[600];
     long bytes = 0, raw = (long)kTicks * kLogSlots * kPcInputLogColumns;
     const char* path = "selftest_inputlog.tmp";
     int t, s, k, same = 1;
-    memset(fr, 0, sizeof fr);
+    if (!fr || !back || !hashes) {
+        CHECK(0, "input log: no memory for the test's frames");
+        free(fr), free(back), free(hashes);
+        return;
+    }
     for (t = 0; t < kTicks; t++) {
         fr[t].tick = t;
         for (s = 0; s < kLogSlots; s++) {
@@ -969,6 +975,7 @@ void TestInputLog(void)
     CHECK(!PcInputLogRead(path, &R, err, (int)sizeof err) && strstr(err, "version"), "input log: version 2 is "
           "taken (%s)", err);
     remove(path);
+    free(fr), free(back), free(hashes);
 }
 
 } // namespace
