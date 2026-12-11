@@ -12,7 +12,7 @@
 # check of every string pc/ui has the game draw: a draw a back end shows, in its place, in every state).
 #
 #   tools/online/hub_check.sh --exe EXE --out DIR [--profile P]... [--port P] [--frames N] [--no-race]
-#                             [--save fixture|DIR] [--humans 2-6] [--track N | --showoff LOC] [--dev-track CODE:MOUNT]
+#                             [--save fixture|DIR] [--humans 1-6] [--track N | --showoff LOC] [--dev-track CODE:MOUNT]
 #                             [--env K=V]... [--you-env K=V]... [--race-wait S] [--lobby] [--rules SPEC]
 #                             [--browse STEPS] [--third] [--after STEPS]
 #                             [--end S] [--exit-case]
@@ -122,6 +122,10 @@
 # that board, then your bests). Its last step is a milestone; check_records_ui then checks that every board the
 # client's Records views showed with rows ("ui: records: board B: N of T rows, K around, you #R") agrees with the
 # board as read back through the API v1 (T its total; R your rank on it, or no row of yours).
+# Round SJ (HUB.md section 43): --humans 1 --lobby is a private lobby of one: you create it, ready and start it alone
+# (--rules: its format; a Jam starts alone, a Showoff is refused); --after then runs your steps once race 1 is back, e.g.
+# "sleep:4/open:lobby/sleep:2/rules:mode=showoff/sleep:2/ready/start:1/sleep:8" (a solo Showoff: the service's refusal,
+# its words a toast, "ui: lobby: start refused: ..." in your log).
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 EXE= OUT= PORT=47900 EVERY=0 PROFILES=() NORACE=0 SAVE= HUMANS=2 LOOKS=0 LSEED=0 CRASH= TRACK= SHOWOFF= ENVS=() YENVS=()
@@ -168,7 +172,8 @@ done
 for p in "${PROFILES[@]}"; do
     case $p in default|pc) ;; *) [ -f "$p" ] || { echo "$0: --profile $p: no such file" >&2; exit 2; };; esac
 done
-case $HUMANS in [2-6]) ;; *) echo "$0: --humans 2-6" >&2; exit 2;; esac
+case $HUMANS in [1-6]) ;; *) echo "$0: --humans 1-6" >&2; exit 2;; esac
+[ "$HUMANS" != 1 ] || [ $LOBBY = 1 ] || { echo "$0: --humans 1 needs --lobby (a private lobby of one)" >&2; exit 2; }
 case $BOTS in [0-5]) ;; *) echo "$0: --bots 0-5" >&2; exit 2;; esac
 [ "$BOTS" -lt "$HUMANS" ] || { echo "$0: --bots N needs N < humans" >&2; exit 2; }
 [ $LOOKS = 0 ] || [ "$HUMANS" = 6 ] || { echo "$0: --looks needs --humans 6" >&2; exit 2; }
@@ -232,6 +237,9 @@ run_profile() {
     if [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ]; then     # round OL1b: a private lobby of two (and --third's try)
         partners="partner1" hubtest="create,ready,start:2" code="--code K7M2QA"
         [ $THIRD = 1 ] && partners="partner1 partner2"
+    fi
+    if [ $LOBBY = 1 ] && [ "$HUMANS" = 1 ]; then     # round SJ: a private lobby of one (you alone)
+        partners="" hubtest="create,ready,start:1" code="--code K7M2QA"
     fi
     local bots=""                       # round AH: --bots N: the last N partners are HTTP-only (hub_bots.py)
     if [ "$BOTS" -gt 0 ]; then
@@ -390,6 +398,9 @@ EOB
     [ $NORACE = 1 ] && steps=("${steps[@]:0:4}")
     [ "$HUMANS" -ge 3 ] && steps=("${steps[@]:0:4}" "ui: lobby: match found|1|240|the lobby: $HUMANS riders, started"
         "race hand-off: race [0-9]* accepted|1|120|the lobby's race 1" "back from race|1|$RACEWAIT|race 1 over")
+    [ $LOBBY = 1 ] && [ "$HUMANS" = 1 ] && steps=("${steps[@]:0:4}"
+        "ui: lobby: match found|1|240|the lobby: one rider, started"
+        "race hand-off: race [0-9]* accepted|1|120|the lobby's race 1" "back from race|1|$RACEWAIT|race 1 over")
     [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ] && steps=("${steps[@]:0:4}"
         "ui: lobby: match found|1|240|the lobby: two riders, started"
         "race hand-off: race [0-9]* accepted|1|120|the lobby's race 1" "back from race|1|$RACEWAIT|race 1 over")
@@ -525,7 +536,8 @@ EOB
     grep -aqs '^freeride 1' "$r"/race*.race.txt && check_freeride "$name" "$r" "$roles"
     cp "$ldir"/records_*.json "$r/" 2> /dev/null
     check_records "$name" "$r"                  # round LB1 (fork issue #20)
-    [ -n "$AFTER" ] && check_records_ui "$name" "$r"    # round LB3
+    # round LB3 (round SJ: when --after opens a Records view)
+    case $AFTER in *open:records*|*open:bests*) check_records_ui "$name" "$r";; esac
     rm -rf "$ldir"
 }
 
