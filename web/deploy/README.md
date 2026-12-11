@@ -1,0 +1,63 @@
+# web/deploy: the website on the alpha VPS
+
+Round WB1 (docs/online/WEB.md 3.8, 3.9). The website runs on the same box as the online hub, behind the same Caddy,
+in its own container and as its own user. The hub's files are in `tools/online/vps/` (docs/online/OPS.md); these are
+the website's. Nothing here names the box, its address or the domain: they come from the box itself at install.
+
+| File | Installed as | What it is |
+|---|---|---|
+| `install-web.sh` | (run from a copy) | Sets up or updates the website's part of the box; idempotent |
+| `ssx3-web.service` | `/etc/systemd/system/ssx3-web.service` | The container: the pinned image, its limits and mounts |
+| `ssx3-web-ops` | `/usr/local/sbin/ssx3-web-ops` | `ssx3-ops web ...`: status, health, memory, start / stop, releases |
+| `web.caddy` | `/etc/caddy/ssx3/modes/web.caddy` | `ssx3-ops site web`: the hub's routes, then the website |
+
+## On the box
+
+- **The user `ssx3web`** (system, no login, no home). Not `ssx3`: the race servers run as `ssx3` and can't become it.
+  Its group `ssx3web` is also the internal API socket's group; the hub's `install.sh` and `install-web.sh` each make
+  it if it is missing, so either may run first.
+- **Folders:**
+  - `/srv/ssx3/web/releases/ID/`: the published sites (root:ssx3web 0750, files 0640, with `SHA256SUMS`);
+    `/srv/ssx3/web/current` points at the one in use.
+  - `/srv/ssx3/web/data/` (ssx3web 0700): the only folder the site writes: `keys/` (ASP.NET Core Data Protection),
+    later `web.db`.
+  - `/srv/ssx3/web/sock/` (ssx3:ssx3web 2750) is the hub's: the internal API's socket (HUB.md 40), mounted read-only.
+- **The container** (`ssx3-web.service`): Microsoft's ASP.NET Core 11 runtime image, chiseled (no shell, no package
+  manager), pinned by digest; the release mounted read-only at `/app`; `--read-only`, `--cap-drop ALL`,
+  `no-new-privileges`, 400 MB of memory (no swap), 256 pids, a quarter of the hub's CPU weight; host networking with
+  Kestrel on `127.0.0.1:47810` only.
+- **Settings:** `/etc/ssx3/web.env` (install-web.sh rewrites it): the uid, the gid, and the host names the site answers
+  (the alpha's domain from Caddy's site block, and loopback for `/healthz`). Everything else is in the unit.
+- **The secret:** the internal API's bearer, `SSX3_INTERNAL_SECRET`, a line of `/etc/ssx3/discord.env` (the hub's
+  install made it). systemd hands that file to the container's standard input; the site reads it once at start. It
+  is never in an environment variable, the image, a log or git.
+- **Logs:** journald (`journalctl -u ssx3-web`), the systemd format with priorities; no IP addresses; kept 14 days
+  (`MaxRetentionSec` in the hub's `journald-ssx3.conf`).
+
+## First install (alpha 0.6.0, in this order)
+
+1. **The website's part:** copy `web/deploy/` to the box, then `sudo ./install-web.sh`. It makes the user and the
+   folders, writes `web.env`, installs the unit (enabled, not started), the ops script and the `web` site mode, and
+   pulls the image. It prints the user's uid.
+2. **The hub's release** (its own runbook, OPS.md): `hub.env` gains `SSX3_INTERNAL_SOCK=/web/sock/internal.sock` and
+   `SSX3_WEB_UID=<that uid>`, so the internal API answers the website's user only. `SSX3_INTERNAL_WRITES` stays off.
+3. **A web release:** on a development machine, at a committed `web/`: `web/build.sh release`. Copy
+   `web/out/ID.tar.gz` to the box, unpack it in a temporary folder, then
+   `sudo ssx3-ops web release-add DIR/ID ID` and `sudo ssx3-ops web release-use ID` (it starts the website).
+4. **Check it before Caddy sends anyone:** `sudo ssx3-ops web status`: the unit active, the release, health
+   `{"web": "ok", "hub": "online"}`, the memory.
+5. **Switch the site:** `sudo ssx3-ops site web`. In a browser: the home page, `/status` with the live counts, the
+   game's sign-in still working (`/device`, `/auth/...` are still the hub's). **Rollback:** `sudo ssx3-ops site hub`.
+6. **Measure the memory** (WEB.md 3.8: idle under 150 MB, cap 400 MB): `sudo ssx3-ops web memory` when idle, then
+   after a few page loads, and during a race. Record it in OPS.md.
+
+## Later
+
+- **A new web release:** steps 3 and 4. A web release never needs a hub release, and the other way round.
+  **Rollback:** `sudo ssx3-ops web release-use OLD-ID` (`ssx3-ops web releases` lists them).
+- **A new runtime image:** change `WEB_IMAGE` and `WEB_IMAGE_DIGEST` in `ssx3-web.service` (in git), copy, run
+  `install-web.sh` again, then `sudo ssx3-ops web restart`.
+- **Rotating the secret:** replace the `SSX3_INTERNAL_SECRET` line in `/etc/ssx3/discord.env`, then restart the hub
+  (between races) and the website.
+- **The kill switch:** `ssx3-ops cut` serves the placeholder and remembers the `web` mode; `ssx3-ops uncut` puts it
+  back. The website itself can't stop or cut anything (WEB.md 4).

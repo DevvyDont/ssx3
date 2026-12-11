@@ -1,0 +1,85 @@
+#!/bin/bash
+# ssx3-web-ops: the website's operations on the alpha VPS (docs/online/WEB.md 3.8, round WB1; web/deploy/README.md).
+# Run as root (sudo); `ssx3-ops web ...` runs it. The hub's operations stay ssx3-ops'; a web release never needs a
+# hub release, and the other way round.
+#
+#   ssx3-ops web status                   the unit, the release in use, /healthz, the container's memory
+#   ssx3-ops web start | stop | restart   the website (systemd); the site mode stays as it is (ssx3-ops site)
+#   ssx3-ops web health                   /healthz: {"web": "ok", "hub": "online|maintenance|unreachable"}
+#   ssx3-ops web release-add DIR ID       a published site (web/build.sh release) as releases/ID, with SHA256SUMS
+#   ssx3-ops web release-use ID           check its SHA256SUMS, point current at it, restart the website
+#   ssx3-ops web releases                 the releases, and the one in use
+#   ssx3-ops web memory                   the container's memory now (docker stats)
+set -euo pipefail
+umask 027
+
+ROOT=/srv/ssx3/web
+UNIT=ssx3-web
+URL=http://127.0.0.1:47810
+
+die() { echo "ssx3-ops web: $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || die "run as root (sudo)"
+
+health() {
+    # A loopback Host: the site answers /healthz for no other name (and Caddy never serves it).
+    curl -fsS --max-time 5 -H 'Host: 127.0.0.1' $URL/healthz 2>/dev/null || echo '{"web": "down"}'
+    echo
+}
+
+memory() {
+    docker stats --no-stream --format '{{.Name}}: {{.MemUsage}} ({{.MemPerc}}), {{.PIDs}} pids' ssx3-web 2>/dev/null \
+        || echo "ssx3-web: not running"
+}
+
+status() {
+    echo "web: $(systemctl is-active $UNIT || true) (enabled: $(systemctl is-enabled $UNIT 2>/dev/null || echo no));" \
+         "release: $(basename "$(readlink $ROOT/current 2>/dev/null || echo none)")"
+    echo -n "web health: "; health
+    memory
+}
+
+# One line for `ssx3-ops status`.
+status_line() {
+    echo "web: $(systemctl is-active $UNIT || true); release: $(basename "$(readlink $ROOT/current 2>/dev/null \
+        || echo none)"); health: $(health | tr -d '\n')"
+}
+
+release_add() {
+    local src=${1:?release-add DIR ID} id=${2:?release-add DIR ID}
+    [[ $id =~ ^[A-Za-z0-9][A-Za-z0-9.+_-]*$ ]] || die "bad release id"
+    [ -f "$src/Ssx3Web.dll" ] || die "$src/Ssx3Web.dll: missing (a published site: web/build.sh release)"
+    [ -e $ROOT/releases/$id ] && die "release $id exists"
+    cp -r "$src" $ROOT/releases/$id.tmp
+    chown -R root:ssx3web $ROOT/releases/$id.tmp
+    find $ROOT/releases/$id.tmp -type d -exec chmod 0750 {} +
+    find $ROOT/releases/$id.tmp -type f -exec chmod 0640 {} +
+    (cd $ROOT/releases/$id.tmp && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+    chmod 0640 $ROOT/releases/$id.tmp/SHA256SUMS
+    mv $ROOT/releases/$id.tmp $ROOT/releases/$id
+    echo "web release $id added"
+}
+
+release_use() {
+    local id=${1:?release-use ID}
+    [ -d $ROOT/releases/$id ] || die "no release $id"
+    (cd $ROOT/releases/$id && sha256sum --quiet -c SHA256SUMS) || die "release $id: its files differ from SHA256SUMS"
+    ln -sfn "releases/$id" $ROOT/current.new && mv -Tf $ROOT/current.new $ROOT/current
+    systemctl restart $UNIT
+    echo "web release $id in use; website restarted"
+}
+
+cmd=${1:-status}
+shift || true
+case $cmd in
+    status) status ;;
+    status-line) status_line ;;
+    start|stop|restart)
+        if [ "$cmd" != stop ] && [ ! -e $ROOT/current ]; then die "no release in use (web release-add, release-use)"; fi
+        systemctl "$cmd" $UNIT; echo "web: $(systemctl is-active $UNIT || true)" ;;
+    health) health ;;
+    memory) memory ;;
+    release-add) release_add "$@" ;;
+    release-use) release_use "$@" ;;
+    releases) ls -l $ROOT/releases/; echo "current -> $(readlink $ROOT/current 2>/dev/null || echo none)" ;;
+    *) sed -n '2,12p' "$0"; exit 2 ;;
+esac

@@ -2,4 +2,6 @@
 bin/
 obj/
 TestResults/
+# Round WB1: build.sh release's output (web/deploy/README.md)
+out/
 *.part

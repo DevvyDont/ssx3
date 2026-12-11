@@ -1,0 +1,25 @@
+# ssx3-ops site web (docs/online/WEB.md 3.9, round WB1; web/deploy/README.md): hub.caddy's routes as they are (the
+# device page, Discord's callback for the game, the API and its event stream, the testers' download under /alpha/),
+# then the website for everything else. `ssx3-ops site hub` is the rollback. Blazor's paths (/_blazor, /_framework,
+# /_content) don't meet the hub's. /healthz is the box's (ssx3-ops web status): never served here (the site also
+# answers it only for a loopback Host). Caddy forwards the scheme and the client's address; the site believes them
+# from loopback only.
+@hub path /v1/* /device* /auth/*
+handle @hub {
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy 127.0.0.1:47800
+}
+handle /alpha/* {
+	import /etc/caddy/ssx3/alpha.caddy
+}
+handle /healthz {
+	respond 404
+}
+handle {
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy 127.0.0.1:47810
+}

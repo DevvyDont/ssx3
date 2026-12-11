@@ -1,0 +1,53 @@
+# The SSX 3 Online website: one container (docs/online/WEB.md 3.8, round WB1; web/deploy/README.md).
+# Installed as /etc/systemd/system/ssx3-web.service by web/deploy/install-web.sh.
+#
+# - The image is Microsoft's ASP.NET Core runtime, chiseled (no shell, no package manager), pinned by digest below;
+#   the published site is mounted read-only from the release in use (/srv/ssx3/web/current). No image is built.
+# - It runs as the box's ssx3web user (not ssx3: the race servers can't become it), read-only, with no capabilities;
+#   the only writable folder is /srv/ssx3/web/data (the Data Protection keys; later web.db).
+# - Host networking: Kestrel listens on 127.0.0.1:47810 only; Caddy, on the same box, is its only client.
+# - It reaches the hub through the internal API's socket folder (/srv/ssx3/web/sock, mounted read-only: a socket
+#   still connects). Nothing of the hub's: no state/, runs/, discs/ or crash/.
+# - Secrets: systemd opens /etc/ssx3/discord.env as standard input and `docker run -i` hands it to the site, which
+#   reads SSX3_INTERNAL_SECRET there once (Hub__SecretSource=stdin). Never --env-file or -e: nothing secret in an
+#   environment, the image or a log. /etc/ssx3/web.env (install-web.sh) holds only the uid, gid and allowed hosts.
+# - The memory cap and budget: WEB.md 3.8 (idle under 150 MB, cap 400 MB).
+[Unit]
+Description=SSX 3 Online: the website
+Documentation=file:///usr/local/share/ssx3/OPS.md
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# The image: the tag says which runtime, the digest (its multi-arch index, 2026-12-11) pins it; install-web.sh pulls it.
+Environment=WEB_IMAGE=mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled
+Environment=WEB_IMAGE_DIGEST=sha256:c0ae9f8e4c8d69cee1d66dbed6b0fcc9fbbe460ac20315ea4abd1fc11fc8adf6
+EnvironmentFile=/etc/ssx3/web.env
+ExecStartPre=-/usr/bin/docker rm -f ssx3-web
+ExecStart=/usr/bin/docker run --rm --name ssx3-web --pull never --init --network host \
+    --user ${WEB_UID}:${WEB_GID} --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
+    --memory 400m --memory-swap 400m --pids-limit 256 --cpu-shares 256 \
+    --cap-drop ALL --security-opt no-new-privileges --log-driver none -i \
+    -e ASPNETCORE_ENVIRONMENT=Production -e ASPNETCORE_URLS=http://127.0.0.1:47810 \
+    -e AllowedHosts=${WEB_ALLOWED_HOSTS} -e Logging__Console__FormatterName=systemd \
+    -e Hub__SocketPath=/web/sock/internal.sock -e Hub__SecretSource=stdin -e DataProtection__KeysPath=/data/keys \
+    -e DOTNET_EnableDiagnostics=0 -e HOME=/tmp \
+    -v /srv/ssx3/web/current:/app:ro \
+    -v /srv/ssx3/web/data:/data \
+    -v /srv/ssx3/web/sock:/web/sock:ro \
+    -w /app ${WEB_IMAGE}@${WEB_IMAGE_DIGEST} dotnet /app/Ssx3Web.dll
+StandardInput=file:/etc/ssx3/discord.env
+StandardOutput=journal
+StandardError=journal
+ExecStop=/usr/bin/docker stop -t 15 ssx3-web
+# 143 after `docker stop` (SIGTERM) is a clean stop; 137 (SIGKILL, the OOM killer) restarts it.
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=60
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

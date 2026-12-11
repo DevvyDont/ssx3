@@ -4,6 +4,12 @@
     <RootNamespace>Ssx3Web</RootNamespace>
     <NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <!-- Round WB1 (web/deploy): the box's runtime image is a chiseled one, without ICU: the site's text is English
+         and its times UTC. A small box: the workstation GC, not concurrent (WEB.md 3.10's memory budget). -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Ssx3Web.Components.Tests" />

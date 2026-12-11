@@ -32,6 +32,7 @@ web/build.sh test        # unit and component tests, then the contract tests
 web/build.sh contract    # the internal API's contract against the real hub (tools/online/hub_stub.py; python3)
 web/build.sh browsers    # once: Playwright's Chromium (and any missing system libraries, without sudo)
 web/build.sh publish     # the site as the box runs it (bin/Release/net11.0/publish)
+web/build.sh release     # a release for the box: web/out/ID.tar.gz (web/deploy/README.md)
 web/build.sh e2e         # browser tests: axe on every page, the CSP, the live dialogs; saves page snapshots
 web/build.sh run         # the site in Development on http://127.0.0.1:5280
 web/build.sh ci          # what CI runs (.github/workflows/web.yml)
@@ -67,6 +68,7 @@ web/
   tests/Ssx3Web.Contract.Tests/     the contract against the real hub on its fixture (HUB.md 40.7)
   tests/Ssx3Web.E2E/                Playwright + axe tests
   tests/Shared/                     the hub on its fixture, for both
+  deploy/                           the website on the alpha VPS: the unit, install-web.sh, ssx3-web-ops, web.caddy
   tools/fonts.sh                    rebuilds wwwroot/fonts from the pinned upstream files
   ART.md, SECURITY.md               every asset's origin; the security checklist
 ```

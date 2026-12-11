@@ -12,7 +12,9 @@
 #   ssx3-ops maintenance MESSAGE|off   kill switch 1: the hub refuses queue and lobby calls; races finish
 #   ssx3-ops cut                       kill switch 3: the hub stopped (2), the race ports closed, the placeholder site
 #   ssx3-ops uncut                     the race ports open, the site as before the cut, the hub started
-#   ssx3-ops site placeholder|standin|hub   what Caddy serves on the alpha's domain
+#   ssx3-ops site placeholder|standin|hub|web   what Caddy serves on the alpha's domain (web: the website, round
+#                                      WB1; hub is its rollback)
+#   ssx3-ops web ...                   the website (web/deploy: ssx3-web-ops; `ssx3-ops web help`)
 #   ssx3-ops backup | backups | restore FILE   (state/; round LB1: the records file as the hub's consistent copy)
 #   ssx3-ops cleanup                   runs/ after 14 days, crash/ after 30
 #   ssx3-ops release-add DIR ID | release-use ID | releases
@@ -39,7 +41,7 @@ site_mode() { basename "$(readlink $CADDY/site.caddy 2>/dev/null || echo none)" 
 
 site() {
     local mode=$1
-    [ -f "$CADDY/modes/$mode.caddy" ] || die "no site mode '$mode' (placeholder, standin, hub)"
+    [ -f "$CADDY/modes/$mode.caddy" ] || die "no site mode '$mode' (placeholder, standin, hub, web)"
     ln -sfn "modes/$mode.caddy" "$CADDY/site.caddy.new" && mv -Tf "$CADDY/site.caddy.new" "$CADDY/site.caddy"
     runuser -u caddy -- caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1 \
         || die "caddy validate failed (site $mode): see caddy validate's output"
@@ -99,6 +101,8 @@ status() {
     if ufw status | grep -q "^${UFW_PORTS%/udp}/udp .*ALLOW"; then echo "race ports $PORTS/udp: open"
     else echo "race ports $PORTS/udp: CLOSED"; fi
     echo "site: $(site_mode)"
+    # round WB1: the website's line, once web/deploy/install-web.sh has run
+    if [ -x /usr/local/sbin/ssx3-web-ops ]; then /usr/local/sbin/ssx3-web-ops status-line || true; fi
     echo "last backup: $(ls -1t $ROOT/backup/state-*.tar.gz 2>/dev/null | head -1 || true)"
     echo "timers:"; systemctl list-timers --no-pager 'ssx3-*' | sed -n '2,3p'
     host_pauses 2
@@ -201,7 +205,10 @@ case $cmd in
         site "$(cat $ETC/site.before-cut 2>/dev/null || echo standin)"
         systemctl start $UNIT
         echo "uncut: race ports open, hub $(systemctl is-active $UNIT || true)" ;;
-    site) site "${1:?site placeholder|standin|hub}" ;;
+    site) site "${1:?site placeholder|standin|hub|web}" ;;
+    web)   # round WB1: the website's own script (web/deploy/ssx3-web-ops)
+        [ -x /usr/local/sbin/ssx3-web-ops ] || die "the website isn't installed (web/deploy/install-web.sh)"
+        exec /usr/local/sbin/ssx3-web-ops "$@" ;;
     backup) backup ;;
     backups) ls -lt $ROOT/backup/ ;;
     restore) restore "$@" ;;
@@ -213,5 +220,5 @@ case $cmd in
     image)
         docker build --network host --pull -t "ssx3-alpha:$(date -u +%Y%m%d)" -t ssx3-alpha:current $SHARE/image
         echo "image rebuilt; restart the hub (ssx3-ops restart) between races to use it" ;;
-    *) sed -n '2,20p' "$0"; exit 2 ;;
+    *) sed -n '2,22p' "$0"; exit 2 ;;
 esac

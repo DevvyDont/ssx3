@@ -14,6 +14,8 @@
 #                                libraries are unpacked into DEPS (apt-get download); CI passes --with-deps
 #   web/build.sh publish         the site as the box runs it (src/Ssx3Web/bin/Release/net11.0/publish): only a
 #                                published site serves its precompressed assets outside Development
+#   web/build.sh release         a web release for the box (web/deploy/README.md): the published site, from a clean
+#                                web/ at a commit, as web/out/ID.tar.gz (ID: web-YYYYmmdd-<fork8>)
 #   web/build.sh e2e             the Playwright end-to-end tests (axe-core on every page, the gallery's snapshots);
 #                                the Production site runs from the publish folder
 #   web/build.sh vuln            fail on any vulnerable package, direct or transitive
@@ -137,6 +139,17 @@ case $cmd in
     publish)
         use_sdk
         dotnet publish "$WEB/src/Ssx3Web" -c Release
+        ;;
+    release)
+        use_sdk
+        [ -z "$(git -C "$WEB" status --porcelain -- .)" ] || { echo "web/ has uncommitted changes" >&2; exit 1; }
+        id=web-$(date -u +%Y%m%d)-$(git -C "$WEB" rev-parse --short=8 HEAD)
+        rm -rf "$WEB/out/$id" && mkdir -p "$WEB/out"
+        dotnet publish "$WEB/src/Ssx3Web" -c Release -o "$WEB/out/$id"
+        rm -f "$WEB/out/$id/appsettings.Development.json"
+        tar -C "$WEB/out" -czf "$WEB/out/$id.tar.gz" "$id"
+        echo "release: web/out/$id.tar.gz (web/deploy/README.md: copy it to the box, then"
+        echo "  ssx3-ops web release-add DIR $id; ssx3-ops web release-use $id)"
         ;;
     e2e)
         use_sdk; e2e_env
