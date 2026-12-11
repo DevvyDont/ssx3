@@ -46,9 +46,15 @@ site_mode() { basename "$(readlink $CADDY/site.caddy 2>/dev/null || echo none)" 
 site() {
     local mode=$1
     [ -f "$CADDY/modes/$mode.caddy" ] || die "no site mode '$mode' (placeholder, standin, hub, web)"
+    local old; old=$(readlink "$CADDY/site.caddy" 2>/dev/null || true)
     ln -sfn "modes/$mode.caddy" "$CADDY/site.caddy.new" && mv -Tf "$CADDY/site.caddy.new" "$CADDY/site.caddy"
-    runuser -u caddy -- caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1 \
-        || die "caddy validate failed (site $mode): see caddy validate's output"
+    if ! runuser -u caddy -- caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
+        # round SR: back to the mode that was live, so the next reload (or a reboot) can't load the rejected one
+        if [ -n "$old" ]; then
+            ln -sfn "$old" "$CADDY/site.caddy.new" && mv -Tf "$CADDY/site.caddy.new" "$CADDY/site.caddy"
+        fi
+        die "caddy validate failed (site $mode; still $(site_mode)): see caddy validate's output"
+    fi
     systemctl reload caddy
     echo "site: $mode"
 }
