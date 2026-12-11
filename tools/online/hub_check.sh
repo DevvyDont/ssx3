@@ -513,11 +513,23 @@ EOB
         d=$(grep -ac 'DESYNC at tick' "$r/$nm.log" 2> /dev/null)
         [ "${d:-0}" -gt 0 ] && FAIL=1 \
             && echo "[$name] FAIL: $nm: $d desyncs ($(grep -am1 'DESYNC at' "$r/$nm.log" | cut -c1-90))"
-        # (not the session's counters: "refused: bad token N")
-        grep -a 'refused: ' "$r/$nm.log" | grep -aqv 'refused: bad token' && FAIL=1 \
-            && echo "[$name] FAIL: $nm: $(grep -a 'refused: ' "$r/$nm.log" | grep -av 'refused: bad' | head -1 \
-                | cut -c1-120)"
+        # (not the session's counters: "refused: bad token N"; nor a lobby's start refused, round SJ2: checked below)
+        grep -a 'refused: ' "$r/$nm.log" | grep -av 'refused: bad token' | grep -aqv 'lobby: start refused: ' \
+            && FAIL=1 && echo "[$name] FAIL: $nm: $(grep -a 'refused: ' "$r/$nm.log" | grep -av 'refused: bad' \
+                | grep -av 'lobby: start refused: ' | head -1 | cut -c1-120)"
     done
+    # round SJ2: a lobby of one's Showoff (--after ...mode=showoff...start): refused before the start, with its reason
+    if [ $LOBBY = 1 ] && [ "$HUMANS" = 1 ]; then
+        case $AFTER in
+            *mode=showoff*start*)
+                if grep -aq 'ui: lobby: start refused: ' "$r/you.log"; then
+                    echo "[$name] ok: the solo Showoff refused: $(grep -am1 'ui: lobby: start refused: ' "$r/you.log" \
+                        | sed 's/.*start refused: //' | cut -c1-80)"
+                else
+                    FAIL=1 && echo "[$name] FAIL: the solo Showoff was not refused (no 'start refused' in you's log)"
+                fi;;
+        esac
+    fi
     # round N7: the riders' points, boost meters and start handicaps at the countdown and the race's end, every log;
     # round UX2: per race, with the format's expectations (check_races)
     check_races "$name" "$r" "$roles"

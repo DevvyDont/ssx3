@@ -999,10 +999,13 @@ extern "C" void PcNetFormatResultsRows(int* count)
     const cAI* ai = Ai();
     if (!ai || !(Jam() || Wide() || PcNetMarathonOn()))   // round MR: a Marathon run's too (the game lists 2)
         return;
-    const int n = ai->NumberOfPlayersAllocated < kSlots ? ai->NumberOfPlayersAllocated : kSlots;
-    if (n <= *count)
+    const int n = ai->NumberOfPlayersAllocated < kSlots ? ai->NumberOfPlayersAllocated : kSlots;   // the humans
+    // round SJ2: a Jam of one lists its rider alone (the game's two-rider screen showed a "PLAYER 2" row with 0). Only
+    // a Jam: it has no AI, so its humans are its riders (a Marathon Race of one keeps its AI rows).
+    if (n < 1 || n == *count || (n < *count && !Jam()))
         return;
-    HostLog("jam", "results: %d rows, every rider (the game lists %d: a two-rider event's screen)", n, *count);
+    HostLog("jam", "results: %d rows, every rider (the game lists %d%s)", n, *count,
+            n < *count ? ": a Jam of one" : ": a two-rider event's screen");
     *count = n;
 }
 
