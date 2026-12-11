@@ -1,0 +1,11 @@
+@* Round WB1 (WEB.md 5 "Status"): a state chip: the state in words, with its colour on a bar at its start, so the
+   colour never carries the meaning alone. *@
+<span class="hub-chip hub-chip--@Tone.ToString().ToLowerInvariant()">@ChildContent</span>
+
+@code {
+    /// <summary>The state's colour: plain, good (lime), warning (amber) or bad (red).</summary>
+    [Parameter] public HubChipTone Tone { get; set; }
+
+    /// <summary>The state, in words.</summary>
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+}

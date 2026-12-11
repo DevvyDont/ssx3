@@ -6,8 +6,8 @@ using Xunit;
 namespace Ssx3Web.Components.Tests;
 
 /// <summary>
-/// Round WB0 (WEB.md 7, 8): the pages render, the gallery shows every Hub component, and nothing renders a style
-/// attribute or an inline event handler (the CSP would block them).
+/// Round WB0 (WEB.md 7, 8), WB1: the pages and the layout render, the gallery shows every Hub component, and
+/// nothing renders a style attribute or an inline event handler (the CSP would block them).
 /// </summary>
 public sealed class PageTests : HubTestContext
 {
@@ -15,7 +15,7 @@ public sealed class PageTests : HubTestContext
     [
         "hub-panel", "hub-plate", "hub-btn", "hub-badge", "hub-hex", "hub-slotbar", "hub-row", "hub-place",
         "hub-ridercard", "hub-trackcard", "hub-tabs", "hub-dialog", "hub-sheet", "hub-toast", "hub-spinner",
-        "hub-ping", "hub-pips", "hub-code",
+        "hub-ping", "hub-pips", "hub-code", "hub-chip",
     ];
 
     [Fact]
@@ -31,7 +31,14 @@ public sealed class PageTests : HubTestContext
     [Fact]
     public void Pages_render_no_inline_styles_or_handlers()
     {
-        foreach (var markup in new[] { Render<Gallery>().Markup, Render<Home>().Markup, Render<NotFound>().Markup })
+        var pages = new[]
+        {
+            Render<Gallery>().Markup, Render<Home>().Markup, Render<NotFound>().Markup, Render<Status>().Markup,
+            Render<Pages.Legal.Privacy>().Markup, Render<Pages.Legal.Terms>().Markup,
+            Render<Pages.Legal.Notices>().Markup,
+            Render<Layout.SiteLayout>(p => p.Add(l => l.Body, b => b.AddContent(0, "page"))).Markup,
+        };
+        foreach (var markup in pages)
         {
             Assert.DoesNotContain(" style=", markup, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotMatch(@"\son[a-z]+=", markup);

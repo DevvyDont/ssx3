@@ -296,6 +296,17 @@ a:hover { color: var(--white); }
 .hub-spinner__track { stroke: rgb(255 255 255 / .15); }
 .hub-spinner__arc { stroke: var(--orange); stroke-linecap: round; stroke-dasharray: 30 100; }
 @keyframes hub-spin { to { transform: rotate(360deg); } }
+/* ---- state chip (round WB1; WEB.md 5 "Status"): words first, the colour on its start bar ---- */
+.hub-chip {
+  --c: 10px; display: inline-flex; align-items: center; min-height: 32px; padding: 4px 14px 4px 12px;
+  font: 600 14px/1.2 var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--ink);
+  background: linear-gradient(var(--panel-top), var(--panel-bottom)); border-left: 5px solid var(--muted);
+  clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, 0 100%);
+}
+.hub-chip--good { border-left-color: var(--lime); }
+.hub-chip--warn { border-left-color: var(--amber); }
+.hub-chip--bad { border-left-color: var(--red); }
+
 .hub-ping { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
 .hub-ping__bar { width: 4px; border-radius: 1px; background: rgb(255 255 255 / .18); }
 .hub-ping__bar:nth-child(1) { height: 25%; } .hub-ping__bar:nth-child(2) { height: 50%; }

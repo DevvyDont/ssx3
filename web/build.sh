@@ -12,7 +12,10 @@
 #                                tools/online/hub_stub.py on its fixture (needs python3; Linux: a Unix socket)
 #   web/build.sh browsers [--with-deps]  Playwright's Chromium for the e2e tests; without sudo, missing system
 #                                libraries are unpacked into DEPS (apt-get download); CI passes --with-deps
-#   web/build.sh e2e             the Playwright end-to-end tests (axe-core on every page, the gallery's snapshots)
+#   web/build.sh publish         the site as the box runs it (src/Ssx3Web/bin/Release/net11.0/publish): only a
+#                                published site serves its precompressed assets outside Development
+#   web/build.sh e2e             the Playwright end-to-end tests (axe-core on every page, the gallery's snapshots);
+#                                the Production site runs from the publish folder
 #   web/build.sh vuln            fail on any vulnerable package, direct or transitive
 #   web/build.sh ci              what CI runs: restore --locked-mode, build, test, contract, vuln, e2e (run
 #                                browsers first)
@@ -131,9 +134,15 @@ case $cmd in
         shell=$(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium_headless_shell-*/chrome-headless-shell-linux64 | tail -1)
         [[ " $* " == *" --with-deps "* ]] || browser_libs "$shell/chrome-headless-shell"
         ;;
+    publish)
+        use_sdk
+        dotnet publish "$WEB/src/Ssx3Web" -c Release
+        ;;
     e2e)
         use_sdk; e2e_env
-        dotnet build "$SLN" -c Release && dotnet test --project "$WEB/tests/Ssx3Web.E2E" -c Release
+        dotnet build "$SLN" -c Release
+        dotnet publish "$WEB/src/Ssx3Web" -c Release --no-build
+        dotnet test --project "$WEB/tests/Ssx3Web.E2E" -c Release --no-build
         ;;
     vuln) use_sdk; vuln ;;
     ci)
@@ -143,6 +152,7 @@ case $cmd in
         dotnet test --project "$WEB/tests/Ssx3Web.Components.Tests" -c Release --no-build
         dotnet test --project "$WEB/tests/Ssx3Web.Contract.Tests" -c Release --no-build
         vuln
+        dotnet publish "$WEB/src/Ssx3Web" -c Release --no-build
         dotnet test --project "$WEB/tests/Ssx3Web.E2E" -c Release --no-build
         ;;
     run)

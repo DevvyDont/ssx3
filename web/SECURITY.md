@@ -17,7 +17,7 @@ walk, then keep one version throughout.
     both policies agree.
 - **Other headers** (`SecurityHeaders.cs`, checked by the browser tests): `Referrer-Policy: no-referrer`,
   `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`, and a
-  `Permissions-Policy` that turns off camera, microphone, geolocation, payment and USB. Caddy adds HSTS.
+  `Permissions-Policy` that turns off camera, microphone, geolocation, payment and USB. HSTS: see WB1.
 - **`/dev/*` is a 404 outside Development** (`UseDevelopmentOnlyPaths`; the browser tests run a Production copy).
 - **No third-party requests:** fonts, art and scripts are served from `wwwroot/`, and the CSP allows `'self'` only.
 - **`noindex`** on every page until WB7 (`App.razor`).
@@ -27,6 +27,26 @@ walk, then keep one version throughout.
   transitive. The SDK is pinned by version and sha512, the CI actions by commit, and the CI token is read-only.
 - **Nothing private in the repository:** no hostnames, addresses, the domain, Discord ids, personal data, secrets or
   invite codes. Configuration comes from the server at run time.
+
+## In place since WB1
+
+- **The internal API's secret** (`Ssx3Web.Hub/HubSecrets.cs`): read once at start from standard input (the unit
+  hands it `/etc/ssx3/discord.env`) or a file; only `SSX3_INTERNAL_SECRET` is kept, and never from the environment
+  or configuration. Without one the site runs and shows the hub as unreachable. The tests make a fresh random secret
+  each run.
+- **The hub over a Unix socket only** (`HubConnection.cs`): no redirects, cookies or proxy; a 5 s timeout; replies
+  over 8 MiB refused; a reply the site can't read is an error, never a guess. The site writes nothing to the hub in
+  WB1 (writes stay off on the hub: `SSX3_INTERNAL_WRITES`).
+- **The contract** (`contracts/internal-api.json`): every hub reply the site reads is checked field by field against
+  the real hub in CI (`build.sh contract`); a field the contract doesn't list fails.
+- **HSTS from the app** (`max-age` 180 days) outside Development, over HTTPS only: Caddy forwards the scheme
+  (`X-Forwarded-Proto`), believed from loopback only (the forwarded-headers default). The browser tests check both.
+- **`/healthz`** answers a loopback `Host` only (`RequireHost`), so it is never served through Caddy;
+  `web.caddy` refuses the path too. It says "ok" and the hub's state, nothing else.
+- **`/robots.txt`** disallows everything until WB7, beside the `noindex` meta and Caddy's `X-Robots-Tag`.
+- **No cookies on public pages:** the browser tests check every WB1 page for `Set-Cookie`.
+- **The legal pages** (`/legal/privacy`, `/legal/terms`, `/legal/notices`): the privacy page lists exactly what
+  docs/online/ALPHA.md 6.9 lists; the terms carry the 13+ line.
 
 ## ASVS chapters (4.0 numbering)
 
@@ -40,13 +60,14 @@ walk, then keep one version throughout.
   WB6: Markdig plus an allow-list sanitizer for news.
 - **V6 Stored cryptography:** planned for WB2: Data Protection keys on disk, mode 0700 (Q-WEB10: encrypted at rest
   or not).
-- **V7 Error handling and logging:** the error page (above); planned for WB1: structured logs, no IP addresses, 14
-  days.
+- **V7 Error handling and logging:** the error page (above); the site logs no IP addresses (ASP.NET Core's request
+  logs are off at `Warning`); planned for WB1's deploy: journald, 14 days (`MaxRetentionSec`).
 - **V8 Data protection:** public pages show rider names only; planned for WB2-WB7: data export and deletion.
 - **V9 Communication:** Caddy terminates TLS (WEB.md 3.9); the site listens on loopback only.
 - **V10 Malicious code:** the supply-chain checks (above).
 - **V11 Business logic:** planned for WB3-WB5: no state-changing GETs; an audit log entry for every admin write.
 - **V12 Files and resources:** not applicable while the site takes no uploads (none are planned).
-- **V13 API and web service:** planned for WB1: the internal API's bearer secret and `X-Actor` / `X-Reason`;
-  contract tests on both sides.
-- **V14 Configuration:** the headers and `/dev` gating (above); planned for WB1: systemd credentials for secrets.
+- **V13 API and web service:** the internal API's bearer secret and the contract tests (WB1, above); `X-Actor` /
+  `X-Reason` on writes from WB3.
+- **V14 Configuration:** the headers and `/dev` gating (above); the secret on standard input (WB1, above; the hub
+  does the same, so `/proc/PID/environ` holds nothing secret).

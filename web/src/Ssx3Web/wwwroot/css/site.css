@@ -1,5 +1,5 @@
-/* Round WB0 (WEB.md 6.6): the page frame: the backdrop, the content column, the footer. The header and its
-   navigation come with round WB1's shell. Breakpoints: 640, 960, 1280. */
+/* Round WB0 (WEB.md 6.6): the page frame: the backdrop, the content column, the footer; round WB1 adds the header
+   and the first pages' pieces (at the end). Breakpoints: 640, 960, 1280. */
 .site {
   min-height: 100vh;
   display: flex;
@@ -20,3 +20,46 @@
 .site-footer__inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px;
   padding-block: 28px 36px; }
 .site-footer__note { max-width: 72ch; }
+
+/* ---- round WB1 (WEB.md 4, 5): the header, the home page's two columns, facts, notices and prose ---- */
+.site-header { background: rgb(4 20 30 / .72); border-bottom: 1px solid var(--panel-line); }
+.site-header__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; min-height: 64px;
+  padding-block: 10px; }
+.site-brand { font: 400 20px/1.2 var(--font-display); color: var(--ink); text-decoration: none;
+  text-shadow: var(--text-shadow); }
+.site-brand:hover { color: var(--white); }
+.site-nav ul, .site-footer__links ul { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 0;
+  list-style: none; }
+.site-nav a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 10px;
+  font: 600 15px/1.2 var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--soft);
+  text-decoration: none; border-bottom: 3px solid transparent; }
+.site-nav a:hover { color: var(--white); }
+.site-nav a[aria-current="page"] { color: var(--white); border-bottom-color: var(--orange); }
+.site-header__state { margin-left: auto; display: inline-flex; text-decoration: none; color: inherit; }
+.site-header__state .hub-chip { gap: 10px; }
+.hub-chip__label { color: var(--muted); }
+.site-footer__links a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; }
+
+.site-home { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+@media (max-width: 960px) { .site-home { grid-template-columns: minmax(0, 1fr); } }
+
+.site-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
+@media (min-width: 640px) { .site-facts--wide { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.site-facts div { padding: 12px 14px; background: var(--dim); border-left: 3px solid var(--panel-line); }
+.site-facts dt { font: 600 13px/1.2 var(--font-body); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--caption); }
+.site-facts dd { margin: 6px 0 0; font-size: 32px; line-height: 1; color: var(--ink); }
+.site-pairs { display: grid; gap: 8px; margin: 20px 0 0; }
+.site-pairs div { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.site-pairs dt { color: var(--caption); }
+.site-pairs dt::after { content: ":"; }
+.site-pairs dd { margin: 0; color: var(--ink); }
+.site-notice { margin-bottom: 16px; padding: 10px 14px; color: var(--ink); background: rgb(255 194 61 / .12);
+  border-left: 4px solid var(--amber); }
+.site-checked { margin-top: 16px; font-size: 14px; }
+
+.site-prose .hub-title { margin: 28px 0 12px; font-size: 22px; }
+.site-prose ul { max-width: 68ch; margin: 0; padding-left: 1.2em; color: var(--soft); }
+.site-prose li + li { margin-top: 6px; }
+.site-prose { max-width: 880px; }
+.site-text + .site-facts { margin-top: 16px; }

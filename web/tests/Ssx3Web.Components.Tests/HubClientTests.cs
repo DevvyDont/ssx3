@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Ssx3Web.Hub;
 using Xunit;
+using static Ssx3Web.Components.Tests.FakeHub;
 
 namespace Ssx3Web.Components.Tests;
 
@@ -14,17 +15,6 @@ namespace Ssx3Web.Components.Tests;
 /// </summary>
 public sealed class HubClientTests
 {
-    private const string Secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-
-    private const string StatusJson = """
-        {"status": {"message": "SSX 3 alpha", "region": "EU", "ping_ms": 0, "maintenance": false, "min_build": "",
-         "online": {"riders": 2, "races": 1, "searching": 0}}, "internal_writes": false, "alpha": true,
-         "builds": [{"id": "0.6.0-alpha+abc", "label": "ALPHA 0.6.0"}], "builds_any": false, "data": ["x"],
-         "maintenance": {"on": false, "message": ""}, "max_races": 4, "races_live": 1, "accounts": 9,
-         "signed_in": 2, "lobbies": 1, "searching": 0, "invites_unused": 3, "records": {"on": true, "epoch": "alpha"},
-         "crash_reports": true, "started_at": "2026-12-10T15:00:00Z", "uptime_s": 60, "a_new_field": 1}
-        """;
-
     [Theory]
     [InlineData("SSX3_INTERNAL_SECRET=" + Secret, true)]
     [InlineData("# a comment\n\nDISCORD_CLIENT_SECRET=x\nSSX3_INTERNAL_SECRET=\"" + Secret + "\"\n", true)]
@@ -140,10 +130,7 @@ public sealed class HubClientTests
     [Fact]
     public async Task Maintenance_is_its_own_state()
     {
-        var (client, _) = Client(_ => Json(HttpStatusCode.OK, StatusJson.Replace(
-            "\"maintenance\": {\"on\": false, \"message\": \"\"}",
-            "\"maintenance\": {\"on\": true, \"message\": \"Soon\"}",
-            StringComparison.Ordinal)));
+        var (client, _) = Client(_ => Json(HttpStatusCode.OK, MaintenanceJson("Soon")));
         using var service = new HubStatusService(client, Options.Create(new HubOptions()), new StepTime());
         var snapshot = await service.GetAsync(TestContext.Current.CancellationToken);
         Assert.Equal(HubState.Maintenance, snapshot.State);
@@ -151,39 +138,4 @@ public sealed class HubClientTests
     }
 
     private static (HubOutcome, int, string?) Outcome<T>(HubResult<T> r) => (r.Outcome, r.Status, r.Error);
-
-    private static HttpResponseMessage Json(HttpStatusCode code, string body) =>
-        new(code) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
-
-    private static (HubClient, StubHandler) Client(Func<HttpRequestMessage, HttpResponseMessage> reply,
-        HubSecrets? secrets = null)
-    {
-        var handler = new StubHandler(reply);
-        var http = new HttpClient(handler) { BaseAddress = HubConnection.BaseAddress };
-        return (new HubClient(http, secrets ?? HubSecrets.Parse("SSX3_INTERNAL_SECRET=" + Secret),
-            NullLogger<HubClient>.Instance), handler);
-    }
-
-    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> reply) : HttpMessageHandler
-    {
-        public HttpRequestMessage? Last { get; private set; }
-
-        public int Calls { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
-        {
-            Last = request;
-            Calls++;
-            return Task.FromResult(reply(request));
-        }
-    }
-
-    private sealed class StepTime : TimeProvider
-    {
-        private DateTimeOffset now = new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow() => now;
-
-        public void Advance(TimeSpan by) => now += by;
-    }
 }

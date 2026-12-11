@@ -33,6 +33,15 @@ public enum HubTone
     Error,
 }
 
+/// <summary>Round WB1 (WEB.md 5 "Status"): a state chip's colour.</summary>
+public enum HubChipTone
+{
+    Plain,
+    Good,
+    Warn,
+    Bad,
+}
+
 /// <summary>Round WB0 (WEB.md 6.5): one tab of <see cref="HubTabs"/>: a link to a filtered URL.</summary>
 public sealed record HubTab(string Text, string Href, bool Active = false);
 

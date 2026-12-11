@@ -1,13 +1,32 @@
 @page "/"
-@* Round WB0: a placeholder home; round WB1 builds the real one (WEB.md 5 "Home"). *@
+@* Round WB1 (WEB.md 5 "Home"): the hub's frame: the "Online" plate, the hero tile on the left ("Get the game" for
+   guests; "Your last race" once sign-in comes, round WB2), and the "Online now" panel on the right. The news and
+   the board highlights come with rounds WB5-WB6. *@
+@inject HubStatusService ServerStatus
 
 <PageTitle>SSX 3 Online</PageTitle>
 
 <HubPlate>Online</HubPlate>
 <div class="site-wrap site-stack">
-    <HubPanel Title="Coming soon">
-        <p class="site-text">The SSX 3 Online website is being built: server status, leaderboards, race results and
-            your account settings will be here.</p>
-        <p class="site-text">Online play runs as usual. Sign in from the game.</p>
-    </HubPanel>
+    <div class="site-home">
+        <HubPanel Title="Get the game" Class="site-hero">
+            <p class="site-text">SSX 3 Online brings back online races for SSX 3, on PC, for up to six riders.</p>
+            <p class="site-text">It is in a closed alpha: you join with an invite from the team, and sign in from the
+                game with Discord.</p>
+            <p class="site-text">You need your own copy of the game on disc. Nothing from the disc is ever shared
+                here.</p>
+        </HubPanel>
+        @if (snapshot is not null)
+        {
+            <OnlineNow Snapshot="snapshot" />
+        }
+    </div>
 </div>
+
+@code {
+    // Null until the hub's status arrives: Blazor renders once while OnInitializedAsync waits on the socket.
+    private HubStatusSnapshot? snapshot;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() => snapshot = await ServerStatus.GetAsync();
+}

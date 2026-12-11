@@ -8,9 +8,9 @@ namespace Ssx3Web.E2E;
 
 /// <summary>
 /// Round WB0 (WEB.md 6.6, 7, 8): the pages in a real browser: axe-core (WCAG 2.2 AA and best practices) at desktop
-/// and phone widths with no console errors (a CSP violation is one), the security headers, /dev outside
-/// Development, keyboard focus, and the live dialog, sheet and toast. The gallery's full-page snapshots are saved
-/// for review (SiteFixture.SnapshotDir).
+/// and phone widths with no console errors (a CSP violation is one; round WB1: with and without a hub), the
+/// security headers, /dev outside Development, keyboard focus, and the live dialog, sheet and toast. Every checked
+/// page's full-page snapshot is saved for review (SiteFixture.SnapshotDir).
 /// </summary>
 public sealed class SiteTests(SiteFixture site)
 {
@@ -18,16 +18,25 @@ public sealed class SiteTests(SiteFixture site)
         ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
     [Theory]
-    [InlineData("/", 1440, 900)]
-    [InlineData("/", 390, 844)]
-    [InlineData("/not-found", 1440, 900)]
-    [InlineData("/dev/gallery", 1440, 900)]
-    [InlineData("/dev/gallery", 390, 844)]
-    public async Task Page_passes_axe_with_no_console_errors(string path, int width, int height)
+    [InlineData("/", 1440, 900, false)]
+    [InlineData("/", 390, 844, false)]
+    [InlineData("/not-found", 1440, 900, false)]
+    [InlineData("/dev/gallery", 1440, 900, false)]
+    [InlineData("/dev/gallery", 390, 844, false)]
+    [InlineData("/status", 1440, 900, false)]
+    [InlineData("/status", 390, 844, false)]
+    [InlineData("/legal/privacy", 1440, 900, false)]
+    [InlineData("/legal/terms", 390, 844, false)]
+    [InlineData("/legal/notices", 1440, 900, false)]
+    [InlineData("/", 1440, 900, true)]
+    [InlineData("/", 390, 844, true)]
+    [InlineData("/status", 1440, 900, true)]
+    [InlineData("/status", 390, 844, true)]
+    public async Task Page_passes_axe_with_no_console_errors(string path, int width, int height, bool withHub)
     {
         var page = await NewPageAsync(width, height);
         var errors = WatchErrors(page);
-        await page.GotoAsync(new Uri(site.DevUrl, path).ToString());
+        await page.GotoAsync(new Uri(withHub ? site.ProdUrl : site.DevUrl, path).ToString());
         await page.EvaluateAsync("document.fonts.ready");
 
         var result = await page.RunAxe(new AxeRunOptions { RunOnly = RunOnlyOptions.Tags(AxeTags) });
@@ -37,16 +46,16 @@ public sealed class SiteTests(SiteFixture site)
         // No sideways scrolling at any width (WEB.md 6.6, reflow): name the elements that stick out.
         var wide = await page.EvaluateAsync<string[]>(OverflowScript);
         Assert.True(wide.Length == 0, "Wider than the viewport:\n" + string.Join("\n", wide));
-        if (path == "/dev/gallery")
+        // Every page's full-page snapshot, for review: gallery-1440.png, status-390-hub.png, ...
+        var name = path == "/" ? "home" : path.Trim('/').Replace("dev/", "", StringComparison.Ordinal)
+            .Replace('/', '-');
+        Directory.CreateDirectory(site.SnapshotDir);
+        await page.ScreenshotAsync(new PageScreenshotOptions
         {
-            Directory.CreateDirectory(site.SnapshotDir);
-            await page.ScreenshotAsync(new PageScreenshotOptions
-            {
-                Path = Path.Combine(site.SnapshotDir, $"gallery-{width}.png"),
-                FullPage = true,
-                Animations = ScreenshotAnimations.Disabled,
-            });
-        }
+            Path = Path.Combine(site.SnapshotDir, $"{name}-{width}{(withHub ? "-hub" : "")}.png"),
+            FullPage = true,
+            Animations = ScreenshotAnimations.Disabled,
+        });
         await page.Context.CloseAsync();
     }
 

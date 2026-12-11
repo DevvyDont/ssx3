@@ -31,13 +31,15 @@ web/build.sh build       # Release; warnings are errors
 web/build.sh test        # unit and component tests, then the contract tests
 web/build.sh contract    # the internal API's contract against the real hub (tools/online/hub_stub.py; python3)
 web/build.sh browsers    # once: Playwright's Chromium (and any missing system libraries, without sudo)
-web/build.sh e2e         # browser tests: axe on every page, the CSP, the live dialogs; saves gallery snapshots
+web/build.sh publish     # the site as the box runs it (bin/Release/net11.0/publish)
+web/build.sh e2e         # browser tests: axe on every page, the CSP, the live dialogs; saves page snapshots
 web/build.sh run         # the site in Development on http://127.0.0.1:5280
 web/build.sh ci          # what CI runs (.github/workflows/web.yml)
 ```
 
 The component gallery is at `/dev/gallery` (Development only; `/dev/*` is a 404 in every other environment). The
-browser tests save its full-page snapshots at 1440 and 390 px to `web/TestResults/gallery/`.
+browser tests save full-page snapshots of every page they check (1440 and 390 px; `-hub` when the Production site
+read the fixture hub) to `web/TestResults/gallery/`.
 
 After changing a package version, run `web/build.sh restore` and commit the updated `packages.lock.json` files: CI
 restores in locked mode. `web/build.sh vuln` fails on any vulnerable package, direct or transitive.

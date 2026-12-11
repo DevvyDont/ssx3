@@ -1,0 +1,57 @@
+@page "/status"
+@* Round WB1 (WEB.md 5 "Status"): one glass panel: the state chip, the counts, the accepted builds and when the site
+   asked. "Unreachable" means the site couldn't reach the hub's internal socket, and says only that. *@
+@inject HubStatusService ServerStatus
+
+<PageTitle>Server status - SSX 3 Online</PageTitle>
+
+<HubPlate>Status</HubPlate>
+<div class="site-wrap site-stack">
+    @if (snapshot is not null)
+    {
+        <HubPanel Title="Game server">
+            <Head><HubChip Tone="StatusText.Tone(snapshot.State)">@StatusText.Word(snapshot.State)</HubChip></Head>
+            <ChildContent>
+                @if (snapshot.Status is { } status)
+                {
+                    @if (snapshot.State == HubState.Maintenance)
+                    {
+                        <p class="site-notice">@StatusText.Maintenance(status)</p>
+                    }
+                    else
+                    {
+                        <p class="site-text">The game server is up: you can sign in and race.</p>
+                    }
+                    <dl class="site-facts site-facts--wide">
+                        <div><dt>Riders online</dt><dd class="hub-num">@status.SignedIn</dd></div>
+                        <div><dt>Races</dt><dd class="hub-num">@status.RacesLive</dd></div>
+                        <div><dt>Searching</dt><dd class="hub-num">@status.Searching</dd></div>
+                        <div><dt>Lobbies</dt><dd class="hub-num">@status.Lobbies</dd></div>
+                    </dl>
+                    <dl class="site-pairs">
+                        <div><dt>Game builds accepted</dt><dd>@StatusText.Builds(status)</dd></div>
+                        @if (status.Status.Region is { Length: > 0 } region)
+                        {
+                            <div><dt>Region</dt><dd>@region</dd></div>
+                        }
+                    </dl>
+                }
+                else
+                {
+                    <p class="site-text">The website can't reach the game server right now. That doesn't always mean the
+                        server is down: races may still be running. Try again in a minute.</p>
+                }
+                <p class="hub-muted site-checked">Checked at @StatusText.Checked(snapshot.CheckedAt). The page shows
+                    what the site last saw, at most 15 seconds old.</p>
+            </ChildContent>
+        </HubPanel>
+    }
+</div>
+
+@code {
+    // Null until the hub's status arrives: Blazor renders once while OnInitializedAsync waits on the socket.
+    private HubStatusSnapshot? snapshot;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() => snapshot = await ServerStatus.GetAsync();
+}

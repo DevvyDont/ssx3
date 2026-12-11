@@ -212,6 +212,19 @@ public sealed class HubComponentTests : HubTestContext
         Assert.Throws<ArgumentOutOfRangeException>(() => Render<CodeCells>(p => p.Add(x => x.Code, "SHORT")));
     }
 
+    [Theory]
+    [InlineData(HubChipTone.Good, "hub-chip--good")]
+    [InlineData(HubChipTone.Warn, "hub-chip--warn")]
+    [InlineData(HubChipTone.Bad, "hub-chip--bad")]
+    [InlineData(HubChipTone.Plain, "hub-chip--plain")]
+    public void Chip_says_its_state_in_words(HubChipTone tone, string css)
+    {
+        var cut = Render<HubChip>(p => p.Add(c => c.Tone, tone).AddChildContent("Online"));
+        var chip = cut.Find(".hub-chip");
+        Assert.Contains(css, chip.ClassList);
+        Assert.Equal("Online", chip.TextContent);
+    }
+
     [Fact]
     public void Spinner_and_pips_are_labelled()
     {

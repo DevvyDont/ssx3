@@ -1,13 +1,43 @@
-@* Round WB0 (WEB.md 6.2, 6.6): the page frame: the backdrop, main, and the footer every page carries. The header
-   and its navigation come with round WB1's shell. *@
+@* Round WB0 (WEB.md 6.2, 6.6): the page frame: the backdrop, main, and the footer every page carries. Round WB1
+   (WEB.md 4, 5): the header: the site's name, its pages, and the server's state (linked to /status). *@
 @inherits LayoutComponentBase
+@inject HubStatusService ServerStatus
+@inject NavigationManager Navigation
 
 <div class="site">
+    <header class="site-header">
+        <div class="site-wrap site-header__inner">
+            <a class="site-brand" href="">SSX 3 Online</a>
+            <nav class="site-nav" aria-label="Site">
+                <ul>
+                    <li><a href="" aria-current="@Current("")">Home</a></li>
+                    <li><a href="status" aria-current="@Current("status")">Status</a></li>
+                </ul>
+            </nav>
+            @if (snapshot is { } s)
+            {
+                <a class="site-header__state" href="status">
+                    <HubChip Tone="StatusText.Tone(s.State)">
+                        <span class="hub-chip__label">@(s.Status?.Alpha == false ? "Server" : "Alpha server")</span>
+                        <PingBars Level="StatusText.Bars(s.State)" Decorative="true" />
+                        @StatusText.Word(s.State)
+                    </HubChip>
+                </a>
+            }
+        </div>
+    </header>
     <main class="site-main">@Body</main>
     <footer class="site-footer">
         <div class="site-wrap site-footer__inner">
             <p class="site-footer__note">A fan project. Not affiliated with or endorsed by Electronic Arts. SSX is a
                 trademark of Electronic Arts. You need your own copy of the game.</p>
+            <nav class="site-footer__links" aria-label="Legal">
+                <ul>
+                    <li><a href="legal/privacy">Privacy</a></li>
+                    <li><a href="legal/terms">Terms</a></li>
+                    <li><a href="legal/notices">Notices</a></li>
+                </ul>
+            </nav>
         </div>
     </footer>
 </div>
@@ -17,3 +47,16 @@
     <a href="." class="reload">Reload</a>
     <button type="button" class="dismiss">Dismiss</button>
 </div>
+
+@code {
+    private HubStatusSnapshot? snapshot;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() => snapshot = await ServerStatus.GetAsync();
+
+    private string? Current(string page)
+    {
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+        return string.Equals(path, page, StringComparison.OrdinalIgnoreCase) ? "page" : null;
+    }
+}

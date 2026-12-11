@@ -1,0 +1,33 @@
+@* Round WB1 (WEB.md 5 "Home"): the "Online now" panel: the hub's state and its counts. An unreachable hub says
+   so, and nothing else: no counts are ever invented (WEB.md 5 "Status"). *@
+@using Ssx3Web.Hub
+
+<HubPanel Title="Online now">
+    <Head><HubChip Tone="StatusText.Tone(Snapshot.State)">@StatusText.Word(Snapshot.State)</HubChip></Head>
+    <ChildContent>
+        @if (Snapshot.Status is { } status)
+        {
+            @if (Snapshot.State == HubState.Maintenance)
+            {
+                <p class="site-notice">@StatusText.Maintenance(status)</p>
+            }
+            <dl class="site-facts">
+                <div><dt>Riders online</dt><dd class="hub-num">@status.SignedIn</dd></div>
+                <div><dt>Races</dt><dd class="hub-num">@status.RacesLive</dd></div>
+                <div><dt>Searching</dt><dd class="hub-num">@status.Searching</dd></div>
+                <div><dt>Lobbies</dt><dd class="hub-num">@status.Lobbies</dd></div>
+            </dl>
+        }
+        else
+        {
+            <p class="site-text">The website can't reach the game server right now. That doesn't always mean the
+                server is down: races may still be running.</p>
+        }
+        <p class="hub-muted site-checked">Checked at @StatusText.Checked(Snapshot.CheckedAt).</p>
+    </ChildContent>
+</HubPanel>
+
+@code {
+    /// <summary>The hub's status, as the page read it.</summary>
+    [Parameter, EditorRequired] public HubStatusSnapshot Snapshot { get; set; } = default!;
+}

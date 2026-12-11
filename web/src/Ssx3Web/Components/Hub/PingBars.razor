@@ -1,5 +1,7 @@
-@* Round WB0 (WEB.md 5 "Home", 6.5): the ping bars, 0 to 4 lit. *@
-<span class="hub-ping" role="img" aria-label="@Label">
+@* Round WB0 (WEB.md 5 "Home", 6.5): the ping bars, 0 to 4 lit. Round WB1: decorative bars (beside words that say
+   the same) are hidden from screen readers. *@
+<span class="hub-ping" role="@(Decorative ? null : "img")" aria-label="@(Decorative ? null : Label)"
+      aria-hidden="@(Decorative ? "true" : null)">
     @for (var i = 1; i <= 4; i++)
     {
         <span class="hub-ping__bar@(i <= Level ? " hub-ping__bar--on" : "")"></span>
@@ -11,6 +13,9 @@
 
     /// <summary>Bars lit, 0 to 4.</summary>
     [Parameter] public int Level { get; set; }
+
+    /// <summary>Hidden from screen readers: the text beside the bars says the same.</summary>
+    [Parameter] public bool Decorative { get; set; }
 
     private string Label => $"Connection: {Words[Level]}";
 

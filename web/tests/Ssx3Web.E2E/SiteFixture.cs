@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using Microsoft.Playwright;
+using Ssx3Web.TestSupport;
 using Xunit;
 
 [assembly: AssemblyFixture(typeof(Ssx3Web.E2E.SiteFixture))]
@@ -12,11 +13,16 @@ namespace Ssx3Web.E2E;
 /// <summary>
 /// Round WB0 (WEB.md 8): runs the built site twice, as Development (the gallery) and as Production (where /dev is
 /// 404), on free loopback ports, and one headless Chromium for every test. Build the solution first
-/// (web/build.sh e2e does).
+/// (web/build.sh e2e does). Round WB1: the Production site runs from the publish folder, as on the box: run from the
+/// build output, outside Development, it can't serve the precompressed assets its manifest names (a browser asking
+/// for gzip gets a 404 for every stylesheet). It reads a real hub on its fixture (tests/Shared), with
+/// writes on and no status cache, and gets the secret on standard input as on the box; the Development site has no
+/// hub, so it shows the hub as unreachable.
 /// </summary>
 public sealed class SiteFixture : IAsyncLifetime
 {
     private readonly List<(Process Process, StringBuilder Log)> sites = [];
+    private HubProcess? hub;
 
     /// <summary>The Development site.</summary>
     public Uri DevUrl { get; private set; } = default!;
@@ -30,15 +36,16 @@ public sealed class SiteFixture : IAsyncLifetime
     /// <summary>The browser.</summary>
     public IBrowser Browser { get; private set; } = default!;
 
-    /// <summary>Where the gallery's snapshots go: SSX3_WEB_SNAPSHOTS, else web/TestResults/gallery.</summary>
+    /// <summary>Where the pages' snapshots go: SSX3_WEB_SNAPSHOTS, else web/TestResults/gallery.</summary>
     public string SnapshotDir { get; } = Environment.GetEnvironmentVariable("SSX3_WEB_SNAPSHOTS")
         ?? Path.Combine(WebRoot(), "TestResults", "gallery");
 
     /// <inheritdoc />
     public async ValueTask InitializeAsync()
     {
-        DevUrl = Start("Development");
-        ProdUrl = Start("Production");
+        hub = await HubProcess.StartAsync(writes: true, CancellationToken.None);
+        DevUrl = Start("Development", null);
+        ProdUrl = Start("Production", hub);
         await WaitReadyAsync(DevUrl);
         await WaitReadyAsync(ProdUrl);
         Playwright = await Microsoft.Playwright.Playwright.CreateAsync();
@@ -61,31 +68,69 @@ public sealed class SiteFixture : IAsyncLifetime
             }
             process.Dispose();
         }
+        if (hub is not null)
+        {
+            await hub.DisposeAsync();
+        }
+    }
+
+    /// <summary>Turns the hub's maintenance on with <paramref name="message"/>, or off when it is null.</summary>
+    public async Task SetMaintenanceAsync(string? message)
+    {
+        var socket = hub!.SocketPath;
+        using var handler = new SocketsHttpHandler
+        {
+            ConnectCallback = async (_, cancel) =>
+            {
+                var unix = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                await unix.ConnectAsync(new UnixDomainSocketEndPoint(socket), cancel);
+                return new NetworkStream(unix, ownsSocket: true);
+            },
+        };
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("http://hub/") };
+        using var request = new HttpRequestMessage(message is null ? HttpMethod.Delete : HttpMethod.Put,
+            "i/v1/maintenance");
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", hub.Secret);
+        request.Headers.Add("X-Actor", "1001");
+        request.Headers.Add("X-Reason", "e2e%20test");
+        if (message is not null)
+        {
+            request.Content = new StringContent(
+                System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["message"] = message }),
+                Encoding.UTF8, "application/json");
+        }
+        using var response = await http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
     }
 
     /// <summary>The site's output so far, for a failure message.</summary>
-    public string Logs() => string.Join("\n---\n", sites.Select(s => s.Log.ToString()));
+    public string Logs() => string.Join("\n---\n", sites.Select(s => s.Log.ToString()))
+        + (hub is null ? "" : "\n---\n" + hub.Output);
 
     /// <summary>The web/ folder: the test runs from tests/Ssx3Web.E2E/bin/{configuration}/{tfm}/.</summary>
     private static string WebRoot() =>
         Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
 
-    private Uri Start(string environment)
+    private Uri Start(string environment, HubProcess? withHub)
     {
         var bin = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         var tfm = bin.Name;
         var configuration = bin.Parent!.Name;
         var project = Path.Combine(WebRoot(), "src", "Ssx3Web");
-        var dll = Path.Combine(project, "bin", configuration, tfm, "Ssx3Web.dll");
+        var published = environment != "Development";
+        var root = published ? Path.Combine(project, "bin", configuration, tfm, "publish") : project;
+        var dll = Path.Combine(published ? root : Path.Combine(project, "bin", configuration, tfm), "Ssx3Web.dll");
         if (!File.Exists(dll))
         {
-            throw new FileNotFoundException("Build the site first (web/build.sh build).", dll);
+            var how = published ? "Publish it first (web/build.sh publish)." : "Build it first (web/build.sh build).";
+            throw new FileNotFoundException(how, dll);
         }
 
         var url = new Uri($"http://127.0.0.1:{FreePort()}");
         var info = new ProcessStartInfo("dotnet")
         {
-            WorkingDirectory = project,
+            WorkingDirectory = root,
+            RedirectStandardInput = withHub is not null,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
@@ -95,6 +140,13 @@ public sealed class SiteFixture : IAsyncLifetime
         info.ArgumentList.Add(url.ToString().TrimEnd('/'));
         info.Environment["ASPNETCORE_ENVIRONMENT"] = environment;
         info.Environment["DOTNET_NOLOGO"] = "1";
+        if (withHub is not null)
+        {
+            info.Environment["Hub__SocketPath"] = withHub.SocketPath;
+            info.Environment["Hub__SecretSource"] = "stdin";
+            info.Environment["Hub__StatusCacheSeconds"] = "0";
+            info.Environment["Hub__UnreachableCacheSeconds"] = "0";
+        }
 
         var log = new StringBuilder();
         var process = new Process { StartInfo = info };
@@ -103,6 +155,12 @@ public sealed class SiteFixture : IAsyncLifetime
         process.Start();
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
+        if (withHub is not null)
+        {
+            // As the box's unit does: the env file on standard input, then end of file.
+            process.StandardInput.Write($"# e2e\nSSX3_INTERNAL_SECRET={withHub.Secret}\n");
+            process.StandardInput.Close();
+        }
         sites.Add((process, log));
         return url;
     }
