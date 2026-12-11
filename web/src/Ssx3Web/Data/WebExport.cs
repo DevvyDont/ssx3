@@ -9,7 +9,7 @@ namespace Ssx3Web.Data;
 /// didn't already see).
 /// </summary>
 public sealed class WebExport(ProfileStore profiles, DownloadStore downloads, DeletionStore deletions, StaffStore staff,
-    AuditStore audit, TimeProvider time)
+    AuditStore audit, SessionStore sessions, TimeProvider time)
 {
     /// <summary>The most audit rows in one export.</summary>
     public const int MaxAudit = 1000;
@@ -55,6 +55,12 @@ public sealed class WebExport(ProfileStore profiles, DownloadStore downloads, De
                     ["count"] = d.Count,
                     ["first_at"] = DbTime.Write(d.FirstAt),
                     ["last_at"] = DbTime.Write(d.LastAt),
+                })]),
+            ["website_sign_ins"] = new JsonArray([.. (await sessions.ForAccountAsync(accountId, cancel)).Select(x =>
+                (JsonNode)new JsonObject
+                {
+                    ["started_at"] = DbTime.Write(x.Started),
+                    ["ended_at"] = x.Ended is { } ended ? DbTime.Write(ended) : null,
                 })]),
             ["deletion_requests"] = new JsonArray([.. (await deletions.ForAccountAsync(accountId, cancel)).Select(r =>
                 (JsonNode)new JsonObject

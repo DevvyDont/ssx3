@@ -24,12 +24,20 @@ internal static class FakeHub
         new(code) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
     internal static (HubClient, StubHandler) Client(Func<HttpRequestMessage, HttpResponseMessage> reply,
-        HubSecrets? secrets = null)
+        HubSecrets? secrets = null, IHubFaultSink? faults = null)
     {
         var handler = new StubHandler(reply);
         var http = new HttpClient(handler) { BaseAddress = HubConnection.BaseAddress };
         return (new HubClient(http, secrets ?? HubSecrets.Parse("SSX3_INTERNAL_SECRET=" + Secret),
-            NullLogger<HubClient>.Instance), handler);
+            NullLogger<HubClient>.Instance, faults), handler);
+    }
+
+    /// <summary>Round WB7c: counts the hub faults it hears of.</summary>
+    internal sealed class FaultCounter : IHubFaultSink
+    {
+        public int Count { get; private set; }
+
+        public void Faulted() => Count++;
     }
 
     internal sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> reply) : HttpMessageHandler

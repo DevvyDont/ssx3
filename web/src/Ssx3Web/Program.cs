@@ -37,19 +37,33 @@ builder.Services.AddSiteCache();
 // Sign-in is rate-limited per caller (WEB.md 7): its pages, Discord's callback (a sign-in is 3-4 requests). Nothing
 // else is limited here.
 var signInPerMinute = builder.Configuration.GetValue("Site:SignInPerMinute", 30);
+var pageBurst = SiteLimits.Read(builder.Configuration, "Site:RequestBurst", 120);
+var pagesPerSecond = SiteLimits.Read(builder.Configuration, "Site:RequestsPerSecond", 3);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
         context.Request.Path.StartsWithSegments("/signin") || context.Request.Path.StartsWithSegments(
             SiteAuth.CallbackPath)
-            ? RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "-",
+            ? RateLimitPartition.GetFixedWindowLimiter(SiteLimits.Caller(context),
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = signInPerMinute,
                     Window = TimeSpan.FromMinutes(1),
                 })
             : RateLimitPartition.GetNoLimiter("-"));
+    // Round WB7c (ASVS V11.1.4): pages and endpoints (not the static files) per caller (an IPv6 caller by its /64:
+    // SiteLimits.Caller; the sign-in limit too), a token bucket:
+    // Site:RequestBurst at once, then Site:RequestsPerSecond. In memory only; nothing writes an address down.
+    options.AddPolicy(SiteLimits.Pages, context => RateLimitPartition.GetTokenBucketLimiter(
+        SiteLimits.Caller(context), _ => new TokenBucketRateLimiterOptions
+        {
+            TokenLimit = pageBurst,
+            TokensPerPeriod = pagesPerSecond,
+            ReplenishmentPeriod = TimeSpan.FromSeconds(1),
+            QueueLimit = 0,
+            AutoReplenishment = true,
+        }));
 });
 
 // No Server header: Caddy sends its own, and the site's stack is nobody's business (WB1's deploy).
@@ -66,7 +80,11 @@ if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keys)
 // Caddy, on the same box, forwards the scheme and the caller; only a loopback proxy is believed (the default).
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
-builder.Services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(180));
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(180);
+    options.IncludeSubDomains = true;   // round WB7c (ASVS V14.4.5): the site's own name has no subdomains of its own
+});
 
 var app = builder.Build();
 
@@ -93,12 +111,14 @@ if (SiteCache.Enabled(app.Configuration))
     app.UseOutputCache();           // round WB7b: after authentication, which tells who is signed in
 }
 app.MapSiteEndpoints();
-app.MapAccountEndpoints();
-app.MapDownloads();                 // round WB6b: /get/download/{id}
+var limited = app.MapGroup("").RequireRateLimiting(SiteLimits.Pages);   // round WB7c: per caller
+limited.MapAccountEndpoints();
+limited.MapDownloads();             // round WB6b: /get/download/{id}
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     // Blazor sends its own frame-ancestors policy with compressed WebSockets; make it agree with ours (WEB.md 7).
-    .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = "'none'");
+    .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = "'none'")
+    .RequireRateLimiting(SiteLimits.Pages);
 
 await app.UseWebDbAsync();
 await app.RunAsync();

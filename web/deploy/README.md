@@ -117,7 +117,18 @@ back to that time; the hub's own log keeps every write regardless.
    `sudo ssx3-ops web restart`. The pages marked public* in WEB.md 4 then answer without a sign-in, from the output
    cache (anonymous answers only); the account, `/get` and the admin panel still need one. **Indexing** is a second
    switch: `WEB_INDEXING=true` (only counts with `WEB_PUBLIC=true`) drops `noindex` and opens robots.txt to the
-   public pages. A rewrite by `install-web.sh` keeps both. **Back:** set them to `false`, restart.
+   public pages. A rewrite by `install-web.sh` keeps both. **Back:** set them to `false`, restart. Before indexing,
+   the box's Caddy must not add its own `X-Robots-Tag` to the site's pages (the game session's RH2 narrows it to the
+   hub's paths).
+
+## Sign-out on the server and the page limit (round WB7c)
+
+1. **The release only:** steps 3 and 4 of the first install; no change to `web/deploy/`, `web.env` or the unit.
+   web.db migrates to version 6 (`web_sessions`) at start: back it up first (`ssx3-ops web backup`).
+2. **Everyone signed in on the website signs in again once:** their sessions predate the session list. The game's
+   sign-ins are the hub's and don't change.
+3. The page limit's defaults (120 at once, then 3 a second per address) are in the code; Caddy forwards each
+   visitor's address, so one visitor's limit is theirs alone.
 
 ## Later
 

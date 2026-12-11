@@ -69,6 +69,49 @@ public sealed class HubClientTests
         Assert.Equal("/i/v1/status", handler.Last.RequestUri!.AbsolutePath);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.OK, false)]
+    [InlineData(HttpStatusCode.NotFound, false)]
+    [InlineData(HttpStatusCode.Forbidden, false)]
+    [InlineData(HttpStatusCode.TooManyRequests, true)]
+    [InlineData(HttpStatusCode.InternalServerError, true)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, true)]
+    public async Task A_reply_the_hub_didnt_really_give_is_a_fault(HttpStatusCode status, bool fault)
+    {
+        // Round WB7c: a fault keeps the page out of the output cache; a 4xx is the hub's answer (a 429 aside).
+        var faults = new FaultCounter();
+        var (client, _) = Client(_ => status == HttpStatusCode.OK
+            ? Json(HttpStatusCode.OK, StatusJson)
+            : Json(status, """{"error":"x","message":"x"}"""), faults: faults);
+        await client.GetStatusAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(fault ? 1 : 0, faults.Count);
+    }
+
+    [Fact]
+    public async Task No_answer_and_an_unreadable_reply_are_faults_and_so_is_an_unreachable_status_from_the_cache()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var faults = new FaultCounter();
+        var (down, _) = Client(_ => throw new HttpRequestException("refused"), faults: faults);
+        Assert.Equal(HubOutcome.Unreachable, (await down.GetStatusAsync(cancel)).Outcome);
+        Assert.Equal(1, faults.Count);
+        var (garbled, _) = Client(_ => Json(HttpStatusCode.OK, "{"), faults: faults);
+        Assert.Equal(HubOutcome.Error, (await garbled.GetStatusAsync(cancel)).Outcome);
+        Assert.Equal(2, faults.Count);
+        var none = new HubClient(null, HubSecrets.Parse("SSX3_INTERNAL_SECRET=" + Secret),
+            NullLogger<HubClient>.Instance, faults);
+        Assert.Equal(HubOutcome.Unreachable, (await none.GetStatusAsync(cancel)).Outcome);
+        Assert.Equal(3, faults.Count);
+
+        // The status service: the read that finds the hub down, and the next one, served from its cache.
+        var statusFaults = new FaultCounter();
+        using var status = new HubStatusService(down, Options.Create(new HubOptions { UnreachableCacheSeconds = 60 }),
+            TimeProvider.System, statusFaults);
+        Assert.Equal(HubState.Unreachable, (await status.GetAsync(cancel)).State);
+        Assert.Equal(HubState.Unreachable, (await status.GetAsync(cancel)).State);
+        Assert.Equal(2, statusFaults.Count);
+    }
+
     [Fact]
     public async Task Replies_the_site_cant_read_are_errors_not_values()
     {

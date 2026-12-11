@@ -132,6 +132,16 @@ public sealed class AccountTests(SiteFixture site)
     {
         var page = await NewPageAsync();
         Assert.Equal("/account", await site.SignInAsync(page, Discord(1004)));
+        var copy = (await page.Context.CookiesAsync()).Single(c => c.Name == "__Host-ssx3web");
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        async Task<HttpStatusCode> WithCopyAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(site.ProdUrl, "/account"));
+            request.Headers.Add("Cookie", $"{copy.Name}={copy.Value}");
+            using var answer = await http.SendAsync(request, TestContext.Current.CancellationToken);
+            return answer.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.OK, await WithCopyAsync());
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign out of the website" }).ClickAsync();
         // The URL, then the footer: not the load event, which Playwright sometimes misses after a redirect (SiteFixture).
@@ -141,6 +151,8 @@ public sealed class AccountTests(SiteFixture site)
         Assert.DoesNotContain(await page.Context.CookiesAsync(), c => c.Name == "__Host-ssx3web");
         await page.GotoAsync(new Uri(site.ProdUrl, "/account").ToString());
         Assert.Equal("/signin", new Uri(page.Url).AbsolutePath);
+        // Round WB7c (ASVS V3.3.1): a copy of the cookie taken before signing out works no more.
+        Assert.Equal(HttpStatusCode.Redirect, await WithCopyAsync());
         await page.Context.CloseAsync();
     }
 

@@ -27,13 +27,26 @@ public sealed record HubStatusSnapshot(HubState State, HubStatus? Status, DateTi
 /// more than once per window. One read at a time. The windows run on the monotonic clock
 /// (<see cref="TimeProvider.GetTimestamp"/>), so a wall clock stepped back can't hold a stale status.
 /// </summary>
-public sealed class HubStatusService(HubClient hub, IOptions<HubOptions> options, TimeProvider time) : IDisposable
+public sealed class HubStatusService(HubClient hub, IOptions<HubOptions> options, TimeProvider time,
+    IHubFaultSink? faults = null) : IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private Entry? last;
 
-    /// <summary>The cached status, or a fresh read when it is older than its window.</summary>
+    /// <summary>The cached status, or a fresh read when it is older than its window. Round WB7c: an unreachable
+    /// status, even a cached one, is a fault for the request that reads it (its page stays out of the output cache).
+    /// </summary>
     public async Task<HubStatusSnapshot> GetAsync(CancellationToken cancel = default)
+    {
+        var snapshot = await ReadAsync(cancel);
+        if (snapshot.State == HubState.Unreachable)
+        {
+            faults?.Faulted();
+        }
+        return snapshot;
+    }
+
+    private async Task<HubStatusSnapshot> ReadAsync(CancellationToken cancel)
     {
         if (Fresh(last) is { } cached)
         {

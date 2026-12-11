@@ -23,11 +23,14 @@ public sealed partial class HubClient
     private readonly string? secret;
     private readonly string? off;
     private readonly ILogger<HubClient> log;
+    private readonly IHubFaultSink? faults;
 
-    /// <summary>A client over <paramref name="http"/> (based at the hub), with the bearer secret.</summary>
-    public HubClient(HttpClient? http, HubSecrets secrets, ILogger<HubClient> log)
+    /// <summary>A client over <paramref name="http"/> (based at the hub), with the bearer secret; round WB7c:
+    /// <paramref name="faults"/> hears of each call the hub didn't answer.</summary>
+    public HubClient(HttpClient? http, HubSecrets secrets, ILogger<HubClient> log, IHubFaultSink? faults = null)
     {
         this.log = log;
+        this.faults = faults;
         this.http = http;
         secret = secrets.InternalSecret;
         off = http is null ? "no hub socket is configured" : secrets.Problem;
@@ -318,6 +321,18 @@ public sealed partial class HubClient
     }
 
     private async Task<HubResult<T>> SendAsync<T>(HttpRequestMessage request, string path, JsonTypeInfo<T> type,
+        string? etag, CancellationToken cancel)
+    {
+        var result = await TrySendAsync(request, path, type, etag, cancel);
+        if (result.Outcome == HubOutcome.Unreachable
+            || (result.Outcome == HubOutcome.Error && result.Status is not (>= 400 and < 500 and not 429)))
+        {
+            faults?.Faulted();
+        }
+        return result;
+    }
+
+    private async Task<HubResult<T>> TrySendAsync<T>(HttpRequestMessage request, string path, JsonTypeInfo<T> type,
         string? etag, CancellationToken cancel)
     {
         using var owned = request;

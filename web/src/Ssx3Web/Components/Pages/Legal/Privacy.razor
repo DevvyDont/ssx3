@@ -33,11 +33,14 @@
             <li>Your profile setting: whether your recent races show on your public profile.</li>
             <li>Which builds of the game you downloaded from Get the game, how many times, and when first and last.</li>
             <li>Your requests to delete your account, and what became of them.</li>
+            <li>Your sign-ins on this website: when each started and ended, for 8 days, so that signing out ends a
+                sign-in for good.</li>
             <li>For the alpha's team only: their role, and a log of what they did in the admin panel (which account,
                 and what changed: a rename, for example, keeps both names).</li>
         </ul>
         <p class="site-text">It runs no analytics, loads nothing from other sites, and its logs hold no network
-            addresses.</p>
+            addresses. To limit how fast one address can ask for pages, it counts each address's recent requests in
+            memory only, and never writes an address down.</p>
         <p class="site-text">It sets cookies only when you sign in on it:</p>
         <ul>
             <li><strong>__Host-ssx3web</strong>: your sign-in on this browser. It holds your account number, your rider

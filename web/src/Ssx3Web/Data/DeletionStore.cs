@@ -85,8 +85,8 @@ public sealed class DeletionStore(WebDb db, TimeProvider time)
 
     /// <summary>
     /// <paramref name="accountId"/> was deleted on the game server (by <paramref name="by"/>): its open request is done,
-    /// and the site's own data about it goes: the name on its requests, its profile setting, its download counts and
-    /// any staff role. The audit log keeps what staff did (append-only; the privacy page says so).
+    /// and the site's own data about it goes: the name on its requests, its profile setting, its download counts, any
+    /// staff role and its website sign-ins (round WB7c). The audit log keeps what staff did (append-only; the privacy page says so).
     /// Returns whether an open request was there.
     /// </summary>
     public async Task<bool> AccountDeletedAsync(long accountId, long by, CancellationToken cancel = default)
@@ -115,6 +115,7 @@ public sealed class DeletionStore(WebDb db, TimeProvider time)
                 DELETE FROM downloads WHERE account_id = $a;
                 DELETE FROM staff_permissions WHERE account_id = $a;
                 DELETE FROM staff WHERE account_id = $a;
+                DELETE FROM web_sessions WHERE account_id = $a;
                 """;
             erase.Parameters.AddWithValue("$a", accountId);
             await erase.ExecuteNonQueryAsync(cancel);

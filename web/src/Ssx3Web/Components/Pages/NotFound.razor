@@ -1,12 +1,36 @@
 @page "/not-found"
-@* Round WB0: the 404 page (the router's NotFoundPage and UseStatusCodePagesWithReExecute). *@
+@* Not limited: a refused request re-executes this page through the same pipeline, which would refuse it again. *@
+@attribute [Microsoft.AspNetCore.RateLimiting.DisableRateLimiting]
+@* Round WB0: the 404 page (the router's NotFoundPage and UseStatusCodePagesWithReExecute). Round WB7c: the status
+   pages re-execute it for every error answer without a body, so it says what happened: nothing there (404), too many
+   requests (429: the sign-in and page limits), or something else went wrong; never more (ASVS V7.4.1). *@
 
-<PageTitle>Not found - SSX 3 Online</PageTitle>
+<PageTitle>@Title - SSX 3 Online</PageTitle>
 
-<HubPlate>Not found</HubPlate>
+<HubPlate>@Title</HubPlate>
 <div class="site-wrap site-stack">
     <HubPanel>
-        <p class="site-text">There's nothing at this address.</p>
+        <p class="site-text">@Text</p>
         <div class="hub-btn-row"><HubButton Href="/">Back to the home page</HubButton></div>
     </HubPanel>
 </div>
+
+@code {
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    private int Status => Context?.Response.StatusCode is { } code and >= 400 ? code : 404;
+
+    private string Title => Status switch
+    {
+        404 => "Not found",
+        429 => "Too many requests",
+        _ => "Something went wrong",
+    };
+
+    private string Text => Status switch
+    {
+        404 => "There's nothing at this address.",
+        429 => "That was a lot of requests in a short time. Wait a minute, then try again.",
+        _ => "This page couldn't be shown. Try again in a moment.",
+    };
+}

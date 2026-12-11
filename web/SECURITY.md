@@ -186,8 +186,9 @@ walk, then keep one version throughout.
   and stores only a GET or HEAD with no session cookie (not even an expired one), no Authorization header and no
   signed-in user, and stores only a 200 without Set-Cookie. A signed-in rider's page (their name, `no-store`) is never
   stored and never served from the cache (tested).
-- **No cache busting:** each page varies by its own query keys only, so a made-up key is served from the cache instead
-  of reaching the hub (tested). 64 MiB in all, 2 MiB per answer.
+- **Made-up query keys don't bust the cache:** each page varies by its own query keys only, so a made-up key is served
+  from the cache instead of reaching the hub (tested). New values of a page's own keys (`?page=01`, `?view=x1`) are
+  each a miss: the per-caller limit (WB7c) is what bounds those. 64 MiB in all, 2 MiB per answer.
 - **Changes show at once:** every admin write to the hub evicts the pages showing its data (a removed run, a rename, a
   deletion); news changes evict the news pages; a rider's profile setting evicts too. A change made outside the panel
   (the hub's console) shows within the page's time: 60 s for a board, 5 min for the indexes and tracks, 1 day for a
@@ -217,12 +218,37 @@ walk, then keep one version throughout.
 - **Never on one's own runs** (`NeverOwn`: a moderator can't restore a run of theirs that someone removed), and a staff
   member's or the root admin's runs only by the root admin; refusals are audited as `denied: ...`.
 
+## In place since WB7c (the walk-through before going public)
+
+- **The ASVS walk-through:** [ASVS.md](ASVS.md), all of level 1 (4.0.3) with the evidence for each; two gaps left
+  (staff 2FA, the user's call; consent at the game's first sign-in, the game side) and one partly (no alert on
+  unexpected methods).
+- **Signing out ends the session on the server (V3.3.1):** each sign-in gets a random 128-bit id in web.db
+  (`web_sessions`, migration 0006), carried in the cookie's ticket; every signed-in request checks it is live, and so
+  does the admin panel's circuit each minute; `/signout` ends it, so a copy of the cookie taken before stops working
+  (E2E). Deleting an account deletes its rows; rows go after 8 days. web.db unreadable: no signed-in session (fail
+  closed), where before a player kept theirs. A session from before WB7c has no id: its rider signs in again once.
+- **A per-caller limit on pages and endpoints (V11.1.4):** a token bucket per address (`Site:RequestBurst` 120,
+  then `Site:RequestsPerSecond` 3), in memory, over the pages, the account endpoints and the download; static files
+  are not counted; the sign-in limit stays. Answers 429 with the status page ("Too many requests"); the page itself
+  is exempt (re-executed, it would be refused again).
+- **The status page says what happened (V7.4.1):** not found, too many requests, or something went wrong; nothing
+  else.
+- **HSTS with `includeSubDomains` (V14.4.5):** the site's own name has no subdomains of its own.
+- **From the WB7 security review (2026-12-11; no high or medium findings):** an IPv6 caller counts against both
+  limits by its /64, so it can't step through its own addresses; a page that says the hub didn't answer
+  (unreachable, out of time, a server error, an unreadable reply; an unreachable status, cached or not) is never stored
+  by the output cache (a race page would have kept it 24 hours; every page's header shows the hub's status, so while
+  the hub is down nothing is stored, and the page limit bounds the renders); the deletion Close dialog tells the admin that the
+  rider sees the reason in their data download (right of access: the export keeps it).
+
 ## ASVS chapters (4.0 numbering)
 
-- **V1 Architecture and threat modelling:** WEB.md 3 and 7's threat notes; review at WB7.
+- **V1 Architecture and threat modelling:** WEB.md 3 and 7's threat notes; level 1 walked in WB7c (ASVS.md).
 - **V2 Authentication:** Discord OAuth (`identify` only, PKCE), no local passwords, a sign-in rate limit (WB2).
 - **V3 Session management:** a `__Host-` cookie (Secure, HttpOnly, SameSite=Lax); players 8 hours sliding and 7 days
-  at most, admins and staff 1 hour; status revalidated every 5 minutes (WB2); an admin circuit every minute (WB3a).
+  at most, admins and staff 1 hour; status revalidated every 5 minutes (WB2); an admin circuit every minute (WB3a);
+  sessions in web.db, ended on the server at sign-out (WB7c).
 - **V4 Access control:** WB2: a player's pages and writes act on their own account only, checked on the server;
   WB3a: a permission per admin action read from web.db at each action, a fresh sign-in for destructive ones, staff
   management by the root admin only; WB3b: staff and the root admin's accounts acted on by the root admin only,
@@ -237,7 +263,8 @@ walk, then keep one version throughout.
 - **V7 Error handling and logging:** the error page (above); the site logs no IP addresses (ASP.NET Core's request
   logs are off at `Warning`); planned for WB1's deploy: journald, 14 days (`MaxRetentionSec`).
 - **V8 Data protection:** public pages show rider names only; the data export on `/account` (WB2); a profile's
-  recent races can be hidden (WB4, Q-WEB9); deletion planned (Q-WEB8).
+  recent races can be hidden (WB4, Q-WEB9); deletion requests carried out by an admin and the export's website part
+  (WB7a, Q-WEB8).
 - **V9 Communication:** Caddy terminates TLS (WEB.md 3.9); the site listens on loopback only.
 - **V10 Malicious code:** the supply-chain checks (above).
 - **V11 Business logic:** no state-changing GETs; an audit log entry for every admin write, refusals included

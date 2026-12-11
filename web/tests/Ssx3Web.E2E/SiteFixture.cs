@@ -248,6 +248,10 @@ public sealed class SiteFixture : IAsyncLifetime
             info.Environment["Site__RootAdminDiscordId"] = RootAdminDiscordId;
             info.Environment["Site__RevalidateSeconds"] = "2";
             info.Environment["Site__SignInPerMinute"] = "1000";
+            // Round WB7c: many tests, and the load test, from one address: the page limit out of their way (the
+            // Development site keeps the default, which HubPageTests checks).
+            info.Environment["Site__RequestBurst"] = "10000000";
+            info.Environment["Site__RequestsPerSecond"] = "1000000";
             info.Environment["Site__DatabasePath"] = open ? PublicDatabasePath : DatabasePath;
             if (open)
             {

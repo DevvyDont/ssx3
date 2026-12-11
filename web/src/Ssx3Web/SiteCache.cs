@@ -23,8 +23,13 @@ public static class SiteCache
     public const string HubTag = "hub", NewsTag = "news";
 
     /// <summary>Registers the cache and its policies.</summary>
+    /// <summary>Round WB7c: the request's item that marks a hub fault (<see cref="HubFaultMarker"/>).</summary>
+    internal const string HubFaultKey = "ssx3:hub-fault";
+
     public static IServiceCollection AddSiteCache(this IServiceCollection services) =>
-        services.AddOutputCache(options =>
+        services.AddHttpContextAccessor()
+            .AddSingleton<Ssx3Web.Hub.IHubFaultSink, HubFaultMarker>()
+            .AddOutputCache(options =>
         {
             options.SizeLimit = 64 * 1024 * 1024;           // the box gives the site 400 MiB
             options.MaximumBodySize = 2 * 1024 * 1024;
@@ -82,11 +87,27 @@ public static class SiteCache
         public ValueTask ServeResponseAsync(OutputCacheContext context, CancellationToken cancellation)
         {
             var response = context.HttpContext.Response;
-            if (response.StatusCode != StatusCodes.Status200OK || !StringValues.IsNullOrEmpty(response.Headers.SetCookie))
+            if (response.StatusCode != StatusCodes.Status200OK || !StringValues.IsNullOrEmpty(response.Headers.SetCookie)
+                || context.HttpContext.Items.ContainsKey(HubFaultKey))
             {
-                context.AllowCacheStorage = false;
+                context.AllowCacheStorage = false;      // round WB7c: nor a page that says the hub didn't answer
             }
             return ValueTask.CompletedTask;
+        }
+    }
+}
+
+/// <summary>
+/// Round WB7c: marks the current request when the hub didn't answer one of its reads, so a page that says
+/// "couldn't be read" or "Unreachable" is never stored by the output cache (a race page would have kept it a day).
+/// </summary>
+internal sealed class HubFaultMarker(IHttpContextAccessor accessor) : Ssx3Web.Hub.IHubFaultSink
+{
+    public void Faulted()
+    {
+        if (accessor.HttpContext is { } context)
+        {
+            context.Items[SiteCache.HubFaultKey] = true;
         }
     }
 }

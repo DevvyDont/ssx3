@@ -36,6 +36,7 @@ public static partial class AdminServices
         services.AddSingleton<DownloadStore>();     // round WB6b: web.db's download counts (Q-WEB7)
         services.AddSingleton<DeletionStore>();     // round WB7a: web.db's deletion requests (Q-WEB8)
         services.AddSingleton<WebExport>();         // round WB7a: web.db's part of a rider's data export
+        services.AddSingleton<SessionStore>();      // round WB7c: the website's sign-ins (ASVS V3.3.1)
         services.AddSingleton<Ssx3Web.Downloads.ClientDownloads>();   // round WB6b: the zip /get serves
         services.AddSingleton<StaffAccess>();
         services.AddSingleton<AdminActions>();
@@ -112,7 +113,7 @@ public static partial class AdminServices
 /// web.db at every load and every write.
 /// </summary>
 internal sealed class SiteAuthenticationStateProvider(ILoggerFactory logs, HubClient hub, TimeProvider time,
-    IOptions<AdminOptions> options) : RevalidatingServerAuthenticationStateProvider(logs)
+    IOptions<AdminOptions> options, SessionStore sessions) : RevalidatingServerAuthenticationStateProvider(logs)
 {
     protected override TimeSpan RevalidationInterval => options.Value.CircuitRecheck;
 
@@ -125,6 +126,18 @@ internal sealed class SiteAuthenticationStateProvider(ILoggerFactory logs, HubCl
             return true;
         }
         if (user.SignedInAt() is not { } signedIn || time.GetUtcNow() - signedIn > SiteAuth.MaxSession)
+        {
+            return false;
+        }
+        // Round WB7c: signed out elsewhere (or the account deleted) ends the panel's circuit too.
+        try
+        {
+            if (!await sessions.IsLiveAsync(user.FindFirst(SiteAuth.SessionClaim)?.Value, id, cancel))
+            {
+                return false;
+            }
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException)
         {
             return false;
         }

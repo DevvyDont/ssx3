@@ -31,6 +31,12 @@ public static class AccountEndpoints
             {
                 return Results.BadRequest();
             }
+            // Round WB7c: the session ends on the server too, so a copy of the cookie stops working (ASVS V3.3.1).
+            if (context.User.FindFirst(SiteAuth.SessionClaim)?.Value is { } session)
+            {
+                await context.RequestServices.GetRequiredService<SessionStore>().EndAsync(session,
+                    context.RequestAborted);
+            }
             await context.SignOutAsync(SiteAuth.CookieScheme);
             return Results.Redirect("/");
         }).WithMetadata(new RequireAntiforgeryTokenAttribute());

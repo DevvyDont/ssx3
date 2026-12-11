@@ -45,6 +45,9 @@ public static class SiteAuth
     /// <summary>When the hub last confirmed the account (Unix seconds).</summary>
     public const string CheckedClaim = "ssx3:checked";
 
+    /// <summary>Round WB7c (ASVS V3.3.1): the session's id in web.db (<see cref="Data.SessionStore"/>).</summary>
+    public const string SessionClaim = "ssx3:session";
+
     /// <summary>A player's session: idle this long ends it (sliding).</summary>
     public static readonly TimeSpan PlayerIdle = TimeSpan.FromHours(8);
 
@@ -204,6 +207,17 @@ public static class SiteAuth
             // at each page and each action, never from this role.
             claims.Add(new Claim(ClaimTypes.Role, AdminRole));
         }
+        // Round WB7c: a new session in web.db at every sign-in (ASVS V3.2.1); signing out ends it on the server.
+        try
+        {
+            var sessions = context.HttpContext.RequestServices.GetRequiredService<Data.SessionStore>();
+            claims.Add(new Claim(SessionClaim, await sessions.StartAsync(a.Id, cancel)));
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException)
+        {
+            Deny(context, "unavailable");              // web.db unwritable: no session it couldn't check later
+            return;
+        }
         context.Principal = new ClaimsPrincipal(new ClaimsIdentity(claims, DiscordScheme, ClaimTypes.Name,
             ClaimTypes.Role));
     }
@@ -261,6 +275,23 @@ public static class SiteAuth
         var now = TimeProvider.System.GetUtcNow();
         if (user?.AccountId() is not { } id || Seconds(user, SignedInClaim) is not { } signedIn
             || now - signedIn > MaxSession)
+        {
+            await Reject(context);
+            return;
+        }
+        // Round WB7c (ASVS V3.3.1): every request, the session must still be live in web.db: signed out ends it, and
+        // a session from before this round (no id) signs in again. web.db unreadable: fail closed (V4.1.5).
+        bool live;
+        try
+        {
+            live = await context.HttpContext.RequestServices.GetRequiredService<Data.SessionStore>()
+                .IsLiveAsync(user.FindFirstValue(SessionClaim), id, context.HttpContext.RequestAborted);
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException)
+        {
+            live = false;
+        }
+        if (!live)
         {
             await Reject(context);
             return;
