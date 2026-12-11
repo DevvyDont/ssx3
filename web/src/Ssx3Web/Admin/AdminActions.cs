@@ -62,6 +62,14 @@ public static class AdminCatalog
 
     /// <summary>Withdraw the unused invites with one note.</summary>
     public static readonly AdminAction InviteWithdraw = new("invites.withdraw", Permissions.Invites, false);
+
+    // Round WB3c: races. Destructive (step-up): ending one, and ending all (WEB.md 3.6).
+
+    /// <summary>End a race under way (its host's End match).</summary>
+    public static readonly AdminAction RaceEnd = new("races.end", Permissions.RacesEnd, true);
+
+    /// <summary>End every race under way.</summary>
+    public static readonly AdminAction RacesEndAll = new("races.end-all", Permissions.RacesEnd, true);
 }
 
 /// <summary>How an admin write ended.</summary>

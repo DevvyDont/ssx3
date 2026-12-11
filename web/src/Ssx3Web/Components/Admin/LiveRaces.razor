@@ -1,0 +1,144 @@
+@* Round WB3c (WEB.md 4 "/admin", "/admin/races", 5 "Admin dashboard"): the races under way, for the dashboard and the
+   races page: track, event, state, riders, time; with races.end, "End" on each (the host's End match, from the hub)
+   and "End all races". Both need a reason and a fresh sign-in, and go through AdminActions. The page re-reads the
+   races after a change (Changed). *@
+@inject HubClient Hub
+@inject AdminActions Actions
+@inject TimeProvider Time
+
+@if (Races is null)
+{
+    <p class="site-text hub-muted">The races couldn't be read.</p>
+}
+else if (Races.Count == 0)
+{
+    <p class="site-text hub-muted">No races right now.</p>
+}
+else
+{
+    <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Races under way">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th scope="col">Race</th><th scope="col">Track</th><th scope="col">Event</th>
+                    <th scope="col">State</th><th scope="col">Riders</th><th scope="col">Time</th>
+                    @if (CanEnd)
+                    {
+                        <th scope="col"><span class="hub-visually-hidden">End</span></th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var race in Races)
+                {
+                    <tr>
+                        <td class="hub-num">@race.Id</td>
+                        <td>@race.Track.Title</td>
+                        <td>@AdminText.Event(race)</td>
+                        <td>@(race.EndedByHost ? "Ending" : AdminText.State(race.State))</td>
+                        <td>@string.Join(", ", race.Riders.OrderBy(r => r.Slot).Select(r => r.Name))@(race.Ai > 0 ? $" + {race.Ai} AI" : "")</td>
+                        <td class="hub-num">@AdminText.Elapsed(race.StartedAt, Time.GetUtcNow())</td>
+                        @if (CanEnd)
+                        {
+                            <td>
+                                @if (Endable(race))
+                                {
+                                    <HubButton Kind="HubButtonKind.Secondary" OnClick="() => AskAsync(race)">End</HubButton>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (CanEnd && Races.Count(Endable) > 1)
+    {
+        <p><HubButton Kind="HubButtonKind.Secondary" OnClick="() => AskAsync(null)">End all races</HubButton></p>
+    }
+}
+
+<ReasonDialog @bind-Open="dialogOpen" Destructive="true" NeedsStepUp="needsStepUp" Error="@dialogError"
+              Title="@(ending is null ? "End every race?" : $"End race {ending.Id}?")"
+              ConfirmText="@(ending is null ? "End them all" : "End it")" OnConfirm="EndAsync">
+    <Body>
+        <p>@(ending is null
+            ? $"Every race under way ({Races?.Count(Endable) ?? 0}) ends now, as if each host chose End match: the riders go to the results, and each race is recorded as ended early."
+            : $"{ending.Track.Title}, {AdminText.Event(ending)}: it ends now, as if its host chose End match. The riders go to the results, and it is recorded as ended early.")</p>
+    </Body>
+</ReasonDialog>
+<HubToast Message="@toast" Key="toastKey" />
+
+@code {
+    private readonly CancellationTokenSource stop = new();
+    private HubLiveRace? ending;
+    private bool dialogOpen;
+    private bool needsStepUp;
+    private string? dialogError;
+    private string? toast;
+    private int toastKey;
+
+    /// <summary>The races under way (null: they couldn't be read).</summary>
+    [Parameter] public IReadOnlyList<HubLiveRace>? Races { get; set; }
+
+    /// <summary>The viewer's access.</summary>
+    [Parameter, EditorRequired] public StaffView Staff { get; set; } = StaffView.None;
+
+    /// <summary>Raised after a race was ended, so the page reads the races again.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthTask { get; set; } = default!;
+
+    private bool CanEnd => Staff.Can(Permissions.RacesEnd);
+
+    private static bool Endable(HubLiveRace race) => !race.EndedByHost && race.State != "done";
+
+    private async Task AskAsync(HubLiveRace? race)
+    {
+        ending = race;
+        dialogError = null;
+        needsStepUp = !Actions.IsFresh((await AuthTask).User);
+        dialogOpen = true;
+    }
+
+    private async Task EndAsync(string reason)
+    {
+        var user = (await AuthTask).User;
+        AdminOutcome outcome;
+        string? message;
+        string done;
+        if (ending is { } race)
+        {
+            var result = await Actions.RunAsync(user, AdminCatalog.RaceEnd,
+                FormattableString.Invariant($"race:{race.Id}"), reason,
+                (write, cancel) => Hub.EndRaceAsync(race.Id, write, cancel), stop.Token,
+                detail: $"{race.Track.Title}, {AdminText.Event(race)} ({race.RunKey})");
+            (outcome, message) = (result.Outcome, result.Message);
+            done = result.Value is { Changed: false } ? "It had already ended"
+                : FormattableString.Invariant($"Race {race.Id} ended");
+        }
+        else
+        {
+            var result = await Actions.RunAsync(user, AdminCatalog.RacesEndAll, "races:all", reason,
+                (write, cancel) => Hub.EndAllRacesAsync(write, cancel), stop.Token);
+            (outcome, message) = (result.Outcome, result.Message);
+            var n = result.Value?.Ended.Count ?? 0;
+            done = n == 0 ? "No race was under way" : n == 1 ? "1 race ended" : $"{n} races ended";
+        }
+        switch (outcome)
+        {
+            case AdminOutcome.Ok:
+                dialogOpen = false;
+                toast = message ?? done;
+                toastKey++;
+                await Changed.InvokeAsync();
+                break;
+            case AdminOutcome.StepUp:
+                needsStepUp = true;
+                break;
+            default:
+                dialogError = message;
+                break;
+        }
+    }
+}

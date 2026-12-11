@@ -1,5 +1,6 @@
 using System.Globalization;
 using Ssx3Web.Hub;
+using Ssx3Web.Components.Hub;
 
 namespace Ssx3Web.Components.Admin;
 
@@ -33,10 +34,34 @@ public static class AdminText
     }
 
     /// <summary>A live race's event: "Race", "Slopestyle · Jam".</summary>
-    public static string Event(HubLiveRace race) =>
-        race.Format is { Length: > 0 } format
-            ? race.EventName + " · " + CultureInfo.InvariantCulture.TextInfo.ToTitleCase(format)
-            : race.EventName;
+    public static string Event(HubLiveRace race) => Event(race.EventName, race.Format);
+
+    /// <summary>An event with its format: "Slopestyle · Jam", "Race".</summary>
+    public static string Event(string eventName, string format) =>
+        format is { Length: > 0 } ? eventName + " · " + CultureInfo.InvariantCulture.TextInfo.ToTitleCase(format)
+            : eventName;
+
+    /// <summary>A recorded race's outcome, for people.</summary>
+    public static string Outcome(string outcome) => outcome switch
+    {
+        "finished" => "Finished",
+        "ended" => "Ended early",
+        "crashed" => "Server crashed",
+        "called_off" => "Called off",
+        "failed" => "Failed to start",
+        "lost" => "Lost (hub restart)",
+        _ => outcome,
+    };
+
+    /// <summary>A rider's result: a time for a race, points for a trick event, "-" for none.</summary>
+    public static string Result(string eventKind, long timeMs, long score) =>
+        eventKind is "race" or "peakrace" ? (timeMs >= 0 ? HubFormat.Time(timeMs) : "-")
+        : score >= 0 ? HubFormat.Score(score) : "-";
+
+    /// <summary>A size in bytes: "812 B", "4.2 KB".</summary>
+    public static string Size(long bytes) =>
+        bytes < 1024 ? FormattableString.Invariant($"{bytes} B")
+        : FormattableString.Invariant($"{bytes / 1024.0:0.#} KB");
 
     /// <summary>A live race's state, for people.</summary>
     public static string State(string state) => state switch
@@ -60,9 +85,6 @@ public static class AdminText
     public static string Day(DateTimeOffset at) =>
         at.ToUniversalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture);
 
-    /// <summary>An invite code in its groups of five, as the game asks for it: "ABCDE-FGHJK".</summary>
-    public static IReadOnlyList<string> CodeGroups(string code) => code.Split('-');
-
     /// <summary>An audit row's result, for people.</summary>
     public static string Result(string result) => result switch
     {
@@ -76,4 +98,13 @@ public static class AdminText
         "denied: unreachable" => "Refused: the game server didn't answer",
         _ => "Refused (" + result + ")",
     };
+}
+
+/// <summary>Round WB3c: words for crash reports.</summary>
+public static class CrashText
+{
+    /// <summary>Whose report: the rider's name, "Deleted rider", or "account N" when it has no name.</summary>
+    public static string Rider(string name, bool deleted, long accountId) =>
+        deleted ? "Deleted rider" : name.Length > 0 ? name
+        : accountId > 0 ? FormattableString.Invariant($"account {accountId}") : "-";
 }

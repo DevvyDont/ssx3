@@ -1,0 +1,183 @@
+@page "/admin/races"
+@* Round WB3c (WEB.md 4 "/admin/races", H1): the races under way (End with races.end: LiveRaces), then the recorded
+   races, newest first, 50 at a time ("Older races"): filters by rider (an account number; the account page links
+   here with ?account=N), track code, event, and whether to include races that crashed, failed or were called off.
+   Each opens its result. *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject HubClient Hub
+
+<PageTitle>Races · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="races" Permission="@Permissions.RacesView" AccessChanged="OnAccessAsync">
+    <ChildContent Context="staff">
+        <HubPanel Title="Races under way" Cut="HubCut.M" data-test="live">
+            <LiveRaces Races="live" Staff="staff" Changed="LoadLiveAsync" />
+        </HubPanel>
+
+        <HubPanel Title="Recorded races" Cut="HubCut.M" data-test="recorded">
+            <form class="admin-filters" @onsubmit="SearchAsync" @onsubmit:preventDefault="true">
+                <div>
+                    <label class="site-label" for="race-account">Rider (account number)</label>
+                    <input id="race-account" class="site-input" inputmode="numeric" maxlength="12" @bind="account" />
+                </div>
+                <div>
+                    <label class="site-label" for="race-track">Track code</label>
+                    <input id="race-track" class="site-input" maxlength="16" placeholder="ara1" @bind="track" />
+                </div>
+                <div>
+                    <label class="site-label" for="race-event">Event</label>
+                    <select id="race-event" class="site-input" @bind="eventKind">
+                        <option value="">All</option>
+                        @foreach (var (key, label) in Events)
+                        {
+                            <option value="@key">@label</option>
+                        }
+                    </select>
+                </div>
+                <label class="admin-check"><input type="checkbox" @bind="all" /> Include crashed, failed and called off</label>
+                <HubButton Type="submit" Kind="HubButtonKind.Secondary">Show</HubButton>
+            </form>
+            @if (filterError is not null)
+            {
+                <p class="site-error" role="alert">@filterError</p>
+            }
+            @if (error is not null)
+            {
+                <p class="site-error" role="alert">@error</p>
+            }
+            else if (loaded && rows.Count == 0)
+            {
+                <p class="site-text hub-muted" role="status">No races match.</p>
+            }
+            else if (rows.Count > 0)
+            {
+                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Recorded race list">
+                    <table class="admin-table admin-table--wide">
+                        <thead>
+                            <tr><th scope="col">When</th><th scope="col">Track</th><th scope="col">Event</th>
+                                <th scope="col">Outcome</th><th scope="col">Riders</th><th scope="col">Board</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var race in rows)
+                            {
+                                <tr>
+                                    <td><a class="admin-link" href="@($"admin/races/{Uri.EscapeDataString(race.RunKey)}")"><span title="@AdminText.Exact(race.StartedAt)">@AdminText.When(race.StartedAt)</span></a></td>
+                                    <td>@race.Track.Title</td>
+                                    <td>@AdminText.Event(race.EventName, race.Format)@(race.Heats > 1 ? $" · {race.Heats} heats" : "")</td>
+                                    <td>@AdminText.Outcome(race.Outcome)</td>
+                                    <td>@Riders(race)</td>
+                                    <td>@(race.Board is { } board ? board : "-")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (next is not null)
+                {
+                    <p><HubButton Kind="HubButtonKind.Secondary" OnClick="OlderAsync">Older races</HubButton></p>
+                }
+            }
+        </HubPanel>
+    </ChildContent>
+</AdminShell>
+
+@code {
+    private const int Page = 50;
+
+    /// <summary>The events, as the hub names them in its filter.</summary>
+    internal static readonly (string Key, string Label)[] Events =
+    [
+        ("race", "Race"), ("slopestyle", "Slopestyle"), ("bigair", "Big Air"), ("superpipe", "Super Pipe"),
+        ("freeride", "Free Ride"), ("bcjam", "Backcountry"), ("peakrace", "Marathon Race"), ("peakjam", "Marathon"),
+    ];
+
+    private readonly CancellationTokenSource stop = new();
+    private readonly List<HubRace> rows = [];
+    private IReadOnlyList<HubLiveRace>? live = [];
+    private string account = "";
+    private string track = "";
+    private string eventKind = "";
+    private bool all;
+    private long? accountFilter;
+    private string? next;
+    private string? error;
+    private string? filterError;
+    private bool loaded;
+    private bool started;
+
+    /// <summary>A rider to start with (the account page's link).</summary>
+    [SupplyParameterFromQuery(Name = "account")] public long? StartAccount { get; set; }
+
+    private static string Riders(HubRace race)
+    {
+        var humans = race.Riders.Where(r => !r.Ai).OrderBy(r => r.Place).Select(r => r.NameAtTime);
+        return string.Join(", ", humans) + (race.Ai > 0 ? $" + {race.Ai} AI" : "");
+    }
+
+    private async Task OnAccessAsync(StaffView view)
+    {
+        if (!started && view.Can(Permissions.RacesView))
+        {
+            started = true;
+            if (StartAccount is > 0 and var id)
+            {
+                accountFilter = id;
+                account = id.ToString(CultureInfo.InvariantCulture);
+            }
+            await LoadLiveAsync();
+            await LoadAsync(reset: true);
+        }
+    }
+
+    private async Task LoadLiveAsync()
+    {
+        var reply = await Hub.GetLiveRacesAsync(stop.Token);
+        live = reply.Outcome == HubOutcome.Ok ? reply.Value!.Items : null;
+    }
+
+    private async Task SearchAsync()
+    {
+        filterError = null;
+        accountFilter = null;
+        if (account.Trim() is { Length: > 0 } text)
+        {
+            if (!long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            {
+                filterError = "Rider: an account number, such as 1030.";
+                return;
+            }
+            accountFilter = id;
+        }
+        await LoadAsync(reset: true);
+    }
+
+    private Task OlderAsync() => LoadAsync(reset: false);
+
+    private async Task LoadAsync(bool reset)
+    {
+        error = null;
+        var reply = await Hub.GetRacesAsync(accountFilter, track.Trim(), eventKind, all, reset ? null : next, Page,
+            stop.Token);
+        if (reply.Outcome != HubOutcome.Ok)
+        {
+            error = "The game server couldn't be asked. Try again later.";
+            return;
+        }
+        if (reset)
+        {
+            rows.Clear();
+        }
+        rows.AddRange(reply.Value!.Items);
+        next = reply.Value.Next;
+        loaded = true;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

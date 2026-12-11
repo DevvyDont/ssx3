@@ -49,7 +49,7 @@
     private PeriodicTimer? timer;
     private readonly CancellationTokenSource stop = new();
 
-    /// <summary>The page's menu key: dashboard, accounts, invites, staff, audit (later races, crashes).</summary>
+    /// <summary>The page's menu key: dashboard, accounts, invites, races, crashes, staff, audit.</summary>
     [Parameter, EditorRequired] public string Current { get; set; } = "";
 
     /// <summary>The permission the page needs (null: any staff).</summary>
@@ -73,6 +73,8 @@
         ("dashboard", "Dashboard", "admin", true),
         ("accounts", "Accounts", "admin/accounts", staff.Can(Permissions.AccountsView)),
         ("invites", "Invites", "admin/invites", staff.Can(Permissions.Invites)),
+        ("races", "Races", "admin/races", staff.Can(Permissions.RacesView)),
+        ("crashes", "Crash reports", "admin/crashes", staff.Can(Permissions.Crashes)),
         ("staff", "Staff", "admin/staff", staff.CanManageStaff),
         ("audit", "Audit log", "admin/audit", staff.Can(Permissions.AuditView)),
     ];

@@ -1,0 +1,83 @@
+@page "/admin/crashes/{Id}"
+@* Round WB3c (WEB.md 4 "/admin/crashes"): one crash report: when, whose (a link to the account with accounts.view),
+   the kind, the build, and its text as the game sent it (shown as text only, never as markup). *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject HubClient Hub
+
+<PageTitle>Crash report · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="crashes" Permission="@Permissions.Crashes" AccessChanged="OnAccessAsync">
+    <ChildContent Context="staff">
+        <p><a class="admin-link" href="admin/crashes">All crash reports</a></p>
+        @if (error is not null)
+        {
+            <HubPanel Title="Crash report" Cut="HubCut.M">
+                <p class="site-error" role="alert">@error</p>
+            </HubPanel>
+        }
+        else if (crash is null)
+        {
+            <HubSpinner Label="Loading the crash report" />
+        }
+        else
+        {
+            <HubPanel Title="Crash report" Cut="HubCut.M" data-test="crash">
+                <dl class="site-pairs admin-facts">
+                    <dt>Received</dt><dd>@AdminText.Exact(crash.ReceivedAt)</dd>
+                    <dt>Rider</dt>
+                    <dd>
+                        @if (!crash.Deleted && crash.AccountId > 0 && staff.Can(Permissions.AccountsView))
+                        {
+                            <a class="admin-link" href="@($"admin/accounts/{crash.AccountId}")">@CrashText.Rider(crash.Name, crash.Deleted, crash.AccountId)</a>
+                        }
+                        else
+                        {
+                            @CrashText.Rider(crash.Name, crash.Deleted, crash.AccountId)
+                        }
+                    </dd>
+                    <dt>Kind</dt><dd>@crash.Kind</dd>
+                    <dt>Build</dt><dd>@crash.Build</dd>
+                    <dt>Size</dt><dd class="hub-num">@AdminText.Size(crash.Size)</dd>
+                </dl>
+                <h3 class="admin-subhead">Text</h3>
+                <pre class="admin-pre" tabindex="0" aria-label="The crash report's text">@crash.Text</pre>
+            </HubPanel>
+        }
+    </ChildContent>
+</AdminShell>
+
+@code {
+    private readonly CancellationTokenSource stop = new();
+    private HubCrashDetail? crash;
+    private string? error;
+    private bool started;
+
+    /// <summary>The report's id.</summary>
+    [Parameter] public string Id { get; set; } = "";
+
+    private async Task OnAccessAsync(StaffView view)
+    {
+        if (started || !view.Can(Permissions.Crashes))
+        {
+            return;
+        }
+        started = true;
+        var reply = await Hub.GetCrashAsync(Id, stop.Token);
+        if (reply.Outcome != HubOutcome.Ok || reply.Value?.Crash is null)
+        {
+            error = reply.Status == 404 ? "There's no crash report with that id (they're kept 30 days)."
+                : "The game server couldn't be asked. Try again later.";
+            return;
+        }
+        crash = reply.Value.Crash;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

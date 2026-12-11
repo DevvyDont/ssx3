@@ -84,36 +84,7 @@
             @if (staff.Can(Permissions.RacesView))
             {
                 <HubPanel Title="Races under way" Cut="HubCut.M" Class="admin-wide" data-test="races">
-                    @if (races is null)
-                    {
-                        <p class="site-text hub-muted">The races couldn't be read.</p>
-                    }
-                    else if (races.Count == 0)
-                    {
-                        <p class="site-text hub-muted">No races right now.</p>
-                    }
-                    else
-                    {
-                        <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Races under way">
-                            <table class="admin-table">
-                                <thead><tr><th scope="col">Race</th><th scope="col">Track</th><th scope="col">Event</th>
-                                    <th scope="col">State</th><th scope="col">Riders</th><th scope="col">Time</th></tr></thead>
-                                <tbody>
-                                    @foreach (var race in races)
-                                    {
-                                        <tr>
-                                            <td class="hub-num">@race.Id</td>
-                                            <td>@race.Track.Title</td>
-                                            <td>@AdminText.Event(race)</td>
-                                            <td>@AdminText.State(race.State)</td>
-                                            <td>@string.Join(", ", race.Riders.OrderBy(r => r.Slot).Select(r => r.Name))@(race.Ai > 0 ? $" + {race.Ai} AI" : "")</td>
-                                            <td class="hub-num">@AdminText.Elapsed(race.StartedAt, Time.GetUtcNow())</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    }
+                    <LiveRaces Races="races" Staff="staff" Changed="() => RefreshAsync(full: false)" />
                 </HubPanel>
             }
 
@@ -162,7 +133,7 @@
                     {
                         <AuditTable Rows="recent" />
                     }
-                    <p class="site-text"><a href="admin/audit" class="hub-focusable">The whole audit log</a></p>
+                    <p class="site-text"><a href="admin/audit" class="admin-link">The whole audit log</a></p>
                 </HubPanel>
             }
         </div>

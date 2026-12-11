@@ -30,7 +30,7 @@ public sealed partial class AdminTests(SiteFixture site)
             await Assertions.Expect(page.Locator($"[data-test={panel}]")).ToBeVisibleAsync();
         }
         await Assertions.Expect(page.Locator("[data-test=races]")).ToContainTextAsync("No races right now.");
-        Assert.Equal(["Dashboard", "Accounts", "Invites", "Staff", "Audit log"],
+        Assert.Equal(["Dashboard", "Accounts", "Invites", "Races", "Crash reports", "Staff", "Audit log"],
             await page.Locator(".admin-nav__link").AllTextContentsAsync());
         await Assertions.Expect(page.Locator(".admin-nav__who")).ToContainTextAsync("· Root admin");
         await Assertions.Expect(page.Locator(".site-nav").GetByRole(AriaRole.Link, new() { Name = "Admin" }))
@@ -97,7 +97,8 @@ public sealed partial class AdminTests(SiteFixture site)
         await Assertions.Expect(moderator.Locator("[data-test=signed-in]")).ToBeVisibleAsync();
         await Assertions.Expect(moderator.Locator("[data-test=maintenance]")).ToHaveCountAsync(0);
         await Assertions.Expect(moderator.Locator("[data-test=recent-audit]")).ToHaveCountAsync(0);
-        Assert.Equal(["Dashboard", "Accounts"], await moderator.Locator(".admin-nav__link").AllTextContentsAsync());
+        Assert.Equal(["Dashboard", "Accounts", "Races"],
+            await moderator.Locator(".admin-nav__link").AllTextContentsAsync());
         await Assertions.Expect(moderator.Locator(".admin-nav__who")).ToContainTextAsync("Moderator");
         await GotoLiveAsync(moderator, "/admin/staff");
         await Assertions.Expect(moderator.GetByRole(AriaRole.Heading, new() { Name = "No access" })).ToBeVisibleAsync();
@@ -197,26 +198,84 @@ public sealed partial class AdminTests(SiteFixture site)
     [InlineData("/admin/accounts/1001", 390, 844)]
     [InlineData("/admin/invites", 1440, 900)]
     [InlineData("/admin/invites", 390, 844)]
+    [InlineData("/admin/races", 1440, 900)]
+    [InlineData("/admin/races", 390, 844)]
+    [InlineData("/admin/crashes", 1440, 900)]
+    [InlineData("/admin/crashes", 390, 844)]
     public async Task Admin_pages_pass_axe(string path, int width, int height)
     {
         var page = await AdminAsync(SiteFixture.RootAdminDiscordId, path, width, height);
         var errors = SiteTests.WatchErrors(page);
-        await page.EvaluateAsync("document.fonts.ready");
-
-        var result = await page.RunAxe(new AxeRunOptions { RunOnly = RunOnlyOptions.Tags(SiteTests.AxeTags) });
-
-        Assert.True(result.Violations.Length == 0, SiteTests.Describe(result.Violations));
+        await CheckPageAsync(page, path.Replace("/admin", "", StringComparison.Ordinal).Replace('/', '-'), width);
         Assert.True(errors.Count == 0, string.Join("\n", errors));
+        await page.Context.CloseAsync();
+    }
+
+    /// <summary>axe, no part wider than the viewport, and a screenshot named <paramref name="shot"/>.</summary>
+    private async Task CheckPageAsync(IPage page, string shot, int width)
+    {
+        await page.EvaluateAsync("document.fonts.ready");
+        var result = await page.RunAxe(new AxeRunOptions { RunOnly = RunOnlyOptions.Tags(SiteTests.AxeTags) });
+        Assert.True(result.Violations.Length == 0, SiteTests.Describe(result.Violations));
         var wide = await page.EvaluateAsync<string[]>(SiteTests.OverflowScript);
         Assert.True(wide.Length == 0, "Wider than the viewport:\n" + string.Join("\n", wide));
         Directory.CreateDirectory(site.SnapshotDir);
         await page.ScreenshotAsync(new PageScreenshotOptions
         {
-            Path = Path.Combine(site.SnapshotDir, $"admin{path.Replace("/admin", "", StringComparison.Ordinal)
-                .Replace('/', '-')}-{width}-hub.png"),
+            Path = Path.Combine(site.SnapshotDir, $"admin{shot}-{width}-hub.png"),
             FullPage = true,
             Animations = ScreenshotAnimations.Disabled,
         });
+    }
+
+    // Round WB3c: races and crash reports, from the hub's fixture (no race runs in it, so ending one is bUnit's).
+
+    [Theory]
+    [InlineData(1440, 900)]
+    [InlineData(390, 844)]
+    public async Task Races_filter_by_event_and_a_match_shows_its_heats(int width, int height)
+    {
+        var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/races", width, height);
+        await Assertions.Expect(page.Locator("[data-test=live]")).ToContainTextAsync("No races right now.");
+        var rows = page.Locator("[data-test=recorded] tbody tr");
+        await Assertions.Expect(rows.First).ToBeVisibleAsync();
+
+        await page.GetByLabel("Event").SelectOptionAsync("bigair");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Show" }).ClickAsync();
+        await Assertions.Expect(rows.First).ToContainTextAsync("Big Air · Jam · 2 heats");
+        Assert.All(await rows.AllTextContentsAsync(), r => Assert.Contains("Big Air", r, StringComparison.Ordinal));
+
+        await rows.First.GetByRole(AriaRole.Link).ClickAsync();
+        await Assertions.Expect(page.Locator("[data-test=riders]")).ToContainTextAsync("Heat 2:");
+        await Assertions.Expect(page.Locator("[data-test=race]")).ToContainTextAsync("Finished");
+        await CheckPageAsync(page, "-race", width);
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task An_accounts_races_link_filters_the_races_to_it()
+    {
+        var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/accounts/1001");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Their races" }).ClickAsync();
+        await Assertions.Expect(page.GetByLabel("Rider (account number)")).ToHaveValueAsync("1001");
+        var rows = page.Locator("[data-test=recorded] tbody tr");
+        await Assertions.Expect(rows.First).ToBeVisibleAsync();
+        Assert.All(await rows.AllTextContentsAsync(), r => Assert.Contains("Zephyr", r, StringComparison.Ordinal));
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task A_crash_report_opens_with_its_text_and_its_rider()
+    {
+        var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/crashes");
+        var row = page.Locator("[data-test=crashes] tbody tr", new() { HasText = "Zephyr" });
+        await Assertions.Expect(row).ToContainTextAsync("crash");
+        await row.GetByRole(AriaRole.Link).ClickAsync();
+        await Assertions.Expect(page.Locator("pre.admin-pre"))
+            .ToContainTextAsync("A made-up crash text for the website's tests.");
+        await Assertions.Expect(page.Locator("[data-test=crash]").GetByRole(AriaRole.Link, new() { Name = "Zephyr" }))
+            .ToHaveAttributeAsync("href", "admin/accounts/1001");
+        await CheckPageAsync(page, "-crash", 1440);
         await page.Context.CloseAsync();
     }
 

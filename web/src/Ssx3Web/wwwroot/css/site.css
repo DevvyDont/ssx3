@@ -108,11 +108,20 @@
 .admin-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
 .admin-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
 .admin-invite { margin: 8px 0 12px; }
+.admin-pre { margin: 0; padding: 12px 14px; max-height: 60vh; overflow: auto; white-space: pre-wrap;
+  overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink);
+  background: rgb(2 18 30 / .55); border: 1px solid var(--panel-line); }
+.admin-pre:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+.admin-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--soft); }
 .admin-subhead { margin: 20px 0 8px; font: 600 17px/1.2 var(--font-body); color: var(--ink); }
 .admin-invite__warn { color: var(--amber); }
 .admin-table-wrap { overflow-x: auto; max-width: 100%; }
 .admin-table-wrap:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
 .admin-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+/* A table with many columns keeps a readable width and scrolls in its frame on a phone, rather than wrapping each
+   cell a word per line (a match's heats and notes). */
+.admin-table--wide { min-width: 46rem; }
+.admin-table td.hub-num { white-space: nowrap; }
 .admin-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 8px 10px;
   border-bottom: 1px solid var(--panel-line); white-space: nowrap; }
 .admin-table td { padding: 8px 10px; border-bottom: 1px solid rgb(255 255 255 / .06); vertical-align: top;

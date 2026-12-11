@@ -1,0 +1,177 @@
+@page "/admin/races/{RunKey}"
+@* Round WB3c (WEB.md 4 "/admin/races/{run_key}", H1): one recorded race: when, where, the event and its format,
+   how it ended, the build, the epoch and its board (or why none), every rider in place order (AI riders, DNFs, and
+   AUTO where the bot rode a human's finish), each rider's heats in a match and runs on the board, and the rules the
+   race server had. It only reads. *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject HubClient Hub
+
+<PageTitle>Race · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="races" Permission="@Permissions.RacesView" AccessChanged="OnAccessAsync">
+    <ChildContent Context="staff">
+        <p><a class="admin-link" href="admin/races">All races</a></p>
+        @if (error is not null)
+        {
+            <HubPanel Title="Race" Cut="HubCut.M">
+                <p class="site-error" role="alert">@error</p>
+            </HubPanel>
+        }
+        else if (race is null)
+        {
+            <HubSpinner Label="Loading the race" />
+        }
+        else
+        {
+            <HubPanel Title="@($"{race.Track.Title}: {AdminText.Event(race.EventName, race.Format)}")" Cut="HubCut.M" data-test="race">
+                <p class="admin-chips">
+                    <HubChip Tone="@(race.Outcome is "finished" ? HubChipTone.Good : race.Outcome is "ended" ? HubChipTone.Plain : HubChipTone.Bad)">@AdminText.Outcome(race.Outcome)</HubChip>
+                </p>
+                <dl class="site-pairs admin-facts">
+                    <dt>Started</dt><dd>@AdminText.Exact(race.StartedAt)</dd>
+                    <dt>Lasted</dt><dd class="hub-num">@(race.EndedAt is { } end ? AdminText.Elapsed(race.StartedAt, end) : "-")</dd>
+                    <dt>Track</dt><dd>@race.Track.Title <span class="hub-muted">@race.Track.Code</span></dd>
+                    <dt>From</dt><dd>@(race.FromLobby ? "A private lobby" : "Quick Match")</dd>
+                    <dt>Riders</dt><dd>@race.Humans @(race.Humans == 1 ? "human" : "humans")@(race.Ai > 0 ? $", {race.Ai} AI" : "")@(race.Heats > 1 ? $"; {race.Heats} heats" : "")</dd>
+                    <dt>Build</dt><dd>@(race.BuildLabel.Length > 0 ? race.BuildLabel : race.Build)</dd>
+                    <dt>Board</dt><dd>@(race.Board is { } board ? $"{board} ({race.Epoch})" : race.BoardWhy.Length > 0 ? $"None: {race.BoardWhy}" : "None")</dd>
+                    <dt>Run key</dt><dd><code>@race.RunKey</code></dd>
+                </dl>
+            </HubPanel>
+
+            <HubPanel Title="Riders" Cut="HubCut.M" data-test="riders">
+                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="The race's riders">
+                    <table class="admin-table admin-table--wide">
+                        <thead>
+                            <tr>
+                                <th scope="col">Place</th><th scope="col">Rider</th><th scope="col">Character</th>
+                                <th scope="col">@(Timed ? "Time" : "Points")</th>
+                                @if (race.Heats > 1)
+                                {
+                                    <th scope="col">Match</th><th scope="col">Heats</th>
+                                }
+                                <th scope="col">Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var rider in race.Riders.OrderBy(r => r.Place <= 0 ? int.MaxValue : r.Place).ThenBy(r => r.Slot))
+                            {
+                                <tr>
+                                    <td class="hub-num">@(rider.Place > 0 ? rider.Place : "-")</td>
+                                    <td>
+                                        @(rider.Ai ? "AI rider" : rider.NameAtTime)
+                                        @if (!rider.Ai && !rider.Deleted && rider.Name != rider.NameAtTime)
+                                        {
+                                            <span class="admin-table__detail">now @rider.Name</span>
+                                        }
+                                    </td>
+                                    <td>@rider.CharacterName</td>
+                                    <td class="hub-num">@AdminText.Result(race.Event, rider.TimeMs, rider.Score)</td>
+                                    @if (race.Heats > 1)
+                                    {
+                                        <td class="hub-num">@(rider.MatchTotal is { } total ? HubFormat.Score(total) : "-")</td>
+                                        <td>
+                                            @foreach (var heat in rider.Heats.OrderBy(h => h.Heat))
+                                            {
+                                                <span class="admin-table__detail">Heat @heat.Heat: @(heat.Dnf ? "DNF" : $"#{heat.Place}, {AdminText.Result(race.Event, heat.Value, heat.Value)}")@(heat.Auto ? " (AUTO)" : "")</span>
+                                            }
+                                        </td>
+                                    }
+                                    <td>
+                                        @foreach (var note in Notes(rider))
+                                        {
+                                            <span class="admin-table__detail">@note</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </HubPanel>
+
+            <HubPanel Title="Rules" Cut="HubCut.M" data-test="rules">
+                @if (Rules.Count == 0)
+                {
+                    <p class="site-text hub-muted">None recorded.</p>
+                }
+                else
+                {
+                    <dl class="site-pairs admin-facts">
+                        @foreach (var (key, value) in Rules)
+                        {
+                            <dt>@key</dt><dd><code>@value</code></dd>
+                        }
+                    </dl>
+                }
+            </HubPanel>
+        }
+    </ChildContent>
+</AdminShell>
+
+@code {
+    private readonly CancellationTokenSource stop = new();
+    private HubRaceDetail? race;
+    private string? error;
+    private bool started;
+
+    /// <summary>The race's run key.</summary>
+    [Parameter] public string RunKey { get; set; } = "";
+
+    private bool Timed => race?.Event is "race" or "peakrace";
+
+    /// <summary>The rules, one line each: a value as text, an object or list as compact JSON.</summary>
+    private IReadOnlyList<(string Key, string Value)> Rules =>
+        race?.Rules is { ValueKind: System.Text.Json.JsonValueKind.Object } rules
+            ? [.. rules.EnumerateObject().Select(p => (p.Name, p.Value.ValueKind == System.Text.Json.JsonValueKind.String
+                ? p.Value.GetString() ?? "" : p.Value.GetRawText()))]
+            : [];
+
+    /// <summary>What a rider's row should say besides the numbers.</summary>
+    internal static IEnumerable<string> Notes(HubRaceRiderDetail rider)
+    {
+        if (rider.Dnf)
+        {
+            yield return "Did not finish";
+        }
+        if (rider.Auto)
+        {
+            yield return "AUTO: the bot rode the finish";
+        }
+        if (rider.Deleted)
+        {
+            yield return "Deleted rider";
+        }
+        foreach (var run in rider.Runs)
+        {
+            yield return run.Heat > 0 ? FormattableString.Invariant($"On the board: run {run.RunId} (heat {run.Heat})")
+                : FormattableString.Invariant($"On the board: run {run.RunId}");
+        }
+    }
+
+    private async Task OnAccessAsync(StaffView view)
+    {
+        if (started || !view.Can(Permissions.RacesView))
+        {
+            return;
+        }
+        started = true;
+        var reply = await Hub.GetRaceAsync(RunKey, stop.Token);
+        if (reply.Outcome != HubOutcome.Ok || reply.Value?.Race is null)
+        {
+            error = reply.Status == 404 ? "There's no recorded race with that key (one under way isn't recorded yet)."
+                : "The game server couldn't be asked. Try again later.";
+            return;
+        }
+        race = reply.Value.Race;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

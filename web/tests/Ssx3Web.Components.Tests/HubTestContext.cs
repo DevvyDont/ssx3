@@ -78,6 +78,19 @@ public abstract class HubTestContext : BunitContext
             id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
     }
 
+    /// <summary>Round WB3c: as <see cref="SignIn"/>, signed in just now on the test's clock (step-up passes).
+    /// </summary>
+    protected void SignInFresh(long id, string name, params string[] roles)
+    {
+        Auth.SetAuthorized(name);
+        Auth.SetRoles(roles);
+        Auth.SetClaims(
+            new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier,
+                id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            new System.Security.Claims.Claim(Ssx3Web.Account.SiteAuth.SignedInClaim,
+                Clock.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {

@@ -1,0 +1,97 @@
+@page "/admin/crashes"
+@* Round WB3c (WEB.md 4 "/admin/crashes"): the crash reports the games sent in the last 30 days (the hub keeps no
+   more), newest first, 50 at a time: when, whose, the kind, the build, the size; each opens its text. *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject HubClient Hub
+
+<PageTitle>Crash reports · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="crashes" Permission="@Permissions.Crashes" AccessChanged="OnAccessAsync">
+    <ChildContent Context="staff">
+        <HubPanel Title="Crash reports" Cut="HubCut.M" data-test="crashes">
+            <p class="site-text">The last 30 days: the game server keeps no older ones.</p>
+            @if (error is not null)
+            {
+                <p class="site-error" role="alert">@error</p>
+            }
+            else if (!loaded)
+            {
+                <HubSpinner Label="Loading the crash reports" />
+            }
+            else if (rows.Count == 0)
+            {
+                <p class="site-text hub-muted" role="status">No crash reports.</p>
+            }
+            else
+            {
+                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Crash report list">
+                    <table class="admin-table">
+                        <thead>
+                            <tr><th scope="col">Received</th><th scope="col">Rider</th><th scope="col">Kind</th>
+                                <th scope="col">Build</th><th scope="col">Size</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var crash in rows)
+                            {
+                                <tr>
+                                    <td><a class="admin-link" href="@($"admin/crashes/{Uri.EscapeDataString(crash.Id)}")"><span title="@AdminText.Exact(crash.ReceivedAt)">@AdminText.When(crash.ReceivedAt)</span></a></td>
+                                    <td>@CrashText.Rider(crash.Name, crash.Deleted, crash.AccountId)</td>
+                                    <td>@crash.Kind</td>
+                                    <td>@crash.Build</td>
+                                    <td class="hub-num">@AdminText.Size(crash.Size)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (next is not null)
+                {
+                    <p><HubButton Kind="HubButtonKind.Secondary" OnClick="MoreAsync">Older reports</HubButton></p>
+                }
+            }
+        </HubPanel>
+    </ChildContent>
+</AdminShell>
+
+@code {
+    private const int Page = 50;
+    private readonly CancellationTokenSource stop = new();
+    private readonly List<HubCrash> rows = [];
+    private string? next;
+    private string? error;
+    private bool loaded;
+    private bool started;
+
+    private async Task OnAccessAsync(StaffView view)
+    {
+        if (!started && view.Can(Permissions.Crashes))
+        {
+            started = true;
+            await LoadAsync(null);
+        }
+    }
+
+    private Task MoreAsync() => LoadAsync(next);
+
+    private async Task LoadAsync(string? after)
+    {
+        var reply = await Hub.GetCrashesAsync(after, Page, stop.Token);
+        if (reply.Outcome != HubOutcome.Ok)
+        {
+            error = "The game server couldn't be asked. Try again later.";
+            return;
+        }
+        rows.AddRange(reply.Value!.Items);
+        next = reply.Value.Next;
+        loaded = true;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

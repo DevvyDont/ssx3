@@ -109,6 +109,13 @@ walk, then keep one version throughout.
 - **Destructive account actions** (ban, a Discord-id ban, delete) need a sign-in under 15 minutes old; delete also
   asks for the rider's name, typed exactly.
 
+## In place since WB3c (races and crash reports)
+
+- **Ending races** (one, or all) needs `races.end`, a reason and a sign-in under 15 minutes old, and goes through
+  `AdminActions` (audited with the race's track and run key); the hub runs it as the host's End match.
+- **Crash texts render as text only** (a `<pre>` with Razor's encoding; never markup), behind `crashes`; the hub keeps
+  them 30 days. Race results only read.
+
 ## ASVS chapters (4.0 numbering)
 
 - **V1 Architecture and threat modelling:** WEB.md 3 and 7's threat notes; review at WB7.
@@ -119,7 +126,8 @@ walk, then keep one version throughout.
   WB3a: a permission per admin action read from web.db at each action, a fresh sign-in for destructive ones, staff
   management by the root admin only; WB3b: staff and the root admin's accounts acted on by the root admin only,
   Discord ids and Discord-matched searches behind `accounts.discord`.
-- **V5 Validation, sanitisation and encoding:** rider names render as text only (the WB0 components); planned for
+- **V5 Validation, sanitisation and encoding:** rider names and crash texts render as text only (Razor's
+  encoding; WB0, WB3c); planned for
   WB6: Markdig plus an allow-list sanitizer for news.
 - **V6 Stored cryptography:** Data Protection keys on disk in the site's own folder, mode 0700, not encrypted at
   rest (Q-WEB10: file permissions for the alpha).
@@ -130,7 +138,7 @@ walk, then keep one version throughout.
 - **V9 Communication:** Caddy terminates TLS (WEB.md 3.9); the site listens on loopback only.
 - **V10 Malicious code:** the supply-chain checks (above).
 - **V11 Business logic:** no state-changing GETs; an audit log entry for every admin write, refusals included
-  (WB3a; WB3b's accounts and invites go the same path; WB3c-WB5 add theirs).
+  (WB3a; WB3b's accounts and invites and WB3c's race ends go the same path; WB4-WB5 add theirs).
 - **V12 Files and resources:** not applicable while the site takes no uploads (none are planned).
 - **V13 API and web service:** the internal API's bearer secret and the contract tests (WB1, above); `X-Actor` /
   `X-Reason` on every write (WB2).

@@ -183,3 +183,62 @@ public sealed record HubInviteMade(HubNewInvite Invite, bool Changed);
 
 /// <summary>DELETE /i/v1/invites/{note}'s reply [InvitesWithdrawn].</summary>
 public sealed record HubInvitesWithdrawn(string Note, int Withdrawn, bool Changed);
+
+// Round WB3c (WEB.md 4 "/admin/races", "/admin/crashes"): recorded races, ending live ones, and crash reports.
+
+/// <summary>A recorded race's track [Track].</summary>
+public sealed record HubTrack(int Pack, int Location, string Code, string Title, string Type, int? Peak);
+
+/// <summary>A rider in a recorded race, AI and DNF too [RaceRider]. <see cref="TimeMs"/> and <see cref="Score"/>:
+/// -1 for none.</summary>
+public sealed record HubRaceRider(int Slot, bool Ai, string Name, string NameAtTime, bool Deleted, int Character,
+    string CharacterName, int Place, bool Finished, bool Dnf, bool Auto, long TimeMs, long Score, long? MatchTotal);
+
+/// <summary>A recorded race [Race].</summary>
+public sealed record HubRace(string RunKey, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, string Outcome,
+    HubTrack Track, string Event, string EventName, string Format, bool FromLobby, int Humans, int Ai, int Heats,
+    string Build, string BuildLabel, string Epoch, string? Board, IReadOnlyList<HubRaceRider> Riders);
+
+/// <summary>GET /i/v1/races [RaceList]: a page, with the next page's cursor (null: the last).</summary>
+public sealed record HubRaceList(IReadOnlyList<HubRace> Items, string? Next);
+
+/// <summary>A rider's heat in a match [Heat].</summary>
+public sealed record HubHeat(int Heat, int Place, long Value, bool Dnf, bool Auto);
+
+/// <summary>A rider's run on the board [RaceRun] (removed runs left out).</summary>
+public sealed record HubRaceRun(long RunId, int Heat, long Value);
+
+/// <summary>A rider in one race's read [RaceRiderDetail].</summary>
+public sealed record HubRaceRiderDetail(int Slot, bool Ai, string Name, string NameAtTime, bool Deleted,
+    int Character, string CharacterName, int Place, bool Finished, bool Dnf, bool Auto, long TimeMs, long Score,
+    long? MatchTotal, IReadOnlyList<HubHeat> Heats, IReadOnlyList<HubRaceRun> Runs);
+
+/// <summary>One race's read [RaceDetail]: <see cref="Rules"/> as the race server had them; <see cref="BoardWhy"/>
+/// why it has no board (empty when it has one).</summary>
+public sealed record HubRaceDetail(string RunKey, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, string Outcome,
+    HubTrack Track, string Event, string EventName, string Format, bool FromLobby, int Humans, int Ai, int Heats,
+    string Build, string BuildLabel, string Epoch, string? Board, IReadOnlyList<HubRaceRiderDetail> Riders,
+    System.Text.Json.JsonElement Rules, string BoardWhy);
+
+/// <summary>GET /i/v1/races/{run_key} [RaceReply].</summary>
+public sealed record HubRaceReply(HubRaceDetail Race);
+
+/// <summary>POST /i/v1/races/{id}/end's reply [RaceEnded].</summary>
+public sealed record HubRaceEnded(HubLiveRace Race, bool Changed);
+
+/// <summary>POST /i/v1/races/all/end's reply [RacesEnded].</summary>
+public sealed record HubRacesEnded(IReadOnlyList<long> Ended, bool Changed);
+
+/// <summary>A crash report [Crash].</summary>
+public sealed record HubCrash(string Id, long AccountId, string Name, bool Deleted, DateTimeOffset ReceivedAt,
+    long Size, string Kind, string Build);
+
+/// <summary>GET /i/v1/crashes [CrashList].</summary>
+public sealed record HubCrashList(IReadOnlyList<HubCrash> Items, string? Next);
+
+/// <summary>A crash report with its text [CrashDetail].</summary>
+public sealed record HubCrashDetail(string Id, long AccountId, string Name, bool Deleted, DateTimeOffset ReceivedAt,
+    long Size, string Kind, string Build, string Text);
+
+/// <summary>GET /i/v1/crashes/{id} [CrashReply].</summary>
+public sealed record HubCrashReply(HubCrashDetail Crash);

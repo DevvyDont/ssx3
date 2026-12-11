@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using Ssx3Web.Account;
 using Ssx3Web.Admin;
 using Ssx3Web.Components.Admin;
+using Ssx3Web.Components.Hub;
 using Ssx3Web.Components.Pages.Admin;
 using Ssx3Web.Data;
 using Ssx3Web.Hub;
@@ -534,7 +535,8 @@ public sealed class AdminPageTests : HubTestContext
             .Add(s => s.ChildContent, (RenderFragment<StaffView>)(v => b => b.AddContent(0, "page for " + v.Name))));
         dashboard.WaitForAssertion(() =>
             Assert.Contains("page for Slope23", dashboard.Markup, StringComparison.Ordinal));
-        Assert.Equal(["Dashboard", "Accounts"], dashboard.FindAll(".admin-nav__link").Select(a => a.TextContent));
+        Assert.Equal(["Dashboard", "Accounts", "Races"],
+            dashboard.FindAll(".admin-nav__link").Select(a => a.TextContent));
         Assert.Equal("Slope23 · Moderator", dashboard.Find(".admin-nav__who").TextContent);
         Assert.Equal("page", dashboard.Find(".admin-nav__link").GetAttribute("aria-current"));
 
@@ -561,7 +563,7 @@ public sealed class AdminPageTests : HubTestContext
             .Add(s => s.Current, "audit")
             .Add(s => s.ChildContent, (RenderFragment<StaffView>)(_ => b => b.AddContent(0, "audit rows"))));
         shell.WaitForAssertion(() => Assert.Contains("audit rows", shell.Markup, StringComparison.Ordinal));
-        Assert.Equal(["Dashboard", "Accounts", "Invites", "Staff", "Audit log"],
+        Assert.Equal(["Dashboard", "Accounts", "Invites", "Races", "Crash reports", "Staff", "Audit log"],
             shell.FindAll(".admin-nav__link").Select(a => a.TextContent));
         Assert.Equal("Kestrel · Root admin", shell.Find(".admin-nav__who").TextContent);
     }
@@ -605,6 +607,17 @@ public sealed class AdminPageTests : HubTestContext
         Assert.Equal("Racing", AdminText.State("racing"));
         Assert.Equal("Refused: no permission", AdminText.Result("denied"));
         Assert.Equal("Refused (403 writes_off)", AdminText.Result("403 writes_off"));
+        Assert.Equal("Refused: a staff member's account", AdminText.Result("denied: staff account"));
+        Assert.Equal("Ended early", AdminText.Outcome("ended"));
+        Assert.Equal("Lost (hub restart)", AdminText.Outcome("lost"));
+        Assert.Equal("1:56.83", AdminText.Result("race", 116830, -1));
+        Assert.Equal("-", AdminText.Result("race", -1, 500));
+        Assert.Equal(HubFormat.Score(30000), AdminText.Result("bigair", -1, 30000));
+        Assert.Equal("812 B", AdminText.Size(812));
+        Assert.Equal("4.2 KB", AdminText.Size(4300));
+        Assert.Equal("Slopestyle · Jam", AdminText.Event("Slopestyle", "jam"));
+        Assert.Equal("Deleted rider", CrashText.Rider("Zephyr", true, 1001));
+        Assert.Equal("account 1001", CrashText.Rider("", false, 1001));
         var status = HubClientJson();
         Assert.True(AdminText.OffBuild("0.5.0-alpha+old", status));
         Assert.False(AdminText.OffBuild("0.6.0-alpha+abc", status));
@@ -762,6 +775,162 @@ public sealed class AdminPageTests : HubTestContext
         Assert.True(page.Find("[data-test=make] button[type=submit]").HasAttribute("disabled"));
         page.Find("#invite-note").Input("for kai");
         Assert.False(page.Find("[data-test=make] button[type=submit]").HasAttribute("disabled"));
+    }
+
+    // Round WB3c: races and crash reports.
+
+    private const string LiveJson = """
+        {"items":[
+          {"id":7,"run_key":"r7","port":7001,"state":"racing","started_at":"2026-12-11T10:00:00Z","event":"race",
+           "event_name":"Race","format":"","track":{"pack":0,"location":0,"title":"Snow Jam","code":"ara1"},
+           "riders":[{"slot":0,"id":1050,"name":"Powder_Day"}],"ai":5,"lobby":null,"board":"race-ara1",
+           "ended_by_host":false},
+          {"id":8,"run_key":"r8","port":7002,"state":"racing","started_at":"2026-12-11T10:01:00Z","event":"bigair",
+           "event_name":"Big Air","format":"jam","track":{"pack":0,"location":9,"title":"Big Air","code":"bae"},
+           "riders":[{"slot":0,"id":1060,"name":"Samurai_Jack"}],"ai":0,"lobby":"K7QX2M","board":null,
+           "ended_by_host":true}]}
+        """;
+
+    [Fact]
+    public void Live_races_offer_end_to_staff_with_races_end_only()
+    {
+        SignIn(1030, "Slope23");
+        var races = System.Text.Json.JsonSerializer.Deserialize(LiveJson, HubJson.Default.HubLiveRaceList)!.Items;
+        var viewer = Render<LiveRaces>(p => p
+            .Add(x => x.Races, races)
+            .Add(x => x.Staff, new StaffView(1030, "Slope23", false, Presets.Moderator, Permissions.Moderator)));
+        Assert.Equal(2, viewer.FindAll("tbody tr").Count);
+        Assert.Empty(viewer.FindAll("tbody .hub-btn"));
+        Assert.Contains("Ending", viewer.FindAll("tbody tr")[1].TextContent, StringComparison.Ordinal);
+        Assert.Contains("Powder_Day + 5 AI", viewer.FindAll("tbody tr")[0].TextContent, StringComparison.Ordinal);
+
+        var admin = Render<LiveRaces>(p => p
+            .Add(x => x.Races, races)
+            .Add(x => x.Staff, new StaffView(1002, "Kestrel", true, null, Permissions.Admin)));
+        // One End: race 8 is already ending; so no "End all races" for a single endable race.
+        Assert.Equal(["End"], admin.FindAll("tbody .hub-btn").Select(b => b.TextContent.Trim()));
+        Assert.DoesNotContain("End all races", admin.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ending_a_race_goes_through_the_hub_and_the_audit_log()
+    {
+        SignInFresh(1002, "Kestrel", SiteAuth.AdminRole, SiteAuth.RootRole);
+        UseHubPath("/i/v1/races/7/end", """
+            {"race":{"id":7,"run_key":"r7","port":7001,"state":"racing","started_at":"2026-12-11T10:00:00Z",
+             "event":"race","event_name":"Race","format":"","track":{"pack":0,"location":0,"title":"Snow Jam",
+             "code":"ara1"},"riders":[],"ai":5,"lobby":null,"board":null,"ended_by_host":true},"changed":true}
+            """);
+        var races = System.Text.Json.JsonSerializer.Deserialize(LiveJson, HubJson.Default.HubLiveRaceList)!.Items;
+        var changed = 0;
+        var cut = Render<LiveRaces>(p => p
+            .Add(x => x.Races, races)
+            .Add(x => x.Staff, new StaffView(1002, "Kestrel", true, null, Permissions.Admin))
+            .Add(x => x.Changed, () => changed++));
+
+        cut.Find("tbody .hub-btn").Click();
+        cut.Find("textarea").Input("e2e: stuck race");
+        cut.Find("[data-test=confirm]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal("Race 7 ended", cut.Find(".hub-toast").TextContent.Trim()));
+        Assert.Equal(1, changed);
+        var row = Assert.Single(await Services.GetRequiredService<AuditStore>().QueryAsync(new AuditQuery(),
+            Xunit.TestContext.Current.CancellationToken));
+        Assert.Equal(("races.end", "race:7", "ok"), (row.Action, row.Target, row.Result));
+        Assert.Contains("Snow Jam", row.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_races_page_lists_recorded_races_with_links_to_their_results()
+    {
+        SignIn(1002, "Kestrel", SiteAuth.AdminRole, SiteAuth.RootRole);
+        UseHubPath("/i/v1/races/live", """{"items":[]}""");
+        UseHubPath("/i/v1/races", """
+            {"items":[
+              {"run_key":"20261202-130000 #1","started_at":"2026-12-02T13:00:00Z","ended_at":"2026-12-02T13:04:00Z",
+               "outcome":"finished","track":{"pack":0,"location":9,"code":"bae","title":"Big Air","type":"bigair","peak":null},
+               "event":"bigair","event_name":"Big Air","format":"jam","from_lobby":true,"humans":3,"ai":0,"heats":2,
+               "build":"aaa25bd6","build_label":"0.6.1-alpha","epoch":"alpha","board":"bigair-bae",
+               "riders":[{"slot":0,"ai":false,"name":"Zephyr","name_at_time":"Zephyr","deleted":false,"character":1,
+                 "character_name":"Mac","place":2,"finished":true,"dnf":false,"auto":false,"time_ms":-1,
+                 "score":30000,"match_total":61000},
+                 {"slot":1,"ai":false,"name":"Kestrel","name_at_time":"Kestrel","deleted":false,"character":2,
+                 "character_name":"Kaori","place":1,"finished":true,"dnf":false,"auto":false,"time_ms":-1,
+                 "score":32000,"match_total":64000}]}],
+             "next":null}
+            """);
+        var page = Render<AdminRaces>();
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("[data-test=recorded] tbody tr")));
+        Assert.Contains("No races right now.", page.Find("[data-test=live]").TextContent, StringComparison.Ordinal);
+        var row = page.Find("[data-test=recorded] tbody tr");
+        Assert.Equal("admin/races/20261202-130000%20%231", row.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Contains("Big Air · Jam · 2 heats", row.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Kestrel, Zephyr", row.TextContent, StringComparison.Ordinal);
+        Assert.Contains("bigair-bae", row.TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_race_shows_ai_dnf_auto_heats_runs_and_rules()
+    {
+        SignIn(1002, "Kestrel", SiteAuth.AdminRole, SiteAuth.RootRole);
+        UseHubPath("/i/v1/races/r1", """
+            {"race":{"run_key":"r1","started_at":"2026-12-02T13:00:00Z","ended_at":"2026-12-02T13:04:07Z",
+             "outcome":"finished","track":{"pack":0,"location":0,"code":"ara1","title":"Snow Jam","type":"race","peak":null},
+             "event":"race","event_name":"Race","format":"","from_lobby":false,"humans":2,"ai":1,"heats":1,
+             "build":"aaa25bd6","build_label":"0.6.1-alpha","epoch":"alpha","board":"race-ara1",
+             "rules":{"ai":1,"contact":true,"laps":[1,2]},"board_why":"",
+             "riders":[
+               {"slot":0,"ai":false,"name":"Zephyr2","name_at_time":"Zephyr","deleted":false,"character":1,
+                "character_name":"Mac","place":1,"finished":true,"dnf":false,"auto":true,"time_ms":116830,"score":-1,
+                "match_total":null,"heats":[],"runs":[{"run_id":54,"heat":0,"value":116830}]},
+               {"slot":1,"ai":false,"name":"Deleted rider","name_at_time":"Deleted rider","deleted":true,"character":2,
+                "character_name":"Kaori","place":0,"finished":false,"dnf":true,"auto":false,"time_ms":-1,"score":-1,
+                "match_total":null,"heats":[],"runs":[]},
+               {"slot":2,"ai":true,"name":"AI rider","name_at_time":"AI rider","deleted":false,"character":3,
+                "character_name":"Elise","place":2,"finished":true,"dnf":false,"auto":false,"time_ms":118000,
+                "score":-1,"match_total":null,"heats":[],"runs":[]}]}}
+            """);
+        var page = Render<AdminRace>(p => p.Add(x => x.RunKey, "r1"));
+        page.WaitForAssertion(() => Assert.Contains("Snow Jam: Race", page.Find("[data-test=race]").TextContent,
+            StringComparison.Ordinal));
+        Assert.Contains("4:07", page.Find("[data-test=race]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("race-ara1 (alpha)", page.Find("[data-test=race]").TextContent, StringComparison.Ordinal);
+        var rows = page.FindAll("[data-test=riders] tbody tr");
+        Assert.Equal(3, rows.Count);
+        Assert.Contains("Zephyr", rows[0].TextContent, StringComparison.Ordinal);
+        Assert.Contains("now Zephyr2", rows[0].TextContent, StringComparison.Ordinal);
+        Assert.Contains("1:56.83", rows[0].TextContent, StringComparison.Ordinal);
+        Assert.Contains("AUTO: the bot rode the finish", rows[0].TextContent, StringComparison.Ordinal);
+        Assert.Contains("On the board: run 54", rows[0].TextContent, StringComparison.Ordinal);
+        Assert.Contains("AI rider", rows[1].TextContent, StringComparison.Ordinal);
+        Assert.Contains("Did not finish", rows[2].TextContent, StringComparison.Ordinal);
+        Assert.Contains("Deleted rider", rows[2].TextContent, StringComparison.Ordinal);
+        Assert.Equal(["ai", "contact", "laps"], page.FindAll("[data-test=rules] dt").Select(d => d.TextContent));
+        Assert.Equal("[1,2]", page.FindAll("[data-test=rules] dd")[2].TextContent);
+    }
+
+    [Fact]
+    public void A_crash_report_shows_its_text_as_text()
+    {
+        SignIn(1002, "Kestrel", SiteAuth.AdminRole, SiteAuth.RootRole);
+        UseHubPath("/i/v1/crashes", """
+            {"items":[{"id":"c1","account_id":1001,"name":"Zephyr","deleted":false,"received_at":"2026-12-02T13:00:00Z",
+              "size":4300,"kind":"crash","build":"0.6.1-alpha"}],"next":null}
+            """);
+        UseHubPath("/i/v1/crashes/c1", """
+            {"crash":{"id":"c1","account_id":1001,"name":"Zephyr","deleted":false,"received_at":"2026-12-02T13:00:00Z",
+              "size":4300,"kind":"crash","build":"0.6.1-alpha","text":"crash at <script>alert(1)</script>\n  at Fn"}}
+            """);
+        var list = Render<AdminCrashes>();
+        list.WaitForAssertion(() => Assert.Single(list.FindAll("[data-test=crashes] tbody tr")));
+        Assert.Equal("admin/crashes/c1", list.Find("[data-test=crashes] tbody a").GetAttribute("href"));
+        Assert.Contains("4.2 KB", list.Find("[data-test=crashes] tbody tr").TextContent, StringComparison.Ordinal);
+
+        var one = Render<AdminCrash>(p => p.Add(x => x.Id, "c1"));
+        one.WaitForAssertion(() => Assert.NotEmpty(one.FindAll("pre.admin-pre")));
+        Assert.Equal("crash at <script>alert(1)</script>\n  at Fn", one.Find("pre.admin-pre").TextContent);
+        Assert.Empty(one.FindAll("pre.admin-pre script"));
+        Assert.Equal("admin/accounts/1001", one.Find("[data-test=crash] dd a").GetAttribute("href"));
     }
 
     [Fact]

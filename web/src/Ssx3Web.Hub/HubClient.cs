@@ -145,6 +145,64 @@ public sealed partial class HubClient
         return GetAsync(path, HubJson.Default.HubAccountList, null, cancel);
     }
 
+    /// <summary>Recorded races (GET /i/v1/races), newest first: filtered by <paramref name="account"/>,
+    /// <paramref name="track"/> (a location code), <paramref name="eventKind"/>; <paramref name="all"/> takes every
+    /// outcome but under way (else finished and ended only).</summary>
+    public Task<HubResult<HubRaceList>> GetRacesAsync(long? account, string? track, string? eventKind, bool all,
+        string? after, int limit, CancellationToken cancel = default)
+    {
+        var path = FormattableString.Invariant($"i/v1/races?limit={Math.Clamp(limit, 1, 100)}");
+        if (account is { } id)
+        {
+            path += FormattableString.Invariant($"&account={id}");
+        }
+        if (!string.IsNullOrEmpty(track))
+        {
+            path += "&track=" + Uri.EscapeDataString(track);
+        }
+        if (!string.IsNullOrEmpty(eventKind))
+        {
+            path += "&event=" + Uri.EscapeDataString(eventKind);
+        }
+        if (all)
+        {
+            path += "&outcome=all";
+        }
+        if (!string.IsNullOrEmpty(after))
+        {
+            path += "&after=" + Uri.EscapeDataString(after);
+        }
+        return GetAsync(path, HubJson.Default.HubRaceList, null, cancel);
+    }
+
+    /// <summary>One race's result (GET /i/v1/races/{run_key}).</summary>
+    public Task<HubResult<HubRaceReply>> GetRaceAsync(string runKey, CancellationToken cancel = default) =>
+        GetAsync("i/v1/races/" + Uri.EscapeDataString(runKey), HubJson.Default.HubRaceReply, null, cancel);
+
+    /// <summary>Ends a race under way, as its host's End match (POST /i/v1/races/{id}/end).</summary>
+    public Task<HubResult<HubRaceEnded>> EndRaceAsync(long id, HubWrite write, CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Post, FormattableString.Invariant($"i/v1/races/{id}/end"), null, write,
+            HubJson.Default.HubRaceEnded, cancel);
+
+    /// <summary>Ends every race under way (POST /i/v1/races/all/end).</summary>
+    public Task<HubResult<HubRacesEnded>> EndAllRacesAsync(HubWrite write, CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Post, "i/v1/races/all/end", null, write, HubJson.Default.HubRacesEnded, cancel);
+
+    /// <summary>Crash reports of the last 30 days (GET /i/v1/crashes), newest first.</summary>
+    public Task<HubResult<HubCrashList>> GetCrashesAsync(string? after, int limit, CancellationToken cancel = default)
+    {
+        var path = FormattableString.Invariant($"i/v1/crashes?limit={Math.Clamp(limit, 1, 100)}");
+        if (!string.IsNullOrEmpty(after))
+        {
+            path += "&after=" + Uri.EscapeDataString(after);
+        }
+        return GetAsync(path, HubJson.Default.HubCrashList, null, cancel);
+    }
+
+    /// <summary>One crash report with its text (GET /i/v1/crashes/{id}).</summary>
+    public Task<HubResult<HubCrashReply>> GetCrashAsync(string id, CancellationToken cancel = default) =>
+        GetAsync("i/v1/crashes/" + Uri.EscapeDataString(id), HubJson.Default.HubCrashReply, null, cancel);
+
     /// <summary>The races under way (GET /i/v1/races/live).</summary>
     public Task<HubResult<HubLiveRaceList>> GetLiveRacesAsync(CancellationToken cancel = default) =>
         GetAsync("i/v1/races/live", HubJson.Default.HubLiveRaceList, null, cancel);
