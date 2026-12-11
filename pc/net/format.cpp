@@ -1040,7 +1040,9 @@ extern "C" int PcNetFormatResultsScreen(struct cUIState* state)
 {
     cAI* ai = Ai();
     const int jam = Jam(), wide = Wide();
-    if (!(PcNetFormatShowoff() || jam || wide) || !ai || !state || ai->NumberOfPlayersAllocated < kShowoffSlots)
+    // round SJ: a Jam of one too (before, its results took the race's rule: a did-not-finish's gold, no DNF row)
+    const int fewest = jam ? 1 : kShowoffSlots;
+    if (!(PcNetFormatShowoff() || jam || wide) || !ai || !state || ai->NumberOfPlayersAllocated < fewest)
         return 0;
     if (sSim.outcome == kOutcomeNone && (jam || wide))
         RankAll(ai);
@@ -1064,7 +1066,10 @@ extern "C" int PcNetFormatResultsScreen(struct cUIState* state)
     }
     char text[40], name[16];
     SlotName(sSim.winner, name, sizeof name);
-    if (sSim.winner < 0)
+    if (ai->NumberOfPlayersAllocated == 1)      // round SJ: a Jam of one: a solo run, nobody to beat
+        snprintf(text, sizeof text, cGameModeMan::bDidNotFinish[ai->Players[0]->mAIIndex] ? "Did not finish"
+                                                                                           : "A solo run");
+    else if (sSim.winner < 0)
         snprintf(text, sizeof text, jam || wide ? "A tie for first" : "Draw");
     else
         snprintf(text, sizeof text, "%s wins", name);

@@ -187,7 +187,8 @@ void PcNetFormatResultsRows(int* count);
  * net_results_medals (the final standings, its medals set): a Showoff's medals by place for both riders (none for a
  * did-not-finish) and its one-line outcome ("NAME wins", "Draw") in the screen's help line. A Jam and (round RS) a 3-6
  * rider event without a format: each human in the first three its place's medal (none for a did-not-finish), the line
- * "NAME wins" or "A tie for first", and every did-not-finish row "DNF".
+ * "NAME wins" or "A tie for first", and every did-not-finish row "DNF". Round SJ: a Jam of one (the line "A solo run"
+ * or "Did not finish").
  * @return 1 when the format handled the medals (the caller's rule is skipped), 0 otherwise
  */
 int PcNetFormatResultsScreen(struct cUIState* state);
