@@ -60,11 +60,18 @@ hub_admin.py: invites, accounts, kick, ban, maintenance, max-races, end). --disc
 (tools/online/fake_discord.py). Round DP2: --discord-env - reads Discord's values from the standard input instead (the
 alpha VPS's unit hands the container /etc/ssx3/discord.env there, so no process's environment holds them), and the
 alpha hub's process is not dumpable (its memory and /proc/PID/environ closed to the race servers, its own uid).
+
+Round LB2 (fork issue #20; docs/online/HUB.md section 40): the website's internal API, `/i/v1/...` on a Unix socket
+(--internal-sock PATH; 0660, its folder's group), its bearer secret the SSX3_INTERNAL_SECRET line of
+--internal-secret FILE|- (default: the standard input, read once with --discord-env -); writes only with
+--internal-writes. --fixture DIR writes the website's deterministic test data and exits. With --internal-sock, --exe
+may be left out (a hub that runs no races); --port 0 takes a free port.
 """
 import argparse
 import base64
 import collections
 import hashlib
+import hmac
 import html
 import http.server
 import json
@@ -77,12 +84,15 @@ import select
 import shutil
 import signal
 import socket
+import socketserver
+import stat
 import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -1606,6 +1616,40 @@ def name_owner(name):
     return next((a for a in S.accounts.values() if a.name_set and a.name.lower() == low), None)
 
 
+def name_verdict(name, acc=None, renaming=False, force=False):
+    """H3 (round LB2; WEB.md 3.5): may ACC (None: anyone) take the rider name NAME? The one check behind GET
+    /v1/names/{name}, PUT /v1/me/name and the internal API's names and rename. In order: the name's form and the
+    reserved list; RENAMING: a test name (online_name) never changes; another account's name (case-insensitive:
+    name_owner); RENAMING and not FORCE (an admin's rename): the cooldown (--name-cooldown, 30 days) after a change
+    (name_changed 0: never changed, no cooldown; at 30 days the same as before).
+    @return None (it may), or the Fail to raise: its `extra` the suggestions of a taken name, and on a cooldown's
+    `until` (Unix seconds) its end (the internal API's reply; /v1's replies are unchanged)."""
+    bad = name_problem(name)
+    if bad:
+        return Fail(*bad)
+    if renaming and acc is not None and acc.provider == "dev":
+        return Fail(409, "not_allowed", "A test name (online_name) does not change here.")
+    owner = name_owner(name)
+    if owner is not None and owner is not acc:
+        return Fail(409, "name_taken", "That name is taken. Try another.", {"suggestions": suggestions(name)})
+    if (renaming and acc is not None and not force and acc.name_set and acc.name != name and acc.name_changed
+            and time.time() - acc.name_changed < ARGS.name_cooldown):
+        f = Fail(429, "name_cooldown", "A rider name changes once every 30 days.")
+        f.until = acc.name_changed + ARGS.name_cooldown
+        return f
+    return None
+
+
+def name_take(acc, name, cooldown=True):
+    """ACC takes the rider name NAME (name_verdict said it may). COOLDOWN: the change starts the account's cooldown (an
+    admin's forced rename leaves it as it was: the rider may pick a better name at once)."""
+    acc.name, acc.name_set = name, True
+    if cooldown:
+        acc.name_changed = time.time()
+    log(f"account {acc.id}: named {name}")
+    save_state()
+
+
 def suggestions(name):
     """Three free names near @p name (a taken name's reply)."""
     base = re.sub(r"[^A-Za-z0-9_-]", "", name).lstrip("-_")[:9] or "Snow"
@@ -1627,6 +1671,7 @@ class Family:
         self.acc, self.device = acc, device
         self.current, self.spent = "", {}           # hashes; spent: hash -> when
         self.expires, self.revoked = 0.0, ""
+        self.created = self.used = time.time()      # round LB2: the sign-in's start and its newest token (WEB.md H2)
 
 
 class Device:
@@ -1653,6 +1698,7 @@ def issue(acc, fam):
     S.tokens[access] = (acc, now + ARGS.access_ttl, fam)
     out = {"access": access, "expires_in": int(ARGS.access_ttl), "me": me_json(acc), "status": status_json()}
     if fam is not None:
+        fam.used = now                          # round LB2: the device's last use (the internal API's families)
         if fam.current:
             fam.spent[fam.current] = now
         refresh = secrets.token_urlsafe(32)
@@ -1818,7 +1864,7 @@ def ctl_command(line):
         accs = find_accounts(w[1])
         for acc in accs:
             if w[0] == "revoke":
-                revoke_account(acc, "revoked by the service", "You were signed out by SSX 3 Online. Sign in again.")
+                account_revoke(acc)
             else:
                 for fam in S.families.values():
                     if fam.acc is acc:
@@ -1874,12 +1920,109 @@ def adm_status(w, rest):
             + "".join(f"\n  {a.name or a.id}: {build_label(a.build)}" for a in on))
 
 
-def adm_invite(w, rest):
-    note = re.sub(r"[^ -~]", "", rest)[:60] or f"invite {len(S.invites) + 1}"
+# Round LB2: each admin verb's work is one function (account_kick, account_ban, ..., invite_make, maintenance_set),
+# called by the admin socket's command (its text) and by the website's internal API (its JSON, HUB.md section 40):
+# one implementation of each rule. Each returns whether anything changed (the internal API's "changed").
+
+def account_live(acc):
+    """The account has a sign-in, a token or an open event stream (something a kick would end)."""
+    return (acc.events is not None or any(a is acc for a, _, _ in S.tokens.values())
+            or any(f.acc is acc and not f.revoked for f in S.families.values()))
+
+
+def account_kick(acc):
+    """Signs ACC out everywhere (it may sign in again; a ban keeps it out). @return it was signed in"""
+    live = account_live(acc)
+    revoke_account(acc, "kicked by the admin", "You were signed out of the SSX 3 alpha.")
+    save_state()
+    return live
+
+
+def account_revoke(acc):
+    """The --ctl file's `revoke`: ACC's sign-ins revoked (as a kick, the service's words). @return it was signed in"""
+    live = account_live(acc)
+    revoke_account(acc, "revoked by the service", "You were signed out by SSX 3 Online. Sign in again.")
+    save_state()
+    return live
+
+
+def account_ban(acc, reason):
+    """ACC can't sign in (REASON, 80 characters, for the admin); its sign-ins end. A banned account stays banned with
+    its first reason. @return it changed"""
+    if acc.banned:
+        return False
+    acc.banned = reason[:80] or "banned"
+    revoke_account(acc, "banned", "This account can't sign in to the alpha.")
+    save_state()
+    log(f"admin: account {acc.id} banned")
+    return True
+
+
+def account_unban(acc):
+    changed = bool(acc.banned)
+    acc.banned = ""
+    save_state()
+    return changed
+
+
+def discord_ban(discord_id, reason, on=True):
+    """A Discord id with no account yet banned (ON) or unbanned. @return it changed"""
+    changed = (discord_id in S.bans) != on
+    if on and changed:
+        S.bans[discord_id] = reason[:80] or "banned"
+    elif not on:
+        S.bans.pop(discord_id, None)
+    save_state()
+    return changed
+
+
+def account_delete(acc):
+    """Deletion on request (ALPHA.md 6.9): the account, its sign-ins and identity; its invite stays, used. Its runs
+    stay in the records, as "Deleted rider" (LEADERBOARDS.md section 8)."""
+    revoke_account(acc, "deleted", "This account was deleted.")
+    for k in [k for k, a in S.identities.items() if a is acc]:
+        del S.identities[k]
+    for k in [k for k, f in S.families.items() if f.acc is acc]:
+        fam = S.families.pop(k)
+        for h in [fam.current] + list(fam.spent):
+            S.refresh.pop(h, None)
+    S.accounts.pop(acc.id, None)
+    save_state()
+    log(f"admin: account {acc.id} deleted")
+
+
+def invite_make(note):
+    """A new invite (NOTE: printable ASCII, 60 characters; default "invite N"). @return (code, note): the code is
+    shown once, to the caller; the state keeps its hash only, and no log has it"""
+    note = re.sub(r"[^ -~]", "", note)[:60].strip() or f"invite {len(S.invites) + 1}"
     code = "-".join("".join(secrets.choice(CODE_CHARS) for _ in range(5)) for _ in range(2))
     S.invites[digest(code)] = {"note": note, "created": time.time(), "used_by": 0, "used_at": 0.0, "discord": ""}
     save_state()
     log(f"admin: an invite made ({note})")
+    return code, note
+
+
+def invite_withdraw(note):
+    """Withdraws the unused invites with the note NOTE. @return how many"""
+    hit = [k for k, i in S.invites.items() if i["note"] == note.strip() and not i["used_by"]]
+    for k in hit:
+        del S.invites[k]
+    save_state()
+    return len(hit)
+
+
+def maintenance_set(message):
+    """The kill switch's first level: MESSAGE (200 characters) on, "" off. @return it changed"""
+    message = message.strip()[:200]
+    changed = message != S.maintenance
+    S.maintenance = message
+    save_state()
+    log(f"admin: maintenance {'on: ' + S.maintenance if S.maintenance else 'off'}")
+    return changed
+
+
+def adm_invite(w, rest):
+    code, note = invite_make(rest)
     return f"invite {code} ({note}): one sign-in binds it to that Discord account"
 
 
@@ -1894,11 +2037,7 @@ def adm_invites(w, rest):
 
 
 def adm_uninvite(w, rest):
-    hit = [k for k, i in S.invites.items() if i["note"] == rest.strip() and not i["used_by"]]
-    for k in hit:
-        del S.invites[k]
-    save_state()
-    return f"uninvite: {len(hit)} unused invite(s) {rest.strip()!r} withdrawn"
+    return f"uninvite: {invite_withdraw(rest)} unused invite(s) {rest.strip()!r} withdrawn"
 
 
 def adm_accounts(w, rest):
@@ -1915,8 +2054,7 @@ def adm_kick(w, rest):
     acc, why = find_one(rest.strip())
     if acc is None:
         return f"kick: {why}"
-    revoke_account(acc, "kicked by the admin", "You were signed out of the SSX 3 alpha.")
-    save_state()
+    account_kick(acc)
     return f"kick: {acc.name or acc.id} signed out (they may sign in again: ban keeps them out)"
 
 
@@ -1926,28 +2064,23 @@ def adm_ban(w, rest):
     reason = " ".join(w[1:])[:80] or "banned"
     acc, why = find_one(w[0])
     if acc is None and w[0].startswith("discord:") and w[0][8:].isdigit():
-        S.bans[w[0][8:]] = reason               # a Discord id with no account yet
-        save_state()
-        return f"ban: Discord id {w[0][8:]} can't sign in ({reason})"
+        discord_ban(w[0][8:], reason)           # a Discord id with no account yet
+        return f"ban: Discord id {w[0][8:]} can't sign in ({S.bans[w[0][8:]]})"
     if acc is None:
         return f"ban: {why}"
-    acc.banned = reason
-    revoke_account(acc, "banned", "This account can't sign in to the alpha.")
-    save_state()
-    log(f"admin: account {acc.id} banned")
-    return f"ban: {acc.name or acc.id} ({reason})"
+    account_ban(acc, reason)
+    return f"ban: {acc.name or acc.id} ({acc.banned})"
 
 
 def adm_unban(w, rest):
     what = rest.strip()
-    if what.startswith("discord:") and S.bans.pop(what[8:], None) is not None:
-        save_state()
+    if what.startswith("discord:") and what[8:] in S.bans:
+        discord_ban(what[8:], "", on=False)
         return f"unban: Discord id {what[8:]}"
     acc, why = find_one(what)
     if acc is None:
         return f"unban: {why}"
-    acc.banned = ""
-    save_state()
+    account_unban(acc)
     return f"unban: {acc.name or acc.id}"
 
 
@@ -1956,23 +2089,12 @@ def adm_delete(w, rest):
     acc, why = find_one(rest.strip())
     if acc is None:
         return f"delete: {why}"
-    revoke_account(acc, "deleted", "This account was deleted.")
-    for k in [k for k, a in S.identities.items() if a is acc]:
-        del S.identities[k]
-    for k in [k for k, f in S.families.items() if f.acc is acc]:
-        fam = S.families.pop(k)
-        for h in [fam.current] + list(fam.spent):
-            S.refresh.pop(h, None)
-    S.accounts.pop(acc.id, None)
-    save_state()
-    log(f"admin: account {acc.id} deleted")
+    account_delete(acc)
     return f"delete: account {acc.id} ({acc.name or 'no name'}) deleted"
 
 
 def adm_maintenance(w, rest):
-    S.maintenance = "" if rest.strip() in ("", "off") else rest.strip()[:200]
-    save_state()
-    log(f"admin: maintenance {'on: ' + S.maintenance if S.maintenance else 'off'}")
+    maintenance_set("" if rest.strip() in ("", "off") else rest)
     return f"maintenance: {S.maintenance or 'off'} (running races finish; queue and lobby calls refused while on)"
 
 
@@ -2030,7 +2152,7 @@ def save_state():
                          for a in S.accounts.values() if a.provider != "dev"],
             "identities": [[k, a.id] for k, a in S.identities.items()],
             "families": [{"id": f.id, "account": f.acc.id, "device": f.device, "current": f.current,
-                          "spent": f.spent, "expires": f.expires}
+                          "spent": f.spent, "expires": f.expires, "created": f.created, "used": f.used}
                          for f in S.families.values() if not f.revoked and f.expires > now],
             # round AH (version 2): the invites (hashes), banned Discord ids, the maintenance message (the race cap
             # is the command line's: max-races lasts until a restart)
@@ -2061,6 +2183,8 @@ def load_state():
         if f["account"] in S.accounts:
             fam = Family(S.accounts[f["account"]], f["device"], f["id"])
             fam.current, fam.spent, fam.expires = f["current"], f["spent"], f["expires"]
+            # round LB2: its start and last use (a file from before: unknown, and the newest token's time)
+            fam.created, fam.used = f.get("created", 0.0), f.get("used", f["expires"] - ARGS.refresh_ttl)
             S.families[fam.id] = fam
             for h in [fam.current] + list(fam.spent):
                 S.refresh[h] = fam
@@ -2522,6 +2646,7 @@ class Race:
         self.board, self.board_why = board_of(self)
         self.heats_done, self.recorded, self.in_records = set(), set(), False
         self.key = os.urandom(32)
+        self.started = time.time()              # round LB2: the internal API's live races
         self.state = "allocating"
         self.results = None
         self.votes = set()
@@ -3079,6 +3204,9 @@ class Race:
 
 
 def start_race(humans, track, lobby, rules=None):
+    if not ARGS.exe:                            # round LB2: a hub for the website's tests runs no race servers
+        log("race: not started: this hub has no race server (no --exe)")
+        raise Fail(503, "no_server", "This service runs no races.")
     if at_cap():                                # round AH: --max-races ("Waiting for a server")
         log(f"race: not started: every race server is busy ({S.max_races})")
         raise Fail(503, "no_server", "Every race server is busy. Try again in a minute.")
@@ -3180,15 +3308,22 @@ def board_of(race):
     return bid, ""
 
 
-def shown_name(account_id, stored):
-    """The name a board row shows: the account's current rider name; a deleted account's "Deleted rider" (the user,
-    2026-12-10: its runs stay). Offline (--records-dump with no --state) the name stored with the run."""
+def rider_shown(account_id, stored):
+    """The one place that decides how a rider of the records reads (board rows, bests, races; LEADERBOARDS.md 9.1):
+    (name, deleted). The account's current rider name; a deleted account's "Deleted rider" and `deleted` (the user,
+    2026-12-10: its runs stay; round LB2: the website links a name only when `deleted` is false). Offline
+    (--records-dump with no --state) the name stored with the run."""
     if account_id is None:
-        return DELETED_RIDER
+        return DELETED_RIDER, True
     acc = S.accounts.get(account_id)
     if acc is not None and acc.name_set and acc.name:
-        return acc.name
-    return stored if not S.accounts else DELETED_RIDER
+        return acc.name, False
+    return (stored, False) if not S.accounts else (DELETED_RIDER, True)
+
+
+def shown_name(account_id, stored):
+    """The name a row shows (rider_shown's)."""
+    return rider_shown(account_id, stored)[0]
 
 
 class Records:
@@ -3376,6 +3511,101 @@ class Records:
             return self.db.execute("SELECT * FROM bests WHERE account_id = ? AND epoch = ? ORDER BY board",
                                    (account_id, epoch)).fetchall()
 
+    # ---- round LB2: the race reads and the moderation's lists (the internal API: HUB.md section 40) -----------------
+
+    def race_page(self, account_id=None, location=None, event=None, outcomes=("finished", "ended"), after=None,
+                  limit=50):
+        """Races newest first (started_at, then run_key, both descending) with ACCOUNT_ID among their riders, at SSX 3's
+        LOCATION, of EVENT, their outcome in OUTCOMES (None: any but "racing"), after AFTER ((started_at, run_key):
+        the previous page's last). @return at most LIMIT + 1 rows (one more: there is a next page)"""
+        where, args = ["outcome != 'racing'"], []
+        if outcomes:
+            where.append(f"outcome IN ({', '.join('?' * len(outcomes))})")
+            args += list(outcomes)
+        if account_id is not None:
+            where.append("run_key IN (SELECT run_key FROM race_riders WHERE account_id = ?)")
+            args.append(account_id)
+        if location is not None:
+            where += ["pack = -1", "location = ?"]
+            args.append(location)
+        if event:
+            where.append("event = ?")
+            args.append(event)
+        if after is not None:
+            where.append("(started_at < ? OR (started_at = ? AND run_key < ?))")
+            args += [after[0], after[0], after[1]]
+        with self.mu:
+            return self.db.execute(f"SELECT * FROM races WHERE {' AND '.join(where)} ORDER BY started_at DESC, "
+                                   "run_key DESC LIMIT ?", args + [limit + 1]).fetchall()
+
+    def race_one(self, run_key):
+        with self.mu:
+            return self.db.execute("SELECT * FROM races WHERE run_key = ?", (run_key,)).fetchone()
+
+    def race_riders(self, run_keys):
+        """Every rider (AI and DNF too) of the races RUN_KEYS. @return {run_key: [rows in slot order]}"""
+        out = {k: [] for k in run_keys}
+        if run_keys:
+            with self.mu:
+                for r in self.db.execute(f"SELECT * FROM race_riders WHERE run_key IN "
+                                         f"({', '.join('?' * len(run_keys))}) ORDER BY run_key, slot", list(run_keys)):
+                    out[r["run_key"]].append(r)
+        return out
+
+    def race_detail(self, run_key):
+        """One race's heats (heat, slot order) and runs (removed ones too). @return (heats, runs)"""
+        with self.mu:
+            return (self.db.execute("SELECT * FROM race_heats WHERE run_key = ? ORDER BY heat, slot",
+                                    (run_key,)).fetchall(),
+                    self.db.execute("SELECT * FROM runs WHERE run_key = ? ORDER BY heat, slot", (run_key,)).fetchall())
+
+    def run_one(self, run_id):
+        with self.mu:
+            return self.db.execute("SELECT *, NULL AS rank FROM runs WHERE id = ?", (run_id,)).fetchone()
+
+    def run_page(self, account_id=None, board=None, epoch=None, removed=None, before=None, limit=50):
+        """Runs newest first (id descending), removed ones too (REMOVED True: only them; False: none of them), of
+        ACCOUNT_ID, on BOARD, in EPOCH, with ids below BEFORE. @return at most LIMIT + 1 rows"""
+        where, args = ["1"], []
+        for col, v in (("account_id", account_id), ("board", board), ("epoch", epoch)):
+            if v is not None:
+                where.append(f"{col} = ?")
+                args.append(v)
+        if removed is not None:
+            where.append("removed_at IS NOT NULL" if removed else "removed_at IS NULL")
+        if before is not None:
+            where.append("id < ?")
+            args.append(before)
+        with self.mu:
+            return self.db.execute(f"SELECT *, NULL AS rank FROM runs WHERE {' AND '.join(where)} ORDER BY id DESC "
+                                   "LIMIT ?", args + [limit + 1]).fetchall()
+
+    def best_id(self, board, epoch, account_id):
+        """The run that is ACCOUNT_ID's best on BOARD in EPOCH (the view bests), or None."""
+        with self.mu:
+            r = self.db.execute("SELECT id FROM bests WHERE board = ? AND epoch = ? AND account_id = ?",
+                                (board, epoch, account_id)).fetchone()
+        return r[0] if r else None
+
+    def mod_page(self, before=None, limit=50):
+        """The moderation log newest first, ids below BEFORE. @return at most LIMIT + 1 rows"""
+        with self.mu:
+            return self.db.execute("SELECT * FROM mod_log WHERE id < ? ORDER BY id DESC LIMIT ?",
+                                   (before if before is not None else 2 ** 62, limit + 1)).fetchall()
+
+    def account_data(self, account_id):
+        """Everything the records hold about ACCOUNT_ID (its data export): its runs (removed ones too) and its rows of
+        race_riders with their races. @return (runs, [(race_riders row, races row)])"""
+        with self.mu:
+            runs = self.db.execute("SELECT *, NULL AS rank FROM runs WHERE account_id = ? ORDER BY id",
+                                   (account_id,)).fetchall()
+            rides = self.db.execute("SELECT * FROM race_riders WHERE account_id = ? ORDER BY run_key, slot",
+                                    (account_id,)).fetchall()
+            races = {r["run_key"]: r for r in self.db.execute(
+                "SELECT * FROM races WHERE run_key IN (SELECT run_key FROM race_riders WHERE account_id = ?)",
+                (account_id,))}
+        return runs, [(x, races.get(x["run_key"])) for x in rides]
+
     # ---- moderation (the user, 2026-12-10: separate from an account's deletion; values are never edited) ----------
 
     def moderate(self, action, actor, reason, run_id=None, account_id=None, board=None):
@@ -3449,7 +3679,8 @@ def records_open():
 def row_json(r, viewer=None, admin=False):
     """One board row as the API gives it: never an account id (the admin read's aside), the name the account has now."""
     ch = r["character"] if r["character"] is not None else -1
-    out = {"rank": r["rank"], "run_id": r["id"], "name": shown_name(r["account_id"], r["name_at_time"]),
+    name, deleted = rider_shown(r["account_id"], r["name_at_time"])
+    out = {"rank": r["rank"], "run_id": r["id"], "name": name, "deleted": deleted,     # (round LB2: deleted)
            "character": ch, "character_name": NAMES[ch] if 0 <= ch < len(NAMES) else "", "value": r["value"],
            "at": iso(r["at"]), "build": r["build"] or "", "build_label": build_label(r["build"]) if r["build"] else "",
            "epoch": r["epoch"], "run_key": r["run_key"], "heat": r["heat"],
@@ -3466,6 +3697,29 @@ def board_meta(board, epoch, counts=None, updated=None):
     b["entries"] = (counts if counts is not None else RECORDS.counts(epoch)).get(board, 0)
     b["updated_at"] = iso((updated if updated is not None else RECORDS.updated()).get(board))
     return b
+
+
+def records_epoch(text):
+    """The records' `epoch=` (both APIs): TEXT, or the current epoch. @return the epoch, or raises 404"""
+    epoch = text or RECORDS.epoch
+    if not RECORDS.epoch_ok(epoch):
+        raise Fail(404, "not_found", "No such epoch.")
+    return epoch
+
+
+def records_paging(arg):
+    """A board's paging (LEADERBOARDS.md 9.3; both APIs): `limit` 1-50 (default 25), `page` (1-based; wins) or
+    `offset`. ARG(name) gives a query value ("": none). @return (offset, limit), or raises 400"""
+    def number(k, default, lo, hi):
+        try:
+            v = int(arg(k) or default)
+        except ValueError:
+            v = lo - 1
+        if not lo <= v <= hi:
+            raise Fail(400, "bad_request", f"{k}: a whole number from {lo} to {hi}.")
+        return v
+    limit = number("limit", 25, 1, 50)
+    return ((number("page", 1, 1, 100000) - 1) * limit if arg("page") else number("offset", 0, 0, 10 ** 7)), limit
 
 
 def boards_json(epoch=None):
@@ -4118,28 +4372,16 @@ def route(method, path, acc, body):
         return {"me": me_json(acc)}
     if len(p) == 3 and p[:2] == ["v1", "names"] and method == "GET":   # round H5: is a name free?
         name = urllib.parse.unquote(p[2])
-        bad = name_problem(name)
+        bad = name_verdict(name, acc)           # round LB2 (H3): the check the internal API shares
         if bad:
-            raise Fail(*bad)
-        owner = name_owner(name)
-        if owner is not None and owner is not acc:
-            raise Fail(409, "name_taken", "That name is taken. Try another.", {"suggestions": suggestions(name)})
+            raise bad
         return {"name": name, "available": True}
     if p == ["v1", "me", "name"] and method == "PUT":
         name = str(body.get("name") or "")
-        bad = name_problem(name)
+        bad = name_verdict(name, acc, renaming=True)
         if bad:
-            raise Fail(*bad)
-        if acc.provider == "dev":
-            raise Fail(409, "not_allowed", "A test name (online_name) does not change here.")
-        owner = name_owner(name)
-        if owner is not None and owner is not acc:
-            raise Fail(409, "name_taken", "That name is taken. Try another.", {"suggestions": suggestions(name)})
-        if acc.name_set and acc.name != name and time.time() - acc.name_changed < ARGS.name_cooldown:
-            raise Fail(429, "name_cooldown", "A rider name changes once every 30 days.")
-        acc.name, acc.name_set, acc.name_changed = name, True, time.time()
-        log(f"account {acc.id}: named {name}")
-        save_state()
+            raise bad
+        name_take(acc, name)
         return {"me": me_json(acc)}
     if not acc.name_set and p[:2] != ["v1", "me"]:
         raise Fail(403, "name_required", "Choose your rider name first.")
@@ -4512,24 +4754,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
         def arg(k, default=""):
             return q.get(k, [default])[0]
-
-        def number(k, default, lo, hi):
-            try:
-                v = int(arg(k, str(default)) or default)
-            except ValueError:
-                v = lo - 1
-            if not lo <= v <= hi:
-                raise Fail(400, "bad_request", f"{k}: a whole number from {lo} to {hi}.")
-            return v
         acc = None
         if self.bearer():
             with LOCK:
                 acc = self.account()
         p = path.strip("/").split("/")
         try:
-            epoch = arg("epoch") or RECORDS.epoch
-            if not RECORDS.epoch_ok(epoch):
-                raise Fail(404, "not_found", "No such epoch.")
+            epoch = records_epoch(arg("epoch"))
             if p == ["v1", "me", "records"]:
                 if acc is None:
                     raise Fail(401, "signed_out", "Sign in first.")
@@ -4537,8 +4768,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             elif p == ["v1", "records"]:
                 obj = boards_json(epoch)
             elif len(p) == 3 and p[:2] == ["v1", "records"] and urllib.parse.unquote(p[2]) in BOARDS:
-                limit = number("limit", 25, 1, 50)
-                offset = (number("page", 1, 1, 100000) - 1) * limit if arg("page") else number("offset", 0, 0, 10**7)
+                offset, limit = records_paging(arg)
                 around = arg("around")
                 if around not in ("", "me"):
                     raise Fail(400, "bad_request", "around: me (the signed-in rider) only.")
@@ -4553,7 +4783,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                               {"Cache-Control": "no-store"})
         if acc is not None:
             return self.reply(200, obj, {"Cache-Control": "private, no-store"})
-        tag = '"' + hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()[:32] + '"'
+        tag = json_etag(obj)
         head = {"Cache-Control": "public, max-age=60", "ETag": tag}
         if tag in [x.strip() for x in self.headers.get("If-None-Match", "").split(",")]:
             return self.reply(304, None, head)
@@ -4677,6 +4907,1281 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.handle_call("DELETE")
 
 
+# ---- round LB2 (fork issue #20): the website's internal API (notes/online/WEB.md 3.5 H2-H6; HUB.md section 40) -----
+# JSON over HTTP on a Unix socket (--internal-sock; on the alpha VPS /srv/ssx3/web/sock/internal.sock: group ssx3web,
+# 0660), for the website's server only (Caddy never routes it). Every request carries the bearer secret the hub read
+# at its start (SSX3_INTERNAL_SECRET: a NAME=value line on its standard input, beside Discord's values; never an
+# environment or a file the ssx3 uid reads); with no secret, or a short one, the socket stays off. Writes run only
+# with --internal-writes (D-WEB9: off on the alpha until P12's launcher) and carry X-Actor (a hub account id) and
+# X-Reason (percent-encoded), logged with the action. The replies come from the hub's own functions: the records'
+# (boards_json, board_json, bests_json, and the race reads below, all through rider_shown), the admin verbs'
+# (account_kick, account_ban, ..., invite_make, maintenance_set, Records.moderate) and the name check (name_verdict):
+# one implementation of each rule. The server is its own (InternalServer: a thread a connection, 16 at once), apart
+# from the public API's connection cap and rate limits; a request is read before the hub's LOCK is taken and answered
+# after it is released. The hub checks the caller (the secret) only: owner, moderator and admin are the website's.
+
+INTERNAL = {"secret": b"", "writes": False, "started": 0.0, "path": ""}
+INTERNAL_KEY = "SSX3_INTERNAL_SECRET"
+INTERNAL_BODY_MAX = 64 * 1024
+INTERNAL_CONNS = 16
+CRASH_ID_RE = re.compile(r"[0-9]{8}-[0-9]{6}_acc([0-9]{1,12})_[0-9]{1,4}")
+RUN_KEY_RE = re.compile(r"[A-Za-z0-9_.-]{1,96}")
+MOD_TARGET_RE = re.compile(r"run (\d+)$|account (\d+), (?:board (\S+)|every board)$")
+NAME_WORDS = {"name_invalid": "invalid", "name_reserved": "reserved", "name_taken": "taken",
+              "name_cooldown": "cooldown"}
+
+
+def json_etag(obj):
+    """A reply's ETag (strong, quoted): the records' reads on both APIs, and the internal API's race reads."""
+    return '"' + hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()[:32] + '"'
+
+
+def cursor_make(*vals):
+    """A keyset list's `next`: opaque to the caller (the last item's sort key, base64url)."""
+    return base64.urlsafe_b64encode(json.dumps(list(vals), separators=(",", ":")).encode()).decode().rstrip("=")
+
+
+def cursor_read(text, kinds):
+    """`after=`: a `next` cursor_make gave, its values of the types KINDS. @return the values, or raises 400"""
+    try:
+        if len(text) > 200:
+            raise ValueError
+        v = json.loads(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)))
+        if not isinstance(v, list) or len(v) != len(kinds) or any(
+                isinstance(x, bool) or not isinstance(x, k) or (isinstance(x, str) and len(x) > 120)
+                or (isinstance(x, (int, float)) and not -2 ** 53 <= x <= 2 ** 53) for x, k in zip(v, kinds)):
+            raise ValueError            # (a number past 2**53, inf or NaN: SQLite's limits)
+        return v
+    except (ValueError, TypeError, RecursionError):     # (binascii.Error, UnicodeDecodeError: ValueErrors)
+        raise Fail(400, "bad_request", "after: the `next` a page of this list gave.")
+
+
+class Query:
+    """A request's query string: the first value of each key, and the checks of its numbers and ids (400)."""
+
+    def __init__(self, text):
+        self.q = urllib.parse.parse_qs(text, keep_blank_values=True)
+
+    def get(self, k):
+        return self.q.get(k, [""])[0]
+
+    def number(self, k, default, lo, hi):
+        v = self.get(k)
+        if v == "":
+            return default
+        if not re.fullmatch(r"-?[0-9]{1,15}", v) or not lo <= int(v) <= hi:
+            raise Fail(400, "bad_request", f"{k}: a whole number from {lo} to {hi}.")
+        return int(v)
+
+    def account(self, k):
+        v = self.get(k)
+        return ident(v, k) if v != "" else None
+
+
+def ident(text, what):
+    """An account id in a path or a query: digits. @return int, or raises 400"""
+    if not re.fullmatch(r"[0-9]{1,12}", text):
+        raise Fail(400, "bad_request", f"{what}: an account id (digits).")
+    return int(text)
+
+
+def body_fields(body, fields, required=()):
+    """A write's body: only the FIELDS ({name: type}; any other is 400), each of its type, the REQUIRED ones there."""
+    for k, v in body.items():
+        if k not in fields:
+            raise Fail(400, "bad_request", f"Unknown field {k[:40]!r}.")
+        if isinstance(v, bool) != (fields[k] is bool) or not isinstance(v, fields[k]):
+            raise Fail(400, "bad_request", f"Bad field {k}.")
+    for k in required:
+        if k not in body:
+            raise Fail(400, "bad_request", f"Field {k} is required.")
+
+
+def internal_authorized(header):
+    """The bearer secret (hmac.compare_digest): a missing and a wrong one are the same 401."""
+    given = header[7:].encode("latin-1", "replace") if header.startswith("Bearer ") else b""
+    return bool(INTERNAL["secret"]) and hmac.compare_digest(given, INTERNAL["secret"])
+
+
+def internal_writer(headers):
+    """A write's caller (HUB.md 40.2): writes on (--internal-writes), X-Actor (a hub account id), X-Reason
+    (percent-encoded UTF-8, 1-200 characters, no control characters), X-Request-Id (optional). @return {actor,
+    reason, rid}, or raises 403 writes_off / 400"""
+    if not INTERNAL["writes"]:
+        raise Fail(403, "writes_off", "Writes are off on this hub.")
+    actor, reason, rid = headers.get("X-Actor"), headers.get("X-Reason"), headers.get("X-Request-Id")
+    if not actor or not reason:
+        raise Fail(400, "actor_required", "A write needs X-Actor and X-Reason.")
+    if not re.fullmatch(r"[0-9]{1,12}", actor):
+        raise Fail(400, "bad_request", "X-Actor: a hub account id (digits).")
+    try:
+        text = urllib.parse.unquote(reason, errors="strict") if reason.isascii() else ""
+    except UnicodeDecodeError:
+        text = ""
+    if not 1 <= len(text) <= 200 or not text.strip() or any(unicodedata.category(c) == "Cc" for c in text):
+        raise Fail(400, "bad_request", "X-Reason: percent-encoded UTF-8, 1-200 characters, no control characters.")
+    if rid is not None and not re.fullmatch(r"[A-Za-z0-9-]{1,64}", rid):
+        raise Fail(400, "bad_request", "X-Request-Id: 1-64 of A-Z, a-z, 0-9 and -.")
+    return {"actor": actor, "reason": text, "rid": rid or ""}
+
+
+def internal_did(method, path, who, what):
+    """A write's log line: what it did, by whom (X-Actor), why (X-Reason) and the request id."""
+    log(f"internal: {method} {path[:80]}: {what}; actor {who['actor']}"
+        + (f", request {who['rid']}" if who["rid"] else "") + f", reason {who['reason']!r}")
+
+
+# ---- the replies' shapes (HUB.md section 40.4) ----
+
+def account_json(acc, detail=False, discord=False):
+    """An account as the internal API gives it. DETAIL: its devices' sign-ins (families: never a hash). DISCORD: its
+    Discord id and name (the admin's list and the data export only)."""
+    now = time.time()
+    until = acc.name_changed + ARGS.name_cooldown if acc.name_set and acc.name_changed else 0
+    out = {"id": acc.id, "name": acc.name if acc.name_set else "", "name_set": acc.name_set,
+           "provider": acc.provider, "created_at": iso(acc.created), "invite": acc.invite, "banned": bool(acc.banned),
+           "ban_reason": acc.banned, "lobby": acc.lobby.code if acc.lobby else None,
+           "racing": acc.race is not None and acc.race.state == "racing", "signed_in": acc.events is not None,
+           "build": acc.build, "build_label": build_label(acc.build) if acc.build else "",
+           "name_changed_at": iso(acc.name_changed), "name_cooldown_until": iso(until) if until > now else None}
+    if discord:
+        out.update(discord_id=acc.discord_id, discord_name=acc.discord_name)
+    if detail:
+        out["families"] = [{"id": f.id, "device": f.device, "created_at": iso(f.created), "last_used_at": iso(f.used),
+                            "expires_at": iso(f.expires)}
+                           for f in sorted(S.families.values(), key=lambda f: (f.created, f.id))
+                           if f.acc is acc and not f.revoked and f.expires > now]
+    return out
+
+
+def track_json(row):
+    """A recorded race's track: SSX 3's location, code and title (the board catalogue's), its type and peak."""
+    loc, pack, typ = row["location"], row["pack"], row["type"] or ""
+    ssx3 = pack == -1 and isinstance(loc, int) and 0 <= loc < len(LOCATION_CODES)
+    c = next((c for c in COURSES if ssx3 and c.location == loc and c.type == typ), None)
+    title = (c.title if c is not None and c.title else COURSE_TITLES[loc]) if ssx3 else (row["title"] or "")
+    return {"pack": pack, "location": loc, "code": LOCATION_CODES[loc] if ssx3 else "", "title": title, "type": typ,
+            "peak": c.peak if c is not None else None}
+
+
+def race_rider_json(r, heats=None, runs=None):
+    """A recorded race's rider, AI and DNF too: `name` and `deleted` through rider_shown (as the boards), and
+    `name_at_time`, the name it raced under ("Deleted rider" for a deleted account). HEATS / RUNS (one race's read):
+    its heats, and its runs on the board (removed ones left out)."""
+    ch = r["character"] if r["character"] is not None else -1
+    if r["account_id"] is None:
+        name = then = r["name_at_time"] or "AI rider"
+        deleted = False
+    else:
+        name, deleted = rider_shown(r["account_id"], r["name_at_time"])
+        then = DELETED_RIDER if deleted else (r["name_at_time"] or name)
+    out = {"slot": r["slot"], "ai": r["account_id"] is None, "name": name, "name_at_time": then, "deleted": deleted,
+           "character": ch, "character_name": NAMES[ch] if 0 <= ch < len(NAMES) else "", "place": r["place"],
+           "finished": bool(r["finished"]), "dnf": bool(r["dnf"]), "auto": bool(r["auto"]), "time_ms": r["time_ms"],
+           "score": r["score"], "match_total": r["match_total"]}
+    if heats is not None:
+        out["heats"] = [{"heat": h["heat"], "place": h["place"], "value": h["value"], "dnf": bool(h["dnf"]),
+                         "auto": h["auto"] == 1} for h in heats if h["slot"] == r["slot"]]
+    if runs is not None:
+        out["runs"] = [{"run_id": x["id"], "heat": x["heat"], "value": x["value"]} for x in runs
+                       if x["slot"] == r["slot"] and x["removed_at"] is None]
+    return out
+
+
+def race_json(row, riders, detail=None):
+    """A recorded race (the races table's row) and its RIDERS. DETAIL ((heats, runs): one race's read) adds the rules,
+    why it has no board, and each rider's heats and runs."""
+    ev, b = row["event"] or "", row["build"] or ""
+    out = {"run_key": row["run_key"], "started_at": iso(row["started_at"]), "ended_at": iso(row["ended_at"]),
+           "outcome": row["outcome"], "track": track_json(row), "event": ev, "event_name": EVENT_NAMES.get(ev, ev),
+           "format": row["format"] or "", "from_lobby": bool(row["from_lobby"]), "humans": row["humans"],
+           "ai": row["ai"], "heats": row["heats"], "build": b, "build_label": build_label(b) if b else "",
+           "epoch": row["epoch"], "board": row["board"] or None}
+    if detail is None:
+        out["riders"] = [race_rider_json(x) for x in riders]
+        return out
+    try:
+        rules = json.loads(row["rules_json"] or "{}")
+    except ValueError:
+        rules = {}
+    out.update(rules=rules, board_why=row["board_why"] or "",
+               riders=[race_rider_json(x, detail[0], detail[1]) for x in riders])
+    return out
+
+
+def run_admin_json(r):
+    """One run as the moderation reads it: the admin's row (account id, name_at_time, `removed`), its board, and
+    whether it is the account's best there now (and that best's rank)."""
+    out = row_json(r, admin=True)
+    b = BOARDS.get(r["board"], {})
+    best = r["removed_at"] is None and RECORDS.best_id(r["board"], r["epoch"], r["account_id"]) == r["id"]
+    out.update(board=r["board"], board_name=b.get("name", r["board"]), kind=b.get("kind", ""), best=best,
+               rank=RECORDS.rank_of(r["board"], r["epoch"], r["sv"]) if best else None)
+    return out
+
+
+def mod_json(m):
+    """A moderation log entry, its target also as fields (run_id; account_id and board, "all" for every board)."""
+    t = MOD_TARGET_RE.match(m["target"])
+    return {"id": m["id"], "at": iso(m["at"]), "actor": m["actor"], "action": m["action"], "target": m["target"],
+            "reason": m["reason"], "runs": m["runs"],
+            "run_id": int(t.group(1)) if t and t.group(1) else None,
+            "account_id": int(t.group(2)) if t and t.group(2) else None,
+            "board": (t.group(3) or "all") if t and t.group(2) else None}
+
+
+def crash_json(name, text=False):
+    """A crash report of --crash-dir (its file's stem NAME): who, when, its kind and build; TEXT: the whole text."""
+    path = os.path.join(ARGS.crash_dir, name + ".txt")
+    st = os.stat(path)
+    with open(path, "rb") as f:
+        data = f.read(CRASH_MAX + 4096 if text else 600)
+    head = data.decode("utf-8", "replace").split("\n", 1)[0]
+    m = re.search(r"kind ([a-z0-9_-]*), build (\S*), data", head)
+    aid = int(CRASH_ID_RE.fullmatch(name).group(1))
+    who, deleted = rider_shown(aid, "")
+    out = {"id": name, "account_id": aid, "name": who, "deleted": deleted, "received_at": iso(st.st_mtime),
+           "size": st.st_size, "kind": m.group(1) if m else "", "build": m.group(2).rstrip(",") if m else ""}
+    if text:
+        out["text"] = data.decode("utf-8", "replace")
+    return out
+
+
+def crash_names(account_id=None):
+    """--crash-dir's reports (their stems), newest first."""
+    names = [f[:-4] for f in os.listdir(ARGS.crash_dir) if f.endswith(".txt") and CRASH_ID_RE.fullmatch(f[:-4])]
+    if account_id is not None:
+        names = [n for n in names if int(CRASH_ID_RE.fullmatch(n).group(1)) == account_id]
+    return sorted(names, reverse=True)
+
+
+def live_race_json(r):
+    t = r.track
+    loc, pack = int(t.get("location", 0)), int(t.get("pack", -1))
+    return {"id": r.id, "run_key": r.run_key, "port": r.port, "state": r.state, "started_at": iso(r.started),
+            "event": r.event, "event_name": EVENT_NAMES.get(r.event, r.event), "format": r.rules.get("format", ""),
+            "track": {"pack": pack, "location": loc, "title": str(t.get("title", "")),
+                      "code": LOCATION_CODES[loc] if pack == -1 and 0 <= loc < len(LOCATION_CODES) else ""},
+            "riders": [{"slot": i, "id": a.id, "name": a.name} for i, a in enumerate(r.humans)], "ai": r.ai,
+            "lobby": r.lobby.code if r.lobby else None, "board": r.board, "ended_by_host": r.ended}
+
+
+def export_json(acc):
+    """GET /i/v1/accounts/{id}/export: everything the hub holds about ACC (its data export): the account (Discord's
+    id and name, the Riders list and looks, its sign-ins; never a token or a hash), the invite it used, its runs
+    (removed ones too), its races, its crash reports."""
+    runs, rides = RECORDS.account_data(acc.id) if RECORDS is not None else ([], [])
+    inv = next(({"note": i["note"], "used_at": iso(i["used_at"])} for i in S.invites.values()
+                if i["used_by"] == acc.id), None)
+    out = {"generated_at": iso(time.time()),
+           "account": dict(account_json(acc, detail=True, discord=True), riders=acc.riders, looks=acc.looks),
+           "invite": inv,
+           "runs": [{"run_id": r["id"], "board": r["board"], "board_name": BOARDS.get(r["board"], {}).get("name", ""),
+                     "epoch": r["epoch"], "value": r["value"], "kind": BOARDS.get(r["board"], {}).get("kind", ""),
+                     "character": r["character"], "name_at_time": r["name_at_time"], "at": iso(r["at"]),
+                     "run_key": r["run_key"], "heat": r["heat"], "build": r["build"] or "",
+                     "removed": None if r["removed_at"] is None else {"at": iso(r["removed_at"]),
+                                                                       "reason": r["removed_reason"]}}
+                    for r in runs],
+           "races": [dict(race_rider_json(x), run_key=x["run_key"],
+                          started_at=iso(race["started_at"]) if race else None,
+                          outcome=race["outcome"] if race else "", event=race["event"] if race else "",
+                          track=track_json(race) if race else None) for x, race in rides],
+           "crash_reports": [crash_json(n, text=True) for n in crash_names(acc.id)] if ARGS.crash_dir else []}
+    return {"export": out}
+
+
+def internal_status():
+    """GET /i/v1/status: /v1/status's payload, the builds and data accepted, maintenance, the race cap, uptime."""
+    builds = [] if ARGS.builds in ("", "*") else ARGS.builds.split(",")
+    return {"status": status_json(), "internal_writes": INTERNAL["writes"], "alpha": bool(ARGS.alpha),
+            "builds": [{"id": b, "label": build_label(b)} for b in builds], "builds_any": not builds,
+            "data": [] if ARGS.data in ("", "*") else ARGS.data.split(","),
+            "maintenance": {"on": bool(S.maintenance), "message": S.maintenance}, "max_races": S.max_races,
+            "races_live": len(live_races()), "accounts": len(S.accounts),
+            "signed_in": sum(a.events is not None for a in S.accounts.values()), "lobbies": len(S.lobbies),
+            "searching": len(S.queue), "invites_unused": sum(not i["used_by"] for i in S.invites.values()),
+            "records": {"on": RECORDS is not None, "epoch": RECORDS.epoch if RECORDS is not None else None},
+            "crash_reports": bool(ARGS.crash_dir), "started_at": iso(INTERNAL["started"]),
+            "uptime_s": int(time.time() - INTERNAL["started"]) if INTERNAL["started"] else 0}
+
+
+def name_answer(fail):
+    """name_verdict's answer in the internal API's words: (word, extra): free, invalid, reserved, taken (with
+    suggestions), cooldown (with until); a test account's name: not_allowed."""
+    if fail is None:
+        return "free", {}
+    word, extra = NAME_WORDS.get(fail.word, fail.word), dict(fail.extra)
+    if word == "cooldown":
+        extra["until"] = iso(fail.until)
+    return word, extra
+
+
+# ---- the routes (HUB.md section 40.5) ----
+
+def acc_of(text):
+    """The account of a path's id (under LOCK). @return Account, or raises 400 / 404"""
+    acc = S.accounts.get(ident(text, "account"))
+    if acc is None:
+        raise Fail(404, "not_found", "No such account.")
+    return acc
+
+
+def records_on():
+    if RECORDS is None:
+        raise Fail(503, "records_off", "The records are off on this service.")
+
+
+def internal_reads(r, q, tagged):
+    """The GET calls; R: the path after /i/v1. @return (status, object, headers), or None (no such call)"""
+    ok = (lambda obj: (200, obj, {"Cache-Control": "no-store"}))
+    if r == ["status"]:
+        with LOCK:
+            return ok(internal_status())
+    if r == ["accounts"]:
+        limit, text = q.number("limit", 50, 1, 100), q.get("query").strip().lower()[:64]
+        after = cursor_read(q.get("after"), (int,))[0] if q.get("after") else 0
+        with LOCK:
+            accs = sorted((a for a in S.accounts.values() if a.id > after and (
+                not text or text in a.name.lower() or text in a.discord_name.lower()
+                or text in (str(a.id), a.discord_id))), key=lambda a: a.id)
+            return ok({"items": [account_json(a, discord=True) for a in accs[:limit]],
+                       "next": cursor_make(accs[limit - 1].id) if len(accs) > limit else None})
+    if len(r) == 3 and r[:2] == ["accounts", "by-discord"]:
+        if not re.fullmatch(r"[0-9]{1,25}", r[2]):
+            raise Fail(400, "bad_request", "A Discord id is digits.")
+        with LOCK:
+            acc = S.identities.get(digest("discord:" + r[2])) or next(
+                (a for a in S.accounts.values() if a.discord_id == r[2]), None)
+            if acc is not None and acc.id in S.accounts:
+                return ok({"status": "banned" if acc.banned or r[2] in S.bans else "ok", "id": acc.id})
+            return ok({"status": "banned" if r[2] in S.bans else "none"})
+    if len(r) == 3 and r[:2] == ["accounts", "by-name"]:
+        with LOCK:
+            acc = name_owner(r[2][:64])         # (the name-taken check's: case-insensitive)
+            if acc is None:
+                return ok({"status": "none"})
+            return ok({"status": "banned" if acc.banned else "ok", "id": acc.id, "name": acc.name})
+    if len(r) == 2 and r[0] == "accounts":
+        with LOCK:
+            return ok({"account": account_json(acc_of(r[1]), detail=True)})
+    if len(r) == 3 and r[0] == "accounts" and r[2] == "records":
+        records_on()
+        aid = ident(r[1], "account")
+        return tagged(bests_json(aid, records_epoch(q.get("epoch"))))
+    if len(r) == 3 and r[0] == "accounts" and r[2] == "export":
+        with LOCK:
+            return ok(export_json(acc_of(r[1])))
+    if len(r) == 2 and r[0] == "names":
+        aid = q.account("account")
+        with LOCK:
+            acc = S.accounts.get(aid) if aid is not None else None
+            if aid is not None and acc is None:
+                raise Fail(404, "not_found", "No such account.")
+            fail = name_verdict(r[1][:64], acc, renaming=acc is not None)
+            word, extra = name_answer(fail)
+            return ok(dict(extra, name=r[1][:64], status=word, message=fail.message if fail else ""))
+    if r == ["invites"]:
+        with LOCK:
+            items = []
+            for i in sorted(S.invites.values(), key=lambda x: (x["created"], x["note"])):
+                user = None
+                if i["used_by"]:
+                    a = S.accounts.get(i["used_by"])
+                    user = {"id": i["used_by"], "name": a.name if a else DELETED_RIDER, "deleted": a is None}
+                items.append({"note": i["note"], "created_at": iso(i["created"]), "used": bool(i["used_by"]),
+                              "used_at": iso(i["used_at"]), "used_by": user})
+            return ok({"items": items})
+    if r == ["races", "live"]:
+        with LOCK:
+            return ok({"items": [live_race_json(x) for x in sorted(live_races(), key=lambda x: x.id)]})
+    if r == ["races"]:
+        records_on()
+        limit, account = q.number("limit", 50, 1, 100), q.account("account")
+        track, event, outcome = q.get("track").upper(), q.get("event"), q.get("outcome") or "results"
+        if track and track not in LOCATION_CODES:
+            raise Fail(400, "bad_request", "track: a location code (ARA1 .. EBC3).")
+        if event and event not in EVENT_NAMES:
+            raise Fail(400, "bad_request", "event: " + ", ".join(EVENT_NAMES) + ".")
+        if outcome not in ("results", "all"):
+            raise Fail(400, "bad_request", "outcome: results or all.")
+        after = cursor_read(q.get("after"), ((int, float), str)) if q.get("after") else None
+        rows = RECORDS.race_page(account, LOCATION_CODES.index(track) if track else None, event or None,
+                                 ("finished", "ended") if outcome == "results" else None, after, limit)
+        riders = RECORDS.race_riders([x["run_key"] for x in rows[:limit]])
+        last = rows[limit - 1] if len(rows) > limit else None
+        return ok({"items": [race_json(x, riders[x["run_key"]]) for x in rows[:limit]],
+                   "next": cursor_make(last["started_at"], last["run_key"]) if last is not None else None})
+    if len(r) == 2 and r[0] == "races":
+        records_on()
+        row = RECORDS.race_one(r[1]) if RUN_KEY_RE.fullmatch(r[1]) else None
+        if row is None:
+            raise Fail(404, "not_found", "No such race.")
+        return tagged({"race": race_json(row, RECORDS.race_riders([r[1]])[r[1]], RECORDS.race_detail(r[1]))})
+    if r == ["records"] or (len(r) == 2 and r[0] == "records"):
+        records_on()                            # (the API v1's reads: the same functions, LEADERBOARDS.md 9)
+        epoch = records_epoch(q.get("epoch"))
+        if r == ["records"]:
+            return tagged(boards_json(epoch))
+        if r[1] not in BOARDS:
+            raise Fail(404, "not_found", "No such board.")
+        offset, limit = records_paging(q.get)
+        return tagged(board_json(r[1], epoch, offset, limit, q.account("viewer"), q.account("around")))
+    if r == ["runs"]:
+        records_on()
+        limit, account, board, epoch = q.number("limit", 50, 1, 100), q.account("account"), q.get("board"), \
+            q.get("epoch")
+        if board and board not in BOARDS:
+            raise Fail(404, "not_found", "No such board.")
+        if epoch and not RECORDS.epoch_ok(epoch):
+            raise Fail(404, "not_found", "No such epoch.")
+        removed = {"": None, "true": True, "false": False}.get(q.get("removed"), "?")
+        if removed == "?":
+            raise Fail(400, "bad_request", "removed: true or false.")
+        before = cursor_read(q.get("after"), (int,))[0] if q.get("after") else None
+        rows = RECORDS.run_page(account, board or None, epoch or None, removed, before, limit)
+        return ok({"items": [run_admin_json(x) for x in rows[:limit]],
+                   "next": cursor_make(rows[limit - 1]["id"]) if len(rows) > limit else None})
+    if r == ["runs", "log"]:
+        records_on()
+        limit = q.number("limit", 50, 1, 100)
+        rows = RECORDS.mod_page(cursor_read(q.get("after"), (int,))[0] if q.get("after") else None, limit)
+        return ok({"items": [mod_json(x) for x in rows[:limit]],
+                   "next": cursor_make(rows[limit - 1]["id"]) if len(rows) > limit else None})
+    if len(r) == 2 and r[0] == "runs":
+        records_on()
+        row = RECORDS.run_one(int(r[1])) if re.fullmatch(r"[0-9]{1,15}", r[1]) else None
+        if row is None:
+            raise Fail(404, "not_found", "No such run.")
+        return ok({"run": run_admin_json(row)})
+    if r == ["crashes"] or (len(r) == 2 and r[0] == "crashes"):
+        if not ARGS.crash_dir:
+            raise Fail(404, "not_found", "Crash reports are off on this service.")
+        if len(r) == 2:
+            if not CRASH_ID_RE.fullmatch(r[1]) or not os.path.isfile(os.path.join(ARGS.crash_dir, r[1] + ".txt")):
+                raise Fail(404, "not_found", "No such crash report.")
+            return ok({"crash": crash_json(r[1], text=True)})
+        limit = q.number("limit", 50, 1, 100)
+        after = cursor_read(q.get("after"), (str,))[0] if q.get("after") else None
+        names = [n for n in crash_names() if after is None or n < after]
+        return ok({"items": [crash_json(n) for n in names[:limit]],
+                   "next": cursor_make(names[limit - 1]) if len(names) > limit else None})
+    return None
+
+
+def internal_writes(method, r, body, who, path):
+    """The writes (with --internal-writes; WHO: internal_writer's caller); R: the path after /i/v1. Idempotent where
+    it fits: each answers the object's new state and "changed". @return (status, object, headers), or None"""
+    ok = (lambda obj: (200, obj, {"Cache-Control": "no-store"}))
+    if len(r) == 3 and r[0] == "accounts" and r[2] == "name" and method == "PUT":
+        body_fields(body, {"name": str, "force": bool}, ("name",))
+        name, force = body["name"], body.get("force", False)
+        with LOCK:
+            acc = acc_of(r[1])
+            if acc.name_set and acc.name == name:
+                return ok({"account": account_json(acc, detail=True), "changed": False})
+            fail = name_verdict(name, acc, renaming=True, force=force)
+            if fail is not None:
+                word, extra = name_answer(fail)
+                raise Fail(400 if word == "invalid" else 409, word, fail.message, extra)
+            old = acc.name
+            name_take(acc, name, cooldown=not force)
+            internal_did(method, path, who,
+                         f"account {acc.id} renamed {old!r} -> {name!r}" + (" (forced)" if force else ""))
+            return ok({"account": account_json(acc, detail=True), "changed": True})
+    if len(r) == 3 and r[0] == "accounts" and r[2] in ("kick", "ban", "unban", "revoke", "delete") and method == "POST":
+        body_fields(body, {})
+        verb = r[2]
+        with LOCK:
+            if verb in ("ban", "unban") and r[1].startswith("discord:"):
+                did = r[1][8:]
+                if not re.fullmatch(r"[0-9]{1,25}", did):
+                    raise Fail(400, "bad_request", "discord:ID: digits.")
+                acc = S.identities.get(digest("discord:" + did))
+                if acc is None or acc.id not in S.accounts:     # a Discord id with no account (yet)
+                    changed = discord_ban(did, who["reason"], on=verb == "ban")
+                    internal_did(method, path, who, f"Discord id {did} {verb}ned" if changed else "no change")
+                    return ok({"discord_id": did, "status": "banned" if did in S.bans else "none",
+                               "changed": changed})
+            else:
+                acc = acc_of(r[1])
+            if verb == "delete":
+                account_delete(acc)
+                internal_did(method, path, who, f"account {acc.id} deleted")
+                return ok({"id": acc.id, "account": None, "changed": True})
+            changed = {"kick": account_kick, "revoke": account_revoke, "unban": account_unban,
+                       "ban": lambda a: account_ban(a, who["reason"])}[verb](acc)
+            internal_did(method, path, who, f"account {acc.id}: {verb}" + ("" if changed else " (no change)"))
+            return ok({"account": account_json(acc, detail=True), "changed": changed})
+    if len(r) == 4 and r[0] == "accounts" and r[2] == "families" and method == "DELETE":
+        body_fields(body, {})
+        with LOCK:
+            acc = acc_of(r[1])
+            fam = S.families.get(r[3])
+            if fam is None or fam.acc is not acc:
+                raise Fail(404, "not_found", "No such sign-in on that account.")
+            changed = not fam.revoked
+            revoke_family(fam, "signed out from the website")
+            save_state()
+            internal_did(method, path, who, f"account {acc.id}: a sign-in ended" if changed else "no change")
+            return ok({"account": account_json(acc, detail=True), "changed": changed})
+    if len(r) == 4 and r[0] == "accounts" and r[2] == "runs" and r[3] in ("remove", "restore") and method == "POST":
+        body_fields(body, {"board": str}, ("board",))
+        records_on()
+        aid = ident(r[1], "account")
+        if body["board"] != "all" and body["board"] not in BOARDS:
+            raise Fail(404, "not_found", "No such board.")
+        n = RECORDS.moderate(r[3], who["actor"], who["reason"], account_id=aid,
+                             board=None if body["board"] == "all" else body["board"])
+        internal_did(method, path, who, f"{r[3]}: {n} run(s) of account {aid} on {body['board']}")
+        return ok({"account_id": aid, "board": body["board"], "runs": n, "changed": n > 0})
+    if len(r) == 3 and r[0] == "runs" and r[2] in ("remove", "restore") and method == "POST":
+        body_fields(body, {})
+        records_on()
+        rid = int(r[1]) if re.fullmatch(r"[0-9]{1,15}", r[1]) else None
+        if rid is None or RECORDS.run_one(rid) is None:
+            raise Fail(404, "not_found", "No such run.")
+        n = RECORDS.moderate(r[2], who["actor"], who["reason"], run_id=rid)
+        internal_did(method, path, who, f"run {rid}: {r[2]}" + ("" if n else " (no change)"))
+        return ok({"run": run_admin_json(RECORDS.run_one(rid)), "changed": n > 0})
+    if r == ["invites"] and method == "POST":
+        body_fields(body, {"note": str})
+        with LOCK:
+            code, note = invite_make(body.get("note", ""))
+            created = max(i["created"] for i in S.invites.values() if i["note"] == note)
+        internal_did(method, path, who, f"an invite made ({note})")     # (never its code)
+        return ok({"invite": {"code": code, "note": note, "created_at": iso(created)}, "changed": True})
+    if len(r) == 2 and r[0] == "invites" and method == "DELETE":
+        body_fields(body, {})
+        with LOCK:
+            n = invite_withdraw(r[1][:60])
+        internal_did(method, path, who, f"{n} unused invite(s) withdrawn")
+        return ok({"note": r[1][:60], "withdrawn": n, "changed": n > 0})
+    if r == ["maintenance"] and method in ("PUT", "DELETE"):
+        body_fields(body, {"message": str}, ("message",) if method == "PUT" else ())
+        if method == "PUT" and not 1 <= len(body["message"].strip()) <= 200:
+            raise Fail(400, "bad_request", "message: 1-200 characters.")
+        with LOCK:
+            changed = maintenance_set(body["message"] if method == "PUT" else "")
+            internal_did(method, path, who, f"maintenance {'on' if S.maintenance else 'off'}"
+                         + ("" if changed else " (no change)"))
+            return ok({"maintenance": {"on": bool(S.maintenance), "message": S.maintenance}, "changed": changed})
+    if len(r) == 3 and r[0] == "races" and r[2] == "end" and method == "POST":
+        body_fields(body, {})
+        with LOCK:
+            if r[1] == "all":
+                ended = [x.id for x in sorted(S.races.values(), key=lambda x: x.id) if x.end_by_host()]
+                internal_did(method, path, who, f"races ended: {ended or 'none under way'}")
+                return ok({"ended": ended, "changed": bool(ended)})
+            race = S.races.get(int(r[1])) if re.fullmatch(r"[0-9]{1,9}", r[1]) else None
+            if race is None:
+                raise Fail(404, "not_found", "No such race.")
+            changed = race.end_by_host()
+            internal_did(method, path, who, f"race {race.id} ended" if changed else "no change")
+            return ok({"race": live_race_json(race), "changed": changed})
+    return None
+
+
+def internal_route(method, path, query, body, who, etags):
+    """One internal API call (HUB.md section 40). WHO: a write's caller (internal_writer), else None; ETAGS: the
+    request's If-None-Match. @return (status, reply object or None, headers), or raises Fail"""
+    p = [urllib.parse.unquote(x, errors="replace") for x in path.strip("/").split("/")]
+
+    def tagged(obj):                            # the records' and a race's reads: an ETag, 304 when it matches
+        tag = json_etag(obj)
+        head = {"ETag": tag, "Cache-Control": "no-cache"}
+        return (304, None, head) if tag in etags else (200, obj, head)
+    if p[:2] == ["i", "v1"]:
+        got = internal_reads(p[2:], Query(query), tagged) if method == "GET" else \
+            internal_writes(method, p[2:], body, who, path)
+        if got is not None:
+            return got
+    raise Fail(404, "not_found", f"No call {method} {path[:80]}.")
+
+
+class InternalHandler(Handler):
+    """The internal API's requests (round LB2): Handler's replies and its guard (a 500 and one log line for any
+    exception), the bearer check, the body's limits, then internal_route. AF_UNIX gives no client address."""
+    server_version = "hub_internal/1"
+    timeout = 10
+
+    def address_string(self):
+        return "internal"
+
+    def addr(self):
+        return "internal"
+
+    def log_request(self, code="-", size="-"):
+        pass
+
+    def log_error(self, fmt, *a):
+        pass
+
+    def reply(self, status, obj, headers=None):
+        try:
+            super().reply(status, obj, headers)
+        except (BrokenPipeError, ConnectionResetError):     # (the caller left before its reply: on AF_UNIX at once)
+            self.close_connection = True
+
+    def handle_call2(self, method):
+        split = urllib.parse.urlsplit(self.path)
+        if not internal_authorized(self.headers.get("Authorization") or ""):
+            self.close_connection = True
+            return self.reply(401, {"error": "unauthorized", "message": "The internal API needs its bearer secret."})
+        if self.headers.get("Transfer-Encoding"):
+            self.close_connection = True
+            return self.reply(411, {"error": "bad_request", "message": "Send a Content-Length."})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n < 0:
+                raise ValueError
+        except ValueError:
+            self.close_connection = True
+            return self.reply(400, {"error": "bad_request", "message": "Bad Content-Length."})
+        if n > INTERNAL_BODY_MAX:
+            self.close_connection = True
+            return self.reply(413, {"error": "too_large", "message": "That request is too large."})
+        try:
+            raw = self.rfile.read(n) if n else b""
+        except OSError:
+            self.close_connection = True
+            return
+        if len(raw) < n:
+            self.close_connection = True
+            return
+        try:
+            body = json.loads(raw) if raw.strip() else {}
+            if not isinstance(body, dict):
+                raise ValueError("not an object")
+        except (ValueError, RecursionError):
+            return self.reply(400, {"error": "bad_request", "message": "The body is not a JSON object."})
+        etags = [x.strip() for x in (self.headers.get("If-None-Match") or "").split(",")]
+        try:
+            who = internal_writer(self.headers) if method != "GET" else None
+            status, obj, head = internal_route(method, split.path, split.query, body, who, etags)
+        except Fail as f:
+            return self.reply(f.status, dict(f.extra, error=f.word, message=f.message), {"Cache-Control": "no-store"})
+        except ValueError as e:                 # (Records.moderate's own checks)
+            return self.reply(400, {"error": "bad_request", "message": str(e)[:200]}, {"Cache-Control": "no-store"})
+        return self.reply(status, obj, head)
+
+
+if hasattr(socketserver, "UnixStreamServer"):
+    class InternalServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+        """The internal API's server: a thread a connection, at most INTERNAL_CONNS at once (past them a connection
+        is closed at once); the socket 0660 from its bind on (its folder's setgid group: ssx3web on the alpha VPS)."""
+        daemon_threads = True
+        block_on_close = False                  # (the hub's exit waits for no slow caller)
+        request_queue_size = INTERNAL_CONNS
+
+        def __init__(self, path):
+            self.conns = threading.BoundedSemaphore(INTERNAL_CONNS)
+            super().__init__(path, InternalHandler)
+
+        def server_bind(self):
+            old = os.umask(0o117)
+            try:
+                super().server_bind()
+            finally:
+                os.umask(old)
+            os.chmod(self.server_address, 0o660)
+
+        def process_request(self, request, client_address):
+            if not self.conns.acquire(blocking=False):
+                self.shutdown_request(request)
+                return
+            try:
+                super().process_request(request, client_address)
+            except Exception:
+                self.conns.release()
+                raise
+
+        def process_request_thread(self, request, client_address):
+            try:
+                super().process_request_thread(request, client_address)
+            finally:
+                self.conns.release()
+
+        def handle_error(self, request, client_address):
+            """No traceback: a caller that left (a write's EPIPE, http.server's own error pages) is nothing; any
+            other exception one log line, as Handler.handle_call's."""
+            e = sys.exc_info()[1]
+            if not isinstance(e, (BrokenPipeError, ConnectionResetError, TimeoutError)):
+                log(f"internal API: {type(e).__name__}: {str(e)[:120]}")
+else:
+    InternalServer = None                       # (Windows' Python: no Unix sockets here; the API is the box's)
+
+
+def internal_secret(where):
+    """The internal API's bearer secret: the SSX3_INTERNAL_SECRET line of WHERE's NAME=value lines (a file, or "-":
+    the standard input, read once with --discord-env -'s; one pair of quotes stripped). 32 printable ASCII
+    characters at least (`openssl rand -hex 32`: 64). @return (bytes, "") or (b"", why the API stays off)"""
+    try:
+        v = env_lines(where).get(INTERNAL_KEY, "").strip()
+    except (OSError, ValueError) as e:
+        return b"", f"--internal-secret {where}: {e}"
+    if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
+        v = v[1:-1]
+    if not v:
+        return b"", f"no {INTERNAL_KEY} in {'the standard input' if where == '-' else where}"
+    if len(v) < 32 or not re.fullmatch(r"[!-~]+", v):
+        return b"", f"{INTERNAL_KEY} is shorter than 32 characters or not printable ASCII"
+    return v.encode(), ""
+
+
+def internal_start():
+    """--internal-sock PATH (round LB2): the internal API's socket and its thread, when its secret was given. A stale
+    socket at PATH (a hub's before) is removed; any other file there leaves the API off. @return the server, or None
+    (off; the reason logged)"""
+    path = ARGS.internal_sock
+    secret, why = internal_secret(ARGS.internal_secret)
+    if not secret:
+        log(f"internal API: off ({why})")
+        return None
+    if InternalServer is None:
+        log("internal API: off (no Unix sockets here)")
+        return None
+    try:
+        if not stat.S_ISSOCK(os.lstat(path).st_mode):
+            log(f"internal API: off ({path} exists and is not a socket)")
+            return None
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        log(f"internal API: off ({path}: {e.strerror or e})")
+        return None
+    try:
+        srv = InternalServer(path)
+    except OSError as e:
+        log(f"internal API: off (cannot listen on {path}: {e.strerror or e})")
+        return None
+    INTERNAL.update(secret=secret, writes=bool(ARGS.internal_writes), started=time.time(), path=path)
+    gid = os.stat(path).st_gid
+    try:
+        import grp
+        group = grp.getgrgid(gid).gr_name
+    except (ImportError, KeyError):
+        group = str(gid)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    log(f"internal API: {path} (0660, group {group}); writes {'ON' if INTERNAL['writes'] else 'off'}")
+    return srv
+
+
+def internal_stop(srv):
+    """The internal API's end: no more requests, its socket removed."""
+    srv.shutdown()
+    srv.server_close()
+    try:
+        if stat.S_ISSOCK(os.lstat(INTERNAL["path"]).st_mode):
+            os.unlink(INTERNAL["path"])
+    except OSError:
+        pass
+
+
+# ---- round LB2: the website's test data (--fixture DIR; WEB.md 3.5 H6) and the internal API's self-test ----
+
+FIXTURE_T0 = 1796126400                 # 2026-12-01T12:00:00Z: the fixture's clock starts here
+FIXTURE_EXPIRES = 2082758400            # 2036-01-01T00:00:00Z: its sign-ins' end (past any test's date)
+FIXTURE_BUILD = "0.6.0-alpha+f1x7u4e0"
+FIXTURE_COOLDOWN = 4000000000           # --name-cooldown for tests of the renamed rider's cooldown (127 years)
+
+
+def records_fixture(out, announce=False):
+    """--fixture DIR (round LB2; WEB.md 3.5 H6): the website's test data, made through the hub's own code paths
+    (Race.records_start / record_heats / finish on made-up server logs, Records.moderate, the admin verbs) on a fixed
+    clock with fixed ids, so two runs give the same data and the same ETags: DIR/state/hub_state.json, DIR/state/
+    results.db, DIR/crash/. No game data. HUB.md 40.7 lists what it holds; a hub on it: --state
+    DIR/state/hub_state.json --crash-dir DIR/crash. @return 0"""
+    global S, RECORDS
+    import io
+    import types
+    out = os.path.abspath(out)
+    sd, cd = os.path.join(out, "state"), os.path.join(out, "crash")
+    os.makedirs(sd, exist_ok=True)
+    os.makedirs(cd, mode=0o700, exist_ok=True)
+    for f in ("hub_state.json", "results.db", "results.db-wal", "results.db-shm"):
+        if os.path.exists(os.path.join(sd, f)):
+            os.remove(os.path.join(sd, f))
+    for f in os.listdir(cd):
+        if f.endswith(".txt"):
+            os.remove(os.path.join(cd, f))
+    tmp = tempfile.mkdtemp(prefix="ssx3_fixture_")
+    clock = [float(FIXTURE_T0)]
+    keep = {k: getattr(ARGS, k) for k in ("state", "alpha", "test_force_event", "builds", "data")}
+    real_time, real_out = time.time, sys.stdout
+    time.time = lambda: clock[0]
+    sys.stdout = io.StringIO()
+    S = State()
+    ARGS.state, ARGS.alpha, ARGS.test_force_event, ARGS.builds, ARGS.data = (os.path.join(sd, "hub_state.json"),
+                                                                              False, None, "", "")
+    try:
+        def rider(name, devices=1):
+            a = Account(S.next_id, name, "discord")
+            S.next_id += 1
+            a.discord_id, a.discord_name, a.invite = str(100000000000000000 + a.id), f"fixture_{a.id}", "fixture"
+            a.created, a.name_changed = clock[0], 0.0    # (named before the cooldown: free to rename)
+            a.riders = [(a.id + k) % 10 for k in range(6)]     # (each its own first pick: varied characters)
+            S.accounts[a.id] = a
+            S.identities[digest("discord:" + a.discord_id)] = a
+            S.invites[digest(f"FIXTURE-{a.id}")] = {"note": "fixture", "created": clock[0], "used_by": a.id,
+                                                    "used_at": clock[0], "discord": ""}
+            for k in range(devices):
+                fam = Family(a, "Discord", f"fx{a.id}{'abc'[k]}")
+                fam.current, fam.expires = digest("fixture refresh " + fam.id), float(FIXTURE_EXPIRES)
+                fam.created = fam.used = clock[0] + 60 * k
+                S.families[fam.id] = fam
+                S.refresh[fam.current] = fam
+            clock[0] += 60
+            return a
+
+        def ride(humans, loc, rows, mode=0, rules=None, text="", minutes=4):
+            """One race through the hub's code: ROWS (slot, place, ticks or points, finished; humans first, then AI
+            riders); TEXT: more server lines (a match's heats). The characters: the hub's own picks (Race.chars,
+            Race.ai_chars), as a race server's log says them."""
+            lobby = types.SimpleNamespace(code="FIXTUR", host=humans[0], settings={"empty_slots": 0})
+            r = Race(humans, {"pack": -1, "location": loc, "engine": "", "title": COURSE_TITLES[loc], "mode": mode},
+                     lobby, rules)
+            r.seed = 2 * r.id + 1                # (fixed: the AI riders' characters the same each time)
+            r.ai_chars = assign_ai(r.chars, r.ai, r.seed)
+            r.run_key = f"race{r.id}_{r.port}_" + time.strftime("%Y%m%d-%H%M%S", time.gmtime(clock[0]))
+            r.dir = os.path.join(tmp, r.run_key)
+            os.makedirs(r.dir)
+            r.log_path = os.path.join(r.dir, "server.log")
+            log_text = f"[build] ALPHA 0.6.0 (f1x7u4e0), build id {FIXTURE_BUILD}\n" + text
+            if not text:
+                log_text += "".join(f"[net] server: slot {s} crossed the finish line at race tick {v} (the player "
+                                    f"driving; the bot drove 0 ticks)\n" for s, _, v, fin in rows
+                                    if fin and s < len(humans))
+            log_text += ("[race] race 1 standings (rider: place, final score): " + "; ".join(
+                f"{s}: place {p}, score {v}{'' if fin else ' (did not finish)'}" for s, p, v, fin in rows) + "\n"
+                + "[race] race 1 characters (rider: character): " + "; ".join(
+                    f"{s}: {c}" for s, c in enumerate(r.chars + r.ai_chars)
+                    if any(x[0] == s for x in rows)) + "\n")
+            with open(r.log_path, "w") as f:
+                f.write(log_text)
+            r.proc = None
+            for a in humans:
+                a.race = r
+            r.records_start()
+            clock[0] += minutes * 60
+            r.record_heats()
+            r.finish()
+            for a in humans:
+                a.race = None
+            clock[0] += 120
+            return r
+
+        zephyr = rider("Zephyr", devices=2)
+        kestrel, nimbus, glacier = rider("Kestrel"), rider("Nimbus"), rider("Glacier")
+        hail, gone, twelve = rider("Hailstorm"), rider("Gone_Rider"), rider("Twelve_Chars")
+        slopes = [rider(f"Slope{i:02d}") for i in range(1, 55)]
+        # the epoch "preview" (ended): Snow Jam (2 humans, 4 AI: one AI a DNF), Metro-City
+        RECORDS = Records(os.path.join(sd, "results.db"), "preview", "Preview")
+        ride([zephyr, glacier], 0, [(0, 1, 7010, 1), (1, 2, 7100, 1), (2, 3, 7200, 1), (3, 4, 7260, 1),
+                                    (4, 5, 7300, 1), (5, 6, 0, 0)])
+        ride([kestrel, nimbus], 1, [(1, 1, 8000, 1), (0, 2, 8100, 1), (2, 3, 8200, 1), (3, 4, 8300, 1),
+                                    (4, 5, 8400, 1), (5, 6, 8500, 1)])
+        clock[0] = FIXTURE_T0 + 86400.0
+        RECORDS.db.close()
+        RECORDS = Records(os.path.join(sd, "results.db"), "alpha", "Alpha")       # (the preview ends)
+        # the epoch "alpha": Snow Jam of 6 humans (Twelve_Chars a DNF), then 54 riders in 9 races (more than 50
+        # rows; Slope20 and Slope21 tie), Metro-City (Zephyr and Kestrel tie at #1), a 2-heat Big Air Jam, and a
+        # Snow Jam of 3 humans and 3 AI (an AI a DNF)
+        ride([zephyr, kestrel, glacier, hail, gone, twelve], 0, [(0, 1, 6950, 1), (1, 2, 7000, 1), (2, 3, 7050, 1),
+                                                               (3, 4, 7100, 1), (4, 5, 7150, 1), (5, 6, 0, 0)])
+        for k in range(9):
+            group = slopes[6 * k:6 * k + 6]
+            ticks = [7200 + 5 * (6 * k + j + 1) - (5 if 6 * k + j + 1 == 21 else 0) for j in range(6)]
+            ride(group, 0, [(j, j + 1, ticks[j], 1) for j in range(6)])
+        ride([zephyr, kestrel, nimbus], 1, [(0, 1, 6900, 1), (1, 2, 6900, 1), (2, 3, 7000, 1), (3, 4, 7100, 1),
+                                            (4, 5, 7200, 1), (5, 6, 7300, 1)])
+        jam = ("[net] server: slot 0 crossed the finish line at race tick 1200 (the player driving; the bot drove 0 "
+               "ticks)\n[net] server: slot 1 crossed the finish line at race tick 1300 (the player driving; the bot "
+               "drove 0 ticks)\n[net] server: slot 2 crossed the finish line at race tick 1400 (the player driving; "
+               "the bot drove 0 ticks)\n[match] heat 1 of 2 over at race tick 1434: 0: place 2, score 30000, dnf 0; "
+               "1: place 1, score 41000, dnf 0; 2: place 3, score 20000, dnf 0\n[net] server: slot 0 crossed the "
+               "finish line at race tick 3000 (the player driving; the bot drove 0 ticks)\n[net] server: slot 1 "
+               "crossed the finish line at race tick 3100 (the bot driving; the bot drove 900 ticks)\n[match] heat 2 "
+               "of 2 over at race tick 3434: 0: place 2, score 35000, dnf 0; 1: place 1, score 90000, dnf 0; 2: "
+               "place 3, score 0, dnf 1\n[race] race 1 format jam: event bigair, location 8, outcome win, winner 1; "
+               "0: score 35000, dnf 0, auto 0, bot_ticks 0, spells 0, place 2, checkpoints 0, clock_ext 0; 1: score "
+               "90000, dnf 0, auto 1, bot_ticks 900, spells 1, place 1, checkpoints 0, clock_ext 0; 2: score 0, dnf "
+               "1, auto 0, bot_ticks 0, spells 0, place 3, checkpoints 0, clock_ext 0\n")
+        ride([zephyr, kestrel, twelve], 8, [(1, 1, 131000, 1), (0, 2, 65000, 1), (2, 3, 20000, 1)], mode=2,
+             rules={"format": "jam", "heats": 2}, text=jam, minutes=8)
+        ride([kestrel, gone, hail], 0, [(0, 1, 6990, 1), (3, 2, 7050, 1), (1, 3, 7080, 1), (2, 4, 7120, 1),
+                                        (4, 5, 7400, 1), (5, 6, 0, 0)])
+        # what happened since: a rename, a deletion, a ban; a removed run, and a run removed and restored
+        name_take(glacier, "Avalanche")
+        account_delete(gone)
+        account_ban(hail, "fixture: a ban")
+        clock[0] += 600
+        with RECORDS.mu:
+            r54, r53 = (RECORDS.db.execute("SELECT id FROM runs WHERE board = 'race-ara1' AND epoch = 'alpha' AND "
+                                           "account_id = ?", (s.id,)).fetchone()[0] for s in (slopes[53], slopes[52]))
+        RECORDS.moderate("remove", "ops", "fixture: a removed run", run_id=r54)
+        clock[0] += 60
+        RECORDS.moderate("remove", str(zephyr.id), "fixture: removed, then restored", run_id=r53)
+        clock[0] += 60
+        RECORDS.moderate("restore", str(zephyr.id), "fixture: restored", run_id=r53)
+        # an unused invite, a Discord id banned before it had an account, a made-up crash report
+        S.invites[digest("FIXTURE-UNUSED")] = {"note": "fixture-unused", "created": clock[0], "used_by": 0,
+                                               "used_at": 0.0, "discord": ""}
+        S.bans["100000000000009999"] = "fixture: a banned Discord id"
+        name = "20261202-130000_acc%d_1" % zephyr.id
+        with open(os.path.join(cd, name + ".txt"), "w", newline="\n") as f:
+            f.write(f"crash report: account {zephyr.id} (Zephyr), kind crash, build {FIXTURE_BUILD}, data 2cec1430, "
+                    "received 2026-12-02 13:00:00\n\nA made-up crash text for the website's tests.\n"
+                    "  at FixtureFunction (fixture.cpp:1)\n")
+        os.chmod(os.path.join(cd, name + ".txt"), 0o600)
+        os.utime(os.path.join(cd, name + ".txt"), (FIXTURE_T0 + 90000.0, FIXTURE_T0 + 90000.0))
+        save_state()
+        with RECORDS.mu:
+            RECORDS.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        RECORDS.db.close()
+    finally:
+        time.time, sys.stdout = real_time, real_out
+        for k, v in keep.items():
+            setattr(ARGS, k, v)
+        RECORDS = None
+        S = State()
+        shutil.rmtree(tmp, ignore_errors=True)
+    if announce:
+        with open(os.path.join(sd, "hub_state.json")) as f:
+            n = len(json.load(f)["accounts"])
+        print(f"fixture: {out}: state/hub_state.json ({n} accounts), state/results.db, crash/ (HUB.md 40.7)")
+    return 0
+
+
+def internal_self_test():
+    """Round LB2 (fork issue #20; WEB.md 3.5 H6): the fixture (built twice: the same data) and the internal API on
+    it over a real Unix socket: the socket (off without a secret or with a short one, a file in the way, a stale
+    socket replaced, 0660); the bearer (none, wrong: the same 401); writes off (403 writes_off); a write's headers
+    (X-Actor, X-Reason, X-Request-Id; 400 actor_required); an unknown body field; every endpoint's answer and its
+    main errors; the records the same as /v1's (bodies and ETags; 304); the fixture's cases (a deleted, a renamed, a
+    banned rider; more than 50 rows, a tie, an empty board; two epochs; a removed and a restored run; AI and DNF
+    riders; a heats event); idempotent writes; the invite's code never in the log."""
+    global S, RECORDS
+    import http.client
+    import io
+    if InternalServer is None:
+        print("internal self-test: skipped (no Unix sockets here)")
+        return 0
+    tmp = tempfile.mkdtemp(prefix="ssx3_internal_test_")
+    keep = {k: getattr(ARGS, k) for k in ("state", "crash_dir", "name_cooldown", "alpha", "builds", "data", "rate",
+                                         "internal_sock", "internal_secret", "internal_writes", "test_force_event")}
+    out, real = io.StringIO(), sys.stdout
+    fails = []
+    srv = httpd = None
+    secret = "s3cret-" + "ab" * 20
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    class Unix(http.client.HTTPConnection):
+        def __init__(self, path):
+            super().__init__("localhost", timeout=10)
+            self.path_ = path
+
+        def connect(self):
+            self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.sock.settimeout(10)
+            self.sock.connect(self.path_)
+
+    sock = os.path.join(tmp, "internal.sock")
+
+    def call(method, path, body=None, token=secret, actor="1001", reason="a%20test", headers=None):
+        h = {} if token is None else {"Authorization": "Bearer " + token}
+        if method != "GET":
+            h.update({k: v for k, v in (("X-Actor", actor), ("X-Reason", reason)) if v is not None})
+        h.update(headers or {})
+        c = Unix(sock)
+        try:
+            c.request(method, path, body=None if body is None else (body if isinstance(body, bytes)
+                                                                     else json.dumps(body).encode()), headers=h)
+            resp = c.getresponse()
+            raw = resp.read()
+        finally:
+            c.close()
+        try:
+            data = json.loads(raw) if raw else None
+        except ValueError:
+            data = None
+        return resp.status, data, resp.headers
+
+    def v1(path):
+        with urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_address[1]}{path}", timeout=5) as resp:
+            return json.loads(resp.read()), resp.headers.get("ETag")
+
+    try:
+        # 1. the fixture, twice: the same state file, the same rows
+        fa, fb = os.path.join(tmp, "a"), os.path.join(tmp, "b")
+        records_fixture(fa)
+        records_fixture(fb)
+        import sqlite3
+
+        def dump(d):
+            db = sqlite3.connect(os.path.join(d, "state", "results.db"))
+            try:
+                return list(db.iterdump())
+            finally:
+                db.close()
+        with open(os.path.join(fa, "state", "hub_state.json"), "rb") as f1, \
+                open(os.path.join(fb, "state", "hub_state.json"), "rb") as f2:
+            check("fixture: deterministic (state, records)", f1.read() == f2.read() and dump(fa) == dump(fb))
+        sys.stdout = out
+        # 2. a hub on it (as `--state DIR/state/hub_state.json --crash-dir DIR/crash`)
+        S = State()
+        ARGS.state, ARGS.crash_dir = os.path.join(fa, "state", "hub_state.json"), os.path.join(fa, "crash")
+        ARGS.name_cooldown, ARGS.alpha, ARGS.builds, ARGS.data = FIXTURE_COOLDOWN, False, "", ""
+        ARGS.test_force_event, ARGS.rate = None, (1000.0, 1000.0)
+        load_state()
+        RECORDS = Records(os.path.join(fa, "state", "results.db"), "alpha")
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        httpd.daemon_threads = True
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        # 3. the socket: off without a secret, with a short one, with a file in its way; a stale socket replaced
+        sf = os.path.join(tmp, "secret.env")
+        ARGS.internal_sock, ARGS.internal_secret, ARGS.internal_writes = sock, sf, True
+        for text in ("# none\n", "SSX3_INTERNAL_SECRET=short\n"):
+            with open(sf, "w") as f:
+                f.write(text)
+            check(f"socket: off ({text.strip()})", internal_start() is None and not os.path.exists(sock))
+        with open(sf, "w") as f:
+            f.write(f"DISCORD_CLIENT_ID=1\nSSX3_INTERNAL_SECRET=\"{secret}\"\n")
+        open(sock, "w").close()
+        check("socket: a file in the way: off", internal_start() is None and os.path.isfile(sock))
+        os.remove(sock)
+        stale = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        stale.bind(sock)
+        stale.close()
+        srv = internal_start()
+        check("socket: a stale socket replaced, 0660", srv is not None and stat.S_IMODE(os.stat(sock).st_mode) == 0o660)
+        # 4. the bearer; writes off; a write's headers; an unknown field
+        st1, d1, _ = call("GET", "/i/v1/status", token=None)
+        st2, d2, _ = call("GET", "/i/v1/status", token="wrong")
+        check("auth: none and a wrong one: the same 401", st1 == st2 == 401 and d1 == d2
+              and d1.get("error") == "unauthorized")
+        st, d, _ = call("GET", "/i/v1/status")
+        check("status", st == 200 and d["internal_writes"] is True and d["records"]["epoch"] == "alpha"
+              and d["accounts"] == 60 and d["maintenance"]["on"] is False and "status" in d)
+        INTERNAL["writes"] = False
+        st, d, _ = call("POST", "/i/v1/accounts/1002/kick")
+        check("writes off: 403 writes_off", st == 403 and d["error"] == "writes_off")
+        INTERNAL["writes"] = True
+        check("write: no X-Actor", call("POST", "/i/v1/accounts/1002/kick", actor=None)[1]["error"] == "actor_required")
+        check("write: no X-Reason", call("POST", "/i/v1/accounts/1002/kick", reason=None)[1]["error"]
+              == "actor_required")
+        for a, rsn, rid in (("ops", "x", None), ("1001", "%0Aline", None), ("1001", "x" * 201, None),
+                            ("1001", "%FF", None), ("1001", "%20", None), ("1001", "x", "bad id!")):
+            st, d, _ = call("POST", "/i/v1/accounts/1002/kick", actor=a, reason=rsn,
+                            headers={"X-Request-Id": rid} if rid else None)
+            check(f"write: bad headers ({a!r}, {rsn[:8]!r}, {rid!r}) 400", st == 400 and d["error"] == "bad_request")
+        st, d, _ = call("PUT", "/i/v1/maintenance", {"message": "x", "junk": 1})
+        check("write: an unknown field 400", st == 400 and d["error"] == "bad_request")
+        # 5. accounts: the list (keyset), one, by Discord id, by name
+        st, d, _ = call("GET", "/i/v1/accounts?limit=2")
+        st2, d2, _ = call("GET", "/i/v1/accounts?limit=2&after=" + (d or {}).get("next", ""))
+        check("accounts: keyset pages", st == 200 and [a["id"] for a in d["items"]] == [1001, 1002]
+              and [a["id"] for a in d2["items"]] == [1003, 1004] and d["items"][0]["discord_id"])
+        st, d, _ = call("GET", "/i/v1/accounts?query=slope5&limit=100")
+        check("accounts: the query", [a["name"] for a in d["items"]] == [f"Slope{i}" for i in range(50, 55)]
+              and d["next"] is None)
+        st, d, _ = call("GET", "/i/v1/accounts/1001")
+        acc = (d or {}).get("account", {})
+        check("account: one (two devices, no hash, no Discord)", st == 200 and len(acc.get("families", [])) == 2
+              and "discord_id" not in acc and "current" not in json.dumps(acc))
+        check("account: errors", call("GET", "/i/v1/accounts/999")[0] == 404
+              and call("GET", "/i/v1/accounts/x")[0] == 400)
+        check("by-discord", call("GET", "/i/v1/accounts/by-discord/100000000000001001")[1] == {"status": "ok",
+                                                                                              "id": 1001}
+              and call("GET", "/i/v1/accounts/by-discord/100000000000001005")[1] == {"status": "banned", "id": 1005}
+              and call("GET", "/i/v1/accounts/by-discord/100000000000009999")[1] == {"status": "banned"}
+              and call("GET", "/i/v1/accounts/by-discord/5")[1] == {"status": "none"})
+        check("by-name", call("GET", "/i/v1/accounts/by-name/zEPHYR")[1] == {"status": "ok", "id": 1001,
+                                                                            "name": "Zephyr"}
+              and call("GET", "/i/v1/accounts/by-name/Hailstorm")[1]["status"] == "banned"
+              and call("GET", "/i/v1/accounts/by-name/Gone_Rider")[1] == {"status": "none"}
+              and call("GET", "/i/v1/accounts/by-name/Glacier")[1] == {"status": "none"})
+        # 6. names and the rename (H3: name_verdict, the check PUT /v1/me/name uses)
+        words = {n: call("GET", f"/i/v1/names/{n}")[1].get("status") for n in ("Fresh", "zephyr", "admin", "a")}
+        cd = call("GET", "/i/v1/names/Glacier2?account=1004")[1]
+        check("names: free, taken, reserved, invalid, cooldown", words == {"Fresh": "free", "zephyr": "taken",
+                                                                          "admin": "reserved", "a": "invalid"}
+              and cd["status"] == "cooldown" and cd["until"] and call("GET", "/i/v1/names/Kestrel")[1]["suggestions"])
+        st, d, _ = call("PUT", "/i/v1/accounts/1004/name", {"name": "Glacier2"})
+        check("rename: cooldown 409", st == 409 and d["error"] == "cooldown" and d["until"])
+        st, d, _ = call("PUT", "/i/v1/accounts/1004/name", {"name": "Zephyr", "force": True})
+        check("rename: taken 409", st == 409 and d["error"] == "taken" and d["suggestions"])
+        check("rename: invalid 400, reserved 409", call("PUT", "/i/v1/accounts/1004/name", {"name": "a b"})[0] == 400
+              and call("PUT", "/i/v1/accounts/1004/name", {"name": "Staff1", "force": True})[1]["error"]
+              == "reserved")
+        st, d, _ = call("PUT", "/i/v1/accounts/1004/name", {"name": "Glacier2", "force": True})
+        st2, d2, _ = call("PUT", "/i/v1/accounts/1004/name", {"name": "Glacier2", "force": True})
+        check("rename: forced, then the same (changed false)", st == 200 and d["changed"] is True
+              and d["account"]["name"] == "Glacier2" and st2 == 200 and d2["changed"] is False)
+        check("rename: a missing name 400", call("PUT", "/i/v1/accounts/1004/name", {"force": True})[0] == 400)
+        st, d, _ = call("PUT", "/i/v1/accounts/1007/name", {"name": "Twelve_Char2"})
+        check("rename: no cooldown before (name_changed 0), one after", st == 200 and d["changed"]
+              and d["account"]["name_cooldown_until"] and call("PUT", "/i/v1/accounts/1007/name",
+                                                               {"name": "Twelve_Chars"})[1].get("error") == "cooldown")
+        # 7. the records: /v1's bodies and ETags, plus around= and viewer=
+        st, d, hd = call("GET", "/i/v1/records/race-ara1?limit=50")
+        d1, tag1 = v1("/v1/records/race-ara1?limit=50")
+        check("records: the board as /v1 (body, ETag)", st == 200 and d == d1 and hd.get("ETag") == tag1)
+        check("records: more than 50 rows, a page of 50", d["total"] > 50 and len(d["rows"]) == 50)
+        check("records: 304", call("GET", "/i/v1/records/race-ara1?limit=50", headers={"If-None-Match": tag1})[0]
+              == 304)
+        rows = {x["name"]: x for x in d["rows"] + call("GET", "/i/v1/records/race-ara1?page=2&limit=50")[1]["rows"]}
+        check("records: deleted, renamed, the tie, the removed run", rows.get("Deleted rider", {}).get("deleted")
+              is True and rows.get("Glacier2", {}).get("deleted") is False and rows["Slope20"]["rank"] ==
+              rows["Slope21"]["rank"] and "Slope54" not in rows and "Slope53" in rows)
+        st, d, _ = call("GET", "/i/v1/records/race-ara1?around=1002&viewer=1002")
+        check("records: around and viewer", st == 200 and [x["you"] for x in d["around"]].count(True) == 1
+              and d["viewer_row"]["name"] == "Kestrel")
+        d2 = call("GET", "/i/v1/records/race-bra2")[1]
+        check("records: the tie at #1", [x["rank"] for x in d2["rows"][:2]] == [1, 1])
+        st, d, hd = call("GET", "/i/v1/records")
+        d1, tag1 = v1("/v1/records")
+        ent = {b["id"]: b["entries"] for b in d["boards"]}
+        check("records: the boards as /v1; an empty board; two epochs", d == d1 and hd.get("ETag") == tag1
+              and ent["superpipe-ehp3"] == 0 and [(e["id"], e["current"]) for e in d["epochs"]]
+              == [("preview", False), ("alpha", True)])
+        check("records: the preview epoch", call("GET", "/i/v1/records/race-ara1?epoch=preview")[1]["total"] == 2)
+        st, d, _ = call("GET", "/i/v1/accounts/1001/records")
+        check("records: an account's bests", st == 200 and d == bests_json(1001) and
+              {b["board"] for b in d["bests"]} == {"race-ara1", "race-bra2", "bigair-aba1"})
+        check("records: errors", call("GET", "/i/v1/records/nope")[0] == 404 and
+              call("GET", "/i/v1/records?epoch=nope")[0] == 404 and
+              call("GET", "/i/v1/records/race-ara1?limit=51")[0] == 400 and
+              call("GET", "/i/v1/records/race-ara1?around=me")[0] == 400)
+        # 8. the races: history (keyset, filters), one race (ETag)
+        st, d, _ = call("GET", "/i/v1/races?limit=5")
+        st2, d2, _ = call("GET", "/i/v1/races?limit=5&after=" + (d or {}).get("next", ""))
+        keys = [x["run_key"] for x in d["items"] + d2["items"]]
+        check("races: keyset pages, newest first", st == st2 == 200 and len(keys) == 10 and len(set(keys)) == 10
+              and d["items"][0]["started_at"] >= d2["items"][0]["started_at"])
+        mine = call("GET", "/i/v1/races?account=1004&limit=100")[1]["items"]
+        check("races: an account's (the renamed rider: the old name raced, the new name)", len(mine) == 2
+              and all(any(r["name"] == "Glacier2" and r["name_at_time"] == "Glacier" for r in x["riders"])
+                      for x in mine))
+        bigair = call("GET", "/i/v1/races?track=aba1")[1]["items"]
+        check("races: by track", len(bigair) == 1 and bigair[0]["event"] == "bigair")
+        st, d, hd = call("GET", "/i/v1/races/" + bigair[0]["run_key"])
+        race = (d or {}).get("race", {})
+        z = next((x for x in race.get("riders", []) if x["name"] == "Zephyr"), {})
+        check("races: one (the heats event)", st == 200 and race["heats"] == 2 and len(z.get("heats", [])) == 2
+              and len(z.get("runs", [])) == 2 and race["rules"].get("heats") == 2)
+        check("races: 304", call("GET", "/i/v1/races/" + bigair[0]["run_key"],
+                                 headers={"If-None-Match": hd.get("ETag", "")})[0] == 304)
+        last = call("GET", "/i/v1/races?limit=1")[1]["items"][0]
+        gone = [x for x in last["riders"] if x["deleted"]]
+        check("races: AI, DNF and a deleted rider", any(x["ai"] and x["dnf"] for x in last["riders"])
+              and gone and gone[0]["name"] == gone[0]["name_at_time"] == "Deleted rider")
+        check("races: errors", call("GET", "/i/v1/races/nope")[0] == 404 and
+              call("GET", "/i/v1/races?track=xx")[0] == 400 and call("GET", "/i/v1/races?after=junk")[0] == 400)
+        # 9. moderation: one run, an account's runs, the log
+        st, d, _ = call("GET", "/i/v1/runs?removed=true")
+        check("runs: the removed one", st == 200 and [x["name_at_time"] for x in d["items"]] == ["Slope54"])
+        rid = d["items"][0]["run_id"]
+        st, d, _ = call("POST", f"/i/v1/runs/{rid}/restore", reason="back%20on")
+        st2, d2, _ = call("POST", f"/i/v1/runs/{rid}/restore", reason="again")
+        check("runs: restore, then again (changed false)", st == 200 and d["changed"] and d["run"]["removed"] is None
+              and d["run"]["best"] and st2 == 200 and d2["changed"] is False)
+        st, d, _ = call("POST", "/i/v1/accounts/1002/runs/remove", {"board": "all"}, reason="cheating%3F")
+        check("runs: an account's on every board", st == 200 and d["runs"] == 5 and d["changed"])
+        st, d, _ = call("POST", "/i/v1/accounts/1002/runs/restore", {"board": "race-bra2"})
+        check("runs: an account's on one board", st == 200 and d["runs"] == 2)
+        check("runs: errors", call("POST", "/i/v1/accounts/1002/runs/remove", {})[0] == 400
+              and call("POST", "/i/v1/runs/999999/remove")[0] == 404
+              and call("POST", "/i/v1/accounts/1002/runs/remove", {"board": "nope"})[0] == 404)
+        st, d, _ = call("GET", "/i/v1/runs/log?limit=3")
+        check("runs: the log (newest first; the actor, the parsed target)", st == 200 and
+              [(x["action"], x["actor"]) for x in d["items"]] == [("restore", "1001"), ("remove", "1001"),
+                                                                  ("restore", "1001")]
+              and d["items"][1]["account_id"] == 1002 and d["items"][1]["board"] == "all" and d["next"])
+        # 10. the account verbs, idempotent; a device signed out; the invites; maintenance; races
+        st, d, _ = call("POST", "/i/v1/accounts/1003/ban", reason="spam")
+        st2, d2, _ = call("POST", "/i/v1/accounts/1003/ban", reason="spam")
+        check("ban, then again (changed false)", st == st2 == 200 and d["changed"] and d["account"]["banned"]
+              and d2["changed"] is False)
+        check("unban", call("POST", "/i/v1/accounts/1003/unban")[1]["changed"] is True
+              and call("POST", "/i/v1/accounts/1003/unban")[1]["changed"] is False)
+        st, d, _ = call("POST", "/i/v1/accounts/discord:100000000000007777/ban")
+        check("ban a Discord id with no account", st == 200 and d == {"discord_id": "100000000000007777",
+                                                                     "status": "banned", "changed": True})
+        check("kick, revoke", call("POST", "/i/v1/accounts/1002/kick")[0] == 200
+              and call("POST", "/i/v1/accounts/1002/revoke")[1]["changed"] is False)
+        st, d, _ = call("DELETE", "/i/v1/accounts/1001/families/fx1001b")
+        check("a device signed out", st == 200 and d["changed"] and len(d["account"]["families"]) == 1
+              and call("DELETE", "/i/v1/accounts/1002/families/fx1001a")[0] == 404)
+        st, d, _ = call("POST", "/i/v1/invites", {"note": "selftest"})
+        code = (d or {}).get("invite", {}).get("code", "")
+        inv = call("GET", "/i/v1/invites")[1]["items"]
+        check("invites: made (the code once), listed", st == 200 and len(code) == 11 and
+              any(i["note"] == "selftest" and not i["used"] for i in inv) and code not in json.dumps(inv))
+        check("invites: withdrawn", call("DELETE", "/i/v1/invites/selftest")[1]["withdrawn"] == 1
+              and call("DELETE", "/i/v1/invites/selftest")[1]["changed"] is False)
+        st, d, _ = call("PUT", "/i/v1/maintenance", {"message": "Back soon"})
+        check("maintenance on", st == 200 and d["maintenance"] == {"on": True, "message": "Back soon"}
+              and call("GET", "/i/v1/status")[1]["maintenance"]["on"] is True)
+        check("maintenance off", call("DELETE", "/i/v1/maintenance")[1]["maintenance"]["on"] is False
+              and call("PUT", "/i/v1/maintenance", {"message": " "})[0] == 400)
+        check("races: live, end", call("GET", "/i/v1/races/live")[1] == {"items": []}
+              and call("POST", "/i/v1/races/all/end")[1] == {"ended": [], "changed": False}
+              and call("POST", "/i/v1/races/7/end")[0] == 404)
+        # 11. crash reports, the data export, deletion
+        st, d, _ = call("GET", "/i/v1/crashes")
+        cid = (d or {}).get("items", [{}])[0].get("id", "")
+        st2, d2, _ = call("GET", "/i/v1/crashes/" + cid)
+        check("crashes: the list, one", st == st2 == 200 and d["items"][0]["account_id"] == 1001
+              and "made-up crash" in d2["crash"]["text"] and call("GET", "/i/v1/crashes/..%2Fx")[0] == 404)
+        st, d, _ = call("GET", "/i/v1/accounts/1001/export")
+        ex = (d or {}).get("export", {})
+        check("export", st == 200 and ex["account"]["discord_id"] and len(ex["runs"]) >= 4 and len(ex["races"]) >= 4
+              and len(ex["crash_reports"]) == 1 and digest("fixture refresh fx1001a") not in json.dumps(ex))
+        st, d, _ = call("POST", "/i/v1/accounts/1003/delete")
+        check("delete", st == 200 and d["changed"] and call("GET", "/i/v1/accounts/by-name/Nimbus")[1]["status"]
+              == "none" and call("POST", "/i/v1/accounts/1003/delete")[0] == 404)
+        check("errors: no such call", call("GET", "/i/v1/nope")[0] == 404 and call("GET", "/v1/status")[0] == 404
+              and call("PATCH", "/i/v1/status")[0] == 404)
+        try:                                    # the public API never serves /i/v1, even with the secret
+            req = urllib.request.Request(f"http://127.0.0.1:{httpd.server_address[1]}/i/v1/status",
+                                         headers={"Authorization": "Bearer " + secret})
+            urllib.request.urlopen(req, timeout=5).read()
+            fails.append("the public API answers /i/v1")
+        except urllib.error.HTTPError as e:
+            check(f"the public API: /i/v1 not served ({e.code})", e.code in (401, 404))
+        check("the log: no invite code, the actor and reason", code not in out.getvalue()
+              and "actor 1001" in out.getvalue() and "reason 'cheating?'" in out.getvalue())
+    except Exception as e:                      # (a test's own bug: reported, not a traceback)
+        import traceback
+        fails.append(f"{type(e).__name__}: {e} ({traceback.format_exc().strip().splitlines()[-3].strip()})")
+    finally:
+        sys.stdout = real
+        if srv is not None:
+            internal_stop(srv)
+        if httpd is not None:
+            httpd.shutdown()
+            httpd.server_close()
+        if RECORDS is not None:
+            RECORDS.db.close()
+        RECORDS, S = None, State()
+        for k, v in keep.items():
+            setattr(ARGS, k, v)
+        INTERNAL.update(secret=b"", writes=False, started=0.0, path="")
+        shutil.rmtree(tmp, ignore_errors=True)
+    for f in fails:
+        print("internal self-test FAILED:", f)
+    if fails:
+        print(out.getvalue()[-3000:])
+    print(f"internal self-test: {'OK' if not fails else 'FAILED'} (the fixture, the socket, the secret, writes and "
+          "their headers, every endpoint, the records as /v1's)")
+    return 1 if fails else 0
+
+
 STOP = threading.Event()
 
 
@@ -4717,23 +6222,31 @@ def alpha_config():
     return None
 
 
-def discord_env_read(where):
-    """Round DP2: --discord-env's NAME=value lines (DISCORD_* only; blank lines and # comments skipped) from the file
-    WHERE, or "-": the standard input, read to its end (10 s at most, 64 KB) and then replaced by /dev/null, so no race
-    server inherits it. @return {NAME: value}"""
+STDIN_DATA = []                         # the standard input's text, read once (--discord-env -, --internal-secret -)
+
+
+def env_lines(where):
+    """Round DP2 / LB2: NAME=value lines (blank lines and # comments skipped) from the file WHERE, or "-": the standard
+    input, read to its end once (10 s at most, 64 KB; a terminal gives nothing) and then replaced by /dev/null, so no
+    race server inherits it; --discord-env - and --internal-secret - share that one read (on the alpha VPS the unit's
+    /etc/ssx3/discord.env: Discord's values and SSX3_INTERNAL_SECRET). @return {NAME: value}"""
     if where == "-":
-        data, end = b"", time.monotonic() + 10
-        while len(data) <= 65536:
-            left = end - time.monotonic()
-            if left <= 0 or not select.select([0], [], [], left)[0]:
-                raise ValueError("the standard input did not end within 10 s")
-            chunk = os.read(0, 65536)
-            if not chunk:
-                break
-            data += chunk
-        null = os.open(os.devnull, os.O_RDONLY)
-        os.dup2(null, 0)
-        os.close(null)
+        if not STDIN_DATA:
+            data, end = b"", time.monotonic() + 10
+            if not os.isatty(0):
+                while len(data) <= 65536:
+                    left = end - time.monotonic()
+                    if left <= 0 or not select.select([0], [], [], left)[0]:
+                        raise ValueError("the standard input did not end within 10 s")
+                    chunk = os.read(0, 65536)
+                    if not chunk:
+                        break
+                    data += chunk
+            null = os.open(os.devnull, os.O_RDONLY)
+            os.dup2(null, 0)
+            os.close(null)
+            STDIN_DATA.append(data)
+        data = STDIN_DATA[0]
     else:
         with open(where, "rb") as f:
             data = f.read(65537)
@@ -4744,9 +6257,14 @@ def discord_env_read(where):
         line = line.strip()
         if line and not line.startswith("#"):
             k, eq, v = line.partition("=")
-            if eq and k.strip().startswith("DISCORD_"):
+            if eq:
                 vals[k.strip()] = v
     return vals
+
+
+def discord_env_read(where):
+    """Round DP2: --discord-env's lines (env_lines), DISCORD_* only. @return {NAME: value}"""
+    return {k: v for k, v in env_lines(where).items() if k.startswith("DISCORD_")}
 
 
 def no_dump():
@@ -4974,6 +6492,19 @@ def main():
     ap.add_argument("--message", default="SSX 3 alpha", help="round AH: /v1/status's message (alpha)")
     ap.add_argument("--region", default="Alpha", help="round AH: /v1/status's region (alpha)")
     ap.add_argument("--download", default="", help="round AH: where a new build is (the Update needed message)")
+    # round LB2 (fork issue #20): the website's internal API (HUB.md section 40)
+    ap.add_argument("--internal-sock", default="", metavar="PATH",
+                    help="round LB2: the website's internal API on this Unix socket (0660; off without it, and "
+                         "without its secret); --exe may then be left out (a hub that runs no races, for tests)")
+    ap.add_argument("--internal-secret", default="-", metavar="FILE|-",
+                    help="round LB2: its bearer secret, the SSX3_INTERNAL_SECRET line (32+ characters) of NAME=value "
+                         "lines in FILE or on the standard input (-, the default; read once with --discord-env -)")
+    ap.add_argument("--internal-writes", action="store_true",
+                    help="round LB2: the internal API's writes (off: every write is 403 writes_off; D-WEB9: off on "
+                         "the alpha until P12)")
+    ap.add_argument("--fixture", default="", metavar="DIR",
+                    help="round LB2: write the website's test data (DIR/state/hub_state.json, results.db, DIR/crash) "
+                         "and exit")
     ARGS = ap.parse_args()
     global CONNS
     CONNS = threading.BoundedSemaphore(max(8, ARGS.max_conns))
@@ -5023,9 +6554,13 @@ def main():
             ap.error(f"--preset {ARGS.preset}: {getattr(e, 'message', '') or e}")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", ARGS.records_epoch):
         ap.error("--records-epoch: 1-32 of a-z, 0-9 and -")
+    if os.environ.pop(INTERNAL_KEY, None) is not None:     # round LB2: never in an environment a race server inherits
+        log(f"internal API: the environment's {INTERNAL_KEY} ignored and removed (its place: the standard input)")
     if ARGS.self_test:
         return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test() \
-            or records_self_test()
+            or records_self_test() or internal_self_test()
+    if ARGS.fixture:                            # round LB2: the website's test data
+        return records_fixture(ARGS.fixture, announce=True)
     if ARGS.records_dump is not None:           # round LB1: offline, read-only
         path = ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(ARGS.state)), "results.db")
                                 if ARGS.state else "")
@@ -5034,10 +6569,14 @@ def main():
         load_state()
         RECORDS = Records(path, ARGS.records_epoch, readonly=True)
         return records_dump(None if ARGS.records_dump == "*" else ARGS.records_dump)
-    if not ARGS.exe or not os.path.isfile(ARGS.exe):
-        ap.error("--exe: the host exe (ssx3_host.exe) is required")
-    ARGS.exe = os.path.abspath(ARGS.exe)
-    if "SSX3_ISO" not in os.environ:
+    if (ARGS.exe and not os.path.isfile(ARGS.exe)) or (not ARGS.exe and not ARGS.internal_sock):
+        ap.error("--exe: the host exe (ssx3_host.exe) is required (round LB2: not with --internal-sock: a hub that "
+                 "runs no races)")
+    if ARGS.port == 0 and len(ARGS.bind) > 1 and not ARGS.http:
+        ap.error("--port 0: one --bind address")
+    if ARGS.exe:
+        ARGS.exe = os.path.abspath(ARGS.exe)
+    if ARGS.exe and "SSX3_ISO" not in os.environ:
         iso = os.path.join(os.path.dirname(ARGS.exe), "iso_path.txt")
         if os.path.isfile(iso):
             os.environ["SSX3_ISO"] = open(iso).read().strip()
@@ -5053,6 +6592,7 @@ def main():
             for httpd in servers:
                 httpd.server_close()
             return 2
+    ARGS.port = servers[0].server_address[1]    # (round LB2: --port 0, a free port: the tests')
     if not ARGS.alpha:                          # round AH: the alpha keeps its runs (a timer deletes old ones)
         shutil.rmtree(ARGS.runs, ignore_errors=True)
     os.makedirs(ARGS.runs, exist_ok=True)
@@ -5060,6 +6600,7 @@ def main():
         os.makedirs(ARGS.crash_dir, mode=0o700, exist_ok=True)
     load_state()
     RECORDS = records_open()                    # round LB1 (fork issue #20)
+    isrv = internal_start() if ARGS.internal_sock else None     # round LB2: the website's internal API
     if ARGS.admin_sock:
         threading.Thread(target=admin_serve, args=(admin_listen(ARGS.admin_sock),), daemon=True).start()
     S.port = ARGS.port
@@ -5072,7 +6613,7 @@ def main():
     log(f"hub_stub: {' and '.join(f'http://{a}:{ARGS.port}/v1' for a in ARGS.bind)} "
         f"(AEAD: {'cryptography' if _Crypto else 'Python'}), race servers on {ARGS.race_addr}"
         f"{' (bound ' + ARGS.race_bind + ')' if ARGS.race_bind != ARGS.race_addr else ''}, races from "
-        f"{ARGS.exe}, runs in {ARGS.runs}, AI fill {ARGS.ai_fill:g} s"
+        f"{ARGS.exe or 'nowhere (no --exe)'}, runs in {ARGS.runs}, AI fill {ARGS.ai_fill:g} s"
         + (f"; ALPHA: Discord sign-in{' (fake: ' + ARGS.discord_base + ')' if ARGS.discord_base else ''}, "
            f"{S.max_races or 'no'} race cap, ports {ARGS.race_ports}, {len(S.invites)} invites" if ARGS.alpha else ""))
     if os.name != "nt":                         # round AH: docker stop's SIGTERM (with --init) ends it cleanly
@@ -5082,6 +6623,8 @@ def main():
     except KeyboardInterrupt:
         pass
     STOP.set()
+    if isrv is not None:
+        internal_stop(isrv)
     stop_races()
     if ARGS.alpha:                              # (their exits within a few seconds; the container's end takes the rest)
         end = time.time() + 10
