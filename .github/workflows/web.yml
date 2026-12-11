@@ -1,7 +1,8 @@
 # The website (web/; docs/online/WEB.md 8, round WB0, Q-WEB4): build, the component tests, the vulnerable-package
 # check and the browser tests (axe-core, the CSP, the live dialogs) on every change under web/. It runs
 # web/build.sh, the same script as a developer's machine: the SDK is the one pinned there, checked by sha512.
-# No secrets; the token is read-only. Actions are pinned by commit (the tag in the comment).
+# Round WB1: the contract tests start the real hub (tools/online/hub_stub.py, the runner's python3), so a change to
+# the hub runs them too. No secrets; the token is read-only. Actions are pinned by commit (the tag in the comment).
 name: web
 
 on:
@@ -10,11 +11,13 @@ on:
     paths:
       - "web/**"
       - "tools/pc/env.sh"
+      - "tools/online/hub_stub.py"
       - ".github/workflows/web.yml"
   pull_request:
     paths:
       - "web/**"
       - "tools/pc/env.sh"
+      - "tools/online/hub_stub.py"
       - ".github/workflows/web.yml"
   workflow_dispatch:
 

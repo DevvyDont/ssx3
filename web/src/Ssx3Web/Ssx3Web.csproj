@@ -8,4 +8,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Ssx3Web.Components.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Ssx3Web.Hub/Ssx3Web.Hub.csproj" />
+  </ItemGroup>
 </Project>

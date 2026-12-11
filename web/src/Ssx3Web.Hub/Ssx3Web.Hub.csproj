@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Round WB1 (WEB.md 3.5 H2, 9): the hub's internal-API client: HTTP over the Unix socket, the bearer secret read
+       once at start, typed replies (web/contracts/internal-api.json), the status cache. -->
+  <PropertyGroup>
+    <RootNamespace>Ssx3Web.Hub</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ssx3Web.Components.Tests" />
+    <InternalsVisibleTo Include="Ssx3Web.Contract.Tests" />
+  </ItemGroup>
+</Project>

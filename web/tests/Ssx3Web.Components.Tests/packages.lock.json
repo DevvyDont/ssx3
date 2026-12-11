@@ -183,6 +183,12 @@
         }
       },
       "ssx3web": {
+        "type": "Project",
+        "dependencies": {
+          "Ssx3Web.Hub": "[1.0.0, )"
+        }
+      },
+      "ssx3web.hub": {
         "type": "Project"
       }
     }

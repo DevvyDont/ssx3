@@ -11,6 +11,10 @@
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Round WB1: the hub on its fixture, and the fork's folders (tests/Shared). -->
+    <Compile Include="../Shared/*.cs" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/Ssx3Web/Ssx3Web.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

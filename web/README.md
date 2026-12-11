@@ -5,7 +5,8 @@ admin panel, served beside the online hub. Its design is [docs/online/WEB.md](..
 comments cite it as "WEB.md" with a section number.
 
 **Status:** round WB0, the foundation: the toolchain, the solution, CI, the design tokens, the fonts, and the Hub
-component set with its gallery. The real pages come in rounds WB1-WB7 (WEB.md 10).
+component set with its gallery. Round WB1 (in progress): the hub's internal API, its contract and client; then the
+site's shell, `/` and `/status`, and the deploy. The rest comes in rounds WB2-WB7 (WEB.md 10).
 
 A fan project, not affiliated with or endorsed by Electronic Arts. The site ships no game data: no textures,
 fonts, logos, portraits or screenshots from any disc. Its art is original SVG.
@@ -14,8 +15,8 @@ fonts, logos, portraits or screenshots from any disc. Its art is original SVG.
 
 - ASP.NET Core and Blazor on **.NET 11** (SDK 11.0.101, pinned in `build.sh` and `global.json`). Public pages are
   static server rendering; the admin panel will be Interactive Server.
-- The online hub is the only source of truth. The site will reach it over an internal API on a Unix socket
-  (WEB.md 3.5); the browser never calls the hub.
+- The online hub is the only source of truth. The site reaches it over an internal API on a Unix socket
+  (WEB.md 3.5; `contracts/internal-api.json`, from docs/online/HUB.md section 40); the browser never calls the hub.
 - Tests: xUnit v3 on Microsoft.Testing.Platform, bUnit for components, Playwright (Chromium) with axe-core for
   pages.
 
@@ -27,7 +28,8 @@ Everything goes through `build.sh`. It fetches the pinned SDK into the shared to
 ```sh
 web/build.sh sdk         # once: the pinned .NET SDK
 web/build.sh build       # Release; warnings are errors
-web/build.sh test        # unit and component tests
+web/build.sh test        # unit and component tests, then the contract tests
+web/build.sh contract    # the internal API's contract against the real hub (tools/online/hub_stub.py; python3)
 web/build.sh browsers    # once: Playwright's Chromium (and any missing system libraries, without sudo)
 web/build.sh e2e         # browser tests: axe on every page, the CSP, the live dialogs; saves gallery snapshots
 web/build.sh run         # the site in Development on http://127.0.0.1:5280
@@ -48,6 +50,8 @@ web/
   Directory.Build.props             shared settings (nullable, warnings as errors, lock files)
   Directory.Packages.props          every package version, central and transitively pinned
   Ssx3Web.slnx
+  contracts/internal-api.json       the hub's internal API (OpenAPI 3.1); contracts/README.md says how it's checked
+  src/Ssx3Web.Hub/                  the internal API's client: the socket, the secret, typed replies, the status cache
   src/Ssx3Web/
     Program.cs, SecurityHeaders.cs  the pipeline and the headers (CSP and friends)
     Components/App.razor, Routes.razor
@@ -57,8 +61,10 @@ web/
     wwwroot/css/tokens.css          the design tokens (WEB.md 6.3)
     wwwroot/css/hub.css             the components' styles
     wwwroot/fonts/                  Audiowide and Saira (SIL OFL 1.1; licences beside them)
-  tests/Ssx3Web.Components.Tests/   bUnit tests
+  tests/Ssx3Web.Components.Tests/   unit and bUnit tests
+  tests/Ssx3Web.Contract.Tests/     the contract against the real hub on its fixture (HUB.md 40.7)
   tests/Ssx3Web.E2E/                Playwright + axe tests
+  tests/Shared/                     the hub on its fixture, for both
   tools/fonts.sh                    rebuilds wwwroot/fonts from the pinned upstream files
   ART.md, SECURITY.md               every asset's origin; the security checklist
 ```
@@ -72,6 +78,7 @@ web/
   sideways scrolling. Text on the orange focus box is white.
 - **Never commit** hostnames, IP addresses, the domain, Discord ids, personal data, secrets or invite codes.
   Configuration comes from the server's environment files at run time (WEB.md 3.8); examples use `example.invalid`.
+  The hub's fixture (HUB.md 40.7) is made up, its ids too; tests make a fresh random secret each run.
 - Source text is ASCII (use entities or `\u` escapes) and lines stay within 120 columns.
 
 ## Fonts

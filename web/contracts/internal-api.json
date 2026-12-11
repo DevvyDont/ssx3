@@ -1,0 +1,4660 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SSX 3 hub: the website's internal API",
+    "version": "1",
+    "description": "The hub's API for the website's server: web/contracts/README.md."
+  },
+  "servers": [
+    {
+      "url": "http://hub",
+      "description": "The Unix socket; the Host header is ignored."
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/i/v1/status": {
+      "get": {
+        "operationId": "getStatus",
+        "summary": "The hub's state, for the site's status and the admin dashboard.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts": {
+      "get": {
+        "operationId": "listAccounts",
+        "summary": "The account list (admin).",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "description": "A substring of the rider or Discord name (any case), or an exact account or Discord id.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "$ref": "#/components/parameters/After"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}": {
+      "get": {
+        "operationId": "getAccount",
+        "summary": "One account, with its devices.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/by-discord/{discord_id}": {
+      "get": {
+        "operationId": "getAccountByDiscord",
+        "summary": "Web sign-in's lookup.",
+        "parameters": [
+          {
+            "name": "discord_id",
+            "in": "path",
+            "required": true,
+            "description": "A Discord id.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,25}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ByDiscord"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/by-name/{name}": {
+      "get": {
+        "operationId": "getAccountByName",
+        "summary": "/riders/{name}'s lookup.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "A rider name, any case.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ByName"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/i/v1/names/{name}": {
+      "get": {
+        "operationId": "checkName",
+        "summary": "The rider-name check.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "The name to check.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "account",
+            "in": "query",
+            "required": false,
+            "description": "The account renaming: the cooldown and the test-name rule apply.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameVerdict"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}/records": {
+      "get": {
+        "operationId": "getAccountRecords",
+        "summary": "An account's bests.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "$ref": "#/components/parameters/Epoch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BestsReply"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong, quoted; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the If-None-Match tag is current."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}/export": {
+      "get": {
+        "operationId": "exportAccount",
+        "summary": "Everything the hub holds about the account.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/invites": {
+      "get": {
+        "operationId": "listInvites",
+        "summary": "The invites.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "operationId": "makeInvite",
+        "summary": "Make an invite: the code comes back once, here only.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteMade"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          }
+        }
+      }
+    },
+    "/i/v1/races/live": {
+      "get": {
+        "operationId": "listLiveRaces",
+        "summary": "The races under way.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveRaceList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/i/v1/races": {
+      "get": {
+        "operationId": "listRaces",
+        "summary": "Recorded races.",
+        "parameters": [
+          {
+            "name": "account",
+            "in": "query",
+            "required": false,
+            "description": "Races this account rode.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,12}$"
+            }
+          },
+          {
+            "name": "track",
+            "in": "query",
+            "required": false,
+            "description": "A location code, any case.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "event",
+            "in": "query",
+            "required": false,
+            "description": "One event.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "race",
+                "slopestyle",
+                "bigair",
+                "superpipe",
+                "freeride",
+                "bcjam",
+                "peakrace",
+                "peakjam"
+              ]
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "description": "results (finished and ended; the default) or all (any but under way).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "results",
+                "all"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/After"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaceList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
+    "/i/v1/races/{run_key}": {
+      "get": {
+        "operationId": "getRace",
+        "summary": "One race's result.",
+        "parameters": [
+          {
+            "name": "run_key",
+            "in": "path",
+            "required": true,
+            "description": "The race's run key.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaceReply"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong, quoted; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the If-None-Match tag is current."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
+    "/i/v1/records": {
+      "get": {
+        "operationId": "listBoards",
+        "summary": "The boards (as /v1/records).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Epoch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardsReply"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong, quoted; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the If-None-Match tag is current."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
+    "/i/v1/records/{board}": {
+      "get": {
+        "operationId": "getBoard",
+        "summary": "One board (as /v1/records/{board}).",
+        "parameters": [
+          {
+            "name": "board",
+            "in": "path",
+            "required": true,
+            "description": "A board id.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Epoch"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "1-50; 25 by default.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "The first row.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Instead of offset.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "around",
+            "in": "query",
+            "required": false,
+            "description": "An account id: the rows around its row.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,12}$"
+            }
+          },
+          {
+            "name": "viewer",
+            "in": "query",
+            "required": false,
+            "description": "An account id: its rows are you, and viewer_row.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardReply"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong, quoted; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the If-None-Match tag is current."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
+    "/i/v1/runs": {
+      "get": {
+        "operationId": "listRuns",
+        "summary": "Runs, for moderation.",
+        "parameters": [
+          {
+            "name": "account",
+            "in": "query",
+            "required": false,
+            "description": "One account's runs.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,12}$"
+            }
+          },
+          {
+            "name": "board",
+            "in": "query",
+            "required": false,
+            "description": "One board's runs.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Epoch"
+          },
+          {
+            "name": "removed",
+            "in": "query",
+            "required": false,
+            "description": "true: removed only; false: none removed.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/After"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
+    "/i/v1/runs/log": {
+      "get": {
+        "operationId": "listModeration",
+        "summary": "The moderation log.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/After"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModLog"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
+    "/i/v1/runs/{run_id}": {
+      "get": {
+        "operationId": "getRun",
+        "summary": "One run.",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "description": "A run id.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunReply"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
+    "/i/v1/crashes": {
+      "get": {
+        "operationId": "listCrashes",
+        "summary": "Crash reports (30 days).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/After"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/crashes/{id}": {
+      "get": {
+        "operationId": "getCrash",
+        "summary": "One crash report with its text.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "A crash report's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashReply"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}/name": {
+      "put": {
+        "operationId": "renameAccount",
+        "summary": "Rename, with the hub's rules.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}/kick": {
+      "post": {
+        "operationId": "kickAccount",
+        "summary": "Kick it from the hub.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}/revoke": {
+      "post": {
+        "operationId": "revokeAccount",
+        "summary": "Sign out every device.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}/ban": {
+      "post": {
+        "operationId": "banAccount",
+        "summary": "Ban it (the reason: X-Reason, 80 characters) and sign it out.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}/unban": {
+      "post": {
+        "operationId": "unbanAccount",
+        "summary": "Unban it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}/delete": {
+      "post": {
+        "operationId": "deleteAccount",
+        "summary": "Delete it; its runs stay as Deleted rider.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeleted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/discord:{discord_id}/ban": {
+      "post": {
+        "operationId": "banDiscord",
+        "summary": "Ban a Discord id (as {id}/ban when it has an account).",
+        "parameters": [
+          {
+            "name": "discord_id",
+            "in": "path",
+            "required": true,
+            "description": "A Discord id.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,25}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscordBan"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/discord:{discord_id}/unban": {
+      "post": {
+        "operationId": "unbanDiscord",
+        "summary": "Unban a Discord id (as {id}/unban when it has an account).",
+        "parameters": [
+          {
+            "name": "discord_id",
+            "in": "path",
+            "required": true,
+            "description": "A Discord id.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,25}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscordBan"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}/families/{family_id}": {
+      "delete": {
+        "operationId": "signOutDevice",
+        "summary": "Sign one device out.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "name": "family_id",
+            "in": "path",
+            "required": true,
+            "description": "A sign-in's id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/invites/{note}": {
+      "delete": {
+        "operationId": "withdrawInvites",
+        "summary": "Withdraw the unused invites with this note.",
+        "parameters": [
+          {
+            "name": "note",
+            "in": "path",
+            "required": true,
+            "description": "The note, percent-encoded.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitesWithdrawn"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          }
+        }
+      }
+    },
+    "/i/v1/maintenance": {
+      "put": {
+        "operationId": "setMaintenance",
+        "summary": "The kill switch's level 1.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaintenanceChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "clearMaintenance",
+        "summary": "Maintenance off.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaintenanceChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          }
+        }
+      }
+    },
+    "/i/v1/races/{id}/end": {
+      "post": {
+        "operationId": "endRace",
+        "summary": "The host's End match, from the hub.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The hub's race number.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaceEnded"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/races/all/end": {
+      "post": {
+        "operationId": "endAllRaces",
+        "summary": "End every race under way.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RacesEnded"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          }
+        }
+      }
+    },
+    "/i/v1/runs/{run_id}/remove": {
+      "post": {
+        "operationId": "removeRun",
+        "summary": "Remove a run (the reason: X-Reason).",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "description": "A run id.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}/runs/remove": {
+      "post": {
+        "operationId": "removeAccountRuns",
+        "summary": "Remove an account's runs on one board, or all.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountRunsChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
+    "/i/v1/runs/{run_id}/restore": {
+      "post": {
+        "operationId": "restoreRun",
+        "summary": "Restore a run (the reason: X-Reason).",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "description": "A run id.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}/runs/restore": {
+      "post": {
+        "operationId": "restoreAccountRuns",
+        "summary": "Restore an account's runs on one board, or all.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountRunsChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "SSX3_INTERNAL_SECRET: 32 or more printable ASCII characters."
+      }
+    },
+    "parameters": {
+      "AccountId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "A hub account id.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9]{1,12}$"
+        }
+      },
+      "After": {
+        "name": "after",
+        "in": "query",
+        "required": false,
+        "description": "The previous page's next.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "1-100; 50 by default.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "Epoch": {
+        "name": "epoch",
+        "in": "query",
+        "required": false,
+        "description": "An epoch id; the current one by default.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "XActor": {
+        "name": "X-Actor",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9]{1,12}$"
+        },
+        "description": "The web user's hub account id."
+      },
+      "XReason": {
+        "name": "X-Reason",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Percent-encoded UTF-8: 1-200 characters once decoded, no control characters."
+      },
+      "XRequestId": {
+        "name": "X-Request-Id",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9-]{1,64}$"
+        },
+        "description": "Logged with the actor and reason."
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "bad_request (or invalid, actor_required).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "unauthorized: no bearer, or a wrong one.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "WritesOff": {
+        "description": "writes_off: the hub runs without --internal-writes.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "not_found.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "taken, reserved, cooldown or not_allowed.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooLarge": {
+        "description": "too_large: a body over 64 KiB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "RecordsOff": {
+        "description": "records_off: the hub keeps no records.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Time": {
+        "type": "string",
+        "description": "UTC, to the second (LEADERBOARDS.md 9.1).",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+      },
+      "TimeOrNull": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "A Time, or null.",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+      },
+      "Error": {
+        "type": "object",
+        "description": "Every error (HUB.md 40.6). Some words carry more fields.",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "A word (HUB.md 40.6), such as not_found or writes_off.",
+            "pattern": "^[a-z_]+$"
+          },
+          "message": {
+            "type": "string",
+            "description": "For people."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "taken: three free names."
+          },
+          "until": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "required": [
+          "error",
+          "message"
+        ]
+      },
+      "Account": {
+        "type": "object",
+        "description": "An account (account_json).",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The hub account id."
+          },
+          "name": {
+            "type": "string",
+            "description": "The rider name; empty when none is chosen yet."
+          },
+          "name_set": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "discord",
+              "email",
+              "dev"
+            ]
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "invite": {
+            "type": "string",
+            "description": "The note of the invite it used; empty for none."
+          },
+          "banned": {
+            "type": "boolean"
+          },
+          "ban_reason": {
+            "type": "string"
+          },
+          "lobby": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The code of the lobby it is in."
+          },
+          "racing": {
+            "type": "boolean"
+          },
+          "signed_in": {
+            "type": "boolean",
+            "description": "Its game holds the event stream now."
+          },
+          "build": {
+            "type": "string"
+          },
+          "build_label": {
+            "type": "string"
+          },
+          "name_changed_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "name_cooldown_until": {
+            "$ref": "#/components/schemas/TimeOrNull",
+            "description": "When it may rename again; null: now."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "name_set",
+          "provider",
+          "created_at",
+          "invite",
+          "banned",
+          "ban_reason",
+          "lobby",
+          "racing",
+          "signed_in",
+          "build",
+          "build_label",
+          "name_changed_at",
+          "name_cooldown_until"
+        ]
+      },
+      "Family": {
+        "type": "object",
+        "description": "A device's sign-in. Never a token or a hash.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "last_used_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "expires_at": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "required": [
+          "id",
+          "device",
+          "created_at",
+          "last_used_at",
+          "expires_at"
+        ]
+      },
+      "AccountListed": {
+        "type": "object",
+        "description": "An account in the admin list: with its Discord id and name.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The hub account id."
+          },
+          "name": {
+            "type": "string",
+            "description": "The rider name; empty when none is chosen yet."
+          },
+          "name_set": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "discord",
+              "email",
+              "dev"
+            ]
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "invite": {
+            "type": "string",
+            "description": "The note of the invite it used; empty for none."
+          },
+          "banned": {
+            "type": "boolean"
+          },
+          "ban_reason": {
+            "type": "string"
+          },
+          "lobby": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The code of the lobby it is in."
+          },
+          "racing": {
+            "type": "boolean"
+          },
+          "signed_in": {
+            "type": "boolean",
+            "description": "Its game holds the event stream now."
+          },
+          "build": {
+            "type": "string"
+          },
+          "build_label": {
+            "type": "string"
+          },
+          "name_changed_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "name_cooldown_until": {
+            "$ref": "#/components/schemas/TimeOrNull",
+            "description": "When it may rename again; null: now."
+          },
+          "discord_id": {
+            "type": "string",
+            "pattern": "^[0-9]*$"
+          },
+          "discord_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "name_set",
+          "provider",
+          "created_at",
+          "invite",
+          "banned",
+          "ban_reason",
+          "lobby",
+          "racing",
+          "signed_in",
+          "build",
+          "build_label",
+          "name_changed_at",
+          "name_cooldown_until",
+          "discord_id",
+          "discord_name"
+        ]
+      },
+      "AccountDetail": {
+        "type": "object",
+        "description": "One account: with its devices' sign-ins.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The hub account id."
+          },
+          "name": {
+            "type": "string",
+            "description": "The rider name; empty when none is chosen yet."
+          },
+          "name_set": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "discord",
+              "email",
+              "dev"
+            ]
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "invite": {
+            "type": "string",
+            "description": "The note of the invite it used; empty for none."
+          },
+          "banned": {
+            "type": "boolean"
+          },
+          "ban_reason": {
+            "type": "string"
+          },
+          "lobby": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The code of the lobby it is in."
+          },
+          "racing": {
+            "type": "boolean"
+          },
+          "signed_in": {
+            "type": "boolean",
+            "description": "Its game holds the event stream now."
+          },
+          "build": {
+            "type": "string"
+          },
+          "build_label": {
+            "type": "string"
+          },
+          "name_changed_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "name_cooldown_until": {
+            "$ref": "#/components/schemas/TimeOrNull",
+            "description": "When it may rename again; null: now."
+          },
+          "families": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Family"
+            },
+            "description": "Oldest first."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "name_set",
+          "provider",
+          "created_at",
+          "invite",
+          "banned",
+          "ban_reason",
+          "lobby",
+          "racing",
+          "signed_in",
+          "build",
+          "build_label",
+          "name_changed_at",
+          "name_cooldown_until",
+          "families"
+        ]
+      },
+      "AccountList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountListed"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "AccountReply": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountDetail"
+          }
+        },
+        "required": [
+          "account"
+        ]
+      },
+      "AccountChanged": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountDetail"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "changed"
+        ]
+      },
+      "ByDiscord": {
+        "type": "object",
+        "description": "Web sign-in's lookup. No id for none, or for a banned Discord id with no account.",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "banned",
+              "none"
+            ],
+            "description": "banned: the account or the Discord id is banned."
+          },
+          "id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ByName": {
+        "type": "object",
+        "description": "/riders/{name}'s lookup. No id or name when the status is none.",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "banned",
+              "none"
+            ],
+            "description": "A deleted account is none."
+          },
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "description": "The canonical spelling."
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "NameVerdict": {
+        "type": "object",
+        "description": "The rider-name check (H3).",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "free",
+              "taken",
+              "reserved",
+              "invalid",
+              "cooldown",
+              "not_allowed"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "taken: three free names."
+          },
+          "until": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "message"
+        ]
+      },
+      "Track": {
+        "type": "object",
+        "description": "A recorded race's track.",
+        "properties": {
+          "pack": {
+            "type": "integer",
+            "description": "-1: SSX 3's own; else a Track Pack's number."
+          },
+          "location": {
+            "type": "integer",
+            "description": "SSX 3's 0-16."
+          },
+          "code": {
+            "type": "string",
+            "description": "ARA1 .. EBC3; empty for a Track Pack."
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "race",
+              "slopestyle",
+              "bigair",
+              "superpipe",
+              "backcountry",
+              "marathon",
+              ""
+            ]
+          },
+          "peak": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "1-3, or null."
+          }
+        },
+        "required": [
+          "pack",
+          "location",
+          "code",
+          "title",
+          "type",
+          "peak"
+        ]
+      },
+      "RaceRider": {
+        "type": "object",
+        "description": "A rider in a recorded race, AI and DNF too.",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "ai": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "description": "The account's name now: \"Deleted rider\" or \"AI rider\" where those apply."
+          },
+          "name_at_time": {
+            "type": "string",
+            "description": "The name it raced under; \"Deleted rider\" for a deleted account."
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "character": {
+            "type": "integer"
+          },
+          "character_name": {
+            "type": "string"
+          },
+          "place": {
+            "type": "integer"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "dnf": {
+            "type": "boolean"
+          },
+          "auto": {
+            "type": "boolean",
+            "description": "The bot rode its finish."
+          },
+          "time_ms": {
+            "type": "integer",
+            "description": "-1: none."
+          },
+          "score": {
+            "type": "integer",
+            "description": "-1: none."
+          },
+          "match_total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "slot",
+          "ai",
+          "name",
+          "name_at_time",
+          "deleted",
+          "character",
+          "character_name",
+          "place",
+          "finished",
+          "dnf",
+          "auto",
+          "time_ms",
+          "score",
+          "match_total"
+        ]
+      },
+      "Heat": {
+        "type": "object",
+        "properties": {
+          "heat": {
+            "type": "integer"
+          },
+          "place": {
+            "type": "integer"
+          },
+          "value": {
+            "type": "integer"
+          },
+          "dnf": {
+            "type": "boolean"
+          },
+          "auto": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "heat",
+          "place",
+          "value",
+          "dnf",
+          "auto"
+        ]
+      },
+      "RaceRun": {
+        "type": "object",
+        "description": "Its runs on the board; removed ones left out.",
+        "properties": {
+          "run_id": {
+            "type": "integer"
+          },
+          "heat": {
+            "type": "integer"
+          },
+          "value": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "heat",
+          "value"
+        ]
+      },
+      "RaceRiderDetail": {
+        "type": "object",
+        "description": "A rider in one race's read.",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "ai": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "description": "The account's name now: \"Deleted rider\" or \"AI rider\" where those apply."
+          },
+          "name_at_time": {
+            "type": "string",
+            "description": "The name it raced under; \"Deleted rider\" for a deleted account."
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "character": {
+            "type": "integer"
+          },
+          "character_name": {
+            "type": "string"
+          },
+          "place": {
+            "type": "integer"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "dnf": {
+            "type": "boolean"
+          },
+          "auto": {
+            "type": "boolean",
+            "description": "The bot rode its finish."
+          },
+          "time_ms": {
+            "type": "integer",
+            "description": "-1: none."
+          },
+          "score": {
+            "type": "integer",
+            "description": "-1: none."
+          },
+          "match_total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "heats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Heat"
+            }
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RaceRun"
+            }
+          }
+        },
+        "required": [
+          "slot",
+          "ai",
+          "name",
+          "name_at_time",
+          "deleted",
+          "character",
+          "character_name",
+          "place",
+          "finished",
+          "dnf",
+          "auto",
+          "time_ms",
+          "score",
+          "match_total",
+          "heats",
+          "runs"
+        ]
+      },
+      "Race": {
+        "type": "object",
+        "description": "A recorded race (race_json).",
+        "properties": {
+          "run_key": {
+            "type": "string",
+            "pattern": "^race[0-9]+_[0-9]+_[0-9]{8}-[0-9]{6}$"
+          },
+          "started_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "ended_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "finished",
+              "ended",
+              "crashed",
+              "called_off",
+              "failed",
+              "lost"
+            ]
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "race",
+              "slopestyle",
+              "bigair",
+              "superpipe",
+              "freeride",
+              "bcjam",
+              "peakrace",
+              "peakjam"
+            ]
+          },
+          "event_name": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "jam",
+              "showoff",
+              ""
+            ]
+          },
+          "from_lobby": {
+            "type": "boolean",
+            "description": "A lobby's race; else Quick Match."
+          },
+          "humans": {
+            "type": "integer"
+          },
+          "ai": {
+            "type": "integer"
+          },
+          "heats": {
+            "type": "integer"
+          },
+          "build": {
+            "type": "string"
+          },
+          "build_label": {
+            "type": "string"
+          },
+          "epoch": {
+            "type": "string",
+            "description": "The records' epoch it went in."
+          },
+          "board": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its board; null: none."
+          },
+          "riders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RaceRider"
+            },
+            "description": "Slot order."
+          }
+        },
+        "required": [
+          "run_key",
+          "started_at",
+          "ended_at",
+          "outcome",
+          "track",
+          "event",
+          "event_name",
+          "format",
+          "from_lobby",
+          "humans",
+          "ai",
+          "heats",
+          "build",
+          "build_label",
+          "epoch",
+          "board",
+          "riders"
+        ]
+      },
+      "RaceDetail": {
+        "type": "object",
+        "description": "One race's read.",
+        "properties": {
+          "run_key": {
+            "type": "string",
+            "pattern": "^race[0-9]+_[0-9]+_[0-9]{8}-[0-9]{6}$"
+          },
+          "started_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "ended_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "finished",
+              "ended",
+              "crashed",
+              "called_off",
+              "failed",
+              "lost"
+            ]
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "race",
+              "slopestyle",
+              "bigair",
+              "superpipe",
+              "freeride",
+              "bcjam",
+              "peakrace",
+              "peakjam"
+            ]
+          },
+          "event_name": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "jam",
+              "showoff",
+              ""
+            ]
+          },
+          "from_lobby": {
+            "type": "boolean",
+            "description": "A lobby's race; else Quick Match."
+          },
+          "humans": {
+            "type": "integer"
+          },
+          "ai": {
+            "type": "integer"
+          },
+          "heats": {
+            "type": "integer"
+          },
+          "build": {
+            "type": "string"
+          },
+          "build_label": {
+            "type": "string"
+          },
+          "epoch": {
+            "type": "string",
+            "description": "The records' epoch it went in."
+          },
+          "board": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its board; null: none."
+          },
+          "riders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RaceRiderDetail"
+            },
+            "description": "Slot order."
+          },
+          "rules": {
+            "type": "object",
+            "description": "The race's rules, as the race server had them.",
+            "additionalProperties": true
+          },
+          "board_why": {
+            "type": "string",
+            "description": "Why it has no board; empty when it has one."
+          }
+        },
+        "required": [
+          "run_key",
+          "started_at",
+          "ended_at",
+          "outcome",
+          "track",
+          "event",
+          "event_name",
+          "format",
+          "from_lobby",
+          "humans",
+          "ai",
+          "heats",
+          "build",
+          "build_label",
+          "epoch",
+          "board",
+          "riders",
+          "rules",
+          "board_why"
+        ]
+      },
+      "RaceList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Race"
+            },
+            "description": "Newest first."
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "RaceReply": {
+        "type": "object",
+        "properties": {
+          "race": {
+            "$ref": "#/components/schemas/RaceDetail"
+          }
+        },
+        "required": [
+          "race"
+        ]
+      },
+      "LiveTrack": {
+        "type": "object",
+        "properties": {
+          "pack": {
+            "type": "integer"
+          },
+          "location": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pack",
+          "location",
+          "title",
+          "code"
+        ]
+      },
+      "LiveRider": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "id",
+          "name"
+        ]
+      },
+      "LiveRace": {
+        "type": "object",
+        "description": "A race under way.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The hub's race number."
+          },
+          "run_key": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "allocating",
+              "loading",
+              "racing",
+              "done"
+            ]
+          },
+          "started_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "race",
+              "slopestyle",
+              "bigair",
+              "superpipe",
+              "freeride",
+              "bcjam",
+              "peakrace",
+              "peakjam"
+            ]
+          },
+          "event_name": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "jam",
+              "showoff",
+              ""
+            ]
+          },
+          "track": {
+            "$ref": "#/components/schemas/LiveTrack"
+          },
+          "riders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveRider"
+            },
+            "description": "The humans."
+          },
+          "ai": {
+            "type": "integer"
+          },
+          "lobby": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "board": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ended_by_host": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "run_key",
+          "port",
+          "state",
+          "started_at",
+          "event",
+          "event_name",
+          "format",
+          "track",
+          "riders",
+          "ai",
+          "lobby",
+          "board",
+          "ended_by_host"
+        ]
+      },
+      "LiveRaceList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveRace"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "RaceEnded": {
+        "type": "object",
+        "properties": {
+          "race": {
+            "$ref": "#/components/schemas/LiveRace"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "race",
+          "changed"
+        ]
+      },
+      "RacesEnded": {
+        "type": "object",
+        "properties": {
+          "ended": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "The races' ids."
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ended",
+          "changed"
+        ]
+      },
+      "Epoch": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,32}$"
+          },
+          "label": {
+            "type": "string"
+          },
+          "started_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "ended_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "started_at",
+          "ended_at",
+          "current"
+        ]
+      },
+      "Board": {
+        "type": "object",
+        "description": "A board (LEADERBOARDS.md 9.2).",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "game": {
+            "type": "string"
+          },
+          "pack": {
+            "type": "integer"
+          },
+          "location": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "peak": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "event": {
+            "type": "string"
+          },
+          "event_name": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "time_ms",
+              "score"
+            ]
+          },
+          "better": {
+            "type": "string",
+            "enum": [
+              "lower",
+              "higher"
+            ]
+          },
+          "entries": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          }
+        },
+        "required": [
+          "id",
+          "game",
+          "pack",
+          "location",
+          "code",
+          "type",
+          "peak",
+          "event",
+          "event_name",
+          "format",
+          "title",
+          "name",
+          "kind",
+          "better",
+          "entries",
+          "updated_at"
+        ]
+      },
+      "RecordRow": {
+        "type": "object",
+        "description": "A board's row (LEADERBOARDS.md 9.3).",
+        "properties": {
+          "rank": {
+            "type": "integer"
+          },
+          "run_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "description": "The rider's name now; \"Deleted rider\" for a deleted account."
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "character": {
+            "type": "integer"
+          },
+          "character_name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "integer",
+            "description": "ms (time_ms) or points (score)."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "build": {
+            "type": "string"
+          },
+          "build_label": {
+            "type": "string"
+          },
+          "epoch": {
+            "type": "string"
+          },
+          "run_key": {
+            "type": "string"
+          },
+          "heat": {
+            "type": "integer"
+          },
+          "you": {
+            "type": "boolean",
+            "description": "The viewer's row."
+          }
+        },
+        "required": [
+          "rank",
+          "run_id",
+          "name",
+          "deleted",
+          "character",
+          "character_name",
+          "value",
+          "at",
+          "build",
+          "build_label",
+          "epoch",
+          "run_key",
+          "heat",
+          "you"
+        ]
+      },
+      "BestRow": {
+        "type": "object",
+        "description": "An account's best on one board.",
+        "properties": {
+          "rank": {
+            "type": "integer"
+          },
+          "run_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "description": "The rider's name now; \"Deleted rider\" for a deleted account."
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "character": {
+            "type": "integer"
+          },
+          "character_name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "integer",
+            "description": "ms (time_ms) or points (score)."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "build": {
+            "type": "string"
+          },
+          "build_label": {
+            "type": "string"
+          },
+          "epoch": {
+            "type": "string"
+          },
+          "run_key": {
+            "type": "string"
+          },
+          "heat": {
+            "type": "integer"
+          },
+          "you": {
+            "type": "boolean",
+            "description": "The viewer's row."
+          },
+          "board": {
+            "type": "string"
+          },
+          "board_name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "time_ms",
+              "score"
+            ]
+          },
+          "entries": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rank",
+          "run_id",
+          "name",
+          "deleted",
+          "character",
+          "character_name",
+          "value",
+          "at",
+          "build",
+          "build_label",
+          "epoch",
+          "run_key",
+          "heat",
+          "you",
+          "board",
+          "board_name",
+          "kind",
+          "entries"
+        ]
+      },
+      "BoardsReply": {
+        "type": "object",
+        "description": "/v1/records' reply (LEADERBOARDS.md 9.2).",
+        "properties": {
+          "epoch": {
+            "type": "string"
+          },
+          "epochs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Epoch"
+            }
+          },
+          "boards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Board"
+            }
+          }
+        },
+        "required": [
+          "epoch",
+          "epochs",
+          "boards"
+        ]
+      },
+      "BoardReply": {
+        "type": "object",
+        "description": "/v1/records/{board}'s reply (LEADERBOARDS.md 9.3).",
+        "properties": {
+          "board": {
+            "$ref": "#/components/schemas/Board"
+          },
+          "epoch": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordRow"
+            }
+          },
+          "around": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RecordRow"
+            },
+            "description": "around={account}: the rows around its row."
+          },
+          "viewer_row": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecordRow"
+              }
+            ]
+          }
+        },
+        "required": [
+          "board",
+          "epoch",
+          "total",
+          "offset",
+          "limit",
+          "rows",
+          "around",
+          "viewer_row"
+        ]
+      },
+      "BestsReply": {
+        "type": "object",
+        "description": "/v1/me/records' reply, for an account.",
+        "properties": {
+          "epoch": {
+            "type": "string"
+          },
+          "bests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BestRow"
+            }
+          }
+        },
+        "required": [
+          "epoch",
+          "bests"
+        ]
+      },
+      "Removed": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "by": {
+            "type": "string",
+            "description": "The X-Actor, or ops."
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "reason"
+        ]
+      },
+      "Run": {
+        "type": "object",
+        "description": "A run, for moderation (run_admin_json).",
+        "properties": {
+          "rank": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Its best's rank; null when not best."
+          },
+          "run_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "description": "The rider's name now; \"Deleted rider\" for a deleted account."
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "character": {
+            "type": "integer"
+          },
+          "character_name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "integer",
+            "description": "ms (time_ms) or points (score)."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "build": {
+            "type": "string"
+          },
+          "build_label": {
+            "type": "string"
+          },
+          "epoch": {
+            "type": "string"
+          },
+          "run_key": {
+            "type": "string"
+          },
+          "heat": {
+            "type": "integer"
+          },
+          "you": {
+            "type": "boolean",
+            "description": "The viewer's row."
+          },
+          "account_id": {
+            "type": "integer"
+          },
+          "name_at_time": {
+            "type": "string"
+          },
+          "removed": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Removed"
+              }
+            ]
+          },
+          "board": {
+            "type": "string"
+          },
+          "board_name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "time_ms",
+              "score"
+            ]
+          },
+          "best": {
+            "type": "boolean",
+            "description": "It is the account's best on its board now."
+          }
+        },
+        "required": [
+          "rank",
+          "run_id",
+          "name",
+          "deleted",
+          "character",
+          "character_name",
+          "value",
+          "at",
+          "build",
+          "build_label",
+          "epoch",
+          "run_key",
+          "heat",
+          "you",
+          "account_id",
+          "name_at_time",
+          "removed",
+          "board",
+          "board_name",
+          "kind",
+          "best"
+        ]
+      },
+      "RunList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Run"
+            },
+            "description": "Newest first."
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "RunReply": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/Run"
+          }
+        },
+        "required": [
+          "run"
+        ]
+      },
+      "RunChanged": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/Run"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run",
+          "changed"
+        ]
+      },
+      "AccountRunsChanged": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "integer"
+          },
+          "board": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "integer",
+            "description": "Changed."
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account_id",
+          "board",
+          "runs",
+          "changed"
+        ]
+      },
+      "ModEntry": {
+        "type": "object",
+        "description": "A moderation log entry.",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "actor": {
+            "type": "string",
+            "description": "The X-Actor, or ops."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "restore"
+            ]
+          },
+          "target": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "integer",
+            "description": "Changed."
+          },
+          "run_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "account_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "board": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "all for every board."
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "action",
+          "target",
+          "reason",
+          "runs",
+          "run_id",
+          "account_id",
+          "board"
+        ]
+      },
+      "ModLog": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModEntry"
+            },
+            "description": "Newest first."
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "Crash": {
+        "type": "object",
+        "description": "A crash report.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]{8}-[0-9]{6}_acc[0-9]+_[0-9]+$"
+          },
+          "account_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "received_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes."
+          },
+          "kind": {
+            "type": "string"
+          },
+          "build": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "name",
+          "deleted",
+          "received_at",
+          "size",
+          "kind",
+          "build"
+        ]
+      },
+      "CrashDetail": {
+        "type": "object",
+        "description": "A crash report with its text.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]{8}-[0-9]{6}_acc[0-9]+_[0-9]+$"
+          },
+          "account_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "received_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes."
+          },
+          "kind": {
+            "type": "string"
+          },
+          "build": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "The whole report."
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "name",
+          "deleted",
+          "received_at",
+          "size",
+          "kind",
+          "build",
+          "text"
+        ]
+      },
+      "CrashList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Crash"
+            },
+            "description": "Newest first."
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "CrashReply": {
+        "type": "object",
+        "properties": {
+          "crash": {
+            "$ref": "#/components/schemas/CrashDetail"
+          }
+        },
+        "required": [
+          "crash"
+        ]
+      },
+      "InviteUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "deleted"
+        ]
+      },
+      "Invite": {
+        "type": "object",
+        "description": "An invite: never its code.",
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "used": {
+            "type": "boolean"
+          },
+          "used_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "used_by": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InviteUser"
+              }
+            ]
+          }
+        },
+        "required": [
+          "note",
+          "created_at",
+          "used",
+          "used_at",
+          "used_by"
+        ]
+      },
+      "InviteList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Invite"
+            },
+            "description": "Oldest first; not paged."
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "NewInvite": {
+        "type": "object",
+        "description": "The code, shown once.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "required": [
+          "code",
+          "note",
+          "created_at"
+        ]
+      },
+      "InviteMade": {
+        "type": "object",
+        "properties": {
+          "invite": {
+            "$ref": "#/components/schemas/NewInvite"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "invite",
+          "changed"
+        ]
+      },
+      "InvitesWithdrawn": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "withdrawn": {
+            "type": "integer"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "note",
+          "withdrawn",
+          "changed"
+        ]
+      },
+      "Maintenance": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "message"
+        ]
+      },
+      "MaintenanceChanged": {
+        "type": "object",
+        "properties": {
+          "maintenance": {
+            "$ref": "#/components/schemas/Maintenance"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "maintenance",
+          "changed"
+        ]
+      },
+      "DiscordBan": {
+        "type": "object",
+        "description": "A ban or unban of a Discord id with no account.",
+        "properties": {
+          "discord_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "banned",
+              "none"
+            ]
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "discord_id",
+          "status",
+          "changed"
+        ]
+      },
+      "AccountDeleted": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "account": {
+            "type": "null"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "account",
+          "changed"
+        ]
+      },
+      "PublicStatus": {
+        "type": "object",
+        "description": "The game's /v1/status payload.",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "ping_ms": {
+            "type": "integer"
+          },
+          "maintenance": {
+            "type": "boolean"
+          },
+          "min_build": {
+            "type": "string"
+          },
+          "online": {
+            "type": "object",
+            "properties": {
+              "riders": {
+                "type": "integer"
+              },
+              "races": {
+                "type": "integer"
+              },
+              "searching": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "riders",
+              "races",
+              "searching"
+            ]
+          }
+        },
+        "required": [
+          "message",
+          "region",
+          "ping_ms",
+          "maintenance",
+          "min_build",
+          "online"
+        ]
+      },
+      "Build": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "Status": {
+        "type": "object",
+        "description": "GET /i/v1/status.",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/PublicStatus"
+          },
+          "internal_writes": {
+            "type": "boolean"
+          },
+          "alpha": {
+            "type": "boolean"
+          },
+          "builds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Build"
+            },
+            "description": "The client builds it accepts."
+          },
+          "builds_any": {
+            "type": "boolean",
+            "description": "Any build is accepted (a dev hub)."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The game data hashes it accepts."
+          },
+          "maintenance": {
+            "$ref": "#/components/schemas/Maintenance"
+          },
+          "max_races": {
+            "type": "integer",
+            "description": "0: none."
+          },
+          "races_live": {
+            "type": "integer"
+          },
+          "accounts": {
+            "type": "integer"
+          },
+          "signed_in": {
+            "type": "integer"
+          },
+          "lobbies": {
+            "type": "integer"
+          },
+          "searching": {
+            "type": "integer"
+          },
+          "invites_unused": {
+            "type": "integer"
+          },
+          "records": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "epoch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "on",
+              "epoch"
+            ]
+          },
+          "crash_reports": {
+            "type": "boolean"
+          },
+          "started_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "uptime_s": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "internal_writes",
+          "alpha",
+          "builds",
+          "builds_any",
+          "data",
+          "maintenance",
+          "max_races",
+          "races_live",
+          "accounts",
+          "signed_in",
+          "lobbies",
+          "searching",
+          "invites_unused",
+          "records",
+          "crash_reports",
+          "started_at",
+          "uptime_s"
+        ]
+      },
+      "ExportAccount": {
+        "type": "object",
+        "description": "The account, in an export.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The hub account id."
+          },
+          "name": {
+            "type": "string",
+            "description": "The rider name; empty when none is chosen yet."
+          },
+          "name_set": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "discord",
+              "email",
+              "dev"
+            ]
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "invite": {
+            "type": "string",
+            "description": "The note of the invite it used; empty for none."
+          },
+          "banned": {
+            "type": "boolean"
+          },
+          "ban_reason": {
+            "type": "string"
+          },
+          "lobby": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The code of the lobby it is in."
+          },
+          "racing": {
+            "type": "boolean"
+          },
+          "signed_in": {
+            "type": "boolean",
+            "description": "Its game holds the event stream now."
+          },
+          "build": {
+            "type": "string"
+          },
+          "build_label": {
+            "type": "string"
+          },
+          "name_changed_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "name_cooldown_until": {
+            "$ref": "#/components/schemas/TimeOrNull",
+            "description": "When it may rename again; null: now."
+          },
+          "families": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Family"
+            },
+            "description": "Oldest first."
+          },
+          "discord_id": {
+            "type": "string",
+            "pattern": "^[0-9]*$"
+          },
+          "discord_name": {
+            "type": "string"
+          },
+          "riders": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "looks": {
+            "type": "array",
+            "items": {
+              "type": "array"
+            },
+            "description": "Each rider's look, as the game stores it."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "name_set",
+          "provider",
+          "created_at",
+          "invite",
+          "banned",
+          "ban_reason",
+          "lobby",
+          "racing",
+          "signed_in",
+          "build",
+          "build_label",
+          "name_changed_at",
+          "name_cooldown_until",
+          "families",
+          "discord_id",
+          "discord_name",
+          "riders",
+          "looks"
+        ]
+      },
+      "ExportRemoved": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "reason"
+        ]
+      },
+      "ExportRun": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "integer"
+          },
+          "board": {
+            "type": "string"
+          },
+          "board_name": {
+            "type": "string"
+          },
+          "epoch": {
+            "type": "string"
+          },
+          "value": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "time_ms",
+              "score"
+            ]
+          },
+          "character": {
+            "type": "integer"
+          },
+          "name_at_time": {
+            "type": "string"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "run_key": {
+            "type": "string"
+          },
+          "heat": {
+            "type": "integer"
+          },
+          "build": {
+            "type": "string"
+          },
+          "removed": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExportRemoved"
+              }
+            ]
+          }
+        },
+        "required": [
+          "run_id",
+          "board",
+          "board_name",
+          "epoch",
+          "value",
+          "kind",
+          "character",
+          "name_at_time",
+          "at",
+          "run_key",
+          "heat",
+          "build",
+          "removed"
+        ]
+      },
+      "ExportRace": {
+        "type": "object",
+        "description": "A race the account rode.",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "ai": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "description": "The account's name now: \"Deleted rider\" or \"AI rider\" where those apply."
+          },
+          "name_at_time": {
+            "type": "string",
+            "description": "The name it raced under; \"Deleted rider\" for a deleted account."
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "character": {
+            "type": "integer"
+          },
+          "character_name": {
+            "type": "string"
+          },
+          "place": {
+            "type": "integer"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "dnf": {
+            "type": "boolean"
+          },
+          "auto": {
+            "type": "boolean",
+            "description": "The bot rode its finish."
+          },
+          "time_ms": {
+            "type": "integer",
+            "description": "-1: none."
+          },
+          "score": {
+            "type": "integer",
+            "description": "-1: none."
+          },
+          "match_total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "run_key": {
+            "type": "string"
+          },
+          "started_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          }
+        },
+        "required": [
+          "slot",
+          "ai",
+          "name",
+          "name_at_time",
+          "deleted",
+          "character",
+          "character_name",
+          "place",
+          "finished",
+          "dnf",
+          "auto",
+          "time_ms",
+          "score",
+          "match_total",
+          "run_key",
+          "started_at",
+          "outcome",
+          "event",
+          "track"
+        ]
+      },
+      "ExportInvite": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "used_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          }
+        },
+        "required": [
+          "note",
+          "used_at"
+        ]
+      },
+      "Export": {
+        "type": "object",
+        "properties": {
+          "generated_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "account": {
+            "$ref": "#/components/schemas/ExportAccount"
+          },
+          "invite": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExportInvite"
+              }
+            ]
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportRun"
+            }
+          },
+          "races": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportRace"
+            }
+          },
+          "crash_reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrashDetail"
+            }
+          }
+        },
+        "required": [
+          "generated_at",
+          "account",
+          "invite",
+          "runs",
+          "races",
+          "crash_reports"
+        ]
+      },
+      "ExportReply": {
+        "type": "object",
+        "properties": {
+          "export": {
+            "$ref": "#/components/schemas/Export"
+          }
+        },
+        "required": [
+          "export"
+        ]
+      },
+      "RenameBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean",
+            "description": "An admin's rename: no cooldown check."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "InviteBody": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "Printable ASCII; default \"invite N\"."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "MaintenanceBody": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "BoardBody": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "type": "string",
+            "description": "A board id, or all."
+          }
+        },
+        "required": [
+          "board"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

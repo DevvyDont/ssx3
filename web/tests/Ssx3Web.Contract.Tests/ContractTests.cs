@@ -1,0 +1,294 @@
+using System.Text.Json;
+using Ssx3Web.Hub;
+
+namespace Ssx3Web.Contract.Tests;
+
+/// <summary>
+/// Round WB1 (WEB.md 3.5 H2, 8): every call of web/contracts/internal-api.json against the real hub on its fixture
+/// (HUB.md 40.7): each reply's status and shape. The fixture's ids are HUB.md 40.7's.
+/// </summary>
+public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<ReadHub>, IClassFixture<WriteHub>
+{
+    private const string HeatsRace = "race14_37414_20261202-130600";
+    private const string AiRace = "race1_37401_20261201-130100";
+    private const string DeletedRace = "race15_37415_20261202-131600";
+
+    /// <summary>The reads, on the hub without writes.</summary>
+    internal static readonly Case[] Reads =
+    [
+        new("getStatus", "GET", "/i/v1/status", 200),
+        new("listAccounts", "GET", "/i/v1/accounts?limit=3", 200),
+        new("listAccounts", "GET", "/i/v1/accounts?query=zeph", 200),
+        new("listAccounts", "GET", "/i/v1/accounts?after=not-a-cursor", 400),
+        new("listAccounts", "GET", "/i/v1/accounts?limit=101", 400),
+        new("getAccount", "GET", "/i/v1/accounts/1001", 200),
+        new("getAccount", "GET", "/i/v1/accounts/1005", 200),
+        new("getAccount", "GET", "/i/v1/accounts/99", 404),
+        new("getAccount", "GET", "/i/v1/accounts/abc", 400),
+        new("getAccountByDiscord", "GET", "/i/v1/accounts/by-discord/100000000000001001", 200),
+        new("getAccountByDiscord", "GET", "/i/v1/accounts/by-discord/100000000000009999", 200),
+        new("getAccountByDiscord", "GET", "/i/v1/accounts/by-discord/100000000000001006", 200),
+        new("getAccountByDiscord", "GET", "/i/v1/accounts/by-discord/x1", 400),
+        new("getAccountByName", "GET", "/i/v1/accounts/by-name/zephyr", 200),
+        new("getAccountByName", "GET", "/i/v1/accounts/by-name/Hailstorm", 200),
+        new("getAccountByName", "GET", "/i/v1/accounts/by-name/Gone_Rider", 200),
+        new("checkName", "GET", "/i/v1/names/Zephyr", 200),
+        new("checkName", "GET", "/i/v1/names/Newrider?account=1002", 200),
+        new("checkName", "GET", "/i/v1/names/Newname?account=1004", 200),
+        new("checkName", "GET", "/i/v1/names/a", 200),
+        new("checkName", "GET", "/i/v1/names/Newrider?account=99", 404),
+        new("getAccountRecords", "GET", "/i/v1/accounts/1001/records", 200),
+        new("getAccountRecords", "GET", "/i/v1/accounts/1001/records?epoch=preview", 200),
+        new("getAccountRecords", "GET", "/i/v1/accounts/1007/records", 200),
+        new("exportAccount", "GET", "/i/v1/accounts/1001/export", 200),
+        new("exportAccount", "GET", "/i/v1/accounts/1004/export", 200),
+        new("exportAccount", "GET", "/i/v1/accounts/99/export", 404),
+        new("listInvites", "GET", "/i/v1/invites", 200),
+        new("listLiveRaces", "GET", "/i/v1/races/live", 200),
+        new("listRaces", "GET", "/i/v1/races?limit=2", 200),
+        new("listRaces", "GET", "/i/v1/races?outcome=all&limit=100", 200),
+        new("listRaces", "GET", "/i/v1/races?account=1001&track=ara1", 200),
+        new("listRaces", "GET", "/i/v1/races?event=bigair", 200),
+        new("getRace", "GET", "/i/v1/races/" + HeatsRace, 200),
+        new("getRace", "GET", "/i/v1/races/" + AiRace, 200),
+        new("getRace", "GET", "/i/v1/races/" + DeletedRace, 200),
+        new("getRace", "GET", "/i/v1/races/race99_37499_20260101-000000", 404),
+        new("listBoards", "GET", "/i/v1/records", 200),
+        new("listBoards", "GET", "/i/v1/records?epoch=preview", 200),
+        new("listBoards", "GET", "/i/v1/records?epoch=nope", 404),
+        new("getBoard", "GET", "/i/v1/records/race-ara1?limit=50&viewer=1001", 200),
+        new("getBoard", "GET", "/i/v1/records/race-ara1?page=3&limit=25", 200),
+        new("getBoard", "GET", "/i/v1/records/race-ara1?around=1030&limit=5", 200),
+        new("getBoard", "GET", "/i/v1/records/race-bra2?epoch=preview", 200),
+        new("getBoard", "GET", "/i/v1/records/superpipe-ehp3", 200),
+        new("getBoard", "GET", "/i/v1/records/race-ara1?limit=51", 400),
+        new("getBoard", "GET", "/i/v1/records/nope", 404),
+        new("listRuns", "GET", "/i/v1/runs?limit=100", 200),
+        new("listRuns", "GET", "/i/v1/runs?removed=true", 200),
+        new("listRuns", "GET", "/i/v1/runs?account=1001&board=race-ara1", 200),
+        new("listModeration", "GET", "/i/v1/runs/log", 200),
+        new("getRun", "GET", "/i/v1/runs/63", 200),
+        new("getRun", "GET", "/i/v1/runs/62", 200),
+        new("getRun", "GET", "/i/v1/runs/9999", 404),
+        new("listCrashes", "GET", "/i/v1/crashes", 200),
+        new("getCrash", "GET", "/i/v1/crashes/20261202-130000_acc1001_1", 200),
+        new("getCrash", "GET", "/i/v1/crashes/nope", 404),
+    ];
+
+    /// <summary>The writes, in order, on the hub with writes (each changes what the next sees).</summary>
+    internal static readonly Case[] Writes =
+    [
+        new("renameAccount", "PUT", "/i/v1/accounts/1002/name", 200, """{"name": "Kestrel2"}"""),
+        new("renameAccount", "PUT", "/i/v1/accounts/1002/name", 200, """{"name": "Kestrel2"}"""),
+        new("renameAccount", "PUT", "/i/v1/accounts/1003/name", 409, """{"name": "Zephyr"}"""),
+        new("renameAccount", "PUT", "/i/v1/accounts/1003/name", 400, """{"name": "a"}"""),
+        new("renameAccount", "PUT", "/i/v1/accounts/1004/name", 409, """{"name": "Glacier2"}"""),
+        new("renameAccount", "PUT", "/i/v1/accounts/1004/name", 200, """{"name": "Glacier2", "force": true}"""),
+        new("renameAccount", "PUT", "/i/v1/accounts/1003/name", 400, """{"name": "Nimbus2", "extra": 1}"""),
+        new("renameAccount", "PUT", "/i/v1/accounts/99/name", 404, """{"name": "Nobody"}"""),
+        new("kickAccount", "POST", "/i/v1/accounts/1003/kick", 200),
+        new("revokeAccount", "POST", "/i/v1/accounts/1003/revoke", 200),
+        new("banAccount", "POST", "/i/v1/accounts/1008/ban", 200),
+        new("banAccount", "POST", "/i/v1/accounts/1008/ban", 200),
+        new("unbanAccount", "POST", "/i/v1/accounts/1008/unban", 200),
+        new("banAccount", "POST", "/i/v1/accounts/99/ban", 404),
+        new("banDiscord", "POST", "/i/v1/accounts/discord:100000000000007777/ban", 200),
+        new("unbanDiscord", "POST", "/i/v1/accounts/discord:100000000000007777/unban", 200),
+        new("signOutDevice", "DELETE", "/i/v1/accounts/1001/families/fx1001b", 200),
+        new("signOutDevice", "DELETE", "/i/v1/accounts/1001/families/fx1001b", 200),
+        new("signOutDevice", "DELETE", "/i/v1/accounts/1001/families/nope", 404),
+        new("makeInvite", "POST", "/i/v1/invites", 200, """{"note": "contract"}"""),
+        new("withdrawInvites", "DELETE", "/i/v1/invites/contract", 200),
+        new("setMaintenance", "PUT", "/i/v1/maintenance", 200, """{"message": "Back soon"}"""),
+        new("setMaintenance", "PUT", "/i/v1/maintenance", 400, """{"message": ""}"""),
+        new("clearMaintenance", "DELETE", "/i/v1/maintenance", 200),
+        new("endRace", "POST", "/i/v1/races/1/end", 404),
+        new("endAllRaces", "POST", "/i/v1/races/all/end", 200),
+        new("removeRun", "POST", "/i/v1/runs/5/remove", 200),
+        new("restoreRun", "POST", "/i/v1/runs/5/restore", 200),
+        new("removeRun", "POST", "/i/v1/runs/9999/remove", 404),
+        new("removeAccountRuns", "POST", "/i/v1/accounts/1003/runs/remove", 200, """{"board": "all"}"""),
+        new("restoreAccountRuns", "POST", "/i/v1/accounts/1003/runs/restore", 200, """{"board": "race-ara1"}"""),
+        new("removeAccountRuns", "POST", "/i/v1/accounts/1003/runs/remove", 404, """{"board": "nope"}"""),
+        new("deleteAccount", "POST", "/i/v1/accounts/1009/delete", 200),
+        new("deleteAccount", "POST", "/i/v1/accounts/1009/delete", 404),
+    ];
+
+    /// <summary>The contract uses only its keyword subset, and every reference resolves.</summary>
+    [Fact]
+    public void Contract_is_well_formed()
+    {
+        Assert.Empty(Expect.Contract.SelfCheck());
+        var ids = Expect.Contract.Operations().Select(o => o.Id).ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        var text = File.ReadAllText(Expect.Contract.Path);
+        Assert.All(text.Split('\n'), line => Assert.True(line.Length <= 120 && line.All(char.IsAscii), line));
+    }
+
+    /// <summary>Every operation the contract lists is called by a case here.</summary>
+    [Fact]
+    public void Every_operation_is_tested()
+    {
+        var tested = Reads.Concat(Writes).Select(c => c.Op).ToHashSet();
+        var all = Expect.Contract.Operations().Select(o => o.Id).ToHashSet();
+        Assert.Empty(all.Except(tested));
+        Assert.Empty(tested.Except(all));
+    }
+
+    /// <summary>Each case's operation is the one its method and path name in the contract.</summary>
+    [Fact]
+    public void Cases_name_their_operations()
+    {
+        var ops = Expect.Contract.Operations().ToList();
+        foreach (var c in Reads.Concat(Writes))
+        {
+            var path = c.Path.Split('?')[0];
+            var matches = ops.Where(o => o.Method == c.Method && PathMatches(o.Path, path)).ToList();
+            var literal = matches.Where(o => !o.Path.Contains('{', StringComparison.Ordinal)).ToList();
+            var op = (literal.Count > 0 ? literal : matches).Select(o => o.Id).ToList();
+            Assert.True(op.Contains(c.Op), $"{c}: the contract's operations for it: {string.Join(", ", op)}");
+        }
+    }
+
+    /// <summary>Every read's reply has the contract's shape.</summary>
+    [Fact]
+    public async Task Reads_match_the_contract()
+    {
+        var problems = new List<string>();
+        foreach (var c in Reads)
+        {
+            problems.AddRange(Expect.Matches(c, await read.CallAsync(c.Method, c.Path)));
+        }
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
+
+    /// <summary>Every write's reply has the contract's shape; a repeated write answers changed: false.</summary>
+    [Fact]
+    public async Task Writes_match_the_contract()
+    {
+        var problems = new List<string>();
+        var changed = new List<bool>();
+        foreach (var c in Writes)
+        {
+            var reply = await write.CallAsync(c.Method, c.Path, c.Body);
+            problems.AddRange(Expect.Matches(c, reply));
+            if (reply is { Status: 200, Json: { } json } && json.TryGetProperty("changed", out var ch))
+            {
+                changed.Add(ch.GetBoolean());
+            }
+        }
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+        // The second rename and the second ban changed nothing (HUB.md 40.3).
+        Assert.Equal([true, false], changed.Take(2));
+    }
+
+    /// <summary>The bearer, and a write's headers, are checked before anything else (HUB.md 40.2).</summary>
+    [Fact]
+    public async Task Auth_and_write_headers_are_checked()
+    {
+        var errors = Expect.Contract.Schemas.GetProperty("Error");
+        async Task Check(HubFixture hub, int status, string word, string method, string path, string? secret = "",
+            string? actor = "1001", string? reason = "contract%20test", string? body = null)
+        {
+            var reply = await hub.CallAsync(method, path, body, secret, actor, reason);
+            Assert.Equal(status, reply.Status);
+            Assert.Empty(Expect.Contract.Validate(reply.Json!.Value, errors));
+            Assert.Equal(word, reply.Json!.Value.GetProperty("error").GetString());
+        }
+        await Check(read, 401, "unauthorized", "GET", "/i/v1/status", secret: null);
+        await Check(read, 401, "unauthorized", "GET", "/i/v1/status", secret: new string('0', 64));
+        await Check(read, 403, "writes_off", "POST", "/i/v1/accounts/1003/kick");
+        await Check(read, 404, "not_found", "GET", "/i/v1/nope");
+        await Check(write, 400, "actor_required", "POST", "/i/v1/accounts/1003/kick", actor: null);
+        await Check(write, 400, "actor_required", "POST", "/i/v1/accounts/1003/kick", reason: null);
+        await Check(write, 400, "bad_request", "POST", "/i/v1/accounts/1003/kick", actor: "admin");
+        await Check(write, 400, "bad_request", "POST", "/i/v1/accounts/1003/kick", reason: "%FF");
+    }
+
+    /// <summary>Reads with an ETag answer 304 to it (HUB.md 40.3).</summary>
+    [Fact]
+    public async Task ETags_give_304()
+    {
+        foreach (var path in new[] { "/i/v1/records", "/i/v1/records/race-ara1", "/i/v1/races/" + HeatsRace,
+                                     "/i/v1/accounts/1001/records" })
+        {
+            var first = await read.CallAsync("GET", path);
+            var tag = first.Headers.ETag?.ToString();
+            Assert.False(string.IsNullOrEmpty(tag), path);
+            var again = await read.CallAsync("GET", path, etag: tag);
+            Assert.Equal(304, again.Status);
+            Assert.Equal("", again.Text);
+        }
+    }
+
+    /// <summary>A keyset list's pages, followed to the end, hold each account once.</summary>
+    [Fact]
+    public async Task Account_pages_cover_every_account_once()
+    {
+        var ids = new List<int>();
+        string? next = null;
+        do
+        {
+            var reply = await read.CallAsync("GET", "/i/v1/accounts?limit=7" + (next is null ? "" : "&after=" + next));
+            var json = reply.Json!.Value;
+            ids.AddRange(json.GetProperty("items").EnumerateArray().Select(a => a.GetProperty("id").GetInt32()));
+            next = json.GetProperty("next").GetString();
+        }
+        while (next is not null);
+        Assert.Equal(60, ids.Count);
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.DoesNotContain(1006, ids);
+    }
+
+    /// <summary>The site's client reads the status; a wrong secret or no socket is never a status.</summary>
+    [Fact]
+    public async Task Client_reads_the_status()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var ok = await read.Client().GetStatusAsync(cancel);
+        Assert.Equal(HubOutcome.Ok, ok.Outcome);
+        Assert.False(ok.Value!.InternalWrites);
+        Assert.True(ok.Value.Records.On);
+        Assert.Equal("alpha", ok.Value.Records.Epoch);
+        Assert.False(ok.Value.Maintenance.On);
+        var wrong = await read.Client(new string('0', 64)).GetStatusAsync(cancel);
+        Assert.Equal((HubOutcome.Error, 401, "unauthorized"), (wrong.Outcome, wrong.Status, wrong.Error));
+        var gone = new HubClient(new HttpClient(HubConnection.CreateHandler("/nonexistent/internal.sock",
+                TimeSpan.FromSeconds(1))) { BaseAddress = HubConnection.BaseAddress },
+            HubSecrets.Parse($"{HubSecrets.InternalSecretName}={read.Hub.Secret}"),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<HubClient>.Instance);
+        Assert.Equal(HubOutcome.Unreachable, (await gone.GetStatusAsync(cancel)).Outcome);
+    }
+
+    /// <summary>The client's ETag path: a matching tag gives NotModified, with no body read.</summary>
+    [Fact]
+    public async Task Client_handles_not_modified()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var client = read.Client();
+        var info = JsonSerializerOptionsFor.Element;
+        var first = await client.GetAsync("i/v1/records", info, null, cancel);
+        Assert.Equal(HubOutcome.Ok, first.Outcome);
+        var again = await client.GetAsync("i/v1/records", info, first.ETag, cancel);
+        Assert.Equal(HubOutcome.NotModified, again.Outcome);
+    }
+
+    private static bool PathMatches(string template, string path)
+    {
+        var t = template.Split('/');
+        var p = path.Split('/');
+        return t.Length == p.Length && t.Zip(p).All(x =>
+        {
+            var open = x.First.IndexOf('{', StringComparison.Ordinal);
+            return open < 0 ? x.First == x.Second : x.Second.StartsWith(x.First[..open], StringComparison.Ordinal);
+        });
+    }
+}
+
+/// <summary>Round WB1: reads a reply as a plain JSON element (for the client's generic path).</summary>
+internal static class JsonSerializerOptionsFor
+{
+    internal static readonly System.Text.Json.Serialization.Metadata.JsonTypeInfo<JsonElement> Element =
+        (System.Text.Json.Serialization.Metadata.JsonTypeInfo<JsonElement>)
+        JsonSerializerOptions.Default.GetTypeInfo(typeof(JsonElement));
+}

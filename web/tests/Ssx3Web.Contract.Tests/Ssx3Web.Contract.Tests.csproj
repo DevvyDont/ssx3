@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Round WB1 (WEB.md 3.5 H2, 8): the internal API's contract (web/contracts/internal-api.json) against the real
+       hub: tools/online/hub_stub.py on its deterministic fixture (HUB.md 40.7), started by the tests themselves.
+       Linux only (the hub's socket is AF_UNIX); python3 must be on PATH. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Round WB1: the hub on its fixture, and the fork's folders (tests/Shared). -->
+    <Compile Include="../Shared/*.cs" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Ssx3Web.Hub/Ssx3Web.Hub.csproj" />
+  </ItemGroup>
+</Project>

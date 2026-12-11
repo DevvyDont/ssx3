@@ -7,12 +7,15 @@
 #   web/build.sh restore         restore, updating the NuGet lock files
 #   web/build.sh build           build (Release; warnings are errors)
 #   web/build.sh test            the unit and component (bUnit) tests (xUnit v3 on Microsoft.Testing.Platform,
-#                                global.json's "test" runner)
+#                                global.json's "test" runner), then the contract tests
+#   web/build.sh contract        the internal API's contract (contracts/internal-api.json) against the real hub:
+#                                tools/online/hub_stub.py on its fixture (needs python3; Linux: a Unix socket)
 #   web/build.sh browsers [--with-deps]  Playwright's Chromium for the e2e tests; without sudo, missing system
 #                                libraries are unpacked into DEPS (apt-get download); CI passes --with-deps
 #   web/build.sh e2e             the Playwright end-to-end tests (axe-core on every page, the gallery's snapshots)
 #   web/build.sh vuln            fail on any vulnerable package, direct or transitive
-#   web/build.sh ci              what CI runs: restore --locked-mode, build, test, vuln, e2e (run browsers first)
+#   web/build.sh ci              what CI runs: restore --locked-mode, build, test, contract, vuln, e2e (run
+#                                browsers first)
 #   web/build.sh run [URL]       the site in Development on URL (default http://127.0.0.1:5280; the gallery is at
 #                                /dev/gallery); a Windows browser on the same PC reaches it through WSL's localhost
 #   web/build.sh dotnet ARGS...  the pinned dotnet, as is
@@ -110,7 +113,12 @@ case $cmd in
     dotnet) use_sdk; exec dotnet "$@" ;;
     restore) use_sdk; dotnet restore "$SLN" --force-evaluate ;;
     build) use_sdk; dotnet build "$SLN" -c Release ;;
-    test) use_sdk; dotnet test --project "$WEB/tests/Ssx3Web.Components.Tests" -c Release ;;
+    test)
+        use_sdk
+        dotnet test --project "$WEB/tests/Ssx3Web.Components.Tests" -c Release
+        dotnet test --project "$WEB/tests/Ssx3Web.Contract.Tests" -c Release
+        ;;
+    contract) use_sdk; dotnet test --project "$WEB/tests/Ssx3Web.Contract.Tests" -c Release ;;
     browsers)
         use_sdk; e2e_env
         dotnet build "$WEB/tests/Ssx3Web.E2E" -c Release
@@ -133,6 +141,7 @@ case $cmd in
         dotnet restore "$SLN" --locked-mode
         dotnet build "$SLN" -c Release --no-restore
         dotnet test --project "$WEB/tests/Ssx3Web.Components.Tests" -c Release --no-build
+        dotnet test --project "$WEB/tests/Ssx3Web.Contract.Tests" -c Release --no-build
         vuln
         dotnet test --project "$WEB/tests/Ssx3Web.E2E" -c Release --no-build
         ;;
