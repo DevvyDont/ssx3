@@ -4907,7 +4907,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.handle_call("DELETE")
 
 
-# ---- round LB2 (fork issue #20): the website's internal API (notes/online/WEB.md 3.5 H2-H6; HUB.md section 40) -----
+# ---- round LB2 (fork issue #20): the website's internal API (docs/online/WEB.md 3.5 H2-H6; HUB.md section 40) -----
 # JSON over HTTP on a Unix socket (--internal-sock; on the alpha VPS /srv/ssx3/web/sock/internal.sock: group ssx3web,
 # 0660), for the website's server only (Caddy never routes it). Every request carries the bearer secret the hub read
 # at its start (SSX3_INTERNAL_SECRET: a NAME=value line on its standard input, beside Discord's values; never an

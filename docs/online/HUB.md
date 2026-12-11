@@ -3037,3 +3037,295 @@ to its left. The fake back end (hubfake.cpp) puts both on your row.
 - **The gates:** classic race identical at -O0 and -O2 (3,000 ticks); fmt_check 0 SHORT; override_check 0
   findings; trap_check 0; odr_check 4 (the baseline's 4); pun_check 91 283 55 0 1 (the baseline); net_selftest
   PASSED; elf_check: the retail checksum and the hybrid build byte-identical; the win32 build links.
+
+## 40. LB2: the website's internal API (round LB2, 2026-12-10; fork issue #20; WEB.md 3.5 H2-H6)
+
+The hub's API for the website's server (WEB.md 3.5; the web's constraints, "Agreed for LB2", are built as agreed). JSON
+over HTTP on a Unix socket; the website's own container calls it, Caddy never routes it. This section is the contract:
+the website writes `web/contracts/internal-api.json` (OpenAPI 3.1) from it, and a change to a shape is a change here
+first. The game's `/v1` is unchanged, except that every records row now carries `deleted` (LEADERBOARDS.md 9.1).
+
+The code: tools/online/hub_stub.py, the section "round LB2" (`internal_route`, `internal_reads`, `internal_writes`,
+`InternalHandler`, `InternalServer`, `internal_start`, `records_fixture`, `internal_self_test`), the Records methods
+under "round LB2", and the shared rules it calls (below, 40.8).
+
+### 40.1 Running it
+| Option | What |
+|---|---|
+| `--internal-sock PATH` | serve the API on the Unix socket PATH. Without it the API is off (the default). On the alpha VPS (start-hub, when hub.env sets `SSX3_INTERNAL_SOCK`): `/web/sock/internal.sock` in the container, `/srv/ssx3/web/sock/internal.sock` on the box. `--exe` may then be left out: a hub that runs no races (tests; a race start is `503 no_server`) |
+| `--internal-secret FILE\|-` | the bearer secret: the `SSX3_INTERNAL_SECRET=VALUE` line of NAME=value lines (blank lines and `#` comments skipped; one pair of quotes around VALUE stripped) in FILE, or on the standard input (`-`, the default). The standard input is read once, to its end (10 s at most, 64 KB), and shared with `--discord-env -`: on the alpha VPS both come from `/etc/ssx3/discord.env` (the unit's `StandardInput=file:`). The hub never reads the secret from its environment: an `SSX3_INTERNAL_SECRET` there is removed at start (logged), so no race server inherits it |
+| `--internal-writes` | the writes (40.5) run. Without it every write is `403 writes_off` and `/i/v1/status` says `"internal_writes": false`. start-hub never passes it (D-WEB9: until P12's launcher) |
+| `--fixture DIR` | write the website's test data (40.7) and exit |
+| `--port 0` | the public API on a free loopback port (the tests'; one `--bind` address) |
+
+- **The socket:** made with umask 0117 and chmod 0660 after the bind, so its group is its folder's (setgid `sock/`,
+  group `ssx3web` on the box: OPS.md (private notes) section 14). A socket already at PATH (a hub's before) is removed first; any other
+  kind of file there leaves the API off. Removed at the hub's exit.
+- **The API stays off**, with one log line ("internal API: off (WHY)"), when: no `--internal-sock`; no secret, or one
+  shorter than 32 characters or not printable ASCII (`openssl rand -hex 32` gives 64); a file in the socket's way; the
+  bind fails; Windows (Python has no Unix sockets there). Never a default secret. On: "internal API: PATH (0660, group
+  G); writes ON|off".
+- **Its own server** (`InternalServer`: `socketserver.ThreadingMixIn` + `UnixStreamServer`, daemon threads): a thread
+  per connection, at most 16 at once (a 17th is closed at once); not the public API's connection cap (`--max-conns`) or
+  its rate limits. A request is read to its end (10 s time-out per read) before the hub's lock is taken, and its reply
+  is written after the lock is released. Replies are HTTP/1.0 with `Connection: close` (one request per connection).
+  `Host` is ignored.
+
+### 40.2 Auth, the writes' headers, the order of checks
+Every request, in this order:
+1. **`Authorization: Bearer <secret>`** (compared with `hmac.compare_digest`). Missing, another scheme, or wrong: `401
+   {"error": "unauthorized", "message": "The internal API needs its bearer secret."}`, the same reply for all.
+2. **The body:** `Transfer-Encoding` (chunked): `411 bad_request`; a `Content-Length` that is not a whole number >= 0:
+   `400 bad_request`; over 64 KiB (65,536 bytes): `413 too_large`; a short body: the connection is closed. A non-empty
+   body must be a JSON object (`400 bad_request`), on a GET too (where it is otherwise ignored).
+3. **A write** (any method other than GET):
+   - writes off: `403 writes_off`;
+   - `X-Actor` or `X-Reason` missing (or empty): `400 actor_required`;
+   - `X-Actor` not 1-12 ASCII digits (a hub account id: the website's signed-in admin or owner): `400 bad_request`;
+   - `X-Reason` not percent-encoded UTF-8 (the header ASCII, `%XX` decoding to valid UTF-8; `+` is a plus), or once
+     decoded not 1-200 characters, all spaces, or with a control character (Unicode category Cc): `400 bad_request`;
+   - `X-Request-Id` (optional) present but not 1-64 of `A-Z a-z 0-9 -`: `400 bad_request`.
+4. **The call:** no such path and method: `404 not_found` (with writes on and valid headers; with writes off any non-GET
+   is step 3's 403). Then the call's own checks (40.5).
+
+The hub checks the caller (the secret) only: whether the actor may do a thing (owner, moderator, admin) is the website's
+decision. Each write logs one line: `internal: METHOD PATH: WHAT; actor ACTOR[, request ID], reason 'REASON'` (the
+reason decoded, as a Python repr). No log line holds the secret, a token or an invite's code.
+
+### 40.3 Conventions
+- LEADERBOARDS.md 9.1's: UTF-8 JSON, `Content-Type: application/json`; times ISO 8601 in UTC to the second
+  (`"2026-12-10T15:20:31Z"`) or `null`; every error `{"error": WORD, "message": TEXT}` (TEXT for people), some with more
+  fields (40.6).
+- **Path segments** are percent-decoded (`/i/v1/invites/friend%201`). **Unknown query parameters** are ignored. **An
+  unknown field in a request body** is `400 bad_request`; a field of the wrong JSON type too (a boolean is not a
+  number). The website ignores unknown fields in replies, so a field the hub adds needs no new version.
+- **Account ids** are integers (JSON numbers); **Discord ids** are strings of digits.
+- **Caching:** the records' reads and `GET /i/v1/races/{run_key}` carry `ETag` (strong, quoted: the first 32 hex digits
+  of SHA-256 over the reply's JSON with sorted keys, the same as `/v1`'s) and `Cache-Control: no-cache`; `If-None-Match`
+  with that tag (a comma-separated list is fine) gives `304` with no body. Every other reply, errors included:
+  `Cache-Control: no-store`.
+- **Keyset lists** (accounts, races, runs, the moderation log, crash reports): `{"items": [...], "next": STRING|null}`;
+  the next page is `after=<next>` with the same filters. `next` is opaque (base64url JSON of the last item's sort key);
+  a malformed one is `400 bad_request`. `limit`: 1-100, default 50 (else `400 bad_request`).
+- **Idempotent writes:** a write whose result already holds answers `200` with `"changed": false` and the object's state
+  (banning a banned account, restoring a restored run, the same name again, ending a race that has ended).
+
+### 40.4 The objects
+**Account** (`account_json`):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | int | the hub account id |
+| `name` | string | the rider name (`""`: none chosen yet) |
+| `name_set` | bool | a name was chosen |
+| `provider` | string | `discord` (the alpha), `email`, `dev` (a test name) |
+| `created_at` | time | the account's creation |
+| `invite` | string | the note of the invite it used (`""`: none) |
+| `banned`, `ban_reason` | bool, string | banned, and why (`""`) |
+| `lobby` | string\|null | the lobby code it is in |
+| `racing` | bool | in a race under way |
+| `signed_in` | bool | its game holds the event stream now (online) |
+| `build`, `build_label` | string | the build its game last called with, and as the game shows it (`""`) |
+| `name_changed_at` | time\|null | its last rename (null: never renamed since the cooldown began) |
+| `name_cooldown_until` | time\|null | when it may rename again (null: now) |
+| `families` | list | (one account's read, and the export) its devices' sign-ins: `{id, device, created_at, last_used_at, expires_at}`, oldest first: never a token or a hash |
+| `discord_id`, `discord_name` | string | **only** in the account list and the export |
+
+**Track** (a recorded race's): `{pack, location, code, title, type, peak}`: `pack` -1 for SSX 3's own (a Track Pack: its
+number, `code` `""`), `location` (SSX 3's 0-16), `code` (`ARA1` .. `EBC3`), `title` ("Snow Jam"), `type` (the course's:
+`race`, `slopestyle`, `bigair`, `superpipe`, `backcountry`, `marathon`; `""`), `peak` (1-3, or null).
+
+**Race** (the races table; `race_json`):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `run_key` | string | the race's id: its run folder `race<N>_<port>_<start YYYYmmdd-HHMMSS>` |
+| `started_at`, `ended_at` | time | |
+| `outcome` | string | `finished`, `ended` (by the host), `crashed`, `called_off`, `failed`, `lost` (the hub stopped during it) |
+| `track` | Track | |
+| `event`, `event_name` | string | `race` "Race", `slopestyle` "Slopestyle", `bigair` "Big Air", `superpipe` "Super Pipe", `freeride` "Free Ride", `bcjam` "Backcountry", `peakrace` "Marathon Race", `peakjam` "Marathon" |
+| `format` | string | `jam`, `showoff`, `""` |
+| `from_lobby` | bool | a lobby's race (else Quick Match) |
+| `humans`, `ai`, `heats` | int | riders, AI riders, heats run |
+| `build`, `build_label` | string | the race server's build |
+| `epoch` | string | the records' epoch it went in |
+| `board` | string\|null | its board (null: none; `board_why` says why in one race's read) |
+| `riders` | list | **RaceRider**s, slot order, AI and DNF too |
+| `rules`, `board_why` | object, string | (one race's read only) the race's rules; why it has no board (`""`) |
+
+**RaceRider:** `slot` (0-5), `ai` (bool), `name` (the account's name now, through the records' one rule: "Deleted rider"
+for a deleted account; "AI rider" for AI), `name_at_time` (the name it raced under; "Deleted rider" for a deleted
+account), `deleted` (bool), `character` (0-9), `character_name`, `place`, `finished`, `dnf`, `auto` (the bot rode its
+finish), `time_ms` (-1: none), `score` (-1: none), `match_total` (a match's total, or null). One race's read adds
+`heats` (`{heat, place, value, dnf, auto}`) and `runs` (its runs on the board: `{run_id, heat, value}`, removed ones
+left out).
+
+**LiveRace** (`/i/v1/races/live`): `id` (the hub's race number), `run_key`, `port`, `state` (`allocating`, `loading`,
+`racing`, `done`), `started_at`, `event`, `event_name`, `format`, `track` (`{pack, location, title, code}`), `riders`
+(the humans: `{slot, id, name}`), `ai`, `lobby` (code or null), `board`, `ended_by_host`.
+
+**Run** (the moderation's; `run_admin_json`): LEADERBOARDS.md 9.3's row (`rank` null), plus `account_id`,
+`name_at_time`, `removed` (null, or `{at, by, reason}`), `board`, `board_name`, `kind` (`time_ms`, `score`), `best` (it
+is the account's best on its board now) and `rank` (that best's rank; null when not `best`).
+
+**ModEntry:** `id`, `at`, `actor` (the X-Actor, or `ops` for the admin socket), `action` (`remove`, `restore`), `target`
+("run 41", "account 7, board race-ara1", "account 7, every board"), `reason`, `runs` (changed), and the target as
+fields: `run_id`, `account_id`, `board` (`"all"` for every board), each null when not in the target.
+
+**Crash:** `id` (`YYYYmmdd-HHMMSS_acc<id>_<n>`), `account_id`, `name`, `deleted`, `received_at`, `size` (bytes), `kind`
+(`crash`, ...), `build`; one report's read adds `text` (the whole report, UTF-8).
+
+**Invite:** `note`, `created_at`, `used` (bool), `used_at` (null), `used_by` (null, or `{id, name, deleted}`). Never a
+code, except once in the reply that makes it.
+
+### 40.5 The calls (all under `/i/v1`)
+Reads (GET):
+
+| Call | Query | Reply |
+|---|---|---|
+| `/status` | | `{status (the /v1/status payload), internal_writes, alpha, builds [{id, label}], builds_any, data [hash], maintenance {on, message}, max_races (0: none), races_live, accounts, signed_in, lobbies, searching, invites_unused, records {on, epoch}, crash_reports (bool), started_at (the API's start), uptime_s}` |
+| `/accounts` | `query` (a substring of the rider or Discord name, any case, or an exact account or Discord id; 64 characters), `after`, `limit` | `{items: [Account with discord_id, discord_name], next}`, by id |
+| `/accounts/{id}` | | `{account: Account with families}`; `400` not digits, `404` none |
+| `/accounts/by-discord/{discord_id}` | | `{status: "ok"\|"banned", id}`, or `{status: "banned"}` (a banned Discord id with no account) or `{status: "none"}`; `banned`: the account is banned or its Discord id is. Always 200 (`400`: not 1-25 digits) |
+| `/accounts/by-name/{name}` | | `{status: "ok"\|"banned", id, name}` (`name` the canonical spelling) or `{status: "none"}`. The name-taken check's match (case-insensitive, the whole name); a deleted account is `none`. Always 200 |
+| `/names/{name}` | `account` (optional: the account renaming; then the cooldown and the test-name rule apply) | `{name, status, message, suggestions?, until?}`: `status` `free`, `taken` (+`suggestions`: 3 free names), `reserved`, `invalid`, `cooldown` (+`until`), `not_allowed` (a test account). The same check as `/v1/names` and `PUT /v1/me/name` (H3). Always 200 (`404`: no such `account`) |
+| `/accounts/{id}/records` | `epoch` | `/v1/me/records`' reply for that account (`bests_json`), ETag. An account with no runs (or none): `"bests": []` |
+| `/accounts/{id}/export` | | `{export: {generated_at, account (Account with families, discord_id, discord_name, riders, looks), invite ({note, used_at} or null), runs [{run_id, board, board_name, epoch, value, kind, character, name_at_time, at, run_key, heat, build, removed: null\|{at, reason}}], races [RaceRider + {run_key, started_at, outcome, event, track}], crash_reports [Crash with text]}}` |
+| `/invites` | | `{items: [Invite]}`, oldest first (not paged) |
+| `/races/live` | | `{items: [LiveRace]}` |
+| `/races` | `account`, `track` (a location code, any case), `event`, `outcome` (`results`: finished and ended, the default; `all`: any but under way), `after`, `limit` | `{items: [Race], next}`, newest first (`started_at`, then `run_key`) |
+| `/races/{run_key}` | | `{race: Race with rules, board_why, riders' heats and runs}`, ETag; `404` none |
+| `/records` | `epoch` | `/v1/records`' reply, the same function, ETag |
+| `/records/{board}` | `epoch`, `limit` (1-50, 25), `offset` or `page`, `around` (an account id: `around`, the rows around its row), `viewer` (an account id: its rows `you`, and `viewer_row`) | `/v1/records/{board}`'s reply, the same function and paging, ETag |
+| `/runs` | `account`, `board`, `epoch`, `removed` (`true`: removed only; `false`: none removed), `after`, `limit` | `{items: [Run], next}`, newest first (by run id) |
+| `/runs/log` | `after`, `limit` | `{items: [ModEntry], next}`, newest first |
+| `/runs/{run_id}` | | `{run: Run}`; `404` none |
+| `/crashes` | `after`, `limit` | `{items: [Crash], next}`, newest first; `404` when the hub keeps no crash reports |
+| `/crashes/{id}` | | `{crash: Crash with text}`; `404` none (or a malformed id) |
+
+Writes (need `--internal-writes`, `X-Actor`, `X-Reason`; each returns the new state and `changed`):
+
+| Call | Body | Reply | Errors |
+|---|---|---|---|
+| `PUT /accounts/{id}/name` | `{name, force?}` (`force`: an admin's rename, no cooldown check, and it starts none) | `{account, changed}` (the same name: `changed` false) | `400 invalid`; `409 reserved`, `409 taken` (+`suggestions`), `409 cooldown` (+`until`), `409 not_allowed` (a test account); `404` |
+| `POST /accounts/{id}/kick` | none | `{account, changed}` (`changed`: it was signed in) | `404` |
+| `POST /accounts/{id}/revoke` | none | `{account, changed}`: every device signed out (`changed`: any) | `404` |
+| `POST /accounts/{id}/ban` | none | `{account, changed}`: banned (the reason: X-Reason, 80 characters) and signed out; a ban keeps its first reason | `404` |
+| `POST /accounts/discord:{discord_id}/ban` | none | a Discord id with no account: `{discord_id, status: "banned", changed}`; with an account: as `{id}/ban` | `400` not digits |
+| `POST /accounts/{id}/unban`, `/accounts/discord:{discord_id}/unban` | none | as `ban`: `{account, changed}` or `{discord_id, status: "none", changed}` | |
+| `POST /accounts/{id}/delete` | none | `{id, account: null, changed: true}`: the account, its sign-ins and Discord link gone; its runs stay ("Deleted rider") | `404` (also a second time) |
+| `DELETE /accounts/{id}/families/{family_id}` | none | `{account, changed}`: that device signed out | `404` (no such sign-in on that account) |
+| `POST /invites` | `{note?}` (printable ASCII, 60 characters; default "invite N") | `{invite: {code, note, created_at}, changed: true}`: **the code once**, only here | |
+| `DELETE /invites/{note}` | none | `{note, withdrawn, changed}`: the unused invites with that note withdrawn | |
+| `PUT /maintenance` | `{message}` (1-200 characters) | `{maintenance: {on, message}, changed}`: the kill switch's level 1 | `400` |
+| `DELETE /maintenance` | none | `{maintenance: {on: false, message: ""}, changed}` | |
+| `POST /races/{id}/end` | none | `{race: LiveRace, changed}`: the host's End match, from the hub | `404` |
+| `POST /races/all/end` | none | `{ended: [race ids], changed}` | |
+| `POST /runs/{run_id}/remove`, `/restore` | none (the reason: X-Reason) | `{run: Run, changed}`; logged in the moderation log with X-Actor | `404` |
+| `POST /accounts/{id}/runs/remove`, `/restore` | `{board}` (a board id, or `"all"`) | `{account_id, board, runs (changed), changed}` | `400` no board; `404` no such board |
+
+A write's reason is always `X-Reason`; no body carries one (WEB.md's table had `{reason}` on the runs' calls).
+
+### 40.6 Errors
+| Status | `error` | When |
+|---|---|---|
+| 400 | `bad_request` | a malformed id, query, cursor, header, body or field (`message` says which) |
+| 400 | `actor_required` | a write without `X-Actor` or `X-Reason` |
+| 400 | `invalid` | a rename: not 3-12 of letters, digits, `-` and `_`, starting with a letter or digit |
+| 401 | `unauthorized` | no bearer, or a wrong one |
+| 403 | `writes_off` | a write without `--internal-writes` |
+| 404 | `not_found` | no such call, account, race, run, board, epoch, crash report, sign-in |
+| 409 | `taken`, `reserved`, `cooldown`, `not_allowed` | a rename (40.5) |
+| 411 | `bad_request` | a chunked body |
+| 413 | `too_large` | a body over 64 KiB |
+| 500 | `server_error` | a bug: logged as "hub: TYPE in METHOD PATH" |
+| 503 | `records_off` | the hub keeps no records |
+
+Two replies come from Python's http.server itself, as an HTML page (not JSON): `501` for a method other than GET, POST,
+PUT, PATCH and DELETE, and `400` for a request line or headers it cannot parse.
+
+### 40.7 The fixture (`--fixture DIR`; WEB.md 3.5 H6)
+`python3 tools/online/hub_stub.py --fixture DIR` writes `DIR/state/hub_state.json`, `DIR/state/results.db` and
+`DIR/crash/` and exits (stdlib only, Python 3.11 / 3.12, no game data, no disc; about 0.2 s). It runs the hub's own code
+(races from made-up server logs through `Race.records_start` / `record_heats` / `finish`, `Records.moderate`, the admin
+verbs) on a fixed clock from 2026-12-01T12:00:00Z with fixed ids, seeds and order: two runs give the same bytes, so
+ETags are stable. Old files in DIR are replaced. It holds:
+- **Accounts** 1001-1061, Discord ids `100000000000000000 + id` (Discord names `fixture_<id>`):
+  - 1001 Zephyr (two devices: sign-ins `fx1001a`, `fx1001b`, expiring 2036-01-01), 1002 Kestrel, 1003 Nimbus;
+  - 1004 renamed Glacier -> **Avalanche** (raced as Glacier: race history shows `name_at_time` "Glacier", boards
+    "Avalanche"; in its rename cooldown);
+  - 1005 Hailstorm, **banned** ("fixture: a ban");
+  - 1006 Gone_Rider, **deleted** (its runs read "Deleted rider", `deleted` true; by-name and by-discord `none`);
+  - 1007 Twelve_Chars (12 characters, the maximum);
+  - 1008-1061 Slope01 .. Slope54.
+  - The others never renamed (`name_changed_at` null: free to rename once).
+- **Invites:** each account's used one (note "fixture"), one unused ("fixture-unused"); a banned Discord id with no
+  account, `100000000000009999`.
+- **Epochs:** `preview` ("Preview", ended 2026-12-02T12:00:00Z: race-ara1 and race-bra2, 2 rows each) and `alpha`
+  ("Alpha", current).
+- **Boards (alpha):** race-ara1 with 58 rows (more than 50; Slope20 and Slope21 tie), race-bra2 with 3 rows (Zephyr and
+  Kestrel tie at #1), bigair-aba1 with 3; the other 23 boards empty (e.g. `superpipe-ehp3`).
+- **Runs:** run 63 (Slope54, race-ara1) removed by `ops`; run 62 (Slope53) removed and restored by 1001; the moderation
+  log's 3 entries.
+- **Races** (15): `race1_37401_20261201-130100` .. `race15_37415_20261202-131600`: 2 humans + 4 AI (an AI DNF) and 2 + 4
+  in the preview; a 6-human Snow Jam (Twelve_Chars a DNF); 9 six-human Snow Jams (the Slopes); Metro-City of 3 humans
+  and 3 AI; a 2-heat Big Air Jam at Crow's Nest (`race14_37414_20261202-130600`: heats, runs, AUTO, a DNF); Snow Jam of
+  3 humans (one deleted, one banned) and 3 AI (an AI DNF).
+- **A crash report:** `20261202-130000_acc1001_1` (made-up text).
+
+A hub on it for the website's tests (CI; only the secret on the standard input: no Discord values, no disc, no race exe,
+no public port; a free loopback port for `/v1`; the cooldown long, so the fixture's cooldown dates never pass):
+```sh
+python3 tools/online/hub_stub.py --fixture "$FX"
+printf 'SSX3_INTERNAL_SECRET=%s\n' "$SECRET" | python3 tools/online/hub_stub.py --port 0 \
+    --state "$FX/state/hub_state.json" --crash-dir "$FX/crash" --runs "$FX/runs" \
+    --internal-sock "$FX/internal.sock" --internal-writes --name-cooldown 4000000000
+```
+- `$SECRET`: 32+ printable ASCII characters (`openssl rand -hex 32`). The socket is ready when it exists (the hub logs
+  "internal API: ..."); stop the hub with SIGTERM (it removes the socket). Writes change the fixture's files: build a
+  fresh one (or copy one) for each test run.
+- A Unix socket's path is short (108 bytes on Linux): keep `$FX` short (e.g. `mktemp -d`).
+- The ETags depend only on the data (and the hub's code: a new field changes them).
+
+### 40.8 One implementation of each rule
+- **Records reads:** `boards_json`, `board_json`, `bests_json` (both APIs), with `records_epoch` and `records_paging`
+  (the API v1's epoch and paging checks, shared); every rider name through `rider_shown`.
+- **Names (H3):** `name_verdict` (the form, the reserved list, a test account, another's name, the cooldown) behind `GET
+  /v1/names`, `PUT /v1/me/name`, `/i/v1/names` and the rename; `name_take` sets it.
+- **Admin verbs:** `account_kick`, `account_revoke`, `account_ban`, `account_unban`, `discord_ban`, `account_delete`,
+  `invite_make`, `invite_withdraw`, `maintenance_set`: the admin socket's commands (and ctl's revoke) call them too.
+  `revoke_family` (a device's sign-out) is the one `/v1/auth/logout` uses; `Race.end_by_host` the lobby's End match;
+  `Records.moderate` the admin's `records remove|restore`.
+- One change for the admin socket: banning a banned account answers "already banned" and keeps its first reason (the
+  admin's `ban` overwrote the reason before).
+
+### 40.9 Checks (round LB2)
+- **The stub:** `--self-test` OK, with `internal_self_test`: the fixture built twice (byte-identical state and
+  results.db; also across two processes), a hub on it over a real socket: off without a secret, with a short one, with a
+  file in the socket's way; a stale socket replaced; 0660; no bearer and a wrong one the same 401; writes off 403; each
+  bad X-Actor / X-Reason / X-Request-Id 400; an unknown body field 400; every call's answer and main errors; the records
+  equal to /v1's (bodies and ETags; 304); the fixture's cases (deleted, renamed, banned, 58 rows, ties, an empty board,
+  two epochs, a removed and a restored run, AI and DNF riders, the heats event); idempotent writes; no invite code in
+  the log; the public API never serves /i/v1. The presence self-test is still timing-sensitive (the unchanged stub
+  failed it in 1 of 4 runs on this PC; this round's passed 4 of 4).
+- **The fuzz:** hub_fuzz.py, seeds 1-4: 3,000 public calls and 1,000 on the socket each, plus junk, a flood (40 tried,
+  18-19 taken, then served again) and 8 slow senders (dropped at 10 s): OK (no 500, no hang, no traceback, no secret in
+  the log). It first found tracebacks from a caller that hangs up before its reply (EPIPE comes at once on AF_UNIX): the
+  internal server now drops those quietly (`InternalHandler.reply`, `InternalServer.handle_error`).
+- **start-hub's form:** hub_vps_test.py OK (stdin: Discord's values and the secret in one read; the socket 0660 with the
+  folder's group; writes off), and with `--env` (no standard input: the API off, logged).
+- **A Linux hub race** (-O2, null back ends; the stub with `--state` and the internal API on): one client signs in,
+  starts a lobby alone (5 AI) on Snow Jam, rides to the finish (4:01.00, sixth; "lbtest #1 NEW BEST"); then
+  `/i/v1/records/race-ara1` equals `/v1/records/race-ara1` byte for byte, `/i/v1/races` lists the race and
+  `/i/v1/races/{run_key}` gives it (200, an ETag, `no-cache`): 6 riders, 5 AI, the human's run id 1.
+- **The Windows check:** `hub_check.sh --profile pc --humans 3 --frames 120` (-O2 win32, the stub of this round
+  without the internal API: the game's path unchanged): PASS, every milestone, 3 exits 0, the race tables equal on
+  every machine; `check_records`: "race-ara1 read back through the API v1: hcyou #1 new best (now #1), Partner2 #2
+  new best (now #2), Partner1 #3 new best (now #3)".
+- **Python 3.11:** only 3.12 is on this PC; the three scripts were checked for 3.12-only syntax (f-strings with the same
+  quotes inside, backslashes or comments in a replacement field, a single-quoted f-string over two lines): none. Only
+  the standard library.
+- **The deployment files:** `sh -n start-hub`, `bash -n install.sh`. Not run on the box (nothing changes there until the
+  website deploys).
+- **Not run:** the C/C++ gates (elf_check, the classic race, fmt / override / trap / odr / pun checks): this round
+  changes only Python and the VPS's shell and unit files.

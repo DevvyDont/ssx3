@@ -211,7 +211,9 @@ These land in the hub first, each with self-tests, and `hub_check.sh` must still
 - **2026-12-10: built by the game session's round LB1** (fork issue #20, the 0.6.0 update; fork d92168c4). The
   contract is LEADERBOARDS.md section 9 (API v1: `/v1/records`, `/v1/records/{board}`, `/v1/me/records`, errors, the
   26 boards) and its tables are section 10.2; they replace the proposal below. Moderation is an ops command until H2
-  (section 10.4). What the web asked for, and LB1 agreed to: one
+  (section 10.4). Live on the alpha since 0.5.1 (epoch `alpha`). Agreed next (2026-12-10): a `deleted` field on every
+  row (the site links a name to its profile only when it is false), race reads through the same `shown_name`, and
+  `bests_json` / `board_json` with an explicit account over H2. What the web asked for, and LB1 agreed to: one
   query function per read, taking the account explicitly, with one JSON row shape served on the game's
   `/v1/records*` and later on this internal API as `/i/v1/records*`; URL-safe board ids with metadata (game or
   pack, peak, event, COURSES key and title, value kind, better, entry count, current epoch, updated_at / ETag); raw
@@ -241,7 +243,8 @@ These land in the hub first, each with self-tests, and `hub_check.sh` must still
 - Backups: `ssx3-ops backup` already tars state/, so results.db rides along. Use `sqlite3 .backup` or the
   `VACUUM INTO` API for a consistent copy instead of tarring a live WAL file.
 
-**H2. The internal API.** JSON over HTTP on a **Unix socket**, not TCP:
+**H2. The internal API.** JSON over HTTP on a **Unix socket**, not TCP. *2026-12-10: the game session's round LB2
+(the 0.6.0 update) builds H2-H6 from this section; the web's constraints it was sent are under "Agreed for LB2" below.*
 - the socket is `/srv/ssx3/web/sock/internal.sock`, mode 0660, group `ssx3web`;
   - `sock/` is a dedicated directory, setgid, group `ssx3web`, so the socket the hub creates (running as `ssx3`)
     inherits the group;
@@ -256,8 +259,63 @@ Requests carry:
   no environment and on no disk the ssx3 uid can read (D-WEB9);
 - `X-Actor: <web account id>` and `X-Reason: <text>` on every write. The hub logs them next to the action.
 
-The contract lives in the fork as an OpenAPI document (`ssx3/web/contracts/internal-api.yaml`), checked by tests on
-both sides.
+The contract lives in the fork as an OpenAPI 3.1 document in JSON (`ssx3/web/contracts/internal-api.json`; JSON, not
+YAML, so a stdlib Python test can load it), checked by tests on both sides. LB2 writes the API's reference as a
+HUB.md section; the web writes the contract from it, and its contract tests start the real hub on LB2's fixture.
+
+**Agreed for LB2 (sent to the game session, 2026-12-10).** The web's constraints, so the two sides meet:
+- **Socket and box.**
+  - `sock/` is owner ssx3, group ssx3web, mode 2750 (setgid). The web only searches it, so it can't drop files there.
+  - The socket is chmod 0660 after bind. At start the hub unlinks a stale file only if it is a socket.
+  - LB2's install.sh makes the `ssx3web` group and the folder. The `ssx3web` user, its container and its unit come
+    with the web's deploy.
+- **Its own server:** a threading `UnixStreamServer`, separate from the public connection cap and the per-address
+  rate limits.
+  - `client_address` is `''` on AF_UNIX, so the public handler's `addr()` and `BaseHTTPRequestHandler`'s
+    `address_string()` / `log_request` would raise there.
+  - A handler timeout of about 10 s; request bodies up to 64 KiB.
+  - The request is read before the hub's lock is taken, and the reply is written after it is released.
+  - The hub ignores Host. Keep-alive or close: the web handles both.
+- **The secret:** one new key, `SSX3_INTERNAL_SECRET` (64 hex chars, `openssl rand -hex 32`), in the stdin stream the
+  unit already gives the hub (`/etc/ssx3/discord.env`).
+  - Missing or shorter than 32 chars: the socket stays off and the hub logs a line. There is never a default.
+  - `hmac.compare_digest`; a missing bearer and a wrong one both get 401 `unauthorized`.
+  - The web reads the same file on its own stdin (section 3.6): one secret, one rotation point.
+- **Tests:** a documented command starts the hub with only that key in the stream: no Discord values, no disc, no
+  race exe, no public port; stdlib only, Python 3.11 (the image) and 3.12 (GitHub's ubuntu-24.04). The web's CI runs
+  it (and then watches hub_stub.py's path).
+- **Writes (D-WEB9):** write verbs dispatch only with an explicit flag, which start-hub leaves off until P12's
+  Landlock launcher lands.
+  - With the flag off, every write gets 403 `writes_off`, and `/i/v1/status` says `"internal_writes": false`, so the
+    site hides admin actions honestly.
+  - **The hub checks the caller (the bearer) only.** Owner, moderator and admin are the web's decision (roles live
+    in web.db).
+  - `X-Actor`: a hub account id, digits only.
+  - `X-Reason`: percent-encoded UTF-8; 1-200 characters once decoded; no control characters.
+  - Either header missing on a write: 400 `actor_required`.
+  - An optional `X-Request-Id` (`[A-Za-z0-9-]`, at most 64) is logged with them; web.db's audit_log stores the same id.
+  - Writes are idempotent where that fits (banning a banned account: 200, `"changed": false`) and return the object's
+    new state.
+- **Shapes:** LEADERBOARDS.md section 9's conventions everywhere (UTF-8 JSON, ISO 8601 UTC to the second,
+  `{"error": WORD, "message": TEXT}`).
+  - `/i/v1/records*` return exactly what `/v1/records*` return, from the same functions, plus `around={account id}`.
+  - ETag / If-None-Match (304) on the records reads and on `/i/v1/races/{run_key}`.
+  - Keyset lists (accounts, races, crashes): `{"items": [...], "next": "<opaque>" | null}`, then `after=next`;
+    `limit` defaults to 50 and is at most 100.
+  - by-name matches with the name-taken check's normalisation and returns
+    `{"status": "ok"|"banned"|"none", "id", "name"}` (the canonical spelling, so `/riders/zephyr` redirects to
+    `/riders/Zephyr`). by-discord returns `{"status", "id"}` only. Both return 200, with `none` instead of a 404.
+  - Rename errors use `/i/v1/names`' words (taken, reserved, cooldown with `until`: 409; invalid: 400).
+  - An unknown field in a request body gets 400. The web ignores unknown response fields, so an added field needs no
+    version bump.
+- **The fixture** is deterministic (a fixed clock, ids and order, so ETags are stable), stdlib only, with no game
+  data. It holds:
+  - riders: normal ones, a banned one, a deleted one, a renamed one, and a name at the maximum length;
+  - two epochs, one of them ended;
+  - boards: one with more than 50 rows, a tie, an empty board;
+  - a removed run and a restored one;
+  - races with AI and DNF riders, and a heats event;
+  - two devices on one account; an invite; a made-up crash text.
 
 Endpoints (v1):
 
@@ -267,6 +325,7 @@ Endpoints (v1):
 | `GET /i/v1/accounts?query=&after=&limit=` | The account list (admin) | Keyset paging. Discord id and name only in this admin view |
 | `GET /i/v1/accounts/{id}` | One account: name, created, invite note, banned, lobby, racing, signed in, build, families (id, created, last used, expires; never hashes) | Admin, and the account owner (the web checks which) |
 | `GET /i/v1/accounts/by-discord/{discord_id}` | Account id + status (ok, banned, none) | Web sign-in. Returns nothing else |
+| `GET /i/v1/accounts/by-name/{name}` | Account id + status, for `/riders/{name}` (agreed with the game session, 2026-12-10) | Internal only. Returns nothing else |
 | `GET /i/v1/names/{name}` | free, taken, reserved, invalid, cooldown (with until) | Feeds async validation |
 | `PUT /i/v1/accounts/{id}/name` | Rename with the hub's rules | Owner (cooldown applies) or admin (`force`, audited) |
 | `POST /i/v1/accounts/{id}/kick`, `/ban`, `/unban`, `/revoke`, `/delete` | The admin socket's verbs, structured | `ban` also accepts `discord:ID` before an account exists (as today) |
@@ -299,8 +358,11 @@ dashboard circuit is open, and the polling stops when the circuit auto-pauses. T
   - Scope `identify` only. PKCE if Discord accepts it; verify.
   - Callback path `/signin-discord`, **registered as a second redirect URI in the existing Discord application**
     (a user action: Q-WEB3).
-  - The secret comes to the web through systemd `LoadCredential=` from `/etc/ssx3/web-discord.env` (root 0600). It
-    never goes in environment variables or the image.
+  - The Discord secret (the same application as the hub's) and the internal API's secret come to the web on its
+    **standard input at start**, from the hub's own `/etc/ssx3/discord.env` (root 0600: `StandardInput=file:` and
+    `docker run -i`, as the hub does since DP2). They never go in environment variables, a credentials folder
+    mounted into the container, or the image. (2026-12-10: this replaces a `LoadCredential=` from a separate
+    `web-discord.env`; a credentials folder is root-only, and stdin keeps one copy of each secret.)
 - **After Discord** (`GET /i/v1/accounts/by-discord/{id}`):
   - `ok`: sign in.
   - `banned`: a "This account can't sign in" page.
@@ -830,7 +892,7 @@ ssx3/web/
   ART.md                         every served asset and its origin (a test enforces it: section 13)
   tools/fonts.sh                 the fonts, rebuilt from pinned google/fonts files
   Directory.Packages.props, global.json, .editorconfig, NuGet lock files
-  contracts/internal-api.yaml    the hub <-> web contract (OpenAPI)
+  contracts/internal-api.json    the hub <-> web contract (OpenAPI 3.1, JSON)
   src/
     Ssx3Web/                     the Blazor Web App (pages, Components/Hub/, wwwroot/css|fonts|art)
     Ssx3Web.Hub/                 the internal-API client (Unix socket HttpClient, typed models, caching)

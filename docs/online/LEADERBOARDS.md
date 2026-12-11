@@ -150,10 +150,12 @@ the user wants them.
 ## 9. API v1: the records (for the website and the game; round LB1)
 
 The hub serves these on its HTTP API, beside the game's calls: on the alpha `https://<the alpha's domain>/v1/...`
-(Caddy routes `/v1/*` to the hub). The website's server will call the same reads over the hub's internal API later
-(WEB.md H2, `/i/v1/records*`): the hub builds every reply below in one function per read, which takes the viewer and
-the account explicitly (`boards_json`, `board_json`, `bests_json` in tools/online/hub_stub.py), so both APIs give the
-same JSON. This section is the contract: a change to a shape is a change here first.
+(Caddy routes `/v1/*` to the hub). The website's server calls the same reads over the hub's internal API (round
+LB2: `/i/v1/records*`, HUB.md section 40): the hub builds every reply below in one function per read, which takes the
+viewer and the account explicitly (`boards_json`, `board_json`, `bests_json` in tools/online/hub_stub.py, with the
+shared epoch and paging checks `records_epoch`, `records_paging`), so both APIs give the same JSON (and ETags). The
+race reads (a rider's race history, one race's result) are the internal API's only (9.8). This section is the
+contract: a change to a shape is a change here first.
 
 ### 9.1 Conventions
 - **JSON**, UTF-8, `Content-Type: application/json`. Times are ISO 8601 in UTC to the second (`"2026-12-10T15:20:31Z"`).
@@ -163,6 +165,9 @@ same JSON. This section is the contract: a change to a shape is a change here fi
 - **Never an id that leads to a person:** no account id, no Discord id or name, in any reply. Rows carry the rider
   name the account has **now** (a rename shows on every board at once), and a deleted account's rows read
   `"Deleted rider"`. `run_id` (a run's number) and `run_key` (its race) identify runs, not accounts.
+- **`deleted`** (round LB2): every row (boards, bests, and the internal API's race riders, runs and crash reports)
+  says whether its account was deleted (`true`: the name reads "Deleted rider"; the website links a rider's name only
+  when it is `false`). One function decides the name and the flag for every read (`rider_shown`).
 - **Values are raw:** `kind` says which: `time_ms`, the finish time in milliseconds on the game's clock (60 ticks a
   second: the finish tick x 1000 / 60, rounded down), shown `m:ss.cc`; or `score`, the event's points. `better` says
   the order: `lower` (times) or `higher` (scores).
@@ -234,13 +239,16 @@ Query (all optional):
   "offset": 0,
   "limit": 25,
   "rows": [
-    {"rank": 1, "run_id": 41, "name": "Zephyr", "character": 4, "character_name": "Zoe", "value": 113333,
+    {"rank": 1, "run_id": 41, "name": "Zephyr", "deleted": false, "character": 4, "character_name": "Zoe",
+     "value": 113333,
      "at": "2026-12-10T15:20:31Z", "build": "0.5.0-alpha+b5f7075d", "build_label": "ALPHA 0.5.0 (b5f7075d)",
      "epoch": "alpha", "run_key": "race7_37401_20261210-151812", "heat": 1, "you": false},
-    {"rank": 2, "run_id": 17, "name": "Kestrel", "character": 8, "character_name": "Psymon", "value": 115000,
+    {"rank": 2, "run_id": 17, "name": "Kestrel", "deleted": false, "character": 8, "character_name": "Psymon",
+     "value": 115000,
      "at": "2026-12-10T14:02:10Z", "build": "0.5.0-alpha+b5f7075d", "build_label": "ALPHA 0.5.0 (b5f7075d)",
      "epoch": "alpha", "run_key": "race3_37400_20261210-135955", "heat": 2, "you": false},
-    {"rank": 3, "run_id": 9, "name": "Deleted rider", "character": 0, "character_name": "Moby", "value": 126666,
+    {"rank": 3, "run_id": 9, "name": "Deleted rider", "deleted": true, "character": 0, "character_name": "Moby",
+     "value": 126666,
      "at": "2026-12-10T13:41:02Z", "build": "0.5.0-alpha+b5f7075d", "build_label": "ALPHA 0.5.0 (b5f7075d)",
      "epoch": "alpha", "run_key": "race1_37400_20261210-133844", "heat": 1, "you": false}
   ],
@@ -260,6 +268,7 @@ A row's fields:
 | `rank` | the rank (9.1's tie rule) |
 | `run_id` | the run's number (the moderation's handle) |
 | `name` | the account's rider name now; `"Deleted rider"` |
+| `deleted` | the account was deleted (round LB2): `name` is `"Deleted rider"`; link a name only when false |
 | `character`, `character_name` | the rider ridden: 0-9 (Moby, Kaori, Allegra, Mac, Zoe, Griff, Elise, Nate, Psymon, Viggo) |
 | `value` | ms (`time_ms`) or points (`score`) |
 | `at` | when the run went in (its heat's end) |
@@ -276,7 +285,8 @@ Query: `epoch` (optional). The viewer's best on each board it has a row on, with
   "epoch": "alpha",
   "bests": [
     {"board": "race-ara1", "board_name": "Snow Jam - Race", "kind": "time_ms", "entries": 3,
-     "rank": 1, "run_id": 41, "name": "Zephyr", "character": 4, "character_name": "Zoe", "value": 113333,
+     "rank": 1, "run_id": 41, "name": "Zephyr", "deleted": false, "character": 4, "character_name": "Zoe",
+     "value": 113333,
      "at": "2026-12-10T15:20:31Z", "build": "0.5.0-alpha+b5f7075d", "build_label": "ALPHA 0.5.0 (b5f7075d)",
      "epoch": "alpha", "run_key": "race7_37401_20261210-151812", "heat": 1, "you": true}
   ]
@@ -339,6 +349,25 @@ board: `best` (the account's best there now: ms or points), `rank` (its rank) an
 set that best); and the results gain `"board": {"id": "race-ara1", "kind": "time_ms", "epoch": "alpha"}`. Rows of
 riders with no run on the board (AI, DNF, AUTO, not the default rules) have none of the three.
 
+### 9.8 The internal API's records calls (round LB2; HUB.md section 40)
+The website's server reads and moderates the records through the hub's internal API (a Unix socket and a bearer
+secret; never public). Its records calls:
+- `GET /i/v1/records`, `/i/v1/records/{board}`, `/i/v1/accounts/{id}/records`: 9.2-9.4's replies from the same
+  functions and checks, with an ETag (`Cache-Control: no-cache`; 304). Instead of `around=me` and the access token:
+  `around={account id}` (the rows around that account's) and `viewer={account id}` (its rows `you`, `viewer_row`);
+  the account's bests take the account id in the path.
+- **The race reads** (H1): `GET /i/v1/races?account=&track=&event=&outcome=&after=&limit=` (a rider's or any race
+  history, newest first, keyset pages) and `GET /i/v1/races/{run_key}` (one race's result: every rider, AI and DNF
+  too, their heats and their runs on the board; ETag). Each rider's `name` and `deleted` come from `rider_shown`
+  (the name now, as on the boards), and `name_at_time` is the name it raced under ("Deleted rider" for a deleted
+  account): a renamed rider's old races show both.
+- **Moderation:** `GET /i/v1/runs` (any run, removed ones too, by account, board, epoch), `/i/v1/runs/{id}`,
+  `/i/v1/runs/log` (the moderation log), and `POST /i/v1/runs/{id}/remove|restore`, `POST
+  /i/v1/accounts/{id}/runs/remove|restore {"board": ID|"all"}`: `Records.moderate` with the website's actor
+  (`X-Actor`, an account id) and reason (`X-Reason`), in the same `mod_log` as the admin socket's (actor `ops`).
+- **Tests:** `hub_stub.py --fixture DIR` writes a deterministic results.db and state for the website's tests (HUB.md
+  40.7).
+
 ## 10. The build: round LB1 (2026-12-10; L1 + L2)
 
 ### 10.1 Where
@@ -386,7 +415,7 @@ heat's crossings, round HT1), matched to the heat by its ticks (the crossing lin
 about 34 ticks earlier: the results gate). A single heat: the standings, the characters, the format's line (Jam) and
 the crossings. So no server change was needed.
 
-### 10.4 Moderation and ops (until the website's internal API)
+### 10.4 Moderation and ops (the admin socket; the website's: 9.8)
 The admin's `records` command (the admin socket: `sudo ssx3-ops admin records ...`; the actor is `ops`):
 
 | Command | What |
@@ -399,7 +428,7 @@ The admin's `records` command (the admin socket: `sudo ssx3-ops admin records ..
 | `records backup` | the consistent copy `state/results.backup.db` (OPS.md (private notes) section 6) |
 
 The functions behind them take the actor and the reason (`Records.moderate`, `board_json(..., admin=True)`,
-`Records.mod_log`): the internal API will call them with the website's actor (WEB.md H2's `X-Actor`, `X-Reason`).
+`Records.mod_log`): the internal API calls them with the website's actor (round LB2: `X-Actor`, `X-Reason`; 9.8).
 Account deletion (`delete WHO`) leaves the runs; they read "Deleted rider".
 
 ### 10.5 Checks (round LB1)
