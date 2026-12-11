@@ -319,8 +319,9 @@ a:hover { color: var(--white); }
 @keyframes hub-pip { 0%, 80%, 100% { opacity: .25; transform: scale(.8); } 40% { opacity: 1; transform: none; } }
 
 /* ---- the 8-cell code (invites) ---- */
-/* The cells shrink with the viewport so the code stays on one line on a 390px phone. */
-.hub-code { display: inline-flex; flex-wrap: wrap; gap: clamp(4px, 1vw, 6px); margin: 0; }
+/* The cells shrink with the viewport; a code in groups (an invite's two of five) wraps between groups, never inside. */
+.hub-code { display: inline-flex; flex-wrap: wrap; gap: clamp(8px, 2vw, 14px); margin: 0; }
+.hub-code__group { display: inline-flex; gap: clamp(4px, 1vw, 6px); }
 .hub-code__cell {
   --c: 8px;
   display: grid; place-items: center; width: clamp(30px, 8vw, 40px); aspect-ratio: 40 / 52;

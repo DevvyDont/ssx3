@@ -1,7 +1,8 @@
 @* Round WB3 (WEB.md 3.6, 5): the confirm dialog every admin write goes through: what will happen, a required reason
    (kept in both audit logs, 1-200 characters), and, for a destructive action with a sign-in older than 15 minutes,
    "Confirm with Discord" in place of the button (a fresh sign-in that comes back to this page). The page runs the
-   action in OnConfirm and shows its answer in Error, or closes the dialog. *@
+   action in OnConfirm and shows its answer in Error, or closes the dialog. Round WB3b: ConfirmPhrase, a typed
+   confirmation (deleting an account: its rider name), checked before the button works. *@
 @inject NavigationManager Navigation
 
 <HubDialog Open="Open" OpenChanged="OpenChanged" Title="@Title" Tone="@(Destructive ? HubTone.Error : HubTone.Network)">
@@ -19,6 +20,12 @@
                 <textarea id="@fieldId" class="site-input admin-reason__field" maxlength="200" rows="3" required
                           aria-describedby="@(fieldId)-help" @bind="reason" @bind:event="oninput"></textarea>
                 <p id="@(fieldId)-help" class="site-help">Kept in the audit log with your name. 1 to 200 characters.</p>
+                @if (ConfirmPhrase is not null)
+                {
+                    <label class="site-label" for="@(fieldId)-phrase">Type <strong>@ConfirmPhrase</strong> to confirm</label>
+                    <input id="@(fieldId)-phrase" class="site-input" autocomplete="off" spellcheck="false"
+                           @bind="typed" @bind:event="oninput" />
+                }
                 @if (Error is not null)
                 {
                     <p class="site-error" role="alert">@Error</p>
@@ -34,7 +41,8 @@
         }
         else
         {
-            <HubButton OnClick="ConfirmAsync" Disabled="@(busy || AdminActions.CleanReason(reason) is null)"
+            <HubButton OnClick="ConfirmAsync" Disabled="@(busy || AdminActions.CleanReason(reason) is null
+                                                            || (ConfirmPhrase is not null && typed != ConfirmPhrase))"
                        data-test="confirm">@ConfirmText</HubButton>
         }
     </Actions>
@@ -43,6 +51,7 @@
 @code {
     private readonly string fieldId = "reason-" + Guid.NewGuid().ToString("N")[..8];
     private string reason = "";
+    private string typed = "";
     private bool busy;
 
     /// <summary>Open or closed; bind with @bind-Open.</summary>
@@ -66,6 +75,9 @@
     /// <summary>The sign-in is too old for this action.</summary>
     [Parameter] public bool NeedsStepUp { get; set; }
 
+    /// <summary>Text to type, exactly, before the button works (null: none).</summary>
+    [Parameter] public string? ConfirmPhrase { get; set; }
+
     /// <summary>The action's answer when it didn't work.</summary>
     [Parameter] public string? Error { get; set; }
 
@@ -81,6 +93,7 @@
         if (!Open)
         {
             reason = "";
+            typed = "";
         }
     }
 

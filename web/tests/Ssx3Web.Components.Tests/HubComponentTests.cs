@@ -204,12 +204,22 @@ public sealed class HubComponentTests : HubTestContext
     }
 
     [Fact]
-    public void Code_cells_are_eight_and_read_as_one_string()
+    public void Code_cells_read_as_one_string_and_keep_their_groups()
     {
         var cut = Render<CodeCells>(p => p.Add(x => x.Code, "K7QX2M9D"));
-        Assert.Equal(8, cut.FindAll(".hub-code__cell[aria-hidden=true]").Count);
+        Assert.Equal(8, cut.FindAll(".hub-code__group[aria-hidden=true] .hub-code__cell").Count);
         Assert.Equal("K7QX2M9D", cut.Find(".hub-visually-hidden").TextContent);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Render<CodeCells>(p => p.Add(x => x.Code, "SHORT")));
+
+        // Round WB3b: an invite, as the hub makes them: two groups of five.
+        var invite = Render<CodeCells>(p => p.Add(x => x.Code, "ABCDE-FGHJK"));
+        Assert.Equal(["ABCDE", "FGHJK"], invite.FindAll(".hub-code__group").Select(g => g.TextContent.Replace(" ", "",
+            StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal)));
+        Assert.Equal("ABCDE-FGHJK", invite.Find(".hub-visually-hidden").TextContent);
+
+        foreach (var bad in new[] { "ABC", "ABCDE--FGHJK", "ABCDE FGHJK", "-ABCDE", "ABCDEFGHJKMNPQRST" })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => Render<CodeCells>(p => p.Add(x => x.Code, bad)));
+        }
     }
 
     [Theory]

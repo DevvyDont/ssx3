@@ -83,7 +83,7 @@ walk, then keep one version throughout.
 - **Managing staff is the root admin's alone:** no permission grants it, so nobody can make an admin or raise
   themselves; the root admin can't be added or edited.
 - **One write path** (`Admin/AdminActions.cs`): permission (a refusal is audited), then a sign-in under 15 minutes old
-  for destructive actions (maintenance, staff; ban, delete and ending races with WB3b-c), then a reason of 1-200
+  for destructive actions (maintenance, staff; ban and delete since WB3b, ending races with WB3c), then a reason of 1-200
   characters, then the hub write with `X-Actor`, `X-Reason` and a fresh `X-Request-Id`, then the audit row with the
   hub's answer and the same id. The pages call nothing else to change anything.
 - **The audit log** (`Data/AuditStore.cs`, web.db's `audit_log`): append-only; database triggers refuse UPDATE and
@@ -94,6 +94,21 @@ walk, then keep one version throughout.
 - **web.db** (`/srv/ssx3/web/data/web.db`, the site's 0700 folder): numbered SQL migrations, parameterized queries
   only; backups (`ssx3-ops web backup`) are root-only on the box.
 
+## In place since WB3b (accounts and invites)
+
+- **The staff guard** (`AdminActions`, with the account or Discord id an action targets): only the root admin acts on
+  a staff member's account or on the root admin's own (found through the hub's by-Discord lookup of the configured
+  id; when the hub can't say, only the root admin acts); nobody bans or deletes their own account from the web. A
+  refusal is audited (`denied: staff account`, `root account`, `own account`). A Discord-id ban is checked as the
+  account that has the id, and the root admin's id is refused outright.
+- **Discord data needs `accounts.discord`:** without it, the account list hides the Discord columns and drops any row
+  the hub matched by Discord name or id only, so a search can't tell whose account a Discord id is.
+- **Invite codes are shown once:** the code comes back in the hub's POST reply only, the page holds it in memory
+  until "Done" or leaving, and it is never in the audit log (the note is), a log, or a later page (the hub keeps a
+  hash). Copy uses the Clipboard API from `hub.js` (`script-src 'self'`; nothing inline).
+- **Destructive account actions** (ban, a Discord-id ban, delete) need a sign-in under 15 minutes old; delete also
+  asks for the rider's name, typed exactly.
+
 ## ASVS chapters (4.0 numbering)
 
 - **V1 Architecture and threat modelling:** WEB.md 3 and 7's threat notes; review at WB7.
@@ -102,7 +117,8 @@ walk, then keep one version throughout.
   at most, admins and staff 1 hour; status revalidated every 5 minutes (WB2); an admin circuit every minute (WB3a).
 - **V4 Access control:** WB2: a player's pages and writes act on their own account only, checked on the server;
   WB3a: a permission per admin action read from web.db at each action, a fresh sign-in for destructive ones, staff
-  management by the root admin only.
+  management by the root admin only; WB3b: staff and the root admin's accounts acted on by the root admin only,
+  Discord ids and Discord-matched searches behind `accounts.discord`.
 - **V5 Validation, sanitisation and encoding:** rider names render as text only (the WB0 components); planned for
   WB6: Markdig plus an allow-list sanitizer for news.
 - **V6 Stored cryptography:** Data Protection keys on disk in the site's own folder, mode 0700, not encrypted at
@@ -114,7 +130,7 @@ walk, then keep one version throughout.
 - **V9 Communication:** Caddy terminates TLS (WEB.md 3.9); the site listens on loopback only.
 - **V10 Malicious code:** the supply-chain checks (above).
 - **V11 Business logic:** no state-changing GETs; an audit log entry for every admin write, refusals included
-  (WB3a; WB3b-WB5 add their actions to the same path).
+  (WB3a; WB3b's accounts and invites go the same path; WB3c-WB5 add theirs).
 - **V12 Files and resources:** not applicable while the site takes no uploads (none are planned).
 - **V13 API and web service:** the internal API's bearer secret and the contract tests (WB1, above); `X-Actor` /
   `X-Reason` on every write (WB2).

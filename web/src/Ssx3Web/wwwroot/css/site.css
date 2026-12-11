@@ -101,6 +101,15 @@
 .admin-facts dd { overflow-wrap: anywhere; }
 .admin-quote { margin: 8px 0 16px; padding: 8px 12px; border-left: 4px solid var(--amber); color: var(--ink);
   background: rgb(255 194 61 / .08); }
+/* Text links in the admin pages (not the hub's focus box: it nudges 6px, out from under a pointer on a short link). */
+.admin-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.admin-link:is(:hover, :focus-visible) { color: var(--white); text-decoration-thickness: 2px; }
+.admin-link:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+.admin-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.admin-invite { margin: 8px 0 12px; }
+.admin-subhead { margin: 20px 0 8px; font: 600 17px/1.2 var(--font-body); color: var(--ink); }
+.admin-invite__warn { color: var(--amber); }
 .admin-table-wrap { overflow-x: auto; max-width: 100%; }
 .admin-table-wrap:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
 .admin-table { width: 100%; border-collapse: collapse; font-size: 15px; }

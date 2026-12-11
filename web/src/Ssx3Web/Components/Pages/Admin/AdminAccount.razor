@@ -1,0 +1,381 @@
+@page "/admin/accounts/{Id:long}"
+@* Round WB3b (WEB.md 4 "/admin/accounts/{id}", 5 "Admin accounts"): one account: where it is now, its facts, its
+   devices, its history in the audit log, and what the viewer's permissions allow: kick, sign out (one device or
+   all), ban and unban, rename (the hub's rules, no cooldown), delete (typed confirmation). Each asks for a reason;
+   ban and delete need a fresh sign-in. A staff member's or the root admin's account is the root admin's to act on
+   (AdminActions' guard: the page only explains it). *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject HubClient Hub
+@inject AdminActions Actions
+@inject AuditStore Audit
+
+<PageTitle>@(account is { NameSet: true } ? account.Name : "Account") · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="accounts" Permission="@Permissions.AccountsView" AccessChanged="OnAccessAsync">
+    <ChildContent Context="staff">
+        <p><a class="admin-link" href="admin/accounts">All accounts</a></p>
+        @if (deleted)
+        {
+            <HubPanel Title="Account deleted" Cut="HubCut.M" data-test="deleted">
+                <p class="site-text" role="status">Account @Id is gone. Its runs stay on the boards as Deleted rider.</p>
+            </HubPanel>
+        }
+        else if (error is not null)
+        {
+            <HubPanel Title="Account" Cut="HubCut.M">
+                <p class="site-error" role="alert">@error</p>
+            </HubPanel>
+        }
+        else if (account is null)
+        {
+            <HubSpinner Label="Loading the account" />
+        }
+        else
+        {
+            <HubPanel Title="@(account.NameSet ? account.Name : "(no name yet)")" Cut="HubCut.M" data-test="account">
+                <p class="admin-chips">
+                    <HubChip Tone="@(account.SignedIn ? HubChipTone.Good : HubChipTone.Plain)">@AdminText.Where(account.SignedIn, account.Racing, account.Lobby)</HubChip>
+                    @if (account.Banned)
+                    {
+                        <HubChip Tone="HubChipTone.Bad">Banned</HubChip>
+                    }
+                </p>
+                @if (account.Banned && account.BanReason.Length > 0)
+                {
+                    <p class="admin-quote">Ban: @account.BanReason</p>
+                }
+                <dl class="site-pairs admin-facts">
+                    <dt>Number</dt><dd class="hub-num">@account.Id</dd>
+                    <dt>Joined</dt><dd>@AdminText.Day(account.CreatedAt)</dd>
+                    <dt>Invite</dt><dd>@(account.Invite.Length > 0 ? account.Invite : "-")</dd>
+                    <dt>Build</dt><dd>@(account.BuildLabel.Length > 0 ? account.BuildLabel : "-")</dd>
+                    @if (discord is not null)
+                    {
+                        <dt>Discord</dt><dd>@discord.Value.Name <span class="hub-muted hub-num">@discord.Value.Id</span></dd>
+                    }
+                    <dt>Name changed</dt><dd>@(account.NameChangedAt is { } changed ? AdminText.Day(changed) : "never")</dd>
+                    @if (account.NameCooldownUntil is { } until && until > DateTimeOffset.UtcNow)
+                    {
+                        <dt>Next own rename</dt><dd>@AdminText.Day(until)</dd>
+                    }
+                </dl>
+            </HubPanel>
+
+            @if (Acts(staff))
+            {
+                <HubPanel Title="Actions" Cut="HubCut.M" data-test="actions">
+                    <div class="admin-actions">
+                        @if (staff.Can(Permissions.AccountsKick))
+                        {
+                            <HubButton Kind="HubButtonKind.Secondary" OnClick="() => AskAsync(Pending.Kick)">Kick</HubButton>
+                        }
+                        @if (staff.Can(Permissions.AccountsRevoke) && !staff.Can(Permissions.AccountsKick))
+                        {
+                            @* The hub's kick and revoke both end every sign-in (only the player's message differs):
+                               one button, Kick, for whoever may kick. *@
+                            <HubButton Kind="HubButtonKind.Secondary" OnClick="() => AskAsync(Pending.Revoke)">Sign out everywhere</HubButton>
+                        }
+                        @if (staff.Can(Permissions.AccountsBan))
+                        {
+                            <HubButton Kind="HubButtonKind.Secondary"
+                                       OnClick="() => AskAsync(account.Banned ? Pending.Unban : Pending.Ban)">@(account.Banned ? "Unban" : "Ban")</HubButton>
+                        }
+                        @if (staff.Can(Permissions.AccountsDelete))
+                        {
+                            <HubButton Kind="HubButtonKind.Secondary" OnClick="() => AskAsync(Pending.Delete)">Delete account</HubButton>
+                        }
+                    </div>
+                    @if (staff.Can(Permissions.AccountsRename))
+                    {
+                        <form class="admin-filters" @onsubmit="() => AskAsync(Pending.Rename)" @onsubmit:preventDefault="true">
+                            <div>
+                                <label class="site-label" for="rename">New rider name</label>
+                                <input id="rename" class="site-input" minlength="3" maxlength="12" pattern="[A-Za-z0-9_\-]{3,12}"
+                                       autocomplete="off" spellcheck="false" aria-describedby="rename-help"
+                                       @bind="newName" @bind:event="oninput" />
+                                <p id="rename-help" class="site-help">3 to 12 letters, digits, _ or -.</p>
+                            </div>
+                            <HubButton Type="submit" Kind="HubButtonKind.Secondary"
+                                       Disabled="@(newName.Trim().Length == 0)">Rename</HubButton>
+                        </form>
+                    }
+                </HubPanel>
+            }
+
+            <HubPanel Title="Devices" Cut="HubCut.M" data-test="devices">
+                @if (account.Families.Count == 0)
+                {
+                    <p class="site-text hub-muted">No device is signed in.</p>
+                }
+                else
+                {
+                    <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Signed-in devices">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Device</th><th scope="col">Signed in</th><th scope="col">Last used</th>
+                                    <th scope="col">Expires</th>
+                                    @if (staff.Can(Permissions.AccountsRevoke))
+                                    {
+                                        <th scope="col"><span class="hub-visually-hidden">Sign out</span></th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var family in account.Families)
+                                {
+                                    <tr>
+                                        <td>@family.Device</td>
+                                        <td>@(family.CreatedAt is { } at ? AdminText.Day(at) : "-")</td>
+                                        <td><span title="@AdminText.Exact(family.LastUsedAt)">@AdminText.When(family.LastUsedAt)</span></td>
+                                        <td>@AdminText.Day(family.ExpiresAt)</td>
+                                        @if (staff.Can(Permissions.AccountsRevoke))
+                                        {
+                                            <td><HubButton Kind="HubButtonKind.Secondary"
+                                                           OnClick="() => AskAsync(Pending.Device, family)">Sign out</HubButton></td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </HubPanel>
+
+            @if (staff.Can(Permissions.AuditView))
+            {
+                <HubPanel Title="History" Cut="HubCut.M" data-test="history">
+                    @if (history.Count == 0)
+                    {
+                        <p class="site-text hub-muted">No admin action on this account yet.</p>
+                    }
+                    else
+                    {
+                        <AuditTable Rows="history" />
+                        <p><a class="admin-link" href="@($"admin/audit?target=account:{Id}")">The full audit log</a></p>
+                    }
+                </HubPanel>
+            }
+
+            <ReasonDialog @bind-Open="dialogOpen" Title="@Title" ConfirmText="@ConfirmText" Destructive="@Action.Destructive"
+                          NeedsStepUp="needsStepUp" Error="@dialogError" OnConfirm="ConfirmAsync"
+                          ConfirmPhrase="@(pending == Pending.Delete ? DeletePhrase : null)">
+                <Body><p>@Body</p></Body>
+            </ReasonDialog>
+        }
+        <HubToast Message="@toast" Key="toastKey" />
+    </ChildContent>
+</AdminShell>
+
+@code {
+    private enum Pending { Kick, Revoke, Device, Ban, Unban, Rename, Delete }
+
+    private readonly CancellationTokenSource stop = new();
+    private HubAccount? account;
+    private (string Name, string Id)? discord;
+    private IReadOnlyList<AuditEntry> history = [];
+    private string? error;
+    private bool deleted;
+    private bool started;
+    private string newName = "";
+    private Pending pending;
+    private HubFamily? device;
+    private bool dialogOpen;
+    private bool needsStepUp;
+    private string? dialogError;
+    private string? toast;
+    private int toastKey;
+
+    /// <summary>The account's number.</summary>
+    [Parameter] public long Id { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthTask { get; set; } = default!;
+
+    private static bool Acts(StaffView staff) =>
+        staff.Can(Permissions.AccountsKick) || staff.Can(Permissions.AccountsRevoke)
+        || staff.Can(Permissions.AccountsBan) || staff.Can(Permissions.AccountsRename)
+        || staff.Can(Permissions.AccountsDelete);
+
+    private string Target => FormattableString.Invariant($"account:{Id}");
+
+    private string Who => account is { NameSet: true } a ? a.Name : FormattableString.Invariant($"account {Id}");
+
+    private string DeletePhrase => account is { NameSet: true } a ? a.Name : Id.ToString(CultureInfo.InvariantCulture);
+
+    private AdminAction Action => pending switch
+    {
+        Pending.Kick => AdminCatalog.AccountKick,
+        Pending.Revoke => AdminCatalog.AccountRevoke,
+        Pending.Device => AdminCatalog.AccountSignOutDevice,
+        Pending.Ban => AdminCatalog.AccountBan,
+        Pending.Unban => AdminCatalog.AccountUnban,
+        Pending.Rename => AdminCatalog.AccountRename,
+        _ => AdminCatalog.AccountDelete,
+    };
+
+    private string Title => pending switch
+    {
+        Pending.Kick => $"Kick {Who}?",
+        Pending.Revoke => $"Sign {Who} out everywhere?",
+        Pending.Device => "Sign this device out?",
+        Pending.Ban => $"Ban {Who}?",
+        Pending.Unban => $"Unban {Who}?",
+        Pending.Rename => $"Rename {Who}?",
+        _ => $"Delete {Who}?",
+    };
+
+    private string ConfirmText => pending switch
+    {
+        Pending.Kick => "Kick",
+        Pending.Revoke or Pending.Device => "Sign out",
+        Pending.Ban => "Ban",
+        Pending.Unban => "Unban",
+        Pending.Rename => "Rename",
+        _ => "Delete",
+    };
+
+    private string Body => pending switch
+    {
+        Pending.Kick => "Every device's sign-in ends and their game leaves its lobby; it says \"You were signed out of the SSX 3 alpha.\" They can sign in again with Discord at once (a ban keeps them out).",
+        Pending.Revoke => "Every device's sign-in ends: each game has to sign in with Discord again.",
+        Pending.Device => $"{device?.Device}: this device has to sign in with Discord again.",
+        Pending.Ban => "They're signed out everywhere and can't sign in again until they're unbanned. The reason's first 80 characters are kept with the ban, and they see it.",
+        Pending.Unban => "They can sign in again.",
+        Pending.Rename => $"The new name: {newName.Trim()}. The hub's name rules apply; their own cooldown doesn't.",
+        _ => "The account is gone for good: its devices, name and invite. Its runs stay on the boards as Deleted rider.",
+    };
+
+    private async Task OnAccessAsync(StaffView view)
+    {
+        if (!started && view.Can(Permissions.AccountsView))
+        {
+            started = true;
+            await LoadAsync(view);
+        }
+    }
+
+    private async Task LoadAsync(StaffView view)
+    {
+        var reply = await Hub.GetAccountAsync(Id, stop.Token);
+        if (reply.Outcome != HubOutcome.Ok || reply.Value?.Account is null)
+        {
+            error = reply.Status == 404 ? "There's no account with that number."
+                : "The game server couldn't be asked. Try again later.";
+            return;
+        }
+        account = reply.Value!.Account;
+        if (view.Can(Permissions.AccountsDiscord))
+        {
+            var listed = await Hub.ListAccountsAsync(Id.ToString(CultureInfo.InvariantCulture), null, 5, stop.Token);
+            if (listed.Value?.Items.FirstOrDefault(x => x.Id == Id) is { DiscordId.Length: > 0 } match)
+            {
+                discord = (match.DiscordName, match.DiscordId);
+            }
+        }
+        if (view.Can(Permissions.AuditView))
+        {
+            await LoadHistoryAsync();
+        }
+    }
+
+    private async Task LoadHistoryAsync() =>
+        history = await Audit.QueryAsync(new AuditQuery(Target: Target, Limit: 20), stop.Token);
+
+    private async Task AskAsync(Pending what, HubFamily? family = null)
+    {
+        pending = what;
+        device = family;
+        dialogError = null;
+        needsStepUp = Action.Destructive && !Actions.IsFresh((await AuthTask).User);
+        dialogOpen = true;
+    }
+
+    private async Task ConfirmAsync(string reason)
+    {
+        var user = (await AuthTask).User;
+        if (pending == Pending.Delete)
+        {
+            var gone = await Actions.RunAsync(user, Action, Target, reason,
+                (write, cancel) => Hub.DeleteAccountAsync(Id, write, cancel), stop.Token, Who, Id);
+            if (Settle(gone.Outcome, gone.Message))
+            {
+                deleted = true;
+            }
+            return;
+        }
+        var name = newName.Trim();
+        var family = device;
+        var detail = pending switch
+        {
+            Pending.Rename => $"{Who} -> {name}",
+            Pending.Device => "device: " + family?.Device,
+            _ => "",
+        };
+        var result = await Actions.RunAsync(user, Action, Target, reason, (write, cancel) => pending switch
+        {
+            Pending.Rename => Hub.ForceRenameAsync(Id, name, write, cancel),
+            Pending.Device => Hub.SignOutDeviceAsync(Id, family!.Id, write, cancel),
+            Pending.Kick => Hub.AccountVerbAsync(Id, "kick", write, cancel),
+            Pending.Revoke => Hub.AccountVerbAsync(Id, "revoke", write, cancel),
+            Pending.Ban => Hub.AccountVerbAsync(Id, "ban", write, cancel),
+            _ => Hub.AccountVerbAsync(Id, "unban", write, cancel),
+        }, stop.Token, detail, Id);
+        if (!Settle(result.Outcome, result.Message))
+        {
+            return;
+        }
+        account = result.Value!.Account;
+        var changed = result.Value.Changed;
+        Toast(result.Message ?? (!changed ? pending switch
+        {
+            Pending.Kick => "Not signed in anywhere: nothing to kick",
+            Pending.Revoke => "No device was signed in",
+            _ => "No change: it already was",
+        } : pending switch
+        {
+            Pending.Kick => "Kicked",
+            Pending.Revoke => "Signed out everywhere",
+            Pending.Device => "Device signed out",
+            Pending.Ban => "Banned",
+            Pending.Unban => "Unbanned",
+            _ => "Renamed to " + account.Name,
+        }));
+        if (pending == Pending.Rename)
+        {
+            newName = "";
+        }
+        await LoadHistoryAsync();
+    }
+
+    /// <summary>Closes the dialog when it worked; else shows why in it. @return it worked</summary>
+    private bool Settle(AdminOutcome outcome, string? message)
+    {
+        switch (outcome)
+        {
+            case AdminOutcome.Ok:
+                dialogOpen = false;
+                return true;
+            case AdminOutcome.StepUp:
+                needsStepUp = true;
+                return false;
+            default:
+                dialogError = message;
+                return false;
+        }
+    }
+
+    private void Toast(string text)
+    {
+        toast = text;
+        toastKey++;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

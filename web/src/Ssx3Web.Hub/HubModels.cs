@@ -51,7 +51,8 @@ public sealed record HubFamily(
     DateTimeOffset LastUsedAt,
     DateTimeOffset ExpiresAt);
 
-/// <summary>One account with its devices [AccountDetail]: the fields the site shows.</summary>
+/// <summary>One account with its devices [AccountDetail]: the fields the site shows (the rest, round WB3b, for the
+/// admin panel's account page).</summary>
 public sealed record HubAccount(
     long Id,
     string Name,
@@ -59,7 +60,16 @@ public sealed record HubAccount(
     DateTimeOffset CreatedAt,
     bool Banned,
     DateTimeOffset? NameCooldownUntil,
-    IReadOnlyList<HubFamily> Families);
+    IReadOnlyList<HubFamily> Families,
+    string Provider = "",
+    string Invite = "",
+    string BanReason = "",
+    string? Lobby = null,
+    bool Racing = false,
+    bool SignedIn = false,
+    string Build = "",
+    string BuildLabel = "",
+    DateTimeOffset? NameChangedAt = null);
 
 /// <summary>GET /i/v1/accounts/{id} [AccountReply].</summary>
 public sealed record HubAccountReply(HubAccount Account);
@@ -78,8 +88,12 @@ public sealed record HubNameVerdict(
     IReadOnlyList<string>? Suggestions,
     DateTimeOffset? Until);
 
-/// <summary>PUT /i/v1/accounts/{id}/name's body [RenameBody]. The site never sends <c>force</c> in WB2.</summary>
-public sealed record HubRenameBody(string Name);
+/// <summary>PUT /i/v1/accounts/{id}/name's body [RenameBody]. <c>force</c> (WB3b: an admin's rename, no cooldown) is
+/// sent only when set: a player's rename sends the name alone.</summary>
+public sealed record HubRenameBody(
+    string Name,
+    [property: System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] bool? Force = null);
 
 // Round WB3 (WEB.md 3.7, 4 "/admin"): the admin panel's reads and writes.
 
@@ -140,3 +154,32 @@ public sealed record HubMaintenanceChanged(HubMaintenance Maintenance, bool Chan
 /// percent-encoded) and the request id both audit logs record (<c>X-Request-Id</c>: 1-64 of A-Z, a-z, 0-9, -).
 /// </summary>
 public sealed record HubWrite(long Actor, string Reason, string? RequestId = null);
+
+// Round WB3b (WEB.md 4 "/admin/accounts", "/admin/invites"): accounts' admin writes and the invites.
+
+/// <summary>POST /i/v1/accounts/{id}/delete's reply [AccountDeleted]: the account is gone (its runs stay as Deleted
+/// rider).</summary>
+public sealed record HubAccountDeleted(long Id, bool Changed);
+
+/// <summary>Who used an invite [InviteUser].</summary>
+public sealed record HubInviteUser(long Id, string Name, bool Deleted);
+
+/// <summary>One invite [Invite]: its note, when it was made, and who used it. Never its code (the hub keeps a hash).
+/// </summary>
+public sealed record HubInvite(string Note, DateTimeOffset CreatedAt, bool Used, DateTimeOffset? UsedAt,
+    HubInviteUser? UsedBy);
+
+/// <summary>GET /i/v1/invites [InviteList].</summary>
+public sealed record HubInviteList(IReadOnlyList<HubInvite> Items);
+
+/// <summary>POST /i/v1/invites's body [InviteBody].</summary>
+public sealed record HubInviteBody(string Note);
+
+/// <summary>A new invite [NewInvite]: the code, shown once.</summary>
+public sealed record HubNewInvite(string Code, string Note, DateTimeOffset CreatedAt);
+
+/// <summary>POST /i/v1/invites's reply [InviteMade].</summary>
+public sealed record HubInviteMade(HubNewInvite Invite, bool Changed);
+
+/// <summary>DELETE /i/v1/invites/{note}'s reply [InvitesWithdrawn].</summary>
+public sealed record HubInvitesWithdrawn(string Note, int Withdrawn, bool Changed);

@@ -71,6 +71,63 @@ public sealed partial class HubClient
             FormattableString.Invariant($"i/v1/accounts/{id}/families/") + Uri.EscapeDataString(family), null,
             new HubWrite(actor, reason), HubJson.Default.HubAccountChanged, cancel);
 
+    /// <summary>An admin's rename (PUT /i/v1/accounts/{id}/name with <c>force</c>): the hub's name rules, no cooldown.
+    /// </summary>
+    public Task<HubResult<HubAccountChanged>> ForceRenameAsync(long id, string name, HubWrite write,
+        CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Put, FormattableString.Invariant($"i/v1/accounts/{id}/name"),
+            JsonSerializer.SerializeToUtf8Bytes(new HubRenameBody(name, true), HubJson.Default.HubRenameBody),
+            write, HubJson.Default.HubAccountChanged, cancel);
+
+    /// <summary>One of an account's devices signed out by an admin (DELETE /i/v1/accounts/{id}/families/{family}).
+    /// </summary>
+    public Task<HubResult<HubAccountChanged>> SignOutDeviceAsync(long id, string family, HubWrite write,
+        CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Delete,
+            FormattableString.Invariant($"i/v1/accounts/{id}/families/") + Uri.EscapeDataString(family), null,
+            write, HubJson.Default.HubAccountChanged, cancel);
+
+    /// <summary>An account verb (POST /i/v1/accounts/{id}/kick, revoke, ban, unban): <paramref name="verb"/> is one
+    /// of those four. A ban keeps the reason's first 80 characters as the ban's.</summary>
+    public Task<HubResult<HubAccountChanged>> AccountVerbAsync(long id, string verb, HubWrite write,
+        CancellationToken cancel = default) =>
+        verb is "kick" or "revoke" or "ban" or "unban"
+            ? WriteAsync(HttpMethod.Post, FormattableString.Invariant($"i/v1/accounts/{id}/{verb}"), null, write,
+                HubJson.Default.HubAccountChanged, cancel)
+            : throw new ArgumentOutOfRangeException(nameof(verb), verb, "kick, revoke, ban or unban");
+
+    /// <summary>Deletes an account (POST /i/v1/accounts/{id}/delete); its runs stay as Deleted rider.</summary>
+    public Task<HubResult<HubAccountDeleted>> DeleteAccountAsync(long id, HubWrite write,
+        CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Post, FormattableString.Invariant($"i/v1/accounts/{id}/delete"), null, write,
+            HubJson.Default.HubAccountDeleted, cancel);
+
+    /// <summary>Bans or unbans a Discord id (POST /i/v1/accounts/discord:{id}/ban, unban). The reply is the hub's as
+    /// it came: [DiscordBan] for an id with no account, the account's [AccountChanged] when one has it.</summary>
+    public Task<HubResult<JsonElement>> DiscordBanAsync(string discordId, bool ban, HubWrite write,
+        CancellationToken cancel = default) =>
+        discordId.Length is > 0 and <= 25 && discordId.All(char.IsAsciiDigit)
+            ? WriteAsync(HttpMethod.Post, "i/v1/accounts/discord:" + discordId + (ban ? "/ban" : "/unban"), null,
+                write, HubJson.Default.JsonElement, cancel)
+            : throw new ArgumentException("A Discord id is 1-25 digits.", nameof(discordId));
+
+    /// <summary>The invites (GET /i/v1/invites): notes and who used them, never codes.</summary>
+    public Task<HubResult<HubInviteList>> GetInvitesAsync(CancellationToken cancel = default) =>
+        GetAsync("i/v1/invites", HubJson.Default.HubInviteList, null, cancel);
+
+    /// <summary>Makes an invite (POST /i/v1/invites): its code comes back here, once.</summary>
+    public Task<HubResult<HubInviteMade>> MakeInviteAsync(string note, HubWrite write,
+        CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Post, "i/v1/invites",
+            JsonSerializer.SerializeToUtf8Bytes(new HubInviteBody(note), HubJson.Default.HubInviteBody), write,
+            HubJson.Default.HubInviteMade, cancel);
+
+    /// <summary>Withdraws the unused invites with <paramref name="note"/> (DELETE /i/v1/invites/{note}).</summary>
+    public Task<HubResult<HubInvitesWithdrawn>> WithdrawInvitesAsync(string note, HubWrite write,
+        CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Delete, "i/v1/invites/" + Uri.EscapeDataString(note), null, write,
+            HubJson.Default.HubInvitesWithdrawn, cancel);
+
     /// <summary>The account list (GET /i/v1/accounts): <paramref name="query"/> matches a rider or Discord name
     /// (any case) or an exact account or Discord id; <paramref name="after"/> is the previous page's next.</summary>
     public Task<HubResult<HubAccountList>> ListAccountsAsync(string? query, string? after, int limit,

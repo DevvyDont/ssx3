@@ -1,23 +1,31 @@
-@* Round WB0 (WEB.md 5 "Admin invites", 6.5): an invite code in the hub's 8-cell style. The cells are decoration;
-   screen readers get the code as one hidden string. Never log the code (privacy rule). *@
+@* Round WB0 (WEB.md 5 "Admin invites", 6.5): a code in the hub's cell style. The cells are decoration; screen readers
+   get the code as one hidden string. Never log the code (privacy rule). Round WB3b: a code in groups, as the hub
+   makes invites ("ABCDE-FGHJK"): each group stays whole, and the line wraps between groups on a phone. *@
 <p class="hub-code">
     <span class="hub-visually-hidden">@Code</span>
-    @foreach (var c in Code)
+    @foreach (var group in Code.Split('-'))
     {
-        <span class="hub-code__cell" aria-hidden="true">@c</span>
+        <span class="hub-code__group" aria-hidden="true">
+            @foreach (var c in group)
+            {
+                <span class="hub-code__cell">@c</span>
+            }
+        </span>
     }
 </p>
 
 @code {
-    /// <summary>The 8-character code.</summary>
+    /// <summary>The code: 4 to 16 letters and digits, in groups split by "-".</summary>
     [Parameter, EditorRequired] public string Code { get; set; } = "";
 
     /// <inheritdoc />
     protected override void OnParametersSet()
     {
-        if (Code.Length != 8)
+        var cells = Code.Count(char.IsAsciiLetterOrDigit);
+        if (cells is < 4 or > 16 || Code.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-')
+            || Code.Split('-').Any(g => g.Length == 0))
         {
-            throw new ArgumentOutOfRangeException(nameof(Code), "A code has 8 characters.");
+            throw new ArgumentOutOfRangeException(nameof(Code), "A code has 4 to 16 letters and digits, in groups.");
         }
     }
 }

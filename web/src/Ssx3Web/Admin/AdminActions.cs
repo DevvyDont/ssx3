@@ -26,6 +26,42 @@ public static class AdminCatalog
 
     /// <summary>Remove a staff member.</summary>
     public static readonly AdminAction StaffRemove = new("staff.remove", null, true);
+
+    // Round WB3b: accounts and invites. Destructive (step-up): ban, a Discord id's ban, delete (WEB.md 3.6).
+
+    /// <summary>Kick an account from the hub (its game goes back to the sign-in).</summary>
+    public static readonly AdminAction AccountKick = new("accounts.kick", Permissions.AccountsKick, false);
+
+    /// <summary>Sign out every device of an account.</summary>
+    public static readonly AdminAction AccountRevoke = new("accounts.revoke", Permissions.AccountsRevoke, false);
+
+    /// <summary>Sign out one device of an account.</summary>
+    public static readonly AdminAction AccountSignOutDevice =
+        new("accounts.device", Permissions.AccountsRevoke, false);
+
+    /// <summary>Ban an account (and sign it out).</summary>
+    public static readonly AdminAction AccountBan = new("accounts.ban", Permissions.AccountsBan, true);
+
+    /// <summary>Unban an account.</summary>
+    public static readonly AdminAction AccountUnban = new("accounts.unban", Permissions.AccountsBan, false);
+
+    /// <summary>Ban a Discord id with no account yet.</summary>
+    public static readonly AdminAction DiscordBan = new("accounts.discord-ban", Permissions.AccountsBan, true);
+
+    /// <summary>Unban a Discord id.</summary>
+    public static readonly AdminAction DiscordUnban = new("accounts.discord-unban", Permissions.AccountsBan, false);
+
+    /// <summary>Rename an account (the hub's rules, no cooldown).</summary>
+    public static readonly AdminAction AccountRename = new("accounts.rename", Permissions.AccountsRename, false);
+
+    /// <summary>Delete an account (its runs stay as Deleted rider).</summary>
+    public static readonly AdminAction AccountDelete = new("accounts.delete", Permissions.AccountsDelete, true);
+
+    /// <summary>Make an invite (its code is shown once and never kept or logged).</summary>
+    public static readonly AdminAction InviteMake = new("invites.make", Permissions.Invites, false);
+
+    /// <summary>Withdraw the unused invites with one note.</summary>
+    public static readonly AdminAction InviteWithdraw = new("invites.withdraw", Permissions.Invites, false);
 }
 
 /// <summary>How an admin write ended.</summary>
@@ -62,6 +98,10 @@ public sealed class AdminOptions
 
     /// <summary>How often an open panel re-checks its user with the hub (banned, deleted).</summary>
     public TimeSpan CircuitRecheck { get; set; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>The root admin's Discord id (<c>Site:RootAdminDiscordId</c>), whose account only they may act on.
+    /// </summary>
+    public string? RootAdminDiscordId { get; set; }
 }
 
 /// <summary>
@@ -69,10 +109,11 @@ public sealed class AdminOptions
 /// destructive action, a sign-in younger than the step-up window; a reason of 1-200 characters; then the write, with
 /// the actor, the reason and a fresh request id; then the audit row with how it ended and the same request id. A
 /// refusal for a missing permission is audited too (the panel never offers it, so one means a stale page or a
-/// forged call).
+/// forged call). Round WB3b: an action on an account (<c>account</c>) is refused, and audited, when the account is a
+/// staff member's or the root admin's and the actor isn't the root admin, and when it bans or deletes the actor's own.
 /// </summary>
-public sealed partial class AdminActions(StaffAccess access, AuditStore audit, TimeProvider time,
-    IOptions<AdminOptions> options, ILogger<AdminActions> log)
+public sealed partial class AdminActions(StaffAccess access, AuditStore audit, StaffStore staff, HubClient hub,
+    TimeProvider time, IOptions<AdminOptions> options, ILogger<AdminActions> log)
 {
     /// <summary>The longest reason (the hub's limit for X-Reason).</summary>
     public const int MaxReason = 200;
@@ -85,12 +126,14 @@ public sealed partial class AdminActions(StaffAccess access, AuditStore audit, T
     public static string? CleanReason(string? reason) =>
         reason?.Trim() is { Length: > 0 and <= MaxReason } r && !r.Any(char.IsControl) ? r : null;
 
-    /// <summary>A write to the hub: <paramref name="write"/> gets the headers to send.</summary>
+    /// <summary>A write to the hub: <paramref name="write"/> gets the headers to send. With <paramref name="account"/>
+    /// or <paramref name="discord"/>, the account or Discord id it acts on (the staff guard).</summary>
     public async Task<AdminResult<T>> RunAsync<T>(ClaimsPrincipal user, AdminAction action, string target,
         string? reason, Func<HubWrite, CancellationToken, Task<HubResult<T>>> write, CancellationToken cancel,
-        string detail = "")
+        string detail = "", long? account = null, string? discord = null)
     {
-        var (view, clean, refused) = await CheckAsync<T>(user, action, target, reason, detail, cancel);
+        var (view, clean, refused) = await CheckAsync<T>(user, action, target, reason, detail, cancel, account,
+            discord);
         if (refused is not null)
         {
             return refused;
@@ -138,7 +181,8 @@ public sealed partial class AdminActions(StaffAccess access, AuditStore audit, T
     private const string NotAudited = "Done, but the audit log couldn't be written: check the website's log.";
 
     private async Task<(StaffView View, string? Reason, AdminResult<T>? Refused)> CheckAsync<T>(ClaimsPrincipal user,
-        AdminAction action, string target, string? reason, string detail, CancellationToken cancel)
+        AdminAction action, string target, string? reason, string detail, CancellationToken cancel,
+        long? account = null, string? discord = null)
     {
         var view = await access.GetAsync(user, cancel);
         var allowed = action.Permission is { } permission ? view.Can(permission) : view.CanManageStaff;
@@ -150,6 +194,13 @@ public sealed partial class AdminActions(StaffAccess access, AuditStore audit, T
                     cancel);
             }
             return (view, null, new(AdminOutcome.Denied, default, "You don't have permission for that.", null));
+        }
+        if ((account is not null || discord is not null)
+            && await GuardAsync(view, action, account, discord, cancel) is { } guard)
+        {
+            await AuditAsync(view, action, target, CleanReason(reason) ?? "", detail, "denied: " + guard.Audit,
+                NewRequestId(), cancel);
+            return (view, null, new(AdminOutcome.Denied, default, guard.Message, null));
         }
         if (action.Destructive && !IsFresh(user))
         {
@@ -179,6 +230,59 @@ public sealed partial class AdminActions(StaffAccess access, AuditStore audit, T
             LogAuditFailed(e, action.Name, rid);
             return false;
         }
+    }
+
+    /// <summary>Why <paramref name="actor"/> may not do <paramref name="action"/> to account <paramref name="account"/>
+    /// or Discord id <paramref name="discord"/> (its account, when it has one), or null. Fails closed: when the hub
+    /// can't say whose account is whose, only the root admin acts.</summary>
+    private async Task<(string Message, string Audit)?> GuardAsync(StaffView actor, AdminAction action, long? account,
+        string? discord, CancellationToken cancel)
+    {
+        if (discord is not null)
+        {
+            if (discord == options.Value.RootAdminDiscordId)
+            {
+                return actor.IsRoot ? ("You can't do that to your own account here.", "own account")
+                    : ("Only the root admin can do that to the root admin's account.", "root account");
+            }
+            var owner = await hub.GetByDiscordAsync(discord, cancel);
+            if (owner.Outcome != HubOutcome.Ok)
+            {
+                return actor.IsRoot ? null
+                    : ("The game server couldn't be asked whose account this is. Try again.", "unreachable");
+            }
+            account ??= owner.Value!.Id;
+            if (account is null)
+            {
+                return null;
+            }
+        }
+        var id = account!.Value;
+        if (id == actor.AccountId && action.Destructive)
+        {
+            return ("You can't do that to your own account here.", "own account");
+        }
+        if (actor.IsRoot)
+        {
+            return null;
+        }
+        if (await staff.GetAsync(id, cancel) is not null)
+        {
+            return ("Only the root admin can do that to a staff member's account.", "staff account");
+        }
+        if (options.Value.RootAdminDiscordId is { } root)
+        {
+            var reply = await hub.GetByDiscordAsync(root, cancel);
+            if (reply.Outcome != HubOutcome.Ok)
+            {
+                return ("The game server couldn't be asked whose account this is. Try again.", "unreachable");
+            }
+            if (reply.Value!.Id == id)
+            {
+                return ("Only the root admin can do that to the root admin's account.", "root account");
+            }
+        }
+        return null;
     }
 
     private static string NewRequestId() => "web-" + Guid.NewGuid().ToString("N");

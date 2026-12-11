@@ -49,7 +49,7 @@
     private PeriodicTimer? timer;
     private readonly CancellationTokenSource stop = new();
 
-    /// <summary>The page's menu key: dashboard, staff, audit (later accounts, invites, races, crashes).</summary>
+    /// <summary>The page's menu key: dashboard, accounts, invites, staff, audit (later races, crashes).</summary>
     [Parameter, EditorRequired] public string Current { get; set; } = "";
 
     /// <summary>The permission the page needs (null: any staff).</summary>
@@ -71,6 +71,8 @@
     public static IEnumerable<(string Key, string Text, string Href, bool Show)> Menu(StaffView staff) =>
     [
         ("dashboard", "Dashboard", "admin", true),
+        ("accounts", "Accounts", "admin/accounts", staff.Can(Permissions.AccountsView)),
+        ("invites", "Invites", "admin/invites", staff.Can(Permissions.Invites)),
         ("staff", "Staff", "admin/staff", staff.CanManageStaff),
         ("audit", "Audit log", "admin/audit", staff.Can(Permissions.AuditView)),
     ];

@@ -16,3 +16,14 @@ export function hide(dialog) {
         dialog.close();
     }
 }
+
+// Round WB3b: the admin invites page's Copy button. @return whether the clipboard took it (it needs a secure page
+// and the page's focus).
+export async function copy(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        return false;
+    }
+}

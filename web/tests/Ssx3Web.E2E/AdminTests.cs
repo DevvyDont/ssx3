@@ -30,7 +30,7 @@ public sealed partial class AdminTests(SiteFixture site)
             await Assertions.Expect(page.Locator($"[data-test={panel}]")).ToBeVisibleAsync();
         }
         await Assertions.Expect(page.Locator("[data-test=races]")).ToContainTextAsync("No races right now.");
-        Assert.Equal(["Dashboard", "Staff", "Audit log"],
+        Assert.Equal(["Dashboard", "Accounts", "Invites", "Staff", "Audit log"],
             await page.Locator(".admin-nav__link").AllTextContentsAsync());
         await Assertions.Expect(page.Locator(".admin-nav__who")).ToContainTextAsync("· Root admin");
         await Assertions.Expect(page.Locator(".site-nav").GetByRole(AriaRole.Link, new() { Name = "Admin" }))
@@ -97,7 +97,7 @@ public sealed partial class AdminTests(SiteFixture site)
         await Assertions.Expect(moderator.Locator("[data-test=signed-in]")).ToBeVisibleAsync();
         await Assertions.Expect(moderator.Locator("[data-test=maintenance]")).ToHaveCountAsync(0);
         await Assertions.Expect(moderator.Locator("[data-test=recent-audit]")).ToHaveCountAsync(0);
-        Assert.Equal(["Dashboard"], await moderator.Locator(".admin-nav__link").AllTextContentsAsync());
+        Assert.Equal(["Dashboard", "Accounts"], await moderator.Locator(".admin-nav__link").AllTextContentsAsync());
         await Assertions.Expect(moderator.Locator(".admin-nav__who")).ToContainTextAsync("Moderator");
         await GotoLiveAsync(moderator, "/admin/staff");
         await Assertions.Expect(moderator.GetByRole(AriaRole.Heading, new() { Name = "No access" })).ToBeVisibleAsync();
@@ -191,6 +191,12 @@ public sealed partial class AdminTests(SiteFixture site)
     [InlineData("/admin/staff", 390, 844)]
     [InlineData("/admin/audit", 1440, 900)]
     [InlineData("/admin/audit", 390, 844)]
+    [InlineData("/admin/accounts", 1440, 900)]
+    [InlineData("/admin/accounts", 390, 844)]
+    [InlineData("/admin/accounts/1001", 1440, 900)]
+    [InlineData("/admin/accounts/1001", 390, 844)]
+    [InlineData("/admin/invites", 1440, 900)]
+    [InlineData("/admin/invites", 390, 844)]
     public async Task Admin_pages_pass_axe(string path, int width, int height)
     {
         var page = await AdminAsync(SiteFixture.RootAdminDiscordId, path, width, height);
@@ -212,6 +218,170 @@ public sealed partial class AdminTests(SiteFixture site)
             Animations = ScreenshotAnimations.Disabled,
         });
         await page.Context.CloseAsync();
+    }
+
+    // Round WB3b: accounts and invites. Fixture accounts 1050-1061 (Slope43-Slope54) are this class's alone.
+
+    [Fact]
+    public async Task An_account_is_kicked_banned_renamed_and_signed_out_from_its_page_and_audited()
+    {
+        var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/accounts");
+        await page.GetByLabel("Rider name, Discord name or number").FillAsync("Slope48");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Search" }).ClickAsync();
+        await page.Locator("[data-test=accounts] tbody").GetByRole(AriaRole.Link, new() { Name = "Slope48" })
+            .ClickAsync();
+        var account = page.Locator("[data-test=account]");
+        await Assertions.Expect(account).ToContainTextAsync("1055");
+        await Assertions.Expect(account).ToContainTextAsync("fixture_1055");
+
+        // One device first: a kick (and a ban) ends every sign-in.
+        await page.Locator("[data-test=devices]").GetByRole(AriaRole.Button, new() { Name = "Sign out" }).ClickAsync();
+        await ConfirmAsync(page, "Sign this device out?", "e2e: device check");
+        await Assertions.Expect(page.Locator(".hub-toast")).ToHaveTextAsync("Device signed out");
+        await Assertions.Expect(page.Locator("[data-test=devices]")).ToContainTextAsync("No device is signed in.");
+
+        await Act(page, "Kick", "Kick Slope48?", "e2e: kick check", "Not signed in anywhere: nothing to kick");
+        await Act(page, "Ban", "Ban Slope48?", "e2e: ban check", "Banned");
+        await Assertions.Expect(account.Locator(".hub-chip", new() { HasText = "Banned" })).ToBeVisibleAsync();
+        await Assertions.Expect(account.Locator(".admin-quote")).ToHaveTextAsync("Ban: e2e: ban check");
+        await Act(page, "Unban", "Unban Slope48?", "e2e: unban check", "Unbanned");
+        await Assertions.Expect(account.Locator(".hub-chip", new() { HasText = "Banned" })).ToHaveCountAsync(0);
+
+        await page.GetByLabel("New rider name").FillAsync("E2E_Ren48");
+        await Act(page, "Rename", "Rename Slope48?", "e2e: rename check", "Renamed to E2E_Ren48");
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "E2E_Ren48" })).ToBeVisibleAsync();
+        await page.GetByLabel("New rider name").FillAsync("Slope48");
+        await Act(page, "Rename", "Rename E2E_Ren48?", "e2e: rename back", "Renamed to Slope48");
+
+        var history = page.Locator("[data-test=history]");
+        foreach (var action in new[] { "accounts.kick", "accounts.ban", "accounts.unban", "accounts.rename",
+                     "accounts.device" })
+        {
+            await Assertions.Expect(history).ToContainTextAsync(action);
+        }
+        await Assertions.Expect(history).ToContainTextAsync("Slope48 -> E2E_Ren48");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task An_account_is_deleted_only_once_its_name_is_typed()
+    {
+        var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/accounts/1060");
+        await Assertions.Expect(page.Locator("[data-test=account]")).ToContainTextAsync("Slope53");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete account" }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Delete Slope53?" });
+        await dialog.GetByLabel("Reason").FillAsync("e2e: delete check");
+        var confirm = dialog.Locator("[data-test=confirm]");
+        await Assertions.Expect(confirm).ToBeDisabledAsync();
+        await dialog.GetByLabel("Type Slope53 to confirm").FillAsync("slope53");
+        await Assertions.Expect(confirm).ToBeDisabledAsync();
+        await dialog.GetByLabel("Type Slope53 to confirm").FillAsync("Slope53");
+        await confirm.ClickAsync();
+        await Assertions.Expect(page.Locator("[data-test=deleted]")).ToContainTextAsync("Deleted rider");
+
+        await GotoLiveAsync(page, "/admin/accounts/1060");
+        await Assertions.Expect(page.Locator(".site-error")).ToHaveTextAsync("There's no account with that number.");
+        await GotoLiveAsync(page, "/admin/audit?target=account:1060");
+        await Assertions.Expect(page.Locator(".admin-table tbody tr").First).ToContainTextAsync("accounts.delete");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task An_invite_code_is_shown_once_copied_and_withdrawn_and_the_audit_log_keeps_its_note_only()
+    {
+        var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/invites");
+        await page.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"]);
+        await page.GetByLabel("Who it's for").FillAsync("e2e friend");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Make", Exact = true }).ClickAsync();
+        await ConfirmAsync(page, "Make an invite?", "e2e: invite check");
+
+        var made = page.Locator("[data-test=new-code]");
+        await Assertions.Expect(made).ToContainTextAsync("won't be shown again");
+        var code = (await made.Locator(".hub-visually-hidden").TextContentAsync() ?? "").Trim();
+        Assert.Matches(InviteCode(), code);
+        await made.GetByRole(AriaRole.Button, new() { Name = "Copy" }).ClickAsync();
+        await Assertions.Expect(page.Locator(".hub-toast")).ToHaveTextAsync("Code copied");
+        Assert.Equal(code, await page.EvaluateAsync<string>("navigator.clipboard.readText()"));
+        await made.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
+        await Assertions.Expect(page.Locator(".hub-code")).ToHaveCountAsync(0);
+
+        var row = page.Locator("[data-test=unused] tbody tr", new() { HasText = "e2e friend" });
+        await Assertions.Expect(row).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("[data-test=used] tbody tr")).ToHaveCountAsync(20);
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = ShowAllButton() }).ClickAsync();
+        await Assertions.Expect(page.Locator("[data-test=used] tbody tr")).Not.ToHaveCountAsync(20);
+        await row.GetByRole(AriaRole.Button, new() { Name = "Withdraw" }).ClickAsync();
+        await ConfirmAsync(page, "Withdraw these invites?", "e2e: withdraw check");
+        await Assertions.Expect(page.Locator(".hub-toast")).ToHaveTextAsync("1 invite withdrawn");
+        await Assertions.Expect(row).ToHaveCountAsync(0);
+
+        await GotoLiveAsync(page, "/admin/audit?target=invites:e2e friend");
+        var rows = page.Locator(".admin-table tbody tr");
+        await Assertions.Expect(rows.Filter(new() { HasText = "invites.make" })).ToHaveCountAsync(1);
+        await Assertions.Expect(rows.Filter(new() { HasText = "invites.withdraw" })).ToHaveCountAsync(1);
+        Assert.DoesNotContain(code, await page.ContentAsync(), StringComparison.Ordinal);
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task A_Discord_id_with_no_account_is_banned_and_unbanned()
+    {
+        var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/accounts");
+        var panel = page.Locator("[data-test=discord-ban]");
+        await panel.GetByLabel("Discord id").FillAsync("100000000000008888");
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Ban", Exact = true }).ClickAsync();
+        await ConfirmAsync(page, "Ban this Discord id?", "e2e: discord ban check");
+        await Assertions.Expect(page.Locator(".hub-toast")).ToHaveTextAsync("Discord id banned");
+        await panel.GetByLabel("Discord id").FillAsync("100000000000008888");
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Unban" }).ClickAsync();
+        await ConfirmAsync(page, "Unban this Discord id?", "e2e: discord unban check");
+        await Assertions.Expect(page.Locator(".hub-toast")).ToHaveTextAsync("Discord id unbanned");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task A_moderator_cannot_act_on_the_root_admins_account()
+    {
+        var root = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/staff");
+        await root.GetByLabel("Rider name or account number").FillAsync("1051");
+        await root.GetByRole(AriaRole.Button, new() { Name = "Find" }).ClickAsync();
+        await root.GetByRole(AriaRole.Button, new() { NameRegex = ChooseButton() }).ClickAsync();
+        await root.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await ConfirmAsync(root, null, "e2e: a moderator for the guard");
+        await Assertions.Expect(root.Locator(".hub-toast")).ToContainTextAsync("permissions are saved");
+        try
+        {
+            var moderator = await AdminAsync(Discord(1051), "/admin/accounts/1002");
+            await Assertions.Expect(moderator.Locator("[data-test=account]")).ToContainTextAsync("Kestrel");
+            await Assertions.Expect(moderator.Locator("[data-test=account]")).Not.ToContainTextAsync("Discord");
+            await moderator.GetByRole(AriaRole.Button, new() { Name = "Ban", Exact = true }).ClickAsync();
+            var dialog = moderator.GetByRole(AriaRole.Dialog, new() { Name = "Ban Kestrel?" });
+            await dialog.GetByLabel("Reason").FillAsync("e2e: should be refused");
+            await dialog.Locator("[data-test=confirm]").ClickAsync();
+            await Assertions.Expect(dialog.Locator(".site-error"))
+                .ToHaveTextAsync("Only the root admin can do that to the root admin's account.");
+            await moderator.Context.CloseAsync();
+        }
+        finally
+        {
+            await root.GetByRole(AriaRole.Button, new() { NameRegex = ChangeButton() }).First.ClickAsync();
+            await root.GetByRole(AriaRole.Button, new() { Name = "Remove from staff" }).ClickAsync();
+            await ConfirmAsync(root, null, "e2e: done with the guard moderator");
+        }
+        await GotoLiveAsync(root, "/admin/audit?target=account:1002");
+        await Assertions.Expect(root.Locator(".admin-table tbody tr").First)
+            .ToContainTextAsync("Refused: the root admin's account");
+        await root.Context.CloseAsync();
+    }
+
+    /// <summary>Clicks <paramref name="button"/> on an account page, confirms the dialog titled
+    /// <paramref name="title"/> with <paramref name="reason"/>, and waits for the toast <paramref name="toast"/>.
+    /// </summary>
+    private static async Task Act(IPage page, string button, string title, string reason, string toast)
+    {
+        await page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).ClickAsync();
+        await ConfirmAsync(page, title, reason);
+        await Assertions.Expect(page.Locator(".hub-toast")).ToHaveTextAsync(toast);
     }
 
     /// <summary>Signs <paramref name="discordId"/> in and opens <paramref name="path"/> once its circuit is live.</summary>
@@ -259,6 +429,12 @@ public sealed partial class AdminTests(SiteFixture site)
 
     [GeneratedRegex("^web-[0-9a-f]{32}$")]
     private static partial Regex RequestId();
+
+    [GeneratedRegex("^[A-HJKMNP-Z2-9]{5}-[A-HJKMNP-Z2-9]{5}$")]
+    private static partial Regex InviteCode();
+
+    [GeneratedRegex("^Show all [0-9]+$")]
+    private static partial Regex ShowAllButton();
 
     [GeneratedRegex("^Choose ")]
     private static partial Regex ChooseButton();

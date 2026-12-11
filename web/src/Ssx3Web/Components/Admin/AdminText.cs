@@ -52,6 +52,17 @@ public static class AdminText
     public static bool OffBuild(string build, HubStatus? status) =>
         status is { BuildsAny: false } && build.Length > 0 && status.Builds.All(b => b.Id != build);
 
+    /// <summary>Where an account is now: "Racing", "In a lobby", "In the hub" or "Signed out".</summary>
+    public static string Where(bool signedIn, bool racing, string? lobby) =>
+        racing ? "Racing" : lobby is not null ? "In a lobby" : signedIn ? "In the hub" : "Signed out";
+
+    /// <summary>A day: "11 Dec 2026".</summary>
+    public static string Day(DateTimeOffset at) =>
+        at.ToUniversalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>An invite code in its groups of five, as the game asks for it: "ABCDE-FGHJK".</summary>
+    public static IReadOnlyList<string> CodeGroups(string code) => code.Split('-');
+
     /// <summary>An audit row's result, for people.</summary>
     public static string Result(string result) => result switch
     {
@@ -59,6 +70,10 @@ public static class AdminText
         "denied" => "Refused: no permission",
         "unreachable" => "The game server didn't answer",
         "failed" => "Not saved",
+        "denied: staff account" => "Refused: a staff member's account",
+        "denied: root account" => "Refused: the root admin's account",
+        "denied: own account" => "Refused: their own account",
+        "denied: unreachable" => "Refused: the game server didn't answer",
         _ => "Refused (" + result + ")",
     };
 }

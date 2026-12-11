@@ -1,0 +1,306 @@
+@page "/admin/invites"
+@* Round WB3b (WEB.md 4 "/admin/invites", 5 "Admin invites"): make an invite with a note (who it's for); its code
+   comes back from the hub once and is shown once, in the hub's cells, with Copy. The page keeps it in memory only
+   until "Done" or leaving: it is never in the audit log (the note is), a log, or a later page. The list: notes, when
+   made, who used them: the unused first, with "Withdraw" (it takes back every unused invite with that note: the
+   hub's verb), then the used, the newest 20 ("Show all"). *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IAsyncDisposable
+@inject HubClient Hub
+@inject AdminActions Actions
+@inject IJSRuntime JS
+
+<PageTitle>Invites · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="invites" Permission="@Permissions.Invites" AccessChanged="OnAccessAsync">
+    <ChildContent Context="staff">
+        <HubPanel Title="Make an invite" Cut="HubCut.M" data-test="make">
+            @if (made is not null)
+            {
+                <div class="admin-invite" data-test="new-code">
+                    <p class="site-text">The invite for <strong>@made.Note</strong>:</p>
+                    <CodeCells Code="@made.Code" />
+                    <p class="site-text admin-invite__warn" role="status">This code won't be shown again. Send it to them
+                        privately; it works once.</p>
+                    <div class="admin-actions">
+                        <HubButton OnClick="CopyAsync">Copy</HubButton>
+                        <HubButton Kind="HubButtonKind.Secondary" OnClick="Done">Done</HubButton>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <form class="admin-filters" @onsubmit="Ask" @onsubmit:preventDefault="true">
+                    <div>
+                        <label class="site-label" for="invite-note">Who it's for</label>
+                        <input id="invite-note" class="site-input" maxlength="60" autocomplete="off" @bind="note"
+                               @bind:event="oninput" aria-describedby="invite-note-help" />
+                        <p id="invite-note-help" class="site-help">A note only staff see, such as their Discord name.
+                            Letters, digits and punctuation, up to 60.</p>
+                    </div>
+                    <HubButton Type="submit" Disabled="@(CleanNote(note) is null)">Make</HubButton>
+                </form>
+            }
+        </HubPanel>
+
+        <HubPanel Title="Invites" Cut="HubCut.M" data-test="invites">
+            @if (error is not null)
+            {
+                <p class="site-error" role="alert">@error</p>
+            }
+            else if (invites is null)
+            {
+                <HubSpinner Label="Loading the invites" />
+            }
+            else if (invites.Count == 0)
+            {
+                <p class="site-text hub-muted">No invites yet.</p>
+            }
+            else
+            {
+                var unused = invites.Where(i => !i.Used).ToList();
+                var used = invites.Where(i => i.Used).ToList();
+                <p class="site-text">@unused.Count unused, @used.Count used.</p>
+                <h3 class="admin-subhead">Unused</h3>
+                @if (unused.Count == 0)
+                {
+                    <p class="site-text hub-muted">None: every invite made so far is used.</p>
+                }
+                else
+                {
+                    <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Unused invites">
+                        <table class="admin-table" data-test="unused">
+                            <thead>
+                                <tr><th scope="col">Note</th><th scope="col">Made</th>
+                                    <th scope="col"><span class="hub-visually-hidden">Withdraw</span></th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var invite in unused)
+                                {
+                                    <tr>
+                                        <td>@invite.Note</td>
+                                        <td class="hub-num">@AdminText.Day(invite.CreatedAt)</td>
+                                        <td><HubButton Kind="HubButtonKind.Secondary" OnClick="() => AskWithdraw(invite.Note)">Withdraw</HubButton></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                @if (used.Count > 0)
+                {
+                    <h3 class="admin-subhead">Used</h3>
+                    <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Used invites">
+                        <table class="admin-table" data-test="used">
+                            <thead>
+                                <tr><th scope="col">Note</th><th scope="col">Used by</th><th scope="col">Used</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var invite in showAllUsed ? used : used.Take(UsedShown))
+                                {
+                                    <tr>
+                                        <td>@invite.Note</td>
+                                        <td>
+                                            @if (invite.UsedBy is not { } by)
+                                            {
+                                                <span>-</span>
+                                            }
+                                            else if (by.Deleted)
+                                            {
+                                                <span>Deleted rider</span>
+                                            }
+                                            else if (staff.Can(Permissions.AccountsView))
+                                            {
+                                                <a class="admin-link" href="@($"admin/accounts/{by.Id}")">@(by.Name.Length > 0 ? by.Name : $"account {by.Id}")</a>
+                                            }
+                                            else
+                                            {
+                                                <span>@(by.Name.Length > 0 ? by.Name : $"account {by.Id}")</span>
+                                            }
+                                        </td>
+                                        <td class="hub-num">@(invite.UsedAt is { } at ? AdminText.Day(at) : "-")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (!showAllUsed && used.Count > UsedShown)
+                    {
+                        <p><HubButton Kind="HubButtonKind.Secondary" OnClick="() => showAllUsed = true">Show all @used.Count</HubButton></p>
+                    }
+                }
+            }
+        </HubPanel>
+
+        <ReasonDialog @bind-Open="dialogOpen" Error="@dialogError" OnConfirm="ConfirmAsync"
+                      Title="@(withdrawing is null ? "Make an invite?" : "Withdraw these invites?")"
+                      ConfirmText="@(withdrawing is null ? "Make" : "Withdraw")">
+            <Body>
+                <p>@(withdrawing is null
+                    ? $"An invite for {CleanNote(note)}. Its code is shown once, here."
+                    : $"Every unused invite with the note \"{withdrawing}\" ({Unused(withdrawing)}) stops working.")</p>
+            </Body>
+        </ReasonDialog>
+        <HubToast Message="@toast" Key="toastKey" />
+    </ChildContent>
+</AdminShell>
+
+@code {
+    private const int UsedShown = 20;
+    private readonly CancellationTokenSource stop = new();
+    private List<HubInvite>? invites;
+    private bool showAllUsed;
+    private HubNewInvite? made;
+    private string note = "";
+    private string? withdrawing;
+    private string? error;
+    private bool started;
+    private bool dialogOpen;
+    private string? dialogError;
+    private string? toast;
+    private int toastKey;
+    private IJSObjectReference? module;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthTask { get; set; } = default!;
+
+    /// <summary>A note the hub keeps as it is: 1-60 printable ASCII characters once trimmed; else null.</summary>
+    internal static string? CleanNote(string? text) =>
+        text?.Trim() is { Length: > 0 and <= 60 } t && t.All(c => c is >= ' ' and <= '~') ? t : null;
+
+    private int Unused(string text) => invites?.Count(i => !i.Used && i.Note == text) ?? 0;
+
+    private async Task OnAccessAsync(StaffView view)
+    {
+        if (!started && view.Can(Permissions.Invites))
+        {
+            started = true;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var reply = await Hub.GetInvitesAsync(stop.Token);
+        if (reply.Outcome != HubOutcome.Ok)
+        {
+            error = "The game server couldn't be asked. Try again later.";
+            return;
+        }
+        error = null;
+        invites = [.. reply.Value!.Items.OrderByDescending(i => i.UsedAt ?? i.CreatedAt)];
+    }
+
+    private void Ask()
+    {
+        if (CleanNote(note) is null)
+        {
+            return;
+        }
+        withdrawing = null;
+        dialogError = null;
+        dialogOpen = true;
+    }
+
+    private void AskWithdraw(string text)
+    {
+        withdrawing = text;
+        dialogError = null;
+        dialogOpen = true;
+    }
+
+    private async Task ConfirmAsync(string reason)
+    {
+        var user = (await AuthTask).User;
+        if (withdrawing is { } text)
+        {
+            var gone = await Actions.RunAsync(user, AdminCatalog.InviteWithdraw, "invites:" + text, reason,
+                (write, cancel) => Hub.WithdrawInvitesAsync(text, write, cancel), stop.Token);
+            if (gone.Ok)
+            {
+                dialogOpen = false;
+                Toast(gone.Message ?? (gone.Value!.Withdrawn switch
+                {
+                    0 => "None left to withdraw",
+                    1 => "1 invite withdrawn",
+                    var n => FormattableString.Invariant($"{n} invites withdrawn"),
+                }));
+                await LoadAsync();
+            }
+            else
+            {
+                dialogError = gone.Message;
+            }
+            return;
+        }
+        var clean = CleanNote(note);
+        if (clean is null)
+        {
+            dialogError = "Who it's for: up to 60 letters, digits and punctuation.";
+            return;
+        }
+        var result = await Actions.RunAsync(user, AdminCatalog.InviteMake, "invites:" + clean, reason,
+            (write, cancel) => Hub.MakeInviteAsync(clean, write, cancel), stop.Token);
+        if (!result.Ok)
+        {
+            dialogError = result.Message;
+            return;
+        }
+        dialogOpen = false;
+        made = result.Value!.Invite;
+        note = "";
+        if (result.Message is { } warning)
+        {
+            Toast(warning);
+        }
+        await LoadAsync();
+    }
+
+    private async Task CopyAsync()
+    {
+        if (made is null)
+        {
+            return;
+        }
+        var copied = false;
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["js/hub.js"]);
+            copied = await module.InvokeAsync<bool>("copy", made.Code);
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+        Toast(copied ? "Code copied" : "Couldn't copy: select the code and copy it");
+    }
+
+    private void Done() => made = null;
+
+    private void Toast(string text)
+    {
+        toast = text;
+        toastKey++;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        made = null;
+        stop.Cancel();
+        stop.Dispose();
+        if (module is not null)
+        {
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+}

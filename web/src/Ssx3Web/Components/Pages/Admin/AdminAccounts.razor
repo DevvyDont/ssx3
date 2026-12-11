@@ -1,0 +1,226 @@
+@page "/admin/accounts"
+@* Round WB3b (WEB.md 4 "/admin/accounts", 5 "Admin accounts"): the accounts: search by rider or Discord name or an
+   exact account or Discord id, 25 at a time ("More" pages by the hub's keyset). Each opens its page. Discord ids and
+   names only with accounts.discord. A Discord id with no account can be banned here (accounts.ban with
+   accounts.discord), before it ever signs up. *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject HubClient Hub
+@inject AdminActions Actions
+
+<PageTitle>Accounts · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="accounts" Permission="@Permissions.AccountsView" AccessChanged="OnAccessAsync">
+    <ChildContent Context="staff">
+        <HubPanel Title="Accounts" Cut="HubCut.M" data-test="accounts">
+            <form class="admin-filters" @onsubmit="SearchAsync" @onsubmit:preventDefault="true">
+                <div>
+                    <label class="site-label" for="account-search">Rider name@(staff.Can(Permissions.AccountsDiscord) ? ", Discord name" : "") or number</label>
+                    <input id="account-search" class="site-input" maxlength="64" @bind="search" />
+                </div>
+                <HubButton Type="submit" Kind="HubButtonKind.Secondary">Search</HubButton>
+            </form>
+            @if (error is not null)
+            {
+                <p class="site-error" role="alert">@error</p>
+            }
+            else if (rows.Count == 0 && loaded)
+            {
+                <p class="site-text hub-muted" role="status">No account matches.</p>
+            }
+            else if (rows.Count > 0)
+            {
+                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Accounts found">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Rider</th><th scope="col">Number</th><th scope="col">Now</th>
+                                <th scope="col">Build</th><th scope="col">Joined</th><th scope="col">Invite</th>
+                                @if (staff.Can(Permissions.AccountsDiscord))
+                                {
+                                    <th scope="col">Discord</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var account in rows)
+                            {
+                                <tr>
+                                    <td>
+                                        <a class="admin-link" href="@($"admin/accounts/{account.Id}")">@(account.Name.Length > 0 ? account.Name : "(no name yet)")</a>
+                                        @if (account.Banned)
+                                        {
+                                            <HubChip Tone="HubChipTone.Bad">Banned</HubChip>
+                                        }
+                                    </td>
+                                    <td class="hub-num">@account.Id</td>
+                                    <td>@AdminText.Where(account.SignedIn, account.Racing, account.Lobby)</td>
+                                    <td>@(account.BuildLabel.Length > 0 ? account.BuildLabel : "-")</td>
+                                    <td class="hub-num">@AdminText.Day(account.CreatedAt)</td>
+                                    <td>@account.Invite</td>
+                                    @if (staff.Can(Permissions.AccountsDiscord))
+                                    {
+                                        <td>@account.DiscordName <span class="hub-muted">@account.DiscordId</span></td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (next is not null)
+                {
+                    <p><HubButton Kind="HubButtonKind.Secondary" OnClick="MoreAsync">More</HubButton></p>
+                }
+            }
+        </HubPanel>
+
+        @if (staff.Can(Permissions.AccountsBan) && staff.Can(Permissions.AccountsDiscord))
+        {
+            <HubPanel Title="Ban a Discord id" Cut="HubCut.M" data-test="discord-ban">
+                <p class="site-text">For someone with no account yet: the ban holds when they try to sign up. An id with
+                    an account bans that account.</p>
+                <div class="admin-filters">
+                    <div>
+                        <label class="site-label" for="discord-id">Discord id</label>
+                        <input id="discord-id" class="site-input" inputmode="numeric" maxlength="25" @bind="discordId"
+                               @bind:event="oninput" />
+                    </div>
+                    <HubButton Kind="HubButtonKind.Secondary" OnClick="() => AskDiscordAsync(true)">Ban</HubButton>
+                    <HubButton Kind="HubButtonKind.Secondary" OnClick="() => AskDiscordAsync(false)">Unban</HubButton>
+                </div>
+                @if (discordError is not null)
+                {
+                    <p class="site-error" role="alert">@discordError</p>
+                }
+            </HubPanel>
+        }
+
+        <ReasonDialog @bind-Open="dialogOpen" Destructive="banning" NeedsStepUp="needsStepUp" Error="@dialogError"
+                      Title="@(banning ? "Ban this Discord id?" : "Unban this Discord id?")"
+                      ConfirmText="@(banning ? "Ban" : "Unban")" OnConfirm="DiscordAsync">
+            <Body>
+                <p>Discord id <strong class="hub-num">@discordId.Trim()</strong>. @(banning
+                    ? "It can't sign up or sign in until it's unbanned. The reason's first 80 characters are kept with the ban."
+                    : "It can sign up with an invite again.")</p>
+            </Body>
+        </ReasonDialog>
+        <HubToast Message="@toast" Key="toastKey" />
+    </ChildContent>
+</AdminShell>
+
+@code {
+    private const int Page = 25;
+    private readonly CancellationTokenSource stop = new();
+    private readonly List<HubAccountListed> rows = [];
+    private string search = "";
+    private string? query;
+    private string? next;
+    private string? error;
+    private bool loaded;
+    private bool started;
+    private StaffView viewer = StaffView.None;
+    private string discordId = "";
+    private string? discordError;
+    private bool dialogOpen;
+    private bool banning;
+    private bool needsStepUp;
+    private string? dialogError;
+    private string? toast;
+    private int toastKey;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthTask { get; set; } = default!;
+
+    private async Task OnAccessAsync(StaffView view)
+    {
+        viewer = view;
+        if (!started && view.Can(Permissions.AccountsView))
+        {
+            started = true;
+            await LoadAsync(reset: true);
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        query = search.Trim() is { Length: > 0 } text ? text : null;
+        await LoadAsync(reset: true);
+    }
+
+    private Task MoreAsync() => LoadAsync(reset: false);
+
+    private async Task LoadAsync(bool reset)
+    {
+        error = null;
+        var reply = await Hub.ListAccountsAsync(query, reset ? null : next, Page, stop.Token);
+        if (reply.Outcome != HubOutcome.Ok)
+        {
+            error = "The game server couldn't be asked. Try again later.";
+            return;
+        }
+        if (reset)
+        {
+            rows.Clear();
+        }
+        // Without accounts.discord, a row the hub found by its Discord name or id stays hidden: the search must not
+        // tell a Discord id's account to someone who may not see Discord ids.
+        rows.AddRange(viewer.Can(Permissions.AccountsDiscord) || query is null ? reply.Value!.Items
+            : reply.Value!.Items.Where(a => a.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                                            || a.Id.ToString(CultureInfo.InvariantCulture) == query));
+        next = reply.Value.Next;
+        loaded = true;
+    }
+
+    private async Task AskDiscordAsync(bool ban)
+    {
+        discordError = null;
+        var id = discordId.Trim();
+        if (id.Length is 0 or > 25 || !id.All(char.IsAsciiDigit))
+        {
+            discordError = "A Discord id is its number: up to 25 digits.";
+            return;
+        }
+        banning = ban;
+        dialogError = null;
+        needsStepUp = ban && !Actions.IsFresh((await AuthTask).User);
+        dialogOpen = true;
+    }
+
+    private async Task DiscordAsync(string reason)
+    {
+        var id = discordId.Trim();
+        var user = (await AuthTask).User;
+        var result = await Actions.RunAsync(user, banning ? AdminCatalog.DiscordBan : AdminCatalog.DiscordUnban,
+            "discord:" + id, reason, (write, cancel) => Hub.DiscordBanAsync(id, banning, write, cancel), stop.Token,
+            discord: id);
+        switch (result.Outcome)
+        {
+            case AdminOutcome.Ok:
+                dialogOpen = false;
+                var changed = result.Value.TryGetProperty("changed", out var c) && c.GetBoolean();
+                Toast(result.Message ?? (changed ? (banning ? "Discord id banned" : "Discord id unbanned")
+                    : "No change: it already was"));
+                discordId = "";
+                break;
+            case AdminOutcome.StepUp:
+                needsStepUp = true;
+                break;
+            default:
+                dialogError = result.Message;
+                break;
+        }
+    }
+
+    private void Toast(string text)
+    {
+        toast = text;
+        toastKey++;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+}

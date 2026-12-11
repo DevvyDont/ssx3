@@ -6,7 +6,7 @@ namespace Ssx3Web.Hub;
 /// <summary>
 /// Round WB1: System.Text.Json's source-generated metadata for the hub's replies: snake_case names, unknown fields
 /// ignored (a field the hub adds needs no new version: HUB.md 40.3). Round WB2: the account calls, and the export
-/// passed through as it came (JsonElement). Round WB3: the admin panel's.
+/// passed through as it came (JsonElement). Round WB3: the admin panel's (WB3b: accounts, invites).
 /// </summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower,
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip)]
@@ -22,4 +22,9 @@ namespace Ssx3Web.Hub;
 [JsonSerializable(typeof(HubLiveRaceList))]
 [JsonSerializable(typeof(HubMaintenanceBody))]
 [JsonSerializable(typeof(HubMaintenanceChanged))]
+[JsonSerializable(typeof(HubAccountDeleted))]
+[JsonSerializable(typeof(HubInviteList))]
+[JsonSerializable(typeof(HubInviteBody))]
+[JsonSerializable(typeof(HubInviteMade))]
+[JsonSerializable(typeof(HubInvitesWithdrawn))]
 internal sealed partial class HubJson : JsonSerializerContext;

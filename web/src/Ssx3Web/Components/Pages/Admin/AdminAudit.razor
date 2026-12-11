@@ -66,11 +66,19 @@
     private string? filterError;
     private AuditQuery query = new(Limit: Page);
 
+    /// <summary>Round WB3b: a target to start with (an account page's "The full audit log": account:N).</summary>
+    [SupplyParameterFromQuery(Name = "target")] public string? StartTarget { get; set; }
+
     private async Task OnAccessAsync(StaffView view)
     {
         if (!loaded && view.Can(Permissions.AuditView))
         {
             loaded = true;
+            if (StartTarget?.Trim() is { Length: > 0 and <= 80 } start)
+            {
+                target = start;
+                query = new AuditQuery(Target: start, Limit: Page);
+            }
             await LoadAsync(reset: true);
         }
     }

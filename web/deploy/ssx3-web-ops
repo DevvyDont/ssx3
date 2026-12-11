@@ -99,6 +99,7 @@ db = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
 ok = db.execute("PRAGMA integrity_check").fetchone()[0]
 sys.exit(0 if ok == "ok" else "integrity: " + ok)' $ROOT/backup/web-$t.db || die "backup: the copy isn't sound"
     gzip -9 $ROOT/backup/web-$t.db
+    chmod 0600 "$f"                                     # as the hub's backups
     ls -1t $ROOT/backup/web-*.db.gz | tail -n +$((KEEP_BACKUPS + 1)) | while read -r old; do rm -f -- "$old"; done
     echo "web backup: $f ($(stat -c %s "$f") bytes)"
 }

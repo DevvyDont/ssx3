@@ -24,6 +24,8 @@ public static partial class AdminServices
         {
             options.StepUpWindow = TimeSpan.FromSeconds(site.GetValue("StepUpSeconds", 900.0));
             options.CircuitRecheck = TimeSpan.FromSeconds(site.GetValue("CircuitRecheckSeconds", 60.0));
+            options.RootAdminDiscordId = site["RootAdminDiscordId"] is { Length: > 0 } r && r.All(char.IsAsciiDigit)
+                ? r : null;
         });
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(new WebDb(site["DatabasePath"]));
