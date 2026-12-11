@@ -25,7 +25,8 @@
 #    made by tools/pc/prompt_atlas.py from the CC0 pack): the build copies them from its pc/assets/prompts. The
 #    server binary stays in DIR/<id>/ssx3_server for the alpha VPS's deployment (round DP).
 # 6. Round DP2: the alpha VPS's release folder, DIR/<id>/vps/<id>: start-hub, ssx3_server (the clean server: it reads
-#    the disc at SSX3_ISO, as the client does), hub/hub_stub.py and hub/hub_admin.py (the fork commit's), and
+#    the disc at SSX3_ISO, as the client does), race_sandbox.py (round P12: the Landlock launcher start-hub starts every
+#    race server through), hub/hub_stub.py and hub/hub_admin.py (the fork commit's), and
 #    release.env (SSX3_BUILDS = the id, SSX3_DATA = the disc's data hash). Deploy it (notes/online/OPS.md 3):
 #    `scp -r DIR/<id>/vps/<id> ssx-vps:/tmp/`, then on the box `sudo ssx3-ops release-add /tmp/<id> <id>`, maintenance
 #    on, `sudo ssx3-ops release-use <id>`, maintenance off.
@@ -168,7 +169,7 @@ for m in zipfile.ZipFile(sys.argv[1]).infolist():
 V=$R/vps/$ID
 rm -rf -- "${R:?}/vps"
 mkdir -p "$V/hub"
-cp "$FORK/tools/online/vps/start-hub" "$R/ssx3_server" "$V/"
+cp "$FORK/tools/online/vps/start-hub" "$R/ssx3_server" "$FORK/tools/online/race_sandbox.py" "$V/"
 cp "$FORK/tools/online/hub_stub.py" "$FORK/tools/online/hub_admin.py" "$V/hub/"
 chmod 0755 "$V/start-hub" "$V/ssx3_server"
 cat > "$V/release.env" <<EOF

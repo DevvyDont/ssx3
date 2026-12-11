@@ -18,6 +18,8 @@ export HOME=/tmp
 mkdir -p $O/state $O/runs $O/crash
 : > $O/state/hub.ctl
 . $R/release.env
+SANDBOX=                                # round P12: through the release's race server launcher, as start-hub
+[ ! -f $R/race_sandbox.py ] || SANDBOX="--sandbox $R/race_sandbox.py"
 { for s in 0 1 2 3 4 5; do sh=$((s * 7)); printf '%d %d 22=1\n' $sh $s
     for ((t = 270 + sh; t <= 20100; t += 300)); do printf '%d %d 10=1\n%d %d 10=0\n' $t $s $((t + 30)) $s; done
   done | sort -s -n -k1,1; } > $O/ride.txt
@@ -29,7 +31,7 @@ printf 'DISCORD_CLIENT_ID=100000000000000001\nDISCORD_CLIENT_SECRET=fake-test-se
 | python3 $R/hub/hub_stub.py --alpha --http 127.0.0.1:$H --discord-env - --race-addr 127.0.0.1 --race-bind 0.0.0.0 \
     --race-ports 37410-37413 --max-races 4 --exe $R/ssx3_server --runs $O/runs --state $O/state/hub_state.json \
     --ctl $O/state/hub.ctl --admin-sock $O/state/admin.sock --crash-dir $O/crash \
-    --builds "$SSX3_BUILDS" --data "$SSX3_DATA" --discord-base http://127.0.0.1:$F \
+    --builds "$SSX3_BUILDS" --data "$SSX3_DATA" --discord-base http://127.0.0.1:$F $SANDBOX \
     --device-rate 60 --rate 50/100 --ai-fill 60 --vote 15 --device-interval 1 > $O/hub.log 2>&1 &
 HUB=$!
 for ((w = 0; w < 50; w++)); do [ -S $O/state/admin.sock ] && break; sleep 0.2; done

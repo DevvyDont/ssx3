@@ -3,8 +3,9 @@
 # 2, HUB.md 34.6). It replaces DP's start-hub.standin in a release: hub_stub.py --alpha on loopback behind Caddy
 # (`ssx3-ops site hub`), Discord sign-in with invites, the race servers of the release on the public address.
 #
-# A release (ssx3-ops release-add DIR ID) holds: start-hub (this), ssx3_server (the Linux race server), hub/hub_stub.py,
-# hub/hub_admin.py, and release.env, the release's own settings, sourced here:
+# A release (ssx3-ops release-add DIR ID) holds: start-hub (this), ssx3_server (the Linux race server), race_sandbox.py
+# (round P12: its launcher), hub/hub_stub.py, hub/hub_admin.py, and release.env, the release's own settings, sourced
+# here:
 #   SSX3_BUILDS=REV[,REV]   the client builds it accepts (X-SSX3-Build: the clean exe's build id), required
 #   SSX3_DATA=HASH[,HASH]   the game data hashes it accepts (X-SSX3-Data), required
 #   SSX3_MESSAGE=TEXT       /v1/status's message (optional)
@@ -16,23 +17,29 @@
 # can read them. (An older unit's --env-file put them in the environment: then the hub reads and removes them there.)
 # Round LB2 (fork issue #20): the website's internal API, when hub.env names its socket (SSX3_INTERNAL_SOCK, in the
 # container: /web/sock/internal.sock, the unit's mount of /srv/ssx3/web/sock): its secret is discord.env's
-# SSX3_INTERNAL_SECRET line, read in the same pass. Its writes stay off here (no --internal-writes: D-WEB9, until
-# P12's launcher), so the website shows them as off.
+# SSX3_INTERNAL_SECRET line, read in the same pass. Its writes (D-WEB9) only with hub.env's SSX3_INTERNAL_WRITES=1
+# (round P12; off until the user and the website turn them on: OPS.md 14).
+# Round P12 (ALPHA.md P12): every race server starts through race_sandbox.py (--sandbox: Landlock; it reads the
+# release and /discs, writes only its own runs/ folder and /tmp; not /state, /crash or /web/sock; no ptrace of the hub),
+# and the admin socket answers root only (--admin-uid 0: `sudo ssx3-ops admin`), since Landlock cannot stop a race
+# server's connect() to a pathname socket on the box's kernel. A kernel without Landlock: no race starts.
 # The admin's commands: `sudo ssx3-ops admin ...` (the socket state/admin.sock) or `sudo ssx3-ops ctl LINE`.
 set -eu
 R=/opt/ssx3
 : > /state/hub.ctl                  # a stale "exit" in the control file would stop the hub at once
 [ -f $R/release.env ] || { echo "start-hub: $R/release.env missing (SSX3_BUILDS, SSX3_DATA)" >&2; exit 2; }
+[ -f $R/race_sandbox.py ] || { echo "start-hub: $R/race_sandbox.py missing (the race servers' sandbox)" >&2; exit 2; }
 . $R/release.env
 http=${SSX3_HUB_HTTP:-127.0.0.1:47800}
 denv=-
 [ -z "${DISCORD_CLIENT_ID:-}" ] || denv=
 set --
 [ -z "${SSX3_INTERNAL_SOCK:-}" ] || set -- --internal-sock "$SSX3_INTERNAL_SOCK" --internal-secret -
+[ "${SSX3_INTERNAL_WRITES:-0}" != 1 ] || set -- "$@" --internal-writes
 exec python3 $R/hub/hub_stub.py --alpha --http "$http" --discord-env "$denv" \
     --race-addr "${SSX3_RACE_ADDR:?hub.env: SSX3_RACE_ADDR (the box public IPv4 address)}" --race-bind 0.0.0.0 \
     --race-ports "${SSX3_RACE_PORTS:-37400-37403}" --max-races "${SSX3_MAX_RACES:-4}" \
     --exe $R/ssx3_server --runs /runs --state /state/hub_state.json --ctl /state/hub.ctl \
-    --admin-sock /state/admin.sock --crash-dir /crash \
+    --admin-sock /state/admin.sock --admin-uid 0 --crash-dir /crash --sandbox $R/race_sandbox.py \
     --builds "${SSX3_BUILDS:?release.env: SSX3_BUILDS}" --data "${SSX3_DATA:?release.env: SSX3_DATA}" \
     --message "${SSX3_MESSAGE:-SSX 3 alpha}" --download "${SSX3_DOWNLOAD:-}" "$@"

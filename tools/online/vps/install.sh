@@ -52,6 +52,16 @@ SSX3_MAX_RACES=4
 EOF
     chmod 0600 /etc/ssx3/hub.env
 fi
+# Round P12: the internal API's writes, a switch of their own (commented out: off until the user and the website turn
+# them on, with a release of 0.6.0 or later, whose race servers are sandboxed; OPS.md 14). Added once to an older
+# hub.env too.
+if ! grep -q 'SSX3_INTERNAL_WRITES' /etc/ssx3/hub.env; then
+    cat >> /etc/ssx3/hub.env <<'EOF'
+# Round P12: the internal API's writes (the website's admin and account actions). Off: every write is 403 writes_off.
+# On only when the user and the website decide, then `ssx3-ops restart` between races (OPS.md 14).
+# SSX3_INTERNAL_WRITES=1
+EOF
+fi
 [ -f /etc/ssx3/discord.env ] || echo "note: /etc/ssx3/discord.env is missing (the user's Discord values; OPS.md)"
 # Round LB2: the internal API's bearer secret, one line of discord.env (the hub's and the website's standard input:
 # one copy, one rotation point). Made once, 64 hex characters; never printed. An older hub ignores the line.
