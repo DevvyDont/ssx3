@@ -9,7 +9,8 @@ the environment as DP's first unit gave them); the hub's process not dumpable (i
 uid);
 an invite through the admin socket (hub_admin.py), a sign-in with it; `ssx3-ops ctl`'s atomic writes: an invite
 refused there, "maintenance MSG" in /v1/status and refusing the queue, "maintenance off"; a lobby's race: its folder
-raceN_PORT_TIME, no DISCORD_* in its environment, SSX3_SERVER / SSX3_NET_PUBLIC / SSX3_ISO; no secret or invite in
+raceN_PORT_TIME, no DISCORD_* in its environment, SSX3_SERVER / SSX3_NET_PUBLIC / SSX3_ISO (round L4: the input
+log's SSX3_NET_INPUT_LOG in its folder, SSX3_NET_EPOCH); no secret or invite in
 the log; no reply file; SIGTERM stops the hub.
 Round LB2 (fork issue #20): the website's internal API as start-hub turns it on (SSX3_INTERNAL_SOCK: --internal-sock
 in a setgid folder, --internal-secret -): its secret a line beside Discord's on the standard input (one read for
@@ -153,6 +154,8 @@ try:
     check("SSX3_SERVER binds 0.0.0.0, SSX3_NET_PUBLIC names 127.0.0.1, SSX3_ISO passed",
           "SSX3_SERVER=0.0.0.0:47310" in e and "SSX3_NET_PUBLIC=127.0.0.1:47310" in e
           and f"SSX3_ISO={T}/discs/x.iso" in e)
+    check("SSX3_NET_INPUT_LOG in the race's folder, SSX3_NET_EPOCH (round L4)", envf and
+          f"SSX3_NET_INPUT_LOG={os.path.dirname(envf)}/inputs.ssx3il" in e and "SSX3_NET_EPOCH=" in e)
     rdir = os.path.dirname(envf) if envf else T  # round P12: the race server's sandbox
     for _ in range(20):
         if os.path.exists(os.path.join(rdir, "probe.txt")) and "disc:" in open(os.path.join(rdir, "probe.txt")).read():

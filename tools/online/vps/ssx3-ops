@@ -20,6 +20,10 @@
 #   ssx3-ops release-add DIR ID | release-use ID | releases
 #   ssx3-ops image                     rebuild the runtime image (ubuntu:24.04's updates come in)
 #   ssx3-ops pauses [SECONDS]          the host's pauses, the steal measured over SECONDS (60; round VF)
+#   ssx3-ops inputlog-check RUN_ID [--release ID] [ARG...]   round L4: re-run a run's kept input log with the
+#                                      running release (or release ID: an earlier race's), in the hub's image and
+#                                      sandbox, offline, against a copy of the records: MATCH / MISMATCH / REFUSED
+#                                      (ARGs to inputlog_check.py: --epoch ID)
 set -euo pipefail
 umask 027
 
@@ -94,6 +98,49 @@ host_pauses() {   # host_pauses SECONDS: the steal's sample over SECONDS
                 (ta ? 100 * x[9] / ta : 0), up / 86400, (tb > ta ? 100 * (y[9] - x[9]) / (tb - ta) : 0), secs }'
 }
 
+# Round L4 (notes/online/OPS.md section 17): a kept input log re-run by the running release's own race server, in the
+# hub's image as the hub runs it (Landlock: race_sandbox.py), with no network, against a copy of the records (the
+# hub's consistent copy: `records backup`); the scratch folder (/srv/ssx3/loadtest/inputlog-RUN) is removed after.
+inputlog_check() {
+    local run=${1:?inputlog-check RUN_ID} R T U G IMG log rc
+    shift
+    [[ $run =~ ^[0-9]+$ ]] || die "inputlog-check: RUN_ID is a number (sudo ssx3-ops admin records board BOARD)"
+    if [ "${1:-}" = --release ]; then
+        [[ ${2:-} =~ ^[A-Za-z0-9][A-Za-z0-9.+_-]*$ ]] || die "inputlog-check: --release ID (sudo ssx3-ops releases)"
+        R=$ROOT/releases/$2
+        shift 2
+    else
+        R=$(readlink -f $ROOT/current)
+    fi
+    [ -f "$R/inputlog_check.py" ] || die "$R has no inputlog_check.py (a release of round L4 or later)"
+    U=${SSX3_UID:?hub.env: SSX3_UID} G=${SSX3_GID:?hub.env: SSX3_GID} IMG=${SSX3_IMAGE:-ssx3-alpha:current}
+    T=$ROOT/loadtest/inputlog-$run
+    rm -rf -- "${T:?}"
+    install -d -o root -g ssx3 -m 0750 $ROOT/loadtest
+    install -d -o "$U" -g "$G" -m 0700 "$T" "$T/state" "$T/state/inputlogs" "$T/runs"
+    rm -f -- $ROOT/state/results.backup.db
+    python3 $ROOT/current/hub/hub_admin.py --sock $ROOT/state/admin.sock records backup > /dev/null 2>&1 \
+        && [ -f $ROOT/state/results.backup.db ] || die "inputlog-check: the hub's records copy failed (is it running?)"
+    mv -f $ROOT/state/results.backup.db "$T/state/results.db"
+    log=$(python3 -I -c 'import sqlite3, sys
+r = sqlite3.connect(sys.argv[1]).execute("SELECT input_log FROM runs WHERE id = ?", (int(sys.argv[2]),)).fetchone()
+print(r[0] if r and r[0] else "")' "$T/state/results.db" "$run")
+    if [[ ! $log =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*\.ssx3il$ ]] || [ ! -f "$ROOT/state/inputlogs/$log" ]; then
+        rm -rf -- "${T:?}"
+        die "inputlog-check: run $run has no kept input log (sudo ssx3-ops admin records inputlog $run)"
+    fi
+    cp "$ROOT/state/inputlogs/$log" "$T/state/inputlogs/"
+    chown -R "$U:$G" "$T"
+    docker run --rm --pull never --init --network none --user "$U:$G" --read-only \
+        --tmpfs /tmp:rw,nosuid,nodev,size=256m --memory 2500m --memory-swap 2500m --pids-limit 512 --cap-drop ALL \
+        --security-opt no-new-privileges --log-driver none -v /srv/ssx3/discs:/discs:ro -v "$R":/opt/ssx3:ro \
+        -v "$T/state":/state:ro -v "$T/runs":/runs "$IMG" python3 -I /opt/ssx3/inputlog_check.py \
+        --server /opt/ssx3/ssx3_server --iso /discs/ssx3_usa.iso --records /state/results.db --run "$run" \
+        --sandbox /opt/ssx3/race_sandbox.py --out /runs/check "$@" && rc=0 || rc=$?   # (0 MATCH, 1 MISMATCH, 3 refused)
+    rm -rf -- "${T:?}"
+    return $rc
+}
+
 status() {
     echo "hub: $(systemctl is-active $UNIT) (enabled: $(systemctl is-enabled $UNIT 2>/dev/null || echo no)); release:" \
          "$(basename "$(readlink $ROOT/current 2>/dev/null || echo none)")"
@@ -121,9 +168,10 @@ backup() {
             && [ -f $ROOT/state/results.backup.db ]; then
         live=(--exclude=state/results.db --exclude=state/results.db-wal --exclude=state/results.db-shm)
     fi
-    # state/ only: accounts, invites, bans, the hub's own keys. Never /etc/ssx3 (Discord's values: by hand).
+    # state/ only: accounts, invites, bans, the hub's own keys; round L4: the kept input logs (state/inputlogs/, a
+    # copy in progress left out). Never /etc/ssx3 (Discord's values: by hand).
     tar -C $ROOT --exclude=state/hub.ctl --exclude=state/hub.ctl.new --exclude=state/admin.sock "${live[@]}" \
-        --exclude=state/results.backup.db.tmp -czf "$f.tmp" state
+        --exclude=state/results.backup.db.tmp --exclude='state/inputlogs/*.tmp' -czf "$f.tmp" state
     rm -f -- $ROOT/state/results.backup.db
     mv -f "$f.tmp" "$f"
     chmod 0600 "$f"
@@ -217,8 +265,9 @@ case $cmd in
     release-use) release_use "$@" ;;
     releases) ls -l $ROOT/releases/; echo "current -> $(readlink $ROOT/current 2>/dev/null || echo none)" ;;
     pauses) host_pauses "${1:-60}" ;;
+    inputlog-check) inputlog_check "$@" ;;
     image)
         docker build --network host --pull -t "ssx3-alpha:$(date -u +%Y%m%d)" -t ssx3-alpha:current $SHARE/image
         echo "image rebuilt; restart the hub (ssx3-ops restart) between races to use it" ;;
-    *) sed -n '2,22p' "$0"; exit 2 ;;
+    *) sed -n '2,26p' "$0"; exit 2 ;;
 esac

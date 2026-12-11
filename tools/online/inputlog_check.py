@@ -1,0 +1,458 @@
+#!/usr/bin/env python3
+"""inputlog_check.py: re-runs a race's kept input log offline and checks it against the records (round L4, fork issue
+#20; docs/online/LEADERBOARDS.md section 12).
+
+The race server writes every race's input log (pc/net/inputlog.h: every closed frame, the heats, the host's end, the
+finish crossings, its state hashes; slots only, no names); the hub keeps the log of a race whose run entered a top 10
+(state/inputlogs/<run_key>.ssx3il, the run's `input_log`). This tool runs the release's own race server on it with no
+network (SSX3_NET_REPLAY: the server's path, each tick's frame from the log), on Linux, through race_sandbox.py as the
+hub starts race servers (--sandbox), and compares:
+- every state hash the server logged (each 30 ticks) with the re-run's: the first that differs is the first
+  difference in the simulation;
+- each finish crossing (heat, slot, race tick, the bot or the player) with the log's;
+- with --records: each rider's heat result (place, finish time or trick score, DNF) with results.db's race_heats, and
+  each of the race's runs on a board (runs.value) with the re-run's.
+It prints MATCH (exit 0) or MISMATCH with the first difference (exit 1). It refuses (exit 3, saying why) a log that is
+damaged or changed (its sum), from another build, data hash or race tables than the server's (the server's own
+refusal), or of another epoch than the run's in the records, or than --epoch.
+
+    inputlog_check.py --server EXE --iso ISO (--log FILE | --run ID --records DB [--logs DIR]) [--records DB]
+                      [--epoch ID] [--sandbox race_sandbox.py] [--out DIR] [--keep] [--timeout S]
+    inputlog_check.py --info FILE                     # the header and the frames' summary
+    inputlog_check.py --tamper FILE --to NEW [--tick T --slot S --value K=V] [--keep-sum] [--build TEXT --build-id HEX]
+                                                      # tests: one command changed, the sum kept or redone; a build
+
+--log FILE: a kept log (its name, <run_key>.ssx3il, names the race in the records; else --run-key). --run ID: the run's
+kept log, looked up in --records (results.db, read only) and --logs (default: inputlogs/ beside it). --out: the scratch
+folder (default a temp folder, removed after unless --keep): the server's race folder (race.txt, the log's copy,
+server.log). Python's standard library only; run it with -I.
+"""
+import argparse
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+
+COLUMNS = 25                    # a slot's bytes per tick: its flags, then its pad's 24 values (pc/net/inputlog.h)
+AUTO = 8                        # kNetSlotAuto: the server's bot drove the slot
+EXIT_REFUSED = 6                # the race server's refusal (pc/net/netgame.cpp kExitReplayRefused)
+CROSS_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving")
+HEAT_START_RE = re.compile(r"\[replay\] heat (\d+) starts at race tick (-?\d+) \(the log: (-?\d+)\)")
+HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
+HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
+STANDINGS_RE = re.compile(r"standings \(rider: place, final score\): (.*)")
+STANDING_RE = re.compile(r"(\d+): place (\d+), score (-?\d+)( \(did not finish\))?")
+FORMAT_RE = re.compile(r"format (?:showoff|jam): event (\w+), location (\d+), outcome (\w+), winner (-?\d+)(.*)")
+FORMAT_ROW_RE = re.compile(r"; (\d+): score (-?\d+), dnf (\d), auto (\d)")
+TIME_EVENTS = ("race", "peakrace")  # the boards of a finish time (hub_stub.py's)
+
+
+class Refused(Exception):
+    pass
+
+
+# ---- the format (pc/net/inputlog.h) ---------------------------------------------------------------------------------
+
+def fnv64(data, h=0xCBF29CE484222325):
+    for b in data:
+        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def read_log(path, check_sum=True):
+    """The log at PATH: (header dict, desc bytes, encoded frames, hashes bytes). "finish": [(heat, slot, tick, bot)]."""
+    with open(path, "rb") as f:
+        data = f.read()
+    end = data.find(b"\n.\n")
+    if not data.startswith(b"ssx3inputlog ") or end < 0:
+        raise Refused(f"{path}: not an input log")
+    head = {"finish": [], "bytes": len(data)}
+    for line in data[:end].decode("ascii", "replace").split("\n"):
+        k, _, v = line.partition(" ")
+        if k == "finish":
+            head["finish"].append(tuple(int(x) for x in v.split()))
+        else:
+            head[k] = v
+    if head.get("ssx3inputlog") != "1":
+        raise Refused(f"{path}: an input log of version {head.get('ssx3inputlog')}; this tool reads version 1")
+    try:
+        nd, nf, nh = int(head["desc"]), int(head["frames"]), int(head["hashes"])
+        total = int(head["sum"], 16)
+    except (KeyError, ValueError):
+        raise Refused(f"{path}: its header is incomplete")
+    p = data[end + 3:]
+    if len(p) != nd + nf + 8 * nh:
+        raise Refused(f"{path}: its payload is {len(p)} bytes, its header says {nd + nf + 8 * nh} (cut or changed)")
+    if check_sum and fnv64(p) != total:
+        raise Refused(f"{path}: its sum does not hold: the log was changed or damaged after the race server wrote it")
+    return head, p[:nd], p[nd:nd + nf], p[nd + nf:]
+
+
+def decode(enc, ticks, slots):
+    """The frames' bytes, column after column ((slot * 25 + k) * ticks + tick; k 0: the flags, 1-24: the pad)."""
+    total = ticks * slots * COLUMNS
+    out, x, p = bytearray(total), 0, 0
+    while p < len(enc):
+        v = shift = 0
+        while True:
+            b = enc[p]
+            p += 1
+            v |= (b & 0x7F) << shift
+            shift += 7
+            if not b & 0x80:
+                break
+        n = v >> 1
+        if n <= 0 or x + n > total:
+            raise Refused("the frames' encoding is damaged")
+        if v & 1:
+            out[x:x + n] = bytes([enc[p]]) * n
+            p += 1
+        else:
+            out[x:x + n] = enc[p:p + n]
+            p += n
+        x += n
+    if x != total:
+        raise Refused("the frames' encoding is short")
+    return out
+
+
+def token(v):
+    out = bytearray()
+    while True:
+        b = v & 0x7F
+        v >>= 7
+        out.append(b | (0x80 if v else 0))
+        if not v:
+            return out
+
+
+def encode(raw):
+    """The run-length coding pc/net/inputlog.cpp writes (runs of 3 or more; literals between)."""
+    out, i, lit, n = bytearray(), 0, 0, len(raw)
+    while i < n:
+        r = 1
+        while i + r < n and raw[i + r] == raw[i]:
+            r += 1
+        if r >= 3:
+            if i > lit:
+                out += token((i - lit) << 1) + raw[lit:i]
+            out += token((r << 1) | 1) + bytes([raw[i]])
+            lit = i + r
+        i += r
+    if n > lit:
+        out += token((n - lit) << 1) + raw[lit:n]
+    return bytes(out)
+
+
+def write_log(path, head, desc, enc, hashes, keep_sum=False):
+    lines = [f"ssx3inputlog {head['ssx3inputlog']}"]
+    for k in ("build", "build_id", "data", "tables", "epoch", "slots", "ticks", "heats", "end"):
+        lines.append(f"{k} {head[k]}")
+    lines += [f"finish {' '.join(map(str, f))}" for f in head["finish"]]
+    total = head["sum"] if keep_sum else f"{fnv64(desc + enc + hashes):016x}"
+    lines += [f"hash_every {head['hash_every']}", f"hashes {len(hashes) // 8}", f"desc {len(desc)}",
+              f"frames {len(enc)}", f"sum {total}", "."]
+    with open(path, "wb") as f:
+        f.write(("\n".join(lines) + "\n").encode("ascii") + desc + enc + hashes)
+
+
+# ---- the re-run ------------------------------------------------------------------------------------------------------
+
+def rerun(a, log_path, head, desc, out):
+    """Runs the race server on the log (through the sandbox with --sandbox). @return (server.log text, seconds)"""
+    os.makedirs(os.path.join(out, "server"), exist_ok=True)
+    shutil.copyfile(log_path, os.path.join(out, "inputs.ssx3il"))
+    with open(os.path.join(out, "race.txt"), "wb") as f:
+        f.write(desc)
+    open(os.path.join(out, "server.ctl"), "w").close()
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SSX3_") and not k.startswith("DISCORD_")}
+    env.update({"SSX3_RACE": os.path.join(out, "race.txt"), "SSX3_NET_REPLAY": os.path.join(out, "inputs.ssx3il"),
+                "SSX3_ISO": os.path.abspath(a.iso), "SSX3_DEDICATED": "1", "SSX3_HIDDEN": "1", "SSX3_AUDIO": "null",
+                "SSX3_GFX": "null", "SSX3_MOVIES": "0", "SSX3_INTRO_MOVIES": "0",
+                "SSX3_CTL": os.path.join(out, "server.ctl"), "SSX3_SAVE_DIR": os.path.join(out, "server"),
+                "SSX3_SETTINGS": os.path.join(out, "server", "settings.ini"), "SSX3_CRASH_DIR": out})
+    exe = os.path.abspath(a.server)
+    argv = [exe]
+    if a.sandbox:
+        argv = [sys.executable, "-I", os.path.abspath(a.sandbox), "--race", out, "--ro",
+                os.path.dirname(os.path.abspath(a.iso)), "--", exe]
+    limit = a.timeout or 180 + int(head.get("ticks", 0)) // 60
+    t0 = time.time()
+    with open(os.path.join(out, "server.log"), "wb") as err:
+        try:
+            p = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err,
+                               cwd=os.path.dirname(exe), timeout=limit)
+            code = p.returncode
+        except subprocess.TimeoutExpired:
+            code = None
+    with open(os.path.join(out, "server.log"), "rb") as f:
+        text = f.read().decode("ascii", "replace")
+    if code is None:
+        raise Refused(f"the race server did not finish the re-run in {limit} s (see {out}/server.log)")
+    m = re.search(r"\[replay\] REFUSED: (.*)", text)
+    if m or code == EXIT_REFUSED:
+        raise Refused("the race server: " + (m.group(1).strip() if m else f"exit {code}"))
+    m = re.search(r"\[sandbox\] refused[^\n]*", text)
+    if m:
+        raise Refused(m.group(0).strip())
+    if "[replay] done" not in text:
+        raise Refused(f"the race server stopped before the re-run's end (exit {code}; see {out}/server.log)")
+    return text, time.time() - t0
+
+
+def rerun_results(text):
+    """The re-run's lines: crossings [(heat, slot, tick, bot)]; heats {heat: {slot: (place, value, dnf)}} in the
+    board's units (time: ms on the game's clock; score: points), or for one heat {1: {slot: (place, score, finished,
+    the format line's (score, dnf) or None)}} (single_heat makes the values); single; the hash summary; the first
+    difference."""
+    heat, crossings, heats = 1, [], {}
+    for line in text.splitlines():
+        m = HEAT_START_RE.search(line)
+        if m:
+            heat = int(m.group(1))
+            continue
+        m = CROSS_RE.search(line)
+        if m and "[net] server:" in line:
+            crossings.append((heat, int(m.group(1)), int(m.group(2)), int(m.group(3) == "the bot")))
+            continue
+        m = HEAT_RE.search(line)
+        if m:
+            heats[int(m.group(1))] = {int(s): (int(p), int(v) * 1000 // 60 if k == "time" else int(v), int(d))
+                                      for s, p, k, v, d in HEAT_ROW_RE.findall(m.group(4))}
+    if not heats:                       # one heat: the standings, and a trick format's own line
+        m = STANDINGS_RE.search(text)
+        fm = FORMAT_RE.search(text)
+        fmt = {int(s): (int(v), int(d)) for s, v, d, _ in FORMAT_ROW_RE.findall(fm.group(5))} if fm else {}
+        rows = {}
+        for s, p, v, dnf in STANDING_RE.findall(m.group(1)) if m else []:
+            s, p, v, fin = int(s), int(p), int(v), not dnf
+            rows[s] = (p, v, fin, fmt.get(s))
+        heats[1] = rows                 # (made into values by single_heat: the board's kind decides)
+    single = not any(HEAT_RE.search(x) for x in text.splitlines())
+    m = re.search(r"\[replay\] done \(([^)]*)\): race ticks 0 \.\. (-?\d+) re-run of the log's (\d+); state hashes "
+                  r"compared (\d+), differ (\d+)", text)
+    bad = re.search(r"\[replay\] MISMATCH: (.*)", text)
+    return crossings, heats, single, (int(m.group(4)), int(m.group(5)), int(m.group(2))) if m else (0, 0, -1), \
+        bad.group(1).strip() if bad else ""
+
+
+def single_heat(rows, timed):
+    """One heat's standings rows (place, score, finished, format (score, dnf) or None) as (place, value, dnf), as the
+    hub records them (hub_stub.py heat_results): a race's time (ms, -1 unfinished), a trick event's score."""
+    out = {}
+    for s, (p, v, fin, fmt) in rows.items():
+        if timed:
+            out[s] = (p, v * 1000 // 60 if fin else -1, int(not fin))
+        elif fmt is not None:
+            out[s] = (p, fmt[0], int(not fin or bool(fmt[1])))
+        else:
+            out[s] = (p, -1, int(not fin))
+    return out
+
+
+def fmt_value(v, timed):
+    if not timed:
+        return f"{v:,} pts"
+    return "-" if v < 0 else f"{v // 60000}:{v // 1000 % 60:02d}.{v // 10 % 100:02d}"
+
+
+# ---- the records -----------------------------------------------------------------------------------------------------
+
+def open_records(path):
+    """results.db read only; in a read-only folder (the box's check: a copy mounted read-only) as immutable, since a
+    WAL file's reader would make its -shm there."""
+    path = os.path.abspath(path)
+    if not os.path.isfile(path):
+        raise Refused(f"no records at {path}")
+    imm = "" if os.access(os.path.dirname(path), os.W_OK) else "&immutable=1"
+    return sqlite3.connect(f"file:{path}?mode=ro{imm}", uri=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--server", help="the race server (the release's ssx3_server)")
+    ap.add_argument("--iso", default=os.environ.get("SSX3_ISO", ""), help="the disc (default $SSX3_ISO)")
+    ap.add_argument("--log", help="the input log (a kept <run_key>.ssx3il)")
+    ap.add_argument("--run", type=int, help="a run's id: its kept log, from --records and --logs")
+    ap.add_argument("--run-key", help="the race's key in the records (default: the log's file name)")
+    ap.add_argument("--records", help="results.db (read only)")
+    ap.add_argument("--logs", help="the kept logs' folder (default: inputlogs/ beside --records)")
+    ap.add_argument("--epoch", help="the epoch checked (default: the records' current; refuses a log of another)")
+    ap.add_argument("--sandbox", help="race_sandbox.py: run the server through it, as the hub does")
+    ap.add_argument("--out", help="the scratch folder (default: a temp folder, removed unless --keep)")
+    ap.add_argument("--keep", action="store_true", help="keep the scratch folder")
+    ap.add_argument("--timeout", type=int, default=0, help="seconds for the re-run (default 180 + 1 per 60 ticks)")
+    ap.add_argument("--info", metavar="FILE", help="print FILE's header and frames' summary")
+    ap.add_argument("--tamper", metavar="FILE", help="tests: write a changed copy of FILE to --to")
+    ap.add_argument("--to", help="--tamper's output")
+    ap.add_argument("--tick", type=int, default=-1)
+    ap.add_argument("--slot", type=int, default=0)
+    ap.add_argument("--value", default="", help="--tamper: K=V, pad value K (0-23) of --slot at --tick set to V")
+    ap.add_argument("--keep-sum", action="store_true", help="--tamper: keep the old sum (a damaged file)")
+    ap.add_argument("--build", help="--tamper: another build (its text)")
+    ap.add_argument("--build-id", help="--tamper: another build id (8 hex)")
+    ap.add_argument("--data", help="--tamper: another data hash (8 hex)")
+    a = ap.parse_args()
+    try:
+        if a.info:
+            return info(a.info)
+        if a.tamper:
+            return tamper(a)
+        return check(a)
+    except Refused as e:
+        print(f"REFUSED: {e}")
+        return 3
+
+
+def info(path):
+    head, desc, enc, hashes = read_log(path, check_sum=False)
+    ticks, slots = int(head["ticks"]), int(head["slots"])
+    raw = decode(enc, ticks, slots)
+    print(f"{path}: {head['bytes']:,} bytes (the frames {len(enc):,}, raw {len(raw):,}); build {head['build']} "
+          f"(id {head['build_id']}), data {head['data']}, tables {head['tables']}, epoch {head['epoch']}")
+    print(f"  {ticks:,} ticks ({ticks / 60:.1f} s), {slots} human slot(s), heats {head['heats']}, end {head['end']}, "
+          f"{len(hashes) // 8} hashes every {head['hash_every']} ticks")
+    for s in range(slots):
+        flags = raw[s * COLUMNS * ticks:(s * COLUMNS + 1) * ticks]
+        auto = sum(1 for b in flags if b & AUTO)
+        print(f"  slot {s}: the bot drove {auto:,} tick(s)")
+    for f in head["finish"]:
+        print(f"  finish: heat {f[0]}, slot {f[1]} at race tick {f[2]} ({'the bot' if f[3] else 'the player'})")
+    return 0
+
+
+def tamper(a):
+    head, desc, enc, hashes = read_log(a.tamper, check_sum=False)
+    ticks, slots = int(head["ticks"]), int(head["slots"])
+    if a.value:
+        k, v = (int(x) for x in a.value.split("="))
+        raw = decode(enc, ticks, slots)
+        i = (a.slot * COLUMNS + 1 + k) * ticks + a.tick
+        was = raw[i]
+        raw[i] = v & 0xFF
+        enc = encode(raw)
+        print(f"tamper: slot {a.slot}'s pad value {k} at race tick {a.tick}: {was} -> {v & 0xFF}")
+    if a.build:
+        head["build"] = a.build
+    if a.build_id:
+        head["build_id"] = a.build_id
+    if a.data:
+        head["data"] = a.data
+    write_log(a.to, head, desc, enc, hashes, keep_sum=a.keep_sum)
+    print(f"tamper: {a.to} written ({'the old sum kept' if a.keep_sum else 'the sum redone'})")
+    return 0
+
+
+def check(a):
+    if not a.server or not a.iso:
+        print("inputlog_check: --server EXE and --iso ISO (or $SSX3_ISO) are needed")
+        return 2
+    db = open_records(a.records) if a.records else None
+    path, run_key = a.log, a.run_key
+    if a.run is not None:
+        if db is None:
+            print("inputlog_check: --run needs --records")
+            return 2
+        r = db.execute("SELECT run_key, input_log FROM runs WHERE id = ?", (a.run,)).fetchone()
+        if r is None:
+            raise Refused(f"no run {a.run} in {a.records}")
+        if not r[1]:
+            raise Refused(f"run {a.run} has no kept input log (not a top-10 run when it was recorded, or the cap)")
+        run_key = run_key or r[0]
+        path = os.path.join(a.logs or os.path.join(os.path.dirname(os.path.abspath(a.records)), "inputlogs"), r[1])
+    if not path:
+        print("inputlog_check: --log FILE or --run ID")
+        return 2
+    run_key = run_key or os.path.basename(path).rsplit(".ssx3il", 1)[0]
+    head, desc, enc, hashes = read_log(path)
+    race = None
+    if db is not None:
+        db.row_factory = sqlite3.Row
+        race = db.execute("SELECT * FROM races WHERE run_key = ?", (run_key,)).fetchone()
+        if race is None:
+            raise Refused(f"no race {run_key} in the records")
+        cur = db.execute("SELECT id FROM epochs WHERE ended_at IS NULL").fetchone()
+        want = a.epoch or (cur[0] if cur else race["epoch"])
+        if head["epoch"] != race["epoch"]:
+            raise Refused(f"the log is of epoch {head['epoch']}; the records' race {run_key} of epoch {race['epoch']}")
+        if head["epoch"] != want:
+            raise Refused(f"the log is of epoch {head['epoch']}, not the epoch checked ({want}): another epoch's "
+                          "simulation; check it with that epoch's release (--epoch)")
+        if race["build"] and race["build"] != head["build"]:
+            raise Refused(f"the log is from build {head['build']}; the records' race says {race['build']}")
+    elif a.epoch and head["epoch"] != a.epoch:
+        raise Refused(f"the log is of epoch {head['epoch']}, not {a.epoch}")
+    ticks, slots = int(head["ticks"]), int(head["slots"])
+    board = race["board"] if race is not None else None
+    timed = (race["event"] in TIME_EVENTS) if race is not None else None
+    print(f"inputlog_check: {run_key}" + (f" ({board or 'no board'}, epoch {head['epoch']})" if race else "")
+          + f": build {head['build']}, data {head['data']}, {ticks:,} ticks, {slots} human slot(s), heats "
+          f"{head['heats'].split()[0]}, {head['bytes']:,} bytes")
+    out = a.out or tempfile.mkdtemp(prefix="ssx3_inputlog_")
+    os.makedirs(out, exist_ok=True)
+    out = os.path.abspath(out)
+    try:
+        text, secs = rerun(a, path, head, desc, out)
+    finally:
+        if not a.out and not a.keep:
+            shutil.rmtree(out, ignore_errors=True)
+    crossings, heats, single, (compared, differ, last), bad = rerun_results(text)
+    print(f"re-run: race ticks 0 .. {last:,} in {secs:.1f} s{' (sandboxed)' if a.sandbox else ''}; state hashes "
+          f"{compared} compared, {differ} differ")
+    first = []                          # the differences, in the order found
+    if differ or bad:
+        first.append(f"the simulation: {bad or f'{differ} state hash(es) differ'}")
+    if not compared:
+        first.append("no state hash was compared (the log holds none?)")
+    want = [tuple(f) for f in head["finish"]]
+    for i in range(max(len(want), len(crossings))):
+        w = want[i] if i < len(want) else None
+        g = crossings[i] if i < len(crossings) else None
+        if w != g:
+            first.append(f"crossing {i + 1}: the log has {describe(w)}, the re-run {describe(g)}")
+            break
+    print(f"crossings: {len(crossings)} re-run, {len(want)} in the log; "
+          + ("equal" if crossings == want else "they differ"))
+    if race is not None:
+        got = {1: single_heat(heats.get(1, {}), timed)} if single else heats
+        rh = db.execute("SELECT heat, slot, place, value, dnf FROM race_heats WHERE run_key = ? ORDER BY heat, slot",
+                        (run_key,)).fetchall()
+        bad_rows = 0
+        for r in rh:
+            g = got.get(r["heat"], {}).get(r["slot"])
+            w = (r["place"], r["value"], int(bool(r["dnf"])))
+            if g != w:
+                bad_rows += 1
+                if bad_rows == 1:
+                    first.append(f"heat {r['heat']}, slot {r['slot']}: the records have place {w[0]}, "
+                                 f"{fmt_value(w[1], timed)}, dnf {w[2]}; the re-run "
+                                 + (f"place {g[0]}, {fmt_value(g[1], timed)}, dnf {g[2]}" if g else "nothing"))
+        print(f"heats: {len(rh)} rider-heat(s) in the records, " + (f"{bad_rows} differ" if bad_rows else "equal"))
+        for r in db.execute("SELECT id, heat, slot, value, removed_at, input_log FROM runs WHERE run_key = ? ORDER BY "
+                            "heat, slot", (run_key,)):
+            g = got.get(r["heat"], {}).get(r["slot"])
+            ok = g is not None and g[1] == r["value"]
+            print(f"run {r['id']} (slot {r['slot']}, heat {r['heat']}{', removed' if r['removed_at'] else ''}"
+                  f"{', its log kept' if r['input_log'] else ''}): {fmt_value(r['value'], timed)}; re-run "
+                  f"{fmt_value(g[1], timed) if g else '-'}" + ("" if ok else "  <- differs"))
+            if not ok:
+                first.append(f"run {r['id']} (slot {r['slot']}, heat {r['heat']}): the records have "
+                             f"{fmt_value(r['value'], timed)}, the re-run " + (fmt_value(g[1], timed) if g else "none"))
+    if first:
+        print(f"MISMATCH: {first[0]}")
+        return 1
+    print("MATCH")
+    return 0
+
+
+def describe(c):
+    return "none" if c is None else (f"heat {c[0]}, slot {c[1]} at race tick {c[2]} "
+                                     f"({'the bot' if c[3] else 'the player'})")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

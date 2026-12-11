@@ -2645,6 +2645,7 @@ class Race:
         self.run_key = os.path.basename(self.dir) + ("" if stamp else time.strftime("_%Y%m%d-%H%M%S"))
         self.board, self.board_why = board_of(self)
         self.heats_done, self.recorded, self.in_records = set(), set(), False
+        self.keep_runs = set()                  # round L4: its runs that entered a top 10 (their input log is kept)
         self.key = os.urandom(32)
         self.started = time.time()              # round LB2: the internal API's live races
         self.state = "allocating"
@@ -2733,12 +2734,16 @@ class Race:
                     "SSX3_CTL": os.path.join(self.dir, "server.ctl"),
                     "SSX3_SAVE_DIR": os.path.join(self.dir, "server"),
                     "SSX3_SETTINGS": os.path.join(self.dir, "server", "settings.ini"),
-                    "SSX3_CRASH_DIR": self.dir, "SSX3_NET_LOAD_WAIT": str(ARGS.load_wait)})
+                    "SSX3_CRASH_DIR": self.dir, "SSX3_NET_LOAD_WAIT": str(ARGS.load_wait),
+                    # round L4: the race's input log in its folder (the hub keeps a top-10 run's), and the epoch
+                    "SSX3_NET_INPUT_LOG": os.path.join(self.dir, INPUTLOG_NAME),
+                    "SSX3_NET_EPOCH": RECORDS.epoch if RECORDS is not None else "-"})
         # round XH1: nor a client's scripts, which a stub started from a test client's environment inherits (a pad
         # script's START paused the race server: it stopped sending, and its riders' clients gave up)
         for k in ("SSX3_CONNECT", "SSX3_NET_TOKEN", "SSX3_NET_SLOT", "SSX3_RACE_EXIT", "SSX3_NET_PAD",
                   "SSX3_PAD_SCRIPT", "SSX3_TEXT_SCRIPT", "SSX3_HUB_TEST", "SSX3_RACE_RESULTS", "SSX3_ONLINE",
-                  "SSX3_ONLINE_HUB", "SSX3_ONLINE_SERVICE", "SSX3_ONLINE_NAME", "SSX3_FRAME_DIR", "SSX3_FRAME_RANGES"):
+                  "SSX3_ONLINE_HUB", "SSX3_ONLINE_SERVICE", "SSX3_ONLINE_NAME", "SSX3_FRAME_DIR", "SSX3_FRAME_RANGES",
+                  "SSX3_NET_REPLAY"):
             env.pop(k, None)
         if self.bind != self.server:            # round AH: the address tokens name (the public one)
             env["SSX3_NET_PUBLIC"] = self.server
@@ -2852,6 +2857,7 @@ class Race:
             os.remove(os.path.join(self.dir, "test.key"))
         except OSError:
             pass
+        self.keep_inputlog()                    # round L4: the race server's input log, once it has written it
 
     def end_by_host(self):
         """Round OL1b: the host's End match: the race server's end command (round OL1a's: the line `end` in its
@@ -3118,6 +3124,15 @@ class Race:
         n = RECORDS.add_runs(self.board, runs) if runs else 0
         self.recorded |= {r["account_id"] for r in runs}
         log(f"race {self.id}: records: heat {h}: {n} run(s) on {self.board} (of {len(self.humans)} human(s))")
+        if n:                                   # round L4: a run in the board's top 10 now keeps the race's input log
+            with RECORDS.mu:
+                ids = [x[0] for x in RECORDS.db.execute("SELECT id FROM runs WHERE run_key = ? AND heat = ?",
+                                                        (self.run_key, h))]
+            top = RECORDS.top10(self.board, RECORDS.epoch, ids)
+            if top:
+                self.keep_runs |= set(top)
+                log(f"race {self.id}: records: heat {h}: run(s) {', '.join(map(str, top))} in the top 10 of "
+                    f"{self.board}: the race's input log will be kept")
 
     def record_heats(self):
         """A match's heats that have ended (their lines in the server's log): their eligible runs, once each."""
@@ -3164,6 +3179,18 @@ class Race:
                     f"{r['name']} #{r['rank']}{' NEW BEST' if r['new_best'] else ''}" for r in rows if "rank" in r))
         except Exception as e:
             log(f"race {self.id}: records: {type(e).__name__}: {e}")
+
+    def keep_inputlog(self):
+        """Round L4 (LEADERBOARDS.md section 12): the race's runs that entered a top 10 keep its input log: the race
+        server's (runs/<race>/inputs.ssx3il, written at each heat's end and at its exit) copied into the kept logs'
+        folder as <run_key>.ssx3il and set as those runs' reference. The cap: inputlogs_make_room. Never raises."""
+        if RECORDS is None or not self.keep_runs:
+            return
+        try:
+            inputlog_keep(self.run_key, os.path.join(self.dir, INPUTLOG_NAME), sorted(self.keep_runs),
+                          f"race {self.id}")
+        except Exception as e:                  # (the records never stop a race or its results)
+            log(f"race {self.id}: records: the input log: {type(e).__name__}: {e}")
 
     def vote_json(self):
         voters = len(self.humans)
@@ -3260,12 +3287,117 @@ COURSE_TITLES = ("Snow Jam", "Metro-City", "Ruthless Ridge", "Intimidator", "Gra
                  "Perpendiculous", "Happiness", "Ruthless", "The Throne")
 TIME_EVENTS = ("race", "peakrace")      # boards of the finish time (ms, lower is better); the others: score, higher
 DELETED_RIDER = "Deleted rider"         # a deleted account's runs stay, under this name (the user, 2026-12-10)
-RECORDS_SCHEMA = 1
+RECORDS_SCHEMA = 2                      # round L4: runs.input_log, the table input_logs
 RECORDS = None                          # the open Records (main; the self-test's own)
 HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
 HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
 CROSS_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving")
 BUILD_LINE_RE = re.compile(r"^\[build\] (.*?), build id (\S+)", re.M)
+INPUTLOG_NAME = "inputs.ssx3il"         # round L4: the race server's input log in its runs/ folder (pc/net/inputlog.h)
+
+
+def fnv64(data, h=0xCBF29CE484222325):
+    """FNV-1a 64 of DATA (an input log's sum: pc/net/inputlog.cpp PcInputLogFnv64)."""
+    for b in data:
+        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def inputlog_header(path):
+    """Round L4: an input log's header (pc/net/inputlog.h) as a dict of its lines' values ("finish": the crossings'
+    tuples; "bytes": the file's size), its payload's size and sum checked. @return (dict, "") or (None, why)"""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError as e:
+        return None, f"cannot read it ({e.strerror})"
+    end = data.find(b"\n.\n")
+    if not data.startswith(b"ssx3inputlog ") or end < 0:
+        return None, "not an input log"
+    head = {"finish": [], "bytes": len(data)}
+    for line in data[:end].decode("ascii", "replace").split("\n"):
+        k, _, v = line.partition(" ")
+        if k == "finish":
+            head["finish"].append(tuple(int(x) for x in v.split()))
+        else:
+            head[k] = v
+    try:
+        n, total = int(head["desc"]) + int(head["frames"]) + 8 * int(head["hashes"]), int(head["sum"], 16)
+    except (KeyError, ValueError):
+        return None, "its header is incomplete"
+    payload = data[end + 3:]
+    if len(payload) != n:
+        return None, f"its payload is {len(payload)} bytes, its header says {n}"
+    if fnv64(payload) != total:
+        return None, "its sum does not hold (changed or damaged)"
+    return head, ""
+
+
+def inputlogs_dir():
+    """Where the kept input logs are (--input-logs; default inputlogs/ beside --state), or None (none kept)."""
+    if ARGS.input_logs:
+        return os.path.abspath(ARGS.input_logs)
+    return os.path.join(os.path.dirname(os.path.abspath(ARGS.state)), "inputlogs") if ARGS.state else None
+
+
+def inputlogs_make_room(need, who):
+    """The cap (--input-logs-cap MB): room for NEED more bytes, made by dropping the logs no run needs now (no run of
+    theirs in a top 10 or removed; inputlog_spare), oldest first. @return True when there is room"""
+    cap = int(ARGS.input_logs_cap * 1048576)
+    n, total = RECORDS.inputlog_total()
+    if total + need <= cap:
+        return True
+    dropped, freed = [], 0
+    for file, size in RECORDS.inputlog_spare():
+        if total - freed + need <= cap:
+            break
+        try:
+            os.remove(os.path.join(inputlogs_dir(), file))
+        except OSError:
+            pass
+        RECORDS.inputlog_drop(file)
+        dropped.append(file)
+        freed += size
+    if dropped:
+        more = " ..." if len(dropped) > 4 else ""
+        log(f"{who}: records: input logs over the cap ({ARGS.input_logs_cap:g} MB): {len(dropped)} log(s) of runs no "
+            f"longer in a top 10 dropped ({freed:,} bytes; {', '.join(dropped[:4])}{more})")
+    if total - freed + need <= cap:
+        return True
+    log(f"{who}: records: input logs at the cap ({ARGS.input_logs_cap:g} MB, {n - len(dropped)} logs, "
+        f"{total - freed:,} bytes), every one a top-10 or a removed run's: this log is not kept (raise "
+        "--input-logs-cap)")
+    return False
+
+
+def inputlog_keep(run_key, src, run_ids, who):
+    """RUN_IDS of race RUN_KEY entered a top 10: its input log SRC (the race server's) is copied into inputlogs_dir()
+    as <run_key>.ssx3il (0600, through a .tmp) and becomes their reference, within the cap. @return the file or None"""
+    d = inputlogs_dir()
+    if d is None:
+        log(f"{who}: records: run(s) {', '.join(map(str, run_ids))} in a top 10; no input log is kept (no --state "
+            "or --input-logs)")
+        return None
+    head, why = inputlog_header(src)
+    if head is None:
+        log(f"{who}: records: run(s) {', '.join(map(str, run_ids))} in a top 10, but the race server's input log "
+            f"is not kept: {why} ({src})")
+        return None
+    if not inputlogs_make_room(head["bytes"], who):
+        return None
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    file = f"{run_key}.ssx3il"
+    with open(src, "rb") as f:
+        data = f.read()
+    tmp = os.path.join(d, file + ".tmp")
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+        f.write(data)
+    os.replace(tmp, os.path.join(d, file))
+    RECORDS.inputlog_keep(file, run_key, head, hashlib.sha256(data).hexdigest(), run_ids)
+    log(f"{who}: records: input log kept for run(s) {', '.join(map(str, run_ids))}: {file}, {len(data):,} bytes, "
+        f"{head.get('ticks', '?')} ticks of {head.get('slots', '?')} human slot(s), "
+        f"{head.get('heats', '?').split()[0]} heat(s), build {head.get('build', '?')}")
+    return file
 
 
 def iso(t):
@@ -3360,11 +3492,15 @@ class Records:
     CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY AUTOINCREMENT, board TEXT NOT NULL, epoch TEXT NOT NULL,
         account_id INTEGER, name_at_time TEXT NOT NULL, character INTEGER, value INTEGER NOT NULL,
         sv INTEGER NOT NULL, run_key TEXT NOT NULL, heat INTEGER NOT NULL, slot INTEGER NOT NULL, build TEXT,
-        at REAL NOT NULL, removed_at REAL, removed_by TEXT, removed_reason TEXT, UNIQUE (run_key, heat, slot));
+        at REAL NOT NULL, removed_at REAL, removed_by TEXT, removed_reason TEXT, input_log TEXT,
+        UNIQUE (run_key, heat, slot));
     CREATE INDEX IF NOT EXISTS runs_board ON runs (board, epoch, account_id, sv);
     CREATE INDEX IF NOT EXISTS runs_account ON runs (account_id);
     CREATE TABLE IF NOT EXISTS mod_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, actor TEXT NOT NULL,
         action TEXT NOT NULL, target TEXT NOT NULL, reason TEXT NOT NULL, runs INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS input_logs (file TEXT PRIMARY KEY, run_key TEXT NOT NULL, bytes INTEGER NOT NULL,
+        sha256 TEXT NOT NULL, kept_at REAL NOT NULL, build TEXT, data_hash TEXT, epoch TEXT, ticks INTEGER,
+        heats INTEGER);
     CREATE VIEW IF NOT EXISTS bests AS SELECT * FROM (SELECT runs.*, ROW_NUMBER() OVER (PARTITION BY board, epoch,
         account_id ORDER BY sv, at, id) AS nth FROM runs WHERE removed_at IS NULL) WHERE nth = 1;
     """
@@ -3389,6 +3525,10 @@ class Records:
             except OSError:
                 pass
         with self.mu:
+            if self.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'runs'").fetchone() and "input_log" not in [
+                    c[1] for c in self.db.execute("PRAGMA table_info(runs)")]:
+                self.db.execute("ALTER TABLE runs ADD COLUMN input_log TEXT")   # round L4: schema 1 -> 2
+                log("records: schema 1 -> 2 (round L4: runs.input_log, the table input_logs)")
             self.db.executescript(self.SCHEMA)  # (its own transaction: executescript commits first)
         with self.mu, self.tx():
             self.db.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (str(RECORDS_SCHEMA),))
@@ -3599,6 +3739,58 @@ class Records:
                                 (board, epoch, account_id)).fetchone()
         return r[0] if r else None
 
+    # ---- round L4: the kept input logs (LEADERBOARDS.md section 12) ------------------------------------------------
+
+    def top10(self, board, epoch, run_ids):
+        """Of RUN_IDS (just recorded on BOARD in EPOCH), those in the board's top 10 now: the account's best there
+        (the view bests) with a rank of 10 or better (the board's own rank). @return [run id]"""
+        with self.mu:
+            return [r[0] for r in self.db.execute(
+                f"SELECT id FROM bests WHERE board = ? AND epoch = ? AND id IN ({', '.join('?' * len(run_ids))}) AND "
+                "(SELECT COUNT(*) FROM bests b WHERE b.board = bests.board AND b.epoch = bests.epoch AND b.sv < "
+                "bests.sv) < 10", [board, epoch] + list(run_ids))] if run_ids else []
+
+    def inputlog_keep(self, file, run_key, head, sha, run_ids):
+        """The kept log FILE (its HEAD: inputlog_header's) of RUN_KEY becomes RUN_IDS' reference."""
+        with self.mu, self.tx():
+            self.db.execute("INSERT OR REPLACE INTO input_logs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (file, run_key, head["bytes"], sha, time.time(), head.get("build", ""),
+                             head.get("data", ""), head.get("epoch", ""), int(head.get("ticks", 0)),
+                             int(head.get("heats", "0").split()[0])))
+            self.db.execute(f"UPDATE runs SET input_log = ? WHERE id IN ({', '.join('?' * len(run_ids))})",
+                            [file] + list(run_ids))
+
+    def inputlog_total(self):
+        with self.mu:
+            return self.db.execute("SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM input_logs").fetchone()
+
+    def inputlog_spare(self):
+        """The kept logs no run needs now, oldest first: none of their runs in its board's top 10 (in its epoch) or
+        removed (a moderated run keeps its log: the evidence). @return [(file, bytes)]"""
+        with self.mu:
+            return [(r[0], r[1]) for r in self.db.execute(
+                "SELECT file, bytes FROM input_logs l WHERE NOT EXISTS (SELECT 1 FROM runs r WHERE r.input_log = "
+                "l.file AND (r.removed_at IS NOT NULL OR r.id IN (SELECT id FROM bests b WHERE b.board = r.board AND "
+                "b.epoch = r.epoch AND (SELECT COUNT(*) FROM bests c WHERE c.board = b.board AND c.epoch = b.epoch "
+                "AND c.sv < b.sv) < 10))) ORDER BY kept_at, file")]
+
+    def inputlog_drop(self, file):
+        """FILE's row and its runs' reference go (the file itself: the caller's)."""
+        with self.mu, self.tx():
+            self.db.execute("DELETE FROM input_logs WHERE file = ?", (file,))
+            self.db.execute("UPDATE runs SET input_log = NULL WHERE input_log = ?", (file,))
+
+    def inputlog_rows(self, limit=50):
+        with self.mu:
+            return self.db.execute("SELECT l.*, (SELECT GROUP_CONCAT(id) FROM runs WHERE input_log = l.file) AS runs "
+                                   "FROM input_logs l ORDER BY kept_at DESC LIMIT ?", (limit,)).fetchall()
+
+    def inputlog_of(self, run_id):
+        with self.mu:
+            return self.db.execute("SELECT r.id, r.board, r.epoch, r.run_key, r.heat, r.slot, r.value, r.input_log, "
+                                   "l.bytes, l.sha256, l.kept_at, l.ticks FROM runs r LEFT JOIN input_logs l ON "
+                                   "l.file = r.input_log WHERE r.id = ?", (int(run_id),)).fetchone()
+
     def mod_page(self, before=None, limit=50):
         """The moderation log newest first, ids below BEFORE. @return at most LIMIT + 1 rows"""
         with self.mu:
@@ -3793,8 +3985,9 @@ def records_badges(race, eligible):
 
 def adm_records(w, rest):
     """The admin's `records` command (round LB1; until the website's internal API): the boards, a board as the admin
-    reads it (removed runs too), remove / restore (a run, or an account's runs on a board or every board), the
-    moderation log, the consistent copy for the backup."""
+    reads it (removed runs too; round L4: LOG on a run whose input log is kept), remove / restore (a run, or an
+    account's runs on a board or every board), the moderation log, the consistent copy for the backup; round L4: the
+    kept input logs (inputlogs [N]) and one run's (inputlog RUN_ID)."""
     if RECORDS is None:
         return "records: off"
     sub = w[0] if w else "help"
@@ -3805,11 +3998,33 @@ def adm_records(w, rest):
                                                                  for b in d["boards"] if b["entries"])
         if sub == "board" and len(w) >= 2 and w[1] in BOARDS:
             d = board_json(w[1], w[2] if len(w) > 2 else None, 0, 50, admin=True)
+            with RECORDS.mu:                    # round L4: the runs whose input log is kept
+                logged = {x[0] for x in RECORDS.db.execute("SELECT id FROM runs WHERE board = ? AND input_log IS NOT "
+                                                           "NULL", (w[1],))}
             return f"records: {w[1]}, epoch {d['epoch']}, {d['total']} rows\n" + "\n".join(
                 f"  {r['rank'] or '-'}. run {r['run_id']} {r['name']} (account {r['account_id']}) {r['value']}"
-                f" {r['run_key']} heat {r['heat']}" + (f"  REMOVED {r['removed']['at']} by {r['removed']['by']}: "
-                                                       f"{r['removed']['reason']}" if r["removed"] else "")
-                for r in d["rows"])
+                f" {r['run_key']} heat {r['heat']}" + ("  LOG" if r["run_id"] in logged else "")
+                + (f"  REMOVED {r['removed']['at']} by {r['removed']['by']}: {r['removed']['reason']}"
+                   if r["removed"] else "") for r in d["rows"])
+        if sub == "inputlogs":                  # round L4: the kept input logs, newest first
+            n, total = RECORDS.inputlog_total()
+            return (f"records inputlogs: {n} kept, {total:,} bytes (the cap {ARGS.input_logs_cap:g} MB) in "
+                    f"{inputlogs_dir() or '(none: no --state or --input-logs)'}\n" + "\n".join(
+                        f"  {iso(r['kept_at'])} {r['file']} {r['bytes']:,} bytes, {r['ticks']} ticks, {r['heats']} "
+                        f"heat(s), epoch {r['epoch']}, build {r['build']}; runs {r['runs'] or '-'}"
+                        for r in RECORDS.inputlog_rows(int(w[1]) if len(w) > 1 else 20)))
+        if sub == "inputlog" and len(w) == 2 and w[1].isdigit():
+            r = RECORDS.inputlog_of(int(w[1]))
+            if r is None:
+                return f"records inputlog: no run {w[1]}"
+            if not r["input_log"]:
+                return (f"records inputlog: run {r['id']} ({r['board']}, {r['run_key']} heat {r['heat']}) has no kept "
+                        "input log")
+            where = os.path.join(inputlogs_dir() or "", r["input_log"])
+            return (f"records inputlog: run {r['id']} ({r['board']}, epoch {r['epoch']}, {r['run_key']} heat "
+                    f"{r['heat']}, slot {r['slot']}, value {r['value']}): {where}, {r['bytes'] or 0:,} bytes, "
+                    f"{r['ticks']} ticks, sha256 {r['sha256']}, kept {iso(r['kept_at'])}; its check: ssx3-ops "
+                    f"inputlog-check {r['id']} (tools/online/inputlog_check.py)")
         if sub in ("remove", "restore") and len(w) >= 3:
             return f"records {sub}: {RECORDS.moderate(sub, 'ops', ' '.join(w[2:]), run_id=int(w[1]))} run(s)"
         if sub in ("remove-account", "restore-account") and len(w) >= 4:
@@ -3834,7 +4049,8 @@ def adm_records(w, rest):
     except ValueError as e:
         return f"records {sub}: {e}"
     return ("records boards [EPOCH] | board BOARD [EPOCH] | remove RUN_ID REASON | restore RUN_ID REASON | "
-            "remove-account WHO BOARD|all REASON | restore-account WHO BOARD|all REASON | log [N] | backup")
+            "remove-account WHO BOARD|all REASON | restore-account WHO BOARD|all REASON | log [N] | backup | "
+            "inputlogs [N] | inputlog RUN_ID")
 
 
 ADMIN_COMMANDS["records"] = adm_records
@@ -4119,6 +4335,166 @@ def records_self_test():
         print(out.getvalue()[-3000:])
     print(f"records self-test: {'OK' if not fails else 'FAILED'} (recording, eligibility, bests, heats, badges, the API"
           " v1, moderation, epochs, the copy and the dump)")
+    return 1 if fails else 0
+
+
+def inputlog_self_test():
+    """Round L4 (fork issue #20; LEADERBOARDS.md section 12): the kept input logs, on a temporary state folder: a run
+    that enters a top 10 keeps its race's log (the copy, its reference, its row and sha256), a run outside the top
+    10 and an account's slower run keep none, a damaged log is not kept; the cap drops the logs of runs no longer in a
+    top 10 (oldest first) and refuses a new log when every kept one is a top-10 or a removed run's; moderation keeps
+    a run's log (removed: never dropped); the admin's lines; schema 1 -> 2."""
+    global S, RECORDS
+    import io
+    import sqlite3
+    import types
+    S = State()
+    saved = (ARGS.state, ARGS.input_logs, ARGS.input_logs_cap, ARGS.alpha, ARGS.test_force_event)
+    tmp = tempfile.mkdtemp(prefix="ssx3_inputlog_test_")
+    ARGS.state, ARGS.input_logs, ARGS.input_logs_cap = os.path.join(tmp, "hub_state.json"), None, 512.0
+    ARGS.alpha, ARGS.test_force_event = False, None
+    out, real = io.StringIO(), sys.stdout
+    fails = []
+    logs = os.path.join(tmp, "inputlogs")
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    accs = [Account(9200001 + i, f"Log_{i:02d}", "email") for i in range(14)]
+    for a in accs:
+        S.accounts[a.id] = a
+    lobby = types.SimpleNamespace(code="L4TEST", host=accs[0], settings={"empty_slots": 0})
+
+    def fake_log(path, pad=7, bad=False):
+        """A small input log as pc/net writes it (one slot, 90 ticks), PAD its varying byte."""
+        desc, enc, hashes = b"ssx3race 1\n", bytes([(90 * 25) << 1 & 0x7F | 0x80, ((90 * 25) << 1) >> 7]) \
+            + bytes([pad] * (90 * 25)), bytes(8 * 4)
+        head = ("ssx3inputlog 1\nbuild 0.5.0-alpha+0123abcd\nbuild_id 01234567\ndata 89abcdef\ntables 0\nepoch "
+                f"alpha\nslots 1\nticks 90\nheats 1 0\nend -1 -1\nfinish 1 0 60 0\nhash_every 30\nhashes 4\n"
+                f"desc {len(desc)}\nframes {len(enc)}\nsum {fnv64(desc + enc + hashes) ^ bad:016x}\n.\n")
+        with open(path, "wb") as f:
+            f.write(head.encode() + desc + enc + hashes)
+
+    def race(acc, ticks, pad=7, bad=False, log_file=True):
+        """One human's Snow Jam race (5 AI), finished at TICKS; its server's input log (none: LOG_FILE False)."""
+        r = Race([acc], {"pack": -1, "location": 0, "engine": "", "title": "loc 0", "mode": 0}, lobby)
+        r.dir = os.path.join(tmp, "runs", r.run_key)
+        os.makedirs(r.dir, exist_ok=True)
+        r.log_path = os.path.join(r.dir, "server.log")
+        with open(r.log_path, "w") as f:
+            f.write("[build] ALPHA 0.5.0 (0123abcd), build id 0.5.0-alpha+0123abcd\n"
+                    f"[net] server: slot 0 crossed the finish line at race tick {ticks} (the player driving; the bot "
+                    "drove 0 ticks)\n[race] race 1 standings (rider: place, final score): " + "; ".join(
+                        f"{s}: place {s + 1}, score {ticks + s}" for s in range(6))
+                    + "\n[race] race 1 characters (rider: character): " + "; ".join(f"{s}: {s}" for s in range(6))
+                    + "\n")
+        if log_file:
+            fake_log(os.path.join(r.dir, INPUTLOG_NAME), pad, bad)
+        r.proc, acc.race, acc.events = None, r, queue.Queue()
+        r.records_start()
+        r.record_heats()
+        r.finish()
+        r.keep_inputlog()
+        acc.race = acc.events = None
+        with RECORDS.mu:
+            run = RECORDS.db.execute("SELECT id, input_log FROM runs WHERE run_key = ?", (r.run_key,)).fetchone()
+        return r, run
+
+    def kept():
+        return sorted(f for f in os.listdir(logs) if f.endswith(".ssx3il")) if os.path.isdir(logs) else []
+
+    sys.stdout = out
+    try:
+        # 0. schema 1 -> 2: an old file's runs gain input_log
+        old = os.path.join(tmp, "old.db")
+        db = sqlite3.connect(old)
+        db.executescript("CREATE TABLE runs (id INTEGER PRIMARY KEY AUTOINCREMENT, board TEXT NOT NULL, epoch TEXT NOT "
+                         "NULL, account_id INTEGER, name_at_time TEXT NOT NULL, character INTEGER, value INTEGER NOT "
+                         "NULL, sv INTEGER NOT NULL, run_key TEXT NOT NULL, heat INTEGER NOT NULL, slot INTEGER NOT "
+                         "NULL, build TEXT, at REAL NOT NULL, removed_at REAL, removed_by TEXT, removed_reason TEXT, "
+                         "UNIQUE (run_key, heat, slot)); INSERT INTO runs VALUES (NULL, 'race-ara1', 'alpha', 1, 'x', "
+                         "0, 100, 100, 'k', 1, 0, '', 0, NULL, NULL, NULL);")
+        db.close()
+        RECORDS = Records(old, "alpha")
+        with RECORDS.mu:
+            cols = [c[1] for c in RECORDS.db.execute("PRAGMA table_info(runs)")]
+            ver = RECORDS.db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()[0]
+            n = RECORDS.db.execute("SELECT COUNT(*) FROM bests").fetchone()[0]
+        check("schema: 1 -> 2 (runs.input_log; the old run kept)", "input_log" in cols and ver == "2" and n == 1)
+        RECORDS.db.close()
+        RECORDS = Records(os.path.join(tmp, "results.db"), "alpha")
+        # 1. a first run (#1): its race's log kept, referenced, its row and sha256
+        r1, run1 = race(accs[0], 7000)
+        f1 = os.path.join(logs, f"{r1.run_key}.ssx3il")
+        with RECORDS.mu:
+            row = RECORDS.db.execute("SELECT * FROM input_logs WHERE file = ?", (os.path.basename(f1),)).fetchone()
+        check("keep: a #1 run's log kept and referenced", run1 is not None and run1[1] == os.path.basename(f1)
+              and os.path.isfile(f1) and oct(os.stat(f1).st_mode & 0o777) == "0o600")
+        check("keep: its row (size, sha256, ticks)", row is not None and row["bytes"] == os.path.getsize(f1)
+              and row["sha256"] == hashlib.sha256(open(f1, "rb").read()).hexdigest() and row["ticks"] == 90
+              and row["epoch"] == "alpha")
+        check("keep: the log line", "input log kept for run(s)" in out.getvalue())
+        # 2. the account's slower run (not its best): none; a damaged log: none; no log at all: none
+        _, run = race(accs[0], 7500)
+        check("keep: a slower run of the same account keeps none", run is not None and run[1] is None)
+        _, run = race(accs[1], 7100, bad=True)
+        check("keep: a damaged log is not kept", run is not None and run[1] is None
+              and "its sum does not hold" in out.getvalue())
+        _, run = race(accs[2], 7200, log_file=False)
+        check("keep: no log from the server: none", run is not None and run[1] is None and "cannot read it" in
+              out.getvalue())
+        # 3. outside the top 10: ten better accounts, then an 11th: none
+        for i in range(3, 13):
+            race(accs[i], 6000 + i)
+        _, run = race(accs[13], 6990)
+        check("keep: an 11th run keeps none", run is not None and run[1] is None)
+        check("keep: run 1's log still kept (out of the top 10 now: kept until the cap needs room)",
+              os.path.isfile(f1) and len(kept()) == 11)
+        # 4. moderation: a removed run keeps its log (the evidence); restore leaves it
+        with RECORDS.mu:
+            rid3 = RECORDS.db.execute("SELECT id, input_log FROM runs WHERE account_id = ?", (accs[3].id,)).fetchone()
+        RECORDS.moderate("remove", "test-mod", "a test", run_id=rid3[0])
+        check("mod: a removed run keeps its log", rid3[1] and os.path.isfile(os.path.join(logs, rid3[1]))
+              and RECORDS.inputlog_of(rid3[0])["input_log"] == rid3[1])
+        adm = adm_records(["board", "race-ara1"], "")
+        check("admin: LOG on a kept run's row", f"run {rid3[0]} " in adm and "LOG" in adm)
+        check("admin: inputlogs, inputlog", "11 kept" in adm_records(["inputlogs"], "")
+              and rid3[1] in adm_records(["inputlog", str(rid3[0])], ""))
+        # 5. the cap: room for half a log more than now; the spare ones (run 1's; the removed run's never) go
+        n, total = RECORDS.inputlog_total()
+        size = os.path.getsize(f1)
+        ARGS.input_logs_cap = (total + size // 2) / 1048576.0
+        r5, run5 = race(accs[1], 5000)          # #1 now: its log in; the board's 11th place's (run 1's) goes
+        check("cap: a new #1 kept, run 1's log dropped (no longer in the top 10)", run5[1] and not os.path.isfile(f1)
+              and RECORDS.inputlog_of(run1[0])["input_log"] is None and "dropped" in out.getvalue())
+        check("cap: the removed run's log stays", os.path.isfile(os.path.join(logs, rid3[1])))
+        RECORDS.moderate("restore", "test-mod", "back", run_id=rid3[0])
+        check("mod: restore leaves its log", RECORDS.inputlog_of(rid3[0])["input_log"] == rid3[1])
+        for a in accs[11:13]:                   # the 9th's and 10th's runs removed: with a new #1, every kept log is
+            with RECORDS.mu:                    # a top 10's or a removed run's
+                rid = RECORDS.db.execute("SELECT id FROM runs WHERE account_id = ?", (a.id,)).fetchone()[0]
+            RECORDS.moderate("remove", "test-mod", "a test", run_id=rid)
+        ARGS.input_logs_cap = (RECORDS.inputlog_total()[1] + 10) / 1048576.0
+        _, run6 = race(accs[2], 4900)
+        check("cap: full of top-10 logs: a new one is not kept, said", run6[1] is None and "this log is not kept"
+              in out.getvalue())
+        check("cap: the kept logs are the table's", sorted(r["file"] for r in RECORDS.inputlog_rows(100)) == kept())
+        RECORDS.db.close()
+    except Exception as e:                      # (a test's own bug: reported, not a traceback)
+        import traceback
+        fails.append(f"{type(e).__name__}: {e} ({traceback.format_exc().strip().splitlines()[-3].strip()})")
+    finally:
+        sys.stdout = real
+        RECORDS = None
+        ARGS.state, ARGS.input_logs, ARGS.input_logs_cap, ARGS.alpha, ARGS.test_force_event = saved
+        shutil.rmtree(tmp, ignore_errors=True)
+    for f in fails:
+        print("input log self-test FAILED:", f)
+    if fails:
+        print(out.getvalue()[-3000:])
+    print(f"input log self-test: {'OK' if not fails else 'FAILED'} (keeping a top-10 run's log, none otherwise, a "
+          "damaged one refused, the cap, moderation, the admin's lines, schema 1 -> 2)")
     return 1 if fails else 0
 
 
@@ -6595,6 +6971,12 @@ def main():
     ap.add_argument("--records-epoch-label", default="", help="round LB1: the epoch's label (default: its id)")
     ap.add_argument("--records-dump", nargs="?", const="*", default=None, metavar="BOARD",
                     help="round LB1: print the records file's boards (or BOARD's rows) and exit (--state: the names)")
+    ap.add_argument("--input-logs", default=None, metavar="DIR",
+                    help="round L4: where the input logs of top-10 runs are kept (default: inputlogs/ beside --state; "
+                         "without --state none are kept)")
+    ap.add_argument("--input-logs-cap", type=float, default=512.0, metavar="MB",
+                    help="round L4: the kept input logs' total size at most (default 512 MB; past it the logs of runs "
+                         "no longer in a top 10 go first, oldest first)")
     ap.add_argument("--self-test", action="store_true")
     # round AH: the alpha hub (notes/online/ALPHA.md section 4)
     ap.add_argument("--alpha", action="store_true",
@@ -6701,7 +7083,7 @@ def main():
         log(f"internal API: the environment's {INTERNAL_KEY} ignored and removed (its place: the standard input)")
     if ARGS.self_test:
         return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test() \
-            or records_self_test() or internal_self_test() or sandbox_self_test()
+            or records_self_test() or inputlog_self_test() or internal_self_test() or sandbox_self_test()
     if ARGS.fixture:                            # round LB2: the website's test data
         return records_fixture(ARGS.fixture, announce=True)
     if ARGS.records_dump is not None:           # round LB1: offline, read-only
