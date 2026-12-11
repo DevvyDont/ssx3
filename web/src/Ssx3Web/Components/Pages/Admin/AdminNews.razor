@@ -1,0 +1,53 @@
+@page "/admin/news"
+@* Round WB6a (WEB.md 4 "/admin/news", Q-WEB11): news and patch notes, with the news permission: drafts first, then
+   the published and taken-down posts, newest first; each opens its editor, and "New post" starts one. *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject NewsStore News
+
+<PageTitle>News · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="news" Permission="@Permissions.News">
+    <ChildContent Context="staff">
+        <HubPanel Title="Posts" Cut="HubCut.M" data-test="news-posts">
+            <Head><HubButton Href="admin/news/new">New post</HubButton></Head>
+            <ChildContent>
+                @if (posts is null)
+                {
+                    <p class="site-text hub-muted">Reading the posts…</p>
+                }
+                else if (posts.Count == 0)
+                {
+                    <p class="site-text hub-muted">No posts yet. "New post" writes the first; it stays a draft until you publish it.</p>
+                }
+                else
+                {
+                    <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Post list">
+                        <table class="admin-table">
+                            <thead><tr><th scope="col">Title</th><th scope="col">Kind</th><th scope="col">State</th><th scope="col">Changed</th><th scope="col">Written by</th></tr></thead>
+                            <tbody>
+                                @foreach (var post in posts)
+                                {
+                                    <tr>
+                                        <td><a class="admin-link" href="@($"admin/news/{post.Id}")">@post.Title</a></td>
+                                        <td>@NewsText.KindName(post.Kind)@(post.Version is { } v ? $" ({v})" : "")</td>
+                                        <td>@(post.PublishedAt is { } at ? $"Published {AdminText.Day(at)}" : post.WasPublished ? "Taken down" : "Draft")</td>
+                                        <td>@AdminText.Day(post.UpdatedAt)</td>
+                                        <td>@post.AuthorName</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </ChildContent>
+        </HubPanel>
+    </ChildContent>
+</AdminShell>
+
+@code {
+    private IReadOnlyList<NewsPost>? posts;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() => posts = await News.AllAsync();
+}

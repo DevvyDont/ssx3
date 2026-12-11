@@ -1,0 +1,44 @@
+@page "/news/{Slug}"
+@* Round WB6a (WEB.md 4 "/news/{slug}"): one published post: its title, kind, version and release day for patch
+   notes, the day it was published, and its text (Markdown, rendered safe: NewsText). Drafts and taken-down posts are
+   404. Signed-in only until the site is public. *@
+@attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
+@inject NewsStore News
+@inject NavigationManager Navigation
+
+<PageTitle>@(post?.Title ?? "News") - SSX 3 Online</PageTitle>
+
+<HubPlate>News</HubPlate>
+<div class="site-wrap site-stack">
+    <p class="site-links"><a class="admin-link" href="news">All news</a></p>
+    @if (post is not null)
+    {
+        <HubPanel Title="@post.Title" Cut="HubCut.L" data-test="post">
+            <Head><span class="hub-caption">@NewsCard.Line(post)</span></Head>
+            <ChildContent>
+                <div class="site-prose site-news__body">@((MarkupString)NewsText.Html(post.BodyMd))</div>
+            </ChildContent>
+        </HubPanel>
+    }
+</div>
+
+@code {
+    private NewsPost? post;
+
+    /// <summary>The post's address.</summary>
+    [Parameter] public string Slug { get; set; } = "";
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(Slug, "^[a-z0-9-]{1,60}$")
+            || await News.PublishedBySlugAsync(Slug, Context?.RequestAborted ?? CancellationToken.None) is not { } found)
+        {
+            Navigation.NotFound();
+            return;
+        }
+        post = found;
+    }
+}

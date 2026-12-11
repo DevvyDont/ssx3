@@ -3,10 +3,11 @@
    guests; "Your last race" once sign-in comes, round WB2), and the "Online now" panel on the right. The news and
    the board highlights come with rounds WB5-WB6. Round WB4: a signed-in rider's hero tile is "Your last race", a
    row like their profile's that opens the race's result. Round WB5a: three board highlights (the boards changed last,
-   their top 3), for whoever may see the boards. *@
+   their top 3), for whoever may see the boards. Round WB6a: the three latest news posts above them, for the same. *@
 @inject HubStatusService ServerStatus
 @inject IAuthorizationService Authorization
 @inject HubClient Hub
+@inject NewsStore News
 
 <PageTitle>SSX 3 Online</PageTitle>
 
@@ -45,6 +46,20 @@
             <OnlineNow Snapshot="snapshot" />
         }
     </div>
+    @if (news is { Count: > 0 })
+    {
+        <HubPanel Title="News" Cut="HubCut.M" data-test="news">
+            <Head><a class="admin-link" href="news">All news</a></Head>
+            <ChildContent>
+                <ol class="site-newslist" aria-label="The latest posts">
+                    @foreach (var post in news)
+                    {
+                        <li><NewsCard Post="post" Level="3" /></li>
+                    }
+                </ol>
+            </ChildContent>
+        </HubPanel>
+    }
     @if (highlights is not null)
     {
         <HubPanel Title="Leaderboards" Cut="HubCut.M" data-test="highlights">
@@ -84,6 +99,7 @@
     private string riderName = "";
     private HubRace? lastRace;
     private IReadOnlyList<HubBoardPage>? highlights;
+    private IReadOnlyList<NewsPost>? news;
 
     [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
 
@@ -106,6 +122,7 @@
         snapshot = await ServerStatus.GetAsync();
         if (user is not null && (await Authorization.AuthorizeAsync(user, SiteAuth.ViewerPolicy)).Succeeded)
         {
+            news = (await News.PublishedAsync(null, 0, 3, Context?.RequestAborted ?? CancellationToken.None)).Posts;
             await ReadHighlightsAsync(user.AccountId());
         }
     }

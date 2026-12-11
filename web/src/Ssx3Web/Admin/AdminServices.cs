@@ -32,6 +32,7 @@ public static partial class AdminServices
         services.AddSingleton<StaffStore>();
         services.AddSingleton<AuditStore>();
         services.AddSingleton<ProfileStore>();      // round WB4: web.db's profile settings (Q-WEB9)
+        services.AddSingleton<NewsStore>();         // round WB6a: web.db's news and patch notes (Q-WEB11)
         services.AddSingleton<StaffAccess>();
         services.AddSingleton<AdminActions>();
         services.AddScoped<AuthenticationStateProvider, SiteAuthenticationStateProvider>();

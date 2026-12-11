@@ -1,0 +1,359 @@
+@page "/admin/news/new"
+@page "/admin/news/{Id:long}"
+@* Round WB6a (WEB.md 4 "/admin/news", Q-WEB11): write a post: its title, kind (news, or patch notes for a released
+   version from the fork's tools/pc/RELEASES), address (from the title until edited; fixed once published) and text in
+   Markdown, with a preview rendered exactly as /news renders it. Save a draft, publish, save a published post, take
+   it down (with a reason), publish it again, or delete a post never published (with a reason). Every change goes
+   through AdminActions (the news permission; audited). *@
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject NewsStore News
+@inject AdminActions Actions
+@inject NavigationManager Navigation
+
+<PageTitle>@(post is null ? "New post" : post.Title) · News · Admin · SSX 3 Online</PageTitle>
+
+<AdminShell Current="news" Permission="@Permissions.News" AccessChanged="OnAccess">
+    <ChildContent Context="staff">
+        <p class="site-links"><a class="admin-link" href="admin/news">All posts</a>
+            @if (post is { Published: true })
+            {
+                <a class="admin-link" href="@NewsText.Page(post.Slug)" data-test="public-link">The post on the site</a>
+            }
+        </p>
+        @if (missing)
+        {
+            <HubPanel Cut="HubCut.M"><p class="site-notice">There is no post @Id.</p></HubPanel>
+        }
+        else
+        {
+            <HubPanel Title="@(post is null ? "New post" : "Edit post")" Cut="HubCut.M" data-test="editor">
+                <Head><span class="hub-caption">@State</span></Head>
+                <ChildContent>
+                    @if (error is not null)
+                    {
+                        <p class="site-notice" role="alert">@error</p>
+                    }
+                    <div class="site-form admin-news">
+                        <div class="site-field">
+                            <label class="site-label" for="news-title">Title</label>
+                            <input id="news-title" class="site-input" maxlength="@NewsStore.MaxTitle" value="@title"
+                                   @oninput="OnTitle" />
+                        </div>
+                        <div class="site-field">
+                            <label class="site-label" for="news-kind">Kind</label>
+                            <select id="news-kind" class="site-input" value="@kind" @onchange="OnKind">
+                                <option value="@NewsStore.News">News</option>
+                                <option value="@NewsStore.Patch">Patch notes</option>
+                            </select>
+                        </div>
+                        @if (kind == NewsStore.Patch)
+                        {
+                            <div class="site-field">
+                                <label class="site-label" for="news-version">Version</label>
+                                <select id="news-version" class="site-input" value="@version" @onchange="OnVersion">
+                                    @foreach (var release in NewsText.Releases)
+                                    {
+                                        <option value="@release.Version">@release.Version (@release.Date.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture))@(noted.Contains(release.Version) && release.Version != post?.Version ? " · has notes" : "")</option>
+                                    }
+                                </select>
+                            </div>
+                        }
+                        <div class="site-field">
+                            <label class="site-label" for="news-slug">Address</label>
+                            <input id="news-slug" class="site-input" maxlength="@NewsStore.MaxSlug" value="@slug"
+                                   disabled="@(post?.WasPublished == true)" aria-describedby="news-slug-help" @oninput="OnSlug" />
+                            <p id="news-slug-help" class="site-help">news/@slug@(post?.WasPublished == true ? " (fixed: the post has been published)" : ": a-z, 0-9 and dashes")</p>
+                        </div>
+                        <div class="admin-chips" role="group" aria-label="Text or preview">
+                            <HubButton Kind="@(preview ? HubButtonKind.Secondary : HubButtonKind.Primary)" OnClick="() => preview = false" aria-pressed="@(!preview ? "true" : "false")">Write</HubButton>
+                            <HubButton Kind="@(preview ? HubButtonKind.Primary : HubButtonKind.Secondary)" OnClick="() => preview = true" aria-pressed="@(preview ? "true" : "false")" data-test="preview-tab">Preview</HubButton>
+                        </div>
+                        @if (preview)
+                        {
+                            <div class="site-prose site-news__body admin-news__preview" data-test="preview">@((MarkupString)NewsText.Html(body))</div>
+                        }
+                        else
+                        {
+                            <div class="site-field">
+                                <label class="site-label" for="news-body">Text</label>
+                                <textarea id="news-body" class="site-input admin-news__body" rows="18" maxlength="@NewsStore.MaxBody"
+                                          aria-describedby="news-body-help" @bind="body" @bind:event="oninput"></textarea>
+                                <p id="news-body-help" class="site-help">Markdown: **bold**, *italic*, [a link](https://example.com), lists, tables, `code`. HTML shows as text; no pictures.</p>
+                            </div>
+                        }
+                        <div class="admin-actions">
+                            @if (post is null || !post.Published)
+                            {
+                                <HubButton Kind="HubButtonKind.Secondary" OnClick="() => SaveAsync(false)" Disabled="busy">Save draft</HubButton>
+                                <HubButton OnClick="() => SaveAsync(true)" Disabled="busy">@(post?.WasPublished == true ? "Publish again" : "Publish")</HubButton>
+                            }
+                            else
+                            {
+                                <HubButton OnClick="() => SaveAsync(false)" Disabled="busy">Save changes</HubButton>
+                                <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(takeDown: true)" Disabled="busy">Take down</HubButton>
+                            }
+                            @if (post is { WasPublished: false })
+                            {
+                                <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(takeDown: false)" Disabled="busy">Delete</HubButton>
+                            }
+                        </div>
+                    </div>
+                </ChildContent>
+            </HubPanel>
+        }
+    </ChildContent>
+</AdminShell>
+
+<ReasonDialog @bind-Open="dialogOpen" Error="@dialogError" Title="@(takingDown ? "Take the post down?" : "Delete the draft?")"
+              ConfirmText="@(takingDown ? "Take down" : "Delete")" Destructive="@(!takingDown)" OnConfirm="ConfirmAsync">
+    <Body>
+        <p>@(takingDown ? "It leaves /news at once; its address stays, and you can publish it again." : "The draft is gone for good.")</p>
+    </Body>
+</ReasonDialog>
+<HubToast Message="@toast" Key="toastKey" />
+
+@code {
+    private readonly CancellationTokenSource stop = new();
+    private NewsPost? post;
+    private bool missing;
+    private string title = "";
+    private string kind = NewsStore.News;
+    private string? version;
+    private string slug = "";
+    private bool slugTouched;
+    private string body = "";
+    private bool preview;
+    private bool busy;
+    private string? error;
+    private IReadOnlySet<string> noted = new HashSet<string>();
+    private string staffName = "";
+    private bool dialogOpen;
+    private bool takingDown;
+    private string? dialogError;
+    private string? toast;
+    private int toastKey;
+
+    /// <summary>The post's id; none for a new post.</summary>
+    [Parameter] public long? Id { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthTask { get; set; } = null!;
+
+    private string State => post is null ? "Not saved yet"
+        : post.PublishedAt is { } at ? $"Published {AdminText.Day(at)}"
+        : post.WasPublished ? "Taken down" : "Draft";
+
+    private string Target => post is null ? "news:new" : FormattableString.Invariant($"news:{post.Id}");
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        noted = await News.PatchVersionsAsync(stop.Token);
+        post = null;
+        missing = false;
+        if (Id is { } id)
+        {
+            if (await News.GetAsync(id, stop.Token) is not { } found)
+            {
+                missing = true;
+                return;
+            }
+            Load(found);
+        }
+        else
+        {
+            title = body = slug = "";
+            kind = NewsStore.News;
+            version = null;
+            slugTouched = false;
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        stop.Cancel();
+        stop.Dispose();
+    }
+
+    private void Load(NewsPost found)
+    {
+        post = found;
+        title = found.Title;
+        kind = found.Kind;
+        version = found.Version;
+        slug = found.Slug;
+        body = found.BodyMd;
+        slugTouched = true;
+    }
+
+    private void OnAccess(StaffView view) => staffName = view.Name;
+
+    private void OnTitle(ChangeEventArgs e)
+    {
+        title = e.Value?.ToString() ?? "";
+        if (!slugTouched && kind == NewsStore.News)
+        {
+            slug = NewsText.Slug(title);
+        }
+    }
+
+    private void OnSlug(ChangeEventArgs e)
+    {
+        slug = e.Value?.ToString()?.Trim().ToLowerInvariant() ?? "";
+        slugTouched = true;
+    }
+
+    private void OnKind(ChangeEventArgs e)
+    {
+        kind = e.Value?.ToString() == NewsStore.Patch ? NewsStore.Patch : NewsStore.News;
+        if (kind == NewsStore.Patch)
+        {
+            version ??= NewsText.Releases.FirstOrDefault(r => !noted.Contains(r.Version))?.Version
+                ?? NewsText.Releases.FirstOrDefault()?.Version;
+        }
+        Defaults();
+    }
+
+    private void OnVersion(ChangeEventArgs e)
+    {
+        version = e.Value?.ToString();
+        Defaults();
+    }
+
+    /// <summary>A new post's address and a patch note's title follow its kind and version until edited.</summary>
+    private void Defaults()
+    {
+        if (post?.WasPublished == true)
+        {
+            return;
+        }
+        if (kind == NewsStore.Patch && version is not null)
+        {
+            if (!slugTouched)
+            {
+                slug = NewsText.PatchSlug(version);
+            }
+            if (title.Length == 0)
+            {
+                title = $"Patch notes: {version}";
+            }
+        }
+        else if (!slugTouched)
+        {
+            slug = NewsText.Slug(title);
+        }
+    }
+
+    private async Task SaveAsync(bool publish)
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            var user = (await AuthTask).User;
+            var draft = new NewsDraft(slug, kind, kind == NewsStore.Patch ? version : null, title, body);
+            long id;
+            if (post is null)
+            {
+                var made = await Actions.RunLocalAsync(user, AdminCatalog.NewsSave, Target, "Wrote a new post",
+                    (actor, cancel) => News.CreateAsync(draft, actor, staffName, cancel), stop.Token, detail: draft.Slug);
+                if (!made.Ok)
+                {
+                    error = made.Message ?? "The post wasn't saved.";
+                    return;
+                }
+                id = made.Value;
+            }
+            else
+            {
+                id = post.Id;
+                var saved = await Actions.RunLocalAsync(user, AdminCatalog.NewsSave, Target,
+                    post.Published ? "Changed a published post" : "Saved a draft",
+                    async (_, cancel) => await News.UpdateAsync(id, draft, cancel)
+                        ? true : throw new ArgumentException("The post is gone."), stop.Token, detail: draft.Slug);
+                if (!saved.Ok)
+                {
+                    error = saved.Message ?? "The post wasn't saved.";
+                    return;
+                }
+            }
+            var done = post?.Published == true ? "Changes saved" : "Draft saved";
+            if (publish)
+            {
+                var shown = await Actions.RunLocalAsync(user, AdminCatalog.NewsPublish,
+                    FormattableString.Invariant($"news:{id}"), "Published", (_, cancel) => News.SetPublishedAsync(id, true, cancel),
+                    stop.Token, detail: draft.Slug);
+                if (!shown.Ok)
+                {
+                    error = shown.Message ?? "Saved, but not published.";
+                }
+                else
+                {
+                    done = "Published";
+                }
+            }
+            Toast(done);
+            if (Id != id)
+            {
+                Navigation.NavigateTo(FormattableString.Invariant($"admin/news/{id}"), replace: true);
+                return;
+            }
+            if (await News.GetAsync(id, stop.Token) is { } fresh)
+            {
+                Load(fresh);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void Ask(bool takeDown)
+    {
+        takingDown = takeDown;
+        dialogError = null;
+        dialogOpen = true;
+    }
+
+    private async Task ConfirmAsync(string reason)
+    {
+        if (post is null)
+        {
+            return;
+        }
+        var user = (await AuthTask).User;
+        var id = post.Id;
+        var result = takingDown
+            ? await Actions.RunLocalAsync(user, AdminCatalog.NewsTakeDown, Target, reason,
+                (_, cancel) => News.SetPublishedAsync(id, false, cancel), stop.Token, detail: post.Slug)
+            : await Actions.RunLocalAsync(user, AdminCatalog.NewsDelete, Target, reason,
+                (_, cancel) => News.DeleteAsync(id, cancel), stop.Token, detail: post.Slug);
+        if (!result.Ok)
+        {
+            dialogError = result.Message;
+            return;
+        }
+        dialogOpen = false;
+        if (takingDown)
+        {
+            Toast(result.Message ?? "Taken down");
+            if (await News.GetAsync(id, stop.Token) is { } fresh)
+            {
+                Load(fresh);
+            }
+        }
+        else
+        {
+            Navigation.NavigateTo("admin/news");
+        }
+    }
+
+    private void Toast(string text)
+    {
+        toast = text;
+        toastKey++;
+    }
+}

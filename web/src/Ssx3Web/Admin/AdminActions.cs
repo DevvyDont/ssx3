@@ -87,6 +87,21 @@ public static class AdminCatalog
     /// <summary>Every run of an account back on one board or all.</summary>
     public static readonly AdminAction RunsRestoreAccount = new("runs.restore-account", Permissions.RunsModerate, false,
         NeverOwn: true);
+
+    // Round WB6a: news and patch notes (web.db). Reversible (a post taken down can be published again), so no fresh
+    // sign-in; only a post never published can be deleted.
+
+    /// <summary>Write a new post or save one.</summary>
+    public static readonly AdminAction NewsSave = new("news.save", Permissions.News, false);
+
+    /// <summary>Publish a post: it shows on /news.</summary>
+    public static readonly AdminAction NewsPublish = new("news.publish", Permissions.News, false);
+
+    /// <summary>Take a published post down.</summary>
+    public static readonly AdminAction NewsTakeDown = new("news.take-down", Permissions.News, false);
+
+    /// <summary>Delete a post that was never published.</summary>
+    public static readonly AdminAction NewsDelete = new("news.delete", Permissions.News, false);
 }
 
 /// <summary>How an admin write ended.</summary>

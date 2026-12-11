@@ -1,0 +1,97 @@
+@page "/news"
+@* Round WB6a (WEB.md 4 "/news", Q-WEB11): the published news and patch notes, newest first, 10 a page, with tabs
+   for all, news only and patch notes only (which also lists every released version, from the fork's
+   tools/pc/RELEASES, with its notes when they are written). Signed-in only until the site is public. *@
+@attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
+@inject NewsStore News
+
+<PageTitle>@(Kind == NewsStore.Patch ? "Patch notes" : "News") - SSX 3 Online</PageTitle>
+
+<HubPlate>News</HubPlate>
+<div class="site-wrap site-stack">
+    <HubTabs Label="Show" Tabs="@([new HubTab("Everything", NewsText.Index(null), Kind is null),
+                                   new HubTab("News", NewsText.Index(NewsStore.News), Kind == NewsStore.News),
+                                   new HubTab("Patch notes", NewsText.Index(NewsStore.Patch), Kind == NewsStore.Patch)])" />
+    @if (posts.Count == 0)
+    {
+        <HubPanel Cut="HubCut.M">
+            <p class="site-text hub-muted">@(current > 1 ? "No posts on this page." : "Nothing posted yet.")</p>
+        </HubPanel>
+    }
+    else
+    {
+        <ol class="site-newslist" aria-label="Posts, newest first" data-test="posts">
+            @foreach (var post in posts)
+            {
+                <li>
+                    <NewsCard Post="post" />
+                </li>
+            }
+        </ol>
+        @if (pages > 1)
+        {
+            <nav class="site-pager" aria-label="Pages">
+                @if (current > 1)
+                {
+                    <HubButton Kind="HubButtonKind.Secondary" Href="@NewsText.Index(Kind, current - 1)">Newer</HubButton>
+                }
+                <span class="site-help">Page @current of @pages</span>
+                @if (current < pages)
+                {
+                    <HubButton Kind="HubButtonKind.Secondary" Href="@NewsText.Index(Kind, current + 1)">Older</HubButton>
+                }
+            </nav>
+        }
+    }
+    @if (Kind == NewsStore.Patch && NewsText.Releases.Count > 0)
+    {
+        <HubPanel Title="Every release" Cut="HubCut.M" data-test="releases">
+            <ol class="site-releases" aria-label="Released versions, newest first">
+                @foreach (var release in NewsText.Releases)
+                {
+                    var notes = patches.GetValueOrDefault(release.Version);
+                    <li>
+                        <span class="site-releases__version">@release.Version</span>
+                        <span class="site-help">@release.Date.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</span>
+                        @if (notes is not null)
+                        {
+                            <a class="admin-link" href="@NewsText.Page(notes)">Its notes</a>
+                        }
+                    </li>
+                }
+            </ol>
+        </HubPanel>
+    }
+</div>
+
+@code {
+    private const int PageSize = 10;
+    private IReadOnlyList<NewsPost> posts = [];
+    private Dictionary<string, string> patches = new(StringComparer.Ordinal);
+    private int current = 1;
+    private int pages = 1;
+
+    [SupplyParameterFromQuery(Name = "kind")] private string? KindQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    private string? Kind => KindQuery is NewsStore.News or NewsStore.Patch ? KindQuery : null;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var cancel = Context?.RequestAborted ?? CancellationToken.None;
+        current = Math.Max(PageNumber ?? 1, 1);
+        var (list, total) = await News.PublishedAsync(Kind, (current - 1) * PageSize, PageSize, cancel);
+        posts = list;
+        pages = Math.Max(1, (total + PageSize - 1) / PageSize);
+        if (Kind == NewsStore.Patch)
+        {
+            var (all, _) = await News.PublishedAsync(NewsStore.Patch, 0, 50, cancel);
+            patches = all.Where(p => p.Version is not null).GroupBy(p => p.Version!)
+                .ToDictionary(g => g.Key, g => g.First().Slug, StringComparer.Ordinal);
+        }
+    }
+}

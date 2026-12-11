@@ -30,7 +30,7 @@ public sealed partial class AdminTests(SiteFixture site)
             await Assertions.Expect(page.Locator($"[data-test={panel}]")).ToBeVisibleAsync();
         }
         await Assertions.Expect(page.Locator("[data-test=races]")).ToContainTextAsync("No races right now.");
-        Assert.Equal(["Dashboard", "Accounts", "Invites", "Races", "Boards", "Crash reports", "Staff", "Audit log"],
+        Assert.Equal(["Dashboard", "Accounts", "Invites", "Races", "Boards", "Crash reports", "News", "Staff", "Audit log"],
             await page.Locator(".admin-nav__link").AllTextContentsAsync());
         await Assertions.Expect(page.Locator(".admin-nav__who")).ToContainTextAsync("· Root admin");
         await Assertions.Expect(page.Locator(".site-nav").GetByRole(AriaRole.Link, new() { Name = "Admin" }))

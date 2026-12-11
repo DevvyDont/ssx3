@@ -20,6 +20,10 @@
   <ItemGroup>
     <!-- Round WB3 (WEB.md 3.7): web.db and its migrations, numbered SQL files run in order at start. -->
     <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Markdig" />
+    <PackageReference Include="HtmlSanitizer" />
     <EmbeddedResource Include="Data/Migrations/*.sql" LogicalName="migrations/%(Filename)%(Extension)" />
+    <!-- Round WB6a: the released versions, for patch notes (Q-WEB11). -->
+    <EmbeddedResource Include="../../../tools/pc/RELEASES" LogicalName="RELEASES" Link="RELEASES" />
   </ItemGroup>
 </Project>

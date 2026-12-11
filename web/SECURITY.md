@@ -149,6 +149,20 @@ walk, then keep one version throughout.
 - **The Riders list** is the hub's optional `riders` (character names only); an older hub omits it and the profile
   shows none.
 
+## In place since WB6a (news)
+
+- **News Markdown is made safe twice** (V5): Markdig parses it with raw HTML off (HTML shows as text), then an
+  allow-list sanitizer (HtmlSanitizer) keeps only text, headings, lists, quotes, code, tables and links with `href`
+  (http, https, mailto or the site's own), adding `rel="nofollow noopener noreferrer"`. No images, styles, classes or
+  handlers, so a post can't load anything from elsewhere (the CSP forbids it too). The preview in `/admin/news` is the
+  same renderer. Tests parse the output for each attack (a script, handlers, javascript:/data: links, an image).
+- **Only staff with `news` write** (V4), through `AdminActions` (every save, publish, take-down and delete is audited;
+  taking down and deleting ask a reason). A post once published keeps its address and is taken down, never deleted.
+- **Drafts and taken-down posts are 404 on `/news/{slug}`**; the address is checked (`^[a-z0-9-]{1,60}$`) before the
+  query, which is parameterized. Authors' names show only in the admin panel.
+- **Packages:** Markdig 1.6.0 (BSD-2-Clause), HtmlSanitizer 11.0.88 (MIT; AngleSharp 1.11.1, AngleSharp.Css 1.6.0,
+  MIT), pinned in Directory.Packages.props and the lock files; CI's vulnerability check covers them.
+
 ## In place since WB5c (the boards' moderation)
 
 - **Removing and restoring runs** (one run, or all of an account's on one board or every board) needs

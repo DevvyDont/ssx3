@@ -7,6 +7,9 @@
   <ItemGroup Label="Site">
     <!-- Round WB3 (WEB.md 3.7): web.db. SQL migrations, not EF Core. -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <!-- Round WB6a (WEB.md 7 "Input"): news Markdown, rendered with raw HTML off, then an allow-list sanitizer. -->
+    <PackageVersion Include="Markdig" Version="1.6.0" />
+    <PackageVersion Include="HtmlSanitizer" Version="11.0.88" />
   </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="bunit" Version="2.15.2" />

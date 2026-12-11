@@ -1,0 +1,34 @@
+@* Round WB6a (WEB.md 4 "/news", 5 "Home"): one post in a list: its title (its page), kind, version and day, and the
+   start of its text. *@
+<article class="site-newscard">
+    @if (Level == 3)
+    {
+        <h3 class="site-newscard__title"><a class="site-rowlink" href="@NewsText.Page(Post.Slug)">@Post.Title</a></h3>
+    }
+    else
+    {
+        <h2 class="site-newscard__title"><a class="site-rowlink" href="@NewsText.Page(Post.Slug)">@Post.Title</a></h2>
+    }
+    <p class="hub-caption">@Line(Post)</p>
+    @if (NewsText.Excerpt(Post.BodyMd) is { Length: > 0 } excerpt)
+    {
+        <p class="site-text">@excerpt</p>
+    }
+</article>
+
+@code {
+    /// <summary>The post.</summary>
+    [Parameter, EditorRequired] public NewsPost Post { get; set; } = null!;
+
+    /// <summary>The title's heading level: 2 in a list of its own, 3 inside a panel.</summary>
+    [Parameter] public int Level { get; set; } = 2;
+
+    /// <summary>A post's line: "Patch notes · 0.6.2-alpha · 11 Dec 2026", "News · 11 Dec 2026".</summary>
+    public static string Line(NewsPost post) =>
+        string.Join(" · ", new[]
+        {
+            NewsText.KindName(post.Kind),
+            post.Version ?? "",
+            post.PublishedAt is { } at ? AdminText.Day(at) : "Draft",
+        }.Where(x => x.Length > 0));
+}
