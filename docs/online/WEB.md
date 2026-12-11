@@ -2,11 +2,11 @@
 
 # The website: design v1 (WEB.md)
 
-*Status: design v1; round WB0 landed (2026-12-10, fork ce3eef2d): the toolchain, the solution skeleton, CI, the
+*Status: design v1; round WB0 done (2026-12-10, fork ce3eef2d): the toolchain, the solution skeleton, CI, the
 tokens, the fonts and the component gallery are in the fork's `web/` (section 10). The look: direction A, Hub
-(Q-WEB13, section 6.0). Answered: Q-WEB1, 2, 4, 5, 8, 12, 13 (section 12). Open: Q-WEB3, 6, 7, 9, 10, 11; the user's
-review of the gallery (WB0's last "done when"). The hub's internal API (H2) is built: the game session's round LB2,
-HUB.md section 40 (section 3.5).*
+(Q-WEB13, section 6.0); the user approved the gallery (2026-12-10). Answered: Q-WEB1, 2, 4, 5, 8, 12, 13 (section
+12). Open: Q-WEB3, 6, 7, 9, 10, 11 (none blocks WB1). The hub's internal API (H2) is built: the game session's round
+LB2, HUB.md section 40 (section 3.5).*
 
 The site has three parts, all built on the online services that already exist:
 - a public site: status, news, leaderboards, track pages, rider profiles, race results;
@@ -120,7 +120,7 @@ Research on 2026-12-10, against fork HEAD. 0.4.1-alpha is live (OPS.md (private 
 | Web precedent | hub_stub.py serves 3 inline pages (`ALPHA_PAGE`, `DEVICE_FORM`, `INVITE_FORM`): no script, a strict CSP, the hub's colours (`#0d2a3a` / `#eaf7ff` / `#a9d6ea` / `#ffc23d`) [R] | Keep those pages in the hub. The site links to them and matches their look |
 | Leaderboards | LEADERBOARDS.md v1 is a draft: one board per track × event × kind, a best run per account, SQLite, epochs. Section L5 says: "the website's read-only pages … rider names only, never Discord ids". **Q-LB1..6 are unanswered**; Q-LB6 asks whether a public website may show rider names [R] | WB5 waits on Q-LB1..6. Public pages wait on Q-LB6 |
 | Privacy | Stored: Discord id and username, rider name, riders and looks, token hashes, invites; IPs in logs for 14 days; crash texts for 30 days. Never stored: email, real names, passwords, payment. Deletion on request. DESIGN.md 8: a 13+ age gate in the terms, GDPR-style export and delete, a privacy policy before public sign-up [R] | The site adds export and deletion, and the legal pages, before going public |
-| Known holes | **P12**: race servers run as the hub's uid and can read state/ (ALPHA.md (private notes)). TODO.md (private notes): the Discord secret is visible in the hub container's `/proc/1/environ` [R] | The admin write API must not be reachable from race servers. Fix P12 before WB3 goes live (D-WEB9) |
+| Known holes | **P12**: race servers run as the hub's uid and can read state/ (ALPHA.md (private notes)). TODO.md (private notes): the Discord secret is visible in the hub container's `/proc/1/environ` [R] | The admin write API must not be reachable from race servers. *2026-12-10: P12 built (round P12, fork cabc3934..dace4496: a Landlock sandbox per race server; section 7's threat notes)* |
 
 ---
 
@@ -847,15 +847,27 @@ What WB0 changed (the file is the reference now):
 
 **Threat notes:**
 - **Race servers (P12)** must not reach `internal.sock`: separate uids plus the bearer read from stdin (D-WEB9).
-  Until P12 is fixed, ship the internal API **read-only** (LB2: every write is `403 writes_off` without
-  `--internal-writes`, which start-hub never passes).
-  - **Socket replacement (OPS.md (private notes) 14, 2026-12-10):** while race servers share the hub's uid, one could remove
+  The internal API ships **read-only**. LB2: every write is `403 writes_off` without `--internal-writes`. Since P12,
+  start-hub passes it only when hub.env sets `SSX3_INTERNAL_WRITES=1`, and that stays off until the user and the web
+  turn it on (WB2).
+  - **P12 landed (2026-12-10, fork cabc3934..dace4496; OPS.md (private notes) 15, ALPHA.md (private notes) P12):** each race server runs under a
+    Landlock ruleset, from the hub's next release on. The box's `sandbox_check` passed: kernel 6.1, Landlock ABI 2,
+    Docker 29's seccomp allows it. The race servers can no longer read state/ or crash/, trace the hub, or make or
+    remove files in the socket's folder.
+  - **Socket replacement (OPS.md (private notes) 14), closed by P12:** while race servers shared the hub's uid, one could remove
     `internal.sock` (its folder is the hub's) and bind its own. It would then **capture the bearer** and **answer the
-    web as if it were the hub**, for example a false `by-discord` at sign-in. So P12's fix gates the web's sign-in
-    (WB2) as well as the writes. P12's Landlock rules must not let race servers make or remove files in the socket's
-    folder.
-  - Before P12, the public read-only pages could show forged data if a race server were taken over. That risk is
-    accepted for the friends-only alpha: P12's own plan fixes it before testers beyond the user's friends (ALPHA.md (private notes)).
+    web as if it were the hub**, for example a false `by-discord` at sign-in. That is why P12 gates the web's sign-in
+    (WB2) as well as the writes. P12 handles MAKE_SOCK and REMOVE_FILE and grants neither on `/web/sock`.
+  - **Still open on 6.1, connect():** Landlock can't stop a connect() to a pathname socket before ABI 9
+    (RESOLVE_UNIX). A race server can still reach `internal.sock`. The bearer stops it reading or writing, but it
+    could hold the API's 16 connections, so the web's reads would wait: a denial of service only.
+    **Agreed fix, before WB1 is on the box:** the hub's `--internal-uid UID` (hub.env `SSX3_WEB_UID`) checks the
+    peer's uid with SO_PEERCRED right after accept, before a thread starts or the connection counts toward the 16.
+    Any other uid is closed at once, with a rate-limited log line. The bearer stays as the second check, and with
+    the option absent the check is off, so CI's fixture command is unchanged. (P12 already does this for the
+    admin socket: `--admin-uid 0`.)
+  - Until P12 is live on the box, a taken-over race server could make the public read-only pages show forged data.
+    That is accepted for the friends-only alpha.
 - **A stolen admin cookie** is limited by the 1-hour idle timeout, step-up for destructive actions, the audit log, and
   root being able to `ssx3-ops web role revoke`.
 - **Enumeration:** `/riders/{name}` reveals only what is public anyway. `by-discord` is internal only.
@@ -938,9 +950,9 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 
 | Round | What | Done when |
 |---|---|---|
-| **WB0** (landed 2026-12-10) | The user's Q-WEB answers. The toolchain (Q-WEB1). The solution skeleton, CI, tokens.css and the fonts; the component gallery with every Hub component | The gallery renders and passes axe (done). The user approves the look (their review, as UX1 was done: open) |
+| **WB0** (landed 2026-12-10) | The user's Q-WEB answers. The toolchain (Q-WEB1). The solution skeleton, CI, tokens.css and the fonts; the component gallery with every Hub component | The gallery renders and passes axe (done). The user approves the look (done: approved 2026-12-10) |
 | **WB1** | The web's client for H2 (built by LB2: HUB.md 40), read-only, and `web/contracts/internal-api.json` with contract tests against the real hub on LB2's fixture. The web shell (frame, plate, footer, legal stubs), `/` and `/status`. The deploy: container, unit, `ssx3-ops web ...`, the `web` site mode | `/status` on the box shows live counts. `site hub` rolls back. The memory use is measured |
-| **WB2** | P12 fixed first (a replaced socket could answer sign-in falsely: section 7's threat notes); its rename and device sign-out are writes, so `--internal-writes` comes on with it. Web sign-in (the second redirect URI registered by the user), the session, `/account` (rename with the async check, devices, export) | A tester signs in on the web. Rename and sign-out-device work. A ban on the hub ends the web session within 5 minutes |
+| **WB2** | P12 live on the box first (built 2026-12-10; a replaced socket could answer sign-in falsely: section 7's threat notes). Its rename and device sign-out are writes, so hub.env's `SSX3_INTERNAL_WRITES=1` comes on with it (the user's decision). Web sign-in (the second redirect URI registered by the user), the session, `/account` (rename with the async check, devices, export) | A tester signs in on the web. Rename and sign-out-device work. A ban on the hub ends the web session within 5 minutes |
 | **WB3** | H2's admin write verbs (built by LB2; P12 fixed in WB2). web.db roles and audit. Admin: dashboard, accounts, invites, maintenance, live races, crashes, roles, audit. Step-up | Every `ssx3-ops admin` verb the user uses day to day works from the web, audited on both sides. Levels 2-3 stay SSH-only |
 | **WB4** | H1 results.db (built by LB1, live since 0.5.1). `/races/{run_key}`, recent races on profiles and in admin | A race on the box appears on the web after it ends and survives a hub restart |
 | **WB5** | After Q-LB1..6: boards and runs (LEADERBOARDS L1 ranking), `/leaderboards`, boards, track pages, moderation | Boards match the server's results. A removed run disappears publicly and is audited |
@@ -962,7 +974,7 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | D-WEB6 | Same VPS, same domain (ALPHA.md (private notes) D10), its own uid, container and release line, loopback only behind Caddy |
 | D-WEB7 | The web gets kill switch level 1 only. Stop, cut, releases and restore stay root-only over SSH |
 | D-WEB8 | No disc data or EA art on the site. Audiowide and Saira (OFL), original SVG art, the hub's numbers |
-| D-WEB9 | The internal API is on a Unix socket, with a bearer read on stdin. It stays read-only until P12 is fixed |
+| D-WEB9 | The internal API is on a Unix socket, with a bearer read on stdin. It stays read-only until P12 is fixed. *P12 built 2026-12-10; writes come on with WB2 (hub.env `SSX3_INTERNAL_WRITES=1`); the peer-uid check before WB1 is on the box* |
 
 ---
 
