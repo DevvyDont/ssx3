@@ -440,7 +440,7 @@ dashboard circuit is open, and the polling stops when the circuit auto-pauses. T
 - `/etc/ssx3/web.env` holds the public origin, the Discord client id, the feature flags (section 4) and the cache
   times. It is never in git.
   - **As built (WB1):** install-web.sh writes it from the box: the uid, the gid, and the host names the site answers
-    (the domain from Caddy's site block, and loopback for `/healthz`). The origin, the Discord client id and the flags
+    (every name on Caddy's site line, and loopback for `/healthz`). The origin, the Discord client id and the flags
     join it with WB2 onwards. Secrets never: the internal API's secret comes on standard input (section 7).
 - The site's own hostname is read from config, never compiled in.
 
@@ -462,6 +462,12 @@ dashboard circuit is open, and the polling stops when the circuit auto-pauses. T
 - Security headers are the app's job (section 7), so they're tested with the app. HSTS too (as built, WB1: the
   Caddyfile has none; the app sends it, 180 days, over HTTPS from Caddy's forwarded scheme).
 - Caddy still writes no access log. The web logs no IPs (section 7).
+- **As built (WB1, 2026-12-11): the site's own name.** The alpha moved to a new domain on 2026-12-11 (the old one
+  retired the same day; the hub's and the site's Discord redirects are on the new one). A move lists both names on
+  Caddy's site line, the new one first. The site's own name is the first: install-web.sh puts it into `web.caddy`
+  in place of `WEB_CANONICAL` and allows every name as a host; a browser on another name gets a 308 to it, while
+  the hub's routes, `/alpha/*` and `/healthz` answer on every name. One origin is what WB2's Discord sign-in needs.
+  No name is ever in git or the notes.
 - The hub's own pages (`/device`, the invite form) stay in the hub. The web links to them and copies their colours.
 
 ### 3.10 Environments and tooling
