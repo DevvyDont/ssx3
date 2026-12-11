@@ -205,7 +205,7 @@ surface.
 | S12 | 13_join_code.png | Join Lobby | the code (game keyboard or paste), Join | Cross | `POST /v1/lobbies/{code}/join {rider, cosmetics, tracks, build, data}` |
 | S13 | 15_rejoin.png | Online, a race running | Rejoin Race first, the rest greyed; info: the race, when you dropped, AUTO, the catch-up | Cross | `GET /v1/me` (`active_race`), `POST /v1/races/{id}/rejoin` -> `{servers, token}` |
 | S14 | 14_results.png | Results (Race Over) | 6 standings with times, AUTO, DNF and AI; Race Again (votes), New Match, Online Menu; card: your place and best | Cross on a rider: profile / friend / report | `GET /v1/races/{id}/results`; `POST /v1/races/{id}/vote {again}`; `vote.updated` |
-| S15 | 16_friends.png, 17_records.png | Online, Friends / Records tabs (later) | friends with presence (In lobby, Racing, Online, Offline), Add Friend, Requests; info: the party. Records: your best online times and ranks; info: the top times | Cross | `GET /v1/friends`, `presence.updated`, `POST /v1/party/invite`; `GET /v1/records/{track}/{mode}?around=me` |
+| S15 | 16_friends.png, 17_records.png | Online, Friends / Records tabs (later) | friends with presence (In lobby, Racing, Online, Offline), Add Friend, Requests; info: the party. Records: your best online times and ranks; info: the top times (**Records built: round LB3, section 41**) | Cross | `GET /v1/friends`, `presence.updated`, `POST /v1/party/invite`; `GET /v1/records/{board}?around=me` |
 | S16 | 18_update_popup.png | Update needed | the builds; the game's yes / no popup | Yes opens the download page | `GET /v1/status` (`min_build`) |
 | S17 | 19_data_popup.png | Data differs | the lobby, with the game's yes / no popup | Yes opens a file check | the data hash refused (409 `data_mismatch`) |
 
@@ -3329,3 +3329,76 @@ printf 'SSX3_INTERNAL_SECRET=%s\n' "$SECRET" | python3 tools/online/hub_stub.py 
   website deploys).
 - **Not run:** the C/C++ gates (elf_check, the classic race, fmt / override / trap / odr / pun checks): this round
   changes only Python and the VPS's shell and unit files.
+
+## 41. LB3: the Records tab (round LB3, 2026-12-10; fork issue #20; LEADERBOARDS.md step L3)
+
+The hub's leaderboards page (S15's Records, built on pc/ui), read from the API v1 (LEADERBOARDS.md section 9). The
+frames: ~/ssx/review/lb3/ (01 the first board, 02 an empty board, 03 around you at 4:3 with the keyboard, 04 your
+bests with the pad's focus, 05 no bests, 06 only your run, 07 the service unreachable; 08 the lobby's board sheet and
+09 the Records tab, both on the real stub after a race, from the Windows hub_check below).
+
+### 41.1 What it shows (pc/hub/hubrecords.cpp)
+- **The tab:** Play / Riders / **Records** / Profile (L1 / R1, clickable). Back: Play. The docked search stays above
+  it (its content starts at y 198, clear of the pill).
+- **The picker (left):** Your bests (its count), the peak (left / right), then that peak's tracks as the index lists
+  them (boards of one location and type are a track): the thumbnail, the title, the event in lime ("Race",
+  "Slopestyle"; a track with two boards shows both, "Race | Backcountry", "Race | Jam", left / right flips), and your
+  rank there as the Last match card's badge ("#N", gold in the top 3), else its riders or "No runs". The pad's or the
+  keys' focus picks a board once it rests 250 ms (no fetch per step); Confirm or a click picks it at once; the mouse's
+  hover alone does not.
+- **The board (right):** its name, "Fastest times" / "Top scores" and its riders, the epoch as a small badge (the
+  alpha's "Alpha"), the columns RANK / RIDER / TIME or SCORE, the top 10 (rank, gold in the top 3; portrait; name;
+  character; m:ss.cc on the game's clock, or "N pts"), your row in the Last match card's orange. Not in the top 10:
+  AROUND YOU, the rows the API gives around yours (two above, two below). No row of yours: "You have no run on this
+  board yet." Only you: "Only your run so far." No runs: "No runs yet" and what to do.
+- **Your bests (right, from the picker's first row):** one row per board you have a row on, in the index's order: the
+  rank badge, the board, "of N", your value; Confirm opens that board (its track focused). It scrolls with the focus.
+  Fixed columns (the user's review): the value right-aligned at the row's right, as wide as the widest value
+  ("999999 pts", "59:59.99"); "of N" right-aligned a clear gap left of it; the board's name after a badge column as
+  wide as "#9999". A table's row is not nudged by the focus, so the columns stay put on the focused row too; the
+  picker's rank badges and riders stay right-aligned at the row's (un-nudged) right as well.
+- **Loading / error:** a spinner until the first answer (then the old data stays, a small spinner while a refresh
+  runs); an error before any data: amber "Can't reach SSX 3 Online" (unreachable), "Records are off" (503
+  records_off) or the service's words, and Try again (a forced read).
+- Rows are shown as the API gives them ("Deleted rider" included); none links anywhere or is acted on.
+
+### 41.2 The data (pc/hub/hub.h, hub.cpp, hubhttp.cpp)
+- **Three reads** (PcHubRecordsFetch): the index `GET /v1/records` (no sign-in, so the service's ETag holds: the
+  worker keeps the last ETag and sends If-None-Match; a 304 keeps the index and logs "the boards unchanged (304)"),
+  a board `GET /v1/records/{id}?limit=10&around=me` and `GET /v1/me/records` (signed in). The view asks each frame for
+  what it shows; a read goes out when it was never answered or its last good answer is 60 s old (the API's max-age),
+  never twice at once. So: on entering the tab, on a new board, and once a minute while it stays. The client keeps the
+  index, your bests and the last 8 boards (least recently used out). Never on the frame: the hub's async requests.
+- **The model:** PcHubBoards / PcHubBoardInfo (only SSX 3's own boards: pack -1; Track Packs boards come with A7),
+  PcHubBoard (top 10, around 5, your row), PcHubBests; kPcHubRecordsChanged events; the error kPcHubRecordsOff.
+- **race.results' board** (`board.id`) is kept on PcHubLastRace; an older hub without it: PcHubBoardIdOf(track,
+  format) (the service's board_of: `<event>-<location code>`; none for Showoff, Free Ride, Track Packs). A race's
+  results make its board, your bests and the index due again.
+
+### 41.3 The lobby's "#N" (item 4 of the brief)
+On the Last match card your "#N" badge is focusable (id lrk): it opens that board as a sheet over the lobby (the board
+alone, Back closes it). Not the hub's tab: the hub page bounces back to the lobby on each lobby update while one is
+open (hubplay.cpp's onHubEvent), so the lobby keeps its own sheet. SSX3_HUB_TEST open:records in the lobby opens it on
+the last match's board.
+
+### 41.4 Tests
+- **The Fake** (pc/hub/hubfake.cpp): the boards from the track table (26), made-up riders (never a player's), you
+  #3 of 34 on Snow Jam's race (a tie at #5), #27 of 41 on Metro-City's (around you), #1 alone on Crow's Nest's Big
+  Air, a "Deleted rider" on two boards. `online_fake` gains `records:full|empty|alone|off|slow`; `error:unreachable`
+  fails the records' reads too. Its results carry the board id.
+- **SSX3_HUB_TEST:** open:records / open:bests (the hub: the tab, your bests; the lobby: the last match's board).
+- **hub_check.sh --after STEPS** (with --lobby or --humans 3-6): the host's steps once race 1 is back; its last step a
+  milestone; then `check_records_ui`: every board you's Records views showed with rows ("ui: records: board B: N of
+  T rows, K around, you #R") agrees with the board read back through the API v1 (T rows; you at #R, or no row).
+
+### 41.5 The checks (round LB3)
+- **Windows hub_check** (`--profile pc --lobby --after ...`, the real stub, Snow Jam with 2 humans and 4 AI): PASS.
+  After race 1 the host opened the last match's board as the lobby's sheet, left the lobby, opened the Records tab
+  (race-ara1, then a focus move onto Metro-City's empty board and back) and your bests; check_records and
+  check_records_ui agree with the API (race-ara1, 2 rows, you #1). Found on the way, not changed: after you leave a
+  lobby yourself, the hub page shows a "Lobby closed: The lobby closed." popup (the stub hands the lobby to the other
+  rider; the event reaches the leaver's hub page), so the steps dismiss it first.
+- **The gates:** the classic race identical at -O0 and -O2 (3,000 ticks); fmt_check 0 SHORT; override_check 0
+  findings; trap_check 0; odr_check 4 (-O0, the baseline's 4) and 5 (win32, within its 9); pun_check 91 283 55 0 1
+  (the baseline); net_selftest PASSED; elf_check: the retail checksum and the hybrid build byte-identical; the win32
+  build links. The hub_check ran against the stub before round LB2's changes (the API v1 it reads is LB1's).

@@ -2,9 +2,10 @@
 
 # Global leaderboards: design v1 (fork issue #20; 2026-12-08)
 
-Status (2026-12-10, round LB1): the user's decisions are in (section 8). **L1 (the records) and L2 (the results'
+Status (2026-12-10, round LB3): the user's decisions are in (section 8). **L1 (the records) and L2 (the results'
 badges) are built**, with the read API v1 a website builds against (section 9; the build and its checks: section
-10). Next: L3 (the hub's Records page), the website's internal API (WEB.md H2), L4 / L5.
+10). **L3, the hub's Records tab, is built** (round LB3: section 11; HUB.md section 41). The website's internal API
+is built too (round LB2: section 9.8; HUB.md section 40). Next: L4 / L5.
 
 ## 0. The ask
 
@@ -103,7 +104,7 @@ A run is recorded when all of these hold:
 | Where | What | Step |
 |---|---|---|
 | The lobby's results (after a race) | per human: "New best", "#N on the board" | L2 |
-| The online hub: a Records page (HUB.md S15, planned) | the track and event pickers; the top 10 and the rows around you; your bests | L3 |
+| The online hub: the Records tab (HUB.md S15; built, section 41) | the track and event pickers; the top 10 and the rows around you; your bests; the lobby's "#N" opens its board | L3 |
 | The in-game records screen | stays skipped online (round RS) | |
 | A website (later) | the same boards, read-only, from the same calls, on the alpha's https domain; rider names only, never Discord ids | L5 |
 
@@ -113,7 +114,7 @@ A run is recorded when all of these hold:
 |---|---|---|---|
 | L1 | Record: the hub writes each eligible run to SQLite at the race's end (section 2); the epoch; a test that runs a race and reads the board back. **Built (round LB1, section 10)** | M | Q-LB1..4 |
 | L2 | Results badges: new best and rank in the lobby's results. **Built (round LB1)** | S | L1 |
-| L3 | The Records page in the online hub (pc/ui): pickers, the top 10, around me, your bests | M-L | L1 |
+| L3 | The Records page in the online hub (pc/ui): pickers, the top 10, around me, your bests. **Built (round LB3, section 11)** | M-L | L1 |
 | L4 | Kept input logs for top-10 runs, and a re-simulation check tool | M | L1 |
 | L5 | The website's read-only pages | M | L1, Q-LB6 |
 
@@ -440,3 +441,17 @@ Account deletion (`delete WHO`) leaves the runs; they read "Deleted rider".
   current name, "Deleted rider"); moderation (a run, an account's runs on every board, restore, the log, a reason
   required, the admin command); epochs (a new one empty, the old one readable); the consistent copy and the dump.
 - hub_check.sh's `check_records` (every run, Windows) and the Linux hub race: HUB.md section 39.4.
+
+## 11. The build: round LB3 (2026-12-10; L3)
+
+The Records tab in the online hub (pc/ui), reading the API v1 as a client: HUB.md section 41 (what it shows, the
+data, the lobby's "#N", the tests). For the API, in short:
+- **The index** goes without the sign-in so its ETag holds (If-None-Match; 304 keeps it); a board (`around=me`) and
+  `/v1/me/records` go signed in (private, no-store). Each read at most once a minute per board (the API's max-age),
+  on entering the tab and on a new board; never two at once.
+- **The client reads** `boards[]` (`id`, `name`, `title`, `event_name`, `location`, `type`, `peak`, `kind`,
+  `entries`; `game` ssx3 and `pack` -1 only), `epoch` and `epochs[].label`; a board's `total`, `rows`, `around`,
+  `viewer_row`; `bests[]` (`board`, `entries`, `rank`, `name`, `character`, `value`); race.results' `board.id`. No
+  change to the API was needed.
+- **The check:** hub_check.sh `--after` (the host's steps after race 1) and `check_records_ui` (the client's views
+  against the board read back).
