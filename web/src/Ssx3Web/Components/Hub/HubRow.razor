@@ -15,8 +15,8 @@
     /// <summary>The place (1-3 in gold, silver and bronze).</summary>
     [Parameter] public int? Place { get; set; }
 
-    /// <summary>The rider's slot, 1 to 6.</summary>
-    [Parameter] public int Slot { get; set; } = 1;
+    /// <summary>The rider's slot, 1 to 6; none (round WB5a: a board's row) draws no slot bar.</summary>
+    [Parameter] public int? Slot { get; set; }
 
     /// <summary>The rider name ("AI rider" for bots).</summary>
     [Parameter] public string? Name { get; set; }
@@ -29,6 +29,9 @@
 
     /// <summary>Extra classes for the value (hub-gap for a gap).</summary>
     [Parameter] public string? ValueClass { get; set; }
+
+    /// <summary>A small tag after the name (round WB5a: "1v1" on a Showoff's run).</summary>
+    [Parameter] public string? Tag { get; set; }
 
     /// <summary>Badges after the name.</summary>
     [Parameter] public RenderFragment? Badges { get; set; }
@@ -56,9 +59,15 @@
         {
             <span class="hub-place hub-place--@Place"><span class="hub-visually-hidden">Place </span>@Place</span>
         }
-        <SlotBar Slot="Slot" />
+        @if (Slot is { } slot)
+        {
+            <SlotBar Slot="slot" />
+        }
         <span class="hub-row__who">
-            <span class="hub-row__name">@(IsOpen ? "Open slot" : Name)</span>
+            <span class="hub-row__name">@(IsOpen ? "Open slot" : Name)@if (Tag is not null)
+                {
+                    <span class="hub-tag">@Tag</span>
+                }</span>
             @if (Detail is not null)
             {
                 <span class="hub-row__detail">@Detail</span>

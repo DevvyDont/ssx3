@@ -1,0 +1,97 @@
+@page "/leaderboards"
+@* Round WB5a (WEB.md 4 "/leaderboards", 5 "Leaderboards", LEADERBOARDS.md 9.2): every board, by peak, with the game
+   tabs (shown once a second game has boards: Track Packs, A7), Peak and Event filters as links, and the epoch when
+   there is more than one. Signed-in only until the site is public. *@
+@attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
+@inject HubClient Hub
+@inject NavigationManager Navigation
+
+<PageTitle>Leaderboards - SSX 3 Online</PageTitle>
+
+<HubPlate>Leaderboards</HubPlate>
+<div class="site-wrap site-stack">
+    @if (boards is null)
+    {
+        <HubPanel Cut="HubCut.M">
+            <p class="site-notice">@(off ? "The leaderboards are off on the game server right now." : "The leaderboards couldn't be read from the game server. Try again later.")</p>
+        </HubPanel>
+    }
+    else
+    {
+        <div class="site-filters" data-test="filters">
+            @if (games.Count > 1)
+            {
+                <HubTabs Label="Game" Tabs="@([.. games.Select(g => new HubTab(g.Name, BoardText.Index(g.Id, null, null, Epoch), g.Id == game))])" />
+            }
+            <HubTabs Label="Peak" Tabs="@([new HubTab("All peaks", BoardText.Index(game, null, Type, Epoch), Peak is null),
+                                          .. peaks.Select(p => new HubTab($"Peak {p}", BoardText.Index(game, p, Type, Epoch), Peak == p))])" />
+            <HubTabs Label="Event" Tabs="@([new HubTab("All events", BoardText.Index(game, Peak, null, Epoch), Type is null),
+                                           .. types.Select(t => new HubTab(t.Name, BoardText.Index(game, Peak, t.Id, Epoch), Type == t.Id))])" />
+            @if (boards.Epochs.Count > 1)
+            {
+                <HubTabs Label="Season" Tabs="@([.. boards.Epochs.OrderByDescending(e => e.StartedAt).Select(e => new HubTab(e.Label, BoardText.Index(game, Peak, Type, e.Current ? null : e.Id), e.Id == boards.Epoch))])" />
+            }
+        </div>
+        @if (shown.Count == 0)
+        {
+            <HubPanel Cut="HubCut.M"><p class="site-text hub-muted">No boards match these filters.</p></HubPanel>
+        }
+        @foreach (var group in shown.GroupBy(b => b.Peak))
+        {
+            <HubPanel Title="@(group.Key is { } p ? $"Peak {p}" : "Other tracks")" Cut="HubCut.M" data-test="@($"peak-{group.Key}")">
+                <ol class="hub-rows">
+                    @foreach (var board in group)
+                    {
+                        <HubRow Name="@board.Name" Href="@BoardText.Page(board.Id, epochQuery)"
+                                Detail="@(board.Entries == 0 || board.UpdatedAt is null ? "No runs yet" : $"{BoardText.Riders(board.Entries)} · updated {AdminText.Day(board.UpdatedAt.Value)}")" />
+                    }
+                </ol>
+            </HubPanel>
+        }
+    }
+</div>
+
+@code {
+    private HubBoards? boards;
+    private bool off;
+    private string game = "ssx3";
+    private string? epochQuery;
+    private IReadOnlyList<(string Id, string Name)> games = [];
+    private IReadOnlyList<int> peaks = [];
+    private IReadOnlyList<(string Id, string Name)> types = [];
+    private IReadOnlyList<HubBoard> shown = [];
+
+    [SupplyParameterFromQuery(Name = "game")] private string? Game { get; set; }
+
+    [SupplyParameterFromQuery(Name = "peak")] private int? Peak { get; set; }
+
+    [SupplyParameterFromQuery(Name = "type")] private string? Type { get; set; }
+
+    [SupplyParameterFromQuery(Name = "epoch")] private string? Epoch { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var reply = await Hub.GetBoardsAsync(Epoch, Context?.RequestAborted ?? CancellationToken.None);
+        if (reply is not { Outcome: HubOutcome.Ok, Value: { Boards: not null, Epochs: not null } })
+        {
+            if (reply.Status == 404)
+            {
+                Navigation.NotFound();          // no such epoch
+            }
+            off = reply.Status == 503;
+            return;
+        }
+        boards = reply.Value!;
+        var current = boards.Epochs.FirstOrDefault(e => e.Current)?.Id;
+        epochQuery = boards.Epoch == current ? null : boards.Epoch;
+        games = [.. BoardText.Games.Where(g => boards.Boards.Any(b => b.Game == g.Id))];
+        game = games.Any(g => g.Id == Game) ? Game! : games.FirstOrDefault().Id ?? "ssx3";
+        var ofGame = boards.Boards.Where(b => b.Game == game).ToList();
+        peaks = [.. ofGame.Where(b => b.Peak is not null).Select(b => b.Peak!.Value).Distinct().Order()];
+        types = [.. BoardText.Types.Where(t => ofGame.Any(b => b.Type == t.Id))];
+        shown = [.. ofGame.Where(b => (Peak is null || b.Peak == Peak) && (Type is null || b.Type == Type))];
+    }
+}

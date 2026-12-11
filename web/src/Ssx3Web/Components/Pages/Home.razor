@@ -2,8 +2,10 @@
 @* Round WB1 (WEB.md 5 "Home"): the hub's frame: the "Online" plate, the hero tile on the left ("Get the game" for
    guests; "Your last race" once sign-in comes, round WB2), and the "Online now" panel on the right. The news and
    the board highlights come with rounds WB5-WB6. Round WB4: a signed-in rider's hero tile is "Your last race", a
-   row like their profile's that opens the race's result. *@
+   row like their profile's that opens the race's result. Round WB5a: three board highlights (the boards changed last,
+   their top 3), for whoever may see the boards. *@
 @inject HubStatusService ServerStatus
+@inject IAuthorizationService Authorization
 @inject HubClient Hub
 
 <PageTitle>SSX 3 Online</PageTitle>
@@ -43,6 +45,35 @@
             <OnlineNow Snapshot="snapshot" />
         }
     </div>
+    @if (highlights is not null)
+    {
+        <HubPanel Title="Leaderboards" Cut="HubCut.M" data-test="highlights">
+            <Head><a class="admin-link" href="leaderboards">All boards</a></Head>
+            <ChildContent>
+                @if (highlights.Count == 0)
+                {
+                    <p class="site-text hub-muted">No runs on the boards yet. Every finished online run counts.</p>
+                }
+                else
+                {
+                    <div class="site-highlights">
+                        @foreach (var top in highlights)
+                        {
+                            <section class="site-highlight" aria-labelledby="@($"hl-{top.Board.Id}")">
+                                <h3 class="site-highlight__title" id="@($"hl-{top.Board.Id}")"><a class="site-rowlink" href="@BoardText.Page(top.Board.Id)">@top.Board.Name</a></h3>
+                                <ol class="hub-rows">
+                                    @foreach (var row in top.Rows)
+                                    {
+                                        <BoardRow Row="row" Kind="@top.Board.Kind" />
+                                    }
+                                </ol>
+                            </section>
+                        }
+                    </div>
+                }
+            </ChildContent>
+        </HubPanel>
+    }
 </div>
 
 @code {
@@ -52,6 +83,7 @@
     private bool racesRead;
     private string riderName = "";
     private HubRace? lastRace;
+    private IReadOnlyList<HubBoardPage>? highlights;
 
     [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
 
@@ -67,9 +99,36 @@
             riderName = user.Identity?.Name ?? "";
             var reply = await Hub.GetRacesAsync(id, null, null, false, null, 1,
                 Context?.RequestAborted ?? CancellationToken.None);
-            racesRead = reply.Outcome == HubOutcome.Ok;
-            lastRace = racesRead && reply.Value!.Items.Count > 0 ? reply.Value.Items[0] : null;
+            var items = reply is { Outcome: HubOutcome.Ok, Value.Items: { } found } ? found : null;
+            racesRead = items is not null;
+            lastRace = items is { Count: > 0 } ? items[0] : null;
         }
         snapshot = await ServerStatus.GetAsync();
+        if (user is not null && (await Authorization.AuthorizeAsync(user, SiteAuth.ViewerPolicy)).Succeeded)
+        {
+            await ReadHighlightsAsync(user.AccountId());
+        }
+    }
+
+    // The three boards with runs that changed last, each with its top 3 (the viewer's rows marked).
+    private async Task ReadHighlightsAsync(long? viewer)
+    {
+        var cancel = Context?.RequestAborted ?? CancellationToken.None;
+        var reply = await Hub.GetBoardsAsync(null, cancel);
+        if (reply is not { Outcome: HubOutcome.Ok, Value.Boards: { } boards })
+        {
+            return;
+        }
+        var list = new List<HubBoardPage>();
+        foreach (var board in boards.Where(b => b.Entries > 0 && b.UpdatedAt is not null)
+                     .OrderByDescending(b => b.UpdatedAt).ThenBy(b => b.Id, StringComparer.Ordinal).Take(3))
+        {
+            var top = await Hub.GetBoardAsync(board.Id, null, 1, 3, viewer, null, cancel);
+            if (top is { Outcome: HubOutcome.Ok, Value: { Board: not null, Rows: not null } page })
+            {
+                list.Add(page);
+            }
+        }
+        highlights = list;
     }
 }

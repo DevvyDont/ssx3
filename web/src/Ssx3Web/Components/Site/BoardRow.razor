@@ -1,0 +1,14 @@
+@* Round WB5a: a board's row as RecordRowView shows it: the rider's profile (none when deleted), their character and
+   the day, the value opening the run's race. *@
+<RecordRowView Rank="Row.Rank" Name="@Row.Name" NameHref="@(Row.Deleted ? null : RaceResult.Profile(Row.Name))"
+               Tag="@BoardText.Tag(Row.Format)" Detail="@($"{Row.CharacterName} · {AdminText.Day(Row.At)}")"
+               Value="@BoardText.Value(Kind, Row.Value)" ValueHref="@RaceResult.Page(Row.RunKey)"
+               ValueLabel="@($"{BoardText.Value(Kind, Row.Value)}: the race")" You="Row.You" />
+
+@code {
+    /// <summary>The row.</summary>
+    [Parameter, EditorRequired] public HubRecordRow Row { get; set; } = null!;
+
+    /// <summary>The board's kind (time_ms or score).</summary>
+    [Parameter, EditorRequired] public string Kind { get; set; } = "";
+}

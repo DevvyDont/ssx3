@@ -42,6 +42,34 @@ public sealed partial class HubClient
         GetAsync("i/v1/accounts/by-discord/" + Uri.EscapeDataString(discordId), HubJson.Default.HubByDiscord, null,
             cancel);
 
+    /// <summary>A query string of the pairs whose value isn't null or empty ("" when none), each value escaped.</summary>
+    private static string Query(params (string Name, string? Value)[] pairs)
+    {
+        var parts = pairs.Where(p => !string.IsNullOrEmpty(p.Value))
+            .Select(p => p.Name + "=" + Uri.EscapeDataString(p.Value!)).ToList();
+        return parts.Count == 0 ? "" : "?" + string.Join('&', parts);
+    }
+
+    /// <summary>Every board (GET /i/v1/records), in the hub's track order, and the epochs.</summary>
+    public Task<HubResult<HubBoards>> GetBoardsAsync(string? epoch = null, CancellationToken cancel = default) =>
+        GetAsync("i/v1/records" + Query(("epoch", epoch)), HubJson.Default.HubBoards, null, cancel);
+
+    /// <summary>One board's page (GET /i/v1/records/{board}): <paramref name="page"/> of <paramref name="limit"/>
+    /// rows (1-50), <paramref name="viewer"/>'s rows marked, and the rows around <paramref name="around"/>'s.</summary>
+    public Task<HubResult<HubBoardPage>> GetBoardAsync(string board, string? epoch = null, int page = 1, int limit = 25,
+        long? viewer = null, long? around = null, CancellationToken cancel = default) =>
+        GetAsync("i/v1/records/" + Uri.EscapeDataString(board) + Query(("epoch", epoch),
+                ("page", Math.Max(page, 1).ToString(CultureInfo.InvariantCulture)),
+                ("limit", Math.Clamp(limit, 1, 50).ToString(CultureInfo.InvariantCulture)),
+                ("viewer", viewer?.ToString(CultureInfo.InvariantCulture)),
+                ("around", around?.ToString(CultureInfo.InvariantCulture))),
+            HubJson.Default.HubBoardPage, null, cancel);
+
+    /// <summary>An account's best on each board it has a row on (GET /i/v1/accounts/{id}/records).</summary>
+    public Task<HubResult<HubBests>> GetBestsAsync(long account, string? epoch = null, CancellationToken cancel = default) =>
+        GetAsync("i/v1/accounts/" + account.ToString(CultureInfo.InvariantCulture) + "/records" + Query(("epoch", epoch)),
+            HubJson.Default.HubBests, null, cancel);
+
     /// <summary>A rider name's account (GET /i/v1/accounts/by-name/{name}): /riders/{name}'s lookup.</summary>
     public Task<HubResult<HubByName>> GetByNameAsync(string name, CancellationToken cancel = default) =>
         GetAsync("i/v1/accounts/by-name/" + Uri.EscapeDataString(name), HubJson.Default.HubByName, null, cancel);

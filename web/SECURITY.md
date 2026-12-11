@@ -127,6 +127,16 @@ walk, then keep one version throughout.
 - **The profile setting** (web.db `profile_prefs`) is a plain antiforgery form on `/account` that changes only the
   signed-in rider's own row. A rider who hid their races still sees them on their own profile.
 
+## In place since WB5a (the boards)
+
+- **`/leaderboards`, `/leaderboards/{board}`, the profile's bests and home's highlights are read-only** and, like
+  WB4's pages, need a sign-in until `Site:Public` (the header's link and home's highlights too).
+- **The viewer's account id goes only to the internal API** (`viewer=`, `around=`, to mark your row and "Around you");
+  never in a URL of the site, a page or a log. Rows carry rider names only, as the hub gives them (never an id).
+- **A board id is checked** (`^[a-z0-9-]{1,40}$`) before it reaches the hub's path; other ids are 404. The page and
+  epoch go into the hub's query escaped.
+- **Removed runs never show:** the hub leaves them out of every public read (moderation is WB5c's).
+
 ## ASVS chapters (4.0 numbering)
 
 - **V1 Architecture and threat modelling:** WEB.md 3 and 7's threat notes; review at WB7.

@@ -1,10 +1,12 @@
 @* Round WB0 (WEB.md 6.2, 6.6): the page frame: the backdrop, main, and the footer every page carries. Round WB1
    (WEB.md 4, 5): the header: the site's name, its pages, and the server's state (linked to /status). Round WB2:
-   "Sign in", or the rider's account. Round WB3: "Admin" for staff (web.db, read per page). *@
+   "Sign in", or the rider's account. Round WB3: "Admin" for staff (web.db, read per page). Round WB5a:
+   "Leaderboards" for whoever may see them (signed in until the site is public). *@
 @inherits LayoutComponentBase
 @inject HubStatusService ServerStatus
 @inject StaffAccess Access
 @inject NavigationManager Navigation
+@inject IAuthorizationService Authorization
 
 <div class="site">
     <header class="site-header">
@@ -13,6 +15,10 @@
             <nav class="site-nav" aria-label="Site">
                 <ul>
                     <li><a href="" aria-current="@Current("")">Home</a></li>
+                    @if (boards)
+                    {
+                        <li><a href="leaderboards" aria-current="@Current("leaderboards", prefix: true)">Leaderboards</a></li>
+                    }
                     <li><a href="status" aria-current="@Current("status")">Status</a></li>
                     @if (staff)
                     {
@@ -66,6 +72,7 @@
     private HubStatusSnapshot? snapshot;
     private bool signedIn;
     private bool staff;
+    private bool boards;
 
     [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
 
@@ -75,12 +82,14 @@
         var user = Auth is null ? null : (await Auth).User;
         signedIn = user?.AccountId() is not null;
         staff = signedIn && (await Access.GetAsync(user!)).IsStaff;
+        boards = user is not null && (await Authorization.AuthorizeAsync(user, SiteAuth.ViewerPolicy)).Succeeded;
         snapshot = await ServerStatus.GetAsync();
     }
 
-    private string? Current(string page)
+    private string? Current(string page, bool prefix = false)
     {
         var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
-        return string.Equals(path, page, StringComparison.OrdinalIgnoreCase) ? "page" : null;
+        return string.Equals(path, page, StringComparison.OrdinalIgnoreCase)
+            || (prefix && path.StartsWith(page + "/", StringComparison.OrdinalIgnoreCase)) ? "page" : null;
     }
 }

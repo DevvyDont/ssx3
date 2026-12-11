@@ -1,0 +1,114 @@
+@page "/leaderboards/{Board}"
+@* Round WB5a (WEB.md 4 "/leaderboards/{board}", 5 "Leaderboards", LEADERBOARDS.md 9.3): one board, 25 rows a page
+   (?page=, ?epoch=): rank (ties share one), rider (their profile; "Deleted rider" unlinked), the "1v1" tag of a
+   Showoff's run, character and day, and the value, which opens the run's race. The signed-in rider's row has the
+   hub's wash; when it isn't on the page, "Around you" shows it with the rows beside it. Removed runs never show
+   (the hub leaves them out). Signed-in only until the site is public. *@
+@attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
+@inject HubClient Hub
+@inject NavigationManager Navigation
+
+<PageTitle>@(page?.Board.Name ?? "Leaderboard") - SSX 3 Online</PageTitle>
+
+<HubPlate>Leaderboards</HubPlate>
+<div class="site-wrap site-stack">
+    <p><a class="admin-link" href="@BoardText.Index(null, null, null, Epoch)">All boards</a></p>
+    @if (page is null)
+    {
+        <HubPanel Cut="HubCut.M">
+            <p class="site-notice">@(off ? "The leaderboards are off on the game server right now." : "The board couldn't be read from the game server. Try again later.")</p>
+        </HubPanel>
+    }
+    else
+    {
+        var board = page.Board;
+        <HubPanel Title="@board.Name" Cut="HubCut.L" data-test="board">
+            <Head><span class="hub-caption">@(board.Peak is { } p ? $"Peak {p} · " : "")@board.EventName · @BoardText.Order(board)@(Epoch is not null ? $" · {page.Epoch}" : "")</span></Head>
+            <ChildContent>
+                @if (page.Rows.Count == 0)
+                {
+                    <p class="site-text hub-muted">@(page.Total == 0 ? "No runs on this board yet. Race it online: every finished run counts." : "No rows on this page.")</p>
+                }
+                else
+                {
+                    <ol class="hub-rows" aria-label="@($"{board.Name}, places {page.Offset + 1} to {page.Offset + page.Rows.Count} of {page.Total}")">
+                        @foreach (var row in page.Rows)
+                        {
+                            <BoardRow Row="row" Kind="@board.Kind" />
+                        }
+                    </ol>
+                }
+                @if (pages > 1)
+                {
+                    <nav class="site-pager" aria-label="Pages">
+                        @if (current > 1)
+                        {
+                            <HubButton Kind="HubButtonKind.Secondary" Href="@BoardText.Page(board.Id, Epoch, current - 1)">Previous</HubButton>
+                        }
+                        <span class="site-help">Page @current of @pages</span>
+                        @if (current < pages)
+                        {
+                            <HubButton Kind="HubButtonKind.Secondary" Href="@BoardText.Page(board.Id, Epoch, current + 1)">Next</HubButton>
+                        }
+                    </nav>
+                }
+            </ChildContent>
+        </HubPanel>
+
+        @if (page.ViewerRow is { } mine && page.Rows.All(r => r.RunId != mine.RunId) && page.Around is { Count: > 0 } around)
+        {
+            <HubPanel Title="Around you" Cut="HubCut.M" data-test="around">
+                <ol class="hub-rows" aria-label="Your place and the riders beside you">
+                    @foreach (var row in around)
+                    {
+                        <BoardRow Row="row" Kind="@board.Kind" />
+                    }
+                </ol>
+            </HubPanel>
+        }
+    }
+</div>
+
+@code {
+    private const int PageSize = 25;
+    private HubBoardPage? page;
+    private bool off;
+    private int current = 1;
+    private int pages = 1;
+
+    /// <summary>The board's id ("race-ara1").</summary>
+    [Parameter] public string Board { get; set; } = "";
+
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
+    [SupplyParameterFromQuery(Name = "epoch")] private string? Epoch { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(Board, "^[a-z0-9-]{1,40}$"))
+        {
+            Navigation.NotFound();
+            return;
+        }
+        var me = Auth is null ? null : (await Auth).User.AccountId();
+        current = Math.Max(PageNumber ?? 1, 1);
+        var reply = await Hub.GetBoardAsync(Board, string.IsNullOrEmpty(Epoch) ? null : Epoch, current, PageSize, me, me,
+            Context?.RequestAborted ?? CancellationToken.None);
+        if (reply is not { Outcome: HubOutcome.Ok, Value: { Board: not null, Rows: not null } })
+        {
+            if (reply.Status is 404 or 400)
+            {
+                Navigation.NotFound();
+            }
+            off = reply.Status == 503;
+            return;
+        }
+        page = reply.Value!;
+        pages = Math.Max(1, (page.Total + PageSize - 1) / PageSize);
+    }
+}

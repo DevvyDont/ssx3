@@ -133,6 +133,12 @@ a:hover { color: var(--white); }
 .hub-badge--ai { background: var(--badge-ai); color: var(--badge-ai-ink); }
 .hub-badge--auto { background: var(--violet); color: var(--badge-auto-ink); }
 .hub-badge--now { background: var(--lime); color: var(--badge-now-ink); }
+/* Round WB5a: a discreet tag after a name (the game's "1v1" on a Showoff's run): a translucent white badge, not
+   upper-cased. */
+.hub-tag {
+  display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 3px; vertical-align: 2px;
+  background: rgb(255 255 255 / .16); color: var(--white); font: 700 12px/1.3 var(--font-body);
+}
 
 /* ---- level hexagon ---- */
 .hub-hex { display: inline-grid; place-items: center; flex: none; vertical-align: middle; }
@@ -181,6 +187,9 @@ a:hover { color: var(--white); }
   }
   .hub-row:not(:has(.hub-place)), .hub-row__link:not(:has(.hub-place)) {
     grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "bar who value" "bar badges value";
+  }
+  .hub-row:not(:has(.hub-slotbar)):has(.hub-place), .hub-row__link:not(:has(.hub-slotbar)):has(.hub-place) {
+    grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "place who value" "place badges value";
   }
   .hub-row .hub-place { grid-area: place; }
   .hub-row .hub-slotbar { grid-area: bar; }

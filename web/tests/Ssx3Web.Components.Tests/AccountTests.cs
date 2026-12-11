@@ -195,7 +195,7 @@ public sealed class AccountTests : HubTestContext
         Assert.Equal(["Home", "Status", "Sign in"],
             Render<SiteLayout>(p => p.Add(l => l.Body, body)).FindAll(".site-nav a").Select(a => a.TextContent));
         SignIn(1001, "Zephyr");
-        Assert.Equal(["Home", "Status", "Account"],
+        Assert.Equal(["Home", "Leaderboards", "Status", "Account"],
             Render<SiteLayout>(p => p.Add(l => l.Body, body)).FindAll(".site-nav a").Select(a => a.TextContent));
     }
 }

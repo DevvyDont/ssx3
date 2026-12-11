@@ -35,6 +35,11 @@
   text-decoration: none; border-bottom: 3px solid transparent; }
 .site-nav a:hover { color: var(--white); }
 .site-nav a[aria-current="page"] { color: var(--white); border-bottom-color: var(--orange); }
+/* Round WB5a: four items (with Leaderboards) on one line at 360-480px; staff's fifth wraps. */
+@media (max-width: 480px) {
+  .site-nav ul { gap: 4px 2px; }
+  .site-nav a { padding-inline: 6px; font-size: 14px; letter-spacing: .02em; }
+}
 .site-header__state { margin-left: auto; display: inline-flex; text-decoration: none; color: inherit; }
 .site-header__state .hub-chip { gap: 10px; }
 .hub-chip__label { color: var(--muted); }
@@ -107,6 +112,13 @@
 .admin-link:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
 .site-rider { display: flex; align-items: center; gap: 16px; }
 .site-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+/* Round WB5a: the boards. */
+.site-filters { display: flex; flex-direction: column; gap: 6px; }
+.site-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.site-rowlink { color: inherit; text-decoration: none; }
+.site-rowlink:hover, .site-rowlink:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.site-highlights { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.site-highlight__title { margin: 0 0 8px; font: 700 17px/1.3 var(--font-body); }
 .site-rider .hub-title { margin: 0 0 4px; }
 .admin-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
 .admin-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }

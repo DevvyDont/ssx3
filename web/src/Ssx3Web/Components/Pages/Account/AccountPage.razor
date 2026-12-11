@@ -181,7 +181,7 @@
         if (account is not null)
         {
             var list = await Hub.GetRacesAsync(id, null, null, false, null, 10, Cancel);
-            races = list.Outcome == HubOutcome.Ok ? list.Value!.Items : null;
+            races = list is { Outcome: HubOutcome.Ok, Value.Items: { } items } ? items : null;
         }
     }
 

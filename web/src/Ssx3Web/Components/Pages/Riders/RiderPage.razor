@@ -2,7 +2,7 @@
 @* Round WB4 (WEB.md 4 "/riders/{name}", 5 "Rider profile", Q-WEB9): a rider's public profile: the name, member since,
    the level hexagon (empty until progression), and their recent races unless they hid them in /account (they still
    see their own). Deleted accounts are 404; a name in another case goes to its canonical spelling. Signed-in only
-   until the site is public. Bests per board come with the boards (WB5). *@
+   until the site is public. Round WB5a: their best on each board (public, like the boards themselves). *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject ProfileStore Profiles
@@ -30,6 +30,29 @@
             </div>
         </HubPanel>
 
+        <HubPanel Title="Bests" Cut="HubCut.M" data-test="bests">
+            @if (bests is null)
+            {
+                <p class="site-text hub-muted">The bests couldn't be read from the game server. Try again later.</p>
+            }
+            else if (bests.Count == 0)
+            {
+                <p class="site-text hub-muted">No runs on the boards yet.</p>
+            }
+            else
+            {
+                <ol class="hub-rows" aria-label="@($"{account.Name}'s bests, one a board")">
+                    @foreach (var best in bests)
+                    {
+                        <RecordRowView Rank="best.Rank" Name="@best.BoardName" NameHref="@BoardText.Page(best.Board)"
+                                       Tag="@BoardText.Tag(best.Format)" Detail="@($"#{best.Rank} of {best.Entries} · {best.CharacterName} · {AdminText.Day(best.At)}")"
+                                       Value="@BoardText.Value(best.Kind, best.Value)" ValueHref="@RaceResult.Page(best.RunKey)"
+                                       ValueLabel="@($"{BoardText.Value(best.Kind, best.Value)}: the race")" />
+                    }
+                </ol>
+            }
+        </HubPanel>
+
         <HubPanel Title="Recent races" Cut="HubCut.M" data-test="recent">
             @if (races is null && !shown)
             {
@@ -55,6 +78,7 @@
     private const int Recent = 10;
     private HubAccount? account;
     private IReadOnlyList<HubRace>? races;
+    private IReadOnlyList<HubBestRow>? bests;
     private bool shown;
     private bool own;
 
@@ -101,10 +125,12 @@
         account = a;
         own = Auth is not null && (await Auth).User.AccountId() == id;
         shown = await Profiles.RacesPublicAsync(id, Cancel);
+        var best = await Hub.GetBestsAsync(id, null, Cancel);
+        bests = best is { Outcome: HubOutcome.Ok, Value.Bests: { } rows } ? rows : null;
         if (shown || own)
         {
             var list = await Hub.GetRacesAsync(id, null, null, false, null, Recent, Cancel);
-            races = list.Outcome == HubOutcome.Ok ? list.Value!.Items : null;
+            races = list is { Outcome: HubOutcome.Ok, Value.Items: { } items } ? items : null;
         }
     }
 }

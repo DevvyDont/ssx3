@@ -1,0 +1,66 @@
+@* Round WB5a (WEB.md 5 "Leaderboards"): one board row in the hub's row look: the rank (1-3 in gold, silver and bronze),
+   the name (a link: a rider's profile, or a board on a profile's bests; none for a deleted rider), the "1v1" tag, the
+   second line, the You badge, and the value (a link to the run's race). Two links, so not HubRow's whole-row link. *@
+<li class="hub-row@(You ? " hub-row--you" : "")">
+    <span class="hub-place hub-place--@Rank"><span class="hub-visually-hidden">Place </span>@Rank</span>
+    <span class="hub-row__who">
+        <span class="hub-row__name">
+            @if (NameHref is not null)
+            {
+                <a class="site-rowlink" href="@NameHref">@Name</a>
+            }
+            else
+            {
+                @Name
+            }
+            @if (Tag is not null)
+            {
+                <span class="hub-tag">@Tag</span>
+            }
+        </span>
+        <span class="hub-row__detail">@Detail</span>
+    </span>
+    @if (You)
+    {
+        <span class="hub-row__badges"><HubBadge Kind="HubBadgeKind.You" /></span>
+    }
+    <span class="hub-row__value hub-num">
+        @if (ValueHref is not null)
+        {
+            <a class="site-rowlink" href="@ValueHref" aria-label="@ValueLabel">@Value</a>
+        }
+        else
+        {
+            @Value
+        }
+    </span>
+</li>
+
+@code {
+    /// <summary>The rank.</summary>
+    [Parameter, EditorRequired] public int Rank { get; set; }
+
+    /// <summary>The rider's or the board's name.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    /// <summary>Where the name goes, or none.</summary>
+    [Parameter] public string? NameHref { get; set; }
+
+    /// <summary>The "1v1" tag, or none.</summary>
+    [Parameter] public string? Tag { get; set; }
+
+    /// <summary>The second line.</summary>
+    [Parameter] public string? Detail { get; set; }
+
+    /// <summary>The time or points.</summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    /// <summary>The run's race, or none.</summary>
+    [Parameter] public string? ValueHref { get; set; }
+
+    /// <summary>The value link's name for screen readers ("1:56.83, the race").</summary>
+    [Parameter] public string? ValueLabel { get; set; }
+
+    /// <summary>The signed-in rider's row.</summary>
+    [Parameter] public bool You { get; set; }
+}

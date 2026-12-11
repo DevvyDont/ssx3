@@ -25,6 +25,7 @@ public abstract class HubTestContext : BunitContext
     private readonly Dictionary<string, string> paths = new(StringComparer.Ordinal);
     private string? statusJson;
     private TaskCompletionSource? hold;
+    private readonly List<string> requests = [];
 
     /// <summary>A static renderer and loose JS interop.</summary>
     protected HubTestContext()
@@ -75,6 +76,7 @@ public abstract class HubTestContext : BunitContext
         // Roles before claims: in bUnit 2.15, SetRoles rebuilds the user without the claims set before it.
         Auth.SetAuthorized(name);
         Auth.SetRoles(roles);
+        Auth.SetPolicies(Ssx3Web.Account.SiteAuth.ViewerPolicy);    // round WB4: signed in passes it (Site:Public off)
         Auth.SetClaims(new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier,
             id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
     }
@@ -85,6 +87,7 @@ public abstract class HubTestContext : BunitContext
     {
         Auth.SetAuthorized(name);
         Auth.SetRoles(roles);
+        Auth.SetPolicies(Ssx3Web.Account.SiteAuth.ViewerPolicy);    // round WB4: signed in passes it (Site:Public off)
         Auth.SetClaims(
             new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier,
                 id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
@@ -102,6 +105,24 @@ public abstract class HubTestContext : BunitContext
         }
     }
 
+    /// <summary>Round WB5a: every path and query the stand-in hub was asked for, in order.</summary>
+    protected IReadOnlyList<string> Requests
+    {
+        get
+        {
+            lock (requests)
+            {
+                return [.. requests];
+            }
+        }
+    }
+
+    /// <summary>Round WB5a: the page's address before rendering (<paramref name="relative"/>, such as
+    /// "leaderboards?type=bigair"), for its query parameters.</summary>
+    protected void NavigateTo(string relative) =>
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>()
+            .NavigateTo("http://localhost/" + relative);
+
     /// <summary>The hub holds its answers until <see cref="ReleaseHub"/>.</summary>
     protected void HoldHub() => hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -113,6 +134,10 @@ public abstract class HubTestContext : BunitContext
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
             CancellationToken cancel)
         {
+            lock (test.requests)
+            {
+                test.requests.Add(request.RequestUri!.PathAndQuery);
+            }
             if (test.hold is { } wait)
             {
                 await wait.Task.WaitAsync(cancel);

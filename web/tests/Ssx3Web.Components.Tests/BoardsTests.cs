@@ -1,0 +1,192 @@
+using Bunit;
+using Ssx3Web.Components.Pages;
+using Ssx3Web.Components.Pages.Leaderboards;
+using Ssx3Web.Components.Pages.Riders;
+using Ssx3Web.Components.Site;
+using Xunit;
+using static Ssx3Web.Components.Tests.FakeHub;
+
+namespace Ssx3Web.Components.Tests;
+
+/// <summary>
+/// Round WB5a (WEB.md 4 "/leaderboards", 5 "Leaderboards", LEADERBOARDS.md 9): the boards: values and links, the
+/// index's filters, a board's rows (ties, profile and race links, deleted riders, the 1v1 tag, your row), "Around you"
+/// and the pager, a profile's bests, and home's highlights.
+/// </summary>
+public sealed class BoardsTests : HubTestContext
+{
+    private const string BoardsJson = """
+        {"epoch":"alpha","epochs":[{"id":"alpha","label":"Alpha","started_at":"2026-12-10T15:00:00Z","ended_at":null,"current":true}],
+         "boards":[
+          {"id":"race-ara1","game":"ssx3","pack":-1,"location":0,"code":"ARA1","type":"race","peak":1,"event":"race",
+           "event_name":"Race","format":"","title":"Snow Jam","name":"Snow Jam - Race","kind":"time_ms","better":"lower",
+           "entries":30,"updated_at":"2026-12-10T15:20:31Z"},
+          {"id":"bigair-aba1","game":"ssx3","pack":-1,"location":8,"code":"ABA1","type":"bigair","peak":1,"event":"bigair",
+           "event_name":"Big Air","format":"jam","title":"Crow's Nest","name":"Crow's Nest - Big Air","kind":"score",
+           "better":"higher","entries":2,"updated_at":"2026-12-11T09:00:00Z"},
+          {"id":"race-cra3","game":"ssx3","pack":-1,"location":2,"code":"CRA3","type":"race","peak":2,"event":"race",
+           "event_name":"Race","format":"","title":"Ruthless Ridge","name":"Ruthless Ridge - Race","kind":"time_ms",
+           "better":"lower","entries":0,"updated_at":null}]}
+        """;
+
+    private static string Row(int rank, long runId, string name, long value, bool you = false, bool deleted = false,
+        string format = "race") => $$"""
+        {"rank":{{rank}},"run_id":{{runId}},"name":"{{name}}","deleted":{{(deleted ? "true" : "false")}},"character":4,
+         "character_name":"Zoe","value":{{value}},"at":"2026-12-10T15:20:31Z","build":"0.6.1-alpha+aaa25bd6",
+         "build_label":"ALPHA 0.6.1 (aaa25bd6)","epoch":"alpha","run_key":"race{{runId}}_1_20261210-151812","heat":1,
+         "format":"{{format}}","you":{{(you ? "true" : "false")}}}
+        """;
+
+    private static string Board(string id, string name, string kind, int total, int offset, IEnumerable<string> rows,
+        IEnumerable<string>? around = null, string? viewer = null) => $$"""
+        {"board":{"id":"{{id}}","game":"ssx3","pack":-1,"location":0,"code":"ARA1","type":"race","peak":1,
+          "event":"race","event_name":"Race","format":"","title":"Snow Jam","name":"{{name}}","kind":"{{kind}}",
+          "better":"{{(kind == "time_ms" ? "lower" : "higher")}}","entries":{{total}},"updated_at":"2026-12-10T15:20:31Z"},
+         "epoch":"alpha","total":{{total}},"offset":{{offset}},"limit":25,"rows":[{{string.Join(",", rows)}}],
+         "around":{{(around is null ? "null" : "[" + string.Join(",", around) + "]")}},"viewer_row":{{viewer ?? "null"}}}
+        """;
+
+    [Fact]
+    public void Values_tags_and_links_read_as_the_game_shows_them()
+    {
+        Assert.Equal("1:56.83", BoardText.Value("time_ms", 116830));
+        Assert.Equal(Ssx3Web.Components.Hub.HubFormat.Score(48210), BoardText.Value("score", 48210));
+        Assert.Equal("1v1", BoardText.Tag("showoff"));
+        Assert.Null(BoardText.Tag("jam"));
+        Assert.Null(BoardText.Tag(null));
+        Assert.Equal("leaderboards/race-ara1", BoardText.Page("race-ara1"));
+        Assert.Equal("leaderboards/race-ara1?epoch=preview&page=2", BoardText.Page("race-ara1", "preview", 2));
+        Assert.Equal("leaderboards", BoardText.Index("ssx3", null, null, null));
+        Assert.Equal("leaderboards?game=tricky&peak=2&type=bigair", BoardText.Index("tricky", 2, "bigair", null));
+    }
+
+    [Fact]
+    public void The_index_groups_boards_by_peak_and_filters_by_link()
+    {
+        SignIn(1001, "Zephyr");
+        UseHubPath("/i/v1/records", BoardsJson);
+        var page = Render<LeaderboardsPage>();
+
+        Assert.Equal(["Snow Jam - Race", "Crow's Nest - Big Air"],
+            page.FindAll("[data-test=peak-1] .hub-row__name").Select(n => n.TextContent));
+        Assert.Equal("leaderboards/race-ara1", page.Find("[data-test=peak-1] a").GetAttribute("href"));
+        Assert.Contains("30 riders · updated 10 Dec 2026", page.Find("[data-test=peak-1]").TextContent,
+            StringComparison.Ordinal);
+        Assert.Contains("No runs yet", page.Find("[data-test=peak-2]").TextContent, StringComparison.Ordinal);
+        var tabs = page.FindAll(".hub-tab").Select(t => t.TextContent).ToList();
+        Assert.Equal(["All peaks", "Peak 1", "Peak 2", "All events", "Race", "Big Air"], tabs);   // one game, one epoch
+    }
+
+    [Fact]
+    public void A_filter_shows_only_its_boards()
+    {
+        SignIn(1001, "Zephyr");
+        UseHubPath("/i/v1/records", BoardsJson);
+        NavigateTo("leaderboards?type=bigair");
+        var page = Render<LeaderboardsPage>();
+
+        Assert.Equal(["Crow's Nest - Big Air"], page.FindAll(".hub-rows .hub-row__name").Select(n => n.TextContent));
+        Assert.Equal("page", page.FindAll(".hub-tab").Single(t => t.TextContent == "Big Air").GetAttribute("aria-current"));
+    }
+
+    [Fact]
+    public void A_board_lists_its_rows_with_links_ties_the_tag_and_your_row()
+    {
+        SignIn(1001, "Zephyr");
+        UseHubPath("/i/v1/records/race-ara1", Board("race-ara1", "Snow Jam - Race", "time_ms", 3, 0,
+            [Row(1, 41, "Zephyr", 113333, you: true), Row(1, 42, "Kestrel", 113333, format: "showoff"),
+             Row(3, 9, "Deleted rider", 126666, deleted: true)], viewer: Row(1, 41, "Zephyr", 113333, you: true)));
+        var page = Render<BoardPage>(p => p.Add(x => x.Board, "race-ara1"));
+
+        var rows = page.FindAll("[data-test=board] .hub-row");
+        Assert.Equal(["1", "1", "3"], rows.Select(r => r.QuerySelector(".hub-place")!.TextContent.Replace("Place ", "",
+            StringComparison.Ordinal)));
+        Assert.Contains("hub-row--you", rows[0].ClassName, StringComparison.Ordinal);
+        Assert.Equal("riders/Zephyr", rows[0].QuerySelector(".hub-row__name a")!.GetAttribute("href"));
+        Assert.Equal("races/race41_1_20261210-151812", rows[0].QuerySelector(".hub-row__value a")!.GetAttribute("href"));
+        Assert.Equal("1:53.33", rows[0].QuerySelector(".hub-row__value")!.TextContent.Trim());
+        Assert.Equal("1v1", rows[1].QuerySelector(".hub-tag")!.TextContent);
+        Assert.Null(rows[0].QuerySelector(".hub-tag"));
+        Assert.Null(rows[2].QuerySelector(".hub-row__name a"));
+        Assert.Contains("Zoe · 10 Dec 2026", rows[0].TextContent, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("[data-test=around]"));
+        Assert.Empty(page.FindAll(".site-pager"));
+    }
+
+    [Fact]
+    public void Your_row_off_the_page_shows_around_you_and_the_pager_moves()
+    {
+        SignIn(1001, "Zephyr");
+        NavigateTo("leaderboards/race-ara1?page=2");
+        UseHubPath("/i/v1/records/race-ara1", Board("race-ara1", "Snow Jam - Race", "time_ms", 60, 25,
+            [Row(26, 1, "Slope01", 120000)], around: [Row(1, 40, "Kestrel", 110000), Row(2, 41, "Zephyr", 113333, you: true)],
+            viewer: Row(2, 41, "Zephyr", 113333, you: true)));
+        var page = Render<BoardPage>(p => p.Add(x => x.Board, "race-ara1"));
+
+        Assert.Equal(["Kestrel", "Zephyr"], page.FindAll("[data-test=around] .hub-row__name").Select(n => n.TextContent.Trim()));
+        Assert.Contains("Page 2 of 3", page.Find(".site-pager").TextContent, StringComparison.Ordinal);
+        Assert.Equal(["leaderboards/race-ara1", "leaderboards/race-ara1?page=3"],
+            page.FindAll(".site-pager a").Select(a => a.GetAttribute("href")));
+    }
+
+    [Fact]
+    public void A_board_id_the_hub_would_refuse_never_reaches_it()
+    {
+        SignIn(1001, "Zephyr");
+        Render<BoardPage>(p => p.Add(x => x.Board, "../accounts/1001"));
+        Assert.Empty(Requests);
+    }
+
+    [Fact]
+    public void A_profile_lists_its_bests_with_their_boards()
+    {
+        SignIn(1030, "Slope23");
+        UseHubPath("/i/v1/accounts/by-name/Zephyr", """{"status":"ok","id":1001,"name":"Zephyr"}""");
+        UseHubPath("/i/v1/accounts/1001", """
+            {"account":{"id":1001,"name":"Zephyr","name_set":true,"provider":"discord","created_at":"2026-12-01T10:01:00Z",
+             "invite":"fixture","banned":false,"ban_reason":"","lobby":null,"racing":false,"signed_in":false,"build":"",
+             "build_label":"","name_changed_at":null,"name_cooldown_until":null,"families":[]}}
+            """);
+        UseHubPath("/i/v1/races", """{"items":[],"next":null}""");
+        UseHubPath("/i/v1/accounts/1001/records", """
+            {"epoch":"alpha","bests":[
+              {"rank":2,"run_id":41,"name":"Zephyr","deleted":false,"character":4,"character_name":"Zoe","value":9683,
+               "at":"2026-12-11T15:20:31Z","build":"b","build_label":"ALPHA 0.6.2 (b)","epoch":"alpha",
+               "run_key":"race3_37403_20261211-151812","heat":1,"you":false,"board":"slopestyle-dss2",
+               "board_name":"Style Mile - Slopestyle","kind":"score","entries":5,"format":"showoff"}]}
+            """);
+        var page = Render<RiderPage>(p => p.Add(x => x.Name, "Zephyr"));
+
+        var best = page.Find("[data-test=bests] .hub-row");
+        Assert.Equal("leaderboards/slopestyle-dss2", best.QuerySelector(".hub-row__name a")!.GetAttribute("href"));
+        Assert.Contains("#2 of 5", best.TextContent, StringComparison.Ordinal);
+        Assert.Equal("1v1", best.QuerySelector(".hub-tag")!.TextContent);
+        Assert.Equal("races/race3_37403_20261211-151812", best.QuerySelector(".hub-row__value a")!.GetAttribute("href"));
+    }
+
+    [Fact]
+    public void Home_highlights_the_boards_changed_last()
+    {
+        SignIn(1001, "Zephyr");
+        UseHub(StatusJson);
+        UseHubPath("/i/v1/races", """{"items":[],"next":null}""");
+        UseHubPath("/i/v1/records", BoardsJson);
+        UseHubPath("/i/v1/records/race-ara1", Board("race-ara1", "Snow Jam - Race", "time_ms", 30, 0,
+            [Row(1, 41, "Zephyr", 113333, you: true)]));
+        UseHubPath("/i/v1/records/bigair-aba1", Board("bigair-aba1", "Crow's Nest - Big Air", "score", 2, 0,
+            [Row(1, 50, "Kestrel", 41000)]));
+        var home = Render<Home>();
+
+        Assert.Equal(["Crow's Nest - Big Air", "Snow Jam - Race"],
+            home.FindAll("[data-test=highlights] h3").Select(h => h.TextContent));
+        Assert.Contains("hub-row--you", home.FindAll("[data-test=highlights] .hub-row")[1].ClassName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Home_shows_no_boards_to_a_guest_while_the_site_isnt_public()
+    {
+        UseHub(StatusJson);
+        UseHubPath("/i/v1/records", BoardsJson);
+        Assert.Empty(Render<Home>().FindAll("[data-test=highlights]"));
+    }
+}

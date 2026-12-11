@@ -248,3 +248,35 @@ public sealed record HubCrashReply(HubCrashDetail Crash);
 /// <summary>GET /i/v1/accounts/by-name/{name} [ByName]: ok, banned or none (a deleted account is none); the id and
 /// the canonical spelling when found.</summary>
 public sealed record HubByName(string Status, long? Id = null, string? Name = null);
+
+// Round WB5a (WEB.md 4 "/leaderboards", LEADERBOARDS.md 9): the records. `format` on rows is round LE's (race, jam,
+// showoff: "showoff" is the "1v1" tag); an older hub sends none, read as the board's.
+
+/// <summary>An epoch [Epoch]: the alpha's is "alpha".</summary>
+public sealed record HubEpoch(string Id, string Label, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, bool Current);
+
+/// <summary>A board [Board]: one per track and event; <see cref="Kind"/> time_ms or score, <see cref="Better"/>
+/// lower or higher.</summary>
+public sealed record HubBoard(string Id, string Game, int Pack, int Location, string Code, string Type, int? Peak,
+    string Event, string EventName, string Format, string Title, string Name, string Kind, string Better, int Entries,
+    DateTimeOffset? UpdatedAt);
+
+/// <summary>GET /i/v1/records [BoardsReply].</summary>
+public sealed record HubBoards(string Epoch, IReadOnlyList<HubEpoch> Epochs, IReadOnlyList<HubBoard> Boards);
+
+/// <summary>A board's row [RecordRow]: an account's best run in the epoch.</summary>
+public sealed record HubRecordRow(int Rank, long RunId, string Name, bool Deleted, int Character, string CharacterName,
+    long Value, DateTimeOffset At, string Build, string BuildLabel, string Epoch, string RunKey, int Heat, bool You,
+    string? Format = null);
+
+/// <summary>GET /i/v1/records/{board} [BoardReply].</summary>
+public sealed record HubBoardPage(HubBoard Board, string Epoch, int Total, int Offset, int Limit,
+    IReadOnlyList<HubRecordRow> Rows, IReadOnlyList<HubRecordRow>? Around, HubRecordRow? ViewerRow);
+
+/// <summary>An account's best on one board [BestRow].</summary>
+public sealed record HubBestRow(int Rank, long RunId, string Name, bool Deleted, int Character, string CharacterName,
+    long Value, DateTimeOffset At, string Build, string BuildLabel, string Epoch, string RunKey, int Heat, bool You,
+    string Board, string BoardName, string Kind, int Entries, string? Format = null);
+
+/// <summary>GET /i/v1/accounts/{id}/records [BestsReply].</summary>
+public sealed record HubBests(string Epoch, IReadOnlyList<HubBestRow> Bests);
