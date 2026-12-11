@@ -62,6 +62,20 @@ public sealed class AccountTests : HubTestContext
     }
 
     [Fact]
+    public async Task An_account_reads_with_a_device_saved_before_its_start_was_kept()
+    {
+        // The live hub's first WB2 sign-in failed here (2026-12-11): an old device's created_at is null.
+        var (client, _) = Client(_ => Json(HttpStatusCode.OK, AccountJson()));
+
+        var reply = await client.GetAccountAsync(1001, Xunit.TestContext.Current.CancellationToken);
+
+        Assert.Equal(HubOutcome.Ok, reply.Outcome);
+        var families = reply.Value!.Account.Families;
+        Assert.Null(families[0].CreatedAt);
+        Assert.Equal(new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero), families[1].CreatedAt);
+    }
+
+    [Fact]
     public async Task A_device_sign_out_deletes_that_family_and_reads_the_hubs_refusal()
     {
         var (client, handler) = Client(request => request.RequestUri!.AbsolutePath.EndsWith("/fx1001b",
@@ -136,10 +150,15 @@ public sealed class AccountTests : HubTestContext
 
         cut.WaitForAssertion(() => Assert.Equal("Zephyr", cut.Find("dl.site-pairs dd").TextContent));
         Assert.Contains("Root admin", cut.Find("dl.site-pairs").TextContent, StringComparison.Ordinal);
-        Assert.Equal(["Discord", "Steam Deck"], cut.FindAll(".site-device__name").Select(d => d.TextContent));
+        Assert.Equal(["Windows", "Discord", "Steam Deck"],
+            cut.FindAll(".site-device__name").Select(d => d.TextContent));
         var buttons = cut.FindAll(".site-device button");
-        Assert.Equal(["fx1001a", "fx1001b"], buttons.Select(b => b.GetAttribute("value")));
-        Assert.Equal("Sign out Steam Deck, signed in 1 Dec 2026", buttons[1].GetAttribute("aria-label"));
+        Assert.Equal(["fx1001old", "fx1001a", "fx1001b"], buttons.Select(b => b.GetAttribute("value")));
+        Assert.Equal("Sign out Steam Deck, signed in 1 Dec 2026", buttons[2].GetAttribute("aria-label"));
+        // A sign-in saved before round LB2 has no start: the page says when it was last used instead.
+        Assert.Equal("Sign out Windows, last used 30 Nov 2026", buttons[0].GetAttribute("aria-label"));
+        Assert.Equal(["Last used 30 Nov 2026", "Signed in 1 Dec 2026 · last used 2 Dec 2026"],
+            cut.FindAll(".site-device .site-help").Take(2).Select(p => p.TextContent));
         var export = cut.Find("a[href='account/export']");
         Assert.Equal("false", export.GetAttribute("data-enhance-nav"));
         Assert.Equal("signout", cut.Find("form[action]").GetAttribute("action"));

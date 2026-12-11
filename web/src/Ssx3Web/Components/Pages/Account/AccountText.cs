@@ -18,6 +18,12 @@ public static class AccountText
             : "You can change your name now. After a change, the next one waits a while.";
 
     /// <summary>A device's sign-out button's accessible name: which device, and since when.</summary>
-    public static string SignOutLabel(HubFamily family) =>
-        "Sign out " + family.Device + ", signed in " + Date(family.CreatedAt);
+    public static string SignOutLabel(HubFamily family) => family.CreatedAt is { } since
+        ? "Sign out " + family.Device + ", signed in " + Date(since)
+        : "Sign out " + family.Device + ", last used " + Date(family.LastUsedAt);
+
+    /// <summary>A device's line under its name: since when (when the hub kept it) and its last use.</summary>
+    public static string DeviceLine(HubFamily family) => family.CreatedAt is { } since
+        ? "Signed in " + Date(since) + " · last used " + Date(family.LastUsedAt)
+        : "Last used " + Date(family.LastUsedAt);
 }

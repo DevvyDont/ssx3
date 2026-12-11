@@ -2054,7 +2054,8 @@
             "type": "string"
           },
           "created_at": {
-            "$ref": "#/components/schemas/Time"
+            "$ref": "#/components/schemas/TimeOrNull",
+            "description": "Null for a sign-in the hub saved before round LB2 (its start wasn't kept)."
           },
           "last_used_at": {
             "$ref": "#/components/schemas/Time"

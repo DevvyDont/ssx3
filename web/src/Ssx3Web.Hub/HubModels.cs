@@ -40,11 +40,12 @@ public sealed record HubStatus(
 /// <summary>GET /i/v1/accounts/by-discord/{id} [ByDiscord]: <c>ok</c>, <c>banned</c> or <c>none</c>.</summary>
 public sealed record HubByDiscord(string Status, long? Id);
 
-/// <summary>A device's sign-in [Family]. Never a token or a hash.</summary>
+/// <summary>A device's sign-in [Family]. Never a token or a hash. <see cref="CreatedAt"/> is null for a sign-in the
+/// hub saved before round LB2, which didn't keep its start (the alpha's earliest testers have some).</summary>
 public sealed record HubFamily(
     string Id,
     string Device,
-    DateTimeOffset CreatedAt,
+    DateTimeOffset? CreatedAt,
     DateTimeOffset LastUsedAt,
     DateTimeOffset ExpiresAt);
 

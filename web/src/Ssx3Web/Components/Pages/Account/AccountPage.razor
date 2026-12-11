@@ -76,8 +76,7 @@
                             <li class="site-device">
                                 <div>
                                     <p class="site-device__name">@family.Device</p>
-                                    <p class="site-help">Signed in @AccountText.Date(family.CreatedAt) · last used
-                                        @AccountText.Date(family.LastUsedAt)</p>
+                                    <p class="site-help">@AccountText.DeviceLine(family)</p>
                                 </div>
                                 <HubButton Type="submit" Kind="HubButtonKind.Secondary" name="Family" value="@family.Id"
                                            aria-label="@AccountText.SignOutLabel(family)">Sign out</HubButton>

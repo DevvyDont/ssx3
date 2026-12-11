@@ -68,14 +68,17 @@ internal static class FakeHub
         public void StepWall(TimeSpan by) => now += by;
     }
 
-    /// <summary>An account reply for 1001 Zephyr with two devices: a read's [AccountReply], or with
-    /// <paramref name="write"/> a write's [AccountChanged].</summary>
+    /// <summary>An account reply for 1001 Zephyr with three devices, the first saved before round LB2 (no start, as
+    /// the live hub has them): a read's [AccountReply], or with <paramref name="write"/> a write's [AccountChanged].
+    /// </summary>
     internal static string AccountJson(bool write = false) => (write ? "{\"changed\": true, " : "{") + """
         "account": {"id": 1001, "name": "Zephyr", "name_set": true, "provider": "discord",
           "created_at": "2026-12-01T10:00:00Z", "invite": "fixture", "banned": false, "ban_reason": "",
           "lobby": null, "racing": false, "signed_in": false, "build": "", "build_label": "",
           "name_changed_at": null, "name_cooldown_until": null,
           "families": [
+            {"id": "fx1001old", "device": "Windows", "created_at": null,
+             "last_used_at": "2026-11-30T09:00:00Z", "expires_at": "2036-01-01T00:00:00Z"},
             {"id": "fx1001a", "device": "Discord", "created_at": "2026-12-01T10:00:00Z",
              "last_used_at": "2026-12-02T10:00:00Z", "expires_at": "2036-01-01T00:00:00Z"},
             {"id": "fx1001b", "device": "Steam Deck", "created_at": "2026-12-01T10:01:00Z",
