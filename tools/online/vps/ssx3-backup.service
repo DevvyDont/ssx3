@@ -1,8 +1,12 @@
 # A copy of the hub's state (notes/online/ALPHA.md 3.10, round DP): /srv/ssx3/backup/state-<UTC time>.tar.gz, 14 kept.
 # /etc/ssx3 (the Discord values, hub.env) is never in it: those are restored by hand (OPS.md).
+# Round WBK: then the website's web.db (staff, the admin audit log) when the website is installed: `ssx3-ops web
+# backup` (web/deploy/ssx3-web-ops: SQLite's backup API as ssx3web, integrity_check, gzip into /srv/ssx3/web/backup/,
+# 30 kept). It runs after the hub's; a failed one marks the unit failed. `ssx3-ops backup` alone stays the hub's.
 [Unit]
-Description=SSX 3 online alpha: back up the hub's state
+Description=SSX 3 online alpha: back up the hub's state (and the website's web.db)
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/ssx3-ops backup
+ExecStart=/bin/sh -c '[ ! -x /usr/local/sbin/ssx3-web-ops ] || exec /usr/local/sbin/ssx3-ops web backup'
