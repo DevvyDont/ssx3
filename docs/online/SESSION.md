@@ -3405,3 +3405,107 @@ give up ("the server is silent"). With the usual 5 s card the heat starts first.
   the world's music, mix and ambience triggers.
 - **At the restore** the song gets the race's present state. `SSX3_NET_MUSIC_HOLD=0` turns this off.
 - The details and the measurements: docs/port/AUDIO.md, "The rejoin's catch-up".
+
+## 37. A career's uber choice rode online on one machine only: the ubers pinned and carried (round DS, 2026-12-11)
+
+**What was seen (0.6.2, a live race):** a 2-player Super Pipe Jam at The Junction (2 heats, no AI). At race tick
+2490 of heat 1 the server's state hash for the human's rider differed in one group, `r0.mat` (the root pose and world
+matrix). Every recovery from the client's snapshots (ticks 2220, 1920, 1620) reached the same wrong hash at 2490;
+the client left for the hub; Rejoin Race re-ran the race from the server's inputs and hit it again. The play-test report gave the lead: it happened each time they did their R1 + R2 uber at its second tier, an uber they had changed
+in their career's uber-trick store.
+
+**The cause, in plain words.** Which animation an uber trick plays is the player's choice: the career's uber-trick
+store sets, per character, the second-tier variant of each of the six grabs that have ubers (L2, L1, R1, R2, L2 + L1,
+R1 + R2). The game reads that choice at the trick (`cBEBAGTInterface_getUberAnim` -> `chooseUberVar`, from uber level
+5) not from the character records the online race pins (`cBELibrary_profileLib`, round N6) but from the BAGT
+interface's staged copy of them, `cBEBAGTInterface_stagedTricks` ([3 profiles][10 characters], filled by a save's
+load). The online race never pinned that copy. So the test machine played their chosen R1 + R2 animation (variant
+2) and the server, with no save, Kaori's default (variant 9): a different root pose from the trick's first frames.
+It was not a Windows / Linux difference: the Windows build gives the server's hashes for these inputs (below).
+
+**Confirmed from the race's input log (kept privately, not in the repos):**
+- slot 0 held R2 then R1 + R2 with Square (the uber) from tick 2440 to 2493; its L2 + L1 uber at ticks 1188-1235,
+  where the hashes agreed, is the character's default on the user's save;
+- the release's Linux server and its Linux client twin re-run the log: MATCH, 0 of 302 hashes differ;
+- the release's Windows exe re-runs it with no save: MATCH, 0 of 302;
+- the fixed server, slot 0's R1 + R2 second tier set to each offered variant in turn: variant 2 gives exactly the
+  client's hash at 2490 (60bf7987...), the others other hashes;
+- the release (Linux client twin) with a synthetic career save whose only change is Kaori's R1 + R2 = 2
+  (`save_fixture.py --raise 0 --ubers 1:5=2`): the client's hash at 2490 again; the release's Windows exe with that
+  save: the same hash at 2490 (60bf7987...), the user's case on Windows.
+
+**The fix (fork: pc/net/race.cpp `ApplyUbers`, the descriptor's `ubers` lines, the hub).**
+- **Pinned:** at a descriptor race's load every profile's staged trick records are the boot profiles' (`discard`'s
+  copy), the player's own are kept and put back after the race (and for the results' ticks, as the attributes:
+  round G2's tables). With no `ubers` line every machine rides the characters' defaults.
+- **Carried (the player keeps their choice online):** the client sends each ranked rider's career uber choices with
+  its Riders list (`"ubers"`: six second-tier variants per rank, `PcRaceOwnUbers`, beside round H4's looks); the hub
+  writes `ubers <slot> v v v v v v` for each human's assigned rider; every machine applies it to the record that
+  slot's rider reads (`ubers 0 2 2 3 3 2 2` for the user's Kaori). The parser takes only variants the store offers
+  (2 .. the grab's variants - 1). The hub writes the lines only when the race server takes them (its exe's text) and
+  every human's client sent its ubers: a client before this round refuses the key, and then everyone rides the
+  defaults. Two humans on one profile with one character share a record: the first one's choice stays (as looks).
+- **The state hash's `stats` group** also covers each rider's twelve uber variants as `chooseUberVar` returns them,
+  so a machine that rides another choice differs from the race's first tick, not at the trick. All hashes change
+  with it (a 0.6.2 input log is checked with its own release, as before).
+
+**The class swept: what a save puts in this process that a race reads.** A save's load
+(`cBESaveInterface::loadSaveGame` / `loadSaveProfile`) writes the character records, the player records, the options
+and the top-5 tables, then refreshes five working copies (`discard`). Each against the race:
+
+| Written by a save | Read in a race | Online since |
+|---|---|---|
+| `cBELibrary_profileLib` (stats, gear, relations, missions, trick records) | yes | pinned to the boot's (N6) |
+| `cBEStatInterface_currentStat` (the attributes' working copy) | yes | pinned, stats_max (N3F) |
+| `cBEBAGTInterface_stagedTricks` (the ubers' working copy) | yes: the uber getters | **pinned + `ubers` lines (DS)** |
+| `cBELibrary_playerDB` / `tempPlayers` (name, control map, dual shock, the 0x11 byte) | yes | the descriptor's slot lines (RS) |
+| `cBERules_mRules` (My Rules, bragging rights incl. NoUberTricks) | yes | pinned to the boot's (H3) |
+| `cBELibrary_highScores` (top-5 tables) | the event's end | kept and put back (RS) |
+| `cBELibrary_optionDB` / `cBEOptionInterface_mOption` (sound, language, screen, HUD, replays) | presentation only | not needed |
+
+Stance, weight and scale come from the character table (`cBELibrary_characterDB`, disc data: the data hash); the
+grab and tweak animations and points from `kGrabDB` and the points table (disc data). Controller set-up: the
+descriptor's control map; a PC binding acts before the pad sample is sent, so every machine gets the same inputs.
+
+**Tests** (the input log is private: run locally, never stored; the fixture saves are synthetic, from the game's
+own boot records):
+
+| Run (the race's 9,067 ticks, both heats) | Release 0.6.2 (a70a1d1c) | DS |
+|---|---|---|
+| Linux server, no save | MATCH (0 of 302 hashes differ) | the reference |
+| Linux client twin, no save | MATCH | identical to the server's, tick for tick |
+| Windows exe, no save | MATCH | identical |
+| Linux client twin, the user's case (save: Kaori R1 + R2 = 2) | the client's hash at 2490 | identical |
+| Windows exe, the user's case | the client's hash at 2490 | identical |
+| Linux client twin, every uber rotated (`--ubers rotate`) | | identical |
+| Windows exe, every uber rotated | | identical |
+| Linux -O0, every uber rotated | | identical |
+| The descriptor's own choice (`ubers 0 2 2 3 3 2 2`) | | differs at the first tick, group `r0.stats` (the rider rides the choice: before the hash change it gave the client's hash at 2490, above) |
+
+"Identical": `compare_runs.py --realtime` (from the countdown, the presentation stream aside) over 9,069 ticks. The
+DS builds' hashes all differ from the 0.6.2 log's (the stats group's new fields); they are compared with each other.
+
+- **End to end (Linux loopback, the hub stub, the DS server and two headless clients):** a 2-human Super Pipe Jam at
+  The Junction, the first client on a career save with every uber rotated: its riders call carried them, the hub
+  wrote `ubers 0 4 3 3 3 2 4` (its Zoe) and `ubers 1 ...` (the other client's defaults), the second client rode the
+  first's choice ("its own record differs in 6"), 295 hashes checked on each client, 0 bad, 0 desyncs.
+  `hub_check.sh --save fixture` now makes that save (every uber rotated): the gate's case for this class.
+- **Gates:** classic identical at -O0 and -O2 (3,000 race ticks); net self-test PASSED on Linux and
+  win32; builds Linux -O2 / -O0, win32, server; elf_check byte-identical; fmt 0 SHORT, override 0, trap 0, ODR 4
+  (-O0) / 5 (win32), within their baselines; pun_check 91 283 55 0 1; the hub self-test OK (its new ubers checks).
+
+**The design follow-up (proposed, not built): what a player should see after a desync that cannot be recovered.**
+Today the client leaves for the hub, and Rejoin Race re-runs the race into the same divergence, so the player bounces.
+- *Spectate in place, the bot riding* (DESIGN.md 4.6.3's plan for a second desync): the client keeps the race's
+  frames and the results, hashes no longer checked, a banner says the race is being watched. The view of the
+  player's own rider may drift where the divergence is (here a pose), the race itself is the server's. Cost: small
+  to medium (the spectator path exists; about one round with its tests).
+- *Hide Rejoin for that race:* the client tells the hub why it left; the hub offers Back to lobby instead. Cost:
+  small (a reason in the leave call and a flag; a fraction of a round). Stops the bounce, loses the race.
+- *Refuse at the load instead of mid-race:* LOADSTATE carries the race tables' hash after the descriptor is applied
+  (profiles, attributes, ubers); a mismatch is reported before the go with the group that differs. Cost: small. With
+  this round's hash change a pick mismatch already shows at the first tick.
+- *A portable state transfer* (the named simulation state, not byte images: DESIGN.md 4.6.4): recovers anything,
+  but every simulation structure and its pointers would need a portable form. Cost: large (several rounds); not for
+  the alpha.
+- Recommended: hide Rejoin and spectate in place now; the load check next; state transfer later if ever.
