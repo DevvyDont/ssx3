@@ -622,7 +622,8 @@ int ReplayHeat(uint64_t now)
     return 1;
 }
 
-/** Round L4: a replay's frame entry (ServerFrame's): the start, the heats, then the coming tick's frame from the log. */
+/** Round L4: a replay's frame entry (ServerFrame's): the start, the heats, then the coming tick's frame from the
+ *  log. */
 void ReplayFrame(struct cGame* game, uint64_t now)
 {
     const PcInputLog* L = &sLog.rp;
