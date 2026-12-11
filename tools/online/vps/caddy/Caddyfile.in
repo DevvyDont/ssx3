@@ -2,6 +2,13 @@
 # The SSX 3 online alpha's HTTPS front (notes/online/ALPHA.md 3.6). Caddy writes no access log without a `log`
 # directive, and there is none. ALPHA_DOMAIN is replaced at install from the box's own configuration.
 ALPHA_DOMAIN {
-	header >X-Robots-Tag "noindex, nofollow, noarchive"
+	# Round RH: deferred, so these apply to every response (the hub's, the website's) after it is written: no
+	# indexing, and no Server banner (Caddy's, the hub's). The block form, as Caddy 2.6 has no `>` prefix (it
+	# took ">X-Robots-Tag" for the header's name, which never reached the wire).
+	header {
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		-Server
+		defer
+	}
 	import /etc/caddy/ssx3/site.caddy
 }
