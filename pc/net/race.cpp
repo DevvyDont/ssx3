@@ -2638,24 +2638,24 @@ extern "C" void PcHook_grab_id(struct cRider* rider, int* grab)
  * that are local humans. In a descriptor race the local human rides any slot: view 0 is given its rider, and view 1
  * never is (another rider, not local: skipped). Before, a local human in slots 2-5 had neither sound. Round SJ: a
  * race of one rider (a private lobby's solo Jam, or its Race with the AI riders off) has no rider 1, which path 2's
- * loop still reads (a null rider: the race server's crash at load): view 1 is then a rider that is no local human.
+ * loop still reads (a null rider: the race server's crash at load, a client's at the leave after the results, when
+ * this file is idle again): in any phase, a missing rider is then one that is no local human (only where the game
+ * would crash: an offline path 2 always has both riders).
  * @param view  the loop's index (0 or 1)
  * @param rider the rider the game took (Riders[view]); replaced here
  */
 extern "C" void PcHook_boost_bar_rider(int view, struct cRider** rider)
 {
-    if (s.phase == kIdle)
-        return;
     cGame* game = SSXApp->Game;
     cAI* ai = game ? game->AI : 0;
-    if (ai && s.local >= 0 && s.local < kPcRaceSlots) {
+    if (s.phase != kIdle && ai && s.local >= 0 && s.local < kPcRaceSlots) {
         cRider* local = ai->Riders[s.local];
         if (view == 0)
             *rider = local;
         else if (*rider == local)
             *rider = ai->Riders[s.local == 0 ? 1 : 0];
     }
-    if (!*rider) {      // round SJ: no such rider (the server too: no local slot): one that is no local human
+    if (!*rider) {      // round SJ: no such rider (the server: no local slot; the leave: idle): no local human
         static long long sNobody[(sizeof(cRider) + sizeof(long long) - 1) / sizeof(long long)];    // (mIsHuman 0)
         *rider = reinterpret_cast<cRider*>(sNobody);
     }
