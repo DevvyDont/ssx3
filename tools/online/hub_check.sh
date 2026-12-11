@@ -122,10 +122,10 @@
 # that board, then your bests). Its last step is a milestone; check_records_ui then checks that every board the
 # client's Records views showed with rows ("ui: records: board B: N of T rows, K around, you #R") agrees with the
 # board as read back through the API v1 (T its total; R your rank on it, or no row of yours).
-# Round SJ (HUB.md section 43): --humans 1 --lobby is a private lobby of one: you create it, ready and start it alone
-# (--rules: its format; a Jam starts alone, a Showoff is refused); --after then runs your steps once race 1 is back, e.g.
-# "sleep:4/open:lobby/sleep:2/rules:mode=showoff/sleep:2/ready/start:1/sleep:8" (a solo Showoff: the service's refusal,
-# its words a toast, "ui: lobby: start refused: ..." in your log).
+# Round SJ (docs/online/HUB.md section 43): --humans 1 --lobby is a private lobby of one: you create it, ready and
+# start it alone (--rules: its format; a Jam starts alone, a Showoff is refused); --after then runs your steps once
+# race 1 is back, e.g. "sleep:4/open:lobby/sleep:2/rules:mode=showoff/sleep:2/ready/start:1/sleep:8" (a solo
+# Showoff: the service's refusal, its words a toast, "ui: lobby: start refused: ..." in your log).
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 EXE= OUT= PORT=47900 EVERY=0 PROFILES=() NORACE=0 SAVE= HUMANS=2 LOOKS=0 LSEED=0 CRASH= TRACK= SHOWOFF= ENVS=() YENVS=()
