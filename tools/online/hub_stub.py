@@ -2751,14 +2751,23 @@ class Race:
         self.log_path = os.path.join(self.dir, "server.log")
         self.launch()
         log(f"race {self.id}: server pid {self.proc.pid} on {self.server}, {len(self.humans)} human(s) + {self.ai} AI, "
-            f"seed {self.seed:#x}, {self.track['title']}; log {self.log_path}")
+            f"seed {self.seed:#x}, {self.track['title']}; log {self.log_path}"
+            + ("; sandboxed (its ruleset: its log's first line)" if ARGS.sandbox else ""))
         threading.Thread(target=self.run, daemon=True).start()
 
     def launch(self):
-        """Starts the race server on race.txt (its control file empty)."""
+        """Starts the race server on race.txt (its control file empty). Round P12 (ALPHA.md P12): with --sandbox,
+        through the launcher (tools/online/race_sandbox.py), which execs it in place (the same pid) under a Landlock
+        ruleset: read the release and the disc's folder, read-write only this race's folder and /tmp."""
         open(self.env["SSX3_CTL"], "w").close()
+        argv = [ARGS.exe]
+        if ARGS.sandbox:
+            ro = [os.path.dirname(os.path.abspath(self.env["SSX3_ISO"]))] if self.env.get("SSX3_ISO") else []
+            argv = [sys.executable, "-I", ARGS.sandbox, "--race", self.dir] \
+                + [x for p in ro + ARGS.sandbox_ro for x in ("--ro", p)] \
+                + (["--optional"] if ARGS.sandbox_optional else []) + ["--", ARGS.exe]
         with open(self.log_path, "wb") as err:  # (the child keeps its own handle)
-            self.proc = subprocess.Popen([ARGS.exe], env=self.env, stdout=subprocess.DEVNULL, stderr=err,
+            self.proc = subprocess.Popen(argv, env=self.env, stdout=subprocess.DEVNULL, stderr=err,
                                          stdin=subprocess.DEVNULL, cwd=os.path.dirname(ARGS.exe))
 
     def refused_rules(self):
@@ -2803,6 +2812,9 @@ class Race:
                 m = re.search(r"SSX3_RACE: [^\n]*?race\.txt: ([^\n]*)", self.log_text())   # round HL2: refused
                 if m:
                     log(f"race {self.id}: the race server refused the descriptor: {m.group(1).strip()}")
+                m = re.search(r"\[sandbox\] refused[^\n]*", self.log_text())     # round P12: no Landlock
+                if m:
+                    log(f"race {self.id}: {m.group(0).strip()}")
                 log(f"race {self.id}: the server did not start (see {self.log_path})")
                 self.finish(failed=True)
                 return
@@ -3088,7 +3100,7 @@ class Race:
         return [(1, slots)]
 
     def build_id(self, text):
-        """The race server's build id (its log's first line, "[build] LABEL, build id ID"), else a human's."""
+        """The race server's build id (its log's line "[build] LABEL, build id ID"), else a human's."""
         m = BUILD_LINE_RE.search(text)
         return m.group(2) if m else (self.humans[0].build if self.humans else "")
 
@@ -5854,6 +5866,44 @@ def records_fixture(out, announce=False):
     return 0
 
 
+def sandbox_self_test():
+    """Round P12: the admin socket's uid guard (--admin-uid) on a socket pair (SO_PEERCRED: this process's uid), and
+    the race servers' launcher's own test (race_sandbox.py --self-test, when it is beside this file and the kernel
+    has Landlock). @return 0 when they pass"""
+    if os.name == "nt":
+        print("sandbox self-test: skipped (Windows)")
+        return 0
+    bad = []
+    old, logged = ARGS.admin_uid, []
+    real_log = globals()["log"]
+    globals()["log"] = lambda m: logged.append(m)
+    try:
+        a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+        with a, b:
+            for uids, want in (([], True), ([os.getuid()], True), ([os.getuid() + 1, 0 if os.getuid() else 1], False)):
+                ARGS.admin_uid = uids
+                ADMIN_REFUSED[1] = 0.0
+                if admin_peer_ok(a) != want:
+                    bad.append(f"--admin-uid {uids}: {'refused' if want else 'let in'} uid {os.getuid()}")
+        if not any(f"refused a connection from uid {os.getuid()}" in m for m in logged):
+            bad.append("the refusal is not logged")
+    finally:
+        ARGS.admin_uid = old
+        globals()["log"] = real_log
+    sb = os.path.join(os.path.dirname(os.path.abspath(__file__)), "race_sandbox.py")
+    if os.path.isfile(sb):
+        r = subprocess.run([sys.executable, "-I", sb, "--abi"], capture_output=True, text=True, timeout=20)
+        if r.returncode == 0:
+            r = subprocess.run([sys.executable, "-I", sb, "--self-test"], capture_output=True, text=True, timeout=120)
+            if r.returncode != 0:
+                bad.append("race_sandbox.py --self-test: " + "; ".join(l for l in r.stdout.splitlines()
+                                                                       if l.startswith("FAIL"))[:300])
+        else:
+            print(f"sandbox self-test: race_sandbox.py's test skipped (no Landlock here: {r.stdout.strip()})")
+    print("sandbox self-test:", "OK" if not bad else "FAIL: " + "; ".join(bad))
+    return 1 if bad else 0
+
+
 def internal_self_test():
     """Round LB2 (fork issue #20; WEB.md 3.5 H6): the fixture (built twice: the same data) and the internal API on
     it over a real Unix socket: the socket (off without a secret or with a short one, a file in the way, a stale
@@ -6278,6 +6328,24 @@ def no_dump():
         return False
 
 
+def sandbox_status():
+    """Round P12: the race servers' sandbox as this hub starts them. @return the log line"""
+    if not ARGS.sandbox:
+        warn = "; the internal API's writes are ON" if ARGS.internal_writes else ""
+        return f"race servers: not sandboxed (no --sandbox){warn}"
+    try:
+        r = subprocess.run([sys.executable, "-I", ARGS.sandbox, "--abi"], capture_output=True, text=True, timeout=20,
+                           stdin=subprocess.DEVNULL)
+        out, ok = r.stdout.strip(), r.returncode == 0
+    except (OSError, subprocess.SubprocessError) as e:
+        out, ok = f"0 ({e})", False
+    if ok:
+        return f"race servers: sandboxed by {ARGS.sandbox} (Landlock ABI {out})"
+    return (f"race servers: the sandbox finds no Landlock ({out}): "
+            + ("they run UNSANDBOXED (--sandbox-optional)" if ARGS.sandbox_optional else
+               "every race server is refused (the launcher's exit 3)"))
+
+
 def admin_listen(path):
     """Round AH: --admin-sock PATH (Linux): a Unix socket (0600) for the admin's commands, one a connection
     (tools/online/hub_admin.py; on the alpha VPS `sudo ssx3-ops admin ...`). @return the listening socket"""
@@ -6296,6 +6364,30 @@ def admin_listen(path):
     return srv
 
 
+ADMIN_REFUSED = [0, 0.0]                        # round P12: refused connections, the last log line's time
+
+
+def admin_peer_ok(conn):
+    """Round P12: --admin-uid: the admin socket's peer (SO_PEERCRED) must be one of these uids (the alpha VPS: root,
+    `sudo ssx3-ops admin`). Landlock cannot stop a race server's connect() to a pathname socket on the box's kernel
+    (ABI 2; RESOLVE_UNIX is ABI 9), and the race servers run as the hub's uid: so the uid is the guard. A refusal is
+    logged at most once a minute, with the count. @return True when the peer may send a command"""
+    if not ARGS.admin_uid:
+        return True
+    try:
+        _, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
+    except (OSError, AttributeError):
+        uid = -1
+    if uid in ARGS.admin_uid:
+        return True
+    ADMIN_REFUSED[0] += 1
+    if time.time() - ADMIN_REFUSED[1] >= 60:
+        ADMIN_REFUSED[1] = time.time()
+        log(f"admin: refused a connection from uid {uid} (--admin-uid {','.join(map(str, ARGS.admin_uid))}; "
+            f"{ADMIN_REFUSED[0]} refused so far)")
+    return False
+
+
 def admin_serve(srv):
     while not STOP.is_set():
         try:
@@ -6303,6 +6395,8 @@ def admin_serve(srv):
         except OSError:
             return
         with conn:
+            if not admin_peer_ok(conn):
+                continue
             try:
                 conn.settimeout(5)
                 data = b""
@@ -6478,6 +6572,17 @@ def main():
     ap.add_argument("--max-races", type=int, default=0, help="round AH: races at once (0: no cap; a range: its size)")
     ap.add_argument("--crash-dir", default="", help="round AH: POST /v1/crash's reports (text, 0600)")
     ap.add_argument("--admin-sock", default="", help="round AH: the admin's Unix socket (tools/online/hub_admin.py)")
+    ap.add_argument("--admin-uid", type=int, action="append", default=[], metavar="UID",
+                    help="round P12: the admin socket answers only these uids (repeatable; the alpha VPS: 0, root's "
+                         "ssx3-ops); default: any its file mode lets in")
+    ap.add_argument("--sandbox", default="", metavar="PATH",
+                    help="round P12 (Linux): start every race server through this launcher (race_sandbox.py: a "
+                         "Landlock ruleset; ALPHA.md P12); the alpha VPS's start-hub passes it")
+    ap.add_argument("--sandbox-ro", action="append", default=[], metavar="PATH",
+                    help="round P12: another path the sandboxed race servers may read (the disc's folder is one)")
+    ap.add_argument("--sandbox-optional", action="store_true",
+                    help="round P12 (dev machines without Landlock only, never the alpha VPS): a race server runs "
+                         "unsandboxed, logged, when the kernel has no Landlock; without it the launcher refuses")
     ap.add_argument("--trust-proxy", action="store_true",
                     help="round AH: a loopback peer's X-Forwarded-For is the caller (Caddy; on with --alpha)")
     ap.add_argument("--rate", default="10/20", metavar="R/B", help="round AH: calls a second / burst, per address "
@@ -6558,7 +6663,7 @@ def main():
         log(f"internal API: the environment's {INTERNAL_KEY} ignored and removed (its place: the standard input)")
     if ARGS.self_test:
         return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test() \
-            or records_self_test() or internal_self_test()
+            or records_self_test() or internal_self_test() or sandbox_self_test()
     if ARGS.fixture:                            # round LB2: the website's test data
         return records_fixture(ARGS.fixture, announce=True)
     if ARGS.records_dump is not None:           # round LB1: offline, read-only
@@ -6580,6 +6685,10 @@ def main():
         iso = os.path.join(os.path.dirname(ARGS.exe), "iso_path.txt")
         if os.path.isfile(iso):
             os.environ["SSX3_ISO"] = open(iso).read().strip()
+    if ARGS.sandbox:                            # round P12
+        if not os.path.isfile(ARGS.sandbox) or os.name == "nt":
+            ap.error("--sandbox: the launcher (race_sandbox.py), on Linux")
+        ARGS.sandbox = os.path.abspath(ARGS.sandbox)
     servers = []
     if ARGS.http:                               # round AH: one address only (the alpha: loopback behind Caddy)
         ARGS.bind, ARGS.port = [ARGS.http.rsplit(":", 1)[0]], int(ARGS.http.rsplit(":", 1)[1])
@@ -6616,6 +6725,8 @@ def main():
         f"{ARGS.exe or 'nowhere (no --exe)'}, runs in {ARGS.runs}, AI fill {ARGS.ai_fill:g} s"
         + (f"; ALPHA: Discord sign-in{' (fake: ' + ARGS.discord_base + ')' if ARGS.discord_base else ''}, "
            f"{S.max_races or 'no'} race cap, ports {ARGS.race_ports}, {len(S.invites)} invites" if ARGS.alpha else ""))
+    if ARGS.exe:                                # round P12: the race servers' sandbox, once at the start
+        log(sandbox_status())
     if os.name != "nt":                         # round AH: docker stop's SIGTERM (with --init) ends it cleanly
         signal.signal(signal.SIGTERM, lambda *a: threading.Thread(target=servers[0].shutdown, daemon=True).start())
     try:

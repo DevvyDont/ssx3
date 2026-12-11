@@ -31,19 +31,28 @@ def main(argv):
     if "\n" in line or len(line) > 1000:
         print("hub_admin: one line, at most 1000 characters", file=sys.stderr)
         return 2
+    out, linked = b"", False
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
             s.settimeout(10)
             s.connect(sock)
+            linked = True
             s.sendall(line.encode() + b"\n")
-            out = b""
             while True:
                 chunk = s.recv(65536)
                 if not chunk:
                     break
                 out += chunk
+    except (BrokenPipeError, ConnectionResetError):
+        if not linked:
+            raise
+        out = b""
     except OSError as e:
         print(f"hub_admin: no hub at {sock} ({e.strerror or e}); is ssx3-hub running?", file=sys.stderr)
+        return 1
+    if not out:                         # round P12: the hub's --admin-uid closes other uids at once
+        print(f"hub_admin: the hub at {sock} closed the connection without an answer (on the alpha VPS it answers "
+              "root only: sudo ssx3-ops admin)", file=sys.stderr)
         return 1
     sys.stdout.write(out.decode("utf-8", "replace"))
     return 0

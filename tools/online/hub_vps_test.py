@@ -15,6 +15,11 @@ Round LB2 (fork issue #20): the website's internal API as start-hub turns it on 
 in a setgid folder, --internal-secret -): its secret a line beside Discord's on the standard input (one read for
 both); the socket 0660 with the folder's group; status with the bearer, 401 without; writes off (403 writes_off);
 the secret in no log and no race server's environment. With --env (no standard input) the socket stays off, logged.
+Round P12 (ALPHA.md P12): the race server starts through race_sandbox.py (--sandbox) as start-hub's; the dummy server
+probes from inside it: state/ and crash/ closed, no file made or removed in web/sock/ (its socket stays), the disc's
+folder readable; its log's first line is the launcher's ruleset (the Landlock ABI); the hub's log names the sandbox.
+The admin socket's --admin-uid is this test's uid (the box's start-hub: 0). Without Landlock here: --sandbox-optional,
+the probes reported, not failed.
 
     python3 tools/online/hub_vps_test.py [--env] [SCRATCH_DIR]
 """
@@ -27,18 +32,34 @@ T = ARGV[0] if ARGV else tempfile.mkdtemp(prefix="hub_vps_test_")
 sys.path.insert(0, O)
 import fake_discord
 P = 47820
-for d in ("state", "runs", "crash", "web/sock"):
+for d in ("state", "runs", "crash", "web/sock", "discs", "tmp", "release"):
     os.makedirs(os.path.join(T, d), exist_ok=True)
+open(os.path.join(T, "discs", "x.iso"), "w").write("disc\n")
+SANDBOX = os.path.join(O, "race_sandbox.py")         # round P12: start-hub's launcher
+LANDLOCK = subprocess.run([sys.executable, "-I", SANDBOX, "--abi"], capture_output=True, text=True).returncode == 0
 os.chmod(os.path.join(T, "web", "sock"), 0o2750)     # (as install.sh's /srv/ssx3/web/sock, the group here the user's)
 isock, isecret = os.path.join(T, "web", "sock", "internal.sock"), secrets.token_hex(32)
-exe = os.path.join(T, "ssx3_server")
-open(exe, "w").write("#!/bin/sh\nenv > \"$SSX3_CRASH_DIR/env.txt\"\nsleep 3\nexit 0\n"); os.chmod(exe, 0o755)
+exe = os.path.join(T, "release", "ssx3_server")    # (round P12: its own folder, as /opt/ssx3: the sandbox reads it)
+open(exe, "w").write(f"""#!/bin/sh
+env > "$SSX3_CRASH_DIR/env.txt"
+{{ ls {T}/state > /dev/null 2>&1 && echo "state: listed" || echo "state: denied"
+  ls {T}/crash > /dev/null 2>&1 && echo "crash: listed" || echo "crash: denied"
+  ( : > {T}/web/sock/probe ) 2> /dev/null && echo "websock file: made" || echo "websock file: denied"
+  rm -f {T}/web/sock/internal.sock 2> /dev/null; [ -S {T}/web/sock/internal.sock ] && echo "websock socket: kept" \
+      || echo "websock socket: removed"
+  ( : > {T}/runs/probe ) 2> /dev/null && echo "runs: written" || echo "runs: denied"
+  cat {T}/discs/x.iso > /dev/null 2>&1 && echo "disc: read" || echo "disc: denied"
+}} > "$SSX3_CRASH_DIR/probe.txt"
+sleep 3
+exit 0
+"""); os.chmod(exe, 0o755)
 redirect = f"http://127.0.0.1:{P}/auth/discord/callback"
 fake, httpd, base = fake_discord.serve(0, "100000000000000001", "fake-test-secret", redirect)
 dvals = {"DISCORD_CLIENT_ID": '"100000000000000001"', "DISCORD_CLIENT_SECRET": "fake-test-secret",
          "DISCORD_REDIRECT_URI": redirect, "DISCORD_PUBLIC_KEY": "deadbeef"}
 env = {k: v for k, v in os.environ.items() if not k.startswith("DISCORD_")}
-env["SSX3_ISO"] = "/discs/x.iso"
+env["SSX3_ISO"] = os.path.join(T, "discs", "x.iso")
+env["TMPDIR"] = os.path.join(T, "tmp")  # (the sandbox's /tmp, as the box's own: state/ is not beneath it)
 if ENV_MODE:
     env.update(dvals)
 ctl = os.path.join(T, "state", "hub.ctl"); open(ctl, "w").close()
@@ -48,7 +69,8 @@ hub = subprocess.Popen([sys.executable, os.path.join(O, "hub_stub.py"), "--alpha
     "--race-addr", "127.0.0.1", "--race-bind", "0.0.0.0", "--race-ports", "47310-47313", "--max-races", "4",
     "--exe", exe, "--runs", os.path.join(T, "runs"), "--state", os.path.join(T, "state", "hub_state.json"),
     "--ctl", ctl, "--admin-sock", sock, "--crash-dir", os.path.join(T, "crash"), "--builds", "*", "--data", "*",
-    "--discord-base", base] + ([] if ENV_MODE else ["--discord-env", "-"])
+    "--discord-base", base, "--admin-uid", str(os.getuid()), "--sandbox", SANDBOX]
+    + ([] if LANDLOCK else ["--sandbox-optional"]) + ([] if ENV_MODE else ["--discord-env", "-"])
     + ["--internal-sock", isock, "--internal-secret", "-"], env=env, stdout=log,
     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL if ENV_MODE else subprocess.PIPE)
 if not ENV_MODE:                        # as systemd's StandardInput=file: through `docker run -i`
@@ -129,7 +151,27 @@ try:
           bool(envf) and os.path.basename(os.path.dirname(envf)).startswith("race1_47310_"))
     check("no DISCORD_ in the race server's environment", envf and "DISCORD_" not in e)
     check("SSX3_SERVER binds 0.0.0.0, SSX3_NET_PUBLIC names 127.0.0.1, SSX3_ISO passed",
-          "SSX3_SERVER=0.0.0.0:47310" in e and "SSX3_NET_PUBLIC=127.0.0.1:47310" in e and "SSX3_ISO=/discs/x.iso" in e)
+          "SSX3_SERVER=0.0.0.0:47310" in e and "SSX3_NET_PUBLIC=127.0.0.1:47310" in e
+          and f"SSX3_ISO={T}/discs/x.iso" in e)
+    rdir = os.path.dirname(envf) if envf else T  # round P12: the race server's sandbox
+    for _ in range(20):
+        if os.path.exists(os.path.join(rdir, "probe.txt")) and "disc:" in open(os.path.join(rdir, "probe.txt")).read():
+            break
+        time.sleep(0.25)
+    pr = open(os.path.join(rdir, "probe.txt")).read() if os.path.exists(os.path.join(rdir, "probe.txt")) else ""
+    first = (open(os.path.join(rdir, "server.log")).read().splitlines() or [""])[0]
+    text = open(log.name).read()
+    if LANDLOCK:
+        named = next((l[9:] for l in text.splitlines() if "race servers:" in l), "")
+        check(f"the hub's log names the sandbox ({named})", "race servers: sandboxed by" in text)
+        check(f"the race server's log starts with the ruleset ({first[:40]}...)",
+              first.startswith("[sandbox] Landlock ABI"))
+        for want in ("state: denied", "crash: denied", "websock file: denied", "websock socket: kept", "runs: denied",
+                     "disc: read"):
+            if not (ENV_MODE and "socket" in want):     # (--env: no internal API, so no socket to keep)
+                check(f"in the sandbox: {want}", want in pr)
+    else:
+        print(f"skipped: the sandbox's checks (no Landlock here); the probes: {pr.strip().replace(chr(10), '; ')}")
     check("no secret or invite in the log",
           "fake-test-secret" not in open(log.name).read() and code not in open(log.name).read())
     check("no .out file next to the control file", not os.path.exists(ctl + ".out"))
