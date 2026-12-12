@@ -5,7 +5,7 @@
 // in name order, its files get game paths (upper case, '/'), a later mount's file replaces an earlier one's, and the
 // files are given extents in path order from PlatOverlayBase, so the sectors depend only on the mounts' contents.
 //
-// Round TP (notes/tracks/PACKAGING.md): the Track Packs the player converted in the game. Without SSX3_MOUNTS, the
+// Round TP (docs/tracks/PACKAGING.md): the Track Packs the player converted in the game. Without SSX3_MOUNTS, the
 // installed packs (pc/tracks/packman.cpp: PcPackmanBootMounts) are mounted first, below mounts.txt's, each only for
 // its DATA/WORLDS files. Every file a pack can hold is reserved in the file table at boot (PcPackmanReservations): a
 // path no mount serves gets a placeholder entry, size 0, which the overlay's own lookups (PlatOverlayMountOf,

@@ -1,5 +1,5 @@
 // pc/tracks/packman.h: the Track Packs manager, the player's side of SSX (2000) and SSX Tricky tracks (round TP;
-// notes/tracks/PACKAGING.md). Host build only.
+// docs/tracks/PACKAGING.md). Host build only.
 //
 // The player converts a pack from their own disc in the Track Packs menu (pc/fe/trackpacks.cpp); nothing to type or
 // edit. The manager:

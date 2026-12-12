@@ -18,7 +18,7 @@
 // Back from My Rules / Bragging Rights returns here, to step 2 (hook track_packs_back), and drops the pick; back from
 // step 2 returns to step 1, and back from step 1 to Select Peak (cFECustom::getPrevState for My Rules' state, 20, as
 // the page's id: the map again).
-// Round TP (notes/tracks/PACKAGING.md): with the converter shipped beside the game (pc/tracks/packman.h), the SSX 2000
+// Round TP (docs/tracks/PACKAGING.md): with the converter shipped beside the game (pc/tracks/packman.h), the SSX 2000
 // and Tricky tabs end with the pack's own rows, the actions: "Add from disc" (an image remembered, or found beside the
 // SSX 3 image), "Choose disc..." (the file dialog), "Adding 3/11" while the converter runs (cross cancels), "Update
 // courses" / "Add the rest", "Remove courses" (cross twice). The info panel shows the pack's last outcome or problem,

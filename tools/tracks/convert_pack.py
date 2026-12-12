@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Round TP: converts a whole Track Pack from the player's own disc (notes/tracks/PACKAGING.md).
+"""Round TP: converts a whole Track Pack from the player's own disc (docs/tracks/PACKAGING.md).
 
     python3 -I tools/tracks/convert_pack.py --pack tricky --image IMG --out DIR [--progress] [--force]
     python3 -I tools/tracks/convert_pack.py --pack ssx --image IMG --out DIR

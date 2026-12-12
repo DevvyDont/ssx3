@@ -17,7 +17,7 @@ Then a scan of each executable (and of every member of each --zip) for 32-byte w
   tables some retail code shares); else a printable text that a fork source file (src/, include/, host/, pc/) holds.
   Any other hit fails the check, and is listed with its retail address.
 --zip ZIP (release.sh's): also fails on an .iso, .elf, .big, .bin, .chd, .cso, .ssh, .json, .loc or .bat member, and
-  on a member named SLUS_207.72. Round TP (notes/tracks/PACKAGING.md): the Track Packs converter's members are listed:
+  on a member named SLUS_207.72. Round TP (docs/tracks/PACKAGING.md): the Track Packs converter's members are listed:
   converter/python/ must be the pinned embeddable CPython byte for byte (DEPS/python-embed: not scanned), and each
   converter/tools/ member a .py file of the fork's commit (tools/tracks, tools/pc/track_fe.py) byte for byte, holding
   no absolute path of this machine (/home/..., /mnt/..., a Windows user folder). Converted tracks never ship: they are

@@ -1,4 +1,4 @@
-// Host platform layer: which PS2 disc an image holds (round TP, notes/tracks/PACKAGING.md). Never compiled by the PS2
+// Host platform layer: which PS2 disc an image holds (round TP, docs/tracks/PACKAGING.md). Never compiled by the PS2
 // build.
 //
 // The Track Packs manager (pc/tracks/packman.cpp) identifies the images the player gives it, or that it finds beside

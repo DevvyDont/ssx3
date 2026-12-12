@@ -23,7 +23,7 @@ the PS2 build gains three `PC_HOOK` lines that compile to nothing there. Base: f
   - An empty tab shows "No tracks yet" and a help line: "SSX (2000) tracks appear here once imported from your
     disc.", "SSX Tricky tracks appear here once imported from your disc.", "Custom tracks appear here once compiled
     and mounted." (round T7G: one per pack).
-  - **Round TP (PACKAGING.md (private notes)):** when the converter ships beside the game (the release; not with `SSX3_MOUNTS`), the
+  - **Round TP (PACKAGING.md):** when the converter ships beside the game (the release; not with `SSX3_MOUNTS`), the
     SSX 2000 and Tricky tabs end with the pack's action rows: "Add from disc" (an image remembered, or found beside
     the SSX 3 image), "Choose disc..." (the file dialog), "Adding 3/11" while it converts (Cross cancels), "Update
     courses" (another converter version), "Add the rest" (some courses missing), "Remove courses" (Cross twice:

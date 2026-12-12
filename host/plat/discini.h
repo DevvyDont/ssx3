@@ -1,4 +1,4 @@
-// Host platform layer: disc.ini, the disc images the game reads (round TP, notes/tracks/PACKAGING.md). Never compiled
+// Host platform layer: disc.ini, the disc images the game reads (round TP, docs/tracks/PACKAGING.md). Never compiled
 // by the PS2 build.
 //
 // The save folder's disc.ini (SaveFsRoot()/disc.ini) holds "key = value" lines and ';' comments: iso_path, the SSX 3

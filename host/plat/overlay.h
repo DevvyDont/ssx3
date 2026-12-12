@@ -51,7 +51,7 @@ long PlatOverlayReadPath(const char* path, unsigned int at, void* buf, unsigned 
 const char* PlatOverlayPathAt(int index, int* mount);
 
 /**
- * Round TP (notes/tracks/PACKAGING.md): mounts the Track Pack folder @p dir (its DATA/WORLDS files) while the game
+ * Round TP (docs/tracks/PACKAGING.md): mounts the Track Pack folder @p dir (its DATA/WORLDS files) while the game
  * runs, as a pack converted in the Track Packs menu: each file fills its path's reserved entry (PcPackmanReservations)
  * with a new extent past the last one; files of a pack mounted before are replaced. Files that are not reserved, or
  * that another mount serves, are skipped (logged). @return the files mounted, or -1 when the disc is not listed yet

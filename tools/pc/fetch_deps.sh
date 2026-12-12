@@ -28,7 +28,7 @@
 #               guide and the RTX UI guidelines. NVIDIA RTX SDK licence: docs/port/AA.md lists its obligations.
 #   FSR 1       GPUOpen-Effects/FidelityFX-FSR v1.0.2 (2021, commit a21ffb8f; MIT): ffx_a.h, ffx_fsr1.h (EASU + RCAS),
 #               compiled into the D3D11 back end's shaders (#embed); the licence text goes beside the .exe.
-# Round TP (notes/tracks/PACKAGING.md): the Track Packs converter's interpreter, shipped in the release zip (never run
+# Round TP (docs/tracks/PACKAGING.md): the Track Packs converter's interpreter, shipped in the release zip (never run
 # here: the testers' Windows runs it, tools/pc/release.sh copies it unchanged).
 #   CPython     python.org's Windows embeddable package 3.12.10 (amd64; 2025-04-08, the last 3.12 release with Windows
 #               binaries: the minor version tools/tracks pins, PLAN.md R6.2, and the Linux side's 3.12); PSF licence,

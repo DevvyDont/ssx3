@@ -96,6 +96,8 @@ notes' own. When a note and the code disagree, trust the code.
 - [FREERIDE.md](tracks/FREERIDE.md), current: Free Ride as a standalone event on imported tracks.
 - [FREESTYLE.md](tracks/FREESTYLE.md), current: Slopestyle (Tricky's Showoff) on imported tracks (the file keeps its old
   name).
+- [PACKAGING.md](tracks/PACKAGING.md), current: Track Packs for players: the converter in the release; the game finds,
+  converts and updates the packs.
 
 ## subsystems/: the retail game's subsystems
 

@@ -1,4 +1,4 @@
-// pc/tracks/packman.cpp: the Track Packs manager (round TP; packman.h has the design, notes/tracks/PACKAGING.md the
+// pc/tracks/packman.cpp: the Track Packs manager (round TP; packman.h has the design, docs/tracks/PACKAGING.md the
 // player's view). Host build only.
 //
 // Threads: the menu (the game's thread) calls everything; a worker thread finds the converter's version and the

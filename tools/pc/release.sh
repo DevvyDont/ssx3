@@ -20,7 +20,7 @@
 #    COPYING: the GPL; SDL3, Monocypher, FSR 1, LLVM's runtime), SOURCE_OFFER.txt (the GPL's written offer, D5) and
 #    README.txt (the tester guide, ALPHA.md 6.8: tools/pc/release_README.txt with the id filled in). Never DLSS
 #    (D6), the race server, a .bat or anything from a disc.
-#    Round TP (notes/tracks/PACKAGING.md): converter/, the Track Packs converter the game runs on the player's PC:
+#    Round TP (docs/tracks/PACKAGING.md): converter/, the Track Packs converter the game runs on the player's PC:
 #    converter/python/ (python.org's embeddable CPython as tools/pc/fetch_deps.sh pins it, unchanged; its licence as
 #    licenses/Python_PSF.txt) and converter/tools/ (the commit's tools/tracks converter and tools/pc/track_fe.py,
 #    exactly the files `convert_pack.py --sources` names: the converter version hashes them). Never a converted track.
