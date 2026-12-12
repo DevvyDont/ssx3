@@ -11,7 +11,7 @@ else
         @foreach (var race in Races)
         {
             var mine = RaceResult.Mine(race, RiderName);
-            <HubRow Place="mine.Place" Slot="mine.Slot" Name="@race.Track.Title" Detail="@RaceResult.Line(race)"
+            <HubRow Place="mine.Place" Slot="mine.Slot" Name="@TrackText.Name(race.Track)" Detail="@RaceResult.Line(race)"
                     Value="@mine.Value" Href="@RaceResult.Page(race.RunKey)" />
         }
     </ol>

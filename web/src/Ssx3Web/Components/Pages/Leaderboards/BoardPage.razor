@@ -15,9 +15,9 @@
 <div class="site-wrap site-stack">
     <p class="site-links">
         <a class="admin-link" href="@BoardText.Index(null, null, null, Epoch)">All boards</a>
-        @if (page is { Board: { Game: "ssx3", Pack: -1, Title.Length: > 0 } b })
+        @if (page is { Board: var b } && TrackText.Page(b) is { } trackPage)
         {
-            <a class="admin-link" href="@TrackText.Page(TrackText.Slug(b.Title))">The track: @b.Title</a>
+            <a class="admin-link" href="@trackPage">The track: @b.Title</a>
         }
     </p>
     @if (page is null)
@@ -30,8 +30,12 @@
     {
         var board = page.Board;
         <HubPanel Title="@board.Name" Cut="HubCut.L" data-test="board">
-            <Head><span class="hub-caption">@(board.Peak is { } p ? $"Peak {p} · " : "")@board.EventName · @BoardText.Order(board)@(Epoch is not null ? $" · {page.Epoch}" : "")</span></Head>
+            <Head><span class="hub-caption">@(board.Game != TrackText.Ssx3 ? $"{BoardText.GameName(board.Game)} · " : "")@(board.Peak is { } p ? $"Peak {p} · " : "")@board.EventName · @BoardText.Order(board)@(Epoch is not null ? $" · {page.Epoch}" : "")</span></Head>
             <ChildContent>
+                @if (!board.IsCurrent)
+                {
+                    <p class="site-notice" role="status" data-test="earlier">This board is for an earlier version of @board.Title. The track has changed since, so its runs go on a new board now; this one stays as it was.</p>
+                }
                 @if (page.Rows.Count == 0)
                 {
                     <p class="site-text hub-muted">@(page.Total == 0 ? "No runs on this board yet. Race it online: every finished run counts." : "No rows on this page.")</p>

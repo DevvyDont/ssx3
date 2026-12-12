@@ -49,6 +49,8 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
         new("listRaces", "GET", "/i/v1/races?outcome=all&limit=100", 200),
         new("listRaces", "GET", "/i/v1/races?account=1001&track=ara1", 200),
         new("listRaces", "GET", "/i/v1/races?event=bigair", 200),
+        new("listRaces", "GET", "/i/v1/races?board=race-ara1", 200),                   // round TO (0.7.0)
+        new("listRaces", "GET", "/i/v1/races?board=race-tricky-000000000000", 404),
         new("getRace", "GET", "/i/v1/races/" + HeatsRace, 200),
         new("getRace", "GET", "/i/v1/races/" + AiRace, 200),
         new("getRace", "GET", "/i/v1/races/" + DeletedRace, 200),

@@ -124,8 +124,9 @@ public sealed record HubAccountListed(
 /// <summary>GET /i/v1/accounts [AccountList]: a page, with the next page's cursor (null: the last).</summary>
 public sealed record HubAccountList(IReadOnlyList<HubAccountListed> Items, string? Next);
 
-/// <summary>A live race's track [LiveTrack].</summary>
-public sealed record HubLiveTrack(int Pack, int Location, string Title, string Code);
+/// <summary>A live race's track [LiveTrack]. <see cref="Game"/> (round TO: "ssx3", "tricky", "ssx"): an older hub
+/// sends none, and has only SSX 3's courses online.</summary>
+public sealed record HubLiveTrack(int Pack, int Location, string Title, string Code, string? Game = null);
 
 /// <summary>A human in a live race [LiveRider].</summary>
 public sealed record HubLiveRider(int Slot, long Id, string Name);
@@ -191,8 +192,9 @@ public sealed record HubInvitesWithdrawn(string Note, int Withdrawn, bool Change
 
 // Round WB3c (WEB.md 4 "/admin/races", "/admin/crashes"): recorded races, ending live ones, and crash reports.
 
-/// <summary>A recorded race's track [Track].</summary>
-public sealed record HubTrack(int Pack, int Location, string Code, string Title, string Type, int? Peak);
+/// <summary>A recorded race's track [Track]. <see cref="Game"/> as <see cref="HubLiveTrack"/>'s.</summary>
+public sealed record HubTrack(int Pack, int Location, string Code, string Title, string Type, int? Peak,
+    string? Game = null);
 
 /// <summary>A rider in a recorded race, AI and DNF too [RaceRider]. <see cref="TimeMs"/> and <see cref="Score"/>:
 /// -1 for none.</summary>
@@ -261,10 +263,16 @@ public sealed record HubByName(string Status, long? Id = null, string? Name = nu
 public sealed record HubEpoch(string Id, string Label, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, bool Current);
 
 /// <summary>A board [Board]: one per track and event; <see cref="Kind"/> time_ms or score, <see cref="Better"/>
-/// lower or higher.</summary>
+/// lower or higher. Round TO (Track Packs online): a pack track's boards are keyed by its content hash, so a changed
+/// track gets new boards; <see cref="Current"/> false marks an earlier version's, <see cref="Hash"/> its short hash
+/// (an older hub sends neither: every board is current).</summary>
 public sealed record HubBoard(string Id, string Game, int Pack, int Location, string Code, string Type, int? Peak,
     string Event, string EventName, string Format, string Title, string Name, string Kind, string Better, int Entries,
-    DateTimeOffset? UpdatedAt);
+    DateTimeOffset? UpdatedAt, bool? Current = null, string? Hash = null)
+{
+    /// <summary>The live version's board (not an earlier version of a changed pack track).</summary>
+    public bool IsCurrent => Current != false;
+}
 
 /// <summary>GET /i/v1/records [BoardsReply].</summary>
 public sealed record HubBoards(string Epoch, IReadOnlyList<HubEpoch> Epochs, IReadOnlyList<HubBoard> Boards);

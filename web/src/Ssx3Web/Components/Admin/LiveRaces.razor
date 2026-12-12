@@ -33,7 +33,7 @@ else
                 {
                     <tr>
                         <td class="hub-num">@race.Id</td>
-                        <td>@race.Track.Title</td>
+                        <td>@TrackText.Name(race.Track)</td>
                         <td>@AdminText.Event(race)</td>
                         <td>@(race.EndedByHost ? "Ending" : AdminText.State(race.State))</td>
                         <td>@string.Join(", ", race.Riders.OrderBy(r => r.Slot).Select(r => r.Name))@(race.Ai > 0 ? $" + {race.Ai} AI" : "")</td>
@@ -64,7 +64,7 @@ else
     <Body>
         <p>@(ending is null
             ? $"Every race under way ({Races?.Count(Endable) ?? 0}) ends now, as if each host chose End match: the riders go to the results, and each race is recorded as ended early."
-            : $"{ending.Track.Title}, {AdminText.Event(ending)}: it ends now, as if its host chose End match. The riders go to the results, and it is recorded as ended early.")</p>
+            : $"{TrackText.Name(ending.Track)}, {AdminText.Event(ending)}: it ends now, as if its host chose End match. The riders go to the results, and it is recorded as ended early.")</p>
     </Body>
 </ReasonDialog>
 <HubToast Message="@toast" Key="toastKey" />
@@ -112,7 +112,7 @@ else
             var result = await Actions.RunAsync(user, AdminCatalog.RaceEnd,
                 FormattableString.Invariant($"race:{race.Id}"), reason,
                 (write, cancel) => Hub.EndRaceAsync(race.Id, write, cancel), stop.Token,
-                detail: $"{race.Track.Title}, {AdminText.Event(race)} ({race.RunKey})");
+                detail: $"{TrackText.Name(race.Track)}, {AdminText.Event(race)} ({race.RunKey})");
             (outcome, message) = (result.Outcome, result.Message);
             done = result.Value is { Changed: false } ? "It had already ended"
                 : FormattableString.Invariant($"Race {race.Id} ended");

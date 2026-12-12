@@ -11,9 +11,17 @@ namespace Ssx3Web.Components.Site;
 /// </summary>
 public static class BoardText
 {
-    /// <summary>The games, in the index's order (Track Packs, A7, add the last three).</summary>
+    /// <summary>The games' names (Track Packs, A7, add the last three). The index lists them in the catalogue's
+    /// order (round TO: SSX 3, then the game's Track Packs menu).</summary>
     public static readonly IReadOnlyList<(string Id, string Name)> Games =
         [("ssx3", "SSX 3"), ("ssx", "SSX (2000)"), ("tricky", "SSX Tricky"), ("custom", "Custom")];
+
+    /// <summary>A board's type for the index's Event filter: the hub's track type, or a Track Packs board's event
+    /// (round TO: its type is "", its event race or slopestyle).</summary>
+    public static string TypeOf(HubBoard board) => board.Type.Length > 0 ? board.Type : board.Event;
+
+    /// <summary>A game's name ("SSX Tricky"), or its key for one the site doesn't know.</summary>
+    public static string GameName(string game) => Games.FirstOrDefault(g => g.Id == game).Name ?? game;
 
     /// <summary>The hub's track types, in its order (HUB.md 37).</summary>
     public static readonly IReadOnlyList<(string Id, string Name)> Types =

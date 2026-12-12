@@ -2,7 +2,9 @@
 @attribute [OutputCache(PolicyName = SiteCache.Leaderboards)]
 @* Round WB5a (WEB.md 4 "/leaderboards", 5 "Leaderboards", LEADERBOARDS.md 9.2): every board, by peak, with the game
    tabs (shown once a second game has boards: Track Packs, A7), Peak and Event filters as links, and the epoch when
-   there is more than one. Signed-in only until the site is public. *@
+   there is more than one. Round WB8: the games in the catalogue's order (SSX 3, then the Track Packs menu's), the
+   current boards only (an earlier version's are on its track page), no Peak filter for a game without peaks. Signed-in
+   only until the site is public. *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject NavigationManager Navigation
@@ -25,8 +27,11 @@
             {
                 <HubTabs Label="Game" Tabs="@([.. games.Select(g => new HubTab(g.Name, BoardText.Index(g.Id, null, null, Epoch), g.Id == game))])" />
             }
-            <HubTabs Label="Peak" Tabs="@([new HubTab("All peaks", BoardText.Index(game, null, Type, Epoch), Peak is null),
-                                          .. peaks.Select(p => new HubTab($"Peak {p}", BoardText.Index(game, p, Type, Epoch), Peak == p))])" />
+            @if (peaks.Count > 0)
+            {
+                <HubTabs Label="Peak" Tabs="@([new HubTab("All peaks", BoardText.Index(game, null, Type, Epoch), Peak is null),
+                                              .. peaks.Select(p => new HubTab($"Peak {p}", BoardText.Index(game, p, Type, Epoch), Peak == p))])" />
+            }
             <HubTabs Label="Event" Tabs="@([new HubTab("All events", BoardText.Index(game, Peak, null, Epoch), Type is null),
                                            .. types.Select(t => new HubTab(t.Name, BoardText.Index(game, Peak, t.Id, Epoch), Type == t.Id))])" />
             @if (boards.Epochs.Count > 1)
@@ -40,7 +45,7 @@
         }
         @foreach (var group in shown.GroupBy(b => b.Peak))
         {
-            <HubPanel Title="@(group.Key is { } p ? $"Peak {p}" : "Other tracks")" Cut="HubCut.M" data-test="@($"peak-{group.Key}")">
+            <HubPanel Title="@(group.Key is { } p ? $"Peak {p}" : peaks.Count > 0 ? "Other tracks" : "All tracks")" Cut="HubCut.M" data-test="@($"peak-{group.Key}")">
                 <ol class="hub-rows">
                     @foreach (var board in group)
                     {
@@ -89,11 +94,12 @@
         boards = reply.Value!;
         var current = boards.Epochs.FirstOrDefault(e => e.Current)?.Id;
         epochQuery = boards.Epoch == current ? null : boards.Epoch;
-        games = [.. BoardText.Games.Where(g => boards.Boards.Any(b => b.Game == g.Id))];
+        var listed = boards.Boards.Where(b => b.IsCurrent).ToList();
+        games = [.. TrackText.Games(listed).Select(g => (g, BoardText.GameName(g)))];
         game = games.Any(g => g.Id == Game) ? Game! : games.FirstOrDefault().Id ?? "ssx3";
-        var ofGame = boards.Boards.Where(b => b.Game == game).ToList();
+        var ofGame = listed.Where(b => b.Game == game).ToList();
         peaks = [.. ofGame.Where(b => b.Peak is not null).Select(b => b.Peak!.Value).Distinct().Order()];
-        types = [.. BoardText.Types.Where(t => ofGame.Any(b => b.Type == t.Id))];
-        shown = [.. ofGame.Where(b => (Peak is null || b.Peak == Peak) && (Type is null || b.Type == Type))];
+        types = [.. BoardText.Types.Where(t => ofGame.Any(b => BoardText.TypeOf(b) == t.Id))];
+        shown = [.. ofGame.Where(b => (Peak is null || b.Peak == Peak) && (Type is null || BoardText.TypeOf(b) == Type))];
     }
 }

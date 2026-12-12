@@ -8,7 +8,7 @@
 @inject HubClient Hub
 @inject NavigationManager Navigation
 
-<PageTitle>@(race is null ? "Race" : $"{race.Track.Title}, {race.EventName}") - SSX 3 Online</PageTitle>
+<PageTitle>@(race is null ? "Race" : $"{TrackText.Name(race.Track)}, {race.EventName}") - SSX 3 Online</PageTitle>
 
 <HubPlate>Race</HubPlate>
 <div class="site-wrap site-stack">
@@ -21,7 +21,7 @@
     else
     {
         var rows = RaceResult.Rows(race, View, viewer);
-        <HubPanel Title="@($"{race.Track.Title}: {AdminText.Event(race.EventName, race.Format)}")" Cut="HubCut.L" data-test="result">
+        <HubPanel Title="@($"{TrackText.Name(race.Track)}: {AdminText.Event(race.EventName, race.Format)}")" Cut="HubCut.L" data-test="result">
             <Head><span class="hub-caption">@AdminText.Day(race.StartedAt) · @(race.FromLobby ? "Private lobby" : "Quick Match")@(race.Heats > 1 ? $" · {race.Heats} heats" : "")</span></Head>
             <ChildContent>
                 @if (RaceResult.Notice(race.Outcome) is { } notice)
@@ -62,7 +62,7 @@
                 <p class="site-help">@(race.BuildLabel.Length > 0 ? race.BuildLabel : race.Build)@(race.Board is not null ? " · counts on the boards" : "")</p>
                 @if (TrackText.Page(race.Track) is { } trackPage)
                 {
-                    <p class="site-links"><a class="admin-link" href="@trackPage" data-test="track-link">More on @race.Track.Title</a>@if (race.Board is { } board)
+                    <p class="site-links"><a class="admin-link" href="@trackPage" data-test="track-link">More on @TrackText.Name(race.Track)</a>@if (race.Board is { } board)
                         {
                             <a class="admin-link" href="@BoardText.Page(board, race.Epoch)">Its board</a>
                         }</p>

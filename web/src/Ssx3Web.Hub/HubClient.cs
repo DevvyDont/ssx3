@@ -210,10 +210,11 @@ public sealed partial class HubClient
     }
 
     /// <summary>Recorded races (GET /i/v1/races), newest first: filtered by <paramref name="account"/>,
-    /// <paramref name="track"/> (a location code), <paramref name="eventKind"/>; <paramref name="all"/> takes every
-    /// outcome but under way (else finished and ended only).</summary>
+    /// <paramref name="track"/> (a location code), <paramref name="eventKind"/>, <paramref name="board"/> (a board
+    /// id; round TO's hub, so only for Track Packs' boards until the box's hub has it); <paramref name="all"/> takes
+    /// every outcome but under way (else finished and ended only).</summary>
     public Task<HubResult<HubRaceList>> GetRacesAsync(long? account, string? track, string? eventKind, bool all,
-        string? after, int limit, CancellationToken cancel = default)
+        string? after, int limit, CancellationToken cancel = default, string? board = null)
     {
         var path = FormattableString.Invariant($"i/v1/races?limit={Math.Clamp(limit, 1, 100)}");
         if (account is { } id)
@@ -227,6 +228,10 @@ public sealed partial class HubClient
         if (!string.IsNullOrEmpty(eventKind))
         {
             path += "&event=" + Uri.EscapeDataString(eventKind);
+        }
+        if (!string.IsNullOrEmpty(board))
+        {
+            path += "&board=" + Uri.EscapeDataString(board);
         }
         if (all)
         {

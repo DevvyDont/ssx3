@@ -1,9 +1,12 @@
 @page "/tracks/{Track}"
+@page "/tracks/{Pack}/{Track}"
 @attribute [OutputCache(PolicyName = SiteCache.Tracks)]
 @* Round WB5b (WEB.md 4 "/tracks/{track}", 6.8): one of SSX 3's courses: its original illustration, its facts (peak,
    type, when a run last reached its boards), each of its boards' top 5 (the current season, "You" on your row) with a
    link to the whole board, and its 10 latest recorded races with each one's winner. The hub's board catalogue says
-   which courses there are; an address that isn't one is 404. Signed-in only until the site is public. *@
+   which courses there are; an address that isn't one is 404. Round WB8: a Track Packs course at
+   /tracks/{game}/{slug} (tricky, ssx-2000), its game among its facts, its earlier versions' boards (the track changed,
+   so it got new ones), and its races by board. Signed-in only until the site is public. *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject NavigationManager Navigation
@@ -24,16 +27,20 @@
         var last = track.Boards.Select(b => b.UpdatedAt).Where(d => d is not null).Max();
         <HubPanel Cut="HubCut.L" data-test="track">
             <div class="site-track">
-                <img class="site-track__art" src="@Assets[TrackText.Art(track.Slug)]" alt="" width="280" height="240" />
+                <img class="site-track__art" src="@Assets[TrackText.Art(track)]" alt="" width="280" height="240" />
                 <div class="site-track__text">
-                    <span class="hub-caption site-track__type">@TrackText.TypeName(track.Type)</span>
+                    <span class="hub-caption site-track__type">@TrackText.TypeNames(track)</span>
                     <h2 class="hub-title">@track.Title</h2>
                     <dl class="site-pairs site-track__facts">
+                        @if (!track.Own)
+                        {
+                            <div><dt>From</dt><dd>@BoardText.GameName(track.Game) (Track Packs)</dd></div>
+                        }
                         @if (TrackText.PeakName(track) is { Length: > 0 } peak)
                         {
                             <div><dt>Peak</dt><dd>@peak</dd></div>
                         }
-                        <div><dt>Boards</dt><dd>@string.Join(" · ", track.Boards.Select(b => b.Format == "jam" ? "Jam (Showoff runs count too)" : "Race"))</dd></div>
+                        <div><dt>Boards</dt><dd>@string.Join(" · ", track.Boards.Select(b => b.Format == "jam" ? (track.Own ? "Jam (Showoff runs count too)" : $"{b.EventName} Jam (Showoff runs count too)") : track.Own ? "Race" : b.EventName))</dd></div>
                         <div><dt>Last run on the boards</dt><dd>@(last is { } at ? AdminText.Day(at) : "None yet")</dd></div>
                     </dl>
                 </div>
@@ -65,6 +72,20 @@
                     }
                     <p class="site-actions"><HubButton Kind="HubButtonKind.Secondary" Href="@BoardText.Page(board.Id)">The whole board</HubButton></p>
                 </ChildContent>
+            </HubPanel>
+        }
+
+        @if (track.Earlier.Count > 0)
+        {
+            <HubPanel Title="Earlier versions" Cut="HubCut.M" data-test="earlier">
+                <p class="site-text hub-muted">This track has changed since these boards were made, so its runs now go on new ones. These stay as they were.</p>
+                <ol class="hub-rows" aria-label="@($"Boards of earlier versions of {track.Title}")">
+                    @foreach (var board in track.Earlier)
+                    {
+                        <HubRow Name="@board.Name" Href="@BoardText.Page(board.Id)"
+                                Detail="@(string.Join(" · ", new[] { board.Hash is { Length: > 0 } h ? $"Version {h}" : "", board.Entries == 0 ? "No runs" : BoardText.Riders(board.Entries) }.Where(x => x.Length > 0)))" />
+                    }
+                </ol>
             </HubPanel>
         }
 
@@ -102,6 +123,9 @@
     /// <summary>The track's slug ("snow-jam").</summary>
     [Parameter] public string Track { get; set; } = "";
 
+    /// <summary>A Track Packs course's game segment ("tricky", "ssx-2000"); none for SSX 3's.</summary>
+    [Parameter] public string? Pack { get; set; }
+
     [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
 
     [CascadingParameter] private HttpContext? Context { get; set; }
@@ -109,7 +133,8 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        if (!TrackText.IsSlug(Track))
+        var game = Pack is null ? TrackText.Ssx3 : TrackText.GameOfSegment(Pack);
+        if (!TrackText.IsSlug(Track) || game is null)
         {
             Navigation.NotFound();
             return;
@@ -121,7 +146,7 @@
             off = reply.Status == 503;
             return;
         }
-        var found = TrackText.Tracks(boards).FirstOrDefault(t => t.Slug == Track);
+        var found = TrackText.Tracks(boards).FirstOrDefault(t => t.Game == game && t.Slug == Track);
         if (found is null)
         {
             Navigation.NotFound();
@@ -129,11 +154,14 @@
         }
         var me = Auth is null ? null : (await Auth).User.AccountId();
 
-        // The boards' top 5s and the races of each board's event, at once.
+        // The boards' top 5s and the races of each board's event (SSX 3's: by code and event, which every hub
+        // has; a pack's: by board), at once.
         var topCalls = found.Boards.Select(b => (b.Id, Call: Hub.GetBoardAsync(b.Id, null, 1, Top, me, null, cancel)))
             .ToList();
-        var raceCalls = found.Boards.Select(b => b.Event).Distinct(StringComparer.Ordinal)
-            .Select(e => Hub.GetRacesAsync(null, found.Code, e, false, null, Recent, cancel)).ToList();
+        var raceCalls = found.Own
+            ? found.Boards.Select(b => b.Event).Distinct(StringComparer.Ordinal)
+                .Select(e => Hub.GetRacesAsync(null, found.Code, e, false, null, Recent, cancel)).ToList()
+            : found.Boards.Select(b => Hub.GetRacesAsync(null, null, null, false, null, Recent, cancel, b.Id)).ToList();
         await Task.WhenAll(topCalls.Select(c => (Task)c.Call).Concat(raceCalls));
         foreach (var (id, call) in topCalls)
         {

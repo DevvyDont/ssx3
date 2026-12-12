@@ -2,7 +2,8 @@
 @attribute [OutputCache(PolicyName = SiteCache.Tracks)]
 @* Round WB5b (WEB.md 4 "/tracks/{track}", 6.5 "Track browser card"): SSX 3's courses as the hub's track browser
    shows them, a card each (its original illustration, type, name, peak), grouped by type in the board catalogue's
-   order; each opens its track page. Signed-in only until the site is public. *@
+   order; each opens its track page. Round WB8: then each Track Packs game's courses (the catalogue's order: the
+   game's Track Packs menu), a panel per game. Signed-in only until the site is public. *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 
@@ -19,16 +20,32 @@
     }
     else
     {
-        @foreach (var group in tracks.GroupBy(t => t.Type))
+        @foreach (var group in tracks.Where(t => t.Own).GroupBy(t => t.Type))
         {
             <HubPanel Title="@TrackText.TypeName(group.Key)" Cut="HubCut.M" data-test="@($"type-{group.Key}")">
                 <ul class="site-tracks" aria-label="@($"{TrackText.TypeName(group.Key)} tracks")">
                     @foreach (var t in group)
                     {
                         <li><TrackCard Name="@t.Title" Type="@TrackText.TypeName(t.Type)" Peak="@TrackText.PeakName(t)"
-                                       Href="@TrackText.Page(t.Slug)" Art="@Assets[TrackText.Art(t.Slug)]" /></li>
+                                       Href="@TrackText.Page(t)" Art="@Assets[TrackText.Art(t)]" /></li>
                     }
                 </ul>
+            </HubPanel>
+        }
+        @foreach (var group in tracks.Where(t => !t.Own).GroupBy(t => t.Game))
+        {
+            var game = BoardText.GameName(group.Key);
+            <HubPanel Title="@game" Cut="HubCut.M" data-test="@($"game-{group.Key}")">
+                <Head><span class="hub-caption">Track Packs</span></Head>
+                <ChildContent>
+                    <ul class="site-tracks" aria-label="@($"{game} tracks")">
+                        @foreach (var t in group)
+                        {
+                            <li><TrackCard Name="@t.Title" Type="@TrackText.TypeNames(t)" Href="@TrackText.Page(t)"
+                                           Art="@Assets[TrackText.Art(t)]" /></li>
+                        }
+                    </ul>
+                </ChildContent>
             </HubPanel>
         }
     }

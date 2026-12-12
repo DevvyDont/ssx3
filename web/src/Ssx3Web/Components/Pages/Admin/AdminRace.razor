@@ -25,14 +25,14 @@
         }
         else
         {
-            <HubPanel Title="@($"{race.Track.Title}: {AdminText.Event(race.EventName, race.Format)}")" Cut="HubCut.M" data-test="race">
+            <HubPanel Title="@($"{TrackText.Name(race.Track)}: {AdminText.Event(race.EventName, race.Format)}")" Cut="HubCut.M" data-test="race">
                 <p class="admin-chips">
                     <HubChip Tone="@(race.Outcome is "finished" ? HubChipTone.Good : race.Outcome is "ended" ? HubChipTone.Plain : HubChipTone.Bad)">@AdminText.Outcome(race.Outcome)</HubChip>
                 </p>
                 <dl class="site-pairs admin-facts">
                     <dt>Started</dt><dd>@AdminText.Exact(race.StartedAt)</dd>
                     <dt>Lasted</dt><dd class="hub-num">@(race.EndedAt is { } end ? AdminText.Elapsed(race.StartedAt, end) : "-")</dd>
-                    <dt>Track</dt><dd>@race.Track.Title <span class="hub-muted">@race.Track.Code</span></dd>
+                    <dt>Track</dt><dd>@TrackText.Name(race.Track) <span class="hub-muted">@race.Track.Code</span></dd>
                     <dt>From</dt><dd>@(race.FromLobby ? "A private lobby" : "Quick Match")</dd>
                     <dt>Riders</dt><dd>@race.Humans @(race.Humans == 1 ? "human" : "humans")@(race.Ai > 0 ? $", {race.Ai} AI" : "")@(race.Heats > 1 ? $"; {race.Heats} heats" : "")</dd>
                     <dt>Build</dt><dd>@(race.BuildLabel.Length > 0 ? race.BuildLabel : race.Build)</dd>
