@@ -842,7 +842,8 @@ on one location (M2), then across a peak with a per-rider section set (M3); the 
 5. **Cross-machine determinism** (libraries, Windows versions, compilers). *Retire:* our libm and the CI checks;
    N0b on both PCs; later a VPS and community testers.
 6. **Host state that leaks into the rollback set** (the renderer's heap objects were one; there may be others).
-   *Retire:* N0e; the sync test with real graphics.
+   *Retire:* N0e; the sync test with real graphics. Round TN: the imported tracks' own per-tick state (pc/tracks'
+   rings, outside the set) was another; it is now a page in the set and in the state hash (SESSION.md section 38).
 7. **Contacts under prediction** look wrong. *Retire:* N1 play tests and §4.5's knobs.
 8. **Misprediction frequency**: measured (N0d, the user's 4 races, INPUT_STATS.md): 46.5% of ticks per human; with
    5 remote humans a rollback on 93-99% of ticks. *Retired:* the cost now rests on R and O2.

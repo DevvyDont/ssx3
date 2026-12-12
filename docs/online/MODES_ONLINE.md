@@ -57,8 +57,11 @@ table is the game's own: `cBENewRaceInterface::getLocationDefaultGameEvent` / `g
 | Free Ride | 4 / 12 | 14-16 offered (`ABC1`-`EBC3`; the stations 17-21 are the game's too, not offered) | none | 0, `freeride 1` |
 
 Location 22 (an imported track) takes any of them, and location 0 under `SSX3_DEV_TRACK` (the dev selector's imported
-course). Track Packs tracks are not raced online yet: the descriptor has no imported-track key, so a pack track would
-race Snow Jam under its own name; the lobby greys them and the service refuses them.
+course). Track Packs tracks race online from round TN (release 0.7.0; SESSION.md section 38): the descriptor's
+`track <pack> <ENGINE> <race|freestyle|freeride> <hash>` line names the pack, the course and the world, and every
+machine checks the course's content hash before it loads anything (a machine without the pack, or with another
+conversion, is refused with the reason). Race (with AI), Slopestyle as Jam and Showoff on a course with a freestyle
+world and a Showoff clock, Free Ride in private lobbies, heats as on SSX 3's courses.
 
 The fourth Peak 1 freestyle entry of Single Event, Happiness Jam, is the backcountry points event
 (`cGMRivalPointHandler`, location 14; FREESTYLE.md §7.3); it is not part of this design.

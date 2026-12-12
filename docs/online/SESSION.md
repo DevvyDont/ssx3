@@ -3509,3 +3509,92 @@ Today the client leaves for the hub, and Rejoin Race re-runs the race into the s
   but every simulation structure and its pointers would need a portable form. Cost: large (several rounds); not for
   the alpha.
 - Recommended: hide Rejoin and spectate in place now; the load check next; state transfer later if ever.
+
+## 38. Online races on imported tracks: the track line, its content hash, pc/tracks rolled back (round TN, 2026-12-12)
+
+Release 0.7.0 ("Track Packs", a forced update with round DS's uber picks) races the Track Packs courses online
+(alpha A7). This round is the netcode's side; the hub's lobby, its track list and its popups are round TO's, the
+converter's manifest round TP's.
+
+**The descriptor's track line.** `track <pack> <ENGINE> <world> <hash>`, with `location 22`, `path 2`, `bam 1`:
+- `pack`: `tricky` (SSX Tricky), `ssx` (SSX (2000)) or `custom`; `ENGINE`: the converted course's base name, 1-11 of
+  `A-Z 0-9 _` (`TRK_GARI`, `OG_SNOW`; the world loaded is `<ENGINE>_R`, `_S` or `_F`);
+- `world`: `race` (mode 0, event 0: Race, AI allowed), `freestyle` (mode 1, event 1: Slopestyle as Jam or Showoff),
+  `freeride` (mode 4, event 12, with `freeride 1`: Free Ride); `PcNetTrackCheck` refuses any other pairing;
+- `hash`: the course's content hash, 64 hex digits (below). No protocol change: the descriptor is text, and a 0.6
+  client cannot join a 0.7 race anyway (forced update).
+Every machine loads the course as the Track Packs menu does (`PcTracksRaceLoad`, `PcTracksSkyLoad`,
+`PcTracksEnter` at location 22: pc/net/track.cpp `PcNetTrackEnter`), after dropping any Track Packs pick, so the
+single-player rules (standalone Slopestyle and Free Ride) never apply online.
+
+**The content hash** (pc/net/track.cpp `PcNetTrackHash`; round TP's manifest.json writes the same, tools/tracks
+`content_hash` over `track_files`): BLAKE2b-256 (Monocypher) over the course's files in the mounts' `/DATA/WORLDS/`:
+`<ENGINE>.JSON`, `<ENGINE>.SSH` (its picture), `<ENGINE>_F.BIG`, `<ENGINE>_R.BIG` and `<ENGINE>_S.BIG`, those there;
+in the byte order of their file names; each fed as its file name in UTF-8, a 0 byte, its size as 8 bytes
+little-endian, then its bytes. Garibaldi's (today's converter) is `4d4d0dcf...`; 49.6 MB hash in 130-200 ms. It is
+computed at each check (no cache: a pack converted again while the game runs counts at once).
+
+**The connect's data hash is unchanged:** the retail simulation files, plus the dev selector's track (`SSX3_DEV_TRACK`)
+as before. Installed packs never join it (the brief's claim that every mounted imported world joins it was not so: only
+the dev selector's track did), so a machine's packs never matter to a retail race, and an imported race's course is
+checked by its own content hash instead.
+
+**Refused before loading, with the reason** (pc/net/track.cpp `PcNetTrackReady`):
+- a server started with the race (`SSX3_RACE`) stops at its boot: `FATAL: SSX3_RACE: <file>: <reason>`; a hub
+  server's next race (`Open`): `FATAL: server: <reason>`;
+- a client checks after the server's accept and before any load: the session fails with `refused: <reason>` (the
+  hub's popup text; a client without the hub exits 3), and says goodbye.
+- The reasons (under 160 characters, for the hub's popup): `the race's imported track (<ENGINE>, <pack name>) is not
+  installed: add the <pack name> track pack`; `... (<title>, <pack name>) has no <world> world here: convert its pack
+  again`; `... is another conversion here (<8 hex>, the race's <8 hex>): convert its pack again`; `... cannot be
+  read here`. Pack names: "SSX Tricky", "SSX (2000)", "Custom".
+- The hub stub's capability marker for this round's servers: the exe string `the race's imported track`.
+
+**Determinism: what pc/tracks kept outside the rollback set (the bugs, in plain words).**
+- *Per-tick rings that a restore could not reach.* Each imported-track behaviour (the delayed toggle groups, the lap
+  counter's state, the Cracked panes' hits, the catch-up's updates, the reset path's leads) kept its per-tick state
+  in a ring of 64-256 ticks outside the rollback set, keyed by tick. A rollback restores at most 32 ticks back, but a
+  desync's recovery restores a snapshot 5-15 s old (300-900 ticks): the ring then held another tick's entry and the
+  behaviour started from its start state, and the state hash never looked at it, so the drift showed later as an
+  unrelated group. Now that state lives in one page-aligned 4 KB page (pc/tracks/sim.cpp) in the rollback set (its
+  13th range, "track", only while an imported track is entered) and is hashed into the clock group (retail hashes
+  unchanged); each ring is down to the tick's own entry, since the set restores it.
+- *Reset leads keyed by a pointer:* the reset path's per-rider leads were keyed by the rider object's address; now by
+  its AI index (the same on every machine and after a restore).
+- *A node freed under a bucket walk (a crash, also offline):* on Merqury City's Slopestyle with 2 or more riders, a
+  debounce node's expire script (MakeDead) deletes the object node after it in bucket 1 at race tick about 1,270. The
+  PS2 then calls the dead node's update through the base vtable (empty) and goes on; the host keeps its vptr in the
+  block's first word, which the free overwrites, and crashed (the baseline build too). pc/objwalk.cpp watches the
+  walk's next node (src hooks `bucket_update`, `objnode_life`) and leaves a destroyed one's update out, as the PS2.
+- Round TF's additions (rider rule `ground_motion`, hook `anim_ground_still`, `track_path_init`) read the race's
+  loaded rules and the riders' own state: nothing to add.
+
+**The formats on location 22.** Race: SSX 3's AI and contact rules; the catch-up of the imported course's own (Tricky's
+round R4C) does not run online (path 2): SSX 3's rubber band. Slopestyle as Jam (pickups per rider: the format page)
+and Showoff on a course with a freestyle world, the clock the course's own Showoff clock (`PcTracksShowoffClock`;
+untimed where it is 0, as Untracked's: the lobby should offer Slopestyle only where a clock exists). Free Ride:
+location 22 is one course (pc/net/freeride.cpp `Course`): riders start on its gate, with finish zones a rider rides it
+again from the gate; at the session's end a client goes back to the menus (the lobby with the hub). Heats: as on SSX
+3's courses.
+
+**Tests without the hub: `tools/online/track_check.sh`** (a server and one client from a descriptor with the track
+line; race, jam, freeride; another client exe or the Windows exe; client mounts none or another conversion; retail
+races with packs on either side; a forced desync; expected refusals). Results:
+
+| Gate | Result |
+|---|---|
+| Sync test (offline, 2-frame wrong guesses every 2nd tick, K8), -O2, the rebased build: Race (2 humans + 4 AI, 8,000 race ticks) and a 6-human Slopestyle Jam (7,600) on Garibaldi, Merqury City, Aloha Ice Jam (Tricky), Snow Dream and Mesa (SSX (2000), converted after TF2) | 10 of 10: 0 failures over 79,710 rollbacks (Merqury City's Jam crashed before the bucket-walk fix) |
+| The same at -O0 (4,000 ticks): Garibaldi and Snow Dream, Race and Jam | 4 of 4: 0 failures over 16,684 rollbacks |
+| Linux server + Linux client (-O2), whole Race 2 humans + 4 AI: Garibaldi / Snow Dream | 607 / 414 hashes, 0 bad, 0 desyncs; both humans finish |
+| Linux server + Linux client (-O2), Slopestyle Jam, 2 heats: Garibaldi / Snow Dream | 1,166 / 591 hashes, 0 bad; the match lines agree, "ended complete" |
+| Forced desync (Garibaldi Race, the client's rider moved at race tick 1500) | the server's 1 DESYNC; the client resynchronised from race tick 1320's snapshot in 155 ms, no reload; the race finished |
+| A retail race (Snow Jam) with the packs on the client only / on the server only | both connect: 535 / 535 hashes, 0 bad |
+| A client without the pack / with another conversion | refused before any load, exit 3: "... is not installed: add the SSX Tricky track pack" / "... is another conversion here (9786d3e4, the race's 4d4d0dcf) ..." |
+| A server without the pack | stops at its boot: "FATAL: SSX3_RACE: ...: the race's imported track (TRK_GARI, SSX Tricky) is not installed ..." |
+| The dedicated server (`ssx3_server`) + a Linux -O0 client: whole Garibaldi Race / Snow Dream Jam (2 heats) | 607 / 609 hashes, 0 bad; the Jam's match lines agree, "ended complete" |
+| Forced desync on Mesa Blanca (SSX (2000), 183 toggle triggers: the delayed groups' state), the client's rider moved at 1880 | resynchronised from race tick 1620's snapshot, 274 ticks back (past the old 256-tick rings) in 472 ms; 844 hashes, the forced one bad, 1 DESYNC, no reload |
+| Free Ride, 2 humans, a 120 s session on Garibaldi (the dedicated server + an -O0 client) | ended by the timer at race tick 7200 on both machines; 239 hashes, 0 bad |
+| A Windows client (win32 -O2, from %TEMP%) against the Linux dedicated server at WSL's own address: whole Garibaldi Race | 616 hashes, 0 bad, 0 desyncs |
+| The same, Snow Dream Jam (2 heats) | heat 1 in step (306 hashes, 0 bad); during heat 1's standings the client heard nothing for 10 s ("the server is silent: giving up") and left. Linux clients pass the same race (591, 609 hashes): most likely WSL's NAT dropping the server's packets while the client sends none between heats, not the track; a retail 2-heat Jam with a Windows client against a WSL server would tell (TODO.md (private notes)) |
+| classic_check (retail, 3,000 race ticks) | identical at -O0 and -O2 |
+| Builds; static gates | Linux -O2 / -O0, server, win32 link; elf_check: retail checksum, hybrid byte-identical; override 0 findings (191 hooks); fmt 0 SHORT; trap 0 (all four); ODR 4 (-O0) / 5 (-O2, win32), within baselines; pun_check 91 283 55 0 1; net self-test PASSED on Linux and win32 |
