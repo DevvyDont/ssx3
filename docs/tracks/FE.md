@@ -23,6 +23,14 @@ the PS2 build gains three `PC_HOOK` lines that compile to nothing there. Base: f
   - An empty tab shows "No tracks yet" and a help line: "SSX (2000) tracks appear here once imported from your
     disc.", "SSX Tricky tracks appear here once imported from your disc.", "Custom tracks appear here once compiled
     and mounted." (round T7G: one per pack).
+  - **Round TP (PACKAGING.md (private notes)):** when the converter ships beside the game (the release; not with `SSX3_MOUNTS`), the
+    SSX 2000 and Tricky tabs end with the pack's action rows: "Add from disc" (an image remembered, or found beside
+    the SSX 3 image), "Choose disc..." (the file dialog), "Adding 3/11" while it converts (Cross cancels), "Update
+    courses" (another converter version), "Add the rest" (some courses missing), "Remove courses" (Cross twice:
+    "Really remove?"), and "Looking..." / "Waiting..." (not selectable). Labels stay within about 14 characters (the
+    focus bar). The info panel shows the pack's last outcome or problem, else what the focused row does; the help line
+    says it in short, or the converter log's path after a failure. The page polls the manager each frame and fills
+    the rows again when anything changed, so converted courses appear at once.
 - **Screen 2, mode select** (the same page, step 2): the left column holds the chosen track only; the modes are active,
   the focus bar on them from the divider. Modes the port cannot start yet stay focusable but greyed, with the reason
   as the help line and no Select prompt (as the map's locked peaks); Cross on one plays the error sound.
