@@ -97,6 +97,7 @@ extern "C" void PcFreestyleFrameRestore(const void* frame);
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int setenv(const char* name, const char* value, int overwrite);
 extern "C" int atoi(const char* s);
+extern "C" double strtod(const char* s, char** end);
 extern "C" void* malloc(unsigned int n);
 extern "C" void* realloc(void* p, unsigned int n);
 extern "C" void free(void* p);
@@ -164,6 +165,8 @@ enum {
     kSlowTickNs = 8000000,          // round DP: a tick at least this long is logged (the A3 gate's p99 bound, 8 ms)
     kSlowTickLogs = 32,             // round DP: the most slow-tick lines a race logs
     kPeriodNs = 16683333,           // round DP: the NTSC vblank, the deadline's period (pc/net/netgame.cpp)
+    kCrossButton = 0x4000,          // round CF: the DualShock's Cross (PlatInputTestPress's button word)
+    kTestPressFrames = 4,           // round CF: a test press's pad samples (a press needs about 4 held)
 };
 
 enum Phase { kIdle, kRequested, kLoading, kBarrier, kRunning };
@@ -274,6 +277,7 @@ struct State {
     int results;                    // the results are on (from the race's end to the player's choice or time-out)
     unsigned long long resultsNs;   // when they began
     int resultsOverlay;             // the overlay on top at the last frame (each change is logged)
+    int resultsPressed;             // round CF: SSX3_RESULTS_PRESS's presses made in these results (ResultsPress)
     int heatBase;                   // round OL1a: the race tick the barrier's release starts (a later heat's: E + 1)
 };
 State s;
@@ -2162,6 +2166,35 @@ void LeaveToMenus(struct cGame* game, const char* why)
     s.phase = kIdle;
 }
 
+/**
+ * Round CF: SSX3_RESULTS_PRESS=S[,S...] (a test) presses Cross on this machine's pad S seconds into the results (each
+ * once; at most 8): the overlays go on as a player's presses take them, to the final standings' choice (8: hook
+ * net_results_leave), the user's way out of a Jam's results on Tokyo Megaplex that crashed 0.7.0.
+ * @param game the game module (the overlay on top, logged)
+ * @param secs the results' age in seconds
+ */
+void ResultsPress(const struct cGame* game, double secs)
+{
+    static double sAt[8];
+    static int sCount = -1;
+    if (sCount < 0) {
+        sCount = 0;
+        for (const char* e = getenv("SSX3_RESULTS_PRESS"); e && *e && sCount < 8;) {
+            char* end = 0;
+            double v = strtod(e, &end);
+            if (end == e)
+                break;
+            sAt[sCount++] = v;
+            e = *end == ',' ? end + 1 : end;
+        }
+    }
+    if (s.resultsPressed >= sCount || secs < sAt[s.resultsPressed])
+        return;
+    HostLog("race", "SSX3_RESULTS_PRESS: Cross at %.1f s of the results (overlay %d on top)", secs, TopOverlay(game));
+    s.resultsPressed++;
+    PlatInputTestPress(0, kCrossButton, kTestPressFrames);
+}
+
 /** A frame of the results: the overlays shown (logged), and the time-out (not while a save dialog is up). */
 void ResultsFrame(struct cGame* game)
 {
@@ -2170,9 +2203,11 @@ void ResultsFrame(struct cGame* game)
         s.results = 1;
         s.resultsNs = now;
         s.resultsOverlay = -1;
+        s.resultsPressed = 0;
         HostLog("race", "the results: until the player leaves them (the final standings' choice) or %d s",
                 ResultsSeconds());
     }
+    ResultsPress(game, (now - s.resultsNs) / 1e9);
     int ov = TopOverlay(game);
     if (ov != s.resultsOverlay) {
         HostLog("race", "the results: overlay %d on top (%.1f s)", ov, (now - s.resultsNs) / 1e9);
