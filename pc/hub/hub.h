@@ -104,7 +104,8 @@ enum PcHubRequestKind {
     kPcHubReqLobbyEnd,          ///< round OL1b: POST /v1/lobbies/{id}/end (host): the match ends, back to the lobby
     kPcHubReqRecords,           ///< round LB3: GET /v1/records (no sign-in; flag 1: If-None-Match, the index is held)
     kPcHubReqBoard,             ///< round LB3: GET /v1/records/{board}?limit=10&around=me (board)
-    kPcHubReqBests              ///< round LB3: GET /v1/me/records
+    kPcHubReqBests,             ///< round LB3: GET /v1/me/records
+    kPcHubReqTracks             ///< round TO: PUT /v1/me/tracks (the Track Packs tracks this PC has; their hashes)
 };
 
 /** Round H5: where the sign-in page signs in (POST /v1/auth/device's provider). */
@@ -170,6 +171,7 @@ struct PcHubMember {
     bool ready;                 ///< ready in a lobby
     bool again;                 ///< voted Race Again (after a quick match's race)
     bool you;                   ///< this client's account
+    signed char needs;          ///< round TO: what they lack for the lobby's Track Packs track (PcHubNeeds)
 };
 
 /** GET /v1/status. */
@@ -183,6 +185,30 @@ struct PcHubStatus {
     char need[kPcHubBuildMax];  ///< round VS: the build id the service needs (its 426's "need"; "": not known)
 };
 
+/** Round TO: what a rider lacks to race a Track Packs track (a member's `needs`; a catalogue track's). */
+enum PcHubNeeds {
+    kPcHubNeedsNothing = 0,     ///< has it (or an SSX 3 track)
+    kPcHubNeedsPack = 1,        ///< the track's pack is not added (Track Packs, main menu)
+    kPcHubNeedsUpdate = 2       ///< another conversion of it: update the pack in Track Packs
+};
+enum {
+    kPcHubPackTracksMax = 64,   ///< round TO: the hub's Track Packs tracks a client keeps (pc/tracks kPcPackMaxTracks)
+    kPcHubPackHashHex = 16,     ///< round TO: the content hash's hex digits a client sends and the hub shows
+    kPcHubInstalledMax = 2400   ///< round TO: PUT /v1/me/tracks's list ("ENGINE":"hex", ...) and its NUL
+};
+/**
+ * Round TO (alpha A7): one Track Packs track the hub offers (GET /v1/me, PUT /v1/me/tracks: `me.tracks`, in the Track
+ * Packs menu's order); the track browser lists them under their game's tab (pc/hub/hubtracks.cpp: rows past the SSX 3
+ * table's).
+ */
+struct PcHubPackTrack {
+    int pack;                   ///< PcPack (pc/tracks/packs.h): kPcPackSsx, kPcPackTricky
+    char engine[12];            ///< its engine name (the descriptor's track line)
+    char title[32];             ///< its name ("Garibaldi")
+    unsigned int modes;         ///< bit (1 << PcHubMode) per mode the hub offers on it
+    char hash[kPcHubPackHashHex + 1];   ///< the hub's conversion: its content hash's first hex digits
+    int needs;                  ///< PcHubNeeds: what this PC lacks for it (the hub's word)
+};
 /** GET /v1/me. */
 struct PcHubMe {
     bool known;
@@ -192,6 +218,9 @@ struct PcHubMe {
     int activeRace;             ///< round H3: a race this account is still in (Rejoin Race), 0 none
     bool nameSet;               ///< round H5: the account has its rider name (a new one picks it first)
     char account[16];           ///< round H5: how it signs in: "Discord", "Email", "Test name" (online_name)
+    bool packsKnown;            ///< round TO: this answer carries the hub's Track Packs tracks (`tracks`)
+    int packCount;
+    PcHubPackTrack packs[kPcHubPackTracksMax];  ///< round TO: the hub's Track Packs tracks, the menu's order
 };
 
 /** Round H5: the sign-in (PcHubGetAuth; kPcHubAuthChanged). The tokens stay in the back end, never here. */
@@ -265,7 +294,8 @@ enum PcHubTrackType {
     kPcHubTypeSuperPipe = 3,
     kPcHubTypeBackcountry = 4,
     kPcHubTypeMarathon = 5,
-    kPcHubTypeCount = 6
+    kPcHubTypePack = 6,         ///< round TO (alpha A7): a Track Packs track (the hub's catalogue: PcHubPackTrack)
+    kPcHubTypeCount = 7
 };
 /**
  * Round TB: the lobby's modes (the track browser's Mode filter and pop-out, the Rules' Mode row). Jam and Showoff are a
@@ -418,7 +448,7 @@ struct PcHubVote {
  * Track Packs boards come with alpha A7.
  */
 enum {
-    kPcHubBoardsMax = 40,       ///< boards in the index (26 today)
+    kPcHubBoardsMax = 96,       ///< boards in the index (SSX 3's 26; round TO: the Track Packs tracks' boards too)
     kPcHubBoardTop = 10,        ///< a board's rows the view asks for (its top 10)
     kPcHubAroundMax = 5,        ///< the rows around the viewer's (two above, two below)
     kPcHubRecordNameMax = 24,   ///< a row's name and its NUL ("Deleted rider" is longer than a rider name)
@@ -427,12 +457,15 @@ enum {
 /** One board of GET /v1/records (9.2): its id, names and the track it is on. */
 struct PcHubBoardInfo {
     char id[kPcHubBoardIdMax];  ///< "race-ara1"
-    char name[40];              ///< "Snow Jam - Race", "Peak 2 Race"
+    char name[48];              ///< "Snow Jam - Race", "Peak 2 Race"; round TO: "Snowdream (SSX Tricky) - Race"
     char title[28];             ///< the track's: "Snow Jam", "Peak 2"
     char eventName[20];         ///< "Race", "Big Air", "Backcountry", "Marathon Race"
-    int location;               ///< SSX 3's location (0-16)
-    int type;                   ///< PcHubTrackType (the hub's track type)
-    int peak;                   ///< 1-3
+    int location;               ///< SSX 3's location (0-16; round TO: 22, a Track Packs track)
+    int type;                   ///< PcHubTrackType (the hub's track type; kPcHubTypePack for a Track Packs track's)
+    int peak;                   ///< 1-3; round TO: a Track Packs track's, kPcHubRecordsPackPeak + its PcPack
+    int pack;                   ///< round TO: -1 SSX 3's; else the board's PcPack (`game`: ssx, tricky)
+    char engine[12];            ///< round TO: a Track Packs track's engine name ("" for SSX 3's)
+    bool current;               ///< round TO: the track's current conversion (`current`; an older one's: false)
     bool time;                  ///< `kind` time_ms (lower is better: m:ss.cc); else score (higher)
     int entries;                ///< rows on it in the epoch
 };
@@ -503,6 +536,7 @@ struct PcHubRequest {
     int race;                   ///< rejoin: the race's id (PcHubMe::activeRace)
     char name[kPcHubNameMax];   ///< round H5: name check / set: the rider name
     char board[kPcHubBoardIdMax];   ///< round LB3: kPcHubReqBoard's board id
+    char tracks[kPcHubInstalledMax];    ///< round TO: kPcHubReqTracks's list (PcHubInstalledTracks)
 };
 
 /** Where a back end puts what it has for the client (main thread, during pump). */
@@ -840,6 +874,28 @@ int PcHubLobbyMode(const PcHubTrack& t, const PcHubRules& r);
 /** The track of row @p row in mode @p mode into @p t (location, type, the event's PcPackMode, title). */
 void PcHubCourseTrack(int row, int mode, PcHubTrack* t);
 /**
+ * Round TO (alpha A7): the hub's Track Packs tracks, rows past the SSX 3 table's (the model sets them from GET
+ * /v1/me's `tracks`): row @p row's catalogue entry, or 0 (an SSX 3 row).
+ */
+const PcHubPackTrack* PcHubCoursePack(int row);
+/** Round TO: the hub's Track Packs tracks (@p n of @p t, the menu's order) become the table's rows past its own. */
+void PcHubSetPacks(const PcHubPackTrack* t, int n);
+/** Round TO: the hub's Track Packs tracks. */
+int PcHubPackCount(void);
+/** Round TO: the hub's entry for Track Packs track @p t (its pack and engine), or 0 (SSX 3's; one it doesn't list). */
+const PcHubPackTrack* PcHubPackOf(const PcHubTrack& t);
+/**
+ * Round TO: this PC's Track Packs tracks as PUT /v1/me/tracks lists them, `"ENGINE":"<hex>"` comma-separated (the
+ * content hash's first kPcHubPackHashHex digits, from each pack's manifest.json; a mount without one: hashed here),
+ * made again when the packs change (PcPackmanGeneration, the registry). @p count gets the tracks listed.
+ */
+const char* PcHubInstalledTracks(int* count);
+/**
+ * Round TO: how this PC gets Track Packs track @p t it lacks (@p needs: PcHubNeeds), a sentence for the player ("You
+ * need SSX Tricky for Garibaldi: add it in Track Packs (main menu).") into @p out. @return out
+ */
+const char* PcHubNeedsFix(int needs, const PcHubTrack& t, char* out, int size);
+/**
  * The words for mode @p mode on a track of type @p type ("Race", "Slopestyle Jam", "Backcountry Showoff", "Free Ride")
  * into @p buf. @return buf
  */
@@ -852,6 +908,8 @@ int PcHubModePlayable(int mode, int riders, char* why, int size);
 
 // ---- round LB3: the records (pc/hub/hub.cpp; the Records view: pc/hub/hubrecords.cpp; HUB.md section 41) ----
 
+/** Round TO: the Records picker's "peaks" past SSX 3's three: one per Track Pack (4 SSX (2000), 5 SSX Tricky). */
+enum { kPcHubRecordsPackPeak = 4 };
 /** The records reads (PcHubRecordsFetch, PcHubRecordsState). */
 enum PcHubRecordsRead {
     kPcHubReadBoards = 0,       ///< GET /v1/records: the boards and the epoch

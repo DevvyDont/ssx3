@@ -44,6 +44,7 @@
 #include "hubstore.h"
 #include "hubui.h"
 #include "../net/nethub.h"
+#include "../tracks/packs.h"
 #include "../../host/plat/hostlog.h"
 
 namespace {
@@ -794,6 +795,10 @@ struct HttpBackend : public PcHubBackend {
         m->ready = d.flag(o, "ready");
         m->again = d.flag(o, "again");
         m->you = m->id > 0 && m->id == myId;
+        char needs[12] = "";            // round TO: what they lack for the lobby's Track Packs track
+        d.str(o, "needs", needs, sizeof needs);
+        m->needs = (signed char)(!strcmp(needs, "pack") ? kPcHubNeedsPack : !strcmp(needs, "update") ? kPcHubNeedsUpdate
+                                 : kPcHubNeedsNothing);
     }
     int members(const Doc& d, int arr, PcHubMember* out)
     {
@@ -841,6 +846,34 @@ struct HttpBackend : public PcHubBackend {
         it.u.me.nameSet = nameSet = d.num(o, "name_set", 1) != 0;  // round H5 (a stub without it: named)
         d.str(o, "account", it.u.me.account, sizeof it.u.me.account);
         snprintf(it.text, sizeof it.text, "%s", it.u.me.name);
+        int tracks = d.get(o, "tracks");   // round TO: the hub's Track Packs tracks (GET /v1/me, PUT /v1/me/tracks)
+        if (tracks >= 0) {
+            PcHubMe& m = it.u.me;
+            m.packsKnown = true;
+            for (int c = d.at(tracks, 0); c >= 0 && m.packCount < kPcHubPackTracksMax; c = d.n[c].next) {
+                PcHubPackTrack& p = m.packs[m.packCount];
+                char game[12] = "", needs[12] = "";
+                d.str(c, "game", game, sizeof game);
+                p.pack = !strcmp(game, "ssx") ? kPcPackSsx : !strcmp(game, "tricky") ? kPcPackTricky : -1;
+                d.str(c, "engine", p.engine, sizeof p.engine);
+                d.str(c, "title", p.title, sizeof p.title);
+                d.str(c, "hash", p.hash, sizeof p.hash);
+                d.str(c, "needs", needs, sizeof needs);
+                p.needs = !strcmp(needs, "pack") ? kPcHubNeedsPack : !strcmp(needs, "update") ? kPcHubNeedsUpdate
+                          : kPcHubNeedsNothing;
+                for (int k = d.at(d.get(c, "modes"), 0); k >= 0; k = d.n[k].next) {
+                    char mode[16] = "";
+                    snprintf(mode, sizeof mode, "%s", d.n[k].type == Node::kStr ? d.n[k].str : "");
+                    for (int x = 0; x < kPcHubModeCount; x++)
+                        if (!strcmp(mode, PcHubModeKey(x)))
+                            p.modes |= 1u << x;
+                }
+                if (p.pack >= 0 && p.engine[0] && p.modes)
+                    m.packCount++;
+                else
+                    memset(&p, 0, sizeof p);
+            }
+        }
     }
     void queue(const Doc& d, int o)
     {
@@ -1040,9 +1073,19 @@ struct HttpBackend : public PcHubBackend {
             for (int c = d.at(arr, 0); c >= 0 && b.count < kPcHubBoardsMax; c = d.n[c].next) {
                 char game[16], kind[16], type[16];
                 d.str(c, "game", game, sizeof game);
-                if (strcmp(game, "ssx3") != 0 || d.num(c, "pack", -1) >= 0)
-                    continue;                       // a Track Packs board: alpha A7's
+                // round TO: a Track Packs track's boards (its game's own "peak" in the picker); an older conversion's
+                // (`current` false) left out
+                int pack = !strcmp(game, "ssx3") ? -1 : !strcmp(game, "ssx") ? kPcPackSsx
+                           : !strcmp(game, "tricky") ? kPcPackTricky : -2;
+                int cur = d.get(c, "current");
+                if (pack == -2 || (pack < 0) != (d.num(c, "pack", -1) < 0)
+                    || (cur >= 0 && d.n[cur].type == Node::kBool && !d.n[cur].num))
+                    continue;
                 PcHubBoardInfo& x = b.boards[b.count++];
+                memset(&x, 0, sizeof x);
+                x.pack = pack;
+                x.current = true;
+                d.str(c, "engine", x.engine, sizeof x.engine);
                 d.str(c, "id", x.id, sizeof x.id);
                 d.str(c, "name", x.name, sizeof x.name);
                 d.str(c, "title", x.title, sizeof x.title);
@@ -1050,9 +1093,9 @@ struct HttpBackend : public PcHubBackend {
                 d.str(c, "kind", kind, sizeof kind);
                 d.str(c, "type", type, sizeof type);
                 x.location = d.num(c, "location", 0);
-                x.type = PcHubTypeOfKey(type);
+                x.type = pack >= 0 ? kPcHubTypePack : PcHubTypeOfKey(type);
                 x.type = x.type < 0 ? kPcHubTypeRace : x.type;
-                x.peak = d.num(c, "peak", 1);
+                x.peak = pack >= 0 ? kPcHubRecordsPackPeak + pack : d.num(c, "peak", 1);
                 x.time = !strcmp(kind, "time_ms");
                 x.entries = d.num(c, "entries", 0);
             }
@@ -1521,6 +1564,11 @@ struct HttpBackend : public PcHubBackend {
         case kPcHubReqBests:
             method = "GET", hasBody = false;
             snprintf(path, sizeof path, "/v1/me/records");
+            break;
+        case kPcHubReqTracks:               // round TO: this PC's Track Packs tracks (PcHubInstalledTracks)
+            method = "PUT";
+            snprintf(path, sizeof path, "/v1/me/tracks");
+            snprintf(body, sizeof body, "{\"tracks\":{%s}}", r.tracks);
             break;
         default:
             snprintf(path, sizeof path, "/v1/unknown");

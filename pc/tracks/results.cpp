@@ -29,6 +29,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/savefs.h"
+#include "../net/race.h"
 #include "../net/rollback.h"
 #include "pc_hook.h"
 #include "tracks.h"
@@ -155,6 +156,8 @@ extern "C" void PcHook_track_finish(int rider, unsigned int score)
         return;
     if (PcRollbackResimulating())
         return;                 // a rollback re-simulating the finish: the record was written in the tick's first run
+    if (PcRaceActive())
+        return;                 // round TO: an online (descriptor) race's runs go on the hub's boards, not this PC's
     const int replay = SSXApp && SSXApp->Game && SSXApp->Game->Replay ? SSXApp->Game->Replay->State : 0;
     if (replay > 0 && replay < 10)
         return;                 // the results' replay finishing again: retail's raceFinish keeps no stats then either

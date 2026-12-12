@@ -18,12 +18,23 @@
 //     are the 2003 game's names for its peak runs (round MR2: "Peak 1 Race" .. "All Peak Jam"). A new event
 //     also needs PcHubEventKind, the stub's EVENT_CODES and the race server's own check (pc/net/format.cpp
 //     CourseRuns).
+//   - Round TO (alpha A7; HUB.md section 47): the hub's Track Packs tracks (GET /v1/me's `tracks`, its catalogue of
+//     the packs its race servers mount) are rows past the table's, of type Track Packs (kPcHubTypePack: Race, Jam and
+//     Showoff on its Slopestyle, Free Ride), each with its pack, engine, content hash and what this PC lacks for it.
+//     The browser lists them under their game's tab. This PC's own pack tracks and their hashes (from the packs'
+//     manifests) go to the hub as PUT /v1/me/tracks (PcHubInstalledTracks).
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "hub.h"
 #include "hubui.h"
+#include "../net/track.h"
+#include "../tracks/packman.h"
 #include "../tracks/packs.h"
+#include "../../host/plat/hostlog.h"
+#include "../../host/plat/overlay.h"
+#include "../../host/plat/savefs.h"
 
 namespace {
 
@@ -85,7 +96,15 @@ const TypeRow kTypes[kPcHubTypeCount] = {
     // run's top is the backcountry's
     {"Marathon", "marathon", kPcHubModeRace,
      {kPcHubEventMarathonRace, kPcHubEventMarathonJam, kPcHubEventMarathonJam, kPcHubEventFreeRide}},
+    // round TO (alpha A7): a Track Packs track: its race, its Slopestyle as Jam or Showoff, its Free Ride
+    {"Track Packs", "pack", kPcHubModeRace,
+     {kPcHubEventRace, kPcHubEventSlopestyle, kPcHubEventSlopestyle, kPcHubEventFreeRide}},
 };
+
+/** Round TO: the hub's Track Packs tracks (PcHubSetPacks) and their rows past kCourses. */
+PcHubPackTrack gPacks[kPcHubPackTracksMax];
+PcHubCourse gPackRows[kPcHubPackTracksMax];
+int gPackCount;
 
 /** The PcPackMode a track carries for event @p event (PcHubTrack::mode: race, free ride, else the trick events'). */
 int PackMode(int event)
@@ -100,18 +119,49 @@ int PackMode(int event)
 
 int PcHubCourseCount(void)
 {
-    return kCourseCount;
+    return kCourseCount + gPackCount;
 }
 
 const PcHubCourse* PcHubCourseAt(int i)
 {
-    return i >= 0 && i < kCourseCount ? &kCourses[i] : 0;
+    return i >= 0 && i < kCourseCount ? &kCourses[i]
+           : i >= kCourseCount && i < kCourseCount + gPackCount ? &gPackRows[i - kCourseCount] : 0;
+}
+
+const PcHubPackTrack* PcHubCoursePack(int i)
+{
+    return i >= kCourseCount && i < kCourseCount + gPackCount ? &gPacks[i - kCourseCount] : 0;
+}
+
+void PcHubSetPacks(const PcHubPackTrack* t, int n)
+{
+    gPackCount = n < 0 ? 0 : n > kPcHubPackTracksMax ? kPcHubPackTracksMax : n;
+    for (int i = 0; i < gPackCount; i++) {
+        gPacks[i] = t[i];
+        PcHubCourse c = {kPcTracksLocation, kPcHubTypePack, 0, t[i].modes, gPacks[i].title};
+        gPackRows[i] = c;
+    }
+}
+
+int PcHubPackCount(void)
+{
+    return gPackCount;
+}
+
+const PcHubPackTrack* PcHubPackOf(const PcHubTrack& t)
+{
+    for (int i = 0; t.pack >= 0 && i < gPackCount; i++)
+        if (gPacks[i].pack == t.pack && !strcmp(gPacks[i].engine, t.engine))
+            return &gPacks[i];
+    return 0;
 }
 
 int PcHubCourseIndex(const PcHubTrack& t)
 {
-    if (t.pack >= 0)
-        return -1;
+    if (t.pack >= 0) {                  // round TO: a Track Packs track's row past the table's
+        const PcHubPackTrack* p = PcHubPackOf(t);
+        return p ? kCourseCount + (int)(p - gPacks) : -1;
+    }
     int first = -1;
     for (int i = 0; i < kCourseCount; i++) {
         if (kCourses[i].location != t.location)
@@ -127,8 +177,10 @@ int PcHubCourseIndex(const PcHubTrack& t)
 const char* PcHubCourseTitle(const PcHubTrack& t)
 {
     int i = PcHubCourseIndex(t);
-    if (i >= 0 && kCourses[i].title)
-        return kCourses[i].title;
+    if (i >= 0 && PcHubCourseAt(i)->title)
+        return PcHubCourseAt(i)->title;
+    if (t.pack >= 0)                    // round TO: a Track Packs track the hub no longer lists: its own title
+        return t.title;
     const char* own = PcHubLocationName(t.location);
     return own && own[0] ? own : t.title;
 }
@@ -200,6 +252,10 @@ void PcHubCourseTrack(int row, int mode, PcHubTrack* t)
     const PcHubCourse* c = PcHubCourseAt(row);
     if (!c)
         return;
+    if (const PcHubPackTrack* p = PcHubCoursePack(row)) {      // round TO: a Track Packs track
+        t->pack = p->pack;
+        snprintf(t->engine, sizeof t->engine, "%s", p->engine);
+    }
     t->location = c->location;
     t->type = c->type;
     int event = PcHubModeEvent(c->type, mode);
@@ -244,13 +300,127 @@ int PcHubBoardIdOf(const PcHubTrack& t, int format, char* out, int size)
         out[0] = 0;
     int event = PcHubTrackEvent(t);
     const char* code = PcHubLocationCode(t.location);
-    // no board: a Track Packs track (alpha A7), Free Ride (no objective); round LE (the user, 2026-12-11): a Showoff's
-    // runs go on its event's Jam board, the format only tags their rows
+    // no board: Free Ride (no objective); round LE (the user, 2026-12-11): a Showoff's runs go on its event's Jam
+    // board, the format only tags their rows. Round TO: a Track Packs track's boards are its conversion's,
+    // "<event>-<game>-<the content hash's first 12 hex digits>" (the service's pack_board_id)
     (void)format;
-    if (t.pack >= 0 || event == kPcHubEventFreeRide || !code[0])
+    if (event == kPcHubEventFreeRide)
+        return 0;
+    if (t.pack >= 0) {
+        const PcHubPackTrack* p = PcHubPackOf(t);
+        if (!p || strlen(p->hash) < 12 || (t.pack != kPcPackSsx && t.pack != kPcPackTricky))
+            return 0;
+        snprintf(out, size, "%s-%s-%.12s", PcHubEventKey(event), t.pack == kPcPackSsx ? "ssx" : "tricky", p->hash);
+        return 1;
+    }
+    if (!code[0])
         return 0;
     int n = snprintf(out, size, "%s-%s", PcHubEventKey(event), code);
     for (int i = (int)strlen(PcHubEventKey(event)) + 1; i < n && i < size; i++)
         out[i] = (char)(out[i] >= 'A' && out[i] <= 'Z' ? out[i] - 'A' + 'a' : out[i]);
     return 1;
+}
+
+// ---- round TO (alpha A7): this PC's Track Packs tracks for the hub (PUT /v1/me/tracks) ----
+
+namespace {
+
+/** The installed tracks' text (PcHubInstalledTracks) and what it was made from. */
+char gInstalled[kPcHubInstalledMax];
+unsigned int gInstalledGen = ~0u;
+int gInstalledCount = -1;
+int gInstalledListed;
+
+/**
+ * The content hash of pack track @p engine in its pack's manifest (mount @p mount's folder: manifest.json beside its
+ * DATA, as tools/tracks/convert_pack.py writes it), its first kPcHubPackHashHex hex digits into @p hex. @return 1
+ */
+int ManifestHash(int mount, const char* engine, char* hex)
+{
+    const char* dir = PlatOverlayMountDir(mount);
+    if (!dir)
+        return 0;
+    char path[1100], key[24];
+    snprintf(path, sizeof path, "%s" SAVEFS_SEP "manifest.json", dir);
+    unsigned char* data = 0;
+    unsigned int size = 0;
+    if (SaveFsReadAll(path, &data, &size) < 0 || !data)
+        return 0;
+    // the writer's own layout (json.dumps, sorted keys): "tracks": {"<ENGINE>": {"clock": .., "files": {..},
+    // "hash": "<64 hex>", ...}}; the files' keys are "<ENGINE>.JSON" ..., so the first "hash" after the key is its
+    char* text = (char*)realloc(data, size + 1);
+    int ok = 0;
+    if (text) {
+        text[size] = 0;
+        snprintf(key, sizeof key, "\"%s\": {", engine);
+        const char* at = strstr(text, key);
+        const char* h = at ? strstr(at, "\"hash\": \"") : 0;
+        if (h) {
+            h += 9;
+            int n = 0;
+            while (n < kPcHubPackHashHex && ((h[n] >= '0' && h[n] <= '9') || (h[n] >= 'a' && h[n] <= 'f')))
+                n++;
+            if (n == kPcHubPackHashHex) {
+                memcpy(hex, h, n);
+                hex[n] = 0;
+                ok = 1;
+            }
+        }
+    }
+    free(text ? text : (char*)data);
+    return ok;
+}
+
+} // namespace
+
+const char* PcHubInstalledTracks(int* count)
+{
+    int n = PcPacksScan();
+    unsigned int gen = PcPackmanGeneration();
+    if (gen != gInstalledGen || n != gInstalledCount) {
+        gInstalledGen = gen, gInstalledCount = n;
+        int len = 0, listed = 0, hashed = 0;
+        gInstalled[0] = 0;
+        for (int p = 0; p < kPcPackCount; p++) {
+            for (int i = 0; i < PcPacksCount(p); i++) {
+                const PcPackTrack* t = PcPacksTrack(p, i);
+                char path[48], hex[kPcHubPackHashHex + 1] = "";
+                snprintf(path, sizeof path, "/DATA/WORLDS/%s.JSON", t->engine);
+                if (!ManifestHash(PlatOverlayMountOf(path), t->engine, hex)) {
+                    // a mount with no manifest (the dev flow's SSX3_MOUNTS of a course's own folder): hashed here,
+                    // as the race's check does (pc/net/track.cpp; about 50 MB, once per change of the packs)
+                    unsigned char h[kPcTrackHashBytes];
+                    if (!PcNetTrackHash(t->engine, h, 0, 0))
+                        continue;
+                    for (int k = 0; k < kPcHubPackHashHex / 2; k++)
+                        snprintf(hex + 2 * k, 3, "%02x", h[k]);
+                    hashed++;
+                }
+                int w = snprintf(gInstalled + len, sizeof gInstalled - len, "%s\"%s\":\"%s\"", listed ? "," : "",
+                                 t->engine, hex);
+                if (w < 0 || len + w >= (int)sizeof gInstalled - 1)
+                    break;
+                len += w, listed++;
+            }
+        }
+        HostLog("hub", "tracks: %d Track Packs tracks here for the hub (%d hashed here, the rest from manifests)",
+                listed, hashed);
+        gInstalledCount = n;
+        gInstalledListed = listed;
+    }
+    if (count)
+        *count = gInstalledListed;
+    return gInstalled;
+}
+
+const char* PcHubNeedsFix(int needs, const PcHubTrack& t, char* out, int size)
+{
+    const char* pack = t.pack >= 0 ? PcPacksName(t.pack) : "its Track Pack";
+    if (needs == kPcHubNeedsUpdate)
+        snprintf(out, size, "Your %s pack is another conversion: update it in Track Packs (main menu).", pack);
+    else if (needs)
+        snprintf(out, size, "You need %s for %s: add it in Track Packs (main menu).", pack, t.title);
+    else if (size > 0)
+        out[0] = 0;
+    return out;
 }

@@ -15,7 +15,7 @@
 #                             [--save fixture|DIR] [--humans 1-6] [--track N | --showoff LOC] [--dev-track CODE:MOUNT]
 #                             [--env K=V]... [--you-env K=V]... [--race-wait S] [--lobby] [--rules SPEC]
 #                             [--browse STEPS] [--third] [--after STEPS]
-#                             [--end S] [--exit-case]
+#                             [--end S] [--exit-case] [--packs DIR [--bot-tracks SPEC] [--bot-fix S]]
 #
 # EXE: a host_build.py --target win32 ssx3_host.exe (its SDL3.dll: next to it, else play/SDL3.dll). DIR: the results,
 # outside the repos (logs; after a crash, minidumps: game memory; never commit them). P (repeatable; default: default
@@ -127,8 +127,20 @@
 # start it alone (--rules: its format; a Jam starts alone, a Showoff is refused); --after then runs your steps once
 # race 1 is back, e.g. "sleep:4/open:lobby/sleep:2/rules:mode=showoff/sleep:2/ready/start:1/sleep:8" (a solo
 # Showoff: the service's refusal, its words a toast, "ui: lobby: start refused: ..." in your log).
+# Round TO (HUB.md section 47, alpha A7): --packs DIR (a converted pack set on the Windows side: DIR/ssx and
+# DIR/tricky, each with its manifest.json, as the game's Track Packs folder holds them) gives the stub --packs DIR
+# (its lobbies' Track Packs tracks; each pack race's server mounts its pack) and every client SSX3_PACKS_DIR=DIR (its
+# installed packs: PUT /v1/me/tracks from their manifests); --rules then takes pack=ENGINE (e.g.
+# pack=TRK_GARI/mode=jam/heats=2; the host's steps wait for the hub's catalogue first: packs:1). --bot-tracks SPEC
+# (with --bots): which pack tracks each HTTP-only partner says it has (default all; hub_bots.py --tracks: partner1=none,
+# partner2=other: no pack / another conversion); --bot-fix S: S seconds after their sign-in they all have them.
+# With --bot-fix the host starts twice: the first start must be refused with the marks' words (the client's "ui:
+# lobby: start refused: ... needs ..." line, its "Track Packs: ..." marks line and the stub's "start refused"), the
+# second, once the marks clear ("everyone has the track"), races. Every pack run checks the race's descriptor has its
+# track line and that the race's server and every client loaded that track (check_pack_race).
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
+PACKS= BOTTRACKS= BOTFIX=
 EXE= OUT= PORT=47900 EVERY=0 PROFILES=() NORACE=0 SAVE= HUMANS=2 LOOKS=0 LSEED=0 CRASH= TRACK= SHOWOFF= ENVS=() YENVS=()
 RACEWAIT=600 LOBBY=0 RULES= BROWSE= THIRD=0 ENDS= NEXT= ALPHA=0 BOTS=0 EXITCASE=0 AFTER=
 while [ $# -gt 0 ]; do
@@ -162,6 +174,9 @@ while [ $# -gt 0 ]; do
         --alpha) ALPHA=1; shift;;
         --bots) BOTS=$2; shift 2;;
         --exit-case) EXITCASE=1; LOBBY=1; shift;;
+        --packs) PACKS=$2; shift 2;;
+        --bot-tracks) BOTTRACKS=$2; shift 2;;
+        --bot-fix) BOTFIX=$2; shift 2;;
         *) echo "usage: $0 --exe EXE --out DIR [--profile default|pc|FILE]... [--port P] [--frames N] [--no-race]" \
                 "[--save fixture|DIR] [--humans 2|6 [--looks [--looks-seed S]]] [--server-crash load|end|T]" \
                 "[--track N | --showoff LOC] [--dev-track CODE:MOUNT] [--env K=V]... [--race-wait S]" >&2
@@ -196,6 +211,13 @@ if [ $EXITCASE = 1 ]; then              # round HL: a lobby of two, the partner 
     BOTS=1
 fi
 case $TRACK in ''|[0-4]) ;; *) echo "$0: --track 0-4 (an SSX 3 race location)" >&2; exit 2;; esac
+if [ -n "$PACKS" ]; then                # round TO: a pack set the Windows side reads (the stub, the clients)
+    [ -f "$PACKS/tricky/manifest.json" ] || [ -f "$PACKS/ssx/manifest.json" ] \
+        || { echo "$0: --packs $PACKS: no tricky/ or ssx/ manifest.json" >&2; exit 2; }
+    WPACKS=$(wslpath -w "$PACKS") || exit 2
+fi
+{ [ -z "$BOTTRACKS" ] && [ -z "$BOTFIX" ]; } || { [ -n "$PACKS" ] && [ "$BOTS" -gt 0 ]; } \
+    || { echo "$0: --bot-tracks / --bot-fix need --packs and --bots" >&2; exit 2; }
 case $SHOWOFF in ''|[5-9]|1[0-3]) ;; *) echo "$0: --showoff 5-13 (a trick event's location)" >&2; exit 2;; esac
 case $CRASH in ''|load|end|[0-9]*) ;; *) echo "$0: --server-crash load, end or a race tick" >&2; exit 2;; esac
 [ -z "$SAVE" ] || [ "$SAVE" = fixture ] || [ -d "$SAVE/mc0" ] || { echo "$0: --save $SAVE: no mc0 folder" >&2; exit 2; }
@@ -221,6 +243,7 @@ pc_profile() {
 extra_env() {
     local kv
     for kv in "${ENVS[@]}"; do printf 'set "%s"\r\n' "$kv"; done
+    [ -z "$PACKS" ] || printf 'set "SSX3_PACKS_DIR=%s"\r\n' "$WPACKS"     # round TO: the client's installed packs
 }
 
 # run_profile NAME PORT: one profile's run; its lines on stdout, FAIL=1 on a failure
@@ -248,6 +271,11 @@ run_profile() {
         partners=$(echo $partners | tr ' ' '\n' | head -n $((HUMANS - 1 - BOTS)) | paste -sd ' ')
     fi
     [ -n "$RULES" ] && hubtest="${hubtest/create,/create,rules:$RULES,}"    # round OL1b: the host's rules first
+    [ -n "$PACKS" ] && hubtest="${hubtest/create,/create,packs:1,}"         # round TO: the hub's catalogue first
+    if [ -n "$BOTFIX" ]; then           # round TO: the first start refused (the marks), the second races
+        local st1; st1=$(echo "$hubtest" | tr , '\n' | grep -m1 '^start:')
+        hubtest="${hubtest/,$st1/,sleep:4,$st1,sleep:$((BOTFIX + 10)),$st1}"
+    fi
     [ -n "$BROWSE" ] && hubtest="${hubtest/,ready/,${BROWSE//\//,},ready}"   # round TB: the host's browsing, then ready
     [ $EXITCASE = 1 ] && hubtest="create"   # round HL: the lobby only (its member's game exits)
     local toggle=0                      # round HL (fork issue #18): a lobby of two's results, both views
@@ -364,6 +392,7 @@ EOB
         --vote 15 --device-interval 1 --ctl $wdir\\stub.ctl --runs $wdir\\runs --member-timeout 20 \
         --race-ports $((port - 400)) $code ${CRASH:+--server-env SSX3_NET_SERVER_CRASH=$CRASH} \
         ${TRACK:+--track $TRACK} ${SHOWOFF:+--showoff $SHOWOFF} ${ENVS[*]/#/--server-env } $auth \
+        ${PACKS:+--packs $WPACKS} \
         > $wdir\\stub.log 2>&1" < /dev/null > /dev/null 2>&1 &)
     sleep 3
     local riders="you $partners ${bots//,/ }"
@@ -379,6 +408,7 @@ EOB
     if [ -n "$bots" ]; then             # round AH: the HTTP-only riders join K7M2QA once you created it
         (cd /mnt/c && cmd.exe /d /c "py -3 $wdir\\hub_bots.py --hub http://127.0.0.1:$port --roles $bots \
             --join K7M2QA $([ $ALPHA = 1 ] && echo "--alpha --invites $wdir\\invites.txt") --delay 25 \
+            ${PACKS:+--packs $WPACKS} ${BOTTRACKS:+--tracks $BOTTRACKS} ${BOTFIX:+--tracks-fix $BOTFIX} \
             $([ "$HUMANS" = 2 ] && [ $LOBBY = 0 ] && echo --queue) \
             --stop $wdir\\bots.stop > $wdir\\bots.log 2>&1" < /dev/null > /dev/null 2>&1 &)
     fi
@@ -407,6 +437,11 @@ EOB
         "ui: lobby: match found|1|240|the lobby: two riders, started"
         "race hand-off: race [0-9]* accepted|1|120|the lobby's race 1" "back from race|1|$RACEWAIT|race 1 over")
     [ $EXITCASE = 1 ] && steps=("${steps[@]:0:4}")     # round HL: the lobby only (exit_case: no race)
+    [ -n "$BOTFIX" ] && steps=("${steps[@]:0:4}"       # round TO: the marks, the start refused, the marks cleared
+        "lobby [A-Z0-9]*: Track Packs: .* needs|1|120|the lobby marks the riders without the track"
+        "ui: lobby: start refused: .*need|1|120|the first start refused with the marks' words"
+        "lobby [A-Z0-9]*: Track Packs: everyone has the track|1|$((BOTFIX + 90))|the marks cleared (--bot-fix)"
+        "${steps[@]:4}")
     [ $toggle = 1 ] && steps+=("ui: lobby: results: the gaps to the leader|1|60|the results compared (open:gaps)"
         "ui: lobby: results: each rider's score or time|1|30|the results' own scores or times again (open:times)")
     if [ -n "$AFTER" ]; then            # round LB3: --after's last step other than a sleep, run (each logs a line)
@@ -548,11 +583,56 @@ EOB
     { [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ]; } && [ $EXITCASE = 0 ] && check_rules "$name" "$r" "$roles"
     [ -n "$ENDS" ] && check_end "$name" "$r" "$roles"
     grep -aqs '^freeride 1' "$r"/race*.race.txt && check_freeride "$name" "$r" "$roles"
+    [ -n "$PACKS" ] && check_pack_race "$name" "$r" "$roles"       # round TO
     cp "$ldir"/records_*.json "$r/" 2> /dev/null
     check_records "$name" "$r"                  # round LB1 (fork issue #20)
     # round LB3 (round SJ: when --after opens a Records view)
     case $AFTER in *open:records*|*open:bests*) check_records_ui "$name" "$r";; esac
     rm -rf "$ldir"
+}
+
+# check_pack_race NAME DIR ROLES (round TO, HUB.md 47): each race of a --packs run: a Track Packs race's descriptor
+# has its track line; the race's server and every client that raced it loaded that track ("the race's imported
+# track: ... loads ENGINE at location 22") and hashed it to the same short hash as the line's ("... hashed in N ms:
+# HEX"); an SSX 3 race (no track line): a note.
+check_pack_race() {
+    local name=$1 r=$2 roles=$3 out
+    out=$(python3 - "$r" "$roles" <<'PY'
+import glob, os, re, sys
+r, roles = sys.argv[1], sys.argv[2].split()
+for f in sorted(glob.glob(os.path.join(r, "race*.race.txt"))):
+    d = open(f, errors="replace").read()
+    m = re.search(r"^track (\w+) (\w+) (\w+) ([0-9a-f]{64})$", d, re.M)
+    race = os.path.basename(f)[:-len(".race.txt")]
+    if not m:
+        print(f"note: {race}: an SSX 3 race (no track line)")
+        continue
+    game, engine, world, h = m.groups()
+    logs = {"server": f[:-len(".race.txt")] + ".server.log"}
+    logs.update({nm: os.path.join(r, nm + ".log") for nm in roles})
+    bad, seen = [], []
+    for who, path in logs.items():
+        text = open(path, errors="replace").read() if os.path.isfile(path) else ""
+        loads = re.findall(r"the race.s imported track: .* loads ([A-Z0-9_]+?)(?:_[FRS])? at location 22", text)
+        hashes = re.findall(r"the race.s imported track ([A-Z0-9_]+) \(.*?\): \d+ files, .* ms: ([0-9a-f]+)", text)
+        if who == "server" or loads:
+            if engine not in loads:
+                bad.append(f"{who} did not load {engine}")
+            elif not any(e == engine and h.startswith(x) for e, x in hashes):
+                bad.append(f"{who}'s hash of {engine} is not the line's ({[x for e, x in hashes if e == engine][:1]})")
+            else:
+                seen.append(who)
+    if bad or "server" not in seen or len(seen) < 2:
+        print(f"FAIL: {race}: track {game} {engine} {world}: " + ("; ".join(bad) or f"loaded by {seen} only"))
+    else:
+        print(f"ok: {race}: track {game} {engine} {world} {h[:12]}: loaded by {', '.join(seen)}, the same hash")
+PY
+)
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        echo "[$name] $line"
+        case $line in FAIL:*) FAIL=1;; esac
+    done <<< "$out"
 }
 
 # check_records_ui NAME DIR (round LB3, fork issue #20): every board you's Records views showed with rows ("ui:

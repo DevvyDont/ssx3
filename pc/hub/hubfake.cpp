@@ -608,6 +608,9 @@ struct FakeBackend : public PcHubBackend {
             if (r.flag && !voteState.mine)
                 voteYes(kYouId);
             break;
+        case kPcHubReqTracks:                               // round TO: no Track Packs on the made-up hub
+            at(100, kActReply, 0, &r);
+            break;
         default:
             at(100, kActReply, 0, &r, kPcHubNotAllowed);
             break;

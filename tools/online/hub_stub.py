@@ -1260,18 +1260,21 @@ EVENT_NAMES = {"race": "Race", "slopestyle": "Slopestyle", "bigair": "Big Air", 
 Course = collections.namedtuple("Course", "location type peak modes title", defaults=(None,))
 MODES = ("race", "jam", "showoff", "freeride")
 MODE_NAMES = {"race": "Race", "jam": "Jam", "showoff": "Showoff", "freeride": "Free Ride"}
-TYPES = ("race", "slopestyle", "bigair", "superpipe", "backcountry", "marathon")
+TYPES = ("race", "slopestyle", "bigair", "superpipe", "backcountry", "marathon", "pack")
 TYPE_NAMES = {"race": "Race", "slopestyle": "Slopestyle", "bigair": "Big Air", "superpipe": "Super Pipe",
-              "backcountry": "Backcountry", "marathon": "Marathon"}
+              "backcountry": "Backcountry", "marathon": "Marathon", "pack": "Track Packs"}
 TYPE_EVENTS = {"race": {"race": "race", "freeride": "freeride"},
                "slopestyle": {"jam": "slopestyle", "showoff": "slopestyle", "freeride": "freeride"},
                "bigair": {"jam": "bigair", "showoff": "bigair", "freeride": "freeride"},
                "superpipe": {"jam": "superpipe", "showoff": "superpipe", "freeride": "freeride"},
                "backcountry": {"race": "race", "jam": "bcjam", "showoff": "bcjam", "freeride": "freeride"},
                # round MR (fork issue #24): the peak runs; Free Ride from the run's top is the backcountry's
-               "marathon": {"race": "peakrace", "jam": "peakjam", "showoff": "peakjam", "freeride": "freeride"}}
+               "marathon": {"race": "peakrace", "jam": "peakjam", "showoff": "peakjam", "freeride": "freeride"},
+               # round TO (alpha A7): a Track Packs track (no COURSES row: the box's catalogue, PACKS): its Race, its
+               # Slopestyle as Jam or Showoff, its Free Ride
+               "pack": {"race": "race", "jam": "slopestyle", "showoff": "slopestyle", "freeride": "freeride"}}
 TYPE_DEFAULT = {"race": "race", "slopestyle": "jam", "bigair": "jam", "superpipe": "jam", "backcountry": "freeride",
-                "marathon": "race"}
+                "marathon": "race", "pack": "race"}
 COURSES = [
     Course(0, "race", 1, ("race", "freeride")),                          # Snow Jam
     Course(1, "race", 1, ("race", "freeride")),                          # Metro-City
@@ -1440,8 +1443,9 @@ def rules_fit(rules, event, location):
             r["start"] = 0 if location in FREERIDE_STARTS else -1
         if r["session"] not in TIMERS:
             r["session"] = 600
-        if 0 <= location <= 13:     # round FC: a course's finish line starts the rider's next run (the trick courses'
-            r["finish"] = 1         # bottoms and some race courses' lead nowhere: MODES_ONLINE.md 17.2)
+        if 0 <= location <= 13 or location == 22:   # round FC: a course's finish line starts the rider's next run
+            r["finish"] = 1         # (the trick courses' bottoms and some race courses' lead nowhere: MODES_ONLINE.md
+                                    # 17.2); round TO: a Track Packs course (location 22) too, as TN's server rides it
     else:
         r.update({"start": -1, "session": 0, "finish": 1})
     return r
@@ -1468,10 +1472,10 @@ def track_problem(track, event=None):
         pack, loc = int(track.get("pack", -1)), int(track.get("location", 0))
     except (TypeError, ValueError):
         return "That track is not valid."
-    if pack >= 0:
-        return "Track Packs tracks can't be raced online yet."
     if event is not None and event not in EVENT_CODES:
         return f"There is no event {event!r}."
+    if pack >= 0:                       # round TO (alpha A7): the box's catalogue (PACKS) and what it offers there
+        return pack_problem(track, event)
     title = track.get("title") or f"location {loc}"
     c = course_of(track, strict=True)
     if c is None:
@@ -1493,10 +1497,192 @@ def mode_problem(track, rules):
     row of the track table offers, in the player's words; None when it is (or TRACK has no row: track_problem's)."""
     c = course_of(track)
     mode = lobby_mode(track_event(track), (rules or {}).get("format"))
+    row = pack_row(track)                       # round TO: a Track Packs track's modes are its catalogue row's
+    if row is not None and mode not in row["modes"]:
+        return f"{MODE_NAMES[mode]} doesn't run on {row['title']} ({PACK_NAMES[row['game']]})."
     if c is None or mode in c.modes:
         return None
     title = track.get("title") or f"location {c.location}"
     return f"{MODE_NAMES[mode]} doesn't run on {title}."
+
+
+# ---- round TO (alpha A7): the hub's Track Packs (docs/online/HUB.md section 47) -------------------------------------
+# The box converts its own Tricky and SSX (2000) discs with the release's converter into a pack set (`ssx3-ops
+# packs-build`: /srv/ssx3/packs/<converter>/{ssx,tricky}/, each pack's folder with its manifest.json, as
+# tools/tracks/convert_pack.py writes it on a player's PC); --packs DIR names the set. At the start, and on the admin's
+# `packs reload`, the hub reads each manifest: the tracks a private lobby offers, in the Track Packs menu's order (SSX
+# (2000)'s, then SSX Tricky's: the client's PcPack order; each pack by its manifest's "order"), each with its game,
+# engine, title, modes and content hash. What a pack track offers (row["modes"]): Race where it has a race world;
+# Slopestyle as Jam or Showoff where it has a freestyle world and a Showoff clock (the manifest's "clock", 1/100 s;
+# Tricky's Untracked has none); Free Ride (private lobbies only, as SSX 3's). Never Quick Match (SSX 3's only).
+# A member says which pack tracks it has (PUT /v1/me/tracks: engine -> the first PACK_HASH_SHOWN hex digits of its
+# content hash, from its manifests); a member without the lobby's pack track, or with another conversion, is marked
+# (`needs`: "pack" or "update") and the host's start is refused with the reason. The race server mounts the track's
+# pack folder (SSX3_MOUNTS; the sandbox reads it) and checks the descriptor's `track` line itself (SESSION.md 38).
+PACK_GAMES = {"ssx": 0, "tricky": 1}            # a track's `pack`: the client's PcPack (kPcPackSsx 0, kPcPackTricky 1)
+PACK_GAME_OF = {v: k for k, v in PACK_GAMES.items()}
+PACK_NAMES = {"ssx": "SSX (2000)", "tricky": "SSX Tricky"}
+PACK_WORLDS = {"race": "race", "slopestyle": "freestyle", "freeride": "freeride"}   # event: the track line's world
+PACK_HASH_SHOWN = 16                            # the hex digits of a content hash a client sends, and /v1 shows
+PACK_TRACKS_MAX = 128                           # the tracks a client may name
+TRACK_MARK = b"the race's imported track"       # round TN: in a race server that takes the descriptor's track line
+ENGINE_RE = re.compile(r"[A-Z0-9_]{1,11}")
+HEX_RE = re.compile(r"[0-9a-f]{8,64}")
+PACKS = {"dir": "", "set": "", "tracks": [], "notes": []}   # the catalogue (packs_load); tracks in the menu's order
+
+
+def packs_load(root):
+    """Reads the pack set ROOT (--packs: ROOT/<game>/manifest.json and ROOT/<game>/DATA/WORLDS, the converted
+    folders) into PACKS, then the boards (boards_refresh). A track is listed with the modes whose worlds are there; a
+    pack without a manifest, or one this hub cannot read, is left out (logged). None when this hub's race server
+    has no imported tracks (before round TN). @return the tracks listed"""
+    real = os.path.realpath(root) if root else ""
+    tracks, notes = [], []
+    if real and ARGS is not None and ARGS.exe and not server_keys().get("tracks"):
+        notes.append("the race server takes no imported track (before round TN): no Track Packs")
+        real = ""
+    for game in sorted(PACK_GAMES, key=PACK_GAMES.get) if real else ():
+        d = os.path.join(real, game)
+        try:
+            with open(os.path.join(d, "manifest.json"), "rb") as f:
+                m = json.loads(f.read().decode("utf-8"))
+        except FileNotFoundError:
+            notes.append(f"{game}: no pack")
+            continue
+        except (OSError, ValueError) as e:
+            notes.append(f"{game}: its manifest is unreadable ({e.__class__.__name__})")
+            continue
+        if not isinstance(m, dict) or m.get("format") != 1 or m.get("pack") != game \
+                or not isinstance(m.get("tracks"), dict):
+            notes.append(f"{game}: not a manifest of format 1 for this pack")
+            continue
+        worlds, rows = os.path.join(d, "DATA", "WORLDS"), []
+        for engine, t in sorted(m["tracks"].items()):
+            if not ENGINE_RE.fullmatch(str(engine)) or not isinstance(t, dict) \
+                    or not HEX_RE.fullmatch(str(t.get("hash", ""))) or len(t["hash"]) != 64 \
+                    or not isinstance(t.get("modes"), list) \
+                    or not os.path.isfile(os.path.join(worlds, engine + ".JSON")):
+                notes.append(f"{game}: {engine}: left out (its entry or its files)")
+                continue
+            has = lambda k: os.path.isfile(os.path.join(worlds, f"{engine}_{k}.BIG"))      # noqa: E731
+            try:
+                clock, order = int(t.get("clock") or 0), int(t.get("order") or 0)
+            except (TypeError, ValueError):
+                clock = order = 0
+            modes = (["race"] if "race" in t["modes"] and has("R") else []) \
+                + (["jam", "showoff"] if "freestyle" in t["modes"] and has("S") and clock > 0 else []) \
+                + (["freeride"] if "freeride" in t["modes"] and has("F") else [])
+            if modes:
+                rows.append({"game": game, "pack": PACK_GAMES[game], "engine": engine,
+                             "title": str(t.get("title") or engine)[:31], "modes": tuple(modes), "hash": t["hash"],
+                             "order": order, "clock": clock, "dir": d})
+        rows.sort(key=lambda r: (r["order"] or 1 << 20, r["title"]))     # (the menu's: the JSON's order, the title)
+        tracks += rows
+    PACKS.update(dir=real, set=os.path.basename(real), tracks=tracks, notes=notes)
+    boards_refresh()
+    if root:
+        log(f"packs: {real or root}: {len(tracks)} tracks ("
+            + ", ".join(f"{PACK_NAMES[g]} {sum(r['game'] == g for r in tracks)}" for g in sorted(PACK_GAMES))
+            + ")" + (f"; {'; '.join(notes)}" if notes else ""))
+    return len(tracks)
+
+
+def pack_row(track):
+    """The catalogue's row of TRACK (a Track Packs track: its `pack` and `engine`), or None."""
+    try:
+        pack = int(track.get("pack", -1))
+    except (TypeError, ValueError, AttributeError):
+        return None
+    eng = str(track.get("engine", ""))
+    return next((r for r in PACKS["tracks"] if r["pack"] == pack and r["engine"] == eng), None) if pack >= 0 else None
+
+
+def pack_problem(track, event=None):
+    """track_problem's Track Packs half: why TRACK cannot run online with EVENT (None: its own), or None."""
+    row = pack_row(track)
+    title = str(track.get("title") or track.get("engine") or "That track")
+    if row is None:
+        return f"{title} isn't one of this hub's Track Packs tracks." if PACKS["tracks"] else \
+            "Track Packs tracks can't be raced on this hub yet."
+    runs = [TYPE_EVENTS["pack"][m] for m in row["modes"]]
+    if event is not None and event not in runs:
+        return (f"{EVENT_NAMES[event]} doesn't run on {row['title']} ({PACK_NAMES[row['game']]}): it offers "
+                f"{', '.join(MODE_NAMES[m] for m in row['modes'])}.")
+    own = track_event(track)
+    if own not in runs:
+        return f"{EVENT_NAMES.get(own, own)} doesn't run on {row['title']} ({PACK_NAMES[row['game']]})."
+    if event is not None and event != own:
+        return f"{EVENT_NAMES[event]} on {row['title']} needs the track's mode {pack_mode(event)}."
+    return None
+
+
+def pack_track_clean(track):
+    """A Track Packs track as the hub keeps it: the catalogue's title, location 22, type "pack" (a client's own
+    title and location are not trusted). TRACK unchanged when it is not one."""
+    row = pack_row(track)
+    if row is not None:
+        track.update(title=row["title"], location=22, type="pack")
+    return track
+
+
+def pack_need(acc, track):
+    """What ACC lacks to race TRACK: "" (nothing; an SSX 3 track), "pack" (no such track: the pack is not added), or
+    "update" (another conversion: its content hash differs)."""
+    row = pack_row(track)
+    if row is None:
+        return ""
+    have = (acc.tracks or {}).get(row["engine"], "")
+    if not have:
+        return "pack"
+    return "" if row["hash"][:PACK_HASH_SHOWN] == have[:PACK_HASH_SHOWN] else "update"
+
+
+PACK_WORDS_MAX = 95     # the client's text field (pc/hub/hub.h kPcHubTextMax, 96 with its NUL)
+
+
+def pack_need_words(needs, track):
+    """The host's refusal (and the members' popup) for NEEDS ([(account, need)]) on TRACK, in the player's words: the
+    names when they fit the client's text field (PACK_WORDS_MAX), else how many (each member's row has its mark)."""
+    row = pack_row(track)
+    pack = PACK_NAMES[row["game"]] if row else "the Track Pack"
+    title = row["title"] if row else "this track"
+    out = []
+    for need, verb in (("pack", f"{pack} for {title}"), ("update", f"to update {pack}")):
+        names = [a.name for a, n in needs if n == need]
+        if names:
+            out.append(f"{', '.join(names)} {'needs' if len(names) == 1 else 'need'} {verb}")
+    if not out:
+        return ""
+    words = "; ".join(out)
+    for tail in (" (Track Packs).", "."):
+        if len(words) + len(tail) <= PACK_WORDS_MAX:
+            return words + tail
+    return f"{len([1 for _, n in needs if n])} riders need {pack} for {title} (Track Packs): see the roster."
+
+
+def tracks_of(body, acc):
+    """PUT /v1/me/tracks: the pack tracks ACC's client has ({engine: content hash's first hex digits}, from its
+    manifests). @return whether they changed"""
+    t = body.get("tracks")
+    if not isinstance(t, dict) or len(t) > PACK_TRACKS_MAX:
+        raise Fail(400, "bad_request", "Bad tracks.")
+    out = {}
+    for k, v in t.items():
+        if not isinstance(k, str) or not ENGINE_RE.fullmatch(k) or not isinstance(v, str) or not HEX_RE.fullmatch(v):
+            raise Fail(400, "bad_request", "Bad tracks.")
+        out[k] = v[:PACK_HASH_SHOWN]
+    changed = out != acc.tracks
+    acc.tracks = out
+    return changed
+
+
+def pack_track_json(row, acc=None):
+    """A catalogue track as /v1 gives it (the lobby's track browser): its game, engine, title, modes, the content
+    hash's first PACK_HASH_SHOWN hex digits, its place in the menu, and what ACC lacks for it (`needs`)."""
+    t = {"pack": row["pack"], "engine": row["engine"]}
+    return {"game": row["game"], "pack": row["pack"], "engine": row["engine"], "title": row["title"],
+            "modes": list(row["modes"]), "hash": row["hash"][:PACK_HASH_SHOWN], "order": row["order"],
+            "needs": pack_need(acc, t) if acc is not None else ""}
 
 
 # ---- round SJ: who a race holds (docs/online/HUB.md section 43) ----------------------------------------------------
@@ -1719,6 +1905,7 @@ def server_keys():
         SERVER_KEYS["jam"] = b"format jam is not available yet" not in exe and bool(exe)
         SERVER_KEYS["jam_two"] = OLD_JAM_REFUSAL in exe      # round SJ: a server before SJ: a Jam of 2-6 only
         SERVER_KEYS["ubers"] = UBERS_MARK in exe             # round DS: the descriptor's ubers lines
+        SERVER_KEYS["tracks"] = TRACK_MARK in exe            # round TN: the descriptor's track line (Track Packs)
         log(f"race server: Jam {'runs' if SERVER_KEYS['jam'] else 'not available yet (round OM1b)'}"
             + (" (2-6 humans: a race server before round SJ)" if SERVER_KEYS["jam_two"] else ""))
     return SERVER_KEYS
@@ -1776,6 +1963,8 @@ class Account:
         # steps (NTP, a VM's time sync) never cuts an absence short or stretches it
         self.seen = time.monotonic()
         self.stale_lobby = None
+        self.tracks = None                     # round TO: the pack tracks its client has ({engine: hash's first
+                                               # hex digits}: PUT /v1/me/tracks); None: it sent none (none, then)
 
 
 class State:
@@ -2138,8 +2327,8 @@ def find_one(what):
 def adm_help(w, rest):
     return ("commands: status | invite [NOTE] | invites | uninvite NOTE | accounts | kick WHO | ban WHO [REASON] | "
             "unban WHO | delete WHO | revoke WHO|all | expire WHO|all | maintenance MESSAGE | maintenance off | "
-            "max-races N | races | end CODE|all | records ... (round LB1: `records help`)   (WHO: an account id, a "
-            "rider name or discord:ID)")
+            "max-races N | races | end CODE|all | records ... (round LB1: `records help`) | packs [reload] (round "
+            "TO)   (WHO: an account id, a rider name or discord:ID)")
 
 
 def adm_status(w, rest):
@@ -2688,7 +2877,7 @@ FIELD_TYPES = {"name": str, "provider": str, "device_code": str, "refresh": str,
                "ready": (bool, int), "again": (bool, int), "member": int, "mode": int, "format": str, "rider": int,
                "event": str, "visibility": (int, str), "region": (int, str), "pool": int, "empty_slots": int,
                "riders": list, "looks": list, "cosmetics": list,
-               "settings": dict, "track": dict, "rules": dict, "text": str, "kind": str}
+               "settings": dict, "track": dict, "rules": dict, "text": str, "kind": str, "tracks": dict}
 TRACK_KEYS = {"pack": int, "location": int, "engine": str, "title": str, "mode": int, "format": str,
               "type": str}             # round TB: an SSX 3 track's type (TYPES), its track table row with the location
 SETTINGS_KEYS = ("track", "rules", "empty_slots", "visibility", "region")
@@ -2752,17 +2941,19 @@ def at_cap():
     return S.max_races > 0 and len(live_races()) >= S.max_races
 
 
-def member_json(acc, order=0, assigned=-1, host=False, ready=False, again=False):
+def member_json(acc, order=0, assigned=-1, host=False, ready=False, again=False, needs=""):
+    """A rider's row. Round TO: `needs`, what they lack to race the lobby's Track Packs track ("" nothing, "pack",
+    "update": pack_need)."""
     return {"id": acc.id, "name": acc.name, "level": 0, "progress": 0, "riders": acc.riders, "looks": acc.looks,
             "order": order,
-            "assigned": assigned, "host": host, "ready": ready, "again": again}
+            "assigned": assigned, "host": host, "ready": ready, "again": again, "needs": needs}
 
 
 def ai_json(character=-1):
     """An AI rider's row; round HL (fork issue #9): its character, the race's pick (-1: not known)."""
     return {"id": -1, "name": "AI rider", "level": 0, "progress": 0, "riders": [-1] * 6, "looks": [[]] * 6,
             "order": 0, "assigned": character,
-            "host": False, "ready": False, "again": False}
+            "host": False, "ready": False, "again": False, "needs": ""}
 
 
 def assign(humans):
@@ -2833,8 +3024,10 @@ class Lobby:
 
     def json(self):
         picks = lobby_picks(self)               # fork issue #54: the race's assignment, as it stands
+        track = self.settings.get("track") or {}
         return {"id": self.id, "code": self.code, "state": self.state, "settings": self.settings,
-                "members": [member_json(a, o, picks[a.id], a is self.host, r) for a, _, r, o in self.members]}
+                "members": [member_json(a, o, picks[a.id], a is self.host, r, needs=pack_need(a, track))
+                            for a, _, r, o in self.members]}
 
     def broadcast(self):
         for a, *_ in self.members:
@@ -2955,9 +3148,13 @@ class Race:
         mode, event = event_codes(self.event, int(self.track.get("location", 0)))
         if ARGS is not None and ARGS.test_force_event:     # round HL2: tests only: another event's codes
             mode, event = EVENT_CODES[ARGS.test_force_event]
-        # Free Ride is the career path's (MODES_ONLINE.md 1.3, 8.1); round MR: a Marathon run too (the peak runs')
-        path = 0 if self.event == "freeride" or self.event in MARATHON else 2
-        lines = ["ssx3race 1", f"location {self.track.get('location', 0)}", f"path {path}", f"mode {mode}",
+        # Free Ride is the career path's (MODES_ONLINE.md 1.3, 8.1); round MR: a Marathon run too (the peak runs').
+        # Round TO: a Track Packs track is location 22 on path 2 in every event (round TN's descriptor, its Free Ride
+        # too), with its track line
+        row = pack_row(self.track)
+        path = 2 if row is not None else 0 if self.event == "freeride" or self.event in MARATHON else 2
+        loc = 22 if row is not None else self.track.get("location", 0)
+        lines = ["ssx3race 1", f"location {loc}", f"path {path}", f"mode {mode}",
                  f"event {event}", "difficulty 0", "race_time 0", "bam 1", f"humans {h}", "mission 0", f"ai {self.ai}",
                  f"riders {n}", "gates 0 1 2 3 4 5", "players 0 1 2 3 4 5", f"seed 0x{self.seed:08x}", "intro 1",
                  "rider_streams 1", "stats_max 1"]
@@ -2976,6 +3173,8 @@ class Race:
         if held:
             log(f"race {self.id}: held back from the descriptor (this race server does not take them yet): "
                 f"{'; '.join(held)}")
+        if row is not None:                     # round TO: the track line (SESSION.md 38): every machine checks it
+            lines.append(f"track {row['game']} {row['engine']} {PACK_WORLDS.get(self.event, 'race')} {row['hash']}")
         for s in range(6):                      # loopback_race.sh's slot lines: humans' characters and names
             human = s < h                       # round HL (fork issue #9): the AI riders' characters too
             ch = self.chars[s] if human else self.ai_chars[s - h] if s < n else 4
@@ -3038,6 +3237,10 @@ class Race:
         for kv in ARGS.server_env:
             k, _, v = kv.partition("=")
             env[k] = v
+        row = pack_row(self.track)              # round TO: a Track Packs race mounts its pack's folder (only that)
+        self.pack_dir = row["dir"] if row is not None else ""
+        if self.pack_dir:
+            env["SSX3_MOUNTS"] = self.pack_dir
         self.env = env
         self.log_path = os.path.join(self.dir, "server.log")
         self.launch()
@@ -3054,6 +3257,7 @@ class Race:
         argv = [ARGS.exe]
         if ARGS.sandbox:
             ro = [os.path.dirname(os.path.abspath(self.env["SSX3_ISO"]))] if self.env.get("SSX3_ISO") else []
+            ro += [self.pack_dir] if getattr(self, "pack_dir", "") else []      # round TO: its pack, read only
             argv = [sys.executable, "-I", ARGS.sandbox, "--race", self.dir] \
                 + [x for p in ro + ARGS.sandbox_ro for x in ("--ro", p)] \
                 + (["--optional"] if ARGS.sandbox_optional else []) + ["--", ARGS.exe]
@@ -3701,8 +3905,8 @@ def iso(t):
 def board_catalogue():
     """The boards: one per COURSES row and board mode (a Race; a trick event's Jam: a solo run is a Jam of one; round
     LE: a Showoff's runs go on its event's Jam board, each row tagged by run_format). No board: Free Ride (no
-    objective), Track Packs (alpha A7: a board id of their own then, keyed by the track's content hash). @return [dict]
-    in COURSES' order"""
+    objective). Round TO: the Track Packs' boards are pack_boards' (keyed by the track's content hash; boards_refresh
+    puts them after these). @return [dict] in COURSES' order"""
     out = []
     for c in COURSES:
         for mode in ("race", "jam"):
@@ -3716,11 +3920,62 @@ def board_catalogue():
                         "location": c.location, "code": LOCATION_CODES[c.location], "type": c.type, "peak": c.peak,
                         "event": ev, "event_name": EVENT_NAMES[ev], "format": "" if timed else "jam", "title": title,
                         "name": name, "kind": "time_ms" if timed else "score",
-                        "better": "lower" if timed else "higher"})
+                        "better": "lower" if timed else "higher", "engine": "", "hash": "", "current": True})
+    return out
+
+
+def pack_board_id(event, row):
+    """Round TO: a Track Packs track's board for EVENT (race, slopestyle): "<event>-<game>-<the content hash's first 12
+    hex digits>" ("slopestyle-tricky-3f9a1c2b7d10"; ^[a-z0-9-]{1,40}$): a conversion that changes the track's files
+    is another track, with boards of its own."""
+    return f"{event}-{row['game']}-{row['hash'][:12]}"
+
+
+def pack_boards():
+    """Round TO: the boards of the current pack set's tracks (PACKS), in the Track Packs menu's order: a Race board
+    where the track offers Race, a Slopestyle board (Jam; a Showoff's runs go on it tagged, as SSX 3's) where it
+    offers Jam; never Free Ride. Location 22, code "", peak None, type "" (SSX 3's track table types only); `name`
+    says the game ("Snowdream (SSX Tricky) - Race": titles repeat across games)."""
+    out = []
+    for r in PACKS["tracks"]:
+        for mode in ("race", "jam"):
+            if mode not in r["modes"]:
+                continue
+            ev = TYPE_EVENTS["pack"][mode]
+            timed = ev in TIME_EVENTS
+            out.append({"id": pack_board_id(ev, r), "game": r["game"], "pack": r["pack"], "location": 22, "code": "",
+                        "type": "", "peak": None, "event": ev, "event_name": EVENT_NAMES[ev],
+                        "format": "" if timed else "jam", "title": r["title"],
+                        "name": f"{r['title']} ({PACK_NAMES[r['game']]}) - {EVENT_NAMES[ev]}",
+                        "kind": "time_ms" if timed else "score", "better": "lower" if timed else "higher",
+                        "engine": r["engine"], "hash": r["hash"][:12], "current": True})
     return out
 
 
 BOARDS = {b["id"]: b for b in board_catalogue()}
+
+
+def boards_refresh():
+    """Round TO: BOARDS again, in place (its readers hold the dict): SSX 3's (board_catalogue), the current pack set's
+    (pack_boards, the menu's order), then the Track Packs boards the records hold for tracks no longer current (an
+    older conversion: `current` false; their runs stay readable, nothing new goes on them). The current ones go into
+    the records' boards table."""
+    cur = board_catalogue() + pack_boards()
+    ids, old = {b["id"] for b in cur}, []
+    if RECORDS is not None:
+        with RECORDS.mu:
+            rows = RECORDS.db.execute("SELECT id, json FROM boards WHERE game != 'ssx3' ORDER BY rowid").fetchall()
+        for r in rows:
+            try:
+                b = json.loads(r["json"]) if r["id"] not in ids else None
+            except ValueError:
+                b = None
+            if isinstance(b, dict) and b.get("id") == r["id"]:
+                old.append(dict(b, current=False))
+    BOARDS.clear()
+    BOARDS.update((b["id"], b) for b in cur + old)
+    if RECORDS is not None:
+        RECORDS.boards_put(cur)
 
 
 def board_of(race):
@@ -3730,10 +3985,14 @@ def board_of(race):
     a race go on: Race.add_heat_runs (a human's, finished, not AUTO at the finish, above 0; each heat its own run)."""
     if ARGS is not None and ARGS.test_force_event:
         return None, "a test race (--test-force-event)"
-    if int(race.track.get("pack", -1)) >= 0:
-        return None, "a Track Packs track (its boards come with alpha A7)"
     if race.event == "freeride":
         return None, "Free Ride (no objective)"
+    if int(race.track.get("pack", -1)) >= 0:    # round TO: the track's own boards (pack_boards)
+        row = pack_row(race.track)
+        bid = pack_board_id(race.event, row) if row is not None else ""
+        if not BOARDS.get(bid, {}).get("current"):
+            return None, f"no board for {race.event} on the Track Packs track {race.track.get('engine', '')}"
+        return bid, ""
     loc = int(race.track.get("location", 0))
     bid = f"{race.event}-{LOCATION_CODES[loc].lower()}" if 0 <= loc < len(LOCATION_CODES) else ""
     if bid not in BOARDS:
@@ -3806,6 +4065,7 @@ class Records:
     def __init__(self, path, epoch, label="", readonly=False):
         import sqlite3
         self.path, self.epoch, self.mu = path or ":memory:", epoch, threading.Lock()
+        self.readonly = readonly
         if readonly:                            # --records-dump: the file as it is (its open epoch the current)
             self.db = sqlite3.connect(f"file:{urllib.parse.quote(path)}?mode=ro", uri=True, check_same_thread=False)
             self.db.row_factory = sqlite3.Row
@@ -3830,12 +4090,7 @@ class Records:
             self.db.executescript(self.SCHEMA)  # (its own transaction: executescript commits first)
         with self.mu, self.tx():
             self.db.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (str(RECORDS_SCHEMA),))
-            for b in BOARDS.values():
-                self.db.execute("INSERT INTO boards (id, game, pack, location, code, type, peak, event, kind, better, "
-                                "title, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE "
-                                "SET title = excluded.title, json = excluded.json",
-                                (b["id"], b["game"], b["pack"], b["location"], b["code"], b["type"], b["peak"],
-                                 b["event"], b["kind"], b["better"], b["title"], json.dumps(b)))
+            self.boards_write([b for b in BOARDS.values() if b.get("current", True)])
             now = time.time()
             if not self.db.execute("SELECT 1 FROM epochs WHERE id = ?", (epoch,)).fetchone():
                 self.db.execute("UPDATE epochs SET ended_at = ? WHERE ended_at IS NULL", (now,))
@@ -3848,6 +4103,24 @@ class Records:
             lost = self.db.execute("UPDATE races SET outcome = 'lost' WHERE outcome = 'racing'").rowcount
         if lost:
             log(f"records: {lost} race(s) under way at the hub's last stop marked lost")
+
+    def boards_write(self, boards):
+        """The boards table's rows of BOARDS (dicts; under self.mu, in a transaction): new ones in, known ones'
+        title and json brought up to date."""
+        for b in boards:
+            self.db.execute("INSERT INTO boards (id, game, pack, location, code, type, peak, event, kind, better, "
+                            "title, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE "
+                            "SET title = excluded.title, json = excluded.json",
+                            (b["id"], b["game"], b["pack"], b["location"], b["code"], b["type"], b["peak"],
+                             b["event"], b["kind"], b["better"], b["title"], json.dumps(dict(b, current=True))))
+
+    def boards_put(self, boards):
+        """Round TO: boards_write in its own transaction (the pack set's boards at its load); none on a read-only
+        records file (--records-dump)."""
+        if getattr(self, "readonly", False):
+            return
+        with self.mu, self.tx():
+            self.boards_write(boards)
 
     def tx(self):
         """A write transaction (BEGIN IMMEDIATE .. COMMIT, ROLLBACK on an error). Under self.mu."""
@@ -3966,7 +4239,7 @@ class Records:
     # ---- round LB2: the race reads and the moderation's lists (the internal API: HUB.md section 40) -----------------
 
     def race_page(self, account_id=None, location=None, event=None, outcomes=("finished", "ended"), after=None,
-                  limit=50):
+                  limit=50, board=None):
         """Races newest first (started_at, then run_key, both descending) with ACCOUNT_ID among their riders, at SSX 3's
         LOCATION, of EVENT, their outcome in OUTCOMES (None: any but "racing"), after AFTER ((started_at, run_key):
         the previous page's last). @return at most LIMIT + 1 rows (one more: there is a next page)"""
@@ -3983,6 +4256,9 @@ class Records:
         if event:
             where.append("event = ?")
             args.append(event)
+        if board:                               # round TO: its board (races.board)
+            where.append("board = ?")
+            args.append(board)
         if after is not None:
             where.append("(started_at < ? OR (started_at = ? AND run_key < ?))")
             args += [after[0], after[0], after[1]]
@@ -4267,7 +4543,7 @@ def bests_json(account_id, epoch=None):
     for r in RECORDS.account_bests(account_id, epoch):
         row = row_json(dict(r, rank=RECORDS.rank_of(r["board"], epoch, r["sv"])), account_id)
         row.update({"board": r["board"], "board_name": BOARDS[r["board"]]["name"], "kind": BOARDS[r["board"]]["kind"],
-                    "entries": counts.get(r["board"], 0)})
+                    "entries": counts.get(r["board"], 0), "game": BOARDS[r["board"]]["game"]})   # (round TO: game)
         out.append(row)
     return {"epoch": epoch, "bests": out}
 
@@ -4360,6 +4636,22 @@ def adm_records(w, rest):
 ADMIN_COMMANDS["records"] = adm_records
 
 
+def adm_packs(w, rest):
+    """Round TO: `packs`: the Track Packs catalogue (the pack set, its tracks and modes); `packs reload`: --packs read
+    again (a lobby's stored pick no longer listed is refused at its next change or start)."""
+    if w[:1] == ["reload"]:
+        packs_load(ARGS.packs)
+        log(f"admin: packs reload: {len(PACKS['tracks'])} tracks")
+    lines = [f"packs: {PACKS['dir'] or 'none'} ({len(PACKS['tracks'])} tracks"
+             + (f"; {'; '.join(PACKS['notes'])}" if PACKS["notes"] else "") + ")"]
+    lines += [f"  {PACK_NAMES[r['game']]}: {r['engine']} {r['title']!r}: {', '.join(r['modes'])}; {r['hash'][:12]}"
+              for r in PACKS["tracks"]]
+    return "\n".join(lines)
+
+
+ADMIN_COMMANDS["packs"] = adm_packs
+
+
 def records_dump(board=None):
     """--records-dump [BOARD]: the records file's boards (entries) and each board's top 10 (or BOARD's 50), offline."""
     d = boards_json()
@@ -4376,6 +4668,278 @@ def records_dump(board=None):
             print(f"  {r['rank']:>3}. {r['name']:<12} {r['character_name']:<8} {v:>12}  {r['at']}  {r['run_key']} "
                   f"heat {r['heat']}" + ("  1v1" if r["format"] == "showoff" else ""))
     return 0
+
+
+# ---- round TO: the Track Packs' made-up pack set (the self-test's, --fixture-packs') and the self-test ------------
+
+def packs_fixture_set(root, second=False):
+    """A made-up pack set at ROOT (ROOT/{ssx,tricky}/manifest.json and DATA/WORLDS/ files of a few made-up bytes: no
+    game data), shaped as tools/tracks/convert_pack.py writes one: SSX (2000)'s Snow Dream (Race, Slopestyle, Free
+    Ride) and Untracked (Free Ride only); SSX Tricky's Garibaldi (all three), Snowdream (no freestyle world: Race and
+    Free Ride) and Untracked (a freestyle world with no Showoff clock: Free Ride only). SECOND: Garibaldi as another
+    conversion (its content hash differs). @return ROOT"""
+    tracks = {"ssx": [("OG_SNOW", "Snow Dream", 2, 8845, "RSF"), ("OG_UNTRACK", "Untracked", 9, 0, "F")],
+              "tricky": [("TRK_GARI", "Garibaldi", 1, 12000, "RSF"), ("TRK_SNOW", "Snowdream", 2, 0, "RF"),
+                         ("TRK_UNTRACK", "Untracked", 9, 0, "SF")]}
+    names = {"R": "race", "S": "freestyle", "F": "freeride"}
+    for game, rows in tracks.items():
+        worlds = os.path.join(root, game, "DATA", "WORLDS")
+        os.makedirs(worlds, exist_ok=True)
+        for f in os.listdir(worlds):
+            os.remove(os.path.join(worlds, f))
+        out = {}
+        for engine, title, order, clock, kinds in rows:
+            label = f"{engine} {'second' if second and engine == 'TRK_GARI' else 'first'} conversion"
+            files = {f"{engine}.JSON": json.dumps({"engine": engine, "title": title, "order": order}).encode()}
+            files.update({f"{engine}_{k}.BIG": f"made-up {names[k]} world of {label}".encode() for k in kinds})
+            for n, data in files.items():
+                with open(os.path.join(worlds, n), "wb") as f:
+                    f.write(data)
+            out[engine] = {"title": title, "modes": [names[k] for k in kinds], "order": order, "clock": clock,
+                           "hash": hashlib.blake2b(label.encode(), digest_size=32).hexdigest(),
+                           "files": {n: hashlib.blake2b(d, digest_size=32).hexdigest()
+                                     for n, d in sorted(files.items())}}
+        with open(os.path.join(root, game, "manifest.json"), "w", newline="\n") as f:
+            json.dump({"format": 1, "pack": game, "converter": "0" * 64, "serial": "", "tracks": out, "missing": []},
+                      f, indent=1, sort_keys=True)
+    return root
+
+
+def packs_self_test():
+    """Round TO (alpha A7): the Track Packs on a made-up pack set (packs_fixture_set): the catalogue (the menu's
+    order, the modes a track's worlds and Showoff clock allow), the lobby's checks (a member without the track or with
+    another conversion marked; the host's start refused with their names, then allowed), PUT /v1/me/tracks, the
+    descriptor's track line (Race, Slopestyle, Free Ride; the race server's own checks pass), the pack folder the race
+    server mounts and its sandbox's --ro, the boards (ids, names, the order, an older conversion's kept with current
+    false), board_of, the records of a pack race (Free Ride none) and the races' board filter."""
+    global S, RECORDS, start_race
+    import io
+    import types
+    S = State()
+    keep = {k: getattr(ARGS, k) for k in ("state", "builds", "data", "alpha", "test_force_event", "track", "showoff",
+                                          "sandbox", "exe", "sandbox_ro", "sandbox_optional", "packs")}
+    ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.test_force_event = None, "", "", False, None
+    ARGS.track = ARGS.showoff = None
+    tmp = tempfile.mkdtemp(prefix="ssx3_packs_test_")
+    out, real, real_start = io.StringIO(), sys.stdout, start_race
+    fails, started = [], []
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    def call(acc, method, path, body=None):
+        try:
+            return 200, route(method, path, acc, body or {})
+        except Fail as e:
+            return e.status, {"error": e.word, "message": e.message}
+
+    def run(humans, track, rules=None, text=""):
+        lb = types.SimpleNamespace(code="TOTEST", host=humans[0], settings={"empty_slots": 0})
+        r = Race(humans, dict(track), lb, rules)
+        r.dir = os.path.join(tmp, r.run_key)
+        os.makedirs(r.dir, exist_ok=True)
+        r.log_path = os.path.join(r.dir, "server.log")
+        with open(r.log_path, "w") as f:
+            f.write("[build] ALPHA 0.7.0 (0123abcd), build id 0.7.0-alpha+0123abcd\n" + text)
+        r.proc = None
+        for a in humans:
+            a.race, a.events = r, queue.Queue()
+        r.records_start()
+        r.record_heats()
+        r.finish()
+        for a in humans:
+            a.race = a.events = None
+        return r
+
+    sys.stdout = out
+    try:
+        RECORDS = Records(os.path.join(tmp, "results.db"), "alpha")
+        root = packs_fixture_set(os.path.join(tmp, "set"))
+        n = packs_load(root)
+        engines = [r["engine"] for r in PACKS["tracks"]]
+        check(f"catalogue: the menu's order ({engines})",
+              engines == ["OG_SNOW", "OG_UNTRACK", "TRK_GARI", "TRK_SNOW", "TRK_UNTRACK"] and n == 5)
+        modes = {r["engine"]: r["modes"] for r in PACKS["tracks"]}
+        check(f"catalogue: the modes ({modes})", modes == {
+            "OG_SNOW": ("race", "jam", "showoff", "freeride"), "OG_UNTRACK": ("freeride",),
+            "TRK_GARI": ("race", "jam", "showoff", "freeride"), "TRK_SNOW": ("race", "freeride"),
+            "TRK_UNTRACK": ("freeride",)})
+        gari = pack_row({"pack": 1, "engine": "TRK_GARI"})
+        h16 = gari["hash"][:PACK_HASH_SHOWN]
+        T = lambda e, m=0, p=1: {"pack": p, "engine": e, "mode": m, "title": "?", "location": 3, "type": "pack"}  # noqa
+        check("track_problem: Garibaldi's Race, Slopestyle and Free Ride run",
+              not track_problem(T("TRK_GARI")) and not track_problem(T("TRK_GARI", 1))
+              and not track_problem(T("TRK_GARI", 4)))
+        check("track_problem: no Slopestyle on Tricky's Untracked (no Showoff clock)",
+              "Slopestyle" in (track_problem(T("TRK_UNTRACK", 1)) or ""))
+        check("track_problem: no Big Air on a pack track", track_problem(T("TRK_GARI", 2)) is not None)
+        check("track_problem: a track the hub lacks", "isn't one of this hub's" in (track_problem(T("TRK_ALASKA"))
+                                                                                       or ""))
+        check("track_problem: SSX (2000) is pack 0", not track_problem(T("OG_SNOW", 0, 0))
+              and track_problem(T("OG_SNOW", 0, 1)) is not None)
+        # PUT /v1/me/tracks and GET /v1/me
+        A, B, C, D = (Account(9300001 + i, f"Pack_{x}", "email") for i, x in enumerate("ABCD"))
+        for a in (A, B, C, D):
+            a.name_set = True
+            S.accounts[a.id] = a
+        for bad in ([], {"tracks": []}, {"tracks": {"trk gari": h16}}, {"tracks": {"TRK_GARI": "XYZ"}},
+                    {"tracks": {f"E{i}": h16 for i in range(PACK_TRACKS_MAX + 1)}}):
+            st, _ = call(A, "PUT", "/v1/me/tracks", bad) if isinstance(bad, dict) else (400, None)
+            check(f"PUT /v1/me/tracks refuses {str(bad)[:40]}", st == 400)
+        st, got = call(A, "PUT", "/v1/me/tracks", {"tracks": {"TRK_GARI": gari["hash"], "OG_SNOW": "00" * 8}})
+        mine = {t["engine"]: t for t in got.get("me", {}).get("tracks", [])}
+        check("PUT /v1/me/tracks: the catalogue with what A lacks", st == 200 and len(mine) == 5
+              and mine["TRK_GARI"]["needs"] == "" and mine["OG_SNOW"]["needs"] == "update"
+              and mine["TRK_SNOW"]["needs"] == "pack" and mine["TRK_GARI"]["hash"] == h16
+              and mine["TRK_GARI"]["game"] == "tricky" and mine["TRK_GARI"]["modes"] == list(modes["TRK_GARI"]))
+        check("GET /v1/me: the catalogue", len(call(A, "GET", "/v1/me")[1].get("me", {}).get("tracks", [])) == 5)
+        call(C, "PUT", "/v1/me/tracks", {"tracks": {"TRK_GARI": "ab" * 8}})
+        # a lobby on Garibaldi: B lacks it, C has another conversion
+        st, got = call(A, "POST", "/v1/lobbies", {"settings": {"track": T("TRK_GARI")}})
+        lt = got.get("lobby", {}).get("settings", {}).get("track", {})
+        check(f"lobby: the catalogue's track ({lt})", st == 200 and lt.get("title") == "Garibaldi"
+              and lt.get("location") == 22 and lt.get("type") == "pack" and lt.get("engine") == "TRK_GARI")
+        lb = A.lobby
+        for a in (B, C):
+            call(a, "POST", f"/v1/lobbies/{lb.code}/join")
+        needs = {m["name"]: m["needs"] for m in lb.json()["members"]}
+        check(f"lobby: the marks ({needs})", needs == {"Pack_A": "", "Pack_B": "pack", "Pack_C": "update"})
+        for a in (A, B, C):
+            call(a, "POST", f"/v1/lobbies/{lb.id}/ready", {"ready": True})
+        start_race = lambda humans, track, lobby, rules=None: started.append((humans, track, rules))  # noqa: E731
+        st, got = call(A, "POST", f"/v1/lobbies/{lb.id}/start")
+        check(f"start refused: {got.get('message')}", st == 409 and got.get("error") == "track_missing"
+              and got.get("message") == "Pack_B needs SSX Tricky for Garibaldi; Pack_C needs to update SSX Tricky "
+              "(Track Packs)." and not started)
+        many = [(Account(9000 + i, f"Long_Name_{i:02d}"), "pack" if i % 2 else "update") for i in range(5)]
+        words = pack_need_words(many, lb.settings["track"])
+        check(f"start refused, five long names: {words!r}", len(words) <= PACK_WORDS_MAX
+              and words.startswith("5 riders need SSX Tricky for Garibaldi"))
+        call(B, "PUT", "/v1/me/tracks", {"tracks": {"TRK_GARI": gari["hash"]}})
+        call(C, "PUT", "/v1/me/tracks", {"tracks": {"TRK_GARI": h16}})
+        check("lobby: no marks once they have it", not any(m["needs"] for m in lb.json()["members"]))
+        st, got = call(A, "POST", f"/v1/lobbies/{lb.id}/start")
+        check(f"start allowed ({st} {got.get('message')})", st == 200 and len(started) == 1
+              and started[0][1].get("engine") == "TRK_GARI")
+        st, got = call(A, "PUT", f"/v1/lobbies/{lb.id}/settings", {"track": T("TRK_UNTRACK", 1), "event":
+                                                                      "slopestyle"})
+        check("settings: Slopestyle on Untracked refused", st == 409)
+        st, got = call(A, "PUT", f"/v1/lobbies/{lb.id}/settings", {"track": T("TRK_UNTRACK", 4)})
+        check("settings: Free Ride on Untracked", st == 200 and lb.settings["track"]["engine"] == "TRK_UNTRACK"
+              and lb.settings["track"]["location"] == 22)
+        start_race = real_start
+        # the descriptor, the mount, the sandbox
+        for mode, event, rules, world in ((0, "race", None, "race"), (1, "slopestyle", {"format": "jam", "heats": 2},
+                                                                       "freestyle"), (4, "freeride", None, "freeride")):
+            r = Race([A, B], T("TRK_GARI", mode), types.SimpleNamespace(code="TOTEST", host=A, settings={}), rules)
+            d = r.descriptor()
+            check(f"descriptor {event}: location 22, path 2, the track line",
+                  "location 22\n" in d and "path 2\n" in d and f"track tricky TRK_GARI {world} {gari['hash']}\n" in d)
+            check(f"descriptor {event}: the race server's checks pass ({descriptor_problem(d)})",
+                  descriptor_problem(d) is None)
+            check(f"descriptor {event}: Free Ride's line", ("freeride 1\n" in d) == (event == "freeride"))
+            check(f"board_of {event}", board_of(r)[0] == (None if event == "freeride" else pack_board_id(event, gari)))
+        r = Race([A], T("TRK_GARI"), None, None)
+        r.dir = os.path.join(tmp, "launch")
+        os.makedirs(r.dir)
+        r.log_path, r.pack_dir = os.path.join(r.dir, "server.log"), pack_row(r.track)["dir"]
+        r.env = {"SSX3_CTL": os.path.join(r.dir, "server.ctl"), "SSX3_ISO": "/discs/ssx3_usa.iso"}
+        argv = []
+
+        class FakePopen:
+            def __init__(self, a, **kw):
+                argv.extend(a)
+                self.pid = 0
+        ARGS.sandbox, ARGS.exe, ARGS.sandbox_ro, ARGS.sandbox_optional = "race_sandbox.py", "/x/ssx3_server", [], False
+        real_popen, subprocess.Popen = subprocess.Popen, FakePopen
+        try:
+            r.launch()
+        finally:
+            subprocess.Popen = real_popen
+            ARGS.sandbox, ARGS.exe = keep["sandbox"], keep["exe"]
+        check(f"the sandbox reads the pack ({argv})", r.pack_dir == os.path.join(os.path.realpath(root), "tricky")
+              and argv[argv.index(r.pack_dir) - 1] == "--ro" and "--rw" not in argv)
+        # the boards
+        ids = [b for b in BOARDS]
+        ssx3 = [b["id"] for b in board_catalogue()]
+        snow = pack_row({"pack": 0, "engine": "OG_SNOW"})
+        tsnow = pack_row({"pack": 1, "engine": "TRK_SNOW"})
+        want = [pack_board_id("race", snow), pack_board_id("slopestyle", snow), pack_board_id("race", gari),
+                pack_board_id("slopestyle", gari), pack_board_id("race", tsnow)]
+        check(f"boards: SSX 3's, then the packs' in the menu's order ({ids[len(ssx3):]})",
+              ids == ssx3 + want and all(re.fullmatch(r"[a-z0-9-]{1,40}", b) for b in ids))
+        g = BOARDS[pack_board_id("race", gari)]
+        check(f"boards: Garibaldi's ({g})", g["name"] == "Garibaldi (SSX Tricky) - Race" and g["game"] == "tricky"
+              and g["pack"] == 1 and g["location"] == 22 and g["peak"] is None and g["engine"] == "TRK_GARI"
+              and g["hash"] == gari["hash"][:12] and g["current"] is True and g["id"] == f"race-tricky-{g['hash']}")
+        check("boards: SSX 3's current, no hash", all(BOARDS[b]["current"] and BOARDS[b]["hash"] == "" for b in ssx3))
+        # the records: a Race and a Slopestyle Jam on Garibaldi count; Free Ride does not
+        cross = "[net] server: slot {} crossed the finish line at race tick {} (the player driving; the bot drove " \
+            "0 ticks)\n"
+        txt = cross.format(0, 7000) + cross.format(1, 7300) + "[race] race 1 standings (rider: place, final score): " \
+            "0: place 1, score 7000; 1: place 2, score 7300\n[race] race 1 characters (rider: character): 0: 1; 1: 2\n"
+        r1 = run([A, B], T("TRK_GARI"), {"ai": False}, txt)
+        jam = cross.format(0, 1200) + cross.format(1, 1300) + "[race] race 1 format jam: event slopestyle, " \
+            "location 22, outcome win, winner 1; 0: score 30000, dnf 0, auto 0, bot_ticks 0, spells 0, place 2, " \
+            "checkpoints 0, clock_ext 0; 1: score 41000, dnf 0, auto 0, bot_ticks 0, spells 0, place 1, " \
+            "checkpoints 0, clock_ext 0\n[race] race 1 standings (rider: place, final score): 0: place 2, score " \
+            "30000; 1: place 1, score 41000\n[race] race 1 characters (rider: character): 0: 1; 1: 2\n"
+        run([A, B], T("TRK_GARI", 1), {"format": "jam"}, jam)
+        run([A, B], T("TRK_GARI", 4), {"session": 300}, "")
+        with RECORDS.mu:
+            runs = RECORDS.db.execute("SELECT board, COUNT(*) FROM runs GROUP BY board ORDER BY board").fetchall()
+            fr = RECORDS.db.execute("SELECT board, board_why FROM races WHERE event = 'freeride'").fetchone()
+        check(f"records: Garibaldi's Race and Jam boards ({[tuple(x) for x in runs]})",
+              [tuple(x) for x in runs] == sorted([(pack_board_id("race", gari), 2),
+                                                  (pack_board_id("slopestyle", gari), 2)]))
+        check(f"records: Free Ride none ({tuple(fr) if fr else None})", fr is not None and fr["board"] is None
+              and "Free Ride" in (fr["board_why"] or ""))
+        page = RECORDS.race_page(board=pack_board_id("race", gari))
+        check("races: the board filter", [x["run_key"] for x in page] == [r1.run_key])
+        bj = bests_json(A.id)["bests"]
+        check(f"bests: the game ({[(x['board'], x['game']) for x in bj]})", len(bj) == 2
+              and all(x["game"] == "tricky" for x in bj))
+        # another conversion of Garibaldi: new boards; the old ones kept, current false, after the current ones
+        packs_fixture_set(root, second=True)
+        packs_load(root)
+        gari2 = pack_row({"pack": 1, "engine": "TRK_GARI"})
+        old = [b for b in BOARDS.values() if not b["current"]]
+        check(f"reload: Garibaldi's new hash ({gari2['hash'][:12]})", gari2["hash"] != gari["hash"]
+              and pack_board_id("race", gari2) in BOARDS)
+        check(f"reload: the old boards kept, not current, last ({[b['id'] for b in old]})",
+              sorted(b["id"] for b in old) == sorted([pack_board_id("race", gari), pack_board_id("slopestyle", gari)])
+              and list(BOARDS)[-2:] == [b["id"] for b in old])
+        r = Race([A, B], T("TRK_GARI"), None, None)
+        check("reload: a new race on the new board", board_of(r)[0] == pack_board_id("race", gari2))
+        needs = {t["engine"]: t["needs"] for t in me_json(A, packs=True)["tracks"]}
+        check(f"reload: A now needs an update ({needs['TRK_GARI']})", needs["TRK_GARI"] == "update")
+        # no pack set: SSX 3's boards, the old pack boards not current; pack tracks refused
+        packs_load("")
+        check("no packs: pack tracks refused", track_problem(T("TRK_GARI")) is not None and not PACKS["tracks"])
+        check("no packs: SSX 3's boards current, the pack boards kept as not current",
+              all(BOARDS[b]["current"] for b in ssx3) and not any(b["current"] for b in BOARDS.values()
+                                                                    if b["game"] != "ssx3"))
+    except Exception as e:                      # (a test's own error: reported, never hidden)
+        import traceback
+        fails.append(f"{e.__class__.__name__}: {e} ({traceback.format_exc().splitlines()[-3].strip()})")
+    finally:
+        start_race = real_start
+        sys.stdout = real
+        for k, v in keep.items():
+            setattr(ARGS, k, v)
+        PACKS.update(dir="", set="", tracks=[], notes=[])
+        RECORDS = None
+        BOARDS.clear()
+        BOARDS.update((b["id"], b) for b in board_catalogue())
+        shutil.rmtree(tmp, ignore_errors=True)
+    for f in fails:
+        print("packs self-test FAILED:", f)
+    print("packs self-test: OK (the catalogue, the lobby's marks and start, PUT /v1/me/tracks, the descriptor, the "
+          "sandbox's --ro, the boards, the records, a reload)" if not fails else "packs self-test: FAILED")
+    if fails:
+        print(out.getvalue()[-3000:])
+    return 1 if fails else 0
 
 
 def records_self_test():
@@ -4980,12 +5544,17 @@ def status_json():
             "online": {"riders": len(S.accounts), "races": racing, "searching": len(S.queue)}}
 
 
-def me_json(acc):
+def me_json(acc, packs=False):
+    """The account as its client sees it. Round TO: PACKS, the hub's Track Packs tracks (`tracks`, in the menu's
+    order, each with what this account lacks for it), on GET /v1/me and PUT /v1/me/tracks."""
     racing = acc.race is not None and acc.race.state == "racing"
-    return {"id": acc.id, "name": acc.name if acc.name_set else "", "name_set": acc.name_set,
-            "account": PROVIDERS.get(acc.provider, "Test name"), "level": 0, "progress": 0, "riders": acc.riders,
-            "looks": acc.looks, "lobby": acc.lobby.code if acc.lobby else None,
-            "active_race": acc.race.id if racing else None}
+    out = {"id": acc.id, "name": acc.name if acc.name_set else "", "name_set": acc.name_set,
+           "account": PROVIDERS.get(acc.provider, "Test name"), "level": 0, "progress": 0, "riders": acc.riders,
+           "looks": acc.looks, "lobby": acc.lobby.code if acc.lobby else None,
+           "active_race": acc.race.id if racing else None}
+    if packs:
+        out["tracks"] = [pack_track_json(r, acc) for r in PACKS["tracks"]]
+    return out
 
 
 BUILD_RE = re.compile(r"((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:-([A-Za-z]+))?(\.dev)?"
@@ -5159,7 +5728,11 @@ def route(method, path, acc, body):
     if p == ["v1", "crash"] and method == "POST":       # round AH: a tester's text crash report (opt-in)
         return crash_intake(acc, body)
     if p == ["v1", "me"] and method == "GET":
-        return {"me": me_json(acc)}
+        return {"me": me_json(acc, packs=True)}
+    if p == ["v1", "me", "tracks"] and method == "PUT":     # round TO: the pack tracks this client has
+        if tracks_of(body, acc) and acc.lobby is not None:
+            acc.lobby.broadcast()                           # (its members' marks)
+        return {"me": me_json(acc, packs=True)}
     if len(p) == 3 and p[:2] == ["v1", "names"] and method == "GET":   # round H5: is a name free?
         name = urllib.parse.unquote(p[2])
         bad = name_verdict(name, acc)           # round LB2 (H3): the check the internal API shares
@@ -5210,6 +5783,7 @@ def route(method, path, acc, body):
         riders_of(body, acc)
         settings = clean_settings(body.get("settings") or {})      # round AH: the known keys, typed
         settings.setdefault("track", POOL[0])
+        pack_track_clean(settings["track"])     # round TO: a Track Packs track as the catalogue names it
         if ARGS.track is not None:              # round N11: tests race the location they name (and at the start)
             settings["track"] = POOL[ARGS.track]
         why = track_problem(settings["track"])  # round HL2: a stored pick no longer offered (a Track Packs track)
@@ -5290,6 +5864,7 @@ def route(method, path, acc, body):
             if why:
                 log(f"lobby {lb.code}: settings refused: {why}")
                 raise Fail(409, "not_allowed", why)
+            pack_track_clean(new["track"])      # round TO: a Track Packs track as the catalogue names it
             new["event"] = track_event(new["track"])
             # round OL1b: the rules fit the track's event; Showoff only with two riders at most
             new["rules"] = rules_fit(new.get("rules"), track_event(new["track"]), int(new["track"].get("location", 0)))
@@ -5330,6 +5905,12 @@ def route(method, path, acc, body):
             if why and not ARGS.test_force_event:          # round HL2: never start an impossible event
                 log(f"lobby {lb.code}: start refused: {why}")
                 raise Fail(409, "not_allowed", why)
+            needs = [(a, pack_need(a, lb.settings["track"])) for a in humans] \
+                if ARGS.track is None and ARGS.showoff is None else []
+            why = pack_need_words([x for x in needs if x[1]], lb.settings["track"])
+            if why:                             # round TO: every rider has the lobby's Track Packs track, this one
+                log(f"lobby {lb.code}: start refused: {why}")
+                raise Fail(409, "track_missing", why)
             log(f"lobby {lb.code}: started by {acc.name}: {', '.join(a.name for a in humans)}")
             if ARGS.showoff is not None:
                 start_race(humans, showoff_track(), lb)
@@ -5848,14 +6429,22 @@ def account_json(acc, detail=False, discord=False):
     return out
 
 
+def game_of(pack):
+    """Round TO: a track's source game as the API names it: "ssx3" (pack -1), "ssx", "tricky", else "custom"."""
+    return "ssx3" if pack is None or pack < 0 else PACK_GAME_OF.get(pack, "custom")
+
+
 def track_json(row):
-    """A recorded race's track: SSX 3's location, code and title (the board catalogue's), its type and peak."""
+    """A recorded race's track: SSX 3's location, code and title (the board catalogue's), its type and peak. Round
+    TO: `game` (ssx3, tricky, ssx) and `engine`; a Track Packs track's location is 22, its code "", its type "" and
+    its peak None, its title the catalogue's when it raced."""
     loc, pack, typ = row["location"], row["pack"], row["type"] or ""
     ssx3 = pack == -1 and isinstance(loc, int) and 0 <= loc < len(LOCATION_CODES)
     c = next((c for c in COURSES if ssx3 and c.location == loc and c.type == typ), None)
     title = (c.title if c is not None and c.title else COURSE_TITLES[loc]) if ssx3 else (row["title"] or "")
-    return {"pack": pack, "location": loc, "code": LOCATION_CODES[loc] if ssx3 else "", "title": title, "type": typ,
-            "peak": c.peak if c is not None else None}
+    return {"pack": pack, "location": loc, "code": LOCATION_CODES[loc] if ssx3 else "", "title": title,
+            "type": typ if typ in TYPES and typ != "pack" else "", "peak": c.peak if c is not None else None,
+            "game": game_of(pack), "engine": "" if pack is None or pack < 0 else (row["engine"] or "")}
 
 
 def race_rider_json(r, heats=None, runs=None):
@@ -5910,7 +6499,8 @@ def run_admin_json(r):
     b = BOARDS.get(r["board"], {})
     best = r["removed_at"] is None and RECORDS.best_id(r["board"], r["epoch"], r["account_id"]) == r["id"]
     out.update(board=r["board"], board_name=b.get("name", r["board"]), kind=b.get("kind", ""), best=best,
-               rank=RECORDS.rank_of(r["board"], r["epoch"], r["sv"]) if best else None)
+               rank=RECORDS.rank_of(r["board"], r["epoch"], r["sv"]) if best else None,
+               game=b.get("game", "ssx3"))      # (round TO: the board's game)
     return out
 
 
@@ -5955,7 +6545,8 @@ def live_race_json(r):
     return {"id": r.id, "run_key": r.run_key, "port": r.port, "state": r.state, "started_at": iso(r.started),
             "event": r.event, "event_name": EVENT_NAMES.get(r.event, r.event), "format": r.rules.get("format", ""),
             "track": {"pack": pack, "location": loc, "title": str(t.get("title", "")),
-                      "code": LOCATION_CODES[loc] if pack == -1 and 0 <= loc < len(LOCATION_CODES) else ""},
+                      "code": LOCATION_CODES[loc] if pack == -1 and 0 <= loc < len(LOCATION_CODES) else "",
+                      "game": game_of(pack), "engine": str(t.get("engine", "")) if pack >= 0 else ""},   # (round TO)
             "riders": [{"slot": i, "id": a.id, "name": a.name} for i, a in enumerate(r.humans)], "ai": r.ai,
             "lobby": r.lobby.code if r.lobby else None, "board": r.board, "ended_by_host": r.ended}
 
@@ -6093,15 +6684,18 @@ def internal_reads(r, q, tagged):
         records_on()
         limit, account = q.number("limit", 50, 1, 100), q.account("account")
         track, event, outcome = q.get("track").upper(), q.get("event"), q.get("outcome") or "results"
+        board = q.get("board")                  # round TO: the races on a board (a Track Packs track has no code)
         if track and track not in LOCATION_CODES:
             raise Fail(400, "bad_request", "track: a location code (ARA1 .. EBC3).")
+        if board and board not in BOARDS:
+            raise Fail(404, "not_found", "No such board.")
         if event and event not in EVENT_NAMES:
             raise Fail(400, "bad_request", "event: " + ", ".join(EVENT_NAMES) + ".")
         if outcome not in ("results", "all"):
             raise Fail(400, "bad_request", "outcome: results or all.")
         after = cursor_read(q.get("after"), ((int, float), str)) if q.get("after") else None
         rows = RECORDS.race_page(account, LOCATION_CODES.index(track) if track else None, event or None,
-                                 ("finished", "ended") if outcome == "results" else None, after, limit)
+                                 ("finished", "ended") if outcome == "results" else None, after, limit, board or None)
         riders = RECORDS.race_riders([x["run_key"] for x in rows[:limit]])
         last = rows[limit - 1] if len(rows) > limit else None
         return ok({"items": [race_json(x, riders[x["run_key"]]) for x in rows[:limit]],
@@ -6534,13 +7128,13 @@ def records_fixture(out, announce=False):
             clock[0] += 60
             return a
 
-        def ride(humans, loc, rows, mode=0, rules=None, text="", minutes=4):
+        def ride(humans, loc, rows, mode=0, rules=None, text="", minutes=4, track=None):
             """One race through the hub's code: ROWS (slot, place, ticks or points, finished; humans first, then AI
             riders); TEXT: more server lines (a match's heats). The characters: the hub's own picks (Race.chars,
-            Race.ai_chars), as a race server's log says them."""
+            Race.ai_chars), as a race server's log says them. TRACK (round TO): a Track Packs track instead."""
             lobby = types.SimpleNamespace(code="FIXTUR", host=humans[0], settings={"empty_slots": 0})
-            r = Race(humans, {"pack": -1, "location": loc, "engine": "", "title": COURSE_TITLES[loc], "mode": mode},
-                     lobby, rules)
+            r = Race(humans, track or {"pack": -1, "location": loc, "engine": "", "title": COURSE_TITLES[loc],
+                                       "mode": mode}, lobby, rules)
             r.seed = 2 * r.id + 1                # (fixed: the AI riders' characters the same each time)
             r.ai_chars = assign_ai(r.chars, r.ai, r.seed)
             r.run_key = f"race{r.id}_{r.port}_" + time.strftime("%Y%m%d-%H%M%S", time.gmtime(clock[0]))
@@ -6624,6 +7218,31 @@ def records_fixture(out, announce=False):
         RECORDS.moderate("remove", str(zephyr.id), "fixture: removed, then restored", run_id=r53)
         clock[0] += 60
         RECORDS.moderate("restore", str(zephyr.id), "fixture: restored", run_id=r53)
+        if getattr(ARGS, "fixture_packs", False):   # round TO (HUB.md 47.8): opt-in, the default data unchanged
+            pk = os.path.join(out, "packs")
+            packs_fixture_set(pk)
+            packs_load(pk)
+
+            def pack_track(pack, engine, mode):
+                return pack_track_clean({"pack": pack, "engine": engine, "mode": mode, "title": "", "location": 22})
+            # Garibaldi (SSX Tricky) Race, 2 humans and 2 AI; Snow Dream (SSX (2000)) Slopestyle: a Jam of 3, a
+            # Showoff (its runs on the Jam board, tagged)
+            ride([zephyr, kestrel], 22, [(0, 1, 9000, 1), (1, 2, 9400, 1), (2, 3, 9500, 1), (3, 4, 0, 0)],
+                 rules={"ai": True}, track=pack_track(1, "TRK_GARI", 0))
+            for humans, fmt, pts in (([nimbus, zephyr, twelve], "jam", (52000, 48000, 0)),
+                                     ([kestrel, nimbus], "showoff", (61000, 30000))):
+                fin = "".join(f"[net] server: slot {s} crossed the finish line at race tick {1500 + 10 * s} (the "
+                              f"player driving; the bot drove 0 ticks)\n" for s in range(len(humans)) if pts[s])
+                fin += f"[race] race 1 format {fmt}: event slopestyle, location 22, outcome win, winner 0; " + \
+                    "; ".join(f"{s}: score {v}, dnf {0 if v else 1}, auto 0, bot_ticks 0, spells 0, place {s + 1}, "
+                              f"checkpoints 0, clock_ext 0" for s, v in enumerate(pts)) + "\n"
+                ride(humans, 22, [(s, s + 1, v, 1 if v else 0) for s, v in enumerate(pts)],
+                     rules={"format": fmt}, text=fin, minutes=6, track=pack_track(0, "OG_SNOW", 1))
+            # another conversion of Garibaldi: its first boards stay (current false); a race on the new one
+            packs_fixture_set(pk, second=True)
+            packs_load(pk)
+            ride([glacier, kestrel], 22, [(0, 1, 8900, 1), (1, 2, 9100, 1)], rules={"ai": False},
+                 track=pack_track(1, "TRK_GARI", 0))
         # an unused invite, a Discord id banned before it had an account, a made-up crash report
         S.invites[digest("FIXTURE-UNUSED")] = {"note": "fixture-unused", "created": clock[0], "used_by": 0,
                                                "used_at": 0.0, "discord": ""}
@@ -7405,6 +8024,9 @@ def main():
     ap.add_argument("--sandbox", default="", metavar="PATH",
                     help="round P12 (Linux): start every race server through this launcher (race_sandbox.py: a "
                          "Landlock ruleset; ALPHA.md P12); the alpha VPS's start-hub passes it")
+    ap.add_argument("--packs", default="", metavar="DIR",
+                    help="round TO (alpha A7): the Track Packs set the lobbies offer: DIR/<game>/manifest.json and "
+                         "DIR/<game>/DATA/WORLDS (ssx3-ops packs-build's folder; tools/tracks/convert_pack.py's)")
     ap.add_argument("--sandbox-ro", action="append", default=[], metavar="PATH",
                     help="round P12: another path the sandboxed race servers may read (the disc's folder is one)")
     ap.add_argument("--sandbox-optional", action="store_true",
@@ -7440,6 +8062,9 @@ def main():
     ap.add_argument("--fixture", default="", metavar="DIR",
                     help="round LB2: write the website's test data (DIR/state/hub_state.json, results.db, DIR/crash) "
                          "and exit")
+    ap.add_argument("--fixture-packs", action="store_true",
+                    help="round TO: with --fixture, also a made-up pack set (DIR/packs: run the hub with --packs "
+                         "DIR/packs) and races on it: Track Packs boards, one of an older conversion (HUB.md 47.8)")
     ARGS = ap.parse_args()
     global CONNS
     CONNS = threading.BoundedSemaphore(max(8, ARGS.max_conns))
@@ -7493,7 +8118,8 @@ def main():
         log(f"internal API: the environment's {INTERNAL_KEY} ignored and removed (its place: the standard input)")
     if ARGS.self_test:
         return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test() \
-            or records_self_test() or inputlog_self_test() or internal_self_test() or sandbox_self_test()
+            or records_self_test() or inputlog_self_test() or internal_self_test() or sandbox_self_test() \
+            or packs_self_test()
     if ARGS.fixture:                            # round LB2: the website's test data
         return records_fixture(ARGS.fixture, announce=True)
     if ARGS.records_dump is not None:           # round LB1: offline, read-only
@@ -7503,6 +8129,7 @@ def main():
             ap.error("--records-dump: --records FILE (or --state beside it)")
         load_state()
         RECORDS = Records(path, ARGS.records_epoch, readonly=True)
+        boards_refresh()                        # round TO: the Track Packs boards the file holds
         return records_dump(None if ARGS.records_dump == "*" else ARGS.records_dump)
     if (ARGS.exe and not os.path.isfile(ARGS.exe)) or (not ARGS.exe and not ARGS.internal_sock):
         ap.error("--exe: the host exe (ssx3_host.exe) is required (round LB2: not with --internal-sock: a hub that "
@@ -7539,6 +8166,7 @@ def main():
         os.makedirs(ARGS.crash_dir, mode=0o700, exist_ok=True)
     load_state()
     RECORDS = records_open()                    # round LB1 (fork issue #20)
+    packs_load(ARGS.packs)                      # round TO: the Track Packs catalogue and its boards
     isrv = internal_start() if ARGS.internal_sock else None     # round LB2: the website's internal API
     if ARGS.admin_sock:
         threading.Thread(target=admin_serve, args=(admin_listen(ARGS.admin_sock),), daemon=True).start()

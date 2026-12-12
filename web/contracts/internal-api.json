@@ -454,6 +454,16 @@
             }
           },
           {
+            "name": "board",
+            "in": "query",
+            "required": false,
+            "description": "Round TO: the races on one board (404: no such board). Older hubs ignore it.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,40}$"
+            }
+          },
+          {
             "$ref": "#/components/parameters/After"
           },
           {
@@ -476,6 +486,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "503": {
             "$ref": "#/components/responses/RecordsOff"
@@ -2397,18 +2410,33 @@
         "properties": {
           "pack": {
             "type": "integer",
-            "description": "-1: SSX 3's own; else a Track Pack's number."
+            "description": "-1: SSX 3's own; else a Track Pack's (0 SSX (2000), 1 SSX Tricky)."
+          },
+          "game": {
+            "type": "string",
+            "enum": [
+              "ssx3",
+              "tricky",
+              "ssx",
+              "custom"
+            ],
+            "description": "Round TO: the track's game (HUB.md 47.5). An older hub omits it: ssx3."
           },
           "location": {
             "type": "integer",
-            "description": "SSX 3's 0-16."
+            "description": "SSX 3's 0-16; a Track Packs track's: 22."
           },
           "code": {
             "type": "string",
             "description": "ARA1 .. EBC3; empty for a Track Pack."
           },
           "title": {
-            "type": "string"
+            "type": "string",
+            "description": "The course's name; a Track Packs track's: unique in its game."
+          },
+          "engine": {
+            "type": "string",
+            "description": "Round TO: a Track Packs track's engine name; SSX 3's: empty."
           },
           "type": {
             "type": "string",
@@ -2420,14 +2448,15 @@
               "backcountry",
               "marathon",
               ""
-            ]
+            ],
+            "description": "The hub's track type; a Track Packs track's: empty."
           },
           "peak": {
             "type": [
               "integer",
               "null"
             ],
-            "description": "1-3, or null."
+            "description": "1-3, or null (a Track Packs track's: null)."
           }
         },
         "required": [
@@ -2918,6 +2947,16 @@
           "pack": {
             "type": "integer"
           },
+          "game": {
+            "type": "string",
+            "enum": [
+              "ssx3",
+              "tricky",
+              "ssx",
+              "custom"
+            ],
+            "description": "Round TO: the track's game (HUB.md 47.5). An older hub omits it: ssx3."
+          },
           "location": {
             "type": "integer"
           },
@@ -2926,6 +2965,10 @@
           },
           "code": {
             "type": "string"
+          },
+          "engine": {
+            "type": "string",
+            "description": "Round TO: a Track Packs track's engine name; SSX 3's: empty."
           }
         },
         "required": [
@@ -3132,7 +3175,8 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^[a-z0-9-]+$"
+            "pattern": "^[a-z0-9-]+$",
+            "description": "race-ara1; a Track Packs board's: <event>-<game>-<12 hex> (40 at most)."
           },
           "game": {
             "type": "string"
@@ -3141,19 +3185,23 @@
             "type": "integer"
           },
           "location": {
-            "type": "integer"
+            "type": "integer",
+            "description": "SSX 3's 0-16; a Track Packs board's: 22."
           },
           "code": {
-            "type": "string"
+            "type": "string",
+            "description": "ARA1 .. EBC3; a Track Packs board's: empty."
           },
           "type": {
-            "type": "string"
+            "type": "string",
+            "description": "The hub's track type; a Track Packs board's: empty."
           },
           "peak": {
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "description": "1-3, or null (a Track Packs board's: null)."
           },
           "event": {
             "type": "string"
@@ -3168,7 +3216,8 @@
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "\"Snow Jam - Race\"; a Track Packs board's: \"Snowdream (SSX Tricky) - Race\"."
           },
           "kind": {
             "type": "string",
@@ -3183,6 +3232,19 @@
               "lower",
               "higher"
             ]
+          },
+          "engine": {
+            "type": "string",
+            "description": "Round TO: a Track Packs track's engine name; SSX 3's: empty."
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{12})?$",
+            "description": "Round TO: a Track Packs board's content hash (12 hex); SSX 3's: empty."
+          },
+          "current": {
+            "type": "boolean",
+            "description": "Round TO: false: an older conversion's board (no new runs). Older hubs: true."
           },
           "entries": {
             "type": "integer"
@@ -3359,6 +3421,10 @@
           },
           "entries": {
             "type": "integer"
+          },
+          "game": {
+            "type": "string",
+            "description": "Round TO: the board's game. An older hub omits it."
           }
         },
         "required": [
@@ -3598,6 +3664,10 @@
           "best": {
             "type": "boolean",
             "description": "It is the account's best on its board now."
+          },
+          "game": {
+            "type": "string",
+            "description": "Round TO: the board's game. An older hub omits it."
           }
         },
         "required": [

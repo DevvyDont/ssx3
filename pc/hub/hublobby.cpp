@@ -595,7 +595,13 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                                                                                          : "Riders only, no AI")
                             : !ru.ai ? "Open slots stay empty" : "AI riders fill open slots";   // (round PM)
         snprintf(line, sizeof line, "%s  -  maxed stats", slots);
-        PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
+        const PcHubMember* me = PcHubLobbyYou();
+        if (me && me->needs && t.pack >= 0) {  // round TO: this PC lacks the lobby's Track Packs track: how to fix it
+            PcHubNeedsFix(me->needs, t, line, sizeof line);
+            PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(kPcUiAmber, in), line, kPcUiBold);
+        } else {
+            PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
+        }
         // the host's buttons along the card's foot: Change track and Rules; while the match runs, End match
         bool h = host();
         bool running = l.state == kPcHubLobbyStarting || l.state == kPcHubLobbyRacing;
@@ -834,6 +840,11 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             if (i < count) {
                 const PcHubMember& p = m[i];
                 const char* help = p.you ? "You." : h ? "Select to remove them from the lobby." : "";
+                char fix[160];
+                if (p.you && p.needs && !quick) {   // round TO: the fix for this PC's missing Track Packs track
+                    PcHubNeedsFix(p.needs, l.settings.track, fix, sizeof fix);
+                    help = fix;
+                }
                 PcUiItemState st = PcUiItem(id, row, 0, help);
                 if (st.focused)
                     mFocusRow = i;                  // round H4C: the scene's camera frames this member's rider
@@ -851,10 +862,17 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     PcHubUiBadge(nx + nw + 10.0f, shown.y + 10.0f + 15.0f, "HOST", 0xFF3DC2FFu, 0xFF14334Au, in);
                 if (quick) {
                     snprintf(line, sizeof line, "%s", p.again ? "Votes to race again" : "Deciding");
+                } else if (p.needs) {               // round TO: they lack the lobby's Track Packs track
+                    const PcHubTrack& lt = l.settings.track;
+                    if (p.needs == kPcHubNeedsPack)
+                        snprintf(line, sizeof line, "Needs %s", lt.pack >= 0 ? PcPacksName(lt.pack) : "the pack");
+                    else
+                        snprintf(line, sizeof line, "Needs updating");
                 } else {                            // round H7: the rider alone (Ready / Waiting is on the right)
                     snprintf(line, sizeof line, "%s%s", PcHubCharacterName(p.assigned), p.ready ? "" : " if ready now");
                 }
-                PcUiText(nx, shown.y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
+                PcUiText(nx, shown.y + 44.0f, 20.0f, PcUiAlpha(!quick && p.needs ? kPcUiAmber : kPcUiMuted, in), line,
+                         !quick && p.needs ? kPcUiBold : 0);
                 bool ok = p.ready;
                 if (quick)
                     ok = p.again;
@@ -1019,29 +1037,34 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         return tab == 0 ? "SSX 3" : PcPacksName(tab - 1);
     }
 
-    /** Whether track table row @p row is listed: the lobby offers a mode on it, and it passes the filters. */
-    bool listed(int row) const
+    /**
+     * Whether track table row @p row is listed on tab @p tab: the lobby offers a mode on it, it is the tab's game's
+     * (round TO: the hub's Track Packs tracks under their pack's tab), and it passes the filters (the Peak filter:
+     * SSX 3's only).
+     */
+    bool listed(int row, int tab) const
     {
         const PcHubCourse* c = PcHubCourseAt(row);
-        return c && c->modes && (mPeak == 0 || c->peak == mPeak)
-               && (mModeFilter < 0 || (c->modes & (1u << mModeFilter)));
+        const PcHubPackTrack* p = PcHubCoursePack(row);
+        if (!c || !c->modes || (p ? p->pack + 1 : 0) != tab)
+            return false;
+        return (tab != 0 || mPeak == 0 || c->peak == mPeak) && (mModeFilter < 0 || (c->modes & (1u << mModeFilter)));
     }
 
     /**
      * Lays out tab @p tab's grid @p width wide: each type's listed rows under its heading, a group beside the one
-     * before when it fits, else on the next line. Track Packs tracks are not listed: none can be played online yet.
+     * before when it fits, else on the next line. Round TO: a Track Packs tab lists the hub's tracks of that pack
+     * (one group, the Track Packs menu's order).
      */
     void layout(int tab, float width, Grid* g) const
     {
         memset(g, 0, sizeof *g);
-        if (tab != 0)
-            return;
         float x = 0.0f;
         int line = 0;
         for (int type = 0; type < kPcHubTypeCount; type++) {
             int rows[kGridMax], k = 0;
             for (int i = 0; i < PcHubCourseCount() && k < kGridMax; i++)
-                if (PcHubCourseAt(i)->type == type && listed(i))
+                if (PcHubCourseAt(i)->type == type && listed(i, tab))
                     rows[k++] = i;
             if (!k)
                 continue;
@@ -1184,8 +1207,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         int maxFirst = g.lines > vis ? g.lines - vis : 0;
         mFirstLine = mFirstLine > maxFirst ? maxFirst : mFirstLine < 0 ? 0 : mFirstLine;
         if (g.n == 0) {
-            if (mSheetTab != 0)
-                snprintf(help, sizeof help, "%s's tracks can't be played online yet.", tabName(mSheetTab));
+            if (mSheetTab != 0 && mModeFilter >= 0)
+                snprintf(help, sizeof help, "No %s track has that mode.", tabName(mSheetTab));
+            else if (mSheetTab != 0)        // round TO: the hub lists the Track Packs its race servers have
+                snprintf(help, sizeof help, "%s's tracks aren't on this hub.", tabName(mSheetTab));
             else
                 snprintf(help, sizeof help, "No track has that peak and mode.");
             PcUiText(gx, gy + 20.0f, 26.0f, PcUiAlpha(kPcUiMuted, in), help, 0);
@@ -1200,7 +1225,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             PcUiBox(rule, PcUiAlpha(0x40F5D678u, in), PcUiAlpha(0x08F5D678u, in), false, 0.0f, 0, 0.0f);
         }
         const PcHubTrack& cur = lobby.settings.track;
-        int curRow = cur.pack < 0 ? PcHubCourseIndex(cur) : -1;
+        int curRow = PcHubCourseIndex(cur);         // (round TO: a Track Packs track's row too)
         int focusLine = -1;
         filterOk = mModeFilter < 0 || PcHubModePlayable(mModeFilter, lobby.count, why, sizeof why);   // (flipped now?)
         for (int i = 0; i < g.n; i++) {
@@ -1218,15 +1243,28 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 if (c->modes & (1u << m))
                     snprintf(modes + strlen(modes), sizeof modes - strlen(modes), "%s%s", k++ ? ", " : "",
                              PcHubModeName(m));
-            if (mModeFilter < 0)
-                snprintf(help, sizeof help, "%s, Peak %d: %s.", t.title, c->peak, modes);
+            const PcHubPackTrack* pk = PcHubCoursePack(g.row[i]);      // round TO: a Track Packs track
+            char where[48];
+            if (pk)
+                snprintf(where, sizeof where, "%s", PcPacksName(pk->pack));
+            else
+                snprintf(where, sizeof where, "Peak %d", c->peak);
+            char lack[160];                 // round TO: this PC lacks it (no pack, another conversion): greyed
+            lack[0] = 0;
+            if (pk && pk->needs)
+                PcHubNeedsFix(pk->needs, t, lack, sizeof lack);
+            if (lack[0])
+                snprintf(help, sizeof help, "%s", lack);
+            else if (mModeFilter < 0)
+                snprintf(help, sizeof help, "%s, %s: %s.", t.title, where, modes);
             else if (filterOk)
-                snprintf(help, sizeof help, "%s, Peak %d: plays %s.", t.title, c->peak,
+                snprintf(help, sizeof help, "%s, %s: plays %s.", t.title, where,
                          PcHubModeLabel(c->type, mModeFilter, value, sizeof value));
             else
                 snprintf(help, sizeof help, "%s", why);
+            bool cardOk = filterOk && !lack[0];
             int flags = (g.row[i] == curRow ? kPcUiDefault : 0) | (seen ? 0 : kPcUiNoPointer)
-                        | (filterOk ? 0 : kPcUiDisabled);
+                        | (cardOk ? 0 : kPcUiDisabled);
             PcUiItemState st = PcUiItem(id, cr, flags, help);
             if (st.focused)
                 focusLine = g.line[i];
@@ -1244,19 +1282,19 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             }
             if (st.refused) {
                 sound(cUISoundInterface::kMenuError);
-                PcUiToast(why, kPcUiToneBad);
-                HostLog("hub", "ui: lobby: the track browser: %s refused: %s", t.title, why);
+                PcUiToast(lack[0] ? lack : why, kPcUiToneBad);
+                HostLog("hub", "ui: lobby: the track browser: %s refused: %s", t.title, lack[0] ? lack : why);
             }
             if (!seen)
                 continue;
             bool picked = mSheet == kSheetModes && g.row[i] == mPickRow;
-            float dimmed = filterOk ? 1.0f : 0.5f;
+            float dimmed = cardOk ? 1.0f : 0.5f;
             PcUiRect shown = {cr.x, cr.y - 6.0f * st.focus, cr.w, cr.h};
             PcUiPanel(shown, in * dimmed);
-            PcUiFocusBox(shown, (picked ? 1.0f : st.focus) * in, st.shine, !filterOk);
+            PcUiFocusBox(shown, (picked ? 1.0f : st.focus) * in, st.shine, !cardOk);
             PcUiRect pic = {shown.x + 10.0f, shown.y + 10.0f, kCardW - 20.0f, kCardW - 20.0f};
             float uv[4];
-            if (PcUiCourseThumb(c->location, uv))
+            if (!pk && PcUiCourseThumb(c->location, uv))
                 PcUiImage(pic, uv, PcUiAlpha(kPcUiWhite, in * dimmed), 0.0f, false);
             else
                 PcUiBox(pic, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f,
@@ -1268,8 +1306,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 ts = ts * room / tw;
             PcUiText(shown.x + 10.0f, shown.y + kCardW - 2.0f + (22.0f - ts) * 0.5f, ts, PcUiAlpha(kPcUiWhite, in),
                      t.title, kPcUiBold);
-            PcUiText(shown.x + 10.0f, shown.y + kCardW + 22.0f, 17.0f, PcUiAlpha(kPcUiLime, in * dimmed),
-                     PcHubTypeName(c->type), kPcUiBold);
+            if (pk && pk->needs)            // round TO: what this PC lacks, in place of the type
+                PcUiText(shown.x + 10.0f, shown.y + kCardW + 22.0f, 17.0f, PcUiAlpha(kPcUiAmber, in),
+                         pk->needs == kPcHubNeedsPack ? "Not added" : "Needs updating", kPcUiBold);
+            else
+                PcUiText(shown.x + 10.0f, shown.y + kCardW + 22.0f, 17.0f, PcUiAlpha(kPcUiLime, in * dimmed),
+                         pk ? PcPacksName(pk->pack) : PcHubTypeName(c->type), kPcUiBold);
         }
         // the lines out of view: a hint (a click moves the focus a line: the grid follows)
         if (mFirstLine > 0) {

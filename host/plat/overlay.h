@@ -44,6 +44,11 @@ int PlatOverlayMountOf(const char* path);
  */
 long PlatOverlayReadPath(const char* path, unsigned int at, void* buf, unsigned int n, unsigned int* size);
 /**
+ * Round TO: the host folder of mount @p mount (1-based, as PlatOverlayMountOf gives it): a Track Pack's folder holds
+ * its manifest.json there (pc/hub's PUT /v1/me/tracks). @return the folder, or 0 for no such mount
+ */
+const char* PlatOverlayMountDir(int mount);
+/**
  * The game path of the overlay's file @p index (0-based, in path order; round FE2: pc/tracks/packs.cpp lists the
  * tracks' descriptions), with its mount in @p mount when not null. Only files in the game's file table count.
  * @return the path ("/DATA/WORLDS/X.BIG"), or 0 past the last file

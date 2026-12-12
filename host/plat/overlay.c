@@ -474,6 +474,11 @@ long PlatOverlayReadPath(const char* path, unsigned int at, void* buf, unsigned 
     return HostRead(f, buf, n, at);
 }
 
+const char* PlatOverlayMountDir(int mount)
+{
+    return mount >= 1 && mount <= gMountCount ? gMountDirs[mount - 1] : 0;
+}
+
 const char* PlatOverlayPathAt(int index, int* mount)
 {
     for (int i = 0; i < gFileCount; i++) {

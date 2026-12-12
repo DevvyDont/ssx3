@@ -77,6 +77,7 @@ struct Client : public PcHubSink {
     PcHubLobby lobby_;
     char lobbyNext_[192];           ///< round HL2: the next match as last logged ("" outside a lobby)
     char lobbyRiders_[512];         ///< round PT (fork issue #54): the lobby's riders as last logged
+    char lobbyNeeds_[256];          ///< round TO: who lacks the lobby's Track Packs track, as last logged
     PcHubMatch match_;
     PcHubRace race_;
     PcHubLastRace last_;
@@ -90,6 +91,8 @@ struct Client : public PcHubSink {
     bool testReplied;
     PcHubBoards boards_;            ///< round LB3: the records (PcHubRecordsFetch)
     PcHubBests bests_;
+    char tracksSent[kPcHubInstalledMax];    ///< round TO: the Track Packs list last sent (PUT /v1/me/tracks)
+    int tracksSentFor;              ///< ... for this account (0: none sent since the sign-in)
     PcHubReadState boardsSt_, bestsSt_;
     BoardSlot slots_[kBoardSlots];
     unsigned int slotClock;
@@ -181,7 +184,20 @@ struct Client : public PcHubSink {
     }
     virtual void me(const PcHubMe& m)
     {
+        bool packs = m.packsKnown;
+        PcHubMe keep;
+        if (!packs) {                   // round TO: an answer without the hub's Track Packs tracks keeps the last
+            keep.packsKnown = me_.packsKnown, keep.packCount = me_.packCount;
+            memcpy(keep.packs, me_.packs, sizeof keep.packs);
+        }
         me_ = m;
+        if (!packs) {
+            me_.packsKnown = keep.packsKnown, me_.packCount = keep.packCount;
+            memcpy(me_.packs, keep.packs, sizeof me_.packs);
+        } else {
+            PcHubSetPacks(me_.packs, me_.packCount);    // the track browser's rows past SSX 3's
+            HostLog("hub", "me: the hub's Track Packs tracks: %d", me_.packCount);
+        }
         me_.known = true;
         if (me_.activeRace > 0 && last_.known && last_.raceId == me_.activeRace) {
             // round H6: an answer the service gave before the race's results (both cross on the way): it is over
@@ -294,6 +310,19 @@ struct Client : public PcHubSink {
         if (riders[0] && strcmp(riders, lobbyRiders_) != 0)
             HostLog("hub", "lobby %s: riders: %s", l.code, riders);
         snprintf(lobbyRiders_, sizeof lobbyRiders_, "%s", riders);
+        // round TO: who lacks the lobby's Track Packs track (the Riders panel's marks), each change logged
+        char needs[sizeof lobbyNeeds_];
+        k = 0;
+        needs[0] = 0;
+        for (int i = 0; i < l.count && i < kPcHubSlots && l.state != kPcHubLobbyNone; i++) {
+            const PcHubMember& m = l.members[i];
+            if (m.id > 0 && m.needs && k < (int)sizeof needs - 1)
+                k += snprintf(needs + k, sizeof needs - k, "%s%s %s", k ? "; " : "", m.name,
+                              m.needs == kPcHubNeedsPack ? "needs the pack" : "needs updating");
+        }
+        if (strcmp(needs, lobbyNeeds_) != 0 && l.state != kPcHubLobbyNone)
+            HostLog("hub", "lobby %s: Track Packs: %s", l.code, needs[0] ? needs : "everyone has the track");
+        snprintf(lobbyNeeds_, sizeof lobbyNeeds_, "%s", needs);
         lobby_ = l;
         add(kPcHubLobbyChanged, 0, 0, 0, l.code);
     }
@@ -309,6 +338,8 @@ struct Client : public PcHubSink {
         }
         if (a.state == kPcHubAuthSignedOut && !PcHubRacing()) {
             memset(&me_, 0, sizeof me_);        // another account may sign in next: its own model
+            tracksSentFor = 0;                  // round TO: its Track Packs tracks go again, the hub's are its
+            PcHubSetPacks(0, 0);
             memset(&queue_, 0, sizeof queue_);
             memset(&lobby_, 0, sizeof lobby_);
             memset(&bests_, 0, sizeof bests_);  // round LB3: the records marked for this account (the index stays)
@@ -421,7 +452,9 @@ int Simple(int kind)
  * Match's event and format: PcHubEventKind, PcHubFormat). Round UX2: open:code (the hub's Play tab opens Join lobby's
  * keyboard: frame dumps). Round HL2: open:lobby / open:last (a private lobby after a match: its lobby view or the last
  * match's, as Select switches them). Round HL: open:gaps / open:times (the last match's results compared with the
- * leader, or each rider's own score or time: the results' toggle).
+ * leader, or each rider's own score or time: the results' toggle). Round TO: packs:N (waits until the hub's Track
+ * Packs catalogue lists N tracks or more), and rules' key pack=ENGINE (the hub's Track Packs track TRK_GARI, OG_SNOW:
+ * its first mode; mode= after it picks another).
  */
 struct TestDriver {
     char steps[1024];                ///< (round TB: 1024, the track browser's steps)
@@ -496,6 +529,15 @@ void TestRules(const char* text, PcHubLobbySettings* s)
                     PcHubCourseTrack(row, m, &s->track);
                     PcHubRulesDefault(&s->rules, PcHubTrackEvent(s->track),
                                       m == kPcHubModeShowoff ? kPcHubFormatShowoff : s->rules.format);
+                    break;
+                }
+            }
+        } else if (!strcmp(key, "pack")) {  // round TO: pack=ENGINE, the hub's Track Packs track (its first mode)
+            for (int i = 0; i < PcHubCourseCount(); i++) {
+                const PcHubPackTrack* p = PcHubCoursePack(i);
+                if (p && !strcmp(p->engine, val) && PcHubCourseDefaultMode(i) >= 0) {
+                    PcHubCourseTrack(i, PcHubCourseDefaultMode(i), &s->track);
+                    PcHubRulesDefault(&s->rules, PcHubTrackEvent(s->track), s->rules.format);
                     break;
                 }
             }
@@ -621,6 +663,10 @@ void TestStep()
         done = true;
     } else if (!strncmp(step, "raced:", 6)) {
         done = PcHubRacesBack() >= atoi(step + 6);
+    } else if (!strncmp(step, "packs:", 6)) {   // round TO: the hub's Track Packs catalogue has N tracks or more
+        done = PcHubPackCount() >= atoi(step + 6);
+        if (done)
+            HostLog("hub", "SSX3_HUB_TEST: %s: the hub lists %d Track Packs tracks", step, PcHubPackCount());
     } else if (!strncmp(step, "sleep:", 6)) {
         gTest.nextTry = PcHubNowMs() + 1000u * (unsigned int)atoi(step + 6);  // round H3: the next step waits
         done = true;
@@ -853,6 +899,29 @@ unsigned int PcHubNowMs(void)
     return frame < 0 ? 0u : (unsigned int)((unsigned long long)frame * 1001ull / 60ull);
 }
 
+/**
+ * Round TO (alpha A7): this PC's Track Packs tracks to the hub (PUT /v1/me/tracks: PcHubInstalledTracks) once the
+ * account is known, and again whenever they change (a pack added, updated or removed); its answer carries the hub's
+ * own tracks (me.tracks: the track browser's rows).
+ */
+void TracksSend(Client& c)
+{
+    if (!c.me_.known || c.me_.id <= 0 || !c.me_.nameSet)
+        return;
+    int n = 0;
+    const char* now = PcHubInstalledTracks(&n);
+    if (c.tracksSentFor == c.me_.id && !strcmp(now, c.tracksSent))
+        return;
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqTracks;
+    snprintf(r.tracks, sizeof r.tracks, "%s", now);
+    snprintf(c.tracksSent, sizeof c.tracksSent, "%s", now);
+    c.tracksSentFor = c.me_.id;
+    HostLog("hub", "tracks: %d Track Packs tracks sent to the hub", n);
+    Send(r);
+}
+
 void PcHubUpdate(void)
 {
     Client& c = Get();
@@ -873,6 +942,7 @@ void PcHubUpdate(void)
         }
     }
     PcHubRaceFrame();                       // round H2: the hand-off to pc/net, while one runs
+    TracksSend(c);
     TestStep();
 }
 

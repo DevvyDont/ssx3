@@ -803,8 +803,8 @@ struct cPCHubLobby : public cPCHubPage {
             go(PcHubNewMatchFound(mpEngine));
             break;
         case kPcHubReply:
-            if (ev.error && ev.kind != kPcHubReqRiders)
-                ask(kAskInfo, ev.text);
+            if (ev.error && ev.kind != kPcHubReqRiders && ev.kind != kPcHubReqTracks)  // (round TO: the latter's
+                ask(kAskInfo, ev.text);                                                   // its own log line)
             break;
         }
     }

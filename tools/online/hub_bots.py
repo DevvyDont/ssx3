@@ -10,6 +10,12 @@ limit (60 s, sooner on a stall) starts its slot on AUTO, so a race of six humans
 
     hub_bots.py --hub http://127.0.0.1:P --roles partner1,partner2 (--join CODE | --queue)
                 [--alpha --invites FILE] [--delay S] [--stop FILE]
+                [--packs DIR --tracks ROLE=all|other|none,... [--tracks-fix S]]
+
+Round TO (HUB.md section 47): --tracks says which Track Packs tracks each bot has (PUT /v1/me/tracks, as a 0.7.0
+client does from its packs' manifests): all (the manifests' content hashes in DIR/<game>/manifest.json, --packs),
+other (every hash changed: another conversion, "needs updating"), none (nothing sent: "needs" the pack); a role not
+named sends nothing. --tracks-fix S: S seconds after its sign-in, every bot sends all (the lobby's marks clear).
 """
 import argparse
 import json
@@ -79,6 +85,30 @@ def sign_in(args, role):
     return ""
 
 
+def tracks_of(args, how):
+    """Round TO: the tracks a bot says it has ({engine: hash}): HOW all / other (see the docstring)."""
+    out = {}
+    for game in ("ssx", "tricky"):
+        try:
+            with open(os.path.join(args.packs, game, "manifest.json"), "rb") as f:
+                m = json.loads(f.read().decode("utf-8"))
+        except (OSError, ValueError):
+            continue
+        for engine, t in m.get("tracks", {}).items():
+            h = str(t.get("hash", ""))[:16]
+            out[engine] = h if how == "all" else "%016x" % (int(h, 16) ^ 0xFFFF) if h else ""
+    return {k: v for k, v in out.items() if v}
+
+
+def send_tracks(args, role, token, how):
+    if how not in ("all", "other"):
+        return
+    t = tracks_of(args, how)
+    st, d = call(args.hub, "PUT", "/v1/me/tracks", {"tracks": t}, token)
+    needs = sorted(f"{x['engine']}:{x['needs'] or 'ok'}" for x in d.get("me", {}).get("tracks", []))
+    say(role, f"tracks: {how}, {len(t)} sent ({st}); the hub: {' '.join(needs)}")
+
+
 def events(args, role, token):  # noqa: C901
     """Holds GET /v1/events, logging each event's kind (and the race's outcome)."""
     host, port = args.hub.split("//")[1].split(":")
@@ -125,6 +155,13 @@ def bot(args, role):
         say(role, "FAILED: no sign-in")
         return
     threading.Thread(target=events, args=(args, role, token), daemon=True).start()
+    how = dict(x.split("=", 1) for x in args.tracks.split(",") if "=" in x).get(role, "all" if args.packs else "none")
+    send_tracks(args, role, token, how)         # round TO: the Track Packs tracks it has
+    if args.tracks_fix > 0:
+        def fix():
+            time.sleep(args.tracks_fix)
+            send_tracks(args, role, token, "all")
+        threading.Thread(target=fix, daemon=True).start()
     for _ in range(300 if args.queue else 0):   # Quick Match: a race (mode 0), once a game client searches
         st, d = call(args.hub, "GET", "/v1/status", None, token)
         if st != 200 or d.get("status", {}).get("online", {}).get("searching", 0) < 1:
@@ -156,6 +193,11 @@ def main():
     ap.add_argument("--invites", default="")
     ap.add_argument("--delay", type=float, default=20)
     ap.add_argument("--stop", default="bots.stop")
+    ap.add_argument("--packs", default="", help="round TO: the pack set --tracks reads (DIR/<game>/manifest.json)")
+    ap.add_argument("--tracks", default="", help="round TO: ROLE=all|other|none,...: the Track Packs tracks each "
+                    "bot says it has (a bot not named: all with --packs, else none)")
+    ap.add_argument("--tracks-fix", type=float, default=0, help="round TO: S seconds after its sign-in, every bot "
+                    "says it has all")
     args = ap.parse_args()
     roles = [r for r in args.roles.split(",") if r]
     for i, role in enumerate(roles):

@@ -21,6 +21,7 @@
 #include <string.h>
 #include "hubui.h"
 #include "hub.h"
+#include "../tracks/packs.h"
 #include "../ui/ui.h"
 #include "../../host/plat/hostlog.h"
 
@@ -57,7 +58,8 @@ int Tracks(int peak, Track* out)
             continue;
         int t = 0;
         while (t < n && !(b.boards[out[t].board[0]].location == x.location
-                          && b.boards[out[t].board[0]].type == x.type))
+                          && b.boards[out[t].board[0]].type == x.type
+                          && !strcmp(b.boards[out[t].board[0]].engine, x.engine)))     // (round TO: a pack's track)
             t++;
         if (t == n) {
             if (n == kTracksMax)
@@ -91,20 +93,41 @@ PcUiRect Nudge(const PcUiRect& r, float dx)
     return s;
 }
 
-/** The picker's item id of board @p id's track ("rk:" location, type: either of a track's boards focuses it). */
+/** The picker's item id of board @p b's track ("rk:" location, type; round TO: a Track Packs track's engine too). */
+void TrackItemOf(const PcHubBoardInfo& b, char* out, int size)
+{
+    snprintf(out, size, "rk:%d.%d%s%s", b.location, b.type, b.engine[0] ? "." : "", b.engine);
+}
+
+/** The picker's item id of board @p id's track (either of a track's boards focuses it). */
 void TrackItem(const char* id, char* out, int size)
 {
     const PcHubBoardInfo* b = PcHubBoardInfoOf(id);
     if (b)
-        snprintf(out, size, "rk:%d.%d", b->location, b->type);
+        TrackItemOf(*b, out, size);
     else
         snprintf(out, size, "rb");
 }
 
+/** Round TO: the picker's "peaks": SSX 3's three, then one per Track Pack (SSX (2000), SSX Tricky). */
+const int kPeaks = kPcHubRecordsPackPeak + 1;
+
+/** The picker's name of peak @p peak ("Peak 2"; round TO: "SSX Tricky", its Track Pack's boards) into @p out. */
+const char* PeakName(int peak, char* out, int size)
+{
+    if (peak >= kPcHubRecordsPackPeak)
+        snprintf(out, size, "%s", PcPacksName(peak - kPcHubRecordsPackPeak));
+    else
+        snprintf(out, size, "Peak %d", peak);
+    return out;
+}
+
 /** Board @p b's event as its track's row names it: its name past the track's title ("Snow Jam - Race": "Race";
- *  "Peak 1 Jam": "Jam"), else the API's event name. */
+ *  "Peak 1 Jam": "Jam"), else the API's event name (round TO: a Track Packs board's, its name carrying its game). */
 const char* EventLabel(const PcHubBoardInfo& b)
 {
+    if (b.pack >= 0)
+        return b.eventName;
     size_t n = strlen(b.title);
     const char* rest = n && !strncmp(b.name, b.title, n) ? b.name + n : "";
     while (*rest == ' ' || *rest == '-')
@@ -404,9 +427,14 @@ void Picker(const PcUiRect& r, float in)
     // the peak
     Track tracks[kTracksMax];
     PcUiRect rp = {x, y, w, 58.0f};
-    s = PcUiItem("rp", rp, kPcUiFlip, "Left / right: the peak.");
+    s = PcUiItem("rp", rp, kPcUiFlip, "Left / right: the peak, or a Track Pack.");
     if (s.flip || s.activated) {
-        gView.peak = (gView.peak - 1 + (s.flip ? s.flip : 1) + 3) % 3 + 1;
+        // round TO: past Peak 3, each Track Pack that has boards (SSX (2000), SSX Tricky)
+        for (int k = 0; k < kPeaks; k++) {
+            gView.peak = (gView.peak - 1 + (s.flip ? s.flip : 1) + kPeaks) % kPeaks + 1;
+            if (gView.peak < kPcHubRecordsPackPeak || Tracks(gView.peak, tracks))
+                break;
+        }
         int n = Tracks(gView.peak, tracks);
         if (n)          // the peak's first board follows once the focus rests
             snprintf(gView.pending, sizeof gView.pending, "%s", idx.boards[tracks[0].board[0]].id),
@@ -415,8 +443,8 @@ void Picker(const PcUiRect& r, float in)
     sh = Nudge(rp, 6.0f * s.focus);
     PcUiBox(sh, PcUiAlpha(0x10FFFFFFu, in), PcUiAlpha(0x10FFFFFFu, in), false, -16.0f, 0, 0.0f);
     PcUiFocusBox(sh, s.focus * in, s.shine, false);
-    char peak[16];
-    snprintf(peak, sizeof peak, "Peak %d", gView.peak);
+    char peak[32];
+    PeakName(gView.peak, peak, sizeof peak);
     PcUiText(sh.x + 0.5f * sh.w, sh.y + 15.0f, 26.0f, PcUiAlpha(kPcUiWhite, in), peak, kPcUiAlignCentre | kPcUiBold);
     PcUiText(sh.x + 24.0f, sh.y + 15.0f, 26.0f, PcUiAlpha(0xCCFFFFFFu, in), "<", kPcUiAlignCentre);
     PcUiText(sh.x + sh.w - 24.0f, sh.y + 15.0f, 26.0f, PcUiAlpha(0xCCFFFFFFu, in), ">", kPcUiAlignCentre);
@@ -431,8 +459,8 @@ void Picker(const PcUiRect& r, float in)
             if (!gView.bests && !strcmp(idx.boards[tr.board[k]].id, gView.board))
                 cur = k;
         const PcHubBoardInfo& b = idx.boards[tr.board[cur]];
-        char id[16];
-        snprintf(id, sizeof id, "rk:%d.%d", b.location, b.type);
+        char id[32];
+        TrackItemOf(b, id, sizeof id);
         PcUiRect row = {x, y, w, pitch - 8.0f};
         s = PcUiItem(id, row, tr.count > 1 ? kPcUiFlip : 0,
                      tr.count > 1 ? "Left / right: the event." : "Shows this board.");
@@ -517,7 +545,7 @@ void PcHubRecordsBuild(const PcUiRect& area, float in, bool picker)
 {
     if (!gView.opened)
         PcHubRecordsOpen(0, false);
-    if (gView.peak < 1 || gView.peak > 3)
+    if (gView.peak < 1 || gView.peak > kPeaks)
         gView.peak = 1;
     PcHubRecordsFetch(kPcHubReadBoards, 0, false);      // what it shows (each read keeps its own minute)
     PcHubRecordsFetch(kPcHubReadBests, 0, false);
