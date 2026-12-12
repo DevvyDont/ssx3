@@ -58,6 +58,18 @@ float PlatWindowRefreshRate(void);
  */
 void PlatWindowPump(void);
 
+/**
+ * Round TP (pc/tracks/packman.cpp): asks for the system's file dialog, a disc image to open, titled @p title and
+ * starting in @p folder (0: the system's choice). SDL's dialog (asynchronous), shown by the window's thread at its next
+ * pump; an exclusive fullscreen window goes to a window first (Alt+Enter goes back). @return 1, or 0 when there is no window (Linux, hidden
+ * runs) or a dialog is already asked
+ */
+int PlatWindowPickFile(const char* title, const char* folder);
+/**
+ * Round TP: the file dialog's answer, once: 1 with the chosen file in @p out (UTF-8), -1 cancelled or failed, 0 none
+ * yet.
+ */
+int PlatWindowPickResult(char* out, int cap);
 /** Round O2: a display mode: its size in pixels and refresh rate (Hz; 0 when unknown). */
 typedef struct {
     int w, h;

@@ -76,6 +76,68 @@ static void ReportGap(void)
 
 static void PumpEvents(void);
 
+// ---- round TP: the Track Packs menu's file dialog (a disc image) ----------------------------------------------------
+
+static volatile int gPickWanted;    // PlatWindowPickFile asked; the pump shows the dialog
+static volatile int gPickState;     // 0 none / open, 1 a file chosen, -1 cancelled or failed (read once)
+static char gPickTitle[128], gPickFrom[1024], gPickPath[1024];
+static const SDL_DialogFileFilter kPickFilters[] = {{"Disc images (.iso, .bin, .cue)", "iso;bin;cue;img"},
+                                                    {"All files", "*"}};
+
+/** SDL's dialog answer (any thread): the first file, or the cancel / error. */
+static void SDLCALL PickDone(void* userdata, const char* const* files, int filter)
+{
+    (void)userdata, (void)filter;
+    if (files && files[0])
+        snprintf(gPickPath, sizeof gPickPath, "%s", files[0]);
+    else
+        HostLog("window", "file dialog: %s", files ? "cancelled" : SDL_GetError());
+    __sync_synchronize();
+    gPickState = files && files[0] ? 1 : -1;
+}
+
+/** The pump's half: shows the asked dialog, modal for the window (SDL wants its main thread: the window's). */
+static void ShowPick(void)
+{
+    SDL_PropertiesID p = SDL_CreateProperties();
+    gPickWanted = 0;
+    SDL_SetPointerProperty(p, SDL_PROP_FILE_DIALOG_FILTERS_POINTER, (void*)kPickFilters);
+    SDL_SetNumberProperty(p, SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER, 2);
+    SDL_SetPointerProperty(p, SDL_PROP_FILE_DIALOG_WINDOW_POINTER, gWindow);
+    SDL_SetStringProperty(p, SDL_PROP_FILE_DIALOG_TITLE_STRING, gPickTitle);
+    if (gPickFrom[0])
+        SDL_SetStringProperty(p, SDL_PROP_FILE_DIALOG_LOCATION_STRING, gPickFrom);
+    if ((SDL_GetWindowFlags(gWindow) & SDL_WINDOW_FULLSCREEN) && SDL_GetWindowFullscreenMode(gWindow))
+        SDL_SetWindowFullscreen(gWindow, false);    // exclusive fullscreen: the dialog is a desktop window
+    SDL_ShowFileDialogWithProperties(SDL_FILEDIALOG_OPENFILE, PickDone, 0, p);
+    SDL_DestroyProperties(p);
+    HostLog("window", "file dialog: %s", gPickTitle);
+}
+
+int PlatWindowPickFile(const char* title, const char* folder)
+{
+    if (!gWindow || gPickWanted)
+        return 0;
+    snprintf(gPickTitle, sizeof gPickTitle, "%s", title);
+    snprintf(gPickFrom, sizeof gPickFrom, "%s", folder ? folder : "");
+    gPickState = 0;
+    __sync_synchronize();
+    gPickWanted = 1;
+    return 1;
+}
+
+int PlatWindowPickResult(char* out, int cap)
+{
+    int st = gPickState;
+    if (st == 0)
+        return 0;
+    __sync_synchronize();
+    if (st > 0)
+        snprintf(out, cap, "%s", gPickPath);
+    gPickState = 0;
+    return st;
+}
+
 /** Round O2: the settings' window mode: 0 windowed, 1 borderless, 2 exclusive (older files: fullscreen = 1). */
 static int SettingMode(void)
 {
@@ -508,6 +570,8 @@ void PlatWindowPump(void)
     gLastPump = now;
     if (gApplyWanted)
         ApplyWindow();                  // round O2: a window setting changed
+    if (gPickWanted)
+        ShowPick();                     // round TP: the Track Packs menu's file dialog
     if (gPumps == gFocusAt) {
         gFocused = gFocusTo != 0;
         HostLog("window", "SSX3_WINDOW_FOCUS: focus %s", gFocused ? "gained" : "lost");
@@ -583,6 +647,18 @@ static void PumpEvents(void)
 }
 
 #else /* !_WIN32: no window (the Linux host is headless) */
+
+int PlatWindowPickFile(const char* title, const char* folder)
+{
+    (void)title, (void)folder;
+    return 0;
+}
+
+int PlatWindowPickResult(char* out, int cap)
+{
+    (void)out, (void)cap;
+    return 0;
+}
 
 int PlatWindowInit(void)
 {

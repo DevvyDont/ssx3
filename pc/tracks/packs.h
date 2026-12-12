@@ -52,6 +52,11 @@ typedef struct PcPackTrack {
 /** Lists the tracks the mounts serve (once; the file overlay's listing must be done). @return the count */
 int PcPacksScan(void);
 
+/**
+ * Round TP: lists the tracks again after a Track Pack changed (pc/tracks/packman.cpp); the tracks' pointers change.
+ * Not while a pick is in play (then 0, nothing changed). @return the count
+ */
+int PcPacksRescan(void);
 /** The number of tracks in pack @p pack. */
 int PcPacksCount(int pack);
 

@@ -294,6 +294,23 @@ extern "C" int PcPacksScan(void)
     return s.count;
 }
 
+/**
+ * Round TP: lists the tracks again (pc/tracks/packman.cpp, after a Track Pack was converted, updated or removed while
+ * the game runs). Not while a pick is in play (its track would move): then 0, and the list stays.
+ */
+extern "C" int PcPacksRescan(void)
+{
+    if (s.picked) {
+        HostLog("packs", "rescan put off: a pick is in play");
+        return 0;
+    }
+    s.scanned = 0;
+    s.count = 0;
+    s.ended = 0;
+    memset(s.packCount, 0, sizeof s.packCount);
+    return PcPacksScan();
+}
+
 extern "C" int PcPacksCount(int pack)
 {
     PcPacksScan();

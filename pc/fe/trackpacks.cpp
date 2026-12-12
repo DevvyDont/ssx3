@@ -18,6 +18,13 @@
 // Back from My Rules / Bragging Rights returns here, to step 2 (hook track_packs_back), and drops the pick; back from
 // step 2 returns to step 1, and back from step 1 to Select Peak (cFECustom::getPrevState for My Rules' state, 20, as
 // the page's id: the map again).
+// Round TP (notes/tracks/PACKAGING.md): with the converter shipped beside the game (pc/tracks/packman.h), the SSX 2000
+// and Tricky tabs end with the pack's own rows, the actions: "Add from disc" (an image remembered, or found beside the
+// SSX 3 image), "Choose disc..." (the file dialog), "Adding 3/11" while the converter runs (cross cancels), "Update
+// courses" / "Add the rest", "Remove courses" (cross twice). The info panel shows the pack's last outcome or problem,
+// else what the focused action does; the help line says it in short (after a failure: the converter log's path). The
+// page polls the manager each frame and fills the rows again when anything changed (a converted pack's courses
+// appear).
 #include <stdio.h>
 #include <string.h>
 
@@ -44,6 +51,7 @@ extern "C" unsigned long strtoul(const char* s, char** end, int base);
 #include "ui/uivector.h"
 
 #include "../../host/plat/hostlog.h"
+#include "../tracks/packman.h"
 #include "../tracks/packs.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
@@ -113,6 +121,51 @@ int Modes(const PcPackTrack* t, int* out)
     return n;
 }
 
+/** Round TP: a pack tab's action rows (after its tracks), when the Track Packs manager runs. */
+enum Act {
+    kActAdd,                        ///< convert from the known image
+    kActPick,                       ///< the file dialog
+    kActProgress,                   ///< the converter runs (cross cancels)
+    kActUpdate,                     ///< converted by another version: convert again
+    kActMissing,                    ///< some courses missing: convert the rest
+    kActRemove,                     ///< delete the converted courses (cross twice)
+    kActScan,                       ///< still looking for the images (not selectable)
+    kActPicking                     ///< the file dialog is open (not selectable)
+};
+enum { kMaxActs = 4 };
+
+/** The action rows of tab @p tab into @p out (and the pack's state into @p info). @return their count */
+int Actions(int tab, int* out, PcPackmanInfo* info)
+{
+    int n = 0;
+    if ((tab != kPcPackSsx && tab != kPcPackTricky) || !PcPackmanAvailable())
+        return 0;
+    PcPackmanGet(tab, info);
+    if (info->state == kPcPackmanConverting) {
+        out[n++] = kActProgress;
+        return n;
+    }
+    if (info->picking) {
+        out[n++] = kActPicking;
+        return n;
+    }
+    bool image = info->image && !info->imageGone;
+    if (info->state == kPcPackmanNone) {
+        if (image)
+            out[n++] = kActAdd;
+        else if (info->scanning)
+            out[n++] = kActScan;
+        out[n++] = kActPick;
+        return n;
+    }
+    if (info->state == kPcPackmanOutdated)
+        out[n++] = image ? kActUpdate : kActPick;
+    else if (info->state == kPcPackmanPartial)
+        out[n++] = image ? kActMissing : kActPick;
+    out[n++] = kActRemove;
+    return n;
+}
+
 /** Sets @p text from a mode name or label: ASCII, or "@xxxxxxxx" (a game string id). */
 void SetLabel(cUIText* text, const char* label)
 {
@@ -134,8 +187,9 @@ struct cPCStateTrackPacks : public cPCStateTabbedMenu {
         : cPCStateTabbedMenu(engine, kPageId, kRowLabel, "track packs", kTabs, kPcPackCount),
           mStep(track >= 0 ? kStepModes : kStepTracks), mTrack(track), mStartPack(pack), mStartMode(mode),
           mPendingFocus(-1), mName(0), mDesc(0), mPic(0), mFrame(0), mSlot(-1), mPicFor(0), mPicSet(false),
-          mBarLeft(0.0f), mBarSaved(false)
+          mBarLeft(0.0f), mBarSaved(false), mGen(0), mConfirm(-1)
     {
+        memset(&mInfo, 0, sizeof mInfo);
         for (int k = 0; k < kPcModeCount; k++)
             mList[k] = 0;
         for (int k = 0; k < kDescLines; k++)
@@ -179,6 +233,12 @@ struct cPCStateTrackPacks : public cPCStateTabbedMenu {
     void setStep(int step, int focus);
     /** Starts step 2's mode @p mode and goes on as the map does after an event. */
     void start(int mode);
+    /** Round TP: the action of row @p row of tab @p tab (step 1), or -1 (a track, or none). */
+    int actionAt(int tab, int row, PcPackmanInfo* info);
+    /** Round TP: the info panel's text for action @p act into mInfo (the pack's name, the outcome or the action). */
+    void describe(int tab, int act, const PcPackmanInfo& info);
+    /** Round TP: the manager's state changed: the rows, the panel and the picture again. */
+    void packsChanged();
 
     int mStep;
     int mTrack;                     ///< step 2's track (index in the tab's pack)
@@ -196,6 +256,9 @@ struct cPCStateTrackPacks : public cPCStateTabbedMenu {
     bool mPicSet;                   ///< the picture's texture is on mPic
     float mBarLeft;                 ///< the focus bar's left vertex x as the screen made it
     bool mBarSaved;
+    unsigned int mGen;              ///< round TP: the manager's generation the rows show
+    int mConfirm;                   ///< round TP: the Remove row waiting for its second cross (tab * 256 + row; -1)
+    PcPackTrack mInfo;              ///< round TP: the info panel's text for a focused action row
     /** Loads the shown track's picture through the front end's picture loader (as the map's pictures). */
     void loadPicture(const PcPackTrack* t);
 };
@@ -205,7 +268,90 @@ const PcPackTrack* cPCStateTrackPacks::shown()
     if (mStep == kStepModes)
         return PcPacksTrack(tab(), mTrack);
     int row = focusedRow();
+    PcPackmanInfo info;
+    int act = actionAt(tab(), row, &info);
+    if (act >= 0) {
+        describe(tab(), act, info);
+        return &mInfo;
+    }
     return PcPacksTrack(tab(), row < PcPacksCount(tab()) ? row : 0);
+}
+
+int cPCStateTrackPacks::actionAt(int tab, int row, PcPackmanInfo* info)
+{
+    int acts[kMaxActs], n = Actions(tab, acts, info), k = row - PcPacksCount(tab);
+    return k >= 0 && k < n ? acts[k] : -1;
+}
+
+void cPCStateTrackPacks::describe(int tab, int act, const PcPackmanInfo& info)
+{
+    const char* name = PcPacksName(tab);
+    char* d = mInfo.description;
+    const int size = sizeof mInfo.description;
+    memset(&mInfo, 0, sizeof mInfo);
+    mInfo.pack = tab;
+    snprintf(mInfo.title, sizeof mInfo.title, "%s", name);
+    if (info.message[0] && act != kActProgress && act != kActPicking) {
+        snprintf(d, size, "%s", info.message);
+        return;
+    }
+    switch (act) {
+    case kActAdd:
+        if (info.imageFound)
+            snprintf(d, size, "Found %s next to your SSX 3 disc. Press X to add its %d courses (about %u MB, a few "
+                     "minutes).", name, info.courses, tab == kPcPackTricky ? 400u : 210u);
+        else
+            snprintf(d, size, "Your %s disc image (%.40s). Press X to add its %d courses (about %u MB, a few "
+                     "minutes).", name, info.imageName, info.courses, tab == kPcPackTricky ? 400u : 210u);
+        break;
+    case kActPick:
+        if (info.imageGone)
+            snprintf(d, size, "Your %s disc image is not where it was. Choose it again: an .iso, or a .bin with "
+                     "its .cue.", name);
+        else
+            snprintf(d, size, "Choose your %s disc image (USA): an .iso, or a .bin with its .cue. It is only "
+                     "read, never copied.", name);
+        break;
+    case kActProgress:
+        if (info.current[0])
+            snprintf(d, size, "Converting %s: %d of %d. Press X to cancel; the courses already done stay.",
+                     info.current, info.done + 1 > info.total ? info.total : info.done + 1, info.total);
+        else
+            snprintf(d, size, "Converting: %d of %d done. Press X to cancel; the courses already done stay.",
+                     info.done, info.total);
+        break;
+    case kActUpdate:
+        snprintf(d, size, "These %d courses were converted by an older version of the game. Press X to convert "
+                 "them again from your disc (a few minutes).", info.have);
+        break;
+    case kActMissing:
+        snprintf(d, size, "%d of %d courses are here. Press X to convert the other %d from your disc.", info.have,
+                 info.courses, info.courses - info.have);
+        break;
+    case kActRemove:
+        snprintf(d, size, "%d courses, %u MB, converted from your disc. Remove deletes them from this PC; your disc "
+                 "image stays.", info.have, info.megabytes);
+        break;
+    case kActScan:
+        snprintf(d, size, "Looking for your %s disc image next to your SSX 3 disc...", name);
+        break;
+    case kActPicking:
+        snprintf(d, size, "Choose your %s disc image in the file dialog.", name);
+        break;
+    }
+}
+
+void cPCStateTrackPacks::packsChanged()
+{
+    mGen = PcPackmanGeneration();
+    mDescFor = 0;                           // the registry may have moved its tracks: the panel's text and picture
+    mPicFor = (const PcPackTrack*)&mGen;    // again (a pointer no track has)
+    if (mStep == kStepTracks) {
+        int row = focusedRow();
+        reopen(row < rowCount(tab()) ? row : 0);
+    } else {
+        refresh();
+    }
 }
 
 int cPCStateTrackPacks::modeAt(int row)
@@ -220,7 +366,8 @@ int cPCStateTrackPacks::rowCount(int tab)
     int modes[kPcModeCount];
     if (mStep == kStepModes)
         return Modes(PcPacksTrack(tab, mTrack), modes);
-    int n = PcPacksCount(tab);
+    PcPackmanInfo info;
+    int acts[kMaxActs], n = PcPacksCount(tab) + Actions(tab, acts, &info);
     return n == 0 ? 1 : n < kMinRows ? kMinRows : n;
 }
 
@@ -228,8 +375,30 @@ const char* cPCStateTrackPacks::rowLabel(int tab, int row)
 {
     if (mStep == kStepModes)
         return row == 0 && PcPacksTrack(tab, mTrack) ? PcPacksTrack(tab, mTrack)->title : "";
+    PcPackmanInfo info;
+    int act = actionAt(tab, row, &info);
+    if (act >= 0) {
+        static char label[kScreenRows][32];
+        char* l = label[row % kScreenRows];
+        switch (act) {
+        // at most about 14 characters: the focus bar's width (the longest track names', "Tokyo Megaplex")
+        case kActAdd: return "Add from disc";
+        case kActPick: return "Choose disc...";
+        case kActProgress:          // the course being converted, as the panel's "Converting <course>: 5 of 11"
+            if (info.total <= 0)
+                return "Starting...";
+            snprintf(l, sizeof label[0], "Adding %d/%d", info.done + 1 > info.total ? info.total : info.done + 1,
+                     info.total);
+            return l;
+        case kActUpdate: return "Update courses";
+        case kActMissing: return "Add the rest";
+        case kActRemove: return mConfirm == tab * 256 + row ? "Really remove?" : "Remove courses";
+        case kActScan: return "Looking...";
+        case kActPicking: return "Waiting...";
+        }
+    }
     if (PcPacksCount(tab) == 0)
-        return "No tracks yet";
+        return row == 0 ? "No tracks yet" : "";    // (with action rows, row 0 is one)
     const PcPackTrack* t = PcPacksTrack(tab, row);
     return t ? t->title : "";
 }
@@ -248,19 +417,44 @@ int cPCStateTrackPacks::rowChoices(int tab, int row, sPlatChoice* out, int max, 
 
 bool cPCStateTrackPacks::rowActive(int tab, int row)
 {
-    return mStep == kStepModes || row < PcPacksCount(tab);
+    return mStep == kStepModes || rowSelectable(tab, row);
 }
 
 bool cPCStateTrackPacks::rowSelectable(int tab, int row)
 {
     if (mStep == kStepModes)
         return PcPacksModeReady(PcPacksTrack(tab, mTrack), modeAt(row), 0) != 0;
+    PcPackmanInfo info;
+    int act = actionAt(tab, row, &info);
+    if (act >= 0)
+        return act != kActScan && act != kActPicking;
     return row < PcPacksCount(tab);
 }
 
 void cPCStateTrackPacks::selectRow(int tab, int row)
 {
-    (void)tab;
+    PcPackmanInfo info;
+    int act = mStep == kStepTracks ? actionAt(tab, row, &info) : -1;
+    if (act >= 0) {
+        int confirm = -1;
+        switch (act) {
+        case kActAdd:
+        case kActUpdate:
+        case kActMissing: PcPackmanAdd(tab); break;
+        case kActPick: PcPackmanPick(tab); break;
+        case kActProgress: PcPackmanCancel(tab); break;
+        case kActRemove:
+            if (mConfirm == tab * 256 + row)
+                PcPackmanRemove(tab);
+            else
+                confirm = tab * 256 + row;
+            break;
+        }
+        log("%s: action %d (row %d)%s", PcPacksName(tab), act, row, confirm >= 0 ? ", confirm" : "");
+        mConfirm = confirm;
+        packsChanged();
+        return;
+    }
     if (mStep == kStepTracks) {
         mTrack = row;
         setStep(kStepModes, 0);
@@ -280,6 +474,32 @@ void cPCStateTrackPacks::rowHelp(int tab, int row, char* buf, int size)
                      PcPacksModeName(mode), t->title);
         else
             snprintf(buf, size, "%s", why ? why : "");
+        return;
+    }
+    PcPackmanInfo info;
+    int act = actionAt(tab, row, &info);
+    if (act >= 0 && info.error == 2 && act != kActProgress && act != kActScan && act != kActPicking) {
+        snprintf(buf, size, "The converter's log: %s", PcPackmanLogShown(tab));     // a conversion failed
+        return;
+    }
+    if (act >= 0) {
+        const char* name = PcPacksName(tab);
+        switch (act) {
+        case kActAdd:
+            snprintf(buf, size, info.imageFound ? "Found %s next to your SSX 3 disc: press X to add it."
+                                                : "Adds %s's courses from your disc.", name);
+            break;
+        case kActPick: snprintf(buf, size, "Pick your %s (USA) disc image: an .iso, a .bin or a .cue.", name); break;
+        case kActProgress: snprintf(buf, size, "Press X to cancel. The courses already converted stay."); break;
+        case kActUpdate: snprintf(buf, size, "Converts the courses again for this version of the game."); break;
+        case kActMissing: snprintf(buf, size, "Converts the courses that are not here yet."); break;
+        case kActRemove:
+            snprintf(buf, size, "%s", mConfirm == tab * 256 + row ? "Press X again to delete the converted courses."
+                                                      : "Deletes the converted courses. Your disc image stays.");
+            break;
+        case kActScan: snprintf(buf, size, "Looking for your disc..."); break;
+        case kActPicking: snprintf(buf, size, "Choose the disc image in the file dialog."); break;
+        }
         return;
     }
     if (PcPacksCount(tab) == 0) {
@@ -335,7 +555,10 @@ void cPCStateTrackPacks::start(int mode)
 
 void cPCStateTrackPacks::onCreateScreen()
 {
+    PcPackmanStart();                       // round TP: the converter's version and the disc images, in the background
+    PcPackmanPoll();
     PcPacksScan();
+    mGen = PcPackmanGeneration();
     for (int p = 0; mStartPack < 0 && p < kPcPackCount; p++)     // the first pack with tracks (Tricky today)
         if (PcPacksCount(p) > 0)
             mStartPack = p;
@@ -381,8 +604,12 @@ bool cPCStateTrackPacks::onInputBegin(cUIInput* input)
 
 void cPCStateTrackPacks::onWidgetEvent(cUIThing* widget, unsigned int event)
 {
-    if (event == cUIState::kONGAINFOCUS && mStep == kStepTracks)
+    if (event == cUIState::kONGAINFOCUS && mStep == kStepTracks) {
+        if (mConfirm >= 0 && mConfirm != tab() * 256 + focusedRow())
+            mConfirm = -1;                  // round TP: Remove's second cross only right after the first
+        mDescFor = 0;                       // round TP: two action rows share the panel's text (mInfo)
         refresh();                          // the values column and the panel follow the focused track
+    }
     cPCStateTabbedMenu::onWidgetEvent(widget, event);
 }
 
@@ -504,7 +731,7 @@ void cPCStateTrackPacks::layoutPanel()
     for (int v = 0; v < 4; v++)
         bar->mpVertexPosition[v].x = (v == 1 || v == 2 ? right : left) - bx;
     const PcPackTrack* t = shown();
-    bool any = t && PcPacksCount(tab()) > 0;
+    bool any = t && (PcPacksCount(tab()) > 0 || t == &mInfo);
     float picW = kPanelW - 2.0f * kFrame;
     loadPicture(any ? t : 0);
     bool framed = any && t->picture[0];
@@ -623,6 +850,9 @@ void cPCStateTrackPacks::onPreRender2D()
             mPendingFocus = -1;
         }
     }
+    PcPackmanPoll();                        // round TP: the converter's progress and end, the file dialog
+    if (mpScreen && PcPackmanAvailable() && PcPackmanGeneration() != mGen)
+        packsChanged();
     cPCStateTabbedMenu::onPreRender2D();
     layoutPanel();
 }

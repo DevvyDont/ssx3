@@ -26,6 +26,7 @@
 #define _GNU_SOURCE
 #define _FILE_OFFSET_BITS 64    // a DVD image passes 2 GB
 
+#include "../plat/discini.h"
 #include "../plat/hostlog.h"
 #include "../plat/logfile.h"
 #include "../plat/savefs.h"
@@ -578,20 +579,14 @@ static int SavedPath(char* out, size_t cap)
     return found;
 }
 
-/** Keeps @p iso as iso_path in disc.ini (the next start reads it). */
+/**
+ * Keeps @p iso as iso_path in disc.ini (the next start reads it). Round TP: the file's other lines (the Track Packs'
+ * tricky_path and ssx_path) stay (host/plat/discini.c).
+ */
 static void SavePath(const char* iso)
 {
-    char path[1100], text[2048];
-    int n;
-    snprintf(path, sizeof path, "%s" DISC_INI, SaveFsRoot());
-    n = snprintf(text, sizeof text, "; SSX 3: the disc image this build reads its game data from at every start (the "
-                 "first run asked for it).\n; Change the path here, or delete this file to be asked again.\n"
-                 "iso_path = %s\n", iso);
-    SaveFsMkdirs(SaveFsRoot());
-    if (n < (int)sizeof text && SaveFsWriteAtomic(path, text, (unsigned int)n) == 0)
-        HostLog("disc", "the disc image's path is kept in %s", path);
-    else
-        HostLog("disc", "cannot write %s: %s", path, SaveFsError());
+    if (PlatDiscIniSet("iso_path", iso))
+        HostLog("disc", "the disc image's path is kept in %s" DISC_INI, SaveFsRoot());
 }
 
 #ifdef _WIN32

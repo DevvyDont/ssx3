@@ -1,7 +1,8 @@
 // Host platform layer: plat/fs's file overlay and file-access log (track import T0a, docs/tracks/T0.md). Never
 // compiled by the PS2 build.
 //
-// The overlay: host directories mounted over the disc, in order (SSX3_MOUNTS, else the save folder's mounts.txt).
+// The overlay: host directories mounted over the disc, in order (SSX3_MOUNTS, else the installed Track Packs and the
+// save folder's mounts.txt; round TP: packs converted while the game runs fill their reserved entries, overlay.c).
 // Each mount mirrors the disc's tree (<mount>/DATA/WORLDS/X.BIG is the game's /DATA/WORLDS/X.BIG); a later mount wins
 // over an earlier one and over the disc, and every such overlap is reported in the boot log ("[overlay] ..."). The
 // game's own file table takes the mounted files (include/plat/cdfs.h: PlatOverlayList) as extents past the image's
@@ -48,6 +49,19 @@ long PlatOverlayReadPath(const char* path, unsigned int at, void* buf, unsigned 
  * @return the path ("/DATA/WORLDS/X.BIG"), or 0 past the last file
  */
 const char* PlatOverlayPathAt(int index, int* mount);
+
+/**
+ * Round TP (notes/tracks/PACKAGING.md): mounts the Track Pack folder @p dir (its DATA/WORLDS files) while the game
+ * runs, as a pack converted in the Track Packs menu: each file fills its path's reserved entry (PcPackmanReservations)
+ * with a new extent past the last one; files of a pack mounted before are replaced. Files that are not reserved, or
+ * that another mount serves, are skipped (logged). @return the files mounted, or -1 when the disc is not listed yet
+ */
+int PlatOverlayFill(const char* dir);
+/**
+ * Round TP: unmounts the Track Pack folder @p dir (before it is converted again or removed): its files are closed and
+ * their entries become placeholders again (size 0). @return the files unmounted
+ */
+int PlatOverlayUnfill(const char* dir);
 
 /** The disc image's size in sectors (host/plat/cdvd.c); the overlay's extents start past it. */
 unsigned int PlatCdImageSectors(void);
