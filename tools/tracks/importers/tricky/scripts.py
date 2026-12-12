@@ -10,8 +10,10 @@ functions (tools/tracks/wscript.py CFUNCS), so the compiled world plays them wit
   props are); slot 1 (a rider's hit, on an object whose record reports hits) its **collide** script.
 - Records, in order, with a running time offset t (seconds):
   - a node (type 0) on the current object: Debounce (2) -> MakeDebounce; UVScroll (10) -> MakeObject + AddUVScroll
-    (Tricky's u / v are per 60 Hz frame, SSX 3's per tick: equal); TexFlip (11) -> MakeObject + AddTexFlip, and a
-    duration -> MakeDebounce for that time (it keeps the modifier, then ends it, as Tricky's TexFlip ends); AnimObject
+    (Tricky's u / v are per 60 Hz frame, SSX 3's per tick: equal); TexFlip (11) -> MakeObject + AddTexFlip; one
+    with a duration -> MakeDebounce for that time + AddTexFlip on it (round MX2, TRICKY.md 46.2: SSX 3's debounce
+    node is a move node that runs and draws its modifiers, and deleting it at the end gives the object back its own
+    look, as Tricky's TexFlip node ends; a Debounce after MakeObject replaced the object node and its flip); AnimObject
     (256), AnimDelta (257), AnimCombo (258) -> MakeAnimObject / MakeAnimDelta / MakeAnimCombo field for field, a start
     after t > 0 -> Signal 100 (the start delay; the record's +32 is not a delay, TRICKY.md 18.2); State (5) ->
     MakeDead (2 dead, 4 restore, 0 the flags reset);
@@ -126,7 +128,6 @@ def translate(s, e, owner, models=None, start_node=None):
             ch.fail.append("effect %d: out of range or recursive" % e)
             return t
         seen.add((e, obj))
-        tail = []
         for r in s["effects"][e]:
             typ = _i(r, 0)
             if typ == R_NODE and len(r) >= 12:
@@ -158,13 +159,14 @@ def translate(s, e, owner, models=None, start_node=None):
                         elif m[2] > TEXFLIP_MATERIALS:
                             ch.fail.append("a TexFlip on a model of %d materials" % m[2])
                     ch.flips.add(obj)
-                    ch.calls.append(("MakeObject", {"InstId": ref(obj)}))
+                    if dur > 0:     # the node that holds the flip for its time (a MakeObject would delete it)
+                        ch.calls.append(("MakeDebounce", {"InstId": ref(obj), "Time": _hex(dur)}))
+                    else:
+                        ch.calls.append(("MakeObject", {"InstId": ref(obj)}))
                     a = {"InstId": ref(obj), "Type": mode, "StartId": start, "Speed": _hex(fps)}
                     if back:
                         a["Dir"] = 1
                     ch.calls.append(("AddTexFlip", a))
-                    if dur > 0:
-                        tail.append(("MakeDebounce", {"InstId": ref(obj), "Time": _hex(dur)}))
                 elif kind in ANIM_FUNC:
                     if models is not None and not models(obj)[0]:
                         ch.fail.append("an animation node on a model without an animation")
@@ -315,7 +317,6 @@ def translate(s, e, owner, models=None, start_node=None):
                 ch.dropped[DROPPED[typ]] = ch.dropped.get(DROPPED[typ], 0) + 1
             else:
                 ch.fail.append("record %d" % typ)
-        ch.calls.extend(tail)
         return t
 
     def event(k, obj, t, depth):

@@ -43,7 +43,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 43           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 44           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -101,6 +101,8 @@ IMPORTER_VERSION = 43           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # 43: rider_rules start_lane_by_index and moving_ground_board_fx false (IR 1.46,
                                 # round TS: Tricky's centred start lanes, no board effects on a moving object;
                                 # TRICKY.md 44)
+                                # 44: round MX2 (TRICKY.md 46.2): a TexFlip with a duration is MakeDebounce +
+                                # AddTexFlip (Megaplex's buttons show their press)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
