@@ -115,6 +115,27 @@ def _spline_path(b):
                                         1 if draw else 0, n))
 
 
+def spline_owners(fx, instances):
+    """{(cell, index)} of @p instances (ogobjects.instances) whose start effect (slot 0) holds a SplinePath that
+    adapt converts (record 1 of kind 1; _spline_path): Snow Dream's chair lifts. SLUS_200.95 draws each copy with
+    the matrix S x A (the draw 0x1e7628 builds S at 0x1e7c18: rows (1 0 0), (0 0 1), (0 -1 0), the model's y up onto
+    A's third row; A the copy's heading / pitch at its spline point, 0x1e7370), never the instance's own matrix
+    (round TF2, OG.md 28.3)."""
+    out = set()
+    for cell, k, ins in instances:
+        if not 0 <= ins['slots'] < len(fx['slots']) or fx['slots'][ins['slots']][0] < 0:
+            continue
+        n, p = fx['effect_index'][fx['slots'][ins['slots']][0]]
+        for _ in range(n):
+            t, size = struct.unpack_from('<HH', fx['stream'], p)
+            b = fx['stream'][p:p + size]
+            p += size
+            if t == PARTICLE and len(b) >= 8 and struct.unpack_from('<i', b, 4)[0] == SPLINE_PATH and \
+                    _spline_path(b) is not None:
+                out.add((cell, k))
+    return out
+
+
 def adapt(fx, instances, rollers=None, shared=None):
     """OG's slot sets and effects -> Tricky's decoded SSF form for scripts.translate / build: @p instances in the
     instances' order (ogobjects.instances: (cell, index, decoded)); slot 0 of each set is kept, and slot 1 where it

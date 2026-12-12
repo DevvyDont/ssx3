@@ -753,7 +753,15 @@ def record_from_ir(rec, nat, model_rid, per, script_ok, drawn=False, bones=1, un
         # (cRider::checkObjectCollisions caches it, cRider::updateSplit10 runs the script) as retail's box triggers do;
         # "behaviour" leaves the report to pc/tracks. No wall bit (no rebound) and type -1 (no ride surface)
         word = TRIGGER_SURFACE if rec["hits"] == "script" else CONTACT_SURFACE
-        surfs = [[0, 0, word]] * sum(per or [1] * len(rec["parts"]))
+        surfs = []
+        for p, n in zip(rec["parts"], per or [1] * len(rec["parts"])):
+            # IR 1.45 (round TF2): a "behaviour" part that is a wall (SSX 2000's solid Cracked panes) keeps the wall
+            # bit, its bounce and grip: cRider::checkObjectCollisions answers its contacts with doObjectCollision
+            # while the pane lives, and the static-object test still lists its hits for pc/tracks
+            if rec["hits"] == "behaviour" and p.get("wall"):
+                surfs += [[hw(p["bounce"]), hw(p["grip"]), CONTACT_SURFACE | 1]] * n
+            else:
+                surfs += [[0, 0, word]] * n
     elif "surfaces" in nat:
         surfs = [list(s) for s in nat["surfaces"]]
     else:

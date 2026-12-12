@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 54   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 55   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -126,6 +126,8 @@ COMPILER_VERSION = 54   # bumped when the output for the same IR changes (2: T2'
                         # posed undrawn solids: Mesa's bridge deck); the behaviour member 22, the rules word's
                         # BEH_RULE_STILL_GROUND (rider rule ground_motion, IR 1.44; TF, COMPILER.md 49); Tricky's
                         # worlds unchanged
+                        # 55: a hit record's wall parts (IR 1.45: SSX 2000's solid Cracked panes) as walls with
+                        # their bounce and grip (CONTACT_SURFACE | 1); TF2, COMPILER.md 50; Tricky's worlds unchanged
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels

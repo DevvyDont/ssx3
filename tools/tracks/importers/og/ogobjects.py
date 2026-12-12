@@ -43,7 +43,7 @@ M_NONE, M_MESH, M_BOX, M_BODY = 0, 1, 2, 3
 # (cRider::objectIntersect, mode 1).
 NO_SURFACE = 0xFFFF
 # A Cracked object's record (round T7S, OG.md 25): its hits go to pc/tracks' Cracked (IR 1.9 hits "behaviour": no wall,
-# no ride surface, Tricky's hit part) until its break makes it dead
+# no ride surface, Tricky's hit part) until its break makes it dead; a solid one's parts are walls (IR 1.45, round TF2)
 HIT_PART = {'surface': -1, 'bounce': wo._h(0.0), 'grip': wo._h(0.0), 'wall': False}
 MAT_ALPHA, MAT_CUTOUT, MAT_TRANSLUCENT = 0x1, 0x10, 0x20      # .wdx material flags (OG.md 13.5)
 RAIL_SURFACE = {13: 10, 12: 9, 1: 0}      # OG's rail surface words (13 metal, 12 wood, 1 snow: not grindable)
@@ -222,15 +222,29 @@ def _model_ir(m, meshes, mat_of, sid, data=None, pieces=0):
     return {'materials': mats, 'nodes': nodes, 'anim_time': atime}, verts, normals
 
 
+def turn_y_up(v):
+    """A SplinePath copy's model vector @p v (position or normal) as OG draws it (round TF2, OG.md 28.3): 0x1e7c18's S
+    turns the model's y (OG's up) onto the copy frame's third row and its z onto minus its second, so (x, y, z) ->
+    (x, -z, y) in SSX 3's z-up frame."""
+    return (v[0], -v[2], v[1])
+
+
+def turn_matrix(m):
+    """Instance matrix @p m (16 floats, rows) for its model turned by turn_y_up: rows (r0, -r2, r1, r3), so each
+    vertex lands where @p m put it before the turn."""
+    return tuple(m[0:4]) + tuple(-x for x in m[8:12]) + tuple(m[4:8]) + tuple(m[12:16])
+
+
 def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=frozenset(), reports=frozenset(),
-          cracked=frozenset()):
+          cracked=frozenset(), spline_owners=frozenset()):
     """Fills @p out's 1.1 chunks from @p track's .wdx / .wdf / .wdr / .wfx / _sky.mdr. @p tex_base: the IR index of
     each texture file's first shape; @p n_tex: their shape counts. @p twins: the (cell, index) of undrawn junk twins
     kept as hidden instances with their models (the debris: ogbehaviours.twins, round T7G). @p passes: the solid
     objects a rider passes through (ogbehaviours.passes: no walls); @p reports: those whose hits run a collide script
     (ogbehaviours.rollers: IR 1.30 `report`; round T7I); @p cracked: the solid objects that crack and break
-    (ogbehaviours.cracked: a hit record, HIT_PART; round T7S). The Showoff tail (showoff_tail) is freestyle only.
-    Returns the stats."""
+    (ogbehaviours.cracked: a hit record, HIT_PART; round T7S). @p spline_owners: the SplinePath owners (ogscripts.
+    spline_owners: their models turned as OG draws the copies; round TF2). The Showoff tail (showoff_tail) is
+    freestyle only. Returns the stats."""
     import ir as irmod
     up = track.name
     w = wdx.read(track.member('.wdx'))
@@ -288,8 +302,41 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                 if len(groups) > 1:
                     src['group'] = g
                 prov['models'].append({'id': sid, 'src': src})
-    out.vertices = [(*p, *uv, *nm) for p, uv, nm in verts]
     sky_model = ir_models[-1][0]
+    # the SplinePath owners' models (round TF2, OG.md 28.3): OG draws each copy with S x A (0x1e7628), S turning the
+    # model's y (OG's up) onto A's third row and its z onto minus A's second; SSX 3's cMultiSplineModifier draws the
+    # instance's model with its own heading / pitch matrix alone, so a lift's chairs lay on their side, 1.2 m above
+    # the cable instead of 4.8 m under it. The owner takes a copy of its model turned by S (turn_y_up) and its matrix
+    # the inverse turn (turn_matrix), so it draws as before where it stands; the bake keeps the model-space normals
+    # its light directions are in. A model with nodes of its own or an owner with a collision record keeps its model
+    # (none on the disc).
+    turned, kept = {}, []
+    for cell, k, ins in instances(data, w) if spline_owners else ():
+        mi = ins['model']
+        if (cell, k) not in spline_owners or mi in turned or not 0 <= mi < len(models):
+            continue
+        if ins['method'] != M_NONE or any(nd['matrix'] is not None or nd['anim'] is not None
+                                          for im in ir_models[mi] for nd in out.models[im]['nodes']):
+            kept.append('og:%s.WDF:cell:%d:instance:%d' % (up, cell, k))
+            continue
+        turned[mi] = []
+        for im in ir_models[mi]:
+            m2 = {'materials': list(out.models[im]['materials']), 'anim_time': out.models[im]['anim_time'],
+                  'nodes': [dict(nd, parts=[dict(p) for p in nd['parts']]) for nd in out.models[im]['nodes']]}
+            for p in (p for nd in m2['nodes'] for p in nd['parts']):
+                first, p['first'] = p['first'], len(verts)
+                for pos, uv, nm in verts[first:first + sum(p['strips'])]:
+                    verts.append((turn_y_up(pos), uv, turn_y_up(nm)))
+            turned[mi].append(len(out.models))
+            out.models.append(m2)
+            model_normals.append(model_normals[im])
+            prov['models'].append({'id': 'og:%s.WDR:model:%d:splinepath' % (up, mi) + (':%d' % im if len(ir_models[
+                mi]) > 1 else ''), 'src': {'model': mi, 'turn': 'og:%s:elf:0x1e7c18' % SERIAL_ELF}})
+    if kept:
+        unsupported.append({'source': 'og:%s.WDF:instances:splinepath' % up,
+                            'what': '%d SplinePath owners keep their model (nodes of its own or a collision record): '
+                                    '%s' % (len(kept), ', '.join(kept))})
+    out.vertices = [(*p, *uv, *nm) for p, uv, nm in verts]
     if split:
         unsupported.append({'source': 'og:%s.WDR:models' % up,
                             'what': '%d models over %d vertices: split by mesh into several IR models (one '
@@ -382,14 +429,21 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
             through, report = (cell, k) in passes, (cell, k) in reports
             part = collision_part(ins, through, sid)
         if (cell, k) in cracked:      # a solid one, or a hit-only pane with a cover (round T7T)
-            key = ('hits', ins['method'], ins['cmodel'] if ins['method'] == M_MESH else ins['model'])
+            # round TF2: a solid one is also a wall until its break (OG.md 28.2): the rider-object test answers its
+            # every contact with the solid response (0x10f6d4: the live word's solid bit, still set; 0x10fe48 takes
+            # the hard branch, the Cracked node's +84 being the default 0x186cc8), the breaking one too: the node's
+            # update (0x12b520) breaks it after. A hit-only pane (no solid bit) stays a hit part.
+            wall = solid and ins['method'] in (M_MESH, M_BOX, M_BODY) and part['wall']
+            key = ('hits', ins['method'], ins['cmodel'] if ins['method'] == M_MESH else ins['model']) + \
+                ((_f32(ins['bounce']), _f32(ins['grip'])) if wall else ())
             if key not in rec_of:
                 cm = ins['cmodel'] if ins['method'] == M_MESH else box_model(ins['model'])
                 if cm >= 0 and cmodels[cm]['meshes']:
                     ride['cracked'] += 1
                     rec_of[key] = len(records)
+                    hp = dict(HIT_PART, bounce=part['bounce'], grip=part['grip'], wall=True) if wall else HIT_PART
                     records.append({'method': 'mesh', 'model': cm, 'hits': 'behaviour',
-                                    'parts': [dict(HIT_PART) for _ in cmodels[cm]['meshes']]})
+                                    'parts': [dict(hp) for _ in cmodels[cm]['meshes']]})
             rec = rec_of.get(key, -1)
         elif solid and ins['method'] in (M_MESH, M_BOX, M_BODY):
             key = (ins['method'], {M_MESH: ins['cmodel'], M_BOX: ins['model']}.get(ins['method'], ins['body']),
@@ -433,14 +487,18 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
             continue
         lit = all(math.isfinite(x) for x in ins['light_dirs'] + ins['light_colours'])
         unlit += drawn and not lit
-        for g, mi in enumerate(ir_models[ins['model']] if drawn or twin or posed else [-1]):
+        mat, mis = ins['matrix'], ir_models[ins['model']]
+        spin = (cell, k) in spline_owners and ins['model'] in turned
+        if spin:        # a SplinePath owner: its model turned by S, its matrix by S's inverse (above)
+            mat, mis = turn_matrix(mat), turned[ins['model']]
+        for g, mi in enumerate(mis if drawn or twin or posed else [-1]):
             col = -1
             if mi >= 0:
                 col = len(colors) // 4
                 colors += wo._bake(ins, model_normals[mi]) if lit else \
                     bytes([SKY_GREY, SKY_GREY, SKY_GREY, 0x80] * len(model_normals[mi]))
             showoff = (cell, k) in tail
-            out.instances.append((*ins['matrix'], 1.0, mi, col, rec if g == 0 else -1, 0,
+            out.instances.append((*mat, 1.0, mi, col, rec if g == 0 else -1, 0,
                                   irmod.IF_HIDDEN if twin or posed else 0,
                                   MODE_FREESTYLE if showoff else irmod.MODES_ALL, 0, 0))
             src = {'model': ins['model'], 'flags': ins['flags'], 'method': ins['method'], 'slots': ins['slots'],
@@ -451,6 +509,8 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                 src['passes'] = 'og:%s:elf:0x10f6d4' % SERIAL_ELF   # its hit chain clears the solid bit first
             if (cell, k) in cracked:
                 src['cracked'] = 'og:%s:elf:0x12b3d0' % SERIAL_ELF  # Cracked: solid until its break (OG.md 25)
+            if spin:
+                src['splinepath'] = 'og:%s:elf:0x1e7c18' % SERIAL_ELF   # its model turned as OG draws the copies
             if g:
                 src['group'] = g
             if twin:

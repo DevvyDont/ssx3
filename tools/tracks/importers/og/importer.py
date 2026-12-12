@@ -42,7 +42,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 19           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 20           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -85,6 +85,9 @@ IMPORTER_VERSION = 19           # 1: the first slice (round T7A): terrain, light
                                 # 19: round TF (OG.md 27): an undrawn solid of an animated model keeps its model,
                                 # hidden (Mesa's bridge deck); rider rule ground_motion false (IR 1.44); surface 0
                                 # resets (PF_RESET: the ground states' test, 0x1388e8)
+                                # 20: round TF2 (OG.md 28): a solid Cracked pane's parts are walls (IR 1.45: OG's
+                                # solid response answers every contact, 0x10fe48), the SplinePath owners' models
+                                # turned y up to z up as OG draws the copies (0x1e7c18: Snow Dream's chairs)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -329,7 +332,8 @@ def build(track, keep_shown=frozenset()):
     fx_, inst_ = wfx.read(track.member('.wfx')), list(ogobjects.instances(track.member('.wdf'), w))
     crk = ogbehaviours.cracked(fx_, inst_)
     track.stats = ogobjects.build(track, out, tex_base, counts, unsupported, ogbehaviours.twins(fx_, inst_),
-                                  ogbehaviours.passes(fx_, inst_), set(ogbehaviours.rollers(fx_, inst_)), set(crk))
+                                  ogbehaviours.passes(fx_, inst_), set(ogbehaviours.rollers(fx_, inst_)), set(crk),
+                                  ogscripts.spline_owners(fx_, inst_))
 
     a = ogaip.read(track.member('.aip'))
     lanes = ogaip.lanes(a)[:LANES_USED]

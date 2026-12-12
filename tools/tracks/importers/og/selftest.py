@@ -101,6 +101,30 @@ def main():
     inst += [(0, 3, {'flags': 0xA0, 'method': 1, 'slots': -1}), (0, 4, {'flags': 0x21, 'method': 1, 'slots': 2})]
     check(ogbehaviours.cracked(fx, inst) == {(0, 0): (2.0, 0, 1, None), (0, 4): (2.0, 0, 3, (0, 3))},
           'behaviours: a hit-only Cracked pane whose break kills one solid object: that object its cover', fails)
+    # a solid Cracked pane's parts are walls (round TF2, OG.md 28.2): the compiler keeps their wall bit, bounce and grip
+    # in its hit record (IR 1.45); a hit-only part stays a bare contact surface
+    import objmap
+    wall = dict(ogobjects.HIT_PART, bounce=ogobjects.wo._h(1e30), grip=ogobjects.wo._h(0.5), wall=True)
+    got = [objmap.record_from_ir({'method': 'mesh', 'model': 0, 'hits': 'behaviour', 'parts': [p]}, None, 0, [1],
+                                 True)['surfaces'] for p in (wall, ogobjects.HIT_PART)]
+    check(got == [[[objmap.hw(ogobjects.wo._h(1e30)), objmap.hw(ogobjects.wo._h(0.5)), objmap.CONTACT_SURFACE | 1]],
+                  [[0, 0, objmap.CONTACT_SURFACE]]],
+          'objects: a solid Cracked part compiles as a wall (bounce, grip, bit 0); a hit-only part as a contact', fails)
+    # Snow Dream's chair lifts (round TF2, OG.md 28.3): a SplinePath in an instance's start effect makes it an owner;
+    # its turned model under turn_matrix lands where the original did, OG's up (y) on z
+    import ogscripts
+    sp = struct.pack('<HHiHHiiiffi4f', 1, 52, ogscripts.SPLINE_PATH, 0, 7, ogscripts.SPLINE_WRAP, 2, 10, 10.0, 0.0, 1,
+                     1.0, 0.1, 0.1, 0.1)
+    sfx = {'stream': sp, 'effect_index': [(1, 0)], 'slots': [[0, -1, -1, -1, -1, -1, -1]]}
+    owners = ogscripts.spline_owners(sfx, [(0, 0, {'slots': 0}), (0, 1, {'slots': -1})])
+    m = (0.6, 0.8, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.8, -0.6, 0.0, 0.0, 10.0, 20.0, 30.0, 1.0)
+
+    def place(v, m):
+        return tuple(round(v[0] * m[c] + v[1] * m[4 + c] + v[2] * m[8 + c] + m[12 + c], 4) for c in range(3))
+    v = (1.0, -476.0, 116.0)
+    check(owners == {(0, 0)} and place(ogobjects.turn_y_up(v), ogobjects.turn_matrix(m)) == place(v, m) and
+          ogobjects.turn_y_up(v)[2] == v[1], 'objects: a SplinePath owner; its model turned y up -> z up, drawn in '
+          'place', fails)
     # a TrickTrigger hit chain (round T7T, OG.md 26): its points (+12) and its hold (+16 s x 60)
     import ogparticles
     tt = {'stream': struct.pack('<HHihhif', 0, 20, 21, 0, 0, 1000, 20.0), 'effect_index': [(1, 0)],

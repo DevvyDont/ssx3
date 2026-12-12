@@ -78,6 +78,8 @@ SCHEMA_143 = "1.43.0"        # written when particles.json has `sounds` or a box
                              # sounds and TrickTrigger boxes; IR.md 50, round T7T)
 SCHEMA_144 = "1.44.0"        # written when the manifest's rider_rules has ground_motion (SSX 2000's ground contact
                              # carries no motion of an animated mesh; IR.md 51, round TF)
+SCHEMA_145 = "1.45.0"        # written when a hits "behaviour" record has a wall part (SSX 2000's solid Cracked panes:
+                             # a wall until the break; round TF2, IR.md 52)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -514,6 +516,12 @@ def _has_143(ir):
     return "sounds" in p or any("trick" in b for b in p.get("boxes", []))
 
 
+def _has_145(ir):
+    """Whether the IR uses schema 1.45 (IR.md 52): a hits "behaviour" record with a wall part."""
+    return any(r.get("hits") == "behaviour" and any(p.get("wall") for p in r.get("parts", []))
+               for r in ir.collision["records"])
+
+
 def _has_144(ir):
     """Whether the IR uses schema 1.44 (IR.md 51): rider rule ground_motion."""
     return "ground_motion" in ir.manifest.get("rider_rules", {})
@@ -563,7 +571,7 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_144 if _has_144(ir) else SCHEMA_143 if _has_143(ir) else \
+    m["schema"] = SCHEMA_145 if _has_145(ir) else SCHEMA_144 if _has_144(ir) else SCHEMA_143 if _has_143(ir) else \
         SCHEMA_142 if _has_142(ir) else SCHEMA_141 if _has_141(ir) else \
         SCHEMA_138 if _has_138(ir) else SCHEMA_137 if _has_137(ir) else SCHEMA_136 if _has_136(ir) else \
         SCHEMA_135 if _has_135(ir) else SCHEMA_134 if _has_134(ir) else \
