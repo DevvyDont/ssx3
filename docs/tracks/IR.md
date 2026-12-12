@@ -1158,3 +1158,13 @@ types (unique flags, finite radius > 0), the sprites, the limits and every light
   its physics and sound.
 - The Tricky importer sets both false on every world, with their evidence in provenance.json's rider_rules;
   `ir.py` writes 1.46.0 when either is present. SSX (2000)'s importer sets neither (OG.md 29).
+
+## 54. Schema 1.47: sounds.json's `force_hits` (round MX2, Tricky importer 44)
+
+- `force_hits` (list, absent when empty): `{"instance": the IR id of a force behaviour's source instance (its
+  `instance`), "patch": a patch of the course bank}`, sorted by the source instance. The source game plays the patch
+  as a hit sound when a rider's object test reaches the volume (Tricky's boost volumes: 0x25b878 -> 0x13bd40 ->
+  0x216c50; TRICKY.md 46.1), by the hits' rules (the `hit` object: camera range, history, volume curve). The patches
+  are in the bank subset like the hits'.
+- validate.py checks that each names a force behaviour and a patch of the bank, one entry per behaviour. `ir.py`
+  writes 1.47.0 when the list is present: the Tricky importer fills it on Tokyo Megaplex (17) and Merqury City (1).

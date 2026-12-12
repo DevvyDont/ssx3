@@ -3876,3 +3876,75 @@ The user's 0.7.0 play-test (an online Free Ride; the video stays in the user's b
   wrong guesses every 2nd rollback, to race tick 8,100: 12 lifts) 0 failures over 9,000 rollbacks.
 - tools/online/track_check.sh on Megaplex (Linux server + client, UDP): the race 804 hashes, 0 bad, PASS; the free
   ride 299 hashes, 0 bad, PASS, both riders counting the lap markers (4 -> 3 -> 2) with no finish at the first pass.
+
+## 46. Tokyo Megaplex: the speed pads' sound, the buttons' press (MX2, 2026-12-12)
+
+The two items round MX left open (45.5, 45.6; the user's 0.7.0 play-test). Proofs: review/mx2/ (item1_pad_sounds.txt,
+item2_button_before_after.png), Linux -O2 lockstep runs on my conversion of the user's disc, before (0.7.0's code and
+converter) and after.
+
+### 46.1 The speed pads' sound [verified: 0x25b878, 0x13bd40, 0x216c50; the boost nodes 0x140688 .. 0x1418a8]
+
+- **Corrects 45.5.** Tricky's object query (0x25b878) takes only objects with collide flag 0x20 (+232) and a
+  collision part. The conveyor models (Mdl_Conveyor_Base: flags 0x1, no collision; Mdl_Conveyor_DoubleGreen: 0x2001,
+  no collision) have neither, so their ADL entries (id 20 -> patch 53, 6 pairs) never play. Every world has such dead
+  entries (hits on objects without collision: Megaplex 259, Aloha 602, Snow 558, Merqury 469, ...).
+- **The pads' sound is the boost volumes'.** The 15 Mdl_Conveyor_BOOST_Volume objects (flags 0x1020: 0x20, not drawn;
+  a box; their Boost nodes push to 60 m/s at rate 3) carry ADL id 43 -> bank 2 patch 51, the 2 Mdl_Tube_BOOST_Volume
+  objects id 26 -> patch 83. The query reaches them as any object, and the hit handler (0x13bd40: not solid) calls
+  0x216c50, the hit sound of 22.3 (a camera within 40 m of the rider, the volume not in the 50-frame play history,
+  curve 2's volume over the rider's speed, at the rider). The boost nodes' code calls no sound (Boost's update and
+  apply 0x140688 / 0x140838, ZBoost 0x141cd8, LapBoost 0x140b90, TubeEndBoost 0x1418a8).
+- The other boosts play nothing in Tricky or the port: Megaplex's twinAirShaft ZBoosts (2 with id 0, which names no
+  patch: 22.3), its Exaust boosts and Endboost Lap / Z / End (no ADL entry). Elsewhere: Merqury City's
+  Mdl_Trigger_Boost (one, id 26 -> its bank's patch 83, now played); Alaska's Mdl_ForceWind (one, id 0).
+- The importer dropped these hits, counting them as sounds on instances the IR leaves out (the volumes are force
+  behaviours, not instances). Now they are sounds.json's `force_hits` (IR 1.47, IR.md 54; the patches kept in the bank
+  subset), the .snd's version 4 (COMPILER.md 53), and pc/tracks/race.cpp's ForceSounds: when a force with a hit sound
+  reaches a rider (the force's own test, Acts: the same body box and sphere as Tricky's query, depth > 0 against its >=
+  0) in a motion state whose update makes the object test (TrickyJoints), sounds.cpp plays it by the object hits' rule
+  (PcTracksSoundsForce; the play history keyed per volume, shared by the riders). Presentation only.
+- [I] Tricky's query hands the handler only the first object it reaches: an object listed before a volume would take
+  that tick's sound there; the port plays every volume reached (each with its own history).
+- Proof: rider 0 dropped onto Mdl_Conveyor_BOOST_Volume_0 (force 12) at AI tick 400: after, patch 51 at volume 127 on
+  the boost's first tick (the speed 1,248 -> 2,515 cm/s in two ticks), before nothing; the autopilot race to race tick
+  8,400: after, Mdl_Tube_BOOST_Volume_1 (force 7) patch 83 once, before neither. The rider's trace and both races'
+  tick logs (Megaplex, Merqury City) are identical before and after.
+
+### 46.2 The buttons' press [verified: 0x142e90, 0x1430b8, 0x1433d8, 0x13a980; src: checkActiveNode, transferFromOld]
+
+- **Tricky's data.** Each button trigger's hit chain (slot 1) runs on its face (Mdl_Button_BEntrance_*: model 176,
+  material 89, flipbook textures 102 green and 103 red; **corrects 45.6's 50 / 69**, the glass panes') a TexFlip node
+  (start 0, forward, 3.5 fps, a duration of 0.5 s; 1.0 s for TrigButton_BEntrance_1, the Flipper buttons and
+  IRIS_0 / 2) and signal 2 (frame ceil(1.0) = 1). The node (0x1430b8) steps the frame every 60 / 3.5 frames and
+  wraps to 0; when its duration runs out, 0x13a980 restores the object's flags and deletes it, and the face draws its
+  own material (frame 0). A press shows red for ~17 frames, then green (a 1 s one: red, green, red, green). Nothing
+  animates: the face's model has no animation; the doors and pillars move by their own AnimObject effects.
+- **The cause.** The port ran the chain (MakeObject + AddTexFlip + Signal 301 on the face, then MakeDebounce for the
+  duration), but SSX 3's MakeDebounce on an instance whose node is of another kind replaces that node:
+  checkActiveNode(ATYPE_DEBOUNCE) builds a cDebounceNode, whose transferFromOld takes over only the effect links and
+  deletes the old node with its flip. At run time (a diagnostic copy) the face held a debounce node (type 0) from the
+  press to its end, 29 ticks later, and never changed.
+- **The fix (Tricky importer 44).** A TexFlip with a duration is MakeDebounce (that time) + AddTexFlip on it. The
+  debounce node is a cMoveNode: cMoveNode::update runs its modifier block (the flip's update), cDebounceNode::signal
+  passes the signal on to it, cMoveNode::render draws through the flip's material block, and its expiry (type 1)
+  deletes it with no new node, so the face draws its own material again. Only Megaplex's button chains have a TexFlip
+  with a duration (77 records); an unused effect in six worlds (fps 0, 7 s) is referenced by nothing.
+- Data quirks kept, as in Tricky: TrigButton_BEntrance_1 (by the start conveyors) flips face 1030's face, 366 m away,
+  not its own; its own faces (1036, 1037) and face 1003 (a duplicate at IRIS_1042's) are never flipped.
+- Proof: rider 0 dropped on BEntrance_1030 at AI tick 400: before, green throughout; after, red from the press for 17
+  frames, then green. The doors' path and the simulation are unchanged (the tick logs identical).
+
+### 46.3 Changed files and gates
+
+- Tricky pack (before against after, file by file): TRK_MEGAPLE_F / _R / _S (.snd 15,632 -> 15,780 bytes: version 4,
+  17 force hits; .bnk 360,016 -> 382,432: patches 51 and 83 added; .ssb: the button scripts) and TRK_MERQUER_F / _R /
+  _S (.snd + 20 bytes: one force hit; .bnk 395,840 -> 418,176: patch 83 added), and the manifest; the other 9 worlds
+  byte-identical. SSX (2000)'s pack: every world byte-identical (the manifest's converter hash alone).
+- Gates (fork a2cdf7e3 + MX2's 2 commits; Linux -O2 lockstep unless noted): elf_check byte-identical; fmt /
+  override / trap / ODR clean; pun_check 91 283 55 0 1; Linux -O2 / -O0 and win32 link; classic race identical at -O0
+  and -O2 (3,000 race ticks); net self-test PASSED; the Tricky importer's self-test ok. Sync tests on Megaplex (K 8,
+  wrong guesses every 2nd rollback, to race tick 2,400; a diagnostic copy whose warp runs in the re-simulations too):
+  over the button press (the face's flip frame 1 from AI tick 418 to 435, then 0; the node gone at 447) and over three
+  conveyor pads (patch 51 once each, no replay in the re-simulations), 0 failures over ~3,000 rollbacks each.
+  tools/online/track_check.sh on Megaplex (Linux server + client, UDP): the race 804 hashes, 0 bad, PASS.

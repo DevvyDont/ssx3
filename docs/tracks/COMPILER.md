@@ -1799,3 +1799,16 @@ pc/tracks/snowfall.cpp (OG.md 22).*
 - Changed files: Tokyo Megaplex's _F / _R / _S and SSX 2000's Megaplex _F / _R / _S (their .ssb and .sdb: the race
   blocks) and both packs' manifests (the worlds' hashes, the converter's). Tricky's other 10 worlds and SSX 2000's
   other 8 are byte-identical (the release converter, file by file).
+
+## 53. MX2: compiler 58, the sound member's version 4 (2026-12-12)
+
+- `sndmember.py` writes the .snd's version 4 for a sounds chunk with `force_hits` (IR 1.47): version 3's layout (the
+  box-hit count and the world vanish after the header), then after the box hits u32 the force-hit count and per hit
+  u32 the force's index in the behaviour member (its place among the IR's force behaviours, the order
+  behaviour_member writes them in) and u32 the patch, sorted by index. Every other world keeps version 2 / 3 byte for
+  byte.
+- pc/tracks/sounds.cpp reads versions 2-4; race.cpp's ForceSounds asks for force hit i when its force reaches a rider
+  in a motion state with Tricky's object test (TRICKY.md 46.1).
+- Changed files: Tokyo Megaplex's _F / _R / _S (.snd: 17 force hits; .bnk: patches 51 and 83; .ssb: the importer's
+  button scripts, TRICKY.md 46.2) and Merqury City's _F / _R / _S (.snd: 1 force hit; .bnk: patch 83), and the pack's
+  manifest. Tricky's other 9 worlds and every SSX 2000 world are byte-identical (my conversion, file by file).

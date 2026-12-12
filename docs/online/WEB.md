@@ -36,8 +36,11 @@ switches (`WEB_PUBLIC`, `WEB_INDEXING` in web.env, both false) and the output ca
 (release web-20261211-a1ab0276), the switches off. Round WB7c built (fork 83a759de, race262): sign-out ends the
 session on the server (web.db migration 0006), a per-caller page limit (an IPv6 caller by its /64), HSTS with
 subdomains, the ASVS level 1 walk-through (`web/ASVS.md`), the security review's fixes, a load test; live since 22:49
-UTC (release web-20261211-83a759de). Left in WB7: the legal pages' final text (Q-WEB14), staff 2FA (Q-WEB15), then the
-user's switches (`WEB_PUBLIC`; `WEB_INDEXING` after the game session's RH2).*
+UTC (release web-20261211-83a759de). Round WB8 (fork 265d69c4, race269): Track Packs on the site with the hub's
+0.7.0; live since 2026-12-12 16:50 UTC. Round WB9 (fork a2cdf7e3, race274): the legal pages name the operator and a
+contact (Q-WEB14, from web.env), staff need Discord two-factor (Q-WEB15), and **the site is public** (`WEB_PUBLIC=true`,
+the user, 2026-12-12); live since 21:10 UTC (release web-20261212-a2cdf7e3). Search indexing stays off until the user
+says (`WEB_INDEXING`, after the game session's RH2).*
 
 The site has three parts, all built on the online services that already exist:
 - a public site: status, news, leaderboards, track pages, rider profiles, race results;
@@ -1201,6 +1204,7 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | **WB6** (built 2026-12-11: WB6a news, fork 1e0b6e9c, race257; WB6b `/get`, fork 86516186, race258) | News and patch notes (admin editor). `/get` for testers (if Q-WEB7) | A post published in admin appears on `/news`, with its cache evicted |
 | **WB7** (WB7a deletion requests built 2026-12-11: fork 3605215a, race260; WB7b public switches and cache: a1ab0276, race261; WB7c sign-out on the server, page limit, ASVS walk-through, security review, load test: 83a759de, race262; left: Q-WEB14, Q-WEB15, the switches) | Going public (Q-WEB2, Q-LB6): legal pages final, deletion flow, ASVS walk-through, `/security-review`, load test, drop `noindex` | The user flips `Site__Public` |
 | **WB8** (built 2026-12-12: fork 265d69c4, race269; live 16:50 UTC, release web-20261212-265d69c4) | Track Packs on the site, with the hub's 0.7.0 (round TO): `/tracks/{game}/{slug}`, the games' tabs, earlier conversions' boards, races by board | The pack courses show on `/tracks` and `/leaderboards` once the box's hub is 0.7.0 |
+| **WB9** (built and live 2026-12-12: fork a2cdf7e3, race274; release web-20261212-a2cdf7e3) | Q-WEB14 (the legal pages name the operator and a contact, from web.env, never in git), Q-WEB15 (staff need Discord two-factor), `WEB_PUBLIC=true` | Anyone reads the tracks, boards, races and profiles; search engines stay out until the user says |
 | Later | Wiki / modding docs and a mod registry (roadmap 11). The launcher's signed update manifest API (TODO.md (private notes)). Replays (LEADERBOARDS L4 input logs). Ranked and friends pages (steps 7-8). An **admin assistant** with the Blazor AI components + AG-UI: approval-required tools over the internal API ("ban X?" needs a click), only once those packages are stable | Each needs its own design round |
 
 ---
@@ -1238,8 +1242,8 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | Q-WEB11 | News: written in the admin panel (web.db), or Markdown files in the repo, published by release? | **Answered (2026-12-11): the admin panel** for news (WB6). Patch notes generated from `tools/pc/RELEASES` |
 | Q-WEB12 | The UX1 prototype's HTML (original CSS/SVG) is only in your claude.ai artifact. Export it to `~/ssx-scratch-backup/ux1/online_hub.html` so the repo agent can read it? Then: copy its CSS into the repo, or keep it private? | Yes, export it before WB0. Copy its CSS tokens into `web/` (they're ours); leave the artifact private. (2026-12-10: a session with the claude-artifacts connector reads it directly, so the export is only needed for sessions without one). **Answered (2026-12-10): the suggestion** (tokens.css) |
 | Q-WEB13 | The site's look: which of the four directions in section 6.0 (A Hub, B Whiteout, C Timing, D Trail Map), or which mix? | **Answered (2026-12-10): A, Hub** (the user's choice); section 6.0 |
-| Q-WEB14 | The legal pages' final text (WB7): who the privacy page names as running the alpha (a Discord handle, or another name); how a rider reaches the team about their data (the alpha's Discord server, or an email address); whether it says which country the servers are in | Open (asked 2026-12-11). The pages say what is kept and why already; these are the controller and contact lines a public site needs |
-| Q-WEB15 | Should the admin panel refuse staff whose Discord account has no two-factor sign-in (ASVS V4.3.1)? Discord's `identify` reply says (`mfa_enabled`); the root admin's own account would need it too | Open (asked 2026-12-11). Suggested: yes, with the root admin checked first so nobody is locked out unawares |
+| Q-WEB14 | The legal pages' final text (WB7): who the privacy page names as running the alpha (a Discord handle, or another name); how a rider reaches the team about their data (the alpha's Discord server, or an email address); whether it says which country the servers are in | **Answered (2026-12-12):** the user's public handle as the operator, and the same handle on Discord as the contact (no Discord server yet); no country given, so the pages state none. Both live in the box's web.env (`WEB_OPERATOR`, `WEB_CONTACT`), never in git (round WB9) |
+| Q-WEB15 | Should the admin panel refuse staff whose Discord account has no two-factor sign-in (ASVS V4.3.1)? Discord's `identify` reply says (`mfa_enabled`); the root admin's own account would need it too | **Answered (2026-12-12): yes**, for every staff member and the root admin (round WB9) |
 
 ---
 
