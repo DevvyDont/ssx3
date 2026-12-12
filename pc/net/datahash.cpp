@@ -9,10 +9,11 @@
 // input maps and the scripts. Two machines whose hashes agree race the same data; a different disc revision or a
 // changed file is refused at connect with both values in the message. About 197 MB: computed once per run, on a thread
 // of its own started by the first frame hook (pc/net/netgame.cpp), before the client connects or the server listens.
-// An imported track: its compiled world is a file of its own on a mount (/DATA/WORLDS/<name>.BIG and <name>_F / _R /
-// _S.BIG, the files pc/tracks/devtrack.cpp serves for SSX3_DEV_TRACK=<name>, the engine name: pc/tracks' id of the
-// track today); each of them that is mounted joins the hash, after the name, so its sim data (and the rest of the big)
-// is checked as the retail world is.
+// The dev selector's track (SSX3_DEV_TRACK=<name>, pc/tracks/devtrack.cpp: every event at Snow Jam rides it): its
+// worlds that are mounted (/DATA/WORLDS/<name>.BIG and <name>_F / _R / _S.BIG) join the hash, after the name. Track
+// Packs' tracks never do (round TN): the hash is the retail files', so the packs a machine has installed never matter
+// to another race; a race on an imported track names it in its descriptor with its content hash, which every machine
+// checks before its load (pc/net/track.cpp).
 #define _FILE_OFFSET_BITS 64    // the disc image passes 2 GB (as host/plat/cdvd.c)
 
 #include <stdint.h>

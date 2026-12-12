@@ -82,6 +82,7 @@
 #include "format.h"
 #include "marathon.h"
 #include "race.h"
+#include "track.h"
 #include "rollback.h"
 
 extern "C" void PcPreRaceBegin(int on);                         // pc/net/prerace.cpp (round N3G)
@@ -913,6 +914,9 @@ int RequestNextFromList()
     free(text);
     if (!ok)
         HostFatal("race", "SSX3_RACE: %s: %s", path, err);
+    char why[240];
+    if (!PcNetTrackReady(&d.track, why, sizeof why))    // round TN: before any load, with the reason (a server's:
+        HostFatal("race", "SSX3_RACE: %s: %s", path, why);  // the hub passes it on; PcRaceLoad would only refuse)
     const char* slot = getenv("SSX3_RACE_SLOT");
     int local = slot ? atoi(slot) : 0;
     if (getenv("SSX3_DEDICATED"))
@@ -1225,6 +1229,7 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
     n = PcNetMatchFormat(&d->match, buf, size, n);       // round OL1a: heats, contact, the host
     if (!d->fr.on && d->fr.end > 0)
         n = Add(buf, size, n, "end %d\n", d->fr.end);      // round OL1a: the host's end (a test stand-in) in any event
+    n = PcNetTrackFormat(&d->track, buf, size, n);       // round TN: the imported track
     return PcNetFreeRideFormat(&d->fr, buf, size, n);    // round OF1
 }
 
@@ -1370,6 +1375,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
             }
         } else if (!strcmp(key, "format")) {
             ok = PcNetFormatParse(a, &d->format);   // round OM1a: showoff (jam: refused below until round OM1b)
+        } else if (!strcmp(key, "track")) {
+            ok = PcNetTrackParse(a, &d->track);     // round TN: the race's imported track (pc/net/track.cpp)
         } else if ((ok = PcNetMatchParseKey(key, a, &d->match)) >= 0) {
             // round OL1a: the match's keys (pc/net/match.cpp)
         } else if ((ok = PcNetFreeRideParseKey(key, a, &d->fr)) >= 0) {
@@ -1408,6 +1415,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
         return 0;
     }
     if (!PcNetCourseCheck(d, err, errSize))     // round HL2: an online event only on its own courses
+        return 0;
+    if (!PcNetTrackCheck(d, err, errSize))      // round TN: location 22 with its imported track, in its world's event
         return 0;
     if (!PcNetMarathonCheck(d, err, errSize))   // round MR: a peak event on path 0: a Marathon run's rules
         return 0;
@@ -1524,6 +1533,11 @@ extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
     }
     if (!d || d->humans < 1 || d->humans > kHumans || localSlot < -1 || localSlot >= d->humans)
         return 0;
+    char why[240];
+    if (!PcNetTrackReady(&d->track, why, sizeof why)) {     // round TN: this machine has the race's imported track
+        HostLog("race", "PcRaceLoad: %s", why);
+        return 0;
+    }
     DropRaceTables();                                           // round G2: the previous race's results are over
     PcNetMarathonLoad(d);                                       // round MR: a Marathon run (before the world's load)
     PcNetFreeRideLoad(&d->fr, d->location, d->humans);          // round OF1: the free ride's settings, its pool
@@ -2195,6 +2209,7 @@ namespace {
 void Submit()
 {
     const PcRaceDesc& d = s.desc;
+    PcNetTrackLeave();                      // round TN: no Track Packs pick nor location 22 left over
     if (!sPlayersKept) {                    // round RS: the player's own records, before the descriptor's
         memcpy(sOwnPlayers, cBELibrary_playerDB, kPlayerBytes);
         memcpy(sOwnTempPlayers, cBENewPlayerInterface_tempPlayers, kPlayerBytes);
@@ -2223,7 +2238,7 @@ void Submit()
     r.iNumberHumans = d.humans;
     r.iNumberMissionRiders = d.mission;
     r.iNumberAI = d.ai;
-    r.iLocationIdx = d.location;
+    r.iLocationIdx = d.track.on ? 0 : d.location;   // round TN: an imported track from the host location (Track Packs')
     r.iRaceTime = d.raceTime;
     r.cGameMode = (signed char)d.gameMode;
     r.cGamePath = (signed char)d.gamePath;
@@ -2232,6 +2247,9 @@ void Submit()
     cBENewRaceInterface_newRace = r;
     cBELibrary_raceDB = r;
     cBENewRaceInterface_bIsBamLocation = d.bamLocation;
+    if (!PcNetTrackEnter(&d))               // round TN: location 22 from the descriptor's track (checked at the load)
+        HostFatal("race", "race %d: the race's imported track %s could not be entered (the line above says why): "
+                  "stopped, not racing another course", s.races + 1, d.track.engine);
     PcNetMarathonSubmit(&d);                // round MR: a Marathon run's handler, as the game's restart of a peak event
     if (!sProfilesPinned) {
         memcpy(Table(&sOwnProfiles), cBELibrary_profileLib, kProfileBytes);

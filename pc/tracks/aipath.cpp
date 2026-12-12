@@ -15,8 +15,8 @@
 // A world whose behaviour member's rules word has kRuleResetAhead (the IR manifest's rider_rules.reset_in_place false)
 // takes Tricky's placement through two hooks: track_reset_begin (cResetControl::gainFocus, the reset's start) records
 // the lead, track_reset_path (cRider::switchToResetPath, halfway through the reset's fade) places the rider instead of
-// SSX 3's code. The lead is kept per rider with the AI tick it was taken at, so a tick a rollback re-simulates reads
-// the lead its own reset took (a re-simulated reset start replaces the leads of the ticks after it).
+// SSX 3's code. The lead is kept per rider with the AI tick it was taken at, in the track's simulation page (round TN:
+// the rollback set restores it), so a tick a rollback re-simulates reads the lead its own reset took.
 //
 // SSX (2000)'s placement (0x1071f0; docs/tracks/OG.md 14.3, 15.4) replaces it on a world whose rules word has
 // kRuleResetOwnPath (rider_rules.reset_nearest_path false): no lead and no path search, the rider stays on its own AI
@@ -45,7 +45,7 @@
 #include "path/pathsys.h"
 
 #include "../../host/plat/hostlog.h"
-#include "../net/rollback.h"
+#include "sim.h"
 #include "tracks.h"
 
 extern char gPaths[];                       // the race's cPathSys (path/pathsys)
@@ -61,7 +61,7 @@ namespace {
 
 enum {
     kRiders = 6,                ///< cAI::Riders
-    kLeads = 4,                 ///< leads kept per rider: a reset takes 40 ticks, so 4 cover 160 ticks of rollback
+    kLeads = 4,                 ///< leads kept per rider (the newest at or before a tick is read)
     kNearPaths = 6,             ///< 0x118d1c: the reset paths asked for
     kZoneEvents = 12            ///< cComputer::getPrewindCmd's event buffer (round TF2's bot jump)
 };
@@ -82,13 +82,23 @@ struct Lead {
 };
 
 struct RiderLeads {
-    cRider* rider;
+    int rider;                  ///< the rider's AI index + 1 (cRider::mAIIndex), 0: a free entry
     Lead lead[kLeads];          ///< by the tick, newest last
 };
 
-struct {
+/**
+ * Round TN: this file's part of the track's simulation page (pc/tracks/sim.h; it was a host global, keyed by the
+ * rider's address): the rollback set restores it with the game's memory, the state hash covers it.
+ */
+struct Resets {
     RiderLeads r[kRiders];
-} sReset;
+};
+typedef char ResetsFit[sizeof(Resets) <= kPcTracksSimResetBytes ? 1 : -1];  // (the page's layout: sim.h)
+
+Resets& Sim()
+{
+    return *static_cast<Resets*>(PcTracksSimPart(kPcTracksSimReset));
+}
 
 /** The current AI tick (-1 outside a race). */
 int AiTick()
@@ -98,18 +108,20 @@ int AiTick()
 
 RiderLeads* Slot(cRider* rider, int make)
 {
+    const int key = rider->mAIIndex + 1;
+    RiderLeads* r = Sim().r;
     for (int i = 0; i < kRiders; i++)
-        if (sReset.r[i].rider == rider)
-            return &sReset.r[i];
+        if (r[i].rider == key)
+            return &r[i];
     if (!make)
         return 0;
     for (int i = 0; i < kRiders; i++)
-        if (!sReset.r[i].rider) {
-            memset(&sReset.r[i], 0, sizeof sReset.r[i]);
-            sReset.r[i].rider = rider;
+        if (!r[i].rider) {
+            memset(&r[i], 0, sizeof r[i]);
+            r[i].rider = key;
             for (int k = 0; k < kLeads; k++)
-                sReset.r[i].lead[k].tick = -1;
-            return &sReset.r[i];
+                r[i].lead[k].tick = -1;
+            return &r[i];
         }
     return 0;
 }
@@ -164,7 +176,7 @@ t4Vector TrickyResetPos(cAIPath* path, float* param)
 /** Leaving a race: no leads kept (PcTracksRaceClear). */
 extern "C" void PcTracksResetClear(void)
 {
-    memset(&sReset, 0, sizeof sReset);
+    PcTracksSimClear(kPcTracksSimReset);
 }
 
 /**
@@ -175,8 +187,6 @@ extern "C" void PcHook_track_reset_begin(cRider* rider)
 {
     if (!rider || !PcTracksResetAhead())
         return;
-    if (PcRollbackRingTicks() >= kLeads * 40)
-        HostFatal("tracks", "rollback depth %d ticks: the reset leads keep %d", PcRollbackRingTicks(), kLeads * 40);
     RiderLeads* s = Slot(rider, 1);
     if (!s)
         return;

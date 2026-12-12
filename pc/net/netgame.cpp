@@ -84,6 +84,7 @@
 #include <unistd.h>
 
 #include "../../host/plat/eekernel.h"
+#include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
 #include "../../host/plat/audioout.h"
 #include "../../host/plat/perf.h"
@@ -99,6 +100,7 @@
 #include "rollback.h"
 #include "session.h"
 #include "statehash.h"
+#include "track.h"
 
 extern "C" int PcNetGlueInputsLive(struct cGame* game);        // pc/net/netglue.cpp
 extern "C" void PcNetGlueDevicePad(float* v);
@@ -206,7 +208,8 @@ struct Net {
     double hashMs;
     pthread_t hashThread;
     uint64_t failNs;            ///< client: when the session failed (the refusal shows, then the process exits)
-    char failText[160];
+    char failText[240];
+    char refusal[240];          ///< round TN: client: this machine's own refusal of the race (its imported track)
     int armed;                  ///< round H2: booted armed for hub races (nethub.h)
     int hub;                    ///< round H2: this session was started by the hub (PcNetHubConnect)
     int hubFailed;              ///< and it failed before its race loaded (no exit: the hub goes on)
@@ -699,6 +702,12 @@ int Open()
         if (!ReadDescriptor() || !PcRaceParse(g.desc, &d, err, sizeof err)) {
             fprintf(stderr, "[net] SSX3_SERVER needs SSX3_RACE=descriptor: off\n");
             return g.mode = kOff, 0;
+        }
+        char why[240];
+        if (!PcNetTrackReady(&d.track, why, sizeof why)) {
+            // round TN: a server without the race's imported track (or with another hash) would race another
+            // course than the one the hub offered: it stops before it listens (the hub reads the line)
+            HostFatal("net", "server: %s", why);
         }
         if (PlatNetParse(g.addr, "127.0.0.1", &cfg.bind) < 0 || cfg.bind.port < 1024) {
             PlatNetParse("7777", "127.0.0.1", &cfg.bind);
@@ -1558,12 +1567,14 @@ void ClientFrame(struct cGame* game, uint64_t now)
     if (c->state == kNetFailed || ended) {
         if (!g.failNs) {
             // round N3A: why, on the screen (the performance overlay's notice) and in the log, for a few seconds
-            char why[160];
+            char why[sizeof g.failText];
             size_t i;
             g.failNs = now;
             if (ended) {
                 snprintf(why, sizeof why, "the server has ended the race%s", g.resyncing ? " (we were resynchronising)"
                          : "");
+            } else if (g.refusal[0]) {
+                snprintf(why, sizeof why, "refused: %s", g.refusal);   // round TN: the race's imported track
             } else {
                 PcNetClientFailText(c, why, sizeof why);
             }
@@ -1652,6 +1663,13 @@ void ClientFrame(struct cGame* game, uint64_t now)
             char err[160];
             if (!PcRaceParse(c->acc.desc, &d, err, sizeof err)) {
                 fprintf(stderr, "[net] client: the server's descriptor: %s\n", err);
+                c->state = kNetFailed;
+                return;
+            }
+            if (!PcNetTrackReady(&d.track, g.refusal, sizeof g.refusal)) {
+                // round TN: the race's imported track is not this machine's (missing, or another hash): refused
+                // before the load, with the reason (the hub's popup: PcNetHubFailText)
+                fprintf(stderr, "[net] client: %s\n", g.refusal);
                 c->state = kNetFailed;
                 return;
             }
@@ -2371,6 +2389,7 @@ void ResetForHub()
     g.quit = 0;
     g.failNs = 0;
     g.failText[0] = 0;
+    g.refusal[0] = 0;
     g.hubFailed = 0;
     g.pumpStarted = 0;
     g.loadHold = 0;                 // round OL3: per race

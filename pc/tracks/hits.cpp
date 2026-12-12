@@ -25,9 +25,10 @@
 //    where Tricky's rider sphere does when a jump lands on it. A touchdown on the cover (cAirMotion::resolve) is the
 //    pane's contact: the air contact (no flattening), the cover's normal (parallel to the pane's), the closing speed.
 //    Riding along the glass costs nothing in both games: on the ground the flattened normal is about 0.
-// Determinism and rollback: the state is kept per AI tick in a ring (as race.cpp's LapBoost state): the tick_input of
-// tick t starts tick t's entry from tick t - 1's, so a rollback's re-simulation starts each tick from the state the
-// tick before it had. The hits come from the simulation (the riders' positions, velocities and object tests) and are
+// Determinism and rollback: the panes' state is one entry in the track's simulation page (pc/tracks/sim.h, round TN;
+// as race.cpp's LapBoost state), which the rollback set restores with the game's memory: the tick_input of tick t
+// carries tick t - 1's entry on, so a rollback's re-simulation starts each tick from the state the tick before it
+// had. The hits come from the simulation (the riders' positions, velocities and object tests) and are
 // applied in rider order at cRider::updateSplit10 (the game's own collide-script point); the scripts run there, so the
 // nodes they make are game memory (the rollback set). Nothing here is presentation; the log is off by default
 // (SSX3_TRACK_HIT_LOG=1).
@@ -50,6 +51,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../net/rollback.h"
+#include "sim.h"
 #include "tracks.h"
 
 extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
@@ -62,8 +64,7 @@ namespace {
 enum {
     kMaxPanes = 256,        ///< Tricky's Megaplex 20 (its only course with Cracked nodes, RECON_U.md 2.1); SSX 2000's
                             ///< Elysium 40 and Megaplex 88 (round T7T: raised from 64, a PC limit only:
-                            ///< memory pc-raise-hardware-limits; the ring takes 256 x 2 KB from the first pane)
-    kRing = 256,            ///< ticks of state kept (deeper than any rollback: checked each tick)
+                            ///< memory pc-raise-hardware-limits; their state is 2 KB of the simulation page)
     kCooldown = 30,         ///< frames a hit locks the next out (0x1455a0 counts it down, 0x145808 sets it)
     kRiders = 6,
     kPending = 4            ///< pane hits kept per rider per tick (the first of each pane)
@@ -88,10 +89,20 @@ struct PaneState {
     unsigned char pad;
 };
 
+/**
+ * The panes' state of AI tick `tick`, in the track's simulation page (pc/tracks/sim.h, round TN: the rollback set
+ * restores it with the game's memory, the state hash covers it; it was a ring of 256 ticks on the heap).
+ */
 struct HitTick {
     int tick;
     PaneState pane[kMaxPanes];
 };
+typedef char HitTickFits[sizeof(HitTick) <= kPcTracksSimHitsBytes ? 1 : -1];    // (the page's layout: sim.h)
+
+HitTick& Sim()
+{
+    return *static_cast<HitTick*>(PcTracksSimPart(kPcTracksSimHits));
+}
 
 /** A pane hit of a rider's object test this tick, as SSX 3 would pass it on: the contact and the intersection. */
 struct Pending {
@@ -118,8 +129,7 @@ const float kBoxReach = 40.0f;
 struct Hits {
     int count;
     Pane pane[kMaxPanes];
-    HitTick* ring;          ///< kRing ticks (over 64 KB): on the heap from the first pane (PcTracksHitsAdd; R2I)
-    int cur;                ///< the ring entry of the tick being simulated, or -1
+    int cur;                ///< 1: the page's entry is the tick being simulated (PcTracksHitsTick), else 0
     tInstanceRecord* hitInst[kMaxPanes];    ///< the panes' hit instances this tick (resident ones; 0 otherwise)
     tInstanceRecord* coverInst[kMaxPanes];  ///< their covers' collision instances (0: none or not resident)
     int nPending[kRiders];
@@ -223,8 +233,6 @@ extern "C" void PcTracksHitsAdd(unsigned int drawn, unsigned int hit, unsigned i
 {
     if (sHits.count >= kMaxPanes)
         return;
-    if (!sHits.ring && !(sHits.ring = (HitTick*)calloc(kRing, sizeof(HitTick))))
-        HostFatal("tracks", "Cracked: no memory for the state ring");
     Pane& p = sHits.pane[sHits.count++];
     p.drawn = drawn;
     p.hit = hit;
@@ -240,9 +248,8 @@ extern "C" void PcTracksHitsClear(void)
         HostLog("tracks", "boxes: %d hit-reporting box hits this visit", sBoxesFired);
     sBoxesFired = 0;
     sHits.count = sHits.cracks = sHits.breaks = 0;
-    sHits.cur = -1;
-    if (sHits.ring)
-        memset(sHits.ring, 0, sizeof(HitTick) * kRing);
+    sHits.cur = 0;
+    PcTracksSimClear(kPcTracksSimHits);
     memset(sHits.nPending, 0, sizeof sHits.nPending);
 }
 
@@ -252,23 +259,19 @@ extern "C" int PcTracksHitsMax(void)
 }
 
 /**
- * Hook tick_input (through PcTracksTickInput, before cAI::update): tick @p ai->AITick's state starts from the last
+ * Hook tick_input (through PcTracksTickInput, before cAI::update): tick @p ai->AITick's state goes on from the last
  * tick's, each cooldown one frame lower (0x1455a0); an entry of another tick (the race's first, a restart) starts
  * every pane whole. Pending hits are dropped (a tick's hits are applied within it).
  */
 extern "C" void PcTracksHitsTick(cAI* ai)
 {
-    sHits.cur = -1;
+    sHits.cur = 0;
     memset(sHits.nPending, 0, sizeof sHits.nPending);
     if (!sHits.count || !ai)
         return;
-    if (PcRollbackRingTicks() >= kRing)
-        HostFatal("tracks", "rollback depth %d ticks: the Cracked state keeps %d", PcRollbackRingTicks(), kRing);
     const int tick = ai->AITick;
-    HitTick& prev = sHits.ring[(unsigned int)(tick - 1) % kRing];
-    HitTick& cur = sHits.ring[(unsigned int)tick % kRing];
-    if (prev.tick == tick - 1 && tick > 0) {
-        memcpy(cur.pane, prev.pane, sizeof cur.pane);
+    HitTick& cur = Sim();
+    if (cur.tick == tick - 1 && tick > 0) {
         for (int i = 0; i < sHits.count; i++)
             if (cur.pane[i].cool)
                 cur.pane[i].cool--;
@@ -278,7 +281,7 @@ extern "C" void PcTracksHitsTick(cAI* ai)
             cur.pane[i].strength = sHits.pane[i].strength;
     }
     cur.tick = tick;
-    sHits.cur = (int)((unsigned int)tick % kRing);
+    sHits.cur = 1;
     for (int i = 0; i < sHits.count; i++) {
         sHits.hitInst[i] = Instance(sHits.pane[i].hit);
         sHits.coverInst[i] = sHits.pane[i].cover == kNone ? 0 : Instance(sHits.pane[i].cover);
@@ -314,7 +317,7 @@ extern "C" void PcHook_track_object_hits(cRider* r, tIntersectInfo* hits, int n)
 {
     PcTracksSoundsHits(r, hits, n);     // Tricky's hit sounds (pc/tracks/sounds.cpp): presentation only
     PcTracksParticlesHits(r, hits, n);  // and its hit particles (pc/tracks/particles.cpp)
-    if (sHits.cur < 0 || !r || r->mAIIndex < 0 || r->mAIIndex >= kRiders)
+    if (!sHits.cur || !r || r->mAIIndex < 0 || r->mAIIndex >= kRiders)
         return;
     for (int k = 0; k < n; k++) {
         int p = PaneOf(hits[k].Inst, 0);
@@ -332,7 +335,7 @@ extern "C" void PcHook_track_object_hits(cRider* r, tIntersectInfo* hits, int n)
  */
 extern "C" void PcHook_track_rider_touchdown(cRider* r, tIntersectInfo* hit)
 {
-    if (sHits.cur < 0 || !r || !hit || r->mAIIndex < 0 || r->mAIIndex >= kRiders)
+    if (!sHits.cur || !r || !hit || r->mAIIndex < 0 || r->mAIIndex >= kRiders)
         return;
     int p = PaneOf(hit->Inst, 1);
     if (p >= 0)
@@ -417,10 +420,10 @@ extern "C" void PcHook_track_rider_collide(cRider* r)
 {
     if (r && PcTracksActive())
         TouchBoxes(r);      // Tricky's hit-reporting boxes (Pipedream's floor targets)
-    if (sHits.cur < 0 || !r || r->mAIIndex < 0 || r->mAIIndex >= kRiders)
+    if (!sHits.cur || !r || r->mAIIndex < 0 || r->mAIIndex >= kRiders)
         return;
     const int ri = r->mAIIndex;
-    HitTick& cur = sHits.ring[sHits.cur];
+    HitTick& cur = Sim();
     for (int j = 0; j < sHits.nPending[ri]; j++) {
         Pending& e = sHits.pending[ri][j];
         PaneState& st = cur.pane[e.pane];

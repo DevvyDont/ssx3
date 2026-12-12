@@ -136,6 +136,7 @@ enum {
     kSpacing = 250,             // the spawn row's spacing (world units)
     kCourseFirst = 0,           // round FC: SSX 3's courses, eBELocationID 0-13 (races ARA1-ERA5, Slopestyle ASS1-ESS3,
     kCourseLast = 13,           // Big Air ABA1-EBA3, Super Pipe BHP1-EHP3)
+    kImported = 22,             // round TN: an imported track (pc/tracks: the Track Packs' courses), one course too
     kRespawnDelay = 180,        // round FC: ticks from a course's finish line to the rider's next run (the game's own
                                 // delay from the line to its finish overlay: cGFFinishlineState's results delay)
     kCmdLoad = 0,               // SectionFunc's commands (src/seg/seg_1FBE38.cpp eSectionCmd)
@@ -713,12 +714,13 @@ void Place(int raceTick)
 
 /**
  * Round FC: the free ride is on one of SSX 3's courses (a race, Slopestyle, Big Air or Super Pipe course: locations
- * 0-13), not the backcountry. A course is one run from its gate to its finish line: its riders start on the gate, and
+ * 0-13), or (round TN) an imported track's (location 22: one course, its sections the track's own), not the
+ * backcountry. A course is one run from its gate to its finish line: its riders start on the gate, and
  * with finish zones on each rider rides it again from the gate after its finish line (Respawn).
  */
 bool Course(void)
 {
-    return sCfg.location >= kCourseFirst && sCfg.location <= kCourseLast;
+    return (sCfg.location >= kCourseFirst && sCfg.location <= kCourseLast) || sCfg.location == kImported;
 }
 
 /**

@@ -106,6 +106,7 @@
 #include "../net/format.h"
 #include "../net/race.h"
 #include "../net/rollback.h"
+#include "sim.h"
 #include "tracks.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
@@ -211,7 +212,6 @@ enum {
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
     kNoScript = -1,         ///< a target with no start script (version 18)
     kMaxDelayed = 256,      ///< delayed toggle groups (version 18): SSX 2000's Elysium 1 (its finish iris), Mesa 138
-    kDelayRing = 256,       ///< the delayed groups' per-tick state ring (ticks; deeper than any rollback, checked)
     kBehVersion = 22,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
@@ -283,7 +283,6 @@ enum {
     kInstDrawn = 3,         ///< m_iFlags: both bits set = drawn (cSSXApp's visOk)
     kInstCollides = 0x60,   ///< m_iFlags: a static box (0x20) or an active node (0x40) (terrainIntersect)
     kLapTextTicks = 150,    ///< how long a lap text stays: Tricky's HUD message 13, 2.5 s (0x155ca0)
-    kLapRing = 256,         ///< LapBoost's per-tick state ring (ticks; deeper than any rollback, checked at load)
     kExits = 3              ///< TubeEndBoost's exits
 };
 /** LapBoost's rules (0x140b90; RECON_MEGAPLEX.md 1.2): its horizontal damping a frame while lifting, the damping of a
@@ -342,10 +341,10 @@ struct LapRider {
     float randDir[3];
 };
 /**
- * The state of AI tick `tick` (after its forces): kept per tick so a rollback's re-simulation reads the state of the
- * tick before the one it replays, as if it were game memory. The AI tick is game memory (restored by the rollback);
- * an entry of another tick (a race's first tick, a restart) reads as the start state (not lifting, exit 0: Tricky's
- * table starts at 0 and is written only by LapBoost).
+ * The state of AI tick `tick` (after its forces), in the track's simulation page (pc/tracks/sim.h, round TN: the
+ * rollback set restores it with the game's memory, the state hash covers it). An entry of another tick than the one
+ * before (a race's first tick, a restart) reads as the start state (not lifting, exit 0: Tricky's table starts at 0
+ * and is written only by LapBoost).
  */
 struct LapTick {
     int tick;
@@ -354,14 +353,25 @@ struct LapTick {
 
 /**
  * The delayed toggle groups' state as of AI tick `tick` (version 18; SSX 2000's effect player sleeping in a wait,
- * 0x12320c / 0x122f48): each group's first-hit AI tick, or -1 not hit. Kept per tick (as LapTick) so a rollback's
- * re-simulation starts each tick from the state the tick before it had; an entry of another tick (a race's first tick,
- * a restart) reads as no group hit.
+ * 0x12320c / 0x122f48): each group's first-hit AI tick, or -1 not hit. In the simulation page as LapTick; an entry of
+ * another tick than the one before (a race's first tick, a restart) reads as no group hit.
  */
 struct DelayTick {
     int tick;
     int hit[kMaxDelayed];
 };
+
+/** Round TN: this file's part of the track's simulation page (pc/tracks/sim.h). */
+struct RaceSim {
+    LapTick lap;
+    DelayTick delay;
+};
+typedef char RaceSimFits[sizeof(RaceSim) <= kPcTracksSimRaceBytes ? 1 : -1];   // (the page's layout: sim.h)
+
+RaceSim& Sim()
+{
+    return *static_cast<RaceSim*>(PcTracksSimPart(kPcTracksSimRace));
+}
 
 /** A lap text on a rider's HUD panel (presentation only): Tricky's text and the AI tick it was posted at. */
 struct LapText {
@@ -396,10 +406,8 @@ struct RaceState {
     int snaps, unwipes, opened; ///< the log lines: ZBoost moves and wipeouts ended, door instances changed
     int lapShown[6];        ///< presentation only: Tricky's lap counter each rider was last logged at
     LapText lapText[6];     ///< presentation only: each rider's lap text (its HUD panel shows it)
-    LapTick lapRing[kLapRing];
     int lapLifts, lapSkips; ///< the log line: LapBoost lifts started, finished riders it let through
     int nDelayed;           ///< delayed toggle groups (version 18)
-    DelayTick* delayRing;   ///< kDelayRing ticks, on the heap from the first world with a delayed group
     int delayStarts;        ///< the log line: delayed groups started by a first hit
     int autopilot;          ///< SSX3_TRACK_AUTOPILOT, read once
     int autopilotRead;
@@ -724,10 +732,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         for (int k = 0; k < nDelayed; k++)
             if (delayedGroup[k] == sRace.trigger[i].group)
                 sRace.trigger[i].slot = k;
-    if (nDelayed && !sRace.delayRing && !(sRace.delayRing = (DelayTick*)malloc(sizeof(DelayTick) * kDelayRing)))
-        HostFatal("tracks", "%s: no memory for the delayed toggles' ring", world);
-    if (sRace.delayRing)
-        memset(sRace.delayRing, 0, sizeof(DelayTick) * kDelayRing);
+    PcTracksSimClear(kPcTracksSimRace);     // round TN: LapBoost's and the delayed groups' state (the page)
     sRace.nDelayed = nDelayed;
     for (unsigned int i = 0; i < ntri; i++, p += 36)
         for (int k = 0; k < 9; k++)
@@ -817,7 +822,7 @@ extern "C" void PcTracksRaceClear(void)
     sRace.catchEarly = sRace.catchOffset = 0.0f;
     sRace.resets = sRace.snaps = sRace.unwipes = sRace.opened = sRace.airStarts = sRace.lapLifts = sRace.lapSkips = 0;
     sRace.nDelayed = sRace.delayStarts = 0;
-    memset(sRace.lapRing, 0, sizeof sRace.lapRing);
+    PcTracksSimClear(kPcTracksSimRace);
     memset(sRace.lapText, 0, sizeof sRace.lapText);
 }
 
@@ -1053,19 +1058,13 @@ void StartGroup(cGame* game, unsigned int group, int t, int who, const cRider* r
 }
 
 /**
- * The delayed groups' state of AI tick @p tick (DelayTick): started from the last tick's entry, or with no group hit
- * when that entry is of another tick (the race's first tick, a restart).
+ * The delayed groups' state of AI tick @p tick (DelayTick): the last tick's carried on, or no group hit when the entry
+ * is of another tick (the race's first tick, a restart).
  */
 DelayTick* DelayState(int tick)
 {
-    if (PcRollbackRingTicks() >= kDelayRing)
-        HostFatal("tracks", "rollback depth %d ticks: the delayed toggles keep %d", PcRollbackRingTicks(),
-                  (int)kDelayRing);
-    DelayTick& prev = sRace.delayRing[(unsigned int)(tick - 1) % kDelayRing];
-    DelayTick& cur = sRace.delayRing[(unsigned int)tick % kDelayRing];
-    if (prev.tick == tick - 1 && tick > 0)
-        memcpy(cur.hit, prev.hit, sizeof cur.hit);
-    else
+    DelayTick& cur = Sim().delay;
+    if (!(cur.tick == tick - 1 && tick > 0))
         for (int k = 0; k < kMaxDelayed; k++)
             cur.hit[k] = -1;
     cur.tick = tick;
@@ -1093,7 +1092,7 @@ int SpeedOk(const Trigger& tr, const cRider* r)
  */
 void Toggles(cGame* game, cAI* ai)
 {
-    DelayTick* dt = sRace.nDelayed && sRace.delayRing ? DelayState(ai->AITick) : 0;
+    DelayTick* dt = sRace.nDelayed ? DelayState(ai->AITick) : 0;
     for (int t = 0; t < sRace.nTriggers; t++) {
         const Trigger& tr = sRace.trigger[t];
         if (tr.slot >= 0 && (!dt || dt->hit[tr.slot] >= 0))
@@ -1715,11 +1714,8 @@ void Pickups(cGame* game, cAI* ai)
 LapTick* LapState(cAI* ai)
 {
     const int tick = ai->AITick;
-    LapTick& prev = sRace.lapRing[(unsigned int)(tick - 1) % kLapRing];
-    LapTick& cur = sRace.lapRing[(unsigned int)tick % kLapRing];
-    if (prev.tick == tick - 1 && tick > 0)
-        memcpy(cur.rider, prev.rider, sizeof cur.rider);
-    else
+    LapTick& cur = Sim().lap;
+    if (!(cur.tick == tick - 1 && tick > 0))
         memset(cur.rider, 0, sizeof cur.rider);
     cur.tick = tick;
     return &cur;
@@ -2134,8 +2130,6 @@ extern "C" void PcTracksTickInput(struct cGame* game)
     PcTracksCatchupTick(ai);    // Tricky's rivals and thresholds every 6th tick (pc/tracks/catchup.cpp)
     PcTracksHitsTick(ai);       // Cracked panes (pc/tracks/hits.cpp): this tick's state from the last one
     LapTick* lap = sRace.nForces ? LapState(ai) : 0;
-    if (lap && PcRollbackRingTicks() >= kLapRing)
-        HostFatal("tracks", "rollback depth %d ticks: LapBoost's state keeps %d", PcRollbackRingTicks(), kLapRing);
     for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++) {
         cRider* r = ai->Riders[i];
         if (!r || r->getMotionState() == kRiderResetting)

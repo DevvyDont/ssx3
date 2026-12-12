@@ -27,8 +27,9 @@
 // race difficulty (the profile's, 0-2, as setIndividualRiderDifficulty takes it) for Tricky's three.
 //
 // The rivals and thresholds are kept by the AI tick they were set at (hook tick_input, through PcTracksTickInput,
-// every 6th tick), so a tick a rollback re-simulates reads the ones its own ticks set; the warp itself keeps no state
-// (the time scale is the rider's).
+// every 6th tick), in the track's simulation page (round TN: the rollback set restores it, the state hash covers it),
+// so a tick a rollback re-simulates reads the ones its own ticks set; the warp itself keeps no state (the time scale
+// is the rider's).
 #include <string.h>
 
 #define SKIP_ASM 1
@@ -42,7 +43,7 @@
 #include "path/trackpath.h"
 
 #include "../../host/plat/hostlog.h"
-#include "../net/rollback.h"
+#include "sim.h"
 #include "tracks.h"
 
 t4Vector PcTracksPathPos(void* path, int* inRange, float param) __asm__("cPath_getPathPos");
@@ -54,7 +55,7 @@ namespace {
 enum {
     kRiders = 6,                ///< cAI::Riders
     kEvery = 6,                 ///< 0x115120: the race manager's tick % 6: the rivals' and thresholds' update
-    kRing = 64,                 ///< updates kept: 384 ticks of rollback
+    kRing = 4,                  ///< updates kept (round TN: in the simulation page, which rollback restores)
     kModes = 2,                 ///< PRACTICE_RACE (a single event), CIRCUIT_RACE
     kLevels = 3,                ///< the difficulty's values
     kNoRivals = kModes          ///< ModeRow: an event with no rivals
@@ -89,9 +90,15 @@ struct Update {
     float behind[kRiders], ahead[kRiders];
 };
 
-struct {
+/** Round TN: this file's part of the track's simulation page (pc/tracks/sim.h; it was a host global). */
+struct Catch {
     Update u[kRing];
-} sCatch;
+};
+typedef char CatchFits[sizeof(Catch) <= kPcTracksSimCatchupBytes ? 1 : -1];  // (the page's layout: sim.h)
+Catch& Sim()
+{
+    return *static_cast<Catch*>(PcTracksSimPart(kPcTracksSimCatchup));
+}
 
 /** The current AI tick (-1 outside a race). */
 int AiTick()
@@ -104,8 +111,8 @@ const Update* At(int tick)
 {
     const Update* best = 0;
     for (int i = 0; i < kRing; i++)
-        if (sCatch.u[i].live && sCatch.u[i].tick <= tick && (!best || sCatch.u[i].tick > best->tick))
-            best = &sCatch.u[i];
+        if (Sim().u[i].live && Sim().u[i].tick <= tick && (!best || Sim().u[i].tick > best->tick))
+            best = &Sim().u[i];
     return best;
 }
 
@@ -197,7 +204,7 @@ void Assign(cAI* ai, int n, Update* u)
 /** Leaving a race: no updates kept (PcTracksRaceClear). */
 extern "C" void PcTracksCatchupClear(void)
 {
-    memset(&sCatch, 0, sizeof sCatch);
+    PcTracksSimClear(kPcTracksSimCatchup);
 }
 
 /**
@@ -210,8 +217,6 @@ extern "C" void PcTracksCatchupTick(cAI* ai)
     const int tick = AiTick();
     if (!ai || !PcTracksCatchup() || tick < 0 || tick % kEvery)
         return;
-    if (PcRollbackRingTicks() >= kRing * kEvery)
-        HostFatal("tracks", "rollback depth %d ticks: the catch-up keeps %d", PcRollbackRingTicks(), kRing * kEvery);
     const Update* prev = At(tick - 1);
     Update u;
     if (prev)
@@ -229,13 +234,13 @@ extern "C" void PcTracksCatchupTick(cAI* ai)
             n = i;
     Assign(ai, n, &u);
     for (int i = 0; i < kRing; i++)
-        if (sCatch.u[i].live && sCatch.u[i].tick >= tick)
-            sCatch.u[i].live = 0;       // a discarded future's (a rollback), or an earlier race's (a restart)
+        if (Sim().u[i].live && Sim().u[i].tick >= tick)
+            Sim().u[i].live = 0;       // a discarded future's (a rollback), or an earlier race's (a restart)
     int k = 0;                          // a free slot, else the oldest
-    for (int i = 1; i < kRing && sCatch.u[k].live; i++)
-        if (!sCatch.u[i].live || sCatch.u[i].tick < sCatch.u[k].tick)
+    for (int i = 1; i < kRing && Sim().u[k].live; i++)
+        if (!Sim().u[i].live || Sim().u[i].tick < Sim().u[k].tick)
             k = i;
-    sCatch.u[k] = u;
+    Sim().u[k] = u;
 }
 
 /**

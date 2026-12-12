@@ -112,6 +112,7 @@
 #include "../../host/plat/audioout.h"
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
+#include "../tracks/sim.h"
 #include "format.h"
 #include "match.h"
 #include "freeride.h"
@@ -165,7 +166,7 @@ enum {
     kPage = 4096,
     kMaxDepth = 60,                 // SSX3_SYNCTEST's limit (ticks)
     kRing = 2 * kMaxDepth + 8,      // frame records and points: catch-up and paused frames make more frames than ticks
-    kMaxRanges = 12,
+    kMaxRanges = 16,                // (round TN: 13 at most, with an imported track's page)
     kMaxKeep = 32,
     kPadBytes = 0x2A4,              // sizeof(cInputPad)
     kGroupBx = kStateHashGroupsPerRider * kStateHashRiders + 1,     // "rand.bx" (presentation: not compared)
@@ -517,6 +518,8 @@ void BuildRanges(cGame* game)
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "match");
     PcNetMarathonRollRange(&lo, &hi);       // round MR: a Marathon run's riders' path attachments
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "marathon");
+    PcTracksRollRange(&lo, &hi);            // round TN: an imported track's behaviours (pc/tracks/sim.h)
+    AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "track");
     s.setBytes = s.setPages = 0;
     for (i = 0; i < s.nset; i++) {
         s.tracked[i][0] = s.set[i].lo & ~(kPage - 1u);

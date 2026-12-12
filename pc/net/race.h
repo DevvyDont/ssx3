@@ -49,6 +49,20 @@ typedef struct PcRaceSlot {
     char name[12];              ///< strUserName (not NUL-terminated when 12 long)
 } PcRaceSlot;
 
+/**
+ * Round TN: the race's imported track (location 22; pc/net/track.h). Text: "track <pack> <engine> <mode> <hash>", e.g.
+ * "track tricky TRK_GARI race 3f...": the pack's id and the engine name as the track's JSON gives them, the world it
+ * rides (race, freestyle or freeride: <engine>_R, _S or _F) and its content hash (64 hex digits, PcNetTrackHash).
+ */
+typedef struct PcRaceTrack {
+    int on;                     ///< 1: the race rides an imported track (its location is 22)
+    char pack[8];               ///< "tricky", "ssx" or "custom" (the JSON's "pack")
+    char engine[16];            ///< the JSON's "engine": its worlds are <engine>_F, _R, _S (1-11 of A-Z 0-9 _)
+    int mode;                   ///< the world it rides: pc/tracks/packs.h kPcModeRace, kPcModeFreestyle or
+                                ///< kPcModeFreeRide
+    unsigned char hash[32];     ///< its content hash (BLAKE2b-256)
+} PcRaceTrack;
+
 /** A race: what every machine loads (the back end's race and rider records), its seed and its pre-race. */
 typedef struct PcRaceDesc {
     int version;                ///< kPcRaceDescVersion
@@ -89,6 +103,7 @@ typedef struct PcRaceDesc {
                                 ///< showoff"; 0: none, the event's own rules)
     PcMatchDesc match;          ///< round OL1a: a private lobby's match rules (pc/net/match.h: heats, heat_score,
                                 ///< race_score, contact, host; absent: one heat, the format's contact)
+    PcRaceTrack track;          ///< round TN: the imported track of a race at location 22 (off: all 0)
 } PcRaceDesc;
 
 /**

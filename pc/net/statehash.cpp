@@ -6,8 +6,9 @@
 // (different on every run), padding and uninitialised host stack words (CollideInfo, NP2). Per rider: position and
 // rotation, the matrices, the velocities, the 19 slewed control channels, the motion state and flags, the timers and
 // boost meter, the ground contact, the course path and ranking, the per-opponent table, the attributes (round N3F:
-// the inputs of cBEStatInterface's attribute getters); then the race clocks and the three random streams, a group
-// each (BXrandom, AIrandom, GMrandom). Each group is a 32-bit FNV-1a over the fields' bit patterns (floats as their
+// the inputs of cBEStatInterface's attribute getters); then the race clocks (on an imported track with its
+// behaviours' state, round TN: pc/tracks/sim.h) and the three random streams, a group each (BXrandom, AIrandom,
+// GMrandom). Each group is a 32-bit FNV-1a over the fields' bit patterns (floats as their
 // IEEE bits: -0 and +0 differ, as they may in later ticks), and the tick's hash a 64-bit FNV-1a over
 // the groups, so a difference names its group (tools/online/compare_runs.py).
 //
@@ -33,6 +34,7 @@
 #include "be/bedbprofile.h"
 
 #include "../../host/plat/hostlog.h"
+#include "../tracks/sim.h"
 #include "statehash.h"
 
 // (no <stdlib.h>: its int64_t is not the game headers' one; host/plat/cheats.cpp does the same)
@@ -238,6 +240,8 @@ unsigned int GlobalGroup(const cAI* ai, int g)
         h.i(ai->EventTimerTick);
         h.i(ai->EndOfRaceTimer);
         h.i(ai->NumberOfRidersAllocated);
+        if (unsigned int track = PcTracksSimHash())
+            h.word(track);      // round TN: an imported track's behaviours (pc/tracks/sim.h; none on SSX 3's own)
     } else {                    // rand.bx, rand.ai, rand.gm: the random streams' states, one group each
         const unsigned int* s = g == 1 ? BXrandom : g == 2 ? AIrandom : GMrandom;
         for (int i = 0; i < 6; i++)
