@@ -2393,3 +2393,14 @@ COMPILER.md 50). Runs: Linux -O2, lockstep, the Quick Play race descriptor, the 
 
 - The ambient SoundBoxes (28.4); Mesa's pipes do not roll (28.5).
 - The online AUTO rider was checked through the shared bot code, not in a loopback (28.1).
+
+## 29. Round TS: start lanes and board effects, checked against SSX (2000) (2026-12-12)
+
+- **Start lanes [verified: SLUS_200.95]:** the race start's loop (0x100914..0x1009a4) gives rider i the lane i (0x19c4d8
+  on the path system 0x28acf8, `i` with no offset): SSX 3's rule, so SSX (2000)'s worlds take no rider rule and compile
+  byte-identical through compiler 56 (9 tracks, file by file). Their closest start pairs (TRICKY.md 44.1's sweep): at
+  least 132 cm apart for 2-6 riders, but Warm Up's lanes 1 and 2 are 19 cm apart (Warm Up is a free ride only).
+- **Board effects:** Tricky's contact type 2 (a surface on a moving object, TRICKY.md 44.2) is not looked for in
+  SSX 2000's contact (its record 0x21f528: type, normal, point, instance, surface, id). The surface table
+  (ogsurfaces.py) maps its 10 / 11 / 12 / 13 / 14 to impassable (trails) / rock / wood / metal / glass (no trail);
+  unchanged.

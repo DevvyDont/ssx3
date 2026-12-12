@@ -1147,3 +1147,14 @@ types (unique flags, finite radius > 0), the sprites, the limits and every light
   the breaking one too (OG.md 28.2). Hit parts without `wall` stay bare contacts.
 - `ir.py` writes 1.45.0 when one such part exists (Elysium only on the disc). Tricky's hit parts never set `wall`:
   its IRs stay byte-identical.
+
+## 53. Schema 1.46: rider rules `start_lane_by_index` and `moving_ground_board_fx` (round TS, Tricky importer 43)
+
+- `start_lane_by_index` (bool, true when absent): false = rider i of n riders starts on the start list's entry
+  i + (6 - n) / 2 with its paths (Tricky's 0x1112f4: a 1v1 on lanes 2 and 3), not SSX 3's start point i. The lanes are
+  the `lane` starts in their order (markers.json for a race, race_freestyle.json for a freestyle world).
+- `moving_ground_board_fx` (bool, true when absent): false = a ground contact with a ride surface on an animated
+  object lays no board trail, wake or spray (Tricky's contact type 2, 0x25c5a0; its spray 0x132704); the surface keeps
+  its physics and sound.
+- The Tricky importer sets both false on every world, with their evidence in provenance.json's rider_rules;
+  `ir.py` writes 1.46.0 when either is present. SSX (2000)'s importer sets neither (OG.md 29).

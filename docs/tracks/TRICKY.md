@@ -3708,3 +3708,96 @@ Pipedream and the trick course have no reset objects.
   imported course's AI path jump zones (Tricky's event 100), as SSX 3's computers do (OG.md 28.1). Tricky's
   compiled worlds are unchanged (11 worlds, file by file); only the bot's riding changes. Tokyo Megaplex's race:
   rider 0 P2 at race tick 16,068, the lap markers counted.
+
+## 44. Start lanes and board effects on moving objects (round TS, 2026-12-12)
+
+The user's 0.7.0 play-test: on Pipedream every rider started from the same gate (an online Showoff, two humans),
+and on Tokyo Megaplex the moving metal ramps and the grate at the end of the lap tube laid the board trail and snow.
+
+### 44.1 Tricky's start lanes [verified: SLUS_203.26]
+
+- **The rule** (0x1112f4..0x111394, after every rider is made): `s4 = (6 - n) / 2`, n the race manager's rider count
+  (+136: humans, then computers, counted at 0x110d88 / 0x110e88); rider i takes lane `i + s4`: 0x197ef8 (gPaths
+  0x337fb8) returns the lane's path record (`*(paths + 20 + 4 * lane)`: the .aip / .sop start list, 0x198518, as
+  aip.py's `lanes` lists them), 0x118068 stores its paths (rider +22432 / +22436) and the rider init 0x116ab8 puts the
+  rider at the lane path's start (+12) along its direction (0x197738) by the knee offset (0x11ea00), putAt 0x11cae8.
+  So a race of 6 rides lanes 0-5, a 1v1 lanes 2 and 3, a lone rider lane 2. 0x14d898 (a restart) puts rider 0 on
+  lane 0. SSX 3's cRider::initPath gives rider i start point i: the same for 6 riders, not for fewer.
+- **Pipedream's data:** its 6 lanes (AIP and SOP alike: start list 0, 3, 6, 9, 12, 15) sit on two spots, x = 158
+  (lanes 0, 1, 3) and x = 16 (lanes 2, 4, 5), between its two start gate models (x 16 and 299). Tricky only ever
+  started 1 or 2 riders there (Showoff and free ride), on lanes 2 and 3: the two spots. The port's 1v1 took lanes 0
+  and 1: one spot.
+- **The port** (rider rule `start_lane_by_index` false, IR 53; compiler 56's BEH_RULE_START_CENTRED;
+  pc/tracks/race.cpp PcTracksStartLane through hook freeroam_spawn, before the Jam and gate rows): rider i of n takes
+  the type-1 start point `i + (6 - n) / 2` with its paths, n = cBENewRaceInterface_newRace's iNumberRiders. A race's
+  humans are placed before its computers are added (the count then holds the humans only), so once every rider
+  exists those placed for another count take their lane again. The free ride keeps its own row (FREERIDE.md).
+- **Checked:** Pipedream's Slopestyle Jam of 2: r0 (16, -1), r1 (158, 2) at race tick 0 (before: both at x 158, 4 cm
+  apart); its 6-rider race: every rider's tick-0 position as before (lanes 0-5); tools/online/track_check.sh's Jam
+  of 2 on Pipedream (a converted pack, server and client): lanes 2 and 3, 624 hashes checked, 0 bad, PASS.
+
+| Course | Race: 2 riders before / after (cm) | Slopestyle: 2 before / after | 3-5 riders after | 6 riders (unchanged) |
+|---|---|---|---|---|
+| Alaska | 140 / 6891 | 135 / 6585 | 133-140 | 133 / 135 |
+| Aloha Ice Jam | 138 / 137 | 140 / 140 | 135-137 | 137 / 135 |
+| Elysium Alps | 140 / 140 | 143 / 140 | 127-138 | 127 / 135 |
+| Garibaldi | 140 / 133 | 141 / 141 | 133-136 | 133 / 134 |
+| Tokyo Megaplex | 140 / 139 | 142 / 143 | 135-137 | 137 / 135 |
+| Merqury City | 140 / 140 | 147 / 140 | 133-134 | 133 / 133 |
+| Mesablanca | 137 / 140 | 140 / 137 | 134-137 | 134 / 137 |
+| Pipedream | 4 / 142 | 4 / 142 | 1 | 1 / 1 |
+| Snowdream | 139 / 140 | 140 / 138 | 127-140 | 135 / 127 |
+| Trick Tutorial | 267 / 653 | 267 / 653 | 180-187 | 180 / 180 |
+| Untracked | 257 / 113 | 448 / 107 | race 22-113, slope 0-107 | 22 / 0 |
+
+  The closest pair of the riders' start points, horizontal (py: sweep_starts). Alaska's lanes are two groups of 3,
+  69 m apart: a 1v1 there starts one rider at each, as in Tricky. Pipedream (3-6 riders) and Untracked's Slopestyle
+  (lanes 0, 3 and 5 on one point) have fewer spots than riders in their data: Jam riders are ghosts there; neither
+  course has an online Race (MODES_ONLINE.md 23). SSX (2000)'s courses keep rider i on lane i (OG.md 29).
+
+### 44.2 Board effects on objects [verified: the contact; values open]
+
+- **Tricky's object contact** (0x25bf48, its tail 0x25c5a0; the query walks the hit model's object entries, 24 bytes,
+  s5 += 24 at 0x25c614): a record with no surface (-1) gives contact type 1 and the rider surface 10 (0x10c934: type
+  1 or 3 -> 10); a record with a surface gives type 2 when the hit object is animated (its entry's +16, the animation
+  offset), else type 0, and the rider takes the record's surface. Patches give type 0 (0x25b5e4).
+- **Type 2 turns the board effects off:** the board spray (0x132648: off for contact types 2 and 3, 0x132704) and the
+  two board effect steps that read the surface's 100-byte row (0x12e008 -> 0x12c7e0, 0x12e0e8 -> 0x12ccc8; they
+  return at once in type 2, 0x12e040 / 0x12e138). The surface still drives the physics and the sounds.
+- **The port** (rider rule `moving_ground_board_fx` false; BEH_RULE_MOVING_GROUND_NO_FX; hooks track_ground_fx in
+  cGroundMotion::setupGroundVectors / cRailslideMotion::step and board_fx_off in cBoardTrailFX::shouldPlow,
+  cBoardWakeFX::update, cDynamicSprayFX::update): a ground hit with a ride surface on an animated mesh (it passes
+  cAnimNode::updateIntersectInfo, hook anim_ground_still) lays no trail, wake or spray. Presentation only: the rider's
+  surface, physics, sound and state hash are unchanged. The port counts every mesh of an animated model; Tricky only
+  its animated objects.
+- **The objects it touches** (solid, with a surface, animated): Tokyo Megaplex's Mdl_Ramp_Fan (the moving ramp) and
+  the 2 Mdl_Ramp_BEntrance, Aloha's Mdl_BarrierDynamic_KickerAnimated, Elysium's 4 event kickers (Mdl_DynKicker_Event1)
+  and Mdl_Elys_Door. The animated solids with no surface (type 1: Tricky's surface 10, no spray) that the importer
+  gives its ride surface 0 (12.3: Megaplex's Mdl_PinballDoor00 and Mdl_Door_SmallIRIS) lose the effects too.
+- **Checked:** a Tokyo Megaplex race (the autopilot, rider 0, and 5 computers): rider 1 rode onto a moving object
+  (surface 0) near race tick 5,340, its board effects off, and back on as it left (the log's `[tracks] rider 1: onto
+  a moving object`). Before / after frames of the fan ramp are still to take (the rider must be steered onto it).
+- **Not changed, from the data:** Megaplex's Mdl_EndFan_Grating (the lap tube's end grate, 4 records), Mdl_Ramp_A,
+  the pinball dividers and objects carry surface 1 (packed snow) and are still: type 0, Tricky's packed-snow spray
+  (0.02856) applies, so the port's trail there follows Tricky's data. Whether Tricky's trail step draws on an object
+  at all is open (0x12c7e0's row values are built at run time, 29.3).
+
+### 44.3 The surface sweep (every imported course)
+
+| Source surface | SSX 3 surface | SSX 3 trail | Tricky spray | Courses | Note |
+|---|---|---|---|---|---|
+| Tricky 0 (reset) / 1 / 11 | packed snow | yes | 0: no, 1: yes, 11: no | all | 0 is the reset snow, 11 grey snow (Mesa) |
+| Tricky 2 / 8 | loose snow | yes | yes | Aloha, Merqury, Mesa, Snowdream | |
+| Tricky 3 / 4 | powder / deep powder | yes | yes | all but Pipedream | |
+| Tricky 5 / 6 | ice | no | 5: yes (0.1998), 6: no | all | |
+| Tricky 7 | water | yes | no | Aloha (39 patches) | open |
+| Tricky 9 | rock | no | no | 6 courses | |
+| Tricky 10 ("Wall") | impassable | yes (powder depth) | no | 9 courses, 3,232 patches | open: the course walls |
+| Tricky 12 / 13 / 18 / 19 | metal | no | no | Pipedream, Megaplex, Snowdream, all | |
+| Tricky 16 | sand | yes | yes (0.02856) | Aloha (10) | |
+| Object word 1 / 3 / 5 / 9 / 10 / 12 / 13 | as the patches | as above | as above | | moving ones: 44.2 |
+| Object word -1, mostly up | packed snow (RIDE_SURFACE, 12.3) | yes | (Tricky: surface 10, no spray) | | open |
+| SSX 2000 10 / 11 / 12 / 13 / 14 | impassable / rock / wood / metal / glass | 10 only | | all | OG.md 29 |
+
+  The open rows lay a trail in the port where Tricky has no spray; Tricky's trail values per surface are not read
+  (29.3), so they stay as they are until they are (a memory read of (G2->1840)->36 in the reference PCSX2).

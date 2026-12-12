@@ -1770,3 +1770,15 @@ pc/tracks/snowfall.cpp (OG.md 22).*
   contact, while pc/tracks' Cracked still reads the hit. Other hit parts keep (0, 0, CONTACT_SURFACE) or the script
   form. Elysium's 5 pane records (40 panes) carry them.
 - Tricky's 11 worlds compile byte-identical through compiler 55 (F / R / S mounts compared file by file).
+
+## 51. TS: compiler 56, the behaviour member's version 23 (2026-12-12)
+
+- **The rules word's two new bits** (IR 53): BEH_RULE_START_CENTRED (1 << 23; rider rule `start_lane_by_index`
+  false: pc/tracks PcTracksStartLane puts rider i of n on the type-1 start point i + (6 - n) / 2, Tricky's 0x1112f4)
+  and BEH_RULE_MOVING_GROUND_NO_FX (1 << 24; `moving_ground_board_fx` false: hooks track_ground_fx / board_fx_off, no
+  board trail, wake or spray on a ride surface of an animated mesh, Tricky's contact type 2). Either makes the member
+  version 23 with version 19's layout; pc/tracks accepts both bits from version 23 (kBehVersion 23).
+- **Compiled worlds before / after** (the 11 Tricky worlds' F / R / S BIGs, member by member): only the `.beh` member
+  changes in each, its version 16 -> 23 and its rules word 0x20019 -> 0x1820019; Elysium (+8 bytes) and Tokyo Megaplex
+  (+48) grow by version 19's toggle trigger and target fields (their speed range and delay, 0 / none). Every other
+  member is byte-identical. SSX (2000)'s 9 tracks compile byte-identical (no rule set).
