@@ -38,9 +38,13 @@
 #include "ai/player.h"
 #include "ai/rider.h"
 #include "ai/riderhandler.h"
+#include "be/bedbbolt.h"
 #include "be/bedbprofile.h"
+#include "be/beintbolt.h"
 #include "be/beintplayer.h"
 #include "be/beintstat.h"
+#include "fe/feridermanager.h"
+#include "visualfx/boltonfx.h"
 #include "main/game.h"
 #include "main/sectionman.h"     // round FP3: SSX3_RATE_LOG (the stream)
 #include "main/ssxapp.h"
@@ -502,6 +506,80 @@ void CmdWarp(int argc, char** argv)
     PlatConsolePrint("warp: %.0f %.0f %.0f (at the next tick)", x, y, z);
 }
 
+// ---- bolt: a character's bolt-on effects (round AR1) ----------------------------------------------------------------
+
+const char* const kCharNames[kCharacters] = {"moby", "kaori", "allegra", "mac", "zoe",
+                                             "griff", "elise", "nate", "psymon", "viggo"};
+
+/** "kaori" or "1" -> the character (eBECharacters), else -1. */
+int ParseCharacter(const char* s)
+{
+    for (int i = 0; i < kCharacters; i++)
+        if (!strcmp(s, kCharNames[i]))
+            return i;
+    int ch = -1;
+    return sscanf(s, "%d", &ch) == 1 && ch >= 0 && ch < kCharacters ? ch : -1;
+}
+
+/** The effect kind of bolt definition @p d (+0x11: cBoltOnFXInterface::rebuild's; -1: none). */
+int BoltFxKind(const tBEBoltDef& d)
+{
+    return (signed char)d.unk_11[0];
+}
+
+/**
+ * `bolt CHAR [ID [on|off]]`: player 1's profile's bolt-ons of character CHAR that carry an effect (the hand flares
+ * and the other attached emitters cBoltOnFXInterface::rebuild builds): the list with their flags (2 bought, 0x10
+ * shown, 4 its stored copy); with ID, bought and shown (or hidden), as the equip screen's buy and toggle leave them
+ * (cBECharProfileDB::setBoltBought / setBoltVisible, then the stored copy). The front end's riders rebuild their
+ * effects at once; a race's riders take the profile's bolts when they load. For checking the effects (round AR1)
+ * without a save that owns them.
+ */
+void CmdBolt(int argc, char** argv)
+{
+    int ch = argc > 1 ? ParseCharacter(argv[1]) : HumanCharacter();
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    cBECharProfileDB* recp = ch >= 0 ? &cBELibrary_profileLib[kHuman][ch] : 0;
+    if (!recp || !db || !db->mpCharBolts || !recp->mpBoltsMap || !cBEBoltInterface_instance) {
+        PlatConsolePrint("bolt CHAR [ID [on|off]]: CHAR moby .. viggo or 0-9%s", recp ? " (no bolt data yet)" : "");
+        return;
+    }
+    cBECharProfileDB& rec = *recp;
+    int n = db->getNumCharBolts(ch);
+    tBEBoltDef* defs = db->getCharBolts(ch);
+    if (argc <= 2) {
+        PlatConsolePrint("bolt %s: the bolt-ons with an effect (profile %d)", kCharNames[ch], kHuman);
+        for (int i = 0; i < n; i++) {
+            const tBEBoltDef& d = defs[i];
+            int idx = BoltFxKind(d) >= 0 && d.id >= 0 ? rec.mpBoltsMap[d.id] : -1;
+            if (idx >= 0)
+                PlatConsolePrint("  id %d kind %d flags %04x %.40s", d.id, BoltFxKind(d), rec.mBolts[idx].flags,
+                                 d.name ? d.name : "");
+        }
+        return;
+    }
+    int id = -1, found = 0;
+    sscanf(argv[2], "%d", &id);
+    for (int i = 0; i < n && !found; i++)
+        found = defs[i].id == id && BoltFxKind(defs[i]) >= 0 && id >= 0 && rec.mpBoltsMap[id] >= 0;
+    int on = argc < 4 || strcmp(argv[3], "off") != 0;
+    if (!found || (argc > 3 && on && strcmp(argv[3], "on"))) {
+        PlatConsolePrint("bolt: %s has no bolt-on %s with an effect (bolt %s lists them)", kCharNames[ch], argv[2],
+                         kCharNames[ch]);
+        return;
+    }
+    rec.setBoltBought(id, on);
+    int ok = rec.setBoltVisible(id, on);
+    cBEBoltInterface_instance->storeVisibleFlags(kHuman, ch);
+    for (int i = 0; SSXApp && SSXApp->RealFE && i < cFERiderManager::kMaxHumans; i++) {
+        cFERider& r = SSXApp->RealFE->mRiderManager.mHumans[i];
+        if (r.mpBoltOnFX)
+            r.mpBoltOnFX->BoltOnsHaveBeenUpdated();
+    }
+    PlatConsolePrint("bolt: %s's %d %s%s (flags %04x)", kCharNames[ch], id, on ? "bought and shown" : "hidden",
+                     ok ? "" : " (a rule refused part of it)", rec.mBolts[rec.mpBoltsMap[id]].flags);
+}
+
 } // namespace
 
 const sPlatConsoleCommand kPlatGameCommands[] = {
@@ -510,6 +588,8 @@ const sPlatConsoleCommand kPlatGameCommands[] = {
     {"maxstats", "[all]", "every attribute 11.0 for player 1's character ('all': every character)", CmdMaxStats},
     {"spectral", "[on|off]", "the cheat code's ultra uber (glowing rider, unlimited boost), in a race", CmdSpectral},
     {"warp", "X Y Z", "moves player 1's rider to a position (the game's teleport); no arguments: where it is", CmdWarp},
+    {"bolt", "CHAR [ID [on|off]]", "a character's bolt-ons with an effect (hand flares ...); with ID: bought and shown",
+     CmdBolt},
 };
 const int kPlatNumGameCommands = sizeof kPlatGameCommands / sizeof kPlatGameCommands[0];
 
