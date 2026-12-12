@@ -6,16 +6,15 @@ level 1: all 128 of its requirements, each in a few words of our own (the standa
 level 1 has no requirement in V1; V1's notes are WEB.md 3 and 7. The hub's own API is the game session's (HUB.md); it
 counts here only where the site depends on it.
 
-**Status:** Met; N/A (nothing on the site it applies to); Partly; Gap (open, with the way out). In all: Gap 2, Met 88, N/A 37, Partly 1.
+**Status:** Met; N/A (nothing on the site it applies to); Partly; Gap (open, with the way out). In all: Gap 1, Met 89, N/A 37, Partly 1.
 
 **The security review** (WB7's changes, 2026-12-11, by a separate reviewer): no high or medium findings; its two low
 ones (an IPv6 caller stepping through its /64 past the limits; the deletion Close reason reaching the rider unannounced)
 and one bug (a page saying the hub didn't answer could be cached, a race page for a day) are fixed in WB7c
 (SECURITY.md).
 
-**The gaps:** V4.3.1, staff aren't required to have 2FA on their Discord account (the user decides whether the panel
-should refuse them: Discord reports `mfa_enabled` to the `identify` scope); V8.3.3, the game's first sign-in shows no
-terms or privacy notice and asks no agreement (game side). **Partly:** V14.5.1, nothing alerts on unexpected methods.
+**The gap:** V8.3.3, the game's first sign-in shows no terms or privacy notice and asks no agreement (game side).
+V4.3.1 (staff 2FA) closed in round WB9: the user chose to require it (Q-WEB15). **Partly:** V14.5.1, nothing alerts on unexpected methods.
 
 ## V2 Authentication
 
@@ -76,7 +75,7 @@ terms or privacy notice and asks no agreement (game side). **Partly:** V14.5.1, 
 | V4.1.5 | Access control fails securely | Met | web.db unreadable: no staff access, and no signed-in session (WB7c). |
 | V4.2.1 | No insecure direct object references | Met | A rider's pages and writes use the session's account id, never a form's; admin targets need the action's permission. |
 | V4.2.2 | Anti-CSRF | Met | Blazor antiforgery on every form, SameSite=Lax, .NET 11's fetch-metadata check (E2E: forged posts refused). |
-| V4.3.1 | Multi-factor authentication for admin interfaces | Gap | Delegated to Discord: a staff member's Discord 2FA isn't required. Option: refuse the panel unless Discord reports `mfa_enabled` (the user's call). |
+| V4.3.1 | Multi-factor authentication for admin interfaces | Met | Round WB9 (Q-WEB15): staff and the root admin get the panel only when Discord reported `mfa_enabled` true at their sign-in (scope identify; missing reads as off). `StaffAccess` reads it from the signed cookie at every page and action; without it the panel says how to get in (component and E2E tests). |
 | V4.3.2 | No directory browsing | Met | None configured; static files come from the build's asset manifest only. |
 
 ## V5 Validation, Sanitization and Encoding

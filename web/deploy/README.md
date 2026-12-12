@@ -121,6 +121,19 @@ back to that time; the hub's own log keeps every write regardless.
    the box's Caddy must not add its own `X-Robots-Tag` to the site's pages (the game session's RH2 narrows it to the
    hub's paths).
 
+## Who runs the site, staff two-factor, going public (round WB9)
+
+1. **The release:** steps 3 and 4 of the first install, then copy the new `web/deploy/` and run
+   `sudo ./install-web.sh` (the unit passes `WEB_OPERATOR` and `WEB_CONTACT` from `web.env`, both empty: the legal
+   pages say "the alpha's team"), then `sudo ssx3-ops web restart`.
+2. **Who runs it** (Q-WEB14, set by hand, kept by a rewrite, never in git): `WEB_OPERATOR=` and `WEB_CONTACT=` in
+   `/etc/ssx3/web.env` (letters, digits, spaces and `@ . _ ( ) / : + -`, up to 80 each), then
+   `sudo ssx3-ops web restart`. The privacy and terms pages show them.
+3. **Staff two-factor** (Q-WEB15) needs nothing on the box: staff, the root admin included, get the admin panel only
+   when their Discord account has two-factor on at sign-in. Everyone with staff access signs in again once.
+4. **Going public** (the user's word, 2026-12-12): `WEB_PUBLIC=true` as in "The public site" above; `WEB_INDEXING`
+   stays `false`.
+
 ## Sign-out on the server and the page limit (round WB7c)
 
 1. **The release only:** steps 3 and 4 of the first install; no change to `web/deploy/`, `web.env` or the unit.

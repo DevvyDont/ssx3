@@ -42,6 +42,9 @@ public sealed class FakeDiscord : IDisposable
     /// </summary>
     public const string UserCookie = "e2e_discord_user";
 
+    /// <summary>Round WB9: a user cookie's id with this after it signs in without Discord two-factor.</summary>
+    public const string NoTwoFactor = "-no2fa";
+
     /// <summary>The token exchanges whose PKCE verifier matched its challenge.</summary>
     public int PkceVerified => pkceVerified;
 
@@ -150,7 +153,13 @@ public sealed class FakeDiscord : IDisposable
                 await JsonAsync(context, 401, new { message = "401: Unauthorized" });
                 return;
             }
-            await JsonAsync(context, 200, new { id = user, username = "fixture_user", global_name = "Fixture" });
+            // Round WB9: two-factor on, unless the user cookie's id ends in NoTwoFactor.
+            var noTwoFactor = user.EndsWith(NoTwoFactor, StringComparison.Ordinal);
+            await JsonAsync(context, 200, new
+            {
+                id = noTwoFactor ? user[..^NoTwoFactor.Length] : user, username = "fixture_user",
+                global_name = "Fixture", mfa_enabled = !noTwoFactor,
+            });
             return;
         }
         context.Response.StatusCode = 404;

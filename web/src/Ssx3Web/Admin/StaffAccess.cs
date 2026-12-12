@@ -6,10 +6,11 @@ namespace Ssx3Web.Admin;
 
 /// <summary>
 /// What a signed-in user may do in the admin panel, as web.db says now. The root admin has every permission and alone
-/// manages staff; anyone else has their staff entry's permissions, or none.
+/// manages staff; anyone else has their staff entry's permissions, or none. <see cref="NeedsTwoFactor"/> (round WB9):
+/// staff whose sign-in had no Discord two-factor; they have no access until they sign in again with it.
 /// </summary>
 public sealed record StaffView(long? AccountId, string Name, bool IsRoot, string? Preset,
-    IReadOnlySet<string> Permissions)
+    IReadOnlySet<string> Permissions, bool NeedsTwoFactor = false)
 {
     /// <summary>Not signed in.</summary>
     public static readonly StaffView None = new(null, "", false, null, new HashSet<string>());
@@ -31,6 +32,8 @@ public sealed record StaffView(long? AccountId, string Name, bool IsRoot, string
 /// Round WB3 (WEB.md 3.7): reads a user's <see cref="StaffView"/> from web.db at each call, never from the cookie,
 /// so a removed or changed staff member's access changes at once. The root admin comes from the cookie's root role,
 /// set at sign-in from the box's configuration (3.6); the cookie is encrypted and signed, so it can't be forged.
+/// Round WB9 (Q-WEB15, ASVS V4.3.1): staff, the root admin included, need Discord two-factor on the sign-in (its
+/// cookie's <see cref="SiteAuth.TwoFactorClaim"/>); without it the view has no access and says why.
 /// </summary>
 public sealed class StaffAccess(StaffStore store)
 {
@@ -42,13 +45,15 @@ public sealed class StaffAccess(StaffStore store)
             return StaffView.None;
         }
         var name = user.Identity?.Name ?? "";
+        var none = StaffView.None with { AccountId = id, Name = name };
         if (user.IsInRole(SiteAuth.RootRole))
         {
-            return new StaffView(id, name, true, null, Permissions.Admin);
+            return user.HasTwoFactor() ? new StaffView(id, name, true, null, Permissions.Admin)
+                : none with { NeedsTwoFactor = true };
         }
         var entry = await store.GetAsync(id, cancel);
-        return entry is null
-            ? StaffView.None with { AccountId = id, Name = name }
-            : new StaffView(id, name, false, entry.Preset, entry.Permissions);
+        return entry is null ? none
+            : user.HasTwoFactor() ? new StaffView(id, name, false, entry.Preset, entry.Permissions)
+            : none with { NeedsTwoFactor = entry.Permissions.Count > 0 };
     }
 }

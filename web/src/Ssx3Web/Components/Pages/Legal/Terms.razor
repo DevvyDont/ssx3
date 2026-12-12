@@ -1,28 +1,36 @@
 @page "/legal/terms"
 @attribute [OutputCache(PolicyName = SiteCache.Legal)]
 @* Round WB1 (WEB.md 4, 7 "Privacy"): the terms for the closed alpha, with the 13+ age line (DESIGN.md 8). A draft
-   until the site goes public (WB7). *@
+   until the site goes public (WB7). Round WB9 (Q-WEB14): who runs it and how to reach them (LegalText), Track Packs'
+   discs. *@
+@inject IConfiguration Configuration
 
 <PageTitle>Terms - SSX 3 Online</PageTitle>
 
 <HubPlate>Terms</HubPlate>
 <div class="site-wrap site-stack">
     <HubPanel Cut="HubCut.M" Class="site-prose">
-        <p class="site-text hub-muted">For the closed alpha. Last changed 10 December 2026.</p>
+        <p class="site-text hub-muted">For the alpha. Last changed 12 December 2026.</p>
+
+        <h2 class="hub-title">Who runs this</h2>
+        <p class="site-text">SSX 3 Online is a fan project run by @LegalText.Operator(Configuration), not affiliated
+            with Electronic Arts. To reach the team, message @LegalText.Contact(Configuration).</p>
 
         <h2 class="hub-title">Who can play</h2>
         <ul>
             <li>You must be 13 or older.</li>
             <li>You need an invite from the alpha's team, and a Discord account.</li>
             <li>You need your own copy of SSX 3 on disc. The game reads it; nothing from it is shared.</li>
+            <li>Each Track Pack needs your own copy of its game too (SSX Tricky, SSX (2000)), which the game converts
+                on your computer.</li>
         </ul>
 
         <h2 class="hub-title">Playing fair</h2>
         <ul>
             <li>No cheating, and no changing the game or its traffic to get an edge.</li>
             <li>No rider names that insult or impersonate someone.</li>
-            <li>Don't attack, overload or probe the servers. If you find a security problem, tell the team
-                privately.</li>
+            <li>Don't attack, overload or probe the servers. If you find a security problem, message
+                @LegalText.Contact(Configuration) privately.</li>
         </ul>
         <p class="site-text">The team can rename, sign out, suspend or remove an account that breaks these terms, and
             can remove its results.</p>

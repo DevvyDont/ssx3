@@ -15,14 +15,25 @@
     else if (!Allowed)
     {
         <HubPanel Cut="HubCut.M">
-            <h2 class="hub-title">No access</h2>
-            <p class="site-text">
-                @(view.AccountId is null ? "You're signed out. Sign in again to use the admin panel."
-                    : view.IsStaff ? "Your role doesn't include this page."
-                    : "The admin panel is for the alpha's staff.")
-            </p>
-            <HubButton Kind="HubButtonKind.Secondary" Href="@(view.AccountId is null ? "signin" : "admin")"
-                       data-enhance-nav="false">@(view.AccountId is null ? "Sign in" : view.IsStaff ? "Admin home" : "Home")</HubButton>
+            <h2 class="hub-title">@(view.NeedsTwoFactor ? "Two-factor needed" : "No access")</h2>
+            @if (view.NeedsTwoFactor)
+            {
+                <p class="site-text" data-test="needs-2fa">The admin panel needs two-factor sign-in on your Discord
+                    account, and this sign-in didn't have it. Turn it on in Discord (User Settings, My Account,
+                    Enable Authenticator App), then sign out of the website on your account page and sign in
+                    again.</p>
+                <HubButton Kind="HubButtonKind.Secondary" Href="account" data-enhance-nav="false">Your account</HubButton>
+            }
+            else
+            {
+                <p class="site-text">
+                    @(view.AccountId is null ? "You're signed out. Sign in again to use the admin panel."
+                        : view.IsStaff ? "Your role doesn't include this page."
+                        : "The admin panel is for the alpha's staff.")
+                </p>
+                <HubButton Kind="HubButtonKind.Secondary" Href="@(view.AccountId is null ? "signin" : "admin")"
+                           data-enhance-nav="false">@(view.AccountId is null ? "Sign in" : view.IsStaff ? "Admin home" : "Home")</HubButton>
+            }
         </HubPanel>
     }
     else

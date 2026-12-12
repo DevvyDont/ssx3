@@ -81,7 +81,7 @@
     {
         var user = Auth is null ? null : (await Auth).User;
         signedIn = user?.AccountId() is not null;
-        staff = signedIn && (await Access.GetAsync(user!)).IsStaff;
+        staff = signedIn && (await Access.GetAsync(user!)) is { IsStaff: true } or { NeedsTwoFactor: true };
         boards = user is not null && (await Authorization.AuthorizeAsync(user, SiteAuth.ViewerPolicy)).Succeeded;
         snapshot = await ServerStatus.GetAsync();
     }

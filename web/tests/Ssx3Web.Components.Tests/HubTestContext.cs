@@ -119,14 +119,26 @@ public abstract class HubTestContext : BunitContext
 
     /// <summary>Signs in fixture account <paramref name="id"/> as <paramref name="name"/>, with
     /// <paramref name="roles"/>.</summary>
-    protected void SignIn(long id, string name, params string[] roles)
+    protected void SignIn(long id, string name, params string[] roles) => SignIn(id, name, true, roles);
+
+    /// <summary>Round WB9: as <see cref="SignIn(long, string, string[])"/>, with or without Discord two-factor on
+    /// the sign-in (staff need it for the admin panel).</summary>
+    protected void SignIn(long id, string name, bool twoFactor, params string[] roles)
     {
         // Roles before claims: in bUnit 2.15, SetRoles rebuilds the user without the claims set before it.
         Auth.SetAuthorized(name);
         Auth.SetRoles(roles);
         Auth.SetPolicies(Ssx3Web.Account.SiteAuth.ViewerPolicy);    // round WB4: signed in passes it (Site:Public off)
-        Auth.SetClaims(new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier,
-            id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var claims = new List<System.Security.Claims.Claim>
+        {
+            new(System.Security.Claims.ClaimTypes.NameIdentifier,
+                id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        };
+        if (twoFactor)
+        {
+            claims.Add(new(Ssx3Web.Account.SiteAuth.TwoFactorClaim, "true"));
+        }
+        Auth.SetClaims([.. claims]);
     }
 
     /// <summary>Round WB3c: as <see cref="SignIn"/>, signed in just now on the test's clock (step-up passes).
@@ -140,7 +152,8 @@ public abstract class HubTestContext : BunitContext
             new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier,
                 id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new System.Security.Claims.Claim(Ssx3Web.Account.SiteAuth.SignedInClaim,
-                Clock.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                Clock.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            new System.Security.Claims.Claim(Ssx3Web.Account.SiteAuth.TwoFactorClaim, "true"));
     }
 
     /// <inheritdoc />

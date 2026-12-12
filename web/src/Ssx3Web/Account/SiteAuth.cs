@@ -48,6 +48,11 @@ public static class SiteAuth
     /// <summary>Round WB7c (ASVS V3.3.1): the session's id in web.db (<see cref="Data.SessionStore"/>).</summary>
     public const string SessionClaim = "ssx3:session";
 
+    /// <summary>Round WB9 (Q-WEB15, ASVS V4.3.1): "true" when a staff member's Discord account had two-factor sign-in
+    /// on when they signed in here (Discord's <c>mfa_enabled</c>, scope identify). Only staff and the root admin get
+    /// it; the admin panel needs it (<see cref="Admin.StaffAccess"/>).</summary>
+    public const string TwoFactorClaim = "ssx3:mfa";
+
     /// <summary>A player's session: idle this long ends it (sliding).</summary>
     public static readonly TimeSpan PlayerIdle = TimeSpan.FromHours(8);
 
@@ -61,6 +66,9 @@ public static class SiteAuth
 
     /// <summary>When the user last signed in through Discord (step-up's clock: WEB.md 3.6), or null.</summary>
     public static DateTimeOffset? SignedInAt(this ClaimsPrincipal user) => Seconds(user, SignedInClaim);
+
+    /// <summary>Round WB9: this sign-in's Discord account had two-factor sign-in on (staff only).</summary>
+    public static bool HasTwoFactor(this ClaimsPrincipal user) => user.FindFirstValue(TwoFactorClaim) == "true";
 
     /// <summary>The account id of a signed-in user, or null.</summary>
     public static long? AccountId(this ClaimsPrincipal user) =>
@@ -159,7 +167,7 @@ public static class SiteAuth
     private static async Task CreateTicket(OAuthCreatingTicketContext context, string? rootAdmin)
     {
         var cancel = context.HttpContext.RequestAborted;
-        var discordId = await DiscordUserIdAsync(context, cancel);
+        var (discordId, twoFactor) = await DiscordUserAsync(context, cancel);
         if (discordId is null)
         {
             Deny(context, "failed");
@@ -196,16 +204,23 @@ public static class SiteAuth
             new(SignedInClaim, now),
             new(CheckedClaim, now),
         };
+        var staff = false;
         if (rootAdmin is not null && discordId == rootAdmin)
         {
             claims.Add(new Claim(ClaimTypes.Role, AdminRole));
             claims.Add(new Claim(ClaimTypes.Role, RootRole));
+            staff = true;
         }
         else if (await IsStaffAsync(context.HttpContext.RequestServices, a.Id, cancel))
         {
             // Round WB3: staff get the admin session (1 hour idle). Only that: what they may do is read from web.db
             // at each page and each action, never from this role.
             claims.Add(new Claim(ClaimTypes.Role, AdminRole));
+            staff = true;
+        }
+        if (staff && twoFactor)
+        {
+            claims.Add(new Claim(TwoFactorClaim, "true"));     // round WB9: noted for staff only
         }
         // Round WB7c: a new session in web.db at every sign-in (ASVS V3.2.1); signing out ends it on the server.
         try
@@ -234,7 +249,10 @@ public static class SiteAuth
         }
     }
 
-    private static async Task<string?> DiscordUserIdAsync(OAuthCreatingTicketContext context, CancellationToken cancel)
+    /// <summary>Discord's user (/users/@me): its id, and whether it has two-factor sign-in on (<c>mfa_enabled</c>;
+    /// missing reads as off).</summary>
+    private static async Task<(string? Id, bool TwoFactor)> DiscordUserAsync(OAuthCreatingTicketContext context,
+        CancellationToken cancel)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, context.Options.UserInformationEndpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", context.AccessToken);
@@ -244,17 +262,20 @@ public static class SiteAuth
             using var response = await context.Backchannel.SendAsync(request, cancel);
             if (!response.IsSuccessStatusCode)
             {
-                return null;
+                return (null, false);
             }
             using var user = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancel));
-            return user.RootElement.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
-                && id.GetString() is { Length: > 0 and <= 20 } value && value.All(char.IsAsciiDigit)
+            var root = user.RootElement;
+            var id = root.TryGetProperty("id", out var idValue) && idValue.ValueKind == JsonValueKind.String
+                && idValue.GetString() is { Length: > 0 and <= 20 } value && value.All(char.IsAsciiDigit)
                 ? value
                 : null;
+            var twoFactor = root.TryGetProperty("mfa_enabled", out var mfa) && mfa.ValueKind == JsonValueKind.True;
+            return (id, twoFactor);
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or IOException)
         {
-            return null;
+            return (null, false);
         }
     }
 

@@ -221,7 +221,7 @@ walk, then keep one version throughout.
 ## In place since WB7c (the walk-through before going public)
 
 - **The ASVS walk-through:** [ASVS.md](ASVS.md), all of level 1 (4.0.3) with the evidence for each; two gaps left
-  (staff 2FA, the user's call; consent at the game's first sign-in, the game side) and one partly (no alert on
+  (staff 2FA, closed in WB9; consent at the game's first sign-in, the game side) and one partly (no alert on
   unexpected methods).
 - **Signing out ends the session on the server (V3.3.1):** each sign-in gets a random 128-bit id in web.db
   (`web_sessions`, migration 0006), carried in the cookie's ticket; every signed-in request checks it is live, and so
@@ -241,6 +241,21 @@ walk, then keep one version throughout.
   by the output cache (a race page would have kept it 24 hours; every page's header shows the hub's status, so while
   the hub is down nothing is stored, and the page limit bounds the renders); the deletion Close dialog tells the admin that the
   rider sees the reason in their data download (right of access: the export keeps it).
+
+## In place since WB9 (going public)
+
+- **Staff need Discord two-factor (V4.3.1, Q-WEB15):** at sign-in the site reads Discord's `mfa_enabled` (scope
+  identify; missing reads as off) and, for staff and the root admin only, notes it in the signed cookie
+  (`ssx3:mfa`). `StaffAccess`, which every admin page and every write reads, gives no access without it, the root
+  admin included; the panel and the account page say how to get in (turn it on in Discord, sign out, sign in again).
+  Discord tells the site at sign-in only: turning two-factor off later counts from the next sign-in (an admin session
+  ends after 1 hour idle, every session after 7 days). A sign-in from before WB9 has no note: staff sign in again
+  once.
+- **The legal pages name who runs the site and how to reach them** (Q-WEB14) from the box's configuration
+  (`WEB_OPERATOR`, `WEB_CONTACT` in web.env; never in git; checked characters only), and say that rider names,
+  riders, race results and bests are public.
+- **The public switch (`WEB_PUBLIC=true`)** opens the pages marked public* in WEB.md 4 to anyone (the account, `/get`
+  and the admin panel still need a sign-in); search engines stay out (`WEB_INDEXING=false`).
 
 ## ASVS chapters (4.0 numbering)
 

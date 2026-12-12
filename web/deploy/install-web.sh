@@ -54,6 +54,15 @@ site_public=false
 [ -f /etc/ssx3/web.env ] && grep -q '^WEB_PUBLIC=true$' /etc/ssx3/web.env && site_public=true
 site_indexing=false
 [ -f /etc/ssx3/web.env ] && grep -q '^WEB_INDEXING=true$' /etc/ssx3/web.env && site_indexing=true
+# Round WB9 (Q-WEB14): the legal pages' operator and contact, set by hand like the root admin and kept by a rewrite;
+# letters, digits, spaces and @ . _ ( ) / : + - only (they go through systemd into the container's environment).
+operator=
+contact=
+[ -f /etc/ssx3/web.env ] && operator=$(sed -n 's/^WEB_OPERATOR=//p' /etc/ssx3/web.env | tail -1)
+[ -f /etc/ssx3/web.env ] && contact=$(sed -n 's/^WEB_CONTACT=//p' /etc/ssx3/web.env | tail -1)
+legal_re='^[A-Za-z0-9@._ ()/:+-]{0,80}$'
+[[ $operator =~ $legal_re ]] || { echo "WEB_OPERATOR in /etc/ssx3/web.env has characters it can't have"; exit 1; }
+[[ $contact =~ $legal_re ]] || { echo "WEB_CONTACT in /etc/ssx3/web.env has characters it can't have"; exit 1; }
 cat > /etc/ssx3/web.env.new <<EOT
 # /etc/ssx3/web.env (web/deploy/install-web.sh rewrites it): the website's settings. Nothing secret: the internal
 # API's secret comes on standard input (/etc/ssx3/discord.env).
@@ -69,6 +78,10 @@ WEB_DOWNLOADS=$downloads
 # WEB_PUBLIC is true). Both false until the user says so; kept by a rewrite. Then: systemctl restart ssx3-web.
 WEB_PUBLIC=$site_public
 WEB_INDEXING=$site_indexing
+# Round WB9: who runs the site and how to reach them, on the legal pages (set by hand; kept by a rewrite; empty: "the
+# alpha's team"). Then: systemctl restart ssx3-web.
+WEB_OPERATOR=$operator
+WEB_CONTACT=$contact
 EOT
 chmod 0600 /etc/ssx3/web.env.new
 mv -f /etc/ssx3/web.env.new /etc/ssx3/web.env

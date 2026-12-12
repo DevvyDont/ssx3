@@ -211,6 +211,35 @@ public sealed class AdminDataTests : IDisposable
     }
 
     [Fact]
+    public async Task Staff_need_discord_two_factor_on_the_sign_in()
+    {
+        await db.MigrateAsync(Cancel);
+        var access = new StaffAccess(staff);
+
+        var root = await access.GetAsync(User(1002, "Kestrel", root: true, twoFactor: false), Cancel);
+        Assert.True(root.NeedsTwoFactor);
+        Assert.False(root.IsStaff || root.IsRoot || root.CanManageStaff || root.Can(Permissions.AccountsView));
+        Assert.True((await access.GetAsync(User(1002, "Kestrel", root: true), Cancel)).IsRoot);
+
+        await staff.SetAsync(1030, Permissions.Moderator, 1002, Cancel);
+        var moderator = await access.GetAsync(User(1030, "Slope23", twoFactor: false), Cancel);
+        Assert.True(moderator.NeedsTwoFactor);
+        Assert.False(moderator.IsStaff || moderator.Can(Permissions.AccountsBan));
+        Assert.True((await access.GetAsync(User(1030, "Slope23"), Cancel)).IsStaff);
+
+        var player = await access.GetAsync(User(1050, "Slope43", twoFactor: false), Cancel);
+        Assert.False(player.NeedsTwoFactor || player.IsStaff);                  // not staff: nothing to ask for
+
+        var actions = NewActions();
+        var (hub, handler) = Client(_ => Json(HttpStatusCode.OK, "{}"));
+        var result = await actions.RunAsync(User(1002, "Kestrel", root: true, twoFactor: false),
+            AdminCatalog.MaintenanceOn, "server", "testing", (write, cancel) => hub.SetMaintenanceAsync("x", write, cancel),
+            Cancel);
+        Assert.Equal(AdminOutcome.Denied, result.Outcome);
+        Assert.Equal(0, handler.Calls);
+    }
+
+    [Fact]
     public async Task A_write_without_the_permission_is_refused_and_audited()
     {
         await db.MigrateAsync(Cancel);
@@ -467,9 +496,11 @@ public sealed class AdminDataTests : IDisposable
     /// <summary>A signed-in user: account <paramref name="id"/>, signed in <paramref name="age"/> ago (none with
     /// <paramref name="noTime"/>).</summary>
     private ClaimsPrincipal User(long id, string name, bool root = false, TimeSpan age = default,
-        bool noTime = false) => Principal(id, name, root, noTime ? null : clock.GetUtcNow() - age);
+        bool noTime = false, bool twoFactor = true) =>
+        Principal(id, name, root, noTime ? null : clock.GetUtcNow() - age, twoFactor);
 
-    internal static ClaimsPrincipal Principal(long id, string name, bool root, DateTimeOffset? signedIn)
+    internal static ClaimsPrincipal Principal(long id, string name, bool root, DateTimeOffset? signedIn,
+        bool twoFactor = true)
     {
         var claims = new List<Claim>
         {
@@ -485,6 +516,10 @@ public sealed class AdminDataTests : IDisposable
         {
             claims.Add(new Claim(SiteAuth.SignedInClaim,
                 at.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)));
+        }
+        if (twoFactor)
+        {
+            claims.Add(new Claim(SiteAuth.TwoFactorClaim, "true"));            // round WB9: staff need it
         }
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
     }

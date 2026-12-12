@@ -215,7 +215,8 @@
         }
         var user = (await Auth!).User;
         var staff = await Access.GetAsync(user, Cancel);       // round WB3: from web.db, as the panel reads it
-        role = staff.IsStaff ? staff.RoleLabel : null;
+        role = staff.IsStaff ? staff.RoleLabel
+            : staff.NeedsTwoFactor ? "Staff: the admin panel needs two-factor sign-in on your Discord account" : null;
         var reply = await Hub.GetAccountAsync(id, Cancel);
         account = reply is { Outcome: HubOutcome.Ok, Value.Account: { } a } ? a : null;
         racesPublic = await Profiles.RacesPublicAsync(id, Cancel);

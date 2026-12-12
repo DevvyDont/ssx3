@@ -143,6 +143,19 @@ public sealed partial class AdminTests(SiteFixture site)
     }
 
     [Fact]
+    public async Task The_root_admin_without_discord_two_factor_gets_no_panel_until_they_sign_in_with_it()
+    {
+        // Round WB9 (Q-WEB15): Discord said mfa_enabled false at this sign-in.
+        var page = await AdminAsync(SiteFixture.RootAdminDiscordId + FakeDiscord.NoTwoFactor);
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Two-factor needed" })).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("[data-test=needs-2fa]")).ToContainTextAsync("Enable Authenticator App");
+        await Assertions.Expect(page.Locator(".admin-nav")).ToHaveCountAsync(0);
+        await page.GotoAsync(new Uri(site.ProdUrl, "/account").ToString());
+        await Assertions.Expect(page.Locator(".site-pairs")).ToContainTextAsync("the admin panel needs two-factor");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task Circuits_answer_this_site_only_and_signed_in_users_only()
     {
         var page = await NewPageAsync();

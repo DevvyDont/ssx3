@@ -2,14 +2,20 @@
 @attribute [OutputCache(PolicyName = SiteCache.Legal)]
 @* Round WB1 (WEB.md 4, 7 "Privacy"): the privacy notice for the closed alpha: exactly what the alpha stores (WEB.md
    section 2, "Privacy"). A draft until the site goes public (WB7, Q-WEB2); every round that stores something new
-   updates it (round WB7a: what web.db keeps, the export and the deletion request). *@
+   updates it (round WB7a: what web.db keeps, the export and the deletion request). Round WB9 (Q-WEB14, Q-WEB15):
+   who runs it and how to reach them (LegalText, from the box's configuration), the public pages, staff two-factor. *@
+@inject IConfiguration Configuration
 
 <PageTitle>Privacy - SSX 3 Online</PageTitle>
 
 <HubPlate>Privacy</HubPlate>
 <div class="site-wrap site-stack">
     <HubPanel Cut="HubCut.M" Class="site-prose">
-        <p class="site-text hub-muted">For the closed alpha. Last changed 11 December 2026.</p>
+        <p class="site-text hub-muted">For the alpha. Last changed 12 December 2026.</p>
+
+        <h2 class="hub-title">Who runs this</h2>
+        <p class="site-text">SSX 3 Online, this website and the alpha's game servers, is a fan project run by
+            @LegalText.Operator(Configuration). For anything about your data, message @LegalText.Contact(Configuration).</p>
 
         <h2 class="hub-title">What the game server keeps</h2>
         <ul>
@@ -38,29 +44,33 @@
             <li>For the alpha's team only: their role, and a log of what they did in the admin panel (which account,
                 and what changed: a rename, for example, keeps both names).</li>
         </ul>
-        <p class="site-text">It runs no analytics, loads nothing from other sites, and its logs hold no network
-            addresses. To limit how fast one address can ask for pages, it counts each address's recent requests in
+        <p class="site-text">Reading the website without signing in sets no cookies and leaves nothing behind. It
+            runs no analytics, loads nothing from other sites, and its logs hold no network addresses. To limit how fast one address can ask for pages, it counts each address's recent requests in
             memory only, and never writes an address down.</p>
         <p class="site-text">It sets cookies only when you sign in on it:</p>
         <ul>
             <li><strong>__Host-ssx3web</strong>: your sign-in on this browser. It holds your account number, your rider
-                name and your role, never your Discord id. It ends when you sign out, after 8 hours without a visit, or
-                7 days after you signed in.</li>
+                name and your role, never your Discord id; for the alpha's team, also whether their Discord account used
+                two-factor sign-in, which the admin panel needs. It ends when you sign out, after 8 hours without a
+                visit, or 7 days after you signed in.</li>
             <li><strong>__Secure-ssx3web-signin</strong>: a check that the answer coming back from Discord belongs to
                 the sign-in you started. It is removed as soon as you're back from Discord.</li>
         </ul>
-        <p class="site-text">Signing in with Discord tells the website your Discord id only, to find your account on
-            the game server; the website doesn't keep it.</p>
+        <p class="site-text">Signing in with Discord tells the website your Discord id, to find your account on the
+            game server, and whether your Discord account uses two-factor sign-in. The website keeps neither, apart
+            from the team's two-factor answer in their sign-in cookie.</p>
 
         <h2 class="hub-title">Who sees it</h2>
-        <p class="site-text">Other riders see your rider name, your riders and your race results. The alpha's team
-            sees the rest, to run the alpha. Nothing is sold or shared with anyone else.</p>
+        <p class="site-text">Anyone can see your rider name, your riders, your race results and your best runs on the
+            leaderboards, on this website and in the game; your account page can hide your recent races from your
+            public profile. The alpha's team sees the rest, to run the alpha. Nothing is sold or shared with anyone
+            else.</p>
 
         <h2 class="hub-title">Your copy, and deleting your account</h2>
         <p class="site-text">"Download my data" on your account page gives you everything the game server and this
             website hold about your account.</p>
-        <p class="site-text">To delete your account, ask on your account page (or ask the alpha's team on its Discord
-            server). An admin carries it out: the game server deletes your account, its sign-in records and its link to
+        <p class="site-text">To delete your account, ask on your account page (or message
+            @LegalText.Contact(Configuration)). An admin carries it out: the game server deletes your account, its sign-in records and its link to
             your Discord account, and this website erases what it keeps about you. Your past race results and runs
             stay, under the name "Deleted rider" instead of yours. The request itself stays as a number and its dates,
             and the admin panel's log keeps its record of what the team did, the deletion included.</p>
