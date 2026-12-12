@@ -78,6 +78,7 @@
 #include "be/beintnewrace.h"
 #include "ai/player.h"
 #include "ai/rider.h"
+#include "ai/riderhandler.h"
 #include "ai/ridermetrix.h"
 #include "input/inputpad.h"
 #include "intersect/riderspheretree.h"
@@ -104,6 +105,7 @@
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/overlay.h"
 #include "../net/format.h"
+#include "../net/freeride.h"
 #include "../net/race.h"
 #include "../net/rollback.h"
 #include "sim.h"
@@ -112,6 +114,7 @@
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" void* malloc(unsigned long size);
 extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);   // pc/net/netglue.cpp
+extern "C" void cAirPredictor_startLaunchIntoAir(void* self, void* pos, void* vel, float gravity);
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern cGraphicsMan* sTrkGrMan __asm__("GrMan");
 extern sDrawState sTrkDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
@@ -1740,11 +1743,34 @@ LapTick* LapState(cAI* ai)
     return &cur;
 }
 
-/** cRider::applyBoost with @p imp when it is not zero (it relaunches the air predictor of a rider in the air). */
+/**
+ * A force's velocity for rider @p r in a wipeout (round MX; TRICKY.md 45.1). Tricky's LapBoost copies a wiped-out
+ * rider's damped velocity into its wipeout body every frame (0x140e98 .. 0x140edc: rider +23264's +1456 / +1488)
+ * before the lift adds to the velocity, so the lift carries a tumbling rider up the tube. SSX 3's wipeout in the air
+ * (cWipeoutMotion, kWMS_Air) flies its air predictor's arc and leaves cRider::mVelocity to it: a velocity change there
+ * is lost at the next step (cWipeoutMotion::stepAirMotion), and the rider hovered over the tube's bottom. The
+ * predictor is launched again from the rider's position and velocity, as cWipeoutMotion::throwRider does in the air
+ * (cRider::applyBoost does it in MS_Air alone); on the ground (kWMS_Ground) the wipeout's step integrates the
+ * velocity itself. Every force's velocity change and ZBoost's snap (a new position) go through here, so the tube's
+ * end pushes a tumbling rider out at the top as it does a riding one.
+ */
+void WipeoutBody(cRider* r)
+{
+    if (r->getMotionState() == MS_Wipeout && r->mRiderHandler &&
+        r->mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)
+        cAirPredictor_startLaunchIntoAir(r->mAirPredictor, &r->mPosition, &r->mVelocity, 3333.33349609375f);
+}
+
+/**
+ * cRider::applyBoost with @p imp when it is not zero (it relaunches the air predictor of a rider in the air; a rider
+ * in a wipeout in the air: WipeoutBody).
+ */
 void Impulse(cRider* r, t4Vector* imp)
 {
-    if (imp->x != 0.0f || imp->y != 0.0f || imp->z != 0.0f)
+    if (imp->x != 0.0f || imp->y != 0.0f || imp->z != 0.0f) {
         r->applyBoost(imp);
+        WipeoutBody(r);
+    }
 }
 
 /**
@@ -1781,7 +1807,8 @@ void Unwipe(cRider* r)
  *     10 m before the tube's axis; the finish line lies 26 m past the axis): it rides through to the finish;
  *  2. until it lifts: the exit for TubeEndBoost, 0 when at most 10 m above the box's bottom, else 1 / 2 by the side
  *     of the box's centre along the object's x axis;
- *  3. a rider in a wipeout (Tricky's motion state 5: SSX 3's MS_Wipeout) has its horizontal velocity x 0.95 first;
+ *  3. a rider in a wipeout (Tricky's motion state 5: SSX 3's MS_Wipeout) has its horizontal velocity x 0.95 first
+ *     (its wipeout motion takes the velocity: Impulse);
  *  4. no lift starts farther than 10 m from the box's vertical axis; the first lifted tick nudges it 20 cm towards the
  *     axis and 10 cm up;
  *  5. lifting: the horizontal velocity x 0.92 a tick and the boost rule along dir.
@@ -1916,11 +1943,13 @@ void Forces(cRider* r, LapRider& st, int tick)
                 // ZBoost (0x141cd8): z alone is set to the target; x, y, the velocity and the motion state stay, and
                 // no camera is told (Tricky's camera eases its eye after the rider: tubecam.cpp draws that). In the
                 // air, cRider::applyBoost with no impulse relaunches the air predictor from the new position, as for
-                // any velocity change.
+                // any velocity change; a wipeout in the air relaunches its own (WipeoutBody, round MX), else its
+                // next step put it back below.
                 r->mPosition.z = f.zTarget;
                 r->mMatrix.row[3].z = f.zTarget;
                 t4Vector none = {0.0f, 0.0f, 0.0f, 0.0f};
                 r->applyBoost(&none);
+                WipeoutBody(r);
                 if (!PcRollbackResimulating()) {
                     PcTracksTubeCamSnap(r->mAIIndex, f.zTarget - p[2]);
                     sRace.snaps++;
@@ -1990,20 +2019,41 @@ void Forces(cRider* r, LapRider& st, int tick)
 }
 
 /**
+ * A reset ends the ZBoosts' catches of rider @p r (round MX; TRICKY.md 45.2). Tricky's ZBoost lifts a caught rider
+ * whatever it does (0x141cd8's second pass tests the catch byte and motion state 5 alone) and lets go of it at the
+ * target height; its reset fades for 0.8 s with the rider's motion running (0x118f10, control state 21), so the lift
+ * goes on through the fade and lets go of it before the rider is moved. SSX 3's reset (motion state 3) holds the rider
+ * where it was and the forces leave it alone, so the catch outlived the reset: a rider reset out of an air shaft
+ * (Megaplex's twinAirShaft ZBoosts: snap 0, the target height -120 m) was pushed straight up with no horizontal speed
+ * from wherever it was put until it reached that height, for good under a roof. A resetting rider is caught by none.
+ * Simulation state (the track page): the same on every machine and in a re-simulation.
+ */
+void EndCatches(cRider* r, LapRider& st)
+{
+    if (!st.caught)
+        return;
+    if (!PcRollbackResimulating())
+        HostLog("tracks", "rider %d: its reset ends its ZBoost catch(es) %#x", r->mAIIndex, st.caught);
+    st.caught = 0;
+}
+
+/**
  * Whether the lap gate runs: an imported track's race, Slopestyle (a standalone Freestyle, PcFreestyleStandalone,
  * round T5F, or a Jam's: round T7T, SSX 2000's Megaplex), Freestyle Jam (PcFreestyleJam) or standalone free ride
  * (PcFreeRideStandalone), with a gate: Tricky's Showoff runs the laps too (FREERIDE.md 6), and SSX 2000's Showoff
  * adds a gate's seconds on every pass (OG.md 14.2).
  * Tricky runs its laps in free ride as in a race: the lap counter's start value tests the course alone (4 on
  * Megaplex: 0x116fac .. 0x117008), and the race-line events (0x11a348: the marker, the finish at counter 0) step
- * aside only for the tutorial (its object at the race manager's +52; FREERIDE.md 5).
+ * aside only for the tutorial (its object at the race manager's +52; FREERIDE.md 5). So does the online Free Ride
+ * (PcNetFreeRideOn, round MX; TRICKY.md 45.3): without the gate its finish line counted on the first pass, 17 m before
+ * the tube, and the course's next run (pc/net/freeride.cpp Respawn) put the rider back on the gate 3 s later.
  */
 int LapsOn(void)
 {
     return sRace.lapPasses > 1 && PcTracksActive() &&
            (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_RACE ||
             cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_SLOPESTYLE || PcFreeRideStandalone() ||
-            PcFreestyleJam());
+            PcFreestyleJam() || PcNetFreeRideOn());
 }
 
 /**
@@ -2033,6 +2083,17 @@ void LapCallout(cRider* r, int count)
 }
 
 } // namespace
+
+/** A host-side respawn put rider @p rider somewhere new: its forces' state ends (tracks.h; round MX). */
+extern "C" void PcTracksRiderPlaced(int rider)
+{
+    cGame* game = SSXApp ? SSXApp->Game : 0;
+    if (!PcTracksActive() || rider < 0 || rider >= 6 || !game || !game->AI || !game->AI->Riders[rider])
+        return;
+    LapRider& st = Sim().lap.rider[rider];
+    EndCatches(game->AI->Riders[rider], st);
+    memset(&st, 0, sizeof st);
+}
 
 /**
  * Hook track_path_init (cRider::initPath, the rider's distance left just set at its start): on a lap track the laps
@@ -2151,6 +2212,8 @@ extern "C" void PcTracksTickInput(struct cGame* game)
     LapTick* lap = sRace.nForces ? LapState(ai) : 0;
     for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++) {
         cRider* r = ai->Riders[i];
+        if (r && lap && r->getMotionState() == kRiderResetting)
+            EndCatches(r, lap->rider[i]);
         if (!r || r->getMotionState() == kRiderResetting)
             continue;
         if (lap)

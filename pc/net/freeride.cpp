@@ -81,6 +81,7 @@
 #include "format.h"
 #include "freeride.h"
 #include "marathon.h"
+#include "../tracks/tracks.h"
 #include "pc_hook.h"
 #include "race.h"
 #include "rollback.h"
@@ -774,6 +775,7 @@ void Respawn(cGame* game, int r)
     const int points = rider->mMetrix ? (int)rider->mMetrix->Totals.TotalPoints : 0;
     rider->initAlways();
     rider->cleanupAfterPutAt(1);
+    PcTracksRiderPlaced(r);     // an imported course's forces let go of it (round MX: a ZBoost catch held it)
     if (!Quiet())
         HostLog("freeroam", "AI tick %d: rider %d rides the course again from the gate (the run before: %d points)",
                 game->AI->AITick, r, points);

@@ -206,6 +206,13 @@ void PcTracksSkyLoad(const char* world, const char* path);
 void PcTracksTickInput(struct cGame* game);
 
 /**
+ * Rider @p rider was put somewhere new by a host-side respawn (pc/net/freeride.cpp's next run from the gate): the
+ * forces' state of that rider ends (its ZBoost catches, a LapBoost lift and exit, a RandomBoost draw), as a reset
+ * ends it (round MX; TRICKY.md 45.2). Simulation state: called at a tick's end on every machine.
+ */
+void PcTracksRiderPlaced(int rider);
+
+/**
  * Race statistics (pc/tracks/stats.cpp; test switches SSX3_TRACK_RACE_STATS=1 and SSX3_TRACK_AI_DIFFICULTY=0..2):
  * the difficulty override at each game load (hook game_start), the per-tick counters (hook tick_input, first) and the
  * race's summaries.
