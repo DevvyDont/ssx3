@@ -124,6 +124,14 @@ void PcTracksSoundsPurge(void);
 void PcTracksSoundsTick(struct cGame* game);
 struct tIntersectInfo;
 void PcTracksSoundsHits(struct cRider* r, struct tIntersectInfo* hits, int n);
+/**
+ * Tricky's boost volumes' hit sounds (sounds.cpp, round MX2; TRICKY.md 46.1): PcTracksSoundsForceHits: how many (the
+ * .snd's version 4; 0 none); PcTracksSoundsForceIndex: hit @p i's force (its index in the behaviour member);
+ * PcTracksSoundsForce (from race.cpp): hit @p i's volume reaches rider @p r, which plays it by the object hits' rule.
+ */
+int PcTracksSoundsForceHits(void);
+int PcTracksSoundsForceIndex(int i);
+void PcTracksSoundsForce(struct cRider* r, int i);
 
 /**
  * The crowd system's current cheer on view @p view (sounds.cpp, round R2I): 0 none, intensity + 1 a trick or

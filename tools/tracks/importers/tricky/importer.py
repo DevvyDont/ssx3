@@ -101,8 +101,9 @@ IMPORTER_VERSION = 44           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # 43: rider_rules start_lane_by_index and moving_ground_board_fx false (IR 1.46,
                                 # round TS: Tricky's centred start lanes, no board effects on a moving object;
                                 # TRICKY.md 44)
-                                # 44: round MX2 (TRICKY.md 46.2): a TexFlip with a duration is MakeDebounce +
-                                # AddTexFlip (Megaplex's buttons show their press)
+                                # 44: round MX2 (TRICKY.md 46): a boost volume's hit sound (IR 1.47's sounds
+                                # `force_hits`: Megaplex's conveyor and tube boosts); a TexFlip with a duration is
+                                # MakeDebounce + AddTexFlip (Megaplex's buttons show their press)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -408,7 +409,9 @@ def build(world):
     out.behaviours = behaviours.build(up, sd, pinst, pbd.models(data)[0], names, race.decode_lines(a["group_b"]),
                                       unsupported, out.provenance, scripted, cracked)
     # the sounds chunk (IR 1.11; TRICKY.md 22): the course bank's patches the scripts and the objects' hits play
-    out.sounds, out.sound_bank, out.sound_banks = sounds.build(world, up, sd, data, pbd, unsupported, out.provenance)
+    forces = {b["instance"] for b in (out.behaviours or {}).get("behaviours", []) if b["kind"] == "force"}
+    out.sounds, out.sound_bank, out.sound_banks = sounds.build(world, up, sd, data, pbd, unsupported, out.provenance,
+                                                               forces)
     # the crowds chunk (IR 1.12; TRICKY.md 22.6): CROWD.SSH's images, the crowd models' materials, the CrowdBoxes
     out.crowds = crowds.build(world, up, out, sd, data, pbd, scripts, unsupported)
     # the particles chunk (IR 1.15; TRICKY.md 24): the emitters, their fires, PARTICLE.SSH's images they draw

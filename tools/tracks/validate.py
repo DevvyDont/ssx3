@@ -734,6 +734,16 @@ def check_sounds(ir, errs, info):
         errs.append("sounds.json: world vanish is not a hex f32")
     if so.get("box_hits"):
         info.append("sounds: %d box hits (SSX 2000's hit chains)" % len(so["box_hits"]))
+    # IR 1.47 (round MX2): a boost volume's hit sound: a force behaviour's instance and a patch of the bank
+    forces = [bh.get("instance") for bh in (ir.behaviours or {}).get("behaviours", []) if bh.get("kind") == "force"]
+    for h in so.get("force_hits", []):
+        if h.get("instance") not in forces or h.get("patch") not in have:
+            errs.append("sounds.json: force hit %r names no force behaviour or no patch of the bank" % (h,))
+            break
+    if len({h.get("instance") for h in so.get("force_hits", [])}) != len(so.get("force_hits", [])):
+        errs.append("sounds.json: two force hits name one force behaviour")
+    if so.get("force_hits"):
+        info.append("sounds: %d force hits (boost volumes' hit sounds)" % len(so["force_hits"]))
 
 
 PARTICLE_BLENDS = ("add", "alpha", "darken", "modulate", "subtract", "opaque", "none", "inverse", "brighten")

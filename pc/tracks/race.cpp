@@ -2019,6 +2019,30 @@ void Forces(cRider* r, LapRider& st, int tick)
 }
 
 /**
+ * The boost volumes' hit sounds (round MX2; TRICKY.md 46.1): Tricky's rider object test (0x125088 -> 0x25b878) takes a
+ * boost volume as any object with collide flag 0x20, and its hit handler (0x13bd40) plays the volume's hit sound
+ * (0x216c50; Megaplex's conveyor boosts patch 51, its tube boosts 83). The test runs in the motion states whose update
+ * makes it (TrickyJoints); a volume reaches the rider by the force's own test (Acts: Tricky's query pairs the same
+ * body box and sphere; its depth >= 0 against the boost's > 0). [I] Tricky's query hands the handler only the first
+ * object it reaches (an object listed before the volume would take that tick's sound). Presentation only: sounds.cpp
+ * plays nothing in a re-simulation and keeps the play history; nothing here is game state.
+ */
+void ForceSounds(cRider* r)
+{
+    const int n = PcTracksSoundsForceHits();
+    if (!n || PcRollbackResimulating() || !TrickyJoints(r->getMotionState()))
+        return;
+    const float p[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z};
+    RiderBody b;
+    const int body = Body(r, b);
+    for (int i = 0; i < n; i++) {
+        const int k = PcTracksSoundsForceIndex(i);
+        if (k >= 0 && k < sRace.nForces && Acts(sRace.force[k], p, b, body))
+            PcTracksSoundsForce(r, i);
+    }
+}
+
+/**
  * A reset ends the ZBoosts' catches of rider @p r (round MX; TRICKY.md 45.2). Tricky's ZBoost lifts a caught rider
  * whatever it does (0x141cd8's second pass tests the catch byte and motion state 5 alone) and lets go of it at the
  * target height; its reset fades for 0.8 s with the rider's motion running (0x118f10, control state 21), so the lift
@@ -2216,8 +2240,10 @@ extern "C" void PcTracksTickInput(struct cGame* game)
             EndCatches(r, lap->rider[i]);
         if (!r || r->getMotionState() == kRiderResetting)
             continue;
-        if (lap)
+        if (lap) {
+            ForceSounds(r);         // the boost volumes' hit sounds (presentation), at the forces' own position
             Forces(r, lap->rider[i], lap->tick);
+        }
         if (r->mFinishTime >= 0.0f)
             continue;
         const float p[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z};

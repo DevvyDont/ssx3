@@ -40,6 +40,11 @@
 //    sphere, as the toggles'). A rider inside the box plays them when the gate allows: once (the chain kills its
 //    owner), after a Debounce's frames (0x126a10: the node refuses hits while it lives, 0x122ca0), or on every hit.
 //    Each presented tick tests every rider (OG runs a hit chain for any rider's hit, 0x10f6cc).
+//  - A boost volume's hit sound (round MX2; TRICKY.md 46.1): the rider's object query (0x25b878) takes Tricky's boost
+//    volumes too, and the hit handler (0x13bd40) gives a non-solid one 0x216c50, the hit sound above (Megaplex's
+//    conveyor and tube boosts). The port's boost volumes are pc/tracks forces, not instances: the .snd's version 4
+//    lists a force's index and patch, and race.cpp asks for the sound when the force reaches a rider in a motion
+//    state whose update makes the object test (PcTracksSoundsForce). The history's key is the force's entry here.
 // Presentation only: nothing here changes the simulation (the play history is this file's: InHistory).
 // A rollback's re-simulation plays nothing (its hits and scripts already played when first simulated), and the
 // delayed queue and the ambient table are not part of the rollback state. Every sound call here runs in the sound
@@ -101,6 +106,7 @@ const unsigned int kEmitterBytes = 52;
 const unsigned int kHeaderBox = 84;     ///< the .snd member's version-3 header: version 2's + the box count, vanish
 const unsigned int kBoxBytes = 72;      ///< a version-3 box hit (sndmember.py)
 const int kMaxBox = 4096;               ///< box hits (SSX 2000's Elysium 1,7xx)
+const int kMaxForceHits = 256;          ///< version 4: force hits (Megaplex 17; a world's forces are fewer)
 const int kAmbient = 40;                ///< 0x22d260's table; the member's count must not exceed it
 const int kCrowdPatches = 64;
 const unsigned int kMaxSwap = 8u << 20; ///< the .swp member (Garibaldi's 12 banks: 0.7 MB)
@@ -158,6 +164,9 @@ struct Sounds {
     float radius;                       ///< world sounds: both 3D radii (m)
     float vanish;                       ///< version 3: world sounds' fall-off range (SSX 3's mVanish, m); 0: the radius
     int nBox;                           ///< version 3: SSX (2000)'s box hits
+    int nForce;                         ///< version 4: Tricky's boost volumes' hit sounds
+    int forceIndex[kMaxForceHits];      ///< the force's index in the behaviour member (race.cpp's force order)
+    int forcePatch[kMaxForceHits];      ///< its patch; &forcePatch[i] is its key in the play history
     BoxHit* box;                        ///< kMaxBox (over 64 KB): on the heap from the first load
     int boxPlayed;
     int history;                        ///< world sounds: play-history frames
@@ -861,21 +870,26 @@ extern "C" void PcTracksSoundsLoad(const char* world, const char* path)
     snprintf(want, sizeof want, "data/worlds/%s.snd", world);
     if (!Member(path, want, &off, &len))
         return;
-    const unsigned int kBuf = kHeaderBox + kMaxHits * 8 + kMaxEmitters * kEmitterBytes + kMaxBox * kBoxBytes;
+    const unsigned int kBuf = kHeaderBox + kMaxHits * 8 + kMaxEmitters * kEmitterBytes + kMaxBox * kBoxBytes + 4 +
+                              kMaxForceHits * 8;
     static unsigned char* buf;          // the .snd member (over 64 KB): on the heap, at the first load (round R2I)
     if (!buf && !(buf = (unsigned char*)malloc(kBuf)))
         HostFatal("tracks", "sounds: out of memory");
     char bwant[48];
     snprintf(bwant, sizeof bwant, "data/worlds/%s.bnk", world);
-    if (len < kHeader || len > kBuf || PlatOverlayReadPath(path, off, buf, len, 0) != (long)len ||
-        memcmp(buf, "PCTS", 4) != 0 || (Le32(buf + 4) != 2 && Le32(buf + 4) != 3) ||
-        (Le32(buf + 4) == 3 && (len < kHeaderBox || Le32(buf + 76) > (unsigned int)kMaxBox)) ||
-        Le32(buf + 8) > (unsigned int)kMaxHits ||
-        Le32(buf + 60) > (unsigned int)kMaxEmitters || Le32(buf + 72) > (unsigned int)kAmbient ||
-        len != (Le32(buf + 4) == 3 ? kHeaderBox : kHeader) + Le32(buf + 8) * 8 + Le32(buf + 60) * kEmitterBytes +
-                   (Le32(buf + 4) == 3 ? Le32(buf + 76) * kBoxBytes : 0u) ||
-        !Member(path, bwant, &boff, &blen) || blen < 0x14 || blen > kMaxBank)
-        HostFatal("tracks", "%s: %s / %s are not a version-2 or -3 sound member and a bank: recompile the track "
+    const int ok = len >= kHeader && len <= kBuf && PlatOverlayReadPath(path, off, buf, len, 0) == (long)len &&
+                   memcmp(buf, "PCTS", 4) == 0;
+    const unsigned int v = ok ? Le32(buf + 4) : 0;
+    unsigned int body = 0;              // the size to the box hits' end (versions 3 and 4 have them); 0: malformed
+    if (v >= 2 && v <= 4 && (v == 2 || len >= kHeaderBox) && Le32(buf + 8) <= (unsigned int)kMaxHits &&
+        Le32(buf + 60) <= (unsigned int)kMaxEmitters && (v == 2 || Le32(buf + 76) <= (unsigned int)kMaxBox))
+        body = (v == 2 ? kHeader : kHeaderBox) + Le32(buf + 8) * 8 + Le32(buf + 60) * kEmitterBytes +
+               (v == 2 ? 0u : Le32(buf + 76) * kBoxBytes);
+    const unsigned int nForce = v == 4 && len >= body + 4 ? Le32(buf + body) : 0;   // version 4: the force hits
+    if (!body || Le32(buf + 72) > (unsigned int)kAmbient || nForce > (unsigned int)kMaxForceHits ||
+        len != body + (v == 4 ? 4 + nForce * 8 : 0u) || !Member(path, bwant, &boff, &blen) || blen < 0x14 ||
+        blen > kMaxBank)
+        HostFatal("tracks", "%s: %s / %s are not a version-2, -3 or -4 sound member and a bank: recompile the track "
                   "(tools/tracks/compile.py)", world, want, bwant);
     if (!sOrig) {
         sOrig = (unsigned char*)malloc(kMaxBank);
@@ -902,7 +916,7 @@ extern "C" void PcTracksSoundsLoad(const char* world, const char* path)
         sSnd.speed[k] = (int)Le32(buf + 28 + 4 * k);
         sSnd.volume[k] = (int)Le32(buf + 44 + 4 * k);
     }
-    const int v3 = Le32(buf + 4) == 3;
+    const int v3 = v >= 3;              // version 4 keeps version 3's layout before its force hits
     const unsigned int head = v3 ? kHeaderBox : kHeader;
     sSnd.nBox = v3 ? (int)Le32(buf + 76) : 0;
     sSnd.vanish = v3 ? LeF(buf + 80) : 0.0f;
@@ -961,6 +975,13 @@ extern "C" void PcTracksSoundsLoad(const char* world, const char* path)
         if (b.patch < 0 || b.once > 1 || b.frames < 0)
             HostFatal("tracks", "%s: %s: box hit %d is malformed", world, want, i);
     }
+    sSnd.nForce = (int)nForce;          // er: the box hits' end
+    for (int i = 0; i < sSnd.nForce; i++) {
+        sSnd.forceIndex[i] = (int)Le32(er + 4 + 8 * i);
+        sSnd.forcePatch[i] = (int)Le32(er + 8 + 8 * i);
+        if (sSnd.forceIndex[i] < 0 || sSnd.forcePatch[i] < 0)
+            HostFatal("tracks", "%s: %s: force hit %d is malformed", world, want, i);
+    }
     sSnd.cheerBankWas = -1;
     sSnd.swapIn = -1;
     LoadBanks(world, path);
@@ -977,6 +998,8 @@ extern "C" void PcTracksSoundsLoad(const char* world, const char* path)
     if (v3)
         HostLog("tracks", "%s: sounds: %d box hits (SSX 2000's hit chains), world vanish %.0f m", world, sSnd.nBox,
                 (double)sSnd.vanish);
+    if (sSnd.nForce)
+        HostLog("tracks", "%s: sounds: %d boost volumes with a hit sound", world, sSnd.nForce);
 }
 
 /** Member @p want of the BIGF big at overlay path @p path: its offset and size (pc/tracks/crowds.cpp). */
@@ -1221,4 +1244,47 @@ extern "C" void PcTracksSoundsHits(cRider* r, tIntersectInfo* hits, int n)
                     sSnd.hits[i].patch, r->mAIIndex, speed, vol, (double)r->mPosition.x, (double)r->mPosition.y,
                     (double)r->mPosition.z, h);
     }
+}
+
+/** The world's boost volumes with a hit sound (the .snd's version 4; 0 none): race.cpp's PcTracksSoundsForce range. */
+extern "C" int PcTracksSoundsForceHits(void)
+{
+    return sSnd.loaded ? sSnd.nForce : 0;
+}
+
+/** Force hit @p i's force: its index in the behaviour member (race.cpp's force order), or -1 out of range. */
+extern "C" int PcTracksSoundsForceIndex(int i)
+{
+    return i >= 0 && i < PcTracksSoundsForceHits() ? sSnd.forceIndex[i] : -1;
+}
+
+/**
+ * From race.cpp (PcTracksTickInput, round MX2): force hit @p i's boost volume reaches rider @p r in a motion state
+ * whose update makes Tricky's object test. It plays as an object hit does (0x216c50 from the hit handler 0x13bd40):
+ * a camera within range of the rider, the volume not in the play history (the key is its entry here, one per
+ * volume, every rider's), the patch at the rider's position at the volume curve's level for its speed.
+ */
+extern "C" void PcTracksSoundsForce(cRider* r, int i)
+{
+    if (!r || i < 0 || i >= PcTracksSoundsForceHits() || PcRollbackResimulating())
+        return;
+    cSSXAudio* audio = cAudioInterface_bxAudio();
+    if (!audio)
+        return;
+    Presentation scope;
+    void* key = &sSnd.forcePatch[i];
+    if (audio->CameraInRange(&r->mPosition, sSnd.range) < 0 || InHistory(key) || !Attached(audio)) {
+        sSnd.skipped++;
+        return;
+    }
+    const t4Vector& v = r->mVelocity;
+    const int speed = (int)__builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+    int vol = Curve(speed);
+    vol = vol < 0 ? 0 : vol > 127 ? 127 : vol;
+    int h = Play(audio, sSnd.forcePatch[i], &r->mPosition, vol, key, 0.0f, audio->GetClosestCamera1(r),
+                 sSnd.hitHistory);
+    if (Log())
+        HostLog("tracks", "sounds: boost volume (force %d) patch %d, rider %d at %d cm/s -> volume %d, at (%.0f, "
+                "%.0f, %.0f): voice %d", sSnd.forceIndex[i], sSnd.forcePatch[i], r->mAIIndex, speed, vol,
+                (double)r->mPosition.x, (double)r->mPosition.y, (double)r->mPosition.z, h);
 }

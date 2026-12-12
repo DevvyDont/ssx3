@@ -20,6 +20,10 @@
   per box hit (OG.md 19): f32[3] the position it plays at (cm), f32[3] the trigger box's centre, f32[9] its three
   half-axis vectors (a point is inside when |d . a| <= a . a for each), u32 the patch, u32 1 when it plays once, u32
   the frames a Debounce holds it back after it plays (0: every hit, the play history alone).
+- Version 4 (round MX2; COMPILER.md 53), written only for a sounds chunk with `force_hits` (Tricky's boost volumes'
+  hit sounds: IR 1.47; other worlds keep version 2 or 3 byte for byte): version 3's layout, then after the box hits
+  u32 the force-hit count and per force hit u32 the force's index in the behaviour member (its place among the IR's
+  force behaviours, the order the member lists them in), u32 the patch, sorted by index.
 - `.cbk`: the crowd bank (sounds_banks.bin's crowd entry: a BNKl version 5 subset, Tricky's numbering kept).
 - `.swp` (little-endian): "PCSW", u32 version 1, u32 the bank count, then per bank u32 the offset from the member's
   start, u32 the size, char[32] the name; then the banks (whole one-patch BNKl version 5 banks).
@@ -28,6 +32,7 @@ import struct
 
 SND_VERSION = 2
 SND_VERSION_BOX = 3             # with SSX 2000's box hits (IR 1.36)
+SND_VERSION_FORCE = 4           # with Tricky's boost volumes' hit sounds (IR 1.47)
 BANK_CODE = {"course": 0, "crowd": 1, "swap": 2}
 
 
@@ -53,8 +58,11 @@ def members(ir, low, handles_of):
                                s["patch"], s["id"], *[f(x) for x in e["offset"] + e["radii"] + e["axis"]]))
     amb = so.get("ambient", {"slots": 40, "fade": "3e800000", "scale": "42fe0000"})
     boxes = so.get("box_hits", [])
-    v3 = bool(boxes) or "vanish" in w
-    out = b"PCTS" + struct.pack("<II", SND_VERSION_BOX if v3 else SND_VERSION, len(hits))
+    order = [b["instance"] for b in (ir.behaviours or {}).get("behaviours", []) if b["kind"] == "force"]
+    fhits = sorted((order.index(h["instance"]), h["patch"]) for h in so.get("force_hits", []) if h["instance"] in order)
+    v3 = bool(boxes) or "vanish" in w or bool(fhits)
+    ver = SND_VERSION_FORCE if fhits else SND_VERSION_BOX if v3 else SND_VERSION
+    out = b"PCTS" + struct.pack("<II", ver, len(hits))
     out += struct.pack("<fIfI", f(w["radius"]), w["history"], f(t["camera_range"]), t["history"])
     out += struct.pack("<4i4i", *(t["speeds"] + t["volumes"]))
     out += struct.pack("<IffI", len(ems), f(amb["fade"]), f(amb["scale"]), amb["slots"])
@@ -65,6 +73,8 @@ def members(ir, low, handles_of):
     for b in boxes:
         out += struct.pack("<15f3I", *[f(x) for x in b["pos"] + b["centre"] + [y for a in b["axes"] for y in a]],
                            b["patch"], 1 if b["once"] else 0, b["frames"])
+    if fhits:
+        out += struct.pack("<I", len(fhits)) + b"".join(struct.pack("<II", k, p) for k, p in fhits)
     res = [("data/worlds/%s.snd" % low, out), ("data/worlds/%s.bnk" % low, bytes(ir.sound_bank))]
     extra = bytes(ir.sound_banks or b"")
     banks = so.get("banks", [])

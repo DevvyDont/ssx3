@@ -21,6 +21,12 @@ What Tricky does (SLUS_203.26, read only; described, not transcribed):
   and the object is not in the play history: id -> bank / patch by 0x22d8a8's switch (table 0x3a1600, ids 2..182;
   most are bank 2), at the rider's position, volume = curve 2 of 0x20d928 (piecewise linear over the rider's speed,
   table 0x343098) through 0x22d508.
+- **A boost volume's hit sound** (round MX2, TRICKY.md 46.1): the query behind those tests (0x25b878) takes every
+  object with collide flag 0x20 and a collision part, the boost volumes too (25.3), and its hit handler (0x13bd40)
+  calls 0x216c50 for one that is not solid: Tokyo Megaplex's conveyor boost volumes (id 43, patch 51) and tube boost
+  volumes (id 26, patch 83) sound when a rider rides into them. The volumes are behaviours in the IR, not instances:
+  their hits go to `force_hits` (the force behaviour's `instance`), which the port plays when the force reaches the
+  rider (pc/tracks/race.cpp). Tricky's boost nodes themselves play nothing (0x140688, 0x141cd8, 0x140b90, 0x1418a8).
 
 The IR keeps the subset of the course bank those two use (the patches' headers as they are, their samples packed
 again), so a compiled world carries only what it plays.
@@ -365,8 +371,9 @@ def script_ids(s):
     return out
 
 
-def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov):
-    """The sounds chunk of a world: -> (sounds.json's object or None, the subset bank or None)."""
+def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov, forces=()):
+    """The sounds chunk of a world: -> (sounds.json's object or None, the subset bank or None). @p forces: the IR ids
+    of the instances the force behaviours come from (their hits go to `force_hits`)."""
     disc = world.disc
     elf_data = disc.read(worldconf.ELF_PATH)
     import hashlib
@@ -390,16 +397,18 @@ def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov):
     if lost:
         unsupported.append({"source": "tricky:%s.ADL" % up, "what": "sounds: %d entries name no instance (Tricky "
                             "skips them too: 0x22a5f0)" % lost})
-    hits, other, absent = [], {}, 0
+    hits, force_hits, other, absent = [], [], {}, 0
     in_ir = {e["id"] for e in prov.get("instances", [])}
     for inst, sid in hits_src:
         bp, iid = sw.get(sid), "tricky:%s.PBD:instance:%d" % (up, inst)
         if not bp or bp[0] != BANK_COURSE:
             other[sid] = other.get(sid, 0) + 1
-        elif iid not in in_ir:
-            absent += 1         # an instance the IR leaves out (no model and no collision: nothing to hit)
-        else:
+        elif iid in in_ir:
             hits.append({"instance": iid, "patch": bp[1]})
+        elif iid in forces:
+            force_hits.append({"instance": iid, "patch": bp[1]})    # a boost volume (a force behaviour)
+        else:
+            absent += 1         # an instance the IR leaves out (no model and no collision: nothing to hit)
     # the ambient emitters (round R2D): course-bank patches, the crowd bank's (ids 97-99) and the swap banks' loops
     elf = worldconf.Elf(elf_data)
     _falloff(elf)
@@ -434,7 +443,7 @@ def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov):
         f = lambda xs: ["%08x" % struct.unpack("<I", struct.pack("<f", x))[0] for x in xs]
         emitters.append({"instance": iid, "type": em["type"], "sound": snd, "offset": f(em["offset"]),
                          "radii": f(em["radii"]), "axis": f(em["axis"]), "class": int(em["class"])})
-    keep = set(sids) | {h["patch"] for h in hits} | {e["sound"]["patch"] for e in emitters
+    keep = set(sids) | {h["patch"] for h in hits + force_hits} | {e["sound"]["patch"] for e in emitters
                                                      if e["sound"]["bank"] == "course"}
     out, sizes = subset(bank, keep)
     if struct.unpack_from("<I", out, 12)[0] > SPU_LIMIT:            # spusize
@@ -442,6 +451,7 @@ def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov):
                           "course (pc/tracks/sounds.cpp)" % (name, len(out) >> 10, SPU_LIMIT >> 10))
     empty = sorted(p for p in keep if p not in sizes)
     hits = [h for h in hits if h["patch"] in sizes]     # an empty patch: nothing to play (in Tricky too)
+    force_hits = [h for h in force_hits if h["patch"] in sizes]
     if other:
         unsupported.append({"source": "tricky:%s.ADL" % up, "what": "sounds: %d hit sounds of ids %s are not course-"
                             "bank patches (0x22d8a8: the crowd bank 3, the swap bank 6, or none: id 0 stores no "
@@ -490,13 +500,15 @@ def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov):
     prov.setdefault("sounds", []).append({"id": "tricky:%s:%s" % (BIG_PATH, name), "src": {
         "bank": name, "patches": sorted(sizes), "bytes": len(out), "sites": SITES,
         "cheers": sorted(cheers) if crowd_keep else []}})
-    return {"bank": name, "patches": sorted(sizes),
-            "world": {"radius": "%08x" % struct.unpack("<I", struct.pack("<f", radius))[0], "history": HISTORY},
-            "hit": {"camera_range": "%08x" % struct.unpack("<I", struct.pack("<f", rng))[0], "history": HISTORY,
-                    "speeds": curve[0], "volumes": curve[1]},
-            "scripts": {str(k): v for k, v in sorted(sids.items())},
-            "hits": sorted(hits, key=lambda h: (int(h["instance"].rsplit(":", 1)[1]), h["patch"])),
-            "emitters": emitters, "banks": banks,
-            "ambient": {"slots": 40, "fade": "%08x" % struct.unpack("<I", struct.pack("<f", _lui_f32(elf, FADE_AT)))[0],
-                        "scale": "%08x" % struct.unpack("<I", struct.pack("<f", _lui_f32(elf, SCALE_AT)))[0]}}, \
-        out, extra
+    so = {"bank": name, "patches": sorted(sizes),
+          "world": {"radius": "%08x" % struct.unpack("<I", struct.pack("<f", radius))[0], "history": HISTORY},
+          "hit": {"camera_range": "%08x" % struct.unpack("<I", struct.pack("<f", rng))[0], "history": HISTORY,
+                  "speeds": curve[0], "volumes": curve[1]},
+          "scripts": {str(k): v for k, v in sorted(sids.items())},
+          "hits": sorted(hits, key=lambda h: (int(h["instance"].rsplit(":", 1)[1]), h["patch"])),
+          "emitters": emitters, "banks": banks,
+          "ambient": {"slots": 40, "fade": "%08x" % struct.unpack("<I", struct.pack("<f", _lui_f32(elf, FADE_AT)))[0],
+                      "scale": "%08x" % struct.unpack("<I", struct.pack("<f", _lui_f32(elf, SCALE_AT)))[0]}}
+    if force_hits:              # IR 1.47 (round MX2): only a world whose boost volumes have hit sounds
+        so["force_hits"] = sorted(force_hits, key=lambda h: (int(h["instance"].rsplit(":", 1)[1]), h["patch"]))
+    return so, out, extra
