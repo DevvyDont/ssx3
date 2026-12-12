@@ -10,7 +10,10 @@
 extern "C" {
 #endif
 
-/** The value of @p key in disc.ini into @p out (@p cap bytes). @return 1, or 0 when there is none (or it is too long) */
+/**
+ * The value of @p key in disc.ini into @p out (@p cap bytes).
+ * @return 1, or 0 when there is none (or it is too long)
+ */
 int PlatDiscIniGet(const char* key, char* out, int cap);
 
 /**
