@@ -159,6 +159,11 @@ void PcNetMatchLogResults(int race);
  * it waits for; from the heat's confirmed end through the restart's load and the barrier to the next countdown.
  */
 void PcNetMatchRenderTop(struct cGame* game);
+/**
+ * Round HS: a frame of the next heat's load (@p loading 1) or barrier (0) after a heat's end with the transition on
+ * (pc/net/race.cpp): the heat standings stay up and count down (docs/online/MODES_ONLINE.md section 24).
+ */
+void PcNetMatchGapFrame(struct cGame* game, int loading);
 
 /** The simulation state the rollback keeps (one page while a match has heats, an end or contact rules). */
 void PcNetMatchRollRange(unsigned int* lo, unsigned int* hi);

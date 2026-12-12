@@ -73,6 +73,7 @@
 #include "ui/uitext.h"
 #include "fe/ovstate.h"
 #include "fe/ovstatehud.h"
+#include "sound/ssxaudio.h"
 #include "util/list.h"
 #include "util/locale.h"
 #pragma clang diagnostic pop
@@ -95,12 +96,14 @@ extern "C" int PcNetConfirmedTick(void);    // pc/net/netgame.cpp: an online cli
 extern "C" int PcNetIsServer(void);         // pc/net/netgame.cpp
 extern "C" void PcNetClientQuit(const char* why);
 extern "C" int PcNetGlueMusicKeep(void);    // pc/net/netglue.cpp (round MU)
+extern "C" int cAI_isRaceFinished(void* ai);                       // ai/ai: every human has crossed the line
 extern "C" void* cBE_getBE();
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewRaceInterface_getTimeLimit(void* iface, int heat);
 extern "C" int PcNetCardBegin(struct cOVStateHUD1P* h);                   // pc/net/notice.cpp: the card's drawing
 extern "C" void PcNetCardEnd(void);
+extern "C" void PcNetCardUnderFill(struct cOVStateHUD1P* h, const float argb[4]);   // round HS: under the UI
 extern "C" void PcNetCardQuad(struct cOVStateHUD1P* h, float x, float y, float w, float ht, const float argb[4]);
 extern "C" void PcNetCardText(struct cOVStateHUD1P* h, int fe, const char* text, float x, float y, int align,
                               float scale, const float argb[4]);
@@ -143,6 +146,13 @@ enum {
     kStandingsMs = 7000,        ///< round HR: the career's heat standings shown first (SSX3_HEAT_STANDINGS_MS)
     kReadyMs = 2000,            ///< round HR: then the card's shortest showing after its fade in (the gap's default)
     kOVHeatStandings = 10,      ///< kOVSTATE_HEAT_STANDINGS (the career's trick events' heat standings)
+    kSceneMs = 1500,            ///< round HS: the scene runs on after the heat's end (SSX3_HEAT_SCENE_MS), then...
+    kBlackInMs = 1000,          ///< ...the standings come in and the scene fades to black under them
+    kBlackOutMs = 1000,         ///< the next heat's start fades in from black under them, at its barrier
+    kRevealDelayMs = 250,       ///< from the barrier's first frame (its picture drawn) to that fade's start
+    kPresentTicks = 150,        ///< the most presentation ticks (the finish line's own delay is 180 frames)
+    kStRunIn = 90,              ///< UI updates that run a reopened standings' entrance through (it takes about 60)
+    kStGoneFrames = 30,         ///< the most frames the intro's skip waits for the closed standings to go
     kUIIcon = 0x11,             ///< cUIIcon::getType (the menu's button picture)
     kUIText = 0x17,             ///< cUIText::getType
     kNever = 0x7FFFFFFF,
@@ -177,6 +187,14 @@ struct Cfg {
     unsigned long long cardNs;  // the card's start (PlatNetNowNs; 0: no card)
     unsigned long long outNs;   // its fade out's start (the next heat's countdown; 0: not yet)
     int cardStatus;             // the foot's last state logged (round HT1)
+    int trans;                  // round HS: the heat transition (the scene on, the standings over a fade through
+                                // black); 0: round HR's sequence (SSX3_HEAT_TRANSITION=0)
+    int sceneMs;                // round HS: the scene's run after the heat's end (kSceneMs)
+    int present;                // round HS: 1 while the frames simulate presentation ticks (pc/net/rollback.cpp)
+    int presentAi;              // round HS: the AI tick the scene's run began after
+    int stTried;                // round HS: the standings were opened in this gap
+    int restarted;              // round HS: the next heat's restart is done (under the black)
+    unsigned long long revealNs;    // round HS: the black's fade out's start (the next heat's barrier; 0: not yet)
     int waitLogged;
     char endWhy[64];
 };
@@ -400,6 +418,21 @@ void EndByHost(const cAI* ai, const char* why)
 void StandingsOpen(cGame* game);                            // round HR: the heat standings (below)
 void StandingsFrame(cGame* game, unsigned long long now);
 void StandingsClose(cGame* game);
+void StandingsRunIn(cGame* game);                           // round HS: a reopened standings' entrance run through
+
+/** The next heat's restart (round OL1a; the game's own cGame::restart): its first race tick E + 2. */
+void HeatRestart(cGame* game)
+{
+    const int base = sSim.endTick + 2;
+    sCfg.waitLogged = 0;
+    sSim.heat++;
+    sSim.base = base;
+    sSim.endTick = -1;
+    PcNetSpectateHeatRestart(game);                             // round HT1: no spectating carried into the heat
+    PcNetFormatHeatRestart(sSim.heat, base);                    // a Showoff's AUTO spells carry on (frozen at 0)
+    PcRaceHeatRestart(game, sSim.heat, base);
+}
+int TransitionFrame(cGame* game, unsigned long long now);   // round HS: the heat transition's held frames
 
 } // namespace
 
@@ -507,6 +540,12 @@ extern "C" void PcNetMatchLoad(const PcRaceDesc* d)
     sCfg.standingsMs = st && *st ? atoi(st) : kStandingsMs;
     if (sCfg.standingsMs < 0)
         sCfg.standingsMs = 0;
+    const char* tr = getenv("SSX3_HEAT_TRANSITION");          // round HS: the scene on, then through black
+    sCfg.trans = sCfg.standingsMs > 0 && !(tr && *tr == '0');
+    const char* sc = getenv("SSX3_HEAT_SCENE_MS");
+    sCfg.sceneMs = sc && *sc ? atoi(sc) : kSceneMs;
+    if (sCfg.sceneMs < 0)
+        sCfg.sceneMs = 0;
     const char* e = getenv("SSX3_HEAT_CARD_MS");
     sCfg.cardMs = e && *e ? atoi(e) : sCfg.standingsMs ? sCfg.standingsMs + kCardInMs + kReadyMs : kCardMs;
     sSim.heat = 1;
@@ -558,6 +597,65 @@ extern "C" void PcHook_music_heats(int* heat, int* next)
             hold ? "the song holds its prepare phase until the next heat's gate (the career's rule for Big Air and "
             "Super Pipe)" : sSim.heat < sCfg.heats ? "the song ends here (not Big Air or Super Pipe: a song per heat, "
             "as the career)" : "the match's last heat: the song ends");
+}
+
+namespace {
+enum { kMusicPrepare = 36, kMusicEnd = 10 };  // cSSXAudio's music states: the prepare phase, the ending
+cSSXAudio* sMusicHeld;              // round HS: the audio whose song music_finish holds in its prepare phase (0: none)
+int sMusicHeat;                     // the heat it was held in
+} // namespace
+
+/**
+ * Round HS (fork issue: the user's 0.7.0 play-test; docs/port/AUDIO.md), hook music_finish (cSSXAudio::OnFinishEvent,
+ * the local rider's finish, after the game's choice; *@p end set when the song is to end there, state 10). The
+ * game ends the song at a finish in races and Slopestyle, and online that left silence while the player watched the
+ * others ride and through the gap between heats. Online, a finish with a human still riding, or with another heat of
+ * the match to come, holds the song in its prepare phase instead (state 36 and mRaceMusicOn cleared: the career's own
+ * way between Big Air heats, so the next gate drop takes the song on with state 37); the song ends (state 10, its
+ * ending played out) when the race's results come (PcNetMatchMusicFrame). The race's last finish ends it as before.
+ * SSX3_NET_MUSIC_KEEP=0: as before.
+ */
+extern "C" void PcHook_music_finish(struct cSSXAudio* audio, int* end)
+{
+    if (!end || !*end || !audio || !PcRaceActive() || !PcNetGlueMusicKeep() || PcNetIsServer() || PcRaceFinished())
+        return;
+    cAI* ai = Ai();
+    const bool riding = ai && !cAI_isRaceFinished(ai);
+    const bool next = sSim.on && sCfg.heats > 1 && sSim.heat < sCfg.heats;
+    if ((!riding && !next) || !audio->IsMusicRadioMode())
+        return;
+    audio->SetMusicState(kMusicPrepare);
+    audio->mRaceMusicOn = 0;                                    // the next gate drop: state 37, the song on
+    *end = 0;
+    sMusicHeld = audio;
+    sMusicHeat = sSim.heat;
+    HostLog("music", "the local rider's finish at race tick %d: the song holds its prepare phase (%s), not ended",
+            PcRaceTick(), riding ? "others still ride: the player watches them" : "another heat comes");
+}
+
+/**
+ * Round HS: each frame of an online race (pc/net/race.cpp's race_hold): a song music_finish held ends (state 10) once
+ * the race's results come (the game flow at the finish line in the match's last heat, or a race without heats); a
+ * heat with another to come keeps it through the gap (the next gate drop takes it on).
+ */
+extern "C" void PcNetMatchMusicFrame(struct cGame* game)
+{
+    if (!sMusicHeld || !game)
+        return;
+    if (!PcRaceActive() || PcRaceFinished()) {
+        sMusicHeld = 0;
+        return;
+    }
+    if (sSim.heat != sMusicHeat && game->mCurrentStateID == kGFSM_Riding) {
+        sMusicHeld = 0;                                         // the next heat is under way: its gate took the song
+        return;
+    }
+    const bool last = !sSim.on || sCfg.heats < 2 || sSim.heat >= sCfg.heats;
+    if (!last || game->mCurrentStateID != kGFSM_Finishline || PcRollbackResimulating())
+        return;
+    sMusicHeld->SetMusicState(kMusicEnd);
+    HostLog("music", "the race's results at race tick %d: the held song ends (it plays out its ending)", PcRaceTick());
+    sMusicHeld = 0;
 }
 
 extern "C" int PcNetMatchIsHost(int slot)
@@ -630,6 +728,20 @@ extern "C" int PcNetMatchHold(struct cGame* game)
         sCfg.standings = 0;
         sCfg.nextShown = -1;
         PcRaceHeatEndSign(game);                                // the finish line's Loading sign down
+        sCfg.stTried = 0;
+        sCfg.restarted = 0;
+        sCfg.revealNs = 0;
+        sCfg.present = 0;
+        if (sCfg.trans) {
+            // round HS: the scene runs on (presentation ticks from a kept state) on a client that renders
+            sCfg.present = !PcNetIsServer() && !getenv("SSX3_DEDICATED") && PcRollbackPresentBegin(game);
+            sCfg.presentAi = game->AI ? game->AI->AITick : 0;
+            HostLog("match", "heat %d of %d over (race tick %d): the scene %s for %d ms, then the heat standings over "
+                    "a fade to black (%d ms), the restart under it; the next heat at least %d ms from now", sSim.heat,
+                    sCfg.heats, sSim.endTick, sCfg.present ? "runs on" : "holds", sCfg.sceneMs, kBlackInMs,
+                    sCfg.cardMs);
+            return TransitionFrame(game, now);
+        }
         if (sCfg.standingsMs)
             HostLog("match", "heat %d of %d over (race tick %d): the heat standings for %d ms, then the card (at "
                     "least %d ms from now in all); the restart under it in %d ms", sSim.heat, sCfg.heats,
@@ -639,19 +751,14 @@ extern "C" int PcNetMatchHold(struct cGame* game)
                     "%d ms", sSim.heat, sCfg.heats, sSim.endTick, sCfg.cardMs, kCardInMs);
         StandingsOpen(game);                                    // round HR: the career's heat standings
     }
+    if (sCfg.trans)
+        return TransitionFrame(game, now);                      // round HS
     if (now - sCfg.cardNs < (unsigned long long)(sCfg.standingsMs + kCardInMs) * 1000000ull) {
         StandingsFrame(game, now);                              // round HR: the standings, then the card's fade in
         return 1;                                               // the card fades in over the finish's picture
     }
     StandingsClose(game);
-    const int base = sSim.endTick + 2;
-    sCfg.waitLogged = 0;
-    sSim.heat++;
-    sSim.base = base;
-    sSim.endTick = -1;
-    PcNetSpectateHeatRestart(game);                             // round HT1: no spectating carried into the heat
-    PcNetFormatHeatRestart(sSim.heat, base);                    // a Showoff's AUTO spells carry on (frozen at 0)
-    PcRaceHeatRestart(game, sSim.heat, base);
+    HeatRestart(game);
     return 1;
 }
 
@@ -910,12 +1017,71 @@ float CardAlpha(unsigned long long now, int* over)
 
 } // namespace
 
+namespace {
+
+/**
+ * Round HS: the transition's black now (0 .. 1): the scene fades to it from H + sceneMs over kBlackInMs, it stays
+ * through the restart, the load and the wait, and the next heat's start fades in from it at the barrier
+ * (kRevealDelayMs after its first frame; at once when the START comes first). The START (the countdown's first frame)
+ * closes the standings. @p over receives 1 when all is done.
+ */
+float TransitionBlack(unsigned long long now, int* over)
+{
+    *over = 0;
+    const int ms = MsSince(now, sCfg.cardNs);
+    if (!sCfg.restarted)
+        return ms < sCfg.sceneMs ? 0.0f : ms >= sCfg.sceneMs + kBlackInMs ? 1.0f
+                                                                          : (float)(ms - sCfg.sceneMs) / kBlackInMs;
+    const int running = PcRaceTick() >= 0 && sSim.endTick < 0;  // the next heat's countdown (the server's START)
+    if (running && sCfg.standings) {
+        StandingsClose(0);
+        HostLog("match", "heat %d: its countdown begins (%.1f s after the last heat's end): the standings close",
+                sSim.heat, ms / 1000.0);
+    }
+    if (!sCfg.revealNs && (running || PcRaceAtBarrier())) {
+        sCfg.revealNs = now + (running ? 0ull : (unsigned long long)kRevealDelayMs * 1000000ull);
+        HostLog("match", "heat %d: %s: its start fades in from black (%.1f s after the last heat's end)", sSim.heat,
+                running ? "its countdown" : "at its barrier", ms / 1000.0);
+    }
+    if (!sCfg.revealNs || now < sCfg.revealNs)
+        return 1.0f;
+    const float a = 1.0f - (float)MsSince(now, sCfg.revealNs) / kBlackOutMs;
+    if (a > 0.0f)
+        return a;
+    *over = running;
+    return 0.0f;
+}
+
+} // namespace
+
 extern "C" void PcNetMatchRenderTop(struct cGame* game)
 {
     if (!sCfg.cardNs)
         return;
     int over = 0;
     const unsigned long long now = PlatNetNowNs();
+    if (sCfg.trans) {                                           // round HS: the black under the standings
+        const float black = TransitionBlack(now, &over);
+        if (over || sSim.ended || !PcRaceActive() || PcRaceFinished()) {
+            if (!sSim.ended && PcRaceActive())
+                HostLog("match", "heat %d: the transition is over (%.1f s); the heat's countdown runs", sSim.heat,
+                        MsSince(now, sCfg.cardNs) / 1000.0);
+            if (sCfg.standings)
+                StandingsClose(0);
+            sCfg.cardNs = 0;
+            return;
+        }
+        static int hudHash;
+        if (!hudHash)
+            hudHash = GetHashValue32("hud");
+        cOVStateHUD1P* hud = game && game->UI ? (cOVStateHUD1P*)game->UI->mStateStack.findState(hudHash) : 0;
+        if (black > 0.0f && hud && PcNetCardBegin(hud)) {
+            const float fill[4] = {black, 0.0f, 0.0f, 0.0f};
+            PcNetCardUnderFill(hud, fill);
+            PcNetCardEnd();
+        }
+        return;
+    }
     const float alpha = CardAlpha(now, &over);
     if (over || sSim.ended || !PcRaceActive() || PcRaceFinished()) {
         if (!sSim.ended && PcRaceActive())
@@ -1187,7 +1353,10 @@ void StMenu(cUIState* state, int seconds)
 {
     char text[48];
     const int next = sSim.recorded + 1;
-    snprintf(text, sizeof text, "%s heat in %d", next == sCfg.heats ? "Final" : "Next", seconds);
+    if (seconds > 0)
+        snprintf(text, sizeof text, "%s heat in %d", next == sCfg.heats ? "Final" : "Next", seconds);
+    else                                                        // round HS: due, a player still loads
+        snprintf(text, sizeof text, "Waiting for players");
     for (int i = 0; i < 5; i++) {
         char name[16];
         snprintf(name, sizeof name, str_overlayOptpct_d, i);
@@ -1207,6 +1376,7 @@ void StMenu(cUIState* state, int seconds)
 
 /** The overlay's state (ours: pushed by StandingsOpen), or null once it is gone. */
 cUIState* sStState;
+int sStHash;                    // round HS: its state's hash name (still on the stack: findState finds it)
 
 /**
  * The online layout of the career's table, after each UI update (its entrance may move any object): the rank and
@@ -1268,6 +1438,7 @@ void StandingsOpen(cGame* game)
         sCfg.standings = 0;
         return;
     }
+    sStHash = sStState->mHashName;
     cUIEngine_update(game->UI);                                 // its screen is built now (the hook fills it)
     StLayout(sStState);
 }
@@ -1301,6 +1472,84 @@ void StandingsClose(cGame* game)
     sStState = 0;
     sCfg.standings = 0;
     HostLog("match", "the heat standings closed under the card: the restart follows");
+}
+
+/**
+ * Round HS: opens the standings again where the screen shows them already (the state put back after the scene's
+ * run, which had none; or a restart that purged them), its entrance run through at once: on screen it stays as it
+ * was. The extra UI updates are UI only (the held game takes no tick).
+ */
+void StandingsRunIn(cGame* game)
+{
+    if (!sCfg.trans || !game || !game->UI || PcNetIsServer() || getenv("SSX3_DEDICATED"))
+        return;
+    sCfg.standings = 0;
+    sStState = 0;
+    StandingsOpen(game);
+    if (!sStState)
+        return;
+    sCfg.nextShown = -1;
+    for (int i = 0; i < kStRunIn; i++)
+        cUIEngine_update(game->UI);
+    StLayout(sStState);
+}
+
+/** Round HS: the seconds to the next heat's start the standings' menu row says (0: it is due; waiting). */
+int SecondsLeft(unsigned long long now)
+{
+    const unsigned long long due = sCfg.cardNs + (unsigned long long)sCfg.cardMs * 1000000ull;
+    return now >= due ? 0 : (int)((due - now + 999999999ull) / 1000000000ull);
+}
+
+/**
+ * Round HS (docs/online/MODES_ONLINE.md section 24), the held frames of a heat's end with the transition on, from
+ * the hold's start H (the heat's confirmed end; every machine and the server keep the same times):
+ *  - H .. H + sceneMs: the scene runs on, a presentation frame each (a client that renders and could keep the state:
+ *    PcRollbackPresentBegin; otherwise the picture holds, as before);
+ *  - from H + sceneMs: the career's heat standings come in and the scene fades to black under them (kBlackInMs);
+ *  - once black: the kept state is put back (the presentation ticks dropped), the standings are opened again as
+ *    they were, and the next heat restarts under the black (HeatRestart, as before). The load and the barrier follow
+ *    with the standings up; the barrier fades the next heat's start in (PcNetMatchBarrierFrame, PcNetMatchRenderTop)
+ *    and the server's START closes them (not before PcNetMatchCardDueNs, as before).
+ * @return 1 to skip the frame (held), 0 to let it run (a presentation frame)
+ */
+int TransitionFrame(cGame* game, unsigned long long now)
+{
+    const int ms = MsSince(now, sCfg.cardNs);
+    if (ms >= sCfg.sceneMs && !sCfg.stTried) {
+        sCfg.stTried = 1;
+        StandingsOpen(game);                                    // its entrance over the fading scene
+    }
+    if (sCfg.standings && sStState) {
+        const int left = SecondsLeft(now);
+        if (left != sCfg.nextShown) {
+            sCfg.nextShown = left;
+            StMenu(sStState, left);
+        }
+    }
+    if (ms < sCfg.sceneMs + kBlackInMs) {
+        // the finish line's flow stays (its own delay is 180 frames): a presentation frame runs, else the picture holds
+        if (sCfg.present && game->AI && game->mCurrentStateID == kGFSM_Finishline
+            && game->AI->AITick - sCfg.presentAi < kPresentTicks)
+            return 0;
+        if (sCfg.standings && sStState) {
+            cUIEngine_update(game->UI);                         // (held: the standings' entrance and pulse only)
+            StLayout(sStState);
+        }
+        return 1;
+    }
+    if (sCfg.present) {
+        if (!PcRollbackPresentEnd(game))
+            return 1;                                           // the sound thread is busy: at the next frame
+        sCfg.present = 0;
+        if (sCfg.stTried)
+            StandingsRunIn(game);                               // the state put back had none: as they were
+    }
+    HostLog("match", "heat %d of %d: the restart under the black (%.1f s after the heat's end); the standings stay",
+            sSim.heat, sCfg.heats, ms / 1000.0);
+    sCfg.restarted = 1;
+    HeatRestart(game);
+    return 1;
 }
 
 } // namespace
@@ -1399,4 +1648,59 @@ extern "C" int PcHook_net_heat_standings_focus(struct cUIState* state)
     }
     cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 0xE);
     return 1;
+}
+
+/**
+ * Round HS: a frame of the next heat's load (@p loading 1: cGame::update runs, the UI with it) or of its barrier (0:
+ * held; pc/net/race.cpp). The standings' menu row counts on; a restart's load that purged the standings opens them
+ * again as they were (StandingsRunIn, in a load frame only: at the barrier nothing but the row is touched, so the
+ * pre-event's UI does not move on).
+ */
+extern "C" void PcNetMatchGapFrame(struct cGame* game, int loading)
+{
+    if (!sCfg.trans || !sCfg.cardNs || !sCfg.restarted || !sCfg.stTried || sSim.ended || !game || !game->UI
+        || PcNetIsServer())
+        return;
+    if (sStState && game->UI->mStateStack.findState(sStHash) != sStState) {
+        HostLog("match", "heat %d's load: the standings were purged (%s)", sSim.heat, loading ? "opened again" :
+                "at the barrier: not opened again");
+        sStState = 0;
+        sCfg.standings = 0;
+    }
+    if (!sStState && loading && PcRaceTick() < 0)
+        StandingsRunIn(game);
+    if (sCfg.standings && sStState) {
+        const int left = SecondsLeft(PlatNetNowNs());
+        if (left != sCfg.nextShown) {
+            sCfg.nextShown = left;
+            StMenu(sStState, left);
+        }
+    }
+}
+
+/**
+ * Round HS: the next heat's release with the standings still up (pc/net/race.cpp asks before the intro's skip, whose
+ * "next overlay" acts on the UI's current state: the standings' own Next heat if they were it, and the pre-event
+ * would never end). The first call after the release closes them; the skip waits until the UI's update has removed
+ * them (a frame; at most kStGoneFrames). No AI tick runs in the pre-event: the race's ticks are the same.
+ * @return 1 while the skip must wait
+ */
+extern "C" int PcNetMatchStandingsUp(struct cGame* game)
+{
+    static int waited;
+    if (!sCfg.trans || !game || !game->UI || PcNetIsServer() || (!sCfg.standings && !sStHash)) {
+        waited = 0;
+        return 0;
+    }
+    if (sCfg.standings) {
+        StandingsClose(game);
+        HostLog("match", "heat %d's release: the standings close before the intro's skip", sSim.heat);
+        waited = 0;
+    }
+    if (game->UI->mStateStack.findState(sStHash) && waited++ < kStGoneFrames)
+        return 1;
+    HostLog("match", "heat %d: the standings are gone (%d frames): the intro's skip follows", sSim.heat, waited);
+    sStHash = 0;
+    waited = 0;
+    return 0;
 }

@@ -1637,6 +1637,7 @@ void cSSXAudio::OnFinishEvent(cRider* rider)
             mRaceMusicOn = 0;
         }
     }
+    PC_HOOK(music_finish, this, &flag); // PC: online, the song held, not ended (pc/net/match.cpp)
     if (flag) {
         if (cSSXAudio_IsMusicRadioMode(((char*)this))) {
             cMusicSys* mon = this;

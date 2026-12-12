@@ -22,7 +22,8 @@
 // replay_caches_move, replay_cache_remove, net_results_menu, net_results_leave, net_results_name,
 // net_results_highlight, net_results_medals, net_results_records, snd_speaker, snd_one_view (pc/net/race.cpp);
 // pause_open, pause_live, pause_menu, pause_quit (pc/net/pause.cpp); mix_voice_out, mix_voice_ramp,
-// audio_world_painter, music_song, music_event, audio_duck (pc/net/netglue.cpp); music_heats (pc/net/match.cpp);
+// audio_world_painter, music_song, music_event, audio_duck (pc/net/netglue.cpp); music_heats, music_finish
+// (pc/net/match.cpp);
 // bucket_update, objnode_life (pc/objwalk.cpp);
 // game_start,
 // fe_start,
@@ -81,6 +82,8 @@ extern "C" void PlatCheatsTick(int resimulated);        // host/plat/cheats.cpp
  */
 extern "C" void PcHook_tick_input(struct cGame* game)
 {
+    if (PcRollbackPresenting())
+        return;                     // round HS: a presentation tick after a heat's end: no input taken or recorded
     PlatCheatsTick(PcRollbackResimulating());
     PcTracksTickInput(game);
     PcNetSpectateInput(game);       // this machine's L1 / R1 before the race's pads (pc/net/spectate.cpp)
@@ -103,6 +106,11 @@ extern "C" void PcHook_tick_input(struct cGame* game)
  */
 extern "C" void PcHook_tick_end(struct cGame* game)
 {
+    if (PcRollbackPresenting()) {   // round HS: a presentation tick after a heat's end (pc/net/match.cpp): nothing
+        PcTracksSoundsTick(game);   // simulated is recorded, sent or hashed (the state is put back before the restart)
+        PcTracksCameraTick(game);
+        return;
+    }
     PcRaceTickPadsBack();
     PcNetTickEnd(game);
     PcTracksSoundsTick(game);   // Tricky's delayed script sounds (pc/tracks/sounds.cpp): presentation only

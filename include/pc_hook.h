@@ -690,6 +690,12 @@ struct cMusicSys;
 PC_HOOK_DECL(music_song, (struct cMusicSys* music));
 PC_HOOK_DECL_INT(music_event, (struct cSSXAudio* audio, int id, int transport));
 PC_HOOK_DECL(music_heats, (int* heat, int* next));
+/* Round HS (pc/net/match.cpp; docs/port/AUDIO.md): music_finish (cSSXAudio::OnFinishEvent, after its own choice, *end
+ * nonzero when the song is to end there, state 10): online, a finish with riders still riding or another heat to come
+ * holds the song in its prepare phase instead (state 36, as the career's Big Air between heats; *end cleared); the
+ * song ends when the race's results come. */
+struct cSSXAudio;
+PC_HOOK_DECL(music_finish, (struct cSSXAudio* audio, int* end));
 /* Round MU (fork issue #52): audio_duck (cSSXAudio::DuckVolume: the controls of @p mask ducked to @p level, the music
  * under a speech line among them): nonzero, left out: a duck (a level below 1) under an online catch-up's music hold,
  * whose speech is muted and whose ducks, stepped per frame at up to 32 times the race's pace, cut the music in and out

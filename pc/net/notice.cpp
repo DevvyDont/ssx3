@@ -174,6 +174,20 @@ extern "C" void PcNetCardQuad(cOVStateHUD1P* h, float x, float y, float w, float
 }
 
 /**
+ * Round HS: a screen-wide fill of colour @p argb under every 2D draw: the game's own fades' layer (8, cTransitionMan's:
+ * above the 3D, below the HUD and the UI, whatever the draw order), so the heat standings stay over it. Between
+ * PcNetCardBegin and PcNetCardEnd.
+ */
+extern "C" void PcNetCardUnderFill(cOVStateHUD1P* h, const float argb[4])
+{
+    sDrawState* top = sNetGrMan->m_pCurrentDrawState;
+    top->m_bitGroups[2] = (top->m_bitGroups[2] & ~0x3E0u) | (8u << 5);
+    float pos[2] = {0.0f, -16.0f}, size[2] = {640.0f, 512.0f}, one[2] = {1.0f, 1.0f};
+    float c[4] = {argb[0], argb[1], argb[2], argb[3]};
+    h->renderQuad(pos, size, one, c);
+}
+
+/**
  * Round HT1: a text of the card. @p fe 0: the HUD's big stroked text (the pop-out element 0x3A: KNOCKOUT, TIMES UP),
  * its size times @p scale; 1: the front end's font at the skip prompt's size (element 77) times @p scale. Placed at
  * (@p x, @p y) of the 640 x 480 view, @p align -1 its left edge there, 0 its middle, 1 its right edge; vertically

@@ -2639,3 +2639,95 @@ extern "C" void PcRollbackSnapDrop(int raceTick)
 {
     SnapDrop(raceTick, "the resynchronisation from it desynchronised again");
 }
+
+namespace {
+
+/** Round HS: the state a heat's end left, while the scene runs on for the picture (PcRollbackPresentBegin). */
+struct sPresent {
+    char* buf;                      // a CopySet image of the set (0: none)
+    int aiTick;                     // the AI tick it was taken after
+    const cAI* ai;
+    unsigned long long t0;          // when it was taken
+} sPres;
+
+} // namespace
+
+/**
+ * Round HS (docs/online/MODES_ONLINE.md section 24): after an online heat's end the scene runs on for the picture.
+ * The set (every range a rollback restores) is copied now, once the ring has ended (the finish line's flow, E + 1),
+ * the frames after it simulate presentation ticks that no hook records, sends or hashes (PcRollbackPresenting), and
+ * PcRollbackPresentEnd puts the copy back before the next heat's restart: the restart starts from the state it
+ * started from before, on every machine. Only for an online client whose ring has run this race (its set is built)
+ * and has ended; never during a re-simulation.
+ * @return 1 when the state is kept (the caller may let frames run), 0 when not (the caller holds as before)
+ */
+extern "C" int PcRollbackPresentBegin(struct cGame* game)
+{
+    if (sPres.buf || s.on <= 0 || !s.onlineDepth || s.depth > 0 || s.active || s.inResim || s.nset <= 0
+        || !s.keepBuf || !game || !game->AI || !s.setBytes)
+        return 0;
+    unsigned long long t0 = Now();
+    sPres.buf = (char*)malloc(s.setBytes);
+    if (!sPres.buf) {
+        HostLog("rollback", "the heat's end: no host memory for the scene's copy (%.1f MB): the picture holds",
+                s.setBytes / 1048576.0);
+        return 0;
+    }
+    CopySet(sPres.buf);
+    sPres.aiTick = game->AI->AITick;
+    sPres.ai = game->AI;
+    sPres.t0 = t0;
+    HostLog("rollback", "the heat's end: the state after AI tick %d kept (%.1f MB in %.2f ms); the scene runs on "
+            "(presentation ticks, put back before the restart)", sPres.aiTick, s.setBytes / 1048576.0,
+            (Now() - t0) / 1e6);
+    return 1;
+}
+
+/** Round HS: 1 while the frames simulate presentation ticks (between PcRollbackPresentBegin and End). */
+extern "C" int PcRollbackPresenting(void)
+{
+    return sPres.buf != 0;
+}
+
+/**
+ * Round HS: puts back the state PcRollbackPresentBegin kept, as a snapshot's restore does (PcRollbackSnapRestore):
+ * the kept ranges stay live (the sound, the streamer, the file layer, the presentation's notes), and so do the
+ * frame's pads and cAppMan's clocks. The sound thread must be idle (PlatAudioHold).
+ * @return 1 when put back (or nothing was kept), 0 not now (the sound thread is busy: at a later frame)
+ */
+extern "C" int PcRollbackPresentEnd(struct cGame* game)
+{
+    if (!sPres.buf)
+        return 1;
+    if (!PlatAudioHold(1))
+        return 0;
+    unsigned long long t0 = Now();
+    const int ran = game && game->AI ? game->AI->AITick - sPres.aiTick : 0;
+    cAppMan* app = cAppMan_TheAppMan;
+    unsigned int off = Keep(s.keepA, s.nkeepA, 0, 1);
+    Keep(s.keepB, s.nkeepB, off, 1);
+    KeepNotes(1);
+    unsigned char pads[2][kPadBytes];
+    for (int i = 0; i < 2; i++)
+        memcpy(pads[i], SSXApp->InputPads[i], kPadBytes);
+    int liveTick = app->Tick, liveTimer = app->TimerTick, liveFrames = GrMan->getCurrentFrameCount();
+    float liveFrac = app->FracTick;
+    PutSet(sPres.buf);
+    Keep(s.keepA, s.nkeepA, 0, 0);
+    Keep(s.keepB, s.nkeepB, off, 0);
+    KeepNotes(0);
+    for (int i = 0; i < 2; i++)
+        memcpy(SSXApp->InputPads[i], pads[i], kPadBytes);
+    app->Tick = liveTick;
+    app->TimerTick = liveTimer;
+    app->FracTick = liveFrac;
+    Gfx()->setFrameCount(liveFrames);
+    PlatAudioHold(0);
+    free(sPres.buf);
+    sPres.buf = 0;
+    HostLog("rollback", "the heat's end: the state after AI tick %d put back (%d presentation ticks over %.2f s "
+            "dropped) in %.2f ms", sPres.aiTick, ran, (t0 - sPres.t0) / 1e9, (Now() - t0) / 1e6);
+    if (game && game->AI && game->AI->AITick != sPres.aiTick)
+        HostLog("rollback", "the heat's end: AI tick %d after the put back, not %d", game->AI->AITick, sPres.aiTick);
+    return 1;
+}

@@ -89,6 +89,9 @@ extern "C" void PcPreRaceBegin(int on);                         // pc/net/prerac
 extern "C" void PcPreRaceLoadFrame(struct cGame* game, int preTicks);
 extern "C" unsigned long long PlatNetNowNs(void);   // host/plat/udp.h (round OL3: the intro's first tick, logged)
 extern "C" void PcPreRaceHeldFrame(struct cGame* game);
+extern "C" void PcNetMatchGapFrame(struct cGame* game, int loading);  // pc/net/match.cpp (round HS)
+extern "C" void PcNetMatchMusicFrame(struct cGame* game);               // pc/net/match.cpp (round HS)
+extern "C" int PcNetMatchStandingsUp(struct cGame* game);               // pc/net/match.cpp (round HS)
 extern "C" void PcPreRaceRelease(void);
 extern "C" void PcPreRaceEnd(void);
 extern "C" void PcFreestyleFrameSave(const void* frame);      // pc/tracks/freestyle.cpp (round T5F5)
@@ -3131,6 +3134,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
     if (!PcRollbackResimulating() && LeaveAsked(game))
         return 0;                   // round CF: asked in the last frame, which did not reach its end (this hook's 1)
     PcHubLoadGameFrame(game);       // round LS: the loading screen's crossfade: the race's fade from black not drawn
+    PcNetMatchMusicFrame(game);     // round HS: a song held past the local finish ends with the results
     s.skipFrame = 0;
     if (sFrameHook)
         sFrameHook(game);
@@ -3151,6 +3155,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
     }
     if (s.phase == kLoading)
         PcPreRaceLoadFrame(game, s.preTicks);                   // round N3G: the intro's skip
+    if (s.phase == kLoading || s.phase == kBarrier)
+        PcNetMatchGapFrame(game, s.phase == kLoading);          // round HS: the standings through the next heat's load
     if (s.phase == kLoading && game->mCurrentStateID == kGFSM_PreEvent && game->AI) {
         s.phase = kBarrier;
         s.barrierNs = HostMonotonicNs();
@@ -3196,7 +3202,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         LogPoints(game, "the countdown");
     }
     if (s.phase == kRunning && !s.introEnded && s.desc.intro && game->mCurrentStateID == kGFSM_PreEvent
-        && !PcNetFreeRideOn()) {    // round OF2: a free ride has no pre-event overlay (the next one read a null state)
+        && !PcNetFreeRideOn()       // round OF2: a free ride has no pre-event overlay (the next one read a null state)
+        && !PcNetMatchStandingsUp(game)) {  // round HS: the "next overlay" must not find the heat standings
         cOVStateManager_mStatus = kOVStatusGotoNext;
         s.introEnded = 1;
         HostLog("race", "intro skipped: the countdown is next (race tick %d)", s.curTick + 1);

@@ -118,6 +118,14 @@ int PcRollbackSnapKeepWhy(int raceTick, int aiTick, const char* why);
 int PcRollbackSnapRestore(struct cGame* game, int* raceTick);
 /** Round N4: forgets the snapshots of race tick @p raceTick on (a resynchronisation from one desynchronised again). */
 void PcRollbackSnapDrop(int raceTick);
+/**
+ * Round HS: the scene after an online heat's end, presentation only. PcRollbackPresentBegin keeps the state (the set)
+ * once the ring has ended (1: kept, frames may run; 0: not possible: hold as before), PcRollbackPresenting is 1 until
+ * PcRollbackPresentEnd puts it back (1: done; 0: not now, the sound thread is busy: ask again at a later frame).
+ */
+int PcRollbackPresentBegin(struct cGame* game);
+int PcRollbackPresenting(void);
+int PcRollbackPresentEnd(struct cGame* game);
 
 /**
  * Round OF1 (pc/net/freeride.cpp): no rollback may cross the current tick. The ring ends at the next frame's entry and
