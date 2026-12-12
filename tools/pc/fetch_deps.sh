@@ -28,8 +28,13 @@
 #               guide and the RTX UI guidelines. NVIDIA RTX SDK licence: docs/port/AA.md lists its obligations.
 #   FSR 1       GPUOpen-Effects/FidelityFX-FSR v1.0.2 (2021, commit a21ffb8f; MIT): ffx_a.h, ffx_fsr1.h (EASU + RCAS),
 #               compiled into the D3D11 back end's shaders (#embed); the licence text goes beside the .exe.
+# Round TP (notes/tracks/PACKAGING.md): the Track Packs converter's interpreter, shipped in the release zip (never run
+# here: the testers' Windows runs it, tools/pc/release.sh copies it unchanged).
+#   CPython     python.org's Windows embeddable package 3.12.10 (amd64; 2025-04-08, the last 3.12 release with Windows
+#               binaries: the minor version tools/tracks pins, PLAN.md R6.2, and the Linux side's 3.12); PSF licence,
+#               its LICENSE.txt in the unpacked tree. The sha256 is python.org's own (the .sigstore bundle's digest).
 # Paths for the build: DEPS/llvm-mingw/bin (a symlink to the unpacked release) and DEPS/SDL3/i686-w64-mingw32,
-# DEPS/libmpeg2, DEPS/dlss, DEPS/fsr1, DEPS/monocypher.
+# DEPS/libmpeg2, DEPS/dlss, DEPS/fsr1, DEPS/monocypher, DEPS/python-embed.
 set -euo pipefail
 
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"      # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
@@ -50,6 +55,12 @@ SDL3-devel-3.4.18-mingw.tar.gz|049b9dd711e3fb3f8d84feb998dfec54a75e17cf539c4a80f
 dee22e893cb5fc2b2b6ebd60b88478ab8556cb3b93f9a0d7ce8f3b61851871d4|libmpeg2-0.5.1|libmpeg2"
   "monocypher-4.0.3.tar.gz|https://github.com/LoupVaillant/Monocypher/releases/download/4.0.3/monocypher-4.0.3.tar.gz|\
 8cc9bc341a66249016db9bd70e9142d8d0aef9945973744b1ac05dbc55d8ee66|monocypher-4.0.3|monocypher"
+)
+
+# Zip archives with no top-level folder (round TP): name|url|sha256|unpacked dir|link name
+ZIPS=(
+  "python-3.12.10-embed-amd64.zip|https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip|\
+4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3|python-3.12.10-embed-amd64|python-embed"
 )
 
 # Single files: dir|raw base URL (the commit)|link name, then its files as link|path|sha256 lines
@@ -94,6 +105,29 @@ for d in "${DEPS[@]}"; do
     tmp="$(mktemp -d "$DEST/.unpack.XXXXXX")"
     tar -xf "$f" -C "$tmp"
     [[ -d "$tmp/$dir" ]] || { echo "$name: expected top-level $dir" >&2; exit 1; }
+    rm -rf "${DEST:?}/$dir"
+    mv "$tmp/$dir" "$DEST/$dir"
+    rmdir "$tmp"
+    touch "$DEST/$dir/.unpacked"
+  fi
+  ln -sfn "$dir" "$DEST/$link"
+  echo "$link: $DEST/$dir (sha256 ok)"
+done
+
+for d in "${ZIPS[@]}"; do
+  IFS='|' read -r name url sum dir link <<<"$d"
+  f="$DL/$name"
+  if [[ ! -f "$f" ]] || ! echo "$sum  $f" | sha256sum -c --quiet - 2>/dev/null; then
+    if (( CHECK_ONLY )); then echo "$name: missing or bad checksum" >&2; exit 1; fi
+    echo "downloading $name"
+    curl -fsSL --retry 3 -o "$f.part" "$url"
+    echo "$sum  $f.part" | sha256sum -c --quiet - || { echo "$name: sha256 mismatch" >&2; rm -f "$f.part"; exit 1; }
+    mv "$f.part" "$f"
+  fi
+  if [[ ! -f "$DEST/$dir/.unpacked" ]]; then
+    if (( CHECK_ONLY )); then echo "$name: not unpacked" >&2; exit 1; fi
+    tmp="$(mktemp -d "$DEST/.unpack.XXXXXX")"
+    python3 -I -m zipfile -e "$f" "$tmp/$dir"
     rm -rf "${DEST:?}/$dir"
     mv "$tmp/$dir" "$DEST/$dir"
     rmdir "$tmp"

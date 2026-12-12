@@ -20,6 +20,10 @@
 #    COPYING: the GPL; SDL3, Monocypher, FSR 1, LLVM's runtime), SOURCE_OFFER.txt (the GPL's written offer, D5) and
 #    README.txt (the tester guide, ALPHA.md 6.8: tools/pc/release_README.txt with the id filled in). Never DLSS
 #    (D6), the race server, a .bat or anything from a disc.
+#    Round TP (notes/tracks/PACKAGING.md): converter/, the Track Packs converter the game runs on the player's PC:
+#    converter/python/ (python.org's embeddable CPython as tools/pc/fetch_deps.sh pins it, unchanged; its licence as
+#    licenses/Python_PSF.txt) and converter/tools/ (the commit's tools/tracks converter and tools/pc/track_fe.py,
+#    exactly the files `convert_pack.py --sources` names: the converter version hashes them). Never a converted track.
 # 5. Writes DIR/<id>/ssx3-<id>.zip (members in a fixed order and time), checks it with clean_check.py --zip and
 #    prints its sha256 (the guide's download page gives it). The button prompt atlases are the fork's (gitignored,
 #    made by tools/pc/prompt_atlas.py from the CC0 pack): the build copies them from its pc/assets/prompts. The
@@ -110,6 +114,17 @@ cp "$T/SDL3/LICENSE.txt" "$S/licenses/SDL3_zlib.txt"
 cp "$T/monocypher/LICENCE.md" "$S/licenses/Monocypher.txt"
 cp "$T/llvm-mingw/LICENSE.TXT" "$S/licenses/LLVM_runtime_Apache-2.0-LLVM-exception.txt"
 cp "$R/build_win/licenses/AMD_FidelityFX_FSR1_MIT.txt" "$S/licenses/"
+# round TP: the Track Packs converter (the interpreter unchanged, the sources the converter version hashes)
+PYE=$DEPS/python-embed
+[ -f "$PYE/python.exe" ] && [ -f "$PYE/.unpacked" ] || die "no embeddable CPython in $PYE (tools/pc/fetch_deps.sh)"
+mkdir -p "$S/converter/python"
+(cd "$PYE" && find . -type f ! -name .unpacked -print0 | sort -z | xargs -0 cp --parents -t "$S/converter/python")
+cp "$PYE/LICENSE.txt" "$S/licenses/Python_PSF.txt"
+python3 -I "$FORK/tools/tracks/convert_pack.py" --sources > "$R/converter_sources.txt"
+while IFS= read -r rel; do
+    mkdir -p "$S/converter/tools/$(dirname "$rel")"
+    cp "$FORK/tools/$rel" "$S/converter/tools/$rel"
+done < "$R/converter_sources.txt"
 python3 - "$S" "$ID" "$(git -C "$FORK" rev-parse HEAD)" \
     "$(git -C "$FORK" remote get-url origin 2>/dev/null || echo 'the fork')" <<'PY'
 import sys

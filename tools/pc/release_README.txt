@@ -5,7 +5,7 @@ Version {ID}: the game shows it as "{LABEL}" in the bottom-right corner of every
 1. What this is
 ---------------
 A private test of SSX 3 running natively on Windows, with online races for up to six people on our own server. It is
-an early build: expect bugs, and please tell us about them (section 10). This zip is for you only: please do not
+an early build: expect bugs, and please tell us about them (section 11). This zip is for you only: please do not
 share it or post it anywhere. It contains no game data, and it never copies any.
 
 2. What you need
@@ -67,15 +67,37 @@ pick a rider name (3 to 12 characters). Next time the game signs you in by itsel
 - Alpha nights: we announce times in the channel, so that enough people are on at once.
 - The Riders menu sets which riders you like to play (1-6) and their looks.
 
-9. Known issues
----------------
+9. Track Packs: the courses of SSX Tricky and SSX (2000)
+---------------------------------------------------------
+New in 0.7.0. If you also own SSX Tricky or the first SSX, the game turns their courses into SSX 3 courses on your
+PC, from your own discs: 11 from SSX Tricky, 9 from SSX (2000). Ride them under Track Packs, the row below Peak 1 on
+the Select Peak screen: Race, Slopestyle and Free Ride.
+- The discs: SSX Tricky for North America (SLUS-20326) as an .iso; SSX (2000) for North America (SLUS-20095) as a
+  .bin with its .cue, or an .iso. Make them as in section 3 (SSX (2000) is a CD: save it as .bin and .cue). Other
+  regions and compressed images are not accepted.
+- Easiest: put the images in your SSX 3 .iso's folder, or in a folder inside it. Track Packs then finds them by
+  itself: open the Tricky or SSX 2000 tab and press X on "Add from disc". Otherwise press X on "Choose disc..." and
+  pick the image.
+- Converting takes a few minutes and needs about 400 MB (Tricky) or 210 MB (SSX 2000) of disk. The menus keep
+  working meanwhile; X on the "Adding 3/11" row cancels, and the courses already done stay. They appear in the list
+  as soon as they are done, with no restart.
+- The courses stay on your PC, in %LOCALAPPDATA%\SSX3\TrackPacks. They are never uploaded, and please never share
+  them: they are made from your disc. The images' paths are kept in %APPDATA%\SSX3\disc.ini.
+- After a game update a pack may show "Update courses": press X and it converts again from the same image. If you
+  moved the image, the game asks for it again.
+- "Remove courses" (press X twice) deletes a pack's courses from your PC. Your disc images stay.
+- If a course fails, the message names it and the converter's log (in %LOCALAPPDATA%\SSX3\TrackPacks): attach that
+  log to your bug report.
+
+10. Known issues
+----------------
 - Other players' shadows, effects, trails and name tags can jitter, and their tricks start a little late.
 - Rider shadows, the screen tint, fog and lens flares are not drawn yet.
 - The lobby screen is laid out for wide screens; at 4:3 it is cramped.
 - Your rider name cannot be changed in Profile yet.
 - If a race's server crashes, its riders get no result for that race.
 
-10. Reporting bugs and crashes
+11. Reporting bugs and crashes
 ------------------------------
 Post in the testers' channel, with: the version ("{LABEL}", in the bottom-right corner of every screen), the time,
 the mode and course, what happened, the race id from the results screen if there was one, and a clip if you have
@@ -90,14 +112,15 @@ the error, the call stack and the last 200 lines of the log, with your Windows u
 removed). Post it in the testers' channel. The memory dump beside it (the .dmp) stays on your PC unless we ask you
 for it.
 
-11. What is stored about you
+12. What is stored about you
 ----------------------------
 On the alpha's server: your Discord id and user name (as seen at sign-in), your rider name, Riders list and looks, the
 invite you used, race results, network addresses in the logs for 14 days, and the crash texts you chose to send, for
 30 days. Never your email, real name, password or payment details. Ask us in the channel to delete your account.
-On your PC: the game's logs (%LOCALAPPDATA%\SSX3\logs, the newest 5 runs); nothing is sent unless you post it.
+On your PC: the game's logs (%LOCALAPPDATA%\SSX3\logs, the newest 5 runs) and the Track Packs you converted
+(%LOCALAPPDATA%\SSX3\TrackPacks); nothing is sent unless you post it.
 
-12. Uninstall
+13. Uninstall
 -------------
 Delete the game's folder, %APPDATA%\SSX3 (settings, saves, the sign-in and disc.ini) and %LOCALAPPDATA%\SSX3 (the
-logs).
+logs and the Track Packs).

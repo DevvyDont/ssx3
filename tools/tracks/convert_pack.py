@@ -1,0 +1,536 @@
+#!/usr/bin/env python3
+"""Round TP: converts a whole Track Pack from the player's own disc (notes/tracks/PACKAGING.md).
+
+    python3 -I tools/tracks/convert_pack.py --pack tricky --image IMG --out DIR [--progress] [--force]
+    python3 -I tools/tracks/convert_pack.py --pack ssx --image IMG --out DIR
+    python3 -I tools/tracks/convert_pack.py --identify IMG          # the image's serial and pack, as JSON
+    python3 -I tools/tracks/convert_pack.py --version               # the converter version (manifest "converter")
+    python3 -I tools/tracks/convert_pack.py --sources               # the files it hashes (tools/pc/release.sh's)
+
+--pack tricky reads SSX Tricky (USA) (SLUS_203.26: an .iso); --pack ssx reads SSX (2000) (USA) (SLUS_200.95: its
+raw MODE2/2352 .bin, its .cue, or a 2048-byte .iso). Each course runs as tools/pc/play.sh's track block does (the
+importer, the compiler once per event mode, tools/pc/track_fe.py), so a pack holds the same bytes as the dev flow's
+builds/x/tracks. DIR is the pack's folder, a mount of the game's file overlay (host/plat/overlay.c):
+
+    DIR/DATA/WORLDS/<ENGINE>_F.BIG, _R.BIG, _S.BIG, <ENGINE>.JSON, <ENGINE>.SSH   (per course)
+    DIR/manifest.json                                                              (written after each course)
+
+Converted courses are game data from the player's disc (hard rule 1): never in git, a zip or a download.
+
+- Each course is built in DIR.work/<code>/ (--work), then moved into DIR/DATA/WORLDS: its worlds and picture first,
+  its JSON last (the game's Track Packs registry lists a course by its JSON), then the manifest is rewritten
+  (atomically) with the courses in place. A crash, a cancel or a failed course never leaves a half-written course
+  listed; a failure keeps the courses already done.
+- A course already in DIR with the same converter version and the files the manifest lists (their hashes checked) is
+  skipped, unless --force: running the command again after a failure or a cancel converts only what is missing.
+- The game runs this with --progress --cancel-on-eof (pc/tracks/packman.cpp): one line per event on stdout,
+      pack <pack> <courses>            course <i> <n> <ENGINE> <title>     done <i> <n> <ENGINE>
+      skip <i> <n> <ENGINE>            failed <i> <n> <ENGINE> <reason>    error <reason>
+      finished <done> <failed> <n>
+  and it cancels by closing stdin (the course being built is dropped). Exit 0: every course is in place; 1: some
+  failed; 2: nothing converted (the image is wrong or unreadable); 3: cancelled.
+
+The manifest (rounds TN and TO depend on its fields):
+    {"format": 1, "pack": "tricky" | "ssx", "converter": "<converter version>", "serial": "SLUS_...",
+     "tracks": {"<ENGINE>": {"title": "...", "modes": [...], "hash": "<hex>", "files": {"<name>": "<hex>", ...}}},
+     "missing": ["<ENGINE>", ...]}
+- "converter": the BLAKE2b-256 (hex) of the converter's sources (converter_files: every .py of tools/tracks but the
+  self-tests and dev tools, and tools/pc/track_fe.py), in the content hash's layout over their relative paths.
+- "hash": the track's content hash: BLAKE2b-256 over its files on the mount (content_hash: the names in sorted order,
+  each as its name in UTF-8, a 0 byte, its size as 8 bytes little-endian, then its bytes). "files": each file's
+  BLAKE2b-256. A track's files: <ENGINE>.JSON, <ENGINE>.SSH, <ENGINE>_F.BIG, _R.BIG, _S.BIG (those there).
+- "missing": the pack's courses not in place (failed, cancelled, not yet converted); [] when the pack is whole.
+Standard library only; no timestamps or absolute paths in the output.
+"""
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))           # tools/tracks
+TRACK_FE = os.path.join(HERE, "..", "pc", "track_fe.py")
+FORMAT = 1
+# Files of tools/tracks that never feed a pack's output (self-tests on synthetic fixtures, development tools)
+NOT_CONVERTER = {"selftest.py", "contact_sheet.py", "t0_devcopy.py"}
+
+# The packs: the disc's serial, the importer, the courses (the importer's names) in the menu's order (track_fe.py's
+# ORDER argument: tools/pc/play.sh's TRICKY_ORDER / OG_ORDER), and each course's event modes.
+PACKS = {
+    "tricky": {
+        "serial": "SLUS_203.26", "name": "SSX Tricky", "importer": "importers/tricky/importer.py", "prefix": "TRK_",
+        # SSX Tricky's own menu order (play.sh TRICKY_ORDER, without Big Air Dome, which is not converted)
+        "courses": ["GARI", "SNOW", "ELYSIUM", "MESA", "MERQUER", "MEGAPLE", "ALOHA", "ALASKA", "UNTRACK", "PIPE",
+                    "TRICK"],
+    },
+    "ssx": {
+        "serial": "SLUS_200.95", "name": "SSX (2000)", "importer": "importers/og/importer.py", "prefix": "OG_",
+        # SSX (2000)'s order (play.sh OG_ORDER): Warm Up, then its track select screen's list
+        "courses": ["WARMUP", "SNOW", "ELYSIUM", "MESA", "MERQUERY", "MEGAPLEX", "PIPE", "ALOHA", "UNTRACK"],
+    },
+}
+SERIALS = {"SLUS_203.26": "tricky", "SLUS_200.95": "ssx", "SLUS_207.72": "ssx3"}
+KINDS = (("F", "freeride"), ("R", "race"), ("S", "freestyle"))
+
+
+class PackError(Exception):
+    """The image cannot be converted (wrong disc, unreadable): a sentence for the player."""
+
+
+# ---- hashes ----
+
+def content_hash(files):
+    """BLAKE2b-256 hex over @p files ({name: bytes or path}): sorted names, each UTF-8, a 0, size (u64 LE), bytes."""
+    h = hashlib.blake2b(digest_size=32)
+    for name in sorted(files, key=lambda n: n.encode("utf-8")):
+        data = files[name]
+        if not isinstance(data, (bytes, bytearray)):
+            with open(data, "rb") as f:
+                data = f.read()
+        h.update(name.encode("utf-8") + b"\0" + struct.pack("<Q", len(data)))
+        h.update(data)
+    return h.hexdigest()
+
+
+def file_hash(path):
+    h = hashlib.blake2b(digest_size=32)
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def converter_files():
+    """{relative path ('tracks/compile.py', 'pc/track_fe.py'): absolute path} of the converter's sources."""
+    out = {}
+    for root, dirs, names in os.walk(HERE):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        for n in names:
+            if n.endswith(".py") and n not in NOT_CONVERTER:
+                full = os.path.join(root, n)
+                out["tracks/" + os.path.relpath(full, HERE).replace(os.sep, "/")] = full
+    out["pc/track_fe.py"] = os.path.normpath(TRACK_FE)
+    return out
+
+
+def converter_version():
+    return content_hash(converter_files())
+
+
+# ---- the image ----
+
+def cue_image(path):
+    """A .cue's first FILE (the data track's .bin, beside the .cue); any other path as it is."""
+    if not path.lower().endswith(".cue"):
+        return path
+    try:
+        with open(path, "r", encoding="latin-1") as f:
+            for line in f:
+                words = line.strip()
+                if words.upper().startswith("FILE"):
+                    rest = words[4:].strip()
+                    name = rest[1:rest.index('"', 1)] if rest.startswith('"') else rest.split()[0]
+                    return os.path.join(os.path.dirname(os.path.abspath(path)), name)
+    except (OSError, ValueError):
+        pass
+    raise PackError("The .cue file names no disc image.")
+
+
+def read_system_cnf(image):
+    """(serial, sector size) from the image's SYSTEM.CNF: an ISO 9660 image of 2048-byte sectors, or a raw 2352-byte
+    one (Mode 1 at +16, Mode 2 at +24). Raises PackError with the reason."""
+    try:
+        size = os.path.getsize(image)
+        f = open(image, "rb")
+    except OSError as e:
+        raise PackError("The disc image cannot be read (%s)." % (e.strerror or e))
+    with f:
+        layout = None
+        for sector, offset in ((2048, 0), (2352, 24), (2352, 16)):
+            f.seek(16 * sector + offset)
+            pvd = f.read(2048)
+            if len(pvd) == 2048 and pvd[0] == 1 and pvd[1:6] == b"CD001":
+                layout = (sector, offset)
+                break
+        if not layout:
+            raise PackError("This file is not a PS2 disc image (no ISO 9660 volume).")
+        sector, offset = layout
+        blocks = struct.unpack_from("<I", pvd, 80)[0]
+        if size < blocks * sector:
+            raise PackError("The disc image is incomplete: %d of its %d bytes are there." % (size, blocks * sector))
+
+        def extent(lba, length):
+            out = bytearray()
+            for i in range((length + 2047) // 2048):
+                f.seek((lba + i) * sector + offset)
+                out += f.read(2048)
+            return bytes(out[:length])
+        rec = pvd[156:156 + 34]
+        root = extent(struct.unpack_from("<I", rec, 2)[0], struct.unpack_from("<I", rec, 10)[0])
+        p, cnf = 0, None
+        while p < len(root):
+            n = root[p]
+            if n == 0:
+                p = (p // 2048 + 1) * 2048
+                continue
+            name = root[p + 33:p + 33 + root[p + 32]].split(b";")[0].upper()
+            if name == b"SYSTEM.CNF":
+                cnf = extent(struct.unpack_from("<I", root, p + 2)[0], struct.unpack_from("<I", root, p + 10)[0])
+                break
+            p += n
+    if cnf is None:
+        raise PackError("This disc image has no SYSTEM.CNF: not a PS2 game disc.")
+    for line in cnf.decode("latin-1").splitlines():
+        k, _, v = line.partition("=")
+        if k.strip().upper() == "BOOT2":
+            return v.strip().split("\\")[-1].split(";")[0].upper(), sector
+    raise PackError("This disc image's SYSTEM.CNF names no boot file.")
+
+
+def identify(image):
+    """{"serial", "pack" ("tricky", "ssx", "ssx3" or ""), "sector"} of @p image (a .cue: its .bin)."""
+    image = cue_image(image)
+    serial, sector = read_system_cnf(image)
+    return {"serial": serial, "pack": SERIALS.get(serial, ""), "sector": sector}
+
+
+def check_image(pack, image):
+    """Raises PackError unless @p image is the pack's disc, in a form its importer reads."""
+    info = identify(image)
+    want = PACKS[pack]
+    if info["serial"] == want["serial"]:
+        if pack == "tricky" and info["sector"] != 2048:
+            raise PackError("This SSX Tricky image is a raw .bin: save the disc as an .iso instead.")
+        return info
+    if info["pack"] == "ssx3":
+        raise PackError("This is SSX 3's own disc, not %s." % want["name"])
+    if info["pack"]:
+        raise PackError("This is %s, not %s." % (PACKS[info["pack"]]["name"], want["name"]))
+    raise PackError("This disc (%s) is not %s for North America (%s)." % (info["serial"], want["name"],
+                                                                          want["serial"]))
+
+
+# ---- one course ----
+
+class Cancelled(Exception):
+    pass
+
+
+class Runner:
+    """Runs the converter's steps as child processes (one interpreter: sys.executable), logs their output."""
+
+    def __init__(self, log):
+        self.log = log
+        self.cancelled = threading.Event()
+        self.child = None
+        self.lock = threading.Lock()
+
+    def run(self, args, cwd=None):
+        if self.cancelled.is_set():
+            raise Cancelled()
+        self.log.write("$ %s\n" % " ".join(os.path.basename(a) if os.path.isabs(a) else a for a in args))
+        self.log.flush()
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)      # Windows: no console window per step
+        with self.lock:
+            self.child = subprocess.Popen([sys.executable, "-I"] + args, cwd=cwd, stdin=subprocess.DEVNULL,
+                                          stdout=self.log, stderr=subprocess.STDOUT, creationflags=flags)
+        rc = self.child.wait()
+        self.log.flush()
+        with self.lock:
+            self.child = None
+        if self.cancelled.is_set():
+            raise Cancelled()
+        return rc
+
+    def cancel(self):
+        self.cancelled.set()
+        with self.lock:
+            if self.child:
+                self.child.kill()
+
+
+def tail(log_path, n=1):
+    """The last @p n non-empty lines of the log (a failing step's reason)."""
+    try:
+        with open(log_path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 8192))
+            lines = [x.strip() for x in f.read().decode("utf-8", "replace").splitlines() if x.strip()]
+    except OSError:
+        return ""
+    return " / ".join(lines[-n:])
+
+
+class Scrub:
+    """The player's paths out of the log and the progress lines (the image, the pack's folders, the home folder):
+    testers post logs."""
+
+    def __init__(self, pairs):
+        self.pairs = sorted(((a, b) for a, b in pairs if a), key=lambda ab: -len(ab[0]))
+
+    def __call__(self, text):
+        for a, b in self.pairs:
+            text = text.replace(a, b)
+            if os.sep == "\\":
+                text = text.replace(a.replace("\\", "/"), b)
+        return text
+
+    def file(self, path):
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
+                text = f.read()
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(self(text))
+        except OSError:
+            pass
+
+
+def track_files(worlds, engine):
+    """{name: path} of track @p engine's files in @p worlds."""
+    names = ["%s.JSON" % engine, "%s.SSH" % engine] + ["%s_%s.BIG" % (engine, k) for k, _ in KINDS]
+    return {n: os.path.join(worlds, n) for n in names if os.path.isfile(os.path.join(worlds, n))}
+
+
+def build_course(r, pack, code, order, image, work):
+    """Builds course @p code into @p work (ir/, mount/, reports). @return None, or the reason it failed."""
+    p = PACKS[pack]
+    engine = p["prefix"] + code
+    importer = os.path.join(HERE, p["importer"])
+    compile_py = os.path.join(HERE, "compile.py")
+    if os.path.isdir(work):
+        shutil.rmtree(work)
+    os.makedirs(work)
+    src = ["--iso", image] if pack == "tricky" else ["--image", image]
+    which = ["--world", code] if pack == "tricky" else ["--track", code]
+    if r.run([importer] + src + which + ["import", "-o", os.path.join(work, "ir")]):
+        return "the importer failed: %s" % tail(r.log.name)
+    if pack == "tricky":
+        modes = [m for _, m in KINDS]
+    else:
+        modes = ["freeride"] + [m for m in load_importer(pack).offers(code) if m != "freeride"]
+    for k, m in KINDS:
+        if m not in modes:
+            continue
+        rc = r.run([compile_py, os.path.join(work, "ir"), "--out", os.path.join(work, "mount"),
+                    "--name", "%s_%s" % (engine, k), "--modes", m,
+                    "--report", os.path.join(work, "report_%s.json" % k)])
+        if rc and (pack == "tricky" or k == "F"):
+            return "the compiler failed on its %s world: %s" % (m, tail(r.log.name))
+        if rc:          # SSX (2000): a mode's world the compiler refuses is left out (track_fe.py's "unbuilt")
+            r.log.write("(%s: no %s world; the course goes on without it)\n" % (engine, m))
+    fe = [os.path.normpath(TRACK_FE), work, code, str(order)] + (["--iso", image] if pack == "tricky"
+                                                                 else ["--og", image])
+    if r.run(fe):
+        return "its menu entry failed: %s" % tail(r.log.name)
+    if not os.path.isfile(os.path.join(work, "mount", "DATA", "WORLDS", "%s.JSON" % engine)):
+        return "its menu entry was not written"
+    return None
+
+
+def place_course(work, worlds, engine):
+    """Moves the built course from @p work into @p worlds: the old files out (the JSON first), the new in (the JSON
+    last)."""
+    old = track_files(worlds, engine)
+    json_name = "%s.JSON" % engine
+    if json_name in old:
+        os.remove(old.pop(json_name))
+    for path in old.values():
+        os.remove(path)
+    built = track_files(os.path.join(work, "mount", "DATA", "WORLDS"), engine)
+    os.makedirs(worlds, exist_ok=True)
+    for name in sorted(built, key=lambda n: n == json_name):
+        os.replace(built[name], os.path.join(worlds, name))
+
+
+def track_entry(worlds, engine):
+    files = track_files(worlds, engine)
+    with open(files["%s.JSON" % engine], "rb") as f:
+        desc = json.loads(f.read().decode("utf-8"))
+    return {"title": desc.get("title", engine), "modes": list(desc.get("modes", [])), "hash": content_hash(files),
+            "files": {n: file_hash(files[n]) for n in sorted(files)}}
+
+
+def entry_intact(worlds, engine, entry):
+    """1 when every file @p entry lists is in @p worlds with that hash (and no other file of the track)."""
+    files = track_files(worlds, engine)
+    if not entry or sorted(files) != sorted(entry.get("files", {})):
+        return False
+    return all(file_hash(files[n]) == entry["files"][n] for n in files)
+
+
+def write_manifest(out, manifest):
+    path = os.path.join(out, "manifest.json")
+    data = json.dumps(manifest, indent=1, sort_keys=True).encode("ascii") + b"\n"
+    with open(path + ".tmp", "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(path + ".tmp", path)
+
+
+def read_manifest(out):
+    try:
+        with open(os.path.join(out, "manifest.json"), "rb") as f:
+            m = json.loads(f.read().decode("utf-8"))
+        return m if isinstance(m, dict) and m.get("format") == FORMAT else {}
+    except (OSError, ValueError):
+        return {}
+
+
+_importers = {}
+
+
+def load_importer(pack):
+    """The pack's importer module (its tables: offers), loaded once under its own name."""
+    if pack not in _importers:
+        path = os.path.join(HERE, PACKS[pack]["importer"])
+        spec = importlib.util.spec_from_file_location("convert_pack_importer_" + pack, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _importers[pack] = mod
+    return _importers[pack]
+
+
+# ---- the pack ----
+
+def convert(pack, image, out, work, log_path, force=False, emit=print, runner=None):
+    """Converts every course of @p pack from @p image into @p out. @return the exit code (see the file comment)."""
+    p = PACKS[pack]
+    try:
+        image = cue_image(image)
+        info = check_image(pack, image)
+    except PackError as e:
+        emit("error %s" % e)
+        return 2
+    version = converter_version()
+    scrub = Scrub([(os.path.abspath(image), "<disc>"), (work, "<pack>.work"), (out, "<pack>"),
+                   (os.path.dirname(os.path.abspath(log_path)), "<packs>"), (os.path.expanduser("~"), "~")])
+    say = emit
+    emit = lambda line: say(scrub(line))      # noqa: E731
+    worlds = os.path.join(out, "DATA", "WORLDS")
+    os.makedirs(worlds, exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(log_path)), exist_ok=True)
+    old = read_manifest(out)
+    same = old.get("pack") == pack and old.get("converter") == version and not force
+    tracks = dict(old.get("tracks", {})) if old.get("pack") == pack else {}
+    courses = p["courses"]
+    with open(log_path, "w", encoding="utf-8", newline="\n") as log:
+        r = runner or Runner(log)
+        r.log = log
+        log.write("converter %s, pack %s (%s), %d courses\n" % (version, pack, info["serial"], len(courses)))
+        emit("pack %s %d" % (pack, len(courses)))
+
+        def manifest():
+            have = {e: t for e, t in tracks.items() if os.path.isfile(os.path.join(worlds, "%s.JSON" % e))}
+            missing = [p["prefix"] + c for c in courses if p["prefix"] + c not in have]
+            return {"format": FORMAT, "pack": pack, "converter": version, "serial": info["serial"],
+                    "tracks": have, "missing": missing}
+        ok = failed = 0
+        try:
+            for i, code in enumerate(courses, 1):
+                engine = p["prefix"] + code
+                if same and entry_intact(worlds, engine, tracks.get(engine)):
+                    emit("skip %d %d %s" % (i, len(courses), engine))
+                    ok += 1
+                    continue
+                title = (load_importer(pack).WORLDS[code]["title"] if pack == "tricky"
+                         else load_importer(pack).TRACKS[code][3])
+                emit("course %d %d %s %s" % (i, len(courses), engine, title))
+                cwork = os.path.join(work, code.lower())
+                why = build_course(r, pack, code, i, image, cwork)
+                if why:
+                    failed += 1
+                    log.write("FAILED %s: %s\n" % (engine, why))
+                    emit("failed %d %d %s %s" % (i, len(courses), engine, why))
+                else:
+                    tracks.pop(engine, None)
+                    place_course(cwork, worlds, engine)
+                    tracks[engine] = track_entry(worlds, engine)
+                    write_manifest(out, manifest())
+                    ok += 1
+                    emit("done %d %d %s" % (i, len(courses), engine))
+                shutil.rmtree(cwork, ignore_errors=True)
+        except Cancelled:
+            log.write("cancelled\n")
+            shutil.rmtree(work, ignore_errors=True)
+            write_manifest(out, manifest())
+            rc = 3
+        else:
+            write_manifest(out, manifest())
+            shutil.rmtree(work, ignore_errors=True)
+            log.write("finished: %d of %d courses in place, %d failed\n" % (ok, len(courses), failed))
+            rc = 1 if failed else 0
+    scrub.file(log_path)
+    emit("finished %d %d %d" % (ok, failed, len(courses)))
+    return rc
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--pack", choices=sorted(PACKS))
+    ap.add_argument("--image", help="the pack's disc image (.iso, .bin or .cue)")
+    ap.add_argument("--out", help="the pack's folder (a mount of the game's overlay)")
+    ap.add_argument("--work", help="the courses' build folder (default: OUT.work; deleted at the end)")
+    ap.add_argument("--log", help="the log (default: OUT.log)")
+    ap.add_argument("--force", action="store_true", help="convert every course, even those already in place")
+    ap.add_argument("--progress", action="store_true", help="progress lines on stdout (the game's)")
+    ap.add_argument("--cancel-on-eof", action="store_true", help="cancel when stdin closes (the game's)")
+    ap.add_argument("--identify", metavar="IMG", help="print the image's serial and pack as JSON")
+    ap.add_argument("--version", action="store_true", help="print the converter version")
+    ap.add_argument("--sources", action="store_true",
+                    help="print the converter's sources, relative to tools/ (the release ships exactly these)")
+    a = ap.parse_args(argv)
+    if a.sources:
+        for rel in sorted(converter_files()):
+            print(rel)
+        return 0
+    if a.version:
+        print(converter_version())
+        return 0
+    if a.identify:
+        try:
+            print(json.dumps(identify(a.identify), sort_keys=True))
+            return 0
+        except PackError as e:
+            print("error %s" % e)
+            return 2
+    if not (a.pack and a.image and a.out):
+        ap.error("--pack, --image and --out are needed")
+    out = os.path.abspath(a.out)
+    work = os.path.abspath(a.work or out + ".work")
+    log = os.path.abspath(a.log or out + ".log")
+
+    def emit(line):
+        if a.progress:
+            sys.stdout.write(line + "\n")
+            sys.stdout.flush()
+        elif not line.startswith(("course ", "skip ", "done ", "pack ")):
+            print(line)
+    runner = None
+    if a.cancel_on_eof:
+        logf = open(os.devnull, "w")
+        runner = Runner(logf)
+
+        def watch():        # the raw descriptor: a buffered read would hold sys.stdin's lock at the interpreter's exit
+            fd = sys.stdin.fileno()
+            try:
+                while os.read(fd, 256):
+                    pass
+            except OSError:
+                pass
+            runner.cancel()
+        threading.Thread(target=watch, daemon=True).start()
+    rc = convert(a.pack, a.image, out, work, log, a.force, emit, runner)
+    if not a.progress:
+        print("%s: %s (log %s)" % (a.pack, {0: "done", 1: "some courses failed", 2: "not converted",
+                                            3: "cancelled"}[rc], log))
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

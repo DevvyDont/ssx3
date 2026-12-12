@@ -16,8 +16,12 @@ Then a scan of each executable (and of every member of each --zip) for 32-byte w
   game unit's C, host_* / pc_*: host/ and pc/, drafts: host/drafts, libmpeg2_* / monocypher_*: those libraries, whose
   tables some retail code shares); else a printable text that a fork source file (src/, include/, host/, pc/) holds.
   Any other hit fails the check, and is listed with its retail address.
---zip ZIP (release.sh's): also fails on an .iso, .elf, .big, .bin, .chd, .cso or .bat member, and on a member named
-  SLUS_207.72.
+--zip ZIP (release.sh's): also fails on an .iso, .elf, .big, .bin, .chd, .cso, .ssh, .json, .loc or .bat member, and
+  on a member named SLUS_207.72. Round TP (notes/tracks/PACKAGING.md): the Track Packs converter's members are listed:
+  converter/python/ must be the pinned embeddable CPython byte for byte (DEPS/python-embed: not scanned), and each
+  converter/tools/ member a .py file of the fork's commit (tools/tracks, tools/pc/track_fe.py) byte for byte, holding
+  no absolute path of this machine (/home/..., /mnt/..., a Windows user folder). Converted tracks never ship: they are
+  made on the player's PC from the player's disc.
 --hashes FILE --default EXE: FILE is a clean executable's SSX3_DISC_HASHES output (host/clean/discdata.c: one line
   per recipe run after the fill: index, retail address, size, BLAKE2b-64), EXE a default build of the same commit
   (Linux ELF or Windows PE). Each run's bytes in EXE (at the same label + offset: OUT/discdata_recipe.tsv) must hash
@@ -41,7 +45,9 @@ SCAN_SECTIONS = (".vutext", ".data", ".vudata", ".rodata", ".gcc_except_table", 
 WINDOW = 32
 MIN_DISTINCT = 8
 COFF_RESERVED = {"__CTOR_LIST__": "ee_CTOR_LIST__", "__DTOR_LIST__": "ee_DTOR_LIST__"}   # host_win32's
-BANNED = re.compile(r"\.(iso|elf|big|bin|chd|cso|bat)$|(^|/)SLUS_207\.72$", re.I)
+BANNED = re.compile(r"\.(iso|elf|big|bin|chd|cso|bat|ssh|json|loc)$|(^|/)SLUS_207\.72$", re.I)
+# round TP: the converter's sources hold no machine paths
+MACHINE_PATH = re.compile(rb"/home/[a-z]|/mnt/[a-z]/|[A-Za-z]:\\{1,2}Users\\{1,2}", re.I)
 
 
 # ---- images: symbols and bytes by address -----------------------------------------------------------------------
@@ -223,6 +229,8 @@ DATA_OBJECTS = re.compile(r"^(hostdata|vutext|discdata_recipe|aliasrefs|gamemark
 
 # third-party binaries a release zip carries as fetched (tools/pc/fetch_deps.sh): SDL's own build of SDL3.dll
 PINNED = (DEPS / "SDL3/i686-w64-mingw32/bin/SDL3.dll",)
+# round TP: the embeddable CPython the Track Packs converter runs on, unchanged (converter/python/<name>)
+PYTHON_EMBED = DEPS / "python-embed"
 # the Windows link's static runtime (llvm-mingw): its own tables (e.g. libmingwex's gdtoa powers of ten, which EA's
 # libc shares) are in a win32 image too
 RUNTIME = DEPS / "llvm-mingw"
@@ -375,6 +383,7 @@ def main():
         bad += scan(exe.name, img.b, index, secs, sources, objects, report)
     for z in a.zip:
         with zipfile.ZipFile(z) as zf:
+            conv = {"python": 0, "python_bytes": 0, "py": 0, "py_bytes": 0}
             for m in zf.infolist():
                 if BANNED.search(m.filename):
                     bad += 1
@@ -382,12 +391,40 @@ def main():
                 if m.is_dir():
                     continue
                 data = zf.read(m)
+                if m.filename.split("/", 1)[-1].startswith("converter/"):     # round TP
+                    rel = m.filename.split("/", 1)[-1][len("converter/"):]
+                    if rel.startswith("python/"):
+                        ref = PYTHON_EMBED / rel[len("python/"):]
+                        if ref.is_file() and ref.read_bytes() == data:
+                            conv["python"] += 1
+                            conv["python_bytes"] += len(data)
+                            continue
+                        bad += 1
+                        report(f"  BAD {z.name}: {m.filename} is not the pinned embeddable CPython's file")
+                        continue
+                    src = FORK / rel
+                    if not (rel.startswith(("tools/tracks/", "tools/pc/track_fe.py")) and rel.endswith(".py")
+                            and src.is_file() and src.read_bytes() == data):
+                        bad += 1
+                        report(f"  BAD {z.name}: {m.filename} is not a converter source of the fork's commit")
+                        continue
+                    if MACHINE_PATH.search(data):
+                        bad += 1
+                        report(f"  BAD {z.name}: {m.filename} holds a machine path")
+                        continue
+                    conv["py"] += 1
+                    conv["py_bytes"] += len(data)
                 pinned = next((p for p in PINNED if p.is_file() and p.read_bytes() == data), None)
                 if pinned:
                     report(f"{z.name}:{m.filename}: the pinned {pinned.relative_to(DEPS)}, byte for byte (a "
                            "third-party release binary; its libc tables match the retail ones by nature): not scanned")
                     continue
                 bad += scan(f"{z.name}:{m.filename}", data, index, secs, sources, objects, report)
+            if conv["python"] or conv["py"]:
+                report(f"{z.name}: the Track Packs converter: converter/python/, {conv['python']} files "
+                       f"({conv['python_bytes']:,} bytes), the pinned embeddable CPython byte for byte (not scanned); "
+                       f"converter/tools/, {conv['py']} .py sources ({conv['py_bytes']:,} bytes) of the fork's commit, "
+                       "no machine paths, scanned")
     report(f"clean_check: {'FAILED' if bad else 'OK'} ({bad} problems)")
     sys.exit(1 if bad else 0)
 
