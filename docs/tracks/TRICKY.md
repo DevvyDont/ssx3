@@ -3701,3 +3701,10 @@ Pipedream and the trick course have no reset objects.
 - The query returns the first object it reaches; the port tests every volume (a rider in two at once resets once
   either way).
 - The pickups' boxes still use the model's scale, not the LOD box (25.3).
+
+## 43. The autopilot's jumps on Tricky's courses (round TF2, 2026-12-12)
+
+- The input bot (the development autopilot, the server's bot for an absent human) now holds the jump through an
+  imported course's AI path jump zones (Tricky's event 100), as SSX 3's computers do (OG.md 28.1). Tricky's
+  compiled worlds are unchanged (11 worlds, file by file); only the bot's riding changes. Tokyo Megaplex's race:
+  rider 0 P2 at race tick 16,068, the lap markers counted.

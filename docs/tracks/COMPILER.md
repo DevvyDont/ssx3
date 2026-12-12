@@ -1762,3 +1762,11 @@ pc/tracks/snowfall.cpp (OG.md 22).*
   surface) on an animated mesh without the mesh's velocity and spin. Written only where the rule is set (the 9 OG
   courses); other worlds keep their version.
 - Tricky's 11 worlds compile byte-identical through compiler 54 (F / R / S mounts compared file by file).
+
+## 50. TF2: compiler 55, a hit record's wall parts (2026-12-12)
+
+- **A hit record's wall parts** (IR 52): a `hits: "behaviour"` part with `wall` compiles to the surface
+  (bounce, grip, CONTACT_SURFACE | 1): cRider::objectIntersect prefers it as a wall and doObjectCollision answers the
+  contact, while pc/tracks' Cracked still reads the hit. Other hit parts keep (0, 0, CONTACT_SURFACE) or the script
+  form. Elysium's 5 pane records (40 panes) carry them.
+- Tricky's 11 worlds compile byte-identical through compiler 55 (F / R / S mounts compared file by file).

@@ -1138,3 +1138,12 @@ types (unique flags, finite radius > 0), the sprites, the limits and every light
   (cAnimNode::updateIntersectInfo) and rides the rider relative to it (cGroundMotion::setupGroundVectors). The OG
   importer writes it on all 9 courses (provenance `og:SLUS_200.95:elf:0x21f528`).
 - `ir.py` writes 1.44.0 when the rule is present. Tricky's IRs do not have it and stay byte-identical.
+
+## 52. Schema 1.45: a hit record's wall parts (round TF2, OG importer 20)
+
+- A `collision.records` entry with `hits: "behaviour"` (IR 1.9) may have parts with `wall: true`, their `bounce` and
+  `grip` set: the part is a wall while the object lives, and its hits still go to pc/tracks. SSX 2000's solid Cracked
+  panes (Elysium's `dividerglass`) use it: OG answers every contact with such a pane with the hard solid response,
+  the breaking one too (OG.md 28.2). Hit parts without `wall` stay bare contacts.
+- `ir.py` writes 1.45.0 when one such part exists (Elysium only on the disc). Tricky's hit parts never set `wall`:
+  its IRs stay byte-identical.

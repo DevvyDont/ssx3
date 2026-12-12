@@ -2280,3 +2280,116 @@ Mesa's last fifth and hit one at speed.
 
 Elysium's glass dividers (contact below 2 km/h, the break sound), Merquery's autopilot jumps, Snow Dream's chair lifts
 and the ambient SoundBoxes (26.8) are still open (notes/TODO.md (private notes)).
+
+## 28. Round TF2: the autopilot's jumps, Elysium's glass, Snow Dream's chairs, Mesa's pipes (2026-12-12)
+
+*Fork tf2 (pc/tracks/aipath.cpp, pc/net/netglue.cpp, tools/tracks); OG importer 20, compiler 55, IR 1.45 (IR.md 52,
+COMPILER.md 50). Runs: Linux -O2, lockstep, the Quick Play race descriptor, the autopilot on rider 0.*
+
+### 28.1 The autopilot jumps at the AI path's jump zones [verified: source; runs]
+
+- **Cause.** The input bot (pc/net's PcNetGlueBot: the development autopilot and the server's bot for an absent
+  human, the hub's AUTO rider) pressed Cross only after two seconds slow on the ground, so it rode off every lip
+  without an ollie. On Merquery it fell short of the sewer gap and circled below it (25.3: P6, +941 s).
+- **Fix (pc/tracks/aipath.cpp `PcTracksBotJump`, 3 lines in netglue.cpp).** On an imported track the bot holds
+  Cross on the ground while a PE_Jump of the rider's AI path lies in PrevPathParam .. PathParam + 50 cm, the window
+  of SSX 3's own computers (cComputer::getPrewindCmd; jumpSetupCruise presses at the zone's start). The release, the
+  ollie, comes at the zone's end, the lip. The zones are the source game's AI path jumps (SSX 2000's AI event 14, 14.2;
+  Tricky's 100). It never holds over the bot's unstick jump: a first version did, and Snow Dream's rider stayed
+  crouched in a zone from race tick 8,000 to 22,000.
+- **State.** None of its own: it reads the rider's path state after the previous tick, like the rest of the bot.
+  The log line `bot: rider k holds the jump for a zone ...` (SSX3_TRACK_RACE_STATS=1) is output only.
+- **Seen.** Merquery: rider 0 clears the sewer gap at race tick about 11,940 (z -93,991 over the gap, on the far
+  deck at (54,708, -95,151)) and finishes P5 at 15,016; 22 zone holds. The other courses: 28.6.
+- **The server's AUTO rider** runs the same function (pc/net/netgame.cpp Bot -> PcNetGlueBot), so the races of 28.6
+  cover it; a loopback (server + client) was not run: this round allowed one game process at a time.
+
+### 28.2 Elysium's glass dividers: a wall under the break speed [verified: ELF; runs]
+
+- **The break sound** was already there: T7T's expire script plays sound 64 (26.2); the user's build ef7be3dc predates
+  it. Base race: 11 breaks, 11 sounds; this round's: 12 and 12.
+- **What OG does with a solid Cracked pane.** The rider-object test (0x10f4d8) takes the deepest contact of the
+  solid query (0x21e828), runs the hit chain (0x122e10), then the solid response (0x10fe48) while the instance's
+  +232 & 0x80 holds. The response's hard branch (the node's +84 vfunc 0x186cc8 returns node +20 != 0: type 14,
+  Cracked) pushes the rider out by 1.1 x the depth and rebounds it by vn + max(grip x vn, 55.6) (gp 1.1, 55.555),
+  as SSX 3's cRider::doObjectCollision does. The Cracked hit (0x12b788) only subtracts |Direct . N x vn| x 0.036 and
+  its update (0x12b520) runs the break (slot 4) at the next update: every contact rebounds, the breaking one too.
+- **Cause.** The import gave the panes a hit-only record (25.2: IR 1.9 `behaviour`, no wall), so a contact under the
+  2 km/h strength cracked the pane and the rider crossed it.
+- **Fix (importer 20, IR 1.45, compiler 55).** A solid Cracked pane's parts are walls with their bounce (1e30) and
+  grip (0.5); the compiler gives them CONTACT_SURFACE | 1, and pc/tracks' Cracked still reads every hit. Elysium's 5
+  pane records (40 panes); no other course has a solid Cracked object.
+- **Proof** (a scratch-only warp, AI tick 700): rider 0 glancing into pane 5 of the first divider (15 m/s along it,
+  0.6 m/s into it): a loss of 1.81 km/h, strength 2 -> 0.19, no break. Before, the rider crossed the plane (1,457 cm
+  behind it by tick 850); now it rebounds, stays 31-116 cm in front, glances off pane 7 at tick 792 and rides on.
+  Logs: play/review/tf2/bug2_glancing_base.log, bug2_glancing_new.log (the distance from the plane per line).
+- As in OG, a breaking contact rebounds too: a rider through a pane loses some speed.
+
+### 28.3 Snow Dream's chair lifts hang under the cable [verified: ELF; frames]
+
+- **What OG does.** The SplinePath draw (0x1e7628) gives each copy the matrix S x A: A the copy's heading and pitch
+  at its spline point (0x1e7370; the model's origin on the spline), S built at 0x1e7c18 with rows (1 0 0), (0 0 1),
+  (0 -1 0), which turns the y-up model onto A's up. The chair (model 503: x +-158, y -476..2, z -39..116 cm) so hangs
+  4.8 m under its grip.
+- **Cause.** SSX 3's cMultiSplineModifier::updateNodes builds its matrix from (0, pitch, -atan2 of the direction) and
+  HeadTweak, with no turn: the chairs lay on their side, 0.4-1.2 m above the cable.
+- **Fix (importer 20).** A SplinePath owner (ogscripts.spline_owners: a SplinePath in its start effect) takes a copy of
+  its model turned (x, y, z) -> (x, -z, y) (normals too: ogobjects.turn_y_up) and its matrix rows (r0, -r2, r1, r3)
+  (turn_matrix), so the owner itself draws where it did and its baked colours are unchanged. Snow Dream: the 5 lift
+  owners share model 503 (one turned copy). No other course has a SplinePath.
+- **Frames** (the race at AI tick about 1,300, rider 0 under rail 34): play/review/tf2/bug3_snow_lift_*.png. Before,
+  a chair at the frame's top edge on its side; now upright, the cable through its grip.
+
+### 28.4 The ambient SoundBoxes: surveyed, not ported [verified: data; ELF]
+
+- **The member** (.wds; parse 0x165568): +8..+16 the grid's origin, +28 / +32 its columns and rows, from +112 a
+  12-byte cell per grid square (id, count, first), then the u32 box indices, then the 124-byte boxes (19.3: +0 the
+  centre, +40 the radius, +48 the shape, +56 the sound id, +76 the linger frames, +92 the speed floor).
+- **On the disc** (430 boxes; Warm Up none; shape 1, a sphere, but 1 of Megaplex's; every speed floor 0):
+
+  | Course | Boxes | Sound id 3 (course bank) | Ids 132-138 (0x202518's table, bank slot 4) |
+  |---|---|---|---|
+  | Aloha | 77 | 39 | 38 (132: 3, 133: 15, 134: 14, 135: 3, 137: 1, 138: 2) |
+  | Elysium | 45 | 44 | 1 (132) |
+  | Megaplex | 49 | 38 | 11 (132: 8, 135: 3) |
+  | Merquery | 57 | 37 | 20 (132: 9, 135: 9, 136: 2) |
+  | Mesa | 54 | 26 | 28 (132: 3, 133: 12, 135: 13) |
+  | Pipe | 23 | 23 | 0 |
+  | Snow | 83 | 67 | 16 (132: 4, 133: 10, 134: 2) |
+  | Untracked | 42 | 40 | 2 (132) |
+
+- **What a port needs:** the importer reads the boxes into a new IR chunk (sounds), the compiler a member, and
+  pc/tracks a presentation-only voice per box the camera enters: a loop from the course bank (id 3) or from the
+  slot-4 bank (ids 132+: 0x2023f8 loads it, 0x1f4ae8 binds slot 4; the table at the audio object +0x8baf8 indexed by
+  id - 132 is still to read), held +76 frames after the camera leaves, then a 0.5 s fade (0x1f5d08). Not this round.
+
+### 28.5 Mesa's rolling pipes: a fast hit starts them, but they do not roll [verified: runs]
+
+- **The spot.** The canyon run before the finish (27.4), about 83 % of the course: pipe `railPipesBottom_123`
+  (instance 3231/0, handle 0xc9f00) at (15,114, 75,173, -80,618) cm, on the east line of the four pipe lines.
+- **The hit** (a scratch-only warp at AI tick 700: rider 0 at 90 km/h square into it): its toggle (group 55) starts
+  at AI tick 702 on the speed test (script 0x4300: MakeObject + AddRoller, a move node on the instance), the rider
+  hits the pipe at 2,316 cm/s and wipes out, and the toggle's State 2 kills the pipe 2 s later (AI tick 822). Log:
+  play/review/tf2/bug5_mesa_pipe.log; frames bug5_mesa_pipe_hit_f1060.png, bug5_mesa_pipe_after_f1110.png.
+- **But the pipe never moves:** its transform stays at its origin, up (0 0 1), through the 2 s, though
+  cRollerModifier::Collision should give it Direct x |v| / 2 plus 125 cm/s up (mass 200). The race's autopilot gives
+  the same on pipe 775 (its toggle at AI tick 2,581). The base tree (27dfcc07) does the same: not this round's
+  change. T7Q saw pipe 775 roll 16 m (24.1); the cause (the roller's update, its body's rest state, or the node's
+  transform) is not found. Listed in notes/TODO.md (private notes).
+
+### 28.6 Gates
+
+- Races (Linux -O2, compiler 55, importer 20), rider 0 on the autopilot, against TF's (27.5): Aloha P1 9,931 (P2
+  10,820), Elysium P2 20,504 (P1 19,698), Megaplex P6 17,242 (P4 16,397; the 3 lap markers counted), Merquery P1
+  14,417 (P6 70,579), Mesa P1 12,539 (P1 12,294), Pipe P1 5,378 (P2 5,559), Snow P2 8,987 (P1 8,422), Untracked P1
+  16,142 (P1 16,262), Warm Up P5 13,092 (the same); Tricky's Megaplex P2 16,068. Every race ends at the results; the
+  computers finish their races as before. The changes are the bot's jumps (Elysium also its walls).
+- Tricky's 11 worlds byte-identical (F / R / S mounts, file by file); OG selftest (2 new checks) and Tricky selftest
+  pass; validate clean on the 9 courses (Elysium 1.45.0, the others 1.44.0); fmt, override and trap clean; ODR as the
+  base build (0 new against odr_baseline.txt; the 2 debug-menu destructors against odr_baseline_o2.txt on both);
+  pun_check 91 283 55 0 1.
+
+### 28.7 Not done this round
+
+- The ambient SoundBoxes (28.4); Mesa's pipes do not roll (28.5).
+- The online AUTO rider was checked through the shared bot code, not in a loopback (28.1).
