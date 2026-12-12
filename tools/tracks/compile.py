@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 56   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 57   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -131,6 +131,8 @@ COMPILER_VERSION = 56   # bumped when the output for the same IR changes (2: T2'
                         # 56: the behaviour member 23, the rules word's BEH_RULE_START_CENTRED and
                         # BEH_RULE_MOVING_GROUND_NO_FX (rider rules start_lane_by_index, moving_ground_board_fx, IR
                         # 1.46; TS, COMPILER.md 51); SSX 2000's worlds unchanged
+                        # 57: a lap course's radar counts every pass (its length and the laps' nodes; MX,
+                        # COMPILER.md 52): Tokyo Megaplex's worlds, SSX 2000's Megaplex
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
@@ -363,7 +365,18 @@ def race_blocks(ir):
     elif ir.race["track_paths"]:
         lane0 = [s for s in ir.starts if s["kind"] == "lane" and s["index"] == 0] or ir.starts
         chain = P.main_chain(ir.race, lane0[0].get("track_path", 0))
-        out.append((T_RADAR, 0, P.encode_radar(P.build_radar(ir.race, chain))))
+        gate = [b for b in (ir.behaviours or {}).get("behaviours", []) if b["kind"] == "lap_gate"]
+        passes = gate[0]["passes"] if gate else 1
+        if passes > 1:      # a lap course: the radar counts every pass from the start (round MX, COMPILER.md 52)
+            tps = ir.race["track_paths"]
+            top = max(range(len(tps)), key=lambda k: I.hexf(tps[k]["distance_left"]))
+            first, left = P.start_left(ir.race, [I.hexf(x) if isinstance(x, str) else x for x in lane0[0]["pos"]],
+                                       lane0[0].get("track_path", 0))
+            radar = P.build_radar(ir.race, P.main_chain(ir.race, first), passes, lap_length(ir.race),
+                                  P.main_chain(ir.race, top), left)
+        else:
+            radar = P.build_radar(ir.race, chain)
+        out.append((T_RADAR, 0, P.encode_radar(radar)))
     if "camera" in nat:
         out.append((T_CAMERA, 0, bytes.fromhex(nat["camera"])))
     return out

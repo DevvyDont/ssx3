@@ -352,28 +352,72 @@ def main_chain(race, first):
     return out
 
 
-def build_radar(race, chain):
-    """A radar block (decode_radar's form, no gaps) from the track paths of @p chain: a node per vertex (its x / y as
-    the origin, the axis across the course: the segment's direction turned 90 degrees in x / y, unit), its distance
-    from the start (the course length minus the distance left there); markers 0 (the start, at 0) and 2 (the finish,
-    at the course length), as retail's race radars."""
-    length = f32(unhex(race["track_paths"][chain[0]]["distance_left"]))
-    nodes = []
-    for k in chain:
+def start_left(race, pos, first):
+    """Where a rider standing at @p pos starts on the track paths: (the path, its distance left there). The path is
+    @p first (a lane's own) unless @p pos lies more than 500 cm across it (x / y), when it is the nearest path: the
+    game's first tick switches then (cRider::updateTrackPath -> checkTrackPathSwitch(0); pc/tracks track_path_init
+    does it at the start, round TF). The distance left is the path's at its point nearest @p pos."""
+    def near(k):
         t = race["track_paths"][k]
         p = {"start": [unhex(x) for x in t["start"]], "nodes": [[unhex(x) for x in n] for n in t["nodes"]]}
         vs = vertices(p)
-        left = f32(unhex(t["distance_left"]))
-        acc = 0.0
+        best, acc = None, 0.0
         for i, n in enumerate(p["nodes"]):
-            dx, dy = f32(n[0]), f32(n[1])
-            h = (dx * dx + dy * dy) ** 0.5 or 1.0
-            dist = length - (left - acc)
-            if not nodes or dist > f32(nodes[-1][4]):
-                nodes.append([bits(-dy / h), bits(dx / h), bits(vs[i][0]), bits(vs[i][1]), bits(dist)])
-            acc += f32(n[3])
-    return dict(length=bits(length), node_offset=20, marker_offset=20 + 0x14 * len(nodes), nodes=nodes,
-                markers=[[0, 0], [2, bits(length)]], gaps=[b"", b"", b""])
+            a, b, ln = vs[i], vs[i + 1], f32(n[3])
+            d = [b[j] - a[j] for j in range(3)]
+            dd = sum(x * x for x in d) or 1.0
+            u = max(0.0, min(1.0, sum((pos[j] - a[j]) * d[j] for j in range(3)) / dd))
+            q = [a[j] + u * d[j] for j in range(3)]
+            xy = ((pos[0] - q[0]) ** 2 + (pos[1] - q[1]) ** 2) ** 0.5
+            d3 = sum((pos[j] - q[j]) ** 2 for j in range(3))
+            if best is None or d3 < best[0]:
+                best = (d3, xy, f32(unhex(t["distance_left"])) - (acc + u * ln))
+            acc += ln
+        return best
+    own = near(first)
+    if own[1] <= 500.0:
+        return first, own[2]
+    k = min(range(len(race["track_paths"])), key=lambda j: near(j)[0])
+    return k, near(k)[2]
+
+
+def build_radar(race, chain, passes=1, lap=0.0, lap_chain=None, start=None):
+    """A radar block (decode_radar's form, no gaps) from the track paths of @p chain: a node per vertex (its x / y as
+    the origin, the axis across the course: the segment's direction turned 90 degrees in x / y, unit), its distance
+    from the start (the course length minus the distance left there); markers 0 (the start, at 0) and 2 (the finish,
+    at the course length), as retail's race radars.
+    A lap course (@p passes > 1 of the finish line, each lap @p lap cm: round MX, COMPILER.md 52) has the laps after
+    the first pass in its course length, as the riders' distance left has them (pc/tracks track_path_init /
+    track_path_dist add the laps still to ride): the HUD's percentage (mCourseLength minus the distance left) then
+    counts the whole race, not only the last pass. Each further pass repeats the nodes of @p lap_chain (the lap from
+    the wrap to the finish), a lap length on. @p start: the first pass's length (the riders' distance left at their
+    start, start_left) in place of chain[0]'s whole length; the nodes before it keep their distances below 0 (the
+    HUD's node walk, cHUDRadar::updateRadarRider, needs the first node at 0 or below)."""
+    length = f32(unhex(race["track_paths"][chain[0]]["distance_left"])) if start is None else f32(bits(start))
+    nodes = []
+
+    def add(paths, at):
+        for k in paths:
+            t = race["track_paths"][k]
+            p = {"start": [unhex(x) for x in t["start"]], "nodes": [[unhex(x) for x in n] for n in t["nodes"]]}
+            vs = vertices(p)
+            left = f32(unhex(t["distance_left"]))
+            acc = 0.0
+            for i, n in enumerate(p["nodes"]):
+                dx, dy = f32(n[0]), f32(n[1])
+                h = (dx * dx + dy * dy) ** 0.5 or 1.0
+                dist = at - (left - acc)
+                if not nodes or dist > f32(nodes[-1][4]):
+                    nodes.append([bits(-dy / h), bits(dx / h), bits(vs[i][0]), bits(vs[i][1]), bits(dist)])
+                acc += f32(n[3])
+    add(chain, length)
+    total = length
+    if passes > 1 and lap > 0.0 and lap_chain:
+        for k in range(1, passes):
+            add(lap_chain, f32(bits(length + k * lap)))
+        total = f32(bits(length + (passes - 1) * lap))
+    return dict(length=bits(total), node_offset=20, marker_offset=20 + 0x14 * len(nodes), nodes=nodes,
+                markers=[[0, 0], [2, bits(total)]], gaps=[b"", b"", b""])
 
 
 # ---- the disc -----------------------------------------------------------------------------------------------------
