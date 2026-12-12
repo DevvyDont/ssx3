@@ -278,6 +278,7 @@ struct State {
     unsigned long long resultsNs;   // when they began
     int resultsOverlay;             // the overlay on top at the last frame (each change is logged)
     int resultsPressed;             // round CF: SSX3_RESULTS_PRESS's presses made in these results (ResultsPress)
+    char leaveWhy[80];              // round CF: a leave asked inside a game frame, done at its end (LeaveAsk)
     int heatBase;                   // round OL1a: the race tick the barrier's release starts (a later heat's: E + 1)
 };
 State s;
@@ -774,6 +775,8 @@ void LogReplayCaches(const struct cGame* game)
 
 void (*sFrameHook)(struct cGame* game);     // PcRaceSetFrameHook
 void LeaveToMenus(struct cGame* game, const char* why);
+void LeaveAsk(const char* why);
+int LeaveAsked(struct cGame* game);
 int sManual;                                // PcRaceManualStart: SSX3_RACE's races wait for PcRaceStart
 int sRaceNext;                      // the index of the next file in the list
 
@@ -1457,17 +1460,18 @@ extern "C" void PcRaceAbort(void)
 }
 
 /**
- * Round N3E (pc/net/pause.cpp): the player quits the running race (the online pause menu's Quit): back to the menus
- * now, as the results' leave does. The online session has said its goodbye (a drop: the server's bot rides on).
+ * Round N3E (pc/net/pause.cpp): the player quits the running race (the online pause menu's Quit; the host's end, a
+ * free ride's end): back to the menus, as the results' leave does. The online session has said its goodbye (a drop:
+ * the server's bot rides on). Round CF: the race is over at once (no abort, no results), the leave itself (the
+ * player's own tables and records back, cGame_exit) at the game frame's end (LeaveAsk).
  */
 extern "C" void PcRaceLeave(const char* why)
 {
     if (s.phase != kRunning || s.finished || s.leaving || !SSXApp || !SSXApp->Game)
         return;
     s.finished = 1;
-    UnpinProfiles();
     HostLog("race", "race %d left after race tick %d", s.races, s.curTick);
-    LeaveToMenus(SSXApp->Game, why);
+    LeaveAsk(why);
 }
 
 extern "C" void PcRaceSessionOver(const char* why)
@@ -2012,16 +2016,19 @@ extern "C" int PcHook_net_results_records(int event)
 
 /**
  * net_results_leave (cOVStateManager_gotoNextOverlay, the final standings' choice 8): in a descriptor race's results,
- * back to the menus now (no Quit dialog), as the 2003 network game's leave did.
+ * back to the menus (no Quit dialog), as the 2003 network game's leave did. Round CF: at the game frame's end
+ * (LeaveAsk): the choice is taken in cOVStateManager_update, and the frame runs on after it.
  * @param choice the choice (8)
  * @return 1 when handled
  */
 extern "C" int PcHook_net_results_leave(int choice)
 {
     (void)choice;
+    if (s.leaveWhy[0])
+        return 1;                       // asked already in this frame
     if (!s.results || s.leaving || !SSXApp || !SSXApp->Game)
         return 0;
-    LeaveToMenus(SSXApp->Game, "the player's choice");
+    LeaveAsk("the player's choice");
     return 1;
 }
 
@@ -2193,6 +2200,42 @@ void ResultsPress(const struct cGame* game, double secs)
     HostLog("race", "SSX3_RESULTS_PRESS: Cross at %.1f s of the results (overlay %d on top)", secs, TopOverlay(game));
     s.resultsPressed++;
     PlatInputTestPress(0, kCrossButton, kTestPressFrames);
+}
+
+/**
+ * Round CF: a leave asked inside a game frame: the results' choice (taken in cOVStateManager_update), the online pause
+ * menu's Quit (in the UI's update), the host's end or a free ride's end (PcRaceLeave). cGame::update looks for the
+ * next module (canUpdate_2306B8) only at its top, so the frame runs on after the choice; LeaveToMenus there put the
+ * player's own records back at once (RestorePlayers) and turned the race's hooks off, and the frame's
+ * cGame::activatePauseMenu read the local rider's controller id from those records: -1 on a machine whose menus never
+ * gave that player a pad, and SSXApp->Inputs[-1] (InputPads[1], whose first word, 0x18, it read as a pointer) crashed
+ * the user's client (0.7.0: the results' leave of an online Jam on Tokyo Megaplex). So the leave is only noted here
+ * and made where the time-out's and an abort's are made, between the game's frames: at this frame's end (hook
+ * update_end: PcRaceFrameEnd) or the next frame's start (race_hold). The rest of the frame runs as the race's, and
+ * cGame_exit's next module stops the frames after the leave.
+ * @param why logged (copied)
+ */
+void LeaveAsk(const char* why)
+{
+    s.leaving = 1;
+    snprintf(s.leaveWhy, sizeof s.leaveWhy, "%s", why);
+}
+
+/**
+ * Round CF: makes the leave asked in this frame (LeaveAsk), if any: the race's profiles unpinned (PcRaceLeave's;
+ * done already at a race's end), then LeaveToMenus.
+ * @return 1 when there was one
+ */
+int LeaveAsked(struct cGame* game)
+{
+    if (!s.leaveWhy[0] || !game)
+        return 0;
+    char why[sizeof s.leaveWhy];
+    memcpy(why, s.leaveWhy, sizeof why);
+    s.leaveWhy[0] = 0;
+    UnpinProfiles();
+    LeaveToMenus(game, why);
+    return 1;
 }
 
 /** A frame of the results: the overlays shown (logged), and the time-out (not while a save dialog is up). */
@@ -3085,6 +3128,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
 {
     if (s.phase == kIdle)
         return 0;
+    if (!PcRollbackResimulating() && LeaveAsked(game))
+        return 0;                   // round CF: asked in the last frame, which did not reach its end (this hook's 1)
     PcHubLoadGameFrame(game);       // round LS: the loading screen's crossfade: the race's fade from black not drawn
     s.skipFrame = 0;
     if (sFrameHook)
@@ -3178,6 +3223,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         LogReplayCaches(game);
     }
     if (s.finished && s.phase == kRunning && !s.abort) {
+        if (!PcRollbackResimulating() && LeaveAsked(game))
+            return 0;               // round CF: asked in this hook (the host's end, a free ride's): the frame runs on
         if (sRaceList[0] && RequestNextFromList()) {
             HostLog("race", "back to the front end for the next race");
             cGame_exit(game, 0);
@@ -3252,6 +3299,12 @@ extern "C" void PcRaceTickPadsBack(void)
 extern "C" void PcRaceTickTablesOut(void)
 {
     RaceTablesOut();
+}
+
+extern "C" void PcRaceFrameEnd(struct cGame* game)
+{
+    if (s.phase != kIdle && !PcRollbackResimulating())
+        LeaveAsked(game);
 }
 
 extern "C" void PcRaceTickInput(struct cGame* game)

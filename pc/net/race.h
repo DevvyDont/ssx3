@@ -323,6 +323,13 @@ void PcRaceTickPadsBack(void);
 void PcRaceTickTablesOut(void);
 
 /**
+ * Round CF: rollback.cpp's update_end (cGame::update's end), first runs: a leave asked inside the frame (the results'
+ * choice, the online pause menu's Quit, the host's end, a free ride's end) is made now, between the game's frames.
+ * @param game the game module
+ */
+void PcRaceFrameEnd(struct cGame* game);
+
+/**
  * The per-rider stream state the rollback must restore with the game (pc/net/rollback.cpp's set): one page-aligned
  * block. @param lo receives its first byte's address, @p hi the address after its last.
  */

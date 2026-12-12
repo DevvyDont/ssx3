@@ -81,7 +81,8 @@ enum {
     kPauseMenuState = 2,            ///< the pause menu's pause state (cGame::update's push; cPauseState_FlagsTable[2])
     kStartButton = 0x0008,          ///< the DualShock's START (PlatInputTestPress)
     kDownButton = 0x0040,           ///< its DOWN (SSX3_PAUSE_DOWN)
-    kTestPressSamples = 4
+    kTestPressSamples = 4,
+    kAppInputs = 2                  ///< round CF: cSSXApp::Inputs' pads (cPadDevice_construct's 2 ports)
 };
 
 /**
@@ -423,10 +424,23 @@ extern "C" void PcHook_net_finish_unpause(struct cGame* game)
  * PcRaceTickInput, which reads the local samples from port 0), but the pause check runs before the tick, on the
  * device pads, and a PC has no pad on port 1: a client in slot 1 never opened the pause menu (the user's races, slot
  * 1; their Slopestyle, slot 0). Port 0 also gives the menu the pad (the UI's pad number is the owner's).
- * @param ctrlId in: the slot's controller id; out: 0 in a descriptor race with a local rider (online)
+ * Round CF: any game, a controller id outside cSSXApp::Inputs (a player record with no pad: -1) is port 0 too; the
+ * PS2 read past the array there (InputPads[1]'s first word as a pointer), the host faults (the 0.7.0 results' leave,
+ * whose player records were put back inside the frame: pc/net/race.cpp LeaveAsk).
+ * @param ctrlId in: the slot's controller id; out: 0 in a descriptor race with a local rider (online), or outside 0..1
  */
 extern "C" void PcHook_pause_ctrl(int* ctrlId)
 {
+    if (ctrlId && (*ctrlId < 0 || *ctrlId >= kAppInputs)) {
+        static int sOut;
+        if (!sOut) {
+            sOut = 1;
+            fprintf(stderr, "[net] pause: a local rider's controller id %d has no pad: port 0's read instead\n",
+                    *ctrlId);
+        }
+        *ctrlId = 0;
+        return;
+    }
     if (ctrlId && *ctrlId != 0 && !PcClassic() && PcRaceActive() && PcRaceLocalSlot() >= 0) {
         static int sSaid;
         if (!sSaid && !PcRollbackResimulating()) {

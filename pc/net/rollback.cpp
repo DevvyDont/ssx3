@@ -2189,7 +2189,7 @@ extern "C" void PcHook_update_begin(struct cGame* game)
 /**
  * The hook update_end (cGame::update's end): a results tick's tables are the player's own again (pc/net/race.cpp,
  * round RP1: a replay frame restored with no tick after it), the results gate puts a held state back and logs the
- * game-flow changes.
+ * game-flow changes; last (round CF), a leave asked inside the frame is made (PcRaceFrameEnd).
  * SSX3_ROLLBACK_RENDER=0: a first-run frame's sound calls are all recorded (pc/net/sndseam.cpp; the render's calls
  * that follow are not the frame's); by default the render's are too, up to the main wait (MainWaits) or the next
  * frame's entry: re-simulated frames run their render.
@@ -2223,6 +2223,7 @@ extern "C" void PcHook_update_end(struct cGame* game)
         CopySet(s.diffEnd[slot]);
         s.diffEndOf[slot] = s.diffCur;
     }
+    PcRaceFrameEnd(game);                   // round CF: a leave asked in the frame, made between frames (race.cpp)
 }
 
 extern "C" int PcHook_world_pages(struct cWorldCache* cache)
