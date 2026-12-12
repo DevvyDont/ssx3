@@ -32,8 +32,13 @@ Converted courses are game data from the player's disc (hard rule 1): never in g
 
 The manifest (rounds TN and TO depend on its fields):
     {"format": 1, "pack": "tricky" | "ssx", "converter": "<converter version>", "serial": "SLUS_...",
-     "tracks": {"<ENGINE>": {"title": "...", "modes": [...], "hash": "<hex>", "files": {"<name>": "<hex>", ...}}},
+     "tracks": {"<ENGINE>": {"title": "...", "modes": [...], "hash": "<hex>", "files": {"<name>": "<hex>", ...},
+                             "order": <n>, "clock": <1/100 s>}},
      "missing": ["<ENGINE>", ...]}
+- Round TO (the online hub reads the box's manifests: its lobbies' Track Packs tracks): "order", the course's place
+  in its pack's menu (1-based: PACKS' order, its JSON's "order"); "clock", its freestyle world's Showoff clock in
+  1/100 s (compile.py mode_view: the IR's race_freestyle rules.time_limit; 0 none, as Tricky's Untracked: no Showoff
+  online there).
 - "converter": the BLAKE2b-256 (hex) of the converter's sources (converter_files: every .py of tools/tracks but the
   self-tests and dev tools, and tools/pc/track_fe.py), in the content hash's layout over their relative paths.
 - "hash": the track's content hash: BLAKE2b-256 over its files on the mount (content_hash: the names in sorted order,
@@ -347,12 +352,25 @@ def place_course(work, worlds, engine):
         os.replace(built[name], os.path.join(worlds, name))
 
 
-def track_entry(worlds, engine):
+def course_clock(work, engine):
+    """Round TO: the course built in @p work's Showoff clock (1/100 s; 0 none): its freestyle world's (compile.py
+    mode_view: the IR's race_freestyle rules.time_limit), when that world was built."""
+    if not os.path.isfile(os.path.join(work, "mount", "DATA", "WORLDS", "%s_S.BIG" % engine)):
+        return 0
+    try:
+        with open(os.path.join(work, "ir", "race_freestyle.json"), "rb") as f:
+            rf = json.loads(f.read().decode("utf-8"))
+        return max(0, int(rf.get("rules", {}).get("time_limit", 0)))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return 0
+
+
+def track_entry(worlds, engine, order=0, clock=0):
     files = track_files(worlds, engine)
     with open(files["%s.JSON" % engine], "rb") as f:
         desc = json.loads(f.read().decode("utf-8"))
     return {"title": desc.get("title", engine), "modes": list(desc.get("modes", [])), "hash": content_hash(files),
-            "files": {n: file_hash(files[n]) for n in sorted(files)}}
+            "files": {n: file_hash(files[n]) for n in sorted(files)}, "order": order, "clock": clock}
 
 
 def entry_intact(worlds, engine, entry):
@@ -361,6 +379,35 @@ def entry_intact(worlds, engine, entry):
     if not entry or sorted(files) != sorted(entry.get("files", {})):
         return False
     return all(file_hash(files[n]) == entry["files"][n] for n in files)
+
+
+def check_pack(out, version=None):
+    """Round TO (the alpha VPS's packs, `ssx3-ops packs-build`): pack folder @p out as convert() leaves it: its
+    manifest's format and pack, its converter (@p version when given), no course missing, every track's files there
+    with their hashes and no other, the content hash and the fields the hub reads. @return [problems] ([]: intact)"""
+    try:
+        with open(os.path.join(out, "manifest.json"), "rb") as f:
+            m = json.loads(f.read().decode("ascii"))
+    except (OSError, ValueError) as e:
+        return ["no manifest (%s)" % e.__class__.__name__]
+    bad = []
+    if m.get("format") != FORMAT or m.get("pack") not in PACKS:
+        return ["not a manifest of format %d" % FORMAT]
+    if version and m.get("converter") != version:
+        bad.append("converter %s, not %s" % (str(m.get("converter"))[:8], version[:8]))
+    if m.get("missing"):
+        bad.append("courses missing: %s" % " ".join(m["missing"]))
+    worlds = os.path.join(out, "DATA", "WORLDS")
+    for engine, entry in sorted(m.get("tracks", {}).items()):
+        if not entry_intact(worlds, engine, entry):
+            bad.append("%s: its files differ from the manifest" % engine)
+        elif entry.get("hash") != content_hash(track_files(worlds, engine)):
+            bad.append("%s: its content hash differs" % engine)
+        elif not isinstance(entry.get("order"), int) or not isinstance(entry.get("clock"), int):
+            bad.append("%s: no order or clock (a converter before round TO)" % engine)
+    if not m.get("tracks"):
+        bad.append("no tracks")
+    return bad
 
 
 def write_manifest(out, manifest):
@@ -449,8 +496,9 @@ def convert(pack, image, out, work, log_path, force=False, emit=print, runner=No
                     emit("failed %d %d %s %s" % (i, len(courses), engine, why))
                 else:
                     tracks.pop(engine, None)
+                    clock = course_clock(cwork, engine)     # (round TO: before the move empties cwork's mount)
                     place_course(cwork, worlds, engine)
-                    tracks[engine] = track_entry(worlds, engine)
+                    tracks[engine] = track_entry(worlds, engine, i, clock)
                     write_manifest(out, manifest())
                     ok += 1
                     emit("done %d %d %s" % (i, len(courses), engine))
@@ -484,7 +532,18 @@ def main(argv=None):
     ap.add_argument("--version", action="store_true", help="print the converter version")
     ap.add_argument("--sources", action="store_true",
                     help="print the converter's sources, relative to tools/ (the release ships exactly these)")
+    ap.add_argument("--check", metavar="DIR", help="check pack folder DIR against its manifest (round TO): its "
+                    "files, hashes and converter (this one's); prints 'check ok' or the problems")
     a = ap.parse_args(argv)
+    if a.check:
+        bad = check_pack(a.check, converter_version())
+        for b in bad:
+            print("check: %s" % b)
+        if not bad:
+            with open(os.path.join(a.check, "manifest.json"), "rb") as f:
+                m = json.loads(f.read().decode("ascii"))
+            print("check ok: %s, %d tracks, converter %s" % (m["pack"], len(m["tracks"]), m["converter"][:16]))
+        return 1 if bad else 0
     if a.sources:
         for rel in sorted(converter_files()):
             print(rel)
