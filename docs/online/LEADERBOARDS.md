@@ -39,13 +39,13 @@ One board per **track x event x board kind**:
   impressive. Showoff wins still feed ranked later (DESIGN.md 7.1, N5).
 - **Heats:** each finished heat is a run of its own, so a 3-heat Jam can put three entries in. Only the best counts on
   the board.
-- **Imported tracks (Track Packs):** keyed by the track's content hash, when Track Packs go online (alpha A7). A
-  changed track is a new board.
+- **Imported tracks (Track Packs):** keyed by the track's content hash (round TO, alpha A7: section 14). A changed
+  track is a new board.
 - **Board ids (round LB1):** `<event>-<location code>`, lower case: `race-ara1` (Snow Jam's race), `bigair-cba2`,
   `bcjam-abc1` (Happiness's Backcountry Jam), `peakrace-ebc3` (the All Peak Race). The event is the hub's key
   (race, slopestyle, bigair, superpipe, bcjam, peakrace, peakjam), the code SSX 3's eBELocationID name (ARA1 .. EBC3).
-  Stable, URL-safe. Track Packs (A7) will add ids of their own form (`<event>-pack-<content hash>`), with `game` and
-  `pack` set. The full list: section 9.6.
+  Stable, URL-safe. Track Packs (round TO) add ids of their own form, `<event>-<game>-<the content hash's first 12
+  hex>` (`race-tricky-4d4d0dcf6222`), with `game` and `pack` set (section 14). The full list: section 9.6.
 
 ## 2. Which runs count
 
@@ -81,8 +81,8 @@ A run is recorded when all of these hold:
   race tick T (the bot driving | the player driving ...)" line, in that heat's ticks). A finish with no crossing seen
   counts as AUTO.
 - *A trick run of 0 points* enters no board.
-- *Not on a board* (their races and riders are still kept, section 10.2): Free Ride, Track Packs tracks (A7), the
-  test races (`--test-force-event`). (Showoff until round LE.)
+- *Not on a board* (their races and riders are still kept, section 10.2): Free Ride, the test races
+  (`--test-force-event`). (Showoff until round LE; Track Packs tracks until round TO, section 14.)
 - *Which heats:* a match's heats each count once their heat ends (the server's "heat H of N over" line), whatever
   ends the match later (the host's End match, a crash). A single-heat race counts only when it finished (not ended by
   the host).
@@ -178,7 +178,8 @@ the user wants them.
   #8).
 - **Free Ride** stays off the boards. **Heats:** each heat is its own run; the board keeps the best single heat (as
   before), never a match's total.
-- **Unchanged:** a did-not-finish, a 0-point run and a test race are left out. Track Packs' boards come with alpha A7.
+- **Unchanged:** a did-not-finish, a 0-point run and a test race are left out. Track Packs' boards: round TO
+  (section 14).
 
 
 ## 9. API v1: the records (for the website and the game; round LB1)
@@ -242,7 +243,7 @@ A board's fields:
 | Field | Meaning |
 |---|---|
 | `id` | the board id (section 1): stable, URL-safe, the path of `/v1/records/{board}` |
-| `game`, `pack` | `"ssx3"` and -1 today; Track Packs (A7) will add `"ssx"` (SSX (2000)), `"tricky"`, `"custom"` with the pack |
+| `game`, `pack` | `"ssx3"` and -1; Track Packs' boards (round TO, section 14): `"ssx"` (SSX (2000)) 0, `"tricky"` 1 |
 | `location`, `code`, `type`, `peak` | the track: SSX 3's location (0-16) and its code, the hub's track type (race, slopestyle, bigair, superpipe, backcountry, marathon: with `location`, the key of the hub's track table, HUB.md section 37), its peak (1-3) |
 | `event`, `event_name`, `format` | the event (race, slopestyle, bigair, superpipe, bcjam, peakrace, peakjam), its name, and `"jam"` for a trick event's board (`""` for a race) |
 | `title`, `name` | the track's name ("Snow Jam", "Peak 2"), and the board's ("Snow Jam - Race", "Peak 2 Race") |
@@ -653,7 +654,8 @@ The user's decisions: section 8 (2026-12-11). What changed:
 - **Gone:** the Showoff exclusion and the default-rules checks (the contact rule, the AI riders' count). A race's
   board is its event's at its course whatever the lobby set: contact on or off, the AI riders on or off, any number
   of humans (a Race of 2-6 humans with the AI riders off counts now: TODO.md (private notes)'s item).
-- **Still no board** (`board_why`): a test race (`--test-force-event`), a Track Packs track (A7), Free Ride.
+- **Still no board** (`board_why`): a test race (`--test-force-event`), a Track Packs track (until round TO: section
+  14), Free Ride.
 - **Still left out run by run** (`Race.add_heat_runs`, unchanged): an AI rider, a did-not-finish, AUTO at the finish
   (round VF), a value of 0 or less (a trick run of no points). Each heat is its own run; the board's row is the
   account's best single run.
@@ -742,3 +744,52 @@ API on), one headless client per human (null graphics and audio, the autopilot's
   commit: the test's decode buffer one frame short); elf_check: checksum OK and the hybrid byte-identical; fmt 0
   short, override 0, trap 0 (-O0, win32), ODR 4 (-O0, the baseline's 4) and 5 (win32, within 9), pun_check 91 283
   55 0 1; the win32 exe links.
+
+## 14. The build: round TO (2026-12-12): Track Packs' boards (alpha A7)
+
+Every online run on a Track Packs course counts as an SSX 3 course's does (section 13.1: Free Ride, a test race, a
+DNF, AUTO and a 0-point run stay out), on boards of its own, one per event and conversion.
+
+### 14.1 The boards
+- **Id:** `<event>-<game>-<the content hash's first 12 hex>`: `race-tricky-4d4d0dcf6222`, `slopestyle-ssx-043ea2075163`
+  (the website's `^[a-z0-9-]{1,40}$`; at most 30 characters). The event is `race` or `slopestyle` (Jam and Showoff
+  share it, a Showoff's rows tagged as in 13.3); Free Ride none. The hash is the track's content hash (TN's: its
+  world files), so a new conversion that changes the track is a new board, and an unchanged track keeps its board
+  across converter versions.
+- **Fields:** `game` (`ssx` or `tricky`), `pack` (0 or 1, the client's PcPack), `location` 22, `code` "", `type` ""
+  (no SSX 3 track type), `peak` null, `title` the course's Track Packs title (stable and unique within its game),
+  `name` "Garibaldi (SSX Tricky) - Race" / "Snow Dream (SSX (2000)) - Slopestyle", `event_name` Race / Slopestyle.
+  Every board (SSX 3's too) gains `engine` (the course's engine name, "" for SSX 3), `hash` (the 12 hex, "" for SSX
+  3) and `current`: false for a board of a conversion the hub no longer offers (kept readable, its runs kept).
+- **Order:** SSX 3's boards first (section 9.6), then the current pack boards in the Track Packs menu's order (SSX
+  (2000), then SSX Tricky; each pack's `order`; race before slopestyle), then the old ones.
+- **Where they come from:** the hub's catalogue (HUB.md 47.3) at its start and at `packs reload`; the boards table
+  keeps every pack board it has seen (`json` holds the new fields), so an old board survives a restart on a new
+  conversion.
+
+### 14.2 The API (additive)
+- `/v1/records` and `/i/v1/records`: the boards above; a board's own page as any other. A recorded race's `track`
+  and a live race's gain `game` and `engine`; best rows (`/v1/me/records`, `/i/v1/accounts/{id}/records`) and the
+  moderation's runs (`/i/v1/runs`) gain `game`. `GET /i/v1/races?board=<id>`: the races with a run on that board
+  (404 `not_found` for no such board).
+- web/contracts/internal-api.json: Track and LiveTrack `game` (enum ssx3, tricky, ssx, custom) and `engine`; Board
+  `engine`, `hash`, `current`; BestRow and Run `game`; the races' `board` parameter. None required: a client reads a
+  missing `game` as "ssx3", a missing `current` as true. The website session got these notes with the diff.
+
+### 14.3 The game's Records tab
+Past Peak 3 the peak picker goes on to "SSX (2000)" and "SSX Tricky" (`kPcHubRecordsPackPeak` + the pack; skipped
+when that game has no board); the track list is its boards' courses (by engine), the event label the board's event
+name. Boards with `current` false are not listed in the game.
+
+### 14.4 Checks (round TO)
+- The hub's packs self-test (HUB.md 47.7): two Race runs and two Jam runs on their pack boards, Free Ride none; the
+  board ids, names, `engine` / `hash` / `current` and the order; `board=`; a second conversion's boards (`current`
+  false, after the current ones) and an old board's runs kept.
+- `--fixture DIR --fixture-packs` and a hub on it with `--packs`: /i/v1/records lists 33 boards (SSX 3's 26, then
+  Snow Dream (SSX (2000)) Race and Slopestyle, Garibaldi (SSX Tricky) Race and Slopestyle, Snowdream (SSX Tricky)
+  Race, then Garibaldi's first conversion's two, `current` false); `races?board=race-tricky-...` one race whose
+  track is {pack 1, game tricky, engine TRK_GARI, location 22, code "", type "", peak null}; `board=nope` 404; the
+  Slopestyle board's rows a Showoff (`format` showoff) and two Jam runs.
+- `web/build.sh contract` 10 of 10 (the new contract's optional fields, the strict validator).
+- Windows hub_check: the Garibaldi and Snow Dream races' runs read back through the API v1 on race-tricky-
+  4d4d0dcf6222 and race-ssx-043ea2075163 (#1, new best).

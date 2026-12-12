@@ -3655,3 +3655,105 @@ pages, device sign-ins, invites, the calls a second). `rate_addr` keys an IPv6 c
 counts its own limits; an IPv4-mapped address by its IPv4; IPv4 as it is. The per-account limits are unchanged. The
 alpha self-test checks that one /64's sixth sign-in in a minute is refused and another /64's is taken (fork ce51fc38).
 It reaches the box with the next hub release.
+
+## 47. TO: Track Packs online (round TO, 2026-12-12; alpha A7; release 0.7.0 "Track Packs")
+
+Private lobbies race the SSX Tricky and SSX (2000) courses that round TP's Track Packs convert from a player's own
+discs (tracks/PACKAGING.md), with round TN's descriptor `track` line (SESSION.md 38). The box converts its own
+discs with the release's converter; the hub offers what it converted; each client says which pack tracks it has.
+
+### 47.1 What a tester sees
+- **The track browser** (the host's Change track): the SSX (2000) and SSX Tricky tabs list the hub's pack tracks in
+  the Track Packs menu's order. A card shows the pack's name where an SSX 3 card shows its type (no picture yet); a
+  track this PC lacks is greyed, its foot says "Not added" or "Needs updating", and picking it is refused with how
+  to fix it ("You need SSX Tricky for Garibaldi: add it in Track Packs (main menu).").
+- **The modes:** Race where the course has a race world; Slopestyle (Jam or Showoff) where it has a freestyle world
+  and a Showoff clock (Tricky's Untracked has none; Trick Tutorial's Big Air is not offered); Free Ride (private
+  lobbies only, as SSX 3's). Quick Match stays SSX 3 only.
+- **The roster:** a member without the lobby's track shows "Needs SSX Tricky" (or SSX (2000)), one with another
+  conversion "Needs updating", in amber in place of their rider. Their own row's help and the race card say how to
+  fix it. The host's Start is refused with the names: "Partner1 needs SSX Tricky for Garibaldi; Partner2 needs to
+  update SSX Tricky (Track Packs)." (when the names don't fit the client's 95 characters: "4 riders need SSX Tricky
+  for Garibaldi (Track Packs): see the roster."). Once they add or update it the marks clear by themselves (the
+  client sends its tracks again when its packs change).
+- **Records:** past Peak 3 the picker's left / right reaches "SSX (2000)" and "SSX Tricky" (each when it has
+  boards): a Race and a Slopestyle board per course, named with the game ("Garibaldi (SSX Tricky) - Race").
+
+### 47.2 The box's packs (OPS.md (private notes) 18)
+`ssx3-ops packs-build` runs the release's converter (the zip's converter/tools, copied into the release's VPS folder
+with its VERSION by release.sh) in the runtime image (Ubuntu 24.04's CPython 3.12.3; no network, one core, 1.5 GB),
+from /srv/ssx3/discs into /srv/ssx3/packs/<the converter version's 16 hex>/{tricky,ssx}/, then checks each pack
+(`convert_pack.py --check`: every file's hash, the content hashes, the converter, nothing missing). `release-add`
+runs it when the release's converter is new; `release-use` points packs/current at the release's set. The unit mounts
+/srv/ssx3/packs read-only at /packs, start-hub passes `--packs /packs/current`. Disc data: root:ssx3 0750 / 0640,
+never served, never in a backup (backup takes state/ only), never in a download.
+
+### 47.3 The hub's catalogue (`--packs DIR`; the admin's `packs`, `packs reload`)
+At the start (and on `packs reload`) the hub reads DIR/<game>/manifest.json (ssx, then tricky: the client's PcPack
+order) and lists each track with its game, engine, title, content hash, its place in the menu (the manifest's
+`order`, added by round TO) and its modes from the worlds present and the Showoff clock (the manifest's `clock`,
+1/100 s, from the course's IR). A race server before round TN (no "the race's imported track" in its exe) gets no
+catalogue. `track_problem` takes a pack track the catalogue lists with a mode it offers; `pack_track_clean` gives a
+lobby's track the catalogue's title, location 22 and type `pack`. Each pack race: the descriptor's location 22, path 2
+(Free Ride too, `freeride 1`) and the line `track <game> <ENGINE> <race|freestyle|freeride> <64 hex>`; its server gets
+SSX3_MOUNTS = the pack's folder and the sandbox's `--ro` on it.
+
+### 47.4 What a client has: `PUT /v1/me/tracks`
+- Request: `{"tracks": {"TRK_GARI": "4d4d0dcf6222a75d", ...}}`: each installed pack track (pc/tracks' registry) and
+  the first 16 hex digits of its content hash, from its pack's manifest.json (a mount without one, the dev flow's:
+  hashed by the client, PcNetTrackHash). At most 128 entries; engine `[A-Z0-9_]{1,11}`, hex 8-64 digits. The client
+  sends it once signed in and named, and again whenever the list changes (a pack added, converted again, removed).
+- Reply: `{"me": {..., "tracks": [{"game": "tricky", "pack": 1, "engine": "TRK_GARI", "title": "Garibaldi",
+  "modes": ["race", "jam", "showoff", "freeride"], "hash": "<16 hex>", "order": 1, "needs": ""}, ...]}}`: the hub's
+  catalogue with what this account lacks (`needs`: "" / "pack" / "update"). GET /v1/me carries the same `tracks`.
+- A lobby's members gain `needs` (the same words, for the lobby's track; "" for SSX 3's and AI riders). The start is
+  refused with 409 `track_missing` and the names (pack_need_words). An older client sends no tracks: on a pack
+  track it is marked "pack" and the start is refused, which is right (it cannot load the track).
+
+### 47.5 The API (additive; old and new hubs alike)
+- Boards: Track Packs boards `<event>-<game>-<the content hash's first 12 hex>` (race-tricky-4d4d0dcf6222), location
+  22, code "", type "", peak null, `name` "Garibaldi (SSX Tricky) - Race"; every board gains `engine`, `hash` (12 hex;
+  SSX 3's "") and `current` (false: an older conversion's board, kept readable). The catalogue: SSX 3's boards, then
+  the current pack boards in the menu's order, then the others. LEADERBOARDS.md 14.
+- A recorded race's track and a live race's track gain `game` (ssx3 / tricky / ssx) and `engine`; best rows (/v1/me/
+  records and the internal API's) and the moderation's runs gain `game`. GET /i/v1/races takes `board=<id>` (404 for
+  no such board). web/contracts/internal-api.json: these fields, all optional (LEADERBOARDS.md 14.2).
+- The fixture (40.7) is unchanged; `--fixture DIR --fixture-packs` adds a made-up pack set (DIR/packs: made-up bytes,
+  no game data; a hub on it takes `--packs DIR/packs`), a Tricky Race, an SSX (2000) Jam and Showoff, and a second
+  conversion of Garibaldi (its first boards then `current` false).
+
+### 47.6 The game (pc/hub)
+hubtracks.cpp: the catalogue's rows past the SSX 3 table (type Track Packs: Race, Jam, Showoff, Free Ride), the board
+ids, the installed tracks' list; hubhttp.cpp: PUT /v1/me/tracks, `me.tracks`, the members' `needs`, the Track Packs
+boards (`current` false left out); hub.cpp: sends the list when it changes, keeps the catalogue across a `me` without
+it, logs the lobby's marks ("lobby CODE: Track Packs: NAME needs the pack"); hublobby.cpp: the browser's pack tabs,
+the greyed cards, the roster's marks, the fix lines; hubrecords.cpp: the packs' "peaks" (kPcHubRecordsPackPeak 4:
+SSX (2000), 5: SSX Tricky). host/plat/overlay: PlatOverlayMountDir (a mount's folder, for its manifest). Test steps:
+`packs:N`, rules' `pack=ENGINE`.
+
+### 47.7 Checks (round TO)
+- **The hub's `--self-test`:** every suite OK; the new packs suite: the catalogue from a made-up pack set (modes from
+  the worlds and the clock: Untracked no Slopestyle), track_problem, PUT /v1/me/tracks' checks, the lobby's marks
+  and the refused start (its words, five long names counted), the start once fixed, the settings' refusals, each
+  mode's descriptor (location 22, path 2, the track line), the sandbox's `--ro` on the pack, the board ids, names
+  and order, the runs (Race and Jam on their boards, Free Ride none), `board=`, a reload (the old boards `current`
+  false, last), no packs. `web/build.sh contract`: 10 of 10.
+- **Windows hub_check** (the win32 client and race server, the stub with `--packs` on a Windows conversion of both
+  packs, HTTP-only partners): a lobby Race on Garibaldi (SSX Tricky): race-tricky-4d4d0dcf6222 read back, the
+  server and the client loaded TRK_GARI with the line's hash; 3 riders on Snow Dream (SSX (2000)), Partner1 without
+  the pack and Partner2 with another conversion: marked ("Track Packs: Partner1 needs the pack; Partner2 needs
+  updating"), the first start refused with the words, the marks cleared 30 s later, the race (race-ssx-043ea2075163
+  read back): PASS; a 2-heat Slopestyle Jam on Garibaldi (best heat; both heats, "ended complete", the freestyle
+  world's track line, slopestyle-tricky-4d4d0dcf6222 read back): PASS; a Free Ride lobby on SSX (2000)'s Untracked
+  (the session's timer ended it for everyone at race tick 36000, back in the lobby, no board): PASS; a retail lobby
+  race (Snow Jam, the packs installed: no track line, race-ara1 read back): PASS.
+- **The C/C++ gates:** elf_check (the retail checksum, the hybrid byte-identical), fmt 0 SHORT, override 0 findings,
+  trap 0, ODR 4 (the baseline's), pun_check 91 283 55 0 1, the win32 client links, net_selftest PASSED on Linux and
+  win32; a dry-run 0.7.0 release (its VPS folder with converter/ and VERSION).
+- **The box** (staging; OPS.md (private notes) 18.3): the conversion, manifests equal to Windows', sandbox_check PASS, release_race
+  on Garibaldi OK.
+- **Round TN's open item** (a Windows client in a 2-heat Jam heard nothing for 10 s during heat 1's standings, against
+  a server in WSL): the same against the box (a staged dry-run 0.7.0 race server in the runtime image, through the
+  sandbox, the staged pack, UDP on the race range with no race running; the release's Windows exe on the main PC over
+  the internet, rtt about 28 ms), Snow Dream (SSX (2000)) Jam of 2 heats: both heats and the break between them, 609
+  hashes checked, 0 bad, "ended complete" on both, exit 0 each. Not reproduced: WSL's NAT (TODO.md (private notes)).

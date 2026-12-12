@@ -61,7 +61,8 @@ course). Track Packs tracks race online from round TN (release 0.7.0; SESSION.md
 `track <pack> <ENGINE> <race|freestyle|freeride> <hash>` line names the pack, the course and the world, and every
 machine checks the course's content hash before it loads anything (a machine without the pack, or with another
 conversion, is refused with the reason). Race (with AI), Slopestyle as Jam and Showoff on a course with a freestyle
-world and a Showoff clock, Free Ride in private lobbies, heats as on SSX 3's courses.
+world and a Showoff clock, Free Ride in private lobbies, heats as on SSX 3's courses. The hub offers them from round
+TO (section 23; HUB.md 47).
 
 The fourth Peak 1 freestyle entry of Single Event, Happiness Jam, is the backcountry points event
 (`cGMRivalPointHandler`, location 14; FREESTYLE.md §7.3); it is not part of this design.
@@ -2406,3 +2407,19 @@ stay out; each heat of a match stays its own run.
   LEADERBOARDS.md 13, HUB.md 44.
 - **Tests:** LEADERBOARDS.md 13.6 (a 2-human Showoff on Style Mile to its results, both runs on the board tagged
   `showoff` in /v1; a race with contact off on the board).
+
+## 23. The modes on Track Packs courses (round TO, 2026-12-12; alpha A7; HUB.md 47)
+
+The hub offers a pack course's modes from its manifest (HUB.md 47.3): the worlds the converter built and the Showoff
+clock it read from the course's IR (the manifest's `clock`, 1/100 s):
+
+| Mode | Offered where | The descriptor (location 22, path 2, the `track` line's world) |
+|---|---|---|
+| Race | a race world (`<E>_R.BIG`): every course but Tricky's Untracked, Pipedream and Trick Tutorial, and SSX (2000)'s Warm Up, Pipe Dream and Untracked | mode 0, event 0, AI fill as SSX 3's; `race` |
+| Slopestyle Jam / Showoff | a freestyle world (`<E>_S.BIG`) and a clock above 0: not Tricky's Untracked (no clock) or Trick Tutorial (Big Air only), not SSX (2000)'s Aloha Ice Jam (no freestyle world), Warm Up and Untracked | mode 1, event 1, the format, heats and score as SSX 3's; `freestyle` |
+| Free Ride | a free ride world (`<E>_F.BIG`; every course), private lobbies only | mode 4, event 12, `freeride 1`, the session, start and finish rules as SSX 3's; `freeride` |
+
+- Not offered: Big Air (Trick Tutorial: TP's manifest says `bigair`; the online Big Air needs SSX 3's Big Air rules
+  for an imported world, not checked), the head-to-head `rival` world (Tricky's Untracked and Pipedream), Quick Match
+  (SSX 3's courses only: a tester without the packs would never be matched).
+- The Records: Race and Slopestyle boards per course and conversion (LEADERBOARDS.md 14); Free Ride none.
