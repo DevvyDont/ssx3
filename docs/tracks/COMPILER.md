@@ -1782,3 +1782,20 @@ pc/tracks/snowfall.cpp (OG.md 22).*
   changes in each, its version 16 -> 23 and its rules word 0x20019 -> 0x1820019; Elysium (+8 bytes) and Tokyo Megaplex
   (+48) grow by version 19's toggle trigger and target fields (their speed range and delay, 0 / none). Every other
   member is byte-identical. SSX (2000)'s 9 tracks compile byte-identical (no rule set).
+
+## 52. MX: compiler 57, a lap course's radar counts every pass (2026-12-12)
+
+- The HUD's percentage is the radar's course length minus the rider's distance left (cHUDRadar::updateRadarRider),
+  and on a lap course the distance left carries the laps still to ride (pc/tracks track_path_init / track_path_dist).
+  The radar's length was the start path's alone (Megaplex 42,928 cm), so the meter read 0 % until the last pass.
+- A lap course's radar (`paths.build_radar(..., passes, lap, lap_chain, start)`) starts at the riders' start
+  (`paths.start_left`: lane 0 on its track path, or the nearest path when lane 0 lies more than 5 m across it, as the
+  first tick's switch and round TF's track_path_init) and repeats the lap's nodes (the chain from the top path) a lap
+  length on for each further pass; its length = the start's distance left + (passes - 1) x the lap. Nodes before the
+  start keep distances below 0 (the node walk needs the first at 0 or below). Tricky's Megaplex: 439,131 cm (start
+  25,605 + 3 x 137,842; freestyle 455,832); SSX 2000's Megaplex: 448,310 (start 19,343 on line 1 + 3 x 142,989).
+- Proof (review/mx/item3_meter_before_after.png, frames every 1,200): 0 % to the last pass, then 45 % before; 3, 8,
+  18, 27, 36, 42, 51, 61, 67, 73, 80, 90, 95 % after.
+- Changed files: Tokyo Megaplex's _F / _R / _S and SSX 2000's Megaplex _F / _R / _S (their .ssb and .sdb: the race
+  blocks) and both packs' manifests (the worlds' hashes, the converter's). Tricky's other 10 worlds and SSX 2000's
+  other 8 are byte-identical (the release converter, file by file).

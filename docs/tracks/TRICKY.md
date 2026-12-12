@@ -3801,3 +3801,78 @@ and on Tokyo Megaplex the moving metal ramps and the grate at the end of the lap
 
   The open rows lay a trail in the port where Tricky has no spray; Tricky's trail values per surface are not read
   (29.3), so they stay as they are until they are (a memory read of (G2->1840)->36 in the reference PCSX2).
+
+## 45. Tokyo Megaplex: a wipeout in the lap tube, catches after resets, the meter, pads, buttons (MX, 2026-12-12)
+
+The user's 0.7.0 play-test (an online Free Ride; the video stays in the user's backup). Proofs: review/mx/
+(items1_2_logs.txt, item3_meter_before_after.png), Linux -O2 lockstep runs on the release converter's pack.
+
+### 45.1 A wipeout in the tube [verified: 0x140b90, 0x140e98 .. 0x140edc; src/ai/motion/wipeoutmotion.cpp]
+
+- **Cause.** SSX 3's wipeout in the air (cWipeoutMotion, WipeoutMotionState kWMS_Air) flies its air predictor's arc;
+  cRider::applyBoost relaunches the predictor in MS_Air only, so a force's velocity change on a tumbling rider was lost
+  at its next step. A rider that bailed before or in the tube hovered 2-3 m over its bottom until it recovered
+  (2.7 s in the scripted bail); a bail during the lift dropped it back. ZBoost's snap moved a tumbling rider to the top
+  and the predictor put it back below every tick (62 snaps in 1.5 s).
+- **Tricky** copies a wiped-out rider's damped velocity into its wipeout body every frame (LapBoost, rider +23264's
+  +1456 / +1488) before the lift adds to it, so the lift carries a tumbling rider.
+- **Fix (pc/tracks/race.cpp WipeoutBody):** every force's velocity change (Impulse) and ZBoost's snap relaunch the
+  wipeout's predictor from the rider's position and velocity, as cWipeoutMotion::throwRider does in the air; on the
+  ground the wipeout's step already integrated the velocity. A bail before the tube is lifted and snapped to the top
+  at once, and the tube's end pushes it out as a riding rider. Applied to every force, not LapBoost alone: with
+  LapBoost alone a tumbling rider left at the top fell back down the tube, and a falling rider that the tube's ZBoost
+  caught was snapped back to z 0 every tick for good. [I] whether Tricky's Boost / TubeEndBoost move its wipeout body.
+- **Shared:** a tumbling rider in the air inside any force box now feels it (Alaska 7 forces, Merqury 18, Megaplex
+  42). Autopilot races: Alaska and Merqury tick for tick as before; on Megaplex AI rider 3 takes another line from
+  race tick 4,200 (the pinball rooms) and the order changes; rider 0 still finishes at race tick 16,068 with the four
+  passes counted.
+
+### 45.2 A ZBoost catch outlived a reset
+
+- **Cause.** A version-8 ZBoost catches a rider (LapRider::caught) until it reaches the target height, as Tricky's
+  (0x141cd8 clears the byte only there; 0x141c80 / 0x141f98 do not). Tricky's reset fades 0.8 s with the rider's
+  motion running, so the lift goes on and lets go; SSX 3's reset (motion state 3) holds the rider and the forces skip
+  it, so the catch outlived the reset: the twinAirShaft ZBoosts (snap 0, target -120 m) pushed a reset rider straight
+  up with no horizontal speed (90 ticks in the scripted run), and the tube's ZBoost (snap 4 km, target 0) would hold a
+  rider placed below 0 at z 0 for good.
+- **Fix:** a resetting rider's catches end (EndCatches, which logs the reset ending its ZBoost catches); pc/net's Free
+  Ride respawn (the next run from the gate) clears the rider's forces state (PcTracksRiderPlaced). Simulation state in
+  the track page: rolled back with it.
+
+### 45.3 The online Free Ride ran no laps
+
+- LapsOn() had the standalone Free Ride but not pc/net's (PcNetFreeRideOn): an online Free Ride counted its finish
+  line at the first pass and its next run put the rider on the gate 3 s later (the jump back to the start a play test showed).
+  Tricky runs its laps in free ride (FREERIDE.md 5); the online one now does (the descriptor run: the marker 4 -> 3 ->
+  2 -> 1 and three lifts in 200 s, no finish).
+
+### 45.4 The course meter: COMPILER.md 52
+
+### 45.5 The speed pads' sound (open)
+
+- The ADL gives patch 53 to 6 of the conveyor pairs (Base and DoubleGreen at (-35628, -15108), (-31905, -17370),
+  (-36782, -12855), (-34802, -14292), (-28827, -19167), (-10352, -16389)); the others and the Boost volumes have none.
+  Tricky plays it from its object test (0x125088: every joint of the body in the ground state, the board's four 20 cm
+  spheres among them). The port's hit sounds come from SSX 3's static-object test only, which stays above the ground,
+  and SSX 3's ground probe meets the floor under those pads, not the pad (a scripted drop on the (-28827, -19167) pad:
+  the probe reported no instance there). A hook on the ground probe's instance (tried, not landed) gave other
+  objects' sounds (the tube's entrance ramp, patch 18) but never 53. Open: a Tricky-style body test against the pads'
+  collision.
+
+### 45.6 The buttons' press look (open)
+
+- 76 collide scripts (one per button trigger) run, as the doors and pillars they work show: the trigger's Debounce,
+  MakeObject + AddTexFlip (StartId 0, 3.5 fps) and Signal 301 (frame 1) on the face (Mdl_Button_BEntrance), its 1 s
+  Debounce. The faces' material has a 2-frame flipbook (textures 50, 69). Not checked at run time: whether the flip
+  shows (the face's modifier, its material count, the drawn record).
+
+### 45.7 Gates (fork 265d69c4 + MX's 2 commits; Linux -O2 lockstep unless noted)
+
+- Megaplex race (autopilot, the release converter's pack): rider 0 finishes at race tick 16,068, the four passes
+  counted; Alaska and Merqury races tick for tick as before; Tricky's other compiled worlds byte-identical
+  (COMPILER.md 52). Rebased onto round TS (078d06d0): only compile.py's version comment met; the builds again below.
+- elf_check byte-identical; fmt / override / trap / ODR clean; pun_check 91 283 55 0 1; Linux -O2 / -O0 and win32
+  link; classic race identical at -O0 and -O2 (3,000 race ticks); net self-test PASSED; sync test on Megaplex (K 8,
+  wrong guesses every 2nd rollback, to race tick 8,100: 12 lifts) 0 failures over 9,000 rollbacks.
+- tools/online/track_check.sh on Megaplex (Linux server + client, UDP): the race 804 hashes, 0 bad, PASS; the free
+  ride 299 hashes, 0 bad, PASS, both riders counting the lap markers (4 -> 3 -> 2) with no finish at the first pass.
