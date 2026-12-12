@@ -21,6 +21,9 @@
 #   (race_sandbox.py; no-new-privileges below is what it needs). hub.env's SSX3_INTERNAL_WRITES=1 turns on the internal
 #   API's writes (off until the user and the website decide: OPS.md 14). Round P12b: hub.env's SSX3_WEB_UID (the
 #   website's user's uid) makes the internal API answer only that uid (start-hub's --internal-uid).
+# - Round TO (OPS.md 18): /srv/ssx3/packs (root:ssx3 0750; the Track Packs converted from the box's own discs:
+#   ssx3-ops packs-build) is mounted read-only at /packs; start-hub passes /packs/current to the hub when it is there,
+#   and each pack race's server reads its pack through its sandbox (--ro). Disc data: never served or backed up.
 [Unit]
 Description=SSX 3 online alpha: the hub and its race servers
 Documentation=file:///usr/local/share/ssx3/OPS.md
@@ -40,6 +43,7 @@ ExecStart=/usr/bin/docker run --rm --name ssx3-hub --pull never --init --network
     -e SSX3_INTERNAL_WRITES -e SSX3_WEB_UID \
     -e SSX3_ISO=/discs/ssx3_usa.iso \
     -v /srv/ssx3/discs:/discs:ro \
+    -v /srv/ssx3/packs:/packs:ro \
     -v /srv/ssx3/current:/opt/ssx3:ro \
     -v /srv/ssx3/state:/state \
     -v /srv/ssx3/runs:/runs \

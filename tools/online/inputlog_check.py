@@ -175,11 +175,16 @@ def rerun(a, log_path, head, desc, out):
                 "SSX3_GFX": "null", "SSX3_MOVIES": "0", "SSX3_INTRO_MOVIES": "0",
                 "SSX3_CTL": os.path.join(out, "server.ctl"), "SSX3_SAVE_DIR": os.path.join(out, "server"),
                 "SSX3_SETTINGS": os.path.join(out, "server", "settings.ini"), "SSX3_CRASH_DIR": out})
+    # round TO: a Track Packs race (its descriptor's track line) re-runs on its pack from --packs (the hub's set)
+    m = re.search(rb"^track (ssx|tricky) [A-Z0-9_]+ ", desc, re.M)
+    pack = os.path.join(os.path.realpath(a.packs), m.group(1).decode()) if m and a.packs else ""
+    if pack:
+        env["SSX3_MOUNTS"] = pack
     exe = os.path.abspath(a.server)
     argv = [exe]
     if a.sandbox:
         argv = [sys.executable, "-I", os.path.abspath(a.sandbox), "--race", out, "--ro",
-                os.path.dirname(os.path.abspath(a.iso)), "--", exe]
+                os.path.dirname(os.path.abspath(a.iso))] + (["--ro", pack] if pack else []) + ["--", exe]
     limit = a.timeout or 180 + int(head.get("ticks", 0)) // 60
     t0 = time.time()
     with open(os.path.join(out, "server.log"), "wb") as err:
@@ -283,6 +288,8 @@ def main():
     ap.add_argument("--logs", help="the kept logs' folder (default: inputlogs/ beside --records)")
     ap.add_argument("--epoch", help="the epoch checked (default: the records' current; refuses a log of another)")
     ap.add_argument("--sandbox", help="race_sandbox.py: run the server through it, as the hub does")
+    ap.add_argument("--packs", default="", help="round TO: the hub's pack set (DIR/<game>/: a Track Packs race's "
+                    "track, mounted read only)")
     ap.add_argument("--out", help="the scratch folder (default: a temp folder, removed unless --keep)")
     ap.add_argument("--keep", action="store_true", help="keep the scratch folder")
     ap.add_argument("--timeout", type=int, default=0, help="seconds for the re-run (default 180 + 1 per 60 ticks)")

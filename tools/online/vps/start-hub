@@ -25,6 +25,10 @@
 # release and /discs, writes only its own runs/ folder and /tmp; not /state, /crash or /web/sock; no ptrace of the hub),
 # and the admin socket answers root only (--admin-uid 0: `sudo ssx3-ops admin`), since Landlock cannot stop a race
 # server's connect() to a pathname socket on the box's kernel. A kernel without Landlock: no race starts.
+# Round TO (OPS.md 18, HUB.md 47): the box's Track Packs (the unit mounts /srv/ssx3/packs read only at /packs;
+# `ssx3-ops packs-build` converts the box's discs with the release's converter, release-use points packs/current at
+# that set): --packs /packs/current when it is there; the hub reads its manifests (the lobbies' Track Packs tracks)
+# and each pack race's server mounts its pack read only (SSX3_MOUNTS; the sandbox's --ro). None there: SSX 3's only.
 # The admin's commands: `sudo ssx3-ops admin ...` (the socket state/admin.sock) or `sudo ssx3-ops ctl LINE`.
 set -eu
 R=/opt/ssx3
@@ -39,6 +43,7 @@ set --
 [ -z "${SSX3_INTERNAL_SOCK:-}" ] || set -- --internal-sock "$SSX3_INTERNAL_SOCK" --internal-secret -
 [ "${SSX3_INTERNAL_WRITES:-0}" != 1 ] || set -- "$@" --internal-writes
 [ -z "${SSX3_WEB_UID:-}" ] || set -- "$@" --internal-uid "$SSX3_WEB_UID"
+[ ! -d /packs/current ] || set -- "$@" --packs /packs/current
 exec python3 $R/hub/hub_stub.py --alpha --http "$http" --discord-env "$denv" \
     --race-addr "${SSX3_RACE_ADDR:?hub.env: SSX3_RACE_ADDR (the box public IPv4 address)}" --race-bind 0.0.0.0 \
     --race-ports "${SSX3_RACE_PORTS:-37400-37403}" --max-races "${SSX3_MAX_RACES:-4}" \

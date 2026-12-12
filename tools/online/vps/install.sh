@@ -20,6 +20,8 @@ install -d -o ssx3 -g ssx3 -m 0700 /srv/ssx3/state /srv/ssx3/crash
 install -d -o ssx3 -g ssx3 -m 0750 /srv/ssx3/runs
 install -d -o root -g root -m 0700 /srv/ssx3/backup
 [ -d /srv/ssx3/discs ] || install -d -o ssx3 -g ssx3 -m 0750 /srv/ssx3/discs
+# round TO: the Track Packs converted from the discs (ssx3-ops packs-build; the unit mounts it read only)
+install -d -o root -g ssx3 -m 0750 /srv/ssx3/packs
 install -d -o root -g root -m 0755 /srv/www
 install -d -o root -g caddy -m 0750 /srv/www/alpha
 install -d -o root -g root -m 0700 /etc/ssx3

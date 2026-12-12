@@ -17,7 +17,15 @@
 #   ssx3-ops web ...                   the website (web/deploy: ssx3-web-ops; `ssx3-ops web help`)
 #   ssx3-ops backup | backups | restore FILE   (state/; round LB1: the records file as the hub's consistent copy)
 #   ssx3-ops cleanup                   runs/ after 14 days, crash/ after 30
-#   ssx3-ops release-add DIR ID | release-use ID | releases
+#   ssx3-ops release-add DIR ID | release-use ID | releases   (round TO: release-add builds the release's Track
+#                                      Packs when its converter is new: packs-build; release-use points packs/current
+#                                      at them, and the hub restarts on them)
+#   ssx3-ops packs-build [ID|DIR] [--force] [--out ROOT]   round TO: the Track Packs the hub's lobbies offer:
+#                                      release ID's converter (current's; DIR: a release folder, a staging test's)
+#                                      converts the box's SSX Tricky and SSX (2000) discs into ROOT/<converter16>/
+#                                      {tricky,ssx}/ (ROOT: packs/) in the runtime image (no network, one core), then
+#                                      checks them (--force: with races running). Private disc data
+#   ssx3-ops packs                     the pack sets, packs/current, and each manifest's check
 #   ssx3-ops image                     rebuild the runtime image (ubuntu:24.04's updates come in)
 #   ssx3-ops pauses [SECONDS]          the host's pauses, the steal measured over SECONDS (60; round VF)
 #   ssx3-ops inputlog-check RUN_ID [--release ID] [ARG...]   round L4: re-run a run's kept input log with the
@@ -104,6 +112,96 @@ host_pauses() {   # host_pauses SECONDS: the steal's sample over SECONDS
                 (ta ? 100 * x[9] / ta : 0), up / 86400, (tb > ta ? 100 * (y[9] - x[9]) / (tb - ta) : 0), secs }'
 }
 
+# Round TO (notes/online/OPS.md section 18): the box's Track Packs, converted from its own discs (/srv/ssx3/discs) by
+# the release's converter (releases/ID/converter/: the zip's converter/tools/, its VERSION) in the runtime image (the
+# client's CPython 3.12, as round TP proved byte-identical to the game's), into packs/<the converter's 16 hex>/; the
+# hub reads packs/current (start-hub's --packs) and its race servers mount the race's pack read only. Disc data:
+# root:ssx3 0750/0640, never served, never in a backup (backup takes state/ only), never in a download.
+PACK_DISCS="tricky:ssx_tricky_usa.iso ssx:ssx_usa.cue"
+packs_check() {   # packs_check DIR RELEASE: each pack's manifest against its files (convert_pack.py --check)
+    local d=$1 rel=$2 g n=0 bad=0
+    for g in tricky ssx; do
+        [ -f "$d/$g/manifest.json" ] || continue
+        n=$((n + 1))
+        docker run --rm --pull never --network none --user "${SSX3_UID:?}:${SSX3_GID:?}" --read-only \
+            --cap-drop ALL --security-opt no-new-privileges --log-driver none --memory 1g \
+            -v "$rel/converter":/conv:ro -v "$d":/packs:ro "${SSX3_IMAGE:-ssx3-alpha:current}" \
+            python3 -I /conv/tools/tracks/convert_pack.py --check "/packs/$g" || bad=1
+    done
+    [ $n -gt 0 ] && [ $bad = 0 ]
+}
+packs_build() {
+    local id= force=0 out=$ROOT/packs rel v dst g img rc
+    while [ $# -gt 0 ]; do
+        case $1 in --force) force=1;; --out) out=${2:?--out ROOT}; shift;; *) id=$1;; esac
+        shift
+    done
+    if [[ $id == /* ]]; then            # a release folder (a staging test: OPS.md 18)
+        [ -d "$id" ] || die "packs-build: no folder $id"
+        rel=$(readlink -f "$id")
+    elif [ -n "$id" ]; then
+        [[ $id =~ ^[A-Za-z0-9][A-Za-z0-9.+_-]*$ ]] && [ -d "$ROOT/releases/$id" ] || die "packs-build: no release $id"
+        rel=$ROOT/releases/$id
+    else
+        rel=$(readlink -f $ROOT/current)
+    fi
+    if [ ! -f "$rel/converter/VERSION" ]; then
+        echo "packs-build: release $(basename "$rel") carries no converter (before round TO): no Track Packs"
+        return 0
+    fi
+    v=$(tr -dc '0-9a-f' < "$rel/converter/VERSION")
+    [ ${#v} = 64 ] || die "packs-build: $rel/converter/VERSION is not a converter version"
+    dst=$out/${v:0:16}
+    if [ -d "$dst" ] && packs_check "$dst" "$rel" > /dev/null 2>&1; then
+        echo "packs-build: $dst is in place (converter ${v:0:16})"
+        return 0
+    fi
+    [ "$(races)" = 0 ] || [ $force = 1 ] \
+        || die "packs-build: $(races) races running: build between races (a core for 10-20 min), or --force"
+    install -d -o root -g ssx3 -m 0750 "$out"
+    rm -rf -- "${dst:?}.tmp"
+    install -d -o "${SSX3_UID:?}" -g "${SSX3_GID:?}" -m 0750 "$dst.tmp"
+    for g in $PACK_DISCS; do
+        img=${g#*:} g=${g%%:*}
+        if [ ! -f "/srv/ssx3/discs/$img" ]; then echo "packs-build: no /srv/ssx3/discs/$img: no $g pack"; continue; fi
+        echo "packs-build: $g from $img (converter ${v:0:16}) ..."
+        docker run --rm --pull never --network none --user "$SSX3_UID:$SSX3_GID" --read-only \
+            --tmpfs /tmp:rw,nosuid,nodev,size=256m --cpus 1 --memory 1500m --memory-swap 1500m --pids-limit 64 \
+            --cap-drop ALL --security-opt no-new-privileges --log-driver none -v /srv/ssx3/discs:/discs:ro \
+            -v "$rel/converter":/conv:ro -v "$dst.tmp":/out "${SSX3_IMAGE:-ssx3-alpha:current}" \
+            nice -n 10 python3 -I /conv/tools/tracks/convert_pack.py --pack "$g" --image "/discs/$img" \
+            --out "/out/$g" --work "/out/$g.work" --log "/out/$g.log" && rc=0 || rc=$?
+        [ $rc = 0 ] || die "packs-build: $g: the converter's exit $rc ($dst.tmp/$g.log; remove $dst.tmp after)"
+    done
+    packs_check "$dst.tmp" "$rel" || die "packs-build: the check failed ($dst.tmp kept for its logs)"
+    rm -rf -- "${dst:?}.tmp"/*.work
+    chown -R root:ssx3 "$dst.tmp"
+    find "$dst.tmp" -type d -exec chmod 0750 {} + && find "$dst.tmp" -type f -exec chmod 0640 {} +
+    rm -rf -- "${dst:?}"
+    mv -T "$dst.tmp" "$dst"
+    echo "packs-build: $dst ($(du -sm "$dst" | cut -f1) MB); release-use points packs/current at it"
+}
+packs_use() {     # packs_use RELEASE_DIR: packs/current -> the release's set, when it is built (else left as it is)
+    local rel=$1 v
+    [ -f "$rel/converter/VERSION" ] || return 0
+    v=$(tr -dc '0-9a-f' < "$rel/converter/VERSION")
+    if [ -d "$ROOT/packs/${v:0:16}" ]; then
+        ln -sfn "${v:0:16}" $ROOT/packs/current.new && mv -Tf $ROOT/packs/current.new $ROOT/packs/current
+        echo "packs: current -> ${v:0:16}"
+    else
+        echo "packs: no set for converter ${v:0:16} (ssx3-ops packs-build $(basename "$rel")): packs/current unchanged"
+    fi
+}
+packs_list() {
+    local d
+    echo "packs/current -> $(readlink $ROOT/packs/current 2>/dev/null || echo none)"
+    for d in "$ROOT"/packs/*/; do
+        [ -d "$d" ] && [ ! -L "${d%/}" ] || continue
+        echo "$(basename "$d"): $(du -sm "$d" | cut -f1) MB"
+        packs_check "${d%/}" "$(readlink -f $ROOT/current)" 2>&1 | sed 's/^/  /' || true
+    done
+}
+
 # Round L4 (notes/online/OPS.md section 17): a kept input log re-run by the running release's own race server, in the
 # hub's image as the hub runs it (Landlock: race_sandbox.py), with no network, against a copy of the records (the
 # hub's consistent copy: `records backup`); the scratch folder (/srv/ssx3/loadtest/inputlog-RUN) is removed after.
@@ -140,9 +238,11 @@ print(r[0] if r and r[0] else "")' "$T/state/results.db" "$run")
     docker run --rm --pull never --init --network none --user "$U:$G" --read-only \
         --tmpfs /tmp:rw,nosuid,nodev,size=256m --memory 2500m --memory-swap 2500m --pids-limit 512 --cap-drop ALL \
         --security-opt no-new-privileges --log-driver none -v /srv/ssx3/discs:/discs:ro -v "$R":/opt/ssx3:ro \
-        -v "$T/state":/state:ro -v "$T/runs":/runs "$IMG" python3 -I /opt/ssx3/inputlog_check.py \
+        -v "$T/state":/state:ro -v "$T/runs":/runs -v $ROOT/packs:/packs:ro "$IMG" \
+        python3 -I /opt/ssx3/inputlog_check.py \
         --server /opt/ssx3/ssx3_server --iso /discs/ssx3_usa.iso --records /state/results.db --run "$run" \
-        --sandbox /opt/ssx3/race_sandbox.py --out /runs/check "$@" && rc=0 || rc=$?   # (0 MATCH, 1 MISMATCH, 3 refused)
+        --sandbox /opt/ssx3/race_sandbox.py --out /runs/check $(grep -q -- '--packs' "$R/inputlog_check.py" \
+        && [ -d $ROOT/packs/current ] && echo "--packs /packs/current") "$@" && rc=0 || rc=$?   # (0 MATCH, 1, 3)
     rm -rf -- "${T:?}"
     return $rc
 }
@@ -227,6 +327,10 @@ release_add() {
     chmod 0640 $ROOT/releases/$id.tmp/SHA256SUMS
     mv $ROOT/releases/$id.tmp $ROOT/releases/$id
     echo "release $id added"
+    # round TO: its Track Packs, when its converter is new (between races; else `ssx3-ops packs-build ID` later)
+    if [ -f $ROOT/releases/$id/converter/VERSION ]; then
+        (packs_build "$id") || echo "release-add: its packs aren't built: ssx3-ops packs-build $id (between races)"
+    fi
 }
 
 release_use() {
@@ -234,6 +338,7 @@ release_use() {
     [ -d $ROOT/releases/$id ] || die "no release $id"
     (cd $ROOT/releases/$id && sha256sum --quiet -c SHA256SUMS) || die "release $id: its files differ from SHA256SUMS"
     ln -sfn "releases/$id" $ROOT/current.new && mv -Tf $ROOT/current.new $ROOT/current
+    packs_use $ROOT/releases/$id        # round TO: the hub reads packs/current (start-hub --packs)
     systemctl restart $UNIT
     echo "release $id in use; hub restarted"
 }
@@ -272,8 +377,10 @@ case $cmd in
     releases) ls -l $ROOT/releases/; echo "current -> $(readlink $ROOT/current 2>/dev/null || echo none)" ;;
     pauses) host_pauses "${1:-60}" ;;
     inputlog-check) inputlog_check "$@" ;;
+    packs-build) packs_build "$@" ;;
+    packs) packs_list ;;
     image)
         docker build --network host --pull -t "ssx3-alpha:$(date -u +%Y%m%d)" -t ssx3-alpha:current $SHARE/image
         echo "image rebuilt; restart the hub (ssx3-ops restart) between races to use it" ;;
-    *) sed -n '2,26p' "$0"; exit 2 ;;
+    *) sed -n '2,34p' "$0"; exit 2 ;;
 esac

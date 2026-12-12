@@ -4,7 +4,7 @@
 # no-new-privileges, Docker's default seccomp profile, the 256 MB /tmp). Run as root on the box, from a copy of
 # tools/online/vps:
 #
-#   sudo ./sandbox_check.sh [RELEASE_DIR]       # default /srv/ssx3/current; a release with race_sandbox.py
+#   sudo ./sandbox_check.sh [RELEASE_DIR] [PACK_SET]   # default /srv/ssx3/current, /srv/ssx3/packs/current
 #
 # 1. The box: the kernel, its LSMs (landlock among them), Yama's ptrace_scope, Docker's version.
 # 2. In the container: the kernel's Landlock ABI as the race servers see it (Docker's seccomp could refuse the calls).
@@ -16,11 +16,16 @@
 #    (connect() to a pathname socket: 9; signals: 6; TCP: 4) is printed as "info".
 # 4. In the container: the release's ssx3_server through the launcher, as the hub starts it, with no race descriptor:
 #    it must load (its libraries, the disc's sha1 OK, its runs/ folder written) and stop at "SSX3_RACE: cannot read".
+# 5. Round TO (OPS.md 18): the Track Packs (PACK_SET, default /srv/ssx3/packs/current; skipped when there is none),
+#    mounted read only as the unit mounts /srv/ssx3/packs: a sandboxed child given a pack as --ro (as the hub gives a
+#    pack race's server) reads its manifest and a world file and is refused a write there; and a copy of the manifest
+#    in a scratch folder the container may write is still refused to it (Landlock's own --ro, not only the mount's).
 # Prints PASS or FAIL; the scratch folder is removed. A full race through the launcher: release_race.sh (OPS.md 12).
 set -uo pipefail
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo)"; exit 1; }
 R=${1:-/srv/ssx3/current}
 R=$(readlink -f "$R")
+PS=$(readlink -f "${2:-/srv/ssx3/packs/current}" 2>/dev/null || true)
 [ -f "$R/race_sandbox.py" ] \
     || { echo "sandbox_check: $R has no race_sandbox.py (a release of round P12 or later)"; exit 1; }
 # shellcheck disable=SC1091
@@ -70,6 +75,50 @@ done
 [ -d $T/runs/p12_start/server/mc0 ] && echo "ok: it made its memory card folder in its runs/ folder" \
     || { echo "FAIL: no server/mc0 in its runs/ folder"; bad=1; }
 grep -a 'FATAL\|denied\|Permission' $L | grep -v 'SSX3_RACE: cannot read\|^\[sandbox\]' | head -5
+echo "== Track Packs (round TO): a race server reads its pack, never writes it"
+if [ -n "$PS" ] && { [ -f "$PS/tricky/manifest.json" ] || [ -f "$PS/ssx/manifest.json" ]; }; then
+    g=tricky; [ -f "$PS/$g/manifest.json" ] || g=ssx
+    w=$(cd "$PS/$g/DATA/WORLDS" && ls | head -1)
+    install -d -o "$U" -g "$G" -m 0750 $T/runs/to_pack $T/packrw
+    cp "$PS/$g/manifest.json" $T/packrw/
+    cat > $T/runs/to_pack/probe.py <<'PY'
+import errno
+import sys
+d, world, rw = sys.argv[1], sys.argv[2], sys.argv[3]
+def t(f):
+    try:
+        f()
+        return "ok"
+    except OSError as e:
+        return errno.errorcode.get(e.errno, str(e.errno))
+print("manifest read:", t(lambda: open(d + "/manifest.json", "rb").read(1)))
+print("world read:", t(lambda: open(d + "/DATA/WORLDS/" + world, "rb").read(1)))
+print("pack write:", t(lambda: open(d + "/sandbox_probe", "w")))
+print("pack manifest write:", t(lambda: open(d + "/manifest.json", "r+b")))
+print("rw copy write:", t(lambda: open(rw + "/manifest.json", "r+b")))
+print("rw new file:", t(lambda: open(rw + "/sandbox_probe", "w")))
+print("race folder write:", t(lambda: open("/runs/to_pack/probe.txt", "w").write("x")))
+PY
+    chown -R "$U:$G" $T/packrw $T/runs/to_pack
+    out=$(docker run --rm --pull never --init --network none --user "$U:$G" --read-only \
+        --tmpfs /tmp:rw,nosuid,nodev,size=64m --cap-drop ALL --security-opt no-new-privileges --log-driver none \
+        -v "$R":/opt/ssx3:ro -v "$PS":/packs/set:ro -v $T/packrw:/packs/rw -v $T/runs:/runs "$IMG" sh -c '
+        python3 -I -c "open(\"/packs/rw/outside\", \"w\").write(\"x\")" && echo "outside the sandbox: rw writable"
+        exec python3 -I /opt/ssx3/race_sandbox.py --race /runs/to_pack --ro "/packs/set/$1" --ro /packs/rw \
+            -- /usr/bin/python3 -I /runs/to_pack/probe.py "/packs/set/$1" "$2" /packs/rw' sh "$g" "$w" 2>&1)
+    printf '%s\n' "$out" | grep -v '^\[sandbox\]' | sed 's/^/  /'
+    for want in 'outside the sandbox: rw writable' 'manifest read: ok' 'world read: ok' 'race folder write: ok'; do
+        printf '%s\n' "$out" | grep -q "^$want" && echo "ok: $want" || { echo "FAIL: no '$want'"; bad=1; }
+    done
+    for no in 'pack write' 'pack manifest write' 'rw copy write' 'rw new file'; do
+        r=$(printf '%s\n' "$out" | sed -n "s/^$no: //p")
+        if [ "$r" = EACCES ] || [ "$r" = EROFS ] || [ "$r" = EPERM ]; then echo "ok: $no refused ($r)"
+        else echo "FAIL: $no: ${r:-no answer}"; bad=1; fi
+    done
+    [ ! -e "$PS/$g/sandbox_probe" ] || { echo "FAIL: a file appeared in the pack"; bad=1; }
+else
+    echo "info: no pack set at ${2:-/srv/ssx3/packs/current}: skipped"
+fi
 rm -rf -- "${T:?}"
 echo "== the running hub's admin socket (--admin-uid 0): root answered, the race servers' uid refused"
 if [ "$(docker inspect -f '{{.State.Running}}' ssx3-hub 2>/dev/null)" = true ]; then

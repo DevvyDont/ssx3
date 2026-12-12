@@ -31,7 +31,9 @@
 # 6. Round DP2: the alpha VPS's release folder, DIR/<id>/vps/<id>: start-hub, ssx3_server (the clean server: it reads
 #    the disc at SSX3_ISO, as the client does), race_sandbox.py (round P12: the Landlock launcher start-hub starts every
 #    race server through), inputlog_check.py (round L4: ssx3-ops inputlog-check), hub/hub_stub.py and hub/hub_admin.py
-#    (the fork commit's), and
+#    (the fork commit's), converter/ (round TO: the zip's converter/tools/ and converter/VERSION, its converter
+#    version: `ssx3-ops packs-build` converts the box's own Tricky and SSX (2000) discs with it, the Track Packs the
+#    hub's lobbies offer; the box's python is its runtime image's CPython 3.12) and
 #    release.env (SSX3_BUILDS = the id, SSX3_DATA = the disc's data hash). Deploy it (notes/online/OPS.md 3):
 #    `scp -r DIR/<id>/vps/<id> ssx-vps:/tmp/`, then on the box `sudo ssx3-ops release-add /tmp/<id> <id>`, maintenance
 #    on, `sudo ssx3-ops release-use <id>`, maintenance off.
@@ -189,6 +191,12 @@ cp "$FORK/tools/online/vps/start-hub" "$R/ssx3_server" "$FORK/tools/online/race_
 cp "$FORK/tools/online/inputlog_check.py" "$V/"     # round L4: ssx3-ops inputlog-check (OPS.md section 17)
 cp "$FORK/tools/online/hub_stub.py" "$FORK/tools/online/hub_admin.py" "$V/hub/"
 chmod 0755 "$V/start-hub" "$V/ssx3_server"
+# round TO: the converter the game ships, for the box's own packs (ssx3-ops packs-build; OPS.md section 18)
+mkdir -p "$V/converter"
+cp -r "$S/converter/tools" "$V/converter/"
+python3 -I "$FORK/tools/tracks/convert_pack.py" --version > "$V/converter/VERSION"
+[ "$(python3 -I "$V/converter/tools/tracks/convert_pack.py" --version)" = "$(cat "$V/converter/VERSION")" ] \
+    || die "the VPS folder's converter is not the commit's (converter/VERSION)"
 cat > "$V/release.env" <<EOF
 # release $ID (tools/pc/release.sh): fork $(git -C "$FORK" rev-parse HEAD)
 SSX3_BUILDS=$ID
