@@ -111,6 +111,15 @@ struct sGfxDraw {
      */
     int mProj;
     int mFx;
+    /**
+     * Round AR1: 1 when the immediate triangles were projected from the 3D world (cPCGraphicsMan::addDraw or
+     * addLines under a perspective viewport: through screenWorld, whose x carry the frame's Hor+ factor). They
+     * belong to the 3D space in every layer (classifyOverlay leaves them kGfxOverlayNone): the front end's riders
+     * draw their attached emitters (the bolt-on hand flares) in 2D layers (cAttachedEmitterFX::render: the rider's
+     * draw layer + 1, or 22), and the native 2D layout moved them off the riders on a wide picture. In a 2D layer such
+     * a draw keeps the 2D layers' texture LOD (no scene LOD shift in the D3D11 back end): the PS2's mip, as before.
+     */
+    unsigned char mProjected;
 };
 /** sGfxDraw::mOverlay: how a 2D-layer draw sits on a picture wider than 4:3 (cPCGraphicsMan::classifyOverlay). */
 enum eGfxOverlay {

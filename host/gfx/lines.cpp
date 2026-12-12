@@ -76,6 +76,7 @@ int cPCGraphicsMan::addLines(const void* vertsp, int n, int flat, int noBlend)
     sGfxVertex* out = GfxDrawListAdd(&mList, st, segs * 6, words, viewIndex(screenWorld()));
     if (!out)
         return 0;
+    mList.mDraws[mList.mNumDraws - 1].mProjected = !mViewport.mOrthographic;   // round AR1 (addDraw's rule)
     tagProj(screenWorld(), mList.mNumDraws - 1);
     for (int i = 1; i < n; i++) {
         const sLineVertex& a = lv[i - 1];

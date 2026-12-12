@@ -3607,8 +3607,9 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
         if (count <= 0 || !GfxImmediateEnabled())
             continue;
         bindKind(kBoundTriangles);
-        if (draw.mOverlay == kGfxOverlayNone)
-            setSpace(mScene, mFrameW, mFrameH, sceneLod);
+        if (draw.mOverlay == kGfxOverlayNone)   // round AR1: a projected draw in a 2D layer (an FE rider's flares)
+            setSpace(mScene, mFrameW, mFrameH,  // keeps the 2D layers' texture LOD (no scene shift), as before
+                     draw.mProjected && ((draw.mSortState[2] >> 5) & 31) >= 9 ? 0.0f : sceneLod);
         else if (draw.mOverlay == kGfxOverlayExtendLeft || draw.mOverlay == kGfxOverlayExtendRight) {
             const sSpace& bar = mExtend[draw.mOverlay == kGfxOverlayExtendRight];
             if (bar.mNx <= 0.0f)

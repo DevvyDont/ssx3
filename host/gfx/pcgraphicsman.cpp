@@ -555,7 +555,9 @@ int cPCGraphicsMan::scissorIndex()
 
 /**
  * Queues a draw of @p numVertices with the current draw state, as the PS2 slots queue a defer record: the scissor
- * index goes into word 2 of the game's current draw state, then the state is copied with the view index.
+ * index goes into word 2 of the game's current draw state, then the state is copied with the view index. Round AR1:
+ * under a perspective viewport the draw is marked projected (sGfxDraw::mProjected: its callers place it through
+ * screenWorld), so it stays in the 3D space whatever its layer.
  */
 sGfxVertex* cPCGraphicsMan::addDraw(int numVertices, int perspective)
 {
@@ -564,7 +566,10 @@ sGfxVertex* cPCGraphicsMan::addDraw(int numVertices, int perspective)
     unsigned int words[5];
     memcpy(words, ds->m_bitGroups, sizeof ds->m_bitGroups);
     memcpy(&words[4], &ds->m_textureState, sizeof words[4]);
-    return GfxDrawListAdd(&mList, stateFor(perspective), numVertices, words, viewIndex(screenWorld()));
+    sGfxVertex* v = GfxDrawListAdd(&mList, stateFor(perspective), numVertices, words, viewIndex(screenWorld()));
+    if (v)
+        mList.mDraws[mList.mNumDraws - 1].mProjected = !mViewport.mOrthographic;
+    return v;
 }
 
 /**

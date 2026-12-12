@@ -196,6 +196,7 @@ sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int
     d->mSortView = sortView;
     d->mProj = -1;
     d->mFx = -1;
+    d->mProjected = 0;
     sGfxVertex* v = list->mVertices + list->mNumVertices;
     list->mNumVertices += numVertices;
     if (sMarkKey)                   // round N8: a world mark's draw (its own entry: the pacer pairs them by key)

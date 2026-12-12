@@ -26,6 +26,10 @@
  * - Round N3L: marks placed from the 3D world (the online nametags, under uigroups.cpp's world tag) form no group and
  *   take no edge: the 4:3 layout centred, where their world points are (kGfxOverlayWorld), drawn up to the picture's
  *   edges, as the world is, not cut at the 4:3 area's.
+ * - Round AR1: draws projected from the 3D world (sGfxDraw::mProjected: particles, sprites, strips and lines queued
+ *   under a perspective viewport) are not 2D in any layer. Their x already carry the Hor+ factor, so they stay in the
+ *   3D space with the models they belong to: a front-end rider's hand flares (its attached emitters, drawn at the
+ *   rider's layer + 1 or 22) sat at 3/4 of the hand's distance from the picture's centre at 16:9.
  */
 
 #include <stdio.h>
@@ -219,6 +223,8 @@ void cPCGraphicsMan::classifyOverlay()
             d->mOverlay = kGfxOverlayWorld;
             continue;
         }
+        if (d->mProjected)                      // round AR1: projected from the world (an FE rider's hand flares):
+            continue;                           // the 3D space, as the models it is attached to
         float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, u0 = 1e9f, u1 = -1e9f;
         for (int k = 0; k < d->mNumVertices; k++) {
             const sGfxVertex& v = mList.mVertices[d->mFirstVertex + k];
@@ -488,6 +494,10 @@ void cPCGraphicsMan::logOverlay(int numItems)
     for (int i = 0; i < mList.mNumDraws; i++) {
         const sGfxDraw& d = mList.mDraws[i];
         const sGfxUiTag* t = GfxUiTag(d.mUiTag);
+        if (d.mProjected && d.mRecord < 0 && ((d.mSortState[2] & 0x3E0u) >> 5) >= 9)   // round AR1: 3D in a 2D layer
+            HostLog("ui", "  projected draw %d layer %u tex %d verts %d screen %08x thing %08x", i,
+                    (d.mSortState[2] & 0x3E0u) >> 5, d.mState.mTexture, d.mNumVertices, t ? t->mScreenHash : 0u,
+                    t ? t->mThingHash : 0u);
         if (d.mOverlay == kGfxOverlayFull || d.mOverlay == kGfxOverlayImage || d.mOverlay >= kGfxOverlayStretch)
             HostLog("ui", "  wide draw %d %s tex %d %dx%d screen %08x thing %08x", i, ClassName(d.mOverlay),
                     d.mState.mTexture, validTexture(d.mState.mTexture) ? mTextures[d.mState.mTexture].mWidth : 0,
