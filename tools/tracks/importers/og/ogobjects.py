@@ -361,6 +361,7 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
     records, rec_of = [], {}
     colors = bytearray()
     dropped, triggers, chains, empty_body, unlit, ride = Counter(), Counter(), 0, 0, 0, Counter()
+    posed_n = 0
 
     def kind(cell, k):
         return (names.get((cell, k)) or 'instance').rstrip('0123456789').rstrip('_') or 'instance'
@@ -420,12 +421,19 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                     records[rec_of[key]]['report'] = True    # its hits run its collide script (IR 1.30)
             rec = rec_of.get(key, -1) if key else -1
         twin = not drawn and (cell, k) in twins
+        # an undrawn solid whose model's meshes are animated (round TF, OG.md 27.1: Mesa's bridge deck, Megaplex's arch
+        # door walls): the collision walk 0x21ed5c tests each mesh in its own frame (the rest matrix 0x21a900, or its
+        # animation node's pose), so the instance keeps its model, hidden, for the compiler's node frames and its
+        # start chain's animation; without it the collision lay unposed (Mesa's deck 10-27 m under the bridge)
+        posed = not drawn and rec >= 0 and not twin and ins['method'] in (M_MESH, M_BOX) and \
+            len(ir_models[ins['model']]) == 1 and any(r['anim'] != wdr.NONE for r in models[ins['model']]['meshes'])
+        posed_n += posed
         if not drawn and rec < 0 and not twin:
             (triggers if ins['flags'] & F_HITS else dropped)[kind(cell, k)] += 1
             continue
         lit = all(math.isfinite(x) for x in ins['light_dirs'] + ins['light_colours'])
         unlit += drawn and not lit
-        for g, mi in enumerate(ir_models[ins['model']] if drawn or twin else [-1]):
+        for g, mi in enumerate(ir_models[ins['model']] if drawn or twin or posed else [-1]):
             col = -1
             if mi >= 0:
                 col = len(colors) // 4
@@ -433,8 +441,8 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                     bytes([SKY_GREY, SKY_GREY, SKY_GREY, 0x80] * len(model_normals[mi]))
             showoff = (cell, k) in tail
             out.instances.append((*ins['matrix'], 1.0, mi, col, rec if g == 0 else -1, 0,
-                                  irmod.IF_HIDDEN if twin else 0, MODE_FREESTYLE if showoff else irmod.MODES_ALL,
-                                  0, 0))
+                                  irmod.IF_HIDDEN if twin or posed else 0,
+                                  MODE_FREESTYLE if showoff else irmod.MODES_ALL, 0, 0))
             src = {'model': ins['model'], 'flags': ins['flags'], 'method': ins['method'], 'slots': ins['slots'],
                    'name': names.get((cell, k))}
             if showoff:
@@ -447,6 +455,8 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                 src['group'] = g
             if twin:
                 src['twin'] = 'debris'
+            if posed:
+                src['posed'] = 'og:%s:elf:0x21ed5c' % SERIAL_ELF    # hidden: its model places its collision
             prov['instances'].append({'id': sid, 'src': src})
     # the sky: one section-1 instance of the sky model
     ident = [1.0 if r == c else 0.0 for r in range(4) for c in range(4)]
@@ -509,4 +519,5 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
             'cmodels': len(cmodels), 'records': len(records), 'rails': len(rails), 'null_inv': null_inv,
             'kept_winding_faces': kept_winding, 'anim_meshes': anim_meshes, 'triggers': sum(triggers.values()),
             'dropped': sum(dropped.values()), 'records_by_ride': dict(ride), 'empty_mesh_records': empty_body,
-            'showoff_only': len(tail), 'passed_through': len(passes), 'collide_reports': len(reports)}
+            'showoff_only': len(tail), 'passed_through': len(passes), 'collide_reports': len(reports),
+            'posed_hidden': posed_n}

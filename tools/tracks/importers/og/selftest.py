@@ -80,6 +80,9 @@ def main():
     check(g['surface'] == ogsurfaces.GLASS and not g['wall'] and sol['surface'] == -1 and sol['wall'] and
           not ogobjects.collision_part(dict(ins, w_fe=0xFFFF), True, 't')['wall'],
           'objects: +0xFE 14 rides as glass, no wall; 0xFFFF is a wall unless passed through', fails)
+    # surface 0 resets a rider riding on it (OG.md 27.3: 0x1388e8 / 0x139dd8 test rider +528 == 0); no other value
+    check(ogsurfaces.resets(0) and not any(ogsurfaces.resets(v) for v in range(1, 20)) and
+          ogsurfaces.lookup(0, 's0') == (ogsurfaces.SNOW_PACKED, True), 'surfaces: 0 is snow that resets', fails)
     # a solid object whose hit chain is a Cracked node (OG.md 25): mapped with its strength and break (slot 4); not when
     # hit-only, nor with a lifetime that counts down
     def crk(life):

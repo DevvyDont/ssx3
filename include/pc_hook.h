@@ -347,6 +347,10 @@ PC_HOOK_DECL(track_path_dist, (struct cRider* rider, float* distLeft));
 /* cRider::applyJumpPop, before the early take-off damping (x 0.694 within 0.54 s of a landing, off the superpipes):
  * nonzero skips it for an imported track whose source game has no such damping (rider_rules, pc/tracks/race.cpp). */
 PC_HOOK_DECL_INT(takeoff_damping, (struct cRider* rider));
+/* cAnimNode::updateIntersectInfo, before an animated mesh's motion is added to a hit (its velocity and spin; the rider
+ * rides relative to it, cGroundMotion::setupGroundVectors): nonzero leaves the hit without it, for an imported track
+ * whose source game's ground contact carries no motion (rider_rules ground_motion, pc/tracks/race.cpp). */
+PC_HOOK_DECL_INT(anim_ground_still, (struct tIntersectInfo* hit));
 /* cResetControl::gainFocus (a reset begins) and cRider::switchToResetPath (halfway through its fade, before SSX 3's
  * placement: nonzero, handled): an imported track whose source game resets ahead of the rider takes its own reset
  * path and point; cRider::checkAIPathSwitch (nonzero, handled): such a track's own path switch (rider_rules,

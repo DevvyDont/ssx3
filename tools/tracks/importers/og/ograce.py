@@ -29,8 +29,9 @@ Sources, all on the user's disc, read only:
   argument the stuck resets pass too (0x1060a4, 0x1060dc). The request refuses a finished rider and a rider in a
   code-15 zone of argument 69; the placement 0x1071f0 puts the rider on its own AI path at its position, moved by
   0x19c0b0's zones, at 833 cm/s along the path. The port keeps SSX 3's placement (OG.md 14.3).
-- surface 0: no reader of the patch's surface word that resets was found; the request's other callers are the input
-  word's bit 0x100 in 15 control states [I: the reset button]. Surface 0 stays snow (OG.md 14.3).
+- surface 0: the ground states' handlers (motion state 3, 0x1388e8; 14, 0x139dd8) request the reset while the rider's
+  ground surface (+528, the contact's) is 0: patches of surface 0 carry the IR's reset flag (importer.py, ogsurfaces;
+  OG.md 27.3); the request's other callers are the input word's bit 0x100 in control states [I: the reset button].
 """
 import math
 import struct

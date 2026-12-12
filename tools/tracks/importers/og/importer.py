@@ -42,7 +42,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 18           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 19           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -82,6 +82,9 @@ IMPORTER_VERSION = 18           # 1: the first slice (round T7A): terrain, light
                                 # 18: Megaplex's 88 hit-only GlassPane as Cracked panes under their GlassSurface
                                 # covers; the TrickTrigger boxes (slot 4: the fireworks) and the box rows' sounds
                                 # after waits and tests (IR 1.43, round T7T; OG.md 26)
+                                # 19: round TF (OG.md 27): an undrawn solid of an animated model keeps its model,
+                                # hidden (Mesa's bridge deck); rider rule ground_motion false (IR 1.44); surface 0
+                                # resets (PF_RESET: the ground states' test, 0x1388e8)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -174,9 +177,10 @@ KNOWN = {
 # The rider rules (IR.md 14, 30, 42), each from SLUS_200.95's own code: only the rules where OG's code was read and
 # differs from SSX 3's are written false; the others stay SSX 3's (absent)
 RIDER_RULES = {'reset_nearest_path': False, 'powerup_keeps_top_speed': False, 'reset_from_rest': False,
-               'response_before_hit_script': False}
+               'response_before_hit_script': False, 'ground_motion': False}
 RULE_SITE = {'reset_nearest_path': 'elf:0x1071f0', 'powerup_keeps_top_speed': 'elf:0x105ebc',
-             'reset_from_rest': 'elf:0x1072d8', 'response_before_hit_script': 'elf:0x10f6cc'}
+             'reset_from_rest': 'elf:0x1072d8', 'response_before_hit_script': 'elf:0x10f6cc',
+             'ground_motion': 'elf:0x21f528'}
 RULE_EVIDENCE = {
     'reset_nearest_path': "OG's reset placement (0x1071f0) keeps the rider's own AI path at its own path position "
                           "(+692; no lead, no path search, no 50 cm), and 0x19c0b0 moves it to the end of a jump zone "
@@ -194,6 +198,11 @@ RULE_EVIDENCE = {
                                   "is that rebound's (a wipeout past 833.33 x facing + 1,944.4 cm/s, gp-31916 / "
                                   "gp-31908): a Roller never wipes the rider out; SSX 3 answers the first contact "
                                   "before the collide script and reacts to the closing speed (OG.md 24.3)",
+    'ground_motion': "OG's ground query (0x21e000) writes an instance's contact as a patch's (0x21f528..0x21f5d0: "
+                     "+0 the type, +16 the normal, +32 the point, +48 the instance, +52 the surface, +56 its id): no "
+                     "velocity, so an animated mesh's motion (Mesa's swinging bridge deck) never reaches the rider; "
+                     "SSX 3 adds the mesh's velocity and spin to the hit (cAnimNode::updateIntersectInfo) and the "
+                     "rider rides relative to it (OG.md 27.1)",
 }
 
 
@@ -277,7 +286,7 @@ def build(track, keep_shown=frozenset()):
     for cell, k, p in wdf.patches(data, w):
         sid = 'og:%s.WDF:cell:%d:patch:%d' % (up, cell, k)
         surf, collide = ogsurfaces.lookup(p['surface'], sid)
-        reset_like += p['surface'] == 0
+        reset_like += ogsurfaces.resets(p['surface'])
         if not 0 <= p['material'] < len(w['materials']):
             raise ImportError_('%s: material %d of %d' % (sid, p['material'], len(w['materials'])))
         tex = w['materials'][p['material']][1]
@@ -289,7 +298,8 @@ def build(track, keep_shown=frozenset()):
             raise ImportError_('%s: a coefficient w or a uv z / w is not 1.0' % sid)
         u0, v0, du, dv = p['lm']
         lm = [f32(u0 + inset), f32(v0 + inset), f32(du - 2 * inset), f32(dv - 2 * inset)]
-        flags = irmod.PF_COLLIDE if collide else irmod.PF_NO_COLLISION
+        flags = (irmod.PF_COLLIDE if collide else irmod.PF_NO_COLLISION) | \
+            (irmod.PF_RESET if ogsurfaces.resets(p['surface']) else 0)      # OG.md 27.3: the out-of-bounds reset
         out.patches.append(tuple([v for c in p['coef'] for v in c[:3]] + [v for c in p['uv'] for v in c[:2]] + lm
                                  + [tex_base['.ssh'] + tex, tex_base['l.ssh'] + p['lightmap'], -1, surf, flags,
                                     irmod.MODES_ALL]))
@@ -297,10 +307,11 @@ def build(track, keep_shown=frozenset()):
         out.provenance['patches'].append({'id': sid, 'src': {
             'surface': p['surface'], 'material': p['material'], 'material_flags': m[0], 'material_u2': m[2],
             'texture': tex, 'lightmap': p['lightmap'], 'shine': -1}})
-    if reset_like:
-        unsupported.append({'source': 'og:%s.WDF:surface:0' % up,
-                            'what': '%d patches of surface 0 (Tricky: Reset): imported as snow; no reset on it was '
-                                    'found in SLUS_200.95 (OG.md 14.3)' % reset_like})
+    if reset_like:          # the reset surface's evidence, once per track (OG.md 27.3)
+        out.provenance['patch_reset'] = [{'id': 'og:%s:elf:0x1388e8' % SERIAL, 'src': {
+            'patches': reset_like, 'surface': 0, 'also': 'elf:0x139dd8', 'surface_word': 'elf:0x110650',
+            'evidence': "the ground states 3 and 14 request a reset (0x107070) while the rider's ground surface "
+                        "(+528, the contact's surface) is 0"}}]
     unsupported.append({'source': 'og:%s.WDS' % track.base.upper(),
                         'what': 'not read (%d bytes)' % len(track.member('.wds'))})
 

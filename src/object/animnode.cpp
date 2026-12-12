@@ -3,6 +3,7 @@
 #include "ai/rider.h"
 #include "world/instancerecord.h"
 #include "object/movenode.h"
+#include "pc_hook.h"
 #include "object/animframe.h"
 #include "world/worldrecords.h"
 #include "vtable.h"
@@ -148,6 +149,8 @@ void cAnimNode::updateIntersectInfo(tIntersectInfo& intInfo)
     cMoveNode::updateIntersectInfo(intInfo);
     int bone = intInfo.Mesh;
     if (bone < 0)
+        return;
+    if (PC_HOOK_HANDLED(anim_ground_still, &intInfo)) // PC: SSX 2000's ground carries no motion (pc/tracks)
         return;
     if (MeshVelocityDirty != 0)
         updateMeshVelocity();

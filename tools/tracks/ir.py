@@ -76,6 +76,8 @@ SCHEMA_142 = "1.42.0"        # written when a script call names an IR rail (`{"r
                              # 49, round T7Q)
 SCHEMA_143 = "1.43.0"        # written when particles.json has `sounds` or a box with a `trick` (SSX 2000's box rows'
                              # sounds and TrickTrigger boxes; IR.md 50, round T7T)
+SCHEMA_144 = "1.44.0"        # written when the manifest's rider_rules has ground_motion (SSX 2000's ground contact
+                             # carries no motion of an animated mesh; IR.md 51, round TF)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -129,12 +131,15 @@ SCRIPTS = ("none", "native", "behaviours")
 # path position, past a jump zone or to a reset zone's end / start, SSX 2000's 0x1071f0, not SSX 3's nearest reset path)
 # schema 1.34 (IR.md 43, round T7E) adds reset_from_rest (false: a reset rider resumes at SSX 2000's 833.33 cm/s, 30
 # km/h, along its AI path's horizontal direction, 0x1071f0 / gp-32432, not from SSX 3's rest)
+# schema 1.44 (IR.md 51, round TF) adds ground_motion (false: a rider's ground contact with an animated mesh carries
+# none of the mesh's motion, SSX 2000's contact record 0x21f528..0x21f5d0 (type, normal, point, instance, surface, id:
+# no velocity); not SSX 3's hit velocity, relative to which the rider rides, cGroundMotion::setupGroundVectors)
 # schema 1.42 (IR.md 49, round T7Q) adds response_before_hit_script (false: a rider's contact with a solid object runs
 # the object's collide script before the response, and a soft contact's reaction is its rebound's, SSX 2000's 0x10f6cc
 # / 0x110cb0: a Roller never wipes the rider out; not SSX 3's response first and a reaction to the closing speed)
 RIDER_RULES = ("early_takeoff_damping", "vertical_takeoff_loss", "reset_in_place", "path_scoring",
                "powerup_keeps_top_speed", "rail_body_spheres", "reset_nearest_path", "reset_from_rest",
-               "response_before_hit_script")
+               "response_before_hit_script", "ground_motion")
 PICKUP_EFFECTS = ("trick_multiplier", "speed_boost", "trick_boost")     # a pickup's `effect` (1.21; absent: the first)
 # schema 1.22 (IR.md 31, round R4C): the manifest's catch_up, the source game's own AI catch-up in place of SSX 3's
 # rubber band: {"rule": one of CATCHUP_RULES, "early": f32 hex, "offset": f32 hex} (the course's early distance and
@@ -509,6 +514,11 @@ def _has_143(ir):
     return "sounds" in p or any("trick" in b for b in p.get("boxes", []))
 
 
+def _has_144(ir):
+    """Whether the IR uses schema 1.44 (IR.md 51): rider rule ground_motion."""
+    return "ground_motion" in ir.manifest.get("rider_rules", {})
+
+
 def _has_141(ir):
     """Whether the IR uses schema 1.41 (IR.md 48): sky.json with a `draw_distance` or a `patch_pool`."""
     return bool({"draw_distance", "patch_pool"} & set(ir.sky or {}))
@@ -553,7 +563,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_143 if _has_143(ir) else SCHEMA_142 if _has_142(ir) else SCHEMA_141 if _has_141(ir) else \
+    m["schema"] = SCHEMA_144 if _has_144(ir) else SCHEMA_143 if _has_143(ir) else \
+        SCHEMA_142 if _has_142(ir) else SCHEMA_141 if _has_141(ir) else \
         SCHEMA_138 if _has_138(ir) else SCHEMA_137 if _has_137(ir) else SCHEMA_136 if _has_136(ir) else \
         SCHEMA_135 if _has_135(ir) else SCHEMA_134 if _has_134(ir) else \
         SCHEMA_133 if _has_133(ir) else \

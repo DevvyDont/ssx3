@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 53   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 54   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -122,6 +122,10 @@ COMPILER_VERSION = 53   # bumped when the output for the same IR changes (2: T2'
                         # 53: the behaviour member 21, the rules word's BEH_RULE_PASS_CHECKPOINTS (a Slopestyle lap
                         # world's gates past cPathSys' 6: one pass in the path file; T7T, COMPILER.md 48); the .ptc
                         # member's version 5 (SSX 2000's TrickTrigger boxes and box sounds; T7T); other worlds unchanged
+                        # 54: a hidden instance with its own collision keeps it without InitFlags' drawn bit (SSX 2000's
+                        # posed undrawn solids: Mesa's bridge deck); the behaviour member 22, the rules word's
+                        # BEH_RULE_STILL_GROUND (rider rule ground_motion, IR 1.44; TF, COMPILER.md 49); Tricky's
+                        # worlds unchanged
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
@@ -360,7 +364,7 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 21
+BEH_MAGIC, BEH_VERSION = b"PCTB", 22
 BEH_HEADER = struct.Struct("<4s18I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
@@ -388,6 +392,9 @@ BEH_RULE_HIT_SCRIPT_FIRST = 1 << 20     # the rules word: a rider's object conta
 BEH_RULE_PASS_CHECKPOINTS = 1 << 21     # the rules word: the path file holds the last pass's checkpoints and each
                                         # counts on every pass of the lap gate (a Slopestyle lap world over
                                         # cPathSys' 6: mode_view; pc/tracks/race.cpp PassCheckpoints; v21)
+BEH_RULE_STILL_GROUND = 1 << 22         # the rules word: a ground contact with an animated mesh carries none of its
+                                        # motion (SSX 2000's contact record 0x21f528; hook anim_ground_still;
+                                        # ground_motion false; v22)
 BEH_RANDOM = 16                         # a force's flag (v17): SSX 2000's RandomBoost, its second direction in
                                         # extra[0..2]
 BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no horizontal motion; a target height;
@@ -477,7 +484,8 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
     version 19: a toggle trigger adds f32 the hitting rider's least and greatest speed (cm/s; 0: none; SSX 2000's speed
     test, IR 1.37, COMPILER.md 43), version 20: version 19's layout with rule BEH_RULE_HIT_SCRIPT_FIRST (IR 1.42,
     COMPILER.md 47), version 21: version 19's layout with rule BEH_RULE_PASS_CHECKPOINTS (the world view's
-    `pass_checkpoints`: mode_view; COMPILER.md 48).
+    `pass_checkpoints`: mode_view; COMPILER.md 48), version 22: version 19's layout with rule BEH_RULE_STILL_GROUND
+    (IR 1.44, COMPILER.md 49).
     @p scripts_of: a toggle script's IR index -> its compiled index (world_scripts' stats["toggle_scripts"]).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
@@ -492,7 +500,8 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
         (BEH_RULE_RESET_OWN_PATH if rr.get("reset_nearest_path", True) is False else 0) | \
         (BEH_RULE_RESET_MOVING if rr.get("reset_from_rest", True) is False else 0) | \
         (BEH_RULE_HIT_SCRIPT_FIRST if rr.get("response_before_hit_script", True) is False else 0) | \
-        (BEH_RULE_PASS_CHECKPOINTS if getattr(ir, "pass_checkpoints", False) else 0)
+        (BEH_RULE_PASS_CHECKPOINTS if getattr(ir, "pass_checkpoints", False) else 0) | \
+        (BEH_RULE_STILL_GROUND if rr.get("ground_motion", True) is False else 0)
     cu = ir.manifest.get("catch_up") or {"early": "00000000", "offset": "00000000"}
     clock = getattr(ir, "clock", 0)
     medals = getattr(ir, "medals", None) or [0, 0, 0]
@@ -588,11 +597,12 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
         ntri += len(vt)
     # version 17's, 18's and 19's features only where used: the other worlds' members stay version 16 / 17 / 18, byte
     # for byte
-    passes_cp = bool(rules & BEH_RULE_PASS_CHECKPOINTS)  # version 21 (19's layout)
+    still = bool(rules & BEH_RULE_STILL_GROUND)          # version 22 (19's layout)
+    passes_cp = still or bool(rules & BEH_RULE_PASS_CHECKPOINTS)     # version 21 (19's layout)
     first = passes_cp or bool(rules & BEH_RULE_HIT_SCRIPT_FIRST)     # version 20 (19's layout)
     speeds = first or any(t[13] or t[14] for t in triggers)
     delays = speeds or any(t[3] or t[4] != BEH_NONE for t in targets)
-    ver = BEH_VERSION if passes_cp else 20 if first else 19 if speeds else 18 if delays else \
+    ver = BEH_VERSION if still else 21 if passes_cp else 20 if first else 19 if speeds else 18 if delays else \
         17 if rules & (BEH_RULE_RESET_OWN_PATH | BEH_RULE_RESET_MOVING) or \
         any(b["kind"] == "force" and b.get("random") for b in beh) else 16
     triggers = b"".join(struct.pack("<12I3I" if speeds else "<12II", *(t if speeds else t[:13])) for t in triggers)
@@ -929,6 +939,18 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
             stats["node_records"] = stats.get("node_records", 0) + 1
         return node_recs[(ri, tuple(mesh))]
 
+    hidden_recs = {}
+
+    def hidden_record(ri):
+        """The record of a hidden instance that keeps its own collision (round TF: an OG undrawn solid whose model's
+        meshes are animated, OG.md 27.1): a copy without InitFlags' drawn bit, so its model places and moves its
+        collision but is never drawn (the collide bits stay: m_iFlags 0x20)."""
+        if ri not in hidden_recs:
+            hidden_recs[ri] = len(records)
+            records.append(dict(records[ri], init=records[ri]["init"] & ~OM.INIT_DRAWN))
+            stats["hidden_own_records"] = stats.get("hidden_own_records", 0) + 1
+        return hidden_recs[ri]
+
     poses = {}
 
     def poses_of(src, mi, m):
@@ -975,6 +997,8 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
             if src in rolled:
                 stats["rollers"] = stats.get("rollers", 0) + 1
             t = t[:19] + (node_record(t[19], t[17]),) + t[20:]
+            if t[21] & I.IF_HIDDEN:
+                t = t[:19] + (hidden_record(t[19]),) + t[20:]
         if carry and t[17] >= 0:
             # the carrier's nodes sit where the drawn model's mesh nodes do (Tricky's placement: COMPILER.md 35.2)
             ci = ir.collision["records"][t[19]]["model"]
