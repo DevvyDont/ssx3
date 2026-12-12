@@ -747,3 +747,55 @@ computer, so nobody was left to watch. The prompt and the "past the line" path r
 - two far nametags
 
 **The first try** set a computer's index on the HUD. It crashed on the null metrix (13.4).
+
+## 14. The spectator's finish message (round CF, 2026-12-12)
+
+**The garbage time** (0.7.0, the user's race video). The player finished, then spectated another rider. On the
+switch's frame (under the far switch's black, 13.4's fade), "FINISH! 701:47:31" showed for one frame.
+- 701:47:31 is 0x09090909 ticks (2,526,451 s). That is `cGameModeMan::uiFinalScores`' "no time yet": the table's own
+  `memset(..., 9, 40)` (gamemode.cpp, the score tables' reset). It is not unset memory, and the index (the rider's
+  AI index, 0-5, of 10 entries) is in range.
+- `cOVStateHUD1P::onUpdate` sets each panel's centre message (`tHUDRiderInfo::renderCenterAreaDisplay`: 1 the finish
+  message, 2 out of time, 3-6 trick and event messages) from the panel's rider. For a rider past the line it also
+  sets the filter `0xFFEFFFFF`, the message alone.
+- The spectate switch (`Apply`, hook `tick_input`) runs after the UI's update. It moved the panel to the watched
+  human, and `onRender2D` then drew the local rider's finish message with the new rider's final score.
+- The next `onUpdate` cleared it, so it lasted one frame.
+- A watched computer keeps the local rider's panel (13.4: it has no `cRiderMetrix`). So the local rider's FINISH and
+  time stayed over the computer's view.
+
+**The wanted behaviour** (the user): while spectating another rider, computer or human, the finish message shows
+only if that rider has finished, with their time.
+
+**The fix** (pc/net/spectate.cpp `PanelFinish`, from `Apply` every tick while watching and on the tick it ends):
+- the rider shown has finished and the panel is its own: its message (1, or 2 out of time) and the finish filter, as
+  `onUpdate` makes them;
+- otherwise no finish message, and a panel that just switched starts with no centre message. The next `onUpdate`
+  makes the new rider's. On the switch's frame the panel draws nothing: its filter is still the finished rider's.
+- Back on the local rider's finish (no rider left, or the watched one finished), its message comes back on that
+  tick.
+- A fade-out towards another rider (13.4's far switch) holds the local rider's view under the other one's label:
+  no finish message there either.
+- A watched rider is always one still racing (13.4), so in practice the finish message shows only on the local
+  rider's own view.
+- One side effect: the race clock (element 0x1A) is drawn after the panels with no layer of its own, so it takes the
+  last element's. Under the finish filter that was the finish message's (above 13.4's black); with the message gone,
+  the clock now fades with the picture during a far switch's black, then comes back.
+
+A log line marks each case (first runs): `[spectate] race tick T: the HUD's finish message (a time or score) not
+shown over rider R (the panel switched to / kept on rider P, its final score 0x09090909)`.
+
+**Proof** (round CF; the Windows client (win32 -O2, D3D11), an offline lockstep descriptor race on Garibaldi (SSX
+Tricky): 2 humans + 4 AI, slot 1 a second human on an idle pad, the local rider on the dev autopilot; the spectate test
+`f+200:1,f+500:5,f+800:1`). Lockstep makes both builds' frames the same: the switch to the human at frame 15434, to
+the computer at 15733, back to the local finish at 19523. Frames in `review/cf/`:
+
+| Frames | 0.7.0's code (fork 265d69c4 + the results' test switch) | The fix |
+|---|---|---|
+| 15430-15436, the far switch to the human | the local rider's FINISH 00:04:05 through the fade-out, then on the switch's frame (15434) "FINISH! 701:47:31": the play-test frame | no finish message; the human's HUD from 15435 |
+| 15734-15790, watching the computer | the local rider's FINISH 00:04:05 over the computer's view, all along | no finish message |
+| 19520-19526, back to the local rider's finish | (the same) | FINISH 00:04:05, the local rider's own time |
+
+The log of the fix's run: `the HUD's finish message (a time or score) not shown over rider 1 (the panel switched to
+rider 1, its final score 0x09090909)` at each switch to the human, and `... over rider 5 (the panel kept on rider 0,
+its final score 0x0000399c)` for the computer (14,748 ticks: the local rider's 4:05).

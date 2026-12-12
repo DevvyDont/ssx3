@@ -3598,3 +3598,60 @@ races with packs on either side; a forced desync; expected refusals). Results:
 | The same, Snow Dream Jam (2 heats) | heat 1 in step (306 hashes, 0 bad); during heat 1's standings the client heard nothing for 10 s ("the server is silent: giving up") and left. Linux clients pass the same race (591, 609 hashes): most likely WSL's NAT dropping the server's packets while the client sends none between heats, not the track; a retail 2-heat Jam with a Windows client against a WSL server would tell (TODO.md (private notes)) |
 | classic_check (retail, 3,000 race ticks) | identical at -O0 and -O2 |
 | Builds; static gates | Linux -O2 / -O0, server, win32 link; elf_check: retail checksum, hybrid byte-identical; override 0 findings (191 hooks); fmt 0 SHORT; trap 0 (all four); ODR 4 (-O0) / 5 (-O2, win32), within baselines; pun_check 91 283 55 0 1; net self-test PASSED on Linux and win32 |
+
+## 39. A leave asked inside a game frame is made between frames: the results' leave crash (round CF, 2026-12-12)
+
+**The crash** (0.7.0, the play-test). After a 2-player online Slopestyle Jam on SSX Tricky's Tokyo Megaplex:
+the results, "back to the menus (the player's choice)", then `exception 0xC0000005 at 0x002B83A5 (read 0x00000018)`.
+Symbolised against the release's objects (`releases/0.7.0-alpha+8cc92240/build_win`, llvm-symbolizer, image base
+0x00100000): `cGame::activatePauseMenu` (its inline `IsReady_1840`), from `cGame::update` (`updateState_2306B8`).
+The controller id was -1 (ecx): `SSXApp->Inputs[-1]` is `InputPads[1]`, and its first word (0x18) was read as a
+pointer.
+
+**Why.**
+- The results' choice 8 runs in `cOVStateManager_update`. That is inside `cGame::update`, after `canUpdate_2306B8`,
+  the only place where the frame looks for the next module.
+- Hook `net_results_leave` called `LeaveToMenus` right there: the player's own records back (`RestorePlayers`), the
+  race's hooks off (phase idle), then `cGame_exit`.
+- The frame went on into `updateState_2306B8` and `activatePauseMenu`. That reads each local rider's controller id
+  from `tempPlayers[raceDB.playerID[i]]`: now the player's own record. Its id is -1 (no pad) on a machine whose menus
+  never gave player 1 a pad, and `pause_ctrl` (port 0 online) was off with the race.
+- The 2003 network game's leave (choice 8 there: `cGame_exit`) ran the rest of its frame with its records intact.
+- The time-out's leave never crashed: `race_hold` makes it at the frame's top, and `cGame_exit`'s next module stops
+  that frame's update.
+- `PcRaceLeave` (the online pause menu's Quit, the host's end of a match, a free ride's end) also left from inside the
+  frame.
+
+A fresh test client's records are zeros (controller 0), so the leave read port 0 and nothing showed: the loopback
+gates never crashed. On the test machine the record had -1 (the crash's register); which menu leaves it is open
+(TODO.md (private notes)).
+
+**The fix** (pc/net/race.cpp, pause.cpp, rollback.cpp).
+- `LeaveAsk` notes a leave asked inside a frame: the results' choice, and `PcRaceLeave` (the race is over at once: no
+  abort, no results).
+- `LeaveAsked` makes it between frames: the profiles unpinned, then `LeaveToMenus` (the race's tables dropped, the
+  player's own records back, `cGame_exit`). It runs at the frame's end (hook `update_end` in rollback.cpp, first runs:
+  `PcRaceFrameEnd`), or at the next `race_hold` (a frame held before its end).
+- `pause_ctrl` now reads port 0 for any controller id outside the two pads, in any game (logged once). The PS2 game
+  reads past the array there too (`Inputs[-1]`).
+
+**Test switch.** `SSX3_RESULTS_PRESS=S[,S...]` presses Cross S seconds into a descriptor race's results (each once,
+at most 8). The overlays go on as a player's presses take them, to the final standings' choice.
+
+**Proof** (round CF; Linux -O0 builds; a loopback of the race server and one client, slot 1 the server's bot,
+unless named). The precondition, the player's own record 0 with controller -1, came from a scratch switch of the
+test builds only (`SSX3_CF_OWN_NOPAD`, not in the fork).
+
+| Run | Result |
+|---|---|
+| Base code (fork 265d69c4 + the test switch), Megaplex Slopestyle Jam (`TRK_MEGAPLE_S`), 2 humans, the results' leave at 1.5 s | the play-test crash: `signal 11: address 0x00000018` in `IsReady_1840` < `cGame_activatePauseMenu` < `updateState_2306B8` < `cGame_update` < `cAppMan_mainLoop`, right after "back to the menus (the player's choice)" |
+| The fix, the same run | the menus (pc/ui's results screen, the front end); both exit 0; 784 hashes, 0 bad; no `pause_ctrl` fallback line (the leave between frames alone) |
+| The fix: a retail Slopestyle Jam (location 6), 2 humans | the menus; both exit 0; 466 hashes, 0 bad |
+| The fix: an imported Race (SSX (2000) Snow Dream, `OG_SNOW_R`), 2 humans + 4 AI, ridden to the results | the menus; both exit 0; 434 hashes, 0 bad |
+| The fix: the host's end (descriptor `end 2400`, Garibaldi Race): `PcRaceLeave` | "race 1 left after race tick 2400", the menus; both exit 0; 79 hashes, 0 bad |
+| The fix, offline (lockstep descriptor race, Garibaldi Race, 2 humans + 4 AI), the results' leave | the menus, exit 0 |
+| The base code offline (the lockstep race above, the same precondition) | the same crash after the leave |
+| A Windows client (win32 -O2, from %TEMP%) against the Linux server (-O2) at WSL's address, Megaplex Jam, slot 1 the server's bot, the results' leave | the menus; both exit 0; 790 hashes, 0 bad |
+| Two clients, rebased on fork 430898b5: the Windows exe (win32 -O2) in slot 0, a Linux one (-O2) in slot 1, Megaplex Jam, both leave from the results | the menus on both; the server and both clients exit 0; 828 / 829 hashes, 0 bad |
+| The simulation's gates on the fix | classic race identical at -O0 and -O2 (3,000 race ticks); the sync test (Garibaldi Race, K8, 2-frame wrong guesses): -O0 4,000 ticks 0 failures over 4,171 rollbacks, -O2 8,000 ticks 0 over 8,171; `track_check.sh` (-O2) Garibaldi Race PASS (607 hashes, 0 bad) and Free Ride (its end: `PcRaceLeave`) PASS (239, 0 bad); `net_selftest.sh` PASSED |
+| Builds; static gates | Linux -O0 / -O2, win32 -O2 link; elf_check: retail checksum, hybrid byte-identical; fmt 0 SHORT; override 0 findings (191 hooks); trap 0 (-O0, -O2, win32); ODR 4 (-O0) / 5 (-O2), within the baselines; pun_check 91 283 55 0 1 |
