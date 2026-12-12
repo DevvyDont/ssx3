@@ -43,7 +43,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 42           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 43           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -98,6 +98,9 @@ IMPORTER_VERSION = 42           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # 42: reset objects as Tricky tests them (IR 1.32, T5F15): a mesh's triangles in
                                 # its node frames, front-wound, one- or two-sided; a box object's LOD boxes; the
                                 # world box (TRICKY.md 42)
+                                # 43: rider_rules start_lane_by_index and moving_ground_board_fx false (IR 1.46,
+                                # round TS: Tricky's centred start lanes, no board effects on a moving object;
+                                # TRICKY.md 44)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -156,12 +159,14 @@ LM_INSET = 0.5          # texels: Tricky bakes a tile's edge texels on the patch
 # later penalties exists in Tricky, on any course.
 RULE_SITE = {"early_takeoff_damping": "elf:0x1284e0", "vertical_takeoff_loss": "elf:0x1284e0",
              "reset_in_place": "elf:0x118f10", "path_scoring": "elf:0x118830",
-             "powerup_keeps_top_speed": "elf:0x1179a4", "rail_body_spheres": "elf:0x10c000"}
+             "powerup_keeps_top_speed": "elf:0x1179a4", "rail_body_spheres": "elf:0x10c000",
+             "start_lane_by_index": "elf:0x1112f4", "moving_ground_board_fx": "elf:0x25c5a0"}
 # reset_in_place / path_scoring: Tricky's rules are ported (pc/tracks/aipath.cpp) but held at SSX 3's (true): R4B's
 # passive Merqury (TRICKY.md 27.6), R4C's racing-human gate (29.5: Elysium's rail) and R4D's (30.5: Tricky's rail
 # spheres free Elysium, but with both on the human is slower on 6 courses, Elysium among them)
 RIDER_RULES = {"early_takeoff_damping": False, "vertical_takeoff_loss": False, "reset_in_place": True,
-               "path_scoring": True, "powerup_keeps_top_speed": False, "rail_body_spheres": False}
+               "path_scoring": True, "powerup_keeps_top_speed": False, "rail_body_spheres": False,
+               "start_lane_by_index": False, "moving_ground_board_fx": False}
 RULE_EVIDENCE = {
     "early_takeoff_damping": "Tricky's take-off (0x1284e0) has no early take-off damping: SSX 3 scales the velocity "
                              "by 0.694 within 0.54 s of a landing off its superpipes (RECON_U.md 1.4.1)",
@@ -182,7 +187,18 @@ RULE_EVIDENCE = {
     "rail_body_spheres": "Tricky's rail step (0x10b0d0, its tail at 0x10c000) sets the rider's sphere mask (rider "
                          "+1172: the sphere tree +1136, its mask +36) to 3 for both its object test (0x125088) and "
                          "its terrain test (0x126250): SSX 3's cRailslideMotion::resolve tests objects with mask 22, "
-                         "the body spheres, and the terrain with 3 (TRICKY.md 30)"}
+                         "the body spheres, and the terrain with 3 (TRICKY.md 30)",
+    "start_lane_by_index": "Tricky's race start (0x1112f4) gives rider i of n (humans, then computers: the race "
+                           "manager +136) the start lane i + (6 - n) / 2 (0x197ef8: the lane list of the .aip / .sop "
+                           "start list, 0x198518), with that lane's paths (0x118068) and its start point (0x116ab8): "
+                           "a 1v1 rides lanes 2 and 3; SSX 3's cRider::initPath gives rider i start point i "
+                           "(TRICKY.md 44)",
+    "moving_ground_board_fx": "Tricky's object contact (0x25c5a0) is type 2 when the object's record has a surface "
+                              "and the model object hit is animated (+16 of its object entry), else 0 (type 1, "
+                              "surface 10, with no surface); its board spray (0x132704) and its two board effect "
+                              "steps (0x12e040, 0x12e138) are off in contact type 2: a moving object lays no trail "
+                              "or spray, while its surface keeps the physics and the sound; SSX 3's board effects "
+                              "follow the surface alone (TRICKY.md 44)"}
 
 
 class ImportError_(Exception):

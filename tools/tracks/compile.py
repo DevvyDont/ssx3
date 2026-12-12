@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 55   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 56   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -128,6 +128,9 @@ COMPILER_VERSION = 55   # bumped when the output for the same IR changes (2: T2'
                         # worlds unchanged
                         # 55: a hit record's wall parts (IR 1.45: SSX 2000's solid Cracked panes) as walls with
                         # their bounce and grip (CONTACT_SURFACE | 1); TF2, COMPILER.md 50; Tricky's worlds unchanged
+                        # 56: the behaviour member 23, the rules word's BEH_RULE_START_CENTRED and
+                        # BEH_RULE_MOVING_GROUND_NO_FX (rider rules start_lane_by_index, moving_ground_board_fx, IR
+                        # 1.46; TS, COMPILER.md 51); SSX 2000's worlds unchanged
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
@@ -366,7 +369,7 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 22
+BEH_MAGIC, BEH_VERSION = b"PCTB", 23
 BEH_HEADER = struct.Struct("<4s18I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
@@ -397,6 +400,12 @@ BEH_RULE_PASS_CHECKPOINTS = 1 << 21     # the rules word: the path file holds th
 BEH_RULE_STILL_GROUND = 1 << 22         # the rules word: a ground contact with an animated mesh carries none of its
                                         # motion (SSX 2000's contact record 0x21f528; hook anim_ground_still;
                                         # ground_motion false; v22)
+BEH_RULE_START_CENTRED = 1 << 23        # the rules word: rider i of n starts on the type-1 start point i + (6 - n)
+                                        # / 2 (Tricky's 0x1112f4; start_lane_by_index false; pc/tracks
+                                        # PcTracksStartLane; v23)
+BEH_RULE_MOVING_GROUND_NO_FX = 1 << 24  # the rules word: a ground contact with a ride surface on an animated mesh
+                                        # lays no board trail, wake or spray (Tricky's contact type 2, 0x25c5a0;
+                                        # moving_ground_board_fx false; hook board_fx_off; v23)
 BEH_RANDOM = 16                         # a force's flag (v17): SSX 2000's RandomBoost, its second direction in
                                         # extra[0..2]
 BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no horizontal motion; a target height;
@@ -487,7 +496,8 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
     test, IR 1.37, COMPILER.md 43), version 20: version 19's layout with rule BEH_RULE_HIT_SCRIPT_FIRST (IR 1.42,
     COMPILER.md 47), version 21: version 19's layout with rule BEH_RULE_PASS_CHECKPOINTS (the world view's
     `pass_checkpoints`: mode_view; COMPILER.md 48), version 22: version 19's layout with rule BEH_RULE_STILL_GROUND
-    (IR 1.44, COMPILER.md 49).
+    (IR 1.44, COMPILER.md 49), version 23: version 19's layout with rules BEH_RULE_START_CENTRED and
+    BEH_RULE_MOVING_GROUND_NO_FX (IR 1.46, COMPILER.md 51).
     @p scripts_of: a toggle script's IR index -> its compiled index (world_scripts' stats["toggle_scripts"]).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
@@ -503,7 +513,9 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
         (BEH_RULE_RESET_MOVING if rr.get("reset_from_rest", True) is False else 0) | \
         (BEH_RULE_HIT_SCRIPT_FIRST if rr.get("response_before_hit_script", True) is False else 0) | \
         (BEH_RULE_PASS_CHECKPOINTS if getattr(ir, "pass_checkpoints", False) else 0) | \
-        (BEH_RULE_STILL_GROUND if rr.get("ground_motion", True) is False else 0)
+        (BEH_RULE_STILL_GROUND if rr.get("ground_motion", True) is False else 0) | \
+        (BEH_RULE_START_CENTRED if rr.get("start_lane_by_index", True) is False else 0) | \
+        (BEH_RULE_MOVING_GROUND_NO_FX if rr.get("moving_ground_board_fx", True) is False else 0)
     cu = ir.manifest.get("catch_up") or {"early": "00000000", "offset": "00000000"}
     clock = getattr(ir, "clock", 0)
     medals = getattr(ir, "medals", None) or [0, 0, 0]
@@ -599,12 +611,14 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
         ntri += len(vt)
     # version 17's, 18's and 19's features only where used: the other worlds' members stay version 16 / 17 / 18, byte
     # for byte
-    still = bool(rules & BEH_RULE_STILL_GROUND)          # version 22 (19's layout)
+    centred = bool(rules & (BEH_RULE_START_CENTRED | BEH_RULE_MOVING_GROUND_NO_FX))  # version 23 (19's layout)
+    still = centred or bool(rules & BEH_RULE_STILL_GROUND)          # version 22 (19's layout)
     passes_cp = still or bool(rules & BEH_RULE_PASS_CHECKPOINTS)     # version 21 (19's layout)
     first = passes_cp or bool(rules & BEH_RULE_HIT_SCRIPT_FIRST)     # version 20 (19's layout)
     speeds = first or any(t[13] or t[14] for t in triggers)
     delays = speeds or any(t[3] or t[4] != BEH_NONE for t in targets)
-    ver = BEH_VERSION if still else 21 if passes_cp else 20 if first else 19 if speeds else 18 if delays else \
+    ver = BEH_VERSION if centred else 22 if still else 21 if passes_cp else 20 if first else 19 if speeds else \
+        18 if delays else \
         17 if rules & (BEH_RULE_RESET_OWN_PATH | BEH_RULE_RESET_MOVING) or \
         any(b["kind"] == "force" and b.get("random") for b in beh) else 16
     triggers = b"".join(struct.pack("<12I3I" if speeds else "<12II", *(t if speeds else t[:13])) for t in triggers)

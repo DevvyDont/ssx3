@@ -15,6 +15,7 @@
 #include "visualfx/cutscenetransitionman.h"
 #include "ai/riderhandler.h"
 #include "render/ps2graphicsman.h"
+#include "pc_hook.h"
 
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_initialize);
@@ -228,6 +229,8 @@ bool cBoardTrailFX::shouldPlow()
             }
         }
     }
+    if (PC_HOOK_HANDLED(board_fx_off, static_cast<cRider*>(this))) // PC: Tricky's moving ground (pc/tracks)
+        return false;
     switch (mSurfaceType) {
     case eST_Snow_Loose:
         CurDepth = cBoardTrail_m_LooseDepthScale;

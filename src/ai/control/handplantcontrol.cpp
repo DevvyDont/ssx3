@@ -1535,6 +1535,7 @@ void cRailslideMotion::step()
             }
         }
         mSurfaceType = hit.Stype;
+        PC_HOOK(track_ground_fx, static_cast<cRider*>(this), &hit); // PC: Tricky moving ground (pc/tracks)
         mGroundContactPoint = hit.Ipos;
         GroundVelocity = hit.Ivel;
         cRider* rider3 = this;
@@ -2436,6 +2437,7 @@ bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float* dist)
     if (mSurfaceType == eST_Undefined) {
         mSurfaceType = eST_Default;
     }
+    PC_HOOK(track_ground_fx, static_cast<cRider*>(this), out); // PC: Tricky moving ground (pc/tracks)
     mGroundNormal = out->Inorm;
     mGroundContactPoint = out->Ipos;
     GroundVelocity = out->Ivel;

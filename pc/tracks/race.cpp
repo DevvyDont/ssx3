@@ -118,6 +118,7 @@ extern sDrawState sTrkDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
 extern t4Matrix sTrkIdentity __asm__("t4mat_Identity");
 extern "C" int cRenderToggles_m_DisableHUD;
 extern char gPaths[];                       // the race's cPathSys (path/pathsys): its checkpoints
+extern "C" void* cPathSys_getStartpoint(void* paths, int type, int index);  // path/pathsys: a start point by type
 extern "C" void cRider_flagEventPathCheckpoint(cRider* self, int* checkpoint);  // ai/computer
 // path/basepath: the distance along @p path nearest @p pos (as aipath.cpp declares it)
 extern "C" float cPath_intersectPath1(void* path, void* pos, void* out, void* dist, void* hint, int flat);
@@ -212,7 +213,7 @@ enum {
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
     kNoScript = -1,         ///< a target with no start script (version 18)
     kMaxDelayed = 256,      ///< delayed toggle groups (version 18): SSX 2000's Elysium 1 (its finish iris), Mesa 138
-    kBehVersion = 22,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 23,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
                             ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
@@ -225,7 +226,8 @@ enum {
                             ///< and start script; 19 (T7H): a toggle trigger's speed test (kTriggerSize19); 20
                             ///< (T7Q): 19's layout, the rules word's kRuleHitScriptFirst; 21 (T7T): 19's layout, the
                             ///< rules word's kRulePassCheckpoints; 22 (TF): 19's layout, the rules word's
-                            ///< kRuleStillGround
+                            ///< kRuleStillGround; 23 (TS): 19's layout, the rules word's kRuleStartCentred and
+                            ///< kRuleMovingGroundNoFx
     kTriggerSize19 = 60,    ///< a version-19 toggle trigger: its box (12 f32), u32 group, f32 speed min, max (cm/s)
     kTargetSize18 = 20,     ///< a version-18 toggle target: u32 handle, group, actions, f32 delay (s), u32 script
     kVolumeSize16 = 128,    ///< a version-16 reset volume: version 4's 60 bytes, u32 test, u32 sides, f32 box[15]
@@ -262,6 +264,11 @@ enum {
                                         ///< every pass of the lap gate (version 21, round T7T; PassCheckpoints)
     kRuleStillGround = 1 << 22,         ///< the rules word: a ground hit on an animated mesh carries none of its motion
                                         ///< (version 22, round TF; hook anim_ground_still)
+    kRuleStartCentred = 1 << 23,        ///< the rules word: rider i of n starts on the type-1 start point
+                                        ///< i + (6 - n) / 2 (version 23, round TS; PcTracksStartLane)
+    kRuleMovingGroundNoFx = 1 << 24,    ///< the rules word: a ground contact with a ride surface on an animated mesh
+                                        ///< lays no board trail, wake or spray (version 23, round TS; hook
+                                        ///< board_fx_off)
     kRailObjectMask = 3,        ///< Tricky's rail sphere mask for its object and terrain tests (0x10c000: rider +1172)
     kFullBoostRow = 3,          ///< cRider::updateTerminalVelocity's boost row for mBoostStrength >= 0.8 (a full bar)
     kNoGroup = -1,
@@ -413,6 +420,13 @@ struct RaceState {
     int autopilotRead;
     int autopilotHeld;      ///< the log only: 1 while the autopilot holds the pad (its takes and let-gos are logged)
 } sRace;
+
+/** Round TS: Tricky's contact type 2 (a ride surface on a moving object), per rider, and the start lanes' log. */
+enum { kMaxRaceRiders = 6 };                // a race's riders (Tricky's lane rule centres n of them on 6 lanes)
+static const tIntersectInfo* sAnimGroundHit;  ///< the hit anim_ground_still last saw (an animated mesh's)
+static bool sMovingGround[kMaxRaceRiders];    ///< the rider's last ground hit was a ride surface on a moving object
+static int sStartLaneN[kMaxRaceRiders];       ///< the race's rider count each rider's start lane was picked for
+static int sStartLaneAgain;                   ///< 1 while PcTracksStartLane places the riders placed earlier again
 
 unsigned int Be32(const unsigned char* p)
 {
@@ -598,12 +612,14 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     const unsigned int tsize = ver >= 19 ? kTriggerSize19 : 52;
     if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed |
                                 kRuleCatchup | kRuleRailBoardSpheres | kRuleResetOwnPath | kRuleResetMoving |
-                                kRuleHitScriptFirst | kRulePassCheckpoints | kRuleStillGround) ||
+                                kRuleHitScriptFirst | kRulePassCheckpoints | kRuleStillGround | kRuleStartCentred |
+                                kRuleMovingGroundNoFx) ||
         (ver < 12 && (rules & kRulePowerUpTopSpeed)) || (ver < 13 && (rules & kRuleCatchup)) ||
         (ver < 14 && (rules & kRuleRailBoardSpheres)) ||
         (ver < 17 && (rules & (kRuleResetOwnPath | kRuleResetMoving))) || (ver < 20 && (rules & kRuleHitScriptFirst)) ||
         (ver < 21 && (rules & kRulePassCheckpoints)) || ((rules & kRulePassCheckpoints) && passes < 2) ||
         (ver < 22 && (rules & kRuleStillGround)) ||
+        (ver < 23 && (rules & (kRuleStartCentred | kRuleMovingGroundNoFx))) ||
         ((rules & kRuleResetOwnPath) && (rules & kRuleResetAhead)))
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
@@ -822,6 +838,9 @@ extern "C" void PcTracksRaceClear(void)
     sRace.catchEarly = sRace.catchOffset = 0.0f;
     sRace.resets = sRace.snaps = sRace.unwipes = sRace.opened = sRace.airStarts = sRace.lapLifts = sRace.lapSkips = 0;
     sRace.nDelayed = sRace.delayStarts = 0;
+    sAnimGroundHit = 0;                       // round TS: the moving-ground marks and the start lanes' log
+    memset(sMovingGround, 0, sizeof sMovingGround);
+    memset(sStartLaneN, 0, sizeof sStartLaneN);
     PcTracksSimClear(kPcTracksSimRace);
     memset(sRace.lapText, 0, sizeof sRace.lapText);
 }
@@ -2180,7 +2199,91 @@ extern "C" int PcHook_takeoff_damping(cRider* rider)
  */
 extern "C" int PcHook_anim_ground_still(tIntersectInfo* hit)
 {
-    return PcTracksActive() && (sRace.rules & kRuleStillGround) != 0 && hit && hit->Stype != -1;
+    if (!PcTracksActive())
+        return 0;
+    sAnimGroundHit = hit;                           // round TS: the hit is on an animated mesh (track_ground_fx)
+    return (sRace.rules & kRuleStillGround) != 0 && hit && hit->Stype != -1;
+}
+
+/**
+ * Hook track_ground_fx (the ground probes of cRider (handplantcontrol.cpp), the rider's surface just taken from its
+ * ground hit): records whether rider @p rider stands on a moving object as Tricky's contact type 2 reads it (0x25c5a0:
+ * a contact with a ride surface on an animated object of a model, its object entry's +16). The hit's animated node
+ * passed it through anim_ground_still just before (cAnimNode::updateIntersectInfo, a mesh hit): every mesh of an
+ * animated model, so a still part of one counts too (Tricky's own test is per object). Presentation only: the
+ * surface, the physics and the sound are unchanged; board_fx_off reads the mark.
+ * @param rider the rider
+ * @param hit its ground hit
+ */
+extern "C" void PcHook_track_ground_fx(cRider* rider, tIntersectInfo* hit)
+{
+    const tIntersectInfo* anim = sAnimGroundHit;
+    sAnimGroundHit = 0;
+    if (!rider || rider->mAIIndex < 0 || rider->mAIIndex >= kMaxRaceRiders)
+        return;
+    const bool moving = PcTracksActive() && (sRace.rules & kRuleMovingGroundNoFx) != 0 && hit && hit == anim &&
+                        hit->Stype != -1;
+    if (moving != sMovingGround[rider->mAIIndex] && !PcRollbackResimulating())
+        HostLog("tracks", "rider %d: %s a moving object (surface %d): board effects %s", rider->mAIIndex,
+                moving ? "onto" : "off", hit ? hit->Stype : -1, moving ? "off" : "on");
+    sMovingGround[rider->mAIIndex] = moving;
+}
+
+/**
+ * Hook board_fx_off (cBoardTrailFX::shouldPlow, cBoardWakeFX::update, cDynamicSprayFX::update: whether the rider's
+ * board lays its trail, wake and spray this frame): Tricky's board spray (0x132704) and its two board effect steps
+ * (0x12e040, 0x12e138) are off in contact type 2, a ride surface on a moving object (Tokyo Megaplex's fan ramp and
+ * ramp entrances, Aloha Ice Jam's animated kicker, Elysium Alps' event kickers and door). A world whose rules word
+ * has kRuleMovingGroundNoFx (Tricky) does the same while the rider's last ground hit was one (track_ground_fx).
+ * @return 1 (no board trail, wake or spray) on such a contact, else 0 (SSX 3's rule: the surface decides)
+ */
+extern "C" int PcHook_board_fx_off(cRider* rider)
+{
+    if (!rider || rider->mAIIndex < 0 || rider->mAIIndex >= kMaxRaceRiders || !PcTracksActive())
+        return 0;
+    return (sRace.rules & kRuleMovingGroundNoFx) != 0 && sMovingGround[rider->mAIIndex];
+}
+
+/**
+ * Tricky's start lanes (round TS; hook freeroam_spawn, pc/net/freeride.cpp, calls it first): Tricky's race start
+ * (0x1112f4) gives rider i of n (humans, then computers) the lane i + (6 - n) / 2 of its start list (0x197ef8), with
+ * that lane's paths and start point: a 1v1 rides lanes 2 and 3, a race of 6 lanes 0-5. SSX 3's cRider::initPath gives
+ * rider i start point i, so on Pipedream, whose lanes 0 and 1 share one spot, a 1v1 started on one spot. A world whose
+ * rules word has kRuleStartCentred takes Tricky's lane: the type-1 start point i + (6 - n) / 2 (the compiled lanes in
+ * the start list's order), n the race's riders (cBENewRaceInterface_newRace's iNumberRiders). The humans are placed
+ * before a race's computers are added, so once every rider exists those placed for another count are placed again.
+ * @return 1 when *start was replaced
+ */
+extern "C" int PcTracksStartLane(cRider* rider, tPathStartpoint** start)
+{
+    if (!PcTracksActive() || (sRace.rules & kRuleStartCentred) == 0 || !rider || !start)
+        return 0;
+    const int n = cBENewRaceInterface_newRace.iNumberRiders;
+    const int idx = rider->mAIIndex;
+    if (n < 1 || n > kMaxRaceRiders || idx < 0 || idx >= n)
+        return 0;
+    const int lane = idx + (kMaxRaceRiders - n) / 2;
+    tPathStartpoint* p = (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, lane);
+    if (!p)
+        return 0;
+    *start = p;
+    if (sStartLaneN[idx] != n && !PcRollbackResimulating())
+        HostLog("tracks", "rider %d of %d: Tricky's start lane %d at (%.0f, %.0f, %.0f)", idx, n, lane,
+                (double)p->Pos.x, (double)p->Pos.y, (double)p->Pos.z);
+    sStartLaneN[idx] = n;
+    // The humans are placed before the race's computers are added (the race then counts the humans only): once
+    // every rider exists, the riders placed for another count take their lane again (Tricky lays them out at once).
+    cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (sStartLaneAgain || !ai || ai->NumberOfRidersAllocated < n)
+        return 1;
+    sStartLaneAgain = 1;
+    for (int k = 0; k < n; k++) {
+        cRider* other = ai->Riders[k];
+        if (k != idx && other && other->mAIIndex == k && sStartLaneN[k] && sStartLaneN[k] != n)
+            other->initPath(1);
+    }
+    sStartLaneAgain = 0;
+    return 1;
 }
 
 /**

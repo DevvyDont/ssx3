@@ -301,6 +301,8 @@ done:
         curParams.strength = 0.0f;
         ok = 0;
     }
+    if (PC_HOOK_HANDLED(board_fx_off, static_cast<cRider*>(this))) // PC: Tricky's moving ground (pc/tracks)
+        curParams.strength = 0.0f, ok = 0;
     if (mWasSpraying != 0) {
         if (mLeanPositive != 0 ? lean < 0.0f : lean > 0.0f) {
             curParams.strength = 0.0f;
@@ -2345,6 +2347,8 @@ void cDynamicSprayFX::update()
             }
         }
     }
+    if (PC_HOOK_HANDLED(board_fx_off, static_cast<cRider*>(this))) // PC: Tricky's moving ground (pc/tracks)
+        mbSprayOn = 0;
     cRider* riderObj = this;
     mBoardForward = wakeRowF920(riderObj, 0);
     float acc = (mLastSpeed - mSpeed) * 59.999996185302734f;

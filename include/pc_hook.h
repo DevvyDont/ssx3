@@ -351,6 +351,13 @@ PC_HOOK_DECL_INT(takeoff_damping, (struct cRider* rider));
  * rides relative to it, cGroundMotion::setupGroundVectors): nonzero leaves the hit without it, for an imported track
  * whose source game's ground contact carries no motion (rider_rules ground_motion, pc/tracks/race.cpp). */
 PC_HOOK_DECL_INT(anim_ground_still, (struct tIntersectInfo* hit));
+/* Round TS: cGroundMotion::setupGroundVectors and cRailslideMotion::step (handplantcontrol.cpp), the rider's surface
+ * just taken from its ground hit: track_ground_fx marks a ride surface on a moving object (Tricky's contact type 2).
+ * cBoardTrailFX::shouldPlow, cBoardWakeFX::update and cDynamicSprayFX::update: board_fx_off nonzero lays no board
+ * trail, wake or spray there, for an imported track whose source game has none on a moving object (rider_rules
+ * moving_ground_board_fx, pc/tracks). */
+PC_HOOK_DECL(track_ground_fx, (struct cRider* rider, struct tIntersectInfo* hit));
+PC_HOOK_DECL_INT(board_fx_off, (struct cRider* rider));
 /* cResetControl::gainFocus (a reset begins) and cRider::switchToResetPath (halfway through its fade, before SSX 3's
  * placement: nonzero, handled): an imported track whose source game resets ahead of the rider takes its own reset
  * path and point; cRider::checkAIPathSwitch (nonzero, handled): such a track's own path switch (rider_rules,

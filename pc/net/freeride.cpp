@@ -85,6 +85,7 @@
 #include "race.h"
 #include "rollback.h"
 #include "viewer.h"
+#include "../tracks/tracks.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int atoi(const char* s);
@@ -1218,7 +1219,8 @@ extern "C" int PcHook_freeroam_collectible(struct cRider* rider)
  * Hook freeroam_spawn (cRider::initPath, the rider's start point): every rider starts at the host's start point, in a
  * row across its direction (rider 0 in the middle, then right, left, ...). The path system's start points are listed
  * once (the candidates the host can pick, by index). Round FC: on a course with no start picked (-1), the course's
- * gate (CourseSpawn), at the session's start and at each new run (Respawn).
+ * gate (CourseSpawn), at the session's start and at each new run (Respawn). Round TS: an imported Tricky course (the
+ * rules word's kRuleStartCentred) takes Tricky's centred start lanes first (PcTracksStartLane, pc/tracks/race.cpp).
  * @param rider  the rider being placed
  * @param start  the start point initPath uses, replaced
  */
@@ -1226,6 +1228,8 @@ extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoi
 {
     if (PcNetMarathonReattaching())                // round MR: a Marathon rider re-attached to its location's paths:
         return;                                    // its system's own start point (the game's swap), no row
+    if (!PcNetFreeRideOn() && PcTracksStartLane(rider, start))  // round TS: an imported Tricky course's centred
+        return;                                                   // start lanes (not the free ride's own row)
     if (PcNetFormatJamSpawn(rider, start))         // round OM1b: a Jam's riders across the gate's two spots
         return;
     if (PcNetGateSpawn(rider, start))              // round EV: the backcountry's gate for 3-6 riders with contact

@@ -52,6 +52,11 @@ int PcTracksActive(void);
 int PcTracksResetAhead(void);
 int PcTracksResetOwnPath(void);
 int PcTracksResetMoving(void);
+/** Round TS: Tricky's start lanes (the rules word's kRuleStartCentred): rider i of n on the type-1 start point
+ * i + (6 - n) / 2. Hook freeroam_spawn (pc/net/freeride.cpp) calls it first. @return 1 when *start was replaced */
+struct cRider;
+struct tPathStartpoint;
+int PcTracksStartLane(struct cRider* rider, struct tPathStartpoint** start);
 int PcTracksPathWeights(void);
 /** Round TF2: 1 while the input bot holds the jump for a jump zone of rider @p r's AI path (an imported track only). */
 int PcTracksBotJump(struct cRider* r);
