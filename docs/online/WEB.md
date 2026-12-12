@@ -718,8 +718,16 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
     listed, a `board=` filter on `/i/v1/races`, and the catalogue in the Track Packs menu's order. The site's round
     after TO: `/tracks/{game}/{slug}`, grouping by game, the leaderboards' game tabs, race links, defaults for an
     older hub. Pack boards' `name` carries the game ("Snowdream (SSX Tricky) - Race"); BestRow and Run gain `game`.
-    *Drafted (WB8, 2026-12-11):* the clone's local branch wb8 (not on the fork), CI passing against today's hub;
-    it lands after TO, once the contract tests pass against TO's hub.
+  - *Track Packs as built (WB8, fork 265d69c4, race269; with the hub's 0.7.0, round TO 5d2a58c9):* pack courses at
+    `/tracks/{game}/{slug}` (`tricky`, `ssx-2000`; titles are unique within a game, "Snow Dream" is SSX (2000)'s,
+    "Snowdream" Tricky's). `/tracks` lists SSX 3's by type, then a panel per pack game in the catalogue's order (SSX
+    (2000), then SSX Tricky), the generic card art until originals are drawn. A pack track's page: its game, its
+    types (a pack board's `type` is "": its event, race or slopestyle), its boards' top 5s, its earlier
+    conversions' boards (`current` false, "Version <hash>"), its races by board (`board=`; SSX 3's pages keep
+    `track=&event=` until every hub has it). `/leaderboards`: the games' tabs in the catalogue's order, current
+    boards only, the Event filter by event for packs, no Peak filter without peaks. An earlier conversion's board
+    says so. A race names a pack track with its game ("Snowdream (SSX Tricky)"). Every new field is optional, so the
+    site reads a 0.6.x hub as before. CI 223 + 10 (two `board=` cases added) + 125.
 - **Account.**
   - **Rider name:** the hub's rules, with an async availability check and a spinner, and the "Name changed" message
     via TempData.
@@ -1192,6 +1200,7 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | **WB5** (built 2026-12-11: WB5a boards and WB5c moderation, fork 30ce8388, 5d8853f4, race254; WB5b tracks, fork e9572347, race256) | After Q-LB1..6: boards and runs (LEADERBOARDS L1 ranking), `/leaderboards`, boards, track pages, moderation | Boards match the server's results. A removed run disappears publicly and is audited |
 | **WB6** (built 2026-12-11: WB6a news, fork 1e0b6e9c, race257; WB6b `/get`, fork 86516186, race258) | News and patch notes (admin editor). `/get` for testers (if Q-WEB7) | A post published in admin appears on `/news`, with its cache evicted |
 | **WB7** (WB7a deletion requests built 2026-12-11: fork 3605215a, race260; WB7b public switches and cache: a1ab0276, race261; WB7c sign-out on the server, page limit, ASVS walk-through, security review, load test: 83a759de, race262; left: Q-WEB14, Q-WEB15, the switches) | Going public (Q-WEB2, Q-LB6): legal pages final, deletion flow, ASVS walk-through, `/security-review`, load test, drop `noindex` | The user flips `Site__Public` |
+| **WB8** (built 2026-12-12: fork 265d69c4, race269; live 16:50 UTC, release web-20261212-265d69c4) | Track Packs on the site, with the hub's 0.7.0 (round TO): `/tracks/{game}/{slug}`, the games' tabs, earlier conversions' boards, races by board | The pack courses show on `/tracks` and `/leaderboards` once the box's hub is 0.7.0 |
 | Later | Wiki / modding docs and a mod registry (roadmap 11). The launcher's signed update manifest API (TODO.md (private notes)). Replays (LEADERBOARDS L4 input logs). Ranked and friends pages (steps 7-8). An **admin assistant** with the Blazor AI components + AG-UI: approval-required tools over the internal API ("ban X?" needs a click), only once those packages are stable | Each needs its own design round |
 
 ---

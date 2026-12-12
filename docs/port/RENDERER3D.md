@@ -2012,3 +2012,51 @@ ends because both draw the same records).
   ones clearer, the nametags drawn, the shown rider solid. Not checked by eye: the replays (solid by the state test,
   no frames dumped) and a ghost far off in plain view (the crops' far riders were behind terrain), so 0.45 is the
   user's to tune (`SSX3_JAM_GHOST`).
+
+## AR1 results (round AR1, 2026-12-12): the front end's hand flares at widescreen
+
+The play-test report on 0.7.0 (1920 x 1080): Kaori's equipped Hand Flares (a bolt-on effect) float off her hands in the
+front end's rider scenes: right of the raised hand in Select Character, left of the hand in Ubertrick Setup, and only
+one flare shows where the PS2 (the reference PCSX2 frames, 4:3) draws one on each hand.
+
+- **The cause: the flares' projection, not the rider's.** The rider (records, `DrawCharModel`) is drawn in the 3D
+  space, the full picture with Hor+ (S8 / S10), and sits where the PS2 frame scaled to 1080 high and centred
+  (+240 px) puts it. Its attached emitters are drawn by `cAttachedEmitterFX::render` (src/seg/seg_1F1548.cpp) at
+  draw layer 7 in a race, but for a front-end rider at its `mDrawLayer + 1`, or 22 when that is negative (18 in
+  Equip Gear, whose rider draws at 17; 22 in the other screens). S10's `classifyOverlay` takes every immediate draw
+  in layer 9 and up as 2D and puts it in the centred 4:3 space. The flare particles (`dynamicParticles` through
+  `screenWorld`) already carry the frame's Hor+ factor in x, so in the 4:3 space they were squeezed a second time: at
+  3/4 of the hand's distance from the picture's centre, and 3/4 as wide. The second hand's flare landed behind the
+  head or body and the depth test hid it (Select Character: a faint glow at her chin; Ubertrick Setup: behind her
+  head), so it was drawn, at the wrong spot, and hidden.
+- **The fix (host/gfx, one seam):** `cPCGraphicsMan::addDraw` and `addLines` mark a draw queued under a perspective
+  viewport (`sGfxDraw::mProjected`); `classifyOverlay` leaves such a draw in the 3D space whatever its layer, with
+  the models it belongs to. In a 2D layer it keeps the 2D layers' texture LOD (d3d11backend.cpp: no scene LOD
+  shift, which applies with anisotropy off), so the 4:3 picture stays as it was in every setting. `SSX3_UI_LOG`
+  lists the projected draws in 2D layers (`projected draw ... layer`).
+- **What else is projected in a 2D layer** (the sweep, `SSX3_UI_LOG=50` on the software back end; the console's
+  `bolt kaori 235 on`, CONSOLE.md): only the front-end riders' emitters, layer 22 or 18, texture 1524 (the flare),
+  2 draws per rider: Select Character (Single Event's and Multi Play's), Setup Character, Rider Details (and its
+  pages), Ubertrick Setup, Equip Gear (categories and Special FX) and the hub's lobby scene (pc/hub, the same
+  `cFERider`s). None in the title, Options, Previews, the peak and event screens, a Snow Jam race, Conquer the
+  Mountain's free roam and its pause pages (Transport is a 2D map), nor the loading screens on the way. Races,
+  replays and cut scenes draw the emitters at layer 7 (the 3D space before and after); the results draw over the
+  race's replay (V1's runs).
+- **Unchanged:** at 4:3 and with Widescreen 3D off the 3D space is the centred 4:3 picture and `mHorPlus` is 1, so
+  the projected draws get the space and the LOD they had; `ui = stretch` put them full width already. Render only:
+  `mProjected` is written in addDraw / addLines and read by `classifyOverlay`, `logOverlay` and the D3D11 draw loop;
+  classic_check identical at -O0 and -O2.
+- **Checked** (hidden D3D11 runs, lockstep, a scratch save with `bolt kaori 235 on`; frames in play/review/ar1, the
+  flares' centres measured from their hot pixels): Ubertrick Setup at 16:9 has both flares on the hands, (1246, 397)
+  and (1501, 343), where the user's PS2 frame scaled to 1080 high and centred puts them, about (1236, 392) and
+  (1505, 330); before the fix (1194, 391) and the second behind her head (121 hot pixels). At 21:9 (2304 x 972) and
+  16:10 they sit within 2 px of the 4:3 run's places mapped by Hor+. Select Character, Setup Character, Rider
+  Details and Equip Gear show both flares on the hands at 16:9, 4:3, 16:10 and 21:9, the hub's lobby at 16:9
+  (before: between the hands and the head); Select Character's idle
+  pose differs from the PS2 frame's moment by a few tens of pixels (the hands move), the 4:3 run's too. The classic
+  (Widescreen 3D off) and 4:3 frames differ from the old build's only inside the flares, by as much as two runs of
+  the old build differ from each other (the flares' particles are not the same from run to run; their centres agree
+  within 3 px). Races at 16:9, 21:9 and 4:3: the flare on Kaori's hand.
+- **Open (look, not place):** the flares show the texture's rays more sharply than the reference PCSX2 frames (a soft
+  glow there), in the old build too and in races: likely the hardware's LOD at a high resolution (anisotropy 4, the
+  default) against the GS's LOD in PCSX2 (TODO.md (private notes), VISUAL_GAPS.md #21).

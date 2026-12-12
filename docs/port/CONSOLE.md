@@ -35,6 +35,7 @@ gives the rider max stats, and one that turns on the "spectral" cheat without it
 | `stats [level]` | player 1's character's seven attributes (the FE scale, 1.0-11.0); with a level 1-11, sets all seven to it |
 | `maxstats [all]` | every attribute 11.0 for player 1's character; `all`: every character of profile 0 |
 | `spectral [on\|off]` | in a race: enters the cheat code that gives the glowing "spectral" rider with unlimited boost; `off` leaves it |
+| `bolt CHAR [ID [on\|off]]` | round AR1: character CHAR's (moby .. viggo, or 0-9) bolt-ons that carry an effect in player 1's profile (Flaming Head 233, Flaming Hands 234, Hand Flares 235, Flaming Board 236, Smoking Board 237, and some characters' own, e.g. Zoe's Mega Booster 180), with their flags (2 bought, 0x10 shown, 4 its stored copy); with ID: bought and shown, or `off` hidden, as the equip screen leaves them (`cBECharProfileDB::setBoltBought` / `setBoltVisible`, then `storeVisibleFlags`). The front end's riders rebuild their effects at once; a race's riders take the profile's bolts when they load. For checking the effects without a save that owns them (`SSX3_CONSOLE_SCRIPT=1600:bolt kaori 235 on`) |
 
 ### maxstats: where the stats live
 
