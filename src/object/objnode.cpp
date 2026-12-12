@@ -3,6 +3,7 @@
 #include "object/bucketman.h"
 #include "object/objnode.h"
 #include "replay/bxreplayframe.h"
+#include "pc_hook.h"
 
 extern void* cObjNode_vtbl[16];
 extern cBucketMan gBucketMan;
@@ -33,6 +34,7 @@ INCLUDE_ASM("object/objnode", _$_8cObjNode);
  */
 cObjNode::~cObjNode()
 {
+    PC_HOOK(objnode_life, (struct cObjNode*)this, 0);
     gBucketMan.remove(this);
 }
 #endif

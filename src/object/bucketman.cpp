@@ -4,6 +4,7 @@
 #include "object/objnode.h"
 #include "object/bucketman.h"
 #include "placementnew.h"
+#include "pc_hook.h"
 
 
 //100%
@@ -137,6 +138,7 @@ INCLUDE_ASM("object/bucketman", cBucketMan_add);
  */
 void cBucketMan::add(cObjNode* node, int index)
 {
+    PC_HOOK(objnode_life, (struct cObjNode*)node, 1);
     if (Buckets[index].Flags & 1) {
         node->Next = Buckets[index].AddHead.Next;
         Buckets[index].AddHead.Next->Prev = node;
@@ -376,7 +378,8 @@ void cBucketMan::updateBucket(int index)
     cObjNode* node = (cObjNode*)first(index);
     while (((void*)node) != 0) {
         void* next = this->next(node, index);
-        node->update();
+        if (!PC_HOOK_HANDLED(bucket_update, (struct cObjNode*)node, next, index))
+            node->update();
         node = (cObjNode*)next;
     }
     first(index);

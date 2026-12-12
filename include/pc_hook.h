@@ -688,6 +688,15 @@ PC_HOOK_DECL(music_heats, (int* heat, int* next));
  * whose speech is muted and whose ducks, stepped per frame at up to 32 times the race's pace, cut the music in and out
  * (pc/net/netglue.cpp). */
 PC_HOOK_DECL_INT(audio_duck, (struct cSSXAudio* audio, int mask, float level));
+/* Round TN (pc/objwalk.cpp): a bucket walk's node freed under it. bucket_update (cBucketMan::updateBucket, before
+ * @p node's update; @p next the node after it, read first, and @p index the bucket): nonzero, left out: @p node was
+ * destroyed since the walk read it (a script run by the node before it killed it). The PS2 calls its update through
+ * the base vtable ~cObjNode left (an empty body) and goes on through its links, which the free leaves; the host's
+ * vptr is the block's first word, the one the free overwrites. objnode_life (~cObjNode: @p alive 0; cBucketMan::add,
+ * a node linked into a bucket, a new one in the freed block among them: 1) marks or clears a watched node. */
+struct cObjNode;
+PC_HOOK_DECL_INT(bucket_update, (struct cObjNode* node, void* next, int index));
+PC_HOOK_DECL(objnode_life, (struct cObjNode* node, int alive));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)
