@@ -68,6 +68,7 @@
 #include "ai/ai.h"
 #include "ai/player.h"
 #include "ai/rider.h"
+#include "be/beintnewrace.h"
 #include "camera/camera.h"
 #include "camera/race/racecontroller.h"
 #include "fe/ovstatehud.h"
@@ -75,6 +76,7 @@
 #include "input/input.h"
 #include "input/inputpad.h"
 #include "main/game.h"
+#include "main/gamemode.h"
 #include "main/gameviewman.h"
 #include "main/ssxapp.h"
 #include "render/font.h"
@@ -500,14 +502,50 @@ void Advance(cGame* game)
 }
 
 /**
+ * Round CF: the HUD panel's centre message (tHUDRiderInfo::renderCenterAreaDisplay: 1 the finish message with its
+ * rider's time or score, 2 the out-of-time one, 3-6 trick and event messages) for the rider shown. cOVStateHUD1P::
+ * onUpdate sets it from the panel's rider before the tick, Apply's switch comes after it (tick_input), and onRender2D
+ * draws the message with the rider the panel has then: on the frame of a switch from the local rider's finish to a
+ * racing human, the finish message carried that one's time, cGameModeMan::uiFinalScores' "no time yet" (the table's
+ * memset 9: 0x09090909 ticks, 701:47:31; the user's 0.7.0 race). A watched computer keeps the local rider's panel (it
+ * has no cRiderMetrix), and the local rider's finish message showed over it. Now the finish message shows only while
+ * the rider shown has finished, in its own panel (as onUpdate makes it: the message alone); a panel just switched
+ * starts with no message (the next onUpdate makes the new rider's).
+ * @param p       the panel
+ * @param shown   the rider the view shows
+ * @param own     the panel is @p shown's (a human's)
+ * @param changed the panel's rider changed in this tick
+ */
+void PanelFinish(tHUDRiderInfo& p, const cRider* shown, bool own, bool changed)
+{
+    enum { kMsgNone = 0, kMsgFinish = 1, kMsgTimeUp = 2 };
+    const unsigned int kOnlyCentre = 0xFFEFFFFFu;  // onUpdate's filter for a finished rider: its centre message alone
+    if (own && shown->mFinishTime >= 0.0f && cBENewRaceInterface_newRace.cGameMode != kGAMEMODE_FREERIDE) {
+        p.renderCenterAreaDisplay = shown->mDidNotFinish ? kMsgTimeUp : kMsgFinish;
+        p.renderFilterMask = kOnlyCentre;
+        p.renderAddMask = 0;
+    } else if (changed || p.renderCenterAreaDisplay == kMsgFinish || p.renderCenterAreaDisplay == kMsgTimeUp) {
+        p.renderCenterAreaDisplay = kMsgNone;
+    }
+}
+
+/**
  * Sets the camera and the HUD to the rider noted for tick @p tick: the watched one, or back to the local rider's
- * end-of-race camera at the tick the watching ended. Each only when it differs (a restored point's own rider).
+ * end-of-race camera at the tick the watching ended. Each only when it differs (a restored point's own rider). Round
+ * CF: the panel's finish message, the shown rider's only (PanelFinish), and none while the view fades out towards
+ * another rider.
  */
 void Apply(cGame* game, cAI* ai, cRider* me, int tick)
 {
     int want = ChoiceAt(tick);
-    if (want < 0 && ChoiceAt(tick - 1) < 0)
-        return;                                 // not watching, and not the tick it ended
+    if (want < 0 && ChoiceAt(tick - 1) < 0) {
+        // Not watching, and not the tick it ended. A fade-out to another rider holds the local rider's view, but the
+        // label names the other one already: no finish message over that fade
+        cOVStateHUD1P* h = sFade.phase == kFadeOut && sFade.target >= 0 ? Hud(game) : 0;
+        if (h && h->mRiderInfo[0].rider >= 0)
+            PanelFinish(h->mRiderInfo[0], me, false, false);
+        return;
+    }
     cRider* to = want >= 0 && want < kPcRaceSlots && ai->Riders[want] ? ai->Riders[want] : me;
     cCamera* cam = game->ViewMan ? game->ViewMan->PlayerCamera[0] : 0;
     cChaseCameraController* chase = cam ? cam->ChaseController : 0;
@@ -522,8 +560,24 @@ void Apply(cGame* game, cAI* ai, cRider* me, int tick)
     // a computer has none (cRider::addRiderMetrix is the players'), so a computer's watcher keeps its own panel
     cOVStateHUD1P* h = Hud(game);
     int index = (SlotOf(ai, to) >= 0 ? to : me)->getAIIndex();
-    if (h && h->mRiderInfo[0].rider >= 0 && h->mRiderInfo[0].rider != index)
+    const bool changed = h && h->mRiderInfo[0].rider >= 0 && h->mRiderInfo[0].rider != index;
+    if (changed)
         h->mRiderInfo[0].rider = index;
+    if (h && h->mRiderInfo[0].rider >= 0) {
+        const int was = h->mRiderInfo[0].renderCenterAreaDisplay;
+        PanelFinish(h->mRiderInfo[0], to, index == to->getAIIndex(), changed);
+        const int now = h->mRiderInfo[0].renderCenterAreaDisplay;
+        static int sSaidFor = -2;               // the watched rider whose cleared finish message was logged
+        if (want < 0)
+            sSaidFor = -2;
+        if ((was == 1 || was == 2) && now == 0 && want != sSaidFor && !PcRollbackResimulating()) {
+            sSaidFor = want;
+            HostLog("spectate", "race tick %d: the HUD's finish message (%s) not shown over rider %d (the panel %s "
+                    "rider %d, its final score 0x%08x)", tick, was == 1 ? "a time or score" : "out of time",
+                    to->getAIIndex(), changed ? "switched to" : "kept on", index,
+                    cGameModeMan::uiFinalScores[index]);
+        }
+    }
     int shown = to == me ? -1 : want;
     if (shown != s.applied && !PcRollbackResimulating()) {
         char label[24] = "";
