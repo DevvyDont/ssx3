@@ -1129,3 +1129,12 @@ types (unique flags, finite radius > 0), the sprites, the limits and every light
   patches, its delay < 65,536 and its point 3 hex floats; a row has `fire` or `sound`.
 - `ir.py` writes 1.43.0 when particles.json has `sounds` or a box has `trick` (6 of the 9 OG courses). Tricky's IRs
   have neither and stay byte-identical.
+
+## 51. Schema 1.44: rider rule `ground_motion` (round TF, OG importer 19)
+
+- `manifest.json`'s `rider_rules` may hold `ground_motion: false`: a rider's ground contact with an animated mesh
+  carries none of the mesh's motion. SSX 2000's contact record (0x21f528..0x21f5d0) holds the type, normal, point,
+  instance, surface and id, no velocity; SSX 3 adds the mesh's velocity and spin to the hit
+  (cAnimNode::updateIntersectInfo) and rides the rider relative to it (cGroundMotion::setupGroundVectors). The OG
+  importer writes it on all 9 courses (provenance `og:SLUS_200.95:elf:0x21f528`).
+- `ir.py` writes 1.44.0 when the rule is present. Tricky's IRs do not have it and stay byte-identical.

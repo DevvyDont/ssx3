@@ -5,7 +5,7 @@
 *Status: design v1; round WB0 done (2026-12-10, fork ce3eef2d): the toolchain, the solution skeleton, CI, the
 tokens, the fonts and the component gallery are in the fork's `web/` (section 10). The look: direction A, Hub
 (Q-WEB13, section 6.0); the user approved the gallery (2026-12-10). Answered: every Q-WEB (section 12; Q-WEB3, 6,
-7, 9, 10, 11 on 2026-12-11), except Q-WEB8's deletion mode. The internal API's writes: yes (the user, 2026-12-11),
+7, 9, 10, 11 on 2026-12-11); Q-WEB8's deletion mode as suggested (admin-executed during the alpha; WB7a). The internal API's writes: yes (the user, 2026-12-11),
 on with WB2. The hub's internal API (H2) is built: the game session's round LB2, HUB.md
 section 40 (section 3.5). Round WB1 done (2026-12-11, fork b1d92ac0, 91053257, b4d46e2a; deploy fixes e913792a,
 3a4e5a58): the contract and its tests, the client, the shell, `/`, `/status`, the legal pages, the deploy files
@@ -28,7 +28,16 @@ web-20261211-e9572347). WB5 is complete. Round WB6a built (2026-12-11, fork 1e0b
 (web.db `news_posts`, migration 0003; `/admin/news`, `/news`, `/news/{slug}`, home's latest posts); live since 21:29
 UTC (release web-20261211-1e0b6e9c). Round WB6b built (2026-12-11, fork 86516186, race258): `/get` and its download
 for signed-in riders, the box's `ssx3-ops web downloads-add` (which the game session's release flow calls); live since
-21:42 UTC (release web-20261211-86516186), with no build added yet. WB6 is complete. Next: WB7 (going public).*
+21:42 UTC (release web-20261211-86516186); the game session added 0.6.2 at 21:43. WB6 is complete. Round WB7a built
+(2026-12-11, fork 3605215a, race260): account deletion requests (`/account`, `/admin/deletions`, web.db migration
+0005; Q-WEB8's open half: admin-executed during the alpha), the export's website part, the privacy page brought up to
+date; live since 22:09 UTC (release web-20261211-3605215a). Round WB7b built (fork a1ab0276, race261): the public site's
+switches (`WEB_PUBLIC`, `WEB_INDEXING` in web.env, both false) and the output cache for strangers; live since 22:18 UTC
+(release web-20261211-a1ab0276), the switches off. Round WB7c built (fork 83a759de, race262): sign-out ends the
+session on the server (web.db migration 0006), a per-caller page limit (an IPv6 caller by its /64), HSTS with
+subdomains, the ASVS level 1 walk-through (`web/ASVS.md`), the security review's fixes, a load test; live since 22:49
+UTC (release web-20261211-83a759de). Left in WB7: the legal pages' final text (Q-WEB14), staff 2FA (Q-WEB15), then the
+user's switches (`WEB_PUBLIC`; `WEB_INDEXING` after the game session's RH2).*
 
 The site has three parts, all built on the online services that already exist:
 - a public site: status, news, leaderboards, track pages, rider profiles, race results;
@@ -421,6 +430,11 @@ dashboard circuit is open, and the polling stops when the circuit auto-pauses. T
   confirm dialog.
 - **Sign-out** clears the cookie. Game sessions are separate and untouched; signing out devices is a separate,
   explicit action.
+  - *As built (WB7c, ASVS V3.3.1):* it also ends the session on the server. Each website sign-in gets a random
+    128-bit id in web.db (`web_sessions`, migration 0006), carried in the cookie's ticket; every signed-in request
+    and the admin panel's circuit (each minute) check it is still live, so a copy of the cookie stops working at
+    sign-out. Deleting an account deletes its rows; rows go after 8 days. web.db unreadable: nobody is signed in
+    (fail closed). Deploying WB7c signs every website session out once (no id yet).
 
 ### 3.7 web.db (SQLite, migrations in the repo)
 
@@ -528,6 +542,10 @@ and WB7.*
   - Blazor's paths (`/_blazor`, `/_framework`, `/_content`) don't collide with `/v1`, `/device*`, `/auth/*` or `/alpha/*`.
 - Keep the site-wide `X-Robots-Tag: noindex` until the user makes the site public (Q-WEB2). The web adds a
   `robots.txt` to match.
+  - *As built (WB7b):* the app sends its own `X-Robots-Tag` and `noindex` meta unless `Site:Indexing` is on (only
+    while `Site:Public` is too); its `robots.txt` then disallows only `/admin`, `/account`, `/get`, `/signin`,
+    `/_blazor`. The box's Caddy must not add its own site-wide header to the site's pages: the game session narrows
+    it to the hub's paths (RH2) before the indexing switch.
 - Security headers are the app's job (section 7), so they're tested with the app. HSTS too (as built, WB1: the
   Caddyfile has none; the app sends it, 180 days, over HTTPS from Caddy's forwarded scheme).
 - Caddy still writes no access log. The web logs no IPs (section 7).
@@ -578,6 +596,9 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
 
 **Feature flags** (web.env):
 - `Site__Public`: false until Q-WEB2/Q-LB6. When false, every page except home, status, legal and sign-in needs sign-in.
+  *As built (WB7b):* web.env's `WEB_PUBLIC`, and `WEB_INDEXING` for `Site__Indexing` (search engines; only while
+  public); `install-web.sh` adds both as false and keeps a true. Flipping them is the user's call (steps: the deploy
+  README's section on the public site).
 - `Site__Leaderboards`: off until WB5.
 - `Site__Downloads`: off until WB6 (Q-WEB7: yes).
 
@@ -679,18 +700,40 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
   Home's hero tile for a signed-in rider is "Your last race" (their row, "See the result", "Your profile").
 - *Caches (WB4):* none yet. While `Site:Public` is off, every reader of these pages is signed in and gets `no-store`;
   the cache times in section 4's table start with the public site (WB7), for anonymous answers only.
+  - *As built (WB7b):* ASP.NET Core's output cache, in memory (64 MiB, 2 MiB a page), only for anonymous GET and HEAD
+    (no session cookie, no Authorization) and only a 200 without Set-Cookie. Home 30 s, status 15 s, news 10 min,
+    leaderboards 5 min, a board 60 s, tracks 5 min, a rider 2 min, a race 24 h, the legal pages 24 h; each varies by
+    its own query keys only (a junk key shares the entry). An admin write evicts the hub tag (moderation shows at
+    once), a news write the news tag, a rider's privacy change the hub tag. `Site:OutputCache=false` turns it off.
 - *Tracks as built (WB5b):* `/tracks` shows SSX 3's courses as track cards grouped by type, in the board catalogue's
   order (Track Packs' tracks, keyed by content hash, get pages with A7). `/tracks/{slug}` (the title in lower case,
   "&" as "and", apostrophes dropped: `crows-nest`, `r-and-b`): the illustration, the type, the peak (none for a
   Marathon: its title names its stretch), its boards, when a run last reached them; each board's top 5 ("You" on
   yours) and "The whole board"; its 10 latest races, each with its winner (the races of each board's event on the
   course's code). A board links "The track: X"; a race result links "More on X" and "Its board" (the race's season).
+  - *Track Packs online (A7, 2026-12-11):* the game session's round TO puts the Tricky and SSX (2000) courses
+    in the hub. The site asked for additive fields only: `pack` stays an integer, the source game in `game`
+    ("ssx3", "tricky", "ssx"; added to Track and LiveTrack), a people-facing `title` stable across content hashes,
+    board ids within `^[a-z0-9-]{1,40}$` (`<event>-<game>-<12 hex>`), `current` and `hash` when old versions stay
+    listed, a `board=` filter on `/i/v1/races`, and the catalogue in the Track Packs menu's order. The site's round
+    after TO: `/tracks/{game}/{slug}`, grouping by game, the leaderboards' game tabs, race links, defaults for an
+    older hub. Pack boards' `name` carries the game ("Snowdream (SSX Tricky) - Race"); BestRow and Run gain `game`.
+    *Drafted (WB8, 2026-12-11):* the clone's local branch wb8 (not on the fork), CI passing against today's hub;
+    it lands after TO, once the contract tests pass against TO's hub.
 - **Account.**
   - **Rider name:** the hub's rules, with an async availability check and a spinner, and the "Name changed" message
     via TempData.
   - **Devices:** a list of sign-in families (created, last used, expires) with "Sign out" and "Sign out everywhere".
   - **Export:** a JSON download of what the hub and web.db hold about the account.
   - **Delete:** a request with a typed confirmation. An admin executes it (Q-WEB8 says whether that becomes self-serve).
+  - *As built (WB7a):* "Delete your account" asks for the rider name typed (case ignored); an open request shows its
+    day and "Withdraw the request" (web.db `deletion_requests`, one open per account). `/admin/deletions`
+    (`accounts.delete`): the open requests with whether the account is still on the game server; "Open the account"
+    (its page shows the request; its Delete carries it out, then erases the site's data: the request's name, the
+    profile setting, download counts, any staff role); "Close" (a reason; the account stays); "Finish" (the hub
+    already deleted it: checked by a 404); the latest 20 handled. The dashboard says when riders are waiting. The
+    export: `{game_server, website}` (web.db's part: the profile setting, downloads, deletion requests, and for staff
+    their role and own admin actions). The privacy page lists what web.db keeps (it said the website stored nothing).
 - **Admin dashboard.**
   - The same panels, live: status, live races (track, mode, riders, elapsed; "End" behind a confirm dialog),
     signed-in riders with their builds (amber when off the current build), and the maintenance switch with its message.
@@ -954,6 +997,22 @@ What WB0 changed (the file is the reference now):
 - Data Protection keys are persisted to `/srv/ssx3/web/data/keys` (0700), not encrypted at rest (Q-WEB10: file
   permissions for the alpha).
 - Sign-in attempts are rate-limited per IP: ASP.NET Core's rate limiter, fixed window.
+  - *As built (WB7c, ASVS V11.1.4):* pages, the account endpoints and the download are limited too: a token bucket
+    per address (120 at once, then 3 a second; `Site:RequestBurst`, `Site:RequestsPerSecond`), in memory only, the
+    address from Caddy's `X-Forwarded-For`; static files aren't counted. A refused request gets 429 and the status
+    page ("Too many requests"). HSTS gained `includeSubDomains` (V14.4.5). The ASVS level 1 walk-through is the
+    fork's `web/ASVS.md` (88 met, 37 not applicable, 1 partly, 2 gaps: staff 2FA, the user's call; consent at the
+    game's first sign-in, the game side). WEB.md 10's `/security-review` ran on WB7's changes (a separate reviewer,
+    2026-12-11): no high or medium findings. Fixed in WB7c: an IPv6 caller counts by its /64 (both limits); a page
+    that says the hub didn't answer is never cached (every page's header shows the hub's status, so during a hub
+    outage nothing is stored); the deletion Close dialog says the rider sees the reason in their data download.
+  - *The load test (WB7c, 2026-12-11):* `LoadTests` (explicit only, `-explicit only`; writes
+    `TestResults/load-report.txt`) on the dev PC (32 threads), the published site with the hub stub, 15 s a phase, 0
+    errors in each: strangers on the public site from the output cache, 32 at once: about 128,000 requests a second,
+    p99 1.1 ms; strangers with nothing cached (every page asks the hub stub), 16 at once: about 920 a second, p99 22
+    ms; a signed-in rider on the public site (no cache, the session checked in web.db each request), 8 at once: about
+    280 a second, p99 79 ms. Not run on the box: it shares the hub and races, and its page limit (3 a second per
+    address) would refuse one machine's load. The alpha's few dozen riders are far below any of these.
 
 **CSRF:**
 - The .NET 11 default (fetch metadata) stays on, with Blazor's form antiforgery.
@@ -1132,7 +1191,7 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | **WB4** (built 2026-12-11: fork 20bc05b6, race254) | H1 results.db (built by LB1, live since 0.5.1). `/races/{run_key}`, recent races on profiles and in admin | A race on the box appears on the web after it ends and survives a hub restart |
 | **WB5** (built 2026-12-11: WB5a boards and WB5c moderation, fork 30ce8388, 5d8853f4, race254; WB5b tracks, fork e9572347, race256) | After Q-LB1..6: boards and runs (LEADERBOARDS L1 ranking), `/leaderboards`, boards, track pages, moderation | Boards match the server's results. A removed run disappears publicly and is audited |
 | **WB6** (built 2026-12-11: WB6a news, fork 1e0b6e9c, race257; WB6b `/get`, fork 86516186, race258) | News and patch notes (admin editor). `/get` for testers (if Q-WEB7) | A post published in admin appears on `/news`, with its cache evicted |
-| **WB7** | Going public (Q-WEB2, Q-LB6): legal pages final, deletion flow, ASVS walk-through, `/security-review`, load test, drop `noindex` | The user flips `Site__Public` |
+| **WB7** (WB7a deletion requests built 2026-12-11: fork 3605215a, race260; WB7b public switches and cache: a1ab0276, race261; WB7c sign-out on the server, page limit, ASVS walk-through, security review, load test: 83a759de, race262; left: Q-WEB14, Q-WEB15, the switches) | Going public (Q-WEB2, Q-LB6): legal pages final, deletion flow, ASVS walk-through, `/security-review`, load test, drop `noindex` | The user flips `Site__Public` |
 | Later | Wiki / modding docs and a mod registry (roadmap 11). The launcher's signed update manifest API (TODO.md (private notes)). Replays (LEADERBOARDS L4 input logs). Ranked and friends pages (steps 7-8). An **admin assistant** with the Blazor AI components + AG-UI: approval-required tools over the internal API ("ban X?" needs a click), only once those packages are stable | Each needs its own design round |
 
 ---
@@ -1164,12 +1223,14 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | Q-WEB5 | The site's name and header text: "SSX 3 Online"? (the game's sign-in says "Sign in to SSX 3 Online"). "SSX" is EA's trademark | **Answered (2026-12-10): the suggestion**: "SSX 3 Online" as plain text, the not-affiliated footer, no logo art |
 | Q-WEB6 | Who gets roles at the start? | **Answered (2026-12-11):** the user alone, as the **root admin**, fixed by Discord id in the box's configuration (`/etc/ssx3/web.env`; never in git or the notes): always an admin, and the web can't demote or remove them. The root admin sets other users' roles and permissions in the admin panel (`/admin/roles`, WB3). This replaces the `ssx3-ops web role grant` bootstrap (3.7) |
 | Q-WEB7 | Should `/get` serve the clean exe zip to signed-in testers, replacing `/alpha/`'s per-tester basic-auth (D3)? | **Answered (2026-12-11): yes** (WB6). `/alpha/` stays until then |
-| Q-WEB8 | Account deletion: self-serve or admin-executed? And when an account is deleted, its races (other riders' results) are kept and anonymized? | **Answered in part (2026-12-10, relayed by the game session):** a deleted account's runs stay on the boards as "Deleted rider". Removing records and deleting an account are separate: the admin panel moderates records on their own (remove or restore one run; all of an account's runs on one board or on every board; an action log), with no editing of values. Self-serve or admin-executed deletion: still open (suggested: admin-executed during the alpha) |
+| Q-WEB8 | Account deletion: self-serve or admin-executed? And when an account is deleted, its races (other riders' results) are kept and anonymized? | **Answered in part (2026-12-10, relayed by the game session):** a deleted account's runs stay on the boards as "Deleted rider". Removing records and deleting an account are separate: the admin panel moderates records on their own (remove or restore one run; all of an account's runs on one board or on every board; an action log), with no editing of values. Self-serve or admin-executed deletion: admin-executed during the alpha (as suggested; built in WB7a, 2026-12-11) |
 | Q-WEB9 | Are a rider's recent races public on their profile, or only to themselves? | **Answered (2026-12-11): public**, with a privacy setting in `/account` to hide them (public by default; WB4). Built in WB4 (web.db `profile_prefs`) |
 | Q-WEB10 | Encrypt the Data Protection keys at rest (a certificate on the box) or rely on file permissions? | **Answered (2026-12-11): the suggestion**: file permissions (0700, its own uid) for the alpha |
 | Q-WEB11 | News: written in the admin panel (web.db), or Markdown files in the repo, published by release? | **Answered (2026-12-11): the admin panel** for news (WB6). Patch notes generated from `tools/pc/RELEASES` |
 | Q-WEB12 | The UX1 prototype's HTML (original CSS/SVG) is only in your claude.ai artifact. Export it to `~/ssx-scratch-backup/ux1/online_hub.html` so the repo agent can read it? Then: copy its CSS into the repo, or keep it private? | Yes, export it before WB0. Copy its CSS tokens into `web/` (they're ours); leave the artifact private. (2026-12-10: a session with the claude-artifacts connector reads it directly, so the export is only needed for sessions without one). **Answered (2026-12-10): the suggestion** (tokens.css) |
 | Q-WEB13 | The site's look: which of the four directions in section 6.0 (A Hub, B Whiteout, C Timing, D Trail Map), or which mix? | **Answered (2026-12-10): A, Hub** (the user's choice); section 6.0 |
+| Q-WEB14 | The legal pages' final text (WB7): who the privacy page names as running the alpha (a Discord handle, or another name); how a rider reaches the team about their data (the alpha's Discord server, or an email address); whether it says which country the servers are in | Open (asked 2026-12-11). The pages say what is kept and why already; these are the controller and contact lines a public site needs |
+| Q-WEB15 | Should the admin panel refuse staff whose Discord account has no two-factor sign-in (ASVS V4.3.1)? Discord's `identify` reply says (`mfa_enabled`); the root admin's own account would need it too | Open (asked 2026-12-11). Suggested: yes, with the root admin checked first so nobody is locked out unawares |
 
 ---
 

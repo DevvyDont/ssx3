@@ -1750,3 +1750,15 @@ pc/tracks/snowfall.cpp (OG.md 22).*
   over all passes are more than cPathSys::CheckpointList's 6 (SSX 2000's Megaplex Slopestyle: 2 gates x 4 passes)
   keeps the last pass's gates in the path file; pc/tracks flags the earlier passes' (OG.md 26.4). A single pass over
   6 is still a CompileError. Version 21 is written only with the bit: other worlds keep versions 16-20 byte for byte.
+
+## 49. TF: compiler 54, posed hidden collision, the behaviour member's version 22 (2026-12-11)
+
+- **A hidden instance with its own collision** (an IR instance with IF_HIDDEN whose record is script-animated: SSX
+  2000's undrawn solids of animated models, OG.md 27.1) gets a copy of its record without InitFlags' drawn bit
+  (`hidden_record`; stats `hidden_own_records`): its model places and moves the collision, nothing is drawn, the
+  collide bits stay. Mesa: 1 (`bridgesurface_00`), Megaplex: 5 arch door walls and 3 pillar proxies' carriers.
+- **The behaviour member's version 22**: version 19's layout with the rules word's BEH_RULE_STILL_GROUND (1 << 22;
+  rider rule `ground_motion` false, IR 51): pc/tracks' hook anim_ground_still leaves a ground hit (a part with a ride
+  surface) on an animated mesh without the mesh's velocity and spin. Written only where the rule is set (the 9 OG
+  courses); other worlds keep their version.
+- Tricky's 11 worlds compile byte-identical through compiler 54 (F / R / S mounts compared file by file).

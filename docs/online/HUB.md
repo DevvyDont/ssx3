@@ -3646,3 +3646,12 @@ the export (its own list of character numbers). The contract gains a `RiderPick`
 of web/ this kind of round may change). Checked: the internal self-test (the fixture's account 1001: six different
 characters, each with its name, in its order); `web/build.sh contract` 10 of 10. It reaches the box with the next hub
 release.
+
+## 46. V6: the rate limits count an IPv6 caller by its /64 (round V6, 2026-12-11; round AH's limits)
+
+The box answers on IPv6 too (Caddy listens on [::]:443), and one host or home network holds a whole /64. Keyed by
+the full address, a caller could step through its /64's addresses past round AH's per-address limits (the sign-in
+pages, device sign-ins, invites, the calls a second). `rate_addr` keys an IPv6 caller by its /64, the way the website
+counts its own limits; an IPv4-mapped address by its IPv4; IPv4 as it is. The per-account limits are unchanged. The
+alpha self-test checks that one /64's sixth sign-in in a minute is refused and another /64's is taken (fork ce51fc38).
+It reaches the box with the next hub release.

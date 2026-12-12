@@ -2195,3 +2195,88 @@ Counters' and the Cracked nodes' slot 4 hold sounds and applies only.
   cSSXAudio_UpdateBoostBar (a null at +0x874), on 53081194 too (Elysium): pc/net's, not this round's. The Megaplex
   loopback is therefore a race.
 - Megaplex's Counter slot-4 sound (`roofstrutpoly`) and the CrowdBox scripts stay listed.
+
+## 27. Round TF: the play-test reports on the imported courses (2026-12-11)
+
+*Fork tf (pc/tracks/race.cpp, src/object/animnode.cpp, include/pc_hook.h, tools/tracks); OG importer 19, compiler 54,
+IR 1.44. Runs: Linux -O2, lockstep, the Quick Play race descriptor, the autopilot on rider 0.*
+
+### 27.1 Mesa's bridge: riders fell through it [verified: ELF, runs]
+
+- **Cause.** The deck the riders ride is `bridgesurface_00` (cell 115, instance 40): undrawn and solid (flags 0xa0),
+  a mesh collision of model 391, ride surface 12 (wood), with the same start chain (an AnimObject) as the drawn
+  `bridgesway_01`. Its model's mesh is animated: a rest matrix (a pivot about 13 m above the deck, swing +-0.12 rad,
+  0.20 rad of yaw) and a 120-frame sway. The collision walk 0x21ed5c tests each mesh in its own frame (the rest matrix,
+  or its animation node's pose). The importer gave an undrawn instance no model, so the compiler's collision carrier
+  had identity nodes: the deck's collision lay unposed, 10-27 m under the bridge (the ride surface seen hanging in mid
+  air). Riders dropped through the drawn bridge onto it (race tick about 4,760, z -45,100).
+- **Fix 1 (importer, `posed`).** An undrawn solid whose model's meshes are animated keeps its model as a hidden IR
+  instance (IF_HIDDEN), so the compiler builds its node frames and the start chain animates it (the compiler's
+  `hidden_record`: its record without the drawn bit, COMPILER.md 49). Same class: Megaplex's `ArchDoorWall_00-04`
+  (they now sink with their doors) and the 3 `dynamicpillar*proxy_00` (their rest matrices, near identity).
+- **Fix 2 (rider rule `ground_motion` false, IR 51).** With the deck in place and swinging 1.4-1.8 m each way every
+  2.7 s, SSX 3 carried every rider off its edge into the river: the hit on an animated mesh adds the mesh's velocity
+  and spin (cAnimNode::updateIntersectInfo) and the rider rides relative to it. SSX 2000's contact record carries no
+  velocity (0x21f528..0x21f5d0), so the rule's hook anim_ground_still (behaviour member 22, BEH_RULE_STILL_GROUND)
+  leaves a ground hit on an animated mesh without it. A solid object's contact (no ride surface) keeps SSX 3's.
+- **Runs.** Before: all 6 riders end up under the bridge (lowest z there about -45,130). After: all 6 cross on the
+  deck (lowest z -44,137, the deck's), no reset there; P1 at race tick 12,294 (before 12,006). Frames:
+  play/review/tf/.
+
+### 27.2 Megaplex's start [verified: runs]
+
+- **Cause.** SSX 2000 starts every rider on the header's race line (0x19c374: line 0 on Megaplex), but the starting
+  riders stand by line 1, 22 m off line 0. initPath measures the start on line 0 and meets its first node (142,349 cm
+  left). The first tick's cRider::updateTrackPath, more than 500 cm off the path, switches to line 1
+  (checkTrackPathSwitch(0)) and measures 20,062: the lowest distance left dropped a lap at once, so Tricky's counter
+  went 4 -> 3 at race ticks -1 and 0 and the lap's gates and path events in that range passed at the start (+180 s on
+  a Jam rider's clock, 26.4).
+- **Fix (pc/tracks/race.cpp, track_path_init).** The same switch and a hintless measure run at the start, before any
+  distance counts; Tricky's counter starts at the passes less one when the start lies past the marker (no callout).
+- **Runs.** No lap callout or gate at the start; the marker passes 3 -> 2, 2 -> 1, 1 -> 0 at the same distances as
+  before (306,838, 163,846, 20,863 cm left), the finish after the last: the race's length is unchanged. All riders
+  finish (15,523-16,648; the order changed with 27.1's pillar proxies, from race tick 2,810).
+- **Tricky's Megaplex** races identically (its riders start on their startpoint's path: P1 at race tick 16,074 and the
+  same 4 marker passes before and after).
+- **Open (for the user).** 0x1054d8 gives 4 laps left at the start; whether SSX 2000's own race-line walk counts the
+  marker at the start too (as the port does: 3 marker passes) was not read. A start past the marker without that
+  would ride 4 marker passes, a lap more.
+
+### 27.3 The reset barriers: surface 0 resets [verified: ELF, runs]
+
+- **The data.** The reset objects (slot 1 reaching an effect record 12, 14.3) were all imported (Aloha 294, Elysium
+  162, Megaplex 30, Merquery 77, Mesa 7, Pipe 2, Warmup 2; Snow Dream and Untracked have none) and fire (Aloha's race:
+  riders reset in volumes 197, 200, 209, 230). What was missing is OG's **reset surface**: the motion-state switch
+  (rider +848, table 0x2a7230) runs state 3 (riding on the ground, 0x1388e8; set after a ground contact, 0x11084c) and
+  state 14 (its sub-state, 0x139dd8), and both end in `if (pad & 1) reset; else if (rider +528 == 0) reset` (0x138bbc,
+  0x13a1fc; the request 0x107070). Rider +528 is the ground's surface, copied from the contact record's surface (+52)
+  at 0x110650, 0x11082c, 0x1108a8 and 0x112820. 14.3 read only the contact record's readers.
+- **Where.** Surface 0's 3,496 patches (all 9 courses) are the out-of-bounds slopes: their median distance from the
+  nearest AI path node is 50 m on Mesa (others 10 m), Aloha 31 (9), Elysium 64 (15), Megaplex 29 (11), Merquery 66
+  (12). No solid instance has ride surface 0.
+- **Fix (importer).** Surface 0 imports as snow with the IR's reset flag (PF_RESET), as Tricky's surface 0 does;
+  SSX 3's native reset surface then resets a rider riding on it. Provenance `patch_reset`; ogsurfaces.RESET.
+- **Runs.** Mesa, rider 0 warped onto a surface-0 slope (33,237, 36,224, -66,446): reset at race tick 2,125; before
+  the fix it rode on. Every course's race still finishes (the gate below).
+
+### 27.4 Mesa's rolling pipes: where they are
+
+The 138 `railPipesBottom` are drawn, solid Rollers behind a speed-tested toggle (75 km/h; 24.1): 6 at 18-20 % of the
+course (about (31,000-36,000, 12,000-16,000, -18,000 to -20,000) cm) and 132 at 82-88 %, in the canyon run before the
+finish (x 12,000-16,000, y 72,000-92,000, z -80,000 to -84,000 cm), 0-25 m from the race line. To see them: ride
+Mesa's last fifth and hit one at speed.
+
+### 27.5 Gates
+
+- Races (Linux -O2, compiler 54, importer 19), rider 0 on the autopilot: Aloha P2 10,820, Elysium P1 19,698, Megaplex
+  P4 16,397, Merquery P6 70,579, Mesa P1 12,294, Pipe P2 5,559, Snow P1 8,422, Untracked P1 16,262, Warmup P5 13,092;
+  every course ends at the results. Merquery's +941 s is 25.3's autopilot limit (it circles at (64,800, 134,400,
+  -102,600) from race tick 16,000 to 66,600 after its line changed at 6,600; the 5 computers finish first; before
+  this round's changes it passed there: P5 17,814).
+- Tricky's 11 worlds byte-identical; OG and Tricky selftests pass; validate clean; elf_check byte-identical; fmt,
+  override, trap, ODR clean; pun_check 91 283 55 0 1; the Linux and win32 hosts link.
+
+### 27.6 Not done this round
+
+Elysium's glass dividers (contact below 2 km/h, the break sound), Merquery's autopilot jumps, Snow Dream's chair lifts
+and the ambient SoundBoxes (26.8) are still open (notes/TODO.md (private notes)).
