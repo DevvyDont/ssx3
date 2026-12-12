@@ -49,6 +49,7 @@
 #include "tracks.h"
 
 extern char gPaths[];                       // the race's cPathSys (path/pathsys)
+extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" float cPath_intersectPath(void* path, void* pos, void* out, void* dist, int flat);
 extern "C" float cPath_intersectPath1(void* path, void* pos, void* out, void* dist, void* hint, int flat);
 extern "C" float cPath_getLength(void* path);
@@ -61,7 +62,8 @@ namespace {
 enum {
     kRiders = 6,                ///< cAI::Riders
     kLeads = 4,                 ///< leads kept per rider: a reset takes 40 ticks, so 4 cover 160 ticks of rollback
-    kNearPaths = 6              ///< 0x118d1c: the reset paths asked for
+    kNearPaths = 6,             ///< 0x118d1c: the reset paths asked for
+    kZoneEvents = 12            ///< cComputer::getPrewindCmd's event buffer (round TF2's bot jump)
 };
 
 const float kLeadSeconds = 0.800319493f;    ///< 0x119130: lui 0x3f4c, ori 0xe1bd (x the speed, cm/s)
@@ -71,6 +73,7 @@ const float kAhead = 800.0f;                ///< 0x118d94: the scored point and 
 const float kWeightScore = 23187.357f;      ///< 0x118b0c: lui 0x46b5, ori 0x26b7: cm^2 per point of weight match
 const int kTargetWeight = 50;               ///< 0x11886c: the target weight (li s3, 50)
 const int kWeightShift = 16;                ///< the attributes' bits 16-23: the weight (tools/tracks/paths.py)
+const float kPrewindAhead = 50.0f;          ///< cComputer::getPrewindCmd: the jump held to PathParam + 50 cm
 
 /** One reset's lead: the AI tick its reset began at and the distance along the AI path. */
 struct Lead {
@@ -327,4 +330,40 @@ extern "C" int PcHook_track_path_switch(cRider* r, int keep)
         r->PrevPathParam = at;
     }
     return 1;
+}
+
+/**
+ * Round TF2: the input bot's jump on an imported track (pc/net/netglue.cpp PcNetGlueBot: the development autopilot
+ * and the server's bot for an absent human). The bot jumped only after two seconds slow, so it rode off every lip
+ * without an ollie (Merquery's sewer gap, docs/tracks/OG.md 25.3). It now holds Cross through the course's own jump
+ * zones as SSX 3's computers do: cComputer::jumpSetupCruise presses at a jump event's start and getPrewindCmd holds
+ * while a PE_Jump of the rider's AI path lies in PrevPathParam .. PathParam + 50 cm, so the release, the ollie, comes
+ * at the zone's end (the lip). The zones are the source game's AI path jumps (SSX 2000's event 14, Tricky's 100).
+ * Reads the rider's path state after the previous tick (simulated state): no state of its own.
+ * @param r the bot's rider
+ * @return 1 while the bot holds the jump for a zone, 0 off an imported track or outside every zone
+ */
+extern "C" int PcTracksBotJump(struct cRider* r)
+{
+    if (!PcTracksActive() || !r || !r->AIPath)
+        return 0;
+    tPathEventNode ev[kZoneEvents];
+    const int n = r->AIPath->getEventsInRange(r->PrevPathParam, r->PathParam + kPrewindAhead, ev, kZoneEvents);
+    int zone = -1;
+    for (int i = 0; i < n && zone < 0; i++)
+        if (ev[i].Type == PE_Jump)
+            zone = i;
+    // The log only (SSX3_TRACK_RACE_STATS=1): a line when a rider's hold begins; no simulated state
+    static int sLog = -1, sHeld[kRiders];
+    if (sLog < 0) {
+        const char* e = getenv("SSX3_TRACK_RACE_STATS");
+        sLog = e && !strcmp(e, "1");
+    }
+    const int k = r->mAIIndex >= 0 && r->mAIIndex < kRiders ? r->mAIIndex : 0;
+    if (sLog && zone >= 0 && !sHeld[k])
+        HostLog("tracks", "bot: rider %d holds the jump for a zone %.0f-%.0f cm along its AI path (at %.0f, AI tick "
+                "%d)", k, ev[zone].ParamStart, ev[zone].ParamEnd, r->PathParam,
+                SSXApp && SSXApp->Game && SSXApp->Game->AI ? SSXApp->Game->AI->AITick : -1);
+    sHeld[k] = zone >= 0;
+    return zone >= 0;
 }

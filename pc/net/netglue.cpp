@@ -18,6 +18,7 @@
 
 #include "marathon.h"
 #include "statehash.h"
+#include "../tracks/tracks.h"
 #include "../../host/gfx/nullgraphicsman.h"
 #include "../../host/plat/audioout.h"
 #include "../../host/plat/eekernel.h"
@@ -138,7 +139,8 @@ struct BotState {
 /**
  * The server's input bot for an absent human (DESIGN 4.6.1; the debug autopilot of docs/port/MODES.md as its model):
  * the left stick toward the race's AI path ahead (cRider::IntersectPos, the look-ahead path point), stick up (tuck)
- * on the ground, a jump (Cross) after two seconds slow on the ground, and the fall line for ten seconds when the rider
+ * on the ground, a jump (Cross) after two seconds slow on the ground or, on an imported track, through the AI path's
+ * jump zones (round TF2: PcTracksBotJump), and the fall line for ten seconds when the rider
  * has not dropped 400 units in ten seconds (stuck). No tricks. It reads the state after the previous tick.
  * @param game  the game module (null: no input)
  * @param rider the human's rider (cRider::mAIIndex)
@@ -180,6 +182,9 @@ extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v)
     if (b.slow > 120 && b.jump == 0)
         b.jump = 40;
     v[10] = b.jump > 20 ? 1.0f : 0.0f;                  // Cross (input.c's value order)
+    if (ground && b.jump == 0 && PcTracksBotJump(r))
+        v[10] = 1.0f;       // round TF2: held on the ground through an imported course's jump zone, the ollie at its
+                            // end (aipath.cpp); never over the unstick jump above, whose release is its ollie
     if (run && b.fall > 0 && b.fall % 60 < 20)
         v[10] = 1.0f;       // round MR2: stuck in a Marathon run (a rail it stopped on, a hollow): a jump each second
     if (ground) {

@@ -53,6 +53,8 @@ int PcTracksResetAhead(void);
 int PcTracksResetOwnPath(void);
 int PcTracksResetMoving(void);
 int PcTracksPathWeights(void);
+/** Round TF2: 1 while the input bot holds the jump for a jump zone of rider @p r's AI path (an imported track only). */
+int PcTracksBotJump(struct cRider* r);
 void PcTracksResetClear(void);
 /** Tricky's catch-up (round R4C, pc/tracks/catchup.cpp): whether the picked world takes it (the rules word), its
  * course values (the behaviour member's version 13), the rivals and thresholds every 6th tick (tick_input) and
