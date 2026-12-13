@@ -412,6 +412,17 @@ dashboard circuit is open, and the polling stops when the circuit auto-pauses. T
     `docker run -i`, as the hub does since DP2). They never go in environment variables, a credentials folder
     mounted into the container, or the image. (2026-12-10: this replaces a `LoadCredential=` from a separate
     `web-discord.env`; a credentials folder is root-only, and stdin keeps one copy of each secret.)
+- **A sign-in Discord's desktop app authorized (round DA, 2026-12-13, fork ae5886e0):** with no Discord session in the
+  browser, Discord hands the authorization to its desktop app, which then opens the application's **first registered
+  redirect** (`/signin-discord`) whatever `redirect_uri` the request named. A tester's game sign-ins all landed here
+  and failed (`/signin/denied/failed`), and their website sign-in worked only because this address is first.
+  - Before authentication, a GET of `/signin-discord` whose `state` the OAuth handler can't unprotect (exactly the
+    returns it refuses, as a missing or invalid state) goes on, 302, to the hub's
+    `/auth/discord/callback` with the query unchanged and `relay=web` added (`SiteAuth.GameReturn`). The site's own
+    sign-ins, a return with no state, and a return already passed on (`relay=` present) stay.
+  - The hub takes the code as if Discord had sent it there: its token exchange names its own `redirect_uri`, as its
+    authorize request did (checked live with the tester's account). The hub does the reverse (HUB.md 34.1).
+  - Reordering the redirects would not fix it: whichever is first, the other flow breaks for app users.
 - **After Discord** (`GET /i/v1/accounts/by-discord/{id}`):
   - `ok`: sign in.
   - `banned`: a "This account can't sign in" page.

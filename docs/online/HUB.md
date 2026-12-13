@@ -2499,6 +2499,15 @@ The stub grows into the alpha hub, as ALPHA.md (private notes) section 4 planned
     alpha is invite-only"; after 5 wrong tries for one game code it is declined with that text (the game shows the
     service's message).
   - Discord's Cancel (error=access_denied) declines the code: "Sign-in was cancelled on Discord."
+- **Discord's desktop app (round DA, 2026-12-13, fork ae5886e0; WEB.md 3.6):** a sign-in the app authorized comes back
+  to the application's first registered redirect (the website's `/signin-discord`), not the request's `redirect_uri`.
+  The website passes a game sign-in on here with `relay=web` (the hub's log line says the game sign-in came back by
+  the website's callback); the code works here, the token exchange naming this redirect_uri. The reverse: a state
+  not of the hub's form (32 characters, `token_urlsafe(24)`) with no `relay` goes on, 303, to
+  `/signin-discord?QUERY&relay=hub` (a query of plain ASCII up to 4 KB); a used or expired hub state, or a
+  passed-on return, stays (400). A return is passed on once, never back. The website's half went live with
+  web-20261213-ae5886e0; the hub's half comes with the next game release (until then it isn't needed: the
+  website's address is the first redirect).
 - **Then the game** picks its rider name (PUT /v1/me/name), as every new account did.
 - **Invites** are made by the admin (`invite NOTE`): `XXXXX-XXXXX` from the lobby codes' alphabet (about 50 bits).
   The code is shown once to the admin; the state keeps its SHA-256 only, with the note, who used it and when. Typed
