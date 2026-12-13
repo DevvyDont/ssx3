@@ -2463,8 +2463,8 @@ presentation, and throws them away:
   flow stays (its own delay is 180 frames; the run stops at 150 ticks, or if the flow leaves the finish line).
 - `PcRollbackPresentEnd` (under black) puts the copy back as a snapshot's restore does (the kept ranges stay live:
   the sound, the streamer, the file layer; the pads and cAppMan's clocks too). The UI is in the set, so the standings
-  opened during the run are opened again at once with their entrance run through (`StandingsRunIn`): on screen they
-  stay as they were. The restart then starts from exactly the state it started from before.
+  opened during the run are opened again at once, replaying the UI updates they had had (`StandingsRunIn`; round
+  HS2, 24.6): on screen they stay as they were. The restart then starts from exactly the state it started from before.
 
 A process that cannot keep the state (the server, an offline match, a spectator, a rejoin catching up) holds the
 picture for the 1.5 s instead, as before.
@@ -2472,7 +2472,8 @@ picture for the 1.5 s instead, as before.
 ### 24.3 Through the restart: the standings stay
 
 The restart's load purges the UI's normal states; a load frame opens the standings again (`PcNetMatchGapFrame`,
-pc/net/race.cpp; in a load frame only, never at the barrier, so the pre-event's UI does not move on). At the
+pc/net/race.cpp; in a load frame only, never at the barrier, so the pre-event's UI does not move on; at the barrier
+only the standings' own screens update, round HS2). At the
 release the standings close before the intro's skip (`PcNetMatchStandingsUp`): the skip's "next overlay" acts on the
 UI's current state, and found the standings in the first build (their Next heat; the pre-event never ended and the
 client stayed at its barrier while the server's bot took its rider). The skip waits until the UI has removed them
@@ -2498,3 +2499,46 @@ career's Big Air path), the match's last results end it (10). The same song carr
   frames from a scratch-only dump, never delivered): a 2-heat Slopestyle Jam at Style Mile; heat 2 at E + 2, 691
   hashes, 0 bad. The first build missed one thing: the next heat's intro skip moved the reopened standings on (their
   Next heat) and the pre-event never ended; section 24.3's wait fixed it.
+
+### 24.6 Round HS2: what the user heard and saw in HS's video (2026-12-13)
+
+The user approved the transition and heard or saw five faults in its video. Each is fixed (fork, after d1b2668b):
+
+| Fault (HS's video) | Cause | Fix |
+|---|---|---|
+| Heat 2's countdown began at "2"; "2" and "1" two fast beeps | (a) At the release the client took the server's tick E + 1 as current *now*, but it releases a one-way trip + 2 ticks before the server starts, and the estimate adds the one-way trip again: it thought itself a round trip + 2 ticks behind, and over 6 ticks CliRate fast-forwards, frames undrawn (8 ticks at rate 3.9 in heat_start_check's 130 ms each way; 25 in the video, where (b) added more). (b) The START's local time was worked out once, 6.7 s ahead, from the clock offset of that moment. (c) The server's lead report still held the last heat's late inputs (a finished client runs on confirmed ticks, behind), so after the catch-up the client ran 20% fast for 91-116 ticks (heat_start_check, with the transition on or off). (d) The rollback ring's reach high-water mark was the last heat's, so the new ring's few points bound the prediction: a round trip's hold at the heat's 8th tick, a 2-tick catch-up, late inputs and the 20% again for about 80 ticks | session.cpp: the base is the server's own start of the heat in the client's clock (+ the one-way trip the estimate assumes); the START's local time is worked out again on each newer offset while it is ahead (as the go's, round LS); the lead report starts again at each heat's start (the server's window, the client's report). netgame.cpp: the reach's mark starts again at the release, as at the race's first start |
+| A sound twice, louder, as the scene goes black | The standings' sound (cSSXAudio::MenuSound 14, a 0.47 s stereo pair) played at every focus: once at H + 1.5 s, then on top at each reopening (after the put back, after the load's purge): 6 pairs in 0.65 s | match.cpp: at the gap's first focus only |
+| The standings' text moves outwards at the black | The online columns (StLayout) were laid out only after our own UI updates; the scene's presentation frames run the game's own, so the career's columns showed until the black | StLayout before every UI draw (`PcNetMatchStandingsDraw` from game_render_views) |
+| The local row stops pulsing from the black on | No UI update runs at the barrier (on purpose: the pre-event's UI must not move on) | the barrier updates the standings' own screens (cUIState::updateScreens) |
+| (seen in the frames) a finished rider's nametag over the black | the tags fade with the game's transitions only | they fade with the heat transition's black too (`PcNetMatchBlack`) |
+
+A reopening also replays the UI updates the standings had had (it ran a fixed 90 before), and the row's pulse begins
+at the gap's first focus only, replayed at the same update: the reopened state's own focus came later and restarted
+it (it jumped from orange back to white at the black).
+
+On this PC the Windows client's clock and WSL's run a few percent apart (the offset moved 217 ms in 3.4 s; 30.7 s
+of WSL time against 29.4 s of Windows time), which is why (b) cost so much in the video; between two real machines
+(a tester and the VPS) the drift is parts per million, but (a), (c) and (d) hit every client: a round trip's worth of
+fast-forward, a round trip's hold and a 20% fast countdown at each later heat's start. With the four fixes heat 2's
+first 240 ticks run as heat 1's (heat_start_check, 130 +- 30 ms each way: rate 1.00-1.02 throughout, no hold, no
+catch-up; before HS2: 8 ticks fast-forwarded, then 107 at 1.20; with (a) to (c) alone: a 120 ms hold, 2 ticks
+fast-forwarded, 84 at 1.20).
+
+Proof (2-heat Slopestyle Jam at Style Mile, Windows client against the Linux server, the client's WAV; before: a
+build of d1b2668b, after: HS2's; scratch-only logs of the SPU2's key-ons and the client's ticks):
+- Countdown: the beeps' key-ons were 0.54, 0.83, 0.94 s apart (56 frames skipped at the release); now 1.00, 0.99,
+  0.97 s, 60 frames apart, and "3" shows from the first frame after the standings close. Heat 2's first 150 ticks run
+  at rate 1.00-1.02 (a few at 1.20, as heat 1's: this PC's clock drift), none fast-forwarded. Heat 2 still starts at
+  E + 2 (heat_start_check: Super Pipe at 4817, Big Air at 2335, as before; 0 bad hashes).
+- Sound: the standings' pair keyed on 6 times between H + 1.5 s and the barrier; now once. HS's video had the
+  copies' bump (-9 to -12 dBFS over the -14 dBFS music for 0.3 s at 6.05-6.35 s); the new one has the one copy.
+- Columns: the headers' x in every frame from the entrance to the release: before [452, 603, 814, 1050] (16 frames)
+  then [425, 569, 913, 1116] from the put back on; now [425, 569, 913, 1116] in every frame (216 in the new video).
+- Pulse: the local row's colour ramps white to orange and back every ~60 frames through the black and the barrier
+  up to the release; at the put back it goes on (it had jumped back to white there).
+- The new video for the user (19 s, made as HS's): the scripted rider ran out of time in heat 1 (the time-up message,
+  DNF in the standings); 3, 2, 1, GO at 13.4, 14.4, 15.4, 16.4 s.
+- Gates: heat_start_check Super Pipe and Big Air Jam as in 24.5 (same ticks and hash counts, 0 bad);
+  classic_check -O0 and -O2 identical; net_selftest passed; track_check --event jam on SSX Tricky's Garibaldi
+  (converted for the run) 1,271 hashes, 0 bad, "ended complete"; fmt, override, trap and ODR checks clean, pun_check
+  91 283 55 0 1 (as before). No src/ or include/ change: the PS2 build is untouched.
