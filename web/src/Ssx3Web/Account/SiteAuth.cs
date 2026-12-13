@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OAuth;
+using Microsoft.Extensions.Options;
 using Ssx3Web.Hub;
 
 namespace Ssx3Web.Account;
@@ -28,6 +29,15 @@ public static class SiteAuth
 
     /// <summary>Discord's callback, registered in the Discord application (Q-WEB3).</summary>
     public const string CallbackPath = "/signin-discord";
+
+    /// <summary>Round DA: the hub's Discord callback (the game's device sign-in, HUB.md 34.1), on the site's own
+    /// name; Caddy sends it to the hub.</summary>
+    public const string GameCallbackPath = "/auth/discord/callback";
+
+    /// <summary>Round DA: the query key a sign-in's return carries once it has been passed between this site's
+    /// callback and the hub's (<c>relay=web</c> from here, <c>relay=hub</c> from the hub). A return is passed on
+    /// once, never back.</summary>
+    public const string RelayKey = "relay";
 
     /// <summary>The role every admin has; the root admin also has <see cref="RootRole"/>.</summary>
     public const string AdminRole = "admin";
@@ -158,6 +168,44 @@ public static class SiteAuth
                 };
             });
         return services;
+    }
+
+    /// <summary>
+    /// Round DA (WEB.md 3.6): Discord sends a sign-in its desktop app authorized (when the browser has no Discord
+    /// session) to the application's first registered redirect, this site's <see cref="CallbackPath"/>, whatever
+    /// redirect the request named. A game sign-in that lands here goes on to the hub's callback, which takes its
+    /// code as if Discord had sent it there. It runs before authentication: the OAuth handler would refuse it.
+    /// </summary>
+    public static IApplicationBuilder UseGameSignInReturn(this IApplicationBuilder app) =>
+        app.Use(async (context, next) =>
+        {
+            var states = context.RequestServices.GetRequiredService<IOptionsMonitor<OAuthOptions>>()
+                .Get(DiscordScheme).StateDataFormat;
+            if (GameReturn(context.Request, states) is { } target)
+            {
+                context.Response.Redirect(target);
+                return;
+            }
+            await next(context);
+        });
+
+    /// <summary>
+    /// Round DA: where a GET of <see cref="CallbackPath"/> goes instead of the OAuth handler: the hub's callback,
+    /// with the query unchanged and <c>relay=web</c> added, when its state is not one of this site's (the handler
+    /// refuses exactly those: "the oauth state was missing or invalid"). Null for this site's own sign-ins, a
+    /// return with no state, and one already passed on.
+    /// </summary>
+    public static string? GameReturn(HttpRequest request, ISecureDataFormat<AuthenticationProperties> states)
+    {
+        if (!HttpMethods.IsGet(request.Method) || request.Path != CallbackPath
+            || request.Query.ContainsKey(RelayKey))
+        {
+            return null;
+        }
+        var state = request.Query["state"];
+        return state.Count == 1 && state[0] is { Length: > 0 } s && states.Unprotect(s) is null
+            ? GameCallbackPath + request.QueryString.Add(RelayKey, "web")
+            : null;
     }
 
     /// <summary>

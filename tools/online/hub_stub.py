@@ -1062,7 +1062,23 @@ def alpha_self_test():
         d = device()
         st, msg, _ = fake_discord.browse(hub, d["user_code"], "deny", None, xff())
         check(f"Discord's Cancel declines ({msg})", "cancelled" in msg and tokens(d)[0] == 403)
-        check("a state works once", fake_discord.fetch(hub + "/auth/discord/callback?code=x&state=nope")[0] == 400)
+        check("a state works once", fake_discord.fetch(hub + "/auth/discord/callback?code=x&state=" + "n" * 32)[0]
+              == 400)
+        # round DA: Discord's app returns every sign-in to the first registered redirect. The website passes a game's
+        # on with relay=web; a state not of the hub's form goes on to the website's callback, once
+        d = device()
+        st, loc, _ = fake_discord.fetch(hub + "/device", {"code": d["user_code"], "action": "discord"}, xff())
+        st, loc, _ = fake_discord.fetch(loc + "&" + urllib.parse.urlencode({"login_as": "300000000000000001:TesterA"}))
+        st, _, page = fake_discord.fetch(loc + "&relay=web", headers=xff())
+        check(f"a game sign-in passed on by the website: signed in ({st} {fake_discord.msg_of(page)})",
+              st == 200 and "TesterA" in page and tokens(d)[0] == 200)
+        web = "code=x&state=" + "W" * 300 + "&iss=https%3A%2F%2Fdiscord.com"
+        st, loc, _ = fake_discord.fetch(hub + "/auth/discord/callback?" + web)
+        check(f"the website's sign-in: on to its callback ({st} {loc[:40]})", st == 303
+              and loc == "/signin-discord?" + web + "&relay=hub")
+        check("... never back", fake_discord.fetch(hub + "/auth/discord/callback?" + web + "&relay=web")[0] == 400)
+        check("... nor a query past 4 KB", fake_discord.fetch(hub + "/auth/discord/callback?" + web + "&x="
+                                                              + "y" * 5000)[0] == 400)
         # a code typed that no game waits for
         st, _, page = fake_discord.fetch(hub + "/device", {"code": "BBBB-CCCC", "action": "discord"}, xff())
         check("an unknown code: 404 page", st == 404 and "No sign-in is waiting" in page)
@@ -2647,6 +2663,11 @@ BODY_MAX, CRASH_MAX, CRASH_PER_DAY = 64 * 1024, 256 * 1024, 3
 DEVICES_MAX, FLOWS_MAX = 2000, 2000
 INVITE_TRIES = 5
 INVITE_ONLY = "This alpha is invite-only. Ask for an invite code, then sign in again."
+# Round DA: Discord sends a sign-in its desktop app authorized (no Discord session in the browser) to the application's
+# first registered redirect, whatever redirect_uri the request named. The website's callback (WEB.md 3.6) and this one
+# pass such a return to each other, once: the passed-on query carries relay=hub (from here) or relay=web (from there).
+WEB_CALLBACK, RELAY_KEY = "/signin-discord", "relay"
+HUB_STATE = re.compile(r"[A-Za-z0-9_-]{32}")    # flow_start's states (secrets.token_urlsafe(24))
 
 ALPHA_PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>SSX 3 alpha sign-in</title><style>body{{font-family:sans-serif;background:#0d2a3a;color:#eaf7ff;max-width:36em;
@@ -2773,13 +2794,21 @@ def flow_start(user_code):
 
 
 def flow_callback(query):
-    """GET /auth/discord/callback. @return (status, message, body html)"""
+    """GET /auth/discord/callback. @return (status, message, body html[, the Location of a 303])"""
     q = urllib.parse.parse_qs(query)
     state, code, err = (q.get(k, [""])[0][:512] for k in ("state", "code", "error"))
+    relay = q.get(RELAY_KEY, [""])[0]
     with LOCK:
         st = S.oauth.pop(state, None)
+        if st is None and state and not relay and not HUB_STATE.fullmatch(state) and len(query) <= 4096 \
+                and query.isascii() and query.isprintable():
+            # round DA: not a state of the hub's (they are 32 characters): the website's sign-in, which Discord's app
+            # sent here; on to the website's callback, the query unchanged (a used or expired state of ours stays)
+            return 303, "On to the website's sign-in.", "", f"{WEB_CALLBACK}?{query}&{RELAY_KEY}=hub"
         if st is None or time.time() >= st["expires"]:
             return 400, "This sign-in link is no longer valid. Start again in the game.", ""
+        if relay == "web":
+            log("auth: a game sign-in came back by the website's callback (Discord's app); taken here")
         if err or not code:
             deny_device(pending_device(st["device"]), "Sign-in was cancelled on Discord.")
             return 200, "Sign-in cancelled. The game shows it.", ""

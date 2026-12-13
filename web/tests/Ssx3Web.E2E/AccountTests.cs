@@ -234,6 +234,31 @@ public sealed class AccountTests(SiteFixture site)
         Assert.Equal(HttpStatusCode.OK, home.StatusCode);
     }
 
+    [Fact]
+    public async Task A_game_sign_in_sent_to_the_sites_callback_goes_on_to_the_hubs_once()
+    {
+        // Round DA: Discord's desktop app sends every sign-in to the first registered redirect, this site's
+        // /signin-discord. A state that isn't this site's goes on to the hub's callback (the query kept, relay=web);
+        // one the hub passed here (relay=hub) is the handler's, which refuses it: never passed back.
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        var cancel = TestContext.Current.CancellationToken;
+        var address = "203.0.113." + Random.Shared.Next(1, 200).ToString(
+            System.Globalization.CultureInfo.InvariantCulture);
+        async Task<string?> WhereAsync(string query)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get,
+                new Uri(site.ProdUrl, "/signin-discord" + query));
+            request.Headers.Add("X-Forwarded-For", address);     // its own sign-in bucket (the rate limit)
+            using var answer = await http.SendAsync(request, cancel);
+            Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
+            return answer.Headers.Location?.OriginalString;
+        }
+        const string Query = "?code=c0de&state=Hb3_state-from-token_urlsafe24Ab&iss=https%3A%2F%2Fdiscord.com";
+
+        Assert.Equal("/auth/discord/callback" + Query + "&relay=web", await WhereAsync(Query));
+        Assert.Equal("/signin/denied/failed", await WhereAsync(Query + "&relay=hub"));
+    }
+
     [Theory]
     [InlineData(1440, 900)]
     [InlineData(390, 844)]

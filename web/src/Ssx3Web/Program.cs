@@ -102,6 +102,7 @@ app.UseSecurityHeaders(siteMode.Indexed);
 app.UseDevelopmentOnlyPaths(app.Environment);
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseRateLimiter();
+app.UseGameSignInReturn();         // round DA: a game sign-in Discord's app sent here goes on to the hub
 app.UseAuthentication();
 app.UseCircuitGuard(app.Environment);
 app.UsePrivateNoStore();
