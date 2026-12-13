@@ -151,7 +151,6 @@ enum {
     kBlackOutMs = 1000,         ///< the next heat's start fades in from black under them, at its barrier
     kRevealDelayMs = 250,       ///< from the barrier's first frame (its picture drawn) to that fade's start
     kPresentTicks = 150,        ///< the most presentation ticks (the finish line's own delay is 180 frames)
-    kStRunIn = 90,              ///< UI updates that run a reopened standings' entrance through (it takes about 60)
     kStGoneFrames = 30,         ///< the most frames the intro's skip waits for the closed standings to go
     kUIIcon = 0x11,             ///< cUIIcon::getType (the menu's button picture)
     kUIText = 0x17,             ///< cUIText::getType
@@ -195,6 +194,12 @@ struct Cfg {
     int stTried;                // round HS: the standings were opened in this gap
     int restarted;              // round HS: the next heat's restart is done (under the black)
     unsigned long long revealNs;    // round HS: the black's fade out's start (the next heat's barrier; 0: not yet)
+    int stUpdates;              // round HS2: the UI updates the standings have had in this gap (a reopening replays
+                                // them: the entrance and the row's pulse go on where they were)
+    int stFocused;              // round HS2: their first focus in this gap came: their sound played, the row's pulse
+                                // began (a reopening's focus, or a later one, is silent and leaves the pulse be)
+    int stFocusAt;              // round HS2: stUpdates at that focus (where the pulse began)
+    float black;                // round HS2: the black drawn under them in the last frame (the nametags fade with it)
     int waitLogged;
     char endWhy[64];
 };
@@ -729,6 +734,9 @@ extern "C" int PcNetMatchHold(struct cGame* game)
         sCfg.nextShown = -1;
         PcRaceHeatEndSign(game);                                // the finish line's Loading sign down
         sCfg.stTried = 0;
+        sCfg.stUpdates = 0;
+        sCfg.stFocused = 0;
+        sCfg.stFocusAt = 0;
         sCfg.restarted = 0;
         sCfg.revealNs = 0;
         sCfg.present = 0;
@@ -1062,7 +1070,9 @@ extern "C" void PcNetMatchRenderTop(struct cGame* game)
     const unsigned long long now = PlatNetNowNs();
     if (sCfg.trans) {                                           // round HS: the black under the standings
         const float black = TransitionBlack(now, &over);
+        sCfg.black = black;
         if (over || sSim.ended || !PcRaceActive() || PcRaceFinished()) {
+            sCfg.black = 0.0f;
             if (!sSim.ended && PcRaceActive())
                 HostLog("match", "heat %d: the transition is over (%.1f s); the heat's countdown runs", sSim.heat,
                         MsSince(now, sCfg.cardNs) / 1000.0);
@@ -1440,6 +1450,7 @@ void StandingsOpen(cGame* game)
     }
     sStHash = sStState->mHashName;
     cUIEngine_update(game->UI);                                 // its screen is built now (the hook fills it)
+    sCfg.stUpdates++;
     StLayout(sStState);
 }
 
@@ -1474,23 +1485,51 @@ void StandingsClose(cGame* game)
     HostLog("match", "the heat standings closed under the card: the restart follows");
 }
 
+/** The local rider's row and its latest heat pulse (the career pulses human 1's: its focus, below). */
+void StPulse(cUIState* state)
+{
+    cAI* ai = Ai();
+    const int local = ai && state ? LocalRider(ai) : -1;
+    if (local < 0)
+        return;
+    int place[kRiders];
+    Totals(Riders(ai), place);
+    char buf[32];
+    snprintf(buf, sizeof buf, str_rider_pct_d, place[local] + 1);
+    cOVState_triggerTextFade(state, buf, str_at_TextPulseWhiteOrange);
+    snprintf(buf, sizeof buf, str_run_pct_d_pct_d, sSim.recorded < 2 ? 1 : 2, place[local] + 1);
+    cOVState_triggerTextFade(state, buf, str_at_TextPulseWhiteOrange);
+}
+
 /**
  * Round HS: opens the standings again where the screen shows them already (the state put back after the scene's
- * run, which had none; or a restart that purged them), its entrance run through at once: on screen it stays as it
- * was. The extra UI updates are UI only (the held game takes no tick).
+ * run, which had none; or a restart that purged them), as they were: on screen they stay. Round HS2: as many UI
+ * updates as they had had (their entrance where it was), the row's pulse begun at the update it first began (the
+ * reopened state's own focus leaves it be: it came later, and the pulse jumped at the black), and silent (their
+ * sound played once, at the first focus). The extra UI updates are UI only (the held game takes no tick).
  */
 void StandingsRunIn(cGame* game)
 {
     if (!sCfg.trans || !game || !game->UI || PcNetIsServer() || getenv("SSX3_DEDICATED"))
         return;
+    const int had = sCfg.stUpdates, focused = sCfg.stFocused, focusAt = sCfg.stFocusAt;
     sCfg.standings = 0;
     sStState = 0;
-    StandingsOpen(game);
-    if (!sStState)
+    sCfg.stUpdates = 0;
+    StandingsOpen(game);                                        // (its own update: the first)
+    if (!sStState) {
+        sCfg.stUpdates = had;
         return;
+    }
     sCfg.nextShown = -1;
-    for (int i = 0; i < kStRunIn; i++)
+    if (focused && focusAt < 1)
+        StPulse(sStState);
+    while (sCfg.stUpdates < had) {
+        if (focused && sCfg.stUpdates == focusAt)
+            StPulse(sStState);
         cUIEngine_update(game->UI);
+        sCfg.stUpdates++;
+    }
     StLayout(sStState);
 }
 
@@ -1530,10 +1569,13 @@ int TransitionFrame(cGame* game, unsigned long long now)
     if (ms < sCfg.sceneMs + kBlackInMs) {
         // the finish line's flow stays (its own delay is 180 frames): a presentation frame runs, else the picture holds
         if (sCfg.present && game->AI && game->mCurrentStateID == kGFSM_Finishline
-            && game->AI->AITick - sCfg.presentAi < kPresentTicks)
+            && game->AI->AITick - sCfg.presentAi < kPresentTicks) {
+            sCfg.stUpdates += sCfg.standings && sStState;       // (the frame's own UI update)
             return 0;
+        }
         if (sCfg.standings && sStState) {
             cUIEngine_update(game->UI);                         // (held: the standings' entrance and pulse only)
+            sCfg.stUpdates++;
             StLayout(sStState);
         }
         return 1;
@@ -1628,7 +1670,7 @@ extern "C" int PcHook_net_heat_standings(struct cUIState* state)
 
 /**
  * net_heat_standings_focus (cOVState_HEAT_STANDINGS::onGainFocus, after the base's): the local rider's row and its
- * latest heat pulse (the career pulses human 1's), the career's sound.
+ * latest heat pulse (the career pulses human 1's), the career's sound; round HS2: at the gap's first focus only.
  * @return 1 (handled) for the standings this machine opened, else 0
  */
 extern "C" int PcHook_net_heat_standings_focus(struct cUIState* state)
@@ -1636,16 +1678,11 @@ extern "C" int PcHook_net_heat_standings_focus(struct cUIState* state)
     cAI* ai = Ai();
     if (!sCfg.standings || !sSim.on || !ai || !state)
         return 0;
-    const int local = LocalRider(ai);
-    if (local >= 0) {
-        int place[kRiders];
-        Totals(Riders(ai), place);
-        char buf[32];
-        snprintf(buf, sizeof buf, str_rider_pct_d, place[local] + 1);
-        cOVState_triggerTextFade(state, buf, str_at_TextPulseWhiteOrange);
-        snprintf(buf, sizeof buf, str_run_pct_d_pct_d, sSim.recorded < 2 ? 1 : 2, place[local] + 1);
-        cOVState_triggerTextFade(state, buf, str_at_TextPulseWhiteOrange);
-    }
+    if (sCfg.stFocused)
+        return 1;                   // round HS2: once a gap (each reopening sounded it again, on top: the doubled,
+    sCfg.stFocused = 1;             // louder sound at the black; and began the pulse again: StandingsRunIn)
+    sCfg.stFocusAt = sCfg.stUpdates;
+    StPulse(state);
     cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 0xE);
     return 1;
 }
@@ -1653,8 +1690,8 @@ extern "C" int PcHook_net_heat_standings_focus(struct cUIState* state)
 /**
  * Round HS: a frame of the next heat's load (@p loading 1: cGame::update runs, the UI with it) or of its barrier (0:
  * held; pc/net/race.cpp). The standings' menu row counts on; a restart's load that purged the standings opens them
- * again as they were (StandingsRunIn, in a load frame only: at the barrier nothing but the row is touched, so the
- * pre-event's UI does not move on).
+ * again as they were (StandingsRunIn, in a load frame only: at the barrier the UI's update does not run, so the
+ * pre-event's UI does not move on; round HS2: the standings' own screens update there, their row's pulse with them).
  */
 extern "C" void PcNetMatchGapFrame(struct cGame* game, int loading)
 {
@@ -1675,7 +1712,27 @@ extern "C" void PcNetMatchGapFrame(struct cGame* game, int loading)
             sCfg.nextShown = left;
             StMenu(sStState, left);
         }
+        if (!loading)
+            sStState->updateScreens();          // round HS2: their screens only (the row's pulse goes on; the UI's
+        sCfg.stUpdates++;                       // states, the pre-event's among them, do not move on)
     }
+}
+
+/**
+ * Round HS2: game_render_views (cGame::render, before the UI is drawn), each frame the standings are up: their online
+ * columns (StLayout) after whichever UI update ran. The scene's presentation frames run the game's own, after which
+ * the career's columns were drawn until the black: there the columns moved.
+ */
+extern "C" void PcNetMatchStandingsDraw(struct cGame* game)
+{
+    if (sCfg.standings && sStState && game && game->UI && game->UI->mStateStack.findState(sStHash) == sStState)
+        StLayout(sStState);
+}
+
+/** Round HS2: the black drawn under the standings in the last frame (0 to 1; pc/net/spectate.cpp's nametags). */
+extern "C" float PcNetMatchBlack(void)
+{
+    return sCfg.cardNs && sCfg.trans ? sCfg.black : 0.0f;
 }
 
 /**

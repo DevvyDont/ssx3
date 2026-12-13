@@ -975,6 +975,9 @@ int ClientHeat(PcNetClient* c, struct cGame* game, uint64_t now)
         PcRaceStart();              // this frame leaves the barrier
         g.heat = next;
         c->pendingRollback = -1;    // (the previous heat's corrections: past its end, no state of this heat)
+        // round HS2: the heat's ring fills anew, as the race's first did: the last heat's reach would have bound the
+        // prediction to the few points of the new one (a round trip's hold at its 8th tick, then a catch-up)
+        g.maxReach = 0;
         // round HT1: the previous heat's finish is not this one's: a desync recovers (a snapshot or a reload)
         // instead of watching on as past the line (PcNetClientLostSync, ClientFrame's resync)
         c->finished = 0;

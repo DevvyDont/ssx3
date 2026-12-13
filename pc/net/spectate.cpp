@@ -104,6 +104,7 @@ signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race 
 extern "C" int cOVStateManager_pauseOverlayActive(void);
 extern "C" float PcFovScale(float halfFov);              // pc/fov.cpp
 extern "C" float PcNetTransitionAlpha(void);             // pc/net/prerace.cpp: the game's fade drawn this frame
+extern "C" float PcNetMatchBlack(void);                  // pc/net/match.cpp: the heat transition's black (HS2)
 extern "C" void PcNetDrawBlackUnderHud(float alpha);     // pc/net/prerace.cpp (round SP)
 extern "C" int cGameViewMan_isStreamReady(void* viewMan);
 extern "C" unsigned long long HostMonotonicNs(void);     // host/plat/eekernel.c
@@ -843,7 +844,8 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
     // (its transitions draw in layer 8, under these tags: the tags fade with them). Round N3K: and through the
     // race-prep cut scene, over the figures as its animation poses them (FigureAnchor)
     const bool shown = ai->CurrentAIState >= AIS_PreRace && ai->CurrentAIState <= AIS_EndRace;
-    const float fade = (1.0f - PcNetTransitionAlpha()) * (1.0f - FadeAlpha());  // round SP: and a switch's fade
+    const float fade = (1.0f - PcNetTransitionAlpha()) * (1.0f - FadeAlpha())  // round SP: and a switch's fade;
+                       * (1.0f - PcNetMatchBlack());    // round HS2: and the heat transition's black (under the UI)
     if (!sOn || !shown || fade <= 0.0f || !h || !h->mpHUDFont || !cam)
         return;
     cRider* me = LocalRider(ai);

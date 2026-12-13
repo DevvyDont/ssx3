@@ -346,6 +346,8 @@ struct PcNetClient {
     int heatPending;            ///< round OL1a: a later heat's START came (heatStart), not due yet
     PcNetStartMsg heatStart;
     uint64_t heatLocalNs;       ///< when its first tick is due locally (0: not computed yet)
+    uint64_t heatServerNs;      ///< round HS2: the server's start of that heat in this client's clock (the tick base)
+    uint32_t heatOffUs;         ///< round HS2: the clock offset heatLocalNs came from (a newer one works it out again)
     int byeReason;              ///< the server's goodbye's reason (kNetBye*; -1: none)
     int lockFrom;               ///< round OL1a: from this tick only confirmed ticks begin (-1: none; a heat's end)
     int watchFrom;              ///< round SR: the local rider's finish: from there confirmed ticks only (-1: none)

@@ -64,6 +64,7 @@ extern "C" char* getenv(const char* name);  // not <stdlib.h> / <math.h>: their 
 extern "C" float sqrtf(float x);
 extern "C" unsigned int BXrandom[6];            // bx/bxrandom.cpp: the presentation's generator (cBxPseudoRng)
 extern "C" void PcNetMatchRenderTop(struct cGame* game);       // pc/net/match.cpp
+extern "C" void PcNetMatchStandingsDraw(struct cGame* game);   // pc/net/match.cpp (round HS2)
 extern "C" void PcHubLoadRenderTop(struct cGame* game);        // pc/hub/hubload.cpp (round LS: the crossfade)
 extern "C" void PcHubLoadTransition(float* alpha);              // pc/hub/hubload.cpp (round LS: the crossfade)
 extern "C" int PcHubLoadCovering(void);                         // pc/hub/hubload.cpp (round FR)
@@ -440,11 +441,13 @@ extern "C" void PcPreRaceEnd(void)
  * takes over, the wait's camera stands in for the camera's for this render (WaitCamera, Swap; game_render_top puts
  * the camera's own fields back). After the release the game stays in PreEvent for a frame with the intro's camera
  * still current: that frame shows the wait's camera too, so the countdown's first picture follows it with no cut.
+ * Round HS2: first, between a match's heats, the heat standings' online columns (pc/net/match.cpp).
  * @param game the game module
  */
 extern "C" void PcHook_game_render_views(struct cGame* game)
 {
     PcTracksCameraRender(game);     // round T5F14: the eye's catch-up after a snap (pc/tracks/tubecam.cpp)
+    PcNetMatchStandingsDraw(game);  // round HS2: the heat standings' online columns, before the UI is drawn
     if (!s.on || !game || !game->ViewMan)
         return;
     if (sView.on < 0) {

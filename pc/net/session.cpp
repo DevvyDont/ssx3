@@ -1008,6 +1008,10 @@ void PcNetServerHeatStart(PcNetServer* s, int heat, int firstTick, uint64_t star
     for (i = 0; i < kNetMaxClients; i++) {
         s->cl[i].lastStartNs = 0;   // the next poll sends it
         s->cl[i].heatGo = 0;
+        // round HS2: the lead report starts again with the heat's inputs: the last heat's end (watched from
+        // confirmed ticks past the local finish) left late ones in the window, and the client's +20% catch-up ran
+        // through the next heat's countdown (its first 100 ticks or so)
+        s->cl[i].earlyN = s->cl[i].earlyPos = 0;
     }
 }
 
@@ -1734,13 +1738,18 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
             return;
         }
     }
-    if (c->heatPending && !c->heatLocalNs && c->offsetOk) {
-        // round OL1a: a later heat's first tick, locally: as the first start's, the lead taken off
+    if (c->heatPending && c->offsetOk && (!c->heatLocalNs || (c->offsetUs != c->heatOffUs && nowNs < c->heatLocalNs))) {
+        // round OL1a: a later heat's first tick, locally: as the first start's, the lead taken off. Round HS2: while
+        // it is ahead, a newer clock offset works it out again (as the go's, round LS): the START comes seconds ahead
+        // (the between-heats card's shortest showing), time enough for the two machines' clocks to drift apart
         uint32_t startLocalUs = c->heatStart.startUs - c->offsetUs;
         int32_t inUs = (int32_t)(startLocalUs - Us(nowNs));
         int64_t lead = (int64_t)(c->rttMs * 500.0) + 2 * (int64_t)c->heatStart.periodNs / 1000;
         int64_t due = (int64_t)nowNs + ((int64_t)inUs - lead) * 1000;
+        int64_t at = (int64_t)nowNs + (int64_t)inUs * 1000;
         c->heatLocalNs = due > 0 ? (uint64_t)due : 1;
+        c->heatServerNs = at > 0 ? (uint64_t)at : 1;
+        c->heatOffUs = c->offsetUs;
     }
     if (c->haveGo && (!c->goLocalNs || (c->offsetOk && c->offsetUs != c->goOffUs && nowNs < c->goLocalNs))) {
         // round OL3: the go's server time in our clock (no lead: every client leaves its loading screen at the same
@@ -1850,8 +1859,14 @@ int PcNetClientHeatStartDue(PcNetClient* c, uint64_t nowNs)
     c->heatWait = 0;
     c->heat = c->heatStart.heat;
     c->start = c->heatStart;
-    c->serverTick = c->heatStart.firstTick - 1;     // the clock's base: the server closes the first tick next
-    c->serverTickNs = nowNs;
+    // the clock's base: the server closes the first tick next, from its own start of the heat (in our clock; the
+    // estimate adds the one-way trip a frame packet takes). Round HS2: not from this release, which comes that trip
+    // + 2 ticks ahead of it: the estimate ran as far ahead (a round trip + 2 ticks), the catch-up fast-forwarded the
+    // heat's first ticks unseen and the countdown began at "2"
+    c->serverTick = c->heatStart.firstTick - 1;
+    c->serverTickNs = c->heatServerNs + (uint64_t)(c->rttMs > 0 ? c->rttMs * 5e5 : 0);
+    c->earlyMean = 0;               // round HS2: no lead report for this heat yet (the last heat's said late)
+    c->earlySpread = 0x7FFF;
     return c->heatStart.firstTick;
 }
 
