@@ -2423,3 +2423,78 @@ clock it read from the course's IR (the manifest's `clock`, 1/100 s):
   for an imported world, not checked), the head-to-head `rival` world (Tricky's Untracked and Pipedream), Quick Match
   (SSX 3's courses only: a tester without the packs would never be matched).
 - The Records: Race and Slopestyle boards per course and conversion (LEADERBOARDS.md 14); Free Ride none.
+
+## 24. The transition between heats (round HS, 2026-12-12: a design for the user; nothing lands before the video)
+
+The user's 0.7.0 play-test (paraphrased): after a heat's standings a black screen shows HT1's card (the heat's
+name, GET READY) and the next heat starts; the scene freezes the moment the last rider finishes. Wanted: a sequence like the career's,
+where the same widget stays on screen while the game moves from one heat to the next; the scene left running for about
+2 s after the last finish, a fade to black, the next heat set up under it, a fade back in (never a cut) with the widget
+still shown, the camera kept and the scene frozen while the widget counts down, as today; and music instead of today's
+silence.
+
+### 24.1 The sequence (each client; times from the hold's start H, the heat's confirmed end, as in section 10.5)
+
+| Time | Picture | Simulation |
+|---|---|---|
+| last finish F .. H (0.53 s) | the scene, as before (the results gate's 32 ticks) | the heat's last ticks |
+| H .. H + 1.5 s | the scene runs on: the riders past the line, the camera, effects and sounds | presentation ticks from a kept state (24.2) |
+| H + 1.5 .. 2.5 s | the career's heat standings (round HR's widget) slide in; the scene fades to black under them | presentation ticks |
+| H + 2.5 s | black; the standings stay | the kept state put back; the next heat's restart (as before) |
+| load, barrier | black, then the next heat's start fades in under the standings (1 s, from the barrier's first frame + 0.25 s): the riders at the gate, the wait camera behind the local rider, frozen; the standings' row counts down ("Next heat in N", "Final heat in N", "Waiting for players") | held at the barrier, as before |
+| the server's START (H + 9.6 s at the earliest, as before) | the standings close; the countdown | heat 2's first tick E + 2, as before |
+
+The black is a screen-wide fill in the game's own fades' layer (8: cTransitionMan's), above the 3D and below every 2D
+draw, so the standings (and the HUD) stay over it whatever the draw order. Every change of the 3D picture happens
+under full black. The dedicated server shows nothing and keeps the same times (its restart at H + 2.5 s instead of
+H + 7.6 s; the START rule is unchanged). `SSX3_HEAT_TRANSITION=0` gives round HR's sequence (the frozen picture,
+then the card), `SSX3_HEAT_SCENE_MS` the scene's run (1500).
+
+### 24.2 The scene's run: presentation ticks, put back (pc/net/rollback.cpp)
+
+After a heat's end no machine may simulate a tick past E + 1 (section 10). The scene's run simulates ticks anyway, as
+presentation, and throws them away:
+- `PcRollbackPresentBegin` (at H, on a client whose online ring ran this race and has ended: the finish line's flow)
+  copies the rollback set (the arena, the game's data, the per-module pages: 20.1 MB, about 6 ms).
+- The frames simulate presentation ticks: `PcHook_tick_input` and `PcHook_tick_end` do nothing while
+  `PcRollbackPresenting()` (no input taken or recorded, nothing sent, no state hash, no match, format or spectate
+  tick), except Track Packs' presentation-only sounds and camera. The race tick stays E + 1, so the session sees no
+  tick. The riders past the line ride on as the game rides them (their pads neutral, as at E + 1); the finish line's
+  flow stays (its own delay is 180 frames; the run stops at 150 ticks, or if the flow leaves the finish line).
+- `PcRollbackPresentEnd` (under black) puts the copy back as a snapshot's restore does (the kept ranges stay live:
+  the sound, the streamer, the file layer; the pads and cAppMan's clocks too). The UI is in the set, so the standings
+  opened during the run are opened again at once with their entrance run through (`StandingsRunIn`): on screen they
+  stay as they were. The restart then starts from exactly the state it started from before.
+
+A process that cannot keep the state (the server, an offline match, a spectator, a rejoin catching up) holds the
+picture for the 1.5 s instead, as before.
+
+### 24.3 Through the restart: the standings stay
+
+The restart's load purges the UI's normal states; a load frame opens the standings again (`PcNetMatchGapFrame`,
+pc/net/race.cpp; in a load frame only, never at the barrier, so the pre-event's UI does not move on). At the
+release the standings close before the intro's skip (`PcNetMatchStandingsUp`): the skip's "next overlay" acts on the
+UI's current state, and found the standings in the first build (their Next heat; the pre-event never ended and the
+client stayed at its barrier while the server's bot took its rider). The skip waits until the UI has removed them
+(a frame); no AI tick runs in the pre-event, so the race's ticks are the same.
+
+### 24.4 The music through the break and while watching
+
+The career's own rule (cSSXAudio::OnFinishEvent) holds the song's prepare phase between Big Air and Super Pipe heats
+and ends the song at every other finish: Slopestyle's and races' breaks were silent until the next heat's countdown
+picked a new song, and a player who finished first watched the others with no song. Hook `music_finish` (round HS;
+the research and the options: docs/port/AUDIO.md, "Music while spectating") holds the prepare phase online at a
+finish with a rider still riding or another heat to come; the next heat's gate drop takes the song on (state 37, the
+career's Big Air path), the match's last results end it (10). The same song carries through the heats.
+
+### 24.5 Tests (round HS)
+
+- tools/online/heat_start_check.sh (Linux, loopback, the server's bot in slot 1): Super Pipe Jam at location 11 and
+  Big Air Jam at location 9, each heat 2 on the same race tick as the build before (E + 2), 0 bad hashes.
+- tools/pc/classic_check.sh at -O0 and -O2: identical. tools/pc/net_selftest.sh: passed.
+- tools/online/track_check.sh --event jam on an imported course (SSX Tricky's Garibaldi, converted for the run):
+  both heats, heat 2 at E + 2, 1,166 hashes, 0 bad, "ended complete" (the presentation runs on Track Packs' worlds).
+- The video for the user (a Windows client against the Linux race server in WSL, 1920x1080, the client's own WAV;
+  frames from a scratch-only dump, never delivered): a 2-heat Slopestyle Jam at Style Mile; heat 2 at E + 2, 691
+  hashes, 0 bad. The first build missed one thing: the next heat's intro skip moved the reopened standings on (their
+  Next heat) and the pre-event never ended; section 24.3's wait fixed it.

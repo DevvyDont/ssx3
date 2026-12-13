@@ -898,3 +898,45 @@ One song from the opening to the last heat's finish; 268 hashes checked, 0 bad. 
 same match played four songs: `'Ride'` from `InGameInit`, `'Care'` from the opening's music event (it took the gate),
 then `'Patrol'` and `'Like This'`, each started by its heat's countdown (`CountdownBeep`) after the previous heat's
 finish ended its song (state 10).
+
+## Music while spectating and between heats (round HS, 2026-12-12: research and a prototype)
+
+The user's 0.7.0 play-test: after finishing, a player watches the others in silence, and the gap between heats is
+silent too. What SSX 3's music does (the decomp: src/sound/ssxAudio.cpp, bankmanager.cpp; round MU's trace above):
+
+- **Songs and states.** A song (cMusicSys, cSongInstance: EA's interactive music on Pathfinder streams) is driven by
+  music states sent to it (`cSSXAudio::SetMusicState`): 36 its prepare phase (the opening and the countdown; the
+  career's hold between Big Air and Super Pipe heats), 0 the event (the gate drop), 37 the event again after a held
+  prepare phase (the gate drop with `mRaceMusicOn` cleared), 10 its ending (played out; no song is current after it),
+  18 a song change (`SwitchToNextSong`), 12 the peak theme, 1-3 and 30 the menus' and the transport's. Which song: the
+  playlist or radio mode (`PickRandomSong`, `IsMusicRadioMode`), a new one at a countdown when none is current
+  (`CountdownBeep`).
+- **Intensity.** It follows one rider, the audio's focus rider (`cSSXAudio::GetFocusRider(-1)`: the leading local
+  human; in a replay player 0): the world painter's music triggers (`func_0028D988`, the course region the rider is
+  in) start and end rider music events (`StartRiderMusicEvent` / `EndRiderMusicEvent`: the song's variations, owned by
+  that rider's AI index), and `UpdateAirTimeVolume` ducks the music in its long airs. The DJ and the PA duck it too.
+- **A finish** (`OnFinishEvent`, for the focus rider only): Big Air and Super Pipe with another heat to come hold the
+  prepare phase (36); everything else ends the song (10). So online, a player who finishes first watches the others
+  with no song (Slopestyle, races, every last heat), and Slopestyle's and races' gaps between heats are silent until
+  the next countdown picks a new song. Spectating (pc/net/spectate.cpp) moves the camera and the listener to the
+  watched rider, never the focus rider: the music stays the local rider's.
+
+**The options for spectating:**
+
+| Option | What it takes | For | Against |
+|---|---|---|---|
+| A. The player's own state (today) | nothing | the career's rule | the song ends at the player's finish: silence while watching |
+| B. Follow the watched rider | a hook in `GetFocusRider` (the watched rider while spectating), the music event's owner released at each switch, `OnFinishEvent` kept to the local rider (else the watched rider's finish plays the finish music and the PA's place line) | the music reacts to what the player watches (its regions, its airs) | the most work (about a round, its own tests); a switch (L1 / R1) jumps the variation; `GetFocusRider` also drives the wind and the finish |
+| C. The prepare phase while watching (recommended) | one hook (`music_finish`, below) | the game's own calm state, the one the career holds between Big Air heats; one song carried from heat to heat, with no new rule; cheap | static: it does not follow the watched rider's tricks; a long watch (a Slopestyle run) loops the prepare phase |
+
+**Prototyped (C), on the online heats' path:** hook `music_finish` (cSSXAudio::OnFinishEvent, after the game's
+choice; pc/net/match.cpp `PcHook_music_finish`): online, a finish with a human still riding, or with another heat of
+the match to come, holds the song in its prepare phase (36, `mRaceMusicOn` cleared, as the game's Big Air branch
+does) instead of ending it; the next heat's gate drop takes it on (37), and the race's results end it
+(`PcNetMatchMusicFrame`: 10 at the last heat's finish line, its ending played out over the results). The race's
+last finish ends the song as before. `SSX3_NET_MUSIC_KEEP=0` turns it off with round MU's fixes.
+
+Measured (a 2-heat Slopestyle Jam at Style Mile, a Windows client against the Linux race server, the client's WAV):
+before, the song ended at the local finish and the break fell to -25 .. -29 dBFS (the crowd only) for about 6 s,
+until heat 2's countdown started a new song; with the hook the song's prepare phase plays through the break at
+-15 / -16 dBFS (the riding level: -12 .. -17) and heat 2's gate drop takes it on (36 -> 37).
