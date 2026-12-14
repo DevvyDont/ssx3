@@ -1851,3 +1851,14 @@ pc/tracks/snowfall.cpp (OG.md 22).*
   versions 1-26 (kRuleRollerPasses from 25): hook object_hit clears a rolling instance's kInstCollides after
   its first contact's response (TRICKY.md 47.1). Every Tricky world changes (its rules word); other worlds keep
   their version byte for byte.
+
+## 58. OM3: compiler 63, the crowd stand member (2026-12-14)
+
+- A world whose IR has `crowdboxes` (IR 1.52) gets `data/worlds/<world>.ogc` (tools/tracks/ptcmember.py
+  crowdbox_member): "PCTO", u32 version 1, u32 the placers, u32 the records; per placer (104 bytes) f32[16] its
+  matrix, f32 its box min[3] / max[3], f32 the row step (cm), u16 the first record and u16 the count of each of its
+  three lists; per record (40 bytes) f32 the cumulative weight and u32[9] the frames' compiled handles (0xFFFFFFFF:
+  not in this world). A render member: the sim id leaves it out; the online content hash (the whole BIG) changes.
+- pc/tracks/ogcrowds.cpp reads it (from PcTracksSoundsLoad), steps the entries on presented ticks and draws them from
+  the new hook track_models_render (cGame::render, after the world's models, per view) as copies of the library
+  instances' records at the entries' matrices with their own material blocks (OG.md 32).

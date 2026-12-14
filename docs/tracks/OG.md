@@ -2617,3 +2617,96 @@ render, cMeshAnimNode::render's RenderModel), checked on the host first.
 - The classic race identical at -O0 and -O2 (3000 ticks); net_selftest passed; fmt 0 SHORT; pun 91 283 55 0 1;
   override_check 0 findings; traps 0 at -O0 and -O2; ODR within its baselines; elf_check: the hybrid build
   byte-identical; the win32 and Linux builds link.
+
+## 32. Round OM3: the CrowdBox stands (2026-12-14)
+
+The crowd stands of fork issue #70 (OG.md 30.6, 31.2), read to the end in SLUS_200.95 and ported as a presentation
+path; the octocar (#68) and the conveyors (#69) stay decoded (31.3, 31.4; 32.3). OG importer 24, IR 1.52 (IR.md 59),
+compiler 63 (COMPILER.md 58).
+
+### 32.1 What OG does [verified: ELF]
+
+- **The placer** (`CrowdPlacerHigh*`; 34 on Megaplex, 61 Aloha, 99 Elysium, 120 Merqury, 82 Mesa, 122 Snow Dream):
+  its start chain makes the CrowdBox node (852 bytes, ctor 0x12b858: the f32 +8 x 100 the row step, +76) and clears
+  the instance's shown bit (live word & ~2 | 4, as DeadNode 0x1226c0 does): **the placer's own model is never
+  drawn**. Its 12 Script records go to the node's method 0x12bc60 (vtable +212): level 2 to list 0 (+752, count +52),
+  level 1 to list 1 (+768, +56), any other level to list 2 (+784, +60), 4 a list at most. A record: +12 the level, +16
+  the cumulative pick weight (250 / 500 / 750 / 1000), +20 nine (cell, index) pairs: the base pose (`...SeqA1`) and
+  8 frames of one sequence (`CrowdHighSeqB1..8`: cell 27 on Megaplex, one-person `High`, two-person `Mid`,
+  four-person `Low` models, each mesh pair a person with its own flipbook materials). Then a signal 1 (0x12c580 ->
+  0x12bce8) sets the stands up.
+- **Set-up** (0x12bce8): the draw matrix (+80) is the placer's matrix with row 0's z = 0, row 1 = (0, 0, 1) and row
+  2's x and y negated; the column step (+816) is row 0 x 200 cm, the row step (+832) row 2 x -(+76), the base (+800)
+  the placer's place; the lights (+144) the placer's light directions with lights 0 and 2 reversed (the columns'
+  signs, 0x12be98), its colours (+208). The rows are built at level 0; each row's 4 slots pick a record (0x12c008: the
+  first whose weight >= a draw in 0..1000), a frame (a draw modulo the row's list count) and two flipbook picks
+  (& 7); one step; +64 = 1.
+- **Rows** (0x12c0b0, 3 records of 160 bytes at +272): the lists (a, b, c) = (0, 1, 2), an empty one replaced by the
+  next (jump table 0x2a8f30): level 0 rows (b, a, a), 1 (b, b, a), 2 (c, b, a), 3 (c, b, b), 4 (c, c, b), 5 (c, c, c).
+  List 0 (0x12c290): 4 entries at -1.5 .. 1.5 columns; list 1 (0x12c390): slots 0 and 2 at -1 and 1; list 2
+  (0x12c4a8): slot 0 at 0; row r lies r row steps from the base. The entries keep their state (list 1 and 2 take the
+  record modulo their count).
+- **Step** (0x12bb88, from the update 0x12baf0 on every 5th frame of the frame counter): each entry of a row (slot
+  stride 1, 2 or 4) at frame 0 picks a record and sets frame 1; then frame + 1, 0 at 9: frames 2..8 show, then the
+  base pose, 40 frames a cycle.
+- **Draw** (0x12c5a0, per view): the placer's box against the view (0x1be110); in view, every 16th drawn frame the
+  level of detail = trunc(camera distance x 0.00128) (gp-29792), at most 5 (0-780 cm level 0, ..., past 39 m level
+  5), the rows rebuilt when it changes; each active row by its kind (0x12c788 one-person x 4, 0x12c968 two-person x 2,
+  0x12cbc8 four-person x 1): the frame's instance (0x2237f8), its model drawn at the draw matrix with the entry's
+  place (0x1be6d8), mesh 2k / 2k + 1's materials first set to their flipbook's frames at slot (entry + k)'s two picks.
+- **Light** [I]: an entry is lit by the placer's set with lights 0 and 2 reversed: on Megaplex the ambient (42, 46,
+  51) and light 1 (38.4, from above) on faces that look up or out; the reversed light 2 (198-213) lights faces that
+  look down. The library instances' own sets (baked per vertex by the importer) hold the same ambient and a 38.4
+  light from above and in front: the port draws the entries with those (no per-placer relight).
+
+### 32.2 The port
+
+- **Importer** (ogcrowds.py): the placers (slot-0 chain with node 17) are left out of the instances (their CrowdBox
+  hides them; listed with the dropped instances), their chains are no longer counted as unsupported scripts or
+  particle records, and `crowdboxes.json` (IR 1.52) carries each placer's matrix, box, row step and records with their
+  frames' instance ids. The library instances stay drawn where OG draws them (off the course).
+- **Compiler**: the `.ogc` member (COMPILER.md 58).
+- **pc/tracks/ogcrowds.cpp**: the set-up, rows, step and draw above, in host memory, on its own generator (xorshift,
+  a fixed seed), the step on presented ticks (every 5th) outside a rollback's re-simulation; the draw from the new
+  hook track_models_render (cGame::render after cGame::renderModels, per view): each entry a copy of its frame's
+  library instance record at the entry's matrix and box (its box carried from the library's frame), with its own
+  material block whose flipbook materials take the picks (SSX 3's own rule: m_sTexture = the flip table's entry,
+  cTexFlipModifier::setupMaterialRecords), drawn by RenderModel with cGame::renderModels' state (0x800, the box
+  clipped). Nothing the simulation reads: no game memory, no state hash, no rollback state.
+- **Content hash**: the online hash (the whole BIGs) changes with the new member; the sim id changes too (the
+  placers left out of the instances, the manifest's unsupported list).
+
+### 32.3 The octocar (#68) and the conveyors (#69): not done this round
+
+- **The catch of 31.3, checked [verified: source]:** cGame::renderModels draws only what the world's frustum query
+  (FrustumIntersector, the nash cells of each instance's place at load) found inside or crossing, so an instance
+  whose matrix moves for the draw shows only while its home cell is in view. Hook track_models_render (this round)
+  draws after that pass, per view, from its own list: RenderModel with the copy's own box tested against the view
+  (no 0x400), never the query's lists, so a copy shows wherever it is drawn, as the stands' entries (copies of the
+  library cell's instances, 175 m off the course) do. The octocar can take the same path: its instances left out of
+  the world's draw (as the placers), a copy drawn at its spline place, its matrix built as the chair lifts'
+  (ogscripts spline_owners: S x A, orientation 1 = heading only).
+- **What it still needs:** spline 0's points in a member (the IR's rail 0), the leader (least distance left) and
+  its place each presented tick, node 259's AnimObject cycle (model 217's keys: the draw's animation matrices) and
+  its TexFlip at 9 fps from a random frame. Not started: round OM3 ended with the stands.
+- **The conveyors (#69)**: simulation (their Counters, Boosts on other objects, belt signals: 31.4); not started.
+
+### 32.4 Gates
+
+- The 9 courses import, validate (clean) and compile; IR 1.52 with the stands on Aloha (61 placers, 732 records),
+  Elysium (99, 1188), Megaplex (34, 408), Merqury (120, 1440), Mesa (82, 984) and Snow Dream (122, 1464); 1.44 on
+  Pipe Dream, Untracked and Warm Up (no stands, unchanged).
+- Megaplex's race on the Linux host, a fixed camera at six distances from placer `CrowdPlacerHigh_0126` (round OM2's
+  scratch camera, never delivered): before, empty stands under the placer's own model (a white marker panel with
+  arrows, which OG hides); after, rows of people, the rows' kinds changing with the level of detail as the camera
+  backs off (6 to 50 m), the sequences stepping (40-frame cycles: arms up and down). The log:
+  34 placers set up, about 5,400 entries drawn per 300 ticks from the race camera.
+- The sync test (rollback every 8 ticks, every 2nd mispredicted): Megaplex 7000 race ticks, Aloha and Merqury 4000,
+  0 failures. track_check's loopback race (-O2): Megaplex 752 hashes, Aloha 430, Merqury 912, 0 bad each. The
+  online content hash changes with the new member (Megaplex's 5 files: 7af3ba39), as does the sim id (the placers
+  left out of the instances, the manifest's unsupported list).
+- fmt, override (197 hooks, 0 findings), trap 0, ODR within the baseline (-O0 4 of 4, -O2 5 of 9), pun_check 91 283
+  55 0 1; Linux -O0 / -O2 and win32 link; elf_check byte-identical. The classic race identical at -O0 and -O2
+  (3000 ticks); net_selftest passed. Again on fork main with round TK's patch (IR 1.52, compiler 63): the
+  9 courses, fmt, override, pun, trap, the Linux link, Megaplex's sync test (4000 ticks) and track_check (752
+  hashes, 0 bad), elf_check.

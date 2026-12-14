@@ -1208,3 +1208,16 @@ types (unique flags, finite radius > 0), the sprites, the limits and every light
   collision once it rolls (a collide script's AddRoller): its first contact keeps its response, the next ones pass,
   as Tricky's Roller does (0x13d6c0, 0x125290; TRICKY.md 47.1). `ir.py` writes 1.51.0 when the key is present; the
   Tricky importer writes it false on every world, with `response_before_hit_script` false.
+
+## 59. Schema 1.52: the crowdboxes chunk (round OM3, OG importer 24)
+
+- `crowdboxes.json` (class `render`): `placers`, each SSX (2000)'s CrowdBox placer (OG.md 32): `placer` its
+  instance id (not an IR instance: OG never draws the placer's own model), `matrix` (16 floats, row vectors), `min` /
+  `max` (its box: the stands' view test), `row` (the row step, cm: the node's f32 x 100), and `levels`: three lists
+  (OG's level 2, level 1, any other level: rows of 4 one-person, 2 two-person and 1 four-person models) of at most 4
+  records, each `weight` (the cumulative pick weight of 1000) and `frames` (9 instance ids: the base pose, then 8
+  frames of one sequence). Floats are float32 bit patterns in hex, as `crowds.json`'s.
+- validate.py: the matrix, box and row step, three levels of at most 4 records, one record at least, 9 frames that
+  are IR instances with a model whose parts each have their own material in part order (a frame's meshes are its
+  materials: the draw textures mesh 2k and 2k + 1 from slot k's flipbook picks). `ir.py` writes 1.52.0 when the
+  chunk is present: Aloha, Elysium, Megaplex, Merqury, Mesa and Snow Dream.
