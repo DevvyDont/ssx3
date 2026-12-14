@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#0C2E5A"/><stop offset="1" stop-color="#04141E"/></linearGradient>
+  <linearGradient id="rock" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#3A7FB0"/><stop offset="1" stop-color="#0E3556"/></linearGradient>
+  <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#1A4C75"/><stop offset="1" stop-color="#06203A"/></linearGradient>
+  <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#2A5D8A"/><stop offset="1" stop-color="#0B2742"/></linearGradient>
+  <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FF7A30"/><stop offset="1" stop-color="#D4470C"/></linearGradient>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur stdDeviation="10" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <radialGradient id="sun"><stop offset="0" stop-color="#FF8A3D" stop-opacity=".75"/>
+    <stop offset=".45" stop-color="#FF6A22" stop-opacity=".28"/><stop offset="1" stop-color="#FF6A22" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="softglow" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur stdDeviation="22"/></filter>
+</defs>
+<clipPath id="c"><polygon points="64,0 512,0 512,448 448,512 0,512 0,64"/></clipPath>
+<g clip-path="url(#c)"><rect width="512" height="512" fill="url(#sky)"/>
+<circle cx="372" cy="260" r="170" fill="url(#sun)"/>
+<text x="34" y="400" font-family="Saira" font-style="italic" font-weight="900" font-size="380"
+ fill="#EAF7FF">3</text>
+<text x="262" y="372" font-family="Saira" font-style="italic" font-weight="900" font-size="300"
+ fill="#FF6A22">+</text>
+<polygon points="70,318 -150,552 122.8,552" fill="#2C5F8C"/>
+<polygon points="70,318 122.8,552 290,552" fill="#1B4268"/>
+<polygon points="70,318 26,364.8 44.0048,351.696 62.0096,368.731 80.56,356.938" fill="#EAF7FF"/>
+<polygon points="70,318 80.56,356.938 95.608,367.421 105.64,351.696 114,364.8" fill="#9CCBE3"/>
+<polygon points="430,300 220,552 474,552" fill="#2C5F8C"/>
+<polygon points="430,300 474,552 660,552" fill="#1B4268"/>
+<polygon points="430,300 388,350.4 404.764,336.288 421.528,354.634 438.8,341.933" fill="#EAF7FF"/>
+<polygon points="430,300 438.8,341.933 455.54,353.222 466.7,336.288 476,350.4" fill="#9CCBE3"/>
+<polygon points="250,262 40,552 284.4,552" fill="#3F86B8"/>
+<polygon points="250,262 284.4,552 470,552" fill="#163E63"/>
+<polygon points="250,262 199.6,331.6 218.956,312.112 238.313,337.446 258.256,319.907" fill="#EAF7FF"/>
+<polygon points="250,262 258.256,319.907 278.301,335.498 291.664,312.112 302.8,331.6" fill="#9CCBE3"/>
+<polygon points="120,372 -80,552 169.2,552" fill="#215079"/>
+<polygon points="120,372 169.2,552 330,552" fill="#0E2F4F"/>
+<polygon points="400,366 210,552 441,552" fill="#215079"/>
+<polygon points="400,366 441,552 620,552" fill="#0E2F4F"/></g>
+<polygon points="64,0 512,0 512,448 448,512 0,512 0,64" fill="none" stroke="#78D6F5" stroke-opacity=".45" stroke-width="6"/>
+</svg>
