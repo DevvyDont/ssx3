@@ -1,63 +1,67 @@
-// pc/fe/trackpacks.cpp: the "Track Packs" menu for imported tracks (round FE2; docs/tracks/FE.md, FE_PROPOSAL.md
-// section 7, the user's design). Host build only.
+// pc/fe/trackpacks.cpp: the "Track Packs" menu for imported tracks (rounds FE2, TP, FE3; docs/tracks/FE.md section 1).
+// Host build only.
 //
 // Select Peak gets a 4th row, "Track Packs": the map template's spare "Mountain" row (FE.LUI), which setupPeakInfo
 // hides at the front end's style. Hook track_packs_row shows and labels it after each setupPeakInfo (setupLayout's
 // Select Peak case), at style 0 in the offline front end only: the online challenge's map, the in-game styles and the
-// retail rows stay as they are. Accepting it (hook track_packs_select) opens the browser, cPCStateTrackPacks, a page
-// on the tabbed base of the PC's option pages (pc/optionsmenu.h: the Custom Rules screen's rows, tab strip, help line,
-// button help, fonts and sounds) in two steps:
-//   1. track select: L1 / R1 switch the packs (SSX 2000, Tricky, Custom); the names column lists the pack's tracks;
-//      the values column, behind the screen's dashed divider, lists the focused track's modes greyed (a peek at step
-//      2); the info panel on the right shows its picture in a frame, its name, its description and its modes.
-//   2. mode select (cross on a track): the same page; the names column holds only the chosen track, the values
-//      column its modes, active, the focus bar on the current one. A mode the port cannot start yet stays listed,
-//      greyed, with its reason in the help line (PcPacksModeReady), and cross on it plays the error sound.
-// Cross on a ready mode starts it (PcPacksStart: Snow Jam's event through location 22) and goes on as the map's
-// event accept does: My Rules, or Bragging Rights in Multi Play (cFECustom::getNextState for the map's state, 19).
-// Back from My Rules / Bragging Rights returns here, to step 2 (hook track_packs_back), and drops the pick; back from
-// step 2 returns to step 1, and back from step 1 to Select Peak (cFECustom::getPrevState for My Rules' state, 20, as
-// the page's id: the map again).
-// Round TP (docs/tracks/PACKAGING.md): with the converter shipped beside the game (pc/tracks/packman.h), the SSX 2000
-// and Tricky tabs end with the pack's own rows, the actions: "Add from disc" (an image remembered, or found beside the
-// SSX 3 image), "Choose disc..." (the file dialog), "Adding 3/11" while the converter runs (cross cancels), "Update
-// courses" / "Add the rest", "Remove courses" (cross twice). The info panel shows the pack's last outcome or problem,
-// else what the focused action does; the help line says it in short (after a failure: the converter log's path). The
-// page polls the manager each frame and fills the rows again when anything changed (a converted pack's courses
-// appear).
+// retail rows stay as they are. Accepting it (hook track_packs_select) opens the menu, cPCStateTrackPacks.
+//
+// Round FE3 (the user's design, approved on round TH's mockups): the menu is the online track browser's card grid
+// (pc/ui/uibrowser.h, the pieces both share; HUB.md section 37) on pc/ui over the front end's backdrop, as the online
+// screens draw (the game's "11my_rules" screen for its backdrop and transitions, state id 20 as My Rules):
+//   - tabs SSX Tricky / SSX (2000) / Custom (L1 / R1, a click); it opens on the first pack with courses;
+//   - the filters Mode (All, or one mode: a pick plays it at once, no pop-out; a course it cannot start there is
+//     greyed with the reason on the help line) and Riders (All, With AI: Race and the Rival Challenge, Alone: the
+//     others), both on All each time the menu opens;
+//   - the courses' cards, grouped under their first mode's heading (Race, Slopestyle, Big Air, ... Free Ride), in the
+//     pack's order: the course's thumbnail (pc/tracks/thumbs.h, made on this PC), else its loading picture from the
+//     disc, else an empty box; the name shrunk to fit; the modes' count; whole lines scroll after the focus;
+//   - a pick opens the mode pop-out (the course's modes; one the port cannot start yet greyed, its reason on the help
+//     line, refused with the error sound), and the chosen mode starts as before (PcPacksStart: Snow Jam's event
+//     through location 22), then the front end goes on as the map's event accept does: My Rules, or Bragging Rights
+//     in Multi Play (cFECustom::getNextState for the map's state, 19); a Free Ride takes My Rules' own next state;
+//   - round TP's pack actions in a bar at the sheet's foot on the SSX Tricky and SSX (2000) tabs when the converter is
+//     there (pc/tracks/packman.h): "Add from disc", "Choose disc...", "Adding 3/11" (Confirm cancels; a progress line),
+//     "Update courses", "Add the rest", "Remove courses" (twice: "Really remove?"), "Looking..." / "Waiting..."; the
+//     bar's text is the pack's last outcome or problem, else what the focused action does; converted courses appear
+//     at once;
+//   - Back closes the pop-out, else goes to Select Peak (cFECustom::getPrevState for state 20); back from My Rules /
+//     Bragging Rights (hook track_packs_back) and the end of a free ride or a Slopestyle (hook track_packs_return)
+//     open the menu on that course's pop-out, that mode focused.
+// The help line names the focused course, its game and its modes ("Garibaldi, SSX Tricky: Race, Slopestyle, Free
+// Ride."); an empty tab says how its courses come (no course's line is left over from another tab).
 #include <stdio.h>
 #include <string.h>
 
-extern "C" unsigned long strtoul(const char* s, char** end, int base);
-
 #define HOST 1
 #include "pc_hook.h"
-#include "../optionsmenu.h"
 
 #include "fe/fecustom.h"
+#include "fe/festate.h"
 #include "fe/festateload.h"
 #include "fe/festatetransition.h"
-#include "fe/feasyncmanager.h"
 #include "fe/uitemplatemap.h"
 #include "main/ssxapp.h"
 #include "ui/uiengine.h"
-#include "ui/uiicon.h"
 #include "ui/uiinput.h"
-#include "ui/uilistbox.h"
 #include "ui/uimenu.h"
 #include "ui/uiscreen.h"
 #include "ui/uistatestack.h"
 #include "ui/uitext.h"
-#include "ui/uivector.h"
+#include "ui/uithing.h"
+#include "util/list.h"
 
 #include "../../host/plat/hostlog.h"
+#include "../hub/hubui.h"
 #include "../tracks/packman.h"
 #include "../tracks/packs.h"
-#include "../tracks/thumbs.h"
 #include "../ui/ui.h"
+#include "../ui/uibrowser.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
+extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void cUIState_showObjSafe(void* self, char* name);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
@@ -71,7 +75,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern unsigned int cUITemplate_MAP_mMapStyle;
 extern unsigned int cUITemplate_MAP_mMapState;
 extern int cFEStateNet_fePath;
-extern tARGB gStaticColour;
 
 namespace {
 
@@ -83,66 +86,68 @@ const int kMapId = 19;
 const char kRow[] = "Mountain";
 const char kRowLabel[] = "Track Packs";
 const char kRowHelp[] = "Imported tracks: SSX (2000), SSX Tricky and custom.";
-/** The tab names (the user's sketch). */
-const char* const kTabs[kPcPackCount] = {"SSX 2000", "Tricky", "Custom"};
-/** The rows past the tracks: up to the modes' count, so a short list still shows the focused track's modes. */
-const int kMinRows = kPcModeCount;
-/** A row of the screen and the icon record the pictures copy (pc/optionsmenu.cpp: the triangle icon). */
-const unsigned int kTriangleIcon = 0x07769b89;
+/** The tabs in the user's order (round TH's mockups): the packs they show. */
+const int kTabPack[kPcPackCount] = {kPcPackTricky, kPcPackSsx, kPcPackCustom};
+/** The sheet (canvas units), as the online browser's; the pack bar at its foot. */
+const float kTop = 112.0f, kBottom = 948.0f, kBarH = 100.0f;     // (the bar: its caption + 3 lines)
+
+/** The Riders filter: who rides a mode with you. */
+enum { kRidersAll = 0, kRidersAi = 1, kRidersAlone = 2, kRidersCount = 3 };
+const char* const kRidersNames[kRidersCount] = {"All", "With AI", "Alone"};
+const unsigned int kAllModes = (1u << kPcModeCount) - 1;
+/** The modes the Riders filter @p riders keeps: With AI, a Race and the Rival Challenge (1v1); Alone, the others. */
+unsigned int RidersMask(int riders)
+{
+    const unsigned int ai = 1u << kPcModeRace | 1u << kPcModeRival;
+    return riders == kRidersAi ? ai : riders == kRidersAlone ? kAllModes & ~ai : kAllModes;
+}
+
 /**
- * The layout, in the screen's units (640 x 448; pc/optionsmenu.h's columns): the names and the values move left by
- * kShift (the values by half of it), the focus bar ends at kBarRight, and the info panel fills kPanelX .. kPanelX +
- * kPanelW from the first row down: the picture (4:3) in its frame, the name, the description, the modes.
+ * The group (a heading) of course @p t: its first mode in the modes' order among those the filters show (@p shown),
+ * else its first mode (Free Ride's when it lists none). Untracked under "With AI riders" is a Rival Challenge card.
  */
-const float kShift = 193.0f, kBoxShift = 165.0f, kBarRight = 432.0f, kPanelX = 446.0f, kPanelW = 180.0f;
-/** The description's lines at most. */
-enum { kDescLines = 4 };
-const float kFrame = 3.0f, kPicH = 120.0f, kGap = 6.0f, kNameScale = 0.55f, kTextScale = 0.4f, kLine = 11.0f;
-
-enum { kStepTracks = 1, kStepModes = 2 };
-
-cUIThing* Find(cUIScreen* screen, const char* name)
+int GroupOf(const PcPackTrack* t, unsigned int shown)
 {
-    return screen ? screen->getObjectByHashName(GetHashValue32(name)) : 0;
+    for (int m = 0; m < kPcModeCount; m++)
+        if ((t->modes & shown) >> m & 1)
+            return m;
+    for (int m = 0; m < kPcModeCount; m++)
+        if (t->modes >> m & 1)
+            return m;
+    return kPcModeFreeRide;
 }
 
-const char* RowName(int i, const char* suffix)
-{
-    static char buf[8];
-    snprintf(buf, sizeof buf, "%c%s", i < 10 ? '0' + i : 'a' + i - 10, suffix);
-    return buf;
-}
-
-/** The modes @p t offers, in the browser's order, into @p out. @return the count */
-int Modes(const PcPackTrack* t, int* out)
+/** The modes of @p modes (a mask), in order, into @p out. @return the count */
+int Modes(unsigned int modes, int* out)
 {
     int n = 0;
-    for (int k = 0; t && k < kPcModeCount; k++)
-        if (t->modes >> k & 1)
+    for (int k = 0; k < kPcModeCount; k++)
+        if (modes >> k & 1)
             out[n++] = k;
     return n;
 }
 
-/** Round TP: a pack tab's action rows (after its tracks), when the Track Packs manager runs. */
+/** Round TP: a pack's action (the pack bar's buttons, when the Track Packs manager runs). */
 enum Act {
     kActAdd,                        ///< convert from the known image
     kActPick,                       ///< the file dialog
-    kActProgress,                   ///< the converter runs (cross cancels)
+    kActProgress,                   ///< the converter runs (Confirm cancels)
     kActUpdate,                     ///< converted by another version: convert again
     kActMissing,                    ///< some courses missing: convert the rest
-    kActRemove,                     ///< delete the converted courses (cross twice)
+    kActRemove,                     ///< delete the converted courses (Confirm twice)
     kActScan,                       ///< still looking for the images (not selectable)
     kActPicking                     ///< the file dialog is open (not selectable)
 };
 enum { kMaxActs = 4 };
 
-/** The action rows of tab @p tab into @p out (and the pack's state into @p info). @return their count */
-int Actions(int tab, int* out, PcPackmanInfo* info)
+/** The actions of pack @p pack into @p out (and the pack's state into @p info). @return their count */
+int Actions(int pack, int* out, PcPackmanInfo* info)
 {
     int n = 0;
-    if ((tab != kPcPackSsx && tab != kPcPackTricky) || !PcPackmanAvailable())
+    memset(info, 0, sizeof *info);
+    if ((pack != kPcPackSsx && pack != kPcPackTricky) || !PcPackmanAvailable())
         return 0;
-    PcPackmanGet(tab, info);
+    PcPackmanGet(pack, info);
     if (info->state == kPcPackmanConverting) {
         out[n++] = kActProgress;
         return n;
@@ -168,149 +173,26 @@ int Actions(int tab, int* out, PcPackmanInfo* info)
     return n;
 }
 
-/** Sets @p text from a mode name or label: ASCII, or "@xxxxxxxx" (a game string id). */
-void SetLabel(cUIText* text, const char* label)
+/**
+ * What action @p act of pack @p pack does, or the pack's last outcome or problem (round TP's info panel; the pack bar's
+ * text), into @p d.
+ */
+void Describe(int pack, int act, const PcPackmanInfo& info, char* d, int size)
 {
-    if (label[0] == '@')
-        text->setUnicodeStringByID((int)strtoul(label + 1, 0, 16));
-    else
-        text->setAsciiString(label);
-}
-
-/** The Track Packs browser (see the file comment). */
-struct cPCStateTrackPacks : public cPCStateTabbedMenu {
-    /**
-     * @param engine the UI engine
-     * @param pack   the tab to open on (-1: the first pack with tracks)
-     * @param track  step 2's track (its index in @p pack), or -1 for step 1
-     * @param mode   step 2's focused mode (PcPackMode), or -1
-     */
-    cPCStateTrackPacks(cUIEngine* engine, int pack, int track, int mode)
-        : cPCStateTabbedMenu(engine, kPageId, kRowLabel, "track packs", kTabs, kPcPackCount),
-          mStep(track >= 0 ? kStepModes : kStepTracks), mTrack(track), mStartPack(pack), mStartMode(mode),
-          mPendingFocus(-1), mName(0), mDesc(0), mPic(0), mFrame(0), mSlot(-1), mPicFor(0), mPicSet(false),
-          mThumbTex(-1), mThumbFor(0), mThumbGen(-1), mThumbShown(false),
-          mBarLeft(0.0f), mBarSaved(false), mGen(0), mConfirm(-1)
-    {
-        memset(&mInfo, 0, sizeof mInfo);
-        for (int k = 0; k < kPcModeCount; k++)
-            mList[k] = 0;
-        for (int k = 0; k < kDescLines; k++)
-            mDescLine[k] = 0;
-        mDescFor = 0;
-    }
-
-    virtual void onCreateScreen();
-    virtual bool onInputBegin(cUIInput* input);
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
-    virtual void onPreRender2D();
-    virtual void onDestroyScreen();
-
-  protected:
-    virtual int rowCount(int tab);
-    virtual const char* rowLabel(int tab, int row);
-    virtual int rowChoices(int tab, int row, sPlatChoice* out, int max, int* current);
-    virtual float valueShift() { return kShift; }
-    virtual float valueBoxShift() { return kBoxShift; }
-    virtual bool rowActive(int tab, int row);
-    virtual bool rowStaged(int, int) { return false; }
-    virtual void changeRow(int, int, const sPlatChoice&) {}
-    virtual bool rowSelectable(int tab, int row);
-    virtual void selectRow(int tab, int row);
-    virtual void rowHelp(int tab, int row, char* buf, int size);
-    virtual bool pending() { return false; }
-    virtual void commit() {}
-    virtual void discard() {}
-    virtual void submit() {}
-
-  private:
-    /** The track the panel and the values column show: step 1's focused one, step 2's chosen one. */
-    const PcPackTrack* shown();
-    /** The mode the screen row @p row of step 2 is, or -1. */
-    int modeAt(int row);
-    /** Makes the info panel's objects. */
-    void makePanel();
-    /** Fills the info panel from the shown track; places it and greys the values column. Each frame. */
-    void layoutPanel();
-    /** Moves to step @p step (2: the focused track's modes; 1: back to the tracks, on the chosen one). */
-    void setStep(int step, int focus);
-    /** Starts step 2's mode @p mode and goes on as the map does after an event. */
-    void start(int mode);
-    /** Round TP: the action of row @p row of tab @p tab (step 1), or -1 (a track, or none). */
-    int actionAt(int tab, int row, PcPackmanInfo* info);
-    /** Round TP: the info panel's text for action @p act into mInfo (the pack's name, the outcome or the action). */
-    void describe(int tab, int act, const PcPackmanInfo& info);
-    /** Round TP: the manager's state changed: the rows, the panel and the picture again. */
-    void packsChanged();
-
-    int mStep;
-    int mTrack;                     ///< step 2's track (index in the tab's pack)
-    int mStartPack, mStartMode;
-    int mPendingFocus;              ///< step 2's start focus, applied once the menu takes it (-1: none; round FR1)
-    cUIText* mName;                 ///< the panel's track name
-    cUIText* mDesc;                 ///< its description: the first line (mDescLine the others)
-    cUIText* mDescLine[kDescLines]; ///< the description's lines (0 is mDesc), wrapped here at the panel's width
-    const PcPackTrack* mDescFor;    ///< the track the lines show
-    cUIText* mList[kPcModeCount];   ///< its modes, one per line
-    cUIIcon* mPic;                  ///< its picture (none yet: the frame alone)
-    cUIVector* mFrame;              ///< the picture's frame: a copy of the focus bar
-    int mSlot;                      ///< the front end's picture loader's slot holding the picture (-1: none)
-    const PcPackTrack* mPicFor;     ///< the track whose picture the slot holds
-    bool mPicSet;                   ///< the picture's texture is on mPic
-    int mThumbTex;                  ///< round TH: the track's thumbnail as a texture (-1: none)
-    const PcPackTrack* mThumbFor;   ///< the track mThumbTex was made for
-    int mThumbGen;                  ///< the thumbnails' generation it was made at (PcUiThumbGeneration)
-    bool mThumbShown;               ///< mPic shows the thumbnail (square) rather than the disc's picture
-    float mBarLeft;                 ///< the focus bar's left vertex x as the screen made it
-    bool mBarSaved;
-    unsigned int mGen;              ///< round TP: the manager's generation the rows show
-    int mConfirm;                   ///< round TP: the Remove row waiting for its second cross (tab * 256 + row; -1)
-    PcPackTrack mInfo;              ///< round TP: the info panel's text for a focused action row
-    /** Loads the shown track's picture through the front end's picture loader (as the map's pictures). */
-    void loadPicture(const PcPackTrack* t);
-    void dropThumb();
-};
-
-const PcPackTrack* cPCStateTrackPacks::shown()
-{
-    if (mStep == kStepModes)
-        return PcPacksTrack(tab(), mTrack);
-    int row = focusedRow();
-    PcPackmanInfo info;
-    int act = actionAt(tab(), row, &info);
-    if (act >= 0) {
-        describe(tab(), act, info);
-        return &mInfo;
-    }
-    return PcPacksTrack(tab(), row < PcPacksCount(tab()) ? row : 0);
-}
-
-int cPCStateTrackPacks::actionAt(int tab, int row, PcPackmanInfo* info)
-{
-    int acts[kMaxActs], n = Actions(tab, acts, info), k = row - PcPacksCount(tab);
-    return k >= 0 && k < n ? acts[k] : -1;
-}
-
-void cPCStateTrackPacks::describe(int tab, int act, const PcPackmanInfo& info)
-{
-    const char* name = PcPacksName(tab);
-    char* d = mInfo.description;
-    const int size = sizeof mInfo.description;
-    memset(&mInfo, 0, sizeof mInfo);
-    mInfo.pack = tab;
-    snprintf(mInfo.title, sizeof mInfo.title, "%s", name);
+    const char* name = PcPacksName(pack);
     if (info.message[0] && act != kActProgress && act != kActPicking) {
         snprintf(d, size, "%s", info.message);
         return;
     }
+    d[0] = 0;
     switch (act) {
     case kActAdd:
         if (info.imageFound)
             snprintf(d, size, "Found %s next to your SSX 3 disc. Press X to add its %d courses (about %u MB, a few "
-                     "minutes).", name, info.courses, tab == kPcPackTricky ? 400u : 210u);
+                     "minutes).", name, info.courses, pack == kPcPackTricky ? 400u : 210u);
         else
             snprintf(d, size, "Your %s disc image (%.40s). Press X to add its %d courses (about %u MB, a few "
-                     "minutes).", name, info.imageName, info.courses, tab == kPcPackTricky ? 400u : 210u);
+                     "minutes).", name, info.imageName, info.courses, pack == kPcPackTricky ? 400u : 210u);
         break;
     case kActPick:
         if (info.imageGone)
@@ -349,189 +231,64 @@ void cPCStateTrackPacks::describe(int tab, int act, const PcPackmanInfo& info)
     }
 }
 
-void cPCStateTrackPacks::packsChanged()
+/** Action @p act's button label (@p confirm: Remove waits for its second press), at most about 14 characters. */
+const char* ActLabel(int act, const PcPackmanInfo& info, bool confirm)
 {
-    mGen = PcPackmanGeneration();
-    mDescFor = 0;                           // the registry may have moved its tracks: the panel's text and picture
-    mPicFor = (const PcPackTrack*)&mGen;    // again (a pointer no track has)
-    if (mStep == kStepTracks) {
-        int row = focusedRow();
-        reopen(row < rowCount(tab()) ? row : 0);
-    } else {
-        refresh();
+    static char label[32];
+    switch (act) {
+    case kActAdd: return "Add from disc";
+    case kActPick: return "Choose disc...";
+    case kActProgress:              // the course being converted, as the bar's "Converting <course>: 5 of 11"
+        if (info.total <= 0)
+            return "Starting...";
+        snprintf(label, sizeof label, "Adding %d/%d", info.done + 1 > info.total ? info.total : info.done + 1,
+                 info.total);
+        return label;
+    case kActUpdate: return "Update courses";
+    case kActMissing: return "Add the rest";
+    case kActRemove: return confirm ? "Really remove?" : "Remove courses";
+    case kActScan: return "Looking...";
+    case kActPicking: return "Waiting...";
     }
+    return "";
 }
 
-int cPCStateTrackPacks::modeAt(int row)
+/** Action @p act's help line (round TP's), after a failed conversion the converter log's path. */
+void ActHelp(int pack, int act, const PcPackmanInfo& info, bool confirm, char* buf, int size)
 {
-    int modes[kPcModeCount];
-    int n = Modes(shown(), modes);
-    return row >= 0 && row < n ? modes[row] : -1;
-}
-
-int cPCStateTrackPacks::rowCount(int tab)
-{
-    int modes[kPcModeCount];
-    if (mStep == kStepModes)
-        return Modes(PcPacksTrack(tab, mTrack), modes);
-    PcPackmanInfo info;
-    int acts[kMaxActs], n = PcPacksCount(tab) + Actions(tab, acts, &info);
-    return n == 0 ? 1 : n < kMinRows ? kMinRows : n;
-}
-
-const char* cPCStateTrackPacks::rowLabel(int tab, int row)
-{
-    if (mStep == kStepModes)
-        return row == 0 && PcPacksTrack(tab, mTrack) ? PcPacksTrack(tab, mTrack)->title : "";
-    PcPackmanInfo info;
-    int act = actionAt(tab, row, &info);
-    if (act >= 0) {
-        static char label[kScreenRows][32];
-        char* l = label[row % kScreenRows];
-        switch (act) {
-        // at most about 14 characters: the focus bar's width (the longest track names', "Tokyo Megaplex")
-        case kActAdd: return "Add from disc";
-        case kActPick: return "Choose disc...";
-        case kActProgress:          // the course being converted, as the panel's "Converting <course>: 5 of 11"
-            if (info.total <= 0)
-                return "Starting...";
-            snprintf(l, sizeof label[0], "Adding %d/%d", info.done + 1 > info.total ? info.total : info.done + 1,
-                     info.total);
-            return l;
-        case kActUpdate: return "Update courses";
-        case kActMissing: return "Add the rest";
-        case kActRemove: return mConfirm == tab * 256 + row ? "Really remove?" : "Remove courses";
-        case kActScan: return "Looking...";
-        case kActPicking: return "Waiting...";
-        }
-    }
-    if (PcPacksCount(tab) == 0)
-        return row == 0 ? "No tracks yet" : "";    // (with action rows, row 0 is one)
-    const PcPackTrack* t = PcPacksTrack(tab, row);
-    return t ? t->title : "";
-}
-
-int cPCStateTrackPacks::rowChoices(int tab, int row, sPlatChoice* out, int max, int* current)
-{
-    (void)tab;
-    *current = 0;
-    int mode = modeAt(mStep == kStepModes ? row : row - offset());
-    if (mode < 0 || max < 1)
-        return 0;
-    snprintf(out[0].value, sizeof out[0].value, "%d", mode);
-    snprintf(out[0].label, sizeof out[0].label, "%s", PcPacksModeName(mode));
-    return 1;
-}
-
-bool cPCStateTrackPacks::rowActive(int tab, int row)
-{
-    return mStep == kStepModes || rowSelectable(tab, row);
-}
-
-bool cPCStateTrackPacks::rowSelectable(int tab, int row)
-{
-    if (mStep == kStepModes)
-        return PcPacksModeReady(PcPacksTrack(tab, mTrack), modeAt(row), 0) != 0;
-    PcPackmanInfo info;
-    int act = actionAt(tab, row, &info);
-    if (act >= 0)
-        return act != kActScan && act != kActPicking;
-    return row < PcPacksCount(tab);
-}
-
-void cPCStateTrackPacks::selectRow(int tab, int row)
-{
-    PcPackmanInfo info;
-    int act = mStep == kStepTracks ? actionAt(tab, row, &info) : -1;
-    if (act >= 0) {
-        int confirm = -1;
-        switch (act) {
-        case kActAdd:
-        case kActUpdate:
-        case kActMissing: PcPackmanAdd(tab); break;
-        case kActPick: PcPackmanPick(tab); break;
-        case kActProgress: PcPackmanCancel(tab); break;
-        case kActRemove:
-            if (mConfirm == tab * 256 + row)
-                PcPackmanRemove(tab);
-            else
-                confirm = tab * 256 + row;
-            break;
-        }
-        log("%s: action %d (row %d)%s", PcPacksName(tab), act, row, confirm >= 0 ? ", confirm" : "");
-        mConfirm = confirm;
-        packsChanged();
+    if (info.error == 2 && act != kActProgress && act != kActScan && act != kActPicking) {
+        snprintf(buf, size, "The converter's log: %s", PcPackmanLogShown(pack));     // a conversion failed
         return;
     }
-    if (mStep == kStepTracks) {
-        mTrack = row;
-        setStep(kStepModes, 0);
-    } else {
-        start(modeAt(row));
+    const char* name = PcPacksName(pack);
+    switch (act) {
+    case kActAdd:
+        snprintf(buf, size, info.imageFound ? "Found %s next to your SSX 3 disc: press X to add it."
+                                            : "Adds %s's courses from your disc.", name);
+        break;
+    case kActPick: snprintf(buf, size, "Pick your %s (USA) disc image: an .iso, a .bin or a .cue.", name); break;
+    case kActProgress: snprintf(buf, size, "Press X to cancel. The courses already converted stay."); break;
+    case kActUpdate: snprintf(buf, size, "Converts the courses again for this version of the game."); break;
+    case kActMissing: snprintf(buf, size, "Converts the courses that are not here yet."); break;
+    case kActRemove:
+        snprintf(buf, size, "%s", confirm ? "Press X again to delete the converted courses."
+                                          : "Deletes the converted courses. Your disc image stays.");
+        break;
+    case kActScan: snprintf(buf, size, "Looking for your disc..."); break;
+    case kActPicking: snprintf(buf, size, "Choose the disc image in the file dialog."); break;
     }
 }
 
-void cPCStateTrackPacks::rowHelp(int tab, int row, char* buf, int size)
+cUIThing* Find(cUIScreen* screen, const char* name)
 {
-    const PcPackTrack* t = shown();
-    if (mStep == kStepModes) {
-        const char* why = 0;
-        int mode = modeAt(row);
-        if (PcPacksModeReady(t, mode, &why))
-            snprintf(buf, size, "Start %s on %s.", mode == kPcModeRival ? "the Rival Challenge" :
-                     PcPacksModeName(mode), t->title);
-        else
-            snprintf(buf, size, "%s", why ? why : "");
-        return;
-    }
-    PcPackmanInfo info;
-    int act = actionAt(tab, row, &info);
-    if (act >= 0 && info.error == 2 && act != kActProgress && act != kActScan && act != kActPicking) {
-        snprintf(buf, size, "The converter's log: %s", PcPackmanLogShown(tab));     // a conversion failed
-        return;
-    }
-    if (act >= 0) {
-        const char* name = PcPacksName(tab);
-        switch (act) {
-        case kActAdd:
-            snprintf(buf, size, info.imageFound ? "Found %s next to your SSX 3 disc: press X to add it."
-                                                : "Adds %s's courses from your disc.", name);
-            break;
-        case kActPick: snprintf(buf, size, "Pick your %s (USA) disc image: an .iso, a .bin or a .cue.", name); break;
-        case kActProgress: snprintf(buf, size, "Press X to cancel. The courses already converted stay."); break;
-        case kActUpdate: snprintf(buf, size, "Converts the courses again for this version of the game."); break;
-        case kActMissing: snprintf(buf, size, "Converts the courses that are not here yet."); break;
-        case kActRemove:
-            snprintf(buf, size, "%s", mConfirm == tab * 256 + row ? "Press X again to delete the converted courses."
-                                                      : "Deletes the converted courses. Your disc image stays.");
-            break;
-        case kActScan: snprintf(buf, size, "Looking for your disc..."); break;
-        case kActPicking: snprintf(buf, size, "Choose the disc image in the file dialog."); break;
-        }
-        return;
-    }
-    if (PcPacksCount(tab) == 0) {
-        snprintf(buf, size, "%s", tab == kPcPackCustom ? "Custom tracks appear here once compiled and mounted."
-                                  : tab == kPcPackSsx ? "SSX (2000) tracks appear here once imported from your disc."
-                                                      : "SSX Tricky tracks appear here once imported from your disc.");
-        return;
-    }
-    if (row < PcPacksCount(tab) && t)
-        snprintf(buf, size, "Choose %s and continue to select its mode.", t->title);
-}
-
-void cPCStateTrackPacks::setStep(int step, int focus)
-{
-    mStep = step;
-    reopen(focus);
-    log("step %d: %s", step, step == kStepModes ? shown()->title : PcPacksName(tab()));
+    return screen ? screen->getObjectByHashName(GetHashValue32(name)) : 0;
 }
 
 /**
  * Moves the front end from @p from to @p next as the map's own accept does: the transition's wipe, the screen's
  * "TransitionOut" animation, then the push (the stack swaps the states once the animation ends).
  */
-static void Go(cUIState* from, cUIState* next)
+void Go(cUIState* from, cUIState* next)
 {
     cUIEngine* engine = from->mpEngine;
     cFEStateTransition* c = static_cast<cFECustom*>(engine->mpCustom)->mpTransitionState;
@@ -543,11 +300,206 @@ static void Go(cUIState* from, cUIState* next)
     engine->mStateStack.push(next);
 }
 
-void cPCStateTrackPacks::start(int mode)
+/** The Track Packs menu (see the file comment). */
+struct cPCStateTrackPacks : public cFEState {
+    /**
+     * @param engine the UI engine
+     * @param pack   the pack to open on (PcPack; -1: the first with courses)
+     * @param track  a course of @p pack (its index) whose mode pop-out opens at once (the way back), or -1
+     * @param mode   the pop-out's mode in focus (PcPackMode), or -1
+     */
+    cPCStateTrackPacks(cUIEngine* engine, int pack, int track, int mode)
+        : cFEState(engine), mPack(pack), mModeFilter(-1), mRiders(kRidersAll), mFirstLine(0), mPop(false),
+          mStartMode(mode), mStartPop(track >= 0), mRefocus(false), mConfirm(-1), mLeaving(false), mFrames(0),
+          mLeaveFrame(0), mGen(0)
+    {
+        mHashName = kPageId;
+        mPick[0] = mStart[0] = 0;
+        memset(&mPickRect, 0, sizeof mPickRect);
+        const PcPackTrack* t = track >= 0 ? PcPacksTrack(pack, track) : 0;
+        if (t)
+            snprintf(mStart, sizeof mStart, "%s", t->engine);
+        mStartPop = t != 0;
+    }
+
+    virtual void onCreateScreen();
+    virtual void onUpdate();
+    virtual bool onInputBegin(cUIInput* input);
+    virtual void onRender2D();
+
+  private:
+    /** The pc/ui frame: the sheet, its grid, the pack bar, the pop-out and the prompts. */
+    void build();
+    /**
+     * The pack bar of pack @p pack in @p r: its text and its actions' buttons (@p defaultFocus: the first takes the
+     * focus as the tab opens). @return the action in focus, else -1
+     */
+    int packBar(int pack, const PcUiRect& r, bool defaultFocus, float in);
+    /** The mode pop-out of the picked course over @p sheet. */
+    void popOut(const PcUiRect& sheet, float in);
+    /** Opens tab @p tab (@p why logged): the grid from its top. */
+    void setTab(int tab, const char* why);
+    /** A filter changed (@p which): the grid from its top; logged with the filters. */
+    void filtered(const char* which);
+    /** The modes the filters keep. */
+    unsigned int mask() const { return (mModeFilter >= 0 ? 1u << mModeFilter : kAllModes) & RidersMask(mRiders); }
+    /** Whether course @p t has a card with the filters as they are (every course when both are on All). */
+    bool listed(const PcPackTrack* t) const { return mask() == kAllModes || (t->modes & mask()); }
+    /** The course of the shown pack with engine name @p engine, or 0. */
+    const PcPackTrack* find(const char* engine) const;
+    /** Starts mode @p mode on @p t and goes on as the map does after an event. */
+    void start(const PcPackTrack* t, int mode);
+    /** Leaves for @p next (the transition, pc/ui fading out). */
+    void go(cUIState* next);
+    void sound(int which)
+    {
+        if (mpEngine->mpSound)
+            mpEngine->mpSound->playSound(which);
+    }
+    int pack() const { return kTabPack[mTab]; }
+
+    int mPack;                      ///< the pack asked for (-1: the first with courses), until the screen opens
+    int mTab;                       ///< the tab shown (kTabPack)
+    int mModeFilter;                ///< -1 All, else the PcPackMode a pick plays at once
+    int mRiders;                    ///< kRidersAll, kRidersAi, kRidersAlone
+    int mFirstLine;                 ///< the grid's first line shown
+    bool mPop;                      ///< the mode pop-out is open
+    char mPick[16];                 ///< its course (the engine name: a rescan moves the registry's tracks)
+    PcUiRect mPickRect;             ///< its card
+    char mStart[16];                ///< the course to focus as the menu opens (its pop-out then opens), "" none
+    int mStartMode;                 ///< the pop-out's mode to focus (-1: the first it can start)
+    bool mStartPop;                 ///< the start course's pop-out is still to open
+    bool mRefocus;                  ///< a tab opened: the focus to its first card (else its first pack action)
+    int mConfirm;                   ///< round TP: the pack whose Remove waits for its second press (-1: none)
+    bool mLeaving;
+    int mFrames, mLeaveFrame;
+    unsigned int mGen;              ///< round TP: the manager's generation last logged
+};
+
+const PcPackTrack* cPCStateTrackPacks::find(const char* engine) const
 {
-    const PcPackTrack* t = shown();
-    if (!PcPacksStart(t, mode))
+    for (int i = 0; engine[0] && i < PcPacksCount(pack()); i++)
+        if (!strcmp(PcPacksTrack(pack(), i)->engine, engine))
+            return PcPacksTrack(pack(), i);
+    return 0;
+}
+
+void cPCStateTrackPacks::onCreateScreen()
+{
+    mpScreen = (cUIScreen*)cUIEngine_addScreenByHashName(mpEngine, this, GetHashValue32("11my_rules"), 0);
+    if (mpScreen)
+        cUIScreen_playFrame(mpScreen, 0, 0);
+    PcUiReset();
+    PcPackmanStart();                       // round TP: the converter's version and the disc images, in the background
+    PcPackmanPoll();
+    PcPacksScan();
+    mGen = PcPackmanGeneration();
+    mTab = 0;
+    for (int t = 0; t < kPcPackCount; t++)
+        if (kTabPack[t] == mPack)
+            mTab = t;
+    for (int t = 0; mPack < 0 && t < kPcPackCount; t++)     // the first pack with courses (SSX Tricky's, else ...)
+        if (PcPacksCount(kTabPack[t]) > 0)
+            mTab = t, mPack = kTabPack[t];
+    HostLog("pc", "track packs: the menu opens on %s (%d courses)%s%s", PcPacksName(pack()), PcPacksCount(pack()),
+            mStart[0] ? ", the pop-out of " : "", mStart);
+}
+
+void cPCStateTrackPacks::onUpdate()
+{
+    cFEState::onUpdate();                   // the game's input reaches onInputBegin
+    mFrames++;
+}
+
+/** The game's input as pc/ui's actions (the FE's own mapping: Cross next, Triangle previous ...). */
+bool cPCStateTrackPacks::onInputBegin(cUIInput* input)
+{
+    if (!input || mLeaving)
+        return true;
+    if (input->isNext())
+        PcUiPushAction(kPcUiConfirm);
+    if (input->isPrevious())
+        PcUiPushAction(kPcUiBack);
+    if (input->isOption())
+        PcUiPushAction(kPcUiAlt);
+    if (input->isMisc())
+        PcUiPushAction(kPcUiOption);
+    if (input->isLShift1())
+        PcUiPushAction(kPcUiTabPrev);
+    if (input->isRShift1())
+        PcUiPushAction(kPcUiTabNext);
+    if (input->isUp())
+        PcUiPushAction(kPcUiUp);
+    if (input->isDown())
+        PcUiPushAction(kPcUiDown);
+    if (input->isLeft())
+        PcUiPushAction(kPcUiLeft);
+    if (input->isRight())
+        PcUiPushAction(kPcUiRight);
+    return true;                            // the screen's widgets never see it
+}
+
+/** The screen's backdrop only (the sky and the ice-mountain art, as the online screens keep), then the pc/ui frame. */
+void cPCStateTrackPacks::onRender2D()
+{
+    if (mpScreen) {
+        static const int kKeep[] = {0x00000687, 0x00006894, 0x08FD646E, 0x0832D0CE};  // bg, art, the ice art
+        for (cListNode* n = mpScreen->mRootGroup.mList.first(); n && !cListNode_isSentinel(n); n = n->mpNext) {
+            cUIThing* thing = static_cast<cUIThing*>(n);
+            bool keep = false;
+            for (unsigned i = 0; i < sizeof kKeep / sizeof kKeep[0]; i++)
+                keep = keep || thing->mHashName == kKeep[i];
+            thing->setVisible(keep);
+        }
+        cFEState::onRender2D();
+    }
+    if (!PcUiAssetsLoad())
         return;
+    PcUiBegin();
+    if (mLeaving) {
+        float t = (mFrames - mLeaveFrame) / 12.0f;
+        PcUiSetOpacity(t >= 1.0f ? 0.0f : 1.0f - t);
+    }
+    build();
+    if (PcUiFocusMoved())
+        sound(cUISoundInterface::kMenuNavVertical);
+    PcUiEnd();
+}
+
+void cPCStateTrackPacks::go(cUIState* next)
+{
+    if (!next || mLeaving)
+        return;
+    mLeaving = true;
+    mLeaveFrame = mFrames;
+    PcUiCostReport("track packs");
+    Go(this, next);
+}
+
+void cPCStateTrackPacks::setTab(int tab, const char* why)
+{
+    mTab = tab, mFirstLine = 0, mConfirm = -1;
+    mRefocus = true;                        // (an empty tab's filter kept the focus: the new tab's first card takes it)
+    sound(cUISoundInterface::kMenuNavHorizontal);
+    HostLog("pc", "track packs: %s (%s): %d courses", PcPacksName(pack()), why, PcPacksCount(pack()));
+}
+
+void cPCStateTrackPacks::filtered(const char* which)
+{
+    mFirstLine = 0;
+    sound(cUISoundInterface::kMenuNavHorizontal);
+    HostLog("pc", "track packs: %s filter: mode %s, riders %s", which,
+            mModeFilter < 0 ? "all" : PcPacksModeLabel(mModeFilter), kRidersNames[mRiders]);
+}
+
+void cPCStateTrackPacks::start(const PcPackTrack* t, int mode)
+{
+    if (!t || !PcPacksStart(t, mode)) {
+        sound(cUISoundInterface::kMenuError);
+        return;
+    }
+    sound(cUISoundInterface::kMenuSelect);
+    HostLog("pc", "track packs: %s on \"%s\" (%s)", PcPacksModeLabel(mode), t->title, PcPacksName(t->pack));
     // the map's next state is My Rules (Bragging Rights in Multi Play); My Rules has rule lists for the race, freestyle
     // and rival events only (cFEStateRuleSelect::onCreateScreen), so free ride goes on as My Rules' own accept does:
     // the next state of page 20 sets the loading module (cFECustom::getNextState, cPreGameLoadScreen) and gives none
@@ -556,355 +508,350 @@ void cPCStateTrackPacks::start(int mode)
     cUIState* next = mpEngine->mpCustom->getNextState(this, 0);
     mHashName = kPageId;
     if (next)
-        Go(this, next);
+        go(next);
     else if (rules)
         PcPacksCancel();
+    else
+        mLeaving = true, mLeaveFrame = mFrames;     // (the loading module takes over: the menu fades)
 }
 
-void cPCStateTrackPacks::onCreateScreen()
+void cPCStateTrackPacks::build()
 {
-    PcPackmanStart();                       // round TP: the converter's version and the disc images, in the background
-    PcPackmanPoll();
-    PcPacksScan();
-    mGen = PcPackmanGeneration();
-    for (int p = 0; mStartPack < 0 && p < kPcPackCount; p++)     // the first pack with tracks (Tricky today)
-        if (PcPacksCount(p) > 0)
-            mStartPack = p;
-    int step = mStep;
-    mStep = kStepTracks;                    // the base fills the first tab's tracks; then the pack and the step
-    cPCStateTabbedMenu::onCreateScreen();
-    if (!mpScreen)
-        return;
-    makePanel();
-    if (mStartPack > 0)
-        setTab(mStartPack);
-    if (step == kStepModes && PcPacksTrack(tab(), mTrack)) {
-        int modes[kPcModeCount], n = Modes(PcPacksTrack(tab(), mTrack), modes), focus = 0;
-        for (int i = 0; i < n; i++)
-            if (modes[i] == mStartMode)
-                focus = i;
-        setStep(kStepModes, focus);
-        mPendingFocus = focus > 0 ? focus : -1;   // cUIMenu::setSelectedByIndex only stores it before the screen is up
-    }
-}
-
-bool cPCStateTrackPacks::onInputBegin(cUIInput* input)
-{
-    if (mStep == kStepModes && input) {
-        if (input->isPrevious()) {          // back: to the tracks, on the chosen one
-            if (mpEngine->mpSound)
-                mpEngine->mpSound->playSound(cUISoundInterface::kMenuCancel);
-            setStep(kStepTracks, mTrack);
-            return true;
-        }
-        if (input->isLShift1() || input->isRShift1())
-            return true;                    // the pack stays while a track is chosen
-        if (input->isNext() && !rowSelectable(tab(), focusedRow())) {
-            if (mpEngine->mpSound)
-                mpEngine->mpSound->playSound(cUISoundInterface::kMenuError);
-            return true;
-        }
-    }
-    if (mStep == kStepTracks && input && input->isNext() && !rowSelectable(tab(), focusedRow()))
-        return true;                        // an empty tab: nothing to choose
-    return cPCStateTabbedMenu::onInputBegin(input);
-}
-
-void cPCStateTrackPacks::onWidgetEvent(cUIThing* widget, unsigned int event)
-{
-    if (event == cUIState::kONGAINFOCUS && mStep == kStepTracks) {
-        if (mConfirm >= 0 && mConfirm != tab() * 256 + focusedRow())
-            mConfirm = -1;                  // round TP: Remove's second cross only right after the first
-        mDescFor = 0;                       // round TP: two action rows share the panel's text (mInfo)
-        refresh();                          // the values column and the panel follow the focused track
-    }
-    cPCStateTabbedMenu::onWidgetEvent(widget, event);
-}
-
-void cPCStateTrackPacks::makePanel()
-{
-    unsigned int text = GetHashValue32(RowName(0, "t"));
-    mFrame = (cUIVector*)makeObject(GetHashValue32("hl"), "pc packs frame");
-    if (mFrame && mFrame->mAttrVector.mNumVertices != 4)
-        mFrame->setVisible(0), mFrame = 0;
-    mPic = (cUIIcon*)makeObject(kTriangleIcon, "pc packs picture");
-    if (mPic)
-        mPic->setVisible(0);
-    mName = (cUIText*)makeObject(text, "pc packs name");
-    for (int k = 0; k < kDescLines; k++) {
-        char name[24];
-        snprintf(name, sizeof name, "pc packs desc %d", k);
-        mDescLine[k] = (cUIText*)makeObject(text, name);
-    }
-    mDesc = mDescLine[0];
-    for (int k = 0; k < kPcModeCount; k++) {
-        char name[24];
-        snprintf(name, sizeof name, "pc packs mode %d", k);
-        mList[k] = (cUIText*)makeObject(text, name);
-    }
-    log("panel: frame %p picture %p name %p desc %p", (void*)mFrame, (void*)mPic, (void*)mName, (void*)mDesc);
-}
-
-/** The absolute position of @p thing (its parents' positions added). */
-static void Absolute(cUIThing* thing, float* x, float* y)
-{
-    *x = *y = 0.0f;
-    for (cUIThing* p = thing; p; p = p->mpParent)
-        *x += p->mPosition.x, *y += p->mPosition.y;
-}
-
-/** A text of the panel at (@p x, @p y), scale @p scale, colour @p colour, top-left pivot. */
-static void Place(cUIText* text, float x, float y, float scale, const tARGB& colour)
-{
-    text->mPosition.x = x;
-    text->mPosition.y = y;
-    text->mScale.x = text->mScale.y = scale;
-    text->mAttr.mPivot = kPivotTopLeft;
-    text->mColour = colour;
-}
-
-void cPCStateTrackPacks::dropThumb()
-{
-    PcThumbTextureFree(mThumbTex);
-    mThumbTex = -1;
-}
-
-/**
- * The panel's picture of track @p t: round TH: its thumbnail (pc/tracks/thumbs.h: made on this PC from the course's
- * camera; square) when it has one, else the disc's loading picture through the front end's picture loader.
- */
-void cPCStateTrackPacks::loadPicture(const PcPackTrack* t)
-{
-    cFEAsyncManager* mgr = SSXApp ? SSXApp->mFEAsyncManager : 0;
-    if (!mgr || !mPic)
-        return;
-    if (t != mThumbFor || PcUiThumbGeneration() != mThumbGen) {
-        mThumbFor = t;
-        mThumbGen = PcUiThumbGeneration();
-        dropThumb();
-        mThumbTex = t && t != &mInfo && t->engine[0] ? PcThumbTexture(t->engine) : -1;
-        if (mThumbTex >= 0)
-            log("thumbnail of %s: texture %d", t->title, mThumbTex);
-    }
-    mThumbShown = mThumbTex >= 0;
-    if (mThumbShown) {
-        if (mSlot >= 0)
-            mgr->UnloadFEAsyncFile(mSlot);
-        mSlot = -1;
-        mPicFor = (const PcPackTrack*)&mGen;    // the disc's picture again when the thumbnail goes
-        mPic->mpTextureElem = 0;
-        mPic->mTextureID = mThumbTex;
-        mPicSet = true;
-        return;
-    }
-    const PcPackTrack* want = t && t->picture[0] ? t : 0;
-    if (want != mPicFor) {
-        if (mSlot >= 0)
-            mgr->UnloadFEAsyncFile(mSlot);
-        mSlot = -1;
-        mPicSet = false;
-        mPic->setVisible(0);
-        mPicFor = want;
-        if (want && (mSlot = mgr->GetFreeAsyncFile()) >= 0) {
-            // the game's path: "data/worlds/trk_gari.ssh" for "/DATA/WORLDS/TRK_GARI.SSH" (as the worlds' bigs)
-            tFEAsyncFile* f = &mgr->fileList[mSlot];
-            const char* from = want->picture[0] == '/' ? want->picture + 1 : want->picture;
-            unsigned i = 0;
-            for (; from[i] && i + 1 < sizeof f->fileName; i++)
-                f->fileName[i] = from[i] >= 'A' && from[i] <= 'Z' ? (char)(from[i] + 32) : from[i];
-            f->fileName[i] = 0;
-            f->useAsync = 1;
-            mgr->SetFileStatus(mSlot, kFileRequested);
-        }
-    }
-    if (mSlot >= 0 && !mPicSet && mgr->GetFileStatus(mSlot) == kFileLoaded) {
-        mPic->mpTextureElem = 0;
-        mPic->mTextureID = mgr->fileList[mSlot].texID;
-        mPicSet = true;
-        log("picture of %s loaded (slot %d, texture %d)", mPicFor->title, mSlot, mPic->mTextureID);
-    }
-}
-
-void cPCStateTrackPacks::onDestroyScreen()
-{
-    cFEAsyncManager* mgr = SSXApp ? SSXApp->mFEAsyncManager : 0;
-    if (mgr && mSlot >= 0)
-        mgr->UnloadFEAsyncFile(mSlot);
-    mSlot = -1;
-    dropThumb();                            // round TH
-    mThumbFor = 0;
-    cPCStateTabbedMenu::onDestroyScreen();
-}
-
-void cPCStateTrackPacks::layoutPanel()
-{
-    cUIThing* row0 = Find(mpScreen, RowName(0, "t"));
-    cUIThing* help = Find(mpScreen, "rule help");
-    cUIVector* bar = (cUIVector*)Find(mpScreen, "hl");
-    cUIThing* column = mpScreen->getObjectByHashName(0x0e75f658);    // the dashed divider (optionsmenu.cpp)
-    if (!row0 || !help || !bar || !mName || !mDesc || bar->mAttrVector.mNumVertices != 4)
-        return;
-    float alpha = help->mColour.A;          // the screen's fade (keyframed)
-    // the panel's colours: the help line's dark body text, and the focus bar's orange for the name, in the help
-    // text's units (the help renders (28, 4, 3) and the bar (154, 62, 2) out of 255)
-    float unit = help->mColour.R > 0.0f ? help->mColour.R / 28.0f : 1.0f / 255.0f;
-    tARGB body = tARGB(alpha, help->mColour.R, help->mColour.G, help->mColour.B);
-    tARGB heading = tARGB(alpha, 154.0f * unit, 62.0f * unit, 2.0f * unit);
-    float bx, by, rx, ry;
-    Absolute(bar, &bx, &by);
-    Absolute(row0, &rx, &ry);
-    // the focus bar: from the names' left (step 1) or the divider (step 2) to kBarRight
-    if (!mBarSaved)
-        mBarLeft = bar->mpVertexPosition[0].x, mBarSaved = true;
-    // the focus bar: on the track list up to the divider (step 1: the modes are only a peek), on the modes from the
-    // divider to kBarRight (step 2)
-    float left = bx + mBarLeft, right = kBarRight;
-    if (column) {
-        float cx, cy;
-        Absolute(column, &cx, &cy);
-        if (mStep == kStepModes)
-            left = cx;
-        else
-            right = cx;
-    }
-    for (int v = 0; v < 4; v++)
-        bar->mpVertexPosition[v].x = (v == 1 || v == 2 ? right : left) - bx;
-    const PcPackTrack* t = shown();
-    bool any = t && (PcPacksCount(tab()) > 0 || t == &mInfo);
-    float picW = kPanelW - 2.0f * kFrame;
-    loadPicture(any ? t : 0);
-    bool framed = any && (t->picture[0] || mThumbShown);
-    // round TH: the thumbnail is a square as high as the disc's picture, centred: the panel's text stays in place
-    float frameW = mThumbShown ? kPicH + 2.0f * kFrame : kPanelW, frameX = kPanelX + (kPanelW - frameW) * 0.5f;
-    float picH = kPicH;
-    if (mThumbShown)
-        picW = kPicH;
-    // the frame: a box of the focus bar's colours around the picture
-    float y = ry;
-    if (mFrame) {
-        mFrame->mPosition.x = frameX;
-        mFrame->mPosition.y = y;
-        const float corner[4][2] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
-        for (int v = 0; v < 4; v++) {
-            mFrame->mpVertexPosition[v].x = corner[v][0] * frameW;
-            mFrame->mpVertexPosition[v].y = corner[v][1] * (picH + 2.0f * kFrame);
-            mFrame->mpVertexColour[v] = tARGB(255.0f * alpha, 155.0f, 62.0f, 0.0f);
-        }
-        mFrame->setVisible(framed);
-    }
-    if (mPic) {
-        mPic->mAttr.mPivot = kPivotTopLeft;
-        mPic->mPosition.x = frameX + kFrame;
-        mPic->mPosition.y = y + kFrame;
-        mPic->mSize.x = picW;
-        mPic->mSize.y = picH;
-        mPic->mColour = tARGB(alpha, 1.0f, 1.0f, 1.0f);
-        mPic->setVisible(framed && mPicSet);
-    }
-    if (framed)                             // a track without a picture starts with its name
-        y += picH + 2.0f * kFrame + kGap;
-    Place(mName, kPanelX, y, kNameScale, heading);
-    mName->setAsciiString(any ? t->title : "");
-    y += 20.0f * kNameScale / 0.6f + 2.0f;
-    // the description: words wrapped at the panel's width, one text per line
-    bool rewrap = mDescFor != (any ? t : 0);
-    mDescFor = any ? t : 0;
-    const char* rest = any ? t->description : "";
-    int lines = 0;
-    for (int k = 0; k < kDescLines; k++) {
-        cUIText* line = mDescLine[k];
-        if (!line)
-            continue;
-        Place(line, kPanelX, y + k * kLine, kTextScale, body);
-        if (!rewrap) {
-            lines += line->mStringID == 0 && line->mpString && line->mpString[0] ? 1 : 0;
-            continue;
-        }
-        char buf[kPcPackDescMax];
-        int fit = 0;
-        while (*rest == ' ')
-            rest++;
-        for (int n = 0; rest[n];) {        // the most words that fit (at least one)
-            int end = n;
-            while (rest[end] == ' ')
-                end++;
-            while (rest[end] && rest[end] != ' ')
-                end++;
-            snprintf(buf, sizeof buf, "%.*s", end, rest);
-            line->setAsciiString(buf);
-            t3Vector extent;
-            line->getTextExtent(&extent);
-            if (fit && extent.x > kPanelW)
-                break;
-            fit = n = end;
-        }
-        if (k == kDescLines - 1 && rest[fit])
-            snprintf(buf, sizeof buf, "%.*s...", fit, rest);
-        else
-            snprintf(buf, sizeof buf, "%.*s", fit, rest);
-        line->setAsciiString(buf);
-        rest += fit;
-    }
-    if (rewrap)
-        for (int k = 0; k < kDescLines; k++)
-            lines += mDescLine[k] && mDescLine[k]->mpString && mDescLine[k]->mpString[0] ? 1 : 0;
-    y += lines * kLine + kGap;
-    int modes[kPcModeCount];
-    int n = any ? Modes(t, modes) : 0;
-    for (int k = 0; k < kPcModeCount; k++) {
-        if (!mList[k])
-            continue;
-        Place(mList[k], kPanelX + 6.0f, y + k * kLine, kTextScale, body);
-        if (k >= n) {
-            mList[k]->setAsciiString("");
-            continue;
-        }
-        char line[48];
-        const char* name = PcPacksModeName(modes[k]);
-        if (name[0] == '@')
-            SetLabel(mList[k], name);
-        else
-            snprintf(line, sizeof line, "- %s", name), mList[k]->setAsciiString(line);
-    }
-    // step 1: the values column greyed (a peek at step 2); step 2: the modes the port cannot start yet greyed
-    for (int i = 0; i < kScreenRows; i++) {
-        cUIListBox* box = (cUIListBox*)Find(mpScreen, RowName(i, "b"));
-        if (!box)
-            continue;
-        bool grey = mStep == kStepTracks || !PcPacksModeReady(t, modeAt(offset() + i), 0);
-        if (!grey)
-            continue;
-        box->setUseStaticColour(1);
-        box->mStaticColour = gStaticColour;
-        box->setStatic(1);
-    }
-    if (mStep == kStepModes) {              // the chosen track's name stays lit
-        cUIText* name = (cUIText*)Find(mpScreen, RowName(0, "t"));
-        if (name)
-            name->mColour = tARGB(name->mColour.A, 1.0f, 1.0f, 1.0f);
-    }
-}
-
-void cPCStateTrackPacks::onPreRender2D()
-{
-    if (mPendingFocus >= 0 && mpScreen) {   // step 2's start focus, once the menu is focused and the state enabled
-        cUIMenu* m = (cUIMenu*)Find(mpScreen, "Menu");
-        if (m && m->mAttr.isFocused() && ((tAttrState*)&mAttrState)->mEnabled) {
-            reopen(mPendingFocus);
-            mPendingFocus = -1;
-        }
-    }
     PcPackmanPoll();                        // round TP: the converter's progress and end, the file dialog
     PcPackmanThumbs();                      // round TH: the courses' thumbnails made in the background when missing
-    if (mpScreen && PcPackmanAvailable() && PcPackmanGeneration() != mGen)
-        packsChanged();
-    cPCStateTabbedMenu::onPreRender2D();
-    layoutPanel();
+    if (PcPackmanAvailable() && PcPackmanGeneration() != mGen) {
+        mGen = PcPackmanGeneration();       // (the grid is drawn from the registry each frame: new courses show)
+        HostLog("pc", "track packs: the packs changed: %s %d courses", PcPacksName(pack()), PcPacksCount(pack()));
+    }
+    float in = PcUiAppear("track packs", 220.0f);
+    float w = PcUiWidth(), sw = w < 1600.0f ? 1180.0f : w < 2200.0f ? 1400.0f : 1860.0f;
+    PcUiRect dim = {0.0f, 0.0f, w, 1080.0f};
+    PcUiBox(dim, PcUiAlpha(0xB00A0703u, in), PcUiAlpha(0xB00A0703u, in), false, 0.0f, 0, 0.0f);
+    PcUiRect r = {0.5f * (w - sw), kTop + (1.0f - in) * 60.0f, sw, kBottom - kTop};
+    PcUiPanel(r, in);
+    float x = r.x + 30.0f, y = r.y + 22.0f;
+    PcUiText(x, y, 36.0f, PcUiAlpha(kPcUiWhite, in), kRowLabel, 0);
+    // the game tabs (L1 / R1; a click)
+    const char* names[kPcPackCount];
+    for (int t = 0; t < kPcPackCount; t++)
+        names[t] = PcPacksName(kTabPack[t]);
+    int clicked = PcUiTabs(x + 330.0f, y, names, kPcPackCount, mTab, in);
+    if (clicked >= 0 && !mPop)
+        setTab(clicked, "a click");
+    // the filters: Mode (a pick plays it at once) and Riders, each on All as the menu opens; none on a tab with no
+    // courses (nothing to filter: its pack bar, or nothing, takes the focus)
+    y = r.y + 82.0f;
+    char value[32], help[200];
+    const int pk = pack();
+    const bool filters = PcPacksCount(pk) > 0;
+    const char* modeValues[kPcModeCount + 1] = {"All"};
+    for (int m = 0; m < kPcModeCount; m++)
+        modeValues[m + 1] = PcPacksModeLabel(m);
+    float most = 0.0f;
+    for (int k = 0; k <= kPcModeCount; k++)
+        most = PcUiTextWidth(24.0f, modeValues[k]) > most ? PcUiTextWidth(24.0f, modeValues[k]) : most;
+    PcUiRect mr = {x, y, 0.0f, 52.0f};
+    mr.w = 18.0f + PcUiTextWidth(24.0f, "Mode") + 40.0f + most + 70.0f;     // "Mode  < Rival Challenge >"
+    mr.w = mr.w < 310.0f ? 310.0f : mr.w;
+    snprintf(value, sizeof value, "%s", mModeFilter < 0 ? "All" : PcPacksModeLabel(mModeFilter));
+    int f = !filters ? 0 : PcUiFilter("fmd", mr, "Mode", value, mModeFilter < 0
+                                                                    ? "Only the courses with one mode (left / right)."
+                                                                    : "Picking a course plays this mode at once.", in);
+    if (f && !mPop) {
+        mModeFilter = (mModeFilter + 1 + kPcModeCount + 1 + f) % (kPcModeCount + 1) - 1;
+        filtered("mode");
+    }
+    PcUiRect rr = {mr.x + mr.w + 14.0f, y, 330.0f, 52.0f};
+    f = !filters ? 0 : PcUiFilter("frd", rr, "Riders", kRidersNames[mRiders], "With AI riders (Race, Rival "
+                                  "Challenge) or alone (the other modes): left / right.", in);
+    if (f && !mPop) {
+        mRiders = (mRiders + kRidersCount + f) % kRidersCount;
+        filtered("riders");
+    }
+    // the pack bar (round TP's actions) at the sheet's foot, then the grid above it
+    int acts[kMaxActs];
+    PcPackmanInfo info;
+    int nActs = Actions(pk, acts, &info);
+    float barY = kBottom - 14.0f - kBarH, gridBottom = nActs ? barY - 12.0f : kBottom - 14.0f;
+    int items[kPcUiGridMax], groups[kPcUiGridMax], n = 0;
+    for (int g = 0; g < kPcModeCount; g++)
+        for (int i = 0; i < PcPacksCount(pk) && n < kPcUiGridMax; i++) {
+            const PcPackTrack* t = PcPacksTrack(pk, i);
+            if (GroupOf(t, mask()) == g && listed(t))
+                items[n] = i, groups[n++] = g;
+        }
+    PcUiGrid g;
+    float gx = x, gy = r.y + 150.0f, gw = sw - 60.0f;
+    PcUiGridLayout(items, groups, n, gw, &g);
+    int vis = PcUiGridView(g, gridBottom - (kTop + 150.0f), &mFirstLine);
+    int maxFirst = g.lines > vis ? g.lines - vis : 0;
+    const char* groupNames[kPcModeCount];
+    for (int m = 0; m < kPcModeCount; m++)
+        groupNames[m] = PcPacksModeLabel(m);
+    PcUiGridHeads(g, gx, gy, mFirstLine, vis, groupNames, in);
+    char empty[160] = "";                   // the help line when nothing is focusable (an empty tab)
+    if (g.n == 0) {
+        char title[96];
+        if (PcPacksCount(pk) > 0) {
+            snprintf(title, sizeof title, "No %s course has that mode%s.", PcPacksName(pk),
+                     mRiders != kRidersAll ? " with those riders" : "");
+            snprintf(empty, sizeof empty, "Set the filters back to All to see every course.");
+        } else {
+            snprintf(title, sizeof title, "No %s courses yet.", pk == kPcPackCustom ? "custom" : PcPacksName(pk));
+            snprintf(empty, sizeof empty, "%s", pk == kPcPackCustom ? "Custom tracks appear here once compiled and "
+                                                                      "mounted."
+                                                : pk == kPcPackSsx ? "SSX (2000) tracks appear here once imported "
+                                                                     "from your disc."
+                                                                   : "SSX Tricky tracks appear here once imported "
+                                                                     "from your disc.");
+        }
+        PcUiText(gx, gy + 20.0f, 26.0f, PcUiAlpha(kPcUiMuted, in), title, 0);
+        PcUiText(gx, gy + 60.0f, 22.0f, PcUiAlpha(kPcUiSoft, in), empty, 0);
+    }
+    unsigned int keep = RidersMask(mRiders);
+    int focusLine = -1;
+    bool startShown = false;                // the start course has a card (else the first card takes the focus)
+    for (int i = 0; mStart[0] && i < g.n; i++)
+        startShown = startShown || !strcmp(PcPacksTrack(pk, g.item[i])->engine, mStart);
+    for (int i = 0; i < g.n; i++) {
+        const PcPackTrack* t = PcPacksTrack(pk, g.item[i]);
+        int ln = g.line[i] - mFirstLine;
+        bool seen = ln >= 0 && ln < vis;
+        PcUiRect cr = {gx + g.x[i], gy + ln * kPcUiGridLineH + kPcUiHeadH, kPcUiCardW, kPcUiCardH};
+        char id[20], modes[96];
+        snprintf(id, sizeof id, "c%s", t->engine);
+        int list[kPcModeCount], k = Modes(t->modes & keep, list);
+        modes[0] = 0;
+        for (int j = 0; j < k; j++)
+            snprintf(modes + strlen(modes), sizeof modes - strlen(modes), "%s%s", j ? ", " : "",
+                     PcPacksModeLabel(list[j]));
+        const char* why = 0;
+        bool ok = mModeFilter < 0 || PcPacksModeReady(t, mModeFilter, &why);
+        if (mModeFilter < 0)
+            snprintf(help, sizeof help, "%s, %s: %s.", t->title, PcPacksName(pk), k ? modes : "no modes");
+        else if (ok)
+            snprintf(help, sizeof help, "%s, %s: plays %s.", t->title, PcPacksName(pk), PcPacksModeLabel(mModeFilter));
+        else
+            snprintf(help, sizeof help, "%s", why ? why : "");
+        bool def = startShown ? !strcmp(mStart, t->engine) : i == 0;
+        int flags = (def ? kPcUiDefault : 0) | (seen ? 0 : kPcUiNoPointer) | (ok ? 0 : kPcUiDisabled);
+        PcUiItemState st = PcUiItem(id, cr, flags, help);
+        if (st.focused)
+            focusLine = g.line[i];
+        if (st.focused && mStartPop && !strcmp(mStart, t->engine) && !mPop) {
+            mPop = true;                    // the way back: this course's pop-out, its mode in focus
+            snprintf(mPick, sizeof mPick, "%s", t->engine);
+            mPickRect = cr;
+            mStartPop = false;
+            HostLog("pc", "track packs: the mode pop-out of \"%s\" (the way back)", t->title);
+        }
+        if (st.activated && !mPop) {
+            mStartMode = -1;
+            if (mModeFilter >= 0) {         // the Mode filter set: that mode at once, no pop-out
+                start(t, mModeFilter);
+            } else {
+                mPop = true;
+                snprintf(mPick, sizeof mPick, "%s", t->engine);
+                mPickRect = cr;
+                sound(cUISoundInterface::kMenuSelect);
+                HostLog("pc", "track packs: the mode pop-out of \"%s\"", t->title);
+            }
+        }
+        if (st.refused) {
+            sound(cUISoundInterface::kMenuError);
+            PcUiToast(why ? why : help, kPcUiToneBad);
+            HostLog("pc", "track packs: \"%s\" refused: %s", t->title, why ? why : help);
+        }
+        if (!seen)
+            continue;
+        PcUiCard card;
+        memset(&card, 0, sizeof card);
+        char sub[32];
+        card.title = t->title;
+        if (mModeFilter >= 0)
+            snprintf(sub, sizeof sub, "%s", PcPacksModeLabel(mModeFilter));
+        else
+            snprintf(sub, sizeof sub, k == 1 ? "1 mode" : "%d modes", k);
+        card.sub = sub, card.subColour = kPcUiLime, card.subDims = true;
+        // its thumbnail, else the disc's loading picture (round FE3), else the empty box
+        card.picture = PcUiPackPicture(t->engine, t->picture, card.uv) > 0;
+        card.ok = ok;
+        card.picked = mPop && !strcmp(mPick, t->engine);
+        PcUiCardDraw(cr, st, card, in);
+    }
+    if (mStartPop && !find(mStart))
+        mStartPop = false;                  // (the course went: a pack removed while a pick was in play)
+    PcUiGridHints(r.x + sw - 30.0f, y + 8.0f, gridBottom - 40.0f, mFirstLine, maxFirst, !mPop, in);
+    mFirstLine = PcUiGridFollow(mFirstLine, vis, focusLine);
+    if (mRefocus) {
+        char id[20] = "";
+        if (g.n > 0)
+            snprintf(id, sizeof id, "c%s", PcPacksTrack(pk, g.item[0])->engine);
+        else if (nActs)
+            snprintf(id, sizeof id, "pa%d", acts[0]);
+        if (id[0])
+            PcUiFocus(id);
+        mRefocus = false;
+    }
+    int barFocus = -1;
+    if (nActs) {
+        PcUiRect bar = {x, barY, sw - 60.0f, kBarH};
+        barFocus = packBar(pk, bar, g.n == 0, in);
+    }
+    if (mPop) {
+        popOut(r, in);
+    } else if (!mLeaving) {
+        if (PcUiTake(kPcUiBack)) {          // to Select Peak, as My Rules' back
+            sound(cUISoundInterface::kMenuCancel);
+            HostLog("pc", "track packs: back to Select Peak");
+            go(mpEngine->mpCustom->getPrevState(this, 0));
+        }
+        if (PcUiTake(kPcUiTabPrev))
+            setTab((mTab + kPcPackCount - 1) % kPcPackCount, "L1");
+        if (PcUiTake(kPcUiTabNext))
+            setTab((mTab + 1) % kPcPackCount, "R1");
+    }
+    // the prompt bar: the focused item's help; on an empty tab (a filter in focus) what brings its courses
+    const char* line = g.n == 0 && barFocus < 0 ? empty : PcUiHelp();
+    static const int kActions[] = {kPcUiConfirm, kPcUiBack};
+    static const char* const kGrid[] = {"Pick", "Back"};
+    static const char* const kBar[] = {"Select", "Back"};
+    static const char* const kPop[] = {"Start", "Tracks"};
+    bool none = g.n == 0 && !nActs && !filters;     // (an empty tab with nothing to press: Back alone)
+    PcUiPromptBar(line ? line : "", kActions + none, (mPop ? kPop : barFocus >= 0 ? kBar : kGrid) + none, 2 - none);
+}
+
+int cPCStateTrackPacks::packBar(int pack, const PcUiRect& r, bool defaultFocus, float in)
+{
+    int acts[kMaxActs];
+    PcPackmanInfo info;
+    int n = Actions(pack, acts, &info);
+    PcUiBox(r, PcUiAlpha(0x14FFFFFFu, in), PcUiAlpha(0x08FFFFFFu, in), false, -14.0f, PcUiAlpha(0x30F5D678u, in),
+            2.0f);
+    // the buttons, right to left from the bar's right end
+    float bx = r.x + r.w - 14.0f, bh = 52.0f, by = r.y + 0.5f * (r.h - bh);
+    int focused = -1;
+    float left = bx;
+    for (int k = n - 1; k >= 0; k--) {
+        int act = acts[k];
+        bool confirm = act == kActRemove && mConfirm == pack;
+        const char* label = ActLabel(act, info, confirm);
+        float bw = PcUiTextWidth(28.0f, label) + 56.0f;
+        bw = bw < 200.0f ? 200.0f : bw;
+        PcUiRect b = {bx - bw, by, bw, bh};
+        bx -= bw + 14.0f;
+        left = b.x;
+        char id[8], help[200];
+        snprintf(id, sizeof id, "pa%d", act);
+        ActHelp(pack, act, info, confirm, help, sizeof help);
+        bool off = act == kActScan || act == kActPicking;
+        int flags = (defaultFocus && k == 0 ? kPcUiDefault : 0) | (off ? kPcUiDisabled : 0);
+        bool primary = act == kActAdd || act == kActUpdate || act == kActMissing;
+        PcUiItemState st = PcHubUiButton(id, b, label, flags, help, primary, in);
+        if (st.focused)
+            focused = act;
+        if (st.refused)
+            sound(cUISoundInterface::kMenuError);
+        if (!st.activated || mPop || mLeaving)
+            continue;
+        int next = -1;
+        switch (act) {
+        case kActAdd:
+        case kActUpdate:
+        case kActMissing: PcPackmanAdd(pack); break;
+        case kActPick: PcPackmanPick(pack); break;
+        case kActProgress: PcPackmanCancel(pack); break;
+        case kActRemove:
+            if (confirm)
+                PcPackmanRemove(pack);
+            else
+                next = pack;
+            break;
+        }
+        sound(cUISoundInterface::kMenuSelect);
+        HostLog("pc", "track packs: %s: %s%s", PcPacksName(pack), label, next >= 0 ? " (press again to remove)" : "");
+        mConfirm = next;
+    }
+    if (mConfirm == pack && focused != kActRemove)
+        mConfirm = -1;                      // Remove's second press only right after the first
+    // the pack's text: the focused action's, else the first's (its outcome or problem first)
+    char text[256];
+    Describe(pack, focused >= 0 ? focused : acts[0], info, text, sizeof text);
+    float tx = r.x + 20.0f, tw = left - 24.0f - tx;
+    char caption[64];
+    snprintf(caption, sizeof caption, "Your %s courses", PcPacksName(pack));
+    PcUiText(tx, r.y + 8.0f, 18.0f, PcUiAlpha(kPcUiSmall, in), caption, kPcUiBold);
+    float size = 20.0f, th = PcUiTextHeight(tw, size, text);
+    while (th > r.h - 34.0f && size > 15.0f)            // 3 lines at most (4:3's narrow bar: a smaller size)
+        size -= 1.0f, th = PcUiTextHeight(tw, size, text);
+    float ty = r.y + 32.0f + (th < 50.0f ? 0.5f * (60.0f - th) - 6.0f : 0.0f);      // 1 or 2 lines: lower
+    PcUiTextWrap(tx, ty, tw, size, PcUiAlpha(info.error ? kPcUiAmber : kPcUiSoft, in), text, 0);
+    if (info.state == kPcPackmanConverting && info.total > 0) {     // the conversion's progress along the bar's foot
+        float done = (float)info.done / (float)info.total;
+        PcUiRect track = {r.x + 14.0f, r.y + r.h - 8.0f, r.w - 28.0f, 4.0f};
+        PcUiBox(track, PcUiAlpha(0x30FFFFFFu, in), PcUiAlpha(0x30FFFFFFu, in), false, 0.0f, 0, 0.0f);
+        track.w *= done > 1.0f ? 1.0f : done;
+        PcUiBox(track, PcUiAlpha(kPcUiOrange, in), PcUiAlpha(kPcUiOrange, in), false, 0.0f, 0, 0.0f);
+    }
+    return focused;
+}
+
+void cPCStateTrackPacks::popOut(const PcUiRect& sheet, float in)
+{
+    const PcPackTrack* t = find(mPick);
+    int modes[kPcModeCount], n = t ? Modes(t->modes & RidersMask(mRiders), modes) : 0;
+    if (!t || n == 0) {
+        mPop = false;                       // (its course went: the packs changed under it)
+        return;
+    }
+    int def = -1;
+    for (int k = 0; k < n; k++)
+        def = modes[k] == mStartMode ? k : def;
+    for (int k = 0; k < n && def < 0; k++)
+        def = PcPacksModeReady(t, modes[k], 0) ? k : def;
+    const char* labels[kPcModeCount];
+    for (int k = 0; k < n; k++)
+        labels[k] = PcPacksModeLabel(modes[k]);
+    char line[64];
+    snprintf(line, sizeof line, "%s  -  %s", PcPacksModeLabel(GroupOf(t, mask())), PcPacksName(t->pack));
+    PcUiPopOut po = PcUiPopOutBegin(mPickRect, PcUiPopOutWidth(330.0f, t->title, labels, n), PcUiPopOutHeight(n),
+                                    sheet, kBottom, t->title, line, in);
+    for (int k = 0; k < n; k++) {
+        int m = modes[k];
+        const char* why = 0;
+        bool ok = PcPacksModeReady(t, m, &why) != 0;
+        char id[8], help[160];
+        snprintf(id, sizeof id, "pm%d", m);
+        if (ok)
+            snprintf(help, sizeof help, "Start %s on %s.", m == kPcModeRival ? "the Rival Challenge" : labels[k],
+                     t->title);
+        else
+            snprintf(help, sizeof help, "%s", why ? why : "");
+        PcUiItemState st = PcHubUiButton(id, PcUiPopOutRow(po, k), labels[k],
+                                         (k == def ? kPcUiDefault : 0) | (ok ? 0 : kPcUiDisabled), help, false, po.a);
+        if (st.activated && !mLeaving)
+            start(t, m);
+        if (st.refused) {
+            sound(cUISoundInterface::kMenuError);
+            PcUiToast(help, kPcUiToneBad);
+            HostLog("pc", "track packs: the mode pop-out: %s refused: %s", labels[k], help);
+        }
+    }
+    if (!mLeaving && (PcUiTake(kPcUiBack) || PcUiTake(kPcUiOption))) {
+        mPop = false;
+        mStartMode = -1;
+        sound(cUISoundInterface::kMenuCancel);
+        HostLog("pc", "track packs: the mode pop-out closed");
+    }
+    PcUiPopLayer();
 }
 
 } // namespace
 
-/** A new Track Packs browser: step 1 on @p pack (-1: the first with tracks), or step 2 of its @p track on @p mode. */
+/**
+ * A new Track Packs menu on @p pack's tab (-1: the first with courses); with @p track (its index in the pack) that
+ * course's mode pop-out opens at once, @p mode in focus (round FE3: the way back from My Rules and after a free ride).
+ */
 cUIState* PcNewTrackPacks(cUIEngine* engine, int pack, int track, int mode)
 {
     return new ("cPCStateTrackPacks", 0, 0) cPCStateTrackPacks(engine, pack, track, mode);

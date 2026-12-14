@@ -340,6 +340,13 @@ extern "C" const char* PcPacksModeName(int mode)
     return id[mode];
 }
 
+extern "C" const char* PcPacksModeLabel(int mode)
+{
+    // the game's English for the "kT_" names (pc/ui draws ASCII only): kT_TITLERivalChallenge's "Rival Challenge"
+    static const char* const kLabels[kPcModeCount] = {"Race", "Slopestyle", "Big Air", "Rival Challenge", "Free Ride"};
+    return mode >= 0 && mode < kPcModeCount ? kLabels[mode] : "";
+}
+
 extern "C" int PcPacksModeReady(const PcPackTrack* t, int mode, const char** why)
 {
     const char* no = 0;

@@ -480,23 +480,79 @@ const int kPackThumbSlots = 32;
 const int kBigThumbX = 256, kBigThumbY = 512;      ///< the one 256 x 256 slot (beside the button page)
 struct PackThumb {
     char engine[16];            // "" empty
-    int state;                  // 1 in the atlas, -1 none (no thumbnail yet)
+    int state;                  // 1 in the atlas, -1 none (no thumbnail yet); round FE3: 2 the disc's loading picture
+                                // in the atlas (PcUiPackPicture), -2 no thumbnail and no loading picture either
     unsigned int used;
 } gPackThumb[kPackThumbSlots + 1];                  // the last: the large slot
 unsigned int gPackThumbClock;
 int gPackThumbGen;              // PcUiThumbReload's calls
 
-} // namespace
-
-int PcUiThumbImage(const char* engine, float uv[4], int big)
+/** Puts @p side x @p side of @p rgba (@p w square) into the atlas at (@p ax, @p ay), each texel a k x k box. */
+void PutHalved(const unsigned char* rgba, int w, int side, int ax, int ay)
 {
-    if (gState <= 0 || !engine || !engine[0])
+    int k = w / side;
+    for (int y = 0; y < side; y++)
+        for (int x = 0; x < side; x++) {
+            unsigned char* d = gPixels + ((size_t)(ay + y) * kAtlas + ax + x) * 4;
+            for (int c = 0; c < 4; c++) {           // a k x k box
+                int sum = 0;
+                for (int yy = 0; yy < k; yy++)
+                    for (int xx = 0; xx < k; xx++)
+                        sum += rgba[((size_t)(y * k + yy) * w + x * k + xx) * 4 + c];
+                d[c] = (unsigned char)((sum + k * k / 2) / (k * k));
+            }
+        }
+}
+
+/**
+ * Round FE3: the course's loading picture, game path @p path (an SSH beside its worlds in the pack's mount: 8-bit, 256
+ * square, the palette in the PS2's order as SSX 3's pictures keep it), as RGBA (malloc'd; the caller frees), 256
+ * square (a smaller one fills its top-left), or 0.
+ */
+unsigned char* LoadPackPicture(const char* path)
+{
+    unsigned int size = 0;
+    if (!path || !path[0] || PlatOverlayReadPath(path, 0, 0, 0, &size) < 0 || size < 24 || size > (1u << 20))
         return 0;
+    unsigned char* d = (unsigned char*)malloc(size);
+    unsigned char* out = 0;
+    sGfxTexSource src;
+    if (d && PlatOverlayReadPath(path, 0, d, size, 0) == (long)size && !memcmp(d, "SHPS", 4) && Le32(d + 8) != 0
+        && Le32(d + 20) + 16 < size && GfxShapeTexture(d + Le32(d + 20), &src) && src.mWidth <= kPcThumbSize
+        && src.mHeight <= kPcThumbSize) {
+        unsigned char* rgba = (unsigned char*)malloc((size_t)src.mWidth * src.mHeight * 4);
+        out = (unsigned char*)calloc((size_t)kPcThumbSize * kPcThumbSize, 4);
+        if (rgba && out && GfxDecodeTexels(&src, 0, rgba, src.mWidth * 4)) {
+            for (int y = 0; y < src.mHeight; y++)
+                for (int x = 0; x < src.mWidth; x++) {
+                    const unsigned char* s = rgba + ((size_t)y * src.mWidth + x) * 4;
+                    unsigned char* p = out + ((size_t)y * kPcThumbSize + x) * 4;
+                    p[0] = s[0], p[1] = s[1], p[2] = s[2];
+                    p[3] = (unsigned char)(s[3] >= 0x80 ? 255 : s[3] * 2);     // the PS2's 0x80 = 1.0
+                }
+        } else {
+            free(out);
+            out = 0;
+        }
+        free(rgba);
+    }
+    free(d);
+    return out;
+}
+
+/**
+ * The slot of @p engine (@p big: the large slot), made when it has none: its thumbnail, else (round FE3, with
+ * @p picture) the loading picture at that game path. @return the slot
+ */
+int PackSlot(const char* engine, int big, const char* picture)
+{
     int slot = -1;
     int from = big ? kPackThumbSlots : 0, to = big ? kPackThumbSlots + 1 : kPackThumbSlots;
     for (int i = from; i < to && slot < 0; i++)
         if (!strcmp(gPackThumb[i].engine, engine))
             slot = i;
+    if (slot >= 0 && gPackThumb[slot].state == -1 && picture && picture[0])
+        gPackThumb[slot].engine[0] = 0, slot = -1;  // (made for the online browser: no picture tried yet)
     if (slot < 0) {                                 // the empty or least recently used slot takes it
         slot = from;
         for (int i = from + 1; i < to; i++)
@@ -506,27 +562,46 @@ int PcUiThumbImage(const char* engine, float uv[4], int big)
         snprintf(t.engine, sizeof t.engine, "%s", engine);
         unsigned char* pic = PcThumbLoad(engine);   // kPcThumbSize square, or 0
         t.state = pic ? 1 : -1;
+        if (!pic && picture && picture[0]) {
+            pic = LoadPackPicture(picture);
+            t.state = pic ? 2 : -2;
+            HostLog("ui", "%s: no thumbnail yet; the loading picture %s %s", engine, picture,
+                    pic ? "loaded" : "not loaded");
+        }
         if (pic) {
-            int side = big ? kPcThumbSize : kPcThumbSize / 2, k = kPcThumbSize / side;
+            int side = big ? kPcThumbSize : kPcThumbSize / 2;
             int ax = big ? kBigThumbX : (slot % 8) * 128, ay = big ? kBigThumbY : kPackThumbRowY[slot / 8];
-            for (int y = 0; y < side; y++)
-                for (int x = 0; x < side; x++) {
-                    unsigned char* d = gPixels + ((size_t)(ay + y) * kAtlas + ax + x) * 4;
-                    for (int c = 0; c < 4; c++) {           // a k x k box
-                        int sum = 0;
-                        for (int yy = 0; yy < k; yy++)
-                            for (int xx = 0; xx < k; xx++)
-                                sum += pic[((size_t)(y * k + yy) * kPcThumbSize + x * k + xx) * 4 + c];
-                        d[c] = (unsigned char)((sum + k * k / 2) / (k * k));
-                    }
-                }
+            PutHalved(pic, kPcThumbSize, side, ax, ay);
             free(pic);
             GfxUiSetAtlas(gPixels, ++gVersion);
         }
     }
+    gPackThumb[slot].used = ++gPackThumbClock;
+    return slot;
+}
+
+} // namespace
+
+int PcUiPackPicture(const char* engine, const char* picture, float uv[4])
+{
+    if (gState <= 0 || !engine || !engine[0])
+        return 0;
+    int slot = PackSlot(engine, 0, picture);
+    if (gPackThumb[slot].state <= 0)
+        return 0;
+    float x = (float)((slot % 8) * 128), y = (float)kPackThumbRowY[slot / 8];
+    uv[0] = x / kAtlas, uv[1] = y / kAtlasH;
+    uv[2] = (x + kPcThumbSize / 2) / kAtlas, uv[3] = (y + kPcThumbSize / 2) / kAtlasH;
+    return gPackThumb[slot].state;
+}
+
+int PcUiThumbImage(const char* engine, float uv[4], int big)
+{
+    if (gState <= 0 || !engine || !engine[0])
+        return 0;
+    int slot = PackSlot(engine, big, 0);
     PackThumb& t = gPackThumb[slot];
-    t.used = ++gPackThumbClock;
-    if (t.state <= 0)
+    if (t.state != 1)                               // (round FE3: a loading picture is not a thumbnail)
         return 0;
     float side = big ? (float)kPcThumbSize : kPcThumbSize / 2.0f;
     float x = big ? (float)kBigThumbX : (float)((slot % 8) * 128);

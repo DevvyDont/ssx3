@@ -26,6 +26,7 @@
 #define HOST 1
 #include "hubpage.h"
 #include "hubui.h"
+#include "../ui/uibrowser.h"
 #include "fe/fecustom.h"
 #include "fe/festate.h"
 #include "ui/uiengine.h"
@@ -126,9 +127,8 @@ namespace {
 
 /** The page id: the PS2's online menu, as the hub's (cFECustom::getPrevState(9) builds the main menu). */
 const int kPageId = 9;
-/** Round TB: the track browser's sheet (top and bottom, canvas units) and its cards and lines. */
+/** Round TB: the track browser's sheet (top and bottom, canvas units); its cards and lines: pc/ui/uibrowser.h. */
 const float kSheetTop = 112.0f, kSheetBottom = 948.0f;
-const float kCardW = 140.0f, kCardH = 184.0f, kCardGap = 14.0f, kGroupGap = 32.0f, kHeadH = 30.0f, kLineGap = 12.0f;
 
 /**
  * Round MR: track table row @p row is its location's first row with Free Ride (a Marathon run's Free Ride is the
@@ -982,15 +982,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     // pop-out (a panel grown out of the card: the track's modes, a mode the lobby can't play greyed with its reason);
     // with the Mode filter set, the pick plays that mode at once. Tracks that can't be played online are not listed.
 
-    enum { kGridMax = 64 };
+    enum { kGridMax = kPcUiGridMax };
     /** The browser's grid: its cards (track table rows) and headings, placed along lines (x within the grid). */
-    struct Grid {
-        int n, heads, lines;
-        int row[kGridMax], line[kGridMax];
-        float x[kGridMax];
-        int headType[kPcHubTypeCount], headLine[kPcHubTypeCount];
-        float headX[kPcHubTypeCount], headW[kPcHubTypeCount];
-    };
+    typedef PcUiGrid Grid;      ///< round FE3: pc/ui/uibrowser.h's (item: the track table's row; group: its type)
 
     /** Opens the track browser: the lobby's game tab, the filters on All, the lobby's track in focus. */
     /** Round LB3: board @p board on the Records view, as a sheet over the lobby (Back closes it). */
@@ -1059,36 +1053,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
      */
     void layout(int tab, float width, Grid* g) const
     {
-        memset(g, 0, sizeof *g);
-        float x = 0.0f;
-        int line = 0;
-        for (int type = 0; type < kPcHubTypeCount; type++) {
-            int rows[kGridMax], k = 0;
-            for (int i = 0; i < PcHubCourseCount() && k < kGridMax; i++)
+        int rows[kGridMax], types[kGridMax], n = 0;     // the listed rows, by type (round FE3: PcUiGridLayout)
+        for (int type = 0; type < kPcHubTypeCount; type++)
+            for (int i = 0, k = 0; i < PcHubCourseCount() && k < kGridMax && n < kGridMax; i++)
                 if (PcHubCourseAt(i)->type == type && listed(i, tab))
-                    rows[k++] = i;
-            if (!k)
-                continue;
-            float groupW = k * (kCardW + kCardGap) - kCardGap;
-            if (x > 0.0f && x + groupW > width)
-                line++, x = 0.0f;
-            g->headType[g->heads] = type, g->headLine[g->heads] = line, g->headX[g->heads] = x;
-            float headR = x;
-            for (int j = 0; j < k && g->n < kGridMax; j++) {
-                if (x > 0.0f && x + kCardW > width) {           // (a group wider than the grid wraps)
-                    line++, x = 0.0f;
-                }
-                g->row[g->n] = rows[j], g->line[g->n] = line, g->x[g->n] = x;
-                if (line == g->headLine[g->heads])
-                    headR = x + kCardW;
-                g->n++;
-                x += kCardW + kCardGap;
-            }
-            g->headW[g->heads] = headR - g->headX[g->heads];
-            g->heads++;
-            x += kGroupGap - kCardGap;
-        }
-        g->lines = g->n ? line + 1 : 0;
+                    rows[n] = i, types[n++] = type, k++;
+        PcUiGridLayout(rows, types, n, width, g);
     }
 
     /**
@@ -1125,21 +1095,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 PcHubModeName(mode), from, lines);
     }
 
-    /** A filter of the browser's row (a Flip item: left / right, Confirm or a click step it). @return the step */
+    /** A filter of the browser's row (round FE3: pc/ui/uibrowser.h's). @return the step */
     int filter(const char* id, const PcUiRect& r, const char* label, const char* value, const char* help, float in)
     {
-        PcUiItemState st = PcUiItem(id, r, kPcUiFlip, help);
-        PcUiRect shown = {r.x, r.y - 4.0f * st.focus, r.w, r.h};
-        PcUiBox(shown, PcUiAlpha(0x14FFFFFFu, in), PcUiAlpha(0x14FFFFFFu, in), false, -14.0f,
-                PcUiAlpha(0x30F5D678u, in), 2.0f);
-        PcUiFocusBox(shown, st.focus * in, st.shine, false);
-        PcUiText(shown.x + 18.0f, shown.y + 12.0f, 24.0f, PcUiAlpha(kPcUiMuted, in), label, kPcUiBold);
-        float vx = shown.x + shown.w - 16.0f;
-        PcUiText(vx, shown.y + 12.0f, 24.0f, PcUiAlpha(0xCCFFFFFFu, in), ">", kPcUiAlignRight);
-        vx -= 22.0f;
-        float vw = PcUiText(vx, shown.y + 12.0f, 24.0f, PcUiAlpha(kPcUiWhite, in), value, kPcUiAlignRight | kPcUiBold);
-        PcUiText(vx - vw - 10.0f, shown.y + 12.0f, 24.0f, PcUiAlpha(0xCCFFFFFFu, in), "<", kPcUiAlignRight);
-        return st.flip ? st.flip : st.activated ? 1 : 0;
+        return PcUiFilter(id, r, label, value, help, in);
     }
 
     /** The track browser over the lobby (its own layer; the mode pop-out over it). */
@@ -1155,23 +1114,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         float x = r.x + 30.0f, y = r.y + 22.0f;
         PcUiText(x, y, 36.0f, PcUiAlpha(kPcUiWhite, in), "Change track", 0);
         // the game tabs (L1 / R1; a click)
-        int tabs = 1 + kPcPackCount;
-        float tx = x + 330.0f;
-        tx += PcUiGlyph(tx, y + 20.0f, 36.0f, kPcUiTabPrev, in) + 14.0f;
-        for (int t = 0; t < tabs; t++) {
-            float tw = PcUiTextWidth(26.0f, tabName(t));
-            PcUiRect hit = {tx - 6.0f, y - 4.0f, tw + 12.0f, 48.0f};
-            if (PcUiClicked(hit) && mSheet == kSheetTracks && t != mSheetTab)
-                setTab(t, "a click");
-            PcUiText(tx, y + 6.0f, 26.0f, PcUiAlpha(t == mSheetTab ? kPcUiWhite : kPcUiMuted, in), tabName(t),
-                     kPcUiBold);
-            if (t == mSheetTab) {
-                PcUiRect line = {tx, y + 40.0f, tw, 4.0f};
-                PcUiBox(line, kPcUiOrange, kPcUiOrange, false, 0.0f, 0, 0.0f);
-            }
-            tx += tw + 24.0f;
-        }
-        PcUiGlyph(tx - 8.0f, y + 20.0f, 36.0f, kPcUiTabNext, in);
+        const char* names[1 + kPcPackCount];
+        for (int t = 0; t < 1 + kPcPackCount; t++)
+            names[t] = tabName(t);
+        int clicked = PcUiTabs(x + 330.0f, y, names, 1 + kPcPackCount, mSheetTab, in);
+        if (clicked >= 0 && mSheet == kSheetTracks)
+            setTab(clicked, "a click");
         // the filters: Peak (SSX 3 only) and Mode, each on All by default
         y = r.y + 82.0f;
         float fx = x;
@@ -1202,11 +1150,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         Grid g;
         float gx = x, gy = r.y + 150.0f, gw = sw - 60.0f, gh = kSheetBottom - 14.0f - (kSheetTop + 150.0f);
         layout(mSheetTab, gw, &g);
-        const float lineH = kHeadH + kCardH + kLineGap;
-        int vis = (int)((gh + kLineGap) / lineH);
-        vis = vis < 1 ? 1 : vis;
+        const float lineH = kPcUiGridLineH;
+        int vis = PcUiGridView(g, gh, &mFirstLine);
         int maxFirst = g.lines > vis ? g.lines - vis : 0;
-        mFirstLine = mFirstLine > maxFirst ? maxFirst : mFirstLine < 0 ? 0 : mFirstLine;
         if (g.n == 0) {
             if (mSheetTab != 0 && mModeFilter >= 0)
                 snprintf(help, sizeof help, "No %s track has that mode.", tabName(mSheetTab));
@@ -1216,36 +1162,31 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 snprintf(help, sizeof help, "No track has that peak and mode.");
             PcUiText(gx, gy + 20.0f, 26.0f, PcUiAlpha(kPcUiMuted, in), help, 0);
         }
-        for (int h = 0; h < g.heads; h++) {
-            int ln = g.headLine[h] - mFirstLine;
-            if (ln < 0 || ln >= vis)
-                continue;
-            float hy = gy + ln * lineH;
-            PcUiText(gx + g.headX[h], hy, 22.0f, PcUiAlpha(kPcUiSmall, in), PcHubTypeName(g.headType[h]), kPcUiBold);
-            PcUiRect rule = {gx + g.headX[h], hy + 24.0f, g.headW[h], 2.0f};
-            PcUiBox(rule, PcUiAlpha(0x40F5D678u, in), PcUiAlpha(0x08F5D678u, in), false, 0.0f, 0, 0.0f);
-        }
+        const char* typeNames[kPcHubTypeCount];
+        for (int type = 0; type < kPcHubTypeCount; type++)
+            typeNames[type] = PcHubTypeName(type);
+        PcUiGridHeads(g, gx, gy, mFirstLine, vis, typeNames, in);
         const PcHubTrack& cur = lobby.settings.track;
         int curRow = PcHubCourseIndex(cur);         // (round TO: a Track Packs track's row too)
         PcPackmanThumbs();                          // round TH: missing thumbnails made in the background
         int focusLine = -1;
         filterOk = mModeFilter < 0 || PcHubModePlayable(mModeFilter, lobby.count, why, sizeof why);   // (flipped now?)
         for (int i = 0; i < g.n; i++) {
-            const PcHubCourse* c = PcHubCourseAt(g.row[i]);
+            const PcHubCourse* c = PcHubCourseAt(g.item[i]);
             int ln = g.line[i] - mFirstLine;
             bool seen = ln >= 0 && ln < vis;
-            PcUiRect cr = {gx + g.x[i], gy + ln * lineH + kHeadH, kCardW, kCardH};
+            PcUiRect cr = {gx + g.x[i], gy + ln * lineH + kPcUiHeadH, kPcUiCardW, kPcUiCardH};
             char id[8];
-            snprintf(id, sizeof id, "c%d", g.row[i]);
+            snprintf(id, sizeof id, "c%d", g.item[i]);
             PcHubTrack t;
-            PcHubCourseTrack(g.row[i], 0, &t);
+            PcHubCourseTrack(g.item[i], 0, &t);
             char modes[64];
             modes[0] = 0;
             for (int m = 0, k = 0; m < kPcHubModeCount; m++)
                 if (c->modes & (1u << m))
                     snprintf(modes + strlen(modes), sizeof modes - strlen(modes), "%s%s", k++ ? ", " : "",
                              PcHubModeName(m));
-            const PcHubPackTrack* pk = PcHubCoursePack(g.row[i]);      // round TO: a Track Packs track
+            const PcHubPackTrack* pk = PcHubCoursePack(g.item[i]);      // round TO: a Track Packs track
             char where[48];
             if (pk)
                 snprintf(where, sizeof where, "%s", PcPacksName(pk->pack));
@@ -1265,19 +1206,19 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             else
                 snprintf(help, sizeof help, "%s", why);
             bool cardOk = filterOk && !lack[0];
-            int flags = (g.row[i] == curRow ? kPcUiDefault : 0) | (seen ? 0 : kPcUiNoPointer)
+            int flags = (g.item[i] == curRow ? kPcUiDefault : 0) | (seen ? 0 : kPcUiNoPointer)
                         | (cardOk ? 0 : kPcUiDisabled);
             PcUiItemState st = PcUiItem(id, cr, flags, help);
             if (st.focused)
                 focusLine = g.line[i];
             if (st.activated && mSheet == kSheetTracks) {
                 if (mModeFilter >= 0) {         // the Mode filter set: that mode at once, no pop-out
-                    pick(g.row[i], mModeFilter, "the browser, its Mode filter");
+                    pick(g.item[i], mModeFilter, "the browser, its Mode filter");
                     mSheet = kSheetClosed;
                     sound(cUISoundInterface::kMenuSelect);
                 } else {
                     mSheet = kSheetModes;
-                    mPickRow = g.row[i], mPickRect = cr;
+                    mPickRow = g.item[i], mPickRect = cr;
                     sound(cUISoundInterface::kMenuSelect);
                     HostLog("hub", "ui: lobby: the mode pop-out: %s", t.title);
                 }
@@ -1289,51 +1230,28 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             }
             if (!seen)
                 continue;
-            bool picked = mSheet == kSheetModes && g.row[i] == mPickRow;
-            float dimmed = cardOk ? 1.0f : 0.5f;
-            PcUiRect shown = {cr.x, cr.y - 6.0f * st.focus, cr.w, cr.h};
-            PcUiPanel(shown, in * dimmed);
-            PcUiFocusBox(shown, (picked ? 1.0f : st.focus) * in, st.shine, !cardOk);
-            PcUiRect pic = {shown.x + 10.0f, shown.y + 10.0f, kCardW - 20.0f, kCardW - 20.0f};
-            float uv[4];
-            // round TH: a Track Packs course's thumbnail (made on this PC from its camera: pc/tracks/thumbs.h)
-            if ((!pk && PcUiCourseThumb(c->location, uv)) || (pk && PcUiThumbImage(pk->engine, uv, 0)))
-                PcUiImage(pic, uv, PcUiAlpha(kPcUiWhite, in * dimmed), 0.0f, false);
-            else
-                PcUiBox(pic, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f,
-                        PcUiAlpha(0xFFFEFBF4u, in), 3.0f);
-            if (g.row[i] == curRow)             // the lobby's track: a badge on its picture
-                PcHubUiBadge(pic.x + 6.0f, pic.y + 20.0f, "NOW", kPcUiLime, 0xFF1A2A08u, in);
-            float ts = 22.0f, tw = PcUiTextWidth(ts, t.title), room = kCardW - 20.0f;
-            if (tw > room)                      // a long name ("Perpendiculous") shrinks to the card
-                ts = ts * room / tw;
-            PcUiText(shown.x + 10.0f, shown.y + kCardW - 2.0f + (22.0f - ts) * 0.5f, ts, PcUiAlpha(kPcUiWhite, in),
-                     t.title, kPcUiBold);
+            PcUiCard card;
+            memset(&card, 0, sizeof card);
+            card.title = t.title;
             if (pk && pk->needs)            // round TO: what this PC lacks, in place of the type
-                PcUiText(shown.x + 10.0f, shown.y + kCardW + 22.0f, 17.0f, PcUiAlpha(kPcUiAmber, in),
-                         pk->needs == kPcHubNeedsPack ? "Not added" : "Needs updating", kPcUiBold);
+                card.sub = pk->needs == kPcHubNeedsPack ? "Not added" : "Needs updating", card.subColour = kPcUiAmber;
             else
-                PcUiText(shown.x + 10.0f, shown.y + kCardW + 22.0f, 17.0f, PcUiAlpha(kPcUiLime, in * dimmed),
-                         pk ? PcPacksName(pk->pack) : PcHubTypeName(c->type), kPcUiBold);
+                card.sub = pk ? PcPacksName(pk->pack) : PcHubTypeName(c->type), card.subColour = kPcUiLime;
+            card.subDims = !(pk && pk->needs);
+            // round TH: a Track Packs course's thumbnail (made on this PC from its camera: pc/tracks/thumbs.h)
+            card.picture = (!pk && PcUiCourseThumb(c->location, card.uv)) || (pk && PcUiThumbImage(pk->engine,
+                                                                                                    card.uv, 0));
+            card.ok = cardOk;
+            card.picked = mSheet == kSheetModes && g.item[i] == mPickRow;
+            PcUiRect pic = PcUiCardDraw(cr, st, card, in);
+            if (g.item[i] == curRow)             // the lobby's track: a badge on its picture
+                PcHubUiBadge(pic.x + 6.0f, pic.y + 20.0f, "NOW", kPcUiLime, 0xFF1A2A08u, in);
         }
         // the lines out of view: a hint (a click moves the focus a line: the grid follows)
-        if (mFirstLine > 0) {
-            PcUiRect hit = {r.x + sw - 230.0f, y + 8.0f, 200.0f, 40.0f};
-            PcUiText(hit.x + hit.w, hit.y + 8.0f, 20.0f, PcUiAlpha(kPcUiSmall, in), "More above", kPcUiAlignRight);
-            if (PcUiClicked(hit) && mSheet == kSheetTracks)
-                PcUiPushAction(kPcUiUp);
-        }
-        if (mFirstLine < maxFirst) {
-            PcUiRect hit = {r.x + sw - 230.0f, kSheetBottom - 40.0f, 200.0f, 34.0f};
-            PcUiText(hit.x + hit.w, hit.y + 6.0f, 20.0f, PcUiAlpha(kPcUiSmall, in), "More below", kPcUiAlignRight);
-            if (PcUiClicked(hit) && mSheet == kSheetTracks)
-                PcUiPushAction(kPcUiDown);
-        }
+        PcUiGridHints(r.x + sw - 30.0f, y + 8.0f, kSheetBottom - 40.0f, mFirstLine, maxFirst, mSheet == kSheetTracks,
+                      in);
         // the focused card's line in view (the pad, the keys, the wheel)
-        if (focusLine >= 0 && focusLine < mFirstLine)
-            mFirstLine = focusLine;
-        else if (focusLine >= mFirstLine + vis)
-            mFirstLine = focusLine - vis + 1;
+        mFirstLine = PcUiGridFollow(mFirstLine, vis, focusLine);
         if (mSheet == kSheetModes) {
             popOut(r, in);
         } else {
@@ -1392,41 +1310,23 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             def = modes[k] == now ? k : def;
         for (int k = 0; k < n && def < 0; k++)
             def = PcHubModePlayable(modes[k], lobby.count, 0, 0) ? k : def;
-        float pw = 330.0f, ph = 92.0f + n * 66.0f;
-        for (int k = 0; k < n; k++) {      // as wide as its longest mode ("Backcountry Showoff") and the title
-            char label[48];
-            // + the button's margins, its slanted corners (14 each) and the focus shift (6): "Slopestyle Showoff"
-            // clipped at +80
-            float lw = PcUiTextWidth(28.0f, PcHubModeLabel(c->type, modes[k], label, sizeof label)) + 116.0f;
-            pw = lw > pw ? lw : pw;
-        }
-        pw = PcUiTextWidth(26.0f, t.title) + 48.0f > pw ? PcUiTextWidth(26.0f, t.title) + 48.0f : pw;
-        PcUiRect to = {mPickRect.x + mPickRect.w + 14.0f, mPickRect.y - 8.0f, pw, ph};
-        if (to.x + to.w > sheetRect.x + sheetRect.w - 16.0f)
-            to.x = mPickRect.x - 14.0f - pw;
-        if (to.y + to.h > kSheetBottom - 16.0f)
-            to.y = kSheetBottom - 16.0f - to.h;
-        float grow = PcUiAppear("popout", 180.0f), e = 1.0f - (1.0f - grow) * (1.0f - grow) * (1.0f - grow);
-        PcUiRect pr = {mPickRect.x + (to.x - mPickRect.x) * e, mPickRect.y + (to.y - mPickRect.y) * e,
-                       mPickRect.w + (to.w - mPickRect.w) * e, mPickRect.h + (to.h - mPickRect.h) * e};
-        float a = in * (grow < 0.5f ? 0.0f : (grow - 0.5f) * 2.0f);
-        PcUiPushLayer("modes");
-        PcUiShadow(pr, PcUiAlpha(0x70000000u, in), 0.0f, 24.0f);
-        PcUiBox(pr, PcUiAlpha(0xF8604610u, in), PcUiAlpha(0xFA30200Eu, in), true, -16.0f, PcUiAlpha(kPcUiOrange, in),
-                2.5f);
-        PcUiText(pr.x + 20.0f, pr.y + 16.0f, 26.0f, PcUiAlpha(kPcUiWhite, a), t.title, kPcUiBold);
+        char labels[kPcHubModeCount][48];
+        const char* names[kPcHubModeCount];
+        for (int k = 0; k < n; k++)
+            names[k] = PcHubModeLabel(c->type, modes[k], labels[k], sizeof labels[k]);
         char line[64];
         snprintf(line, sizeof line, "%s  -  Peak %d", PcHubTypeName(c->type), c->peak);
-        PcUiText(pr.x + 20.0f, pr.y + 50.0f, 18.0f, PcUiAlpha(kPcUiLime, a), line, kPcUiBold);
+        // round FE3: pc/ui/uibrowser.h's pop-out (as wide as its longest mode and the title, grown out of the card)
+        PcUiPopOut po = PcUiPopOutBegin(mPickRect, PcUiPopOutWidth(330.0f, t.title, names, n), PcUiPopOutHeight(n),
+                                        sheetRect, kSheetBottom, t.title, line, in);
+        float a = po.a;
         for (int k = 0; k < n; k++) {
             int m = modes[k];
             char why[96], id[8], label[48];
             snprintf(id, sizeof id, "pm%d", m);
             bool ok = PcHubModePlayable(m, lobby.count, why, sizeof why) != 0;
             const char* help = !ok ? why : ModeHelp(c->type, m);
-            PcUiRect b = {to.x + 16.0f, to.y + 82.0f + k * 66.0f, pw - 32.0f, 56.0f};
-            if (grow < 1.0f)                // (the buttons follow the panel as it grows)
-                b.x += pr.x - to.x, b.y += pr.y - to.y;
+            PcUiRect b = PcUiPopOutRow(po, k);
             PcUiItemState st = PcHubUiButton(id, b, PcHubModeLabel(c->type, m, label, sizeof label),
                                              (k == def ? kPcUiDefault : 0) | (ok ? 0 : kPcUiDisabled), help, false, a);
             if (st.activated) {

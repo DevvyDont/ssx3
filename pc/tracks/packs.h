@@ -68,6 +68,8 @@ const char* PcPacksName(int pack);
 
 /** The mode's name: ASCII, or "@xxxxxxxx" for the game's own text with that string id. */
 const char* PcPacksModeName(int mode);
+/** Round FE3: the mode's name in ASCII for pc/ui ("Rival Challenge" for the game's kT_TITLERivalChallenge). */
+const char* PcPacksModeLabel(int mode);
 
 /**
  * 1 when the browser can start mode @p mode on @p t: its world is mounted and the port runs that kind of event. Else

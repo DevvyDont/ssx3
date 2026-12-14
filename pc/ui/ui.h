@@ -262,6 +262,13 @@ int PcUiCourseThumb(int location, float uv[4]);
  */
 int PcUiThumbImage(const char* engine, float uv[4], int big);
 /**
+ * Round FE3: the Track Packs menu's card picture of course @p engine: its thumbnail as PcUiThumbImage's (halved, in
+ * those 32 slots), else its loading picture from the disc, game path @p picture (the track's JSON's "picture": an SSH
+ * in its pack's mount), halved; the online browser keeps its empty box for that course. @return 1 with the thumbnail's
+ * atlas rect in @p uv, 2 with the loading picture's, 0 when it has neither
+ */
+int PcUiPackPicture(const char* engine, const char* picture, float uv[4]);
+/**
  * Round TH: the console's preview (`thumbcam shot`): @p rgba (kPcThumbSize square), when not null, put in the large
  * slot. @return 1 with its atlas rect in @p uv while the large slot holds the preview
  */
