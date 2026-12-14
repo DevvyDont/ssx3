@@ -216,11 +216,11 @@ symbols only; `.rsrc` stays). The link log says `version information, manifest a
   passes it to host/ as `SSX3_PRODUCT`: the game window's title (host/plat/window.c; nothing looks a window up by its
   title). Where a "+" cannot go: `SSX3Plus` (identifiers), `ssx3-plus` (slugs). Files and folders keep their names
   (ssx3.exe, %APPDATA%\SSX3, %LOCALAPPDATA%\SSX3\TrackPacks). host/clean's message boxes still say "SSX 3".
-- **VERSIONINFO:** FILEVERSION / PRODUCTVERSION from tools/pc/VERSION (0.7.3-alpha -> the four numbers 0, 7, 3,
-  0; VS_FF_PRERELEASE with a tag); the strings FileVersion / ProductVersion are the build's id (`0.7.3-alpha+<fork8>`, a dev build's
-  `0.7.3-alpha.dev+<fork8>[.local]`); InternalName ssx3, OriginalFilename ssx3.exe; Comments: "SSX3+ plays SSX 3 from
-  the player's own disc. A fan project, not affiliated with or endorsed by Electronic Arts." No LegalCopyright or
-  LegalTrademarks (no claims), no EA name as the company.
+- **VERSIONINFO:** FILEVERSION / PRODUCTVERSION from tools/pc/VERSION (0.7.3-alpha -> the four numbers 0, 7, 3, 0;
+  VS_FF_PRERELEASE with a tag); the strings FileVersion / ProductVersion are the build's id (`0.7.3-alpha+<fork8>`, a
+  dev build's `0.7.3-alpha.dev+<fork8>[.local]`); InternalName ssx3, OriginalFilename ssx3.exe; Comments: "SSX3+ plays
+  SSX 3 from the player's own disc. A fan project, not affiliated with or endorsed by Electronic Arts." No
+  LegalCopyright or LegalTrademarks (no claims), no EA name as the company.
 - **The manifest:** `asInvoker` and Windows 10's supportedOS GUID, nothing else (no common-controls 6 dependency: the
   clean exe's file dialog keeps its look). What changes for the process [C: the measures below]:
   - **DPI:** none declared. SDL3 3.4.18 declares per-monitor v2 itself when its video starts (its internal
