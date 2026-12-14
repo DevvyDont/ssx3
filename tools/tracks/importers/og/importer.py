@@ -42,7 +42,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 21           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 22           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -92,6 +92,8 @@ IMPORTER_VERSION = 21           # 1: the first slice (round T7A): terrain, light
                                 # (Megaplex's billboards), the flipbooks as materials' `flip` and the TexFlip
                                 # chains, the buttons (toggles of no actions, `rearm`) and the start lights
                                 # (`countdown`; IR 1.48)
+                                # 22: round RG (fork issue #59): the sky's materials clamp u and v, as SSX 3's own
+                                # skies' do: each dome piece maps one whole image over 0..1 (no seam lines)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)

@@ -265,7 +265,9 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
         for i, (fl, tex, u2, col) in enumerate(mats):
             if not 0 <= tex < nt:
                 raise ObjectsError('og:%s.%s:material:%d: texture %d of %d' % (up, tag, i, tex, nt))
-            out.materials.append({'texture': tb + tex, 'texture2': -1, 'clamp_u': False, 'clamp_v': False,
+            # the sky's clamp u and v (round RG, fork issue #59): as the Tricky importer's (world_objects.py)
+            sky_clamp = tag == 'SKY.MDR'
+            out.materials.append({'texture': tb + tex, 'texture2': -1, 'clamp_u': sky_clamp, 'clamp_v': sky_clamp,
                                   'blend': _blend(fl), 'reflect': False})
             # a flipbook (IR 1.7 `flip`; round OM): the .wdx's 20-byte table its u16 names (0x223350: u16 the
             # count, u16 0, u16 textures[8]), the images a TexFlip node steps through, frame 0 first

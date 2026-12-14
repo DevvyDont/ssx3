@@ -319,8 +319,13 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
                 raise ObjectsError("%s: texture %d of %d" % (sid, m["texture"], ntex))
             if untextured:      # one per world on 5 worlds (flags 0x15000; TRICKY.md 12): the IR's "no texture"
                 unsupported.append({"source": sid, "what": "no texture (0xFFFF): texture -1, drawn untextured"})
+            # the sky's clamp u and v (round RG, fork issue #59): each dome piece maps one whole image over 0..1, and
+            # SSX 3's own skies clamp both (their materials' flags 0x180000); a repeat there reads the image's far
+            # edge at the pieces' borders (bilinear's half texel, and at high resolution the D3D11 back end's GS
+            # sample-point shift, RENDERER3D.md "RF1 results"): thin lines across the sky
+            sky_clamp = tag == "SKY.PBD"
             out.materials.append({"texture": -1 if untextured else tb + m["texture"], "texture2": -1,
-                                  "clamp_u": False, "clamp_v": False,
+                                  "clamp_u": sky_clamp, "clamp_v": sky_clamp,
                                   "blend": _blend(m["flags"]), "reflect": False})
             prov["materials"].append({"id": sid, "src": {"id": i, "flags": m["flags"], "texture_hi": m["texture_hi"],
                                                          "flipbook": m["flipbook"]}})

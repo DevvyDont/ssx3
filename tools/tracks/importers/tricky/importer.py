@@ -43,7 +43,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 44           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 45           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -104,6 +104,8 @@ IMPORTER_VERSION = 44           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # 44: round MX2 (TRICKY.md 46): a boost volume's hit sound (IR 1.47's sounds
                                 # `force_hits`: Megaplex's conveyor and tube boosts); a TexFlip with a duration is
                                 # MakeDebounce + AddTexFlip (Megaplex's buttons show their press)
+                                # 45: round RG (fork issue #59): the sky's materials clamp u and v, as SSX 3's own
+                                # skies' do: each dome piece maps one whole image over 0..1 (no seam lines)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
