@@ -2922,3 +2922,57 @@ the behaviour member's version 27 (COMPILER.md 60).
   (slot 3), listed; the trigger's own fires run as ogparticles' box rows.
 - A Boost with a slot 3 chain, signals other than the ones above, looping or reversed animations, a random start or
   rate: refused by the importer (none on the 9 courses).
+
+## 35. Round MB: Megaplex's moving bumpers keep their collision behind them (fork issue #79) (2026-12-14)
+
+The user's 0.7.3 play-test: the bumpers the buttons move up and down move, but their collision stays where it was (an
+invisible wall where a bumper was). Compiler 66 (COMPILER.md 61); the importers and the IR are unchanged.
+
+### 35.1 The cause [verified: data; runs]
+
+- **The bumpers** are Megaplex's three rings of striped posts: `dynamicpillarinner_00`, `middle`, `outer` (drawn, no
+  collision) and their hidden twins `dynamicpillar*proxy_00` (OG flags 0xA0: undrawn, method 1, the posts' mesh
+  collision). Both carry the same AnimDelta (a 2 s cycle; frame 1 up, 30 frames more sinks the posts 7.9 m into their
+  holes, 30 more brings them back), and the seven `DynamicPillarTrigger` buttons give one or more rings 30 frames
+  (signal 2: OG.md 30.3), so each press flips a ring down or up.
+- SSX (2000) tests .wfx part k in model mesh k's posed frame (the collision walk 0x21ed5c: OG.md 16.1), so its posts
+  collide where they are drawn.
+- Each proxy's model has one mesh; its .wfx part has more than 256 vertices, which the importer splits into two IR
+  meshes (SSX 3's u8 face indices). own_collision pairs mesh nodes with collide meshes one to one (COMPILER.md 15.3):
+  1 node against 2 meshes failed, so each proxy got a carrier twin, a static collision at frame 1 (the posts up). A
+  ring sunk by a button left invisible posts where its posts had stood.
+- **The other moving things** (a scratch count over every imported course's all-modes world: the animated or rolled
+  instances whose collision stayed static): these 3 and Merqury's 3 `Gargoyle` (one mesh, a part split in 3; a
+  rider's hit swings them, OG.md 31.4). Tricky's 11 courses: none. Every other animated or rolled instance with
+  collision already kept its own (Megaplex: the ramps the buttons lift, `dynRoofRamp_*` and `dynRoofRampPinball_06`,
+  the flippers, the conveyors' ramps `dynrampconveyor_*` of OM5); the spinners, the fan and the octocar have no
+  collision (OG.md 31.3); Snow Dream's chairs are drawn copies (AddMultiSpline, 24.2); Mesa's pipes roll on their own
+  sphere trees (T7I).
+
+### 35.2 The fix (compiler 66)
+
+- **own_split / split_model** (COMPILER.md 61): an animated instance whose model has one mesh node and whose record
+  has several collide meshes, each inside that node's box, keeps its own record on a model with a copy of the mesh
+  node per extra mesh (the node's parent, matrix and animation; an empty mesh boxed on that collide mesh, nothing
+  drawn). The engine tests collide mesh k in mesh node k's animated frame, and each copy is posed as the node, so
+  every part of the post ring moves with it, as SSX (2000)'s walk does.
+- Megaplex's 3 proxies and Merqury's 3 gargoyles change (own collision 51 -> 54, 92 -> 95); the other 18 courses'
+  worlds are byte-identical to compiler 65's (all modes). No game code changes.
+- The converter's version changes with it, so fork issue #72 is fixed in the same release (PACKAGING.md 3: each
+  course's converter in its manifest entry).
+
+### 35.3 Checks (Linux -O0, lockstep, the autopilot as the one rider; Megaplex's race world unless named)
+
+- **Riding where a bumper was.** The autopilot presses `DynamicPillarTrigger` 171 (inner and outer rings) at AI tick
+  2799 and 167 (the middle ring) at 2829, then crosses the middle ring's posts at race ticks 2780-2830. Before: at
+  race tick 2785 it hits the sunk post's invisible collision and wipes out (motion state 2, 2,430 -> 480 cm/s, RECOVER
+  on screen). After: it rides over the sunk post at 2,430 cm/s (54 MPH).
+- **Hitting a moved bumper.** With a scratch press of the middle button at AI tick 2890 (a probe build, not
+  delivered: SSX3_MB_PRESS), the ring rises again before the rider arrives, and the rider hits the raised post at race
+  tick 2785 (motion state 2, 2,460 -> 480 cm/s): the collision went down with the posts and came back up with them.
+- Sync test (8 ticks) through the pillars, with the natural presses and with the probe's: 0 failures. track_check
+  Megaplex (loopback, 6 riders, the autopilot; the riders press group 27 four times): 792 hashes, 0 bad; track_check
+  Merqury: 960 hashes, 0 bad. Classic race identical at -O0 and -O2; net_selftest; fmt, pun (91 283 55 0 1), override, traps, ODR,
+  the determinism audit (both binaries, -O0 / -O2), elf_check byte-identical. No game code changed.
+- Open: the user's check in the game (Megaplex's buttons, a rider through a sunk ring and against a raised one);
+  Merqury's gargoyles are compiled the same way but no test run hits one (the AI lines pass 10-27 m from them).

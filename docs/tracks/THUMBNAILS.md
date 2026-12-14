@@ -112,10 +112,10 @@ developer's own (`thumbcams.txt`), the track's JSON, the built-in table.
   thumbnail as it comes. About 3 seconds a course on Windows (the 20: about a minute); ended after 15 minutes.
   `SSX3_THUMBS_RUN=0` never starts it.
 - **A conversion or a removal** (round TL, a 0.7.3 hotfix): Update courses, Add from disc, Add the rest and Remove
-  courses end the run first and wait for its end (`StopThumbRun`; at most 5 s, 10 ms on Linux; Windows not measured yet): its process has the
-  packs' files open, and Windows refuses to delete them (0.7.3: the converter's `place_course` failed with WinError
-  32, the pack's old courses kept). No run starts while a conversion runs; the next one, after it (or at once after a
-  removal), makes the rest.
+  courses end the run first and wait for its end (`StopThumbRun`; at most 5 s: 61 ms on Windows, 10 ms on Linux): its
+  process has the packs' files open, and Windows refuses to delete them (0.7.3: the converter's `place_course` failed
+  with WinError 32, the pack's old courses kept). No run starts while a conversion runs; the next one, after it (or
+  at once after a removal), makes the rest.
 - **A fresh install:** the converter's end mounts the courses, the menu starts the run, the cards fill in. **An
   existing install** (0.7.x packs): the first visit to either menu makes all 20; nothing is converted again.
 

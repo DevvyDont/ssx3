@@ -64,7 +64,8 @@ Flags (game): `-msse2 -mfpmath=sse -ffp-contract=off -fno-auto-import -mno-ms-bi
 - **wincrash.c** (new, Windows only): headless setup (no error dialogs, 1 ms timer period), the crash report
   (exception, registers, EBP backtrace, trap counts), and two debug aids: `SSX3_PROF=START,SECONDS` (sampling
   profiler, all threads), `SSX3_BREAK=ADDR,...` with `SSX3_PEEK=ADDR` (int3 entry tracer: logs hits, stack words and
-  eight words of memory; addresses from `llvm-nm ssx3_host.exe`).
+  eight words of memory; addresses from `llvm-nm ssx3_host.exe`). Since round DF both are in development builds only
+  (not with `--build-id` or `--clean`: below, "Imports").
 - **runtime/shims.c**: `__main` runs both constructor lists. **stubs/**: `HOST_ASM_*` macros so the generated stub
   tables assemble for both ELF and COFF (gen_stubs.py emits them).
 - `host-gfx-win32.patch` (host/gfx, P4a's): gfxslots.c's signal chaining is Linux-only; on Windows the slot table
@@ -196,6 +197,111 @@ not Windows-only.
 - Only the main thread's stack is checked against 0x10000000. An EE thread stack placed higher would make its mirror
   emulation hit the wrong page. Today all stacks are below 0x06000000.
 - `FILESYS_addbig`'s byte-3 flag (RACE.md) now behaves as on Linux: byte 3 is 0 for .data / .bss and 1..3 in the arena.
+
+## Resources, child processes and imports (round DF, 2026-12-14)
+
+Why: Microsoft Defender sometimes quarantined 0.7.x on a tester's PC as a trojan (notes/launcher/DESIGN.md 6.2: the
+table of what heuristics can see in our files). This round makes the game's exe look like what it is. No Defender
+scan was run and nothing was uploaded (a scan can send samples to Microsoft): the user scans before a release if they
+choose (DESIGN.md 6.2). The fixed image base and the `.arena` section stay (the memory layout above).
+
+### Resources
+
+`host_build.py --target win32` compiles `OUT/win/res/ssx3.rc` with llvm-mingw's `llvm-rc` (the pinned toolchain;
+`host_win32.resources`) and links the `.res` into every Windows exe, dev builds and releases alike (`release.sh` strips
+symbols only; `.rsrc` stays). The link log says `version information, manifest and icon: SSX3+ <id>`.
+
+- **The name, in one place:** `host_win32.PRODUCT = "SSX3+"` (the user's choice, 2026-12-14). It fills ProductName,
+  FileDescription ("SSX3+ (a fan-made PC port of SSX 3)") and CompanyName ("SSX3+ fan project"), and host_build
+  passes it to host/ as `SSX3_PRODUCT`: the game window's title (host/plat/window.c; nothing looks a window up by its
+  title). Where a "+" cannot go: `SSX3Plus` (identifiers), `ssx3-plus` (slugs). Files and folders keep their names
+  (ssx3.exe, %APPDATA%\SSX3, %LOCALAPPDATA%\SSX3\TrackPacks). host/clean's message boxes still say "SSX 3".
+- **VERSIONINFO:** FILEVERSION / PRODUCTVERSION from tools/pc/VERSION (0.7.3-alpha -> the four numbers 0, 7, 3,
+  0; VS_FF_PRERELEASE with a tag); the strings FileVersion / ProductVersion are the build's id (`0.7.3-alpha+<fork8>`, a dev build's
+  `0.7.3-alpha.dev+<fork8>[.local]`); InternalName ssx3, OriginalFilename ssx3.exe; Comments: "SSX3+ plays SSX 3 from
+  the player's own disc. A fan project, not affiliated with or endorsed by Electronic Arts." No LegalCopyright or
+  LegalTrademarks (no claims), no EA name as the company.
+- **The manifest:** `asInvoker` and Windows 10's supportedOS GUID, nothing else (no common-controls 6 dependency: the
+  clean exe's file dialog keeps its look). What changes for the process [C: the measures below]:
+  - **DPI:** none declared. SDL3 3.4.18 declares per-monitor v2 itself when its video starts (its internal
+    `SDL_WINDOWS_DPI_AWARENESS`, default `permonitorv2` [M: the strings and code of the pinned SDL3.dll]); a manifest
+    entry would also make the windows before that (host/clean's disc dialog and message boxes) DPI-aware, a visible
+    change.
+  - **supportedOS:** `VerifyVersionInfoW` / `GetVersionEx` now tell the truth above Windows 8. The exe calls neither
+    [M: its imports]; SDL3.dll's only check that changes is `WIN_IsWindows81OrGreater`, and its one caller (WASAPI's
+    `mgmtthrtask_PrepDevice`) then reads the hint `SDL_AUDIO_DEVICE_RAW_STREAM`, which the game never sets: the same
+    stream options as before [M: SDL3.dll disassembled]. `WIN_IsWindows11OrGreater` reads RtlGetVersion (unchanged).
+    The Program Compatibility Assistant stops watching the exe.
+  - **asInvoker:** UAC's file and registry virtualization (applied to 32-bit programs without a manifest) is off. The
+    game writes to %APPDATA% and %LOCALAPPDATA% only, except the crash report and minidump beside the exe: in a
+    protected folder (Program Files) those now fail with access denied instead of landing in VirtualStore (TODO).
+- **The icon:** SSX3+'s logo (logo B, the user's choice; our own art, fonts under the SIL OFL; no game art), from the
+  fork's brand folder `tools/pc/brand/` (its README; the launcher and the website are to reuse it):
+  `ssx3plus_{16,24,32,48}.png` (the simplified badge) and `ssx3plus_{64,256}.png` (the full logo), exact renderings
+  with transparent corners. `tools/pc/win_icon.py` (standard library only) packs them into the .ico (32-bit BMP
+  entries, the 256 PNG as it is); the build packs it again only when the script or the art changes. Changing the icon
+  = replacing those PNGs.
+
+### Child processes
+
+The game starts three children, each in a job object of its own with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` (the game's
+end, a crash included, ends them): the Track Packs converter (`converter\python\python.exe -I`) and the thumbnails'
+run (the game's own exe, hidden), both from pc/tracks/packman.cpp `ChildStart`, and the DLSS helper (ssx3_dlss.exe,
+host/gfx/dlssbridge.cpp; never in a release, D6). Until round DF each was created with `CREATE_SUSPENDED`, assigned to
+its job and resumed (`ResumeThread`): the order a job given after creation needs, and the shape heuristics associate
+with process hollowing. Now `PlatWinStartChild` (host/plat/winchild.c) gives the job at creation
+(`PROC_THREAD_ATTRIBUTE_JOB_LIST` beside `PROC_THREAD_ATTRIBUTE_HANDLE_LIST`, Windows 10 and later; mingw's winbase.h
+defines the attribute from `_WIN32_WINNT` 0x0A00 only, so winchild.c spells it out): the child is in the job from its
+first instruction and is never suspended or resumed. Only the listed handles are inherited, as before. Flags: only
+`CREATE_NO_WINDOW` (all three are console programs: python.exe, ssx3.exe and ssx3_dlss.exe are CUI images) and
+`CREATE_UNICODE_ENVIRONMENT` with an environment. A system that refuses the job at creation (none known on Windows 10
+and 11) fails the start: ChildStart then starts the converter outside the job and logs it, as it did when
+AssignProcessToJobObject failed; the DLSS helper fails its start, as it did then.
+
+### Imports
+
+| Import (kernel32 unless named) | Who | Kept? |
+|---|---|---|
+| LoadLibraryA / LoadLibraryW / FreeLibrary (+ GetProcAddress) of winhttp, crypt32, ole32, shell32, gdi32, dbghelp, d3dcompiler_47 | pc/hub/hubhttp.cpp, hubstore.cpp; host/gfx/perfoverlay.cpp, d3d11backend.cpp, uipass.cpp, screenpanel.cpp; host/plat/wincrash.c | **removed:** all seven linked normally (host_win32.LIBS). SDL3.dll imports gdi32, ole32 and shell32 already, every Windows 10 has the others, and each was loaded at start-up or at its first use anyway: no measured reason to keep the dynamic load |
+| GetProcAddress, GetModuleHandleA / W | mingw's CRT, winpthreads, libc++ (optional APIs: GetSystemTimePreciseAsFileTime and others); wincrash.c's SetProcessInformation (Windows 8 and later) | kept: the runtime's own, no LoadLibrary beside it |
+| CreateToolhelp32Snapshot, Thread32First / Next, OpenThread | wincrash.c's sampling profiler (`SSX3_PROF`) | **removed from releases:** a development aid (`--build-id` and `--clean` builds define `SSX3_RELEASE_BUILD`; the variable then logs that it works in development builds only; launcher REVIEW.md R-13) |
+| FlushInstructionCache (and VirtualProtect to PAGE_EXECUTE_READWRITE) | wincrash.c's int3 tracer (`SSX3_BREAK`) | **removed from releases**, as above |
+| AssignProcessToJobObject; ResumeThread by our code | the children | **removed** (the job at creation) |
+| GetThreadContext, SetThreadContext, SuspendThread, ResumeThread | winpthreads' `pthread_cancel` (its asynchronous cancel stops the thread and moves its EIP); it shares one object (thread.o, no function sections) with `pthread_create`, which the EE kernel's threads use (host/plat/eekernel.c) | kept: the game never cancels a thread, but replacing winpthreads is not worth it for this |
+| OpenProcess | winpthreads' sched.o (`sched_*` with a pid) | kept, as above |
+| VirtualAlloc, VirtualProtect, MapViewOfFile, AddVectoredExceptionHandler | the trap layer (hwmap.c), rollset.c's write protection, host/clean's fill, mingw's pseudo-relocations; the crash handler | kept: the port's design |
+| CreateProcessW | the children | kept |
+
+Before / after (llvm-readobj on the release-style exe: `host_build.py --target win32 --opt 2 --clean --build-id
+0.7.3-alpha+<fork8> --service https://hub.example.invalid`, stripped as release.sh strips it):
+
+| | 0.7.3 (e6f318ae) | round DF (on 6c02fee3, round TL's) |
+|---|---|---|
+| Size | 7,636,992 bytes | 7,696,896 bytes (+59 KB: mostly the icon) |
+| Sections | .text .rdata .buildid .data .arena .eh_fram .gcc_exc .tls .reloc | the same and `.rsrc` |
+| Resources | none | ICON x 6 (16 to 256), GROUP_ICON, VERSIONINFO, MANIFEST |
+| Imported DLLs / functions | 20 / 379 | 26 / 396 (+crypt32, d3dcompiler_47, dbghelp, gdi32, shell32, winhttp) |
+| Of the table's watch list | CreateProcessW, ResumeThread, SuspendThread, Get/SetThreadContext, VirtualAlloc, VirtualProtect, MapViewOfFile, LoadLibraryA, LoadLibraryW, GetProcAddress, OpenProcess, CreateToolhelp32Snapshot, Thread32First / Next, OpenThread, FlushInstructionCache, AddVectoredExceptionHandler | CreateProcessW, ResumeThread, SuspendThread, Get/SetThreadContext (winpthreads), VirtualAlloc, VirtualProtect, MapViewOfFile, GetProcAddress, OpenProcess, AddVectoredExceptionHandler |
+| Characteristics | 32-bit, large-address-aware, NX, no ASLR (fixed base 0x100000), console subsystem | unchanged |
+
+A development build (no `--build-id`, no `--clean`) keeps the profiler and the tracer: against the release-style exe
+it also imports CreateToolhelp32Snapshot, Thread32First / Next, OpenThread and FlushInstructionCache, and carries the
+tracer's `[bp]` strings (none in the release) [M].
+
+Tests (round DF, Windows 11, hidden runs with their own save and packs folders; no Defender scan):
+- The classic race (tools/pc/classic_check.sh's set-up, D3D11) with 0.7.3's release-style exe and DF's: race ticks
+  0 to 3000 identical.
+- Track Packs, Update for SSX (2000) with DF's release-style exe (on round TL): the thumbnails' run started, TL's
+  stop for the packs' files, the converter's exit 0 (9 courses in place), the next thumbnails' run's exit 0 (15
+  made); the log never reported a child outside the game's job.
+- Kill-on-close with the job given at creation: the game ended (Stop-Process) while the converter ran (two
+  python.exe) and while the thumbnails' run ran (a second ssx3_host.exe): no child left 3 s later.
+- Online: tools/online/hub_check.sh --no-race (a dev exe) against hub_stub.py on loopback: "WinHTTP ready", the
+  sign-in, the name typed, the hub; the sign-in stored (CryptProtectData; no refusal logged).
+- Windows reads the version information (PowerShell's VersionInfo: SSX3+, 0.7.3-alpha+<fork8>, IsPreRelease) and
+  the icon (System.Drawing's ExtractAssociatedIcon).
+- Not exercised: ShellExecuteW (a hidden run opens no browser), reading a stored sign-in back (CryptUnprotectData),
+  the DLSS helper (not in releases; its start goes through the same PlatWinStartChild).
 
 ## Crashes and stalls
 

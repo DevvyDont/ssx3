@@ -1887,3 +1887,24 @@ pc/tracks/snowfall.cpp (OG.md 22).*
 - toggle_scripts takes the ops' looks: Megaplex's scripts 162 -> 177 (its looks replace the 8 buttons' start scripts).
 - pc/tracks/race.cpp reads versions 1 to 27 (machines.cpp the trailer: OG.md 34.2). Megaplex's members change (its
   online content hash with them); the other 8 courses' members stay as they were.
+
+## 61. MB: compiler 66, an animated part split over several collide meshes (2026-12-14)
+
+- **own_split** (round MB, fork issue #79; OG.md 35): own_collision (15.3) pairs an animated instance's mesh nodes
+  with its collide meshes one to one. An importer splits a source part over 256 vertices into consecutive meshes (SSX
+  2000's .wfx parts; Tricky's single-node models), so a one-mesh model whose part was split had fewer mesh nodes than
+  collide meshes and fell back to a carrier twin: its collision stayed at the rest pose while the model moved. Now an
+  animated (or rolled) instance whose model has one mesh node and whose record has n > 1 collide meshes, each inside
+  that node's box (OWN_MARGIN; a tree's centre), keeps its own record on **split_model**: the model with n - 1 copies
+  of the mesh node right after it (its parent, matrix and animation; an empty mesh with no contexts, nothing drawn,
+  boxed on collide mesh k + CARRIER_MARGIN as a carrier node), later nodes' parents renumbered. The engine pairs the
+  k-th mesh node with collide mesh k and tests it in that node's animated frame (intersect_instanceIntersect,
+  getInstAnimMats); cAnimNode::makeAnimMats poses each copy as the node, and each copy's own animation gives it the
+  node's velocity too (updateMeshVelocity gives none to a non-animated child). The record gets one surface per node
+  (node_record), the hidden ones no drawn bit (hidden_record). At most 24 nodes (SPLIT_NODES_MAX: the intersect's
+  matrix stack). One split model per (model, collide model), its index after the course models in the carriers'
+  sequence.
+- The report: `own_split` (instances), `split_models`, and `anim_static`: the animated instances whose collision still
+  stays where it starts (none on the 20 courses).
+- SSX (2000)'s Megaplex (the 3 pillar proxies) and Merqury (its 3 gargoyles) change; every other world of the 20
+  courses (all modes) is byte-identical to compiler 65's.

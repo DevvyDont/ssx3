@@ -45,17 +45,20 @@ The paths: the courses in %LOCALAPPDATA%\SSX3\TrackPacks\<pack>\ (DATA\WORLDS\..
 `python3 -I tools/tracks/convert_pack.py --pack tricky|ssx --image IMG --out DIR [--progress] [--force]` (the docstring
 has the rest; `--identify IMG`, `--version`, `--sources`). Each course runs as play.sh's track block (the importer, the
 compiler once per event mode, track_fe.py) in DIR.work/<code>/, then moves into DIR/DATA/WORLDS with its JSON last; the
-manifest is rewritten atomically after each course. A course already in place with the same converter version and the
-listed hashes is skipped (a failed or cancelled run resumes); `--force` converts all. Progress lines on stdout (`pack`,
-`course i n ENGINE title`, `done`, `skip`, `failed i n ENGINE reason`, `error reason`, `finished ok failed n`); the
-game cancels by closing stdin. Exit 0 all, 1 some failed, 2 nothing (wrong / unreadable image), 3 cancelled. The log
-(DIR.log) names no path of the player's: the image is `<disc>`, the folders `<pack>` / `<packs>`, the home `~`.
+manifest is rewritten atomically after each course. A course already in place that the same converter version built
+(its entry's "converter", round MB) with the listed hashes is skipped (a failed or cancelled run resumes, and an update
+cancelled or partly failed converts the old converter's courses again: fork issue #72); `--force` converts all.
+Progress lines on stdout (`pack`, `course i n ENGINE title`, `done`, `skip`, `failed i n ENGINE reason`, `error
+reason`, `finished ok failed n`); the game cancels by closing stdin. Exit 0 all, 1 some failed, 2 nothing (wrong /
+unreadable image), 3 cancelled. The log (DIR.log) names no path of the player's: the image is `<disc>`, the folders
+`<pack>` / `<packs>`, the home `~`.
 
 The manifest, `DIR/manifest.json` (indent 1, sorted keys):
 
     {"format": 1, "pack": "tricky", "converter": "<hex>", "serial": "SLUS_203.26", "missing": [...],
      "tracks": {"TRK_GARI": {"title": "Garibaldi", "modes": ["race", ...], "hash": "<hex>",
-                             "files": {"TRK_GARI.JSON": "<hex>", ...}}, ...}}
+                             "files": {"TRK_GARI.JSON": "<hex>", ...}, "order": 1, "clock": 0,
+                             "converter": "<hex>"}, ...}}
 
 - **The content hash** ("hash"; BRIEF_TN's definition): BLAKE2b-256 over the track's files in sorted name order, each
   as its name in UTF-8 (the bare file name, e.g. `TRK_GARI_R.BIG`), a 0 byte, its size as u64 little-endian, then its
@@ -65,6 +68,12 @@ The manifest, `DIR/manifest.json` (indent 1, sorted keys):
   tools/tracks but selftest / contact_sheet / t0_devcopy / validate_obj, named `tracks/<path>`, plus `pc/track_fe.py`).
   The release ships exactly those files, so the version a tester's game computes equals the build machine's. A pack
   whose manifest names another version is "needs updating".
+- **Each course's converter** (a track's "converter", round MB, fork issue #72): the version that built it; an entry
+  without one (a converter before round MB) counts as another version's. The pack's "converter" is the current
+  version only when every course in place was built by it, else the first other course's (in the pack's order; ""
+  when unknown), so a pack an update left half done stays "needs updating" and Update courses converts only its old
+  courses. Before, the manifest took the new version after the first course of an update: a cancel at the 4th of 11
+  left 8 old courses that every later run skipped (a stand-in converter test: 0 converted on the next run; now 8).
 
 ## 4. Mounting while the game runs
 
