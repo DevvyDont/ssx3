@@ -2661,3 +2661,121 @@ binaries at -O2 and -O0; fmt_check 0 SHORT; override_check 0 findings (199 hooks
 its baselines (-O2 0 of 9 outside, -O0 0 of 4); pun_check 91 283 55 0 1 (as before); classic_check identical at
 -O2 and -O0 (3,000 race ticks); net_selftest PASSED; win32 and Linux link at -O2 and -O0. Track Packs courses: the hook queues nothing there, as the game did on path 2 (no
 track_check needed).
+
+## 26. Free Ride's finish zones on every course; the reset at a finish zone (round FZ, 2026-12-14; fork issue #80)
+
+The user's 0.7.3 play test: the Finish zones setting could not be changed on SSX Tricky and SSX (2000) courses, and
+with it on, a rider who reached a finish zone was sent back to the top at once. Now the setting is the host's on
+every course, and a finish zone offers a reset that the player takes with the reset button.
+
+### 26.1 Why the setting was fixed
+
+- **The client** (pc/hub/hublobby.cpp, the Rules sheet): the Finish zones row was fixed (shown, not changeable) on
+  every Free Ride whose track is not a backcountry one: SSX 3's 14 courses and every Track Packs course (type 6).
+  Both fits also forced the setting on: the client's `PcHubRulesFit` (locations 0-13) and the stub's `rules_fit`
+  (0-13 and 22).
+- **Why:** round FC's decision (17.2), which TO kept for the packs (23). With the setting off, a rider past the
+  bottom of a trick course circles in its run-out for the rest of the session. With it on, the old reset sent the
+  rider back 180 ticks after the line, so nobody was stuck. The reset button below fits both cases, so the setting
+  is now changeable everywhere.
+
+### 26.2 Each course's finish zones (its own data)
+
+- **SSX 3's courses:** the game's own finish event on the course's race line, as in the 2003 game.
+- **The imported courses:** the finish events on the race lines the importer reads from the source game's own data
+  (`race.json`'s `track_paths`, IR.md; Tricky's track code 9, SSX (2000)'s race-line code 10). The compiler writes
+  them into the `_F` world's path file. A course with no race chunk would get compile.py's stand-in path, which has
+  no events (`race_blocks`). That course would have no finish zone: with the setting on, no prompt and no reset (the
+  setting changes nothing). None of today's 20 courses is like that. Each importer run (fork main, the user's discs)
+  gave:
+
+| Pack | Courses: race lines, finish events (the race line holding them) |
+|---|---|
+| SSX Tricky | Garibaldi 14, 4 (5); Snowdream 5, 2 (3); Elysium Alps 14, 1 (7); Mesablanca 9, 1 (4); Merqury City 12, 1 (6); Tokyo Megaplex 4, 1 (1); Aloha Ice Jam 8, 1 (3); Alaska 14, 1 (7); Untracked 6, 1 (4); Pipedream 2, 1 (1); Trick Tutorial 1, 1 (0) |
+| SSX (2000) | Warm Up 5, 1 (4); Snow 8, 1 (2); Elysium 8, 1 (7); Mesa 11, 1 (4); Merqury 6, 1 (4); Megaplex 4, 1 (3); Pipe Dream 3, 1 (2); Aloha 4, 1 (2); Untracked 7, 1 (3) |
+
+- **Tokyo Megaplex** counts its finish after the three laps (FR2's lap gate, which runs online too: Tricky's counter
+  4 -> 3 -> 2 -> 1 in the run). **Trick Tutorial**'s finish line is the jump's landing, about 15 s from the gate.
+
+### 26.3 The reset at a finish zone
+
+- **The offer.** With the setting on, a rider who crosses a finish line (the game's `PE_FinishLine` path event, hook
+  `freeroam_finish`, which also keeps the game's finish out) is offered a reset: `sSim.zone[r]` (rollback state, in the
+  page `sSim`). The rider rides on. While the local rider has the offer, the HUD shows `Press <reset> to reset`
+  (pc/net/frprompt.cpp). It uses the NIS skip prompt's text-and-picture line (Press, the `@skip` button token, to skip:
+  its FE font, size, colour, layer and 2-pixel stroke) at the spectate prompt's place. The button is the button page's
+  Select picture ("btsl"), which the host redraws for the device in use (INPUT.md "Button prompts"): the DualShock's
+  Select, an Xbox pad's View, a PS4's Share, a PS5's Create, a Switch's Minus, or the key bound to Select (Tab by
+  default). The line's picture table (`gTextPictDB`) has no Select, so the line is laid out with L1's tile (the same 28
+  x 16) and that segment then draws the l1 record with Select's texture coordinates. The offer stays until the player
+  presses or the session ends. Later crossings change nothing.
+- **The press** is the game's own reset input (DATA/CONFIG/INPUT.MAP `ResetPath = Select.pressed;`, cInput state
+  46). It is read at the tick's input (`PcNetFreeRideTickInput`, pc/hooks.cpp), after `PcRaceTickInput` has set every
+  slot's pad from the networked sample, on re-simulated ticks too. So the server, every client and a rollback see the
+  same press on the same tick: no client-only teleport. While a rider has the offer, the game's own reset for that
+  rider (`cRider::checkForReset`: back to the last reset point) is swallowed (hook `freeroam_reset`, one host-only
+  line in src/seg/seg_14B10.cpp), so one press does one thing. Away from a finish zone, or with the setting off,
+  Select is the game's own reset, as before.
+- **The reset** (`Respawn`, at the tick's end): FC's `initAlways` + `cleanupAfterPutAt(1)` at the session's start (a
+  course's gate spot or row, a backcountry start point). The run's points start again from 0, and the path (a lap
+  course's laps) from the start. On a course this happens on the next tick. A backcountry rider far from the start
+  first brings the start's location back into the world: it becomes the rider's next location, ahead of the other
+  riders' next locations when the pool is full (`Wanted`). The reset waits for that commit (32 ticks or more), so
+  every machine resets the rider on the same tick.
+- **Past the zone, with no press:** the rider rides on, as with the setting off (17.1). Past Snow Jam's bottom it
+  reaches Peak 1's station (location 18), past CRA3's location 20. On the trick courses and BRA2 it circles in the
+  run-out, and on the backcountry it rides on down the peak. Every imported course ends in a closed finish area,
+  where the rider rides around until the player presses (offline, 2 scripted riders: on Snowdream, Mesablanca, Aloha
+  Ice Jam, Untracked, Pipedream, Tokyo Megaplex and Trick Tutorial they stay on the area's flat, a few dozen metres
+  across, for the 10,000-15,000 ticks after the line; Garibaldi's rider slows down in its run-out).
+- **The session's end:** the timer or the host's End, on every course. The backcountry's old end (every rider has
+  crossed a finish line, FR's) is removed: a rider who crossed may ride on or reset, so the session no longer ends
+  under them. The server's line still says which riders finished (`finished 1 0`), and the session's last line
+  counts the resets.
+- **With the setting off:** no offer, no prompt and no reset. The line counts for nothing (17.1: where each bottom
+  leads).
+
+### 26.4 What was built (fork, round FZ)
+
+| Part | Where | What |
+|---|---|---|
+| The setting | pc/hub/hublobby.cpp (the Rules sheet: the row is no longer fixed on a course; its help line), pc/hub/hubrules.cpp `PcHubRulesFit`, tools/online/hub_stub.py `rules_fit` | the host's choice on every course, SSX 3's and the packs'; the default stays on |
+| The offer and the reset | pc/net/freeride.cpp `PcHook_freeroam_finish`, `PcNetFreeRideTickInput`, `PcNetFreeRideTickEnd`, `Respawn`, `Wanted`; `sSim.zone`, `startLoc`, `resets` | 26.3; FC's 180-tick reset and the backcountry's "every rider finished" end removed |
+| The game's own reset | hook `freeroam_reset` (src/seg/seg_14B10.cpp `cRider::checkForReset`, one host-only PC_HOOK line) | swallowed for a rider with the offer, or after it pressed |
+| The prompt | pc/net/frprompt.cpp `PcNetFreeRidePromptRender` (from host/gfx/uigroups.cpp, after the spectate prompt) | `Press <reset> to reset` for the local rider while it has the offer; the HUD state and one view only; not with the debug menu's HUD toggle off |
+| Tests | tools/online/track_check.sh `--finish 0\|1`, `--reset-at T,...` | a free ride's finish zones off or on; the client's pad presses Select at those race ticks |
+
+### 26.5 Tests (Linux -O2 unless noted)
+
+| Run | Result |
+|---|---|
+| Loopback (track_check, a race server and one client; slot 1 on the server's bot), Snow Jam, finish zones on, 600 s, the client presses Select at race tick 17,000 | PASS: 1,199 hashes, 0 bad. Rider 1 offered at AI tick 10,801, never pressed (rides on); rider 0 offered at 14,101, presses at 17,000 on the server and the client alike, reset to the gate at 17,001 (3,460 points before, 0 after); offered again at 30,061 and not taken; the timer's end at 36,000 ("finished 1 1") |
+| Loopback, Trick Tutorial (Tricky), on, 100 s, press at 2,000 | PASS: 199 hashes, 0 bad. Rider 0 offered at 952, presses at 2,000, reset at 2,001; offered again at 2,919, not taken; rider 1 offered at 972, never pressed; "1 resets at a finish zone" at the timer's end |
+| Loopback, Aloha Ice Jam (Tricky), on, 450 s, press at 13,000 | PASS: 899 hashes, 0 bad. Rider 1 offered at 9,532, not taken. Online, rider 0's scripted ride did not reach the line before 13,000 (offline it crossed at 11,900), so its press was the game's own reset there, and it never crossed in the session ("finished 0 1") |
+| Loopback, Snow Jam, finish zones off, 300 s, press at 16,000 | PASS: 599 hashes, 0 bad. No offer, no prompt; the line counts for nothing ("finished 0 0"); the press is the game's own reset (the points kept: 3,460); a rider rides on past the bottom (1 commit); "0 resets at a finish zone" |
+| Loopback, Trick Tutorial, off, 100 s, press at 2,000 | PASS: 199 hashes, 0 bad; no offer ("finished 0 0", 0 resets) |
+| Offline lockstep, Snow Jam, 2 humans, on: rider 0 presses at 15,000, rider 1 the game's own reset at 3,000 | rider 1's early press is the game's own (no offer yet: not swallowed); rider 0 offered at 14,461, presses at 15,000, reset at 15,001, offered again at 28,621 (not taken: on to location 18). The sync test (`SSX3_SYNCTEST=8`, a wrong input every 2nd rollback): 0 failures over 31,978 rollbacks; its per-tick hashes identical to the plain run's (rand.bx aside) |
+| Offline, the backcountry (Peak 1, location 14, start 0), on, the pool cut to 80 blocks | the finish line at about 13,500 (the session used to end there once both had crossed). Rider 0 presses at 23,000 at location 8 with 14 evicted: the start becomes its next location, the commit loads 14 at 24,612, the reset at 24,613; rider 1's at 30,000 from location 17 the next tick. The sync test: 0 failures over 35,914 rollbacks, the hashes identical |
+| The Windows exe (D3D11, hidden, lockstep), the Snow Jam run above | the same ticks as Linux (14,461, 14,761, 15,000, 15,001). Frames: "Press [Tab] to reset" (button_prompts keyboard), "Press [Share] to reset" (ps4); Linux's software back end: the DualShock's grey Select |
+| The importers (fork main, the user's discs) | 26.2's table: every course of both packs has its finish events |
+| Offline, the 11 Tricky courses, 2 humans, on, no presses, 30,000 ticks | every course but Elysium Alps crosses its line (Trick Tutorial at 907-952, Pipedream 8,202, Aloha 11,569, Snowdream 14,240, Mesablanca 15,413, Garibaldi 15,951, Untracked 16,354, Megaplex 21,657 after its three laps, Alaska 25,926, Merqury City 26,868 (one rider)); the riders ride on in the finish areas (26.3) |
+| Offline, the 9 SSX (2000) courses, the same | every course but Elysium crosses its line (Pipe Dream 6,085, Snow 11,554, Aloha 12,834, Warm Up 16,068, Mesa 20,153, Untracked 20,523, Megaplex 22,225, Merqury 29,483 (one rider)) |
+| Offline, Elysium Alps (Tricky) and Elysium (SSX 2000) with the input bot (`SSX3_TRACK_AUTOPILOT=1`; the scripted ride never reaches their lines) | offered at 20,148 and 19,611: all 20 imported courses' finish zones are reached |
+| Offline, Tokyo Megaplex, rider 0 presses at 22,500 | offered at 21,657 after the three laps; reset at 22,501; the next run counts its laps again from the start (the marker 4 -> 3 at 417,145 cm left, as the first run's) |
+| hub_stub --self-test | OK (the new check: the finish zones switch off on a course; `rules_fit` keeps 0 at 15 and 22, 1 at 8) |
+
+Gates: elf_check byte-identical (the hook's line in src/ is host-only); the determinism audit 0 findings on both
+binaries at -O2 and -O0; fmt_check 0 SHORT; override_check 0 findings (200 hooks); trap_check 0 (-O2, -O0);
+odr_check within its baselines (-O2 0 of 9 outside, -O0 0 of 4); pun_check 91 283 55 0 1 (as before); classic_check
+identical at -O2 and -O0 (3,000 race ticks); net_selftest PASSED; win32 and Linux link at -O2 and -O0. Frames
+(game frames, kept in the round's scratch backup, never in git): the prompt with the keyboard's Tab, a PS4 pad's
+Share and the DualShock's Select; the rider at the gate after the reset.
+
+### 26.6 Open
+
+- The user's verdict on the round's decisions (TODO.md (private notes)): the offer stays until the player presses (no time-out, no
+  second prompt after another crossing); the backcountry's "every rider finished" end is gone; the default stays on.
+- The prompt is English only, as the other pc/net prompts. In split screen (offline only) it is not drawn: online
+  Free Ride has one view per machine.
+- Online, a rider's scripted ride (forward, a jump every 5 s) did not reach Aloha Ice Jam's line in the loopback; a
+  player steers. Not a fault of the course (offline the same ride crosses at 11,900).

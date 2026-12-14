@@ -155,3 +155,15 @@ item). Nothing changes now (Freestyle is disabled for imported tracks).
 
 **Done (round T5F, FREESTYLE.md):** `LapsOn` includes a standalone Freestyle; Megaplex's Freestyle counts its laps
 (the marker 4 -> 3 -> 2 logged) and its checkpoints repeat once a pass.
+
+## 7. Online Free Ride's finish zones on the imported courses (round FZ, 2026-12-14; fork issue #80)
+
+The online lobby's Finish zones setting is now the host's on the Track Packs courses too (MODES_ONLINE.md 26). An
+imported course's finish zone is the finish event on its race line, which the importer reads from the source game's
+data (Tricky's track code 9, SSX (2000)'s race-line code 10) and the compiler writes into the `_F` world's path file.
+All 20 courses have one, and an offline run reaches each (Elysium Alps and SSX (2000)'s Elysium with the input bot).
+Tokyo Megaplex's finish counts after its three laps (section 5), online too, and a reset there restarts the laps.
+Past the line every course ends in a closed finish area, where the rider rides around until the player presses the
+reset button. A course built without a race chunk (compile.py's stand-in path, no events) would have no finish zone,
+so the setting would change nothing there. The standalone (offline) free ride (sections 1-4) is unchanged: its
+finish line still ends the run with the results.

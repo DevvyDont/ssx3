@@ -231,3 +231,10 @@ a spectator through the gap, a rejoin landing in it, Showoff (one gap between it
 - **Q-HR5, long names:** the heat and total columns move right so that a name of about 12 letters shows in full;
   only longer names are cut with "..". No column may overlap another or the panel's edge.
 - **Also:** the countdown row shows its text only, without the button picture (pressing does nothing).
+
+## 8. The lobby's results after a match (round LU, 2026-12-14; fork issue #73)
+
+Back in the lobby, the Last match card of a race over heats ranked by points read DNF for every rider (the hub's rows
+of a points match have no time, and the card did not read their `match_total`). It now shows each rider's total over
+the heats ("18 pts"; Show gaps "-6 pts"), in the match's places: the same order and points as these standings after
+the last heat. A trick format over heats shows its best or total score the same way. Details: HUB.md 48.1.

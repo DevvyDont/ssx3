@@ -2045,8 +2045,9 @@ Until QK1 lands, online trick events still crash at this screen on Windows.
   is set, and nothing of the game's free-ride HUD that the mode does not use (no money, no collectibles, no points
   comparison). No intro skip: a free ride has no pre-event overlay (the race layer's skip asked the overlay manager
   for the next overlay of a null state: both clients crashed at the start of the first lobby run).
-- **The end and the return:** the timer's end, every rider's finish (finish zones on) or the host's End match (OL1a's
-  path) ends it for everyone at one race tick; the race server exits, the clients go back to the lobby. No results
+- **The end and the return:** the timer's end, every rider's finish (finish zones on; round FZ removed this end: a
+  finish zone now offers a reset, MODES_ONLINE.md 26) or the host's End match (OL1a's path) ends it for everyone at
+  one race tick; the race server exits, the clients go back to the lobby. No results
   card (no objective). The last race panel says "Session over" (the timer or the finishes) or "Ended by the host",
   the location and "Free Ride", and the riders who rode, with a dash for the place and no time or score. The stub's
   results: outcome "finished" (or "ended"), a row per rider with `free_ride` set and no place, time or score.
@@ -2899,7 +2900,8 @@ course check, pc/net/format.cpp `CourseRuns`, too).
   same rows in the same order; `hub_stub.py --self-test` parses hubtracks.cpp and compares, row by row).
 - **Rounds FC (#27) and MR (#24)** add rows and modes without touching the browser. FC landed first: TB's rebase set
   `kFreeRide` on every course's row (both tables), and the client's Free Ride rules follow FC's service on a course
-  (start -1, the gate; finish zones on: the rules sheet's Start point and Finish zones rows are fixed there). MR adds
+  (start -1, the gate; finish zones on: the rules sheet's Start point and Finish zones rows are fixed there; round FZ,
+  fork issue #80: the Finish zones row is the host's on every course, MODES_ONLINE.md 26). MR adds
   the Marathon rows and `kTypes`' Marathon events (plus a new event's `PcHubEventKind`, `EVENT_CODES` and
   `CourseRuns`).
 - **On the wire:** a lobby track gains `"type"` (the type's key: race, slopestyle, bigair, superpipe, backcountry,
@@ -3774,3 +3776,81 @@ run as the Track Packs menu does (`PcPackmanThumbs`).
   sandbox, the staged pack, UDP on the race range with no race running; the release's Windows exe on the main PC over
   the internet, rtt about 28 ms), Snow Dream (SSX (2000)) Jam of 2 heats: both heats and the break between them, 609
   hashes checked, 0 bad, "ended complete" on both, exit 0 each. Not reproduced: WSL's NAT (TODO.md (private notes)).
+
+## 48. LU: the lobby after a heats match, the host's ready, Track Packs pictures, the cards' foot (round LU, 2026-12-14)
+
+Four fixes from the user's 0.7.3 play-test (fork issues #73, #74, #77, #78); fork commits f2738715 .. ef3bb8b7 (on
+d2eed93c; renumbered at landing).
+
+### 48.1 A heats match's points in the lobby's last match (fork issue #73; pc/hub/hubhttp.cpp, hublobby.cpp)
+**What a play test showed:** after a race over heats ranked by points, the lobby's Last match card read DNF for every rider.
+**The cause:** the hub's rows for a match (section 24, round OL1a) carry each rider's place (the match's: the race
+server's standings line holds the match's places and totals, MODES_ONLINE.md 10), `match_total` and each heat's
+place / value / DNF; for a match not ranked by time `time_ms` is -1 (place points are no time) and a race's row has no
+`score`. The card never read `match_total`, so a race's row without a time fell to "DNF". (The results screen on the
+way back, section 35.4, was right: it reads the client's own match totals, PcNetMatchSlotTotal.)
+**The fix (client only; the hub sends these fields since OL1a):** the client reads each row's `match_total`
+(PcHubStanding `matchTotal`, PcHubLastRace `matchTotals`: every row has one) and the match's `scoring` (`matchTime`:
+"time"). A match ranked by points (a race's place points; a trick format's best or total score: its `match` object is
+the format's outcome, never "time") shows each rider's total over the heats ("18 pts"; Show gaps: "-6 pts" behind the
+leader, the toggle reading Show scores), in the hub's order: the match's places, as the heats' standings showed them
+(HEATS_UI.md). A match by time keeps its total time (`time_ms`, DNF for a heat missed); a single race, a single-heat
+Jam or Showoff and Free Ride are unchanged.
+
+### 48.2 The host does not ready up (fork issue #74; tools/online/hub_stub.py, pc/hub/hublobby.cpp)
+The host starts the race, so they are always ready (the user, the issue).
+- **The hub:** `Lobby.is_ready` counts the host ready: Start ("Everyone must be ready.") no longer waits for them,
+  the members' `ready` says true for them, and their Ready / Unready is a no-op (a 0.7.3 client may send it). The
+  line-up's order (section 12.2, fork issue #54: first ready, first served) puts the host first: ready since they
+  opened, or took over, the lobby. The made-up hub (hubfake.cpp) does the same.
+- **The client:** the host counts as ready wherever the lobby asks (Start, "Start race (waiting for NAME)", the rider
+  line without "if ready now"), whatever the hub says; the host's row shows the yellow HOST tag where Ready / Waiting
+  was (the tag left the name), the scene's tag says "Zoe  -  Host", and the host has no Ready button, prompt or
+  Square action. The test steps `ready` and `start:N` take the host as ready.
+- **Versions:** the hub change works alone with a 0.7.3 client (the host's row reads Ready, the button Start at
+  once); the client's alone would meet an old hub's refusal at Start. They ship together.
+- **To confirm with the user:** the host first in the line-up (they get their first-ranked rider). The other reading,
+  the host last (readying by Start), is one line in `lobby_order`.
+
+### 48.3 Track Packs courses' pictures in the lobby, Match found, the loading and results screens (fork issue #77)
+Those four screens asked for SSX 3's location pictures only (PcUiCoursePicture, COURSPIC.BIG), so a Track Packs course
+(location 22) had the empty box while the track browser showed its thumbnail (round TH). `PcHubUiCoursePicture`
+(pc/hub/hubui.h) gives a track's picture: a Track Packs course's thumbnail whole (256 x 256: PcUiThumbImage's large
+slot; these screens show one course at a time), else the location's as before. The lobby's race card and Match found
+take the hub track's engine, the loading screen (hubload.cpp) and the results on the way back (hubreturn.cpp) the race
+descriptor's `track` line. A course with no thumbnail yet keeps the empty box, as the browser's card. The large slot
+is also the console's `thumbcam shot` preview (a developer's): a shot taken while one of these screens is up loses
+its preview to the course's thumbnail.
+
+### 48.4 The cards' event-type line inside the card (fork issue #78; pc/ui/uibrowser.cpp)
+The card's line under the course name ("Race", "3 modes"; green) was drawn 162 units below the card's top: its glyphs
+(166-177) crossed the panel's cut bottom-left corner (PcUiPanel's 20-unit chamfer runs from 20 above the bottom at
+the left edge), in the Track Packs menu and the online browser at every aspect (the cards are laid out in canvas
+units). The name and the line now sit 6 and 10 units higher; the line's first letter and its shadow clear the cut by
+about 5 units. The card's size and the grids are unchanged.
+
+### 48.5 Checks (round LU)
+- **Gates** (rebased on d2eed93c; elf_check on e6f318ae): elf_check byte-identical; fmt 0 short; pun_check 91 283 55 0
+  1; override_check 0 findings (26 overrides, 199 hooks); the determinism audit at -O0 and -O2, both host binaries: 0
+  findings; trap 0; ODR 0 outside the baselines (-O0 4 of 4, -O2 5 of 9); the win32 and Linux builds link at -O0 and
+  -O2. Nothing the simulation reads changed (the hub, its menus and two pc/ui layouts), so no classic race or sync test.
+- **The hub's `--self-test`:** every suite OK; presence's fork issue #54 case redone for a host who never readies
+  (the line-up: host, then the others by when they readied), and a new check: a lobby whose partner is ready starts
+  with the host never pressing Ready.
+- **Linux loopbacks** (the stub on port 48700, an HTTP-only partner, the client on the software back end; Snow Jam
+  Race, `heats 2`, points; the base and this round's builds, each with its own stub):
+  - before: the Last match card "DNF" for all six; the host's row "Waiting" with a Ready button, Start refused
+    until they ready;
+  - after: 18 / 18 / 10 / 10 / 4 / 2 pts in the server's match places (its "match:" line: places 1-6, totals 18 18
+    10 10 4 2), Show gaps "-0 / -8 / -8 / -14 / -16 pts" in red, the Match results screen the same; the host's row
+    the HOST tag, no Ready prompt, Start waits for the partner (the button names them) until they ready, then the race.
+- **Windows loopbacks** (hub_check, win32 -O2 D3D11, 1920 x 1080 windowed; a lobby of two on Garibaldi (SSX Tricky),
+  `heats 1`, the stub with the packs converted from the user's discs and the course's thumbnail made by the game's
+  run): this round's exe and stub PASS (the track hash the same on server and client, the records read back); the
+  thumbnail in the lobby's race card, Match found, the loading screen and the Results; the host's row the HOST tag.
+  The base's (e6f318ae) the same run: the empty box on those four screens, the host "Waiting" with a Ready button.
+  A Linux 2-heat Jam (total) on Schizophrenia: the Last match shows the totals over the heats, and SSX 3's picture
+  stays on the lobby, Match found and the loading screen.
+- **The cards** (fork issue #78): the Track Packs menu and the online browser at 1920 x 1080, 2560 x 1080 and
+  1440 x 1080: the line under the name inside the card, clear of the cut corner, on every card; before (16:9) the
+  first letter on the cut (Ruthless Ridge's "Race", SSX (2000)'s "3 modes").

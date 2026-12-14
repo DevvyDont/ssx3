@@ -95,7 +95,9 @@ developer's own (`thumbcams.txt`), the track's JSON, the built-in table.
 6. **The menus:** the online track browser's pack cards (`PcUiThumbImage`: halved to 128 into one of 32 atlas slots,
    the least recently used reused), the Track Packs menu's panel (a square picture, `PcThumbTexture`), the console's
    preview (the large slot). A course with no thumbnail yet keeps the disc's loading picture in the Track Packs panel
-   and the browser's empty box.
+   and the browser's empty box. **Round LU (fork issue #77; online/HUB.md 48.3):** the online lobby's race card,
+   Match found, the loading screen and the results on the way back show a pack course's thumbnail whole (the large
+   slot, `PcHubUiCoursePicture`), else their empty box.
 
 ## 4. When the game makes them: the thumbnails' run
 

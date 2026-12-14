@@ -254,3 +254,6 @@ Packs converted from the user's discs into scratch (both packs, 20 courses), thu
 5. ODR at -O2 (win32 target build) lists 2 weak symbols outside odr_baseline_o2.txt, `~cARGBMenuItem` and
    `~cExpandMenuItem` (src/main/debugmenu.cpp, src/util/menu.cpp): from objects FE3 does not build differently (it
    changes pc/ only; the same two in the base build's objects); -O0 is clean (4 of 4 baselined).
+6. **Round LU (fork issue #78; online/HUB.md 48.4):** the cards' line under the name ("3 modes", "Race") crossed
+   the panel's cut bottom-left corner; the name and the line now sit 6 and 10 units higher (pc/ui/uibrowser.cpp),
+   in this menu and the online browser alike.
