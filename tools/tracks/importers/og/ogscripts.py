@@ -74,6 +74,8 @@ T_NODE, T_SIGNAL, T_WAIT, T_APPLY = 0, 3, 4, 7      # Tricky's record types (imp
 PARTICLE, SPLINE_PATH, T_PARTICLE = 1, 1, 2    # OG's record 1 of kind 1 (+4): a SplinePath (0x1e6b68); Tricky's
 DEBOUNCE = 2                    # OG's Debounce node (0x126a10): the SplinePath's keep-alive (below)
 CROWDBOX = 17                   # OG's CrowdBox node (0x12b858): its chain is ogcrowds.py's (round OM3)
+ANIMTEXFLIP = 259               # OG's AnimTexFlip node (0x19ee90): with a SplinePath of sequence 3 (SPLINE_LEADER,
+SPLINE_LEADER = 3               # 0x1e7538: the race's leader) the chain is ogcrowds.py's car (round OM4)
 # OG's SplinePath orientation (+16; 0x1e7370: 2 and 3 take no heading, 1 and 3 no pitch) -> SSX 3's AddMultiSpline
 # Orient (kSplineOrient_None 0, Pitch 1, Heading 2, HeadingPitch 3)
 SPLINE_ORIENT = {0: 3, 1: 2, 2: 1, 3: 0}
@@ -213,7 +215,7 @@ def adapt(fx, instances, rollers=None, shared=None):
     effects = []
     for e in range(len(fx['effect_index'])):
         n, off = fx['effect_index'][e]
-        out, p, keep_alive = [], off, []
+        out, p, keep_alive, leader = [], off, [], False
         for _ in range(n):
             t, size = struct.unpack_from('<HH', fx['stream'], p)
             b = fx['stream'][p:p + size]
@@ -238,6 +240,7 @@ def adapt(fx, instances, rollers=None, shared=None):
                 r = _rec(T_APPLY, struct.pack('<ii', flat.get((cell, k), -1), struct.unpack_from('<i', b, 12)[0]))
             elif t == PARTICLE and len(b) >= 8 and struct.unpack_from('<i', b, 4)[0] == SPLINE_PATH:
                 r = _spline_path(b)
+                leader = leader or (len(b) >= 16 and struct.unpack_from('<i', b, 12)[0] == SPLINE_LEADER)
             elif t == NODE and len(b) >= 12 and struct.unpack_from('<if', b, 4) == (DEBOUNCE, -1.0):
                 keep_alive.append(len(out))
             if r is None:
@@ -246,6 +249,8 @@ def adapt(fx, instances, rollers=None, shared=None):
             out.append(r)
         if any(struct.unpack_from('<i', r, 0)[0] == UNKNOWN_NODE + CROWDBOX for r in out):
             out = []            # the CrowdBox stands: ogcrowds.py's (crowdboxes.json, round OM3; OG.md 32)
+        if any(struct.unpack_from('<i', r, 0)[0] == UNKNOWN_NODE + ANIMTEXFLIP for r in out) and leader:
+            out = []            # the leader-following car: ogcrowds.py's (IR 1.53 `cars`, round OM4; OG.md 33)
         if any(struct.unpack_from('<2i', r, 0) == (T_PARTICLE, 52) for r in out):
             # a Debounce of -1 s beside a SplinePath is its keep-alive (0x1e7298: the path ends when its owner holds
             # no node; a Debounce of 0 frames or fewer never ends, OG.md 19.2): SSX 3's MakeObject holds the path

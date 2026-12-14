@@ -236,7 +236,7 @@ def turn_matrix(m):
 
 
 def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=frozenset(), reports=frozenset(),
-          cracked=frozenset(), spline_owners=frozenset(), crowd_placers=frozenset()):
+          cracked=frozenset(), spline_owners=frozenset(), crowd_placers=frozenset(), crowd_cars=frozenset()):
     """Fills @p out's 1.1 chunks from @p track's .wdx / .wdf / .wdr / .wfx / _sky.mdr. @p tex_base: the IR index of
     each texture file's first shape; @p n_tex: their shape counts. @p twins: the (cell, index) of undrawn junk twins
     kept as hidden instances with their models (the debris: ogbehaviours.twins, round T7G). @p passes: the solid
@@ -245,7 +245,8 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
     (ogbehaviours.cracked: a hit record, HIT_PART; round T7S). @p spline_owners: the SplinePath owners (ogscripts.
     spline_owners: their models turned as OG draws the copies; round TF2). @p crowd_placers: the CrowdBox placers
     (ogcrowds.placers), never drawn: their node clears the shown bit (0x12b8e0), its rows are crowdboxes.json (round
-    OM3). The Showoff tail (showoff_tail) is freestyle only. Returns the stats."""
+    OM3). @p crowd_cars: the leader-following cars (ogcrowds.cars), hidden: pc/tracks draws a copy along the spline
+    (round OM4). The Showoff tail (showoff_tail) is freestyle only. Returns the stats."""
     import ir as irmod
     up = track.name
     w = wdx.read(track.member('.wdx'))
@@ -509,7 +510,7 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                     bytes([SKY_GREY, SKY_GREY, SKY_GREY, 0x80] * len(model_normals[mi]))
             showoff = (cell, k) in tail
             out.instances.append((*mat, 1.0, mi, col, rec if g == 0 else -1, 0,
-                                  irmod.IF_HIDDEN if twin or posed else 0,
+                                  irmod.IF_HIDDEN if twin or posed or (cell, k) in crowd_cars else 0,
                                   MODE_FREESTYLE if showoff else irmod.MODES_ALL, 0, 0))
             src = {'model': ins['model'], 'flags': ins['flags'], 'method': ins['method'], 'slots': ins['slots'],
                    'name': names.get((cell, k))}

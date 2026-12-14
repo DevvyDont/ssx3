@@ -232,37 +232,54 @@ def lens_member(ir, low):
     return ("data/worlds/%s.lfx" % low, head + body + px)
 
 
-OGC_VERSION = 1
-OGC_HEAD = struct.Struct("<4sIII")
+OGC_VERSION = 2
+OGC_HEAD = struct.Struct("<4sIIII")
 OGC_PLACER = struct.Struct("<16f6ff6H")
 OGC_RECORD = struct.Struct("<f9I")
+OGC_CAR = struct.Struct("<4II4f3If2fif")
+OGC_CAR_HANDLES = 4             # the IR instances of one car (a split model's groups: Megaplex's octocar has 3)
+OGC_NONE = 0xFFFFFFFF
 
 
-def crowdbox_member(ir, low, handles_of):
-    """data/worlds/<world>.ogc for IR @p ir's crowdboxes chunk (IR.md 59), or None (round OM3; COMPILER.md 58).
-    Little-endian: "PCTO", u32 version 1, u32 the placer count, u32 the record count; per placer (104 bytes): f32[16]
-    its matrix (row vectors), f32 its box min[3] and max[3], f32 the row step (cm), u16 the first record and u16 the
-    record count of each of its three lists (OG's level 2, 1, then any other: rows of 4, 2 and 1 models); per record
-    (40 bytes): f32 the cumulative pick weight, u32[9] the compiled handles of its frames' instances (the base, then
-    8; 0xFFFFFFFF: an instance not in this world, drawn as nothing). A world whose placers' frames are all left out
-    gets no member."""
+def crowdbox_member(ir, low, handles_of, rail_ids=None):
+    """data/worlds/<world>.ogc for IR @p ir's crowdboxes chunk (IR.md 59, 60), or None (round OM3; COMPILER.md 58, 59).
+    Little-endian: "PCTO", u32 version 2, u32 the placer count, u32 the record count, u32 the car count; per placer
+    (104 bytes): f32[16] its matrix (row vectors), f32 its box min[3] and max[3], f32 the row step (cm), u16 the first
+    record and u16 the record count of each of its three lists (OG's level 2, 1, then any other: rows of 4, 2 and 1
+    models); per record (40 bytes): f32 the cumulative pick weight, u32[9] the compiled handles of its frames'
+    instances (the base, then 8; 0xFFFFFFFF: an instance not in this world, drawn as nothing); per car (68 bytes, IR
+    1.53, round OM4): u32[4] the compiled handles of its instance's groups (0xFFFFFFFF none), u32 its spline's id
+    (@p rail_ids: IR rail -> compiled spline index; index << 8, section 0), f32 the start speed (m/s), heading (rad),
+    lead (cm) and gain, u32 the orientation, the copies and the AnimObject's type, f32 its from / to frames and rate,
+    i32 the TexFlip's start frame, f32 its frames a second. A world with no drawn placer and no car gets no member."""
     c = ir.crowdboxes
-    if not c or not c.get("placers"):
+    if not c or not (c.get("placers") or c.get("cars")):
         return None
     f = lambda x: struct.unpack("<f", struct.pack("<I", int(x, 16)))[0]
     ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
-    hnd = lambda i: ((handles_of or {}).get(ids.get(i)) or [0xFFFFFFFF])[0]
+    hnd = lambda i: ((handles_of or {}).get(ids.get(i)) or [OGC_NONE])[0]
     places, recs, drawn = [], [], 0
-    for p in c["placers"]:
+    for p in c.get("placers", []):
         heads = []
         for lst in p["levels"]:
             heads += [len(recs), len(lst)]
             for r in lst:
                 hs = [hnd(i) for i in r["frames"]]
-                drawn += sum(h != 0xFFFFFFFF for h in hs)
+                drawn += sum(h != OGC_NONE for h in hs)
                 recs.append(OGC_RECORD.pack(f(r["weight"]), *hs))
         places.append(OGC_PLACER.pack(*[f(x) for x in p["matrix"] + p["min"] + p["max"]], f(p["row"]), *heads))
-    if not drawn:
+    cars = []
+    for car in c.get("cars", []):
+        rows = [k for k, e in enumerate(ir.provenance.get("instances", [])) if e["id"] == car["car"]]
+        hs = [((handles_of or {}).get(k) or [OGC_NONE])[0] for k in rows][:OGC_CAR_HANDLES]
+        if car["rail"] not in (rail_ids or {}) or all(h == OGC_NONE for h in hs):
+            continue                    # its rail or its instance not in this world
+        a, fl = car["anim"], car["flip"]
+        cars.append(OGC_CAR.pack(*(hs + [OGC_NONE] * (OGC_CAR_HANDLES - len(hs))), rail_ids[car["rail"]] << 8,
+                                 f(car["speed"]), f(car["heading"]), f(car["lead"]), f(car["gain"]), car["orient"],
+                                 car["copies"], a["type"], f(a["from"]), f(a["to"]), f(a["rate"]), fl["start"],
+                                 f(fl["fps"])))
+    if not drawn and not cars:
         return None
-    return ("data/worlds/%s.ogc" % low, OGC_HEAD.pack(b"PCTO", OGC_VERSION, len(places), len(recs)) +
-            b"".join(places) + b"".join(recs))
+    return ("data/worlds/%s.ogc" % low, OGC_HEAD.pack(b"PCTO", OGC_VERSION, len(places), len(recs), len(cars)) +
+            b"".join(places) + b"".join(recs) + b"".join(cars))

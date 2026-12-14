@@ -945,9 +945,10 @@ def check_crowds(ir, errs, info):
 
 
 def check_crowdboxes(ir, errs, info):
-    """IR 1.52's crowdboxes chunk (IR.md 59): each placer a 16-float matrix, a box, a row step, three levels of at most
-    4 records each (a weight, 9 frames that are IR instances with a model), one record at least; the frames' models
-    have one material a part, in part order (a frame's materials are its meshes': the flips the draw picks)."""
+    """IR 1.52's crowdboxes chunk (IR.md 59): each placer a 16-float matrix, a box, a row step, three levels of at
+    most 4 records each (a weight, 9 frames that are IR instances with a model), one record at least; the frames'
+    models have one material a part, in part order (a frame's materials are its meshes': the flips the draw picks).
+    1.53's cars (IR.md 60): the owner's instances with a model, the rail, the orientation, copies and anim type."""
     c = ir.crowdboxes
     if c is None:
         return
@@ -977,7 +978,20 @@ def check_crowdboxes(ir, errs, info):
             break
     if bad:
         errs.append("crowdboxes.json: placer %s" % bad)
-    info.append("crowdboxes: %d placers, %d records" % (len(c.get("placers", [])), n))
+    # IR 1.53 (IR.md 60): each car an IR instance with a model, a rail of the IR, orientation 0-3, 1-8 copies, a speed,
+    # heading, lead and gain, the AnimObject's type 0-2 / from / to / rate and the TexFlip's start / fps
+    for car in c.get("cars", []):
+        a, fl = car.get("anim") or {}, car.get("flip") or {}
+        rows = [k for k, e in enumerate(ir.provenance.get("instances", [])) if e["id"] == car.get("car")]
+        if not rows or any(k >= len(ir.instances) or ir.instances[k][17] < 0 for k in rows) or \
+                not isinstance(car.get("rail"), int) or not 0 <= car["rail"] < len(ir.rails) or \
+                car.get("orient") not in (0, 1, 2, 3) or not 1 <= car.get("copies", 0) <= 8 or \
+                not all(hexf(car.get(f)) for f in ("speed", "heading", "lead", "gain")) or \
+                a.get("type") not in (0, 1, 2) or not all(hexf(a.get(f)) for f in ("from", "to", "rate")) or \
+                not isinstance(fl.get("start"), int) or not hexf(fl.get("fps")):
+            errs.append("crowdboxes.json: car %s" % car.get("car"))
+    info.append("crowdboxes: %d placers, %d records, %d cars" % (len(c.get("placers", [])), n,
+                                                                  len(c.get("cars", []))))
 
 
 def check_scripts(ir, errs, info):

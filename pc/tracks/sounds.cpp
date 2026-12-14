@@ -1184,7 +1184,7 @@ extern "C" void PcTracksSoundsTick(struct cGame* game)
         return;
     sSnd.presented++;
     PcTracksCrowdsTick(game);
-    PcTracksOgCrowdsTick();
+    PcTracksOgCrowdsTick(game);
     PcTracksParticlesTick(game);
     PcTracksScreensTick(game);
     if (!sSnd.loaded)

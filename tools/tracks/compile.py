@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 63   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 64   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -145,6 +145,8 @@ COMPILER_VERSION = 63   # bumped when the output for the same IR changes (2: T2'
                         # roller_solid_to_rider false; TK, COMPILER.md 57): the Tricky worlds
                         # 63: IR 1.52's crowdboxes as the .ogc member (SSX 2000's CrowdBox stands: pc/tracks/
                         # ogcrowds.cpp; round OM3, COMPILER.md 58)
+                        # 64: the .ogc member's version 2: IR 1.53's cars (SSX 2000's leader-following car, Megaplex's
+                        # crowd ferris wheel: pc/tracks/ogcrowds.cpp; round OM4, COMPILER.md 59)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
@@ -1105,7 +1107,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
         head[f] = O.WS_HEAD
     ws = O.encode_wscript({"head": head, "scripts": b"", "records": records, "handles": handles, "splines": sdata})
     text = world_scripts(ir, drawn_of, hit_of, stats)
-    stats.pop("rail_of")                        # the scripts' own (not a report entry)
+    stats["rail_ids"] = stats.pop("rail_of")    # the scripts' own and the .ogc cars' (not a report entry)
     if text is not None:
         ws = W.asm_file(text, W.WFile.decode(ws)).encode()
     out[0].append((T_WSCRIPT, 0, ws))
@@ -1509,7 +1511,8 @@ def main():
         return 1
     if scn:
         members.append(scn)
-    ogc = PTC.crowdbox_member(ir, low, lay["stats"].get("handles_ir"))     # SSX 2000's crowd stands (round OM3)
+    ogc = PTC.crowdbox_member(ir, low, lay["stats"].get("handles_ir"),     # SSX 2000's crowd stands (round OM3)
+                              lay["stats"].pop("rail_ids", {}))          # and its leader-following car (OM4)
     if ogc:
         members.append(ogc)
     try:
