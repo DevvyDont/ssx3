@@ -1181,6 +1181,18 @@ types (unique flags, finite radius > 0), the sprites, the limits and every light
 - validate.py checks both; `ir.py` writes 1.48.0 when a toggle has `rearm` or no actions or a countdown is present:
   the OG importer writes them on Aloha, Elysium, Megaplex, Mesa and Snow Dream.
 
+## 56. Schema 1.49: scripts.json's `functions` (round TK, Tricky importer 46)
+
+- `functions` (list, absent when empty): `{"name": one of SCRIPT_FUNCTIONS, "script": an index into scripts}`, each
+  name once. A global world-script function the game runs by name: `StartlightBegin` at the countdown's start (with
+  its first beep, 3 s before GO) and `StartgateOpen` at GO (SSX 3's cGFGateState). Its calls name their instances
+  (`{"instance": N}`, never `self`): no instance is bound.
+- validate.py checks the schema (1.49 or later), the names, the indices and the instances. `ir.py` writes 1.49.0
+  when the list is present: the Tricky importer fills it from the CountDownStart event on the seven worlds with start
+  lights (TRICKY.md 47.2).
+- Importer 47 maps Tricky's own Rollers (scripts' `roller`) and sets rider rule `response_before_hit_script`
+  false (IR 1.42) on every Tricky world (TRICKY.md 47.1); neither needs a schema change.
+
 ## 57. Schema 1.50: a countdown step after the gate (round OM2, OG importer 23)
 
 - A `countdown` step's `left` may be below 0: -600..-1, the race ticks after the gate from which the step holds
@@ -1189,3 +1201,10 @@ types (unique flags, finite radius > 0), the sprites, the limits and every light
   after the green (OG.md 31.5): Aloha, Elysium, Megaplex, Merqury, Mesa and Snow Dream.
 - validate.py takes -600..180 on 1.50 (0..180 before); `ir.py` writes 1.50.0 when a countdown step has `left` < 0.
 - Round OM2's own-hit animations (OG.md 31.4) add no field: their records' `report` (IR 1.30) and collide scripts.
+
+## 58. Schema 1.51: rider rule `roller_solid_to_rider` (round TK, Tricky importer 47)
+
+- `rider_rules.roller_solid_to_rider` (bool; absent: SSX 3's true): false takes an object out of the riders'
+  collision once it rolls (a collide script's AddRoller): its first contact keeps its response, the next ones pass,
+  as Tricky's Roller does (0x13d6c0, 0x125290; TRICKY.md 47.1). `ir.py` writes 1.51.0 when the key is present; the
+  Tricky importer writes it false on every world, with `response_before_hit_script` false.

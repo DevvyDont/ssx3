@@ -3948,3 +3948,136 @@ converter) and after.
   over the button press (the face's flip frame 1 from AI tick 418 to 435, then 0; the node gone at 447) and over three
   conveyor pads (patch 51 once each, no replay in the re-simulations), 0 failures over ~3,000 rollbacks each.
   tools/online/track_check.sh on Megaplex (Linux server + client, UDP): the race 804 hashes, 0 bad, PASS.
+
+## 47. Crash bags, start lights, the start stands, the grates (round TK, 2026-12-14)
+
+The user's 0.7.2 play-test: fork issues #65 (the yellow crash bags do not move), #58 (Tokyo Megaplex's start lights
+do not follow the countdown), #64 (Garibaldi's start stands and its left DANGER sign look wrong) and #60 (snow trails on
+Megaplex's metal grates and the ramp by the tube).
+
+### 47.1 The crash bags roll: Tricky's Roller [verified: 0x13d6c0, 0x18f8a8, 0x125088, 0x13bd40, 0x125a00, 0x125b70]
+
+- **Tricky's data.** The yellow prism bumpers are `Mdl_Barricade_CrashBagA` (Garibaldi, 22 in the data, 4 of them
+  hidden in Race) and `Mdl_CrashBag_Event` / `Mdl_CrashBag` (Snowdream, Elysium, Mesa, Megaplex): record bounce 5.0
+  (20.0 on Snowdream), grip 0.2, flags 0x10A1, a body; their hit chain (slot entry 1) is one node 0, Roller, with
+  (+12 mass 5.0 / 20.0, +16 elasticity 0.4 / 0.3, +24..+32 zero).
+- **Tricky's Roller** (factory 0x18f8a8 case 0, 848 bytes, vtable 0x36d790; init 0x13d6c0) is SSX 2000's (OG.md 21.3):
+  +12 the mass (its inverse kept in the rigid body), +16 the elasticity (node +208), the +24..+32 vector zero (no model
+  of its own). Its rider test (0x125088) runs the hit chain (0x13bd40) first and the solid response (0x125a00) only
+  if the object is still solid then; a node whose shouldRebound (vtable +84) is false takes the soft branch (0x125b70):
+  k = 1 / (rider mass / bounce + 1), the rebound sqrt(max(0, (vn k)^2 - (1 - grip) k)) - vn k. SSX 3's
+  cRider::doObjectCollision has the same soft branch (rider mass 100).
+- **The cause.** The importer left Tricky's own Rollers unmapped (only SSX 2000's adapted form opted in), so a bag was
+  a static wall: the rider wiped out against it and it never moved.
+- **Tricky after the first hit [verified: 0x13d6c0, 0x125290..0x125708, 0x13f448, 0x17dda0].** The hit chain makes
+  the Roller, whose init moves the instance out of the static collision (flags &= ~0x22, |= 0x45: SSX 3's own bits,
+  0x20 a static box, 0x40 an active node). The first contact still takes the solid response (0x125a00), in the soft
+  branch: shouldRebound (vtable +84, 0x17dda0) is the node's kind, 0 for a Roller. Every later contact goes through
+  the rider test's second loop (0x125290): a node of kind 0 is met by its own intersection (0x2394a8 on the node's
+  sphere at +336), an impulse on the Roller's body (0x154338, the masses and inertia) and 0x13f448 (the node's wake
+  and the hit sound, 0x216c50); the rider is only read (its velocity at +336), never written. A rolling bag goes its
+  way and the riders pass it. [unverified] The first contact's soft branch also calls a rider virtual (vtable +108,
+  f12 = the impact x 0.0012) not identified here, so whether Tricky's rider wipes out on that first contact is not
+  settled; SSX 3's response to it is a bump on the ground and no wipeout in the air (the proof below).
+- **What SSX 3 did with the first fix [verified, diag trace].** SSX 3 keeps a rolling body solid: the bag touched
+  the rider every tick, each contact added about 1 to mImpactAccum (cRider::reactToCollision) and cRider::updateSplit3
+  reset the rider once it passed 4.5 (cRider::checkForReset(self, 0, 2), eAR_Stuck). Garibaldi, rider 0 dropped onto
+  bags 2000-2002 at 1,300 cm/s: mImpactAccum 1.00 (tick 77), 1.89 (CS_Wipeout, tick 78) .. 4.74 (tick 88), CS_Reset
+  at tick 89. Riding into the bags on the ground it peaks at 2.75 (a bump, no reset).
+- **The fix (Tricky importer 47, IR 1.51, compiler 62, behaviour v25).** scripts' `roller` opt-in on Tricky too:
+  such a chain is a collide script MakeObject + AddRoller (Mass, Elast from the record; cRollerModifier's constructor
+  gives the first kick); rider rules `response_before_hit_script` false (0x125088's order, COMPILER.md 47) and
+  `roller_solid_to_rider` false: the rules word's kRuleRollerPasses, with which hook object_hit clears a rolling
+  instance's collision bits (kInstCollides 0x60) once its first contact took its response (a move node whose
+  transform modifier reports kTransform_Roller). Counts (bound instances): Garibaldi 24, Elysium 43, Mesa 70,
+  Snowdream 149 (116 of them its pylons), Merqury 264, Alaska 15, Trick Tutorial 10, Megaplex 2. Merqury's 103
+  chains with a Roller among other records (the cans with lids, a Roller on another instance) stay out.
+- Proof (final/shots 65v2, Garibaldi): dropped onto the bags, the old fix wipes the rider out ("RECOVER") and resets
+  it; the new one sends the bag flying and the rider rides on (no wipeout, mImpactAccum 0); riding into them on the
+  ground, both bags fly up and the rider takes a bump (CS_Bump, mImpactAccum 1.25) and rides on.
+- **Not ported [verified, kept as SSX 3's]:** Tricky's body constants differ from SSX 3's cRollerModifier: the tree's
+  inverse MOI x 0.075 (SSX 3 x 0.5), contact elasticity 0 (0.1), friction 0.5 (0.4); stop speed 277.78 the same.
+  Tricky's later contacts push a rolling bag again (0x125290's impulse); here a rider passes it without a push.
+- **Determinism.** The roller and the cleared bits live in game memory (cMemMan "RollerModifier", the instance's
+  flags), which the whole-state rollback snapshots; the hook runs from the rider's own collision test.
+- Earlier proof (final/shots 65, before any fix): the static bag stops the rider (a wipeout); with the Rollers the
+  bag tumbles away.
+
+### 47.2 The start lights follow SSX 3's countdown [verified: 0x113520, 0x113600, 0x13c07c; src: cGFGateState]
+
+- **Tricky's data.** Seven worlds (Aloha, Elysium, Garibaldi, Megaplex, Merqury, Mesa, Snowdream) carry
+  `Mdl_StartLights_1000` (drawn only, no slot; Megaplex: model 174, one material, flipbook textures 96-100: off, red,
+  yellow, yellow, green). The event CountDownStart applies to it: a TexFlip node (start 0, no speed, sequence, 7 s),
+  then after 1.0, 0.5, 0.5, 0.5 s the frames 1, 2, 3, 4 (record 9: record 3's signal with no owner test, the
+  dispatcher's case 9 = 0x13c07c). Tricky's countdown (0x113520: StartCountdown runs the event StartCountDown, whose
+  record 21 runs CountDownStart; timer -300, +2.0 a frame in 0x113600, EndCountdown at 0) lasts 2.5 s with a beep
+  every 0.5 s: the frames land on its last three beeps and GO. Alaska's CountDownStart has waits alone.
+- **The cause.** The event is run by no slot, so the importer never emitted it (TRICKY.md 46.2's unused effect (fps
+  0, 7 s)): the lights stayed dark.
+- **SSX 3's hooks.** cGFGateState::gainFocus (with beep 3) runs the location's world-script function
+  StartlightBegin and cGFGateState::update at the countdown's zero StartgateOpen (cWScriptMan::isFunc / runFunc on
+  the location's world section; no retail section defines StartlightBegin). Beeps every 60 ticks: 3 s.
+- **The fix (Tricky importer 46, IR 1.49, compiler 60).** `scripts.countdown` maps the event beat for beat onto SSX
+  3's: StartlightBegin = MakeDebounce (3 s + the node's 4.5 s after GO) + AddTexFlip (sequence, StartId 1, one frame
+  a second); StartgateOpen = Signal 301 (frame 4) + Signal 300 (speed 0). The frames: 1 on "3", 2 on "2", 3 on "1",
+  4 at GO, held 4.5 s, then the face's own material (frame 0), as in Tricky. It refuses (unsupported, with the
+  reason) a countdown that is not one frame a beat ending at GO. Game memory only (a node and its modifier).
+- Proof (final/shots 58, Megaplex race, frames every 5): before, the lamps dark through the countdown; after, red on
+  "3", red + yellow on "2", red + yellow + yellow on "1" (the camera turns away at GO). The node appears at AI tick 0.
+- **Online [verified, loopback lobby race on Megaplex, final/shots 58_..._online]:** the net race goes through the
+  same cGFGateState (pc/net/race.cpp: the pre-race, then kGFSM_Gate), so the scripts run there too: the lights' node
+  appears at AI tick 0 of the countdown and goes at tick 450 on the server and the client alike, the lamps step with
+  the beats and show green at GO. Nothing to fix. From about tick 720 the lights hold a node again, on both machines
+  alike [unverified cause: likely Tricky's collide script effect 25 (on IR instance 240), whose MakeDead takes 43
+  start-area instances, the lights among them].
+- **SSX 2000's Megaplex** is round OM's (OG.md 30.4): its lights run on IR 1.48's `countdown` behaviour (steps run
+  at 180 / 120 / 60 / 0 ticks left, the last frame held). Tricky's take SSX 3's own named functions instead: the
+  flipbook steps on its own modifier and ends with its Debounce, as Tricky's 7 s node does. Either form could carry
+  both packs (one mechanism) if the coordinator prefers.
+
+### 47.3 Garibaldi's start stands and left sign: Tricky's Race list [verified: 0x112550, 0x13af38, 0x2004f8]
+
+- **What the port shows.** The left DANGER sign (`Mdl_WarningSign_Cliff_1001`) stands without its frame and arm; at
+  the start some stand tiers are purple seat rows with no structure or crowd.
+- **Tricky's data.** The frame and arm are a separate object, `Mdl_DirectionalSignStand` (model 43); the left sign's
+  (instance 126) is in RaceMode's hide list (TRICKY.md 9.4). So are the stands' `Mdl_Crowdstand_Su_1001`,
+  `Mdl_4x4_people_1001` (and 1002 / 1003, 1008-1010) while their `Mdl_Crowdstand_S_Reset` (the seat block, a reset
+  object: slot 28, record 13) is not: e.g. at (-6774, -7518) only the seat block stays in Race.
+- **Tricky's code.** 0x112550 runs RaceMode in game modes 0, 2, 4, 7, 9 (FreerideMode in 1, 6, 8; ShowoffMode in 3,
+  5; jump table 0x364530). The list's State 2 is DeadNode (0x13af38: flags &= ~0xf0, &= ~2, |= 4); the object draw
+  (0x2004f8) needs flags & 3 == 3; the restore that sets bit 2 (0x25edf0: the flag word's halves copied, | 0x102) is
+  called from the world load (0x17e9b8, 0x263e2c) [I: before the mode event]. So in Tricky's race these objects are
+  not drawn either: no texture id, palette, blend or translucency (T5F13)
+  error was found, and the modes are from T2 (not a regression).
+- **Open:** a PS2 view of Garibaldi's start in a Race would settle whether the user's reference differs (a Showoff,
+  the port's Slopestyle, shows the full stands and the sign's stand).
+
+### 47.4 Megaplex's grates and ramp: open [verified: 0x12c7e0, 0x12ccc8; I: the trail]
+
+- `Mdl_EndFan_Grating`, `Mdl_Ramp_A`, `Mdl_Ramp_BEntrance`, `Mdl_Ramp_Fan`, the pinball dividers, objects and tunnel
+  cover carry surface word 1 (packed snow on the patches); every one of Megaplex's word-1 objects is metal-looking,
+  while its other metal objects carry 13 and the glass 5. The objects with no word (-1: walls, wedges, Tube_PlatformC)
+  get the importer's packed-snow fallback (12.3) where Tricky gives surface 10.
+- Tricky's two board-effect steps (0x12c7e0, 0x12ccc8) are spray emitters (rand 0x23d4a8, emit 0x12c190): off in
+  contact type 2 and when the surface row's +88 is below 0.02; no trail code was found. Whether Tricky's word 1 on
+  an object means snow, and what Tricky shows on these objects, needs the rows ((G2->1840)->36 + 100 x surface, +88)
+  read in the reference PCSX2, or a PS2 view of the grate: not changed (TODO.md (private notes)).
+
+### 47.5 Changed files and gates
+
+- Fork: the lights landed first (fork 65f0c940: importer 46, scripts.py `countdown`; ir.py 1.49, validate.py
+  `functions`, compile.py 60: name_hash, the global script). The Rollers follow as one commit: importer 47 (the
+  `roller` opt-in, rules `response_before_hit_script` and `roller_solid_to_rider` false), ir.py 1.51, compile.py 62
+  (behaviour v25, BEH_RULE_ROLLER_PASSES), pc/tracks/race.cpp (kRuleRollerPasses: hook object_hit), and
+  tools/online/track_check.sh --autopilot (the client's rider by the input bot; its pad script then has no changes,
+  as a scripted pad replaces the device pad).
+- Packs: every Tricky world changes (the rules word, version 25); the seven with start lights gain the global
+  script; the Roller worlds gain their scripts. SSX (2000)'s worlds keep their version and rules (by the code: the
+  bit and version 25 come only with the rule).
+- Gates (the Rollers' commit on fork 3d28569f): elf_check byte-identical; Linux -O2 / -O0 and win32 link; override 0
+  findings, fmt 0 SHORT, pun 91 283 55 0 1, offset 55 0, trap 0 / 0, ODR within the baselines; classic identical at
+  -O0 and -O2; net_selftest; the Tricky selftest; all 11 courses convert; sync tests over Garibaldi's bags (8 ticks, a
+  wrong input every 2nd rollback; dropped onto them and ridden into them): 0 failures. track_check (race, loopback,
+  0 bad hashes): Megaplex, Elysium, Garibaldi and Snowdream pass, the last three with --autopilot (Snowdream's
+  client finishes at race tick 14,842; its fixed ride, which the static bags used to stop and reset further down,
+  now passes the rolling bags and circles in a flat dip beside the finish).

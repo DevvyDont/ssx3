@@ -1823,6 +1823,18 @@ pc/tracks/snowfall.cpp (OG.md 22).*
 - pc/tracks/race.cpp reads versions 1-24: a rearmed group takes a DelayTick slot (its last start, rollback state) and
   its triggers start it again once its rearm has passed (Toggles); Countdown runs the steps (OG.md 30.4).
 
+## 55. TK: compiler 60, IR 1.49's global functions (2026-12-14)
+
+- `world_scripts` writes IR 1.49's `functions` (IR.md 56) as one global script of section 0 (`global 0:K`): its
+  function 0 stores function i + 1 in the section's global table under the name's hash (`loadfn`, `loadx`, `tset r0`,
+  as retail's global scripts do; `name_hash` is SSX 3's GetHashValue32, src/hashvalue.cpp), and each function's
+  calls name their drawn instances (no bound instance). cWScriptMan::runGlobalScripts runs function 0 at the
+  location's start; cGFGateState runs StartlightBegin and StartgateOpen by name (isFunc / runFunc). The report's
+  `functions` lists them.
+- Changed files: the seven Tricky worlds with start lights (Aloha, Elysium, Garibaldi, Megaplex, Merqury, Mesa,
+  Snowdream; their .ssb), with the importer's other round-TK changes (TRICKY.md 47) on every Tricky world. A world
+  without `functions` is unchanged by the compiler.
+
 ## 56. OM2: compiler 61, the behaviour member's version 26 (2026-12-14)
 
 - A world with a countdown step after the gate (IR 1.50, `left` < 0) gets the behaviour member's version 26: version
@@ -1830,3 +1842,12 @@ pc/tracks/snowfall.cpp (OG.md 22).*
   version byte for byte (22, 23 or 24 as before).
 - pc/tracks/race.cpp reads versions 1-26 (no world takes 25): Countdown, after the gate (AIS_Race), takes the step of
   the least `left` whose ticks (the AI's EventTimerTick) have passed and runs its script on every tick (OG.md 31.5).
+
+## 57. TK: compiler 62, the behaviour member's version 25 (2026-12-14)
+
+- The rules word's BEH_RULE_ROLLER_PASSES (1 << 25) from IR 1.51's `roller_solid_to_rider` false; a member with the
+  bit is version 25, with version 24's layout (the targets' rearm, the countdown's steps; a member with a step after
+  the gate stays version 26, which allows the rule). pc/tracks/race.cpp reads
+  versions 1-26 (kRuleRollerPasses from 25): hook object_hit clears a rolling instance's kInstCollides after
+  its first contact's response (TRICKY.md 47.1). Every Tricky world changes (its rules word); other worlds keep
+  their version byte for byte.
