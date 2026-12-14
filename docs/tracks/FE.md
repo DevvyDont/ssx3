@@ -12,6 +12,8 @@ the PS2 build gains three `PC_HOOK` lines that compile to nothing there. Base: f
   `SP_PeakList`, hidden by retail at style 0), shown and named by hook `track_packs_row`. With it focused the help line
   reads "Imported tracks: SSX (2000), SSX Tricky and custom." (it fits at 4:3 and 16:9); the right panel keeps the
   map's mountain picture (open item 5).
+- **Since round FE3 (section 7) the two screens below are one pc/ui card grid;** this list is their history (rounds
+  FE2-TP), and the route (section 2), the registry, the modes and the hooks stay as written.
 - **Screen 1, track select** (`cPCStateTrackPacks`, pc/fe/trackpacks.cpp, a `cPCStateTabbedMenu` page on the game's
   "11my_rules" screen, state id 20 as My Rules):
   - L1 / R1 tabs "SSX 2000", "Tricky", "Custom" (wrapping), the current one highlighted; it opens on the first pack
@@ -175,6 +177,79 @@ SSH (Tricky's text and pictures from the user's disc). Frames for the user: revi
    line names its own pack (round T7G: an empty Tricky tab showed the SSX (2000) line). Trick Tutorial has no picture
    (Tricky has none). Descriptions longer than 4 panel lines end in "...".
 7. **Back to Select Peak** focuses Peak 1 (retail's default), not the Track Packs row.
-8. **A Track Packs event menu from the online browser's card grid** (HUB.md 37.2): mockups only (round TH: tabs,
-   Mode and Riders filters, cards grouped Race / Slopestyle with the thumbnails, the mode pop-out; at 16:9 and 21:9;
-   pc/fe/tpmockup.cpp in a separate, non-shipping patch). Waiting on the user's call.
+8. **A Track Packs event menu from the online browser's card grid** (HUB.md 37.2): built in round FE3 (section 7)
+   from round TH's mockups, which the user approved.
+
+## 7. The card grid (round FE3, 2026-12-14)
+
+The menu of sections 1-2 rebuilt as the mockups of round TH (THUMBNAILS.md 7, the user's pick) with the online track
+browser's pieces. Same state (`cPCStateTrackPacks`, a `cFEState` now: the "11my_rules" screen as the backdrop, its
+objects hidden but the art, as the hub's pc/ui screens do), the same route, hooks, event setup, riders and rules.
+
+- **The shared pieces** moved out of pc/hub/hublobby.cpp into **pc/ui/uibrowser.h / .cpp** (HUB.md 37): the grid's
+  layout (`PcUiGridLayout`: groups side by side while a whole group fits, a wide group wraps), its scroll window,
+  headings, "more above / below" hints and focus follow; the card (`PcUiCardDraw`), the `< value >` filter
+  (`PcUiFilter`), the L1 / R1 tab strip (`PcUiTabs`) and the mode pop-out (`PcUiPopOutBegin` / `PcUiPopOutRow`).
+  The online browser draws the same frames as before (section 7.3).
+- **Layout** (the 1080-high canvas): the sheet 112-948, 1180 wide under 1600 (4:3), 1400 under 2200 (16:9), 1860 at
+  21:9 (the approved mockup; the online browser stays 1400); centred, the backdrop dimmed. Title "Track Packs", tabs
+  L1 SSX Tricky / SSX (2000) / Custom R1 (the shoulder buttons or a click), the Mode and Riders filters, the cards
+  under their headings, the pack bar at the foot when the pack has actions, the help line and the prompts below.
+- **Cards** (140 x 184): the course's thumbnail (THUMBNAILS.md), else the disc's loading picture (new
+  `PcUiPackPicture`, pc/ui/uiassets.cpp: the course's SHPS picture halved into a free atlas slot, once), else an
+  empty box; the name shrunk to fit; "N modes", or the filtered mode's name. The online browser keeps its empty box
+  for a course without a thumbnail (`PcUiThumbImage` answers thumbnails only).
+- **Groups:** a card sits under its first mode that the filters show (Race, Slopestyle, Big Air, Rival Challenge,
+  Free Ride, in that order). So Trick Tutorial is under Big Air and SSX (2000)'s Warm Up and Untracked under Free
+  Ride (the mockup simplified them), and under "With AI" Tricky's Untracked and Pipedream move to Rival Challenge.
+- **Filters** (left / right; both All as the menu opens; hidden on a tab with no courses): **Mode** All / Race /
+  Slopestyle / Big Air / Rival Challenge / Free Ride lists only the courses with that mode, and a pick plays it at
+  once. **Riders** All / With AI (Race, Rival Challenge) / Alone (Slopestyle, Big Air, Free Ride) lists only those
+  modes. The Riders split is the port's mode table, not a reading of each course: Tricky's Untracked Slopestyle runs
+  the Happiness Jam against Mac (one AI rider) and counts as Alone.
+- **Pick:** Cross on a card opens the pop-out of its modes (those the Riders filter shows; the ones the port cannot
+  start greyed with the reason, the error sound on Cross), its title the course and "Group - Pack"; or, with a Mode
+  filter, starts that mode at once. Starting is round FE2's code: My Rules (Race), Bragging Rights (Multi Play), the
+  loading screen for Free Ride. Back from My Rules reopens the menu on that course's pop-out, the mode focused.
+- **The help line** names the focused course, its game and its modes ("Garibaldi, SSX Tricky: Race, Slopestyle,
+  Free Ride."), a pop-out button's mode ("Start Slopestyle on Garibaldi."), a filter's use, or the pack bar's text.
+  Prompts: Pick / Back on the grid, Select / Back on the pack bar, Start / Tracks in the pop-out, Back alone on an
+  empty tab.
+- **The pack bar** (round TP's rows, same actions and texts): "Your SSX Tricky courses", the pack's outcome or what the
+  focused button does (amber on an error; 3 lines at most, a smaller size down to 15 when the 4:3 bar needs it), the
+  buttons on the right: Add from disc, Choose disc..., Adding n/m (Cross cancels; an orange progress line along the
+  bar), Update courses, Add the rest, Remove courses (Cross twice: "Really remove?"; moving off resets it), Looking... /
+  Waiting... (disabled). The grid refills when the manager's generation changes (converted courses appear at the end of
+  a run; a rescan replaces the track pointers, so the menu keeps engine names, never pointers).
+- **The empty Custom tab** (round TH's bug: it showed the previous course's text): "No custom courses yet." and
+  "Custom tracks appear here once compiled and mounted." in the sheet and the help line; no filters, Back only.
+  Switching tabs puts the focus on the new tab's first card (else its first pack button).
+- **Thumbnails' run:** started from this menu as before (`PcPackmanThumbs` when a course has none); the cards show
+  each as it lands (`PcUiThumbReload`).
+- **Input:** pad (d-pad / stick, Cross, Triangle, L1 / R1, left / right on a filter), keyboard (the game's mapping)
+  and mouse (hover focuses, click picks; the tabs, the filters' arrows, the more-above / below hints scroll).
+
+### 7.1 Checks (round FE3, fork edd5113a + FE3, rebased on 5b8e2731; win32 -O2 D3D11 windowed, hidden)
+
+Packs converted from the user's discs into scratch (both packs, 20 courses), thumbnails made by one
+`SSX3_THUMBS=all` run. Frames (window back buffer) in the round's scratch shots, beside the mockups.
+
+| Check | Result |
+|---|---|
+| 16:9 (1920 x 1080), 21:9 (2560 x 1080), 4:3 (1440 x 1080) | each tab, both filters, the pop-out, the empty Custom tab: aspect kept, nothing clipped |
+| Pack bar, the manager on (`SSX3_PACKS_DIR`, the release's converter layout) | Ready (Remove, "Really remove?"), Outdated with its disc (Update courses), None (Add from disc / Choose disc...), Adding 2/11 with the progress line, Cancel -> "Add the rest" (2 courses in place) |
+| A course without a thumbnail (Mesa Blanca's removed) | the disc's loading picture |
+| Scripted Windows runs, Garibaldi (autopilot) | Free Ride from the pop-out, pause > Quit > the menu back on its pop-out; Slopestyle (My Rules, the event), Quit > the pop-out again; Race: My Rules, Back > the pop-out (Race focused), Race again > the race runs (AI tick 0); Back from the menu > Select Peak > Setup Character > Select Character > Main Menu, and in again |
+| Mouse and keyboard (`SSX3_POINTER_SCRIPT`, `kb:` entries) | hover focuses a card; clicks on a tab, a card (the pop-out) and the Mode filter's arrow; the keyboard's prompts |
+| Online track browser (fake hub, `SSX3_HUB_TEST=create,open:tracks`), base exe vs FE3 at 1920 x 1080 | the SSX 3 cards, the tab strip and an empty Track Packs tab, the filters and the pop-out: the same pixels; only the rider scene and the snow behind the sheet differ |
+| Gates | elf_check byte-identical; fmt / override / trap / pun (91 283 55 0 1) unchanged; determinism audit 0 findings (-O0, -O2, both targets); ODR: see 7.2 |
+
+### 7.2 Open items
+
+1. The Riders filter's split is per mode, not per course (above: Tricky's Untracked Slopestyle has Mac).
+2. Converted courses appear when a conversion ends (or is cancelled), not one by one (the manager rescans once).
+3. Custom stays empty until custom tracks exist (PLAN.md section 9).
+4. On the first frame after a tab switch the help line is empty (the new tab's focus lands on the next frame).
+5. ODR at -O2 (win32 target build) lists 2 weak symbols outside odr_baseline_o2.txt, `~cARGBMenuItem` and
+   `~cExpandMenuItem` (src/main/debugmenu.cpp, src/util/menu.cpp): from objects FE3 does not build differently (it
+   changes pc/ only; the same two in the base build's objects); -O0 is clean (4 of 4 baselined).

@@ -2928,6 +2928,11 @@ course check, pc/net/format.cpp `CourseRuns`, too).
 - **The prompt bar:** Cross "Pick", Circle "Close" (the keyboard's prompts: K, L; the tabs U, O). Circle, Triangle
   and Escape all close it.
 
+- **Round FE3 (tracks/FE.md 7):** the browser's pieces (the grid's layout, scrolling, headings and hints, the card,
+  the filter, the tab strip, the pop-out's frame and buttons) moved to pc/ui/uibrowser.h / .cpp, shared with the
+  Track Packs event menu. The browser's frames are the same as before (FE.md 7.1: the SSX 3 cards, the tabs, the
+  filters and the pop-out; only the rider scene and the snow behind the sheet move between the runs).
+
 ### 37.3 The mode pop-out
 A panel grows out of the picked card (180 ms) beside it (left when there is no room right, up when it would leave
 the sheet): the track's name, "TYPE  -  Peak N", and a button per mode the table offers ("Race", "Backcountry Jam",
