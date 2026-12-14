@@ -21,8 +21,10 @@ Converted courses are game data from the player's disc (hard rule 1): never in g
   its JSON last (the game's Track Packs registry lists a course by its JSON), then the manifest is rewritten
   (atomically) with the courses in place. A crash, a cancel or a failed course never leaves a half-written course
   listed; a failure keeps the courses already done.
-- A course already in DIR with the same converter version and the files the manifest lists (their hashes checked) is
-  skipped, unless --force: running the command again after a failure or a cancel converts only what is missing.
+- A course already in DIR that the same converter version built (its manifest entry's "converter") with the files the
+  manifest lists (their hashes checked) is skipped, unless --force: running the command again after a failure or a
+  cancel converts only what is missing or was built by another converter (fork issue #72: an update cancelled or partly
+  failed leaves the old converter's courses, and only they are converted again).
 - The game runs this with --progress --cancel-on-eof (pc/tracks/packman.cpp): one line per event on stdout,
       pack <pack> <courses>            course <i> <n> <ENGINE> <title>     done <i> <n> <ENGINE>
       skip <i> <n> <ENGINE>            failed <i> <n> <ENGINE> <reason>    error <reason>
@@ -33,14 +35,18 @@ Converted courses are game data from the player's disc (hard rule 1): never in g
 The manifest (rounds TN and TO depend on its fields):
     {"format": 1, "pack": "tricky" | "ssx", "converter": "<converter version>", "serial": "SLUS_...",
      "tracks": {"<ENGINE>": {"title": "...", "modes": [...], "hash": "<hex>", "files": {"<name>": "<hex>", ...},
-                             "order": <n>, "clock": <1/100 s>}},
+                             "order": <n>, "clock": <1/100 s>, "converter": "<converter version>"}},
      "missing": ["<ENGINE>", ...]}
 - Round TO (the online hub reads the box's manifests: its lobbies' Track Packs tracks): "order", the course's place
   in its pack's menu (1-based: PACKS' order, its JSON's "order"); "clock", its freestyle world's Showoff clock in
   1/100 s (compile.py mode_view: the IR's race_freestyle rules.time_limit; 0 none, as Tricky's Untracked: no Showoff
   online there).
 - "converter": the BLAKE2b-256 (hex) of the converter's sources (converter_files: every .py of tools/tracks but the
-  self-tests and dev tools, and tools/pc/track_fe.py), in the content hash's layout over their relative paths.
+  self-tests and dev tools, and tools/pc/track_fe.py), in the content hash's layout over their relative paths. A
+  track's "converter" is the one that built it (round MB, fork issue #72; an entry without one, from an older
+  converter, counts as another converter's). The pack's is this run's when every course in place is its own, else
+  the first other course's in the pack's order ("" when that course's is unknown): a pack an update left half done
+  never reads as current (the game's Track Packs menu then offers Update courses again: pc/tracks/packman.cpp).
 - "hash": the track's content hash: BLAKE2b-256 over its files on the mount (content_hash: the names in sorted order,
   each as its name in UTF-8, a 0 byte, its size as 8 bytes little-endian, then its bytes). "files": each file's
   BLAKE2b-256. A track's files: <ENGINE>.JSON, <ENGINE>.SSH, <ENGINE>_F.BIG, _R.BIG, _S.BIG (those there).
@@ -365,12 +371,14 @@ def course_clock(work, engine):
         return 0
 
 
-def track_entry(worlds, engine, order=0, clock=0):
+def track_entry(worlds, engine, order=0, clock=0, version=""):
+    """Track @p engine's manifest entry; @p version: the converter that built it (fork issue #72)."""
     files = track_files(worlds, engine)
     with open(files["%s.JSON" % engine], "rb") as f:
         desc = json.loads(f.read().decode("utf-8"))
     return {"title": desc.get("title", engine), "modes": list(desc.get("modes", [])), "hash": content_hash(files),
-            "files": {n: file_hash(files[n]) for n in sorted(files)}, "order": order, "clock": clock}
+            "files": {n: file_hash(files[n]) for n in sorted(files)}, "order": order, "clock": clock,
+            "converter": version}
 
 
 def entry_intact(worlds, engine, entry):
@@ -395,6 +403,9 @@ def check_pack(out, version=None):
         return ["not a manifest of format %d" % FORMAT]
     if version and m.get("converter") != version:
         bad.append("converter %s, not %s" % (str(m.get("converter"))[:8], version[:8]))
+    if version:
+        bad += ["%s: built by converter %s" % (e, str(t.get("converter"))[:8])
+                for e, t in sorted(m.get("tracks", {}).items()) if t.get("converter") != version]
     if m.get("missing"):
         bad.append("courses missing: %s" % " ".join(m["missing"]))
     worlds = os.path.join(out, "DATA", "WORLDS")
@@ -463,7 +474,6 @@ def convert(pack, image, out, work, log_path, force=False, emit=print, runner=No
     os.makedirs(worlds, exist_ok=True)
     os.makedirs(os.path.dirname(os.path.abspath(log_path)), exist_ok=True)
     old = read_manifest(out)
-    same = old.get("pack") == pack and old.get("converter") == version and not force
     tracks = dict(old.get("tracks", {})) if old.get("pack") == pack else {}
     courses = p["courses"]
     with open(log_path, "w", encoding="utf-8", newline="\n") as log:
@@ -475,13 +485,18 @@ def convert(pack, image, out, work, log_path, force=False, emit=print, runner=No
         def manifest():
             have = {e: t for e, t in tracks.items() if os.path.isfile(os.path.join(worlds, "%s.JSON" % e))}
             missing = [p["prefix"] + c for c in courses if p["prefix"] + c not in have]
-            return {"format": FORMAT, "pack": pack, "converter": version, "serial": info["serial"],
-                    "tracks": have, "missing": missing}
+            # fork issue #72: the pack is this converter's only when every course in place is
+            other = [have[e].get("converter") or "" for e in [p["prefix"] + c for c in courses] + sorted(have)
+                     if e in have and have[e].get("converter") != version]
+            return {"format": FORMAT, "pack": pack, "converter": other[0] if other else version,
+                    "serial": info["serial"], "tracks": have, "missing": missing}
         ok = failed = 0
         try:
             for i, code in enumerate(courses, 1):
                 engine = p["prefix"] + code
-                if same and entry_intact(worlds, engine, tracks.get(engine)):
+                entry = tracks.get(engine)
+                if not force and entry and entry.get("converter") == version and \
+                        entry_intact(worlds, engine, entry):
                     emit("skip %d %d %s" % (i, len(courses), engine))
                     ok += 1
                     continue
@@ -498,7 +513,7 @@ def convert(pack, image, out, work, log_path, force=False, emit=print, runner=No
                     tracks.pop(engine, None)
                     clock = course_clock(cwork, engine)     # (round TO: before the move empties cwork's mount)
                     place_course(cwork, worlds, engine)
-                    tracks[engine] = track_entry(worlds, engine, i, clock)
+                    tracks[engine] = track_entry(worlds, engine, i, clock, version)
                     write_manifest(out, manifest())
                     ok += 1
                     emit("done %d %d %s" % (i, len(courses), engine))
