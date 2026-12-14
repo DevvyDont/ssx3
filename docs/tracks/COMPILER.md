@@ -1862,3 +1862,12 @@ pc/tracks/snowfall.cpp (OG.md 22).*
 - pc/tracks/ogcrowds.cpp reads it (from PcTracksSoundsLoad), steps the entries on presented ticks and draws them from
   the new hook track_models_render (cGame::render, after the world's models, per view) as copies of the library
   instances' records at the entries' matrices with their own material blocks (OG.md 32).
+## 59. OM4: compiler 64, the crowd member's version 2 (2026-12-14)
+
+- The `.ogc` member (COMPILER.md 58) goes to version 2: the head gets u32 the cars (20 bytes); after the records,
+  per car (68 bytes) u32[4] its parts' compiled handles (0xFFFFFFFF: none), u32 the spline id (the rail's compiled
+  spline << 8), f32 the speed (m/s), heading (rad), lead (cm) and gain, u32 the orientation, copies and AnimObject
+  type, f32 its from, to and rate, i32 the TexFlip's start and f32 its fps. A car whose rail is not in the world is
+  left out. pc/tracks/ogcrowds.cpp reads versions 1 and 2 (OG.md 33.2).
+- Megaplex's member now exists for its car and stands; the online content hash changes with it, the sim id with the
+  octocar's instances hidden.

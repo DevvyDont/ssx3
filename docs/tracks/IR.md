@@ -1221,3 +1221,13 @@ types (unique flags, finite radius > 0), the sprites, the limits and every light
   are IR instances with a model whose parts each have their own material in part order (a frame's meshes are its
   materials: the draw textures mesh 2k and 2k + 1 from slot k's flipbook picks). `ir.py` writes 1.52.0 when the
   chunk is present: Aloha, Elysium, Megaplex, Merqury, Mesa and Snow Dream.
+## 60. Schema 1.53: crowdboxes `cars` (round OM4, OG importer 25)
+
+- `crowdboxes.json` gets `cars` (OG.md 33): each SSX (2000)'s leader-following SplinePath (sequence 3) with an
+  AnimTexFlip: `car` the owner's instance id (its IR instances, the model's split parts, are IF_HIDDEN: drawn only by
+  pc/tracks), `rail` (the IR rail its spline is), `orient` (OG's 0-3), `copies`, `speed` (m/s), `heading` (rad),
+  `lead` (cm ahead of the leader) and `gain` (the gap's share a frame), `anim` (`type`, `from`, `to`, `rate`: the
+  AnimObject) and `flip` (`start`, below 0 a random frame; `fps`). Floats are float32 bit patterns in hex. A chunk may
+  now hold cars without placers.
+- validate.py: the owner has IR instances with a model, the rail exists, orientation 0-3, 1-8 copies, the anim type
+  0-2. `ir.py` writes 1.53.0 when there are cars: Megaplex only (`octocar_00`).

@@ -2710,3 +2710,115 @@ compiler 63 (COMPILER.md 58).
   (3000 ticks); net_selftest passed. Again on fork main with round TK's patch (IR 1.52, compiler 63): the
   9 courses, fmt, override, pun, trap, the Linux link, Megaplex's sync test (4000 ticks) and track_check (752
   hashes, 0 bad), elf_check.
+
+## 33. Round OM4: the octocar follows the leader (2026-12-14)
+
+Megaplex's crowd ferris wheel (`octocar_00`, fork issue #68; OG.md 30.6, 31.3, 32.3) read to the end in SLUS_200.95
+and ported as a presentation path beside round OM3's stands. OG importer 25, IR 1.53 (IR.md 60), compiler 64
+(COMPILER.md 59).
+
+### 33.1 What OG does [verified: ELF]
+
+- **The owner**: `octocar_00` (cell 38, instance 34; model 217 and its split parts 218, 219 in the IR), flags 0x1,
+  method 0: not solid (no live bit 0x80), so no collision. Its slot-0 chain (effect 57): an AnimTexFlip (node 259)
+  and a SplinePath (record 1, node kind 1) on spline 0, sequence 3, orientation 1, 1 copy, 5 m/s, heading 0. It is
+  the only sequence-3 SplinePath on the 9 courses.
+- **SplinePath** (ctor 0x1e6b68): +12 the sequence (0 end, 1 wrap, 2 bounce, 3 the leader's), +16 the orientation, +20
+  the copies, the speed m/s x 100 / 60 (cm a frame, +76), +28 the heading (rad). Its update (0x1e7130, each frame): the
+  distance (+80) goes up by the speed; at or past the length (+120) sequence 3 sets the speed to 0 (0x1e71f4); only a
+  solid owner computes its copies' places there.
+- **The draw** (0x1e7628, per view): for an owner that is not solid, while the spline's box is in view (0x218ad0),
+  the copies' places and tangents (0x1e72d0) and, for sequence 3, the speed (0x1e7538). So the car moves on the
+  speed last taken while its spline was in view.
+- **The speed** (0x1e7538): the leader is the rider with the least distance left (+156; the first of equals) in the
+  game's rider list; speed = (the leader's position . T + 6000 cm (gp-22424) - the car's . T) / 10, T the unit
+  tangent at the car (0x218a00 -> 0x218710: the cubic's derivative scaled by 1 / its length, vrsqrt). The car closes
+  a tenth of the gap a frame toward 60 m ahead of the leader along the spline's tangent; behind, it backs up.
+- **The spline** (0x218a00): a distance past the length wraps (t -= length while t >= length); below 0 the first
+  segment's cubic goes on (no wrap). With the speed 0 at the end only until the next draw retakes it, the car runs
+  on past the end and is drawn wrapped from the start (spline 0: 1,951.5 m, the race 4.5 km).
+- **The copy's matrix** (0x1e7370, 0x1e7628): yaw = +28 + pi / 2 - atan2(T.y, T.x); orientation 1 and 3 take no
+  pitch; drawn with S x A, S turning the model's y up (rows (1 0 0), (0 0 1), (0 -1 0)).
+- **AnimTexFlip** (node 259, ctor 0x19ee90): an AnimObject (type 1 cycle, from -1, to -1, rate 1) and a TexFlip
+  (start -1: a random frame 1-7; 9 frames a second). Model 217's keys: 7.733 s, every mesh animated.
+
+### 33.2 The port
+
+- **Importer** (ogcrowds.py `cars`): the owner's instances (217-219) hidden (IF_HIDDEN: the world never draws them);
+  `crowdboxes.json` (IR 1.53) gets `cars`: the owner's id, its rail (spline 0 is IR rail 0), the orientation,
+  copies, speed, heading, the lead (6000 cm) and gain (0.1), the AnimObject and the TexFlip. Its chain is no longer
+  counted unsupported (ogscripts: the AnimTexFlip beside a sequence-3 SplinePath).
+- **Compiler**: the `.ogc` member's version 2 (COMPILER.md 59).
+- **pc/tracks/ogcrowds.cpp**: the car in host memory. Its distance, animation time and flip frame step on presented
+  ticks (hook tick_end, not in a rollback's re-simulation; a smaller AI tick, the race's restart, starts it again from
+  the record's speed). The draw (hook track_models_render, per view) is OG's: while the spline (cSpline isVisible) is in
+  view, the place and unit tangent (cSpline getPos, below 0 the first segment's), the speed from the presented riders'
+  mDistToFinish and mPosition (read only), then each part drawn as a copy of its instance at S x the chair lifts' matrix
+  (cMultiSplineModifier's heading from the tangent, turned by 90 degrees + the record's heading about z first, the
+  importer's rule for AddMultiSpline), its meshes' matrices from the model's animation (cMeshAnimFrame at the
+  AnimObject's time: SSX 3's updateCycle, from the animation's start to the model's length at rate x 30 frames a second)
+  and its flipbooks at the TexFlip's frame. No game memory written, no state hash, no rollback state.
+- **Before the go** [I]: the car follows the riders from the world's start, as OG's does. In the port's race intro
+  the riders' places are not yet at the start line for the first ticks (the log: the leader about 500 m away, down the
+  course), so the car runs out along its spline (204 m at tick 596) and comes back near its home (62 m past the
+  spline's start, where OG places it; 66 m at tick 896) before the go. OG's riders wait at the start; left as is.
+- **Content hash and sim id**: the `.ogc` member changes Megaplex's online content hash; the octocar's instances,
+  hidden, change its sim id (they are not solid: no collision either way).
+
+### 33.3 Gates
+
+- The 9 courses import, validate (clean) and compile; IR 1.53 on Megaplex (its crowdboxes: 34 placers, 408 records,
+  1 car; its octocar chain no longer in the unsupported list), 1.52 on the 5 other courses with stands, 1.44 on
+  Pipe Dream, Untracked and Warm Up (unchanged).
+- Megaplex's race on the Linux host (scratch cameras, never delivered): a fixed camera on the octocar's home, before
+  (the wheel parked there all race, its arms still) and after (it comes in, then leaves along its rail ahead of the
+  leader); a camera beside the car over 90 s of race (its arms turning, the rail under it, the course below); the
+  log every 300 ticks: its distance, speed (-7 to 69 cm a frame) and the leader's index changing (2, 3, 1) as it
+  follows. Past the spline's end (tick 5996) it runs on wrapped from the start, as OG's.
+- The sync test (Megaplex, 4000 ticks: 0 failures over 4171 rollbacks); track_check's loopback race (-O2): Megaplex
+  752 hashes, Aloha 430, Merqury 912, 0 bad each (the car loaded on the client and the server). The classic race
+  identical at -O0 and -O2 (3000 ticks); net_selftest passed.
+- fmt, override (197 hooks, 0 findings), trap 0, ODR within the baseline (-O0 4 of 4, -O2 5 of 9), pun_check 91 283
+  55 0 1; Linux -O0 / -O2 and win32 link; elf_check byte-identical.
+
+### 33.4 The conveyors (#69): read further, not ported [verified: ELF, data]
+
+Round OM4 ended with the octocar; the conveyors (31.4) were read to the end of their nodes for the round that ports
+them. What they need, all simulation (a rider rides the boosts): state in the sim page, rollback, state hashes.
+
+- **Node record** (0x1234c8): if the owner has a node: a State (kind 5) is skipped; a node whose vtable +96/+100
+  returns nonzero is retriggered (+112/+116) by a record of its own kind, else replaced; the base answer (0x122ca0,
+  0) keeps a node of the same kind and replaces one of another kind. Record 9's startstop(0) is the node's die
+  without slot 3 (vtable +176, arg 0).
+- **Counter** (node 6, ctor 0x122790; vtable 0x2a8ac8): +52 the count (record +8), +54 a bitmask (0), +56 the life
+  in ticks (record +12 s x 60). Signal (0x1229d8): the bit is the arg 1.0 -> 1, 2.0 -> 2, 3.0 -> 4, 4.0 -> 8, else
+  0; signal 1 counts once per bit (mask), signal 2 only in order (arg 1, or the previous bit set), signal 3 always;
+  other signals to the base (0x122340: 7 / 8 the owner's flag 0x800). A count goes down by 1. Update (0x122860):
+  at 0 the owner's slot 4 runs (0x222970 -> 0x124338), then die(0); else the life counts down, at 0 die(1): slot 3
+  if the owner has one (its startstop(0) deletes the node), else the owner's live flags cleared and the node deleted.
+- **Boost** (node 7, ctor 0x127240): +96 the mode, +88 the life (s x 60), +92 the timer (the life in mode 1, else 0).
+  Update (0x127440): mode 1 pushes riders in contact (0x1223c8) and lives while the timer >= 1 or a rider touches it
+  this frame, else die(1); mode 0 pushes unless paused (timer > 0). Same-kind records keep the running Boost.
+- **AnimDelta** (node 257, 0x19e5e0): +104 the frames left; the animation steps (0x19d348) only while > 0, minus
+  |rate| a frame; signal 2 adds the arg's frames (0x19e770). The buttons: signal 2 x 10 down, then back.
+- **UVScroll** (node 10, ctor 0x128748; vtable 0x2a98c8): +56 the duration (s x 60), at 0 die(1) (the belt's slot
+  3); signals 1 / 2 the u / v speed ([-1, 1]), 3 / 4 TimeOn / TimeOff ([0, 60]: both <= 0, no scroll), 5 / 6 the
+  +60 / +64 ([-4, 4]).
+- **Megaplex's wiring** (slots.py): triggers A1-A3 (Debounce -1) each signal 1 with 1 / 2 / 3 a Counter (3, 5 s) on
+  `ConveyorSides_05` and press their buttons (`ButtonPurple_02` / `01` / `66`: AnimDelta, signal 2 x 10, sound 51).
+  Full: slot 4 (effect 99) a Boost (mode 1, 3 s, 18 m/s along (-0.997, -0.078, 0)) on `ConveyorBoostA_00`, the
+  ramp `dynrampconveyor_00` (AnimObject once, sound 96), the belt `ConveyorYMainB_02` (UVScroll, 3 s). Timed out
+  (slot 3, effect 103) or the ramp's end (effect 107): signal 2 x 10 to the 3 buttons (they rise), startstop(0);
+  the buttons' own end (slot 3) sets their trigger's State 0 (armed again). B1 / B2: a Counter (2, 5 s) on
+  `ConveyorSides_04`, effect 121: 20 m/s on `ConveyorBoostB_00`, `dynrampconveyor_01`, `ConveyorGMainB_02`, buttons
+  05 / 04. C1 and D1 (Debounce 3) directly: 23 and 25 m/s on `ConveyorBoostC_00` / `D_00`, their ramps
+  (`dynrampconveyor_02` / `03`), C's button 06 and belt `ConveyorYMainC_01`. `fantrigger_00` (Debounce 8, effect
+  65): button `ButtonBlue_05`, `bigfan01Blade_00` signal 1 x 5, `fanlift_00` and `fanboostA_00` Boosts (mode 0, 5 s)
+  with a signal 1 x 0, `fanboostB_00` (mode 1, 5 s, 50 m/s along -x), `ConveyorGMainA_00` signals 3 / 4 = 0 (stopped),
+  `ConveyorYMainA_00` UVScroll 5 s whose end (slot 3, effect 61) restarts `ConveyorGMainA_00` (signal 3 = 1) and
+  sprays the fans.
+- **The port today**: the buttons run their start scripts (round OM); the Counters, the Boosts on other objects and
+  the timed UVScrolls do not translate; A and B fire once. The plan: the Counters, timed Boosts (mode 1 with its
+  contact extension, mode 0 paused) and the belts' timers in the sim page (pc/tracks race.cpp, behaviour member
+  version 27), slot 3 / slot 4 outcomes as world scripts (StartGroup), the triggers re-armed when their buttons
+  are back up (the AnimDelta's 20 + 20 ticks).
