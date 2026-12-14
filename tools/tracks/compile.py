@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 62   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 63   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -143,6 +143,8 @@ COMPILER_VERSION = 62   # bumped when the output for the same IR changes (2: T2'
                         # start lights off; round OM2, COMPILER.md 56)
                         # 62: the behaviour member's version 25: the rules word's BEH_RULE_ROLLER_PASSES (IR 1.51's
                         # roller_solid_to_rider false; TK, COMPILER.md 57): the Tricky worlds
+                        # 63: IR 1.52's crowdboxes as the .ogc member (SSX 2000's CrowdBox stands: pc/tracks/
+                        # ogcrowds.cpp; round OM3, COMPILER.md 58)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
@@ -1507,6 +1509,9 @@ def main():
         return 1
     if scn:
         members.append(scn)
+    ogc = PTC.crowdbox_member(ir, low, lay["stats"].get("handles_ir"))     # SSX 2000's crowd stands (round OM3)
+    if ogc:
+        members.append(ogc)
     try:
         lfx = PTC.lens_member(ir, low)      # the lights' lens effect (round R2K)
     except PTC.PtcError as e:

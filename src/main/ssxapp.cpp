@@ -3673,6 +3673,7 @@ bool cGame::render()
         GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x80;
         AI->render();
         cGame_renderModels(this, world);
+        PC_HOOK(track_models_render, this, i);  // PC: SSX (2000)'s crowd stands (pc/tracks/ogcrowds.cpp)
         cGame_renderFogVolumes(this, world);
         cGame_renderLightHalos(this, world, i);
         PC_HOOK(track_lens_render, this, i);    // PC: an imported track's Tricky light lens effect (pc/tracks/lens.cpp)

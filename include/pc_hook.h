@@ -615,6 +615,9 @@ PC_HOOK_DECL(track_particles_render, (struct cGame* game));
 /* Tricky's per-light lens effect (pc/tracks/lens.cpp, round R2K; docs/tracks/TRICKY.md 38): track_lens_render
  * (cGame::render, after SSX 3's light halos, per view) draws an imported track's lights' ring, glow and star. */
 PC_HOOK_DECL(track_lens_render, (struct cGame* game, int view));
+/* SSX (2000)'s crowd stands (pc/tracks/ogcrowds.cpp, round OM3; docs/tracks/OG.md 32): track_models_render
+ * (cGame::render, after the world's models, per view) draws an imported track's CrowdBox rows of library models. */
+PC_HOOK_DECL(track_models_render, (struct cGame* game, int view));
 /* The online hub's rider scene (round H4, pc/hub/hubscene.cpp; docs/online/HUB.md section 17): a profile index from
  * kPcHubLookProfile (8) up names a scene rider's look (a lobby member's character and gear), not a saved profile.
  * look_profile (cBEBoltInterface::getCharProfile) sets *record to that look's character record; for any other index

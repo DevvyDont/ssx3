@@ -236,15 +236,16 @@ def turn_matrix(m):
 
 
 def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=frozenset(), reports=frozenset(),
-          cracked=frozenset(), spline_owners=frozenset()):
+          cracked=frozenset(), spline_owners=frozenset(), crowd_placers=frozenset()):
     """Fills @p out's 1.1 chunks from @p track's .wdx / .wdf / .wdr / .wfx / _sky.mdr. @p tex_base: the IR index of
     each texture file's first shape; @p n_tex: their shape counts. @p twins: the (cell, index) of undrawn junk twins
     kept as hidden instances with their models (the debris: ogbehaviours.twins, round T7G). @p passes: the solid
     objects a rider passes through (ogbehaviours.passes: no walls); @p reports: those whose hits run a collide script
     (ogbehaviours.rollers: IR 1.30 `report`; round T7I); @p cracked: the solid objects that crack and break
     (ogbehaviours.cracked: a hit record, HIT_PART; round T7S). @p spline_owners: the SplinePath owners (ogscripts.
-    spline_owners: their models turned as OG draws the copies; round TF2). The Showoff tail (showoff_tail) is
-    freestyle only. Returns the stats."""
+    spline_owners: their models turned as OG draws the copies; round TF2). @p crowd_placers: the CrowdBox placers
+    (ogcrowds.placers), never drawn: their node clears the shown bit (0x12b8e0), its rows are crowdboxes.json (round
+    OM3). The Showoff tail (showoff_tail) is freestyle only. Returns the stats."""
     import ir as irmod
     up = track.name
     w = wdx.read(track.member('.wdx'))
@@ -427,7 +428,7 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
         sid = 'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k)
         if not 0 <= ins['model'] < len(models):
             raise ObjectsError('%s: model %d of %d' % (sid, ins['model'], len(models)))
-        drawn, solid = bool(ins['flags'] & F_DRAWN), bool(ins['flags'] & F_SOLID)
+        drawn, solid = bool(ins['flags'] & F_DRAWN) and (cell, k) not in crowd_placers, bool(ins['flags'] & F_SOLID)
         chains += ins['next'] != -1 or ins['prev'] != -1
         rec = -1
         if solid and ins['method'] in (M_MESH, M_BOX, M_BODY):

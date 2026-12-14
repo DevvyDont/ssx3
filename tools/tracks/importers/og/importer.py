@@ -28,6 +28,7 @@ import bigf  # noqa: E402
 import disc as discmod  # noqa: E402
 import ogaip  # noqa: E402
 import ogbehaviours  # noqa: E402
+import ogcrowds  # noqa: E402
 import ogscripts  # noqa: E402
 import ogsounds  # noqa: E402
 import ograce  # noqa: E402
@@ -42,7 +43,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 23           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 24           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -98,6 +99,8 @@ IMPORTER_VERSION = 23           # 1: the first slice (round T7A): terrain, light
                                 # step after the gate, IR 1.50) and Merqury's four lights; the own-hit animations
                                 # (the barrier pads' AnimCombo signal 3, the flippers', tiki pointers', signs' and
                                 # gargoyles' AnimObject) as collide scripts
+                                # 24: round OM3 (OG.md 32): the CrowdBox stands (ogcrowds.py, IR 1.52's
+                                # crowdboxes chunk); the placers' own models no longer drawn
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -344,7 +347,7 @@ def build(track, keep_shown=frozenset()):
     track.stats = ogobjects.build(track, out, tex_base, counts, unsupported, ogbehaviours.twins(fx_, inst_),
                                   ogbehaviours.passes(fx_, inst_), set(ogbehaviours.rollers(fx_, inst_)) |
                                   set(ogbehaviours.hit_anims(fx_, inst_)), set(crk),
-                                  ogscripts.spline_owners(fx_, inst_))
+                                  ogscripts.spline_owners(fx_, inst_), set(ogcrowds.placers(fx_, inst_)))
 
     a = ogaip.read(track.member('.aip'))
     lanes = ogaip.lanes(a)[:LANES_USED]
@@ -371,6 +374,9 @@ def build(track, keep_shown=frozenset()):
                                                            list(ogobjects.instances(track.member('.wdf'), w)),
                                                            track.names(), ir_ids, unsupported, out.provenance,
                                                            handled)
+    # the crowd stands (IR 1.52; OG.md 32): the CrowdBox placers' rows of library models
+    out.crowdboxes = ogcrowds.build(up, fx_, inst_, track.names(), ir_ids, unsupported,
+                                    out.provenance.setdefault('crowdboxes', []))
     # the sounds (IR 1.36; OG.md 19): the course bank's patches the hit chains and the particles' box rows play, and
     # the hit chains' boxes; a Cracked break's sound is its expire script's PlayAudio (ogscripts)
     handled |= {(ck, ogbehaviours.BREAK_SLOT) for ck in crk}

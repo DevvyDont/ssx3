@@ -230,3 +230,39 @@ def lens_member(ir, low):
     head = LFX_HEAD.pack(b"PCTL", LFX_VERSION, len(c["types"]), len(c["sprites"]), len(c["lights"]), w, h,
                          c["per_view"], c["sample"][0], c["sample"][1], f32(c["max_depth"]))
     return ("data/worlds/%s.lfx" % low, head + body + px)
+
+
+OGC_VERSION = 1
+OGC_HEAD = struct.Struct("<4sIII")
+OGC_PLACER = struct.Struct("<16f6ff6H")
+OGC_RECORD = struct.Struct("<f9I")
+
+
+def crowdbox_member(ir, low, handles_of):
+    """data/worlds/<world>.ogc for IR @p ir's crowdboxes chunk (IR.md 59), or None (round OM3; COMPILER.md 58).
+    Little-endian: "PCTO", u32 version 1, u32 the placer count, u32 the record count; per placer (104 bytes): f32[16]
+    its matrix (row vectors), f32 its box min[3] and max[3], f32 the row step (cm), u16 the first record and u16 the
+    record count of each of its three lists (OG's level 2, 1, then any other: rows of 4, 2 and 1 models); per record
+    (40 bytes): f32 the cumulative pick weight, u32[9] the compiled handles of its frames' instances (the base, then
+    8; 0xFFFFFFFF: an instance not in this world, drawn as nothing). A world whose placers' frames are all left out
+    gets no member."""
+    c = ir.crowdboxes
+    if not c or not c.get("placers"):
+        return None
+    f = lambda x: struct.unpack("<f", struct.pack("<I", int(x, 16)))[0]
+    ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
+    hnd = lambda i: ((handles_of or {}).get(ids.get(i)) or [0xFFFFFFFF])[0]
+    places, recs, drawn = [], [], 0
+    for p in c["placers"]:
+        heads = []
+        for lst in p["levels"]:
+            heads += [len(recs), len(lst)]
+            for r in lst:
+                hs = [hnd(i) for i in r["frames"]]
+                drawn += sum(h != 0xFFFFFFFF for h in hs)
+                recs.append(OGC_RECORD.pack(f(r["weight"]), *hs))
+        places.append(OGC_PLACER.pack(*[f(x) for x in p["matrix"] + p["min"] + p["max"]], f(p["row"]), *heads))
+    if not drawn:
+        return None
+    return ("data/worlds/%s.ogc" % low, OGC_HEAD.pack(b"PCTO", OGC_VERSION, len(places), len(recs)) +
+            b"".join(places) + b"".join(recs))

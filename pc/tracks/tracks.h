@@ -157,6 +157,14 @@ int PcTracksBigMember(const char* path, const char* want, unsigned int* off, uns
 void PcTracksCrowdsLoad(const char* world, const char* path);
 void PcTracksCrowdsClear(void);
 void PcTracksCrowdsTick(struct cGame* game);
+/**
+ * SSX (2000)'s crowd stands (pc/tracks/ogcrowds.cpp, round OM3; docs/tracks/OG.md 32). PcTracksOgCrowdsLoad: world
+ * @p world's .ogc member (from PcTracksSoundsLoad); PcTracksOgCrowdsClear: none; PcTracksOgCrowdsTick (from
+ * PcTracksSoundsTick, presented ticks only): the entries' step. The draw is hook track_models_render.
+ */
+void PcTracksOgCrowdsLoad(const char* world, const char* path);
+void PcTracksOgCrowdsClear(void);
+void PcTracksOgCrowdsTick(void);
 const struct tMaterialBlockRecord* PcTracksCrowdMaterial(const struct tInstanceRecord* inst,
                                                          const struct tMaterialBlockRecord* material);
 /**

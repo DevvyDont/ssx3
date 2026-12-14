@@ -120,6 +120,7 @@ game_render_top	src/main/ssxapp.cpp:cGame::render	online: the intro skip's fade 
 game_render_views	src/main/ssxapp.cpp:cGame::render	online: the wait at the load barrier shows the countdown's camera behind the local rider (pc/net/prerace.cpp)	-
 track_particles_render	src/main/ssxapp.cpp:cGame::render	an imported track's Tricky particle emitters, after SSX 3's own particles (pc/tracks/particles.cpp); a Jam's take bursts (pc/net/jampickups.cpp, round PM)	-
 track_lens_render	src/main/ssxapp.cpp:cGame::render	an imported track's Tricky light lens effect (ring, glow, star), after SSX 3's light halos, per view (pc/tracks/lens.cpp)	-
+track_models_render	src/main/ssxapp.cpp:cGame::render	an imported SSX (2000) track's crowd stands (its CrowdBox rows of library models), after the world's models, per view; presentation only (pc/tracks/ogcrowds.cpp; round OM3)	-
 look_profile	src/be/belibrary.cpp:cBEBoltInterface::getCharProfile	the online hub's scene riders: profiles 8 and up are lobby members' looks, not saved profiles (pc/hub/hubscene.cpp)	-
 bolt_db_keep	host/drafts/func_0014C7A0.cpp:func_0014C7A0	an online race's humans keep their shown gear in the load's cut of the bolt database, past players 0 and 1's characters (pc/net/race.cpp)	-
 freeroam_section	src/seg/seg_1FBE38.cpp:SectionFunc	a multi-rider free ride: a world script's Section Load / Activate becomes that rider's location (the world is every rider's); UserSelect ignored (pc/net/freeride.cpp); a Marathon run's world too (round MR, pc/net/marathon.cpp)	freeride

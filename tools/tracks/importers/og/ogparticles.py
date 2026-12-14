@@ -201,7 +201,8 @@ def walk(fx, e, owner, frames=0, depth=0, out=None, lost=None, gate=None, tests=
             kind = struct.unpack_from('<i', b, 0)[0]
             if kind == EMITTER and len(b) >= DATA_AT + DATA_SIZE:
                 out.append((owner, e, b, frames, gate))
-            elif kind != SPLINE_PATH:       # a SplinePath: ogscripts.py's (AddMultiSpline, round T7Q; OG.md 24.2)
+            elif kind not in (SPLINE_PATH, SCRIPT):     # a SplinePath: ogscripts.py's (AddMultiSpline, round T7Q;
+                # OG.md 24.2); a Script: ogcrowds.py's (the CrowdBox stands, round OM3; OG.md 32)
                 lost['%s records' % KIND_NAMES.get(kind, 'particle kind %d' % kind)] += 1
     return out, lost
 

@@ -73,6 +73,7 @@ UNKNOWN, UNKNOWN_NODE = 1000, 2000     # an unmapped OG record type T / node kin
 T_NODE, T_SIGNAL, T_WAIT, T_APPLY = 0, 3, 4, 7      # Tricky's record types (importers/tricky/scripts.py)
 PARTICLE, SPLINE_PATH, T_PARTICLE = 1, 1, 2    # OG's record 1 of kind 1 (+4): a SplinePath (0x1e6b68); Tricky's
 DEBOUNCE = 2                    # OG's Debounce node (0x126a10): the SplinePath's keep-alive (below)
+CROWDBOX = 17                   # OG's CrowdBox node (0x12b858): its chain is ogcrowds.py's (round OM3)
 # OG's SplinePath orientation (+16; 0x1e7370: 2 and 3 take no heading, 1 and 3 no pitch) -> SSX 3's AddMultiSpline
 # Orient (kSplineOrient_None 0, Pitch 1, Heading 2, HeadingPitch 3)
 SPLINE_ORIENT = {0: 3, 1: 2, 2: 1, 3: 0}
@@ -243,6 +244,8 @@ def adapt(fx, instances, rollers=None, shared=None):
                 kind = struct.unpack_from('<i', b, 4)[0] if t == NODE and len(b) >= 8 else -1
                 r = _rec(UNKNOWN_NODE + kind if kind >= 0 else UNKNOWN + t, b'')
             out.append(r)
+        if any(struct.unpack_from('<i', r, 0)[0] == UNKNOWN_NODE + CROWDBOX for r in out):
+            out = []            # the CrowdBox stands: ogcrowds.py's (crowdboxes.json, round OM3; OG.md 32)
         if any(struct.unpack_from('<2i', r, 0) == (T_PARTICLE, 52) for r in out):
             # a Debounce of -1 s beside a SplinePath is its keep-alive (0x1e7298: the path ends when its owner holds
             # no node; a Debounce of 0 frames or fewer never ends, OG.md 19.2): SSX 3's MakeObject holds the path

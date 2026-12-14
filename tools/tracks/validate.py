@@ -944,6 +944,42 @@ def check_crowds(ir, errs, info):
     info.append("crowds: %d instances, %d materials" % (len(c.get("instances", [])), len(c.get("materials", []))))
 
 
+def check_crowdboxes(ir, errs, info):
+    """IR 1.52's crowdboxes chunk (IR.md 59): each placer a 16-float matrix, a box, a row step, three levels of at most
+    4 records each (a weight, 9 frames that are IR instances with a model), one record at least; the frames' models
+    have one material a part, in part order (a frame's materials are its meshes': the flips the draw picks)."""
+    c = ir.crowdboxes
+    if c is None:
+        return
+    hexf = lambda v: isinstance(v, str) and len(v) == 8 and all(ch in "0123456789abcdef" for ch in v)
+    ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
+    bad, n = None, 0
+    for p in c.get("placers", []):
+        lv = p.get("levels", [])
+        if len(p.get("matrix", [])) != 16 or len(p.get("min", [])) != 3 or len(p.get("max", [])) != 3 or \
+                not all(hexf(v) for v in p["matrix"] + p["min"] + p["max"] + [p.get("row")]) or \
+                len(lv) != 3 or not any(lv) or any(len(x) > 4 for x in lv):
+            bad = p.get("placer")
+            break
+        for r in (r for x in lv for r in x):
+            n += 1
+            fr = r.get("frames", [])
+            if not hexf(r.get("weight")) or len(fr) != 9 or any(f not in ids for f in fr):
+                bad = p.get("placer")
+                break
+            for f in fr:
+                mi = ir.instances[ids[f]][17] if ids[f] < len(ir.instances) else -1
+                parts = [q["material"] for nd in ir.models[mi]["nodes"] for q in nd["parts"]] if mi >= 0 else None
+                if parts is None or parts != list(range(len(ir.models[mi]["materials"]))):
+                    bad = "%s (frame %s)" % (p.get("placer"), f)
+                    break
+        if bad:
+            break
+    if bad:
+        errs.append("crowdboxes.json: placer %s" % bad)
+    info.append("crowdboxes: %d placers, %d records" % (len(c.get("placers", [])), n))
+
+
 def check_scripts(ir, errs, info):
     """IR 1.7's scripts chunk (IR.md 18): every call names a world-script function and its fields (wscript.CFUNCS)
     with values of their types; instance references resolve; bindings name an IR instance once, with script indices
@@ -1015,6 +1051,7 @@ def validate_ir(ir, d, quiet=False, course=None, sky=None):
     check_scripts(ir, errs, info)
     check_sounds(ir, errs, info)
     check_crowds(ir, errs, info)
+    check_crowdboxes(ir, errs, info)
     check_particles(ir, errs, info)
     check_screens(ir, errs, info)
     check_lens(ir, errs, info)

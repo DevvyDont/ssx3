@@ -93,6 +93,8 @@ SCHEMA_150 = "1.50.0"        # written when a countdown step runs after the gate
                              # lights off 4.5 s after the go; round OM2, IR.md 57)
 SCHEMA_151 = "1.51.0"        # written when the manifest's rider_rules has roller_solid_to_rider (Tricky's rolling
                              # objects pass the riders; round TK, IR.md 58)
+SCHEMA_152 = "1.52.0"        # written when the crowdboxes chunk is present (SSX 2000's CrowdBox stands: rows of
+                             # library models drawn at their placers; round OM3, IR.md 59)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -224,6 +226,8 @@ CHUNKS = {
     # schema 1.29
     "lens.json": ("lens", "render"),
     "lens.bin": ("blob", "render"),
+    # schema 1.52
+    "crowdboxes.json": ("crowdboxes", "render"),
 }
 CHUNKS_11 = ("models.json", "vertices.bin", "instances.bin", "colors.bin", "collision.json", "cvertices.bin",
              "cfaces.bin", "rails.json")
@@ -357,6 +361,7 @@ class IR:
         self.screen_frames = None   # schema 1.19: screens.bin's bytes (the video's frames, RGBA5551)
         self.lens = None            # schema 1.29 (IR.md 37): lens.json's object (lights, sprites, image), or None
         self.lens_image = None      # schema 1.29: lens.bin's bytes (the image's RGBA8, PS2 alpha)
+        self.crowdboxes = None      # schema 1.52 (IR.md 59): crowdboxes.json's object (the CrowdBox placers), or None
 
     def has_objects(self):
         return bool(self.models or self.instances or self.collision["models"] or self.collision["records"] or
@@ -439,6 +444,8 @@ def encode_files(ir):
     if ir.lens is not None:
         files["lens.json"] = canonical_json(ir.lens)
         files["lens.bin"] = pack_chunk("blob", 1, bytes(ir.lens_image or b""))
+    if ir.crowdboxes is not None:
+        files["crowdboxes.json"] = canonical_json(ir.crowdboxes)
     for key, name in (("models", "models"), ("instances", "instances"), ("collision", "collision"),
                       ("rails", "rails"), ("wscript", "wscript")):
         if key in nat and name in NATIVE_11:
@@ -626,7 +633,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_151 if _has_151(ir) else SCHEMA_150 if _has_150(ir) else SCHEMA_149 if _has_149(ir) else \
+    m["schema"] = SCHEMA_152 if ir.crowdboxes is not None else \
+        SCHEMA_151 if _has_151(ir) else SCHEMA_150 if _has_150(ir) else SCHEMA_149 if _has_149(ir) else \
         SCHEMA_148 if _has_148(ir) else SCHEMA_147 if _has_147(ir) else \
         SCHEMA_146 if _has_146(ir) else SCHEMA_145 if _has_145(ir) else SCHEMA_144 if _has_144(ir) else \
         SCHEMA_143 if _has_143(ir) else \
@@ -774,6 +782,8 @@ def read(d, check_canonical=False):
             raise IRError("lens.json without lens.bin")
         ir.lens = _load_json(listed["lens.json"], "lens.json")
         ir.lens_image = unpack_chunk(listed["lens.bin"], "blob", 1)
+    if "crowdboxes.json" in listed:
+        ir.crowdboxes = _load_json(listed["crowdboxes.json"], "crowdboxes.json")
     for name in NATIVE_11:
         n = "native/%s.json" % name
         if n in listed:

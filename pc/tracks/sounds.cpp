@@ -864,6 +864,7 @@ extern "C" void PcTracksSoundsLoad(const char* world, const char* path)
     unsigned int off = 0, len = 0, boff = 0, blen = 0;
     PcTracksSoundsClear();
     PcTracksCrowdsLoad(world, path);
+    PcTracksOgCrowdsLoad(world, path);
     PcTracksParticlesLoad(world, path);
     PcTracksScreensLoad(world, path);
     PcTracksLensLoad(world, path);
@@ -1067,6 +1068,7 @@ extern "C" int PcTracksSoundsCheer(int view)
 extern "C" void PcTracksSoundsClear(void)
 {
     PcTracksCrowdsClear();
+    PcTracksOgCrowdsClear();
     PcTracksParticlesClear();
     PcTracksScreensClear();
     PcTracksLensClear();
@@ -1182,6 +1184,7 @@ extern "C" void PcTracksSoundsTick(struct cGame* game)
         return;
     sSnd.presented++;
     PcTracksCrowdsTick(game);
+    PcTracksOgCrowdsTick();
     PcTracksParticlesTick(game);
     PcTracksScreensTick(game);
     if (!sSnd.loaded)
