@@ -799,3 +799,81 @@ the computer at 15733, back to the local finish at 19523. Frames in `review/cf/`
 The log of the fix's run: `the HUD's finish message (a time or score) not shown over rider 1 (the panel switched to
 rider 1, its final score 0x09090909)` at each switch to the human, and `... over rider 5 (the panel kept on rider 0,
 its final score 0x0000399c)` for the computer (14,748 ticks: the local rider's 4:05).
+
+## 15. The spectator's HUD (round SU, 2026-12-13; fork issues #57, #61, #62)
+
+From the user's 0.7.2 play-test. Three presentation fixes, host build only. Nothing the simulation reads changes.
+
+**Fork issue #62: the course-progress strip at 100% while watching a computer.**
+- Cause: a watched computer leaves the HUD's panel on the local rider (13.4: a computer has no `cRiderMetrix`).
+  `cOVStateHUD1P::onRender2D` draws the strip (`cHUDRadar::renderTracker`) for the panel's rider, so it showed the
+  local rider, past the line: 100%. A watched human's panel is its own, so its strip was right.
+- Fix: hook `net_tracker_rider` (in the draft `host/drafts/cOVStateHUD1P_onRender2D.cpp`, before the strip draws;
+  `pc/net/spectate.cpp`). While this machine watches a rider, the strip shows that rider:
+  - its percentage;
+  - the strip's window around it;
+  - its mark as the viewer's red chevron. The local rider then shows as another human, in its slot colour, as when
+    watching a human.
+- `onUpdate` updates the strip's slots (every rider's distance) for all riders either way.
+- The rest of a computer's panel (place, speed, boost meter, points) still does not show (TODO.md (private notes)).
+
+**Fork issue #61: the race clock drawn stretched while watching a computer.**
+- Cause: `cOVStateHUD1P::renderTime1` sets no draw layer. The clock (element 0x1A, drawn after the panels) takes the
+  last element's layer.
+  - Watching a human, that is one of the human's panel elements (a 2D layer: the table's are 10 and up).
+  - Watching a computer, the local rider's finished panel draws nothing. `onUpdate`'s finish filter (0xFFEFFFFF)
+    leaves only the centre message, and round CF's `PanelFinish` (14) clears that. The clock is then drawn in the
+    reset draw state's layer, under 9.
+  - The native 2D layout (`host/gfx/overlay.cpp`, round S10) takes a draw below layer 9 for the world's: no group, no
+    anchoring, stretched to the picture's width like the 3D. At 4:3 nothing shows. At 16:9 the glyphs and gaps were
+    4/3 as wide (the play-test screenshots 08 and 09); at 21:9, 7/4.
+  - It came with CF (0.7.1). Before, the local rider's FINISH message stayed over a watched computer, and the clock
+    took its banner's layer (element 66: 11).
+- Fix (host, in the draft): when the layer in force is under the 2D layers, the clock takes its own element's layer
+  from the HUD's table (10). Every other case keeps the PS2's way (the last element's layer).
+
+**Fork issue #57: the prompt over the trick's name and the recover meter.**
+- The prompt (13.4) sat at 402 (the label's bottom) and 418 (the buttons' middle) of the 640 x 480 layout. That is
+  inside the watched rider's panel. Measured on frames:
+
+| Element | Place (640 x 480 layout) |
+|---|---|
+| The trick's name (0x1D) | bottom at 450, a line about 16 high, wrapping upwards: two lines reach 418 |
+| The recover meter's help line, "RECOVER =" and the Square glyph (0x37) | about 416-435 |
+| The recover meter (0x36) | 442-454 |
+
+- The buttons covered the help line and touched a one-line trick name.
+- Now 368 and 384 (34 higher; `kPromptY`, `kButtonsY`): 22 above the help line, 24 above a two-line name.
+- Nothing else of a race's HUD is there. The boost meter and the strip are at the sides (anchored to the edges on a
+  wider picture), the place and points at the top.
+- The same at 4:3, 16:9 and 21:9: the native 2D layout keeps the centred elements' 4:3 relations at every width.
+
+**Proof** (fork ac32bab6, 0.7.2's code, against the three commits; the Windows client, win32 -O2, D3D11, hidden).
+- The race: an offline lockstep descriptor race on Snow Jam, 2 humans + 4 AI.
+  - The local rider rides on the dev autopilot (`SSX3_TRACK_AUTOPILOT=1`, which also drives a retail course).
+  - Slot 1, the second human, rides a pad script: forward, a jump every 4 s with an R1 grab, every third grab held to
+    the landing (wipeouts: the recover meter).
+  - The spectate test `f+200:r1,f+400:1`: the local rider finishes 1st at race tick 10756; R1 watches NATE (a computer)
+    from frame 11672; NATE finishes, and the test watches P2 (the human) from frame 11901.
+- Both builds at 1280 x 720 (16:9) and 1680 x 720 (21:9), and 960 x 720 (4:3) for the layout. Lockstep gives
+  them the same frames.
+
+| Frame | 0.7.2 | The fix |
+|---|---|---|
+| 11700, watching NATE | the clock stretched (4/3 at 16:9, 7/4 at 21:9); the strip at 100% | the clock as wide as a watched human's; the strip at NATE's 98%, NATE the red mark |
+| 12060, watching P2 after "Switch 50/50 Rail" | the buttons touch the trick's name | 24 clear above it |
+| 12140, P2 wiped out | the buttons over the recover help line | clear above the help line |
+
+- The shots are kept out of git (game frames), with the round's backup.
+- The clock watching a human is the same in both builds (its layer comes from the human's panel).
+
+**Gates.**
+- The PS2 build: elf_check byte-identical (the plain build's checksum, and the hybrid build).
+- Static checks: fmt 0 SHORT; override 0 findings (196 hooks); pun_check at its baseline (91 283 55 0 1); trap 0;
+  ODR 5 (the baseline's).
+- The Linux, win32 and server builds link.
+- The simulation reads none of it: the hook returns at once outside a spectating descriptor race, and the clock's
+  layer is a draw state's. net_selftest PASSED.
+- A Windows loopback race (`loopback_race.sh --keep-hashes --rendered user`; the user client spectating from race
+  tick 6000 with six presses, watching KAORI and MAC, two computers, for most of race ticks 6211-10400, its HUD
+  drawn): 515 / 515 hashes, 0 bad on each client; the finish window identical; standings agree.
