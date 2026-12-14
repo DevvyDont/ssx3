@@ -1812,3 +1812,13 @@ pc/tracks/snowfall.cpp (OG.md 22).*
 - Changed files: Tokyo Megaplex's _F / _R / _S (.snd: 17 force hits; .bnk: patches 51 and 83; .ssb: the importer's
   button scripts, TRICKY.md 46.2) and Merqury City's _F / _R / _S (.snd: 1 force hit; .bnk: patch 83), and the pack's
   manifest. Tricky's other 9 worlds and every SSX 2000 world are byte-identical (my conversion, file by file).
+
+## 54. OM: compiler 59, the behaviour member's version 24 (2026-12-13)
+
+- A world with a toggle `rearm` or a `countdown` (IR 1.48) gets the behaviour member's version 24: version 23's layout,
+  each toggle target adds f32 its group's rearm (s; 0 once), and the member ends with u32 the countdown's step count
+  and per step i32 the ticks left, u32 the compiled script id (index << 8, section 0) and u32 the handle of the
+  instance it runs on. The countdown's scripts are emitted unbound with the toggles' start scripts (toggle_scripts).
+  Every other world keeps its version byte for byte.
+- pc/tracks/race.cpp reads versions 1-24: a rearmed group takes a DelayTick slot (its last start, rollback state) and
+  its triggers start it again once its rearm has passed (Toggles); Countdown runs the steps (OG.md 30.4).

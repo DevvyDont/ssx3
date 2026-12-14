@@ -2404,3 +2404,102 @@ COMPILER.md 50). Runs: Linux -O2, lockstep, the Quick Play race descriptor, the 
   SSX 2000's contact (its record 0x21f528: type, normal, point, instance, surface, id). The surface table
   (ogsurfaces.py) maps its 10 / 11 / 12 / 13 / 14 to impassable (trails) / rock / wood / metal / glass (no trail);
   unchanged.
+
+## 30. Round OM: Megaplex's billboards, buttons, start lights and crowds (2026-12-13)
+
+The user's 0.7.2 play-test (fork issues #66-#70 and the SSX (2000) half of #58). OG importer 21, IR 1.48, compiler 59,
+the behaviour member's version 24.
+
+### 30.1 The flipping billboards stop between two images (fork issue #66) [verified: ELF; arithmetic]
+
+Megaplex's `AdH*` billboards (27 drawn, carried by `AdHA`..`AdHE`, OG.md 21.4) flip with a UVScroll of mode 0: v
+1/60 a frame for TimeOn 0.5 s, then still for TimeOff (0.3 / 1.3 / 0.7 / 1.1 / 0.6 s). OG's update (0x1288c0) and
+SSX 3's (cUVScrollModifier::update) are the same: the timer adds gp-0x74A4 (1/60) and the phase ends at time >= TimeOn.
+The PS2's FPU rounds toward zero, the PC's SSE to nearest: 1/60 summed in float32 reaches 0.5 one step later on the
+PS2 (31 steps against 30), so the PS2 scrolls 30 frames (0.5: one image of the two-image texture) and the PC 29
+(0.4833): each flip stops 1/60 short and the next ones drift. The importer (ogscripts.ps2_time) now writes the phases
+of modes 0 and 2 (constant speed; mode 1 eases) as the PS2 counts them: when the two step counts differ, the midpoint
+of the PC's sums before and at the PS2's count (0.25, 0.3, 0.5, 0.6, 0.7 differ; 1.0, 1.1, 1.3, 1.5, 2.0, 3.2 agree).
+Only Megaplex's billboards change (Merqury's ping-pong billboard, 1.5 s, agrees). The same rounding may touch Tricky's
+and SSX 3's own phase-timed UVScrolls (not looked at: other rounds' tracks).
+
+### 30.2 TexFlip and the flipbooks (fork issue #70, the flipping crowds and signs) [verified: ELF; import]
+
+The .wdx's 20-byte table (wdx.py's "effect slots") is OG's flipbook table: 0x223350 returns world+28 + index x 20;
+u16 the count, u16 0, u16 textures[8]; a material's u16 (+6) names it, 0xFFFF none. ogobjects writes each as the IR
+material's `flip` (IR 1.7), frame 0 first. OG's TexFlip (node 11, 0x129690: +8 the start frame, below 0 a random one,
+ceil(rand x 7); +16 frames a second; +20 the duration, 0 for ever; the update 0x129888 steps forward and wraps to 0)
+is rewritten as Tricky's TexFlip record (ogscripts._texflip) and emitted by Tricky's translate as MakeObject (or
+MakeDebounce for a duration) + AddTexFlip (kTexFlip_Sequence, a negative StartId a random start). Start -2 (a random
+frame at each step, +0x48; one on the disc) is left out. Megaplex's 29 TexFlip chains (the crowds `eventTcrowdEnd*`,
+`crowdendflip`, the signs `signMPflippers`, `signCaution`, `signHazard`, the pinball bumpers) now run.
+
+### 30.3 Buttons, ramps, pillars and flippers (fork issue #69) [verified: data; runs]
+
+A button is a hit-only trigger (flags 0x20, box collision; not an IR instance) whose hit chain is a Debounce on
+itself, then applies: `dynrooframpNNtrig` -> the ramp's AnimDelta signal 2 (20 frames) and the button's AnimObject;
+`DynamicPillarTrigger*` -> the pillars' AnimDelta signal 2 (30); `flippertrig*` -> the flipper's AnimObject;
+`spinnertrig*`, `pinballramptrig`, `ConveyorBoostTrigger*`, `fantrigger`. Their sounds already played (the box hits,
+OG.md 19). ogbehaviours makes each a toggle with no actions (IR 1.48) whose start script is the applied effects'
+records before their first wait (ogscripts.build's item_calls; a signal goes to the node its target's start chain
+made, start_nodes), and `rearm`, the Debounce's seconds: pc/tracks starts the group again on a hit once that many AI
+ticks (DelayTicks) have passed since its last start (a Debounce of -1 never ends: once). The groups' last starts are
+DelayTick entries of the track's simulation page (rollback state). Megaplex: 27 buttons (22 rearmed). Not run: the
+applied Counters (`ConveyorSides`, `roofstrutpoly`), the Boosts started on another object (5), the UVScrolls with a
+duration and the UVScroll signals 3 / 4 (the conveyors' belts), the pads' own signal 3 to their AnimCombo
+(`movingbarrierpad`, 13) and the flippers' own hit AnimObject (2).
+
+### 30.4 The start lights (fork issue #58, SSX (2000)'s half) [verified: ELF; runs]
+
+World effect 0 (0x2229e8(world, 0) -> 0x122ca8, called at 0x1022b4 by a race-state method, 0x102280; when in the
+countdown it runs exactly was not traced: its records are the lights' sequence). On Megaplex it applies a
+TexFlip held on frame 0 (fps 0, 7 s) to `startlightshang_00` (model 12, material 104, flipbook 0: 5 frames), then
+after 1 s and every 0.5 s TexFlip signal 2 (the frame) 1, 2, 3, 4. Aloha, Elysium, Mesa and Snow Dream hold the same
+pattern; Merqury's effect 0 applies to other objects (left out). ogscripts.countdown emits the lights' start script
+(focus: MakeObject + AddTexFlip at the start frame, Speed 0) and the IR 1.48 behaviour `countdown`: one unbound script
+per signal (Signal 301, kTexFlipSignal_SetTexture), placed on SSX 3's countdown, 3 / 2 / 1 and the gate (ticks left
+180 / 120 / 60 / 0, cCountdownHandler): our countdown is 3 s of whole seconds, OG's lights step at 1, 1.5, 2 and 2.5 s.
+pc/tracks (race.cpp Countdown) runs the current step's script on every countdown tick (idempotent: re-simulated ticks
+and late joins show the same frame) and the gate's on the race's first tick. OG's TexFlip ends after 7 s (the lights go
+back to frame 0, 4.5 s after the green); SSX 3's TexFlip has no duration: ours stay on the last frame.
+
+### 30.5 The "X laps to go" text (fork issue #67) [verified: runs; not reproduced]
+
+Megaplex's lap gate has 4 passes, its marker 20847 cm before the line; the start lies in the lap's tail, so Tricky's
+counter starts at 3 and the first pass of the marker posts "2 LAPS TO GO" (race.cpp LapCallout). In an offline race
+on the Linux host (round OM's build, lockstep, the autopilot) the text is posted and drawn: rider 0 passes the marker
+near AI tick 6450 and frame 6700 shows "2 LAPS TO GO" under the timer. The user's case (0.7.2, Windows) was not
+reproduced; in the loopback race (track_check) the client logs the same callout for its rider. Nothing changed.
+
+### 30.6 Not ported: the CrowdBox stands and the octocar (fork issues #70, #68) [verified: ELF]
+
+- **CrowdBox** (node 17; ctor 0x12b858, vtable 0x2A9260, update 0x12baf0 every 5th frame, draw 0x12c5a0): a placer
+  (`CrowdPlacerHigh`, its own model the stand) holds up to 4 Script records per level (Script record +12: level 2 /
+  1 / 0 -> lists +0x2F0 / +0x300 / +0x310; +16 the cumulative pick weight of 1000; then 9 (cell, index) pairs: the
+  base and 8 frames from the library cell 27: `CrowdHighSeqA..E`, `CrowdMidSeqA..D`, `CrowdLowSeqA..D` 1-8). It
+  draws rows of 1 / 2 / 4 entries by distance (LOD = distance x 0.00128, at most 5; 0x12c0b0), each entry the current
+  frame instance's model at its place with the placer's matrix and two materials' textures picked from their
+  flipbooks (rand & 7); each entry steps frames 1..8 and picks a new sequence at 0. Megaplex 34 placers (408 Script
+  records), Aloha 61, Elysium 99, Merqury 120, Mesa 82, Snow Dream 122. A port needs a presentation path (pc/tracks
+  drawing library models at placer slots, its own random numbers): not done.
+- **The octocar** (`octocar_00`, cell 38 index 34, model 217, drawn only): its slot-0 effect 57 is an AnimTexFlip
+  (node 259: an AnimObject cycle plus a TexFlip from a random frame at 9 fps) and a SplinePath (record 1 kind 1:
+  spline 0, sequence 3, orientation 1, 1 copy, 5 m/s). Sequence 3 (0x1e7130, 0x1e7538): while short of the spline's
+  end, the speed becomes (the leader's position + 6000 cm - the car's, along the spline's tangent at the car) / 10
+  cm a frame, the leader the rider with the least distance left; at the end it stops. Riders start at the bottom and
+  the tube lifts them, so the car runs 60 m ahead of the leader down the edge in the first lap. Needs node 259 and a
+  leader-following spline speed (pc/tracks): not done.
+
+### 30.7 Gates
+
+- The 9 courses import, validate and compile (F / R / S as offered); IR 1.48 on Aloha, Elysium, Megaplex, Mesa and
+  Snow Dream, 1.44 on the others (unchanged schema).
+- Megaplex's race on the Linux host (lockstep, autopilot): the countdown's 4 steps run (180, 120, 60, the gate),
+  riders start the buttons' groups again after their rearm (85 starts over a lap), "2 LAPS TO GO" drawn at the first
+  marker; frame 560 shows the lights green after the gate (round OM's shots).
+- The sync test (rollback every 8 ticks, every 2nd mispredicted): Megaplex 7000 race ticks (28 button starts, the
+  countdown) and Aloha 4000 (6), 0 failures. track_check's loopback race: Megaplex to the results, 820 hashes, 0
+  bad; Aloha to the results, 415 hashes, 0 bad (RESULT: PASS both).
+- The classic race identical at -O0 and -O2 (3000 ticks); net_selftest passed; fmt 0 SHORT; pun 91 283 55 0 1;
+  override_check 0 findings; traps 0; ODR within its baseline (4); elf_check: the hybrid build byte-identical; the
+  win32 and Linux builds link.

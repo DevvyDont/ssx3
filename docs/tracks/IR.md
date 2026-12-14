@@ -1168,3 +1168,15 @@ types (unique flags, finite radius > 0), the sprites, the limits and every light
   are in the bank subset like the hits'.
 - validate.py checks that each names a force behaviour and a patch of the bank, one entry per behaviour. `ir.py`
   writes 1.47.0 when the list is present: the Tricky importer fills it on Tokyo Megaplex (17) and Merqury City (1).
+
+## 55. Schema 1.48: a toggle's `rearm`, a toggle with no actions, the `countdown` behaviour (round OM, OG importer 21)
+
+- A toggle may have `actions` `[]` when it has a `script`: the group only runs its start script (SSX 2000's buttons:
+  OG.md 30.3). `rearm` (hex f32 s, 0 < rearm <= 600; not on an anim or delayed toggle): a hit starts the group again
+  once that many seconds have passed since its last start (the button's Debounce); without it a group starts once.
+- `countdown` (at most one): `{"kind": "countdown", "steps": [{"left": AI ticks 0..180, "script": an index into
+  scripts.json}], "instance": the IR id the scripts run on, "source"}`. While SSX 3's countdown runs, the step with the
+  least `left` at or over the countdown's ticks left runs its script (unbound, its calls naming their instances); the
+  step with `left` 0 runs on the tick the gate opens (SSX 2000's start lights: OG.md 30.4).
+- validate.py checks both; `ir.py` writes 1.48.0 when a toggle has `rearm` or no actions or a countdown is present:
+  the OG importer writes them on Aloha, Elysium, Megaplex, Mesa and Snow Dream.
