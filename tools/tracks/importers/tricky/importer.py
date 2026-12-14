@@ -43,7 +43,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 46           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 47           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -108,6 +108,11 @@ IMPORTER_VERSION = 46           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # skies' do: each dome piece maps one whole image over 0..1 (no seam lines)
                                 # 46: round TK (TRICKY.md 47.2): the start lights on SSX 3's countdown (IR 1.49's
                                 # functions StartlightBegin / StartgateOpen from the CountDownStart event)
+                                # 47: round TK (TRICKY.md 47.1): Tricky's own Rollers as AddRoller collide scripts
+                                # (the crash bags, cones, cans: scripts' `roller`, Tricky's init 0x13d6c0) and rider
+                                # rule response_before_hit_script false (0x125088: the hit chain before the response);
+                                # rider rule roller_solid_to_rider false (0x13d6c0, 0x125290: a rolling Roller leaves
+                                # the riders' collision, IR 1.51)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -167,13 +172,15 @@ LM_INSET = 0.5          # texels: Tricky bakes a tile's edge texels on the patch
 RULE_SITE = {"early_takeoff_damping": "elf:0x1284e0", "vertical_takeoff_loss": "elf:0x1284e0",
              "reset_in_place": "elf:0x118f10", "path_scoring": "elf:0x118830",
              "powerup_keeps_top_speed": "elf:0x1179a4", "rail_body_spheres": "elf:0x10c000",
-             "start_lane_by_index": "elf:0x1112f4", "moving_ground_board_fx": "elf:0x25c5a0"}
+             "start_lane_by_index": "elf:0x1112f4", "moving_ground_board_fx": "elf:0x25c5a0",
+             "response_before_hit_script": "elf:0x125088", "roller_solid_to_rider": "elf:0x125290"}
 # reset_in_place / path_scoring: Tricky's rules are ported (pc/tracks/aipath.cpp) but held at SSX 3's (true): R4B's
 # passive Merqury (TRICKY.md 27.6), R4C's racing-human gate (29.5: Elysium's rail) and R4D's (30.5: Tricky's rail
 # spheres free Elysium, but with both on the human is slower on 6 courses, Elysium among them)
 RIDER_RULES = {"early_takeoff_damping": False, "vertical_takeoff_loss": False, "reset_in_place": True,
                "path_scoring": True, "powerup_keeps_top_speed": False, "rail_body_spheres": False,
-               "start_lane_by_index": False, "moving_ground_board_fx": False}
+               "start_lane_by_index": False, "moving_ground_board_fx": False, "response_before_hit_script": False,
+               "roller_solid_to_rider": False}
 RULE_EVIDENCE = {
     "early_takeoff_damping": "Tricky's take-off (0x1284e0) has no early take-off damping: SSX 3 scales the velocity "
                              "by 0.694 within 0.54 s of a landing off its superpipes (RECON_U.md 1.4.1)",
@@ -205,7 +212,19 @@ RULE_EVIDENCE = {
                               "surface 10, with no surface); its board spray (0x132704) and its two board effect "
                               "steps (0x12e040, 0x12e138) are off in contact type 2: a moving object lays no trail "
                               "or spray, while its surface keeps the physics and the sound; SSX 3's board effects "
-                              "follow the surface alone (TRICKY.md 44)"}
+                              "follow the surface alone (TRICKY.md 44)",
+    "response_before_hit_script": "Tricky's rider-object test (0x125088) runs the object's hit chain (0x13bd40) "
+                                  "before its solid response (0x125a00), and only if the object is still solid then; "
+                                  "a contact with an object whose node does not rebound (vtable +84) takes the soft "
+                                  "branch (0x125b70): the rebound sqrt(max(0, (vn k)^2 - (1 - grip) k)) - vn k, k = "
+                                  "1 / (rider mass / bounce + 1), as SSX 2000's 0x10ffc4; SSX 3 responds first "
+                                  "(TRICKY.md 47)",
+    "roller_solid_to_rider": "Tricky's Roller init (0x13d6c0) moves its instance from the static collision (flags "
+                             "&= ~0x22, |= 0x45) and the rider-object test (0x125290) meets a node of kind 0 (a "
+                             "Roller) through its own path: an impulse on the object (0x154338), its hit sound "
+                             "(0x13f448), never a write to the rider; the first hit's response (0x125a00) still runs "
+                             "(the soft branch: shouldRebound 0x17dda0 is the node kind, 0 for a Roller). SSX 3 keeps "
+                             "a rolling body solid to the riders (TRICKY.md 47)"}
 
 
 class ImportError_(Exception):
@@ -382,6 +401,7 @@ def build(world):
         unsupported.append({"source": "tricky:%s" % world.path, "what": "an unknown disc revision (--any-revision)"})
     names = _map_names(world, "INTERNAL INSTANCES")
     sd = ssf.decode(world.member(".ssf"))
+    sd["roller"] = True     # Tricky's own Rollers (scripts.translate; TRICKY.md 47)
     out.v11, out.v11_stats = world_objects.build(world, out, tex_base, unsupported, names, _map_names(world, "SPLINES"),
                                                  scripts.triggers(sd), scripts.twins(sd), scripts.reporters(sd))
     # the race chunk (IR 1.2; TRICKY.md 10): the AI paths, the race lines, the reset objects; the starts' paths

@@ -91,6 +91,8 @@ SCHEMA_149 = "1.49.0"        # written when scripts.json has `functions` (global
                              # name: the countdown's StartlightBegin / StartgateOpen; round TK, IR.md 56)
 SCHEMA_150 = "1.50.0"        # written when a countdown step runs after the gate (`left` below 0: SSX 2000's start
                              # lights off 4.5 s after the go; round OM2, IR.md 57)
+SCHEMA_151 = "1.51.0"        # written when the manifest's rider_rules has roller_solid_to_rider (Tricky's rolling
+                             # objects pass the riders; round TK, IR.md 58)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -153,12 +155,16 @@ SCRIPTS = ("none", "native", "behaviours")
 # entry i + (6 - n) / 2 with its paths, Tricky's 0x1112f4, not SSX 3's start point i) and moving_ground_board_fx
 # (false: a ground contact with a ride surface on an animated object lays no board trail, wake or spray, Tricky's
 # contact type 2 (0x25c5a0, 0x132704); the surface keeps its physics and sound)
+# schema 1.51 (IR.md 58, round TK) adds roller_solid_to_rider (false: once an object rolls (a collide script's
+# AddRoller), a rider's contact no longer meets it, Tricky's 0x13d6c0 / 0x125290: the first hit takes the response,
+# then the rolling object leaves the riders' collision; not SSX 3's solid rolling body)
 # schema 1.42 (IR.md 49, round T7Q) adds response_before_hit_script (false: a rider's contact with a solid object runs
 # the object's collide script before the response, and a soft contact's reaction is its rebound's, SSX 2000's 0x10f6cc
 # / 0x110cb0: a Roller never wipes the rider out; not SSX 3's response first and a reaction to the closing speed)
 RIDER_RULES = ("early_takeoff_damping", "vertical_takeoff_loss", "reset_in_place", "path_scoring",
                "powerup_keeps_top_speed", "rail_body_spheres", "reset_nearest_path", "reset_from_rest",
-               "response_before_hit_script", "ground_motion", "start_lane_by_index", "moving_ground_board_fx")
+               "response_before_hit_script", "ground_motion", "start_lane_by_index", "moving_ground_board_fx",
+               "roller_solid_to_rider")
 PICKUP_EFFECTS = ("trick_multiplier", "speed_boost", "trick_boost")     # a pickup's `effect` (1.21; absent: the first)
 # schema 1.22 (IR.md 31, round R4C): the manifest's catch_up, the source game's own AI catch-up in place of SSX 3's
 # rubber band: {"rule": one of CATCHUP_RULES, "early": f32 hex, "offset": f32 hex} (the course's early distance and
@@ -545,6 +551,11 @@ def _has_148(ir):
                for b in (ir.behaviours or {}).get("behaviours", []))
 
 
+def _has_151(ir):
+    """Whether the IR uses schema 1.51 (IR.md 58): rider rule roller_solid_to_rider."""
+    return "roller_solid_to_rider" in ir.manifest.get("rider_rules", {})
+
+
 def _has_149(ir):
     """Whether the IR uses schema 1.49 (IR.md 56): scripts.json with `functions`."""
     return bool((ir.scripts or {}).get("functions"))
@@ -615,8 +626,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_150 if _has_150(ir) else SCHEMA_149 if _has_149(ir) else SCHEMA_148 if _has_148(ir) else \
-        SCHEMA_147 if _has_147(ir) else \
+    m["schema"] = SCHEMA_151 if _has_151(ir) else SCHEMA_150 if _has_150(ir) else SCHEMA_149 if _has_149(ir) else \
+        SCHEMA_148 if _has_148(ir) else SCHEMA_147 if _has_147(ir) else \
         SCHEMA_146 if _has_146(ir) else SCHEMA_145 if _has_145(ir) else SCHEMA_144 if _has_144(ir) else \
         SCHEMA_143 if _has_143(ir) else \
         SCHEMA_142 if _has_142(ir) else SCHEMA_141 if _has_141(ir) else \

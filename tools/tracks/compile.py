@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 61   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 62   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -141,6 +141,8 @@ COMPILER_VERSION = 61   # bumped when the output for the same IR changes (2: T2'
                         # global script of section 0 (TK, COMPILER.md 55): the Tricky worlds with start lights
                         # 61: the behaviour member's version 26: IR 1.50's countdown steps after the gate (SSX 2000's
                         # start lights off; round OM2, COMPILER.md 56)
+                        # 62: the behaviour member's version 25: the rules word's BEH_RULE_ROLLER_PASSES (IR 1.51's
+                        # roller_solid_to_rider false; TK, COMPILER.md 57): the Tricky worlds
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
@@ -427,6 +429,9 @@ BEH_RULE_START_CENTRED = 1 << 23        # the rules word: rider i of n starts on
 BEH_RULE_MOVING_GROUND_NO_FX = 1 << 24  # the rules word: a ground contact with a ride surface on an animated mesh
                                         # lays no board trail, wake or spray (Tricky's contact type 2, 0x25c5a0;
                                         # moving_ground_board_fx false; hook board_fx_off; v23)
+BEH_RULE_ROLLER_PASSES = 1 << 25        # the rules word: a rolling object (a collide script's AddRoller) leaves the
+                                        # riders' collision once rolling (Tricky's 0x13d6c0, 0x125290; hook object_hit;
+                                        # roller_solid_to_rider false; v25, 24's layout)
 BEH_RANDOM = 16                         # a force's flag (v17): SSX 2000's RandomBoost, its second direction in
                                         # extra[0..2]
 BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no horizontal motion; a target height;
@@ -521,8 +526,9 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
     BEH_RULE_MOVING_GROUND_NO_FX (IR 1.46, COMPILER.md 51), version 24: a toggle target adds f32 its group's rearm
     (s after a start before a hit starts it again; 0 once; IR 1.48, round OM) and the member ends with u32 the
     countdown's step count and its steps (i32 the AI's countdown ticks left, u32 the compiled script id, u32 the
-    handle of the instance it runs on), version 26: version 24's layout, a step's ticks left below 0 (-600..-1: race
-    ticks after the gate; IR 1.50, round OM2).
+    handle of the instance it runs on), version 25: version 24's layout with rule BEH_RULE_ROLLER_PASSES (IR 1.51,
+    round TK), version 26: version 24's layout, a step's ticks left below 0 (-600..-1: race ticks after the gate; IR
+    1.50, round OM2).
     @p scripts_of: a toggle script's IR index -> its compiled index (world_scripts' stats["toggle_scripts"]).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
@@ -540,7 +546,8 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
         (BEH_RULE_PASS_CHECKPOINTS if getattr(ir, "pass_checkpoints", False) else 0) | \
         (BEH_RULE_STILL_GROUND if rr.get("ground_motion", True) is False else 0) | \
         (BEH_RULE_START_CENTRED if rr.get("start_lane_by_index", True) is False else 0) | \
-        (BEH_RULE_MOVING_GROUND_NO_FX if rr.get("moving_ground_board_fx", True) is False else 0)
+        (BEH_RULE_MOVING_GROUND_NO_FX if rr.get("moving_ground_board_fx", True) is False else 0) | \
+        (BEH_RULE_ROLLER_PASSES if rr.get("roller_solid_to_rider", True) is False else 0)
     cu = ir.manifest.get("catch_up") or {"early": "00000000", "offset": "00000000"}
     clock = getattr(ir, "clock", 0)
     medals = getattr(ir, "medals", None) or [0, 0, 0]
@@ -645,15 +652,16 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
         ntri += len(vt)
     # version 17's, 18's and 19's features only where used: the other worlds' members stay version 16 / 17 / 18, byte
     # for byte
-    rearm = bool(countdown) or any(t[5] for t in targets)          # version 24 (23's, a target's rearm, steps)
+    rolling = bool(rules & BEH_RULE_ROLLER_PASSES)                    # version 25 (24's layout, the rule)
+    rearm = rolling or bool(countdown) or any(t[5] for t in targets)  # version 24 (23's, a target's rearm, steps)
     centred = rearm or bool(rules & (BEH_RULE_START_CENTRED | BEH_RULE_MOVING_GROUND_NO_FX))  # version 23 (19's)
     still = centred or bool(rules & BEH_RULE_STILL_GROUND)          # version 22 (19's layout)
     passes_cp = still or bool(rules & BEH_RULE_PASS_CHECKPOINTS)     # version 21 (19's layout)
     first = passes_cp or bool(rules & BEH_RULE_HIT_SCRIPT_FIRST)     # version 20 (19's layout)
     speeds = first or any(t[13] or t[14] for t in triggers)
     delays = speeds or any(t[3] or t[4] != BEH_NONE for t in targets)
-    ver = BEH_VERSION if any(c[0] < 0 for c in countdown) else 24 if rearm else 23 if centred else 22 if still else \
-        21 if passes_cp else 20 if first else \
+    ver = BEH_VERSION if any(c[0] < 0 for c in countdown) else 25 if rolling else 24 if rearm else 23 if centred else \
+        22 if still else 21 if passes_cp else 20 if first else \
         19 if speeds else \
         18 if delays else \
         17 if rules & (BEH_RULE_RESET_OWN_PATH | BEH_RULE_RESET_MOVING) or \

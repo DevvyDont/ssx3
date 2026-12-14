@@ -259,10 +259,11 @@ def translate(s, e, owner, models=None, start_node=None):
                     else:
                         later(t, "MakeDead", {"InstId": ref(obj), "Type": STATE_DEAD[arg]})
                 elif kind == N_ROLLER and s.get("roller"):
-                    # an adapted form's opt-in (SSX 2000's: importers/og/ogscripts.py; OG.md 21.3): its Roller (node
-                    # 0, OG's init 0x1243d0: +8 the mass, its inverse kept, +12 [I] the elasticity, +20..+28 zero
-                    # on the disc) -> MakeObject + AddRoller (SSX 3's cRollerModifier: Mass, Elast; the rider's
-                    # contact from the collide event); Tricky's own Rollers stay unmapped
+                    # opt-in `roller` (Tricky's importer, TRICKY.md 47; SSX 2000's adapted form, ogscripts.py, OG.md
+                    # 21.3): a Roller with no model of its own (Tricky's init 0x13d6c0: +12 the mass, its inverse
+                    # kept, +16 the elasticity (node +208), +24..+32 a model vector, zero; SSX 2000's 0x1243d0 the
+                    # same in this form) -> MakeObject + AddRoller (SSX 3's cRollerModifier: Mass, Elast; the
+                    # rider's contact from the collide event)
                     if len(r) < 36 or t > 0 or obj != owner or any(_f(r, o) != 0.0 for o in (24, 28, 32)) or \
                             not _f(r, 12) > 0.0:
                         ch.fail.append("a Roller with a model of its own, on another instance or at %g s" % t)

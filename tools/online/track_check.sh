@@ -30,15 +30,20 @@
 # server-refused: the server stops before it listens (its FATAL line names the track) and the client never races.
 # --desync N: the client moves its rider N ticks after the start (SSX3_NET_DESYNC=N): passes when that one desync is
 # recovered from a snapshot (no reload) and the race ends as above.
+# --autopilot: the client's rider is driven by the input bot (SSX3_TRACK_AUTOPILOT=1, pc/tracks Autopilot, replayed
+# on re-simulated ticks) instead of the fixed ride (forward, a press every 5 s, no steering): the pad script has no
+# changes then (pc/net/netgame.cpp sends a scripted pad in place of the device pad), so a course whose fixed ride ends
+# off the course still finishes (round TK: Snowdream once its crash bags roll).
 # Exit 0: pass; 1: a check failed; 2: usage. DIR holds the logs (game memory never; no disc data).
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 EXE="" OUT="" MOUNT="" PACK="" ENGINE="" EVENT=race HUMANS=2 HEATS=2 CEXE="" WEXE="" CMOUNT="-" HASH="" RETAIL=0
-EXPECT=pass DESYNC="" SIM="lat=40,jit=10" PORT=37390 SECS=900 SESSION=150
+EXPECT=pass DESYNC="" SIM="lat=40,jit=10" PORT=37390 SECS=900 SESSION=150 AUTOPILOT=0
 usage() { echo "usage: $0 --exe OUT/ssx3_host --out DIR --mount MOUNT --pack P --engine NAME [--event E]" \
     "[--humans H] [--heats N] [--session S] [--client-exe EXE] [--win-exe EXE] [--client-mount M|none]" \
     "[--hash HEX] [--retail]" \
-    "[--expect pass|refused|server-refused] [--desync N] [--sim SIM] [--port P] [--secs S]" >&2; exit 2; }
+    "[--expect pass|refused|server-refused] [--desync N] [--sim SIM] [--port P] [--secs S] [--autopilot]" >&2
+    exit 2; }
 while [ $# -gt 0 ]; do
     case "$1" in
         --exe) EXE=$2; shift 2 ;;
@@ -60,6 +65,7 @@ while [ $# -gt 0 ]; do
         --port) PORT=$2; shift 2 ;;
         --secs) SECS=$2; shift 2 ;;
         --session) SESSION=$2; shift 2 ;;
+        --autopilot) AUTOPILOT=1; shift ;;
         *) usage ;;
     esac
 done
@@ -113,8 +119,12 @@ fi
     done
 } > "$OUT/race.txt"
 {
-    printf '0 0 22=1\n'
-    for ((t = 270; t <= 80000; t += 300)); do printf '%d 0 10=1\n%d 0 10=0\n' "$t" "$((t + 30))"; done
+    if [ "$AUTOPILOT" = 1 ]; then
+        echo '# --autopilot: no changes, so the client sends its device pad, which the input bot holds'
+    else
+        printf '0 0 22=1\n'
+        for ((t = 270; t <= 80000; t += 300)); do printf '%d 0 10=1\n%d 0 10=0\n' "$t" "$((t + 30))"; done
+    fi
 } > "$OUT/ride.txt"
 HOST=127.0.0.1
 if [ -n "$WEXE" ]; then
@@ -126,6 +136,7 @@ common=(SSX3_HIDDEN=1 SSX3_AUDIO=null SSX3_GFX=null SSX3_MOVIES=0 SSX3_INTRO_MOV
         SSX3_NET_LOG=1800)
 cm=(); [ "$CMOUNT" != none ] && cm=(SSX3_MOUNTS="$CMOUNT")
 extra=(); [ -n "$DESYNC" ] && extra=(SSX3_NET_DESYNC=$DESYNC)
+[ "$AUTOPILOT" = 1 ] && extra+=(SSX3_TRACK_AUTOPILOT=1)     # the client's rider by the input bot (pc/tracks Autopilot)
 if [ -n "$WEXE" ]; then
     # the Windows client: staged in %TEMP% before the server starts (the exe, SDL3.dll, the pad script; deleted after;
     # the copy takes seconds, the server's load cap runs from its start), its mounts and disc as Windows paths; the

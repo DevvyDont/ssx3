@@ -87,7 +87,9 @@
 #include "main/ssxapp.h"
 #include "replay/replay.h"
 #include "object/instancenode.h"
+#include "object/movenode.h"
 #include "object/objnode.h"
+#include "object/transformmodifier.h"
 #include "path/basepath.h"
 #include "path/pathsys.h"
 #include "path/trackpath.h"
@@ -240,7 +242,8 @@ enum {
                             ///< rules word's kRulePassCheckpoints; 22 (TF): 19's layout, the rules word's
                             ///< kRuleStillGround; 23 (TS): 19's layout, the rules word's kRuleStartCentred and
                             ///< kRuleMovingGroundNoFx; 24 (OM): a toggle target's rearm (kTargetSize24), the
-                            ///< countdown's steps (Countdown); 26 (OM2): a countdown step after the gate
+                            ///< countdown's steps (Countdown); 25 (TK): kRuleRollerPasses (24's layout); 26
+                            ///< (OM2): a countdown step after the gate
     kTriggerSize19 = 60,    ///< a version-19 toggle trigger: its box (12 f32), u32 group, f32 speed min, max (cm/s)
     kTargetSize18 = 20,     ///< a version-18 toggle target: u32 handle, group, actions, f32 delay (s), u32 script
     kTargetSize24 = 24,     ///< a version-24 toggle target: version 18's, f32 rearm (s; 0 once)
@@ -274,9 +277,9 @@ enum {
                                         ///< (version 17, round T7E; hook track_reset_end, aipath.cpp)
     kRuleRailBoardSpheres = 1 << 17,    ///< the rules word: a railslide's object test with the board spheres (version
                                         ///< 14; hook track_rail_spheres)
-    kRuleHitScriptFirst = 1 << 20,      ///< the rules word: SSX 2000's object contact, the collide script before the
-                                        ///< response, a soft contact's reaction its rebound's (version 20; hook
-                                        ///< object_hit)
+    kRuleHitScriptFirst = 1 << 20,      ///< the rules word: SSX 2000's (and Tricky's) object contact, the collide
+                                        ///< script before the response, a soft contact's reaction its rebound's
+                                        ///< (version 20; hook object_hit)
     kRulePassCheckpoints = 1 << 21,     ///< the rules word: the path file holds one pass's checkpoints, which count on
                                         ///< every pass of the lap gate (version 21, round T7T; PassCheckpoints)
     kRuleStillGround = 1 << 22,         ///< the rules word: a ground hit on an animated mesh carries none of its motion
@@ -286,6 +289,9 @@ enum {
     kRuleMovingGroundNoFx = 1 << 24,    ///< the rules word: a ground contact with a ride surface on an animated mesh
                                         ///< lays no board trail, wake or spray (version 23, round TS; hook
                                         ///< board_fx_off)
+    kRuleRollerPasses = 1 << 25,        ///< the rules word: a rolling object (a collide script's AddRoller) leaves the
+                                        ///< riders' collision once rolling (Tricky's 0x13d6c0, 0x125290; version 25,
+                                        ///< round TK; hook object_hit)
     kRailObjectMask = 3,        ///< Tricky's rail sphere mask for its object and terrain tests (0x10c000: rider +1172)
     kFullBoostRow = 3,          ///< cRider::updateTerminalVelocity's boost row for mBoostStrength >= 0.8 (a full bar)
     kNoGroup = -1,
@@ -632,13 +638,14 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed |
                                 kRuleCatchup | kRuleRailBoardSpheres | kRuleResetOwnPath | kRuleResetMoving |
                                 kRuleHitScriptFirst | kRulePassCheckpoints | kRuleStillGround | kRuleStartCentred |
-                                kRuleMovingGroundNoFx) ||
+                                kRuleMovingGroundNoFx | kRuleRollerPasses) ||
         (ver < 12 && (rules & kRulePowerUpTopSpeed)) || (ver < 13 && (rules & kRuleCatchup)) ||
         (ver < 14 && (rules & kRuleRailBoardSpheres)) ||
         (ver < 17 && (rules & (kRuleResetOwnPath | kRuleResetMoving))) || (ver < 20 && (rules & kRuleHitScriptFirst)) ||
         (ver < 21 && (rules & kRulePassCheckpoints)) || ((rules & kRulePassCheckpoints) && passes < 2) ||
         (ver < 22 && (rules & kRuleStillGround)) ||
         (ver < 23 && (rules & (kRuleStartCentred | kRuleMovingGroundNoFx))) ||
+        (ver < 25 && (rules & kRuleRollerPasses)) ||
         ((rules & kRuleResetOwnPath) && (rules & kRuleResetAhead)))
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     const unsigned int stepsAt = (unsigned int)(p - buf) + vsize * n + fsize * nf + tsize * nt + gsize * ng +
@@ -2503,10 +2510,23 @@ extern "C" int PcTracksResetMoving(void)
 }
 
 /**
+ * Whether instance @p inst rolls: its active node is a move node whose transform modifier is a cRollerModifier (a
+ * collide script's AddRoller; cTransformModifier::getTransformType kTransform_Roller).
+ */
+static bool Rolling(tInstanceRecord* inst)
+{
+    cInstanceNode* n = inst->m_pActiveNode;
+    if (!n || !n->isMoveNode())
+        return false;
+    const cTransformModifier* tm = (const cTransformModifier*)static_cast<cMoveNode*>(n)->getTransformModifier();
+    return tm && tm->getTransformType() == cTransformModifier::kTransform_Roller;
+}
+
+/**
  * object_hit (cRider_checkObjectCollisions, once the contact is kept as the rider's collide info and before the
  * response, cRider::doObjectCollision): SSX 2000's order and reaction, on a world whose rules word has
- * kRuleHitScriptFirst (response_before_hit_script false; OG.md 24.3). Every other world, SSX 3's own and Tricky's,
- * takes SSX 3's path unchanged.
+ * kRuleHitScriptFirst (response_before_hit_script false; OG.md 24.3), and SSX Tricky's, whose rider-object test
+ * (0x125088) and soft branch (0x125b70) are the same (TRICKY.md 47). SSX 3's own worlds take SSX 3's path unchanged.
  *  - OG's rider-object test (0x10f6cc) runs the hit chain (0x122e10) before the solid response (0x10fe48). Here: when
  *    the contact is the one the rider keeps for its collide event (CollideIntersectInfo) and its object has no node
  *    yet, the collide script runs now with the same arguments cRider::updateSplit10 gives it later in the tick; that
@@ -2517,7 +2537,12 @@ extern "C" int PcTracksResetMoving(void)
  *    the rider out (OG's wipeout needs the rebound past 833.33 x facing + 1,944.4 cm/s). A contact with Bounce, a node
  *    and shouldRebound false gets info->Vel = 0: reactToCollision then bumps (cRider_doBump). The node's kick reads
  *    the rider's own copy of the collide info, taken before, with the closing speed.
- * Game memory only (the script man, the node, the rider): rollback re-simulates it.
+ *  - Tricky's Roller (kRuleRollerPasses, version 25, round TK; TRICKY.md 47.1): its init (0x13d6c0) takes the instance
+ *    out of the static collision (flags &= ~0x22, |= 0x45) and the rider-object test meets a rolling one through its
+ *    own path (0x125290: an impulse on the object, never a write to the rider). Here: once the object rolls (Rolling)
+ *    its collision bits (kInstCollides) are cleared, after this first contact took its response: a rolling bag goes
+ *    its way and the riders pass it (SSX 3 pushed the rider out of it every tick: a wipeout, then a reset).
+ * Game memory only (the script man, the node, the rider, the instance's flags): rollback re-simulates it.
  * @param rider  the rider
  * @param hit    the contact (tIntersectInfo)
  * @param info   the response's collide info (tCollideInfo), already copied into the rider's CollideInfo
@@ -2532,6 +2557,8 @@ extern "C" void PcHook_object_hit(cRider* rider, tIntersectInfo* hit, tCollideIn
     const tCollideRecord* cr = inst->m_pCollideRecord;
     if (inst->m_pActiveNode && cr && cr->Surfaces[hit->Mesh].Bounce != 0.0f && !inst->m_pActiveNode->shouldRebound())
         info->Vel = 0.0f;
+    if ((sRace.rules & kRuleRollerPasses) && Rolling(inst))
+        inst->m_iFlags &= ~kInstCollides;   // this contact still takes its response; the next ones pass (Tricky's)
 }
 
 /** Whether the picked world takes Tricky's reset placement (the rules word's kRuleResetAhead; pc/tracks/aipath.cpp). */
