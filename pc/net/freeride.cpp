@@ -40,10 +40,16 @@
 //    HUD without the collectibles, the money, the two-rider points comparison and the place (round FR), with the
 //    points as single-player Free Ride shows them (round FR), plus the session's clock when the host set a timer
 //    (round OF2: hooks freeroam_hud, freeroam_hud_clock).
-//  - Finish zones (hook freeroam_finish in cRider::flagEventPathEvent): never the game's finish here; with "finish 1"
-//    a rider's first finish line is recorded, and once every rider has one the session ends. "finish 0" ignores them.
-//  - The session ends for everyone at one tick: the timer ("session" seconds), every rider finished, or the host's end
-//    ("end": a race tick, the test stand-in for the hub's command). The end leaves the race (PcRaceLeave).
+//  - Finish zones (hook freeroam_finish in cRider::flagEventPathEvent): never the game's finish here; "finish 0"
+//    ignores them. Round FZ (fork issue #80): with "finish 1" a finish line offers that rider a reset to the start
+//    (every course and the backcountry alike; the line's first crossing is still recorded for the results): the
+//    rider rides on, the HUD shows "Press <reset> to reset" (pc/net/frprompt.cpp), and only the rider's own press of
+//    the game's reset button (ResetPath, Select / Tab / Share: read from the tick's pad, PcNetFreeRideTickInput, so
+//    every machine and the server's replay agree) takes it back to its start, as a new run (Respawn). While the reset
+//    is offered the button no longer does the game's own reset (back onto the course; hook freeroam_reset).
+//  - The session ends for everyone at one tick: the timer ("session" seconds) or the host's end ("end": a race tick,
+//    the test stand-in for the hub's command). The end leaves the race (PcRaceLeave). Round FZ: no longer when every
+//    rider has crossed a finish line (the backcountry's rule until then): a finish line offers the reset instead.
 #include <stdio.h>
 #include <string.h>
 
@@ -52,8 +58,10 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include "ai/ai.h"
+#include "ai/player.h"
 #include "ai/rider.h"
 #include "ai/ridermetrix.h"
+#include "input/input.h"
 #include "main/game.h"
 #include "main/gamestate.h"
 #include "main/sectionman.h"
@@ -104,6 +112,7 @@ extern "C" void cSectionMan_update(void* sectionMan);
 extern "C" int cGameViewMan_isStreamReady(void* viewMan);
 extern "C" void HostYieldEeThreads(void);       // host/plat/eekernel.c (round SP)
 extern "C" int cPlaybackMan_isPauseAI(void* playback);
+int cInput_getState(void* input, int state) __asm__("cInput_getState__FPvi");     // input/input.h (as pause.cpp)
 extern char gPaths[];
 extern cWScriptMan* sFrWScriptMan __asm__("cWScriptMan_TheWScriptMan");
 
@@ -139,8 +148,11 @@ enum {
     kCourseFirst = 0,           // round FC: SSX 3's courses, eBELocationID 0-13 (races ARA1-ERA5, Slopestyle ASS1-ESS3,
     kCourseLast = 13,           // Big Air ABA1-EBA3, Super Pipe BHP1-EHP3)
     kImported = 22,             // round TN: an imported track (pc/tracks: the Track Packs' courses), one course too
-    kRespawnDelay = 180,        // round FC: ticks from a course's finish line to the rider's next run (the game's own
-                                // delay from the line to its finish overlay: cGFFinishlineState's results delay)
+    kInputReset = 46,           // round FZ: the game's reset button (DATA/CONFIG/INPUT.MAP: ResetPath = Select.pressed;
+                                // every control command's Reset bit, include/ai/controlcmd.h)
+    kZoneNone = 0,              // round FZ: a rider's finish-zone reset (Sim::zone): none offered
+    kZoneOffered = 1,           // a finish line crossed: the reset is offered (the prompt)
+    kZoneAsked = 2,             // pressed: the reset waits for the start's sections (a rider far from the start)
     kCmdLoad = 0,               // SectionFunc's commands (src/seg/seg_1FBE38.cpp eSectionCmd)
     kCmdActivate = 2,
     kCmdUserSelectDJ = 3,
@@ -192,7 +204,10 @@ struct Sim {
     int unloads;                // unload commits among them (round OF2)
     Mask scripts;               // round FS1: sections a commit loaded whose global world scripts have not run yet
     int sky[kRiders];           // round MW: each rider's sky: the location of its last SkySwap (the start's first)
-    char pad[4096 - 2 * 4 - 2 * kRiders * 4 - 3 * 8 - 4 - kRiders * 4 - 3 * 4 - kRiders * 4];
+    int zone[kRiders];          // round FZ: each rider's finish-zone reset (kZoneNone, kZoneOffered, kZoneAsked)
+    int startLoc;               // round FZ: the start's location (a reset's)
+    int resets;                 // round FZ: resets taken (the session's log line)
+    char pad[4096 - 2 * 4 - 2 * kRiders * 4 - 3 * 8 - 4 - kRiders * 4 - 3 * 4 - kRiders * 4 - kRiders * 4 - 2 * 4];
 } __attribute__((aligned(4096)));
 Sim sSim;
 
@@ -290,15 +305,16 @@ Mask Kept(void)
 
 /**
  * The next section set (round OF2: with eviction). The need is the union of every rider's locations within the
- * section pool: the riders' current locations first, by slot, then their next ones; a location that would take the
- * estimate past the pool is left out (its rider rides on the resident world; the game's own out-of-bounds reset
- * catches a fall). What is resident and no rider needs stays until the pool needs its room (lazy eviction: riders
- * going back and forth across a boundary cost nothing). A commit is either loads or unloads, never both (OF1: an
- * unload queued with a load stayed in UnLoading under the load's stream pause): when the needed sections do not fit
- * beside the resident ones, the unloads come first, and the loads follow in the next commit. Never unloaded: a
- * section of any rider's current or next location, even one the cap left out (an unload ends at a time the machine's
- * streaming decides, while the simulation runs: a rider on an unloading section desynchronised a 6-rider loopback),
- * and the sections the game itself keeps. Deterministic: simulation state and the disc's data only.
+ * section pool: the riders' current locations first, by slot, then their next ones (round FZ: a finish-zone reset's
+ * start first among them); a location that would take the estimate past the pool is left out (its rider rides on the
+ * resident world; the game's own out-of-bounds reset catches a fall). What is resident and no rider needs stays until
+ * the pool needs its room (lazy eviction: riders going back and forth across a boundary cost nothing). A commit is
+ * either loads or unloads, never both (OF1: an unload queued with a load stayed in UnLoading under the load's stream
+ * pause): when the needed sections do not fit beside the resident ones, the unloads come first, and the loads follow
+ * in the next commit. Never unloaded: a section of any rider's current or next location, even one the cap left out
+ * (an unload ends at a time the machine's streaming decides, while the simulation runs: a rider on an unloading
+ * section desynchronised a 6-rider loopback), and the sections the game itself keeps. Deterministic: simulation state
+ * and the disc's data only.
  * @param capped  the first location left out (-1 none)
  * @param needBlocks  the needed set's estimate (128 KB blocks)
  * @return the set to commit (the committed set: no change)
@@ -308,20 +324,29 @@ Mask Wanted(cGame* game, int* capped, int* needBlocks)
     const int budget = Budget(game);
     Mask need = 0, held = Kept();
     *capped = -1;
-    for (int pass = 0; pass < 2; pass++)
-        for (int r = 0; r < kRiders; r++) {
-            const int loc = pass ? sSim.next[r] : sSim.cur[r];
-            const Mask with = need | LocationMask(loc);
-            held |= LocationMask(loc);
-            if (with == need)
-                continue;
-            if (budget && MaskBlocks(game, with) > budget) {
-                if (*capped < 0)
-                    *capped = loc;
-                continue;
-            }
-            need = with;
+    // The locations in their order: the riders' current ones, by slot, then (round FZ) the start a rider's finish-zone
+    // reset waits for (its next: before the others' next ones, so the cap never leaves it out while a rider's next
+    // location fits), then the other next ones
+    int order[3 * kRiders], n = 0;
+    for (int r = 0; r < kRiders; r++)
+        order[n++] = sSim.cur[r];
+    for (int asked = 1; asked >= 0; asked--)
+        for (int r = 0; r < kRiders; r++)
+            if ((sSim.zone[r] == kZoneAsked) == (asked != 0))
+                order[n++] = sSim.next[r];
+    for (int i = 0; i < n; i++) {
+        const int loc = order[i];
+        const Mask with = need | LocationMask(loc);
+        held |= LocationMask(loc);
+        if (with == need)
+            continue;
+        if (budget && MaskBlocks(game, with) > budget) {
+            if (*capped < 0)
+                *capped = loc;
+            continue;
         }
+        need = with;
+    }
     *needBlocks = MaskBlocks(game, need);
     const Mask add = need & ~sSim.committed;
     if (!add)
@@ -332,14 +357,13 @@ Mask Wanted(cGame* game, int* capped, int* needBlocks)
     if (drop)
         return sSim.committed & ~drop;  // an unload commit first (the loads next)
     Mask fit = sSim.committed;          // no room can be made: the needed locations that fit beside the resident
-    for (int pass = 0; pass < 2; pass++)
-        for (int r = 0; r < kRiders; r++) {
-            const Mask with = fit | (LocationMask(pass ? sSim.next[r] : sSim.cur[r]) & need);
-            if (MaskBlocks(game, with) <= budget)
-                fit = with;
-            else if (*capped < 0)
-                *capped = pass ? sSim.next[r] : sSim.cur[r];
-        }
+    for (int i = 0; i < n; i++) {
+        const Mask with = fit | (LocationMask(order[i]) & need);
+        if (MaskBlocks(game, with) <= budget)
+            fit = with;
+        else if (*capped < 0)
+            *capped = order[i];
+    }
     return fit;
 }
 
@@ -399,11 +423,13 @@ void SetUp(cGame* game)
     sSim.startTick = game->AI->AITick;
     sSim.pendingTick = -1;
     const int start = game->SectionMan->mBELocationID;
+    sSim.startLoc = start;
     for (int r = 0; r < kRiders; r++) {
         sSim.cur[r] = r < sCfg.humans ? start : -1;
         sSim.next[r] = -1;
         sSim.finished[r] = -1;
         sSim.sky[r] = start;
+        sSim.zone[r] = kZoneNone;
     }
     sSim.committed = LocationMask(start);
     if (!Quiet()) {                     // each location's estimate (the notes' table; the cap's data)
@@ -717,8 +743,8 @@ void Place(int raceTick)
 /**
  * Round FC: the free ride is on one of SSX 3's courses (a race, Slopestyle, Big Air or Super Pipe course: locations
  * 0-13), or (round TN) an imported track's (location 22: one course, its sections the track's own), not the
- * backcountry. A course is one run from its gate to its finish line: its riders start on the gate, and
- * with finish zones on each rider rides it again from the gate after its finish line (Respawn).
+ * backcountry. A course is one run from its gate to its finish line: its riders start on the gate, and with finish
+ * zones on (round FZ) a rider past its finish line may ride it again from the gate (Respawn).
  */
 bool Course(void)
 {
@@ -760,25 +786,31 @@ tPathStartpoint* CourseSpawn(int idx)
 }
 
 /**
- * Round FC: a course's next run for rider @p r, kRespawnDelay ticks after its finish line (finish zones on): the
- * game's own reset of a rider for a new run (cRider::initAlways: the run's points, path, timers and the start, which
- * hook freeroam_spawn puts on its gate spot, as at the session's start), then the game's placement cleanup with the
- * camera told (cleanupAfterPutAt(1), as the game's own resets: the chase camera following that rider snaps to it).
- * At a tick's end on every machine, from simulation state only.
+ * Round FC: a course's next run for rider @p r: the game's own reset of a rider for a new run (cRider::initAlways: the
+ * run's points, path, timers and the start, which hook freeroam_spawn puts on its gate spot, as at the session's
+ * start), then the game's placement cleanup with the camera told (cleanupAfterPutAt(1), as the game's own resets: the
+ * chase camera following that rider snaps to it). At a tick's end on every machine, from simulation state only.
+ * Round FZ: the finish-zone reset the rider asked for (finish zones on), on a course or the backcountry (its start:
+ * the host's start point, at the start's location: the rider's location, next location and sky become the start's).
  */
 void Respawn(cGame* game, int r)
 {
     cRider* rider = r < game->AI->NumberOfRidersAllocated ? game->AI->Riders[r] : 0;
-    sSim.finished[r] = -1;
+    sSim.zone[r] = kZoneNone;
     if (!rider)
         return;
+    const int was = sSim.cur[r];
+    sSim.cur[r] = sSim.startLoc;
+    sSim.next[r] = -1;
+    sSim.sky[r] = sSim.startLoc;
+    sSim.resets++;
     const int points = rider->mMetrix ? (int)rider->mMetrix->Totals.TotalPoints : 0;
     rider->initAlways();
     rider->cleanupAfterPutAt(1);
     PcTracksRiderPlaced(r);     // an imported course's forces let go of it (round MX: a ZBoost catch held it)
     if (!Quiet())
-        HostLog("freeroam", "AI tick %d: rider %d rides the course again from the gate (the run before: %d points)",
-                game->AI->AITick, r, points);
+        HostLog("freeroam", "AI tick %d: rider %d resets to the %s (its reset button at a finish zone; the run "
+                "before: %d points; from location %d)", game->AI->AITick, r, Course() ? "gate" : "start", points, was);
 }
 
 /**
@@ -799,8 +831,8 @@ void End(cGame* game, const char* why)
         n += snprintf(pts + n, sizeof pts - (size_t)n, "%s%d", r ? " / " : "",
                       rider && rider->mMetrix ? (int)rider->mMetrix->Totals.TotalPoints : 0);
     }
-    HostLog("freeroam", "AI tick %d: the session ends (%s); points %s; %d commits (%d of them unloads)",
-            game->AI->AITick, why, pts, sSim.commits, sSim.unloads);
+    HostLog("freeroam", "AI tick %d: the session ends (%s); points %s; %d commits (%d of them unloads); %d resets at "
+            "a finish zone", game->AI->AITick, why, pts, sSim.commits, sSim.unloads, sSim.resets);
     char fin[64];
     n = 0;
     fin[0] = 0;
@@ -1022,19 +1054,41 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
         End(game, "the host's end");
         return;
     }
-    if (sCfg.fr.finish && Course()) {          // round FC: a course's riders ride it again after their finish line
-        for (int r = 0; r < sCfg.humans && r < kRiders; r++)
-            if (sSim.finished[r] >= 0 && t - sSim.finished[r] >= kRespawnDelay)
-                Respawn(game, r);
+    if (!sCfg.fr.finish)
         return;
+    // Round FZ: a reset asked for (PcNetFreeRideTickInput) is taken once the start's sections are committed (at once on
+    // a course, whose start the riders never leave; a rider far across the backcountry first brings the start's
+    // location back into the world: its next location, a commit). The commit is made between ticks on every machine
+    // (PcNetFreeRideHold), so the committed set at a tick's end is the same everywhere.
+    const Mask start = LocationMask(sSim.startLoc);
+    for (int r = 0; r < sCfg.humans && r < kRiders; r++)
+        if (sSim.zone[r] == kZoneAsked && (sSim.committed & start) == start)
+            Respawn(game, r);
+}
+
+extern "C" void PcNetFreeRideTickInput(struct cGame* game)
+{
+    if (!PcNetFreeRideOn() || !sSim.on || sSim.ended || !sCfg.fr.finish || !game || !game->AI)
+        return;
+    cAI* ai = game->AI;
+    for (int r = 0; r < sCfg.humans && r < kRiders && r < ai->NumberOfPlayersAllocated; r++) {
+        cPlayer* pl = ai->Players[r];
+        if (sSim.zone[r] != kZoneOffered || !pl || !pl->Input || !pl->Input->Pad
+            || !cInput_getState(pl->Input, kInputReset))
+            continue;
+        sSim.zone[r] = kZoneAsked;
+        if (sSim.cur[r] != sSim.startLoc)
+            sSim.next[r] = sSim.startLoc;   // (as a Section Load: the start's sections wanted, not evicted)
+        if (!Quiet())
+            HostLog("freeroam", "AI tick %d: rider %d presses reset at a finish zone (at location %d, the start's %d)",
+                    ai->AITick, r, sSim.cur[r], sSim.startLoc);
     }
-    if (sCfg.fr.finish) {
-        int all = sCfg.humans > 0;
-        for (int r = 0; r < sCfg.humans && r < kRiders; r++)
-            all &= sSim.finished[r] >= 0;
-        if (all)
-            End(game, "every rider finished");
-    }
+}
+
+extern "C" int PcNetFreeRideResetOffered(int rider)
+{
+    return PcNetFreeRideOn() && sSim.on && !sSim.ended && sCfg.fr.finish && rider >= 0 && rider < kRiders
+           && sSim.zone[rider] == kZoneOffered;
 }
 
 namespace {
@@ -1277,8 +1331,8 @@ extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoi
 
 /**
  * Hook freeroam_finish (cRider::flagEventPathEvent, before its finish test): never the game's finish in the free ride;
- * with finish zones on, a rider's first finish line is recorded (the backcountry's session ends once every rider has
- * one; round FC: on a course the rider rides it again, PcNetFreeRideTickEnd's Respawn). Round AF: the test fault
+ * with finish zones on (round FZ), a finish line offers the rider a reset to its start (the HUD's prompt; the press:
+ * PcNetFreeRideTickInput), and its first crossing is recorded for the results. Round AF: the test fault
  * SSX3_RACE_MISS_TEST (PcRaceMissTest) clears it for its rider in any descriptor race.
  * @param rider   the rider at the path event
  * @param type    the event (ePathEventType; PE_FinishLine 1)
@@ -1294,12 +1348,38 @@ extern "C" void PcHook_freeroam_finish(struct cRider* rider, int type, int* fini
     *finish = 0;
     const cRider* const r = rider;
     if (!sCfg.fr.finish || type != PE_FinishLine || !r || r->mAIIndex < 0 || r->mAIIndex >= kRiders
-        || sSim.finished[r->mAIIndex] >= 0 || !SSXApp || !SSXApp->Game || !SSXApp->Game->AI)
+        || r->mAIIndex >= sCfg.humans || !SSXApp || !SSXApp->Game || !SSXApp->Game->AI)
         return;
-    sSim.finished[r->mAIIndex] = SSXApp->Game->AI->AITick;
+    const int idx = r->mAIIndex, tick = SSXApp->Game->AI->AITick;
+    if (sSim.finished[idx] < 0)
+        sSim.finished[idx] = tick;
+    if (sSim.zone[idx] != kZoneNone)
+        return;                         // (offered already, or asked)
+    sSim.zone[idx] = kZoneOffered;
     if (!Quiet())
-        HostLog("freeroam", "AI tick %d: rider %d crosses a finish line (%d points)", SSXApp->Game->AI->AITick,
-                r->mAIIndex, r->mMetrix ? (int)r->mMetrix->Totals.TotalPoints : 0);
+        HostLog("freeroam", "AI tick %d: rider %d crosses a finish line (%d points): its reset is offered", tick, idx,
+                r->mMetrix ? (int)r->mMetrix->Totals.TotalPoints : 0);
+}
+
+/**
+ * Hook freeroam_reset (cRider::checkForReset, the game's reset: the reset button's press, or an automatic reset): while
+ * a free ride offers @p rider the finish-zone reset (or it was just asked for: the same tick's press), the button's
+ * press is that reset (PcNetFreeRideTickInput, TickEnd's Respawn), not the game's own (back onto the course where the
+ * rider is). An automatic reset (a reset surface, a stuck rider, a wipeout's) is the game's, as before.
+ * @param rider         the rider
+ * @param isResetInput  the button's press, cleared then
+ */
+extern "C" void PcHook_freeroam_reset(struct cRider* rider, int* isResetInput)
+{
+    if (!PcNetFreeRideOn() || !rider || !isResetInput || !*isResetInput || !sSim.on || !sCfg.fr.finish)
+        return;
+    const int idx = ((const cRider*)rider)->mAIIndex;
+    if (idx < 0 || idx >= kRiders || sSim.zone[idx] == kZoneNone)
+        return;
+    *isResetInput = 0;
+    if (!Quiet() && SSXApp && SSXApp->Game && SSXApp->Game->AI)
+        HostLog("freeroam", "AI tick %d: rider %d's reset button is the finish zone's reset, not the game's own",
+                SSXApp->Game->AI->AITick, idx);
 }
 
 /**

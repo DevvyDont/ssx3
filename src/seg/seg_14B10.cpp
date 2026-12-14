@@ -1946,6 +1946,7 @@ extern "C" void cReplay_eventReset(cReplay* replay, int riderIndex);
  */
 bool cRider::checkForReset(int isResetInput, int forceAutoReset)
 {
+    PC_HOOK(freeroam_reset, this, &isResetInput); // PC: online Free Ride's finish-zone reset (pc/net/freeride.cpp)
     if (isResetInput != 0 || forceAutoReset != 0) {
         mPowerUpBoostTimer = 0.0f;
         mPowerUpTrickTimer = 0.0f;

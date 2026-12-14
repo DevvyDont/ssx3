@@ -340,7 +340,7 @@ struct PcHubRules {
                                 ///< always 0, its riders are ghosts: round PM, fork issue #50)
     int start;                  ///< Free Ride: the start point (-1: the location's first)
     int session;                ///< Free Ride: the timer, seconds (0: no limit)
-    int finish;                 ///< Free Ride: 1 the finish zones end a rider's run, 0 they are ignored (explore)
+    int finish;                 ///< Free Ride: 1 a finish zone offers a reset to the start (round FZ), 0 ignored
     int ai;                     ///< races: 1 AI riders fill the open slots, 0 they stay empty (round PM, fork #49)
 };
 /** A lobby's race settings (PATCH /v1/lobbies/{id}/settings). */

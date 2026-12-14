@@ -497,9 +497,12 @@ def auth_self_test():
               st == 200 and r.get("event") == "freeride" and (r.get("rules", {}).get("start"),
                                                              r.get("rules", {}).get("session")) == (-1, 300))
         st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"rules": {"finish": 0}}, tok[0])
-        check("courses' Free Ride: the finish zones stay on (a course's line starts the next run)",
-              st == 200 and d.get("lobby", {}).get("settings", {}).get("rules", {}).get("finish") == 1
-              and rules_fit({"finish": 0}, "freeride", 15)["finish"] == 0)
+        check("courses' Free Ride: the finish zones switch off on a course too (round FZ, fork issue #80)",
+              st == 200 and d.get("lobby", {}).get("settings", {}).get("rules", {}).get("finish") == 0
+              and rules_fit({"finish": 0}, "freeride", 15)["finish"] == 0
+              and rules_fit({"finish": 0}, "freeride", 22)["finish"] == 0
+              and rules_fit({"finish": 1}, "freeride", 8)["finish"] == 1)
+        st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"rules": {"finish": 1}}, tok[0])
         st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": dict(crs, mode=2), "event": "freeride"},
                      tok[0])
         check("courses' Free Ride: refused on a course track whose mode names its own event", st == 409)
@@ -1459,9 +1462,8 @@ def rules_fit(rules, event, location):
             r["start"] = 0 if location in FREERIDE_STARTS else -1
         if r["session"] not in TIMERS:
             r["session"] = 600
-        if 0 <= location <= 13 or location == 22:   # round FC: a course's finish line starts the rider's next run
-            r["finish"] = 1         # (the trick courses' bottoms and some race courses' lead nowhere: MODES_ONLINE.md
-                                    # 17.2); round TO: a Track Packs course (location 22) too, as TN's server rides it
+        # round FZ (fork issue #80): the finish zones on or off on every course (FC and TO kept them on at 0-13 and 22):
+        # on, a finish line offers the rider a reset to the start (MODES_ONLINE.md section 25)
     else:
         r.update({"start": -1, "session": 0, "finish": 1})
     return r
@@ -3453,7 +3455,8 @@ class Race:
         out = []
         fr = re.search(r"race \d+ free ride: (.*?) at race tick (\d+); riders (\d+); finished ([0-9 ]*)", text)
         if fr is not None and not places:
-            # round OF2: a Free Ride's end (the timer, or every rider's finish): no standings (no objective); a row
+            # round OF2: a Free Ride's end (the timer or the host's; round FZ: no longer every rider's finish): no
+            # standings (no objective); `finished` 1: the rider crossed a finish line (finish zones on); a row
             # per rider who rode, in slot order, `free_ride` set (the lobby's last race lists them without places)
             done = fr.group(4).split()
             places = {s: (s + 1, 0, s < len(done) and done[s] == "1") for s in range(int(fr.group(3)))}

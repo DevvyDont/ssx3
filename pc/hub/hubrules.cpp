@@ -175,9 +175,7 @@ void PcHubRulesFit(PcHubRules* r, int event, int location)
             k++;
         if (k == kTimerCount)
             r->session = 600;
-        r->finish = r->finish ? 1 : 0;
-        if (location >= 0 && location <= 13)    // round FC: a course's line starts the rider's next run (the
-            r->finish = 1;                      // service's rules_fit keeps it on)
+        r->finish = r->finish ? 1 : 0;          // round FZ (fork issue #80): on every course too (FC kept it on)
     } else {
         r->heats = r->heats < 1 ? 1 : r->heats > kPcHubHeatsMax ? kPcHubHeatsMax : r->heats;
         if (PcHubEventMarathon(event))      // round MR: one run down the peak (the service's rules_fit, the race

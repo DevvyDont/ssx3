@@ -6,14 +6,16 @@
 #   tools/online/track_check.sh --exe OUT/ssx3_host --out DIR --mount MOUNT --pack tricky|ssx --engine NAME
 #       [--event race|jam|freeride] [--humans H] [--heats N] [--client-exe EXE] [--win-exe WIN/ssx3_host.exe]
 #       [--client-mount MOUNT|none] [--hash HEX] [--retail] [--expect pass|refused|server-refused]
-#       [--desync N] [--sim SIM] [--port P] [--secs S]
+#       [--desync N] [--sim SIM] [--port P] [--secs S] [--finish 0|1] [--reset-at T[,T...]]
 # MOUNT: a folder the game mounts (SSX3_MOUNTS) holding DATA/WORLDS/<NAME>.JSON and its worlds: a converted course,
 # made at run time (tools/pc/play.sh's track_world, Track Packs' converter), game data: never in git; none: the server
 # has no mounts (with --hash: the server refuses the race; with --retail: a retail server). The race:
 #   race  a Race, H humans (default 2) + 6 - H AI, on the track's race world (<NAME>_R);
 #   jam   a Slopestyle Jam of H humans (default 2), N heats (default 2, best), on its freestyle world (<NAME>_S);
 #   freeride  a Free Ride of H humans (default 2) on its free ride world (<NAME>_F): the gate's spots, finish zones
-#         on (a rider rides it again from the gate), a session of S seconds (--session, default 150).
+#         on (--finish 1, the default: a finish line offers a reset to the gate, round FZ) or off (--finish 0), a
+#         session of S seconds (--session, default 150). --reset-at T,...: the client's pad script presses the reset
+#         button (Select) at those race ticks (a press away from a finish zone is the game's own reset).
 # The descriptor's track line carries the content hash this script computes from MOUNT (the definition of
 # pc/net/track.cpp PcNetTrackHash and round TP's manifest.json: BLAKE2b-256 over DATA/WORLDS/<NAME>.JSON, <NAME>.SSH,
 # <NAME>_F.BIG, _R.BIG and _S.BIG, those there, by file name in byte order, each as its name, a 0 byte, its size as 8
@@ -38,11 +40,12 @@
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 EXE="" OUT="" MOUNT="" PACK="" ENGINE="" EVENT=race HUMANS=2 HEATS=2 CEXE="" WEXE="" CMOUNT="-" HASH="" RETAIL=0
-EXPECT=pass DESYNC="" SIM="lat=40,jit=10" PORT=37390 SECS=900 SESSION=150 AUTOPILOT=0
+EXPECT=pass DESYNC="" SIM="lat=40,jit=10" PORT=37390 SECS=900 SESSION=150 AUTOPILOT=0 FINISH=1 RESETS=""
 usage() { echo "usage: $0 --exe OUT/ssx3_host --out DIR --mount MOUNT --pack P --engine NAME [--event E]" \
     "[--humans H] [--heats N] [--session S] [--client-exe EXE] [--win-exe EXE] [--client-mount M|none]" \
     "[--hash HEX] [--retail]" \
-    "[--expect pass|refused|server-refused] [--desync N] [--sim SIM] [--port P] [--secs S] [--autopilot]" >&2
+    "[--expect pass|refused|server-refused] [--desync N] [--sim SIM] [--port P] [--secs S] [--autopilot]" \
+    "[--finish 0|1] [--reset-at T[,T...]]" >&2
     exit 2; }
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -66,6 +69,8 @@ while [ $# -gt 0 ]; do
         --secs) SECS=$2; shift 2 ;;
         --session) SESSION=$2; shift 2 ;;
         --autopilot) AUTOPILOT=1; shift ;;
+        --finish) FINISH=$2; shift 2 ;;
+        --reset-at) RESETS=$2; shift 2 ;;
         *) usage ;;
     esac
 done
@@ -101,7 +106,7 @@ ai=0 mode=0 ev=0 loc=22 more=""
 if [ "$EVENT" = race ]; then
     ai=$((6 - HUMANS)) world=race
 elif [ "$EVENT" = freeride ]; then
-    mode=4 ev=12 world=freeride more="freeride 1;start -1;session $SESSION;finish 1"
+    mode=4 ev=12 world=freeride more="freeride 1;start -1;session $SESSION;finish $FINISH"
 else
     mode=1 ev=1 world=freestyle more="format jam;heats $HEATS;heat_score best;contact 0"
 fi
@@ -125,7 +130,8 @@ fi
         printf '0 0 22=1\n'
         for ((t = 270; t <= 80000; t += 300)); do printf '%d 0 10=1\n%d 0 10=0\n' "$t" "$((t + 30))"; done
     fi
-} > "$OUT/ride.txt"
+    for t in ${RESETS//,/ }; do printf '%d 0 0=1\n%d 0 0=0\n' "$t" "$((t + 6))"; done    # round FZ: Select
+} | sort -n -s -k1,1 > "$OUT/ride.txt"
 HOST=127.0.0.1
 if [ -n "$WEXE" ]; then
     HOST=$(ip -4 -o addr show eth0 2> /dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
@@ -252,7 +258,8 @@ else
             grep -a -q 'free ride: the timer at race tick' "$f" || fail "$(basename "$f"): no end by the timer"
         done
         grep -a -h -o 'race [0-9]* free ride: .*' "$V" | tail -1 | cut -c1-160
-        grep -a -h -o 'rider [0-9] rides the course again from the gate' "$V" | sort | uniq -c | head -3
+        grep -a -h -o 'rider [0-9] crosses a finish line\|rider [0-9] resets to the gate' "$V" | sort | uniq -c \
+            | head -6
     fi
     if [ "$EVENT" = jam ]; then
         mu=$(grep -a -o 'match: heats [0-9]*, .*' "$U" | tail -1)

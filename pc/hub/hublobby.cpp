@@ -1501,10 +1501,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             case kRowFinish:
                 label = "Finish zones";
                 snprintf(value, sizeof value, "%s", mRules.finish ? "On" : "Off");
-                help = mRules.finish ? "A finish line ends that rider's run; the session ends when all are in."
+                // round FZ (fork issue #80): every course (SSX 3's, Track Packs'); a finish line offers a reset
+                help = mRules.finish ? "At a finish line, the reset button takes you back to the start, or ride on."
                                      : "Finish lines are ignored: ride where you like.";
-                if (course && course->type != kPcHubTypeBackcountry)   // round FC's courses (fork issue #27)
-                    help = "The course's finish line takes the rider back to its gate for another run.";
                 break;
             }
             char id[8];
@@ -1514,8 +1513,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             for (int i = 0; i < PcHubCourseCount(); i++)
                 places += (PcHubCourseAt(i)->modes >> kPcHubModeFreeRide) & 1;
             bool fixed = (rows[k] == kRowPlace && places < 2) || (rows[k] == kRowMode && offered < 2)
-                         || (rows[k] == kRowStart && PcHubStartPoints(t.location) < 2)    // (a course: its gate)
-                         || (rows[k] == kRowFinish && course && course->type != kPcHubTypeBackcountry);
+                         || (rows[k] == kRowStart && PcHubStartPoints(t.location) < 2);   // (a course: its gate)
             PcUiItemState st = PcUiItem(id, row, kPcUiFlip | (k == 0 ? kPcUiDefault : 0), help);
             PcUiRect shown = {row.x + 6.0f * st.focus, row.y, row.w, row.h};
             PcUiBox(shown, 0x10FFFFFFu, 0x10FFFFFFu, false, -20.0f, 0, 0.0f);

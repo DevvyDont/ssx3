@@ -38,8 +38,8 @@
 // track_guard_band (pc/tracks/frustum.cpp); track_clear_colour, track_draw_distance (pc/tracks/sky.cpp);
 // freeride_hud, freeride_start, freeride_overlay, freeride_screen (pc/tracks/freeride.cpp);
 // freeroam_section, freeroam_game_mode, freeroam_cash, freeroam_collectible, freeroam_spawn, freeroam_finish,
-// freeroam_mission, freeroam_paths, freeroam_collect_inst, freeroam_hud, freeroam_hud_clock, freeroam_track_start
-// (pc/net/freeride.cpp);
+// freeroam_mission, freeroam_paths, freeroam_collect_inst, freeroam_hud, freeroam_hud_clock, freeroam_track_start,
+// freeroam_reset (pc/net/freeride.cpp);
 // marathon_paths, marathon_paths_end, marathon_replay_paths, marathon_rewards,
 // marathon_results, marathon_lineup, marathon_rank, marathon_radar (pc/net/marathon.cpp);
 // net_trick_finish, net_trick_ranked, net_event_finish, net_contact_off, net_checkpoint, net_rider_clock,
@@ -79,7 +79,8 @@ extern "C" void PlatCheatsTick(int resimulated);        // host/plat/cheats.cpp
  * tick_input (cGame::update, just before cAI::update): the console's rider changes kept by tick, so the replay makes
  * them again (host/plat/cheats.cpp, round T5F8), an imported track's tick (pc/tracks/race.cpp: the dev
  * autopilot's pad, the reset volumes; every tick, re-simulated ones too), then a descriptor race's pads from its input
- * timeline (pc/net/race.cpp, every tick, re-simulated ones too), then the rollback's input check of a re-simulated
+ * timeline (pc/net/race.cpp, every tick, re-simulated ones too) and a free ride's finish-zone reset read from them
+ * (pc/net/freeride.cpp, round FZ), then the rollback's input check of a re-simulated
  * tick, else the input recorder (pc/record/inputrecord.cpp: confirmed ticks only).
  * @param game the game module whose AI is about to tick
  */
@@ -91,6 +92,7 @@ extern "C" void PcHook_tick_input(struct cGame* game)
     PcTracksTickInput(game);
     PcNetSpectateInput(game);       // this machine's L1 / R1 before the race's pads (pc/net/spectate.cpp)
     PcRaceTickInput(game);
+    PcNetFreeRideTickInput(game);   // a free ride's finish-zone reset, from the pads just set (pc/net/freeride.cpp)
     PcNetSpectateTick(game);        // the spectate choice by tick: camera and HUD (re-simulated ticks too)
     if (PcRollbackTickInput(game)) {
         return;
