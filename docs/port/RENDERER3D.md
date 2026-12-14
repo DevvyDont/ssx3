@@ -2060,3 +2060,42 @@ one flare shows where the PS2 (the reference PCSX2 frames, 4:3) draws one on eac
 - **Open (look, not place):** the flares show the texture's rays more sharply than the reference PCSX2 frames (a soft
   glow there), in the old build too and in races: likely the hardware's LOD at a high resolution (anisotropy 4, the
   default) against the GS's LOD in PCSX2 (TODO.md (private notes), VISUAL_GAPS.md #21).
+
+## RG results (round RG, 2026-12-14): the imported skies' seams; the ramps' sheen (fork issues #59, #55)
+
+**#59, the seams across the imported skies** (the user's 1440p screenshot: thin light lines across Tokyo Megaplex's
+night sky). Tools only (the Tricky and OG importers); host/ and src/ untouched.
+- Each imported sky piece maps one whole image over u, v 0..1: every sky part of Tricky's Megaplex (25 parts) and
+  Garibaldi, and SSX (2000)'s Megaplex (7), spans exactly 0..1 (scratch `skyuv.py` over the IRs). Both importers gave
+  the sky's materials `clamp_u` / `clamp_v` false, so the material flags had no 0x180000 and RenderModel set CLAMP_1
+  to repeat (MODELS.md: 0x180000 is the clamp). At a piece's border a lookup then reads the image's far edge:
+  bilinear's half texel at any resolution, and at high resolution S8's attribute shift, which reads past the
+  triangle's edge ("RF1 results": the riders' face lines had the same cause).
+- SSX 3's own skies clamp both axes: every ASKY material carries 0x180000 (the bam IR of round T1, `clamp_u` /
+  `clamp_v` true on all 9), which is why they show no lines under the same shift.
+- **Fix:** the Tricky importer (`world_objects.py`, the SKY.PBD materials) and the OG importer (`ogobjects.py`, the
+  SKY.MDR materials) give the sky's materials both clamps; the course's materials keep theirs (Tricky importer 45,
+  OG 22). Tricky's own sky draw (0x1c79e8) sets a per-context texture state to 1 around the sky and back to 0
+  (vtable +504 of SLUS_203.26's cPS2GraphicsMan, the setter of draw-state bytes 20 / 22), likely its clamp [G: not
+  traced to the GS write].
+- **Checked:** Megaplex (both games), Garibaldi and Aloha convert; 25 of 25 / 7 of 7 sky materials clamp, the
+  course's do not. On screen: Tricky's Tokyo Megaplex race (D3D11, 2560 x 1440, lockstep, frame 4,250, the night sky
+  over the city) shows a curved light line across the sky before and none after, as in the play-test screenshot. The
+  free ride frames (Megaplex, Aloha, Garibaldi) never caught a sky border and were identical. The compile's sim id
+  changes (the materials are in it): track_check.sh passes on Garibaldi and SSX (2000)'s Megaplex (free ride, 0 bad
+  hashes).
+
+**#55, the gleaming sheen on Snow Jam's Chevron ramp** (the user's port and PS2 clips of the same run). Not reproduced; nothing
+changed.
+- The ramp's patches are shine patches (flags 0x6001a9 / 0xe001a9; base images 238-240 with a gloss mask of 0-78 in
+  their alpha on the painted stripes, 0 on the white; shine image 62). The shine matrix, the normals, the blend (mode
+  17), TCC / TEXA / COLCLAMP and the vertex alpha match the matched C. The pack replaces 238, 240, 12 and 62 (BC7, the
+  gloss mask kept), not 239 or the light pages.
+- Hidden D3D11 runs of the race descriptor at 1920 x 1440 and 2560 x 1440 (16:9) along the ramp: the defaults, TAA,
+  FXAA, bilinear, trilinear, pack off, uncapped fps (pace strips): no haze in any; the shine adds under 0.3 levels on
+  average (`SSX3_GFX_SHINE=0`).
+- The play-test video: the ramp's mean colour equals the PS2's in the same area (181 207 183 against 186 208 184); the
+  port's is smoother, with broad bright areas where the PS2 shows fine cream streaks. At the ramp's top the haze also
+  covers the rider, so it is drawn over the rider, which the terrain shine (ZTST GEQUAL behind the rider) cannot be.
+  Candidates left: the boost's ribbons (`cSpeedBoostFX`, the user rides with the uber charged) and settings the runs
+  did not try. Needs the user's settings and a clip with the shine off (TODO.md (private notes)).

@@ -440,7 +440,7 @@ byte-identical, and the IR written through T2A's 1.1 `ir.py` equals the IR this 
 
 | IR | From | Rule | Status |
 |---|---|---|---|
-| materials (150) | 125 course + 25 sky PBD materials | texture = the image's IR index; `blend` translucent when flag bit 0x40000, cutout when 0x20000, else opaque (Tricky's draw lists, 33); no clamp, no reflect | one second texture (material 54) and 16 flipbooks unsupported |
+| materials (150) | 125 course + 25 sky PBD materials | texture = the image's IR index; `blend` translucent when flag bit 0x40000, cutout when 0x20000, else opaque (Tricky's draw lists, 33); no clamp on the course's (round RG: the 25 sky materials clamp u and v, as SSX 3's skies do; RENDERER3D.md "RG results"), no reflect | one second texture (material 54) and 16 flipbooks unsupported |
 | models (649) | 648 course + the sky's | one node per object (parent, local matrix or null); one part per mesh record (material = the block index; strips concatenated over the batches); vertices: position x scale (cm, node space), uv / 4096, normal / 32768 | verified layout; 20 animations dropped (drawn at rest) |
 | instances (3,341) | PBD instances + the SSF record | matrix as stored, scale 1; model -1 when the record lacks bit 0; collision = the record's index; `modes` from section 9.4 (freeride / race / freestyle = Freeride / Race / Showoff) | 53 neither drawn nor solid are dropped (unsupported, by kind) |
 | colours | each instance's matrices | ambient + sum over lights of max(0, n . d) x colour, clamped to 255, alpha 0x80; normals rotated by the node's matrix | [I] the VU1 formula; compare with PCSX2 |
