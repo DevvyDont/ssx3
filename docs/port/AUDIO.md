@@ -940,3 +940,82 @@ Measured (a 2-heat Slopestyle Jam at Style Mile, a Windows client against the Li
 before, the song ended at the local finish and the break fell to -25 .. -29 dBFS (the crowd only) for about 6 s,
 until heat 2's countdown started a new song; with the hook the song's prepare phase plays through the break at
 -15 / -16 dBFS (the riding level: -12 .. -17) and heat 2's gate drop takes it on (36 -> 37).
+
+## The Marathon's music: the start and every station (round MA, 2026-12-14; fork issue #56)
+
+The user's 0.7.2 test (online, Peak 1): the song changed only at the transition into Metro-City. The game's rules
+for a peak run's music (the decomp; round MU's trace, `SSX3_MUSIC_TRACE=2`, plus a scratch log of the world
+painter's music triggers):
+
+- **The start.** A peak run (time or points challenge, modes 5 / 6) has no gate. Its pre-event overlay
+  (`cOVState_CHALLENGE_PREEVENT`, game path 0) starts the event's music when the player accepts it (Cross:
+  `onWidgetEvent` -> `cSSXAudio::StartEventWithNoStartGate`): the playing song to its event phase (music state 0), or
+  a new song in it. Multi Play's overlay (`cOVState_MULTI_PREEVENT`) makes the same call as it closes.
+- **Each station** (the transition segments, locations 17-21) has a world painter region with music trigger 11
+  (`func_0028D988`). In a peak challenge it moves to the next song (`SwitchToNextSong`: the song's ending, state 18,
+  a 2 s fade, the next song of the playlist in state 0) when the last music state it recorded
+  (`SetLastMusicState`) was not already 11. The courses' location-part triggers (13, 14-17) record theirs, so each
+  station changes the song once.
+- **The career's first visit to a peak** (`cGFTrackStartState::preloadInit`, path 0 at 14-16 when the profile has
+  never been there: `mFirstTimeOnPeak`, `mInTransport`) plays the helicopter's arrival with the transport song
+  (`'pktrans'`, tag 401, state 1). At the arrival's end (music event 19, `EndTransportMusic`) the first visit's music
+  follows: on Peak 1 the peak theme (`'Peak1'`, tag 1, state 12) with the music state 11 recorded as done; on Peaks 2
+  and 3 a new song and the DJ's welcome. In the career a peak run never comes on a first visit.
+
+**Cause.** A Marathon run is path 0 at 14-16 with the boot's profile (never on the peak), and round IS / MW play its
+helicopter as the career's first visit. So:
+1. at the arrival's end, Peak 1's first-visit music started the peak theme and recorded state 11;
+2. the race layer closes the pre-event overlay at the start without the player's press (pc/net/race.cpp, the
+   intro's skip: the overlay manager's "next overlay"), so `StartEventWithNoStartGate` never ran: no event phase;
+3. station A's trigger 11 found state 11 already recorded: no song change. The peak theme played on through the
+   backcountry, station A and Snow Jam (its states following the painter's variations); Snow Jam's location-part
+   triggers (13, 14) recorded theirs, so station B's trigger changed the song: the one change the user heard.
+
+Offline the same: a descriptor run (lockstep or real time) is the online client's code. The career's own peak run
+(the decomp; not scripted in this round) comes after the first visit and its overlay is accepted with Cross.
+
+**The helicopter's song is no riding song.** `'pktrans'` is a loop of 1.62 s: a scratch probe of its play position
+(`cSongInstance::GetPlayPosition` every half second) read 0 .. 1,624 ms over and over, in state 1 (the helicopter) and
+the same after a state 0. The career plays it only for a first visit's arrival, never into an event.
+
+**Fix** (pc/net/netglue.cpp, presentation only; `SSX3_NET_MUSIC_KEEP=0` turns it off with MU's and HS's fixes):
+- hook `music_event`, in a Marathon run at the transport's end (19): `mFirstTimeOnPeak` cleared first, so the game's
+  19 does what it does on a later visit (nothing in a time or points challenge): no peak theme, no state 11
+  recorded, no first-visit DJ lines;
+- `PcNetGlueMusicPreEventDone` (from the intro's skip in pc/net/race.cpp), in a Marathon run: the helicopter's loop
+  stopped (`cMusicSys::StopSong`, only when the playing song is `kSONGTAG_PkTrans`), then the overlay's own call,
+  `StartEventWithNoStartGate`, which with no song playing picks one from the location's playlist and starts it in
+  its event phase (state 0) with the DJ's song announcement: a peak run's start in the career. Both in the sound
+  seam's presentation scope (never recorded with a frame).
+
+**The state log, Peak 1 Race** (2 humans: slot 0 the autopilot, slot 1 the input bot offline, the server's bot on
+the loopback; the client's [music] lines and the painter's triggers; logs in the round's scratch backup):
+
+| Moment (race tick, offline / loopback) | Before (fork ac32bab6) | After |
+|---|---|---|
+| The helicopter (-1) | `'pktrans'` starts in state 1 | the same |
+| Its end, music event 19 (-1) | the first visit's music: the peak theme `'Peak1'` starts in state 12 at 174 | left out: the run is not the career's first visit |
+| The start (-1 / 0) | no event phase | the helicopter's loop stopped; a playlist song starts in state 0 (`'Rock Star'`) |
+| The backcountry (1,970-10,143 offline) | `'Peak1'` 12 -> 5 -> 6 -> 5 -> 6 -> 9 | the song's 0 -> 5 -> 6 -> 5 -> 6 -> 9 |
+| Station A, trigger 11 (11,724 / 14,914) | last state 11 recorded: no change | the song 9 -> 18 (its ending); the next starts in state 0 120 ticks later (`'Clockworks'` / `'Poor Leno'`) |
+| Station A's exit, trigger 13 (13,032 / 17,293) | `'Peak1'` 9 -> 13 | the new song 0 -> 13 |
+| Snow Jam (20,395-25,783 offline) | `'Peak1'` 13 -> 1 -> 2 -> 9 | the song 13 -> 1 -> 2 -> 9 |
+| Station B, trigger 11 (28,423 / 67,523) | `'Peak1'` 9 -> 18; a playlist song starts in state 0 | the song 9 -> 18; the next starts in state 0 (`'Thing'` / `'Screw Up'`) |
+| Station B's exit, Metro-City | 0 -> 13 -> 9 | the same |
+| The last finish (41,870 / 87,882) | 9 -> 10 (the song ends) | the same |
+
+The simulation is unchanged: offline, the two runs' state hashes are identical to the finish (`compare_runs.py
+--realtime`, 43,201 ticks; rand.bx, the presentation stream, ignored); the loopbacks (Linux server and client, lat 40
+jitter 10) 2,943 hashes checked, 0 bad, before and after, the same standings. (The loopback's autopilot spends 30,000
+ticks in station A, hence its later ticks.) A Snow Jam race and a career event never reach the new code
+(`PcNetMarathonOn`); their state logs are unchanged (Linux, fork HEAD against this round, the [music] lines):
+- a Snow Jam race (a descriptor, 2 humans, 4 computers): `'Poor Leno'` 36 -> 0 at the gate (race tick 180) -> 1 ->
+  2 -> 9, the local finish's hold (9 -> 36 at 10,769): the same 9 lines in both;
+- the career's path (World Circuit, the debug front end's Free Ride on Happiness, the profile's first visit):
+  `'pktrans'` in state 1, the peak theme `'Peak1'` in state 12, 12 -> 13, then a playlist song in state 36 (the
+  first visit's music, as cause 1 above): the same states in both, the random song differing (the real-time front
+  end's presentation stream).
+
+**Proof** (the round's scratch backup, final/shots): a video with sound of the start (the helicopter's last
+seconds, the drop, `'Rock Star'` from the start with the game's on-screen song announcement) and of station A
+(`'Clockworks'` after the old song's ending), from the Windows build at -O2.

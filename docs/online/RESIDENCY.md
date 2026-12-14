@@ -328,3 +328,56 @@ with a scratch stall sampler on main; five rounds' builds on the same PC, so sin
   after the commit and no rollback crosses it (the confirmed-only ticks), so those faults buy nothing; this needs the
   fault count first and a sync-test run. (3) The round trip before the commit and kSettleLock's 8 ticks after it,
   unchanged.
+
+## 8. The Marathon's transitions (round MA, 2026-12-14; fork issue #63: measured, not changed)
+
+The user's 0.7.2 test: moving through a Marathon's transition segments still stutters a little. Measured on Peak 1
+(the descriptor of round MR: 2 humans, slot 0 the autopilot) with a scratch log of every game-frame gap (the wall
+clock between two first-run frames) over 20 ms, by race tick, against the section commits, rider 0's location and
+the music's song starts; the Windows runs at -O2 (the release's), D3D11 1280x720, hidden window, uncapped.
+
+**What stalls: the section commits, and nothing else.** The multi-rider world (MODES_ONLINE.md 8, 18.6) commits four
+loads in a Peak 1 run, all of them in the transition segments, two per station, decided by the leading rider:
+
+| Commit (race tick, offline) | Sections | Where the leader is |
+|---|---|---|
+| 1 (11,729) | + 17 (station A) and 35, 37, 38, 39 | entering station A |
+| 2 (13,988) | + 0 (Snow Jam), 40 | in station A, before its exit |
+| 3 (27,675) | + 18 (station B) and 41, 42, 45 | entering station B |
+| 4 (29,794) | + 1 (Metro-City) | in station B |
+
+| | commit 1 | commit 2 | commit 3 | commit 4 |
+|---|---|---|---|---|
+| Windows offline: game frame gap | 50.9 ms | 77.2 ms | 53.7 ms | 62.3 ms |
+| Windows offline: the pump (within its frame) | 30.1 ms | 58.5 ms | 35.2 ms | 43.6 ms |
+| Windows offline: the picture interval | 102 ms | 78 ms | 53 ms | 62 ms |
+| Windows client online: standing still (two frames) | 55.8 + 62.7 ms | 80.7 + 88.7 ms | - | - |
+| Windows client online: the pump / the ring's start | 34.9 / 7.9 ms | 59.8 / 7.1 ms | - | - |
+| Linux offline (null graphics): game frame gap | 51.4 ms | 71.4 ms | 60.6 ms | 57.8 ms |
+
+- Elsewhere in the Windows runs no game frame took over 25 ms past the start (offline to race tick 31,000: 11 gaps
+  over 20 ms, four in the helicopter's opening (20-32 ms), the four commits, three of 20-23 ms; pictures p50
+  16.7 ms, p99 17.9 ms). The songs the stations
+  now start (round MA, fork issue #56; AUDIO.md) cost no frame: a song opens its streams asynchronously.
+- Online the client stands still for two frames at each commit: first the wait for the commit tick's confirmation
+  (the client runs ahead of the server's confirmed ticks by its prediction lead, about a round trip, and no rollback
+  may cross a commit: PcNetFreeRideLockFrom), then the pump, the ring's restart and the confirmed-only ticks after it
+  (kSettleLock). 118 and 169 ms in all at commits 1 and 2 with a simulated 40 ms latency (jitter 10); more on a
+  longer round trip. Hashes 516 checked, 0 bad.
+- Linux only: one more gap at station B's exit (69 ms at race tick 28,805, no commit there), not on Windows: the disc
+  over /mnt/c.
+
+**Options (not built; the user's choice):**
+1. *The run's sections loaded at its start* (Marathon only). A run's route is fixed, and Peak 1's whole route fits
+   the raised pool (161 of 384 blocks after commit 4): its sections could load with the run's own load, behind the
+   helicopter, and no commit would come in the transitions at all, offline or online (both parts of the online
+   stall go). To check first: the sections' global world scripts and the missions' world-update scripts would run
+   at the start (round FS1 / MW: particle systems, avalanches, the Big Challenges' objects), the load's length and
+   the ring's size (arena high-water) with every section resident, and whether Peak 2 and All Peaks fit (All Peaks
+   evicts: round SP's 11 commits); the state differs from today's (every machine alike).
+2. *A cheaper pump* (round ST's next steps, RESIDENCY 7): the PC renderer's terrain at resolve off the commit frame
+   (`cPCBezierMan::PatchResolved`: grids built under a per-frame budget), and the split's write protection lifted
+   for a commit's load online. These shorten every commit (30-60 ms of the pump on Windows) but leave the online
+   wait for the confirmation.
+3. *Fewer, earlier commits*: the four loads as two (a station's commit taking the next course with it), halving the
+   stalls; the pool has the room on Peak 1.
