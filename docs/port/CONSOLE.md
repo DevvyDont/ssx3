@@ -36,6 +36,7 @@ gives the rider max stats, and one that turns on the "spectral" cheat without it
 | `maxstats [all]` | every attribute 11.0 for player 1's character; `all`: every character of profile 0 |
 | `spectral [on\|off]` | in a race: enters the cheat code that gives the glowing "spectral" rider with unlimited boost; `off` leaves it |
 | `bolt CHAR [ID [on\|off]]` | round AR1: character CHAR's (moby .. viggo, or 0-9) bolt-ons that carry an effect in player 1's profile (Flaming Head 233, Flaming Hands 234, Hand Flares 235, Flaming Board 236, Smoking Board 237, and some characters' own, e.g. Zoe's Mega Booster 180), with their flags (2 bought, 0x10 shown, 4 its stored copy); with ID: bought and shown, or `off` hidden, as the equip screen leaves them (`cBECharProfileDB::setBoltBought` / `setBoltVisible`, then `storeVisibleFlags`). The front end's riders rebuild their effects at once; a race's riders take the profile's bolts when they load. For checking the effects without a save that owns them (`SSX3_CONSOLE_SCRIPT=1600:bolt kaori 235 on`) |
+| `freecam [on\|off\|freeze [0\|1]\|hud 0\|1\|speed M\|sens S\|invert 0\|1\|fov DEG\|show]` | round FCAM: a free-flying camera, offline, on any course (SSX 3's own and imported); no argument toggles it. The section "The free camera" below |
 
 ### maxstats: where the stats live
 
@@ -141,7 +142,9 @@ still keeps typing and execution apart, so the lines would also be safe from ano
 | variable | effect |
 |---|---|
 | `SSX3_CONSOLE_SCRIPT="FRAME:LINE;..."` | both hosts: runs LINE at the first frame end at or after pad frame FRAME (the pad script's numbers). `!open` / `!close` show / hide the console, `!type TEXT` puts TEXT in the input line; any other LINE runs as typed |
-| `SSX3_CONSOLE_SDLTEST="FRAME:TOKEN,...;..."` | Windows: pushes synthetic SDL events at pad frame FRAME into the window's real event path. Tokens: `grave esc enter tab bs del left right home end up down pgup pgdn w` (a press and a release each) and `t=TEXT` (a text-input event) |
+| `SSX3_CONSOLE_SDLTEST="FRAME:TOKEN,...;..."` | Windows: pushes synthetic SDL events at pad frame FRAME into the window's real event path. Tokens: `grave esc enter tab bs del left right home end up down pgup pgdn w` (a press and a release each) and `t=TEXT` (a text-input event); round FCAM: `kd=KEY` / `ku=KEY` / `k=KEY` (any key by its SDL scancode name, e.g. `kd=Left Shift`: a press, a release, both), `mm=DX/DY` (a relative mouse motion), `mw=N` (wheel steps) |
+| `SSX3_FREECAM_FIXED=1` | round FCAM: the free camera steps 1/59.94 s a frame instead of the clock's time (the same path in every run, for lockstep tests) |
+| `SSX3_FREECAM_TRACE=N` | round FCAM: the free camera's pose in the log every N frames |
 
 Frames: the software back end draws the console into `SSX3_FRAME_DIR`'s `frame_*.png`. D3D11 draws it into the back
 buffer, so use `SSX3_FRAME_WINDOW=1` (`window_*.png`). The game-resolution `frame_*.png` of D3D11 never shows the
@@ -218,6 +221,72 @@ compared tick for tick):
 reads them too, from its first tick, so a race whose attributes changed mid-race replays with the new values from the
 start and can part from the race in the same way. Change attributes before a race (the FE or the pause menu's
 Restart).
+
+## The free camera (round FCAM, 2026-12-14)
+
+`freecam` flies a free camera over the course being raced, SSX 3's own or an imported one: for looking around, for
+screenshots and for the thumbnail cameras (THUMBNAILS.md section 5). Host build only (pc/freecam.cpp), offline only.
+
+- **Starts and ends:** it starts at the game camera's pose (eye, direction, field of view). `freecam off`, Esc or the
+  pad's Back / View / Select leaves it, and the game camera is back as it was (it ran underneath, never written).
+  Leaving the race for the menus turns it off too (not exercised by the tests below).
+- **Refusals** (a console line, nothing else): online, `offline only (online it would let a racer look ahead)`
+  (a client's session or a race server); outside a race, `no race is running (ride a course first)`; split screen,
+  `one view only (not in split screen)`.
+- **The riders get no input** while it is on: every pad port is held neutral (keyboard pad and gamepads; the AI
+  riders race on). After it ends, the ports stay neutral until every input is released, so the press that left it
+  reaches no one.
+- **Controller** (any gamepad, by position): left stick moves (forward along the view, sideways along the horizon),
+  right stick looks (yaw, pitch; pitch stops at 85 degrees), right / left trigger up / down, the bumpers halve /
+  double the speed, a stick click (held) boosts 4x, d-pad up / down the field of view. Faces: west (Square / X)
+  freezes, south (Cross / A) previews the thumbnail, north (Triangle / Y) saves the thumbnail camera, east (Circle /
+  B) shows / hides the overlay.
+- **Keyboard and mouse:** WASD move, the mouse looks (captured, SDL's relative mode, while the camera is on, the
+  window has the focus and the console is closed), Q / E down / up, Shift fast (4x), Ctrl slow (1/4), the wheel the
+  field of view, F freeze, H the overlay, Enter preview, Ctrl+S save, Esc leave. While the console is open the keys
+  and the mouse are the console's.
+- **Motion:** time-based (the host clock between frame ends, at most 0.1 s a step); the velocity and the right
+  stick's turn ease toward their targets with time constants (0.12 s, 0.06 s), so it flies alike at any frame rate.
+  The stick's turn is squared for fine aim, 150 degrees a second at full stick and sensitivity 1; the mouse 0.12
+  degrees a count. Speed 10 m/s by default (0.5 to 500). With `fps` uncapped the pacer interpolates its steps.
+- **Freeze:** the world holds (race_hold skips cGame::update: the riders, AI, particles, crowds and the imported
+  tracks' behaviours stop, as at the online barrier) and the sound pauses as the pause menu pauses it, with no menu;
+  the camera still flies. Unfreezing (or leaving) resumes from the same tick.
+- **Overlay:** a small panel top left: the title (FROZEN while frozen), speed, field of view, position, the controls
+  for the device in use (the keyboard's, or the pad's with its own button names), and the last action's line. Hidden
+  by H / east face / `freecam hud 0`, and never in a thumbnail shot.
+- **Thumbnails:** preview and save need an imported course; on SSX 3's own the line says
+  `Thumbnails need an imported course (Track Packs)`. Preview shoots the thumbnail from the free camera's pose and
+  shows it top right (then the free camera flies on); save writes it to thumbcams.txt as `thumbcam save` does.
+  `thumbcam` itself (show, `from`, `save`) takes the free camera's pose while it is on.
+- **Settings:** `freecam speed M` (m/s), `sens S` (0.05 to 10, both look inputs), `invert 0|1` (up looks down),
+  `hud 0|1`, `fov DEG` (10 to 120, while on); kept for the session (until the game exits), not in settings.ini.
+- **Determinism:** the camera writes nothing the simulation reads: it stands in for the game camera only while a
+  frame is drawn (pc/tracks/thumbcam.cpp, as `thumbcam`), and its pose lives in pc/freecam.cpp. The freeze skips
+  whole ticks (the race resumes the tick it held). The one stream that differs is rand.bx, the presentation
+  generator, which advances per drawn frame (DETERMINISM.md).
+
+Results (round FCAM, on fork edd5113a; gates again on c06438ad):
+
+- Linux, Snow Jam (classic route, lockstep, no ride input): the free camera on at pad frame 2600, flown by the pad
+  script (sticks, triggers), frozen 100 frames, speed doubled, preview and save refused (an SSX 3 course), the
+  overlay hidden and shown, left by Back. compare_runs against the same run without it: identical over 1,637 ticks
+  (to race tick 1300), every field group but rand.bx (it differs from AI tick 557, the camera's first flying frames).
+- Linux, Tricky's Garibaldi (an offline descriptor race on our own converted pack): on at pad 500, flown, frozen,
+  preview (the thumbnail written, shown top right), save (thumbcams.txt: `TRK_GARI R ...`), `thumbcam from` took the
+  free camera's pose, `freecam off`. compare_runs: identical over 1,085 ticks but rand.bx.
+- Windows (D3D11, hidden window, 1280 x 720): Garibaldi flown by scripted keys and mouse (`SSX3_CONSOLE_SDLTEST`):
+  W, mouse look, E up, F freeze and unfreeze, D strafe while frozen, the wheel (FOV 70 -> 80), Enter (preview),
+  Ctrl+S (saved), Shift+W, H twice, W with the console open (the camera did not move), Esc (left; the ports' guard
+  released at the next frame). Snow Jam flown by the pad script likewise. Online (a Linux race server, the Windows
+  client): `freecam` refused with the line above.
+- Windows, `fps` native against uncapped (~2,400 pictures a second; the host clock, not SSX3_FREECAM_FIXED): W held
+  for 120 pad frames flies 19.7 m and 19.9 m, D for 60 frames 9.75 m and 9.74 m; the pacer interpolated the
+  camera's views in every tick of the flight with no cut (`SSX3_PACE_LOG`); the only cuts were at the return to
+  the game camera.
+- Open (notes/TODO.md (private notes)): a real gamepad, a real mouse and keyboard on a visible desktop (all of the above were
+  synthetic: pad scripts and SDL events); not checked: how far the camera can fly from the rider on SSX 3's
+  streamed mountain before the world's sections thin out (the flights above stayed near the riders' line).
 
 ## Open: untested on a visible desktop
 

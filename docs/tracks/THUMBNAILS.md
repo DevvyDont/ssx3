@@ -122,6 +122,13 @@ developer's own (`thumbcams.txt`), the track's JSON, the built-in table.
   plane); `snow 0|1`; `world R|F|S` (the world the camera names); `shot [DIR]` (renders the thumbnail into the pack's
   THUMBS folder, previews it; with DIR also the raw picture as DIR/<ENGINE>.png); `save` (thumbcams.txt; prints the
   JSON's and the table's line); `off` (the game's camera again).
+- **With the free camera** (round FCAM; `freecam`, CONSOLE.md "The free camera"): ride the imported course offline,
+  open the console, `freecam`, close it; fly to the spot (WASD + mouse or the sticks; F / Square freezes the world so
+  the riders and crowds hold for the framing; the wheel / d-pad sets the field of view). Enter (pad: Cross / A)
+  shoots the thumbnail from that pose and previews it top right (the overlay hides for the shot); Ctrl+S (pad: Triangle
+  / Y) saves the camera to thumbcams.txt, as `thumbcam save`. While it is on, `thumbcam` (show, `from`, `save`) takes
+  the free camera's pose, so `thumbcam move` / `turn` / `fov` can finish it from there. On SSX 3's own courses the
+  preview and save say `Thumbnails need an imported course (Track Packs)`.
 - **`SSX3_THUMBS=stale|all|ENGINE[,ENGINE...]`** runs the thumbnails' run in this process (with `SSX3_DEBUGFE=1`);
   **`SSX3_THUMBS_WEB=DIR`** also writes each raw picture, 16:9 at 1280 x 720 from a 16:9 window: the website's.
   **`SSX3_THUMBS_SURVEY="TICK,..;B U P F/.."`** (with `SSX3_TRACK_AUTOPILOT=1`) shoots candidate cameras along each
