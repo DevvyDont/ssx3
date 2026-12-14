@@ -3739,6 +3739,9 @@ it, logs the lobby's marks ("lobby CODE: Track Packs: NAME needs the pack"); hub
 the greyed cards, the roster's marks, the fix lines; hubrecords.cpp: the packs' "peaks" (kPcHubRecordsPackPeak 4:
 SSX (2000), 5: SSX Tricky). host/plat/overlay: PlatOverlayMountDir (a mount's folder, for its manifest). Test steps:
 `packs:N`, rules' `pack=ENGINE`.
+**Round TH:** the pack cards show the courses' thumbnails (`PcUiThumbImage`: the pack's THUMBS/<ENGINE>.PNG halved
+into 32 atlas slots; tracks/THUMBNAILS.md (private notes)), an empty box until a course has one; the browser starts the thumbnails'
+run as the Track Packs menu does (`PcPackmanThumbs`).
 
 ### 47.7 Checks (round TO)
 - **The hub's `--self-test`:** every suite OK; the new packs suite: the catalogue from a made-up pack set (modes from
