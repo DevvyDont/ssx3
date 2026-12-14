@@ -57,6 +57,7 @@ typedef struct sPlatPerfNet {
     float leadMs;                   ///< the inputs' mean earliness at the server (the input lead)
     float resimPerS;                ///< ticks re-simulated per second (rollbacks' frames)
     int rollbackMax;                ///< the deepest rollback in the window, in ticks
+    int coalesce;                   ///< round NC: the rollbacks' coalescing level (at most one every N ticks; 0: off)
     int serverTick;                 ///< the server's tick, estimated now
     int ahead;                      ///< this machine's tick minus the server's
     char state[16];                 ///< "PLAYER", "CATCH-UP", "WATCH", "HOLD"

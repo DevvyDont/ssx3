@@ -326,6 +326,8 @@ sRgba Tint(float v, float warnAt, float badAt)
 char gNotice[kText];
 /** Round N3E: the SERVER TICK box's unit, this machine's lead over the server's tick. */
 char gAhead[16];
+/** Round NC: the ROLLBACK box's unit, with the coalescing level ("x2": a rollback at most every 2 ticks). */
+char gCoalesce[16];
 
 /** Reads the notice. @return its serial */
 unsigned int ReadNotice()
@@ -385,7 +387,9 @@ int NetBoxes(const sPlatPerfNet& net, unsigned int items, sBox* out, int max)
             else
                 snprintf(b.value, kText, "%.0f/S %d", net.resimPerS < 999.0f ? net.resimPerS : 999.0f,
                          net.rollbackMax < 99 ? net.rollbackMax : 99);
-            b.unit = " T";
+            // round NC: the coalescing level (a rollback at most every N ticks), when on
+            snprintf(gCoalesce, sizeof gCoalesce, net.coalesce > 0 ? " T x%d" : " T", net.coalesce);
+            b.unit = gCoalesce;
             b.cells = 7;
             b.colour = Tint(net.resimPerS, 60.0f, 240.0f);
             break;

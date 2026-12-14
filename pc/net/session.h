@@ -269,6 +269,10 @@ struct PcNetClientStats {
     uint32_t holds, desyncs, handovers;
     uint32_t catchUpMs;         ///< the newest catch-up: from the loss (or the accept) to "caught up"
     int catchUpTicks2;          ///< and the ticks it fast-forwarded
+    uint64_t ageNs;             ///< round NC: the frames' wait from their receipt to the tick top that took them
+    uint32_t ageN;              ///< and their count (the depth's receipt-to-use part, docs/online/SESSION.md 40)
+    uint32_t mispredicted;      ///< round NC: frames whose confirmed input differed from the one used (corrections)
+    uint32_t misSlot[kNetMaxSlots];     ///< and, per slot, the frames whose input of that slot differed
 };
 
 /** The client. */
@@ -325,6 +329,10 @@ struct PcNetClient {
     int autoMatters;            ///< round OM1a: 1 when the AUTO flag is simulation input (a Showoff): a confirmed
                                 ///< flag that differs from the one used re-simulates, as a differing input does
     int pendingRollback;        ///< the first tick whose confirmed input differs from the used one (-1: none)
+    uint64_t recvNs[kNetRing];  ///< round NC: when each frame came (by tick; its receipt-to-use wait, st.ageNs)
+    int ageFrom;                ///< round NC: the first frame whose wait is not counted yet
+    int sentAt;                 ///< round NC: the tick whose input went out at its top (PcNetClientSendNow; EndTick
+                                ///< then sends none of its own)
     uint64_t localHash[kNetRing];
     int localHashTick[kNetRing];
     uint64_t* srvHash;          ///< the server's hashes, by tick / kNetHashEvery; srvHashSt: 0 none, 1 held, 2 compared
@@ -415,6 +423,20 @@ int PcNetClientStartDue(PcNetClient* c, uint64_t nowNs);
  *         PcNetClientInput for each slot again); -1 when no rollback is needed
  */
 int PcNetClientBeginTick(PcNetClient* c, int tick, uint64_t nowNs);
+
+/**
+ * Round NC (docs/online/SESSION.md 40): PcNetClientBeginTick in two steps, so a rollback can be put off (coalesced:
+ * pc/net/netgame.cpp). PcNetClientPeekTick receives and compares the hashes as BeginTick does, and returns the
+ * pending rollback's tick without taking it: while it stays pending, no hash at or after it is compared and newer
+ * corrections join it (the earliest wins). PcNetClientTakeRollback takes it (counted in the statistics as a rollback
+ * done at @p tick). BeginTick is the two at once.
+ * @return the pending tick (-1: none; a tick not yet simulated is none)
+ */
+int PcNetClientPeekTick(PcNetClient* c, int tick, uint64_t nowNs);
+int PcNetClientTakeRollback(PcNetClient* c, int tick);
+
+/** Round NC: sends the inputs the server lacks now (the tick's input at its top, PcNetClientLocal's), as EndTick. */
+void PcNetClientSendNow(PcNetClient* c, int tick, uint64_t nowNs);
 
 /** The local slot's input for tick @p tick (its first run): the quantised sample it sends and its rider uses. */
 void PcNetClientLocal(PcNetClient* c, int tick, const PcNetPad* pad);

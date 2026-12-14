@@ -77,6 +77,16 @@
 // ("[replay] MISMATCH" at the first difference) and the server's usual lines (the crossings, the heats, the
 // standings) come out for the tool to compare with the records. A log from another build, data or tables is refused
 // ("[replay] REFUSED: ...", exit 6).
+//
+// Round NC (docs/online/SESSION.md section 40): a client coalesces its rollbacks (CoTop / CoDefer: a correction's
+// rollback at most every k ticks, k adaptive 1-4 from the measured cost, at most one per drawn picture, and at once
+// wherever the confirmed state is needed); SSX3_NET_COALESCE=0 does every correction at once (as before), 1-4 a fixed
+// k; SSX3_NET_COALESCE_BUDGET=AVG,MAX (us) the budgets. Past its rider's final finish a client sends neutral input
+// (FinishNeutral; SSX3_NET_FINISH_NEUTRAL=0: the pad). The tick's input goes out at the tick's top, after its pad
+// sample (SSX3_NET_SEND_EARLY=0: at its end, as before). SSX3_NET_SLOW=US[,FRAME_US] (a test,
+// tools/online/load_test.sh) burns US of CPU per simulated tick, FRAME_US more per first run (a slower machine). A
+// line every 600 ticks and one for the race: "[net] client: rollbacks, ..." (the level, the rollbacks done and put
+// off and why, the work a frame, the depth's parts).
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -134,6 +144,11 @@ enum {
     kExitCalledOff = 5,         ///< round N5: the server's exit code when the load cap finds no player in the race
     kHeatWaitMs = 20000,        ///< round OL1a: a later heat starts without a present player this late at its barrier
     kCoverPicMs = 33,           ///< round RJ: under the loading screen, a catch-up draws a picture this often (30 Hz)
+    kCoMaxLevel = 4,            ///< round NC: the coalescing's deepest level (a rollback at most every 4 ticks)
+    kCoWindow = 600,            ///< round NC: first-run ticks per statistics line
+    kCoAvgUs = 3000,            ///< round NC: the rollback work's budget per tick, on average (us; 18% of the tick)
+    kCoMaxUs = 7500,            ///< round NC: and in one frame (us; 45% of the tick)
+    kSendEarlyDefault = 1,      ///< round NC: SSX3_NET_SEND_EARLY's default (the top: a slow client a tick less deep)
     kCoverHoldMs = 250,         ///< round RJ: the screen's hold after it (pc/hub/hubload.cpp kCrossHoldMs)
     kExitReplayRefused = 6,     ///< round L4: SSX3_NET_REPLAY's log is not this server's (its build, data, tables)
     kReplayRate = 32            ///< round L4: a replay's vblank rate (the catch-up's)
@@ -243,8 +258,74 @@ struct Net {
     int coverPicMs;             ///< SSX3_NET_COVER_PIC_MS (default kCoverPicMs; the tests' software back end: more)
     int sfxMuted;               ///< round RJ: the sound effects are muted (PlatAudioMuteEffects)
     int musicCh[3];             ///< the music's channel handles as the mute last had them (PcNetGlueMusicChannels)
+    int finishNeutral;          ///< round NC: SSX3_NET_FINISH_NEUTRAL (default 1): past the line, neutral input sent
+    int finishTickSeen;         ///< client: the tick whose input FinishNeutral last decided
+    int finishOn;               ///< client: its decision (1: the input goes out neutral)
+    int finishSaid;             ///< client: the neutral input's log line is out (until the rider races again)
+    int finTick[kNetRing];      ///< client: the race tick each ring entry's finYes is of (-1: none)
+    unsigned char finYes[kNetRing];     ///< client: the local rider past the line at that tick's end (its newest run)
+    unsigned int neutralTicks;  ///< client: ticks whose pad was not neutral and went out neutral (the race)
+    int sendEarly;              ///< round NC: SSX3_NET_SEND_EARLY: 1 the tick's input goes out at its top, 0 at its end
+    uint64_t sampleNs;          ///< client: the newest pad sample's clock (the send delay's start; 0: sent)
+    int sampledTick;            ///< client: the newest tick whose pad was sampled
+    int slowUs, slowFrameUs;    ///< round NC: SSX3_NET_SLOW=US[,FRAME_US] (a test: a slow machine), per tick / frame
 } g;
 unsigned char sAutoShown[kNetMaxSlots];     ///< round OL4: PcNetSlotOnAuto (each human slot on the server's bot)
+
+/** Round NC's coalesced rollbacks' reasons (CoDefer; the statistics' order). */
+enum {
+    kCoDue, kCoLock, kCoWatch, kCoGate, kCoCtrl, kCoReach, kCoCap, kCoCost, kCoReasons,
+    kCoPutOff = kCoReasons, kCoDropped, kCoOutcomes
+};
+
+/** A window's (or the race's) statistics of the coalesced rollbacks. */
+struct CoStats {
+    unsigned int ticks;                 ///< first-run ticks begun
+    unsigned int level[kCoMaxLevel + 1];///< of them, at each level
+    unsigned int done, resim;           ///< rollbacks done, ticks they re-simulated
+    unsigned int why[kCoOutcomes];      ///< each tick top with a correction pending: done (why) or put off
+    unsigned int workN;                 ///< frames that re-simulated, their work (ns, and the largest)
+    uint64_t workNs, workMax;
+    uint64_t sendNs;                    ///< the send delay (the pad's sample to its send), summed over ticks
+    unsigned int sendN;
+    double depthSum;                    ///< the pending corrections' depth when first seen
+    unsigned int depthN;
+    unsigned int neutral;               ///< ticks sent neutral that were not (past the line)
+    unsigned int mis, misFinished;      ///< corrections (a slot's frame that differed), those of finished riders
+    double rttSum, leadSum;             ///< per tick: the round trip, the lead (ms; rttN / leadN ticks had one)
+    unsigned int rttN;
+    unsigned int leadN;
+    uint64_t ageNs;                     ///< the frames' receipt-to-use wait (the session's st.ageNs over the window)
+    unsigned int ageN;
+};
+
+/**
+ * Round NC (docs/online/SESSION.md 40): rollbacks coalesced. A correction found at a tick's top is put off, to at
+ * most every `level` ticks, the earliest pending tick winning; level adapts to the measured cost (CoLevel). Each tick
+ * top with a correction pending decides (CoDefer) whether it is done now: it is when due, and always before anything
+ * needs the confirmed state (CoDefer's list).
+ */
+struct Coalesce {
+    int opt;                    ///< SSX3_NET_COALESCE: -1 adaptive (default), 0 off (every correction at once, as
+                                ///< before NC), 1-4 a fixed level
+    int avgUs, maxUs;           ///< SSX3_NET_COALESCE_BUDGET=AVG,MAX (us): the rollback work's budgets
+    int level;                  ///< in force: a rollback at most every `level` ticks
+    int lastDone;               ///< the tick whose top did the last rollback (-1: none)
+    int pend;                   ///< the pending correction's tick as last seen (-1: none)
+    int drawn;                  ///< the next frame's picture is drawn (PcNetTickEnd's discard decision)
+    double tickNs;              ///< a re-simulated tick's cost (EWMA of consecutive re-simulated tick ends)
+    double fixNs;               ///< a rollback's fixed part (EWMA: the restore, before its first tick)
+    double depth;               ///< a correction's depth when first seen (EWMA, ticks)
+    double rate;                ///< the tick tops that saw a new correction (EWMA, 0 .. 1)
+    uint64_t hookNs;            ///< the frame hook's exit in a frame that began a tick (0: none)
+    uint64_t lastEndNs;         ///< the newest tick end's clock in that frame's re-simulation
+    int resims;                 ///< ticks re-simulated in that frame
+    uint32_t seenMis;           ///< the session's mispredicted frames as last seen (a tick top's new correction)
+    uint32_t seenSlot[kNetMaxSlots];    ///< the session's misSlot as last seen
+    uint64_t ageNs0;            ///< the session's st.ageNs / ageN at the window's start
+    uint32_t ageN0;
+    CoStats win, race;
+} sCo;
 
 /** Round L4 (pc/net/inputlog.h): the server's input log, written (SSX3_NET_INPUT_LOG) or re-run (SSX3_NET_REPLAY). */
 struct InputLogState {
@@ -1127,6 +1208,7 @@ void PublishNet(PcNetClient* c, uint64_t now)
     }
     n.leadMs = c->earlySpread == 0x7FFF ? -1.0f : (float)(c->earlyMean / 256.0 * (kPeriodNs / 1e6));
     n.rollbackMax = g.netDepth;
+    n.coalesce = sCo.opt != 0 ? sCo.level : 0;     // round NC: the coalescing level (0: off)
     n.serverTick = (int)PcNetClientServerTick(c, now);
     n.ahead = PcRaceTick() - n.serverTick;
     snprintf(n.state, sizeof n.state, "%s", g.holdNs ? "HOLD" : c->ctrl == kNetCtrlPlayer ? "PLAYER"
@@ -1446,6 +1528,334 @@ void CatchUpRing(PcNetClient* c, int t, uint64_t now)
 void PauseFaults(uint64_t now);
 
 /**
+ * Round NC: the rollback work per tick the model expects at level @p k: a correction appears at a tick's top with
+ * probability sCo.rate, @p d ticks deep; it is done k ticks after the last rollback or when it appears, whichever is
+ * later, so a rollback re-simulates d plus its wait, every max(gap, k) ticks (gap geometric). In ns.
+ * @param maxNs receives one rollback's expected work at that level (may be null)
+ */
+double CoCost(int k, double d, double* maxNs)
+{
+    const double p = sCo.rate > 0.02 ? (sCo.rate < 1.0 ? sCo.rate : 1.0) : 0.02;
+    double interval = k, wait = 0.0, q = 1.0;
+    int gap;
+    for (gap = 1; gap < k; gap++) {
+        wait += (k - gap) * p * q;      // a correction at gap waits k - gap more ticks
+        q *= 1.0 - p;
+    }
+    interval += q / p;                  // E[max(gap, k)] = k + (1 - p)^k / p
+    if (maxNs) {
+        *maxNs = sCo.fixNs + (d + k - 1) * sCo.tickNs;
+    }
+    return (sCo.fixNs + (d + wait) * sCo.tickNs) / interval;
+}
+
+/**
+ * Round NC: the coalescing level for the coming tick. Adaptive (the default): the lowest k whose expected rollback
+ * work per tick (CoCost) is within the average budget (a lower level than the one in force only well within it:
+ * 80%), at most kCoMaxLevel; 1 until a rollback's cost has been measured. SSX3_NET_COALESCE=1-4: that level; 0: 1.
+ */
+void CoLevel()
+{
+    int k;
+    if (sCo.opt >= 0) {
+        sCo.level = sCo.opt > 0 ? sCo.opt : 1;
+        return;
+    }
+    if (sCo.tickNs <= 0.0 || sCo.depth <= 0.0) {
+        sCo.level = 1;
+        return;
+    }
+    for (k = 1; k < kCoMaxLevel; k++) {
+        const double lim = (k < sCo.level ? 0.8 : 1.0) * sCo.avgUs * 1000.0;
+        if (CoCost(k, sCo.depth, NULL) <= lim) {
+            break;
+        }
+    }
+    sCo.level = k;
+}
+
+/**
+ * Round NC: tick @p t's top has a correction pending at tick @p m (PcNetClientPeekTick): 1 to put its rollback off,
+ * 0 to do it now; @p why receives the reason (kCo*). Done now: with coalescing off or at level 1; when due (level ticks
+ * since the last rollback); and always before anything needs the confirmed state: a lockstep's ticks (a heat's end, a
+ * free ride's commit: lockFrom, and the tick before), the finish watch (watchFrom: confirmed ticks only from there),
+ * a finish asked for (the results gate's release, which the next frame's entry may end the ring at), a session not
+ * the player's (catching up, watching, a resynchronisation), the ring's reach (the tick would leave it, or the hold's
+ * depth, at the next top), the prediction cap, and the frame budget (the rollback would cost more than kCoMaxUs one
+ * tick later, while it does not now). Put off: a frame whose picture is dropped (a fast catch-up: at most one
+ * rollback per drawn picture), or not yet due. The state hashes wait meanwhile (none at or after m is compared), the
+ * results gate's confirmed tick stays before m (PcNetTickEnd) and the snapshots keep only hash-confirmed states.
+ */
+int CoDefer(PcNetClient* c, int t, int m, int* why)
+{
+    const int reach = PcRollbackRingTicks(), cap = c->cap > 0 ? c->cap : 15;
+    double now, next;
+    if (sCo.opt == 0) {
+        return *why = kCoDue, 0;
+    }
+    if (c->lockFrom >= 0 && t >= c->lockFrom - 1) {
+        return *why = kCoLock, 0;
+    }
+    if (c->watchFrom >= 0 && t >= c->watchFrom - 1) {
+        return *why = kCoWatch, 0;
+    }
+    if (PcRollbackGateTick() >= 0) {
+        return *why = kCoGate, 0;
+    }
+    if (c->ctrl != kNetCtrlPlayer || g.resyncing || g.recon || g.cover == 1 || c->resync) {
+        return *why = kCoCtrl, 0;
+    }
+    if (reach <= 0 || t + 1 - m >= reach - 2 || t + 1 - m > c->holdDepth) {
+        return *why = kCoReach, 0;
+    }
+    if (t + 1 - m > cap) {
+        return *why = kCoCap, 0;
+    }
+    now = sCo.fixNs + (t - m) * sCo.tickNs;
+    next = now + sCo.tickNs;
+    if (sCo.tickNs > 0.0 && now <= sCo.maxUs * 1000.0 && next > sCo.maxUs * 1000.0 && sCo.opt < 0) {
+        return *why = kCoCost, 0;
+    }
+    if (!sCo.drawn) {
+        return *why = kCoDropped, 1;
+    }
+    if (sCo.lastDone > t) {
+        sCo.lastDone = -1;          // (a resynchronisation went back)
+    }
+    if (sCo.level <= 1 || sCo.lastDone < 0 || t - sCo.lastDone >= sCo.level) {
+        return *why = kCoDue, 0;
+    }
+    return *why = kCoPutOff, 1;
+}
+
+/** Round NC: one window's statistics line (@p what: "the last N ticks" or "the race"). */
+void CoLog(PcNetClient* c, const CoStats* w, const char* what)
+{
+    const double period = kPeriodNs / 1e6;
+    const double send = w->sendN ? w->sendNs / 1e6 / w->sendN : 0.0;
+    const double age = w->ageN ? w->ageNs / 1e6 / w->ageN : 0.0;
+    const double lead = w->leadN ? w->leadSum / w->leadN : 0.0, rtt = w->rttN ? w->rttSum / w->rttN : 0.0;
+    if (!w->ticks) {
+        return;
+    }
+    fprintf(stderr, "[net] client: rollbacks, %s (%u ticks): coalescing %s, level now %d (ticks at 1/2/3/4: %u/%u/%u/"
+            "%u); done %u (%.1f/s, %u ticks re-simulated, %.1f/s), put off %u, in dropped pictures %u; done because "
+            "due %u, lockstep %u, finish watch %u, results gate %u, not the player's %u, reach %u, cap %u, frame "
+            "budget %u; work a frame that rolled back %.2f ms (max %.2f), a tick %.2f ms; the model: a tick %.3f ms, a "
+            "rollback's fixed part %.3f ms, depth %.1f, corrections on %.0f%% of ticks; depth seen %.1f = rtt %.1f + "
+            "send %.1f + lead %.1f + wait %.1f ms (%.1f ticks); past the line sent neutral %u; corrections %u, of "
+            "finished riders %u\n", what, w->ticks,
+            sCo.opt < 0 ? "adaptive" : sCo.opt == 0 ? "off" : "fixed", sCo.level, w->level[1], w->level[2],
+            w->level[3], w->level[4], w->done, w->done * 60.0 / w->ticks, w->resim, w->resim * 60.0 / w->ticks,
+            w->why[kCoPutOff], w->why[kCoDropped], w->why[kCoDue], w->why[kCoLock], w->why[kCoWatch],
+            w->why[kCoGate], w->why[kCoCtrl], w->why[kCoReach], w->why[kCoCap], w->why[kCoCost],
+            w->workN ? w->workNs / 1e6 / w->workN : 0.0, w->workMax / 1e6, w->workNs / 1e6 / w->ticks,
+            sCo.tickNs / 1e6, sCo.fixNs / 1e6, sCo.depth, 100.0 * sCo.rate,
+            w->depthN ? w->depthSum / w->depthN : 0.0, rtt, send, lead, age, (rtt + send + lead + age) / period,
+            w->neutral, w->mis, w->misFinished);
+}
+
+/** Round NC: adds window @p w into the race's statistics. */
+void CoAdd(CoStats* race, const CoStats* w)
+{
+    int i;
+    race->ticks += w->ticks;
+    for (i = 0; i <= kCoMaxLevel; i++) {
+        race->level[i] += w->level[i];
+    }
+    race->done += w->done;
+    race->resim += w->resim;
+    for (i = 0; i < kCoOutcomes; i++) {
+        race->why[i] += w->why[i];
+    }
+    race->workN += w->workN;
+    race->workNs += w->workNs;
+    race->workMax = w->workMax > race->workMax ? w->workMax : race->workMax;
+    race->sendNs += w->sendNs;
+    race->sendN += w->sendN;
+    race->depthSum += w->depthSum;
+    race->depthN += w->depthN;
+    race->neutral += w->neutral;
+    race->mis += w->mis;
+    race->misFinished += w->misFinished;
+    race->rttSum += w->rttSum;
+    race->rttN += w->rttN;
+    race->leadSum += w->leadSum;
+    race->leadN += w->leadN;
+    race->ageNs += w->ageNs;
+    race->ageN += w->ageN;
+}
+
+/** Round NC: closes window statistics: the session's frame waits since the last close go into it. */
+void CoClose(PcNetClient* c)
+{
+    sCo.win.ageNs = c->st.ageNs - sCo.ageNs0;
+    sCo.win.ageN = c->st.ageN - sCo.ageN0;
+    sCo.ageNs0 = c->st.ageNs;
+    sCo.ageN0 = c->st.ageN;
+}
+
+/**
+ * Round NC: a client session's coalescing starts afresh (@p stats 1: its statistics too; 0, a resynchronisation's
+ * reload: they go on): the level 1, no cost measured.
+ */
+void CoReset(int stats)
+{
+    const int opt = sCo.opt, avg = sCo.avgUs, mx = sCo.maxUs;
+    const CoStats win = sCo.win, race = sCo.race;
+    const uint64_t ageNs0 = sCo.ageNs0;
+    const uint32_t ageN0 = sCo.ageN0;
+    memset(&sCo, 0, sizeof sCo);
+    sCo.opt = opt;
+    sCo.avgUs = avg;
+    sCo.maxUs = mx;
+    sCo.level = 1;
+    sCo.lastDone = sCo.pend = -1;
+    sCo.drawn = 1;
+    if (!stats) {
+        sCo.win = win;
+        sCo.race = race;
+        sCo.ageNs0 = ageNs0;
+        sCo.ageN0 = ageN0;
+    }
+}
+
+/**
+ * Round NC: tick @p t's top in @p game, the pending correction @p m (PcNetClientPeekTick; -1: none). The level is set
+ * for the tick (CoLevel) and CoDefer decides. Put off, the corrected inputs go into the race's timeline now, as when a
+ * rollback is done (the newest predictions with them); the rollback comes at a later top, from the earliest pending
+ * tick.
+ * @return the rollback's tick, taken from the session (PcNetClientTakeRollback), or -1 (none now)
+ */
+int CoTop(PcNetClient* c, struct cGame* game, int t, int m)
+{
+    int why, u, s;
+    PcNetPad p;
+    const int fresh = c->st.mispredicted != sCo.seenMis;
+    if (sCo.win.ticks >= kCoWindow) {
+        char what[48];
+        CoClose(c);
+        snprintf(what, sizeof what, "the last %u ticks", sCo.win.ticks);
+        CoLog(c, &sCo.win, what);
+        CoAdd(&sCo.race, &sCo.win);
+        memset(&sCo.win, 0, sizeof sCo.win);
+    }
+    sCo.seenMis = c->st.mispredicted;
+    sCo.rate += ((fresh ? 1.0 : 0.0) - sCo.rate) / 64.0;
+    for (s = 0; s < g.numSlots && s < kNetMaxSlots; s++) {
+        const uint32_t d = c->st.misSlot[s] - sCo.seenSlot[s];
+        sCo.seenSlot[s] = c->st.misSlot[s];
+        sCo.win.mis += d;
+        if (d && PcNetGlueRiderFinished(game, c->acc.slotRider[s])) {
+            sCo.win.misFinished += d;   // a finished rider's input differed: nothing the simulation reads
+        }
+    }
+    CoLevel();
+    sCo.win.ticks++;
+    sCo.win.level[sCo.level]++;
+    if (c->watchFrom < 0 || t < c->watchFrom) {
+        // the depth's parts while the local rider races (past its finish the watch runs behind on purpose)
+        sCo.win.rttSum += c->rttMs;
+        sCo.win.rttN++;
+        if (c->earlySpread != 0x7FFF) {
+            sCo.win.leadSum += c->earlyMean / 256.0 * (kPeriodNs / 1e6);
+            sCo.win.leadN++;
+        }
+    }
+    if (m < 0) {
+        sCo.pend = -1;
+        return -1;
+    }
+    if (sCo.pend < 0 && (c->watchFrom < 0 || t < c->watchFrom)) {
+        const double d = t - m;
+        sCo.depth = sCo.depth > 0.0 ? sCo.depth + (d - sCo.depth) / 32.0 : d;
+        sCo.win.depthSum += d;
+        sCo.win.depthN++;
+    }
+    if (CoDefer(c, t, m, &why)) {
+        sCo.win.why[why]++;
+        sCo.pend = m;
+        for (u = m; u < t; u++) {
+            for (s = 0; s < g.numSlots; s++) {
+                PcNetClientInput(c, s, u, &p);
+                Feed(s, u, &p);
+                PcNetFormatSetAuto(s, u, PcNetClientUsedAuto(c, s, u));
+            }
+        }
+        return -1;
+    }
+    sCo.win.why[why]++;
+    sCo.pend = -1;
+    m = PcNetClientTakeRollback(c, t);
+    if (m >= 0) {
+        sCo.lastDone = t;
+        sCo.win.done++;
+        sCo.win.resim += (unsigned int)(t - m);
+    }
+    return m;
+}
+
+/** Round NC: 1 when the local rider was past the line at race tick @p k's end, in that tick's newest run. */
+int FinishedAt(int k)
+{
+    const int r = k >= 0 ? k % kNetRing : 0;
+    return k >= 0 && g.finTick[r] == k && g.finYes[r];
+}
+
+/**
+ * Round NC (docs/online/SESSION.md 40): the local rider's input once it is past the line. The simulation never reads
+ * a finished rider's pad: pc/net/race.cpp PcRaceTickInput gives every slot whose rider has finished
+ * (cRider::mFinishTime >= 0, simulation state) a neutral pad at each tick, the only way a slot's samples reach its
+ * cInputPad; the spectate controls, the pause menu and the results read this machine's device. A press sent after the
+ * finish only made every other client roll back (a confirmed input that differed from their prediction) for nothing.
+ * So tick @p t's input goes out neutral once the finish is final: the rider past the line at the end of the newest
+ * tick whose state no correction can change (confirmed, before the rollback @p m done now and any put off), and at
+ * the end of tick t - 1 (the state tick t reads its pad against) in this frame's run. A free ride's next lap starts at
+ * a tick the final finish sets, a heat's restart in the lockstep: the rider races again on every machine at the same
+ * tick, and its input is the pad again from there. SSX3_NET_FINISH_NEUTRAL=0: the pad as before.
+ * @return 1 when the tick's input goes out neutral
+ */
+int FinishNeutral(PcNetClient* c, int t, int m, const float* v)
+{
+    int k, any = 0;
+    if (!g.finishNeutral || c->acc.slot >= kNetMaxSlots) {
+        return 0;
+    }
+    if (t != g.finishTickSeen) {
+        g.finishTickSeen = t;
+        k = c->confirmed < t - 1 ? c->confirmed : t - 1;
+        k = m >= 0 && k >= m ? m - 1 : k;
+        k = c->pendingRollback >= 0 && k >= c->pendingRollback ? c->pendingRollback - 1 : k;
+        g.finishOn = FinishedAt(k) && FinishedAt(t - 1);
+        if (!g.finishOn && !FinishedAt(t - 1)) {
+            g.finishSaid = 0;
+        }
+        if (g.finishOn) {
+            for (k = 0; k < kNetButtons; k++) {
+                any |= v[k] != 0.0f;
+            }
+            sCo.win.neutral += any;
+            g.neutralTicks += any;
+        }
+    }
+    if (g.finishOn && !g.finishSaid) {
+        g.finishSaid = 1;
+        fprintf(stderr, "[net] client: our rider is past the line (final at race tick %d's end): the input sent is "
+                "neutral from race tick %d (the simulation reads no finished rider's pad)\n", c->confirmed < t - 1
+                ? c->confirmed : t - 1, t);
+    }
+    return g.finishOn;
+}
+
+/** Round NC, a test (SSX3_NET_SLOW): burns @p us of CPU time on the game's thread (a slower machine). */
+void Burn(int us)
+{
+    const uint64_t end = PlatNetNowNs() + (uint64_t)us * 1000ull;
+    while (us > 0 && PlatNetNowNs() < end) {
+    }
+}
+
+/**
  * Round N5, a test: SSX3_NET_READY_HOLD=MS holds this client's READY until MS after its race's load began (a client
  * stuck in its load: the load cap's AUTO start, then its late join).
  * @param now the clock
@@ -1702,6 +2112,13 @@ void ClientFrame(struct cGame* game, uint64_t now)
         g.started = 1;
         g.heat = 1;                 // round OL1a: the first heat
         g.maxReach = 0;
+        CoReset(!g.resyncing);      // round NC: (a resynchronisation's reload keeps the statistics)
+        g.sampledTick = g.finishTickSeen = -1;
+        g.finishOn = g.finishSaid = 0;
+        for (u = 0; u < kNetRing; u++) {
+            g.finTick[u] = -1;
+        }
+        g.neutralTicks = g.resyncing ? g.neutralTicks : 0;
         if (g.resyncing) {
             g.resyncing = 0;
             PcNetClientRestart(c);
@@ -1741,7 +2158,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
             return;                 // skipped: drawn, not simulated; the next frame tries again
         }
         c->autoMatters = PcNetFormatAutoMatters();  // round OM1a: in a Showoff a differing AUTO flag re-simulates
-        m = PcNetClientBeginTick(c, t, now);
+        m = CoTop(c, game, t, PcNetClientPeekTick(c, t, now));  // round NC: done now, or put off (coalesced)
         if (g.forceLock && m < 0 && c->lockFrom >= 0 && t >= c->lockFrom && t >= 1) {
             m = t - 1;              // round HD: SSX3_NET_FORCE_ROLLBACK=lock (ReadOptions)
             fprintf(stderr, "[net] client: SSX3_NET_FORCE_ROLLBACK: a rollback to race tick %d at the lockstep's "
@@ -1786,9 +2203,26 @@ void ClientFrame(struct cGame* game, uint64_t now)
                 if (PcNetPauseNeutral(dev, kNetButtons)) {
                     memset(v, 0, sizeof v);     // round N3E: the pause menu has the pad; the rider rides on
                 }
+                if (FinishNeutral(c, t, m, v)) {
+                    memset(v, 0, sizeof v);     // round NC: past the line no pad is read: nothing to correct
+                }
                 PcNetQuantise(v, &p);   // R4: the sample sent is the sample used
             }
             PcNetClientLocal(c, t, &p);
+            if (t > g.sampledTick) {
+                g.sampledTick = t;
+                g.sampleNs = PlatNetNowNs();
+                if (g.sendEarly) {
+                    // round NC: the tick's input goes out now, at its top: its lead need not cover the frame's work
+                    // (the rollback, the update), nor that work's variation (the lead's spread)
+                    PcNetClientSendNow(c, t, g.sampleNs);
+                    if (c->watchFrom < 0 || t < c->watchFrom) {
+                        sCo.win.sendNs += PlatNetNowNs() - g.sampleNs;
+                        sCo.win.sendN++;
+                    }
+                    g.sampleNs = 0;
+                }
+            }
         }
         for (s = 0; s < g.numSlots; s++) {
             PcNetClientInput(c, s, t, &p);
@@ -1796,6 +2230,8 @@ void ClientFrame(struct cGame* game, uint64_t now)
             PcNetFormatSetAuto(s, t, PcNetClientUsedAuto(c, s, t));          // round OM1a: a Showoff's input
             sAutoShown[s] = (unsigned char)(PcNetClientUsedAuto(c, s, t) != 0);  // round OL4: the name tags
         }
+        sCo.hookNs = PlatNetNowNs();    // round NC: the frame's rollback, if any, runs from here (update_begin)
+        sCo.resims = 0;
     }
 }
 
@@ -1888,6 +2324,15 @@ void Finish(const char* when)
     }
     if (g.cli) {
         unsigned int rb, fr, deep;
+        if (g.started) {
+            CoClose(g.cli);
+            CoAdd(&sCo.race, &sCo.win);     // round NC: the coalesced rollbacks' race summary
+            memset(&sCo.win, 0, sizeof sCo.win);
+            CoLog(g.cli, &sCo.race, "the race");
+            fprintf(stderr, "[net] client: slow machine (SSX3_NET_SLOW) %d us a tick, %d us a frame; input sent at "
+                    "the tick's %s; past the line: %u ticks sent neutral that were not\n", g.slowUs, g.slowFrameUs,
+                    g.sendEarly ? "top" : "end", g.neutralTicks);
+        }
         PcNetClientReport(g.cli, line, sizeof line);
         PcRollbackOnlineStats(&rb, &fr, &deep);
         fprintf(stderr, "[net] client at tick %d (confirmed %d): %s; rollbacks done %u (%u frames), not in the ring "
@@ -1979,6 +2424,30 @@ void ReadOptions()
     // asks for a rollback of one tick with no correction due: a faithful re-simulation, the correction a slow client
     // has due there (its predicted ticks confirmed at once)
     g.forceLock = (e = getenv("SSX3_NET_FORCE_ROLLBACK")) && !strcmp(e, "lock");
+    // round NC (docs/online/SESSION.md 40): SSX3_NET_COALESCE=0 (every correction's rollback at once, as before),
+    // 1-4 (a fixed level), else adaptive; SSX3_NET_COALESCE_BUDGET=AVG_US,MAX_US; SSX3_NET_FINISH_NEUTRAL=0 (the pad
+    // past the line sent as before); SSX3_NET_SEND_EARLY=0|1 (the tick's input sent at its end | top);
+    // SSX3_NET_SLOW=US[,FRAME_US] (a test: US burned per simulated tick, FRAME_US more per first-run tick)
+    e = getenv("SSX3_NET_COALESCE");
+    sCo.opt = e && *e && atoi(e) >= 0 && atoi(e) <= kCoMaxLevel && strcmp(e, "adaptive") ? atoi(e) : -1;
+    sCo.avgUs = kCoAvgUs;
+    sCo.maxUs = kCoMaxUs;
+    if ((e = getenv("SSX3_NET_COALESCE_BUDGET")) && *e) {
+        int a = 0, b = 0;
+        if (sscanf(e, "%d,%d", &a, &b) >= 1 && a > 0) {
+            sCo.avgUs = a;
+            sCo.maxUs = b > 0 ? b : sCo.maxUs;
+        }
+    }
+    g.finishNeutral = !((e = getenv("SSX3_NET_FINISH_NEUTRAL")) && !atoi(e));
+    g.sendEarly = (e = getenv("SSX3_NET_SEND_EARLY")) && *e ? atoi(e) != 0 : kSendEarlyDefault;
+    g.slowUs = g.slowFrameUs = 0;
+    if ((e = getenv("SSX3_NET_SLOW")) && *e) {
+        sscanf(e, "%d,%d", &g.slowUs, &g.slowFrameUs);
+        g.slowUs = g.slowUs > 0 && g.slowUs < 100000 ? g.slowUs : 0;
+        g.slowFrameUs = g.slowFrameUs > 0 && g.slowFrameUs < 100000 ? g.slowFrameUs : 0;
+    }
+    CoReset(1);
     for (e = getenv("SSX3_NET_HITCH"); e && *e && g.nHitch < 4; e = strchr(e, ',') ? strchr(e, ',') + 1 : NULL) {
         if (sscanf(e, "%d:%d", &g.hitch[g.nHitch][0], &g.hitch[g.nHitch][1]) == 2) {
             g.nHitch++;
@@ -2258,6 +2727,40 @@ extern "C" void PcNetTickEnd(struct cGame* game)
         return;
     }
     pthread_mutex_lock(&g.mu);
+    if (g.cli) {
+        // round NC: SSX3_NET_SLOW's burn (a test), then the rollback's cost: consecutive re-simulated tick ends in a
+        // frame are one re-simulated tick each (its render, point and update); the frame hook's exit to the first is
+        // the restore and one update
+        uint64_t now0;
+        Burn(g.slowUs + (PcRollbackResimulating() ? 0 : g.slowFrameUs));
+        now0 = PlatNetNowNs();
+        if (PcRollbackResimulating() && sCo.hookNs) {
+            if (sCo.resims) {
+                const double dt = (double)(now0 - sCo.lastEndNs);
+                sCo.tickNs = sCo.tickNs > 0.0 ? sCo.tickNs + (dt - sCo.tickNs) / 32.0 : dt;
+            } else if (sCo.tickNs > 0.0) {
+                double fix = (double)(now0 - sCo.hookNs) - sCo.tickNs;
+                fix = fix > 0.0 ? fix : 0.0;
+                sCo.fixNs = sCo.fixNs > 0.0 ? sCo.fixNs + (fix - sCo.fixNs) / 32.0 : fix;
+            }
+            sCo.lastEndNs = now0;
+            sCo.resims++;
+        } else if (!PcRollbackResimulating() && sCo.hookNs) {
+            if (sCo.resims) {
+                const uint64_t w = sCo.lastEndNs - sCo.hookNs + (uint64_t)(sCo.tickNs / 2);
+                sCo.win.workNs += w;
+                sCo.win.workN++;
+                sCo.win.workMax = w > sCo.win.workMax ? w : sCo.win.workMax;
+            }
+            sCo.hookNs = 0;
+            sCo.resims = 0;
+        }
+    }
+    if (g.cli && g.cli->acc.slot < kNetMaxSlots) {
+        // round NC: the local rider past the line at this tick's end, in its newest run (FinishNeutral)
+        g.finTick[t % kNetRing] = t;
+        g.finYes[t % kNetRing] = (unsigned char)PcNetGlueRiderFinished(game, g.cli->acc.slotRider[g.cli->acc.slot]);
+    }
     if (g.cli && g.localFinish < 0 && !PcRollbackResimulating()
         && PcNetGlueRiderFinished(game, g.cli->acc.slotRider[g.cli->acc.slot < kNetMaxSlots ? g.cli->acc.slot : 0])) {
         g.localFinish = t;          // round N4B: SSX3_NET_DESYNC's "f+N" ticks count from here
@@ -2296,10 +2799,19 @@ extern "C" void PcNetTickEnd(struct cGame* game)
             g.tooDeep = deep;
             PcNetClientLostSync(c, conf + 1, PlatNetNowNs(), "a rollback past the ring");
         }
+        if (g.sampleNs && (c->watchFrom < 0 || t < c->watchFrom)) {
+            sCo.win.sendNs += PlatNetNowNs() - g.sampleNs;  // round NC: the send delay (sent at the tick's end)
+            sCo.win.sendN++;
+        }
+        g.sampleNs = 0;
+        if (sCo.opt != 0 && c->pendingRollback >= 0 && conf >= c->pendingRollback) {
+            conf = c->pendingRollback - 1;  // round NC: a correction put off: the state from it on is not final
+        }
         PcNetClientEndTick(c, t, PlatNetNowNs());
         HostSetVblankRate(c->state == kNetStarted ? c->rate : 1.0);
         fast = c->state == kNetStarted && c->rate > 1.5;
         g.fastFrames += fast;
+        sCo.drawn = !g.frozen && !(fast && (t + 1) % kFastDrawEvery != 0);     // round NC: the next tick's picture
         // round N3E: frozen (a recovery: the last picture shown stays), else the notice's first pictures are drawn,
         // else a hitch's catch-up draws one picture in kFastDrawEvery
         // round RJ: behind the loading screen, the cover's pictures (CoverFrame: one every coverPicMs)

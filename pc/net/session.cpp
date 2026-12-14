@@ -1314,6 +1314,7 @@ int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint
     c->inputAck = -1;
     c->confirmed = -1;
     c->pendingRollback = -1;
+    c->sentAt = -1;
     c->hashGood = -1;
     c->serverTick = -1;
     c->endTick = -1;
@@ -1522,6 +1523,7 @@ void CliFrames(PcNetClient* c, const PcNetFrameMsg* m, uint64_t nowNs)
         Grow2((void**)&c->log, (void**)&c->have, &c->logCap, t, sizeof *c->log);
         c->log[t] = *f;
         c->have[t] = 1;
+        c->recvNs[r] = nowNs;       // round NC: its receipt (the depth's receipt-to-use part)
         if (own >= 0 && (f->flags[own] & kNetSlotLate)) {
             c->st.lateOwn++;
         }
@@ -1532,14 +1534,19 @@ void CliFrames(PcNetClient* c, const PcNetFrameMsg* m, uint64_t nowNs)
             CliLost(c, t, nowNs, "the frames say so");
         }
         if (c->usedTick[r] == t) {
+            int differ = 0;
             for (s = 0; s < m->numSlots; s++) {
                 if ((c->usedMask[r] & (1u << s)) && (!PadEq(&c->used[r][s], &f->pad[s]) || (c->autoMatters
                     && ((c->usedAuto[r] >> s & 1u) != 0) != ((f->flags[s] & kNetSlotAuto) != 0)))) {
-                    if (c->pendingRollback < 0 || t < c->pendingRollback) {
-                        c->pendingRollback = t;
-                    }
-                    break;
+                    differ = 1;
+                    c->st.misSlot[s]++;     // round NC: whose input it was
                 }
+            }
+            if (differ) {
+                if (c->pendingRollback < 0 || t < c->pendingRollback) {
+                    c->pendingRollback = t;
+                }
+                c->st.mispredicted++;
             }
         }
     }
@@ -2049,16 +2056,38 @@ void CliCaughtUp(PcNetClient* c, int tick, uint64_t nowNs)
 
 } // namespace
 
-int PcNetClientBeginTick(PcNetClient* c, int tick, uint64_t nowNs)
+int PcNetClientPeekTick(PcNetClient* c, int tick, uint64_t nowNs)
 {
-    int m;
+    int j;
     PcNetClientPoll(c, nowNs);
+    if (c->ctrl == kNetCtrlPlayer) {
+        // round NC: the frames that came since the last tick top wait for this one (their corrections' rollback)
+        for (j = c->ageFrom > c->confirmed - 64 ? c->ageFrom : c->confirmed - 64; j <= c->confirmed; j++) {
+            if (j >= 0 && c->recvNs[R(j)] && nowNs >= c->recvNs[R(j)] && (c->watchFrom < 0 || j < c->watchFrom)) {
+                c->st.ageNs += nowNs - c->recvNs[R(j)];
+                c->st.ageN++;
+            }
+        }
+    }
+    c->ageFrom = c->confirmed + 1;
     c->simTick = tick;
     CliCheckHashes(c, nowNs);
-    m = c->pendingRollback;
+    if (c->pendingRollback >= tick) {
+        c->pendingRollback = -1;    // not simulated yet: nothing to undo
+    }
+    CliCaughtUp(c, tick, nowNs);
+    if (c->ctrl != kNetCtrlWatch && tick - c->confirmed > c->st.predictMax && c->ctrl == kNetCtrlPlayer) {
+        c->st.predictMax = tick - c->confirmed;
+    }
+    return c->pendingRollback;
+}
+
+int PcNetClientTakeRollback(PcNetClient* c, int tick)
+{
+    int m = c->pendingRollback;
     c->pendingRollback = -1;
     if (m >= tick) {
-        m = -1;                     // not simulated yet: nothing to undo
+        m = -1;
     }
     if (m >= 0) {
         unsigned int d = (unsigned int)(tick - m);
@@ -2069,11 +2098,21 @@ int PcNetClientBeginTick(PcNetClient* c, int tick, uint64_t nowNs)
         }
         c->st.depthHist[d <= 1 ? 0 : d <= 4 ? 1 : d <= 8 ? 2 : d <= 15 ? 3 : 4]++;
     }
-    CliCaughtUp(c, tick, nowNs);
-    if (c->ctrl != kNetCtrlWatch && tick - c->confirmed > c->st.predictMax && c->ctrl == kNetCtrlPlayer) {
-        c->st.predictMax = tick - c->confirmed;
-    }
     return m;
+}
+
+int PcNetClientBeginTick(PcNetClient* c, int tick, uint64_t nowNs)
+{
+    PcNetClientPeekTick(c, tick, nowNs);
+    return PcNetClientTakeRollback(c, tick);
+}
+
+void PcNetClientSendNow(PcNetClient* c, int tick, uint64_t nowNs)
+{
+    if (c->state == kNetStarted && c->ctrl == kNetCtrlPlayer && tick >= c->ctrlFrom) {
+        CliSendInputs(c, tick, nowNs);
+        c->sentAt = tick;
+    }
 }
 
 void PcNetClientLocal(PcNetClient* c, int tick, const PcNetPad* pad)
@@ -2207,6 +2246,7 @@ void PcNetClientRestartAt(PcNetClient* c, int from)
     c->hashNext = (from + kNetHashEvery - 1) / kNetHashEvery;
     c->hashGood = from - 1;
     c->pendingRollback = -1;
+    c->sentAt = -1;
     c->simTick = from - 1;
     c->resync = 0;
     c->finished = 0;                // (round N5: the game says so again once its flow is at the finish line)
@@ -2318,7 +2358,9 @@ void PcNetClientEndTick(PcNetClient* c, int tick, uint64_t nowNs)
         return;
     }
     if (c->ctrl == kNetCtrlPlayer && tick >= c->ctrlFrom) {
-        CliSendInputs(c, tick, nowNs);
+        if (c->sentAt != tick) {
+            CliSendInputs(c, tick, nowNs);  // (round NC: unless its top sent it: PcNetClientSendNow)
+        }
     } else if (nowNs - c->lastAckNs > 5000000ull) {
         CliSendInputs(c, tick, nowNs);  // catching up or watching: acknowledgements only, at most one per 5 ms
     }
