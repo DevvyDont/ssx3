@@ -2085,8 +2085,8 @@ night sky). Tools only (the Tricky and OG importers); host/ and src/ untouched.
   changes (the materials are in it): track_check.sh passes on Garibaldi and SSX (2000)'s Megaplex (free ride, 0 bad
   hashes).
 
-**#55, the gleaming sheen on Snow Jam's Chevron ramp** (the user's port and PS2 clips of the same run). Not reproduced; nothing
-changed.
+**#55, the gleaming sheen on Snow Jam's Chevron ramp** (the user's port and PS2 clips of the same run). Not
+reproduced; nothing changed.
 - The ramp's patches are shine patches (flags 0x6001a9 / 0xe001a9; base images 238-240 with a gloss mask of 0-78 in
   their alpha on the painted stripes, 0 on the white; shine image 62). The shine matrix, the normals, the blend (mode
   17), TCC / TEXA / COLCLAMP and the vertex alpha match the matched C. The pack replaces 238, 240, 12 and 62 (BC7, the
