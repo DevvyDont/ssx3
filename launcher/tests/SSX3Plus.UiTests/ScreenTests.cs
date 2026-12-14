@@ -32,6 +32,9 @@ sealed class Recorder : ILauncherActions
     public void Quit() => Calls.Add("quit");
     public void OpenFolder(string path) => Calls.Add("open " + path);
     public void SaveSettings(LauncherSettings s) => Calls.Add($"save {s.CheckUpdates} {s.WhilePlaying}");
+    public void Update(UpdateAction a) => Calls.Add("update " + a);
+    public void VerifyFiles() => Calls.Add("verify");
+    public void InstallFromFile() => Calls.Add("file");
 }
 
 public sealed class ScreenTests
@@ -109,6 +112,32 @@ public sealed class ScreenTests
                                             @"launcher\state.txt is missing");
                 m.Online = new OnlineStatus(OnlineState.Unreachable, Message: "timed out");
             }), null),
+            // round L1c2: the update area's stages and Settings > Updates
+            ("09_update_available", Model(m => m.Update = new UpdateView(UpdateStage.Available,
+                "ALPHA 0.8.1 (7c0d55e2) is available", "Faster loading on Track Packs courses; the podium online.",
+                Action: UpdateAction.Install, ActionText: "Install update")), null),
+            ("10_update_downloading", Model(m => m.Update = new UpdateView(UpdateStage.Downloading,
+                "Downloading ALPHA 0.8.1 (7c0d55e2)", "ssx3-game-0.8.1-alpha+7c0d55e2.zip: 7.0 of 16.5 MB", 0.42)),
+                null),
+            ("11_update_installing", Model(m => m.Update = new UpdateView(UpdateStage.Installing,
+                "Installing ALPHA 0.8.1 (7c0d55e2)", "Unpacking and checking 112 files.", 0.8)), null),
+            ("12_update_failed", Model(m => m.Update = new UpdateView(UpdateStage.Failed, "The update failed",
+                "ssx3-game-0.8.1-alpha+7c0d55e2.zip: 16512345 bytes with another SHA-256 than the signed manifest's; "
+                + "deleted. The installed version is unchanged.", Action: UpdateAction.Retry,
+                ActionText: "Try again")), null),
+            ("13_update_repaired", Model(m => m.Update = new UpdateView(UpdateStage.Repaired, "Repaired",
+                "2 files restored from the signed release; every file matches.", Action: UpdateAction.CheckNow,
+                ActionText: "Check now")), null),
+            ("14_files_problems", Model(m => m.Update = new UpdateView(UpdateStage.Problems, "2 files need repair",
+                "Windows Security may have removed or changed ssx3.exe, SDL3.dll. Its Protection history names the "
+                + "file and the detection. Repair downloads this release's files once.", Action: UpdateAction.Repair,
+                ActionText: "Repair")), null),
+            ("15_notice_files_changed", Model(m => m.Notice = Notice.FilesChanged(
+                [new FileProblem("game", "ssx3.exe", true)], true)), null),
+            ("16_settings_updates", Model(m => {
+                m.UpdateSource = "ssx3-plus.example (alpha channel)";
+                m.FilesState = "files OK";
+            }), w => w.ShowScreen(Screen.Settings, updates: true)),
         };
         var got = await HeadlessApp.Session.Dispatch(() => {
             var hashes = new List<string>();
@@ -154,7 +183,7 @@ public sealed class ScreenTests
                 path.Add(w.FocusedName);
             }
             Assert.Equal("PlayButton SettingsButton LogsButton QuitButton QuitButton PlayButton RowCheck RowWhile "
-                         + "RowWhile RowAboutLauncher RowAboutGame PlayButton PlayButton", string.Join(' ', path));
+                         + "RowWhile RowSource RowCheckNow PlayButton PlayButton", string.Join(' ', path));
             Assert.Equal(["save True Minimize", "play"], r.Calls);
             w.Close();
 
@@ -172,7 +201,7 @@ public sealed class ScreenTests
                 Tick();
                 path.Add(w.FocusedName);
             }
-            Assert.Equal("PlayButton SettingsButton LogsButton PlayButton RowCheck RowWhile RowWhile RowAboutLauncher "
+            Assert.Equal("PlayButton SettingsButton LogsButton PlayButton RowCheck RowWhile RowWhile RowSource "
                          + "PlayButton PlayButton", string.Join(' ', path));
             Assert.Equal(["save True Minimize", "play"], r.Calls);
             w.Close();

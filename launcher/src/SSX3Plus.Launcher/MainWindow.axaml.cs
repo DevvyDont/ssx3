@@ -19,8 +19,6 @@ public enum Screen { Home, Settings, AlreadyOpen }
 
 public partial class MainWindow : Window
 {
-    const string UpdatesPlaceholder = "This launcher doesn't install updates yet: its next version does, signed and "
-                                      + "checked. Until then, new releases come from the website.";
     const string LicencesText = "Avalonia, SkiaSharp, HarfBuzzSharp and .NET (MIT); ANGLE (BSD); SDL 3 (zlib); the "
                                 + "fonts Audiowide and Saira (SIL OFL 1.1). The texts are in launcher\\licenses.";
     const string SourceText = "The launcher is in the project's public repository (launcher/); the game's "
@@ -34,7 +32,7 @@ public partial class MainWindow : Window
 
     readonly ScreenModel _m;
     readonly ILauncherActions _a;
-    bool _aboutTab;
+    int _tab;                                       // Settings: 0 General, 1 Updates, 2 About
 
     /// <summary>The XAML loader's constructor: sample data, no actions.</summary>
     public MainWindow() : this(new ScreenModel(), new NoActions()) { }
@@ -44,7 +42,6 @@ public partial class MainWindow : Window
         _m = model;
         _a = actions;
         InitializeComponent();
-        UpdatesText.Text = UpdatesPlaceholder;
         AboutLicences.Text = LicencesText;
         AboutSource.Text = SourceText;
         SettingsNote.Text = SettingsNoteText;
@@ -60,6 +57,15 @@ public partial class MainWindow : Window
         RowCrash.Click += (_, _) => _a.OpenFolder(_m.CrashDir);
         RowAboutInstall.Click += (_, _) => _a.OpenFolder(_m.InstallDir);
         RowAboutData.Click += (_, _) => _a.OpenFolder(_m.RoamingDir);
+        UpdateButton.Click += (_, _) => _a.Update(_m.Update.Action);
+        RowCheckNow.Click += (_, _) => _a.Update(UpdateAction.CheckNow);
+        RowVerify.Click += (_, _) => {
+            if (_m.Update.Stage == UpdateStage.Problems && _m.Update.Action == UpdateAction.Repair)
+                _a.Update(UpdateAction.Repair);
+            else
+                _a.VerifyFiles();
+        };
+        RowFile.Click += (_, _) => _a.InstallFromFile();
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         CurrentScreen = model.AlreadyOpen ? Screen.AlreadyOpen : Screen.Home;
         Refresh();
@@ -72,10 +78,10 @@ public partial class MainWindow : Window
     public string FocusedName => (FocusManager?.GetFocusedElement() as Control)?.Name ?? "(none)";
 
     /// <summary>Shows <paramref name="s"/> and focuses its first row.</summary>
-    public void ShowScreen(Screen s, bool about = false)
+    public void ShowScreen(Screen s, bool about = false, bool updates = false)
     {
         CurrentScreen = s;
-        _aboutTab = about;
+        _tab = about ? 2 : updates ? 1 : 0;
         Refresh();
         FocusFirst();
     }
@@ -97,7 +103,7 @@ public partial class MainWindow : Window
         FooterVersion.Text = $"SSX3+ Launcher {_m.LauncherVersion}";
 
         // Home: PLAY and the version's state
-        PlayButton.IsEnabled = !_m.GameRunning;
+        PlayButton.IsEnabled = !_m.GameRunning && !_m.Update.Busy;
         PlayText.Text = _m.GameRunning ? "RUNNING" : "PLAY";
         StateTick.IsVisible = ready;
         StateBang.IsVisible = !ready;
@@ -120,15 +126,38 @@ public partial class MainWindow : Window
         InfoLauncher.Text = _m.LauncherVersion;
         InfoFolder.Text = _m.InstallDir;
 
+        // Home: the update area (round L1c2)
+        var u = _m.Update;
+        UpdatesHead.Text = u.Head;
+        UpdatesHead.Foreground = u.Stage switch {
+            UpdateStage.Failed or UpdateStage.Problems => Brush("Bad"),
+            UpdateStage.UpToDate or UpdateStage.Repaired => Brush("Lime"),
+            UpdateStage.Available or UpdateStage.Waiting => Brush("Warn"),
+            _ => Brush("Soft") };
+        UpdatesText.Text = u.Body;
+        UpdatesText.IsVisible = u.Body.Length > 0;
+        UpdatesBar.IsVisible = u.Progress is not null;
+        UpdatesFill.Width = 520 * Math.Clamp(u.Progress ?? 0, 0, 1);
+        UpdateButton.IsVisible = u.Action != UpdateAction.None;
+        UpdateButton.Content = u.ActionText;
+        UpdateButton.IsEnabled = !_m.GameRunning || u.Action is UpdateAction.CheckNow;
+
         // Settings
-        TabGeneral.Classes.Set("on", !_aboutTab);
-        TabAbout.Classes.Set("on", _aboutTab);
-        TabGeneralBox.BorderBrush = _aboutTab ? Brushes.Transparent : Brush("Orange");
-        TabAboutBox.BorderBrush = _aboutTab ? Brush("Orange") : Brushes.Transparent;
-        GeneralRows.IsVisible = !_aboutTab;
-        AboutRows.IsVisible = _aboutTab;
-        CheckValue.Text = _m.Settings.CheckUpdates ? "When the launcher opens (from its next version)"
-                                                   : "Only when I ask";
+        foreach (var (t, box, i) in new[] { (TabGeneral, TabGeneralBox, 0), (TabUpdates, TabUpdatesBox, 1),
+                                            (TabAbout, TabAboutBox, 2) }) {
+            t.Classes.Set("on", _tab == i);
+            box.BorderBrush = _tab == i ? Brush("Orange") : Brushes.Transparent;
+        }
+        GeneralRows.IsVisible = _tab == 0;
+        UpdatesRows.IsVisible = _tab == 1;
+        AboutRows.IsVisible = _tab == 2;
+        SourceValue.Text = _m.UpdateSource;
+        CheckNowValue.Text = u.Stage is UpdateStage.Checking ? "Checking..." : _m.Settings.CheckUpdates
+            ? "When the launcher opens" : "Only when I ask";
+        VerifyValue.Text = (ready ? inst.Label + "  " : "") + _m.FilesState;
+        VerifyChoice.Text = u.Stage == UpdateStage.Problems && u.Action == UpdateAction.Repair ? "Repair"
+                                                                                               : "Verify files";
+        CheckValue.Text = _m.Settings.CheckUpdates ? "When the launcher opens" : "Only when I ask";
         CheckChoice.Text = _m.Settings.CheckUpdates ? "< On >" : "< Off >";
         WhileValue.Text = _m.Settings.WhilePlaying == WhilePlaying.Tray
             ? "Hide the launcher to the notification area" : "Minimize the launcher";
@@ -203,7 +232,8 @@ public partial class MainWindow : Window
             case PadAction.TabLeft:
             case PadAction.TabRight:
                 if (_m.Notice is null && CurrentScreen == Screen.Settings)
-                    ShowScreen(Screen.Settings, !_aboutTab);
+                    ShowScreen(Screen.Settings, about: (_tab + (a == PadAction.TabRight ? 1 : 2)) % 3 == 2,
+                               updates: (_tab + (a == PadAction.TabRight ? 1 : 2)) % 3 == 1);
                 break;
         }
     }
@@ -226,6 +256,7 @@ public partial class MainWindow : Window
             case NoticeAction.OpenCrashFolder: _a.OpenFolder(_m.CrashDir); break;
             case NoticeAction.OpenLogs: _a.OpenFolder(_m.LogsDir); break;
             case NoticeAction.Play: _a.Play(); break;
+            case NoticeAction.Repair: _a.Update(UpdateAction.Repair); break;
         }
     }
 
@@ -250,9 +281,10 @@ public partial class MainWindow : Window
         if (_m.Notice is not null)
             rows = [NoticeButtons.Children.OfType<Control>().ToArray()];
         else if (CurrentScreen == Screen.Home)
-            rows = [[PlayButton], [SettingsButton, LogsButton, QuitButton]];
+            rows = [[PlayButton], [UpdateButton], [SettingsButton, LogsButton, QuitButton]];
         else if (CurrentScreen == Screen.Settings)
-            rows = (_aboutTab ? AboutRows : GeneralRows).Children.OfType<Button>().Select(b => new Control[] { b });
+            rows = (_tab == 2 ? AboutRows : _tab == 1 ? UpdatesRows : GeneralRows).Children.OfType<Button>()
+                .Select(b => new Control[] { b });
         else
             rows = [[AlreadyQuit]];
         return rows.Select(r => r.Where(c => c.IsEffectivelyEnabled && c.IsVisible).ToArray())
@@ -330,5 +362,8 @@ public partial class MainWindow : Window
         public void Quit() { }
         public void OpenFolder(string path) { }
         public void SaveSettings(LauncherSettings settings) { }
+        public void Update(UpdateAction action) { }
+        public void VerifyFiles() { }
+        public void InstallFromFile() { }
     }
 }

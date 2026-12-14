@@ -7,3 +7,7 @@ ECDSA P-256 public keys, PEM (SubjectPublicKeyInfo). Only public halves are ever
 passphrase or anything from the offline stick. They are made at the user's key sitting (RELEASE.md 6); until then
 this folder holds only this file, and sign_release.sh and release.sh --finish refuse without --keys. The launcher
 compiles these files in (L1c2): changing one is a launcher release.
+
+Test builds (round L1c2): `SSX3PLUS_TEST_KEYS=DIR launcher/build.sh publish OUT` compiles in DIR's public keys
+instead (the exe's SSX3PlusKeys metadata reads "test", and its log says "test keys"); the tests' private halves are
+throwaway, made in a scratch folder and deleted after the run, never here.

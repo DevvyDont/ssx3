@@ -19,7 +19,7 @@ public static class Program
         var opts = Options.Parse(args, Environment.GetEnvironmentVariable("SSX3PLUS_TEST") == "1");
         using var session = LauncherSession.Start(opts, Version);
         if (session.ExitNow)
-            return 0;
+            return session.ExitCode;
         Session = session;
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
@@ -65,6 +65,18 @@ public sealed class Options
     /// <summary>--pad-selftest: an SDL3 virtual gamepad: a press while the window is not active does nothing, then
     /// D-pad down and right move the focus.</summary>
     public bool PadSelfTest;
+    /// <summary>--updated N: started by the old launcher after a self-update's moves (DESIGN.md 2.6): prove, signal,
+    /// take the lock, commit. Not a test switch.</summary>
+    public int? Updated;
+    /// <summary>--install-file ZIP: Install from a file without the file picker (also the Repair's zip); not a test
+    /// switch: a self-update from a file hands the zip on to the new launcher this way.</summary>
+    public string? InstallFile;
+    /// <summary>--verify: Verify files after the first frame (--repair: then Repair).</summary>
+    public bool Verify, Repair;
+    /// <summary>--exit-when-idle: quit once the update work ends (its outcome shown and logged).</summary>
+    public bool ExitWhenIdle;
+    /// <summary>--no-auto: no check at the start.</summary>
+    public bool NoAuto;
     /// <summary>The switches given that only tests may use, for the log.</summary>
     public readonly List<string> TestSwitches = [];
     /// <summary>Switches ignored (not a test run, or unknown).</summary>
@@ -78,8 +90,15 @@ public sealed class Options
         for (int i = 0; i < args.Length; i++) {
             string a = args[i];
             string? Next() => i + 1 < args.Length ? args[++i] : null;
-            if (a == "--updated") {                 // L1c's self-update handover (DESIGN.md 2.6): not yet
-                o.Ignored.Add($"{a} {Next()}");
+            if (a == "--updated") {                 // the self-update's handover (DESIGN.md 2.6)
+                if (int.TryParse(Next(), out int n) && n > 0)
+                    o.Updated = n;
+                else
+                    o.Ignored.Add(a);
+                continue;
+            }
+            if (a == "--install-file") {            // Install from a file without the picker (a self-update from a
+                o.InstallFile = Next();             // file passes it on to the new launcher, DESIGN.md 2.3)
                 continue;
             }
             if (!testsAllowed) {
@@ -96,6 +115,10 @@ public sealed class Options
                 case "--exit-after-game": o.ExitAfterGame = true; break;
                 case "--hold": o.HoldMs = int.TryParse(Next(), out int ms) ? ms : 0; break;
                 case "--pad-selftest": o.PadSelfTest = true; break;
+                case "--verify": o.Verify = true; break;
+                case "--repair": o.Verify = o.Repair = true; break;
+                case "--exit-when-idle": o.ExitWhenIdle = true; break;
+                case "--no-auto": o.NoAuto = true; break;
                 default: o.Ignored.Add(a); continue;
             }
             o.TestSwitches.Add(a);

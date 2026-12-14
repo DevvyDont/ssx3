@@ -23,10 +23,32 @@ public sealed class ScreenModel
     public Notice? Notice { get; set; }
     /// <summary>Another launcher holds this install and could not be asked to show itself (DESIGN.md 5.2).</summary>
     public bool AlreadyOpen { get; set; }
+    /// <summary>The update area (round L1c2: Home's panel, Settings > Updates).</summary>
+    public UpdateView Update { get; set; } = UpdateView.Idle;
+    /// <summary>Settings > Updates: where updates come from, and the last Verify files.</summary>
+    public string UpdateSource { get; set; } = "";
+    public string FilesState { get; set; } = "";
+}
+
+/// <summary>Where an update stands (DESIGN.md 4.5's Home: up to date, downloading, update ready, ...).</summary>
+public enum UpdateStage { Off, Checking, UpToDate, Available, Waiting, Downloading, Installing, Failed, Problems,
+                          Repaired }
+
+/// <summary>The update area's button.</summary>
+public enum UpdateAction { None, Install, Retry, Repair, CheckNow }
+
+/// <summary>The update area: a head line, plain text, a progress bar (0 to 1) and one button.</summary>
+public sealed record UpdateView(UpdateStage Stage, string Head, string Body, double? Progress = null,
+                                UpdateAction Action = UpdateAction.None, string ActionText = "")
+{
+    public static readonly UpdateView Idle = new(UpdateStage.Off, "Updates", "");
+
+    /// <summary>Busy: Play and the update buttons wait (an install, a switch, a self-update).</summary>
+    public bool Busy => Stage is UpdateStage.Installing || Stage == UpdateStage.Downloading && Progress is null;
 }
 
 /// <summary>What a notice's button does.</summary>
-public enum NoticeAction { Dismiss, OpenCrashFolder, OpenLogs, Play }
+public enum NoticeAction { Dismiss, OpenCrashFolder, OpenLogs, Play, Repair }
 
 public sealed record NoticeButton(string Text, NoticeAction Action);
 
@@ -44,8 +66,7 @@ public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButto
         GameEnd.DiscCheckFailed => new("SSX 3 couldn't check your disc image",
             "Start SSX 3 again: it asks for your SSX 3 (USA) disc image.", [new("Play", NoticeAction.Play), Ok]),
         GameEnd.UpdateRequested => new("SSX 3 needs an update",
-            "SSX 3 Online asked for a newer version. This launcher can't install updates yet: get the new release "
-            + "from the website.", [Ok]),
+            "SSX 3 Online asked for a newer version: the launcher checks for it now.", [Ok]),
         _ => new($"SSX 3 ended with code {o.CodeText}", "Its log is in the logs folder.",
                  [new("Open logs folder", NoticeAction.OpenLogs), Ok]),
     };
@@ -54,6 +75,16 @@ public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButto
     public static Notice NotReady(Installed i) => new("SSX 3 isn't installed here",
         $"{i.Problem}. Unzip the release from the website into this folder again; the launcher's next version "
         + "installs and repairs it by itself.", [Ok]);
+
+    /// <summary>Play's check (DESIGN.md 6.1, R-14) found the exe or its DLL missing or changed: repair waits for
+    /// the player.</summary>
+    public static Notice FilesChanged(IReadOnlyList<FileProblem> bad, bool canRepair) => new(
+        "SSX 3's files changed",
+        $"Windows Security may have removed {string.Join(" and ", bad.Select(b => b.Path))}"
+        + (bad.Any(b => !b.Missing) ? " (or something changed it)" : "") + ". In Windows Security, Virus & threat "
+        + "protection, Protection history names the file and the detection; the launcher never downloads it again by "
+        + "itself." + (canRepair ? " Repair downloads this release's files once." : ""),
+        canRepair ? [new("Repair", NoticeAction.Repair), Ok] : [Ok]);
 
     /// <summary>Play when Windows refused to start the game.</summary>
     public static Notice StartFailed(string why) => new("SSX 3 didn't start",
@@ -67,4 +98,8 @@ public interface ILauncherActions
     void Quit();
     void OpenFolder(string path);
     void SaveSettings(LauncherSettings settings);
+    /// <summary>The update area's button, Settings > Updates' rows (round L1c2).</summary>
+    void Update(UpdateAction action);
+    void VerifyFiles();
+    void InstallFromFile();
 }

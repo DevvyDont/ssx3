@@ -8,6 +8,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using SSX3Plus.Core;
 using SSX3Plus.Launcher.Pad;
@@ -30,16 +31,20 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
     GameRun? _game;
     PadInput? _pad;
     bool _firstFrame;
+    readonly UpdateController _upd;
+    StartReport? _start;
 
     /// <summary>A second start that handed over to the first launcher: Main returns at once.</summary>
-    public bool ExitNow { get; }
+    public bool ExitNow { get; private set; }
+    /// <summary>Main's exit code when <see cref="ExitNow"/> (a new launcher whose proof failed: 1).</summary>
+    public int ExitCode { get; private set; }
     public ScreenModel Model { get; } = new();
 
     LauncherSession(Options o, string version)
     {
         _o = o;
         _version = version;
-        var root = o.Install ?? AppContext.BaseDirectory;
+        var root = o.Install ?? InstallLayout.RootOfExeDir(AppContext.BaseDirectory);
         _layout = InstallLayout.ForRoot(root);
         _log = LauncherLog.Open(_layout.LogsDir, LogScrub.ForThisPlatform(), DateTime.Now);
         _log.Line($"SSX3+ Launcher {version} (pid {Environment.ProcessId}); install {_layout.Root} (id {_layout.Id})");
@@ -49,8 +54,40 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         if (o.Ignored.Count > 0)
             _log.Line("ignored on the command line: " + string.Join(' ', o.Ignored));
 
+        _origin = StatusClient.ResolveOrigin(Program.CompiledOrigin,
+                                             Environment.GetEnvironmentVariable("SSX3PLUS_ORIGIN"));
+        _upd = new UpdateController(_layout, _log, Model, o, version, _origin, Refresh, Quit,
+                                    () => Model.GameRunning);
+
+        // The new launcher of a self-update (DESIGN.md 2.6 step 5): its proof before the event, then the lock the
+        // old one frees as it exits, then the commit.
+        if (o.Updated is int n) {
+            _upd.U.Start(false, readOnly: true);
+            var why = _upd.S.Prove(n, _upd.FetchForProof());
+            _upd.U.Fault?.Invoke("new-proof");
+            _upd.U.Fault?.Invoke("new-hang");
+            if (why is not null) {
+                _log.Line($"self-update: this launcher's proof failed: {why}; exiting (the old launcher restores itself)");
+                ExitNow = true;
+                ExitCode = 1;
+                return;
+            }
+            _log.Line($"self-update: proven; the event {ProcessHandover.EventName(_layout.Id, n)} "
+                      + (ProcessHandover.Signal(_layout.Id, n) ? "set" : "not found (the old launcher is gone)"));
+            _lock = InstallLock.TryAcquire(_layout.LockPath, TimeSpan.FromSeconds(10));
+            if (_lock is null) {
+                _log.Line("self-update: launcher.lock still held after 10 s: the next start finishes the update");
+                ExitNow = true;
+                ExitCode = 1;
+                return;
+            }
+            _upd.U.Fault?.Invoke("new-locked");
+            if (Journal.Read(_layout.JournalPath) is { } j && j.N == n)
+                _upd.S.Commit(j);
+        }
+
         // One launcher per install (DESIGN.md 5.2): a second start shows the first one's window and exits.
-        _lock = InstallLock.TryAcquire(_layout.LockPath, TimeSpan.Zero);
+        _lock ??= InstallLock.TryAcquire(_layout.LockPath, TimeSpan.Zero);
         if (_lock is null && ShowSignal.TrySignal(_layout.Id)) {
             _log.Line("already open: the launcher holding this install was asked to show its window; exiting");
             ExitNow = true;
@@ -67,8 +104,24 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             Model.AlreadyOpen = true;
         } else {
             _show = ShowSignal.Create(_layout.Id, () => Dispatcher.UIThread.Post(BringForward));
-            if (RunningMarker.Begin(_layout.RunningPath, DateTime.Now))
-                _log.Line("running.txt was left behind: the last launcher ended uncleanly (L1c checks every file)");
+            bool unclean = RunningMarker.Begin(_layout.RunningPath, DateTime.Now);
+            if (unclean)
+                _log.Line("running.txt was left behind: the last launcher ended uncleanly (every file is checked)");
+            // a self-update cut short (DESIGN.md 2.6 step 8): finished, or the files moved back
+            if (File.Exists(_layout.JournalPath)) {
+                _upd.U.Start(false, readOnly: true);
+                var rec = _upd.S.Recover(_upd.FetchForProof());
+                _log.Line($"self-update: recovery at the start: {rec}");
+                // run as README.txt says from launcher\old-<n>\ (the root exe gone): the files are back at the root,
+                // but this process loads its native DLLs beside its first path, which only held the moved files
+                if (rec == RecoverResult.RevertedRestart
+                    || (rec is RecoverResult.Reverted or RecoverResult.Finished && !_upd.S.RunsFromRoot)) {
+                    RestartRootExe();
+                    ExitNow = true;
+                    return;
+                }
+            }
+            _start = _upd.U.Start(unclean);
         }
 
         Model.LauncherVersion = version;
@@ -82,12 +135,11 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             _log.Line($"launcher.ini: {e.Message}; the defaults are used until Settings writes it again");
         }
         Model.Installed = Installed.Read(_layout);
+        Model.UpdateSource = "";
         _log.Line(Model.Installed.Status == InstallStatus.Ready
             ? $"installed: {Model.Installed.State!.Game} ({Model.Installed.Label}), channel "
               + $"{Model.Installed.State.Channel}, seq {Model.Installed.State.Seq}"
             : $"not ready: {Model.Installed.Status}: {Model.Installed.Problem}");
-        _origin = StatusClient.ResolveOrigin(Program.CompiledOrigin,
-                                             Environment.GetEnvironmentVariable("SSX3PLUS_ORIGIN"));
         _log.Line(_origin is null ? "online status: no origin (development builds: SSX3PLUS_ORIGIN)"
                                   : Program.CompiledOrigin.Length > 0 ? "online status: the compiled-in origin"
                                                                       : "online status: SSX3PLUS_ORIGIN");
@@ -123,6 +175,8 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         _log.Line($"first frame: {Program.SinceProcessStart():F0} ms after the process started; focus "
                   + $"{_w.FocusedName}; working set {Environment.WorkingSet / 1048576} MB");
         _pad = new PadInput(() => _w.IsActive, _w.Do, _log.Line, _o.PadSelfTest);
+        if (_start is not null && !_o.PadSelfTest && !_o.AutoPlay)
+            _upd.AfterStart(_start);
         if (_o.PadSelfTest)
             _ = PadSelfTest();
         else if (_o.AutoPlay)
@@ -181,10 +235,22 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
     {
         if (Model.GameRunning || Model.AlreadyOpen)
             return;
+        if (Model.Update.Busy)
+            return;
         var inst = Model.Installed = Installed.Read(_layout);
         if (inst.Status != InstallStatus.Ready) {
             _log.Line($"play: not ready: {inst.Problem}");
             Model.Notice = Notice.NotReady(inst);
+            Refresh();
+            return;
+        }
+        // DESIGN.md 6.1: ssx3.exe and its SDL3.dll against the stored, verified manifest at each Play
+        var sw = Stopwatch.StartNew();
+        var changed = _upd.U.PlayCheck();
+        _log.Line($"play: checked ssx3.exe and SDL3.dll in {sw.ElapsedMilliseconds} ms: "
+                  + (changed.Count == 0 ? "OK" : string.Join(", ", changed)));
+        if (changed.Count > 0) {
+            Model.Notice = Notice.FilesChanged(changed, !_upd.U.RepairedAlready);
             Refresh();
             return;
         }
@@ -222,6 +288,8 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             Model.GameRunning = false;
             Model.Notice = Notice.ForOutcome(outcome);
             WhileGameRuns(false);
+            if (outcome.Kind == GameEnd.UpdateRequested)
+                _upd.Act(UpdateAction.CheckNow);
             Refresh();
             _w?.FocusFirst();
             _ = RefreshStatusAsync();
@@ -299,6 +367,53 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             Process.Start(psi)?.Dispose();
         } catch (Exception e) when (e is Win32Exception or InvalidOperationException) {
             _log.Line($"open folder: {e.Message}");
+        }
+    }
+
+    public void Update(UpdateAction action)
+    {
+        _log.Line($"updates: the player chose {action}");
+        _upd.Act(action);
+    }
+
+    public void VerifyFiles()
+    {
+        _log.Line("updates: the player chose Verify files");
+        _upd.Verify();
+    }
+
+    public async void InstallFromFile()
+    {
+        if (_w?.StorageProvider is not { } sp)
+            return;
+        var files = await sp.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions {
+            Title = "Install from a file: the release zip from the website",
+            AllowMultiple = false,
+            FileTypeFilter = [new("Release zip") { Patterns = ["ssx3-*.zip"] }],
+        });
+        if (files.Count == 1 && files[0].TryGetLocalPath() is { } path) {
+            _log.Line($"updates: install from a file: {Path.GetFileName(path)}");
+            await _upd.FromFileAsync(path);
+        }
+    }
+
+    // After a failed self-update's restore by the new launcher itself: the old launcher, back at the root, starts.
+    void RestartRootExe()
+    {
+        try {
+            var psi = new ProcessStartInfo(_layout.ExePath) { UseShellExecute = false, WorkingDirectory = _layout.Root };
+            if (_o.Install is { } dir) {
+                psi.ArgumentList.Add("--install");
+                psi.ArgumentList.Add(dir);
+            }
+            foreach (var (on, arg) in new[] { (_o.Background, "--background"), (_o.ExitWhenIdle, "--exit-when-idle"),
+                                              (_o.NoAuto, "--no-auto") })
+                if (on)
+                    psi.ArgumentList.Add(arg);                // test switches (ignored without SSX3PLUS_TEST)
+            Process.Start(psi)?.Dispose();
+            _log.Line("self-update: the restored launcher started");
+        } catch (Exception e) when (e is Win32Exception or InvalidOperationException) {
+            _log.Line($"self-update: the restored launcher didn't start: {e.Message}");
         }
     }
 

@@ -14,6 +14,10 @@
 #                                    (ContinuousIntegrationBuild, no debug information), beside it SDL3.dll and
 #                                    Avalonia's natives; DIR defaults to launcher/out/publish. SSX3PLUS_ORIGIN, when
 #                                    set, is compiled in as the update source (release.sh's --service, later)
+#                                    SSX3PLUS_TEST_KEYS=DIR (tests only, never a release): DIR's throwaway public
+#                                    keys (release*.pub.pem, backup*.pub.pem) instead of launcher/keys/, the exe marked
+#                                    a test build; SSX3PLUS_VERSION=X.Y.Z: another version than launcher/VERSION (the
+#                                    self-update tests' second launcher)
 #   launcher/build.sh repro [REF]    two publishes from two copies of launcher/ in two folders: byte-identical
 #                                    (and identical to the publish folder REF: release.sh's, round L1c1)
 #   launcher/build.sh check DIR      the publish folder holds exactly the five shipped files; the exe's resources
@@ -74,7 +78,9 @@ publish() {
     dotnet publish "$src/src/SSX3Plus.Launcher/SSX3Plus.Launcher.csproj" -c Release -r win-x64 --self-contained true \
         --no-restore \
         -p:ContinuousIntegrationBuild=true -p:DebugType=none -p:DebugSymbols=false \
-        -p:SSX3_SDL3_X64="$SDL3_X64" -p:SSX3PlusOrigin="${SSX3PLUS_ORIGIN:-}" -o "$out" -v:q -nologo
+        -p:SSX3_SDL3_X64="$SDL3_X64" -p:SSX3PlusOrigin="${SSX3PLUS_ORIGIN:-}" \
+        ${SSX3PLUS_TEST_KEYS:+-p:SSX3PlusKeysDir="$SSX3PLUS_TEST_KEYS/"} ${SSX3PLUS_VERSION:+-p:SSX3PlusVersion="$SSX3PLUS_VERSION"} \
+        -o "$out" -v:q -nologo
     echo "publish: $out"
 }
 
@@ -101,7 +107,7 @@ check() {
     # The exe's own resource section (tools/peinfo.py): the bundle inside a single-file exe carries other files'
     # version strings, which a plain string search finds first.
     python3 -I "$LAUNCHER/tools/peinfo.py" "$exe" > "$dir.version.txt"
-    for want in 'ProductName: SSX3+' 'FileDescription: SSX3+ Launcher' "ProductVersion: $(cat "$LAUNCHER/VERSION")" \
+    for want in 'ProductName: SSX3+' 'FileDescription: SSX3+ Launcher' "ProductVersion: ${SSX3PLUS_VERSION:-$(cat "$LAUNCHER/VERSION")}" \
                 'Icons: 16 24 32 48 64 256'; do
         grep -qx "$want" "$dir.version.txt" || { echo "check: the resources lack '$want'" >&2; exit 1; }
     done

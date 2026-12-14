@@ -28,8 +28,20 @@
          SSX3PLUS_ORIGIN environment variable instead. Constant across releases, so builds stay reproducible. -->
     <SSX3PlusOrigin Condition="'$(SSX3PlusOrigin)' == ''"></SSX3PlusOrigin>
   </PropertyGroup>
+  <!-- The trusted public keys (round L1c2; DESIGN.md 2.2, RELEASE.md 6): launcher/keys/release*.pub.pem and
+       backup*.pub.pem, compiled in as resources (a key change is a launcher release). A test build (build.sh publish
+       with SSX3PLUS_TEST_KEYS) takes a scratch folder's throwaway public keys instead and says so (SSX3PlusKeys:
+       test): never a release's. -->
+  <PropertyGroup>
+    <SSX3PlusKeysKind Condition="'$(SSX3PlusKeysDir)' != ''">test</SSX3PlusKeysKind>
+    <SSX3PlusKeysKind Condition="'$(SSX3PlusKeysDir)' == ''">release</SSX3PlusKeysKind>
+    <SSX3PlusKeysDir Condition="'$(SSX3PlusKeysDir)' == ''">$(MSBuildThisFileDirectory)../../keys/</SSX3PlusKeysDir>
+  </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="SSX3PlusOrigin" Value="$(SSX3PlusOrigin)" />
+    <AssemblyMetadata Include="SSX3PlusKeys" Value="$(SSX3PlusKeysKind)" />
+    <EmbeddedResource Include="$(SSX3PlusKeysDir)release*.pub.pem;$(SSX3PlusKeysDir)backup*.pub.pem"
+                      LogicalName="keys/%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />

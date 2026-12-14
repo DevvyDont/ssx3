@@ -33,6 +33,21 @@ public sealed class InstallLayout
     public string StatePath => Path.Combine(LauncherDir, "state.txt");
     public string LockPath => Path.Combine(LauncherDir, "launcher.lock");
     public string RunningPath => Path.Combine(LauncherDir, "running.txt");
+    // The update chain (round L1c2; DESIGN.md 2.5, 2.6): the newest accepted envelope (the seq floor and the
+    // launcher's truth), the installed game's envelope while a newer game waits (only then), the self-update's
+    // journal, the envelope naming the new launcher, its unpacked files, the attempts, the downloads.
+    public string ManifestPath => Path.Combine(LauncherDir, "manifest.txt");
+    public string GameEnvelopePath => Path.Combine(LauncherDir, "game.txt");
+    public string JournalPath => Path.Combine(LauncherDir, "update.txt");
+    public string UpdateEnvelopePath => Path.Combine(LauncherDir, "update-manifest.txt");
+    public string NextDir => Path.Combine(LauncherDir, "next");
+    public string OldDir(int n) => Path.Combine(LauncherDir, $"old-{n}");
+    public string FailedDir(int n) => Path.Combine(LauncherDir, $"failed-{n}");
+    public string AttemptsPath => Path.Combine(LauncherDir, "attempts.txt");
+    public string CheckMarkPath => Path.Combine(LauncherDir, "check.txt");
+    public string DownloadsDir => Path.Combine(Root, "downloads");
+    public string GamesDir => Path.Combine(Root, "game");
+    public string ExePath => Path.Combine(Root, "SSX3Plus.exe");
     public string GameDir(string id) => Path.Combine(Root, "game", id);
     public string GameExe(string id) => Path.Combine(GameDir(id), "ssx3.exe");
     public string ReleasePath(string id) => Path.Combine(GameDir(id), "release.txt");
@@ -42,6 +57,19 @@ public sealed class InstallLayout
 
     /// <summary>The layout for an install folder, with the data folders from this process's environment.</summary>
     public static InstallLayout ForRoot(string root) => new(root, DataDir(false), DataDir(true));
+
+    /// <summary>The install folder of an exe in <paramref name="exeDir"/>: the folder itself, or, for a launcher
+    /// started from launcher\old-&lt;n&gt;\ or failed-&lt;n&gt;\ (README.txt's way back after a broken self-update,
+    /// DESIGN.md 2.6 step 8), the install two levels up.</summary>
+    public static string RootOfExeDir(string exeDir)
+    {
+        var d = new DirectoryInfo(TrimEnd(Path.GetFullPath(exeDir)));
+        if (d.Parent is { Name: var p } && p.Equals("launcher", StringComparison.OrdinalIgnoreCase)
+            && System.Text.RegularExpressions.Regex.IsMatch(d.Name, @"^(old|failed)-[0-9]{1,9}\z")
+            && d.Parent.Parent is { } root)
+            return root.FullName;
+        return d.FullName;
+    }
 
     /// <summary>%APPDATA%\SSX3 (local: %LOCALAPPDATA%\SSX3), from the environment variable.</summary>
     public static string DataDir(bool local)

@@ -9,6 +9,8 @@ public static class AtomicFile
     /// <summary>Tries and the pause between them for a rename or delete (R-14: 20 tries over 10 s).</summary>
     public static int Tries { get; set; } = 20;
     public static TimeSpan Pause { get; set; } = TimeSpan.FromMilliseconds(500);
+    /// <summary>Told of each retry (the launcher's log: R-14's retries are visible).</summary>
+    public static Action<string>? OnRetry { get; set; }
 
     /// <summary>Writes <paramref name="bytes"/> to <paramref name="path"/>: whole or not at all.</summary>
     public static void Write(string path, ReadOnlySpan<byte> bytes)
@@ -51,6 +53,7 @@ public static class AtomicFile
             } catch (Exception e) when (i < Tries && e is UnauthorizedAccessException
                                         || i < Tries && e is IOException && e is not FileNotFoundException
                                                                          and not DirectoryNotFoundException) {
+                OnRetry?.Invoke($"retry {i} of {Tries - 1}: {e.Message}");
                 Thread.Sleep(Pause);
             }
         }
