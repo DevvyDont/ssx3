@@ -2543,7 +2543,7 @@ build of d1b2668b, after: HS2's; scratch-only logs of the SPU2's key-ons and the
   (converted for the run) 1,271 hashes, 0 bad, "ended complete"; fmt, override, trap and ODR checks clean, pun_check
   91 283 55 0 1 (as before). No src/ or include/ change: the PS2 build is untouched.
 
-## 25. The career's podium after online events; the trick openings' nametags (rounds PO and MP, 2026-12-14; fork issues #76, #75)
+## 25. The career's podium after online events; the trick openings' nametags (rounds PO, MP and PQ, 2026-12-14; fork issues #76, #75)
 
 ### 25.1 What the game has (the decomp; the disc's script filter tables `scfilter<course>.dat`)
 
@@ -2722,11 +2722,81 @@ which is empty; the arena's high-water at the race's end: 79.6 MB with it, 79.5 
 and bank), but not its stage: the stage is the SSX 3 course's world at its podium anchor, and an imported world has
 neither. A Track Packs podium needs a stage (a model and its anchor) in the imported worlds: not free.
 
-**Open.** The champion's own script file still loads at the queue, in the finish line's flow, where the ring still
-runs (`Eligible` up to `kGFSM_Finishline`): round PO's podium does the same on every course. No restore came after a
-queue in the tests (0 bad hashes, no desync lines), but a misprediction there would put back the script engine's state
-under a live file request. To look at (fork issue #76 is otherwise done): the ring's end at the queue, or the
-podium's file kept out of the restored state. The skip and the server's part as 25.4.
+**Open** (at MP's delivery). The champion's own script file still loads at the queue, in the finish line's flow, where
+the ring was thought to run (`Eligible` up to `kGFSM_Finishline`): round PO's podium does the same on every course.
+Round PQ looked (25.7): the ring never ran there, by one frame; it now ends at the finish line by the game flow. The
+skip and the server's part as 25.4.
+
+### 25.7 The podium's script file and the rollback ring (round PQ)
+
+**The question** (25.6's open item). The champion's script file (`data/scripts/000000NN.big`, 120-170 KB) loads at the
+queue: the finish line's update readies NIS list 0, the script engine finds the script's data missing and starts an
+asynchronous load (`OnDataUnavailable` -> `AsyncLoadScriptBank` -> `ASYNCFILE_load`; the request and its buffer live in
+the presentation pool, outside the rollback set, the engine's handle inside it), and the finish line waits in its
+sub-state 1 for the load. MP read the ring's `Eligible` as running up to `kGFSM_Finishline`, so a restore there could
+put back the engine's state under a live request, or run the queue and its load twice.
+
+**What the ring does at the finish line** (measured; the race server and two clients on loopback, 25.5's conditions).
+The results gate releases the finish line in the frame entered at the finish tick + 32 (ROLLBACK.md 13); that frame's
+entry is still riding, so it is a ring frame, and its update enters the finish line (`cGFFinishlineState::gainFocus`).
+gainFocus ends the replay's recording (`cReplay::endReplay`), and `cReplay::update` in the same frame sets `kReplayEnd`;
+at the next frame's entry `Eligible` is false and the ring ends there, before any restore (the entry checks it first).
+The game's state machine runs a state's gainFocus in one frame and its update from the next, so the queue comes, at the
+earliest, in that next frame, with no ring. Snow Jam, Race, 2 humans + 4 AI: the finish asked at AI tick 14,502, the
+finish line entered in frame 14,533, the ring ended at frame 14,534's entry (game flow 5, replay state 13), the queue
+in frame 14,534 (AI tick 14,535; the riders already slow), on both clients; the server queues at the same tick (it runs
+no ring: the gate only). **So no restore can reach the queue today, by one frame**, held by the replay recorder's end
+rather than by the ring's own rule.
+
+**Forced late corrections** (both clients `SSX3_NET_FINISH_NEUTRAL=0`, a press of L3 every 6 pad frames, which the
+autopilot's pad hides until the rider's finish and which the clients then send; `SSX3_NET_FINISH_WATCH=0`,
+`SSX3_NET_COALESCE=0`: every correction at once, predicting past the local finish; client 1 frozen 300 ms at race tick
+14,530, `SSX3_NET_HITCH`). The finished riders' inputs now differ from every prediction: 2,101 and 2,107 rollbacks, and
+client 0's confirmed tick was 12 ticks behind at the finish line's frame. Today: 4 corrections reached client 0 after
+the ring's end, to AI ticks 14,529-14,533 (the queue at 14,535), and one dropped as the ring ended: none rolled back
+(the log's new no-ring correction line), and the state hashes vouch they changed nothing (a finished rider's pad is
+neutral in the simulation, SESSION.md 40.1): 497 hashes, 0 bad, on each client; the race over at race tick 14,940 on the
+three, as without the presses; one queue each; the podium played on both (673 frames).
+
+**What a ring at the queue would do** (a scratch-only experiment, not in the fork: `Eligible` taking `kReplayEnd` as
+recording in the finish line, so the ring ran on through it, the same forced run): client 0 restored to AI tick 14,521
+from frame 14,535, past the queue (AI tick 14,535); the queue ran again in the re-simulated frame and the champion's
+file was read twice (243 sector reads of `SCDAT.BIG` against 169; the first request's buffer left behind in the pool).
+And the restore put the game flow back to riding while pc/net/race.cpp's finish-line flag (outside the set) stayed:
+race.cpp read it as the flow leaving the finish line and ended client 0's race at race tick 14,535 ("game flow 4"), 405
+ticks before the server's and client 1's (14,940; the run's check fails on it), so that client's session ended early
+(484 hashes checked, not 497). The fear was right; only the ring's end, by one frame, kept it from happening.
+
+**The fix** (fork, pc/net/rollback.cpp `Eligible`; pc/net/netglue.cpp `PcNetGlueInputsLive`, its twin): the finish line
+is not a ring frame by the game flow itself (Gate and Riding only), whatever the replay does: the ring ends at the frame
+after the one that enters the finish line, as before, and the queue and its load are never inside it. Chosen over the
+others because it costs nothing and moves nothing: the race's result is agreed by then (the results gate releases only a
+confirmed finish), a finished rider's pad is neutral in the simulation, so the ring has nothing left to correct there;
+the frames, the ticks and the hashes are the ones of today. Loading the file ahead would mean every possible winner's
+three variants (the variant is drawn at the queue: up to 18 files for six riders, 2-3 MB); keeping the load out of the
+restored state would mean rebuilding the engine's bank and NIS list bookkeeping around a live request. The ring's other
+users (the snapshots, round N4B; a desync past the finish line, N5) already took its end there as given.
+
+**Tests** (Linux -O2 unless said). Loopbacks: the race server (`SSX3_NET_SIM` lat 130 jit 30) and two clients on the
+autopilot, as 25.5; "forced": the late corrections above (client 1's 300 ms freeze at Snow Jam only). Frames:
+`~/ssx-scratch-backup/pq/final/shots/` (scratch only, never in git).
+
+| Run | Result |
+|---|---|
+| Snow Jam, Race, 2 humans + 4 AI, before the fix | the finish asked at AI tick 14,502; the finish line entered in frame 14,533, the ring ended at frame 14,534's entry; the queue in frame 14,534 (AI tick 14,535) with no ring, once, on both clients and the server; 0 rollbacks in the race; 497 hashes, 0 bad; over at race tick 14,940 on the three |
+| The same, forced, before the fix | 2,101 / 2,107 rollbacks; client 0: 4 corrections after the ring's end (AI ticks 14,529-14,533) not rolled back, 1 dropped at the ring's end; one queue each; 497 hashes, 0 bad; over at 14,940 on the three; the podium on both (673 frames) |
+| The same, forced, the ring kept through the finish line (the experiment, before the fix) | client 0: a restore to AI tick 14,521 from frame 14,535, past the queue; the queue twice; `SCDAT.BIG` read 243 times (169 in the runs above: the champion's file twice); client 0's race over at 14,535, the server's and client 1's at 14,940: FAIL |
+| The same experiment on the fix (rendered) | the ring ended at frame 14,534's entry all the same; one queue each, the ring off; client 0: a correction to AI tick 14,527 after it, not rolled back, and one dropped; 2,120 / 2,123 rollbacks; 497 hashes, 0 bad; over at 14,940 on the three; `SCDAT.BIG` read 169 times; the podium on both (673 frames: the stage, Psymon, Griff and Viggo with their tags, then the results; `pq_B1_sj2_c{0,1}_sheet.png`) |
+| R&B, Slopestyle Jam, 2 humans, forced, the fix (rendered) | the finish line entered in frame 9,213, the ring ended at 9,214's entry; the queue 19 frames later (AI tick 9,233: the riders slowing), the ring off; 3 corrections after the ring's end on each client, not rolled back; 1,246 / 1,248 rollbacks; 320 hashes, 0 bad; over at 9,620 on the three (as 25.5); the podium on both (679 / 680 frames; `pq_B2_rbjam_c{0,1}_sheet.png`) |
+| The same, the podium off (`SSX3_NET_PODIUM=0` on the three) | no queue; 320 hashes, 0 bad; over at 9,620 on the three, the same standings: the queue and its load move nothing |
+| Marathon, Peak 1 Jam, 2 humans, forced, the fix | the queue at AI tick 32,921 in the frame the ring ended at, the ring off; 1 and 2 corrections after the ring's end, not rolled back, 1 dropped; 5,267 / 5,275 rollbacks; 1,110 hashes, 0 bad; over at 33,326 on the three (as 25.6); the podium on both (709 frames) |
+| Snow Jam, Race, forced, the final build (the commit) | the queue in frame 14,534 (AI tick 14,535), the ring off, once; client 0: 4 corrections after the ring's end (AI ticks 14,529-14,534), logged and not rolled back, 1 dropped; 2,101 / 2,107 rollbacks; 497 hashes, 0 bad; over at 14,940 on the three, the standings as before the fix; `SCDAT.BIG` read 169 times; the podium on both (673 frames) |
+| The sync test (offline, Snow Jam, 1 human + 5 AI, K = 8, `SSX3_SYNCTEST_WRONG=2`) through the podium, before and after the fix | 0 failures over 11,005 rollbacks in both; one queue, the ring off; over at race tick 11,419 in both, the same standings; the hash files the same on all 12,339 ticks but `rand.bx` (the presentation generator, out of the session's hash: DETERMINISM.md; it parts at the pre-race's AI tick 79, as between two real-time runs) |
+
+Gates: the ELF and the hybrid build byte-identical (elf_check); fmt (2,110 calls, 0 short), override (26 / 202, 0
+findings), traps 0, ODR within the baselines; the determinism audit 0 findings on both binaries at -O0 and -O2;
+pun_check 91 283 55 0 1; the classic race identical at -O0 and -O2 (3,000 race ticks); net_selftest passed; win32 and
+Linux link at -O0 and -O2. The fork's change: one commit (pc/net/rollback.cpp, netglue.cpp, podium.cpp / .h).
 
 ## 26. Free Ride's finish zones on every course; the reset at a finish zone (round FZ, 2026-12-14; fork issue #80)
 

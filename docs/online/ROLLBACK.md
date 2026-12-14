@@ -1300,3 +1300,26 @@ Gates: the sync test at K = 4 and 8, with and without `SSX3_SYNCTEST_WRONG=2`, 0
 starting from another `BXrandom`); a loopback race of 3 clients (2 rolling back: 257 and 280 rollbacks) with 533
 hashes checked and 0 bad on each, 0 desyncs; heat_start_check (lat=130), stop_check (race and Free Ride), track_check
 on Tricky's Garibaldi (race: 607 hashes, 0 bad), net_selftest; the classic race identical at -O0 and -O2.
+
+## 17. The finish line ends the ring by the game flow (round PQ, 2026-12-14)
+
+**The finding** (MODES_ONLINE.md 25.7). `Eligible` let the game flow run up to `kGFSM_Finishline`, but no finish line
+frame was ever a ring frame: `cGFFinishlineState::gainFocus` ends the replay's recording (`cReplay::endReplay`) and
+`cReplay::update`, in the same frame, sets `kReplayEnd`, so the next frame's entry ends the ring (the line N4B and HD
+describe). The finish line's own update, which queues the podium and starts its script file's asynchronous load,
+runs from that next frame on: one frame after the ring's end, and only because of the recorder. With the ring kept
+through the finish line (a scratch experiment), a correction from before the queue restored past it: the queue and
+the file's read ran twice, and pc/net/race.cpp's finish-line flag (outside the set) ended that client's race 405
+ticks early.
+
+**The change.** `Eligible` takes the gate and riding only (`kGFSM_Gate` .. `kGFSM_Riding`); pc/net/netglue.cpp's
+`PcNetGlueInputsLive` (the slots' inputs are live exactly where the ring runs) the same. The frame that enters the
+finish line (its entry riding, the results gate's release) stays the ring's last, and every frame, tick and hash is as
+before. A correction that comes after the ring's end is logged (a line with the correction's AI tick, the ring ended at
+the finish line and the podium queue's tick; 8 a race at most) and changes nothing the simulation reads: the result was
+agreed at the release (a confirmed finish), and a finished rider's pad is neutral in the simulation (SESSION.md 40.1);
+the state hashes check it.
+
+**Results:** MODES_ONLINE.md 25.7's tests (the forced late corrections on a Race, a Jam and a Marathon: 0 restores past
+the queue, 0 bad hashes, the race's end tick unchanged); the sync test through the podium (offline, K = 8, a wrong guess
+every 2 frames: 0 failures over 11,005 rollbacks, before and after; the same hashes but `rand.bx`).
