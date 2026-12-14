@@ -913,7 +913,8 @@ def presence_self_test():
                 ok = ok and len(ai) == 6 - h and len(set(ai + humans)) == 6 and all(0 <= c < 10 for c in ai)
         check("AI characters: six different riders", ok)
         # fork issue #54: three riders with the same list; the lobby's `assigned` (the Riders panel shows it) is the
-        # race's line-up: the ready ones in ready order, each one not ready what readying now would give them
+        # race's line-up: the ready ones in ready order, each one not ready what readying now would give them. Round
+        # LU (fork issue #74): the host (LineA) is always ready, first; its Ready / Unready change nothing
         tok3 = {n: sign_in(n) for n in ("LineA", "LineB", "LineC")}
         with LOCK:
             for x in S.accounts.values():
@@ -930,14 +931,17 @@ def presence_self_test():
 
         call("POST", f"/v1/lobbies/{code3}/join", {}, tok3["LineB"])
         seen = [shown(call("POST", f"/v1/lobbies/{code3}/join", {}, tok3["LineC"]))]
-        seen += [ready("LineC"), ready("LineA"), ready("LineB"), ready("LineA", False), ready("LineA")]
-        want = [{"LineA": 4, "LineB": 4, "LineC": 4},   # nobody ready: each would take Zoe (4) by readying now
-                {"LineA": 0, "LineB": 0, "LineC": 4},   # C ready first: Zoe; A and B would take Moby (0) next
-                {"LineA": 0, "LineB": 8, "LineC": 4},   # A ready second: Moby; B would take Psymon (8)
-                {"LineA": 0, "LineB": 8, "LineC": 4},
-                {"LineA": 8, "LineB": 0, "LineC": 4},   # A not ready again: B moves up to Moby
-                {"LineA": 8, "LineB": 0, "LineC": 4}]   # A ready again, third
+        seen += [ready("LineC"), ready("LineB"), ready("LineA", False), ready("LineC", False), ready("LineC")]
+        want = [{"LineA": 4, "LineB": 0, "LineC": 0},   # the host ready: Zoe (4); B and C would take Moby (0) now
+                {"LineA": 4, "LineB": 8, "LineC": 0},   # C ready: Moby; B would take Psymon (8)
+                {"LineA": 4, "LineB": 8, "LineC": 0},   # B ready third: Psymon
+                {"LineA": 4, "LineB": 8, "LineC": 0},   # the host's Unready: no change (always ready)
+                {"LineA": 4, "LineB": 0, "LineC": 8},   # C not ready again: B moves up to Moby
+                {"LineA": 4, "LineB": 0, "LineC": 8}]   # C ready again, third
         check(f"fork issue #54: the lobby's riders as they ready ({seen})", seen == want)
+        with LOCK:
+            hosted = [m for m in S.lobbies[code3].json()["members"] if m["host"]]
+        check("fork issue #74: the host is ready without pressing Ready", len(hosted) == 1 and hosted[0]["ready"])
         made, real_start = [], start_race      # the host's Start, its race not launched (this hub runs none)
         globals()["start_race"] = lambda humans, track, lobby, rules=None: made.append(Race(humans, track, lobby,
                                                                                                rules))
@@ -3001,8 +3005,11 @@ def assign(humans):
 
 def lobby_order(lb):
     """Fork issue #54 (HUB.md section 12.2): the order a lobby's race takes its humans in, which assign follows: the
-    ready members by when they pressed Ready (first ready, first served; ties, none in practice, by account id)."""
-    return [m[0] for m in sorted((m for m in lb.members if m[2]), key=lambda m: (m[3], m[0].id))]
+    ready members by when they pressed Ready (first ready, first served; ties, none in practice, by account id).
+    Round LU (fork issue #74): the host is always ready (they start the race), and ready since they took the lobby:
+    first."""
+    return [m[0] for m in sorted((m for m in lb.members if lb.is_ready(m)),
+                                 key=lambda m: (m[0] is not lb.host, m[3], m[0].id))]
 
 
 def lobby_picks(lb):
@@ -3013,7 +3020,7 @@ def lobby_picks(lb):
     takes it). @return {account id: character}."""
     ready = lobby_order(lb)
     picks = dict(zip((a.id for a in ready), assign(ready)))
-    for a in [m[0] for m in lb.members if not m[2]]:
+    for a in [m[0] for m in lb.members if not lb.is_ready(m)]:
         picks[a.id] = assign(ready + [a])[-1]
     return picks
 
@@ -3040,6 +3047,11 @@ class Lobby:
         self.race_ended = 0.0                   # round HL (fork issue #6): when its last race ended (the absences;
                                                 # round PT: monotonic)
 
+    def is_ready(self, m):
+        """Round LU (fork issue #74): member row @p m is ready: pressed Ready, or hosts (the host starts the race, so is
+        always ready: never asked to ready, counted ready for the start and the line-up)."""
+        return m[2] or m[0] is self.host
+
     def after_race(self):
         """The lobby again after its race: open, nobody ready. Round HL (fork issue #6): absences count from here,
         and a member kept only for the race (a restarted game back by Rejoin Race, its lobby not shown) leaves."""
@@ -3057,8 +3069,8 @@ class Lobby:
         picks = lobby_picks(self)               # fork issue #54: the race's assignment, as it stands
         track = self.settings.get("track") or {}
         return {"id": self.id, "code": self.code, "state": self.state, "settings": self.settings,
-                "members": [member_json(a, o, picks[a.id], a is self.host, r, needs=pack_need(a, track))
-                            for a, _, r, o in self.members]}
+                "members": [member_json(m[0], m[3], picks[m[0].id], m[0] is self.host, self.is_ready(m),
+                                        needs=pack_need(m[0], track)) for m in self.members]}
 
     def broadcast(self):
         for a, *_ in self.members:
@@ -5878,6 +5890,8 @@ def route(method, path, acc, body):
             if lb.state != "open":
                 raise Fail(409, "not_allowed", "The race is starting.")
             want = bool(body.get("ready"))
+            if acc is lb.host:                  # round LU (fork issue #74): the host is always ready (a no-op)
+                return {"lobby": lb.json()}
             if want and not m[2]:
                 lb.ready_counter += 1
                 m[3] = lb.ready_counter
@@ -5923,7 +5937,7 @@ def route(method, path, acc, body):
             lb.remove(victim, "lobby.kicked", "The host removed you from the lobby.")
             return {"lobby": lb.json()}
         if verb == "start":
-            if lb.state != "open" or not all(r for _, _, r, _ in lb.members):
+            if lb.state != "open" or not all(lb.is_ready(m) for m in lb.members):     # (LU: the host is ready)
                 raise Fail(409, "not_allowed", "Everyone must be ready.")
             humans = lobby_order(lb)            # fork issue #54: the order its members' `assigned` came from
             fmt = "showoff" if ARGS.showoff is not None else lb.settings["rules"]["format"]

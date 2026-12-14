@@ -493,8 +493,9 @@ struct FakeBackend : public PcHubBackend {
             lobby.settings = r.settings;
             lobby.members[0] = You(r.riders);
             lobby.members[0].host = true;
+            lobby.members[0].ready = true;  // round LU (fork issue #74): the host is always ready, first
+            lobby.members[0].order = readyCounter = 1;
             lobby.count = 1;
-            readyCounter = 0;
             at(300, kActReply, 0, &r);
             pushLobby = true;
             at(2000, kActMemberJoin, 0);
@@ -544,8 +545,10 @@ struct FakeBackend : public PcHubBackend {
                 at(150, kActReply, 0, &r, kPcHubNotAllowed);
                 break;
             }
-            you->ready = r.flag != 0;
-            you->order = you->ready ? ++readyCounter : 0;
+            if (!you->host) {               // round LU: the host stays ready
+                you->ready = r.flag != 0;
+                you->order = you->ready ? ++readyCounter : 0;
+            }
             at(150, kActReply, 0, &r);
             pushLobby = true;
             if (!you->host && allReady())
@@ -877,8 +880,10 @@ struct FakeBackend : public PcHubBackend {
                 // the race and its results run here from H3 on; the lobby opens again with nobody ready
                 lobby.state = kPcHubLobbyOpen;
                 readyCounter = 0;
-                for (int i = 0; i < lobby.count; i++)
-                    lobby.members[i].ready = false, lobby.members[i].order = 0;
+                for (int i = 0; i < lobby.count; i++) {     // (round LU: but the host, ready, first)
+                    lobby.members[i].ready = lobby.members[i].host;
+                    lobby.members[i].order = lobby.members[i].host ? ++readyCounter : 0;
+                }
                 pushLobby = true;
             } else {
                 memset(&queue, 0, sizeof queue);

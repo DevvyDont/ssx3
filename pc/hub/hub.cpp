@@ -624,14 +624,14 @@ void TestStep()
         done = l.state != kPcHubLobbyNone;
         if (!done)
             PcHubLobbyJoin(step + 5), gTest.nextTry = PcHubNowMs() + 2000;
-    } else if (!strcmp(step, "ready")) {
-        if (you && l.state == kPcHubLobbyOpen && !you->ready)
+    } else if (!strcmp(step, "ready")) {     // (round LU, fork issue #74: the host is ready already)
+        if (you && l.state == kPcHubLobbyOpen && !you->ready && !you->host)
             PcHubLobbyReady(true);
-        done = you && you->ready;
+        done = you && (you->ready || you->host);
     } else if (!strncmp(step, "start:", 6)) {
         bool all = l.count >= atoi(step + 6);
         for (int i = 0; i < l.count; i++)
-            all = all && l.members[i].ready;
+            all = all && (l.members[i].ready || l.members[i].host);
         if (you && you->host && all && l.state == kPcHubLobbyOpen) {
             PcHubLobbyStart();
             done = true;

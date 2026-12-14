@@ -6,10 +6,11 @@
 // the pc/ui frame from the client's model (PcHub) every frame. What they show, after the prototype:
 //   - **Lobby:** the title plate and the code chip; the race card on the left (the course picture, the track, the
 //     mode and pack, the open-slot rule, Change track for the host); the roster on the right (six rows: the level
-//     slot, the name, the host's crown, the rider the service assigns as members join and ready (its name alone:
-//     round H7 dropped the pick numbers; fork issue #54: one not ready "NAME if ready now"), Ready / Waiting) and
-//     its button: Ready (Square anywhere), or the host's Start once everyone is ready. The host's Cross on a member
-//     asks to kick them (a dialog, Stay first). Back asks to leave (Stay first).
+//     slot, the name, the rider the service assigns as members join and ready (its name alone: round H7 dropped the
+//     pick numbers; fork issue #54: one not ready "NAME if ready now"), Ready / Waiting, the host's HOST tag in its
+//     place: round LU, fork issue #74, the host is always ready) and its button: Ready (Square anywhere), or the
+//     host's Start once everyone is ready. The host's Cross on a member asks to kick them (a dialog, Stay first).
+//     Back asks to leave (Stay first).
 //   - **The track browser** (the host's Circle or Change track; round TB, fork issue #26): game tabs SSX 3 and each
 //     Track Pack on L1 / R1, the Peak and Mode filters, the track table's tracks (pc/hub/hubtracks.cpp) grouped by
 //     type, and the mode pop-out out of the picked card (HUB.md section 37).
@@ -180,6 +181,15 @@ int Pick(const PcHubMember& p)
 }
 
 /**
+ * Round LU (fork issue #74): lobby member @p p is ready: pressed Ready, or hosts (the host starts the race, so is
+ * always ready: the service counts them ready; HUB.md section 12.2).
+ */
+bool Ready(const PcHubMember& p)
+{
+    return p.ready || p.host;
+}
+
+/**
  * Round H4: the scene riders of @p m (@p count members, assigned): each human's assigned rider in that rider's look,
  * the tag's name and @p sub's line (the member's status); AI riders and open slots stand empty. @return how many
  */
@@ -200,7 +210,7 @@ int SceneRiders(const PcHubMember* m, int count, PcHubSceneRider* out, char (*su
             snprintf(sub[i], sizeof sub[i], "%s", PcHubCharacterName(p.assigned));
         else
             snprintf(sub[i], sizeof sub[i], "%s  -  %s", PcHubCharacterName(p.assigned),
-                     p.ready ? "Ready" : "Not ready");
+                     p.host ? "Host" : p.ready ? "Ready" : "Not ready");     // (round LU: the host is ready)
         r.sub = sub[i];
         r.level = p.level;
         r.slot = i;
@@ -391,17 +401,17 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     {
         const PcHubLobby& l = PcHubGetLobby();
         for (int i = 0; i < l.count; i++)
-            if (!l.members[i].ready)
+            if (!Ready(l.members[i]))
                 return false;
         return l.count > 0;
     }
 
-    /** The first member not ready (for "waiting for ..."), or 0. */
+    /** The first member not ready (for "waiting for ..."), or 0 (round LU: never the host, always ready). */
     const PcHubMember* firstWaiting() const
     {
         const PcHubLobby& l = PcHubGetLobby();
         for (int i = 0; i < l.count; i++)
-            if (!l.members[i].ready)
+            if (!Ready(l.members[i]))
                 return &l.members[i];
         return 0;
     }
@@ -450,8 +460,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     void toggleReady()
     {
         const PcHubMember* you = PcHubLobbyYou();
-        if (!you || PcHubGetLobby().state != kPcHubLobbyOpen)
-            return;
+        if (!you || you->host || PcHubGetLobby().state != kPcHubLobbyOpen)
+            return;                 // (round LU, fork issue #74: the host does not ready: Start is theirs)
         mReadyReq = PcHubLobbyReady(!you->ready);
         setView(kViewLobby, "ready");
         sound(cUISoundInterface::kMenuSelect);
@@ -873,7 +883,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 PcHubUiLevel(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, in);
                 float nx = shown.x + 66.0f;
                 float nw = PcUiText(nx, shown.y + 10.0f, 27.0f, PcUiAlpha(kPcUiWhite, in), p.name, kPcUiBold);
-                if (p.host)
+                if (p.host && quick)
                     PcHubUiBadge(nx + nw + 10.0f, shown.y + 10.0f + 15.0f, "HOST", 0xFF3DC2FFu, 0xFF14334Au, in);
                 if (quick) {
                     snprintf(line, sizeof line, "%s", p.again ? "Votes to race again" : "Deciding");
@@ -884,7 +894,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     else
                         snprintf(line, sizeof line, "Needs updating");
                 } else {                            // round H7: the rider alone (Ready / Waiting is on the right)
-                    snprintf(line, sizeof line, "%s%s", PcHubCharacterName(p.assigned), p.ready ? "" : " if ready now");
+                    snprintf(line, sizeof line, "%s%s", PcHubCharacterName(p.assigned),
+                             Ready(p) ? "" : " if ready now");
                 }
                 PcUiText(nx, shown.y + 44.0f, 20.0f, PcUiAlpha(!quick && p.needs ? kPcUiAmber : kPcUiMuted, in), line,
                          !quick && p.needs ? kPcUiBold : 0);
@@ -892,8 +903,14 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 if (quick)
                     ok = p.again;
                 const char* em = quick ? (ok ? "Again" : "Deciding") : ok ? "Ready" : "Waiting";
-                PcUiText(shown.x + shown.w - 16.0f, shown.y + 24.0f, 26.0f, PcUiAlpha(ok ? kPcUiLime : kPcUiSoft, in),
-                         em, kPcUiAlignRight | kPcUiBold);
+                if (p.host && !quick) {     // round LU (fork issue #74): the host's tag in place of Ready / Waiting
+                    float bw = PcUiTextWidth(16.0f, "HOST") + 18.0f;
+                    PcHubUiBadge(shown.x + shown.w - 16.0f - bw, shown.y + 37.0f, "HOST", 0xFF3DC2FFu, 0xFF14334Au,
+                                 in);
+                } else {
+                    PcUiText(shown.x + shown.w - 16.0f, shown.y + 24.0f, 26.0f,
+                             PcUiAlpha(ok ? kPcUiLime : kPcUiSoft, in), em, kPcUiAlignRight | kPcUiBold);
+                }
                 if (st.activated && !p.you && h && !quick) {
                     mDialog = kDlgKick;
                     mKick = p.id;
@@ -946,7 +963,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                                in);
             if (st.activated)
                 PcHubRaceAgain(!v.mine);
-        } else if (you && !you->ready) {
+        } else if (you && !Ready(*you)) {
             st = PcHubUiButton("cta", b, "Ready", kPcUiDefault, "Tell the host you are set to race.",
                                true, in);
             if (st.activated)
@@ -1823,7 +1840,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 actions[n] = kPcUiOption, labels[n++] = compareLabel(PcHubGetLastRace());
             actions[n] = kPcUiBack, labels[n++] = "Hub";
         } else {
-            actions[n] = kPcUiAlt, labels[n++] = you && you->ready ? "Unready" : "Ready";
+            if (!host())                // round LU (fork issue #74): the host has no Ready
+                actions[n] = kPcUiAlt, labels[n++] = you && you->ready ? "Unready" : "Ready";
             if (gCompareShown)          // round HL: the results' toggle (the last match's view)
                 actions[n] = kPcUiOption, labels[n++] = compareLabel(PcHubGetLastRace());
             else if (host())
