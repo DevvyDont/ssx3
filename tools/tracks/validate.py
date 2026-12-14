@@ -535,6 +535,70 @@ def _force_test_ok(v, lap):
         (not mesh or (isinstance(tris, list) and tris and all(_hexes(t, 9) is not None for t in tris)))
 
 
+NODES_MAX, OPS_MAX = 48, 256     # IR 1.54: the runtime's limits (pc/tracks/machines.cpp)
+NODE_KINDS = ("counter", "boost", "delta", "anim", "timer")
+NODE_FIELDS = {"counter": {"count", "life"}, "boost": {"mode", "life", "alive"}, "timer": {"life"},
+               "delta": {"from", "to", "step", "once"}, "anim": {"from", "to", "step", "once"}}
+NODE_SIGNALS = {"counter": (1, 2, 3), "boost": (1,), "delta": (2,)}
+
+
+def _check_nodes(nodes, ids, ir, e, errs):
+    """IR 1.54's nodes (IR.md 61): a kind of NODE_KINDS, an instance id, its kind's fields (a count 0..32767, a life
+    in frames -1..36000 (0 or below: none), a Boost's mode 0 or 1 and whether it is there at the start, an animation's
+    from, to and step (from < to, 0 < step) and play-once), slot3 / slot4 ops (a Counter's slot4 alone)."""
+    for n, nd in enumerate(nodes):
+        k = nd.get("node") if isinstance(nd, dict) else None
+        if k not in NODE_KINDS or not isinstance(nd.get("instance"), str) or \
+                set(nd) - {"node", "instance", "slot3", "slot4"} != NODE_FIELDS[k] or \
+                ("slot4" in nd and k != "counter"):
+            errs.append("%s: node %d: a kind (%s), an instance and the kind's fields (%s)" % (
+                e, n, ", ".join(NODE_KINDS), "; ".join("%s: %s" % (x, ", ".join(sorted(f)))
+                                                     for x, f in NODE_FIELDS.items())))
+            continue
+        if k in ("counter", "boost", "timer") and (type(nd["life"]) is not int or not -1 <= nd["life"] <= 36000):
+            errs.append("%s: node %d: life, frames -1..36000" % (e, n))
+        if k == "counter" and (type(nd["count"]) is not int or not 0 <= nd["count"] <= 32767):
+            errs.append("%s: node %d: count 0..32767" % (e, n))
+        if k == "boost" and (nd["mode"] not in (0, 1) or type(nd["mode"]) is not int or
+                             not isinstance(nd["alive"], bool)):
+            errs.append("%s: node %d: mode 0 or 1, alive" % (e, n))
+        if k in ("delta", "anim"):
+            f = _hexes([nd["from"], nd["to"], nd["step"]], 3)
+            if f is None or not f[0] < f[1] or not 0 < f[2] < 1000 or nd["once"] is not True:
+                errs.append("%s: node %d: from < to, 0 < step (frames), once" % (e, n))
+
+
+def _check_ops(ops, nodes, ids, trig, ir, e, errs, depth=0):
+    """IR 1.54's ops (IR.md 61): make [node, script], signal [node, signal, arg, script] (a signal its kind takes),
+    stop [node, 0 | 1], arm [a toggle's trigger instance], script [script, instance], wait [s, ops]; a script an index
+    into scripts.json's scripts (or null) on a node whose instance resolves."""
+    nsc = len((ir.scripts or {}).get("scripts", []))
+    if not isinstance(ops, list) or len(ops) > OPS_MAX or depth > 8:
+        errs.append("%s: ops: a list of at most %d" % (e, OPS_MAX))
+        return
+    for op in ops:
+        t = op[0] if isinstance(op, list) and op else None
+        node = nodes[op[1]] if t in ("make", "signal", "stop") and len(op) > 1 and type(op[1]) is int and \
+            0 <= op[1] < len(nodes) and isinstance(nodes[op[1]], dict) else None
+        sc = op[2] if t == "make" and len(op) == 3 else op[4] if t == "signal" and len(op) == 5 else \
+            op[1] if t == "script" and len(op) == 3 else None
+        sc_ok = sc is None or (type(sc) is int and 0 <= sc < nsc)
+        on = op[2] if t == "script" and len(op) == 3 else node.get("instance") if node else None
+        ok = {"make": node is not None and len(op) == 3,
+              "signal": node is not None and len(op) == 5 and type(op[2]) is int and
+              op[2] in NODE_SIGNALS.get(node.get("node"), ()) and _hexes([op[3]], 1) is not None,
+              "stop": node is not None and len(op) == 3 and op[2] in (0, 1) and type(op[2]) is int,
+              "arm": len(op) == 2 and op[1] in trig,
+              "script": len(op) == 3 and type(op[1]) is int,
+              "wait": len(op) == 3 and _hexes([op[1]], 1) is not None and 0 < _hexes([op[1]], 1)[0] <= 600 and
+              isinstance(op[2], list) and bool(op[2])}.get(t)
+        if not ok or not sc_ok or (sc is not None and on not in ids):
+            errs.append("%s: op %r: make, signal, stop, arm, script or wait as IR.md 61 has them (a script on an "
+                        "instance that resolves)" % (e, op[:3] if isinstance(op, list) else op))
+        elif t == "wait":
+            _check_ops(op[2], nodes, ids, trig, ir, e, errs, depth + 1)
+
+
 def check_behaviours(ir, errs, info):
     """IR 1.3's behaviours chunk (IR.md 13): force boxes (a unit direction, target >= 0, rate > 0, a ZBoost's target
     height and snap), toggles (actions, instances that resolve to IR instances, trigger boxes) and the lap gate (one,
@@ -567,20 +631,30 @@ def check_behaviours(ir, errs, info):
                                    1e-3 or v.get("lap") or v.get("exits") or v.get("z_target") is not None):
                 errs.append("%s: random (IR 1.33): a second unit direction, on a force with no lap, exits or "
                             "z_target" % e)
+            if "node" in v and (_schema(ir) < (1, 54) or type(v["node"]) is not int or v.get("lap") or
+                                v.get("exits") or v.get("random") or v.get("z_target") is not None):
+                errs.append("%s: node (IR 1.54): an index into the nodes behaviour's nodes (a Boost), on a plain force"
+                            % e)
             if "test" in v and not _force_test_ok(v, bool(v.get("lap"))):
                 errs.append("%s: test (sphere_box, sphere_mesh with tris, or bounds for LapBoost) and world_box (min "
                             "<= max; IR 1.14)" % e)
         elif kind == "toggle":
             acts = v.get("actions")
             anim = acts == ["anim"]         # IR 1.7: a scripted door; its world script is the trigger
-            if not isinstance(acts, list) or (not acts and ("script" not in v or _schema(ir) < (1, 48))) or \
+            ops = "ops" in v and _schema(ir) >= (1, 54)     # IR 1.54: SSX 2000's effect nodes' ops (round OM5)
+            if not isinstance(acts, list) or (not acts and (("script" not in v and not ops) or
+                                                            _schema(ir) < (1, 48))) or \
                     not anim and any(a not in ("hide", "no_collision") for a in acts):
-                errs.append("%s: actions (hide, no_collision; anim alone; none with a script, IR 1.48)" % e)
+                errs.append("%s: actions (hide, no_collision; anim alone; none with a script, IR 1.48, or ops, IR "
+                            "1.54)" % e)
             if "rearm" in v:            # IR 1.48: a hit starts the group again once this many s have passed
                 d = _hexes([v["rearm"]], 1)
-                if anim or d is None or not 0 < d[0] <= 600 or "delay" in v or _schema(ir) < (1, 48):
-                    errs.append("%s: rearm (IR 1.48): seconds, 0 < rearm <= 600, not on an anim or delayed toggle"
-                                % e)
+                if anim or d is None or not (0 < d[0] <= 600 or (ops and d[0] == -1.0)) or "delay" in v or \
+                        _schema(ir) < (1, 48):
+                    errs.append("%s: rearm (IR 1.48): seconds, 0 < rearm <= 600 (IR 1.54: -1, armed again by an "
+                                "op, with ops), not on an anim or delayed toggle" % e)
+            if "ops" in v and (not ops or acts or "script" in v or "delay" in v or len(v.get("triggers") or []) != 1):
+                errs.append("%s: ops (IR 1.54): on a toggle of one trigger, no actions, script or delay" % e)
             if not isinstance(v.get("instances"), list) or not v["instances"] or \
                     any(i not in ids for i in v["instances"]):
                 errs.append("%s: instances that resolve to IR instances (provenance ids)" % e)
@@ -645,6 +719,12 @@ def check_behaviours(ir, errs, info):
                     v.get("instance") not in ids:
                 errs.append("%s: steps (IR 1.48): {left: 0..180 AI ticks (IR 1.50: -600..180, below 0 the ticks after "
                             "the gate), script: an index into scripts.json}; instance: the one they run on" % e)
+        elif kind == "nodes":           # IR 1.54: SSX 2000's effect nodes the simulation runs (round OM5)
+            if _schema(ir) < (1, 54) or not isinstance(v.get("nodes"), list) or not v["nodes"] or \
+                    len(v["nodes"]) > NODES_MAX or not isinstance(v.get("source"), str):
+                errs.append("%s: nodes (IR 1.54): 1 to %d nodes, source" % (e, NODES_MAX))
+            else:
+                _check_nodes(v["nodes"], ids, ir, e, errs)
         elif kind == "lap_gate":
             if not isinstance(v.get("passes"), int) or isinstance(v.get("passes"), bool) or v["passes"] < 2:
                 errs.append("%s: passes >= 2" % e)
@@ -654,6 +734,31 @@ def check_behaviours(ir, errs, info):
                 errs.append("%s: a lap gate needs the race chunk's track paths" % e)
         else:
             errs.append("%s: unknown kind" % e)
+    if count.get("nodes", 0) > 1:
+        errs.append("behaviours.json: %d nodes behaviours (at most 1)" % count["nodes"])
+    nodes = next((v["nodes"] for v in b["behaviours"] if isinstance(v, dict) and v.get("kind") == "nodes" and
+                  isinstance(v.get("nodes"), list)), [])
+    trig = {t.get("instance") for v in b["behaviours"] if isinstance(v, dict) and v.get("kind") == "toggle"
+            for t in v.get("triggers") or [] if isinstance(t, dict)}
+    boosted = {}
+    for k, v in enumerate(b["behaviours"]):
+        if not isinstance(v, dict):
+            continue
+        e = "behaviours.json %d (%s)" % (k, v.get("kind"))
+        if v.get("kind") == "force" and type(v.get("node")) is int:
+            n = v["node"]
+            if not 0 <= n < len(nodes) or not isinstance(nodes[n], dict) or nodes[n].get("node") != "boost" or \
+                    n in boosted:
+                errs.append("%s: node %d: not a Boost of the nodes behaviour, or one another force has" % (e, n))
+            boosted[n] = k
+        if v.get("kind") == "toggle" and "ops" in v:
+            _check_ops(v["ops"], nodes, ids, trig, ir, e, errs)
+    for n, nd in enumerate(nodes):
+        if isinstance(nd, dict) and nd.get("node") == "boost" and n not in boosted:
+            errs.append("behaviours.json: node %d: a Boost no force has" % n)
+        for sl in ("slot3", "slot4"):
+            if isinstance(nd, dict) and sl in nd:
+                _check_ops(nd[sl], nodes, ids, trig, ir, "behaviours.json: node %d's %s" % (n, sl), errs)
     if count.get("countdown", 0) > 1:
         errs.append("behaviours.json: %d countdowns (at most 1)" % count["countdown"])
     if count.get("lap_gate", 0) > 1:

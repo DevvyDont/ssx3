@@ -1,10 +1,11 @@
-// pc/tracks/sim.h: the simulation state of an imported track, one page in the online rollback set (round TN;
+// pc/tracks/sim.h: the simulation state of an imported track, two pages in the online rollback set (round TN;
 // docs/online/SESSION.md section 38). Host build only.
 //
 // The behaviours' state that carries from one AI tick to the next (LapBoost and the forces' per-rider state, the
-// delayed toggle groups, the Cracked panes, the catch-up's rivals, the reset leads) lives in this page: rollback,
-// its snapshots and the sync test restore it with the game's memory, and the state hash covers it. Each file keeps its
-// own part (PcTracksSimPart) with its types; the part sizes below are the page's layout.
+// delayed toggle groups, the Cracked panes, the catch-up's rivals, the reset leads, SSX 2000's effect nodes) lives
+// in this page: rollback, its snapshots and the sync test restore it with the game's memory, and the state hash
+// covers it. Each file keeps its own part (PcTracksSimPart) with its types; the part sizes below are the page's
+// layout.
 #ifndef PC_TRACKS_SIM_H
 #define PC_TRACKS_SIM_H
 
@@ -18,14 +19,16 @@ enum PcTracksSimPart {
     kPcTracksSimHits = 1,       /**< pc/tracks/hits.cpp: the Cracked panes' */
     kPcTracksSimCatchup = 2,    /**< pc/tracks/catchup.cpp: the rivals and thresholds */
     kPcTracksSimReset = 3,      /**< pc/tracks/aipath.cpp: the reset leads */
-    kPcTracksSimParts = 4
+    kPcTracksSimMachines = 4,   /**< pc/tracks/machines.cpp: SSX 2000's effect nodes (round OM5) */
+    kPcTracksSimParts = 5
 };
 enum {
     kPcTracksSimRaceBytes = 1280,
     kPcTracksSimHitsBytes = 2112,
     kPcTracksSimCatchupBytes = 320,
     kPcTracksSimResetBytes = 256,
-    kPcTracksSimBytes = 4096    /**< the page (the parts' sum fits: sim.cpp checks) */
+    kPcTracksSimMachinesBytes = 1280,
+    kPcTracksSimBytes = 8192    /**< two pages (the parts' sum fits: sim.cpp checks; round OM5: 4096 before) */
 };
 
 /**

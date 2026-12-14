@@ -29,6 +29,7 @@ import disc as discmod  # noqa: E402
 import ogaip  # noqa: E402
 import ogbehaviours  # noqa: E402
 import ogcrowds  # noqa: E402
+import ogmachines  # noqa: E402
 import ogscripts  # noqa: E402
 import ogsounds  # noqa: E402
 import ograce  # noqa: E402
@@ -43,7 +44,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 25           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 26           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -103,6 +104,8 @@ IMPORTER_VERSION = 25           # 1: the first slice (round T7A): terrain, light
                                 # crowdboxes chunk); the placers' own models no longer drawn
                                 # 25: round OM4 (OG.md 33): Megaplex's crowd ferris wheel (`octocar_00`) as IR 1.53's
                                 # crowdboxes `cars`: its instances hidden, drawn by pc/tracks along its spline
+                                # 26: round OM5 (OG.md 34): Megaplex's conveyors and fan switch as IR 1.54's `nodes`
+                                # behaviour (ogmachines.py): Counters, Boosts on other objects, the buttons' ends
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -367,6 +370,9 @@ def build(track, keep_shown=frozenset()):
     beh, mapped = ogbehaviours.build(up, wfx.read(track.member('.wfx')), wdr.read(track.member('.wdr'), w['models']),
                                      list(ogobjects.instances(track.member('.wdf'), w)), track.names(), ir_ids,
                                      unsupported, out.provenance, keep_shown, starts)
+    # the conveyors and the fan switch (IR 1.54; OG.md 34): the buttons' machine chains as nodes and ops
+    mach = ogmachines.build(up, fx_, wdr.read(track.member('.wdr'), w['models']), inst_, track.names(), ir_ids, beh,
+                            starts, unsupported, out.provenance, mapped)
     if lap:
         beh.append(lap)
     # the particles (IR 1.15 / 1.38 / 1.43; OG.md 22, 26): the chains' emitters, the triggers' fires and sounds, the
@@ -383,23 +389,26 @@ def build(track, keep_shown=frozenset()):
     # the sounds (IR 1.36; OG.md 19): the course bank's patches the hit chains and the particles' box rows play, and
     # the hit chains' boxes; a Cracked break's sound is its expire script's PlayAudio (ogscripts)
     handled |= {(ck, ogbehaviours.BREAK_SLOT) for ck in crk}
+    handled |= mach.handled if mach else set()      # the machines' slot 3 / 4 chains play their sounds (round OM5)
     out.sounds, out.sound_bank = ogsounds.build(up, track.base, track.disc, wfx.read(track.member('.wfx')),
                                                 wdr.read(track.member('.wdr'), w['models']),
                                                 list(ogobjects.instances(track.member('.wdf'), w)), track.names(),
                                                 unsupported, out.provenance,
                                                 {x['patch'] for x in (out.particles or {}).get('sounds', [])} |
-                                                ogbehaviours.break_sounds(fx_, crk), handled)
+                                                ogbehaviours.break_sounds(fx_, crk) |
+                                                (mach.sounds if mach else set()), handled)
     ogparticles.keep_sounds(up, out.particles, (out.sounds or {}).get('patches', []), unsupported)
     if 'freestyle' in offers(up):
         out.race_freestyle = showoff_race(up, out)
     out.scripts = ogscripts.build(up, wfx.read(track.member('.wfx')),
                                   list(ogobjects.instances(track.member('.wdf'), w)), out, unsupported, starts,
                                   ogbehaviours.rollers(fx_, inst_), crk)
+    ogmachines.finalize(beh)    # the machines' looks: their script indices (round OM5)
     ogscripts.hit_scripts(up, fx_, inst_, out, ogbehaviours.hit_anims(fx_, inst_), unsupported)    # round OM2
     lights = ogscripts.countdown(up, fx_, inst_, out, unsupported)     # round OM: the start lights (OG.md 30.4)
     if lights:
         beh.append(lights)
-    idle = [b for b in beh if b['kind'] == 'toggle' and not b['actions'] and 'script' not in b]
+    idle = [b for b in beh if b['kind'] == 'toggle' and not b['actions'] and 'script' not in b and 'ops' not in b]
     for b in idle:
         beh.remove(b)           # a button whose applied effects start nothing SSX 3 runs (OG.md 30.3)
     if idle:

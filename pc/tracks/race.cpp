@@ -227,7 +227,7 @@ enum {
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
     kNoScript = -1,         ///< a target with no start script (version 18)
     kMaxDelayed = 256,      ///< delayed toggle groups (version 18): SSX 2000's Elysium 1 (its finish iris), Mesa 138
-    kBehVersion = 26,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 27,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
                             ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
@@ -243,7 +243,9 @@ enum {
                             ///< kRuleStillGround; 23 (TS): 19's layout, the rules word's kRuleStartCentred and
                             ///< kRuleMovingGroundNoFx; 24 (OM): a toggle target's rearm (kTargetSize24), the
                             ///< countdown's steps (Countdown); 25 (TK): kRuleRollerPasses (24's layout); 26
-                            ///< (OM2): a countdown step after the gate
+                            ///< (OM2): a countdown step after the gate; 27 (OM5): a target's rearm -1 (armed again
+                            ///< by an op), the effect nodes' trailer (pc/tracks/machines.cpp)
+    kMachinesMax = 12 + 52 * 48 + 24 * 256 + 12 * 64,  ///< version 27: the largest effect nodes' trailer
     kTriggerSize19 = 60,    ///< a version-19 toggle trigger: its box (12 f32), u32 group, f32 speed min, max (cm/s)
     kTargetSize18 = 20,     ///< a version-18 toggle target: u32 handle, group, actions, f32 delay (s), u32 script
     kTargetSize24 = 24,     ///< a version-24 toggle target: version 18's, f32 rearm (s; 0 once)
@@ -570,7 +572,8 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     }
     const unsigned int kBufSize = kBehHeader13 + kMaxVolumes * kVolumeSize16 + kMaxForces * kForceSize8 +
                                   kMaxTriggers * kTriggerSize19 + kMaxTargets * kTargetSize24 + kMaxTris * 36 +
-                                  kCrackedSize * 64 + kPickupSize15 * kMaxPickups + 4 + kStepSize * kMaxSteps;
+                                  kCrackedSize * 64 + kPickupSize15 * kMaxPickups + 4 + kStepSize * kMaxSteps +
+                                  kMachinesMax;
     static unsigned char* buf;          // the member (over 64 KB): on the heap, at the first load
     Tables();
     if (!buf && !(buf = (unsigned char*)malloc(kBufSize)))
@@ -651,12 +654,13 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     const unsigned int stepsAt = (unsigned int)(p - buf) + vsize * n + fsize * nf + tsize * nt + gsize * ng +
                                  36 * ntri + kCrackedSize * ncr + psize * npk;     // version 24: the countdown's steps
     const unsigned int nsteps = ver >= 24 && len >= stepsAt + 4 ? Le32(buf + stepsAt) : 0;
+    const unsigned int machinesAt = stepsAt + (ver >= 24 ? 4 + kStepSize * nsteps : 0);   // version 27's trailer
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
         nsteps > kMaxSteps ||
         ntri > kMaxTris || (passes && !(lap > 0.0f)) ||
         ncr > (unsigned int)PcTracksHitsMax() || npk > kMaxPickups || clock > 360000 ||
         (medals[0] && !(medals[2] > 0 && medals[2] <= medals[1] && medals[1] <= medals[0])) ||
-        len != stepsAt + (ver >= 24 ? 4 + kStepSize * nsteps : 0))
+        (ver >= 27 ? len < machinesAt + 12 : len != machinesAt))
         HostFatal("tracks", "%s: %s: %u volumes, %u forces, %u triggers, %u targets, %u passes, %u triangles in %u "
                   "bytes", world, want, n, nf, nt, ng, passes, ntri, len);
     unsigned int tri = 0, catches = 0;
@@ -750,14 +754,16 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         g.delay = gsize >= kTargetSize18 ? LeF(p + 12) : 0.0f;
         g.script = gsize >= kTargetSize18 ? Le32(p + 16) : (unsigned int)kNoScript;
         const float rearm = gsize >= kTargetSize24 ? LeF(p + 20) : 0.0f;
+        const int byOp = ver >= 27 && rearm == -1.0f;  // version 27: armed again only by an op (machines.cpp)
         g.ticks = 0;
-        g.rearm = rearm > 0.0f ? DelayTicks(rearm) : 0;
+        g.rearm = byOp ? -1 : rearm > 0.0f ? DelayTicks(rearm) : 0;
         g.slot = -1;
         if (!(g.delay >= 0.0f && g.delay <= 600.0f) || (g.delay > 0.0f && (g.actions & kActAnim)) ||
-            !(rearm >= 0.0f && rearm <= 600.0f) || (rearm > 0.0f && (g.delay > 0.0f || (g.actions & kActAnim))))
+            !((rearm >= 0.0f && rearm <= 600.0f) || byOp) ||
+            (rearm != 0.0f && (g.delay > 0.0f || (g.actions & kActAnim))))
             HostFatal("tracks", "%s: %s: target %u: delay %g, rearm %g, actions %#x", world, want, i,
                       (double)g.delay, (double)rearm, g.actions);
-        if (g.delay > 0.0f || g.rearm > 0) {
+        if (g.delay > 0.0f || g.rearm != 0) {
             g.ticks = DelayTicks(g.delay);
             for (int k = 0; k < nDelayed && g.slot < 0; k++)
                 if (delayedGroup[k] == g.group)
@@ -829,6 +835,13 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
             HostFatal("tracks", "%s: %s: countdown step %u: %d ticks left", world, want, i, st.left);
     }
     sRace.nSteps = (int)nsteps;
+    unsigned int groups = 0;
+    for (unsigned int i = 0; i < ng; i++)
+        if (sRace.target[i].group >= groups)
+            groups = sRace.target[i].group + 1;
+    if (ver >= 27 && PcTracksMachinesLoad(buf + machinesAt, len - machinesAt, (int)nf, groups) != len - machinesAt)
+        HostFatal("tracks", "%s: %s: the effect nodes' trailer (%u bytes at %u) does not read", world, want,
+                  len - machinesAt, machinesAt);
     sRace.showoffClock = (int)clock;
     memcpy(sRace.medals, medals, sizeof sRace.medals);
     sRace.count = (int)n;
@@ -890,6 +903,7 @@ extern "C" void PcTracksRaceClear(void)
     memset(sMovingGround, 0, sizeof sMovingGround);
     memset(sStartLaneN, 0, sizeof sStartLaneN);
     PcTracksSimClear(kPcTracksSimRace);
+    PcTracksMachinesClear();                // round OM5: SSX 2000's effect nodes (machines.cpp)
     memset(sRace.lapText, 0, sizeof sRace.lapText);
 }
 
@@ -1076,6 +1090,7 @@ int ApplyGroup(cGame* game, unsigned int group, int t, int who)
  */
 void StartGroup(cGame* game, unsigned int group, int t, int who, const cRider* r)
 {
+    PcTracksMachinesGroup(game, group);     // round OM5: the group's effect node ops (machines.cpp)
     for (int k = 0; k < sRace.nTargets; k++) {
         const Target& g = sRace.target[k];
         if (g.group != group || g.script == (unsigned int)kNoScript)
@@ -2018,6 +2033,8 @@ void Forces(cRider* r, LapRider& st, int tick)
     const int body = Body(r, b);
     int inLap = 0;
     for (int k = 0; k < sRace.nForces; k++) {
+        if (!PcTracksMachinesForceOn(k))
+            continue;                               // round OM5: its Boost node is not there or paused (machines.cpp)
         const Force& f = sRace.force[k];
         const int acts = Acts(f, p, b, body);
         if (f.flags & kForceSnap) {
@@ -2056,6 +2073,7 @@ void Forces(cRider* r, LapRider& st, int tick)
                 st.randForce = 0;                   // 0x1281b8: a tick without contact forgets the draw
             continue;
         }
+        PcTracksMachinesTouched(k);                 // round OM5: a touch keeps its Boost node (0x127440)
         if (f.flags & kForceLap) {
             inLap = 1;
             const int moved = LapBoost(r, f, st);
@@ -2128,7 +2146,7 @@ void ForceSounds(cRider* r)
     const int body = Body(r, b);
     for (int i = 0; i < n; i++) {
         const int k = PcTracksSoundsForceIndex(i);
-        if (k >= 0 && k < sRace.nForces && Acts(sRace.force[k], p, b, body))
+        if (k >= 0 && k < sRace.nForces && PcTracksMachinesForceOn(k) && Acts(sRace.force[k], p, b, body))
             PcTracksSoundsForce(r, i);
     }
 }
@@ -2306,6 +2324,38 @@ extern "C" void PcHook_track_path_dist(cRider* r, float* distLeft)
 }
 
 /**
+ * Round OM5 (pc/tracks/machines.cpp): toggle group @p group's triggers armed again (SSX 2000's State 0 on a trigger
+ * deletes its Debounce: 0x122488), the group's DelayTick entry cleared (the simulation page).
+ */
+extern "C" void PcTracksRaceArm(unsigned int group)
+{
+    for (int k = 0; k < sRace.nTargets; k++)
+        if (sRace.target[k].group == group && sRace.target[k].slot >= 0)
+            Sim().delay.hit[sRace.target[k].slot] = -1;
+}
+
+/**
+ * Round OM5: compiled world script @p script (index << 8) run on instance @p handle as StartGroup's and the
+ * countdown's are (cWScriptMan::runScript1; the nodes it makes are game memory).
+ */
+extern "C" void PcTracksRaceScript(struct cGame* game, unsigned int script, unsigned int handle)
+{
+    tInstanceRecord* rec = InstanceOf(game, handle);
+    if (!rec || !sRaceWScriptMan)
+        return;
+    int id = (int)script;
+    sRaceWScriptMan->runScript1(&id, rec);
+    if (!PcRollbackResimulating())
+        HostLog("tracks", "machines: script %#x on instance %u/%u", script, handle >> 8, handle & 0xFF);
+}
+
+/** Round OM5: DelayTicks for machines.cpp's waits (SSX 2000's countdown of a wait record, 0x12320c). */
+extern "C" int PcTracksDelayTicks(float seconds)
+{
+    return DelayTicks(seconds);
+}
+
+/**
  * Hook tick_input (cGame::update, each AI tick before cAI::update; pc/hooks.cpp runs it first): the autopilot, the
  * toggles and the countdown's steps, then per rider (in the AI's order) the forces and the reset volumes.
  */
@@ -2320,8 +2370,10 @@ extern "C" void PcTracksTickInput(struct cGame* game)
     cAI* ai = game->AI;
     if (!ai || !PcTracksActive())
         return;
+    PcTracksMachinesBegin(game, ai->AITick);    // round OM5: the effect nodes' state of this tick (machines.cpp)
     Toggles(game, ai);
     Countdown(game, ai);
+    PcTracksMachinesTick(game);     // the effect nodes' updates (their ops: toggles armed, looks, Boosts)
     Pickups(game, ai);
     PcTracksCatchupTick(ai);    // Tricky's rivals and thresholds every 6th tick (pc/tracks/catchup.cpp)
     PcTracksHitsTick(ai);       // Cracked panes (pc/tracks/hits.cpp): this tick's state from the last one
@@ -2355,6 +2407,7 @@ extern "C" void PcTracksTickInput(struct cGame* game)
             break;
         }
     }
+    PcTracksMachinesForcesDone(game);   // round OM5: a Boost node no rider touched and out of time dies
 }
 
 /**

@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 64   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 65   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -147,6 +147,8 @@ COMPILER_VERSION = 64   # bumped when the output for the same IR changes (2: T2'
                         # ogcrowds.cpp; round OM3, COMPILER.md 58)
                         # 64: the .ogc member's version 2: IR 1.53's cars (SSX 2000's leader-following car, Megaplex's
                         # crowd ferris wheel: pc/tracks/ogcrowds.cpp; round OM4, COMPILER.md 59)
+                        # 65: the behaviour member's version 27: IR 1.54's effect nodes and ops (SSX 2000's conveyors:
+                        # pc/tracks/machines.cpp; round OM5, COMPILER.md 60)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
@@ -396,7 +398,10 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 26
+BEH_MAGIC, BEH_VERSION = b"PCTB", 27
+BEH_NODE_KINDS = {"counter": 1, "boost": 2, "delta": 3, "anim": 4, "timer": 5}    # v27: a node's kind
+BEH_NODE_ALIVE, BEH_NODE_ONCE = 1, 2    # v27: a node's flags: there at the start (a Boost its own hit makes), once
+BEH_OPS = {"make": 1, "signal": 2, "stop": 3, "arm": 4, "script": 5, "wait": 6}  # v27: an op's type
 BEH_HEADER = struct.Struct("<4s18I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
@@ -532,7 +537,8 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
     countdown's step count and its steps (i32 the AI's countdown ticks left, u32 the compiled script id, u32 the
     handle of the instance it runs on), version 25: version 24's layout with rule BEH_RULE_ROLLER_PASSES (IR 1.51,
     round TK), version 26: version 24's layout, a step's ticks left below 0 (-600..-1: race ticks after the gate; IR
-    1.50, round OM2).
+    1.50, round OM2), version 27: version 24's layout, a target's rearm -1 (armed again only by an op), and the member
+    ends with the effect nodes' trailer (_machines; IR 1.54, round OM5).
     @p scripts_of: a toggle script's IR index -> its compiled index (world_scripts' stats["toggle_scripts"]).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
@@ -565,8 +571,11 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
     passes, lap, marker = 0, 0.0, 0.0
     ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
     group, group_of = 0, {}
+    trigger_group, group_ops, force_of = {}, [], {}     # v27: a trigger instance's group, (group, ops), node -> force
     for b in beh:
         if b["kind"] == "force":
+            if "node" in b:
+                force_of[b["node"]] = nf
             flags = (BEH_FLAT if b["flat"] else 0) | (BEH_SNAP if b["z_target"] is not None else 0) | \
                 (BEH_LAP if b.get("lap") else 0) | (BEH_TUBE_END if b.get("exits") else 0) | \
                 (BEH_RANDOM if b.get("random") else 0)
@@ -606,6 +615,9 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
                 ng += 1
             for i in b["instances"]:
                 group_of[i] = group
+            if "ops" in b:
+                trigger_group[b["triggers"][0]["instance"]] = group
+                group_ops.append((group, b["ops"]))
             group += 1
         elif b["kind"] == "cracked":
             hs = (handles_of or {}).get(ids[b["instance"]], [])
@@ -664,7 +676,16 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
     first = passes_cp or bool(rules & BEH_RULE_HIT_SCRIPT_FIRST)     # version 20 (19's layout)
     speeds = first or any(t[13] or t[14] for t in triggers)
     delays = speeds or any(t[3] or t[4] != BEH_NONE for t in targets)
-    ver = BEH_VERSION if any(c[0] < 0 for c in countdown) else 25 if rolling else 24 if rearm else 23 if centred else \
+    machines = _machines(beh, ids, handles_of, scripts_of, trigger_group, group_ops, force_of)
+    rearm = rearm or bool(machines)
+    centred = centred or rearm
+    still = still or centred
+    passes_cp = passes_cp or still
+    first = first or passes_cp
+    speeds = speeds or first
+    delays = delays or speeds
+    ver = BEH_VERSION if machines else 26 if any(c[0] < 0 for c in countdown) else 25 if rolling else 24 if rearm else \
+        23 if centred else \
         22 if still else 21 if passes_cp else 20 if first else \
         19 if speeds else \
         18 if delays else \
@@ -677,7 +698,83 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
     out = BEH_HEADER.pack(BEH_MAGIC, ver, len(vols), nf, nt, ng, passes, int(I.fhex(lap), 16) if passes else 0,
                           rules, int(I.fhex(marker), 16) if passes else 0, ntri + nftri, nc, npk, clock, *medals,
                           int(cu["early"], 16), int(cu["offset"], 16))
-    return out + resets + forces + triggers + targets + tris + force_tris + cracked + pickups + steps
+    return out + resets + forces + triggers + targets + tris + force_tris + cracked + pickups + steps + machines
+
+
+def _machines(beh, ids, handles_of, scripts_of, trigger_group, group_ops, force_of):
+    """Version 27's trailer (IR 1.54; round OM5, COMPILER.md 60): SSX 2000's effect nodes and their ops, or b"" (no
+    `nodes` behaviour). u32 the node, op and group-op counts; the nodes (u32 kind BEH_NODE_KINDS, u32 the handle the
+    looks run on (BEH_NONE: none), i32 a Counter's count or a Boost's mode, i32 the life (frames; 0 or below none),
+    f32 an animation's from, to and step (frames), u32 flags BEH_NODE_*, i32 a Boost's force (-1 none), u32 the first
+    op and op count of its slot 3 and of its slot 4); the ops (u32 type BEH_OPS, i32 the node (-1 none), i32 a, i32 b,
+    f32 c, u32 the look's compiled script id (index << 8, or BEH_NONE): make; signal (a the signal, c its argument);
+    stop (a 0 or 1: SSX 2000's startstop); arm (a the toggle group); script (a the handle it runs on); wait (a, b the
+    ops after it, c the seconds)); the group ops (u32 the toggle group, its first op and op count)."""
+    nb = next((b for b in beh if b["kind"] == "nodes"), None)
+    if nb is None:
+        return b""
+    ops = []
+
+    def flat(lst):
+        """@p lst as a range of the op table: (first, count); a wait's ops after it, after it."""
+        rows = []
+        for op in lst:
+            t = op[0]
+            row = [BEH_OPS[t], -1, 0, 0, 0, BEH_NONE]
+            if t in ("make", "signal", "stop"):
+                row[1] = op[1]
+            if t == "make" and op[2] is not None:
+                row[5] = _script_id(scripts_of, op[2])
+            elif t == "signal":
+                row[2], row[4] = op[2], int(op[3], 16)
+                row[5] = BEH_NONE if op[4] is None else _script_id(scripts_of, op[4])
+            elif t == "stop":
+                row[2] = op[2]
+            elif t == "arm":
+                if op[1] not in trigger_group:
+                    continue    # the trigger's toggle is not in this mode's world
+                row[2] = trigger_group[op[1]]
+            elif t == "script":
+                hs = (handles_of or {}).get(ids.get(op[2]), [])
+                if not hs:
+                    continue    # its instance is not in this mode's world
+                row[2], row[5] = hs[0], _script_id(scripts_of, op[1])
+            elif t == "wait":
+                row[4] = int(op[1], 16)
+                row.append(op[2])
+            rows.append(row)
+        first = len(ops)
+        ops.extend(rows)
+        for row in rows:
+            if len(row) == 7:
+                row[2], row[3] = flat(row.pop())
+        return first, len(rows)
+    nodes = b""
+    for n, nd in enumerate(nb["nodes"]):
+        hs = (handles_of or {}).get(ids.get(nd["instance"]), [])
+        k = nd["node"]
+        s3, s4 = flat(nd.get("slot3", [])), flat(nd.get("slot4", []))
+        anim = [int(nd[x], 16) for x in ("from", "to", "step")] if k in ("delta", "anim") else [0, 0, 0]
+        flags = (BEH_NODE_ALIVE if nd.get("alive") else 0) | (BEH_NODE_ONCE if nd.get("once") else 0)
+        nodes += struct.pack("<2I2i3IIi4I", BEH_NODE_KINDS[k], hs[0] if hs else BEH_NONE,
+                             nd.get("count", nd.get("mode", 0)), nd.get("life", 0), *anim, flags,
+                             force_of.get(n, -1), *s3, *s4)
+    groups = b"".join(struct.pack("<3I", g, *flat(o)) for g, o in group_ops)
+    for row in ops:
+        if row[0] in (BEH_OPS["make"], BEH_OPS["signal"]) and row[5] != BEH_NONE:
+            nd = nb["nodes"][row[1]]
+            if not (handles_of or {}).get(ids.get(nd["instance"])):
+                raise CompileError("node %d (%s): a look on an instance with no handle" % (row[1], nd["instance"]))
+    table = b"".join(struct.pack("<I3iII", *r) for r in ops)
+    return struct.pack("<3I", len(nb["nodes"]), len(ops), len(group_ops)) + nodes + table + groups
+
+
+def _script_id(scripts_of, k):
+    """The compiled id (index << 8) of IR script @p k (an unbound toggle script: world_scripts' toggle_scripts)."""
+    c = (scripts_of or {}).get(k)
+    if c is None:
+        raise CompileError("script %d: not among the compiled toggle scripts" % k)
+    return c << 8
 
 
 def mode_view(ir, modes):
@@ -1126,12 +1223,27 @@ def _target(v, owner):
     return owner if v == "self" else v["instance"] if isinstance(v, dict) else None
 
 
+def _op_scripts(ops):
+    """The scripts IR 1.54's ops @p ops run (their looks), a wait's included."""
+    out = set()
+    for op in ops:
+        k = op[2] if op[0] == "make" else op[4] if op[0] == "signal" else op[1] if op[0] == "script" else None
+        if k is not None:
+            out.add(k)
+        if op[0] == "wait":
+            out |= _op_scripts(op[2])
+    return out
+
+
 def toggle_scripts(ir):
-    """The unbound scripts the IR's behaviours run: its toggles' when their groups start (IR 1.35 `script`) and its
-    countdown's steps (IR 1.48), in order."""
+    """The unbound scripts the IR's behaviours run: its toggles' when their groups start (IR 1.35 `script`), its
+    countdown's steps (IR 1.48) and the looks of its effect nodes' ops (IR 1.54), in order."""
     beh = (ir.behaviours or {}).get("behaviours", [])
     return sorted({b["script"] for b in beh if b.get("kind") == "toggle" and "script" in b} |
-                  {x["script"] for b in beh if b.get("kind") == "countdown" for x in b["steps"]})
+                  {x["script"] for b in beh if b.get("kind") == "countdown" for x in b["steps"]} |
+                  {k for b in beh if b.get("kind") == "toggle" for k in _op_scripts(b.get("ops", []))} |
+                  {k for b in beh if b.get("kind") == "nodes" for nd in b["nodes"] for sl in ("slot3", "slot4")
+                   for k in _op_scripts(nd.get(sl, []))})
 
 
 def script_targets(ir, calls=ANIM_CALLS):

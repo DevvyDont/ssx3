@@ -98,6 +98,31 @@ void PcTracksRaceLoad(const char* world, const char* path);
 void PcTracksRaceClear(void);
 
 /**
+ * SSX 2000's effect nodes (pc/tracks/machines.cpp, round OM5; OG.md 34, COMPILER.md 60): Megaplex's conveyors.
+ * PcTracksMachinesLoad: the behaviour member's version-27 trailer at @p p (@p len bytes), its Boosts' forces below
+ * @p nForces and its toggle groups below @p nGroups; @return @p len, or 0 (it does not read); PcTracksMachinesClear:
+ * none (a world picked or left). Each AI tick (PcTracksTickInput): PcTracksMachinesBegin (the state of tick @p tick:
+ * a restart's is the start state), PcTracksMachinesGroup from a toggle group's start (its ops),
+ * PcTracksMachinesTick after the toggles (the nodes' updates), PcTracksMachinesForceOn / PcTracksMachinesTouched in
+ * the forces (a force whose Boost node is not there or paused pushes no one; a touch keeps it), and
+ * PcTracksMachinesForcesDone after them (a Boost out of time that no rider touched dies).
+ */
+unsigned int PcTracksMachinesLoad(const unsigned char* p, unsigned int len, int nForces, unsigned int nGroups);
+void PcTracksMachinesClear(void);
+struct cGame;
+void PcTracksMachinesBegin(struct cGame* game, int tick);
+void PcTracksMachinesGroup(struct cGame* game, unsigned int group);
+void PcTracksMachinesTick(struct cGame* game);
+int PcTracksMachinesForceOn(int force);
+void PcTracksMachinesTouched(int force);
+void PcTracksMachinesForcesDone(struct cGame* game);
+/** race.cpp's, for machines.cpp: toggle group @p group's triggers armed again; a compiled world script run on an
+ *  instance; SSX 2000's wait countdown (DelayTicks). */
+void PcTracksRaceArm(unsigned int group);
+void PcTracksRaceScript(struct cGame* game, unsigned int script, unsigned int handle);
+int PcTracksDelayTicks(float seconds);
+
+/**
  * Tricky's Cracked panes (pc/tracks/hits.cpp, round R2B; COMPILER.md 17, TRICKY.md 20): the behaviour member's
  * version-5 entries. PcTracksHitsAdd: a pane by its drawn instance's handle, the handle of the instance that takes its
  * hits (its collision carrier), its cover's (the solid instance over it whose landings reach it; 0xFFFFFFFF none) and

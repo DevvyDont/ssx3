@@ -97,6 +97,9 @@ SCHEMA_152 = "1.52.0"        # written when the crowdboxes chunk is present (SSX
                              # library models drawn at their placers; round OM3, IR.md 59)
 SCHEMA_153 = "1.53.0"        # written when the crowdboxes chunk has `cars` (SSX 2000's leader-following car: the
                              # crowd ferris wheel drawn along its rail; round OM4, IR.md 60)
+SCHEMA_154 = "1.54.0"        # written when a behaviour is `nodes` (SSX 2000's effect nodes run by the simulation: the
+                             # conveyors' Counters, Boosts, animations and timers; a toggle's `ops`, rearm -1, a force's
+                             # `node`; round OM5, IR.md 61)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -570,6 +573,11 @@ def _has_149(ir):
     return bool((ir.scripts or {}).get("functions"))
 
 
+def _has_154(ir):
+    """Whether the IR uses schema 1.54 (IR.md 61): a `nodes` behaviour."""
+    return any(b.get("kind") == "nodes" for b in (ir.behaviours or {}).get("behaviours", []))
+
+
 def _has_150(ir):
     """Whether the IR uses schema 1.50 (IR.md 57): a countdown step after the gate (`left` < 0)."""
     return any(b.get("kind") == "countdown" and any(x.get("left", 0) < 0 for x in b.get("steps", []))
@@ -635,7 +643,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_153 if (ir.crowdboxes or {}).get("cars") else SCHEMA_152 if ir.crowdboxes is not None else \
+    m["schema"] = SCHEMA_154 if _has_154(ir) else SCHEMA_153 if (ir.crowdboxes or {}).get("cars") else \
+        SCHEMA_152 if ir.crowdboxes is not None else \
         SCHEMA_151 if _has_151(ir) else SCHEMA_150 if _has_150(ir) else SCHEMA_149 if _has_149(ir) else \
         SCHEMA_148 if _has_148(ir) else SCHEMA_147 if _has_147(ir) else \
         SCHEMA_146 if _has_146(ir) else SCHEMA_145 if _has_145(ir) else SCHEMA_144 if _has_144(ir) else \

@@ -82,6 +82,7 @@ SPLINE_ORIENT = {0: 3, 1: 2, 2: 1, 3: 0}
 SPLINE_WRAP = 1                 # OG's sequence (+12; 0x1e71c4): 0 ends, 1 wraps, 2 bounces, 3 stops; SSX 3's wraps
 KMH_PER_MS = 3.6                # OG's speed (+24) x 100 / 60 cm a frame (0x1e6c84) = m/s; SSX 3's Speed is km/h
 TICK = struct.unpack('<f', struct.pack('<f', 1.0 / 60.0))[0]    # gp-0x74A4: the UVScroll timer's step (0x1288c0)
+UV_SIGNALS = {1: 201, 2: 200, 3: 202, 4: 203, 5: 204, 6: 205}     # OG UVScroll signal -> SSX 3's (round OM5)
 
 
 def _rec(typ, payload):
@@ -387,10 +388,66 @@ def build(up, fx, instances, out, unsupported, starts=(), rollers=None, cracked=
             calls.append([f, b])
         return calls
 
+    bank_patches = set((out.sounds or {}).get('patches', []))
+    slot0 = {(c, k): fx['slots'][i['slots']][0] for c, k, i in instances if 0 <= i['slots'] < len(fx['slots'])}
+
+    def machine_calls(ck, e, sounds, kind):
+        """Round OM5 (ogmachines.py, OG.md 34): the look of effect @p e on @p ck, whose node is of @p kind: its
+        animation node and the signals after it (item_calls), a timed UVScroll (MakeDebounce for its time, then
+        AddUVScroll on it: SSX 3's debounce node runs and draws its modifiers and its end takes them away, as Tricky's
+        timed TexFlip, round MX2), signals to a UVScroll (OG 1-6 -> SSX 3's cUVScrollModifier::signal 201, 200, 202,
+        203, 204, 205) or an animation (AnimObject 1 / 4 -> 100 / 101, AnimDelta 2 -> 140) and, with @p sounds, its
+        sounds in the course bank (PlayAudio). None when @p ck is not emitted or nothing translates."""
+        if flat.get(ck) not in ir_of:
+            return None
+        me = {'instance': ir_of[flat[ck]]}
+        recs = _og_records(fx, e)
+        calls = []
+        if any(t == NODE and struct.unpack_from('<i', b, 4)[0] in (ANIM, DELTA, COMBO) for t, b in recs):
+            c = item_calls(ck, e, button=True)
+            if c is None:
+                return None
+            calls += c
+        else:
+            uvmode = None       # the UVScroll's mode: this effect's (a timed scroll) or the start chain's
+            for t, b in recs + (_og_records(fx, slot0[ck]) if slot0.get(ck, -1) >= 0 else []):
+                if t == NODE and struct.unpack_from('<i', b, 4)[0] == UVSCROLL and len(b) >= 32 and uvmode is None:
+                    uvmode = struct.unpack_from('<i', b, 8)[0]
+            for t, b in recs:
+                if t == NODE and struct.unpack_from('<i', b, 4)[0] == UVSCROLL and len(b) >= 32:
+                    _, mode, u, v, on, off, dur = struct.unpack_from('<2i5f', b, 4)
+                    if mode in (0, 2):
+                        on, off = ps2_time(on), ps2_time(off)
+                    a = {'InstId': me, 'UScroll': tricky_scripts._hex(u), 'VScroll': tricky_scripts._hex(v),
+                         'TimeOn': tricky_scripts._hex(on), 'TimeOff': tricky_scripts._hex(off)}
+                    if tricky_scripts.UVSCROLL_TYPE.get(mode) is not None:
+                        a['Type'] = tricky_scripts.UVSCROLL_TYPE[mode]
+                    calls.append(['MakeDebounce', {'InstId': me, 'Time': tricky_scripts._hex(dur)}])
+                    calls.append(['AddUVScroll', a])
+                elif t in (SIGNAL, SIGNAL8) and len(b) >= 12:
+                    sig, arg = struct.unpack_from('<if', b, 4)
+                    to = {'uv': UV_SIGNALS, 'timer': UV_SIGNALS, 'delta': {1: 100, 2: 140, 4: 101},
+                          'anim': {1: 100, 4: 101}, 'start': {1: 100, 4: 101}}.get(kind, {}).get(sig)
+                    if to in (202, 203) and kind in ('uv', 'timer') and uvmode in (0, 2):
+                        arg = ps2_time(arg)     # a phase length on the PS2's frames, as the record's (_uvscroll)
+                    if to is not None:
+                        calls.append(['Signal', {'InstId': me, 'Signal': to, 'Arg': tricky_scripts._hex(arg)}])
+        for t, b in recs:
+            if sounds and t == SOUND and len(b) >= 8 and struct.unpack_from('<i', b, 4)[0] in bank_patches:
+                calls.append(['PlayAudio', {'InstId': me, 'SoundId': struct.unpack_from('<i', b, 4)[0]}])
+        return calls or None
+
     for toggle, items in starts:
         calls, srcs, n = [], [], None
         for item in items:
             ck, e = item[:2]
+            if item[2:3] == ('machine',):
+                c = machine_calls(ck, e, item[3], item[4])
+                if c is not None:
+                    calls += c
+                    srcs.append(e)
+                    n = flat[ck] if n is None else n
+                continue
             c = item_calls(ck, e, item[2:] == ('gated',), item[2:] == ('button',))
             if c is None:
                 continue
