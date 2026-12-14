@@ -355,7 +355,11 @@ extern "C" void PcFreeCamFrame(void)
         sFixed = e && *e == '1';
         sTrace = t ? atoi(t) : 0;
     }
-    float dt = sFixed ? 1.0f / 59.94f : (float)(now - s.lastNs) * 1e-9f;
+    // The gap clamped as an integer (at most 0.1 s), then a 32-bit int to float: an unsigned 64-bit to float
+    // conversion takes x87 arithmetic on i386 (fild + fadd of 2^64), which the determinism audit refuses.
+    const unsigned long long gap = now - s.lastNs;
+    const int gapNs = gap > 100000000ull ? 100000000 : (int)gap;
+    float dt = sFixed ? 1.0f / 59.94f : (float)gapNs * 1e-9f;
     dt = Clampf(dt, 0.0f, 0.1f);
     s.lastNs = now;
     s.frames++;
