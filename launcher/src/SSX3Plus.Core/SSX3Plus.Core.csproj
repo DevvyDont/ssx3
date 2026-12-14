@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The launcher's logic with no UI (DESIGN.md 8.2): the install's paths, state.txt / release.txt / launcher.ini,
+       the per-install lock, the game's start and its outcome, the online status, the log. The tests target it. -->
+  <PropertyGroup>
+    <RootNamespace>SSX3Plus.Core</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SSX3Plus.Tests" />
+  </ItemGroup>
+</Project>

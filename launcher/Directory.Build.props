@@ -1,0 +1,37 @@
+<Project>
+  <!-- Round L1a (notes/launcher/DESIGN.md 4.4): the settings every launcher project shares; the website's
+       (web/Directory.Build.props) plus the launcher's version and the reproducible build's switches. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <Deterministic>true</Deterministic>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The one runtime the launcher is published for (Linux comes later, DESIGN.md 7.1): every project's lock file
+         carries it, so a publish's restore (-r win-x64) matches them in locked mode. -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- launcher/VERSION, one line: the launcher's version (DESIGN.md 2.9: a released version is never rebuilt with
+         other bytes). No commit hash in the informational version: the same code gives the same exe (R-15). -->
+    <SSX3PlusVersion>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</SSX3PlusVersion>
+    <Version>$(SSX3PlusVersion)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- Reproducible from any folder, in git or not (R-15; build.sh repro): no source-control queries (no commit in
+         the binaries; no SourceLink, which only serves .pdb files, and none ship), and the source paths the compiler
+         hashes into the assemblies mapped to one fixed root. -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <EnableSourceLink>false</EnableSourceLink>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/launcher/</PathMap>
+    <Company>SSX3+ (a fan-made PC port)</Company>
+    <Product>SSX3+</Product>
+    <Copyright>SSX3+ contributors. Not made or endorsed by the makers of SSX 3.</Copyright>
+  </PropertyGroup>
+  <!-- In CI every restore, explicit or implicit, must match the committed lock files (build.sh restores with
+       locked mode itself). -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <RestoreLockedMode>true</RestoreLockedMode>
+  </PropertyGroup>
+</Project>

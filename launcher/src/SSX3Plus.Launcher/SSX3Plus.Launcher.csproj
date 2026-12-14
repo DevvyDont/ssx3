@@ -1,0 +1,69 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Round L1a (notes/launcher/DESIGN.md 8.2): SSX3Plus.exe, the SSX3+ Launcher. Published by launcher/build.sh
+       publish: win-x64, one file, trimmed, ReadyToRun, beside it SDL3.dll (x86-64, pinned) and Avalonia's three
+       native libraries. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>SSX3Plus</AssemblyName>
+    <RootNamespace>SSX3Plus.Launcher</RootNamespace>
+    <AssemblyTitle>SSX3+ Launcher</AssemblyTitle>
+    <Description>SSX3+ Launcher: installs, updates and starts the fan-made SSX 3 PC port</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <IsAotCompatible>true</IsAotCompatible>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The brand is the fork's (tools/pc/brand/, round DF): the .ico is packed at build time by DF's own
+         tools/pc/win_icon.py (the game exe's icon, the same sizes) into obj/brand/; nothing is copied here. -->
+    <SSX3PlusBrand>$(MSBuildThisFileDirectory)../../../tools/pc/brand/</SSX3PlusBrand>
+    <SSX3PlusWinIcon>$(MSBuildThisFileDirectory)../../../tools/pc/win_icon.py</SSX3PlusWinIcon>
+    <SSX3PlusIcon>$(MSBuildThisFileDirectory)$(BaseIntermediateOutputPath)brand/ssx3plus.ico</SSX3PlusIcon>
+    <ApplicationIcon>$(SSX3PlusIcon)</ApplicationIcon>
+    <!-- How it ships (Q-L14): one file, trimmed, ReadyToRun; set here so the restore (and the lock file) knows the
+         packs a publish needs; build.sh publish adds the runtime, self-contained. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- The update source's origin (DESIGN.md 4.4): compiled in by a release build (build.sh publish with
+         SSX3PLUS_ORIGIN set; later release.sh's service option); empty in development, where the launcher reads the
+         SSX3PLUS_ORIGIN environment variable instead. Constant across releases, so builds stay reproducible. -->
+    <SSX3PlusOrigin Condition="'$(SSX3PlusOrigin)' == ''"></SSX3PlusOrigin>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="SSX3PlusOrigin" Value="$(SSX3PlusOrigin)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SSX3Plus.Core/SSX3Plus.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The fonts (SIL OFL 1.1: Audiowide unmodified; Saira's static instances 400 to 700 at width 100, cut by
+         fontTools' instancer as web/tools/fonts.sh cuts the website's) and their licences, inside the exe. -->
+    <AvaloniaResource Include="Assets/Fonts/*.ttf" />
+    <AvaloniaResource Include="Assets/Fonts/OFL-*.txt" />
+    <!-- The SSX3+ brand (DESIGN.md 4.6; the logo, option B): the icon and the 128-pixel logo from tools/pc/brand/,
+         the top bar's text wordmark the launcher's own (tools/brand.py text). -->
+    <AvaloniaResource Include="$(SSX3PlusIcon)" Link="Assets/Brand/ssx3plus.ico" />
+    <AvaloniaResource Include="$(SSX3PlusBrand)ssx3plus_128.png" Link="Assets/Brand/ssx3plus_128.png" />
+    <AvaloniaResource Include="Assets/Brand/ssx3plus_text.png" />
+  </ItemGroup>
+  <!-- The pinned SDL3 (tools/pc/fetch_deps.sh: 3.4.18), x86-64, beside the exe: gamepads. build.sh passes its path;
+       a build without it runs with the keyboard and mouse only. -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(SSX3_SDL3_X64)' != ''">
+    <None Include="$(SSX3_SDL3_X64)" Link="SDL3.dll" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <!-- The .ico from the brand's PNGs (DF's win_icon.py: deterministic), again only when they or the script change -->
+  <Target Name="SSX3PlusPackIcon" BeforeTargets="PrepareForBuild"
+          Inputs="$(SSX3PlusWinIcon);@(SSX3PlusBrandPng)" Outputs="$(SSX3PlusIcon)">
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName($(SSX3PlusIcon)))" />
+    <Exec Command="python3 -I &quot;$(SSX3PlusWinIcon)&quot; &quot;$(SSX3PlusBrand)&quot; &quot;$(SSX3PlusIcon)&quot;"
+          StandardOutputImportance="low" />
+  </Target>
+  <ItemGroup>
+    <SSX3PlusBrandPng Include="$(SSX3PlusBrand)ssx3plus_*.png" />
+  </ItemGroup>
+</Project>

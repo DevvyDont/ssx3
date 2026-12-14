@@ -1,0 +1,334 @@
+// The launcher's window: fills the screens from the ScreenModel and moves the focus (DESIGN.md 4.5's navigation):
+// the stick or D-pad and the arrows move it by rows of buttons, south / Enter selects, east / Esc goes back, the
+// shoulders / Q and E change tabs, north / S opens Settings; the mouse hovers and clicks. Pad presses arrive from
+// PadInput only while the window is active.
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using SSX3Plus.Core;
+using SSX3Plus.Launcher.Controls;
+using SSX3Plus.Launcher.Pad;
+
+namespace SSX3Plus.Launcher;
+
+/// <summary>The screens a window shows.</summary>
+public enum Screen { Home, Settings, AlreadyOpen }
+
+public partial class MainWindow : Window
+{
+    const string UpdatesPlaceholder = "This launcher doesn't install updates yet: its next version does, signed and "
+                                      + "checked. Until then, new releases come from the website.";
+    const string LicencesText = "Avalonia, SkiaSharp, HarfBuzzSharp and .NET (MIT); ANGLE (BSD); SDL 3 (zlib); the "
+                                + "fonts Audiowide and Saira (SIL OFL 1.1). The texts are in launcher\\licenses.";
+    const string SourceText = "The launcher is in the project's public repository (launcher/); the game's "
+                              + "SOURCE_OFFER.txt names it.";
+    const string SettingsNoteText = "The launcher changes none of the game's settings: graphics, controls and the "
+                                    + "console stay in the game's Options. It never downloads game data: the game "
+                                    + "reads your own disc.";
+    const string AlreadyText = "Another launcher of this install is running, in another Windows session or as another "
+                               + "user. One launcher at a time keeps the game's files safe: close that one, then start "
+                               + "this one again.";
+
+    readonly ScreenModel _m;
+    readonly ILauncherActions _a;
+    bool _aboutTab;
+
+    /// <summary>The XAML loader's constructor: sample data, no actions.</summary>
+    public MainWindow() : this(new ScreenModel(), new NoActions()) { }
+
+    public MainWindow(ScreenModel model, ILauncherActions actions)
+    {
+        _m = model;
+        _a = actions;
+        InitializeComponent();
+        UpdatesText.Text = UpdatesPlaceholder;
+        AboutLicences.Text = LicencesText;
+        AboutSource.Text = SourceText;
+        SettingsNote.Text = SettingsNoteText;
+        AlreadyBody.Text = AlreadyText;
+        PlayButton.Click += (_, _) => _a.Play();
+        SettingsButton.Click += (_, _) => ShowScreen(Screen.Settings);
+        LogsButton.Click += (_, _) => _a.OpenFolder(_m.LogsDir);
+        QuitButton.Click += (_, _) => _a.Quit();
+        AlreadyQuit.Click += (_, _) => _a.Quit();
+        RowCheck.Click += (_, _) => ChangeChoice(RowCheck, +1);
+        RowWhile.Click += (_, _) => ChangeChoice(RowWhile, +1);
+        RowLogs.Click += (_, _) => _a.OpenFolder(_m.LogsDir);
+        RowCrash.Click += (_, _) => _a.OpenFolder(_m.CrashDir);
+        RowAboutInstall.Click += (_, _) => _a.OpenFolder(_m.InstallDir);
+        RowAboutData.Click += (_, _) => _a.OpenFolder(_m.RoamingDir);
+        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        CurrentScreen = model.AlreadyOpen ? Screen.AlreadyOpen : Screen.Home;
+        Refresh();
+    }
+
+    /// <summary>The screen shown (under the notice layer, if any).</summary>
+    public Screen CurrentScreen { get; private set; }
+
+    /// <summary>The focused control's name (the tests' focus paths).</summary>
+    public string FocusedName => (FocusManager?.GetFocusedElement() as Control)?.Name ?? "(none)";
+
+    /// <summary>Shows <paramref name="s"/> and focuses its first row.</summary>
+    public void ShowScreen(Screen s, bool about = false)
+    {
+        CurrentScreen = s;
+        _aboutTab = about;
+        Refresh();
+        FocusFirst();
+    }
+
+    /// <summary>Sets every text from the model.</summary>
+    public void Refresh()
+    {
+        var inst = _m.Installed;
+        bool ready = inst.Status == InstallStatus.Ready;
+        HomeScreen.IsVisible = CurrentScreen == Screen.Home;
+        SettingsScreen.IsVisible = CurrentScreen == Screen.Settings;
+        AlreadyScreen.IsVisible = CurrentScreen == Screen.AlreadyOpen;
+
+        // the top bar and the footer
+        var (dot, _) = OnlineLook(_m.Online.State);
+        ChipDot.Fill = dot;
+        ChipText.Text = _m.Online.Chip;
+        VersionChip.Text = ready ? inst.Label : "Not installed";
+        FooterVersion.Text = $"SSX3+ Launcher {_m.LauncherVersion}";
+
+        // Home: PLAY and the version's state
+        PlayButton.IsEnabled = !_m.GameRunning;
+        PlayText.Text = _m.GameRunning ? "RUNNING" : "PLAY";
+        StateTick.IsVisible = ready;
+        StateBang.IsVisible = !ready;
+        StateDot.Fill = !ready ? Brush("Bad") : _m.GameRunning ? Brush("Warn") : Brush("Lime");
+        StateLabel.Text = ready ? inst.Label : "SSX 3 isn't installed here";
+        StateWord.Text = !ready ? "" : _m.GameRunning ? "Running" : "Ready";
+        StateWord.Foreground = _m.GameRunning ? Brush("Warn") : Brush("Lime");
+        StateDetail.Text = !ready ? inst.Problem
+            : _m.GameRunning ? "SSX 3 is running. The launcher comes back when it closes." : "";
+        StateDetail.IsVisible = StateDetail.Text.Length > 0;
+
+        // Home: the online status and this install
+        var (odot, head) = OnlineLook(_m.Online.State);
+        OnlineDot.Fill = odot;
+        OnlineHead.Text = head;
+        OnlineMessage.Text = OnlineText(_m.Online);
+        OnlineMessage.IsVisible = OnlineMessage.Text.Length > 0;
+        InfoGame.Text = ready ? inst.Label : "-";
+        InfoBuild.Text = inst.State?.Game ?? "-";
+        InfoLauncher.Text = _m.LauncherVersion;
+        InfoFolder.Text = _m.InstallDir;
+
+        // Settings
+        TabGeneral.Classes.Set("on", !_aboutTab);
+        TabAbout.Classes.Set("on", _aboutTab);
+        TabGeneralBox.BorderBrush = _aboutTab ? Brushes.Transparent : Brush("Orange");
+        TabAboutBox.BorderBrush = _aboutTab ? Brush("Orange") : Brushes.Transparent;
+        GeneralRows.IsVisible = !_aboutTab;
+        AboutRows.IsVisible = _aboutTab;
+        CheckValue.Text = _m.Settings.CheckUpdates ? "When the launcher opens (from its next version)"
+                                                   : "Only when I ask";
+        CheckChoice.Text = _m.Settings.CheckUpdates ? "< On >" : "< Off >";
+        WhileValue.Text = _m.Settings.WhilePlaying == WhilePlaying.Tray
+            ? "Hide the launcher to the notification area" : "Minimize the launcher";
+        WhileChoice.Text = _m.Settings.WhilePlaying == WhilePlaying.Tray ? "< Hide >" : "< Minimize >";
+        LogsValue.Text = _m.LogsDir;
+        CrashValue.Text = _m.CrashDir;
+        AboutLauncher.Text = $"Version {_m.LauncherVersion}";
+        AboutGame.Text = ready ? $"{inst.Label}: build {inst.State!.Game}, converter {inst.Release!.Converter}"
+                               : "Not installed";
+        AboutInstall.Text = _m.InstallDir;
+        AboutData.Text = _m.RoamingDir;
+
+        // The notice layer
+        NoticeLayer.IsVisible = _m.Notice is not null;
+        NoticeButtons.Children.Clear();
+        if (_m.Notice is { } n) {
+            NoticeTitle.Text = n.Title;
+            NoticeBody.Text = n.Body;
+            int i = 0;
+            foreach (var b in n.Buttons) {
+                var btn = new Button { Name = $"Notice{i++}", Content = b.Text,
+                                       Theme = (Avalonia.Styling.ControlTheme)this.FindResource("HubButton")! };
+                var action = b.Action;
+                btn.Click += (_, _) => NoticeClick(action);
+                NoticeButtons.Children.Add(btn);
+            }
+        }
+        Prompts.ItemsSource = PromptsNow();
+    }
+
+    /// <summary>Focuses the first row of what is on screen (the notice's first button, PLAY, a settings row).</summary>
+    public void FocusFirst()
+    {
+        var rows = Rows();
+        if (rows.Count > 0)
+            rows[0][0].Focus(NavigationMethod.Directional);
+    }
+
+    /// <summary>One action, from a pad or the keyboard.</summary>
+    public void Do(PadAction a)
+    {
+        switch (a) {
+            case PadAction.Up: Move(-1, 0); break;
+            case PadAction.Down: Move(+1, 0); break;
+            case PadAction.Left:
+            case PadAction.Right:
+                int d = a == PadAction.Left ? -1 : +1;
+                if (_m.Notice is null && CurrentScreen == Screen.Settings
+                    && FocusManager?.GetFocusedElement() is Button b && (b == RowCheck || b == RowWhile))
+                    ChangeChoice(b, d);
+                else
+                    Move(0, d);
+                break;
+            case PadAction.Select:
+                if (FocusManager?.GetFocusedElement() is Button f && f.IsEffectivelyEnabled)
+                    f.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                else
+                    FocusFirst();
+                break;
+            case PadAction.Back:
+                if (_m.Notice is not null)
+                    NoticeClick(NoticeAction.Dismiss);
+                else if (CurrentScreen == Screen.Settings)
+                    ShowScreen(Screen.Home);
+                else
+                    _a.Quit();
+                break;
+            case PadAction.Settings:
+                if (_m.Notice is null && CurrentScreen == Screen.Home)
+                    ShowScreen(Screen.Settings);
+                break;
+            case PadAction.TabLeft:
+            case PadAction.TabRight:
+                if (_m.Notice is null && CurrentScreen == Screen.Settings)
+                    ShowScreen(Screen.Settings, !_aboutTab);
+                break;
+        }
+    }
+
+    /// <summary>Renders the window to a PNG (the tests' screenshots).</summary>
+    public void Shot(string path)
+    {
+        var size = new PixelSize((int)Bounds.Width, (int)Bounds.Height);
+        using var rtb = new RenderTargetBitmap(size);
+        rtb.Render(this);
+        rtb.Save(path, PngBitmapEncoderOptions.Default);
+    }
+
+    void NoticeClick(NoticeAction action)
+    {
+        _m.Notice = null;
+        Refresh();
+        FocusFirst();
+        switch (action) {
+            case NoticeAction.OpenCrashFolder: _a.OpenFolder(_m.CrashDir); break;
+            case NoticeAction.OpenLogs: _a.OpenFolder(_m.LogsDir); break;
+            case NoticeAction.Play: _a.Play(); break;
+        }
+    }
+
+    void ChangeChoice(Button row, int d)
+    {
+        var s = _m.Settings;
+        if (row == RowCheck)
+            s = s with { CheckUpdates = !s.CheckUpdates };
+        else if (row == RowWhile)
+            s = s with { WhilePlaying = s.WhilePlaying == WhilePlaying.Tray ? WhilePlaying.Minimize
+                                                                            : WhilePlaying.Tray };
+        _ = d;                                      // two values each: either direction flips
+        _m.Settings = s;
+        _a.SaveSettings(s);
+        Refresh();
+    }
+
+    // The focusable rows of what is on screen, top to bottom; only enabled, visible buttons.
+    List<Control[]> Rows()
+    {
+        IEnumerable<Control[]> rows;
+        if (_m.Notice is not null)
+            rows = [NoticeButtons.Children.OfType<Control>().ToArray()];
+        else if (CurrentScreen == Screen.Home)
+            rows = [[PlayButton], [SettingsButton, LogsButton, QuitButton]];
+        else if (CurrentScreen == Screen.Settings)
+            rows = (_aboutTab ? AboutRows : GeneralRows).Children.OfType<Button>().Select(b => new Control[] { b });
+        else
+            rows = [[AlreadyQuit]];
+        return rows.Select(r => r.Where(c => c.IsEffectivelyEnabled && c.IsVisible).ToArray())
+                   .Where(r => r.Length > 0).ToList();
+    }
+
+    void Move(int dr, int dc)
+    {
+        var rows = Rows();
+        if (rows.Count == 0)
+            return;
+        var focused = FocusManager?.GetFocusedElement() as Control;
+        int r = rows.FindIndex(x => x.Contains(focused));
+        if (r < 0) {
+            rows[0][0].Focus(NavigationMethod.Directional);
+            return;
+        }
+        int c = Array.IndexOf(rows[r], focused);
+        int nr = Math.Clamp(r + dr, 0, rows.Count - 1);
+        int nc = dr != 0 ? Math.Min(c, rows[nr].Length - 1) : Math.Clamp(c + dc, 0, rows[nr].Length - 1);
+        rows[nr][nc].Focus(NavigationMethod.Directional);
+    }
+
+    void OnKey(object? sender, KeyEventArgs e)
+    {
+        PadAction? a = e.Key switch {
+            Key.Up => PadAction.Up, Key.Down => PadAction.Down,
+            Key.Left => PadAction.Left, Key.Right => PadAction.Right,
+            Key.Enter or Key.Space => PadAction.Select, Key.Escape => PadAction.Back, Key.S => PadAction.Settings,
+            Key.Q => PadAction.TabLeft, Key.E => PadAction.TabRight, _ => null };
+        if (a is { } act) {
+            Do(act);
+            e.Handled = true;
+        }
+    }
+
+    Prompt[] PromptsNow()
+    {
+        if (_m.Notice is not null)
+            return [new("A", "Enter", "Select"), new("B", "Esc", "Back")];
+        return CurrentScreen switch {
+            Screen.Home => [new("A", "Enter", _m.GameRunning ? "Select" : "Play"), new("Y", "S", "Settings"),
+                            new("B", "Esc", "Quit")],
+            Screen.Settings => [new("A", "Enter", "Select"), new("LB RB", "Q E", "Tabs"), new("B", "Esc", "Back")],
+            _ => [new("A", "Enter", "Quit")],
+        };
+    }
+
+    IBrush Brush(string key) => (IBrush)this.FindResource(key)!;
+
+    (IBrush Dot, string Head) OnlineLook(OnlineState s) => s switch {
+        OnlineState.Open => (Brush("Lime"), "Open"),
+        OnlineState.Maintenance => (Brush("Warn"), "Maintenance"),
+        OnlineState.UpdateNeeded => (Brush("Warn"), "Update needed by the server"),
+        OnlineState.Unreachable => (Brush("Bad"), "Can't reach SSX 3 Online"),
+        OnlineState.Checking => (Brush("Muted"), "Checking"),
+        _ => (Brush("Muted"), "Not set up"),
+    };
+
+    static string OnlineText(OnlineStatus o) => o.State switch {
+        OnlineState.Open => $"{Count(o.Riders, "rider")} online, {Count(o.Races, "race")} running."
+                            + (o.Message.Length > 0 ? " " + o.Message : ""),
+        OnlineState.Maintenance => o.Message.Length > 0 ? o.Message : "Online play is paused for maintenance.",
+        OnlineState.UpdateNeeded => "SSX 3 Online accepts a newer version of SSX 3. Get it from the website.",
+        OnlineState.Unreachable => "Check your connection." + (o.Message.Length > 0 ? $" ({o.Message})" : ""),
+        OnlineState.Checking => "",
+        _ => "This build has no online address (SSX3PLUS_ORIGIN, development builds).",
+    };
+
+    static string Count(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
+
+    sealed class NoActions : ILauncherActions
+    {
+        public void Play() { }
+        public void Quit() { }
+        public void OpenFolder(string path) { }
+        public void SaveSettings(LauncherSettings settings) { }
+    }
+}

@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# Round L1a (notes/launcher/DESIGN.md 4.4, 8.2): the SSX3+ launcher's build, with the website's pinned .NET SDK
+# (web/build.sh sdk: 11.0.101 in DEPS, tools/pc/env.sh), nothing installed system-wide. Every command but `restore`
+# restores in locked mode: the packages are exactly the committed packages.lock.json files'.
+#
+#   launcher/build.sh restore        restore, updating the lock files (after a change of Directory.Packages.props)
+#   launcher/build.sh build          build the solution (Release; warnings are errors)
+#   launcher/build.sh test           the unit tests (SSX3Plus.Tests) and the headless UI tests (SSX3Plus.UiTests:
+#                                    the screens against goldens.txt, the focus paths); the screens' PNGs go to
+#                                    launcher/out/shots/
+#   launcher/build.sh goldens        the UI tests, accepting today's screens as the goldens (rewrites goldens.txt;
+#                                    look at launcher/out/shots/ first)
+#   launcher/build.sh publish [DIR]  SSX3Plus.exe for win-x64: one file, trimmed, ReadyToRun, reproducible
+#                                    (ContinuousIntegrationBuild, no debug information), beside it SDL3.dll and
+#                                    Avalonia's natives; DIR defaults to launcher/out/publish. SSX3PLUS_ORIGIN, when
+#                                    set, is compiled in as the update source (release.sh's --service, later)
+#   launcher/build.sh repro          two publishes from two copies of launcher/ in two folders: byte-identical
+#   launcher/build.sh check DIR      the publish folder holds exactly the five shipped files; the exe's resources
+#                                    and characteristics (llvm-readobj from the pinned llvm-mingw)
+#   launcher/build.sh standin        the Windows tests' stand-in game (tests/standin/standin.c, llvm-mingw), in
+#                                    launcher/out/standin/ssx3.exe
+#   launcher/build.sh scrub          host/plat/logfile.c's scrub on tests/scrub/scrub_vectors.txt (Linux; and the
+#                                    Windows rule through llvm-mingw when WSL can run Windows programs)
+#   launcher/build.sh vuln           fail on any vulnerable package, direct or transitive
+#   launcher/build.sh dotnet ARGS... the pinned dotnet, as is
+#
+# Telemetry: DOTNET_CLI_TELEMETRY_OPTOUT and TESTINGPLATFORM_TELEMETRY_OPTOUT; AVALONIA_TELEMETRY_OPTOUT plus the
+# empty AvaloniaStats target (Directory.Build.targets).
+set -euo pipefail
+
+LAUNCHER=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+. "$LAUNCHER/../tools/pc/env.sh"      # FORK, WS, DEPS
+cd "$LAUNCHER"                         # dotnet reads global.json from the current folder up
+
+SDK_VERSION=11.0.101                   # web/build.sh's pin; `web/build.sh sdk` fetches and checks it
+SDK_DIR=$DEPS/dotnet-sdk-$SDK_VERSION
+SLN=$LAUNCHER/SSX3Plus.slnx
+APP=$LAUNCHER/src/SSX3Plus.Launcher/SSX3Plus.Launcher.csproj
+SDL3_X64=$DEPS/SDL3/x86_64-w64-mingw32/bin/SDL3.dll
+SDL3_X64_SHA256=4659d5a1e240e7d58fb92808f84afeb53395818cec62385d4796b72977a7d859   # SDL 3.4.18 (fetch_deps.sh)
+LLVM=$DEPS/llvm-mingw/bin
+# The shipped files of a publish (DESIGN.md 2.6, 3.1): nothing else, no .pdb.
+SHIPPED="SDL3.dll SSX3Plus.exe av_libglesv2.dll libHarfBuzzSharp.dll libSkiaSharp.dll"
+
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
+export TESTINGPLATFORM_TELEMETRY_OPTOUT=1 AVALONIA_TELEMETRY_OPTOUT=1 DOTNET_GENERATE_ASPNET_CERTIFICATE=false
+
+use_sdk() {
+    [ -x "$SDK_DIR/dotnet" ] || { echo "build: .NET SDK $SDK_VERSION missing (web/build.sh sdk)" >&2; exit 1; }
+    export DOTNET_ROOT=$SDK_DIR PATH=$SDK_DIR:$PATH
+}
+
+sdl3() {
+    [ -f "$SDL3_X64" ] || { echo "build: $SDL3_X64 missing (tools/pc/fetch_deps.sh)" >&2; exit 1; }
+    echo "$SDL3_X64_SHA256  $SDL3_X64" | sha256sum -c --status \
+        || { echo "build: SDL3.dll's sha256 differs" >&2; exit 1; }
+}
+
+locked() {
+    local log
+    log=$(dotnet restore "$1" --locked-mode "${@:2}" 2>&1) && return 0
+    echo "$log" >&2
+    echo "build: the locked restore failed (after a package change: build.sh restore, then commit the lock files)" >&2
+    return 1
+}
+
+# publish DIR [SRC]: SRC is a copy of launcher/ (repro); the output is only the shipped files.
+publish() {
+    local out=$1 src=${2:-$LAUNCHER} obj
+    sdl3
+    rm -rf -- "${out:?}"
+    locked "$src/src/SSX3Plus.Launcher/SSX3Plus.Launcher.csproj"
+    dotnet publish "$src/src/SSX3Plus.Launcher/SSX3Plus.Launcher.csproj" -c Release -r win-x64 --self-contained true \
+        --no-restore \
+        -p:ContinuousIntegrationBuild=true -p:DebugType=none -p:DebugSymbols=false \
+        -p:SSX3_SDL3_X64="$SDL3_X64" -p:SSX3PlusOrigin="${SSX3PLUS_ORIGIN:-}" -o "$out" -v:q -nologo
+    echo "publish: $out"
+}
+
+check() {
+    local dir=$1 got
+    got=$(cd "$dir" && ls -1 | sort | tr '\n' ' ' | sed 's/ $//')
+    [ "$got" = "$SHIPPED" ] || { echo "check: the publish folder holds [$got], not [$SHIPPED]" >&2; exit 1; }
+    echo "check: files: $got"
+    (cd "$dir" && for f in $SHIPPED; do printf '  %-22s %10d  %s\n' "$f" "$(stat -c %s "$f")" \
+        "$(sha256sum "$f" | cut -c1-16)"; done)
+    local ro=$LLVM/llvm-readobj exe=$dir/SSX3Plus.exe
+    "$ro" --file-headers "$exe" | grep -E 'Characteristics|DLLCharacteristics|IMAGE_DLL_CHARACTERISTICS|IMAGE_FILE' \
+        > "$dir.headers.txt" || true
+    for c in IMAGE_DLL_CHARACTERISTICS_DYNAMIC_BASE IMAGE_DLL_CHARACTERISTICS_HIGH_ENTROPY_VA \
+             IMAGE_DLL_CHARACTERISTICS_NX_COMPAT IMAGE_DLL_CHARACTERISTICS_GUARD_CF; do
+        grep -q "$c" "$dir.headers.txt" || { echo "check: $c missing" >&2; exit 1; }
+    done
+    echo "check: ASLR, high-entropy addresses, DEP and CFG on"
+    "$ro" --coff-resources "$exe" > "$dir.resources.txt"
+    for r in 'Type: ICON' 'Type: GROUP_ICON' 'Type: VERSION' 'Type: MANIFEST'; do
+        grep -q "$r" "$dir.resources.txt" || { echo "check: resource $r missing" >&2; exit 1; }
+    done
+    echo "check: resources: icons, the icon group, the version, the manifest"
+    # The exe's own resource section (tools/peinfo.py): the bundle inside a single-file exe carries other files'
+    # version strings, which a plain string search finds first.
+    python3 -I "$LAUNCHER/tools/peinfo.py" "$exe" > "$dir.version.txt"
+    for want in 'ProductName: SSX3+' 'FileDescription: SSX3+ Launcher' "ProductVersion: $(cat "$LAUNCHER/VERSION")" \
+                'Icons: 16 24 32 48 64 256'; do
+        grep -qx "$want" "$dir.version.txt" || { echo "check: the resources lack '$want'" >&2; exit 1; }
+    done
+    grep -E '^(ProductName|FileDescription|ProductVersion|CompanyName|Icons):' "$dir.version.txt" | sed 's/^/  /'
+    grep -q 'level="asInvoker"' "$dir.version.txt" && grep -q 'PerMonitorV2' "$dir.version.txt" \
+        && grep -q '8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a' "$dir.version.txt" \
+        || { echo "check: the manifest is not ours" >&2; exit 1; }
+    echo "check: manifest: asInvoker, Windows 10 and 11, PerMonitorV2"
+}
+
+# Avalonia's headless UI tests need one thread per process: the two test projects run one after the other.
+run_tests() {
+    use_sdk
+    locked "$SLN"
+    dotnet build "$SLN" -c Release --no-restore -v:q -nologo
+    dotnet test --project "$LAUNCHER/tests/SSX3Plus.Tests" -c Release --no-build
+    SSX3PLUS_SHOTS=${SSX3PLUS_SHOTS:-$LAUNCHER/out/shots} \
+        dotnet test --project "$LAUNCHER/tests/SSX3Plus.UiTests" -c Release --no-build
+}
+
+cmd=${1:-build}; shift || true
+case $cmd in
+    dotnet) use_sdk; exec dotnet "$@" ;;
+    restore) use_sdk; dotnet restore "$SLN" --force-evaluate ;;
+    build) use_sdk; locked "$SLN"; dotnet build "$SLN" -c Release --no-restore ;;
+    test) run_tests ;;
+    goldens) SSX3PLUS_ACCEPT_GOLDENS="$LAUNCHER/tests/SSX3Plus.UiTests/goldens.txt" run_tests ;;
+    publish) use_sdk; out=$(realpath -m "${1:-$LAUNCHER/out/publish}"); publish "$out"; check "$out" ;;
+    check) check "$(realpath "$1")" ;;
+    repro)
+        use_sdk
+        tmp=$(mktemp -d "${TMPDIR:-/tmp}/ssx3plus-repro.XXXXXX")
+        for n in a b; do
+            # different folders and different depths: no build path may leak. launcher/ as tracked, with the brand
+            # it takes from the fork (tools/pc/brand/ and win_icon.py), in the same layout
+            mkdir -p "$tmp/$n/x$n/launcher" "$tmp/$n/x$n/tools/pc"
+            (cd "$LAUNCHER" && git ls-files -co --exclude-standard . | tar -cf - -T -) \
+                | tar -xf - -C "$tmp/$n/x$n/launcher"
+            cp -r "$LAUNCHER/../tools/pc/brand" "$LAUNCHER/../tools/pc/win_icon.py" "$tmp/$n/x$n/tools/pc/"
+            publish "$tmp/$n/out" "$tmp/$n/x$n/launcher"
+        done
+        if diff -r "$tmp/a/out" "$tmp/b/out" >/dev/null; then
+            echo "repro: byte-identical ($(cd "$tmp/a/out" && sha256sum SSX3Plus.exe | cut -c1-16) SSX3Plus.exe)"
+            rm -rf -- "${tmp:?}"
+        else
+            echo "repro: FAIL: the publishes differ ($tmp; the exe's differing bytes below)" >&2
+            cmp -l "$tmp/a/out/SSX3Plus.exe" "$tmp/b/out/SSX3Plus.exe" | wc -l >&2; exit 1
+        fi
+        ;;
+    standin)
+        mkdir -p "$LAUNCHER/out/standin"
+        "$LLVM/x86_64-w64-mingw32-clang" -O2 -Wall -Werror -municode -mwindows -static \
+            -o "$LAUNCHER/out/standin/ssx3.exe" "$LAUNCHER/tests/standin/standin.c"
+        echo "standin: $LAUNCHER/out/standin/ssx3.exe"
+        ;;
+    scrub)
+        out=$LAUNCHER/out/scrub; mkdir -p "$out"
+        # logfile.c as the game compiles it (its own warnings are the game's checks' business: -w here)
+        cc -O1 -w -pthread -c -o "$out/logfile.o" "$FORK/host/plat/logfile.c"
+        cc -O1 -Wall -Werror -pthread -I"$FORK/host/plat" -o "$out/scrub_check" \
+            "$LAUNCHER/tests/scrub/scrub_check.c" "$out/logfile.o"
+        "$out/scrub_check" "$LAUNCHER/tests/scrub/scrub_vectors.txt" linux
+        "$LLVM/x86_64-w64-mingw32-clang" -O1 -w -c -o "$out/logfile.obj" "$FORK/host/plat/logfile.c"
+        "$LLVM/x86_64-w64-mingw32-clang" -O1 -Wall -Werror -I"$FORK/host/plat" -o "$out/scrub_check.exe" \
+            "$LAUNCHER/tests/scrub/scrub_check.c" "$out/logfile.obj" -static -lpthread
+        if [ -e /proc/sys/fs/binfmt_misc/WSLInterop ]; then
+            win=$(cd /tmp && cmd.exe /c echo %TEMP% 2>/dev/null | tr -d '\r'); wdir=$(wslpath "$win")/ssx3plus-scrub-$$
+            mkdir -p "$wdir" && cp "$out/scrub_check.exe" "$LAUNCHER/tests/scrub/scrub_vectors.txt" "$wdir/"
+            rc=0; (cd "$wdir" && ./scrub_check.exe scrub_vectors.txt windows) || rc=$?
+            rm -rf -- "${wdir:?}"; [ $rc -eq 0 ] || exit $rc
+        else
+            echo "scrub: the Windows rule not run (no WSL interop)"
+        fi
+        ;;
+    vuln)
+        use_sdk
+        res=$(dotnet list "$SLN" package --vulnerable --include-transitive 2>&1); echo "$res"
+        if grep -q 'has the following vulnerable packages' <<<"$res"; then echo "vuln: FAIL" >&2; exit 1; fi
+        echo "vuln: none"
+        ;;
+    *) sed -n '2,/^set -euo/p' "$0" | grep '^#' >&2; exit 2 ;;
+esac

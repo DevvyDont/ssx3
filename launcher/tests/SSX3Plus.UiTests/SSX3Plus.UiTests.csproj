@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Round L1a (DESIGN.md 8.2, test 3): the screens rendered off screen by Avalonia's headless platform with Skia,
+       compared with goldens.txt; the focus paths by the pad's actions and the keyboard. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Skia" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/SSX3Plus.Launcher/SSX3Plus.Launcher.csproj" />
+    <None Include="goldens.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,98 @@
+// The game's start and its end (DESIGN.md 5.1, 5.4). CreateProcessW through Process.Start: game\<id>\ssx3.exe, its
+// folder as the working directory, not suspended (Process.Start never passes CREATE_SUSPENDED), the launcher's
+// environment plus SSX3_LAUNCHER and SSX3_CRASH_DIR, no arguments. The launcher keeps the process's handle (Play is
+// greyed while it runs) and never ends it: closing the launcher leaves the game running (no job object).
+using System.Diagnostics;
+using System.Globalization;
+
+namespace SSX3Plus.Core;
+
+/// <summary>How a game run ended.</summary>
+public enum GameEnd
+{
+    /// <summary>Exit code 0.</summary>
+    Normal,
+    /// <summary>Exit code 3: the disc check failed (host/clean/discdata.c EXIT_DISC); L1b opens Discs.</summary>
+    DiscCheckFailed,
+    /// <summary>Exit code 20: the game asked for an update (L1b's "Close and update").</summary>
+    UpdateRequested,
+    /// <summary>An NTSTATUS error code: the game's crash handler (wincrash.c) ends the process with it.</summary>
+    Crashed,
+    /// <summary>Any other code (ended from Task Manager, a fatal message box, ...).</summary>
+    Other,
+}
+
+/// <summary>A game run's outcome: its kind, the exit code, and for a crash the code's name.</summary>
+public sealed record GameOutcome(GameEnd Kind, int Code, string? CrashName)
+{
+    /// <summary>The exit code's meaning.</summary>
+    public static GameOutcome FromExitCode(int code)
+    {
+        uint u = unchecked((uint)code);
+        return code switch {
+            0 => new(GameEnd.Normal, code, null),
+            3 => new(GameEnd.DiscCheckFailed, code, null),
+            20 => new(GameEnd.UpdateRequested, code, null),
+            _ when u is >= 0xC0000000u and < 0xFFFFFFFFu || u == 0x80000003u
+                => new(GameEnd.Crashed, code, CrashNameOf(u)),
+            _ => new(GameEnd.Other, code, null),
+        };
+    }
+
+    /// <summary>The code as Windows writes it: hex for an NTSTATUS, decimal otherwise.</summary>
+    public string CodeText => Kind == GameEnd.Crashed
+        ? "0x" + unchecked((uint)Code).ToString("X8", CultureInfo.InvariantCulture)
+        : Code.ToString(CultureInfo.InvariantCulture);
+
+    static string? CrashNameOf(uint u) => u switch {
+        0xC0000005 => "access violation",
+        0xC00000FD => "stack overflow",
+        0xC0000409 => "a security check failed",
+        0xC000001D => "illegal instruction",
+        0xC0000096 => "privileged instruction",
+        0xC0000094 => "integer division by zero",
+        0xC0000374 => "heap corruption",
+        0xC000008E or 0xC000008F or 0xC0000090 or 0xC0000091 or 0xC0000092 or 0xC0000093 => "floating-point error",
+        0xC0000135 => "a DLL it needs was not found",
+        0xC0000142 => "a DLL failed to start",
+        0x80000003 => "breakpoint",
+        _ => null,
+    };
+}
+
+/// <summary>A game the launcher started: its process, held until it ends.</summary>
+public sealed class GameRun : IDisposable
+{
+    readonly Process _p;
+
+    GameRun(Process p) => _p = p;
+
+    public int ProcessId => _p.Id;
+
+    /// <summary>The environment the launcher adds (DESIGN.md 5.1); nothing is removed: a developer's variables
+    /// still reach the game.</summary>
+    public static IReadOnlyDictionary<string, string> AddedEnvironment(string launcherVersion, string crashDir) =>
+        new Dictionary<string, string> { ["SSX3_LAUNCHER"] = launcherVersion, ["SSX3_CRASH_DIR"] = crashDir };
+
+    /// <summary>Starts <paramref name="exe"/> in its own folder with the added environment.</summary>
+    public static GameRun Start(string exe, string launcherVersion, string crashDir)
+    {
+        Directory.CreateDirectory(crashDir);
+        var psi = new ProcessStartInfo(exe) {
+            WorkingDirectory = Path.GetDirectoryName(exe)!,
+            UseShellExecute = false,
+        };
+        foreach (var (k, v) in AddedEnvironment(launcherVersion, crashDir))
+            psi.Environment[k] = v;
+        return new GameRun(Process.Start(psi) ?? throw new InvalidOperationException("the game did not start"));
+    }
+
+    /// <summary>Waits for the game to end.</summary>
+    public async Task<GameOutcome> WaitAsync(CancellationToken ct = default)
+    {
+        await _p.WaitForExitAsync(ct).ConfigureAwait(false);
+        return GameOutcome.FromExitCode(_p.ExitCode);
+    }
+
+    public void Dispose() => _p.Dispose();
+}

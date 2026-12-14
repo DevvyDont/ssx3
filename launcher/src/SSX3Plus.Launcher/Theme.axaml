@@ -1,0 +1,235 @@
+<!-- The Hub look (WEB.md 6.3's tokens, as the mockups' CSS has them; round LD2's spike): colours, fonts, and the
+     control themes for the PLAY plate, the buttons, the cards and the settings' rows, with the focus ring and glow. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:SSX3Plus.Launcher.Controls">
+  <Styles.Resources>
+    <FontFamily x:Key="Audiowide">avares://SSX3Plus/Assets/Fonts#Audiowide</FontFamily>
+    <FontFamily x:Key="Saira">avares://SSX3Plus/Assets/Fonts#Saira</FontFamily>
+    <SolidColorBrush x:Key="Ink" Color="#EAF7FF" />
+    <SolidColorBrush x:Key="Muted" Color="#A9D6EA" />
+    <SolidColorBrush x:Key="Soft" Color="#BFE3F2" />
+    <SolidColorBrush x:Key="Caption" Color="#9FD3EA" />
+    <SolidColorBrush x:Key="Orange" Color="#FF6A22" />
+    <SolidColorBrush x:Key="Lime" Color="#B8F03C" />
+    <SolidColorBrush x:Key="Night" Color="#04141E" />
+    <SolidColorBrush x:Key="PanelLine" Color="#5278D6F5" />
+    <SolidColorBrush x:Key="TopLight" Color="#38C8F0FF" />
+    <SolidColorBrush x:Key="BarLine" Color="#2E78D6F5" />
+    <SolidColorBrush x:Key="Rule" Color="#2678D6F5" />
+    <SolidColorBrush x:Key="White" Color="#FFFFFF" />
+    <LinearGradientBrush x:Key="Panel" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#E6104660" Offset="0" />
+      <GradientStop Color="#F00E2030" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="Warn" Color="#FFB13C" />
+    <SolidColorBrush x:Key="Bad" Color="#FF6A5C" />
+    <LinearGradientBrush x:Key="PlateOff" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#3E5868" Offset="0" />
+      <GradientStop Color="#2C4250" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Plate" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#EE5A14" Offset="0" />
+      <GradientStop Color="#D4470C" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- The PLAY plate: orange, Audiowide; focused: a 3 px white edge outside the cut shape and an orange glow. -->
+    <ControlTheme x:Key="PlateButton" TargetType="Button">
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+      <Setter Property="ClipToBounds" Value="False" /> <!-- Button clips by default: the ring and glow lie outside -->
+      <Setter Property="Foreground" Value="{StaticResource White}" />
+      <Setter Property="FontFamily" Value="{StaticResource Audiowide}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <c:Chamfer Name="PART_Shape" Cut="24" Fill="{StaticResource Plate}" RingThickness="3" RingOffset="1.5"
+                       Inset="24" Margin="-24" />
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:focus /template/ c|Chamfer#PART_Shape">
+        <Setter Property="Ring" Value="{StaticResource White}" />
+        <Setter Property="Glow" Value="#C0FF8638" />
+        <Setter Property="GlowRadius" Value="18" />
+      </Style>
+      <Style Selector="^:pointerover /template/ c|Chamfer#PART_Shape">
+        <Setter Property="Opacity" Value="0.94" />
+      </Style>
+      <!-- Greyed while a game runs (DESIGN.md 5.2) -->
+      <Style Selector="^:disabled /template/ c|Chamfer#PART_Shape">
+        <Setter Property="Fill" Value="{StaticResource PlateOff}" />
+        <Setter Property="Ring" Value="{x:Null}" />
+        <Setter Property="GlowRadius" Value="0" />
+      </Style>
+      <Style Selector="^:disabled">
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+      </Style>
+    </ControlTheme>
+
+    <!-- A settings row (mockup 04): the label, the value, an optional action; focused: a 2 px white frame. -->
+    <ControlTheme x:Key="RowButton" TargetType="Button">
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+      <Setter Property="ClipToBounds" Value="False" />
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+      <Setter Property="FontFamily" Value="{StaticResource Saira}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="MinHeight" Value="56" />
+      <Setter Property="Padding" Value="26,0" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <Border Name="PART_Rule" BorderBrush="{StaticResource Rule}" BorderThickness="0,0,0,1" />
+            <Border Name="PART_Ring" BorderBrush="Transparent" BorderThickness="2" Margin="-18,-1,-18,0" />
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
+                              HorizontalContentAlignment="Stretch" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:focus /template/ Border#PART_Ring">
+        <Setter Property="BorderBrush" Value="{StaticResource White}" />
+      </Style>
+      <Style Selector="^:pointerover /template/ Border#PART_Rule">
+        <Setter Property="Background" Value="#1478D6F5" />
+      </Style>
+    </ControlTheme>
+
+    <!-- A secondary button (Settings, Discs, Logs folder, Quit): a faint cyan fill, a 1 px line, 10 px cuts. -->
+    <ControlTheme x:Key="HubButton" TargetType="Button">
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+      <Setter Property="ClipToBounds" Value="False" /> <!-- Button clips by default: the ring and glow lie outside -->
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+      <Setter Property="FontFamily" Value="{StaticResource Saira}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="Height" Value="42" />
+      <Setter Property="Padding" Value="22,0" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <c:Chamfer Name="PART_Shape" Cut="10" Fill="#1A78D6F5" Line="{StaticResource PanelLine}" Inset="24"
+                       Margin="-24" />
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              Padding="{TemplateBinding Padding}" VerticalAlignment="Center" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:focus /template/ c|Chamfer#PART_Shape">
+        <Setter Property="Ring" Value="{StaticResource White}" />
+        <Setter Property="Glow" Value="#9078D6F5" />
+        <Setter Property="GlowRadius" Value="22" />
+      </Style>
+    </ControlTheme>
+
+    <!-- A pack's card: a panel that can be focused (it opens the pack's page). -->
+    <ControlTheme x:Key="CardButton" TargetType="Button">
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+      <Setter Property="ClipToBounds" Value="False" /> <!-- Button clips by default: the ring and glow lie outside -->
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Padding" Value="18,14" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <c:Chamfer Name="PART_Shape" Cut="14" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+                       TopLight="{StaticResource TopLight}" Inset="24" Margin="-24" />
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              Padding="{TemplateBinding Padding}" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:focus /template/ c|Chamfer#PART_Shape">
+        <Setter Property="Ring" Value="{StaticResource White}" />
+        <Setter Property="Glow" Value="#9078D6F5" />
+        <Setter Property="GlowRadius" Value="22" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
+
+  <Style Selector="TextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource Saira}" />
+    <Setter Property="Foreground" Value="{StaticResource Ink}" />
+  </Style>
+  <Style Selector="TextBlock.h2">
+    <Setter Property="FontFamily" Value="{StaticResource Audiowide}" />
+    <Setter Property="FontSize" Value="21" />
+    <Setter Property="LetterSpacing" Value="0.3" />
+  </Style>
+  <Style Selector="TextBlock.mut">
+    <Setter Property="Foreground" Value="{StaticResource Muted}" />
+  </Style>
+  <Style Selector="TextBlock.ok">
+    <Setter Property="Foreground" Value="{StaticResource Lime}" />
+  </Style>
+  <Style Selector="TextBlock.warn">
+    <Setter Property="Foreground" Value="{StaticResource Warn}" />
+  </Style>
+  <Style Selector="TextBlock.bad">
+    <Setter Property="Foreground" Value="{StaticResource Bad}" />
+  </Style>
+  <Style Selector="TextBlock.h1">
+    <Setter Property="FontFamily" Value="{StaticResource Audiowide}" />
+    <Setter Property="FontSize" Value="34" />
+  </Style>
+  <Style Selector="TextBlock.tab">
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="Foreground" Value="{StaticResource Muted}" />
+  </Style>
+  <Style Selector="TextBlock.tab.on">
+    <Setter Property="Foreground" Value="{StaticResource Ink}" />
+  </Style>
+  <Style Selector="TextBlock.rowlabel">
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontSize" Value="17" />
+  </Style>
+  <Style Selector="TextBlock.rowvalue">
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="Foreground" Value="{StaticResource Soft}" />
+  </Style>
+  <Style Selector="Border.chip">
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Background" Value="#80020A12" />
+    <Setter Property="BorderBrush" Value="{StaticResource PanelLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="14,4" />
+  </Style>
+  <Style Selector="Border.chip TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Foreground" Value="{StaticResource Soft}" />
+  </Style>
+  <Style Selector="Border.glyph">
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="MinWidth" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Background" Value="{StaticResource Soft}" />
+    <Setter Property="Margin" Value="0,0,8,0" />
+  </Style>
+  <Style Selector="Border.glyph TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource Night}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.key">
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="Padding" Value="7,0" />
+    <Setter Property="BorderBrush" Value="{StaticResource Soft}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Margin" Value="0,0,8,0" />
+  </Style>
+  <Style Selector="Border.key TextBlock">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource Soft}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+</Styles>

@@ -1,0 +1,15 @@
+<Project>
+  <!-- Avalonia.BuildServices sends build-time usage data from every build (its README). The launcher sends nothing:
+       build.sh sets AVALONIA_TELEMETRY_OPTOUT=1 (allowed without a paid licence, the same README), and this empty
+       target replaces the package's AvaloniaStats target, so the task never runs (MSBuild logs "Overriding target
+       AvaloniaStats"). Round LD2's spike measured both. -->
+  <Target Name="AvaloniaStats" />
+
+  <!-- No .pdb is ever published (DESIGN.md 4.4): DebugType none covers ours; the native packages' own symbol files
+       (libSkiaSharp.pdb, libHarfBuzzSharp.pdb: 105 MB, round LR) are dropped here. -->
+  <Target Name="SSX3PlusDropPdbs" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+</Project>

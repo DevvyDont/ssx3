@@ -1,0 +1,5 @@
+# Round L1a: build outputs and test results (launcher/build.sh)
+bin/
+obj/
+out/
+TestResults/

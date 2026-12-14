@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SSX3Plus.Core/SSX3Plus.Core.csproj" />
+    <Project Path="src/SSX3Plus.Launcher/SSX3Plus.Launcher.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SSX3Plus.Tests/SSX3Plus.Tests.csproj" />
+    <Project Path="tests/SSX3Plus.UiTests/SSX3Plus.UiTests.csproj" />
+  </Folder>
+</Solution>

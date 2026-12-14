@@ -1,0 +1,105 @@
+// SSX3Plus.exe, the SSX3+ Launcher (notes/launcher/DESIGN.md; round L1a: its base). Program.Main takes the
+// per-install lock before any window exists: a second start of the same install asks the first one to show its
+// window (the Show event) and exits; when the first can't be asked (another Windows session) the window shows the
+// "already open" screen.
+using System.Diagnostics;
+using System.Reflection;
+using Avalonia;
+
+namespace SSX3Plus.Launcher;
+
+public static class Program
+{
+    /// <summary>The running launcher's session (null in the UI tests).</summary>
+    public static LauncherSession? Session { get; private set; }
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        var opts = Options.Parse(args, Environment.GetEnvironmentVariable("SSX3PLUS_TEST") == "1");
+        using var session = LauncherSession.Start(opts, Version);
+        if (session.ExitNow)
+            return 0;
+        Session = session;
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+
+    /// <summary>launcher/VERSION, as the build wrote it into the assembly.</summary>
+    public static string Version { get; } =
+        typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? "0.0.0";
+
+    /// <summary>The update source a release build compiles in (SSX3PLUS_ORIGIN at publish), or "".</summary>
+    public static string CompiledOrigin { get; } =
+        typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "SSX3PlusOrigin")?.Value ?? "";
+
+    /// <summary>Milliseconds since Windows created this process (the first frame's measurement).</summary>
+    public static double SinceProcessStart() =>
+        (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
+}
+
+/// <summary>The command line. The test switches count only with SSX3PLUS_TEST=1 in the environment (the Windows
+/// tests, DESIGN.md 8.2 test 4); a player's launcher ignores them.</summary>
+public sealed class Options
+{
+    /// <summary>--install DIR: the install folder (default: the exe's).</summary>
+    public string? Install;
+    /// <summary>--background: off screen, never activated, no taskbar button (a test beside the user's work).</summary>
+    public bool Background;
+    /// <summary>--shot PATH: the window as a PNG, after the first frame (or after the game's end, with
+    /// --exit-after-game).</summary>
+    public string? ShotPath;
+    /// <summary>--exit: quit after the shot.</summary>
+    public bool Exit;
+    /// <summary>--auto-play: press Play once the home screen shows.</summary>
+    public bool AutoPlay;
+    /// <summary>--quit-after-start: quit right after the game started (the game must keep running).</summary>
+    public bool QuitAfterStart;
+    /// <summary>--exit-after-game: quit once the game ended and its outcome shows.</summary>
+    public bool ExitAfterGame;
+    /// <summary>--hold MS: quit after MS milliseconds.</summary>
+    public int HoldMs;
+    /// <summary>--pad-selftest: an SDL3 virtual gamepad: a press while the window is not active does nothing, then
+    /// D-pad down and right move the focus.</summary>
+    public bool PadSelfTest;
+    /// <summary>The switches given that only tests may use, for the log.</summary>
+    public readonly List<string> TestSwitches = [];
+    /// <summary>Switches ignored (not a test run, or unknown).</summary>
+    public readonly List<string> Ignored = [];
+
+    public bool IsTest => TestSwitches.Count > 0;
+
+    public static Options Parse(string[] args, bool testsAllowed)
+    {
+        var o = new Options();
+        for (int i = 0; i < args.Length; i++) {
+            string a = args[i];
+            string? Next() => i + 1 < args.Length ? args[++i] : null;
+            if (a == "--updated") {                 // L1c's self-update handover (DESIGN.md 2.6): not yet
+                o.Ignored.Add($"{a} {Next()}");
+                continue;
+            }
+            if (!testsAllowed) {
+                o.Ignored.Add(a);
+                continue;
+            }
+            switch (a) {
+                case "--install": o.Install = Next(); break;
+                case "--background": o.Background = true; break;
+                case "--shot": o.ShotPath = Next(); break;
+                case "--exit": o.Exit = true; break;
+                case "--auto-play": o.AutoPlay = true; break;
+                case "--quit-after-start": o.QuitAfterStart = true; break;
+                case "--exit-after-game": o.ExitAfterGame = true; break;
+                case "--hold": o.HoldMs = int.TryParse(Next(), out int ms) ? ms : 0; break;
+                case "--pad-selftest": o.PadSelfTest = true; break;
+                default: o.Ignored.Add(a); continue;
+            }
+            o.TestSwitches.Add(a);
+        }
+        return o;
+    }
+}

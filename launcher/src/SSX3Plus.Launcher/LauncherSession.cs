@@ -1,0 +1,362 @@
+// The running launcher (DESIGN.md 5, 8.2): its install and data folders, the log, the per-install lock, the Show
+// event, running.txt, the player's settings, the online status, and Play: the game started with the launcher's
+// environment, its process held, the window hidden to the notification area (or minimized) while it runs and back
+// with the outcome when it ends.
+using System.ComponentModel;
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Platform;
+using Avalonia.Threading;
+using SSX3Plus.Core;
+using SSX3Plus.Launcher.Pad;
+
+namespace SSX3Plus.Launcher;
+
+/// <summary>The launcher's state and its actions.</summary>
+public sealed class LauncherSession : ILauncherActions, IDisposable
+{
+    readonly Options _o;
+    readonly InstallLayout _layout;
+    readonly LauncherLog _log;
+    readonly InstallLock? _lock;
+    readonly ShowSignal? _show;
+    readonly Uri? _origin;
+    readonly string _version;
+    MainWindow? _w;
+    IClassicDesktopStyleApplicationLifetime? _desktop;
+    TrayIcon? _tray;
+    GameRun? _game;
+    PadInput? _pad;
+    bool _firstFrame;
+
+    /// <summary>A second start that handed over to the first launcher: Main returns at once.</summary>
+    public bool ExitNow { get; }
+    public ScreenModel Model { get; } = new();
+
+    LauncherSession(Options o, string version)
+    {
+        _o = o;
+        _version = version;
+        var root = o.Install ?? AppContext.BaseDirectory;
+        _layout = InstallLayout.ForRoot(root);
+        _log = LauncherLog.Open(_layout.LogsDir, LogScrub.ForThisPlatform(), DateTime.Now);
+        _log.Line($"SSX3+ Launcher {version} (pid {Environment.ProcessId}); install {_layout.Root} (id {_layout.Id})");
+        _log.Line($"data: {_layout.Roaming}; {_layout.Local}");
+        if (o.IsTest)
+            _log.Line("test switches: " + string.Join(' ', o.TestSwitches));
+        if (o.Ignored.Count > 0)
+            _log.Line("ignored on the command line: " + string.Join(' ', o.Ignored));
+
+        // One launcher per install (DESIGN.md 5.2): a second start shows the first one's window and exits.
+        _lock = InstallLock.TryAcquire(_layout.LockPath, TimeSpan.Zero);
+        if (_lock is null && ShowSignal.TrySignal(_layout.Id)) {
+            _log.Line("already open: the launcher holding this install was asked to show its window; exiting");
+            ExitNow = true;
+            return;
+        }
+        _lock ??= InstallLock.TryAcquire(_layout.LockPath, TimeSpan.FromSeconds(2));
+        if (_lock is null && ShowSignal.TrySignal(_layout.Id)) {
+            _log.Line("already open (after 2 s): the first launcher was asked to show its window; exiting");
+            ExitNow = true;
+            return;
+        }
+        if (_lock is null) {
+            _log.Line("already open elsewhere: launcher.lock is held and no launcher of this session answers");
+            Model.AlreadyOpen = true;
+        } else {
+            _show = ShowSignal.Create(_layout.Id, () => Dispatcher.UIThread.Post(BringForward));
+            if (RunningMarker.Begin(_layout.RunningPath, DateTime.Now))
+                _log.Line("running.txt was left behind: the last launcher ended uncleanly (L1c checks every file)");
+        }
+
+        Model.LauncherVersion = version;
+        Model.InstallDir = _layout.Root;
+        Model.RoamingDir = _layout.Roaming;
+        Model.LogsDir = _layout.LogsDir;
+        Model.CrashDir = _layout.CrashDir;
+        try {
+            Model.Settings = LauncherSettings.Read(_layout.SettingsPath);
+        } catch (MalformedFileException e) {
+            _log.Line($"launcher.ini: {e.Message}; the defaults are used until Settings writes it again");
+        }
+        Model.Installed = Installed.Read(_layout);
+        _log.Line(Model.Installed.Status == InstallStatus.Ready
+            ? $"installed: {Model.Installed.State!.Game} ({Model.Installed.Label}), channel "
+              + $"{Model.Installed.State.Channel}, seq {Model.Installed.State.Seq}"
+            : $"not ready: {Model.Installed.Status}: {Model.Installed.Problem}");
+        _origin = StatusClient.ResolveOrigin(Program.CompiledOrigin,
+                                             Environment.GetEnvironmentVariable("SSX3PLUS_ORIGIN"));
+        _log.Line(_origin is null ? "online status: no origin (development builds: SSX3PLUS_ORIGIN)"
+                                  : Program.CompiledOrigin.Length > 0 ? "online status: the compiled-in origin"
+                                                                      : "online status: SSX3PLUS_ORIGIN");
+    }
+
+    public static LauncherSession Start(Options o, string version) => new(o, version);
+
+    /// <summary>The main window, with the session's model and actions (App's framework init).</summary>
+    public MainWindow CreateWindow(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        _desktop = desktop;
+        var w = _w = new MainWindow(Model, this);
+        if (_o.Background) {
+            w.WindowStartupLocation = WindowStartupLocation.Manual;
+            w.Position = new PixelPoint(-4000, -4000);
+            w.ShowActivated = false;
+            w.ShowInTaskbar = false;
+        }
+        w.Opened += (_, _) => {
+            w.FocusFirst();
+            w.RequestAnimationFrame(_ => FirstFrame());
+        };
+        w.Closed += (_, _) => _log.Line("the window closed");
+        _ = RefreshStatusAsync();
+        return w;
+    }
+
+    void FirstFrame()
+    {
+        if (_firstFrame || _w is null)
+            return;
+        _firstFrame = true;
+        _log.Line($"first frame: {Program.SinceProcessStart():F0} ms after the process started; focus "
+                  + $"{_w.FocusedName}; working set {Environment.WorkingSet / 1048576} MB");
+        _pad = new PadInput(() => _w.IsActive, _w.Do, _log.Line, _o.PadSelfTest);
+        if (_o.PadSelfTest)
+            _ = PadSelfTest();
+        else if (_o.AutoPlay)
+            Play();
+        else if (_o.ShotPath is not null && !_o.ExitAfterGame)
+            DispatcherTimer.RunOnce(() => { ShotNow(); if (_o.Exit) Quit(); }, TimeSpan.FromMilliseconds(300));
+        if (_o.HoldMs > 0)
+            DispatcherTimer.RunOnce(() => { _log.Line("test: --hold ended"); Quit(); },
+                                    TimeSpan.FromMilliseconds(_o.HoldMs));
+    }
+
+    void ShotNow()
+    {
+        if (_o.ShotPath is { } p && _w is not null) {
+            _w.Shot(p);
+            _log.Line($"test: shot {Path.GetFileName(p)}");
+        }
+    }
+
+    // A second start of this install set the Show event (DESIGN.md 5.2).
+    void BringForward()
+    {
+        _log.Line("show: a second start asked for the window");
+        if (_w is null)
+            return;
+        _w.Show();
+        if (_w.WindowState == WindowState.Minimized)
+            _w.WindowState = WindowState.Normal;
+        if (!_o.Background)
+            _w.Activate();
+    }
+
+    async Task RefreshStatusAsync()
+    {
+        var inst = Model.Installed;
+        if (_origin is null || inst.State is null) {
+            Model.Online = new OnlineStatus(OnlineState.NotConfigured);
+            _w?.Refresh();
+            return;
+        }
+        Model.Online = new OnlineStatus(OnlineState.Checking);
+        _w?.Refresh();
+        using var http = StatusClient.NewClient(_version);
+        var st = await StatusClient.FetchAsync(http, _origin, inst.State.Game, CancellationToken.None);
+        var counts = st.State == OnlineState.Open ? $", {st.Riders} riders, {st.Races} races" : "";
+        _log.Line($"online status: {st.State}{counts}");
+        Dispatcher.UIThread.Post(() => {
+            Model.Online = st;
+            _w?.Refresh();
+        });
+    }
+
+    /// <summary>Play (DESIGN.md 5.1): game\&lt;id&gt;\ssx3.exe from state.txt, not suspended, the launcher's
+    /// environment plus SSX3_LAUNCHER and SSX3_CRASH_DIR, its process held until it ends.</summary>
+    public void Play()
+    {
+        if (Model.GameRunning || Model.AlreadyOpen)
+            return;
+        var inst = Model.Installed = Installed.Read(_layout);
+        if (inst.Status != InstallStatus.Ready) {
+            _log.Line($"play: not ready: {inst.Problem}");
+            Model.Notice = Notice.NotReady(inst);
+            Refresh();
+            return;
+        }
+        try {
+            _game = GameRun.Start(inst.Exe!, _version, _layout.CrashDir);
+        } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException) {
+            _log.Line($"play: the game did not start: {e.Message}");
+            Model.Notice = Notice.StartFailed(e.Message);
+            Refresh();
+            return;
+        }
+        _log.Line($"play: started game\\{inst.State!.Game}\\ssx3.exe, pid {_game.ProcessId} (SSX3_LAUNCHER={_version}, "
+                  + $"SSX3_CRASH_DIR={_layout.CrashDir})");
+        Model.GameRunning = true;
+        Model.Notice = null;
+        Refresh();
+        _log.Line($"play: PLAY is {(_w?.PlayButton.IsEnabled == false ? "greyed" : "enabled")} while the game runs");
+        _ = WaitForGame(_game);
+        if (_o.QuitAfterStart) {
+            _log.Line("test: --quit-after-start: the launcher closes, the game keeps running");
+            Quit();
+            return;
+        }
+        WhileGameRuns(true);
+    }
+
+    async Task WaitForGame(GameRun run)
+    {
+        var outcome = await run.WaitAsync();
+        Dispatcher.UIThread.Post(() => {
+            _log.Line($"play: the game ended: {outcome.Kind}, code {outcome.CodeText}"
+                      + (outcome.CrashName is null ? "" : $" ({outcome.CrashName})"));
+            run.Dispose();
+            _game = null;
+            Model.GameRunning = false;
+            Model.Notice = Notice.ForOutcome(outcome);
+            WhileGameRuns(false);
+            Refresh();
+            _w?.FocusFirst();
+            _ = RefreshStatusAsync();
+            if (_o.ExitAfterGame)
+                DispatcherTimer.RunOnce(() => { ShotNow(); Quit(); }, TimeSpan.FromMilliseconds(500));
+        });
+    }
+
+    // While the game runs the window hides to the notification area (or minimizes: Settings > General), and comes
+    // back when it ends (DESIGN.md 5.3).
+    void WhileGameRuns(bool running)
+    {
+        if (_w is null)
+            return;
+        if (running) {
+            if (Model.Settings.WhilePlaying == WhilePlaying.Minimize) {
+                _w.WindowState = WindowState.Minimized;
+                _log.Line("while playing: minimized");
+                return;
+            }
+            Tray().IsVisible = true;
+            _w.Hide();
+            _log.Line("while playing: hidden to the notification area");
+            return;
+        }
+        if (_tray is not null)
+            _tray.IsVisible = false;
+        _w.Show();
+        if (_w.WindowState == WindowState.Minimized)
+            _w.WindowState = WindowState.Normal;
+        if (!_o.Background)
+            _w.Activate();
+    }
+
+    TrayIcon Tray()
+    {
+        if (_tray is not null)
+            return _tray;
+        _tray = new TrayIcon {
+            Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://SSX3Plus/Assets/Brand/ssx3plus.ico"))),
+            ToolTipText = "SSX3+ Launcher: SSX 3 is running",
+        };
+        _tray.Clicked += (_, _) => { _w?.Show(); _w?.Activate(); };
+        if (Application.Current is { } app)
+            TrayIcon.SetIcons(app, [_tray]);
+        return _tray;
+    }
+
+    void Refresh() => _w?.Refresh();
+
+    public void Quit()
+    {
+        _log.Line(Model.GameRunning ? "quit (the game keeps running)" : "quit");
+        if (_desktop is not null)
+            _desktop.Shutdown();
+        else
+            _w?.Close();
+    }
+
+    public void OpenFolder(string path)
+    {
+        try {
+            Directory.CreateDirectory(path);
+        } catch (IOException) {
+        } catch (UnauthorizedAccessException) {
+        }
+        if (_o.IsTest) {
+            _log.Line($"open folder: {path} (a test run: not opened)");
+            return;
+        }
+        _log.Line($"open folder: {path}");
+        try {
+            var psi = OperatingSystem.IsWindows() ? new ProcessStartInfo(path) { UseShellExecute = true }
+                                                  : new ProcessStartInfo("xdg-open") { ArgumentList = { path } };
+            Process.Start(psi)?.Dispose();
+        } catch (Exception e) when (e is Win32Exception or InvalidOperationException) {
+            _log.Line($"open folder: {e.Message}");
+        }
+    }
+
+    public void SaveSettings(LauncherSettings settings)
+    {
+        Model.Settings = settings;
+        try {
+            settings.Write(_layout.SettingsPath);
+            _log.Line($"settings: check_updates={(settings.CheckUpdates ? 1 : 0)}, "
+                      + $"while_playing={settings.WhilePlaying}");
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+            _log.Line($"settings: not saved: {e.Message}");
+        }
+    }
+
+    // The self-test (DESIGN.md 8.2 test 4): an SDL3 virtual gamepad, no real controller opened. First a press while
+    // the window is not active (the test window is never activated): the focus must stay; then, the focus rule
+    // lifted, D-pad down and right: PLAY -> Settings -> Logs folder.
+    async Task PadSelfTest()
+    {
+        if (_pad is not { Available: true } pad || _w is null) {
+            _log.Line("selftest: FAIL no SDL3");
+            Quit();
+            return;
+        }
+        bool attached = pad.AttachVirtual();
+        await Task.Delay(300);
+        var start = _w.FocusedName;
+        _log.Line($"selftest: window active {_w.IsActive}; focus {start}");
+        pad.Press(Sdl.ButtonDpadDown, true); await Task.Delay(100);
+        pad.Press(Sdl.ButtonDpadDown, false); await Task.Delay(150);
+        bool inactiveIgnored = !_w.IsActive && _w.FocusedName == start;
+        _log.Line($"selftest: a press while not active: focus {_w.FocusedName} "
+                  + (inactiveIgnored ? "(stayed: PASS)" : "(FAIL)"));
+        pad.IgnoreFocusRule = true;
+        var path = new List<string> { _w.FocusedName };
+        foreach (int button in new[] { Sdl.ButtonDpadDown, Sdl.ButtonDpadRight }) {
+            pad.Press(button, true); await Task.Delay(100);
+            pad.Press(button, false); await Task.Delay(150);
+            path.Add(_w.FocusedName);
+        }
+        bool ok = attached && inactiveIgnored && string.Join(">", path) == "PlayButton>SettingsButton>LogsButton";
+        _log.Line($"selftest: {(ok ? "PASS" : "FAIL")} focus {string.Join(" > ", path)}");
+        ShotNow();
+        Quit();
+    }
+
+    public void Dispose()
+    {
+        _pad?.Dispose();
+        _tray?.Dispose();
+        _show?.Dispose();
+        if (_lock is not null) {
+            RunningMarker.End(_layout.RunningPath);
+            _lock.Dispose();
+        }
+        if (!ExitNow)
+            _log.Line(_game is null ? "exit" : "exit (the game keeps running)");
+        _log.Dispose();
+    }
+}

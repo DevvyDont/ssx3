@@ -1,0 +1,55 @@
+// Round L1a (notes/launcher/DESIGN.md 8.2, test 4): the Windows tests' stand-in for ssx3.exe. A GUI-subsystem
+// program with no window: it writes what it was started with, waits, and exits with the code it is told, as the
+// game's crash handler ends the process with the exception's code (host/plat/wincrash.c). Built by
+// launcher/build.sh standin; copied into a scratch install as game\<id>\ssx3.exe.
+//   SSX3_STANDIN_OUT    the report's file (default: standin.txt beside the exe)
+//   SSX3_STANDIN_MS     how long it runs (default 1500 ms)
+//   SSX3_STANDIN_EXIT   its exit code, decimal or 0x hex (default 0)
+// The report: pid, the working directory, SSX3_LAUNCHER, SSX3_CRASH_DIR, and the arguments' count.
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <wchar.h>
+
+static void Env(FILE* f, const wchar_t* name)
+{
+    wchar_t v[1024];
+    DWORD n = GetEnvironmentVariableW(name, v, 1024);
+    fwprintf(f, L"%ls=%ls\n", name, n && n < 1024 ? v : L"(unset)");
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
+{
+    wchar_t out[MAX_PATH + 32], cwd[MAX_PATH], v[64];
+    DWORD ms = 1500, code = 0;
+    int argc = 0;
+    FILE* f;
+    (void)inst; (void)prev; (void)show;
+    LocalFree(CommandLineToArgvW(GetCommandLineW(), &argc));
+    if (!GetEnvironmentVariableW(L"SSX3_STANDIN_OUT", out, MAX_PATH)) {
+        DWORD n = GetModuleFileNameW(NULL, out, MAX_PATH);
+        while (n && out[n - 1] != L'\\')
+            n--;
+        wcscpy(out + n, L"standin.txt");
+    }
+    if (GetEnvironmentVariableW(L"SSX3_STANDIN_MS", v, 64))
+        ms = (DWORD)wcstoul(v, NULL, 0);
+    if (GetEnvironmentVariableW(L"SSX3_STANDIN_EXIT", v, 64))
+        code = (DWORD)wcstoul(v, NULL, 0);
+    GetCurrentDirectoryW(MAX_PATH, cwd);
+    f = _wfopen(out, L"w");
+    if (f) {
+        fwprintf(f, L"pid=%lu\ncwd=%ls\nargs=%d\n", (unsigned long)GetCurrentProcessId(), cwd, argc - 1);
+        Env(f, L"SSX3_LAUNCHER");
+        Env(f, L"SSX3_CRASH_DIR");
+        fwprintf(f, L"exit=0x%08lX\n", (unsigned long)code);
+        fclose(f);
+    }
+    Sleep(ms);
+    if (f && (f = _wfopen(out, L"a")) != NULL) {
+        fwprintf(f, L"ended=1\n");
+        fclose(f);
+    }
+    ExitProcess(code);
+    (void)cmd;
+}

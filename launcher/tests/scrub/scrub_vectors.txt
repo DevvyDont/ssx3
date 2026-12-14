@@ -1,0 +1,29 @@
+# The log scrub's shared vectors (round L1a; notes/launcher/DESIGN.md 1.1 rule 4): host/plat/logfile.c's rule
+# (launcher/build.sh scrub: tests/scrub/scrub_check.c, the Linux rule and, through llvm-mingw, the Windows one) and
+# the launcher's LogScrub (SSX3Plus.Tests) must both pass them. Tab-separated, UTF-8:
+#   needle<TAB>TEXT<TAB>REPLACEMENT              added in this order (logfile.c's PlatLogScrubAdd)
+#   line<TAB>INPUT<TAB>WINDOWS<TAB>LINUX            INPUT scrubbed by every needle: the Windows and the Linux result
+needle	C:\Users\Alice Smith	%USERPROFILE%
+needle	C:\Users\Alice Smith\Discs\SSX 3 (USA).iso	<disc>
+needle	D:\Games\Tricky.iso	<tricky disc>
+needle	/home/alice/	~
+needle	C:\Users\Alice Smith\\	%USERPROFILE%
+needle	ab	<short>
+needle	/home/alice/discs/ssx.cue	<ssx disc>
+needle	C:\Users\Jürgen	%USERPROFILE%
+needle	E:\seven	<7>
+needle	E:\eight	<8>
+needle	E:\nine	<9>
+line	log C:\Users\Alice Smith\AppData\SSX3	log %USERPROFILE%\AppData\SSX3	log %USERPROFILE%\AppData\SSX3
+line	c:/users/alice smith/discs/ssx 3 (usa).iso ok	<disc> ok	c:/users/alice smith/discs/ssx 3 (usa).iso ok
+line	disc C:\Users\Alice Smith\Discs\SSX 3 (USA).iso ok	disc <disc> ok	disc <disc> ok
+line	C:\USERS\ALICE SMITH	%USERPROFILE%	C:\USERS\ALICE SMITH
+line	/home/alice/discs/ssx.cue and /home/alice/x	<ssx disc> and ~/x	<ssx disc> and ~/x
+line	/HOME/ALICE/x	~/x	/HOME/ALICE/x
+line	\home\alice\x	~\x	\home\alice\x
+line	ab cd ab	ab cd ab	ab cd ab
+line	D:\Games\Tricky.iso.bak	<tricky disc>.bak	<tricky disc>.bak
+line	C:\Users\Jürgen\x	%USERPROFILE%\x	%USERPROFILE%\x
+line	C:\Users\JÜRGEN\x	C:\Users\JÜRGEN\x	C:\Users\JÜRGEN\x
+line	E:\nine and E:\eight and E:\Seven	E:\nine and <8> and <7>	E:\nine and <8> and E:\Seven
+line	C:\Users\Alice SmithX	%USERPROFILE%X	%USERPROFILE%X
