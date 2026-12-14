@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 65   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 66   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -149,6 +149,9 @@ COMPILER_VERSION = 65   # bumped when the output for the same IR changes (2: T2'
                         # crowd ferris wheel: pc/tracks/ogcrowds.cpp; round OM4, COMPILER.md 59)
                         # 65: the behaviour member's version 27: IR 1.54's effect nodes and ops (SSX 2000's conveyors:
                         # pc/tracks/machines.cpp; round OM5, COMPILER.md 60)
+                        # 66: an animated instance with one mesh node and a split collision part keeps its own
+                        # collision on a model with a node per part (own_split, split_model: SSX 2000's Megaplex
+                        # pillars, Merqury's gargoyles; round MB, COMPILER.md 61); other worlds unchanged
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
@@ -1030,7 +1033,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     def carrier(ci, mats):
         """The carrier of collide model @p ci with node matrices @p mats (OM.carrier_mats; None: identity nodes)."""
         if (ci, mats) not in carriers:
-            rid = (nmod + len(carriers)) << 8
+            rid = (nmod + len(carriers) + len(split_models)) << 8
             m = OM.carrier_model(rid, OM.carrier_boxes(coll_dec[ci], ir.collision["models"][ci]), mats)
             carriers[(ci, mats)] = (rid, m)
             out[0].append((T_MODEL, rid >> 8, O.encode_model(m)))
@@ -1080,28 +1083,92 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
                     return False
         return True
 
+    def own_split(t):
+        """Round MB (fork issue #79, COMPILER.md 61): an animated instance whose model has one mesh node and whose
+        record has several collide meshes, every one inside that node's box (OWN_MARGIN), as own_collision. The
+        importers split a source part over 256 vertices into consecutive meshes (ogobjects: each .wfx part;
+        world_objects._split_cmesh: Tricky's single-node models), so all of them are that node's: SSX 2000's collision
+        walk (0x21ed5c) tests .wfx part k in model mesh k's posed frame (OG.md 16.1). @return the part count, else 0."""
+        rec = ir.collision["records"][t[19]]
+        irm = models[t[17]]
+        mesh_nodes = [n for n in irm["nodes"] if n["parts"]]
+        boxes = OM.carrier_boxes(coll_dec[rec["model"]], ir.collision["models"][rec["model"]])
+        if len(mesh_nodes) != 1 or len(boxes) < 2 or nmodels[t[17]] is not None or \
+                len(irm["nodes"]) + len(boxes) - 1 > SPLIT_NODES_MAX:
+            return 0
+        vs = vert_src.get(t[17], verts)
+        n = mesh_nodes[0]
+        pts = [vs[p["first"] + k] for p in n["parts"] for k in range(sum(p["strips"]))]
+        tree = coll_dec[rec["model"]]["method"] == 3
+        for b in boxes:
+            for j in range(3):
+                lo, hi = min(v[j] for v in pts) - OWN_MARGIN, max(v[j] for v in pts) + OWN_MARGIN
+                if tree and not lo <= (b[j] + b[3 + j]) / 2 <= hi:
+                    return 0
+                if not tree and (b[j] < lo or b[3 + j] > hi):
+                    return 0
+        return len(boxes)
+
+    split_models = {}
+
+    def split_model(mi, ci, nparts):
+        """The model of an own_split instance (round MB, COMPILER.md 61): IR model @p mi with nparts - 1 copies of its
+        mesh node right after it, each with the node's parent, matrix and animation and an empty mesh (no contexts:
+        nothing drawn) whose box is collide mesh k's (collide model @p ci) + CARRIER_MARGIN, as a carrier node's. The
+        engine pairs the k-th mesh node with collide mesh k and tests it in that node's animated frame
+        (intersect_instanceIntersect, getInstAnimMats), and cAnimNode::makeAnimMats poses each copy as the node, so
+        every part moves with it. @return (rid, decoded model, vmaps, its anim_poses or None, its mesh node indices)."""
+        if (mi, ci) not in split_models:
+            irm = models[mi]
+            j = next(i for i, n in enumerate(irm["nodes"]) if n["parts"])
+            nodes = []
+            for i, n in enumerate(irm["nodes"]):
+                par = n["parent"]
+                nodes.append(dict(n, parent=par if par <= j else par + nparts - 1))
+                if i == j:
+                    nodes += [dict(nodes[-1], parts=[]) for _ in range(nparts - 1)]
+            irm2 = dict(irm, nodes=nodes)
+            rid = (nmod + len(carriers) + len(split_models)) << 8
+            m, vmaps = OM.model_from_ir(irm2, vert_src.get(mi, verts), None, rid,
+                                        [mat_rid[0][x] for x in irm["materials"]], ir.materials)
+            boxes = OM.carrier_boxes(coll_dec[ci], ir.collision["models"][ci])
+            for k in range(1, nparts):
+                b = boxes[k]
+                box = [b[q] - OM.CARRIER_MARGIN for q in range(3)] + [b[3 + q] + OM.CARRIER_MARGIN for q in range(3)]
+                d = m["nodes"][j + k]
+                d.pop("mesh_none", None)
+                d["mesh"] = {"box": [OM.fw(OM.f32(x)) for x in box], "flags": 0, "ctxs": []}
+            out[0].append((T_MODEL, rid >> 8, O.encode_model(m)))
+            split_models[(mi, ci)] = (rid, m, vmaps, OM.anim_poses(irm2) or None, list(range(j, j + nparts)))
+            stats["split_models"] = stats.get("split_models", 0) + 1
+        return split_models[(mi, ci)]
+
     node_recs = {}
 
-    def node_record(ri, mi):
+    def node_record(ri, mi, split=None):
         """The record of an instance that keeps its own collision (own_collision), its surfaces in its model's node
         order (round T5F12, COMPILER.md 37). The engine pairs collide mesh k with the k-th model node that has a mesh,
         but reads a part's surface, flags, bounce and grip by the node's own index i (intersect_instanceIntersect's
         GetPart(record, i) and the hit's Mesh = i; cRider::doObjectCollision's Surfaces[Mesh]). Records list theirs
         per collide mesh, so a model whose first node is a bare transform (Aloha's kicker and side-to-side barriers)
         read past them: the next record's header as a surface, no ride surface, a stray wall or report. Returns
-        @p ri when the mesh nodes come first, else a copy with one surface per node (a bare node's never read)."""
-        mesh = [i for i, n in enumerate(models[mi]["nodes"]) if n["parts"]]
+        @p ri when the mesh nodes come first, else a copy with one surface per node (a bare node's never read).
+        @p split: an own_split instance's split_model (its mesh nodes and node count)."""
+        if split is not None:
+            mesh, nnodes = split[4], len(split[1]["nodes"])
+        else:
+            mesh, nnodes = [i for i, n in enumerate(models[mi]["nodes"]) if n["parts"]], len(models[mi]["nodes"])
         if mesh == list(range(len(mesh))):
             return ri
-        if (ri, tuple(mesh)) not in node_recs:
+        if (ri, tuple(mesh), nnodes) not in node_recs:
             r = records[ri]
-            surfs = [list(BARE_SURFACE) for _ in models[mi]["nodes"]]
+            surfs = [list(BARE_SURFACE) for _ in range(nnodes)]
             for k, i in enumerate(mesh):
                 surfs[i] = list(r["surfaces"][k])
-            node_recs[(ri, tuple(mesh))] = len(records)
+            node_recs[(ri, tuple(mesh), nnodes)] = len(records)
             records.append(dict(r, surfaces=surfs))
             stats["node_records"] = stats.get("node_records", 0) + 1
-        return node_recs[(ri, tuple(mesh))]
+        return node_recs[(ri, tuple(mesh), nnodes)]
 
     hidden_recs = {}
 
@@ -1128,11 +1195,13 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
             stats["anim_boxes"] = stats.get("anim_boxes", 0) + (len(poses[mi]) > 0)
         return poses[mi] or None
 
-    def emit(t, nat_k, src, carried, mats=None):
+    def emit(t, nat_k, src, carried, mats=None, split=None):
         sec = t[20]
         if carried:
             rid, m = carrier(ir.collision["records"][t[19]]["model"], mats)
             vmaps = []
+        elif split is not None:
+            rid, m, vmaps = split[:3]
         else:
             rid, m, vmaps = placed[(sec, t[17])]
         idx = counts[sec]
@@ -1144,7 +1213,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
             if t[19] >= 0:
                 hit_of[src] = idx
         i = OM.instance_from_ir(t, ir.colors, nat_k, m, vmaps, idx << 8 | sec, sec, sec, rid,
-                                None if carried else poses_of(src, t[17], m))
+                                None if carried else split[3] if split is not None else poses_of(src, t[17], m))
         out[sec].append((T_INST, idx, O.encode_instance(i, m)))
         if sec == 0:
             if t[19] >= 0:
@@ -1155,14 +1224,24 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     for k, t in enumerate(instances):
         src = keep[k] if k < len(keep) else -1
         carry = carried(k, t)
-        if carry and t[17] >= 0 and (src in animated or src in rolled) and own_collision(t):
-            carry = False
-            stats["own_collision"] = stats.get("own_collision", 0) + 1
-            if src in rolled:
-                stats["rollers"] = stats.get("rollers", 0) + 1
-            t = t[:19] + (node_record(t[19], t[17]),) + t[20:]
-            if t[21] & I.IF_HIDDEN:
-                t = t[:19] + (hidden_record(t[19]),) + t[20:]
+        split = None
+        if carry and t[17] >= 0 and (src in animated or src in rolled):
+            own = own_collision(t)
+            nparts = 0 if own else own_split(t)
+            if nparts:
+                split = split_model(t[17], ir.collision["records"][t[19]]["model"], nparts)
+                stats["own_split"] = stats.get("own_split", 0) + 1
+            if own or nparts:
+                carry = False
+                stats["own_collision"] = stats.get("own_collision", 0) + 1
+                if src in rolled:
+                    stats["rollers"] = stats.get("rollers", 0) + 1
+                t = t[:19] + (node_record(t[19], t[17], split),) + t[20:]
+                if t[21] & I.IF_HIDDEN:
+                    t = t[:19] + (hidden_record(t[19]),) + t[20:]
+            else:
+                # its collision stays where it starts (a carrier twin) while its model moves: listed, none on the discs
+                stats["anim_static"] = stats.get("anim_static", 0) + 1
         if carry and t[17] >= 0:
             # the carrier's nodes sit where the drawn model's mesh nodes do (Tricky's placement: COMPILER.md 35.2)
             ci = ir.collision["records"][t[19]]["model"]
@@ -1170,7 +1249,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
             stats["carried_placed"] = stats.get("carried_placed", 0) + (mats is not None)
             extra.append((t[:17] + (-1, -1) + t[19:], src, mats))
             t = t[:19] + (-1,) + t[20:]
-        emit(t, ninst[k], src, carry and t[17] < 0)
+        emit(t, ninst[k], src, carry and t[17] < 0, split=split)
     for t, src, mats in extra:
         emit(t, None, src, True, mats)
     stats["instances_ir"] = imap[0] + imap[1]
@@ -1212,6 +1291,8 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
 
 
 OWN_MARGIN = 5.0        # cm: a collide part's box may pass its node's box by this much (own_collision)
+SPLIT_NODES_MAX = 24    # a split_model's nodes at most: intersect_instanceIntersect poses a model's nodes in a
+                        # 24-matrix stack array (src/intersect/worldsphtree.cpp, mats[24])
 BARE_SURFACE = (0, 0, OM.CONTACT_SURFACE)    # a bare node's entry in node_record (no flags, no ride surface)
 ANIM_CALLS = ("MakeAnimObject", "MakeAnimDelta", "MakeAnimCombo")
 # compiler 49 (round T7I): a roller (SSX 3's cRollerModifier moves the instance as a rigid body from its sphere tree's
