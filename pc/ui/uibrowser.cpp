@@ -99,10 +99,13 @@ PcUiRect PcUiCardDraw(const PcUiRect& r, const PcUiItemState& st, const PcUiCard
     float ts = 22.0f, tw = PcUiTextWidth(ts, c.title), room = kPcUiCardW - 20.0f;
     if (tw > room)                      // a long name ("Perpendiculous") shrinks to the card
         ts = ts * room / tw;
-    PcUiText(shown.x + 10.0f, shown.y + kPcUiCardW - 2.0f + (22.0f - ts) * 0.5f, ts, PcUiAlpha(kPcUiWhite, in), c.title,
+    // round LU (fork issue #78): the name and the line under it sit 6 and 10 units higher than round FE3's, so the
+    // line's first letter (and its shadow) clears the panel's cut bottom-left corner (PcUiPanel's 20-unit chamfer:
+    // from 20 above the bottom at the left edge); before, its glyphs, 166-177 below the card's top, crossed the cut
+    PcUiText(shown.x + 10.0f, shown.y + kPcUiCardW - 8.0f + (22.0f - ts) * 0.5f, ts, PcUiAlpha(kPcUiWhite, in), c.title,
              kPcUiBold);
     if (c.sub && c.sub[0])
-        PcUiText(shown.x + 10.0f, shown.y + kPcUiCardW + 22.0f, 17.0f,
+        PcUiText(shown.x + 10.0f, shown.y + kPcUiCardW + 12.0f, 17.0f,
                  PcUiAlpha(c.subColour, c.subDims ? in * dimmed : in), c.sub, kPcUiBold);
     return pic;
 }
