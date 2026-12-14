@@ -1400,6 +1400,14 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
     if (!noHud) {
         if (self->f3CC & 4) {
             const tARGB_9AD0 warningColour = D_004C8688;
+            // Host (round SU, fork issue #61): renderTime1 sets no layer, so the race clock takes the last element's.
+            // With none drawn before it (an online spectator watching a computer: the local rider's finished panel
+            // draws nothing) that is the reset draw state's, under the 2D layers (9 and up), and the native 2D layout
+            // (host/gfx/overlay.cpp) took the clock for the world's: stretched to the picture's width. Below the 2D
+            // layers it now takes its element's own layer (10); a layer in force from an element keeps the PS2's way.
+            if (((((sRSw_C3F8*)drawStateTop_C3F8())->f8 >> 5) & 31) < 9) {
+                setDrawLayer_C3F8(pHUDDef[0x1A].blend);
+            }
             renderTimeElem_C3F8(self, self->f17C, self->f180, self->f184, self->f188, (self->f3CC & 8) != 0, pHUDDef, 0x1A, 0, 0, 0, self->f3D0 >= 0.5f ? &warningColour : 0);
         }
         if (self->f3CC & 0x80000) {
