@@ -98,6 +98,8 @@ notes' own. When a note and the code disagree, trust the code.
   name).
 - [PACKAGING.md](tracks/PACKAGING.md), current: Track Packs for players: the converter in the release; the game finds,
   converts and updates the packs.
+- [THUMBNAILS.md](tracks/THUMBNAILS.md), current: the courses' thumbnails: the standard (custom tracks too), the
+  cameras, the run.
 
 ## subsystems/: the retail game's subsystems
 

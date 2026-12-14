@@ -20,10 +20,10 @@ the PS2 build gains three `PC_HOOK` lines that compile to nothing there. Base: f
   - Right of the divider, the focused track's modes, greyed: a peek, never focusable.
   - The info panel: the picture in an orange frame, the name in the bar's orange, the description (word-wrapped to
     4 lines, "..." after) and the mode list ("- Race") in the help line's dark text.
-  - **Round TH (THUMBNAILS.md (private notes)):** the picture is the course's thumbnail when it has one (a square as high as the
+  - **Round TH (THUMBNAILS.md):** the picture is the course's thumbnail when it has one (a square as high as the
     disc's picture, centred, its frame and name baked in, made on the player's PC from their disc); else the disc's
     loading picture as before. The menu starts
-    the thumbnails' run when a mounted course has none (THUMBNAILS.md (private notes) section 4) and shows each as it comes.
+    the thumbnails' run when a mounted course has none (THUMBNAILS.md section 4) and shows each as it comes.
   - An empty tab shows "No tracks yet" and a help line: "SSX (2000) tracks appear here once imported from your
     disc.", "SSX Tricky tracks appear here once imported from your disc.", "Custom tracks appear here once compiled
     and mounted." (round T7G: one per pack).
