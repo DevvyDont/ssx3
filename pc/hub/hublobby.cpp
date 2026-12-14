@@ -669,6 +669,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             if (lr.riders[i].place == 1)
                 win = i;
         const bool compare = gCompareRace == lr.raceId;    // round HL (fork issue #18)
+        // round LU (fork issue #73): a match over heats ranked by points (a race's place points; a trick event's best
+        // or total score): each rider's total over the heats, as the heats' standings showed it (a race's own row
+        // there has no score, only a time it lacks: it read DNF); a match by time keeps the total time (time_ms)
+        const bool points = lr.matchTotals && !lr.matchTime;
         for (int p = 1; p <= kPcHubSlots; p++)
             for (int i = 0; i < lr.count; i++) {
                 const PcHubStanding& s = lr.riders[i];
@@ -701,6 +705,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 const bool behind = compare && win >= 0 && i != win;
                 if (ride)
                     tm[0] = 0;                  // round OF2: a Free Ride rider has no score or time
+                else if (points)                // round LU (fork issue #73): a match's points or score over its heats
+                    snprintf(tm, sizeof tm, behind ? "-%d pts" : "%d pts",
+                             behind ? lr.riders[win].matchTotal - s.matchTotal : s.matchTotal);
                 else if (s.score >= 0 && (PcHubEventTrick(event) || lr.format != kPcHubFormatNone))
                     snprintf(tm, sizeof tm, behind ? "%s-%d pts" : "%s%d pts", !s.finished ? "DNF  " : "",
                              behind ? lr.riders[win].score - s.score : s.score);   // round OL1b
@@ -798,8 +805,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     {
         if (gCompareRace != lr.raceId)
             return "Show gaps";
-        return PcHubEventTrick(PcHubTrackEvent(lr.track)) || lr.format != kPcHubFormatNone ? "Show scores"
-                                                                                          : "Show times";
+        return PcHubEventTrick(PcHubTrackEvent(lr.track)) || lr.format != kPcHubFormatNone
+               || (lr.matchTotals && !lr.matchTime) ? "Show scores" : "Show times";   // (LU: a points match)
     }
 
     /** Round HL (fork issue #18): the last match's results compared with the leader (@p on) or not, for @p why. */

@@ -402,6 +402,8 @@ struct PcHubStanding {
     int boardRank;              ///< round LB1: the rider's rank on this run's leaderboard (`rank`; 0: no entry)
     int boardBest;              ///< round LB1: the rider's best there (`best`: ms or points; -1: no entry)
     bool newBest;               ///< round LB1: this match set that best (`new_best`)
+    int matchTotal;             ///< round LU (fork issue #73): a match over heats: the rider's total (`match_total`:
+                                ///< points, a total time in 1/60 s, a best or total score), when matchTotals
 };
 
 /** Round H6: how a race ended (race.results' `outcome`; HUB.md section 18). */
@@ -425,6 +427,8 @@ struct PcHubLastRace {
     int format;                 ///< round OM1a: kPcHubFormatNone, or kPcHubFormatShowoff (the 1v1 trick format)
     int matchResult;            ///< round OM1a: a Showoff's kPcHubMatchWin or kPcHubMatchDraw (else kPcHubMatchNone)
     int winnerSlot;             ///< round OM1a: the winner's descriptor slot (-1: a draw, or none)
+    bool matchTotals;           ///< round LU (fork issue #73): a match over heats: every row has its matchTotal
+    bool matchTime;             ///< round LU: that match ranked by the total time (the match's `scoring` time)
     char board[kPcHubBoardIdMax];   ///< round LB3: the leaderboard its runs went on (`board.id`; "": none)
     char reason[kPcHubTextMax];     ///< round SJ: why a failed race did not start, in the player's words (`reason`)
 };

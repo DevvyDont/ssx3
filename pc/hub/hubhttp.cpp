@@ -967,14 +967,19 @@ struct HttpBackend : public PcHubBackend {
             s.boardRank = d.num(c, "rank", 0);      // round LB1: the leaderboard's badges (a human's eligible run)
             s.boardBest = d.num(c, "best", -1);
             s.newBest = d.flag(c, "new_best");
+            s.matchTotal = d.num(c, "match_total", 0);      // round LU (fork issue #73): a match's total
+            r.matchTotals = (r.count == 1 || r.matchTotals) && d.get(c, "match_total") >= 0;
         }
         char format[16];                            // round OM1a: the trick format and the 1v1's result
         d.str(o, "format", format, sizeof format);
         r.format = !strcmp(format, "showoff") ? kPcHubFormatShowoff : kPcHubFormatNone;
         int match = d.get(o, "match");
-        char result[16] = "";
-        if (match >= 0)
+        char result[16] = "", scoring[16] = "";
+        if (match >= 0) {
             d.str(match, "result", result, sizeof result);
+            d.str(match, "scoring", scoring, sizeof scoring);   // round LU: a race match's points or time (a trick
+        }                                                       // format's `match` is its outcome: never time)
+        r.matchTime = !strcmp(scoring, "time");
         r.matchResult = !strcmp(result, "win") ? kPcHubMatchWin : !strcmp(result, "draw") ? kPcHubMatchDraw
                                                                                             : kPcHubMatchNone;
         r.winnerSlot = match >= 0 ? d.num(match, "winner_slot", -1) : -1;
