@@ -735,6 +735,8 @@ void* Reader(void* arg)
     return 0;
 }
 
+void StopThumbRun();                    // (the thumbnails' run, below)
+
 /** Starts converting pack @p pack from @p image. @return 1, or 0 with the message set */
 int StartConvert(int pack, const char* image)
 {
@@ -745,6 +747,9 @@ int StartConvert(int pack, const char* image)
     PackDir(pack, out, sizeof out, "");
     PackDir(pack, log, sizeof log, ".log");
     SaveFsMkdirs(gRoot);
+    // the thumbnails' run (another process) has the packs' files open too: Windows refuses to delete them (WinError
+    // 32 in the converter's place_course); it ends first and runs again after the conversion (PcPackmanThumbs)
+    StopThumbRun();
     // the pack's files leave the overlay while they are rewritten (open handles closed; the menu hides its courses)
     if (PlatOverlayUnfill(out) > 0)
         PcPacksRescan();
@@ -893,11 +898,14 @@ namespace {
 
 /** How long the thumbnails' run may take before it is ended (ns): 20 courses take about 4 minutes. */
 const unsigned long long kThumbRunNs = 15ull * 60 * 1000000000ull;
+/** Round TL: how long a conversion or a removal waits for the run's end after ending it (ns; it takes < 1 s). */
+const unsigned long long kThumbStopNs = 5000000000ull;
 
 struct ThumbRun {
     Child child;
     int active;                 // started, the reader not finished
     int exited, code;
+    int reaping;                // round TL: the reader waits for its end (ChildWait closes its handles): no kill
     int made, failed, total;
     int reload;                 // a thumbnail was written: the atlas reads them again
     unsigned long long startNs;
@@ -921,12 +929,24 @@ void* ThumbReader(void*)
             || !strncmp(line, "finished ", 9))
             HostLog("thumbs", "the thumbnails' run: %s", line);
     }
+    Lock();
+    r->reaping = 1;
+    Unlock();
     int code = ChildWait(&r->child);
     Lock();
     r->exited = 1;
     r->code = code;
     Unlock();
     return 0;
+}
+
+/** Ends the run's process, unless its reader is reaping it already (its handles closed or closing). */
+void ThumbKill()
+{
+    Lock();
+    if (!gThumbRun.reaping)
+        ChildKill(&gThumbRun.child);
+    Unlock();
 }
 
 /** The courses whose thumbnail is missing or stale (they have a camera or a picture). */
@@ -991,6 +1011,48 @@ int StartThumbRun(int stale)
     return 1;
 }
 
+/**
+ * Round TL: ends the thumbnails' run, if one runs, before a conversion or a removal replaces the packs' files: its
+ * process has them open, and Windows refuses to delete a file another process has open (WinError 32 in the
+ * converter's place_course). Waits for its end on the game's thread (at most kThumbStopNs). The thumbnails made so
+ * far stay; the courses still lacking theirs get them at the next run (gThumbsTried cleared: PcPackmanThumbs starts it
+ * once no conversion runs: after the conversion, or at once after a removal).
+ */
+void StopThumbRun()
+{
+    ThumbRun* r = &gThumbRun;
+    if (!r->active)
+        return;
+    const unsigned long long t0 = HostMonotonicNs();
+    ThumbKill();
+    int exited = 0;
+    for (;;) {
+        Lock();
+        exited = r->exited;
+        Unlock();
+        if (exited || HostMonotonicNs() - t0 > kThumbStopNs)
+            break;
+        HostSleepNs(10000000ull);
+    }
+    HostLog("thumbs", "the thumbnails' run stopped for the packs' files (%d made): %s after %u ms", r->made,
+            exited ? "ended" : "still ending", (unsigned)((HostMonotonicNs() - t0) / 1000000ull));
+    if (exited)
+        r->active = 0;
+    PcUiThumbReload(0);
+    gThumbsTried = 0;
+}
+
+/** A pack's conversion runs: the thumbnails' run waits for its end (it would hold the files being replaced). */
+int AnyConvertActive()
+{
+    int any = 0;
+    Lock();
+    for (int p = 0; p < kPcPackCount; p++)
+        any |= gPack[p].run.active;
+    Unlock();
+    return any;
+}
+
 } // namespace
 
 extern "C" int PcPackmanThumbs(void)
@@ -1005,7 +1067,7 @@ extern "C" int PcPackmanThumbs(void)
             PcUiThumbReload(0);
         if (!exited && HostMonotonicNs() - r->startNs > kThumbRunNs) {
             HostLog("thumbs", "the thumbnails' run took too long: ended");
-            ChildKill(&r->child);
+            ThumbKill();
             r->startNs = HostMonotonicNs();
         }
         if (exited) {
@@ -1015,7 +1077,7 @@ extern "C" int PcPackmanThumbs(void)
         }
         return 1;
     }
-    if (gThumbsTried || getenv("SSX3_THUMBS") || getenv("SSX3_DEDICATED"))
+    if (gThumbsTried || getenv("SSX3_THUMBS") || getenv("SSX3_DEDICATED") || AnyConvertActive())
         return 0;
     gThumbsTried = 1;
     const char* off = getenv("SSX3_THUMBS_RUN");    // 0: never (tests)
@@ -1269,6 +1331,7 @@ extern "C" int PcPackmanRemove(int pack)
     PackDir(pack, out, sizeof out, "");
     PackDir(pack, work, sizeof work, ".work");
     PackDir(pack, log, sizeof log, ".log");
+    StopThumbRun();                     // (its process has the pack's files open: StartConvert)
     PlatOverlayUnfill(out);
     PcPacksRescan();
     int ok = !Exists(out, 1) || SaveFsRemoveTree(out) == 0;

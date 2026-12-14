@@ -80,7 +80,9 @@ const char* PcPackmanLogShown(int pack);
  * Round TH (thumbs.h): the menus that show the courses' thumbnails (Track Packs, the online track browser), each
  * frame: once after the packs change, when a mounted course's thumbnail is missing or stale, starts the thumbnails'
  * run in the background (this game again, hidden: it renders them from the player's disc and exits); the pictures
- * are read again as they come. SSX3_THUMBS_RUN=0: never. @return 1 while the run is going
+ * are read again as they come. SSX3_THUMBS_RUN=0: never. Round TL: none starts while a conversion runs, and a
+ * conversion or a removal ends a run first (its process has the packs' files open: Windows cannot replace them); the
+ * next run makes the rest. @return 1 while the run is going
  */
 int PcPackmanThumbs(void);
 /** The file overlay at boot (host/plat/overlay.c, no SSX3_MOUNTS): calls @p mount for each installed pack's folder. */
