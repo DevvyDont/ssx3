@@ -1216,7 +1216,8 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | **WB7** (WB7a deletion requests built 2026-12-11: fork 3605215a, race260; WB7b public switches and cache: a1ab0276, race261; WB7c sign-out on the server, page limit, ASVS walk-through, security review, load test: 83a759de, race262; left: Q-WEB14, Q-WEB15, the switches) | Going public (Q-WEB2, Q-LB6): legal pages final, deletion flow, ASVS walk-through, `/security-review`, load test, drop `noindex` | The user flips `Site__Public` |
 | **WB8** (built 2026-12-12: fork 265d69c4, race269; live 16:50 UTC, release web-20261212-265d69c4) | Track Packs on the site, with the hub's 0.7.0 (round TO): `/tracks/{game}/{slug}`, the games' tabs, earlier conversions' boards, races by board | The pack courses show on `/tracks` and `/leaderboards` once the box's hub is 0.7.0 |
 | **WB9** (built and live 2026-12-12: fork a2cdf7e3, race274; release web-20261212-a2cdf7e3) | Q-WEB14 (the legal pages name the operator and a contact, from web.env, never in git), Q-WEB15 (staff need Discord two-factor), `WEB_PUBLIC=true` | Anyone reads the tracks, boards, races and profiles; search engines stay out until the user says |
-| Later | Wiki / modding docs and a mod registry (roadmap 11). The launcher's signed update manifest API (TODO.md (private notes)). Replays (LEADERBOARDS L4 input logs). Ranked and friends pages (steps 7-8). An **admin assistant** with the Blazor AI components + AG-UI: approval-required tools over the internal API ("ban X?" needs a click), only once those packages are stable | Each needs its own design round |
+| **LW** (built 2026-12-14, not deployed: with 0.8.0; section 14) | The website's part of the SSX3+ launcher (launcher/DESIGN.md 2.4, 2.8): `/link`, the launcher's endpoints, keyed update downloads, Linked PCs, downloads-add / downloads-use with the signed envelope | The link flow, the keys' checks and the envelope's switch pass their tests; deployed with the release that ships the launcher |
+| Later | Wiki / modding docs and a mod registry (roadmap 11). Replays (LEADERBOARDS L4 input logs). Ranked and friends pages (steps 7-8). An **admin assistant** with the Blazor AI components + AG-UI: approval-required tools over the internal API ("ban X?" needs a click), only once those packages are stable | Each needs its own design round |
 
 ---
 
@@ -1268,3 +1269,55 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
   small box later (the internal socket becomes mTLS over a private link: a new design round, not a hack).
 - **Copyright drift:** someone adds a screenshot or "just the logo". The WB0 CI step fails the build on any image in
   `wwwroot` not listed in `web/ART.md` with its origin.
+
+---
+
+## 14. The SSX3+ launcher's download key and update channel (round LW, 2026-12-14)
+
+Built in the fork's `web/` from launcher/DESIGN.md 2.4 (its eight items) and 2.8, with the signed envelope of
+round L1c1 (launcher/RELEASE.md). Not deployed: it goes to the box with the release that ships the launcher (0.8.0),
+in the order of web/deploy/README.md's last section (OPS.md (private notes) 16.1). The contract the launcher calls is DESIGN.md
+2.4's "As built".
+
+- **web.db 7** (`0007_download_links.sql`): `download_links` (the key's SHA-256, never the key; created, last used,
+  ended and why; the day's counters) and `link_codes` (the link code's SHA-256, the user code, pending / approved /
+  declined / linked, 10 minutes; rows deleted after an hour). `LinkStore` holds every rule: a code is decided once
+  and links once; 90 days unused end a link; ended links are deleted after 30 days; at most 1,000 codes wait.
+- **The launcher's endpoints** (`Downloads/LauncherEndpoints.cs`, under `/get/`): link start, token poll, unlink,
+  the envelope, the two update zips. Their own rate-limit policy (`Site:LinkPerMinute`, 60 a minute per address);
+  every use of a key checks the account through the internal read (`LinkedAccounts`, kept a minute): banned or gone
+  ends all its links (401); a hub that doesn't answer is 503. Update downloads count in the downloads table as
+  `/get`'s do (per account, by zip name; a resume isn't counted) and have a daily cap per key
+  (`Site:UpdateDailyCap`, 20; resumes 10x). No new setting is needed (`Site:UpdateChannel` defaults to `alpha`).
+- **The envelope** (`Downloads/UpdateChannel.cs`): read from the folder `downloads/current` names, at each request,
+  with the launcher's own `ReleaseManifest.cs` compiled into the site as a linked file (referenced, not ported: one
+  reader, held to the Python twin by the shared vectors, which the site's tests also run). The site checks form,
+  canonical form, schema, paths and channel; the signature is checked on the box by `ssx3-ops web downloads-add`
+  (tools/pc/release_manifest.py, openssl, the public keys install-web.sh puts in /usr/local/share/ssx3/). A zip is
+  served only when the envelope in use names it and its size matches, so the old envelope or zip is never served
+  after a switch. The envelope is `no-store` and never in the output cache.
+- **Pages:** `/link` (signed in; the code from the launcher's link or typed; the rider's name, "It can only download
+  SSX3+ releases.", Link / Decline; linked, declined and a code that doesn't work, one message for unknown, used and
+  expired); the account page's **Linked PCs** (`PC <first 8 hex of the key's SHA-256>`, linked, last used, Unlink);
+  the admin account page's Linked PCs (End: `accounts.unlink`, the `accounts.revoke` permission, a reason, the staff
+  guard, audited). The privacy page (dated 14 December 2026) and the export (`linked_pcs`: dates and why, no key or
+  hash) say what is kept; account deletion erases both tables' rows.
+- **The box** (`web/deploy/ssx3-web-ops`): `downloads-add DIR [--no-use] [--recovery]` takes release.sh --finish's
+  `downloads/` folder (with `manifest.txt`) into `downloads/<id>@<seq>/` after checking the signature (backup key
+  only with `--recovery`), the channel, a seq above the one in use, every zip against the manifest and the
+  first-install zip's members, then checks the copy again before the switch; `downloads-use` refuses a lower seq
+  and, once the channel is in use, a 0.7.x folder; rollback is a re-issue. 0.7.x folders still work until then.
+- **Tests:** LinkTests (10, in the component suite): a real Kestrel with the fake hub and the test's clock (the link
+  flow; banned and deleted accounts; the hub down; ranges, resumes and the cap; the switch; unlinking and 90 days
+  unused; downloads off; no key, link code or user code in any log at Trace) and the shared release vectors through
+  the linked reader. E2E LinkTests (3, in the hub-state collection): the link flow over HTTP and in the browser at
+  both widths with axe, the account and admin Linked PCs, Unlink then 401, sign-in keeping the code, no secret in
+  the site's output. AccountTests' ban check (a 3 s wait for a 2 s re-check) failed twice in four full runs while
+  LinkTests ran beside it, never alone or on the base: LinkTests joined the hub-state collection, and three full
+  runs then passed. The ops
+  script was gated in a user namespace against a dry-run release (`release.sh --launcher`, throwaway keys): 18
+  checks (bad signature, stranger key, backup key without --recovery, a zip not matching, lower seq, classic folders
+  once the channel is in use refused; good ones switched and served).
+- **Found:** the shared vector `bad_envelope_crlf.txt` has LF lines on the fork's main (its CRs most likely lost
+  when L1c1's patch was applied), so it is a valid envelope and the Python twin's vector run gives 44 of 45; the
+  site's test builds the CRLF case itself (TODO.md (private notes), Launcher).
