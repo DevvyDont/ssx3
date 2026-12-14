@@ -6,7 +6,9 @@ from a folder of releases made as release.sh --launcher makes them (launcher/tes
 
 ROOT/current names the release folder served now (ROOT/<name>/: manifest.txt, the envelope, and the zips):
   GET /get/update/<channel>          the envelope's bytes as they are (no auth)
-  GET /get/update/<channel>/<zip>    the zip, HTTP Range honoured (206 with Content-Range)
+  GET /get/update/<channel>/<zip>    the zip, HTTP Range honoured (206 with Content-Range); as the website since
+                                     L1d, only with a download key (Authorization: Bearer dk_...; any well-formed
+                                     key, not checked against an account), else 401
 ROOT/faults.txt (read at each request; one per line) makes it misbehave:
   cut=<zip>:<bytes>:<count>   close the connection after <bytes> of the zip, <count> times
   slow=<bytes per second>     every zip at that rate
@@ -17,6 +19,7 @@ Each request is logged to ROOT/requests.log: the time, the path, the range, the 
 Only the loopback; nothing here leaves the PC.
 """
 import http.server
+import re
 import sys
 import threading
 import time
@@ -90,6 +93,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if "/" in name or not z.is_file():
             log(self.path, "-", 404)
             return self.send(404)
+        auth = self.headers.get("Authorization", "")
+        if not re.fullmatch(r"Bearer dk_[A-Za-z0-9_-]{43}", auth):
+            log(self.path, "-", 401, 0, "(no download key)")
+            return self.send(401)
         if fl.get("redirect") == "1":
             log(self.path, "-", 302)
             return self.send(302, b"", [("Location", f"https://elsewhere.invalid/{name}")])

@@ -39,6 +39,7 @@ sealed class Recorder : ILauncherActions
     public void OpenLinkPage() => Calls.Add("open website");
     public void LeaveLink() => Calls.Add("leave link");
     public void Unlink() => Calls.Add("unlink");
+    public void DeleteOldGame() => Calls.Add("delete old game");
 }
 
 public sealed class ScreenTests
@@ -164,6 +165,10 @@ public sealed class ScreenTests
                 m.LinkedPc = "PC 1a2b3c4d";
             }), w => w.ShowScreen(Screen.Settings, updates: true)),
             ("25_notice_unlink", Model(m => m.Notice = Notice.ConfirmUnlink("PC 1a2b3c4d")), null),
+            ("26_notice_old_game", Model(m => m.Notice = Notice.OldGameFiles(
+                ["ssx3.exe", "SOURCE_OFFER.txt", "prompts\\", "converter\\", "licenses\\"])), null),
+            ("27_notice_old_game_left", Model(m => m.Notice = Notice.OldGameLeft(["ssx3.exe"])), null),
+            ("28_notice_welcome", Model(m => m.Notice = Notice.EarlierKept()), null),
         };
         var got = await HeadlessApp.Session.Dispatch(() => {
             var hashes = new List<string>();

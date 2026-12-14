@@ -119,6 +119,10 @@ public sealed class Updater
 
     // ---- the start ---------------------------------------------------------------------------------------------
 
+    /// <summary>This start seeded state.txt from the first-install envelope: the install's first start (or a lost
+    /// state.txt). Round L1f: the welcome notice of a tester coming from 0.7.x (DESIGN.md 3.2).</summary>
+    public bool Seeded { get; private set; }
+
     /// <summary>Each start (DESIGN.md 2.5): the leftovers deleted; state.txt read, seeded from the first-install
     /// envelope or rolled forward after a cut switch; the game's truth found; the full check when due
     /// (<paramref name="uncleanExit"/>: running.txt was left behind).</summary>
@@ -150,8 +154,10 @@ public sealed class Updater
             if (Directory.Exists(_l.GameDir(id)) && UpdateFiles.Compare("game", _l.GameDir(id), src.M.Game.Files)
                                                     .Count == 0) {
                 st = new InstallState(newest.M.Channel, newest.M.Seq, id, newest.M.Launcher.Version);
-                if (!readOnly)
+                if (!readOnly) {
                     st.Write(_l.StatePath);
+                    Seeded = true;
+                }
                 notes.Add($"state.txt seeded from launcher\\manifest.txt: channel {st.Channel}, seq {st.Seq}, game {id}");
                 full = true;
             } else {

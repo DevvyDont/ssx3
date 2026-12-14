@@ -34,6 +34,18 @@ W=$(wslpath "$WTEMP")/ssx3plus-l1c2-$$
 mkdir -p "$W/appdata" "$W/local" "$W/runs"
 win() { wslpath -w "$1"; }
 export APPDATA=$(win "$W/appdata") LOCALAPPDATA=$(win "$W/local") SSX3PLUS_TEST=1
+# Since L1d an update downloads only with a download key: a made-up one (the stand-in server takes any well-formed
+# key), stored as the launcher stores it (SSX3PDK1 and the DPAPI blob of this user, the launcher's entropy)
+DK=dk_$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')
+mkdir -p "$W/appdata/SSX3/launcher"
+powershell.exe -NoProfile -Command "Add-Type -AssemblyName System.Security; \
+    \$b = [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::ASCII.GetBytes('$DK'), \
+        [Text.Encoding]::UTF8.GetBytes('SSX3+ launcher download key, v1'), 'CurrentUser'); \
+    [IO.File]::WriteAllBytes('$(win "$W/appdata/SSX3/launcher/download_key.bin")', \
+        [byte[]]([Text.Encoding]::ASCII.GetBytes('SSX3PDK1') + \$b))" >/dev/null 2>&1
+[ "$(head -c 8 "$W/appdata/SSX3/launcher/download_key.bin" 2>/dev/null)" = SSX3PDK1 ] \
+    || { echo "updates: the stand-in download key couldn't be stored" >&2; exit 2; }
+unset DK
 export SSX3PLUS_ORIGIN=http://127.0.0.1:$PORT SSX3PLUS_TEST_FAULT= SSX3PLUS_TEST_PAUSE= SSX3PLUS_TEST_HANDOVER_S=
 export SSX3_STANDIN_MS=1000 SSX3_STANDIN_EXIT=0 SSX3_STANDIN_OUT=$(win "$W/standin.txt")
 export WSLENV=APPDATA/w:LOCALAPPDATA/w:SSX3PLUS_TEST/w:SSX3PLUS_ORIGIN/w:SSX3PLUS_TEST_FAULT/w:SSX3PLUS_TEST_PAUSE/w:SSX3PLUS_TEST_HANDOVER_S/w:SSX3_STANDIN_MS/w:SSX3_STANDIN_EXIT/w:SSX3_STANDIN_OUT/w

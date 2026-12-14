@@ -23,7 +23,8 @@
 #   launcher/build.sh check DIR      the publish folder holds exactly the five shipped files; the exe's resources
 #                                    and characteristics (llvm-readobj from the pinned llvm-mingw)
 #   launcher/build.sh standin        the Windows tests' stand-in game (tests/standin/standin.c, llvm-mingw), in
-#                                    launcher/out/standin/ssx3.exe
+#                                    launcher/out/standin/ssx3.exe, and its console twin (i686, a console program as
+#                                    the game is) in launcher/out/standin_console/ssx3.exe
 #   launcher/build.sh scrub          host/plat/logfile.c's scrub on tests/scrub/scrub_vectors.txt (Linux; and the
 #                                    Windows rule through llvm-mingw when WSL can run Windows programs)
 #   launcher/build.sh vuln           fail on any vulnerable package, direct or transitive
@@ -167,6 +168,11 @@ case $cmd in
         "$LLVM/x86_64-w64-mingw32-clang" -O2 -Wall -Werror -municode -mwindows -static \
             -o "$LAUNCHER/out/standin/ssx3.exe" "$LAUNCHER/tests/standin/standin.c"
         echo "standin: $LAUNCHER/out/standin/ssx3.exe"
+        # round L1f: the console twin (i686 and a console program, as ssx3.exe is)
+        mkdir -p "$LAUNCHER/out/standin_console"
+        "$LLVM/i686-w64-mingw32-clang" -O2 -Wall -Werror -municode -mconsole -static -DSTANDIN_CONSOLE \
+            -o "$LAUNCHER/out/standin_console/ssx3.exe" "$LAUNCHER/tests/standin/standin.c"
+        echo "standin: $LAUNCHER/out/standin_console/ssx3.exe (a console program)"
         ;;
     scrub)
         out=$LAUNCHER/out/scrub; mkdir -p "$out"

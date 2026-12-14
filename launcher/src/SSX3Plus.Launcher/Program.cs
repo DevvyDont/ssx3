@@ -36,6 +36,11 @@ public static class Program
         typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(a => a.Key == "SSX3PlusOrigin")?.Value ?? "";
 
+    /// <summary>"release" (launcher/keys/ compiled in) or "test" (a test build's SSX3PLUS_TEST_KEYS).</summary>
+    public static string KeysKind { get; } =
+        typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "SSX3PlusKeys")?.Value ?? "release";
+
     /// <summary>Milliseconds since Windows created this process (the first frame's measurement).</summary>
     public static double SinceProcessStart() =>
         (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
@@ -82,6 +87,9 @@ public sealed class Options
     /// ends; --unlink: Unlink at the first frame (no notice first); --key-selftest: the DPAPI store's self-test on a
     /// throwaway key beside the key file, then the exit (0: passed).</summary>
     public bool Link, Unlink, KeySelfTest;
+    /// <summary>Round L1f: --notice-first: the start's notice's first button pressed (after the shot, with --shot),
+    /// as a player would (the 0.7.x files' Delete old files).</summary>
+    public bool NoticeFirst;
     /// <summary>A test that drives the link: the update work's idle end waits for it.</summary>
     public bool LinkTest => Link || Unlink;
     /// <summary>The switches given that only tests may use, for the log.</summary>
@@ -129,6 +137,7 @@ public sealed class Options
                 case "--link": o.Link = true; break;
                 case "--unlink": o.Unlink = true; break;
                 case "--key-selftest": o.KeySelfTest = true; break;
+                case "--notice-first": o.NoticeFirst = true; break;
                 default: o.Ignored.Add(a); continue;
             }
             o.TestSwitches.Add(a);

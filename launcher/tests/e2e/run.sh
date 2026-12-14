@@ -10,6 +10,9 @@
 #   run.sh up WORK ZIP073     build what is missing (the test keys, a test publish, the stand-in, the releases, the
 #                             site's publish) and start the hub stub, the fake Discord and the site; WORK/env names
 #                             them (ORIGIN, ...). ZIP073: a released game zip (our build, no disc data)
+#   run.sh site WORK DL       round L1f: only the hub stub, the fake Discord and the site, serving the downloads folder
+#                             DL as it is (the release dry run's copy of the box's /srv/ssx3/web/downloads, filled by
+#                             ssx3-web-ops downloads-add); nothing is built but the site's publish
 #   run.sh linux WORK         E2ELinkTests against it (its numbers in WORK/e2e.txt), then the site's output checked:
 #                             no `dk_` or `lc_` in it
 #   run.sh switch WORK rN     the site's downloads/current -> release rN
@@ -57,9 +60,21 @@ up() {
         "$LAUNCHER/tests/windows/make_releases.sh" "$WORK/srv" "$WORK/pub" "$WORK/keys" "$zip073" \
             "$LAUNCHER/out/standin/ssx3.exe" >"$WORK/releases.log"
     fi
-    local site=$FORK/web/src/Ssx3Web/bin/Release/net11.0/publish
-    [ -f "$site/Ssx3Web.dll" ] || "$FORK/web/build.sh" publish >"$WORK/webpub.log" 2>&1
     mkdir -p "$WORK/dl" && ln -sfn "$WORK/srv/r2" "$WORK/dl/current"
+    serve "$WORK/dl"
+    cat >>"$WORK/env" <<EOT
+KEYS=$WORK/keys_ab
+FIRST=$WORK/srv/first-r1.zip
+PUB=$WORK/pub/1.0.0
+EOT
+    echo "e2e: up: the site on $(sed -n 's/^ORIGIN=//p' "$WORK/env") (releases r1..r5 in $WORK/srv, current r2; cap 4" \
+         "a day)"
+}
+
+# serve DL: the hub stub, the fake Discord and the published site (downloads from DL); WORK/env names them
+serve() {
+    local dl=$1 site=$FORK/web/src/Ssx3Web/bin/Release/net11.0/publish
+    [ -f "$site/Ssx3Web.dll" ] || "$FORK/web/build.sh" publish >"$WORK/webpub.log" 2>&1
 
     # The hub stub on its fixture, the internal API on a Unix socket
     rm -rf "$WORK/hub" && mkdir -p "$WORK/hub/runs"
@@ -85,7 +100,7 @@ up() {
         Discord__ApiUrl=http://127.0.0.1:$dport/api Site__RootAdminDiscordId=100000000000001002 \
         Site__RevalidateSeconds=2 Site__SignInPerMinute=1000 Site__RequestBurst=10000000 \
         Site__RequestsPerSecond=1000000 Site__DatabasePath=$WORK/web.db Site__OutputCache=false \
-        Site__Downloads=true Site__DownloadsPath=$WORK/dl Site__UpdateDailyCap=4 \
+        Site__Downloads=true Site__DownloadsPath=$dl Site__UpdateDailyCap=${E2E_DAILY_CAP:-4} \
         exec setsid "$DEPS/dotnet-sdk-11.0.101/dotnet" Ssx3Web.dll --urls "http://127.0.0.1:$port") \
         >"$WORK/site.log" 2>&1 &
     echo $! >>"$WORK/pids"      # (the subshell execs setsid, which execs the site: one pid)
@@ -97,11 +112,7 @@ up() {
     cat >"$WORK/env" <<EOT
 ORIGIN=http://127.0.0.1:$port
 DISCORD=http://127.0.0.1:$dport
-KEYS=$WORK/keys_ab
-FIRST=$WORK/srv/first-r1.zip
-PUB=$WORK/pub/1.0.0
 EOT
-    echo "e2e: up: the site on http://127.0.0.1:$port (releases r1..r5 in $WORK/srv, current r2; cap 4 a day)"
 }
 
 approve() {
@@ -142,6 +153,7 @@ down() {
 
 case $cmd in
     up) up "$@" ;;
+    site) mkdir -p "$WORK"; serve "$(realpath "$1")"; echo "e2e: the site on $(sed -n 's/^ORIGIN=//p' "$WORK/env")" ;;
     linux) linux ;;
     approve) approve "$@" ;;
     switch) switch "$1" ;;

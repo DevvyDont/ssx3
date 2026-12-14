@@ -16,6 +16,7 @@
 set -uo pipefail
 PUBLISH=$(realpath "$1"); STANDIN=$(realpath "$2"); SHOTS=${3:-}
 ID=0.8.0-alpha+3f2a91c0
+CONV=4e6e217ebe42cc1f0c879ff0b97fdb077fbf51cd1d77a8c6536b88905d056b9b   # 0.7.3's converter (64 hex digits, L1c1)
 fails=0
 ok() { echo "PASS $*"; }
 bad() { echo "FAIL $*"; fails=$((fails + 1)); }
@@ -47,7 +48,7 @@ install() {
     cp "$PUBLISH"/* "$d/"
     cp "$STANDIN" "$d/game/$ID/ssx3.exe"
     printf '# the tests fixture\nchannel=alpha\nseq=12\ngame=%s\nlauncher=1.0.0\n' "$ID" > "$d/launcher/state.txt"
-    printf 'id=%s\nlabel=ALPHA 0.8.0 (3f2a91c0)\nconverter=4e6e217ebe42cc1f\n' "$ID" > "$d/game/$ID/release.txt"
+    printf 'id=%s\nlabel=ALPHA 0.8.0 (3f2a91c0)\nconverter=%s\n' "$ID" "$CONV" > "$d/game/$ID/release.txt"
 }
 install "$W/i1"; install "$W/i2"
 mkdir -p "$W/appdata" "$W/local"
@@ -163,7 +164,7 @@ echo "INFO first frame (ms after the process started):$times"
 # 6. A real ssx3.exe (GAME_DIR): Play reaches the title and exits; its log in the scratch LOCALAPPDATA
 if [ -n "${GAME_DIR:-}" ]; then
     rm -rf "$W/i1/game/$ID"; mkdir -p "$W/i1/game/$ID"; cp -r "$GAME_DIR"/. "$W/i1/game/$ID/"
-    printf 'id=%s\nlabel=ALPHA 0.8.0 (3f2a91c0)\nconverter=4e6e217ebe42cc1f\n' "$ID" > "$W/i1/game/$ID/release.txt"
+    printf 'id=%s\nlabel=ALPHA 0.8.0 (3f2a91c0)\nconverter=%s\n' "$ID" "$CONV" > "$W/i1/game/$ID/release.txt"
     mkdir -p "$W/appdata/SSX3"
     printf 'iso_path = %s\r\n' "$GAME_ISO" > "$W/appdata/SSX3/disc.ini"
     CTL=$W/game.ctl

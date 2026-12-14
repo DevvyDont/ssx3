@@ -37,6 +37,10 @@ public sealed class UpdateTests
         Assert.True(rep.FullChecked);
         Assert.Empty(rep.Problems);
         Assert.Equal(new InstallState("alpha", 1, r1.GameId, "1.0.0"), InstallState.Read(f.L.StatePath));
+        Assert.True(u.Seeded);                              // round L1f: the welcome notice's first start
+        var u2 = f.Updater();
+        u2.Start(false);
+        Assert.False(u2.Seeded);                            // the next start: seeded already
         // a game folder that doesn't match the envelope seeds nothing
         using var g = new UpdateFixture();
         g.Unzipped(g.Release(1, r1.GameId, "1.0.0"));

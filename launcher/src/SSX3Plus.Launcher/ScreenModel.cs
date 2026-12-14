@@ -57,7 +57,7 @@ public sealed record UpdateView(UpdateStage Stage, string Head, string Body, dou
 }
 
 /// <summary>What a notice's button does.</summary>
-public enum NoticeAction { Dismiss, OpenCrashFolder, OpenLogs, Play, Repair, Unlink }
+public enum NoticeAction { Dismiss, OpenCrashFolder, OpenLogs, Play, Repair, Unlink, DeleteOldGame }
 
 public sealed record NoticeButton(string Text, NoticeAction Action);
 
@@ -108,6 +108,29 @@ public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButto
         : new("Unlinked on this PC only", $"The key is deleted from this PC, but the website didn't answer: on your "
               + $"account page, Linked PCs, unlink {pc} too.", [Ok]);
 
+    /// <summary>Round L1f (DESIGN.md 3.2): a 0.7.x game's files at the root (unzipped over the old folder).</summary>
+    public static Notice OldGameFiles(IReadOnlyList<string> found) => new("The old version's files can go",
+        $"This folder still holds the earlier SSX 3 version's files ({Names(found)}). The launcher now starts SSX 3 "
+        + "from its game folder, and the old ssx3.exe no longer starts here (the SDL3.dll beside it is the "
+        + "launcher's now). Your settings, saves, sign-in and Track Packs are not in this folder: they stay in "
+        + "%APPDATA%\\SSX3 and %LOCALAPPDATA%\\SSX3.",
+        [new("Delete old files", NoticeAction.DeleteOldGame), new("Not now", NoticeAction.Dismiss)]);
+
+    static string Names(IReadOnlyList<string> names) => string.Join(", ", names.Select(f => f.TrimEnd('\\', '/')));
+
+    /// <summary>Some of the old files could not be deleted.</summary>
+    public static Notice OldGameLeft(IReadOnlyList<string> left) => new("Some old files are still here",
+        $"{Names(left)} couldn't be deleted: if the old SSX 3 is "
+        + "running, close it. The launcher offers again at its next start.", [Ok]);
+
+    /// <summary>The first start of an install on a PC where an earlier version was played (0.7.x's data in
+    /// %APPDATA%\SSX3): its folder elsewhere can go.</summary>
+    public static Notice EarlierKept() => new("Welcome to the SSX3+ Launcher",
+        "Your settings, saves, sign-in and Track Packs from the earlier version are kept: they stay in "
+        + "%APPDATA%\\SSX3 and %LOCALAPPDATA%\\SSX3, and this version uses them. If you unzipped the earlier "
+        + "version (0.7.x) in another folder, you can delete that folder: nothing in it is needed any more. From now "
+        + "on the launcher updates SSX 3 and itself; there are no zips to download.", [Ok]);
+
     /// <summary>Play when Windows refused to start the game.</summary>
     public static Notice StartFailed(string why) => new("SSX 3 didn't start",
         $"{why}. If Windows Security removed a file, its Protection history names it.", [Ok]);
@@ -133,4 +156,6 @@ public interface ILauncherActions
     void LeaveLink();
     /// <summary>Unlink this PC (after the confirming notice).</summary>
     void Unlink();
+    /// <summary>Round L1f: delete a 0.7.x game's files at the root (after the notice).</summary>
+    void DeleteOldGame();
 }

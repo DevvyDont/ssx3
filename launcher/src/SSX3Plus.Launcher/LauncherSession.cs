@@ -24,6 +24,7 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
     readonly InstallLock? _lock;
     readonly ShowSignal? _show;
     readonly Uri? _origin;
+    readonly bool _testOrigin;
     readonly string _version;
     MainWindow? _w;
     IClassicDesktopStyleApplicationLifetime? _desktop;
@@ -61,8 +62,12 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             return;
         }
 
-        _origin = StatusClient.ResolveOrigin(Program.CompiledOrigin,
-                                             Environment.GetEnvironmentVariable("SSX3PLUS_ORIGIN"));
+        // Round L1f: a test-keys build (never released: release.sh refuses it) in a test run takes SSX3PLUS_ORIGIN
+        // over its compiled-in origin, so the release's dry run can link and update against a local website.
+        string? envOrigin = Environment.GetEnvironmentVariable("SSX3PLUS_ORIGIN");
+        _testOrigin = Program.KeysKind == "test" && Environment.GetEnvironmentVariable("SSX3PLUS_TEST") == "1"
+                      && !string.IsNullOrEmpty(envOrigin) && Program.CompiledOrigin.Length > 0;
+        _origin = StatusClient.ResolveOrigin(_testOrigin ? null : Program.CompiledOrigin, envOrigin);
         _upd = new UpdateController(_layout, _log, Model, o, version, _origin, Refresh, Quit,
                                     () => Model.GameRunning);
         _upd.LinkFinished += OnLinkFinished;
@@ -149,8 +154,47 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
               + $"{Model.Installed.State.Channel}, seq {Model.Installed.State.Seq}"
             : $"not ready: {Model.Installed.Status}: {Model.Installed.Problem}");
         _log.Line(_origin is null ? "online status: no origin (development builds: SSX3PLUS_ORIGIN)"
-                                  : Program.CompiledOrigin.Length > 0 ? "online status: the compiled-in origin"
-                                                                      : "online status: SSX3PLUS_ORIGIN");
+                  : _testOrigin ? "online status: SSX3PLUS_ORIGIN over the compiled-in origin (a test-keys build in "
+                                  + "a test run)"
+                  : Program.CompiledOrigin.Length > 0 ? "online status: the compiled-in origin"
+                                                      : "online status: SSX3PLUS_ORIGIN");
+
+        // Round L1f (DESIGN.md 3.2): a tester coming from 0.7.x. Its files unzipped over this folder are offered for
+        // deletion; on the first start of an install elsewhere, the welcome notice says the old folder can go.
+        if (_lock is not null) {
+            var old = OldGame.Find(_layout);
+            if (old.Count > 0) {
+                _log.Line($"old game: 0.7.x files at the root ({string.Join(", ", old)}): offered for deletion");
+                Model.Notice = Notice.OldGameFiles(old);
+            } else if (_upd.U.Seeded && OldGame.HasEarlierData(_layout)) {
+                _log.Line("old game: the first start on a PC where an earlier version was played: the welcome notice");
+                Model.Notice = Notice.EarlierKept();
+            }
+        }
+    }
+
+    /// <summary>The 0.7.x files at the root deleted (the notice's Delete old files).</summary>
+    public void DeleteOldGame()
+    {
+        _log.Line("old game: the player chose Delete old files");
+        var left = OldGame.Delete(_layout, _log.Line);
+        _log.Line(left.Count == 0 ? "old game: its files are deleted" : $"old game: {left.Count} not deleted");
+        if (left.Count > 0)
+            Model.Notice = Notice.OldGameLeft(left);
+        Refresh();
+        _w?.FocusFirst();
+    }
+
+    // --notice-first: the start's notice's first button, as a player would press it
+    void NoticeFirstTest()
+    {
+        if (!_o.NoticeFirst || Model.Notice is not { } n)
+            return;
+        _log.Line($"test: --notice-first: \"{n.Title}\": {n.Buttons[0].Text}");
+        Model.Notice = null;
+        Refresh();
+        if (n.Buttons[0].Action == NoticeAction.DeleteOldGame)
+            DeleteOldGame();
     }
 
     public static LauncherSession Start(Options o, string version) => new(o, version);
@@ -194,7 +238,10 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         else if (_o.AutoPlay)
             Play();
         else if (_o.ShotPath is not null && !_o.ExitAfterGame)
-            DispatcherTimer.RunOnce(() => { ShotNow(); if (_o.Exit) Quit(); }, TimeSpan.FromMilliseconds(300));
+            DispatcherTimer.RunOnce(() => { ShotNow(); NoticeFirstTest(); if (_o.Exit) Quit(); },
+                                    TimeSpan.FromMilliseconds(300));
+        else
+            NoticeFirstTest();
         if (_o.HoldMs > 0)
             DispatcherTimer.RunOnce(() => { _log.Line("test: --hold ended"); Quit(); },
                                     TimeSpan.FromMilliseconds(_o.HoldMs));

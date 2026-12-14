@@ -365,6 +365,7 @@ public partial class MainWindow : Window
             case NoticeAction.Play: _a.Play(); break;
             case NoticeAction.Repair: _a.Update(UpdateAction.Repair); break;
             case NoticeAction.Unlink: _a.Unlink(); break;
+            case NoticeAction.DeleteOldGame: _a.DeleteOldGame(); break;
         }
     }
 
@@ -481,5 +482,6 @@ public partial class MainWindow : Window
         public void OpenLinkPage() { }
         public void LeaveLink() { }
         public void Unlink() { }
+        public void DeleteOldGame() { }
     }
 }

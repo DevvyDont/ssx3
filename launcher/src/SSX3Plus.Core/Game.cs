@@ -1,7 +1,8 @@
 // The game's start and its end (DESIGN.md 5.1, 5.4). CreateProcessW through Process.Start: game\<id>\ssx3.exe, its
-// folder as the working directory, not suspended (Process.Start never passes CREATE_SUSPENDED), the launcher's
-// environment plus SSX3_LAUNCHER and SSX3_CRASH_DIR, no arguments. The launcher keeps the process's handle (Play is
-// greyed while it runs) and never ends it: closing the launcher leaves the game running (no job object).
+// folder as the working directory, not suspended (Process.Start never passes CREATE_SUSPENDED), no console window
+// (CREATE_NO_WINDOW, round L1f), the launcher's environment plus SSX3_LAUNCHER and SSX3_CRASH_DIR, no arguments. The
+// launcher keeps the process's handle (Play is greyed while it runs) and never ends it: closing the launcher leaves the
+// game running (no job object).
 using System.Diagnostics;
 using System.Globalization;
 
@@ -81,6 +82,9 @@ public sealed class GameRun : IDisposable
         var psi = new ProcessStartInfo(exe) {
             WorkingDirectory = Path.GetDirectoryName(exe)!,
             UseShellExecute = false,
+            // Round L1f: ssx3.exe is a console program; started by a GUI launcher it would open a console window of
+            // its own. CREATE_NO_WINDOW gives it a console with no window (its log rule: host/plat/logfile.c).
+            CreateNoWindow = true,
         };
         foreach (var (k, v) in AddedEnvironment(launcherVersion, crashDir))
             psi.Environment[k] = v;
