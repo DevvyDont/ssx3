@@ -35,6 +35,10 @@ sealed class Recorder : ILauncherActions
     public void Update(UpdateAction a) => Calls.Add("update " + a);
     public void VerifyFiles() => Calls.Add("verify");
     public void InstallFromFile() => Calls.Add("file");
+    public void StartLink() => Calls.Add("link");
+    public void OpenLinkPage() => Calls.Add("open website");
+    public void LeaveLink() => Calls.Add("leave link");
+    public void Unlink() => Calls.Add("unlink");
 }
 
 public sealed class ScreenTests
@@ -138,6 +142,28 @@ public sealed class ScreenTests
                 m.UpdateSource = "ssx3-plus.example (alpha channel)";
                 m.FilesState = "files OK";
             }), w => w.ShowScreen(Screen.Settings, updates: true)),
+            // round L1d: the link screen's states (mockup 05), Home offering the link, Download access, Unlink
+            ("17_link_code", Model(m => m.Link = new LinkView(LinkState.Code, "KMPT-RWXZ")),
+                w => w.ShowScreen(Screen.Link)),
+            ("18_link_waiting", Model(m => m.Link = new LinkView(LinkState.Code, "KMPT-RWXZ", Opened: true)),
+                w => w.ShowScreen(Screen.Link)),
+            ("19_link_linked", Model(m => {
+                m.Link = new LinkView(LinkState.Linked, Pc: "PC 1a2b3c4d");
+                m.LinkedPc = "PC 1a2b3c4d";
+            }), w => w.ShowScreen(Screen.Link)),
+            ("20_link_declined", Model(m => m.Link = new LinkView(LinkState.Declined)), w => w.ShowScreen(Screen.Link)),
+            ("21_link_expired", Model(m => m.Link = new LinkView(LinkState.Expired)), w => w.ShowScreen(Screen.Link)),
+            ("22_link_offline", Model(m => m.Link = new LinkView(LinkState.Offline,
+                Detail: "Connection refused (ssx3-plus.example:443)")), w => w.ShowScreen(Screen.Link)),
+            ("23_home_link_needed", Model(m => m.Update = new UpdateView(UpdateStage.Available,
+                "ALPHA 0.8.1 (7c0d55e2) is available", "Link this PC to your account on the website to download it. "
+                + "Play works as before.", Action: UpdateAction.Link, ActionText: "Link this PC")), null),
+            ("24_settings_updates_linked", Model(m => {
+                m.UpdateSource = "ssx3-plus.example (alpha channel)";
+                m.FilesState = "files OK";
+                m.LinkedPc = "PC 1a2b3c4d";
+            }), w => w.ShowScreen(Screen.Settings, updates: true)),
+            ("25_notice_unlink", Model(m => m.Notice = Notice.ConfirmUnlink("PC 1a2b3c4d")), null),
         };
         var got = await HeadlessApp.Session.Dispatch(() => {
             var hashes = new List<string>();
@@ -231,6 +257,64 @@ public sealed class ScreenTests
             }
             Assert.Equal("SettingsButton SettingsButton RowCheck", string.Join(' ', path));
             Assert.Empty(r.Calls);
+            w.Close();
+
+            // Round L1d: Home's "Link this PC" opens the link screen and starts a link; Open the website, Install
+            // from a file instead, Later; Back leaves too
+            r = new Recorder();
+            var lm = Model(m => m.Update = new UpdateView(UpdateStage.Available, "An update", "Link this PC.",
+                                                          Action: UpdateAction.Link, ActionText: "Link this PC"));
+            w = Open(lm, r);
+            path = [w.FocusedName];
+            w.Do(PadAction.Down);
+            path.Add(w.FocusedName);
+            w.Do(PadAction.Select);
+            Tick();
+            Assert.Equal(Screen.Link, w.CurrentScreen);
+            lm.Link = new LinkView(LinkState.Code, "KMPT-RWXZ");
+            w.Refresh();
+            path.Add(w.FocusedName);
+            foreach (var a in new[] { PadAction.Select, PadAction.Down, PadAction.Down, PadAction.Down, PadAction.Up,
+                                      PadAction.Up, PadAction.Select }) {
+                w.Do(a);
+                Tick();
+                path.Add(w.FocusedName);
+            }
+            Assert.Equal("PlayButton UpdateButton LinkPrimary LinkPrimary LinkFile LinkLater LinkLater LinkFile "
+                         + "LinkPrimary LinkPrimary", string.Join(' ', path));
+            Assert.Equal(["link", "open website", "open website"], r.Calls);
+            w.Do(PadAction.Down);
+            w.Do(PadAction.Select);                         // Install from a file instead: leaves, then the picker
+            Tick();
+            Assert.Equal(Screen.Home, w.CurrentScreen);
+            Assert.Equal(["link", "open website", "open website", "leave link", "file"], r.Calls);
+            lm.Link = LinkView.Idle;                        // as the session's LeaveLink leaves it
+            w.ShowLink();
+            lm.Link = new LinkView(LinkState.Expired);
+            w.Refresh();
+            Tick();
+            Assert.Equal("LinkPrimary", w.FocusedName);
+            w.Do(PadAction.Select);                         // Get a new code
+            w.Do(PadAction.Back);                           // Later
+            Tick();
+            Assert.Equal(Screen.Home, w.CurrentScreen);
+            Assert.Equal(["link", "open website", "open website", "leave link", "file", "link", "link", "leave link"],
+                         r.Calls);
+            w.Close();
+
+            // Settings > Updates: Download access; linked, its Unlink asks first
+            r = new Recorder();
+            w = Open(Model(m => m.LinkedPc = "PC 1a2b3c4d"), r);
+            w.ShowScreen(Screen.Settings, updates: true);
+            path = [w.FocusedName];
+            foreach (var a in new[] { PadAction.Down, PadAction.Down, PadAction.Down, PadAction.Select,
+                                      PadAction.Select }) {
+                w.Do(a);
+                Tick();
+                path.Add(w.FocusedName);
+            }
+            Assert.Equal("RowSource RowCheckNow RowVerify RowLink Notice0 RowSource", string.Join(' ', path));
+            Assert.Equal(["unlink"], r.Calls);
             w.Close();
 
             // Back on Home quits; on "already open" the only button quits

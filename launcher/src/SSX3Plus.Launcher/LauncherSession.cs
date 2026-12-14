@@ -1,7 +1,7 @@
 // The running launcher (DESIGN.md 5, 8.2): its install and data folders, the log, the per-install lock, the Show
 // event, running.txt, the player's settings, the online status, and Play: the game started with the launcher's
 // environment, its process held, the window hidden to the notification area (or minimized) while it runs and back
-// with the outcome when it ends.
+// with the outcome when it ends. Round L1d: the link screen's actions (DESIGN.md 2.4) and their test switches.
 using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
@@ -53,11 +53,19 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             _log.Line("test switches: " + string.Join(' ', o.TestSwitches));
         if (o.Ignored.Count > 0)
             _log.Line("ignored on the command line: " + string.Join(' ', o.Ignored));
+        if (o.KeySelfTest) {                        // the download key's store (Windows: DPAPI), then the exit
+            bool ok = KeyStores.SelfTest(_layout.KeyPath + ".selftest", _log.Line);
+            ExitNow = true;
+            ExitCode = ok ? 0 : 1;
+            _upd = null!;                           // never used: Main returns at once
+            return;
+        }
 
         _origin = StatusClient.ResolveOrigin(Program.CompiledOrigin,
                                              Environment.GetEnvironmentVariable("SSX3PLUS_ORIGIN"));
         _upd = new UpdateController(_layout, _log, Model, o, version, _origin, Refresh, Quit,
                                     () => Model.GameRunning);
+        _upd.LinkFinished += OnLinkFinished;
 
         // The new launcher of a self-update (DESIGN.md 2.6 step 5): its proof before the event, then the lock the
         // old one frees as it exits, then the commit.
@@ -177,7 +185,11 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         _pad = new PadInput(() => _w.IsActive, _w.Do, _log.Line, _o.PadSelfTest);
         if (_start is not null && !_o.PadSelfTest && !_o.AutoPlay)
             _upd.AfterStart(_start);
-        if (_o.PadSelfTest)
+        if (_o.Link)
+            LinkTest();
+        else if (_o.Unlink)
+            _ = UnlinkTest();
+        else if (_o.PadSelfTest)
             _ = PadSelfTest();
         else if (_o.AutoPlay)
             Play();
@@ -415,6 +427,82 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         } catch (Exception e) when (e is Win32Exception or InvalidOperationException) {
             _log.Line($"self-update: the restored launcher didn't start: {e.Message}");
         }
+    }
+
+    // ---- the link (round L1d) -------------------------------------------------------------------------------------
+
+    public void StartLink()
+    {
+        _log.Line("link: a new link asked for");
+        _upd.StartLink();
+    }
+
+    public void OpenLinkPage() => _upd.OpenLinkPage();
+
+    public void LeaveLink() => _upd.LeaveLink();
+
+    public async void Unlink()
+    {
+        _log.Line("unlink: the player chose Unlink this PC");
+        var n = await _upd.UnlinkAsync();
+        Model.Notice = n;
+        Refresh();
+        _w?.FocusFirst();
+    }
+
+    // --link: the link screen; the website opened once the code shows; a shot at each state (PATH -> PATH_<state>.png)
+    void LinkTest()
+    {
+        if (_w is null)
+            return;
+        LinkState last = LinkState.Idle;
+        _w.ShowLink();
+        DispatcherTimer.Run(() => {
+            var v = Model.Link;
+            if (v.State != last) {
+                last = v.State;
+                if (_o.ShotPath is { } p)
+                    LinkShot(p, v.State.ToString().ToLowerInvariant());
+                if (v.State == LinkState.Code && !v.Opened) {
+                    OpenLinkPage();
+                    DispatcherTimer.RunOnce(() => LinkShot(_o.ShotPath, "waiting"), TimeSpan.FromMilliseconds(300));
+                }
+            }
+            return v.Running || v.State == LinkState.Idle;
+        }, TimeSpan.FromMilliseconds(100));
+    }
+
+    void LinkShot(string? path, string state)
+    {
+        if (path is null || _w is null)
+            return;
+        var p = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,
+                             Path.GetFileNameWithoutExtension(path) + "_" + state + ".png");
+        _w.Shot(p);
+        _log.Line($"test: shot {Path.GetFileName(p)}");
+    }
+
+    void OnLinkFinished(LinkView v)
+    {
+        _log.Line($"link: ended: {v.State}");
+        if (_o.Link && _o.ExitWhenIdle)
+            DispatcherTimer.RunOnce(Quit, TimeSpan.FromMilliseconds(600));
+    }
+
+    // --unlink: Settings > Updates' Unlink without its notice; then the outcome's notice, a shot, the end
+    async Task UnlinkTest()
+    {
+        if (_w is null)
+            return;
+        _w.ShowScreen(Screen.Settings, updates: true);
+        var n = await _upd.UnlinkAsync();
+        Model.Notice = n;
+        Refresh();
+        _log.Line($"test: unlink: {n.Title}");
+        await Task.Delay(300);
+        ShotNow();
+        if (_o.ExitWhenIdle)
+            Quit();
     }
 
     public void SaveSettings(LauncherSettings settings)

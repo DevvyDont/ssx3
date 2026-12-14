@@ -1,8 +1,8 @@
 <!-- The launcher's window (notes/launcher/DESIGN.md 4.5, 8.2; the mockups in ~/ssx-scratch-backup/ld3/final/mockups/):
-     the top bar with the SSX3+ brand, the online status and the version; Home, Settings (General, About), the
-     "already open" screen and the notice layer (the outcome of a game run); the prompt bar. Laid out at 1280 x 720 and
-     scaled as a whole (a Viewbox): the UI keeps its proportions at 1280 x 800 and full screen. The texts are set by
-     MainWindow.axaml.cs from the ScreenModel. -->
+     the top bar with the SSX3+ brand, the online status and the version; Home, Settings (General, About), Link this
+     PC (L1d), the "already open" screen and the notice layer (the outcome of a game run); the prompt bar. Laid out
+     at 1280 x 720 and scaled as a whole (a Viewbox): the UI keeps its proportions at 1280 x 800 and full screen. The
+     texts are set by MainWindow.axaml.cs from the ScreenModel. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="using:SSX3Plus.Launcher.Controls"
@@ -180,6 +180,13 @@
                   <TextBlock Grid.Column="2" Name="VerifyChoice" Classes="rowvalue" Text="Verify files" />
                 </Grid>
               </Button>
+              <Button Name="RowLink" Theme="{StaticResource RowButton}">
+                <Grid ColumnDefinitions="318,*,Auto">
+                  <TextBlock Classes="rowlabel" Text="Download access" />
+                  <TextBlock Grid.Column="1" Name="LinkValue" Classes="rowvalue" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="2" Name="LinkChoice" Classes="rowvalue" />
+                </Grid>
+              </Button>
               <Button Name="RowFile" Theme="{StaticResource RowButton}">
                 <Grid ColumnDefinitions="318,*,Auto">
                   <TextBlock Classes="rowlabel" Text="Install from a file" />
@@ -233,6 +240,51 @@
         </StackPanel>
         <TextBlock Name="SettingsNote" Classes="mut" FontSize="14" Margin="32,0,32,60" VerticalAlignment="Bottom"
                    TextWrapping="Wrap" />
+      </Panel>
+
+      <!-- Link this PC (round L1d; DESIGN.md 2.4, mockup 05): the code from the website, the two steps, the poll's
+           state; Open the website, Install from a file instead, Later. The texts per state: MainWindow.axaml.cs. -->
+      <Panel Name="LinkScreen" IsVisible="False">
+        <StackPanel Margin="32,84,32,0" VerticalAlignment="Top" HorizontalAlignment="Left" Width="760">
+          <TextBlock Classes="h1" Text="Link this PC for updates" />
+          <TextBlock Name="LinkIntro" Classes="mut" FontSize="17" TextWrapping="Wrap" LineHeight="26"
+                     Margin="0,12,0,0" />
+        </StackPanel>
+        <Panel Margin="32,208,0,0" Width="740" MinHeight="278" HorizontalAlignment="Left" VerticalAlignment="Top">
+          <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+                     TopLight="{StaticResource TopLight}" />
+          <StackPanel Margin="30,24,30,22">
+            <StackPanel Name="LinkSteps" Spacing="12">
+              <TextBlock FontWeight="Bold" FontSize="17" TextWrapping="Wrap" LineHeight="27">
+                <Run Text="1. On the website, signed in, open " /><Run Text="Link a PC"
+                     Foreground="{StaticResource Orange}" /><Run
+                     Text=" (the button below opens it with the code filled in)" />
+              </TextBlock>
+              <TextBlock FontWeight="Bold" FontSize="17" TextWrapping="Wrap"
+                         Text="2. Check that it shows this code, then press Link" />
+            </StackPanel>
+            <TextBlock Name="LinkHead" Classes="h2" FontSize="24" TextWrapping="Wrap" />
+            <TextBlock Name="LinkBody" FontSize="17" TextWrapping="Wrap" LineHeight="26" Margin="0,12,0,0" />
+            <TextBlock Name="LinkCode" FontFamily="{StaticResource Audiowide}" FontSize="72" LetterSpacing="9"
+                       Margin="0,18,0,0" />
+            <TextBlock Name="LinkStatus" Classes="mut" FontSize="16" TextWrapping="Wrap" Margin="0,8,0,0" />
+          </StackPanel>
+        </Panel>
+        <StackPanel Margin="812,198,32,0" VerticalAlignment="Top" Spacing="14">
+          <Button Name="LinkPrimary" Theme="{StaticResource PlateButton}" Height="60" HorizontalAlignment="Stretch">
+            <TextBlock Name="LinkPrimaryText" FontFamily="{StaticResource Audiowide}" FontSize="20" LetterSpacing="1"
+                       Foreground="{Binding $parent[Button].Foreground}" />
+          </Button>
+          <Button Name="LinkFile" Theme="{StaticResource HubButton}" Height="50" HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" Margin="0,2,0,0">
+            <TextBlock Text="Install from a file instead" HorizontalAlignment="Center" />
+          </Button>
+          <Button Name="LinkLater" Theme="{StaticResource HubButton}" Height="50" HorizontalAlignment="Stretch">
+            <TextBlock Text="Later" HorizontalAlignment="Center" />
+          </Button>
+          <TextBlock Name="LinkNote" Classes="mut" FontSize="15" TextWrapping="Wrap" LineHeight="24"
+                     Margin="0,8,0,0" />
+        </StackPanel>
       </Panel>
 
       <!-- Another launcher holds this install (DESIGN.md 5.2): in another Windows session, or still starting -->

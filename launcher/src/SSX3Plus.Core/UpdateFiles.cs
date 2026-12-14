@@ -11,7 +11,10 @@ namespace SSX3Plus.Core;
 public enum UpdateError
 {
     Network, NotFound, Refused, Hash, Zip, DiskFull, GameRunning, FileInUse, Io, NoManifest, NoKeys, Repaired,
-    LauncherFailed, NotInstalled
+    LauncherFailed, NotInstalled,
+    // round L1d (DESIGN.md 2.4): no download key; the website ended the link (401); the daily cap (429); the zip
+    // isn't the release in use any more (404 no_zip: fetch the envelope again)
+    NeedsLink, LinkEnded, DailyCap, NoZip
 }
 
 /// <summary>A failed update step; the installed version is left as it was.</summary>
@@ -19,6 +22,8 @@ public sealed class UpdateException(UpdateError code, string message, Exception?
     : Exception(message, inner)
 {
     public UpdateError Code { get; } = code;
+    /// <summary>The website's Retry-After (the daily cap), if it gave one.</summary>
+    public TimeSpan? RetryAfter { get; init; }
 }
 
 /// <summary>A zip and which of its members are one part's files: those under <see cref="Prefix"/> (its top folder,

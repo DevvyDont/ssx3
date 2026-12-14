@@ -1,13 +1,14 @@
 // The launcher's log (DESIGN.md 5.4): %LOCALAPPDATA%\SSX3\logs\launcher-YYYYMMDD-HHMMSS.log beside the game's
 // ssx3-*.log, 5 kept (the new one included; logfile.c's kLogKeep), every line scrubbed (LogScrub). Never a key or a
-// link code (L1d's rule).
+// link code (L1d's rule): the code never writes one, and as a second net every line loses anything shaped like a
+// download key (`dk_`...), a link code (`lc_`...) or a user code (XXXX-XXXX in the website's consonants).
 using System.Globalization;
 using System.Text;
 
 namespace SSX3Plus.Core;
 
 /// <summary>The launcher's log file.</summary>
-public sealed class LauncherLog : IDisposable
+public sealed partial class LauncherLog : IDisposable
 {
     /// <summary>Log files kept, the new one included.</summary>
     public const int Keep = 5;
@@ -72,12 +73,28 @@ public sealed class LauncherLog : IDisposable
     /// <summary>One line: the time, then the text, scrubbed.</summary>
     public void Line(string text)
     {
-        var clean = Scrub.Apply(text.ReplaceLineEndings(" | "));
+        var clean = HideSecrets(Scrub.Apply(text.ReplaceLineEndings(" | ")));
         lock (_lock) {
             _w?.Write(DateTime.Now.ToString("HH:mm:ss.fff ", CultureInfo.InvariantCulture) + clean + "\n");
         }
         Written?.Invoke(clean);
     }
+
+    /// <summary>Round L1d's second net: a download key or a link code (`dk_` / `lc_` and 8 or more base64url
+    /// characters) becomes `dk_<hidden>`; a user code (two groups of 4 of the website's consonants) `<code>`.</summary>
+    public static string HideSecrets(string line)
+    {
+        if (line.Contains("dk_", StringComparison.Ordinal) || line.Contains("lc_", StringComparison.Ordinal))
+            line = SecretShape().Replace(line, "$1_<hidden>");
+        return UserCodeShape().Replace(line, "<code>");
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(dk|lc)_[A-Za-z0-9_\-]{8,}")]
+    private static partial System.Text.RegularExpressions.Regex SecretShape();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<![A-Za-z])[BCDFGHJKLMNPQRSTVWXZbcdfghjklmnpqrstvwxz]{4}-"
+                                                   + @"[BCDFGHJKLMNPQRSTVWXZbcdfghjklmnpqrstvwxz]{4}(?![A-Za-z])")]
+    private static partial System.Text.RegularExpressions.Regex UserCodeShape();
 
     public void Dispose()
     {

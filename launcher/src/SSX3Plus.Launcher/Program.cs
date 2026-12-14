@@ -77,6 +77,13 @@ public sealed class Options
     public bool ExitWhenIdle;
     /// <summary>--no-auto: no check at the start.</summary>
     public bool NoAuto;
+    /// <summary>Round L1d: --link: the link screen at the first frame, the website opened once the code shows (through
+    /// SSX3PLUS_TEST_BROWSER only), a shot at each state with --shot, and with --exit-when-idle the end once the link
+    /// ends; --unlink: Unlink at the first frame (no notice first); --key-selftest: the DPAPI store's self-test on a
+    /// throwaway key beside the key file, then the exit (0: passed).</summary>
+    public bool Link, Unlink, KeySelfTest;
+    /// <summary>A test that drives the link: the update work's idle end waits for it.</summary>
+    public bool LinkTest => Link || Unlink;
     /// <summary>The switches given that only tests may use, for the log.</summary>
     public readonly List<string> TestSwitches = [];
     /// <summary>Switches ignored (not a test run, or unknown).</summary>
@@ -119,6 +126,9 @@ public sealed class Options
                 case "--repair": o.Verify = o.Repair = true; break;
                 case "--exit-when-idle": o.ExitWhenIdle = true; break;
                 case "--no-auto": o.NoAuto = true; break;
+                case "--link": o.Link = true; break;
+                case "--unlink": o.Unlink = true; break;
+                case "--key-selftest": o.KeySelfTest = true; break;
                 default: o.Ignored.Add(a); continue;
             }
             o.TestSwitches.Add(a);

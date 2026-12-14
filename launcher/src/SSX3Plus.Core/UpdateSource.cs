@@ -2,6 +2,10 @@
 // GET <origin>/get/update/<channel> (the envelope, no auth) and GET <origin>/get/update/<channel>/<zip> (ranges; from
 // L1d with the download key, sent only to the compiled-in origin). No redirect is ever followed (R-10). The download
 // resumes a .part file with HTTP Range, checks the size and the SHA-256, then renames it to .zip.
+// Round L1d (DESIGN.md 2.4's "As built"): the key goes as `Authorization: Bearer` on the zips and, when there is one,
+// on the envelope too (it keeps the link alive). 401: the link has ended (the key is dropped, "Link this PC again";
+// the envelope is fetched again without it); 429 `daily_cap` with Retry-After; 404 `no_zip`: a release switched
+// mid-download, fetch the envelope again; 503: the website couldn't check the account, try later.
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -23,8 +27,8 @@ public interface IUpdateSource
 }
 
 /// <summary>The website's update channel over HTTPS (http only on the loopback, in development).</summary>
-public sealed class HttpUpdateSource(HttpClient http, Uri origin, string channel, Func<string?>? key = null)
-    : IUpdateSource
+public sealed class HttpUpdateSource(HttpClient http, Uri origin, string channel, Func<string?>? key = null,
+                                     Action? keyRejected = null) : IUpdateSource
 {
     public string Describe => $"{origin.GetLeftPart(UriPartial.Authority)}/get/update/{channel}";
 
@@ -42,13 +46,26 @@ public sealed class HttpUpdateSource(HttpClient http, Uri origin, string channel
 
     Uri At(string? zip) => new(origin, zip is null ? $"/get/update/{channel}" : $"/get/update/{channel}/{zip}");
 
-    public async Task<byte[]> EnvelopeAsync(CancellationToken ct)
+    string? Key() => key?.Invoke() is { Length: > 0 } k ? k : null;
+
+    public Task<byte[]> EnvelopeAsync(CancellationToken ct) => EnvelopeAsync(true, ct);
+
+    async Task<byte[]> EnvelopeAsync(bool withKey, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(20));
         try {
-            using var resp = await http.GetAsync(At(null), HttpCompletionOption.ResponseHeadersRead, cts.Token)
+            var k = withKey ? Key() : null;
+            using var req = new HttpRequestMessage(HttpMethod.Get, At(null));
+            if (k is not null)                      // sent along, it keeps the link alive (90 days unused end it)
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", k);
+            using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token)
                                        .ConfigureAwait(false);
+            if (resp.StatusCode == HttpStatusCode.Unauthorized && k is not null) {
+                keyRejected?.Invoke();              // the link ended: the envelope needs no key
+                resp.Dispose();
+                return await EnvelopeAsync(false, ct).ConfigureAwait(false);
+            }
             Check(resp, "the envelope");
             await using var s = await resp.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
             var ms = new MemoryStream();
@@ -67,11 +84,13 @@ public sealed class HttpUpdateSource(HttpClient http, Uri origin, string channel
 
     public async Task<(Stream Body, bool Resumed)> OpenZipAsync(string name, long from, CancellationToken ct)
     {
+        // L1d: the download key, to this origin only (R-10); without one the website answers 401: don't ask
+        var k = Key() ?? throw new UpdateException(UpdateError.NeedsLink, "this PC isn't linked to an account on "
+                                                                          + "the website: link it to download updates");
         using var req = new HttpRequestMessage(HttpMethod.Get, At(name));
         if (from > 0)
             req.Headers.Range = new RangeHeaderValue(from, null);
-        if (key?.Invoke() is { Length: > 0 } k)     // L1d: the download key, to this origin only (R-10)
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", k);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", k);
         HttpResponseMessage resp;
         try {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -85,7 +104,7 @@ public sealed class HttpUpdateSource(HttpClient http, Uri origin, string channel
             return await OpenZipAsync(name, 0, ct).ConfigureAwait(false);
         }
         try {
-            Check(resp, name);
+            await CheckZipAsync(resp, name, ct).ConfigureAwait(false);
         } catch {
             resp.Dispose();
             throw;
@@ -106,6 +125,44 @@ public sealed class HttpUpdateSource(HttpClient http, Uri origin, string channel
         if (c is not (200 or 206))
             throw new UpdateException(UpdateError.Network, $"{what}: HTTP {c}");
     }
+
+    // A zip's answer (DESIGN.md 2.4's "As built"): the key's outcomes first, then Check's.
+    async Task CheckZipAsync(HttpResponseMessage r, string name, CancellationToken ct)
+    {
+        int c = (int)r.StatusCode;
+        if (c is 401 or 404 or 429 or 503) {
+            byte[] body = [];
+            try {
+                if (r.Content.Headers.ContentLength is null or <= 4096)
+                    body = await r.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+            } catch (Exception x) when (x is HttpRequestException or IOException) {
+            }
+            var error = HttpLinkApi.ErrorWord(body);
+            switch (c) {
+            case 401:
+                keyRejected?.Invoke();
+                throw new UpdateException(UpdateError.LinkEnded, "the website ended this PC's link (HTTP 401): "
+                                                                 + "link this PC again");
+            case 404 when error == "no_zip":
+                throw new UpdateException(UpdateError.NoZip, $"{name}: the website switched releases during the "
+                                                             + "download (HTTP 404 no_zip)");
+            case 429:
+                var wait = RetryAfter(r);
+                throw new UpdateException(error == "daily_cap" ? UpdateError.DailyCap : UpdateError.Network,
+                    error == "daily_cap" ? "this PC reached today's download limit on the website (HTTP 429)"
+                                         : "the website asks to slow down (HTTP 429)") { RetryAfter = wait };
+            case 503:
+                throw new UpdateException(UpdateError.Network, $"{name}: the website can't check this PC's link "
+                                                               + "right now (HTTP 503)");
+            }
+        }
+        Check(r, name);
+    }
+
+    /// <summary>Retry-After in seconds (the daily cap's: the seconds to midnight UTC), or null.</summary>
+    static TimeSpan? RetryAfter(HttpResponseMessage r) =>
+        r.Headers.RetryAfter?.Delta is { } d && d >= TimeSpan.Zero ? d
+        : r.Headers.RetryAfter?.Date is { } t ? t - DateTimeOffset.UtcNow : null;
 
     static string Why(Exception x) => x is OperationCanceledException ? "timed out" : x.Message;
 

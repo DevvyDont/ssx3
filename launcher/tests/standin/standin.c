@@ -6,6 +6,8 @@
 //   SSX3_STANDIN_MS     how long it runs (default 1500 ms)
 //   SSX3_STANDIN_EXIT   its exit code, decimal or 0x hex (default 0)
 // The report: pid, the working directory, SSX3_LAUNCHER, SSX3_CRASH_DIR, and the arguments' count.
+// Round L1d: with SSX3_STANDIN_ARG1=1 it also writes its first argument (as the link test's scratch browser, started
+// by the launcher through SSX3PLUS_TEST_BROWSER with the website's /link page).
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,7 +27,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     int argc = 0;
     FILE* f;
     (void)inst; (void)prev; (void)show;
-    LocalFree(CommandLineToArgvW(GetCommandLineW(), &argc));
+    wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (!GetEnvironmentVariableW(L"SSX3_STANDIN_OUT", out, MAX_PATH)) {
         DWORD n = GetModuleFileNameW(NULL, out, MAX_PATH);
         while (n && out[n - 1] != L'\\')
@@ -42,9 +44,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         fwprintf(f, L"pid=%lu\ncwd=%ls\nargs=%d\n", (unsigned long)GetCurrentProcessId(), cwd, argc - 1);
         Env(f, L"SSX3_LAUNCHER");
         Env(f, L"SSX3_CRASH_DIR");
+        if (argc > 1 && argv && GetEnvironmentVariableW(L"SSX3_STANDIN_ARG1", v, 64))
+            fwprintf(f, L"arg1=%ls\n", argv[1]);
         fwprintf(f, L"exit=0x%08lX\n", (unsigned long)code);
         fclose(f);
     }
+    LocalFree(argv);
     Sleep(ms);
     if (f && (f = _wfopen(out, L"a")) != NULL) {
         fwprintf(f, L"ended=1\n");

@@ -2,6 +2,9 @@
 // check at start (Settings > General's choice), the game's install and switch (waiting while SSX 3 runs), the
 // self-update and its handover, Verify files, Repair (only when the player asks, once per release), Install from a
 // file. The file work runs off the UI thread; the update area shows each stage.
+// Round L1d (DESIGN.md 2.4): the download key. Downloads need it (KeyHolder, DPAPI); with none the update area offers
+// the link screen, and an update found while unlinked goes on once the link is made. A 401 drops the key ("Link this
+// PC again"), 429 is the daily cap, 404 no_zip fetches the envelope again.
 using System.Diagnostics;
 using System.Reflection;
 using Avalonia.Threading;
@@ -81,10 +84,17 @@ public sealed class UpdateController
     readonly Uri? _origin;
     readonly HttpClient? _http;
     readonly CancellationTokenSource _cts = new();
-    bool _busy;
+    readonly HttpLinkApi? _linkApi;
+    CancellationTokenSource? _linkCts;
+    LinkFlow? _flow;
+    bool _busy, _waitsForLink;
 
     public Updater U { get; }
     public SelfUpdater S { get; }
+    /// <summary>This PC's download key (round L1d).</summary>
+    public KeyHolder Keys { get; }
+    /// <summary>A link ended (linked, declined, expired, offline, ...): the session's test switches.</summary>
+    public event Action<LinkView>? LinkFinished;
 
     public UpdateController(InstallLayout layout, LauncherLog log, ScreenModel model, Options o, string version,
                             Uri? origin, Action refresh, Action quit, Func<bool> ownGameRunning)
@@ -105,13 +115,38 @@ public sealed class UpdateController
         AtomicFile.OnRetry = m => log.Line("file: " + m);
         log.Line($"updates: {keys.Count(k => k.Role == KeyRole.Release)} release and "
                  + $"{keys.Count(k => k.Role == KeyRole.Backup)} backup keys built in ({CompiledKeys.Kind} keys)");
+        Keys = new KeyHolder(KeyStores.ForThisPlatform(layout.KeyPath), log.Line);
         if (origin is not null) {
             _http = HttpUpdateSource.NewClient(version);
+            _linkApi = new HttpLinkApi(_http, origin);
         }
+        SyncLink();
     }
 
+    // The key goes only to the compiled-in origin (R-10): this source is the only one that carries it.
     IUpdateSource? Source => _origin is null || _http is null || U.State is null ? null
-        : new HttpUpdateSource(_http, _origin, U.State.Channel);
+        : new HttpUpdateSource(_http, _origin, U.State.Channel, () => Keys.Key, OnKeyRejected);
+
+    void OnKeyRejected()
+    {
+        Keys.Rejected();
+        Dispatcher.UIThread.Post(() => {
+            SyncLink();
+            _refresh();
+        });
+    }
+
+    void SyncLink()
+    {
+        _m.LinkedPc = Keys.Pc;
+        _m.LinkEnded = Keys.Ended;
+        _m.CanLink = _linkApi is not null;
+    }
+
+    UpdateView NeedsLink(string head, string what) => new(UpdateStage.Available, head,
+        (Keys.Ended ? "The website ended this PC's link: link it again to download " : "Link this PC to your account "
+         + "on the website to download ") + what + ". Play works as before.",
+        Action: _linkApi is null ? UpdateAction.None : UpdateAction.Link, ActionText: "Link this PC");
 
     /// <summary>The current envelope, for a new launcher's proof (unreachable: null, noted).</summary>
     public byte[]? FetchForProof()
@@ -134,6 +169,7 @@ public sealed class UpdateController
             _m.Update = v;
             _m.Installed = Installed.Read(_l);
             _m.UpdateSource = Describe();
+            SyncLink();
             _refresh();
         });
     }
@@ -203,7 +239,7 @@ public sealed class UpdateController
     // --exit-when-idle (tests): nothing more to do at the start
     void IdleQuit()
     {
-        if (_o.ExitWhenIdle)
+        if (_o.ExitWhenIdle && !_o.LinkTest)
             Dispatcher.UIThread.Post(() => DispatcherTimer.RunOnce(_quit, TimeSpan.FromMilliseconds(400)));
     }
 
@@ -231,6 +267,18 @@ public sealed class UpdateController
         _busy = true;
         try {
             await work();
+        } catch (UpdateException x) when (x.Code is UpdateError.NeedsLink or UpdateError.LinkEnded) {
+            _log.Line($"updates: {x.Code}: {x.Message}");
+            _waitsForLink = true;
+            Show(NeedsLink(x.Code == UpdateError.LinkEnded ? "Link this PC again" : "Link this PC for updates",
+                           "updates"));
+        } catch (UpdateException x) when (x.Code == UpdateError.DailyCap) {
+            var hours = x.RetryAfter is { } w ? Math.Max(1, (int)Math.Ceiling(w.TotalHours)) : 24;
+            _log.Line($"updates: {x.Code}: {x.Message}; Retry-After {x.RetryAfter?.TotalSeconds:0} s");
+            Show(new UpdateView(UpdateStage.Failed, "Today's download limit is reached",
+                                $"The website lets each linked PC download 20 updates a day; this one may download "
+                                + $"again in about {hours} {(hours == 1 ? "hour" : "hours")} (at midnight UTC). The "
+                                + "installed version is unchanged."));
         } catch (UpdateException x) {
             _log.Line($"updates: failed: {x.Code}: {x.Message}");
             Show(new UpdateView(UpdateStage.Failed, x.Code switch {
@@ -251,7 +299,7 @@ public sealed class UpdateController
                                 ActionText: "Try again"));
         } finally {
             _busy = false;
-            if (_o.ExitWhenIdle)
+            if (_o.ExitWhenIdle && !_o.LinkTest)
                 Dispatcher.UIThread.Post(() => DispatcherTimer.RunOnce(_quit, TimeSpan.FromMilliseconds(400)));
         }
     }
@@ -259,9 +307,17 @@ public sealed class UpdateController
     async Task CheckAndApplyAsync(bool auto, bool install = false)
     {
         var src = Source ?? throw new UpdateException(UpdateError.Network, Describe());
-        Show(new UpdateView(UpdateStage.Checking, "Checking for updates", src.Describe));
-        var plan = await U.CheckAsync(src, _cts.Token);
-        await ApplyAsync(plan, auto || install);
+        for (int round = 1; ; round++) {
+            Show(new UpdateView(UpdateStage.Checking, "Checking for updates", src.Describe));
+            var plan = await U.CheckAsync(src, _cts.Token);
+            try {
+                await ApplyAsync(plan, auto || install);
+                return;
+            } catch (UpdateException x) when (x.Code == UpdateError.NoZip && round == 1) {
+                // DESIGN.md 2.4's "As built": a release switched mid-download; the new envelope names the new zips
+                _log.Line($"updates: {x.Message}: fetching the envelope again");
+            }
+        }
     }
 
     async Task ApplyAsync(UpdatePlan plan, bool auto)
@@ -270,9 +326,14 @@ public sealed class UpdateController
         var v = plan.Envelope is null ? null : U.Open(plan.Envelope, U.State?.Channel);
         switch (plan.Kind) {
         case PlanKind.UpToDate:
+            bool linked = Keys.Key is not null || _linkApi is null;
             Show(new UpdateView(UpdateStage.UpToDate, "Up to date",
-                                $"{_m.Installed.Label}, release {U.State?.Seq}. Checked at {DateTime.Now:HH:mm}.",
-                                Action: UpdateAction.CheckNow, ActionText: "Check now"));
+                                $"{_m.Installed.Label}, release {U.State?.Seq}. Checked at {DateTime.Now:HH:mm}."
+                                + (linked ? "" : Keys.Ended ? " The website ended this PC's link: link it again to "
+                                                              + "download the next update."
+                                                            : " Link this PC to download the next update."),
+                                Action: linked ? UpdateAction.CheckNow : UpdateAction.Link,
+                                ActionText: linked ? "Check now" : "Link this PC"));
             return;
         case PlanKind.Held:
             Show(new UpdateView(UpdateStage.Failed, "The launcher's update is held", plan.Why));
@@ -282,9 +343,19 @@ public sealed class UpdateController
             await ApplyAsync(UpdatePlan.None("re-issued"), auto);
             return;
         case PlanKind.Launcher:
+            if (Keys.Key is null) {
+                _waitsForLink = true;
+                Show(NeedsLink($"Launcher {v!.M.Launcher.Version} is available", "it"));
+                return;
+            }
             await SelfUpdateAsync(v!, null);
             return;
         case PlanKind.Game:
+            if (Keys.Key is null) {
+                _waitsForLink = true;
+                Show(NeedsLink($"{Label(v!.M)} is available", "it"));
+                return;
+            }
             if (!auto) {
                 Show(new UpdateView(UpdateStage.Available, $"{Label(v!.M)} is available",
                                     v.M.Game.Notes.Length > 0 ? v.M.Game.Notes : "A new version of SSX 3.",
@@ -426,6 +497,9 @@ public sealed class UpdateController
 
     async Task RepairAsync(IReadOnlyList<FileProblem>? bad)
     {
+        if (Keys.Key is null && _o.InstallFile is null)
+            throw new UpdateException(Keys.Ended ? UpdateError.LinkEnded : UpdateError.NeedsLink,
+                                      "Repair downloads this release's files with the link");
         bad ??= await Task.Run(() => U.Verify());
         var game = bad.Where(b => b.Part == "game").ToList();
         if (game.Count > 0) {
@@ -491,6 +565,107 @@ public sealed class UpdateController
                                 + "version; every file matches.", Action: UpdateAction.CheckNow,
                                 ActionText: "Check now"));
         });
+    }
+
+    // ---- the link (round L1d; DESIGN.md 2.4) -----------------------------------------------------------------------
+
+    /// <summary>A new link: the old one (if any) stops; the flow's states go to the link screen.</summary>
+    public void StartLink()
+    {
+        _linkCts?.Cancel();
+        if (_linkApi is null) {
+            _m.Link = new LinkView(LinkState.Unavailable, Detail: "This build has no website address "
+                                                                  + "(SSX3PLUS_ORIGIN): it can't be linked.");
+            _refresh();
+            return;
+        }
+        var cts = _linkCts = new CancellationTokenSource();
+        var flow = _flow = new LinkFlow(_linkApi, Keys, _log.Line);
+        flow.Changed += v => Dispatcher.UIThread.Post(() => {
+            if (_flow != flow)
+                return;
+            _m.Link = v;
+            SyncLink();
+            _refresh();
+        });
+        _ = Task.Run(async () => {
+            var end = await flow.RunAsync(cts.Token);
+            Dispatcher.UIThread.Post(() => {
+                if (_flow != flow)
+                    return;
+                LinkFinished?.Invoke(end);
+                if (end.State == LinkState.Linked && _waitsForLink && Source is not null) {
+                    _waitsForLink = false;
+                    _log.Line("updates: linked: the update that waited for the link goes on");
+                    _ = RunAsync(() => CheckAndApplyAsync(auto: true));
+                }
+            });
+        });
+    }
+
+    /// <summary>Open the website's /link page with the code: https on the compiled-in origin only (R-10; http on the
+    /// loopback in development). The log names the page, never the code. A test run opens it only through
+    /// SSX3PLUS_TEST_BROWSER (a scratch program), never the player's browser.</summary>
+    public void OpenLinkPage()
+    {
+        if (_flow?.Page is not { } page || _origin is null)
+            return;
+        if (page.GetLeftPart(UriPartial.Authority) != _origin.GetLeftPart(UriPartial.Authority))
+            return;
+        string shown = $"{_origin.GetLeftPart(UriPartial.Authority)}/link?code=<the code>";
+        try {
+            if (_o.IsTest) {
+                var browser = Environment.GetEnvironmentVariable("SSX3PLUS_TEST_BROWSER");
+                if (string.IsNullOrEmpty(browser) || !File.Exists(browser)) {
+                    _log.Line($"link: {shown} (a test run: no browser opened)");
+                    _flow.MarkOpened();
+                    return;
+                }
+                var psi = new ProcessStartInfo(browser) { UseShellExecute = false };
+                psi.ArgumentList.Add(page.AbsoluteUri);
+                Process.Start(psi)?.Dispose();
+                _log.Line($"link: opened {shown} in the test's browser ({Path.GetFileName(browser)})");
+            } else {
+                Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+                _log.Line($"link: opened {shown} in the default browser");
+            }
+            _flow.MarkOpened();
+        } catch (Exception x) when (x is System.ComponentModel.Win32Exception or InvalidOperationException) {
+            _log.Line($"link: the browser didn't open ({x.Message})");
+            _m.Link = _m.Link with {
+                Detail = $"The browser didn't open: go to {_origin.Host}/link and type the code." };
+            _refresh();
+        }
+    }
+
+    /// <summary>The link screen is left: a running link stops (its code expires unused on the website).</summary>
+    public void LeaveLink()
+    {
+        if (_m.Link.Running)
+            _linkCts?.Cancel();
+        _flow = null;
+        _m.Link = LinkView.Idle;
+    }
+
+    /// <summary>Unlink (Settings > Updates, after the notice): DELETE /get/link, the file deleted. -> the notice
+    /// that says how it went.</summary>
+    public async Task<Notice> UnlinkAsync()
+    {
+        var pc = Keys.Pc;
+        bool told;
+        if (_linkApi is null) {
+            Keys.Store.Delete();
+            told = false;
+            _log.Line("unlink: no website address in this build: the key file is deleted");
+        } else {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var (a, name) = await Keys.UnlinkAsync(_linkApi, cts.Token);
+            pc = name.Length > 0 ? name : pc;
+            told = a is UnlinkAnswer.Unlinked or UnlinkAnswer.EndedAlready;
+        }
+        SyncLink();
+        _refresh();
+        return Notice.Unlinked(pc.Length > 0 ? pc : "this PC", told);
     }
 
     async Task RepairFromAsync(ZipInput zip, List<FileProblem> bad)

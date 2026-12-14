@@ -28,6 +28,15 @@ public sealed class ScreenModel
     /// <summary>Settings > Updates: where updates come from, and the last Verify files.</summary>
     public string UpdateSource { get; set; } = "";
     public string FilesState { get; set; } = "";
+    /// <summary>Round L1d: the link screen's state (DESIGN.md 2.4, mockup 05).</summary>
+    public LinkView Link { get; set; } = LinkView.Idle;
+    /// <summary>The linked PC's name as the website's account page shows it ("PC 1a2b3c4d"), or "" when this PC has
+    /// no download key.</summary>
+    public string LinkedPc { get; set; } = "";
+    /// <summary>The website ended this PC's link during this session (a 401): "Link this PC again".</summary>
+    public bool LinkEnded { get; set; }
+    /// <summary>The build has an origin to link with (else the link rows say why not).</summary>
+    public bool CanLink { get; set; } = true;
 }
 
 /// <summary>Where an update stands (DESIGN.md 4.5's Home: up to date, downloading, update ready, ...).</summary>
@@ -35,7 +44,7 @@ public enum UpdateStage { Off, Checking, UpToDate, Available, Waiting, Downloadi
                           Repaired }
 
 /// <summary>The update area's button.</summary>
-public enum UpdateAction { None, Install, Retry, Repair, CheckNow }
+public enum UpdateAction { None, Install, Retry, Repair, CheckNow, Link }
 
 /// <summary>The update area: a head line, plain text, a progress bar (0 to 1) and one button.</summary>
 public sealed record UpdateView(UpdateStage Stage, string Head, string Body, double? Progress = null,
@@ -48,7 +57,7 @@ public sealed record UpdateView(UpdateStage Stage, string Head, string Body, dou
 }
 
 /// <summary>What a notice's button does.</summary>
-public enum NoticeAction { Dismiss, OpenCrashFolder, OpenLogs, Play, Repair }
+public enum NoticeAction { Dismiss, OpenCrashFolder, OpenLogs, Play, Repair, Unlink }
 
 public sealed record NoticeButton(string Text, NoticeAction Action);
 
@@ -86,6 +95,19 @@ public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButto
         + "itself." + (canRepair ? " Repair downloads this release's files once." : ""),
         canRepair ? [new("Repair", NoticeAction.Repair), Ok] : [Ok]);
 
+    /// <summary>Settings > Updates' Unlink asks first (DESIGN.md 2.4's end of a link).</summary>
+    public static Notice ConfirmUnlink(string pc) => new("Unlink this PC?",
+        $"The launcher deletes its download key and tells the website, which then lists {pc} as unlinked. Play keeps "
+        + "working; to download updates again, link this PC again.",
+        [new("Unlink", NoticeAction.Unlink), new("Back", NoticeAction.Dismiss)]);
+
+    /// <summary>After Unlink: the website told, or not reached.</summary>
+    public static Notice Unlinked(string pc, bool websiteTold) => websiteTold
+        ? new("This PC is unlinked", $"The website lists {pc} as unlinked and the key is deleted from this PC. Play "
+              + "works as before; Settings > Updates links it again.", [Ok])
+        : new("Unlinked on this PC only", $"The key is deleted from this PC, but the website didn't answer: on your "
+              + $"account page, Linked PCs, unlink {pc} too.", [Ok]);
+
     /// <summary>Play when Windows refused to start the game.</summary>
     public static Notice StartFailed(string why) => new("SSX 3 didn't start",
         $"{why}. If Windows Security removed a file, its Protection history names it.", [Ok]);
@@ -102,4 +124,13 @@ public interface ILauncherActions
     void Update(UpdateAction action);
     void VerifyFiles();
     void InstallFromFile();
+    /// <summary>Round L1d: a new link (a code from the website, the poll); the link screen shows it.</summary>
+    void StartLink();
+    /// <summary>The website's /link page with the code, in the browser.</summary>
+    void OpenLinkPage();
+    /// <summary>Leaving the link screen (Later, Back, Continue): a running link stops; its code expires
+    /// unused.</summary>
+    void LeaveLink();
+    /// <summary>Unlink this PC (after the confirming notice).</summary>
+    void Unlink();
 }

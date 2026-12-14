@@ -4,6 +4,8 @@
   <PropertyGroup>
     <RootNamespace>SSX3Plus.Core</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- Round L1d: DPAPI through LibraryImport (DownloadKey.cs) passes pinned buffers -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SSX3Plus.Tests" />

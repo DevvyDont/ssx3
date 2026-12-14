@@ -1,4 +1,5 @@
 // The launcher's window: fills the screens from the ScreenModel and moves the focus (DESIGN.md 4.5's navigation):
+// (round L1d: the link screen, mockup 05, and Settings > Updates' Download access row)
 // the stick or D-pad and the arrows move it by rows of buttons, south / Enter selects, east / Esc goes back, the
 // shoulders / Q and E change tabs, north / S opens Settings; the mouse hovers and clicks. Pad presses arrive from
 // PadInput only while the window is active.
@@ -15,7 +16,7 @@ using SSX3Plus.Launcher.Pad;
 namespace SSX3Plus.Launcher;
 
 /// <summary>The screens a window shows.</summary>
-public enum Screen { Home, Settings, AlreadyOpen }
+public enum Screen { Home, Settings, AlreadyOpen, Link }
 
 public partial class MainWindow : Window
 {
@@ -26,6 +27,11 @@ public partial class MainWindow : Window
     const string SettingsNoteText = "The launcher changes none of the game's settings: graphics, controls and the "
                                     + "console stay in the game's Options. It never downloads game data: the game "
                                     + "reads your own disc.";
+    const string LinkIntroText = "The launcher downloads updates for testers. Link it once to your account on the "
+                                 + "website: it can only download SSX3+ releases. It can't sign in, play or change "
+                                 + "anything as you.";
+    const string LinkNoteText = "Without a link, Play still works and the game stays as it is. Install from a file "
+                                + "takes the zip from the website's Get page.";
     const string AlreadyText = "Another launcher of this install is running, in another Windows session or as another "
                                + "user. One launcher at a time keeps the game's files safe: close that one, then start "
                                + "this one again.";
@@ -46,6 +52,8 @@ public partial class MainWindow : Window
         AboutSource.Text = SourceText;
         SettingsNote.Text = SettingsNoteText;
         AlreadyBody.Text = AlreadyText;
+        LinkIntro.Text = LinkIntroText;
+        LinkNote.Text = LinkNoteText;
         PlayButton.Click += (_, _) => _a.Play();
         SettingsButton.Click += (_, _) => ShowScreen(Screen.Settings);
         LogsButton.Click += (_, _) => _a.OpenFolder(_m.LogsDir);
@@ -57,7 +65,27 @@ public partial class MainWindow : Window
         RowCrash.Click += (_, _) => _a.OpenFolder(_m.CrashDir);
         RowAboutInstall.Click += (_, _) => _a.OpenFolder(_m.InstallDir);
         RowAboutData.Click += (_, _) => _a.OpenFolder(_m.RoamingDir);
-        UpdateButton.Click += (_, _) => _a.Update(_m.Update.Action);
+        UpdateButton.Click += (_, _) => {
+            if (_m.Update.Action == UpdateAction.Link)
+                ShowLink();
+            else
+                _a.Update(_m.Update.Action);
+        };
+        LinkPrimary.Click += (_, _) => LinkPrimaryClick();
+        LinkFile.Click += (_, _) => {
+            LeaveLink();
+            _a.InstallFromFile();
+        };
+        LinkLater.Click += (_, _) => LeaveLink();
+        RowLink.Click += (_, _) => {
+            if (_m.LinkedPc.Length > 0) {
+                _m.Notice = Notice.ConfirmUnlink(_m.LinkedPc);
+                Refresh();
+                FocusFirst();
+            } else if (_m.CanLink) {
+                ShowLink();
+            }
+        };
         RowCheckNow.Click += (_, _) => _a.Update(UpdateAction.CheckNow);
         RowVerify.Click += (_, _) => {
             if (_m.Update.Stage == UpdateStage.Problems && _m.Update.Action == UpdateAction.Repair)
@@ -86,6 +114,31 @@ public partial class MainWindow : Window
         FocusFirst();
     }
 
+    /// <summary>The link screen, and a new link unless one runs (round L1d).</summary>
+    public void ShowLink()
+    {
+        ShowScreen(Screen.Link);
+        if (!_m.Link.Running)
+            _a.StartLink();
+        Refresh();
+    }
+
+    void LeaveLink()
+    {
+        _a.LeaveLink();
+        ShowScreen(Screen.Home);
+    }
+
+    void LinkPrimaryClick()
+    {
+        switch (_m.Link.State) {
+        case LinkState.Code: _a.OpenLinkPage(); break;
+        case LinkState.Starting: break;
+        case LinkState.Linked: LeaveLink(); break;
+        default: _a.StartLink(); break;
+        }
+    }
+
     /// <summary>Sets every text from the model.</summary>
     public void Refresh()
     {
@@ -94,6 +147,7 @@ public partial class MainWindow : Window
         HomeScreen.IsVisible = CurrentScreen == Screen.Home;
         SettingsScreen.IsVisible = CurrentScreen == Screen.Settings;
         AlreadyScreen.IsVisible = CurrentScreen == Screen.AlreadyOpen;
+        LinkScreen.IsVisible = CurrentScreen == Screen.Link;
 
         // the top bar and the footer
         var (dot, _) = OnlineLook(_m.Online.State);
@@ -169,6 +223,12 @@ public partial class MainWindow : Window
                                : "Not installed";
         AboutInstall.Text = _m.InstallDir;
         AboutData.Text = _m.RoamingDir;
+        LinkValue.Text = _m.LinkedPc.Length > 0 ? $"This PC is linked to your account on the website ({_m.LinkedPc})"
+            : !_m.CanLink ? "This build has no website address to link with (SSX3PLUS_ORIGIN)"
+            : _m.LinkEnded ? "The website ended this PC's link: link it again to download updates"
+            : "Not linked: updates download once this PC is linked to your account on the website";
+        LinkChoice.Text = _m.LinkedPc.Length > 0 ? "Unlink this PC" : _m.CanLink ? "Link this PC" : "";
+        RefreshLink();
 
         // The notice layer
         NoticeLayer.IsVisible = _m.Notice is not null;
@@ -186,6 +246,51 @@ public partial class MainWindow : Window
             }
         }
         Prompts.ItemsSource = PromptsNow();
+    }
+
+    // The link screen's texts by state (mockup 05)
+    void RefreshLink()
+    {
+        var l = _m.Link;
+        bool code = l.State is LinkState.Code or LinkState.Starting or LinkState.Idle;
+        LinkSteps.IsVisible = code;
+        LinkHead.IsVisible = LinkBody.IsVisible = !code;
+        LinkCode.IsVisible = l.State == LinkState.Code;
+        LinkCode.Text = l.UserCode;
+        string minutes = l.Minutes == 1 ? "1 minute" : $"{l.Minutes} minutes";
+        LinkStatus.Text = l.State switch {
+            LinkState.Code => (l.Opened ? "Opened in your browser: press Link there. "
+                                        : $"The code works for {minutes}. ") + "Waiting for the website..."
+                              + (l.Detail.Length > 0 ? " " + l.Detail : ""),
+            LinkState.Offline or LinkState.Failed => l.Detail,
+            LinkState.Linked => "",
+            _ when code => "Getting a code from the website...",
+            _ => "",
+        };
+        LinkStatus.IsVisible = LinkStatus.Text.Length > 0;
+        (LinkHead.Text, LinkBody.Text, LinkHead.Foreground) = l.State switch {
+            LinkState.Linked => ("This PC is linked", $"Your account page on the website lists it as {l.Pc}. Updates "
+                                 + "download with this link; Settings > Updates can unlink it.", Brush("Lime")),
+            LinkState.Declined => ("The link was declined", "Someone pressed Decline on the website, so this PC isn't "
+                                   + "linked. If that was a mistake, get a new code and press Link.", Brush("Bad")),
+            LinkState.Expired => ("The code expired", "A code works for 10 minutes and links once. Get a new code to "
+                                  + "try again.", Brush("Warn")),
+            LinkState.Offline => ("Can't reach the website", "Check this PC's connection, then try again. Play works "
+                                  + "without a link.", Brush("Bad")),
+            LinkState.Unavailable => ("Linking isn't available right now", l.Detail, Brush("Warn")),
+            LinkState.Failed => ("The link didn't work", "Try again; if it keeps failing, the launcher's log (Logs "
+                                 + "folder) says why.", Brush("Bad")),
+            _ => ("", "", Brush("Soft")),
+        };
+        LinkPrimaryText.Text = l.State switch {
+            LinkState.Code => "OPEN THE WEBSITE",
+            LinkState.Linked => "CONTINUE",
+            LinkState.Declined or LinkState.Expired => "GET A NEW CODE",
+            LinkState.Offline or LinkState.Unavailable or LinkState.Failed => "TRY AGAIN",
+            _ => "GETTING A CODE...",
+        };
+        LinkFile.IsVisible = LinkLater.IsVisible = l.State != LinkState.Linked;
+        LinkNote.IsVisible = l.State != LinkState.Linked;
     }
 
     /// <summary>Focuses the first row of what is on screen (the notice's first button, PLAY, a settings row).</summary>
@@ -222,6 +327,8 @@ public partial class MainWindow : Window
                     NoticeClick(NoticeAction.Dismiss);
                 else if (CurrentScreen == Screen.Settings)
                     ShowScreen(Screen.Home);
+                else if (CurrentScreen == Screen.Link)
+                    LeaveLink();
                 else
                     _a.Quit();
                 break;
@@ -257,6 +364,7 @@ public partial class MainWindow : Window
             case NoticeAction.OpenLogs: _a.OpenFolder(_m.LogsDir); break;
             case NoticeAction.Play: _a.Play(); break;
             case NoticeAction.Repair: _a.Update(UpdateAction.Repair); break;
+            case NoticeAction.Unlink: _a.Unlink(); break;
         }
     }
 
@@ -282,6 +390,8 @@ public partial class MainWindow : Window
             rows = [NoticeButtons.Children.OfType<Control>().ToArray()];
         else if (CurrentScreen == Screen.Home)
             rows = [[PlayButton], [UpdateButton], [SettingsButton, LogsButton, QuitButton]];
+        else if (CurrentScreen == Screen.Link)
+            rows = [[LinkPrimary], [LinkFile], [LinkLater]];
         else if (CurrentScreen == Screen.Settings)
             rows = (_tab == 2 ? AboutRows : _tab == 1 ? UpdatesRows : GeneralRows).Children.OfType<Button>()
                 .Select(b => new Control[] { b });
@@ -329,6 +439,8 @@ public partial class MainWindow : Window
             Screen.Home => [new("A", "Enter", _m.GameRunning ? "Select" : "Play"), new("Y", "S", "Settings"),
                             new("B", "Esc", "Quit")],
             Screen.Settings => [new("A", "Enter", "Select"), new("LB RB", "Q E", "Tabs"), new("B", "Esc", "Back")],
+            Screen.Link => [new("A", "Enter", "Select"),
+                            new("B", "Esc", _m.Link.State == LinkState.Linked ? "Continue" : "Later")],
             _ => [new("A", "Enter", "Quit")],
         };
     }
@@ -365,5 +477,9 @@ public partial class MainWindow : Window
         public void Update(UpdateAction action) { }
         public void VerifyFiles() { }
         public void InstallFromFile() { }
+        public void StartLink() { }
+        public void OpenLinkPage() { }
+        public void LeaveLink() { }
+        public void Unlink() { }
     }
 }

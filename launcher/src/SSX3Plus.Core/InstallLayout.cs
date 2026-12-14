@@ -1,6 +1,7 @@
 // Where the launcher's and the game's files are (DESIGN.md 3.1):
 //   <install>\SSX3Plus.exe, launcher\ (state.txt, manifest.txt, launcher.lock, running.txt), game\<id>\
-//   %APPDATA%\SSX3\launcher\launcher.ini; %LOCALAPPDATA%\SSX3\logs\ (the launcher's and the game's logs), crashes\
+//   %APPDATA%\SSX3\launcher\launcher.ini and download_key.bin (L1d); %LOCALAPPDATA%\SSX3\logs\ (the launcher's and
+//   the game's logs), crashes\
 // The data folders come from the APPDATA and LOCALAPPDATA environment variables, as the game reads them (logfile.c,
 // savefs.c), so a test that points them at scratch folders moves both programs' files. On Linux (later, DESIGN.md
 // 7.1): XDG_CONFIG_HOME and XDG_DATA_HOME, else ~/.config and ~/.local/share.
@@ -52,6 +53,8 @@ public sealed class InstallLayout
     public string GameExe(string id) => Path.Combine(GameDir(id), "ssx3.exe");
     public string ReleasePath(string id) => Path.Combine(GameDir(id), "release.txt");
     public string SettingsPath => Path.Combine(Roaming, "launcher", "launcher.ini");
+    /// <summary>Round L1d (DESIGN.md 2.4): the download key, DPAPI-protected; one per Windows user and PC.</summary>
+    public string KeyPath => Path.Combine(Roaming, "launcher", "download_key.bin");
     public string LogsDir => Path.Combine(Local, "logs");
     public string CrashDir => Path.Combine(Local, "crashes");
 
