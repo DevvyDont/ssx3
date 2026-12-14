@@ -144,31 +144,33 @@ developer's own (`thumbcams.txt`), the track's JSON, the built-in table.
 
 ## 6. The cameras of the imported courses
 
-Picked from candidate shots along each course (`SSX3_THUMBS_SURVEY`, round TH), shot at 1920 x 1080 on the
-D3D11 back end. World: R race (`_R`), F Free Ride (`_F`). All: far plane the course's own, snow hidden.
+The developer framed all 20 with the free camera (`freecam`, its Ctrl+S: the save folder's `thumbcams.txt`) on
+2026-12-14; they replaced round TH's first set (picked from `SSX3_THUMBS_SURVEY`'s candidate shots; in git history).
+World: R race (`_R`), F Free Ride (`_F`), S Slopestyle. All: far plane the course's own, snow hidden. A changed
+camera makes that course's thumbnail stale, so every install makes it again at its next start (sections 3 and 4).
 
-| Course | Eye | At | FOV | World | The shot |
-|---|---|---|---|---|---|
-| TRK_GARI | 1006, -11723, 8022 | -391, -800, 1976 | 55 | R | the start: the grandstand and the gate, the peak behind |
-| TRK_SNOW | -968, -68309, 10156 | -101, -64415, 7918 | 60 | R | down the start chute between the floodlights, night |
-| TRK_ELYSIUM | -425, -10349, 20724 | -143, -3415, 14823 | 55 | R | down the start between the stands, the evening sky |
-| TRK_MESA | -293, 6534, 1835 | 281, 13856, -1981 | 65 | R | the two JUMP boards, the mesa behind |
-| TRK_MERQUER | 180, -23324, 21143 | 180, -19334, 18925 | 60 | R | down the start into the towers |
-| TRK_MEGAPLE | -23300, -12036, -31229 | -12550, -18793, -39334 | 55 | R | the arena's tiers over the course |
-| TRK_ALOHA | 1153, 10520, 62528 | -7424, 2338, 54625 | 55 | R | the ice wave and the sea |
-| TRK_ALASKA | -19459, 3212, 10359 | -18108, 5305, 9053 | 65 | R | the ice gorge under the boards |
-| TRK_UNTRACK | 5676, -16430, 36719 | 5314, -9450, 31101 | 55 | R | the helicopter over the peaks |
-| TRK_PIPE | 1132, 6964, 5809 | -4145, 11219, -2514 | 60 | R | the pipe's bends from above |
-| TRK_TRICK | 1170, 11243, -5831 | 1645, 20438, -9372 | 60 | R | the JUMP boards and the lights, night |
-| OG_WARMUP | -14, -242217, 5246 | -25, -234693, 1658 | 60 | F | the hall's start |
-| OG_SNOW | 313, 5575, -24241 | 2, 13642, -28723 | 60 | R | down the lit course, night |
-| OG_ELYSIUM | -563, 4098, -907 | -172, 12246, -3803 | 65 | R | the start between the banners |
-| OG_MESA | -472, 7388, 1656 | -110, 14987, -1272 | 65 | R | the start ramp in the canyon |
-| OG_MERQUERY | 5804, -14850, 23136 | -1177, -15200, 17517 | 55 | R | down into the streets |
-| OG_MEGAPLEX | -12270, -20593, -32842 | -6617, -16486, -38503 | 55 | R | the start and the pink ramp |
-| OG_PIPE | -58, -5600, 8813 | -276, 434, 6054 | 65 | F | the pipe's lit tower |
-| OG_ALOHA | -553, -4583, 61278 | -553, -2093, 59965 | 65 | R | the stands over the ice course |
-| OG_UNTRACK | -30531, -107662, 90641 | -31620, -102745, 81169 | 65 | F | the helicopter on the snow, looking down |
+| Course | Eye | At | FOV | World |
+|---|---|---|---|---|
+| TRK_GARI | 66899, 140199, -134785 | 66687, 141037, -135289 | 55.3 | R |
+| TRK_SNOW | 43295, -596, -52024 | 44194, -912, -52328 | 60.3 | R |
+| TRK_ELYSIUM | 102576, 28249, -69718 | 103430, 27887, -70091 | 60.3 | R |
+| TRK_MESA | 57682, 60954, -89316 | 56863, 61025, -89886 | 60.3 | R |
+| TRK_MERQUER | -30095, 234746, -150835 | -29213, 235042, -151203 | 60.3 | R |
+| TRK_MEGAPLE | -13277, -23263, -36306 | -12770, -22494, -36697 | 60.3 | R |
+| TRK_ALOHA | 14547, -22794, 30846 | 14765, -21854, 31108 | 60.3 | R |
+| TRK_ALASKA | 75657, 161454, -141140 | 76316, 160925, -141675 | 60.3 | R |
+| TRK_UNTRACK | 60506, 9503, -49172 | 59797, 10086, -48776 | 60.3 | F |
+| TRK_PIPE | 6674, 18532, 1076 | 6075, 19322, 939 | 70.3 | S |
+| TRK_TRICK | -1570, 30788, -25332 | -1336, 30045, -24705 | 60.3 | F |
+| OG_WARMUP | -2214, -187162, -19132 | -1828, -186379, -19620 | 70.3 | F |
+| OG_SNOW | 44367, 5361, -47706 | 44903, 4571, -48001 | 60.3 | R |
+| OG_ELYSIUM | 44963, 138312, -177692 | 44606, 139118, -178165 | 60.3 | R |
+| OG_MESA | 36540, 13561, -17923 | 37210, 12882, -18223 | 60.3 | R |
+| OG_MERQUERY | 2162, 4253, 2599 | 1526, 4835, 2093 | 60.3 | R |
+| OG_MEGAPLEX | -7691, -14182, -40855 | -6858, -13865, -41308 | 70.3 | R |
+| OG_PIPE | 3902, 96854, -47931 | 3590, 97710, -48343 | 60.3 | S |
+| OG_ALOHA | -15876, 5634, -12438 | -15658, 6500, -12888 | 60.3 | R |
+| OG_UNTRACK | -32705, -49662, 45652 | -31856, -49331, 45239 | 60.3 | F |
 
 ## 7. Open
 
