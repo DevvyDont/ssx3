@@ -46,6 +46,11 @@ head -n1 "$KEY" | grep -qx -- '-----BEGIN ENCRYPTED PRIVATE KEY-----' \
     || die "no public keys in $KEYS (release.pub.pem, backup.pub.pem): the key sitting first (RELEASE.md 6)"
 python3 -I "$RM" check "$Q/manifest.json" --zips "$R" > /dev/null \
     || die "the release folder no longer matches $Q/manifest.json: run release.sh again"
+# round L1f: a launcher that trusts test keys (a dry run's, SSX3PLUS_TEST_KEYS) is never signed for the fork's keys
+LZ=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["launcher"]["zip"]["name"])' "$Q/manifest.json")
+LKIND=$(python3 -I "$RM" exe-metadata "$R/$LZ" | sed -n 's/^keys=//p') || die "$LZ: no launcher exe metadata"
+[ "$LKIND" = release ] || [ "$KEYS" != "$FORK/launcher/keys" ] \
+    || die "$LZ's launcher trusts TEST keys (a dry run's release): not signed for the fork's keys"
 echo "Signing the SSX3+ release manifest $Q/manifest.json:"
 python3 -I "$RM" summary "$Q/manifest.json"
 rm -f -- "$Q/manifest.sig.part"

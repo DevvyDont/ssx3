@@ -1,12 +1,12 @@
-SSX 3 PC - online alpha {VERSION}
-================================
+SSX3+ - online alpha {VERSION}: the game's guide
+==============================================
 Version {ID}: the game shows it as "{LABEL}" in the bottom-right corner of every screen.
 
 1. What this is
 ---------------
-A private test of SSX 3 running natively on Windows, with online races for up to six people on our own server. It is
-an early build: expect bugs, and please tell us about them (section 11). This zip is for you only: please do not
-share it or post it anywhere. It contains no game data, and it never copies any.
+SSX3+: a private test of SSX 3 running natively on Windows, with online races for up to six people on our own
+server. It is an early build: expect bugs, and please tell us about them (section 11). This release is for you only:
+please do not share it or post it anywhere. It contains no game data, and it never copies any.
 
 2. What you need
 ----------------
@@ -26,9 +26,10 @@ for an emulator, make an uncompressed .iso from it with the tool that compressed
 
 4. Install
 ----------
-Unzip the whole zip into a folder of your own, outside Program Files (C:\Games\SSX3, for example), and run ssx3.exe.
-The program is not signed, so Windows SmartScreen may say "Windows protected your PC": click "More info", then "Run
-anyway". If your antivirus doubts a new program, compare the zip's SHA-256 with the one on the download page.
+Since 0.8.0 the SSX3+ Launcher installs and updates SSX 3: this folder is game\<version>\ inside the launcher's
+folder, and SSX3Plus.exe there starts the game (the launcher's README.txt, beside SSX3Plus.exe, says how to install
+it and how to move from 0.7.x). ssx3.exe in this folder also runs on its own. The programs are not signed, so Windows
+SmartScreen may say "Windows protected your PC": click "More info", then "Run anyway".
 
 5. First run: pick your .iso
 ----------------------------
@@ -102,14 +103,15 @@ the Select Peak screen: Race, Slopestyle and Free Ride.
 Post in the testers' channel, with: the version ("{LABEL}", in the bottom-right corner of every screen), the time,
 the mode and course, what happened, the race id from the results screen if there was one, and a clip if you have
 one. Screenshots and clips are welcome: keep the corner in them. Never post files from your disc or the game's folder.
-If the game says "Update needed", your version is not the one the server takes: get the new zip from the testers'
-channel and unzip it over the old folder (your settings, saves and sign-in stay in %APPDATA%\SSX3).
+If the game says "Update needed", your version is not the one the server takes: close the game and start the
+launcher again (or its Settings > Updates > Check now); it downloads the new version. Your settings, saves and
+sign-in stay in %APPDATA%\SSX3.
 Every run writes its log to %LOCALAPPDATA%\SSX3\logs (paste that in Explorer's address bar; the newest 5 runs are
 kept, one ssx3-<date>-<time>.log each). Your Windows user name and the .iso's path are removed from it. Attach the
 run's log to a bug report.
-If the game crashes, it writes a crash report beside ssx3.exe: ssx3.crash-<date>-<time>.txt, text only (the build,
-the error, the call stack and the last 200 lines of the log, with your Windows user name and the .iso's path
-removed). Post it in the testers' channel. The memory dump beside it (the .dmp) stays on your PC unless we ask you
+If the game crashes, it writes a crash report in %LOCALAPPDATA%\SSX3\crashes (beside ssx3.exe when it was not
+started by the launcher): ssx3.crash-<date>-<time>.txt, text only (the build, the error, the call stack and the last
+200 lines of the log, with your Windows user name and the .iso's path removed). Post it in the testers' channel. The memory dump beside it (the .dmp) stays on your PC unless we ask you
 for it.
 
 12. What is stored about you
@@ -122,5 +124,5 @@ On your PC: the game's logs (%LOCALAPPDATA%\SSX3\logs, the newest 5 runs) and th
 
 13. Uninstall
 -------------
-Delete the game's folder, %APPDATA%\SSX3 (settings, saves, the sign-in and disc.ini) and %LOCALAPPDATA%\SSX3 (the
-logs and the Track Packs).
+Delete the launcher's folder (the one with SSX3Plus.exe; this game folder is inside it), %APPDATA%\SSX3 (settings,
+saves, the sign-in and disc.ini) and %LOCALAPPDATA%\SSX3 (the logs and the Track Packs).

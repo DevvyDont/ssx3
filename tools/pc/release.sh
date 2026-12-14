@@ -2,14 +2,22 @@
 # release.sh: the online alpha's release (round CL3; notes/online/ALPHA.md 2.1 step 7, 5, 6.8; decisions D5, D6).
 #
 #   tools/pc/release.sh [--out DIR] [--jobs N] [--service https://DOMAIN] [--dry-run]
-#   tools/pc/release.sh --launcher [--channel C] [--notes FILE] [--notes-url URL] [--launcher-min V] [the above]
+#                       [--channel C] [--notes FILE] [--notes-url URL] [--launcher-min V] [--launcher | --classic]
 #   tools/pc/release.sh --finish ID [--out DIR] [--keys DIR]
 #   tools/pc/release.sh --reissue OLD_ID [--out DIR] [--notes FILE] [--dry-run]
 #
-# Round L1c1 (notes/launcher/RELEASE.md; DESIGN.md 2.2, 2.3, 2.9): the SSX3+ launcher's update chain, opt-in until
-# L1f, the first launcher release, makes it the default (RELEASE.md 8 says what L1f flips). Without --launcher this is
-# today's release, unchanged: one zip, ssx3-<id>.zip.
-# --launcher: steps 1-4 and 6 as below; step 5 writes instead the game's update zip, DIR/<id>/ssx3-game-<id>.zip
+# Round L1c1 (notes/launcher/RELEASE.md; DESIGN.md 2.2, 2.3, 2.9): the SSX3+ launcher's update chain. Round L1f, the
+# first launcher release (0.8.0): **from tools/pc/VERSION 0.8.0 on, the launcher's release is the default**;
+# --classic (or a version below 0.8.0 without --launcher) is the 0.7.x release, unchanged: one zip, ssx3-<id>.zip
+# (the box's downloads-add refuses such a folder once the update channel is in use).
+# The launcher's keys (round L1f): a release compiles in launcher/keys/release.pub.pem and backup.pub.pem, both
+#   committed and two different P-256 keys (the user's key sitting, RELEASE.md 6), and refuses SSX3PLUS_TEST_KEYS; a
+#   --dry-run may take SSX3PLUS_TEST_KEYS=DIR (throwaway public keys: a test of the whole flow, never for the box;
+#   DIR/<id>/TEST_KEYS says so). After the publish, the exe's own metadata must read those keys (SSX3PlusKeys:
+#   release | test) and --service's origin (SSX3PlusOrigin). sign_release.sh and --finish refuse a test-keys
+#   launcher with the fork's keys.
+# The launcher's release: steps 1-4 and 6 as below; step 5 writes instead the game's update zip,
+#   DIR/<id>/ssx3-game-<id>.zip
 #   (the stage under the top folder ssx3-game-<id>/, plus release.txt: id, label, converter), and the launcher's
 #   update zip, DIR/<id>/ssx3-launcher-<version>.zip (launcher/build.sh publish with --service compiled in, the
 #   publish checked reproducible by launcher/build.sh repro against it, then exactly launcher/release_files.txt's
@@ -67,7 +75,7 @@
 set -euo pipefail
 . "$(dirname "$0")/env.sh"      # FORK, WS, DEPS (tools/pc/env.sh)
 OUTROOT=$WS/releases JOBS=8 SERVICE= DRY=0
-LAUNCHER=0 MODE=release CHANNEL=alpha NOTES= NOTES_URL= LMIN= KEYS=$FORK/launcher/keys TARGET=   # round L1c1
+LAUNCHER= MODE=release CHANNEL=alpha NOTES= NOTES_URL= LMIN= KEYS=$FORK/launcher/keys TARGET=   # round L1c1
 while [ $# -gt 0 ]; do
     case "$1" in
         --out) OUTROOT=$2; shift 2;;
@@ -75,6 +83,7 @@ while [ $# -gt 0 ]; do
         --service) SERVICE=$2; shift 2;;
         --dry-run) DRY=1; shift;;
         --launcher) LAUNCHER=1; shift;;
+        --classic) LAUNCHER=0; shift;;         # round L1f: the 0.7.x one-zip release
         --channel) CHANNEL=$2; shift 2;;
         --notes) NOTES=$(realpath "$2"); shift 2;;
         --notes-url) NOTES_URL=$2; shift 2;;
@@ -83,8 +92,9 @@ while [ $# -gt 0 ]; do
         --reissue) MODE=reissue TARGET=$2; shift 2;;
         --keys) KEYS=$(realpath "$2"); shift 2;;
         --alpha) echo "release: --alpha is gone (round VS): the version comes from tools/pc/VERSION" >&2; exit 2;;
-        *) echo "usage: $0 [--out DIR] [--jobs N] [--service https://DOMAIN] [--dry-run] [--launcher [--channel C]" \
-                "[--notes FILE] [--notes-url URL] [--launcher-min V]] | --finish ID | --reissue OLD_ID" >&2; exit 2;;
+        *) echo "usage: $0 [--out DIR] [--jobs N] [--service https://DOMAIN] [--dry-run] [--channel C]" \
+                "[--notes FILE] [--notes-url URL] [--launcher-min V] [--launcher | --classic] | --finish ID" \
+                "| --reissue OLD_ID" >&2; exit 2;;
     esac
 done
 die() { echo "release: $*" >&2; exit 1; }
@@ -118,6 +128,13 @@ if [ "$MODE" = finish ]; then
     [ "$who" = release ] \
         || echo "release: signed by the $who key: a recovery release (launchers use its launcher part only)"
     D=$Q/downloads GZ=$(manifest_field "$M" game.zip.name) LZ=$(manifest_field "$M" launcher.zip.name)
+    # round L1f: a launcher that trusts test keys is a dry run's, never finished with the fork's keys
+    LKIND=$(python3 -I "$RM" exe-metadata "$R/$LZ" | sed -n 's/^keys=//p') || die "$LZ: no launcher exe metadata"
+    if [ "$LKIND" != release ]; then
+        [ "$KEYS" != "$FORK/launcher/keys" ] || die "$LZ's launcher trusts TEST keys (a dry run's release):" \
+            "finished only with --keys DIR, never for the box"
+        echo "release: TEST keys: $LZ's launcher trusts only the dry run's keys; this folder never goes to the box"
+    fi
     rm -rf -- "${D:?}"
     mkdir -p "$D"
     python3 -I "$RM" envelope "$M" "$Q/manifest.sig" "$D/manifest.txt"
@@ -175,6 +192,9 @@ VERSION=$(grep -v '^#' "$FORK/tools/pc/VERSION" | sed -n '/[^[:space:]]/{s/[[:sp
 [[ $VERSION =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-([a-z]+)$ ]] \
     || die "tools/pc/VERSION: \"$VERSION\" is not MAJOR.MINOR.PATCH-TAG (e.g. 0.2.0-alpha)"
 CORE=${VERSION%%-*} TAG=${VERSION#*-}
+if [ -z "$LAUNCHER" ]; then                 # round L1f: the launcher's release from 0.8.0 on (RELEASE.md 8)
+    if [ "$(printf '%s\n' 0.8.0 "$CORE" | sort -V | head -n1)" = 0.8.0 ]; then LAUNCHER=1; else LAUNCHER=0; fi
+fi
 ID=$VERSION+$FORK8                          # SemVer: the commit as build metadata
 LABEL="${TAG^^} $CORE ($FORK8)"             # the game's corner (host/plat/hostlog.c HostBuildLabelOf)
 # tools/pc/RELEASES: version <TAB> fork8 <TAB> date <TAB> id; a version is released from one commit only
@@ -195,6 +215,24 @@ if [ "$LAUNCHER" = 1 ]; then                # round L1c1: the game's update zip 
     [[ $LV =~ ^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})$ ]] \
         || die "launcher/VERSION: \"$LV\" is not MAJOR.MINOR.PATCH"
     [[ $CHANNEL =~ ^[a-z][a-z0-9-]{0,31}$ ]] || die "--channel $CHANNEL is not a channel name"
+    # round L1f: the keys the launcher compiles in
+    TESTKEYS=${SSX3PLUS_TEST_KEYS:-}
+    if [ -n "$TESTKEYS" ]; then
+        [ "$DRY" = 1 ] || die "SSX3PLUS_TEST_KEYS is set: a release compiles in launcher/keys/ only (test keys:" \
+            "--dry-run)"
+        python3 -I "$RM" keys-check "$TESTKEYS" > /dev/null || die "SSX3PLUS_TEST_KEYS=$TESTKEYS: see above"
+        echo "release: a dry run with TEST keys ($TESTKEYS): its launcher trusts only them; never for the box"
+    else
+        for k in release backup; do
+            git -C "$FORK" ls-files --error-unmatch "launcher/keys/$k.pub.pem" > /dev/null 2>&1 \
+                || die "launcher/keys/$k.pub.pem is not committed: the user's key sitting first" \
+                    "(notes/launcher/RELEASE.md 6)"
+        done
+        FPS=$(python3 -I "$RM" keys-check "$FORK/launcher/keys") || die "launcher/keys/: see above"
+        echo "release: the launcher trusts launcher/keys/:" $(cut -c1-24 <<< "$FPS" | sed 's/ /:/')
+    fi
+else
+    [ -z "${SSX3PLUS_TEST_KEYS:-}" ] || die "SSX3PLUS_TEST_KEYS is set, and this is a release without the launcher"
 fi
 mkdir -p "$R"
 echo "release $ID ($LABEL): fork $(git -C "$FORK" rev-parse HEAD)"
@@ -215,6 +253,16 @@ if [ "$LAUNCHER" = 1 ]; then                # round L1c1: the launcher, its orig
     SSX3PLUS_ORIGIN=$SERVICE "$FORK/launcher/build.sh" repro "$R/launcher_publish" > "$R/repro_launcher.log" 2>&1 \
         || die "the launcher's build is not reproducible ($R/repro_launcher.log)"
     echo "release: built $R/launcher_publish/SSX3Plus.exe ($(tail -1 "$R/repro_launcher.log"))"
+    # round L1f: the exe's own metadata, the keys and the origin it was built with
+    META=$(python3 -I "$RM" exe-metadata "$R/launcher_publish/SSX3Plus.exe") || die "the launcher's exe: see above"
+    [ "$(sed -n 's/^keys=//p' <<< "$META")" = "$([ -n "$TESTKEYS" ] && echo test || echo release)" ] \
+        || die "the launcher's exe was built with the wrong keys ($META)"
+    [ "$(sed -n 's/^origin=//p' <<< "$META")" = "$SERVICE" ] \
+        || die "the launcher's compiled-in origin is not --service's ($META)"
+    if [ -n "$TESTKEYS" ]; then
+        printf 'A dry run with TEST keys (%s): its launcher trusts only them. Never to the box.\n' "$TESTKEYS" \
+            > "$R/TEST_KEYS"
+    fi
 fi
 
 # 3. no disc bytes in the server

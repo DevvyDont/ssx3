@@ -25,6 +25,11 @@ launcher/tests/vectors/release/.
     release_manifest.py digest MANIFEST                   the launcher files' digest (the ledger's column)
     release_manifest.py release-txt OUT ID LABEL CONVERTER   game\\<id>\\release.txt (launcher Core's ReleaseInfo)
     release_manifest.py vectors DIR --key-a K --key-b K --key-c K   the shared test vectors (throwaway keys only)
+    release_manifest.py keys-check DIR                    round L1f: DIR's release.pub.pem and backup.pub.pem are two
+                                                          different P-256 public keys; prints their fingerprints
+    release_manifest.py exe-metadata EXE|ZIP              round L1f: the launcher exe's compiled-in keys kind
+                                                          (release | test) and origin (SSX3PlusKeys, SSX3PlusOrigin);
+                                                          a launcher zip's SSX3Plus.exe
 
 The manifest (DESIGN.md 2.2) is JSON in one canonical form: UTF-8, objects with their keys sorted and unique, one
 space of indent per level (Python's json.dumps(sort_keys=True, indent=1)), a final newline; strings printable ASCII
@@ -290,6 +295,55 @@ def load_keys(d: Path) -> list[tuple[str, Path]]:
     if not keys:
         raise SystemExit(f"no public keys in {d} (release.pub.pem, backup.pub.pem: notes/launcher/RELEASE.md 6)")
     return keys
+
+
+def keys_check(d: Path) -> list[str]:
+    """Round L1f: a release needs both public keys (RELEASE.md 6), each a P-256 public key, not the same one.
+    -> the lines "<name> <SHA-256 of the key's DER>" (the fingerprints the key sitting reads out)."""
+    out, ders = [], set()
+    for name in ("release", "backup"):
+        pem = d / f"{name}.pub.pem"
+        if not pem.is_file():
+            raise Refused("keys", f"{pem}: missing (the user's key sitting, notes/launcher/RELEASE.md 6)")
+        text = subprocess.run(["openssl", "pkey", "-pubin", "-in", str(pem), "-noout", "-text"], capture_output=True)
+        if text.returncode != 0 or not re.search(rb"ASN1 OID: prime256v1|NIST CURVE: P-256", text.stdout):
+            raise Refused("keys", f"{pem}: not a P-256 public key")
+        if b"PRIVATE" in pem.read_bytes():
+            raise Refused("keys", f"{pem}: holds a private key")
+        der = subprocess.run(["openssl", "pkey", "-pubin", "-in", str(pem), "-outform", "DER"], capture_output=True,
+                             check=True).stdout
+        if der in ders:
+            raise Refused("keys", "release.pub.pem and backup.pub.pem are the same key")
+        ders.add(der)
+        out.append(f"{name} {hashlib.sha256(der).hexdigest()}")
+    return out
+
+
+def exe_metadata(exe: Path) -> dict[str, str]:
+    """Round L1f: the launcher's AssemblyMetadata SSX3PlusKeys and SSX3PlusOrigin, read from the single-file exe
+    (the bundle keeps the assembly uncompressed): each custom attribute blob is the prolog 01 00, the key and the value
+    as serialized strings (one length byte below 128), and no named arguments (00 00). Exactly one of each. EXE may
+    be a launcher zip (its top folder's SSX3Plus.exe)."""
+    if zipfile.is_zipfile(exe):
+        with zipfile.ZipFile(exe) as z:
+            names = [n for n in z.namelist() if n.count("/") == 1 and n.endswith("/SSX3Plus.exe")]
+            if len(names) != 1:
+                raise Refused("exe", f"{exe}: no top folder's SSX3Plus.exe")
+            data = z.read(names[0])
+    else:
+        data = exe.read_bytes()
+    got = {}
+    for key in ("SSX3PlusKeys", "SSX3PlusOrigin"):
+        k = key.encode()
+        hits = [m.start() for m in re.finditer(re.escape(b"\x01\x00" + bytes([len(k)]) + k), data)]
+        if len(hits) != 1:
+            raise Refused("exe", f"{exe}: {len(hits)} {key} attributes (1 expected)")
+        at = hits[0] + 3 + len(k)
+        n = data[at]
+        if n >= 0x80 or data[at + 1 + n:at + 3 + n] != b"\x00\x00":
+            raise Refused("exe", f"{exe}: {key}: not an AssemblyMetadata blob")
+        got[key] = data[at + 1:at + 1 + n].decode("ascii")
+    return got
 
 
 def verify_sig(data: bytes, sig: bytes, keys) -> str | None:
@@ -770,6 +824,10 @@ def main():
     p.add_argument("--key-b", type=Path)
     p.add_argument("--key-c", type=Path)
     p.add_argument("--run", action="store_true", help="run the vectors in DIR instead of writing them")
+    p = sub.add_parser("keys-check")
+    p.add_argument("dir", type=Path)
+    p = sub.add_parser("exe-metadata")
+    p.add_argument("exe", type=Path)
     a = ap.parse_args()
 
     def refused(e):
@@ -838,6 +896,11 @@ def main():
             print(digest(check_manifest(a.manifest.read_bytes())["launcher"]["files"]))
         elif a.cmd == "release-txt":
             a.out.write_bytes(release_txt(*a.fields))
+        elif a.cmd == "keys-check":
+            print("\n".join(keys_check(a.dir)))
+        elif a.cmd == "exe-metadata":
+            for k, v in exe_metadata(a.exe).items():
+                print(f"{'keys' if k == 'SSX3PlusKeys' else 'origin'}={v}")
         elif a.cmd == "vectors":
             if a.run:
                 sys.exit(1 if run_vectors(a.dir) else 0)
