@@ -97,6 +97,13 @@ void PcHubUiLevel(float cx, float cy, float radius, int level, float a)
     }
 }
 
+int PcHubUiCoursePicture(int location, const char* engine, float uv[4])
+{
+    if (engine && engine[0])
+        return PcUiThumbImage(engine, uv, 1);
+    return location >= 0 && location <= 16 && PcUiCoursePicture(location, uv);
+}
+
 float PcHubUiBadge(float x, float cy, const char* text, unsigned int fill, unsigned int ink, float a)
 {
     float w = PcUiTextWidth(16.0f, text) + 18.0f;
@@ -570,7 +577,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiPanel(r, in);
         float art = 236.0f, x = r.x + 22.0f, y = r.y + 22.0f, uv[4];
         PcUiRect ar = {x, y, art, art};
-        if (t.pack < 0 && PcUiCoursePicture(t.location, uv))
+        if (PcHubUiCoursePicture(t.location, t.pack >= 0 ? t.engine : 0, uv))   // (round LU: a pack's thumbnail)
             PcUiImage(ar, uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
         else
             PcUiBox(ar, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f,
@@ -1933,7 +1940,7 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         // the track
         float uv[4], art = 150.0f;
         PcUiRect ar = {p.x + p.w - 34.0f - art, y, art, art};
-        if (m.track.pack < 0 && PcUiCoursePicture(m.track.location, uv))
+        if (PcHubUiCoursePicture(m.track.location, m.track.pack >= 0 ? m.track.engine : 0, uv))   // (LU: a pack's)
             PcUiImage(ar, uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
         char line[96];
         PcUiText(ar.x - 20.0f, y + 6.0f, 32.0f, PcUiAlpha(kPcUiWhite, in), m.track.title, kPcUiAlignRight | kPcUiBold);

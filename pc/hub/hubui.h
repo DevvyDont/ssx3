@@ -69,6 +69,13 @@ unsigned int PcHubUiSlotColour(int slot, float a);
  * "AI" panel for -1), @p grey for a rider still loading, @p a its opacity. Chamfered as the cards.
  */
 void PcHubUiPortrait(const PcUiRect& r, int character, bool grey, float a);
+/**
+ * Round LU (fork issue #77): the course picture of a track: Track Packs course @p engine's thumbnail (whole, 256 x 256:
+ * PcUiThumbImage's large slot; the track browser's cards show it halved) when @p engine names one, else SSX 3 location
+ * @p location's (COURSPIC.BIG; 0 .. 16). One course at a time: the lobby, Match found, the loading and results
+ * screens. @return 1 with its atlas rect in @p uv, 0 when there is none (no thumbnail made yet: the empty box)
+ */
+int PcHubUiCoursePicture(int location, const char* engine, float uv[4]);
 /** SSX 3 location @p location's name (the game's location table: "Snow Jam" ...; pc/hub/hubload.cpp), or "". */
 const char* PcHubLocationName(int location);
 /** Round OL1b: 1 once after the test step open:@p name (SSX3_HUB_TEST: the lobby opens that sheet), else 0. */

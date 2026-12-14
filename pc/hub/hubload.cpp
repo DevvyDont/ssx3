@@ -341,7 +341,7 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     float x = p.x + pad, y = p.y + pad, art = narrow ? 196.0f : 292.0f;
     float uv[4];
     PcUiRect ar = {x, y, art, art};
-    if (d.location >= 0 && d.location <= 16 && PcUiCoursePicture(d.location, uv)) {
+    if (PcHubUiCoursePicture(d.location, d.track.on ? d.track.engine : 0, uv)) {  // (round LU: a pack's thumbnail)
         PcUiShadow(ar, PcUiAlpha(0x70000000u, in), 0.0f, 10.0f);
         PcUiImage(ar, uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
     } else {
