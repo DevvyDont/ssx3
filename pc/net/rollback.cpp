@@ -126,6 +126,7 @@
 #include "match.h"
 #include "freeride.h"
 #include "marathon.h"
+#include "podium.h"
 #include "protocol.h"
 #include "race.h"
 #include "rollback.h"
@@ -417,6 +418,7 @@ struct sRollback {
     int fenced;                     // round FR: the ring was ended by a fence (the next ring is a free ride's restart)
     int fenceSnap;                  // round FR: the AI tick before a restarted ring's first point, to keep (-1 none)
     unsigned int fencedLost;        // round FR: corrections asked while a fence had ended the ring (logged)
+    unsigned int lateLost;          // round PQ: corrections asked after the ring ended at the finish line (logged)
     int inOnline;                   // the current re-simulation is an online correction
     unsigned int onlineRollbacks, onlineFrames, onlineTooDeep;
     unsigned int requestDropped;    // round HD: requests a ring's end dropped (Deactivate)
@@ -1540,9 +1542,14 @@ void Activate(cGame* game, unsigned int f)
  * True for a frame the rollback takes part in: a race with riders, its AI state from s.from on, and the replay
  * recording or starting the race (tReplayState kGameRecording, kPreRace .. kStartRace1): the post-race replay (the
  * playback states, kReplayEnd .. kReplayInit) plays the recorded race again with the same cAI from AI tick 1; it is
- * presentation, and its AI ticks run backwards against the ring's. The game flow must be in the race: the gate, riding
- * or the finish line (kGFSM_Gate .. kGFSM_Finishline); PostEvent's results and replay, End and the next heat's
- * reload are not (a restore there would put back a race the game is tearing down).
+ * presentation, and its AI ticks run backwards against the ring's. The game flow must be in the race: the gate or
+ * riding (kGFSM_Gate, kGFSM_Riding); PostEvent's results and replay, End and the next heat's reload are not (a restore
+ * there would put back a race the game is tearing down). Round PQ (docs/online/ROLLBACK.md section 17): nor is the
+ * finish line. The frame that enters it (its entry still riding, the results gate's release) is the ring's last; the
+ * next frame's entry ends the ring before any restore. That was so before PQ only because cGFFinishlineState::
+ * gainFocus ends the replay's recording (kReplayEnd, set by cReplay::update in the same frame); the finish line's
+ * update, which queues the podium and starts its script file's load (pc/net/podium.cpp), runs from that next frame
+ * on, and must never be re-simulated: the file layer stays live across a restore (section 3).
  */
 bool Eligible(cGame* game)
 {
@@ -1556,7 +1563,7 @@ bool Eligible(cGame* game)
     return ai && ai->NumberOfRidersAllocated > 0 && ai->Riders[0] && state
            && SSXApp && SSXApp->InputPads[0] && SSXApp->InputPads[1] && game->World
            && (replay == kGameRecording || (replay >= kPreRace && replay <= kStartRace1))
-           && game->mCurrentStateID >= kGFSM_Gate && game->mCurrentStateID <= kGFSM_Finishline;
+           && game->mCurrentStateID >= kGFSM_Gate && game->mCurrentStateID < kGFSM_Finishline;
 }
 
 /** The cameras' stream readiness (cCamera::bStreamIsReady, cGameViewMan::updateStreamFocus) into @p ready. */
@@ -2601,6 +2608,7 @@ extern "C" void PcRollbackOnline(int maxDepth)
     s.fenced = 0;
     s.fenceSnap = -1;
     s.fencedLost = 0;
+    s.lateLost = 0;
     if (s.on <= 0)
         Init();                             // on now even without SSX3_ROLLBACK / SSX3_SYNCTEST
 }
@@ -2674,6 +2682,10 @@ extern "C" int PcRollbackRequest(int aiTick)
     if (s.on > 0 && !s.active && s.onlineDepth && s.fenced && s.fencedLost++ < 8)
         HostLog("rollback", "online: a correction to AI tick %d while a free ride's section commit settles: no ring to "
                 "take it (a tick begun on predicted inputs after the commit)", aiTick);     // round FR: never expected
+    if (s.on > 0 && !s.active && s.onlineDepth && !s.fenced && s.lateLost++ < 8)
+        HostLog("rollback", "online: a correction to AI tick %d with no ring (it ends at the finish line; the "
+                "podium's queue at AI tick %d, -1 none): not rolled back (the state hashes check what it would have "
+                "changed)", aiTick, PcNetPodiumQueueTick());      // round PQ (docs/online/ROLLBACK.md section 17)
     if (s.on <= 0 || !s.active || !s.onlineDepth)
         return kPcRollbackInactive;
     if (aiTick == 0 && s.frame > s.base && Rec(s.base).valid && Rec(s.base).aiTick == 1

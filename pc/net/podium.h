@@ -18,6 +18,13 @@ int PcNetPodiumFrame(struct cGame* game);
 /** 1 while this race's podium plays (the game flow at kGFSM_Podium): pc/net/spectate.cpp's nametags over its cast. */
 int PcNetPodiumOn(void);
 
+/**
+ * Round PQ: the AI tick of this race's podium queue (the finish line's end-of-event sequence, its first call), or -1
+ * (none yet), kept outside the rollback set: pc/net/rollback.cpp's log of a correction that came after the ring ended
+ * names it (docs/online/ROLLBACK.md section 17).
+ */
+int PcNetPodiumQueueTick(void);
+
 #ifdef __cplusplus
 }
 #endif

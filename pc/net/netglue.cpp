@@ -29,7 +29,8 @@ extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes
 
 /**
  * Whether the simulation takes the human slots' inputs at this frame's tick: the race proper (from the countdown,
- * cGame's flow Gate .. Finishline, recording), exactly where the rollback ring runs (pc/net/rollback.cpp Eligible).
+ * cGame's flow Gate and Riding, recording), exactly where the rollback ring runs (pc/net/rollback.cpp Eligible; round
+ * PQ: not the finish line, by the flow as well as by the recording's end).
  * Before it (the pre-race) every machine feeds released pads, so nothing there can be mispredicted or rolled back.
  * @param game the game module (null: not)
  * @return 1 when inputs are live
@@ -39,7 +40,7 @@ extern "C" int PcNetGlueInputsLive(struct cGame* game)
     const cAI* ai = game ? game->AI : 0;
     int replay = game && game->Replay ? game->Replay->State : kGameRecording;
     return ai && ai->CurrentAIState >= AIS_Countdown && game->mCurrentStateID >= kGFSM_Gate
-           && game->mCurrentStateID <= kGFSM_Finishline
+           && game->mCurrentStateID < kGFSM_Finishline
            && (replay == kGameRecording || (replay >= kPreRace && replay <= kStartRace1));
 }
 

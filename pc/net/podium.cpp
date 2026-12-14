@@ -19,8 +19,10 @@
 // Now: the game's tables with a format's result and a match's totals, as the race's end logs them and the server
 // reports them to the hub), did-not-finish riders left out; nothing where the course has no podium or the event is a
 // free ride. It runs in the simulation's flow on every machine, the server included, from simulation state only: the
-// same script, the same cast and the same variant (its draw on the race's own cast stream) everywhere. The ring has
-// ended by then (the finish line's flow: ROLLBACK.md section 13), and nothing is hashed that the queue changes.
+// same script, the same cast and the same variant (its draw on the race's own cast stream) everywhere. No ring runs
+// there (round PQ, ROLLBACK.md section 17): the ring's last frame is the one that enters the finish line, whose update
+// runs from the next frame on, so no restore re-runs the queue or the champion's script file's load (data/scripts/
+// 000000NN.big, through the file layer, which a restore leaves live); and nothing is hashed that the queue changes.
 // The podium itself plays after the race (PcRaceFinished: each client's session has ended there; the server exits):
 // it is each client's presentation, from the same start and of the same length, so the clients leave it together.
 // The game's own skip ("Press X to skip": cSSXScriptEngine::Update, any human's skip input) works there as in the
@@ -67,6 +69,7 @@
 #include "match.h"
 #include "podium.h"
 #include "race.h"
+#include "rollback.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's (as race.cpp)
 extern "C" unsigned long long HostMonotonicNs(void);     // host/plat/eekernel.c
@@ -112,6 +115,13 @@ struct {
     int pressed;                    ///< SSX3_PODIUM_PRESS's press made
     int anchorCourse;               ///< round MP: a Marathon run's podium: the course of its stage (-1: the race's)
 } sPod;
+
+/** Round PQ: the finish line's queue calls in this race (outside the rollback set, as all of pc/'s data). */
+struct {
+    int race;                       ///< PcRaceNumber of the race (0: none)
+    int aiTick;                     ///< the AI tick of the first call
+    int calls;                      ///< the calls (a re-simulated one: a restore went back past the queue)
+} sQueue;
 
 /** SSX3_NET_PODIUM (default 1): 0 leaves the game's own rule (tests). */
 bool On()
@@ -311,6 +321,21 @@ extern "C" int PcHook_net_podium(struct cSSXScriptEngine* engine)
     PcRaceDesc d;
     if (!engine || !PcRaceActive() || !PcRaceGetDesc(&d) || !On())
         return 0;
+    {
+        // round PQ: the queue's frame, logged (the finish line's update: never a ring frame, never re-simulated)
+        const cGame* game = SSXApp ? SSXApp->Game : 0;
+        const int ai = game && game->AI ? game->AI->AITick : -1;
+        if (sQueue.race != PcRaceNumber()) {
+            sQueue.race = PcRaceNumber();
+            sQueue.aiTick = ai;
+            sQueue.calls = 0;
+        }
+        sQueue.calls++;
+        HostLog("podium", "race %d: the queue (call %d) at AI tick %d, race tick %d (game flow %d): the ring %s%s",
+                PcRaceNumber(), sQueue.calls, ai, PcRaceTick(), game ? game->mCurrentStateID : -1,
+                PcRollbackRingTicks() > 0 ? "runs" : "is off",
+                PcRollbackResimulating() ? ", a re-simulated frame" : "");
+    }
     const char* why = "";
     if (!HasPodium(d, &why)) {
         HostLog("podium", "race %d: no podium (%s)", PcRaceNumber(), why);
@@ -397,6 +422,11 @@ extern "C" int PcNetPodiumFrame(struct cGame* game)
         return 0;
     }
     return 1;
+}
+
+extern "C" int PcNetPodiumQueueTick(void)
+{
+    return sQueue.race && sQueue.race == PcRaceNumber() ? sQueue.aiTick : -1;
 }
 
 extern "C" int PcNetPodiumOn(void)
