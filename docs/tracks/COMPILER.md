@@ -1822,3 +1822,11 @@ pc/tracks/snowfall.cpp (OG.md 22).*
   Every other world keeps its version byte for byte.
 - pc/tracks/race.cpp reads versions 1-24: a rearmed group takes a DelayTick slot (its last start, rollback state) and
   its triggers start it again once its rearm has passed (Toggles); Countdown runs the steps (OG.md 30.4).
+
+## 56. OM2: compiler 61, the behaviour member's version 26 (2026-12-14)
+
+- A world with a countdown step after the gate (IR 1.50, `left` < 0) gets the behaviour member's version 26: version
+  24's layout, a step's i32 ticks left may be -600..-1 (race ticks after the gate). Every other world keeps its
+  version byte for byte (22, 23 or 24 as before).
+- pc/tracks/race.cpp reads versions 1-26 (no world takes 25): Countdown, after the gate (AIS_Race), takes the step of
+  the least `left` whose ticks (the AI's EventTimerTick) have passed and runs its script on every tick (OG.md 31.5).

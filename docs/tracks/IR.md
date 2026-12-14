@@ -1180,3 +1180,12 @@ types (unique flags, finite radius > 0), the sprites, the limits and every light
   step with `left` 0 runs on the tick the gate opens (SSX 2000's start lights: OG.md 30.4).
 - validate.py checks both; `ir.py` writes 1.48.0 when a toggle has `rearm` or no actions or a countdown is present:
   the OG importer writes them on Aloha, Elysium, Megaplex, Mesa and Snow Dream.
+
+## 57. Schema 1.50: a countdown step after the gate (round OM2, OG importer 23)
+
+- A `countdown` step's `left` may be below 0: -600..-1, the race ticks after the gate from which the step holds
+  (`left` -270: 270 ticks after the go). While the race runs, the step with the least `left` whose ticks have passed
+  runs its script on every tick (idempotent, as the countdown's own steps). SSX (2000)'s start lights go off 4.5 s
+  after the green (OG.md 31.5): Aloha, Elysium, Megaplex, Merqury, Mesa and Snow Dream.
+- validate.py takes -600..180 on 1.50 (0..180 before); `ir.py` writes 1.50.0 when a countdown step has `left` < 0.
+- Round OM2's own-hit animations (OG.md 31.4) add no field: their records' `report` (IR 1.30) and collide scripts.
