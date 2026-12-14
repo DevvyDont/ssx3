@@ -4,13 +4,15 @@
    the website. Static SSR with plain forms; every change is the hub's, made as this account (X-Actor). Round WB4:
    the profile (a link to it, and whether its recent races are public: web.db, Q-WEB9) and the rider's own races.
    Round WB7a (Q-WEB8): asking to delete the account (a typed confirmation; web.db), or withdrawing that request; an
-   admin carries it out. *@
+   admin carries it out. Round LW (the launcher's DESIGN.md 2.4 item 5): the PCs whose SSX3+ launcher is linked (when,
+   last used; Unlink), and those ended in the last 30 days. *@
 @attribute [Authorize]
 @inject HubClient Hub
 @inject StaffAccess Access
 @inject NavigationManager Navigation
 @inject ProfileStore Profiles
 @inject DeletionStore Deletions
+@inject LinkStore Links
 @inject Microsoft.AspNetCore.OutputCaching.IOutputCacheStore Cache
 
 <PageTitle>Your account - SSX 3 Online</PageTitle>
@@ -122,6 +124,42 @@
             }
         </HubPanel>
 
+        <HubPanel Title="Linked PCs" Cut="HubCut.M" Class="site-prose" id="linked-pcs" data-test="linked-pcs">
+            <p class="site-text">PCs whose SSX3+ launcher downloads updates with your account. A PC is linked when you
+                approve its code on the <a class="admin-link" href="link">Link a PC</a> page; a linked PC can only
+                download SSX3+ releases. Unlinking one makes its launcher ask for a new code.</p>
+            @if (unlinkError is not null)
+            {
+                <p class="site-error" role="alert">@unlinkError</p>
+            }
+            @if (links.Count == 0)
+            {
+                <p class="site-text hub-muted">No PC is linked.</p>
+            }
+            else
+            {
+                <form method="post" @formname="unlink" @onsubmit="UnlinkAsync">
+                    <AntiforgeryToken />
+                    <ul class="site-devices">
+                        @foreach (var link in links)
+                        {
+                            <li class="site-device">
+                                <div>
+                                    <p class="site-device__name">PC @link.Short</p>
+                                    <p class="site-help">@AccountText.LinkLine(link)</p>
+                                </div>
+                                @if (link.Live)
+                                {
+                                    <HubButton Type="submit" Kind="HubButtonKind.Secondary" name="Unlink" value="@link.Id"
+                                               aria-label="@AccountText.UnlinkLabel(link)">Unlink</HubButton>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </form>
+            }
+        </HubPanel>
+
         <HubPanel Title="Your data" Cut="HubCut.M" Class="site-prose">
             <p class="site-text">Everything the game server and this website hold about your account, as a JSON file.</p>
             @* No download attribute: the answer's Content-Disposition makes it a download, and a failure is a
@@ -181,6 +219,8 @@
     private IReadOnlyList<HubRace>? races;
     private DeletionRequest? deletion;
     private string? deleteError;
+    private IReadOnlyList<DownloadLink> links = [];
+    private string? unlinkError;
 
     [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
 
@@ -194,6 +234,8 @@
 
     [SupplyParameterFromForm(FormName = "delete")] private string? DeleteConfirm { get; set; }
 
+    [SupplyParameterFromForm(FormName = "unlink")] private long? Unlink { get; set; }
+
     [SupplyParameterFromQuery(Name = "done")] private string? Done { get; set; }
 
     private string? Notice => Done switch
@@ -203,6 +245,7 @@
         "privacy" => "Your profile setting is saved.",
         "delete-asked" => "Your request to delete your account is in. An admin carries it out; you can withdraw it below until then.",
         "delete-withdrawn" => "Your request is withdrawn: your account stays.",
+        "unlinked" => "That PC is unlinked: its launcher asks for a new code before its next update.",
         _ => null,
     };
 
@@ -221,6 +264,7 @@
         account = reply is { Outcome: HubOutcome.Ok, Value.Account: { } a } ? a : null;
         racesPublic = await Profiles.RacesPublicAsync(id, Cancel);
         deletion = await Deletions.OpenForAsync(id, Cancel);
+        links = await Links.ForAccountAsync(id, Cancel);            // round LW
         if (account is not null)
         {
             var list = await Hub.GetRacesAsync(id, null, null, false, null, 10, Cancel);
@@ -266,6 +310,16 @@
         }
         await Deletions.WithdrawAsync(id, Cancel);
         Navigation.NavigateTo("account?done=delete-withdrawn");
+    }
+
+    private async Task UnlinkAsync()
+    {
+        if (await Me() is not { } id || Unlink is not { } link || !await Links.EndAsync(link, "account", id, Cancel))
+        {
+            unlinkError = "That PC isn't linked.";
+            return;
+        }
+        Navigation.NavigateTo("account?done=unlinked");
     }
 
     private async Task RenameAsync()

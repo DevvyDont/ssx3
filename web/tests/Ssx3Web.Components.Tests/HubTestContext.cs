@@ -50,6 +50,7 @@ public abstract class HubTestContext : BunitContext
         Services.AddSingleton<DownloadStore>();
         Services.AddSingleton<DeletionStore>();
         Services.AddSingleton<SessionStore>();
+        Services.AddSingleton<LinkStore>();         // round LW
         Services.AddSingleton<WebExport>();
         Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(Configuration);
         Services.AddSingleton<Ssx3Web.Downloads.ClientDownloads>();

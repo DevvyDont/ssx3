@@ -153,3 +153,36 @@ back to that time; the hub's own log keeps every write regardless.
   (between races) and the website.
 - **The kill switch:** `ssx3-ops cut` serves the placeholder and remembers the `web` mode; `ssx3-ops uncut` puts it
   back. The website itself can't stop or cut anything (WEB.md 4).
+
+## The SSX3+ launcher's download key and update channel (round LW, with release 0.8.0; in this order)
+
+The launcher (docs/launcher/DESIGN.md 2.4, 2.8; notes/launcher/RELEASE.md) links each PC on `/link` and downloads
+its updates from the site. Nothing changes for 0.7.x testers until the first launcher release is added.
+
+1. **The website's release first:** steps 3 and 4 of the first install. web.db migrates to version 7 (the launcher's
+   links and link requests: `download_links`, `link_codes`). New pages and endpoints: `/link`, the account page's
+   Linked PCs, `POST /get/link/start`, `POST /get/link/token`, `DELETE /get/link`, `GET /get/update/alpha` and
+   `GET /get/update/alpha/<zip>`. No new setting is needed (`Site__UpdateChannel` defaults to `alpha`,
+   `Site__UpdateDailyCap` to 20 update downloads per key and day, `Site__LinkPerMinute` to 60 launcher requests per
+   address and minute); the update channel answers only while `WEB_DOWNLOADS=true`.
+2. **The checker and the public keys:** put the fork's `tools/pc/release_manifest.py` and
+   `launcher/keys/release.pub.pem` and `backup.pub.pem` (public halves only, after the user's key sitting:
+   notes/launcher/RELEASE.md 6) beside this folder's copy, then `sudo ./install-web.sh`: they go to
+   `/usr/local/share/ssx3/release_manifest.py` and `/usr/local/share/ssx3/launcher-keys/`; the ops script gains the
+   launcher's form of `downloads-add`. The box needs `python3` and `openssl` (Debian's; check `openssl version`).
+   A key change (DESIGN.md 2.2: rotation, recovery) copies the new public keys and runs install-web.sh again.
+3. **A release:** after the hub's `release-add` with both builds accepted (OPS.md 12), copy release.sh --finish's
+   `seq-<N>/downloads/` (the three zips, their `.sha256`, `manifest.txt`, `README.txt`, nothing else) to the box and
+   run `sudo ssx3-ops web downloads-add DIR`. It checks the envelope's signature with the public keys (a manifest
+   signed by the backup key only, a recovery launcher, needs `--recovery`), the channel, its seq **above the one in
+   use**, each update zip's size, SHA-256 and members against the manifest, the first-install zip's members (the
+   two parts' files, `launcher/manifest.txt` equal to the envelope, `README.txt`), the `.sha256` files and today's
+   zip checks on all three; then `downloads/<id>@<seq>/` holds them, checked again there, and `downloads/current`
+   names it: `/get` serves the first-install zip, the update channel the envelope and the two update zips, together.
+   `--no-use` adds without switching (`downloads-use <id>@<seq>` then switches, with the same checks).
+4. **Rollback:** never a switch back (a launcher that saw a newer seq refuses an older one, and `downloads-use`
+   refuses it too): `release.sh --reissue OLD_ID` on the main PC, the user signs it, `--finish`, then
+   `downloads-add` of that `seq-<M>/downloads/` (a new folder `<old id>@<M>`). A 0.7.x folder (no envelope) is
+   refused by both verbs once the update channel is in use.
+5. **Check it:** `curl -s https://<site>/get/update/alpha | head -1` reads `ssx3plus-envelope 1`; signed in, `/get`
+   shows the first-install zip; a test PC's launcher links on `/link` and updates.

@@ -6,10 +6,10 @@ namespace Ssx3Web.Data;
 /// Round WB7a (WEB.md 4 "/account", 5): what web.db keeps about one account, for its data export: the profile setting,
 /// download counts, deletion requests, and, for staff, the role, its permissions and what they did in the admin panel
 /// (the audit log's rows with them as the actor; the newest <see cref="MaxAudit"/>; their own actions, so nothing they
-/// didn't already see).
+/// didn't already see). Round LW: the linked PCs (the launcher's DESIGN.md 2.4 item 1: dates only, no key).
 /// </summary>
 public sealed class WebExport(ProfileStore profiles, DownloadStore downloads, DeletionStore deletions, StaffStore staff,
-    AuditStore audit, SessionStore sessions, TimeProvider time)
+    AuditStore audit, SessionStore sessions, LinkStore links, TimeProvider time)
 {
     /// <summary>The most audit rows in one export.</summary>
     public const int MaxAudit = 1000;
@@ -61,6 +61,14 @@ public sealed class WebExport(ProfileStore profiles, DownloadStore downloads, De
                 {
                     ["started_at"] = DbTime.Write(x.Started),
                     ["ended_at"] = x.Ended is { } ended ? DbTime.Write(ended) : null,
+                })]),
+            ["linked_pcs"] = new JsonArray([.. (await links.ForAccountAsync(accountId, cancel)).Select(l =>
+                (JsonNode)new JsonObject
+                {
+                    ["linked_at"] = DbTime.Write(l.CreatedAt),
+                    ["last_used_at"] = l.LastUsedAt is { } used ? DbTime.Write(used) : null,
+                    ["ended_at"] = l.EndedAt is { } ended ? DbTime.Write(ended) : null,
+                    ["ended_why"] = l.EndedWhy,
                 })]),
             ["deletion_requests"] = new JsonArray([.. (await deletions.ForAccountAsync(accountId, cancel)).Select(r =>
                 (JsonNode)new JsonObject

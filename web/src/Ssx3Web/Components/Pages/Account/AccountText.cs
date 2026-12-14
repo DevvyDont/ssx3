@@ -22,6 +22,30 @@ public static class AccountText
         ? "Sign out " + family.Device + ", signed in " + Date(since)
         : "Sign out " + family.Device + ", last used " + Date(family.LastUsedAt);
 
+    /// <summary>Round LW: a linked PC's line: when it was linked, last used, and, once ended, when and why.</summary>
+    public static string LinkLine(Data.DownloadLink link)
+    {
+        var line = "Linked " + Date(link.CreatedAt) + " · "
+            + (link.LastUsedAt is { } used ? "last used " + Date(used) : "not used yet");
+        return link.EndedAt is { } ended ? line + " · " + EndedWhy(link.EndedWhy) + " " + Date(ended) : line;
+    }
+
+    /// <summary>Round LW: a linked PC's Unlink button's accessible name.</summary>
+    public static string UnlinkLabel(Data.DownloadLink link) => "Unlink PC " + link.Short + ", linked "
+        + Date(link.CreatedAt);
+
+    /// <summary>Round LW: how a link ended, in words (web.db's ended_why).</summary>
+    public static string EndedWhy(string? why) => why switch
+    {
+        "launcher" => "unlinked in the launcher",
+        "account" => "unlinked on this website",
+        "admin" => "ended by the alpha's team",
+        "banned" => "ended by a ban",
+        "deleted" => "ended with the account",
+        "unused" => "ended after 90 days unused",
+        _ => "ended",
+    };
+
     /// <summary>A device's line under its name: since when (when the hub kept it) and its last use.</summary>
     public static string DeviceLine(HubFamily family) => family.CreatedAt is { } since
         ? "Signed in " + Date(since) + " · last used " + Date(family.LastUsedAt)

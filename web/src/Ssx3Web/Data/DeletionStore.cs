@@ -116,6 +116,8 @@ public sealed class DeletionStore(WebDb db, TimeProvider time)
                 DELETE FROM staff_permissions WHERE account_id = $a;
                 DELETE FROM staff WHERE account_id = $a;
                 DELETE FROM web_sessions WHERE account_id = $a;
+                DELETE FROM download_links WHERE account_id = $a;
+                DELETE FROM link_codes WHERE account_id = $a;
                 """;
             erase.Parameters.AddWithValue("$a", accountId);
             await erase.ExecuteNonQueryAsync(cancel);

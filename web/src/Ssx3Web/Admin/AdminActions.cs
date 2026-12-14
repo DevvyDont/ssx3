@@ -109,6 +109,10 @@ public static class AdminCatalog
     /// <summary>Finish a deletion request whose account is already gone from the game server: the site's own data
     /// about it goes too (round WB7a).</summary>
     public static readonly AdminAction DeletionFinish = new("deletions.finish", Permissions.AccountsDelete, false);
+
+    /// <summary>End one linked PC of an account: its launcher's download key stops working (round LW; the launcher's
+    /// DESIGN.md 2.4 item 5). A sign-out of sorts, so the same permission as signing devices out.</summary>
+    public static readonly AdminAction LinkEnd = new("accounts.unlink", Permissions.AccountsRevoke, false);
 }
 
 /// <summary>How an admin write ended.</summary>
@@ -203,11 +207,13 @@ public sealed partial class AdminActions(StaffAccess access, AuditStore audit, S
         return new(AdminOutcome.Ok, result.Value, audited ? null : NotAudited, rid);
     }
 
-    /// <summary>A change to web.db (staff): <paramref name="change"/> gets the actor's account id.</summary>
+    /// <summary>A change to web.db (staff): <paramref name="change"/> gets the actor's account id. With
+    /// <paramref name="account"/>, the account it acts on (the staff guard, as <see cref="RunAsync{T}"/>'s).</summary>
     public async Task<AdminResult<T>> RunLocalAsync<T>(ClaimsPrincipal user, AdminAction action, string target,
-        string? reason, Func<long, CancellationToken, Task<T>> change, CancellationToken cancel, string detail = "")
+        string? reason, Func<long, CancellationToken, Task<T>> change, CancellationToken cancel, string detail = "",
+        long? account = null)
     {
-        var (view, clean, refused) = await CheckAsync<T>(user, action, target, reason, detail, cancel);
+        var (view, clean, refused) = await CheckAsync<T>(user, action, target, reason, detail, cancel, account);
         if (refused is not null)
         {
             return refused;

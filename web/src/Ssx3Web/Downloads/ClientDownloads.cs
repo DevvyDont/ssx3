@@ -12,7 +12,9 @@ public sealed record ClientDownload(string Id, string Version, string FileName, 
 /// (off unless "true"); <c>Site:DownloadsPath</c> is the box's downloads folder, mounted read-only (<c>ssx3-ops web
 /// downloads-add</c> fills it and checks every zip first): <c>current</c> names the folder of the build in use, which
 /// holds <c>ssx3-{id}.zip</c>, its <c>.sha256</c> and <c>README.txt</c>. Read at each request (a few small files), so a
-/// new build shows without a restart; anything missing or malformed means no download.
+/// new build shows without a restart; anything missing or malformed means no download. Round LW: a release with the
+/// launcher's update channel is in a folder named <c>{id}@{seq}</c> (its release number: a re-issue of an id gets a
+/// folder of its own), which also holds the envelope and the two update zips (<see cref="UpdateChannel"/>).
 /// </summary>
 public sealed partial class ClientDownloads(IConfiguration configuration, ILogger<ClientDownloads> log)
 {
@@ -36,7 +38,7 @@ public sealed partial class ClientDownloads(IConfiguration configuration, ILogge
             {
                 return null;
             }
-            var id = target.Name;
+            var id = match.Groups["id"].Value;
             var zip = new FileInfo(Path.Combine(target.FullName, $"ssx3-{id}.zip"));
             var sums = Path.Combine(target.FullName, $"ssx3-{id}.zip.sha256");
             var guide = new FileInfo(Path.Combine(target.FullName, "README.txt"));
@@ -59,7 +61,7 @@ public sealed partial class ClientDownloads(IConfiguration configuration, ILogge
         }
     }
 
-    [GeneratedRegex(@"^(?<version>[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?)\+[0-9a-f]{8}$")]
+    [GeneratedRegex(@"^(?<id>(?<version>[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?)\+[0-9a-f]{8})(@[1-9][0-9]{0,17})?$")]
     private static partial Regex IdShape();
 
     [GeneratedRegex("^[0-9a-f]{64}$")]

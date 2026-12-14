@@ -3,7 +3,8 @@
 @* Round WB1 (WEB.md 4, 7 "Privacy"): the privacy notice for the closed alpha: exactly what the alpha stores (WEB.md
    section 2, "Privacy"). A draft until the site goes public (WB7, Q-WEB2); every round that stores something new
    updates it (round WB7a: what web.db keeps, the export and the deletion request). Round WB9 (Q-WEB14, Q-WEB15):
-   who runs it and how to reach them (LegalText, from the box's configuration), the public pages, staff two-factor. *@
+   who runs it and how to reach them (LegalText, from the box's configuration), the public pages, staff two-factor.
+   Round LW (the launcher's DESIGN.md 2.4 item 7): the linked PCs. *@
 @inject IConfiguration Configuration
 
 <PageTitle>Privacy - SSX 3 Online</PageTitle>
@@ -11,7 +12,7 @@
 <HubPlate>Privacy</HubPlate>
 <div class="site-wrap site-stack">
     <HubPanel Cut="HubCut.M" Class="site-prose">
-        <p class="site-text hub-muted">For the alpha. Last changed 12 December 2026.</p>
+        <p class="site-text hub-muted">For the alpha. Last changed 14 December 2026.</p>
 
         <h2 class="hub-title">Who runs this</h2>
         <p class="site-text">SSX 3 Online, this website and the alpha's game servers, is a fan project run by
@@ -39,6 +40,11 @@
             <li>Your profile setting: whether your recent races show on your public profile.</li>
             <li>Which builds of the game you downloaded from Get the game, how many times, and when first and last.</li>
             <li>Your requests to delete your account, and what became of them.</li>
+            <li>The PCs you linked to the SSX3+ launcher: for each, a hash of its download key (never the key itself),
+                when you linked it, when its launcher last downloaded an update with it, and when and why the link
+                ended. Nothing about the PC: not its name, its address or its hardware. An ended link is kept 30 days,
+                then deleted; a link unused for 90 days ends. A code the launcher shows while it asks for a link is
+                kept an hour at most.</li>
             <li>Your sign-ins on this website: when each started and ended, for 8 days, so that signing out ends a
                 sign-in for good.</li>
             <li>For the alpha's team only: their role, and a log of what they did in the admin panel (which account,

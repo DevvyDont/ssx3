@@ -1,0 +1,134 @@
+@page "/link"
+@* Round LW (the launcher's DESIGN.md 2.4 item 3; mockup 05): link a PC's SSX3+ launcher to the signed-in account. The
+   launcher shows a code (XXXX-XXXX) and opens /link?code=...; the rider checks it matches, sees their rider name, and
+   links or declines. A code is decided once; an unknown, used or expired code gets one message for all. Static SSR
+   with plain forms and antiforgery; the decision redirects (the code never stays in the address after it). The code
+   is never logged (the site's log level keeps request lines out; the self-test checks). *@
+@attribute [Authorize]
+@inject LinkStore Links
+@inject HubClient Hub
+@inject NavigationManager Navigation
+
+<PageTitle>Link a PC - SSX 3 Online</PageTitle>
+
+<HubPlate>Link a PC</HubPlate>
+<div class="site-wrap site-stack">
+    @if (Done == "linked")
+    {
+        <HubPanel Title="This PC is linked" Cut="HubCut.M" Class="site-prose" data-test="linked">
+            <p class="site-notice site-notice--good" role="status">Linked. Go back to the launcher: it carries on by
+                itself and downloads updates from now on.</p>
+            <p class="site-text">Your account page lists your linked PCs; you can unlink one there at any time.</p>
+            <p><HubButton Kind="HubButtonKind.Secondary" Href="account#linked-pcs">Your linked PCs</HubButton></p>
+        </HubPanel>
+    }
+    else if (Done == "declined")
+    {
+        <HubPanel Title="Not linked" Cut="HubCut.M" Class="site-prose" data-test="declined">
+            <p class="site-notice" role="status">You declined: that launcher gets nothing from this code. If you
+                didn't start it, nothing else is needed.</p>
+        </HubPanel>
+    }
+    else if (userCode is not null && expires is not null)
+    {
+        <HubPanel Title="Link this PC?" Cut="HubCut.L" Class="site-prose" data-test="confirm">
+            <p class="site-text">Check that the launcher on your PC shows this code:</p>
+            <CodeCells Code="@userCode" />
+            <dl class="site-pairs">
+                <div><dt>Your account</dt><dd>@riderName</dd></div>
+                <div><dt>Code valid until</dt><dd>@expires.Value.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture) UTC</dd></div>
+            </dl>
+            <p class="site-text">Link this PC to your account? It can only download SSX3+ releases.</p>
+            <form method="post" @formname="link" @onsubmit="DecideAsync" class="site-actions">
+                <AntiforgeryToken />
+                <input type="hidden" name="Code" value="@userCode" />
+                <HubButton Type="submit" name="Decision" value="link" data-test="link-button">Link</HubButton>
+                <HubButton Type="submit" Kind="HubButtonKind.Secondary" name="Decision" value="decline">Decline</HubButton>
+            </form>
+        </HubPanel>
+    }
+    else
+    {
+        <HubPanel Title="Link the SSX3+ launcher" Cut="HubCut.M" Class="site-prose" data-test="enter">
+            @if (invalid)
+            {
+                <p class="site-error" role="alert" data-test="invalid">That code doesn't work. It may be mistyped,
+                    used already, or expired (a code lasts 10 minutes). Start again in the launcher for a new one.</p>
+            }
+            <p class="site-text">The launcher shows a code when it asks to download updates with your account. It
+                usually opens this page with the code filled in; you can also type it here.</p>
+            <form method="get" action="link" class="site-form">
+                <label class="site-label" for="link-code">The launcher's code</label>
+                <input id="link-code" class="site-input" name="code" value="@Code" autocomplete="off" spellcheck="false"
+                       maxlength="12" placeholder="XXXX-XXXX" required aria-describedby="link-code-help" />
+                <p id="link-code-help" class="site-help">8 letters, as the launcher shows them.</p>
+                <HubButton Type="submit">Continue</HubButton>
+            </form>
+        </HubPanel>
+    }
+</div>
+
+@code {
+    private string? userCode;
+    private DateTimeOffset? expires;
+    private string riderName = "";
+    private bool invalid;
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    /// <summary>The code: from the address (the launcher's link, or the form above), or the decision's form.</summary>
+    [SupplyParameterFromQuery(Name = "code")] private string? Code { get; set; }
+
+    [SupplyParameterFromForm(FormName = "link")] private string? Decision { get; set; }
+
+    [SupplyParameterFromForm(FormName = "link", Name = "Code")] private string? PostedCode { get; set; }
+
+    [SupplyParameterFromQuery(Name = "done")] private string? Done { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        if (Done is "linked" or "declined" || await Me() is not { } id)
+        {
+            return;
+        }
+        var typed = PostedCode ?? Code;
+        if (string.IsNullOrWhiteSpace(typed))
+        {
+            return;
+        }
+        userCode = LinkStore.NormalizeUserCode(typed);
+        expires = userCode is null ? null : await Links.PendingAsync(userCode, Cancel);
+        invalid = expires is null;
+        if (!invalid)
+        {
+            var user = (await Auth!).User;
+            var reply = await Hub.GetAccountAsync(id, Cancel);
+            riderName = reply is { Outcome: HubOutcome.Ok, Value.Account: { NameSet: true } a } ? a.Name
+                : user.Identity?.Name ?? "";
+        }
+    }
+
+    private async Task DecideAsync()
+    {
+        if (await Me() is not { } id || userCode is null || Decision is not ("link" or "decline"))
+        {
+            invalid = true;
+            return;
+        }
+        if (!await Links.DecideAsync(userCode, id, Decision == "link", Cancel))
+        {
+            userCode = null;
+            expires = null;
+            invalid = true;
+            return;
+        }
+        Navigation.NavigateTo(Decision == "link" ? "link?done=linked" : "link?done=declined");
+    }
+
+    private CancellationToken Cancel => Context?.RequestAborted ?? CancellationToken.None;
+
+    private async Task<long?> Me() => Auth is null ? null : (await Auth).User.AccountId();
+}

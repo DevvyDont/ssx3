@@ -3,7 +3,8 @@
    devices, its history in the audit log, and what the viewer's permissions allow: kick, sign out (one device or
    all), ban and unban, rename (the hub's rules, no cooldown), delete (typed confirmation). Each asks for a reason;
    ban and delete need a fresh sign-in. A staff member's or the root admin's account is the root admin's to act on
-   (AdminActions' guard: the page only explains it). *@
+   (AdminActions' guard: the page only explains it). Round LW (the launcher's DESIGN.md 2.4 item 5): the account's
+   linked PCs (accounts.view), each ended with a reason (accounts.revoke, audited as every admin write). *@
 @rendermode InteractiveServer
 @attribute [Authorize]
 @implements IDisposable
@@ -12,6 +13,7 @@
 @inject AuditStore Audit
 @inject DownloadStore Downloads
 @inject DeletionStore Deletions
+@inject LinkStore Links
 
 <PageTitle>@(account is { NameSet: true } ? account.Name : "Account") · Admin · SSX 3 Online</PageTitle>
 
@@ -166,6 +168,51 @@
                 }
             </HubPanel>
 
+            <HubPanel Title="Linked PCs" Cut="HubCut.M" data-test="admin-links">
+                @if (links.Count == 0)
+                {
+                    <p class="site-text hub-muted">No PC's launcher is linked.</p>
+                }
+                else
+                {
+                    <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Linked PCs">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Key</th><th scope="col">Linked</th><th scope="col">Last used</th>
+                                    <th scope="col">Ended</th>
+                                    @if (staff.Can(Permissions.AccountsRevoke))
+                                    {
+                                        <th scope="col"><span class="hub-visually-hidden">End</span></th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var link in links)
+                                {
+                                    <tr>
+                                        <td class="hub-num">@link.Short</td>
+                                        <td>@AdminText.Day(link.CreatedAt)</td>
+                                        <td>@(link.LastUsedAt is { } used ? AdminText.Day(used) : "-")</td>
+                                        <td>@(link.EndedAt is { } ended ? AdminText.Day(ended) + ": " + Ssx3Web.Components.Pages.Account.AccountText.EndedWhy(link.EndedWhy) : "-")</td>
+                                        @if (staff.Can(Permissions.AccountsRevoke))
+                                        {
+                                            <td>
+                                                @if (link.Live)
+                                                {
+                                                    <HubButton Kind="HubButtonKind.Secondary"
+                                                               OnClick="() => AskAsync(Pending.Unlink, null, link)">End</HubButton>
+                                                }
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </HubPanel>
+
             @if (staff.Can(Permissions.AuditView))
             {
                 <HubPanel Title="History" Cut="HubCut.M" data-test="history">
@@ -192,13 +239,15 @@
 </AdminShell>
 
 @code {
-    private enum Pending { Kick, Revoke, Device, Ban, Unban, Rename, Delete }
+    private enum Pending { Kick, Revoke, Device, Ban, Unban, Rename, Delete, Unlink }
 
     private readonly CancellationTokenSource stop = new();
     private HubAccount? account;
     private (string Name, string Id)? discord;
     private IReadOnlyList<DownloadCount> downloads = [];
     private DeletionRequest? deletion;
+    private IReadOnlyList<DownloadLink> links = [];
+    private DownloadLink? unlinking;
     private IReadOnlyList<AuditEntry> history = [];
     private string? error;
     private bool deleted;
@@ -236,6 +285,7 @@
         Pending.Ban => AdminCatalog.AccountBan,
         Pending.Unban => AdminCatalog.AccountUnban,
         Pending.Rename => AdminCatalog.AccountRename,
+        Pending.Unlink => AdminCatalog.LinkEnd,
         _ => AdminCatalog.AccountDelete,
     };
 
@@ -247,6 +297,7 @@
         Pending.Ban => $"Ban {Who}?",
         Pending.Unban => $"Unban {Who}?",
         Pending.Rename => $"Rename {Who}?",
+        Pending.Unlink => $"End linked PC {unlinking?.Short}?",
         _ => $"Delete {Who}?",
     };
 
@@ -257,6 +308,7 @@
         Pending.Ban => "Ban",
         Pending.Unban => "Unban",
         Pending.Rename => "Rename",
+        Pending.Unlink => "End link",
         _ => "Delete",
     };
 
@@ -268,6 +320,7 @@
         Pending.Ban => "They're signed out everywhere and can't sign in again until they're unbanned. The reason's first 80 characters are kept with the ban, and they see it.",
         Pending.Unban => "They can sign in again.",
         Pending.Rename => $"The new name: {newName.Trim()}. The hub's name rules apply; their own cooldown doesn't.",
+        Pending.Unlink => "That PC's launcher can't download updates any more: it asks them to link it again.",
         _ => "The account is gone for good: its devices, name and invite. Its runs stay on the boards as Deleted rider.",
     };
 
@@ -292,6 +345,7 @@
         account = reply.Value!.Account;
         downloads = await Downloads.ForAccountAsync(Id, stop.Token);      // round WB6b: from /get
         deletion = await Deletions.OpenForAsync(Id, stop.Token);           // round WB7a: the rider asked
+        links = await Links.ForAccountAsync(Id, stop.Token);               // round LW: the launcher's links
         if (view.Can(Permissions.AccountsDiscord))
         {
             var listed = await Hub.ListAccountsAsync(Id.ToString(CultureInfo.InvariantCulture), null, 5, stop.Token);
@@ -309,10 +363,11 @@
     private async Task LoadHistoryAsync() =>
         history = await Audit.QueryAsync(new AuditQuery(Target: Target, Limit: 20), stop.Token);
 
-    private async Task AskAsync(Pending what, HubFamily? family = null)
+    private async Task AskAsync(Pending what, HubFamily? family = null, DownloadLink? linked = null)
     {
         pending = what;
         device = family;
+        unlinking = linked;
         dialogError = null;
         needsStepUp = Action.Destructive && !Actions.IsFresh((await AuthTask).User);
         dialogOpen = true;
@@ -330,6 +385,19 @@
                 deleted = true;
                 // Round WB7a: the rider's request (if any) is done, and the site's own data about them goes.
                 await Deletions.AccountDeletedAsync(Id, user.AccountId()!.Value, stop.Token);
+            }
+            return;
+        }
+        if (pending == Pending.Unlink)
+        {
+            var ending = unlinking!;
+            var ended = await Actions.RunLocalAsync(user, Action, Target, reason,
+                (_, cancel) => Links.EndAsync(ending.Id, "admin", Id, cancel), stop.Token, "key " + ending.Short, Id);
+            if (Settle(ended.Outcome, ended.Message))
+            {
+                links = await Links.ForAccountAsync(Id, stop.Token);
+                Toast(ended.Value ? "Link ended" : "No change: it had ended already");
+                await LoadHistoryAsync();
             }
             return;
         }

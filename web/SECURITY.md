@@ -257,6 +257,29 @@ walk, then keep one version throughout.
 - **The public switch (`WEB_PUBLIC=true`)** opens the pages marked public* in WEB.md 4 to anyone (the account, `/get`
   and the admin panel still need a sign-in); search engines stay out (`WEB_INDEXING=false`).
 
+## In place since LW (the SSX3+ launcher's download key and update channel)
+
+- **A second kind of credential, the download key** (`dk_` + 32 random bytes, base64url; the launcher's DESIGN.md
+  2.4): it can only download the update channel's two zips. It never signs in, never reaches a page, never writes.
+  Only its SHA-256 is kept (`download_links.key_hash`); the key is shown once, to the launcher's poll.
+- **Linking** in RFC 8628's shape (as the hub's device sign-in): the link code is the launcher's polling secret (only
+  its SHA-256 kept); the user code (8 consonants, 20^8) is approved only by a signed-in rider on `/link` (static SSR,
+  antiforgery), decided once, 10 minutes to live, rows deleted after an hour; an unknown, used or expired code gets
+  one message. At most 1,000 requests wait at once. A banned or deleted account's approved code gives no key.
+- **Every key use checks the account** through the internal read, kept a minute: banned or gone ends all its links
+  (401). A hub that doesn't answer is 503, never 401 (a 401 makes the launcher delete its key). Links end after 90
+  days unused, on Unlink (the launcher or the account page), or by an admin (`accounts.unlink`, `accounts.revoke`
+  permission, a reason, audited; the staff guard applies).
+- **Limits:** the launcher's endpoints are a fixed window per address (`Site:LinkPerMinute`, 60), as sign-in; update
+  downloads have a per-key daily cap (`Site:UpdateDailyCap`, 20 starts; resumes, a range past the first byte, 10x).
+- **The update channel serves only what downloads-add checked:** the envelope's signature is checked on the box with
+  the release's public keys (`ssx3-ops web downloads-add`: tools/pc/release_manifest.py, openssl); the site reads the
+  envelope with the launcher's own reader (form, canonical form, schema, paths, channel) from the folder
+  `downloads/current` names at each request, and serves a zip only when that envelope names it and its size matches.
+  The envelope is `no-store`, never in the output cache; a seq at or below the one in use is refused by both verbs.
+- **No secret in a log:** no key, link code or user code in any log line (LinkTests: every category at Trace; the
+  E2E site's own output). JSON errors only; nothing echoes a secret back.
+
 ## ASVS chapters (4.0 numbering)
 
 - **V1 Architecture and threat modelling:** WEB.md 3 and 7's threat notes; level 1 walked in WB7c (ASVS.md).

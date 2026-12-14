@@ -12,4 +12,9 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Ssx3Web/Ssx3Web.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Round LW: the launcher's shared release vectors (test keys only), read through the site's linked reader. -->
+    <None Include="../../../launcher/tests/vectors/release/*" LinkBase="release_vectors"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

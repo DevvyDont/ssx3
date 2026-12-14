@@ -26,4 +26,11 @@
     <!-- Round WB6a: the released versions, for patch notes (Q-WEB11). -->
     <EmbeddedResource Include="../../../tools/pc/RELEASES" LogicalName="RELEASES" Link="RELEASES" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Round LW (DESIGN.md 2.4 item 4, 2.8): the launcher's own reader of the signed manifest and its envelope,
+         compiled in as it is (referenced, not ported: one reader, the shared vectors in
+         launcher/tests/vectors/release/ hold it to tools/pc/release_manifest.py). The site reads with it what
+         downloads/current's envelope offers; the signature is checked by ssx3-ops web downloads-add on the box. -->
+    <Compile Include="../../../launcher/src/SSX3Plus.Core/ReleaseManifest.cs" Link="Downloads/ReleaseManifest.cs" />
+  </ItemGroup>
 </Project>

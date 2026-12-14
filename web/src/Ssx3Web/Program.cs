@@ -39,6 +39,7 @@ builder.Services.AddSiteCache();
 var signInPerMinute = builder.Configuration.GetValue("Site:SignInPerMinute", 30);
 var pageBurst = SiteLimits.Read(builder.Configuration, "Site:RequestBurst", 120);
 var pagesPerSecond = SiteLimits.Read(builder.Configuration, "Site:RequestsPerSecond", 3);
+var launcherPerMinute = SiteLimits.Read(builder.Configuration, "Site:LinkPerMinute", 60);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -63,6 +64,15 @@ builder.Services.AddRateLimiter(options =>
             ReplenishmentPeriod = TimeSpan.FromSeconds(1),
             QueueLimit = 0,
             AutoReplenishment = true,
+        }));
+    // Round LW (the launcher's DESIGN.md 2.4): the launcher's endpoints (linking, the update channel), a fixed window
+    // per caller as the sign-in's: a launcher polls every 5 s while it waits for the rider, so a minute's window
+    // leaves room for a few launchers behind one address.
+    options.AddPolicy(LauncherEndpoints.Policy, context => RateLimitPartition.GetFixedWindowLimiter(
+        SiteLimits.Caller(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = launcherPerMinute,
+            Window = TimeSpan.FromMinutes(1),
         }));
 });
 
@@ -115,6 +125,7 @@ app.MapSiteEndpoints();
 var limited = app.MapGroup("").RequireRateLimiting(SiteLimits.Pages);   // round WB7c: per caller
 limited.MapAccountEndpoints();
 limited.MapDownloads();             // round WB6b: /get/download/{id}
+app.MapGroup("").RequireRateLimiting(LauncherEndpoints.Policy).MapLauncher();  // round LW: /get/link, /get/update
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     // Blazor sends its own frame-ancestors policy with compressed WebSockets; make it agree with ours (WEB.md 7).

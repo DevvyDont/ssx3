@@ -91,6 +91,19 @@ install -m 0644 ssx3-web.service /etc/systemd/system/ssx3-web.service
 install -m 0750 ssx3-web-ops /usr/local/sbin/ssx3-web-ops
 install -d -m 0755 /usr/local/share/ssx3
 [ -f README.md ] && install -m 0644 README.md /usr/local/share/ssx3/WEB-DEPLOY.md
+# Round LW (the launcher's DESIGN.md 2.8): downloads-add checks a release's signed envelope with the fork's
+# tools/pc/release_manifest.py and the release's public keys (launcher/keys/release.pub.pem, backup.pub.pem), copied
+# beside this script (web/deploy/README.md). Both are public; no private key ever comes to the box. Kept when absent
+# from the copy (an update of the website alone).
+[ -f release_manifest.py ] && install -m 0644 release_manifest.py /usr/local/share/ssx3/release_manifest.py
+install -d -m 0755 /usr/local/share/ssx3/launcher-keys
+for key in release.pub.pem backup.pub.pem; do
+    [ -f "$key" ] || continue
+    openssl pkey -pubin -in "$key" -noout 2>/dev/null || { echo "$key: not a public key"; exit 1; }
+    install -m 0644 "$key" /usr/local/share/ssx3/launcher-keys/$key
+done
+command -v openssl >/dev/null && command -v python3 >/dev/null \
+    || echo "note: downloads-add needs python3 and openssl (apt-get install python3 openssl)"
 systemctl daemon-reload
 systemctl enable ssx3-web.service >/dev/null 2>&1
 image=$(sed -n 's/^Environment=WEB_IMAGE=//p' ssx3-web.service)
