@@ -100,6 +100,8 @@ notes' own. When a note and the code disagree, trust the code.
   converts and updates the packs.
 - [THUMBNAILS.md](tracks/THUMBNAILS.md), current: the courses' thumbnails: the standard (custom tracks too), the
   cameras, the run.
+- [SUN.md](tracks/SUN.md), current: the sun and lens flares on imported courses: none at night and indoors, the day
+  suns, the JSON's sun.
 
 ## subsystems/: the retail game's subsystems
 

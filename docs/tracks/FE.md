@@ -77,6 +77,7 @@ The dev selector (`SSX3_DEV_TRACK`, T0.md §3) is untouched: it acts only when t
   runs it.
 - `picture`: an SSH in the mount (the front end's picture loader: 8-bit, at most 68,000 bytes, as SSX 3's map
   pictures). `description`: ASCII, at most 199 bytes.
+- `sun` (round SUN): the course's sun, `"none"` or an object (SUN.md 2.1). `thumbnail`: THUMBNAILS.md 2.
 - A malformed file is logged and skipped; at most 64 tracks.
 
 **How a pack is added.** tools/port/play.sh's track block runs tools/port/track_fe.py for each converted Tricky course:
