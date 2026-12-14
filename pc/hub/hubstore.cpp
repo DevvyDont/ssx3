@@ -2,8 +2,8 @@
 // section 16). Host build only.
 //
 // Windows: crypt32.dll (CryptProtectData / CryptUnprotectData), shell32.dll (ShellExecuteW) and ole32.dll
-// (CoInitializeEx, which ShellExecute wants on its thread) are loaded at their first use, as pc/hub/hubhttp.cpp loads
-// winhttp.dll: no link change. The prototypes are dpapi.h's and shellapi.h's (llvm-mingw).
+// (CoInitializeEx, which ShellExecute wants on its thread), linked since round DF (they were loaded at their first
+// use before: LoadLibrary with GetProcAddress weighs with antivirus heuristics; docs/port/WIN32.md).
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,6 +11,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <objbase.h>
+#include <shellapi.h>
 #include <wincrypt.h>
 #else
 #include <fcntl.h>
@@ -32,41 +34,15 @@ void Path(char* path, int n)
 }
 
 #ifdef _WIN32
-typedef BOOL(WINAPI* tProtect)(DATA_BLOB*, LPCWSTR, DATA_BLOB*, PVOID, CRYPTPROTECT_PROMPTSTRUCT*, DWORD, DATA_BLOB*);
-typedef BOOL(WINAPI* tUnprotect)(DATA_BLOB*, LPWSTR*, DATA_BLOB*, PVOID, CRYPTPROTECT_PROMPTSTRUCT*, DWORD,
-                                 DATA_BLOB*);
-typedef HINSTANCE(WINAPI* tShellExecuteW)(HWND, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, INT);
-typedef HRESULT(WINAPI* tCoInitializeEx)(LPVOID, DWORD);
-
 /** The entropy DPAPI mixes in: not a secret, it keeps this blob apart from other programs' blobs. */
 char kEntropy[] = "SSX 3 PC online sign-in v1";
-
-/** crypt32's two calls, loaded once (0 when crypt32.dll is missing). */
-bool Crypt(tProtect* protect, tUnprotect* unprotect)
-{
-    static HMODULE dll;
-    static tProtect p;
-    static tUnprotect u;
-    if (!dll && (dll = LoadLibraryW(L"crypt32.dll")) != 0) {
-        p = (tProtect)(void*)GetProcAddress(dll, "CryptProtectData");
-        u = (tUnprotect)(void*)GetProcAddress(dll, "CryptUnprotectData");
-    }
-    *protect = p;
-    *unprotect = u;
-    return p && u;
-}
 
 /** The browser's thread: COM on it, then ShellExecuteW (the URL, wide, freed here). */
 void* OpenMain(void* arg)
 {
     wchar_t* url = (wchar_t*)arg;
-    HMODULE ole = LoadLibraryW(L"ole32.dll");
-    HMODULE shell = LoadLibraryW(L"shell32.dll");
-    tCoInitializeEx init = ole ? (tCoInitializeEx)(void*)GetProcAddress(ole, "CoInitializeEx") : 0;
-    tShellExecuteW exec = shell ? (tShellExecuteW)(void*)GetProcAddress(shell, "ShellExecuteW") : 0;
-    if (init)
-        init(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    INT_PTR rc = exec ? (INT_PTR)exec(NULL, L"open", url, NULL, NULL, SW_SHOWNORMAL) : 0;
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    INT_PTR rc = (INT_PTR)ShellExecuteW(NULL, L"open", url, NULL, NULL, SW_SHOWNORMAL);
     if (rc <= 32)
         HostLog("hub", "sign-in page: the browser did not open (%d)", (int)rc);
     free(url);
@@ -82,11 +58,9 @@ char* ReadText(const char* path)
     if (SaveFsReadAll(path, &data, &size) != 0 || !data)
         return 0;
 #ifdef _WIN32
-    tProtect protect;
-    tUnprotect unprotect;
     DATA_BLOB in = {size, data}, ent = {(DWORD)strlen(kEntropy), (BYTE*)kEntropy}, out = {0, 0};
     char* text = 0;
-    if (Crypt(&protect, &unprotect) && unprotect(&in, NULL, &ent, NULL, NULL, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
+    if (CryptUnprotectData(&in, NULL, &ent, NULL, NULL, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
         text = (char*)malloc(out.cbData + 1);
         if (text) {
             memcpy(text, out.pbData, out.cbData);
@@ -126,11 +100,8 @@ int WriteText(const char* path, const char* text, int len)
     snprintf(dir, sizeof dir, "%s/pc", SaveFsRoot());
     SaveFsMkdirs(dir);
 #ifdef _WIN32
-    tProtect protect;
-    tUnprotect unprotect;
     DATA_BLOB in = {(DWORD)len, (BYTE*)text}, ent = {(DWORD)strlen(kEntropy), (BYTE*)kEntropy}, out = {0, 0};
-    if (!Crypt(&protect, &unprotect)
-        || !protect(&in, L"SSX 3 online sign-in", &ent, NULL, NULL, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
+    if (!CryptProtectData(&in, L"SSX 3 online sign-in", &ent, NULL, NULL, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
         HostLog("hub", "the sign-in is not stored: DPAPI refused (%lu)", (unsigned long)GetLastError());
         return 0;
     }

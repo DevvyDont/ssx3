@@ -35,6 +35,9 @@ void PlatWindowPictureRect(int width, int height, float aspect, int rect[4])
 #include <stdlib.h>
 #include <string.h>
 #include <SDL3/SDL.h>
+#ifndef SSX3_PRODUCT
+#define SSX3_PRODUCT "SSX 3"            // the port's name: tools/pc/host_win32.py PRODUCT through host_build.py
+#endif
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>                    // round ST: SSX3_WINDOW_MOVELOOP (tests) runs Windows' move loop
 
@@ -470,7 +473,7 @@ int PlatWindowOpen(void)
             }
         }
     }
-    gWindow = SDL_CreateWindow("SSX 3", width, height, flags);
+    gWindow = SDL_CreateWindow(SSX3_PRODUCT, width, height, flags);       // the port's name (round DF)
     if (!gWindow) {
         HostLog("window", "SDL_CreateWindow failed: %s", SDL_GetError());
         return 0;

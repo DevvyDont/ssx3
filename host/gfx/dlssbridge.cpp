@@ -24,6 +24,7 @@ int GfxDlssStatus(char* why, int size)
 #include <dxgi1_2.h>
 
 #include "../dlss/dlssipc.h"
+#include "../plat/winchild.h"
 
 namespace {
 
@@ -190,45 +191,29 @@ void cDlssBridge::start()
     memset(mIpc, 0, sizeof *mIpc);
     mIpc->mMagic = kDlssIpcMagic, mIpc->mVersion = kDlssIpcVersion;
     mIpc->mLuid[0] = luid.LowPart, mIpc->mLuid[1] = (uint32_t)luid.HighPart;
-    // only these handles are inherited (PROC_THREAD_ATTRIBUTE_HANDLE_LIST)
+    // only these handles are inherited; the helper starts in the job (round DF: host/plat/winchild.c), never
+    // suspended: a helper outside the game's job could outlive it, so a refused job fails the start
     HANDLE inherit[5] = {(HANDLE)mMap, (HANDLE)mRequest, (HANDLE)mDone, self, err};
     int ninherit = err ? 5 : 4;
-    SIZE_T attrSize = 0;
-    InitializeProcThreadAttributeList(0, 1, 0, &attrSize);
-    char attrBuf[256];
-    LPPROC_THREAD_ATTRIBUTE_LIST attrs = attrSize <= sizeof attrBuf ? (LPPROC_THREAD_ATTRIBUTE_LIST)attrBuf : 0;
-    ok = attrs && InitializeProcThreadAttributeList(attrs, 1, 0, &attrSize)
-         && UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit,
-                                      ninherit * sizeof(HANDLE), 0, 0);
     wchar_t cmd[MAX_PATH + 128];
     _snwprintf(cmd, sizeof cmd / sizeof cmd[0], L"\"%ls\" %lx %lx %lx %lx", exe, (unsigned long)(uintptr_t)mMap,
                (unsigned long)(uintptr_t)mRequest, (unsigned long)(uintptr_t)mDone, (unsigned long)(uintptr_t)self);
-    STARTUPINFOEXW si;
+    STARTUPINFOW si;
     memset(&si, 0, sizeof si);
-    si.StartupInfo.cb = sizeof si;
-    si.lpAttributeList = attrs;
     if (err) {
-        si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-        si.StartupInfo.hStdError = err;
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdError = err;
     }
     PROCESS_INFORMATION pi;
-    memset(&pi, 0, sizeof pi);
-    ok = ok && CreateProcessW(exe, cmd, 0, 0, TRUE, CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT,
-                              0, 0, &si.StartupInfo, &pi);
-    if (attrs)
-        DeleteProcThreadAttributeList(attrs);
+    ok = PlatWinStartChild(exe, cmd, CREATE_NO_WINDOW, 0, &si, (HANDLE)mJob, inherit, ninherit, &pi);  // a console exe
+    DWORD why = ok ? 0 : GetLastError();
     CloseHandle(self);
     if (err)
         CloseHandle(err);
-    if (!ok)
+    if (!ok) {
+        HostLog("gfx", "DLSS: CreateProcessW in the game's job: error %lu", (unsigned long)why);
         return fail("ssx3_dlss.exe did not start");
-    if (!AssignProcessToJobObject((HANDLE)mJob, pi.hProcess)) {
-        TerminateProcess(pi.hProcess, 1);
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
-        return fail("ssx3_dlss.exe could not join the game's job");
     }
-    ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
     mProcess = pi.hProcess;
     mSeq = 0;

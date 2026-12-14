@@ -16,8 +16,9 @@
 //     a blank line ends one) and turns each event into model updates; it reconnects after a drop and asks for the
 //     status and you again (HUB.md section 5: state is fetched again, not replayed);
 //   - pump() (the main thread, once a frame) hands what both threads produced to the client's sink, in order.
-// The transport: WinHTTP on Windows (winhttp.dll, loaded at the first call: no link change; the functions and constants
-// as winhttp.h declares them), BSD sockets on Linux (loopback only). Every call sends X-SSX3-Build (the build id).
+// The transport: WinHTTP on Windows (winhttp.dll, linked since round DF: it was loaded at the first call before, and
+// LoadLibrary with GetProcAddress weighs with antivirus heuristics; docs/port/WIN32.md), BSD sockets on Linux (loopback
+// only). Every call sends X-SSX3-Build (the build id).
 // Round AH (notes/online/ALPHA.md 3.6): online_service = https://host[:port] is the alpha hub behind Caddy: WinHTTP's
 // TLS (WINHTTP_FLAG_SECURE; the certificate checked against Windows' roots, a bad one refused); http://host:port and
 // host:port stay plain HTTP (loopback, the two-PC test). Linux has no TLS here: an https address is unreachable.
@@ -271,30 +272,9 @@ struct Doc {
 // ======== the transport ========
 
 #ifdef _WIN32
-typedef HINTERNET(WINAPI* tOpen)(LPCWSTR, DWORD, LPCWSTR, LPCWSTR, DWORD);
-typedef HINTERNET(WINAPI* tConnect)(HINTERNET, LPCWSTR, INTERNET_PORT, DWORD);
-typedef HINTERNET(WINAPI* tOpenRequest)(HINTERNET, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR*, DWORD);
-typedef BOOL(WINAPI* tSendRequest)(HINTERNET, LPCWSTR, DWORD, LPVOID, DWORD, DWORD, DWORD_PTR);
-typedef BOOL(WINAPI* tReceiveResponse)(HINTERNET, LPVOID);
-typedef BOOL(WINAPI* tQueryHeaders)(HINTERNET, DWORD, LPCWSTR, LPVOID, LPDWORD, LPDWORD);
-typedef BOOL(WINAPI* tReadData)(HINTERNET, LPVOID, DWORD, LPDWORD);
-typedef BOOL(WINAPI* tQueryDataAvailable)(HINTERNET, LPDWORD);
-typedef BOOL(WINAPI* tSetTimeouts)(HINTERNET, int, int, int, int);
-typedef BOOL(WINAPI* tCloseHandle)(HINTERNET);
-
-/** winhttp.dll's functions (winhttp.h's prototypes), loaded once. */
+/** The WinHTTP session (winhttp.dll, linked: round DF), opened once. */
 struct WinHttp {
     bool tried, ok;
-    tOpen open;
-    tConnect connect;
-    tOpenRequest openRequest;
-    tSendRequest sendRequest;
-    tReceiveResponse receiveResponse;
-    tQueryHeaders queryHeaders;
-    tReadData readData;
-    tQueryDataAvailable queryDataAvailable;
-    tSetTimeouts setTimeouts;
-    tCloseHandle closeHandle;
     HINTERNET session;
 } gWin;
 pthread_mutex_t gWinMu = PTHREAD_MUTEX_INITIALIZER;
@@ -304,27 +284,10 @@ bool WinLoad()
     pthread_mutex_lock(&gWinMu);
     if (!gWin.tried) {
         gWin.tried = true;
-        HMODULE m = LoadLibraryA("winhttp.dll");
-        if (m) {
-            gWin.open = (tOpen)(void*)GetProcAddress(m, "WinHttpOpen");
-            gWin.connect = (tConnect)(void*)GetProcAddress(m, "WinHttpConnect");
-            gWin.openRequest = (tOpenRequest)(void*)GetProcAddress(m, "WinHttpOpenRequest");
-            gWin.sendRequest = (tSendRequest)(void*)GetProcAddress(m, "WinHttpSendRequest");
-            gWin.receiveResponse = (tReceiveResponse)(void*)GetProcAddress(m, "WinHttpReceiveResponse");
-            gWin.queryHeaders = (tQueryHeaders)(void*)GetProcAddress(m, "WinHttpQueryHeaders");
-            gWin.readData = (tReadData)(void*)GetProcAddress(m, "WinHttpReadData");
-            gWin.queryDataAvailable = (tQueryDataAvailable)(void*)GetProcAddress(m, "WinHttpQueryDataAvailable");
-            gWin.setTimeouts = (tSetTimeouts)(void*)GetProcAddress(m, "WinHttpSetTimeouts");
-            gWin.closeHandle = (tCloseHandle)(void*)GetProcAddress(m, "WinHttpCloseHandle");
-        }
-        gWin.ok = gWin.open && gWin.connect && gWin.openRequest && gWin.sendRequest && gWin.receiveResponse
-                  && gWin.queryHeaders && gWin.readData && gWin.queryDataAvailable && gWin.setTimeouts
-                  && gWin.closeHandle;
-        if (gWin.ok)
-            gWin.session = gWin.open(L"SSX3-PC", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
-                                     WINHTTP_NO_PROXY_BYPASS, 0);
-        gWin.ok = gWin.ok && gWin.session;
-        HostLog("hub", "http: WinHTTP %s", gWin.ok ? "loaded" : "not available");
+        gWin.session = WinHttpOpen(L"SSX3-PC", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
+                                   WINHTTP_NO_PROXY_BYPASS, 0);
+        gWin.ok = gWin.session != 0;
+        HostLog("hub", "http: WinHTTP %s", gWin.ok ? "ready" : "not available");
     }
     pthread_mutex_unlock(&gWinMu);
     return gWin.ok;
@@ -382,17 +345,17 @@ struct Conn {
         if (!WinLoad())
             return status = -1;
         wchar_t wh[128], wm[16], wp[128], wx[kPcHubTokenMax + 384];
-        con = gWin.connect(gWin.session, Wide(host, wh, 128), (INTERNET_PORT)port, 0);
-        req = con ? gWin.openRequest(con, Wide(method, wm, 16), Wide(path, wp, 128), NULL, WINHTTP_NO_REFERER,
+        con = WinHttpConnect(gWin.session, Wide(host, wh, 128), (INTERNET_PORT)port, 0);
+        req = con ? WinHttpOpenRequest(con, Wide(method, wm, 16), Wide(path, wp, 128), NULL, WINHTTP_NO_REFERER,
                                      WINHTTP_DEFAULT_ACCEPT_TYPES, secure ? WINHTTP_FLAG_SECURE : 0) : 0;
         if (!req)
             return status = -1;
-        gWin.setTimeouts(req, 2000, 2000, 5000, recvMs);
+        WinHttpSetTimeouts(req, 2000, 2000, 5000, recvMs);
         DWORD code = 0, size = sizeof code;
-        if (!gWin.sendRequest(req, Wide(headers, wx, kPcHubTokenMax + 384), (DWORD)-1L, (LPVOID)body, (DWORD)blen,
+        if (!WinHttpSendRequest(req, Wide(headers, wx, kPcHubTokenMax + 384), (DWORD)-1L, (LPVOID)body, (DWORD)blen,
                               (DWORD)blen, 0)
-            || !gWin.receiveResponse(req, NULL)
-            || !gWin.queryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            || !WinHttpReceiveResponse(req, NULL)
+            || !WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                                   WINHTTP_HEADER_NAME_BY_INDEX, &code, &size, WINHTTP_NO_HEADER_INDEX))
             return status = -1;
         return status = (int)code;
@@ -453,7 +416,7 @@ struct Conn {
 #ifdef _WIN32
         wchar_t wn[64], wv[128];
         DWORD bytes = sizeof wv;
-        if (!req || !gWin.queryHeaders(req, WINHTTP_QUERY_CUSTOM, Wide(name, wn, 64), wv, &bytes,
+        if (!req || !WinHttpQueryHeaders(req, WINHTTP_QUERY_CUSTOM, Wide(name, wn, 64), wv, &bytes,
                                        WINHTTP_NO_HEADER_INDEX))
             return 0;
         int k = 0;
@@ -485,11 +448,11 @@ struct Conn {
         // what has arrived, no more: a synchronous WinHttpReadData waits to fill its buffer (an event stream's
         // short event would sit there); WinHttpQueryDataAvailable waits for some data, or the end (0)
         DWORD avail = 0, got = 0;
-        if (!req || !gWin.queryDataAvailable(req, &avail))
+        if (!req || !WinHttpQueryDataAvailable(req, &avail))
             return -1;
         if (!avail)
             return 0;
-        if (!gWin.readData(req, buf, avail < (DWORD)n ? avail : (DWORD)n, &got))
+        if (!WinHttpReadData(req, buf, avail < (DWORD)n ? avail : (DWORD)n, &got))
             return -1;
         return (int)got;
 #else
@@ -507,9 +470,9 @@ struct Conn {
     {
 #ifdef _WIN32
         if (req)
-            gWin.closeHandle(req);
+            WinHttpCloseHandle(req);
         if (con)
-            gWin.closeHandle(con);
+            WinHttpCloseHandle(con);
         req = con = 0;
 #else
         if (fd >= 0)

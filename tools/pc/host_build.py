@@ -663,6 +663,9 @@ BUILD_REV = "unknown"
 BUILD_COMMIT = "unknown"
 # --service: a release's online hub (host/plat/settings.c's SSX3_RELEASE_SERVICE); "" for every other build.
 SERVICE = ""
+# Round DF: --build-id (a release's id) or --clean (the testers' exe) makes a release build (SSX3_RELEASE_BUILD:
+# host/plat/wincrash.c leaves its development aids out)
+RELEASE = False
 # Round VS: the version file (MAJOR.MINOR.PATCH-TAG on its first line that is not a # comment) and an id's form
 VERSION_FILE = HERE / "VERSION"
 VERSION_RE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[a-z]+)?")
@@ -699,9 +702,10 @@ def build_id(commit: str) -> str:
 
 def rev_define() -> list:
     """The -D flags that name the build in host/ (BUILD_REV, BUILD_COMMIT) and, for a release, its online hub
-    (SERVICE)."""
+    (SERVICE) and that it is one (RELEASE, round DF); and the port's name (host_win32.PRODUCT: the window's title)."""
     return [f'-DSSX3_BUILD_REV="{BUILD_REV}"', f'-DSSX3_BUILD_COMMIT="{BUILD_COMMIT}"'] \
-        + ([f'-DSSX3_RELEASE_SERVICE="{SERVICE}"'] if SERVICE else [])
+        + ([f'-DSSX3_RELEASE_SERVICE="{SERVICE}"'] if SERVICE else []) \
+        + (["-DSSX3_RELEASE_BUILD=1"] if RELEASE else []) + [f'-DSSX3_PRODUCT="{hw.PRODUCT}"']
 
 
 def compile_host(out: Path, tree: Path, log) -> tuple[list, list]:
@@ -1252,7 +1256,11 @@ def win32_link(out: Path, inputs: list, cats: dict, log) -> bool:
     if exe.exists():
         exe.unlink()
     libs = hw.LIBS + (["-lcomdlg32", "-lole32"] if CLEAN else [])      # --clean: host/clean's file dialog
-    r = run(hw.LINK + seam_wraps() + [str(o) for o in inputs] + libs + ["-o", str(exe)])
+    res, why = hw.resources(out / "win/res", read_version(), BUILD_REV)   # round DF: version, manifest, icon
+    if not res:
+        log(f"win32 link FAILED: resources: {why}")
+        return False
+    r = run(hw.LINK + seam_wraps() + [str(o) for o in inputs] + [str(res)] + libs + ["-o", str(exe)])
     (out / "win/link.log").write_text(r.stderr)
     raw = sorted(set(re.findall(r"undefined symbol: (\S+)", r.stderr)))
     und = sorted({n[1:] if n.startswith("_") else n for n in raw})
@@ -1287,7 +1295,8 @@ def win32_link(out: Path, inputs: list, cats: dict, log) -> bool:
     if prompts.is_dir():
         shutil.rmtree(out / "prompts", ignore_errors=True)
         shutil.copytree(prompts, out / "prompts", ignore=shutil.ignore_patterns("*.md"))
-    log(f"win32 link OK: {exe} ({exe.stat().st_size:,} bytes), {hw.SDL3_DLL.name} copied"
+    log(f"win32 link OK: {exe} ({exe.stat().st_size:,} bytes; version information, manifest and icon: "
+        f"{hw.PRODUCT} {BUILD_REV}), {hw.SDL3_DLL.name} copied"
         + (", prompts/ copied" if prompts.is_dir() else "") + (", ssx3_dlss.exe + nvngx_dlss.dll" if dlss else ""))
     return True
 
@@ -1394,7 +1403,8 @@ def main():
                     help="--opt 2: a file of game units (src-relative paths) kept at -O0")
     ap.add_argument("--build-id", help="the build's id in its logs, crash reports, on screen and in the online "
                     "CONNECT (SSX3_BUILD_REV) instead of tools/pc/VERSION's development id: tools/pc/release.sh's "
-                    "release id, 0.2.0-alpha+<fork8>")
+                    "release id, 0.2.0-alpha+<fork8>. Round DF: a release build, without the development aids "
+                    "(host/plat/wincrash.c's SSX3_PROF and SSX3_BREAK; --clean leaves them out too)")
     ap.add_argument("--service", default="",
                     help="a release's online hub, https://DOMAIN[:PORT] (tools/pc/release.sh --service): the exe's "
                          "online settings are fixed to it (online, online_hub = http, online_service; "
@@ -1413,8 +1423,8 @@ def main():
     if a.cc == "pinned" and not hc.PINNED.exists():
         sys.exit(f"{hc.PINNED}: missing; run tools/pc/fetch_deps.sh")
     if a.clean:
-        global CLEAN
-        CLEAN = True
+        global CLEAN, RELEASE
+        CLEAN = RELEASE = True
         if not hw.MONO_FLAGS:
             sys.exit(f"--clean: {hw.MONO}: missing (host/clean/discdata.c's BLAKE2b); run tools/pc/fetch_deps.sh")
         import hashlib
@@ -1424,7 +1434,7 @@ def main():
         global EXE
         EXE = "ssx3_server"
         SERVER_DEFINES.append("-DSSX3_DEDICATED=1")
-    global HOST, PC, BUILD_REV, BUILD_COMMIT, SERVICE
+    global HOST, PC, BUILD_REV, BUILD_COMMIT, SERVICE      # RELEASE: with CLEAN above
     HOST = a.host_dir.resolve()
     PC = a.pc_dir.resolve()
     if not (HOST / "plat").is_dir():
@@ -1435,6 +1445,7 @@ def main():
         if not BUILD_ID_RE.fullmatch(a.build_id):
             sys.exit(f"--build-id {a.build_id!r}: 1-48 letters, digits, '.', '+' or '-'")
         BUILD_REV = a.build_id
+        RELEASE = True
     if a.service:
         if not re.fullmatch(r"https://[A-Za-z0-9.-]{1,200}(:[0-9]{1,5})?", a.service):
             sys.exit(f"--service {a.service!r}: https://DOMAIN or https://DOMAIN:PORT")

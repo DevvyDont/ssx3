@@ -60,21 +60,9 @@ struct sFont {
 sFont gFont;
 
 #ifdef _WIN32
-/** gdi32, loaded at run time (the link has no gdi32 import library). */
+/** The GDI text's state (gdi32 is linked: round DF; it was loaded at run time before). */
 struct sGdi {
-    HDC(WINAPI* createCompatibleDC)(HDC);
-    HBITMAP(WINAPI* createDIBSection)(HDC, const BITMAPINFO*, UINT, void**, HANDLE, DWORD);
-    HGDIOBJ(WINAPI* selectObject)(HDC, HGDIOBJ);
-    BOOL(WINAPI* deleteObject)(HGDIOBJ);
-    HFONT(WINAPI* createFontW)(int, int, int, int, int, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD,
-                               LPCWSTR);
-    COLORREF(WINAPI* setTextColor)(HDC, COLORREF);
-    int(WINAPI* setBkMode)(HDC, int);
-    BOOL(WINAPI* textOutW)(HDC, int, int, LPCWSTR, int);
-    BOOL(WINAPI* getTextExtentPoint32W)(HDC, LPCWSTR, int, LPSIZE);
-    int(WINAPI* getTextFaceW)(HDC, int, LPWSTR);
-    BOOL(WINAPI* gdiFlush)(void);
-    int state;                      ///< 0 not tried, 1 loaded, -1 unavailable
+    int state;                      ///< 0 not tried, 1 ready, -1 unavailable
     HDC dc;
     HBITMAP bitmap;
     HGDIOBJ oldBitmap;
@@ -85,34 +73,16 @@ struct sGdi {
 };
 sGdi gGdi;
 
-/** Loads gdi32 and makes the memory DC. @return 1 when GDI text can be drawn */
+/** Makes the memory DC. @return 1 when GDI text can be drawn */
 int GdiLoad()
 {
     if (gGdi.state)
         return gGdi.state > 0;
     gGdi.state = -1;
-    HMODULE dll = LoadLibraryA("gdi32.dll");
-    if (!dll)
+    if (!(gGdi.dc = CreateCompatibleDC(0)))
         return 0;
-#define GDI_PROC(member, name) *(void**)&gGdi.member = (void*)GetProcAddress(dll, name)
-    GDI_PROC(createCompatibleDC, "CreateCompatibleDC");
-    GDI_PROC(createDIBSection, "CreateDIBSection");
-    GDI_PROC(selectObject, "SelectObject");
-    GDI_PROC(deleteObject, "DeleteObject");
-    GDI_PROC(createFontW, "CreateFontW");
-    GDI_PROC(setTextColor, "SetTextColor");
-    GDI_PROC(setBkMode, "SetBkMode");
-    GDI_PROC(textOutW, "TextOutW");
-    GDI_PROC(getTextExtentPoint32W, "GetTextExtentPoint32W");
-    GDI_PROC(getTextFaceW, "GetTextFaceW");
-    GDI_PROC(gdiFlush, "GdiFlush");
-#undef GDI_PROC
-    if (!gGdi.createCompatibleDC || !gGdi.createDIBSection || !gGdi.selectObject || !gGdi.deleteObject
-        || !gGdi.createFontW || !gGdi.setTextColor || !gGdi.setBkMode || !gGdi.textOutW || !gGdi.getTextExtentPoint32W
-        || !gGdi.getTextFaceW || !gGdi.gdiFlush || !(gGdi.dc = gGdi.createCompatibleDC(0)))
-        return 0;
-    gGdi.setTextColor(gGdi.dc, RGB(255, 255, 255));
-    gGdi.setBkMode(gGdi.dc, TRANSPARENT);
+    SetTextColor(gGdi.dc, RGB(255, 255, 255));
+    SetBkMode(gGdi.dc, TRANSPARENT);
     gGdi.state = 1;
     return 1;
 }
@@ -122,8 +92,8 @@ int GdiSurface(int w, int h)
 {
     if (!gGdi.bits || w > gGdi.bitsW || h > gGdi.bitsH) {
         if (gGdi.bitmap) {
-            gGdi.selectObject(gGdi.dc, gGdi.oldBitmap);
-            gGdi.deleteObject(gGdi.bitmap);
+            SelectObject(gGdi.dc, gGdi.oldBitmap);
+            DeleteObject(gGdi.bitmap);
         }
         gGdi.bits = 0;
         gGdi.bitsW = w > gGdi.bitsW ? w : gGdi.bitsW;
@@ -137,13 +107,13 @@ int GdiSurface(int w, int h)
         bi.bmiHeader.biBitCount = 32;
         bi.bmiHeader.biCompression = BI_RGB;
         void* bits = 0;
-        gGdi.bitmap = gGdi.createDIBSection(gGdi.dc, &bi, DIB_RGB_COLORS, &bits, 0, 0);
+        gGdi.bitmap = CreateDIBSection(gGdi.dc, &bi, DIB_RGB_COLORS, &bits, 0, 0);
         if (!gGdi.bitmap)
             return 0;
-        gGdi.oldBitmap = gGdi.selectObject(gGdi.dc, gGdi.bitmap);
+        gGdi.oldBitmap = SelectObject(gGdi.dc, gGdi.bitmap);
         gGdi.bits = (unsigned char*)bits;
     }
-    gGdi.gdiFlush();
+    GdiFlush();
     memset(gGdi.bits, 0, (size_t)gGdi.bitsW * gGdi.bitsH * 4);
     return 1;
 }
@@ -156,7 +126,7 @@ int GdiWidth(const char* s)
     for (; s[n] && n < kText; n++)
         w[n] = (WCHAR)(unsigned char)s[n];
     SIZE size = {0, 0};
-    gGdi.getTextExtentPoint32W(gGdi.dc, w, n, &size);
+    GetTextExtentPoint32W(gGdi.dc, w, n, &size);
     return (int)size.cx;
 }
 
@@ -171,18 +141,18 @@ int GdiFont(int em)
         {L"Segoe UI", FW_SEMIBOLD}, {L"Arial", FW_BOLD},
     };
     if (gGdi.font) {
-        gGdi.selectObject(gGdi.dc, gGdi.oldFont);
-        gGdi.deleteObject(gGdi.font);
+        SelectObject(gGdi.dc, gGdi.oldFont);
+        DeleteObject(gGdi.font);
         gGdi.font = 0;
     }
     for (int i = 0; i < (int)(sizeof kFaces / sizeof kFaces[0]); i++) {
-        HFONT f = gGdi.createFontW(-em, 0, 0, 0, kFaces[i].weight, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS,
+        HFONT f = CreateFontW(-em, 0, 0, 0, kFaces[i].weight, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS,
                                    CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, kFaces[i].face);
         if (!f)
             continue;
-        HGDIOBJ old = gGdi.selectObject(gGdi.dc, f);
+        HGDIOBJ old = SelectObject(gGdi.dc, f);
         WCHAR got[64];
-        int n = gGdi.getTextFaceW(gGdi.dc, 64, got);
+        int n = GetTextFaceW(gGdi.dc, 64, got);
         if (n > 0 && !wcsncmp(got, kFaces[i].face, wcslen(got) < 10 ? wcslen(got) : 10)) {
             static int sLogged;
             if (!sLogged++)
@@ -191,8 +161,8 @@ int GdiFont(int em)
             gGdi.oldFont = old;
             return 1;
         }
-        gGdi.selectObject(gGdi.dc, old);
-        gGdi.deleteObject(f);
+        SelectObject(gGdi.dc, old);
+        DeleteObject(f);
     }
     return 0;
 }
@@ -213,8 +183,8 @@ void FontFor(int boxH)
             int w = GdiWidth(s);
             gFont.digitW = w > gFont.digitW ? w : gFont.digitW;
         }
-        gGdi.textOutW(gGdi.dc, 0, 0, L"H", 1);  // the caps' rows: where "H" has ink
-        gGdi.gdiFlush();
+        TextOutW(gGdi.dc, 0, 0, L"H", 1);  // the caps' rows: where "H" has ink
+        GdiFlush();
         int top = -1, bottom = -1;
         for (int y = 0; y < boxH * 2; y++)
             for (int x = 0; x < boxH * 2; x++)
@@ -276,7 +246,7 @@ void MaskText(int x, int capY, const char* s)
         int n = 0;
         for (; s[n] && n < kText; n++)
             w[n] = (WCHAR)(unsigned char)s[n];
-        gGdi.textOutW(gGdi.dc, x, capY - gFont.capTop, w, n);
+        TextOutW(gGdi.dc, x, capY - gFont.capTop, w, n);
         return;
     }
 #endif
@@ -645,7 +615,7 @@ int Update(int width, int height)
     }
 #ifdef _WIN32
     if (gFont.gdi)
-        gGdi.gdiFlush();
+        GdiFlush();
 #endif
     for (int i = 0; i < numSpans; i++) {
         int x0 = spans[i].x0 < 0 ? 0 : spans[i].x0, x1 = spans[i].x1 > total ? total : spans[i].x1;

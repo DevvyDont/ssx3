@@ -111,14 +111,10 @@ cGfxScreenPanel::cGfxScreenPanel(const char* name)
 /** Shaders and states for @p device. @return 0 (logged once) when one cannot be made */
 int cGfxScreenPanel::create(ID3D11Device* device)
 {
-    typedef HRESULT(WINAPI * tCompile)(LPCVOID, SIZE_T, LPCSTR, const D3D_SHADER_MACRO*, ID3DInclude*, LPCSTR, LPCSTR,
-                                       UINT, UINT, ID3DBlob**, ID3DBlob**);
-    HMODULE dll = LoadLibraryA("d3dcompiler_47.dll");
-    tCompile compile = dll ? (tCompile)(void*)GetProcAddress(dll, "D3DCompile") : 0;
     ID3DBlob *vs = 0, *ps = 0, *errors = 0;
     int ok = 0;
-    if (compile && SUCCEEDED(compile(kShader, sizeof kShader - 1, "panel", 0, 0, "vs", "vs_4_0", 0, 0, &vs, &errors))
-        && SUCCEEDED(compile(kShader, sizeof kShader - 1, "panel", 0, 0, "ps", "ps_4_0", 0, 0, &ps, &errors))
+    if (SUCCEEDED(D3DCompile(kShader, sizeof kShader - 1, "panel", 0, 0, "vs", "vs_4_0", 0, 0, &vs, &errors))
+        && SUCCEEDED(D3DCompile(kShader, sizeof kShader - 1, "panel", 0, 0, "ps", "ps_4_0", 0, 0, &ps, &errors))
         && SUCCEEDED(device->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), 0, &mVs))
         && SUCCEEDED(device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), 0, &mPs))) {
         D3D11_BLEND_DESC bd;

@@ -102,8 +102,38 @@ ARENA = (0x01400000, 0x08000000)    # host/plat/mem.c's ARENA_BASE, ARENA_BASE +
 LINK = [CXX, "-fuse-ld=lld", "-static", "-Wl,--disable-dynamicbase", f"-Wl,--image-base,{IMAGE_BASE:#x}",
         "-Wl,--stack,0x800000", "-Wl,--large-address-aware", "-Wl,--error-limit=0", "-Wl,--disable-auto-import"]
 # winpthreads (plat/eekernel.c), timeBeginPeriod (plat/wincrash.c), SDL3 (plat/window.c), D3D11 / DXGI
-# (gfx/d3d11backend.cpp; d3dcompiler_47.dll is loaded at run time)
-LIBS = ["-lpthread", "-lwinmm", "-lws2_32", "-lbcrypt", str(SDL3 / "lib/libSDL3.dll.a"), "-ld3d11", "-ldxgi"]
+# (gfx/d3d11backend.cpp). Round DF (WIN32.md, "Imports"): the system DLLs the port used to load at run time
+# (LoadLibrary + GetProcAddress, which weighs with antivirus heuristics) are linked: d3dcompiler_47 (gfx/: the
+# shaders), dbghelp (plat/wincrash.c: the minidump), gdi32 (gfx/perfoverlay.cpp), winhttp (pc/hub/hubhttp.cpp),
+# crypt32, ole32 and shell32 (pc/hub/hubstore.cpp). SDL3.dll imports gdi32, ole32 and shell32 already; all are in
+# every Windows 10.
+LIBS = ["-lpthread", "-lwinmm", "-lws2_32", "-lbcrypt", str(SDL3 / "lib/libSDL3.dll.a"), "-ld3d11", "-ldxgi",
+        "-ld3dcompiler_47", "-ldbghelp", "-lgdi32", "-lwinhttp", "-lcrypt32", "-lole32", "-lshell32"]
+# Round DF (WIN32.md, "Resources"): the port's name (the user's choice, 2026-12-14), the one place to rename it: the
+# exe's version information (ProductName, FileDescription, CompanyName) and, through host_build.py's SSX3_PRODUCT, the
+# game window's title (host/plat/window.c). The icon is the logo in tools/pc/brand (its README). Where a "+"
+# cannot go (identifiers, file names) the name is "SSX3Plus", in lowercase slugs "ssx3-plus"; the files and folders
+# keep their names (ssx3.exe, %APPDATA%\SSX3).
+PRODUCT = "SSX3+"
+RC = str(MINGW / "llvm-rc")
+# The application manifest: asInvoker (no elevation; no UAC file and registry virtualization), Windows 10's
+# supportedOS. No DPI awareness: SDL3 sets per-monitor v2 itself when its video starts (WIN32.md, "Resources").
+MANIFEST = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security>
+      <requestedPrivileges>
+        <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
+    </application>
+  </compatibility>
+</assembly>
+"""
 
 
 def check_layout(exe: Path):
@@ -126,6 +156,80 @@ def check_layout(exe: Path):
                         f"{ARENA[0]:#x}..{ARENA[1]:#x} (image base, or code and data past the arena: WIN32.md)")
             return None
     return None
+
+
+def resources(rdir: Path, version: str, build_id: str) -> tuple:
+    """Round DF (WIN32.md, "Resources"): the exe's resources in RDIR: the icon (win_icon.py from the logo in
+    tools/pc/brand, packed again when the script or the art changes), the manifest (MANIFEST) and the version
+    information (PRODUCT; FILEVERSION from tools/pc/VERSION's MAJOR.MINOR.PATCH, the strings' FileVersion /
+    ProductVersion the build's id), compiled by llvm-rc into RDIR/ssx3.res, which lld links.
+    -> (the .res, None) or (None, what failed)"""
+    import hashlib
+    import subprocess
+    rdir.mkdir(parents=True, exist_ok=True)
+    here = Path(__file__).absolute().parent
+    icon_py, art = here / "win_icon.py", here / "brand"
+    h = hashlib.sha1(icon_py.read_bytes())
+    for f in sorted(art.glob("ssx3plus_*.png")):
+        h.update(f.name.encode() + b"\0" + f.read_bytes())
+    stamp = h.hexdigest()
+    ico, mark = rdir / "ssx3.ico", rdir / "ssx3.ico.sha1"
+    if not ico.exists() or not mark.exists() or mark.read_text() != stamp:
+        r = subprocess.run([sys.executable, "-I", str(icon_py), str(art), str(ico)], capture_output=True, text=True)
+        if r.returncode:
+            return None, f"win_icon.py: {r.stderr.strip()[-300:]}"
+        mark.write_text(stamp)
+    (rdir / "ssx3.manifest").write_text(MANIFEST)
+    m = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
+    nums = ",".join(m.groups()) + ",0"
+    prerelease = 0x2 if "-" in version else 0      # VS_FF_PRERELEASE: an alpha / beta
+    strings = {
+        "CompanyName": f"{PRODUCT} fan project",
+        "FileDescription": f"{PRODUCT} (a fan-made PC port of SSX 3)",
+        "FileVersion": build_id,
+        "InternalName": "ssx3",
+        "OriginalFilename": "ssx3.exe",
+        "ProductName": PRODUCT,
+        "ProductVersion": build_id,
+        "Comments": f"{PRODUCT} plays SSX 3 from the player's own disc. A fan project, not affiliated with or "
+                    "endorsed by Electronic Arts.",
+    }
+    for k, v in strings.items():
+        if not re.fullmatch(r"[ -~]*", v) or '"' in v:
+            return None, f"version information {k}: printable ASCII without quotes only ({v!r})"
+    values = "".join(f'      VALUE "{k}", "{v}"\n' for k, v in strings.items())
+    (rdir / "ssx3.rc").write_text(f"""// host_build.py (host_win32.resources): the exe's resources, round DF
+LANGUAGE 9, 1
+1 ICON "ssx3.ico"
+1 24 "ssx3.manifest"
+1 VERSIONINFO
+FILEVERSION {nums}
+PRODUCTVERSION {nums}
+FILEFLAGSMASK 0x3F
+FILEFLAGS {prerelease:#x}
+FILEOS 0x40004
+FILETYPE 0x1
+FILESUBTYPE 0x0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+{values}    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+""")
+    res = rdir / "ssx3.res"
+    res.unlink(missing_ok=True)
+    r = subprocess.run([RC, "/no-preprocess", "/FO", str(res), str(rdir / "ssx3.rc")], cwd=rdir, capture_output=True,
+                       text=True)
+    if r.returncode or not res.exists():
+        return None, f"llvm-rc: {(r.stderr or r.stdout).strip()[-300:]}"
+    return res, None
 
 
 def lang(unit: str) -> list:

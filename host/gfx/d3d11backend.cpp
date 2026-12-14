@@ -864,8 +864,6 @@ private:
     void storeZResult(const void* key, int visible, int total);
     int glowTargets(int size);
 
-    HMODULE mCompilerDll;
-    pD3DCompile mCompile;
     ID3D11Device* mDevice;
     ID3D11DeviceContext* mContext;
     IDXGISwapChain1* mSwapChain;
@@ -1172,8 +1170,6 @@ private:
 
 cGfxD3D11Backend::cGfxD3D11Backend()
 {
-    mCompilerDll = 0;
-    mCompile = 0;
     mDevice = 0;
     mContext = 0;
     mSwapChain = 0;
@@ -1499,8 +1495,6 @@ cGfxD3D11Backend::~cGfxD3D11Backend()
     Release(mSwapChain);
     Release(mContext);
     Release(mDevice);
-    if (mCompilerDll)
-        FreeLibrary(mCompilerDll);
 }
 
 int cGfxD3D11Backend::fail(const char* what, HRESULT hr)
@@ -1513,13 +1507,6 @@ int cGfxD3D11Backend::fail(const char* what, HRESULT hr)
 
 int cGfxD3D11Backend::Init()
 {
-    mCompilerDll = LoadLibraryA("d3dcompiler_47.dll");
-    if (mCompilerDll)
-        mCompile = (pD3DCompile)(void*)GetProcAddress(mCompilerDll, "D3DCompile");
-    if (!mCompile) {
-        HostLog("gfx", "D3D11: d3dcompiler_47.dll / D3DCompile not found");
-        return 0;
-    }
     readSettings();
     if (!createDevice())
         return 0;
@@ -1666,7 +1653,7 @@ int cGfxD3D11Backend::compileShader(const char* entry, const char* profile, ID3D
     static const D3D_SHADER_MACRO kMsaa[] = {{"MSAA", "1"}, {0, 0}};
     static const D3D_SHADER_MACRO kTaa[] = {{"TAA", "1"}, {0, 0}};
     const char* src = source ? source : kShaderSource;
-    HRESULT hr = mCompile(src, strlen(src), "ssx3_gfx.hlsl", msaa ? kMsaa : taa ? kTaa : 0, 0, entry, profile,
+    HRESULT hr = D3DCompile(src, strlen(src), "ssx3_gfx.hlsl", msaa ? kMsaa : taa ? kTaa : 0, 0, entry, profile,
                           D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, code, &errors);
     if (FAILED(hr)) {
         HostLog("gfx", "D3D11: compiling %s failed (0x%08lx): %.600s", entry, (unsigned long)hr,

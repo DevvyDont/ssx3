@@ -27,6 +27,7 @@ extern char** environ;
 #include "../../host/plat/overlay.h"
 #include "../../host/plat/savefs.h"
 #include "../../host/plat/window.h"
+#include "../../host/plat/winchild.h"
 #include "packman.h"
 #include "packs.h"
 #include "thumbs.h"
@@ -375,29 +376,22 @@ int ChildStart(Child* c, const char* const* argv, const char* const* env = 0)
     li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;     // the game's end ends the converter
     if (c->job)
         SetInformationJobObject(c->job, JobObjectExtendedLimitInformation, &li, sizeof li);
+    // round DF: the child starts in the job (host/plat/winchild.c), never suspended; only the pipe ends inherited
     HANDLE inherit[2] = {inRead, outWrite};
-    SIZE_T attrSize = 0;
-    InitializeProcThreadAttributeList(0, 1, 0, &attrSize);
-    char attrBuf[256];
-    LPPROC_THREAD_ATTRIBUTE_LIST attrs = attrSize <= sizeof attrBuf ? (LPPROC_THREAD_ATTRIBUTE_LIST)attrBuf : 0;
-    int ok = attrs && InitializeProcThreadAttributeList(attrs, 1, 0, &attrSize)
-             && UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit, sizeof inherit, 0, 0);
-    STARTUPINFOEXW si;
+    STARTUPINFOW si;
     memset(&si, 0, sizeof si);
-    si.StartupInfo.cb = sizeof si;
-    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-    si.StartupInfo.hStdInput = inRead;
-    si.StartupInfo.hStdOutput = outWrite;
-    si.StartupInfo.hStdError = outWrite;
-    si.lpAttributeList = attrs;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdInput = inRead;
+    si.hStdOutput = outWrite;
+    si.hStdError = outWrite;
     PROCESS_INFORMATION pi;
-    memset(&pi, 0, sizeof pi);
-    ok = ok && CreateProcessW(0, cmd, 0, 0, TRUE,
-                              CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT
-                                  | (env ? CREATE_UNICODE_ENVIRONMENT : 0),
-                              env ? EnvBlock(env) : 0, 0, &si.StartupInfo, &pi);
-    if (attrs)
-        DeleteProcThreadAttributeList(attrs);
+    DWORD flags = CREATE_NO_WINDOW | (env ? CREATE_UNICODE_ENVIRONMENT : 0);      // both children are console programs
+    int ok = PlatWinStartChild(0, cmd, flags, env ? EnvBlock(env) : 0, &si, c->job, inherit, 2, &pi);
+    if (!ok && c->job) {        // a system that refuses the job at creation: outside it, as when it was assigned after
+        ok = PlatWinStartChild(0, cmd, flags, env ? EnvBlock(env) : 0, &si, 0, inherit, 2, &pi);
+        if (ok)
+            HostLog("packs", "the converter is not in the game's job (it may outlive a crash)");
+    }
     CloseHandle(inRead);
     CloseHandle(outWrite);
     if (!ok) {
@@ -408,9 +402,6 @@ int ChildStart(Child* c, const char* const* argv, const char* const* env = 0)
         c->job = 0;
         return 0;
     }
-    if (c->job && !AssignProcessToJobObject(c->job, pi.hProcess))
-        HostLog("packs", "the converter is not in the game's job (it may outlive a crash)");
-    ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
     c->process = pi.hProcess;
     c->in = inWrite;

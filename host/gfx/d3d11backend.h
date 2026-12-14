@@ -25,7 +25,7 @@
 //     matches the GS for all of them. The title against the software back end (same draw lists, 22 frames): mean
 //     absolute difference R / G / B 0.50 / 0.94 / 0.52 with RGBA8, 0.16 / 0.17 / 0.18 now, never more than 4;
 //   - the display copy's multiplier and the window scale are the final pass.
-// Shaders are HLSL compiled at start-up with d3dcompiler_47.dll (LoadLibrary: a Windows system DLL).
+// Shaders are HLSL compiled at start-up with d3dcompiler_47.dll (a Windows system DLL, linked: round DF).
 //
 // SSX3_FRAME_DIR / SSX3_FRAME_EVERY dump frames as the software back end does (frame_NNNNNN.png, 640 x 448, after the
 // display multiplier), read back from the GPU; SSX3_FRAME_DIR_SW=dir2 has the software back end rasterize the same

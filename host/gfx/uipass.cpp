@@ -501,13 +501,9 @@ int Compile()
 {
     if (gCompiled[0] && gCompiled[1])
         return 1;
-    typedef HRESULT(WINAPI * tCompile)(LPCVOID, SIZE_T, LPCSTR, const D3D_SHADER_MACRO*, ID3DInclude*, LPCSTR, LPCSTR,
-                                       UINT, UINT, ID3DBlob**, ID3DBlob**);
-    HMODULE dll = LoadLibraryA("d3dcompiler_47.dll");
-    tCompile compile = dll ? (tCompile)(void*)GetProcAddress(dll, "D3DCompile") : 0;
     ID3DBlob *vs = 0, *ps = 0, *errors = 0;
-    int ok = compile && SUCCEEDED(compile(kShader, sizeof kShader - 1, "ui", 0, 0, "vs", "vs_4_0", 0, 0, &vs, &errors))
-             && SUCCEEDED(compile(kShader, sizeof kShader - 1, "ui", 0, 0, "ps", "ps_4_0", 0, 0, &ps, &errors));
+    int ok = SUCCEEDED(D3DCompile(kShader, sizeof kShader - 1, "ui", 0, 0, "vs", "vs_4_0", 0, 0, &vs, &errors))
+             && SUCCEEDED(D3DCompile(kShader, sizeof kShader - 1, "ui", 0, 0, "ps", "ps_4_0", 0, 0, &ps, &errors));
     if (errors)
         HostLog("gfx", "D3D11: ui pass shader: %.400s", (const char*)errors->GetBufferPointer());
     Release(errors);

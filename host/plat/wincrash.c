@@ -19,7 +19,10 @@
 // in the image), then prints the 20 commonest stacks per thread to stderr. And entry breakpoints for tracing:
 // SSX3_BREAK=ADDR[,ADDR...] (hex, from llvm-nm) puts an int3 on each address and logs each hit (the first 40 per
 // address) with the return address and the first four stack words (cdecl: `this` first); a vectored handler steps
-// over the original byte and re-arms it. SSX3_PEEK=ADDR adds the eight words at ADDR to each hit's line.
+// over the original byte and re-arms it. SSX3_PEEK=ADDR adds the eight words at ADDR to each hit's line. Round DF:
+// the profiler and the tracer are development aids: a release (host_build.py --build-id, SSX3_RELEASE_BUILD) leaves
+// them out, and dbghelp.dll is linked (it was loaded at start-up: LoadLibrary with GetProcAddress weighs with
+// antivirus heuristics; docs/port/WIN32.md, "Imports").
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/); on Linux it is empty.
 #ifdef _WIN32
@@ -38,9 +41,6 @@
 
 static unsigned int gImageLo, gImageHi;     // the image's .text
 
-typedef BOOL(WINAPI* tMiniDumpWriteDump)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE, PMINIDUMP_EXCEPTION_INFORMATION,
-                                         PMINIDUMP_USER_STREAM_INFORMATION, PMINIDUMP_CALLBACK_INFORMATION);
-static tMiniDumpWriteDump gWriteDump;       // dbghelp.dll's, loaded at start-up (not in the crash handler)
 static char gExePath[MAX_PATH];             // this executable
 static char gDumpBase[MAX_PATH];            // the dump's path without the "-<date>-<time>.dmp" suffix
 static char gCrashBase[MAX_PATH + 32];      // this crash's: gDumpBase-<date>-<time> (OnCrash)
@@ -109,9 +109,8 @@ static void WriteDump(EXCEPTION_POINTERS* ep)
     HANDLE f;
     BOOL ok;
 
-    if (!gWriteDump || !gCrashBase[0]) {
-        Say(gWriteDump ? "[crash] no minidump: no folder for it\n"
-                       : "[crash] no minidump: dbghelp.dll's MiniDumpWriteDump is not available\n");
+    if (!gCrashBase[0]) {
+        Say("[crash] no minidump: no folder for it\n");
         return;
     }
     snprintf(path, sizeof path, "%s.dmp", gCrashBase);
@@ -126,7 +125,7 @@ static void WriteDump(EXCEPTION_POINTERS* ep)
     mei.ExceptionPointers = ep;
     mei.ClientPointers = FALSE;
     // the stacks and what they point at; not the image's data (the game's data from the disc) or the whole arena
-    ok = gWriteDump(GetCurrentProcess(), GetCurrentProcessId(), f, (MINIDUMP_TYPE)(MiniDumpNormal |
+    ok = MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), f, (MINIDUMP_TYPE)(MiniDumpNormal |
                     MiniDumpWithIndirectlyReferencedMemory | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules),
                     &mei, NULL, NULL);
     CloseHandle(f);
@@ -135,16 +134,13 @@ static void WriteDump(EXCEPTION_POINTERS* ep)
     Say("\n");
 }
 
-/** At start-up: dbghelp's MiniDumpWriteDump, and the dump's folder and name (WriteDump). */
+/** At start-up: the dump's folder and name (WriteDump; dbghelp.dll is linked: round DF). */
 static void DumpSetup(void)
 {
     const char* dir = getenv("SSX3_CRASH_DIR");
     const char* name;
     char* dot;
-    HMODULE dbghelp = LoadLibraryA("dbghelp.dll");
 
-    if (dbghelp)
-        gWriteDump = (tMiniDumpWriteDump)(void*)GetProcAddress(dbghelp, "MiniDumpWriteDump");
     if (!GetModuleFileNameA(NULL, gExePath, sizeof gExePath) || GetLastError() == ERROR_INSUFFICIENT_BUFFER) {
         gExePath[0] = 0;
         return;
@@ -233,6 +229,10 @@ static LONG WINAPI OnHeapCorruption(EXCEPTION_POINTERS* ep)
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+#ifndef SSX3_RELEASE_BUILD
+// The development aids (SSX3_PROF, SSX3_BREAK): never in a release (round DF; docs/port/WIN32.md, "Imports"). The
+// profiler enumerates the threads, suspends each and reads its context; the tracer writes int3 into the code and
+// flushes the instruction cache: neither is needed to play, and both read as injection to antivirus heuristics.
 #define PROF_SLOTS 4096
 
 typedef struct ProfRow {
@@ -412,6 +412,7 @@ static void SetBreaks(const char* list)
     if (gNumBreaks)
         AddVectoredExceptionHandler(1, OnBreak);
 }
+#endif /* SSX3_RELEASE_BUILD */
 
 __attribute__((constructor(101))) static void WinSetup(void)
 {
@@ -439,10 +440,15 @@ __attribute__((constructor(101))) static void WinSetup(void)
         if (setInfo)            // Windows 8 and later
             setInfo(GetCurrentProcess(), ProcessPowerThrottling, &pt, sizeof pt);
     }
+#ifndef SSX3_RELEASE_BUILD
     if (getenv("SSX3_BREAK"))
         SetBreaks(getenv("SSX3_BREAK"));
     if (getenv("SSX3_PROF"))
         CloseHandle(CreateThread(NULL, 0, ProfThread, (void*)getenv("SSX3_PROF"), 0, NULL));
+#else
+    if (getenv("SSX3_BREAK") || getenv("SSX3_PROF"))
+        Say("[crash] SSX3_PROF / SSX3_BREAK: development builds only (tools/pc/host_build.py without --build-id)\n");
+#endif
 }
 
 #else
