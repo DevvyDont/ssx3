@@ -240,6 +240,13 @@ void PcTracksLensClear(void);
  * the big at overlay path @p path once the dev selector picks the world; hook track_clear_colour applies it.
  */
 void PcTracksSkyLoad(const char* world, const char* path);
+/**
+ * The sun (pc/tracks/sun.cpp, round SUN; docs/tracks/SUN.md): world @p world's sun setting (its JSON's "sun", else the
+ * built-in table, else SSX 3's defaults), picked from PcTracksSkyLoad; hook track_sun writes it into the sun record.
+ * PcTracksSunCommand: the console's `sun`.
+ */
+void PcTracksSunLoad(const char* world);
+void PcTracksSunCommand(int argc, char** argv);
 
 /**
  * Hook tick_input, each AI tick before cAI::update (pc/hooks.cpp, first): the development autopilot

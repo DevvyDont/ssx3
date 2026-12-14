@@ -648,6 +648,11 @@ PC_HOOK_DECL_INT(quirk_bx_find, (const char* string, const char* subString, char
 struct cSunHalo;
 PC_HOOK_DECL(sun_place, (struct cSunHalo* sun, const struct t4Vector* world));
 PC_HOOK_DECL(sun_flare, (struct cSunHalo* sun, int begin));
+/* Round SUN (pc/tracks/sun.cpp; docs/tracks/SUN.md): track_sun (cSunHalo_Process, at its top; view @p view's sun):
+ * while an imported track holds location 22, its sun setting (none, or a direction, colour, intensity, lens, radius
+ * and type) is written into render states 6 and 7's world-painter sun record, which location 22's queries leave at
+ * SSX 3's defaults each frame. Presentation only: only cSunHalo reads the record. */
+PC_HOOK_DECL(track_sun, (struct cSunHalo* sun, int view));
 /* Round JP (pc/net/jampickups.cpp; docs/online/MODES_ONLINE.md section 13): a Jam's own pickups on SSX 3's courses (the
  * world scripts' trick multipliers, point icons and collectibles: a magnet node each). jam_pickup_touch
  * (cMagnetModifier::runCollide, a being touching the pickup): nonzero, the shared magnet takes no rider (the rider's

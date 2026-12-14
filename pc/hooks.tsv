@@ -173,6 +173,7 @@ net_sound_clock	src/sound/soundsys.cpp:cSSXAudio::UpdateTimedEvent	online Jam: t
 rider_draw	src/ai/rider.cpp:cRider::renderBody	online Jam: the other riders are drawn as ghosts (transparent, fading near the camera; presentation only) (pc/net/format.cpp; round OM1b)	jam
 sun_place	src/seg/seg_1F1548.cpp:cSunHalo_Process	the sun's world point this frame, for its flare between ticks (pc/framerate.cpp)	fps
 sun_flare	src/seg/seg_1F1548.cpp:cSunHalo::Render	the sun's sprite and lens elements, moved with the sun between ticks (pc/framerate.cpp)	fps
+track_sun	src/seg/seg_1F1548.cpp:cSunHalo_Process	an imported track's sun: none on night and indoor courses, else the direction, colour and flares of its own sun, in the sun record (pc/tracks/sun.cpp; round SUN)	-
 jam_pickup_touch	src/object/movenode.cpp:cMagnetModifier::runCollide	online Jam: SSX 3's pickups (multipliers, point icons, collectibles) are each rider's own: the shared magnet takes no rider; the rider's own flight starts (pc/net/jampickups.cpp; round JP)	jam
 wscript_callc	src/luno/lunovm.cpp:luno::cLunoVM::execute	online Jam: a pickup's take for one rider runs its collide script with only its effect (AIEvent, Collect; the shared object unchanged) (pc/net/jampickups.cpp; round JP)	jam
 jam_pickup_hidden	src/object/movenode.cpp:cMoveNode::render	online Jam: the shown rider's taken pickups are not drawn (presentation only) (pc/net/jampickups.cpp; round JP)	jam

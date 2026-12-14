@@ -54,6 +54,7 @@
 // (pc/hub/hubload.cpp);
 // quirk_preevent_title, quirk_bx_find_one_of, quirk_bx_find (pc/quirks.cpp).
 // sun_place, sun_flare (pc/framerate.cpp, round F2).
+// track_sun (pc/tracks/sun.cpp, round SUN).
 // start_sequence, track_intro (pc/net/intro.cpp, round IS).
 // net_heat_standings, net_heat_standings_focus (pc/net/match.cpp, round HR).
 // net_tracker_rider (pc/net/spectate.cpp, round SU).

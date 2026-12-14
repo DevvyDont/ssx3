@@ -128,6 +128,7 @@ extern "C" void PcTracksSkyLoad(const char* world, const char* path)
     unsigned char buf[kSkySize2];
     unsigned int off = 0, len = 0;
     memset(&sSky, 0, sizeof sSky);
+    PcTracksSunLoad(world);             // round SUN: the course's sun setting (pc/tracks/sun.cpp)
     snprintf(want, sizeof want, "data/worlds/%s.sky", world);
     for (char* c = want; *c; c++)
         *c = *c >= 'A' && *c <= 'Z' ? (char)(*c + 32) : *c;

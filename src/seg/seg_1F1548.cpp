@@ -3031,6 +3031,7 @@ static inline float clamp_4DB8(float v, float lo, float hi)
 extern "C" void cSunHalo_Process(cSunHalo* self, sCam_4DB8* cam, int flag)
 {
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
+    PC_HOOK(track_sun, self, flag);     // PC: an imported track's sun setting in the sun record (pc/tracks/sun.cpp)
     if (cRenderStateMan_SunType(6) == -1) {
         self->mbOnScreen = 0;
         self->mbRequestZSample = 0;

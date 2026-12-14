@@ -61,6 +61,7 @@
 #include "eekernel.h"           // round FP2: SSX3_RATE_LOG (HostMonotonicNs, HostVblankCount)
 #include "../../pc/tracks/thumbs.h"   // round TH: the thumbnail cameras (thumbcam, the thumbnail run)
 #include "../../pc/freecam.h"         // round FCAM: the free camera (freecam)
+extern "C" void PcTracksSunCommand(int argc, char** argv);  // round SUN: the sun (pc/tracks/sun.cpp)
 extern "C" char* getenv(const char* name);
 extern void* PadCache;          // the game's cPadCache (input/padcache.h)
 
@@ -598,6 +599,10 @@ const sPlatConsoleCommand kPlatGameCommands[] = {
     {"freecam", "[on|off|freeze [0|1]|hud 0|1|speed M|sens S|invert 0|1|fov DEG|show]",
      "a free-flying camera, offline (docs/port/CONSOLE.md): WASD + mouse or the sticks; F freeze, Esc leaves",
      PcFreeCamCommand},
+    {"sun", "[show|none|on|yaw D|pitch D|dir Y P|here|colour R G B|intensity X|lens X|radius X|type N|reset|line|"
+            "look [Y P [FOV]]|look off]",
+     "the sun record (docs/tracks/SUN.md); on an imported course, sets its sun live (`here`: the view's direction)",
+     PcTracksSunCommand},
 };
 const int kPlatNumGameCommands = sizeof kPlatGameCommands / sizeof kPlatGameCommands[0];
 
