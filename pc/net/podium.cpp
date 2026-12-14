@@ -28,6 +28,24 @@
 // lobby, and waits there for the others. A cap (kCapMs) ends it should a script never stop. A client whose session
 // ended with a desync it did not recover (round N5's watching on) skips it: its standings may not be the server's.
 // SSX3_NET_PODIUM=0 (tests): the game's own rule (no podium online), as before this round.
+// SSX3_PODIUM_ANCHOR=0 (tests, round MP): a Marathon run's podium on the game's anchor section (the run's start's).
+//
+// Round MP (fork issue #76's rest; MODES_ONLINE.md section 25.6): a Marathon run's podium. Every run ends on a course
+// with a podium (the game's finish rule: BRA2 or a trick course), but the track start loads the scripts of the back
+// end's location, which stays the run's start (the backcountry: no podium categories, no script bank). So the run's
+// track start (hook net_podium_load, at cSSXScriptEngine::AsyncLoadTrack's end) also loads its finish course's (the
+// run's: BRA2 for the Races and All Peak Jam, ASS1 for Peak 1 Jam, DSS2 for Peak 2 Jam): the script filter table,
+// kept aside (the backcountry's stays the engine's: the opening's helicopter scripts are its), and the script bank
+// into bank 1 (the backcountry's has none), with the game's own synchronous loaders, before the race's barrier, on
+// every machine alike. Not at the finish: the rollback set holds the engine and its heap while the file layer stays
+// live across a restore, so a load inside the ring could be taken back under a request still writing; here there is
+// no ring yet, and nothing has to fit the results gate. The queue then takes the champion's script from that table
+// (the engine's table swapped in for the one call, the script chosen at once by the game's own draw) and "the current
+// location's" anchors (the stage: hook net_podium_anchor) are the winner's finish course's (its rider's location, as
+// the finish rule read it; else the run's). Every course's podium categories (6-10) hold the same scripts and filters
+// (the disc's tables differ only in a padding halfword), and the podium scripts carry their own animation and sound
+// (data/scripts/000000NN.big, loaded on demand as on any course), so a rider who finishes on another course than the
+// run's gets the same podium, on its own course's stage.
 #include <stdio.h>
 #include <string.h>
 
@@ -57,6 +75,10 @@ extern "C" void PlatInputTestPress(int player, unsigned int buttons, int frames)
 extern "C" int atoi(const char* s);
 extern "C" signed char cBELibrary_getCheatCharacterID(int index);
 signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race rider's character
+extern "C" int BXFILE_size(const char* name);            // bx: a file's size (0: none)
+extern "C" int FILE_loadatz(const char* name, void* address, int maxSize);  // ealib: a synchronous load; its bytes
+extern tBELocationDB cBELibrary_locationDB[];           // be/belibrary: the locations (fileName "BRA2" ...)
+extern int cSSXScriptEngine_locationSectionTable[];     // scripter: each location's anchor section
 
 namespace {
 
@@ -64,8 +86,20 @@ enum {
     kLastPodiumCourse = 13,         ///< EHP3: the race courses 0-4 and the trick courses 5-13 have the podium's scripts
     kCapMs = 40000,                 ///< the longest podium (the scripts run about 11 s): then it is ended
     kCrossButton = 0x4000,          ///< the DualShock's Cross (PlatInputTestPress's button word)
-    kTestPressFrames = 4            ///< a test press's pad samples (as pc/net/race.cpp's)
+    kTestPressFrames = 4,           ///< a test press's pad samples (as pc/net/race.cpp's)
+    kFilterBytes = 16384,           ///< the finish course's filter table at most (the disc's largest: 5,316 bytes)
+    kChampionCheatCategory = keSSXScriptCategory_wcraceendpodiumchampioncheat   ///< the last podium category
 };
+
+/** Round MP: a Marathon run's finish course's scripts (hook net_podium_load). */
+struct {
+    int race;                       ///< PcRaceNumber of the run whose track start loaded them (0: none)
+    int course;                     ///< the course (location id)
+    int filterBytes;                ///< the filter table's size (0: not loaded)
+    int bankBytes;                  ///< script bank 1's file size (0: not loaded)
+    tSSXHiveScriptFilterTableHeader* table;    ///< the filter table (in words[], its offsets made pointers)
+    int words[kFilterBytes / 4];    ///< its bytes (read only once loaded)
+} sRun;
 
 struct {
     int race;                       ///< PcRaceNumber of the race whose podium was queued (0: none)
@@ -76,6 +110,7 @@ struct {
     unsigned long long startNs;     ///< the podium state's first frame (wall clock)
     int frames;                     ///< the podium's frames so far
     int pressed;                    ///< SSX3_PODIUM_PRESS's press made
+    int anchorCourse;               ///< round MP: a Marathon run's podium: the course of its stage (-1: the race's)
 } sPod;
 
 /** SSX3_NET_PODIUM (default 1): 0 leaves the game's own rule (tests). */
@@ -97,11 +132,13 @@ bool HasPodium(const PcRaceDesc& d, const char** why)
         return false;
     }
     if (PcNetMarathonKind(&d)) {
-        // Every run ends on a course with a podium (BRA2, ASS1, DSS2), but its scripts are the start's backcountry's
-        // (TrackStart loads the descriptor's location's), which has none; the career plays none after a peak run
-        // either. Its podium needs the finish course's scripts loaded at the finish (MODES_ONLINE.md 25.4).
-        *why = "a Marathon run (its scripts are the backcountry's: later)";
-        return false;
+        // round MP: the run's finish course's scripts, loaded at its track start (net_podium_load)
+        if (sRun.race != PcRaceNumber() || !sRun.table) {
+            *why = "a Marathon run whose finish course's scripts did not load";
+            return false;
+        }
+        *why = "a Marathon run's podium";
+        return true;
     }
     if (d.location < 0 || d.location > kLastPodiumCourse) {
         *why = d.location == 22 ? "an imported track (its podium: later)" : "the backcountry has no podium";
@@ -153,7 +190,114 @@ int Podium(const PcRaceResultRow* rows, int n, int cast[3])
     return k;
 }
 
+/** Whether location @p loc ends a Marathon run (cRider::flagEventPathEvent's rule: pc/net/marathon.cpp's). */
+bool PodiumCourse(int loc)
+{
+    return loc == kLOCATION_BRA2 || (loc >= kLOCATION_ASS1 && loc <= kLOCATION_EHP3);
+}
+
+/**
+ * The course where Marathon event @p event's run ends (MODES_ONLINE.md 18.1, 18.5): the Races (6-8) and All Peak Jam
+ * (11: the time run's route, path files UID 1) at BRA2's line; Peak 1 Jam (9) at ASS1's, Peak 2 Jam (10) at DSS2's.
+ */
+int RunCourse(int event)
+{
+    return event == kGAMEEVENT_POINTS_PEAK1 ? kLOCATION_ASS1
+           : event == kGAMEEVENT_POINTS_PEAK2 ? kLOCATION_DSS2 : kLOCATION_BRA2;
+}
+
+/**
+ * Loads course @p course's script filter table into sRun (the game's synchronous loader) and turns its category
+ * offsets into pointers, as cSSXScriptEngine::ProcessAsyncLoadTrackTableComplete does for the engine's own.
+ * @return its size, or 0 (none, too big, or no podium categories)
+ */
+int LoadFilter(int course)
+{
+    char path[96];
+    snprintf(path, sizeof path, "data/scripts/scdat.big|data/scripts/scfilter%s.dat",
+             cBELibrary_locationDB[course].fileName);
+    const int size = BXFILE_size(path);
+    if (size <= (int)sizeof(tSSXHiveScriptFilterTableHeader) || size > kFilterBytes
+        || FILE_loadatz(path, sRun.words, kFilterBytes) != size)
+        return 0;
+    tSSXHiveScriptFilterTableHeader* header = (tSSXHiveScriptFilterTableHeader*)sRun.words;
+    tSSXHiveScriptFilterCategory* cats = &header->scriptFilterCategoryStart;
+    const int n = header->numScriptCategories;
+    if (n <= kChampionCheatCategory || 4 + 8 * n > size)
+        return 0;
+    for (int i = 0; i < n; i++) {
+        if (cats[i].numScripts == 0)
+            continue;
+        const int at = cats[i].scriptFilterPtr.scriptFilterOffset;
+        if (at < 4 + 8 * n || at + cats[i].numScripts * (int)sizeof(tSSXHiveScriptFilter) > size)
+            return 0;
+        cats[i].scriptFilterPtr.scriptFilterOffset = (int)(size_t)((char*)sRun.words + at);
+    }
+    sRun.table = header;
+    return size;
+}
+
 } // namespace
+
+/**
+ * Hook net_podium_load (cSSXScriptEngine::AsyncLoadTrack, at its end: the track start's script load, every machine
+ * alike, before the race's barrier). A Marathon run: its finish course's filter table (sRun, beside the backcountry's,
+ * which stays the engine's) and script bank (bank 1, left empty by the backcountry: it has no scdat_<location>.big);
+ * the load's size and time logged. Nothing in any other race.
+ * @param engine the script engine
+ */
+extern "C" void PcHook_net_podium_load(struct cSSXScriptEngine* engine)
+{
+    PcRaceDesc d;
+    if (!engine || !PcRaceActive() || !PcRaceGetDesc(&d) || !On() || !PcNetMarathonKind(&d))
+        return;
+    memset(&sRun, 0, sizeof sRun);
+    sRun.course = RunCourse(d.gameEvent);
+    const unsigned long long t0 = HostMonotonicNs();
+    sRun.filterBytes = LoadFilter(sRun.course);
+    tSSXScriptBankInfo* bank = &engine->mScriptDataBanks[1];
+    char path[96], own[96];
+    snprintf(path, sizeof path, "data/scripts/scdat.big|data/scripts/scdat_%s.big",
+             cBELibrary_locationDB[sRun.course].fileName);
+    snprintf(own, sizeof own, "data/scripts/scdat.big|data/scripts/scdat_%s.big",
+             cBELibrary_locationDB[d.location].fileName);
+    const int pending = bank->asyncHandle != 0;
+    if (sRun.filterBytes && !bank->dataBankHandle && BXFILE_size(own) <= 0) {
+        // the backcountry has no bank: AsyncLoadTrack's load of it (still pending: the file layer fails the open
+        // later) is cancelled, as the game's PurgeScriptBank cancels one, and the finish course's takes bank 1
+        engine->PurgeScriptBank(1);
+        engine->SyncLoadScriptBank(1, path, 0, -1, 0);          // the game's own (the boot's bank 0: scdat_main)
+        if (engine->mScriptDataBanks[1].dataBankHandle)
+            sRun.bankBytes = BXFILE_size(path);
+    }
+    const unsigned long long t1 = HostMonotonicNs();
+    if (sRun.filterBytes)
+        sRun.race = PcRaceNumber();
+    HostLog("podium", "race %d: a Marathon run: its finish course %s's scripts: the filter table %d bytes, bank 1 %d "
+            "bytes (%s), in %.2f ms", PcRaceNumber(), cBELibrary_locationDB[sRun.course].fileName, sRun.filterBytes,
+            sRun.bankBytes,
+            sRun.bankBytes ? (pending ? "the start course's pending load cancelled: it has none" : "bank 1 was empty")
+                           : bank->dataBankHandle ? "bank 1 held already" : "not loaded",
+            (t1 - t0) / 1e6);
+}
+
+/**
+ * Hook net_podium_anchor (cSSXScriptEngine_FillOrientationFromObjectOrientationInfo: "the current location's" anchor
+ * section, the back end's location's). While a Marathon run's podium is queued and until it ends, the stage's course
+ * (sPod.anchorCourse): the back end's location is the run's start, whose section has no podium anchors.
+ * SSX3_PODIUM_ANCHOR=0 (a test): the game's section (what the podium looks like without this hook).
+ * @param section the anchor section the table gave; replaced
+ */
+extern "C" void PcHook_net_podium_anchor(int* section)
+{
+    static int sGame = -1;
+    if (sGame < 0) {
+        const char* e = getenv("SSX3_PODIUM_ANCHOR");
+        sGame = e && *e == '0';
+    }
+    if (section && !sGame && sPod.race && sPod.race == PcRaceNumber() && !sPod.ended && sPod.anchorCourse >= 0)
+        *section = cSSXScriptEngine_locationSectionTable[sPod.anchorCourse];
+}
 
 /**
  * Hook net_podium (cSSXScriptEngine::AppendEndEventSequence, at its top: the finish line's end-of-event sequence,
@@ -189,10 +333,28 @@ extern "C" int PcHook_net_podium(struct cSSXScriptEngine* engine)
     const int cheat = cBELibrary_getCheatCharacterID(cast[0]);
     if ((unsigned)(cheat - 10) < 11 || cheat == 0x1C)
         category = keSSXScriptCategory_wcraceendpodiumchampioncheat;
-    engine->AddToNISListByScriptCategory(keNISList_Main, category, 1, 0, cast[0], cast[1], cast[2]);
+    int anchor = -1;
+    if (PcNetMarathonKind(&d)) {
+        // round MP: the run's finish course's table for this call (the script chosen now: the game's own draw, as
+        // the list's ready would make it), the stage on the winner's finish course
+        tSSXHiveScriptFilterTableHeader* const header = engine->mpFilterTableHeader;
+        tSSXHiveScriptFilterCategory* const cats = engine->mpCategoryFilterTable;
+        engine->mpFilterTableHeader = sRun.table;
+        engine->mpCategoryFilterTable = &sRun.table->scriptFilterCategoryStart;
+        engine->AddToNISListByScriptCategory(keNISList_Main, category, 1, 1, cast[0], cast[1], cast[2]);
+        engine->mpFilterTableHeader = header;
+        engine->mpCategoryFilterTable = cats;
+        const int at = PcNetMarathonRiderLocation(cast[0]);
+        anchor = PodiumCourse(at) ? at : sRun.course;
+        HostLog("podium", "race %d: the winner (rider %d) on location %d: the stage of %s", PcRaceNumber(), cast[0],
+                at, cBELibrary_locationDB[anchor].fileName);
+    } else {
+        engine->AddToNISListByScriptCategory(keNISList_Main, category, 1, 0, cast[0], cast[1], cast[2]);
+    }
     const int queued = engine->GetNISListLength(keNISList_Main);
     memset(&sPod, 0, sizeof sPod);
     sPod.race = queued > 0 ? PcRaceNumber() : 0;
+    sPod.anchorCourse = anchor;
     memcpy(sPod.cast, cast, sizeof cast);
     sPod.category = category;
     HostLog("podium", "race %d: %s: riders %d, %d, %d (characters %d, %d, %d), category %d: %s", PcRaceNumber(), why,

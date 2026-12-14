@@ -460,6 +460,7 @@ void cSSXScriptEngine::AsyncLoadTrack()
     }
     path = str_data_scripts_scdat_big_data_scripts_scda + name + str_big_c;
     AsyncLoadScriptBank(1, path.Str, 0, -1, 0, 0);
+    PC_HOOK(net_podium_load, this); // PC: online, a Marathon run's finish course's scripts too (pc/net/podium.cpp)
 }
 #endif
 
@@ -3049,6 +3050,7 @@ extern "C" void cSSXScriptEngine_FillOrientationFromObjectOrientationInfo(cSSXSc
         int k = cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0))->locationID;
         cat = cSSXScriptEngine_locationSectionTable[k];
         PC_HOOK(track_anchor, k, &cat); // PC: an imported track's anchor section (pc/tracks/location.cpp)
+        PC_HOOK(net_podium_anchor, &cat); // PC: a Marathon run's podium on its finish course (pc/net/podium.cpp)
     }
     int* tbl = (int*)self->mpAnchorTableDB[cat];
     if (tbl == 0)

@@ -705,6 +705,13 @@ PC_HOOK_DECL(track_intro, (int* first));
  * standings) is queued where the event has one, or nothing; nonzero, handled (the career's rules skipped). */
 struct cSSXScriptEngine;
 PC_HOOK_DECL_INT(net_podium, (struct cSSXScriptEngine* engine));
+/* Round MP (pc/net/podium.cpp; MODES_ONLINE.md section 25.6; fork issue #76): a Marathon run's podium. net_podium_load
+ * (cSSXScriptEngine::AsyncLoadTrack, at its end: the track start's script load, by the back end's location, the run's
+ * start): a Marathon run also loads its finish course's script filter table (kept aside) and script bank (bank 1).
+ * net_podium_anchor (cSSXScriptEngine_FillOrientationFromObjectOrientationInfo: "the current location's" anchor
+ * section, *@p section): while a Marathon run's podium is queued, its finish course's. */
+PC_HOOK_DECL(net_podium_load, (struct cSSXScriptEngine* engine));
+PC_HOOK_DECL(net_podium_anchor, (int* section));
 
 /* Round MU (fork issues #51-#53; docs/port/AUDIO.md): the online events' music. music_song (cMusicSys::StartSong, at
  * its end): a song starts (the [music] trace counts it; pc/net/netglue.cpp). music_event (cSSXAudio::HandleMusicEvent:

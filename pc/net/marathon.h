@@ -43,6 +43,12 @@ const char* PcNetMarathonName(int event);
  */
 int PcNetMarathonTitle(int event, int format, char* buf, int size);
 
+/**
+ * Round MP: the location whose path system rider @p rider rides (the location the finish rule reads: a finished
+ * rider's is its finish course), or -1 (no Marathon run).
+ */
+int PcNetMarathonRiderLocation(int rider);
+
 /** 1 while a Marathon run's descriptor race is loaded or running. */
 int PcNetMarathonOn(void);
 

@@ -214,6 +214,11 @@ extern "C" int PcNetMarathonKind(const PcRaceDesc* d)
     return d->gameEvent >= kGAMEEVENT_POINTS_PEAK1 ? 2 : 1;
 }
 
+extern "C" int PcNetMarathonRiderLocation(int rider)
+{
+    return PcNetMarathonOn() && rider >= 0 && rider < kRiders ? sSim.attached[rider] : -1;
+}
+
 extern "C" void PcNetMarathonLoad(const PcRaceDesc* d)
 {
     memset(&sSim, 0, sizeof sSim);
