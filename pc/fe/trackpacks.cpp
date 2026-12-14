@@ -53,6 +53,8 @@ extern "C" unsigned long strtoul(const char* s, char** end, int base);
 #include "../../host/plat/hostlog.h"
 #include "../tracks/packman.h"
 #include "../tracks/packs.h"
+#include "../tracks/thumbs.h"
+#include "../ui/ui.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -187,6 +189,7 @@ struct cPCStateTrackPacks : public cPCStateTabbedMenu {
         : cPCStateTabbedMenu(engine, kPageId, kRowLabel, "track packs", kTabs, kPcPackCount),
           mStep(track >= 0 ? kStepModes : kStepTracks), mTrack(track), mStartPack(pack), mStartMode(mode),
           mPendingFocus(-1), mName(0), mDesc(0), mPic(0), mFrame(0), mSlot(-1), mPicFor(0), mPicSet(false),
+          mThumbTex(-1), mThumbFor(0), mThumbGen(-1), mThumbShown(false),
           mBarLeft(0.0f), mBarSaved(false), mGen(0), mConfirm(-1)
     {
         memset(&mInfo, 0, sizeof mInfo);
@@ -254,6 +257,10 @@ struct cPCStateTrackPacks : public cPCStateTabbedMenu {
     int mSlot;                      ///< the front end's picture loader's slot holding the picture (-1: none)
     const PcPackTrack* mPicFor;     ///< the track whose picture the slot holds
     bool mPicSet;                   ///< the picture's texture is on mPic
+    int mThumbTex;                  ///< round TH: the track's thumbnail as a texture (-1: none)
+    const PcPackTrack* mThumbFor;   ///< the track mThumbTex was made for
+    int mThumbGen;                  ///< the thumbnails' generation it was made at (PcUiThumbGeneration)
+    bool mThumbShown;               ///< mPic shows the thumbnail (square) rather than the disc's picture
     float mBarLeft;                 ///< the focus bar's left vertex x as the screen made it
     bool mBarSaved;
     unsigned int mGen;              ///< round TP: the manager's generation the rows show
@@ -261,6 +268,7 @@ struct cPCStateTrackPacks : public cPCStateTabbedMenu {
     PcPackTrack mInfo;              ///< round TP: the info panel's text for a focused action row
     /** Loads the shown track's picture through the front end's picture loader (as the map's pictures). */
     void loadPicture(const PcPackTrack* t);
+    void dropThumb();
 };
 
 const PcPackTrack* cPCStateTrackPacks::shown()
@@ -655,12 +663,41 @@ static void Place(cUIText* text, float x, float y, float scale, const tARGB& col
     text->mColour = colour;
 }
 
+void cPCStateTrackPacks::dropThumb()
+{
+    PcThumbTextureFree(mThumbTex);
+    mThumbTex = -1;
+}
+
+/**
+ * The panel's picture of track @p t: round TH: its thumbnail (pc/tracks/thumbs.h: made on this PC from the course's
+ * camera; square) when it has one, else the disc's loading picture through the front end's picture loader.
+ */
 void cPCStateTrackPacks::loadPicture(const PcPackTrack* t)
 {
     cFEAsyncManager* mgr = SSXApp ? SSXApp->mFEAsyncManager : 0;
-    const PcPackTrack* want = t && t->picture[0] ? t : 0;
     if (!mgr || !mPic)
         return;
+    if (t != mThumbFor || PcUiThumbGeneration() != mThumbGen) {
+        mThumbFor = t;
+        mThumbGen = PcUiThumbGeneration();
+        dropThumb();
+        mThumbTex = t && t != &mInfo && t->engine[0] ? PcThumbTexture(t->engine) : -1;
+        if (mThumbTex >= 0)
+            log("thumbnail of %s: texture %d", t->title, mThumbTex);
+    }
+    mThumbShown = mThumbTex >= 0;
+    if (mThumbShown) {
+        if (mSlot >= 0)
+            mgr->UnloadFEAsyncFile(mSlot);
+        mSlot = -1;
+        mPicFor = (const PcPackTrack*)&mGen;    // the disc's picture again when the thumbnail goes
+        mPic->mpTextureElem = 0;
+        mPic->mTextureID = mThumbTex;
+        mPicSet = true;
+        return;
+    }
+    const PcPackTrack* want = t && t->picture[0] ? t : 0;
     if (want != mPicFor) {
         if (mSlot >= 0)
             mgr->UnloadFEAsyncFile(mSlot);
@@ -694,6 +731,8 @@ void cPCStateTrackPacks::onDestroyScreen()
     if (mgr && mSlot >= 0)
         mgr->UnloadFEAsyncFile(mSlot);
     mSlot = -1;
+    dropThumb();                            // round TH
+    mThumbFor = 0;
     cPCStateTabbedMenu::onDestroyScreen();
 }
 
@@ -734,31 +773,36 @@ void cPCStateTrackPacks::layoutPanel()
     bool any = t && (PcPacksCount(tab()) > 0 || t == &mInfo);
     float picW = kPanelW - 2.0f * kFrame;
     loadPicture(any ? t : 0);
-    bool framed = any && t->picture[0];
+    bool framed = any && (t->picture[0] || mThumbShown);
+    // round TH: the thumbnail is a square as high as the disc's picture, centred: the panel's text stays in place
+    float frameW = mThumbShown ? kPicH + 2.0f * kFrame : kPanelW, frameX = kPanelX + (kPanelW - frameW) * 0.5f;
+    float picH = kPicH;
+    if (mThumbShown)
+        picW = kPicH;
     // the frame: a box of the focus bar's colours around the picture
     float y = ry;
     if (mFrame) {
-        mFrame->mPosition.x = kPanelX;
+        mFrame->mPosition.x = frameX;
         mFrame->mPosition.y = y;
         const float corner[4][2] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
         for (int v = 0; v < 4; v++) {
-            mFrame->mpVertexPosition[v].x = corner[v][0] * kPanelW;
-            mFrame->mpVertexPosition[v].y = corner[v][1] * (kPicH + 2.0f * kFrame);
+            mFrame->mpVertexPosition[v].x = corner[v][0] * frameW;
+            mFrame->mpVertexPosition[v].y = corner[v][1] * (picH + 2.0f * kFrame);
             mFrame->mpVertexColour[v] = tARGB(255.0f * alpha, 155.0f, 62.0f, 0.0f);
         }
         mFrame->setVisible(framed);
     }
     if (mPic) {
         mPic->mAttr.mPivot = kPivotTopLeft;
-        mPic->mPosition.x = kPanelX + kFrame;
+        mPic->mPosition.x = frameX + kFrame;
         mPic->mPosition.y = y + kFrame;
         mPic->mSize.x = picW;
-        mPic->mSize.y = kPicH;
+        mPic->mSize.y = picH;
         mPic->mColour = tARGB(alpha, 1.0f, 1.0f, 1.0f);
         mPic->setVisible(framed && mPicSet);
     }
     if (framed)                             // a track without a picture starts with its name
-        y += kPicH + 2.0f * kFrame + kGap;
+        y += picH + 2.0f * kFrame + kGap;
     Place(mName, kPanelX, y, kNameScale, heading);
     mName->setAsciiString(any ? t->title : "");
     y += 20.0f * kNameScale / 0.6f + 2.0f;
@@ -851,6 +895,7 @@ void cPCStateTrackPacks::onPreRender2D()
         }
     }
     PcPackmanPoll();                        // round TP: the converter's progress and end, the file dialog
+    PcPackmanThumbs();                      // round TH: the courses' thumbnails made in the background when missing
     if (mpScreen && PcPackmanAvailable() && PcPackmanGeneration() != mGen)
         packsChanged();
     cPCStateTabbedMenu::onPreRender2D();

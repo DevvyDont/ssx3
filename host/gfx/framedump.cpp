@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "framedump.h"
 
@@ -102,4 +103,69 @@ int GfxWritePng(const char* path, int width, int height, const unsigned char* rg
     free(z);
     free(row);
     return ok;
+}
+
+// ---- round TH: a frame's picture for the game (framedump.h) ------------------------------------------------------
+
+static volatile int sCaptureLock;
+static int sCaptureState;               // 0 none, 1 asked, 2 put (sCapture holds it)
+static unsigned char* sCapture;
+static int sCaptureW, sCaptureH;
+
+static void CaptureLock(void)
+{
+    while (__atomic_exchange_n(&sCaptureLock, 1, __ATOMIC_ACQUIRE))
+        ;
+}
+
+static void CaptureUnlock(void)
+{
+    __atomic_store_n(&sCaptureLock, 0, __ATOMIC_RELEASE);
+}
+
+void GfxCaptureRequest(void)
+{
+    CaptureLock();
+    free(sCapture);
+    sCapture = 0;
+    sCaptureState = 1;
+    CaptureUnlock();
+}
+
+int GfxCaptureWanted(void)
+{
+    return __atomic_load_n(&sCaptureState, __ATOMIC_ACQUIRE) == 1;
+}
+
+void GfxCapturePut(const unsigned char* rgba, int width, int height, int stride)
+{
+    unsigned char* copy = width > 0 && height > 0 ? (unsigned char*)malloc((size_t)width * height * 4) : 0;
+    if (!copy)
+        return;
+    for (int y = 0; y < height; y++) {
+        memcpy(copy + (size_t)y * width * 4, rgba + (size_t)y * stride, (size_t)width * 4);
+        for (int x = 0; x < width; x++)
+            copy[((size_t)y * width + x) * 4 + 3] = 255;
+    }
+    CaptureLock();
+    if (sCaptureState == 1) {
+        sCapture = copy, copy = 0;
+        sCaptureW = width, sCaptureH = height;
+        sCaptureState = 2;
+    }
+    CaptureUnlock();
+    free(copy);
+}
+
+unsigned char* GfxCaptureTake(int* width, int* height)
+{
+    unsigned char* out = 0;
+    CaptureLock();
+    if (sCaptureState == 2) {
+        out = sCapture, sCapture = 0;
+        *width = sCaptureW, *height = sCaptureH;
+        sCaptureState = 0;
+    }
+    CaptureUnlock();
+    return out;
 }

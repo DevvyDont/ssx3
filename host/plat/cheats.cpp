@@ -59,6 +59,7 @@
 #include "arena.h"              // round N0E: SSX3_ARENA_DUMP, SSX3_WW_TRACE
 #include "input.h"
 #include "eekernel.h"           // round FP2: SSX3_RATE_LOG (HostMonotonicNs, HostVblankCount)
+#include "../../pc/tracks/thumbs.h"   // round TH: the thumbnail cameras (thumbcam, the thumbnail run)
 extern "C" char* getenv(const char* name);
 extern void* PadCache;          // the game's cPadCache (input/padcache.h)
 
@@ -590,6 +591,9 @@ const sPlatConsoleCommand kPlatGameCommands[] = {
     {"warp", "X Y Z", "moves player 1's rider to a position (the game's teleport); no arguments: where it is", CmdWarp},
     {"bolt", "CHAR [ID [on|off]]", "a character's bolt-ons with an effect (hand flares ...); with ID: bought and shown",
      CmdBolt},
+    {"thumbcam", "[show|from|load|set ...|move F R U|turn Y P|fov D|far M|snow 0|1|world R|F|S|shot [DIR]|save|off]",
+     "an imported course's thumbnail camera (docs/tracks/THUMBNAILS.md): place, shoot, save; no arguments: where",
+     PcThumbCommand},
 };
 const int kPlatNumGameCommands = sizeof kPlatGameCommands / sizeof kPlatGameCommands[0];
 
@@ -860,4 +864,5 @@ void PlatCheatsFrame(void)
     RateLogFrame();
     ArenaFrame();
     FpGuardTestFrame();
+    PcThumbsFrame();            // round TH: a thumbnail shot, the thumbnail run (pc/tracks/thumbs.cpp)
 }

@@ -255,6 +255,21 @@ int PcUiCoursePicture(int location, float uv[4]);
  * track browser shows them all at once: more than PcUiCoursePicture's eight). @return 1 with its atlas rect in @p uv
  */
 int PcUiCourseThumb(int location, float uv[4]);
+/**
+ * Round TH: Track Packs course @p engine's thumbnail (pc/tracks/thumbs.h: made on this PC from its camera), halved
+ * (128 x 128) as PcUiCourseThumb's, in one of 32 slots (the least recently used goes); @p big: the whole 256 x 256 in
+ * the one large slot (the console's preview). @return 1 with its atlas rect in @p uv, 0 while it has none
+ */
+int PcUiThumbImage(const char* engine, float uv[4], int big);
+/**
+ * Round TH: the console's preview (`thumbcam shot`): @p rgba (kPcThumbSize square), when not null, put in the large
+ * slot. @return 1 with its atlas rect in @p uv while the large slot holds the preview
+ */
+int PcUiThumbPreview(const unsigned char* rgba, float uv[4]);
+/** Round TH: @p engine's thumbnail read again at its next use (0: every course's; a thumbnail run wrote them). */
+int PcUiThumbReload(const char* engine);
+/** Round TH: counts PcUiThumbReload's calls (a menu holding a thumbnail of its own makes it again). */
+int PcUiThumbGeneration(void);
 
 /** The atlas rect (0 .. 1) of the game's button page element for @p action, and its texel size. @return 0: none */
 int PcUiPageGlyph(int action, float uv[4], float* w, float* h);

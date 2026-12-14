@@ -29,6 +29,8 @@ extern char** environ;
 #include "../../host/plat/window.h"
 #include "packman.h"
 #include "packs.h"
+#include "thumbs.h"
+#include "../ui/ui.h"
 
 namespace {
 
@@ -104,6 +106,7 @@ unsigned int gGen = 1;
 int gAvailable = -1;
 char gPython[1024], gScript[1024], gRoot[1024];
 int gPickPack = -1;
+int gThumbsTried;               // round TH: the thumbnails were checked since the packs last changed
 char gScrub[kPcPackCount][2][1024];     // the images' paths the search saw, for the log's scrub (the game's thread)
 int gScrubbed;
 
@@ -284,8 +287,75 @@ void QuoteArg(wchar_t* cmd, size_t cap, const char* arg)
 }
 #endif
 
-/** Starts @p argv (UTF-8, 0-terminated) hidden, its stdin and stdout piped. @return 1, or 0 */
-int ChildStart(Child* c, const char* const* argv)
+#ifdef _WIN32
+/**
+ * Round TH: the environment block of a child (UTF-16, double-0 ended): this process's, with @p env's "NAME=value"
+ * entries in place of their names' (case ignored, as Windows does; "NAME=" removes NAME). @return it (static; one
+ * child at a time)
+ */
+wchar_t* EnvBlock(const char* const* env)
+{
+    static wchar_t block[32768];
+    size_t n = 0;
+    wchar_t* own = GetEnvironmentStringsW();
+    for (const wchar_t* e = own; e && *e; e += wcslen(e) + 1) {
+        int replaced = 0;
+        for (int i = 0; env[i] && !replaced; i++) {
+            const char* eq = strchr(env[i], '=');
+            size_t k = eq ? (size_t)(eq - env[i]) : 0, j = 0;
+            for (; j < k && e[j]; j++) {        // (the names are ASCII)
+                wchar_t a = e[j] >= L'a' && e[j] <= L'z' ? (wchar_t)(e[j] - 32) : e[j];
+                char b = env[i][j] >= 'a' && env[i][j] <= 'z' ? (char)(env[i][j] - 32) : env[i][j];
+                if (a != (wchar_t)(unsigned char)b)
+                    break;
+            }
+            replaced = k && j == k && e[k] == L'=';
+        }
+        size_t len = wcslen(e) + 1;
+        if (!replaced && n + len < sizeof block / sizeof block[0] - 1)
+            memcpy(block + n, e, len * sizeof(wchar_t)), n += len;
+    }
+    if (own)
+        FreeEnvironmentStringsW(own);
+    for (int i = 0; env[i]; i++) {
+        const char* eq = strchr(env[i], '=');
+        if (!eq || !eq[1])                  // "NAME=": not passed on
+            continue;
+        int len = MultiByteToWideChar(CP_UTF8, 0, env[i], -1, block + n, (int)(sizeof block / sizeof block[0] - n - 1));
+        if (len > 0)
+            n += (size_t)len;
+    }
+    block[n] = 0;
+    return block;
+}
+#else
+/** Round TH: a child's environment: this process's, @p env's "NAME=value" in place of NAME ("NAME=" removes it). */
+char** EnvBlock(const char* const* env)
+{
+    static char* block[1024];
+    int n = 0;
+    for (char** e = environ; *e && n < 1000; e++) {
+        int replaced = 0;
+        for (int i = 0; env[i] && !replaced; i++) {
+            const char* eq = strchr(env[i], '=');
+            replaced = eq && !strncmp(*e, env[i], (size_t)(eq - env[i]) + 1);
+        }
+        if (!replaced)
+            block[n++] = *e;
+    }
+    for (int i = 0; env[i] && n < 1022; i++)
+        if (strchr(env[i], '=') && strchr(env[i], '=')[1])  // "NAME=": not passed on
+            block[n++] = (char*)env[i];
+    block[n] = 0;
+    return block;
+}
+#endif
+
+/**
+ * Starts @p argv (UTF-8, 0-terminated) hidden, its stdin and stdout piped; @p env (round TH; "NAME=value",
+ * 0-terminated, or 0): variables set for it. @return 1, or 0
+ */
+int ChildStart(Child* c, const char* const* argv, const char* const* env = 0)
 {
     memset(c, 0, sizeof *c);
 #ifdef _WIN32
@@ -323,8 +393,9 @@ int ChildStart(Child* c, const char* const* argv)
     PROCESS_INFORMATION pi;
     memset(&pi, 0, sizeof pi);
     ok = ok && CreateProcessW(0, cmd, 0, 0, TRUE,
-                              CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, 0, 0,
-                              &si.StartupInfo, &pi);
+                              CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT
+                                  | (env ? CREATE_UNICODE_ENVIRONMENT : 0),
+                              env ? EnvBlock(env) : 0, 0, &si.StartupInfo, &pi);
     if (attrs)
         DeleteProcThreadAttributeList(attrs);
     CloseHandle(inRead);
@@ -355,7 +426,7 @@ int ChildStart(Child* c, const char* const* argv)
     posix_spawn_file_actions_adddup2(&fa, in[0], 0);
     posix_spawn_file_actions_adddup2(&fa, out[1], 1);
     posix_spawn_file_actions_adddup2(&fa, out[1], 2);
-    int rc = posix_spawnp(&c->pid, argv[0], &fa, 0, (char* const*)argv, environ);
+    int rc = posix_spawnp(&c->pid, argv[0], &fa, 0, (char* const*)argv, env ? EnvBlock(env) : environ);
     posix_spawn_file_actions_destroy(&fa);
     close(in[0]);
     close(out[1]);
@@ -728,6 +799,7 @@ void FinishConvert(int pack)
     if (Exists(out, 1) && s->have > 0) {
         PlatOverlayFill(out);
         PcPacksRescan();
+        gThumbsTried = 0;               // round TH: the new courses' thumbnails (PcPackmanThumbs)
     }
     const Pack* p = &kPacks[pack];
     s->error = 0;
@@ -814,6 +886,144 @@ void Picked(int pack, const char* path)
 }
 
 } // namespace
+
+// ---- round TH: the thumbnails' run (pc/tracks/thumbs.h; docs/tracks/THUMBNAILS.md section 4) ----------------------
+
+namespace {
+
+/** How long the thumbnails' run may take before it is ended (ns): 20 courses take about 4 minutes. */
+const unsigned long long kThumbRunNs = 15ull * 60 * 1000000000ull;
+
+struct ThumbRun {
+    Child child;
+    int active;                 // started, the reader not finished
+    int exited, code;
+    int made, failed, total;
+    int reload;                 // a thumbnail was written: the atlas reads them again
+    unsigned long long startNs;
+    pthread_t reader;
+} gThumbRun;
+
+/** The reader thread: the run's lines ("thumb", "done", "failed", "finished") into gThumbRun, then its exit code. */
+void* ThumbReader(void*)
+{
+    ThumbRun* r = &gThumbRun;
+    char line[512];
+    while (ChildLine(&r->child, line, sizeof line)) {
+        int i = 0, n = 0;
+        Lock();
+        if (sscanf(line, "done %d %d", &i, &n) == 2)
+            r->made++, r->reload = 1, r->total = n;
+        else if (sscanf(line, "failed %d %d", &i, &n) == 2)
+            r->failed++, r->total = n;
+        Unlock();
+        if (!strncmp(line, "thumb ", 6) || !strncmp(line, "done ", 5) || !strncmp(line, "failed ", 7)
+            || !strncmp(line, "finished ", 9))
+            HostLog("thumbs", "the thumbnails' run: %s", line);
+    }
+    int code = ChildWait(&r->child);
+    Lock();
+    r->exited = 1;
+    r->code = code;
+    Unlock();
+    return 0;
+}
+
+/** The courses whose thumbnail is missing or stale (they have a camera or a picture). */
+int StaleThumbs()
+{
+    int n = 0;
+    for (int p = 0; p < kPcPackCount; p++)
+        for (int i = 0; i < PcPacksCount(p); i++)
+            n += PcThumbStale(PcPacksTrack(p, i)->engine);
+    return n;
+}
+
+/**
+ * Starts the thumbnails' run: this game again, hidden, with no sound or movies and its own save folder (beside the
+ * packs: the player's settings, memory cards and sign-in untouched), the same disc and packs; it renders the stale
+ * thumbnails (SSX3_THUMBS=stale) and exits. @return 1
+ */
+int StartThumbRun(int stale)
+{
+    char exe[1024], save[1100], packs[1100], settings[1200];
+#ifdef _WIN32
+    wchar_t w[MAX_PATH + 1];
+    DWORD wn = GetModuleFileNameW(0, w, MAX_PATH);
+    if (!wn || wn >= MAX_PATH || WideCharToMultiByte(CP_UTF8, 0, w, -1, exe, sizeof exe, 0, 0) <= 0)
+        return 0;
+#else
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+    if (n <= 0)
+        return 0;
+    exe[n] = 0;
+#endif
+    if (!gRoot[0])
+        FindRoot();
+    snprintf(save, sizeof save, "SSX3_SAVE_DIR=%s" SAVEFS_SEP "thumbrun", gRoot);
+    snprintf(settings, sizeof settings, "SSX3_SETTINGS=%s" SAVEFS_SEP "thumbrun" SAVEFS_SEP "settings.ini", gRoot);
+    snprintf(packs, sizeof packs, "SSX3_PACKS_DIR=%s", gRoot);
+    SaveFsMkdirs(save + 14);
+    // (a developer's SSX3_MOUNTS goes to the run as it is; else the packs' folder, found as this process found it)
+    // (a developer's test variables stay with this process: its frame dumps, pad script, web pictures)
+    const char* env[] = {"SSX3_THUMBS=stale", "SSX3_DEBUGFE=1", "SSX3_HIDDEN=1", "SSX3_AUDIO=null", "SSX3_MOVIES=0",
+                         "SSX3_INTRO_MOVIES=0", "SSX3_FRAME_DIR=", "SSX3_FRAME_WINDOW=", "SSX3_PAD_SCRIPT=",
+                         "SSX3_PAD_SCRIPT_FILE=", "SSX3_THUMBS_WEB=", "SSX3_THUMBS_SPAWN=", save, settings,
+                         getenv("SSX3_MOUNTS") ? 0 : packs, 0};
+    const char* argv[] = {exe, 0};
+    ThumbRun* r = &gThumbRun;
+    memset(r, 0, sizeof *r);
+    if (!ChildStart(&r->child, argv, env)) {
+        HostLog("thumbs", "the thumbnails' run did not start");
+        return 0;
+    }
+    ChildCloseIn(&r->child);
+    r->active = 1;
+    r->startNs = HostMonotonicNs();
+    if (pthread_create(&r->reader, 0, ThumbReader, 0) != 0) {
+        ChildKill(&r->child);
+        ChildWait(&r->child);
+        r->active = 0;
+        return 0;
+    }
+    pthread_detach(r->reader);
+    HostLog("thumbs", "the thumbnails' run started: %d courses lack theirs", stale);
+    return 1;
+}
+
+} // namespace
+
+extern "C" int PcPackmanThumbs(void)
+{
+    ThumbRun* r = &gThumbRun;
+    if (r->active) {
+        Lock();
+        int reload = r->reload, exited = r->exited;
+        r->reload = 0;
+        Unlock();
+        if (reload)
+            PcUiThumbReload(0);
+        if (!exited && HostMonotonicNs() - r->startNs > kThumbRunNs) {
+            HostLog("thumbs", "the thumbnails' run took too long: ended");
+            ChildKill(&r->child);
+            r->startNs = HostMonotonicNs();
+        }
+        if (exited) {
+            r->active = 0;
+            PcUiThumbReload(0);
+            HostLog("thumbs", "the thumbnails' run ended (exit %d): %d made, %d failed", r->code, r->made, r->failed);
+        }
+        return 1;
+    }
+    if (gThumbsTried || getenv("SSX3_THUMBS") || getenv("SSX3_DEDICATED"))
+        return 0;
+    gThumbsTried = 1;
+    const char* off = getenv("SSX3_THUMBS_RUN");    // 0: never (tests)
+    if (off && *off == '0')
+        return 0;
+    int stale = StaleThumbs();
+    return stale > 0 && StartThumbRun(stale);
+}
 
 extern "C" int PcPackmanAvailable(void)
 {

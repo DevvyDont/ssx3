@@ -832,6 +832,10 @@ private:
     ID3D11ShaderResourceView* resolvedFrame();
     void dumpFrame(const sGfxDrawList& list);
     void dumpBackBuffer(const sGfxDrawList& list);
+    /** Round TH: the dump targets at the frame's size when SSX3_FRAME_DIR did not make them. @return 1 when there */
+    int makeDumpTargets();
+    /** Round TH: the frame's picture for the game (framedump.h GfxCaptureRequest), as dumpFrame reads it back. */
+    void captureFrame(const sGfxDrawList& list);
     void present(const sGfxDrawList& list);
     // the full-screen passes (round S7)
     enum { kZFrames = 4, kZPerFrame = 96, kZResults = 512, kPassShaders = 6 };
@@ -1957,10 +1961,23 @@ int cGfxD3D11Backend::resizeFrame(int width, int height, int samples)
     HostLog("gfx", "D3D11: frame %dx%d, %dx MSAA, anisotropy %d", width, height, samples, mAniso);
     if (!mDumpDir)
         return 1;
+    return makeDumpTargets();
+}
+
+int cGfxD3D11Backend::makeDumpTargets()
+{
+    if (mDump && mDumpView && mDumpStaging)
+        return 1;
+    D3D11_TEXTURE2D_DESC td;
+    memset(&td, 0, sizeof td);
+    td.Width = (UINT)mFrameW;
+    td.Height = (UINT)mFrameH;
+    td.MipLevels = td.ArraySize = 1;
     td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_DEFAULT;
     td.BindFlags = D3D11_BIND_RENDER_TARGET;
-    hr = mDevice->CreateTexture2D(&td, 0, &mDump);
+    HRESULT hr = mDevice->CreateTexture2D(&td, 0, &mDump);
     if (SUCCEEDED(hr))
         hr = mDevice->CreateRenderTargetView(mDump, 0, &mDumpView);
     td.Usage = D3D11_USAGE_STAGING;
@@ -3776,6 +3793,19 @@ void cGfxD3D11Backend::dumpFrame(const sGfxDrawList& list)
     mContext->Unmap(mDumpStaging, 0);
 }
 
+void cGfxD3D11Backend::captureFrame(const sGfxDrawList& list)
+{
+    if (!mFrame || !makeDumpTargets())
+        return;
+    finalPass(mDumpView, 0, 0, mActive[2], mActive[3], 1, list);
+    mContext->CopyResource(mDumpStaging, mDump);
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (FAILED(mContext->Map(mDumpStaging, 0, D3D11_MAP_READ, 0, &m)))
+        return;
+    GfxCapturePut((const unsigned char*)m.pData, mActive[2], mActive[3], (int)m.RowPitch);
+    mContext->Unmap(mDumpStaging, 0);
+}
+
 /** SSX3_FRAME_WINDOW: the back buffer as it is presented (window size, letterboxed) -> DIR/window_NNNNNN.png. */
 void cGfxD3D11Backend::dumpBackBuffer(const sGfxDrawList& list)
 {
@@ -3916,6 +3946,8 @@ void cGfxD3D11Backend::EndFrame(const sGfxDrawList& list)
         resolvePost(list);                  // round A1: a frame without 2D (or without draws)
     if (mDumpDir && wantDump(list.mFrame))
         dumpFrame(list);
+    if (GfxCaptureWanted())
+        captureFrame(list);                 // round TH: a thumbnail camera's picture (pc/tracks/thumbs.cpp)
     present(list);
     PlatWindowPump();
     if (!mStats)

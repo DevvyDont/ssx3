@@ -27,6 +27,7 @@
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/overlay.h"
+#include "../tracks/thumbs.h"
 
 namespace {
 
@@ -467,4 +468,108 @@ int PcUiCourseThumb(int location, float uv[4])
     uv[0] = (float)tx / kAtlas, uv[1] = (float)ty / kAtlasH;
     uv[2] = (float)(tx + gThumb[location][0]) / kAtlas, uv[3] = (float)(ty + gThumb[location][1]) / kAtlasH;
     return 1;
+}
+
+// ---- round TH: the Track Packs courses' thumbnails (pc/tracks/thumbs.h) ----
+
+namespace {
+
+/** The halved thumbnails' 32 slots: four rows of eight 128 x 128 the other pictures leave free. */
+const int kPackThumbRowY[4] = {384, 768, 896, 1920};
+const int kPackThumbSlots = 32;
+const int kBigThumbX = 256, kBigThumbY = 512;      ///< the one 256 x 256 slot (beside the button page)
+struct PackThumb {
+    char engine[16];            // "" empty
+    int state;                  // 1 in the atlas, -1 none (no thumbnail yet)
+    unsigned int used;
+} gPackThumb[kPackThumbSlots + 1];                  // the last: the large slot
+unsigned int gPackThumbClock;
+int gPackThumbGen;              // PcUiThumbReload's calls
+
+} // namespace
+
+int PcUiThumbImage(const char* engine, float uv[4], int big)
+{
+    if (gState <= 0 || !engine || !engine[0])
+        return 0;
+    int slot = -1;
+    int from = big ? kPackThumbSlots : 0, to = big ? kPackThumbSlots + 1 : kPackThumbSlots;
+    for (int i = from; i < to && slot < 0; i++)
+        if (!strcmp(gPackThumb[i].engine, engine))
+            slot = i;
+    if (slot < 0) {                                 // the empty or least recently used slot takes it
+        slot = from;
+        for (int i = from + 1; i < to; i++)
+            if (gPackThumb[i].used < gPackThumb[slot].used)
+                slot = i;
+        PackThumb& t = gPackThumb[slot];
+        snprintf(t.engine, sizeof t.engine, "%s", engine);
+        unsigned char* pic = PcThumbLoad(engine);   // kPcThumbSize square, or 0
+        t.state = pic ? 1 : -1;
+        if (pic) {
+            int side = big ? kPcThumbSize : kPcThumbSize / 2, k = kPcThumbSize / side;
+            int ax = big ? kBigThumbX : (slot % 8) * 128, ay = big ? kBigThumbY : kPackThumbRowY[slot / 8];
+            for (int y = 0; y < side; y++)
+                for (int x = 0; x < side; x++) {
+                    unsigned char* d = gPixels + ((size_t)(ay + y) * kAtlas + ax + x) * 4;
+                    for (int c = 0; c < 4; c++) {           // a k x k box
+                        int sum = 0;
+                        for (int yy = 0; yy < k; yy++)
+                            for (int xx = 0; xx < k; xx++)
+                                sum += pic[((size_t)(y * k + yy) * kPcThumbSize + x * k + xx) * 4 + c];
+                        d[c] = (unsigned char)((sum + k * k / 2) / (k * k));
+                    }
+                }
+            free(pic);
+            GfxUiSetAtlas(gPixels, ++gVersion);
+        }
+    }
+    PackThumb& t = gPackThumb[slot];
+    t.used = ++gPackThumbClock;
+    if (t.state <= 0)
+        return 0;
+    float side = big ? (float)kPcThumbSize : kPcThumbSize / 2.0f;
+    float x = big ? (float)kBigThumbX : (float)((slot % 8) * 128);
+    float y = big ? (float)kBigThumbY : (float)kPackThumbRowY[slot / 8];
+    uv[0] = x / kAtlas, uv[1] = y / kAtlasH;
+    uv[2] = (x + side) / kAtlas, uv[3] = (y + side) / kAtlasH;
+    return 1;
+}
+
+int PcUiThumbPreview(const unsigned char* rgba, float uv[4])
+{
+    PackThumb& t = gPackThumb[kPackThumbSlots];
+    if (gState <= 0)
+        return 0;
+    if (rgba) {
+        for (int y = 0; y < kPcThumbSize; y++)
+            memcpy(gPixels + ((size_t)(kBigThumbY + y) * kAtlas + kBigThumbX) * 4, rgba + (size_t)y * kPcThumbSize * 4,
+                   (size_t)kPcThumbSize * 4);
+        snprintf(t.engine, sizeof t.engine, "#preview");
+        t.state = 1;
+        GfxUiSetAtlas(gPixels, ++gVersion);
+    }
+    if (strcmp(t.engine, "#preview"))
+        return 0;
+    uv[0] = (float)kBigThumbX / kAtlas, uv[1] = (float)kBigThumbY / kAtlasH;
+    uv[2] = (float)(kBigThumbX + kPcThumbSize) / kAtlas, uv[3] = (float)(kBigThumbY + kPcThumbSize) / kAtlasH;
+    return 1;
+}
+
+int PcUiThumbGeneration(void)
+{
+    return gPackThumbGen;
+}
+
+int PcUiThumbReload(const char* engine)
+{
+    int n = 0;
+    gPackThumbGen++;
+    for (int i = 0; i <= kPackThumbSlots; i++)
+        if (gPackThumb[i].engine[0] && (!engine || !strcmp(gPackThumb[i].engine, engine))) {
+            gPackThumb[i].engine[0] = 0;
+            gPackThumb[i].used = 0;
+            n++;
+        }
+    return n;
 }

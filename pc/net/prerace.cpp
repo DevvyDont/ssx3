@@ -57,6 +57,7 @@
 #include "freeride.h"
 #include "nethub.h"
 #include "race.h"
+#include "../tracks/thumbs.h"
 #include "../tracks/tracks.h"
 
 extern "C" void cGameViewMan_updateAll(void* p);
@@ -447,6 +448,7 @@ extern "C" void PcPreRaceEnd(void)
 extern "C" void PcHook_game_render_views(struct cGame* game)
 {
     PcTracksCameraRender(game);     // round T5F14: the eye's catch-up after a snap (pc/tracks/tubecam.cpp)
+    PcThumbCamRender(game);         // round TH: a thumbnail camera stands in (pc/tracks/thumbcam.cpp)
     PcNetMatchStandingsDraw(game);  // round HS2: the heat standings' online columns, before the UI is drawn
     if (!s.on || !game || !game->ViewMan)
         return;
@@ -528,6 +530,8 @@ extern "C" float PcNetTransitionAlpha(void)
  */
 extern "C" void PcHook_game_render_top(struct cGame* game)
 {
+    PcThumbCamRestore(game);        // round TH: the game's camera back (pc/tracks/thumbcam.cpp)
+    PcThumbsDrawPreview();          // round TH: the last thumbnail shot, for a few seconds (pc/tracks/thumbs.cpp)
     PcTracksCameraRestore();        // round T5F14: the camera's own eye back (pc/tracks/tubecam.cpp)
     PcHubLoadRenderTop(game);       // round LS: the online loading screen dissolving over the race's first frames
     if (!s.on || !game || PcNetMatchCardShown()) {

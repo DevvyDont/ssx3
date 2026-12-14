@@ -331,6 +331,31 @@ void cPCGraphicsMan::Init()
 // ---- textures ---------------------------------------------------------------------------------------------------
 
 /**
+ * Round TH: the fonts' atlases as decoded at upload (textures named "font:"; the texels in the game's memory are gone
+ * by the next frame, as versionlabel.h says), for textureRgba (pc/tracks/thumbs.cpp draws a course's name with them).
+ */
+namespace {
+const int kKeptFonts = 4;
+struct sKeptFont {
+    int id, w, h;
+    unsigned char* rgba;
+} sKept[kKeptFonts];
+
+void KeepFontTexture(int id, const char* name, const unsigned char* rgba, int w, int h)
+{
+    if (strncmp(name, "font:", 5) || !rgba || w <= 0 || h <= 0)
+        return;
+    int k = 0;
+    while (k < kKeptFonts - 1 && sKept[k].rgba && sKept[k].id != id)
+        k++;
+    delete[] sKept[k].rgba;
+    sKept[k].rgba = new unsigned char[(size_t)w * h * 4];
+    memcpy(sKept[k].rgba, rgba, (size_t)w * h * 4);
+    sKept[k].id = id, sKept[k].w = w, sKept[k].h = h;
+}
+} // namespace
+
+/**
  * Decodes texture @p id from what the game described (level 0 at the GS's pow2 size) and gives it to the back end,
  * with its stored mip levels (round S3; TEXTURES.md §2: the shape's extra levels, each half the last) when it has
  * them and is a power of two on both sides, and the GS LOD bias mTexLodK[id] (TEX1.K / 16).
@@ -374,6 +399,7 @@ void cPCGraphicsMan::uploadTexture(int id)
         GfxWritePng(path, pw, ph, rgba, pw * 4, 0);
     }
     GfxVersionLabelNoteTexture(id, t.mName, rgba, pw, ph);    // round VS: the fonts' atlases (versionlabel.h)
+    KeepFontTexture(id, t.mName, rgba, pw, ph);                 // round TH: ... and for textureRgba
     int levels = 1;
     unsigned char* chain = 0;
     if (t.mMipmaps > 0 && pw == t.mWidth && ph == t.mHeight)
@@ -432,6 +458,36 @@ int cPCGraphicsMan::replaceTexture(int id, const sGfxTexSource& src, int pw, int
     mTexReplaced += ok;
     mTexReplacedBytes += ok ? size : 0;
     return ok;
+}
+
+unsigned char* cPCGraphicsMan::textureRgba(int id, int* w, int* h)
+{
+    for (int k = 0; k < kKeptFonts; k++)
+        if (sKept[k].rgba && sKept[k].id == id) {
+            size_t n = (size_t)sKept[k].w * sKept[k].h * 4;
+            unsigned char* copy = (unsigned char*)__builtin_malloc(n);
+            if (copy)
+                memcpy(copy, sKept[k].rgba, n);
+            *w = sKept[k].w, *h = sKept[k].h;
+            return copy;
+        }
+    if (!validTexture(id) || !mTextures[id].mData)
+        return 0;
+    const sTexture& t = mTextures[id];
+    sGfxTexSource src;
+    src.mTexels = (const unsigned char*)t.mData;
+    src.mClut = (const unsigned char*)t.mClut;
+    src.mWidth = t.mWidth;
+    src.mHeight = t.mHeight;
+    src.mFormat = t.mFormat;
+    src.mMipmaps = t.mMipmaps;
+    return GfxDecodeTexture(&src, w, h);        // the power-of-two image, the texels at its top left
+}
+
+/** Round TH: cPCGraphicsMan::textureRgba of the game's renderer (0 with the null one). */
+extern "C" unsigned char* GfxTextureRgba(int id, int* w, int* h)
+{
+    return cPCGraphicsMan::sSunMan ? cPCGraphicsMan::sSunMan->textureRgba(id, w, h) : 0;
 }
 
 /** The GS LOD bias of a texture with @p mipmaps levels (cTextureMan_AddTexture: K -185 with mips, 0 without), / 16. */

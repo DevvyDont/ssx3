@@ -35,6 +35,7 @@
 #include "ui/uithing.h"
 #include "util/list.h"
 #include "../net/colours.h"
+#include "../tracks/packman.h"
 #include "../tracks/packs.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/textinput.h"
@@ -1226,6 +1227,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         }
         const PcHubTrack& cur = lobby.settings.track;
         int curRow = PcHubCourseIndex(cur);         // (round TO: a Track Packs track's row too)
+        PcPackmanThumbs();                          // round TH: missing thumbnails made in the background
         int focusLine = -1;
         filterOk = mModeFilter < 0 || PcHubModePlayable(mModeFilter, lobby.count, why, sizeof why);   // (flipped now?)
         for (int i = 0; i < g.n; i++) {
@@ -1294,7 +1296,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             PcUiFocusBox(shown, (picked ? 1.0f : st.focus) * in, st.shine, !cardOk);
             PcUiRect pic = {shown.x + 10.0f, shown.y + 10.0f, kCardW - 20.0f, kCardW - 20.0f};
             float uv[4];
-            if (!pk && PcUiCourseThumb(c->location, uv))
+            // round TH: a Track Packs course's thumbnail (made on this PC from its camera: pc/tracks/thumbs.h)
+            if ((!pk && PcUiCourseThumb(c->location, uv)) || (pk && PcUiThumbImage(pk->engine, uv, 0)))
                 PcUiImage(pic, uv, PcUiAlpha(kPcUiWhite, in * dimmed), 0.0f, false);
             else
                 PcUiBox(pic, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f,

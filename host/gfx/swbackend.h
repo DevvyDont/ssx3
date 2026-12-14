@@ -93,6 +93,7 @@ private:
     int mEvery;                     ///< SSX3_FRAME_EVERY
     int mActive;                    ///< rasterizing the current frame
     int mDumped;                    ///< frames written
+    int mCapture;                   ///< round TH: this frame's picture goes to GfxCapturePut (framedump.h)
     sZResult mZResults[kZResults];  ///< the depth reads' answers (rasterized frames only)
     int mZNext;                     ///< the slot the next new key takes
 };

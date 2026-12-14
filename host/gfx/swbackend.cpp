@@ -21,6 +21,7 @@ cGfxSoftwareBackend::cGfxSoftwareBackend(const char* dirVariable)
     mStencil = 0;
     mActive = 0;
     mDumped = 0;
+    mCapture = 0;
     memset(mZResults, 0, sizeof mZResults);
     mZNext = 0;
     mDir = getenv(dirVariable);
@@ -82,7 +83,14 @@ void cGfxSoftwareBackend::DestroyTexture(int id)
 /** The frame is cleared like flipDisplayBuffers' clear strips: the clear colour with alpha 0x80, Z 0 (far). */
 void cGfxSoftwareBackend::BeginFrame(const sGfxDrawList& list)
 {
-    mActive = mDir != 0 && list.mFrame % mEvery == 0;
+    mCapture = GfxCaptureWanted();          // round TH: a thumbnail camera's picture (pc/tracks/thumbs.cpp)
+    if (mCapture && !mFrame) {              // the buffers SSX3_FRAME_DIR would have made
+        mFrame = (unsigned char*)malloc((size_t)kGfxScreenWidth * kGfxScreenHeight * 4);
+        mDepth = (float*)malloc((size_t)kGfxScreenWidth * kGfxScreenHeight * sizeof(float));
+        mStencil = (unsigned char*)malloc((size_t)kGfxScreenWidth * kGfxScreenHeight);
+    }
+    mCapture = mCapture && mFrame && mDepth && mStencil;
+    mActive = (mDir != 0 && list.mFrame % mEvery == 0) || mCapture;
     if (!mActive)
         return;
     for (int i = 0; i < kGfxScreenWidth * kGfxScreenHeight; i++) {
@@ -147,6 +155,13 @@ void cGfxSoftwareBackend::EndFrame(const sGfxDrawList& list)
                 p[c] = (unsigned char)(v > 255 ? 255 : v);
             }
         }
+    }
+    if (mCapture)                           // round TH: the picture before pc/ui, as the D3D11 back end's
+        GfxCapturePut(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);
+    mCapture = 0;
+    if (!mDir || list.mFrame % mEvery) {
+        mActive = 0;
+        return;
     }
     GfxUiDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4, UiText, this);  // pc/ui (UX2)
     GfxPerfOverlayDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // round P1

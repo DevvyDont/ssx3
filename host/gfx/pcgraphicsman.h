@@ -135,6 +135,12 @@ public:
     int frameCount() const { return mList.mFrame; }
     /** Round H8: the frame's list being built (pc/ui takes its text's draws back out: GfxUiTextTake, uipass.h). */
     sGfxDrawList& frameList() { return mList; }
+    /**
+     * Round TH (pc/tracks/thumbs.cpp: a thumbnail's name in the front end's font): texture @p id's level 0 as RGBA8
+     * (malloc'd; free() it), @p w x @p h its power-of-two size with the texels at the top left (GfxDecodeTexture, as
+     * uploadTexture decodes it). @return 0 for no such texture
+     */
+    unsigned char* textureRgba(int id, int* w, int* h);
 
 protected:
     /** A sprite corner (GS SPRITE vertex): screen pixels, GS depth, UV. */
