@@ -643,6 +643,7 @@ static void PumpEvents(void)
             break;                  // resize: the back end reads PlatWindowPixelSize each frame
         }
     }
+    PlatPointerPump(gWindow, gFocused);     // round FCAM: the free camera's captured mouse (plat/pointer)
     PlatInputSdlUpdate();           // the pads and the keyboard into the players' state (plat/input)
 }
 

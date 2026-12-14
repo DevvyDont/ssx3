@@ -57,6 +57,7 @@
 #include "freeride.h"
 #include "nethub.h"
 #include "race.h"
+#include "../freecam.h"
 #include "../tracks/thumbs.h"
 #include "../tracks/tracks.h"
 
@@ -532,6 +533,7 @@ extern "C" void PcHook_game_render_top(struct cGame* game)
 {
     PcThumbCamRestore(game);        // round TH: the game's camera back (pc/tracks/thumbcam.cpp)
     PcThumbsDrawPreview();          // round TH: the last thumbnail shot, for a few seconds (pc/tracks/thumbs.cpp)
+    PcFreeCamDraw();                // round FCAM: the free camera's overlay (pc/freecam.cpp)
     PcTracksCameraRestore();        // round T5F14: the camera's own eye back (pc/tracks/tubecam.cpp)
     PcHubLoadRenderTop(game);       // round LS: the online loading screen dissolving over the race's first frames
     if (!s.on || !game || PcNetMatchCardShown()) {

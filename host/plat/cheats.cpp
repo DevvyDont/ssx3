@@ -60,6 +60,7 @@
 #include "input.h"
 #include "eekernel.h"           // round FP2: SSX3_RATE_LOG (HostMonotonicNs, HostVblankCount)
 #include "../../pc/tracks/thumbs.h"   // round TH: the thumbnail cameras (thumbcam, the thumbnail run)
+#include "../../pc/freecam.h"         // round FCAM: the free camera (freecam)
 extern "C" char* getenv(const char* name);
 extern void* PadCache;          // the game's cPadCache (input/padcache.h)
 
@@ -594,6 +595,9 @@ const sPlatConsoleCommand kPlatGameCommands[] = {
     {"thumbcam", "[show|from|load|set ...|move F R U|turn Y P|fov D|far M|snow 0|1|world R|F|S|shot [DIR]|save|off]",
      "an imported course's thumbnail camera (docs/tracks/THUMBNAILS.md): place, shoot, save; no arguments: where",
      PcThumbCommand},
+    {"freecam", "[on|off|freeze [0|1]|hud 0|1|speed M|sens S|invert 0|1|fov DEG|show]",
+     "a free-flying camera, offline (docs/port/CONSOLE.md): WASD + mouse or the sticks; F freeze, Esc leaves",
+     PcFreeCamCommand},
 };
 const int kPlatNumGameCommands = sizeof kPlatGameCommands / sizeof kPlatGameCommands[0];
 
@@ -864,5 +868,6 @@ void PlatCheatsFrame(void)
     RateLogFrame();
     ArenaFrame();
     FpGuardTestFrame();
+    PcFreeCamFrame();           // round FCAM: the free camera's inputs, pose and freeze (pc/freecam.cpp)
     PcThumbsFrame();            // round TH: a thumbnail shot, the thumbnail run (pc/tracks/thumbs.cpp)
 }

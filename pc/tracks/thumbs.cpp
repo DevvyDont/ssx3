@@ -29,6 +29,7 @@
 #include "../net/race.h"
 #include "../net/track.h"
 #include "../ui/ui.h"
+#include "../freecam.h"
 #include "packman.h"
 #include "packs.h"
 #include "thumbs.h"
@@ -1221,6 +1222,14 @@ int ConsoleCourse(char* engine, int size)
     return 0;
 }
 
+/** Round FCAM: the camera the console's commands start from: the free camera when it is on, else the game's. */
+int CurrentCamera(PcThumbCamera* c)
+{
+    if (PcFreeCamView(c))
+        return 1;
+    return PcThumbGameCamera(c);
+}
+
 void Print(const char* engine, const PcThumbCamera* c)
 {
     char line[160];
@@ -1229,6 +1238,45 @@ void Print(const char* engine, const PcThumbCamera* c)
     PlatConsolePrint("  {\"%s\", {{%.0ff, %.0ff, %.0ff}, {%.0ff, %.0ff, %.0ff}, %.1ff, %.0ff, '%c', %d}},", engine,
                      c->eye[0], c->eye[1], c->eye[2], c->at[0], c->at[1], c->at[2], c->fov, c->farClip,
                      c->world ? c->world : 'R', c->snow);
+}
+
+/**
+ * Writes @p engine's camera @p h to the developer's own cameras (the save folder's thumbcams.txt, the course's old line
+ * replaced) and prints the lines for the JSON and the built-in table. @return 1 when written
+ */
+int SaveCamera(const char* engine, const PcThumbCamera* h)
+{
+    char path[kSaveFsPathMax], line[200], cam[160];
+    OwnCamerasPath(path, sizeof path);
+    unsigned char* data = 0;
+    unsigned int size = 0;
+    SaveFsReadAll(path, &data, &size);
+    CameraText(h, cam, sizeof cam);
+    snprintf(line, sizeof line, "%s %s\n", engine, cam);
+    // the file without the course's old line, then the new one
+    char* out = (char*)malloc(size + strlen(line) + 1);
+    unsigned int n = 0;
+    size_t el = strlen(engine);
+    for (unsigned int i = 0; data && out && i < size;) {
+        unsigned int j = i;
+        while (j < size && data[j] != '\n')
+            j++;
+        if (!(j - i > el && !memcmp(data + i, engine, el) && data[i + el] == ' ')) {
+            memcpy(out + n, data + i, j - i);
+            n += j - i;
+            out[n++] = '\n';
+        }
+        i = j + 1;
+    }
+    if (out) {
+        memcpy(out + n, line, strlen(line));
+        n += (unsigned int)strlen(line);
+    }
+    int ok = out && SaveFsWriteAtomic(path, out, n) == 0;
+    free(out), free(data);
+    PlatConsolePrint("thumbcam: %s's camera %s %s", engine, ok ? "saved in" : "NOT saved in", path);
+    Print(engine, h);
+    return ok;
 }
 
 } // namespace
@@ -1326,7 +1374,7 @@ extern "C" void PcThumbCommand(int argc, char** argv)
         if (s.held) {
             c = s.cam;
         } else {
-            if (!PcThumbGameCamera(&c))
+            if (!CurrentCamera(&c))
                 return PlatConsolePrint("thumbcam: no camera");
             PcThumbCourse(engine, sizeof engine, &c.world);
         }
@@ -1348,14 +1396,14 @@ extern "C" void PcThumbCommand(int argc, char** argv)
         return;
     char world = 0;
     PcThumbCourse(engine, sizeof engine, &world);
-    if (!s.held) {                              // every other command starts from the game's camera (or the course's)
-        if (!PcThumbGameCamera(&s.cam))
+    if (!s.held) {                              // every other command starts from the game's camera (or the course's;
+        if (!CurrentCamera(&s.cam))             // round FCAM: the free camera's while it is on)
             return PlatConsolePrint("thumbcam: no camera");
         s.cam.world = world;
     }
     PcThumbCamera* h = &s.cam;
     if (!strcmp(sub, "from")) {
-        PcThumbGameCamera(h);
+        CurrentCamera(h);                       // round FCAM: the free camera's pose while it is on
         h->world = world;
     } else if (!strcmp(sub, "load")) {
         if (!PcThumbCameraOf(engine, h))
@@ -1393,36 +1441,7 @@ extern "C" void PcThumbCommand(int argc, char** argv)
     } else if (!strcmp(sub, "world") && argc >= 3) {
         h->world = argv[2][0] == 'F' || argv[2][0] == 'f' ? 'F' : argv[2][0] == 'S' || argv[2][0] == 's' ? 'S' : 'R';
     } else if (!strcmp(sub, "save")) {
-        char path[kSaveFsPathMax], line[200], cam[160];
-        OwnCamerasPath(path, sizeof path);
-        unsigned char* data = 0;
-        unsigned int size = 0;
-        SaveFsReadAll(path, &data, &size);
-        CameraText(h, cam, sizeof cam);
-        snprintf(line, sizeof line, "%s %s\n", engine, cam);
-        // the file without the course's old line, then the new one
-        char* out = (char*)malloc(size + strlen(line) + 1);
-        unsigned int n = 0;
-        size_t el = strlen(engine);
-        for (unsigned int i = 0; data && out && i < size;) {
-            unsigned int j = i;
-            while (j < size && data[j] != '\n')
-                j++;
-            if (!(j - i > el && !memcmp(data + i, engine, el) && data[i + el] == ' ')) {
-                memcpy(out + n, data + i, j - i);
-                n += j - i;
-                out[n++] = '\n';
-            }
-            i = j + 1;
-        }
-        if (out) {
-            memcpy(out + n, line, strlen(line));
-            n += (unsigned int)strlen(line);
-        }
-        int ok = out && SaveFsWriteAtomic(path, out, n) == 0;
-        free(out), free(data);
-        PlatConsolePrint("thumbcam: %s's camera %s %s", engine, ok ? "saved in" : "NOT saved in", path);
-        Print(engine, h);
+        SaveCamera(engine, h);
         return;
     } else if (!strcmp(sub, "shot")) {
         const char* web = argc >= 3 ? argv[2] : getenv("SSX3_THUMBS_WEB");
@@ -1439,6 +1458,50 @@ extern "C" void PcThumbCommand(int argc, char** argv)
     Print(engine, h);
 }
 
+extern "C" int PcThumbFreeShot(const PcThumbCamera* cam)
+{
+    char engine[16], world = 0;
+    if (!PcThumbCourse(engine, sizeof engine, &world))
+        return 0;
+    if (s.step)
+        return -1;
+    s.cam = *cam;
+    s.cam.world = world;
+    s.held = 0;                                 // the free camera's view again after the shot
+    const char* web = getenv("SSX3_THUMBS_WEB");
+    StartShot(engine, &s.cam, web);
+    PlatConsolePrint("thumbcam: %s: the free camera's shot in %d frames%s%s", engine, kSettleFrames,
+                     web ? "; the website's picture in " : "", web ? web : "");
+    return 1;
+}
+
+extern "C" int PcThumbFreeSave(const PcThumbCamera* cam, char* engine, int size)
+{
+    char world = 0;
+    if (!PcThumbCourse(engine, size, &world))
+        return 0;
+    PcThumbCamera c = *cam;
+    c.world = world;
+    return SaveCamera(engine, &c) ? 1 : -1;
+}
+
+extern "C" int PcThumbShooting(void)
+{
+    return s.step != 0;
+}
+
+extern "C" int PcThumbConsoleHeld(void)
+{
+    return s.held;
+}
+
+extern "C" void PcThumbRelease(void)
+{
+    s.held = 0;
+    if (!s.step)
+        PcThumbHold(0);
+}
+
 extern "C" void PcThumbsFrame(void)
 {
     ShotFrame();
@@ -1448,19 +1511,31 @@ extern "C" void PcThumbsFrame(void)
         PcPackmanThumbs();
 }
 
-extern "C" void PcThumbsDrawPreview(void)
+extern "C" int PcThumbsPreviewReady(float uv[4])
 {
     if (!s.preview || PcUiNowMs() - s.previewMs > kPreviewMs)
-        return;
-    float uv[4];
+        return 0;
     if (!PcUiThumbPreview(s.previewNew ? s.preview : 0, uv))
-        return;
+        return 0;
     s.previewNew = 0;
-    PcUiBegin();
+    return 1;
+}
+
+extern "C" void PcThumbsPreviewDraw(const float uv[4])
+{
     float side = 300.0f, x = PcUiWidth() - side - 64.0f, y = 64.0f;
     PcUiRect r = {x, y, side, side};
     PcUiShadow(r, 0xA0000000u, 0.0f, 18.0f);
     PcUiImage(r, uv, 0xFFFFFFFFu, 0.0f, false);
     PcUiText(x, y + side + 8.0f, 22.0f, kPcUiInk, s.ok ? "Thumbnail written" : "Thumbnail NOT written", kPcUiShadow);
+}
+
+extern "C" void PcThumbsDrawPreview(void)
+{
+    float uv[4];
+    if (PcFreeCamOn() || !PcThumbsPreviewReady(uv))
+        return;                                 // (round FCAM: the free camera's overlay draws it in its own list)
+    PcUiBegin();
+    PcThumbsPreviewDraw(uv);
     PcUiEnd();
 }

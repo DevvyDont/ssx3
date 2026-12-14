@@ -2662,6 +2662,12 @@ extern "C" int PcNetIsServer(void)
     return g.mode == kServer;
 }
 
+/** Round FCAM (pc/freecam.cpp: offline only): 1 while a session runs (a client's race, the server), else 0. */
+extern "C" int PcNetSessionOn(void)
+{
+    return g.mode != kOff;
+}
+
 /**
  * Round OL1a (pc/net/pause.cpp): the private lobby's host chose End match (and Yes): the request goes to the server,
  * which ends the match for everyone at a shared tick (or at once between heats).

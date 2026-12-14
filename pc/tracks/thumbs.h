@@ -66,6 +66,30 @@ void PcThumbCommand(int argc, char** argv);
 void PcThumbsFrame(void);
 /** The preview of the last shot (pc/ui, at the picture's top right, for a few seconds after `thumbcam shot`). */
 void PcThumbsDrawPreview(void);
+/**
+ * Round FCAM: the preview's parts, for a pc/ui list of the caller's (pc/ui replaces a frame's first list with its
+ * second): Ready gives the picture's atlas coordinates while it shows (@return 1), Draw adds it between PcUiBegin and
+ * PcUiEnd.
+ */
+int PcThumbsPreviewReady(float uv[4]);
+void PcThumbsPreviewDraw(const float uv[4]);
+/**
+ * Round FCAM (pc/freecam.cpp's preview): `thumbcam shot` of the imported course being ridden from camera @p cam (its
+ * world the course's), previewed as the console's is; the free camera's view comes back after it.
+ * @return 1 started, 0 no imported course is loaded, -1 a shot is under way
+ */
+int PcThumbFreeShot(const PcThumbCamera* cam);
+/**
+ * Round FCAM (pc/freecam.cpp's save): `thumbcam save` of camera @p cam for the imported course being ridden (its
+ * engine name in @p engine). @return 1 saved, 0 no imported course is loaded, -1 not written
+ */
+int PcThumbFreeSave(const PcThumbCamera* cam, char* engine, int size);
+/** Round FCAM: 1 while a shot is being taken (its camera stands in; the free camera holds still). */
+int PcThumbShooting(void);
+/** Round FCAM: 1 while the console's `thumbcam` holds a camera (it stands in for the free camera's). */
+int PcThumbConsoleHeld(void);
+/** Round FCAM: `thumbcam off` without its line (the free camera turning on: its view, not a held one). */
+void PcThumbRelease(void);
 
 // ---- thumbcam.cpp (the game side) ----------------------------------------------------------------------------------
 

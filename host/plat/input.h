@@ -200,6 +200,30 @@ void PlatInputSetNeutral(int on);
  */
 unsigned int PlatInputNeutralPresses(void);
 
+/** Round FCAM: the free camera's pad (PlatInputFreeCamPad): a PS2 button word and the axes lx ly rx ry l2 r2. */
+typedef struct sPlatFreeCamPad {
+    unsigned buttons;           ///< the PS2 button word (the script's bit layout: 0x0001 Select .. 0x8000 Square)
+    float axis[6];              ///< the sticks (-1..1, y < 0 up, past the dead zone) and the triggers (0..1)
+} sPlatFreeCamPad;
+
+/**
+ * Round FCAM (pc/freecam.cpp): with @p on 1 every port's samples are neutral (as PlatInputSetNeutral: the riders get
+ * no input) and the free camera reads the inputs instead (PlatInputFreeCamPad, PlatInputKeyDown, PlatInputKeyTake);
+ * with 0 the samples stay neutral until every input is released, so nothing pressed for the camera reaches the game.
+ * Any thread.
+ */
+void PlatInputSetFreeCam(int on);
+/**
+ * Round FCAM: player 1's pad for the free camera: the script's state at the last sample and player 1's gamepads read
+ * by position (the default layout: the camera's controls are fixed, the user's bindings stay the game's), merged.
+ * Any thread.
+ */
+void PlatInputFreeCamPad(sPlatFreeCamPad* out);
+/** Round FCAM: 1 while physical key @p scancode (SDL's) is down (Windows; never while the console has the keys). */
+int PlatInputKeyDown(int scancode);
+/** Round FCAM: the presses of key @p scancode since the last call (a press and release within a frame count). */
+int PlatInputKeyTake(int scancode);
+
 /** The pad frame of the last sample (-1 before the first): for logs and frame-dump correlation. */
 int PlatInputFrame(void);
 

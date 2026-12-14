@@ -666,6 +666,47 @@ static void PushTestToken(const char* token, SDL_Window* window)
         SDL_PushEvent(&ev);
         return;
     }
+    if (!strncmp(token, "mm=", 3) || !strncmp(token, "mw=", 3)) {   // round FCAM: the mouse (relative, the wheel)
+        float a = 0.0f, b = 0.0f;
+        if (token[1] == 'm' && sscanf(token + 3, "%f/%f", &a, &b) == 2) {
+            ev.type = SDL_EVENT_MOUSE_MOTION;
+            ev.motion.windowID = window ? SDL_GetWindowID(window) : 0;
+            ev.motion.xrel = a, ev.motion.yrel = b;
+        } else if (token[1] == 'w' && sscanf(token + 3, "%f", &a) == 1) {
+            ev.type = SDL_EVENT_MOUSE_WHEEL;
+            ev.wheel.windowID = window ? SDL_GetWindowID(window) : 0;
+            ev.wheel.y = a;
+            ev.wheel.direction = SDL_MOUSEWHEEL_NORMAL;
+        } else {
+            HostLog("console", "SSX3_CONSOLE_SDLTEST: bad mouse token '%s'", token);
+            return;
+        }
+        SDL_PushEvent(&ev);
+        return;
+    }
+    if (!strncmp(token, "kd=", 3) || !strncmp(token, "ku=", 3) || !strncmp(token, "k=", 2)) {
+        // round FCAM: any key by its SDL scancode name: kd= a press (held), ku= its release, k= both
+        const char* name = token + (token[1] == '=' ? 2 : 3);
+        SDL_Scancode sc = SDL_GetScancodeFromName(name);
+        if (sc == SDL_SCANCODE_UNKNOWN) {
+            HostLog("console", "SSX3_CONSOLE_SDLTEST: unknown key '%s'", name);
+            return;
+        }
+        ev.key.windowID = window ? SDL_GetWindowID(window) : 0;
+        ev.key.scancode = sc;
+        ev.key.key = SDL_GetKeyFromScancode(sc, SDL_KMOD_NONE, false);
+        if (token[1] != 'u') {
+            ev.type = SDL_EVENT_KEY_DOWN;
+            ev.key.down = true;
+            SDL_PushEvent(&ev);
+        }
+        if (token[1] != 'd') {
+            ev.type = SDL_EVENT_KEY_UP;
+            ev.key.down = false;
+            SDL_PushEvent(&ev);
+        }
+        return;
+    }
     for (size_t i = 0; i < sizeof kTestKeys / sizeof kTestKeys[0]; i++) {
         if (strcmp(token, kTestKeys[i].name))
             continue;

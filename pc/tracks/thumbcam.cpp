@@ -26,6 +26,7 @@
 #pragma clang diagnostic pop
 
 #include "../../host/plat/hostlog.h"
+#include "../freecam.h"
 #include "thumbs.h"
 #include "tracks.h"
 
@@ -174,35 +175,43 @@ extern "C" int PcThumbCourse(char* engine, int size, char* world)
  * game_render_views (pc/net/prerace.cpp's hook, before the views are drawn): with a thumbnail camera held, the view's
  * camera shows it for this render (a copy of the camera set up from the eye and the target, the lens from the
  * vertical angle, the far plane the camera's or the thumbnail's), and the render toggles hide the riders, their trails
- * and the HUD. PcThumbCamRestore puts it all back.
+ * and the HUD. PcThumbCamRestore puts it all back. Round FCAM: with none held, the free camera (pc/freecam.cpp) stands
+ * in the same way while it is on, hiding only the game's HUD (the riders, their trails and the snowfall stay).
  */
 extern "C" void PcThumbCamRender(struct cGame* game)
 {
-    if (!s.hold || s.swapped)
+    PcThumbCamera free;
+    const bool freecam = !s.hold && PcFreeCamView(&free);
+    if ((!s.hold && !freecam) || s.swapped)
         return;
     cCamera* cam = ViewCamera(game);
     if (!cam)
         return;
+    const PcThumbCamera& use = freecam ? free : s.cam;
     s.real = cam;
     ReadFields(cam, &s.own);
     cCamera* c = new (sCamBuf) cCamera(*cam);   // a placement copy, never destroyed (it owns nothing of its own)
     t4Vector eye, at;
-    eye.x = s.cam.eye[0], eye.y = s.cam.eye[1], eye.z = s.cam.eye[2], eye.w = 1.0f;
-    at.x = s.cam.at[0], at.y = s.cam.at[1], at.z = s.cam.at[2], at.w = 1.0f;
+    eye.x = use.eye[0], eye.y = use.eye[1], eye.z = use.eye[2], eye.w = 1.0f;
+    at.x = use.at[0], at.y = use.at[1], at.z = use.at[2], at.w = 1.0f;
     c->setupCamWithPosAndTarget(&eye, &at);
     sFields f;
     ReadFields(c, &f);
-    float fov = s.cam.fov > 10.0f && s.cam.fov < 120.0f ? s.cam.fov : 50.0f;     // (pc/fov.cpp: not the riding lens)
+    float fov = use.fov >= 10.0f && use.fov <= 120.0f ? use.fov : 50.0f;     // (pc/fov.cpp: not the riding lens)
     f.view = __builtin_atanf(__builtin_tanf(fov * 0.5f * kPi / 180.0f) / 0.75f);
     f.nearZ = s.own.nearZ;
-    f.farZ = s.cam.farClip > 0.0f ? s.cam.farClip : s.own.farZ;
+    f.farZ = use.farClip > 0.0f ? use.farClip : s.own.farZ;
     WriteFields(cam, &f);
-    for (int i = 0; i < kNumToggles; i++)
-        s.toggles[i] = *kToggles[i], *kToggles[i] = 1;
+    for (int i = 0; i < kNumToggles; i++) {
+        s.toggles[i] = *kToggles[i];
+        if (!freecam || kToggles[i] == &cRenderToggles_m_DisableHUD)
+            *kToggles[i] = 1;
+    }
     s.snowfall = cRenderToggles_m_DisableSnowFall;
-    cRenderToggles_m_DisableSnowFall = s.cam.snow ? s.snowfall : 1;
+    cRenderToggles_m_DisableSnowFall = freecam || use.snow ? s.snowfall : 1;
     s.swapped = 1;
-    s.frames++;
+    if (!freecam)
+        s.frames++;
 }
 
 /** game_render_top (pc/net/prerace.cpp's hook, after the UI): the camera's own fields and the toggles back. */

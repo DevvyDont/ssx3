@@ -85,6 +85,7 @@
 #include "track.h"
 #include "rollback.h"
 
+extern "C" int PcFreeCamHold(struct cGame* game);             // pc/freecam.cpp (round FCAM: the freeze)
 extern "C" void PcPreRaceBegin(int on);                         // pc/net/prerace.cpp (round N3G)
 extern "C" void PcPreRaceLoadFrame(struct cGame* game, int preTicks);
 extern "C" unsigned long long PlatNetNowNs(void);   // host/plat/udp.h (round OL3: the intro's first tick, logged)
@@ -3134,6 +3135,8 @@ extern "C" void PcHubLoadGameFrame(struct cGame* game);    // pc/hub/hubload.cpp
  */
 extern "C" int PcHook_race_hold(struct cGame* game)
 {
+    if (PcFreeCamHold(game))
+        return 1;                   // round FCAM: the free camera's freeze (offline only): drawn, not simulated
     if (s.phase == kIdle)
         return 0;
     if (!PcRollbackResimulating() && LeaveAsked(game))

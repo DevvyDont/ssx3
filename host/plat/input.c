@@ -509,6 +509,50 @@ static void ScriptState(int player, int frame, sPadState* st)
 static int LiveState(int player, sPadState* st);     // 1 when a live device is assigned to @p player
 static void LiveActuator(int player, int actuator, float level);
 
+// ---- round FCAM: the free camera's inputs (pc/freecam.cpp; PlatInputSetFreeCam) -------------------------------------
+
+static volatile int gFreeCam;       // the free camera has the inputs: the game's samples are neutral
+static volatile int gFreeCamGuard;  // after it: still neutral until every input is released
+static sPadState gFreeScript;       // player 1's script (and a test's press) at the last sample (under gFreeLock)
+static char gFreeLock;
+
+static void FreeLock(void)
+{
+    while (__atomic_test_and_set(&gFreeLock, __ATOMIC_ACQUIRE))
+        ;
+}
+
+static void FreeUnlock(void)
+{
+    __atomic_clear(&gFreeLock, __ATOMIC_RELEASE);
+}
+
+static int FreeCamLive(sPadState* st);  // player 1's gamepads by position (Windows), 1 when there is one
+static void KeyPressesClear(void);      // PlatInputKeyTake's counts cleared (Windows)
+
+void PlatInputSetFreeCam(int on)
+{
+    if (on) {
+        gFreeCamGuard = 0;
+        KeyPressesClear();
+    } else if (gFreeCam) {
+        gFreeCamGuard = 1;
+    }
+    gFreeCam = on != 0;
+}
+
+void PlatInputFreeCamPad(sPlatFreeCamPad* out)
+{
+    sPadState st, live;
+    FreeLock();
+    st = gFreeScript;
+    FreeUnlock();
+    if (FreeCamLive(&live))
+        MergeState(&st, &live);
+    out->buttons = st.buttons;
+    memcpy(out->axis, st.axis, sizeof out->axis);
+}
+
 // ---- the game's side -----------------------------------------------------------------------------------------------
 
 static int gForceConnected[kPlatInputPlayers];   // online N1: ports whose pad the race feeds (PlatInputSetConnected)
@@ -636,6 +680,15 @@ int PlatInputSample(int player, float* values, int maxValues)
     }
     if (player == 0)
         CaptureStep();
+    if (player == 0) {                  // round FCAM: the free camera's view of the script; the guard's release
+        FreeLock();
+        gFreeScript = st;
+        FreeUnlock();
+        if (gFreeCamGuard && !gFreeCam && !gLiveDown && !gScriptDown) {
+            gFreeCamGuard = 0;
+            HostLog("input", "free camera: every input released at pad frame %d: the game's again", gFrame);
+        }
+    }
     if (gPadLog && memcmp(&st, &last[player], sizeof st) != 0) {
         char text[160];
         StateText(&st, text, sizeof text);
@@ -659,11 +712,11 @@ int PlatInputSample(int player, float* values, int maxValues)
         __atomic_fetch_or(&gNeutralPresses, st.buttons & ~gNeutralDown, __ATOMIC_RELAXED);
         gNeutralDown = st.buttons;
     }
-    if (gCapState != kCapIdle || gNeutral)  // round K2: a rebinding's capture; round N3F: an online pre-race
-        memset(&st, 0, sizeof st);
+    if (gCapState != kCapIdle || gNeutral || gFreeCam || gFreeCamGuard)    // round K2: a rebinding's capture;
+        memset(&st, 0, sizeof st);      // round N3F: an online pre-race; round FCAM: the free camera has the pad
     StateToValues(&st, v);
     PlatAnyInputSample(player, v, kPlatInputValues, gCapState != kCapIdle);  // round T1: the title's any input
-    if (player == KeyboardPlayer() && !gNeutral)
+    if (player == KeyboardPlayer() && !gNeutral && !gFreeCam && !gFreeCamGuard)
         PlatTextPadSample(v, kPlatInputValues);     // round K4: Esc on the game's keyboard is Previous (Triangle)
     n = maxValues < kPlatInputValues ? maxValues : kPlatInputValues;
     memcpy(values, v, n * sizeof *values);
@@ -821,6 +874,7 @@ static SDL_Thread* gPadThread;
 static SDL_AtomicInt gPadStop;
 static unsigned char gKeyDown[SDL_SCANCODE_COUNT];     // from the key events (all up when the focus goes)
 static unsigned char gKeyHeldBack[SDL_SCANCODE_COUNT];  // round K4: down while typing; no pad input until released
+static unsigned char gKeyPress[SDL_SCANCODE_COUNT];     // round FCAM: presses since PlatInputKeyTake
 static int gSdl;                    // the gamepad subsystem is up
 static int gKeyboardPlayer;         // SSX3_KEYBOARD: 0 / 1 (player 1, the default) / 2, as 0 / 1 / 2
 static float gDeadZone = 0.25f;     // SSX3_PAD_DEADZONE: the sticks' radial dead zone (0..0.9)
@@ -830,6 +884,8 @@ static float gRumbleScale = 1.0f;   // SSX3_RUMBLE: 0 off .. 1 full
 static SDL_SpinLock gLock;
 static sPadState gLive[kPlatInputPlayers];
 static int gLiveConnected[kPlatInputPlayers];
+static sPadState gFreeLive;          // round FCAM: player 1's gamepads by position (PlatInputFreeCamPad)
+static int gFreeLiveOn;
 static float gActuator[kPlatInputPlayers][kPlatInputActuators];
 static sKeyBinding gKeyMap[kPlatInputValues + sizeof kExtraKeys / sizeof kExtraKeys[0]];   // round K2: BuildMaps
 static int gNumKeys;
@@ -1399,6 +1455,9 @@ int PlatInputSdlEvent(const void* sdlEvent)
             NoteDevice(KeyboardPlayer(), kPlatDeviceKeyboard);
         if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat)
             CapturePress(kPlatBindKeys, (int)e->key.scancode);
+        if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && e->key.scancode > SDL_SCANCODE_UNKNOWN
+            && e->key.scancode < SDL_SCANCODE_COUNT)
+            __atomic_add_fetch(&gKeyPress[e->key.scancode], 1, __ATOMIC_RELAXED);    // round FCAM
         return 1;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
@@ -1429,6 +1488,35 @@ void PlatInputReleaseKeys(void)
     memset(gKeyHeldBack, 0, sizeof gKeyHeldBack);
 }
 
+int PlatInputKeyDown(int scancode)
+{
+    return scancode > SDL_SCANCODE_UNKNOWN && scancode < SDL_SCANCODE_COUNT && gKeyDown[scancode];
+}
+
+int PlatInputKeyTake(int scancode)
+{
+    if (scancode <= SDL_SCANCODE_UNKNOWN || scancode >= SDL_SCANCODE_COUNT)
+        return 0;
+    return __atomic_exchange_n(&gKeyPress[scancode], 0, __ATOMIC_RELAXED);
+}
+
+static void KeyPressesClear(void)
+{
+    int k;
+    for (k = 0; k < SDL_SCANCODE_COUNT; k++)
+        __atomic_store_n(&gKeyPress[k], 0, __ATOMIC_RELAXED);
+}
+
+static int FreeCamLive(sPadState* st)
+{
+    int on;
+    SDL_LockSpinlock(&gLock);
+    *st = gFreeLive;
+    on = gFreeLiveOn;
+    SDL_UnlockSpinlock(&gLock);
+    return on;
+}
+
 /** A stick pair (SDL's -32768..32767) through the radial dead zone, rescaled so its edge reads 0. */
 static void ReadStick(const sPadRaw* pad, SDL_GamepadAxis ax, SDL_GamepadAxis ay, float* x, float* y)
 {
@@ -1456,6 +1544,37 @@ static float ReadTrigger(const sPadRaw* pad, SDL_GamepadAxis axis)
 static int RawButton(const sPadRaw* pad, int b)
 {
     return (int)((pad->buttons >> b) & 1u);
+}
+
+/**
+ * Round FCAM: @p pad's inputs by position into @p st, the default layout whatever the bindings (the free camera's
+ * controls are fixed): the face buttons, shoulders, stick clicks, Back (and the touchpad) as Select, Start, the d-pad,
+ * the sticks through the dead zone and the triggers' pressures.
+ */
+static void PadByPosition(const sPadRaw* pad, sPadState* st)
+{
+    static const struct {
+        SDL_GamepadButton button;
+        unsigned bit;
+    } kMap[] = {
+        {SDL_GAMEPAD_BUTTON_SOUTH, kBtnCross},         {SDL_GAMEPAD_BUTTON_EAST, kBtnCircle},
+        {SDL_GAMEPAD_BUTTON_WEST, kBtnSquare},         {SDL_GAMEPAD_BUTTON_NORTH, kBtnTriangle},
+        {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, kBtnL1},    {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, kBtnR1},
+        {SDL_GAMEPAD_BUTTON_LEFT_STICK, kBtnL3},       {SDL_GAMEPAD_BUTTON_RIGHT_STICK, kBtnR3},
+        {SDL_GAMEPAD_BUTTON_BACK, kBtnSelect},         {SDL_GAMEPAD_BUTTON_TOUCHPAD, kBtnSelect},
+        {SDL_GAMEPAD_BUTTON_START, kBtnStart},         {SDL_GAMEPAD_BUTTON_DPAD_UP, kBtnUp},
+        {SDL_GAMEPAD_BUTTON_DPAD_DOWN, kBtnDown},      {SDL_GAMEPAD_BUTTON_DPAD_LEFT, kBtnLeft},
+        {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, kBtnRight},
+    };
+    unsigned k;
+    memset(st, 0, sizeof *st);
+    for (k = 0; k < sizeof kMap / sizeof kMap[0]; k++)
+        if (RawButton(pad, kMap[k].button))
+            st->buttons |= kMap[k].bit;
+    ReadStick(pad, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, &st->axis[kAxisLX], &st->axis[kAxisLY]);
+    ReadStick(pad, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, &st->axis[kAxisRX], &st->axis[kAxisRY]);
+    st->axis[kAxisL2] = ReadTrigger(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+    st->axis[kAxisR2] = ReadTrigger(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
 }
 
 /**
@@ -1532,13 +1651,15 @@ void PlatInputSdlUpdate(void)
     float act[kPlatInputPlayers][kPlatInputActuators];
     sKeyBinding keys[sizeof gKeyMap / sizeof gKeyMap[0]];
     sPadLink links[kMaxPads];
+    sPadState freeLive;
     int source[16];
-    int i, k, p, numKeys, down = 0, typing = PlatTextEntryActive();
+    int i, k, p, numKeys, down = 0, typing = PlatTextEntryActive(), freeOn = 0;
 
     if (gSdl)
         ReadLinks(links);           // round ST: the pads thread's view (pads come and go here)
     memset(live, 0, sizeof live);
     memset(connected, 0, sizeof connected);
+    memset(&freeLive, 0, sizeof freeLive);
     SDL_LockSpinlock(&gLock);
     memcpy(act, gActuator, sizeof act);
     numKeys = gNumKeys;
@@ -1575,10 +1696,17 @@ void PlatInputSdlUpdate(void)
         MergeState(&live[p], &st);
         connected[p] = 1;
         Rumble(&gPads[i], act[p][0], act[p][1]);
+        if (p == 0) {                   // round FCAM: the free camera reads player 1's pads by position
+            PadByPosition(&gPads[i].raw, &st);
+            MergeState(&freeLive, &st);
+            freeOn = 1;
+        }
     }
     SDL_LockSpinlock(&gLock);
     memcpy(gLive, live, sizeof live);
     memcpy(gLiveConnected, connected, sizeof connected);
+    gFreeLive = freeLive;
+    gFreeLiveOn = freeOn;
     SDL_UnlockSpinlock(&gLock);
     gLiveDown = down;
     PlatPerfInputApplied();             // round P1: the events so far are in the live state now
@@ -1694,6 +1822,28 @@ void PlatInputSdlUpdate(void)
 
 void PlatInputReleaseKeys(void)
 {
+}
+
+int PlatInputKeyDown(int scancode)
+{
+    (void)scancode;
+    return 0;
+}
+
+int PlatInputKeyTake(int scancode)
+{
+    (void)scancode;
+    return 0;
+}
+
+static void KeyPressesClear(void)
+{
+}
+
+static int FreeCamLive(sPadState* st)
+{
+    memset(st, 0, sizeof *st);
+    return 0;
 }
 
 static int KeyboardPlayer(void)

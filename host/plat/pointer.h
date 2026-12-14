@@ -31,6 +31,21 @@ void PlatPointerSdlEvent(const void* sdlEvent);
 /** The state in @p out, and clears the counts. The game's thread, once a frame. */
 void PlatPointerTake(sPlatPointer* out);
 
+/**
+ * Round FCAM (pc/freecam.cpp): the mouse's relative motion (SDL's xrel / yrel, window pixels; y down) and the wheel's
+ * steps since the last call, counted apart from PlatPointerTake's (pc/ui's), so the free camera's look and field of
+ * view see every event. The game's thread.
+ */
+void PlatPointerTakeLook(float* dx, float* dy, int* wheel);
+/**
+ * Round FCAM: @p on 1 asks for the mouse to be captured (SDL's relative mode: hidden, held in the window) while the
+ * window has the focus and the console is closed; 0 gives it back. Any thread: the window's thread applies it
+ * (PlatPointerPump).
+ */
+void PlatPointerWantRelative(int on);
+/** Round FCAM: the window's thread, once per pump (plat/window): applies PlatPointerWantRelative to @p sdlWindow. */
+void PlatPointerPump(void* sdlWindow, int focused);
+
 #ifdef __cplusplus
 }
 #endif

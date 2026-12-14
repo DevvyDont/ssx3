@@ -22,7 +22,8 @@
 //       console, "!type TEXT" puts TEXT in the input line (as if typed); any other LINE runs as a typed command.
 //   SSX3_CONSOLE_SDLTEST="FRAME:TOKEN,TOKEN..;FRAME:.."  (Windows) pushes synthetic SDL events at pad frame FRAME
 //       through the window's real event path: grave esc enter tab bs del left right home end up down pgup pgdn (a key
-//       press and release each), t=TEXT (a text-input event).
+//       press and release each), t=TEXT (a text-input event); round FCAM: kd=KEY / ku=KEY / k=KEY (any key by its SDL
+//       scancode name: a press, a release, both), mm=DX/DY (a relative mouse motion), mw=N (wheel steps).
 #ifndef HOST_PLAT_CONSOLE_H
 #define HOST_PLAT_CONSOLE_H
 #ifdef __cplusplus

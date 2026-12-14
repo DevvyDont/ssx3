@@ -3,6 +3,7 @@
 #include "pointer.h"
 #include "input.h"
 #include "hostlog.h"
+#include "console.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +15,8 @@
 enum { kMaxSteps = 64 };
 
 static volatile int gKnown, gX, gY, gMoved, gPressed, gReleased, gDown, gWheel;
+static volatile int gLookX16, gLookY16, gLookWheel;   // round FCAM: relative motion (1/16 pixel) and wheel steps
+static volatile int gWantRelative;                      // round FCAM: PlatPointerWantRelative
 
 /** SSX3_POINTER_SCRIPT's steps (pointer.h). */
 static struct {
@@ -61,6 +64,8 @@ void PlatPointerSdlEvent(const void* sdlEvent)
         fx = e->motion.x * density, fy = e->motion.y * density;
         gX = (int)fx, gY = (int)fy, gKnown = 1;
         __atomic_add_fetch(&gMoved, 1, __ATOMIC_SEQ_CST);
+        __atomic_add_fetch(&gLookX16, (int)(e->motion.xrel * 16.0f), __ATOMIC_SEQ_CST);     // round FCAM
+        __atomic_add_fetch(&gLookY16, (int)(e->motion.yrel * 16.0f), __ATOMIC_SEQ_CST);
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -78,6 +83,7 @@ void PlatPointerSdlEvent(const void* sdlEvent)
         if (steps == 0)
             steps = y > 0.0f ? 1 : y < 0.0f ? -1 : 0;
         __atomic_add_fetch(&gWheel, steps, __ATOMIC_SEQ_CST);
+        __atomic_add_fetch(&gLookWheel, steps, __ATOMIC_SEQ_CST);  // round FCAM
         break;
     }
     default:
@@ -112,4 +118,31 @@ void PlatPointerTake(sPlatPointer* out)
     out->pressed = __atomic_exchange_n(&gPressed, 0, __ATOMIC_SEQ_CST);
     out->released = __atomic_exchange_n(&gReleased, 0, __ATOMIC_SEQ_CST);
     out->wheel = __atomic_exchange_n(&gWheel, 0, __ATOMIC_SEQ_CST);
+}
+
+void PlatPointerTakeLook(float* dx, float* dy, int* wheel)
+{
+    *dx = (float)__atomic_exchange_n(&gLookX16, 0, __ATOMIC_SEQ_CST) / 16.0f;
+    *dy = (float)__atomic_exchange_n(&gLookY16, 0, __ATOMIC_SEQ_CST) / 16.0f;
+    *wheel = __atomic_exchange_n(&gLookWheel, 0, __ATOMIC_SEQ_CST);
+}
+
+void PlatPointerWantRelative(int on)
+{
+    gWantRelative = on != 0;
+}
+
+void PlatPointerPump(void* sdlWindow, int focused)
+{
+#ifdef _WIN32
+    static int sOn;
+    int want = gWantRelative && focused && !PlatConsoleIsOpen() && sdlWindow;
+    if (want == sOn)
+        return;
+    if (!SDL_SetWindowRelativeMouseMode((SDL_Window*)sdlWindow, want ? true : false))
+        HostLog("input", "free camera: the mouse's relative mode refused (%s)", SDL_GetError());
+    sOn = want;
+#else
+    (void)sdlWindow, (void)focused;
+#endif
 }
