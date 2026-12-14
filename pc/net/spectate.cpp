@@ -140,6 +140,12 @@ enum {
     kButtonR1 = 1 << 11,
     kTests = 16,
 };
+/// Round SU (fork issue #57): the prompt's place in the HUD's 640 x 480 layout, centred: the label's bottom, the
+/// buttons' middle. N3H's 402 / 418 sat in the watched rider's panel: the buttons over the recover meter's help line
+/// (element 0x37, "RECOVER = @square", about 416-435; the meter 0x36 at 442-454) and on the trick's name (0x1D: its
+/// bottom at 450, a line about 16 high, wrapping upwards: two lines reach 418). 34 higher clears both, with no other
+/// element of a race's HUD between (the boost meter and the course-progress strip are at the sides).
+const float kPromptY = 368.0f, kButtonsY = 384.0f;
 const float kHeadUp = 150.0f;   ///< the tag's anchor above the rider's position (world z units; on frames)
 const float kFigureUp = 30.0f;  ///< round N3K: the anchor above a cut-scene figure's head bone (world z units)
 const float kTagScale = 0.42f;  ///< the tag's size at 100%, of the pop-out element's
@@ -961,7 +967,7 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
         snprintf(line, sizeof line, "SPECTATE");
     }
     Begin2D();
-    Text(h, line, 320.0f, 402.0f, 0.5f, rgb, 1.0f, -1);
-    Buttons(h, 320.0f, 418.0f);
+    Text(h, line, 320.0f, kPromptY, 0.5f, rgb, 1.0f, -1);
+    Buttons(h, 320.0f, kButtonsY);
     End2D();
 }
