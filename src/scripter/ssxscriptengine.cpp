@@ -2348,6 +2348,8 @@ extern sScTbl_AC60 D_00481E90;
  */
 void cSSXScriptEngine::AppendEndEventSequence()
 {
+    if (PC_HOOK_HANDLED(net_podium, this)) // PC: online, the podium from the race's standings (pc/net/podium.cpp)
+        return;
     void* econ = cBE_getInterface_Fv(cBE_getBE(), 0);
     cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
     int mode = beRaceDB->cGameMode;

@@ -696,6 +696,13 @@ PC_HOOK_DECL(sky_view, (struct cGame* game, int view));
 PC_HOOK_DECL(start_sequence, (int** table));
 PC_HOOK_DECL(track_intro, (int* first));
 
+/* Round PO (pc/net/podium.cpp; docs/online/MODES_ONLINE.md section 25; fork issue #76): the career's podium after an
+ * online event. net_podium (cSSXScriptEngine::AppendEndEventSequence, at its top: the finish line's end-of-event
+ * sequence): in a descriptor race the podium's script (the champion's, cast with the first three of the race's
+ * standings) is queued where the event has one, or nothing; nonzero, handled (the career's rules skipped). */
+struct cSSXScriptEngine;
+PC_HOOK_DECL_INT(net_podium, (struct cSSXScriptEngine* engine));
+
 /* Round MU (fork issues #51-#53; docs/port/AUDIO.md): the online events' music. music_song (cMusicSys::StartSong, at
  * its end): a song starts (the [music] trace counts it; pc/net/netglue.cpp). music_event (cSSXAudio::HandleMusicEvent:
  * a script's music event @p id, or the transport's, @p transport set): nonzero, left out: online, a script's song

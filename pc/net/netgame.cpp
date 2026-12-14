@@ -2237,6 +2237,9 @@ void ClientFrame(struct cGame* game, uint64_t now)
 
 void ClientDone();
 
+/** Round PO: the session ended with a desync not recovered (watching on: this machine's standings may differ). */
+int sEndUnchecked;
+
 /** The race's frame hook (pc/net/race PcRaceSetFrameHook): every frame's entry, held frames included. */
 void Frame(struct cGame* game)
 {
@@ -2384,6 +2387,7 @@ void AtExit()
  */
 void ClientDone()
 {
+    sEndUnchecked = g.cli && g.cli->unchecked;      // round PO: the podium's (pc/net/podium.cpp)
     fprintf(stderr, "[net] client: the race is over: the session ends (the results and the menus are this machine's)"
             "\n");
     Finish("the race's end");
@@ -2655,6 +2659,15 @@ extern "C" int PcNetReconnectNotice(float* age)
 extern "C" int PcNetConfirmedTick(void)
 {
     return g.mode == kClient && g.cli && g.started ? PcNetClientConfirmed(g.cli) : 0x7FFFFFFF;
+}
+
+/**
+ * Round PO (pc/net/podium.cpp): 1 when this client's last session ended with a desync it did not recover (round N5's
+ * watching on: its state, its standings included, may differ from the server's); 0 otherwise (and offline).
+ */
+extern "C" int PcNetEndUnchecked(void)
+{
+    return sEndUnchecked;
 }
 
 extern "C" int PcNetIsServer(void)

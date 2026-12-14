@@ -76,6 +76,7 @@
 
 #include "../../host/plat/eekernel.h"
 #include "freeride.h"
+#include "podium.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
 #include "../hub/hub.h"
@@ -2098,16 +2099,16 @@ struct LastResults {
     PcRaceResultRow row[kPcRaceSlots];
 } sLast;
 
-/** Round LS: the race's standings into sLast (a format's or a match's results over the game's tables). */
-void KeepResults(const cGame* game)
+/**
+ * Round LS: the race's standings now into @p rows (a format's or a match's results over the game's tables; round PO:
+ * also the podium's order, pc/net/podium.cpp). @return the rows written
+ */
+int StandingsNow(const cGame* game, PcRaceResultRow* rows, int maxRows)
 {
     int riders = game && game->AI ? game->AI->NumberOfRidersAllocated : 0;
-    sLast.count = 0;
-    sLast.race = s.races;
-    sLast.local = s.local;
-    sLast.desc = s.desc;
-    for (int i = 0; i < riders && i < kPcRaceSlots; i++) {
-        PcRaceResultRow& r = sLast.row[sLast.count++];
+    int count = 0;
+    for (int i = 0; i < riders && i < kPcRaceSlots && count < maxRows; i++) {
+        PcRaceResultRow& r = rows[count++];
         const cRider* rd = game->AI->Riders[i];
         r.rider = i;
         r.place = cGameModeMan_iRanking[i] + 1;
@@ -2122,6 +2123,16 @@ void KeepResults(const cGame* game)
         if (PcNetMatchSlotTotal(i, &sc, &fin))
             r.score = sc, r.dnf = !fin;         // a match: its total over the heats (its places are in the tables)
     }
+    return count;
+}
+
+/** Round LS: the race's standings into sLast (a format's or a match's results over the game's tables). */
+void KeepResults(const cGame* game)
+{
+    sLast.race = s.races;
+    sLast.local = s.local;
+    sLast.desc = s.desc;
+    sLast.count = StandingsNow(game, sLast.row, kPcRaceSlots);
     char tags[64];                              // round VF (fork issue #8): the results screen's AUTO tags
     int n = 0;
     for (int i = 0; i < sLast.count && n < (int)sizeof tags - 8; i++)
@@ -2268,6 +2279,12 @@ void ResultsFrame(struct cGame* game)
 }
 
 } // namespace
+
+extern "C" int PcRaceStandingsNow(PcRaceResultRow* rows, int maxRows)
+{
+    const cGame* game = SSXApp ? SSXApp->Game : 0;
+    return s.phase != kIdle && game ? StandingsNow(game, rows, maxRows) : 0;
+}
 
 extern "C" int PcRaceLastResults(PcRaceResultRow* rows, int maxRows, int* race, int* local, PcRaceDesc* desc)
 {
@@ -3250,6 +3267,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
             if (s.log)
                 fclose(s.log);
             exit(0);
+        } else if (!s.leaving && ResultsSeconds() > 0 && PcNetPodiumFrame(game)) {
+            // round PO: the podium plays (pc/net/podium.cpp); the results' time-out starts after it
         } else if (!s.leaving && ResultsSeconds() > 0) {
             ResultsFrame(game);                                 // round N3D: the results, then the menus
         } else if (!s.leaving) {

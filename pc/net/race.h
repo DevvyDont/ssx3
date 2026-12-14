@@ -302,6 +302,13 @@ int PcRaceMissTest(int rider);
  */
 int PcRaceLastResults(PcRaceResultRow* rows, int maxRows, int* race, int* local, PcRaceDesc* desc);
 
+/**
+ * Round PO (the podium online, pc/net/podium.cpp): the running race's standings now, by rider, as the race's end logs
+ * them (PcRaceLastResults' rows: the game's tables, a format's result, a match's totals; simulation state).
+ * @return the rows (0 outside a descriptor race)
+ */
+int PcRaceStandingsNow(PcRaceResultRow* rows, int maxRows);
+
 /** pc/hooks.cpp's tick_input, before the rollback's: every human slot's pad from the race's input timeline. */
 struct cGame;
 void PcRaceTickInput(struct cGame* game);

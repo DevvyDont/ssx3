@@ -98,6 +98,7 @@
 #include "colours.h"
 #include "format.h"
 #include "match.h"
+#include "podium.h"
 #include "race.h"
 #include "rollback.h"
 #include "smooth.h"
@@ -716,6 +717,19 @@ bool RaceShown(cGame*& game, cAI*& ai, bool preRace = false)
            !PcRaceFinished() && g->ViewMan && g->ViewMan->m_uiNumView == 1;
 }
 
+/**
+ * Round PO: the race's podium plays on this machine (pc/net/podium.cpp; after the race, so RaceShown no longer
+ * holds): its figures' tags. One view, a race's own (a spectator's too).
+ */
+bool PodiumShown(cGame*& game, cAI*& ai)
+{
+    cGame* g = SSXApp ? SSXApp->Game : 0;
+    cAI* a = g ? g->AI : 0;
+    game = g;
+    ai = a;
+    return a && sSpecGrMan && PcRaceActive() && PcNetPodiumOn() && g->ViewMan && g->ViewMan->m_uiNumView == 1;
+}
+
 } // namespace
 
 extern "C" void PcNetSpectateInput(struct cGame* game)
@@ -856,7 +870,10 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
 {
     cGame* game;
     cAI* ai;
-    if (!state || !RaceShown(game, ai, true))
+    if (!state)
+        return;
+    const bool podium = PodiumShown(game, ai);  // round PO: the podium after the race (its cast's figures)
+    if (!podium && !RaceShown(game, ai, true))
         return;
     // Round N3J: once a frame, before the first state drawn (the HUD state is hidden during the wait at the barrier:
     // the tags draw with its font all the same), so under every state's draws
@@ -876,13 +893,13 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
     // (pc/net/prerace.cpp's camera, swapped in for this render), the countdown and the race; under the game's own fades
     // (its transitions draw in layer 8, under these tags: the tags fade with them). Round N3K: and through the
     // race-prep cut scene, over the figures as its animation poses them (FigureAnchor)
-    const bool shown = ai->CurrentAIState >= AIS_PreRace && ai->CurrentAIState <= AIS_EndRace;
+    const bool shown = podium || (ai->CurrentAIState >= AIS_PreRace && ai->CurrentAIState <= AIS_EndRace);
     const float fade = (1.0f - PcNetTransitionAlpha()) * (1.0f - FadeAlpha())  // round SP: and a switch's fade;
                        * (1.0f - PcNetMatchBlack());    // round HS2: and the heat transition's black (under the UI)
     if (!sOn || !shown || fade <= 0.0f || !h || !h->mpHUDFont || !cam)
         return;
     cRider* me = LocalRider(ai);
-    int watched = PcRaceTick() >= 0 ? ChoiceAt(PcRaceTick()) : -1;
+    int watched = PcRaceTick() >= 0 && !podium ? ChoiceAt(PcRaceTick()) : -1;
     // Round PO (fork issue #75): a pre-race cut scene with one rider in it (a trick course's approach and start shot,
     // the backcountry's drop: the script's Player0 role, rider 0, slot 0's) leaves the others at their places, out of
     // the scene; the local player's own tag showed only over a figure in the scene, so only slot 0's machine (the
@@ -916,18 +933,15 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         toLayout[i][3] = row.z;
     }
     bool begun = false;
-    for (int slot = 0; slot < kPcRaceSlots; slot++) {
-        cRider* r = ai->Players[slot];
+    const int riders = ai->NumberOfRidersAllocated < kPcRaceSlots ? ai->NumberOfRidersAllocated : kPcRaceSlots;
+    for (int ri = 0; ri < riders; ri++) {
+        cRider* r = ai->Riders[ri];
+        const int slot = SlotOf(ai, r);
         // Round N3K: in the race-prep cut scene (cRider::mIsInNIS) every human's figure, the local player's too (the
-        // scene shows them side by side: who is who); from then on every other human's
+        // scene shows them side by side: who is who); from then on every other human's. Round PO: the podium's
+        // figures, every rider in it (a computer's tag its character's name)
         const bool figure = r && r->mIsInNIS;
-        if (!r || (r == me && !figure && !preRace))
-            continue;
-        int ri = -1;
-        for (int j = 0; j < kPcRaceSlots; j++)
-            if (ai->Riders[j] == r)
-                ri = j;
-        if (ri < 0 || ri == watched)
+        if (!r || (podium ? !figure : slot < 0 || (r == me && !figure && !preRace)) || ri == watched)
             continue;
         float d[3] = {0.0f, 0.0f, 0.0f};
         PcSmoothDrawnOffset(ri, d);
@@ -950,8 +964,9 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         float alpha = (c[2] <= kFadeFrom ? 1.0f : (kFar - c[2]) / (kFar - kFadeFrom)) * fade;
         char label[24];
         Label(ai, ri, label, sizeof label);
-        unsigned char rgb[3];
-        PcNetSlotColour(slot, rgb);
+        unsigned char rgb[3] = {255, 255, 255};     // round PO: a computer's tag white
+        if (slot >= 0)
+            PcNetSlotColour(slot, rgb);
         if (!begun) {
             Begin2D();
             begun = true;
