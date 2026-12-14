@@ -2822,3 +2822,103 @@ them. What they need, all simulation (a rider rides the boosts): state in the si
   contact extension, mode 0 paused) and the belts' timers in the sim page (pc/tracks race.cpp, behaviour member
   version 27), slot 3 / slot 4 outcomes as world scripts (StartGroup), the triggers re-armed when their buttons
   are back up (the AnimDelta's 20 + 20 ticks).
+
+## 34. Round OM5: the conveyors run (2026-12-14)
+
+Megaplex's conveyors and fan switch (fork issue #69; OG.md 31.4, 33.4) ported from SSX (2000)'s own nodes: the
+simulation runs their Counters, Boosts, animations and timers. OG importer 26, IR 1.54 (IR.md 61), compiler 65 and
+the behaviour member's version 27 (COMPILER.md 60).
+
+### 34.1 What OG does [verified: ELF]
+
+33.4's reading, with what the port needed besides:
+
+- **One node per instance** (0x1234c8): a node record on an instance that holds a node of its kind keeps it (the
+  base +100, 0x122ca0, answers 0: no retrigger), of another kind replaces it. A hit on an instance holding a node goes
+  to the node's +148 (0x122e10: nothing for these kinds), so its hit chain does not run: a trigger's Debounce is its
+  lockout, and the buttons' State 0 (0x122488: the node deleted) arms it again.
+- **Counter** (0x1229d8, 0x122860): signal 2 takes an argument of 1 (bit 1) or the bit after one already counted;
+  signals other than 1-3 go to the base (0x122340: 7 / 8 the owner's flag 0x800). The count drops by 1 while above 0,
+  at the signal; the update runs slot 4 at a count of 0 (synchronously: 0x124338 runs the effect to its first wait)
+  and dies with die(0) (vtable +180 with 0: no slot 3).
+- **Boost** (0x127240, 0x127440, 0x127680): record +8 i16 the mode, +12 the life (s x 60, truncated), +16 the rate,
+  +20 the speed (m/s), +24 the direction. Its signal 1 sets the timer to the life (the argument is not read); the
+  fan's `signal 1 x 0` pauses a mode-0 Boost for its life (5 s).
+- **AnimObject** (init 0x19cc48): +12 active 1, +16 done 0, +20 a delay 0 (frames; signal 1 sets it), +36 the time
+  (the from frame, or a random one when record +32 is set: 0x210a00), +32 the step rate x 1/60 x 30 (a record +24
+  not 0 draws the rate from +20 and it: 0x210a68), +24 record +28 x 60 and +28 a count the step takes down (not read
+  further: no step depends on it). Its update is the step itself (vtable +20 = 0x19d348): past the to frame,
+  play-once (+8 type 0) stops there, sets done and dies with die(1) (slot 3) in the same step; types 1 / 2 wrap or
+  turn back.
+- **AnimDelta** (ctor 0x19e5e0: +12 = 0, +104 = 0; update 0x19e688): while the budget (+104) is 0 or more it takes
+  |step| off it (not below 0), steps (moving only on the active flag the update before set), then sets active to
+  budget > 0. Signal 2 x 10 thus moves a button 19 steps of 0.5 frame (1 -> 10.5) and the second 19 more (10.5 -> 20,
+  the end): 20 + 20 ticks.
+- **Megaplex** (the wiring in 33.4) holds the only Counters, Boosts on other objects and timed UVScrolls of the 9
+  courses. `pinballramptrig_00`'s chain also applies a Counter (in a toggle's applied effect): not ported (34.4).
+
+### 34.2 The port
+
+- **Importer** (ogmachines.py; ogscripts.py's looks): a button toggle (round OM) whose hit chain applies a Counter,
+  a Boost or a timed UVScroll gets `ops`, its records read in order through the applies (an applied effect runs at
+  once, in place): `make` a node, `signal` it (1-3 to a Counter, 1 to a Boost, 2 to an AnimDelta), `stop` it
+  (startstop 0 / 1), `arm` a trigger (State 0 on a trigger instance), `script` a look on a start-chain node, `wait`
+  (the effect's rest, after its seconds; its caller goes on). Each node's slot 3 (its death) and a Counter's slot 4
+  (full) are ops too. Built in two passes so that a signal sees the node a later branch of the chain makes (the
+  ramp's end signals the buttons the trigger made). A chain with anything else (a speed test, a State 2, a node that
+  would hold back an own hit chain, a look after a wait, an animation not play-once and forwards) is left as it was
+  and listed. Five button toggles (A1-A3, B1-B2: Debounce -1) take `rearm` -1, armed again only by an `arm` op;
+  C1 and D1 keep their Debounce rearm (3 s), the fan switch its 8 s.
+- **The looks** are unbound world scripts run when an op takes effect: MakeAnimDelta / MakeAnimObject with the
+  signals after them (Tricky's translation), a timed UVScroll as MakeDebounce (its time) + AddUVScroll on it (the
+  debounce's end takes the scroll away: Tricky's timed TexFlip, round MX2), OG UVScroll signals 1-6 as SSX 3's
+  201 / 200 / 202 / 203 / 204 / 205 (TimeOn / TimeOff on the PS2's frames, as the records': ps2_time), AnimDelta
+  signal 2 as 140, a start-chain AnimObject's signal 1 as 100 (SetDelay: the fan blade's 5 s), and the outcomes'
+  sounds as PlayAudio (the hit chains' play as their box hits, ogsounds.py). The ops' looks replace the buttons' old
+  start scripts.
+- **Boosts**: a Boost on another object becomes a force (its object's test, as an own-hit force's) whose `node` is
+  its Boost; `fanlift_00` and `fanboostA_00` (their own hit's mode-0 Boost, there since round T7) get theirs, there
+  from the start. 5 Boosts on other objects are no longer listed unsupported.
+- **pc/tracks/machines.cpp** (new): the nodes and ops from the member, the nodes' state in the track's simulation
+  page (a new part, 1,280 bytes; the page is now 8,192 bytes: rollback, the sync test and the state hash cover it).
+  Each AI tick: the state of the tick (a restart's is the start state); the toggles, whose group starts run their
+  ops; the nodes' updates (OG's rules above; waits due); the forces, which push only while their Boost is there and
+  not paused, a touch keeping a timed Boost; then a timed Boost out of time that no rider touched dies. race.cpp's
+  toggle targets take rearm -1 (version 27), PcTracksRaceArm clears the group's DelayTick entry.
+- [I] The order of the nodes' updates in a frame is the load order, and a node made in a tick first updates (and a
+  new Boost first pushes) on the next. [I] SSX 3's animation nodes end one tick after the time reaches the end
+  (cAnimObjectNode::updateOnce): a rider still on a button armed again can press it before its old look has ended,
+  and that press shows no new look (the machine's state is right). [I] A Boost the fan trigger makes on `fanlift_00`
+  before any rider touched it would take that record's numbers in OG (the port keeps the own hit's force).
+- **The A / B buttons**: before this round their toggles (no actions, no rearm) never started (race.cpp ran
+  StartGroup only when ApplyGroup changed something); they now run on ops with a slot, armed by their buttons.
+
+### 34.3 Gates
+
+- **The counter** (scratch teleport, not delivered): rider 0 put on A1 at race tick 2000 presses A1 / A2 / A3 at
+  2017 / 2037 / 2057: Counter 6 full at 2057, its slot 4 makes Boost 7, the ramp's AnimObject 8 and the belt's
+  UVScroll 9; the Boost and belt end at 2237, the ramp at 2275 (its slot 3: the buttons back up), the buttons' deltas
+  at 2294, toggle groups 32 / 33 / 34 armed again. An AI rider fills Counter 0 (B) later in the race. Shot
+  om5_counter_A_after_top_before_bottom.png: the ramp up under the rider, before flat.
+- **The conveyor**: on C1's belt the Boost pushes: the rider's speed along it at ticks 2070 / 2080 / 2090 is 1233 /
+  1890 / 2229 cm/s (before 1233 / 1317 / 1367). Shot om5_conveyor_C_after_top_before_bottom.png: 52 MPH, before 32.
+- The 9 courses import, validate (clean) and compile: IR 1.54 on Megaplex, 1.52 on Aloha, Elysium, Merqury, Mesa and
+  Snow Dream, 1.44 on Pipe Dream, Untracked and Warm Up. Only Megaplex's members change (Aloha's, Elysium's and
+  Mesa's are byte-identical to the base tools').
+- The sync test (rollback every 8 ticks, every 2nd mispredicted), Megaplex 4000 race ticks: 0 failures, natural
+  (the fan and the C / D belts run) and with the teleport through A, B and C (both Counters full, the buttons armed
+  again, 4171 rollbacks).
+- track_check's loopback race to the results: Megaplex 829 hashes, Aloha 430, Merqury 912, 0 bad (PASS); on
+  Megaplex an AI rider fills Counter 0 (B) on the server and the client alike, its buttons armed again.
+- The classic race identical at -O0 and -O2 (3000 ticks); net_selftest passed.
+- fmt 0 SHORT; pun 91 283 55 0 1; override_check 0 findings; traps 0 at -O0 and -O2; ODR within its baselines;
+  elf_check: the hybrid build byte-identical; the win32 and Linux builds link.
+
+### 34.4 Left
+
+- `pinballramptrig_00`'s chain (a Counter, the glass panes' State nodes, a cMeshAnim on `glassjunkD_055`, looks
+  after waits, a signal 2 to `dynRoofRampPinball_06`'s AnimDelta): listed, not run; its old start script is kept.
+- The fan's sprays: the signals to the emitters `fanspray_00` / `fansprayB_00` and their starts at a node's end
+  (slot 3), listed; the trigger's own fires run as ogparticles' box rows.
+- A Boost with a slot 3 chain, signals other than the ones above, looping or reversed animations, a random start or
+  rate: refused by the importer (none on the 9 courses).

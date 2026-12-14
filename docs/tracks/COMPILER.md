@@ -1871,3 +1871,19 @@ pc/tracks/snowfall.cpp (OG.md 22).*
   left out. pc/tracks/ogcrowds.cpp reads versions 1 and 2 (OG.md 33.2).
 - Megaplex's member now exists for its car and stands; the online content hash changes with it, the sim id with the
   octocar's instances hidden.
+
+## 60. OM5: compiler 65, the behaviour member's version 27 (2026-12-14)
+
+- Version 27 (a world with a `nodes` behaviour; IR.md 61): version 24's layout (a toggle target's rearm may be -1:
+  armed again only by an op), then after the countdown's steps the effect nodes' trailer: u32 the node, op and
+  group-op counts; per node (52 bytes) u32 its kind (1 Counter, 2 Boost, 3 AnimDelta, 4 AnimObject, 5 timer), u32
+  the handle its looks run on (0xFFFFFFFF none), i32 a Counter's count or a Boost's mode, i32 the life (frames), f32
+  an animation's from, to and step, u32 flags (1 there from the start, 2 play-once), i32 a Boost's force (-1 none),
+  u32 the first op and count of its slot 3 and of its slot 4; per op (24 bytes) u32 the type (1 make, 2 signal, 3
+  stop, 4 arm, 5 script, 6 wait), i32 the node (-1 none), i32 a, i32 b, f32 c, u32 the look's compiled script id
+  (index << 8, 0xFFFFFFFF none): signal a = the signal and c its argument, stop a = 0 / 1, arm a = the toggle group,
+  script a = the handle it runs on, wait a / b = its ops and c the seconds; per group (12 bytes) u32 the toggle
+  group, its first op and op count. An op on an instance not in the mode's world is left out.
+- toggle_scripts takes the ops' looks: Megaplex's scripts 162 -> 177 (its looks replace the 8 buttons' start scripts).
+- pc/tracks/race.cpp reads versions 1 to 27 (machines.cpp the trailer: OG.md 34.2). Megaplex's members change (its
+  online content hash with them); the other 8 courses' members stay as they were.

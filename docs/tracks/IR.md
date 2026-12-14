@@ -1231,3 +1231,19 @@ types (unique flags, finite radius > 0), the sprites, the limits and every light
   now hold cars without placers.
 - validate.py: the owner has IR instances with a model, the rail exists, orientation 0-3, 1-8 copies, the anim type
   0-2. `ir.py` writes 1.53.0 when there are cars: Megaplex only (`octocar_00`).
+
+## 61. Schema 1.54: the `nodes` behaviour, toggles' `ops` (round OM5, OG importer 26)
+
+- A behaviour of kind `nodes` (at most one; OG.md 34): `nodes`, up to 48 effect nodes the simulation runs, each with
+  `node` (`counter`: `count` 0..32767, `life` frames, 0 or below none; `boost`: `mode` 0 / 1, `life` frames, `alive`
+  (there from the start: its own hit's Boost); `delta` / `anim`: `from`, `to`, `step` (frames, float32 hex; from <
+  to, 0 < step) and `once` (true); `timer`: `life`), `instance` (the id its looks run on) and ops `slot3` (its death)
+  and, for a Counter, `slot4` (its full count).
+- An op is a list: `["make", node, script]`, `["signal", node, signal, arg, script]` (a Counter takes 1-3, a Boost 1,
+  an AnimDelta 2; arg float32 hex), `["stop", node, 0 | 1]`, `["arm", trigger]` (a toggle's trigger instance id),
+  `["script", script, instance]`, `["wait", seconds, ops]` (the ops after the seconds; non-empty). `script` is an
+  index into scripts.json's scripts (unbound, compiled with the toggles' scripts) or null; a script's node or
+  instance must resolve to an IR instance.
+- A toggle may carry `ops` (one trigger, no actions, script or delay) and, with them, `rearm` -1: armed again only by
+  an `arm` op. A force may carry `node`: the index of its Boost (a plain force; each Boost exactly one force).
+- validate.py checks the above; `ir.py` writes 1.54.0 when a `nodes` behaviour is there: Megaplex only.
