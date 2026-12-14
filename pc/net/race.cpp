@@ -2758,14 +2758,18 @@ extern "C" void PcHook_replay_frame_room(struct cReplayFramePtr* frame, int byte
     cReplayFramePtr* f = frame;
     if (!f->Block || bytes <= 0)
         return;
+    int index = ReplayFrameIndex(f);
+    if (index < 0)
+        return;
+    // round RX: within the size cReplay::init gave the block (its usable size is that or more) there is room without
+    // asking the heap, whose lock (the EE kernel's) took a tenth of a re-simulated tick's update
+    unsigned int need = (unsigned int)(f->WriteData - f->Block) + (unsigned int)bytes;
+    if (need <= (unsigned int)SSXApp->Game->Replay->FrameBlockSize)
+        return;
     MUTEX_lock(cMemMan_m_mutex);
     unsigned int room = cMemMan_internalBlockSize(f->Block);
     MUTEX_unlock(cMemMan_m_mutex);
-    unsigned int need = (unsigned int)(f->WriteData - f->Block) + (unsigned int)bytes;
     if (need <= room)
-        return;
-    int index = ReplayFrameIndex(f);
-    if (index < 0)
         return;
     unsigned int grown = room * 2;
     while (grown < need)
