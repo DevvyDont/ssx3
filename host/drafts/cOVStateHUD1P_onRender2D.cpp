@@ -4,6 +4,7 @@
 #include "main/gameviewman.h"  /* host: cGameViewMan::m_uiNumView */
 #include "main/gamemode.h"     /* host: cGameModeMan::uiPointTarget (the point goal) */
 #include "wscript/wscriptman.h" /* host: the mission counters as members (the state base is at +4 on the host) */
+#include "pc_hook.h"
 // Declared in the unit when this draft was scored (renamed since; bound below).
 extern "C" float func_00391FB0(void* self, const char* str, void* out, int n, float sx, float sy) __asm__("cFont_textExtent");
 void func_001E91A8(void* self, void* a1) __asm__("tHUDDef_getColour__FPvT0");
@@ -1201,7 +1202,9 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                 }
                 if (showTrophy) {
                     if (numViews < 2) {
-                        func_0020EDA0(pCurrRiderInfo->trophy, pRider);
+                        cRider* trackerRider = pRider;
+                        PC_HOOK(net_tracker_rider, (int)RiderIndex, &trackerRider); // PC: spectating (pc/net)
+                        func_0020EDA0(pCurrRiderInfo->trophy, trackerRider);
                     } else {
                         func_0020FB40(pCurrRiderInfo->trophy, pRider, RiderIndex != 0);
                     }

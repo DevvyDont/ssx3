@@ -338,6 +338,11 @@ PC_HOOK_DECL_INT(net_results_records, (int event));
  * (drawn again, tinted); 1: its icon is chosen (*icon); 2: its icon was drawn from @p verts (its fill painted). */
 struct tBxVertex;
 PC_HOOK_DECL(net_radar, (int phase, int rider, int viewer, int* icon, struct tBxVertex* verts));
+/* Round SU (pc/net/spectate.cpp; docs/online/RACE.md section 15, fork issue #62): net_tracker_rider
+ * (cOVStateHUD1P::onRender2D, before panel @p panel's course-progress tracker draws): *rider, the panel's rider, may be
+ * replaced by the rider the tracker shows. An online spectator watching a computer keeps the local rider's panel (a
+ * computer has no cRiderMetrix), so its tracker showed the local rider's finished progress (100%). */
+PC_HOOK_DECL(net_tracker_rider, (int panel, struct cRider** rider));
 /* Round N3D (pc/net/race.cpp): an online race's sound, one view on each machine. snd_speaker (cSSXAudio::
  * PlayPositional, before the radius): a human with no view on this machine (another machine's) speaks as an AI rider
  * does (*isHuman 0: the 100 m radius, no side pan); snd_one_view (cSSXAudio::Calc3DPos): nonzero, a voice of the

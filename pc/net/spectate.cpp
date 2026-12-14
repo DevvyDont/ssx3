@@ -56,6 +56,11 @@
 // switch to a rider near the watched one cuts at once, as before. The fade and the cooldown are this machine's
 // presentation (wall clock, first runs); only the choice by tick reaches the camera, as before.
 //
+// Round SU (fork issues #57, #61, #62; docs/online/RACE.md section 15): the prompt sits 34 higher (kPromptY), clear of
+// the watched rider's trick name and recover meter; watching a computer, the course-progress tracker shows that rider
+// (hook net_tracker_rider: the panel stays the local rider's), no longer the local rider's finished 100%; the race
+// clock drawn stretched there was the HUD's (its layer: host/drafts/cOVStateHUD1P_onRender2D.cpp).
+//
 // Tests: SSX3_NET_SPECTATE_TEST="T:b[,T:b...]" presses button b (l1, r1) on this machine's pad (PlatInputTestPress)
 // at race tick T, or "f+N:b" N ticks after the local rider's finish; SSX3_NET_SPECTATE_FROM=T lets this machine
 // spectate from race tick T as if its rider had finished there (its rider rides on: frames of any rider mid-race).
@@ -85,6 +90,7 @@
 #include "ui/uiengine.h"
 #include "ui/uistate.h"
 #include "ui/uistatestack.h"
+#include "pc_hook.h"
 
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
@@ -823,6 +829,27 @@ extern "C" void PcNetSpectateHeatRestart(struct cGame* game)
     Reset();
     s.race = PcRaceNumber();
     s.heat = PcNetMatchHeat();
+}
+
+/**
+ * Hook net_tracker_rider (cOVStateHUD1P::onRender2D, before a panel's course-progress tracker draws; round SU, fork
+ * issue #62). A watched computer leaves the HUD's panel the local rider's (Apply: a computer has no cRiderMetrix), and
+ * the tracker drew the panel's rider: the local rider, past the line, at 100%. While this machine watches a computer
+ * the tracker shows that rider instead: its progress, and the strip around its place with its mark the viewer's (as a
+ * watched human's own panel shows it). Presentation only: the tracker's slots are updated for every rider either way.
+ * @param panel the HUD panel (0: the one view's)
+ * @param rider the rider the tracker shows (the panel's), replaced by the watched one
+ */
+extern "C" void PcHook_net_tracker_rider(int panel, struct cRider** rider)
+{
+    cGame* game;
+    cAI* ai;
+    if (panel != 0 || !rider || !*rider || !RaceShown(game, ai))
+        return;
+    Sync();
+    const int watched = ChoiceAt(PcRaceTick());
+    if (watched >= 0 && watched < kPcRaceSlots && ai->Riders[watched])
+        *rider = ai->Riders[watched];
 }
 
 extern "C" void PcNetHudUnder(struct cUIState* state)

@@ -55,6 +55,7 @@
 // sun_place, sun_flare (pc/framerate.cpp, round F2).
 // start_sequence, track_intro (pc/net/intro.cpp, round IS).
 // net_heat_standings, net_heat_standings_focus (pc/net/match.cpp, round HR).
+// net_tracker_rider (pc/net/spectate.cpp, round SU).
 // Hooks shared by several features dispatch here: tick_input and tick_end.
 #include "net/format.h"
 #include "net/jampickups.h"
