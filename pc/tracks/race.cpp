@@ -184,7 +184,8 @@ struct Trigger {
 };
 /** A countdown step (version 24; round OM): the world script run while the countdown shows its ticks left. */
 struct Step {
-    int left;               ///< the AI's CountdownTicksLeft from which it holds (180, 120, 60, 0: 3, 2, 1, the gate)
+    int left;               ///< the AI's CountdownTicksLeft from which it holds (180, 120, 60, 0: 3, 2, 1, the gate);
+                            ///< version 26 (OM2): below 0, the race ticks after the gate from which it holds
     unsigned int script;    ///< the world script (unbound; its calls name their instances), index << 8 | section 0
     unsigned int handle;    ///< the instance record it runs on (the lights)
 };
@@ -224,7 +225,7 @@ enum {
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
     kNoScript = -1,         ///< a target with no start script (version 18)
     kMaxDelayed = 256,      ///< delayed toggle groups (version 18): SSX 2000's Elysium 1 (its finish iris), Mesa 138
-    kBehVersion = 24,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 26,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
                             ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
@@ -239,12 +240,13 @@ enum {
                             ///< rules word's kRulePassCheckpoints; 22 (TF): 19's layout, the rules word's
                             ///< kRuleStillGround; 23 (TS): 19's layout, the rules word's kRuleStartCentred and
                             ///< kRuleMovingGroundNoFx; 24 (OM): a toggle target's rearm (kTargetSize24), the
-                            ///< countdown's steps (Countdown)
+                            ///< countdown's steps (Countdown); 26 (OM2): a countdown step after the gate
     kTriggerSize19 = 60,    ///< a version-19 toggle trigger: its box (12 f32), u32 group, f32 speed min, max (cm/s)
     kTargetSize18 = 20,     ///< a version-18 toggle target: u32 handle, group, actions, f32 delay (s), u32 script
     kTargetSize24 = 24,     ///< a version-24 toggle target: version 18's, f32 rearm (s; 0 once)
     kStepSize = 12,         ///< a version-24 countdown step: i32 ticks left, u32 script, u32 the instance's handle
-    kMaxSteps = 8,          ///< countdown steps (SSX 2000's Megaplex: 4)
+    kMaxSteps = 8,          ///< countdown steps (SSX 2000's Megaplex: 5)
+    kAfterMax = 600,        ///< version 26: the latest step after the gate (race ticks; SSX 2000's lights off: 270)
     kVolumeSize16 = 128,    ///< a version-16 reset volume: version 4's 60 bytes, u32 test, u32 sides, f32 box[15]
     kBehHeader2 = 32,
     kBehHeader3 = 36,
@@ -816,7 +818,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         st.left = (int)Le32(p);
         st.script = Le32(p + 4);
         st.handle = Le32(p + 8);
-        if (st.left < 0 || st.left > 180)
+        if (st.left < (ver >= 26 ? -kAfterMax : 0) || st.left > 180)
             HostFatal("tracks", "%s: %s: countdown step %u: %d ticks left", world, want, i, st.left);
     }
     sRace.nSteps = (int)nsteps;
@@ -1195,6 +1197,10 @@ void Toggles(cGame* game, cAI* ai)
  * world script, every tick (its Signal 301 sets the lights' frame: running it
  * again changes nothing, so a re-simulated tick and a late join show the same frame). Runs as StartGroup's script
  * does (cWScriptMan::runScript1 on the step's instance record); the nodes it touches are game memory.
+ * Version 26 (round OM2, OG.md 31.5): after the gate's tick, while the AI races (AIS_Race), the step of the greatest
+ * ticks after the gate at or under the race clock (EventTimerTick: cRaceHandler::OnUpdate counts it from the pre-race's
+ * 0, one a race tick; game memory, in the rollback set) runs every tick the same way: SSX 2000's TexFlip ends 4.5 s
+ * after the lights' last frame and the lights go off (frame 0) for the rest of the race.
  */
 void Countdown(cGame* game, cAI* ai)
 {
@@ -1203,6 +1209,8 @@ void Countdown(cGame* game, cAI* ai)
         left = ai->CountdownTicksLeft;
     else if (ai->CurrentAIState == AIS_Race && ai->PreviousAIState == AIS_Countdown)
         left = 0;                   // the gate opened (cGFGateState::update's next state set AIS_Race this tick)
+    else if (ai->CurrentAIState == AIS_Race)
+        left = -(ai->EventTimerTick > 0 ? ai->EventTimerTick : 0) - 1;     // after the gate: below every step at 0
     else
         return;
     if (!sRace.nSteps || !sRaceWScriptMan)
@@ -1210,7 +1218,8 @@ void Countdown(cGame* game, cAI* ai)
     const Step* best = 0;
     for (int k = 0; k < sRace.nSteps; k++) {
         const Step& st = sRace.step[k];
-        if (st.left >= left && (!best || st.left < best->left))
+        if (left >= 0 ? st.left >= left && (!best || st.left < best->left)
+                      : st.left < 0 && -st.left <= -left - 1 && (!best || st.left < best->left))
             best = &st;
     }
     tInstanceRecord* rec = best ? InstanceOf(game, best->handle) : 0;
@@ -1218,7 +1227,8 @@ void Countdown(cGame* game, cAI* ai)
         return;
     int id = (int)best->script;
     sRaceWScriptMan->runScript1(&id, rec);
-    if (!PcRollbackResimulating() && (left == best->left || (left + 1 == best->left && left % 60 == 59)))
+    if (!PcRollbackResimulating() && (left == best->left || (left + 1 == best->left && left % 60 == 59) ||
+                                      (left < 0 && -left - 1 == -best->left)))
         HostLog("tracks", "countdown %d: script %#x on instance %u/%u", best->left, best->script, best->handle >> 8,
                 best->handle & 0xFF);
 }

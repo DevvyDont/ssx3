@@ -42,7 +42,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 22           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 23           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -94,6 +94,10 @@ IMPORTER_VERSION = 22           # 1: the first slice (round T7A): terrain, light
                                 # (`countdown`; IR 1.48)
                                 # 22: round RG (fork issue #59): the sky's materials clamp u and v, as SSX 3's own
                                 # skies' do: each dome piece maps one whole image over 0..1 (no seam lines)
+                                # 23: round OM2 (OG.md 31): the start lights off 4.5 s after the go (a countdown
+                                # step after the gate, IR 1.50) and Merqury's four lights; the own-hit animations
+                                # (the barrier pads' AnimCombo signal 3, the flippers', tiki pointers', signs' and
+                                # gargoyles' AnimObject) as collide scripts
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -338,7 +342,8 @@ def build(track, keep_shown=frozenset()):
     fx_, inst_ = wfx.read(track.member('.wfx')), list(ogobjects.instances(track.member('.wdf'), w))
     crk = ogbehaviours.cracked(fx_, inst_)
     track.stats = ogobjects.build(track, out, tex_base, counts, unsupported, ogbehaviours.twins(fx_, inst_),
-                                  ogbehaviours.passes(fx_, inst_), set(ogbehaviours.rollers(fx_, inst_)), set(crk),
+                                  ogbehaviours.passes(fx_, inst_), set(ogbehaviours.rollers(fx_, inst_)) |
+                                  set(ogbehaviours.hit_anims(fx_, inst_)), set(crk),
                                   ogscripts.spline_owners(fx_, inst_))
 
     a = ogaip.read(track.member('.aip'))
@@ -381,6 +386,7 @@ def build(track, keep_shown=frozenset()):
     out.scripts = ogscripts.build(up, wfx.read(track.member('.wfx')),
                                   list(ogobjects.instances(track.member('.wdf'), w)), out, unsupported, starts,
                                   ogbehaviours.rollers(fx_, inst_), crk)
+    ogscripts.hit_scripts(up, fx_, inst_, out, ogbehaviours.hit_anims(fx_, inst_), unsupported)    # round OM2
     lights = ogscripts.countdown(up, fx_, inst_, out, unsupported)     # round OM: the start lights (OG.md 30.4)
     if lights:
         beh.append(lights)

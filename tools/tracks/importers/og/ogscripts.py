@@ -479,15 +479,20 @@ def _og_records(fx, e):
 COUNTDOWN_EFFECT = 0            # world effect 0 (0x2229e8 slot 0; called at 0x1022b4, a race-state method's)
 COUNTDOWN_STEP = 60             # AI ticks between SSX 3's countdown seconds (cCountdownHandler: 180, 120, 60, 0)
 TEXFLIP_SET = 301               # SSX 3's kTexFlipSignal_SetTexture (Tricky's TexFlip signal 2: SIGNALS)
+COUNTDOWN_AFTER_MAX = 600       # the latest step after the gate (AI ticks; IR 1.50: a step's `left` down to -600)
 
 
 def countdown(up, fx, instances, out, unsupported):
-    """The start lights (round OM, the SSX (2000) half of fork issue #58; OG.md 30.4): world effect 0 applies a
-    TexFlip held on one frame (fps 0) to the lights' instance (Megaplex's `startlightshang_00`), then, after waits,
-    TexFlip signals 2 (the frame) to it. -> the lights' start script (bound, focus: MakeObject + AddTexFlip at the
-    start frame, speed 0) in @p out.scripts and the IR 1.48 behaviour `countdown`: one unbound script per frame
-    signal (Signal 301), run as SSX 3's countdown shows 3, 2, 1 and opens the gate, the last signal on the gate's
-    tick. None when the effect holds no such lights."""
+    """The start lights (round OM, the SSX (2000) half of fork issue #58; OG.md 30.4, 31.5): world effect 0 applies a
+    TexFlip held on one frame (fps 0) for a duration (7 s) to each light (Megaplex's `startlightshang_00`, Merqury's
+    four `startlightshang_N000`), then, after waits, TexFlip signals 2 (the frame) to them; the TexFlip's end (its
+    duration, 0x129888: the node deletes itself, and its destructor, 0x129ac8 -> 0x129548, gives the material its own
+    texture back: the flipbook's frame 0, the lights off) comes 4.5 s after the last signal. -> the lights' start
+    script (bound, focus: MakeObject + AddTexFlip at the start frame, speed 0) in @p out.scripts and the IR 1.48
+    behaviour `countdown`: one unbound script per step (a Signal 301 to each light), run as SSX 3's countdown shows 3,
+    2, 1 and opens the gate, the last signal on the gate's tick, and (IR 1.50, round OM2) the TexFlip's end as a step
+    the duration less the last signal's time after the gate (`left` below 0: AI ticks after it), frame 0. None when
+    the effect holds no such lights."""
     if len(fx['effect_index']) <= COUNTDOWN_EFFECT:
         return None
     flat = {(cell, k): n for n, (cell, k, _) in enumerate(instances)}
@@ -497,9 +502,10 @@ def countdown(up, fx, instances, out, unsupported):
         n = sid.get(p['id'])
         if n is not None and n not in ir_of:
             ir_of[n] = i
-    light, start, frames, why = None, None, [], None
+    lights, start, dur, frames, why, now, at = [], None, None, [], None, 0.0, None
     for t, b in _all_records(fx, COUNTDOWN_EFFECT):
-        if t == WAIT:
+        if t == WAIT and len(b) >= 8:
+            now += struct.unpack_from('<f', b, 4)[0]
             continue
         if t != APPLY or len(b) < 16:
             why = 'record %d' % t
@@ -507,28 +513,37 @@ def countdown(up, fx, instances, out, unsupported):
         ck = (struct.unpack_from('<H', b, 4)[0], struct.unpack_from('<H', b, 8)[0])
         te = struct.unpack_from('<i', b, 12)[0]
         n = flat.get(ck)
-        if n is None or n not in ir_of or (light is not None and n != light) or \
-                not 0 <= te < len(fx['effect_index']):
-            why = 'an apply to another or a missing instance'
+        if n is None or n not in ir_of or not 0 <= te < len(fx['effect_index']):
+            why = 'an apply to a missing instance'
             break
         for t2, b2 in _all_records(fx, te):
-            if t2 == NODE and len(b2) >= 24 and struct.unpack_from('<i', b2, 4)[0] == TEXFLIP and light is None:
-                if struct.unpack_from('<f', b2, 16)[0] != 0.0 or struct.unpack_from('<i', b2, 8)[0] < 0:
-                    why = 'a TexFlip that runs'
+            if t2 == NODE and len(b2) >= 24 and struct.unpack_from('<i', b2, 4)[0] == TEXFLIP and n not in lights:
+                s0, fps, d = struct.unpack_from('<i', b2, 8)[0], *struct.unpack_from('<2f', b2, 16)
+                if fps != 0.0 or s0 < 0 or (start is not None and (s0, d) != (start, dur)) or frames:
+                    why = 'a TexFlip that runs, or lights that differ'
                     break
-                light, start = n, struct.unpack_from('<i', b2, 8)[0]
-            elif t2 in (SIGNAL, SIGNAL8) and len(b2) >= 12 and light is not None and \
+                lights.append(n)
+                start, dur = s0, d
+            elif t2 in (SIGNAL, SIGNAL8) and len(b2) >= 12 and n in lights and \
                     struct.unpack_from('<i', b2, 4)[0] == 2:
-                frames.append(struct.unpack_from('<f', b2, 8)[0])
+                f = struct.unpack_from('<f', b2, 8)[0]
+                if not frames or frames[-1][0] != now:
+                    frames.append((now, f, []))
+                elif frames[-1][1] != f:
+                    why = 'lights given different frames'
+                    break
+                frames[-1][2].append(n)
             else:
                 why = 'record %d in an applied effect' % t2
                 break
         if why:
             break
-    if light is None or not frames or why or len(frames) > 180 // COUNTDOWN_STEP + 1:
-        if light is not None or why:
+    if not lights or not frames or why or len(frames) > 180 // COUNTDOWN_STEP + 1 or \
+            any(sorted(f[2]) != sorted(lights) for f in frames):
+        if lights or why:
             unsupported.append({'source': 'og:%s.WFX:effect:%d' % (up, COUNTDOWN_EFFECT),
-                                'what': 'the countdown\'s effect: %s: not run (OG.md 30.4)' % (why or 'no frames')})
+                                'what': 'the countdown\'s effect: %s: not run (OG.md 30.4)' %
+                                        (why or 'no frames, or a light not signalled at each step')})
         return None
     chunk = out.scripts or {'scripts': [], 'bindings': []}
     src = 'og:%s.WFX:effect:%d' % (up, COUNTDOWN_EFFECT)
@@ -538,25 +553,89 @@ def countdown(up, fx, instances, out, unsupported):
             if sc['calls'] == calls:
                 return k
         chunk['scripts'].append({'calls': calls, 'source': src})
-        out.provenance.setdefault('scripts', []).append({'id': src, 'src': {'event': event, 'instance': light}})
+        out.provenance.setdefault('scripts', []).append({'id': src, 'src': {'event': event,
+                                                                             'instance': lights[0]}})
         return len(chunk['scripts']) - 1
-    me = {'instance': ir_of[light]}
-    if any(bd['instance'] == ir_of[light] for bd in chunk['bindings']):
+    if any(bd['instance'] == ir_of[n] for bd in chunk['bindings'] for n in lights):
         unsupported.append({'source': src, 'what': 'the start lights hold a script of their own: not run (OG.md '
-                                                   '29.4)'})
+                                                   '30.4)'})
         return None
     k = script([['MakeObject', {'InstId': 'self'}],
                 ['AddTexFlip', {'InstId': 'self', 'Type': 0, 'StartId': start, 'Speed': tricky_scripts._hex(0.0)}]],
                'focus')
-    chunk['bindings'].append({'instance': ir_of[light], 'focus': k})
+    for n in lights:
+        chunk['bindings'].append({'instance': ir_of[n], 'focus': k})
     chunk['bindings'].sort(key=lambda bd: bd['instance'])
+
+    def signals(f):
+        return [['Signal', {'InstId': {'instance': ir_of[n]}, 'Signal': TEXFLIP_SET, 'Arg': tricky_scripts._hex(f)}]
+                for n in lights]
     steps = []
-    for j, f in enumerate(frames):
-        k = script([['Signal', {'InstId': me, 'Signal': TEXFLIP_SET, 'Arg': tricky_scripts._hex(f)}]], 'countdown')
-        steps.append({'left': COUNTDOWN_STEP * (len(frames) - 1 - j), 'script': k})
+    for j, (_, f, _) in enumerate(frames):
+        steps.append({'left': COUNTDOWN_STEP * (len(frames) - 1 - j), 'script': script(signals(f), 'countdown')})
+    after = int(round((dur - frames[-1][0]) * 60.0)) if dur and dur > 0 else 0
+    if 0 < after <= COUNTDOWN_AFTER_MAX:     # the TexFlip's end: the material's own texture (frame 0), lights off
+        steps.append({'left': -after, 'script': script(signals(0.0), 'countdown')})
     out.scripts = chunk
     return {'kind': 'countdown', 'steps': steps, 'source': src,
-            'instance': out.provenance['instances'][ir_of[light]]['id']}
+            'instance': out.provenance['instances'][ir_of[lights[0]]]['id']}
+
+
+COMBO_START2 = 130              # SSX 3's kAnimComboSignal_Start2 (cAnimComboNode::signal): OG's AnimCombo signal 3
+
+
+def hit_scripts(up, fx, instances, out, anims, unsupported):
+    """The own-hit animations (round OM2, fork issue #69; OG.md 31.4) as collide scripts bound to their instances,
+    which report hits (IR 1.30): @p anims, ogbehaviours.hit_anims'. 'combo2': Signal 130 to the instance itself (OG's
+    AnimCombo signal 3, 0x19eb80: the second part from from2 unless it runs; SSX 3's cAnimComboNode::signal does the
+    same), the AnimCombo its focus script made; 'anim': the AnimObject record translated as a start chain's
+    (MakeAnimObject on itself). A rider's contact runs the script (SSX 3's collide event), in the simulation."""
+    if not anims:
+        return
+    flat = {(cell, k): n for n, (cell, k, _) in enumerate(instances)}
+    sid = {'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k): n for n, (cell, k, _) in enumerate(instances)}
+    ir_of = {}
+    for i, p in enumerate(out.provenance['instances']):
+        n = sid.get(p['id'])
+        if n is not None and n not in ir_of:
+            ir_of[n] = i
+    chunk = out.scripts or {'scripts': [], 'bindings': []}
+    s = adapt(fx, instances)
+    left = {}
+    for ck, (kind, e) in sorted(anims.items(), key=lambda kv: flat[kv[0]]):
+        n = flat[ck]
+        if n not in ir_of:
+            continue
+        if kind == 'combo2':
+            calls = [['Signal', {'InstId': 'self', 'Signal': COMBO_START2, 'Arg': tricky_scripts._hex(0.0)}]]
+        else:
+            recs = [r for r in s['effects'][e] if struct.unpack_from('<i', r, 0)[0] == T_NODE]
+            ch = tricky_scripts.translate(dict(s, effects=s['effects'] + [recs]), len(s['effects']), n)
+            if ch.fail or ch.later or not ch.calls:
+                left['an own-hit animation that does not translate'] = \
+                    left.get('an own-hit animation that does not translate', 0) + 1
+                continue
+            calls = [[f, {k: ('self' if k == 'InstId' else v) for k, v in a.items()}] for f, a in ch.calls]
+        src = 'og:%s.WFX:effect:%d' % (up, e)
+        for k, sc in enumerate(chunk['scripts']):
+            if sc['calls'] == calls:
+                break
+        else:
+            k = len(chunk['scripts'])
+            chunk['scripts'].append({'calls': calls, 'source': src})
+            out.provenance.setdefault('scripts', []).append({'id': src, 'src': {'event': 'collide', 'instance': n}})
+        bind = [bd for bd in chunk['bindings'] if bd['instance'] == ir_of[n]]
+        if bind and 'collide' in bind[0]:
+            left['an own-hit animation on an instance with a collide script'] = \
+                left.get('an own-hit animation on an instance with a collide script', 0) + 1
+        elif bind:
+            bind[0]['collide'] = k
+        else:
+            chunk['bindings'].append({'instance': ir_of[n], 'collide': k})
+            chunk['bindings'].sort(key=lambda bd: bd['instance'])
+    for what, c in sorted(left.items()):
+        unsupported.append({'source': 'og:%s.WFX:hit-effects' % up, 'what': '%d %s: not run (OG.md 31.4)' % (c, what)})
+    out.scripts = chunk if chunk['scripts'] else out.scripts
 
 
 def _all_records(fx, e):

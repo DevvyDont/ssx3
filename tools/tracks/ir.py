@@ -89,6 +89,8 @@ SCHEMA_148 = "1.48.0"        # written when a toggle has `rearm` or no actions, 
                              # 2000's buttons and start lights; round OM, IR.md 55)
 SCHEMA_149 = "1.49.0"        # written when scripts.json has `functions` (global world-script functions SSX 3 runs by
                              # name: the countdown's StartlightBegin / StartgateOpen; round TK, IR.md 56)
+SCHEMA_150 = "1.50.0"        # written when a countdown step runs after the gate (`left` below 0: SSX 2000's start
+                             # lights off 4.5 s after the go; round OM2, IR.md 57)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -548,6 +550,12 @@ def _has_149(ir):
     return bool((ir.scripts or {}).get("functions"))
 
 
+def _has_150(ir):
+    """Whether the IR uses schema 1.50 (IR.md 57): a countdown step after the gate (`left` < 0)."""
+    return any(b.get("kind") == "countdown" and any(x.get("left", 0) < 0 for x in b.get("steps", []))
+               for b in (ir.behaviours or {}).get("behaviours", []))
+
+
 def _has_147(ir):
     """Whether the IR uses schema 1.47 (IR.md 54): sounds.json with `force_hits`."""
     return bool((ir.sounds or {}).get("force_hits"))
@@ -607,7 +615,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_149 if _has_149(ir) else SCHEMA_148 if _has_148(ir) else SCHEMA_147 if _has_147(ir) else \
+    m["schema"] = SCHEMA_150 if _has_150(ir) else SCHEMA_149 if _has_149(ir) else SCHEMA_148 if _has_148(ir) else \
+        SCHEMA_147 if _has_147(ir) else \
         SCHEMA_146 if _has_146(ir) else SCHEMA_145 if _has_145(ir) else SCHEMA_144 if _has_144(ir) else \
         SCHEMA_143 if _has_143(ir) else \
         SCHEMA_142 if _has_142(ir) else SCHEMA_141 if _has_141(ir) else \

@@ -248,6 +248,35 @@ def rollers(fx, instances):
     return out
 
 
+ANIM, COMBO = 256, 258          # AnimObject (0x19cc48) and AnimCombo (0x19e7d0)
+COMBO_START2 = 3                # AnimCombo's signal 3 (0x19eb80): the second part from from2, once (SSX 3's 130)
+
+
+def hit_anims(fx, instances):
+    """{(cell, index): (kind, effect)} of the solid objects whose own hit runs an animation and nothing else but its
+    sounds (round OM2, fork issue #69; OG.md 31.4): kind 'combo2' a signal 3 to the AnimCombo its start chain made
+    (Megaplex's 13 `movingbarrierpad`: the pad's dip, frames 121-195), 'anim' one AnimObject node (the 2
+    `PinBallFlipper`s: the flip). Carried as SSX 3 collide scripts (ogscripts.hit_scripts; the instances report hits,
+    IR 1.30), so a rider's contact runs them inside the simulation, as OG's hit chain (run at each hit, no
+    Debounce) does."""
+    out = {}
+    for cell, k, ins in instances:
+        e = _hit_effect(fx, ins)
+        if e < 0 or not ins['flags'] & F_SOLID:
+            continue
+        recs = [(t, b) for t, b in records(fx, e) if t != SOUND]
+        if len(recs) != 1:
+            continue
+        t, b = recs[0]
+        start = fx['slots'][ins['slots']][0]
+        if t == SIGNAL and len(b) >= 8 and _i(b, 4) == COMBO_START2 and start >= 0 and \
+                any(n == COMBO for n, _ in nodes(records(fx, start))):
+            out[(cell, k)] = ('combo2', e)
+        elif t == NODE and len(b) >= 32 and _i(b, 4) == ANIM:
+            out[(cell, k)] = ('anim', e)
+    return out
+
+
 def _rows(ins):
     m = ins['matrix']
     return m, [m[0:3], m[4:7], m[8:11]]
@@ -428,11 +457,15 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
         for kind, _ in nodes(records(fx, te)):
             if kind in FORCE_NODES:
                 started['%s started on another object by a hit' % FORCE_NODES[kind]] += 1
+    anims = hit_anims(fx, instances)
     for cell, k, ins in instances:
         if not ins['flags'] & F_HITS or ins['method'] == M_NONE or not 0 <= ins['slots'] < len(fx['slots']):
             continue                # no hit report or no collision: its hit effect never runs
         e = fx['slots'][ins['slots']][HIT_SLOT]
         if e < 0:
+            continue
+        if (cell, k) in anims and sid(cell, k) in ir_ids:
+            mapped['an animation on its own hit (a collide script)'] += 1     # ogscripts.hit_scripts
             continue
         recs, gated = ungated(records(fx, e))
         own_later = dead_later(e) if gated and not dead(e) else None

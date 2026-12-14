@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 60   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 61   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -139,6 +139,8 @@ COMPILER_VERSION = 60   # bumped when the output for the same IR changes (2: T2'
                         # 2000's buttons and start lights; round OM, COMPILER.md 54)
                         # 60: IR 1.49's global functions (the countdown's StartlightBegin / StartgateOpen) as a
                         # global script of section 0 (TK, COMPILER.md 55): the Tricky worlds with start lights
+                        # 61: the behaviour member's version 26: IR 1.50's countdown steps after the gate (SSX 2000's
+                        # start lights off; round OM2, COMPILER.md 56)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
@@ -388,7 +390,7 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 24
+BEH_MAGIC, BEH_VERSION = b"PCTB", 26
 BEH_HEADER = struct.Struct("<4s18I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
@@ -519,7 +521,8 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
     BEH_RULE_MOVING_GROUND_NO_FX (IR 1.46, COMPILER.md 51), version 24: a toggle target adds f32 its group's rearm
     (s after a start before a hit starts it again; 0 once; IR 1.48, round OM) and the member ends with u32 the
     countdown's step count and its steps (i32 the AI's countdown ticks left, u32 the compiled script id, u32 the
-    handle of the instance it runs on).
+    handle of the instance it runs on), version 26: version 24's layout, a step's ticks left below 0 (-600..-1: race
+    ticks after the gate; IR 1.50, round OM2).
     @p scripts_of: a toggle script's IR index -> its compiled index (world_scripts' stats["toggle_scripts"]).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
@@ -649,7 +652,8 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
     first = passes_cp or bool(rules & BEH_RULE_HIT_SCRIPT_FIRST)     # version 20 (19's layout)
     speeds = first or any(t[13] or t[14] for t in triggers)
     delays = speeds or any(t[3] or t[4] != BEH_NONE for t in targets)
-    ver = BEH_VERSION if rearm else 23 if centred else 22 if still else 21 if passes_cp else 20 if first else \
+    ver = BEH_VERSION if any(c[0] < 0 for c in countdown) else 24 if rearm else 23 if centred else 22 if still else \
+        21 if passes_cp else 20 if first else \
         19 if speeds else \
         18 if delays else \
         17 if rules & (BEH_RULE_RESET_OWN_PATH | BEH_RULE_RESET_MOVING) or \

@@ -640,11 +640,11 @@ def check_behaviours(ir, errs, info):
             st = v.get("steps")
             if _schema(ir) < (1, 48) or not isinstance(st, list) or not st or any(
                     not isinstance(x, dict) or set(x) != {"left", "script"} or type(x["left"]) is not int or
-                    not 0 <= x["left"] <= 180 or type(x["script"]) is not int or
+                    not (-600 if _schema(ir) >= (1, 50) else 0) <= x["left"] <= 180 or type(x["script"]) is not int or
                     not 0 <= x["script"] < len((ir.scripts or {}).get("scripts", [])) for x in st) or \
                     v.get("instance") not in ids:
-                errs.append("%s: steps (IR 1.48): {left: 0..180 AI ticks, script: an index into scripts.json}; "
-                            "instance: the one they run on" % e)
+                errs.append("%s: steps (IR 1.48): {left: 0..180 AI ticks (IR 1.50: -600..180, below 0 the ticks after "
+                            "the gate), script: an index into scripts.json}; instance: the one they run on" % e)
         elif kind == "lap_gate":
             if not isinstance(v.get("passes"), int) or isinstance(v.get("passes"), bool) or v["passes"] < 2:
                 errs.append("%s: passes >= 2" % e)
