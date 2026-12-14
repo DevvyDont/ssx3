@@ -42,7 +42,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 20           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 21           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -88,6 +88,10 @@ IMPORTER_VERSION = 20           # 1: the first slice (round T7A): terrain, light
                                 # 20: round TF2 (OG.md 28): a solid Cracked pane's parts are walls (IR 1.45: OG's
                                 # solid response answers every contact, 0x10fe48), the SplinePath owners' models
                                 # turned y up to z up as OG draws the copies (0x1e7c18: Snow Dream's chairs)
+                                # 21: round OM (OG.md 30): the UVScroll phases on the PS2's frame count
+                                # (Megaplex's billboards), the flipbooks as materials' `flip` and the TexFlip
+                                # chains, the buttons (toggles of no actions, `rearm`) and the start lights
+                                # (`countdown`; IR 1.48)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -375,6 +379,15 @@ def build(track, keep_shown=frozenset()):
     out.scripts = ogscripts.build(up, wfx.read(track.member('.wfx')),
                                   list(ogobjects.instances(track.member('.wdf'), w)), out, unsupported, starts,
                                   ogbehaviours.rollers(fx_, inst_), crk)
+    lights = ogscripts.countdown(up, fx_, inst_, out, unsupported)     # round OM: the start lights (OG.md 30.4)
+    if lights:
+        beh.append(lights)
+    idle = [b for b in beh if b['kind'] == 'toggle' and not b['actions'] and 'script' not in b]
+    for b in idle:
+        beh.remove(b)           # a button whose applied effects start nothing SSX 3 runs (OG.md 30.3)
+    if idle:
+        unsupported.append({'source': 'og:%s.WFX:hit-effects' % up, 'what': '%d button(s) whose applied effects start '
+                                                                         'nothing: not run (OG.md 30.3)' % len(idle)})
     if beh:
         out.behaviours = {'behaviours': beh}
     track.stats['behaviours'] = dict(mapped)

@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 58   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 59   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -135,6 +135,8 @@ COMPILER_VERSION = 58   # bumped when the output for the same IR changes (2: T2'
                         # COMPILER.md 52): Tokyo Megaplex's worlds, SSX 2000's Megaplex
                         # 58: the sound member's version 4: IR 1.47's force hits (Tricky's boost volumes' hit
                         # sounds; MX2, COMPILER.md 53): Tokyo Megaplex's and Merqury City's worlds
+                        # 59: the behaviour member's version 24: IR 1.48's toggle rearm and countdown steps (SSX
+                        # 2000's buttons and start lights; round OM, COMPILER.md 54)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
@@ -384,7 +386,7 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 23
+BEH_MAGIC, BEH_VERSION = b"PCTB", 24
 BEH_HEADER = struct.Struct("<4s18I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
@@ -512,7 +514,10 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
     COMPILER.md 47), version 21: version 19's layout with rule BEH_RULE_PASS_CHECKPOINTS (the world view's
     `pass_checkpoints`: mode_view; COMPILER.md 48), version 22: version 19's layout with rule BEH_RULE_STILL_GROUND
     (IR 1.44, COMPILER.md 49), version 23: version 19's layout with rules BEH_RULE_START_CENTRED and
-    BEH_RULE_MOVING_GROUND_NO_FX (IR 1.46, COMPILER.md 51).
+    BEH_RULE_MOVING_GROUND_NO_FX (IR 1.46, COMPILER.md 51), version 24: a toggle target adds f32 its group's rearm
+    (s after a start before a hit starts it again; 0 once; IR 1.48, round OM) and the member ends with u32 the
+    countdown's step count and its steps (i32 the AI's countdown ticks left, u32 the compiled script id, u32 the
+    handle of the instance it runs on).
     @p scripts_of: a toggle script's IR index -> its compiled index (world_scripts' stats["toggle_scripts"]).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
@@ -537,7 +542,9 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
     if not vols and not beh and not rules and not clock and not medals[0]:
         return None
     forces, triggers, cracked, pickups, force_tris = b"", [], b"", b"", b""
-    targets = []                        # (handle, group, actions, delay bits): packed once the version is known
+    targets = []                        # (handle, group, actions, delay bits, script, rearm bits): packed once the
+    countdown = []                      # version is known; (ticks left, script id, the handle it runs on): the
+                                        # countdown's steps (v24)
     nf = nt = ng = nc = npk = nftri = 0
     passes, lap, marker = 0, 0.0, 0.0
     ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
@@ -578,7 +585,8 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
                 nt += 1
             k = (scripts_of or {}).get(b["script"]) if "script" in b else None
             for h in hs:
-                targets.append((h, group, acts, int(b.get("delay", "00000000"), 16), BEH_NONE if k is None else k << 8))
+                targets.append((h, group, acts, int(b.get("delay", "00000000"), 16), BEH_NONE if k is None else k << 8,
+                                int(b.get("rearm", "00000000"), 16)))
                 ng += 1
             for i in b["instances"]:
                 group_of[i] = group
@@ -606,6 +614,12 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
             part = [b["part"]] + [int(x, 16) for x in b["part_box"] + b["spin_box"]] if "part" in b else [-1] + [0] * 12
             pickups += struct.pack("<i12I", *part)
             npk += 1
+        elif b["kind"] == "countdown":
+            hs = (handles_of or {}).get(ids[b["instance"]], [])
+            for x in b["steps"] if hs else []:      # the lights in this mode's world
+                k = (scripts_of or {}).get(x["script"])
+                if k is not None:
+                    countdown.append((x["left"], k << 8, hs[0]))
         elif b["kind"] == "lap_gate":
             passes, lap = b["passes"], lap_length(ir.race)
             marker = I.hexf(b.get("marker_left", "00000000"))
@@ -626,22 +640,26 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
         ntri += len(vt)
     # version 17's, 18's and 19's features only where used: the other worlds' members stay version 16 / 17 / 18, byte
     # for byte
-    centred = bool(rules & (BEH_RULE_START_CENTRED | BEH_RULE_MOVING_GROUND_NO_FX))  # version 23 (19's layout)
+    rearm = bool(countdown) or any(t[5] for t in targets)          # version 24 (23's, a target's rearm, steps)
+    centred = rearm or bool(rules & (BEH_RULE_START_CENTRED | BEH_RULE_MOVING_GROUND_NO_FX))  # version 23 (19's)
     still = centred or bool(rules & BEH_RULE_STILL_GROUND)          # version 22 (19's layout)
     passes_cp = still or bool(rules & BEH_RULE_PASS_CHECKPOINTS)     # version 21 (19's layout)
     first = passes_cp or bool(rules & BEH_RULE_HIT_SCRIPT_FIRST)     # version 20 (19's layout)
     speeds = first or any(t[13] or t[14] for t in triggers)
     delays = speeds or any(t[3] or t[4] != BEH_NONE for t in targets)
-    ver = BEH_VERSION if centred else 22 if still else 21 if passes_cp else 20 if first else 19 if speeds else \
+    ver = BEH_VERSION if rearm else 23 if centred else 22 if still else 21 if passes_cp else 20 if first else \
+        19 if speeds else \
         18 if delays else \
         17 if rules & (BEH_RULE_RESET_OWN_PATH | BEH_RULE_RESET_MOVING) or \
         any(b["kind"] == "force" and b.get("random") for b in beh) else 16
     triggers = b"".join(struct.pack("<12I3I" if speeds else "<12II", *(t if speeds else t[:13])) for t in triggers)
-    targets = b"".join(struct.pack("<5I" if delays else "<3I", *(t if delays else t[:3])) for t in targets)
+    targets = b"".join(struct.pack("<6I" if rearm else "<5I" if delays else "<3I",
+                                   *(t if rearm else t[:5] if delays else t[:3])) for t in targets)
+    steps = struct.pack("<I", len(countdown)) + b"".join(struct.pack("<iII", *c) for c in countdown) if rearm else b""
     out = BEH_HEADER.pack(BEH_MAGIC, ver, len(vols), nf, nt, ng, passes, int(I.fhex(lap), 16) if passes else 0,
                           rules, int(I.fhex(marker), 16) if passes else 0, ntri + nftri, nc, npk, clock, *medals,
                           int(cu["early"], 16), int(cu["offset"], 16))
-    return out + resets + forces + triggers + targets + tris + force_tris + cracked + pickups
+    return out + resets + forces + triggers + targets + tris + force_tris + cracked + pickups + steps
 
 
 def mode_view(ir, modes):
@@ -1091,9 +1109,11 @@ def _target(v, owner):
 
 
 def toggle_scripts(ir):
-    """The scripts the IR's toggles run when their groups start (IR 1.35 `script`), in order."""
-    return sorted({b["script"] for b in (ir.behaviours or {}).get("behaviours", [])
-                   if b.get("kind") == "toggle" and "script" in b})
+    """The unbound scripts the IR's behaviours run: its toggles' when their groups start (IR 1.35 `script`) and its
+    countdown's steps (IR 1.48), in order."""
+    beh = (ir.behaviours or {}).get("behaviours", [])
+    return sorted({b["script"] for b in beh if b.get("kind") == "toggle" and "script" in b} |
+                  {x["script"] for b in beh if b.get("kind") == "countdown" for x in b["steps"]})
 
 
 def script_targets(ir, calls=ANIM_CALLS):

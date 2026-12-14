@@ -70,6 +70,7 @@ RECORD_NAMES = {0: 'node', 1: 'particle', 2: 'signal', 3: 'wait', 4: 'speed test
 BOOST, LAPBOOST, RANDOMBOOST, ZBOOST = 7, 15, 16, 18
 FORCE_NODES = {BOOST: 'Boost', LAPBOOST: 'LapBoost', RANDOMBOOST: 'RandomBoost', ZBOOST: 'ZBoost'}
 STATE, STATE_DEAD = 5, 2
+DEBOUNCE = 2                    # OG's Debounce node (0x126a10): +8 f32 s; 0 or less never ends (a button's lockout)
 ROLLER = 0                  # Roller (848 bytes, init 0x1243d0): a rigid body a rider knocks (OG.md 21.3)
 MESHANIM = 20               # cMeshAnim (0x12d4f8): the debris a breakable's hit applies to its hidden junk twin
 ZBOOST_SNAP = 40000.0       # cm: 0x128450 compares the gap below the target with gp-29868 (0x2c1b44 = 40,000.0)
@@ -368,6 +369,7 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
     out, mapped, other, started = [], Counter(), Counter(), Counter()
     toggles = {}                    # target (cell, k) -> [trigger boxes], in the instances' order
     debris = {}                     # a breakable's own toggle -> [(junk twin (cell, k), its cMeshAnim effect)]
+    buttons = []                    # (trigger, source, its id, name, the Debounce's s, [((cell, k), effect, 'button')])
     rolls = {}                      # a speed-tested own toggle -> [((cell, k), its effect, 'gated')]: its Roller
 
     def ungated(recs):
@@ -475,6 +477,19 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
                 mapped[PICKUPS[t]] += 1
                 prov.setdefault('behaviours', []).append({'id': me, 'src': {'name': nm, 'node': PICKUPS[t],
                                                                             'effect': e, 'record': t}})
+        # a button (round OM; OG.md 30.3): a Debounce on the trigger itself, then applies that start animations
+        # and signal them (Megaplex's ramps, pillars, flippers and their buttons): a toggle of no actions whose
+        # start script is the applied effects, started again by a hit once the Debounce has ended (`rearm`)
+        db = [b for kind, b in nodes(recs) if kind == DEBOUNCE and len(b) >= 8]
+        items = []
+        if db and recs[0][0] == NODE and _i(recs[0][1], 4) == DEBOUNCE and not picks and not is_dead and \
+                starts is not None:     # (a wait's later records: listed above)
+            for t, b in recs:
+                if t == APPLY and len(b) >= 12:
+                    tc, ti, te = struct.unpack_from('<H', b, 0)[0], struct.unpack_from('<H', b, 4)[0], _i(b, 12)
+                    if sid(tc, ti) in ir_ids and 0 <= te < len(fx['effect_index']) and not dead(te) and \
+                            dead_later(te) is None:
+                        items.append(((tc, ti), te, 'button'))
         for kind, b in nodes(recs):
             if kind in FORCE_NODES:
                 d, target, rate, flat, zt, snap, d2 = _force(kind, b)
@@ -527,6 +542,8 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
                     '0x12b788, 0x12b520 (Tricky\'s 0x145458, 0x145808, 0x1455a0)' % SERIAL}})
             elif kind == CRACKED and not ins['flags'] & F_SOLID:
                 other['node 14 (Cracked) on a hit-only pane under a ride surface (OG.md 25)'] += 1
+            elif kind == DEBOUNCE and items:
+                pass                    # a button's lockout: its toggle's rearm (below)
             elif not (kind == STATE and is_dead and (picks or me in ir_ids)):
                 other['node %d (%s)' % (kind, NODE_NAMES.get(kind, '?'))] += 1
         if (is_dead or any(t == APPLY for t, _ in recs)) and nm in keep_shown:
@@ -552,6 +569,12 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
                 for t, b in now:
                     if t == APPLY and len(b) >= 12:
                         apply_to(t, b, ins, src, me, gate)
+        if items:
+            buttons.append((ins, src, me, nm, _f(db[0], 8), items))
+            for t, b in recs:
+                if t == APPLY and len(b) >= 12:
+                    apply_to(t, b, ins, src, me, None)      # the forces it would start, listed
+            continue
         for t, b in recs:
             if t == APPLY and len(b) >= 12:
                 apply_to(t, b, ins, src, me, None)
@@ -588,6 +611,21 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
             starts.append((t, items))
             if len(applied) > 1:
                 other['a toggle whose triggers apply %d different effects (the first runs)' % len(applied)] += 1
+    for ins, src, who, nm, rearm, items in buttons:
+        centre, axes = _trigger_box(ins, fx, models)
+        tids = []
+        for ck, _, _ in items:
+            if sid(*ck) not in tids:
+                tids.append(sid(*ck))
+        t = {'kind': 'toggle', 'actions': [], 'instances': tids,
+             'triggers': [{'centre': centre, 'axes': axes, 'instance': who}], 'source': src}
+        if rearm > 0:
+            t['rearm'] = _h(rearm)      # IR 1.48: a hit starts it again once its Debounce has ended
+        out.append(t)
+        starts.append((t, items))
+        mapped['button (a toggle started again after its Debounce)' if rearm > 0 else 'button (once)'] += 1
+        prov.setdefault('behaviours', []).append({'id': who, 'src': {
+            'name': nm, 'node': 'Debounce + apply', 'rearm': 'og:%s:elf:0x126a10 Debounce (+8 s)' % SERIAL}})
     for what, n in sorted((other + started).items()):
         unsupported.append({'source': 'og:%s.WFX:hit-effects' % up,
                             'what': '%d hit effect item(s): %s: not run (OG.md 15)' % (n, what)})

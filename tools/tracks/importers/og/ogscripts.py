@@ -62,6 +62,8 @@ STATE_DEAD = 2                  # its argument 2: DeadNode (0x1226c0), SSX 3's M
 ANIM, DELTA, COMBO = 256, 257, 258
 MESHANIM = 20                   # OG's cMeshAnim node (0x12d4f8) = Tricky's N_MESHANIM
 ROLLER, UVSCROLL = 0, 10        # OG's Roller (0x1243d0) and UVScroll (0x128748): Tricky's records 4 bytes earlier
+TEXFLIP = 11                    # OG's TexFlip (0x129690) = Tricky's N_TEXFLIP (round OM: _texflip)
+TEXFLIP_RANDOM = -2             # its start -2: a random frame at each step (0x129888 +0x48), which SSX 3 has not
 HIT_SLOT = 1
 MESHANIM_VELSCALE = 0.8         # gp-29784 (0x2c1b98): OG's fixed scale of the contact term (0x12d6cc)
 BACKWARDS = 4                   # OG +10 / Tricky +40: plays backwards
@@ -76,11 +78,75 @@ DEBOUNCE = 2                    # OG's Debounce node (0x126a10): the SplinePath'
 SPLINE_ORIENT = {0: 3, 1: 2, 2: 1, 3: 0}
 SPLINE_WRAP = 1                 # OG's sequence (+12; 0x1e71c4): 0 ends, 1 wraps, 2 bounces, 3 stops; SSX 3's wraps
 KMH_PER_MS = 3.6                # OG's speed (+24) x 100 / 60 cm a frame (0x1e6c84) = m/s; SSX 3's Speed is km/h
+TICK = struct.unpack('<f', struct.pack('<f', 1.0 / 60.0))[0]    # gp-0x74A4: the UVScroll timer's step (0x1288c0)
 
 
 def _rec(typ, payload):
     """A Tricky record: i32 type, i32 size, the payload."""
     return struct.pack('<ii', typ, 8 + len(payload)) + payload
+
+
+def _f32(x):
+    """@p x rounded to float32, to nearest (the PC's SSE)."""
+    return struct.unpack('<f', struct.pack('<f', x))[0]
+
+
+def _f32_chop(x):
+    """@p x rounded to float32 toward zero (the PS2's FPU, which never rounds up)."""
+    r = _f32(x)
+    if abs(r) > abs(x):
+        bits = struct.unpack('<I', struct.pack('<f', r))[0] - 1
+        r = struct.unpack('<f', struct.pack('<I', bits))[0]
+    return r
+
+
+def _ticks(limit, add):
+    """The timer's steps until it reaches @p limit (0x1288c0: time += 1/60, then time >= limit), summing with
+    @p add, and the sums before and at that step."""
+    t, n = 0.0, 0
+    while True:
+        prev, t, n = t, add(t + TICK), n + 1
+        if t >= limit:
+            return n, prev, t
+
+
+def ps2_time(limit):
+    """A UVScroll phase length @p limit (s) the PC's timer (SSE, round to nearest) ends on the PS2's frame (round
+    toward zero; round OM, fork issue #66: Megaplex's flipping billboards, TimeOn 0.5 of a two-image texture, end 29
+    frames in on the PC, 1/60 short of the next image, and drift): the PS2's count of 1/60 steps, as the midpoint
+    between the PC's sums before and at that count. @p limit itself when the counts agree or it is 0."""
+    if not limit > 0.0 or limit > 600.0:
+        return limit
+    n, _, _ = _ticks(limit, _f32_chop)
+    if _ticks(limit, _f32)[0] == n:
+        return limit
+    t = 0.0
+    for _ in range(n - 1):
+        t = _f32(t + TICK)
+    return _f32((t + _f32(t + TICK)) / 2)
+
+
+def _uvscroll(b):
+    """OG UVScroll record @p b (header included) -> Tricky's node record: the kind, then the fields as Tricky's;
+    the phases of a mode that runs at a constant speed (0 and 2; 1 eases) on the PS2's frames (ps2_time)."""
+    kind, mode, u, v, on, off, dur = struct.unpack_from('<2i5f', b, 4)
+    if mode in (0, 2):
+        on, off = ps2_time(on), ps2_time(off)
+    return _rec(T_NODE, struct.pack('<2i5f', kind, mode, u, v, on, off, dur))
+
+
+def _texflip(b):
+    """OG TexFlip record @p b (header included; 0x129690: +8 the start frame, below 0 a random one (ceil(rand x 7)),
+    +12 unused, +16 frames a second, +20 the duration in s, 0 for ever) -> Tricky's node record (+12 start, +16
+    backwards, +20 fps, +24 duration, +28 mode): OG's update (0x129888) steps forward and wraps to frame 0, SSX 3's
+    kTexFlip_Sequence (a negative StartId picks a random start); or None (start -2, short)."""
+    if len(b) < 24:
+        return None
+    start, fps, dur = struct.unpack_from('<i', b, 8)[0], struct.unpack_from('<f', b, 16)[0], \
+        struct.unpack_from('<f', b, 20)[0]
+    if start == TEXFLIP_RANDOM:
+        return None
+    return _rec(T_NODE, struct.pack('<3iffi', TEXFLIP, max(start, -1), 0, fps, dur, 0))
 
 
 def _anim(kind, b):
@@ -154,7 +220,11 @@ def adapt(fx, instances, rollers=None, shared=None):
             r = None
             if t == NODE and len(b) >= 8 and struct.unpack_from('<i', b, 4)[0] in (ANIM, DELTA, COMBO):
                 r = _anim(struct.unpack_from('<i', b, 4)[0], b)
-            elif t == NODE and len(b) >= 32 and struct.unpack_from('<i', b, 4)[0] in (ROLLER, UVSCROLL):
+            elif t == NODE and len(b) >= 32 and struct.unpack_from('<i', b, 4)[0] == UVSCROLL:
+                r = _uvscroll(b)
+            elif t == NODE and len(b) >= 8 and struct.unpack_from('<i', b, 4)[0] == TEXFLIP:
+                r = _texflip(b)
+            elif t == NODE and len(b) >= 32 and struct.unpack_from('<i', b, 4)[0] == ROLLER:
                 r = _rec(T_NODE, b[4:32])       # the kind, then the fields as Tricky's (module note)
             elif t == NODE and len(b) >= 44 and struct.unpack_from('<i', b, 4)[0] == MESHANIM:
                 r = _rec(T_NODE, struct.pack('<i', MESHANIM) + b[8:44] + struct.pack('<f', MESHANIM_VELSCALE))
@@ -243,7 +313,8 @@ def build(up, fx, instances, out, unsupported, starts=(), rollers=None, cracked=
         if mi < 0:
             return False, False, 0, 0
         m = out.models[mi]
-        return any(nd.get('anim') for nd in m['nodes']), False, len(m['materials']), 0
+        flips = [len(out.materials[x]['flip']) for x in m['materials'] if 'flip' in out.materials[x]]
+        return any(nd.get('anim') for nd in m['nodes']), bool(flips), len(m['materials']), flips[0] if flips else 0
     before = len(unsupported)
     chunk, _ = tricky_scripts.build(up, s, ir_of.get, model_info, unsupported, out.provenance)
     for u in unsupported[before:]:      # Tricky's wording, OG's sources
@@ -257,7 +328,9 @@ def build(up, fx, instances, out, unsupported, starts=(), rollers=None, cracked=
     flat = {(cell, k): n for n, (cell, k, _) in enumerate(instances)}
     left = {}
 
-    def item_calls(ck, e, gated=False):
+    st = tricky_scripts.start_nodes(s)
+
+    def item_calls(ck, e, gated=False, button=False):
         """The calls effect @p e starts at once on instance @p ck (its animation nodes, debris and signals before its
         first wait; @p gated: the records after its speed test, a Roller among them: round T7Q), or None when it
         starts none, @p ck is not emitted or the records do not translate."""
@@ -281,10 +354,11 @@ def build(up, fx, instances, out, unsupported, starts=(), rollers=None, cracked=
                 what = 'record %d' % (typ - UNKNOWN) if typ >= UNKNOWN and typ < UNKNOWN_NODE else \
                     'node %d' % (typ - UNKNOWN_NODE) if typ >= UNKNOWN_NODE else 'record %d' % typ
                 left[what] = left.get(what, 0) + 1
-        if not anim or flat.get(ck) not in ir_of:
+        if not (anim or (button and now)) or flat.get(ck) not in ir_of:
             return None
         s2 = dict(s, effects=s['effects'] + [now])
-        ch = tricky_scripts.translate(s2, len(s['effects']), flat[ck])
+        # a button's signals (round OM) go to the node its target's start chain made (its AnimDelta)
+        ch = tricky_scripts.translate(s2, len(s['effects']), flat[ck], start_node=st.get if button else None)
         if ch.fail or ch.later:
             why = 'a start script that does not translate (%s)' % (ch.fail or ['a later step'])[0]
             left[why] = left.get(why, 0) + 1
@@ -309,7 +383,7 @@ def build(up, fx, instances, out, unsupported, starts=(), rollers=None, cracked=
         calls, srcs, n = [], [], None
         for item in items:
             ck, e = item[:2]
-            c = item_calls(ck, e, item[2:] == ('gated',))
+            c = item_calls(ck, e, item[2:] == ('gated',), item[2:] == ('button',))
             if c is None:
                 continue
             calls += c
@@ -397,6 +471,100 @@ def _og_records(fx, e):
         t, size = struct.unpack_from('<HH', fx['stream'], p)
         if t in (WAIT, SPEED_TEST):
             break
+        out.append((t, fx['stream'][p:p + size]))
+        p += size
+    return out
+
+
+COUNTDOWN_EFFECT = 0            # world effect 0 (0x2229e8 slot 0; called at 0x1022b4, a race-state method's)
+COUNTDOWN_STEP = 60             # AI ticks between SSX 3's countdown seconds (cCountdownHandler: 180, 120, 60, 0)
+TEXFLIP_SET = 301               # SSX 3's kTexFlipSignal_SetTexture (Tricky's TexFlip signal 2: SIGNALS)
+
+
+def countdown(up, fx, instances, out, unsupported):
+    """The start lights (round OM, the SSX (2000) half of fork issue #58; OG.md 30.4): world effect 0 applies a
+    TexFlip held on one frame (fps 0) to the lights' instance (Megaplex's `startlightshang_00`), then, after waits,
+    TexFlip signals 2 (the frame) to it. -> the lights' start script (bound, focus: MakeObject + AddTexFlip at the
+    start frame, speed 0) in @p out.scripts and the IR 1.48 behaviour `countdown`: one unbound script per frame
+    signal (Signal 301), run as SSX 3's countdown shows 3, 2, 1 and opens the gate, the last signal on the gate's
+    tick. None when the effect holds no such lights."""
+    if len(fx['effect_index']) <= COUNTDOWN_EFFECT:
+        return None
+    flat = {(cell, k): n for n, (cell, k, _) in enumerate(instances)}
+    sid = {'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k): n for n, (cell, k, _) in enumerate(instances)}
+    ir_of = {}
+    for i, p in enumerate(out.provenance['instances']):
+        n = sid.get(p['id'])
+        if n is not None and n not in ir_of:
+            ir_of[n] = i
+    light, start, frames, why = None, None, [], None
+    for t, b in _all_records(fx, COUNTDOWN_EFFECT):
+        if t == WAIT:
+            continue
+        if t != APPLY or len(b) < 16:
+            why = 'record %d' % t
+            break
+        ck = (struct.unpack_from('<H', b, 4)[0], struct.unpack_from('<H', b, 8)[0])
+        te = struct.unpack_from('<i', b, 12)[0]
+        n = flat.get(ck)
+        if n is None or n not in ir_of or (light is not None and n != light) or \
+                not 0 <= te < len(fx['effect_index']):
+            why = 'an apply to another or a missing instance'
+            break
+        for t2, b2 in _all_records(fx, te):
+            if t2 == NODE and len(b2) >= 24 and struct.unpack_from('<i', b2, 4)[0] == TEXFLIP and light is None:
+                if struct.unpack_from('<f', b2, 16)[0] != 0.0 or struct.unpack_from('<i', b2, 8)[0] < 0:
+                    why = 'a TexFlip that runs'
+                    break
+                light, start = n, struct.unpack_from('<i', b2, 8)[0]
+            elif t2 in (SIGNAL, SIGNAL8) and len(b2) >= 12 and light is not None and \
+                    struct.unpack_from('<i', b2, 4)[0] == 2:
+                frames.append(struct.unpack_from('<f', b2, 8)[0])
+            else:
+                why = 'record %d in an applied effect' % t2
+                break
+        if why:
+            break
+    if light is None or not frames or why or len(frames) > 180 // COUNTDOWN_STEP + 1:
+        if light is not None or why:
+            unsupported.append({'source': 'og:%s.WFX:effect:%d' % (up, COUNTDOWN_EFFECT),
+                                'what': 'the countdown\'s effect: %s: not run (OG.md 30.4)' % (why or 'no frames')})
+        return None
+    chunk = out.scripts or {'scripts': [], 'bindings': []}
+    src = 'og:%s.WFX:effect:%d' % (up, COUNTDOWN_EFFECT)
+
+    def script(calls, event):
+        for k, sc in enumerate(chunk['scripts']):
+            if sc['calls'] == calls:
+                return k
+        chunk['scripts'].append({'calls': calls, 'source': src})
+        out.provenance.setdefault('scripts', []).append({'id': src, 'src': {'event': event, 'instance': light}})
+        return len(chunk['scripts']) - 1
+    me = {'instance': ir_of[light]}
+    if any(bd['instance'] == ir_of[light] for bd in chunk['bindings']):
+        unsupported.append({'source': src, 'what': 'the start lights hold a script of their own: not run (OG.md '
+                                                   '29.4)'})
+        return None
+    k = script([['MakeObject', {'InstId': 'self'}],
+                ['AddTexFlip', {'InstId': 'self', 'Type': 0, 'StartId': start, 'Speed': tricky_scripts._hex(0.0)}]],
+               'focus')
+    chunk['bindings'].append({'instance': ir_of[light], 'focus': k})
+    chunk['bindings'].sort(key=lambda bd: bd['instance'])
+    steps = []
+    for j, f in enumerate(frames):
+        k = script([['Signal', {'InstId': me, 'Signal': TEXFLIP_SET, 'Arg': tricky_scripts._hex(f)}]], 'countdown')
+        steps.append({'left': COUNTDOWN_STEP * (len(frames) - 1 - j), 'script': k})
+    out.scripts = chunk
+    return {'kind': 'countdown', 'steps': steps, 'source': src,
+            'instance': out.provenance['instances'][ir_of[light]]['id']}
+
+
+def _all_records(fx, e):
+    """OG effect @p e's records: [(OG type, the record, header included)]."""
+    n, off = fx['effect_index'][e]
+    out, p = [], off
+    for _ in range(n):
+        t, size = struct.unpack_from('<HH', fx['stream'], p)
         out.append((t, fx['stream'][p:p + size]))
         p += size
     return out

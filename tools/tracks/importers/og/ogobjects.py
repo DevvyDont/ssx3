@@ -267,6 +267,13 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                 raise ObjectsError('og:%s.%s:material:%d: texture %d of %d' % (up, tag, i, tex, nt))
             out.materials.append({'texture': tb + tex, 'texture2': -1, 'clamp_u': False, 'clamp_v': False,
                                   'blend': _blend(fl), 'reflect': False})
+            # a flipbook (IR 1.7 `flip`; round OM): the .wdx's 20-byte table its u16 names (0x223350: u16 the
+            # count, u16 0, u16 textures[8]), the images a TexFlip node steps through, frame 0 first
+            if tag == 'WDX' and u2 < len(w['slots']):
+                n, _ = struct.unpack_from('<HH', w['slots'][u2], 0)
+                fb = struct.unpack_from('<8H', w['slots'][u2], 4)[:n]
+                if 0 < n <= 8 and all(0 <= x < nt for x in fb):
+                    out.materials[-1]['flip'] = [tb + x for x in fb]
             prov['materials'].append({'id': 'og:%s.%s:material:%d' % (up, tag, i),
                                       'src': {'id': i, 'flags': fl, 'u2': u2, 'colour': col}})
 

@@ -177,9 +177,16 @@ struct Force {
 struct Trigger {
     ResetVolume box;
     unsigned int group;
-    int slot;               ///< the group's entry in DelayTick::hit (a delayed group), or -1: its actions at once
+    int slot;               ///< the group's DelayTick::hit entry (a delayed or rearmed group), or -1 (at once)
+    int rearm;              ///< version 24: AI ticks from the group's start until a hit starts it again (0: once)
     float speedMin;         ///< version 19: the hitting rider's least |velocity| (cm/s; SSX 2000's speed test), or 0
     float speedMax;         ///< version 19: its greatest |velocity| (cm/s), or 0: none
+};
+/** A countdown step (version 24; round OM): the world script run while the countdown shows its ticks left. */
+struct Step {
+    int left;               ///< the AI's CountdownTicksLeft from which it holds (180, 120, 60, 0: 3, 2, 1, the gate)
+    unsigned int script;    ///< the world script (unbound; its calls name their instances), index << 8 | section 0
+    unsigned int handle;    ///< the instance record it runs on (the lights)
 };
 struct Target {
     unsigned int handle;    ///< index << 8 | section, as the world cache's tables are indexed
@@ -188,6 +195,7 @@ struct Target {
     float delay;            ///< version 18: s from the group's first hit to the actions (0: at once)
     unsigned int script;    ///< version 18: the world script run once when the group starts (its id), or kNoScript
     int ticks;              ///< the delay in AI ticks, by SSX 2000's countdown (DelayTicks)
+    int rearm;              ///< version 24: the group's rearm in AI ticks (DelayTicks of f32 s; 0: once)
     int slot;               ///< the group's DelayTick::hit entry, or -1
 };
 /**
@@ -216,7 +224,7 @@ enum {
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
     kNoScript = -1,         ///< a target with no start script (version 18)
     kMaxDelayed = 256,      ///< delayed toggle groups (version 18): SSX 2000's Elysium 1 (its finish iris), Mesa 138
-    kBehVersion = 23,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 24,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
                             ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
@@ -230,9 +238,13 @@ enum {
                             ///< (T7Q): 19's layout, the rules word's kRuleHitScriptFirst; 21 (T7T): 19's layout, the
                             ///< rules word's kRulePassCheckpoints; 22 (TF): 19's layout, the rules word's
                             ///< kRuleStillGround; 23 (TS): 19's layout, the rules word's kRuleStartCentred and
-                            ///< kRuleMovingGroundNoFx
+                            ///< kRuleMovingGroundNoFx; 24 (OM): a toggle target's rearm (kTargetSize24), the
+                            ///< countdown's steps (Countdown)
     kTriggerSize19 = 60,    ///< a version-19 toggle trigger: its box (12 f32), u32 group, f32 speed min, max (cm/s)
     kTargetSize18 = 20,     ///< a version-18 toggle target: u32 handle, group, actions, f32 delay (s), u32 script
+    kTargetSize24 = 24,     ///< a version-24 toggle target: version 18's, f32 rearm (s; 0 once)
+    kStepSize = 12,         ///< a version-24 countdown step: i32 ticks left, u32 script, u32 the instance's handle
+    kMaxSteps = 8,          ///< countdown steps (SSX 2000's Megaplex: 4)
     kVolumeSize16 = 128,    ///< a version-16 reset volume: version 4's 60 bytes, u32 test, u32 sides, f32 box[15]
     kBehHeader2 = 32,
     kBehHeader3 = 36,
@@ -398,6 +410,8 @@ struct RaceState {
     Force force[kMaxForces];
     Trigger trigger[kMaxTriggers];
     Target target[kMaxTargets];
+    Step step[kMaxSteps];   ///< version 24: the countdown's steps (Countdown)
+    int nSteps;
     int nPickups;
     Pickup* pickup;         ///< kMaxPickups, on the heap (over 64 KB; Tables)
     int showoffClock;       ///< Showoff's clock of the world (version 6): 1/100 s, 0 none (PcTracksShowoffClock)
@@ -547,8 +561,8 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         return;
     }
     const unsigned int kBufSize = kBehHeader13 + kMaxVolumes * kVolumeSize16 + kMaxForces * kForceSize8 +
-                                  kMaxTriggers * 52 + kMaxTargets * kTargetSize18 + kMaxTris * 36 + kCrackedSize * 64 +
-                                  kPickupSize15 * kMaxPickups;
+                                  kMaxTriggers * kTriggerSize19 + kMaxTargets * kTargetSize24 + kMaxTris * 36 +
+                                  kCrackedSize * 64 + kPickupSize15 * kMaxPickups + 4 + kStepSize * kMaxSteps;
     static unsigned char* buf;          // the member (over 64 KB): on the heap, at the first load
     Tables();
     if (!buf && !(buf = (unsigned char*)malloc(kBufSize)))
@@ -611,7 +625,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     if (ver >= 16)
         vsize = kVolumeSize16;
     const unsigned int psize = ver >= 15 ? kPickupSize15 : ver >= 11 ? kPickupSize11 : kPickupSize;
-    const unsigned int gsize = ver >= 18 ? kTargetSize18 : 12;
+    const unsigned int gsize = ver >= 24 ? kTargetSize24 : ver >= 18 ? kTargetSize18 : 12;
     const unsigned int tsize = ver >= 19 ? kTriggerSize19 : 52;
     if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed |
                                 kRuleCatchup | kRuleRailBoardSpheres | kRuleResetOwnPath | kRuleResetMoving |
@@ -625,12 +639,15 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         (ver < 23 && (rules & (kRuleStartCentred | kRuleMovingGroundNoFx))) ||
         ((rules & kRuleResetOwnPath) && (rules & kRuleResetAhead)))
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
+    const unsigned int stepsAt = (unsigned int)(p - buf) + vsize * n + fsize * nf + tsize * nt + gsize * ng +
+                                 36 * ntri + kCrackedSize * ncr + psize * npk;     // version 24: the countdown's steps
+    const unsigned int nsteps = ver >= 24 && len >= stepsAt + 4 ? Le32(buf + stepsAt) : 0;
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
+        nsteps > kMaxSteps ||
         ntri > kMaxTris || (passes && !(lap > 0.0f)) ||
         ncr > (unsigned int)PcTracksHitsMax() || npk > kMaxPickups || clock > 360000 ||
         (medals[0] && !(medals[2] > 0 && medals[2] <= medals[1] && medals[1] <= medals[0])) ||
-        len != (unsigned int)(p - buf) + vsize * n + fsize * nf + tsize * nt + gsize * ng + 36 * ntri +
-                   kCrackedSize * ncr + psize * npk)
+        len != stepsAt + (ver >= 24 ? 4 + kStepSize * nsteps : 0))
         HostFatal("tracks", "%s: %s: %u volumes, %u forces, %u triggers, %u targets, %u passes, %u triangles in %u "
                   "bytes", world, want, n, nf, nt, ng, passes, ntri, len);
     unsigned int tri = 0, catches = 0;
@@ -707,6 +724,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         ReadBox(p, tr.box);
         tr.group = Le32(p + 48);
         tr.slot = -1;
+        tr.rearm = 0;
         tr.speedMin = tsize >= kTriggerSize19 ? LeF(p + 52) : 0.0f;
         tr.speedMax = tsize >= kTriggerSize19 ? LeF(p + 56) : 0.0f;
         if (!(tr.speedMin >= 0.0f && tr.speedMin < 1e5f) || !(tr.speedMax >= 0.0f && tr.speedMax < 1e5f))
@@ -722,12 +740,15 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         g.actions = Le32(p + 8);
         g.delay = gsize >= kTargetSize18 ? LeF(p + 12) : 0.0f;
         g.script = gsize >= kTargetSize18 ? Le32(p + 16) : (unsigned int)kNoScript;
+        const float rearm = gsize >= kTargetSize24 ? LeF(p + 20) : 0.0f;
         g.ticks = 0;
+        g.rearm = rearm > 0.0f ? DelayTicks(rearm) : 0;
         g.slot = -1;
-        if (!(g.delay >= 0.0f && g.delay <= 600.0f) || (g.delay > 0.0f && (g.actions & kActAnim)))
-            HostFatal("tracks", "%s: %s: target %u: delay %g, actions %#x", world, want, i, (double)g.delay,
-                      g.actions);
-        if (g.delay > 0.0f) {
+        if (!(g.delay >= 0.0f && g.delay <= 600.0f) || (g.delay > 0.0f && (g.actions & kActAnim)) ||
+            !(rearm >= 0.0f && rearm <= 600.0f) || (rearm > 0.0f && (g.delay > 0.0f || (g.actions & kActAnim))))
+            HostFatal("tracks", "%s: %s: target %u: delay %g, rearm %g, actions %#x", world, want, i,
+                      (double)g.delay, (double)rearm, g.actions);
+        if (g.delay > 0.0f || g.rearm > 0) {
             g.ticks = DelayTicks(g.delay);
             for (int k = 0; k < nDelayed && g.slot < 0; k++)
                 if (delayedGroup[k] == g.group)
@@ -743,7 +764,8 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     for (unsigned int i = 0; i < ng; i++)   // a group is delayed as a whole: every target, one delay
         for (unsigned int j = 0; j < ng; j++)
             if (sRace.target[i].group == sRace.target[j].group && (sRace.target[i].delay != sRace.target[j].delay ||
-                                                                   sRace.target[i].script != sRace.target[j].script))
+                                                                   sRace.target[i].script != sRace.target[j].script ||
+                                                                   sRace.target[i].rearm != sRace.target[j].rearm))
                 HostFatal("tracks", "%s: %s: targets %u and %u of toggle group %u: delays %g and %g, scripts %#x and "
                           "%#x", world, want, i, j, sRace.target[i].group, (double)sRace.target[i].delay,
                           (double)sRace.target[j].delay, sRace.target[i].script, sRace.target[j].script);
@@ -751,6 +773,10 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         for (int k = 0; k < nDelayed; k++)
             if (delayedGroup[k] == sRace.trigger[i].group)
                 sRace.trigger[i].slot = k;
+    for (unsigned int i = 0; i < nt; i++)
+        for (unsigned int j = 0; j < ng; j++)
+            if (sRace.target[j].group == sRace.trigger[i].group)
+                sRace.trigger[i].rearm = sRace.target[j].rearm;
     PcTracksSimClear(kPcTracksSimRace);     // round TN: LapBoost's and the delayed groups' state (the page)
     sRace.nDelayed = nDelayed;
     for (unsigned int i = 0; i < ntri; i++, p += 36)
@@ -784,6 +810,16 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
             HostFatal("tracks", "%s: %s: pickup %u: flags %#x, value %g", world, want, i, k.flags, (double)k.value);
     }
     sRace.nPickups = (int)npk;
+    p = buf + stepsAt + 4;
+    for (unsigned int i = 0; i < nsteps; i++, p += kStepSize) {
+        Step& st = sRace.step[i];
+        st.left = (int)Le32(p);
+        st.script = Le32(p + 4);
+        st.handle = Le32(p + 8);
+        if (st.left < 0 || st.left > 180)
+            HostFatal("tracks", "%s: %s: countdown step %u: %d ticks left", world, want, i, st.left);
+    }
+    sRace.nSteps = (int)nsteps;
     sRace.showoffClock = (int)clock;
     memcpy(sRace.medals, medals, sizeof sRace.medals);
     sRace.count = (int)n;
@@ -1117,8 +1153,11 @@ void Toggles(cGame* game, cAI* ai)
     DelayTick* dt = sRace.nDelayed ? DelayState(ai->AITick) : 0;
     for (int t = 0; t < sRace.nTriggers; t++) {
         const Trigger& tr = sRace.trigger[t];
-        if (tr.slot >= 0 && (!dt || dt->hit[tr.slot] >= 0))
-            continue;               // a delayed group already started: later hits do nothing (its trigger is dead)
+        if (tr.slot >= 0 && (!dt || (dt->hit[tr.slot] >= 0 &&
+                                     !(tr.rearm > 0 && ai->AITick - dt->hit[tr.slot] >= tr.rearm))))
+            continue;               // a delayed group already started: later hits do nothing (its trigger is dead);
+                                    // a rearmed one (version 24: SSX 2000's button, its Debounce) until its rearm
+                                    // has passed
         int who = -1;
         for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6 && who < 0; i++) {
             const cRider* r = ai->Riders[i];
@@ -1148,6 +1187,41 @@ void Toggles(cGame* game, cAI* ai)
     }
 }
 
+/**
+ * The countdown's steps (version 24; round OM, SSX 2000's start lights: OG.md 29.4): while the AI counts down
+ * (AIS_Countdown, its OnGainState run: the tick the state is set, CountdownTicksLeft is still 0), the step of the least
+ * ticks left at or over the countdown's (CountdownTicksLeft, read before this tick's cAI::update: 179 .. 1,
+ * OnGainState's 180 less its first OnUpdate; 0 on the tick the gate opens, AIS_Race before its OnGainState) runs its
+ * world script, every tick (its Signal 301 sets the lights' frame: running it
+ * again changes nothing, so a re-simulated tick and a late join show the same frame). Runs as StartGroup's script
+ * does (cWScriptMan::runScript1 on the step's instance record); the nodes it touches are game memory.
+ */
+void Countdown(cGame* game, cAI* ai)
+{
+    int left;
+    if (ai->CurrentAIState == AIS_Countdown && ai->PreviousAIState == AIS_Countdown)
+        left = ai->CountdownTicksLeft;
+    else if (ai->CurrentAIState == AIS_Race && ai->PreviousAIState == AIS_Countdown)
+        left = 0;                   // the gate opened (cGFGateState::update's next state set AIS_Race this tick)
+    else
+        return;
+    if (!sRace.nSteps || !sRaceWScriptMan)
+        return;
+    const Step* best = 0;
+    for (int k = 0; k < sRace.nSteps; k++) {
+        const Step& st = sRace.step[k];
+        if (st.left >= left && (!best || st.left < best->left))
+            best = &st;
+    }
+    tInstanceRecord* rec = best ? InstanceOf(game, best->handle) : 0;
+    if (!rec)
+        return;
+    int id = (int)best->script;
+    sRaceWScriptMan->runScript1(&id, rec);
+    if (!PcRollbackResimulating() && (left == best->left || (left + 1 == best->left && left % 60 == 59)))
+        HostLog("tracks", "countdown %d: script %#x on instance %u/%u", best->left, best->script, best->handle >> 8,
+                best->handle & 0xFF);
+}
 
 int LapsOn(void);
 
@@ -2216,7 +2290,7 @@ extern "C" void PcHook_track_path_dist(cRider* r, float* distLeft)
 
 /**
  * Hook tick_input (cGame::update, each AI tick before cAI::update; pc/hooks.cpp runs it first): the autopilot, the
- * toggles, then per rider (in the AI's order) the forces and the reset volumes.
+ * toggles and the countdown's steps, then per rider (in the AI's order) the forces and the reset volumes.
  */
 extern "C" void PcTracksTickInput(struct cGame* game)
 {
@@ -2230,6 +2304,7 @@ extern "C" void PcTracksTickInput(struct cGame* game)
     if (!ai || !PcTracksActive())
         return;
     Toggles(game, ai);
+    Countdown(game, ai);
     Pickups(game, ai);
     PcTracksCatchupTick(ai);    // Tricky's rivals and thresholds every 6th tick (pc/tracks/catchup.cpp)
     PcTracksHitsTick(ai);       // Cracked panes (pc/tracks/hits.cpp): this tick's state from the last one

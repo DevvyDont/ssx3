@@ -573,9 +573,14 @@ def check_behaviours(ir, errs, info):
         elif kind == "toggle":
             acts = v.get("actions")
             anim = acts == ["anim"]         # IR 1.7: a scripted door; its world script is the trigger
-            if not isinstance(acts, list) or not acts or not anim and \
-                    any(a not in ("hide", "no_collision") for a in acts):
-                errs.append("%s: actions (hide, no_collision; or anim alone)" % e)
+            if not isinstance(acts, list) or (not acts and ("script" not in v or _schema(ir) < (1, 48))) or \
+                    not anim and any(a not in ("hide", "no_collision") for a in acts):
+                errs.append("%s: actions (hide, no_collision; anim alone; none with a script, IR 1.48)" % e)
+            if "rearm" in v:            # IR 1.48: a hit starts the group again once this many s have passed
+                d = _hexes([v["rearm"]], 1)
+                if anim or d is None or not 0 < d[0] <= 600 or "delay" in v or _schema(ir) < (1, 48):
+                    errs.append("%s: rearm (IR 1.48): seconds, 0 < rearm <= 600, not on an anim or delayed toggle"
+                                % e)
             if not isinstance(v.get("instances"), list) or not v["instances"] or \
                     any(i not in ids for i in v["instances"]):
                 errs.append("%s: instances that resolve to IR instances (provenance ids)" % e)
@@ -631,6 +636,15 @@ def check_behaviours(ir, errs, info):
                         sb is None or any(pb[k] > pb[k + 3] or sb[k] > sb[k + 3] for k in range(3)):
                     errs.append("%s: part (an animated node of its instance's model), part_box and spin_box "
                                 "(min <= max) with a test (IR 1.24)" % e)
+        elif kind == "countdown":       # IR 1.48: scripts run at the countdown's ticks left (180, 120, 60, 0)
+            st = v.get("steps")
+            if _schema(ir) < (1, 48) or not isinstance(st, list) or not st or any(
+                    not isinstance(x, dict) or set(x) != {"left", "script"} or type(x["left"]) is not int or
+                    not 0 <= x["left"] <= 180 or type(x["script"]) is not int or
+                    not 0 <= x["script"] < len((ir.scripts or {}).get("scripts", [])) for x in st) or \
+                    v.get("instance") not in ids:
+                errs.append("%s: steps (IR 1.48): {left: 0..180 AI ticks, script: an index into scripts.json}; "
+                            "instance: the one they run on" % e)
         elif kind == "lap_gate":
             if not isinstance(v.get("passes"), int) or isinstance(v.get("passes"), bool) or v["passes"] < 2:
                 errs.append("%s: passes >= 2" % e)
@@ -640,6 +654,8 @@ def check_behaviours(ir, errs, info):
                 errs.append("%s: a lap gate needs the race chunk's track paths" % e)
         else:
             errs.append("%s: unknown kind" % e)
+    if count.get("countdown", 0) > 1:
+        errs.append("behaviours.json: %d countdowns (at most 1)" % count["countdown"])
     if count.get("lap_gate", 0) > 1:
         errs.append("behaviours.json: %d lap gates (at most 1)" % count["lap_gate"])
     info.append("behaviours: %s" % ", ".join("%d %s" % (n, k) for k, n in sorted(count.items(), key=str)))
