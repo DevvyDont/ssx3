@@ -2542,3 +2542,122 @@ build of d1b2668b, after: HS2's; scratch-only logs of the SPU2's key-ons and the
   classic_check -O0 and -O2 identical; net_selftest passed; track_check --event jam on SSX Tricky's Garibaldi
   (converted for the run) 1,271 hashes, 0 bad, "ended complete"; fmt, override, trap and ODR checks clean, pun_check
   91 283 55 0 1 (as before). No src/ or include/ change: the PS2 build is untouched.
+
+## 25. The career's podium after online events; the trick openings' nametags (round PO, 2026-12-14; fork issues #76, #75)
+
+### 25.1 What the game has (the decomp; the disc's script filter tables `scfilter<course>.dat`)
+
+- **The flow.** The finish line's state (`cGFFinishlineState::update`, sub-state 0, once every human has slowed
+  down) queues the end-of-event sequence in NIS list 0 (`cSSXScriptEngine::AppendEndEventSequence`). With a script
+  queued it goes on to the podium (`kGFSM_Podium`, 12) instead of the results (`kGFSM_PostEvent`, 7); sub-state 1
+  waits for the script's load; the finish line's loseFocus plays the list. `cGFPodiumState` waits for the list to
+  stop, then PostEvent shows the results. "Press X to skip" shows through it: any human's skip input (0x6F) skips the
+  list (`cSSXScriptEngine::Update`; `DisallowNISListSkip(1)` blocks it for one frame only).
+- **The career's rule** (`AppendEndEventSequence`): path 0 (Conquer the Mountain) only, not Free Ride, the last heat
+  (`bIsLastHeat`), one view, and a human in the first three. The cast is the riders in places 1-3
+  (`cGameModeMan::iCharRank`); the script: the champion's (category 9, `win_ps_<character>a/b/c`, the winner's own
+  line; 10, `win_ps_cheat`, for a cheat character) when the human won, else `placeshow_2nd` / `placeshow_3rd` (7 / 8).
+  The variant (a / b / c) is a draw of the script engine's (online: the race's cast stream, round IS's hook
+  `script_cast`). Online (path 2) nothing was ever queued: the results came straight after the finish.
+- **What it needs.** The rider order and the winner's character (above); the line is the script's own speech and the
+  set (the stage with the SSX 3 logo, the lights) the script's own models, all in the course's script bank
+  (`scdat_<course>.big`, bank 1), which the track start loads with the course's script tables (`preloadInit`,
+  `AsyncLoadTrack`, by the back end's location): resident in every race on the course. No world streaming: the
+  stage is drawn where the script puts it.
+- **Which events have one** (the career's reference shot: HEATS_UI.md 1.2, `05_career_race_podium`):
+
+| Courses (locations) | Online events | Podium scripts on the disc | The career | Online (round PO) |
+|---|---|---|---|---|
+| Snow Jam, Metro-City, Ruthless Ridge, Intimidator, Gravitude (0-4) | Race | 6 `placeshow_ps`, 7 `placeshow_2nd`, 8 `placeshow_3rd`, 9 the champion's (10 characters x 3 variants), 10 `win_ps_cheat` | after the final, a human in the first three | Race: the champion's |
+| R&B, Style Mile, Kick Doubt (5-7); Crow's Nest, Launch Time, Much-2-Much (8-10); The Junction, Schizophrenia, Perpendiculous (11-13) | Jam, Showoff | the same five | the same | Jam, Showoff: the champion's |
+| Happiness, Ruthless, The Throne (14-16) | Race, Jam, Showoff | none (the helicopter's, the transports', the rival challenges') | none | none |
+| Marathon: Peak 1, Peak 2, All Peaks (from 14-16) | Race, Jam, Showoff | loaded: the start's (none); the finish's course has them | none (a peak run's handlers end with `bIsLastHeat` 0) | none yet (25.4) |
+| Any course, Free Ride | Free Ride | - | none | none |
+| Track Packs (22) | Race, Jam, Showoff | none of the SSX 3 disc's | - | none (not in this round) |
+
+- **The Marathon** always ends on a course with a podium (as the user said): true. `cRider::flagEventPathEvent` counts
+  a peak run's finish line only at ASS1, DSS2, ESS3, ABA1, CBA2, EBA3, BHP1, CHP2, EHP3 and BRA2 (18.1): every one has
+  the five podium categories. But the run's script tables are its start's backcountry (the back end's location stays
+  at 14-16 online, 18.4), which has none, and the career plays no podium after a peak run.
+
+### 25.2 What was built (fork, round PO)
+
+| Part | Where | What |
+|---|---|---|
+| The podium's queue | hook `net_podium` (src/scripter/ssxscriptengine.cpp `AppendEndEventSequence`, one host-only PC_HOOK line at its top); pc/net/podium.cpp `PcHook_net_podium` | in a descriptor race: where the course has a podium (25.1's table), after the last heat, the champion's script (9; 10 for a cheat character) cast with the first three of the race's standings (`PcRaceStandingsNow`), did-not-finish riders left out; nothing elsewhere. The career's rules are skipped online (path 0 offline is untouched: the hook answers 0 outside a descriptor race) |
+| The standings | pc/net/race.cpp `StandingsNow` (KeepResults' rows, factored out), `PcRaceStandingsNow` | the game's places and scores with a format's result (`PcNetFormatSlotResult`) and a match's totals: the rows the race's end logs and the server reports to the hub |
+| The podium's frames | pc/net/podium.cpp `PcNetPodiumFrame` (from race.cpp's race_hold, after the race) | the podium plays before the results (their time-out starts after it); logged (`[podium] race N: ...`); the cap; the watching-on skip |
+| The nametags | pc/net/spectate.cpp `PcNetHudUnder` | on the podium (`PcNetPodiumOn`): a tag over every rider in the script (the figure's head), a computer's too, in white; in the trick openings: the local player's own tag (25.3) |
+| The session's end | pc/net/netgame.cpp `PcNetEndUnchecked` | whether the client's session ended with a desync it did not recover (round N5's watching on) |
+| Test switches | `SSX3_NET_PODIUM=0`; `SSX3_PODIUM_PRESS=S` | the game's own rule (no podium online), as before; Cross pressed S seconds into the podium |
+
+How the brief's conditions are met:
+- **The same sequence everywhere, from the agreed result.** The queue runs in the simulation's flow (the finish
+  line's sub-state 0, after every rider has crossed and the results gate: ROLLBACK.md 13) on every machine, the race
+  server included, from simulation state only: the confirmed standings (the hash checks run through it), the same
+  script, the same three riders and the same variant everywhere (the draw on the race's cast stream). The server logs
+  the same `[podium]` line as the clients (25.5); it does not play it (it exits at the race's end).
+- **No simulation or rollback state touched.** Nothing is queued before the finish line's flow, where the ring has
+  ended; the race's end tick is unchanged (25.5: the leave at the same race tick with and without the podium); the
+  podium plays after the race (each client's session has ended at its leave: SESSION.md 18.3), as presentation.
+- **Leaving together.** Every client plays the same script from the same leave, about 11 s (673 frames) at Snow Jam
+  and R&B; then the results with their 30 s time-out, as before; a cap of 40 s ends a script that never stops.
+  **The skip:** see 25.5 (the game's own "Press X to skip").
+- **Heats:** after the last heat only (`no podium after heat 1 of 2` in the log).
+- **A client watching on** (its session ended with a desync it did not recover): its standings may not be the
+  server's, so it skips the podium (to the results, as before).
+
+### 25.3 The trick openings' nametags (fork issue #75)
+
+**What players saw:** in a Slopestyle, Big Air or Super Pipe opening (Jam and Showoff; round IS, section 20), the
+player in slot 0 (the lobby's host) saw every tag at the start shot, the others did not see their own (a two-player
+Jam on R&B: slot 0's start shot "P1" and "P2", slot 1's "P1" only; the same in a loopback's slot 1 client). Races were
+fine. **Why:** pc/net/spectate.cpp drew the local player's own tag only over a rider in the script (its head bone:
+`mIsInNIS`), and never over the riding local rider (the HUD has its data). A race's gate fly-by casts every rider, so
+everyone had their own tag there; the trick opening's approach casts one rider (the script's Player0 role, slot 0's
+rider: 20.4), and its start shot shows the riders at the gate outside the script: slot 0's rider was still the
+script's, the others were not. **Fix:** in the pre-race (`AIS_PreRace`) the local player's tag is drawn whether or not
+its rider is in the script; from the countdown on, as before (never over the local rider). Proof (a loopback,
+R&B Jam, 2 humans, the non-host client, `~/ssx-scratch-backup/po/final/shots/75_*`): before, "P1" only; after, "P1"
+and "P2".
+
+### 25.4 Not done, and open
+
+- **The Marathon** (the brief's check, 25.1): every run ends on a podium course, but no podium plays yet. Its
+  script tables and bank are the start backcountry's (no podium categories), and the career has no podium after a
+  peak run to follow. It needs the finish course's tables and bank (`scfilter<course>.dat`, `scdat_<course>.big` bank
+  1) loaded at the finish on every machine alike before the finish line's flow queues the podium: the load's memory
+  beside the backcountry's bank, its time inside the results gate (32 ticks after the finish), then the same tests
+  as here. About a round (TODO.md (private notes)).
+- **Track Packs courses:** no podium (not in this round's brief): the imported courses have no SSX 3 scripts. The
+  same load (a race course's podium scripts at an imported course's finish) would give them one (TODO.md (private notes)).
+- **The second and third places' scripts** (`placeshow_2nd`, `placeshow_3rd`: the career's, when the human came
+  second or third) are not used online: the champion's plays whoever won, with the second and third beside the
+  winner. A race of humans only shows the winning human's line; an AI winner's line is its character's.
+- **The server** queues the podium (the same line in its log) but never plays it: it exits at the race's end.
+- **The skip:** pressing Cross skips the podium on that machine only (the game's "Press X to skip"); that player sees
+  the results and is back in the lobby about the podium's length before the others.
+
+### 25.5 Tests (round PO; Linux -O2 unless said)
+
+Loopbacks: the race server (SSX3_NET_SIM lat 130 jit 30) and two clients (slots 0 and 1, the autopilot), the
+podium and then the results (8 s); the script compares the standings, the pre-race, the race's end tick and the
+`[podium]` queue line on the three machines. Rendered runs: the software renderer, a frame every 20-30. Frames:
+`~/ssx-scratch-backup/po/final/shots/` (scratch only, never in git).
+
+| Run | Result |
+|---|---|
+| Loopback, Race at Snow Jam, 2 humans + 4 AI, both clients rendered | PASS: 497 hashes, 0 bad; the end at race tick 14,940 on all three; the same queue everywhere: riders 2, 3, 4 (an AI winner, Psymon, with Griff and Viggo), the champion's script. Both clients: the stage with "PSYMON", "GRIFF" and "VIGGO" over the three (white: computers), Psymon's close-ups and line; 673 frames (11.2 s) on each, then the results |
+| Loopback, Slopestyle Jam at R&B, 2 humans, both rendered | PASS: 320 hashes, 0 bad; the end at 9,620 on all three; a human winner (P1; P2 did not finish, so P1 stands alone): "P1" over the figure on both clients; 679 / 680 frames. The opening (25.3): the non-host's start shot shows "P1" and "P2" (before this round: "P1" only) |
+| The same, `SSX3_NET_PODIUM=0` on the three | PASS: 320 hashes, 0 bad; the end at 9,620, as with the podium (its queue and load move nothing in the race) |
+| Loopback, Slopestyle Showoff at R&B, 2 humans; client 1 presses Cross 3 s into the podium (`SSX3_PODIUM_PRESS=3`) | PASS: 440 hashes, 0 bad; the end at 13,220 on all three; client 1's podium ended 2 frames after the press (183 frames, 3.1 s), client 0's played whole (679) |
+| Loopback, Big Air Jam at Launch Time, 2 humans | PASS: 97 hashes, 0 bad; the end at 2,947 on all three; riders 0 and 1 on the podium; 679 frames on each |
+| Loopback, Super Pipe Jam at Schizophrenia, 2 humans, 2 heats | PASS: 226 hashes, 0 bad; after heat 1 the log's no-podium line (heat 1 of 2) on all three; after heat 2 riders 1, 0 (the match's totals: 2,090 and 830), the end at 6,796 on all three; 649 frames on each |
+| Offline (lockstep), Slopestyle Jam at R&B, 2 humans, slot 1 local, rendered | the podium (P1's script, P1's tag), then PostEvent and the results' background replay (game flow 3: as without the podium), the results |
+| Offline, Race at Snow Jam, 2 humans + 4 AI | an AI winner's podium (riders 2, 4, 3) |
+
+Gates: elf_check byte-identical (the hook's line in src/ is host-only); the determinism audit 0 findings on both
+binaries at -O2 and -O0; fmt_check 0 SHORT; override_check 0 findings (199 hooks); trap_check 0; odr_check within
+its baselines (-O2 0 of 9 outside, -O0 0 of 4); pun_check 91 283 55 0 1 (as before); classic_check identical at
+-O2 and -O0 (3,000 race ticks); net_selftest PASSED; win32 and Linux link at -O2 and -O0. Track Packs courses: the hook queues nothing there, as the game did on path 2 (no
+track_check needed).

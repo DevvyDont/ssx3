@@ -52,6 +52,8 @@ with the time, the finish panel ("1st place 03:10 New Record!"), the podium shot
 Jam - Race" / "Qualifier Results", the columns Rank, Riders, Time, one row a rider, "Congratulations! You've
 qualified for the semi final round." and the same five-row menu. One value column only: a race heat in the career
 is a knockout (the place qualifies), so there is no total to show.
+(Round PO, 2026-12-14: online, the podium plays after the last heat of a race or trick event on SSX 3's own courses,
+the champion's whoever won, before the results: MODES_ONLINE.md section 25.)
 
 ### 1.3 What the online match shows today (round HT1)
 
