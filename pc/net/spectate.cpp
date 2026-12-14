@@ -883,6 +883,11 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         return;
     cRider* me = LocalRider(ai);
     int watched = PcRaceTick() >= 0 ? ChoiceAt(PcRaceTick()) : -1;
+    // Round PO (fork issue #75): a pre-race cut scene with one rider in it (a trick course's approach and start shot,
+    // the backcountry's drop: the script's Player0 role, rider 0, slot 0's) leaves the others at their places, out of
+    // the scene; the local player's own tag showed only over a figure in the scene, so only slot 0's machine (the
+    // lobby's host) had its own. In the pre-race every human's tag shows, the local player's too.
+    const bool preRace = ai->CurrentAIState == AIS_PreRace;
     const t4Matrix& m = cam->CamMat;            // world -> camera (row vectors): x right, y up, z ahead
     float tanFov = __builtin_tanf(cam->View);
     if (tanFov <= 0.0f)
@@ -916,7 +921,7 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         // Round N3K: in the race-prep cut scene (cRider::mIsInNIS) every human's figure, the local player's too (the
         // scene shows them side by side: who is who); from then on every other human's
         const bool figure = r && r->mIsInNIS;
-        if (!r || (r == me && !figure))
+        if (!r || (r == me && !figure && !preRace))
             continue;
         int ri = -1;
         for (int j = 0; j < kPcRaceSlots; j++)
