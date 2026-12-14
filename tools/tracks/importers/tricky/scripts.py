@@ -51,6 +51,17 @@ ANIM_FUNC = {N_ANIM: "MakeAnimObject", N_DELTA: "MakeAnimDelta", N_COMBO: "MakeA
 # Counter 0x13b2f0: 1 once per level, 2 in order, 3 always (SSX 3's cCounterNode::signal 500 / 501 / 502)
 SIGNALS = {N_TEXFLIP: {1: 300, 2: 301, 3: 302}, N_ANIM: {1: 100, 4: 101}, N_DELTA: {1: 100, 2: 140, 4: 101},
            N_COMBO: {1: 100, 4: 101}, N_COUNTER: {1: 500, 2: 501, 3: 502}}
+R_SIGNAL_ANY = 9                        # record 9: record 3's signal with no owner test (the dispatcher 0x13bfd0, jump
+                                        # table 0x36b630: case 9 = 0x13c07c, case 3's tail); the countdown's lights
+COUNTDOWN_EVENT = "CountDownStart"      # the event Tricky's countdown start runs (0x113520 runs StartCountDown, whose
+                                        # record 21 runs it): the start lights' frames (countdown(); TRICKY.md 47)
+TRICKY_COUNTDOWN = 2.5                  # s from that start to GO: 0x113520 sets the timer to -300, 0x113600 adds 2.0 a
+                                        # frame and runs EndCountdown at 0 (150 frames)
+TRICKY_BEAT = 0.5                       # s between its beeps (0x113600: 0x216930 when trunc(timer) % 60 == 0)
+SSX3_COUNTDOWN = 3.0                    # s from SSX 3's StartlightBegin (cGFGateState::gainFocus, with beep 3) to its
+                                        # StartgateOpen (cGFGateState::update, CountdownTicksLeft 180 -> 0)
+SSX3_BEAT = 1.0                         # s between SSX 3's beeps (every 60 ticks)
+TEXFLIP_SPEED, TEXFLIP_SET = 300, 301   # SSX 3's cTexFlipModifier::signal: its speed, its texture
 STATE_DEAD = {2: 0, 4: 3, 0: 1}          # Tricky state argument -> SSX 3 MakeDead Type (Dead, Restore, ResetFlags)
 REVERSE = 4                             # AnimObject +40: plays backwards (TRICKY.md 17.2)
 TEXFLIP_MATERIALS = 8                   # SSX 3's cTexFlipModifier holds 8 material records (texflipmodifier.h)
@@ -470,6 +481,56 @@ def triggers(s):
     return out
 
 
+def countdown(s, models=None):
+    """The start lights' frames on SSX 3's countdown: {"StartlightBegin": calls, "StartgateOpen": calls} (InstId: a
+    Tricky instance), or (None, why). Tricky's countdown event (COUNTDOWN_EVENT; TRICKY.md 47) applies to one instance
+    a TexFlip node (no speed, sequence mode, a duration) at its start, then its signal 2 (the frame) with the frames
+    a, a + 1, a + 2, a + 3 on the last three beeps and GO. SSX 3's countdown has three beeps a second apart; its world
+    scripts run StartlightBegin with the first and StartgateOpen at GO (cGFGateState). So: StartlightBegin makes the
+    node (MakeDebounce for the time it holds after GO, as Tricky's, plus SSX 3's countdown; TRICKY.md 46.2) with an
+    AddTexFlip that shows frame a and steps a frame a beat; StartgateOpen sets the last frame and stops the steps."""
+    k = next((k for k, e in enumerate(s["events"]) if e[2] == COUNTDOWN_EVENT), None)
+    if k is None:
+        return None, None
+    t, target, flip, sigs = 0.0, None, None, []
+    for r in s["event_records"][k]:
+        typ = _i(r, 0)
+        if typ == R_WAIT and len(r) >= 12:
+            t += _f(r, 8)
+            continue
+        if typ != R_APPLY or len(r) < 16 or not 0 <= _i(r, 12) < len(s["effects"]):
+            return None, "a record %d in the countdown event" % typ
+        if target not in (None, _i(r, 8)):
+            return None, "a countdown on two instances"
+        target = _i(r, 8)
+        for q in s["effects"][_i(r, 12)]:
+            qt = _i(q, 0)
+            if qt == R_NODE and len(q) >= 32 and _i(q, 8) == N_TEXFLIP and flip is None and t == 0.0:
+                flip = (_i(q, 12), _i(q, 16), _f(q, 20), _f(q, 24), _i(q, 28))
+            elif qt in (R_SIGNAL, R_SIGNAL_ANY) and len(q) >= 16 and _i(q, 8) == 2 and flip is not None:
+                sigs.append((t, _f(q, 12)))
+            else:
+                return None, "a record %d in a countdown effect" % qt
+    if target is None:
+        return None, None                   # Alaska's: waits alone
+    if flip is None or flip[1] or flip[2] != 0.0 or flip[4] != 0 or not flip[3] > TRICKY_COUNTDOWN:
+        return None, "a countdown TexFlip of %r" % (flip,)
+    n = len(sigs)
+    first = sigs[0][1] if sigs else -1.0
+    beats = [(TRICKY_COUNTDOWN - (n - 1 - j) * TRICKY_BEAT, first + j) for j in range(n)]
+    if n != int(SSX3_COUNTDOWN / SSX3_BEAT) + 1 or first != int(first) or \
+            any(abs(a - b) > 1e-4 or v != w for (a, v), (b, w) in zip(sigs, beats)):
+        return None, "countdown frames %r: not one a beat, ending at GO" % (sigs,)
+    if models is not None and (not models(target)[1] or models(target)[2] > TEXFLIP_MATERIALS):
+        return None, "countdown lights without a flipbook"
+    hold = SSX3_COUNTDOWN + flip[3] - TRICKY_COUNTDOWN
+    return {"StartlightBegin": [("MakeDebounce", {"InstId": target, "Time": _hex(hold)}),
+                                ("AddTexFlip", {"InstId": target, "Type": 0, "StartId": int(first),
+                                                "Speed": _hex(1.0 / SSX3_BEAT)})],
+            "StartgateOpen": [("Signal", {"InstId": target, "Signal": TEXFLIP_SET, "Arg": _hex(sigs[-1][1])}),
+                              ("Signal", {"InstId": target, "Signal": TEXFLIP_SPEED, "Arg": _hex(0.0)})]}, None
+
+
 def reporters(s):
     """{Tricky instance: passes} of the solid instances whose hits run their slot-1 chain (a record with the solid and
     hit bits, a mesh, box or body, whose chain translates): their records keep their walls and surfaces and report hits
@@ -610,7 +671,24 @@ def build(up, s, ir_of, model_info, unsupported, prov, cracked=None, fires=None,
     for k, c in sorted(dropped.items()):
         unsupported.append({"source": "tricky:%s.SSF:effects" % up,
                             "what": "%d %s record(s) left out of the emitted scripts (R2c)" % (c, k)})
+    functions = []                          # IR 1.49: the start lights on SSX 3's countdown (TRICKY.md 47)
+    fn, why = countdown(s, model_info)
+    if why:
+        unsupported.append({"source": "tricky:%s.SSF:events" % up, "what": "the start lights: %s" % why})
+    for name, calls in sorted((fn or {}).items()):
+        tgt = calls[0][1]["InstId"]
+        if ir_of(tgt) is None:
+            unsupported.append({"source": "tricky:%s.SSF:events" % up, "what": "the start lights: not emitted"})
+            break
+        body = [[f, dict(a, InstId={"instance": ir_of(tgt)})] for f, a in calls]
+        functions.append({"name": name, "script": len(scripts)})
+        scripts.append({"calls": body, "source": "tricky:%s.SSF:event:%s" % (up, COUNTDOWN_EVENT)})
+        prov.setdefault("scripts", []).append({"id": "tricky:%s.SSF:event:%s:%s" % (up, COUNTDOWN_EVENT, name),
+                                               "src": {"event": COUNTDOWN_EVENT, "function": name, "instance": tgt}})
     if not scripts:
         return None, hits
     bindings = [dict({"instance": i}, **ev) for i, ev in sorted(binds.items())]
-    return {"scripts": scripts, "bindings": bindings}, hits
+    out = {"scripts": scripts, "bindings": bindings}
+    if functions:
+        out["functions"] = functions
+    return out, hits

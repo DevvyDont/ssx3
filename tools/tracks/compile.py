@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 59   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 60   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -137,6 +137,8 @@ COMPILER_VERSION = 59   # bumped when the output for the same IR changes (2: T2'
                         # sounds; MX2, COMPILER.md 53): Tokyo Megaplex's and Merqury City's worlds
                         # 59: the behaviour member's version 24: IR 1.48's toggle rearm and countdown steps (SSX
                         # 2000's buttons and start lights; round OM, COMPILER.md 54)
+                        # 60: IR 1.49's global functions (the countdown's StartlightBegin / StartgateOpen) as a
+                        # global script of section 0 (TK, COMPILER.md 55): the Tricky worlds with start lights
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
@@ -1134,6 +1136,18 @@ def script_targets(ir, calls=ANIM_CALLS):
     return out
 
 
+def name_hash(name):
+    """SSX 3's GetHashValue32 (src/hashvalue.cpp): the key a global world-script function is stored under and looked
+    up by (cWScriptMan::isFunc / runFunc)."""
+    h = 0
+    for c in name.encode("ascii"):
+        h = ((h << 4) + c) & 0xFFFFFFFF
+        top = h & 0xF0000000
+        if top:
+            h = (h ^ (top >> 23)) ^ top
+    return h
+
+
 def world_scripts(ir, drawn_of, hit_of, stats):
     """IR 1.7's scripts (IR.md 18) as tools/tracks/wscript.py text for section 0's type-16 file, or None: a focus
     script is bound to an instance's drawn compiled instance, a collide script to the one with its record (its
@@ -1144,7 +1158,10 @@ def world_scripts(ir, drawn_of, hit_of, stats):
     hit chain's steps after a wait: TRICKY.md 37, COMPILER.md 35). Calls on an instance this world does not hold
     (another mode's) are dropped with the Signals that follow them. Equal scripts and rows are shared. A toggle's start
     script (IR 1.35) is emitted unbound, each call naming its instance; stats["toggle_scripts"] maps its IR index to
-    its compiled one (the behaviour member's targets carry it: COMPILER.md 41)."""
+    its compiled one (the behaviour member's targets carry it: COMPILER.md 41). IR 1.49's functions are one global
+    script of section 0 (COMPILER.md 54): its function 0, which cWScriptMan::runGlobalScripts runs at the location's
+    start, stores each in the section's global table under its name's hash; SSX 3 runs them by name (cGFGateState:
+    StartlightBegin at the countdown's start, StartgateOpen at its zero), each call naming its instance."""
     sc = ir.scripts
     if not sc:
         return None
@@ -1206,9 +1223,26 @@ def world_scripts(ir, drawn_of, hit_of, stats):
         body = script_text(k, None, "toggle", None)
         if body is not None:
             stats.setdefault("toggle_scripts", {})[k] = texts.setdefault(body, len(texts))
+    named = []                              # IR 1.49: (name, body lines after their `func 0`)
+    for f in sc.get("functions", []):
+        body = script_text(f["script"], None, "function", None)
+        if body is not None:
+            named.append((f["name"], body.split("\n")[1:]))
+    if named:
+        glob = ["func 0"]
+        for i, (name, _) in enumerate(named):
+            glob += ["    loadfn   r2, fn%d" % (i + 1), "    loadx    r3, 0x%08X" % name_hash(name),
+                     "    tset     r0, r3, r2"]
+        glob.append("    retnil")
+        for i, (_, lines) in enumerate(named):
+            glob += ["func %d" % (i + 1)] + lines
+        gk = texts.setdefault("\n".join(glob), len(texts))
+        stats["functions"] = [name for name, _ in named]
     if not texts:
         return None
     out = ["wscript 1  ; IR 1.7 scripts (compile.py world_scripts)"]
+    if named:
+        out.append("global 0:%d" % gk)
     binds = []
     for h, ev in sorted(per.items()):
         key = tuple(ev.get(e) for e in I.SCRIPT_EVENTS)

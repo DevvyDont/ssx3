@@ -982,9 +982,20 @@ def check_scripts(ir, errs, info):
                         % (b,))
             continue
         seen.add(i)
+    names = set()
+    for f in sc.get("functions", []):     # IR 1.49: global functions, each call naming its instance (unbound)
+        k = f.get("script") if isinstance(f, dict) else None
+        if _schema(ir) < (1, 49) or set(f) != {"name", "script"} or f["name"] not in I.SCRIPT_FUNCTIONS or \
+                f["name"] in names or not isinstance(k, int) or not 0 <= k < len(sc["scripts"]) or \
+                not all(isinstance(c[1].get("InstId"), dict) for c in sc["scripts"][k]["calls"]):
+            errs.append("scripts.json function %r (IR 1.49): a name of %s (once), a script whose calls name their "
+                        "instances" % (f, "/".join(I.SCRIPT_FUNCTIONS)))
+            continue
+        names.add(f["name"])
     hidden = sum(1 for t in ir.instances if t[21] & I.IF_HIDDEN)
-    info.append("scripts: %d scripts, %d calls, %d bound instances, %d hidden triggers"
-                % (len(sc["scripts"]), calls, len(seen), hidden))
+    info.append("scripts: %d scripts, %d calls, %d bound instances, %d hidden triggers%s"
+                % (len(sc["scripts"]), calls, len(seen), hidden,
+                   ", functions " + " ".join(sorted(names)) if names else ""))
 
 
 def validate_ir(ir, d, quiet=False, course=None, sky=None):
