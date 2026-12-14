@@ -3327,6 +3327,8 @@ FrustumIntersector::FrustumIntersector(cBXNash* nash, cOcclusionMan* occlusionMa
     cOcclusionMan_updateView(occlusionman, (void*)camerabox);
     vu0_storeTwoMatrices(&VFIntersect, &GFIntersect);
     func_00229F80((void*)camerabox);
+    if (PC_HOOK_HANDLED(frustum_walk, this)) // PC: a re-simulated frame's dropped render (pc/net/rollback.cpp)
+        return;
     FrustumCallback callback;
     cOcclusionMan* om = occlusionman;
     unsigned int visMask = om->m_uiVisMask;

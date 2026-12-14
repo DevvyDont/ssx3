@@ -222,6 +222,11 @@ PC_HOOK_DECL(stream_pause, (struct cGame* game, int* forced));
  * first run's update or render left it (pc/net/rollback.cpp; docs/online/ROLLBACK.md §9). */
 struct cGameViewMan;
 PC_HOOK_DECL_INT(stream_focus, (struct cGameViewMan* views));
+/* FrustumIntersector::FrustumIntersector, after the occlusion views and VU0's two matrices: nonzero skips the walk of
+ * the world's cells in a re-simulated frame's dropped render (its lists: what the hook filed, the first run's lit
+ * instances; pc/net/rollback.cpp, round RX; docs/online/ROLLBACK.md section 16). */
+struct FrustumIntersector;
+PC_HOOK_DECL_INT(frustum_walk, (struct FrustumIntersector* fi));
 /* cDebugMenuScreen::update: nonzero starts the game as the menu's Start does. Online N1 (pc/net/race.cpp): a race
  * descriptor (SSX3_RACE, PcRaceLoad) is written into the back end and the race loads with no front end. */
 struct cDebugMenuScreen;

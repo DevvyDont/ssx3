@@ -25,6 +25,12 @@ int PcRollbackTickEnd(struct cGame* game);
 /** True while the rollback re-simulates frames (the sound layer and the page work check it). */
 int PcRollbackResimulating(void);
 /**
+ * host/gfx/frustumlists.cpp's GfxFrustumListsDone (a view's world walk ended): in a first run's render, records the
+ * view's lit instances for its re-simulations, whose dropped renders skip the walk (round RX, frustum_walk).
+ */
+struct FrustumIntersector;
+void PcRollbackFrustumDone(const struct FrustumIntersector* fi);
+/**
  * The online layer's confirmed tick (round N0F): a finish asked for at or before it may start the results (the results
  * gate, docs/online/COVERAGE.md); until the first call the sync test's window stands in.
  * @param aiTick the newest AI tick whose inputs are all final

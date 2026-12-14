@@ -85,6 +85,13 @@
 // arena page is restored from the split's image. A point is ~4 MB, not a full copy's 22.7 MB, so the default ring fits
 // a rendered 32-bit client (SSX3_ROLLBACK_LEAN_POINTS=0: full copies). Each point's buffer grows on demand. An online
 // client turns rollback off at its race's end (PcRollbackOff): the results and the menus are local.
+// Round RX (docs/online/ROLLBACK.md section 16): a cheaper re-simulated tick. A re-simulation takes the points of the
+// two frames after its target (a later rollback's target is after the confirmed frontier, which is at or after this
+// one's) and one in four at least, and the hash tick's a due snapshot wants (SSX3_ROLLBACK_RESIM_AHEAD / _RUN;
+// SSX3_ROLLBACK_RESIM_POINTS=N: N0A5's rule). Its dropped render skips the walk of the world's cells (frustum_walk:
+// what it lists only the render reads) and lists the lit instances its first run found, for the light cache's
+// queries (SSX3_ROLLBACK_WALK=1 walks). Its ticks are hashed here only when the sync test or the hash file reads the
+// hash.
 #include <stdio.h>
 #include <string.h>
 
@@ -104,6 +111,8 @@
 #include "render/garbageman.h"
 #include "replay/replay.h"
 #include "render/ps2graphicsman.h"
+#include "main/gamerender.h"
+#include "world/instancerecord.h"
 #include "world/world.h"
 #include "world/worldcache.h"
 
@@ -117,6 +126,7 @@
 #include "match.h"
 #include "freeride.h"
 #include "marathon.h"
+#include "protocol.h"
 #include "race.h"
 #include "rollback.h"
 #include "smooth.h"
@@ -185,6 +195,17 @@ struct sRange {
 };
 
 /** One game frame, as its first run saw it (recorded at its entry; sims / hash at its tick_end). */
+/** Round RX: a lit instance of a first-run render's frustum lists, and the fields that must still hold to replay it. */
+struct sLitRec {
+    tInstanceRecord* inst;
+    unsigned int rid;               // its m_RID, m_iFlags and m_pActiveNode then
+    int flags;
+    cInstanceNode* node;
+    unsigned char view;             // the view's number in the frame's render
+    unsigned char crossing;         // 1: instancescrossing, 0: instancesinside
+};
+const unsigned int kLitMax = 32;    // the light cache's entries (cWorldLightMan::LightCacheArray)
+
 struct sFrameRec {
     int valid;
     const cAI* ai;                  // the race's AI (a rollback never crosses a race load)
@@ -213,6 +234,12 @@ struct sFrameRec {
     int state;                      // cGame::mCurrentStateID at entry (the transitions' log)
     int stale;                      // its point is an older timeline's: a re-simulation through it took none (round
                                     // N0A5, SSX3_ROLLBACK_RESIM_POINTS); a rollback to it starts a frame earlier
+    // round RX: the lit instances (flag 0x4000) its first run's render found visible, view by view (frustum_walk):
+    // a re-simulated render that skips the walk lists them, so the world light cache sees the first run's queries
+    sLitRec lit[kLitMax];
+    unsigned char litN;             // entries in lit
+    unsigned char litViews;         // the views (FrustumIntersectors) its first run's render built
+    unsigned char litFull;          // more lit instances than kLitMax (or views than 255): its re-simulation walks
 };
 
 /** A point's journal entry: the pages written during frame j, with their contents at point j. */
@@ -294,12 +321,30 @@ struct sRollback {
     // round N0A3: copy mode's point copy on a worker thread while main waits for its next tick (SSX3_ROLLBACK_ASYNC)
     int async;                      // 1: on (the default in copy mode)
     int resimRender;                // SSX3_ROLLBACK_RENDER (default 1): re-simulated frames run their render too
+    int walk;                       // SSX3_ROLLBACK_WALK=1 (round RX: 0 by default): their dropped renders walk the
+                                    // world's cells (frustum_walk)
+    unsigned int walksSkipped;      // re-simulated renders' walks skipped (FrustumIntersector, a view each)
+    unsigned int walksKept;         // and walked (the first run's lit instances not recorded: litFull, a new view)
+    unsigned int litReplayed, litDropped;   // lit instances listed in skipped walks; not (the record changed)
+    unsigned int resimViews;        // the views the re-simulated render has built so far
+    int hashLines;                  // SSX3_STATE_HASH (statehash.cpp's reading): the hash file's corrected lines
+    unsigned int hashSkipped;       // re-simulated ticks not hashed here (round RX: nothing reads the hash)
     int lean;                       // SSX3_ROLLBACK_LEAN (default 1, round N0A4): their dropped frames build no
                                     // geometry (host/gfx GfxLean)
     int resimPoints;                // SSX3_ROLLBACK_RESIM_POINTS=N (round N0A5; copy mode): a re-simulation takes the
-                                    // points of its first two frames after the target, of every Nth, and its last
-                                    // (default 2; 1: every one)
-    unsigned int resimSkipped, staleTargets;    // points a re-simulation did not take; rollbacks moved a frame back
+                                    // points of its first two frames after the start, of every Nth, and its last (1:
+                                    // every one; the journal's); 0 (round RX's default): resimAhead and resimRun's
+    int resimAhead;                 // SSX3_ROLLBACK_RESIM_AHEAD (round RX, default 2): the frames after the target
+                                    // whose points a re-simulation takes (the likeliest next targets)
+    int resimRun;                   // SSX3_ROLLBACK_RESIM_RUN (round RX, default 4): and one point in this many frames
+                                    // at least (a stale run, and so a rollback's walk back, stays shorter)
+    unsigned int target;            // the rollback's target frame (its tick's; TargetPoint may start before it)
+    unsigned int resimSkipped, staleTargets;    // points a re-simulation did not take; frames rollbacks moved back
+    unsigned int resimTaken, staleStarts, snapPoints;   // points re-simulations took; rollbacks started before their
+                                    // target (a stale point there); points taken for a snapshot's hash tick
+    int reachMin;                   // PcRollbackRingTicks' answers in a race (round RX: the session's hold): smallest
+    unsigned long long reachSum;    // their sum and number (the mean)
+    unsigned int reachN;
     int renderBias;                 // the renders begun by re-simulations (not first runs)
     int inRender;                   // a re-simulated frame's render runs
     int asyncCheck;                 // SSX3_ROLLBACK_ASYNC_CHECK=1: each worker copy compared with the set at the entry
@@ -468,7 +513,11 @@ void Init()
     s.asyncCheck = (e = getenv("SSX3_ROLLBACK_ASYNC_CHECK")) ? atoi(e) : 0;
     s.resimRender = !((e = getenv("SSX3_ROLLBACK_RENDER")) && *e && !atoi(e));
     s.lean = !((e = getenv("SSX3_ROLLBACK_LEAN")) && *e && !atoi(e));
-    s.resimPoints = s.snap != kSnapCopy ? 1 : (e = getenv("SSX3_ROLLBACK_RESIM_POINTS")) && atoi(e) > 0 ? atoi(e) : 2;
+    s.walk = (e = getenv("SSX3_ROLLBACK_WALK")) && *e && atoi(e);
+    s.hashLines = (e = getenv("SSX3_STATE_HASH")) && *e && *e != '0';
+    s.resimPoints = s.snap != kSnapCopy ? 1 : (e = getenv("SSX3_ROLLBACK_RESIM_POINTS")) && atoi(e) > 0 ? atoi(e) : 0;
+    s.resimAhead = (e = getenv("SSX3_ROLLBACK_RESIM_AHEAD")) && atoi(e) > 0 ? atoi(e) : 2;
+    s.resimRun = (e = getenv("SSX3_ROLLBACK_RESIM_RUN")) && atoi(e) > 0 ? atoi(e) : 4;
     s.gate = (e = getenv("SSX3_ROLLBACK_GATE")) && *e ? atoi(e) : 1;
     s.gateLag = (e = getenv("SSX3_ROLLBACK_GATE_LAG")) && *e ? atoi(e) : -1;
     s.wrong = (e = getenv("SSX3_SYNCTEST_WRONG")) ? atoi(e) : 0;
@@ -1541,6 +1590,7 @@ void Record(cGame* game, unsigned int f)
         memcpy(r.pads[i], SSXApp->InputPads[i], kPadBytes);
     r.sims = 0;
     r.hash = 0;
+    r.litN = r.litViews = r.litFull = 0;
     r.finishTick = s.finishTick;
     r.state = game->mCurrentStateID;
 }
@@ -1579,11 +1629,15 @@ unsigned int OldestFrame(unsigned int f)
  */
 unsigned int TargetPoint(unsigned int g, unsigned int f)
 {
+    const unsigned int target = g;
     while (Rec(g).stale) {
         if (g == s.base || f - (g - 1) > s.ring - 2 || !Rec(g - 1).valid || Rec(g - 1).ai != s.ai)
             return ~0u;
         g--;
-        s.staleTargets++;
+    }
+    if (g != target) {
+        s.staleStarts++;
+        s.staleTargets += target - g;
     }
     return g;
 }
@@ -1625,6 +1679,7 @@ void OnlineRollback(cGame* game, unsigned int f)
         g--;
     }
     // g: the oldest frame at or after the tick (a frame whose tick is the target, or a paused frame just before it)
+    s.target = g;
     if (g == f || Rec(g).aiTick != tick || (g = TargetPoint(g, f)) == ~0u) {
         TooDeep(tick, f);
         return;
@@ -1684,6 +1739,59 @@ void BxRollbackEnd(unsigned int f)
 }
 
 /**
+ * Round RX: race tick - AI tick now, for SnapPointDue (-1: not known, or no snapshots: none of their points taken).
+ * Called at a rollback's start (a frame's entry), outside the re-simulation.
+ */
+int SnapRaceOffset()
+{
+    if (!s.onlineDepth || s.snapMax <= 0 || !s.packed)
+        return -1;
+    const int raceTick = PcRaceTick(), aiTick = PcRaceAiTick(raceTick);
+    return raceTick >= 0 && aiTick >= 0 ? raceTick - aiTick : -1;
+}
+
+/**
+ * Round RX: 1 when frame @p j's point may be the next snapshot's (PcRollbackSnapKeepWhy): it holds the state after a
+ * hash check's tick (race tick T, a multiple of kNetHashEvery: the server's hash vouches for it) and the newest
+ * snapshot is old enough for another. @p raceOff: SnapRaceOffset's (a tick across the race's reset has another: no).
+ */
+bool SnapPointDue(unsigned int j, int raceOff)
+{
+    if (raceOff < 0)
+        return false;
+    const int aiTick = Rec(j).aiTick - 1, raceTick = aiTick + raceOff;
+    if (raceTick <= 0 || raceTick % kNetHashEvery != 0 || PcRaceAiTick(raceTick) != aiTick)
+        return false;
+    const sSnap* newest = SnapNewest();
+    return !newest || raceTick >= newest->raceTick + s.snapEvery;
+}
+
+/**
+ * Round RX: whether a re-simulation from frame @p g to @p f takes frame @p j's point (@p last: the newest frame it
+ * took one of, or g). A later rollback goes back to the first tick whose confirmed input differs: after the confirmed
+ * frontier, which is at or after this rollback's target (its tick's input was confirmed now). So the points of the
+ * resimAhead frames after the target, the likeliest next targets (confirmations move on by a tick or two a frame);
+ * then one in resimRun frames at least, so a next target in between goes back resimRun - 1 frames at most (and the
+ * ring's stale runs, which the session's reach counts out at its old end, stay as short); and a snapshot's hash tick
+ * when one is due. The frames from g to the target (TargetPoint went back over stale points) are before the frontier:
+ * never a target again. SSX3_ROLLBACK_RESIM_POINTS=N: round N0A5's rule (the start's next two, every Nth, the last).
+ */
+bool ResimPoint(unsigned int j, unsigned int g, unsigned int f, unsigned int last, int raceOff)
+{
+    if (s.resimPoints > 0)
+        return j == f || j - g <= 2 || (j - g) % (unsigned int)s.resimPoints == 0;
+    if (j > s.target && j - s.target <= (unsigned int)s.resimAhead)
+        return true;
+    if (j - last >= (unsigned int)s.resimRun)
+        return true;
+    if (SnapPointDue(j, raceOff)) {
+        s.snapPoints++;
+        return true;
+    }
+    return false;
+}
+
+/**
  * Rolls back from point @p f to point @p g and re-simulates frames g .. f - 1 with their recorded inputs.
  * @return false when the sound thread is busy (nothing done: the caller tries at a later frame)
  */
@@ -1715,6 +1823,8 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
     if (s.inWrong)                          // the prediction: each pad held at its value before the window
         memcpy(wrongPads, Rec(g != s.base ? g - 1 : g).pads, sizeof wrongPads);
     unsigned long long t1 = Now();
+    unsigned int last = g;                  // the newest frame with a point (the start's, restored)
+    const int raceOff = SnapRaceOffset();
     s.inResim = 1;
     for (unsigned int j = g; j < f; j++) {
         const sFrameRec& r = Rec(j);
@@ -1742,6 +1852,7 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
             cNullGraphicsMan::setDiscard(1);                // §9; its sound calls replay as the update's)
             GfxSetLean(s.lean);
             s.inRender = 1;
+            s.resimViews = 0;
             game->render();
             s.inRender = 0;
             GfxSetLean(0);
@@ -1764,11 +1875,11 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
             memcpy(SSXApp->InputPads[i], next.pads[i], kPadBytes);
         app->Tick = next.appTick;
         tu = Now();
-        // the points of the rollback's next two frames (the likeliest next targets: confirmations move on by a tick
-        // or two a frame), then of every Nth, and the last
-        if (j + 1 == f || j + 1 - g <= 2 || (j + 1 - g) % (unsigned int)s.resimPoints == 0) {
+        if (ResimPoint(j + 1, g, f, last, raceOff)) {
             ClosePoint(j + 1);
             Rec(j + 1).stale = 0;
+            last = j + 1;
+            s.resimTaken++;
         } else {
             Rec(j + 1).stale = 1;
             s.resimSkipped++;
@@ -1821,6 +1932,7 @@ void SyncTest(cGame* game, unsigned int f)
             return;
         need -= r.sims;
     }
+    s.target = g;
     if ((g = TargetPoint(g, f)) == ~0u)
         return;                             // (its point stale, and the frame before it out of the ring)
     if (s.wrong > 0 && s.wrongPending) {    // the correction: back to the wrong rollback's point, the recorded input
@@ -1995,6 +2107,11 @@ void LogCost(const char* when, const sCost& c)
     if (s.resimRender)
         HostLog("rollback", "  re-simulated renders: %u (%.3f ms each, frames dropped)", c.renders,
                 c.renders ? c.renderNs / (double)c.renders / 1e6 : 0.0);
+    if (s.resimRender || s.hashSkipped)     // round RX (in the race)
+        HostLog("rollback", "  re-simulated frames: %u views not walked (their lists: the first run's %u lit "
+                "instances, %u changed since; SSX3_ROLLBACK_WALK=1 walks), %u walked (not recorded), %u ticks not "
+                "hashed here (nothing reads it)", s.walksSkipped, s.litReplayed, s.litDropped, s.walksKept,
+                s.hashSkipped);
     double rf = c.resimFrames ? c.resimFrames : 1;
     HostLog("rollback", "  per re-simulated frame: update %.3f ms (of it the state hash %.3f), render %.3f, point "
             "%.3f, seam %.3f; per rollback: restore %.3f, kept ranges %.3f", (c.updateNs) / rf / 1e6,
@@ -2004,6 +2121,12 @@ void LogCost(const char* when, const sCost& c)
         HostLog("rollback", "  re-simulations took every %d%s point: %u not taken (in the race), %u rollbacks started "
                 "a frame earlier (a stale point)", s.resimPoints, s.resimPoints == 2 ? "nd" : "th", s.resimSkipped,
                 s.staleTargets);
+    if (s.resimPoints == 0)                 // round RX
+        HostLog("rollback", "  re-simulations took %u points (the %d frames after the target, one in %d at least, %u "
+                "for a snapshot), %u not taken (in the race); %u rollbacks started before their target (a stale "
+                "point: %u frames back, %.1f each)", s.resimTaken, s.resimAhead, s.resimRun, s.snapPoints,
+                s.resimSkipped, s.staleStarts, s.staleTargets, s.staleStarts ? s.staleTargets / (double)s.staleStarts
+                : 0.0);
     if (s.split)
         HostLog("rollback", "  static part: %u of %u arena pages written in the race (%.1f MB), %.0f a point copied "
                 "(main); static check %llu pages, %u changed, %.3f ms a frame", PlatSetConversions(), s.arenaPages,
@@ -2034,6 +2157,9 @@ void Summary(const char* when)
         HostLog("rollback", "online: %u rollbacks (%u frames re-simulated), %u requests out of the ring (%u points, "
                 "%u frames back); %u dropped at a ring's end, %u to AI tick 0 from the first point", s.onlineRollbacks,
                 s.onlineFrames, s.onlineTooDeep, s.ring, s.ring - 2, s.requestDropped, s.preRing);
+    if (s.onlineDepth && s.reachN)          // round RX: what the session's hold read (pc/net/netgame.cpp CatchUpRing)
+        HostLog("rollback", "online: the ring's reach (the session's hold) once full: %d ticks at least, %.1f on "
+                "average over %u frames", s.reachMin, s.reachSum / (double)s.reachN, s.reachN);
     char seam[300];
     PcSndSeamStats(seam, sizeof seam);
     HostLog("rollback", "%s", seam);
@@ -2226,6 +2352,86 @@ extern "C" void PcHook_update_end(struct cGame* game)
     PcRaceFrameEnd(game);                   // round CF: a leave asked in the frame, made between frames (race.cpp)
 }
 
+/**
+ * The hook frustum_walk (FrustumIntersector's ctor, after the occlusion views and VU0's matrices): round RX, a
+ * re-simulated frame's dropped render skips the walk of the world's cells, half its time. The walk's lists (instances,
+ * patches, fog volumes, light halos) are read by the render alone: drawn models, patches, fog and halos, and through
+ * the drawn models' real-time lights the world light cache (cWorldLightMan: an LRU of 32 entries, its overlap lists
+ * and painter query), which only cGraphicsMan::RenderModel asks (a rider's update intersects its own overlap list).
+ * The lean render still asks for those lights (ROLLBACK.md 12.4: the entries decide later drawn frames' colours), so
+ * the lists get the lit instances (flag 0x4000) the first run's walk found for this view (PcRollbackFrustumDone), each
+ * whose record still holds what it held then: the same queries in the same order. A view the first run did not
+ * record, or one with more lit instances than kLitMax, is walked. SSX3_ROLLBACK_WALK=1 walks every view.
+ * @param fi the intersector being constructed (its lists empty)
+ * @return 1 to skip the walk
+ */
+extern "C" int PcHook_frustum_walk(struct FrustumIntersector* fi)
+{
+    if (!s.inRender || s.walk)
+        return 0;
+    const sFrameRec& r = Rec(s.resimFrame);
+    const unsigned int view = s.resimViews++;
+    if (r.litFull || view >= r.litViews) {
+        s.walksKept++;
+        return 0;
+    }
+    for (unsigned int i = 0; i < r.litN; i++) {
+        const sLitRec& l = r.lit[i];
+        if (l.view != view)
+            continue;
+        if (l.inst->m_RID != l.rid || l.inst->m_iFlags != l.flags || l.inst->m_pActiveNode != l.node) {
+            s.litDropped++;
+            continue;
+        }
+        if (l.crossing)
+            fi->instancescrossing[fi->numinstancescrossing++] = l.inst;
+        else
+            fi->instancesinside[fi->numinstancesinside++] = l.inst;
+        s.litReplayed++;
+    }
+    s.walksSkipped++;
+    return 1;
+}
+
+/**
+ * Round RX, from GfxFrustumListsDone (host/gfx/frustumlists.cpp: a view's walk ended): in a first run's render, the
+ * view's lit instances go into the frame's record, for its re-simulations' skipped walks (frustum_walk).
+ * @param fi the finished query
+ */
+extern "C" void PcRollbackFrustumDone(const struct FrustumIntersector* fi)
+{
+    if (s.on <= 0 || !s.active || s.inResim || s.walk || !s.rec)
+        return;
+    sFrameRec& r = Rec(s.cur);
+    if (r.litFull)
+        return;
+    if (r.litViews == 255) {
+        r.litFull = 1;
+        return;
+    }
+    const unsigned char view = r.litViews++;
+    for (int c = 0; c < 2; c++) {
+        const int n = c ? fi->numinstancescrossing : fi->numinstancesinside;
+        tInstanceRecord* const* list = c ? fi->instancescrossing : fi->instancesinside;
+        for (int i = 0; i < n; i++) {
+            tInstanceRecord* inst = list[i];
+            if (!(inst->m_iFlags & 0x4000))
+                continue;
+            if (r.litN >= kLitMax) {
+                r.litFull = 1;
+                return;
+            }
+            sLitRec& l = r.lit[r.litN++];
+            l.inst = inst;
+            l.rid = inst->m_RID;
+            l.flags = inst->m_iFlags;
+            l.node = inst->m_pActiveNode;
+            l.view = view;
+            l.crossing = (unsigned char)c;
+        }
+    }
+}
+
 extern "C" int PcHook_world_pages(struct cWorldCache* cache)
 {
     (void)cache;
@@ -2312,6 +2518,18 @@ extern "C" int PcRollbackTickEnd(struct cGame* game)
         return 0;
     if (s.finishTick < 0 && game->mPendingStateID == kGFSM_Finishline)
         s.finishTick = game->AI->AITick;    // cRaceHandler::OnUpdate asked for the results in this tick
+    // round RX: the frame records' hashes are the sync test's (its checks, a wrong prediction's counts); online they
+    // only feed the hash file's corrected lines (SSX3_STATE_HASH): without either the tick is not hashed here (the
+    // session hashes every tick for its checks itself, pc/net/netgame.cpp TickHash)
+    if (s.depth <= 0 && !(s.inOnline && s.hashLines)) {
+        if (!s.inResim) {
+            Rec(s.cur).sims++;
+            return 0;
+        }
+        s.resimSims++;
+        s.hashSkipped++;
+        return 1;
+    }
     unsigned int g[kStateHashGroups];
     unsigned long long th = Now();
     unsigned long long h = PcStateHash(game->AI, g);
@@ -2376,6 +2594,9 @@ extern "C" void PcRollbackOnline(int maxDepth)
     // round HD: the online statistics are the race's (a load or a reload's): an earlier race's requests past the
     // ring are not this one's (the session's backstop compares the count, pc/net/netgame.cpp PcNetTickEnd)
     s.onlineRollbacks = s.onlineFrames = s.onlineTooDeep = 0;
+    s.reachMin = 0;                         // round RX: the reach the session's hold reads, this race's
+    s.reachSum = 0;
+    s.reachN = 0;
     s.requestDropped = s.preRing = 0;
     s.fenced = 0;
     s.fenceSnap = -1;
@@ -2493,7 +2714,13 @@ extern "C" int PcRollbackRingTicks(void)
 {
     if (s.on <= 0 || !s.active || s.frame <= s.base)
         return 0;
-    return Rec(s.frame - 1).aiTick - Rec(OldestFrame(s.frame)).aiTick;
+    const int reach = Rec(s.frame - 1).aiTick - Rec(OldestFrame(s.frame)).aiTick;
+    if (s.onlineDepth && s.frame - s.base >= s.ring && !s.inResim) {
+        s.reachMin = !s.reachN || reach < s.reachMin ? reach : s.reachMin;   // (round RX: once the ring has filled)
+        s.reachSum += (unsigned int)reach;
+        s.reachN++;
+    }
+    return reach;
 }
 
 extern "C" void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* frames, unsigned int* tooDeep)

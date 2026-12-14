@@ -7,7 +7,8 @@
 //  - GfxFrustumListFull: the bound. Every append asks FrustumListRoom first (gamerender.h); a full list files nothing
 //    more for that view, and the first time per list is logged.
 //  - GfxFrustumListsDone: the test switch SSX3_FRUSTUM_STATS=1 (off by default) logs each list's peak demand (the
-//    entries filed plus those a full list turned away) whenever one rises.
+//    entries filed plus those a full list turned away) whenever one rises; and the rollback records the view's lit
+//    instances (round RX, pc/net/rollback.cpp PcRollbackFrustumDone).
 #ifndef SKIP_ASM
 #define SKIP_ASM 1
 #endif
@@ -23,6 +24,9 @@
 #pragma clang diagnostic ignored "-Weverything"
 #include "main/gamerender.h"
 #pragma clang diagnostic pop
+
+// round RX: a first run's view walked: its lit instances, for its re-simulations' skipped walks (pc/net/rollback.cpp)
+extern "C" void PcRollbackFrustumDone(const FrustumIntersector* fi);
 
 namespace {
 
@@ -118,4 +122,5 @@ extern "C" void GfxFrustumListsDone(const FrustumIntersector* fi)
         }
     }
     memset(sDropped, 0, sizeof sDropped);
+    PcRollbackFrustumDone(fi);
 }
