@@ -2543,7 +2543,7 @@ build of d1b2668b, after: HS2's; scratch-only logs of the SPU2's key-ons and the
   (converted for the run) 1,271 hashes, 0 bad, "ended complete"; fmt, override, trap and ODR checks clean, pun_check
   91 283 55 0 1 (as before). No src/ or include/ change: the PS2 build is untouched.
 
-## 25. The career's podium after online events; the trick openings' nametags (round PO, 2026-12-14; fork issues #76, #75)
+## 25. The career's podium after online events; the trick openings' nametags (rounds PO and MP, 2026-12-14; fork issues #76, #75)
 
 ### 25.1 What the game has (the decomp; the disc's script filter tables `scfilter<course>.dat`)
 
@@ -2571,14 +2571,15 @@ build of d1b2668b, after: HS2's; scratch-only logs of the SPU2's key-ons and the
 | Snow Jam, Metro-City, Ruthless Ridge, Intimidator, Gravitude (0-4) | Race | 6 `placeshow_ps`, 7 `placeshow_2nd`, 8 `placeshow_3rd`, 9 the champion's (10 characters x 3 variants), 10 `win_ps_cheat` | after the final, a human in the first three | Race: the champion's |
 | R&B, Style Mile, Kick Doubt (5-7); Crow's Nest, Launch Time, Much-2-Much (8-10); The Junction, Schizophrenia, Perpendiculous (11-13) | Jam, Showoff | the same five | the same | Jam, Showoff: the champion's |
 | Happiness, Ruthless, The Throne (14-16) | Race, Jam, Showoff | none (the helicopter's, the transports', the rival challenges') | none | none |
-| Marathon: Peak 1, Peak 2, All Peaks (from 14-16) | Race, Jam, Showoff | loaded: the start's (none); the finish's course has them | none (a peak run's handlers end with `bIsLastHeat` 0) | none yet (25.4) |
+| Marathon: Peak 1, Peak 2, All Peaks (from 14-16) | Race, Jam, Showoff | loaded: the start's (none); the finish's course has them | none (a peak run's handlers end with `bIsLastHeat` 0) | Race, Jam, Showoff: the champion's, on the finish course's stage (round MP, 25.6) |
 | Any course, Free Ride | Free Ride | - | none | none |
 | Track Packs (22) | Race, Jam, Showoff | none of the SSX 3 disc's | - | none (not in this round) |
 
 - **The Marathon** always ends on a course with a podium (as the user said): true. `cRider::flagEventPathEvent` counts
   a peak run's finish line only at ASS1, DSS2, ESS3, ABA1, CBA2, EBA3, BHP1, CHP2, EHP3 and BRA2 (18.1): every one has
   the five podium categories. But the run's script tables are its start's backcountry (the back end's location stays
-  at 14-16 online, 18.4), which has none, and the career plays no podium after a peak run.
+  at 14-16 online, 18.4), which has none, and the career plays no podium after a peak run. Round MP loads the finish
+  course's (25.6).
 
 ### 25.2 What was built (fork, round PO)
 
@@ -2623,14 +2624,9 @@ and "P2".
 
 ### 25.4 Not done, and open
 
-- **The Marathon** (the brief's check, 25.1): every run ends on a podium course, but no podium plays yet. Its
-  script tables and bank are the start backcountry's (no podium categories), and the career has no podium after a
-  peak run to follow. It needs the finish course's tables and bank (`scfilter<course>.dat`, `scdat_<course>.big` bank
-  1) loaded at the finish on every machine alike before the finish line's flow queues the podium: the load's memory
-  beside the backcountry's bank, its time inside the results gate (32 ticks after the finish), then the same tests
-  as here. About a round (TODO.md (private notes)).
-- **Track Packs courses:** no podium (not in this round's brief): the imported courses have no SSX 3 scripts. The
-  same load (a race course's podium scripts at an imported course's finish) would give them one (TODO.md (private notes)).
+- **The Marathon:** done in round MP (25.6).
+- **Track Packs courses:** no podium (not in this round's brief): the imported courses have no SSX 3 scripts. Round
+  MP's load would give them the script but not the stage, which is the SSX 3 course's world (25.6; TODO.md (private notes)).
 - **The second and third places' scripts** (`placeshow_2nd`, `placeshow_3rd`: the career's, when the human came
   second or third) are not used online: the champion's plays whoever won, with the second and third beside the
   winner. A race of humans only shows the winning human's line; an AI winner's line is its character's.
@@ -2661,6 +2657,76 @@ binaries at -O2 and -O0; fmt_check 0 SHORT; override_check 0 findings (199 hooks
 its baselines (-O2 0 of 9 outside, -O0 0 of 4); pun_check 91 283 55 0 1 (as before); classic_check identical at
 -O2 and -O0 (3,000 race ticks); net_selftest PASSED; win32 and Linux link at -O2 and -O0. Track Packs courses: the hook queues nothing there, as the game did on path 2 (no
 track_check needed).
+
+### 25.6 The Marathon's podium (round MP; fork issue #76)
+
+**What was missing** (25.4). A Marathon run's script tables and bank are its start backcountry's: the track start
+loads them by the back end's location (`AsyncLoadTrack`, 14-16), and the backcountries have no podium categories and
+no `scdat_<course>.big` (bank 1 stays empty: its load fails). And the stage is not in the podium's script: the
+script puts its cast and camera on the "current location's" anchors (object type 0, category 50:
+`FillOrientationFromObjectOrientationInfo` -> `cSSXScriptEngine_locationSectionTable[location]` -> the anchors the
+world registers for that section), and the stage (the blocks, the SSX 3 logo, the lights) is drawn with the course's
+world there. The backcountry's section has no podium anchor: with the finish course's script alone, the riders stand
+in the sky with no stage (the shot `mp_offline_p1jam_without_anchor_hook_sky.png`).
+
+| Part | Where | What |
+|---|---|---|
+| The load | hook `net_podium_load` (src/scripter/ssxscriptengine.cpp `AsyncLoadTrack`: one host-only PC_HOOK line at its end); pc/net/podium.cpp | in an online Marathon run, at its track start, the run's finish course's tables and bank: `scfilter<course>.dat` into a 16 KB buffer of pc/net's (outside the game's heap; its offsets made pointers, as the game's load does), `scdat_<course>.big` into bank 1 through the game's `SyncLoadScriptBank` (the backcountry's pending load of a bank it does not have cancelled first: `PurgeScriptBank`). The course is where the run's finish lines are (18.1): ASS1 for Peak 1 Jam (event 9), DSS2 for Peak 2 Jam (10), BRA2 for the three Races and All Peaks Jam (6-8, 11) |
+| The script | `PcHook_net_podium` (25.2) | the same rule, cast, category and draw as 25.2; in a Marathon the script is picked from the finish course's table (the engine's table pointers swapped for the call, then restored). Categories 6-10 are the same in every podium course's table (the disc's tables compared): the course never changes the script |
+| The stage | hook `net_podium_anchor` (`cSSXScriptEngine_FillOrientationFromObjectOrientationInfo`: its "current location" section); `PcNetMarathonRiderLocation` (pc/net/marathon.cpp) | from the queue to the podium's end, the section is the course where the winner finished (the run's course the winner is on: resident, the riders and the camera are there), else the run's finish course |
+| Test switch | `SSX3_PODIUM_ANCHOR=0` | the game's section (the podium in the sky) |
+
+**When: at the track start, not at the finish** (the brief left the choice). The rollback ring restores the arena and
+the game's data, but the file layer (its requests, the disc's reads) stays live across a restore (ROLLBACK.md 13). A
+load between the finish and the results gate (32 ticks) runs inside the ring, so a restore could cut it in half on
+one machine and not on another. At the track start the ring has not begun: every machine, the race server too, runs
+the same synchronous load at the same point of the same flow, and the tables and the bank stay resident to the run's
+end. Nothing has to fit in the results gate, and no gate is longer.
+
+**Memory and time.** The filter table: 4,452 bytes (ASS1), 4,500 (DSS2), 5,316 (BRA2), in pc/net's buffer. Bank 1:
+55,492 bytes (ASS1), 67,432 (DSS2), 55,924 (BRA2), in the game's arena (108 MB), beside the backcountry's bank 1,
+which is empty; the arena's high-water at the race's end: 79.6 MB with it, 79.5 MB without (Peak 1 Jam). The load:
+5.7-6.6 ms on Linux, 0.5 ms on Windows (-O2, the disc image cached). The champion's own script (`000000NN.big`,
+120-170 KB) loads at the queue, as for every podium (25.2).
+
+**Tests** (Linux -O2 unless said; frames: `~/ssx-scratch-backup/mp/final/shots/`, scratch only, never in git):
+
+- **Offline** (lockstep, slot 0 the autopilot, slot 1 the Marathon's input bot): Peak 1 Jam to ASS1's stage (the
+  shots `mp_offline_p1jam_ass1_*`): the stage, the winner (P2) on block 1 and P1 on block 2 with their nametags, the
+  champion's close-up, 709 frames, then the results. The Windows exe (null graphics): the same lines, the same end
+  tick (26,804) and standings. With `SSX3_PODIUM_ANCHOR=0`: the riders in the sky, no stage
+  (`mp_offline_p1jam_without_anchor_hook_*`).
+- **Podium on / off** (offline, the same run, `SSX3_NET_PODIUM=0`: no load, no queue): the race leaves the finish
+  line at the same tick (26,804) with the same standings, and the state hashes are the same on every tick through
+  AI tick 26,834 (27,755 ticks); then the podium poses the riders where the other run shows the results.
+- **Loopbacks** (the race server with SSX3_NET_SIM lat 130 jit 30, two clients on the autopilot, rendered):
+  - Peak 1 Jam, 2 humans (a human winner): the race over at the same race tick (33,326) on the server and both
+    clients, the same standings and the same queue line on the three, both clients 1,110 hashes checked, 0 bad, no
+    desync; both play the podium on ASS1's stage (709 frames, 11.9 s), then the results
+    (`mp_loopback_p1jam_c{0,1}_*`).
+  - Peak 1 Race, 4 humans (slots 2 and 3 the server's input bot, as an absent player's: a Marathon has no AI
+    riders): the bots first and second, the humans third and fourth; over at 76,568 on the three, 2,551 hashes
+    checked, 0 bad, on each client; the podium (riders 3, 2, 0: P4 on block 1, P3, P1) on BRA2's stage on both
+    clients (749 frames) (`mp_loopback_p1race_botwinner_*`).
+  - Podium off and on (the Peak 1 Jam loopback again, null graphics, `SSX3_NET_PODIUM=0` on the three, then on):
+    the race over at race tick 33,326 on the server and both clients in both runs (and in the rendered run above),
+    the same standings, 1,110 hashes checked, 0 bad, on each client; the queue line on the three with it on, none
+    with it off. The load moves no machine's end.
+- **Gates:** fmt_check 0 short; pun_check 91 283 55 0 1 (as before); override_check 0 findings (202 hooks);
+  trap_check 0 at -O0 and -O2; odr_check within its baselines; the determinism audit OK on both binaries at -O0 and
+  -O2 (0 findings); classic_check identical at -O0 and -O2 (3,000 race ticks); net_selftest PASSED; win32 and Linux
+  link at -O0 and -O2; elf_check byte-identical (the plain and the hybrid build). Track Packs courses: the hooks do
+  nothing there (no track_check needed).
+
+**Track Packs** (not built): the same load would give an imported course the podium's script (a race course's tables
+and bank), but not its stage: the stage is the SSX 3 course's world at its podium anchor, and an imported world has
+neither. A Track Packs podium needs a stage (a model and its anchor) in the imported worlds: not free.
+
+**Open.** The champion's own script file still loads at the queue, in the finish line's flow, where the ring still
+runs (`Eligible` up to `kGFSM_Finishline`): round PO's podium does the same on every course. No restore came after a
+queue in the tests (0 bad hashes, no desync lines), but a misprediction there would put back the script engine's state
+under a live file request. To look at (fork issue #76 is otherwise done): the ring's end at the queue, or the
+podium's file kept out of the restored state. The skip and the server's part as 25.4.
 
 ## 26. Free Ride's finish zones on every course; the reset at a finish zone (round FZ, 2026-12-14; fork issue #80)
 
