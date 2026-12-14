@@ -1,0 +1,42 @@
+# The release manifest's shared vectors (tools/pc/release_manifest.py vectors; round L1c1): envelope, the
+# launcher's channel, the outcome (ok:<key role> or refused:<code>), why. Trusted: test_key_a (release),
+# test_key_b (backup); test_key_c is nobody's. TEST KEYS ONLY: their private halves were thrown away.
+ok_release.txt	alpha	ok:release	signed by the release key
+ok_backup.txt	alpha	ok:backup	signed by the backup key
+ok_moved.txt	alpha	ok:release	moved_to names a new source
+ok_no_notes_url.txt	alpha	ok:release	notes_url null
+bad_key_c.txt	alpha	refused:signature	signed by an untrusted key
+bad_byte_manifest.txt	alpha	refused:signature	one manifest byte changed
+bad_seq_edit.txt	alpha	refused:signature	the seq changed after signing
+bad_channel_edit.txt	alpha	refused:signature	the channel changed after signing
+bad_byte_signature.txt	alpha	refused:signature	one signature byte changed
+bad_channel.txt	alpha	refused:channel	a public manifest offered to an alpha launcher
+ok_release_as_public.txt	public	refused:channel	the alpha manifest offered to a public launcher
+bad_envelope_magic.txt	alpha	refused:envelope	version 2
+bad_envelope_crlf.txt	alpha	refused:envelope	CRLF lines
+bad_envelope_extra.txt	alpha	refused:envelope	a fourth line
+bad_envelope_space.txt	alpha	refused:envelope	a space inside the base64
+bad_envelope_b64.txt	alpha	refused:envelope	a character outside base64
+bad_envelope_order.txt	alpha	refused:envelope	the lines swapped
+bad_canonical_order.txt	alpha	refused:canonical	keys out of order (signed)
+bad_canonical_compact.txt	alpha	refused:canonical	another spacing (signed)
+bad_canonical_dup.txt	alpha	refused:canonical	seq given twice (signed)
+bad_canonical_number.txt	alpha	refused:canonical	a number spelled 7.0 (signed)
+bad_canonical_unicode.txt	alpha	refused:schema	a non-ASCII character in the notes, escaped (signed)
+bad_format.txt	alpha	refused:format	format 2
+bad_schema_extra.txt	alpha	refused:schema	an unknown key (v2's keys.next)
+bad_schema_seq0.txt	alpha	refused:schema	seq 0
+bad_schema_zipname.txt	alpha	refused:schema	the game zip's name is not its id's
+bad_schema_min.txt	alpha	refused:schema	launcher.min above its version
+bad_schema_http.txt	alpha	refused:schema	notes_url not https
+bad_path_dotdot.txt	alpha	refused:path	'..'
+bad_path_abs.txt	alpha	refused:path	an absolute path
+bad_path_drive.txt	alpha	refused:path	a drive
+bad_path_ads.txt	alpha	refused:path	an alternate data stream
+bad_path_backslash.txt	alpha	refused:path	a backslash
+bad_path_dot.txt	alpha	refused:path	a trailing dot
+bad_path_space.txt	alpha	refused:path	a trailing space
+bad_path_device.txt	alpha	refused:path	a device name
+bad_path_case.txt	alpha	refused:path	two names equal ignoring case
+bad_path_filedir.txt	alpha	refused:path	a file that is also a folder
+bad_path_empty.txt	alpha	refused:path	an empty part

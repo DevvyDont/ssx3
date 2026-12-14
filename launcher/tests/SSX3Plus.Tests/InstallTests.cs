@@ -7,6 +7,9 @@ namespace SSX3Plus.Tests;
 
 public sealed class InstallTests : IDisposable
 {
+    // 0.7.3's converter version (tools/tracks/convert_pack.py --version: 64 hex digits)
+    const string Conv = "4e6e217ebe42cc1f0c879ff0b97fdb077fbf51cd1d77a8c6536b88905d056b9b";
+
     readonly string _dir = Directory.CreateTempSubdirectory("ssx3plus-install-").FullName;
 
     public void Dispose() => Directory.Delete(_dir, true);
@@ -71,10 +74,10 @@ public sealed class InstallTests : IDisposable
         Directory.CreateDirectory(layout.GameDir(id));
         File.WriteAllText(layout.GameExe(id), "MZ");
         Assert.Equal(InstallStatus.ReleaseMalformed, Installed.Read(layout).Status);
-        new ReleaseInfo("0.7.3-alpha+d09e13c7", "ALPHA 0.7.3 (d09e13c7)", "4e6e217ebe42cc1f")
+        new ReleaseInfo("0.7.3-alpha+d09e13c7", "ALPHA 0.7.3 (d09e13c7)", Conv)
             .Write(layout.ReleasePath(id));
         Assert.Contains("names 0.7.3-alpha+d09e13c7", Installed.Read(layout).Problem);
-        new ReleaseInfo(id, "ALPHA 0.8.0 (3f2a91c0)", "4e6e217ebe42cc1f").Write(layout.ReleasePath(id));
+        new ReleaseInfo(id, "ALPHA 0.8.0 (3f2a91c0)", Conv).Write(layout.ReleasePath(id));
         var ok = Installed.Read(layout);
         Assert.Equal(InstallStatus.Ready, ok.Status);
         Assert.Equal("ALPHA 0.8.0 (3f2a91c0)", ok.Label);

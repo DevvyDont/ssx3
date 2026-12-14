@@ -1,0 +1,29 @@
+# The launcher's update zip, ssx3-launcher-<version>.zip, member by member (round L1c1; notes/launcher/RELEASE.md 4,
+# DESIGN.md 2.3, 2.6, R-16): tools/pc/release.sh stages exactly these under the zip's top folder, and
+# tools/pc/clean_check.py --zip checks a launcher zip (and the first-install zip's root) against them. Tab-separated:
+#   member     the path under the install's root
+#   kind       ours: the launcher's own exe, from the publish folder: scanned, its hits traced to the .NET runtime
+#                    and apphost packs and the locked packages (clean_check.py launcher_objects)
+#              pin:  a third-party binary from the publish folder, equal byte for byte to its pinned source: not
+#                    scanned (its tables match the retail data by nature, as the game's i686 SDL3.dll's do)
+#              copy: a licence text staged from its source, byte for byte: scanned
+#   source     publish; deps:<path> (the pinned toolchain, tools/pc/fetch_deps.sh); nuget:<package>/<path> (the
+#              version launcher's packages.lock.json names, its content hash checked; Microsoft.NETCore.App.* packs:
+#              the pinned SDK's bundled version); fork:<path>
+# A file added to the publish (launcher/build.sh SHIPPED) or a package's licence: add its line here.
+SSX3Plus.exe	ours	publish
+SDL3.dll	pin	deps:SDL3/x86_64-w64-mingw32/bin/SDL3.dll
+av_libglesv2.dll	pin	nuget:Avalonia.Angle.Windows.Natives/runtimes/win-x64/native/av_libglesv2.dll
+libHarfBuzzSharp.dll	pin	nuget:HarfBuzzSharp.NativeAssets.Win32/runtimes/win-x64/native/libHarfBuzzSharp.dll
+libSkiaSharp.dll	pin	nuget:SkiaSharp.NativeAssets.Win32/runtimes/win-x64/native/libSkiaSharp.dll
+launcher/licenses/README.txt	copy	fork:launcher/licenses/README.txt
+launcher/licenses/Audiowide_OFL.txt	copy	fork:launcher/src/SSX3Plus.Launcher/Assets/Fonts/OFL-Audiowide.txt
+launcher/licenses/Saira_OFL.txt	copy	fork:launcher/src/SSX3Plus.Launcher/Assets/Fonts/OFL-Saira.txt
+launcher/licenses/Avalonia_MIT.txt	copy	fork:launcher/licenses/Avalonia_MIT.txt
+launcher/licenses/MicroCom_MIT.txt	copy	fork:launcher/licenses/MicroCom_MIT.txt
+launcher/licenses/SkiaSharp_HarfBuzzSharp_MIT.txt	copy	nuget:SkiaSharp/LICENSE.txt
+launcher/licenses/SkiaSharp_HarfBuzzSharp_THIRD-PARTY-NOTICES.txt	copy	nuget:SkiaSharp.NativeAssets.Win32/THIRD-PARTY-NOTICES.txt
+launcher/licenses/ANGLE_BSD.txt	copy	nuget:Avalonia.Angle.Windows.Natives/LICENSE
+launcher/licenses/dotnet_MIT.txt	copy	nuget:Microsoft.NETCore.App.Runtime.win-x64/LICENSE.TXT
+launcher/licenses/dotnet_THIRD-PARTY-NOTICES.txt	copy	nuget:Microsoft.NETCore.App.Runtime.win-x64/THIRD-PARTY-NOTICES.TXT
+launcher/licenses/SDL3_zlib.txt	copy	deps:SDL3/LICENSE.txt

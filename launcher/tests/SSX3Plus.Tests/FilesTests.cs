@@ -7,6 +7,9 @@ namespace SSX3Plus.Tests;
 
 public sealed class FilesTests : IDisposable
 {
+    // 0.7.3's converter version (tools/tracks/convert_pack.py --version: 64 hex digits)
+    const string Conv = "4e6e217ebe42cc1f0c879ff0b97fdb077fbf51cd1d77a8c6536b88905d056b9b";
+
     readonly string _dir = Directory.CreateTempSubdirectory("ssx3plus-files-").FullName;
 
     public void Dispose() => Directory.Delete(_dir, true);
@@ -72,15 +75,15 @@ public sealed class FilesTests : IDisposable
     public void ReleaseRoundTripsAndIsChecked()
     {
         var path = Path.Combine(_dir, "game", "0.8.0-alpha+3f2a91c0", "release.txt");
-        var r = new ReleaseInfo("0.8.0-alpha+3f2a91c0", "ALPHA 0.8.0 (3f2a91c0)", "4e6e217ebe42cc1f");
+        var r = new ReleaseInfo("0.8.0-alpha+3f2a91c0", "ALPHA 0.8.0 (3f2a91c0)", Conv);
         r.Write(path);
         Assert.Equal(r, ReleaseInfo.Read(path));
         Assert.Throws<MalformedFileException>(
             () => ReleaseInfo.Parse(B("id=x\nlabel=L\nconverter=4E6E217EBE42CC1F\n")));
-        Assert.Throws<MalformedFileException>(() => ReleaseInfo.Parse(B("id=x\nlabel=\nconverter=4e6e217ebe42cc1f\n")));
+        Assert.Throws<MalformedFileException>(() => ReleaseInfo.Parse(B("id=x\nlabel=\nconverter=" + Conv + "\n")));
         Assert.Throws<MalformedFileException>(() => ReleaseInfo.Parse(B("id=x\nlabel=" + new string('a', 65)
-                                                                         + "\nconverter=4e6e217ebe42cc1f\n")));
-        Assert.Throws<MalformedFileException>(() => ReleaseInfo.Parse(B("label=L\nconverter=4e6e217ebe42cc1f\n")));
+                                                                         + "\nconverter=" + Conv + "\n")));
+        Assert.Throws<MalformedFileException>(() => ReleaseInfo.Parse(B("label=L\nconverter=" + Conv + "\n")));
         Assert.Throws<ArgumentException>(() => (r with { Id = "../x" }).Format());
     }
 

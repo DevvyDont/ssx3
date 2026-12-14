@@ -2,6 +2,31 @@
 # release.sh: the online alpha's release (round CL3; notes/online/ALPHA.md 2.1 step 7, 5, 6.8; decisions D5, D6).
 #
 #   tools/pc/release.sh [--out DIR] [--jobs N] [--service https://DOMAIN] [--dry-run]
+#   tools/pc/release.sh --launcher [--channel C] [--notes FILE] [--notes-url URL] [--launcher-min V] [the above]
+#   tools/pc/release.sh --finish ID [--out DIR] [--keys DIR]
+#   tools/pc/release.sh --reissue OLD_ID [--out DIR] [--notes FILE] [--dry-run]
+#
+# Round L1c1 (notes/launcher/RELEASE.md; DESIGN.md 2.2, 2.3, 2.9): the SSX3+ launcher's update chain, opt-in until
+# L1f, the first launcher release, makes it the default (RELEASE.md 8 says what L1f flips). Without --launcher this is
+# today's release, unchanged: one zip, ssx3-<id>.zip.
+# --launcher: steps 1-4 and 6 as below; step 5 writes instead the game's update zip, DIR/<id>/ssx3-game-<id>.zip
+#   (the stage under the top folder ssx3-game-<id>/, plus release.txt: id, label, converter), and the launcher's
+#   update zip, DIR/<id>/ssx3-launcher-<version>.zip (launcher/build.sh publish with --service compiled in, the
+#   publish checked reproducible by launcher/build.sh repro against it, then exactly launcher/release_files.txt's
+#   members), both checked by clean_check.py --zip (the launcher's pins); the first-install README
+#   (tools/pc/release_README_launcher.txt) into DIR/<id>/README_launcher.txt; then the unsigned manifest,
+#   DIR/<id>/seq-<N>/manifest.json (tools/pc/release_manifest.py), N the next release number from tools/pc/MANIFESTS.
+#   A launcher version is released with one set of bytes: a different launcher under a version MANIFESTS lists is
+#   refused (bump launcher/VERSION). Step 7 also appends the manifest's line to tools/pc/MANIFESTS (not with
+#   --dry-run): commit it with RELEASES. Then the user signs (tools/pc/sign_release.sh ID, in their own terminal).
+# --finish ID: after the user signed DIR/<id>/seq-<N>/: checks the signature with the public keys (DIR: --keys, else
+#   launcher/keys: release.pub.pem, backup.pub.pem), the manifest against the two zips, writes the envelope and the
+#   first-install zip ssx3-<id>.zip (the launcher's files, launcher/manifest.txt, game/<id>/, README.txt), checks it
+#   with clean_check.py --zip, and gathers the box's folder DIR/<id>/seq-<N>/downloads/ (the three zips, their
+#   .sha256, manifest.txt, README.txt) for the website's downloads-add (DESIGN.md 2.8).
+# --reissue OLD_ID: a rollback (R-3): a new unsigned manifest for OLD_ID's signed release, its zips unchanged, with
+#   the next release number (DIR/<old id>/seq-<N>/; MANIFESTS gains a "reissue" line unless --dry-run); then the user
+#   signs it and --finish OLD_ID, as for a release.
 #
 # 1. Refuses a fork with any change (git status; tools/pc/RELEASES aside): the release's id names its commit and the
 #    source offer points at it. Round VS: the id is tools/pc/VERSION's version with the commit as SemVer build
@@ -42,21 +67,108 @@
 set -euo pipefail
 . "$(dirname "$0")/env.sh"      # FORK, WS, DEPS (tools/pc/env.sh)
 OUTROOT=$WS/releases JOBS=8 SERVICE= DRY=0
+LAUNCHER=0 MODE=release CHANNEL=alpha NOTES= NOTES_URL= LMIN= KEYS=$FORK/launcher/keys TARGET=   # round L1c1
 while [ $# -gt 0 ]; do
     case "$1" in
         --out) OUTROOT=$2; shift 2;;
         --jobs) JOBS=$2; shift 2;;
         --service) SERVICE=$2; shift 2;;
         --dry-run) DRY=1; shift;;
+        --launcher) LAUNCHER=1; shift;;
+        --channel) CHANNEL=$2; shift 2;;
+        --notes) NOTES=$(realpath "$2"); shift 2;;
+        --notes-url) NOTES_URL=$2; shift 2;;
+        --launcher-min) LMIN=$2; shift 2;;
+        --finish) MODE=finish TARGET=$2; shift 2;;
+        --reissue) MODE=reissue TARGET=$2; shift 2;;
+        --keys) KEYS=$(realpath "$2"); shift 2;;
         --alpha) echo "release: --alpha is gone (round VS): the version comes from tools/pc/VERSION" >&2; exit 2;;
-        *) echo "usage: $0 [--out DIR] [--jobs N] [--service https://DOMAIN] [--dry-run]" >&2; exit 2;;
+        *) echo "usage: $0 [--out DIR] [--jobs N] [--service https://DOMAIN] [--dry-run] [--launcher [--channel C]" \
+                "[--notes FILE] [--notes-url URL] [--launcher-min V]] | --finish ID | --reissue OLD_ID" >&2; exit 2;;
     esac
 done
 die() { echo "release: $*" >&2; exit 1; }
+RM=$FORK/tools/pc/release_manifest.py      # round L1c1: the manifest, the envelope, the zips, MANIFESTS
+LEDGER=$FORK/tools/pc/MANIFESTS
+# newest_seq DIR [signed|unsigned]: DIR's highest seq-<N> folder holding a manifest (signed: with manifest.sig)
+newest_seq() {
+    local q best= n=0
+    for q in "$1"/seq-*; do
+        [ -f "$q/manifest.json" ] || continue
+        [ "${2:-}" != signed ] || [ -f "$q/manifest.sig" ] || continue
+        [ "${q##*/seq-}" -gt "$n" ] && { n=${q##*/seq-}; best=$q; }
+    done
+    echo "$best"
+}
+manifest_field() { python3 -I -c 'import json, sys
+m = json.load(open(sys.argv[1]))
+for k in sys.argv[2].split("."):
+    m = m[k]
+print(m)' "$1" "$2"; }
+
+if [ "$MODE" = finish ]; then
+    R=$OUTROOT/$TARGET
+    Q=$(newest_seq "$R" signed)
+    [ -n "$Q" ] || die "no signed manifest in $R/seq-*/ (tools/pc/sign_release.sh $TARGET first)"
+    M=$Q/manifest.json
+    [ "$(manifest_field "$M" game.id)" = "$TARGET" ] || die "$M is not $TARGET's"
+    python3 -I "$RM" check "$M" --zips "$R" || die "$R's zips are not its manifest's"
+    who=$(python3 -I "$RM" verify "$M" "$Q/manifest.sig" --keys "$KEYS") \
+        || die "$Q/manifest.sig does not verify with $KEYS's public keys"
+    [ "$who" = release ] \
+        || echo "release: signed by the $who key: a recovery release (launchers use its launcher part only)"
+    D=$Q/downloads GZ=$(manifest_field "$M" game.zip.name) LZ=$(manifest_field "$M" launcher.zip.name)
+    rm -rf -- "${D:?}"
+    mkdir -p "$D"
+    python3 -I "$RM" envelope "$M" "$Q/manifest.sig" "$D/manifest.txt"
+    python3 -I "$RM" open "$D/manifest.txt" --keys "$KEYS" --channel "$(manifest_field "$M" channel)" > /dev/null \
+        || die "the envelope does not open"
+    F=$D/ssx3-$TARGET.zip
+    [ -f "$R/README_launcher.txt" ] || die "no $R/README_launcher.txt (release.sh --launcher writes it)"
+    python3 -I "$RM" first-install "$F.part" --envelope "$D/manifest.txt" --game-zip "$R/$GZ" --launcher-zip "$R/$LZ" \
+        --readme "$R/README_launcher.txt"
+    python3 "$FORK/tools/pc/clean_check.py" --build "$R/build_win" --exe "$R/build_win/ssx3_host.exe" --zip "$F.part" \
+        > "$Q/clean_check_first_install.txt" 2>&1 \
+        || die "clean_check failed on the first-install zip ($Q/clean_check_first_install.txt)"
+    mv -- "$F.part" "$F"
+    echo "release: the first-install zip: $(tail -1 "$Q/clean_check_first_install.txt")"
+    cp -- "$R/$GZ" "$R/$LZ" "$D/"
+    cp -- "$R/README_launcher.txt" "$D/README.txt"
+    (cd "$D" && for z in "ssx3-$TARGET.zip" "$GZ" "$LZ"; do sha256sum "$z" > "$z.sha256"; done)
+    echo "release: signed by the $who key; the box's folder $D:"
+    (cd "$D" && for f in *; do printf '  %-48s %12s bytes\n' "$f" "$(stat -c %s "$f")"; done)
+    echo "release: next, on the box (notes/launcher/RELEASE.md 7): release-add (the hub), then the website's" \
+        "downloads-add $D and downloads-use"
+    exit 0
+fi
+
+if [ "$MODE" = reissue ]; then
+    R=$OUTROOT/$TARGET
+    Q=$(newest_seq "$R" signed)
+    [ -n "$Q" ] || die "no signed manifest in $R/seq-*/ to re-issue"
+    python3 -I "$RM" check "$Q/manifest.json" --zips "$R" || die "$R's zips are not its manifest's"
+    OLDSEQ=$(manifest_field "$Q/manifest.json" seq)
+    TOP=$(newest_seq "$R")
+    N=$(python3 -I "$RM" next-seq "$LEDGER" --min $(( ${TOP##*/seq-} + 1 )))
+    mkdir -p "$R/seq-$N"
+    python3 -I "$RM" reissue "$Q/manifest.json" "$R/seq-$N/manifest.json" --seq "$N" ${NOTES:+--notes "$NOTES"}
+    if [ "$DRY" = 1 ]; then
+        echo "release: --dry-run: tools/pc/MANIFESTS unchanged"
+    else
+        python3 -I "$RM" ledger-add "$LEDGER" "$N" "$(manifest_field "$Q/manifest.json" channel)" "$TARGET" \
+            "$(manifest_field "$Q/manifest.json" launcher.version)" "$(python3 -I "$RM" digest "$Q/manifest.json")" \
+            "reissue $OLDSEQ"
+        echo "release: recorded in tools/pc/MANIFESTS: commit it" \
+            "(git commit -m \"reissue $TARGET as seq $N\" tools/pc/MANIFESTS)"
+    fi
+    echo "release: the re-issue of $TARGET (seq $OLDSEQ) as seq $N: the user signs it (tools/pc/sign_release.sh" \
+        "$TARGET), then tools/pc/release.sh --finish $TARGET"
+    exit 0
+fi
 [ -n "$SERVICE" ] || [ ! -f "$OUTROOT/service.txt" ] || SERVICE=$(head -n1 "$OUTROOT/service.txt" | tr -d '[:space:]')
 [[ $SERVICE =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] \
     || die "the alpha hub's address: --service https://DOMAIN (or one line in $OUTROOT/service.txt)"
-[ -z "$(git -C "$FORK" status --porcelain -- . ':!tools/pc/RELEASES')" ] \
+[ -z "$(git -C "$FORK" status --porcelain -- . ':!tools/pc/RELEASES' ':!tools/pc/MANIFESTS')" ] \
     || die "the fork has changes (git status): commit them first"
 FORK8=$(git -C "$FORK" rev-parse --short=8 HEAD)
 VERSION=$(grep -v '^#' "$FORK/tools/pc/VERSION" | sed -n '/[^[:space:]]/{s/[[:space:]]//g;p;q}')
@@ -75,6 +187,15 @@ if [ "$OUTROOT" = "$WS/releases" ]; then
     [ "$ign" != 1 ] || die "$WS/releases is not gitignored"
 fi
 [ ! -e "$R/ssx3-$ID.zip" ] || die "$R/ssx3-$ID.zip exists already"
+TOPNAME=ssx3-$ID
+if [ "$LAUNCHER" = 1 ]; then                # round L1c1: the game's update zip and the launcher's
+    TOPNAME=ssx3-game-$ID
+    [ ! -e "$R/$TOPNAME.zip" ] || die "$R/$TOPNAME.zip exists already"
+    LV=$(tr -d '[:space:]' < "$FORK/launcher/VERSION")
+    [[ $LV =~ ^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})$ ]] \
+        || die "launcher/VERSION: \"$LV\" is not MAJOR.MINOR.PATCH"
+    [[ $CHANNEL =~ ^[a-z][a-z0-9-]{0,31}$ ]] || die "--channel $CHANNEL is not a channel name"
+fi
 mkdir -p "$R"
 echo "release $ID ($LABEL): fork $(git -C "$FORK" rev-parse HEAD)"
 
@@ -88,6 +209,13 @@ done
 grep -q "^win32 link OK" "$R/build_win.log" || die "the Windows client does not link ($R/build_win.log)"
 grep -q "^link OK" "$R/build_server.log" || die "the race server does not link ($R/build_server.log)"
 echo "release: built $R/build_win/ssx3_host.exe and $R/build_server/ssx3_server"
+if [ "$LAUNCHER" = 1 ]; then                # round L1c1: the launcher, its origin the hub's (one origin, WEB.md 3.9)
+    SSX3PLUS_ORIGIN=$SERVICE "$FORK/launcher/build.sh" publish "$R/launcher_publish" > "$R/build_launcher.log" 2>&1 \
+        || die "the launcher's publish failed ($R/build_launcher.log)"
+    SSX3PLUS_ORIGIN=$SERVICE "$FORK/launcher/build.sh" repro "$R/launcher_publish" > "$R/repro_launcher.log" 2>&1 \
+        || die "the launcher's build is not reproducible ($R/repro_launcher.log)"
+    echo "release: built $R/launcher_publish/SSX3Plus.exe ($(tail -1 "$R/repro_launcher.log"))"
+fi
 
 # 3. no disc bytes in the server
 python3 "$FORK/tools/pc/clean_check.py" --build "$R/build_server" > "$R/clean_check_server.txt" 2>&1 \
@@ -97,7 +225,7 @@ echo "release: the server: $(tail -1 "$R/clean_check_server.txt")"
 
 # 4. the stage
 OBJCOPY=$DEPS/llvm-mingw/bin/llvm-objcopy
-S=$R/stage/ssx3-$ID
+S=$R/stage/$TOPNAME
 rm -rf -- "${R:?}/stage" "${R:?}/symbols"
 mkdir -p "$S/licenses" "$S/prompts" "$R/symbols"
 cp "$R/build_win/ssx3_host.exe" "$R/symbols/ssx3_unstripped.exe"
@@ -156,32 +284,48 @@ PY
 sed -e "s/{ID}/$ID/g" -e "s/{VERSION}/$CORE/g" -e "s/{LABEL}/$LABEL/g" -e 's/$/\r/' \
     "$FORK/tools/pc/release_README.txt" > "$S/README.txt"
 
-# 5. the zip
-Z=$R/ssx3-$ID.zip
+# 5. the zip (members in a fixed order and time: tools/pc/release_manifest.py zip, round CL3's writer)
+CONV=$(python3 -I "$FORK/tools/tracks/convert_pack.py" --version)
+if [ "$LAUNCHER" = 1 ]; then                # round L1c1: game\<id>\release.txt (DESIGN.md 3.1)
+    python3 -I "$RM" release-txt "$S/release.txt" "$ID" "$LABEL" "$CONV"
+fi
+Z=$R/$TOPNAME.zip
 rm -f -- "$Z.part"
-python3 - "$R/stage" "$Z.part" <<'PY'
-import sys
-import zipfile
-from pathlib import Path
-stage, out = Path(sys.argv[1]), sys.argv[2]
-with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    for p in sorted(stage.rglob("*")):
-        if p.is_file():
-            info = zipfile.ZipInfo(str(p.relative_to(stage)), date_time=(2026, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            z.writestr(info, p.read_bytes(), compresslevel=9)
-PY
+python3 -I "$RM" zip "$R/stage" "$Z.part"
+LZIP=
+if [ "$LAUNCHER" = 1 ]; then
+    LZIP=$R/ssx3-launcher-$LV.zip
+    rm -f -- "$LZIP.part"
+    python3 -I "$RM" launcher-zip "$R/launcher_publish" "$LV" "$LZIP.part"
+fi
 # the unstripped exe for the labels (its symbols), the zip (the stripped one in it) for the scan
 python3 "$FORK/tools/pc/clean_check.py" --build "$R/build_win" --exe "$R/build_win/ssx3_host.exe" --zip "$Z.part" \
+    ${LZIP:+--zip "$LZIP.part"} \
     > "$R/clean_check_zip.txt" 2>&1 || die "clean_check failed on the client or the zip ($R/clean_check_zip.txt)"
 mv -- "$Z.part" "$Z"
+[ -z "$LZIP" ] || mv -- "$LZIP.part" "$LZIP"
 echo "release: the zip: $(tail -1 "$R/clean_check_zip.txt")"
-(cd "$R" && sha256sum "ssx3-$ID.zip" > "ssx3-$ID.zip.sha256")
-echo "release: $Z ($(stat -c %s "$Z") bytes), sha256 $(cut -d' ' -f1 "$R/ssx3-$ID.zip.sha256")"
+(cd "$R" && sha256sum "$TOPNAME.zip" > "$TOPNAME.zip.sha256")
+echo "release: $Z ($(stat -c %s "$Z") bytes), sha256 $(cut -d' ' -f1 "$R/$TOPNAME.zip.sha256")"
 python3 -c 'import sys, zipfile
 for m in zipfile.ZipFile(sys.argv[1]).infolist():
     print(f"  {m.filename} ({m.file_size:,} bytes)")' "$Z"
+if [ "$LAUNCHER" = 1 ]; then                # round L1c1: the launcher's zip, the README, the unsigned manifest
+    (cd "$R" && sha256sum "${LZIP##*/}" > "${LZIP##*/}.sha256")
+    echo "release: $LZIP ($(stat -c %s "$LZIP") bytes), sha256 $(cut -d' ' -f1 "$LZIP.sha256")"
+    sed -e "s/{ID}/$ID/g" -e "s/{VERSION}/$CORE/g" -e "s/{LABEL}/$LABEL/g" -e "s/{LAUNCHER}/$LV/g" -e 's/$/\r/' \
+        "$FORK/tools/pc/release_README_launcher.txt" > "$R/README_launcher.txt"
+    SEQ=$(python3 -I "$RM" next-seq "$LEDGER")
+    mkdir -p "$R/seq-$SEQ"
+    python3 -I "$RM" write "$R/seq-$SEQ/manifest.json" --seq "$SEQ" --channel "$CHANNEL" --game-zip "$Z" \
+        --game-id "$ID" --label "$LABEL" --converter "$CONV" --launcher-zip "$LZIP" --launcher-version "$LV" \
+        ${LMIN:+--launcher-min "$LMIN"} ${NOTES:+--notes "$NOTES"} ${NOTES_URL:+--notes-url "$NOTES_URL"}
+    python3 -I "$RM" check "$R/seq-$SEQ/manifest.json" --zips "$R" > /dev/null || die "the manifest is not its zips'"
+    LDIG=$(python3 -I "$RM" digest "$R/seq-$SEQ/manifest.json")
+    LSTATE=$(python3 -I "$RM" ledger-check "$LEDGER" "$LV" "$LDIG") || die "the launcher $LV: see above"
+    echo "release: the launcher $LV ($LSTATE in tools/pc/MANIFESTS; files digest ${LDIG:0:16})"
+    python3 -I "$RM" summary "$R/seq-$SEQ/manifest.json"
+fi
 
 # 6. the alpha VPS's release folder (round DP2): never in git, a patch, the zip or a served path
 V=$R/vps/$ID
@@ -214,4 +358,15 @@ elif [ -n "$prev" ]; then
 else
     printf '%s\t%s\t%s\t%s\n' "$VERSION" "$FORK8" "$(date -u +%Y-%m-%d)" "$ID" >> "$FORK/tools/pc/RELEASES"
     echo "release: recorded in tools/pc/RELEASES: commit it (git commit -m \"release $ID\" tools/pc/RELEASES)"
+fi
+if [ "$LAUNCHER" = 1 ]; then                # round L1c1: the release number
+    if [ "$DRY" = 1 ]; then
+        echo "release: --dry-run: tools/pc/MANIFESTS unchanged (this manifest's seq $SEQ is not reserved)"
+    else
+        python3 -I "$RM" ledger-add "$LEDGER" "$SEQ" "$CHANNEL" "$ID" "$LV" "$LDIG" release
+        echo "release: recorded seq $SEQ in tools/pc/MANIFESTS: commit it with RELEASES"
+    fi
+    echo "release: next, the user signs in their own terminal: tools/pc/sign_release.sh $ID" \
+        "$([ "$OUTROOT" = "$WS/releases" ] || echo "--out $OUTROOT"); then tools/pc/release.sh --finish $ID" \
+        "(notes/launcher/RELEASE.md 3)"
 fi

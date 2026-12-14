@@ -1,0 +1,56 @@
+{
+ "channel": "alpha",
+ "format": 1,
+ "game": {
+  "converter": "4e6e217ebe42cc1f0c879ff0b97fdb077fbf51cd1d77a8c6536b88905d056b9b",
+  "files": {
+   "SDL3.dll": {
+    "sha256": "9208f15d2b857f198acdaecba81c8ee5446926cad9dbf57f68c00c04f6f31ec1",
+    "size": 5130000
+   },
+   "converter/tools/tracks/convert_pack.py": {
+    "sha256": "e44b4bd707c540bca8615b21f850fb41e02029701df241d179c1a5f3acbf5bf1",
+    "size": 41000
+   },
+   "release.txt": {
+    "sha256": "da6108b0aaa39a3fca2d90d4fbddc241cd3fd80c0a59573754cfe74813ad1bbe",
+    "size": 140
+   },
+   "ssx3.exe": {
+    "sha256": "f10a75474a09a4689e493d04ba387312230d5d766ec13836ae42ec05265c0766",
+    "size": 7627264
+   }
+  },
+  "id": "0.8.0-alpha+3f2a91c0",
+  "label": "ALPHA 0.8.0 (3f2a91c0)",
+  "notes": "Fixes:\n- the \"Update needed\" popup\n- paths like C:\\ in a note are text",
+  "notes_url": "https://example.test/news/alpha-0-8-0",
+  "zip": {
+   "name": "ssx3-game-0.8.0-alpha+3f2a91c0.zip",
+   "sha256": "369f14236769be7bccae1e23726adacc0ffbb5241f59062f218e05b28b3287d3",
+   "size": 16512345
+  }
+ },
+ "issued": "2026-12-20T14:00:00Z",
+ "launcher": {
+  "files": {
+   "SSX3Plus.exe": {
+    "sha256": "9095bdb859308b62acf04036ffd4adfe366d7f737d276eb6c46ae434f3816c9b",
+    "size": 49765845
+   },
+   "launcher/licenses/SDL3_zlib.txt": {
+    "sha256": "0ea55c28f8014d8886b6248fe3da5d588f55c0823847a6b4579f1131b051b5e2",
+    "size": 900
+   }
+  },
+  "min": "1.0.0",
+  "version": "1.0.0",
+  "zip": {
+   "name": "ssx3-launcher-1.0.0.zip",
+   "sha256": "ad4e39711bdc9bae01722a448f483135e87b873b4bfec683d6322836db53bb48",
+   "size": 27779539
+  }
+ },
+ "moved_to": null,
+ "seq": 7
+}

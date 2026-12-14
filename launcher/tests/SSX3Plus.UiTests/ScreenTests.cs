@@ -36,6 +36,9 @@ sealed class Recorder : ILauncherActions
 
 public sealed class ScreenTests
 {
+    // 0.7.3's converter version (tools/tracks/convert_pack.py --version: 64 hex digits)
+    const string Conv = "4e6e217ebe42cc1f0c879ff0b97fdb077fbf51cd1d77a8c6536b88905d056b9b";
+
     const string Id = "0.8.0-alpha+3f2a91c0";
 
     /// <summary>The fixed model the goldens show: made-up versions and paths, no user name.</summary>
@@ -44,7 +47,7 @@ public sealed class ScreenTests
         var m = new ScreenModel {
             LauncherVersion = "1.0.0",
             Installed = new Installed(InstallStatus.Ready, new InstallState("alpha", 12, Id, "1.0.0"),
-                                      new ReleaseInfo(Id, "ALPHA 0.8.0 (3f2a91c0)", "4e6e217ebe42cc1f"),
+                                      new ReleaseInfo(Id, "ALPHA 0.8.0 (3f2a91c0)", Conv),
                                       $@"C:\Games\SSX3\game\{Id}\ssx3.exe", ""),
             Online = new OnlineStatus(OnlineState.Open, 7, 1, "Alpha weekend: races every evening."),
             InstallDir = @"C:\Games\SSX3",

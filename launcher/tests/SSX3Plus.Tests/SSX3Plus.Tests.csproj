@@ -12,5 +12,7 @@
     <ProjectReference Include="../../src/SSX3Plus.Core/SSX3Plus.Core.csproj" />
     <!-- The log scrub's vectors, shared with host/plat/logfile.c's check (tests/scrub/). -->
     <None Include="../scrub/scrub_vectors.txt" Link="scrub_vectors.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Round L1c1: the release manifest's vectors, shared with tools/pc/release_manifest.py. -->
+    <None Include="../vectors/release/*" LinkBase="release_vectors" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

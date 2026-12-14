@@ -136,7 +136,7 @@ public partial class MainWindow : Window
         LogsValue.Text = _m.LogsDir;
         CrashValue.Text = _m.CrashDir;
         AboutLauncher.Text = $"Version {_m.LauncherVersion}";
-        AboutGame.Text = ready ? $"{inst.Label}: build {inst.State!.Game}, converter {inst.Release!.Converter}"
+        AboutGame.Text = ready ? $"{inst.Label}: build {inst.State!.Game}, converter {inst.Release!.Converter[..16]}"
                                : "Not installed";
         AboutInstall.Text = _m.InstallDir;
         AboutData.Text = _m.RoamingDir;

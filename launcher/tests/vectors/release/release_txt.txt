@@ -1,0 +1,4 @@
+# SSX 3 PC: this version (made by tools/pc/release.sh; notes/launcher/DESIGN.md 3.1)
+id=0.8.0-alpha+3f2a91c0
+label=ALPHA 0.8.0 (3f2a91c0)
+converter=4e6e217ebe42cc1f0c879ff0b97fdb077fbf51cd1d77a8c6536b88905d056b9b

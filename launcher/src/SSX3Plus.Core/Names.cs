@@ -18,7 +18,8 @@ public static partial class Names
     /// <summary>An update channel ("alpha").</summary>
     public static bool IsChannel(string s) => ChannelRe().IsMatch(s);
 
-    /// <summary>The converter's version: 16 lower-case hex digits (converter/VERSION).</summary>
+    /// <summary>The converter's version: 64 lower-case hex digits, the BLAKE2b-256 of its sources (converter/VERSION,
+    /// tools/tracks/convert_pack.py --version; notes show its first 16).</summary>
     public static bool IsConverter(string s) => ConverterRe().IsMatch(s);
 
     /// <summary>A label as the game's corner shows it ("ALPHA 0.8.0 (3f2a91c0)"): 1 to 64 printable ASCII.</summary>
@@ -43,6 +44,6 @@ public static partial class Names
     [GeneratedRegex(@"^(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})$")]
     private static partial Regex VersionRe();
     [GeneratedRegex(@"^[a-z][a-z0-9\-]{0,31}$")] private static partial Regex ChannelRe();
-    [GeneratedRegex(@"^[0-9a-f]{16}$")] private static partial Regex ConverterRe();
+    [GeneratedRegex(@"^[0-9a-f]{64}\z")] private static partial Regex ConverterRe();
     [GeneratedRegex(@"^(?:0|[1-9][0-9]{0,17})$")] private static partial Regex SeqRe();
 }

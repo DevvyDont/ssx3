@@ -1,0 +1,7 @@
+# The seq rule (R-3): the highest accepted envelope ('-': none), a candidate, the outcome.
+-	seq7.txt	newer
+seq7.txt	seq8.txt	newer
+seq7.txt	seq7.txt	same
+seq7.txt	seq7_other.txt	refused:seq
+seq7.txt	seq6.txt	refused:seq
+seq8.txt	seq7.txt	refused:seq

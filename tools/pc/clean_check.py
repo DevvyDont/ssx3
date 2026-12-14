@@ -3,6 +3,7 @@
 bytes of the retail ELF, and the player's disc fills in exactly the default build's data.
 
     python3 tools/pc/clean_check.py --build OUT [--exe EXE]... [--zip ZIP]... [--elf ELF]
+    python3 tools/pc/clean_check.py --zip ssx3-launcher-<version>.zip...                # the launcher's zips alone
     python3 tools/pc/clean_check.py --build OUT --hashes FILE --default EXE      # the fill's equivalence
 
 --build OUT: a --clean build directory. Its hostdata/hostdata.s and vutext.s must hold no data bytes (only `.zero`
@@ -22,6 +23,15 @@ Then a scan of each executable (and of every member of each --zip) for 32-byte w
   converter/tools/ member a .py file of the fork's commit (tools/tracks, tools/pc/track_fe.py) byte for byte, holding
   no absolute path of this machine (/home/..., /mnt/..., a Windows user folder). Converted tracks never ship: they are
   made on the player's PC from the player's disc.
+Round L1c1 (notes/launcher/RELEASE.md 4; DESIGN.md 2.3, 2.9, R-16): a --zip is read by its layout. The launcher's
+  update zip (top folder ssx3-launcher-<version>/) must hold exactly launcher/release_files.txt's members: the
+  launcher's exe (scanned; its hits traced to the .NET runtime and apphost packs of the pinned SDK and the locked
+  packages' assemblies, launcher_objects), the third-party binaries (equal byte for byte to their pinned sources: the
+  x86-64 SDL3.dll of DEPS, the natives of the locked NuGet restore; not scanned) and the licence texts (equal to their
+  sources; scanned). The game's update zip (ssx3-game-<id>/) is checked as today's zip. The first-install zip
+  (ssx3-<id>/ holding SSX3Plus.exe) holds the launcher's members at its root, launcher/manifest.txt and README.txt
+  (scanned), and the game under game/<id>/ (as today's); any other member fails. A link entry fails in all three.
+  The packages are read from NUGET_PACKAGES (else ~/.nuget/packages), where launcher/build.sh restores them.
 --hashes FILE --default EXE: FILE is a clean executable's SSX3_DISC_HASHES output (host/clean/discdata.c: one line
   per recipe run after the fill: index, retail address, size, BLAKE2b-64), EXE a default build of the same commit
   (Linux ELF or Windows PE). Each run's bytes in EXE (at the same label + offset: OUT/discdata_recipe.tsv) must hash
@@ -31,6 +41,8 @@ Writes nothing but its report (stdout). Exit 0 when every check passes, 1 otherw
 import argparse
 import collections
 import hashlib
+import json
+import os
 import re
 import struct
 import subprocess
@@ -343,45 +355,182 @@ def check_hashes(hashes: Path, recipe: Path, default: Image, report):
     return bad
 
 
+# ---- round L1c1: the launcher's files (notes/launcher/RELEASE.md 4; DESIGN.md 2.9, R-16) -------------------------
+
+LAUNCHER = FORK / "launcher"
+LAUNCHER_FILES = LAUNCHER / "release_files.txt"
+LAUNCHER_LOCK = LAUNCHER / "src/SSX3Plus.Launcher/packages.lock.json"
+FIRST_INSTALL_EXTRA = ("launcher/manifest.txt", "README.txt")
+
+
+def nuget_root() -> Path:
+    """The restored packages: NUGET_PACKAGES, else NuGet's default folder (what launcher/build.sh restores into)."""
+    return Path(os.environ.get("NUGET_PACKAGES") or Path.home() / ".nuget/packages")
+
+
+def locked_packages() -> dict:
+    """{package id, lower case: (version, contentHash)} from the launcher's lock file, every target."""
+    out = {}
+    for deps in json.loads(LAUNCHER_LOCK.read_text())["dependencies"].values():
+        for k, v in deps.items():
+            if v.get("resolved"):
+                out[k.lower()] = (v["resolved"], v.get("contentHash"))
+    return out
+
+
+def sdk_runtime_version() -> str:
+    """The runtime packs' version the pinned SDK (launcher/global.json) publishes with: its bundled version."""
+    sdk = json.loads((LAUNCHER / "global.json").read_text())["sdk"]["version"]
+    props = DEPS / f"dotnet-sdk-{sdk}/sdk/{sdk}/Microsoft.NETCoreSdk.BundledVersions.props"
+    m = re.search(r"<BundledNETCoreAppPackageVersion>([^<]+)<", props.read_text()) if props.is_file() else None
+    if not m:
+        sys.exit(f"clean_check: no bundled runtime version in {props}")
+    return m.group(1)
+
+
+def package_dir(pkg: str) -> Path:
+    """A restored package's folder: the version the lock file names, NuGet's own record of its content hash equal to
+    the lock file's; or, for the SDK's packs (Microsoft.NETCore.App.*), the version the pinned SDK bundles (the SDK's
+    pin covers them, not the lock files)."""
+    key = pkg.lower()
+    locked = locked_packages()
+    if key in locked:
+        ver, h = locked[key]
+        d = nuget_root() / key / ver
+        meta = d / ".nupkg.metadata"
+        if not meta.is_file() or json.loads(meta.read_text()).get("contentHash") != h:
+            sys.exit(f"clean_check: {pkg} {ver} in {nuget_root()} is not the locked package (contentHash)")
+        return d
+    if key.startswith("microsoft.netcore.app."):
+        return nuget_root() / key / sdk_runtime_version()
+    sys.exit(f"clean_check: {pkg} is neither locked (launcher's packages.lock.json) nor an SDK pack")
+
+
+def resolve_source(src: str) -> Path | None:
+    kind, _, rest = src.partition(":")
+    if kind == "deps":
+        return DEPS / rest
+    if kind == "fork":
+        return FORK / rest
+    if kind == "nuget":
+        pkg, _, path = rest.partition("/")
+        return package_dir(pkg) / path
+    if src == "publish":
+        return None
+    sys.exit(f"clean_check: {LAUNCHER_FILES}: unknown source {src!r}")
+
+
+def launcher_list() -> dict:
+    """launcher/release_files.txt: {member: (kind, source)}, in the file's order. Kinds: ours (the launcher's own
+    exe: scanned, its hits traced), pin (a third-party binary equal to its pinned source: not scanned), copy (a text
+    equal to its source: scanned)."""
+    rows = {}
+    for n, ln in enumerate(LAUNCHER_FILES.read_text().splitlines(), 1):
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        f = ln.split("\t")
+        if len(f) != 3 or f[1] not in ("ours", "pin", "copy") or f[0] in rows:
+            sys.exit(f"clean_check: {LAUNCHER_FILES}:{n}: not member, kind (ours|pin|copy), source")
+        rows[f[0]] = (f[1], f[2])
+    return rows
+
+
+def launcher_objects():
+    """Where the launcher exe's hits come from (R-16): the .NET runtime pack and the single-file host of the apphost
+    pack the pinned SDK publishes with, every locked package's assemblies, the launcher's own sources (fonts, images).
+    -> (bytes joined, [(start, name)]), as build_objects."""
+    files = [package_dir("Microsoft.NETCore.App.Host.win-x64") / "runtimes/win-x64/native/singlefilehost.exe"]
+    rt = package_dir("Microsoft.NETCore.App.Runtime.win-x64") / "runtimes/win-x64"
+    files += sorted(p for p in (rt / "native").rglob("*") if p.is_file() and p.suffix in (".dll", ".exe"))
+    files += sorted(p for p in (rt / "lib").rglob("*.dll") if p.is_file())
+    for key, (ver, _) in sorted(locked_packages().items()):
+        lib = nuget_root() / key / ver / "lib"
+        files += sorted(lib.rglob("*.dll")) if lib.is_dir() else []
+    files += sorted(p for p in (LAUNCHER / "src").rglob("*")
+                    if p.is_file() and not {"bin", "obj"} & set(p.relative_to(LAUNCHER).parts))
+    parts, starts, at = [], [], 0
+    for p in files:
+        if not p.is_file():
+            sys.exit(f"clean_check: {p} missing (the launcher's restore: launcher/build.sh publish)")
+        b = p.read_bytes()
+        name = str(p.relative_to(nuget_root())) if p.is_relative_to(nuget_root()) else str(p.relative_to(FORK))
+        starts.append((at, name))
+        parts += [b, b"\0"]
+        at += len(b) + 1
+    return b"".join(parts), starts
+
+
+def zip_layout(z: Path, names: list) -> tuple:
+    """-> (top folder, layout, the game part's prefix under it or None): 'launcher' (ssx3-launcher-<v>.zip: the
+    launcher's files only), 'game' (ssx3-game-<id>.zip: the game folder), 'first-install' (ssx3-<id>.zip holding
+    SSX3Plus.exe: the launcher's files, launcher/manifest.txt, README.txt, game/<id>/), 'today' (0.7.x's one zip)."""
+    tops = {n.split("/", 1)[0] for n in names}
+    if len(tops) != 1:
+        return None, "today", ""
+    top = tops.pop()
+    if top.startswith("ssx3-launcher-"):
+        return top, "launcher", None
+    if top.startswith("ssx3-game-"):
+        return top, "game", ""
+    if f"{top}/SSX3Plus.exe" in names:
+        return top, "first-install", f"game/{top[len('ssx3-'):]}/"
+    return top, "today", ""
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--build", type=Path, required=True, help="a host_build.py --clean output directory")
+    ap.add_argument("--build", type=Path, help="a host_build.py --clean output directory (needed but for --zip of "
+                                               "launcher zips only)")
     ap.add_argument("--exe", type=Path, action="append", help="the executables to check (default: OUT's)")
     ap.add_argument("--zip", type=Path, action="append", default=[], help="a release zip to scan (repeatable)")
     ap.add_argument("--elf", type=Path, default=FORK / "disc/SLUS_207.72", help="the retail ELF")
     ap.add_argument("--hashes", type=Path, help="SSX3_DISC_HASHES output of a clean executable")
     ap.add_argument("--default", type=Path, help="a default build's executable (with --hashes)")
     a = ap.parse_args()
-    out = a.build.resolve()
     bad = 0
 
     def report(s):
         print(s)
+    layouts = {}
+    for z in a.zip:
+        with zipfile.ZipFile(z) as zf:
+            layouts[z] = zip_layout(z, [m.filename for m in zf.infolist()])
+    if not a.build and (a.exe or a.hashes or not a.zip or any(lay != "launcher" for _, lay, _ in layouts.values())):
+        sys.exit("clean_check: --build is needed (but for --zip of launcher zips only)")
+    out = a.build.resolve() if a.build else None
     if a.hashes:
         if not a.default:
             sys.exit("--hashes needs --default")
         bad += check_hashes(a.hashes, out / "discdata_recipe.tsv", Image(a.default), report)
         sys.exit(1 if bad else 0)
-    hd = labels_of(out / "hostdata/hostdata.s")
-    vt = labels_of(out / "vutext.s") if (out / "vutext.s").exists() else []
-    if not (out / "discdata_recipe.s").exists():
-        sys.exit(f"{out}: not a --clean build (no discdata_recipe.s)")
-    for what, labels in (("hostdata.s", hd), ("vutext.s", vt)):
-        n = sum(1 for _, _, items in labels for k, _ in items if k == "data")
-        bad += n
-        report(f"{what}: {len(labels)} labels, {n} data directives" + (" (BAD)" if n else ""))
-    exes = a.exe or [p for p in (out / "ssx3_host", out / "ssx3_server", out / "ssx3_host.exe") if p.exists()]
+    index, secs = None, None
+    if out:
+        hd = labels_of(out / "hostdata/hostdata.s")
+        vt = labels_of(out / "vutext.s") if (out / "vutext.s").exists() else []
+        if not (out / "discdata_recipe.s").exists():
+            sys.exit(f"{out}: not a --clean build (no discdata_recipe.s)")
+        for what, labels in (("hostdata.s", hd), ("vutext.s", vt)):
+            n = sum(1 for _, _, items in labels for k, _ in items if k == "data")
+            bad += n
+            report(f"{what}: {len(labels)} labels, {n} data directives" + (" (BAD)" if n else ""))
+        exes = a.exe or [p for p in (out / "ssx3_host", out / "ssx3_server", out / "ssx3_host.exe") if p.exists()]
+    else:
+        hd = vt = exes = []
     index, secs = retail_windows(a.elf)
     report(f"retail windows: {len(index):,} distinct {WINDOW}-byte windows of {', '.join(s for s, _, _ in secs)} "
            f"(at least {MIN_DISTINCT} distinct byte values)")
     sources = source_texts()
-    objects = build_objects(out)
+    objects = build_objects(out) if out else (b"", [(0, "(no build)")])
     for exe in exes:
         img = Image(exe)
         bad += check_labels(img, hd, "hostdata", report)
         bad += check_labels(img, vt, "vutext", report)
         bad += scan(exe.name, img.b, index, secs, sources, objects, report)
+    lobjects = None
     for z in a.zip:
+        top, layout, gprefix = layouts[z]
+        lfiles = launcher_list() if layout in ("launcher", "first-install") else {}
+        lseen = set()
         with zipfile.ZipFile(z) as zf:
             conv = {"python": 0, "python_bytes": 0, "py": 0, "py_bytes": 0}
             for m in zf.infolist():
@@ -391,8 +540,39 @@ def main():
                 if m.is_dir():
                     continue
                 data = zf.read(m)
-                if m.filename.split("/", 1)[-1].startswith("converter/"):     # round TP
-                    rel = m.filename.split("/", 1)[-1][len("converter/"):]
+                rel = m.filename.split("/", 1)[-1]
+                if layout != "today" and (m.external_attr >> 16) & 0o170000 == 0o120000:
+                    bad += 1
+                    report(f"  BAD {z.name}: {m.filename} is a link entry")
+                    continue
+                if rel in lfiles:                                               # round L1c1: the launcher's files
+                    lseen.add(rel)
+                    kind, src = lfiles[rel]
+                    ref = resolve_source(src)
+                    if kind == "ours":
+                        if lobjects is None:
+                            lobjects = launcher_objects()
+                        bad += scan(f"{z.name}:{m.filename}", data, index, secs, sources, lobjects, report)
+                    elif ref is None or not ref.is_file() or ref.read_bytes() != data:
+                        bad += 1
+                        report(f"  BAD {z.name}: {m.filename} is not {src} byte for byte")
+                    elif kind == "pin":
+                        report(f"{z.name}:{m.filename}: the pinned {src}, byte for byte (a third-party binary; its "
+                               "tables match the retail ones by nature): not scanned")
+                    else:
+                        bad += scan(f"{z.name}:{m.filename}", data, index, secs, sources, objects, report)
+                    continue
+                if layout == "first-install" and rel in FIRST_INSTALL_EXTRA:
+                    bad += scan(f"{z.name}:{m.filename}", data, index, secs, sources, objects, report)
+                    continue
+                if gprefix is None or not rel.startswith(gprefix):
+                    bad += 1
+                    report(f"  BAD {z.name}: {m.filename} is not one of the launcher's files "
+                           "(launcher/release_files.txt)" + (" nor under game/<id>/" if gprefix else ""))
+                    continue
+                rel = rel[len(gprefix):]
+                if rel.startswith("converter/"):                                # round TP
+                    rel = rel[len("converter/"):]
                     if rel.startswith("python/"):
                         ref = PYTHON_EMBED / rel[len("python/"):]
                         if ref.is_file() and ref.read_bytes() == data:
@@ -425,6 +605,12 @@ def main():
                        f"({conv['python_bytes']:,} bytes), the pinned embeddable CPython byte for byte (not scanned); "
                        f"converter/tools/, {conv['py']} .py sources ({conv['py_bytes']:,} bytes) of the fork's commit, "
                        "no machine paths, scanned")
+        for miss in [f for f in lfiles if f not in lseen]:
+            bad += 1
+            report(f"  BAD {z.name}: {top}/{miss} is missing (launcher/release_files.txt)")
+        if lfiles:
+            report(f"{z.name}: the launcher's files: {len(lseen)} of the {len(lfiles)} launcher/release_files.txt "
+                   f"lists ({layout} zip)")
     report(f"clean_check: {'FAILED' if bad else 'OK'} ({bad} problems)")
     sys.exit(1 if bad else 0)
 

@@ -1,0 +1,7 @@
+# The signed releases of the SSX3+ launcher's update channel (round L1c1; notes/launcher/RELEASE.md 2): one line per
+# manifest tools/pc/release.sh --launcher writes (a release) or --reissue writes (a rollback), unless --dry-run. The
+# seq is the release number every launcher checks (DESIGN.md 2.2, R-3): one counter for every channel, never reused,
+# a gap is harmless. A launcher version is released with one set of files: release.sh refuses a launcher whose files
+# digest (release_manifest.py digest) differs from a line's with the same version (bump launcher/VERSION). Commit this
+# file with tools/pc/RELEASES. Tab-separated: seq, channel, date (UTC), game id, launcher version, launcher files
+# digest (SHA-256), what (release | reissue <seq>).

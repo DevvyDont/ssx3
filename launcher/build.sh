@@ -14,7 +14,8 @@
 #                                    (ContinuousIntegrationBuild, no debug information), beside it SDL3.dll and
 #                                    Avalonia's natives; DIR defaults to launcher/out/publish. SSX3PLUS_ORIGIN, when
 #                                    set, is compiled in as the update source (release.sh's --service, later)
-#   launcher/build.sh repro          two publishes from two copies of launcher/ in two folders: byte-identical
+#   launcher/build.sh repro [REF]    two publishes from two copies of launcher/ in two folders: byte-identical
+#                                    (and identical to the publish folder REF: release.sh's, round L1c1)
 #   launcher/build.sh check DIR      the publish folder holds exactly the five shipped files; the exe's resources
 #                                    and characteristics (llvm-readobj from the pinned llvm-mingw)
 #   launcher/build.sh standin        the Windows tests' stand-in game (tests/standin/standin.c, llvm-mingw), in
@@ -132,6 +133,7 @@ case $cmd in
     check) check "$(realpath "$1")" ;;
     repro)
         use_sdk
+        ref=${1:+$(realpath "$1")}
         tmp=$(mktemp -d "${TMPDIR:-/tmp}/ssx3plus-repro.XXXXXX")
         for n in a b; do
             # different folders and different depths: no build path may leak. launcher/ as tracked, with the brand
@@ -142,8 +144,12 @@ case $cmd in
             cp -r "$LAUNCHER/../tools/pc/brand" "$LAUNCHER/../tools/pc/win_icon.py" "$tmp/$n/x$n/tools/pc/"
             publish "$tmp/$n/out" "$tmp/$n/x$n/launcher"
         done
+        if [ -n "$ref" ] && ! diff -r "$tmp/a/out" "$ref" >/dev/null; then
+            echo "repro: FAIL: the two folders' publish differs from $ref ($tmp)" >&2; exit 1
+        fi
         if diff -r "$tmp/a/out" "$tmp/b/out" >/dev/null; then
-            echo "repro: byte-identical ($(cd "$tmp/a/out" && sha256sum SSX3Plus.exe | cut -c1-16) SSX3Plus.exe)"
+            echo "repro: byte-identical ($(cd "$tmp/a/out" && sha256sum SSX3Plus.exe | cut -c1-16)" \
+                "SSX3Plus.exe)${ref:+, and identical to $ref}"
             rm -rf -- "${tmp:?}"
         else
             echo "repro: FAIL: the publishes differ ($tmp; the exe's differing bytes below)" >&2
