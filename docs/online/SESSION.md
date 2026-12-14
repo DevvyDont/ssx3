@@ -3853,3 +3853,21 @@ Every log re-ran unchanged with MATCH first. The client sent neutral input once 
 | Builds; static gates | Linux -O2 / -O0, win32 -O2 link; fmt 0 SHORT; override 0 findings (194 hooks); trap 0 (-O2, -O0, win32); ODR 5 / 4 / 5, all in the baselines; pun 91 283 55 0 1 (the baseline) |
 
 `pc/net/rollback.cpp` (round RX's file) is unchanged.
+
+### 40.6 With round RX (the landed fork, ef54e51f)
+
+The load test on the landed fork (human-like pads, Linux -O2, this PC), NC and RX together. `SSX3_NET_SLOW`'s burn
+is a fixed 1 ms a simulated tick, which RX's cut (ROLLBACK.md section 16: a re-simulated tick 38% cheaper) can't
+reach; the second run scales the burn by RX's factor (620 us), a model of the tester's PC with RX.
+
+| Slow client | Rollbacks/s | Re-simulated ticks/s | Rollback work a frame, mean / max (ms) | A rolling-back frame (ms) | Catch-up ticks | Bad hashes |
+|---|---|---|---|---|---|---|
+| NC only (40.5, burn 1000) | 12.5 | 147.4 | 4.00 / 20.66 | - | 0 | 0 |
+| NC + RX, burn 1000 | 12.5 | 165.9 | 4.41 / 22.91 | 17.9 (a re-simulated tick 1.49) | 0 | 0 |
+| NC + RX, burn 620 (the tester with RX) | 14.9 | 181.7 | 3.34 / 20.64 | 11.5 (a re-simulated tick 0.86) | 64 | 0 |
+
+The fast and far clients: 1.05 / 1.27 ms a frame (max 5.4 / 6.2), level 1 throughout. The slow client sits at
+level 4 on 75-83% of its ticks: the mean is near the target, but a rolling-back frame costs (depth + k - 1)
+re-simulated ticks, so coalescing lowers the mean and raises the peak: 11.5 ms on one frame in 4 at 0.86 ms a tick,
+where level 1 would spend about 8 ms on every frame. Whether level 1 fits the frame (the rest of the frame
+included) decides which is smoother; the controller's budget is per tick today, not per frame (TODO.md (private notes)).
