@@ -1189,3 +1189,114 @@ recovered from drops it (and newer), so the next try takes an older one, or the 
   `Init` when rollback turns on (the sync test, an online ring), not static: rollback.cpp's static data 259 KB -> 43 KB.
   The records are the ring's own bookkeeping (pc/ data, outside the set's data marks); nothing in the game holds
   their address. The snapshots' pads (8 x 4 KB) stay in `s`.
+
+## 16. A cheaper re-simulated tick (round RX, 2026-12-13)
+
+The user's three client logs of an internet race: the clients roll back on most ticks, each rollback re-simulates 4-11
+ticks, and on a tester's PC a re-simulated tick costs 1.0-1.3 ms, over half of it the dropped render and the points.
+Round RX cuts the three parts that were not simulation. Code: pc/net/rollback.cpp, pc/net/race.cpp, the hook
+`frustum_walk` (src/main/ssxapp.cpp, host/gfx/frustumlists.cpp). No change to pc/net/netgame.cpp or session.cpp.
+
+### 16.1 Where the time went (Linux, -O2, the sync test at K = 8, a sampling profile)
+
+Restore 7 %, update 33 %, render 26 %, point 34 %. The render: `FrustumIntersector`'s constructor 45 % (VU0's box
+tests, `Vu0ClipBox`, of the world's cells and instances), `cAI::render` 12.5 %, `renderBuckets` 12 %, the HUD 11 %.
+The update: the simulation (`cAI::update` 62 %), the replay's frame room 10 % (`PcHook_replay_frame_room`: the heap's
+lock, the EE kernel's `MUTEX_lock` / `MUTEX_unlock`, every tick), the rollback's own state hash 8 %.
+
+### 16.2 Points only where a later rollback can start
+
+A later rollback goes back to the first tick whose confirmed input differs from the prediction. That tick is after the
+confirmed frontier, and the frontier is at or after this rollback's target (its tick's input has just been confirmed).
+The frames from the restored point to the target (`TargetPoint` may start earlier, over stale points) are before the
+frontier: never a target again. So a re-simulation takes (`ResimPoint`):
+
+- the points of the 2 frames after the target (`SSX3_ROLLBACK_RESIM_AHEAD`): confirmations move on by a tick or two a
+  frame, so these are the likeliest next targets;
+- one point in 4 frames at least (`SSX3_ROLLBACK_RESIM_RUN`): a target between two points goes back 3 frames at most,
+  and a stale run at the ring's old end, which `OldestFrame` skips, stays as short (the session's hold reads
+  `PcRollbackRingTicks`, the ring's reach);
+- the point of the frame entered after a hash check's tick (race tick T, a multiple of `kNetHashEvery`) when a
+  snapshot is due (`SnapPointDue`: §15's `PcRollbackSnapKeep` copies exactly that point, unless it is stale).
+
+The heat's snapshot and the fence take the ring's first point (a first run's), and the catch-up (`PcRollbackCatchUp`)
+takes none: unchanged. `SSX3_ROLLBACK_RESIM_POINTS=N` gives §12.5's rule back (N = 1: every point). The summary counts
+the points taken, those taken for a snapshot, the rollbacks that started before their target and how far back, and
+the ring's reach once full (`online: the ring's reach (the session's hold) once full: N ticks at least, M on average`).
+
+### 16.3 The dropped render's walk of the world
+
+Why the render runs at all: §10.2 (the render advances state later frames and the sound seam read; part 2 kept every
+word it writes and still had 54 of 105 pictures different). What it does not need is the visibility walk:
+`FrustumIntersector` fills the view's lists of cells, instances, patches, fog volumes and light halos, and only the
+render reads them (the models, patches, fog and halos it draws). Through the drawn models one thing reaches state that
+later frames read: `cGraphicsMan::RenderModel` asks `cWorldLightMan::getRealTimeLights` for a lit instance (flag
+0x4000), and the light cache (an LRU of 32 entries keyed by the instance, its 8 overlap nodes, the painter query) keeps
+what it computed: §12.4 found that skipping these queries changed later pictures, so the lean render keeps them.
+
+So a re-simulated frame's dropped render skips the walk (`PC_HOOK_HANDLED(frustum_walk)`, after the occlusion views
+and VU0's matrices are set as before) and lists only the lit instances the first run's walk found for that view, in
+the same order (`PcRollbackFrustumDone`, from `GfxFrustumListsDone`, records up to 32 per frame with their `m_RID`,
+`m_iFlags` and `m_pActiveNode`; an entry whose record changed since is left out and counted). The lean render then
+asks for the same lights in the same order, and draws nothing else. A view with more lit instances than 32, or one
+the first run did not record, is walked. `SSX3_ROLLBACK_WALK=1` walks every view.
+
+Checks (`SSX3_SYNCTEST_DIFF`, the classic route at K = 8, 3,171 rollbacks; lit instances are in view in most of its
+frames: 30,700 listed over 25,368 skipped walks, none changed since): the set after each re-simulated update equals
+its first run's in every word but one (an arena word, 8 times, all in frame 2024); after whole rollbacks 2 runs
+differ (that word once, and 2 words of game data in 12 rollbacks). Without the list (the walk skipped, its lists
+empty) the light cache's tick words differed after 35 updates, and its entries, the painter query and the overlap
+lists after about 15 % of the rollbacks. The pictures then still matched on the classic route and at location 4
+(every 10th frame; there only the intro's frames differed, as they do from run to run): a static instance's entry,
+computed again, mostly comes out the same. But §12.4 saw a lit sign's colours change on another route, so the list
+keeps the cache as the first run left it. The log line: `re-simulated frames: N views not walked (their lists: the
+first run's M lit instances, K changed since ...), W walked (not recorded)`.
+
+### 16.4 The rest of a re-simulated tick
+
+- *The replay's frame room.* `PcHook_replay_frame_room` asked the heap for the replay block's usable size every tick,
+  under the heap's lock (the EE kernel's mutex: a tenth of a re-simulated tick's update). Within the size
+  `cReplay::init` gave the block there is room without asking. Same simulation (state hashes equal line for line);
+  plain runs' pictures differ by 1-6 levels in about 50 frames of 4,600 at location 4 (fewer kernel calls change the
+  host threads' interleaving: the intro's frames already differ from run to run this way); the classic check
+  compares the simulation and is identical.
+- *The rollback's own state hash.* The frame records' hashes are the sync test's (its checks, the wrong predictions'
+  counts); online they only feed the hash file's corrected lines (`SSX3_STATE_HASH`). Without either, a tick is not
+  hashed here (the session hashes every tick for its own checks, netgame.cpp `TickHash`): counted as `ticks not hashed
+  here`.
+- Left (measured, not cut): the HUD's 2D in a dropped render (skipping it changes 39 words of the set in every
+  rollback); `cAI::render` and `renderBuckets` (presentation state later frames read, §10.2); the host's lean draw
+  records (strips, sprites, strings: about 3 %); the session's own per-tick hash; VU0's box test (a SIMD version that
+  stays bit-identical would need an include/ change).
+
+### 16.5 Results (this PC, -O2)
+
+The sync test, the classic route at K = 8 (a rollback of 8 frames every frame), the baseline (fork d228f9dc) and RX
+run side by side, ms per re-simulated frame:
+
+| | Update (of it the hash) | Render (dropped) | Point | A tick, points included | Restore, per rollback |
+|---|---|---|---|---|---|
+| Baseline | 0.085 (0.006) | 0.063 | 0.104 | 0.253 | 0.139 |
+| RX | 0.073 (0.006) | 0.029 | 0.069 | 0.171 (-32 %) | 0.152 |
+
+The sync test hashes every tick and takes 3 points per rollback here (the frames after its target, one in 4), 5
+before. Online (a Linux loopback, the race server and one client, `lat=100,jit=10,loss=2`, the whole race, the
+client without `SSX3_STATE_HASH` as a player's is):
+
+| | Update (of it the hash) | Render (dropped) | Point | A tick, points included | Restore, per rollback | A frame, in all |
+|---|---|---|---|---|---|---|
+| Baseline | 0.137 (0.005) | 0.061 | 0.139 | 0.338 | 0.263 | 0.210 |
+| RX | 0.110 (0) | 0.023 | 0.077 | 0.210 (-38 %) | 0.262 | 0.148 (-30 %) |
+
+889 / 901 rollbacks, 8,318 / 8,776 frames re-simulated (9.4 / 9.7 a rollback: 240 rollbacks started before their
+target, 1.7 frames back each), 5,363 / 2,873 points taken (32 for a snapshot), 534 hashes checked and 0 bad on both.
+With the restore a re-simulated frame costs 0.366 / 0.237 ms (-35 %). The baseline missed 4 snapshots (their point
+stale), RX none. The ring's reach once full: 28 ticks at least, 30.7 on average (the ring's 34 points: 32 frames
+back). An earlier pair with `SSX3_STATE_HASH=1` on both clients (before the lit list): 0.356 -> 0.206 ms a tick
+(-42 %). One point in 6 frames instead of 4 (`SSX3_ROLLBACK_RESIM_RUN=6`): 4 % fewer points but 3 % more frames
+re-simulated (2.2 frames back each), the same 0.148 ms a frame, the reach down to 26: 4 stays.
+
+Gates: the sync test at K = 4 and 8, with and without `SSX3_SYNCTEST_WRONG=2`, 0 failures (0 re-simulated frames
+starting from another `BXrandom`); a loopback race of 3 clients (2 rolling back: 257 and 280 rollbacks) with 533
+hashes checked and 0 bad on each, 0 desyncs; heat_start_check (lat=130), stop_check (race and Free Ride), track_check
+on Tricky's Garibaldi (race: 607 hashes, 0 bad), net_selftest; the classic race identical at -O0 and -O2.

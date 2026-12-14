@@ -3655,3 +3655,201 @@ test builds only (`SSX3_CF_OWN_NOPAD`, not in the fork).
 | Two clients, rebased on fork 430898b5: the Windows exe (win32 -O2) in slot 0, a Linux one (-O2) in slot 1, Megaplex Jam, both leave from the results | the menus on both; the server and both clients exit 0; 828 / 829 hashes, 0 bad |
 | The simulation's gates on the fix | classic race identical at -O0 and -O2 (3,000 race ticks); the sync test (Garibaldi Race, K8, 2-frame wrong guesses): -O0 4,000 ticks 0 failures over 4,171 rollbacks, -O2 8,000 ticks 0 over 8,171; `track_check.sh` (-O2) Garibaldi Race PASS (607 hashes, 0 bad) and Free Ride (its end: `PcRaceLeave`) PASS (239, 0 bad); `net_selftest.sh` PASSED |
 | Builds; static gates | Linux -O0 / -O2, win32 -O2 link; elf_check: retail checksum, hybrid byte-identical; fmt 0 SHORT; override 0 findings (191 hooks); trap 0 (-O0, -O2, win32); ODR 4 (-O0) / 5 (-O2), within the baselines; pun_check 91 283 55 0 1 |
+
+## 40. Rollback load: neutral input past the line, coalesced rollbacks, a load test (round NC, 2026-12-13)
+
+**The user's race** (0.7.1, three clients, Garibaldi then Megaplex; the logs read, not kept). Corrections on 60-75 %
+of ticks on every client (`[net] client at tick` lines); 0 bad hashes. The fast PC: 13,583 rollbacks, mean depth
+4.1, no catch-up. The tester at 95 ms: mean depth 8.4, 8,646 catch-up ticks. The slow PC (50 ms): mean depth 9.0,
+1.34-1.42 ms a re-simulated tick, 13 ms a rollback, 9.3-9.9 ms of rollback work a frame on average, 40-70 ms at most,
+12,314 catch-up ticks: behind, the client runs up to 32 ticks a frame, deeper rollbacks follow, and the frames
+stretch to 20-80 ms.
+
+### 40.1 A finished rider's pad is never read: neutral input past the line
+
+**Why it mattered.** Past its finish a player still holds the stick or mashes buttons (spectating, the results).
+Its client kept sending those pads, and every other client predicts each slot's input from its newest confirmed one:
+each change was a correction there, and a rollback, for a rider that no longer moves by its pad.
+
+**The proof that no pad of a finished rider is read.**
+- Code: `pc/net/race.cpp` `PcRaceTickInput` is the only way a slot's samples reach its `cInputPad`, and it gives a
+  slot whose rider has finished (`cRider::mFinishTime >= 0`, simulation state, the same on every machine at a tick)
+  a neutral pad at each tick (the 2003 game's `stopSyncInput`). The spectate controls (`pc/net/spectate.cpp`) read
+  the device (`SSXApp->InputPads[0]` outside the tick), the online pause menu reads the device
+  (`PcNetPauseNeutral`), and the results are the server's gate.
+- Test: `tools/online/finish_input_check.py` re-runs a race server's input log (SSX3_NET_REPLAY) in variants that
+  differ only in one finished slot's pad (mashed: every button and stick random, a new pad each tick, from its finish
+  crossing + 1 to its heat's end). Every such re-run keeps every state hash of the log (MATCH); a control that mashes
+  the 60 ticks before the crossing changes them (MISMATCH), so the test sees a pad the simulation reads. Results:
+  section 40.5.
+- Free Ride is the exception by design: its finish zones are no game finish (`PcHook_freeroam_finish` clears it;
+  `mFinishTime` stays -1), the rider rides on to its next lap, and its pad is read: mashing between a free ride's
+  finish line and the next lap changes the hashes (MISMATCH, as expected), and the neutral input never engages there.
+
+**The fix** (`pc/net/netgame.cpp` `FinishNeutral`, client side). The input sent for tick T is neutral once the finish
+is final: the local rider past the line at the end of the newest tick no correction can change (the confirmed tick,
+before the rollback done this frame and any rollback put off), and at the end of tick T - 1 in this frame's run (the
+state tick T reads its pad against). Each tick end, first run or re-simulated, records the rider's finish in a ring
+(`finTick` / `finYes`). So the neutral input starts a rollback's depth after the line (4-8 ticks in the load test)
+and never touches a tick whose rider might still race. A heat's restart (lockstep) or a free ride's next lap (at a
+tick the final finish sets) makes the rider race again on every machine at the same tick, and the pad goes out
+again from there. The spectate controls stay local (the device). `SSX3_NET_FINISH_NEUTRAL=0`: the pad as before.
+The client logs "our rider is past the line (final at race tick N's end): the input sent is neutral from race tick
+M" and, at the race's end, the ticks it sent neutral that were not.
+
+### 40.2 Coalesced rollbacks
+
+**Why.** With corrections on 60-75 % of ticks, a client rolled back on most frames, each time re-simulating the whole
+depth. On a slow machine (1.3-1.5 ms a re-simulated tick, 8-10 ticks deep) that is 12-14 ms of a 16.7 ms frame:
+the frame overruns, the client falls behind the server, its catch-up runs several ticks a frame, and the rollbacks
+get deeper (the user's slow PC: 12,314 catch-up ticks, frames of 40-70 ms).
+
+**The change** (`pc/net/netgame.cpp` `CoTop` / `CoDefer` / `CoLevel` / `CoCost`; `pc/net/session.cpp`
+`PcNetClientPeekTick` / `PcNetClientTakeRollback`, `PcNetClientBeginTick` split in two). A correction's rollback is
+done at most every k ticks; meanwhile newer corrections join it (the earliest tick wins) and the corrected inputs
+enter the race's timeline at once, as when a rollback is done. One rollback then covers several corrections.
+- k is adaptive: the lowest k (1-4) whose expected rollback work per tick is within 3 ms (`CoCost`: the measured
+  re-simulated tick and fixed cost, the depth and the corrections' rate, EWMAs; a lower level only within 80 % of
+  the budget). A fast machine stays at 1 (every correction at once, as before).
+- At most one rollback per drawn picture: while a catch-up drops pictures, rollbacks wait for the next drawn one.
+- A rollback is done at once, whatever k, wherever the confirmed state is needed: a lockstep's ticks (a heat's end,
+  a free ride's commit: `lockFrom` and the tick before), the finish watch (`watchFrom`), a finish asked for (the
+  results gate), a session not the player's (catching up, watching, a resynchronisation, a reconnection, the cover),
+  the ring's reach (the tick would leave it, or the hold's depth, at the next top), the prediction cap, and the
+  frame budget (it would cost more than 7.5 ms a tick later and does not now).
+- While one is put off: no state hash at or after its tick is compared (`CliCheckHashes` already waited for
+  `pendingRollback`), the results gate's confirmed tick stays before it, and the snapshots keep only hash-confirmed
+  states. Confirmed inputs enter the timeline as before.
+- `SSX3_NET_COALESCE=0`: every correction at once (as before); `1`-`4`: a fixed k; `SSX3_NET_COALESCE_BUDGET=AVG,MAX`
+  (us; default 3000,7500). The overlay's ROLLBACK box shows the level ("T x4"); a log line every 600 ticks and one
+  for the race: `[net] client: rollbacks, ...` (the level's ticks, the rollbacks done and put off and why, the work a
+  frame, the model's numbers, the depth's parts, the corrections and those of finished riders).
+
+### 40.3 The depth's parts
+
+A client's depth (ticks from a tick's top to the frame that confirms it) is the time from its tick's top until
+the server's closed frame for it is in hand: depth x 16.68 ms = rtt + send + lead + wait.
+- **send**: from the pad's sample (the tick's top) to its send. Before NC the input went out at the tick's end, after
+  the frame's rollback and update: 1.5-2 ms on a fast PC, 11-16 ms on the slow one.
+- **lead**: the input's earliness at the server (the time dilation's target: 1 tick + the arrival spread's 1st
+  percentile, REVIEW_v2 R5).
+- **wait**: from a frame's receipt to the tick top that takes it (`PcNetClientPeekTick`; half a frame on average:
+  the quantisation of the rest).
+Measured over the race while the local rider races (the finish watch runs behind on purpose), `[net] client:
+rollbacks, the race` lines (ms):
+
+| Client (load test) | rtt | send | lead | wait | = depth (ticks) | measured depth |
+|---|---|---|---|---|---|---|
+| fast (`lat=30`), sent at the end | 31.8 | 1.6 | 22.1 | 9.3 | 3.9 | 4.0 |
+| fast, sent at the top | 31.9 | 0.0 | 21.2 | 11.6 | 3.9 | 4.0 |
+| far (`lat=100`), sent at the end | 105.4 | 2.1 | 23.5 | 10.0 | 8.5 | 8.9 |
+| far, sent at the top | 105.6 | 0.0 | 22.8 | 5.1 | 8.0 | 8.3 |
+| slow (`lat=100`, `SSX3_NET_SLOW`), sent at the end | 108.5 | 11.3 | 30.6 | 6.6 | 9.4 | 10.0 |
+| slow, sent at the top | 111.1 | 0.0 | 24.7 | 7.0 | 8.6 | 9.0 |
+
+(Both with coalescing; the slow client's own late inputs and catch-up in the old behaviour kept its lead at 6 ms
+and its depth at 8.5: it ran behind, its inputs nearly late.)
+
+**What could shrink the depth without more late own inputs:**
+- **The input sent at the tick's top** (built, now the default; `SSX3_NET_SEND_EARLY=0`: at the end). The send part
+  goes, and with it its variation in the lead's spread: the slow client a tick less deep (10.0 to 9.0), the far one
+0.6 (8.9 to 8.3), the fast one unchanged (its send was 1.6 ms).
+- **The server closes a frame as soon as every slot's input for it is in** (not built): only closed frames go out,
+  so a player sees no input of the tick before sending its own (REVIEW_v2 4.5 allows "forward only closed ticks";
+  NR2 B dropped forwarding single inputs early). The depth would lose the smallest lead among the race's players at
+  the server: 22-25 ms here, about 1.3 ticks for every client. To weigh: slots on the server's bot (their input is
+  made at the server's tick), and the server's pacing of its own simulation.
+- Not without late inputs: a smaller lead target (each 0.5 tick less is 0.5 tick less depth, and more own inputs
+  late: each one is a correction of the own rider on every machine).
+
+**Input delay** (the user's decision; not built). D ticks of delay take D ticks off every client's depth and add
+D x 16.7 ms between a press and its rider on the player's own screen (today 0: the press moves the rider in the same
+frame). On the slow client (9 ticks at 1.35 ms a tick): 1 tick, a rollback 10.9 ms instead of 12.4; 2 ticks, 9.5
+ms; 3 ticks, 8.1 ms.
+
+### 40.4 The load test (`tools/online/load_test.sh`)
+
+A reusable loopback race under rollback load (Linux host build, plain UDP, headless): a race server and three
+clients (4 processes), 3 humans + 3 AI on Snow Jam (or `--mount` / `--pack` / `--engine`: an imported course's race).
+- The clients by default: 0 "fast" (`lat=30`); 1 "far" (`lat=100,jit=6`); 2 "slow" (`lat=100,jit=6` and
+  `SSX3_NET_SLOW=1000,6000`). `--client N SIM ENV` replaces one, `--all ENV` adds variables to every client.
+- `SSX3_NET_SLOW=US[,FRAME_US]` (a test switch, `PcNetTickEnd`): US of CPU burned per simulated tick (first runs and
+  re-simulations), FRAME_US more per first run. 1000,6000 gives 1.3-1.5 ms a re-simulated tick here (rollback.cpp's
+  own figure), the user's slow PC's 1.34-1.42 ms, and its spiral: 8,497 catch-up ticks with the old behaviour.
+- The pads (seeded per slot): the stick held forward, a jump every 3-5 s; `--pads human` (default) moves the left
+  stick on about 45 % of ticks (a random walk of small steps: INPUT_STATS.md's measured rate) with a trick button now
+  and then; `--pads every` changes it every tick. The pads go on after a rider's finish (a player mashing).
+- The server writes the race's input log (`server/race.ssx3il`: finish_input_check.py's input).
+- The report (`DIR/report.txt`): per client rollbacks/s, re-simulated ticks/s, the rollback work a frame (rollback.cpp's
+  "per frame in all" over its 600-frame windows: mean and max), catch-up ticks, holds, hashes checked / bad,
+  desyncs, the coalescing level's ticks, the depth's parts and the corrections from finished riders. Exit 0 when
+  every process exits 0 with 0 bad hashes and no desync. A run takes 5-6 minutes.
+
+### 40.5 Proof
+
+**Before / after** (load test, human-like pads; "before": the fork at d228f9dc's behaviour, `SSX3_NET_COALESCE=0
+SSX3_NET_FINISH_NEUTRAL=0 SSX3_NET_SEND_EARLY=0`; "after": the defaults). Rollback work a frame: rollback.cpp's "per
+frame in all" (the mean over the race's 600-frame windows; the largest frame).
+
+| Client | Run | Rollbacks/s | Re-simulated ticks/s | Rollback work a frame, mean / max (ms) | Catch-up ticks | Depth | Bad hashes |
+|---|---|---|---|---|---|---|---|
+| fast (`lat=30`) | before | 40.4 | 164.5 | 1.31 / 5.99 | 0 | 4.0 | 0 |
+| | after | 35.0 | 142.3 | 1.20 / 5.62 | 0 | 4.0 | 0 |
+| far (`lat=100`) | before | 34.9 | 312.2 | 1.77 / 9.96 | 0 | 8.8 | 0 |
+| | after | 29.6 | 250.2 | 1.57 / 8.40 | 0 | 8.3 | 0 |
+| slow (`lat=100`, 1.3-1.5 ms a tick) | before | 38.6 | 329.6 | 8.37 / 22.16 | 8,497 | 8.5 | 0 |
+| | after, input sent at the end | 12.5 | 160.6 | 4.66 / 29.25 | 9 | 10.0 | 0 |
+| | after | 12.5 | 147.4 | 4.00 / 20.66 | 0 | 9.0 | 0 |
+| The user's race (0.7.1) | slow PC (50 ms) | | | 9.3-9.9 / 40-70 | 12,314 | 9.0 | 0 |
+| | the tester at 95 ms | | | | 8,646 | 8.4 | 0 |
+| | the fast PC (32 ms) | | | | 0 | 4.1 | 0 |
+
+The same with `--pads every` (the stick changes on every tick: corrections on about 94 % of ticks):
+
+| Client | Run | Rollbacks/s | Re-simulated ticks/s | Rollback work a frame, mean / max (ms) | Catch-up ticks | Depth | Bad hashes |
+|---|---|---|---|---|---|---|---|
+| fast | before | 56.8 | 227.1 | 1.64 / 5.46 | 0 | 4.0 | 0 |
+| | after | 55.6 | 237.3 | 1.59 / 6.82 | 121 (at the start) | 4.3 | 0 |
+| far | before | 45.5 | 403.7 | 2.17 / 7.38 | 0 | 8.9 | 0 |
+| | after | 44.6 | 372.1 | 2.01 / 7.12 | 0 | 8.3 | 0 |
+| slow | before | 52.8 | 367.9 | 9.05 / 13.92 | 13,772 | 7.0 (behind) | 0 |
+| | after | 14.0 | 179.0 | 4.47 / 20.09 | 0 | 9.0 | 0 |
+
+(The fast client's 121 catch-up ticks came before race tick 1,800, at the start, at level 1: not rollback load.)
+
+- The slow client (after): level 4 on 13,499 of its 16,278 ticks (level 1 before a rollback's cost is measured and
+  in the finish watch); 3,388 rollbacks done (3,385 when due, 3 for the ring's reach), 8,751 tick tops put one off.
+  The fast and far clients stayed at level 1 throughout (every correction at once, as before).
+- Corrections from finished riders (a correction of a slot whose rider was past the line): before 300 / 637 / 66 on
+  the three clients over 2,545 slot-ticks past a finish; after 7 / 0 / 17 over 6,349. The neutral input started 4-8
+  ticks after each line ("final at race tick N's end").
+
+**A finished rider's pad** (`tools/online/finish_input_check.py` on race servers' input logs; loopback runs of the
+server and one client, slot 1 the server's bot, unless named; Linux -O2):
+
+| Race (log) | Mashed past the finish (slot: ticks) | Control (60 ticks before a finish) |
+|---|---|---|
+| Race, Snow Jam, 3 humans + 3 AI (the load test's "before": the pads went on past the line) | 2: 13,911-15,306; 0: 14,582-15,306; 1: 14,866-15,306: MATCH | MISMATCH at 13,860 |
+| Race, the same with NC's neutral input (load test "after") | 1: 13,141-16,282; 0: 13,508-16,282; 2: 15,842-16,282: MATCH | MISMATCH at 13,080 |
+| Slopestyle Jam, location 5, 2 heats | heat 1: 9,652-11,755 and 11,721-11,755; heat 2: 22,107-23,398 and 22,958-23,398: MATCH | MISMATCH at 9,600 |
+| Big Air Showoff, location 8 | 1,856-2,632 and 2,192-2,632: MATCH | MISMATCH at 1,800 |
+| Super Pipe Jam, location 11, 2 heats | heat 1: 1,237-3,814 and 3,780-3,814; heat 2: 5,050-6,943 and 6,503-6,943: MATCH | MISMATCH at 1,200 |
+| Free Ride, the Slopestyle course at location 5 with laps (`finish 1`) | slot 0 between its finish line and its next lap (10,722-10,898): MISMATCH, as expected (no game finish: the pad is read) | |
+
+Every log re-ran unchanged with MATCH first. The client sent neutral input once per heat in the trick events (its
+"past the line" line, each heat, then the pad again from the next heat's start) and never in the free ride.
+
+**Gates** (fork c7cf51f6 + cb1e7aad on d228f9dc):
+
+| Gate | Result |
+|---|---|
+| heat_start_check (Super Pipe 2-heat Jam, `lat=130,jit=30`, the lockstep's forced rollbacks) | PASS; heat 2 starts at race tick 4,817, as on the base build (4,817); 283 hashes, 0 bad |
+| stop_check (race and free ride) | PASS (server exits 0 at race ticks 648 / 627, the clients 0) |
+| track_check, SSX Tricky's Garibaldi (TRK_GARI, the user's disc converted) | PASS; 607 hashes, 0 bad |
+| net_selftest | PASSED, 0 failed checks |
+| The load tests (5 runs, 3 clients each) and the 26 finish-input re-runs | 0 bad hashes, 0 desyncs; every re-run as expected |
+| Classic race, -O2 / -O0 (3,000 race ticks) | identical at both (3,000 race ticks, every rider) |
+| elf_check | retail checksum OK; the hybrid build byte-identical |
+| Builds; static gates | Linux -O2 / -O0, win32 -O2 link; fmt 0 SHORT; override 0 findings (194 hooks); trap 0 (-O2, -O0, win32); ODR 5 / 4 / 5, all in the baselines; pun 91 283 55 0 1 (the baseline) |
+
+`pc/net/rollback.cpp` (round RX's file) is unchanged.
