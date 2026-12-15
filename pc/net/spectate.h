@@ -27,6 +27,13 @@ void PcNetSpectateTick(struct cGame* game);
 int PcNetSpectateWatched(void);
 
 /**
+ * Round ANN: 1 once this machine has switched its view to another rider in the race (or heat) under way, as of the
+ * current race tick, to the race's end, whatever it watches since (the local rider's finish again included); else 0.
+ * By the choices noted by tick, so a re-simulated tick answers as its first run did.
+ */
+int PcNetSpectateStarted(void);
+
+/**
  * Round SR: the race tick spectating began on this machine (its rider's finish, or SSX3_NET_SPECTATE_FROM's tick), or
  * -1 (racing, no race).
  */

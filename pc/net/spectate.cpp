@@ -61,6 +61,9 @@
 // (hook net_tracker_rider: the panel stays the local rider's), no longer the local rider's finished 100%; the race
 // clock drawn stretched there was the HUD's (its layer: host/drafts/cOVStateHUD1P_onRender2D.cpp).
 //
+// Round ANN: the PA's lines are left out from this machine's first switch to the race's end (PcNetSpectateStarted,
+// pc/net/announcer.cpp): the PA's spots fire where the camera is and spoke of the local rider, at every switch.
+//
 // Tests: SSX3_NET_SPECTATE_TEST="T:b[,T:b...]" presses button b (l1, r1) on this machine's pad (PlatInputTestPress)
 // at race tick T, or "f+N:b" N ticks after the local rider's finish; SSX3_NET_SPECTATE_FROM=T lets this machine
 // spectate from race tick T as if its rider had finished there (its rider rides on: frames of any rider mid-race).
@@ -816,6 +819,20 @@ extern "C" int PcNetSpectateWatched(void)
         return -1;
     Sync();
     return ChoiceAt(PcRaceTick());
+}
+
+extern "C" int PcNetSpectateStarted(void)
+{
+    cGame* game;
+    cAI* ai;
+    if (!RaceShown(game, ai))
+        return 0;
+    Sync();
+    const int tick = PcRaceTick();
+    for (int i = 0; i < s.nHist && s.hist[i].tick <= tick; i++)
+        if (s.hist[i].rider >= 0)
+            return 1;
+    return 0;
 }
 
 extern "C" int PcNetSpectateFrom(void)

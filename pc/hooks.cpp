@@ -63,6 +63,7 @@
 // arcade_milestone, speech_play, monster_trick_hud, monster_speech, trick_name_hud (pc/monstertricks.cpp, rounds MT
 // and AU2).
 // player_reset_sound (pc/freeridemusic.cpp, round AU2).
+// speech_request (pc/net/announcer.cpp, round ANN).
 // Hooks shared by several features dispatch here: tick_input, tick_end and snd_update.
 #include "net/format.h"
 #include "net/jampickups.h"

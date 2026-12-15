@@ -3945,6 +3945,9 @@ bool cSpeechSys::AddRequest(int instIndex, int requestId, cRider* object, int id
 {
     int freeIdx = kNoFreeRequest;
     int i;
+    // PC: online, the PA's lines left out on the backcountry, in a Marathon and while spectating (pc/net/announcer.cpp)
+    if (PC_HOOK_HANDLED(speech_request, this, instIndex, requestId, identity))
+        return false;
     for (i = 0; i < 10; i++) {
         if (mRequest[i].used != 0) {
             if (mRequest[i].instance == instIndex && mRequest[i].id == requestId) {

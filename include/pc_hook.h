@@ -781,6 +781,13 @@ PC_HOOK_DECL_INT(trick_name_hud, (struct cOVStateHUD1P* hud, struct tHUDDef* def
 /* Round AU2 (fork issue #92; pc/freeridemusic.cpp): player_reset_sound (cSSXAudio::PlayerResetEvent, a local human's
  * reset outside a replay, after its sound): in Free Ride, the music moves to the next song. */
 PC_HOOK_DECL(player_reset_sound, (struct cSSXAudio* audio, struct cRider* rider));
+/* Round ANN (pc/net/announcer.cpp): speech_request (cSpeechSys::AddRequest, first: speech instance @p instance asked
+ * for line @p requestId spoken by @p identity: 10 the DJ, 11 the PA, 12 the arcade voice, else a rider's character):
+ * nonzero, refused (the request is not added; the caller posts nothing). Online, the PA's lines are refused on the
+ * backcountry (locations 14-16), in a Marathon run and while this machine spectates; SSX3_SPEECH_TRACE=1 logs every
+ * request. */
+struct cSpeechSys;
+PC_HOOK_DECL_INT(speech_request, (struct cSpeechSys* speech, int instance, int requestId, int identity));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)
