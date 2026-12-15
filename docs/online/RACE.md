@@ -884,3 +884,13 @@ From the user's 0.7.2 play-test. Three presentation fixes, host build only. Noth
 - A Windows loopback race (`loopback_race.sh --keep-hashes --rendered user`; the user client spectating from race
   tick 6000 with six presses, watching KAORI and MAC, two computers, for most of race ticks 6211-10400, its HUD
   drawn): 515 / 515 hashes, 0 bad on each client; the finish window identical; standings agree.
+
+## 16. The PA while spectating (round ANN, 2026-12-15)
+
+The user's 0.8.2 report: flipping through the riders after the finish made the PA call out the player's own rider as in 1st place
+and on Snow Jam over and over. The PA's spots (world audio trigger 77) fire where the
+view camera is, and spectating (13.4) puts the camera on the watched rider; the line speaks of the view's focus
+rider, the local one. Since round ANN the PA (speech identity 11) says nothing on this machine from its first switch
+to the race's end (`PcNetSpectateStarted`, pc/net/spectate.cpp, by the choices noted by tick; hook `speech_request`,
+pc/net/announcer.cpp). The riders' own lines, the DJ and the arcade voice stay. Causes, the PS2's rules and the proof:
+port/AUDIO.md, "The PA online".

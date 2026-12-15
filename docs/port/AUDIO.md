@@ -1150,3 +1150,75 @@ in any other event:
 
 The simulation is unchanged: `compare_runs.py --realtime` before / after identical on all five (2,580-3,500 ticks
 each, rand.bx ignored). Online: the loopbacks in the round's notes (MODES_ONLINE.md 16.6).
+
+## The PA online: spectating, the backcountry and the Marathon (round ANN, 2026-12-15)
+
+The user's 0.8.2 test, online: (1) after finishing, flipping through spectating targets made the announcer say
+"<rider> is in 1st place" with the player's own rider's name, and on Snow Jam, flipping in the last part of the race,
+over and over; (2) the announcer must not speak at all on the backcountry or in a Marathon run, the DJ and the music
+staying. The user's rule for (1): while spectating, no such line, or only about the watched rider at its own events,
+never on a flip.
+
+**The game's voices** (the identity a line's request asks for, `cSpeechSys::AddRequest`): the DJ (10, Radio Big), the
+PA (11, the event's announcer: `cSSXAudio::SpeakPAEventStart` .. `SpeakPALine8379`, every one identity 11), the
+arcade voice (12: boosts, uber and monster tricks) and the riders (their character). The PA's lines:
+
+| Line | What | Asked for by |
+|---|---|---|
+| 8379, 8387 | the location's welcome | `StartEvent` on paths 1 and 2; the gate's drop of path 0's last heat |
+| 8388 | "<rider> is in <place>" | world audio trigger 77 (`kAUDIO_TRIGGER_PA_Trigger`, the PA's spots on a course: `SpeakPAPlace(0, 1, view)`, the view's focus rider); a non-race event's finish |
+| 8389 | "<rider> finishes in <place>" | `OnFinishEvent`, the focus rider's finish in a race (`IsRaceEvent`: a race course, a race or a time challenge) |
+| 8384-8386, 8391 | the career's event start and result | the events' scripts |
+
+**The PS2's rules.** Its backcountry events are the rival race and jam (events 4 and 5): `SpeakPAPlace` and
+`SpeakPARiderPlace` hand their place line to the rider's own voice (a 1 s monitor, `SpeakPlace`: line 8377); the
+welcome is asked for at 14-16 but the speech data has none (nothing plays); and the backcountry's world has no PA
+spot (none fired along a whole Happiness race). So the PS2 never plays the PA on the backcountry: the user's rule is
+the PS2's own there. A peak run (events 6-11) makes no 8388 (`SpeakPAPlace` returns at once for them), but
+`SpeakPARiderPlace` has no such test: the run's finish asks for 8389 and it plays (measured on the Marathon's
+descriptor, which runs the career's own peak event): the user's Marathon rule goes one line beyond the PS2.
+
+**Causes** (offline lockstep descriptor races and Linux loopbacks with every speech request and start logged):
+1. **Spectating.** Trigger 77 fires where the camera is: `cGame::update` calls `cWorldSound::TriggerWorldAudio` with
+   each view camera's position, and spectating (pc/net/spectate.cpp) moves the camera to the watched rider. A switch
+   to a rider inside a PA spot, or the watched rider riding into one, makes a new trigger instance, whose first update
+   asks for 8388 about the view's focus rider (`GetFocusRider(0)`: the local rider, finished: "1st" from its
+   `RaceRanking`). Each switch out of the spot and back makes another instance and another line, as soon as the
+   speech stream is free (`SpeakPAPlace`'s `CanTakeSpeech`): the spam. Snow Jam's spot is at about 85 % of the
+   course (the local rider passes it near race tick 9,300 of 11,000), where the riders behind the player are when it
+   finishes. Not a rollback: the trigger runs inside the seamed `cWorldSound_TriggerWorldAudio`, once per first-run
+   frame.
+2. **The backcountry's Race** (round EV: the online Race, game mode 0, at 14-16) is a race event: its finish asked
+   for 8389, a line no PS2 backcountry event plays.
+3. **A Marathon run**: 8389 at the run's finish, as the career's peak run asks for it.
+
+**Fix** (hook `speech_request`, one host-only line at the top of `cSpeechSys::AddRequest`; pc/net/announcer.cpp;
+presentation only): in a descriptor race the PA's requests (identity 11) are refused on the backcountry (the race's
+location 14-16, any event), in a Marathon run (events 6-11), and once this machine has switched its view to another
+rider (`PcNetSpectateStarted`: from the first switch to the race's end, the view back on the local rider included,
+so no switch ever speaks). A refused 8388 counts as played for its trigger (`SpeakPAPlace` returns true): the
+instance plays nothing more while the camera stays in the spot. The riders' own lines (the backcountry jam's 8377
+included), the DJ and the arcade voice are unchanged; offline games keep the PS2's rules. Option (b), the PA speaking
+of the watched rider at its own spots, was left: a switch into a spot creates the trigger instance like a ride into it,
+so it needs the instance's birth tied to the switch (more state for a line the PS2 never says about another rider).
+`SSX3_SPEECH_TRACE=1` logs every speech request (`[speech] request <line> by <voice> ... : refused, <why>`).
+
+**Proof** (Linux -O2 with a scratch diagnosis of every speech post and start, before = fork 2033646a, after = the
+fix; `SSX3_SPEECH_TRACE=1`; logs in the round's scratch backup, no recordings kept):
+
+| Run | Before | After |
+|---|---|---|
+| Offline lockstep, Snow Jam, 2 humans + 4 AI; the local rider (the autopilot) finishes 1st at race tick 11,147, then the spectate test's picks | at the switch to MAC (race tick 11,610, MAC in the PA's spot) 8388 about the local rider, "1st", plays | the switch into the spot at 11,560: 8388 refused (spectating); no PA line after the finish |
+| Loopback (2 clients, 40 ms, 4 AI), Snow Jam; client 0 spectating from race tick 10,300 (`SSX3_NET_SPECTATE_FROM`; it finished last on the autopilot), 16 picks every 80 ticks | 8388 about the local rider ("6th") plays at three switches (11,070, 11,291, 11,551); trigger 77 asked every frame while the stream was busy | 8388 refused at four switches; the PA's 8379 (start) and 8388 at 3,409 (the local rider's own ride) as before; the DJ 5 lines, 5 before |
+| Loopback (2 clients, 4 AI), the backcountry Race at Happiness with the drop-in (client 0 on the autopilot) | the PA's 8389 plays at client 0's finish (race tick 13,550; 2 starts); the DJ 5 starts | 8379 and 8389 refused (the backcountry): no PA start; the DJ 5 starts; the riders' lines as before |
+| Loopback (2 clients), the Marathon's Peak 1 Race (14, Snow Jam, 18, 1); client 0 on the autopilot finishes at race tick 69,861 | (offline lockstep below: 8389 plays at the run's end) | 8389 and 8391 refused (a Marathon run): no PA start; the PA's spots at Snow Jam silent by the PS2's own peak-run test; the DJ 8 starts, the arcade voice 4, the riders' lines; 2,343 hashes, 0 bad on each client |
+| Offline lockstep: the online Race at Happiness (drop-in); a Marathon run (Peak 1 Race) | 8389 plays at the finish (PA: 2 starts); Marathon: 8389 at the run's end (2 starts) | refused (the backcountry; a Marathon run): no PA start; the DJ 5 and 8 lines as before |
+| Offline lockstep: Backcountry Jam, Free Ride at 14, the Single Event's rival race (path 1) | no PA start (8379 asked, no data); the riders' 8377 | the same lines |
+
+The simulation is unchanged: `compare_runs.py` before / after identical on the offline runs (4,900-65,700 ticks;
+the Snow Jam pair with rand.bx ignored, the machine's presentation random, where two runs of one build differ too);
+every loopback client's hashes checked with 0 bad (466 to 2,343 each).
+
+**Offline** (the menus' games: no descriptor, unchanged): the Single Event's backcountry rival race and jam play no
+PA (the rider's own 8377 at the finish), nor does Free Ride; the career's peak runs end with the PA's 8389 as on the
+PS2. No offline mistake to fix.
