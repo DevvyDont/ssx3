@@ -29,6 +29,10 @@ the PS2 build gains three `PC_HOOK` lines that compile to nothing there. Base: f
   - An empty tab shows "No tracks yet" and a help line: "SSX (2000) tracks appear here once imported from your
     disc.", "SSX Tricky tracks appear here once imported from your disc.", "Custom tracks appear here once compiled
     and mounted." (round T7G: one per pack).
+  - **Round TPC (2026-12-15, fork issue #87; PACKAGING.md 8): selection only.** The rows below went with round TP's
+    management; the SSX3+ launcher adds, updates and removes the packs. An empty pack tab says "Open the SSX3+
+    launcher to add or update Track Packs."; an installed pack that needs the launcher (another converter version,
+    or courses missing) gets a note at the sheet's foot (section 7). Round TP's rows, for the record:
   - **Round TP (PACKAGING.md):** when the converter ships beside the game (the release; not with `SSX3_MOUNTS`), the
     SSX 2000 and Tricky tabs end with the pack's action rows: "Add from disc" (an image remembered, or found beside
     the SSX 3 image), "Choose disc..." (the file dialog), "Adding 3/11" while it converts (Cross cancels), "Update
@@ -216,12 +220,20 @@ objects hidden but the art, as the hub's pc/ui screens do), the same route, hook
   Free Ride."), a pop-out button's mode ("Start Slopestyle on Garibaldi."), a filter's use, or the pack bar's text.
   Prompts: Pick / Back on the grid, Select / Back on the pack bar, Start / Tracks in the pop-out, Back alone on an
   empty tab.
-- **The pack bar** (round TP's rows, same actions and texts): "Your SSX Tricky courses", the pack's outcome or what the
-  focused button does (amber on an error; 3 lines at most, a smaller size down to 15 when the 4:3 bar needs it), the
-  buttons on the right: Add from disc, Choose disc..., Adding n/m (Cross cancels; an orange progress line along the
-  bar), Update courses, Add the rest, Remove courses (Cross twice: "Really remove?"; moving off resets it), Looking... /
-  Waiting... (disabled). The grid refills when the manager's generation changes (converted courses appear at the end of
-  a run; a rescan replaces the track pointers, so the menu keeps engine names, never pointers).
+- **The pack's note (round TPC, replacing the pack bar below; PACKAGING.md 8):** on the SSX Tricky and SSX (2000) tabs,
+  when the installed pack needs the launcher, one or two amber lines in a box at the sheet's foot, not focusable:
+  "These SSX Tricky courses need updating. Open the SSX3+ launcher to add or update Track Packs." (its manifest's
+  converter is not release.txt's) or "10 of 11 SSX Tricky courses are here. ..." (courses missing). None for a ready
+  pack, nor without release.txt (a development build: only "missing" counts) or with `SSX3_MOUNTS`. An empty pack tab:
+  "No SSX Tricky courses yet." and "Open the SSX3+ launcher to add or update Track Packs." (also the help line);
+  prompts Back alone. Prompts elsewhere: Pick / Back on the grid, Start / Tracks in the pop-out.
+- **The pack bar** (round TP's rows, removed in round TPC; same actions and texts): "Your SSX Tricky courses", the
+  pack's outcome or what the focused button does (amber on an error; 3 lines at most, a smaller size down to 15 when
+  the 4:3 bar needs it), the buttons on the right: Add from disc, Choose disc..., Adding n/m (Cross cancels; an orange
+  progress line along the bar), Update courses, Add the rest, Remove courses (Cross twice: "Really remove?"; moving
+  off resets it), Looking... / Waiting... (disabled). The grid refills when the manager's generation changes
+  (converted courses appear at the end of a run; a rescan replaces the track pointers, so the menu keeps engine names,
+  never pointers).
 - **The empty Custom tab** (round TH's bug: it showed the previous course's text): "No custom courses yet." and
   "Custom tracks appear here once compiled and mounted." in the sheet and the help line; no filters, Back only.
   Switching tabs puts the focus on the new tab's first card (else its first pack button).

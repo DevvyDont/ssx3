@@ -104,9 +104,9 @@ developer's own (`thumbcams.txt`), the track's JSON, the built-in table.
 ## 4. When the game makes them: the thumbnails' run
 
 - **Who starts it:** the Track Packs menu, the online track browser and (round HUI) the hub's leaderboards while they
-  list a Track Pack's boards, each frame (`PcPackmanThumbs`): once after the packs change (start, a conversion's end),
-  when a mounted course with a camera or a picture has no current thumbnail, the game starts itself again, hidden:
-  `SSX3_THUMBS=stale`, the debug front end (no title or menus), no sound or movies, its own save folder
+  list a Track Pack's boards, each frame (`PcPackmanThumbs`): once at start (the packs change only between runs since
+  round TPC), when a mounted course with a camera or a picture has no current thumbnail, the game starts itself again,
+  hidden: `SSX3_THUMBS=stale`, the debug front end (no title or menus), no sound or movies, its own save folder
   (`<TrackPacks>/thumbrun`: the player's settings, memory cards and sign-in are never touched), the same disc and
   packs (`SSX3_PACKS_DIR`); a developer's frame dumps, pad script and web pictures are not passed on.
 - **What it does:** for each stale course a one-rider race of the camera's world (the descriptor as
@@ -115,13 +115,21 @@ developer's own (`thumbcams.txt`), the track's JSON, the built-in table.
   made). Its lines go to the game's log (`[thumbs] the thumbnails' run: done 3 20 TRK_MESA`); the menus read each
   thumbnail as it comes. About 3 seconds a course on Windows (the 20: about a minute); ended after 15 minutes.
   `SSX3_THUMBS_RUN=0` never starts it.
-- **A conversion or a removal** (round TL, a 0.7.3 hotfix): Update courses, Add from disc, Add the rest and Remove
-  courses end the run first and wait for its end (`StopThumbRun`; at most 5 s: 61 ms on Windows, 10 ms on Linux): its
-  process has the packs' files open, and Windows refuses to delete them (0.7.3: the converter's `place_course` failed
-  with WinError 32, the pack's old courses kept). No run starts while a conversion runs; the next one, after it (or
-  at once after a removal), makes the rest.
+- **A conversion or a removal** (round TL, a 0.7.3 hotfix; history since round TPC, below): Update courses, Add from
+  disc, Add the rest and Remove courses end the run first and wait for its end (`StopThumbRun`; at most 5 s: 61 ms on
+  Windows, 10 ms on Linux): its process has the packs' files open, and Windows refuses to delete them (0.7.3: the
+  converter's `place_course` failed with WinError 32, the pack's old courses kept). No run starts while a conversion
+  runs; the next one, after it (or at once after a removal), makes the rest.
 - **A fresh install:** the converter's end mounts the courses, the menu starts the run, the cards fill in. **An
   existing install** (0.7.x packs): the first visit to either menu makes all 20; nothing is converted again.
+- **Round L1B (2026-12-15; since round TPC the launcher converts):** the run is `ssx3.exe --thumbs-run`; the switch
+  sets the list above inside the game at its start (pc/tracks/packlock.cpp, before any constructor reads it), names
+  `<TrackPacks>/thumbrun` as its save folder and copies the player's disc.ini into it (the disc check reads the save
+  folder's; a run the game starts also inherits its SSX3_ISO). The SSX3+ launcher starts it after its conversions,
+  hidden, with no window or console, and reads its stdout for the progress: `thumb I N ENGINE` as a course starts,
+  `done I N ENGINE`, `failed I N ENGINE WHY`, `finished OK FAILED N`; Play ends it (the menus make the rest later).
+  Its pack locks are a reader's (DESIGN.md 1.3), it makes no game mutex, and the launcher never starts it while a
+  game of its install runs. Round TL's StopThumbRun went with TPC (the game changes no pack now).
 
 ## 5. For developers
 

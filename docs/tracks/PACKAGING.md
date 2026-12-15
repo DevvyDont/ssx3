@@ -6,7 +6,13 @@ Status: current. SSX (2000) and SSX Tricky courses in a tester's game, converted
 own discs, with nothing to type or install. It ships with release 0.7.0 ("Track Packs"). Base: fork ed5b751c (after
 round TF).
 
-## 1. What a player does
+**Since round TPC (2026-12-15, fork issue #87; section 8): the game only reads the packs.** The SSX3+ launcher finds
+the discs, converts, updates and removes the packs (round L1b, notes/launcher/DESIGN.md 1.2); the game's Track Packs
+menu lists the installed courses for selection and says when a pack needs the launcher. Sections 1, 4 and 5 describe
+round TP's game-side management, removed in TPC (history); the converter (section 3) and the packs' folder, manifest
+and mounts at boot are unchanged.
+
+## 1. What a player did in the game (round TP; removed in round TPC: the launcher does it, section 8)
 
 1. Puts the SSX Tricky .iso and / or the SSX (2000) .bin + .cue (or .iso) in the SSX 3 .iso's folder, or in a folder
    inside it. Any file name.
@@ -75,7 +81,7 @@ The manifest, `DIR/manifest.json` (indent 1, sorted keys):
   courses. Before, the manifest took the new version after the first course of an update: a cancel at the 4th of 11
   left 8 old courses that every later run skipped (a stand-in converter test: 0 converted on the next run; now 8).
 
-## 4. Mounting while the game runs
+## 4. Mounting while the game runs (round TP; removed in round TPC: the packs change only between runs)
 
 The game's CD file table is built once (CDVD_buildFileTable), sorted by name hash, and an open file is its entry
 number: every read looks the entry up by number (FILEDEV_readreq). It can't be rebuilt or grown while files are open.
@@ -87,7 +93,7 @@ PlatOverlayUnfill empties them before a conversion or a removal. PcPacksRescan t
 while a pick is in play). Without the converter (the race server, Linux tests) nothing is reserved, and SSX3_MOUNTS
 (the dev flow, play.sh) turns the whole manager off, so tests that set it behave as before.
 
-## 5. The manager (pc/tracks/packman.cpp)
+## 5. The manager (pc/tracks/packman.cpp; round TP's, its conversion side removed in round TPC: section 8)
 
 - **Discovery** (a thread at the first Track Packs screen): `--version` once; the images disc.ini remembers; else every
   file >= 128 KB with an image extension (.iso .bin .cue .img, any case) in the SSX 3 image's folder and its direct
@@ -150,3 +156,85 @@ play/review/tp/.
 - Online (A7, rounds TN / TO): the manifest's content hash names each file by its bare name; TN's C++ hash must use the
   same names, or this definition changes in both.
 - A pack folder given to SSX3_MOUNTS mounts its manifest.json too (a harmless conflict line in the log).
+
+## 8. Round TPC: the game reads, the launcher writes (2026-12-15, fork issue #87)
+
+Fork issue #87, from the user's 0.8.0 play test: the launcher converts and updates the packs, so the game's Track
+Packs menu no longer needs its import, update or removal management. Found at the round's start: the 0.8.0 launcher
+(1.0.0) did none of it yet (L1b was planned as its first update); the user then had L1b built alongside (round L1B),
+and 0.8.1 ships both. The user's decision supersedes DESIGN.md's Q-L7 (the menu keeping its actions): the game never
+converts, updates or removes a pack; it is only a reader (DESIGN.md 1.3).
+
+**Removed from the game** (fork, base ebbaa689):
+- pc/fe/trackpacks.cpp: the pack bar (Add from disc, Choose disc..., Adding n/m and its cancel, Update courses, Add the
+  rest, Remove courses and its second press, Looking... / Waiting...), its texts, help lines and the converter log's
+  path. In its place, on the SSX Tricky and SSX (2000) tabs: a note at the sheet's foot when the installed pack needs
+  the launcher ("These SSX Tricky courses need updating. Open the SSX3+ launcher to add or update Track Packs.", or
+  "10 of 11 SSX Tricky courses are here. ..."; amber, one or two lines, not focusable), and on an empty tab "No SSX
+  Tricky courses yet." with "Open the SSX3+ launcher to add or update Track Packs." (the help line too). A ready pack
+  shows no note: the grid takes the sheet's whole height.
+- pc/tracks/packman.cpp / .h: the disc search (remembered images, the walk beside the SSX 3 image), the disc checks
+  and their sentences, the file dialog's answer (SSX3_PACK_PICK), the converter's discovery (SSX3_CONVERTER,
+  SSX3_PYTHON, `--version` at the menu's first open), the conversion runner and its reader thread, cancel, remove,
+  the log scrub of the images' paths, the reserved file-table entries (PcPackmanReservations), and round TL's stop of
+  the thumbnails' run before a conversion or a removal (StopThumbRun: nothing in the game replaces the packs' files
+  now). PcPackmanAvailable / Start / Poll / Add / Pick / Cancel / Remove / ConverterVersion / LogShown are gone.
+- host/plat/discid.c / .h (only the search used them; the launcher identifies discs with the converter's
+  `--identify`), host/plat/window.c's file dialog (PlatWindowPickFile / PlatWindowPickResult), host/plat/overlay.c's
+  placeholders and mid-run fills (PlatOverlayFill / PlatOverlayUnfill; section 4), pc/tracks/packs.cpp's
+  PcPacksRescan. A release install's file table no longer holds the 100 placeholder entries: it is the dev flow's and
+  the race server's (the mounted files' sectors are unchanged: placeholders never had extents).
+- pc/hub/hubtracks.cpp (round HUI's area, two strings): "Your SSX Tricky pack needs updating: open the SSX3+ launcher
+  to update it." and "You need SSX Tricky for Garibaldi: add it in the SSX3+ launcher." (were "... in Track Packs
+  (main menu)").
+- tools/pc/release_README.txt section 9 and release_README_launcher.txt section 2: the launcher adds, updates and
+  removes the packs; the menu lists them.
+
+**Kept, as L1b relies on them** (the game's side of the contract):
+
+| Entry point | Where | What L1b does with it |
+|---|---|---|
+| The packs' folder: `%LOCALAPPDATA%\SSX3\TrackPacks\<pack>` (`ssx`, `tricky`); `SSX3_PACKS_DIR`, else `SSX3_SAVE_DIR\TrackPacks` | packman.cpp FindRoot / PackDir | the launcher converts into it (in place, under the writer lock, never while a game of its install runs) |
+| `PcPackmanBootMounts(mount)`: every `<pack>` folder holding `manifest.json` mounted at boot (not with `SSX3_MOUNTS`) | packman.cpp, called by host/plat/overlay.c ReadMounts | L1b adds the reader lock here (`<pack>.lock`, share-read; 2 s of retries; a pack the writer holds is skipped and logged) |
+| `manifest.json` read by the game: the courses in "tracks", "missing", the top-level "converter" | packman.cpp ReadManifest; pc/hub/hubtracks.cpp ManifestHash (the content hashes for `PUT /v1/me/tracks`) | the converter writes it (#88's resume fix keeps the top-level "converter" old until every course carries the new one) |
+| `release.txt` beside ssx3.exe, its `converter=` line: this version's converter | packman.cpp ReadRelease (new in TPC) | the same line the launcher reads (LauncherFiles.cs ReleaseInfo); a pack whose manifest names another reads "needs updating" in the menu |
+| `PcPackmanGet(pack, &info)`: none / ready / partial / outdated | packman.h | the menu's note; L1b may show the same states |
+| `PcPackmanThumbs()` and StartThumbRun's 15 environment variables (SSX3_THUMBS=stale ...), ChildStart's inherit list and job | packman.cpp | L1B: `--thumbs-run` sets that list inside the game (pc/tracks/packlock.cpp); StartThumbRun starts `ssx3.exe --thumbs-run`, ChildStart lost its environment block |
+| `PcPackmanGeneration()` | packman.h, read by pc/hub/hubtracks.cpp PcHubInstalledTracks | constant for a run now (the packs never change mid-run) |
+| disc.ini's `tricky_path` / `ssx_path` (and `iso_path`) | host/plat/discini.c (L1B removed PlatDiscIniGet: no caller); host/clean/discdata.c keeps the other lines when it writes iso_path | the launcher reads and writes them (DiscIni.cs, discini.c's rules, its tests); the game no longer reads them |
+| The converter in the release: `converter\python\python.exe -I converter\tools\tracks\convert_pack.py`, `--progress`, `--cancel-on-eof`, `--identify`, `--version` | tools/pc/release.sh (unchanged), tools/tracks/convert_pack.py (#88's fix: round MB's, in 0.8.0; L1B's test: selftest.py) | the launcher runs it; the game never does |
+| The hub's packs check: `kPcHubNeedsPack` / `kPcHubNeedsUpdate` and their sentences | pc/hub/hub.h, hubtracks.cpp PcHubNeedsFix | the sentences now point at the launcher |
+
+**Not in the game any more, for L1b to own:** the disc search and its refusals, the conversion (progress, cancel,
+resume, its log), removal, the writer lock. Nothing of the game's own writer path (DESIGN.md 1.3's "Its own
+conversion or removal ...") is needed.
+
+**Proof** (Windows D3D11, 1920 x 1080 and 1440 x 1080, hidden; a scratch packs folder with SSX Tricky converted on
+Linux from the user's disc, converter f4a3ee28; the base exe laid out as the release with converter\ beside it, the
+new one with a release.txt; frames in ~/ssx-scratch-backup/tpc/final/shots/, never in git): before / after for an
+installed pack (Remove courses -> no bar), no packs (Choose disc... -> the launcher line), out of date (Update courses
+-> the note), and after only a partial pack (10 of 11) and the note at 4:3 (two lines). A race on Garibaldi from the
+menu with the packs mounted at boot (no SSX3_MOUNTS), autopilot, to the finish (P2). Online: track_check.sh on TRK_GARI
+(loopback race, -O2: PASS, 617 hashes checked, 0 bad) and a sync test on it through the boot mounts (SSX3_PACKS_DIR: 0
+failures over 4,171 rollbacks). The launcher's tests (launcher/build.sh test: 156 + 2 passed); elf_check
+byte-identical; fmt, pun (at the baseline), override, trap, ODR, ctor; the determinism audit at -O0 and -O2 on both
+targets (0 findings); the classic race identical at -O0 and -O2; net_selftest; win32, Linux and server builds link.
+
+**Round L1B on this contract** (2026-12-15, fork issue #89, on TPC's commit; launcher 1.1.0):
+- PcPackmanBootMounts takes each pack's reader lock first (pc/tracks/packlock.cpp PcPackReadLock: Windows
+  GENERIC_READ + FILE_SHARE_READ, Linux flock LOCK_SH; every 100 ms for 2 s); a pack the launcher's writer holds is
+  not mounted and its log line names the launcher; `PcPackHeld(pack)` says so for the menu (TPC's menu
+  does not show it yet: the launcher converts only while no game of its install runs, so a game started by hand
+  during a conversion is the one case).
+- The packs' folder rule is one function, PcPackRoot (packlock.cpp), for FindRoot and the thumbnails' run.
+- The thumbnails' run: `ssx3.exe --thumbs-run` (StartThumbRun's or the launcher's) sets StartThumbRun's list itself
+  at its start, names its save folder `TrackPacks\thumbrun` and copies the player's disc.ini into it, so a run the
+  launcher starts finds SSX 3's image as a game-started one does (that one passes SSX3_ISO).
+- The game's mutex `Local\SSX3.Game` (pc/launcher.cpp; not in the thumbnails' run): the launcher's GameGuard sees a
+  game started by hand. `SSX3_LAUNCHER` set: the hub's "old build" popup (HTTP 426) offers "Close SSX 3 and update?"
+  and exits 20 (the launcher's update); started by hand it opens the website's /get page.
+- convert_pack.py's docstring still says "The game runs this" (its lines 28 and 49): the converter version hashes its
+  sources, so rewording it would make every player convert again for nothing; it waits for the next converter change
+  (TODO.md (private notes)).
+- The launcher's side (DESIGN.md 1.2's "As built"): Settings > Discs, Settings > Track Packs, Home's Track Packs panel,
+  the first start's offer, conversions before Play with "Play now: finish next time", the thumbnails' run.
