@@ -3440,7 +3440,7 @@ class Race:
     def rejoin(self, acc):
         """Rejoin Race: the same connect token again (the token that holds a slot takes it back: SESSION.md 11)."""
         if self.state != "racing" or acc not in self.humans:
-            raise Fail(409, "not_allowed", "That race is over.")
+            raise Fail(409, "not_allowed", "That event is over.")     # (round HUI, fork #85)
         slot = self.humans.index(acc)
         log(f"race {self.id}: {acc.name} rejoins slot {slot}")
         S.push(acc, "race.ready", {"race": self.ready_json(slot)})
@@ -5918,7 +5918,7 @@ def route(method, path, acc, body):
             if lb.settings["rules"]["format"] == "showoff" and len(lb.members) >= 2:     # round OL1b: a 1v1
                 raise Fail(409, "full", "That lobby plays Showoff, a 1v1: it has its two riders.")
             if lb.state != "open":
-                raise Fail(409, "not_allowed", "That lobby is racing. Try again after the race.")
+                raise Fail(409, "not_allowed", "That lobby's event is under way. Try again after it.")
             riders_of(body, acc)
             lb.members.append([acc, time.monotonic(), False, 0])
             acc.lobby = lb
@@ -5940,7 +5940,7 @@ def route(method, path, acc, body):
         if verb == "ready":
             m = lb.find(acc)
             if lb.state != "open":
-                raise Fail(409, "not_allowed", "The race is starting.")
+                raise Fail(409, "not_allowed", "The event is starting.")
             want = bool(body.get("ready"))
             if acc is lb.host:                  # round LU (fork issue #74): the host is always ready (a no-op)
                 return {"lobby": lb.json()}
@@ -5973,7 +5973,7 @@ def route(method, path, acc, body):
             if new["rules"]["format"] == "showoff" and len(lb.members) > 2:
                 raise Fail(409, "not_allowed", f"Showoff is a 1v1: the lobby has {len(lb.members)} riders.")
             if lb.state != "open":
-                raise Fail(409, "not_allowed", "The race is under way.")
+                raise Fail(409, "not_allowed", "The event is under way.")
             lb.settings = new
             log(f"lobby {lb.code}: {settings_line(new)}")      # round TB: with the type and mode
             lb.broadcast()

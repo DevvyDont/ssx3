@@ -136,7 +136,7 @@ struct cPCHubHome : public cPCHubPage {
     virtual const char* rowLabel(int tab, int row)
     {
         static const char* const kPlay[kPlayRows] = {"Quick Match", "Create Lobby", "Join Lobby", "Riders",
-                                                     "Rejoin Race"};
+                                                     "Rejoin Event"};
         if (tab != 0)
             return "Coming later";
         return row < kPlayRows ? kPlay[row] : "";
@@ -190,7 +190,7 @@ struct cPCHubHome : public cPCHubPage {
             "A private race: friends join with its code; you pick the track and the rules.",
             "Join a friend's lobby with its code.",
             "Rank your six riders: online, you get the highest one still free.",
-            "No race to rejoin.",
+            "No event to rejoin.",
         };
         if (tab == 1)
             snprintf(buf, size, "Friends, presence and parties come in a later update.");
@@ -623,7 +623,7 @@ struct cPCHubLobby : public cPCHubPage {
         else if (row == kRowReady)
             snprintf(b, kLineMax, "Ready");
         else if (row == kRowStart)
-            snprintf(b, kLineMax, "Start Race");
+            snprintf(b, kLineMax, "Start Event");     // round HUI (fork issue #85)
         else
             snprintf(b, kLineMax, "Leave Lobby");
         return b;
@@ -741,7 +741,7 @@ struct cPCHubLobby : public cPCHubPage {
         else if (row == kRowReady)
             snprintf(buf, size, "Cross: ready or not. The earlier you are ready, the higher your pick.");
         else if (row == kRowStart)
-            snprintf(buf, size, "%s", !host() ? "The host starts the race." : allReady() ? "Start the race." :
+            snprintf(buf, size, "%s", !host() ? "The host starts the event." : allReady() ? "Start the event." :
                                                                                 "Everyone must be ready.");
         else
             snprintf(buf, size, "Leave the lobby and go back to Online.");

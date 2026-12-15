@@ -1164,22 +1164,22 @@ void PcHubRaceFailureText(int kind, const char* why, bool rejoin, char* title, i
                           int bodySize)
 {
     if (kind == kPcHubFailCalledOff) {
-        snprintf(title, titleSize, "Race called off");
-        snprintf(body, bodySize, "The race was called off: nobody joined in time. No result counts.");
+        snprintf(title, titleSize, "Event called off");      // round HUI (fork issue #85): every event's words
+        snprintf(body, bodySize, "The event was called off: nobody joined in time. No result counts.");
     } else if (kind == kPcHubFailNotRun) {
         // round SJ: the service's reason when it gave one (race.results' `reason`: the race server refused the race)
         const PcHubLastRace& lr = Get().last_;
-        snprintf(title, titleSize, "Race did not start");
+        snprintf(title, titleSize, "Event did not start");
         if (lr.known && lr.outcome == kPcHubRaceFailed && lr.reason[0])
             snprintf(body, bodySize, "%s No result counts.", lr.reason);
         else
             snprintf(body, bodySize, "The race server did not start. No result counts. Try again.");
     } else if (kind == kPcHubFailOver) {
-        snprintf(title, titleSize, "Race over");
-        snprintf(body, bodySize, "That race ended before you got back in.");
+        snprintf(title, titleSize, "Event over");
+        snprintf(body, bodySize, "That event ended before you got back in.");
     } else if (kind == kPcHubFailCrashed) {
         snprintf(title, titleSize, "Race server crashed");
-        snprintf(body, bodySize, "The race server crashed, so the race ended for everyone. No result counts.");
+        snprintf(body, bodySize, "The race server crashed, so the event ended for everyone. No result counts.");
     } else if (kind == kPcHubFailEnded) {     // round OL1b (the lobby shows a toast instead)
         snprintf(title, titleSize, "Match ended");
         snprintf(body, bodySize, "The host ended the match. The results so far stand.");
@@ -1190,7 +1190,7 @@ void PcHubRaceFailureText(int kind, const char* why, bool rejoin, char* title, i
     } else {
         snprintf(title, titleSize, "Could not reach the race server");
         snprintf(body, bodySize, "AUTO rides for you meanwhile. %s when your connection is back.\n(%s)",
-                 rejoin ? "Try Rejoin Race again" : "Choose Rejoin Race on the hub", why ? why : "");
+                 rejoin ? "Try Rejoin event again" : "Choose Rejoin event on the hub", why ? why : "");
     }
 }
 const PcHubVote& PcHubGetVote(void) { return Get().vote_; }

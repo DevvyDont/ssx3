@@ -460,11 +460,11 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
         if (gLoad.coverPct >= 0)
             snprintf(line, sizeof line, "Catching up  -  %d%%", gLoad.coverPct);
         else
-            snprintf(line, sizeof line, "Joining the race...");
+            snprintf(line, sizeof line, "Joining the event...");
     } else if (gLoad.cover == 2 && localPercent >= 100) {
         snprintf(big, sizeof big, "READY");     // round RJ: caught up: the screen dissolves into the race
         bigC = kPcUiLime;
-        snprintf(line, sizeof line, "Caught up  -  in the race");
+        snprintf(line, sizeof line, "Caught up  -  in the event");
     } else if (localPercent < 100) {
         snprintf(big, sizeof big, "%d%%", localPercent);
         snprintf(line, sizeof line, "Loading...");

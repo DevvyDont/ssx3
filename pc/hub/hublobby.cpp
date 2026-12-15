@@ -504,7 +504,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             if (ev.request == mRejoinReq && mRejoinReq) {
                 mRejoinReq = 0;             // round H6: a refused rejoin (the race is over): its words
                 if (ev.error)
-                    PcUiToast(ev.text[0] ? ev.text : "That race is over.", kPcUiToneBad);
+                    PcUiToast(ev.text[0] ? ev.text : "That event is over.", kPcUiToneBad);
             }
             break;
         default:
@@ -945,8 +945,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 mRejoinShown = PcHubGetMe().activeRace;
                 HostLog("hub", "ui: lobby: Rejoin Race shown (race %d is still on)", mRejoinShown);
             }
-            st = PcHubUiButton("cta", b, "Rejoin race", kPcUiDefault,
-                               "Your race is still on and AUTO rides for you: it loads, catches up, and you take "
+            // round HUI (fork issue #85): the event's words, not a race's (a Jam, Free Ride rejoin the same way)
+            st = PcHubUiButton("cta", b, "Rejoin event", kPcUiDefault,
+                               "Your event is still on and AUTO rides for you: it loads, catches up, and you take "
                                "over.", true, in);
             if (st.activated && !mRejoinReq) {
                 mRejoinReq = PcHubRejoin();
@@ -957,14 +958,14 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             const PcHubVote& v = PcHubGetVote();
             char clock[16];
             Clock(clock, sizeof clock, v.leftMs);
-            snprintf(line, sizeof line, "Race again  (%d of %d, needs %d, %s)", v.yes, v.voters, v.needed, clock);
+            snprintf(line, sizeof line, "Ride again  (%d of %d, needs %d, %s)", v.yes, v.voters, v.needed, clock);
             st = PcHubUiButton("cta", b, line, kPcUiDefault | (v.open ? 0 : kPcUiDisabled),
                                v.mine ? "Your vote is in. Select takes it back." : "Same riders, a new track.", !v.mine,
                                in);
             if (st.activated)
                 PcHubRaceAgain(!v.mine);
         } else if (you && !Ready(*you)) {
-            st = PcHubUiButton("cta", b, "Ready", kPcUiDefault, "Tell the host you are set to race.",
+            st = PcHubUiButton("cta", b, "Ready", kPcUiDefault, "Tell the host you are set to ride.",
                                true, in);
             if (st.activated)
                 toggleReady();
@@ -973,10 +974,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             bool canStart = allReady() && l.state == kPcHubLobbyOpen && pair;
             if (!pair)
                 snprintf(line, sizeof line, "Start  (Showoff needs 2 riders)");
-            else if (wait)
-                snprintf(line, sizeof line, "Start race  (waiting for %s)", wait->name);
+            else if (wait)      // round HUI (fork issue #85): every event's start, not "Start race"
+                snprintf(line, sizeof line, "Start event  (waiting for %s)", wait->name);
             else
-                snprintf(line, sizeof line, "Start race");
+                snprintf(line, sizeof line, "Start event");
             st = PcHubUiButton("cta", b, line, kPcUiDefault | (canStart ? 0 : kPcUiDisabled),
                                canStart ? "Everyone is ready."
                                : !pair  ? "Showoff is a 1v1: exactly two riders." : "Start needs every rider ready.",
@@ -1463,7 +1464,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiBox(r, 0xF8604610u, 0xFA30200Eu, true, -20.0f, 0x52F5D678u, 2.0f);
         PcUiText(x + 34.0f, r.y + 30.0f, 40.0f, kPcUiWhite, "Rules", 0);
         char sub[96];
-        snprintf(sub, sizeof sub, "%s  -  %s. Every rider sees these on the race card.", PcHubEventName(event),
+        snprintf(sub, sizeof sub, "%s  -  %s. Every rider sees these in the lobby.", PcHubEventName(event),
                  t.title[0] ? t.title : PcHubLocationName(t.location));
         PcUiTextWrap(x + 34.0f, r.y + 82.0f, w - 68.0f, 23.0f, kPcUiMuted, sub, 0);
         enum { kRowMode, kRowHeats, kRowScore, kRowContact, kRowPlace, kRowStart, kRowTimer, kRowFinish, kRowAi };
@@ -1842,7 +1843,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             labels[0] = mSheet == kSheetModes ? "Select" : "Pick";
             actions[n] = kPcUiOption, labels[n++] = mSheet == kSheetModes ? "Tracks" : "Close";
         } else if (quick) {
-            actions[n] = kPcUiAlt, labels[n++] = PcHubGetVote().mine ? "Take back" : "Race again";
+            actions[n] = kPcUiAlt, labels[n++] = PcHubGetVote().mine ? "Take back" : "Ride again";
             if (gCompareShown)          // round HL: the results' toggle
                 actions[n] = kPcUiOption, labels[n++] = compareLabel(PcHubGetLastRace());
             actions[n] = kPcUiBack, labels[n++] = "Hub";
@@ -1860,7 +1861,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         const char* help = PcUiHelp();
         if (!help[0])
             help = host() ? "You host this lobby. Start needs every rider ready."
-                          : "The host picks the track and starts the race.";
+                          : "The host picks the track and starts the event.";
         PcUiPromptBar(help, actions, labels, n);
     }
 
@@ -2058,7 +2059,7 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         int actions[1] = {kPcUiBack};
         const char* labels[1] = {mReady ? (m.fromLobby ? "Lobby" : "Hub") : "Leave"};
         PcUiPromptBar(mReady ? "Ready: the race server takes it from here."
-                             : "No accept step: the race loads by itself. AUTO rides for anyone not in after 20 s.",
+                             : "No accept step: the event loads by itself. AUTO rides for anyone not in after 20 s.",
                       actions, labels, 1);
     }
 

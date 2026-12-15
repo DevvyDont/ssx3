@@ -598,7 +598,7 @@ if exist logs\\client.log move /y logs\\client.log logs\\client.prev.log > nul
 echo SSX 3 online hub on %MAIN%: Online on the main menu. Close the game window, then N, to end.
 echo If Windows asks about ssx3_host and the network, choose Allow.
 "%~dp0ssx3_host.exe" 2> logs\\client.log
-choice /c YN /n /m "Start the game again (Rejoin Race, if your race is still on)? [Y/N] "
+choice /c YN /n /m "Start the game again (Rejoin event, if your event is still on)? [Y/N] "
 if not errorlevel 2 goto you
 popd
 exit /b
@@ -742,7 +742,7 @@ endlocal
 echo SSX 3 online hub: Online on the main menu. Close the game window, then N, to end.
 "%~dp0%EXE%" 2> "%LOGS%\\client.log"
 rem round H3: the service and the partner stay up, so a closed game can come back and Rejoin its race
-choice /c YN /n /m "Start the game again (Rejoin Race, if your race is still on)? [Y/N] "
+choice /c YN /n /m "Start the game again (Rejoin event, if your event is still on)? [Y/N] "
 if not errorlevel 2 (copy /y "%LOGS%\\client.log" online\\hub\\client.before.log > nul & goto you)
 echo exit> "%LOGS%\\partner\\ctl"
 for %%i in (1 2 3 4 5) do if exist "%LOGS%\\partner%%i\\ctl" echo exit> "%LOGS%\\partner%%i\\ctl"

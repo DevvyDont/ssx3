@@ -283,13 +283,13 @@ struct cPCHubPlay : public cFEState {
             error("Can't reach SSX 3 Online", "Check your connection, then choose Try again.");
         else if (e == kPcHubOldBuild) {
             char have[kPcHubTextMax], body[kPcHubTextMax + 40];     // round VS: both versions
-            snprintf(body, sizeof body, "%s Update the game to race online.",
+            snprintf(body, sizeof body, "%s Update the game to play online.",
                      PcHubUpdateText(PcHubGetStatus().need, have, (int)sizeof have));
             error("Update needed", body);
         }
         else if (e == kPcHubDataMismatch)
             error("Game data differs", "Your game data (the disc, or a Track Pack's files) is not what SSX 3 Online "
-                  "races with. Quick Match and lobbies are off until it matches.");
+                  "uses. Quick Match and lobbies are off until it matches.");
     }
 
     /** Opens the error dialog. */
@@ -329,7 +329,7 @@ struct cPCHubPlay : public cFEState {
         if (ev.request == mRejoinReq && mRejoinReq) {
             mRejoinReq = 0;
             if (ev.error)
-                error("Can't rejoin", ev.text[0] ? ev.text : "That race is over.");
+                error("Can't rejoin", ev.text[0] ? ev.text : "That event is over.");
         } else if (ev.request == mStatusReq) {
             mStatusReq = 0;
         } else if (ev.request == mCreateReq || ev.request == mJoinReq) {
@@ -541,9 +541,10 @@ struct cPCHubPlay : public cFEState {
                 mRejoinShown = PcHubGetMe().activeRace;     // round H6: once per race, for the tests' logs
                 HostLog("hub", "ui: Rejoin Race shown (race %d is still on)", mRejoinShown);
             }
-            snprintf(body, sizeof body, "Race %d is still on: AUTO rides for you", PcHubGetMe().activeRace);
-            float rh = tile("rj", x, y, w, 0, "Rejoin race", 40.0f, body, kPcUiDefault,
-                            "Back into your race: it loads, catches up, and you take over from AUTO.", &st, in);
+            // round HUI (fork issue #85): the event's words (any event rejoins), not a race's or its number
+            snprintf(body, sizeof body, "Your event is still on: AUTO rides for you");
+            float rh = tile("rj", x, y, w, 0, "Rejoin event", 40.0f, body, kPcUiDefault,
+                            "Back into your event: it loads, catches up, and you take over from AUTO.", &st, in);
             if (st.activated && !mRejoinReq) {
                 sound(cUISoundInterface::kMenuSelect);
                 mRejoinReq = PcHubRejoin();
@@ -641,7 +642,7 @@ struct cPCHubPlay : public cFEState {
         const char* news = s.known ? (s.message[0] ? s.message : "Track Packs tracks are in the Quick Match pool "
                                                                   "when all six riders have them.") : "Connecting...";
         if (s.known && !s.error)
-            snprintf(line, sizeof line, "%d riders  -  %d races", s.ridersOnline, s.racesRunning);
+            snprintf(line, sizeof line, "%d riders  -  %d events", s.ridersOnline, s.racesRunning);
         else
             line[0] = 0;
         float newsH = PcUiTextHeight(400.0f - 52.0f, 22.0f, news);
@@ -842,7 +843,7 @@ struct cPCHubPlay : public cFEState {
         const PcHubRiders& rd = mGrab >= 0 ? mWork : PcHubGetRiders();
         float x = safe.x + (1.0f - in) * -60.0f, y = 186.0f;
         float iw = safe.w < 980.0f ? safe.w : 980.0f;
-        const char* rule = "Your six riders, in order. Each online race gives you your highest pick that nobody "
+        const char* rule = "Your six riders, in order. Each online event gives you your highest pick that nobody "
                            "ahead of you took: first ready, first pick. Online stats are maxed for everyone; the look "
                            "is yours.";
         float th = PcUiTextHeight(iw - 52.0f, 23.0f, rule);
