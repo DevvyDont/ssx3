@@ -5,3 +5,4 @@
 # digest (release_manifest.py digest) differs from a line's with the same version (bump launcher/VERSION). Commit this
 # file with tools/pc/RELEASES. Tab-separated: seq, channel, date (UTC), game id, launcher version, launcher files
 # digest (SHA-256), what (release | reissue <seq>).
+1	alpha	2026-12-15	0.8.0-alpha+783b1b9a	1.0.0	d43a0e040650e68081d6a22ffd3de85fc5a71f8e5a8a788a4192ce149e0b9d81	release
