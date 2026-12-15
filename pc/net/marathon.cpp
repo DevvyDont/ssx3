@@ -1057,6 +1057,20 @@ extern "C" void PcHook_marathon_lineup(struct cGameModeMan* gm)
             HostLog("marathon", "the run's clock: %u ticks (%d minutes; the career's goal %u: not the online run's)",
                     ticks, kClockMinutes[peak], career);
     }
+    // round MPD's test switch, SSX3_MARATHON_CLOCK=S: the run's clock S seconds (a Race's and a points run's alike), so
+    // a loopback's run ends on the clock in minutes; every machine of the test needs it (the race server's too)
+    const char* tc = getenv("SSX3_MARATHON_CLOCK");
+    int testSecs = 0;
+    for (; tc && *tc >= '0' && *tc <= '9' && testSecs < 100000; tc++)
+        testSecs = testSecs * 10 + (*tc - '0');
+    if (testSecs > 0) {
+        const unsigned int ticks = (unsigned int)testSecs * 60u;
+        if (gm->iCurrModeHandler == kTimeHandler && cGameModeMan_aHandler[kTimeHandler])
+            static_cast<cGMTimeHandler*>(cGameModeMan_aHandler[kTimeHandler])->uiTimeToBeat = ticks;
+        gm->uiTimeLimit = ticks;
+        if (!PcRollbackResimulating())
+            HostLog("marathon", "the run's clock: %u ticks (SSX3_MARATHON_CLOCK, a test)", ticks);
+    }
     char line[120];
     int n = 0;
     for (int i = 0; i < kRiders && i < sCfg.humans; i++) {
