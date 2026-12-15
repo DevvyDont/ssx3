@@ -42,6 +42,8 @@ extern "C" void PcNetClientQuit(const char* why);               // pc/net/netgam
 extern "C" void PcRaceLeave(const char* why);                   // pc/net/race.cpp
 
 extern "C" int PcRollbackResimulating(void);                    // pc/net/rollback.cpp
+extern "C" int PcRollbackRequest(int aiTick);
+extern "C" int PcRaceAiTick(int raceTick);                      // pc/net/race.cpp
 extern "C" int cOVStateManager_pauseOverlayActive(void);
 extern "C" int PcNetRequestEnd(void);                           // pc/net/netgame.cpp (round OL1a)
 extern "C" int PcNetMatchIsHost(int slot);                      // pc/net/match.cpp
@@ -82,6 +84,7 @@ enum {
     kStartButton = 0x0008,          ///< the DualShock's START (PlatInputTestPress)
     kDownButton = 0x0040,           ///< its DOWN (SSX3_PAUSE_DOWN)
     kTestPressSamples = 4,
+    kTestSelectSamples = 8,         ///< round FRC: Cross and Circle (a menu's choice: SSX3_NET_PAUSE's 8)
     kAppInputs = 2                  ///< round CF: cSSXApp::Inputs' pads (cPadDevice_construct's 2 ports)
 };
 
@@ -108,21 +111,45 @@ int sTestRows;                      ///< round PM: SSX3_PAUSE_ROWS set this menu
  * Round PM: SSX3_PAUSE_AT=T (a test) presses START on player 1's pad at this machine's first-run race tick T (heats
  * count on: a tick of a later heat is past the earlier heats' ticks), so the pause menu opens there: fork issue #46's
  * pause just before an event's end. Online only (the first-run ticks of PcNetPauseNeutral).
+ * Round FRC: SSX3_PAUSE_KEYS=KEYS (a test, with SSX3_PAUSE_AT) then presses each key of KEYS in turn, 45 ticks apart
+ * from 120 ticks after the START (the menu takes no input while it opens: a press 60 ticks after it was lost): U, D,
+ * L, R (the d-pad), X (Cross), O (Circle; these two held 8 samples, as SSX3_NET_PAUSE's Cross). The host's End match
+ * and its dialog's Yes (the dialog preselects No): DDXUX. B (3 ticks after the key before it) asks a rollback to the
+ * tick before that key's press, as a late correction would (online): its frames are re-simulated, the press with them
+ * (DDXUXB: the Yes re-simulated, the 0.8.1 crash).
  */
 void PauseAtTest()
 {
-    static int sAt = -2, sDown, sDownAt;
+    static int sAt = -2, sDown, sDownAt, sKeyTick = -1;
+    static const char* sKeys;
     if (sAt == -2) {
         const char* e = getenv("SSX3_PAUSE_AT");
         sAt = e && *e ? atoi(e) : -1;
         e = getenv("SSX3_PAUSE_DOWN");      // round PM: then N presses of DOWN in the menu (a row's help line)
         sDown = e && *e ? atoi(e) : 0;
+        sKeys = sAt >= 0 ? getenv("SSX3_PAUSE_KEYS") : 0;
     }
     if (sDown > 0 && sAt == -1 && PcRaceTick() >= sDownAt) {
         fprintf(stderr, "[pause] SSX3_PAUSE_DOWN: DOWN at race tick %d\n", PcRaceTick());
         PlatInputTestPress(0, kDownButton, kTestPressSamples);
         sDown--;
         sDownAt = PcRaceTick() + 45;
+    }
+    if (sKeys && *sKeys && sAt == -1 && sDown <= 0 && PcRaceTick() >= sDownAt + (sKeyTick < 0 ? 60 : 0)) {
+        static const char kKeys[] = "UDLRXO";
+        static const unsigned int kButtons[] = {0x0010, 0x0040, 0x0080, 0x0020, 0x4000, 0x2000};
+        const char* k = *sKeys == 'B' ? 0 : strchr(kKeys, *sKeys);
+        if (k) {
+            fprintf(stderr, "[pause] SSX3_PAUSE_KEYS: %c at race tick %d\n", *sKeys, PcRaceTick());
+            PlatInputTestPress(0, kButtons[k - kKeys], k - kKeys >= 4 ? kTestSelectSamples : kTestPressSamples);
+            sKeyTick = PcRaceTick();
+        } else if (*sKeys == 'B' && sKeyTick > 0) {
+            const int ai = PcRaceAiTick(sKeyTick - 1);
+            fprintf(stderr, "[pause] SSX3_PAUSE_KEYS: B at race tick %d: a rollback to AI tick %d (%d)\n",
+                    PcRaceTick(), ai, ai >= 0 ? PcRollbackRequest(ai) : -9);
+        }
+        sKeys++;
+        sDownAt = PcRaceTick() + (*sKeys == 'B' ? 3 : 45);
     }
     if (sAt < 0 || PcRaceTick() < sAt)
         return;
