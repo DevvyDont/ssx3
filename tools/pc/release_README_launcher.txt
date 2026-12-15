@@ -27,8 +27,8 @@ and logs in %LOCALAPPDATA%\SSX3, and this version uses them. Your disc image is 
   prompts, converter, licenses, SOURCE_OFFER.txt) and offers to delete them: choose "Delete old files". The old
   ssx3.exe no longer starts in that folder (the SDL3.dll beside it is now the launcher's); SSX 3 now lives in
   game\{ID}\ and starts from the launcher.
-- Track Packs: if a pack shows "Update courses" in the game's Track Packs menu, press X: it converts again from the
-  same disc image, as after earlier updates.
+- Track Packs: your converted courses stay. The launcher now adds, updates and removes them; the game's Track Packs
+  menu only lists them.
 
 3. Link this PC (once, for updates)
 -----------------------------------

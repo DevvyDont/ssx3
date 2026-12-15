@@ -1,8 +1,8 @@
 // Host platform layer, Windows only: starting a child process inside a job (round DF; docs/port/WIN32.md, "Child
 // processes").
 //
-// The game starts three children: the Track Packs converter (the embedded python.exe) and the thumbnails' run (the
-// game's own exe, hidden), both from pc/tracks/packman.cpp, and the DLSS helper (ssx3_dlss.exe, host/gfx/
+// The game starts two children (round TPC: the SSX3+ launcher runs the Track Packs converter now): the thumbnails'
+// run (the game's own exe, hidden; pc/tracks/packman.cpp) and the DLSS helper (ssx3_dlss.exe, host/gfx/
 // dlssbridge.cpp). Each lives in a job object of the game's with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, so the game's
 // end (a crash included) ends it. Until round DF each was created suspended (CREATE_SUSPENDED), put in its job with
 // AssignProcessToJobObject and resumed (ResumeThread): the order a job given after creation needs, and also the shape

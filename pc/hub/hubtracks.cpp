@@ -417,9 +417,9 @@ const char* PcHubNeedsFix(int needs, const PcHubTrack& t, char* out, int size)
 {
     const char* pack = t.pack >= 0 ? PcPacksName(t.pack) : "its Track Pack";
     if (needs == kPcHubNeedsUpdate)
-        snprintf(out, size, "Your %s pack is another conversion: update it in Track Packs (main menu).", pack);
+        snprintf(out, size, "Your %s pack needs updating: open the SSX3+ launcher to update it.", pack);
     else if (needs)
-        snprintf(out, size, "You need %s for %s: add it in Track Packs (main menu).", pack, t.title);
+        snprintf(out, size, "You need %s for %s: add it in the SSX3+ launcher.", pack, t.title);
     else if (size > 0)
         out[0] = 0;
     return out;

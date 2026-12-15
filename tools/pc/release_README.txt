@@ -70,24 +70,19 @@ pick a rider name (3 to 12 characters). Next time the game signs you in by itsel
 
 9. Track Packs: the courses of SSX Tricky and SSX (2000)
 ---------------------------------------------------------
-New in 0.7.0. If you also own SSX Tricky or the first SSX, the game turns their courses into SSX 3 courses on your
-PC, from your own discs: 11 from SSX Tricky, 9 from SSX (2000). Ride them under Track Packs, the row below Peak 1 on
-the Select Peak screen: Race, Slopestyle and Free Ride.
+If you also own SSX Tricky or the first SSX, their courses become SSX 3 courses on your PC, made from your own
+discs: 11 from SSX Tricky, 9 from SSX (2000). The SSX3+ launcher adds, updates and removes them; in the game, ride
+them under Track Packs, the row below Peak 1 on the Select Peak screen: Race, Slopestyle and Free Ride.
 - The discs: SSX Tricky for North America (SLUS-20326) as an .iso; SSX (2000) for North America (SLUS-20095) as a
   .bin with its .cue, or an .iso. Make them as in section 3 (SSX (2000) is a CD: save it as .bin and .cue). Other
   regions and compressed images are not accepted.
-- Easiest: put the images in your SSX 3 .iso's folder, or in a folder inside it. Track Packs then finds them by
-  itself: open the Tricky or SSX 2000 tab and press X on "Add from disc". Otherwise press X on "Choose disc..." and
-  pick the image.
-- Converting takes a few minutes and needs about 400 MB (Tricky) or 210 MB (SSX 2000) of disk. The menus keep
-  working meanwhile; X on the "Adding 3/11" row cancels, and the courses already done stay. They appear in the list
-  as soon as they are done, with no restart.
+- Easiest: put the images in your SSX 3 .iso's folder, or in a folder inside it: the launcher finds them there.
+- Converting takes a few minutes and needs about 400 MB (Tricky) or 210 MB (SSX 2000) of disk.
 - The courses stay on your PC, in %LOCALAPPDATA%\SSX3\TrackPacks. They are never uploaded, and please never share
   them: they are made from your disc. The images' paths are kept in %APPDATA%\SSX3\disc.ini.
-- After a game update a pack may show "Update courses": press X and it converts again from the same image. If you
-  moved the image, the game asks for it again.
-- "Remove courses" (press X twice) deletes a pack's courses from your PC. Your disc images stay.
-- If a course fails, the message names it and the converter's log (in %LOCALAPPDATA%\SSX3\TrackPacks): attach that
+- If the game's Track Packs menu says a pack needs updating or some courses are missing, open the launcher: it
+  converts them again from the same image.
+- If a course fails, the launcher names it and the converter's log (in %LOCALAPPDATA%\SSX3\TrackPacks): attach that
   log to your bug report.
 
 10. Known issues

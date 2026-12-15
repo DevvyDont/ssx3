@@ -12,8 +12,8 @@
 //    developer's own (the save folder's thumbcams.txt, written by `thumbcam save`: tried first).
 //  - The shot (`thumbcam shot`, the run): the camera held (thumbcam.cpp: the riders, their trails and the HUD hidden)
 //    for kSettleFrames, one frame captured (host/gfx framedump.h), composed and written.
-//  - The run (SSX3_THUMBS=stale|all|ENGINE[,ENGINE...]; pc/tracks/packman.cpp starts it after a conversion, or when a
-//    pack's thumbnails are missing): each course of the mounts loaded in turn as a one-rider descriptor race on its
+//  - The run (SSX3_THUMBS=stale|all|ENGINE[,ENGINE...]; pc/tracks/packman.cpp starts it when a mounted course's
+//    thumbnail is missing or stale): each course of the mounts loaded in turn as a one-rider descriptor race on its
 //    camera's world, shot and left; progress lines on stdout ("thumb I N ENGINE", "done ENGINE", "failed ENGINE WHY",
 //    "finished OK FAILED N"); then the process exits (0: all made). SSX3_THUMBS_WEB=DIR also writes each raw picture
 //    (the website's, 16:9 at kPcThumbWebW x kPcThumbWebH when the window is 16:9) as DIR/<ENGINE>.png.

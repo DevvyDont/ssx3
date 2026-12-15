@@ -1,4 +1,5 @@
-// pc/fe/trackpacks.cpp: the "Track Packs" menu for imported tracks (rounds FE2, TP, FE3; docs/tracks/FE.md section 1).
+// pc/fe/trackpacks.cpp: the "Track Packs" menu for imported tracks (rounds FE2, TP, FE3, TPC; docs/tracks/FE.md
+// section 1).
 // Host build only.
 //
 // Select Peak gets a 4th row, "Track Packs": the map template's spare "Mountain" row (FE.LUI), which setupPeakInfo
@@ -20,16 +21,14 @@
 //     line, refused with the error sound), and the chosen mode starts as before (PcPacksStart: Snow Jam's event
 //     through location 22), then the front end goes on as the map's event accept does: My Rules, or Bragging Rights
 //     in Multi Play (cFECustom::getNextState for the map's state, 19); a Free Ride takes My Rules' own next state;
-//   - round TP's pack actions in a bar at the sheet's foot on the SSX Tricky and SSX (2000) tabs when the converter is
-//     there (pc/tracks/packman.h): "Add from disc", "Choose disc...", "Adding 3/11" (Confirm cancels; a progress line),
-//     "Update courses", "Add the rest", "Remove courses" (twice: "Really remove?"), "Looking..." / "Waiting..."; the
-//     bar's text is the pack's last outcome or problem, else what the focused action does; converted courses appear
-//     at once;
+//   - selection only (round TPC, fork issue #87): the SSX3+ launcher adds, updates and removes the packs. On the SSX
+//     Tricky and SSX (2000) tabs a line at the sheet's foot says when the installed pack needs the launcher (some
+//     courses missing, or converted by another version: pc/tracks/packman.h), and an empty tab says to open it;
 //   - Back closes the pop-out, else goes to Select Peak (cFECustom::getPrevState for state 20); back from My Rules /
 //     Bragging Rights (hook track_packs_back) and the end of a free ride or a Slopestyle (hook track_packs_return)
 //     open the menu on that course's pop-out, that mode focused.
 // The help line names the focused course, its game and its modes ("Garibaldi, SSX Tricky: Race, Slopestyle, Free
-// Ride."); an empty tab says how its courses come (no course's line is left over from another tab).
+// Ride."); an empty tab says how its courses come: the launcher (no course's line is left over from another tab).
 #include <stdio.h>
 #include <string.h>
 
@@ -88,8 +87,10 @@ const char kRowLabel[] = "Track Packs";
 const char kRowHelp[] = "Imported tracks: SSX (2000), SSX Tricky and custom.";
 /** The tabs in the user's order (round TH's mockups): the packs they show. */
 const int kTabPack[kPcPackCount] = {kPcPackTricky, kPcPackSsx, kPcPackCustom};
-/** The sheet (canvas units), as the online browser's; the pack bar at its foot. */
-const float kTop = 112.0f, kBottom = 948.0f, kBarH = 100.0f;     // (the bar: its caption + 3 lines)
+/** The sheet (canvas units), as the online browser's; the pack's note at its foot (round TPC: 2 lines at most). */
+const float kTop = 112.0f, kBottom = 948.0f, kNoteH = 64.0f;
+/** Round TPC: where a player adds or updates the packs (the empty tab's line, the pack's note). */
+const char kLauncherLine[] = "Open the SSX3+ launcher to add or update Track Packs.";
 
 /** The Riders filter: who rides a mode with you. */
 enum { kRidersAll = 0, kRidersAi = 1, kRidersAlone = 2, kRidersCount = 3 };
@@ -127,156 +128,22 @@ int Modes(unsigned int modes, int* out)
     return n;
 }
 
-/** Round TP: a pack's action (the pack bar's buttons, when the Track Packs manager runs). */
-enum Act {
-    kActAdd,                        ///< convert from the known image
-    kActPick,                       ///< the file dialog
-    kActProgress,                   ///< the converter runs (Confirm cancels)
-    kActUpdate,                     ///< converted by another version: convert again
-    kActMissing,                    ///< some courses missing: convert the rest
-    kActRemove,                     ///< delete the converted courses (Confirm twice)
-    kActScan,                       ///< still looking for the images (not selectable)
-    kActPicking                     ///< the file dialog is open (not selectable)
-};
-enum { kMaxActs = 4 };
-
-/** The actions of pack @p pack into @p out (and the pack's state into @p info). @return their count */
-int Actions(int pack, int* out, PcPackmanInfo* info)
-{
-    int n = 0;
-    memset(info, 0, sizeof *info);
-    if ((pack != kPcPackSsx && pack != kPcPackTricky) || !PcPackmanAvailable())
-        return 0;
-    PcPackmanGet(pack, info);
-    if (info->state == kPcPackmanConverting) {
-        out[n++] = kActProgress;
-        return n;
-    }
-    if (info->picking) {
-        out[n++] = kActPicking;
-        return n;
-    }
-    bool image = info->image && !info->imageGone;
-    if (info->state == kPcPackmanNone) {
-        if (image)
-            out[n++] = kActAdd;
-        else if (info->scanning)
-            out[n++] = kActScan;
-        out[n++] = kActPick;
-        return n;
-    }
-    if (info->state == kPcPackmanOutdated)
-        out[n++] = image ? kActUpdate : kActPick;
-    else if (info->state == kPcPackmanPartial)
-        out[n++] = image ? kActMissing : kActPick;
-    out[n++] = kActRemove;
-    return n;
-}
-
 /**
- * What action @p act of pack @p pack does, or the pack's last outcome or problem (round TP's info panel; the pack bar's
- * text), into @p d.
+ * Round TPC: the note under pack @p pack's courses, when the installed pack needs the launcher (some courses missing,
+ * or converted by another version), into @p d. @return 1 when there is one
  */
-void Describe(int pack, int act, const PcPackmanInfo& info, char* d, int size)
+int PackNote(int pack, char* d, int size)
 {
-    const char* name = PcPacksName(pack);
-    if (info.message[0] && act != kActProgress && act != kActPicking) {
-        snprintf(d, size, "%s", info.message);
-        return;
-    }
+    PcPackmanInfo info;
     d[0] = 0;
-    switch (act) {
-    case kActAdd:
-        if (info.imageFound)
-            snprintf(d, size, "Found %s next to your SSX 3 disc. Press X to add its %d courses (about %u MB, a few "
-                     "minutes).", name, info.courses, pack == kPcPackTricky ? 400u : 210u);
-        else
-            snprintf(d, size, "Your %s disc image (%.40s). Press X to add its %d courses (about %u MB, a few "
-                     "minutes).", name, info.imageName, info.courses, pack == kPcPackTricky ? 400u : 210u);
-        break;
-    case kActPick:
-        if (info.imageGone)
-            snprintf(d, size, "Your %s disc image is not where it was. Choose it again: an .iso, or a .bin with "
-                     "its .cue.", name);
-        else
-            snprintf(d, size, "Choose your %s disc image (USA): an .iso, or a .bin with its .cue. It is only "
-                     "read, never copied.", name);
-        break;
-    case kActProgress:
-        if (info.current[0])
-            snprintf(d, size, "Converting %s: %d of %d. Press X to cancel; the courses already done stay.",
-                     info.current, info.done + 1 > info.total ? info.total : info.done + 1, info.total);
-        else
-            snprintf(d, size, "Converting: %d of %d done. Press X to cancel; the courses already done stay.",
-                     info.done, info.total);
-        break;
-    case kActUpdate:
-        snprintf(d, size, "These %d courses were converted by an older version of the game. Press X to convert "
-                 "them again from your disc (a few minutes).", info.have);
-        break;
-    case kActMissing:
-        snprintf(d, size, "%d of %d courses are here. Press X to convert the other %d from your disc.", info.have,
-                 info.courses, info.courses - info.have);
-        break;
-    case kActRemove:
-        snprintf(d, size, "%d courses, %u MB, converted from your disc. Remove deletes them from this PC; your disc "
-                 "image stays.", info.have, info.megabytes);
-        break;
-    case kActScan:
-        snprintf(d, size, "Looking for your %s disc image next to your SSX 3 disc...", name);
-        break;
-    case kActPicking:
-        snprintf(d, size, "Choose your %s disc image in the file dialog.", name);
-        break;
-    }
-}
-
-/** Action @p act's button label (@p confirm: Remove waits for its second press), at most about 14 characters. */
-const char* ActLabel(int act, const PcPackmanInfo& info, bool confirm)
-{
-    static char label[32];
-    switch (act) {
-    case kActAdd: return "Add from disc";
-    case kActPick: return "Choose disc...";
-    case kActProgress:              // the course being converted, as the bar's "Converting <course>: 5 of 11"
-        if (info.total <= 0)
-            return "Starting...";
-        snprintf(label, sizeof label, "Adding %d/%d", info.done + 1 > info.total ? info.total : info.done + 1,
-                 info.total);
-        return label;
-    case kActUpdate: return "Update courses";
-    case kActMissing: return "Add the rest";
-    case kActRemove: return confirm ? "Really remove?" : "Remove courses";
-    case kActScan: return "Looking...";
-    case kActPicking: return "Waiting...";
-    }
-    return "";
-}
-
-/** Action @p act's help line (round TP's), after a failed conversion the converter log's path. */
-void ActHelp(int pack, int act, const PcPackmanInfo& info, bool confirm, char* buf, int size)
-{
-    if (info.error == 2 && act != kActProgress && act != kActScan && act != kActPicking) {
-        snprintf(buf, size, "The converter's log: %s", PcPackmanLogShown(pack));     // a conversion failed
-        return;
-    }
-    const char* name = PcPacksName(pack);
-    switch (act) {
-    case kActAdd:
-        snprintf(buf, size, info.imageFound ? "Found %s next to your SSX 3 disc: press X to add it."
-                                            : "Adds %s's courses from your disc.", name);
-        break;
-    case kActPick: snprintf(buf, size, "Pick your %s (USA) disc image: an .iso, a .bin or a .cue.", name); break;
-    case kActProgress: snprintf(buf, size, "Press X to cancel. The courses already converted stay."); break;
-    case kActUpdate: snprintf(buf, size, "Converts the courses again for this version of the game."); break;
-    case kActMissing: snprintf(buf, size, "Converts the courses that are not here yet."); break;
-    case kActRemove:
-        snprintf(buf, size, "%s", confirm ? "Press X again to delete the converted courses."
-                                          : "Deletes the converted courses. Your disc image stays.");
-        break;
-    case kActScan: snprintf(buf, size, "Looking for your disc..."); break;
-    case kActPicking: snprintf(buf, size, "Choose the disc image in the file dialog."); break;
-    }
+    if (!PcPackmanGet(pack, &info) || PcPacksCount(pack) == 0)
+        return 0;
+    if (info.state == kPcPackmanOutdated)
+        snprintf(d, size, "These %s courses need updating. %s", PcPacksName(pack), kLauncherLine);
+    else if (info.state == kPcPackmanPartial)
+        snprintf(d, size, "%d of %d %s courses are here. %s", info.have, info.courses, PcPacksName(pack),
+                 kLauncherLine);
+    return d[0] != 0;
 }
 
 cUIThing* Find(cUIScreen* screen, const char* name)
@@ -310,8 +177,7 @@ struct cPCStateTrackPacks : public cFEState {
      */
     cPCStateTrackPacks(cUIEngine* engine, int pack, int track, int mode)
         : cFEState(engine), mPack(pack), mModeFilter(-1), mRiders(kRidersAll), mFirstLine(0), mPop(false),
-          mStartMode(mode), mStartPop(track >= 0), mRefocus(false), mConfirm(-1), mLeaving(false), mFrames(0),
-          mLeaveFrame(0), mGen(0)
+          mStartMode(mode), mStartPop(track >= 0), mRefocus(false), mLeaving(false), mFrames(0), mLeaveFrame(0)
     {
         mHashName = kPageId;
         mPick[0] = mStart[0] = 0;
@@ -328,13 +194,8 @@ struct cPCStateTrackPacks : public cFEState {
     virtual void onRender2D();
 
   private:
-    /** The pc/ui frame: the sheet, its grid, the pack bar, the pop-out and the prompts. */
+    /** The pc/ui frame: the sheet, its grid, the pack's note, the pop-out and the prompts. */
     void build();
-    /**
-     * The pack bar of pack @p pack in @p r: its text and its actions' buttons (@p defaultFocus: the first takes the
-     * focus as the tab opens). @return the action in focus, else -1
-     */
-    int packBar(int pack, const PcUiRect& r, bool defaultFocus, float in);
     /** The mode pop-out of the picked course over @p sheet. */
     void popOut(const PcUiRect& sheet, float in);
     /** Opens tab @p tab (@p why logged): the grid from its top. */
@@ -369,11 +230,9 @@ struct cPCStateTrackPacks : public cFEState {
     char mStart[16];                ///< the course to focus as the menu opens (its pop-out then opens), "" none
     int mStartMode;                 ///< the pop-out's mode to focus (-1: the first it can start)
     bool mStartPop;                 ///< the start course's pop-out is still to open
-    bool mRefocus;                  ///< a tab opened: the focus to its first card (else its first pack action)
-    int mConfirm;                   ///< round TP: the pack whose Remove waits for its second press (-1: none)
+    bool mRefocus;                  ///< a tab opened: the focus to its first card
     bool mLeaving;
     int mFrames, mLeaveFrame;
-    unsigned int mGen;              ///< round TP: the manager's generation last logged
 };
 
 const PcPackTrack* cPCStateTrackPacks::find(const char* engine) const
@@ -390,10 +249,7 @@ void cPCStateTrackPacks::onCreateScreen()
     if (mpScreen)
         cUIScreen_playFrame(mpScreen, 0, 0);
     PcUiReset();
-    PcPackmanStart();                       // round TP: the converter's version and the disc images, in the background
-    PcPackmanPoll();
     PcPacksScan();
-    mGen = PcPackmanGeneration();
     mTab = 0;
     for (int t = 0; t < kPcPackCount; t++)
         if (kTabPack[t] == mPack)
@@ -478,7 +334,7 @@ void cPCStateTrackPacks::go(cUIState* next)
 
 void cPCStateTrackPacks::setTab(int tab, const char* why)
 {
-    mTab = tab, mFirstLine = 0, mConfirm = -1;
+    mTab = tab, mFirstLine = 0;
     mRefocus = true;                        // (an empty tab's filter kept the focus: the new tab's first card takes it)
     sound(cUISoundInterface::kMenuNavHorizontal);
     HostLog("pc", "track packs: %s (%s): %d courses", PcPacksName(pack()), why, PcPacksCount(pack()));
@@ -517,12 +373,7 @@ void cPCStateTrackPacks::start(const PcPackTrack* t, int mode)
 
 void cPCStateTrackPacks::build()
 {
-    PcPackmanPoll();                        // round TP: the converter's progress and end, the file dialog
     PcPackmanThumbs();                      // round TH: the courses' thumbnails made in the background when missing
-    if (PcPackmanAvailable() && PcPackmanGeneration() != mGen) {
-        mGen = PcPackmanGeneration();       // (the grid is drawn from the registry each frame: new courses show)
-        HostLog("pc", "track packs: the packs changed: %s %d courses", PcPacksName(pack()), PcPacksCount(pack()));
-    }
     float in = PcUiAppear("track packs", 220.0f);
     float w = PcUiWidth(), sw = w < 1600.0f ? 1180.0f : w < 2200.0f ? 1400.0f : 1860.0f;
     PcUiRect dim = {0.0f, 0.0f, w, 1080.0f};
@@ -539,7 +390,7 @@ void cPCStateTrackPacks::build()
     if (clicked >= 0 && !mPop)
         setTab(clicked, "a click");
     // the filters: Mode (a pick plays it at once) and Riders, each on All as the menu opens; none on a tab with no
-    // courses (nothing to filter: its pack bar, or nothing, takes the focus)
+    // courses (nothing to filter: nothing takes the focus)
     y = r.y + 82.0f;
     char value[32], help[200];
     const int pk = pack();
@@ -568,11 +419,10 @@ void cPCStateTrackPacks::build()
         mRiders = (mRiders + kRidersCount + f) % kRidersCount;
         filtered("riders");
     }
-    // the pack bar (round TP's actions) at the sheet's foot, then the grid above it
-    int acts[kMaxActs];
-    PcPackmanInfo info;
-    int nActs = Actions(pk, acts, &info);
-    float barY = kBottom - 14.0f - kBarH, gridBottom = nActs ? barY - 12.0f : kBottom - 14.0f;
+    // the pack's note (round TPC: the launcher, when the pack needs it) at the sheet's foot, then the grid above it
+    char note[200];
+    const bool noted = PackNote(pk, note, sizeof note) != 0;
+    float noteY = kBottom - 14.0f - kNoteH, gridBottom = noted ? noteY - 12.0f : kBottom - 14.0f;
     int items[kPcUiGridMax], groups[kPcUiGridMax], n = 0;
     for (int g = 0; g < kPcModeCount; g++)
         for (int i = 0; i < PcPacksCount(pk) && n < kPcUiGridMax; i++) {
@@ -600,10 +450,7 @@ void cPCStateTrackPacks::build()
             snprintf(title, sizeof title, "No %s courses yet.", pk == kPcPackCustom ? "custom" : PcPacksName(pk));
             snprintf(empty, sizeof empty, "%s", pk == kPcPackCustom ? "Custom tracks appear here once compiled and "
                                                                       "mounted."
-                                                : pk == kPcPackSsx ? "SSX (2000) tracks appear here once imported "
-                                                                     "from your disc."
-                                                                   : "SSX Tricky tracks appear here once imported "
-                                                                     "from your disc.");
+                                                                    : kLauncherLine);   // round TPC
         }
         PcUiText(gx, gy + 20.0f, 26.0f, PcUiAlpha(kPcUiMuted, in), title, 0);
         PcUiText(gx, gy + 60.0f, 22.0f, PcUiAlpha(kPcUiSoft, in), empty, 0);
@@ -687,16 +534,18 @@ void cPCStateTrackPacks::build()
         char id[20] = "";
         if (g.n > 0)
             snprintf(id, sizeof id, "c%s", PcPacksTrack(pk, g.item[0])->engine);
-        else if (nActs)
-            snprintf(id, sizeof id, "pa%d", acts[0]);
         if (id[0])
             PcUiFocus(id);
         mRefocus = false;
     }
-    int barFocus = -1;
-    if (nActs) {
-        PcUiRect bar = {x, barY, sw - 60.0f, kBarH};
-        barFocus = packBar(pk, bar, g.n == 0, in);
+    if (noted) {                            // round TPC: one or two lines, not focusable
+        PcUiRect nr = {x, noteY, sw - 60.0f, kNoteH};
+        PcUiBox(nr, PcUiAlpha(0x14FFFFFFu, in), PcUiAlpha(0x08FFFFFFu, in), false, -14.0f, PcUiAlpha(0x30F5D678u, in),
+                2.0f);
+        float tx = nr.x + 20.0f, tw = nr.w - 40.0f, size = 22.0f, th = PcUiTextHeight(tw, size, note);
+        while (th > nr.h - 12.0f && size > 15.0f)       // (4:3's narrow sheet: a smaller size)
+            size -= 1.0f, th = PcUiTextHeight(tw, size, note);
+        PcUiTextWrap(tx, nr.y + 0.5f * (nr.h - th), tw, size, PcUiAlpha(kPcUiAmber, in), note, 0);
     }
     if (mPop) {
         popOut(r, in);
@@ -712,88 +561,12 @@ void cPCStateTrackPacks::build()
             setTab((mTab + 1) % kPcPackCount, "R1");
     }
     // the prompt bar: the focused item's help; on an empty tab (a filter in focus) what brings its courses
-    const char* line = g.n == 0 && barFocus < 0 ? empty : PcUiHelp();
+    const char* line = g.n == 0 ? empty : PcUiHelp();
     static const int kActions[] = {kPcUiConfirm, kPcUiBack};
     static const char* const kGrid[] = {"Pick", "Back"};
-    static const char* const kBar[] = {"Select", "Back"};
     static const char* const kPop[] = {"Start", "Tracks"};
-    bool none = g.n == 0 && !nActs && !filters;     // (an empty tab with nothing to press: Back alone)
-    PcUiPromptBar(line ? line : "", kActions + none, (mPop ? kPop : barFocus >= 0 ? kBar : kGrid) + none, 2 - none);
-}
-
-int cPCStateTrackPacks::packBar(int pack, const PcUiRect& r, bool defaultFocus, float in)
-{
-    int acts[kMaxActs];
-    PcPackmanInfo info;
-    int n = Actions(pack, acts, &info);
-    PcUiBox(r, PcUiAlpha(0x14FFFFFFu, in), PcUiAlpha(0x08FFFFFFu, in), false, -14.0f, PcUiAlpha(0x30F5D678u, in),
-            2.0f);
-    // the buttons, right to left from the bar's right end
-    float bx = r.x + r.w - 14.0f, bh = 52.0f, by = r.y + 0.5f * (r.h - bh);
-    int focused = -1;
-    float left = bx;
-    for (int k = n - 1; k >= 0; k--) {
-        int act = acts[k];
-        bool confirm = act == kActRemove && mConfirm == pack;
-        const char* label = ActLabel(act, info, confirm);
-        float bw = PcUiTextWidth(28.0f, label) + 56.0f;
-        bw = bw < 200.0f ? 200.0f : bw;
-        PcUiRect b = {bx - bw, by, bw, bh};
-        bx -= bw + 14.0f;
-        left = b.x;
-        char id[8], help[200];
-        snprintf(id, sizeof id, "pa%d", act);
-        ActHelp(pack, act, info, confirm, help, sizeof help);
-        bool off = act == kActScan || act == kActPicking;
-        int flags = (defaultFocus && k == 0 ? kPcUiDefault : 0) | (off ? kPcUiDisabled : 0);
-        bool primary = act == kActAdd || act == kActUpdate || act == kActMissing;
-        PcUiItemState st = PcHubUiButton(id, b, label, flags, help, primary, in);
-        if (st.focused)
-            focused = act;
-        if (st.refused)
-            sound(cUISoundInterface::kMenuError);
-        if (!st.activated || mPop || mLeaving)
-            continue;
-        int next = -1;
-        switch (act) {
-        case kActAdd:
-        case kActUpdate:
-        case kActMissing: PcPackmanAdd(pack); break;
-        case kActPick: PcPackmanPick(pack); break;
-        case kActProgress: PcPackmanCancel(pack); break;
-        case kActRemove:
-            if (confirm)
-                PcPackmanRemove(pack);
-            else
-                next = pack;
-            break;
-        }
-        sound(cUISoundInterface::kMenuSelect);
-        HostLog("pc", "track packs: %s: %s%s", PcPacksName(pack), label, next >= 0 ? " (press again to remove)" : "");
-        mConfirm = next;
-    }
-    if (mConfirm == pack && focused != kActRemove)
-        mConfirm = -1;                      // Remove's second press only right after the first
-    // the pack's text: the focused action's, else the first's (its outcome or problem first)
-    char text[256];
-    Describe(pack, focused >= 0 ? focused : acts[0], info, text, sizeof text);
-    float tx = r.x + 20.0f, tw = left - 24.0f - tx;
-    char caption[64];
-    snprintf(caption, sizeof caption, "Your %s courses", PcPacksName(pack));
-    PcUiText(tx, r.y + 8.0f, 18.0f, PcUiAlpha(kPcUiSmall, in), caption, kPcUiBold);
-    float size = 20.0f, th = PcUiTextHeight(tw, size, text);
-    while (th > r.h - 34.0f && size > 15.0f)            // 3 lines at most (4:3's narrow bar: a smaller size)
-        size -= 1.0f, th = PcUiTextHeight(tw, size, text);
-    float ty = r.y + 32.0f + (th < 50.0f ? 0.5f * (60.0f - th) - 6.0f : 0.0f);      // 1 or 2 lines: lower
-    PcUiTextWrap(tx, ty, tw, size, PcUiAlpha(info.error ? kPcUiAmber : kPcUiSoft, in), text, 0);
-    if (info.state == kPcPackmanConverting && info.total > 0) {     // the conversion's progress along the bar's foot
-        float done = (float)info.done / (float)info.total;
-        PcUiRect track = {r.x + 14.0f, r.y + r.h - 8.0f, r.w - 28.0f, 4.0f};
-        PcUiBox(track, PcUiAlpha(0x30FFFFFFu, in), PcUiAlpha(0x30FFFFFFu, in), false, 0.0f, 0, 0.0f);
-        track.w *= done > 1.0f ? 1.0f : done;
-        PcUiBox(track, PcUiAlpha(kPcUiOrange, in), PcUiAlpha(kPcUiOrange, in), false, 0.0f, 0, 0.0f);
-    }
-    return focused;
+    bool none = g.n == 0 && !filters;       // (an empty tab with nothing to press: Back alone)
+    PcUiPromptBar(line ? line : "", kActions + none, (mPop ? kPop : kGrid) + none, 2 - none);
 }
 
 void cPCStateTrackPacks::popOut(const PcUiRect& sheet, float in)

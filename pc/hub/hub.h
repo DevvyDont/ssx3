@@ -188,8 +188,8 @@ struct PcHubStatus {
 /** Round TO: what a rider lacks to race a Track Packs track (a member's `needs`; a catalogue track's). */
 enum PcHubNeeds {
     kPcHubNeedsNothing = 0,     ///< has it (or an SSX 3 track)
-    kPcHubNeedsPack = 1,        ///< the track's pack is not added (Track Packs, main menu)
-    kPcHubNeedsUpdate = 2       ///< another conversion of it: update the pack in Track Packs
+    kPcHubNeedsPack = 1,        ///< the track's pack is not added (the SSX3+ launcher adds it)
+    kPcHubNeedsUpdate = 2       ///< another conversion of it: the launcher updates the pack
 };
 enum {
     kPcHubPackTracksMax = 64,   ///< round TO: the hub's Track Packs tracks a client keeps (pc/tracks kPcPackMaxTracks)
@@ -910,7 +910,7 @@ const PcHubPackTrack* PcHubPackOf(const PcHubTrack& t);
 const char* PcHubInstalledTracks(int* count);
 /**
  * Round TO: how this PC gets Track Packs track @p t it lacks (@p needs: PcHubNeeds), a sentence for the player ("You
- * need SSX Tricky for Garibaldi: add it in Track Packs (main menu).") into @p out. @return out
+ * need SSX Tricky for Garibaldi: add it in the SSX3+ launcher.") into @p out. @return out
  */
 const char* PcHubNeedsFix(int needs, const PcHubTrack& t, char* out, int size);
 /**

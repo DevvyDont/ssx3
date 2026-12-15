@@ -5,14 +5,11 @@
 // in name order, its files get game paths (upper case, '/'), a later mount's file replaces an earlier one's, and the
 // files are given extents in path order from PlatOverlayBase, so the sectors depend only on the mounts' contents.
 //
-// Round TP (docs/tracks/PACKAGING.md): the Track Packs the player converted in the game. Without SSX3_MOUNTS, the
-// installed packs (pc/tracks/packman.cpp: PcPackmanBootMounts) are mounted first, below mounts.txt's, each only for
-// its DATA/WORLDS files. Every file a pack can hold is reserved in the file table at boot (PcPackmanReservations): a
-// path no mount serves gets a placeholder entry, size 0, which the overlay's own lookups (PlatOverlayMountOf,
-// PlatOverlayReadPath, PlatOverlayPathAt) do not see. The game's file table is built once, sorted by hash, and an open
-// disc file is its entry's number, so entries cannot be added later; a pack converted (or removed) while the game runs
-// fills (or empties) its placeholders in place instead (PlatOverlayFill / PlatOverlayUnfill): new extents past the
-// last one, the entries' sector and size rewritten, every number unchanged.
+// Round TP (docs/tracks/PACKAGING.md): the Track Packs the player converted from their own discs. Without
+// SSX3_MOUNTS, the installed packs (pc/tracks/packman.cpp: PcPackmanBootMounts) are mounted first, below mounts.txt's,
+// each only for its DATA/WORLDS files. Round TPC (fork issue #87): the game no longer converts or removes a pack while
+// it runs (the SSX3+ launcher does, between runs), so the mounts are fixed for the run: round TP's reserved entries
+// and their fills went.
 #ifdef _WIN32
 #include <windows.h>
 #include <io.h>
@@ -20,7 +17,6 @@
 #include <unistd.h>
 #endif
 #include <stdarg.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -52,7 +48,6 @@ typedef struct OverlayFile {
     unsigned int size, lsn, sectors;
     int mount;                      // 1-based (0: a placeholder)
     int listed;                     // in the game's file table
-    int present;                    // round TP: a mounted file (0: a reserved placeholder, size 0, no extent)
     FILE* file;                     // opened on the first read
 } OverlayFile;
 
@@ -61,11 +56,9 @@ static int gMountPack[MAX_MOUNTS];  // round TP: a Track Pack's folder (only its
 static int gMountCount;
 static OverlayFile* gFiles;
 static int gFileCount, gFileCap;
-static OverlayFile** gByLsn;        // round TP: the present files in sector order (FileAt)
+static OverlayFile** gByLsn;        // round TP: the files in sector order (FileAt)
 static int gByLsnCount;
 static unsigned int gBase = 0xFFFFFFFFu;
-static unsigned int gNext;          // round TP: the first sector past every extent (a fill's next extent)
-static unsigned int gTableCap;      // round TP: the game's file table's capacity (PlatOverlayList's)
 static int gScanned;
 static int gWalked;                 // files found by the current mount's walk
 
@@ -114,25 +107,6 @@ static void AddFile(int mount, const char* path, const char* host, unsigned int 
     f->host = strdup(host);
     f->size = size;
     f->mount = mount;
-    f->present = 1;
-}
-
-/** Round TP: reserves @p path in the file table (PcPackmanReservations): a placeholder unless a mount serves it. */
-static void Reserve(const char* path)
-{
-    char want[PATH_MAX_GAME];
-    snprintf(want, sizeof want, "%s", path);
-    if (!GameName(want) || FindFile(want))
-        return;
-    if (gFileCount == gFileCap) {
-        gFileCap = gFileCap ? gFileCap * 2 : 64;
-        gFiles = realloc(gFiles, (size_t)gFileCap * sizeof *gFiles);
-        if (!gFiles)
-            HostFatal("overlay", "out of memory");
-    }
-    OverlayFile* f = &gFiles[gFileCount++];
-    memset(f, 0, sizeof *f);
-    snprintf(f->path, sizeof f->path, "%s", want);
 }
 
 /** A file's extent in sectors: its sectors rounded up to EXTENT_ALIGN (at least one unit). */
@@ -147,7 +121,7 @@ static int ByLsn(const void* a, const void* b)
     return x < y ? -1 : x > y;
 }
 
-/** Round TP: the present files in sector order, again (after a scan, a fill or an unfill). */
+/** Round TP: the files in sector order (after the scan). */
 static void IndexByLsn(void)
 {
     gByLsn = realloc(gByLsn, (size_t)(gFileCount ? gFileCount : 1) * sizeof *gByLsn);
@@ -155,8 +129,7 @@ static void IndexByLsn(void)
         HostFatal("overlay", "out of memory");
     gByLsnCount = 0;
     for (int i = 0; i < gFileCount; i++)
-        if (gFiles[i].present)
-            gByLsn[gByLsnCount++] = &gFiles[i];
+        gByLsn[gByLsnCount++] = &gFiles[i];
     qsort(gByLsn, (size_t)gByLsnCount, sizeof *gByLsn, ByLsn);
 }
 
@@ -301,12 +274,6 @@ static void Scan(void)
         }
         HostLog("overlay", "mount %d: %s (%d files)", m + 1, gMountDirs[m], gWalked);
     }
-    if (!getenv("SSX3_MOUNTS")) {       // round TP: the packs' files, placeholders where no mount serves one
-        int had = gFileCount;
-        PcPackmanReservations(Reserve);
-        if (gFileCount > had)
-            HostLog("overlay", "%d Track Pack files reserved (not converted yet)", gFileCount - had);
-    }
     if (gFileCount == 0)
         return;
     qsort(gFiles, (size_t)gFileCount, sizeof *gFiles, ByPath);
@@ -315,25 +282,18 @@ static void Scan(void)
     gBase = next;
     for (int i = 0; i < gFileCount; i++) {
         OverlayFile* f = &gFiles[i];
-        if (!f->present)
-            continue;
         f->lsn = next;
         f->sectors = (f->size + SECTOR - 1) / SECTOR;
         next += Extent(f);
         if (next < f->lsn || next >= 0x7FFFFFFFu)
             HostFatal("overlay", "the mounted files pass the disc's sector range");
     }
-    gNext = next;
-    for (int i = 0; i < gFileCount; i++)
-        if (!gFiles[i].present)
-            gFiles[i].lsn = gNext;      // a placeholder: size 0 at the first free sector, never read
     IndexByLsn();
 }
 
 unsigned int PlatOverlayList(void* list, unsigned int count, unsigned int capacity)
 {
     ListEntry* e = list;
-    gTableCap = capacity;
     Scan();
     for (int i = 0; i < gFileCount; i++) {
         OverlayFile* f = &gFiles[i];
@@ -367,7 +327,7 @@ unsigned int PlatOverlayBase(void)
     return gBase;
 }
 
-/** The overlay file whose extent holds sector @p lsn, or 0 (gByLsn: the present files in sector order). */
+/** The overlay file whose extent holds sector @p lsn, or 0 (gByLsn: the files in sector order). */
 static OverlayFile* FileAt(unsigned int lsn)
 {
     int lo = 0, hi = gByLsnCount - 1;
@@ -453,7 +413,7 @@ int PlatOverlayMountOf(const char* path)
     snprintf(want, sizeof want, "%s%s", path[0] == '/' ? "" : "/", path);
     GameName(want);
     f = FindFile(want);
-    return f && f->listed && f->present ? f->mount : 0;
+    return f && f->listed ? f->mount : 0;
 }
 
 long PlatOverlayReadPath(const char* path, unsigned int at, void* buf, unsigned int n, unsigned int* size)
@@ -463,7 +423,7 @@ long PlatOverlayReadPath(const char* path, unsigned int at, void* buf, unsigned 
     snprintf(want, sizeof want, "%s%s", path[0] == '/' ? "" : "/", path);
     GameName(want);
     f = FindFile(want);
-    if (!f || !f->listed || !f->present)
+    if (!f || !f->listed)
         return -1;
     if (size)
         *size = f->size;
@@ -482,138 +442,13 @@ const char* PlatOverlayMountDir(int mount)
 const char* PlatOverlayPathAt(int index, int* mount)
 {
     for (int i = 0; i < gFileCount; i++) {
-        if (!gFiles[i].listed || !gFiles[i].present || index-- > 0)
+        if (!gFiles[i].listed || index-- > 0)
             continue;
         if (mount)
             *mount = gFiles[i].mount;
         return gFiles[i].path;
     }
     return 0;
-}
-
-// ---- round TP: Track Packs converted or removed while the game runs ----------------------------------------------
-
-extern int CDVD_findFileEntry(char* path);      // src/ealib: the file table's entry for a path ({hash, sector, size})
-
-/** The mount whose folder is @p dir, or 0. */
-static int MountOfDir(const char* dir)
-{
-    for (int m = 0; m < gMountCount; m++)
-        if (!strcmp(gMountDirs[m], dir))
-            return m + 1;
-    return 0;
-}
-
-/** Rewrites the game's file table entry of @p f: its sector and size (the entry's number stays). */
-static void SetEntry(OverlayFile* f)
-{
-    int* e = (int*)(intptr_t)CDVD_findFileEntry(f->path);
-    if (!e) {
-        HostLog("overlay", "%s: not in the game's file table", f->path);
-        return;
-    }
-    e[1] = (int)f->lsn;
-    e[2] = (int)f->size;
-}
-
-/** Closes and forgets the host file of @p f, which becomes a placeholder again. */
-static void Empty(OverlayFile* f)
-{
-    if (f->file)
-        fclose(f->file);
-    f->file = 0;
-    free(f->host);
-    f->host = 0;
-    f->present = 0;
-    f->size = f->sectors = 0;
-    f->lsn = gNext;
-}
-
-typedef struct FillCtx {
-    int mount, filled, skipped;
-    const char* dir;
-} FillCtx;
-
-static void FillOne(const SaveFsInfo* entry, void* ctx)
-{
-    FillCtx* c = ctx;
-    char name[256], path[PATH_MAX_GAME], host[kSaveFsPathMax];
-    OverlayFile* f;
-    if (entry->isDir)
-        return;
-    snprintf(name, sizeof name, "%s", entry->name);
-    if (!GameName(name) || strlen(name) + 14 >= PATH_MAX_GAME)
-        return;
-    snprintf(path, sizeof path, "/DATA/WORLDS/%s", name);
-    f = FindFile(path);
-    if (!f || !f->listed || (f->present && f->mount != c->mount)) {
-        HostLog("overlay", "%s: %s; not mounted", path, !f || !f->listed ? "not a reserved Track Pack file"
-                                                                       : "another mount serves it");
-        c->skipped++;
-        return;
-    }
-    if (f->present)
-        Empty(f);
-    snprintf(host, sizeof host, "%s" SAVEFS_SEP "%s", c->dir, entry->name);
-    f->host = strdup(host);
-    f->size = entry->size;
-    f->sectors = (f->size + SECTOR - 1) / SECTOR;
-    f->mount = c->mount;
-    f->present = 1;
-    f->lsn = gNext;
-    gNext += Extent(f);
-    if (gNext < f->lsn || gNext >= 0x7FFFFFFFu)
-        HostFatal("overlay", "the mounted files pass the disc's sector range");
-    SetEntry(f);
-    c->filled++;
-}
-
-int PlatOverlayFill(const char* dir)
-{
-    char worlds[kSaveFsPathMax];
-    FillCtx c = { 0, 0, 0, worlds };
-    if (!gScanned || gBase == 0xFFFFFFFFu) {
-        HostLog("overlay", "fill %s: the disc is not listed yet", dir);
-        return -1;
-    }
-    c.mount = MountOfDir(dir);
-    if (!c.mount) {
-        if (gMountCount == MAX_MOUNTS) {
-            HostLog("overlay", "more than %d mounts: %s is not mounted", MAX_MOUNTS, dir);
-            return -1;
-        }
-        gMountPack[gMountCount] = 1;
-        gMountDirs[gMountCount++] = strdup(dir);
-        c.mount = gMountCount;
-    }
-    PlatOverlayUnfill(dir);             // a converted-again pack: its old files first
-    snprintf(worlds, sizeof worlds, "%s" SAVEFS_SEP "DATA" SAVEFS_SEP "WORLDS", dir);
-    if (SaveFsList(worlds, FillOne, &c) < 0)
-        HostLog("overlay", "fill: cannot read %s", worlds);
-    IndexByLsn();
-    HostLog("overlay", "mount %d: %s filled (%d files, %d skipped; sectors up to %u)", c.mount, dir, c.filled,
-            c.skipped, gNext);
-    return c.filled;
-}
-
-int PlatOverlayUnfill(const char* dir)
-{
-    int mount = MountOfDir(dir), n = 0;
-    if (!mount)
-        return 0;
-    for (int i = 0; i < gFileCount; i++) {
-        OverlayFile* f = &gFiles[i];
-        if (!f->present || f->mount != mount)
-            continue;
-        Empty(f);
-        if (f->listed)
-            SetEntry(f);
-        n++;
-    }
-    IndexByLsn();
-    if (n)
-        HostLog("overlay", "mount %d: %s emptied (%d files)", mount, dir, n);
-    return n;
 }
 
 // ---- the file-access log ----------------------------------------------------------------------------------------
