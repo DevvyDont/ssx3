@@ -75,7 +75,6 @@ settings behind it) implement it.
 | HUD layout | **Anchored** / 4:3 / Stretched | `ui` |
 | HUD width on ultrawide | 16:9 / **21:9** / Full width | `ui_width` |
 | Full-screen images | Centred / **Extended** / Stretched | `ui_images` |
-| Subtle monster tricks | **On** / Off | `subtle_monster_tricks` (round MT; the section at the end; classic = 1: Off) |
 | Performance overlay | **Off** / On | `perf_overlay` (moved here from Game Options) |
 | Overlay items | FPS, Frame time, CPU, GPU, Latency (each on / off) | `perf_overlay_items` |
 | Overlay: Ping, Jitter, Packet loss, Input lead, Rollback, Server tick, Connection (round N3E; each on / off; round N3G: on the overlay's row, a second row only when it does not fit) | **On** | `perf_overlay_items` |
@@ -93,7 +92,8 @@ SETTINGS.md) has no row. It is a list of the
 user's picks, which one cycling row cannot show cleanly; settings.ini only.
 
 Game Options' row 4 (P1's "Performance overlay", the PS2's Video Calibration) becomes **Intro movies: On / Off**
-(`intro_movies`).
+(`intro_movies`), and the row above it (the PS2's Screen Position) **Subtle monster tricks: On / Off**
+(`subtle_monster_tricks`, off by default; the section "Round MT").
 
 ## Implemented (round O2, 2026-12-04: the settings; round O1: the screens)
 
@@ -298,9 +298,11 @@ the number alone and "Default: N" in the help line: "50 (PS2)" then runs past th
 ## Round MT (2026-12-15): Subtle monster tricks (fork issue #86)
 
 The play test of 0.8.0 asked for quieter monster tricks: their sound cut before the voice-over, and their words in the
-overlay's font instead of the middle of the screen. One Interface row, **Subtle monster tricks: On / Off**
-(`subtle_monster_tricks`, `[game]`, default on; classic = 1 gives the PS2's), pc/monstertricks.cpp. Read again when
-the settings change.
+overlay's font instead of the middle of the screen. One setting, **Subtle monster tricks: On / Off**
+(`subtle_monster_tricks`, `[game]`, **off by default**; classic = 1 gives the PS2's), pc/monstertricks.cpp. Read again
+when the settings change. Round MT put it in Graphics Options' Interface tab, on by default; the user moved it to the
+game's own **Game Options, entry "6"** (the PS2's Screen Position, a TV's overscan offsets: no use on a PC; its popup
+is no longer opened), off by default (2026-12-15, at landing; pc/options.cpp, beside entry "7"'s Intro movies).
 
 **What a monster trick does on the PS2** (a local human rider's, `cRiderMetrix::LandedMonsterCombo`; the AI's and
 the other humans' show nothing):
