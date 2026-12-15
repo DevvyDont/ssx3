@@ -49,7 +49,9 @@ MAT_ALPHA, MAT_CUTOUT, MAT_TRANSLUCENT = 0x1, 0x10, 0x20      # .wdx material fl
 RAIL_SURFACE = {13: 10, 12: 9, 1: 0}      # OG's rail surface words (13 metal, 12 wood, 1 snow: not grindable)
 SEGMENT = struct.Struct('<16f4f6H6fffi')   # rows r0..r3, inverse cubic (cm), links, box, length, start, -1
 assert INSTANCE.size == 0x110 and SEGMENT.size == 0x80
-SKY_GREY = 0x80                            # the sky model unlit (OG's sky light not read) [I]
+SKY_GREY = 0x80                            # the sky model's colour: OG's sky node (render 0x1bfb38) draws it with
+                                           # 0x1bd9c0's light, no direction and an ambient of 128.0 (x 1.0), so
+                                           # the band's top row meets the course's clear colour (OG.md 36.2)
 MODEL_VERTS = 4096   # an IR model's vertices at most: SSX 3's model resource must fit a 128 KB pool block (about
                      # 23 bytes a vertex compiled; Megaplex's model 217 has 6,346): bigger models are split by mesh
 

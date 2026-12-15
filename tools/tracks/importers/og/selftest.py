@@ -177,6 +177,7 @@ def main():
     check(abs(m[0] - math.cos(0.5)) < 1e-6 and abs(m[1] + math.sin(0.5)) < 1e-6 and abs(m[12] - 15.0) < 1e-6,
           'anim: the frame matrix (Rz row 0 = (cos, -sin), translation in row 3)', fails)
     sound_test(fails)
+    worldconf_test(fails)
     print('%d failures' % len(fails))
     return 1 if fails else 0
 
@@ -220,6 +221,51 @@ def sound_test(fails):
           'sounds: OG\'s azimuth dropped, the EA-XA timbre left out, samples repacked and rebased', fails)
     check(ogsounds.course_key(b'[WARM]\nBANK = "circuit1.bnk"\n[MESA]\n BANK = "m.bnk"\n', 'mesablanca', 'BANK') ==
           'm.bnk', 'sounds: BANKS.INF\'s section by its name in the course file name', fails)
+
+
+
+def worldconf_test(fails):
+    """ogworldconf's interpreter on a synthetic executable: a filler at FILLER (the default loop, then one record's
+    colour from an immediate, a gp constant and a register), its gp from a .reginfo section (OG.md 36.1)."""
+    import ogworldconf as wc
+
+    def i(op, rs, rt, imm):
+        return op << 26 | rs << 21 | rt << 16 | imm & 0xFFFF
+
+    def r(rs, rt, rd, fn):
+        return rs << 21 | rt << 16 | rd << 11 | fn
+    k = 9 * wc.RECORD + wc.CLEAR                           # record 9's colour
+    code = [i(0x09, 29, 29, -16), i(0x3F, 29, 16, 0),      # addiu sp,sp,-16; sd s0,0(sp)
+            r(4, 0, 3, 0x2D), i(0x09, 0, 8, wc.RECORDS),   # move v1,a0; li t0,11
+            i(0x2B, 3, 0, 72), i(0x2B, 3, 0, 76), i(0x2B, 3, 0, 80), i(0x09, 8, 8, -1),  # the loop: zeros, t0 - 1
+            i(0x05, 8, 0, -5), i(0x09, 3, 3, wc.RECORD),   # bnez t0,loop; addiu v1,v1,124
+            i(0x09, 0, 2, 57), i(0x2B, 4, 2, k),           # li v0,57; sw v0,+72
+            i(0x31, 28, 0, -16), i(0x39, 4, 0, k + 4),     # lwc1 $f0,-16(gp) (94); swc1 $f0,+76
+            i(0x09, 0, 2, 172), 0x44800000 | 2 << 16 | 1 << 11, i(0x39, 4, 1, k + 8),  # li v0,172; mtc1; swc1 +80
+            i(0x37, 29, 16, 0), r(31, 0, 0, 8), i(0x09, 29, 29, 16)]                     # ld s0; jr ra; addiu sp
+    text = b''.join(struct.pack('<I', w) for w in code)
+    data_va, data = 0x2c0000, struct.pack('<I', 94)
+    reginfo = bytes(20) + struct.pack('<I', data_va + 16)
+    ph, sh = 52, 52 + 2 * 32
+    body = 52 + 2 * 32 + 2 * 40
+    elf = bytearray(b'\x7fELF\x01\x01\x01' + bytes(9))
+    elf += struct.pack('<HHIIIIIHHHHHH', 2, 8, 1, wc.FILLER, ph, sh, 0, 52, 32, 2, 40, 2, 0)
+    elf += struct.pack('<8I', 1, body, wc.FILLER, wc.FILLER, len(text), len(text), 5, 16)
+    elf += struct.pack('<8I', 1, body + len(text), data_va, data_va, 4, 4, 6, 16)
+    elf += bytes(40) + struct.pack('<10I', 0, 0x70000006, 2, 0, body + len(text) + 4, 24, 0, 0, 4, 24)
+    elf += text + data + reginfo
+    table = wc.run_filler(wc.Elf(bytes(elf)))
+    got = [struct.unpack_from('<3i', table, n * wc.RECORD + wc.CLEAR) for n in range(wc.RECORDS)]
+    check(got[9] == (57, 94, 172) and all(c == (0, 0, 0) for n, c in enumerate(got) if n != 9),
+          'worldconf: the filler runs on a fake table (loop, immediates, a gp constant, mtc1)', fails)
+    bad = bytearray(elf)
+    struct.pack_into('<I', bad, body + 10 * 4, 0x0c000000)  # a jal in its body
+    try:
+        wc.run_filler(wc.Elf(bytes(bad)))
+        ok = False
+    except wc.WorldConfError:
+        ok = True
+    check(ok, 'worldconf: a call out of the filler is refused', fails)
 
 
 if __name__ == '__main__':

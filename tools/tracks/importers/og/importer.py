@@ -36,6 +36,7 @@ import ograce  # noqa: E402
 import ogobjects  # noqa: E402
 import ogparticles  # noqa: E402
 import ogsurfaces  # noqa: E402
+import ogworldconf  # noqa: E402
 import shps  # noqa: E402
 import wdf  # noqa: E402
 import wdr  # noqa: E402
@@ -44,7 +45,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 26           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 27           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -106,6 +107,9 @@ IMPORTER_VERSION = 26           # 1: the first slice (round T7A): terrain, light
                                 # crowdboxes `cars`: its instances hidden, drawn by pc/tracks along its spline
                                 # 26: round OM5 (OG.md 34): Megaplex's conveyors and fan switch as IR 1.54's `nodes`
                                 # behaviour (ogmachines.py): Counters, Boosts on other objects, the buttons' ends
+                                # 27: round OGS (OG.md 36): the frame's clear colour above the open sky band, each
+                                # course's own from SLUS_200.95's course records (ogworldconf.py; IR 1.5
+                                # `clear_colour`), written where it is not black (black is the IR's absent value)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -347,6 +351,7 @@ def build(track, keep_shown=frozenset()):
         'pool': 'elf:0x%x' % POOL_WORDS[0][0], 'record': 'elf:0x%x' % POOL_WORDS[1][0],
         'evidence': 'the world pass files every visible patch in one 0xC000-byte pool of 24-byte records '
                     '(OG.md 20.9)'}}]
+    sky_clear(track, out, unsupported)
     fx_, inst_ = wfx.read(track.member('.wfx')), list(ogobjects.instances(track.member('.wdf'), w))
     crk = ogbehaviours.cracked(fx_, inst_)
     track.stats = ogobjects.build(track, out, tex_base, counts, unsupported, ogbehaviours.twins(fx_, inst_),
@@ -459,6 +464,29 @@ def showoff_race(up, out):
     return r
 
 
+def sky_clear(track, out, unsupported):
+    """The frame's clear colour behind the sky (IR 1.5; OG.md 36): the course record's +72..+80 in the executable,
+    read from the user's own SLUS_200.95 (ogworldconf.py), not the course's files. OG's sky model is an open band
+    (to +19.7 degrees on 6 courses) whose top row its artists painted in this colour, drawn at OG's sky light (an
+    ambient of 1.0: ogobjects.SKY_GREY), so above the band the player sees it. Black is the IR's absent value (SSX 3's
+    clear, IR.md 15.1): a black course keeps no `clear_colour`, so its worlds stay byte for byte as before."""
+    try:
+        clears, elf_sha = ogworldconf.read(track.disc)
+    except (ogworldconf.WorldConfError, discmod.DiscError) as e:
+        unsupported.append({'source': 'og:%s' % ogworldconf.ELF_PATH,
+                            'what': 'the sky\'s clear colour: %s (the frame clears to black)' % e})
+        return
+    rgb = clears[COURSE[track.name]]
+    if rgb == (0, 0, 0):
+        return
+    out.sky['clear_colour'] = list(rgb)
+    if all(m['path'] != ogworldconf.ELF_PATH for m in track.origin_members):
+        track.origin_members.append({'path': ogworldconf.ELF_PATH, 'sha256': elf_sha})
+    out.provenance['sky_clear'] = [{'id': 'og:%s:%s' % (SERIAL, ogworldconf.SITES['table']), 'src': {
+        'course': COURSE[track.name], 'record': 'elf:0x%x' % ogworldconf.FILLER, 'offset': ogworldconf.CLEAR,
+        'evidence': ogworldconf.EVIDENCE}}]
+
+
 def draw_distance(up):
     """The camera's far plane OG uses on course @p up during a race, cm, as the IR's float32 hex: the course record's
     +0x60, never under the frame's default (DRAW_DISTANCE, DRAW_FLOOR; OG.md 20.9)."""
@@ -490,6 +518,15 @@ def elf_claims(disc, claim):
           word(DRAW_FLOOR[3]) == DRAW_FLOOR[2],
           'the course records\' far planes (0x21be10: +0x60 of record [course]) and the frame default (0x1bf484) are '
           'DRAW_DISTANCE and DRAW_FLOOR')
+    try:
+        clears, _ = ogworldconf.read(disc)
+        chain = ogworldconf.chain_ok(ogworldconf.Elf(e))
+    except ogworldconf.WorldConfError as ex:
+        clears, chain = None, ex
+    claim(chain is True and clears is not None,
+          'the course records\' clear colours (0x21be10: +72..+80) run on a fake table and reach the frame\'s clear '
+          'sprite (ogworldconf.CHAIN: 0x187344, 0x1899a4, 0x1c441c): %s' % (
+              chain if clears is None else ' '.join('%d:%d,%d,%d' % ((k,) + c) for k, c in sorted(clears.items()))))
     claim(all(word(va) == w for va, w, _ in POOL_WORDS),
           'the world pass\'s patch pool (0x1d691c, 0x1d6060, 0x1d6068) is %d records of 24 bytes' % PATCH_POOL)
 
