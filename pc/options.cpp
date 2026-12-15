@@ -10,11 +10,12 @@
 // options_select (onWidgetEvent's kONNEXT; it returns 1 for entries "1" and "4", so the PS2 code is skipped).
 //
 // Game Options (cFEStateOptionsGame, "19game_opt") has two entries that open PS2-only popups: "6" Screen Position
-// (the TV's overscan offsets) and "7" Video Calibration. On the PC, entry "7" is "Intro movies: On / Off" (setting
-// intro_movies): its label shows the state, its help line says what it does, and selecting it switches the setting
-// and writes it to settings.ini instead of opening the calibration popup. The screen data (from the disc) is
-// unchanged. Hooks: options_game_screen (onCreateScreen's end) and options_game_select (onWidgetEvent's kONNEXT; it
-// returns 1 for entry "7").
+// (the TV's overscan offsets) and "7" Video Calibration. On the PC they are toggles: "6" "Subtle monster tricks: On /
+// Off" (setting subtle_monster_tricks, off by default: pc/monstertricks.cpp) and "7" "Intro movies: On / Off"
+// (intro_movies). Each label shows the state, its help line says what it does, and selecting it switches the setting
+// and writes it to settings.ini instead of opening the popup. The screen data (from the disc) is unchanged. Hooks:
+// options_game_screen (onCreateScreen's end) and options_game_select (onWidgetEvent's kONNEXT; it returns 1 for
+// entries "6" and "7").
 #define HOST 1
 #include <stdio.h>
 #include <string.h>
@@ -82,17 +83,33 @@ cUIThing* Find(cUIScreen* screen, const char* name)
     return screen ? screen->getObjectByHashName(GetHashValue32(name)) : 0;
 }
 
-/** Entry "7" of Game Options: the intro movies' toggle, its label and help line. */
-void LabelGame7(cFEStateOptionsGame* state)
+/** Game Options' PC toggles: the entry, its setting, its label's two states, its help line. */
+struct sGameToggle {
+    const char* entry;
+    const char* setting;
+    const char* labelOn;
+    const char* labelOff;
+    const char* help;
+};
+const sGameToggle kGameToggles[] = {
+    {"6", "subtle_monster_tricks", "Subtle monster tricks: On", "Subtle monster tricks: Off",
+     "Monster tricks: the words by the trick's name and the sound cut before the voice-over."},
+    {"7", "intro_movies", "Intro movies: On", "Intro movies: Off", "Play the intro movies. Applies at the next start."},
+};
+
+/** @p t's entry: its label shows the setting's state, its help line says what it does. */
+void LabelGameToggle(cFEStateOptionsGame* state, const sGameToggle& t)
 {
-    cUIText* text = FindText(Find(state->mpScreen, "7"), 0);
-    cUIText* help = (cUIText*)Find(state->mpScreen, "7 help text");
+    char name[16];
+    snprintf(name, sizeof name, "%s help text", t.entry);
+    cUIText* text = FindText(Find(state->mpScreen, t.entry), 0);
+    cUIText* help = (cUIText*)Find(state->mpScreen, name);
     char value[40];
-    int on = strcmp(PlatGfxValue("intro_movies", value, sizeof value), "0") != 0;
+    int on = strcmp(PlatGfxValue(t.setting, value, sizeof value), "0") != 0;
     if (text)
-        text->setAsciiString(on ? "Intro movies: On" : "Intro movies: Off");
+        text->setAsciiString(on ? t.labelOn : t.labelOff);
     if (help && help->getType() == kUIText)
-        help->setAsciiString("Play the intro movies. Applies at the next start.");
+        help->setAsciiString(t.help);
 }
 
 } // namespace
@@ -154,20 +171,32 @@ extern "C" int PcHook_options_select(struct cFEStateOptions* state, struct cUITh
     return 1;
 }
 
-/** Game Options was built (onCreateScreen): entry "7" becomes the intro movies' toggle. */
+/**
+ * Game Options was built (onCreateScreen): entry "6" (the PS2's Screen Position) becomes the subtle monster tricks'
+ * toggle and "7" (Video Calibration) the intro movies'.
+ */
 extern "C" void PcHook_options_game_screen(struct cFEStateOptionsGame* state)
 {
-    LabelGame7(state);
+    for (const sGameToggle& t : kGameToggles)
+        LabelGameToggle(state, t);
 }
 
-/** Game Options' select (kONNEXT) on @p widget: entry "7" switches the intro movies and saves it. @return 1 for "7" */
+/**
+ * Game Options' select (kONNEXT) on @p widget: entries "6" and "7" switch their setting and save it (settings.ini),
+ * instead of the PS2's popups. @return 1 for those entries
+ */
 extern "C" int PcHook_options_game_select(struct cFEStateOptionsGame* state, struct cUIThing* widget)
 {
-    if (!widget || widget->mHashName != GetHashValue32("7"))
+    if (!widget)
         return 0;
-    char value[40];
-    int on = strcmp(PlatGfxValue("intro_movies", value, sizeof value), "0") != 0;
-    PlatGfxSet("intro_movies", on ? "0" : "1");
-    LabelGame7(state);
-    return 1;
+    for (const sGameToggle& t : kGameToggles) {
+        if (widget->mHashName != GetHashValue32(t.entry))
+            continue;
+        char value[40];
+        int on = strcmp(PlatGfxValue(t.setting, value, sizeof value), "0") != 0;
+        PlatGfxSet(t.setting, on ? "0" : "1");
+        LabelGameToggle(state, t);
+        return 1;
+    }
+    return 0;
 }

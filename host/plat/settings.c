@@ -111,9 +111,9 @@ static const sSettingDef kDefs[] = {
                                  "shows the horizontal one at the picture's shape); empty: the PS2's (70.3)"},
     {"game", "fov", "0", "older files: degrees added to the PS2's 4:3 horizontal view (-10 to 30), read while "
                          "fov_vertical is empty; Graphics Options sets it to 0"},
-    {"game", "subtle_monster_tricks", "1", "1: a monster trick's MONSTER TRICK in the trick name's overlay, not the "
+    {"game", "subtle_monster_tricks", "0", "1: a monster trick's MONSTER TRICK in the trick name's overlay, not the "
                                            "middle of the screen, and its arcade speech cut before the voice-over "
-                                           "(round MT); 0: the PS2's"},
+                                           "(round MT; Game Options); 0: the PS2's"},
     {"game", "pc_text", "1", "1: PC wording (save data instead of the memory card, the title's \"Press any button\"); "
                             "0: the PS2's text (docs/port/TEXT.md)"},
     {"game", "classic", "0", "1: every PC feature that changes the game at its classic value (the PS2's behaviour), "

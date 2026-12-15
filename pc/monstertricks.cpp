@@ -9,7 +9,8 @@
 //  - the arcade announcer's uber milestone (cSSXAudio::LandedMonsterCombo -> SpeakArcadeUberMilestone(rider, 8): the
 //    speech event 8499, the file Arcade_Uber.dat, 8.7 s): a 0.77 s sting, then the announcer's voice-over cuts in over
 //    the sting's tail. The boost bar's fill tones that follow are any big trick's, not the monster's.
-// The setting subtle_monster_tricks (default 1; 0, or classic = 1, the PS2's) makes both quieter:
+// The setting subtle_monster_tricks (Game Options' entry "6"; default 0, the PS2's; classic = 1 forces 0) makes both
+// quieter:
 //  - the picture is not drawn; MONSTER TRICK is written in the trick name's overlay instead (its font, colour and
 //    layer), on the line above the trick's name, for the effect's time, fading out over its last fifth;
 //  - the speech is faded out over 40 ms from 650 ms into it, before the voice-over (770 ms), and stays silent to its

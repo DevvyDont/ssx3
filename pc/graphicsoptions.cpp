@@ -99,8 +99,6 @@ const sRow kInterfaceRows[] = {
     {"ui", "HUD layout", "Anchored keeps the HUD in the corners; 4:3 centres it."},
     {"ui_width", "HUD width on ultrawide", "How far the HUD spreads on screens wider than 16:9."},
     {"ui_images", "Full-screen images", "Menu and full-screen pictures on a wide screen."},
-    {"subtle_monster_tricks", "Subtle monster tricks",
-     "Monster tricks: the words by the trick's name, the sound cut before the voice-over."},
     {"perf_overlay", "Performance overlay", "Frame rate and timings in a corner of the screen."},
     {"perf_fps", "Overlay: FPS", "Show the frame rate in the overlay."},
     {"perf_frametime", "Overlay: Frame time", "Show the frame time in the overlay."},
