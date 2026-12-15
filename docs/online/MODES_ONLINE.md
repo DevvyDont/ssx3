@@ -1795,7 +1795,7 @@ passes it), so a miss would come from it or from the course's path data. The rul
 | The same at 14, the fault on rider 5 (server and client) | PASS: 913 hashes, 0 bad; in both heats rider 5's estimate (13,594 / 12,820) fell before human 0's crossing (13,681 / 12,907): DNF on the server and the client alike; the match: 6th, 0 points, "(did not finish)" |
 | Unchanged | classic_check identical at -O2 and -O0 (3,000 race ticks); elf_check: asm-only and hybrid byte-identical; net_selftest PASSED; override_check 0 findings (163 hooks); fmt_check 0 SHORT; Linux -O2 / -O0, server and win32 builds link |
 
-### 16.6 The helicopter's song; a drop-in start (rounds HB, HB2 and HB3, 2026-12-15; fork issues #81, #82)
+### 16.6 The helicopter's song; a drop-in start (rounds HB, HB2, HB3 and HB4, 2026-12-15; fork issues #81, #82)
 
 **The helicopter's song (fork issue #81).** On Happiness the online Race and the Backcountry Jam / Showoff kept the
 helicopter's song, a 1.6 s loop, to the finish: no event music. Cause and fix: AUDIO.md "The helicopter's song on
@@ -1974,6 +1974,74 @@ reads as a jump out of the helicopter onto the slope, not a fall straight down.
 | Windows server and client (both on Windows), Race at 14 and at 16, 2 humans + 4 AI, frames dumped | 55 hashes, 0 bad each, both exit 0; videos: the round's scratch backup, final/shots |
 | The key off (Race at 14) and where it does not apply (Snow Jam, the Backcountry Jam at 14, the Marathon at 14) | `compare_runs.py --realtime` identical to today's main (2,580-3,500 ticks each, to race tick 2,400), the same music lines, no drop-in line |
 | Gates (the key's code in) | classic_check identical at -O2 and -O0, net_selftest PASSED, elf_check byte-identical, determinism audit OK (Linux, win32; -O2, -O0), trap / ODR at baseline, pun_check and abi_check equal to today's main, fmt_check 0 SHORT, override_check 0 findings (209 hooks) |
+
+**Round HB4 (0.8.3): every heat drops in, and the Marathon runs too** (fork issue #82). On 0.8.2 heat 1 of a
+backcountry Race dropped in, heats 2 and 3 started at the gate, and the Marathon kept its own start.
+
+- **Why heats 2 and 3 fell back.** A later heat does not load the course again: the match restarts the event
+  (match.cpp `HeatRestart` -> `PcRaceHeatRestart` -> `cGame::restart`, the game flow's event start). The track start,
+  where the helicopter plays (`cGFTrackStartState::preloadUpdate` queues NIS list 1), never runs again, so the
+  drop-in's barrier (inside the helicopter's last script) never came: the heat's barrier was the PreEvent one and
+  `PcRaceHeatRestart` set the drop-in off (`PcRaceDropInWanted`: heat 1 only).
+- **A later heat's drop-in** (pc/net/dropin.cpp, `PcRaceDropInLater`): the closest drop-in rather than heat 1's
+  helicopter. From the restart on (the heat standings over black, the barrier's frozen picture) every rider is held
+  300 cm above its own spot, the hold of heat 1 (hook **rider_reset** at the restart's `cRider::initAlways`, then
+  each tick's end); the gate's own 3-2-1 runs (its digits, beeps and camera: 180 ticks from the barrier's release,
+  as heat 1's); at GO the riders leave with heat 1's launch (556 cm/s along their fronts) and land riding. Replaying
+  the helicopter instead would mean queueing NIS list 1 and its scripts again from the restart, and about 15 s more
+  per heat (the helicopter's 742 updates to the barrier, then 175) of a cutscene the players saw before heat 1; the
+  heat standings fill that time today.
+- **The Marathon** (Peak 1, Peak 2, All Peak: the Race and the Jam / Showoff runs, game modes 5 and 6, path 0, one
+  heat). Today: the helicopter's arrival (the career's first visit to a peak, round IS: every machine plays it), the
+  barrier at PreEvent, then the run starts at once from the riders' start points, standing, with no countdown (modes
+  4-6 have no gate: `cGFGateState::gainFocus` goes straight to riding). The PS2's peak run starts with that drop: the
+  career's first visit opens with the helicopter's arrival and its rider's drop from it (helibcarrive, helibcunload).
+  So the Marathon takes heat 1's drop-in: the barrier in the helicopter's last script, the drop-in's 3-2-1 over the
+  drop, the riders held at their own start points (`cRider::initAlways` puts a Marathon rider there with no gate
+  offset), and at race tick 180 the GO: the HUD's GO! as a gate's opening sends it (`MarathonGo`: the HUD's event 6)
+  and the GO's beep, then the launch. The pads stay neutral to the GO whatever the flow (`PreRaceFlow`: a run is in
+  the Riding flow from tick 179). New on the Marathon: a 3-2-1 (it had none).
+- **The Backcountry Jam / Showoff** (path 2, mode 6, event 5) stays as it is: it has no gate and no countdown (it
+  starts in place, the Jam's clock running), the PS2's Multi Play and Single Event play no helicopter there, and the
+  drop-in's rule since HB3 is the Race (a drop-in there would invent a countdown).
+- **The build gate.** The descriptor's key takes a new value, `dropin 2` (every heat and the Marathon); `dropin 1`
+  keeps 0.8.2's drop-in (the Race's first heat), and a build before HB4 refuses `dropin 2` at the load. The hub writes
+  `dropin 2` when the race server's exe has this round's drop-in (`server_keys`: `DROPIN_HEATS_MARK`, "every heat drops
+  in", the later heat's log line) and every human's client is the race server's build; with a 0.8.2 race server
+  (HB3's mark alone) `dropin 1` for the Race as before and nothing for the Marathon. `SSX3_NET_DROPIN=2` adds
+  `dropin 2` on a race server or an offline run (tests). The self-test checks the key for the Race on 14 / 15 / 16
+  (1-3 heats), each Marathon run (Race and Jam on each peak, a Showoff), none for a Jam, Free Ride, a front-country
+  Race, the Marathon's Free Ride, a 0.8.2 client with a 0.8.3 server; a 0.8.2 server: `dropin 1` for the Race only.
+- **Determinism.** A later heat's hold runs inside the rollback's window (its gate, AIS_Countdown, from race tick 0),
+  so re-simulated ticks hold too: the hold is each tick's end's (hook tick_end, re-simulated ticks too) and a pure
+  function of the heat, its race tick and the course; every human's pad is neutral to the GO on every machine. The
+  sync test re-simulates every tick of all three heats (below).
+
+**Measured** (offline, 2 humans + 4 AI unless said; every rider's state each tick, a scratch debug build of the code):
+
+| Start | Held | Landing (race tick of the heat) | Forward from the spot | At the landing |
+|---|---|---|---|---|
+| Happiness (14), heats 2 and 3 | from the restart (game flow 1) to tick 179, each at its spot | 213-217 | 232-309 cm | every rider riding; no wipeout, no bump |
+| The Throne (16), heats 2 and 3 | the same | 212-215 | 254-278 cm | the same |
+| Peak 1's Marathon Race, 6 humans | 174-179, at the start points | 213-216 | 247-302 cm | the same; the GO at 180 |
+
+  Heats 2 and 3 land as heat 1 (the same spots, the same launch). Later in the heats the pack's contacts are HB3's
+  (The Throne's heat 2: rider 0 knocked down at 251 by rider 2, 38 ticks after the landing).
+
+**Tests** (round HB4's code; Linux -O2 unless said):
+
+| Run | Result |
+|---|---|
+| The hub's key on the real exes (`server_keys`) | HB4's Linux, win32 and server exes: both marks (dropin, dropin_heats), their own build id; 0.8.2's (today's main): the drop-in mark only |
+| Hub self-test (`hub_stub.py --self-test`) | OK, with the HB4 check above (mutation: the hub always writing `dropin 1` fails it) |
+| Rollback sync test (K 8, every 2nd tick mispredicted), offline, `dropin 2` | PASSED: Race at 14 and at 16, 2 humans + 4 AI, 3 heats to the match's end: 0 failures over 44,128 and 44,543 rollbacks; Peak 1's Race (6 humans) and Jam (2) to race tick 3,000: 0 over 2,992 each |
+| Linux loopback, two clients (slot 0 the autopilot, slot 1 a pad script; lat 40 / 70), 2 humans + 4 AI, 3 heats at Happiness | every heat dropped in on the server and both clients alike (heat 2's and 3's marks, the gate at release + 180); 1,919 hashes each, 0 bad, no desync. Stopped in heat 3: the autopilot stuck on Happiness for 13,000 ticks without crossing (the test bot online; it finished heats 1 and 2) |
+| Linux loopback, two clients, Peak 1's Marathon Race (slot 1 leaves at race tick 3,000: the server's bot rides on) | the GO at race tick 180 on the server and both clients; 1,439 and 59 hashes, 0 bad, no desync. Stopped at 41,000 ticks: the autopilot stuck on Happiness again (progress 213,4xx from tick 12,000 on), the bot's rider at Peak 1's last location |
+| `heat_start_check.sh` (3-heat Race at 14 with `dropin 2`, forced rollbacks at each heat's lockstep) | PASS: 3 heats with the drop-in on both, forced rollbacks 4, 1,473 hashes, 0 bad, no desync; heat 2's and 3's starts kept as snapshots |
+| Offline, the key absent or 1 (a Race at 14 and 16; `dropin 1` over 3 heats; the Snow Jam, the Backcountry Jam at 14 and the Marathon at 14 with `dropin 1`) | `compare_runs.py --realtime` identical to today's main (2,580-3,501 ticks to race tick 2,400; the 3 heats of `dropin 1`: 44,851 ticks), the same drop-in lines (`dropin 1`: heat 1 only) |
+| The rebased tree (fork main with MST, MUS, ANN, MPD) | builds; the sync test passes again (3 heats at 14: 0 over 44,128; Peak 1, 6 humans: 0 over 2,992), every heat and the Marathon drop in |
+| Gates | classic_check identical at -O2 and -O0, net_selftest PASSED, elf_check byte-identical, determinism audit OK (Linux, win32; -O2, -O0), trap / ODR at baseline, pun_check and abi_check equal to today's main, fmt_check 0 SHORT, override_check 0 findings |
+| Videos (the round's scratch backup, final/shots; Linux, the software renderer, offline lockstep: the user's game ran on Windows) | heat 2's start before (the gate) and after (the riders in the air through the gate's 3-2-1, GO!, the drop); the Marathon's start before (the helicopter, then a standing start) and after (the 3-2-1 over the drop, GO! with the HUD) |
 
 ## 17. Free Ride on every SSX 3 course (round FC, 2026-12-09; fork issue #27)
 
