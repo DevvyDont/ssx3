@@ -28,9 +28,10 @@ Round L1c1 (notes/launcher/RELEASE.md 4; DESIGN.md 2.3, 2.9, R-16): a --zip is r
   launcher's exe (scanned; its hits traced to the .NET runtime and apphost packs of the pinned SDK and the locked
   packages' assemblies, launcher_objects), the third-party binaries (equal byte for byte to their pinned sources: the
   x86-64 SDL3.dll of DEPS, the natives of the locked NuGet restore; not scanned) and the licence texts (equal to their
-  sources; scanned). The game's update zip (ssx3-game-<id>/) is checked as today's zip. The first-install zip
-  (ssx3-<id>/ holding SSX3Plus.exe) holds the launcher's members at its root, launcher/manifest.txt and README.txt
-  (scanned), and the game under game/<id>/ (as today's); any other member fails. A link entry fails in all three.
+  sources; scanned). The game's update zip (ssx3-game-<id>/) is checked as the checks above say. The first-install
+  zip (ssx3-<id>/ holding SSX3Plus.exe) holds the launcher's members at its root, launcher/manifest.txt and README.txt
+  (scanned), and the game under game/<id>/ (as the game's zip); any other member fails. A link entry fails in all
+  three. Any other zip fails (round CU2: the 0.7.x one zip, ssx3-<id>/ without SSX3Plus.exe, is no release any more).
   The packages are read from NUGET_PACKAGES (else ~/.nuget/packages), where launcher/build.sh restores them.
 --hashes FILE --default EXE: FILE is a clean executable's SSX3_DISC_HASHES output (host/clean/discdata.c: one line
   per recipe run after the fill: index, retail address, size, BLAKE2b-64), EXE a default build of the same commit
@@ -463,10 +464,11 @@ def launcher_objects():
 def zip_layout(z: Path, names: list) -> tuple:
     """-> (top folder, layout, the game part's prefix under it or None): 'launcher' (ssx3-launcher-<v>.zip: the
     launcher's files only), 'game' (ssx3-game-<id>.zip: the game folder), 'first-install' (ssx3-<id>.zip holding
-    SSX3Plus.exe: the launcher's files, launcher/manifest.txt, README.txt, game/<id>/), 'today' (0.7.x's one zip)."""
+    SSX3Plus.exe: the launcher's files, launcher/manifest.txt, README.txt, game/<id>/), 'other' (none of them: it
+    fails, the 0.7.x one zip included)."""
     tops = {n.split("/", 1)[0] for n in names}
     if len(tops) != 1:
-        return None, "today", ""
+        return None, "other", None
     top = tops.pop()
     if top.startswith("ssx3-launcher-"):
         return top, "launcher", None
@@ -474,7 +476,7 @@ def zip_layout(z: Path, names: list) -> tuple:
         return top, "game", ""
     if f"{top}/SSX3Plus.exe" in names:
         return top, "first-install", f"game/{top[len('ssx3-'):]}/"
-    return top, "today", ""
+    return top, "other", None
 
 
 def main():
@@ -529,6 +531,11 @@ def main():
     lobjects = None
     for z in a.zip:
         top, layout, gprefix = layouts[z]
+        if layout == "other":
+            bad += 1
+            report(f"  BAD {z.name}: not a release zip (one top folder: ssx3-game-<id>/, ssx3-launcher-<version>/, or "
+                   "ssx3-<id>/ holding SSX3Plus.exe)")
+            continue
         lfiles = launcher_list() if layout in ("launcher", "first-install") else {}
         lseen = set()
         with zipfile.ZipFile(z) as zf:
@@ -541,7 +548,7 @@ def main():
                     continue
                 data = zf.read(m)
                 rel = m.filename.split("/", 1)[-1]
-                if layout != "today" and (m.external_attr >> 16) & 0o170000 == 0o120000:
+                if (m.external_attr >> 16) & 0o170000 == 0o120000:
                     bad += 1
                     report(f"  BAD {z.name}: {m.filename} is a link entry")
                     continue
