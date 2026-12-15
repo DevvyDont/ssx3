@@ -102,8 +102,8 @@ The build runs on Linux or WSL2 (Ubuntu 24.04 here) and cross-compiles the Windo
    That builds `../ssx3-server/ssx3_server`, which reads your disc image at `SSX3_ISO`. The hub is
    `tools/online/hub_stub.py` (Python 3; `--self-test` checks it).
 
-`tools/pc/release.sh` makes a release (the Windows zip and the server's folder); `tools/online/vps/` sets up a
-server machine. [tools/pc/README.md](tools/pc/README.md) lists the tools and their settings.
+`tools/pc/release.sh` makes a release (the launcher's update zips and the server's folder); `tools/online/vps/` sets
+up a server machine. [tools/pc/README.md](tools/pc/README.md) lists the tools and their settings.
 
 The tools take their settings from the environment, else from `tools/.local.env` (gitignored; `KEY=value` lines):
 `SSX3_ISO` (your disc image), `SSX3_DEPS` (the toolchain folder; default `deps/`), `SSX3_PLAY` and `SSX3_WS`.

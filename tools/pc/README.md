@@ -15,7 +15,8 @@ tool's header has its options and details; all run from the checkout's root.
 - **`clean_check.py`:** proves a `--clean` build (and a release zip) holds no bytes from the disc.
 - **`play.sh`:** builds the Windows program into the play folder and writes its launchers (a maintainer tool for
   WSL2: it starts the game on the Windows desktop).
-- **`release.sh`:** a release: the clean Windows zip and the race server's folder.
+- **`release.sh`:** a release: the SSX3+ launcher's update zips (the game's, the launcher's) and its manifest for
+  the user's signature (`sign_release.sh`), then `--finish`; and the race server's folder.
 - **`prompt_atlas.py`:** the button prompt pictures, from a CC0 icon pack, into `pc/assets/prompts` (gitignored).
 - **`net_selftest.sh`:** the online session's self-test.
 
