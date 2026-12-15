@@ -1227,7 +1227,9 @@ extern "C" void PcHook_sky_view(cGame* game, int view)
     int loc = sCfg.location;
     if (sSim.on && rider >= 0 && rider < kRiders && sSim.sky[rider] >= 0)
         loc = sSim.sky[rider];
-    if (loc < 0 || loc >= kLocations)
+    // location 22 too, the location map's last row: a Track Packs course's world and its sky section (round TRK, fork
+    // issue #91: with the game's swap left to the views, a free ride on an imported course drew no sky)
+    if (loc < 0 || loc > kLocations)
         return;
     const int row = cSectionMan_mLocationMap_fr[loc].iBESkySectionID;
     if (row <= kSkyFirst || row > kSkyLast || cSectionMan_mSectionMap_fr[row].State != kSectionMap_Active)
