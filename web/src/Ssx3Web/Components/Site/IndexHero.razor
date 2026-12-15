@@ -1,0 +1,64 @@
+@* Round WLB (review/lbd/C): the newest record across the games, big: its course's picture on the right fading into
+   the panel, the course, the event and what it keeps, the value in the largest numerals on the page, the holder,
+   their lead over second, and the board's link. "New record" (lime) under a day old, else "Latest record". *@
+@{
+    var t = Record.Track.Track;
+    var b = Record.Board.Board;
+    var r = Record.Row;
+    var fresh = BoardIndex.IsNew(Record.Board, Now);
+    var part = t.Own ? TrackText.PeakName(t.Peak) : "Track Packs";
+    var where = $"{BoardText.GameName(t.Game)} · {part}".TrimEnd(' ', '·');
+    var tag = BoardText.Tag(r.Format);
+}
+<section class="hero" aria-labelledby="hero-title" data-test="hero">
+    <div class="hero__media" aria-hidden="true">
+        <TrackShot Track="t" Class="hero__blur" Sizes="@Sizes" Lazy="false" />
+        <TrackShot Track="t" Class="hero__pic" Sizes="@Sizes" Lazy="false" />
+    </div>
+    <div class="hero__body">
+        <p class="hero__kicker">
+            @if (fresh)
+            {
+                <span class="hub-badge hub-badge--now">New record</span>
+            }
+            else
+            {
+                <span class="hub-badge lb-badge-latest">Latest record</span>
+            }
+            <span class="hero__where">@where · <IndexWhen At="r.At" Now="Now" /></span>
+        </p>
+        <h2 class="hero__track" id="hero-title">@t.Title</h2>
+        <p class="hero__type">@b.EventName <span class="hero__kind">· @BoardIndex.KindName(b.Kind)</span></p>
+        <p class="hero__value">@BoardIndex.Number(b.Kind, r.Value)@if (b.Kind != "time_ms")
+            {
+                <span class="u">pts</span>
+            }</p>
+        <p class="hero__who"><IndexPlace Rank="r.Rank" /><span class="hero__name">@r.Name</span>@if (tag is not null)
+            {
+                <span class="hub-tag">@tag</span>
+            }<span class="lb-char">@r.CharacterName</span></p>
+        @if (BoardIndex.Lead(Record.Board) is { } lead)
+        {
+            <p class="hero__lead">@lead</p>
+        }
+        <div class="hero__actions">
+            <HubButton Href="@BoardText.Page(b.Id, Epoch)">Open the board<span
+                class="hub-visually-hidden">: @t.Title, @b.EventName</span></HubButton>
+            <span class="hero__meta">@BoardText.Riders(b.Entries) on this board</span>
+        </div>
+    </div>
+</section>
+
+@code {
+    /// <summary>The picture is half the hero on a desktop, the whole of it on a phone.</summary>
+    private const string Sizes = "(max-width: 960px) 100vw, 50vw";
+
+    /// <summary>The record.</summary>
+    [Parameter, EditorRequired] public IndexRecord Record { get; set; } = null!;
+
+    /// <summary>The epoch shown, when it isn't the current one.</summary>
+    [Parameter] public string? Epoch { get; set; }
+
+    /// <summary>Now (the page's clock).</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+}

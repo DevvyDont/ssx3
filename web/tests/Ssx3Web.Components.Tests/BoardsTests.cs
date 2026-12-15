@@ -61,20 +61,20 @@ public sealed class BoardsTests : HubTestContext
     }
 
     [Fact]
-    public void The_index_groups_boards_by_peak_and_filters_by_link()
+    public void The_index_groups_courses_by_peak_and_filters_by_link()
     {
         SignIn(1001, "Zephyr");
         UseHubPath("/i/v1/records", BoardsJson);
         var page = Render<LeaderboardsPage>();
+        page.WaitForElement("#boards");
 
-        Assert.Equal(["Snow Jam - Race", "Crow's Nest - Big Air"],
-            page.FindAll("[data-test=peak-1] .hub-row__name").Select(n => n.TextContent));
+        // Round WLB: courses as tiles (LeaderboardIndexTests has the rest); this hub sends no top rows, so each
+        // board with runs is read for its own (none answer here: no rows, every board reads "Unclaimed").
+        Assert.Equal(["Snow Jam", "Crow's Nest"], page.FindAll("[data-test=peak-1] .tile__title").Select(n => n.TextContent));
         Assert.Equal("leaderboards/race-ara1", page.Find("[data-test=peak-1] a").GetAttribute("href"));
-        Assert.Contains("30 riders · updated 10 Dec 2026", page.Find("[data-test=peak-1]").TextContent,
-            StringComparison.Ordinal);
-        Assert.Contains("No runs yet", page.Find("[data-test=peak-2]").TextContent, StringComparison.Ordinal);
-        var tabs = page.FindAll(".hub-tab").Select(t => t.TextContent).ToList();
-        Assert.Equal(["All peaks", "Peak 1", "Peak 2", "All events", "Race", "Big Air"], tabs);   // one game, one epoch
+        Assert.Contains("Ruthless Ridge", page.Find("[data-test=peak-2]").TextContent, StringComparison.Ordinal);
+        var chips = page.FindAll("[data-test=filters] .chip").Select(t => t.TextContent).ToList();
+        Assert.Equal(["All peaks", "Peak 1", "Peak 2", "All events", "Race", "Big Air"], chips);   // one game, one epoch
     }
 
     [Fact]
@@ -84,9 +84,10 @@ public sealed class BoardsTests : HubTestContext
         UseHubPath("/i/v1/records", BoardsJson);
         NavigateTo("leaderboards?type=bigair");
         var page = Render<LeaderboardsPage>();
+        page.WaitForElement("#boards");
 
-        Assert.Equal(["Crow's Nest - Big Air"], page.FindAll(".hub-rows .hub-row__name").Select(n => n.TextContent));
-        Assert.Equal("page", page.FindAll(".hub-tab").Single(t => t.TextContent == "Big Air").GetAttribute("aria-current"));
+        Assert.Equal(["Crow's Nest"], page.FindAll(".tile__title").Select(n => n.TextContent));
+        Assert.Equal("page", page.FindAll(".chip").Single(t => t.TextContent == "Big Air").GetAttribute("aria-current"));
     }
 
     [Fact]

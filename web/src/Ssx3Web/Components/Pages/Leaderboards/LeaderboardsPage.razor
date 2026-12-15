@@ -1,72 +1,179 @@
 @page "/leaderboards"
 @attribute [OutputCache(PolicyName = SiteCache.Leaderboards)]
-@* Round WB5a (WEB.md 4 "/leaderboards", 5 "Leaderboards", LEADERBOARDS.md 9.2): every board, by peak, with the game
-   tabs (shown once a second game has boards: Track Packs, A7), Peak and Event filters as links, and the epoch when
-   there is more than one. Round WB8: the games in the catalogue's order (SSX 3, then the Track Packs menu's), the
-   current boards only (an earlier version's are on its track page), no Peak filter for a game without peaks. Signed-in
-   only until the site is public. *@
+@* Round WB5a (WEB.md 4 "/leaderboards", 5 "Leaderboards", LEADERBOARDS.md 9.2): every board, with the game, Peak and
+   Event filters as links and the epoch when there is more than one. Round WB8: the games in the catalogue's order,
+   the current boards only (an earlier version's are on its track page). Round WLB (the user's pick: review/lbd/C,
+   "Track Select"; WEB.md 5 "as built (WLB)"): the page as the game's track browser: the newest record across the
+   games as the hero, the next four as the latest records, the games as picture tiles, the Peak and Event chips, then
+   every course as a tile with its picture (the box's in-game shot, else the site's art) and its boards' records over
+   it, 2nd and 3rd on hover, focus or the tile's "Top 3". Static SSR, no script. Signed-in only until the site is
+   public. *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject NavigationManager Navigation
+@inject TimeProvider Clock
 
 <PageTitle>Leaderboards - SSX 3 Online</PageTitle>
+<HeadContent><link rel="stylesheet" href="@Assets["css/leaderboards.css"]" /></HeadContent>
 
 <HubPlate>Leaderboards</HubPlate>
-<div class="site-wrap site-stack">
-    <p class="site-links"><a class="admin-link" href="tracks">All tracks</a></p>
+<div class="site-wrap lb-page">
     @if (boards is null)
     {
         <HubPanel Cut="HubCut.M">
-            <p class="site-notice">@(off ? "The leaderboards are off on the game server right now." : "The leaderboards couldn't be read from the game server. Try again later.")</p>
+            <p class="site-notice">@(off ? "The leaderboards are off on the game server right now."
+                : "The leaderboards couldn't be read from the game server. Try again later.")</p>
         </HubPanel>
     }
     else
     {
-        <div class="site-filters" data-test="filters">
+        <a class="lb-skip" href="@skip">Skip to the boards</a>
+        @if (newest.Count > 0)
+        {
+            <IndexHero Record="newest[0]" Epoch="@epochQuery" Now="now" />
+            @if (newest.Count > 1)
+            {
+                <section class="latest" aria-labelledby="latest-title" data-test="latest-records">
+                    <h2 class="hub-caption latest__title" id="latest-title">Latest records</h2>
+                    <ul class="latest__list">
+                        @foreach (var record in newest.Skip(1).Take(4))
+                        {
+                            <IndexMini Record="record" Epoch="@epochQuery" Now="now" />
+                        }
+                    </ul>
+                </section>
+            }
+        }
+
+        <div class="lb-filters" data-test="filters">
             @if (games.Count > 1)
             {
-                <HubTabs Label="Game" Tabs="@([.. games.Select(g => new HubTab(g.Name, BoardText.Index(g.Id, null, null, Epoch), g.Id == game))])" />
+                <nav class="lb-games" aria-label="Game">
+                    @foreach (var g in games)
+                    {
+                        <a class="game" href="@BoardText.Index(g.Id, null, null, epochQuery)"
+                           aria-current="@(g.Id == game ? "page" : null)">
+                            <span class="game__media" aria-hidden="true"><TrackShot Track="g.Tracks[0].Track"
+                                Class="game__img" Sizes="(max-width: 640px) 100vw, 33vw" /></span>
+                            <span class="game__name">@g.Name</span>
+                            <span class="game__count">@CountsOf(g)</span>
+                        </a>
+                    }
+                </nav>
             }
-            @if (peaks.Count > 0)
+            <div class="lb-filterrow">
+                @if (peaks.Count > 0)
+                {
+                    <nav class="lb-chips" aria-labelledby="peak-label">
+                        <span class="hub-caption lb-chips__label" id="peak-label">Peak</span>
+                        <a class="chip" href="@BoardText.Index(game, null, type, epochQuery)"
+                           aria-current="@(peak is null ? "page" : null)">All peaks</a>
+                        @foreach (var p in peaks)
+                        {
+                            <a class="@($"chip chip--p{p}")" href="@BoardText.Index(game, p, type, epochQuery)"
+                               aria-current="@(peak == p ? "page" : null)">Peak @p</a>
+                        }
+                    </nav>
+                }
+                <nav class="lb-chips" aria-labelledby="event-label">
+                    <span class="hub-caption lb-chips__label" id="event-label">Event</span>
+                    <a class="chip" href="@BoardText.Index(game, peak, null, epochQuery)"
+                       aria-current="@(type is null ? "page" : null)">All events</a>
+                    @foreach (var t in types)
+                    {
+                        <a class="chip" href="@BoardText.Index(game, peak, t.Id, epochQuery)"
+                           aria-current="@(type == t.Id ? "page" : null)">@t.Name</a>
+                    }
+                </nav>
+                @if (boards.Epochs.Count > 1)
+                {
+                    <nav class="lb-chips" aria-labelledby="season-label">
+                        <span class="hub-caption lb-chips__label" id="season-label">Season</span>
+                        @foreach (var e in boards.Epochs.OrderByDescending(e => e.StartedAt))
+                        {
+                            <a class="chip" href="@BoardText.Index(game, peak, type, e.Current ? null : e.Id)"
+                               aria-current="@(e.Id == boards.Epoch ? "page" : null)">@e.Label</a>
+                        }
+                    </nav>
+                }
+            </div>
+            <p class="lb-summary" data-test="summary">
+                @if (shown.Count > 0)
+                {
+                    @($"{BoardIndex.Courses(shown.Count)} · {BoardIndex.Boards(shownBoards)}. ")<span
+                        class="lb-hint lb-hint--hover">Hover or focus a course for its top 3.</span><span
+                        class="lb-hint lb-hint--touch">Top 3 on a course opens its podium.</span>
+                }
+                else
+                {
+                    @("No courses match these filters.")
+                }
+            </p>
+            @if (earlier)
             {
-                <HubTabs Label="Peak" Tabs="@([new HubTab("All peaks", BoardText.Index(game, null, Type, Epoch), Peak is null),
-                                              .. peaks.Select(p => new HubTab($"Peak {p}", BoardText.Index(game, p, Type, Epoch), Peak == p))])" />
+                <p class="lb-summary" data-test="earlier">@EarlierNote</p>
             }
-            <HubTabs Label="Event" Tabs="@([new HubTab("All events", BoardText.Index(game, Peak, null, Epoch), Type is null),
-                                           .. types.Select(t => new HubTab(t.Name, BoardText.Index(game, Peak, t.Id, Epoch), Type == t.Id))])" />
-            @if (boards.Epochs.Count > 1)
+            <p class="site-links"><a class="admin-link" href="tracks">All tracks</a></p>
+        </div>
+
+        <div id="boards" class="lb-boards" tabindex="-1">
+            @if (shown.Count == 0)
             {
-                <HubTabs Label="Season" Tabs="@([.. boards.Epochs.OrderByDescending(e => e.StartedAt).Select(e => new HubTab(e.Label, BoardText.Index(game, Peak, Type, e.Current ? null : e.Id), e.Id == boards.Epoch))])" />
+                <HubPanel Cut="HubCut.M" Class="lb-none">
+                    <p class="site-text">No courses match these filters.</p>
+                    <HubButton Kind="HubButtonKind.Secondary" Href="@everyCourse">Show every course</HubButton>
+                </HubPanel>
+            }
+            @foreach (var group in groups)
+            {
+                <section class="lb-section lb-section--@group.Css" aria-labelledby="sec-@group.Key"
+                         data-test="@group.Key">
+                    <header class="lb-section__head">
+                        <h2 class="hub-title" id="sec-@group.Key">@group.Title</h2>
+                        <p class="hub-caption">@group.Caption · @BoardIndex.Courses(group.Tracks.Count)</p>
+                    </header>
+                    <ul class="lb-grid">
+                        @foreach (var track in group.Tracks)
+                        {
+                            <IndexTile Track="track" Boards="@BoardIndex.Shown(track, type)" Epoch="@epochQuery"
+                                       Now="now" />
+                        }
+                    </ul>
+                </section>
             }
         </div>
-        @if (shown.Count == 0)
-        {
-            <HubPanel Cut="HubCut.M"><p class="site-text hub-muted">No boards match these filters.</p></HubPanel>
-        }
-        @foreach (var group in shown.GroupBy(b => b.Peak))
-        {
-            <HubPanel Title="@(group.Key is { } p ? $"Peak {p}" : peaks.Count > 0 ? "Other tracks" : "All tracks")" Cut="HubCut.M" data-test="@($"peak-{group.Key}")">
-                <ol class="hub-rows">
-                    @foreach (var board in group)
-                    {
-                        <HubRow Name="@board.Name" Href="@BoardText.Page(board.Id, epochQuery)"
-                                Detail="@(board.Entries == 0 || board.UpdatedAt is null ? "No runs yet" : $"{BoardText.Riders(board.Entries)} · updated {AdminText.Day(board.UpdatedAt.Value)}")" />
-                    }
-                </ol>
-            </HubPanel>
-        }
     }
 </div>
 
 @code {
+    /// <summary>Why a game's earlier boards aren't here.</summary>
+    private const string EarlierNote = "A track that changed after it was first raced starts new boards; its earlier "
+        + "version's boards stay on its track page.";
+
+    /// <summary>A game tile's counts: "11 courses · 20 boards".</summary>
+    private static string CountsOf(IndexGame g) =>
+        $"{BoardIndex.Courses(g.Tracks.Count)} · {BoardIndex.Boards(g.BoardCount)}";
+
+    /// <summary>A section of tiles: one of SSX 3's peaks, or a Track Packs game.</summary>
+    private sealed record Group(string Key, string Css, string Title, string Caption, IReadOnlyList<IndexTrack> Tracks);
+
     private HubBoards? boards;
     private bool off;
-    private string game = "ssx3";
+    private bool earlier;
+    private string game = TrackText.Ssx3;
     private string? epochQuery;
-    private IReadOnlyList<(string Id, string Name)> games = [];
+    private int? peak;
+    private string? type;
+    private string skip = "leaderboards#boards";
+    private DateTimeOffset now;
+    private IReadOnlyList<IndexGame> games = [];
+    private IReadOnlyList<IndexRecord> newest = [];
     private IReadOnlyList<int> peaks = [];
     private IReadOnlyList<(string Id, string Name)> types = [];
-    private IReadOnlyList<HubBoard> shown = [];
+    private IReadOnlyList<IndexTrack> shown = [];
+    private int shownBoards;
+    private string everyCourse = "leaderboards";
+    private IReadOnlyList<Group> groups = [];
 
     [SupplyParameterFromQuery(Name = "game")] private string? Game { get; set; }
 
@@ -81,7 +188,8 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        var reply = await Hub.GetBoardsAsync(Epoch, Context?.RequestAborted ?? CancellationToken.None);
+        var cancel = Context?.RequestAborted ?? CancellationToken.None;
+        var reply = await Hub.GetBoardsWithTopAsync(Epoch, 3, cancel);
         if (reply is not { Outcome: HubOutcome.Ok, Value: { Boards: not null, Epochs: not null } })
         {
             if (reply.Status == 404)
@@ -91,15 +199,44 @@
             off = reply.Status == 503;
             return;
         }
-        boards = reply.Value!;
-        var current = boards.Epochs.FirstOrDefault(e => e.Current)?.Id;
-        epochQuery = boards.Epoch == current ? null : boards.Epoch;
-        var listed = boards.Boards.Where(b => b.IsCurrent).ToList();
-        games = [.. TrackText.Games(listed).Select(g => (g, BoardText.GameName(g)))];
-        game = games.Any(g => g.Id == Game) ? Game! : games.FirstOrDefault().Id ?? "ssx3";
-        var ofGame = listed.Where(b => b.Game == game).ToList();
-        peaks = [.. ofGame.Where(b => b.Peak is not null).Select(b => b.Peak!.Value).Distinct().Order()];
-        types = [.. BoardText.Types.Where(t => ofGame.Any(b => BoardText.TypeOf(b) == t.Id))];
-        shown = [.. ofGame.Where(b => (Peak is null || b.Peak == Peak) && (Type is null || BoardText.TypeOf(b) == Type))];
+        var list = reply.Value!;
+        var tops = await BoardIndex.TopsAsync(Hub, list, Epoch, cancel);
+        Build(list, tops);
+        boards = list;                  // last: the page shows once everything is read
+    }
+
+    /// <summary>The page's parts from the boards and their top rows.</summary>
+    private void Build(HubBoards list, IReadOnlyDictionary<string, IReadOnlyList<HubRecordRow>> tops)
+    {
+        now = Clock.GetUtcNow();
+        skip = Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0] + "#boards";
+        var current = list.Epochs.FirstOrDefault(e => e.Current)?.Id;
+        epochQuery = list.Epoch == current ? null : list.Epoch;
+        games = BoardIndex.Games(list.Boards, tops);
+        newest = BoardIndex.Newest(games);
+        var chosen = games.FirstOrDefault(g => g.Id == Game) ?? games.FirstOrDefault();
+        if (chosen is null)
+        {
+            return;
+        }
+        game = chosen.Id;
+        everyCourse = BoardText.Index(game, null, null, epochQuery);
+        earlier = list.Boards.Any(b => b.Game == game && !b.IsCurrent);
+        peaks = [.. chosen.Tracks.Where(t => t.Track.Peak is not null).Select(t => t.Track.Peak!.Value).Distinct()
+            .Order()];
+        types = [.. BoardText.Types.Where(t => chosen.Tracks.Any(x => x.Boards.Any(
+            b => BoardText.TypeOf(b.Board) == t.Id)))];
+        peak = Peak is { } p && peaks.Contains(p) ? p : null;
+        type = types.Any(t => t.Id == Type) ? Type : null;
+        shown = [.. chosen.Tracks.Where(t => (peak is null || t.Track.Peak == peak)
+            && BoardIndex.Shown(t, type).Count > 0)];
+        shownBoards = shown.Sum(t => BoardIndex.Shown(t, type).Count);
+        List<Group> all = peaks.Count > 0
+            ? [.. peaks.Where(x => peak is null || x == peak)
+                    .Select(x => new Group($"peak-{x}", $"p{x}", $"Peak {x}", BoardIndex.PeakTime(x),
+                        [.. shown.Where(t => t.Track.Peak == x)])),
+               new Group("peak-none", "pack", "Other tracks", chosen.Name, [.. shown.Where(t => t.Track.Peak is null)])]
+            : [new Group($"game-{game}", "pack", chosen.Name, "Track Pack", shown)];
+        groups = [.. all.Where(g => g.Tracks.Count > 0)];
     }
 }

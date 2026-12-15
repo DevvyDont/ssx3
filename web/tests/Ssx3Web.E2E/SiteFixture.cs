@@ -62,6 +62,7 @@ public sealed class SiteFixture : IAsyncLifetime
         hub = await HubProcess.StartAsync(writes: true, CancellationToken.None);
         Discord = new FakeDiscord(FreePort());
         MakeDownload();
+        MakeShots();
         DevUrl = Start("Development", null);
         ProdUrl = Start("Production", hub);
         PublicUrl = Start("Production", hub, open: true);
@@ -98,9 +99,12 @@ public sealed class SiteFixture : IAsyncLifetime
         {
             File.Delete(file);
         }
-        if (Directory.Exists(DownloadsPath))
+        foreach (var dir in new[] { DownloadsPath, ShotsPath })
         {
-            Directory.Delete(DownloadsPath, recursive: true);
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
+            }
         }
     }
 
@@ -124,6 +128,48 @@ public sealed class SiteFixture : IAsyncLifetime
         File.WriteAllText(zip + ".sha256", $"{hash}  ssx3-{DownloadId}.zip\n");
         File.WriteAllText(Path.Combine(dir, "README.txt"), "SSX 3 Online alpha: the tester guide.\n");
         Directory.CreateSymbolicLink(Path.Combine(DownloadsPath, "current"), DownloadId);
+    }
+
+    /// <summary>Round WLB: the Production sites' track pictures, as <c>ssx3-ops web shots-add</c> lays them out, with
+    /// one made-up set (<see cref="ShotsSet"/>): Snow Jam and Crow's Nest as flat colour placeholders made here, at
+    /// every width; the other courses show their art. Never a real screenshot (CLAUDE.md hard rule 1). Removed at the
+    /// end.</summary>
+    public string ShotsPath { get; } = Path.Combine(Path.GetTempPath(),
+        "ssx3web-e2e-shots-" + Guid.NewGuid().ToString("N"));
+
+    /// <summary>The made-up set's id.</summary>
+    public const string ShotsSet = "20261215-120000-0e2e0e2e";
+
+    /// <summary>The placeholders: lossless WebPs of one flat colour each (Pillow, 16:9 at 480, 960 and 1280 wide).
+    /// </summary>
+    private static readonly Dictionary<string, string> Placeholders = new()
+    {
+            ["ssx3-snow-jam-480.webp"] =
+                "UklGRigAAABXRUJQVlA4TBsAAAAv30FDAAdQrl6Usf8BAEX6/58i+p/63//+TxoA",
+            ["ssx3-snow-jam-960.webp"] =
+                "UklGRjgAAABXRUJQVlA4TCwAAAAvv8OGAAdQrl6Usf8BAEX6/58i+p/63//+97///e9///vf//73v//9" +
+                "7/+WAA==",
+            ["ssx3-snow-jam-1280.webp"] =
+                "UklGRk4AAABXRUJQVlA4TEEAAAAv/8SzAAdQrl6Usf8BBW3bMOUPvzuO6H+G//znP//5z3/+85///Oc/" +
+                "//nPf/7zn//85z//+c9//vOf//znP/+rAQA=",
+            ["ssx3-crows-nest-480.webp"] =
+                "UklGRigAAABXRUJQVlA4TBsAAAAv30FDAAdQsRIXpf8BAEX6/58i+p/63//+TxoA",
+            ["ssx3-crows-nest-960.webp"] =
+                "UklGRjgAAABXRUJQVlA4TCwAAAAvv8OGAAdQsRIXpf8BAEX6/58i+p/63//+97///e9///vf//73v//9" +
+                "7/+WAA==",
+            ["ssx3-crows-nest-1280.webp"] =
+                "UklGRk4AAABXRUJQVlA4TEEAAAAv/8SzAAdQsRIXpf8BBW3bMOUPvzuO6H+G//znP//5z3/+85///Oc/" +
+                "//nPf/7zn//85z//+c9//vOf//znP/+rAQA=",
+    };
+
+    private void MakeShots()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(ShotsPath, ShotsSet)).FullName;
+        foreach (var (name, data) in Placeholders)
+        {
+            File.WriteAllBytes(Path.Combine(dir, name), Convert.FromBase64String(data));
+        }
+        Directory.CreateSymbolicLink(Path.Combine(ShotsPath, "current"), ShotsSet);
     }
 
     /// <summary>The collection of the tests that change the hub's shared state (maintenance): they run one at a time.
@@ -266,6 +312,7 @@ public sealed class SiteFixture : IAsyncLifetime
             }
             info.Environment["Site__Downloads"] = "true";
             info.Environment["Site__DownloadsPath"] = DownloadsPath;
+            info.Environment["Site__ShotsPath"] = ShotsPath;
         }
         else
         {

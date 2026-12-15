@@ -1,0 +1,80 @@
+@* Round WLB (review/lbd/C): one board's record on a course's tile: its event (a two-board course) or what it keeps,
+   the value in big numerals, the holder and their character, 2nd and 3rd (they open on hover, focus, or the tile's
+   "Top 3"), the riders and when it last changed. The record is the link to its board. A board with no runs is
+   "Unclaimed", an invitation. *@
+@{
+    var b = Board.Board;
+    var caption = Two ? b.EventName : BoardIndex.KindName(b.Kind);
+    var href = BoardText.Page(b.Id, Epoch);
+    var hidden = $"{Title}, {b.EventName} board: ";
+}
+@if (Board.Record is not { } first)
+{
+    <div class="rec rec--empty" data-test="record">
+        <a class="rec__link" href="@href"><span class="hub-visually-hidden">@hidden</span><span
+            class="rec__event">@caption</span>
+            <span class="rec__value"><span class="rec__ghost">Unclaimed</span></span></a>
+        <p class="rec__who rec__invite">No runs yet. Ride it first and the record is yours.</p>
+        <p class="rec__meta">Be the first on the board</p>
+    </div>
+}
+else
+{
+    var fresh = BoardIndex.IsNew(Board, Now);
+    var tag = BoardText.Tag(first.Format);
+    var value = BoardIndex.Number(b.Kind, first.Value);
+    <div class="@(fresh ? "rec rec--new" : "rec")" data-test="record">
+        <a class="rec__link" href="@href"><span class="hub-visually-hidden">@hidden</span><span
+            class="rec__event">@(caption)@if (fresh)
+            {
+                <span class="hub-badge hub-badge--now lb-new">New</span>
+            }</span>
+            <span class="rec__value"><span class="rec__num">@value</span>@if (b.Kind != "time_ms")
+            {
+                <span class="u">pts</span>
+            }</span></a>
+        <p class="rec__who"><IndexPlace Rank="first.Rank" /><span
+            class="rec__name">@first.Name</span>@if (tag is not null)
+            {
+                <span class="hub-tag">@tag</span>
+            }<span class="lb-char">@first.CharacterName</span></p>
+        <div class="rec__more">
+            <ol class="rec__list" aria-label="Second and third">
+                @if (Board.Top.Count > 1)
+                {
+                    @foreach (var row in Board.Top.Skip(1))
+                    {
+                        <li><IndexPlace Rank="row.Rank" /><span class="rec__rname">@row.Name<span
+                            class="rec__rchar">@row.CharacterName</span></span><span
+                            class="rec__rval">@BoardIndex.Number(b.Kind, row.Value)</span></li>
+                    }
+                }
+                else
+                {
+                    <li class="rec__lonely">Only one rider so far: second place is open.</li>
+                }
+            </ol>
+        </div>
+        <p class="rec__meta">@BoardText.Riders(b.Entries)@if (b.UpdatedAt is { } at)
+            {
+                <text> · </text><IndexWhen At="at" Now="Now" />
+            }</p>
+    </div>
+}
+
+@code {
+    /// <summary>The board and its rows.</summary>
+    [Parameter, EditorRequired] public IndexBoard Board { get; set; } = null!;
+
+    /// <summary>The course's title (for the link's words).</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>The tile shows two boards side by side: each names its event.</summary>
+    [Parameter] public bool Two { get; set; }
+
+    /// <summary>The epoch shown, when it isn't the current one (the board's link keeps it).</summary>
+    [Parameter] public string? Epoch { get; set; }
+
+    /// <summary>Now (the page's clock).</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+}

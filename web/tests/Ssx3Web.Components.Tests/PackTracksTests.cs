@@ -142,21 +142,40 @@ public sealed class PackTracksTests : HubTestContext
         SignIn(1001, "Zephyr");
         UseHubPath("/i/v1/records", BoardsJson);
         var page = Render<LeaderboardsPage>();
-        Assert.Equal(["SSX 3", "SSX (2000)", "SSX Tricky"],
-            page.FindAll("[aria-label=Game] .hub-tab").Select(t => t.TextContent));
+        page.WaitForElement("#boards");
+        // Round WLB: the games as picture tiles, each with its courses and current boards.
+        var games = page.FindAll("[aria-label=Game] .game");
+        Assert.Equal(["SSX 3", "SSX (2000)", "SSX Tricky"], games.Select(t => t.QuerySelector(".game__name")!.TextContent));
+        Assert.Equal("2 courses · 3 boards", games[2].QuerySelector(".game__count")!.TextContent);
+        Assert.Equal(["leaderboards", "leaderboards?game=ssx", "leaderboards?game=tricky"],
+            games.Select(g => g.GetAttribute("href")));
+        Assert.Equal("page", games[0].GetAttribute("aria-current"));
+        Assert.Empty(page.FindAll("[data-test=earlier]"));                       // SSX 3 has no earlier versions
 
         NavigateTo("leaderboards?game=tricky");
         var tricky = Render<LeaderboardsPage>();
-        var names = tricky.FindAll(".hub-row__name").Select(n => n.TextContent.Trim()).ToList();
-        Assert.Equal(["Garibaldi (SSX Tricky) - Race", "Garibaldi (SSX Tricky) - Slopestyle", "Snowdream (SSX Tricky) - Race"], names);
-        Assert.Empty(tricky.FindAll("[aria-label=Peak]"));                        // pack tracks have no peaks
-        Assert.Equal("All tracks", tricky.Find("h2").TextContent);
+        tricky.WaitForElement("#boards");
+        Assert.Equal(["Garibaldi", "Snowdream"], tricky.FindAll(".tile__title").Select(n => n.TextContent));
+        var garibaldi = tricky.Find("#tile-tricky-garibaldi");
+        Assert.Contains("tile--two", garibaldi.ClassName, StringComparison.Ordinal);   // Race and Slopestyle side by side
+        Assert.Equal("Race · Slopestyle", garibaldi.QuerySelector(".tile__type")!.TextContent);
+        Assert.Equal(["leaderboards/race-tricky-3f9a1c2b7d10", "leaderboards/slopestyle-tricky-3f9a1c2b7d10"],
+            garibaldi.QuerySelectorAll(".rec__link").Select(a => a.GetAttribute("href")));
+        Assert.Empty(tricky.FindAll("[aria-labelledby=peak-label]"));            // pack tracks have no peaks
+        Assert.Equal("SSX Tricky", tricky.Find("[data-test=game-tricky] h2").TextContent);
+        Assert.Equal("Track Pack · 2 courses", tricky.Find("[data-test=game-tricky] .hub-caption").TextContent);
         Assert.Equal(["All events", "Race", "Slopestyle"],                        // by event: a pack board's type is ""
-            tricky.FindAll("[aria-label=Event] .hub-tab").Select(t => t.TextContent));
+            tricky.FindAll("[aria-labelledby=event-label] .chip").Select(t => t.TextContent));
+        Assert.Contains("earlier version's boards stay on its track page", tricky.Find("[data-test=earlier]").TextContent,
+            StringComparison.Ordinal);
+        Assert.Equal("art/tracks/generic.svg", garibaldi.QuerySelector(".tile__pic")!.GetAttribute("src"));
 
         NavigateTo("leaderboards?game=tricky&type=slopestyle");
-        Assert.Equal(["Garibaldi (SSX Tricky) - Slopestyle"],
-            Render<LeaderboardsPage>().FindAll(".hub-row__name").Select(n => n.TextContent.Trim()));
+        var slope = Render<LeaderboardsPage>();
+        slope.WaitForElement("#boards");
+        Assert.Equal(["Garibaldi"], slope.FindAll(".tile__title").Select(n => n.TextContent));
+        Assert.Equal(["leaderboards/slopestyle-tricky-3f9a1c2b7d10"],
+            slope.FindAll(".rec__link").Select(a => a.GetAttribute("href")));
     }
 
     [Fact]

@@ -1,0 +1,7 @@
+@* Round WLB: a place's numeral in the hub's gold, silver or bronze, read as "Place 1". *@
+<span class="hub-place hub-place--@Rank lb-place"><span class="hub-visually-hidden">Place </span>@Rank</span>
+
+@code {
+    /// <summary>The place.</summary>
+    [Parameter, EditorRequired] public int Rank { get; set; }
+}

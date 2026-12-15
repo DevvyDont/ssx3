@@ -27,12 +27,38 @@ public sealed class BoardsTests(SiteFixture site)
         var errors = SiteTests.WatchErrors(page);
         await page.GotoAsync(site.ProdUrl.ToString());
         await page.Locator(".site-nav").GetByRole(AriaRole.Link, new() { Name = "Leaderboards" }).ClickAsync();
+        // Round WLB: the courses as tiles; Snow Jam's record links its board. The hub's fixture sends the top 3 with
+        // the list; Snow Jam and Crow's Nest have the fixture's placeholder pictures, the rest their art.
         var peak1 = page.Locator("[data-test=peak-1]");
-        await Assertions.Expect(peak1).ToContainTextAsync("Snow Jam - Race");
+        var snowJam = page.Locator("#tile-ssx3-snow-jam");
+        await Assertions.Expect(snowJam.Locator(".tile__title")).ToHaveTextAsync("Snow Jam");
+        await Assertions.Expect(snowJam.Locator(".rec__name").First).ToHaveTextAsync("Zephyr");
+        await Assertions.Expect(snowJam.Locator(".rec__list li")).ToHaveCountAsync(2);
+        await Assertions.Expect(page.Locator("[data-test=hero]")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Navigation, new() { Name = "Season" })).ToBeVisibleAsync();
+        await Assertions.Expect(snowJam.Locator(".tile__pic")).ToHaveAttributeAsync("src",
+            $"shots/{SiteFixture.ShotsSet}/ssx3-snow-jam-960.webp");
+        await Assertions.Expect(page.Locator("#tile-ssx3-metro-city .tile__pic")).ToHaveAttributeAsync("data-shot", "art");
+        await page.EvaluateAsync(           // every picture loaded now (they're lazy), a broken one fails below
+            "() => Promise.all([...document.images].map(i => { i.loading = 'eager'; return i.decode().catch(() => 0); }))");
+        var broken = await page.EvaluateAsync<string[]>(
+            "[...document.images].filter(i => i.naturalWidth === 0).map(i => i.currentSrc || i.src)");
+        Assert.True(broken.Length == 0, "Broken images:\n" + string.Join("\n", broken));
         await CheckAsync(page, errors, $"leaderboards-{width}");
+        if (width > 1000)
+        {
+            // Hover (or keyboard focus) opens a tile's second and third.
+            var more = snowJam.Locator(".rec__more").First;
+            await page.Mouse.MoveAsync(0, 0);
+            await Assertions.Expect(more).Not.ToBeVisibleAsync();
+            await snowJam.HoverAsync();
+            await Assertions.Expect(more).ToBeVisibleAsync();
+            await page.Mouse.MoveAsync(0, 0);
+            await snowJam.Locator(".rec__link").First.FocusAsync();
+            await Assertions.Expect(more).ToBeVisibleAsync();
+        }
 
-        await peak1.GetByRole(AriaRole.Link, new() { Name = "Snow Jam - Race" }).ClickAsync();
+        await peak1.GetByRole(AriaRole.Link, new() { Name = "Snow Jam, Race board:" }).ClickAsync();
         var rows = page.Locator("[data-test=board] .hub-row");
         await Assertions.Expect(rows).ToHaveCountAsync(25);
         await Assertions.Expect(rows.First).ToContainTextAsync("Zephyr");
@@ -69,7 +95,8 @@ public sealed class BoardsTests(SiteFixture site)
     {
         var page = await SignedInAsync(1046);
         await page.GotoAsync(new Uri(site.ProdUrl, "/leaderboards?epoch=preview").ToString());
-        await page.Locator("[data-test=peak-1]").GetByRole(AriaRole.Link, new() { Name = "Snow Jam - Race" }).ClickAsync();
+        await page.Locator("#tile-ssx3-snow-jam").GetByRole(AriaRole.Link, new() { Name = "Snow Jam, Race board:" })
+            .ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/leaderboards/race-ara1?epoch=preview").ToString());
         await Assertions.Expect(page.Locator("[data-test=board] .hub-row")).ToHaveCountAsync(2);
 
@@ -79,6 +106,61 @@ public sealed class BoardsTests(SiteFixture site)
             Assert.True(response!.Status == 404, $"{path}: {response.Status}\n{site.Logs()}");
         }
         await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task On_a_touch_screen_top_3_opens_a_tiles_podium()
+    {
+        // Round WLB: no hover on a phone, so each tile with a record has a real control: a <details> (no script).
+        var context = await site.Browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            ViewportSize = new ViewportSize { Width = 390, Height = 844 },
+            HasTouch = true,
+            IsMobile = true,
+        });
+        var page = await context.NewPageAsync();
+        Assert.Equal("/account", await site.SignInAsync(page, Discord(1048)));
+        var errors = SiteTests.WatchErrors(page);
+        await page.GotoAsync(new Uri(site.ProdUrl, "/leaderboards").ToString());
+        var tile = page.Locator("#tile-ssx3-snow-jam");
+        var more = tile.Locator(".rec__more").First;
+        await Assertions.Expect(page.Locator(".lb-hint--touch")).ToBeVisibleAsync();
+        await Assertions.Expect(more).Not.ToBeVisibleAsync();
+        await tile.GetByText("Top 3").TapAsync();
+        await Assertions.Expect(more).ToBeVisibleAsync();
+        await Assertions.Expect(tile.Locator("details")).ToHaveAttributeAsync("open", "");
+        await CheckAsync(page, errors, "leaderboards-touch-390");
+        await tile.GetByText("Top 3").TapAsync();
+        await Assertions.Expect(more).Not.ToBeVisibleAsync();
+        await context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task The_pictures_are_served_with_a_years_caching_and_nothing_else_is()
+    {
+        var page = await SignedInAsync(1048);
+        var good = await page.APIRequest.GetAsync(
+            new Uri(site.ProdUrl, $"/shots/{SiteFixture.ShotsSet}/ssx3-snow-jam-480.webp").ToString());
+        Assert.Equal(200, good.Status);
+        Assert.Equal("image/webp", good.Headers["content-type"]);
+        Assert.Equal("public, max-age=31536000, immutable", good.Headers["cache-control"]);
+        foreach (var path in new[] { $"/shots/{SiteFixture.ShotsSet}/ssx3-metro-city-480.webp",
+                     $"/shots/{SiteFixture.ShotsSet}/ssx3-snow-jam-640.webp", "/shots/current/ssx3-snow-jam-480.webp",
+                     $"/shots/{SiteFixture.ShotsSet}/SHA256SUMS", "/shots/x/..%2Fcurrent" })
+        {
+            var bad = await page.APIRequest.GetAsync(new Uri(site.ProdUrl, path).ToString());
+            Assert.True(bad.Status == 404, $"{path}: {bad.Status}");
+        }
+        await page.Context.CloseAsync();
+
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        using var anonymous = await http.GetAsync(new Uri(site.ProdUrl,
+            $"/shots/{SiteFixture.ShotsSet}/ssx3-snow-jam-480.webp"), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Redirect, anonymous.StatusCode);       // the site isn't public: signed-in only
+        using var open = await http.GetAsync(new Uri(site.PublicUrl,
+            $"/shots/{SiteFixture.ShotsSet}/ssx3-snow-jam-480.webp"), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, open.StatusCode);
+        Assert.False(open.Headers.Contains("Set-Cookie"));
     }
 
     [Fact]

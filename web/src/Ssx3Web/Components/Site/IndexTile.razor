@@ -1,0 +1,57 @@
+@* Round WLB (review/lbd/C "Track Select"): a course's tile: its picture whole at 16:9 on top, a blurred copy filling
+   the tile below it, its type and title, and each shown board's record over the blur (two side by side). "New record"
+   when one of them is under a day old. Their 2nd and 3rd open on hover or keyboard focus; on a touch screen (no
+   hover) the "Top 3" control opens them: a <details>, so it works without script. *@
+@{
+    var two = Boards.Count > 1;
+    var fresh = Boards.Any(b => BoardIndex.IsNew(b, Now));
+    var t = Track.Track;
+    var id = $"tile-{t.Game}-{t.Slug}";
+    var types = string.Join(" · ", Boards.Select(b => TrackText.TypeName(BoardText.TypeOf(b.Board))).Distinct());
+}
+<li class="@($"tile{(two ? " tile--two" : "")}{(fresh ? " tile--new" : "")}")" id="@id" data-test="tile">
+    <div class="tile__in">
+        <div class="tile__media" aria-hidden="true">
+            <TrackShot Track="t" Class="tile__blur" Sizes="@Sizes" />
+            <TrackShot Track="t" Class="tile__pic" Sizes="@Sizes" />
+        </div>
+        <div class="tile__scrim" aria-hidden="true"></div>
+        @if (fresh)
+        {
+            <span class="hub-badge hub-badge--now tile__flag">New record</span>
+        }
+        @if (Boards.Any(b => b.Record is not null))
+        {
+            <details class="tile__toggle"><summary>Top 3<span
+                class="hub-visually-hidden"> on @t.Title</span></summary></details>
+        }
+        <div class="tile__body">
+            <p class="tile__type">@types</p>
+            <h3 class="tile__title">@t.Title</h3>
+            <div class="tile__boards">
+                @foreach (var board in Boards)
+                {
+                    <IndexBoardView Board="board" Title="@t.Title" Two="two" Epoch="@Epoch" Now="Now" />
+                }
+            </div>
+        </div>
+    </div>
+</li>
+
+@code {
+    /// <summary>The picture's widths for the browser's pick: a tile is a phone's width, half a tablet's, or about
+    /// 480 px in the desktop grid.</summary>
+    private const string Sizes = "(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 480px";
+
+    /// <summary>The course.</summary>
+    [Parameter, EditorRequired] public IndexTrack Track { get; set; } = null!;
+
+    /// <summary>Its boards the filters show.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<IndexBoard> Boards { get; set; } = [];
+
+    /// <summary>The epoch shown, when it isn't the current one.</summary>
+    [Parameter] public string? Epoch { get; set; }
+
+    /// <summary>Now (the page's clock).</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+}

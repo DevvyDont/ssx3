@@ -12,6 +12,7 @@ using Ssx3Web.Admin;
 using Ssx3Web.Components;
 using Ssx3Web.Downloads;
 using Ssx3Web.Hub;
+using Ssx3Web.Shots;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,6 +34,7 @@ builder.Services.AddSiteAdmin(builder.Configuration);
 var siteMode = SiteMode.From(builder.Configuration);
 builder.Services.AddSingleton(siteMode);
 builder.Services.AddSiteCache();
+builder.Services.AddSingleton<TrackShots>();     // round WLB: the box's track pictures (Site:ShotsPath)
 
 // Sign-in is rate-limited per caller (WEB.md 7): its pages, Discord's callback (a sign-in is 3-4 requests). Nothing
 // else is limited here.
@@ -122,6 +124,7 @@ if (SiteCache.Enabled(app.Configuration))
     app.UseOutputCache();           // round WB7b: after authentication, which tells who is signed in
 }
 app.MapSiteEndpoints();
+app.MapTrackShots();                // round WLB: /shots/{set}/{file}, a page's images (not rate-limited)
 var limited = app.MapGroup("").RequireRateLimiting(SiteLimits.Pages);   // round WB7c: per caller
 limited.MapAccountEndpoints();
 limited.MapDownloads();             // round WB6b: /get/download/{id}

@@ -1,0 +1,37 @@
+@* Round WLB (review/lbd/C): one of the latest records after the hero: a small picture, the course, the event (and
+   the game, off SSX 3), the value, the holder and when; the whole card links to the board. *@
+@{
+    var t = Record.Track.Track;
+    var b = Record.Board.Board;
+    var r = Record.Row;
+    var fresh = BoardIndex.IsNew(Record.Board, Now);
+    var eventName = t.Own ? b.EventName : $"{b.EventName} · {BoardIndex.ShortGame(t.Game)}";
+}
+<li class="@(fresh ? "mini mini--new" : "mini")" data-test="latest">
+    <a class="mini__link" href="@BoardText.Page(b.Id, Epoch)">
+        <span class="mini__pic"><TrackShot Track="t" Class="mini__img" Sizes="104px" /></span>
+        <span class="mini__text">
+            <span class="mini__track">@t.Title<span class="hub-visually-hidden">, @b.EventName</span></span>
+            <span class="mini__event">@eventName@if (fresh)
+                {
+                    <text> </text><span class="hub-badge hub-badge--now lb-new">New</span>
+                }</span>
+            <span class="mini__value">@BoardIndex.Number(b.Kind, r.Value)@if (b.Kind != "time_ms")
+                {
+                    <span class="u">pts</span>
+                }</span>
+            <span class="mini__who"><b>@r.Name</b> · <IndexWhen At="r.At" Now="Now" /></span>
+        </span>
+    </a>
+</li>
+
+@code {
+    /// <summary>The record.</summary>
+    [Parameter, EditorRequired] public IndexRecord Record { get; set; } = null!;
+
+    /// <summary>The epoch shown, when it isn't the current one.</summary>
+    [Parameter] public string? Epoch { get; set; }
+
+    /// <summary>Now (the page's clock).</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+}

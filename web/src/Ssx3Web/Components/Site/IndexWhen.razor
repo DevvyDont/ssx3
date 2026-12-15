@@ -1,0 +1,10 @@
+@* Round WLB: when, the hub's way ("5 h ago", "yesterday"), with the full UTC time as its tooltip. *@
+<time datetime="@BoardIndex.Iso(At)" title="@BoardIndex.Utc(At)">@BoardIndex.Ago(At, Now)</time>
+
+@code {
+    /// <summary>The time.</summary>
+    [Parameter, EditorRequired] public DateTimeOffset At { get; set; }
+
+    /// <summary>Now (the page's clock).</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+}
