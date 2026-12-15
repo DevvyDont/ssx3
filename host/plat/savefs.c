@@ -67,40 +67,45 @@ static int Fail(void)
 }
 #endif
 
+int SaveFsRootNow(char* out, int cap)
+{
+#ifdef _WIN32
+    const wchar_t* w = _wgetenv(L"SSX3_SAVE_DIR");
+    if (w && *w)
+        return Narrow(w, out, cap);
+    w = _wgetenv(L"APPDATA");
+    if (!w || !*w || cap < 8 || Narrow(w, out, cap - 8) < 0)
+        return -1;
+    strcat(out, "\\SSX3");
+    return 0;
+#else
+    const char* base = getenv("SSX3_SAVE_DIR");
+    if (base && *base)
+        return snprintf(out, cap, "%s", base) < cap ? 0 : -1;
+    base = getenv("XDG_DATA_HOME");
+    if (base && *base)
+        return snprintf(out, cap, "%s/ssx3", base) < cap ? 0 : -1;
+    base = getenv("HOME");
+    if (!base || !*base)
+        return -1;
+    return snprintf(out, cap, "%s/.local/share/ssx3", base) < cap ? 0 : -1;
+#endif
+}
+
 const char* SaveFsRoot(void)
 {
     if (sRoot[0])
         return sRoot;
+    if (SaveFsRootNow(sRoot, (int)sizeof sRoot) < 0) {
+        sRoot[0] = 0;
+        HostFatal("save", "no save folder: set SSX3_SAVE_DIR (%s is not set, or a path is too long)",
 #ifdef _WIN32
-    {
-        const wchar_t* w = _wgetenv(L"SSX3_SAVE_DIR");
-        if (w && *w) {
-            if (Narrow(w, sRoot, sizeof sRoot) < 0)
-                HostFatal("save", "SSX3_SAVE_DIR is too long");
-            return sRoot;
-        }
-        w = _wgetenv(L"APPDATA");
-        if (!w || !*w || Narrow(w, sRoot, sizeof sRoot - 8) < 0)
-            HostFatal("save", "no save folder: set SSX3_SAVE_DIR (APPDATA is not set)");
-        strcat(sRoot, "\\SSX3");
-    }
+                  "APPDATA"
 #else
-    {
-        const char* base = getenv("SSX3_SAVE_DIR");
-        if (base && *base) {
-            if (strlen(base) >= sizeof sRoot)
-                HostFatal("save", "SSX3_SAVE_DIR is too long");
-            strcpy(sRoot, base);
-            return sRoot;
-        }
-        base = getenv("XDG_DATA_HOME");
-        if (base && *base && snprintf(sRoot, sizeof sRoot, "%s/ssx3", base) < (int)sizeof sRoot)
-            return sRoot;
-        base = getenv("HOME");
-        if (!base || !*base || snprintf(sRoot, sizeof sRoot, "%s/.local/share/ssx3", base) >= (int)sizeof sRoot)
-            HostFatal("save", "no save folder: set SSX3_SAVE_DIR (HOME is not set)");
-    }
+                  "HOME"
 #endif
+        );
+    }
     return sRoot;
 }
 

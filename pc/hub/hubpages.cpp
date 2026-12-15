@@ -36,6 +36,8 @@
 #include "ui/uithing.h"
 
 #include "../../host/plat/hostlog.h"
+#include "../launcher.h"
+#include "hubstore.h"
 #include "../tracks/packs.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
@@ -260,7 +262,8 @@ struct cPCHubHome : public cPCHubPage {
                 ask(kAskRetry, "Can't reach SSX 3 Online. Check your connection. Try again?");
             else if (ev.error == kPcHubOldBuild) {
                 char body[kPcHubTextMax + 32];      // round VS: ev.text names both versions (PcHubUpdateText)
-                snprintf(body, sizeof body, "%s Open the download page?", ev.text);
+                snprintf(body, sizeof body, "%s %s", ev.text, PcLauncherStarted() ? "Close SSX 3 and update?"
+                                                                                  : "Open the download page?");
                 ask(kAskUpdate, body);
             }
         } else if (ev.kind == kPcHubReqMe && ev.error) {
@@ -285,9 +288,23 @@ struct cPCHubHome : public cPCHubPage {
         else if (id == kAskRetry)
             leaveBack();
         else if (id == kAskUpdate && yes)
-            log("update: the download page opens with H3 (no browser in H1)");
+            updateYes();
         else if (id == kAskJoinAgain && yes)
             typeCode();
+    }
+    /**
+     * Round L1B (notes/launcher/DESIGN.md 5.1): Update needed's Yes. Started by the SSX3+ launcher: the game closes
+     * with exit code 20 and the launcher updates it; started by hand: the website's download page (/get).
+     */
+    void updateYes()
+    {
+        char url[256];
+        if (PcLauncherStarted())
+            PcLauncherExitForUpdate();
+        if (PcLauncherSitePage("/get", url, (int)sizeof url) && PcHubStoreOpenUrl(url))
+            log("update: the download page opens in the browser");
+        else
+            log("update: the download page could not be opened");
     }
     virtual void onTyped(const char* text)
     {

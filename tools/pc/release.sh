@@ -42,7 +42,8 @@
 #    SOURCE_OFFER.txt (the GPL's written offer, D5) and README.txt (the game's guide, ALPHA.md 6.8:
 #    tools/pc/release_README.txt with the id filled in). Never DLSS (D6), the race server, a .bat or anything from a
 #    disc.
-#    Round TP (docs/tracks/PACKAGING.md): converter/, the Track Packs converter the game runs on the player's PC:
+#    Round TP (docs/tracks/PACKAGING.md): converter/, the Track Packs converter the SSX3+ launcher runs on the
+#    player's PC (round L1B; the game only reads the packs since round TPC):
 #    converter/python/ (python.org's embeddable CPython as tools/pc/fetch_deps.sh pins it, unchanged; its licence as
 #    licenses/Python_PSF.txt) and converter/tools/ (the commit's tools/tracks converter and tools/pc/track_fe.py,
 #    exactly the files `convert_pack.py --sources` names: the converter version hashes them). Never a converted track.

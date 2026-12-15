@@ -23,6 +23,7 @@ extern char** environ;
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/savefs.h"
 #include "../../host/plat/winchild.h"
+#include "packlock.h"
 #include "packman.h"
 #include "packs.h"
 #include "thumbs.h"
@@ -109,28 +110,11 @@ int ExeDir(char* out, int cap)
     return 1;
 }
 
-/** The Track Packs folder (packman.h) into gRoot. */
+/** The Track Packs folder (packman.h) into gRoot: round L1B, PcPackRoot (the thumbnails' run computes it too). */
 void FindRoot()
 {
-    const char* env = getenv("SSX3_PACKS_DIR");
-    if (env && *env) {
-        snprintf(gRoot, sizeof gRoot, "%s", env);
-        return;
-    }
-    env = getenv("SSX3_SAVE_DIR");
-    if (env && *env) {                  // a test's save folder: its packs beside it, never the player's
+    if (!PcPackRoot(gRoot, sizeof gRoot))
         snprintf(gRoot, sizeof gRoot, "%s" SAVEFS_SEP "TrackPacks", SaveFsRoot());
-        return;
-    }
-#ifdef _WIN32
-    const wchar_t* local = _wgetenv(L"LOCALAPPDATA");
-    char base[900];
-    if (local && *local && WideCharToMultiByte(CP_UTF8, 0, local, -1, base, sizeof base, 0, 0) > 0) {
-        snprintf(gRoot, sizeof gRoot, "%s\\SSX3\\TrackPacks", base);
-        return;
-    }
-#endif
-    snprintf(gRoot, sizeof gRoot, "%s" SAVEFS_SEP "TrackPacks", SaveFsRoot());     // Linux: the save folder's
 }
 
 void PackDir(int pack, char* out, int cap, const char* suffix)
@@ -235,75 +219,11 @@ void QuoteArg(wchar_t* cmd, size_t cap, const char* arg)
 }
 #endif
 
-#ifdef _WIN32
 /**
- * Round TH: the environment block of a child (UTF-16, double-0 ended): this process's, with @p env's "NAME=value"
- * entries in place of their names' (case ignored, as Windows does; "NAME=" removes NAME). @return it (static; one
- * child at a time)
+ * Starts @p argv (UTF-8, 0-terminated) hidden, its stdin and stdout piped, with this process's environment (round L1B:
+ * the thumbnails' run sets its own, `--thumbs-run`). @return 1, or 0
  */
-wchar_t* EnvBlock(const char* const* env)
-{
-    static wchar_t block[32768];
-    size_t n = 0;
-    wchar_t* own = GetEnvironmentStringsW();
-    for (const wchar_t* e = own; e && *e; e += wcslen(e) + 1) {
-        int replaced = 0;
-        for (int i = 0; env[i] && !replaced; i++) {
-            const char* eq = strchr(env[i], '=');
-            size_t k = eq ? (size_t)(eq - env[i]) : 0, j = 0;
-            for (; j < k && e[j]; j++) {        // (the names are ASCII)
-                wchar_t a = e[j] >= L'a' && e[j] <= L'z' ? (wchar_t)(e[j] - 32) : e[j];
-                char b = env[i][j] >= 'a' && env[i][j] <= 'z' ? (char)(env[i][j] - 32) : env[i][j];
-                if (a != (wchar_t)(unsigned char)b)
-                    break;
-            }
-            replaced = k && j == k && e[k] == L'=';
-        }
-        size_t len = wcslen(e) + 1;
-        if (!replaced && n + len < sizeof block / sizeof block[0] - 1)
-            memcpy(block + n, e, len * sizeof(wchar_t)), n += len;
-    }
-    if (own)
-        FreeEnvironmentStringsW(own);
-    for (int i = 0; env[i]; i++) {
-        const char* eq = strchr(env[i], '=');
-        if (!eq || !eq[1])                  // "NAME=": not passed on
-            continue;
-        int len = MultiByteToWideChar(CP_UTF8, 0, env[i], -1, block + n, (int)(sizeof block / sizeof block[0] - n - 1));
-        if (len > 0)
-            n += (size_t)len;
-    }
-    block[n] = 0;
-    return block;
-}
-#else
-/** Round TH: a child's environment: this process's, @p env's "NAME=value" in place of NAME ("NAME=" removes it). */
-char** EnvBlock(const char* const* env)
-{
-    static char* block[1024];
-    int n = 0;
-    for (char** e = environ; *e && n < 1000; e++) {
-        int replaced = 0;
-        for (int i = 0; env[i] && !replaced; i++) {
-            const char* eq = strchr(env[i], '=');
-            replaced = eq && !strncmp(*e, env[i], (size_t)(eq - env[i]) + 1);
-        }
-        if (!replaced)
-            block[n++] = *e;
-    }
-    for (int i = 0; env[i] && n < 1022; i++)
-        if (strchr(env[i], '=') && strchr(env[i], '=')[1])  // "NAME=": not passed on
-            block[n++] = (char*)env[i];
-    block[n] = 0;
-    return block;
-}
-#endif
-
-/**
- * Starts @p argv (UTF-8, 0-terminated) hidden, its stdin and stdout piped; @p env (round TH; "NAME=value",
- * 0-terminated, or 0): variables set for it. @return 1, or 0
- */
-int ChildStart(Child* c, const char* const* argv, const char* const* env = 0)
+int ChildStart(Child* c, const char* const* argv)
 {
     memset(c, 0, sizeof *c);
 #ifdef _WIN32
@@ -332,10 +252,10 @@ int ChildStart(Child* c, const char* const* argv, const char* const* env = 0)
     si.hStdOutput = outWrite;
     si.hStdError = outWrite;
     PROCESS_INFORMATION pi;
-    DWORD flags = CREATE_NO_WINDOW | (env ? CREATE_UNICODE_ENVIRONMENT : 0);      // both children are console programs
-    int ok = PlatWinStartChild(0, cmd, flags, env ? EnvBlock(env) : 0, &si, c->job, inherit, 2, &pi);
+    DWORD flags = CREATE_NO_WINDOW;     // (the game is a console program too: no console window for its run)
+    int ok = PlatWinStartChild(0, cmd, flags, 0, &si, c->job, inherit, 2, &pi);
     if (!ok && c->job) {        // a system that refuses the job at creation: outside it, as when it was assigned after
-        ok = PlatWinStartChild(0, cmd, flags, env ? EnvBlock(env) : 0, &si, 0, inherit, 2, &pi);
+        ok = PlatWinStartChild(0, cmd, flags, 0, &si, 0, inherit, 2, &pi);
         if (ok)
             HostLog("packs", "the child is not in the game's job (it may outlive a crash)");
     }
@@ -364,7 +284,7 @@ int ChildStart(Child* c, const char* const* argv, const char* const* env = 0)
     posix_spawn_file_actions_adddup2(&fa, in[0], 0);
     posix_spawn_file_actions_adddup2(&fa, out[1], 1);
     posix_spawn_file_actions_adddup2(&fa, out[1], 2);
-    int rc = posix_spawnp(&c->pid, argv[0], &fa, 0, (char* const*)argv, env ? EnvBlock(env) : environ);
+    int rc = posix_spawnp(&c->pid, argv[0], &fa, 0, (char* const*)argv, environ);
     posix_spawn_file_actions_destroy(&fa);
     close(in[0]);
     close(out[1]);
@@ -563,7 +483,7 @@ int StaleThumbs()
  */
 int StartThumbRun(int stale)
 {
-    char exe[1024], save[1100], packs[1100], settings[1200];
+    char exe[1024];
 #ifdef _WIN32
     wchar_t w[MAX_PATH + 1];
     DWORD wn = GetModuleFileNameW(0, w, MAX_PATH);
@@ -575,22 +495,13 @@ int StartThumbRun(int stale)
         return 0;
     exe[n] = 0;
 #endif
-    if (!gRoot[0])
-        FindRoot();
-    snprintf(save, sizeof save, "SSX3_SAVE_DIR=%s" SAVEFS_SEP "thumbrun", gRoot);
-    snprintf(settings, sizeof settings, "SSX3_SETTINGS=%s" SAVEFS_SEP "thumbrun" SAVEFS_SEP "settings.ini", gRoot);
-    snprintf(packs, sizeof packs, "SSX3_PACKS_DIR=%s", gRoot);
-    SaveFsMkdirs(save + 14);
-    // (a developer's SSX3_MOUNTS goes to the run as it is; else the packs' folder, found as this process found it)
-    // (a developer's test variables stay with this process: its frame dumps, pad script, web pictures)
-    const char* env[] = {"SSX3_THUMBS=stale", "SSX3_DEBUGFE=1", "SSX3_HIDDEN=1", "SSX3_AUDIO=null", "SSX3_MOVIES=0",
-                         "SSX3_INTRO_MOVIES=0", "SSX3_FRAME_DIR=", "SSX3_FRAME_WINDOW=", "SSX3_PAD_SCRIPT=",
-                         "SSX3_PAD_SCRIPT_FILE=", "SSX3_THUMBS_WEB=", "SSX3_THUMBS_SPAWN=", save, settings,
-                         getenv("SSX3_MOUNTS") ? 0 : packs, 0};
-    const char* argv[] = {exe, 0};
+    // round L1B: --thumbs-run sets the run's variables inside it (packlock.cpp's list: its save folder beside the
+    // packs, hidden, no sound or movies, a developer's test variables off), as when the SSX3+ launcher starts it; the
+    // packs' folder is found from this process's environment, which the run inherits
+    const char* argv[] = {exe, "--thumbs-run", 0};
     ThumbRun* r = &gThumbRun;
     memset(r, 0, sizeof *r);
-    if (!ChildStart(&r->child, argv, env)) {
+    if (!ChildStart(&r->child, argv)) {
         HostLog("thumbs", "the thumbnails' run did not start");
         return 0;
     }
@@ -682,7 +593,7 @@ extern "C" void PcPackmanBootMounts(void (*mount)(const char* dir))
             continue;
         PackDir(p, dir, sizeof dir, "");
         snprintf(manifest, sizeof manifest, "%s" SAVEFS_SEP "manifest.json", dir);
-        if (Exists(manifest, 0))
+        if (Exists(manifest, 0) && PcPackReadLock(p, dir))      // round L1B: not while the launcher converts it
             mount(dir);
     }
 }

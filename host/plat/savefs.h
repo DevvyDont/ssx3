@@ -25,6 +25,11 @@ typedef struct SaveFsInfo {
 
 /** The save folder: SSX3_SAVE_DIR, else %APPDATA%\SSX3 (Windows) or $XDG_DATA_HOME/ssx3 / ~/.local/share/ssx3. */
 const char* SaveFsRoot(void);
+/**
+ * Round L1B: the save folder as the environment names it now, without SaveFsRoot's cache (the thumbnails' run sets
+ * its own SSX3_SAVE_DIR before anything reads it: pc/tracks/packlock.cpp). @return 0, or -1 when none can be named
+ */
+int SaveFsRootNow(char* out, int cap);
 
 /** Fills @p info for @p path; returns 1 when it exists, 0 when it does not (or cannot be read). */
 int SaveFsStat(const char* path, SaveFsInfo* info);

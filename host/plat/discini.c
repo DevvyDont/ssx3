@@ -54,25 +54,6 @@ static char* ValueOf(char* s, const char* key)
     return s;
 }
 
-int PlatDiscIniGet(const char* key, char* out, int cap)
-{
-    char* text = ReadIni();
-    int found = 0;
-    for (char* s = text; s && *s && !found;) {
-        char* next = strchr(s, '\n');
-        char* v;
-        if (next)
-            *next++ = 0;
-        if ((v = ValueOf(s, key)) != 0 && *v && (int)strlen(v) < cap) {
-            memcpy(out, v, strlen(v) + 1);
-            found = 1;
-        }
-        s = next;
-    }
-    free(text);
-    return found;
-}
-
 int PlatDiscIniSet(const char* key, const char* value)
 {
     char path[kSaveFsPathMax];
