@@ -1955,19 +1955,18 @@ reads as a jump out of the helicopter onto the slope, not a fall straight down.
   `VERSION[.dev]+<fork8>[.local]`, leaving out net tests' `0.0.0-test+00000000`). Otherwise the hub logs the gate
   start with its reason and the race starts at the gate as before. The hub's bots (tools/online/hub_bots.py,
   build "bot") therefore race the gate start.
-- **The kill switch:** the hub's `--no-dropin` leaves the key out of every descriptor; on the box `SSX3_DROPIN=0`
-  in the release's release.env (or hub.env) passes it at the hub's next restart (tools/online/vps/start-hub; OPS.md (private notes)
-  section 5). The race server's `SSX3_NET_DROPIN` still adds the key for tests.
+- **No switch to turn it off** (the user, 2026-12-15, after HB3's video: the default, no toggle). HB3's `--no-dropin`
+  and `SSX3_DROPIN=0` were removed before 0.8.2 (fork, the commit after d7db4d2b); the build gate above stays (a race
+  never mixes simulations). The race server's `SSX3_NET_DROPIN` still adds the key for tests.
 - The hub's self-test (`--self-test`, auth part) checks the key on all three courses and its absence for a Jam, Free
-  Ride, a front-country Race, the Marathon, a client of another build, a race server without the mark and
-  `--no-dropin`.
+  Ride, a front-country Race, the Marathon, a client of another build and a race server without the mark.
 
 **Tests** (round HB3's code; Linux -O2 unless said):
 
 | Run | Result |
 |---|---|
 | The hub's key on the real exes (`server_keys`) | HB3's Linux, win32 and server exes: the drop-in mark, their own build id; today's main (HB2): no mark (gate start) |
-| Hub self-test (`hub_stub.py --self-test`) | OK: `dropin 1` for the Race at 14, 15, 16; none for a Jam, Free Ride, a front-country Race, the Marathon, a client of another build, a server without the mark, `--no-dropin` |
+| Hub self-test (`hub_stub.py --self-test`) | OK: `dropin 1` for the Race at 14, 15, 16; none for a Jam, Free Ride, a front-country Race, the Marathon, a client of another build, a server without the mark |
 | Rollback sync test (K 8), Race at 14 and at 16 with the key (offline, 2 humans + 4 AI, to the event timer's 1,500) | PASSED: 0 failures over 1,492 rollbacks each |
 | Linux loopbacks with the key (lat 40 jit 10): 2 humans; 6 humans; 2 humans + 4 AI over 2 heats | PASS: 461, 554 and 1,000 hashes, 0 bad (heat 2 starts at the gate) |
 | Rejoin (the client exits at race tick 100, inside the drop; and at 600) and rides on from its resume token | PASS: 504 and 527 hashes, 0 bad, no desync, standings equal to the server's; the rejoin's catch-up runs the hold and the launch |
