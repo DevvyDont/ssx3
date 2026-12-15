@@ -57,6 +57,14 @@ public sealed partial class HubClient
     public Task<HubResult<HubBoards>> GetBoardsAsync(string? epoch = null, CancellationToken cancel = default) =>
         GetAsync("i/v1/records" + Query(("epoch", epoch)), HubJson.Default.HubBoards, null, cancel);
 
+    /// <summary>Round WLB: every board as <see cref="GetBoardsAsync"/>, each with its first <paramref name="top"/> rows
+    /// (1-3: <see cref="HubBoard.Top"/>). A hub before WLB ignores the question and sends no rows (Top null).</summary>
+    public Task<HubResult<HubBoards>> GetBoardsWithTopAsync(string? epoch, int top,
+        CancellationToken cancel = default) =>
+        GetAsync("i/v1/records" + Query(("epoch", epoch),
+                ("top", Math.Clamp(top, 1, 3).ToString(CultureInfo.InvariantCulture))),
+            HubJson.Default.HubBoards, null, cancel);
+
     /// <summary>One board's page (GET /i/v1/records/{board}): <paramref name="page"/> of <paramref name="limit"/>
     /// rows (1-50), <paramref name="viewer"/>'s rows marked, and the rows around <paramref name="around"/>'s.</summary>
     public Task<HubResult<HubBoardPage>> GetBoardAsync(string board, string? epoch = null, int page = 1, int limit = 25,

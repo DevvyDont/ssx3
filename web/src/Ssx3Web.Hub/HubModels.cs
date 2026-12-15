@@ -265,10 +265,11 @@ public sealed record HubEpoch(string Id, string Label, DateTimeOffset StartedAt,
 /// <summary>A board [Board]: one per track and event; <see cref="Kind"/> time_ms or score, <see cref="Better"/>
 /// lower or higher. Round TO (Track Packs online): a pack track's boards are keyed by its content hash, so a changed
 /// track gets new boards; <see cref="Current"/> false marks an earlier version's, <see cref="Hash"/> its short hash
-/// (an older hub sends neither: every board is current).</summary>
+/// (an older hub sends neither: every board is current). Round WLB: <see cref="Top"/>, its first rows (at most 3) when
+/// the list was asked for them (<c>top=</c>); null from a hub before WLB, which ignores the question.</summary>
 public sealed record HubBoard(string Id, string Game, int Pack, int Location, string Code, string Type, int? Peak,
     string Event, string EventName, string Format, string Title, string Name, string Kind, string Better, int Entries,
-    DateTimeOffset? UpdatedAt, bool? Current = null, string? Hash = null)
+    DateTimeOffset? UpdatedAt, bool? Current = null, string? Hash = null, IReadOnlyList<HubRecordRow>? Top = null)
 {
     /// <summary>The live version's board (not an earlier version of a changed pack track).</summary>
     public bool IsCurrent => Current != false;

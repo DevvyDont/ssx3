@@ -58,6 +58,9 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
         new("listBoards", "GET", "/i/v1/records", 200),
         new("listBoards", "GET", "/i/v1/records?epoch=preview", 200),
         new("listBoards", "GET", "/i/v1/records?epoch=nope", 404),
+        new("listBoards", "GET", "/i/v1/records?top=3", 200),               // round WLB: each board's top 3
+        new("listBoards", "GET", "/i/v1/records?top=3&epoch=preview", 200),
+        new("listBoards", "GET", "/i/v1/records?top=4", 400),
         new("getBoard", "GET", "/i/v1/records/race-ara1?limit=50&viewer=1001", 200),
         new("getBoard", "GET", "/i/v1/records/race-ara1?page=3&limit=25", 200),
         new("getBoard", "GET", "/i/v1/records/race-ara1?around=1030&limit=5", 200),

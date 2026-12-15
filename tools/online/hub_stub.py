@@ -4242,6 +4242,18 @@ class Records:
                                    + " FROM bests WHERE board = ? AND epoch = ? ORDER BY sv, at, id",
                                    (board, epoch)).fetchall()
 
+    def tops(self, epoch, n):
+        """Round WLB: every board's first N ranked rows in EPOCH, each board's in board_rows' order (the boards list's
+        top 3: one query, not one per board). @return {board: [rows]}"""
+        out = {}
+        with self.mu:
+            for r in self.db.execute("SELECT * FROM (SELECT *, RANK() OVER (PARTITION BY board ORDER BY sv) AS rank, "
+                                     "ROW_NUMBER() OVER (PARTITION BY board ORDER BY sv, at, id) AS place, "
+                                     + RUN_FORMAT_SQL.format("bests") + " FROM bests WHERE epoch = ?) WHERE place <= ? "
+                                     "ORDER BY board, place", (epoch, n)):
+                out.setdefault(r["board"], []).append(r)
+        return out
+
     def best_of(self, board, epoch, account_id, without_key=None):
         """ACCOUNT_ID's best run on BOARD in EPOCH (WITHOUT_KEY: leaving that race's runs out), or None."""
         with self.mu:
@@ -4549,12 +4561,27 @@ def records_paging(arg):
     return ((number("page", 1, 1, 100000) - 1) * limit if arg("page") else number("offset", 0, 0, 10 ** 7)), limit
 
 
-def boards_json(epoch=None):
-    """GET /v1/records: every board with its entries in EPOCH (default: the current), and the epochs."""
+def boards_json(epoch=None, top=0):
+    """GET /v1/records: every board with its entries in EPOCH (default: the current), and the epochs. Round WLB: TOP
+    (`top=`, 1-3; 0 none) gives each board `top`, its first TOP rows as its own page's (`[]` for an empty board; never
+    a viewer's: `you` false)."""
     epoch = epoch or RECORDS.epoch
     counts, updated = RECORDS.counts(epoch), RECORDS.updated()
-    return {"epoch": epoch, "epochs": RECORDS.epochs(), "boards": [board_meta(b, epoch, counts, updated)
-                                                                     for b in BOARDS]}
+    boards = [board_meta(b, epoch, counts, updated) for b in BOARDS]
+    if top:
+        tops = RECORDS.tops(epoch, top)
+        for b in boards:
+            b["top"] = [row_json(r) for r in tops.get(b["id"], [])]
+    return {"epoch": epoch, "epochs": RECORDS.epochs(), "boards": boards}
+
+
+def records_top(text):
+    """The boards list's `top=` (both APIs; round WLB): "" none, else 1-3. @return int, or raises 400"""
+    if text == "":
+        return 0
+    if not re.fullmatch(r"[0-3]", text):
+        raise Fail(400, "bad_request", "top: a whole number from 0 to 3.")
+    return int(text)
 
 
 def board_json(board, epoch=None, offset=0, limit=25, viewer=None, around=None, admin=False):
@@ -5213,6 +5240,15 @@ def records_self_test():
         check("api: no account id in a reply", str(A.id) not in raw and "account_id" not in raw)
         st2, _, hd2, _ = call("/v1/records/race-ara1?limit=2", etag=hd.get("ETag", ""))
         check("api: If-None-Match 304", st2 == 304 and hd2.get("ETag") == hd.get("ETag"))
+        # round WLB: the boards list's top= (each board's first rows as its page's; none without it)
+        st, d, _, raw = call("/v1/records?top=2")
+        tops = {b["id"]: b["top"] for b in (d or {}).get("boards", [])}
+        check("api: top=2, each board's first rows as its page", st == 200 and len(tops) == len(BOARDS)
+              and tops["race-ara1"] == call("/v1/records/race-ara1?limit=2")[1]["rows"]
+              and tops["superpipe-ehp3"] == [] and "account_id" not in raw
+              and "top" not in call("/v1/records")[1]["boards"][0])
+        check("api: top= 0-3 only", call("/v1/records?top=4")[0] == 400 and call("/v1/records?top=x")[0] == 400
+              and "top" not in call("/v1/records?top=0")[1]["boards"][0])
         st, d, _, _ = call("/v1/records/race-ara1?page=2&limit=2")
         check("api: page 2", st == 200 and [x["rank"] for x in d["rows"]] == [3] and d["offset"] == 2)
         check("api: around=me needs sign-in", call("/v1/records/race-ara1?around=me")[0] == 401)
@@ -6185,7 +6221,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     raise Fail(401, "signed_out", "Sign in first.")
                 obj = bests_json(acc.id, epoch)
             elif p == ["v1", "records"]:
-                obj = boards_json(epoch)
+                obj = boards_json(epoch, records_top(arg("top")))     # (round WLB: top=)
             elif len(p) == 3 and p[:2] == ["v1", "records"] and urllib.parse.unquote(p[2]) in BOARDS:
                 offset, limit = records_paging(arg)
                 around = arg("around")
@@ -6756,7 +6792,7 @@ def internal_reads(r, q, tagged):
         records_on()                            # (the API v1's reads: the same functions, LEADERBOARDS.md 9)
         epoch = records_epoch(q.get("epoch"))
         if r == ["records"]:
-            return tagged(boards_json(epoch))
+            return tagged(boards_json(epoch, records_top(q.get("top"))))      # (round WLB: top=)
         if r[1] not in BOARDS:
             raise Fail(404, "not_found", "No such board.")
         offset, limit = records_paging(q.get)
@@ -7571,6 +7607,16 @@ def internal_self_test():
               and ent["superpipe-ehp3"] == 0 and [(e["id"], e["current"]) for e in d["epochs"]]
               == [("preview", False), ("alpha", True)])
         check("records: the preview epoch", call("GET", "/i/v1/records/race-ara1?epoch=preview")[1]["total"] == 2)
+        st, d, hd = call("GET", "/i/v1/records?top=3")         # round WLB: each board's top 3, as /v1's
+        d1, tag1 = v1("/v1/records?top=3")
+        tops = {b["id"]: b["top"] for b in d["boards"]}
+        check("records: top=3 as /v1, each board's as its page's, an empty board's []", st == 200 and d == d1
+              and hd.get("ETag") == tag1 and all(tops[b] == call("GET", f"/i/v1/records/{b}?limit=3")[1]["rows"]
+                                                 for b in tops) and tops["superpipe-ehp3"] == []
+              and [x["rank"] for x in tops["race-bra2"][:2]] == [1, 1]
+              and call("GET", "/i/v1/records?top=3&epoch=preview")[1]["boards"][0]["top"]
+              == call("GET", "/i/v1/records/race-ara1?limit=3&epoch=preview")[1]["rows"])
+        check("records: top= 0-3", call("GET", "/i/v1/records?top=9")[0] == 400)
         st, d, _ = call("GET", "/i/v1/accounts/1001/records")
         check("records: an account's bests", st == 200 and d == bests_json(1001) and
               {b["board"] for b in d["bests"]} == {"race-ara1", "race-bra2", "bigair-aba1"})
