@@ -1019,3 +1019,42 @@ ticks in station A, hence its later ticks.) A Snow Jam race and a career event n
 **Proof** (the round's scratch backup, final/shots): a video with sound of the start (the helicopter's last
 seconds, the drop, `'Rock Star'` from the start with the game's on-screen song announcement) and of station A
 (`'Clockworks'` after the old song's ending), from the Windows build at -O2.
+
+## A monster trick's speech (round MT, 2026-12-15; fork issue #86)
+
+**The PS2's sound.** A local human's monster trick (`cRiderMetrix::LandedMonsterCombo`) calls
+`cSSXAudio::SpeakArcadeUberMilestone(8)`, which posts speech event 8499 (`SPCH_makeKey(1, 0, 8499)`). The speech
+system plays it on stream 0 (`cSpeechSys::PlayEvent` -> `cSpeechInstance::PlayEvent`): `data\speech\char\
+Arcade_Uber.dat`, bank 16 at offset 0, every time (one variant), 22,050 Hz stereo on two EE mixer voices, 8.7 s. Heard
+alone (the other voices muted in a scratch build): 0 to 0.76 s a sting (steady tones, most energy at 1 to 3 kHz);
+at 0.77 s the announcer's voice-over cuts in (80 to 700 Hz up 9 dB in 50 ms, a voice's pitch contours at 150 to
+280 Hz, centred) over the sting's tail, to the end. The music is neither ducked (`ApplyRMSData`: the arcade class
+gives 1.0) nor stopped. The rising chime after a big trick is the boost bar's fill (absent when the bar is full),
+not the monster's.
+
+**The cut** (pc/monstertricks.cpp, setting `subtle_monster_tricks`, OPTIONS.md "Round MT"). The speech system keeps
+running: only the stream's volume changes. `cStreamInstance::Update` applies `mBaseVol * *mVolControl` to its stream
+every frame (`cSSXAudio::Update` -> `STREAM_Update`). The hooks:
+- `arcade_milestone` (in `SpeakArcadeUberMilestone`, after the post): marks the next event 8499 as a monster's (the
+  same event serves the other milestones, which are left alone);
+- `speech_play` (in `cSpeechSys::PlayEvent`, once the stream request is made): arms the cut with the instance's
+  stream and its request handle;
+- `snd_update` (the first statement of `cSSXAudio::Update`): while that request is the stream's current one, from
+  650 ms of its play time (`cStreamInstance::GetTime`) points `mVolControl` at a level of ours that falls to 0 over
+  40 ms, and restores the pointer once another request plays (or after 30 s). Silent from the first frame past
+  690 ms (by 707 ms at 60 fps, 724 ms at 30), before the voice-over at 770 ms.
+
+Stopping the stream instead (`StopEvent`) would end the request early: a line queued behind it would start sooner
+than on the PS2, and the speech system's state would differ. A muted stream keeps every queue and timer as before.
+Skipping the event at its post would lose the sting as well, which the issue keeps.
+
+**Online.** The simulation's call (`LandedMonsterCombo` -> `SpeakArcadeUberMilestone`) is a sound-seam call
+(pc/net/sndseam.cpp): recorded in race frames, played once, never on a re-simulated tick. The hooks run inside the
+sound subsystem, so a rollback replays nothing twice: the sync test across two forced monster tricks cut each speech
+once, 0 failures.
+
+**Measured** (Linux, lockstep, the EE mixer alone, the same race with monster tricks forced, `SSX3_AUDIO_SOLO=ee`):
+two runs with the row off already differ a little before the trick (from 20.7 s; the presentation stream's random
+choices) and agree within -90 dB around it. Off against on: the same until 0.666 s into the speech (the fade's
+start, logged at 660 ms), the whole speech's level (about -11 dBFS) missing from 0.706 s to its end at 8.7 s, 60 ms
+before the voice-over's start; the music and the other sounds as with the row off.

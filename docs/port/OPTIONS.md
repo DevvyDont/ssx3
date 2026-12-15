@@ -75,6 +75,7 @@ settings behind it) implement it.
 | HUD layout | **Anchored** / 4:3 / Stretched | `ui` |
 | HUD width on ultrawide | 16:9 / **21:9** / Full width | `ui_width` |
 | Full-screen images | Centred / **Extended** / Stretched | `ui_images` |
+| Subtle monster tricks | **On** / Off | `subtle_monster_tricks` (round MT; the section at the end; classic = 1: Off) |
 | Performance overlay | **Off** / On | `perf_overlay` (moved here from Game Options) |
 | Overlay items | FPS, Frame time, CPU, GPU, Latency (each on / off) | `perf_overlay_items` |
 | Overlay: Ping, Jitter, Packet loss, Input lead, Rollback, Server tick, Connection (round N3E; each on / off; round N3G: on the overlay's row, a second row only when it does not fit) | **On** | `perf_overlay_items` |
@@ -293,3 +294,39 @@ sliders too. Controls is unchanged: its frames are byte-identical.
 "N (Default)". (b) A 40-unit move with a smaller, dimmer "(Default)" after the number: cramped, and it runs under the
 right arrow. A second line under the number does not fit: rows are 20 units and the text is 13.8 tall. (c) No move,
 the number alone and "Default: N" in the help line: "50 (PS2)" then runs past the arrow.
+
+## Round MT (2026-12-15): Subtle monster tricks (fork issue #86)
+
+The play test of 0.8.0 asked for quieter monster tricks: their sound cut before the voice-over, and their words in the
+overlay's font instead of the middle of the screen. One Interface row, **Subtle monster tricks: On / Off**
+(`subtle_monster_tricks`, `[game]`, default on; classic = 1 gives the PS2's), pc/monstertricks.cpp. Read again when
+the settings change.
+
+**What a monster trick does on the PS2** (a local human rider's, `cRiderMetrix::LandedMonsterCombo`; the AI's and
+the other humans' show nothing):
+- the picture: the HUD's fx 50 (1.5 s) sets `f88` = 5, and `cOVStateHUD1P::onRender2D` case 0x32 draws the HUD bank's
+  icon 24, the orange "MONSTER TRICK" bitmap, at element 0x4C (320, 190: the screen's upper middle) while it lasts;
+- the trick's name (fx 0: "Da Housecat" and the like) stays where every trick's name is: `renderMultiText` in the FE
+  font (`mpFEFont`) at element 0x1D (320, 450, scale 0.7, yellow, bottom pivot), the overlay the issue means;
+- the sound: `cSSXAudio::SpeakArcadeUberMilestone(8)`, speech event 8499, AUDIO.md "A monster trick's speech". No
+  slow motion, camera change or music change.
+
+**With the row on** (the hooks `monster_trick_hud`, `arcade_milestone`, `speech_play`, `snd_update`; pc/hooks.tsv):
+- the picture is not drawn; "MONSTER TRICK" is drawn by the same `renderMultiText` with element 0x1D's definition
+  (the FE font, its colour, scale, layer and the HUD's grouped anchoring), one line above the trick's name (its
+  wrapped lines counted as renderMultiText wraps them), for the effect's 1.5 s, fading over its last fifth;
+- the speech fades out over 40 ms from 650 ms into it, before the voice-over (770 ms). AUDIO.md has the method.
+
+**The other reading.** "The overlay font that the monster trick overlay uses" could mean the HUD's big stroked
+pop-out font (element 0x3A: KNOCKOUT, TIMES UP; RACE.md 13.3 names MONSTER TRICK there too, but the race HUD's
+MONSTER TRICK is the bitmap): the words in that font, smaller and off the middle. The trick name's overlay fits the
+issue's trick text away from the middle better, and is the quieter of the two.
+
+**Presentation only.** Two lockstep Snow Jam races with monster tricks forced from race tick 1,400 (a diag patch,
+not landed), the row off and on: every simulation column of the state hashes identical over 6,000 ticks (rand.bx,
+the presentation stream, varies between two runs with the row off as well); the sync test (`SSX3_SYNCTEST=8`, every
+second rollback mispredicted) across two forced monster tricks with the row on: 0 failures over 2,571 rollbacks, the
+speech cut once per trick (the sound seam replays it once); the classic race identical at -O0 and -O2; the Snow Jam
+loopback race (tools/online/track_check.sh --retail, the row on): 535 hashes checked, 0 bad. **Proof:** the round's
+scratch backup, final/shots (the same monster trick before and after, video with sound, the Windows build at -O2;
+the two runs' state hashes identical in every column).
