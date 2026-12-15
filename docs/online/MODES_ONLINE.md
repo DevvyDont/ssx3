@@ -685,6 +685,7 @@ The user's D2 / D3 / D7 (§6.2) on the game and server side; round OL1b's lobby 
   server's newest closed tick + 32 on every machine (FRAME's end tick); between heats at once (a goodbye with
   kNetByeHostEnd). Every machine logs the results so far ("race N match: ... ended by the host") and leaves for the
   lobby / menus. The descriptor's `end T` is the offline stand-in; SSX3_NET_END_AT=T a client's (the host's Yes).
+  Round FRC (12.8): a rollback that re-simulated the Yes ran the game's own Quit, the 0.8.1 crash; fixed.
 - **Protocol 10:** START carries the heat and its first tick; READY the heat whose barrier the client is at (0: a
   keep-alive between heats); FRAME the end tick; kNetMsgEndReq; Bye's reason (SESSION.md §29).
 
@@ -1256,6 +1257,60 @@ The record now takes the update's own decision (`IsStreamPaused` at `update_end`
 | Loopback, 6 humans, the hub run (290 s: rider 0 past ERA5 at ~16,170; commits of 5, 1 and 2 sections) | 0 bad hashes (579 a client), 0 desyncs, no crash to race tick 17,400; 18 fences, 18 commits |
 | hub_check, 6 humans (Windows -O0; riders apart, their locations over six sets: the hubs 17-21 at 2,400; no end) | PASS: to the 600 s timer (race tick 36,000), 0 bad hashes (1,199 a client); the commits' scripts at one AI tick on all 7 processes (635, 2,468, 4,235, 21,159) |
 | fmt / pun / override / cc / determinism audit / trap / odr / classic -O0 and -O2 / layout | as the base (pun 91 283 55 0 1; cc 11764 159 142 12 7029 0 0, the base's sites); classic identical 3,000 ticks |
+
+### 12.8 The host's End match after a rollback: the 0.8.1 crash (round FRC, 2026-12-15)
+
+**The crash.** The user hosted a 3-rider Free Ride on a Track Packs course (0.8.1, Windows), opened the pause menu
+after about 9 minutes and chose End match, Yes. The client crashed on the front end's loading screen:
+`cOVStateManager_pauseOverlayActive` (it reads `SSXApp->Game->UI`, the game gone) < `PcNetUiFade`
+(pc/net/pause.cpp) < `cUIStateStack_render2D` < `cFELoadScreen_render`, while `PcNetClientRacing()` was still 1.
+
+**The cause: the dialog's Yes ran twice.** The log showed it: `game state 4 -> 6 in frame 153855 (re-simulated; not
+in its first run)`. In the Yes's first run `net_end_yes` handled it (section 10's OL1a: the request to the server,
+`sEndAsk` cleared, the dialog closed). A correction then rolled back to a frame before the Yes. The dialog is in the
+rollback set and came back, and its re-simulated frame read the same recorded pad, so Yes was pressed again. But
+`sEndAsk` is this process's own static, outside the rollback set, so it was still 0. The hook let the game's own Quit
+run (`cOVTemplate_Dialog::onWidgetEvent`, type 1: `cGame_exit`). The game went to the front end behind the session's
+back: no goodbye, no `PcRaceLeave`, the client still "racing". The loading screen's UI fade then asked the pause
+menu through the game that was gone. It needs only the host's End match through the dialog and a rollback whose
+re-simulation spans the Yes's frame (likely online: the user's client rolled back about 30 times in 600 ticks).
+The course, the event, how long the ride lasted and the earlier menus don't matter.
+
+**Why the checks missed it.** hub_check's End match (`--end S`, rounds OL1b / OF2) is the stub's `end` command,
+and `SSX3_NET_END_AT` sends the request directly. Neither presses the dialog's Yes, so there was nothing for a
+rollback to re-simulate.
+
+**The fix (pc/net/pause.cpp only; src untouched):**
+- `EndAsked`: in a re-simulated frame, a Quit dialog (type 1) while the host races is End match's. Online, the pause
+  menu's Quit leaves at once (`pause_quit`, no dialog), so End match's is the only Quit dialog. `net_end_title` and
+  `net_end_yes` answer as in the first run. The request goes only from first runs.
+- `MenuOpen`: `PcNetUiFade` and `PcNetPauseNeutral` ask `cOVStateManager_pauseOverlayActive` only while
+  `SSXApp->Game` and its UI exist. The other per-frame and render hooks that reach the game (`PcNetHudUnder`,
+  `PcNetHudRender`, `PcNetSpectateRender`, `PcNetFreeRidePromptRender`, spectate's input) already check it;
+  `PcNetUiFade` was the one hole.
+- Should the client stop counting as racing once the game is torn down? Every leave the session knows of (Quit,
+  the host's end, a free ride's end, the results) ends the session first (`PcNetClientQuit`: mode off). The game's
+  own Quit in a re-simulated frame was the one way to the front end that skipped it, and it is gone now. Making
+  `PcNetClientRacing` also need `SSXApp->Game` would be extra hardening, not needed for 0.8.2.
+
+**The test knob.** `SSX3_PAUSE_KEYS` (with `SSX3_PAUSE_AT=T`; pc/net/pause.cpp) presses keys in the pause menu, 45
+ticks apart, starting 120 ticks after the START (a press 60 ticks after it was lost while the menu opened): `U D L
+R` the d-pad, `X` Cross and `O` Circle (held 8 samples). `B` asks for a rollback to the tick before the previous
+key's press, 3 ticks after it. `DDXUXB` is the host's End match, the dialog's Yes (it preselects No), then a
+re-simulation of the Yes. The client must be the descriptor's host (`host 0`). The runs below had no ride script,
+so the rider stood still.
+
+**Tests** (Linux -O2, the server and ONE client, the other human slot the server's bot, plain UDP, lat 40 / jit 10;
+the client pauses at race tick 1200 and runs `DDXUXB`; "before" = fork main + the knob, "after" = + the fix):
+
+| Run | Before | After |
+| --- | --- | --- |
+| Free Ride, the backcountry (location 14) | the Yes re-simulated, the game's Quit in it, crash at 0x48 (the user's stack) | the Yes re-simulated twice and handled, the match ends at the server's tick, back to the menus, both exit 0 |
+| Free Ride, Track Packs' Tricky course TRK_PIPE (location 22, the user's) | the same crash; 2 `SYNC TEST FAILED` lines (the re-simulated frames' ticks), as in the play-test log | the same as the backcountry: handled, the end, the menus, exit 0 |
+| Race, Snow Jam (location 0, 4 AI) | the same crash | the same: handled, the end, the menus |
+| Slopestyle Jam, 2 heats (location 6; ended in heat 1) | the same crash | the same: handled, the end, the menus |
+| Static and build gates (the fix's final builds: win32 target -O2 and -O0, server) | | all link; fmt 0 SHORT; override 0 findings (209 hooks); pun 91 283 55 0 1 and abi `0 0 0 0 0 0 540 50` (main's); trap 0; ODR 0 outside the baseline; determinism audit OK (linux, win32); elf_check byte-identical |
+| classic_check -O2 and -O0, net_selftest (the fix's final builds) | | classic identical (3,000 race ticks, both); net_selftest PASSED (0 failed checks) |
 
 ## 13. Jam: each rider's own pickups on SSX 3's courses (round JP, 2026-12-08)
 
