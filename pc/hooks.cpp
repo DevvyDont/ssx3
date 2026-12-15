@@ -60,8 +60,10 @@
 // net_podium, net_podium_load, net_podium_anchor (pc/net/podium.cpp, rounds PO and MP).
 // net_heat_standings, net_heat_standings_focus (pc/net/match.cpp, round HR).
 // net_tracker_rider (pc/net/spectate.cpp, round SU).
-// arcade_milestone, speech_play, snd_update, monster_trick_hud (pc/monstertricks.cpp, round MT).
-// Hooks shared by several features dispatch here: tick_input and tick_end.
+// arcade_milestone, speech_play, monster_trick_hud, monster_speech, trick_name_hud (pc/monstertricks.cpp, rounds MT
+// and AU2).
+// player_reset_sound (pc/freeridemusic.cpp, round AU2).
+// Hooks shared by several features dispatch here: tick_input, tick_end and snd_update.
 #include "net/format.h"
 #include "net/jampickups.h"
 #include "net/freeride.h"
@@ -77,6 +79,8 @@ extern "C" void PcTracksTickInput(struct cGame* game);  // pc/tracks/race.cpp
 extern "C" void PcTracksSoundsTick(struct cGame* game); // pc/tracks/sounds.cpp
 extern "C" void PcTracksCameraTick(struct cGame* game); // pc/tracks/tubecam.cpp
 extern "C" void PlatCheatsTick(int resimulated);        // host/plat/cheats.cpp
+extern "C" void PcMonsterTricksSndUpdate(struct cSSXAudio* audio);  // pc/monstertricks.cpp
+extern "C" void PcFreeRideMusicSndUpdate(struct cSSXAudio* audio);  // pc/freeridemusic.cpp
 
 /**
  * tick_input (cGame::update, just before cAI::update): the console's rider changes kept by tick, so the replay makes
@@ -136,4 +140,16 @@ extern "C" void PcHook_tick_end(struct cGame* game)
     PcStateHashTickEnd(game);
     PcRaceTickTablesOut();      // a results tick's tables, after its hash (pc/net/race.cpp, round RP1)
     PcRaceTickEnd(game);
+}
+
+/**
+ * snd_update (cSSXAudio::Update, its first statement: each audio update, before the streams' volumes are applied): a
+ * monster trick's sting, its level and fade (pc/monstertricks.cpp, rounds MT and AU2), then the next song a Free
+ * Ride reset asked for (pc/freeridemusic.cpp, round AU2). Inside the sound subsystem's own call: presentation only.
+ * @param audio the audio system
+ */
+extern "C" void PcHook_snd_update(struct cSSXAudio* audio)
+{
+    PcMonsterTricksSndUpdate(audio);
+    PcFreeRideMusicSndUpdate(audio);
 }

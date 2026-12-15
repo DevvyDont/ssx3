@@ -4582,6 +4582,8 @@ void cSSXAudio::PlayerResetEvent(cRider* obj)
     bool ok = obj->mIsHuman && obj->mIsLocal;
     if (ok && cSSXAudio_ReplayMode(this) == 0) {
         sndA220AddVoice(this, 0, 123, 5);
+        // PC: in Free Ride, a reset moves the music to the next song (pc/freeridemusic.cpp)
+        PC_HOOK(player_reset_sound, (struct cSSXAudio*)this, (struct cRider*)obj);
     }
     WipeoutSlideEnd(obj);
     WipeoutTumbleEnd(obj);
@@ -9821,6 +9823,8 @@ void cSSXAudio::SpeakArcadeUberMilestone(cRider* obj, int ev)
     int done = obj->mFinishTime >= 0.0f;
     if (done) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
+    // PC: subtle monster tricks: a monster trick's sting at once, on a stream of its own (pc/monstertricks.cpp)
+    if (PC_HOOK_HANDLED(monster_speech, (struct cSSXAudio*)this, ev)) return;
     if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8499, 0, 0xC, 0, 0, 0.0f) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8499), 1, ev);
         PC_HOOK(arcade_milestone, ev); // PC: a monster trick's speech, cut short (pc/monstertricks.cpp)

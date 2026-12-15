@@ -525,6 +525,11 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                         break;
                     case 0:
                         if (currRenderFlags & 0x4000) {
+                            // PC: subtle monster tricks: a monster's name in the MONSTER TRICK picture's orange
+                            // (pc/monstertricks.cpp)
+                            if (PC_HOOK_HANDLED(trick_name_hud, (struct cOVStateHUD1P*)vself,
+                                                (struct tHUDDef*)pHUDDef, (int)RiderIndex, s))
+                                break;
                             renderMultiText_C3F8(self, (void*)self->bank428, pHUDDef, 0x1D, s, RiderIndex, 0);
                         }
                         break;

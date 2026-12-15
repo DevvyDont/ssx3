@@ -101,6 +101,7 @@ extern "C" int atoi(const char* s);
 extern "C" void* cPathSys_getStartpoint(void* paths, int type, int id);
 extern "C" void PcNetClientQuit(const char* why);   // pc/net/netgame.cpp (a no-op off a client)
 extern "C" int PcNetIsServer(void);                 // pc/net/netgame.cpp
+extern "C" void PcFreeRideMusicReset(const char* why);  // pc/freeridemusic.cpp (round AU2)
 extern "C" int cPauseState_Flags;               // the watchdog's view of what stops a tick
 extern "C" int cPauseState_Stack[];
 extern "C" int cPauseState_StackIdx;
@@ -811,6 +812,8 @@ void Respawn(cGame* game, int r)
     if (!Quiet())
         HostLog("freeroam", "AI tick %d: rider %d resets to the %s (its reset button at a finish zone; the run "
                 "before: %d points; from location %d)", game->AI->AITick, r, Course() ? "gate" : "start", points, was);
+    if (!Quiet() && rider->mIsHuman && rider->mIsLocal)
+        PcFreeRideMusicReset("finish-zone reset");  // round AU2: the next song (pc/freeridemusic.cpp)
 }
 
 /**
