@@ -138,6 +138,7 @@ enum {
     kHoldSliceUs = 10000,       ///< a frame waits this long inside the hook before it is skipped (drawn, no tick)
     kNoticeAfterMs = 300,       ///< a hold this long shows the notice (shorter ones are hitches)
     kSilentMs = 500,            ///< nothing received for this long: the notice says the connection is lost
+    kEndSilentMs = 1500,        ///< round DC2: at a settled end (EndSettled), a server silent this long has ended
     kFastDrawEvery = 16,        ///< while fast-forwarding, one picture in this many is drawn
     kFailShowMs = 8000,         ///< a refused client shows why this long, then exits
     kReconShowFrames = 30,      ///< round N3E: frames drawn with RECONNECTING... before the picture is held
@@ -1134,6 +1135,9 @@ void ServerFrame(struct cGame* game, uint64_t now)
         return;
     }
     if (ServerHeat(game, now)) {
+        // round DC2: a heat's last frames again to a client that lost them (once a tick period at most): no tick
+        // closes until the next heat's start, and a client short of the heat's end held under RECONNECTING to it
+        PcNetServerResend(g.srv, now);
         return;                     // round OL1a: between heats, or at the next heat's barrier: no tick to close
     }
     t = PcRaceTick() + 1;
@@ -1462,6 +1466,22 @@ void EndHold(PcNetClient* c, uint64_t now, const char* why)
 }
 
 /**
+ * Round DC2: this client's race has a settled end: its game flow is at the finish line (pc/net/race
+ * PcRaceAtFinishLine; in a Race every human has crossed and the results gate released a confirmed finish tick), in the
+ * match's last heat (a heat with a next one ends in the lockstep and goes on: ClientHeat), and not a free ride (whose
+ * finish zones bring the finish line on every lap). From there to the race's end the places stand and no rider's pad
+ * reaches the simulation (pc/net/race PcRaceTickInput: a finished rider's pad is neutral), so the ticks left need no
+ * frame from the server: the newest confirmed inputs predict them as they were. A server silent for kEndSilentMs here
+ * has ended the race (its last frames and goodbyes lost: DC1's run5, the player's 0.8.1 race): Hold takes it as its
+ * goodbye.
+ */
+bool EndSettled(const PcNetClient* c)
+{
+    return g.started && c->finished && !PcNetFreeRideOn()
+           && (PcNetMatchHeats() < 2 || PcNetMatchHeat() >= PcNetMatchHeats() || PcNetMatchEnded());
+}
+
+/**
  * Holds the frame that would begin tick @p t while the session says so (the prediction at the ring's reach; catching
  * up or watching, the tick's frame not here yet). The frame waits here up to kHoldSliceUs, polling and acknowledging;
  * if the hold goes on, the frame is skipped (pc/net/race PcRaceSkipFrame: no tick, no ring point, its picture drawn
@@ -1493,11 +1513,24 @@ int Hold(PcNetClient* c, int t, uint64_t* now)
         EndHold(c, *now, "frames came");
         return 0;
     }
+    const bool settled = EndSettled(c);
+    if (settled && *now - c->lastRecvNs >= (uint64_t)kEndSilentMs * 1000000ull) {
+        // round DC2: the race's end is settled and the server has gone quiet: its end, as a goodbye would say (the
+        // ticks left run on the newest confirmed inputs, then the podium and the results), not a 10 s hold, then
+        // "Lost the race server ... No result counts" for a run the server had counted
+        fprintf(stderr, "[net] client: the server is silent %u ms past the race's settled end (confirmed to race tick "
+                "%d, the race at %d): taken as its goodbye\n", (unsigned int)((*now - c->lastRecvNs) / 1000000ull),
+                c->confirmed, t - 1);
+        c->state = kNetEnded;
+        EndHold(c, *now, "the server's end taken as its goodbye");
+        return 0;
+    }
     if (*now - g.holdNs >= (uint64_t)kHoldMaxMs * 1000000ull) {
         EndHold(c, *now, "gave up");
         return 0;
     }
-    if (*now - g.holdNs >= (uint64_t)kNoticeAfterMs * 1000000ull) {
+    if (*now - g.holdNs >= (uint64_t)kNoticeAfterMs * 1000000ull && !settled) {
+        // (round DC2: none at a settled end: its short wait ends in the podium, not in a lost connection)
         Notice(*now - c->lastRecvNs >= (uint64_t)kSilentMs * 1000000ull ? 2 : 1);
     }
     g.holdSkips++;
@@ -2325,6 +2358,7 @@ void Finish(const char* when)
         PcInputLogFree(&sLog.rp);
     }
     if (g.srv) {
+        PcNetServerEndRepeat(g.srv, g.endBye ? kNetByeHostEnd : 0);    // round DC2: the end said again (~0.45 s)
         WriteInputLog(when);        // round L4: the race's input log (SSX3_NET_INPUT_LOG)
         PcNetServerReport(g.srv, line, sizeof line);
         fprintf(stderr, "[net] server at tick %d: %s\n", g.lastClosed, line);

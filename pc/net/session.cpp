@@ -1033,6 +1033,44 @@ void PcNetServerBye(PcNetServer* s, int reason)
     PcNetFlush(&s->tr, ~0ull);
 }
 
+void PcNetServerEndRepeat(PcNetServer* s, int reason)
+{
+    static const unsigned int kAtMs[] = {0, 100, 250, 450};    // from the first; the exit follows the last
+    unsigned char buf[64];
+    const uint64_t t0 = PlatNetNowNs();
+    int i, r, n = 0;
+    for (i = 0; i < kNetMaxClients; i++) {
+        n += s->cl[i].used;
+    }
+    if (!n) {
+        return;                     // nobody to tell (a refused descriptor, a load nobody joined)
+    }
+    for (r = 0; r < (int)(sizeof kAtMs / sizeof kAtMs[0]); r++) {
+        uint64_t now = PlatNetNowNs();
+        while (now < t0 + kAtMs[r] * 1000000ull) {
+            PlatNetSleepUs(2000);
+            now = PlatNetNowNs();
+            PcNetServerPoll(s, now);    // the acknowledgements (fewer frames to send again), a client's goodbye
+        }
+        for (i = 0; i < kNetMaxClients; i++) {
+            PcNetServerClient* c = &s->cl[i];
+            if (c->used) {
+                PcNetBuf b;
+                PcNetClock k = SrvClock(c, now);
+                if (c->started && c->frameAck < s->lastClosed) {
+                    SrvSendFrames(s, c, now);   // the frames it has not acknowledged, to the last closed tick
+                }
+                PcNetBufInit(&b, buf, sizeof buf, 0);
+                SrvSend(s, c, buf, PcNetWriteBye(&b, &k, reason), now);
+            }
+        }
+        PcNetFlush(&s->tr, ~0ull);
+    }
+    fprintf(stderr, "[net] server: the end said %d times over %u ms (the frames not acknowledged and a goodbye%s to "
+            "each of %d clients)\n", r, (unsigned int)((PlatNetNowNs() - t0) / 1000000ull),
+            reason == kNetByeHostEnd ? ", the host's end" : "", n);
+}
+
 int PcNetServerLoadDue(const PcNetServer* s, uint64_t nowNs)
 {
     return (s->loadDeadlineNs && nowNs >= s->loadDeadlineNs) || (s->loadCapNs && nowNs >= s->loadCapNs);

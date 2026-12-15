@@ -227,6 +227,17 @@ void PcNetServerHash(PcNetServer* s, int tick, uint64_t hash, const uint32_t* gr
 /** Ends the race at @p tick (the frames say so; the clients stop after it). */
 void PcNetServerEnd(PcNetServer* s, int tick);
 
+/**
+ * Round DC2: the race's end said again before the exit (call it before PcNetServerShutdown). A race server ends a race
+ * in one instant (its last frames, three goodbyes, the exit), and a finished client runs a round trip and a few ticks
+ * behind it on confirmed frames: one loss of that instant (DC1: a 0.3 s blip) left the client held at its finish line
+ * for 10 s, then "Lost the race server" with no podium and no results. So at 0, 100, 250 and 450 ms every client is
+ * sent the frames it has not acknowledged and a goodbye (@p reason: 0, or kNetByeHostEnd after the host's end), the
+ * socket polled between; about 0.45 s more to the exit (the hub reads the standings line logged before it and keeps
+ * the race's port until the process is gone). No client: returns at once.
+ */
+void PcNetServerEndRepeat(PcNetServer* s, int reason);
+
 /** Says goodbye to every client and closes the socket. */
 void PcNetServerShutdown(PcNetServer* s);
 
