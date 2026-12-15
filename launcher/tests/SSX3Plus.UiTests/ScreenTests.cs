@@ -1,7 +1,8 @@
 // DESIGN.md 8.2 test 3 (Linux, headless): Home, Settings (General, About), "game running", "already open" and the
 // notices rendered off screen by Avalonia's headless platform with Skia, each frame's pixels hashed and compared with
 // goldens.txt (launcher/build.sh goldens accepts new ones; the PNGs go to SSX3PLUS_SHOTS); the focus paths by the
-// pad's actions and by the keyboard.
+// pad's actions and by the keyboard. Round L1b: Home's Track Packs panel (the packs, a conversion, the pictures),
+// Settings > Discs and Track Packs, the first start's offer, Remove's notice.
 using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Headless;
@@ -40,6 +41,13 @@ sealed class Recorder : ILauncherActions
     public void LeaveLink() => Calls.Add("leave link");
     public void Unlink() => Calls.Add("unlink");
     public void DeleteOldGame() => Calls.Add("delete old game");
+    public void PackAction(PackDef pack, PackDo what) => Calls.Add($"pack {what} {pack.Id}");
+    public void FinishNextTime() => Calls.Add("finish next time");
+    public void ChooseDisc(string key) => Calls.Add("choose " + key);
+    public void DropDisc(string path) => Calls.Add("drop " + path);
+    public void SearchDiscs() => Calls.Add("search");
+    public void FirstRunAnswer(bool now) => Calls.Add(now ? "offer now" : "offer later");
+    public void MakePictures() => Calls.Add("pictures");
 }
 
 public sealed class ScreenTests
@@ -65,6 +73,32 @@ public sealed class ScreenTests
         };
         change?.Invoke(m);
         return m;
+    }
+
+    // Round L1b: the Track Packs as the screens show them (made-up paths)
+    const string Images = @"D:\Discs";
+
+    static PacksView Packs(PackState tricky, PackState og, PackJobKind job = PackJobKind.None, string head = "",
+                           string body = "", double? progress = null, string message = "",
+                           PackJob trickyJob = PackJob.None, PackJob ogJob = PackJob.None) =>
+        new(true, [new PackRow(PackDef.Tricky, tricky, tricky == PackState.NotAdded ? 0 : tricky == PackState.Partial
+                                   ? 4 : 11, tricky == PackState.Ready ? 402 : 0, "SSX Tricky (USA).iso", false,
+                               trickyJob, false),
+                   new PackRow(PackDef.Og, og, og == PackState.NotAdded ? 0 : og == PackState.Partial ? 4 : 9,
+                               og == PackState.Ready ? 214 : 0,
+                               "SSX (USA).cue", false, ogJob, false)],
+            job, head, body, progress, "", message, false, false);
+
+    static DiscsView Discs(bool og = true) =>
+        new($@"{Images}\SSX 3 (USA).iso", new DiscFound($@"{Images}\SSX Tricky (USA).iso", DiscFrom.FoundBeside, false),
+            og ? new DiscFound($@"{Images}\SSX (USA)\SSX (USA).cue", DiscFrom.Remembered, false)
+               : new DiscFound(null, DiscFrom.None, false), false);
+
+    static void PacksModel(ScreenModel m, PacksView p, bool og = true)
+    {
+        m.Packs = p;
+        m.Discs = Discs(og);
+        m.PacksDir = @"C:\Users\Rider\AppData\Local\SSX3\TrackPacks";
     }
 
     static void Tick()
@@ -169,6 +203,28 @@ public sealed class ScreenTests
                 ["ssx3.exe", "SOURCE_OFFER.txt", "prompts\\", "converter\\", "licenses\\"])), null),
             ("27_notice_old_game_left", Model(m => m.Notice = Notice.OldGameLeft(["ssx3.exe"])), null),
             ("28_notice_welcome", Model(m => m.Notice = Notice.EarlierKept()), null),
+            // round L1b: the Track Packs
+            ("29_home_packs_ready", Model(m => PacksModel(m, Packs(PackState.Ready, PackState.Ready))), null),
+            ("30_home_packs_converting", Model(m => PacksModel(m, Packs(PackState.NeedsUpdate, PackState.NeedsUpdate,
+                PackJobKind.Converting, "Converting SSX Tricky", "Elysium Alps: 4 of 11 courses, from your own disc. "
+                + "SSX (2000) next.", 3 / 11.0,
+                trickyJob: PackJob.Converting, ogJob: PackJob.Waiting))), null),
+            ("31_home_packs_pictures", Model(m => PacksModel(m, Packs(PackState.Ready, PackState.Ready,
+                PackJobKind.Pictures, "Making the course pictures", "2 of 20 courses, drawn hidden from your own disc.",
+                1 / 20.0))), null),
+            ("32_settings_discs", Model(m => PacksModel(m, Packs(PackState.Ready, PackState.NotAdded), og: false)),
+                w => w.ShowScreen(Screen.Settings, tab: SettingsTab.Discs)),
+            ("33_settings_packs", Model(m => PacksModel(m, Packs(PackState.Ready, PackState.Partial,
+                message: "SSX (2000): 4 of 9 courses are here; the rest converts at the next start."))),
+                w => w.ShowScreen(Screen.Settings, tab: SettingsTab.Packs)),
+            ("34_offer", Model(m => {
+                PacksModel(m, Packs(PackState.NotAdded, PackState.NotAdded), og: false);
+                m.FirstRun = true;
+            }), null),
+            ("35_notice_remove", Model(m => {
+                PacksModel(m, Packs(PackState.Ready, PackState.Ready));
+                m.Notice = Notice.ConfirmRemove(PackDef.Og);
+            }), null),
         };
         var got = await HeadlessApp.Session.Dispatch(() => {
             var hashes = new List<string>();
@@ -320,6 +376,64 @@ public sealed class ScreenTests
             }
             Assert.Equal("RowSource RowCheckNow RowVerify RowLink Notice0 RowSource", string.Join(' ', path));
             Assert.Equal(["unlink"], r.Calls);
+            w.Close();
+
+            // Round L1b: Home's Track Packs button; Settings > Track Packs: the rows, Remove beside a pack and its
+            // notice; a pack's action; the offer's buttons, Back = Later
+            r = new Recorder();
+            var pm = Model(m => PacksModel(m, Packs(PackState.Ready, PackState.Partial)));
+            w = Open(pm, r);
+            path = [w.FocusedName];
+            foreach (var a in new[] { PadAction.Down, PadAction.Select, PadAction.Right, PadAction.Down, PadAction.Left,
+                                      PadAction.Select, PadAction.Right, PadAction.Select, PadAction.Select }) {
+                w.Do(a);
+                Tick();
+                path.Add(w.FocusedName);
+            }
+            Assert.Equal("PlayButton PacksButton RowPackTricky RemoveTricky RemoveOg RowPackOg RowPackOg RemoveOg "
+                         + "Notice0 RowPackTricky", string.Join(' ', path));
+            Assert.Equal(["pack Convert ssx", "pack Remove ssx"], r.Calls);
+            w.Do(PadAction.TabLeft);
+            Tick();
+            Assert.Equal("RowDiscIso", w.FocusedName);
+            w.Do(PadAction.Down);
+            w.Do(PadAction.Select);
+            Assert.Equal(["pack Convert ssx", "pack Remove ssx", "choose tricky"], r.Calls);
+            w.Close();
+
+            // A conversion: PLAY NOW plays (the session stops the work first); the panel's Finish next time
+            r = new Recorder();
+            w = Open(Model(m => PacksModel(m, Packs(PackState.NeedsUpdate, PackState.NotAdded, PackJobKind.Converting,
+                "Converting SSX Tricky", "4 of 11", 0.3, trickyJob: PackJob.Converting))), r);
+            w.Do(PadAction.Down);
+            w.Do(PadAction.Select);
+            w.Do(PadAction.Up);
+            w.Do(PadAction.Select);
+            Assert.Equal(["finish next time", "play"], r.Calls);
+            w.Close();
+
+            r = new Recorder();
+            var om = Model(m => {
+                PacksModel(m, Packs(PackState.NotAdded, PackState.NotAdded));
+                m.FirstRun = true;
+            });
+            w = Open(om, r);
+            path = [w.FocusedName];
+            foreach (var a in new[] { PadAction.Right, PadAction.Right, PadAction.Up, PadAction.Settings,
+                                      PadAction.Back }) {
+                w.Do(a);
+                Tick();
+                path.Add(w.FocusedName);
+            }
+            Assert.Equal("OfferConvert OfferChoose OfferLater OfferLater OfferLater OfferLater",
+                         string.Join(' ', path));
+            Assert.Equal(["offer later"], r.Calls);
+            w.Do(PadAction.Left);
+            w.Do(PadAction.Select);                         // Choose discs...: later, then Settings > Discs
+            Tick();
+            Assert.Equal(["offer later", "offer later"], r.Calls);
+            Assert.Equal(Screen.Settings, w.CurrentScreen);
+            Assert.Equal("RowDiscIso", w.FocusedName);
             w.Close();
 
             // Back on Home quits; on "already open" the only button quits

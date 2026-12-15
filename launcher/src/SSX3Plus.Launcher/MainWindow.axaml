@@ -1,6 +1,7 @@
 <!-- The launcher's window (notes/launcher/DESIGN.md 4.5, 8.2; the mockups in ~/ssx-scratch-backup/ld3/final/mockups/):
-     the top bar with the SSX3+ brand, the online status and the version; Home, Settings (General, About), Link this
-     PC (L1d), the "already open" screen and the notice layer (the outcome of a game run); the prompt bar. Laid out
+     the top bar with the SSX3+ brand, the online status and the version; Home, Settings (General, Updates,
+     Discs, Track Packs, About), Link this PC (L1d), the first start's Track Packs offer (L1b), the "already open"
+     screen and the notice layer (the outcome of a game run); the prompt bar. Laid out
      at 1280 x 720 and scaled as a whole (a Viewbox): the UI keeps its proportions at 1280 x 800 and full screen. The
      texts are set by MainWindow.axaml.cs from the ScreenModel. -->
 <Window xmlns="https://github.com/avaloniaui"
@@ -106,10 +107,42 @@
               </Grid>
             </StackPanel>
           </Panel>
+          <!-- Round L1b: the Track Packs (DESIGN.md 1.2): each pack's state, or the work running (a conversion, the
+               course pictures) with its progress and Finish next time -->
+          <Panel Name="PacksPanel" Margin="0,16,0,0" IsVisible="False">
+            <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+                       TopLight="{StaticResource TopLight}" />
+            <StackPanel Margin="26,16,26,20">
+              <DockPanel>
+                <Button Name="PacksButton" DockPanel.Dock="Right" Theme="{StaticResource HubButton}"
+                        VerticalAlignment="Center" />
+                <TextBlock Classes="h2" Text="Track Packs" VerticalAlignment="Center" />
+              </DockPanel>
+              <StackPanel Name="PacksLines" Margin="0,6,0,0" Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <Ellipse Name="PackDotTricky" Width="11" Height="11" VerticalAlignment="Center" />
+                  <TextBlock Name="PackLineTricky" FontSize="16" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <Ellipse Name="PackDotOg" Width="11" Height="11" VerticalAlignment="Center" />
+                  <TextBlock Name="PackLineOg" FontSize="16" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Name="PacksJob" Margin="0,6,0,0" IsVisible="False">
+                <TextBlock Name="PacksJobHead" FontWeight="SemiBold" FontSize="17" Foreground="{StaticResource Warn}" />
+                <TextBlock Name="PacksJobBody" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <Panel Name="PacksBar" Height="8" Margin="0,10,0,0">
+                  <Rectangle Fill="#33FFFFFF" />
+                  <Rectangle Name="PacksFill" Fill="{StaticResource Orange}" HorizontalAlignment="Left" Width="0" />
+                </Panel>
+              </StackPanel>
+              <TextBlock Name="PacksNote" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="0,6,0,0" />
+            </StackPanel>
+          </Panel>
         </StackPanel>
       </Panel>
 
-      <!-- Settings (mockup 04): General and About in L1a, Updates in L1c2; Discs and Track Packs come with L1b -->
+      <!-- Settings (mockup 04): General and About in L1a, Updates in L1c2, Discs and Track Packs in L1b -->
       <Panel Name="SettingsScreen" IsVisible="False">
         <StackPanel Margin="32,84,32,0" VerticalAlignment="Top">
           <TextBlock Classes="h1" Text="Settings" />
@@ -119,6 +152,12 @@
             </Border>
             <Border Name="TabUpdatesBox" Padding="22,6,22,9" BorderThickness="0,0,0,2">
               <TextBlock Name="TabUpdates" Classes="tab" Text="Updates" />
+            </Border>
+            <Border Name="TabDiscsBox" Padding="22,6,22,9" BorderThickness="0,0,0,2">
+              <TextBlock Name="TabDiscs" Classes="tab" Text="Discs" />
+            </Border>
+            <Border Name="TabPacksBox" Padding="22,6,22,9" BorderThickness="0,0,0,2">
+              <TextBlock Name="TabPacks" Classes="tab" Text="Track Packs" />
             </Border>
             <Border Name="TabAboutBox" Padding="22,6,22,9" BorderThickness="0,0,0,2">
               <TextBlock Name="TabAbout" Classes="tab" Text="About" />
@@ -193,6 +232,77 @@
                   <TextBlock Grid.Column="1" Classes="rowvalue" TextWrapping="Wrap"
                              Text="The release zip from the website (works offline)" />
                   <TextBlock Grid.Column="2" Classes="rowvalue" Text="Choose zip..." />
+                </Grid>
+              </Button>
+            </StackPanel>
+            <!-- Round L1b: the disc images (disc.ini: the game reads them; the converter reads the packs' discs) -->
+            <StackPanel Name="DiscsRows" Margin="0,2,0,6" IsVisible="False">
+              <Button Name="RowDiscIso" Theme="{StaticResource RowButton}">
+                <Grid ColumnDefinitions="318,*,Auto">
+                  <TextBlock Classes="rowlabel" Text="SSX 3" />
+                  <TextBlock Grid.Column="1" Name="DiscIsoValue" Classes="rowvalue" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Choose..." />
+                </Grid>
+              </Button>
+              <Button Name="RowDiscTricky" Theme="{StaticResource RowButton}">
+                <Grid ColumnDefinitions="318,*,Auto">
+                  <TextBlock Classes="rowlabel" Text="SSX Tricky" />
+                  <TextBlock Grid.Column="1" Name="DiscTrickyValue" Classes="rowvalue" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Choose..." />
+                </Grid>
+              </Button>
+              <Button Name="RowDiscOg" Theme="{StaticResource RowButton}">
+                <Grid ColumnDefinitions="318,*,Auto">
+                  <TextBlock Classes="rowlabel" Text="SSX (2000)" />
+                  <TextBlock Grid.Column="1" Name="DiscOgValue" Classes="rowvalue" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Choose..." />
+                </Grid>
+              </Button>
+              <Button Name="RowDiscSearch" Theme="{StaticResource RowButton}">
+                <Grid ColumnDefinitions="318,*,Auto">
+                  <TextBlock Classes="rowlabel" Text="Find my discs" />
+                  <TextBlock Grid.Column="1" Name="DiscSearchValue" Classes="rowvalue" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="2" Name="DiscSearchChoice" Classes="rowvalue" />
+                </Grid>
+              </Button>
+            </StackPanel>
+            <!-- Round L1b: the Track Packs: each pack's state and action (Add, Update, Add the rest), Remove beside
+                 it; the course pictures; the folder -->
+            <StackPanel Name="PacksRows" Margin="0,2,0,6" IsVisible="False">
+              <DockPanel>
+                <Button Name="RemoveTricky" DockPanel.Dock="Right" Theme="{StaticResource HubButton}" Content="Remove"
+                        Margin="26,6,14,6" VerticalAlignment="Center" />
+                <Button Name="RowPackTricky" Theme="{StaticResource RowButton}">
+                  <Grid ColumnDefinitions="318,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="SSX Tricky" />
+                    <TextBlock Grid.Column="1" Name="PackTrickyValue" Classes="rowvalue" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="2" Name="PackTrickyChoice" Classes="rowvalue" />
+                  </Grid>
+                </Button>
+              </DockPanel>
+              <DockPanel>
+                <Button Name="RemoveOg" DockPanel.Dock="Right" Theme="{StaticResource HubButton}" Content="Remove"
+                        Margin="26,6,14,6" VerticalAlignment="Center" />
+                <Button Name="RowPackOg" Theme="{StaticResource RowButton}">
+                  <Grid ColumnDefinitions="318,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="SSX (2000)" />
+                    <TextBlock Grid.Column="1" Name="PackOgValue" Classes="rowvalue" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="2" Name="PackOgChoice" Classes="rowvalue" />
+                  </Grid>
+                </Button>
+              </DockPanel>
+              <Button Name="RowPictures" Theme="{StaticResource RowButton}">
+                <Grid ColumnDefinitions="318,*,Auto">
+                  <TextBlock Classes="rowlabel" Text="Course pictures" />
+                  <TextBlock Grid.Column="1" Name="PicturesValue" Classes="rowvalue" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="2" Name="PicturesChoice" Classes="rowvalue" />
+                </Grid>
+              </Button>
+              <Button Name="RowPacksFolder" Theme="{StaticResource RowButton}">
+                <Grid ColumnDefinitions="318,*,Auto">
+                  <TextBlock Classes="rowlabel" Text="Packs folder" />
+                  <TextBlock Grid.Column="1" Name="PacksFolderValue" Classes="rowvalue" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Open folder" />
                 </Grid>
               </Button>
             </StackPanel>
@@ -287,6 +397,37 @@
         </StackPanel>
       </Panel>
 
+      <!-- Round L1b: the first start's Track Packs offer (DESIGN.md 1.2): the discs found beside SSX 3's, then
+           convert now, choose the discs, or later -->
+      <Panel Name="OfferLayer" IsVisible="False">
+        <Rectangle Fill="#B8020A12" />
+        <Panel Width="760" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <c:Chamfer Cut="22" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+                     TopLight="{StaticResource TopLight}" />
+          <StackPanel Margin="34,28,34,30">
+            <TextBlock Classes="h2" FontSize="24" Text="Add the Track Packs?" />
+            <TextBlock Name="OfferBody" FontSize="17" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="26" />
+            <StackPanel Margin="0,16,0,0" Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Ellipse Name="OfferDotTricky" Width="11" Height="11" VerticalAlignment="Center" />
+                <TextBlock Name="OfferTricky" FontSize="17" TextWrapping="Wrap" MaxWidth="660" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Ellipse Name="OfferDotOg" Width="11" Height="11" VerticalAlignment="Center" />
+                <TextBlock Name="OfferOg" FontSize="17" TextWrapping="Wrap" MaxWidth="660" />
+              </StackPanel>
+            </StackPanel>
+            <TextBlock Name="OfferNote" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="0,14,0,0"
+                       LineHeight="23" />
+            <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,24,0,0">
+              <Button Name="OfferConvert" Theme="{StaticResource HubButton}" Content="Convert now" />
+              <Button Name="OfferChoose" Theme="{StaticResource HubButton}" Content="Choose discs..." />
+              <Button Name="OfferLater" Theme="{StaticResource HubButton}" Content="Later" />
+            </StackPanel>
+          </StackPanel>
+        </Panel>
+      </Panel>
+
       <!-- Another launcher holds this install (DESIGN.md 5.2): in another Windows session, or still starting -->
       <Panel Name="AlreadyScreen" IsVisible="False">
         <Panel Width="720" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -301,6 +442,13 @@
           </StackPanel>
         </Panel>
       </Panel>
+
+      <!-- Round L1b: a disc image dragged over the window -->
+      <Border Name="DropHint" IsVisible="False" Background="#D9020A12" BorderBrush="{StaticResource Orange}"
+              BorderThickness="3" Margin="24,76,24,58">
+        <TextBlock Classes="h2" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Text="Drop a disc image: SSX 3, SSX Tricky or SSX (2000)" />
+      </Border>
 
       <!-- The notice layer: a game run's outcome (DESIGN.md 5.4), or why Play can't start -->
       <Panel Name="NoticeLayer" IsVisible="False">

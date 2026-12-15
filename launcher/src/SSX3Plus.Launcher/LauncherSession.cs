@@ -2,6 +2,8 @@
 // event, running.txt, the player's settings, the online status, and Play: the game started with the launcher's
 // environment, its process held, the window hidden to the notification area (or minimized) while it runs and back
 // with the outcome when it ends. Round L1d: the link screen's actions (DESIGN.md 2.4) and their test switches.
+// Round L1b: the Track Packs work (Packs.cs) after the update work, Play stopping it first, the discs chosen or
+// dropped, and the test switches of its shots.
 using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
@@ -33,6 +35,10 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
     PadInput? _pad;
     bool _firstFrame;
     readonly UpdateController _upd;
+    readonly PacksController _packs;
+    readonly object _settingsGate = new();
+    bool _packsStarted, _quitting;
+    int _shotN;
     StartReport? _start;
 
     /// <summary>A second start that handed over to the first launcher: Main returns at once.</summary>
@@ -59,6 +65,7 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             ExitNow = true;
             ExitCode = ok ? 0 : 1;
             _upd = null!;                           // never used: Main returns at once
+            _packs = null!;
             return;
         }
 
@@ -71,6 +78,16 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         _upd = new UpdateController(_layout, _log, Model, o, version, _origin, Refresh, Quit,
                                     () => Model.GameRunning);
         _upd.LinkFinished += OnLinkFinished;
+        _packs = new PacksController(_layout, _log, Model, o, Refresh, () => Model.Settings, SavePackSettings,
+                                     () => Model.GameRunning || GameGuard.AnyRunning(_layout));
+        _packs.NoticeAsked += n => Dispatcher.UIThread.Post(() => {
+            Model.Notice = n;
+            Refresh();
+            _w?.FocusFirst();
+        });
+        _packs.Milestone += OnPacksMilestone;
+        _packs.WorkEnded += QuitIfIdle;
+        Model.PacksDir = _layout.PacksDir;
 
         // The new launcher of a self-update (DESIGN.md 2.6 step 5): its proof before the event, then the lock the
         // old one frees as it exits, then the commit.
@@ -215,6 +232,12 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             w.RequestAnimationFrame(_ => FirstFrame());
         };
         w.Closed += (_, _) => _log.Line("the window closed");
+        w.Closing += (_, e) => {                    // a conversion stops cleanly first (the rest next time)
+            if (_packs.Busy && !_quitting) {
+                e.Cancel = true;
+                Quit();
+            }
+        };
         _ = RefreshStatusAsync();
         return w;
     }
@@ -227,8 +250,13 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         _log.Line($"first frame: {Program.SinceProcessStart():F0} ms after the process started; focus "
                   + $"{_w.FocusedName}; working set {Environment.WorkingSet / 1048576} MB");
         _pad = new PadInput(() => _w.IsActive, _w.Do, _log.Line, _o.PadSelfTest);
-        if (_start is not null && !_o.PadSelfTest && !_o.AutoPlay)
+        if (_start is not null && !_o.PadSelfTest && !_o.AutoPlay) {
+            _upd.Idle = OnUpdatesIdle;
+            _upd.BeforeGameChange = () => _packs.BeforePlayAsync("an update");
+            foreach (var (key, path) in _o.ChooseDiscs)          // --choose-disc: as the file dialog would
+                _ = _packs.ChooseAsync(key, path);
             _upd.AfterStart(_start);
+        }
         if (_o.Link)
             LinkTest();
         else if (_o.Unlink)
@@ -290,12 +318,18 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
 
     /// <summary>Play (DESIGN.md 5.1): game\&lt;id&gt;\ssx3.exe from state.txt, not suspended, the launcher's
     /// environment plus SSX3_LAUNCHER and SSX3_CRASH_DIR, its process held until it ends.</summary>
-    public void Play()
+    public void Play() => Play(false);
+
+    void Play(bool afterPacks)
     {
         if (Model.GameRunning || Model.AlreadyOpen)
             return;
         if (Model.Update.Busy)
             return;
+        if (_packs.Busy && !afterPacks) {           // Play now: the conversion or the pictures stop first
+            _ = PlayAfterPacksAsync();
+            return;
+        }
         var inst = Model.Installed = Installed.Read(_layout);
         if (inst.Status != InstallStatus.Ready) {
             _log.Line($"play: not ready: {inst.Problem}");
@@ -336,6 +370,13 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         WhileGameRuns(true);
     }
 
+    async Task PlayAfterPacksAsync()
+    {
+        _log.Line("play: the Track Packs work stops first (the rest next time)");
+        await _packs.BeforePlayAsync("Play");
+        Dispatcher.UIThread.Post(() => Play(true));
+    }
+
     async Task WaitForGame(GameRun run)
     {
         var outcome = await run.WaitAsync();
@@ -349,6 +390,7 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             WhileGameRuns(false);
             if (outcome.Kind == GameEnd.UpdateRequested)
                 _upd.Act(UpdateAction.CheckNow);
+            _packs.Load();
             Refresh();
             _w?.FocusFirst();
             _ = RefreshStatusAsync();
@@ -401,6 +443,16 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
 
     public void Quit()
     {
+        if (_packs?.Busy == true && !_quitting) {   // a conversion stops cleanly (the rest next time)
+            _quitting = true;
+            _log.Line("quit: the Track Packs work stops first");
+            _ = Task.Run(async () => {
+                await _packs.BeforePlayAsync("Quit");
+                Dispatcher.UIThread.Post(Quit);
+            });
+            return;
+        }
+        _quitting = true;
         _log.Line(Model.GameRunning ? "quit (the game keeps running)" : "quit");
         if (_desktop is not null)
             _desktop.Shutdown();
@@ -550,6 +602,132 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         ShotNow();
         if (_o.ExitWhenIdle)
             Quit();
+    }
+
+    // ---- the Track Packs (round L1b) ------------------------------------------------------------------------------
+
+    // the update work is idle: the pack work starts (again after an update changed the game), else the idle quit
+    void OnUpdatesIdle()
+    {
+        if (_quitting || _lock is null)
+            return;
+        var game = Installed.Read(_layout).State?.Game ?? "";
+        if (!_packsStarted || (game != _packs.GameId && !_packs.Busy)) {
+            _packsStarted = true;
+            Model.Installed = Installed.Read(_layout);
+            _ = _packs.AfterStartAsync();
+            return;
+        }
+        QuitIfIdle();
+    }
+
+    // --exit-when-idle: the launcher quits once the update and the pack work are both idle
+    void QuitIfIdle()
+    {
+        if (_o.ExitWhenIdle && !_o.LinkTest && !_packs.Busy && !Model.Update.Busy && _packsStarted && !_quitting)
+            DispatcherTimer.RunOnce(() => {
+                if (!_packs.Busy && !Model.Update.Busy)
+                    Quit();
+            }, TimeSpan.FromMilliseconds(_o.ShotsDir is null ? 400 : 2500));
+    }
+
+    // --shots DIR: a shot at each milestone of the pack work; at its end Settings > Discs and Track Packs too;
+    // --play-now-at N: Play pressed as course N starts converting
+    void OnPacksMilestone(string name)
+    {
+        _log.Line($"packs: milestone {name}");
+        if (name == "play-now") {
+            Play();
+            return;
+        }
+        if (_o.ShotsDir is not { } dir || _w is null)
+            return;
+        DispatcherTimer.RunOnce(() => PacksShot(dir, name), TimeSpan.FromMilliseconds(350));
+        if (name == "done" && !Model.GameRunning) {
+            DispatcherTimer.RunOnce(() => _w.ShowScreen(Screen.Settings, tab: SettingsTab.Discs),
+                                    TimeSpan.FromMilliseconds(700));
+            DispatcherTimer.RunOnce(() => PacksShot(dir, "settings_discs"), TimeSpan.FromMilliseconds(1100));
+            DispatcherTimer.RunOnce(() => _w.ShowScreen(Screen.Settings, tab: SettingsTab.Packs),
+                                    TimeSpan.FromMilliseconds(1400));
+            DispatcherTimer.RunOnce(() => PacksShot(dir, "settings_packs"), TimeSpan.FromMilliseconds(1800));
+            DispatcherTimer.RunOnce(() => _w.ShowScreen(Screen.Home), TimeSpan.FromMilliseconds(2100));
+        }
+    }
+
+    void PacksShot(string dir, string name)
+    {
+        if (_w is null)
+            return;
+        Directory.CreateDirectory(dir);
+        var p = Path.Combine(dir, $"{++_shotN:00}_{name}.png");
+        _w.Shot(p);
+        _log.Line($"test: shot {Path.GetFileName(p)}");
+    }
+
+    void SavePackSettings(LauncherSettings s)
+    {
+        lock (_settingsGate) {
+            Model.Settings = s;
+            try {
+                s.Write(_layout.SettingsPath);
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+                _log.Line($"settings: not saved: {e.Message}");
+            }
+        }
+    }
+
+    public void PackAction(PackDef pack, PackDo what)
+    {
+        _log.Line($"packs: the player chose {what} for {pack.Name}");
+        if (what == PackDo.Remove)
+            _ = _packs.RemoveAsync(pack);
+        else if (what == PackDo.AskRemove) {
+            Model.Notice = Notice.ConfirmRemove(pack);
+            Refresh();
+            _w?.FocusFirst();
+        } else
+            _packs.Convert([pack], thenPictures: !_o.NoPictures);
+    }
+
+    public void FinishNextTime()
+    {
+        _log.Line("packs: the player chose Finish next time");
+        _ = _packs.FinishNextTimeAsync();
+    }
+
+    public async void ChooseDisc(string key)
+    {
+        if (_w?.StorageProvider is not { } sp)
+            return;
+        string what = key == "iso" ? "SSX 3 (USA)" : PackDef.ById(key)?.Name + " (USA)";
+        var files = await sp.OpenFilePickerAsync(new FilePickerOpenOptions {
+            Title = $"Your {what} disc image",
+            AllowMultiple = false,
+            FileTypeFilter = [new("Disc images") { Patterns = ["*.iso", "*.bin", "*.cue", "*.img"] },
+                              new("All files") { Patterns = ["*"] }],
+        });
+        if (files.Count == 1 && files[0].TryGetLocalPath() is { } path)
+            await _packs.ChooseAsync(key, path);
+    }
+
+    public void DropDisc(string path)
+    {
+        _log.Line("discs: a file dropped on the window");
+        _ = _packs.ChooseAsync(null, path);
+    }
+
+    public void SearchDiscs()
+    {
+        _log.Line("discs: the player chose Search now");
+        _ = _packs.SearchAsync();
+    }
+
+    public void FirstRunAnswer(bool now) => _packs.Offer(now);
+
+    public void MakePictures()
+    {
+        _log.Line("packs: the player chose Make now (the course pictures)");
+        _packs.MakePictures();
     }
 
     public void SaveSettings(LauncherSettings settings)

@@ -236,10 +236,21 @@ public sealed class UpdateController
         }
     }
 
+    /// <summary>Round L1b: the update work is idle (the start's work done, or an update's end): the session starts
+    /// the Track Packs work, and quits for --exit-when-idle only once that is idle too. Unset: the quit
+    /// itself.</summary>
+    public Action? Idle { get; set; }
+
+    /// <summary>Round L1b: before an update or a repair changes the game's files (the converter runs from them; the
+    /// thumbnails' run is a game): the pack work stops, the rest put off to the next start.</summary>
+    public Func<Task>? BeforeGameChange { get; set; }
+
     // --exit-when-idle (tests): nothing more to do at the start
     void IdleQuit()
     {
-        if (_o.ExitWhenIdle && !_o.LinkTest)
+        if (Idle is { } idle)
+            Dispatcher.UIThread.Post(idle);
+        else if (_o.ExitWhenIdle && !_o.LinkTest)
             Dispatcher.UIThread.Post(() => DispatcherTimer.RunOnce(_quit, TimeSpan.FromMilliseconds(400)));
     }
 
@@ -299,8 +310,7 @@ public sealed class UpdateController
                                 ActionText: "Try again"));
         } finally {
             _busy = false;
-            if (_o.ExitWhenIdle && !_o.LinkTest)
-                Dispatcher.UIThread.Post(() => DispatcherTimer.RunOnce(_quit, TimeSpan.FromMilliseconds(400)));
+            IdleQuit();
         }
     }
 
@@ -369,6 +379,8 @@ public sealed class UpdateController
 
     async Task WaitForGame()
     {
+        if (BeforeGameChange is { } stop)
+            await stop();
         if (!U.GameRunning())
             return;
         _log.Line("updates: SSX 3 is running: the update waits until it closes");
@@ -491,8 +503,8 @@ public sealed class UpdateController
             if (thenRepair)
                 await RunAsync(() => RepairAsync(bad));
         }
-        if (_o.ExitWhenIdle && !thenRepair)
-            Dispatcher.UIThread.Post(() => DispatcherTimer.RunOnce(_quit, TimeSpan.FromMilliseconds(400)));
+        if (!thenRepair)
+            IdleQuit();
     }
 
     async Task RepairAsync(IReadOnlyList<FileProblem>? bad)

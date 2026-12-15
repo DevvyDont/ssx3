@@ -1,5 +1,6 @@
 // The launcher's window: fills the screens from the ScreenModel and moves the focus (DESIGN.md 4.5's navigation):
-// (round L1d: the link screen, mockup 05, and Settings > Updates' Download access row)
+// (round L1d: the link screen, mockup 05, and Settings > Updates' Download access row; round L1b: Home's Track Packs
+// panel, Settings > Discs and Track Packs, the first start's offer, disc images dropped on the window)
 // the stick or D-pad and the arrows move it by rows of buttons, south / Enter selects, east / Esc goes back, the
 // shoulders / Q and E change tabs, north / S opens Settings; the mouse hovers and clicks. Pad presses arrive from
 // PadInput only while the window is active.
@@ -9,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
 using SSX3Plus.Core;
 using SSX3Plus.Launcher.Controls;
 using SSX3Plus.Launcher.Pad;
@@ -17,6 +19,12 @@ namespace SSX3Plus.Launcher;
 
 /// <summary>The screens a window shows.</summary>
 public enum Screen { Home, Settings, AlreadyOpen, Link }
+
+/// <summary>Settings' tabs, in order.</summary>
+public static class SettingsTab
+{
+    public const int General = 0, Updates = 1, Discs = 2, Packs = 3, About = 4, Count = 5;
+}
 
 public partial class MainWindow : Window
 {
@@ -32,13 +40,22 @@ public partial class MainWindow : Window
                                  + "anything as you.";
     const string LinkNoteText = "Without a link, Play still works and the game stays as it is. Install from a file "
                                 + "takes the zip from the website's Get page.";
+    const string DiscsNoteText = "Choose a disc image, or drop it on this window. The launcher reads only your own "
+                                 + "discs and never downloads game data; disc.ini (Settings and saves) keeps the "
+                                 + "paths.";
+    const string PacksNoteText = "Conversions run while SSX 3 is closed, each pack locked while the launcher writes "
+                                 + "it. In the game, the Track Packs menu picks the courses.";
+    const string OfferBodyText = "SSX3+ can add 20 courses from SSX Tricky and SSX (2000) to SSX 3, converted on "
+                                 + "this PC from your own discs. The launcher looked beside your SSX 3 disc image:";
+    const string OfferNoteText = "About 600 MB and a few minutes. Play works meanwhile: the rest converts next time. "
+                                 + "Settings > Track Packs adds or removes them later.";
     const string AlreadyText = "Another launcher of this install is running, in another Windows session or as another "
                                + "user. One launcher at a time keeps the game's files safe: close that one, then start "
                                + "this one again.";
 
     readonly ScreenModel _m;
     readonly ILauncherActions _a;
-    int _tab;                                       // Settings: 0 General, 1 Updates, 2 About
+    int _tab;                                       // Settings: SettingsTab
 
     /// <summary>The XAML loader's constructor: sample data, no actions.</summary>
     public MainWindow() : this(new ScreenModel(), new NoActions()) { }
@@ -94,6 +111,37 @@ public partial class MainWindow : Window
                 _a.VerifyFiles();
         };
         RowFile.Click += (_, _) => _a.InstallFromFile();
+        // round L1b
+        PacksButton.Click += (_, _) => {
+            if (_m.Packs.Job == PackJobKind.Converting)
+                _a.FinishNextTime();
+            else
+                ShowScreen(Screen.Settings, tab: SettingsTab.Packs);
+        };
+        RowDiscIso.Click += (_, _) => _a.ChooseDisc("iso");
+        RowDiscTricky.Click += (_, _) => _a.ChooseDisc(PackDef.Tricky.Id);
+        RowDiscOg.Click += (_, _) => _a.ChooseDisc(PackDef.Og.Id);
+        RowDiscSearch.Click += (_, _) => _a.SearchDiscs();
+        RowPackTricky.Click += (_, _) => PackRowClick(PackDef.Tricky);
+        RowPackOg.Click += (_, _) => PackRowClick(PackDef.Og);
+        RemoveTricky.Click += (_, _) => AskRemove(PackDef.Tricky);
+        RemoveOg.Click += (_, _) => AskRemove(PackDef.Og);
+        RowPictures.Click += (_, _) => {
+            if (!_m.Packs.Busy)
+                _a.MakePictures();
+        };
+        RowPacksFolder.Click += (_, _) => _a.OpenFolder(_m.PacksDir);
+        OfferConvert.Click += (_, _) => _a.FirstRunAnswer(true);
+        OfferLater.Click += (_, _) => _a.FirstRunAnswer(false);
+        OfferChoose.Click += (_, _) => {
+            _a.FirstRunAnswer(false);
+            ShowScreen(Screen.Settings, tab: SettingsTab.Discs);
+        };
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragEnterEvent, OnDrag);
+        AddHandler(DragDrop.DragOverEvent, OnDrag);
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) => DropHint.IsVisible = false);
+        AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         CurrentScreen = model.AlreadyOpen ? Screen.AlreadyOpen : Screen.Home;
         Refresh();
@@ -106,10 +154,10 @@ public partial class MainWindow : Window
     public string FocusedName => (FocusManager?.GetFocusedElement() as Control)?.Name ?? "(none)";
 
     /// <summary>Shows <paramref name="s"/> and focuses its first row.</summary>
-    public void ShowScreen(Screen s, bool about = false, bool updates = false)
+    public void ShowScreen(Screen s, bool about = false, bool updates = false, int tab = -1)
     {
         CurrentScreen = s;
-        _tab = about ? 2 : updates ? 1 : 0;
+        _tab = tab >= 0 ? tab : about ? SettingsTab.About : updates ? SettingsTab.Updates : SettingsTab.General;
         Refresh();
         FocusFirst();
     }
@@ -157,8 +205,10 @@ public partial class MainWindow : Window
         FooterVersion.Text = $"SSX3+ Launcher {_m.LauncherVersion}";
 
         // Home: PLAY and the version's state
+        var pk = _m.Packs;
+        bool converting = pk.Job == PackJobKind.Converting;
         PlayButton.IsEnabled = !_m.GameRunning && !_m.Update.Busy;
-        PlayText.Text = _m.GameRunning ? "RUNNING" : "PLAY";
+        PlayText.Text = _m.GameRunning ? "RUNNING" : converting ? "PLAY NOW" : "PLAY";
         StateTick.IsVisible = ready;
         StateBang.IsVisible = !ready;
         StateDot.Fill = !ready ? Brush("Bad") : _m.GameRunning ? Brush("Warn") : Brush("Lime");
@@ -166,7 +216,10 @@ public partial class MainWindow : Window
         StateWord.Text = !ready ? "" : _m.GameRunning ? "Running" : "Ready";
         StateWord.Foreground = _m.GameRunning ? Brush("Warn") : Brush("Lime");
         StateDetail.Text = !ready ? inst.Problem
-            : _m.GameRunning ? "SSX 3 is running. The launcher comes back when it closes." : "";
+            : _m.GameRunning ? "SSX 3 is running. The launcher comes back when it closes."
+            : converting ? "Play now stops the conversion: the courses done stay, the rest converts next time."
+            : pk.Job == PackJobKind.Pictures ? "Play stops the course pictures: the game makes the rest later."
+            : "";
         StateDetail.IsVisible = StateDetail.Text.Length > 0;
 
         // Home: the online status and this install
@@ -179,6 +232,8 @@ public partial class MainWindow : Window
         InfoBuild.Text = inst.State?.Game ?? "-";
         InfoLauncher.Text = _m.LauncherVersion;
         InfoFolder.Text = _m.InstallDir;
+
+        RefreshPacks();
 
         // Home: the update area (round L1c2)
         var u = _m.Update;
@@ -197,14 +252,24 @@ public partial class MainWindow : Window
         UpdateButton.IsEnabled = !_m.GameRunning || u.Action is UpdateAction.CheckNow;
 
         // Settings
-        foreach (var (t, box, i) in new[] { (TabGeneral, TabGeneralBox, 0), (TabUpdates, TabUpdatesBox, 1),
-                                            (TabAbout, TabAboutBox, 2) }) {
+        foreach (var (t, box, i) in new[] { (TabGeneral, TabGeneralBox, SettingsTab.General),
+                                            (TabUpdates, TabUpdatesBox, SettingsTab.Updates),
+                                            (TabDiscs, TabDiscsBox, SettingsTab.Discs),
+                                            (TabPacks, TabPacksBox, SettingsTab.Packs),
+                                            (TabAbout, TabAboutBox, SettingsTab.About) }) {
             t.Classes.Set("on", _tab == i);
             box.BorderBrush = _tab == i ? Brush("Orange") : Brushes.Transparent;
         }
-        GeneralRows.IsVisible = _tab == 0;
-        UpdatesRows.IsVisible = _tab == 1;
-        AboutRows.IsVisible = _tab == 2;
+        GeneralRows.IsVisible = _tab == SettingsTab.General;
+        UpdatesRows.IsVisible = _tab == SettingsTab.Updates;
+        DiscsRows.IsVisible = _tab == SettingsTab.Discs;
+        PacksRows.IsVisible = _tab == SettingsTab.Packs;
+        AboutRows.IsVisible = _tab == SettingsTab.About;
+        bool packsTab = _tab is SettingsTab.Discs or SettingsTab.Packs;
+        SettingsNote.Text = packsTab && pk.Message.Length > 0 ? pk.Message
+            : _tab == SettingsTab.Discs ? DiscsNoteText : _tab == SettingsTab.Packs ? PacksNoteText : SettingsNoteText;
+        SettingsNote.Foreground = packsTab && pk.Message.Length > 0 ? pk.MessageBad ? Brush("Bad") : Brush("Lime")
+                                                                    : Brush("Muted");
         SourceValue.Text = _m.UpdateSource;
         CheckNowValue.Text = u.Stage is UpdateStage.Checking ? "Checking..." : _m.Settings.CheckUpdates
             ? "When the launcher opens" : "Only when I ask";
@@ -246,6 +311,140 @@ public partial class MainWindow : Window
             }
         }
         Prompts.ItemsSource = PromptsNow();
+    }
+
+    // Round L1b: Home's Track Packs panel, Settings > Discs and Track Packs, the first start's offer
+    void RefreshPacks()
+    {
+        var pk = _m.Packs;
+        bool home = CurrentScreen == Screen.Home;
+        PacksPanel.IsVisible = pk.Available;
+        bool job = pk.Job is PackJobKind.Converting or PackJobKind.Pictures or PackJobKind.Searching;
+        PacksJob.IsVisible = job;
+        PacksLines.IsVisible = !job;
+        PacksJobHead.Text = pk.JobHead;
+        PacksJobBody.Text = pk.JobBody;
+        PacksBar.IsVisible = pk.Progress is not null;
+        PacksFill.Width = 564 * Math.Clamp(pk.Progress ?? 0, 0, 1);
+        foreach (var (def, dot, line) in new[] { (PackDef.Tricky, PackDotTricky, PackLineTricky),
+                                                 (PackDef.Og, PackDotOg, PackLineOg) }) {
+            var r = pk.Row(def);
+            (dot.Fill, line.Text) = r is null ? (Brush("Muted"), def.Name)
+                : r.Job == PackJob.Converting ? (Brush("Orange"), $"{def.Name}: converting")
+                : r.Job == PackJob.Waiting ? (Brush("Orange"), $"{def.Name}: waiting")
+                : r.State switch {
+                    PackState.Ready => (Brush("Lime"), $"{def.Name}: {r.Have} courses ready"),
+                    PackState.Partial => (Brush("Warn"), $"{def.Name}: {r.Have} of {def.Courses} courses"),
+                    PackState.NeedsUpdate => (Brush("Warn"), $"{def.Name}: needs updating"),
+                    _ => (Brush("Muted"), $"{def.Name}: not added"),
+                };
+        }
+        PacksNote.Text = pk.Message.Length > 0 && !job ? pk.Message
+            : !job && pk.Packs.All(r => r.State == PackState.NotAdded)
+                ? "20 courses from your own SSX Tricky and SSX (2000) discs." : "";
+        PacksNote.Foreground = pk.Message.Length > 0 && !job ? pk.MessageBad ? Brush("Bad") : Brush("Soft")
+                                                             : Brush("Muted");
+        PacksNote.IsVisible = PacksNote.Text.Length > 0;
+        PacksButton.Content = pk.Job == PackJobKind.Converting ? "Finish next time" : "Manage";
+        PacksButton.IsVisible = pk.Available;
+
+        // Settings > Discs
+        var d = _m.Discs;
+        DiscIsoValue.Text = d.Iso.Length > 0 ? d.Iso : "Not set: SSX 3 asks for it at its next start";
+        foreach (var (def, value) in new[] { (PackDef.Tricky, DiscTrickyValue), (PackDef.Og, DiscOgValue) }) {
+            var f = d.Of(def);
+            value.Text = f?.Path is { } path ? path + (f.From == DiscFrom.FoundBeside ? "  (found beside SSX 3's)" : "")
+                : d.Searching ? "Looking..."
+                : f?.Gone == true ? "Not where it was: choose it again, or drop it on this window"
+                : "Not found beside SSX 3's disc image: choose it, or drop it on this window";
+        }
+        DiscSearchValue.Text = "Beside your SSX 3 disc image and in its folders, by each disc's serial number";
+        DiscSearchChoice.Text = d.Searching ? "Looking..." : "Search now";
+
+        // Settings > Track Packs
+        foreach (var (def, value, choice, remove) in new[] {
+                     (PackDef.Tricky, PackTrickyValue, PackTrickyChoice, RemoveTricky),
+                     (PackDef.Og, PackOgValue, PackOgChoice, RemoveOg) }) {
+            var r = pk.Row(def);
+            bool disc = d.Of(def)?.Path is not null;
+            value.Text = r is null ? ""
+                : r.Held ? "In use by SSX 3: close it to change this pack"
+                : r.Job == PackJob.Converting ? pk.JobBody.Split(':')[0] is var at && at.Length < 40
+                                                  ? $"Converting: {at}" : "Converting"
+                : r.Job == PackJob.Waiting ? "Waiting for the conversion before it"
+                : r.State switch {
+                    PackState.Ready => $"{r.Have} courses ready ({r.Megabytes} MB)",
+                    PackState.Partial => $"{r.Have} of {def.Courses} courses: Add the rest converts the others",
+                    PackState.NeedsUpdate => $"Needs updating: this version converts it again ({r.Have} courses now)",
+                    _ => disc ? $"Not added: about {def.ApproxMb} MB, {def.ApproxMinutes} minutes from your disc"
+                              : "Not added: choose its disc image in Discs first",
+                };
+            choice.Text = r is null ? "" : r.Job == PackJob.Converting ? "Finish next time"
+                : r.Job == PackJob.Waiting ? ""
+                : r.State switch {
+                    PackState.NotAdded => "Add", PackState.Partial => "Add the rest",
+                    PackState.NeedsUpdate => "Update", _ => "" };
+            remove.IsVisible = r is { Have: > 0, Job: PackJob.None };
+        }
+        PicturesValue.Text = pk.Job == PackJobKind.Pictures ? pk.JobBody
+            : pk.Pictures.Length > 0 ? pk.Pictures
+            : "SSX 3 draws one per course from your disc after each conversion, for its Track Packs menu";
+        PicturesChoice.Text = pk.Job == PackJobKind.Pictures ? "Making..." : pk.Busy ? "" : "Make now";
+        PacksFolderValue.Text = _m.PacksDir;
+
+        // the first start's offer
+        bool offer = _m.FirstRun && _m.Notice is null && home;
+        OfferLayer.IsVisible = offer;
+        OfferBody.Text = OfferBodyText;
+        OfferNote.Text = OfferNoteText;
+        bool any = false;
+        foreach (var (def, dot, text) in new[] { (PackDef.Tricky, OfferDotTricky, OfferTricky),
+                                                 (PackDef.Og, OfferDotOg, OfferOg) }) {
+            var f = d.Of(def);
+            any |= f?.Path is not null;
+            (dot.Fill, text.Text) = f?.Path is { } path
+                ? (Brush("Lime"), $"{def.Name}: found ({path[(path.LastIndexOfAny(['\\', '/']) + 1)..]}), "
+                                    + $"{def.Courses} courses")
+                : d.Searching ? (Brush("Muted"), $"{def.Name}: looking...")
+                : (Brush("Muted"), $"{def.Name}: not found (Choose discs... picks it)");
+        }
+        OfferConvert.IsEnabled = any && !d.Searching;
+    }
+
+    void PackRowClick(PackDef p)
+    {
+        var r = _m.Packs.Row(p);
+        if (r is null || r.Held)
+            return;
+        if (r.Job == PackJob.Converting)
+            _a.FinishNextTime();
+        else if (r.Job == PackJob.None && r.State != PackState.Ready) {
+            if (_m.Discs.Of(p)?.Path is null)
+                ShowScreen(Screen.Settings, tab: SettingsTab.Discs);
+            else
+                _a.PackAction(p, PackDo.Convert);
+        }
+    }
+
+    void AskRemove(PackDef p)
+    {
+        _m.Notice = Notice.ConfirmRemove(p);
+        Refresh();
+        FocusFirst();
+    }
+
+    void OnDrag(object? sender, DragEventArgs e)
+    {
+        bool files = e.DataTransfer.TryGetFiles() is { Length: 1 };
+        e.DragEffects = files && !_m.GameRunning ? DragDropEffects.Copy : DragDropEffects.None;
+        DropHint.IsVisible = files && !_m.GameRunning;
+    }
+
+    void OnDrop(object? sender, DragEventArgs e)
+    {
+        DropHint.IsVisible = false;
+        if (e.DataTransfer.TryGetFiles() is [var item] && item.TryGetLocalPath() is { } path)
+            _a.DropDisc(path);
     }
 
     // The link screen's texts by state (mockup 05)
@@ -325,6 +524,8 @@ public partial class MainWindow : Window
             case PadAction.Back:
                 if (_m.Notice is not null)
                     NoticeClick(NoticeAction.Dismiss);
+                else if (OfferLayer.IsVisible)
+                    _a.FirstRunAnswer(false);
                 else if (CurrentScreen == Screen.Settings)
                     ShowScreen(Screen.Home);
                 else if (CurrentScreen == Screen.Link)
@@ -333,14 +534,14 @@ public partial class MainWindow : Window
                     _a.Quit();
                 break;
             case PadAction.Settings:
-                if (_m.Notice is null && CurrentScreen == Screen.Home)
+                if (_m.Notice is null && CurrentScreen == Screen.Home && !OfferLayer.IsVisible)
                     ShowScreen(Screen.Settings);
                 break;
             case PadAction.TabLeft:
             case PadAction.TabRight:
                 if (_m.Notice is null && CurrentScreen == Screen.Settings)
-                    ShowScreen(Screen.Settings, about: (_tab + (a == PadAction.TabRight ? 1 : 2)) % 3 == 2,
-                               updates: (_tab + (a == PadAction.TabRight ? 1 : 2)) % 3 == 1);
+                    ShowScreen(Screen.Settings, tab: (_tab + (a == PadAction.TabRight ? 1 : SettingsTab.Count - 1))
+                                                     % SettingsTab.Count);
                 break;
         }
     }
@@ -366,6 +567,9 @@ public partial class MainWindow : Window
             case NoticeAction.Repair: _a.Update(UpdateAction.Repair); break;
             case NoticeAction.Unlink: _a.Unlink(); break;
             case NoticeAction.DeleteOldGame: _a.DeleteOldGame(); break;
+            case NoticeAction.RemoveTricky: _a.PackAction(PackDef.Tricky, PackDo.Remove); break;
+            case NoticeAction.RemoveOg: _a.PackAction(PackDef.Og, PackDo.Remove); break;
+            case NoticeAction.ChooseIso: _a.ChooseDisc("iso"); break;
         }
     }
 
@@ -389,12 +593,17 @@ public partial class MainWindow : Window
         IEnumerable<Control[]> rows;
         if (_m.Notice is not null)
             rows = [NoticeButtons.Children.OfType<Control>().ToArray()];
+        else if (OfferLayer.IsVisible)
+            rows = [[OfferConvert, OfferChoose, OfferLater]];
         else if (CurrentScreen == Screen.Home)
-            rows = [[PlayButton], [UpdateButton], [SettingsButton, LogsButton, QuitButton]];
+            rows = [[PlayButton], [UpdateButton], [PacksButton], [SettingsButton, LogsButton, QuitButton]];
+        else if (CurrentScreen == Screen.Settings && _tab == SettingsTab.Packs)
+            rows = [[RowPackTricky, RemoveTricky], [RowPackOg, RemoveOg], [RowPictures], [RowPacksFolder]];
         else if (CurrentScreen == Screen.Link)
             rows = [[LinkPrimary], [LinkFile], [LinkLater]];
         else if (CurrentScreen == Screen.Settings)
-            rows = (_tab == 2 ? AboutRows : _tab == 1 ? UpdatesRows : GeneralRows).Children.OfType<Button>()
+            rows = (_tab switch { SettingsTab.About => AboutRows, SettingsTab.Updates => UpdatesRows,
+                                  SettingsTab.Discs => DiscsRows, _ => GeneralRows }).Children.OfType<Button>()
                 .Select(b => new Control[] { b });
         else
             rows = [[AlreadyQuit]];
@@ -436,8 +645,12 @@ public partial class MainWindow : Window
     {
         if (_m.Notice is not null)
             return [new("A", "Enter", "Select"), new("B", "Esc", "Back")];
+        if (OfferLayer.IsVisible)
+            return [new("A", "Enter", "Select"), new("B", "Esc", "Later")];
         return CurrentScreen switch {
-            Screen.Home => [new("A", "Enter", _m.GameRunning ? "Select" : "Play"), new("Y", "S", "Settings"),
+            Screen.Home => [new("A", "Enter", _m.GameRunning ? "Select"
+                                              : _m.Packs.Job == PackJobKind.Converting ? "Play now" : "Play"),
+                            new("Y", "S", "Settings"),
                             new("B", "Esc", "Quit")],
             Screen.Settings => [new("A", "Enter", "Select"), new("LB RB", "Q E", "Tabs"), new("B", "Esc", "Back")],
             Screen.Link => [new("A", "Enter", "Select"),
@@ -483,5 +696,12 @@ public partial class MainWindow : Window
         public void LeaveLink() { }
         public void Unlink() { }
         public void DeleteOldGame() { }
+        public void PackAction(PackDef pack, PackDo what) { }
+        public void FinishNextTime() { }
+        public void ChooseDisc(string key) { }
+        public void DropDisc(string path) { }
+        public void SearchDiscs() { }
+        public void FirstRunAnswer(bool now) { }
+        public void MakePictures() { }
     }
 }

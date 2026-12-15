@@ -56,6 +56,10 @@ public sealed class InstallLayout
     /// <summary>Round L1d (DESIGN.md 2.4): the download key, DPAPI-protected; one per Windows user and PC.</summary>
     public string KeyPath => Path.Combine(Roaming, "launcher", "download_key.bin");
     public string LogsDir => Path.Combine(Local, "logs");
+    /// <summary>Round L1B: the Track Packs (TrackPacks\&lt;pack&gt;\, &lt;pack&gt;.log, &lt;pack&gt;.lock) and the
+    /// disc images' paths the game reads (disc.ini: iso_path, tricky_path, ssx_path).</summary>
+    public string PacksDir => Path.Combine(Local, "TrackPacks");
+    public string DiscIniPath => Path.Combine(Roaming, "disc.ini");
     public string CrashDir => Path.Combine(Local, "crashes");
 
     /// <summary>The layout for an install folder, with the data folders from this process's environment.</summary>

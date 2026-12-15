@@ -80,8 +80,12 @@ public sealed record ReleaseInfo(string Id, string Label, string Converter)
 /// <summary>What the launcher does with its window while the game runs (DESIGN.md 4.5).</summary>
 public enum WhilePlaying { Tray, Minimize }
 
-/// <summary>%APPDATA%\SSX3\launcher\launcher.ini: the player's choices.</summary>
-public sealed record LauncherSettings(bool CheckUpdates, WhilePlaying WhilePlaying)
+/// <summary>%APPDATA%\SSX3\launcher\launcher.ini: the player's choices. Round L1B: the Track Packs' memory (the
+/// first start's offer made; the packs whose conversion the player put off with "finish next time"; per pack, the
+/// converter whose conversion ended with the pack still not current, so it isn't tried again at every start, R-22).
+/// Those keys are written only when set.</summary>
+public sealed record LauncherSettings(bool CheckUpdates, WhilePlaying WhilePlaying, bool PacksOffered = false,
+                                      string PacksNext = "", string TriedTricky = "", string TriedOg = "")
 {
     const string Header = "SSX3+ Launcher: your choices (Settings > General writes this file)";
 
@@ -99,12 +103,56 @@ public sealed record LauncherSettings(bool CheckUpdates, WhilePlaying WhilePlayi
             s = s with { WhilePlaying = w switch {
                 "tray" => WhilePlaying.Tray, "minimize" => WhilePlaying.Minimize,
                 _ => throw new MalformedFileException($"while_playing '{w}' is not tray or minimize") } };
+        if (m.TryGetValue("packs_offered", out var o))
+            s = s with { PacksOffered = o switch {
+                "1" => true, "0" => false,
+                _ => throw new MalformedFileException($"packs_offered '{o}' is not 0 or 1") } };
+        if (m.TryGetValue("packs_next", out var n)) {
+            if (n.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(id => PackDef.ById(id) is null))
+                throw new MalformedFileException($"packs_next '{n}' names an unknown pack");
+            s = s with { PacksNext = n };
+        }
+        foreach (var (key, og) in new[] { ("tried_tricky", false), ("tried_ssx", true) })
+            if (m.TryGetValue(key, out var v)) {
+                if (v.Length > 0 && !Names.IsConverter(v))
+                    throw new MalformedFileException($"{key} is not a converter version");
+                s = og ? s with { TriedOg = v } : s with { TriedTricky = v };
+            }
         return s;
     }
 
-    public byte[] Format() => KeyValueText.Format(Header, [
-        new("check_updates", CheckUpdates ? "1" : "0"),
-        new("while_playing", WhilePlaying == WhilePlaying.Tray ? "tray" : "minimize")]);
+    /// <summary>The packs put off ("finish next time"), by id.</summary>
+    public IReadOnlyList<string> Next => PacksNext.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>The converter that last left pack <paramref name="p"/> not current ("" none).</summary>
+    public string Tried(PackDef p) => p == PackDef.Og ? TriedOg : TriedTricky;
+
+    public LauncherSettings WithTried(PackDef p, string conv) =>
+        p == PackDef.Og ? this with { TriedOg = conv } : this with { TriedTricky = conv };
+
+    public LauncherSettings WithNext(PackDef p, bool on)
+    {
+        var ids = Next.Where(id => id != p.Id).ToList();
+        if (on)
+            ids.Add(p.Id);
+        return this with { PacksNext = string.Join(' ', PackDef.All.Select(d => d.Id).Where(ids.Contains)) };
+    }
+
+    public byte[] Format()
+    {
+        var pairs = new List<KeyValuePair<string, string>> {
+            new("check_updates", CheckUpdates ? "1" : "0"),
+            new("while_playing", WhilePlaying == WhilePlaying.Tray ? "tray" : "minimize") };
+        if (PacksOffered)
+            pairs.Add(new("packs_offered", "1"));
+        if (PacksNext.Length > 0)
+            pairs.Add(new("packs_next", PacksNext));
+        if (TriedTricky.Length > 0)
+            pairs.Add(new("tried_tricky", TriedTricky));
+        if (TriedOg.Length > 0)
+            pairs.Add(new("tried_ssx", TriedOg));
+        return KeyValueText.Format(Header, pairs);
+    }
 
     /// <summary>The file's choices; the defaults when it is missing; throws when malformed.</summary>
     public static LauncherSettings Read(string path) => AtomicFile.ReadSmall(path) is { } b ? Parse(b) : Default;

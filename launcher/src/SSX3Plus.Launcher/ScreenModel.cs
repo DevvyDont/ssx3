@@ -37,6 +37,12 @@ public sealed class ScreenModel
     public bool LinkEnded { get; set; }
     /// <summary>The build has an origin to link with (else the link rows say why not).</summary>
     public bool CanLink { get; set; } = true;
+    /// <summary>Round L1B: the Track Packs (Home's panel, Settings > Track Packs), the discs (Settings > Discs) and
+    /// the first start's offer.</summary>
+    public PacksView Packs { get; set; } = PacksView.None;
+    public DiscsView Discs { get; set; } = DiscsView.None;
+    public string PacksDir { get; set; } = "";
+    public bool FirstRun { get; set; }
 }
 
 /// <summary>Where an update stands (DESIGN.md 4.5's Home: up to date, downloading, update ready, ...).</summary>
@@ -57,7 +63,8 @@ public sealed record UpdateView(UpdateStage Stage, string Head, string Body, dou
 }
 
 /// <summary>What a notice's button does.</summary>
-public enum NoticeAction { Dismiss, OpenCrashFolder, OpenLogs, Play, Repair, Unlink, DeleteOldGame }
+public enum NoticeAction { Dismiss, OpenCrashFolder, OpenLogs, Play, Repair, Unlink, DeleteOldGame, RemoveTricky,
+                           RemoveOg, ChooseIso, ShowReport }
 
 public sealed record NoticeButton(string Text, NoticeAction Action);
 
@@ -73,7 +80,9 @@ public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButto
             $"Error {o.CodeText}{(o.CrashName is null ? "" : $" ({o.CrashName})")}. The game wrote a crash report in "
             + "its crash folder; it stays on this PC.", [new("Open crash folder", NoticeAction.OpenCrashFolder), Ok]),
         GameEnd.DiscCheckFailed => new("SSX 3 couldn't check your disc image",
-            "Start SSX 3 again: it asks for your SSX 3 (USA) disc image.", [new("Play", NoticeAction.Play), Ok]),
+            "Your SSX 3 (USA) disc image is not where disc.ini says, or it is another disc. Choose it here (Settings > "
+            + "Discs), then press Play; started again, SSX 3 also asks for it.",
+            [new("Choose disc image...", NoticeAction.ChooseIso), new("Play", NoticeAction.Play), Ok]),
         GameEnd.UpdateRequested => new("SSX 3 needs an update",
             "SSX 3 Online asked for a newer version: the launcher checks for it now.", [Ok]),
         _ => new($"SSX 3 ended with code {o.CodeText}", "Its log is in the logs folder.",
@@ -131,6 +140,13 @@ public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButto
         + "version (0.7.x) in another folder, you can delete that folder: nothing in it is needed any more. From now "
         + "on the launcher updates SSX 3 and itself; there are no zips to download.", [Ok]);
 
+    /// <summary>Round L1B: Settings > Track Packs' Remove asks first.</summary>
+    public static Notice ConfirmRemove(PackDef p) => new($"Remove {p.Name}'s courses?",
+        $"The launcher deletes the courses it converted from your {p.Name} disc ({p.Courses} courses). Your disc image "
+        + "stays where it is: Add converts them again.",
+        [new("Remove", p == PackDef.Og ? NoticeAction.RemoveOg : NoticeAction.RemoveTricky),
+         new("Back", NoticeAction.Dismiss)]);
+
     /// <summary>Play when Windows refused to start the game.</summary>
     public static Notice StartFailed(string why) => new("SSX 3 didn't start",
         $"{why}. If Windows Security removed a file, its Protection history names it.", [Ok]);
@@ -158,4 +174,23 @@ public interface ILauncherActions
     void Unlink();
     /// <summary>Round L1f: delete a 0.7.x game's files at the root (after the notice).</summary>
     void DeleteOldGame();
+    /// <summary>Round L1B: a pack's action (Settings > Track Packs, Home): add, update or add the rest (the converter
+    /// skips what is current), remove (after its notice).</summary>
+    void PackAction(PackDef pack, PackDo what);
+    /// <summary>Finish next time: the running conversion cancelled (the courses done stay), the rest at the next
+    /// start.</summary>
+    void FinishNextTime();
+    /// <summary>The file dialog for a disc image: "iso" (SSX 3), "tricky", "ssx".</summary>
+    void ChooseDisc(string key);
+    /// <summary>A file dropped on the window: identified and set as the disc it is.</summary>
+    void DropDisc(string path);
+    /// <summary>Look for the packs' discs again (beside SSX 3's image).</summary>
+    void SearchDiscs();
+    /// <summary>The first start's offer: convert the found discs now, or later.</summary>
+    void FirstRunAnswer(bool now);
+    /// <summary>The thumbnails' run now (the missing or stale course pictures).</summary>
+    void MakePictures();
 }
+
+/// <summary>A pack's action.</summary>
+public enum PackDo { Convert, Remove, AskRemove }

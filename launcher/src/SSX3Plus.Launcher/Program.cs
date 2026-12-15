@@ -90,6 +90,16 @@ public sealed class Options
     /// <summary>Round L1f: --notice-first: the start's notice's first button pressed (after the shot, with --shot),
     /// as a player would (the 0.7.x files' Delete old files).</summary>
     public bool NoticeFirst;
+    /// <summary>Round L1B: --first-start: the first start's Track Packs offer even if it was made before;
+    /// --convert-now: its Convert now pressed (without the offer: every pack with a disc that isn't ready converts);
+    /// --play-now-at N: Play pressed when the conversion's course N starts (Play now: the cancel, the game);
+    /// --shots DIR: a shot at each of the pack work's milestones (offer, discs, packs, converting, pictures, done);
+    /// --no-pictures: no thumbnails' run after the conversions.</summary>
+    public bool FirstStart, ConvertNow, NoPictures;
+    public int PlayNowAt;
+    public string? ShotsDir;
+    /// <summary>--choose-disc KEY=PATH (iso, tricky, ssx): a disc image chosen as the file dialog would.</summary>
+    public readonly List<(string Key, string Path)> ChooseDiscs = [];
     /// <summary>A test that drives the link: the update work's idle end waits for it.</summary>
     public bool LinkTest => Link || Unlink;
     /// <summary>The switches given that only tests may use, for the log.</summary>
@@ -138,6 +148,15 @@ public sealed class Options
                 case "--unlink": o.Unlink = true; break;
                 case "--key-selftest": o.KeySelfTest = true; break;
                 case "--notice-first": o.NoticeFirst = true; break;
+                case "--first-start": o.FirstStart = true; break;
+                case "--convert-now": o.ConvertNow = true; break;
+                case "--play-now-at": o.PlayNowAt = int.TryParse(Next(), out int at) ? at : 0; break;
+                case "--shots": o.ShotsDir = Next(); break;
+                case "--no-pictures": o.NoPictures = true; break;
+                case "--choose-disc":
+                    if (Next() is { } kv && kv.IndexOf('=') is int eq and > 0)
+                        o.ChooseDiscs.Add((kv[..eq], kv[(eq + 1)..]));
+                    break;
                 default: o.Ignored.Add(a); continue;
             }
             o.TestSwitches.Add(a);
