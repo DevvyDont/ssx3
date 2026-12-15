@@ -17,23 +17,30 @@ The main goal of this project is to decompile the game code to matching source c
   *Status: menus, races, the trick events and Conquer the Mountain, with sound, movies, saves and a Graphics Options
   menu ([PC port](#pc-port)).*
 - [x] **4. Online rework.** Dedicated servers and online events of up to 6 players.
-  *Status: races, trick events (Jam and Showoff), Free Ride and heats for up to 6 players on a dedicated server, with
-  rollback netcode, an online hub and private lobbies; a private alpha is running with testers. Next: every course
-  and the Marathon runs (Peak 1, Peak 2, All Peaks) in a new lobby track browser.*
+  *Status (2026-12-15): races, trick events (Jam and Showoff), Free Ride, heats and the Marathon runs (Peak 1,
+  Peak 2, All Peaks) for up to 6 players on a dedicated server, on every course, with rollback netcode, an online
+  hub, private lobbies, spectating, podiums and drop-in starts on the backcountry. A private alpha of the PC version,
+  **SSX3+**, is running with testers, updated through its own launcher.*
 - [ ] **5. Track packs.** Tracks from SSX (2000), SSX Tricky and SSX On Tour, imported from your own discs.
   - [x] SSX Tricky: all 11 courses (Race, Slopestyle, Free Ride)
   - [x] SSX (2000): all 9 courses
-  - [ ] Track packs online
+  - [x] Track packs online: the game converts your own discs; lobbies race all 20 imported courses, with their own
+    leaderboards
   - [ ] SSX On Tour
 - [ ] **6. Online global leaderboards.** All-time boards per track and event, from the server's own results.
-  - [ ] Recorded bests, with your rank and new bests in the lobby's results
-  - [ ] A Records page in the online hub
-  - [ ] Kept replays of the top runs, to verify and to watch
-  - [ ] The boards on a website
+  *Status: live since the alpha's 0.6.0; only the replay viewer is left.*
+  - [x] Recorded bests, with your rank and new bests in the lobby's results
+  - [x] A Records page in the online hub
+  - [x] Kept input logs of the top runs, re-simulated by the server to verify them
+  - [ ] A replay viewer, to watch them
+  - [x] The boards on a website, with our own in-game pictures of every course
 - [ ] **7. Ranked mode, reimagined.** Competitive play built for 6-rider events.
-  - [ ] A skill rating made for free-for-all races of up to 6
+  *Next: the alpha's 0.9.0, in design.*
+  - [ ] A skill rating made for free-for-all races of up to 6, and one for 1v1 Showoff
   - [ ] A ranked queue in Quick Match
   - [ ] Seasons and visible ranks
+  - [ ] A rider level that shows how much someone has played
+  - [ ] Rider profiles in the game and on the website: ranks, level, course records, time on each course
 - [ ] **8. Social.** Friends, parties, invites and chat in the online hub.
 - [ ] **9. Co-op Conquer the Mountain.** Play the career mode online with a friend.
   *Status: designed, not built yet.*
@@ -49,15 +56,16 @@ The main goal of this project is to decompile the game code to matching source c
   - [ ] A mod manager (online-safe and offline-only mods)
   - [ ] Custom tracks
   - [ ] A wiki on making mods
-  - [ ] A launcher: disc setup, updates, mods
+  - [ ] A launcher: disc setup, updates, mods *(the SSX3+ launcher signs in and keeps the game and itself up to
+    date; mods to come)*
 - [ ] **12. PC extras.** A 64-bit build; a Vulkan renderer (native Linux and Steam Deck) or Direct3D 12; frame
   generation and low-latency modes.
 
 ## PC port
 
-The same source also builds SSX 3 as a native 32-bit Windows program, and as a Linux program that runs headless as
-the online race server. The PS2 build is unaffected and stays byte-identical: PC code lives in its own folders and
-is compiled only into the PC build.
+The same source also builds SSX 3 as a native 32-bit Windows program, **SSX3+**, and as a Linux program that runs
+headless as the online race server. The PS2 build is unaffected and stays byte-identical: PC code lives in its own
+folders and is compiled only into the PC build.
 
 - `host/`: the platform layer in place of the PS2 hardware: a Direct3D 11 renderer, SDL3 input and audio (a
   software sound chip behind the game's own sound driver), movies, saves in a folder memory card, settings.
