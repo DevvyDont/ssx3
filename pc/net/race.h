@@ -106,7 +106,9 @@ typedef struct PcRaceDesc {
     PcRaceTrack track;          ///< round TN: the imported track of a race at location 22 (off: all 0)
     int dropIn;                 ///< round HB (fork issue #82, an experiment): 1: a backcountry Race's 3-2-1 runs
                                 ///< during the helicopter's drop and the riders drop in at its end (pc/net/dropin.cpp;
-                                ///< text "dropin 1", written only when on); 0: the gate's start (the default)
+                                ///< text "dropin 1", written only when on); 0: the gate's start (the default). Round
+                                ///< HB4: 2: also every later heat of the Race (held in the air through the gate's
+                                ///< 3-2-1) and a Marathon run's start ("dropin 2"; a build before HB4 refuses it)
 } PcRaceDesc;
 
 /**
@@ -268,14 +270,20 @@ int PcRaceGetDesc(PcRaceDesc* out);
 
 /**
  * Round HB (fork issue #82, an experiment; pc/net/dropin.cpp): the drop-in start. PcRaceDropInEnv: SSX3_NET_DROPIN=1
- * (the machine making the descriptor adds "dropin 1": an offline run's, a race server's). PcRaceDropInWanted: the
- * loaded race asks for it and can have it (its descriptor's dropin, a Race on the backcountry, 14-16, with the
- * helicopter's opening, its first heat). PcRaceDropInBase: the race tick of the barrier's release when this heat's
- * barrier was the drop-in's, else -1.
+ * (the machine making the descriptor adds "dropin 1": an offline run's, a race server's; round HB4: 2, "dropin 2").
+ * PcRaceDropInWanted: the loaded race asks for it and can have it (its descriptor's dropin, a Race on the backcountry,
+ * 14-16, with the helicopter's opening, its first heat; round HB4: with dropin 2 a Marathon run too).
+ * PcRaceDropInBase: the race tick of the barrier's release when this heat starts with the drop-in, else -1.
+ * Round HB4: PcRaceDropInLaterWanted: the heat just begun (2 or later) of a Race on the backcountry with dropin 2;
+ * PcRaceDropInLater: this heat is such a later heat's drop-in (from its restart: no helicopter, the riders held in the
+ * air until the gate's opening, the barrier's release + kPcDropInCountdown, as in the first heat).
  */
+enum { kPcDropInCountdown = 180 };      ///< the drop-in's GO, race ticks after the barrier's release (3 s)
 int PcRaceDropInEnv(void);
 int PcRaceDropInWanted(void);
+int PcRaceDropInLaterWanted(void);
 int PcRaceDropInBase(void);
+int PcRaceDropInLater(void);
 /** pc/net/dropin.cpp's part: the barrier, each tick's countdown and hold, each frame's beeps, the digits, the held
  * frames' render, a reset. */
 int PcNetDropInBarrier(struct cGame* game);

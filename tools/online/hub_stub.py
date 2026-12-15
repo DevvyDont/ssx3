@@ -44,7 +44,9 @@ logged once a server refuses one (server_keys; that server starts again without 
 by a race server before round OM1b (its exe's refusal). Round HB3 (fork issue #82): a Race on the backcountry
 (Happiness, Ruthless, The Throne) starts with the drop-in ("dropin 1": MODES_ONLINE.md 16.6) when the race server's
 drop-in is HB3's (its exe's DROPIN_MARK) and every human's client is the race server's build (Race.dropin_lines);
-always, no switch to turn it off (the user, 2026-12-15). A
+always, no switch to turn it off (the user, 2026-12-15). Round HB4 (0.8.3): with a race server of round HB4 (its exe's
+DROPIN_HEATS_MARK) and every client on its build, "dropin 2": every heat of the backcountry's Race drops in, and the
+Marathon runs too (MODES_ONLINE.md 16.6); with an HB3 server "dropin 1" as before (the Race's first heat only). A
 Showoff lobby holds two (a third's join: 409 full); POST /v1/lobbies/{id}/end (the host): the race server's end
 command (--end-command, a line of its SSX3_CTL file; exit after --end-grace s), race.results' outcome "ended". Quick
 Match takes {mode (0 race, 1 Slopestyle, 2 Big Air, 3 Super Pipe), format} and plays the defaults (rules_default).
@@ -495,15 +497,18 @@ def auth_self_test():
         # round HB3 (fork issue #82): the drop-in start, only on the backcountry's Race, with a race server whose
         # drop-in is HB3's and every human's client on that server's build
         keep, port, sb = dict(SERVER_KEYS), S.port, "0.8.2-alpha+0000ab3c"
-        SERVER_KEYS.update(dropin=True, builds={sb})
+        SERVER_KEYS.update(dropin=True, dropin_heats=False, builds={sb})
         builds = [a.build for a in two]
         for a in two:
             a.build = sb
 
-        def has(track, rules=None):
+        def key(track, rules=None):
             r = Race(two, track, None, rules)
             S.next_race -= 1
-            return "dropin 1" in r.descriptor().splitlines()
+            return [x for x in r.descriptor().splitlines() if x.startswith("dropin")]
+
+        def has(track, rules=None):
+            return key(track, rules) == ["dropin 1"]
         got = [has(dict(bc, mode=0)), has(dict(bc, location=14, mode=0)), has(dict(bc, location=16, mode=0)),
                has(dict(bc, mode=1)), has(dict(bc, mode=4)), has(dict(bc, location=0, mode=0)),
                has(dict(bc, mode=0, type="marathon"))]
@@ -512,14 +517,40 @@ def auth_self_test():
         two[1].build = sb
         SERVER_KEYS["dropin"] = False
         got.append(has(dict(bc, mode=0)))
+        check(f"drop-in: dropin 1 on the backcountry's Race (15, 14, 16) only; not a Jam, Free Ride, a front-country "
+              f"Race, a Marathon; not with a client of another build or a server without HB3's drop-in "
+              f"{got}", got == [True, True, True] + [False] * 6)
+        # round HB4 (0.8.3): a race server of round HB4 (DROPIN_HEATS_MARK): "dropin 2" for the backcountry's Race
+        # (every heat) and the Marathon runs (Race, Jam, Showoff on each peak), only when every client is its build;
+        # 0.8.2's server (HB3's mark alone) keeps "dropin 1" for the Race and none for the Marathon
+        sb4 = "0.8.3-alpha+0000ab4c"
+        SERVER_KEYS.update(dropin=True, dropin_heats=True, builds={sb4})
+        for a in two:
+            a.build = sb4
+        mt = dict(bc, type="marathon")
+        got4 = [key(dict(bc, mode=0)), key(dict(bc, location=14, mode=0), {"heats": 3}),
+                key(dict(bc, location=16, mode=0), {"heats": 2})]
+        got4 += [key(dict(mt, location=x, mode=m)) for x in (14, 15, 16) for m in (0, 1)]
+        got4.append(key(dict(mt, location=14, mode=1, format="showoff")))
+        got4 += [key(dict(bc, mode=1)), key(dict(bc, mode=4)), key(dict(bc, location=0, mode=0)),
+                 key(dict(mt, mode=4))]
+        two[1].build = sb                               # a 0.8.2 client with a 0.8.3 race server: no key
+        got4 += [key(dict(bc, mode=0)), key(dict(mt, location=14, mode=0))]
+        for a in two:
+            a.build = sb
+        SERVER_KEYS.update(dropin=True, dropin_heats=False, builds={sb})    # 0.8.2's race server and clients
+        got4 += [key(dict(bc, mode=0), {"heats": 3}), key(dict(mt, location=14, mode=0)),
+                 key(dict(mt, location=15, mode=1))]
         SERVER_KEYS.clear()
         SERVER_KEYS.update(keep)
         for a, b in zip(two, builds):
             a.build = b
         S.port = port
-        check(f"drop-in: dropin 1 on the backcountry's Race (15, 14, 16) only; not a Jam, Free Ride, a front-country "
-              f"Race, a Marathon; not with a client of another build or a server without HB3's drop-in "
-              f"{got}", got == [True, True, True] + [False] * 6)
+        want4 = [["dropin 2"]] * 10 + [[]] * 6 + [["dropin 1"], [], []]
+        check(f"drop-in (round HB4): dropin 2 on the backcountry's Race (15; 14 of 3 heats; 16 of 2) and each Marathon "
+              f"run (Race, Jam on 14, 15, 16; a Showoff) with an HB4 server and clients; none for a Jam, Free Ride, a "
+              f"front-country Race, the Marathon's Free Ride, a 0.8.2 client; 0.8.2's server: dropin 1 for the Race "
+              f"only {got4}", got4 == want4)
         check("backcountry: a Race's descriptor with AI riders on (path 2, mode 0, event 0, 4 AI) and a Jam's (mode 6, "
               "event 5, no AI)",
               all(x in texts[0] for x in ("location 15", "path 2", "mode 0", "event 0", "ai 4", "riders 6"))
@@ -1957,6 +1988,7 @@ def rules_log(r, event):
 
 SERVER_KEYS = {}
 DROPIN_MARK = b"riders leave the hold"      # round HB3: in a race server whose drop-in launches the riders forward
+DROPIN_HEATS_MARK = b"every heat drops in"  # round HB4: in a race server whose later heats and Marathon drop in too
 # round HB3: a build id (host_build.py's: VERSION[.dev]+<fork8>[.local]) as the exe holds it, NUL-terminated
 BUILD_ID_IN_EXE = re.compile(rb"(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?\+[0-9a-f]{8}[0-9A-Za-z.]*)\x00")
 
@@ -1968,7 +2000,7 @@ def server_keys():
     refusal ("format jam is not available yet", round OM1a) means it does not run Jam (round OM1b's). Round SJ: an
     exe with OLD_JAM_REFUSAL takes a Jam of 2-6 humans only ("jam_two": lineups()). Round HB3: "dropin" (the exe's
     DROPIN_MARK) and "builds", the build ids the exe holds (its own: a client of that build sends it as
-    X-SSX3-Build)."""
+    X-SSX3-Build). Round HB4: "dropin_heats" (the exe's DROPIN_HEATS_MARK: it takes "dropin 2")."""
     if not SERVER_KEYS:
         try:
             exe = open(ARGS.exe, "rb").read() if ARGS.exe else b""
@@ -1980,6 +2012,7 @@ def server_keys():
         SERVER_KEYS["ubers"] = UBERS_MARK in exe             # round DS: the descriptor's ubers lines
         SERVER_KEYS["tracks"] = TRACK_MARK in exe            # round TN: the descriptor's track line (Track Packs)
         SERVER_KEYS["dropin"] = DROPIN_MARK in exe           # round HB3: the drop-in start as 0.8.2 rides it
+        SERVER_KEYS["dropin_heats"] = DROPIN_HEATS_MARK in exe   # round HB4: every heat, and the Marathon (0.8.3)
         # round HB3: its build id (not pc/net/nettest.cpp's input log's 0.0.0-test+00000000)
         SERVER_KEYS["builds"] = {m.decode() for m in BUILD_ID_IN_EXE.findall(exe) if not m.startswith(b"0.0.0-")}
         log(f"race server: Jam {'runs' if SERVER_KEYS['jam'] else 'not available yet (round OM1b)'}"
@@ -3296,20 +3329,26 @@ class Race:
         alike: the race server's drop-in is HB3's (its exe's DROPIN_MARK: 0.8.1's had another, a build before 0.8.1
         none and refuses the key) and every human's client is the race server's build (its X-SSX3-Build among the exe's
         build ids; the server refuses another build's CONNECT too). An HTTP-only test human (hub_bots.py's "bot")
-        leaves it out. The game itself takes it in the first heat with the helicopter's opening only."""
-        if self.event != "race" or mode != 0 \
+        leaves it out. The game itself takes it in the first heat with the helicopter's opening only.
+        Round HB4 (0.8.3): "dropin 2" when the race server is of round HB4 (its exe's DROPIN_HEATS_MARK; a build before
+        refuses the value): the Race's every heat drops in, and a Marathon run (Peak 1, Peak 2, All Peak: its Race, Jam
+        or Showoff) gets it too, never with "dropin 1" (an HB3 server's Marathon keeps its own start)."""
+        marathon = self.event in MARATHON
+        if (self.event != "race" or mode != 0) and not marathon \
                 or row is not None or int(self.track.get("location", -1)) not in BACKCOUNTRY:
             return []
         keys = server_keys()
         others = [a.build for a in self.humans if a.build not in keys.get("builds", ())]
         if not self.humans:
             return []
-        if not keys.get("dropin") or others:
-            log(f"race {self.id}: the gate start (no drop-in): "
-                + ("the race server's exe has no drop-in of round HB3" if not keys.get("dropin")
-                   else f"a client of another build than the race server's: {', '.join(sorted(set(others)))[:120]}"))
+        heats = bool(keys.get("dropin_heats"))
+        if not (heats or (keys.get("dropin") and not marathon)) or others:
+            log(f"race {self.id}: the {'Marathon run' if marathon else 'gate'}'s own start (no drop-in): "
+                + (f"a client of another build than the race server's: {', '.join(sorted(set(others)))[:120]}"
+                   if others else "the race server's exe has no drop-in of round HB4" if marathon
+                   else "the race server's exe has no drop-in of round HB3"))
             return []
-        return ["dropin 1"]
+        return ["dropin 2" if heats else "dropin 1"]
 
     def uber_lines(self):
         """Round DS (SESSION.md section 37): each human's career uber tricks of the rider assigned ("ubers <slot> v x

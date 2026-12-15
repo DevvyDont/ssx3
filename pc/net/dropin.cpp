@@ -3,8 +3,23 @@
 // (Happiness, Ruthless, The Throne: locations 14-16) that opens with the helicopter (pc/net/intro.cpp), in its first
 // heat: since 0.8.2 the online hub writes it for every backcountry Race whose race server and clients all ride this
 // drop-in (tools/online/hub_stub.py, Race.dropin_lines); SSX3_NET_DROPIN=1 on the machine that makes the descriptor (a
-// race server's, an offline run's) adds the key too. Every other start (the gate races, the trick events, the
-// Marathon, Free Ride, later heats, offline modes) never reaches this code.
+// race server's, an offline run's) adds the key too. Every other start (the gate races, the trick events, Free Ride,
+// offline modes; before round HB4 the Marathon and later heats too) never reaches this code.
+//
+// Round HB4 (0.8.3): with "dropin 2" (the hub's since 0.8.3, when the race server and every client have this round's
+// code) the Race's later heats and the Marathon's runs drop in too:
+//  - a later heat (heat 2 or 3) restarts at the event start (cGame::restart): no track start, so no helicopter. Its
+//    riders are held in the air above their spots from the restart on (hook rider_reset, each tick's end: the restart's
+//    ticks, the barrier's frozen picture under the heat standings), through the gate's own 3-2-1 (its digits, beeps and
+//    camera; held to end at the release + kCountdown as heat 1's), and leave the hold at the gate's opening with the
+//    same push (PcRaceDropInLater). Replaying the helicopter there would need the track start's NIS from the restart
+//    and some 15 s more per heat (the helicopter's 742 updates to the barrier, then 175; MODES_ONLINE.md 16.6);
+//  - a Marathon run (Peak 1, Peak 2, All Peak; one heat) opens with the helicopter's arrival as the career's peak run
+//    does on its first visit (pc/net/intro.cpp), the drop of its rider from it: its start is heat 1's drop-in, except
+//    that game modes 5 and 6 have no gate (cGFGateState::gainFocus goes straight to riding, a tick before the GO): the
+//    hold and the neutral pads run to the GO whatever the flow, its riders are held at their own start points (as
+//    cRider::initAlways puts them: no gate offset), and at the GO the HUD's GO! comes as the gate's opening sends it
+//    and the drop-in's beeps end with the GO's.
 //
 // Today (the switch off) the helicopter's drop plays before the load barrier, on each machine at its own pace; the
 // riders then line up at the backcountry's gate (the event's restart) and the countdown runs there, its forward / back
@@ -53,6 +68,7 @@
 #include "ui/uistate.h"
 
 #include "../../host/plat/hostlog.h"
+#include "marathon.h"
 #include "race.h"
 #include "rollback.h"
 #include "sndseam.h"
@@ -63,12 +79,13 @@ extern "C" void* cPathSys_getStartpoint(void* paths, int type, int arg);
 extern char gPaths[];
 extern "C" void PcNetDrawCountdown(cOVStateHUD1P* h, int ticksLeft);     // pc/net/notice.cpp
 extern "C" int cRenderToggles_m_DisableHUD;     // the debug menu's HUD toggle: cGame::render's UI pass
+extern "C" int PcNetMatchHeat(void);            // pc/net/match.cpp
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 
 namespace {
 
 enum {
-    kCountdown = 180,               ///< the countdown's ticks (the game's: cCountdownHandler::OnGainState)
+    kCountdown = kPcDropInCountdown,    ///< the countdown's ticks (the game's: cCountdownHandler::OnGainState)
     kLead = 175,                    ///< the drop's updates left at the barrier: its last update is race tick kLead -
                                     ///< 1, the event start's 4 ticks follow, the gate comes at kLead + 4 (measured:
                                     ///< MODES_ONLINE.md 16.6) and opens at kCountdown, the earliest (the gate's
@@ -85,11 +102,12 @@ const float kAirTerminal = 3333.33349609375f;   ///< the air predictor's termina
 
 struct State {
     int lastLog;                    ///< the race tick of the last drop log (one per tick)
-    int beeped;                     ///< the countdown digit last beeped (presentation)
+    int beeped;                     ///< the countdown digit last beeped (presentation; -1 none; round HB4: 0, a
+                                    ///< Marathon run's GO)
     int dropTick;                   ///< the tick the riders dropped at, logged once (-1: not yet)
     int landed;                     ///< rider 0's landing after the drop logged
     int holdLogged;                 ///< the hold's start logged
-} s = {-1000000, 0, -1, 0, 0};
+} s = {-1000000, -1, -1, 0, 0};
 
 /**
  * A drop-in race's frames from the helicopter's end to the gate's opening, as drawn (presentation only; between the
@@ -125,14 +143,15 @@ int UpdatesLeft(void)
  * freeroam_spawn's pick, as initPath's: riders 2-5 on the backcountry gate's row beside the course's two spots,
  * pc/net/format.cpp PcNetGateSpawn) moved along the start direction by its gate offset. A pure function of the course's
  * data. (Round HB2 took the start point without the hook: the backcountry has two, so riders 1-5 were held on one spot,
- * inside each other, and bumped apart as they landed.)
+ * inside each other, and bumped apart as they landed.) Round HB4: a Marathon run's rider stands at its start point
+ * itself (cRider::initAlways's putAtStartpoint for game modes 5 and 6: the same point, no gate offset).
  */
 void Spot(cRider* r, t4Vector* pos, float dir[2])
 {
     tPathStartpoint* sp = (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, r->mAIIndex);
     PcHook_freeroam_spawn(r, &sp);
     const tPathStartpoint* p = sp;
-    const float off = r->getStartGateHorizOffset();
+    const float off = PcNetMarathonOn() ? 0.0f : r->getStartGateHorizOffset();
     pos->x = p->Pos.x + p->Dir.x * off;
     pos->y = p->Pos.y + p->Dir.y * off;
     pos->z = p->Pos.z + p->Dir.z * off;
@@ -183,10 +202,29 @@ int DropEnded(void)
 /**
  * Whether the riders are held in the air now: a drop-in race (@p base: its barrier's release) after the helicopter's
  * drop (DropEnded) and before the gate's opening (the race tick @p tick, the last run, before base + kCountdown).
+ * Round HB4: a later heat's drop-in (PcRaceDropInLater) from its restart on: its load and barrier too (@p base -1,
+ * no race tick yet) and its ticks before the gate's opening.
  */
 int Holding(int base, int tick)
 {
+    if (PcRaceDropInLater())
+        return base < 0 || tick < base + kCountdown;
     return base >= 0 && tick >= base && tick < base + kCountdown && DropEnded();
+}
+
+/**
+ * Round HB4: a Marathon run's GO (game modes 5 and 6 have no gate): the HUD's GO! as cGFGateState::update's opening
+ * sends it (the HUD's event 6), at the race tick of a Race's gate opening; simulation side (the UI is rolled back:
+ * re-simulated ticks send it again).
+ */
+void MarathonGo(cGame* game)
+{
+    static int hud;
+    if (!hud)
+        hud = GetHashValue32("hud");
+    cUIState* h = game->UI ? (cUIState*)game->UI->mStateStack.findState(hud) : 0;
+    if (h)
+        h->handleEvent(6, 0);
 }
 
 } // namespace
@@ -214,7 +252,11 @@ extern "C" void PcNetDropInTick(struct cGame* game, int tick)
 {
     const int base = PcRaceDropInBase();
     cAI* ai = game ? game->AI : 0;
-    if (base < 0 || !ai || tick != base + kCountdown || s.dropTick == tick || PcRollbackResimulating())
+    if (base < 0 || !ai || tick != base + kCountdown)
+        return;
+    if (PcNetMarathonOn())
+        MarathonGo(game);           // round HB4: a Marathon run's GO! (no gate to send it)
+    if (s.dropTick == tick || PcRollbackResimulating())
         return;
     int inAir = 0;
     for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++)
@@ -224,9 +266,10 @@ extern "C" void PcNetDropInTick(struct cGame* game, int tick)
     const cRider* r = ai->Riders[0];
     // (the hub's DROPIN_MARK, tools/online/hub_stub.py, is this line's "riders leave the hold": a race server with it
     // rides round HB3's drop-in)
-    HostLog("race", "drop-in: the gate opens at race tick %d (game flow %d); %d riders leave the hold %.0f cm above "
-            "their spots at %.0f cm/s along their fronts (rider 0 at %.0f, %.0f, %.0f, moving %.0f, %.0f, %.0f)", tick,
-            game->mCurrentStateID, inAir, (double)kDropHeight, (double)kLaunch, r ? (double)r->mPosition.x : 0.0,
+    HostLog("race", "drop-in: the %s at race tick %d (game flow %d); %d riders leave the hold %.0f cm above "
+            "their spots at %.0f cm/s along their fronts (rider 0 at %.0f, %.0f, %.0f, moving %.0f, %.0f, %.0f)",
+            PcNetMarathonOn() ? "Marathon run's GO" : "gate opens", tick, game->mCurrentStateID, inAir,
+            (double)kDropHeight, (double)kLaunch, r ? (double)r->mPosition.x : 0.0,
             r ? (double)r->mPosition.y : 0.0, r ? (double)r->mPosition.z : 0.0, r ? (double)r->mVelocity.x : 0.0,
             r ? (double)r->mVelocity.y : 0.0, r ? (double)r->mVelocity.z : 0.0);
 }
@@ -246,29 +289,36 @@ extern "C" void PcNetDropInTick(struct cGame* game, int tick)
 extern "C" void PcNetDropInTickEnd(struct cGame* game)
 {
     const int base = PcRaceDropInBase();
+    const int later = PcRaceDropInLater();      // round HB4: a later heat's, from its restart (base -1 until released)
     cAI* ai = game ? game->AI : 0;
-    if (base < 0 || !ai)
+    if ((base < 0 && !later) || !ai)
         return;
     const int tick = PcRaceTick();
-    if (ai->CurrentAIState == AIS_Countdown) {
+    if (base >= 0 && ai->CurrentAIState == AIS_Countdown) {
         const int left = base + kCountdown - 1 - tick;
         ai->CountdownTicksLeft = left > 0 ? left : 0;
     }
     if (!Holding(base, tick))
         return;
+    // (round HB4: a Marathon run rides from the countdown's last tick, a tick before the GO: held there too)
     const int flow = game->mCurrentStateID;
-    if (flow != kGFSM_TrackStart && flow != kGFSM_EventStart && flow != kGFSM_PreEvent && flow != kGFSM_Gate)
+    if (flow != kGFSM_TrackStart && flow != kGFSM_EventStart && flow != kGFSM_PreEvent && flow != kGFSM_Gate
+        && flow != kGFSM_Riding)
         return;
     for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++)
         if (ai->Riders[i])
-            Hold(ai->Riders[i], tick == base + kCountdown - 1);
-    if (game->LoadIndicator)
+            Hold(ai->Riders[i], base >= 0 && tick == base + kCountdown - 1);
+    if (game->LoadIndicator && !later)
         game->LoadIndicator->Hide(2);
     if (!s.holdLogged && !PcRollbackResimulating()) {
         s.holdLogged = 1;
-        HostLog("race", "drop-in: the helicopter's drop ends at race tick %d (game flow %d): the riders held %.0f cm "
-                "above their spots to the gate's opening (race tick %d)", tick, flow, (double)kDropHeight,
-                base + kCountdown);
+        if (later)
+            HostLog("race", "drop-in: heat %d's riders held %.0f cm above their spots from its restart (game flow %d) "
+                    "to the gate's opening", PcNetMatchHeat(), (double)kDropHeight, flow);
+        else
+            HostLog("race", "drop-in: the helicopter's drop ends at race tick %d (game flow %d): the riders held %.0f "
+                    "cm above their spots to the %s (race tick %d)", tick, flow, (double)kDropHeight,
+                    PcNetMarathonOn() ? "Marathon run's GO" : "gate's opening", base + kCountdown);
     }
 }
 
@@ -284,8 +334,11 @@ extern "C" void PcNetDropInFrame(struct cGame* game, int tick)
         return;
     const int left = base + kCountdown - tick;
     const int digit = (left + kTickSecond - 1) / kTickSecond;     // 3 from 180, 2 from 120, 1 from 60 (the gate's)
-    if (game->mCurrentStateID != kGFSM_Gate && game->mCurrentStateID != kGFSM_Riding && left > 0 && digit <= 3
-        && digit != s.beeped) {
+    // round HB4: a later heat's 3-2-1 is the gate's own; a Marathon run has no gate: its digits to the GO's (0) here
+    const bool marathon = PcNetMarathonOn();
+    const bool own = !PcRaceDropInLater()
+                     && (marathon || (game->mCurrentStateID != kGFSM_Gate && game->mCurrentStateID != kGFSM_Riding));
+    if (own && left >= (marathon ? 0 : 1) && digit <= 3 && digit != s.beeped) {
         s.beeped = digit;
         const int was = PcSndSeamPresentation(1);
         gSSXAudio->CountdownBeep(digit);        // the gate's beep (its music rules: no change here)
@@ -310,9 +363,9 @@ extern "C" void PcNetDropInFrame(struct cGame* game, int tick)
 extern "C" void PcNetDropInDraw(struct cGame* game)
 {
     const int base = PcRaceDropInBase();
-    if (base < 0 || !game || !game->UI || game->mCurrentStateID == kGFSM_Gate
-        || game->mCurrentStateID == kGFSM_Riding)
-        return;
+    const bool gate = game && (game->mCurrentStateID == kGFSM_Gate || game->mCurrentStateID == kGFSM_Riding);
+    if (base < 0 || !game || !game->UI || PcRaceDropInLater() || (gate && !PcNetMarathonOn()))
+        return;                     // (round HB4: a later heat's digits are the gate's own; a Marathon has no gate)
     const int left = base + kCountdown - PcRaceTick();
     if (left <= 0 || left > kCountdown)
         return;
@@ -337,7 +390,8 @@ extern "C" void PcNetDropInRenderViews(struct cGame* game)
 {
     const int base = PcRaceDropInBase();
     const int tick = PcRaceTick();
-    if (base < 0 || !game || !game->ViewMan || !(Holding(base, tick) || (tick == base + kCountdown && DropEnded())))
+    if (base < 0 || !game || !game->ViewMan || PcRaceDropInLater()     // (round HB4: a later heat: the gate's own)
+        || !(Holding(base, tick) || (tick == base + kCountdown && DropEnded())))
         return;
     cCamera* cam = game->ViewMan->PlayerCamera[0];
     if (cam && game->mCurrentStateID != kGFSM_PreEvent) {
@@ -382,7 +436,7 @@ extern "C" void PcNetDropInRenderTop(struct cGame* game)
 extern "C" int PcHook_countdown_beep(int second)
 {
     (void)second;
-    return PcRaceDropInBase() >= 0;
+    return PcRaceDropInBase() >= 0 && !PcRaceDropInLater();   // (round HB4: a later heat's gate beeps all three)
 }
 
 /**
@@ -393,7 +447,7 @@ extern "C" int PcHook_countdown_beep(int second)
 extern "C" int PcHook_nis_skip_prompt(int unused)
 {
     (void)unused;
-    return PcRaceDropInBase() >= 0;
+    return PcRaceDropInBase() >= 0 && !PcRaceDropInLater();
 }
 
 /**
@@ -407,11 +461,11 @@ extern "C" void PcHook_rider_reset(struct cRider* rider)
     const int base = PcRaceDropInBase();
     cGame* game = SSXApp ? SSXApp->Game : 0;
     cAI* ai = game ? game->AI : 0;
-    if (base < 0 || !rider || !ai || !Holding(base, PcRaceTick()))
-        return;
+    if ((base < 0 && !PcRaceDropInLater()) || !rider || !ai || !Holding(base, PcRaceTick()))
+        return;                     // (round HB4: a later heat's restart stands them at the gate before its release)
     for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++)
         if (ai->Riders[i] == rider) {
-            Hold(rider, PcRaceTick() == base + kCountdown - 1);
+            Hold(rider, base >= 0 && PcRaceTick() == base + kCountdown - 1);
             return;
         }
 }
@@ -420,7 +474,7 @@ extern "C" void PcHook_rider_reset(struct cRider* rider)
 extern "C" void PcNetDropInReset(void)
 {
     s.lastLog = -1000000;
-    s.beeped = 0;
+    s.beeped = -1;
     s.dropTick = -1;
     s.landed = 0;
     s.holdLogged = 0;
