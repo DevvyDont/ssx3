@@ -608,6 +608,13 @@ namespace {
 enum { kMusicPrepare = 36, kMusicEnd = 10 };  // cSSXAudio's music states: the prepare phase, the ending
 cSSXAudio* sMusicHeld;              // round HS: the audio whose song music_finish holds in its prepare phase (0: none)
 int sMusicHeat;                     // the heat it was held in
+
+/** Round MUS (fork issue #99): the career carries a song from heat to heat only in Big Air and Super Pipe. */
+bool CarriesSong()
+{
+    const int mode = cBENewRaceInterface_newRace.cGameMode;
+    return mode == kGAMEMODE_BIGAIR || mode == kGAMEMODE_HALFPIPE;
+}
 } // namespace
 
 /**
@@ -618,7 +625,12 @@ int sMusicHeat;                     // the heat it was held in
  * the match to come, holds the song in its prepare phase instead (state 36 and mRaceMusicOn cleared: the career's own
  * way between Big Air heats, so the next gate drop takes the song on with state 37); the song ends (state 10, its
  * ending played out) when the race's results come (PcNetMatchMusicFrame). The race's last finish ends it as before.
- * SSX3_NET_MUSIC_KEEP=0: as before.
+ * Round MUS (fork issue #99): another heat to come carries the song only where the career does, in Big Air and Super
+ * Pipe (whose finishes the game already holds: music_heats; they never reach here with *@p end set). A Race or
+ * Slopestyle heat moves to the next song: a finish with others still riding holds the song while the player watches
+ * them, and it ends at the heat's end (PcNetMatchMusicFrame); the heat's last finish ends it at once, as the career
+ * does. The next heat's countdown then picks the next song (cSSXAudio::CountdownBeep(1): no song current) and its
+ * gate drop starts it with the DJ's song announcement. SSX3_NET_MUSIC_KEEP=0: as before.
  */
 extern "C" void PcHook_music_finish(struct cSSXAudio* audio, int* end)
 {
@@ -626,7 +638,7 @@ extern "C" void PcHook_music_finish(struct cSSXAudio* audio, int* end)
         return;
     cAI* ai = Ai();
     const bool riding = ai && !cAI_isRaceFinished(ai);
-    const bool next = sSim.on && sCfg.heats > 1 && sSim.heat < sCfg.heats;
+    const bool next = sSim.on && sCfg.heats > 1 && sSim.heat < sCfg.heats && CarriesSong();
     if ((!riding && !next) || !audio->IsMusicRadioMode())
         return;
     audio->SetMusicState(kMusicPrepare);
@@ -641,7 +653,10 @@ extern "C" void PcHook_music_finish(struct cSSXAudio* audio, int* end)
 /**
  * Round HS: each frame of an online race (pc/net/race.cpp's race_hold): a song music_finish held ends (state 10) once
  * the race's results come (the game flow at the finish line in the match's last heat, or a race without heats); a
- * heat with another to come keeps it through the gap (the next gate drop takes it on).
+ * heat with another to come keeps it through the gap (the next gate drop takes it on). Round MUS (fork issue #99):
+ * only in Big Air and Super Pipe; a Race or Slopestyle heat's song ends at the heat's end (its finish line, or the
+ * next heat's restart if that comes first) with mRaceMusicOn set again (as the career leaves it after a heat), so
+ * the next heat's countdown picks the next song.
  */
 extern "C" void PcNetMatchMusicFrame(struct cGame* game)
 {
@@ -651,15 +666,24 @@ extern "C" void PcNetMatchMusicFrame(struct cGame* game)
         sMusicHeld = 0;
         return;
     }
-    if (sSim.heat != sMusicHeat && game->mCurrentStateID == kGFSM_Riding) {
+    const bool last = !sSim.on || sCfg.heats < 2 || sMusicHeat >= sCfg.heats;
+    const bool change = !last && !CarriesSong();               // round MUS: the next heat, the next song
+    if (!change && sSim.heat != sMusicHeat && game->mCurrentStateID == kGFSM_Riding) {
         sMusicHeld = 0;                                         // the next heat is under way: its gate took the song
         return;
     }
-    const bool last = !sSim.on || sCfg.heats < 2 || sSim.heat >= sCfg.heats;
-    if (!last || game->mCurrentStateID != kGFSM_Finishline || PcRollbackResimulating())
+    if (PcRollbackResimulating() || (!last && !change) ||
+        (game->mCurrentStateID != kGFSM_Finishline && !(change && sSim.heat != sMusicHeat)))
         return;
     sMusicHeld->SetMusicState(kMusicEnd);
-    HostLog("music", "the race's results at race tick %d: the held song ends (it plays out its ending)", PcRaceTick());
+    if (change) {
+        sMusicHeld->mRaceMusicOn = 1;                           // the next countdown's last beep picks the next song
+        HostLog("music", "heat %d's end at race tick %d: the held song ends (it plays out its ending); the next heat's "
+                "countdown picks the next song", sMusicHeat, PcRaceTick());
+    } else {
+        HostLog("music", "the race's results at race tick %d: the held song ends (it plays out its ending)",
+                PcRaceTick());
+    }
     sMusicHeld = 0;
 }
 
