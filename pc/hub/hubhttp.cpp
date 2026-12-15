@@ -897,7 +897,8 @@ struct HttpBackend : public PcHubBackend {
         r.start = d.num(o, "start", r.start);
         r.session = d.num(o, "session", r.session);
         r.finish = d.num(o, "finish", r.finish);
-        r.ai = d.num(o, "ai", r.ai);            // round PM (fork issue #49): absent (an older service): the default
+        // round PM (fork issue #49): absent (an older service): the default (round HUI: the track's, fork issue #83)
+        r.ai = d.num(o, "ai", PcHubRulesAiDefault(s->track));
         PcHubRulesFit(&r, event, s->track.location);
     }
     void match(const Doc& d, int o)

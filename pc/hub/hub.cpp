@@ -488,6 +488,7 @@ void TestRules(const char* text, PcHubLobbySettings* s)
 {
     char key[16], val[16];
     int used = 0;
+    bool aiSet = false;
     for (const char* q = text; sscanf(q, "%15[^=]=%15[^/]%n", key, val, &used) == 2; q += used + (q[used] == '/')) {
         int v = atoi(val);
         if (!strcmp(key, "loc")) {
@@ -552,6 +553,7 @@ void TestRules(const char* text, PcHubLobbySettings* s)
             s->rules.contact = v;
         } else if (!strcmp(key, "ai")) {          // round PM (fork issue #49): AI riders in the open slots
             s->rules.ai = v;
+            aiSet = true;
         } else if (!strcmp(key, "start")) {
             s->rules.start = v;
         } else if (!strcmp(key, "session")) {
@@ -560,6 +562,10 @@ void TestRules(const char* text, PcHubLobbySettings* s)
             s->rules.finish = v;
         }
     }
+    if (aiSet)                              // round HUI (fork issue #83): ai= is the host's choice (the Rules row's)
+        PcHubLobbySetAiChoice(s->rules.ai);
+    else                                    // else the lobby's: that choice, or the track's default
+        s->rules.ai = PcHubLobbyAi(s->track);
     PcHubRulesFit(&s->rules, PcHubTrackEvent(s->track), s->track.location);
 }
 
@@ -738,6 +744,12 @@ PcHubRiders gRiders;
 PcHubQueueRequest gQueueChoices;
 PcHubLobbySettings gLobbyChoices;
 int gCodeHidden;                ///< round H7: the lobby code hidden (Show / Hide)
+/** Round HUI (fork issue #83): the host's AI riders choice and the lobby it was made in (id 0: none); not saved. */
+struct {
+    int lobby;
+    char code[kPcHubCodeLen + 1];
+    int ai;
+} gAiChoice;
 
 void Path(char* path, unsigned int n)
 {
@@ -787,7 +799,7 @@ void Load()
         line[len] = 0;
         p = nl ? nl + 1 : end;
         int rank, ch, a, b, c, used = 0;
-        PcHubRules ru;
+        PcHubRules ru = gLobbyChoices.rules;    // round HUI: the fields the line lacks (ai) are the defaults
         char engine[16], title[40];
         if (sscanf(line, "rider %d %d%n", &rank, &ch, &used) == 2 && rank >= 1 && rank <= kPcHubSlots) {
             r.rank[rank - 1].character = (signed char)ch;
@@ -986,6 +998,9 @@ int PcHubLobbyCreate(const PcHubLobbySettings& s)
     memset(&r, 0, sizeof r);
     r.kind = kPcHubReqLobbyCreate;
     r.settings = s;
+    // round HUI (fork issue #83): a new lobby has no AI riders choice yet: its track's default (the last lobby's
+    // choice was for that lobby; a backcountry Race starts with its open slots empty)
+    r.settings.rules.ai = PcHubRulesAiDefault(s.track);
     return Send(r);
 }
 
@@ -1333,6 +1348,22 @@ void PcHubSetLobbyChoices(const PcHubLobbySettings& s)
     Load();
     gLobbyChoices = s;
     Save();
+}
+
+int PcHubLobbyAi(const PcHubTrack& t)
+{
+    const PcHubLobby& l = PcHubGetLobby();
+    bool chosen = gAiChoice.lobby && gAiChoice.lobby == l.id && !strcmp(gAiChoice.code, l.code);
+    return PcHubEventTakesAi(PcHubTrackEvent(t)) ? (chosen ? gAiChoice.ai : PcHubRulesAiDefault(t)) : 0;
+}
+
+void PcHubLobbySetAiChoice(int ai)
+{
+    const PcHubLobby& l = PcHubGetLobby();
+    gAiChoice.lobby = l.id;
+    snprintf(gAiChoice.code, sizeof gAiChoice.code, "%s", l.code);
+    gAiChoice.ai = ai ? 1 : 0;
+    HostLog("hub", "lobby %s: the host's AI riders choice: %s (held for this lobby)", l.code, ai ? "on" : "off");
 }
 
 namespace {

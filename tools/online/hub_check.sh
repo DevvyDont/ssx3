@@ -82,7 +82,8 @@
 # trick event marks none, and a Showoff or a Jam has its outcome line and at most 2 or 3 medals. The stub's Race Again
 # keeps a trick event's event and format (with --showoff, every race a Showoff).
 # Round EV (MODES_ONLINE.md section 16, fork issue #19): the backcountry's events by --rules loc=14..16/event=race
-# (a Race: AI fill, 6 riders) or loc=14..16/event=bcjam/format=jam|showoff (Backcountry, a trick event: mode 6).
+# (a Race; round HUI, fork issue #83: its AI riders off by default, ai=1 fills to 6 riders) or
+# loc=14..16/event=bcjam/format=jam|showoff (Backcountry, a trick event: mode 6).
 # Round HL2 (HUB.md section 31): --next SPEC[;SPEC...] (with --lobby) plays a second match: after match 1 the host's
 # lobby shows the last match (its "view: the last match" line), switches to the lobby (open:lobby, as Select does),
 # sets each SPEC in turn as the rules sheet would (SSX3_HUB_TEST rules:SPEC; e.g.

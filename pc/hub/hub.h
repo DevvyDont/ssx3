@@ -616,6 +616,7 @@ int PcHubRequestStatus(void);
 int PcHubRequestMe(void);
 int PcHubQueueStart(const PcHubQueueRequest& q);
 int PcHubQueueCancel(void);
+/** Round HUI (fork issue #83): the AI riders rule starts at the track's default (PcHubRulesAiDefault). */
 int PcHubLobbyCreate(const PcHubLobbySettings& s);
 int PcHubLobbyJoin(const char* code);
 int PcHubLobbyLeave(void);
@@ -759,6 +760,14 @@ const PcHubQueueRequest& PcHubGetQueueChoices(void);
 void PcHubSetQueueChoices(const PcHubQueueRequest& q);
 const PcHubLobbySettings& PcHubGetLobbyChoices(void);
 void PcHubSetLobbyChoices(const PcHubLobbySettings& s);
+/**
+ * Round HUI (fork issue #83): the AI riders rule of the host's lobby on track @p t: the host's own choice in this lobby
+ * (PcHubLobbySetAiChoice), else the track's default (PcHubRulesAiDefault): a new track follows the event until the
+ * host picks. Not carried into the next lobby; a host who takes the lobby over has made no choice yet.
+ */
+int PcHubLobbyAi(const PcHubTrack& t);
+/** Round HUI: the host set the AI riders rule to @p ai in the lobby they are in (the Rules sheet's row). */
+void PcHubLobbySetAiChoice(int ai);
 
 // ---- shared rules ----
 
@@ -833,6 +842,11 @@ int PcHubStartStep(int location, int point, int step);
  * the service's rule, D1), so its rules have the AI riders row.
  */
 int PcHubEventTakesAi(int event);
+/**
+ * Round HUI (fork issue #83): the AI riders rule's default on track @p t: on for a race on a course, off for the
+ * backcountry's Race (Happiness, Ruthless, The Throne: a 1v1 in the 2003 game) and for every event that takes none.
+ */
+int PcHubRulesAiDefault(const PcHubTrack& t);
 /** Round PM: 1 when the rules have a contact choice: races and Showoff (a Jam's riders are always ghosts). */
 int PcHubRulesHaveContact(const PcHubRules& r, int event);
 /** The race card's two lines of the rules ("2 heats  -  Best heat", "2-6 riders  -  ghosts"). @return 2 */

@@ -1095,8 +1095,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     /**
      * Applies row @p row of the track table in mode @p mode (PcHubMode): the track and its event, the mode's format.
      * Another event takes its own default rules (round OL1b); the same event keeps the host's rules, with the mode's
-     * format and its contact default when the mode changes (Jam off, Showoff on: as the Rules' Format row did). @p from
-     * names the place for the log.
+     * format and its contact default when the mode changes (Jam off, Showoff on: as the Rules' Format row did). Round
+     * HUI (fork issue #83): the AI riders rule is the host's choice in this lobby, else the track's default (off on
+     * the backcountry's Race). @p from names the place for the log.
      */
     void pick(int row, int mode, const char* from)
     {
@@ -1111,6 +1112,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             s.rules.format = format;
             s.rules.contact = format == kPcHubFormatShowoff ? 1 : 0;
         }
+        s.rules.ai = PcHubLobbyAi(s.track);     // round HUI (fork issue #83): the host's choice, else the track's
         PcHubRulesFit(&s.rules, event, s.track.location);
         PcHubLobbySetSettings(s);
         PcHubSetLobbyChoices(s);
@@ -1392,7 +1394,11 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                       : "Showoff: two riders on one shared clock, with checkpoints and pickups. Contact is on.";
         case kPcHubModeFreeRide:
             return "Free Ride: explore together; the Rules set the start, the timer and the finish zones.";
-        default:
+        default:                // round HUI (fork issue #83): as the AI riders rule's default on the track
+            if (bc)
+                return "Race: up to six riders, first to the bottom; AI riders only if the host turns them on.";
+            if (type == kPcHubTypeMarathon)
+                return "Race: up to six riders, from the peak's top to the bottom; no AI riders.";
             return "Race: up to six riders, first to the bottom; AI riders fill open slots.";
         }
     }
@@ -1597,6 +1603,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 break;
             case kRowAi:
                 mRules.ai = !mRules.ai;
+                PcHubLobbySetAiChoice(mRules.ai);   // round HUI (fork issue #83): held over this lobby's tracks
                 break;
             case kRowPlace: {               // round TB: the next track table row with Free Ride
                 int next = at;

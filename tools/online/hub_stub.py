@@ -390,6 +390,12 @@ def auth_self_test():
               rules_fit({}, "race", 0)["ai"] == 1 and rules_fit({"ai": 0}, "race", 0)["ai"] == 0
               and rules_fit({"ai": 1}, "bigair", 8)["ai"] == 0 and rules_fit({"ai": 1}, "peakrace", 15)["ai"] == 0
               and rules_log(rules_fit({"ai": 0}, "race", 0), "race")[-1] == "AI riders off")
+        check("rules: AI riders off by default on the backcountry's Race, the host's ai kept (round HUI, fork #83)",
+              [rules_fit({}, "race", x)["ai"] for x in (0, 7, 14, 15, 16, 22)] == [1, 1, 0, 0, 0, 1]
+              and rules_fit({"ai": 1}, "race", 16)["ai"] == 1 and rules_fit({"ai": 0}, "race", 0)["ai"] == 0
+              and rules_default("race", location=15)["ai"] == 0 and rules_default("race")["ai"] == 1
+              and preset_settings("bcrace")["rules"]["ai"] == 0
+              and preset_settings("event=race/loc=14/ai=1")["rules"]["ai"] == 1)
         # round HL2: an event only on its own courses; the presets; the race server's check on a descriptor
         m2m = {"pack": -1, "location": 10, "engine": "", "title": "Much-2-Much", "mode": 0}
         st, d = call("PATCH", f"/v1/lobbies/{lid}/settings", {"track": m2m, "event": "race"}, tok[0])
@@ -453,12 +459,15 @@ def auth_self_test():
               == [(14, "race", ""), (14, "bcjam", "jam"), (14, "bcjam", "showoff"), (16, "freeride", "")])
         two = [m[0] for m in S.lobbies[code].members][:2]
         port = S.port
-        texts = [Race(two, dict(bc, mode=m), None).descriptor().splitlines() for m in (0, 1)]
+        # (round HUI, fork issue #83: the backcountry's Race takes AI riders only when the host turns them on)
+        texts = [Race(two, dict(bc, mode=m), None, {"ai": 1} if m == 0 else None).descriptor().splitlines()
+                 for m in (0, 1)]
+        bcdef = Race(two, dict(bc, mode=0), None).descriptor().splitlines()
         # round PM (fork issue #49): the lobby's AI riders off: no AI in a race's descriptor
         noai = Race(two, dict(bc, mode=0), None, rules_fit({"ai": 0}, "race", 15)).descriptor().splitlines()
-        S.next_race, S.port = S.next_race - 3, port     # (not started: no race id or port spent)
-        check("AI riders off: a Race's descriptor has no AI (ai 0, riders 2; round PM)",
-              "ai 0" in noai and "riders 2" in noai and "humans 2" in noai)
+        S.next_race, S.port = S.next_race - 4, port     # (not started: no race id or port spent)
+        check("AI riders off: a Race's descriptor has no AI (ai 0, riders 2; round PM; round HUI: the backcountry "
+              "Race's default)", all("ai 0" in x and "riders 2" in x and "humans 2" in x for x in (noai, bcdef)))
         # round DS: the humans' career uber tricks: an invalid rank is its defaults; "ubers" lines only with a race
         # server that takes them and every human's client having sent its own (a client before DS refuses the key)
         keep, port = (SERVER_KEYS.get("ubers"), [a.ubers for a in two]), S.port
@@ -480,7 +489,8 @@ def auth_self_test():
         check(f"ubers: the descriptor's lines (none while a client sent none, or for the defaults, or for a server "
               f"before DS) {lines}", lines == [[], ["ubers 0 2 2 3 3 2 10"],
                                                ["ubers 0 2 2 3 3 2 10", "ubers 1 5 4 3 2 10 2"], []])
-        check("backcountry: a Race's descriptor (path 2, mode 0, event 0, 4 AI) and a Jam's (mode 6, event 5, no AI)",
+        check("backcountry: a Race's descriptor with AI riders on (path 2, mode 0, event 0, 4 AI) and a Jam's (mode 6, "
+              "event 5, no AI)",
               all(x in texts[0] for x in ("location 15", "path 2", "mode 0", "event 0", "ai 4", "riders 6"))
               and all(x in texts[1] for x in ("location 15", "path 2", "mode 6", "event 5", "ai 0", "riders 2")))
         # round FC (fork issue #27): Free Ride on every SSX 3 course, by the course's track mode 4
@@ -1428,18 +1438,23 @@ def track_event(track):
     return "race" if loc < 14 else "freeride"
 
 
-def rules_default(event, fmt="jam"):
-    """PcHubRulesDefault: Quick Match's rules, and a new lobby's (D2, D7; main's: Big Air / Super Pipe 2 heats)."""
+def rules_default(event, fmt="jam", location=None):
+    """PcHubRulesDefault: Quick Match's rules, and a new lobby's (D2, D7; main's: Big Air / Super Pipe 2 heats). Round
+    HUI (fork issue #83; PcHubRulesAiDefault): AI riders on for a race, but off for the backcountry's Race (LOCATION
+    14-16: Happiness, Ruthless, The Throne). The client sends its `ai` (the host's choice, or this default) with
+    every lobby's rules: this default is the service's own (presets, Race objects without rules, a client without
+    it)."""
     fmt = (fmt if fmt in ("jam", "showoff") else "jam") if event in TRICK else ""
+    ai = 1 if event == "race" and location not in BACKCOUNTRY else 0
     return {"format": fmt, "heats": 2 if event in ("bigair", "superpipe") else 1, "heat_score": "best",
             "race_score": "points", "contact": 0 if fmt == "jam" else 1, "start": 0 if event == "freeride" else -1,
-            "session": 600 if event == "freeride" else 0, "finish": 1, "ai": 1 if event == "race" else 0}
+            "session": 600 if event == "freeride" else 0, "finish": 1, "ai": ai}
 
 
 def rules_fit(rules, event, location):
     """PcHubRulesFit: RULES (a client's, maybe partial) kept to what EVENT takes; the missing keys the defaults'."""
     rules = rules or {}
-    r = rules_default(event, rules.get("format") or "jam")
+    r = rules_default(event, rules.get("format") or "jam", location)
     for k in r:
         if k in rules and rules[k] is not None:
             r[k] = rules[k]
@@ -3124,8 +3139,9 @@ class Race:
         self.ai = 6 - len(humans) if not lobby or lobby.settings.get("empty_slots", 0) == 0 else 0
         # round OL1b: the rules (the lobby's, or Quick Match's defaults; --showoff's track carries its format)
         self.event = track_event(track)
-        self.rules = rules_fit(rules if rules is not None else rules_default(self.event, track.get("format") or "jam"),
-                               self.event, int(track.get("location", 0)))
+        loc = int(track.get("location", 0))
+        self.rules = rules_fit(rules if rules is not None else rules_default(self.event, track.get("format") or "jam",
+                                                                             loc), self.event, loc)
         if not self.rules.get("ai", 1):
             self.ai = 0                         # round PM (fork issue #49): the lobby's AI riders off
         if self.event != "race":

@@ -6,7 +6,8 @@
 // (tools/online/hub_stub.py: `format`, `heats`, `heat_score`, `race_score`, `contact`; Free Ride's `freeride 1`,
 // `start`, `session`, `finish`). The event is the course's (PcHubTrackEvent); only the rules of that event apply:
 //   - races: heats (1-3), how heats add up (points per place, or total time), contact, AI riders in the open slots
-//     (round PM, fork issue #49; the service's `ai` count, 0 with them off);
+//     (round PM, fork issue #49; the service's `ai` count, 0 with them off; round HUI, fork issue #83: off by default
+//     on the backcountry's Race, PcHubRulesAiDefault, and the host's choice holds for the lobby: PcHubLobbyAi);
 //   - Slopestyle, Big Air and Super Pipe: the format (Jam: 1-6 riders, ghosted; Showoff: the 1v1), heats (1-3), how
 //     heats add up (the best heat or the total), contact for Showoff (round PM, fork issue #50: a Jam's riders are
 //     always ghosts, so a Jam has no contact rule and its descriptor no `contact` line);
@@ -131,6 +132,13 @@ int PcHubEventTrick(int event)
 int PcHubEventTakesAi(int event)
 {
     return event == kPcHubEventRace ? 1 : 0;
+}
+
+int PcHubRulesAiDefault(const PcHubTrack& t)
+{
+    // round HUI (fork issue #83): a race at 14-16 is the backcountry's (its peak runs are the Marathon's own events)
+    int backcountry = t.pack < 0 && t.location >= 14 && t.location <= 16;
+    return PcHubEventTakesAi(PcHubTrackEvent(t)) && !backcountry ? 1 : 0;
 }
 
 int PcHubRulesHaveContact(const PcHubRules& r, int event)
