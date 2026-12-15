@@ -34,8 +34,12 @@ install -d -o root -g ssx3web -m 0750 /srv/ssx3/web/downloads   # round WB6b: /g
 #    browsers there), and all of them are allowed hosts. Rewritten each time from the box itself; nothing secret
 #    (WEB.md 3.6). The root admin's Discord id (WEB.md 3.6, Q-WEB6) is set by hand on the box, never in git: a rewrite
 #    keeps the line as it was.
-site_re='!/^[[:space:]]*#/ && NF >= 2 && $NF == "{" && $1 !~ /^[({]/'
-names=$(awk "$site_re"' {sub(/[[:space:]]*\{[[:space:]]*$/, ""); gsub(/,/, " "); print; exit}' /etc/caddy/Caddyfile)
+# Only a top-level block names the site: Caddy's global options block ({ ... }, e.g. a temporary `log NAME {`) and
+# snippets ((name) {) are skipped (2026-12-15: a global `log tlsdebug {` was read as the site line).
+site_awk='/^[[:space:]]*#/ { next }
+    depth == 0 && NF >= 2 && $NF == "{" && $1 !~ /^[({]/ { sub(/[[:space:]]*\{[[:space:]]*$/, ""); gsub(/,/, " "); print; exit }
+    { line = $0; sub(/#.*/, "", line); depth += gsub(/\{/, "{", line) - gsub(/\}/, "}", line) }'
+names=$(awk "$site_awk" /etc/caddy/Caddyfile)
 hosts=
 for name in $names; do
     name=${name#*://}; name=${name%%/*}; name=${name%:*}

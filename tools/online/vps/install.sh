@@ -125,8 +125,12 @@ done
 [ -L /etc/caddy/ssx3/site.caddy ] || ln -s modes/placeholder.caddy /etc/caddy/ssx3/site.caddy
 # The site's addresses: every name before the block's "{" (a move to a new domain lists both, the new one first:
 # `new.example, old.example {`; OPS.md 1), kept as they are.
-site_re='!/^[[:space:]]*#/ && NF >= 2 && $NF == "{" && $1 !~ /^[({]/'
-domain=$(awk "$site_re"' {sub(/[[:space:]]*\{[[:space:]]*$/, ""); print; exit}' /etc/caddy/Caddyfile)
+# Only a top-level block names the site: Caddy's global options block ({ ... }, e.g. a temporary `log NAME {`) and
+# snippets ((name) {) are skipped (2026-12-15: a global `log tlsdebug {` was read as the site line).
+site_awk='/^[[:space:]]*#/ { next }
+    depth == 0 && NF >= 2 && $NF == "{" && $1 !~ /^[({]/ { sub(/[[:space:]]*\{[[:space:]]*$/, ""); print; exit }
+    { line = $0; sub(/#.*/, "", line); depth += gsub(/\{/, "{", line) - gsub(/\}/, "}", line) }'
+domain=$(awk "$site_awk" /etc/caddy/Caddyfile)
 [ -n "$domain" ] || { echo "no site address in /etc/caddy/Caddyfile"; exit 1; }
 [ -f /etc/caddy/Caddyfile.before-ssx3 ] || cp -a /etc/caddy/Caddyfile /etc/caddy/Caddyfile.before-ssx3
 sed "s/^ALPHA_DOMAIN {/$domain {/" caddy/Caddyfile.in > /etc/caddy/Caddyfile.new
