@@ -44,7 +44,7 @@ logged once a server refuses one (server_keys; that server starts again without 
 by a race server before round OM1b (its exe's refusal). Round HB3 (fork issue #82): a Race on the backcountry
 (Happiness, Ruthless, The Throne) starts with the drop-in ("dropin 1": MODES_ONLINE.md 16.6) when the race server's
 drop-in is HB3's (its exe's DROPIN_MARK) and every human's client is the race server's build (Race.dropin_lines);
---no-dropin leaves it out. A
+always, no switch to turn it off (the user, 2026-12-15). A
 Showoff lobby holds two (a third's join: 409 full); POST /v1/lobbies/{id}/end (the host): the race server's end
 command (--end-command, a line of its SSX3_CTL file; exit after --end-grace s), race.results' outcome "ended". Quick
 Match takes {mode (0 race, 1 Slopestyle, 2 Big Air, 3 Super Pipe), format} and plays the defaults (rules_default).
@@ -512,17 +512,14 @@ def auth_self_test():
         two[1].build = sb
         SERVER_KEYS["dropin"] = False
         got.append(has(dict(bc, mode=0)))
-        SERVER_KEYS["dropin"], ARGS.no_dropin = True, True
-        got.append(has(dict(bc, mode=0)))
-        ARGS.no_dropin = False
         SERVER_KEYS.clear()
         SERVER_KEYS.update(keep)
         for a, b in zip(two, builds):
             a.build = b
         S.port = port
         check(f"drop-in: dropin 1 on the backcountry's Race (15, 14, 16) only; not a Jam, Free Ride, a front-country "
-              f"Race, a Marathon; not with a client of another build, a server without HB3's drop-in or --no-dropin "
-              f"{got}", got == [True, True, True] + [False] * 7)
+              f"Race, a Marathon; not with a client of another build or a server without HB3's drop-in "
+              f"{got}", got == [True, True, True] + [False] * 6)
         check("backcountry: a Race's descriptor with AI riders on (path 2, mode 0, event 0, 4 AI) and a Jam's (mode 6, "
               "event 5, no AI)",
               all(x in texts[0] for x in ("location 15", "path 2", "mode 0", "event 0", "ai 4", "riders 6"))
@@ -3300,7 +3297,7 @@ class Race:
         none and refuses the key) and every human's client is the race server's build (its X-SSX3-Build among the exe's
         build ids; the server refuses another build's CONNECT too). An HTTP-only test human (hub_bots.py's "bot")
         leaves it out. The game itself takes it in the first heat with the helicopter's opening only."""
-        if (ARGS is not None and getattr(ARGS, "no_dropin", False)) or self.event != "race" or mode != 0 \
+        if self.event != "race" or mode != 0 \
                 or row is not None or int(self.track.get("location", -1)) not in BACKCOUNTRY:
             return []
         keys = server_keys()
@@ -8142,8 +8139,6 @@ def main():
                     help="ms after the first rider is loaded before the late ones start on AUTO (default 60000; "
                          "round OL4: sooner once every load not done has stalled)")
     ap.add_argument("--builds", default="", help="the X-SSX3-Build ids accepted, comma-separated (default: any)")
-    ap.add_argument("--no-dropin", action="store_true",
-                    help="round HB3 (fork issue #82): the backcountry's Race starts at the gate, not with the drop-in")
     ap.add_argument("--data", default="", help="the X-SSX3-Data hashes accepted, comma-separated (default: any)")
     ap.add_argument("--lobby-max", type=int, default=6, help="a lobby's members (tests: a full lobby sooner)")
     ap.add_argument("--member-timeout", type=float, default=30,
