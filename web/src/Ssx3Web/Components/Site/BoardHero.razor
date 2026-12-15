@@ -1,0 +1,107 @@
+@* Round WRP (WEB.md 6.10): a board page's header, the index's hero made the board's own: its course's picture (the
+   box's in-game shot, else the site's art) fading in on the right, the game and where, the course, the event and what
+   it keeps, a switch to the course's other board, then the record: the value in the page's largest numerals, the
+   holder (their profile unless deleted) and their rider, the lead over second, how long ago, and the race. "New
+   record" (lime) under a day old; "Unclaimed" when no one has a run on it. *@
+@{
+    var b = Board;
+    var track = BoardView.Track(b);
+    var record = Top.Count > 0 ? Top[0] : null;
+    var fresh = record is not null && Now - record.At < BoardIndex.Fresh;
+    var tag = record is null ? null : BoardText.Tag(record.Format);
+}
+<section class="hero hero--board" aria-labelledby="board-title" data-test="board-head">
+    <div class="hero__media" aria-hidden="true">
+        <TrackShot Track="track" Class="hero__blur" Sizes="@Sizes" Lazy="false" />
+        <TrackShot Track="track" Class="hero__pic" Sizes="@Sizes" Lazy="false" />
+    </div>
+    <div class="hero__body">
+        <p class="hero__kicker">
+            @if (fresh)
+            {
+                <span class="hub-badge hub-badge--now">New record</span>
+            }
+            <span class="hero__where">@BoardView.Where(track)@(SeasonLabel is not null ? $" · {SeasonLabel}"
+                : "")</span>
+        </p>
+        <h2 class="hero__track" id="board-title">@(b.Title.Length > 0 ? b.Title : b.Name)</h2>
+        <p class="hero__type">@b.EventName <span class="hero__kind">· @BoardIndex.KindName(b.Kind)</span></p>
+        @if (Siblings.Count > 1)
+        {
+            <nav class="bp-switch" aria-label="@($"{b.Title}'s boards")" data-test="switch">
+                @foreach (var s in Siblings)
+                {
+                    <a class="chip" href="@BoardText.Page(s, Epoch, From)"
+                       aria-current="@(s.Id == b.Id ? "page" : null)">@s.EventName</a>
+                }
+            </nav>
+        }
+        @if (record is null)
+        {
+            @if (Total == 0)
+            {
+                <p class="hero__value bp-unclaimed" data-test="unclaimed"><span class="bp-ghost">Unclaimed</span></p>
+                <p class="hero__lead bp-invite">No runs yet. Ride it first and the record is yours.</p>
+            }
+        }
+        else
+        {
+            <p class="hero__value" data-test="record">@BoardIndex.Number(b.Kind, record.Value)@if (b.Kind != "time_ms")
+                {
+                    <span class="u">pts</span>
+                }</p>
+            <p class="hero__who"><IndexPlace Rank="record.Rank" /><span class="hero__name">@if (record.Deleted)
+                {
+                    @record.Name
+                }
+                else
+                {
+                    <a class="site-rowlink" href="@RaceResult.Profile(record.Name)">@record.Name</a>
+                }</span>@if (tag is not null)
+                {
+                    <span class="hub-tag">@tag</span>
+                }<span class="lb-char">@record.CharacterName</span></p>
+            <p class="hero__lead">@if (BoardIndex.Lead(new IndexBoard(b, Top)) is { } lead)
+                {
+                    @lead<text> · </text>
+                }<IndexWhen At="record.At" Now="Now" /></p>
+        }
+        <div class="hero__actions">
+            @if (record is not null)
+            {
+                <HubButton Kind="HubButtonKind.Secondary" Href="@RaceResult.Page(record.RunKey)">The record's
+                    race</HubButton>
+            }
+            <span class="hero__meta">@BoardText.Riders(Total) on this board · @BoardText.Order(b)</span>
+        </div>
+    </div>
+</section>
+
+@code {
+    /// <summary>The picture is half the header on a desktop, the whole of it on a phone.</summary>
+    private const string Sizes = "(max-width: 960px) 100vw, 50vw";
+
+    /// <summary>The board.</summary>
+    [Parameter, EditorRequired] public HubBoard Board { get; set; } = null!;
+
+    /// <summary>Its first rows (at most 3; none when it has no runs, or they didn't come).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HubRecordRow> Top { get; set; } = [];
+
+    /// <summary>The riders on it in the epoch shown.</summary>
+    [Parameter, EditorRequired] public int Total { get; set; }
+
+    /// <summary>The course's boards (<see cref="BoardView.Siblings"/>): a switch when there are two.</summary>
+    [Parameter] public IReadOnlyList<HubBoard> Siblings { get; set; } = [];
+
+    /// <summary>The epoch shown, when the address names one (the switch keeps it).</summary>
+    [Parameter] public string? Epoch { get; set; }
+
+    /// <summary>The epoch's label, when it isn't the current one.</summary>
+    [Parameter] public string? SeasonLabel { get; set; }
+
+    /// <summary>The leaderboards' filters the page came from (the switch keeps them).</summary>
+    [Parameter] public BoardFrom? From { get; set; }
+
+    /// <summary>Now (the page's clock).</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+}

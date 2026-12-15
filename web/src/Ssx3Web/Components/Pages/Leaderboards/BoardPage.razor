@@ -4,24 +4,26 @@
    (?page=, ?epoch=): rank (ties share one), rider (their profile; "Deleted rider" unlinked), the "1v1" tag of a
    Showoff's run, character and day, and the value, which opens the run's race. The signed-in rider's row has the
    hub's wash; when it isn't on the page, "Around you" shows it with the rows beside it. Removed runs never show
-   (the hub leaves them out). Signed-in only until the site is public. *@
+   (the hub leaves them out). Signed-in only until the site is public.
+   Round WRP (WEB.md 6.10; the leaderboards' "Track Select" style): the board's header with its course's picture and
+   its record (BoardHero), a switch to the course's other board, the Season chips when there is more than one epoch,
+   the podium for places 1-3 on the first page (BoardPodium; the table goes on from 4th), the places as a table
+   (BoardTable), the pages as numbered links (BoardPager), and the way back to the leaderboards with the filters the
+   board was opened from (?game=, ?peak=, ?type=; BoardFrom) at the course's tile. Static SSR, no script. *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject NavigationManager Navigation
+@inject TimeProvider Clock
 
 <PageTitle>@(page?.Board.Name ?? "Leaderboard") - SSX 3 Online</PageTitle>
+<HeadContent><link rel="stylesheet" href="@Assets["css/leaderboards.css"]" /></HeadContent>
 
 <HubPlate>Leaderboards</HubPlate>
-<div class="site-wrap site-stack">
-    <p class="site-links">
-        <a class="admin-link" href="@BoardText.Index(null, null, null, Epoch)">All boards</a>
-        @if (page is { Board: var b } && TrackText.Page(b) is { } trackPage)
-        {
-            <a class="admin-link" href="@trackPage">The track: @b.Title</a>
-        }
-    </p>
+<div class="site-wrap lb-page bp-page">
     @if (page is null)
     {
+        <p class="site-links bp-back"><a class="bp-back__link" href="@BoardText.Index(null, null, null, Epoch)">All
+            leaderboards</a></p>
         <HubPanel Cut="HubCut.M">
             <p class="site-notice">@(off ? "The leaderboards are off on the game server right now." : "The board couldn't be read from the game server. Try again later.")</p>
         </HubPanel>
@@ -29,53 +31,73 @@
     else
     {
         var board = page.Board;
-        <HubPanel Title="@board.Name" Cut="HubCut.L" data-test="board">
-            <Head><span class="hub-caption">@(board.Game != TrackText.Ssx3 ? $"{BoardText.GameName(board.Game)} · " : "")@(board.Peak is { } p ? $"Peak {p} · " : "")@board.EventName · @BoardText.Order(board)@(Epoch is not null ? $" · {page.Epoch}" : "")</span></Head>
-            <ChildContent>
-                @if (!board.IsCurrent)
+        <p class="site-links bp-back">
+            <a class="bp-back__link" href="@BoardView.Back(board, from, Epoch)">All leaderboards</a>
+            @if (TrackText.Page(board) is { } trackPage)
+            {
+                <a class="admin-link" href="@trackPage">The track: @board.Title</a>
+            }
+        </p>
+
+        <BoardHero Board="board" Top="top" Total="page.Total" Siblings="siblings" Epoch="@Epoch"
+                   SeasonLabel="@seasonLabel" From="from" Now="now" />
+
+        @if (!board.IsCurrent)
+        {
+            <p class="site-notice bp-note" role="status" data-test="earlier">This board is for an earlier version of @board.Title. The track has changed since, so its runs go on a new board now; this one stays as it was.</p>
+        }
+        @if (epochs.Count > 1)
+        {
+            <nav class="lb-chips bp-seasons" aria-labelledby="season-label" data-test="seasons">
+                <span class="hub-caption lb-chips__label" id="season-label">Season</span>
+                @foreach (var e in epochs)
                 {
-                    <p class="site-notice" role="status" data-test="earlier">This board is for an earlier version of @board.Title. The track has changed since, so its runs go on a new board now; this one stays as it was.</p>
+                    <a class="chip" href="@BoardText.Page(board, e.Current ? null : e.Id, from)"
+                       aria-current="@(e.Id == page.Epoch ? "page" : null)">@e.Label</a>
                 }
-                @if (page.Rows.Count == 0)
+            </nav>
+        }
+
+        @if (podium.Count > 0)
+        {
+            <BoardPodium Rows="podium" Kind="@board.Kind" Now="now" />
+        }
+
+        @if (page.Rows.Count == 0 && page.Total > 0)
+        {
+            <section class="bp-board" aria-labelledby="places-title" data-test="board">
+                <h2 class="hub-caption" id="places-title">Places</h2>
+                <HubPanel Cut="HubCut.M" Class="bp-empty">
+                    <p class="site-text">No rows on this page.</p>
+                </HubPanel>
+                <BoardPager Current="current" Pages="pages" Href="@(n => BoardText.Page(board, Epoch, from, n))" />
+            </section>
+        }
+        else if (rows.Count > 0 || pages > 1)
+        {
+            var first = page.Offset + podium.Count + 1;
+            var last = page.Offset + page.Rows.Count;
+            <section class="bp-board" aria-labelledby="places-title" data-test="board">
+                <h2 class="hub-caption" id="places-title">Places @first to @last of @(page.Total)</h2>
+                @if (rows.Count > 0)
                 {
-                    <p class="site-text hub-muted">@(page.Total == 0 ? "No runs on this board yet. Race it online: every finished run counts." : "No rows on this page.")</p>
-                }
-                else
-                {
-                    <ol class="hub-rows" aria-label="@($"{board.Name}, places {page.Offset + 1} to {page.Offset + page.Rows.Count} of {page.Total}")">
-                        @foreach (var row in page.Rows)
-                        {
-                            <BoardRow Row="row" Kind="@board.Kind" />
-                        }
-                    </ol>
+                    <BoardTable Rows="rows" Kind="@board.Kind" Test="places"
+                                Caption="@($"{board.Name}, places {first} to {last} of {page.Total}")" />
                 }
                 @if (pages > 1)
                 {
-                    <nav class="site-pager" aria-label="Pages">
-                        @if (current > 1)
-                        {
-                            <HubButton Kind="HubButtonKind.Secondary" Href="@BoardText.Page(board.Id, Epoch, current - 1)">Previous</HubButton>
-                        }
-                        <span class="site-help">Page @current of @pages</span>
-                        @if (current < pages)
-                        {
-                            <HubButton Kind="HubButtonKind.Secondary" Href="@BoardText.Page(board.Id, Epoch, current + 1)">Next</HubButton>
-                        }
-                    </nav>
+                    <BoardPager Current="current" Pages="pages" Href="@(n => BoardText.Page(board, Epoch, from, n))" />
                 }
-            </ChildContent>
-        </HubPanel>
+            </section>
+        }
 
         @if (page.ViewerRow is { } mine && page.Rows.All(r => r.RunId != mine.RunId) && page.Around is { Count: > 0 } around)
         {
-            <HubPanel Title="Around you" Cut="HubCut.M" data-test="around">
-                <ol class="hub-rows" aria-label="Your place and the riders beside you">
-                    @foreach (var row in around)
-                    {
-                        <BoardRow Row="row" Kind="@board.Kind" />
-                    }
-                </ol>
-            </HubPanel>
+            <section class="bp-board bp-around" aria-labelledby="around-title" data-test="around">
+                <h2 class="hub-caption" id="around-title">Around you <span
+                    class="bp-around__best">@($"· your best is place {mine.Rank} of {page.Total}")</span></h2>
+                <BoardTable Rows="around" Kind="@board.Kind" Caption="Your place and the riders beside you" />
+            </section>
         }
     }
 </div>
@@ -86,6 +108,14 @@
     private bool off;
     private int current = 1;
     private int pages = 1;
+    private DateTimeOffset now;
+    private BoardFrom from = BoardFrom.None;
+    private IReadOnlyList<HubRecordRow> top = [];
+    private IReadOnlyList<HubRecordRow> podium = [];
+    private IReadOnlyList<HubRecordRow> rows = [];
+    private IReadOnlyList<HubBoard> siblings = [];
+    private IReadOnlyList<HubEpoch> epochs = [];
+    private string? seasonLabel;
 
     /// <summary>The board's id ("race-ara1").</summary>
     [Parameter] public string Board { get; set; } = "";
@@ -93,6 +123,12 @@
     [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
 
     [SupplyParameterFromQuery(Name = "epoch")] private string? Epoch { get; set; }
+
+    [SupplyParameterFromQuery(Name = "game")] private string? Game { get; set; }
+
+    [SupplyParameterFromQuery(Name = "peak")] private int? Peak { get; set; }
+
+    [SupplyParameterFromQuery(Name = "type")] private string? Type { get; set; }
 
     [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
 
@@ -107,9 +143,16 @@
             return;
         }
         var me = Auth is null ? null : (await Auth).User.AccountId();
+        var cancel = Context?.RequestAborted ?? CancellationToken.None;
+        var epoch = string.IsNullOrEmpty(Epoch) ? null : Epoch;
         current = Math.Max(PageNumber ?? 1, 1);
-        var reply = await Hub.GetBoardAsync(Board, string.IsNullOrEmpty(Epoch) ? null : Epoch, current, PageSize, me, me,
-            Context?.RequestAborted ?? CancellationToken.None);
+        // The page's rows; the catalogue (the epochs and the course's other boards: the page reads without them);
+        // past the first page, the first three rows for the header's record. All at once.
+        var boardRead = Hub.GetBoardAsync(Board, epoch, current, PageSize, me, me, cancel);
+        var listRead = Hub.GetBoardsAsync(epoch, cancel);
+        var topRead = current > 1 ? Hub.GetBoardAsync(Board, epoch, 1, BoardView.Podium, cancel: cancel) : null;
+        await Task.WhenAll(topRead is null ? [boardRead, listRead] : [boardRead, listRead, topRead]);
+        var reply = await boardRead;
         if (reply is not { Outcome: HubOutcome.Ok, Value: { Board: not null, Rows: not null } })
         {
             if (reply.Status is 404 or 400)
@@ -119,7 +162,29 @@
             off = reply.Status == 503;
             return;
         }
-        page = reply.Value!;
-        pages = Math.Max(1, (page.Total + PageSize - 1) / PageSize);
+        var read = reply.Value!;
+        now = Clock.GetUtcNow();
+        from = BoardFrom.Read(Game, Peak, Type);
+        pages = Math.Max(1, (read.Total + PageSize - 1) / PageSize);
+        if (read.Offset == 0)
+        {
+            top = [.. read.Rows.Take(BoardView.Podium)];
+            podium = top;
+            rows = [.. read.Rows.Skip(podium.Count)];
+        }
+        else
+        {
+            top = topRead is not null && await topRead is { Outcome: HubOutcome.Ok, Value.Rows: { } first }
+                ? [.. first.Take(BoardView.Podium)] : [];
+            rows = read.Rows;
+        }
+        if (await listRead is { Outcome: HubOutcome.Ok, Value: { Boards: not null, Epochs: not null } list })
+        {
+            siblings = BoardView.Siblings(read.Board, list.Boards);
+            epochs = [.. list.Epochs.OrderByDescending(e => e.StartedAt)];
+            seasonLabel = list.Epochs.FirstOrDefault(e => e.Id == read.Epoch) is { Current: false } shown
+                ? shown.Label : null;
+        }
+        page = read;                    // last: the page shows once everything is read
     }
 }

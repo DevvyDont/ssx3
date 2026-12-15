@@ -43,7 +43,8 @@ public sealed class TracksTests(SiteFixture site)
         await CheckAsync(page, errors, $"track-{width}");
 
         await page.GetByRole(AriaRole.Link, new() { Name = "The whole board" }).ClickAsync();
-        await Assertions.Expect(page.Locator("[data-test=board] .hub-title")).ToHaveTextAsync("Snow Jam - Race");
+        await Assertions.Expect(page.Locator("[data-test=board-head] .hero__track")).ToHaveTextAsync("Snow Jam");
+        await Assertions.Expect(page.Locator("[data-test=board-head] .hero__type")).ToContainTextAsync("Race");
         await page.GetByRole(AriaRole.Link, new() { Name = "The track: Snow Jam" }).ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/tracks/snow-jam").ToString());
         await page.Context.CloseAsync();

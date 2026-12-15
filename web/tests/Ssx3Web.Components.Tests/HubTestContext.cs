@@ -109,7 +109,8 @@ public abstract class HubTestContext : BunitContext
     protected void UseHub(string json) => statusJson = json;
 
     /// <summary>The hub answers <paramref name="path"/> (such as /i/v1/accounts/1001) with <paramref name="json"/>.
-    /// </summary>
+    /// Round WRP: a path with its query (/i/v1/records/race-ara1?page=1&amp;limit=3) answers that request only, ahead
+    /// of the bare path.</summary>
     protected void UseHubPath(string path, string json) => paths[path] = json;
 
     /// <summary>The hub answers <paramref name="path"/> with <paramref name="status"/> and <paramref name="json"/> (such
@@ -211,10 +212,11 @@ public abstract class HubTestContext : BunitContext
             {
                 await wait.Task.WaitAsync(cancel);
             }
-            if (test.paths.TryGetValue(request.RequestUri!.AbsolutePath, out var reply))
+            var key = test.paths.ContainsKey(request.RequestUri!.PathAndQuery) ? request.RequestUri.PathAndQuery
+                : request.RequestUri.AbsolutePath;
+            if (test.paths.TryGetValue(key, out var reply))
             {
-                return FakeHub.Json(test.statuses.GetValueOrDefault(request.RequestUri!.AbsolutePath, HttpStatusCode.OK),
-                    reply);
+                return FakeHub.Json(test.statuses.GetValueOrDefault(key, HttpStatusCode.OK), reply);
             }
             return test.statusJson is { } json
                 ? FakeHub.Json(HttpStatusCode.OK, json)

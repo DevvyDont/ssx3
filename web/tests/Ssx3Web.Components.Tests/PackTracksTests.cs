@@ -188,7 +188,9 @@ public sealed class PackTracksTests : HubTestContext
             """);
         var page = Render<BoardPage>(p => p.Add(x => x.Board, "race-tricky-00aa11bb22cc"));
         Assert.Contains("earlier version of Garibaldi", page.Find("[data-test=earlier]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("SSX Tricky · Race · fastest first", page.Find("[data-test=board]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("SSX Tricky · Track Packs", page.Find("[data-test=board-head] .hero__where").TextContent);
+        Assert.Contains("fastest first", page.Find("[data-test=board-head] .hero__meta").TextContent, StringComparison.Ordinal);
+        Assert.Equal("leaderboards?game=tricky#tile-tricky-garibaldi", page.Find(".bp-back__link").GetAttribute("href"));
         Assert.Contains(page.FindAll(".site-links a"), a => a.GetAttribute("href") == "tracks/tricky/garibaldi"
             && a.TextContent == "The track: Garibaldi");
     }

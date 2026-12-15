@@ -1,0 +1,72 @@
+@* Round WRP (WEB.md 6.10): a board's first three places given room, in the leaderboards' card style: the place's
+   numeral in gold, silver or bronze, the rider (their profile unless deleted) and their character, the value (the
+   run's race), the distance from the record and when. The record stands in the middle, raised, on a wide screen (the
+   list stays 1, 2, 3 for screen readers and the keyboard); on a phone they stack. A place no one holds yet is open.
+   The signed-in rider's card has the hub's "You" wash. *@
+<section class="podium" aria-labelledby="podium-title" data-test="podium">
+    <h2 class="hub-caption podium__title" id="podium-title">Podium</h2>
+    <ol class="podium__list">
+        @for (var i = 0; i < BoardView.Podium; i++)
+        {
+            var step = i + 1;
+            if (i < Rows.Count)
+            {
+                var row = Rows[i];
+                var tag = BoardText.Tag(row.Format);
+                var value = BoardIndex.Number(Kind, row.Value);
+                var css = $"podium__step podium__step--{step} podium__step--r{Math.Min(row.Rank, 3)} lb-ring"
+                    + (row.You ? " podium__step--you" : "");
+                <li class="@css" data-test="podium-place">
+                    <p class="podium__head"><IndexPlace Rank="row.Rank" />@if (row.You)
+                        {
+                            <HubBadge Kind="HubBadgeKind.You" />
+                        }</p>
+                    <p class="podium__name">@if (row.Deleted)
+                        {
+                            <span class="podium__deleted">@row.Name</span>
+                        }
+                        else
+                        {
+                            <a class="site-rowlink" href="@RaceResult.Profile(row.Name)">@row.Name</a>
+                        }@if (tag is not null)
+                        {
+                            <span class="hub-tag">@tag</span>
+                        }</p>
+                    <p class="podium__char"><span class="lb-char">@row.CharacterName</span></p>
+                    <p class="podium__value"><a class="site-rowlink" href="@RaceResult.Page(row.RunKey)"
+                        aria-label="@($"{BoardText.Value(Kind, row.Value)}: the race")">@value@if (Kind != "time_ms")
+                        {
+                            <span class="u">pts</span>
+                        }</a></p>
+                    <p class="podium__meta">@if (i == 0)
+                        {
+                            <span class="podium__record">Record</span>
+                        }
+                        else
+                        {
+                            <span class="hub-gap">@BoardView.Gap(Kind, Rows[0].Value, row.Value)</span>
+                        }<text> · </text><IndexWhen At="row.At" Now="Now" /></p>
+                </li>
+            }
+            else
+            {
+                <li class="@($"podium__step podium__step--{step} podium__step--open lb-ring")" data-test="podium-open">
+                    <p class="podium__head"><span class="hub-place lb-place"><span
+                        class="hub-visually-hidden">Place </span>@step</span></p>
+                    <p class="podium__invite">@(step == 2 ? "Second" : "Third") place is open.</p>
+                </li>
+            }
+        }
+    </ol>
+</section>
+
+@code {
+    /// <summary>The board's first rows (1 to 3).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HubRecordRow> Rows { get; set; } = [];
+
+    /// <summary>The board's kind (time_ms or score).</summary>
+    [Parameter, EditorRequired] public string Kind { get; set; } = "";
+
+    /// <summary>Now (the page's clock).</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+}

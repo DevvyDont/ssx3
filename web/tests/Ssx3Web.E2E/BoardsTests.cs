@@ -10,7 +10,8 @@ namespace Ssx3Web.E2E;
 /// Round WB5a (WEB.md 4 "/leaderboards", 5 "Leaderboards", LEADERBOARDS.md 9): the boards against the real hub on its
 /// fixture: the index and its filters, a board of 58 riders over 3 pages with "Around you", a tie, a removed run left
 /// out, the epochs, a profile's bests, home's highlights, 404s, and signed-in only while the site isn't public. It only
-/// reads, so it shares accounts 1044-1049 with PublicPagesTests.
+/// reads, so it shares accounts 1044-1049 with PublicPagesTests. Round WRP: the board page's header, podium and table,
+/// the filters kept on the way back, and the switch between a course's two boards.
 /// </summary>
 [Collection(SiteFixture.HubState)]       // AdminTests' moderation takes a race-ara1 run off for a moment
 public sealed class BoardsTests(SiteFixture site)
@@ -59,19 +60,31 @@ public sealed class BoardsTests(SiteFixture site)
         }
 
         await peak1.GetByRole(AriaRole.Link, new() { Name = "Snow Jam, Race board:" }).ClickAsync();
-        var rows = page.Locator("[data-test=board] .hub-row");
-        await Assertions.Expect(rows).ToHaveCountAsync(25);
-        await Assertions.Expect(rows.First).ToContainTextAsync("Zephyr");
-        await Assertions.Expect(page.Locator(".site-pager")).ToContainTextAsync("Page 1 of 3");
+        // Round WRP: the board's header with the course's picture and the record, the podium, the table from 4th.
+        var head = page.Locator("[data-test=board-head]");
+        await Assertions.Expect(head.Locator(".hero__pic")).ToHaveAttributeAsync("src",
+            $"shots/{SiteFixture.ShotsSet}/ssx3-snow-jam-960.webp");
+        await Assertions.Expect(head.Locator(".hero__name")).ToHaveTextAsync("Zephyr");
+        await Assertions.Expect(page.Locator("[data-test=podium-place]")).ToHaveCountAsync(3);
+        await Assertions.Expect(page.Locator("[data-test=podium-place]").First).ToContainTextAsync("Zephyr");
+        var rows = page.Locator("[data-test=places] tbody tr");
+        await Assertions.Expect(rows).ToHaveCountAsync(22);
+        await Assertions.Expect(page.Locator("[data-test=pager]")).ToContainTextAsync("Page 1 of 3");
         var around = page.Locator("[data-test=around]");
-        await Assertions.Expect(around.Locator(".hub-row--you")).ToContainTextAsync("Slope37");
-        await Assertions.Expect(around.Locator(".hub-row--you .hub-place")).ToContainTextAsync("42");
+        await Assertions.Expect(around.Locator(".bp-row--you")).ToContainTextAsync("Slope37");
+        await Assertions.Expect(around.Locator(".bp-row--you .hub-place")).ToContainTextAsync("42");
         await CheckAsync(page, errors, $"board-{width}");
 
-        await page.Locator(".site-pager").GetByRole(AriaRole.Link, new() { Name = "Next" }).ClickAsync();
-        await Assertions.Expect(page.Locator(".site-pager")).ToContainTextAsync("Page 2 of 3");
-        await Assertions.Expect(page.Locator("[data-test=board] .hub-row--you")).ToContainTextAsync("Slope37");
+        await page.Locator("[data-test=pager]").GetByRole(AriaRole.Link, new() { Name = "Next" }).ClickAsync();
+        await Assertions.Expect(page.Locator("[data-test=pager]")).ToContainTextAsync("Page 2 of 3");
+        await Assertions.Expect(page.Locator("[data-test=places] .bp-row--you")).ToContainTextAsync("Slope37");
         await Assertions.Expect(page.Locator("[data-test=around]")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator("[data-test=podium]")).ToHaveCountAsync(0);
+        await Assertions.Expect(head.Locator("[data-test=record]")).ToHaveTextAsync("1:55.83");   // still the record
+
+        // The way back lands on the course's tile.
+        await page.GetByRole(AriaRole.Link, new() { Name = "All leaderboards" }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/leaderboards#tile-ssx3-snow-jam").ToString());
         await page.Context.CloseAsync();
     }
 
@@ -80,13 +93,13 @@ public sealed class BoardsTests(SiteFixture site)
     {
         var page = await SignedInAsync(1045);
         await page.GotoAsync(new Uri(site.ProdUrl, "/leaderboards/race-bra2").ToString());
-        var places = page.Locator("[data-test=board] .hub-place");
+        var places = page.Locator("[data-test=podium] .hub-place");
         await Assertions.Expect(places).ToHaveCountAsync(3);
         Assert.Equal(["Place 1", "Place 1", "Place 3"], (await places.AllTextContentsAsync()).Select(t => t.Trim()));
 
         await page.GotoAsync(new Uri(site.ProdUrl, "/leaderboards/race-ara1?page=3").ToString());
-        await Assertions.Expect(page.Locator("[data-test=board] .hub-row")).ToHaveCountAsync(8);   // 58 riders (1061 has only the removed run): 25+25+8
-        await Assertions.Expect(page.Locator("[data-test=board]")).Not.ToContainTextAsync("Slope54");   // 1061's run removed
+        await Assertions.Expect(page.Locator("[data-test=places] tbody tr")).ToHaveCountAsync(8);   // 58 riders (1061 has only the removed run): 25+25+8
+        await Assertions.Expect(page.Locator("[data-test=places]")).Not.ToContainTextAsync("Slope54");   // 1061's run removed
         await page.Context.CloseAsync();
     }
 
@@ -98,13 +111,48 @@ public sealed class BoardsTests(SiteFixture site)
         await page.Locator("#tile-ssx3-snow-jam").GetByRole(AriaRole.Link, new() { Name = "Snow Jam, Race board:" })
             .ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/leaderboards/race-ara1?epoch=preview").ToString());
-        await Assertions.Expect(page.Locator("[data-test=board] .hub-row")).ToHaveCountAsync(2);
+        await Assertions.Expect(page.Locator("[data-test=podium-place]")).ToHaveCountAsync(2);
+        await Assertions.Expect(page.Locator("[data-test=podium-open]")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.GetByRole(AriaRole.Navigation, new() { Name = "Season" })
+            .GetByRole(AriaRole.Link, new() { Name = "Preview" })).ToHaveAttributeAsync("aria-current", "page");
 
         foreach (var path in new[] { "/leaderboards/no-such-board", "/leaderboards/race-ara1?epoch=nope", "/leaderboards?epoch=nope" })
         {
             var response = await page.GotoAsync(new Uri(site.ProdUrl, path).ToString());
             Assert.True(response!.Status == 404, $"{path}: {response.Status}\n{site.Logs()}");
         }
+        await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1440, 900)]
+    [InlineData(390, 844)]
+    public async Task A_board_keeps_the_filters_it_came_from_and_switches_to_its_courses_other_board(int width,
+        int height)
+    {
+        // Round WRP: a filtered index's record carries the filters; the board's switch and its way back keep them.
+        var page = await SignedInAsync(1049, width, height);
+        var errors = SiteTests.WatchErrors(page);
+        await page.GotoAsync(new Uri(site.ProdUrl, "/leaderboards?peak=1&type=backcountry").ToString());
+        await page.Locator("#tile-ssx3-happiness").GetByRole(AriaRole.Link, new() { Name = "Happiness, Race board:" })
+            .ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl,
+            "/leaderboards/race-abc1?peak=1&type=backcountry").ToString());
+        var head = page.Locator("[data-test=board-head]");
+        await Assertions.Expect(head.Locator("[data-test=unclaimed]")).ToBeVisibleAsync();
+        await Assertions.Expect(head.Locator(".hero__pic")).ToHaveAttributeAsync("data-shot", "art");
+        await Assertions.Expect(page.Locator("[data-test=board]")).ToHaveCountAsync(0);
+        await head.GetByRole(AriaRole.Link, new() { Name = "Backcountry" }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl,
+            "/leaderboards/bcjam-abc1?peak=1&type=backcountry").ToString());
+        await Assertions.Expect(head.GetByRole(AriaRole.Link, new() { Name = "Backcountry" }))
+            .ToHaveAttributeAsync("aria-current", "page");
+        await Assertions.Expect(head.Locator(".hero__type")).ToContainTextAsync("High score");
+        await CheckAsync(page, errors, $"board-two-{width}");
+        await page.GetByRole(AriaRole.Link, new() { Name = "All leaderboards" }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl,
+            "/leaderboards?peak=1&type=backcountry#tile-ssx3-happiness").ToString());
+        await Assertions.Expect(page.Locator("#tile-ssx3-happiness")).ToBeVisibleAsync();
         await page.Context.CloseAsync();
     }
 

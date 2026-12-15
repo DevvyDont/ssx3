@@ -1,0 +1,41 @@
+@* Round WRP (WEB.md 6.10): a board's pages as links: Previous, the page numbers (the first, the last and the ones
+   beside the current; BoardView.Window), Next, and which places the page holds. The current page has
+   aria-current="page". *@
+<nav class="bp-pager" aria-label="Pages" data-test="pager">
+    <p class="bp-pager__where">Page @Current of @Pages</p>
+    <ul class="bp-pager__list">
+        @if (Current > 1)
+        {
+            <li><a class="chip bp-pager__step" href="@Href(Math.Min(Current, Pages + 1) - 1)"
+                   rel="prev">Previous</a></li>
+        }
+        @foreach (var n in BoardView.Window(Current, Pages))
+        {
+            @if (n is { } number)
+            {
+                <li><a class="chip bp-pager__num" href="@Href(number)"
+                       aria-current="@(number == Current ? "page" : null)"><span
+                       class="hub-visually-hidden">Page </span>@number</a></li>
+            }
+            else
+            {
+                <li class="bp-pager__gap" aria-hidden="true">&hellip;</li>
+            }
+        }
+        @if (Current < Pages)
+        {
+            <li><a class="chip bp-pager__step" href="@Href(Current + 1)" rel="next">Next</a></li>
+        }
+    </ul>
+</nav>
+
+@code {
+    /// <summary>The page shown (1-based).</summary>
+    [Parameter, EditorRequired] public int Current { get; set; }
+
+    /// <summary>The board's pages.</summary>
+    [Parameter, EditorRequired] public int Pages { get; set; }
+
+    /// <summary>A page's address.</summary>
+    [Parameter, EditorRequired] public Func<int, string> Href { get; set; } = null!;
+}

@@ -93,25 +93,36 @@ public sealed class BoardsTests : HubTestContext
     [Fact]
     public void A_board_lists_its_rows_with_links_ties_the_tag_and_your_row()
     {
+        // Round WRP: places 1-3 on the podium, the table from 4th.
         SignIn(1001, "Zephyr");
-        UseHubPath("/i/v1/records/race-ara1", Board("race-ara1", "Snow Jam - Race", "time_ms", 3, 0,
+        UseHubPath("/i/v1/records/race-ara1", Board("race-ara1", "Snow Jam - Race", "time_ms", 5, 0,
             [Row(1, 41, "Zephyr", 113333, you: true), Row(1, 42, "Kestrel", 113333, format: "showoff"),
-             Row(3, 9, "Deleted rider", 126666, deleted: true)], viewer: Row(1, 41, "Zephyr", 113333, you: true)));
+             Row(3, 9, "Deleted rider", 126666, deleted: true), Row(4, 50, "Nimbus", 127000, format: "showoff"),
+             Row(5, 8, "Deleted rider", 128000, deleted: true)], viewer: Row(1, 41, "Zephyr", 113333, you: true)));
         var page = Render<BoardPage>(p => p.Add(x => x.Board, "race-ara1"));
 
-        var rows = page.FindAll("[data-test=board] .hub-row");
-        Assert.Equal(["1", "1", "3"], rows.Select(r => r.QuerySelector(".hub-place")!.TextContent.Replace("Place ", "",
+        var podium = page.FindAll("[data-test=podium-place]");
+        Assert.Equal(["1", "1", "3"], podium.Select(r => r.QuerySelector(".hub-place")!.TextContent.Replace("Place ", "",
             StringComparison.Ordinal)));
-        Assert.Contains("hub-row--you", rows[0].ClassName, StringComparison.Ordinal);
-        Assert.Equal("riders/Zephyr", rows[0].QuerySelector(".hub-row__name a")!.GetAttribute("href"));
-        Assert.Equal("races/race41_1_20261210-151812", rows[0].QuerySelector(".hub-row__value a")!.GetAttribute("href"));
-        Assert.Equal("1:53.33", rows[0].QuerySelector(".hub-row__value")!.TextContent.Trim());
-        Assert.Equal("1v1", rows[1].QuerySelector(".hub-tag")!.TextContent);
-        Assert.Null(rows[0].QuerySelector(".hub-tag"));
-        Assert.Null(rows[2].QuerySelector(".hub-row__name a"));
-        Assert.Contains("Zoe · 10 Dec 2026", rows[0].TextContent, StringComparison.Ordinal);
+        Assert.Contains("podium__step--you", podium[0].ClassName, StringComparison.Ordinal);
+        Assert.Equal("riders/Zephyr", podium[0].QuerySelector(".podium__name a")!.GetAttribute("href"));
+        Assert.Equal("races/race41_1_20261210-151812", podium[0].QuerySelector(".podium__value a")!.GetAttribute("href"));
+        Assert.Equal("1v1", podium[1].QuerySelector(".hub-tag")!.TextContent);
+        Assert.Null(podium[2].QuerySelector(".podium__name a"));
+
+        var rows = page.FindAll("[data-test=places] tbody tr");
+        Assert.Equal(["4", "5"], rows.Select(r => r.QuerySelector(".hub-place")!.TextContent.Replace("Place ", "",
+            StringComparison.Ordinal)));
+        Assert.Equal("riders/Nimbus", rows[0].QuerySelector(".bp-table__name a")!.GetAttribute("href"));
+        Assert.Equal("races/race50_1_20261210-151812", rows[0].QuerySelector(".bp-table__value a")!.GetAttribute("href"));
+        Assert.Equal("2:07.00", rows[0].QuerySelector(".bp-table__value")!.TextContent.Trim());
+        Assert.Equal("1v1", rows[0].QuerySelector(".hub-tag")!.TextContent);
+        Assert.Null(rows[1].QuerySelector(".hub-tag"));
+        Assert.Null(rows[1].QuerySelector(".bp-table__name a"));                     // a deleted rider: no profile
+        Assert.Equal("Zoe", rows[0].QuerySelector(".bp-col-char")!.TextContent);
+        Assert.Equal("10 Dec 2026", rows[0].QuerySelector(".bp-col-date")!.TextContent);
         Assert.Empty(page.FindAll("[data-test=around]"));
-        Assert.Empty(page.FindAll(".site-pager"));
+        Assert.Empty(page.FindAll("[data-test=pager]"));
     }
 
     [Fact]
@@ -124,10 +135,14 @@ public sealed class BoardsTests : HubTestContext
             viewer: Row(2, 41, "Zephyr", 113333, you: true)));
         var page = Render<BoardPage>(p => p.Add(x => x.Board, "race-ara1"));
 
-        Assert.Equal(["Kestrel", "Zephyr"], page.FindAll("[data-test=around] .hub-row__name").Select(n => n.TextContent.Trim()));
-        Assert.Contains("Page 2 of 3", page.Find(".site-pager").TextContent, StringComparison.Ordinal);
-        Assert.Equal(["leaderboards/race-ara1", "leaderboards/race-ara1?page=3"],
-            page.FindAll(".site-pager a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["Kestrel", "Zephyr"], page.FindAll("[data-test=around] .bp-table__name a").Select(n => n.TextContent));
+        Assert.Contains("bp-row--you", page.FindAll("[data-test=around] tbody tr")[1].ClassName, StringComparison.Ordinal);
+        Assert.Contains("your best is place 2 of 60", page.Find("[data-test=around] h2").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Page 2 of 3", page.Find("[data-test=pager]").TextContent, StringComparison.Ordinal);
+        Assert.Equal(["leaderboards/race-ara1", "leaderboards/race-ara1", "leaderboards/race-ara1?page=2",
+                      "leaderboards/race-ara1?page=3", "leaderboards/race-ara1?page=3"],
+            page.FindAll("[data-test=pager] a").Select(a => a.GetAttribute("href")));   // Previous, 1, 2, 3, Next
+        Assert.Empty(page.FindAll("[data-test=podium]"));                            // the podium is page 1's
     }
 
     [Fact]
