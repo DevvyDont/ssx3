@@ -302,7 +302,9 @@ overlay's font instead of the middle of the screen. One setting, **Subtle monste
 (`subtle_monster_tricks`, `[game]`, **off by default**; classic = 1 gives the PS2's), pc/monstertricks.cpp. Read again
 when the settings change. Round MT put it in Graphics Options' Interface tab, on by default; the user moved it to the
 game's own **Game Options, entry "6"** (the PS2's Screen Position, a TV's overscan offsets: no use on a PC; its popup
-is no longer opened), off by default (2026-12-15, at landing; pc/options.cpp, beside entry "7"'s Intro movies).
+is no longer opened), off by default (2026-12-15, at landing; pc/options.cpp, beside entry "7"'s Intro movies). Its
+help line, "Quieter monster tricks: no voice-over or banner.", goes into the screen's "5 help text": the disc's screen
+shows that text while entry "6" has focus (found by labelling each help text; "6 help text" is never shown).
 
 **What a monster trick does on the PS2** (a local human rider's, `cRiderMetrix::LandedMonsterCombo`; the AI's and
 the other humans' show nothing):
