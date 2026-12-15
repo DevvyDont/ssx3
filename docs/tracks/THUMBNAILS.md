@@ -143,6 +143,13 @@ developer's own (`thumbcams.txt`), the track's JSON, the built-in table.
   **`SSX3_THUMBS_SPAWN=1`** (tests) starts the menus' background run (section 4) without opening either menu.
 - **The website's pictures** (rule 1's 2026-12-14 exception): the same cameras, raw (no frame or name), made on the
   developer's machine from their discs; served from the box, never in git, never in the client download.
+  *The website's set (round WLB, 2026-12-15; WEB.md 6.9):* `SSX3_THUMBS_WEB=DIR` gives the packs' 20 as
+  `DIR/<ENGINE>.png`; SSX 3's own 20 are named `ssx3-<slug>.png` (the site's slug: "Crow's Nest" is
+  `ssx3-crows-nest.png`, "R&B" `ssx3-r-and-b.png`). Then `python -I web/tools/shots.py DIR --out SET` (Pillow with
+  WebP: the workspace's `tools/.venv-clang`) writes `<game>-<slug>-<480|960|1280>.webp` and SHA256SUMS into SET,
+  outside the fork (it refuses a folder git doesn't ignore); `--root ROOT` also lays it out as the box does, for a
+  local run (`Site__ShotsPath=ROOT`). The box takes SET with `sudo ssx3-ops web shots-add` (OPS.md (private notes) 16.2). The 40
+  pictures of 2026-12-14 (review/lbd/shared/thumbs): about 7 MB of WebP.
 
 ## 6. The cameras of the imported courses
 

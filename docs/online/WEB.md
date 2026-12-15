@@ -689,6 +689,10 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
     Showoff's run (round LE's `format`), character and day, the value opening the run's race; your row's wash and,
     when it isn't on the page, "Around you" (the hub's `around`). Home shows the three boards changed last, their top
     3. The header's "Leaderboards" and home's highlights show for whoever may see the boards.
+  - *As built (WLB, 2026-12-15; the user's pick: variant C, Track Select, review/lbd/C):* `/leaderboards` is the
+    game's track browser: the newest record as the hero, the latest records, the games as picture tiles, the Peak,
+    Event and Season chips (links), then every course as a tile with its picture and its boards' records, 2nd and 3rd
+    on hover, focus or the tile's "Top 3". Section 6.9. Board pages are unchanged.
 - **Race result.**
   - Mirrors the lobby's Last match card: place, slot colour bar, name, character, badges (YOU / AI / AUTO),
     value, and the "Show gaps / Show times / Show scores" toggles (links with `?view=`).
@@ -880,7 +884,8 @@ modified font may not keep a reserved name, and the OFL FAQ counts subsetting as
 |---|---|
 | Every colour, gradient, geometry, metric and timing below; all UI copy the project wrote | FEFONT.SFN and the HUD font, even as a web font or a traced copy |
 | Audiowide and Saira (SIL OFL 1.1), self-hosted woff2, with the licence texts at `/legal/notices` | Rider portraits (CHARPIC), course pictures (COURSPIC), the FE ice backdrop and snowflake art, logos, models, sounds |
-| Original SVG: mountains and course silhouettes in the prototype's flat style, the hexagon, ping bars, pips, spinner, badges | Screenshots or video frames of the game |
+| Original SVG: mountains and course silhouettes in the prototype's flat style, the hexagon, ping bars, pips, spinner, badges | Screenshots or video frames of the game, except the next row's |
+| Our own raw in-engine track pictures (CLAUDE.md (private notes) rule 1's 2026-12-14 exception; section 6.9): served from the box only | Those pictures in git, a test fixture, CI, an artifact or the client download; extracted textures or other disc files |
 | Track, event and rider *names* as text (they describe the game) | The SSX / EA logos or their lettering; anything that looks official |
 | CC0 icons, if any are needed (re-fetch them from their source; the fork's `assets/` rule ignores the local copies) | PlayStation button glyphs from the disc. The web is mouse- and touch-first and needs none |
 
@@ -1008,6 +1013,59 @@ What WB0 changed (the file is the reference now):
   Generic flat riders like the prototype's are allowed if made original.
 - **Don't name a folder `assets/`:** the fork's `.gitignore` rule `assets/` (line 17) matches it at any depth. Use
   `wwwroot/art/` and `wwwroot/fonts/`.
+
+### 6.9 The leaderboards as built and the track pictures (round WLB, 2026-12-15)
+
+The user picked variant C, Track Select (review/lbd/C, a static mockup on made-up data). Round WLB built it the
+site's way: static SSR, links, no script, its own stylesheet (`wwwroot/css/leaderboards.css`, from the mockup's).
+
+- **The page** (`Components/Pages/Leaderboards/LeaderboardsPage.razor`; the parts in `Components/Site/Index*.razor`,
+  the data in `BoardIndex.cs`):
+  - *The hero:* the newest record across every game's current boards (never filtered): the course's picture fading
+    in on the right, the course, the event and what it keeps ("Best time" / "High score"), the value in the page's
+    largest numerals, the holder, their lead over second, "Open the board". "New record" (lime) under 24 h, else
+    "Latest record".
+  - *Latest records:* the next four, each a link to its board.
+  - *The filters:* the games as picture tiles (from two games), the Peak, Event and Season chips, all links with the
+    query strings as before (`game`, `peak`, `type`, `epoch`), the one in use with `aria-current="page"`; an unknown
+    value reads as none. The earlier-version note and "All tracks" stay.
+  - *The tiles:* SSX 3's courses by peak (Midday, Afternoon, Dusk), a pack game's in one section. The picture whole at
+    16:9, a blurred copy filling the tile below it, the records over the blur; two boards side by side (Happiness'
+    Race and Backcountry, a pack course's Race and Slopestyle); a lime "New record" flag under 24 h; an empty board is
+    "Unclaimed" with a line inviting the first run. Each record links its board; the link's words name the course and
+    event for a screen reader.
+  - *The top 3:* 2nd and 3rd slide in on hover or keyboard focus (`:hover`, `:focus-within`); on a touch screen
+    (`hover: none`) each tile with a record has a "Top 3" control, a `<details>`, so it works without script (CSS
+    reads it with `:has()`). One rider: a note that second place is open.
+  - *Left out on purpose:* the mockup's once-per-record "New record" wipe. It needs to remember what a browser has
+    seen (localStorage), and the privacy page promises that reading without signing in leaves nothing behind.
+- **The data:** one read, `GET /i/v1/records?top=3`: the boards list with each board's first rows (round WLB's hub
+  change: `top=1..3`, on `/v1/records` too; the rows are the board page's, with ties; `[]` for an empty board; no
+  `top` without the flag; HUB.md 40, the contract). A hub before WLB ignores `top`; then each current board with runs
+  is read for its first 3 (`/i/v1/records/{board}?limit=3`, 4 at a time), and the page's 5-minute output cache keeps
+  that to once per filter set. A board that doesn't answer shows no rows.
+- **The pictures:** our own raw in-game shots (the game's thumbnail cameras, THUMBNAILS.md 5), never in git.
+  - *Made* on the developer's machine: `python -I web/tools/shots.py IN --out DIR` (the workspace's
+    `tools/.venv-clang` Python: Pillow with WebP) turns IN's raw 16:9 PNGs (a pack course as `<ENGINE>.png`, an SSX 3
+    course as `ssx3-<slug>.png`; 1280 x 720 from `SSX3_THUMBS_WEB`) into `<game>-<slug>-<480|960|1280>.webp` and
+    SHA256SUMS. The engines' games and titles come from the importers' tables; any other file is refused, and DIR
+    must be outside the fork and ignored by git. 40 courses: about 7 MB.
+  - *On the box:* `sudo ssx3-ops web shots-add DIR` (OPS.md (private notes) 16.2) checks the set (names, every width, WebP at the
+    width its name says and 16:9, sizes, SHA256SUMS), copies it to `/srv/ssx3/web/shots/<UTC time>-<8 hex>/`
+    (root:ssx3web 0750 / 0640), checks the copy and points `shots/current` at it; 3 sets kept; `shots-use ID` goes
+    back to one. The unit mounts the folder read-only at `/shots` (`Site__ShotsPath`).
+  - *Served* at `/shots/<set>/<file>` (`Shots/TrackShots.cs`) with `Cache-Control: public, max-age=31536000,
+    immutable` (the set id is in the address, so a new set is a new address), to whoever may see the boards, not
+    rate-limited. Any kept set is served, so a page cached before a switch keeps its pictures. The site reads
+    `current` every 30 s; no restart.
+  - *Shown* by `TrackShot.razor`: the box's picture when the set in use has the course at all three widths (`srcset`,
+    lazy below the hero), else the course's SVG art (6.8). The server decides, so a page never shows a broken image.
+    A course is keyed by the hub's game (ssx3, tricky, ssx) and the site's slug of its title.
+  - *Tests* never see a real screenshot: the component tests write three bytes per file in a temp folder; the e2e
+    fixture writes flat colour placeholder WebPs (Snow Jam and Crow's Nest) and checks that no image is broken.
+- **Accessibility (6.6):** labelled navs for the filters, a skip link to the boards, headings per section and tile,
+  hidden words on the record links and the "Top 3" control, decorative pictures (`alt=""`, the name is text beside
+  them), reduced motion respected; axe clean at 1440 and 390 and on a touch phone (e2e BoardsTests).
 
 ---
 

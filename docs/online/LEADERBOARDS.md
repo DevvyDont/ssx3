@@ -219,7 +219,7 @@ contract: a change to a shape is a change here first.
   run of it is removed or restored.
 
 ### 9.2 `GET /v1/records`: the boards
-Query: `epoch` (optional). Every board of the catalogue, with or without entries, in the hub's track order.
+Query: `epoch` (optional), `top` (optional, round WLB: 1-3). Every board of the catalogue, with or without entries, in the hub's track order.
 
 ```json
 {
@@ -250,6 +250,7 @@ A board's fields:
 | `kind`, `better` | `time_ms` / `lower`, or `score` / `higher` |
 | `entries` | the rows on it in that epoch (accounts with a best) |
 | `updated_at` | its last change (a run in, or moderation), or null |
+| `top` | only with `?top=N` (round WLB, N 1-3; 0 or none: no `top`): the board's first N rows, as its own page's (9.3, ties shared), `[]` for an empty board. The website's leaderboards read it (WEB.md 6.9); `top` past 3 or not a number is `400` |
 
 An epoch: `id` (1-32 of `a-z 0-9 -`), `label`, `started_at`, `ended_at` (null while current), `current`.
 

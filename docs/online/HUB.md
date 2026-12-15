@@ -3253,7 +3253,7 @@ Reads (GET):
 | `/races/live` | | `{items: [LiveRace]}` |
 | `/races` | `account`, `track` (a location code, any case), `event`, `outcome` (`results`: finished and ended, the default; `all`: any but under way), `after`, `limit` | `{items: [Race], next}`, newest first (`started_at`, then `run_key`) |
 | `/races/{run_key}` | | `{race: Race with rules, board_why, riders' heats and runs}`, ETag; `404` none |
-| `/records` | `epoch` | `/v1/records`' reply, the same function, ETag |
+| `/records` | `epoch`, `top` (round WLB: 1-3) | `/v1/records`' reply, the same function, ETag; with `top`, each board's first rows (LEADERBOARDS.md 9.2) |
 | `/records/{board}` | `epoch`, `limit` (1-50, 25), `offset` or `page`, `around` (an account id: `around`, the rows around its row), `viewer` (an account id: its rows `you`, and `viewer_row`) | `/v1/records/{board}`'s reply, the same function and paging, ETag |
 | `/runs` | `account`, `board`, `epoch`, `removed` (`true`: removed only; `false`: none removed), `after`, `limit` | `{items: [Run], next}`, newest first (by run id) |
 | `/runs/log` | `after`, `limit` | `{items: [ModEntry], next}`, newest first |
