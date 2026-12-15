@@ -444,6 +444,7 @@ extern "C" void PcPreRaceEnd(void)
  * the camera's own fields back). After the release the game stays in PreEvent for a frame with the intro's camera
  * still current: that frame shows the wait's camera too, so the countdown's first picture follows it with no cut.
  * Round HS2: first, between a match's heats, the heat standings' online columns (pc/net/match.cpp).
+ * Round HB2: then a drop-in start's held frames (pc/net/dropin.cpp: no UI, the paused frames' camera).
  * @param game the game module
  */
 extern "C" void PcHook_game_render_views(struct cGame* game)
@@ -451,6 +452,7 @@ extern "C" void PcHook_game_render_views(struct cGame* game)
     PcTracksCameraRender(game);     // round T5F14: the eye's catch-up after a snap (pc/tracks/tubecam.cpp)
     PcThumbCamRender(game);         // round TH: a thumbnail camera stands in (pc/tracks/thumbcam.cpp)
     PcNetMatchStandingsDraw(game);  // round HS2: the heat standings' online columns, before the UI is drawn
+    PcNetDropInRenderViews(game);   // round HB2: a drop-in's held riders: no UI, the paused frames' camera (dropin.cpp)
     if (!s.on || !game || !game->ViewMan)
         return;
     if (sView.on < 0) {
@@ -536,6 +538,7 @@ extern "C" void PcHook_game_render_top(struct cGame* game)
     PcFreeCamDraw();                // round FCAM: the free camera's overlay (pc/freecam.cpp)
     PcTracksCameraRestore();        // round T5F14: the camera's own eye back (pc/tracks/tubecam.cpp)
     PcHubLoadRenderTop(game);       // round LS: the online loading screen dissolving over the race's first frames
+    PcNetDropInRenderTop(game);     // round HB2: what PcNetDropInRenderViews changed, put back (dropin.cpp)
     if (!s.on || !game || PcNetMatchCardShown()) {
         PcNetMatchRenderTop(game);  // round OL1a / HT1: the between-heats card (pc/net/match.cpp): it says what the
         if (s.on && game)           // next heat waits for, over its own backdrop (no fade or WAITING FOR PLAYERS)

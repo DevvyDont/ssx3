@@ -276,12 +276,15 @@ int PcRaceGetDesc(PcRaceDesc* out);
 int PcRaceDropInEnv(void);
 int PcRaceDropInWanted(void);
 int PcRaceDropInBase(void);
-/** pc/net/dropin.cpp's part: the barrier, each tick's countdown and drop, each frame's beeps, the digits, a reset. */
+/** pc/net/dropin.cpp's part: the barrier, each tick's countdown and hold, each frame's beeps, the digits, the held
+ * frames' render, a reset. */
 int PcNetDropInBarrier(struct cGame* game);
 void PcNetDropInTick(struct cGame* game, int tick);
 void PcNetDropInTickEnd(struct cGame* game);
 void PcNetDropInFrame(struct cGame* game, int tick);
 void PcNetDropInDraw(struct cGame* game);
+void PcNetDropInRenderViews(struct cGame* game);
+void PcNetDropInRenderTop(struct cGame* game);
 void PcNetDropInReset(void);
 
 /** Round N3H: the number of the race loaded last (1 for the process's first; a reload keeps it), 0 before any. */

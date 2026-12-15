@@ -706,6 +706,10 @@ PC_HOOK_DECL_INT(countdown_beep, (int second));
 /* nis_skip_prompt (cOVStateHUD1P::onUpdate, a skippable NIS): nonzero, its "Press X to skip" not shown (a drop-in
  * race's helicopter after the barrier: the pads are neutral, no skip is taken). */
 PC_HOOK_DECL_INT(nis_skip_prompt, (int unused));
+/* Round HB2: rider_reset (cRider::initAlways, at its end: a loaded rider reset for a new run, stood at the gate): in a
+ * drop-in race from the helicopter's end to the gate's opening, the rider is held in the air above its spot instead
+ * (the event start's and the gate's restarts run in frames without a tick). */
+PC_HOOK_DECL(rider_reset, (struct cRider* rider));
 
 /* Round PO (pc/net/podium.cpp; docs/online/MODES_ONLINE.md section 25; fork issue #76): the career's podium after an
  * online event. net_podium (cSSXScriptEngine::AppendEndEventSequence, at its top: the finish line's end-of-event

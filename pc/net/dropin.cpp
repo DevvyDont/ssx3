@@ -1,9 +1,9 @@
-// pc/net/dropin.cpp: the backcountry Race's drop-in start, an experiment (round HB, 2026-12-15; fork issue #82;
-// docs/online/MODES_ONLINE.md section 16.6). Off by default: the descriptor's "dropin 1" turns it on for a Race on the
-// backcountry (Happiness, Ruthless, The Throne: locations 14-16) that opens with the helicopter (pc/net/intro.cpp), in
-// its first heat; SSX3_NET_DROPIN=1 on the machine that makes the descriptor (a race server's, an offline run's) adds
-// the key. Every other start (the gate races, the trick events, the Marathon, Free Ride, later heats, offline modes)
-// never reaches this code.
+// pc/net/dropin.cpp: the backcountry Race's drop-in start, an experiment (rounds HB and HB2, 2026-12-15; fork issue
+// #82; docs/online/MODES_ONLINE.md section 16.6). Off by default: the descriptor's "dropin 1" turns it on for a Race
+// on the backcountry (Happiness, Ruthless, The Throne: locations 14-16) that opens with the helicopter
+// (pc/net/intro.cpp), in its first heat; SSX3_NET_DROPIN=1 on the machine that makes the descriptor (a race server's,
+// an offline run's) adds the key. Every other start (the gate races, the trick events, the Marathon, Free Ride, later
+// heats, offline modes) never reaches this code.
 //
 // Today (the switch off) the helicopter's drop plays before the load barrier, on each machine at its own pace; the
 // riders then line up at the backcountry's gate (the event's restart) and the countdown runs there, its forward / back
@@ -16,12 +16,15 @@
 //    is held to what is left of it at each tick's end (PcNetDropInTickEnd: a pure function of the race tick, so a
 //    re-simulated tick sets the same), so the gate opens kCountdown ticks after the barrier's release;
 //  - the pads are neutral until then (race.cpp's pre-race rule covers the track start and the gate);
-//  - at the gate's opening every rider still at the gate (CS_Gate) is put kDropHeight above the snow at its own start
-//    spot (where the event's restart stood it: cRider::putAt with the career's backcountry drop-off animation, then
-//    in the air as cRider::initAlways starts the career's drop-off: MS_Air, CS_NaturalAir, a takeoff), so the riders
-//    drop in (PcNetDropInTick).
+//  - from the helicopter's end to the gate's opening every rider is held kDropHeight above the snow at its own start
+//    spot, in the air as cRider::initAlways starts the career's backcountry drop-off (the air cycle, MS_Air,
+//    CS_NaturalAir, a takeoff): at each tick's end (PcNetDropInTickEnd) and at once when the event start's or the
+//    gate's restart stands it at the gate (hook rider_reset), so the gate's stance is never drawn; at the gate's
+//    opening the hold ends and the riders fall (round HB2);
+//  - as drawn (presentation only) the course's frames before GO! show no UI and the pre-event's paused frames keep
+//    the last frame's camera (PcNetDropInRenderViews / Top): one cut from the helicopter to the riders in the air.
 // The race's start, the riders' spawn and the countdown are simulation state, the same on every machine (the
-// descriptor, the course's data, the race tick); the digits and beeps are presentation only.
+// descriptor, the course's data, the race tick); the digits, beeps and the held frames' render are presentation only.
 #include <string.h>
 
 #define SKIP_ASM 1
@@ -32,11 +35,15 @@
 #include "ai/rider.h"
 #include "ai/riderhandler.h"
 #include "animation/rideranimbase.h"
+#include "camera/camera.h"
+#include "fe/bxloadindicator.h"
 #include "fe/ovstatehud.h"
 #include "inseq/scriptplayermain.h"
 #include "main/game.h"
 #include "main/gamestate.h"
+#include "main/gameviewman.h"
 #include "main/ssxapp.h"
+#include "path/pathsys.h"
 #include "scripter/nislist.h"
 #include "scripter/ssxscriptengine.h"
 #include "sound/ssxaudio.h"
@@ -48,8 +55,12 @@
 #include "rollback.h"
 #include "sndseam.h"
 
-extern "C" float cRiderMetrix_evTakeoff(void* metrix, int a1, int a2);   // returns float: declared so the x87 result is popped
+// cRiderMetrix::evTakeoff returns a float: declared so, its x87 result is popped (the caller discards it)
+extern "C" float cRiderMetrix_evTakeoff(void* metrix, int a1, int a2);
+extern "C" void* cPathSys_getStartpoint(void* paths, int type, int arg);
+extern char gPaths[];
 extern "C" void PcNetDrawCountdown(cOVStateHUD1P* h, int ticksLeft);     // pc/net/notice.cpp
+extern "C" int cRenderToggles_m_DisableHUD;     // the debug menu's HUD toggle: cGame::render's UI pass
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 
 namespace {
@@ -63,14 +74,30 @@ enum {
     kTickSecond = 60                ///< ticks per countdown digit
 };
 
-const float kDropHeight = 100.0f;   ///< cm above the snow at the start spot (the career's drop-off: 3,000)
+const float kDropHeight = 300.0f;   ///< cm above the snow at the start spot (the career's drop-off: 3,000)
 
 struct State {
     int lastLog;                    ///< the race tick of the last drop log (one per tick)
     int beeped;                     ///< the countdown digit last beeped (presentation)
     int dropTick;                   ///< the tick the riders dropped at, logged once (-1: not yet)
     int landed;                     ///< rider 0's landing after the drop logged
-} s = {-1000000, 0, -1, 0};
+    int holdLogged;                 ///< the hold's start logged
+} s = {-1000000, 0, -1, 0, 0};
+
+/**
+ * A drop-in race's frames from the helicopter's end to the gate's opening, as drawn (presentation only; between the
+ * render hooks game_render_views and game_render_top): no UI (the HUD comes with GO!), and the frames that run no tick
+ * (the pre-event's: the game paused) show the camera of the last frame that did.
+ */
+struct View {
+    int hudSaved;                   ///< cRenderToggles_m_DisableHUD as found (-1: not changed this render)
+    int swapped;                    ///< the camera's pose fields stand in for this render (put back at the top)
+    int have;                       ///< last holds a ticked frame's camera
+    cCamera* cam;
+    tPose pose, ownPose;            ///< the last ticked frame's; the camera's own this render
+    t4Matrix camMat, ownMat;
+    t4Vector direction, ownDir;
+} v = {-1, 0, 0, 0, {}, {}, {}, {}, {}, {}};
 
 /** The helicopter's last script's updates left (NIS list 1 playing its last entry), else -1. */
 int UpdatesLeft(void)
@@ -86,15 +113,55 @@ int UpdatesLeft(void)
     return p && p->mPlayState >= keScriptPlayState_PlayExecuting ? p->GetNumUpdatesToEndLeft() : -1;
 }
 
-/** Puts rider @p r kDropHeight above the snow at its spot, in the air, as the career's backcountry drop-off starts. */
-void Drop(cRider* r)
+/**
+ * Rider @p r's start spot, as cRider::initPath stands it at the gate: its start point (type 1, its AI index) moved
+ * along the start direction by its gate offset. A pure function of the course's data.
+ */
+void Spot(cRider* r, t4Vector* pos, float dir[2])
 {
-    t4Vector pos = r->mPosition;
-    const float dir[2] = {r->mMatrix.row[1].x, r->mMatrix.row[1].y};   // its facing (the start spot's direction)
+    const tPathStartpoint* p = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, r->mAIIndex);
+    const float off = r->getStartGateHorizOffset();
+    pos->x = p->Pos.x + p->Dir.x * off;
+    pos->y = p->Pos.y + p->Dir.y * off;
+    pos->z = p->Pos.z + p->Dir.z * off;
+    pos->w = 1.0f;
+    dir[0] = p->Dir.x;
+    dir[1] = p->Dir.y;
+}
+
+/**
+ * Holds rider @p r kDropHeight above the snow at its start spot, in the air as the career's backcountry drop-off
+ * starts it (cRider::initAlways: the air cycle, MS_Air, CS_NaturalAir, a takeoff): cRider::putAt each held tick (its
+ * velocity 0, its pose the air cycle's first, the chase camera snapped behind it), the states and the takeoff when
+ * the game has just stood it at the gate (the event start's and the gate's restart).
+ */
+void Hold(cRider* r)
+{
+    t4Vector pos;
+    float dir[2];
+    Spot(r, &pos, dir);
+    const int lifted = r->getMotionState() == MS_Air && r->getControlState() == CS_NaturalAir;
     r->putAt(&pos, dir, kDropHeight, kAID_AirCycle);
-    r->setMotionState(MS_Air);
-    r->setControlState(CS_NaturalAir);
-    (void)cRiderMetrix_evTakeoff(r->mMetrix, 0, 0);
+    if (!lifted) {
+        r->setMotionState(MS_Air);
+        r->setControlState(CS_NaturalAir);
+        (void)cRiderMetrix_evTakeoff(r->mMetrix, 0, 0);
+    }
+}
+
+/** Whether the helicopter's drop has ended: its NIS list (1) no longer plays (cGFTrackStartState::update's test). */
+int DropEnded(void)
+{
+    return ScriptEngine && ScriptEngine->GetNISListPlayState(keNISList_AuxTransition) == 0;
+}
+
+/**
+ * Whether the riders are held in the air now: a drop-in race (@p base: its barrier's release) after the helicopter's
+ * drop (DropEnded) and before the gate's opening (the race tick @p tick, the last run, before base + kCountdown).
+ */
+int Holding(int base, int tick)
+{
+    return base >= 0 && tick >= base && tick < base + kCountdown && DropEnded();
 }
 
 } // namespace
@@ -115,51 +182,65 @@ extern "C" int PcNetDropInBarrier(struct cGame* game)
 /**
  * Each tick of a drop-in race (race.cpp's PcRaceTickInput, first runs and re-simulated ticks alike), before the tick's
  * update: at the gate's opening (the barrier's release + kCountdown: cGFGateState::update has just opened it) the
- * riders still at the gate (CS_Gate) are put in the air above their spots instead of launching. A pure function of the
- * tick and the state.
+ * riders, held in the air since the helicopter's end (PcNetDropInTickEnd), fall from here: the drop's log (first runs).
  * @param tick the race tick about to run
  */
 extern "C" void PcNetDropInTick(struct cGame* game, int tick)
 {
     const int base = PcRaceDropInBase();
     cAI* ai = game ? game->AI : 0;
-    if (base < 0 || !ai || base + kCountdown - tick > 0)
+    if (base < 0 || !ai || tick != base + kCountdown || s.dropTick == tick || PcRollbackResimulating())
         return;
-    const int flow = game->mCurrentStateID;
-    if (flow != kGFSM_Gate && flow != kGFSM_Riding)
-        return;
-    int dropped = 0;
-    for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++) {
-        cRider* r = ai->Riders[i];
-        if (r && r->getControlState() == CS_Gate) {
-            Drop(r);
-            dropped++;
-        }
-    }
-    if (dropped && s.dropTick != tick && !PcRollbackResimulating()) {
-        s.dropTick = tick;
-        const cRider* r = ai->Riders[0];
-        HostLog("race", "drop-in: the gate opens at race tick %d (game flow %d); %d riders dropped %.0f cm above their "
-                "spots (rider 0 at %.0f, %.0f, %.0f)", tick, flow, dropped, (double)kDropHeight,
-                r ? (double)r->mPosition.x : 0.0, r ? (double)r->mPosition.y : 0.0, r ? (double)r->mPosition.z : 0.0);
-    }
+    int inAir = 0;
+    for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++)
+        if (ai->Riders[i] && ai->Riders[i]->getMotionState() == MS_Air)
+            inAir++;
+    s.dropTick = tick;
+    const cRider* r = ai->Riders[0];
+    HostLog("race", "drop-in: the gate opens at race tick %d (game flow %d); %d riders fall from %.0f cm above their "
+            "spots (rider 0 at %.0f, %.0f, %.0f)", tick, game->mCurrentStateID, inAir, (double)kDropHeight,
+            r ? (double)r->mPosition.x : 0.0, r ? (double)r->mPosition.y : 0.0, r ? (double)r->mPosition.z : 0.0);
 }
 
 /**
- * Each tick's end in a drop-in race (pc/hooks.cpp's tick_end, re-simulated ticks too): the game's countdown
- * (cGFGateState, AIS_Countdown), which follows the drop, holds what is left of the drop-in's, so the gate opens at the
- * barrier's release + kCountdown: after tick @p tick the counter is base + kCountdown - 1 - tick (at least 0), as
- * cCountdownHandler::OnUpdate would have left it had the gate come at the release (it also overrides the countdown's
- * first 180, set within the gate's first tick).
+ * Each tick's end in a drop-in race (pc/hooks.cpp's tick_end, re-simulated ticks too), after the tick's update and
+ * before the views and the render:
+ *  - the game's countdown (cGFGateState, AIS_Countdown), which follows the drop, holds what is left of the drop-in's,
+ *    so the gate opens at the barrier's release + kCountdown: after tick t the counter is base + kCountdown - 1 - t (at
+ *    least 0), as cCountdownHandler::OnUpdate would have left it had the gate come at the release (it also overrides
+ *    the countdown's first 180, set within the gate's first tick);
+ *  - from the helicopter's end to the gate's opening every rider is held in the air above its start spot (Hold): the
+ *    event start's and the gate's placements stand the riders at the gate within the tick, and the tick's end lifts
+ *    them again before anything is drawn, so the course's first frame after the cut shows them in the air; the
+ *    loading mark the event start shows meanwhile (its bit 2) is hidden. A pure function of the tick and the state.
  */
 extern "C" void PcNetDropInTickEnd(struct cGame* game)
 {
     const int base = PcRaceDropInBase();
     cAI* ai = game ? game->AI : 0;
-    if (base < 0 || !ai || ai->CurrentAIState != AIS_Countdown)
+    if (base < 0 || !ai)
         return;
-    const int left = base + kCountdown - 1 - PcRaceTick();
-    ai->CountdownTicksLeft = left > 0 ? left : 0;
+    const int tick = PcRaceTick();
+    if (ai->CurrentAIState == AIS_Countdown) {
+        const int left = base + kCountdown - 1 - tick;
+        ai->CountdownTicksLeft = left > 0 ? left : 0;
+    }
+    if (!Holding(base, tick))
+        return;
+    const int flow = game->mCurrentStateID;
+    if (flow != kGFSM_TrackStart && flow != kGFSM_EventStart && flow != kGFSM_PreEvent && flow != kGFSM_Gate)
+        return;
+    for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++)
+        if (ai->Riders[i])
+            Hold(ai->Riders[i]);
+    if (game->LoadIndicator)
+        game->LoadIndicator->Hide(2);
+    if (!s.holdLogged && !PcRollbackResimulating()) {
+        s.holdLogged = 1;
+        HostLog("race", "drop-in: the helicopter's drop ends at race tick %d (game flow %d): the riders held %.0f cm "
+                "above their spots to the gate's opening (race tick %d)", tick, flow, (double)kDropHeight,
+                base + kCountdown);
+    }
 }
 
 /**
@@ -215,6 +296,56 @@ extern "C" void PcNetDropInDraw(struct cGame* game)
 }
 
 /**
+ * The views' render (prerace.cpp's game_render_views) of a drop-in race's frame from the helicopter's end to the gate's
+ * opening (Holding, and the opening's own frame), presentation only, put back by PcNetDropInRenderTop:
+ *  - no UI (cGame::render's UI pass, as the debug menu's HUD toggle): the HUD comes with GO! (the frame after the
+ *    gate's opening, when the HUD shows it), so the cut's first frame (its clock still the helicopter's) and the
+ *    pre-event's overlay (a frame or two) are never seen;
+ *  - a frame that ran no tick in the pre-event (the game paused: the camera stays where the AI's restart snapped it, at
+ *    Hold's putAt) shows the camera of the last frame drawn before it.
+ */
+extern "C" void PcNetDropInRenderViews(struct cGame* game)
+{
+    const int base = PcRaceDropInBase();
+    const int tick = PcRaceTick();
+    if (base < 0 || !game || !game->ViewMan || !(Holding(base, tick) || (tick == base + kCountdown && DropEnded())))
+        return;
+    cCamera* cam = game->ViewMan->PlayerCamera[0];
+    if (cam && game->mCurrentStateID != kGFSM_PreEvent) {
+        v.pose = cam->Pose;
+        v.camMat = cam->CamMat;
+        v.direction = cam->Direction;
+        v.have = 1;
+    } else if (cam && v.have) {
+        v.cam = cam;
+        v.ownPose = cam->Pose;
+        v.ownMat = cam->CamMat;
+        v.ownDir = cam->Direction;
+        cam->Pose = v.pose;
+        cam->CamMat = v.camMat;
+        cam->Direction = v.direction;
+        v.swapped = 1;
+    }
+    v.hudSaved = cRenderToggles_m_DisableHUD;
+    cRenderToggles_m_DisableHUD = 1;
+}
+
+/** The render's end (prerace.cpp's game_render_top): what PcNetDropInRenderViews changed, put back. */
+extern "C" void PcNetDropInRenderTop(struct cGame* game)
+{
+    (void)game;
+    if (v.swapped && v.cam) {
+        v.cam->Pose = v.ownPose;
+        v.cam->CamMat = v.ownMat;
+        v.cam->Direction = v.ownDir;
+    }
+    v.swapped = 0;
+    if (v.hudSaved >= 0)
+        cRenderToggles_m_DisableHUD = v.hudSaved;
+    v.hudSaved = -1;
+}
+
+/**
  * Hook countdown_beep (cGFGateState::gainFocus, its first beep): in a drop-in race the gate comes at the end of the
  * countdown (its first beep would sound inside the drop's last second): left out; cGFGateState::update beeps the rest.
  * @return 1 to leave the beep out
@@ -236,6 +367,26 @@ extern "C" int PcHook_nis_skip_prompt(int unused)
     return PcRaceDropInBase() >= 0;
 }
 
+/**
+ * Hook rider_reset (cRider::initAlways, at its end): the event start's and the gate's restarts (cAI::restart) stand
+ * every rider at the gate, the pre-event's in frames that run no tick, so in the hold (Holding) a race rider just reset
+ * is held in the air at once, before anything is drawn (a mission rider, if any, is left alone).
+ * @param rider the rider just reset
+ */
+extern "C" void PcHook_rider_reset(struct cRider* rider)
+{
+    const int base = PcRaceDropInBase();
+    cGame* game = SSXApp ? SSXApp->Game : 0;
+    cAI* ai = game ? game->AI : 0;
+    if (base < 0 || !rider || !ai || !Holding(base, PcRaceTick()))
+        return;
+    for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++)
+        if (ai->Riders[i] == rider) {
+            Hold(rider);
+            return;
+        }
+}
+
 /** A new race or heat: the presentation's state reset (race.cpp). */
 extern "C" void PcNetDropInReset(void)
 {
@@ -243,4 +394,6 @@ extern "C" void PcNetDropInReset(void)
     s.beeped = 0;
     s.dropTick = -1;
     s.landed = 0;
+    s.holdLogged = 0;
+    v.have = 0;
 }

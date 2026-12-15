@@ -769,6 +769,7 @@ void cRider::initAlways()
         ShouldCelebrateAtFinish = 1;
         cancelRiderTransitions();
         DangerLevel = 0;
+        PC_HOOK(rider_reset, this); // PC: a drop-in start holds the rider in the air (pc/net/dropin.cpp)
     }
 }
 #endif
