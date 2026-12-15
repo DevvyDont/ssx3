@@ -381,3 +381,59 @@ loads in a Peak 1 run, all of them in the transition segments, two per station, 
    wait for the confirmation.
 3. *Fewer, earlier commits*: the four loads as two (a station's commit taking the next course with it), halving the
    stalls; the pool has the room on Peak 1.
+
+## 9. Each view its rider's sections; the route at the start withdrawn (round MST, 2026-12-15; fork issues #96, #63)
+
+**#96: the cause.** The PS2 draws only active sections (the world view's state 6: FrustumIntersector's patch and
+instance tests, the crowds, flag sets, conveyors, lens flares), and the career's `cSectionMan::load(B)` unloads every
+section outside B's list and loads B's resident but inactive (state 5: collidable, not drawn) until
+`cSectionMan::activate(B)`. So in a transition the career draws only what the two locations share (the transition
+section). The multi-rider world activates every section a commit loads (`activateSection`) and keeps those no rider
+needs (lazy eviction), and its commits follow the leading rider: every view drew the next course before its own
+rider's Activate, the last location's sections and the other riders', wherever the courses' terrain overlaps. Measured
+(All Peaks, 2 riders, a scratch log of each frame's frustum lists by section): station C before Ruthless Ridge drew
+CRA3 (up to 72 patches, 209 instances) and station C's branch to location 9 (section 30: up to 187 patches), which
+hang in the sky over the station; Gravitude drew station C (and its lens flare); station D drew DRA4 and the branch
+to Peak 2's backcountry (32); DRA4 drew from station D. The skies (44-48) never reached the frustum lists.
+
+**#96: the fix (presentation only).** Hooks `view_sections` / `view_sections_end` (src/main/ssxapp.cpp
+`cGame::render`, host-only `PC_HOOK` lines around a view's draw): for view 0, every active section outside the shown
+rider's career set (its location's list; in a transition, from its own Load to its Activate, only what the two lists
+share; the skies and 43 always) is marked loaded for the draw and active again after it. Collision, residency and
+streaming are untouched. Proof: the scratch log shows no drawn section outside the career set over an All Peaks run;
+the state hashes are identical with and without it (63 field groups: 60,923 ticks of All Peaks, 35,643 and 33,183 in
+the frame runs; rand.bx, the presentation's random, aside); frames of station C before Ruthless Ridge (software back
+end, race ticks 33,900-34,700) lose the terrain hanging in the sky (the round's scratch backup, final/shots, local
+only); a Peak 1 loopback (2,943 hashes, 0 bad) and a sync test with a scrambled BXrandom (K 8, 14,476 rollbacks)
+passed. SSX3_WORLD_DRAWN=0 (a test): every resident section drawn, as before. Left: a view of an AI rider (a finished
+player watching one: AI riders have no Section commands of their own, `sSim.cur` -1) and a split-screen second view
+still draw every resident section.
+
+**#63: section 8's option 1 built, measured and withdrawn.** A scratch build loaded a run's whole route at the load
+barrier (`PcNetFreeRidePreload`: one commit before race tick 0 on every machine, pumped in at once, the global
+scripts per section; a Marathon pool of 416 blocks: All Peaks' 38 sections estimate 396, 357 used; the patch is in the
+round's scratch backup, final/reference, not for landing). The stutter went:
+
+| Frame gaps over 20 ms in the run (Linux lockstep, null graphics) | before (0.8.2) | the route at the barrier |
+|---|---|---|
+| Peak 1 | 4: 33, 54, 31, 35 ms (the 4 commits) | 0 (the barrier: 126 ms) |
+| Peak 2 | 6: 28-54 ms (the 6 commits) | 0 (187 ms) |
+| All Peaks | 10: 31-60 ms (11 commits) | 0 (296 ms) |
+
+A Peak 1 loopback passed (2,943 hashes, 0 bad; one commit, at tick 0, on server and client). **But it changes the
+physics, so it is withdrawn.** A resident section collides whatever its state (the terrain intersect has no state
+test), and the courses' terrain overlaps where the career never has both resident: on Peak 1, Happiness's run-out
+before station A's Load gate overlaps station A's sections (35, 17), which the career loads only at that gate. With
+the route resident from the start, rider 1 was deflected there at AI tick 11,231 (the hashes' first difference:
+r1.pos, r1.ground) and rider 0, the autopilot, stayed stuck against that terrain for 14,000 ticks (frames: final/shots/
+preload_physics; rider 0's own motion first differs at AI tick 11,611, the frustum lists there show 35 and 17).
+The same overlap likely reaches today's world whenever a commit makes those sections resident before a rider's own
+Load: in the 0.8.2 run rider 0 passed that spot 118 ticks before the leader's station A commit (AI tick 11,729), so a
+rider about 2 s further behind the leader meets them resident (not reproduced in this round's 2-rider runs).
+
+**What #63 needs next.** (a) Per-rider collision: the terrain intersect skips sections outside the querying rider's
+career set (`sSim.cur` / `next`, simulation state, alike everywhere): a simulation change in src/ hooks (cBXNash's
+terrain queries and the rider that asks), which would also close the trailing-rider overlap above; then the route at
+the barrier is safe. (b) Physics-neutral: a cheaper pump (option 2), measured on Windows first (where the stall is the
+user's; this round's Windows runs could not happen: the user's game ran throughout). Option 3 (fewer, earlier
+commits) moves residency earlier too, with the same physics question.

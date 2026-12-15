@@ -210,3 +210,10 @@ the reset button at race ticks 1,500, 1,620, 3,000 and 4,500, `SSX3_MUSIC_TRACE=
 | Windows -O2 (lockstep, D3D11) | the same lines; a video of the reset and the song change in the round's scratch backup (final/shots) |
 
 Not run live: Track Packs' standalone free ride (the FE's route; the same hook, only `PcFreeRideStandalone` differs).
+
+**Round MUS (2026-12-15; fork issue #95): one switch at a time, again.** Long sessions showed the rule above broken in
+two cases: a switch held by an arcade or DJ line (`RetrySwitchToNextSong` every 100 ms) and the gap after a switch
+(state 18 clears `mSongPlaying`) did not count as under way, so later resets made two or three switches at once (each
+picking a song and restarting the last pick), and under a long line the retries filled the monitor's 48 callbacks and
+the music stopped changing. Fixed in pc/freeridemusic.cpp; with the mountain radio a reset now changes nothing. The
+song pick is the PS2's (AUDIO.md, "The song order, and the next song between heats").

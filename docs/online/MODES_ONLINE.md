@@ -2393,6 +2393,20 @@ change (its progress at the last places P): places and progress: 0: place N, loc
   riding, the rule is less needed).
 - **Windows hub_check** for Peak 2 and All Peak Race (main), and the friends' test (PLAYTEST 57).
 
+### 18.8 The transitions: each view its rider's sections (round MST, 2026-12-15; fork issues #96, #63)
+
+The user's 0.8.2 play: a neighbouring course's terrain showed where the courses overlap, worst on All Peaks' station
+C before Ruthless Ridge (#96), and the transitions still stuttered (#63, measured by round MA: RESIDENCY.md 8). Both
+come from the multi-rider world's commits (18.6). RESIDENCY.md 9 has the causes and measurements.
+- **Each view its rider's sections (#96, fork).** View 0 draws the sections the shown rider's career would draw: its
+  location's, and in a transition only what its location shares with the next (hooks `view_sections` /
+  `view_sections_end` in `cGame::render`; presentation only, the state hashes identical).
+- **The route at the start (#63): built, measured, withdrawn.** Loading a run's whole route at the load barrier
+  removed every stall in the run (Peak 1, Peak 2, All Peaks: 0 gaps over 20 ms, from 4, 6 and 10), but resident
+  sections collide whatever their state, and on Peak 1 Happiness's run-out overlaps station A's terrain before the
+  career loads it: a rider got stuck there. Per-rider collision (the terrain queries skip sections outside the
+  rider's career set) comes first; it would also close the same overlap for a rider trailing the leader today.
+
 ## 19. The pause menu at an event's end, rumble, Jam's take bursts (round PM, 2026-12-09; fork issues #46, #44, #39)
 
 ### 19.1 An event's end with the pause menu open (#46)
@@ -2724,6 +2738,16 @@ the research and the options: docs/port/AUDIO.md, "Music while spectating") hold
 finish with a rider still riding or another heat to come; the next heat's gate drop takes the song on (state 37, the
 career's Big Air path), the match's last results end it (10). The same song carries through the heats.
 
+**Round MUS (2026-12-15; fork issue #99): the next song at each new heat, except Big Air and Super Pipe.** The user
+asked for the career's rule: a Race or Slopestyle heat moves to the next song, Big Air and Super Pipe carry the song
+on. `music_finish` now holds for another heat to come only in Big Air and Super Pipe (where `music_heats` already
+gives the game's own hold); in a Race or Slopestyle heat it still holds while the player watches others ride, and
+`PcNetMatchMusicFrame` ends the song at the heat's end (the finish line, the start of the heat's card; or the next
+heat's restart if that came first) with `mRaceMusicOn` set again, so the next heat's countdown picks the next song
+(`CountdownBeep(1)`), as the career's next heat does. The card has the song's ending, then quiet until the countdown,
+as the career. Offline multi-heat events (the career) run the PS2's code unchanged. Tests and the music logs:
+docs/port/AUDIO.md, "The song order, and the next song between heats".
+
 ### 24.5 Tests (round HS)
 
 - tools/online/heat_start_check.sh (Linux, loopback, the server's bot in slot 1): Super Pipe Jam at location 11 and
@@ -2779,7 +2803,7 @@ build of d1b2668b, after: HS2's; scratch-only logs of the SPU2's key-ons and the
   (converted for the run) 1,271 hashes, 0 bad, "ended complete"; fmt, override, trap and ODR checks clean, pun_check
   91 283 55 0 1 (as before). No src/ or include/ change: the PS2 build is untouched.
 
-## 25. The career's podium after online events; the trick openings' nametags (rounds PO, MP and PQ, 2026-12-14; fork issues #76, #75)
+## 25. The career's podium after online events; the trick openings' nametags (rounds PO, MP and PQ, 2026-12-14; MPD, 2026-12-15; fork issues #76, #75)
 
 ### 25.1 What the game has (the decomp; the disc's script filter tables `scfilter<course>.dat`)
 
@@ -2821,7 +2845,7 @@ build of d1b2668b, after: HS2's; scratch-only logs of the SPU2's key-ons and the
 
 | Part | Where | What |
 |---|---|---|
-| The podium's queue | hook `net_podium` (src/scripter/ssxscriptengine.cpp `AppendEndEventSequence`, one host-only PC_HOOK line at its top); pc/net/podium.cpp `PcHook_net_podium` | in a descriptor race: where the course has a podium (25.1's table), after the last heat, the champion's script (9; 10 for a cheat character) cast with the first three of the race's standings (`PcRaceStandingsNow`), did-not-finish riders left out; nothing elsewhere. The career's rules are skipped online (path 0 offline is untouched: the hook answers 0 outside a descriptor race) |
+| The podium's queue | hook `net_podium` (src/scripter/ssxscriptengine.cpp `AppendEndEventSequence`, one host-only PC_HOOK line at its top); pc/net/podium.cpp `PcHook_net_podium` | in a descriptor race: where the course has a podium (25.1's table), after the last heat, the champion's script (9; 10 for a cheat character) cast with the first three of the race's standings (`PcRaceStandingsNow`), did-not-finish riders left out (round MPD: cast in their places, as the career's rule, 25.8); nothing elsewhere. The career's rules are skipped online (path 0 offline is untouched: the hook answers 0 outside a descriptor race) |
 | The standings | pc/net/race.cpp `StandingsNow` (KeepResults' rows, factored out), `PcRaceStandingsNow` | the game's places and scores with a format's result (`PcNetFormatSlotResult`) and a match's totals: the rows the race's end logs and the server reports to the hub |
 | The podium's frames | pc/net/podium.cpp `PcNetPodiumFrame` (from race.cpp's race_hold, after the race) | the podium plays before the results (their time-out starts after it); logged (`[podium] race N: ...`); the cap; the watching-on skip |
 | The nametags | pc/net/spectate.cpp `PcNetHudUnder` | on the podium (`PcNetPodiumOn`): a tag over every rider in the script (the figure's head), a computer's too, in white; in the trick openings: the local player's own tag (25.3) |
@@ -2872,6 +2896,8 @@ and "P2".
 - **The server** queues the podium (the same line in its log) but never plays it: it exits at the race's end.
 - **The skip:** pressing Cross skips the podium on that machine only (the game's "Press X to skip"); that player sees
   the results and is back in the lobby about the podium's length before the others.
+- **The results after the podium** (round MPD, 25.8): the podium's end reset its cast for a new run (a Marathon run's
+  "restart", its winner's "Draw" past the clock); fixed.
 
 ### 25.5 Tests (round PO; Linux -O2 unless said)
 
@@ -2883,7 +2909,7 @@ podium and then the results (8 s); the script compares the standings, the pre-ra
 | Run | Result |
 |---|---|
 | Loopback, Race at Snow Jam, 2 humans + 4 AI, both clients rendered | PASS: 497 hashes, 0 bad; the end at race tick 14,940 on all three; the same queue everywhere: riders 2, 3, 4 (an AI winner, Psymon, with Griff and Viggo), the champion's script. Both clients: the stage with "PSYMON", "GRIFF" and "VIGGO" over the three (white: computers), Psymon's close-ups and line; 673 frames (11.2 s) on each, then the results |
-| Loopback, Slopestyle Jam at R&B, 2 humans, both rendered | PASS: 320 hashes, 0 bad; the end at 9,620 on all three; a human winner (P1; P2 did not finish, so P1 stands alone): "P1" over the figure on both clients; 679 / 680 frames. The opening (25.3): the non-host's start shot shows "P1" and "P2" (before this round: "P1" only) |
+| Loopback, Slopestyle Jam at R&B, 2 humans, both rendered | PASS: 320 hashes, 0 bad; the end at 9,620 on all three; a human winner (P1; P2 did not finish, so P1 stands alone; since round MPD P2 stands on block 2, 25.8): "P1" over the figure on both clients; 679 / 680 frames. The opening (25.3): the non-host's start shot shows "P1" and "P2" (before this round: "P1" only) |
 | The same, `SSX3_NET_PODIUM=0` on the three | PASS: 320 hashes, 0 bad; the end at 9,620, as with the podium (its queue and load move nothing in the race) |
 | Loopback, Slopestyle Showoff at R&B, 2 humans; client 1 presses Cross 3 s into the podium (`SSX3_PODIUM_PRESS=3`) | PASS: 440 hashes, 0 bad; the end at 13,220 on all three; client 1's podium ended 2 frames after the press (183 frames, 3.1 s), client 0's played whole (679) |
 | Loopback, Big Air Jam at Launch Time, 2 humans | PASS: 97 hashes, 0 bad; the end at 2,947 on all three; riders 0 and 1 on the podium; 679 frames on each |
@@ -3036,6 +3062,80 @@ Gates: the ELF and the hybrid build byte-identical (elf_check); fmt (2,110 calls
 findings), traps 0, ODR within the baselines; the determinism audit 0 findings on both binaries at -O0 and -O2;
 pun_check 91 283 55 0 1; the classic race identical at -O0 and -O2 (3,000 race ticks); net_selftest passed; win32 and
 Linux link at -O0 and -O2. The fork's change: one commit (pc/net/rollback.cpp, netglue.cpp, podium.cpp / .h).
+
+### 25.8 The results after an online podium; a rider who did not finish on the podium (round MPD, 2026-12-15)
+
+**What a play test showed** (0.8.2, an All Peak Showoff, 2 humans; the user's client log): the user finished (race tick
+94,254, 5,574,584 points), the other rider ran out the clock (126,001: DNF), the hub counted the user's win. On the
+client: the podium with the user alone (`riders 0, -1, -1`), then the results read `Draw` with both riders DNF, and
+the event seemed to start over. The log after the podium: `rider 0 did not finish (the clock): points 0`, then the
+Showoff's result again, `a draw`, and the results' `the outcome line "Draw"; 0 DNF rows` (0 is normal: a Showoff's
+rows show no DNF tag; the winner's row read "DNF" in the score column: shot `2_before`).
+
+**Why.** The podium's script ends with each cast rider's part in it: `cRider::OnEndObjectUse` calls
+`cRider::initAlways`, the game's reset for a new run. It makes the rider unfinished (`mFinishTime` -1, the
+did-not-finish and the finish tick cleared, the metrix's points too) and puts it at its start gate (`initPath(1)`),
+and for the game's time and points challenges (modes 5 and 6: the Marathon's) at the run's own start, riding
+(`putAtStartpoint`). In the career this follows a podium only after a course event, behind the results' replay. Online:
+- **Behind a Marathon run's results there is no replay** (`cOVStateManager_gotoOverlay`: events 6-11 start none):
+  the live view showed the reset riders at the run's start, riding it again. That is the start over: in a Peak 1
+  Showoff where both finished (the real clock), both riders rode the run again behind the results and rider 0
+  re-finished with new points (6,220 for 5,950) while the results were up.
+- **The clock.** The event's timer (`EventTimerTick`) stops at the race's end (`cRaceHandler::OnUpdate` counts in
+  the race only). A run that ended on the clock left it past the limit, so the reset rider, unfinished again, timed
+  out at its next update (`cRider::updateFinishTest`): the handler's DNF, the Marathon's ranking and the Showoff's
+  result again (both DNF: a draw). The results screen came after and read that.
+- **Course events** reset the same way (the riders to the start gate, static) but the replay hides it, and no clock
+  runs there. The server never plays the podium (it exits at the race's end), so the hub's result was right.
+
+**Not new in 0.8.2.** The podium came with 0.8.0 (rounds PO and MP, a83547e8 and 2be586f2, both in release
+a8f36800); 0.8.1 to 0.8.2 changed none of the paths above (the drop-in's `rider_reset` hook at `initAlways`'s end is
+inert after the race). Every online event with a podium has had the reset since 0.8.0; a Marathon run that ended on
+the clock has had the "Draw" since then.
+
+**The fix** (fork: one commit, the test switch in another; hook `net_podium_reset`, host-only, around
+`OnEndObjectUse`'s `initAlways`): once this
+race's podium has begun (it plays whole, is skipped or capped), the end of a rider's part in the script does not
+reset the rider: it keeps the race's finish and result and stays where the podium left it, static (`MS_Static`,
+`CS_Gate`). Only in a descriptor race, on the clients (the only machines that play it); the PS2 build is unchanged
+(elf_check). A first try kept the reset and skipped only its start placement: the riders were left unfinished at
+the start gate (logged positions), so the hook moved up to skip the whole reset.
+
+**The podium's cast** (question 3). The PS2's rule (`AppendEndEventSequence`): the riders in places 1-3
+(`cGameModeMan::iCharRank`), leaving out only a place past the riders allocated (a one-rider event: the champion
+alone), with no test of a did-not-finish. The career has no case of a DNF on a podium (only a human times out, in
+the time and points challenges, which have no podium in the career), but its rule casts a two-rider event's both
+riders. Round PO left DNF riders out (a Showoff's winner stood alone). Now the career's rule: places 1-3, a DNF too;
+none when nobody finished (a first place that did not finish: there is no champion; the places put every finisher
+before every DNF in every format).
+
+Tests (Linux -O2; offline: lockstep descriptor runs, slot 0 on the autopilot, slot 1 idle unless said; the test
+switch `SSX3_MARATHON_CLOCK=S`, fork, a Marathon run's clock in seconds, on every machine of a test; rendered runs: the
+software renderer, a frame every 30; frames in `~/ssx-scratch-backup/mpd/final/shots/`, scratch only, never in git):
+
+| Run | Before (0.8.2) | After |
+|---|---|---|
+| All Peak Showoff (the user's case), the real clock (2,100 s) | P1 finished at race tick 98,078 (20,140), P2 out at 126,001; the podium P1 alone; after it `rider 0 did not finish (the clock)`, `a draw`; the results `Draw; 0 DNF rows`: the play-test log | the podium P1 and P2 (`riders 0, 1, -1`); no reset; the results `medals P1 gold; the outcome line "P1 wins"` |
+| Peak 1 Showoff, clock 450 s (P1 finishes at 25,433, P2 out at 27,001); rendered | the podium P1 alone; P1 out at 27,409 after it, a draw; the results "Draw", P1 "DNF", over P1 back at the run's start, riding (shots 1-3 `before`) | the podium P1 and P2 (P2 on block 2); no reset; the results "P1 wins", P1 gold, over the riders static on the stage (shots 1-3 `after`) |
+| Peak 1 Showoff, the real clock, both finish | P2 wins (10,965 to 5,950); behind the results both riders rode the run again; P1 re-finished with 6,220 | the same result; no ride again, no second finish |
+| Peak 1 Showoff, clock 300 s: nobody finishes | a draw, no podium | the same (no podium: no reset) |
+| Peak 1 Jam of 2 / of 4, clock 450 s | P1 out after the podium: "A tie for first", every row DNF, no medal | the podium 0, 1 (0, 1, 2); "P1 wins", P1 gold, 1 (3) DNF rows |
+| Peak 1 Race of 2 / of 4, clock 800 s | P1 out after the podium: the results' rows all DNF, no medal | the podium 0, 1 (0, 1, 2); P1 gold, 1 (3) DNF rows |
+| Peak 1 Race of 2, both ride (slot 1 on the input bot), the real clock | P2 gold, P1 silver; after the podium P1 finished again (41,871 after 41,870) | the same result; no second finish |
+| R&B Slopestyle Jam (a course event), slot 1 idle | the podium P1 alone; the results "P1 wins" (the replay behind them) | the podium P1 and P2; the same results |
+| Peak 1 Showoff, clock 450 s, `SSX3_NET_PODIUM=0` (no podium) | no podium, no reset: the results `medals P1 gold; the outcome line "P1 wins"` (the podium's end was the trigger; before 0.8.0 there was none) | - |
+| Loopback (the race server, SIM lat 130 jit 30, and 2 clients; client 0 on the autopilot, client 1 idle), Peak 1 Showoff, clock 540 s on the three (at 450 s neither finished online) | PASS (1,094 hashes, 0 bad on each client; the standings equal): P1 finished at 31,351 (16,396), P2 out at 32,401; the podium P1 alone; after it, on both clients, `rider 0 did not finish (the clock)` at 32,841, `a draw`, the results `the outcome line "Draw"`: the user's case | PASS (1,094 hashes, 0 bad on each client; the race's end at 32,841 and the standings as before): the podium P1 and P2 (`riders 0, 1, -1` on the three); no reset on either client; the results `medals P1 gold; the outcome line "P1 wins"` on both |
+| The sync test (offline, K = 8, `SSX3_SYNCTEST_WRONG=2`), Peak 1 Showoff, clock 450 s, through the podium and the results | - | `sync test passed: 0 failures over 27011 rollbacks` (9,004 with a wrong prediction); the podium P1 and P2, no reset, the results `the outcome line "P1 wins"` |
+
+Gates (the fork's commit on 0.8.2's main): the ELF and the hybrid build byte-identical (elf_check); fmt (2,050
+calls, 0 short), override (26 overrides, 213 hooks, 0 findings), traps 0, ODR within the baselines; the determinism
+audit 0 findings on both binaries at -O0 and -O2; pun_check 91 283 55 0 1; the classic race identical at -O0 and -O2
+(3,000 race ticks); net_selftest passed; win32 and Linux link at -O0 and -O2. Not run: a Windows run of the case (the
+change is in shared code; no platform branch).
+
+**Left.** A two-PC Marathon on the box with the next deploy (one rider finishing, the other out on the clock). No
+podium when nobody finished stays (round PO's rule; the career has no such case). The test switch
+`SSX3_MARATHON_CLOCK=S` stays in the fork (pc/net/marathon.cpp): every machine of a test needs it, the server too.
 
 ## 26. Free Ride's finish zones on every course; the reset at a finish zone (round FZ, 2026-12-14; fork issue #80)
 

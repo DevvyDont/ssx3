@@ -940,6 +940,8 @@ Measured (a 2-heat Slopestyle Jam at Style Mile, a Windows client against the Li
 before, the song ended at the local finish and the break fell to -25 .. -29 dBFS (the crowd only) for about 6 s,
 until heat 2's countdown started a new song; with the hook the song's prepare phase plays through the break at
 -15 / -16 dBFS (the riding level: -12 .. -17) and heat 2's gate drop takes it on (36 -> 37).
+(Round MUS, fork issue #99: Race and Slopestyle heats now move to the next song at each heat, as the career; the
+hold while watching stays. Section "The song order, and the next song between heats".)
 
 ## The Marathon's music: the start and every station (round MA, 2026-12-14; fork issue #56)
 
@@ -1222,3 +1224,120 @@ every loopback client's hashes checked with 0 bad (466 to 2,343 each).
 **Offline** (the menus' games: no descriptor, unchanged): the Single Event's backcountry rival race and jam play no
 PA (the rider's own 8377 at the finish), nor does Free Ride; the career's peak runs end with the PA's 8389 as on the
 PS2. No offline mistake to fix.
+
+## The song order, and the next song between heats (round MUS, 2026-12-15; fork issues #95, #99)
+
+The user's 0.8.2 play: a song coming back right after the next one (A, B, then A again), more often than chance would
+suggest (#95). And (#99): an online match's heats should move to the next song at each new heat, except in Big Air
+and Super Pipe, as the career does.
+
+### The PS2's rule (#95)
+
+- **The pick** (`cSSXAudio::PickRandomSong`, src/sound/bankmanager.cpp): a start index from the random number
+  (`(r & 0x7FFF) * mNumFESongs / 0x7FFF`, 35 songs), then 1 to 10 steps (a second number; 11 at its one top value)
+  to the next active song of the event's category (`NextActiveSong(1, GetSongCategory())`: data/config/music.inf's
+  CATEGORY, 0 race, 1 Slopestyle, 2 Big Air, 3 Super Pipe, 4 backcountry; the peak challenges' events first). If that
+  is the song the last start played (`mLastPlaylistSong`, set by `StartLocationMusic`), one more step, then one
+  without the category. **Its memory is one song:** no shuffle bag, no rule against the song before it.
+- **The random numbers:** `cSoundSys_SndRand` is `BXrand`, the game's presentation generator (particles, cameras,
+  crowds draw it too), seeded once at boot from the clock (`systemInit`: `BXsrand`; the host's `sceCdReadClock` is
+  the PC's clock, as the PS2's RTC). Online, a descriptor race seeds it again from the race seed at its load and at
+  each heat (pc/net/race.cpp `SeedStreams`; the hub's seed is 31 random bits): each race's song is still random, and
+  every client of a race picks the same ones. A rollback restores it with the set (round N0A5); a seamed music call
+  is never run again in a re-simulation (pc/net/sndseam.cpp), and the render's music triggers keep their own state
+  (not rolled back): no pick is replayed.
+- **The pools** (the radio, every song on; the default, and online's boot profile): 22 songs in a race's category,
+  30 in Slopestyle's, 22 in Big Air's, 9 in Super Pipe's, 7 in the backcountry's. A playlist (EA Trax) narrows them
+  to its songs of that category (the whole playlist when it has none).
+
+**What the rule gives** (a scratch simulator: the game's generator and `PickRandomSong` copied from the decomp, 1-2
+million picks; the A-B-A rate is how often a song is the one two songs back):
+
+| Songs in the pool | 3 | 4 | 5 | 7 (backcountry) | 9 (Super Pipe) | 22 (race, Big Air) | 30 (Slopestyle) |
+|---|---|---|---|---|---|---|---|
+| A-B-A, 1 / (pool - 1) | 50 % | 33 % | 25 % | 16.7 % | 12.5 % | 4.8 % | 3.4 % |
+| A-B-A, the simulator (the PS2's code) | | | | 16.4 % | 12.4 % | 4.8 % | 3.5 % |
+| At least one A-B-A in 10 songs | 99.6 % | 96 % | 90 % | 77 % | 66 % | 32 % | 24 % |
+
+It is any song but the current one, about evenly: each song is the one two back with chance 1 / (pool - 1),
+whatever came before, so in a 9-song pool two A-B-As in a row of 10 songs are common. The generator is not at fault:
+the simulator gives the same rates with a fresh seed per pick, one stream, and the runs' own gaps between picks.
+
+### The port measured (#95)
+
+Offline descriptor Free Ride (Linux -O2, lockstep, a reset every 300 ticks: round AU2's next song; a scratch log of
+every pick with the generator's state before it):
+
+| Run (400,000 race ticks unless said) | Songs heard | Restarts (a song started again) | Picks | A-B-A (the rule) | Music still changing at the end |
+|---|---|---|---|---|---|
+| Before: Snow Jam (location 0, the race pool, 22) | 85 | 53 | 154 | 4 / 83 = 4.8 % (4.8 %) | no: stopped at tick 47,700 (the monitor full of retries) |
+| Before: the backcountry (location 14, 7 songs) | 248 | 148 | 461 | 51 / 246 = 20.7 % (16.4 %) | no: stopped at 140,300 |
+| Before: The Junction (location 11, Super Pipe's 9) | 32 | 28 | 68 | 5 / 30 = 16.7 % (12.4 %) | no: stopped at 13,900 |
+| After: Snow Jam | 622 | 0 | 622 | 37 / 620 = 6.0 % (4.8 %) | yes (the last song at 399,962) |
+| After: the backcountry | 636 | 0 | 636 | 122 / 634 = 19.2 % (16.4 %) | yes (399,823) |
+| After, the sync test (`SSX3_SYNCTEST=8`, the backcountry, 12,000 ticks, the final build) | | | | | passed: 0 failures over 11,991 rollbacks |
+
+The A-B-A rates after the fix sit a little above the rule's (+1.4 and +1.9 standard deviations; the before runs +0 to
++1.7). The simulator fed with these runs' own generator gaps between picks gives the rule's rates, and every pick is
+the PS2's from its state, so I read it as chance or the test's fixed reset rhythm, not a port deviation.
+Online, where each race reseeds the generator from its random seed, the simulator's per-race mode (a random 31-bit
+seed per pick through `SeedStreams`' mix, 0 or 200 draws before the pick) gives the same rates too.
+
+- **The port picks as the PS2 does:** every logged pick, recomputed from its logged generator state with the
+  simulator's copy of the PS2's code, gives the same song (1,941 picks, 0 differ); every heard song's pick avoided
+  the song heard just before it. Re-running the simulator with a run's own gaps between picks (2 to 10,326 draws
+  of the generator, from L14) gives the rule's rates. So the A-B-A the user hears is the PS2's own rule, most often
+  in the small pools.
+- **A port bug found on the way** (round AU2's reset switch, pc/freeridemusic.cpp): its one-switch-at-a-time rule ended
+  too soon in two cases. A switch held by an arcade or DJ line (`SwitchToNextSong` arms `RetrySwitchToNextSong`
+  every 100 ms; the old song plays on in state 0) looked finished, and the gap after a switch (music state 18 clears
+  `mSongPlaying`) was not seen. So later resets made more switches: two or three at once, each picking a song and
+  each restarting the last pick 2 s later (46 restarts in 71 songs over 40,000 ticks), and under a line that never
+  ended the retries piled up until they filled the monitor's 48 timed callbacks: the music stopped changing for the
+  rest of the session (L0 at tick 48,000, L11 at 13,900). Fixed (below). With the mountain radio a reset faded the
+  peak ambience out for good: now it changes nothing, as a transition spot (the painter's triggers need
+  `IsMusicRadioMode`).
+
+**Fix** (pc/freeridemusic.cpp): a pending `RetrySwitchToNextSong` (a scan of the monitor's callbacks) and the state-18
+gap (at most `kGiveUpTicks`) count as a switch under way, our switch waits for the next song even while a retry
+holds it, the bookkeeping skips a re-simulated frame's render (its earlier race tick read as a new race), and a reset
+with the radio off does nothing. The pick is unchanged.
+
+### An optional rule against near repeats (for the user to decide; not done)
+
+The PS2's rule repeats often in small pools (above). A PC option could keep the PS2's as the default ("Classic") and
+offer "Shuffle": no song again until the pool's others have played (a shuffle bag per category; at a new bag the last
+two songs played are left for later), or the simpler rule of never one of the last N (N = half the pool). Either makes A-B-A
+impossible for 3 songs or more. Cost: one host-only hook after `PickRandomSong`'s pick (it replaces
+`mCurrentSongNum`, drawing the same generator), a settings row, the classic gate; online it stays each client's own
+presentation. TODO.md (private notes).
+
+### The next song between heats (#99)
+
+**The career's rule** (`cSSXAudio::OnFinishEvent`, src/sound/ssxAudio.cpp): at a heat's finish, Big Air and Super Pipe
+with another heat to come hold the song in its prepare phase (36, `mRaceMusicOn` cleared; the next gate drop sends
+37); every other finish ends the song (10: it plays out its ending), and the next heat's countdown picks the next
+song (`CountdownBeep(1)`: no song current and `mRaceMusicOn` set: `PickRandomSong`, `StartLocationMusic`, paused until
+the gate drop, which sends 0 and queues the DJ's song announcement on heat 2 and the last heat). Round MU's
+`music_heats` hook gives online heats the career's heat numbers, so Big Air and Super Pipe already held; round HS's
+`music_finish` then held the song through the gap in every mode (one song for the whole match).
+
+**Fix** (pc/net/match.cpp): another heat to come carries the song only in Big Air and Super Pipe. In a Race or
+Slopestyle heat the song is still held while the player watches others ride (round HS's reason), then ends at the
+heat's end (its finish line, or the next heat's restart if that comes first) with `mRaceMusicOn` set again, and the
+next countdown picks the next song: the career's path from there. A heat whose last finish is the player's ends the
+song at once, as the career does. Offline multi-heat events run the PS2's code (both hooks act only in an online
+match). `SSX3_NET_MUSIC_KEEP=0` turns it off with the rest.
+
+**Tests** (tools/online/heat_start_check.sh: a Linux loopback of the race server and one client, lat 130 jit 30,
+forced rollbacks, the server's bot in slot 1; the client's `SSX3_MUSIC_TRACE` lines; "before" is fork main):
+
+| Run | Before (one song for the match) | After (round MUS) |
+|---|---|---|
+| Race at Snow Jam (location 0), 3 heats, 4 AI | 'Thing' held at each heat's finish (36), taken on at each gate (37), ends at heat 3 | 'Thing', then 'Leave' (heat 2's countdown), then 'Ride' (heat 3's); PASS, 1,516 hashes, 0 bad |
+| Slopestyle Jam at location 6, 2 heats | 'Night' through both heats (held at heat 1's finish, 37 at heat 2's gate) | 'Night', then 'Silver' (heat 2's countdown); heat 2: held while the bot rides, ends at the results; PASS, 775 hashes, 0 bad |
+| Slopestyle Jam, 3 heats (the hold in a non-last heat) | | heat 1 'Night' ends at its finish; heat 2 'Silver' held while the bot rides (22,369), ends at heat 2's end (22,853: the next heat's countdown picks the next song); heat 3 'Jerk' from its countdown (22,974); PASS, 1,132 hashes, 0 bad |
+| Super Pipe Jam at The Junction (location 11), 2 heats (the control) | | 'Who' carries on: 0 -> 36 at heat 1's finish, 36 -> 37 at heat 2's gate, ends at heat 2's finish (as before); PASS, 283 hashes, 0 bad |
+
+Before and after, the Race and the 2-heat Slopestyle start heat 2 on the same race tick (13,149; 11,090) with the same
+hash counts, 0 bad (presentation only). Big Air takes Super Pipe's path (`CarriesSong`); not run here.
