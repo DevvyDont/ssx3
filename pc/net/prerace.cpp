@@ -540,6 +540,8 @@ extern "C" void PcHook_game_render_top(struct cGame* game)
     PcHubLoadRenderTop(game);       // round LS: the online loading screen dissolving over the race's first frames
     PcNetDropInRenderTop(game);     // round HB2: what PcNetDropInRenderViews changed, put back (dropin.cpp)
     if (!s.on || !game || PcNetMatchCardShown()) {
+        if (s.on && game)           // round HB5: a later heat's drop-in 3-2-1 as the card or its black fades out
+            PcNetDropInDraw(game);  // (the HUD's digits drawn there before; dropin.cpp)
         PcNetMatchRenderTop(game);  // round OL1a / HT1: the between-heats card (pc/net/match.cpp): it says what the
         if (s.on && game)           // next heat waits for, over its own backdrop (no fade or WAITING FOR PLAYERS)
             Unswap();

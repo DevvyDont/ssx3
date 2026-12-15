@@ -10,10 +10,12 @@
 // code) the Race's later heats and the Marathon's runs drop in too:
 //  - a later heat (heat 2 or 3) restarts at the event start (cGame::restart): no track start, so no helicopter. Its
 //    riders are held in the air above their spots from the restart on (hook rider_reset, each tick's end: the restart's
-//    ticks, the barrier's frozen picture under the heat standings), through the gate's own 3-2-1 (its digits, beeps and
-//    camera; held to end at the release + kCountdown as heat 1's), and leave the hold at the gate's opening with the
-//    same push (PcRaceDropInLater). Replaying the helicopter there would need the track start's NIS from the restart
-//    and some 15 s more per heat (the helicopter's 742 updates to the barrier, then 175; MODES_ONLINE.md 16.6);
+//    ticks, the barrier's frozen picture under the heat standings), through the gate's own 3-2-1 (its beeps and camera;
+//    held to end at the release + kCountdown as heat 1's), and leave the hold at the gate's opening with the same push
+//    (PcRaceDropInLater). Replaying the helicopter there would need the track start's NIS from the restart and some
+//    15 s more per heat (the helicopter's 742 updates to the barrier, then 175; MODES_ONLINE.md 16.6). Round HB5: as
+//    drawn, its countdown looks as heat 1's: no HUD from the release to GO!, heat 1's digits (PcNetDropInRenderViews,
+//    PcNetDropInDraw);
 //  - a Marathon run (Peak 1, Peak 2, All Peak; one heat) opens with the helicopter's arrival as the career's peak run
 //    does on its first visit (pc/net/intro.cpp), the drop of its rider from it: its start is heat 1's drop-in, except
 //    that game modes 5 and 6 have no gate (cGFGateState::gainFocus goes straight to riding, a tick before the GO): the
@@ -358,14 +360,15 @@ extern "C" void PcNetDropInFrame(struct cGame* game, int tick)
 
 /**
  * The countdown's digit over the drop (prerace.cpp's game_render_top): the HUD's own 3-2-1 while the helicopter's drop
- * plays (its HUD hidden); from the gate on the HUD draws its own.
+ * plays (its HUD hidden); from the gate on the HUD draws its own. Round HB5: a later heat's too, through its gate's
+ * 3-2-1 (its HUD hidden to GO! as heat 1's: PcNetDropInRenderViews; the gate's beeps stay).
  */
 extern "C" void PcNetDropInDraw(struct cGame* game)
 {
     const int base = PcRaceDropInBase();
     const bool gate = game && (game->mCurrentStateID == kGFSM_Gate || game->mCurrentStateID == kGFSM_Riding);
-    if (base < 0 || !game || !game->UI || PcRaceDropInLater() || (gate && !PcNetMarathonOn()))
-        return;                     // (round HB4: a later heat's digits are the gate's own; a Marathon has no gate)
+    if (base < 0 || !game || !game->UI || (gate && !PcRaceDropInLater() && !PcNetMarathonOn()))
+        return;                     // (round HB4: a Marathon has no gate; round HB5: a later heat's gate HUD hidden)
     const int left = base + kCountdown - PcRaceTick();
     if (left <= 0 || left > kCountdown)
         return;
@@ -385,12 +388,22 @@ extern "C" void PcNetDropInDraw(struct cGame* game)
  *    pre-event's overlay (a frame or two) are never seen;
  *  - a frame that ran no tick in the pre-event (the game paused: the camera stays where the AI's restart snapped it, at
  *    Hold's putAt) shows the camera of the last frame drawn before it.
+ * Round HB5: a later heat (PcRaceDropInLater) from its release to its gate's opening, and the opening's frame, has no
+ * UI either, as heat 1 (the user, 2026-12-15: every heat looks the same): its gate's 3-2-1 comes as heat 1's digits
+ * (PcNetDropInDraw) and the HUD with GO!. Not before the release: the heat standings and the card (pc/net/match.cpp)
+ * are up then, and they close at the release. Its camera stays the gate's (the restart has no helicopter shot to cut
+ * from; prerace.cpp's wait camera covers its release).
  */
 extern "C" void PcNetDropInRenderViews(struct cGame* game)
 {
     const int base = PcRaceDropInBase();
     const int tick = PcRaceTick();
-    if (base < 0 || !game || !game->ViewMan || PcRaceDropInLater()     // (round HB4: a later heat: the gate's own)
+    if (base >= 0 && game && PcRaceDropInLater() && tick <= base + kCountdown) {
+        v.hudSaved = cRenderToggles_m_DisableHUD;
+        cRenderToggles_m_DisableHUD = 1;
+        return;
+    }
+    if (base < 0 || !game || !game->ViewMan || PcRaceDropInLater()
         || !(Holding(base, tick) || (tick == base + kCountdown && DropEnded())))
         return;
     cCamera* cam = game->ViewMan->PlayerCamera[0];
