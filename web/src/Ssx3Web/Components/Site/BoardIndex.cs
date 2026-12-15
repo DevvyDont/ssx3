@@ -105,6 +105,10 @@ public static class BoardIndex
     public static IReadOnlyList<IndexBoard> Shown(IndexTrack track, string? type) =>
         type is null ? track.Boards : [.. track.Boards.Where(b => BoardText.TypeOf(b.Board) == type)];
 
+    /// <summary>A course's tile's id on the index (<c>tile-ssx3-snow-jam</c>): a board page's way back lands on it.
+    /// </summary>
+    public static string TileId(SiteTrack track) => $"tile-{track.Game}-{track.Slug}";
+
     /// <summary>The record was set within <see cref="Fresh"/> of <paramref name="now"/>.</summary>
     public static bool IsNew(IndexBoard board, DateTimeOffset now) =>
         board.Record is { } r && now - r.At < Fresh;

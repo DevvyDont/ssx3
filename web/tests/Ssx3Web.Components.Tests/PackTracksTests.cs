@@ -174,8 +174,8 @@ public sealed class PackTracksTests : HubTestContext
         var slope = Render<LeaderboardsPage>();
         slope.WaitForElement("#boards");
         Assert.Equal(["Garibaldi"], slope.FindAll(".tile__title").Select(n => n.TextContent));
-        Assert.Equal(["leaderboards/slopestyle-tricky-3f9a1c2b7d10"],
-            slope.FindAll(".rec__link").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["leaderboards/slopestyle-tricky-3f9a1c2b7d10?type=slopestyle"],     // round WRP: the filter goes
+            slope.FindAll(".rec__link").Select(a => a.GetAttribute("href")));            // along, for the way back
     }
 
     [Fact]

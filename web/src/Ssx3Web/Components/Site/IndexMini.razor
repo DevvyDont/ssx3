@@ -8,7 +8,7 @@
     var eventName = t.Own ? b.EventName : $"{b.EventName} · {BoardIndex.ShortGame(t.Game)}";
 }
 <li class="@(fresh ? "mini mini--new" : "mini")" data-test="latest">
-    <a class="mini__link" href="@BoardText.Page(b.Id, Epoch)">
+    <a class="mini__link" href="@BoardText.Page(b, Epoch, From)">
         <span class="mini__pic"><TrackShot Track="t" Class="mini__img" Sizes="104px" /></span>
         <span class="mini__text">
             <span class="mini__track">@t.Title<span class="hub-visually-hidden">, @b.EventName</span></span>
@@ -31,6 +31,10 @@
 
     /// <summary>The epoch shown, when it isn't the current one.</summary>
     [Parameter] public string? Epoch { get; set; }
+
+    /// <summary>Round WRP: the index's filters in use, carried on the board links (the board page's way back).
+    /// </summary>
+    [Parameter] public BoardFrom? From { get; set; }
 
     /// <summary>Now (the page's clock).</summary>
     [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }

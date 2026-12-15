@@ -30,7 +30,7 @@
         <a class="lb-skip" href="@skip">Skip to the boards</a>
         @if (newest.Count > 0)
         {
-            <IndexHero Record="newest[0]" Epoch="@epochQuery" Now="now" />
+            <IndexHero Record="newest[0]" Epoch="@epochQuery" From="from" Now="now" />
             @if (newest.Count > 1)
             {
                 <section class="latest" aria-labelledby="latest-title" data-test="latest-records">
@@ -38,7 +38,7 @@
                     <ul class="latest__list">
                         @foreach (var record in newest.Skip(1).Take(4))
                         {
-                            <IndexMini Record="record" Epoch="@epochQuery" Now="now" />
+                            <IndexMini Record="record" Epoch="@epochQuery" From="from" Now="now" />
                         }
                     </ul>
                 </section>
@@ -136,7 +136,7 @@
                         @foreach (var track in group.Tracks)
                         {
                             <IndexTile Track="track" Boards="@BoardIndex.Shown(track, type)" Epoch="@epochQuery"
-                                       Now="now" />
+                                       From="from" Now="now" />
                         }
                     </ul>
                 </section>
@@ -164,6 +164,7 @@
     private string? epochQuery;
     private int? peak;
     private string? type;
+    private BoardFrom from = BoardFrom.None;
     private string skip = "leaderboards#boards";
     private DateTimeOffset now;
     private IReadOnlyList<IndexGame> games = [];
@@ -228,6 +229,7 @@
             b => BoardText.TypeOf(b.Board) == t.Id)))];
         peak = Peak is { } p && peaks.Contains(p) ? p : null;
         type = types.Any(t => t.Id == Type) ? Type : null;
+        from = new BoardFrom(game, peak, type);
         shown = [.. chosen.Tracks.Where(t => (peak is null || t.Track.Peak == peak)
             && BoardIndex.Shown(t, type).Count > 0)];
         shownBoards = shown.Sum(t => BoardIndex.Shown(t, type).Count);

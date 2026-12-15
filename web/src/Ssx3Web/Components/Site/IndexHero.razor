@@ -42,7 +42,7 @@
             <p class="hero__lead">@lead</p>
         }
         <div class="hero__actions">
-            <HubButton Href="@BoardText.Page(b.Id, Epoch)">Open the board<span
+            <HubButton Href="@BoardText.Page(b, Epoch, From)">Open the board<span
                 class="hub-visually-hidden">: @t.Title, @b.EventName</span></HubButton>
             <span class="hero__meta">@BoardText.Riders(b.Entries) on this board</span>
         </div>
@@ -58,6 +58,10 @@
 
     /// <summary>The epoch shown, when it isn't the current one.</summary>
     [Parameter] public string? Epoch { get; set; }
+
+    /// <summary>Round WRP: the index's filters in use, carried on the board links (the board page's way back).
+    /// </summary>
+    [Parameter] public BoardFrom? From { get; set; }
 
     /// <summary>Now (the page's clock).</summary>
     [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }

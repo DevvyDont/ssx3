@@ -6,7 +6,7 @@
     var two = Boards.Count > 1;
     var fresh = Boards.Any(b => BoardIndex.IsNew(b, Now));
     var t = Track.Track;
-    var id = $"tile-{t.Game}-{t.Slug}";
+    var id = BoardIndex.TileId(t);
     var types = string.Join(" · ", Boards.Select(b => TrackText.TypeName(BoardText.TypeOf(b.Board))).Distinct());
 }
 <li class="@($"tile{(two ? " tile--two" : "")}{(fresh ? " tile--new" : "")}")" id="@id" data-test="tile">
@@ -31,7 +31,7 @@
             <div class="tile__boards">
                 @foreach (var board in Boards)
                 {
-                    <IndexBoardView Board="board" Title="@t.Title" Two="two" Epoch="@Epoch" Now="Now" />
+                    <IndexBoardView Board="board" Title="@t.Title" Two="two" Epoch="@Epoch" From="From" Now="Now" />
                 }
             </div>
         </div>
@@ -51,6 +51,10 @@
 
     /// <summary>The epoch shown, when it isn't the current one.</summary>
     [Parameter] public string? Epoch { get; set; }
+
+    /// <summary>Round WRP: the index's filters in use, carried on the board links (the board page's way back).
+    /// </summary>
+    [Parameter] public BoardFrom? From { get; set; }
 
     /// <summary>Now (the page's clock).</summary>
     [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }

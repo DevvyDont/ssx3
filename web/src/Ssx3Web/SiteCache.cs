@@ -37,7 +37,8 @@ public static class SiteCache
             options.AddPolicy(Status, new PagePolicy(TimeSpan.FromSeconds(15), [], HubTag));
             options.AddPolicy(News, new PagePolicy(TimeSpan.FromMinutes(10), ["kind", "page"], NewsTag));
             options.AddPolicy(Leaderboards, new PagePolicy(TimeSpan.FromMinutes(5), ["game", "peak", "type", "epoch"], HubTag));
-            options.AddPolicy(Board, new PagePolicy(TimeSpan.FromSeconds(60), ["page", "epoch"], HubTag));
+            options.AddPolicy(Board, new PagePolicy(TimeSpan.FromSeconds(60), ["page", "epoch", "game", "peak", "type"],
+                HubTag));            // round WRP: the index's filters, for the page's way back
             options.AddPolicy(Tracks, new PagePolicy(TimeSpan.FromMinutes(5), [], HubTag));
             options.AddPolicy(Rider, new PagePolicy(TimeSpan.FromMinutes(2), [], HubTag));
             options.AddPolicy(Race, new PagePolicy(TimeSpan.FromHours(24), ["view"], HubTag));

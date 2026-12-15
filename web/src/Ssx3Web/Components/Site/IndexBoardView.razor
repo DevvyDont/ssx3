@@ -5,7 +5,7 @@
 @{
     var b = Board.Board;
     var caption = Two ? b.EventName : BoardIndex.KindName(b.Kind);
-    var href = BoardText.Page(b.Id, Epoch);
+    var href = BoardText.Page(b, Epoch, From);
     var hidden = $"{Title}, {b.EventName} board: ";
 }
 @if (Board.Record is not { } first)
@@ -74,6 +74,10 @@ else
 
     /// <summary>The epoch shown, when it isn't the current one (the board's link keeps it).</summary>
     [Parameter] public string? Epoch { get; set; }
+
+    /// <summary>Round WRP: the index's filters in use, carried on the board links (the board page's way back).
+    /// </summary>
+    [Parameter] public BoardFrom? From { get; set; }
 
     /// <summary>Now (the page's clock).</summary>
     [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }

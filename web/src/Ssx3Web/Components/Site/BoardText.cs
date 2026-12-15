@@ -60,6 +60,33 @@ public static class BoardText
         return "leaderboards/" + Uri.EscapeDataString(board) + (query.Count > 0 ? "?" + string.Join('&', query) : "");
     }
 
+    /// <summary>Round WRP: a board's page as <see cref="Page(string, string?, int)"/>, carrying the index's filters it
+    /// was opened from (<see cref="BoardFrom"/>), so the page's way back keeps them: <c>&amp;game=</c> only when it
+    /// isn't the board's own game, then <c>&amp;peak=</c> and <c>&amp;type=</c>.</summary>
+    public static string Page(HubBoard board, string? epoch, BoardFrom? from, int page = 1)
+    {
+        var link = Page(board.Id, epoch, page);
+        if (from is null)
+        {
+            return link;
+        }
+        var query = new List<string>();
+        if (from.Game is { } game && game != board.Game)
+        {
+            query.Add("game=" + Uri.EscapeDataString(game));
+        }
+        if (from.Peak is { } p)
+        {
+            query.Add("peak=" + p.ToString(CultureInfo.InvariantCulture));
+        }
+        if (from.Type is { } type)
+        {
+            query.Add("type=" + Uri.EscapeDataString(type));
+        }
+        return query.Count == 0 ? link : link + (link.Contains('?', StringComparison.Ordinal) ? "&" : "?")
+            + string.Join('&', query);
+    }
+
     /// <summary>The index with its filters: <c>leaderboards?game=&amp;peak=&amp;type=&amp;epoch=</c>, each left out
     /// when it is null (or the default game).</summary>
     public static string Index(string? game, int? peak, string? type, string? epoch)
@@ -83,4 +110,22 @@ public static class BoardText
         }
         return "leaderboards" + (query.Count > 0 ? "?" + string.Join('&', query) : "");
     }
+}
+
+/// <summary>
+/// Round WRP: the leaderboards' filters a board's page was opened from (the index's <c>game</c>, <c>peak</c> and
+/// <c>type</c>), carried on the board's links so its "All leaderboards" goes back to the same view. Each is null when
+/// unset; <see cref="Read"/> drops a value the index wouldn't take.
+/// </summary>
+public sealed record BoardFrom(string? Game, int? Peak, string? Type)
+{
+    /// <summary>No filters.</summary>
+    public static readonly BoardFrom None = new(null, null, null);
+
+    /// <summary>The filters from a board page's query: a game the site knows, Peak 1-3, a known track type; anything
+    /// else reads as unset (the index does the same).</summary>
+    public static BoardFrom Read(string? game, int? peak, string? type) => new(
+        BoardText.Games.Any(g => g.Id == game) ? game : null,
+        peak is >= 1 and <= 3 ? peak : null,
+        BoardText.Types.Any(t => t.Id == type) ? type : null);
 }
