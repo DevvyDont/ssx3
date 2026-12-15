@@ -20,6 +20,13 @@
 // song in its state 18, then no song until PostMusicRequest's start 2 s later) asks for nothing more; once the next
 // song plays, the next reset moves on again. Two resets close together thus make one change, never a song skipped
 // unheard. (A switch that never sees a song start, the music off, is over after kGiveUpTicks.)
+// Round MUS (fork issue #95): a switch that waits for an arcade line (SwitchToNextSong's own retry every 100 ms,
+// cSSXAudio::RetrySwitchToNextSong: ours, or a transition spot's) is under way too, and so is the gap after the
+// switch, music state 18 with no song current (state 18 clears mSongPlaying). Before, a reset in either made one
+// more SwitchToNextSong: two or three switches at once, each picking a song and each starting the last pick 2 s
+// later (the song started again: 46 restarts in 71 songs over a 40,000-tick session with a reset every 5 s). With
+// the radio off (the mountain radio: the peaks' ambience) a reset changes nothing, as a transition spot does
+// (cSSXAudio::Update queries the music triggers only when IsMusicRadioMode).
 // Online: presentation only, each machine's own music. PlayerResetEvent is a sound seam call (pc/net/sndseam.cpp):
 // run once in a first-run frame, never again in a re-simulation (a re-simulation's own call, when a misprediction
 // moved the reset, comes within the switch's time: nothing more). The finish-zone reset asks only on a first-run
@@ -39,6 +46,7 @@
 #include "../host/plat/hostlog.h"
 #include "classic.h"
 #include "net/freeride.h"
+#include "net/rollback.h"
 #include "pc_hook.h"
 #include "tracks/tracks.h"
 
@@ -55,8 +63,9 @@ struct sMusic {
     int switching;              ///< a switch of ours waits for the next song
     int atTick;                 ///< its race tick
     int switches, held;         ///< switches made, resets that came during one
+    int endTick;                ///< round MUS: the race tick music state 18 was first seen (-1: another state)
 };
-sMusic s;
+sMusic s = {0, 0, 0, 0, 0, -1};
 
 /** True in a Free Ride this file serves (the file comment): not the career's. */
 bool FreeRide()
@@ -65,22 +74,58 @@ bool FreeRide()
            (PcFreeRideStandalone() || PcNetFreeRideOn());
 }
 
-/** Ends our switch once the next song plays (or a new race starts, or no song came after kGiveUpTicks). */
+/**
+ * Round MUS: true while a switch waits for an arcade line: a cSSXAudio::RetrySwitchToNextSong callback is armed in the
+ * monitor SwitchToNextSong arms it in (it calls SwitchToNextSong again every 100 ms until the line ends).
+ */
+bool RetryPending(cSSXAudio* audio)
+{
+    cBankMonitor* monitor = audio;
+    const tMonitorCallback retry = (tMonitorCallback)&cSSXAudio::RetrySwitchToNextSong;
+    for (int i = 0; i < 48; i++) {
+        const cMonitorInstance& e = monitor->mMonitorInstance[i];
+        if (e.mCountReset != cMonitorInstance::kFree && e.mCallback == retry)
+            return true;
+    }
+    return false;
+}
+
+/**
+ * Ends our switch once the next song plays (or a new race starts, or no song came after kGiveUpTicks); round MUS: not
+ * while the switch still waits for an arcade line (the old song plays on in its state until the retry switches).
+ */
 void Follow(cSSXAudio* audio)
 {
     const cMusicSys* music = audio;
     const int tick = PcRaceTick();
     if (s.switching && (tick < s.atTick || tick - s.atTick > kGiveUpTicks))
         s.switching = 0;                // a new race, or no song came (the music off)
-    if (s.switching && music->mSongPlaying && music->mMusicState != kMusicNextSong)
+    if (s.switching && music->mSongPlaying && music->mMusicState != kMusicNextSong && !RetryPending(audio))
         s.switching = 0;                // the next song plays
 }
 
-/** Why a switch is under way (0: none): the old song ending, or ours waiting for the next song to start. */
-const char* UnderWay(cSSXAudio* audio)
+/** Round MUS, each audio update: since when the music state is 18 (s.endTick; -1 in another state). */
+void TrackEnd(cSSXAudio* audio)
 {
     const cMusicSys* music = audio;
-    if (music->mSongPlaying && music->mMusicState == kMusicNextSong)
+    const int tick = PcRaceTick();
+    if (music->mMusicState != kMusicNextSong)
+        s.endTick = -1;
+    else if (s.endTick < 0 || tick < s.endTick)
+        s.endTick = tick;                   // first seen (or a new race's earlier tick)
+}
+
+/**
+ * Why a switch is under way (0: none): one waiting for an arcade line (round MUS), the old song ending or the gap
+ * before the next song (music state 18, mSongPlaying cleared; round MUS: at most kGiveUpTicks), the next song's
+ * request, or ours waiting for the next song to start.
+ */
+const char* UnderWay(cSSXAudio* audio)
+{
+    const int tick = PcRaceTick();
+    if (RetryPending(audio))
+        return "it waits for an arcade line";
+    if (s.endTick >= 0 && tick - s.endTick <= kGiveUpTicks)
         return "the song plays its ending";
     if (audio->mMusicRequestPending)
         return "the next song's request is pending";
@@ -115,10 +160,16 @@ extern "C" void PcHook_player_reset_sound(struct cSSXAudio* audio, struct cRider
 
 /**
  * Each audio update (hook snd_update, pc/hooks.cpp): the next song a reset asked for, as a transition spot moves to
- * it (the file comment), unless a switch is under way.
+ * it (the file comment), unless a switch is under way. Round MUS: not in a re-simulated frame's render (when an online
+ * rollback runs one, cSSXAudio::Update included, its race tick, earlier than the switch's, read as a new race and
+ * ended the switch).
  */
 extern "C" void PcFreeRideMusicSndUpdate(struct cSSXAudio* audio)
 {
+    if (PcRollbackResimulating())
+        return;                         // round MUS: a re-simulated frame's render (the function comment)
+    if (audio)
+        TrackEnd(audio);
     if (s.switching && audio)
         Follow(audio);
     if (!s.asked)
@@ -128,6 +179,11 @@ extern "C" void PcFreeRideMusicSndUpdate(struct cSSXAudio* audio)
     if (!audio || !FreeRide())
         return;
     const cMusicSys* music = audio;
+    if (!audio->IsMusicRadioMode()) {
+        HostLog("music", "free ride: the rider's %s at race tick %d: the radio plays no music (the mountain radio): no "
+                "other song", why, PcRaceTick());
+        return;
+    }
     if (const char* busy = UnderWay(audio)) {
         s.held++;
         HostLog("music", "free ride: the rider's %s at race tick %d: a switch is under way (%s): no other song", why,
