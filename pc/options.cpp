@@ -86,25 +86,24 @@ cUIThing* Find(cUIScreen* screen, const char* name)
 /** Game Options' PC toggles: the entry, its setting, its label's two states, its help line. */
 struct sGameToggle {
     const char* entry;
+    const char* helpName;   ///< the text the screen shows while the entry has focus (entry "6" shows "5 help text")
     const char* setting;
     const char* labelOn;
     const char* labelOff;
     const char* help;
 };
 const sGameToggle kGameToggles[] = {
-    {"6", "subtle_monster_tricks", "Subtle monster tricks: On", "Subtle monster tricks: Off",
-     "Monster tricks: the words by the trick's name and the sound cut before the voice-over."},
-    {"7", "intro_movies", "Intro movies: On", "Intro movies: Off", "Play the intro movies. Applies at the next start."},
+    {"6", "5 help text", "subtle_monster_tricks", "Subtle monster tricks: On", "Subtle monster tricks: Off",
+     "Quieter monster tricks: no voice-over or banner."},
+    {"7", "7 help text", "intro_movies", "Intro movies: On", "Intro movies: Off",
+     "Play the intro movies. Applies at the next start."},
 };
 
 /** @p t's entry: its label shows the setting's state, its help line says what it does. */
 void LabelGameToggle(cFEStateOptionsGame* state, const sGameToggle& t)
 {
-    char name[16];
-    snprintf(name, sizeof name, "%s help text", t.entry);
     cUIText* text = FindText(Find(state->mpScreen, t.entry), 0);
-    cUIThing* helpThing = Find(state->mpScreen, name);
-    cUIText* help = helpThing ? FindText(helpThing, 0) : 0;   // the text itself, or the first text in its group
+    cUIText* help = FindText(Find(state->mpScreen, t.helpName), 0);
     char value[40];
     int on = strcmp(PlatGfxValue(t.setting, value, sizeof value), "0") != 0;
     if (text)
@@ -112,8 +111,7 @@ void LabelGameToggle(cFEStateOptionsGame* state, const sGameToggle& t)
     if (help)
         help->setAsciiString(t.help);
     else
-        HostLog("pc", "game options: entry %s has no help text (\"%s\": %s)", t.entry, name,
-                helpThing ? "no text under it" : "not found");
+        HostLog("pc", "game options: entry %s: no \"%s\" on the screen", t.entry, t.helpName);
 }
 
 } // namespace
