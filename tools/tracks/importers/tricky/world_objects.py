@@ -43,6 +43,12 @@ RIDE_UP = 0.7                   # a face whose normal's z is at least this (45 d
 RIDE_SHARE = 0.5                # a collision piece with at least this share of its area facing up is ridden
 RIDE_SURFACE = 0                # ... as snow_packed when nothing in the data names one (retail ARA1: 0 or 9) [I]
 RIDE_PENDING = -2               # (a piece waiting for the rails' vote, ride_surfaces)
+# A grating (round TRK, fork issue #90; TRICKY.md 48.1): Tricky's object records name StandardSnow (1) as their
+# editor's default (Merqury's glass ramps and metal fences carry it too). A ridden object whose drawn materials are all
+# cut-out (an open mesh: Tricky's alpha-tested draw list) with that word is a grating and rides as metal, as SSX
+# (2000)'s Megaplex rides the same lap tube's end grate (endfangrating_: ride surface 13, its METAL sound). On the disc:
+# Tokyo Megaplex's 4 Mdl_EndFan_Grating records, nothing else.
+GRATING_WORD, GRATING_SURFACE = 1, 10      # Tricky's StandardSnow; the IR's metal
 RAIL_NEAR, RAIL_ABOVE = 100.0, 300.0    # cm: a rail point over a piece's world box (+-1 m, and up to 3 m above)
 CMESH_MAX = 256                 # IR: vertices per collision mesh (SSX 3's u8 face indices)
 
@@ -416,6 +422,15 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
 
     def kind(n):
         return re.sub(r"_\d+$", "", names.get(n, "instance %d" % n)) if names else "instance"
+
+    inst_model = [i["model"] for i in pbd.table(data, "instances", pbd.decode_instance, pbd.INSTANCE.size, h)]
+
+    def grating(k):
+        """Whether every instance of SSF record @p k draws a model with cut-out materials only (GRATING_WORD)."""
+        ms = [inst_model[n] for n in users.get(k, []) if n < len(inst_model)]
+        return bool(ms) and all(0 <= m < sky_model and models_ir[m]["materials"] and
+                                all(out.materials[x]["blend"] == "cutout" for x in models_ir[m]["materials"])
+                                for m in ms)
     for k, (bounce, grip, z0, flags, word, method, model, slots, z1) in enumerate(s["records"]):
         part = {"surface": -1, "bounce": _h(bounce), "grip": _h(grip),
                 "wall": bool(flags & ssf.FLAG_SOLID) and bounce > 0}
@@ -432,6 +447,9 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
             # whole mesh; without it, a piece mostly facing up (a deck, a ramp, a roof) waits for ride_surfaces
             if word >= 0:
                 sf = object_surface(word, "tricky:%s.SSF:record:%d" % (up, k))
+                if word == GRATING_WORD and grating(k):
+                    sf = GRATING_SURFACE
+                    ride["grating"] += len(up_of[model])
                 parts = [dict(part, surface=sf) for _ in up_of[model]]
                 ride["record"] += len(parts)
             else:

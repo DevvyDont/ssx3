@@ -43,7 +43,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 47           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 48           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -113,6 +113,9 @@ IMPORTER_VERSION = 47           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # rule response_before_hit_script false (0x125088: the hit chain before the response);
                                 # rider rule roller_solid_to_rider false (0x13d6c0, 0x125290: a rolling Roller leaves
                                 # the riders' collision, IR 1.51)
+                                # 48: round TRK (TRICKY.md 48.1, fork issue #90): a ridden object drawn only with
+                                # cut-out materials whose record names StandardSnow (1) is a grating: metal (Tokyo
+                                # Megaplex's end grate, metal in SSX (2000)'s Megaplex)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
