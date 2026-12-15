@@ -5275,7 +5275,8 @@ static inline unsigned short itemFlags_123B48(cBECharProfileDB* db, tBEBoltDef* 
 void cRider::OnEndObjectUse(int playerID)
 {
     cScriptObjRider::OnEndObjectUse(playerID);
-    cRider_initAlways(this);
+    if (!PC_HOOK_HANDLED(net_podium_reset, this)) // PC: online, the podium's end: the race's rider stays (pc/net)
+        cRider_initAlways(this);
     if (mHasTriggeredSpeechEvents != 0) {
         func_002A1BD0(cAudioInterface_bxAudio());
     }

@@ -724,6 +724,12 @@ PC_HOOK_DECL_INT(net_podium, (struct cSSXScriptEngine* engine));
  * section, *@p section): while a Marathon run's podium is queued, its finish course's. */
 PC_HOOK_DECL(net_podium_load, (struct cSSXScriptEngine* engine));
 PC_HOOK_DECL(net_podium_anchor, (int* section));
+/* Round MPD (pc/net/podium.cpp; MODES_ONLINE.md section 25.8): net_podium_reset (cRider::OnEndObjectUse, before its
+ * cRider::initAlways: the end of a rider's part in a script resets it for a new run): once a descriptor race's podium
+ * has begun, nonzero: no reset; the rider keeps the race's finish and result and stays where the podium left it,
+ * static (the reset made it unfinished at its start gate: a Marathon run's winner timed out at once past the run's
+ * clock, the results' "Draw", or rode the run again behind the results). */
+PC_HOOK_DECL_INT(net_podium_reset, (struct cRider* rider));
 
 /* Round MU (fork issues #51-#53; docs/port/AUDIO.md): the online events' music. music_song (cMusicSys::StartSong, at
  * its end): a song starts (the [music] trace counts it; pc/net/netglue.cpp). music_event (cSSXAudio::HandleMusicEvent:

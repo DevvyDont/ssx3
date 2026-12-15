@@ -17,8 +17,9 @@
 // Here (hook net_podium, at AppendEndEventSequence's top): in a descriptor race the podium is the champion's, whoever
 // won (an AI rider too: its own character's line), cast with the first three of the race's standings (PcRaceStandings
 // Now: the game's tables with a format's result and a match's totals, as the race's end logs them and the server
-// reports them to the hub), did-not-finish riders left out; nothing where the course has no podium or the event is a
-// free ride. It runs in the simulation's flow on every machine, the server included, from simulation state only: the
+// reports them to the hub), a rider who did not finish in its place as the career's rule has it (round MPD; PO left
+// them out), none when nobody finished; nothing where the course has no podium or the event is a free ride. It runs
+// in the simulation's flow on every machine, the server included, from simulation state only: the
 // same script, the same cast and the same variant (its draw on the race's own cast stream) everywhere. No ring runs
 // there (round PQ, ROLLBACK.md section 17): the ring's last frame is the one that enters the finish line, whose update
 // runs from the next frame on, so no restore re-runs the queue or the champion's script file's load (data/scripts/
@@ -31,6 +32,11 @@
 // ended with a desync it did not recover (round N5's watching on) skips it: its standings may not be the server's.
 // SSX3_NET_PODIUM=0 (tests): the game's own rule (no podium online), as before this round.
 // SSX3_PODIUM_ANCHOR=0 (tests, round MP): a Marathon run's podium on the game's anchor section (the run's start's).
+//
+// Round MPD (MODES_ONLINE.md section 25.8): the podium's end reset its cast for a new run (cRider::OnEndObjectUse ->
+// initAlways: unfinished, at its start gate, a Marathon run's riders riding from the run's start again). Once the
+// podium has begun there is no such reset (hook net_podium_reset): the riders keep the race's results and stay where
+// the podium left them (0.8.2's All Peak Showoff: the winner timed out after the podium, "Draw").
 //
 // Round MP (fork issue #76's rest; MODES_ONLINE.md section 25.6): a Marathon run's podium. Every run ends on a course
 // with a podium (the game's finish rule: BRA2 or a trick course), but the track start loads the scripts of the back
@@ -55,6 +61,7 @@
 #define HOST 1
 #include "ai/ai.h"
 #include "ai/rider.h"
+#include "ai/riderhandler.h"
 #include "be/beintnewrace.h"
 #include "main/game.h"
 #include "main/gamemode.h"
@@ -176,7 +183,14 @@ void TestPress()
     PlatInputTestPress(0, kCrossButton, kTestPressFrames);
 }
 
-/** The first three of standings @p rows (by place, then the rider: a tie keeps the race's order), no DNF. */
+/**
+ * The first three of standings @p rows (by place, then the rider: a tie keeps the race's order). Round MPD: a rider
+ * who did not finish stands in its place, as the career's rule casts places 1-3 whoever holds them
+ * (AppendEndEventSequence reads cGameModeMan::iCharRank and leaves out only a place past the riders: a two-rider event
+ * casts both); round PO left such riders out (a Showoff's winner stood alone). The places put every finisher before
+ * every did-not-finish, so a first place that did not finish means nobody did: no podium, as before (no champion).
+ * @return the riders cast (0: none)
+ */
 int Podium(const PcRaceResultRow* rows, int n, int cast[3])
 {
     int used[kPcRaceSlots] = {};
@@ -184,13 +198,13 @@ int Podium(const PcRaceResultRow* rows, int n, int cast[3])
     for (; k < 3; k++) {
         int best = -1;
         for (int i = 0; i < n; i++) {
-            if (used[i] || rows[i].dnf)
+            if (used[i])
                 continue;
             if (best < 0 || rows[i].place < rows[best].place
                 || (rows[i].place == rows[best].place && rows[i].rider < rows[best].rider))
                 best = i;
         }
-        if (best < 0)
+        if (best < 0 || (k == 0 && rows[best].dnf))
             break;
         used[best] = 1;
         cast[k] = rows[best].rider;
@@ -307,6 +321,42 @@ extern "C" void PcHook_net_podium_anchor(int* section)
     }
     if (section && !sGame && sPod.race && sPod.race == PcRaceNumber() && !sPod.ended && sPod.anchorCourse >= 0)
         *section = cSSXScriptEngine_locationSectionTable[sPod.anchorCourse];
+}
+
+// 1 once this race's podium has begun (its first frame) and to the race's leave, whether it plays whole, is skipped or
+// capped (round MPD).
+static int PodiumBegun(void)
+{
+    return PcRaceActive() && sPod.race && sPod.race == PcRaceNumber() && sPod.playing;
+}
+
+/**
+ * Hook net_podium_reset (cRider::OnEndObjectUse, before its cRider::initAlways). The end of a rider's part in a script
+ * resets the rider for a new run: the podium's cast at its end. initAlways makes it unfinished (mFinishTime -1, the
+ * did-not-finish and finish tick cleared, the metrix's points too) and puts it at its start gate (initPath), and a
+ * Marathon run's (the game's time and points challenges) back at the run's start point, riding. A race or trick event
+ * shows the race's replay behind the results, which hides it; a Marathon run has none (the results start no replay
+ * for events 6-11: cOVStateManager_gotoOverlay), and there the reset showed: the riders at a start again, riding the
+ * run behind the results (the user's "the event restarted"), and a rider past a clock that had ended the race (the
+ * event's timer stops at the race's end) timed out at once (cRider::updateFinishTest): the handler's did-not-finish,
+ * the format's result again (0.8.2's All Peak Showoff: the winner DNF, "Draw"); a rider who rode on re-finished with
+ * new points. Once this race's podium has begun, on every machine that plays it: no reset. The rider keeps the race's
+ * finish and result and stays where the podium left it, static (MS_Static, CS_Gate: the pose the game's reset gives a
+ * race's riders). After the race only (the server never plays the podium); nothing outside a descriptor race.
+ * @param rider the rider whose part in the script ends
+ * @return 1 (no reset) once this race's podium has begun, else 0
+ */
+extern "C" int PcHook_net_podium_reset(struct cRider* rider)
+{
+    if (!rider || !PodiumBegun())
+        return 0;
+    cRider* r = rider;
+    r->setMotionState(MS_Static);
+    r->setControlState(CS_Gate);
+    HostLog("podium", "race %d: rider %d's part in the script ends (game flow %d): no reset for a new run; it keeps "
+            "its result and stays where the podium left it, static", sPod.race, r->mAIIndex,
+            SSXApp && SSXApp->Game ? SSXApp->Game->mCurrentStateID : -1);
+    return 1;
 }
 
 /**
