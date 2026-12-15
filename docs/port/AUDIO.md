@@ -805,7 +805,7 @@ music hold. It logs `music event 23 ... (before the countdown): a song change, l
 |---|---|---|
 | Slopestyle Jam, Snow Jam (location 6) | `'Night'` starts in 36; event 23 picks `'Silver'`, which starts 3 s later and takes the gate (36 -> 0) | event 23 left out; `'Night'` 36 -> 0 at the gate (race tick 179), on to the finish (state 10 at race tick 13192) |
 | Race, Snow Jam (the quick fly-by) | one song: `'Knows'` 36 -> 0 at the gate (no music event) | the same |
-| Backcountry Race, Happiness (location 14: the helicopter) | - | the transport's song (`'pktrans'`, tag 401, started by the helicopter's arrival) 1 -> 0 at the gate, then the race's variations: one song from the drop to the finish, as the game's countdown keeps a transport song (`CountdownBeep` picks a new one only after a peak or character song) |
+| Backcountry Race, Happiness (location 14: the helicopter) | - | the transport's song (`'pktrans'`, tag 401, started by the helicopter's arrival) 1 -> 0 at the gate, then the race's variations: one song from the drop to the finish, as the game's countdown keeps a transport song (`CountdownBeep` picks a new one only after a peak or character song). *Round HB: that song is a 1.6 s loop, the bug of fork issue #81: fixed, "The helicopter's song on the backcountry events" below* |
 
 Hashes: 0 bad in every run.
 
@@ -1058,3 +1058,48 @@ two runs with the row off already differ a little before the trick (from 20.7 s;
 choices) and agree within -90 dB around it. Off against on: the same until 0.666 s into the speech (the fade's
 start, logged at 660 ms), the whole speech's level (about -11 dBFS) missing from 0.706 s to its end at 8.7 s, 60 ms
 before the voice-over's start; the music and the other sounds as with the row off.
+
+## The helicopter's song on the backcountry events (round HB, 2026-12-15; fork issue #81)
+
+The user's 0.8.0 test: on Happiness online (the Race and the trick event) the helicopter's song stayed on and the
+chosen music never started, so the race had no music. An earlier attempt did not fix it.
+
+**Cause** (the decomp; the round's traces, `SSX3_MUSIC_TRACE=2`, offline descriptor races at 14-16):
+- InGameInit (`cGame::gainFocus`, the load) starts the event's song in its prepare phase (music state 36), as at
+  every online event. Round IS's opening then plays the helicopter (hook `track_intro`), and at Happiness only (14)
+  the track start plays its song: `cGFTrackStartState_preloadUpdate` calls `cSSXAudio::PlayPkTransSong` ('pktrans',
+  tag 401, state 1, the 1.6 s loop), which replaces the event's song. Ruthless (15) and The Throne (16) play none:
+  their helicopter keeps InGameInit's song (`'Avalanche'` 36 -> 0 at the gate: unchanged, no bug there).
+- Nothing on game path 2 ends it. The transport's end (music event 19, `EndTransportMusic`) needs
+  `cSSXAudio::mInTransport`, which only the career's first visit sets (`preloadInit` on path 0); the countdown
+  (`CountdownBeep`) replaces only a peak theme or a character song; the trick event's pre-event overlay
+  (`cOVState_MULTI_PREEVENT::onLoseFocus` -> `StartEventWithNoStartGate`) found a song playing and only set its state
+  0. The loop played to the finish (the base trace: `'pktrans'` 1 -> 0 at the gate, race tick 180, then on; the
+  Jam: 1 -> 0 at race tick 2).
+- **Why the earlier attempts did not cover it:** round MU (its table above) read this very case as a single song from
+  the drop to the finish, not knowing the song is a 1.6 s loop; round MA found the loop and fixed it in the
+  Marathon only: both its parts are gated on `PcNetMarathonOn()` (the transport end's 19, which path 2 never sends,
+  and `PcNetGlueMusicPreEventDone`'s stop).
+
+**Fix** (pc/net/netglue.cpp `PcNetGlueMusicPreEventDone`, from the intro's skip in pc/net/race.cpp, before the
+countdown; presentation only, the sound seam's presentation scope; `SSX3_NET_MUSIC_KEEP=0` turns it off with the
+rest): in any descriptor race whose playing song is the helicopter's, the loop stops and the event's music starts as
+in any other event:
+- a Race (game modes with a gate): a song of the player's playlist (`PickRandomSong`) in its prepare phase
+  (`StartLocationMusic(36)`, InGameInit's call outside the World Circuit); the gate's drop takes it to state 0 with
+  the DJ's intro, as at every other online race;
+- a Backcountry Jam / Showoff (mode 6): nothing more here: the overlay's own `StartEventWithNoStartGate`, two ticks
+  later, finds no song and starts one of the playlist in state 0 with the DJ's song announcement;
+- the Marathon: round MA's start, unchanged (the same calls in the same order).
+
+**The state log** (offline lockstep descriptor races, Linux -O2, race ticks; logs in the round's scratch backup):
+
+| Event | Before | After |
+|---|---|---|
+| Race, Happiness (2 humans, 4 AI) | `'pktrans'` 1 from the helicopter, 1 -> 0 at the gate (180), the loop to the finish | `'pktrans'` 1; at the helicopter's end it stops and `'Danse'` starts in 36; 36 -> 0 at the gate (180); 0 -> 5 at 2,181 (the painter's variations) |
+| Backcountry Jam, Happiness | `'pktrans'` 1 -> 0 at race tick 2 (the overlay's call), the loop to the end | the loop stops at the helicopter's end; `'Avalanche'` starts in 0 at race tick 2 (the overlay's call); 0 -> 5 at 1,970 |
+| Race, Ruthless / The Throne; Jam, Ruthless | a playlist song 36 -> 0 at the gate (Jam: race tick 2) | the same lines |
+| Peak 1 Race (the Marathon); Snow Jam race | MA's start (`'Rock Star'` in 0); `'Poor Leno'` 36 -> 0 at 180 | the same lines |
+
+The simulation is unchanged: `compare_runs.py --realtime` before / after identical on all five (2,580-3,500 ticks
+each, rand.bx ignored). Online: the loopbacks in the round's notes (MODES_ONLINE.md 16.6).

@@ -3871,3 +3871,16 @@ level 4 on 75-83% of its ticks: the mean is near the target, but a rolling-back 
 re-simulated ticks, so coalescing lowers the mean and raises the peak: 11.5 ms on one frame in 4 at 0.86 ms a tick,
 where level 1 would spend about 8 ms on every frame. Whether level 1 fits the frame (the rest of the frame
 included) decides which is smoother; the controller's budget is per tick today, not per frame (TODO.md (private notes)).
+
+## 41. A drop-in start: the barrier in the helicopter's drop (round HB, 2026-12-15; fork issue #82)
+
+An experiment behind the descriptor's `dropin 1` (off by default; `SSX3_NET_DROPIN=1` on the race server adds it to
+the descriptor every client gets): a backcountry Race's countdown runs over the helicopter's last 3 s and the riders
+drop in at the gate's opening (MODES_ONLINE.md 16.6, pc/net/dropin.cpp). For the session nothing new travels: the
+barrier is where every machine waits (LOADING 101, the go, START, as in section 32); only its place moves, from
+PreEvent into the track start (the helicopter's last script, 175 updates left), so the go's intros meet there and
+START releases the rest of the drop. From the release every machine runs the same ticks: the drop's last 175, the
+event start's 4, the gate's 1 (the counter held to the release + 180 by tick, re-simulated ticks too), the drop at
+180. The rollback's window still starts at the gate (`Eligible`: kGFSM_Gate); the ticks before it have neutral pads,
+so no prediction can miss there. Open: a re-simulated drop differs from its first run (the sync test fails at the
+drop's tick; Linux loopbacks part at tick 210 and recover by the resync): MODES_ONLINE.md 16.6.
