@@ -4081,3 +4081,75 @@ Megaplex's metal grates and the ramp by the tube).
   0 bad hashes): Megaplex, Elysium, Garibaldi and Snowdream pass, the last three with --autopilot (Snowdream's
   client finishes at race tick 14,842; its fixed ride, which the static bags used to stop and reset further down,
   now passes the rolling bags and circles in a flat dip beside the finish).
+
+## 48. Megaplex's end grate rides as metal; Free Ride's sky on imported courses (round TRK, 2026-12-15)
+
+The user's 0.8.1 play-test: fork issue #90 (Tokyo Megaplex's tube grate still lays the board trail; it must behave
+like SSX 3's metal: no trail, no snow spray) and fork issue #91 (Pipedream has no sky).
+
+### 48.1 The grating: cut-out objects with Tricky's default word ride as metal [verified: data; I: the rule]
+
+- **Why it trailed.** No round had changed it: TS (44.2) and TK (47.4) left `Mdl_EndFan_Grating` on its data. Its 4
+  SSF records (Megaplex 274, 275, 276, 281; instances 560-562 and 624) carry surface word 1 (StandardSnow), flags
+  0xa1, bounce 1e30, grip 0.5, no animation, so Tricky's contact gives type 0 and rider surface 1, and the importer
+  gave packed snow (SSX 3 trails on it). Its model draws one material (12: megaple.ssh shape 0044, a diamond grate,
+  flags 0x35008: cut-out). The snow patches under the tube (257, 260, 267, 268) sit at the grate's height.
+- **Tricky's trail [verified: 0x132648, jump table 0x369a60; thunk 0x135158].** The board step called the spray in
+  44.2 is the trail: a ring of 64-byte ribbon segments laid while rider +1060 is 2, 5 or 6 and the contact type is
+  not 2 or 3, its step by the rider surface: 1, 2, 8, 15, 16 -> 0.02856; 3, 4 -> 0.01666; 5 -> 0.1998; every other
+  surface none. So by Tricky's literal data the grate trails too: word 1 on an object is the editor's default
+  (Merqury's glass ramps and pointed metal fences carry it as well), not a statement that it is snow.
+- **The rule (importer 48, world_objects.py `GRATING_WORD`).** A ridden object whose drawn materials are all cut-out
+  (Tricky's alpha-tested list: an open mesh) and whose record names word 1 rides as metal (IR 10). The source for
+  metal is SSX (2000)'s Megaplex, the same lap tube: its `endfangrating_` rides surface 13 (METAL, OG.md 23.2), where
+  its other tube parts say otherwise (dynrampfan 5, pinballcover 10, endtubefakeramp 1, endtubewall 9). On the disc
+  the rule matches Megaplex's 4 grate records and nothing else: the only other cut-out ridden object is Snowdream's
+  Bridge_Wood (word 5, unchanged). The IR diff of all 11 worlds: those 4 records, surface 0 -> 10; Megaplex's ride
+  stats `record 62, grating 4, fallback 17`.
+- **Left as they are (reported only):** the translucent ridden objects with word 1 (Megaplex's 2 Pinball_DividerWall;
+  Merqury's Glass_Ramp, Glass_RampSolid, Fence_PointyMetal, FenceMerquerSecB, Dome_Breaking0) and Megaplex's other
+  metal-looking word-1 objects (Ramp_A, Ramp_BEntrance, Ramp_Fan, the pinball parts): solid surfaces, no open mesh, so
+  not gratings by this rule; the moving ones already lose their board effects (44.2). TODO.md (private notes) keeps them.
+- **Packs:** the converter's version changes (its sources' hash), so every player's game and the box convert both
+  packs again; only TRK_MEGAPLE's content hash changes (the other 10 Tricky courses and the 9 SSX (2000) ones are
+  byte-identical), so Megaplex's boards see a new course hash.
+
+### 48.2 Free Ride on an imported course drew no sky [verified: runs]
+
+- **What a play test showed.** Pipedream's sky is its sky model (178: a band of windows from -20 to +20 degrees, a band of
+  light strips below it, a black cap) over the clear colour, black (0, 0, 0: Tricky's world table, 15). Without the
+  model the arena's whole sky is black; on a course whose clear colour is near its sky the loss is harder to see.
+- **Not SUN, not RG.** The race and Slopestyle worlds draw the sky's 15 parts at main as at release 0.7.2 (Linux race
+  frames at the same ticks: identical but for the sun), on D3D11 at native and uncapped frame rates alike (the render
+  thread's pictures carry the band). The model's UVs lie within 0 to 1, so RG's clamp cannot erase it.
+- **The cause: round MW's per-rider sky (fork 0b071d82, 2026-12-09; every release since v0.4.1).** In a free ride
+  (PcNetFreeRideOn) `PcHook_sky_swap` swallows the game's sky swap and `PcHook_sky_view` points the sky box at the
+  sky of the location the shown rider is in; it accepted locations 0-21 only, so on location 22 (every Track Packs
+  course) the sky box was never pointed at the course's sky section: 0 sky parts drawn, in 0.7.2 as now. Every
+  imported course's Free Ride world lost its sky this way; Pipedream shows it most.
+- **The fix (pc/net/freeride.cpp, presentation only).** `PcHook_sky_view` takes location 22 too (the location map's
+  last row: the imported course's world and its sky section). The log's `[freeroam] the sky shown: rider 0's,
+  location 22's (world section 1, was -1)`; the simulation never reads the sky box (MW), so online hashes and the
+  converter are unchanged.
+- **Checked on the 20 pack courses** (Linux -O2; the course's thumbnail eye looking along its camera's yaw, pitched up
+  15 degrees, fov 75, held): the Free Ride world before the fix shows no sky (no `sky shown` line) and only the clear
+  colour; after it, every course logs its sky and draws what its race world draws at the same camera (Pipedream's
+  windows, Garibaldi's, Elysium's, Mesa's and Alaska's mountains, Merqury's city; SSX (2000)'s Aloha, Elysium, Mesa
+  and Untracked bands; the indoor and night courses differ little). Untracked of SSX (2000) has only a Free Ride
+  world, so its sky was missing everywhere (TODO.md (private notes)'s black-sky item: that part). The race worlds' frame 900
+  (autopilot) at release 0.7.2 (its build, its converter) and at main with the fix: identical on all 20.
+
+### 48.3 Changed files and gates
+
+- Fork: tools/tracks/importers/tricky/world_objects.py and importer.py (importer 48: the grating rule);
+  pc/net/freeride.cpp (`PcHook_sky_view`: location 22).
+- Packs: the converter's version changes (both packs convert again); only TRK_MEGAPLE's content hash changes.
+- Gates: elf_check byte-identical; fmt 0 SHORT, override 0 findings, pun 91 283 55 0 1, trap 0 / 0, ODR within the
+  baselines; the determinism audit OK on both binaries at -O0 and -O2; Linux and win32 link at -O0 and -O2; the
+  converter selftest 9 of 9, the Tricky and SSX (2000) importer selftests; all 11 Tricky courses convert. Megaplex
+  (its ride changes): the sync test (Linux -O2, K = 8, `SSX3_SYNCTEST_WRONG=2`, the autopilot race to its end at
+  race tick 18,825, across the grate on its last lap) 0 failures over 18,411 rollbacks; track_check (race,
+  loopback) PASS, 865 hashes checked, 0 bad. Not run: classic and net_selftest (no game code the simulation reads
+  changed). The sky's fix on D3D11 too: Pipedream's Free Ride panorama draws its windows.
+- Frames (D3D11, the autopilot race's lap across the grate): before, the trail's white ribbon over the grate; after,
+  none. Kept on the developer's PC (rule 1).
