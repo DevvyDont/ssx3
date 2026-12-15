@@ -6,6 +6,7 @@
 
 #include "ai/ai.h"
 #include "ai/rider.h"
+#include "be/beintnewrace.h"
 #include "input/inputpad.h"
 #include "main/game.h"
 #include "main/gamestate.h"
@@ -639,22 +640,56 @@ extern "C" int PcHook_music_event(struct cSSXAudio* audio, int id, int transport
  * press, the run had no event music. The song playing here is the helicopter's ("pktrans", kSONGTAG_PkTrans: a loop
  * of 1.6 s that no music state changes), which the career never carries into an event (it plays only for a first
  * visit's arrival, followed by the free ride's music): it ends at the start, so the call starts a song of the
- * location's playlist in its event phase, as a peak run's start does in the career. Presentation only: the calls run
- * in the sound seam's presentation scope (never recorded with a frame). SSX3_NET_MUSIC_KEEP=0: as before.
+ * location's playlist in its event phase, as a peak run's start does in the career.
+ *
+ * Round HB (fork issue #81): the other events on the backcountry (the Race and Backcountry Jam / Showoff, game path 2)
+ * open with the same helicopter (pc/net/intro.cpp); at Happiness (14) the track start plays its song
+ * (cGFTrackStartState_preloadUpdate: cSSXAudio::PlayPkTransSong, at 14 only). On path 2 nothing ended it: the
+ * transport's end (music event 19) needs cSSXAudio::mInTransport, which only the career's first visit sets (path 0's
+ * preloadInit); InGameInit had started the event's song at the load, and the helicopter's replaced it; the countdown
+ * (CountdownBeep) replaces a peak theme or a character song only; and the Jam's overlay (cOVState_MULTI_PREEVENT::
+ * onLoseFocus: StartEventWithNoStartGate) found a song playing, so it only set its music state 0. The loop played to
+ * the finish. Round MA's fix ran in a Marathon run only. Now, at this point (the helicopter is over: the race layer
+ * closes the overlay before the countdown), the helicopter's loop ends and the event's music starts as in any other
+ * event: a Race gets a song of the player's playlist in its prepare phase (music state 36, as InGameInit starts it at
+ * an event's load), which the gate's drop takes to its event phase (0); a Backcountry Jam or Showoff (mode 6) gets it
+ * from its overlay's own call, which with no song playing picks one from the playlist and starts it in its event phase
+ * with the DJ's song announcement. Ruthless (15) and The Throne (16) play no helicopter song: InGameInit's song carries
+ * on there, as before.
+ *
+ * Presentation only: the calls run in the sound seam's presentation scope (never recorded with a frame).
+ * SSX3_NET_MUSIC_KEEP=0: as before.
  */
 extern "C" void PcNetGlueMusicPreEventDone(void)
 {
-    if (!PcNetMarathonOn() || !gSSXAudio || !PcNetGlueMusicKeep())
+    if (!gSSXAudio || !PcNetGlueMusicKeep())
         return;
-    const int was = PcSndSeamPresentation(1);
     cMusicSys* m = Music();
     const int transport = m && m->mSongPlaying && m->GetSongTag() == kSONGTAG_PkTrans;
+    if (!PcNetMarathonOn() && !transport)
+        return;                         // no helicopter song: the event's song plays (InGameInit's)
+    const int was = PcSndSeamPresentation(1);
     if (transport)
         m->StopSong();                  // the helicopter's loop ends with the drop
-    gSSXAudio->StartEventWithNoStartGate();
+    const int mode = cBENewRaceInterface_newRace.cGameMode;
+    const bool marathon = PcNetMarathonOn() != 0;
+    const bool gate = !marathon && mode != kGAMEMODE_TIMECHALLENGE && mode != kGAMEMODE_PNTSCHALLENGE;
+    if (marathon) {
+        gSSXAudio->StartEventWithNoStartGate();
+    } else if (gate) {
+        gSSXAudio->PickRandomSong();    // as InGameInit (outside the World Circuit): the prepare phase to the gate
+        gSSXAudio->StartLocationMusic(36, 0, kPEAKBIT_FromLocation, 0);
+    }
     PcSndSeamPresentation(was);
-    HostLog("music", "the Marathon run starts at race tick %d, %.2f s: the event's music, as the peak challenges' "
-            "pre-event overlay starts it (cSSXAudio::StartEventWithNoStartGate%s)", PcRaceTick(), TraceSecs(),
-            transport ? "; the helicopter's song ended first" : "");
-    PcNetGlueMusicTrace("cSSXAudio_StartEventWithNoStartGate");
+    if (marathon)
+        HostLog("music", "the Marathon run starts at race tick %d, %.2f s: the event's music, as the peak challenges' "
+                "pre-event overlay starts it (cSSXAudio::StartEventWithNoStartGate%s)", PcRaceTick(), TraceSecs(),
+                transport ? "; the helicopter's song ended first" : "");
+    else
+        HostLog("music", "the helicopter is over at race tick %d, %.2f s: its song ended; the event's music %s",
+                PcRaceTick(), TraceSecs(),
+                gate ? "starts in its prepare phase, as at any event's load (the gate's drop: its event phase)"
+                     : "starts with the overlay's close (cSSXAudio::StartEventWithNoStartGate: its event phase)");
+    PcNetGlueMusicTrace(marathon ? "cSSXAudio_StartEventWithNoStartGate" : gate ? "cSSXAudio_StartLocationMusic"
+                        : "cMusicSys_StopSong");
 }

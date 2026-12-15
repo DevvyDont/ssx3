@@ -3232,7 +3232,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         cOVStateManager_mStatus = kOVStatusGotoNext;
         s.introEnded = 1;
         HostLog("race", "intro skipped: the countdown is next (race tick %d)", s.curTick + 1);
-        PcNetGlueMusicPreEventDone();   // round MA: a peak challenge's overlay also starts the music (pc/net/netglue)
+        PcNetGlueMusicPreEventDone();   // rounds MA / HB: the event's music after the helicopter (pc/net/netglue)
     }
     if (s.phase == kRunning && !s.abort && !s.finished && AbortDue(s.races, s.curTick))
         s.abort = 1;                                            // SSX3_RACE_ABORT (a test fault)
