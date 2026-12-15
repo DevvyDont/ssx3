@@ -662,7 +662,9 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
 
 ## 5. Pages: what each one must get right
 
-- **Home.**
+- **Home.** *Superseded by section 6.11 (round WHB, 2026-12-15: the user's pick of the home drafts, draft B3,
+  and the SSX3+ name): no plate, a full-width hero with the course pictures, the counts on the Online section's
+  heading line. The design below is round WB1's.*
   - Layout: the hub's frame.
     - A top-left orange plate reading "Online".
     - Top-right chips: "Alpha server" + ping bars (decorative, from status), and the signed-in rider's name + hexagon.
@@ -719,7 +721,8 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
   names linked to profiles (AI and deleted riders not), characters, the You / AI / Auto badges, a race's gaps or
   times (`?view=gaps|times`, tabs), a trick event's points (a match's totals), a match's heats in a table, Showoff's
   winner, a notice when the race didn't finish normally, and the build. A race under way isn't recorded yet: 404.
-  Home's hero tile for a signed-in rider is "Your last race" (their row, "See the result", "Your profile").
+  Home's hero tile for a signed-in rider is "Your last race" (their row, "See the result", "Your profile"). *Since
+  WHB (6.11): a card in home's Online section; "Your profile" is the hero's button.*
 - *Caches (WB4):* none yet. While `Site:Public` is off, every reader of these pages is signed in and gets `no-store`;
   the cache times in section 4's table start with the public site (WB7), for anonymous answers only.
   - *As built (WB7b):* ASP.NET Core's output cache, in memory (64 MiB, 2 MiB a page), only for anonymous GET and HEAD
@@ -893,8 +896,9 @@ modified font may not keep a reserved name, and the OFL FAQ counts subsetting as
 | Track, event and rider *names* as text (they describe the game) | The SSX / EA logos or their lettering; anything that looks official |
 | CC0 icons, if any are needed (re-fetch them from their source; the fork's `assets/` rule ignores the local copies) | PlayStation button glyphs from the disc. The web is mouse- and touch-first and needs none |
 
-A footer on every page: "A fan project. Not affiliated with or endorsed by Electronic Arts. SSX is a trademark of
-Electronic Arts. You need your own copy of the game." The site's name is Q-WEB5.
+A footer on every page: "SSX3+ is a fan project. Not affiliated with or endorsed by Electronic Arts. SSX is a
+trademark of Electronic Arts. You need your own copy of the game." (round WHB; before it: "A fan project. ..."). The
+site's name: SSX3+ since WHB (6.11; Q-WEB5's "SSX 3 Online" before it).
 
 ### 6.3 Tokens (`ssx3/web/src/Ssx3Web/wwwroot/css/tokens.css`)
 
@@ -1128,6 +1132,73 @@ of its own), static SSR, links, no script, no new client code. Every address and
   the last, the words), BoardsTests and PackTracksTests updated; the e2e BoardsTests (the placeholder picture in the
   header, the podium and the table, the way back to the tile, a filtered index's board and its switch). The fake
   hub answers a path with its query first (`UseHubPath("/i/v1/records/race-ara1?page=1&limit=3", ...)`).
+
+### 6.11 The home page as built and the SSX3+ brand (round WHB, 2026-12-15)
+
+The user picked draft B3 of round WHD's home drafts (the PC port first, under its name SSX3+;
+online second) and the SSX3+ name across the site (the user, 2026-12-14; logo option B, a rising 3 and plus). Round WHB
+built it in the site: static SSR, links, no script, motion in CSS only. It supersedes section 5's Home and Q-WEB5's
+name; the hub reads are the ones home already made (no hub change).
+
+- **The page** (`Components/Pages/Home.razor`; the parts `Components/Site/HomeHero.razor`, `HomeTile.razor`,
+  `HomeLastRace.razor`; the words and the pieces built from the hub's replies in `HomeText.cs`; `css/home.css`,
+  loaded by the page only). Top to bottom:
+  - *The hero:* the course pictures full width, in turn: Snow Jam, Garibaldi (SSX Tricky), Metro-City, Elysium Alps
+    (SSX (2000)) and Peak 1, those the box's picture set has (6.9's `TrackShots`), each about 6 s with a 1 s
+    cross-fade and a slow push (keyframes per count, 2 to 5, and `nth-child` delays: the CSP allows no inline
+    style). One picture stands still; none, or a reader the shots aren't served to (a guest while the site is
+    private: `/shots/` follows the boards' rule), shows Snow Jam's art (`TrackShot`'s new `Photo` switch). The
+    course's name is a small caption (decorative, as the pictures). On it: the badge and "SSX3+" (the page's `h1`),
+    "SSX 3 as a native PC game, rebuilt from the original game's code.", "An invite-only alpha for Windows. You need
+    your own SSX 3 disc (PS2, North America); nothing from it is shared.", "Get SSX3+" (`/get`) and "Sign in", or
+    "Your profile" when signed in. Signed in, the hero stays.
+  - *On PC:* a quiet row of five (B3's): Any resolution, High frame rates, Controller or keyboard, Track Packs,
+    Online races, with a line each but the third; what testers have today, nothing planned.
+  - *Online:* the heading with the state chip, `N riders online` (when the hub answered) and the check time with a
+    Server status link on its line. Maintenance: the hub's message (amber edge); unreachable: the honest
+    line (red edge) and no boards (no records are read). Signed in: the "Your last race" card (the existing
+    `races?limit=1&account=` read): the course's picture, when, the course, the event, heats and riders, the gap to
+    the winner ("+0:00.33 behind X", "N pts behind X") or what they won by, the place and the time or points, "See
+    the result". No races yet: an invitation; the races unreadable: says so.
+  - *Leaderboards* (for whoever may see the boards, as before): the three current boards with runs changed last
+    (the catalogue by `updated_at`, then each board's first 3 with the viewer: the reads home made before), as the
+    index's tiles (6.9) on the course's picture or art: course, event (a pack's game after it), the record (it opens
+    the board; hidden words name it), the holder, when, then 2nd and 3rd ("Second place is open."). The signed-in
+    rider's rows have the You badge and wash. No runs at all: one line. "All leaderboards".
+  - *News:* the three latest posts as chamfered cards: the date, "Patch notes" and the version's numerals large and
+    faint (`aria-hidden`) on a patch post, the title linking the post. "All news".
+- **The header and the brand** (`Layout/SiteLayout.razor`, `site.css`): the badge (`wwwroot/art/brand/`, the fork's
+  `tools/pc/brand/` PNGs byte for byte; ART.md) and "SSX3+" in Saira's black italic, the "+" in orange. Signed in,
+  the rider's chip (the hexagon and their name, to their profile) sits before the server chip; on a phone (640 px
+  and less) only the server chip shows (B3 hid it there; the brief keeps it). The favicon and the Apple touch icon
+  are the brand PNGs (16, 32, 48, 256; `favicon.svg` is gone). There were no Open Graph or site-name meta tags, so
+  none were added.
+- **The name:** every page title "... - SSX3+" (home: "SSX3+"); the footer "SSX3+ is a fan project. Not affiliated
+  with or endorsed by Electronic Arts. SSX is a trademark of Electronic Arts. You need your own copy of the game.";
+  the product's name in the legal pages (Privacy's and Terms' "Who runs this", Notices' "A fan project", and
+  Notices' art paragraph now naming the SSX3+ logo among the site's own drawings), the invite-only page (`SSX3+ is
+  invite-only`, `no SSX3+ account yet`), web/README.md. Later the same day (fork bf18ef1a, 87f939d5): Notices names the course pictures as our own in-game screenshots and
+  reads `serves no files from it`; Privacy's opening reads `SSX3+ (the game, this website and the alpha's game
+  servers)`; Privacy's and Terms' last-changed dates moved to 15 December 2026. Unchanged: the unit and paths (`ssx3-web`), the game's own texts, the test builds' guides.
+- **Motion and accessibility (6.6, 6.7):** under `prefers-reduced-motion` the first picture stands still and nothing
+  moves (the page's rise as a fade). The `h1` Blazor focuses after a navigation has no ring (not a control). One
+  `h1`, an `h2` per section (On PC's visually hidden), the last race and the boards under Online as `h3`, the tiles'
+  courses `h4`; the place on the card reads "Place 2nd, 1:58.12". axe clean at 1440 and 390, guest, signed in and
+  unreachable (e2e SiteTests, PublicPagesTests).
+- **Caches:** as before (`SiteCache.Home`, 30 s, anonymous answers only).
+- **Tests:** the component tests' HomeTests (the guest hero on a private site, all five pictures in turn, a partial
+  set and a set of one, the PC row, online / maintenance / unreachable, the tiles with a pack board, the You marks
+  and an open second place, no runs, the last race card for a place, a win, points, alone, a DNF and a renamed
+  rider, no races and unreadable races, the news with the patch numerals, the header and footer and the rider's
+  chip); SitePageTests, BoardsTests, PublicPagesTests and AccountTests updated. The e2e: the fixture's flat colour
+  placeholder pictures gain Peak 1 (made here, never a real shot), so the signed-in hero turns two pictures;
+  PublicPagesTests (the card, the hero's two pictures, the profile button, the rider's chip and the phone's),
+  HubPageTests (home's maintenance message), BoardsTests (three tiles).
+- **Deploy:** a web release only. The hero uses the pictures WLB's set already has (`ssx3-snow-jam`,
+  `tricky-garibaldi`, `ssx3-metro-city`, `ssx-elysium-alps`, `ssx3-peak-1`); without a set it shows the art.
+  The local look: `FORK=~/ssx/ssx3 ~/ssx-scratch-backup/whb/run_local.sh` (the fixture hub, the real pictures in a
+  temporary folder, a local stand-in for Discord that signs in as a fixture rider, three made-up posts; `HUB=none`
+  for unreachable).
 
 ---
 
@@ -1367,7 +1438,7 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | Q-WEB2 | When does the site go public (index, no sign-in wall)? This is also Q-LB6 (rider names on a public site) | **Answered (2026-12-10, relayed by the game session): the boards are public during the alpha**, with no sign-in to view them; rows show rider names only. Search indexing (dropping `noindex`) stays with WB7 |
 | Q-WEB3 | Register `https://<domain>/signin-discord` as a second redirect URI in the existing Discord app? (You do this in Discord's developer portal) | **Answered (2026-12-11): registered** in the same Discord application, on the site's own name (since the domain move). To check at WB2's first sign-in: the registered path is exactly `/signin-discord` |
 | Q-WEB4 | A GitHub Actions workflow in the public fork for `web/**`? | **Answered (2026-12-10): yes** (`.github/workflows/web.yml`) |
-| Q-WEB5 | The site's name and header text: "SSX 3 Online"? (the game's sign-in says "Sign in to SSX 3 Online"). "SSX" is EA's trademark | **Answered (2026-12-10): the suggestion**: "SSX 3 Online" as plain text, the not-affiliated footer, no logo art |
+| Q-WEB5 | The site's name and header text: "SSX 3 Online"? (the game's sign-in says "Sign in to SSX 3 Online"). "SSX" is EA's trademark | **Answered (2026-12-10): the suggestion**: "SSX 3 Online" as plain text, the not-affiliated footer, no logo art. *Superseded (the user, 2026-12-14): the name SSX3+ with its badge, logo option B (6.11, round WHB)* |
 | Q-WEB6 | Who gets roles at the start? | **Answered (2026-12-11):** the user alone, as the **root admin**, fixed by Discord id in the box's configuration (`/etc/ssx3/web.env`; never in git or the notes): always an admin, and the web can't demote or remove them. The root admin sets other users' roles and permissions in the admin panel (`/admin/roles`, WB3). This replaces the `ssx3-ops web role grant` bootstrap (3.7) |
 | Q-WEB7 | Should `/get` serve the clean exe zip to signed-in testers, replacing `/alpha/`'s per-tester basic-auth (D3)? | **Answered (2026-12-11): yes** (WB6). `/alpha/` stays until then |
 | Q-WEB8 | Account deletion: self-serve or admin-executed? And when an account is deleted, its races (other riders' results) are kept and anonymized? | **Answered in part (2026-12-10, relayed by the game session):** a deleted account's runs stay on the boards as "Deleted rider". Removing records and deleting an account are separate: the admin panel moderates records on their own (remove or restore one run; all of an account's runs on one board or on every board; an action log), with no editing of values. Self-serve or admin-executed deletion: admin-executed during the alpha (as suggested; built in WB7a, 2026-12-11) |

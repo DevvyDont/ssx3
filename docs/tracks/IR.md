@@ -615,7 +615,8 @@ its schema and compiles as before. Written by the Tricky importer (version 8) fo
 
 *Round R4, 2026-12-05 (TRICKY.md §15, RECON_U.md (private notes) §3). Schema `1.5.0` when `sky.json` has `clear_colour`; an IR
 without it keeps its schema and compiles as before. Written by the Tricky importer (version 9) for every Tricky world
-whose SLUS_203.26 is the known revision.*
+whose SLUS_203.26 is the known revision, and by the OG importer (version 27, OG.md 36) for the SSX (2000) courses
+whose colour is not black (black is the absent value).*
 
 ### 15.1 `clear_colour` (`sky.json` field)
 
@@ -631,7 +632,8 @@ whose SLUS_203.26 is the known revision.*
 - **The compiler** (COMPILER.md §14) writes it to the world big's sky member; it is render-only (the full id changes,
   the sim id does not).
 - **The sky's vertex colours** are ordinary instance colours: the Tricky importer writes 255 (its sky node's ambient
-  of 1.992, TRICKY.md §15.2), not the 0x80 of T2.
+  of 1.992, TRICKY.md §15.2), not the 0x80 of T2; the OG importer 0x80 (SSX (2000)'s sky light, an ambient of 1.0:
+  OG.md 36.2).
 ## 16. Schema 1.6: mesh reset volumes, LapBoost and TubeEndBoost, the lap marker (round T5C)
 
 *Round T5C, 2026-12-05 (RECON_MEGAPLEX.md (private notes) §1). Schema `1.6.0` when a reset volume has `tris` or a force has `lap` or

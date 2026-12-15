@@ -1015,6 +1015,8 @@ reaches 256 ticks.
   track holds location 22 (`PcTracksActive`), it calls `GrMan->SetScreenClearColour(rgb / 255)`. The host's
   `DrawFrame` reads the colour then (x 255, alpha 0x80, as the PS2's clear and Tricky's 0x1e4350). Load screens and
   `cGame::loseFocus` set black again, as Tricky's module does on leaving.
+- SSX (2000)'s courses use the same member and hook since OG importer 27 (OG.md 36): their own colours, from
+  SLUS_200.95's course records.
 - Render only: no game state, so lockstep, prediction and re-simulation are unaffected. On the PS2 build the hook is
   `((void)0)` (tools/elf_check.sh byte-identical). Retail locations and the classic route: no track holds location
   22; the frame stays black.

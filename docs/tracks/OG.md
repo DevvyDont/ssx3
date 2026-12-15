@@ -388,7 +388,7 @@ inside out (Aloha 1, Megaplex 3: open item).
   model and baked colours, solid ones with a record (mesh / box / spheres; bounce, grip, wall = bounce > 0;
   up-facing pieces ride as Tricky's ride surfaces: replaced by OG's own tag in round T7R, §23); hit-only and
   invisible ones (reset zones, triggers) in `unsupported` for T7C / T7D; rails with their surfaces (13 metal, 12
-  wood) and handplants; the sky as a section-1 instance, unlit [I].
+  wood) and handplants; the sky as a section-1 instance, unlit (OG's own sky light: 36.2).
 - **Checks:** `check` 23 claims pass on all 9; the selftest passes; two imports (from the .bin and the folder) and
   two compiles of Snow Dream byte-identical; all 9 validate clean and compile (128 KB pool 27-71 of 96 blocks;
   Elysium warns above 64); override_check 0 findings.
@@ -2976,3 +2976,122 @@ invisible wall where a bumper was). Compiler 66 (COMPILER.md 61); the importers 
   the determinism audit (both binaries, -O0 / -O2), elf_check byte-identical. No game code changed.
 - Open: the user's check in the game (Megaplex's buttons, a rider through a sunk ring and against a raised one);
   Merqury's gargoyles are compiled the same way but no test run hits one (the AI lines pass 10-27 m from them).
+
+## 36. Round OGS: the sky above the band (2026-12-15)
+
+The user's 0.8.2 report: on SSX (2000)'s courses, looking up, the sky band ends in a hard black cut (Untracked; the
+frame stays local). Tricky's courses got the fix in round R4 (TRICKY.md 15): each world's own clear colour above its
+open band. SSX (2000) does the same, from its own records. OG importer 27; the IR (1.5's `clear_colour`, IR.md 15),
+the compiler (COMPILER.md 14) and the game code are unchanged.
+
+### 36.1 What SSX (2000) draws above the band [verified: SLUS_200.95, read statically]
+
+Its frame's clear colour, a colour of each course's own, as Tricky does (whose world record keeps the colour at the
+same offsets). The sky model is an open band on 6 courses (the 248-vertex dome of RECON_U.md (private notes) 3: -35.5 to +19.7
+degrees, no vertex above its top ring). The chain (SLUS_200.95, sha256 899a586a...):
+
+- **The records.** 0x21be10 ("WorldConf", the records whose +0x60 is the far plane: 20.9) fills 11 records of 0x7C
+  bytes, one per course in the course table's order. Its default loop stores 0 at +72, +76, +80; then straight-line
+  stores give four courses a colour (s32 R, G, B, 0-255; the offsets of Tricky's record).
+- **The game module.** Its set-up, 0x186ec8 (the game object at *(0x2859e4)), allocates the table (1,364 bytes =
+  11 x 0x7C), calls the filler, takes the current course's record (0x27ba84, clamped 0..10), keeps it at the game's
+  +0x24 and stores its +72, +76, +80 divided by 255.0 at the game's +72, an RGB of floats (0x187344..0x1873a0).
+- **The screen's clear colour.** 0x189900, the game's run (the app calls it right after the set-up, 0x183f20),
+  multiplies those by 255.0 and packs R | G << 8 | B << 16 into the screen state's word 0x2913b0 + 4820
+  (0x1899a4..0x1899fc) before its frame loop.
+- **The frame clear.** The frame's GS packet (0x1c3bf0) writes that word | 0x80000000 (alpha 0x80; Q 1.0) as the
+  RGBAQ of the sprite that fills the frame before the world draws (0x1c441c..0x1c4428).
+- **Leaving.** The game's destructor (0x187a38, called with 3 after the run, 0x183f34) stores black there again
+  (0x187ae4..0x187b28), as SSX 3's cGame::loseFocus does. Other code stores colours there too (0x170c04, 0x170c84,
+  0x216a14: not followed).
+
+| Course | Clear | Course | Clear | Course | Clear |
+|---|---|---|---|---|---|
+| 0 Snow Dream | 0, 0, 0 | 4 Megaplex | 0, 0, 0 | 8 Merquery | 0, 0, 0 |
+| 1 Mesa Blanca | 155, 78, 50 | 5 Elysium | 106, 86, 192 | 9 Untracked | 57, 94, 172 |
+| 3 Pipe Dream | 0, 0, 0 | 6 Aloha Ice Jam | 58, 115, 174 | 10 Warm Up | 0, 0, 0 |
+
+(Records 2 and 7, which no imported course uses, keep the default black.)
+
+### 36.2 The sky's light [verified: SLUS_200.95; the band check below]
+
+- The sky node's render, 0x1bfb38 (vtable 0x2b6db0; its model loaded from `data/models/%s_sky` by the constructor
+  0x1bfa58), draws the model at the camera with the light matrix 0x1bd9c0 builds: no direction (the direction rows 0)
+  and an ambient of **128.0** in R, G, B and A, so the sky's colour is 0x80 (x 1.0: the texels as painted), where
+  Tricky's is 1.992 (TRICKY.md 15.2). The importer's SKY_GREY (0x80, tagged [I] since round T7B: 13.7) is OG's own.
+- **Check on the data:** the band's top-row texels (x 1.0, every top-ring texture's row v = 0) against the course's
+  clear colour:
+
+| Course | Band top | Clear | Course | Band top | Clear |
+|---|---|---|---|---|---|
+| Mesa Blanca | 157, 78, 50 | 155, 78, 50 | Untracked | 57, 94, 172 | 57, 94, 172 |
+| Elysium | 105, 86, 192 | 106, 86, 192 | Megaplex | 1, 1, 1 | 0, 0, 0 |
+| Aloha Ice Jam | 58, 115, 174 | 58, 115, 174 | Merquery | 0, 0, 0 | 0, 0, 0 |
+
+  OG's artists painted each band's top row in its course's colour, at that light: the clear colour and the band are
+  one design, as on Tricky. The user's port frame of Untracked shows the band's top at 57, 94, 173.
+- Snow Dream's night sky is another model (158 vertices, -81 to +16.2 degrees; its highest point 13, 17, 20 over a
+  black clear). Pipe Dream's and Warm Up's sky models are a 4-vertex black quad at -85 degrees: indoors and at night
+  the clear is the sky.
+
+### 36.3 What the importer writes (importer 27)
+
+- `ogworldconf.py` (new): reads the colours from the user's own SLUS_200.95 (the importer's disc, read only), running
+  the filler on a fake table with a small interpreter for the instruction kinds it uses (its gp constants from the
+  executable's .reginfo), as Tricky's worldconf.py does. Another revision (the sha256 differs) gets no colour and an
+  `unsupported` entry, and the frame stays black.
+- `sky.json` `clear_colour` [r, g, b], provenance `sky_clear` (id `og:SLUS_200.95:elf:0x21be10`, the course and the
+  chain as evidence); the executable joins the origin members (path, sha256).
+- **Only where the colour is not black.** Black is the IR's absent value (SSX 3's clear, IR.md 15.1), so the five
+  black courses (Snow Dream, Pipe Dream, Megaplex, Merquery, Warm Up) keep no `clear_colour`, no `sky_clear` and the
+  same origin members: their worlds stay byte for byte as importer 26's, and their content hashes with them (36.4).
+- `check` gains a claim: the filler runs and the chain's 16 instruction words (ogworldconf.CHAIN) are the evidence's.
+  The selftest runs the interpreter on a synthetic executable (a loop, immediates, a gp constant, mtc1; a call out of
+  the filler refused).
+- The sun and lens flares stay SSX 3's on imported tracks (the user's decision: TRICKY.md 15.3).
+
+### 36.4 The course hashes
+
+- The sky member is render only (COMPILER.md 14.1: not in the sim id), but the content hash covers each world big
+  whole (convert_pack.py, pc/net/track.cpp), so the four courses with a colour change: Mesa Blanca, Elysium, Aloha Ice
+  Jam and Untracked. In each of their world bigs exactly 4 bytes differ: the sky member's flags (6 -> 7: SKY_CLEAR)
+  and its r, g, b. Their .JSON and .SSH are identical.
+- Their pack boards (keyed by the content hash) start afresh at the release that ships importer 27, and the box
+  reconverts its pack then (the converter's hash changes with the importer: every course's manifest entry names it,
+  PACKAGING.md 3). The five black courses' content hashes are unchanged; their offline records (keyed by the sim id,
+  results.cpp) are unchanged on all nine.
+- The courses' hashes (first 12 hex digits, importer 26 -> 27): Mesa Blanca b62058539d8c -> 809b4d941e55, Elysium
+  d3134b8c7c66 -> 093d448c7fff, Aloha Ice Jam 3b3b85dc8efc -> 434724a79893, Untracked d11ffe132023 -> 68a5cb490e38;
+  the converter 416f9abd... -> 5852dbb1....
+- No hash rule changed: presentation in the hashed bigs is the existing rule (the brief's ask: reported, not changed).
+
+### 36.5 Checks
+
+*(Linux software back end, lockstep, the converted pack of the user's disc before (importer 26, main) and after
+(importer 27), the same build; held cameras at each course's thumbnail eye: its yaw, +90, +180 and +270 at pitch 30,
+its yaw at pitch 5 and at 60, fov 75. Frames and sheets stay local.)*
+
+- **The four day courses, Race world (Untracked: its Free Ride world):** before, black above the band in every
+  shot; after, the course's colour there and no edge: the colour 4 rows above the band's old edge equals the band's
+  top 4 rows below it within 0-3 levels (Untracked 57, 94, 172 against 57, 93, 172; Mesa 155, 78, 50 against
+  158, 79, 52), where SSX 3's sun and lens flares do not add to it. The log names the colour ("OG_MESA_R: the frame
+  clears to 155, 78, 50").
+- **Their Free Ride worlds** (Mesa Blanca, Elysium, Aloha Ice Jam; after only): the same colour and the same seamless
+  top ("OG_MESA_F: the frame clears to 155, 78, 50").
+- **The five black courses** (Snow Dream, Pipe Dream, Megaplex, Merquery, Warm Up): their worlds are byte-identical,
+  and so are their frames, before and after (all 6 shots each, pixel for pixel).
+- **Seams and texture joins:** none in the sky in any shot of the nine (the 4 yaws at pitch 30, the horizon at pitch
+  5, the zenith at 60): the bands' meshes meet without lines (round RG's clamped sky materials hold on SSX (2000)'s
+  open skies), Snow Dream's night dome and the indoor courses show no joins either.
+- **Online loopback** (tools/online/track_check.sh, Linux, the converted pack after): Mesa Blanca's Race (2 humans,
+  the autopilot) PASS, 652 hashes, 0 bad; both the server and the client log "OG_MESA_R: the frame clears to 155, 78,
+  50". Untracked's Free Ride with a drawing client (a scratch copy of the script whose client keeps the software back
+  end, `sun look` up at pitch 30 from the rider's camera) PASS, 139 hashes, 0 bad: the client's frames show the
+  course's blue above the band, no black and no edge.
+- **Gates:** og selftest (0 failures, the new interpreter test included), Tricky's selftest, the converter's selftest
+  (9 of 9), og `check` on the nine from the .bin (0 failures each, the new claim listing the 11 records), two imports
+  (the .bin and the folder) give one IR hash, validate clean, the pack's `--check` ok (converter 5852dbb1...),
+  tools/elf_check.sh byte-identical. No compiled code changed (the C gates and builds are main's).
+- **Not done:** the D3D11 back end's frames (the user's launcher ran on this PC through the round). Tricky's courses
+  use the same member and hook on D3D11 since round R4.
+- **Open:** the user's look at the four courses after the release's reconversion.

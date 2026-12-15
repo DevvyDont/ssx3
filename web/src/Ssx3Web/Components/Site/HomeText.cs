@@ -36,7 +36,7 @@ public static class HomeText
         Course(TrackText.Ssx3, "Peak 1"),
     ];
 
-    /// <summary>The PC version's features as testers have them today (notes/port/OPTIONS.md, PACKAGING.md; nothing
+    /// <summary>The PC version's features as testers have them today (docs/port/OPTIONS.md, PACKAGING.md; nothing
     /// planned).</summary>
     public static readonly IReadOnlyList<PcFeature> Pc =
     [
