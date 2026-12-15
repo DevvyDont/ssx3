@@ -107,7 +107,6 @@ ufw status | grep -q "^Status: active" || ufw --force enable >/dev/null
 install -m 0750 ssx3-ops /usr/local/sbin/ssx3-ops
 [ -f OPS.md ] && install -m 0644 OPS.md /usr/local/share/ssx3/OPS.md
 install -m 0644 Dockerfile /usr/local/share/ssx3/image/Dockerfile
-install -m 0644 start-hub.standin /usr/local/share/ssx3/start-hub.standin
 for u in ssx3-hub.service ssx3-backup.service ssx3-backup.timer ssx3-cleanup.service ssx3-cleanup.timer; do
     install -m 0644 "$u" /etc/systemd/system/"$u"
 done
@@ -118,7 +117,7 @@ docker image inspect ssx3-alpha:current >/dev/null 2>&1 || /usr/local/sbin/ssx3-
 
 # 6. Caddy: the site block on the box's current domain, its modes; the placeholder until a hub runs.
 install -d -o root -g caddy -m 0750 /etc/caddy/ssx3 /etc/caddy/ssx3/modes
-for m in placeholder standin hub; do
+for m in placeholder hub; do
     install -o root -g caddy -m 0640 caddy/$m.caddy /etc/caddy/ssx3/modes/$m.caddy
 done
 [ -f /etc/caddy/ssx3/alpha.caddy ] || install -o root -g caddy -m 0640 caddy/alpha.caddy /etc/caddy/ssx3/alpha.caddy

@@ -1,7 +1,7 @@
 #!/bin/sh
 # start-hub (round AH): the alpha hub's entry point, run by ssx3-hub.service inside the container (notes/online/OPS.md
-# 2, HUB.md 34.6). It replaces DP's start-hub.standin in a release: hub_stub.py --alpha on loopback behind Caddy
-# (`ssx3-ops site hub`), Discord sign-in with invites, the race servers of the release on the public address.
+# 2, HUB.md 34.6): hub_stub.py --alpha on loopback behind Caddy (`ssx3-ops site hub`, or `web` with the website in
+# front), Discord sign-in with invites, the race servers of the release on the public address.
 #
 # A release (ssx3-ops release-add DIR ID) holds: start-hub (this), ssx3_server (the Linux race server), race_sandbox.py
 # (round P12: its launcher), hub/hub_stub.py, hub/hub_admin.py, and release.env, the release's own settings, sourced
