@@ -222,7 +222,8 @@ public sealed class BoardsTests(SiteFixture site)
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/leaderboards/bigair-aba1").ToString());
 
         await page.GotoAsync(site.ProdUrl.ToString());
-        await Assertions.Expect(page.Locator("[data-test=highlights] h3")).ToHaveCountAsync(3);
+        // Round WHB: home's three tiles, the boards changed last.
+        await Assertions.Expect(page.Locator("[data-test=highlights] [data-test=tile]")).ToHaveCountAsync(3);
         await page.Context.CloseAsync();
     }
 

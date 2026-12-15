@@ -1,7 +1,9 @@
 @* Round WB0 (WEB.md 6.2, 6.6): the page frame: the backdrop, main, and the footer every page carries. Round WB1
    (WEB.md 4, 5): the header: the site's name, its pages, and the server's state (linked to /status). Round WB2:
    "Sign in", or the rider's account. Round WB3: "Admin" for staff (web.db, read per page). Round WB5a:
-   "Leaderboards" for whoever may see them (signed in until the site is public). *@
+   "Leaderboards" for whoever may see them (signed in until the site is public). Round WHB (review/home/B3; WEB.md 6.11):
+   the SSX3+ brand (its badge and name), the signed-in rider's chip (their profile; hidden on a phone, where the
+   header keeps the server's), and the footer naming SSX3+. *@
 @inherits LayoutComponentBase
 @inject HubStatusService ServerStatus
 @inject StaffAccess Access
@@ -11,7 +13,9 @@
 <div class="site">
     <header class="site-header">
         <div class="site-wrap site-header__inner">
-            <a class="site-brand" href="">SSX 3 Online</a>
+            <a class="site-brand" href=""><img class="site-brand__badge" src="@Assets["art/brand/ssx3plus_32.png"]"
+                srcset="@($"{Assets["art/brand/ssx3plus_32.png"]} 1x, {Assets["art/brand/ssx3plus_48.png"]} 1.5x, {Assets["art/brand/ssx3plus_64.png"]} 2x")"
+                width="30" height="30" alt="" /><span>SSX3<span class="site-plus">+</span></span></a>
             <nav class="site-nav" aria-label="Site">
                 <ul>
                     <li><a href="" aria-current="@Current("")">Home</a></li>
@@ -34,6 +38,13 @@
                     }
                 </ul>
             </nav>
+            @if (signedIn && riderName.Length > 0)
+            {
+                <a class="site-header__rider" href="@RaceResult.Profile(riderName)" data-test="rider-chip"><span
+                    class="hub-hex" aria-hidden="true"><svg width="22" height="25" viewBox="0 0 26 30"><path
+                    class="hub-hex__shape" d="M13 1.5 24.5 8v14L13 28.5 1.5 22V8Z" /></svg></span><span>@riderName</span><span
+                    class="hub-visually-hidden">: your profile</span></a>
+            }
             @if (snapshot is { } s)
             {
                 <a class="site-header__state" href="status">
@@ -49,8 +60,8 @@
     <main class="site-main">@Body</main>
     <footer class="site-footer">
         <div class="site-wrap site-footer__inner">
-            <p class="site-footer__note">A fan project. Not affiliated with or endorsed by Electronic Arts. SSX is a
-                trademark of Electronic Arts. You need your own copy of the game.</p>
+            <p class="site-footer__note">SSX3+ is a fan project. Not affiliated with or endorsed by Electronic Arts. SSX is
+                a trademark of Electronic Arts. You need your own copy of the game.</p>
             <nav class="site-footer__links" aria-label="Legal">
                 <ul>
                     <li><a href="legal/privacy">Privacy</a></li>
@@ -71,6 +82,7 @@
 @code {
     private HubStatusSnapshot? snapshot;
     private bool signedIn;
+    private string riderName = "";
     private bool staff;
     private bool boards;
 
@@ -81,6 +93,7 @@
     {
         var user = Auth is null ? null : (await Auth).User;
         signedIn = user?.AccountId() is not null;
+        riderName = signedIn ? user!.Identity?.Name ?? "" : "";
         staff = signedIn && (await Access.GetAsync(user!)) is { IsStaff: true } or { NeedsTwoFactor: true };
         boards = user is not null && (await Authorization.AuthorizeAsync(user, SiteAuth.ViewerPolicy)).Succeeded;
         snapshot = await ServerStatus.GetAsync();

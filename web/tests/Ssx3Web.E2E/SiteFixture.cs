@@ -131,9 +131,9 @@ public sealed class SiteFixture : IAsyncLifetime
     }
 
     /// <summary>Round WLB: the Production sites' track pictures, as <c>ssx3-ops web shots-add</c> lays them out, with
-    /// one made-up set (<see cref="ShotsSet"/>): Snow Jam and Crow's Nest as flat colour placeholders made here, at
-    /// every width; the other courses show their art. Never a real screenshot (CLAUDE.md hard rule 1). Removed at the
-    /// end.</summary>
+    /// one made-up set (<see cref="ShotsSet"/>): Snow Jam, Crow's Nest and (round WHB, home's hero) Peak 1 as flat
+    /// colour placeholders made here, at every width; the other courses show their art. Never a real screenshot
+    /// (CLAUDE.md hard rule 1). Removed at the end.</summary>
     public string ShotsPath { get; } = Path.Combine(Path.GetTempPath(),
         "ssx3web-e2e-shots-" + Guid.NewGuid().ToString("N"));
 
@@ -159,6 +159,15 @@ public sealed class SiteFixture : IAsyncLifetime
                 "7/+WAA==",
             ["ssx3-crows-nest-1280.webp"] =
                 "UklGRk4AAABXRUJQVlA4TEEAAAAv/8SzAAdQsRIXpf8BBW3bMOUPvzuO6H+G//znP//5z3/+85///Oc/" +
+                "//nPf/7zn//85z//+c9//vOf//znP/+rAQA=",
+            // Round WHB: a second of home's hero courses, so the hero turns two pictures.
+            ["ssx3-peak-1-480.webp"] =
+                "UklGRigAAABXRUJQVlA4TBsAAAAv30FDAAdQvBLXqP8BAEX6/58i+p/63//+TxoA",
+            ["ssx3-peak-1-960.webp"] =
+                "UklGRjgAAABXRUJQVlA4TCwAAAAvv8OGAAdQvBLXqP8BAEX6/58i+p/63//+97///e9///vf//73v//9" +
+                "7/+WAA==",
+            ["ssx3-peak-1-1280.webp"] =
+                "UklGRk4AAABXRUJQVlA4TEEAAAAv/8SzAAdQvBLXqP8BBW3bMOUPvzuO6H+G//znP//5z3/+85///Oc/" +
                 "//nPf/7zn//85z//+c9//vOf//znP/+rAQA=",
     };
 

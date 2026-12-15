@@ -1,9 +1,9 @@
 @* Round WLB (WEB.md 6.9): a course's picture: the box's in-game shot when its set has one (every width, by srcset),
    else the site's own SVG art (the server decides, so never a broken image). Decorative: the course's name is text
-   beside it. *@
+   beside it. Round WHB: Photo=false keeps to the art (home's hero for a reader the pictures aren't served to). *@
 @inject TrackShots Shots
 
-@if (Shots.Current() is { } set && set.Has(Track.Game, Track.Slug))
+@if (Photo && Shots.Current() is { } set && set.Has(Track.Game, Track.Slug))
 {
     <img class="@Class" src="@set.Url(Track.Game, Track.Slug, 960)" srcset="@set.SrcSet(Track.Game, Track.Slug)"
          sizes="@Sizes" alt="" loading="@(Lazy ? "lazy" : null)" decoding="async" data-shot="photo" />
@@ -23,6 +23,9 @@ else
 
     /// <summary>How wide the picture shows, for the browser's pick of a width (<c>sizes</c>).</summary>
     [Parameter] public string Sizes { get; set; } = "100vw";
+
+    /// <summary>Round WHB: the box's picture when it has one (else always the art).</summary>
+    [Parameter] public bool Photo { get; set; } = true;
 
     /// <summary>Loaded when it nears the view (every picture but the hero's).</summary>
     [Parameter] public bool Lazy { get; set; } = true;

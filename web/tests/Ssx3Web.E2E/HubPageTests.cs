@@ -30,8 +30,9 @@ public sealed class HubPageTests(SiteFixture site)
             var status = await GetTextAsync(site.ProdUrl, "/status");
             Assert.Contains("hub-chip--warn\">Maintenance</span>", status, StringComparison.Ordinal);
             Assert.Contains("<p class=\"site-notice\">Back at 20:00</p>", status, StringComparison.Ordinal);
-            var home = await GetTextAsync(site.ProdUrl, "/");
-            Assert.Contains("<p class=\"site-notice\">Back at 20:00</p>", home, StringComparison.Ordinal);
+            var home = await GetTextAsync(site.ProdUrl, "/");     // round WHB: home's Online section says it
+            Assert.Contains("<p class=\"home-msg\" data-test=\"maintenance\">Back at 20:00</p>", home,
+                StringComparison.Ordinal);
         }
         finally
         {

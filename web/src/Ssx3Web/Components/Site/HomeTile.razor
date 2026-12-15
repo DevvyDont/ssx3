@@ -1,0 +1,50 @@
+@* Round WHB (review/home/B3): one of the boards changed last, on its course's picture: the course, the event (a pack
+   course's game after it), the record in big numerals (the link to the board; its words name the course and event
+   for a screen reader), the holder and when; 2nd and 3rd under the picture, or "Second place is open." *@
+@{
+    var b = Board.Board;
+    var track = BoardView.Track(b);
+    var first = Board.Rows[0];
+}
+<li class="home-rec" data-test="tile">
+    <div class="home-rec__shot home-cut home-ring">
+        <TrackShot Track="track" Class="home-rec__pic" Sizes="(max-width: 1100px) 100vw, 33vw" />
+        <div class="home-rec__over">
+            <h4 class="home-rec__title">@b.Title</h4>
+            <p class="home-rec__event">@HomeText.Event(b)</p>
+            <a class="home-rec__link" href="@BoardText.Page(b.Id)"><span class="home-rec__value home-num">@BoardIndex.Number(b.Kind, first.Value)@if (b.Kind != "time_ms")
+                {
+                    <span class="u">pts</span>
+                }</span><span class="hub-visually-hidden">: @b.Title, @b.EventName, the board</span></a>
+            <p class="home-rec__who"><IndexPlace Rank="first.Rank" /><span class="home-rec__name">@first.Name</span>@if (first.You)
+                {
+                    <HubBadge Kind="HubBadgeKind.You" />
+                }<span class="home-rec__when"><IndexWhen At="first.At" Now="Now" /></span></p>
+        </div>
+    </div>
+    <ol class="home-rec__rest" aria-label="2nd and 3rd">
+        @if (Board.Rows.Count > 1)
+        {
+            @foreach (var row in Board.Rows.Skip(1).Take(2))
+            {
+                <li class="@(row.You ? "home-you" : null)"><IndexPlace Rank="row.Rank" /><span
+                    class="home-rec__rname">@row.Name</span>@if (row.You)
+                    {
+                        <HubBadge Kind="HubBadgeKind.You" />
+                    }<span class="home-rec__rval home-num">@BoardIndex.Number(b.Kind, row.Value)</span></li>
+            }
+        }
+        else
+        {
+            <li class="home-rec__open">Second place is open.</li>
+        }
+    </ol>
+</li>
+
+@code {
+    /// <summary>The board and its first rows (at least one).</summary>
+    [Parameter, EditorRequired] public HubBoardPage Board { get; set; } = null!;
+
+    /// <summary>Now (the page's clock).</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+}

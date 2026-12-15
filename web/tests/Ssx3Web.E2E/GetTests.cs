@@ -28,7 +28,7 @@ public sealed class GetTests(SiteFixture site)
         Assert.Equal("/account", await site.SignInAsync(page, (100000000000000000L + 1048).ToString(
             System.Globalization.CultureInfo.InvariantCulture)));
         await page.GotoAsync(site.ProdUrl.ToString());
-        await page.GetByRole(AriaRole.Link, new() { Name = "Get the game" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Get SSX3+" }).ClickAsync();      // round WHB: the hero's
         await Assertions.Expect(page.Locator("[data-test=download] h2")).ToHaveTextAsync("The download: 0.6.2-alpha");
         await Assertions.Expect(page.Locator("[data-test=guide] pre")).ToContainTextAsync("the tester guide");
         await CheckAsync(page, $"get-{width}");

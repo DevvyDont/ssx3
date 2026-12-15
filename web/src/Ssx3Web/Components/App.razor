@@ -1,6 +1,6 @@
 @* Round WB0 (WEB.md 3.4, 6, 7): the document. No <ImportMap />: it renders an inline script, which the CSP blocks;
    scripts are loaded by their fingerprinted URLs instead. noindex until the site goes public and indexed (Q-WEB2;
-   round WB7b: Site:Public and Site:Indexing). *@
+   round WB7b: Site:Public and Site:Indexing). Round WHB: the SSX3+ icons (the brand's PNGs; WEB.md 6.11). *@
 @inject Ssx3Web.SiteMode Mode
 <!DOCTYPE html>
 <html lang="en">
@@ -20,7 +20,10 @@
     <link rel="stylesheet" href="@Assets["css/fonts.css"]" />
     <link rel="stylesheet" href="@Assets["css/hub.css"]" />
     <link rel="stylesheet" href="@Assets["css/site.css"]" />
-    <link rel="icon" href="@Assets["favicon.svg"]" type="image/svg+xml" />
+    <link rel="icon" href="@Assets["art/brand/ssx3plus_32.png"]" type="image/png" sizes="32x32" />
+    <link rel="icon" href="@Assets["art/brand/ssx3plus_16.png"]" type="image/png" sizes="16x16" />
+    <link rel="icon" href="@Assets["art/brand/ssx3plus_48.png"]" type="image/png" sizes="48x48" />
+    <link rel="apple-touch-icon" href="@Assets["art/brand/ssx3plus_256.png"]" />
     <HeadOutlet />
 </head>
 <body>

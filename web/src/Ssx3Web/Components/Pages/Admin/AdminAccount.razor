@@ -15,7 +15,7 @@
 @inject DeletionStore Deletions
 @inject LinkStore Links
 
-<PageTitle>@(account is { NameSet: true } ? account.Name : "Account") · Admin · SSX 3 Online</PageTitle>
+<PageTitle>@(account is { NameSet: true } ? account.Name : "Account") · Admin · SSX3+</PageTitle>
 
 <AdminShell Current="accounts" Permission="@Permissions.AccountsView" AccessChanged="OnAccessAsync">
     <ChildContent Context="staff">

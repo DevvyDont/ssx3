@@ -1,4 +1,4 @@
-// Round WB0 (WEB.md 3.4, 7): the SSX 3 Online website. Public pages render as static SSR; the admin panel
+// Round WB0 (WEB.md 3.4, 7): the SSX3+ website. Public pages render as static SSR; the admin panel
 // (round WB3) runs Interactive Server. The hub stays the only authority (WEB.md 3.2): this process never reads the
 // hub's files. Round WB1 (WEB.md 3.5 H2, 3.6, 3.8): the hub's internal API, its secret read once at start, and
 // the site behind Caddy. Round WB2 (WEB.md 3.6): Discord sign-in and the session cookie. Round WB3 (WEB.md 3.7):

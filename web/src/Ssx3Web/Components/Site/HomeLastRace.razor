@@ -1,0 +1,38 @@
+@* Round WHB (review/home/B3): a signed-in rider's last race, small, in home's Online section: its course's picture,
+   when, the course, the race's line with their distance from the winner (or what they won by), their place and their
+   time or points, and "See the result". The same read as before (the rider's latest race), no new one. *@
+@{
+    var r = Race;
+}
+<article class="home-mine home-cut home-ring" aria-labelledby="home-mine-title" data-test="last-race">
+    <span class="home-mine__pic"><TrackShot Track="r.Track" Class="home-mine__img" Sizes="168px" /></span>
+    <div class="home-mine__text">
+        <p class="home-mine__when">Your last race · <IndexWhen At="r.At" Now="Now" /></p>
+        <h3 class="home-mine__title" id="home-mine-title">@r.Course</h3>
+        <p class="home-mine__line">@r.Line@if (r.Gap is { } gap)
+            {
+                <text> · </text><span class="@(r.Behind ? "home-gap" : null)">@gap</span>
+            }</p>
+    </div>
+    <p class="home-mine__result">
+        @if (r.Place is { } place)
+        {
+            <span class="home-mine__place"><span class="hub-place hub-place--@place home-mine__n"><span
+                class="hub-visually-hidden">Place </span>@place</span><span class="home-mine__ord"
+                aria-hidden="true">@HomeText.Ordinal(place)</span><span class="hub-visually-hidden">, </span></span>
+        }
+        <span class="home-mine__value home-num">@r.Value@if (r.Points)
+            {
+                <span class="u">pts</span>
+            }</span>
+    </p>
+    <p class="home-mine__btn"><HubButton Kind="HubButtonKind.Secondary" Href="@RaceResult.Page(r.Race.RunKey)">See the result</HubButton></p>
+</article>
+
+@code {
+    /// <summary>The race, as the card shows it.</summary>
+    [Parameter, EditorRequired] public HomeRace Race { get; set; } = null!;
+
+    /// <summary>Now (the page's clock).</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+}

@@ -41,12 +41,26 @@
   .site-nav a { padding-inline: 6px; font-size: 14px; letter-spacing: .02em; }
 }
 .site-header__state { margin-left: auto; display: inline-flex; text-decoration: none; color: inherit; }
+/* Round WHB (review/home/B3; WEB.md 6.11): the SSX3+ brand: the badge (tools/pc/brand) and the name in Saira's black
+   italic, its "+" in orange; the signed-in rider's chip beside the server's (hidden on a phone: "Account" is in the
+   menu, and the server's chip stays). */
+.site-brand { display: inline-flex; align-items: center; gap: 10px; font: italic 800 24px/1 var(--font-body);
+  color: var(--white); letter-spacing: .01em; }
+.site-brand__badge { display: block; width: 30px; height: 30px; }
+.site-plus { display: inline-block; color: var(--orange); transform: translateY(-.16em) scale(1.12); margin-left: .02em; }
+.site-header__rider {
+  --c: 10px; margin-left: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 32px;
+  padding: 4px 14px 4px 8px; font: 600 15px/1.2 var(--font-body); color: var(--ink); text-decoration: none;
+  background: linear-gradient(var(--panel-top), var(--panel-bottom));
+  clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, 0 100%);
+}
+.site-header__rider:hover { color: var(--white); }
+.site-header__rider:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--orange); }
+.site-header__rider + .site-header__state { margin-left: -18px; }
+@media (max-width: 640px) { .site-header__rider { display: none; } .site-header__rider + .site-header__state { margin-left: auto; } }
 .site-header__state .hub-chip { gap: 10px; }
 .hub-chip__label { color: var(--muted); }
 .site-footer__links a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; }
-
-.site-home { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
-@media (max-width: 960px) { .site-home { grid-template-columns: minmax(0, 1fr); } }
 
 .site-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
 @media (min-width: 640px) { .site-facts--wide { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -117,8 +131,6 @@
 .site-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
 .site-rowlink { color: inherit; text-decoration: none; }
 .site-rowlink:hover, .site-rowlink:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
-.site-highlights { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
-.site-highlight__title { margin: 0 0 8px; font: 700 17px/1.3 var(--font-body); }
 /* Round WB6a: news. */
 .site-newslist { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
 .site-newscard { padding: 16px 20px; background: var(--dim); border-left: 3px solid var(--orange); }

@@ -193,9 +193,12 @@ public sealed class BoardsTests : HubTestContext
             [Row(1, 50, "Kestrel", 41000)]));
         var home = Render<Home>();
 
-        Assert.Equal(["Crow's Nest - Big Air", "Snow Jam - Race"],
-            home.FindAll("[data-test=highlights] h3").Select(h => h.TextContent));
-        Assert.Contains("hub-row--you", home.FindAll("[data-test=highlights] .hub-row")[1].ClassName, StringComparison.Ordinal);
+        // Round WHB: the tiles (HomeTests has the rest).
+        var tiles = home.FindAll("[data-test=tile]");
+        Assert.Equal(["Crow's Nest", "Snow Jam"], tiles.Select(t => t.QuerySelector("h4")!.TextContent));
+        Assert.Equal(["leaderboards/bigair-aba1", "leaderboards/race-ara1"],
+            tiles.Select(t => t.QuerySelector("a")!.GetAttribute("href")));
+        Assert.Equal("You", tiles[1].QuerySelector(".home-rec__who .hub-badge--you")!.TextContent);
     }
 
     [Fact]

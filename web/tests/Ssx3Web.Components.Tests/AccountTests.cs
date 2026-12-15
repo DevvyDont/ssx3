@@ -133,7 +133,7 @@ public sealed class AccountTests : HubTestContext
 
     [Theory]
     [InlineData("banned", "This account can't sign in")]
-    [InlineData("invite", "SSX 3 Online is invite-only")]
+    [InlineData("invite", "SSX3+ is invite-only")]
     [InlineData("cancelled", "Sign-in cancelled")]
     [InlineData("unavailable", "Signing in isn't available right now")]
     [InlineData("anything-else", "Sign-in didn't work")]

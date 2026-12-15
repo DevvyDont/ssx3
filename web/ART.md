@@ -7,8 +7,15 @@ not (`tests/Ssx3Web.Components.Tests/ArtListTests.cs`).
 
 Each entry: the path under `wwwroot/`, its origin, its licence.
 
-- `favicon.svg`: original, drawn for this site (round WB0): the level hexagon with an orange slash. This
-  repository's licence.
+- `art/brand/ssx3plus_16.png`: SSX3+'s logo, the simplified badge at 16 pixels (round WHB: the site's icon). A copy
+  of the fork's `tools/pc/brand/` rendering: original art drawn for this project (2026-12-14,
+  `tools/pc/brand/make_logo.py`; no game art, no Electronic Arts logo). Its "3+" is set in Saira's black italic (SIL
+  OFL 1.1; a rendering, which the OFL allows). This repository's licence.
+- `art/brand/ssx3plus_32.png`: the same badge at 32 pixels (the site's icon, the header's badge). As above.
+- `art/brand/ssx3plus_48.png`: the same badge at 48 pixels (an icon, the header's badge on a 1.5x screen). As above.
+- `art/brand/ssx3plus_64.png`: SSX3+'s full logo at 64 pixels (the header's badge on a 2x screen). As above.
+- `art/brand/ssx3plus_128.png`: the full logo at 128 pixels (home's badge). As above.
+- `art/brand/ssx3plus_256.png`: the full logo at 256 pixels (home's badge on a 2x screen, the touch icon). As above.
 - `art/backdrop-mountains.svg`: original (round WB0): the page backdrop's mountain line. This repository's licence.
 - `art/tracks/generic.svg`: original (round WB0): a generic course illustration for track cards. This repository's
   licence.

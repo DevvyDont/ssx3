@@ -30,10 +30,8 @@ public sealed class SitePageTests : HubTestContext
         UseHub(FakeHub.StatusJson);
         var cut = Render<Home>();
         Assert.Equal("Online", cut.Find(".hub-chip").TextContent.Trim());
-        Assert.Equal(["Riders online 2", "Races 1", "Searching 0", "Lobbies 1"],
-            cut.FindAll(".site-facts > div").Select(d =>
-                d.QuerySelector("dt")!.TextContent + " " + d.QuerySelector("dd")!.TextContent));
-        Assert.Empty(cut.FindAll(".site-notice"));
+        Assert.Equal("2 riders online", Squash(cut.Find("[data-test=riders]").TextContent));    // round WHB
+        Assert.Empty(cut.FindAll(".home-msg"));
     }
 
     [Fact]
@@ -88,7 +86,7 @@ public sealed class SitePageTests : HubTestContext
     {
         UseHub(FakeHub.StatusJson);
         var cut = Render<SiteLayout>(p => p.Add(l => l.Body, (RenderFragment)(b => b.AddContent(0, "page"))));
-        Assert.Equal("SSX 3 Online", cut.Find(".site-brand").TextContent);
+        Assert.Equal("SSX3+", cut.Find(".site-brand").TextContent);              // round WHB
         Assert.Equal(["Home", "Status", "Sign in"], cut.FindAll(".site-nav a").Select(a => a.TextContent));
         Assert.Equal("page", cut.Find(".site-nav a[aria-current=page]").GetAttribute("aria-current"));
         var state = cut.Find(".site-header__state");

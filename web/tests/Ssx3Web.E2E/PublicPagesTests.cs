@@ -94,9 +94,27 @@ public sealed class PublicPagesTests(SiteFixture site)
         var page = await SignedInAsync(1048, width, height);
         var errors = SiteTests.WatchErrors(page);
         await page.GotoAsync(site.ProdUrl.ToString());
+        // Round WHB: home's "Your last race" card (the fixture's placeholder picture), the hero's profile button, and
+        // the header's rider chip beside the server's (on a phone only the server's, for the room).
         var tile = page.Locator("[data-test=last-race]");
-        await Assertions.Expect(tile.Locator(".hub-row__name")).ToHaveTextAsync("Snow Jam");
-        await Assertions.Expect(tile.Locator(".hub-place")).ToContainTextAsync("5");
+        await Assertions.Expect(tile.Locator("h3")).ToHaveTextAsync("Snow Jam");
+        await Assertions.Expect(tile.Locator(".home-mine__n")).ToContainTextAsync("5");
+        await Assertions.Expect(tile.Locator(".home-mine__img")).ToHaveAttributeAsync("data-shot", "photo");
+        await Assertions.Expect(page.Locator(".home-actions").GetByRole(AriaRole.Link, new() { Name = "Your profile" }))
+            .ToHaveAttributeAsync("href", "riders/Slope41");
+        var chip = page.Locator("[data-test=rider-chip]");
+        if (width > 640)
+            await Assertions.Expect(chip).ToContainTextAsync("Slope41");
+        else
+            await Assertions.Expect(chip).Not.ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".site-header__state")).ToBeVisibleAsync();
+        // The hero turns the courses with pictures (the fixture's placeholders: Snow Jam and Peak 1), Snow Jam first.
+        var hero = page.Locator(".home-stage__media");
+        await Assertions.Expect(hero).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("home-stage__media--n2"));
+        await Assertions.Expect(hero.Locator(".home-slide")).ToHaveCountAsync(2);
+        await Assertions.Expect(hero.Locator(".home-slide__pic").First).ToHaveAttributeAsync("src",
+            $"shots/{SiteFixture.ShotsSet}/ssx3-snow-jam-960.webp");
+        await Assertions.Expect(hero.Locator(".home-slide__pic[data-shot=photo]")).ToHaveCountAsync(2);
         await CheckAsync(page, errors, $"home-signed-in-{width}");
         await tile.GetByRole(AriaRole.Link, new() { Name = "See the result" }).ClickAsync();
         await Assertions.Expect(page.Locator("[data-test=result] .hub-row--you")).ToContainTextAsync("Slope41");

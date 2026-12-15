@@ -1,4 +1,4 @@
-# web/: the SSX 3 Online website
+# web/: the SSX3+ website
 
 The website for this fork's online play: public pages (status, leaderboards, race results, rider profiles) and an
 admin panel, served beside the online hub. Its design is [docs/online/WEB.md](../docs/online/WEB.md); code

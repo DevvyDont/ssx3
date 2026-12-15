@@ -225,11 +225,12 @@ public sealed class PublicPagesTests : HubTestContext
         UseTwelve();
         var home = Render<Home>();
 
+        // Round WHB: a small card in the Online section; the profile and the download are the hero's buttons.
         var tile = home.Find("[data-test=last-race]");
-        Assert.Equal("Snow Jam", tile.QuerySelector(".hub-row__name")!.TextContent);
-        Assert.Equal(["races/r1", "races/r1", "riders/Twelve_Chars", "get"],
-            tile.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
-        Assert.DoesNotContain(home.FindAll("h2"), h => h.TextContent.Trim() == "Get the game");   // the guests' tile
+        Assert.Equal("Snow Jam", tile.QuerySelector("h3")!.TextContent);
+        Assert.Equal(["races/r1"], tile.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["get", "riders/Twelve_Chars"],
+            home.FindAll("[data-test=hero] .home-actions a").Select(a => a.GetAttribute("href")));
     }
 
     [Fact]
@@ -255,7 +256,8 @@ public sealed class PublicPagesTests : HubTestContext
     {
         UseHub(FakeHub.StatusJson);
         var home = Render<Home>();
-        Assert.Contains("Get the game", home.Markup, StringComparison.Ordinal);
+        Assert.Equal(["Get SSX3+", "Sign in"],                                   // round WHB: the hero's buttons
+            home.FindAll("[data-test=hero] .home-actions a").Select(a => a.TextContent.Trim()));
         Assert.Empty(home.FindAll("[data-test=last-race]"));
     }
 

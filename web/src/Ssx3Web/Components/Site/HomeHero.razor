@@ -1,0 +1,54 @@
+@* Round WHB (review/home/B3, "SSX3+"; WEB.md 6.11): home's hero: the course pictures full width,
+   in turn (CSS only, each about 6 s; still under prefers-reduced-motion), the SSX3+ badge and name, what it is, what
+   you need, "Get SSX3+" and "Sign in" (signed in: "Your profile"). The pictures are the box's in-game shots of the
+   courses its set has, for whoever may see them (the shots follow the boards' rule); else the first course's own
+   art. Decorative: each course's name is a caption the page doesn't read out. *@
+@inject TrackShots Shots
+
+@{
+    var set = Photos ? Shots.Current() : null;
+    List<SiteTrack> slides = set is null ? [] : [.. HomeText.HeroCourses.Where(t => set.Has(t.Game, t.Slug))];
+    var still = slides.Count < 2;
+    IReadOnlyList<SiteTrack> shown = slides.Count > 0 ? slides : [HomeText.HeroCourses[0]];
+}
+<section class="home-stage" aria-labelledby="home-title" data-test="hero">
+    <div class="@(still ? "home-stage__media" : $"home-stage__media home-stage__media--n{shown.Count}")"
+         aria-hidden="true" data-slides="@shown.Count">
+        @foreach (var (track, i) in shown.Select((t, i) => (t, i)))
+        {
+            <figure class="@(still ? "home-slide home-slide--still" : "home-slide")">
+                <TrackShot Track="track" Class="home-slide__pic" Sizes="100vw" Lazy="@(i > 0)" Photo="Photos" />
+                <figcaption class="home-slide__cap">@HomeText.Name(track)</figcaption>
+            </figure>
+        }
+    </div>
+    <div class="site-wrap home-stage__wrap">
+        <div class="home-stage__body">
+            <h1 class="home-brand" id="home-title"><img class="home-brand__badge" src="@Assets["art/brand/ssx3plus_128.png"]"
+                srcset="@($"{Assets["art/brand/ssx3plus_128.png"]} 1x, {Assets["art/brand/ssx3plus_256.png"]} 2x")" width="96"
+                height="96" alt="" /><span>SSX3<span class="site-plus">+</span></span></h1>
+            <p class="home-lead">SSX 3 as a native PC game, rebuilt from the original game's code.</p>
+            <p class="home-need">An invite-only alpha for Windows. You need your own SSX 3 disc (PS2, North America);
+                nothing from it is shared.</p>
+            <p class="home-actions">
+                <HubButton Href="get">Get SSX3+</HubButton>
+                @if (RiderName is { Length: > 0 } name)
+                {
+                    <HubButton Kind="HubButtonKind.Secondary" Href="@RaceResult.Profile(name)">Your profile</HubButton>
+                }
+                else
+                {
+                    <HubButton Kind="HubButtonKind.Secondary" Href="signin">Sign in</HubButton>
+                }
+            </p>
+        </div>
+    </div>
+</section>
+
+@code {
+    /// <summary>The viewer may see the box's pictures (the boards' rule: everyone once the site is public).</summary>
+    [Parameter] public bool Photos { get; set; }
+
+    /// <summary>The signed-in rider's name, or null for a guest.</summary>
+    [Parameter] public string? RiderName { get; set; }
+}

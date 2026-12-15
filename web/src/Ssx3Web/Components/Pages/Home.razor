@@ -1,109 +1,141 @@
 @page "/"
 @attribute [OutputCache(PolicyName = SiteCache.Home)]
-@* Round WB1 (WEB.md 5 "Home"): the hub's frame: the "Online" plate, the hero tile on the left ("Get the game" for
-   guests; "Your last race" once sign-in comes, round WB2), and the "Online now" panel on the right. The news and
-   the board highlights come with rounds WB5-WB6. Round WB4: a signed-in rider's hero tile is "Your last race", a
-   row like their profile's that opens the race's result. Round WB5a: three board highlights (the boards changed last,
-   their top 3), for whoever may see the boards. Round WB6a: the three latest news posts above them, for the same. *@
+@* Round WB1 (WEB.md 5 "Home"): the hub's frame, the "Online now" panel. Round WB4: a signed-in rider's last race.
+   Round WB5a: three board highlights (the boards changed last, their top 3), for whoever may see the boards. Round
+   WB6a: the three latest news posts, for the same. Round WHB (the user's pick: review/home/B3, "SSX3+": the PC port
+   first, online second; WEB.md 6.11): the hero (the course pictures, the SSX3+ name, Get SSX3+),
+   the "on PC" row, the Online section (the server's state and riders online on its heading's line, its messages, the
+   rider's last race as a small card, the boards changed last as tiles on their courses' pictures), then the news.
+   Static SSR, links, CSS-only motion. The same hub reads as before. *@
 @inject HubStatusService ServerStatus
 @inject IAuthorizationService Authorization
 @inject HubClient Hub
 @inject NewsStore News
+@inject TimeProvider Clock
 
-<PageTitle>SSX 3 Online</PageTitle>
+<PageTitle>SSX3+</PageTitle>
+<HeadContent><link rel="stylesheet" href="@Assets["css/home.css"]" /></HeadContent>
 
-<HubPlate>Online</HubPlate>
-<div class="site-wrap site-stack">
-    <div class="site-home">
-        @if (signedIn)
-        {
-            <HubPanel Title="Your last race" Class="site-hero" data-test="last-race">
-                @if (lastRace is null)
+<div class="home">
+    <HomeHero Photos="viewer" RiderName="@(signedIn ? riderName : null)" />
+    <div class="site-wrap home-page">
+        <section class="home-pc" aria-labelledby="home-pc-title" data-test="pc">
+            <h2 class="hub-visually-hidden" id="home-pc-title">On PC</h2>
+            <ul class="home-pc__list">
+                @foreach (var item in HomeText.Pc)
                 {
-                    <p class="site-text hub-muted">@(racesRead ? "No races yet. Race online from the game's Online menu: your results show here." : "Your races couldn't be read from the game server. Try again later.")</p>
-                    <p class="site-actions"><HubButton Kind="HubButtonKind.Secondary" Href="get">Get the game</HubButton></p>
-                }
-                else
-                {
-                    <RecentRaces Races="[lastRace]" RiderName="@riderName" Label="Your last race" />
-                    <p class="site-actions">
-                        <HubButton Href="@RaceResult.Page(lastRace.RunKey)">See the result</HubButton>
-                        <HubButton Kind="HubButtonKind.Secondary" Href="@RaceResult.Profile(riderName)">Your profile</HubButton>
-                        <HubButton Kind="HubButtonKind.Secondary" Href="get">Get the game</HubButton>
-                    </p>
-                }
-            </HubPanel>
-        }
-        else
-        {
-            <HubPanel Title="Get the game" Class="site-hero">
-                <p class="site-text">SSX 3 Online brings back online races for SSX 3, on PC, for up to six riders.</p>
-                <p class="site-text">It is in a closed alpha: you join with an invite from the team, and sign in from the
-                    game with Discord.</p>
-                <p class="site-text">You need your own copy of the game on disc. Nothing from the disc is ever shared
-                    here.</p>
-                <p class="site-actions"><HubButton Href="get">Get the game</HubButton></p>
-            </HubPanel>
-        }
-        @if (snapshot is not null)
-        {
-            <OnlineNow Snapshot="snapshot" />
-        }
-    </div>
-    @if (news is { Count: > 0 })
-    {
-        <HubPanel Title="News" Cut="HubCut.M" data-test="news">
-            <Head><a class="admin-link" href="news">All news</a></Head>
-            <ChildContent>
-                <ol class="site-newslist" aria-label="The latest posts">
-                    @foreach (var post in news)
-                    {
-                        <li><NewsCard Post="post" Level="3" /></li>
-                    }
-                </ol>
-            </ChildContent>
-        </HubPanel>
-    }
-    @if (highlights is not null)
-    {
-        <HubPanel Title="Leaderboards" Cut="HubCut.M" data-test="highlights">
-            <Head><a class="admin-link" href="leaderboards">All boards</a></Head>
-            <ChildContent>
-                @if (highlights.Count == 0)
-                {
-                    <p class="site-text hub-muted">No runs on the boards yet. Every finished online run counts.</p>
-                }
-                else
-                {
-                    <div class="site-highlights">
-                        @foreach (var top in highlights)
+                    <li><b>@item.Name</b>@if (item.Line is { } line)
                         {
-                            <section class="site-highlight" aria-labelledby="@($"hl-{top.Board.Id}")">
-                                <h3 class="site-highlight__title" id="@($"hl-{top.Board.Id}")"><a class="site-rowlink" href="@BoardText.Page(top.Board.Id)">@top.Board.Name</a></h3>
-                                <ol class="hub-rows">
-                                    @foreach (var row in top.Rows)
-                                    {
-                                        <BoardRow Row="row" Kind="@top.Board.Kind" />
-                                    }
-                                </ol>
-                            </section>
+                            <span>@line</span>
+                        }</li>
+                }
+            </ul>
+        </section>
+
+        @if (snapshot is { } s)
+        {
+            <section class="home-section" aria-labelledby="home-online-title" data-test="online">
+                <div class="home-head home-online__head">
+                    <h2 class="hub-title" id="home-online-title">Online</h2>
+                    <HubChip Tone="StatusText.Tone(s.State)">@StatusText.Word(s.State)</HubChip>
+                    @if (s.Status is { } status)
+                    {
+                        <p class="home-online__count" data-test="riders"><span
+                            class="home-online__n home-num">@status.SignedIn</span> @HomeText.RidersWord(status.SignedIn)</p>
+                    }
+                    <p class="home-online__checked">Checked at @StatusText.Checked(s.CheckedAt) · <a class="admin-link"
+                        href="status">Server status</a></p>
+                </div>
+                @if (s.Status is null)
+                {
+                    <p class="home-msg home-msg--down">The website can't reach the game server right now. That doesn't
+                        always mean the server is down: races may still be running.</p>
+                }
+                else if (s.State == HubState.Maintenance)
+                {
+                    <p class="home-msg" data-test="maintenance">@StatusText.Maintenance(s.Status)</p>
+                }
+                @if (signedIn)
+                {
+                    @if (lastRace is not null)
+                    {
+                        <HomeLastRace Race="lastRace" Now="now" />
+                    }
+                    else
+                    {
+                        <p class="home-mine-none" data-test="last-race">@(racesRead
+                            ? "No races yet. Race online from the game's Online menu: your results show here."
+                            : "Your races couldn't be read from the game server. Try again later.")</p>
+                    }
+                }
+                @if (s.Status is not null && highlights is not null)
+                {
+                    <div class="home-boards" data-test="highlights">
+                        <div class="home-head home-head--sub">
+                            <h3 class="home-sub-title">Leaderboards</h3>
+                            <a class="admin-link home-head__more" href="leaderboards">All leaderboards</a>
+                        </div>
+                        @if (highlights.Count == 0)
+                        {
+                            <p class="home-empty site-text">No runs on the boards yet. Every finished online run counts.</p>
+                        }
+                        else
+                        {
+                            <ol class="home-recs" aria-label="The boards that changed last">
+                                @foreach (var board in highlights)
+                                {
+                                    <HomeTile Board="board" Now="now" />
+                                }
+                            </ol>
                         }
                     </div>
                 }
-            </ChildContent>
-        </HubPanel>
-    }
+            </section>
+        }
+
+        @if (news is { Count: > 0 })
+        {
+            <section class="home-section" aria-labelledby="home-news-title" data-test="news">
+                <div class="home-head">
+                    <h2 class="hub-title" id="home-news-title">News</h2>
+                    <a class="admin-link home-head__more" href="news">All news</a>
+                </div>
+                <ol class="home-news">
+                    @foreach (var post in news)
+                    {
+                        var patch = post.Kind == NewsStore.Patch && post.Version is { Length: > 0 };
+                        <li class="@(patch ? "home-post home-post--patch home-cut home-ring" : "home-post home-cut home-ring")">
+                            @if (patch)
+                            {
+                                <span class="home-post__ver home-num" aria-hidden="true">@HomeText.Numerals(post.Version!)</span>
+                            }
+                            <p class="home-post__date">@if (post.PublishedAt is { } at)
+                                {
+                                    <time datetime="@BoardIndex.Iso(at)">@AdminText.Day(at)</time>
+                                }@if (post.Kind == NewsStore.Patch)
+                                {
+                                    <text> · Patch notes</text>
+                                }</p>
+                            <h3 class="home-post__title"><a class="home-post__link" href="@NewsText.Page(post.Slug)">@post.Title</a></h3>
+                        </li>
+                    }
+                </ol>
+            </section>
+        }
+    </div>
 </div>
 
 @code {
     // Null until the hub's status arrives: Blazor renders once while OnInitializedAsync waits on the socket.
     private HubStatusSnapshot? snapshot;
     private bool signedIn;
+    private bool viewer;
     private bool racesRead;
     private string riderName = "";
-    private HubRace? lastRace;
+    private HomeRace? lastRace;
     private IReadOnlyList<HubBoardPage>? highlights;
     private IReadOnlyList<NewsPost>? news;
+    private DateTimeOffset now;
 
     [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
 
@@ -112,7 +144,9 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
+        now = Clock.GetUtcNow();
         var user = Auth is null ? null : (await Auth).User;
+        viewer = user is not null && (await Authorization.AuthorizeAsync(user, SiteAuth.ViewerPolicy)).Succeeded;
         if (user?.AccountId() is { } id)
         {
             signedIn = true;
@@ -121,18 +155,21 @@
                 Context?.RequestAborted ?? CancellationToken.None);
             var items = reply is { Outcome: HubOutcome.Ok, Value.Items: { } found } ? found : null;
             racesRead = items is not null;
-            lastRace = items is { Count: > 0 } ? items[0] : null;
+            lastRace = items is { Count: > 0 } ? HomeText.LastRace(items[0], riderName) : null;
         }
         snapshot = await ServerStatus.GetAsync();
-        if (user is not null && (await Authorization.AuthorizeAsync(user, SiteAuth.ViewerPolicy)).Succeeded)
+        if (viewer)
         {
             news = (await News.PublishedAsync(null, 0, 3, Context?.RequestAborted ?? CancellationToken.None)).Posts;
-            await ReadHighlightsAsync(user.AccountId());
+            if (snapshot.Status is not null)
+            {
+                await ReadHighlightsAsync(user!.AccountId());
+            }
         }
     }
 
     // The three boards with runs that changed last, each with its top 3 (the viewer's rows marked).
-    private async Task ReadHighlightsAsync(long? viewer)
+    private async Task ReadHighlightsAsync(long? account)
     {
         var cancel = Context?.RequestAborted ?? CancellationToken.None;
         var reply = await Hub.GetBoardsAsync(null, cancel);
@@ -144,10 +181,10 @@
         foreach (var board in boards.Where(b => b.IsCurrent && b.Entries > 0 && b.UpdatedAt is not null)
                      .OrderByDescending(b => b.UpdatedAt).ThenBy(b => b.Id, StringComparer.Ordinal).Take(3))
         {
-            var top = await Hub.GetBoardAsync(board.Id, null, 1, 3, viewer, null, cancel);
-            if (top is { Outcome: HubOutcome.Ok, Value: { Board: not null, Rows: not null } page })
+            var top = await Hub.GetBoardAsync(board.Id, null, 1, 3, account, null, cancel);
+            if (top is { Outcome: HubOutcome.Ok, Value: { Board: not null, Rows: [_, ..] } page })
             {
-                list.Add(page);
+                list.Add(page with { Board = board });          // the catalogue's entry names the course
             }
         }
         highlights = list;
