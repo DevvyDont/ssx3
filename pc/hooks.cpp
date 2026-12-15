@@ -64,6 +64,7 @@
 // and AU2).
 // player_reset_sound (pc/freeridemusic.cpp, round AU2).
 // speech_request (pc/net/announcer.cpp, round ANN).
+// music_pick (pc/musicorder.cpp, round SHF); options_sound_screen, options_sound_change (pc/options.cpp, round SHF).
 // Hooks shared by several features dispatch here: tick_input, tick_end and snd_update.
 #include "net/format.h"
 #include "net/jampickups.h"

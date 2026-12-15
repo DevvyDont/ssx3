@@ -800,6 +800,16 @@ PC_HOOK_DECL(player_reset_sound, (struct cSSXAudio* audio, struct cRider* rider)
  * request. */
 struct cSpeechSys;
 PC_HOOK_DECL_INT(speech_request, (struct cSpeechSys* speech, int instance, int requestId, int identity));
+/* Round SHF (fork issue #95): the setting music_order, Shuffle (the default) or Classic (the PS2's).
+ * music_pick (cSSXAudio::PickRandomSong, at its end: the PS2's pick in mCurrentSongNum, its random draws taken): with
+ * Shuffle the song may be replaced from the pool's shuffle bag, drawn with a generator of its own (pc/musicorder.cpp).
+ * options_sound_screen (cFEStateOptionsSound::onCreateScreen, at its end) and options_sound_change (its onWidgetEvent's
+ * kONCHANGE, first: nonzero, handled): Sound Options' entry "7" (the PS2's online voice chat row, hidden offline) is
+ * the setting's row, "Music order: Shuffle / Classic" (pc/options.cpp). */
+struct cFEStateOptionsSound;
+PC_HOOK_DECL(music_pick, (struct cSSXAudio* audio));
+PC_HOOK_DECL(options_sound_screen, (struct cFEStateOptionsSound* state));
+PC_HOOK_DECL_INT(options_sound_change, (struct cFEStateOptionsSound* state, struct cUIThing* widget));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

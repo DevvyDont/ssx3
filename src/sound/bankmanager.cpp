@@ -1386,6 +1386,7 @@ void cSSXAudio::PickRandomSong()
         if (prev == mCurrentSongNum)
             monitor->NextActiveSong(0, 0);
     }
+    PC_HOOK(music_pick, this);          // PC: the music order, Shuffle or Classic (pc/musicorder.cpp)
 }
 #endif
 

@@ -120,6 +120,9 @@ static const sSettingDef kDefs[] = {
                              "whatever its own key says (tests: the classic gate); 0: each as set"},
     {"game", "input_record", "0", "1: record the riders' pad input at every race tick, a file per race in the save "
                                   "folder's input_records (docs/online/INPUT_STATS.md); 0: off"},
+    {"sound", "music_order", "shuffle", "the playlist's order (round SHF; Sound Options' Music order): shuffle: no "
+                                         "song again until the rest of its pool has played, never one of the last "
+                                         "two; classic: the PS2's (any song but the current one)"},
     {"online", "online", "0", "1: the main menu's Online row opens the online hub (round H1, pc/hub); 0: greyed, as "
                               "on the PS2 (classic = 1 too)"},
     {"online", "online_ui", "new", "the online hub's screens: new (pc/ui, round UX2) or h1 (round H1's pages, kept "

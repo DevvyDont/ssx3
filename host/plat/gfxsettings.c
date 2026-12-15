@@ -67,6 +67,7 @@ static const sFixed kBackground[] = {{"30", "30"}, {"same", "Same"}, {"uncapped"
 static const sFixed kUi[] = {{"native", "Anchored"}, {"43", "4:3"}, {"stretch", "Stretched"}};
 static const sFixed kUiWidth[] = {{"16:9", "16:9"}, {"2.4", "21:9"}, {"full", "Full width"}};
 static const sFixed kUiImages[] = {{"centre", "Centred"}, {"extend", "Extended"}, {"stretch", "Stretched"}};
+static const sFixed kMusicOrder[] = {{"shuffle", "Shuffle"}, {"classic", "Classic"}};   // round SHF (Sound Options)
 
 static const sFixedRow kFixedRows[] = {
     FIXED("window_mode", kWindowMode),  FIXED("aspect", kAspect),         FIXED("aspect_scaling", kAspectScaling),
@@ -76,7 +77,7 @@ static const sFixedRow kFixedRows[] = {
     FIXED("vsync", kOnOff),             FIXED("frame_smoothing", kOnOff), FIXED("ps2_30fps_lock", kLock30),
     FIXED("background_fps", kBackground), FIXED("ui", kUi),               FIXED("ui_width", kUiWidth),
     FIXED("ui_images", kUiImages),      FIXED("perf_overlay", kOffOn),    FIXED("intro_movies", kOnOff),
-    FIXED("subtle_monster_tricks", kOnOff),
+    FIXED("subtle_monster_tricks", kOnOff), FIXED("music_order", kMusicOrder),
     FIXED("cutscene_letterbox", kCutsceneLetterbox), FIXED("antialiasing", kAntialiasing),
     FIXED("upscaling", kUpscaling),     FIXED("upscaling_quality", kUpscalingQuality),
     FIXED("sharpening", kSharpening),   FIXED("dlss_preset", kDlssPreset),

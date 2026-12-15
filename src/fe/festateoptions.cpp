@@ -1051,6 +1051,7 @@ void cFEStateOptionsSound::onCreateScreen()
         item7->setVisible(on);
         item7->setStatic(on ^ 1);
     }
+    PC_HOOK(options_sound_screen, this);    // PC: entry "7" is the music order's row (pc/options.cpp)
 }
 #endif
 
@@ -1303,6 +1304,8 @@ void cFEStateOptionsSound::onWidgetEvent(cUIThing* widget, unsigned int event)
         break;
     }
     case cUIState::kONCHANGE:
+        if (PC_HOOK_HANDLED(options_sound_change, this, widget))
+            break;                          // PC: entry "7" sets the music order (pc/options.cpp)
         if (Is_18A8D0(widget->mHashName, str_1lb)) {
             cBEOptionInterface_mOption_18A8D0.output = cUIListBox_getCurrentEntryData(((char*)widget));
             setSoundMode(cUIListBox_getCurrentEntryData(((char*)widget)));

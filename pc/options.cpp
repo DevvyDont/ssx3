@@ -16,14 +16,28 @@
 // and writes it to settings.ini instead of opening the popup. The screen data (from the disc) is unchanged. Hooks:
 // options_game_screen (onCreateScreen's end) and options_game_select (onWidgetEvent's kONNEXT; it returns 1 for
 // entries "6" and "7").
+//
+// Sound Options (cFEStateOptionsSound, "141advsettings") has a seventh row, "7" (a name and the value list "7lb"),
+// the PS2's voice chat switch, shown only on its online path (cFEStateNet_fePath, never set on the PC): hidden and
+// static offline. Round SHF (fork issue #95): on the PC it is "Music order: Shuffle / Classic" (setting music_order,
+// Shuffle by default: pc/musicorder.cpp), shown and selectable, its help line set (the screen's seventh help text, and
+// the row's focus frame made to show it: the disc's frame shows none); a change (the list's left / right)
+// writes settings.ini at once (PlatGfxSet) and applies at the next song's pick. Hooks: options_sound_screen
+// (onCreateScreen's end) and options_sound_change (onWidgetEvent's kONCHANGE, first; it returns 1 for "7lb", so the
+// PS2's code, which would mark the sound options changed, is skipped).
 #define HOST 1
 #include <stdio.h>
 #include <string.h>
 
 #include "pc_hook.h"
 
+#include "fe/festatenet.h"
 #include "fe/festateoptions.h"
 #include "fe/festateoptionsgame.h"
+#include "fe/festateoptionssound.h"
+#include "ui/uilistbox.h"
+#include "ui/uidata.h"
+#include "ui/uipair.h"
 #include "ui/uiengine.h"
 #include "ui/uigroup.h"
 #include "ui/uiscreen.h"
@@ -35,13 +49,14 @@
 #include "../host/plat/hostlog.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
+extern int cFEStateNet_fePath;          // cFEStateNet::kFEPathOnline: the PS2's online menus (never on the PC)
 cUIState* PcNewGraphicsOptions(cUIEngine* engine);
 cUIState* PcNewControls(cUIEngine* engine);
 
 namespace {
 
 /** cUIThing::getType's values (src/ui/uivector.cpp: cUIGroup_getType, cUIMenu_getType, cUIText_getType). */
-enum { kUIGroup = 0x10, kUIMenu = 0x13, kUIText = 0x17 };
+enum { kUIGroup = 0x10, kUIMenu = 0x13, kUIPair = 0x15, kUIText = 0x17 };
 
 /** The front end's state ids (cFECustom::getNextState's): Game, Sound, Controller Settings. */
 enum { kStateGame = 28, kStateSound = 29, kStateController = 31 };
@@ -112,6 +127,65 @@ void LabelGameToggle(cFEStateOptionsGame* state, const sGameToggle& t)
         help->setAsciiString(t.help);
     else
         HostLog("pc", "game options: entry %s: no \"%s\" on the screen", t.entry, t.helpName);
+}
+
+/** Sound Options' music order row: its entry, value list and help text, and the choices' entry data. */
+const char* const kSoundEntry = "7";
+const char* const kSoundList = "7lb";
+const char* const kSoundHelpGroup = "Help text";      ///< its seven texts, entries "1".."7" in order (their names unknown)
+const int kSoundHelpIndex = 6;                          ///< entry "7"'s (labelled on screen: text i shows for entry i + 1)
+enum { kOrderShuffle = 0, kOrderClassic = 1 };
+
+/**
+ * A keyframe packet that sets an object's channels (cUIScreen::parseObjectSetPos, tag 0x21): the object's hash, the
+ * channel count, then a (channel, value) pair of shorts per channel (cUIThing::setChannelDataKCP).
+ */
+struct sSetChannels {
+    unsigned char tag;
+    unsigned char pad;
+    unsigned short size;
+    unsigned int object;
+    int count;
+    short channels[1];          ///< count pairs
+};
+
+/**
+ * Entry @p entry's focus frame (its keyframer event 0, which cUIMenu::setSelected plays) shows @p help: the screen's
+ * data sets each help text's channels in every entry's frame, alpha 255 for its own entry's text and 0 for the others,
+ * and entry "7"'s frame gives all of them 0 (the PS2's voice chat row has no help line). Its packet for @p help gets
+ * 255. @p help takes the packet's channels now (its size and scale: what the help line wraps at; the screen's frames
+ * set them again as they play). @return 1 when the packet was found
+ */
+int ShowHelpOnFocus(cUIScreen* screen, cUIThing* entry, cUIThing* help)
+{
+    const unsigned short frame = entry->getKeyframerEvent(0);
+    tUIFrameHeader* list = frame != cUIScreen::kNoFrame ? screen->getFrameByIndex(frame) : 0;
+    if (!list || !help)
+        return 0;
+    unsigned char* kcp = (unsigned char*)(list + 1);
+    for (int i = 0; i < list->mNumKCP; i++, kcp += ((tUIKCPBase*)kcp)->mPacketSize) {
+        sSetChannels* p = (sSetChannels*)kcp;
+        if (p->tag != tUIKCPBase::kKCP_ObjectSetPos || p->object != (unsigned int)help->mHashName ||
+            12 + p->count * 4 > p->size)
+            continue;
+        help->setChannelDataKCP(p->count, p->channels);
+        for (int c = 0; c < p->count; c++)
+            if (p->channels[c * 2] == cUIThing::kUIChannel_Alpha)
+                p->channels[c * 2 + 1] = 255;
+        return 1;
+    }
+    return 0;
+}
+
+/** The music order row's list (@p box): Shuffle, Classic, the setting's selected. */
+void FillMusicOrder(cUIListBox* box)
+{
+    char value[40];
+    const bool classic = !strcmp(PlatGfxValue("music_order", value, sizeof value), "classic");
+    box->deleteAllEntries();
+    box->addEntryByAsciiString("Shuffle", kOrderShuffle);
+    box->addEntryByAsciiString("Classic", kOrderClassic);
+    box->setCurrentEntryByIndex(classic ? 1 : 0);
 }
 
 } // namespace
@@ -201,4 +275,52 @@ extern "C" int PcHook_options_game_select(struct cFEStateOptionsGame* state, str
         return 1;
     }
     return 0;
+}
+
+/**
+ * Round SHF: Sound Options was built (onCreateScreen): entry "7" (the PS2's online voice chat row, hidden offline) is
+ * shown as "Music order" with the values Shuffle / Classic and its help line. The PS2's online path keeps its row.
+ */
+extern "C" void PcHook_options_sound_screen(struct cFEStateOptionsSound* state)
+{
+    if (cFEStateNet_fePath == cFEStateNet::kFEPathOnline)
+        return;
+    cUIThing* entry = Find(state->mpScreen, kSoundEntry);
+    cUIListBox* box = (cUIListBox*)Find(state->mpScreen, kSoundList);
+    if (!entry || !box) {
+        HostLog("pc", "sound options: no entry \"%s\" or \"%s\" on the screen", kSoundEntry, kSoundList);
+        return;
+    }
+    entry->setVisible(1);
+    entry->setStatic(0);
+    cUIThing* name = entry->getType() == kUIPair ? ((cUIPair*)entry)->mpEntry : 0;    // the row's name, then its list
+    cUIText* text = name && name->getType() == kUIText ? (cUIText*)name : FindText(entry, 0);
+    if (text)
+        text->setAsciiString("Music order");
+    FillMusicOrder(box);
+    static const char kHelp[] = "Shuffle: no song again until the rest have played. Classic: the PS2's order.";
+    cUIText* help = FindText(Child(Find(state->mpScreen, kSoundHelpGroup), kSoundHelpIndex), 0);
+    if (help && ShowHelpOnFocus(state->mpScreen, entry, help)) {
+        unsigned short wide[sizeof kHelp];
+        for (unsigned int i = 0; i < sizeof kHelp; i++)
+            wide[i] = (unsigned char)kHelp[i];
+        help->setUnicodeStringWrap(wide);       // two lines in the help box, as the PS2's longer help lines
+    } else {
+        HostLog("pc", "sound options: no help text %d in \"%s\" for entry \"%s\"", kSoundHelpIndex, kSoundHelpGroup,
+                kSoundEntry);
+    }
+}
+
+/**
+ * Round SHF: a Sound Options value changed (kONCHANGE) on @p widget: the music order's list sets music_order and saves
+ * it (settings.ini). @return 1 for that list (the PS2's code skipped)
+ */
+extern "C" int PcHook_options_sound_change(struct cFEStateOptionsSound* state, struct cUIThing* widget)
+{
+    (void)state;
+    if (!widget || widget->mHashName != GetHashValue32(kSoundList) || cFEStateNet_fePath == cFEStateNet::kFEPathOnline)
+        return 0;
+    const int data = ((cUIListBox*)widget)->getCurrentEntryData();
+    PlatGfxSet("music_order", data == kOrderClassic ? "classic" : "shuffle");
+    return 1;
 }
