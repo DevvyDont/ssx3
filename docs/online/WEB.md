@@ -769,6 +769,8 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
   mounted read-only) is filled only by `sudo ssx3-ops web downloads-add DIR` (a zip `ssx3-<id>.zip`, its `.sha256`
   and `README.txt`): the name, the checksum, one top folder, nothing disc-like, size and member limits, a short UTF-8
   guide; `downloads/current` names the build in use, read per request; three kept; `downloads-use ID` rolls back.
+  *(Round CU2: downloads-add takes only a launcher release, the envelope and its three zips (LW); a one-zip folder
+  is refused.)*
   `GET /get/download/{id}` serves only the build in use (ranges honoured), counted per account and build in web.db
   (`downloads`, migration 0004; a Range request isn't counted again), shown on the admin account page.
   `WEB_DOWNLOADS=false` in web.env turns it off. `/alpha/` stays until the user retires it.
@@ -1306,7 +1308,8 @@ in the order of web/deploy/README.md's last section (OPS.md (private notes) 16.1
   `downloads/` folder (with `manifest.txt`) into `downloads/<id>@<seq>/` after checking the signature (backup key
   only with `--recovery`), the channel, a seq above the one in use, every zip against the manifest and the
   first-install zip's members, then checks the copy again before the switch; `downloads-use` refuses a lower seq
-  and, once the channel is in use, a 0.7.x folder; rollback is a re-issue. 0.7.x folders still work until then.
+  and, once the channel is in use, a 0.7.x folder; rollback is a re-issue. 0.7.x folders still work until then
+  (round CU2: always refused).
 - **Tests:** LinkTests (10, in the component suite): a real Kestrel with the fake hub and the test's clock (the link
   flow; banned and deleted accounts; the hub down; ranges, resumes and the cap; the switch; unlinking and 90 days
   unused; downloads off; no key, link code or user code in any log at Trace) and the shared release vectors through
