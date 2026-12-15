@@ -171,6 +171,16 @@ int EventOver(int st)
 }
 
 /**
+ * Round FRC: the pause menu is open (cOVStateManager_pauseOverlayActive), asked only while the game and its UI are
+ * there: it reads SSXApp->Game->UI, and the front end's frames have no game (0.8.1: the front end's loading screen,
+ * drawn while the client still counted as racing, crashed in PcNetUiFade's question).
+ */
+int MenuOpen()
+{
+    return SSXApp && SSXApp->Game && SSXApp->Game->UI && cOVStateManager_pauseOverlayActive();
+}
+
+/**
  * Round PM: SSX3_PAUSE_ROWS=a,b,... (a test, online and offline) gives the pause menu these option ids (at most 8;
  * cOVTemplate_PauseMenu's, by gMenuItemIcons: 0 transporticon, 1 conticon (Return), 2 rstarticon (Restart), 3 opticon
  * (Options), 4 radioicon (Audio), 5 hexicon (Quit), 10 sessionicon, 11 mapicon, 12 messicon, 13 the online quit):
@@ -343,6 +353,21 @@ extern "C" void PcHook_pause_menu_text(void* screen, int* options, int count)
 }
 
 /**
+ * Round FRC: the Quit dialog (type 1) in a re-simulated frame is End match's while the host races: online the pause
+ * menu's Quit leaves at once (pause_quit: no dialog), so its only Quit dialog is End match's. sEndAsk is this
+ * process's (not in the rollback set): a first run's Yes clears it, and the dialog, which is in the set, came back
+ * with a rollback to a frame before that Yes. Its re-simulated Yes then ran the game's own Quit (cGame_exit): the
+ * game went to the front end behind the session's back (still racing) and the loading screen's fade asked the pause
+ * menu through the game that was gone (0.8.1: a crash after the host's End match in a 3-rider Free Ride).
+ */
+namespace {
+int EndAsked(int type)
+{
+    return type == 1 && (sEndAsk || (PcRollbackResimulating() && HostRacing()));
+}
+} // namespace
+
+/**
  * Round OL1a: net_end_title (cOVTemplate_Dialog::onCreateScreen, after the title's switch): the Quit dialog that
  * End match opened asks about the match instead.
  * @param title the dialog's title text
@@ -350,23 +375,24 @@ extern "C" void PcHook_pause_menu_text(void* screen, int* options, int count)
  */
 extern "C" void PcHook_net_end_title(cUIText* title, int type)
 {
-    if (sEndAsk && type == 1 && title)
+    if (EndAsked(type) && title)
         cUIText_setAsciiString(title, "END THE MATCH FOR EVERYONE?");
 }
 
 /**
  * Round OL1a: net_end_yes (cOVTemplate_Dialog::onWidgetEvent, Yes): End match's Yes: the request goes to the server
  * (which ends the match for everyone at a shared tick), and the dialog closes back to the race; the game's quit is
- * not run.
+ * not run. Round FRC: a re-simulated frame's Yes is handled as its first run's was (EndAsked), the request sent once.
  * @param type the dialog's type
  * @return 1 when handled
  */
 extern "C" int PcHook_net_end_yes(int type)
 {
-    if (!sEndAsk || type != 1)
+    if (!EndAsked(type))
         return 0;
     sEndAsk = 0;
-    PcNetRequestEnd();
+    if (!PcRollbackResimulating())
+        PcNetRequestEnd();
     return 1;
 }
 
@@ -531,7 +557,7 @@ extern "C" int PcNetPauseForceClose(const char* why)
 extern "C" int PcNetPauseNeutral(const float* v, int n)
 {
     PauseAtTest();
-    if (cOVStateManager_pauseOverlayActive()) {
+    if (MenuOpen()) {
         sNeutral = 1;
         sNeutralTicks = 0;
         return 1;
@@ -557,7 +583,7 @@ extern "C" int PcNetPauseNeutral(const float* v, int n)
 extern "C" float PcNetUiFade(const void* state, unsigned int hash)
 {
     static unsigned int hud;
-    if (!PcNetClientRacing() || !cOVStateManager_pauseOverlayActive())
+    if (!PcNetClientRacing() || !MenuOpen())
         return 1.0f;
     if (!hud)
         hud = (unsigned int)GetHashValue32("hud");
