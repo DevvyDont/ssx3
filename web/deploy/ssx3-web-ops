@@ -11,13 +11,11 @@
 #   ssx3-ops web releases                 the releases, and the one in use
 #   ssx3-ops web memory                   the container's memory now (docker stats)
 #   ssx3-ops web backup | backups         web.db (staff, the audit log; round WB3) copied to backup/, 30 kept
-#   ssx3-ops web downloads-add DIR        round WB6b: a release's ssx3-<version>+<fork8>.zip, its .sha256 and README.txt
-#                                         (the game's release flow) checked, then in use for /get; 3 kept
-#   ssx3-ops web downloads-use ID         /get serves an older one again (a rollback; with the launcher's update
-#                                         channel, only a newer seq: a rollback is then a re-issue)
+#   ssx3-ops web downloads-add DIR [--no-use] [--recovery]   rounds WB6b, LW: a release (release.sh --finish's
+#                                         seq-<N>/downloads/: the envelope, the three zips) checked, then in use for
+#                                         /get and the update channel; 3 kept
+#   ssx3-ops web downloads-use ID         one kept again, if its seq is newer (a rollback is a re-issue)
 #   ssx3-ops web downloads                the downloads kept, and the one in use
-#   Round LW: downloads-add DIR [--no-use] [--recovery] also takes a release with the launcher's update channel
-#   (release.sh --finish's seq-<N>/downloads/: the envelope, the three zips): see downloads_add_launcher.
 set -euo pipefail
 umask 027
 
@@ -85,12 +83,11 @@ release_use() {
     echo "web release $id in use; website restarted"
 }
 
-# Round WB6b (WEB.md 4 "/get", Q-WEB7): the clean client zip signed-in testers download from /get. The game's release
-# flow copies a release's ssx3-<id>.zip, ssx3-<id>.zip.sha256 and README.txt (the tester guide) into DIR and calls
-# downloads-add. The box is the last check before a download: the name, the checksum, every member under the one top
-# folder ssx3-<id>/ with nothing disc-like in it (no disc images, no PS2 executables or modules), sizes within
-# bounds (a zip bomb), and the guide plain UTF-8 text. downloads/<id>/ (root:ssx3web 0750, files 0640) holds them;
-# downloads/current names the one /get serves (the site reads it per request, read-only: no restart).
+# Round WB6b (WEB.md 4 "/get", Q-WEB7): the clean client zip signed-in testers download from /get. The box is the
+# last check before a download: the names, the checksums, every member under its zip's one top folder with nothing
+# disc-like in it (no disc images, no PS2 executables or modules), sizes within bounds (a zip bomb), and the guide
+# plain UTF-8 text. downloads/<id>@<seq>/ (root:ssx3web 0750, files 0640) holds a release; downloads/current names the
+# one the site serves (it reads it per request, read-only: no restart).
 #
 # Round LW (the launcher's DESIGN.md 2.4 item 6, 2.8; notes/launcher/RELEASE.md 7): a release with the SSX3+
 # launcher's update channel is a folder with manifest.txt, the signed envelope (release.sh --finish's
@@ -104,7 +101,8 @@ release_use() {
 # checks on all three. It goes into downloads/<id>@<seq>/, checked again there (what is served is what was checked),
 # then in use: the envelope and its three zips switch together with downloads/current (--no-use: added only, then
 # downloads-use <id>@<seq>). The site serves the envelope at /get/update/<channel> and the update zips by name with
-# a download key, from the folder current names at each request.
+# a download key, from the folder current names at each request. A 0.7.x release (one zip, no envelope) is refused
+# (round CU2: since 0.8.0 the update channel is in use, and its launchers would silently keep the newer release).
 
 # Today's checks on one zip: every member under TOP/, nothing disc-like, sizes within bounds, the CRCs.
 zip_checks() {
@@ -256,7 +254,7 @@ use_folder() {
 }
 
 downloads_add() {
-    local src=${1:?downloads-add DIR [--no-use] [--recovery]} name id want got d n use=yes recovery=no a
+    local src=${1:?downloads-add DIR [--no-use] [--recovery]} use=yes recovery=no a
     shift
     for a in "$@"; do
         case $a in
@@ -265,37 +263,12 @@ downloads_add() {
             *) die "downloads-add: unknown option $a" ;;
         esac
     done
+    # A 0.7.x release (one zip, no envelope) is refused: the update channel is in use since 0.8.0.
+    [ -f "$src/manifest.txt" ] || die "$src: no manifest.txt: a release needs its envelope and update zips" \
+        "(release.sh, the user's sign_release.sh, then release.sh --finish's seq-<N>/downloads/; a 0.7.x one-zip" \
+        "release is no longer taken; notes/launcher/RELEASE.md 7)"
     install -d -o root -g ssx3web -m 0750 $ROOT/downloads
-    if [ -f "$src/manifest.txt" ]; then
-        downloads_add_launcher "$src" "$use" "$recovery"
-        return
-    fi
-    # A 0.7.x release (one zip, no envelope): refused once the update channel is in use, whose launchers would
-    # otherwise silently keep the newer release.
-    [ -f "$(current_dir)/manifest.txt" ] && die "$src: no manifest.txt, and the update channel is in use: a release" \
-        "needs its envelope and update zips (release.sh --launcher, --finish; notes/launcher/RELEASE.md 7)"
-    n=$(find "$src" -maxdepth 1 -name 'ssx3-*.zip' -type f | wc -l)
-    [ "$n" = 1 ] || die "$src: expected one ssx3-<version>+<fork8>.zip, found $n"
-    name=$(basename "$(find "$src" -maxdepth 1 -name 'ssx3-*.zip' -type f)")
-    [[ $name =~ ^ssx3-([0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?\+[0-9a-f]{8})\.zip$ ]] \
-        || die "$name: not ssx3-<version>+<fork8>.zip"
-    id=${BASH_REMATCH[1]}
-    [ -f "$src/README.txt" ] || die "$src/README.txt: missing (the tester guide)"
-    sha_checks "$src" "$name" || die "$name: refused (above)"
-    got=$(sha256sum "$src/$name" | cut -d' ' -f1)
-    { zip_checks "$src/$name" "ssx3-$id" && guide_checks "$src/README.txt"; } || die "$name: refused (above)"
-    d=$ROOT/downloads/$id
-    [ -e "$d" ] && die "download $id exists (downloads-use $id serves it again)"
-    rm -rf -- "$d.tmp"
-    install -d -o root -g ssx3web -m 0750 "$d.tmp"
-    install -o root -g ssx3web -m 0640 "$src/$name" "$src/$name.sha256" "$src/README.txt" "$d.tmp/"
-    mv -T "$d.tmp" "$d"
-    if [ $use = no ]; then
-        echo "download $id added, not in use (downloads-use $id)"
-        return
-    fi
-    use_folder "$id"
-    echo "download $id added and in use on /get (sha256 $got)"
+    downloads_add_launcher "$src" "$use" "$recovery"
 }
 
 downloads_add_launcher() {
@@ -333,13 +306,10 @@ downloads_use() {
     [[ $id =~ ^[0-9A-Za-z.+@-]+$ && -d $ROOT/downloads/$id ]] || die "no download $id (ssx3-ops web downloads)"
     d=$ROOT/downloads/$id
     [ "$(current_dir)" = "$d" ] && { echo "download $id is in use already"; return 0; }
+    [ -f "$d/manifest.txt" ] || die "download $id has no envelope (a 0.7.x one zip): a rollback is a re-issue" \
+        "(release.sh --reissue OLD_ID; notes/launcher/RELEASE.md 1), never a switch back"
     for f in "$d"/*.zip; do sha_checks "$d" "$(basename "$f")" || die "download $id: a zip fails its sha256 (above)"; done
-    if [ -f "$d/manifest.txt" ]; then
-        envelope_checks "$d" "$(current_dir)" yes >/dev/null || die "download $id: refused (above)"
-    elif [ -f "$(current_dir)/manifest.txt" ]; then
-        die "download $id has no envelope and the update channel is in use: a rollback is a re-issue" \
-            "(release.sh --reissue OLD_ID; notes/launcher/RELEASE.md 1), never a switch back"
-    fi
+    envelope_checks "$d" "$(current_dir)" yes >/dev/null || die "download $id: refused (above)"
     use_folder "$id"
     echo "download $id in use"
 }
@@ -401,5 +371,5 @@ case $cmd in
     downloads-add) downloads_add "$@" ;;
     downloads-use) downloads_use "$@" ;;
     downloads) downloads ;;
-    *) sed -n '2,22p' "$0"; exit 2 ;;
+    *) sed -n '2,18p' "$0"; exit 2 ;;
 esac

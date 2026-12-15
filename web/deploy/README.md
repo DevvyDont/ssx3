@@ -96,15 +96,14 @@ back to that time; the hub's own log keeps every write regardless.
    `downloads-add`, `downloads-use` and `downloads`).
 2. **The WB6b release:** steps 3 and 4 of the first install (web.db migrates to version 4: the download counts).
    Until a build is added, `/get` says the download isn't available.
-3. **A build:** the game's release flow (OPS.md 12) copies a release's `ssx3-<version>+<fork8>.zip`, its `.sha256` and
-   `README.txt` into a folder on the box and runs `sudo ssx3-ops web downloads-add DIR`. It refuses a wrong name, a
-   checksum that differs, a member outside the zip's one top folder `ssx3-<id>/`, anything disc-like (disc images,
-   PS2 executables and modules, memory cards), oversized or too many members, and a guide that isn't short UTF-8
-   text; then `downloads/<id>/` (root:ssx3web 0750, files 0640) holds them and `downloads/current` names it. The site
-   reads it per request: no restart. The three newest builds stay.
+3. **A build:** since 0.8.0 a release is the launcher's: its folder and `downloads-add` are the next section's
+   (step 3 there). The checks on every zip: a wrong name, a checksum that differs, a member outside the zip's one top
+   folder, anything disc-like (disc images, PS2 executables and modules, memory cards), oversized or too many
+   members, and a guide that isn't short UTF-8 text are refused; `downloads/current` names the folder in use. The
+   site reads it per request: no restart. The three newest releases stay. A 0.7.x one-zip folder (no `manifest.txt`)
+   is refused.
 4. **Check it:** signed in, `/get` shows the build, its size and sha256, the guide and (when published) its patch
-   notes; the download's sha256 matches; the admin panel's account page shows the download.
-   **Rollback:** `sudo ssx3-ops web downloads-use OLD-ID` (`ssx3-ops web downloads` lists them). **Off:** set
+   notes; the download's sha256 matches; the admin panel's account page shows the download. **Off:** set
    `WEB_DOWNLOADS=false` in `/etc/ssx3/web.env` (kept by a rewrite), then `sudo ssx3-ops web restart`.
 
 ## The public site (round WB7b)
@@ -157,7 +156,7 @@ back to that time; the hub's own log keeps every write regardless.
 ## The SSX3+ launcher's download key and update channel (round LW, with release 0.8.0; in this order)
 
 The launcher (docs/launcher/DESIGN.md 2.4, 2.8; notes/launcher/RELEASE.md) links each PC on `/link` and downloads
-its updates from the site. Nothing changes for 0.7.x testers until the first launcher release is added.
+its updates from the site.
 
 1. **The website's release first:** steps 3 and 4 of the first install. web.db migrates to version 7 (the launcher's
    links and link requests: `download_links`, `link_codes`). New pages and endpoints: `/link`, the account page's
@@ -183,6 +182,6 @@ its updates from the site. Nothing changes for 0.7.x testers until the first lau
 4. **Rollback:** never a switch back (a launcher that saw a newer seq refuses an older one, and `downloads-use`
    refuses it too): `release.sh --reissue OLD_ID` on the main PC, the user signs it, `--finish`, then
    `downloads-add` of that `seq-<M>/downloads/` (a new folder `<old id>@<M>`). A 0.7.x folder (no envelope) is
-   refused by both verbs once the update channel is in use.
+   refused by both verbs.
 5. **Check it:** `curl -s https://<site>/get/update/alpha | head -1` reads `ssx3plus-envelope 1`; signed in, `/get`
    shows the first-install zip; a test PC's launcher links on `/link` and updates.
