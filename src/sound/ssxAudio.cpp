@@ -873,6 +873,7 @@ extern "C" void cSSXAudio_ResumeAudio(cSSXAudio* self);
  */
 void cSSXAudio::Update(float dt)
 {
+    PC_HOOK(snd_update, this); // PC: a monster trick's speech faded out (pc/monstertricks.cpp)
     if (::PlayThunder() != 0)
         cSSXAudio_PlayThunder(cAudioInterface_bxAudio(), 0.0f);
     cController_Update(((char*)this), dt);

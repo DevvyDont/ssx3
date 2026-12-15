@@ -663,6 +663,12 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                         break;
                     case 0x32:
                         if ((currRenderFlags & 0x100000) && pCurrRiderInfo->f88 == 5) {
+                            // PC: subtle monster tricks: the words in the trick name's overlay, not this picture in
+                            // the middle (pc/monstertricks.cpp)
+                            if (PC_HOOK_HANDLED(monster_trick_hud, (struct cOVStateHUD1P*)vself,
+                                                (struct tHUDDef*)pHUDDef, (int)RiderIndex, p,
+                                                (struct cRiderMetrix*)RiderMetrix))
+                                break;
                             t2Vector startPos;
                             t2Vector pos;
                             t2Vector size;

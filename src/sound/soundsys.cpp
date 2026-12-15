@@ -9823,6 +9823,7 @@ void cSSXAudio::SpeakArcadeUberMilestone(cRider* obj, int ev)
     if (cSSXAudio_ReplayMode(this) != 0) return;
     if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8499, 0, 0xC, 0, 0, 0.0f) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8499), 1, ev);
+        PC_HOOK(arcade_milestone, ev); // PC: a monster trick's speech, cut short (pc/monstertricks.cpp)
     }
 }
 #endif

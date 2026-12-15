@@ -3633,6 +3633,7 @@ int cSpeechSys::PlayEvent(int playArgs)
                 if (mCallbackInstance == i) {
                     (mCallback)(handle);
                 }
+                PC_HOOK(speech_play, i, playArgs, handle); // PC: a monster trick's speech (pc/monstertricks.cpp)
                 return handle;
             }
         }

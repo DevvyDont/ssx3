@@ -745,6 +745,22 @@ PC_HOOK_DECL_INT(audio_duck, (struct cSSXAudio* audio, int mask, float level));
 struct cObjNode;
 PC_HOOK_DECL_INT(bucket_update, (struct cObjNode* node, void* next, int index));
 PC_HOOK_DECL(objnode_life, (struct cObjNode* node, int alive));
+/* Round MT (fork issue #86; pc/monstertricks.cpp): subtle monster tricks (the setting subtle_monster_tricks).
+ * arcade_milestone (cSSXAudio::SpeakArcadeUberMilestone, its speech event 8499 queued: @p ev 8 for a monster trick,
+ * 1 and 2 the other uber milestones); speech_play (cSpeechSys::PlayEvent, a speech started on instance @p instance:
+ * @p event the speech driver's event, @p handle the stream request's); snd_update (cSSXAudio::Update, first: each
+ * frame, before the streams' volumes are applied) fades a monster trick's speech out before its voice-over.
+ * monster_trick_hud (host/drafts/cOVStateHUD1P_onRender2D.cpp: the HUD effect 50's MONSTER TRICK picture, at its
+ * progress @p p): nonzero, drawn instead: the words in the trick name's overlay. */
+struct cSSXAudio;
+struct cOVStateHUD1P;
+struct tHUDDef;
+struct cRiderMetrix;
+PC_HOOK_DECL(arcade_milestone, (int ev));
+PC_HOOK_DECL(speech_play, (int instance, int event, int handle));
+PC_HOOK_DECL(snd_update, (struct cSSXAudio* audio));
+PC_HOOK_DECL_INT(monster_trick_hud, (struct cOVStateHUD1P* hud, struct tHUDDef* defs, int riderIndex, float p,
+                                     struct cRiderMetrix* metrix));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

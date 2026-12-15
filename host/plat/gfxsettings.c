@@ -76,6 +76,7 @@ static const sFixedRow kFixedRows[] = {
     FIXED("vsync", kOnOff),             FIXED("frame_smoothing", kOnOff), FIXED("ps2_30fps_lock", kLock30),
     FIXED("background_fps", kBackground), FIXED("ui", kUi),               FIXED("ui_width", kUiWidth),
     FIXED("ui_images", kUiImages),      FIXED("perf_overlay", kOffOn),    FIXED("intro_movies", kOnOff),
+    FIXED("subtle_monster_tricks", kOnOff),
     FIXED("cutscene_letterbox", kCutsceneLetterbox), FIXED("antialiasing", kAntialiasing),
     FIXED("upscaling", kUpscaling),     FIXED("upscaling_quality", kUpscalingQuality),
     FIXED("sharpening", kSharpening),   FIXED("dlss_preset", kDlssPreset),

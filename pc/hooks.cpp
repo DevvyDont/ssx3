@@ -59,6 +59,7 @@
 // net_podium, net_podium_load, net_podium_anchor (pc/net/podium.cpp, rounds PO and MP).
 // net_heat_standings, net_heat_standings_focus (pc/net/match.cpp, round HR).
 // net_tracker_rider (pc/net/spectate.cpp, round SU).
+// arcade_milestone, speech_play, snd_update, monster_trick_hud (pc/monstertricks.cpp, round MT).
 // Hooks shared by several features dispatch here: tick_input and tick_end.
 #include "net/format.h"
 #include "net/jampickups.h"
