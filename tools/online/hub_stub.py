@@ -41,7 +41,10 @@ Round OL1b (docs/online/HUB.md section 25): a lobby's settings carry `rules` (fo
 heat_score best / total, race_score points / time, contact 0 / 1, Free Ride's start, session, finish), fitted to the
 course's event (rules_fit) and written into the race descriptor (rules_lines): round OL1a's keys are held back and
 logged once a server refuses one (server_keys; that server starts again without them); Jam is refused at the start
-by a race server before round OM1b (its exe's refusal). A
+by a race server before round OM1b (its exe's refusal). Round HB3 (fork issue #82): a Race on the backcountry
+(Happiness, Ruthless, The Throne) starts with the drop-in ("dropin 1": MODES_ONLINE.md 16.6) when the race server's
+drop-in is HB3's (its exe's DROPIN_MARK) and every human's client is the race server's build (Race.dropin_lines);
+--no-dropin leaves it out. A
 Showoff lobby holds two (a third's join: 409 full); POST /v1/lobbies/{id}/end (the host): the race server's end
 command (--end-command, a line of its SSX3_CTL file; exit after --end-grace s), race.results' outcome "ended". Quick
 Match takes {mode (0 race, 1 Slopestyle, 2 Big Air, 3 Super Pipe), format} and plays the defaults (rules_default).
@@ -489,6 +492,37 @@ def auth_self_test():
         check(f"ubers: the descriptor's lines (none while a client sent none, or for the defaults, or for a server "
               f"before DS) {lines}", lines == [[], ["ubers 0 2 2 3 3 2 10"],
                                                ["ubers 0 2 2 3 3 2 10", "ubers 1 5 4 3 2 10 2"], []])
+        # round HB3 (fork issue #82): the drop-in start, only on the backcountry's Race, with a race server whose
+        # drop-in is HB3's and every human's client on that server's build
+        keep, port, sb = dict(SERVER_KEYS), S.port, "0.8.2-alpha+0000ab3c"
+        SERVER_KEYS.update(dropin=True, builds={sb})
+        builds = [a.build for a in two]
+        for a in two:
+            a.build = sb
+
+        def has(track, rules=None):
+            r = Race(two, track, None, rules)
+            S.next_race -= 1
+            return "dropin 1" in r.descriptor().splitlines()
+        got = [has(dict(bc, mode=0)), has(dict(bc, location=14, mode=0)), has(dict(bc, location=16, mode=0)),
+               has(dict(bc, mode=1)), has(dict(bc, mode=4)), has(dict(bc, location=0, mode=0)),
+               has(dict(bc, mode=0, type="marathon"))]
+        two[1].build = "0.8.1-alpha+aac82203"
+        got.append(has(dict(bc, mode=0)))
+        two[1].build = sb
+        SERVER_KEYS["dropin"] = False
+        got.append(has(dict(bc, mode=0)))
+        SERVER_KEYS["dropin"], ARGS.no_dropin = True, True
+        got.append(has(dict(bc, mode=0)))
+        ARGS.no_dropin = False
+        SERVER_KEYS.clear()
+        SERVER_KEYS.update(keep)
+        for a, b in zip(two, builds):
+            a.build = b
+        S.port = port
+        check(f"drop-in: dropin 1 on the backcountry's Race (15, 14, 16) only; not a Jam, Free Ride, a front-country "
+              f"Race, a Marathon; not with a client of another build, a server without HB3's drop-in or --no-dropin "
+              f"{got}", got == [True, True, True] + [False] * 7)
         check("backcountry: a Race's descriptor with AI riders on (path 2, mode 0, event 0, 4 AI) and a Jam's (mode 6, "
               "event 5, no AI)",
               all(x in texts[0] for x in ("location 15", "path 2", "mode 0", "event 0", "ai 4", "riders 6"))
@@ -1925,6 +1959,9 @@ def rules_log(r, event):
 
 
 SERVER_KEYS = {}
+DROPIN_MARK = b"riders leave the hold"      # round HB3: in a race server whose drop-in launches the riders forward
+# round HB3: a build id (host_build.py's: VERSION[.dev]+<fork8>[.local]) as the exe holds it, NUL-terminated
+BUILD_ID_IN_EXE = re.compile(rb"(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?\+[0-9a-f]{8}[0-9A-Za-z.]*)\x00")
 
 
 def server_keys():
@@ -1932,7 +1969,9 @@ def server_keys():
     refuses one (the descriptor's parser refuses a key it does not know: "unknown key" in its log, before round OL1a):
     then they are held back (logged) and that race's server starts again (Race.refused_rules). Jam: the exe's own
     refusal ("format jam is not available yet", round OM1a) means it does not run Jam (round OM1b's). Round SJ: an
-    exe with OLD_JAM_REFUSAL takes a Jam of 2-6 humans only ("jam_two": lineups())."""
+    exe with OLD_JAM_REFUSAL takes a Jam of 2-6 humans only ("jam_two": lineups()). Round HB3: "dropin" (the exe's
+    DROPIN_MARK) and "builds", the build ids the exe holds (its own: a client of that build sends it as
+    X-SSX3-Build)."""
     if not SERVER_KEYS:
         try:
             exe = open(ARGS.exe, "rb").read() if ARGS.exe else b""
@@ -1943,6 +1982,9 @@ def server_keys():
         SERVER_KEYS["jam_two"] = OLD_JAM_REFUSAL in exe      # round SJ: a server before SJ: a Jam of 2-6 only
         SERVER_KEYS["ubers"] = UBERS_MARK in exe             # round DS: the descriptor's ubers lines
         SERVER_KEYS["tracks"] = TRACK_MARK in exe            # round TN: the descriptor's track line (Track Packs)
+        SERVER_KEYS["dropin"] = DROPIN_MARK in exe           # round HB3: the drop-in start as 0.8.2 rides it
+        # round HB3: its build id (not pc/net/nettest.cpp's input log's 0.0.0-test+00000000)
+        SERVER_KEYS["builds"] = {m.decode() for m in BUILD_ID_IN_EXE.findall(exe) if not m.startswith(b"0.0.0-")}
         log(f"race server: Jam {'runs' if SERVER_KEYS['jam'] else 'not available yet (round OM1b)'}"
             + (" (2-6 humans: a race server before round SJ)" if SERVER_KEYS["jam_two"] else ""))
     return SERVER_KEYS
@@ -3232,6 +3274,7 @@ class Race:
         if held:
             log(f"race {self.id}: held back from the descriptor (this race server does not take them yet): "
                 f"{'; '.join(held)}")
+        lines += self.dropin_lines(row, mode)
         if row is not None:                     # round TO: the track line (SESSION.md 38): every machine checks it
             lines.append(f"track {row['game']} {row['engine']} {PACK_WORLDS.get(self.event, 'race')} {row['hash']}")
         for s in range(6):                      # loopback_race.sh's slot lines: humans' characters and names
@@ -3249,6 +3292,27 @@ class Race:
                 lines.append(f"look {s} " + " ".join(str(i) for i in look[:LOOK_MAX]))
         lines += self.uber_lines()
         return "\n".join(lines) + "\n"
+
+    def dropin_lines(self, row, mode):
+        """Round HB3 (fork issue #82; MODES_ONLINE.md 16.6): the drop-in start, "dropin 1", for a Race (mode 0) on the
+        backcountry (an SSX 3 track at 14-16; ROW: its Track Packs row, None), and only when every machine rides it
+        alike: the race server's drop-in is HB3's (its exe's DROPIN_MARK: 0.8.1's had another, a build before 0.8.1
+        none and refuses the key) and every human's client is the race server's build (its X-SSX3-Build among the exe's
+        build ids; the server refuses another build's CONNECT too). An HTTP-only test human (hub_bots.py's "bot")
+        leaves it out. The game itself takes it in the first heat with the helicopter's opening only."""
+        if (ARGS is not None and getattr(ARGS, "no_dropin", False)) or self.event != "race" or mode != 0 \
+                or row is not None or int(self.track.get("location", -1)) not in BACKCOUNTRY:
+            return []
+        keys = server_keys()
+        others = [a.build for a in self.humans if a.build not in keys.get("builds", ())]
+        if not self.humans:
+            return []
+        if not keys.get("dropin") or others:
+            log(f"race {self.id}: the gate start (no drop-in): "
+                + ("the race server's exe has no drop-in of round HB3" if not keys.get("dropin")
+                   else f"a client of another build than the race server's: {', '.join(sorted(set(others)))[:120]}"))
+            return []
+        return ["dropin 1"]
 
     def uber_lines(self):
         """Round DS (SESSION.md section 37): each human's career uber tricks of the rider assigned ("ubers <slot> v x
@@ -8078,6 +8142,8 @@ def main():
                     help="ms after the first rider is loaded before the late ones start on AUTO (default 60000; "
                          "round OL4: sooner once every load not done has stalled)")
     ap.add_argument("--builds", default="", help="the X-SSX3-Build ids accepted, comma-separated (default: any)")
+    ap.add_argument("--no-dropin", action="store_true",
+                    help="round HB3 (fork issue #82): the backcountry's Race starts at the gate, not with the drop-in")
     ap.add_argument("--data", default="", help="the X-SSX3-Data hashes accepted, comma-separated (default: any)")
     ap.add_argument("--lobby-max", type=int, default=6, help="a lobby's members (tests: a full lobby sooner)")
     ap.add_argument("--member-timeout", type=float, default=30,

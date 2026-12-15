@@ -1,9 +1,10 @@
-// pc/net/dropin.cpp: the backcountry Race's drop-in start, an experiment (rounds HB and HB2, 2026-12-15; fork issue
-// #82; docs/online/MODES_ONLINE.md section 16.6). Off by default: the descriptor's "dropin 1" turns it on for a Race
-// on the backcountry (Happiness, Ruthless, The Throne: locations 14-16) that opens with the helicopter
-// (pc/net/intro.cpp), in its first heat; SSX3_NET_DROPIN=1 on the machine that makes the descriptor (a race server's,
-// an offline run's) adds the key. Every other start (the gate races, the trick events, the Marathon, Free Ride, later
-// heats, offline modes) never reaches this code.
+// pc/net/dropin.cpp: the backcountry Race's drop-in start (rounds HB, HB2 and HB3, 2026-12-15; fork issue #82;
+// docs/online/MODES_ONLINE.md section 16.6). The descriptor's "dropin 1" turns it on for a Race on the backcountry
+// (Happiness, Ruthless, The Throne: locations 14-16) that opens with the helicopter (pc/net/intro.cpp), in its first
+// heat: since 0.8.2 the online hub writes it for every backcountry Race whose race server and clients all ride this
+// drop-in (tools/online/hub_stub.py, Race.dropin_lines); SSX3_NET_DROPIN=1 on the machine that makes the descriptor (a
+// race server's, an offline run's) adds the key too. Every other start (the gate races, the trick events, the
+// Marathon, Free Ride, later heats, offline modes) never reaches this code.
 //
 // Today (the switch off) the helicopter's drop plays before the load barrier, on each machine at its own pace; the
 // riders then line up at the backcountry's gate (the event's restart) and the countdown runs there, its forward / back
@@ -20,7 +21,7 @@
 //    spot, in the air as cRider::initAlways starts the career's backcountry drop-off (the air cycle, MS_Air,
 //    CS_NaturalAir, a takeoff): at each tick's end (PcNetDropInTickEnd) and at once when the event start's or the
 //    gate's restart stands it at the gate (hook rider_reset), so the gate's stance is never drawn; at the gate's
-//    opening the hold ends and the riders fall (round HB2);
+//    opening the hold ends and the riders fall (round HB2), launched forward at the gate's plain push (round HB3);
 //  - as drawn (presentation only) the course's frames before GO! show no UI and the pre-event's paused frames keep
 //    the last frame's camera (PcNetDropInRenderViews / Top): one cut from the helicopter to the riders in the air.
 // The race's start, the riders' spawn and the countdown are simulation state, the same on every machine (the
@@ -32,6 +33,7 @@
 #include "pc_hook.h"
 
 #include "ai/ai.h"
+#include "ai/airpredictor.h"
 #include "ai/rider.h"
 #include "ai/riderhandler.h"
 #include "animation/rideranimbase.h"
@@ -75,6 +77,11 @@ enum {
 };
 
 const float kDropHeight = 300.0f;   ///< cm above the snow at the start spot (the career's drop-off: 3,000)
+const float kLaunch = 555.5555419921875f;   ///< cm/s along the rider's front as the hold ends: the gate's plain
+                                            ///< launch (cGateControl::doGateRock's floor, a push without a timed
+                                            ///< rock: 20 km/h)
+const float kAirTerminal = 3333.33349609375f;   ///< the air predictor's terminal speed at a takeoff
+                                                ///< (cAirMotion::gainFocus)
 
 struct State {
     int lastLog;                    ///< the race tick of the last drop log (one per tick)
@@ -114,12 +121,17 @@ int UpdatesLeft(void)
 }
 
 /**
- * Rider @p r's start spot, as cRider::initPath stands it at the gate: its start point (type 1, its AI index) moved
- * along the start direction by its gate offset. A pure function of the course's data.
+ * Rider @p r's start spot, as cRider::initPath stands it at the gate: its start point (type 1, its AI index; hook
+ * freeroam_spawn's pick, as initPath's: riders 2-5 on the backcountry gate's row beside the course's two spots,
+ * pc/net/format.cpp PcNetGateSpawn) moved along the start direction by its gate offset. A pure function of the course's
+ * data. (Round HB2 took the start point without the hook: the backcountry has two, so riders 1-5 were held on one spot,
+ * inside each other, and bumped apart as they landed.)
  */
 void Spot(cRider* r, t4Vector* pos, float dir[2])
 {
-    const tPathStartpoint* p = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, r->mAIIndex);
+    tPathStartpoint* sp = (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, r->mAIIndex);
+    PcHook_freeroam_spawn(r, &sp);
+    const tPathStartpoint* p = sp;
     const float off = r->getStartGateHorizOffset();
     pos->x = p->Pos.x + p->Dir.x * off;
     pos->y = p->Pos.y + p->Dir.y * off;
@@ -133,9 +145,14 @@ void Spot(cRider* r, t4Vector* pos, float dir[2])
  * Holds rider @p r kDropHeight above the snow at its start spot, in the air as the career's backcountry drop-off
  * starts it (cRider::initAlways: the air cycle, MS_Air, CS_NaturalAir, a takeoff): cRider::putAt each held tick (its
  * velocity 0, its pose the air cycle's first, the chase camera snapped behind it), the states and the takeoff when
- * the game has just stood it at the gate (the event start's and the gate's restart).
+ * the game has just stood it at the gate (the event start's and the gate's restart). In the hold's last tick
+ * (@p leave) the rider also gets the gate's launch as cGateControl::doGateLaunch gives it, its velocity kLaunch along
+ * its front (its matrix's row 1, which putAt has just set: the start direction, tilted to the snow below), and its
+ * flight starts from there as cAirMotion::gainFocus starts one (the air predictor launched from its position and
+ * velocity: the air motion moves the rider along the predictor's path, not by its velocity): the next tick, the gate's
+ * opening, it leaves the hold moving forward, a jump onto the slope rather than a fall straight down.
  */
-void Hold(cRider* r)
+void Hold(cRider* r, int leave)
 {
     t4Vector pos;
     float dir[2];
@@ -146,6 +163,14 @@ void Hold(cRider* r)
         r->setMotionState(MS_Air);
         r->setControlState(CS_NaturalAir);
         (void)cRiderMetrix_evTakeoff(r->mMetrix, 0, 0);
+    }
+    if (leave) {
+        const t4Vector& f = r->mMatrix.row[1];
+        r->mVelocity.x = f.x * kLaunch;
+        r->mVelocity.y = f.y * kLaunch;
+        r->mVelocity.z = f.z * kLaunch;
+        r->mVelocity.w = 0.0f;
+        r->mAirPredictor->startLaunchIntoAir(r->mPosition, r->mVelocity, kAirTerminal);
     }
 }
 
@@ -197,9 +222,13 @@ extern "C" void PcNetDropInTick(struct cGame* game, int tick)
             inAir++;
     s.dropTick = tick;
     const cRider* r = ai->Riders[0];
-    HostLog("race", "drop-in: the gate opens at race tick %d (game flow %d); %d riders fall from %.0f cm above their "
-            "spots (rider 0 at %.0f, %.0f, %.0f)", tick, game->mCurrentStateID, inAir, (double)kDropHeight,
-            r ? (double)r->mPosition.x : 0.0, r ? (double)r->mPosition.y : 0.0, r ? (double)r->mPosition.z : 0.0);
+    // (the hub's DROPIN_MARK, tools/online/hub_stub.py, is this line's "riders leave the hold": a race server with it
+    // rides round HB3's drop-in)
+    HostLog("race", "drop-in: the gate opens at race tick %d (game flow %d); %d riders leave the hold %.0f cm above "
+            "their spots at %.0f cm/s along their fronts (rider 0 at %.0f, %.0f, %.0f, moving %.0f, %.0f, %.0f)", tick,
+            game->mCurrentStateID, inAir, (double)kDropHeight, (double)kLaunch, r ? (double)r->mPosition.x : 0.0,
+            r ? (double)r->mPosition.y : 0.0, r ? (double)r->mPosition.z : 0.0, r ? (double)r->mVelocity.x : 0.0,
+            r ? (double)r->mVelocity.y : 0.0, r ? (double)r->mVelocity.z : 0.0);
 }
 
 /**
@@ -232,7 +261,7 @@ extern "C" void PcNetDropInTickEnd(struct cGame* game)
         return;
     for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++)
         if (ai->Riders[i])
-            Hold(ai->Riders[i]);
+            Hold(ai->Riders[i], tick == base + kCountdown - 1);
     if (game->LoadIndicator)
         game->LoadIndicator->Hide(2);
     if (!s.holdLogged && !PcRollbackResimulating()) {
@@ -382,7 +411,7 @@ extern "C" void PcHook_rider_reset(struct cRider* rider)
         return;
     for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++)
         if (ai->Riders[i] == rider) {
-            Hold(rider);
+            Hold(rider, PcRaceTick() == base + kCountdown - 1);
             return;
         }
 }
