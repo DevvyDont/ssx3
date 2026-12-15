@@ -1623,7 +1623,8 @@ The peak tables (`kPeakRaceLocations` 0x4781D0, `kPeakFreestyleLocations` 0x4786
   `mode` names its event (0 Race, 1 Backcountry, else Free Ride: old lobbies stay Free Ride). The stub:
   `EVENT_CODES["bcjam"] = (6, 5)`, the Race's locations include 14-16, `course_events`, `track_problem` (the track's
   mode must name the event), `descriptor_problem`, presets `bcrace`, `bcjam`, `bcjam-showoff`; a Race keeps its AI
-  fill. Quick Match unchanged (the backcountry is private lobbies only). `SSX3_HUB_TEST` rules take
+  fill. *(Round HUI, fork issue #83: the backcountry's Race starts with its AI riders off, the host can turn them on:
+  online/HUB.md 49.1.)* Quick Match unchanged (the backcountry is private lobbies only). `SSX3_HUB_TEST` rules take
   `event=race|bcjam|freeride` after `loc`.
 - **Commits** (fork, local, on RJ's d7255329): dff4e911 the game side, b96b2a54 the lobby and the hub.
 

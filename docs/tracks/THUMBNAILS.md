@@ -97,16 +97,18 @@ developer's own (`thumbcams.txt`), the track's JSON, the built-in table.
    preview (the large slot). A course with no thumbnail yet keeps the disc's loading picture in the Track Packs panel
    and the browser's empty box. **Round LU (fork issue #77; online/HUB.md 48.3):** the online lobby's race card,
    Match found, the loading screen and the results on the way back show a pack course's thumbnail whole (the large
-   slot, `PcHubUiCoursePicture`), else their empty box.
+   slot, `PcHubUiCoursePicture`), else their empty box. **Round HUI (fork issue #84; online/HUB.md 49.2):** the
+   hub's leaderboards (the Records tab's list of boards) show a Track Packs board's course by its engine
+   (`PcUiThumbImage`, halved, as the browser's cards); they asked for location 22's picture, which SSX 3 has not.
 
 ## 4. When the game makes them: the thumbnails' run
 
-- **Who starts it:** the Track Packs menu and the online track browser, each frame (`PcPackmanThumbs`): once after
-  the packs change (start, a conversion's end), when a mounted course with a camera or a picture has no current
-  thumbnail, the game starts itself again, hidden: `SSX3_THUMBS=stale`, the debug front end (no title or menus), no
-  sound or movies, its own save folder (`<TrackPacks>/thumbrun`: the player's settings, memory cards and sign-in are
-  never touched), the same disc and packs (`SSX3_PACKS_DIR`); a developer's frame dumps, pad script and web
-  pictures are not passed on.
+- **Who starts it:** the Track Packs menu, the online track browser and (round HUI) the hub's leaderboards while they
+  list a Track Pack's boards, each frame (`PcPackmanThumbs`): once after the packs change (start, a conversion's end),
+  when a mounted course with a camera or a picture has no current thumbnail, the game starts itself again, hidden:
+  `SSX3_THUMBS=stale`, the debug front end (no title or menus), no sound or movies, its own save folder
+  (`<TrackPacks>/thumbrun`: the player's settings, memory cards and sign-in are never touched), the same disc and
+  packs (`SSX3_PACKS_DIR`); a developer's frame dumps, pad script and web pictures are not passed on.
 - **What it does:** for each stale course a one-rider race of the camera's world (the descriptor as
   tools/online/track_check.sh writes it; the course's content hash), the camera held from the race's tick 30, 50 frames
   for the stream and the levels of detail, one capture, the files (section 3), the race left; then it exits (0: all

@@ -3015,7 +3015,8 @@ lobby's settings.
   slots, as before). hub_check's rules check compares the stub's "AI riders" with the descriptor's `ai` (on: 6 -
   humans; off: 0). SSX3_HUB_TEST's `rules:` takes `ai=0|1`. The lobby settings page's older row "Empty Slots" (AI
   riders / Empty: the lobby's `empty_slots`, which the stub still honours) did the same lobby-wide; it is gone, so the
-  rule is the one control (pc/hub/hubpages.cpp; the lobby's "Open slots" line follows the rule).
+  rule is the one control (pc/hub/hubpages.cpp; the lobby's "Open slots" line follows the rule). *Round HUI (fork
+  issue #83, section 49.1): off by default on the backcountry's Race; the host's choice holds for the lobby.*
 - **End Match (#45).** The private lobby host's pause menu row reads "End Match" (the other rows' case: Return,
   Options, Quit), not "END MATCH". Its PDA icon was Quit's hexagon (option 13 shares hexicon with option 5 in
   gMenuItemIcons), so the one hexagon group went to Quit's row and End Match's row had none; option 13 now uses
@@ -3854,3 +3855,96 @@ about 5 units. The card's size and the grids are unchanged.
 - **The cards** (fork issue #78): the Track Packs menu and the online browser at 1920 x 1080, 2560 x 1080 and
   1440 x 1080: the line under the name inside the card, clear of the cut corner, on every card; before (16:9) the
   first letter on the cut (Ruthless Ridge's "Race", SSX (2000)'s "3 modes").
+
+## 49. HUI: the backcountry Race's AI riders, the leaderboards' pack thumbnails, Start event (round HUI, 2026-12-15)
+
+Three fixes from the user's 0.8.0 play test (fork issues #83, #84, #85); fork commits d6618f16 .. 5db84039 (on
+3ddf799b; renumbered at landing).
+
+### 49.1 A backcountry Race lobby starts with AI riders off (fork issue #83; pc/hub, tools/online/hub_stub.py)
+**How the AI riders rule was kept (round PM, section 38):** per lobby on the hub (`settings.rules.ai`, fitted to the
+event: only a race takes AI riders), set by the host's client, which sends the whole rules with every change. The
+client reset the rules to the event's defaults when the event changed (a race and a trick event, Free Ride), so the
+AI riders came back on whenever a race was picked again, the host's Off lost; the backcountry's Race (Happiness,
+Ruthless, The Throne at 14-16) and a course's Race are one event (Race), so the rule carried over between them. The
+next lobby started from the last lobby's settings in this session (Create Lobby's remembered choices); the save's
+`lobby_rules` line has no `ai` field, so after a restart the rule was read back uninitialized (in practice on).
+**Now:**
+- **The default follows the track** (`PcHubRulesAiDefault`): on for a race on a course (SSX 3's and Track Packs'),
+  off for the backcountry's Race (a 1v1 in the 2003 game; MODES_ONLINE.md 16), none for the other events.
+- **The host's choice holds for the lobby** (`PcHubLobbyAi`, `PcHubLobbySetAiChoice`): the Rules sheet's AI riders
+  row records it with the lobby's id and code; every later pick in that lobby (the browser, its pop-out, the Rules'
+  Mode and Location rows) takes it, whatever the track and across other events (Free Ride, a Jam, then a race
+  again: the host's value). Until the host chooses, each pick takes the new track's default. It is not saved and not
+  carried into the next lobby: Create Lobby starts at its track's default (`PcHubLobbyCreate`).
+- The Rules sheet's Mode row help for the backcountry's Race says "AI riders only if the host turns them on" (a
+  Marathon run's: "no AI riders"); the race card's line and the open slots ("Stays empty") follow the rule as before.
+- `SSX3_HUB_TEST`'s `rules:` takes the lobby's rule unless it names `ai=` (then that is the host's choice).
+- The hub's lines without `ai` (an older service) read the track's default; `Load` starts the save's lobby rules
+  from the defaults (the uninitialized `ai`).
+- **The hub (hub_stub.py):** `rules_default(event, fmt, location)` gives the same default (the service's own: presets
+  such as `bcrace`, a Race object without rules, a client that sends no `ai`); every client sends its `ai`, so the
+  hub keeps whatever the host's client sends. **Versions:** the client alone fixes the issue with today's hub; the
+  hub's change keeps the service's defaults in step and ships with the next release's hub (with 49.3's texts). A
+  0.8.0 client on the new hub still sends its `ai` (on): unchanged for it.
+- **Open:** a rider who takes the lobby over as host has made no choice yet: their next pick takes the new track's
+  default (carrying the choice in the lobby's rules would need a protocol field).
+
+### 49.2 The leaderboards' Track Packs courses show their thumbnails (fork issue #84; pc/hub/hubrecords.cpp)
+**The cause:** the Records tab's picker (the boards' list on the left; the lobby's board sheet has no list) asked
+for each row's picture by location (`PcUiCourseThumb`: SSX 3's COURSPIC.BIG, locations 0-16). A Track Packs board is
+location 22 and carries its course's `engine` (the API's board, round TO), so SSX Tricky's and SSX (2000)'s rows
+kept the empty box.
+**The fix:** a board with an engine shows its course's thumbnail (`PcUiThumbImage`, the small slots: the one the
+game made on this PC from the player's disc, THUMBNAILS.md, as the track browser's card); a Track Packs "peak"
+(SSX Tricky, SSX (2000)) starts the thumbnails' run when one is missing (`PcPackmanThumbs`, as the browser and the
+Track Packs menu do) and reads them in as they come. A course this PC has no thumbnail for (its pack not added, the
+run not done yet) keeps the empty box. The board panel on the right has no picture (unchanged).
+
+### 49.3 The start button says Start event (fork issue #85; pc/hub, tools/online/hub_stub.py)
+The host's button read "Start race" for every event. It reads **"Start event"** ("Start event  (waiting for
+NAME)"), in the lobby's sentence case (Change track, Leave lobby, End match); the old h1 pages (`online_ui = h1`)
+"Start Event" in theirs. The other texts every event shows that named the race (the event may be a Jam, a Showoff,
+Free Ride or a trick event):
+
+| Where | Before | After |
+|---|---|---|
+| lobby: Ready's help | Tell the host you are set to race. | Tell the host you are set to ride. |
+| lobby: a guest's prompt bar | The host picks the track and starts the race. | ... starts the event. |
+| lobby: the Rules sheet's subtitle | Every rider sees these on the race card. | Every rider sees these in the lobby. |
+| lobby and hub: the rejoin button | Rejoin race; "Your race is still on ..."; hub: "Race N is still on ..." | Rejoin event; "Your event is still on ..." (no race number) |
+| lobby and hub: a refused rejoin | That race is over. | That event is over. |
+| Quick Match's vote (button, prompt) | Race again | Ride again (Quick Match runs the trick events too) |
+| Match found's prompt | No accept step: the race loads by itself. | ... the event loads by itself. |
+| hub: the online line | N riders - N races | N riders - N events |
+| hub: errors | Update the game to race online; "... what SSX 3 Online races with" | ... to play online; "... what SSX 3 Online uses" |
+| hub: the Riders rule | Each online race gives you ... | Each online event gives you ... |
+| loading screen, a late join | Joining the race...; Caught up - in the race | Joining the event...; Caught up - in the event |
+| failure popups | Race called off / did not start / over; ... so the race ended ...; Rejoin Race | Event called off / did not start / over; ... so the event ended ...; Rejoin event |
+| h1 pages | Start Race, Rejoin Race, No race to rejoin, "Start the race." | Start Event, Rejoin Event, No event to rejoin, "Start the event." |
+| play.sh's restart prompt (ssx3.bat) | Rejoin Race, if your race is still on | Rejoin event, if your event is still on |
+| the hub's refusals (hub_stub.py) | That race is over.; That lobby is racing. Try again after the race.; The race is starting.; The race is under way. | That event is over.; That lobby's event is under way. Try again after it.; The event is starting.; The event is under way. |
+
+Kept: "race server" (the server's name for every event), the texts only a race shows (the AI riders help, the
+race tips on the loading screen, Quick Match's Race tile, "NEXT RACE" on a race's card), the logs (the tests read
+them).
+
+### 49.4 Checks (round HUI)
+- **Gates** (rebased on 3ddf799b): elf_check byte-identical; fmt 0 short; pun_check 91 283 55 0 1; override_check 0
+  findings (26 overrides, 202 hooks); the determinism audit at -O0 and -O2, both host binaries: 0 findings; trap 0;
+  ODR 0 outside the baselines (-O0 4 of 4, -O2 5 of 9); ctor_order OK; the win32 and Linux builds link at -O0 and -O2.
+  Nothing the simulation reads changed (the hub's rules, its menus and texts: the race's `ai` is the lobby's rule as
+  since round PM), so no classic race or sync test. `hub_stub.py --self-test`: every suite OK, with the new checks
+  (the fit over locations 0, 7, 14, 15, 16, 22: AI 1 1 0 0 0 1; the `bcrace` preset off; a host's `ai=1` at 14 kept;
+  a backcountry Race with no rules: 2 riders).
+- **Linux runs** (the made-up hub, `SSX3_ONLINE_HUB=fake`, software back end; the base's build and this round's):
+  - Happiness, the Rules sheet's Mode row to Race: before "AI riders On" (the card "AI riders fill open slots", each
+    open slot "AI rider at the start"); after "Off" ("Open slots stay empty", the slots "Stays empty");
+  - the host turns the AI riders over, picks Free Ride, then Race again: before the host's Off lost (On again);
+    after the host's On held (the log's `the host's AI riders choice: on (held for this lobby)`);
+  - Create Lobby with Happiness's Race remembered (a seeded save): before On, after Off;
+  - an R&B Slopestyle Jam lobby: the button "Start race (waiting for NAME)" / "Start race" before, "Start event
+    (waiting for NAME)" / "Start event" after.
+- **Leaderboards** (the stub on loopback with the packs converted from the user's discs and their thumbnails made on
+  this PC; 55 boards): the SSX Tricky and SSX (2000) peaks show every course's thumbnail; the base's build the empty
+  box on every pack row. SSX 3's peaks unchanged.
