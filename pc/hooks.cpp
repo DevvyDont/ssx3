@@ -56,6 +56,7 @@
 // sun_place, sun_flare (pc/framerate.cpp, round F2).
 // track_sun (pc/tracks/sun.cpp, round SUN).
 // start_sequence, track_intro (pc/net/intro.cpp, round IS).
+// countdown_beep, nis_skip_prompt (pc/net/dropin.cpp, round HB).
 // net_podium, net_podium_load, net_podium_anchor (pc/net/podium.cpp, rounds PO and MP).
 // net_heat_standings, net_heat_standings_focus (pc/net/match.cpp, round HR).
 // net_tracker_rider (pc/net/spectate.cpp, round SU).
@@ -104,7 +105,8 @@ extern "C" void PcHook_tick_input(struct cGame* game)
 
 /**
  * tick_end (cGame::update, at the end of a simulated tick): a descriptor race's device pads put back (pc/net/race.cpp,
- * round N3G), the net session's hash and inputs (pc/net/netgame.cpp,
+ * round N3G), a drop-in start's countdown (pc/net/dropin.cpp, round HB), the net session's hash and inputs
+ * (pc/net/netgame.cpp,
  * inert offline), the rollback's record or check of the tick's state hash
  * (pc/net/rollback.cpp); for a tick simulated the first time, the state hash line and the scripted stop
  * (pc/net/statehash.cpp), then a results tick's tables back (round RP1: after the hash, which reads the tables the
@@ -119,6 +121,7 @@ extern "C" void PcHook_tick_end(struct cGame* game)
         return;
     }
     PcRaceTickPadsBack();
+    PcNetDropInTickEnd(game);   // a drop-in start's countdown (pc/net/dropin.cpp, round HB; re-simulated too)
     PcNetTickEnd(game);
     PcTracksSoundsTick(game);   // Tricky's delayed script sounds (pc/tracks/sounds.cpp): presentation only
     PcTracksCameraTick(game);   // the chase camera in a snap box (pc/tracks/tubecam.cpp): presentation only

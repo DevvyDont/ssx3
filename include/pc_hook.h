@@ -699,6 +699,14 @@ PC_HOOK_DECL(sky_view, (struct cGame* game, int view));
 PC_HOOK_DECL(start_sequence, (int** table));
 PC_HOOK_DECL(track_intro, (int* first));
 
+/* Round HB (pc/net/dropin.cpp; docs/online/MODES_ONLINE.md section 16.6; fork issue #82, an experiment): the
+ * backcountry Race's drop-in start. countdown_beep (cGFGateState::gainFocus, its first beep, @p second 3): nonzero,
+ * left out (a drop-in race's gate comes at the end of the countdown, which ran over the helicopter's drop). */
+PC_HOOK_DECL_INT(countdown_beep, (int second));
+/* nis_skip_prompt (cOVStateHUD1P::onUpdate, a skippable NIS): nonzero, its "Press X to skip" not shown (a drop-in
+ * race's helicopter after the barrier: the pads are neutral, no skip is taken). */
+PC_HOOK_DECL_INT(nis_skip_prompt, (int unused));
+
 /* Round PO (pc/net/podium.cpp; docs/online/MODES_ONLINE.md section 25; fork issue #76): the career's podium after an
  * online event. net_podium (cSSXScriptEngine::AppendEndEventSequence, at its top: the finish line's end-of-event
  * sequence): in a descriptor race the podium's script (the champion's, cast with the first three of the race's

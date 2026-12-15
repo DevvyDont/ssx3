@@ -286,6 +286,7 @@ struct State {
     int resultsPressed;             // round CF: SSX3_RESULTS_PRESS's presses made in these results (ResultsPress)
     char leaveWhy[80];              // round CF: a leave asked inside a game frame, done at its end (LeaveAsk)
     int heatBase;                   // round OL1a: the race tick the barrier's release starts (a later heat's: E + 1)
+    int dropIn;                     // round HB: this heat's barrier was the drop-in's (pc/net/dropin.cpp)
 };
 State s;
 
@@ -927,6 +928,8 @@ int RequestNextFromList()
     free(text);
     if (!ok)
         HostFatal("race", "SSX3_RACE: %s: %s", path, err);
+    if (PcRaceDropInEnv())
+        d.dropIn = 1;               // round HB: SSX3_NET_DROPIN=1 (a race server's descriptor carries it: netgame.cpp)
     char why[240];
     if (!PcNetTrackReady(&d.track, why, sizeof why))    // round TN: before any load, with the reason (a server's:
         HostFatal("race", "SSX3_RACE: %s: %s", path, why);  // the hub passes it on; PcRaceLoad would only refuse)
@@ -1026,15 +1029,27 @@ void BootOnce()
 }
 
 /**
- * True while the game flow is the race (pre-race to the finish line) and live: the replay records, or is in its
+ * True while the game flow is the race (pre-race to the finish line; round HB: a drop-in race's track start after its
+ * barrier too, pc/net/dropin.cpp) and live: the replay records, or is in its
  * pre-race or ended states (cGFFinishlineState::gainFocus ends the recording; the riders still ride), not a playback.
  */
 bool InRace(const cGame* game)
 {
     int flow = game->mCurrentStateID;
     int replay = game->Replay ? game->Replay->State : kGameRecording;
-    return flow >= kGFSM_EventStart && flow <= kGFSM_Finishline
+    return ((flow >= kGFSM_EventStart && flow <= kGFSM_Finishline) || (flow == kGFSM_TrackStart && s.dropIn))
            && (replay == kGameRecording || (replay >= kPreRace && replay <= kReplayEnd));
+}
+
+/**
+ * The pre-race's game flow, whose ticks ride neutral pads: before the countdown (kGFSM_EventStart, kGFSM_PreEvent);
+ * round HB: in a drop-in race also the helicopter's drop (kGFSM_TrackStart, after the barrier) and the gate's last
+ * ticks, until the riders drop in at the gate's opening (pc/net/dropin.cpp).
+ */
+bool PreRaceFlow(const cGame* game)
+{
+    const int flow = game->mCurrentStateID;
+    return flow < kGFSM_Gate || (s.dropIn && (flow == kGFSM_TrackStart || flow == kGFSM_Gate));
 }
 
 /**
@@ -1217,6 +1232,8 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
         n = Add(buf, size, n, " %d", d->gatePlayer[i]);
     n = Add(buf, size, n, "\nseed 0x%08x\nintro %d\nrider_streams %d\nstats_max %d\n", d->seed, d->intro,
             d->riderStreams, d->statsMax);
+    if (d->dropIn)
+        n = Add(buf, size, n, "dropin 1\n");      // round HB (fork issue #82): only when on (older builds refuse it)
     for (int i = 0; i < kPcRaceSlots; i++) {
         const PcRaceSlot& o = d->slot[i];
         n = Add(buf, size, n, "slot %d ctrl %d char %d cheat %d map %d flags 0x%02x camera %d aux %d name ", i,
@@ -1343,9 +1360,10 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
         unsigned int u;
         int* const ints[] = {&d->version, &d->location, &d->gamePath, &d->gameMode, &d->gameEvent, &d->difficulty,
                              &d->raceTime, &d->bamLocation, &d->humans, &d->mission, &d->ai, &d->riders, &d->intro,
-                             &d->riderStreams, &d->statsMax};
+                             &d->riderStreams, &d->statsMax, &d->dropIn};
         const char* const names[] = {"ssx3race", "location", "path", "mode", "event", "difficulty", "race_time", "bam",
-                                     "humans", "mission", "ai", "riders", "intro", "rider_streams", "stats_max"};
+                                     "humans", "mission", "ai", "riders", "intro", "rider_streams", "stats_max",
+                                     "dropin"};
         int k = 0;
         while (k < (int)(sizeof names / sizeof names[0]) && strcmp(key, names[k]))
             k++;
@@ -1409,6 +1427,10 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
             memcpy(d->slot[i].name, slotNames[i], sizeof d->slot[i].name);    // 12 long: no NUL, as the game's
     if (d->version != kPcRaceDescVersion) {
         snprintf(err, errSize, "not a version %d descriptor (ssx3race %d)", kPcRaceDescVersion, d->version);
+        return 0;
+    }
+    if (d->dropIn < 0 || d->dropIn > 1) {
+        snprintf(err, errSize, "dropin %d (0 or 1)", d->dropIn);    // round HB
         return 0;
     }
     if (d->humans < 1 || d->humans > kHumans || d->riders > kPcRaceSlots || d->intro < 0 || d->intro > 1
@@ -1529,6 +1551,8 @@ extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base)
     s.resetTick = 0x7FFFFFFF;
     s.heatBase = base;
     s.heldFrames = 0;
+    s.dropIn = 0;                   // round HB: a later heat starts at the gate (no helicopter)
+    PcNetDropInReset();
     SetPadHold(s.desc.intro);
     PcPreRaceBegin(s.desc.intro && s.local >= 0);
     HostLog("race", "heat %d: the event restarts (cGame::restart); its first race tick will be %d", heat, base);
@@ -1565,6 +1589,7 @@ extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
     unsigned int* tickNs = s.tickNs;
     int capTicks = s.capTicks;
     memset(&s, 0, sizeof s);
+    PcNetDropInReset();             // round HB: the drop-in's presentation state (pc/net/dropin.cpp)
     memcpy(s.file, keep, sizeof keep);
     s.log = log;
     s.localFromFile = localFromFile;
@@ -1626,6 +1651,28 @@ extern "C" int PcRaceActive(void)
 extern "C" int PcRaceBeforeCountdown(void)
 {
     return s.phase != kIdle && !s.finished && !s.countdown;
+}
+
+extern "C" int PcRaceDropInEnv(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("SSX3_NET_DROPIN");
+        on = e && *e == '1';
+    }
+    return on;
+}
+
+extern "C" int PcRaceDropInWanted(void)
+{
+    const PcRaceDesc& d = s.desc;
+    return s.phase != kIdle && d.dropIn && d.location >= 14 && d.location <= 16 && d.gameMode == kGAMEMODE_RACE
+           && !d.fr.on && d.intro && PcNetMatchHeat() <= 1;
+}
+
+extern "C" int PcRaceDropInBase(void)
+{
+    return s.phase == kRunning && s.dropIn ? s.heatBase : -1;
 }
 
 extern "C" int PcRaceFinished(void)
@@ -3182,10 +3229,16 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         PcPreRaceLoadFrame(game, s.preTicks);                   // round N3G: the intro's skip
     if (s.phase == kLoading || s.phase == kBarrier)
         PcNetMatchGapFrame(game, s.phase == kLoading);          // round HS: the standings through the next heat's load
-    if (s.phase == kLoading && game->mCurrentStateID == kGFSM_PreEvent && game->AI) {
+    const bool dropBarrier = s.phase == kLoading && game->AI && PcNetDropInBarrier(game);   // round HB (#82)
+    if (s.phase == kLoading && (game->mCurrentStateID == kGFSM_PreEvent || dropBarrier) && game->AI) {
         s.phase = kBarrier;
         s.barrierNs = HostMonotonicNs();
-        HostLog("race", "barrier: in PreEvent, AI tick %d", game->AI->AITick);
+        s.dropIn = dropBarrier;
+        if (dropBarrier)
+            HostLog("race", "barrier: in the track start, the helicopter's drop (the drop-in's countdown: round HB), "
+                    "AI tick %d", game->AI->AITick);
+        else
+            HostLog("race", "barrier: in PreEvent, AI tick %d", game->AI->AITick);
         char who[160];                                          // round HL (fork issue #9): the riders loaded
         int wn = 0, riders = game->AI->NumberOfRidersAllocated;
         for (int i = 0; i < riders && i < kPcRaceSlots && wn < (int)sizeof who - 16; i++) {
@@ -3218,8 +3271,11 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         PcPreRaceRelease();
     }
     if (s.phase == kRunning && !s.finished && s.desc.intro)
-        SetPadHold(game->mCurrentStateID < kGFSM_Gate);         // live from the countdown on
-    if (s.phase == kRunning && !s.countdown && game->AI && game->mCurrentStateID >= kGFSM_Gate) {
+        SetPadHold(PreRaceFlow(game));                          // live from the countdown on (a drop-in's: its end)
+    if (s.phase == kRunning && !s.finished)
+        PcNetDropInFrame(game, s.curTick);                      // round HB: the drop-in's beeps (else nothing)
+    if (s.phase == kRunning && !s.countdown && game->AI && game->mCurrentStateID >= kGFSM_Gate
+        && !(s.dropIn && game->mCurrentStateID == kGFSM_TrackStart)) {     // round HB: not the drop-in's opening
         s.countdown = 1;                                        // the same on every machine (tools/online's check)
         HostLog("race", "countdown: after %d ticks of the pre-race (%d since the load's first tick)", s.preTicks,
                 s.loadTicks);
@@ -3362,12 +3418,13 @@ extern "C" void PcRaceTickInput(struct cGame* game)
     sDevice.saved = 1;
     int tick = TickOf(ai);
     s.curTick = tick;
+    PcNetDropInTick(game, tick);                                // round HB: the drop-in's countdown and drop
     PcNetMarathonTestBots(game, tick);                          // round MR: SSX3_MARATHON_BOTS (a test switch)
     PcPadSample raw;
     memset(&raw, 0, sizeof raw);
     // Round N3F: until the countdown every human's pad is neutral, whatever a slot's samples hold (this machine's
     // device is held neutral there: SetPadHold), so the frames between the release and the gate record no press.
-    const bool preRace = s.desc.intro && game->mCurrentStateID < kGFSM_Gate;
+    const bool preRace = s.desc.intro && PreRaceFlow(game);
     const cInputPad* dev = preRace ? 0 : SSXApp->InputPads[0];  // this machine's pad (player 1's port)
     for (int k = 0; dev && k < dev->NumButtons && k < kPcPadValues; k++)
         raw.v[k] = dev->Buttons[k].Value;

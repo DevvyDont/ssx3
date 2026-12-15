@@ -104,6 +104,9 @@ typedef struct PcRaceDesc {
     PcMatchDesc match;          ///< round OL1a: a private lobby's match rules (pc/net/match.h: heats, heat_score,
                                 ///< race_score, contact, host; absent: one heat, the format's contact)
     PcRaceTrack track;          ///< round TN: the imported track of a race at location 22 (off: all 0)
+    int dropIn;                 ///< round HB (fork issue #82, an experiment): 1: a backcountry Race's 3-2-1 runs
+                                ///< during the helicopter's drop and the riders drop in at its end (pc/net/dropin.cpp;
+                                ///< text "dropin 1", written only when on); 0: the gate's start (the default)
 } PcRaceDesc;
 
 /**
@@ -262,6 +265,24 @@ int PcRaceSlotName(int slot, char* buf, int size);
  * only; nothing changes). @return 1 from PcRaceLoad until the race is over for this process (PcRaceActive), else 0
  */
 int PcRaceGetDesc(PcRaceDesc* out);
+
+/**
+ * Round HB (fork issue #82, an experiment; pc/net/dropin.cpp): the drop-in start. PcRaceDropInEnv: SSX3_NET_DROPIN=1
+ * (the machine making the descriptor adds "dropin 1": an offline run's, a race server's). PcRaceDropInWanted: the
+ * loaded race asks for it and can have it (its descriptor's dropin, a Race on the backcountry, 14-16, with the
+ * helicopter's opening, its first heat). PcRaceDropInBase: the race tick of the barrier's release when this heat's
+ * barrier was the drop-in's, else -1.
+ */
+int PcRaceDropInEnv(void);
+int PcRaceDropInWanted(void);
+int PcRaceDropInBase(void);
+/** pc/net/dropin.cpp's part: the barrier, each tick's countdown and drop, each frame's beeps, the digits, a reset. */
+int PcNetDropInBarrier(struct cGame* game);
+void PcNetDropInTick(struct cGame* game, int tick);
+void PcNetDropInTickEnd(struct cGame* game);
+void PcNetDropInFrame(struct cGame* game, int tick);
+void PcNetDropInDraw(struct cGame* game);
+void PcNetDropInReset(void);
 
 /** Round N3H: the number of the race loaded last (1 for the process's first; a reload keeps it), 0 before any. */
 int PcRaceNumber(void);

@@ -91,7 +91,8 @@ void cGFGateState::gainFocus(int)
     }
     cAI_setAIState(cGameState_mpGame->AI, 4);
     cSSXAudio_CountdownStart(cAudioInterface_bxAudio());
-    cSSXAudio_CountdownBeep(cAudioInterface_bxAudio(), 3);
+    if (!PC_HOOK_HANDLED(countdown_beep, 3)) // PC: a drop-in start's gate has no first beep (pc/net/dropin.cpp)
+        cSSXAudio_CountdownBeep(cAudioInterface_bxAudio(), 3);
     runScript(GetHashValue32(str_StartlightBegin));
     cUIStateStack_purgeNormalStates(&cGameState_mpGame->UI->mStateStack);
 }

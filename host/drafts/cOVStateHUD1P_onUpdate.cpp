@@ -206,7 +206,8 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
             self->flags &= 0xFFFFFFCF;
         }
     }
-    if (!(cPauseState_Flags & 8) && f550_A930(ScriptEngine) && ScriptEngine->IsActiveNISSkippable()) {
+    if (!(cPauseState_Flags & 8) && f550_A930(ScriptEngine) && ScriptEngine->IsActiveNISSkippable()
+        && !PC_HOOK_HANDLED(nis_skip_prompt, 0)) { // PC: no prompt where no skip is taken (pc/net/dropin.cpp)
         if (self->fC94 >= 0.0f) {
             cycle_A930(self->fC94, 0.008333333767950535f, 1.0f);
         } else {

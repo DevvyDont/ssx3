@@ -116,6 +116,62 @@ extern "C" void PcNetDrawBigText(cOVStateHUD1P* h, const char* id, const char* f
     BigText(h, Text(h, id, fallback, buf, 48), colour, 1.0f, 0.0f);
 }
 
+/**
+ * Round HB (fork issue #82, pc/net/dropin.cpp): the start's countdown digit over a frame whose HUD is hidden (the
+ * helicopter's drop: a NIS plays), as the HUD draws it in the gate's countdown (cOVStateHUD1P::onRender2D: its
+ * countdown element for the second, cOVStateHUD1P::mpCountdownElements[n] at element 8 + n, grown from 0.4 to 1.0 and
+ * faded in and out within the second). @p ticksLeft: the countdown's ticks left, 1-180.
+ */
+extern "C" void PcNetDrawCountdown(cOVStateHUD1P* h, int ticksLeft)
+{
+    cGame* game = SSXApp ? SSXApp->Game : 0;
+    if (!h || !game || !game->ViewMan || !sNetGrMan || ticksLeft <= 0)
+        return;
+    int num = ticksLeft / 60;
+    const int tick = ticksLeft % 60;
+    if (tick)
+        num++;
+    cTextureElement* elem = num >= 1 && num <= 3 ? h->mpCountdownElements[num] : 0;
+    if (!elem)
+        return;
+    tHUDDef* defs = game->ViewMan->m_uiNumView == 1 ? D_004768B0 : D_004773F0;
+    tHUDDef& def = defs[8 + num];
+    const float pct = (float)tick * (1.0f / 60.0f);
+    float alpha = 1.0f;
+    if (pct < 0.1f)
+        alpha = pct * 10.0f;
+    else if (pct > 0.6f)
+        alpha = 1.0f - (pct - 0.6f) * 1.6666666f;
+    float start[2], size[2], scale[2], pos[2];
+    def.getPos(start);
+    def.getSize(size, elem);
+    def.getScale(scale);
+    const float grow = pct * 0.6f + 0.4f;
+    size[0] *= grow;
+    size[1] *= grow;
+    cGraphicsMan* gm = sNetGrMan;
+    sDrawState*& top = gm->m_pCurrentDrawState;
+    top[1] = top[0];
+    top++;
+    gm->PushViewport();
+    gm->PushView();
+    *top = sNetDefaultDrawState;
+    top->m_bitGroups[1] = (top->m_bitGroups[1] & ~(3u << 23 | 3u << 20 | 0xFFu << 12 | 0x1Fu << 2)) |
+                          2u << 23 | 0x14u << 12 | 5u << 2;    // onRender2D's draw state, as BigText
+    top->m_bitGroups[2] = (top->m_bitGroups[2] & ~0x3E0u) | (((unsigned int)def.layer << 5) & 0x3E0u);
+    gm->SetView1(sNetIdentity);
+    gm->SetViewportWindow(0.0f, 0.0f, (float)gm->GetScreenWidth(), (float)gm->GetScreenHeight(), 1);
+    gm->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 1, 0);
+    h->calcElemPos(pos, start, size, scale, def.pivotX, def.pivotY, 0);
+    tARGB colour;
+    def.getColour(colour);
+    colour.A = alpha;
+    h->renderBitmap(elem, pos, size, scale, (float*)&colour);
+    top--;
+    gm->PopViewport();
+    gm->PopView();
+}
+
 // ---- round HT1: the between-heats card's drawing (pc/net/match.cpp) ---------------------------------------------
 
 namespace {
