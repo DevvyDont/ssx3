@@ -103,13 +103,17 @@ void LabelGameToggle(cFEStateOptionsGame* state, const sGameToggle& t)
     char name[16];
     snprintf(name, sizeof name, "%s help text", t.entry);
     cUIText* text = FindText(Find(state->mpScreen, t.entry), 0);
-    cUIText* help = (cUIText*)Find(state->mpScreen, name);
+    cUIThing* helpThing = Find(state->mpScreen, name);
+    cUIText* help = helpThing ? FindText(helpThing, 0) : 0;   // the text itself, or the first text in its group
     char value[40];
     int on = strcmp(PlatGfxValue(t.setting, value, sizeof value), "0") != 0;
     if (text)
         text->setAsciiString(on ? t.labelOn : t.labelOff);
-    if (help && help->getType() == kUIText)
+    if (help)
         help->setAsciiString(t.help);
+    else
+        HostLog("pc", "game options: entry %s has no help text (\"%s\": %s)", t.entry, name,
+                helpThing ? "no text under it" : "not found");
 }
 
 } // namespace
