@@ -3872,7 +3872,7 @@ re-simulated ticks, so coalescing lowers the mean and raises the peak: 11.5 ms o
 where level 1 would spend about 8 ms on every frame. Whether level 1 fits the frame (the rest of the frame
 included) decides which is smoother; the controller's budget is per tick today, not per frame (TODO.md (private notes)).
 
-## 41. A drop-in start: the barrier in the helicopter's drop (round HB, 2026-12-15; fork issue #82)
+## 41. A drop-in start: the barrier in the helicopter's drop (rounds HB and HB2, 2026-12-15; fork issue #82)
 
 An experiment behind the descriptor's `dropin 1` (off by default; `SSX3_NET_DROPIN=1` on the race server adds it to
 the descriptor every client gets): a backcountry Race's countdown runs over the helicopter's last 3 s and the riders
@@ -3882,5 +3882,12 @@ PreEvent into the track start (the helicopter's last script, 175 updates left), 
 START releases the rest of the drop. From the release every machine runs the same ticks: the drop's last 175, the
 event start's 4, the gate's 1 (the counter held to the release + 180 by tick, re-simulated ticks too), the drop at
 180. The rollback's window still starts at the gate (`Eligible`: kGFSM_Gate); the ticks before it have neutral pads,
-so no prediction can miss there. Open: a re-simulated drop differs from its first run (the sync test fails at the
-drop's tick; Linux loopbacks part at tick 210 and recover by the resync): MODES_ONLINE.md 16.6.
+so no prediction can miss there.
+
+Round HB2: from the helicopter's end (tick 174) the riders are held in the air above their spots, at each tick's end
+and at each restart's reset (hook rider_reset), all in ticks before the gate, which no rollback re-simulates; at the
+gate's opening the hold ends and the drop is the riders' own fall from the held state. HB's parting (the sync test
+failing at the drop's tick, Linux loopbacks parting at tick 210 and recovering by the resync) was the `evTakeoff`
+float declaration fixed at HB's landing. Measured on HB2's code: the sync test (K 8) 0 failures over 1,492
+rollbacks; Linux loopbacks at 2 and 6 humans and over 2 heats 0 bad hashes; a Windows server and client 0 bad
+(MODES_ONLINE.md 16.6).

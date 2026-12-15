@@ -1740,7 +1740,7 @@ passes it), so a miss would come from it or from the course's path data. The rul
 | The same at 14, the fault on rider 5 (server and client) | PASS: 913 hashes, 0 bad; in both heats rider 5's estimate (13,594 / 12,820) fell before human 0's crossing (13,681 / 12,907): DNF on the server and the client alike; the match: 6th, 0 points, "(did not finish)" |
 | Unchanged | classic_check identical at -O2 and -O0 (3,000 race ticks); elf_check: asm-only and hybrid byte-identical; net_selftest PASSED; override_check 0 findings (163 hooks); fmt_check 0 SHORT; Linux -O2 / -O0, server and win32 builds link |
 
-### 16.6 The helicopter's song; a drop-in start (round HB, 2026-12-15; fork issues #81, #82)
+### 16.6 The helicopter's song; a drop-in start (rounds HB and HB2, 2026-12-15; fork issues #81, #82)
 
 **The helicopter's song (fork issue #81).** On Happiness the online Race and the Backcountry Jam / Showoff kept the
 helicopter's song, a 1.6 s loop, to the finish: no event music. Cause and fix: AUDIO.md "The helicopter's song on
@@ -1753,8 +1753,9 @@ play the helicopter (its track start queues it on the career's first visit only,
 `track_intro` acts in descriptor races only): unchanged.
 
 **A drop-in start (fork issue #82, an experiment; off by default).** The user's idea: run the 3-2-1 over the
-helicopter's drop, so the race starts as the cutscene ends and the riders drop in, placed just above the snow at
-their start spots. Built behind a switch (pc/net/dropin.cpp):
+helicopter's drop, so the race starts as the cutscene ends and the riders drop in: no gate line-up, the riders in the
+air in the neutral riding pose when the race starts, falling at GO! (the user's words after HB's video). Built behind
+a switch (pc/net/dropin.cpp); HB made it, HB2 made it rollback-safe and one cut:
 
 - **The switch:** the descriptor's `dropin 1` (`PcRaceDesc::dropIn`; written only when on, so every other descriptor
   is byte-for-byte as before; a build before HB refuses the key: a lobby that sets it needs HB clients). On the race
@@ -1774,61 +1775,81 @@ their start spots. Built behind a switch (pc/net/dropin.cpp):
   `cGFGateState::gainFocus`); the 3-2-1 over the drop is the HUD's own countdown digits and beeps (presentation:
   `PcNetDrawCountdown` in notice.cpp, `PcNetDropInFrame`). The helicopter's "Press X to skip" is not shown after the
   barrier (hook **nis_skip_prompt**, host/drafts/cOVStateHUD1P_onUpdate.cpp: no skip is taken there).
-- **The drop:** at the gate's opening every rider still at the gate (CS_Gate) is put 100 cm above the snow at its own
-  start spot, with the career's backcountry drop-off: `cRider::putAt(spot, facing, 100, kAID_AirCycle)`, then
-  `MS_Air`, `CS_NaturalAir`, a takeoff, as `cRider::initAlways` starts the career's drop-off (`putAtDropOffBC`,
-  3,000 cm). The pads are live from that tick (the Riding flow).
+- **The hold and the drop (round HB2):** from the helicopter's end (NIS list 1 no longer playing: race tick 174) to
+  the gate's opening every rider is held 300 cm above the snow at its own start spot (where `cRider::initPath` stands
+  it at the gate: its start point, type 1, moved by its gate offset), in the air as `cRider::initAlways` starts the
+  career's backcountry drop-off: `cRider::putAt(spot, facing, 300, kAID_AirCycle)` (the neutral air pose), then
+  `MS_Air`, `CS_NaturalAir`, a takeoff (`Hold`). It runs at each tick's end (`PcNetDropInTickEnd`) and, through hook
+  **rider_reset** (one host-only line at the end of `cRider::initAlways`), at once whenever the event start's or the
+  gate's restart (`cAI::restart`) stands a rider at the gate: the pre-event's restart comes in frames that run no
+  tick, where HB's riders were drawn in the gate's stance. At the gate's opening (race tick 180) the hold ends and the
+  riders fall: 34 ticks (0.57 s) to the snow at Happiness. The pads are live from that tick (the Riding flow).
+- **As drawn** (presentation only: `PcNetDropInRenderViews` / `PcNetDropInRenderTop`, called from prerace.cpp's
+  game_render_views / game_render_top): from the cut to GO! no UI is drawn, so the HUD comes with GO! and two things
+  HB showed are gone: the cut's first frame (its clock still the helicopter's 00:00:15) and the pre-event's overlay
+  (`40race_pre`'s dark backdrop for 2 frames, the HUD hidden). The pre-event's paused frames show the last frame's
+  camera: the restart's `putAt` snaps the chase camera 45 units off and a paused frame does not move it back. The
+  event start's "Loading..." mark (bit 2) is hidden at each tick's end. One cut: the helicopter, then the riders in
+  the air behind the chase camera with the countdown's last digit fading, then GO! with the HUD.
 
-**Measured** (Happiness, Linux -O2 and the Windows client; race ticks from the barrier's release):
+**Measured** (round HB2, Happiness, Linux -O2 and a Windows client; race ticks from the barrier's release):
 
 | | Race tick |
 |---|---|
-| the barrier: the helicopter's last script, 175 updates left | 0 (AI tick 745 on the server and the client) |
+| the barrier: the helicopter's last script, 175 updates left | 0 (AI tick 742 on the server and the client) |
 | 3, 2, 1 (the HUD's digits over the drop, the gate's beeps) | 0, 60, 120 |
-| the helicopter's last update; the event start (the riders stand at their spots, the HUD comes) | 174; 175-178 |
-| PreEvent (#81: the helicopter's song ends, the event's song in its prepare phase) and the gate (AIS_Countdown) | 179 |
-| the gate opens, GO!, the riders dropped 100 cm (the event phase of the music) | 180 |
-| the riders land (rider 0) | 200 |
+| the helicopter's last update: the cut; the riders held 300 cm up from here (the course's first frame) | 174 |
+| the event start (4 ticks); PreEvent (2 frames that run no tick); the gate (AIS_Countdown) | 175-178; 179 |
+| the gate opens: GO! (the HUD's, with the HUD), the hold ends, the riders fall | 180 |
+| the riders land (rider 0) | 214 |
+
+**The countdown's timing** (each frame's time logged; a Windows server and client, both on Windows' clock; the same
+offline on Linux): 3, 2, 1 last 1.001, 1.001 and 1.052 s (the last one holds the 3 frames that run no tick: the cut's
+and the pre-event's); the gate start's digits 1.0 s each (the same build, the switch off). The "scuffed" 3-2-1 of
+HB's video (2.7 s) was the test setup's: a Linux race server and a Windows client, and WSL's monotonic clock runs
+about 8 % fast against Windows' on this PC (40.72 s against 37.70 s over the same 40 s), so the client always ran
+behind and caught up (`CliRate` up to 2.7 at tick 0) while dumping frames; no resync (0 bad hashes), and the old gate
+start ran as fast in that setup. A race of the alpha (server on the VPS, clients on Windows) has no such drift.
 
 The old start for comparison (the same build, switch off): the helicopter ends, WAITING FOR PLAYERS until everyone
-is there, then 3 s at the gate: GO! about 2.5 s after the cut at best. With the switch: 0.15 s after the cut (the
-event start's 4 ticks and the gate's 1, which the flow needs to stand the riders at their spots).
+is there, then 3 s at the gate: GO! about 2.5 s after the cut at best. With the switch: 0.1 s after the cut (6
+frames: the event start's 4 ticks, the pre-event's 2 frames, the gate's tick), the riders already in the air.
 
-**Tests** (Linux -O2 unless said):
+**Tests** (round HB2's code, Linux -O2 unless said):
 
 | Run | Result |
 |---|---|
-| Offline, the switch on: Race at 14, 15, 16 (2 humans, 4 AI) | the barrier in the track start (AI tick 742), the gate opens at 180, 6 riders dropped, rider 0 lands at 200 |
-| The switch off (Race at 14); on where it does not apply (Snow Jam, the Backcountry Jam at 14, the Marathon at 14) | `compare_runs.py --realtime` identical to the build without #82 (2,580-3,500 ticks each), the same music lines, no drop-in line, the barrier in PreEvent |
-| Windows client, Linux server (lat 40 jit 10), Race at 14, 2 humans + 4 AI | 42 hashes, 0 bad; the drop at 180 on both (the videos) |
-| Linux loopbacks with the switch: 2 humans; 6 humans; 2 humans + 4 AI over 2 heats | **FAIL**: 2 bad hashes each (ticks 210 and 240, one rider's state from tick 202), each recovered by the snapshot resync; heat 2 starts at the gate as before |
-| Rollback sync test (K 8), Race at 14 with the switch | **FAIL** from the drop's tick: a re-simulated drop differs from its first run (with `putAt`: every rider's position, its terrain ray; tried without `putAt`, a plain raise: riders 1-5's path group, `mDistToFinish` NaN in the re-simulation only) |
-| Linux loopbacks without the switch: Race and Jam at 14 | PASS, 541 and 475 hashes, 0 bad |
-| Gates (the switch's code in, off) | classic_check identical at -O2 and -O0, net_selftest PASSED, elf_check byte-identical, determinism audit OK (Linux, win32; -O2, -O0), trap / ODR at baseline, pun_check at baseline, fmt_check 0 SHORT, override_check 0 findings (204 hooks) |
+| Rollback sync test (K 8), Race at 14 with the switch (offline, 2 humans + 4 AI, to the event timer's 1,500) | PASSED: 0 failures over 1,492 rollbacks, the round's last build and its WIP alike (HB: failed from the drop's tick) |
+| Linux loopbacks with the switch (lat 40 jit 10): 2 humans; 6 humans; 2 humans + 4 AI over 2 heats | PASS: 632, 527 and 980 hashes, 0 bad (2 heats: heat 2 starts at the gate as before) |
+| Windows server and client (both on Windows), Race at 14, 2 humans + 4 AI, frames dumped | 49 hashes, 0 bad, both exit 0; the hold from 174, the gate at 180, rider 0 lands at 214 |
+| The same before HB2 (today's main, after HB's landing fix): sync test; loopbacks 2 / 6 humans / 2 heats; a Windows client of a Linux server | PASSED (0 failures over 1,492 rollbacks); 561 / 483 / 1,370 hashes, 0 bad; 55 hashes, 0 bad |
+| Offline with the switch: Race at 15 (Ruthless) and 16 (The Throne) | the hold from 174, the gate at 180, 6 riders fall from 300 cm, rider 0 lands at 214; every rider lands riding (no wipeout: the riders' motion states logged to tick 600 at 14) |
+| The switch off (Race at 14); on where it does not apply (Snow Jam, the Backcountry Jam at 14, the Marathon at 14) | `compare_runs.py --realtime` identical to today's main (2,580-3,500 ticks each), the same music lines, no drop-in line |
+| Gates (the switch's code in, off) | classic_check identical at -O2 and -O0, net_selftest PASSED, elf_check byte-identical, determinism audit OK (Linux, win32; -O2, -O0), trap / ODR at baseline, pun_check and abi_check at baseline, fmt_check 0 SHORT, override_check 0 findings (209 hooks) |
 
-**Not ready online:** the drop is not rollback-safe yet. A client that rolls back over the drop's tick (a late input)
-re-simulates a different drop, so it parts from the server and recovers by the snapshot resync (a visible hitch at
-the start). The fix to find: what the re-simulated drop reads that the snapshot does not restore (the terrain ray's
-cache in `cRider::putAt`; the track path intersection that gives NaN). Until then the switch stays off.
+**Why HB's drop parted and HB2's does not.** HB's cause was the one found at its landing: `Drop` called
+`cRiderMetrix::evTakeoff` (it returns a float) through a `void` declaration, so on the 32-bit host its x87 result
+stayed on the FPU stack and later float arithmetic in a re-simulated tick turned NaN (`mDistToFinish`). With the
+declaration fixed, today's main already passed every test above. HB2's hold ends where the rollback's window begins
+(the gate, race tick 180; every hold is in ticks before it, which no rollback re-simulates), and the drop itself is
+the riders' own fall from the held state: nothing outside the simulation's state decides it.
 
-**The verdict** (the videos, a Windows client of a Linux race server, Happiness: the round's scratch backup,
-final/shots). The timing is right: the 3-2-1 runs over the helicopter's last 3 s with the HUD's own digits and beeps,
-and GO! comes 0.15 s after the cut to the course, at race tick 180 on every machine (the old start: 2.5 s or more
-after the cut). It does not yet look like a drop:
-- **The riders' height and the cut.** The cut lands on the riders standing at their spots for 5 ticks (the event
-  start's 4, the gate's 1), then they rise 1 m and fall for a third of a second: it reads as a hop. Better: stand them
-  in the air from the event start's placement (the drop begins with the cut), a higher drop (2-3 m), or both.
-- **The camera.** The helicopter cuts to the gate's close start camera for about 0.1 s, then to the chase camera at
-  GO!: a double cut. Better: the chase camera from the event start in a drop-in race.
-- **The riders' inputs.** Neutral through the drop; live from GO! in the air (a grab or a spin from the first frame).
-  The gate's rocking start (its push boost) is gone: every rider starts alike.
-- **Smaller things.** Peak 1's "Loading..." mark shows at the bottom right in those frames (streaming, as in the old
-  start: 20.4); the digits are the HUD's countdown size, small over a full-screen cutscene; the helicopter's song
-  plays to the cut and the event's song starts at GO!.
-
-Recommendation: keep it off; with the in-air placement and the camera fixed it could become the backcountry Race's
-start (a lobby option in the hub). Not tested: a rejoin or a late join into a drop-in race (round RJ's catch-up), and
+**The verdict (round HB2).** Rollback-safe and one cut: the helicopter cuts straight to the riders in the air at their
+start spots in the neutral air pose (the gate's stance and its close camera are never drawn), the HUD comes with GO!,
+and the riders fall 0.57 s to the snow. The 3-2-1 keeps the gate's own 1 s digits and beeps. The riders' inputs are
+neutral through the drop and live from GO! in the air: a grab or a spin from the first frame is possible and every
+rider starts alike (the gate's rocking push is gone); that reads right for a drop-in. The digits stay the HUD's
+countdown size (the gate's and GO!'s); bigger digits over the cutscene would be a separate choice. Videos: the
+round's scratch backup, final/shots. Not tested: a rejoin or a late join into a drop-in race (round RJ's catch-up),
 a two-PC race.
+
+**Turning it on** (the user's call; it stays off): the hub writes the race descriptor (tools/online/hub_stub.py,
+`descriptor`), so either always for a backcountry Race (event race at 14-16: add `dropin 1` to its lines) or as a
+lobby rule (a `dropin` on / off in the lobby's `rules`, fitted to the backcountry Race only, shown in the hub's lobby
+settings). A race server before 0.8.1 (round HB) refuses the key, so the hub sends it only to a server whose exe
+takes it, as it does for its other keys (`server_keys`: a mark string in the exe, e.g. the drop-in's log line).
+Nothing else changes: the clients take the key from the server's descriptor (a client before 0.8.1 refuses that
+descriptor, as for any key it does not know).
 
 ## 17. Free Ride on every SSX 3 course (round FC, 2026-12-09; fork issue #27)
 
