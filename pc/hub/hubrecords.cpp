@@ -5,9 +5,10 @@
 // "#N") draw it. What it shows, read from the service's leaderboards (LEADERBOARDS.md section 9, through pc/hub's
 // records model: PcHubRecordsFetch):
 //   - the picker (left): Your bests, the peak (left / right), then that peak's tracks as the boards' index lists
-//     them: the thumbnail, the title, the event (left / right on a track with two boards: Race | Backcountry), and
-//     your rank there ("#N", gold in the top 3) or its riders. The pad's or the keys' focus picks a board once it
-//     rests a moment; Confirm or a click picks it at once;
+//     them: the thumbnail (round HUI, fork issue #84: a Track Packs course's too, by its engine), the title, the
+//     event (left / right on a track with two boards: Race | Backcountry), and your rank there ("#N", gold in the
+//     top 3) or its riders. The pad's or the keys' focus picks a board once it rests a moment; Confirm or a click
+//     picks it at once;
 //   - the board (right): its name, the epoch (a small badge: the alpha's "Alpha"), the top 10 (rank, portrait, name,
 //     character, the time as m:ss.cc on the game's clock or the score), your row in the Last match card's orange,
 //     then the rows around yours when you are not in the top 10;
@@ -21,6 +22,7 @@
 #include <string.h>
 #include "hubui.h"
 #include "hub.h"
+#include "../tracks/packman.h"
 #include "../tracks/packs.h"
 #include "../ui/ui.h"
 #include "../../host/plat/hostlog.h"
@@ -451,6 +453,8 @@ void Picker(const PcUiRect& r, float in)
     y += 76.0f;
     // the tracks
     int n = Tracks(gView.peak, tracks);
+    if (gView.peak >= kPcHubRecordsPackPeak)
+        PcPackmanThumbs();      // round HUI (fork issue #84): a Track Packs peak's missing thumbnails, as the browser's
     const float pitch = n > 0 ? ((r.y + r.h - 14.0f - y) / n < 84.0f ? (r.y + r.h - 14.0f - y) / n : 84.0f) : 84.0f;
     for (int t = 0; t < n; t++) {
         const Track& tr = tracks[t];
@@ -482,7 +486,9 @@ void Picker(const PcUiRect& r, float in)
         PcUiFocusBox(sh, s.focus * in, s.shine, false);
         float th = sh.h - 12.0f, uv[4];
         PcUiRect pic = {sh.x + 6.0f, sh.y + 6.0f, th, th};
-        if (PcUiCourseThumb(bb.location, uv))
+        // round HUI (fork issue #84): a Track Packs board's picture is its course's thumbnail (made on this PC from
+        // the player's disc, keyed by its engine: location 22 has no course picture), as the track browser's card
+        if (bb.engine[0] ? PcUiThumbImage(bb.engine, uv, 0) : PcUiCourseThumb(bb.location, uv))
             PcUiImage(pic, uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
         else
             PcUiBox(pic, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f, 0, 0.0f);
