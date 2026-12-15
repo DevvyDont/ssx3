@@ -315,11 +315,24 @@ the other humans' show nothing):
 - the sound: `cSSXAudio::SpeakArcadeUberMilestone(8)`, speech event 8499, AUDIO.md "A monster trick's speech". No
   slow motion, camera change or music change.
 
-**With the row on** (the hooks `monster_trick_hud`, `arcade_milestone`, `speech_play`, `snd_update`; pc/hooks.tsv):
-- the picture is not drawn; "MONSTER TRICK" is drawn by the same `renderMultiText` with element 0x1D's definition
-  (the FE font, its colour, scale, layer and the HUD's grouped anchoring), one line above the trick's name (its
-  wrapped lines counted as renderMultiText wraps them), for the effect's 1.5 s, fading over its last fifth;
-- the speech fades out over 40 ms from 650 ms into it, before the voice-over (770 ms). AUDIO.md has the method.
+**With the row on** (round AU2's version, the user's tweaks of 2026-12-15 to round MT's; the hooks
+`monster_trick_hud`, `trick_name_hud`, `monster_speech`, `snd_update`, with `arcade_milestone` and `speech_play` as the
+fallback; pc/hooks.tsv):
+- nothing in the middle: neither the picture nor a "MONSTER TRICK" line (round MT drew one above the trick's name);
+- the trick's name (a monster's, "Da Housecat" and the like) in the overlay at the bottom as before, its font, size
+  and place unchanged, in the picture's orange in place of the overlay's yellow: the picture's letters are
+  (218, 109, 16) (the HUD bank's atlas "UITPage", texture 1599, read from its upload), and the overlay shows its
+  definition's colour at 204 of 255, so the name is drawn with (218, 109, 16) / 204. Measured on screen (software
+  back end, frame 1580 of a forced monster trick): the PS2's picture letters (218, 109, 16), its yellow name
+  (204, 204, 0); with the row on the name (218, 109, 16);
+- the sound on a stream of its own (stream 1, which the game never makes), started in the tick the trick lands, never
+  behind another line; at half the arcade announcer's level, faded (cubic) from 650 ms to silence at 940 ms (round
+  MT: a 40 ms fade at 650 ms). AUDIO.md "The monster trick's sting on a stream of its own" has the method and the
+  measurements.
+
+**Round MT's version** (0.8.1): "MONSTER TRICK" drawn by the same `renderMultiText` with element 0x1D's definition one
+line above the trick's name for the effect's 1.5 s; the speech on the speech system's stream, cut over 40 ms from
+650 ms.
 
 **The other reading.** "The overlay font that the monster trick overlay uses" could mean the HUD's big stroked
 pop-out font (element 0x3A: KNOCKOUT, TIMES UP; RACE.md 13.3 names MONSTER TRICK there too, but the race HUD's
@@ -334,3 +347,9 @@ speech cut once per trick (the sound seam replays it once); the classic race ide
 loopback race (tools/online/track_check.sh --retail, the row on): 535 hashes checked, 0 bad. **Proof:** the round's
 scratch backup, final/shots (the same monster trick before and after, video with sound, the Windows build at -O2;
 the two runs' state hashes identical in every column).
+
+**Round AU2's checks** (the same forced monster tricks, the row off and on): every simulation column of the state
+hashes identical (1,420 rows); the sync test 0 failures over 2,571 rollbacks with the sting once per trick; the Snow
+Jam loopback race with the row on 535 hashes, 0 bad; the classic race identical at -O0 and -O2. **Proof** (the
+round's scratch backup, final/shots): the Windows build at -O2, the same monster trick off and on (videos with sound,
+and one frame of each: the PS2's picture and yellow name above, the orange name alone below).

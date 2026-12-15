@@ -1795,7 +1795,7 @@ passes it), so a miss would come from it or from the course's path data. The rul
 | The same at 14, the fault on rider 5 (server and client) | PASS: 913 hashes, 0 bad; in both heats rider 5's estimate (13,594 / 12,820) fell before human 0's crossing (13,681 / 12,907): DNF on the server and the client alike; the match: 6th, 0 points, "(did not finish)" |
 | Unchanged | classic_check identical at -O2 and -O0 (3,000 race ticks); elf_check: asm-only and hybrid byte-identical; net_selftest PASSED; override_check 0 findings (163 hooks); fmt_check 0 SHORT; Linux -O2 / -O0, server and win32 builds link |
 
-### 16.6 The helicopter's song; a drop-in start (rounds HB and HB2, 2026-12-15; fork issues #81, #82)
+### 16.6 The helicopter's song; a drop-in start (rounds HB, HB2 and HB3, 2026-12-15; fork issues #81, #82)
 
 **The helicopter's song (fork issue #81).** On Happiness the online Race and the Backcountry Jam / Showoff kept the
 helicopter's song, a 1.6 s loop, to the finish: no event music. Cause and fix: AUDIO.md "The helicopter's song on
@@ -1898,13 +1898,83 @@ countdown size (the gate's and GO!'s); bigger digits over the cutscene would be 
 round's scratch backup, final/shots. Not tested: a rejoin or a late join into a drop-in race (round RJ's catch-up),
 a two-PC race.
 
-**Turning it on** (the user's call; it stays off): the hub writes the race descriptor (tools/online/hub_stub.py,
-`descriptor`), so either always for a backcountry Race (event race at 14-16: add `dropin 1` to its lines) or as a
-lobby rule (a `dropin` on / off in the lobby's `rules`, fitted to the backcountry Race only, shown in the hub's lobby
-settings). A race server before 0.8.1 (round HB) refuses the key, so the hub sends it only to a server whose exe
-takes it, as it does for its other keys (`server_keys`: a mark string in the exe, e.g. the drop-in's log line).
-Nothing else changes: the clients take the key from the server's descriptor (a client before 0.8.1 refuses that
-descriptor, as for any key it does not know).
+**Round HB3 (0.8.2): the riders leave the hold moving forward, each at its own spot; on for the backcountry Race.**
+The user on HB2's video: nearly right; the riders should leave the hold with a little forward momentum, so the drop
+reads as a jump out of the helicopter onto the slope, not a fall straight down.
+
+- **The launch** (pc/net/dropin.cpp `Hold`, its `leave`): in the hold's last tick (race tick 179, its end) every
+  rider gets the gate's own launch, as `cGateControl::doGateLaunch` gives it: its velocity along its front (its
+  matrix's row 1 after `putAt`: the start direction, tilted to the snow below) at `kLaunch` = 555.6 cm/s, the gate's
+  plain push (`cGateControl::doGateRock`'s floor, a launch without a timed rock: 20 km/h). For comparison, a gate
+  start's riders run 470-620 cm/s 5 to 10 ticks after GO (measured at Happiness). The velocity alone does nothing in
+  the air: `cAirMotion::step` moves a rider along its air predictor's path, not by `mVelocity`, so the flight starts
+  from there as `cAirMotion::gainFocus` starts one (`cAirPredictor::startLaunchIntoAir` from its position and that
+  velocity, terminal speed 3,333). Then the gate opens (180) and the riders fly forward and down. All of it is the
+  simulation's state at a tick's end, a pure function of the race tick and the course's data, before the rollback's
+  window.
+- **Each rider at its own spot** (`Spot`): HB2 took each rider's start point straight from the path system (type 1,
+  its AI index). The backcountry has two, and the path system gives riders 2-5 the list's first entry, so riders 1-5
+  were held on one spot, inside each other, and bumped apart as they landed (`CS_Bump` for 30-100 ticks). Now the
+  start point is the one `cRider::initPath` takes, through hook freeroam_spawn: riders 2-5 on the backcountry gate's
+  row beside the two spots (`PcNetGateSpawn`, 250 cm apart), each held 300 cm above its own spot, the gate start's
+  places.
+- **Measured** (offline, 2 humans + 4 AI, every rider's motion and control state and position each tick from 170 to
+  420; a scratch debug build of the same code):
+
+| Course | Landing (race tick) | Forward from the spot | Speed at landing | At the landing |
+|---|---|---|---|---|
+| Happiness (14) | 213-217 | 248-309 cm | 785-886 cm/s | every rider on the ground riding; no wipeout, no bump |
+| Ruthless (15) | 213-217 | 256-295 cm | 785-853 cm/s | the same |
+| The Throne (16) | 212-215 | 254-278 cm | 668-825 cm/s | the same |
+| HB2's code for comparison (Happiness) | 211-221 | 0-88 cm (pushed apart) | 387-541 cm/s | riders 1-5 inside each other, bumping apart from the landing (30-90 ticks); riders 0 and 1 knocked down at 320-330 |
+
+  Later in those runs the AI riders, who all leave together at one speed (a gate start's leave one by one as each
+  reacts), ride in a pack: rider contact bumps from about 1 s after the landing, and a knockdown or an AI rider's
+  jump landing 2-3 s in (Happiness rider 2 at 320, The Throne riders 0 and 5 at 364-368). That is the race, not the
+  drop: none comes from the landing.
+- **Seen** (the videos: a Windows race server and client, Happiness and The Throne): the helicopter cuts to the
+  riders in the air, each above its own place on the gate's row; at GO! they move off forward (the HUD's 13 MPH, the
+  launch's 20 km/h, rising as they fall) and land riding about 0.55 s later in a spray of snow, then ride down the
+  slope in a pack. HB2's untested rejoin and late join into a drop-in race: tested below.
+
+**On for 0.8.2: the hub writes `dropin 1` where every machine of the race rides it** (tools/online/hub_stub.py,
+`Race.dropin_lines`). Of HB2's two options (always, or a lobby rule), always for a backcountry Race (the user asked for it in 0.8.2), gated:
+
+- **Where:** a Race (event race, mode 0: not a Showoff, a Jam or Free Ride; not the Marathon) on the backcountry
+  (locations 14-16), not a Track Packs course. The race layer adds its own conditions (pc/net/race.cpp
+  `PcRaceDropInWanted`): the helicopter's opening and the first heat (heat 2 and later start at the gate, as before).
+- **Which machines:** the descriptor's key changes the simulation from tick 174, so a race must never mix machines
+  that ride it differently: an HB / HB2 drop-in (0.8.1) parts from HB3's at the launch tick; a client before HB
+  refuses the key. How the hub mixes builds: during a release's changeover it accepts two (release.env
+  `SSX3_BUILDS=<new>,<old>`, today 0.8.1 and 0.8.0), and its queue and lobbies do not group players by build; but a
+  race never mixes them, because the race server refuses a CONNECT whose build id is not its own (pc/net/session.cpp,
+  its refusal for another build of the game): an old client in a new lobby fails to join the race whatever
+  its start. The hub's gate adds two checks on top: the race server's exe has HB3's drop-in (`server_keys`:
+  `DROPIN_MARK`, the drop-in's own log line, as for its other keys), and every human of the race
+  sent the race server's own build id (`X-SSX3-Build`; `server_keys` reads the build ids the exe holds, host_build.py's
+  `VERSION[.dev]+<fork8>[.local]`, leaving out net tests' `0.0.0-test+00000000`). Otherwise the hub logs the gate
+  start with its reason and the race starts at the gate as before. The hub's bots (tools/online/hub_bots.py,
+  build "bot") therefore race the gate start.
+- **The kill switch:** the hub's `--no-dropin` leaves the key out of every descriptor; on the box `SSX3_DROPIN=0`
+  in the release's release.env (or hub.env) passes it at the hub's next restart (tools/online/vps/start-hub; OPS.md (private notes)
+  section 5). The race server's `SSX3_NET_DROPIN` still adds the key for tests.
+- The hub's self-test (`--self-test`, auth part) checks the key on all three courses and its absence for a Jam, Free
+  Ride, a front-country Race, the Marathon, a client of another build, a race server without the mark and
+  `--no-dropin`.
+
+**Tests** (round HB3's code; Linux -O2 unless said):
+
+| Run | Result |
+|---|---|
+| The hub's key on the real exes (`server_keys`) | HB3's Linux, win32 and server exes: the drop-in mark, their own build id; today's main (HB2): no mark (gate start) |
+| Hub self-test (`hub_stub.py --self-test`) | OK: `dropin 1` for the Race at 14, 15, 16; none for a Jam, Free Ride, a front-country Race, the Marathon, a client of another build, a server without the mark, `--no-dropin` |
+| Rollback sync test (K 8), Race at 14 and at 16 with the key (offline, 2 humans + 4 AI, to the event timer's 1,500) | PASSED: 0 failures over 1,492 rollbacks each |
+| Linux loopbacks with the key (lat 40 jit 10): 2 humans; 6 humans; 2 humans + 4 AI over 2 heats | PASS: 461, 554 and 1,000 hashes, 0 bad (heat 2 starts at the gate) |
+| Rejoin (the client exits at race tick 100, inside the drop; and at 600) and rides on from its resume token | PASS: 504 and 527 hashes, 0 bad, no desync, standings equal to the server's; the rejoin's catch-up runs the hold and the launch |
+| Late join (the client a slow loader, 40 s: the race starts on the bot at the load cap) | PASS: 489 hashes, 0 bad; caught up from tick 0 to 1,185 behind the loading screen, through the drop |
+| Windows server and client (both on Windows), Race at 14 and at 16, 2 humans + 4 AI, frames dumped | 55 hashes, 0 bad each, both exit 0; videos: the round's scratch backup, final/shots |
+| The key off (Race at 14) and where it does not apply (Snow Jam, the Backcountry Jam at 14, the Marathon at 14) | `compare_runs.py --realtime` identical to today's main (2,580-3,500 ticks each, to race tick 2,400), the same music lines, no drop-in line |
+| Gates (the key's code in) | classic_check identical at -O2 and -O0, net_selftest PASSED, elf_check byte-identical, determinism audit OK (Linux, win32; -O2, -O0), trap / ODR at baseline, pun_check and abi_check equal to today's main, fmt_check 0 SHORT, override_check 0 findings (209 hooks) |
 
 ## 17. Free Ride on every SSX 3 course (round FC, 2026-12-09; fork issue #27)
 

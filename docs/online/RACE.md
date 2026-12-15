@@ -125,7 +125,8 @@ end 1500                        optional (OF1; OL1a: any event): the host's end 
   first frame where the helicopter's last script has 175 updates left (pc/net/dropin.cpp). The track start's ticks
   after it are race ticks (`InRace`), their pads neutral; the countdown runs over the rest of the drop and the gate
   opens at the release + 180. Round HB2: from the helicopter's end the riders are held in the air above their spots
-  and fall from the gate's opening. MODES_ONLINE.md 16.6.
+  and fall from the gate's opening; round HB3: launched forward at the gate's plain push, each at its own spot, and
+  on for the backcountry Race from 0.8.2 (the hub's `dropin 1`). MODES_ONLINE.md 16.6.
 
 **Pads during the load (round N3F).**
 - The pre-race ticks above depend on the load only as long as no pad reaches them: a press there (Cross, the skip of

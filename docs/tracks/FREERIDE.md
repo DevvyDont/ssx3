@@ -167,3 +167,46 @@ Past the line every course ends in a closed finish area, where the rider rides a
 reset button. A course built without a race chunk (compile.py's stand-in path, no events) would have no finish zone,
 so the setting would change nothing there. The standalone (offline) free ride (sections 1-4) is unchanged: its
 finish line still ends the run with the results.
+
+## 8. A reset moves the music to the next song (round AU2, 2026-12-15; fork issue #92)
+
+The user's 0.8.1 play test: in Free Ride one song played the whole session; a reset should move to the next song, as
+the career's free ride and the peak events do at a transition spot (AUDIO.md "The Marathon's music": each station's
+music trigger).
+
+**The game's rule** (the world painter's music triggers, `func_0028D988`, the region the focus rider enters): a
+transition spot's trigger 18, in free ride outside the peak challenges and once the last region was left
+(`mMusicTriggerReady`), records music state 18 (`cSSXAudio::SetLastMusicState`) and, when that changed, calls
+`cSSXAudio::SwitchToNextSong(0)`: the playing song gets state 18 (its ending), fades out over 2 s (unless the DJ
+speaks), the playlist's next song is picked (`PickRandomSong`) and started 2 s later (`PostMusicRequest`, state 0).
+With an arcade line playing it tries again 100 ms later. A Free Ride on one course passes no such spot.
+
+**Built** (pc/freeridemusic.cpp; hooks `player_reset_sound` in `cSSXAudio::PlayerResetEvent`, after the reset sound,
+and the shared `snd_update`; no setting, classic = 1 the PS2's): in Free Ride (Track Packs' standalone free ride,
+`PcFreeRideStandalone`; online's and a descriptor's, `PcNetFreeRideOn`, on SSX 3's courses, the backcountry and the
+pack courses) a local human's reset outside a replay asks for the next song: the reset button, an automatic reset
+(`cRider::checkForReset`, `PlayerResetEvent`'s only caller), and online's finish-zone reset (section 7; pc/net/
+freeride.cpp `Respawn`, first-run ticks only). The next audio update makes the transition spot's move:
+`SetLastMusicState(18)`, then `SwitchToNextSong(0)`. The career's free ride (Conquer the Mountain) keeps the PS2's
+rule: its spots only.
+
+**Two resets close together make one change.** While a switch is under way (the old song in its ending, then no song
+until the next one starts, about 2 s) a reset asks for nothing more (the log says so); once the next
+song plays, the next reset moves on again. A song is never skipped unheard. Without music (no song comes) the switch
+is over after 600 race ticks.
+
+**Online: presentation only**, each machine's own music. `PlayerResetEvent` is a sound seam call
+(pc/net/sndseam.cpp): run once in a first-run frame, never again in a re-simulation; the switch runs in
+`cSSXAudio::Update`, the sound's own call.
+
+**Tests** (Linux lockstep -O2; Snow Jam's Free Ride from a descriptor (location 0, mode 4, event 12, `freeride 1`),
+the reset button at race ticks 1,500, 1,620, 3,000 and 4,500, `SSX3_MUSIC_TRACE=1`):
+
+| Run | Result |
+|---|---|
+| Offline | 1,500: the next song ('Good' ends at 1,501, 'Screw Up' from 1,622); 1,620: held (the next song had not started); 3,000: 'Jerk' from 3,122; 4,500 (state 1): 'Knows' from 4,621. 3 switches, 1 held |
+| Sync test (`SSX3_SYNCTEST=8`, `SSX3_SYNCTEST_WRONG=2`) | 0 failures over 5,591 rollbacks; the same 3 switches and 1 held, each once, the same songs at the same ticks |
+| Online loopback (tools/online/track_check.sh --retail --event freeride --humans 1 --reset-at 1500,1620,3000,4500) | PASS: 299 hashes, 0 bad; the client: 3 switches, the reset at 1,620 held (the next song's request pending) |
+| Windows -O2 (lockstep, D3D11) | the same lines; a video of the reset and the song change in the round's scratch backup (final/shots) |
+
+Not run live: Track Packs' standalone free ride (the FE's route; the same hook, only `PcFreeRideStandalone` differs).

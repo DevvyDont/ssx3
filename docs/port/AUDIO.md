@@ -1032,7 +1032,8 @@ at 0.77 s the announcer's voice-over cuts in (80 to 700 Hz up 9 dB in 50 ms, a v
 gives 1.0) nor stopped. The rising chime after a big trick is the boost bar's fill (absent when the bar is full),
 not the monster's.
 
-**The cut** (pc/monstertricks.cpp, setting `subtle_monster_tricks`, OPTIONS.md "Round MT"). The speech system keeps
+**The cut** (round MT's first version, superseded by round AU2's own stream below, which keeps it only as the fallback;
+pc/monstertricks.cpp, setting `subtle_monster_tricks`, OPTIONS.md "Round MT"). The speech system keeps
 running: only the stream's volume changes. `cStreamInstance::Update` applies `mBaseVol * *mVolControl` to its stream
 every frame (`cSSXAudio::Update` -> `STREAM_Update`). The hooks:
 - `arcade_milestone` (in `SpeakArcadeUberMilestone`, after the post): marks the next event 8499 as a monster's (the
@@ -1058,6 +1059,52 @@ two runs with the row off already differ a little before the trick (from 20.7 s;
 choices) and agree within -90 dB around it. Off against on: the same until 0.666 s into the speech (the fade's
 start, logged at 660 ms), the whole speech's level (about -11 dBFS) missing from 0.706 s to its end at 8.7 s, 60 ms
 before the voice-over's start; the music and the other sounds as with the row off.
+
+## The monster trick's sting on a stream of its own (round AU2, 2026-12-15; fork issue #86)
+
+**The user's tweaks** to round MT's cut (0.8.1): a faded, slightly longer cut, starting the instant the trick lands, on
+its own channel (it waited behind other sounds, such as the boost zones' upgrade lines), about 50 % quieter.
+
+**Why it waited.** `cSSXAudio` has three streams: 0 the speech system's (`cSpeechInstance`, the "CHAR" section: every
+DJ, PA, character and arcade line, one at a time), 2 the music's (`cMusicSys_OpenStream`), 1 never created. A line
+asked for while stream 0 plays waits behind it (`cSpeechInstance::PlayEvent` queues it with hold -1) or lapses in the
+driver's queue. Measured (Linux lockstep, Snow Jam, a monster trick forced by a scratch patch): at race tick 1561
+with stream 0 idle, the speech request came a tick later (the driver's next update) and the sting was heard from tick
+1566; at tick 443, during the DJ's artist intro (stream 0 busy to tick 853), it was never heard.
+
+**The sting's own stream** (setting on; pc/monstertricks.cpp, hooks `monster_speech`, `snd_update`; the setting off
+is round MT's PS2 path, unchanged):
+- `monster_speech` (in `SpeakArcadeUberMilestone`, its checks passed: arcade speech on, a rider before its finish, no
+  replay; before the speech request): for a monster trick (milestone 8) the speech request is not made. The line is
+  queued at once on stream 1 with the game's `cSSXAudio::PlayPositional` as the speech system would queue it: the
+  file of speech bank `Arcade_Uber` named as `PlayEvent` names it (`data/` + the bank language's big file + the
+  bank's path + `.dat`: `data/audio/speech.big|data\speech\char\Arcade_Uber.dat`, offset 0), non-positional,
+  identity 12. Stream 1 is made the first time with the game's `STREAM_Create(1, &level, 0, 0x20000)` (the speech
+  stream's buffer); its memory ("StreamBuffer", "Stream") is the sound subsystem's, from the presentation pool when
+  rollback is on.
+- `snd_update` (each audio update, before `STREAM_Update` applies the volumes): the stream plays at the arcade class's
+  level (`UpdateSpeechVolume(0, 10, ..)`, what the speech system gives an arcade line) times 0.5 to 650 ms into the
+  line, then a cubic fade (-5 dB at 700 ms, -14 dB at the voice-over's start, 770 ms, -30 dB at 850 ms) to silence at
+  940 ms (round MT's cut was silent from 690 ms), when stream 1 is purged. A monster trick while one still plays cuts
+  it short and starts again.
+- Without stream 1 or the bank (never seen), round MT's way serves: the speech system plays it on stream 0 and its
+  volume control follows the same level while it plays.
+
+**Measured** (the same races, the setting on): the line queued in the landing's tick (1561) and heard from tick 1564
+(53 ms: the stream's first read and buffer, as for any stream; the speech system's way, 85 ms); at tick 443 during
+the DJ's line, heard from tick 447 while the DJ goes on. Its level 0.341 (the arcade class's 0.682 times 0.5); the
+fade from the first frame past 650 ms (661 ms), 0 from 938 ms, the stream purged at 959 ms. The state hashes of the
+setting off and on agree in every simulation column (rand.bx, the presentation stream, varies between runs anyway).
+On Windows (-O2, lockstep, the same forced trick, the two WAVs subtracted): the sting from the landing's frame with the
+row on, 340 ms later with it off (the speech system's way there); the difference before the PS2's sting starts is the
+half-level sting alone. The music does not duck under it (the speech system's lines duck the music; this stream is not
+one of them). The sync test (`SSX3_SYNCTEST=8`, `SSX3_SYNCTEST_WRONG=2`, three forced monster tricks, each re-simulated
+9 times): 0 failures over 2,571 rollbacks, the sting once per trick. Online: as round MT's, `LandedMonsterCombo` is a
+sound seam call, run once in a first-run frame, never again in a
+re-simulation; the hooks act inside it and in the render's `cSSXAudio::Update`.
+
+**A Free Ride reset's next song** (round AU2, fork issue #92): a local human's reset in Free Ride makes a transition
+spot's song change (`SetLastMusicState(18)`, `SwitchToNextSong(0)`), one switch at a time; tracks/FREERIDE.md 8.
 
 ## The helicopter's song on the backcountry events (round HB, 2026-12-15; fork issue #81)
 

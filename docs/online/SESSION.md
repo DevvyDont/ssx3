@@ -3872,7 +3872,7 @@ re-simulated ticks, so coalescing lowers the mean and raises the peak: 11.5 ms o
 where level 1 would spend about 8 ms on every frame. Whether level 1 fits the frame (the rest of the frame
 included) decides which is smoother; the controller's budget is per tick today, not per frame (TODO.md (private notes)).
 
-## 41. A drop-in start: the barrier in the helicopter's drop (rounds HB and HB2, 2026-12-15; fork issue #82)
+## 41. A drop-in start: the barrier in the helicopter's drop (rounds HB, HB2 and HB3, 2026-12-15; fork issue #82)
 
 An experiment behind the descriptor's `dropin 1` (off by default; `SSX3_NET_DROPIN=1` on the race server adds it to
 the descriptor every client gets): a backcountry Race's countdown runs over the helicopter's last 3 s and the riders
@@ -3891,3 +3891,13 @@ failing at the drop's tick, Linux loopbacks parting at tick 210 and recovering b
 float declaration fixed at HB's landing. Measured on HB2's code: the sync test (K 8) 0 failures over 1,492
 rollbacks; Linux loopbacks at 2 and 6 humans and over 2 heats 0 bad hashes; a Windows server and client 0 bad
 (MODES_ONLINE.md 16.6).
+
+Round HB3 (0.8.2): in the hold's last tick (179's end) every rider gets the gate's plain launch along its front and
+its air predictor starts from there (MODES_ONLINE.md 16.6), still a tick before the rollback's window, a pure
+function of the tick and the course; each rider is held at its own spot (hook freeroam_spawn's, as the gate's; HB2
+held riders 1-5 on one). The hub writes `dropin 1` for a backcountry Race when the race server's exe has HB3's
+drop-in and every human's client is the race server's build (a race never mixes builds anyway: the race server
+refuses another build's CONNECT). A rejoin and a late join into a drop-in race need nothing new: the catch-up
+re-runs the drop like any ticks from 0 (Linux loopbacks: a rejoin from race tick 100, inside the drop, and from 600,
+504 and 527 hashes 0 bad; a late join at the load cap, caught up to 1,185 behind the loading screen, 489 hashes
+0 bad).
