@@ -24,6 +24,8 @@ domain: they come from the box itself at install.
     and `web.db` (round WB3: the staff and their permissions, and the admin audit log; SQLite in WAL mode).
   - `/srv/ssx3/web/backup/` (root 0700): `ssx3-ops web backup`'s copies of `web.db` (`web-TIME.db.gz`, 30 kept).
   - `/srv/ssx3/web/sock/` (ssx3:ssx3web 2750) is the hub's: the internal API's socket (HUB.md 40), mounted read-only.
+  - `/srv/ssx3/web/downloads/` and `/srv/ssx3/web/shots/` (root:ssx3web 0750, mounted read-only): `/get`'s releases
+    (round WB6b) and the leaderboards' track pictures (round WLB), each with `current` naming the one in use.
 - **The container** (`ssx3-web.service`): Microsoft's ASP.NET Core 11 runtime image, chiseled (no shell, no package
   manager), pinned by digest; the release mounted read-only at `/app`; `--read-only`, `--cap-drop ALL`,
   `no-new-privileges`, 400 MB of memory (no swap), 256 pids, a quarter of the hub's CPU weight; host networking with
@@ -185,3 +187,24 @@ its updates from the site.
    refused by both verbs.
 5. **Check it:** `curl -s https://<site>/get/update/alpha | head -1` reads `ssx3plus-envelope 1`; signed in, `/get`
    shows the first-install zip; a test PC's launcher links on `/link` and updates.
+
+## The leaderboards' track pictures (round WLB; in this order)
+
+The leaderboards show each course's picture: our own raw in-game shots (CLAUDE.md hard rule 1's 2026-12-14
+exception), on the box only: **never in git, a backup off the box, CI or the client download.** A course with no
+picture shows the site's SVG art, so they can come before or after the web release (docs/online/WEB.md 6.9).
+
+1. **The folder and the mount:** copy the new `web/deploy/` and run `sudo ./install-web.sh` (it makes
+   `/srv/ssx3/web/shots`, root:ssx3web 0750; the unit mounts it read-only at `/shots` with `Site__ShotsPath=/shots`;
+   the ops script gains `shots-add`, `shots-use` and `shots`), then `sudo ssx3-ops web restart`.
+2. **The web release** with round WLB's page: steps 3 and 4 of the first install. No web.db change.
+3. **A set:** on the developer's PC, `python -I web/tools/shots.py THUMBS --out SET` (a Python with Pillow and WebP;
+   THUMBS holds the raw 16:9 PNGs: `<ENGINE>.png` for a pack course, `ssx3-<slug>.png` for SSX 3's; SET outside the
+   fork). Copy SET to the box over SSH, then `sudo ssx3-ops web shots-add DIR`. It refuses any other file, a course
+   without all of 480, 960 and 1280, a file that isn't a WebP of its name's width at 16:9, sizes past 4 MiB a file or
+   256 MiB in all, and a SHA256SUMS that doesn't match; copies the set to `shots/<UTC time>-<8 hex>/` (files 0640),
+   checks the copy, and points `shots/current` at it. The site reads `current` every 30 s: no restart. Three sets are
+   kept; `shots-use ID` puts one back, `shots` lists them. Delete the copy you sent.
+4. **Check it:** a tile on `/leaderboards` has `data-shot="photo"`; its picture (`/shots/<set>/<file>`) answers 200
+   with `Cache-Control: public, max-age=31536000, immutable`. **Off:** `sudo rm /srv/ssx3/web/shots/current` (the
+   art again within 30 s).

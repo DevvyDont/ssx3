@@ -16,6 +16,9 @@
 #                                         /get and the update channel; 3 kept
 #   ssx3-ops web downloads-use ID         one kept again, if its seq is newer (a rollback is a re-issue)
 #   ssx3-ops web downloads                the downloads kept, and the one in use
+#   ssx3-ops web shots-add DIR            round WLB: the leaderboards' track pictures (web/tools/shots.py's set)
+#                                         checked, copied as a new set and in use at once; 3 kept
+#   ssx3-ops web shots-use ID | shots     a kept set in use again; the sets kept, and the one in use
 set -euo pipefail
 umask 027
 
@@ -25,6 +28,7 @@ URL=http://127.0.0.1:47810
 
 KEEP_BACKUPS=30
 KEEP_DOWNLOADS=3
+KEEP_SHOTS=3
 
 # Round LW: the launcher's update channel. TOOLS holds the fork's tools/pc/release_manifest.py and KEYS the release's
 # public keys (launcher/keys/*.pub.pem), both installed by install-web.sh; CHANNEL is the one the site serves.
@@ -320,6 +324,140 @@ downloads() {
     echo "current -> $(readlink $ROOT/downloads/current 2>/dev/null || echo none)"
 }
 
+# Round WLB (docs/online/WEB.md 6.9): the leaderboards' track pictures, our own raw in-game shots (CLAUDE.md hard
+# rule 1's 2026-12-14 exception: served from the box only, never in git or the client download). web/tools/shots.py
+# makes a set on the developer's PC: <game>-<slug>-<480|960|1280>.webp per course and SHA256SUMS. The box checks it
+# (only those names, each course with all three widths, plain files, WebP at the width its name says and 16:9, sizes
+# and counts within bounds, SHA256SUMS exactly the files and right), copies it to shots/<UTC time>-<8 hex>/
+# (root:ssx3web 0750, files 0640), checks the copy, then points shots/current at it. The site reads current every
+# 30 s (no restart) and serves any kept set's files at /shots/<set>/<file> with a year's caching (pages cached before
+# the switch keep their pictures); a course with no picture in the set shows the site's own art.
+shots_checks() {
+    python3 -I - "$1" <<'PY'
+import hashlib, os, re, struct, sys
+from pathlib import Path
+src = Path(sys.argv[1])
+NAME = re.compile(r"^(?P<key>(?:ssx3|tricky|ssx)-[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?)-(?P<w>480|960|1280)\.webp$")
+MIN_FILE, MAX_FILE, MAX_FILES, MAX_TOTAL = 1 << 10, 4 << 20, 600, 256 << 20
+bad = []
+
+def webp_size(raw):
+    """A WebP's width and height from its first chunk (VP8, VP8L or VP8X), or None."""
+    if len(raw) < 30 or raw[:4] != b"RIFF" or raw[8:12] != b"WEBP" or struct.unpack("<I", raw[4:8])[0] + 8 != len(raw):
+        return None
+    kind = raw[12:16]
+    if kind == b"VP8 " and raw[23:26] == b"\x9d\x01\x2a":
+        w, h = struct.unpack("<HH", raw[26:30])
+        return w & 0x3FFF, h & 0x3FFF
+    if kind == b"VP8L" and raw[20] == 0x2F:
+        b = int.from_bytes(raw[21:25], "little")
+        return (b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1
+    if kind == b"VP8X":
+        return int.from_bytes(raw[24:27], "little") + 1, int.from_bytes(raw[27:30], "little") + 1
+    return None
+
+entries = list(src.iterdir()) if src.is_dir() else []
+names = {p.name for p in entries}
+if "SHA256SUMS" not in names:
+    bad.append("no SHA256SUMS (web/tools/shots.py writes it)")
+pics = sorted(n for n in names if n != "SHA256SUMS")
+keys = {}
+total = 0
+for p in entries:
+    if p.is_symlink() or not p.is_file():
+        bad.append(f"{p.name}: not a plain file")
+for n in pics:
+    m = NAME.match(n)
+    if not m:
+        bad.append(f"{n}: not <ssx3|tricky|ssx>-<slug>-<480|960|1280>.webp")
+        continue
+    keys.setdefault(m["key"], set()).add(int(m["w"]))
+    size = (src / n).stat().st_size
+    total += size
+    if not MIN_FILE <= size <= MAX_FILE:
+        bad.append(f"{n}: {size} bytes")
+        continue
+    dims = webp_size((src / n).read_bytes())
+    if dims is None:
+        bad.append(f"{n}: not a WebP")
+    elif dims != (int(m["w"]), int(m["w"]) * 9 // 16):
+        bad.append(f"{n}: {dims[0]} x {dims[1]}, not {m['w']} x {int(m['w']) * 9 // 16}")
+for k, ws in sorted(keys.items()):
+    if ws != {480, 960, 1280}:
+        bad.append(f"{k}: widths {sorted(ws)}, not 480, 960 and 1280")
+if not pics or len(pics) > MAX_FILES or total > MAX_TOTAL:
+    bad.append(f"{len(pics)} pictures, {total} bytes")
+if not bad:
+    sums = {}
+    for line in (src / "SHA256SUMS").read_text(encoding="ascii", errors="replace").splitlines():
+        h, _, n = line.partition("  ")
+        if not re.fullmatch(r"[0-9a-f]{64}", h) or n in sums:
+            bad.append(f"SHA256SUMS: a bad line: {line[:80]}")
+            break
+        sums[n] = h
+    if not bad and set(sums) != set(pics):
+        bad.append("SHA256SUMS doesn't list exactly the pictures")
+    for n in pics if not bad else []:
+        if hashlib.sha256((src / n).read_bytes()).hexdigest() != sums[n]:
+            bad.append(f"{n}: its sha256 isn't SHA256SUMS'")
+for b in bad[:20]:
+    print("  " + b, file=sys.stderr)
+if bad:
+    sys.exit(1)
+print(f"{len(keys)} {hashlib.sha256((src / 'SHA256SUMS').read_bytes()).hexdigest()[:8]}")
+PY
+}
+
+# shots/current -> SET, then the newest few kept (the one in use always).
+use_shots() {
+    local keep cur d
+    ln -sfn "$1" $ROOT/shots/current.new && mv -Tf $ROOT/shots/current.new $ROOT/shots/current
+    cur=$(readlink $ROOT/shots/current)
+    keep=0
+    while IFS= read -r d; do
+        d=$(basename "$d")
+        [ "$d" = "$cur" ] && continue
+        keep=$((keep + 1))
+        [ $keep -lt $KEEP_SHOTS ] || rm -rf -- "${ROOT:?}/shots/$d"
+    done < <(find $ROOT/shots -mindepth 1 -maxdepth 1 -type d ! -name '*.tmp' -printf '%T@ %p\n' | sort -rn \
+        | cut -d' ' -f2-)
+}
+
+shots_add() {
+    local src=${1:?shots-add DIR} out courses hash id tmp
+    [ $# = 1 ] || die "shots-add DIR"
+    command -v python3 >/dev/null || die "python3 is needed to check the pictures (apt-get install python3)"
+    out=$(shots_checks "$src") || die "$src: refused (above)"
+    read -r courses hash <<< "$out"
+    install -d -o root -g ssx3web -m 0750 $ROOT/shots
+    id=$(date -u +%Y%m%d-%H%M%S)-$hash
+    [[ $id =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{8}$ ]] || die "unexpected set id $id"
+    [ -e $ROOT/shots/$id ] && die "set $id exists"
+    tmp=$ROOT/shots/$id.tmp
+    rm -rf -- "${tmp:?}"
+    install -d -o root -g ssx3web -m 0750 "$tmp"
+    install -o root -g ssx3web -m 0640 "$src"/*.webp "$src/SHA256SUMS" "$tmp/"
+    # Checked again where they will be served: the copy, not the source folder.
+    shots_checks "$tmp" >/dev/null || { rm -rf -- "${tmp:?}"; die "$id: refused (above)"; }
+    mv -T "$tmp" $ROOT/shots/$id
+    use_shots "$id"
+    echo "shots $id added and in use: $courses courses (the site picks it up within 30 s)"
+}
+
+shots_use() {
+    local id=${1:?shots-use ID}
+    [[ $id =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{8}$ && -d $ROOT/shots/$id ]] || die "no set $id (ssx3-ops web shots)"
+    (cd $ROOT/shots/$id && sha256sum --quiet -c SHA256SUMS) || die "set $id: its files differ from SHA256SUMS"
+    use_shots "$id"
+    echo "shots $id in use"
+}
+
+shots() {
+    [ -d $ROOT/shots ] || { echo "no shots yet"; return 0; }
+    ls -lt $ROOT/shots/
+    echo "current -> $(readlink $ROOT/shots/current 2>/dev/null || echo none)"
+}
+
 # web.db through SQLite's backup API (a consistent copy while the site writes, its WAL included), checked, then
 # gzipped into backup/ (root only). Run as root: the site's user can't reach /srv/ssx3/web/data from the host (the
 # hub's /srv/ssx3 is root:ssx3 0750), and SQLite resolves a /proc/self/fd path back to it. While the site runs, its
@@ -371,5 +509,8 @@ case $cmd in
     downloads-add) downloads_add "$@" ;;
     downloads-use) downloads_use "$@" ;;
     downloads) downloads ;;
-    *) sed -n '2,18p' "$0"; exit 2 ;;
+    shots-add) shots_add "$@" ;;
+    shots-use) shots_use "$@" ;;
+    shots) shots ;;
+    *) sed -n '2,21p' "$0"; exit 2 ;;
 esac

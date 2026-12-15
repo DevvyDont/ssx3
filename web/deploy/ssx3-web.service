@@ -10,6 +10,8 @@
 # - Host networking: Kestrel listens on 127.0.0.1:47810 only; Caddy, on the same box, is its only client.
 # - It reaches the hub through the internal API's socket folder (/srv/ssx3/web/sock, mounted read-only: a socket
 #   still connects). Nothing of the hub's: no state/, runs/, discs/ or crash/.
+# - Round WLB: the leaderboards' track pictures, /srv/ssx3/web/shots (`ssx3-ops web shots-add`), mounted read-only;
+#   the site reads the set in use (shots/current) every 30 s: no restart.
 # - Secrets: systemd opens /etc/ssx3/discord.env as standard input and `docker run -i` hands it to the site, which
 #   reads SSX3_INTERNAL_SECRET there once (Hub__SecretSource=stdin). Never --env-file or -e: nothing secret in an
 #   environment, the image or a log. The Discord client id and secret (website sign-in, round WB2) come the same way.
@@ -39,12 +41,13 @@ ExecStart=/usr/bin/docker run --rm --name ssx3-web --pull never --init --network
     -e Logging__Console__FormatterName=systemd \
     -e Hub__SocketPath=/web/sock/internal.sock -e Hub__SecretSource=stdin -e DataProtection__KeysPath=/data/keys \
     -e Site__DatabasePath=/data/web.db -e Site__DownloadsPath=/downloads -e Site__Downloads=${WEB_DOWNLOADS} \
-    -e Site__Public=${WEB_PUBLIC} -e Site__Indexing=${WEB_INDEXING} \
+    -e Site__Public=${WEB_PUBLIC} -e Site__Indexing=${WEB_INDEXING} -e Site__ShotsPath=/shots \
     -e Site__Operator=${WEB_OPERATOR} -e Site__Contact=${WEB_CONTACT} \
     -e DOTNET_EnableDiagnostics=0 -e HOME=/tmp \
     -v /srv/ssx3/web/current:/app:ro \
     -v /srv/ssx3/web/data:/data \
     -v /srv/ssx3/web/downloads:/downloads:ro \
+    -v /srv/ssx3/web/shots:/shots:ro \
     -v /srv/ssx3/web/sock:/web/sock:ro \
     -w /app --entrypoint /usr/bin/dotnet ${WEB_IMAGE}@${WEB_IMAGE_DIGEST} /app/Ssx3Web.dll
 StandardInput=file:/etc/ssx3/discord.env
