@@ -692,7 +692,11 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
   - *As built (WLB, 2026-12-15; the user's pick: variant C, Track Select, review/lbd/C):* `/leaderboards` is the
     game's track browser: the newest record as the hero, the latest records, the games as picture tiles, the Peak,
     Event and Season chips (links), then every course as a tile with its picture and its boards' records, 2nd and 3rd
-    on hover, focus or the tile's "Top 3". Section 6.9. Board pages are unchanged.
+    on hover, focus or the tile's "Top 3". Section 6.9.
+  - *As built (WRP, 2026-12-15; the user asked for the board page in the same style, with the track's picture):*
+    `/leaderboards/{board}` has the course's picture and the record as its header, a switch between a course's two
+    boards, the podium for places 1-3, the places as a table, numbered pages, and a way back that keeps the index's
+    filters. Section 6.10.
 - **Race result.**
   - Mirrors the lobby's Last match card: place, slot colour bar, name, character, badges (YOU / AI / AUTO),
     value, and the "Show gaps / Show times / Show scores" toggles (links with `?view=`).
@@ -1066,6 +1070,64 @@ site's way: static SSR, links, no script, its own stylesheet (`wwwroot/css/leade
 - **Accessibility (6.6):** labelled navs for the filters, a skip link to the boards, headings per section and tile,
   hidden words on the record links and the "Top 3" control, decorative pictures (`alt=""`, the name is text beside
   them), reduced motion respected; axe clean at 1440 and 390 and on a touch phone (e2e BoardsTests).
+
+### 6.10 The board page as built (round WRP, 2026-12-15)
+
+The user liked the new index (6.9) and asked for a board's page (`/leaderboards/{board}`) in the same style, with the
+track's in-game picture. Round WRP rebuilt it in the index's language: its stylesheet (`leaderboards.css`, a section
+of its own), static SSR, links, no script, no new client code. Every address and feature the page had still works.
+
+- **The page** (`Components/Pages/Leaderboards/BoardPage.razor`; the parts `Components/Site/BoardHero.razor`,
+  `BoardPodium.razor`, `BoardTable.razor`, `BoardPager.razor`; the data and words in `BoardView.cs`):
+  - *The way back:* "All leaderboards" (a chip with a chevron) goes to the index with the filters the board was
+    opened from and lands on the course's tile (`#tile-<game>-<slug>`); "The track: X" as before.
+  - *The header:* the index's hero made the board's own. The course's picture (`TrackShot`: the box's shot, else the
+    site's art; loaded at once, not lazy) fades in on the right (on top on a phone). Then the game and where ("SSX 3 ·
+    Peak 1", "SSX Tricky · Track Packs"; the season after it when it isn't the current one), the course, the event
+    and what it keeps ("Race · Best time"), and the record: the value in the page's largest numerals, the holder
+    (their profile; a deleted rider unlinked) with the "1v1" tag of a Showoff's run, their character, the lead over
+    second, how long ago, "The record's race", the riders and the board's order. "New record" (lime) under 24 h.
+    A board with no runs is "Unclaimed" with the index's invitation, and nothing follows it but the seasons.
+  - *The switch:* a course with two boards (Happiness' Race and Backcountry, a Marathon's race and jam, a pack
+    course's Race and Slopestyle) shows both as chips in the header, the one shown with `aria-current="page"`. A
+    course's boards are the catalogue's of the same game, title and version, both current or both earlier
+    (`BoardView.Siblings`).
+  - *The seasons:* the index's Season chips under the header when there is more than one epoch, newest first; each
+    keeps the board.
+  - *The podium:* places 1-3 on the first page as cards in the places' colours (a 5 px bar and a ring along the
+    chamfer), the record raised in the middle on a wide screen while the list stays 1, 2, 3 for screen readers and
+    the keyboard; stacked on a phone. A card: the place, the rider (their profile), the character, the value (the
+    run's race), the distance from the record ("+0:01.66", "3,830 pts behind", "Tied") or "Record", and when. A
+    place no one holds yet is open. The signed-in rider's card has the hub's You wash and badge.
+  - *The places:* a table (Place, Rider, Character, Time or Score, Date; a visually hidden caption names the board
+    and the places) in the hub's row look: the first page from 4th (the podium holds 1-3), later pages all 25. Ties
+    share a rank, deleted riders are unlinked, the "1v1" tag, the value opens the run's race; your row has the wash
+    and the You badge. On a phone the character and day go under the name. When your row isn't on the page,
+    "Around you" shows the hub's `around` rows and your place.
+  - *The pages:* links: Previous, the first and last pages and the ones beside the current one (1 … 4 5 6 … 12),
+    Next, and "Page 2 of 12". A page past the last says so and offers the pages.
+  - The earlier-version note stays (a changed pack track's old board).
+- **The data:** three reads at once: the page's rows (`/i/v1/records/{board}?page=&limit=25`, the viewer and
+  `around` as before), the catalogue (`/i/v1/records?epoch=`: the epochs and the course's other boards; the page
+  shows without them when that read fails), and on a later page the first three rows (`?page=1&limit=3`) for the
+  header's record and lead. An unknown board or epoch is a 404, as before.
+- **The filters on the links:** the index's record links (the hero, the latest records, the tiles) carry its filters
+  (`BoardFrom`): `game` only when it isn't the board's own game, then `peak` and `type`
+  (`leaderboards/slopestyle-tricky-3f9a1c2b7d10?type=slopestyle`). The board page keeps them on its switch, seasons
+  and pages, and goes back to them; a value the index wouldn't take reads as none. The page's output cache (60 s)
+  varies by `page`, `epoch`, `game`, `peak` and `type`. Links from elsewhere (profiles, races, tracks, home) carry
+  none and go back to the board's own game.
+- **The picture** is the course's, keyed as on the index (6.9): an earlier version of a pack track shows the current
+  one's picture.
+- **Accessibility (6.6):** one `h2` per part (the course, Podium, the places, Around you), a table with column
+  headers and the rider as each row's header, the switch and the pages as labelled navs with `aria-current`, hidden
+  words on the value links ("1:55.83: the race"), decorative pictures (`alt=""`), no italic outside the numerals
+  (Saira's italic is the 800 weight only). axe clean at 1440 and 390 (e2e BoardsTests).
+- **Tests:** the component tests' BoardPageTests (the header with the box's picture and with the art, two boards and
+  the filters, the podium and the table from 4th, one rider, the empty board, a later page and its pager, a page past
+  the last, the words), BoardsTests and PackTracksTests updated; the e2e BoardsTests (the placeholder picture in the
+  header, the podium and the table, the way back to the tile, a filtered index's board and its switch). The fake
+  hub answers a path with its query first (`UseHubPath("/i/v1/records/race-ara1?page=1&limit=3", ...)`).
 
 ---
 
