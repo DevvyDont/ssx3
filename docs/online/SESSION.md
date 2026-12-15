@@ -3901,3 +3901,82 @@ refuses another build's CONNECT). A rejoin and a late join into a drop-in race n
 re-runs the drop like any ticks from 0 (Linux loopbacks: a rejoin from race tick 100, inside the drop, and from 600,
 504 and 527 hashes 0 bad; a late join at the load cap, caught up to 1,185 behind the loading screen, 489 hashes
 0 bad).
+
+## 42. A race's end survives a lost goodbye (round DC2, 2026-12-15; for 0.8.2)
+
+**What happened** (round DC1's hypothesis H1, confirmed by the player's client log). A race server ends a race in one
+instant: at the frame after its game flow leaves the finish line it sends its last frames and three goodbyes back to
+back, and exits. A finished client runs on confirmed frames only (round SR), a round trip and a few ticks behind it:
+in 0.8.1's race 5 (location 3, 3 humans + 3 AI) the player's client (slot 2, rtt about 105 ms) was confirmed to race
+tick 16810 when the server ended at 16812. That one instant was lost, so the client held under "CONNECTION LOST",
+gave up after 10 s ("the server is silent: giving up", "the session failed"), skipped the podium and the results and
+was back in the hub with "Lost the race server ... No result counts", although the hub had recorded its run (a NEW
+BEST on its board). Its other races that session ended with `the server said goodbye` and the podium.
+
+**The server** (pc/net/session.cpp `PcNetServerEndRepeat`, from netgame.cpp `Finish` before the input log and
+`PcNetServerShutdown`): the end is said four times, at 0, 100, 250 and 450 ms: each client is sent the frames it has
+not acknowledged (to the last closed tick) and a goodbye (the host's end's reason after one, as between heats), the
+socket polled between (the acknowledgements shrink the frames sent again; a client's own goodbye is logged). The log:
+`[net] server: the end said 4 times over 450 ms (...)`. The exit comes about 0.45 s later. Nothing waits for it: the
+hub takes the results from the standings line, logged before (tools/online/hub_stub.py `Race.run`), and a race's port
+stays taken while its process lives (`live_races`), so no new race binds it early. No client (a refused descriptor):
+no wait.
+
+**Between heats** (netgame.cpp `ServerFrame`): the same loss at a heat's end. No tick closes from a heat's end to the
+next heat's start, and nothing sent a heat's last frames again: a client that lost them held under RECONNECTING until
+the next heat's frames (9.5 s in the test below; the hold gives up at 15 s, and the wait for late players is longer).
+The server now calls `PcNetServerResend` there (the frames a client has not acknowledged, once a tick period at most;
+nothing when every client has them).
+
+**The client** (pc/net/netgame.cpp `EndSettled`, `Hold`): once the race's end is settled, a hold that hears nothing
+from the server for 1.5 s (`kEndSilentMs`) takes it as the server's goodbye: `[net] client: the server is silent N ms
+past the race's settled end (confirmed to race tick C, the race at T): taken as its goodbye`. The session ends as at a
+goodbye (`kNetEnded`): the ticks left run on the newest confirmed inputs, the race leaves the finish line at its own
+end tick, then the podium and the results (`ClientDone`), never the popup. No hold notice shows during that wait (its
+end is the podium, not a lost connection). Settled means:
+- the game flow at the finish line (`PcRaceAtFinishLine`, the session's `finished`): in a Race every human has crossed
+  and the results gate released a confirmed finish tick; in a Jam or a Showoff the event is over;
+- the match's last heat (a heat with a next one ends in the lockstep at the gate's release and waits between heats:
+  `ClientHeat`, unchanged);
+- not a free ride (its finish zones bring the finish line back on every lap; its end is the host's commit tick,
+  which no client holds past: `PcNetClientMustHold`).
+
+Why the predicted ticks are the server's: from the finish line on no rider's pad reaches the simulation (pc/net/race.cpp
+`PcRaceTickInput` gives a finished rider a neutral pad; round NC), and the places and the podium's cast are fixed (the
+podium is queued at the finish line's sub-state 0, about 400 ticks before the end). The tests below compare the client's
+predicted ticks with the server's hashes: equal on every tick in a Race and a Jam; in the Showoff only the riders' `rel`
+group (the rider-vs-rider table: distances, angles, taunt ticks) differs from 46 ticks after the cut, positions, stats
+and clocks equal, the standings and the podium the server's. Everything else keeps the 10 s rule: a server silent
+mid-race, before the last human's finish (a finished rider watching the others), between heats, in a free ride. The
+host's End match: its end tick travels in the frames well ahead of it and no client holds past it; its goodbyes repeat
+now too. The Marathon ends as a Race (the finish course's line).
+
+A server alive but unheard for 1.5 s inside the finish line's sequence (a long blip there): the client ends its race
+on its own (the same ticks: nothing it predicts changes the outcome), the server sees the slot silent (the bot takes a
+finished rider, as in any blip) and ends the race as before: its standings are fixed at the finish line, so the hub's
+record is the same.
+
+**Tests** (Linux -O2, plain UDP loopback, null graphics, every client through the podium and the results; the cut
+client's link at lat 110 / jitter 10 with SSX3_NET_SIM's `cut=MS,cutat=T`, the others lat 40; "0 bad": the session's
+hash checks; "standings": every client's line equal to the server's):
+
+| Run | Before (fork 024c4a80) | DC2 |
+|---|---|---|
+| Race 5 replayed from its input log (DC1's log2pad.py / replay_race.sh), slot 2 cut 300 ms at its race tick 16800 (DC1's run5: the server's last burst lost) | slot 2: `RECONNECTING... (the link is lost) at race tick 16810` (as in the player's log), "the server is silent: giving up", "the session failed", no podium, exit 3 | slot 2: `the server said goodbye` (a repeat after the cut), the podium (697 frames), the results, exit 0; 560 hashes 0 bad, standings; the server `the end said 4 times over 450 ms` |
+| The same, cut 15 s at 16790 (DC1's run4: every repeat lost) | (DC1: held 9.9 s, gave up, no podium) | slot 2: `silent 1500 ms past the race's settled end (confirmed to race tick 16800 ...): taken as its goodbye`, held 1.4 s, the race over at 16812 as the server's, the podium, the results, exit 0; 559 hashes 0 bad, standings |
+| The same, cut 15 s at 16600 (about 200 ticks predicted) | | taken as its goodbye at 16610; the podium, the results; its state hashes (rand.bx aside) equal to the server's on every AI tick 16590-16814 (225 of 225) |
+| Loopbacks without a cut: a Race of 2 humans + 4 AI (location 0), of 6 humans, a 2-heat Jam, a Jam of 3, a Showoff (Super Pipe, location 11) | | all PASS: 541 / 501 (x6) / 258 / 156 / 140 hashes 0 bad on every client, standings, every client `the server said goodbye`, the podium (after heat 2 only in the Jam of heats), the results, exits 0 |
+| A Jam of 3, client 2 cut 15 s at 4497 (finish line 4295, the end 4700) | | taken as its goodbye; the podium, the results; 150 hashes 0 bad, standings; predicted state equal on AI ticks 4487-4702 (216 of 216) |
+| The Showoff, client 1 cut 15 s at 4016 (finish line 3814, the end 4219) | | taken as its goodbye; the podium, the results; 134 hashes 0 bad, standings; predicted state: 56 of 216 ticks equal, then only r0.rel / r1.rel differ (above) |
+| The 2-heat Jam, client 1 cut 15 s at 7567, inside heat 2's finish line (7364; the end 7769) | | taken as its goodbye; the podium, the results; 252 hashes 0 bad, standings; heat 2's predicted state equal on AI ticks 3744-3956 (213 of 213) |
+| The Showoff, client 1 drawn (the PC renderer), cut 15 s at 4016 | CONNECTION LOST - WAITING FOR THE SERVER and RECONNECTING... over the frozen pipe, "giving up" after 9.7 s, exit 3, no podium, no results | taken as its goodbye after 1.5 s (no notice), the podium, the results (the server's scores); PASS |
+| The 2-heat Jam, client 1 cut 3 s at 3803, before heat 1's end (3813) | (without the resend) no `taken as its goodbye` (heat 1 of 2): RECONNECTING, held 9,524 ms at 3814 until heat 2's frames; heat 2, the podium, the results; 255 hashes 0 bad | RECONNECTING, held 2,901 ms at 3814 (the cut's 3 s) and on to heat 1's card; heat 2, the podium, the results; 258 hashes 0 bad, standings |
+
+The sync test (K 8, every second rollback on a wrong input, race 5's descriptor and pads offline to race tick 3000):
+0 failures over 3,171 rollbacks.
+
+Other gates (fork 024c4a80 + DC2; the static ones again on 08343e32 + DC2): elf_check (retail checksum, hybrid
+byte-identical); fmt_check 0 short; override_check 26 overrides, 209 hooks, 0 findings; pun_check 91 283 55 0 1;
+trap_check 0 and odr_check 0 outside the baselines at -O2 and -O0; the determinism audit OK (Linux and win32, -O2 and
+-O0); builds Linux -O2 / -O0, win32 -O2 / -O0, the server target; net_selftest PASSED. No classic_check: nothing the
+simulation reads changed.

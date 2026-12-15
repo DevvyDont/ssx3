@@ -2840,6 +2840,9 @@ How the brief's conditions are met:
 - **Leaving together.** Every client plays the same script from the same leave, about 11 s (673 frames) at Snow Jam
   and R&B; then the results with their 30 s time-out, as before; a cap of 40 s ends a script that never stops.
   **The skip:** see 25.5 (the game's own "Press X to skip").
+- **A lost end** (round DC2, SESSION.md 42): a finished client that misses the server's last frames and goodbyes
+  (0.8.1's race 5: the player's client, no podium, "Lost the race server") plays the podium too: the server says its
+  end four times over 0.45 s, and a client at the finish line of the last heat takes 1.5 s of silence as the goodbye.
 - **Heats:** after the last heat only (`no podium after heat 1 of 2` in the log).
 - **A client watching on** (its session ended with a desync it did not recover): its standings may not be the
   server's, so it skips the podium (to the results, as before).
