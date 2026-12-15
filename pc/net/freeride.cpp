@@ -1255,6 +1255,107 @@ extern "C" void PcHook_sky_view(cGame* game, int view)
     sLogged = ws;
 }
 
+namespace {
+
+/**
+ * Round MST: the world sections view_sections left out of the view's draw (world view indexes), restored by
+ * view_sections_end. This machine's presentation (outside the simulation).
+ */
+int sHidden[64];
+int sNumHidden;
+int sDrawnSwitch = -1;          // SSX3_WORLD_DRAWN=0 (a test): every resident section drawn, as before round MST
+Mask sDrawnLogged = ~0ull;      // the last drawn set logged
+
+/**
+ * Round MST (fork issue #96): the sections the career would draw for rider @p r, from its own Section commands
+ * (sSim.cur, sSim.next). The career's Activate (cSectionMan::activate) makes its location's sections active, and the
+ * PS2 draws only active sections (FrustumIntersector's patch and instance tests, the crowds, flags and conveyors: the
+ * world view's state 6); its Load of the next location (cSectionMan::load) unloads every section outside that
+ * location's list and loads the next one's resident but inactive (state 5: collidable, not drawn) until its Activate.
+ * So in a transition the career draws only what the two locations share (the transition section), and before its
+ * Load only its own location's. The multi-rider world activates every section a commit loads and keeps those no rider
+ * needs (lazy eviction), so the next course (a commit decided by the leader: before this rider's Activate) and the
+ * last location's or other riders' sections were drawn where the courses' terrain overlaps (All Peaks' station C
+ * before Ruthless Ridge: CRA3 and station C's branch to location 9; station D: DRA4, station D's branch to Peak 2's
+ * backcountry). The skies and the transport section (43-48) are left to the game (the sky box: sky_view).
+ * @return the sections to draw; every section (nothing left out) when the rider has no location of the mountain's
+ */
+Mask DrawnMask(int r)
+{
+    if (!sSim.on || r < 0 || r >= kRiders)
+        return ~0ull;
+    const int cur = sSim.cur[r], next = sSim.next[r];
+    if (cur < 0 || cur >= kLocations || next >= kLocations)
+        return ~0ull;               // (no location yet, or an imported track's location 22: its own world)
+    Mask m = LocationMask(cur);
+    if (next >= 0 && next != cur) {
+        const Mask both = m & LocationMask(next);
+        if (both & ~Kept())         // a career transition (the two lists share a section); else (a finish-zone reset's
+            m = both;               // start, far from here) the rider's own location stays drawn
+    }
+    return m | Kept();
+}
+
+} // namespace
+
+/**
+ * Hook view_sections (cGame::render, at a view's start): round MST, presentation only. In a multi-rider world, view 0
+ * draws the sections the shown rider's career would draw (DrawnMask): every other active section is marked loaded
+ * (the world view's state 5) for the view's draw, so the game's own tests leave it out, as the PS2 leaves out a
+ * resident section that is not active. Its loaded state (cWorldView::isSectionLoaded: 5 or 6), its pages and its
+ * collision are unchanged, and view_sections_end marks it active again before anything else runs. Nothing the
+ * simulation reads changes: the draw reads these states between the two hooks (the render's culling and draws; the
+ * views' stream focus runs before them).
+ * @param game  the game
+ * @param view  the view (ViewMan's index)
+ */
+extern "C" void PcHook_view_sections(cGame* game, int view)
+{
+    sNumHidden = 0;
+    if (sDrawnSwitch < 0) {
+        const char* e = getenv("SSX3_WORLD_DRAWN");
+        sDrawnSwitch = !(e && e[0] == '0');
+    }
+    if (!sDrawnSwitch || view != 0 || !WorldOn() || !game || !game->World || !game->World->m_pWorldCache)
+        return;
+    const int rider = PcNetViewRider();
+    const Mask drawn = DrawnMask(rider);
+    if (drawn == ~0ull)
+        return;
+    cWorldView* wv = &game->World->m_pWorldCache->m_WorldView;
+    for (int i = 0; i < kSkyFirst; i++) {
+        const int ws = cSectionMan_mSectionMap_fr[i].iWorldSectionID;
+        if ((drawn >> i & 1) || ws < 0 || ws >= 64 || wv->mp_SectionState[ws].state != kSection_Active)
+            continue;
+        wv->mp_SectionState[ws].state = kSection_Loaded;
+        sHidden[sNumHidden++] = ws;
+    }
+    if (drawn != sDrawnLogged && !Quiet()) {
+        char m[160];
+        HostLog("freeroam", "drawn: rider %d's sections (location %d, next %d): %s", rider, sSim.cur[rider],
+                sSim.next[rider], MaskText(drawn & ~Kept(), m, sizeof m));
+        sDrawnLogged = drawn;
+    }
+}
+
+/**
+ * Hook view_sections_end (cGame::render, after a view's patches): round MST. The sections view_sections left out of
+ * the view's draw are active again.
+ * @param game  the game
+ * @param view  the view
+ */
+extern "C" void PcHook_view_sections_end(cGame* game, int view)
+{
+    (void)view;
+    if (!sNumHidden || !game || !game->World || !game->World->m_pWorldCache)
+        return;
+    cWorldView* wv = &game->World->m_pWorldCache->m_WorldView;
+    for (int k = 0; k < sNumHidden; k++)
+        if (wv->mp_SectionState[sHidden[k]].state == kSection_Loaded)
+            wv->mp_SectionState[sHidden[k]].state = kSection_Active;
+    sNumHidden = 0;
+}
+
 /**
  * Hook freeroam_cash (cRiderMetrix::evAddCash): no money in the free ride (D8).
  * @return 1 (no cash, no popup) in the free ride, else 0

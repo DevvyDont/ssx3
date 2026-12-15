@@ -690,6 +690,12 @@ PC_HOOK_DECL_INT(story_movie, (int location));
 PC_HOOK_DECL_INT(world_flash, (int being));
 PC_HOOK_DECL_INT(sky_swap, (struct cSectionMan* sm));
 PC_HOOK_DECL(sky_view, (struct cGame* game, int view));
+/* Round MST (pc/net/freeride.cpp; docs/online/MODES_ONLINE.md section 18.8; fork issue #96): view_sections
+ * (cGame::render, at view @p view's start): in a multi-rider world the world sections the shown rider's career would
+ * not draw (another location's, a commit's ahead of the rider's Activate) are left out of the view's draw; nothing
+ * the simulation reads changes. view_sections_end (after the view's patches): they are back. */
+PC_HOOK_DECL(view_sections, (struct cGame* game, int view));
+PC_HOOK_DECL(view_sections_end, (struct cGame* game, int view));
 
 /* Round IS (pc/net/intro.cpp; docs/online/MODES_ONLINE.md section 20; fork issue #48): the in-engine openings of the
  * online events. start_sequence (cSSXScriptEngine::AppendStartSequence, an event's first start; *@p table the game

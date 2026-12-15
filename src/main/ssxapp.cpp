@@ -3607,6 +3607,7 @@ bool cGame::render()
             (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFCFFFFF) | 0x300000;
         GrMan->m_pCurrentDrawState->m_bitGroups[1] = (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFF00FFF) | 0xD000;
         PC_HOOK(sky_view, this, i); // PC: a multi-rider world: the shown rider's sky (pc/net/freeride.cpp)
+        PC_HOOK(view_sections, this, i); // PC: a multi-rider world: its rider's sections drawn (pc/net/freeride.cpp)
         SkyBox->render();
         GrMan->SetViewportPerspective(cam->fov, cam->nearClip, cam->farClip);
         GrMan->RenderFullScreenEffects(i);
@@ -3679,6 +3680,7 @@ bool cGame::render()
         PC_HOOK(track_lens_render, this, i);    // PC: an imported track's Tricky light lens effect (pc/tracks/lens.cpp)
         GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x40;
         cGame_renderPatches(this, world);
+        PC_HOOK(view_sections_end, this, i); // PC: the sections view_sections hid, back (pc/net/freeride.cpp)
     }
     {
 #if RETAIL_VTABLES
