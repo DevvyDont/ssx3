@@ -3948,3 +3948,54 @@ them).
 - **Leaderboards** (the stub on loopback with the packs converted from the user's discs and their thumbnails made on
   this PC; 55 boards): the SSX Tricky and SSX (2000) peaks show every course's thumbnail; the base's build the empty
   box on every pack row. SSX 3's peaks unchanged.
+
+## 50. R1: rider levels and profiles in the hub (round R1, 2026-12-16; RANKED.md (private notes) v2, built as its section 12)
+
+### 50.1 The public API (v1)
+- `GET /v1/riders/{name}/profile` (public; the rider's current name, case-blind; 404 "No such rider." for an unknown
+  or deleted name): RANKED.md (private notes) 6.2's profile. Signed out: `Cache-Control: public, max-age=60`, an ETag, 304 on
+  `If-None-Match`; with an access token `you` is set and the reply is `private, no-store`. `?season=` picks the ranks'
+  season (unknown: 404). Never an account id; another rider's level is `{"level": N}` only (no XP numbers).
+- `GET /v1/me/profile` (the access token; 401 signed out): the same, with the level's numbers (`xp`, `into_level`,
+  `level_xp`, `next_unlock`), each recent match's `xp`, and `private` {`xp_lines` (the last 20), `cooldowns` (null
+  until R2), `owned` {titles, frames, banners}, `prefs`}.
+- `PUT /v1/me/profile/prefs` (the access token): any subset of `hidden` (bool), `title` / `frame` (an owned id, null:
+  the default), `banner` (an owned number: 0-5 for everyone, 6, 7 ... at levels 15, 25 ...), `featured_run` (one of
+  the rider's own runs, not removed; null: none). 400 bad_request for an unknown field, a wrong type or something not
+  owned. Answers `{"prefs": ...}`.
+- **Hidden:** to everyone but the rider while `prefs_imported_at` is unset in the hub's state (every rider, from the
+  first start of a 0.9.0 hub: the review's B1), then by the rider's own `hidden`. A hidden profile's `totals`,
+  `courses` and `recent` are null; name, title, frame, banner, level, ranks and the records' top 5 stay.
+
+### 50.2 race.results
+Each human's row gains `level` (after the match; public, as in the lobby). The receiving rider's own row (and GET
+/v1/races/{id}/results for that rider) gains `xp` {`gained`, `lines` [{why, xp}], `level`, `level_up`, `into_level`,
+`level_xp`, `unlocked` [{kind, id, name}]}; no other rider's row ever carries XP. The award is logged per race
+(`records: XP NAME +N (level L, up)`).
+
+### 50.3 The internal API (the website)
+- `GET /i/v1/accounts/{id}/profile?viewer=ID&season=` (`getAccountProfile`, ETag as the other reads): the profile as
+  VIEWER (an account id, or none: a visitor) sees it; viewer = the account gives the private part, as /v1/me/profile.
+- `PUT /i/v1/accounts/{id}/profile-prefs` (`putAccountProfilePrefs`, with --internal-writes; X-Actor, X-Reason): the
+  website's /account choices, the same body and checks as the game's PUT; answers {prefs, changed}; logged.
+- The export (`GET .../export`) gains `level` {level, xp}, `xp_events` (every event: at, run_key, heat, reason, xp,
+  rules, source, voided), `unlocks` and `prefs`. The deletion removes the account's XP events, level, unlocks,
+  ratings and penalties; its races and runs stay ("Deleted rider").
+- The contract (web/contracts/internal-api.json) lists both operations and the schemas (`Profile*`, `ExportXpEvent`,
+  `ExportUnlock`); ContractTests.cs tests each.
+
+### 50.4 The offline commands (the hub stopped)
+- `--import-profile-prefs WEB_DB --state FILE`: reads web.db's `profile_prefs` read-only (races_public 0: private on
+  the website), sets `hidden` on those accounts (any hide wins: a rider hidden in the game stays hidden), sets
+  `prefs_imported_at` and saves the state. R4's deployment runs it once, before the 0.9.0 hub starts.
+- `--xp-rebuild [--dry-run] --state FILE` (results.db beside it, or --records): every XP event again from the tables
+  (RANKED.md (private notes) 7.2), voids applied; prints each account's change first (with --state: its name), then replaces the
+  events and derives the levels and unlocks again. For a fix to the backfill or a rule's code; a new XP table
+  applies forward only.
+
+### 50.5 The fixture (40.7)
+The races' XP comes from the live award (421 events); the state has `prefs_imported_at` set (the fixed clock) and
+Nimbus (1003) hidden, so a visitor's read of 1003 has null stats and 1001's has them. Two runs stay byte-identical.
+
+### 50.6 Checks (round R1)
+RANKED.md (private notes) 12.5.

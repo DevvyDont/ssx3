@@ -794,3 +794,22 @@ name. Boards with `current` false are not listed in the game.
 - `web/build.sh contract` 10 of 10 (the new contract's optional fields, the strict validator).
 - Windows hub_check: the Garibaldi and Snow Dream races' runs read back through the API v1 on race-tricky-
   4d4d0dcf6222 and race-ssx-043ea2075163 (#1, new best).
+
+## 15. The build: round R1 (2026-12-16): results.db schema 3 (RANKED.md (private notes) 7.1, as built in its section 12)
+
+### 15.1 The migration
+`Records` opens any schema (1, 2 or 3) and brings it to 3 in place: L4's column if missing, then the ALTERs (races:
+`ranked`, `season`, `rated`; race_riders: `ride_ms`, `bot_ms`, `idle_ms`, `left_match`, `no_show`; race_heats:
+`ride_ms`, `bot_ms`, `idle_ms` (an addition to 7.1: the riding line is per heat); epochs: `season`), then the new
+tables (`seasons`, `ratings`, `rating_events`, `voids`, `xp_events`, `levels`, `penalties`, `unlocks`), the index
+`race_riders_account` and the view `course_stats` (7.1's one definition of minutes). meta: `schema_version` 3,
+`schema3_at` (when the file became schema 3), `xp_backfill` (the backfill done: its time and counts). Inserts into
+race_riders and race_heats name their columns now.
+
+### 15.2 What the board code reads
+Nothing in the boards, bests, ranks or the API v1's records replies changed: runs keep L4's columns, and race_json /
+the export list their fields. An 0.8.x hub can't record races on a schema-3 file (positional inserts; logged): a
+rollback restores the pre-0.9.0 copy.
+
+### 15.3 Checks
+The records and input-log self-tests now expect schema 3 (an old file migrates; its runs kept); RANKED.md (private notes) 12.5.
