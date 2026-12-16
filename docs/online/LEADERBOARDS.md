@@ -813,3 +813,14 @@ rollback restores the pre-0.9.0 copy.
 
 ### 15.3 Checks
 The records and input-log self-tests now expect schema 3 (an old file migrates; its runs kept); RANKED.md (private notes) 12.5.
+
+## 16. The build: round R2 (2026-12-16): ranked's writes (RANKED.md (private notes) 7.1, as built in its section 13)
+No schema change (schema 3 has R2's tables since R1). A ranked match writes `races.ranked` / `season` at its start
+and `rated` (ok, failed) at its end, `race_riders.no_show` from the server's no-show lines and `left_match` widened
+by the bot's share (over 30 s or 15 % of the rider's race); then, in one transaction after the race's rows and XP,
+`ratings` and `rating_events` (each rated rider's numbers before and after, the place and catch-up), `penalties`
+(cooldowns, a placed no-show's -20 RP). `voids` hold voids and their undo; a replay rewrites only the ratings and the
+rating events' numbers (a voided match's numbers NULL) and never writes a deleted account. `seasons.params` gained
+R2's keys (the clamps, placement after a reset, the soft reset's re-centred mapping `mu_at_0_ladder`); a season
+stored by R1 reads them from the defaults. A ranked match's runs count on the boards and its XP as any race's (XP
+x1.25). Checks: RANKED.md (private notes) 13.3.

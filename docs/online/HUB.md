@@ -3999,3 +3999,58 @@ Nimbus (1003) hidden, so a visitor's read of 1003 has null stats and 1001's has 
 
 ### 50.6 Checks (round R1)
 RANKED.md (private notes) 12.5.
+
+## 51. R2: ranked in the hub (round R2, 2026-12-16; RANKED.md (private notes) v2, built as its section 13)
+
+### 51.1 The public API (v1)
+- `POST /v1/queue {"ranked": "race" | "showoff"}` (the access token): a ranked search (leaving any other search).
+  400 an unknown ladder; 403 `locked` {`level`} below the open season's gate (5 in the alpha) or banned; 409
+  `cooldown` {`until`} after a leave or a no-show (5 / 15 / 60 min by the count in 24 h; both ladders); 503
+  `no_ranked` with the records off or a race server before R2. With `--test-duos`, `"duo": NAME` searches as a duo
+  with that signed-in rider (RANKED.md (private notes) 13.2; parties will call the same group entry, `ranked_search_group`): 400
+  `solo_only` for Showoff; 409 `busy`, `partner_busy`, `partner_locked`, `partner_cooldown`, `partner_build` (nothing
+  of the partner's own) or `too_far` {`limit`}; 426 `old_build` (a client before 0.9.0).
+- `queue.status` while searching ranked: `ranked` (the ladder), `found` / `needed` (counts, never names: `members`
+  stays empty), `elapsed_ms`, `window` (in RP; null: unlimited from 60 s), `rank` (the rider's own), `ai_fill_in_ms`
+  (Race; -1 when the group can't start), `early_start_in_ms`, `unranked_offer`, `duo`. A duo whose partner left
+  the search: `state` idle, `reason` duo_left, `message`.
+- `POST /v1/queue/unranked`: the searcher takes "Race unranked with them?" (two riders after 3 min); when both have,
+  a Quick Match race of the two starts (AI filling, unranked).
+- A ranked match starts with `match.found` as Quick Match's; no Race Again vote after it (each rider goes back to
+  the hub); after a call-off the riders present are back at the front of the queue with their search time (a duo as
+  a duo).
+- `GET /v1/ranked/{ladder}?season=&page=&limit=&around=me` (public; ETag, 304; with the access token the viewer's
+  row is `you`): {`ladder`, `season` {id, label, current, riders}, `total`, `page`, `limit`, `rows` [{place, name,
+  deleted, label (Champion #N, Diamond I ...), rp, matches, wins, you}], `few` (under 10 placed riders), `around`}.
+  Banned and deleted riders are left out; never an account id. 404 for an unknown ladder or season.
+- The profile (50.1): each ladder's `state` (locked, unranked, placement, ranked), `placement` {played, of}, `rp`,
+  `label`, `tier`, `division`, `in_division`, `champion_place`, `champion_gate` {opponents, of, matches,
+  matches_of}, `peak` {label, rp, at}; `recent[]` gains the RP change split into place and catch-up; the rider's own
+  `private.cooldowns` {until, reason}.
+
+### 51.2 race.results
+A ranked match's results carry `ranked` {`ladder`, `season`, `rated`, `why` when not rated (called off, crashed,
+failed, too few riders, a records error)}; each rated human's row `ladder` {label, rp, change, place, catch_up,
+before, promoted, demoted, placement {played, of}, placed_now}; a no-show's row (when the race ran) {no_show, change,
+rp}. The hub logs `race N: ranked LADDER (SEASON): rated: NAME LABEL +N, ...` and each no-show.
+
+### 51.3 The internal API (the website)
+- `GET /i/v1/ranked/{ladder}?season=&page=&limit=&viewer=ID&around=me` (`getRankedLadder`, ETag): the public
+  ladder as VIEWER sees it.
+- `POST /i/v1/races/{run_key}/void` (`voidRace`, with --internal-writes; X-Actor, X-Reason; body optional
+  {`account`: N (that rider's XP only), `undo`: true}): {`void` {run_key, account, kind match | xp, at, actor,
+  reason, undone_at}, `changed`, `replayed` (the ladder season replayed, for a ranked match)}; logged in mod_log.
+- The export gains `ratings` and `rating_events` (no account ids); the deletion removes them too. The contract and
+  ContractTests.cs cover both operations and the new shapes.
+
+### 51.4 The admin console and the offline commands
+- `ranked void RUN_KEY REASON [--account N]`, `ranked unvoid RUN_KEY [--account N] REASON`, `ranked void-account
+  WHO SEASON REASON`, `ranked replay SEASON [--dry-run]`, `ranked repeats [N]` (default 8 in a row), `ranked show
+  WHO`.
+- `--ranked-replay SEASON [--dry-run] [--model bt|pl] [--include-failed] --state FILE` (the hub stopped): the
+  season again from its stored inputs, each rider's before / after printed, then the numbers rewritten.
+- Options: `--ranked-season new|carry` (with a new --records-epoch: a new season with the soft reset, or keep the
+  open one), `--ranked-level N` (the gate, stored with the open season), `--ranked-duo-rp RP` (300), `--test-duos`.
+
+### 51.5 Checks (round R2)
+RANKED.md (private notes) 13.3.
