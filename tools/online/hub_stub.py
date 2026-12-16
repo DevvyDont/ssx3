@@ -2081,6 +2081,9 @@ class Account:
                                                # hex digits}: PUT /v1/me/tracks); None: it sent none (none, then)
         self.prefs = dict(PREFS_DEFAULT)       # round R1: the profile's prefs (RANKED.md 6.2, 7.1: hidden, title,
                                                # frame, banner, featured_run)
+        # round S2 (SOCIAL.md 4): its party (Party or None), its busy flag (what, until: monotonic), when its last race
+        # ended (monotonic: a party's time-out counts again from there), its game restarted during its party's race
+        self.party, self.busy, self.race_done_at, self.party_boot = None, ("", 0.0), 0.0, False
 
 
 class State:
@@ -2113,6 +2116,11 @@ class State:
         self.social_sigs, self.social_hash, self.social_dirty, self.social_held = {}, {}, set(), set()
         self.social_save_due, self.social_ro, self.social_expired_at = False, False, 0.0
         self.instance = secrets.token_hex(8)
+        # round S2 (SOCIAL.md 4, 5.1; memory only): the parties (id -> Party), the social invites (id -> record; apart
+        # from the alpha's sign-up S.invites), the invite cooldowns after a decline ((inviter, friend) -> until), each
+        # inviter's invites of the last minute, the party.updated held for a racer (its reason)
+        self.parties, self.next_party, self.social_invites = {}, 1, {}
+        self.invite_cooldowns, self.invite_sent, self.party_due = {}, {}, {}
 
     def push(self, acc, kind, data):
         if acc is not None and acc.events is not None:
@@ -2189,7 +2197,7 @@ def name_verdict(name, acc=None, renaming=False, force=False):
     if (owner is not None and owner is not acc) or name_held(name, acc):    # round S1: a released name's hold
         return Fail(409, "name_taken", "That name is taken. Try another.", {"suggestions": suggestions(name)})
     if (renaming and acc is not None and not force and acc.name_set and acc.name != name and acc.name_changed
-            and time.time() - acc.name_changed < ARGS.name_cooldown):
+            and time.time() - acc.name_changed < ARGS.name_cooldown and not name_revert(name, acc)):
         f = Fail(429, "name_cooldown", "A rider name changes once every 30 days.")
         f.until = acc.name_changed + ARGS.name_cooldown
         return f
@@ -2203,10 +2211,20 @@ def name_held(name, acc=None):
     return h is not None and h[1] > time.time() and (acc is None or h[0] != acc.id)
 
 
+def name_revert(name, acc):
+    """Round S2 (the S1 open question, decided): NAME is a name ACC gave up, still in its 30-day hold: ACC may take it
+    back at once (a revert), without the rename cooldown and without starting a new one."""
+    h = S.names_held.get(name.lower())
+    return acc is not None and h is not None and h[1] > time.time() and h[0] == acc.id
+
+
 def name_take(acc, name, cooldown=True):
     """ACC takes the rider name NAME (name_verdict said it may). COOLDOWN: the change starts the account's cooldown (an
     admin's forced rename leaves it as it was: the rider may pick a better name at once). Round S1: the name it
-    gives up is held for it for 30 days (NAME_HOLD_S; only it can take it back)."""
+    gives up is held for it for 30 days (NAME_HOLD_S; only it can take it back). Round S2: taking back a name of its
+    own still held (name_revert) starts no cooldown (the rename's own runs on)."""
+    if name_revert(name, acc):
+        cooldown = False
     old = acc.name if acc.name_set else ""
     if old and old.lower() != name.lower():
         S.names_held[old.lower()] = [acc.id, time.time() + NAME_HOLD_S, old]
@@ -2320,11 +2338,12 @@ def refresh_tokens(token, boot=False):
         raise Fail(401, "signed_out", "Your sign-in expired. Sign in again.")
     if boot:
         log(f"auth: {fam.acc.name or fam.acc.id}: a new game session (the stored sign-in's first renewal)")
-        drop_stale(fam.acc, "a new game session")
+        drop_stale(fam.acc, "a new game session", boot=True)
     return issue(fam.acc, fam)
 
 
 def revoke_account(acc, why, message):
+    party_leave(acc, f"{acc.name} left the party")     # round S2 (SOCIAL.md 4.9): first (the leader's role passes)
     leave_everything(acc)
     for fam in [f for f in S.families.values() if f.acc is acc and not f.revoked]:
         revoke_family(fam, why)
@@ -3206,7 +3225,7 @@ class Lobby:
             m[2], m[3] = False, 0
         for a in [m[0] for m in self.members if m[0].stale_lobby is self]:
             log(f"lobby {self.code}: {a.name} leaves after the race (back from a restart by Rejoin Race)")
-            self.remove(a)
+            self.remove(a, why="You left the lobby after its event: your game restarted.")
         if self.code in S.lobbies:
             self.broadcast()
 
@@ -3224,7 +3243,11 @@ class Lobby:
     def find(self, acc):
         return next((m for m in self.members if m[0] is acc), None)
 
-    def remove(self, acc, why_event=None, why=""):
+    def remove(self, acc, why_event=None, why="", party_move=False):
+        """ACC out of the lobby. WHY_EVENT (lobby.kicked) with WHY; round S2 (SOCIAL.md 4.5): a removal with WHY and no
+        event sends `lobby.left {reason}` (a time-out, the leave after a restart, a party move: a toast, not a dialog).
+        A party member leaving or removed leaves its party (4.5: the leader's role passes, the rest stay), unless the
+        whole party moves (PARTY_MOVE) or ACC leads a party of one (it moves with its leader)."""
         m = self.find(acc)
         if not m:
             return
@@ -3234,6 +3257,11 @@ class Lobby:
             acc.stale_lobby = None
         if why_event:
             S.push(acc, why_event, {"reason": why})
+        elif why:
+            S.push(acc, "lobby.left", {"reason": why})
+        p = getattr(acc, "party", None)
+        if p is not None and not party_move and not (acc is p.leader and p.size() == 1):
+            party_leave(acc, f"{acc.name} left the party")
         if not self.members:
             S.lobbies.pop(self.code, None)
             log(f"lobby {self.code}: closed (empty)")
@@ -3785,10 +3813,16 @@ class Race:
                 + "; " + ", ".join(f"{r['name']} {r.get('score', 0)}{' DNF' if r.get('dnf') else ''}"
                                    f"{' AUTO' if r.get('frozen') else ''}" for r in rows))
         self.record_results(rows, outcome)      # round LB1: the records, and the results' badges (L2)
+        # round S2 (SOCIAL.md 4.7, 4.8): who left the race (AUTO at its end: the leader's vote doesn't take them), when
+        # it ended (a party's time-out counts again from here)
+        self.left_ids = {r["id"] for r in rows if r.get("auto") and 0 <= r.get("slot", -1) < len(self.humans)}
+        for a in self.humans:
+            a.race_done_at = time.monotonic()
         for a in self.humans:
             if a.race is self:
                 S.push(a, "race.results", {"results": self.results_for(a)})     # (round R1: its own XP)
                 social_after_results(a)         # round S1: the one snapshot after race.results (held while racing)
+        party_race_end(self)                    # round S2: the held leaves (a restarted game), before any vote
         if self.ranked:                         # round R2: no Race Again; a call-off re-queues (RANKED.md 3.6)
             ranked_after(self, outcome)
         elif self.lobby is not None and self.lobby.code in S.lobbies:
@@ -3797,7 +3831,11 @@ class Race:
             self.vote_open = True
             self.vote_ends = time.monotonic() + ARGS.vote     # (round PT: monotonic)
             self.push_vote()
-            threading.Timer(ARGS.vote, self.close_vote).start()
+            self.vote_timer()
+
+    def vote_timer(self):
+        """The vote's close in --vote s (round S2: a method, so the self-test's fake clock closes it itself)."""
+        threading.Timer(ARGS.vote, self.close_vote).start()
 
     # ---- round LB1 (fork issue #20): the records (docs/online/LEADERBOARDS.md) ----
 
@@ -3984,13 +4022,27 @@ class Race:
         return (POOL[(POOL.index(self.track) + 1) % len(POOL)] if self.track in POOL else POOL[0]), None
 
     def vote(self, acc, yes):
+        """Race Again (a majority of yes carries at once). Round S2 (SOCIAL.md 4.7, Q-S7): a party's leader votes for
+        it: the yes counts once for each member present, not busy and still in the race's results (vote_counted); a
+        member's own vote 409 party. When it carries, a yes-voting leader's members it didn't take leave the party."""
         if not self.vote_open:
             return False
-        (self.votes.add if yes else self.votes.discard)(acc.id)
+        pt = party_of(acc)
+        if pt is not None and acc is not pt.leader and pt.leader in self.humans:
+            raise Fail(409, "party", PARTY_WORDS["vote"])
+        ids = {acc.id}
+        if pt is not None and acc is pt.leader:
+            ids |= {a.id for a in pt.accs() if a is not acc and vote_counted(self, a)}
+        (self.votes.update if yes else self.votes.difference_update)(ids)
         if len(self.votes) >= len(self.humans) // 2 + 1:
             self.vote_open = False
             self.push_vote()
             again = [a for a in self.humans if a.id in self.votes and a.race is self]
+            for a in again:                     # round S2: a party goes on with its leader's present members only
+                pt = party_of(a)
+                if pt is not None and a is pt.leader:
+                    for m in [m for m in pt.accs() if m not in again]:
+                        party_leave(m, f"{m.name} left the party", "Your party went on to the next race without you")
             nxt, rules = self.again_track()
             log(f"race {self.id}: Race Again carried ({len(self.votes)} yes): a new match on {nxt['title']}")
             try:
@@ -6533,6 +6585,7 @@ def ranked_after(race, outcome):
         S.push(a, "queue.status", {"queue": queue_json(a)})
     if back:
         log(f"race {race.id}: called off: {', '.join(a.name for a in back)} back in the ranked queue")
+    party_ranked_after(race, back)              # round S2 (SOCIAL.md 4.6, Q-S12): a duo's no-show ends its party
 
 
 def ranked_mem_load(aids=None):
@@ -6696,6 +6749,12 @@ def ranked_plan(ladder, entries, now, mu, idle_others, online, last_opps, ai_fil
     return starts, status
 
 
+def party_big(a):
+    """Round S2 (SOCIAL.md 4.6): A is in a party of 3 or more (Quick Match and lobbies only)."""
+    p = getattr(a, "party", None)
+    return p is not None and p.size() >= 3
+
+
 def ranked_eligible(a, now):
     """A rider who could search ranked now: signed in with its event stream, not banned, at the gate's level, no
     cooldown."""
@@ -6710,10 +6769,11 @@ def ranked_queue_ctx(ladder):
     searching = {a.id for a, _ in S.queue}
     # round S1 (SOCIAL.md 3.3, Q-S13): an Appear offline rider isn't "online" (unless it searches); in_race: acc.race
     # stays set after a lobby's race and a vote it didn't take, so only the race's state says the rider is in one
+    # round S2 (SOCIAL.md 4.6): a member of a party of 3 or more can't search ranked, so isn't eligible
     idle = sum(1 for a in S.accounts.values() if a.id not in searching and not in_race(a) and a.lobby is None
-               and ranked_eligible(a, now) and not appear_offline(a))
-    online = sum(1 for a in S.accounts.values() if ranked_eligible(a, now) and (a.id in searching
-                                                                                or not appear_offline(a)))
+               and ranked_eligible(a, now) and not appear_offline(a) and not party_big(a))
+    online = sum(1 for a in S.accounts.values() if ranked_eligible(a, now) and not party_big(a)
+                 and (a.id in searching or not appear_offline(a)))
     return entries, (lambda a: RM.ratings.get((a.id, ladder), (RM.mu0, 0))[0]), idle, online, \
         (lambda a: RM.opps.get(a.id, []))
 
@@ -9405,16 +9465,21 @@ def presence_json(f, v):
     st = presence_state(f, v)
     if st == "offline":
         return {"state": "offline"}
-    out = {"state": st, "event": "", "format": "", "course": "", "riders": 0, "of": 0, "ranked": False, "party": 0,
-           "joinable": False, "why": ""}
+    pt = party_shown(f)                         # round S2: their party (2+), its size; joinable when it admits you
+    out = {"state": st, "event": "", "format": "", "course": "", "riders": 0, "of": 0, "ranked": False,
+           "party": pt.size() if pt is not None else 0, "joinable": False, "why": ""}
+    pwhy = party_admits(pt, v) if pt is not None and v.party is not pt and st in ("hub", "lobby") else ""
+    if st == "hub" and pt is not None and v.party is not pt:
+        out.update(joinable=pwhy is None, why=pwhy or "")
     if st == "searching" and not f.queue_key[2]:
         out["event"], out["format"] = f.queue_key[0], f.queue_key[1]
     elif st == "lobby":
         lb = f.lobby
         why = lobby_why(lb, v) if v.lobby is not lb else None
+        joinable = (v.lobby is not lb and why is None) or pwhy is None
         out.update(event=lb.settings.get("event", ""), format=(lb.settings.get("rules") or {}).get("format", ""),
                    course=(lb.settings.get("track") or {}).get("title", ""), riders=len(lb.members), of=lobby_cap(lb),
-                   joinable=v.lobby is not lb and why is None, why=why or "")
+                   joinable=joinable, why="" if joinable else (why or ""))
     elif st == "racing":
         r = f.race
         out.update(event=r.event, format=(r.rules or {}).get("format", ""), course=(r.track or {}).get("title", ""),
@@ -9425,8 +9490,10 @@ def presence_json(f, v):
 
 def social_json(v):
     """V's social snapshot (GET /v1/friends, `friends.updated`; SOCIAL.md 7.2). Riders by their current names only:
-    no account id; banned and deleted riders left out; requests_out lists undelivered requests like the others."""
-    now = time.time()
+    no account id; banned and deleted riders left out; requests_out lists undelivered requests like the others. Round
+    S2: `invites` (delivered, still good), each friend's `in_party` and `invited` (an invite of V's to them pending,
+    delivered or not)."""
+    now, mono = time.time(), time.monotonic()
 
     def shown(aid):
         a = S.accounts.get(aid)
@@ -9435,8 +9502,11 @@ def social_json(v):
     for fid, since in S.friends.get(v.id, {}).items():
         f = shown(fid)
         if f is not None:
-            friends.append({"name": f.name, "level": social_level(f), "since": iso(since), "in_party": False,
-                            "invited": False, "presence": presence_json(f, v)})
+            friends.append({"name": f.name, "level": social_level(f), "since": iso(since),
+                            "in_party": v.party is not None and f.party is v.party,      # (round S2)
+                            "invited": any(i["from"] == v.id and i["to"] == fid and invite_problem(i, mono) is None
+                                           for i in S.social_invites.values()),
+                            "presence": presence_json(f, v)})
     rin, rout = [], []
     for (a, b), r in sorted(S.requests.items(), key=lambda x: (x[1]["at"], x[0])):
         if not request_live(r, now):
@@ -9449,7 +9519,7 @@ def social_json(v):
     blocked = [{"name": S.accounts[w].name, "at": iso(t)} for (by, w), t in sorted(S.blocks.items(), key=lambda x: x[1])
                if by == v.id and shown(w) is not None]
     return {"friends": sorted(friends, key=lambda x: x["name"].lower()), "requests_in": rin, "requests_out": rout,
-            "invites": [], "blocked": blocked, "prefs": social_prefs(v.id),
+            "invites": invites_json(v, mono), "blocked": blocked, "prefs": social_prefs(v.id),
             "limits": {"friends": SOCIAL_FRIENDS_MAX, "requests_out": SOCIAL_OUT_MAX}}
 
 
@@ -9480,10 +9550,13 @@ def social_reply(v):
 
 
 def social_after_results(acc):
-    """Race.finish, after ACC's race.results: the one snapshot a racer gets (3.2)."""
+    """Race.finish, after ACC's race.results: the one snapshot a racer gets (3.2); round S2: its party as it is now
+    (party.updated, with a reason held during the race)."""
     if social_on():
         S.social_held.discard(acc.id)
         social_push(acc, force=True)
+        if acc.party is not None or acc.id in S.party_due:
+            S.push(acc, "party.updated", party_reply(acc, S.party_due.pop(acc.id, "")))
 
 
 def social_stream_open(acc):
@@ -9501,8 +9574,11 @@ def social_sig(a):
         lb.settings.get("event"), (lb.settings.get("track") or {}).get("title"),
         (lb.settings.get("rules") or {}).get("format"), tuple(sorted(lb.removed)))
     rsig = None if r is None else (getattr(r, "id", 0), getattr(r, "state", ""), bool(getattr(r, "vote_open", False)))
+    pt = getattr(a, "party", None)              # round S2: its party (its size, leader, openness, removed list)
+    psig = None if pt is None else (pt.id, tuple(x.id for x in pt.accs()), pt.leader.id, pt.open(),
+                                    tuple(sorted(pt.removed)))
     return (a.name, a.name_set, bool(a.banned), a.events is not None, bool(a.ticket), a.queue_key, lsig, rsig,
-            social_level(a), appear_offline(a))
+            social_level(a), appear_offline(a), psig)
 
 
 def social_sweep():
@@ -9517,6 +9593,8 @@ def social_sweep():
         social_expire(wall)
     if S.social_save_due:
         save_social()
+    invites_sweep(time.monotonic())             # round S2: invites past their life or their place
+    party_sweep()                               # round S2: party.updated where a party's view changed
     for a in list(S.accounts.values()):
         sig = social_sig(a)
         if S.social_sigs.get(a.id) != sig:
@@ -9825,6 +9903,12 @@ def social_block(acc, name):
             raise Fail(409, "not_allowed", f"You have {SOCIAL_BLOCKS_MAX} blocks.")
         S.blocks[(acc.id, w.id)] = time.time()
         friends_end(acc.id, w.id)
+        pt = acc.party                          # round S2 (2.3): a shared party: an ordinary leave or remove
+        if pt is not None and w.party is pt:
+            if acc is pt.leader:
+                party_remove(pt, w, lobby_too=False)    # (no one thrown out of a lobby: 2.3's Lobbies row)
+            else:
+                party_leave(acc, f"{acc.name} left the party")
         S.requests.pop((acc.id, w.id), None)
         theirs = S.requests.get((w.id, acc.id))
         if theirs is not None:
@@ -9869,13 +9953,26 @@ JOIN_WORDS = {"offline": "They're offline.", "hub": "They're not in a lobby.", "
 
 
 def social_join(acc, name, body):
-    """POST /v1/friends/{name}/join (5.2): into the friend's lobby when it admits you (S2 adds their party). The hub
-    picks the place: the client never holds a code it wasn't given. Every answer follows the friend's presence as
-    you see it, so an Appear offline friend answers exactly as an offline one."""
+    """POST /v1/friends/{name}/join (5.2): into the friend's party when it admits you (and its lobby, if it is in
+    one: round S2), else into their lobby when it admits you. The hub picks the place: the client never holds a code
+    it wasn't given. Every answer follows the friend's presence as you see it, so an Appear offline friend answers
+    exactly as an offline one."""
     f = social_rider(name)
     if f is None or not is_friend(acc.id, f.id):
         raise Fail(404, "not_found", "No such friend.")
     st = presence_state(f, acc)
+    if st not in ("hub", "lobby"):
+        raise Fail(409, "not_allowed", JOIN_WORDS[st])
+    pt = party_shown(f)
+    if pt is not None and acc.party is not pt:
+        why = party_admits(pt, acc)
+        if why is None:
+            return party_join_friend(acc, f, pt, body)
+        if st == "hub" or acc.lobby is f.lobby:
+            if why == SOCIAL_NOT_OPEN:
+                log(f"party {pt.id}: {acc.id}'s join refused (not admitted)")
+            raise Fail(409, "full" if "full" in why else "not_allowed", PARTY_CANT_JOIN if why == SOCIAL_NOT_OPEN
+                       else why)
     if st != "lobby":
         raise Fail(409, "not_allowed", JOIN_WORDS[st])
     return lobby_join(f.lobby, acc, body, "friends")
@@ -9887,6 +9984,15 @@ def lobby_join(lb, acc, body, via):
     event under way refused; then lobby_refusal's reasons from someone's choice, all in one sentence."""
     if acc.lobby is lb:
         acc.stale_lobby = None                  # round HL: the client shows it again
+        return {"lobby": lb.json()}
+    pt = party_of(acc)
+    if pt is not None:                          # round S2 (SOCIAL.md 4.5): the leader's party joins whole
+        if acc is not pt.leader:
+            raise Fail(409, "party", PARTY_WORDS["join"])
+        party_move_check(pt)
+        party_lobby_check(pt, lb, via)
+        riders_of(body, acc)
+        party_lobby_join(pt, lb, "from Friends" if via == "friends" else "by code")
         return {"lobby": lb.json()}
     if acc.lobby or acc.ticket:                 # round HL (fork issue #6): the client joins from the hub only
         drop_stale(acc, f"joins lobby {lb.code}", keep_race=False)
@@ -9988,6 +10094,7 @@ def social_ban(acc):
     social_mark(acc.id, *S.friends.get(acc.id, ()))
     if gone:
         save_social()
+    party_forget(acc)                           # round S2: its invites both ways (its party: revoke_account)
 
 
 def social_clear_requests(acc):
@@ -10025,6 +10132,7 @@ def social_forget(acc):
         book.pop(aid, None)
     S.social_held.discard(aid)
     S.social_dirty.discard(aid)
+    party_forget(acc)                           # round S2: its invites both ways (its party: revoke_account)
     if changed:
         save_social()
     return changed
@@ -10069,6 +10177,866 @@ def adm_social(w, rest):
 
 
 ADMIN_COMMANDS["social"] = adm_social
+
+
+# ---- round S2 (notes/online/SOCIAL.md v2 sections 4, 5, 7.2; step S2): parties, invites, ranked duos ----------------
+#
+# A party (Party, memory only: a hub restart ends every party) is 1-6 riders who go places together; its leader moves
+# it and the members come along: the leader's Quick Match search takes the party as one queue entry (the riders share
+# one ticket, R2's shape; queue_step's first fit never splits an entry), the leader's ranked Race search from a party
+# of 2 is R2's duo (ranked_search_group), the leader's lobby create, join and leave move the whole party. **The
+# invariant** (4.1): every member is where the leader is (the hub, one queue entry, one lobby, one race); the hub's
+# paths that move a rider are party-aware (4.9): Lobby.remove (a member leaving or removed leaves the party; the
+# leader's leave takes the party out with lobby.left), drop_stale's boot, revoke_account (kick, revoke, ban, delete),
+# presence_sweep's time-outs, Race.vote / finish (Race Again, the held leaves), ranked_after (a duo's no-show). Every
+# change to a party goes through party_changed: its search stops (any change stops a search, 4.4), the leader rule,
+# party.updated to each member, presence marked dirty. Invites (S.social_invites) go to friends only, delivered or
+# not (a block either way with anyone in the place, a removal from its lobby, or the friend's decline of this
+# inviter's invite in the last 10 minutes: kept undelivered, answered alike), and expire after 60 s (a party's) or
+# 120 s (a lobby's), sooner when the place is gone, full or in an event or the inviter left it. With no party, a
+# party invite makes a party of one, which lives only while one of its invites is pending (never shown in presence).
+# A block covers the social features only (Q-S2): queue_step never reads it.
+
+PARTY_MAX = 6                           # a race's riders (kPcHubSlots)
+PARTY_INVITE_S = 60.0                   # a party invite's life (monotonic)
+LOBBY_INVITE_S = 120.0                  # a lobby invite's
+INVITE_COOLDOWN_S = 600.0               # after a decline: that inviter's invites to that friend kept undelivered
+INVITE_RATE = 10                        # invites sent a minute
+INVITES_HELD = 8                        # invites held for a rider (the oldest dropped)
+BUSY_S = 600.0                          # a busy flag ("customizing") lapses (4.8)
+BUSY_WORDS = ("customizing",)
+PARTY_CANT_JOIN = "You can't join that party."              # every party refusal from someone's choice (2.3)
+INVITE_GONE = "That invite has expired."                    # expired, the place gone or full, a block since (5.1)
+PARTY_WORDS = {"search": "Your party leader starts the search.", "lobby": "Your party leader makes the lobby.",
+               "join": "Leave your party to join another lobby.", "vote": "Your party leader decides.",
+               "duos": "Ranked Race takes duos.", "solo": "Ranked Showoff is solo.",
+               "showoff": "Showoff Quick Match is 1v1: make a Showoff lobby for your party.",
+               "in_lobby": "Leave the lobby first."}
+DUO_WORDS = {"partner_locked": "{} hasn't opened ranked yet.", "partner_cooldown": "{} can't search ranked right now.",
+             "partner_build": "{} needs the update.", "partner_busy": "{} is busy."}
+
+
+class Party:
+    """A party (SOCIAL.md 4.1): 1-6 riders who go places together, in memory only; its leader moves it. A party of one
+    exists only while one of its invites is pending (4.2) and is never shown in presence."""
+
+    def __init__(self, leader):
+        self.id = S.next_party
+        S.next_party += 1
+        self.leader = leader
+        self.members = [[leader, time.monotonic()]]     # [account, joined (monotonic)] in join order
+        self.removed = set()                            # the riders its leader removed (account ids): Join refused
+        self.sig = None                                 # what its last party.updated showed (party_sweep)
+        leader.party = self
+        S.parties[self.id] = self
+
+    def accs(self):
+        return [m[0] for m in self.members]
+
+    def size(self):
+        return len(self.members)
+
+    def open(self):
+        """Open to the leader's friends (Q-S4's default) or invite only: the leader's party_open pref."""
+        return social_prefs(self.leader.id)["party_open"]
+
+    def state(self):
+        a = self.leader
+        return "racing" if in_race(a) else "searching" if a.ticket else "lobby" if a.lobby is not None else "hub"
+
+
+def party_of(acc):
+    """ACC's party when it has other members (a shown party), else None: a party of one moves as a solo rider."""
+    p = getattr(acc, "party", None)
+    return p if p is not None and p.size() >= 2 else None
+
+
+def busy_of(acc):
+    """ACC's busy flag ("customizing": the retail Setup Character / Change rider screens, 4.8), "" once it lapsed."""
+    what, until = getattr(acc, "busy", ("", 0.0))
+    return what if what and until > time.monotonic() else ""
+
+
+def race_running(acc):
+    """ACC's race is under way (its results not in yet)."""
+    r = acc.race
+    return r is not None and getattr(r, "state", "done") != "done"
+
+
+def party_json(p, v):
+    """P as member V sees it (SOCIAL.md 7.2): riders by name only, no account id."""
+    if p is None:
+        return None
+    return {"leader": p.leader.name, "open": p.open(), "state": p.state(),
+            "members": [{"name": a.name, "level": social_level(a), "riders": a.riders, "looks": a.looks,
+                         "leader": a is p.leader, "you": a is v, "away": a.events is None, "busy": busy_of(a)}
+                        for a in p.accs()]}
+
+
+def party_reply(v, reason=""):
+    return {"party": party_json(v.party, v), "reason": reason}
+
+
+def party_sig(p):
+    return (p.leader.id, p.open(), p.state(), tuple((a.id, a.name, tuple(a.riders), repr(a.looks), a.events is None,
+                                                     busy_of(a), social_level(a)) for a in p.accs()))
+
+
+def party_push(a, reason=""):
+    """party.updated {party, reason} to A; held while its race runs (3.2: the client's ring isn't drained in a race),
+    then sent after its race.results (social_after_results)."""
+    if not social_on():
+        return
+    if social_hold(a):
+        S.party_due[a.id] = reason or S.party_due.get(a.id, "")
+        return
+    S.party_due.pop(a.id, None)
+    S.push(a, "party.updated", party_reply(a, reason))
+
+
+def party_broadcast(p, reasons=None, default=""):
+    for a in p.accs():
+        party_push(a, (reasons or {}).get(a.id, default))
+    p.sig = party_sig(p)
+    social_mark(*[a.id for a in p.accs()])
+
+
+def party_stop_search(p, words):
+    """Any change to a searching party stops its search (4.4, R2's ranked_duo_split rule for every entry): every
+    member's row out of the queue and each told why (queue.status idle, `reason` party, WORDS). A search is never
+    carried on smaller. @return it was searching"""
+    accs = p.accs()
+    if not any(a.ticket for a in accs):
+        return False
+    S.queue[:] = [e for e in S.queue if not any(e[0] is a for a in accs)]
+    for a in accs:
+        if a.ticket:
+            a.ticket, a.ranked_mate, a.unranked_ok = None, None, False
+            S.push(a, "queue.status", {"queue": dict(queue_json(a), state="idle", reason="party", message=words)})
+    log(f"party {p.id}: its search stopped")
+    social_mark(*[a.id for a in accs])
+    return True
+
+
+def party_pending(p):
+    """P has a party invite pending from one of its members (a party of one lives on it)."""
+    now = time.monotonic()
+    return any(inv["party"] is p and inv["kind"] == "party" and invite_problem(inv, now) is None
+               for inv in S.social_invites.values())
+
+
+def party_end(p, reasons=None, default="The party ended"):
+    """P ends: each member out (party.updated null with its reason), its invites dropped. The queue is left as it is
+    (the callers stop a search first where one must stop: a duo's no-show keeps the present rider searching)."""
+    S.parties.pop(p.id, None)
+    accs = p.accs()
+    p.members = []
+    for a in accs:
+        a.party, a.party_boot = None, False
+    invites_drop(lambda inv: inv["party"] is p, end=False)
+    for a in accs:
+        party_push(a, (reasons or {}).get(a.id, default))
+    social_mark(*[a.id for a in accs])
+    log(f"party {p.id}: ended")
+
+
+def party_changed(p, words, reasons=None):
+    """S1's rule (review S1; SOCIAL.md 4.9): after any change to P's members or leader, its search stops (with
+    WORDS), the leader's role passes to the longest-present member when the leader is gone, party.updated goes to
+    every member (WORDS, or REASONS' own), presence is marked dirty; a party left with one member and no invite
+    pending ends."""
+    party_stop_search(p, f"The search stopped: {words}")
+    reasons = dict(reasons or {})
+    if not p.members:
+        S.parties.pop(p.id, None)
+        return
+    if p.leader not in p.accs():
+        p.leader = min(p.members, key=lambda m: m[1])[0]
+        reasons[p.leader.id] = "You lead the party now"
+        log(f"party {p.id}: {p.leader.id} leads now")
+    if p.size() == 1 and not party_pending(p):
+        party_end(p)
+        return
+    party_broadcast(p, reasons, words)
+
+
+def party_leave(acc, words, self_words="", kick=False):
+    """ACC leaves its party (4.2): its search stops first (ACC told too), ACC hears SELF_WORDS, the others WORDS
+    (party_changed); KICK puts ACC on the party's removed list for its life. Its party invites go (the inviter left)."""
+    p = getattr(acc, "party", None)
+    if p is None:
+        return
+    party_stop_search(p, f"The search stopped: {words}")
+    r = acc.race                                # a member's Race Again vote was its leader's: it may vote itself now
+    if acc is not p.leader and r is not None and getattr(r, "vote_open", False) and acc.id in r.votes:
+        r.votes.discard(acc.id)
+        r.push_vote()
+    p.members = [m for m in p.members if m[0] is not acc]
+    acc.party, acc.party_boot = None, False
+    if kick:
+        p.removed.add(acc.id)
+    invites_drop(lambda inv: inv["party"] is p and inv["from"] == acc.id, end=False)
+    party_push(acc, self_words)
+    social_mark(acc.id)
+    log(f"party {p.id}: {acc.id} {'removed' if kick else 'left'} ({p.size()} left in it)")
+    party_changed(p, words)
+
+
+def party_join(p, acc, via):
+    """ACC joins P (the checks done: party_admits, lobby_admits); its invites to P go."""
+    p.members.append([acc, time.monotonic()])
+    acc.party, acc.party_boot = p, False
+    invites_drop(lambda inv: inv["to"] == acc.id and inv["party"] is p)
+    log(f"party {p.id}: {acc.id} joined ({p.size()}, {via})")
+    party_broadcast(p, {acc.id: ""}, f"{acc.name} joined the party")
+
+
+def party_remove(p, victim, lobby_too=True):
+    """The leader removes VICTIM (4.2): out of the party, onto its removed list ("X removed you from the party"); with
+    LOBBY_TOO, out of the party's lobby too (lobby.left)."""
+    leader = p.leader
+    lb = victim.lobby if lobby_too and victim.lobby is not None and victim.lobby is leader.lobby else None
+    party_leave(victim, f"{victim.name} left the party", f"{leader.name} removed you from the party", kick=True)
+    if lb is not None:
+        lb.remove(victim, why=f"{leader.name} removed you from the party", party_move=True)
+
+
+def party_vote_leave(p):
+    """The party leaves an open Race Again vote it is in (the leader moved it elsewhere): vote_withdraw for each."""
+    for a in p.accs():
+        vote_withdraw(a)
+
+
+def party_move_check(p):
+    """The leader's search, lobby create or join (4.4, 4.5, 4.8): the party in the hub (a call from a lobby refused
+    before anything runs: never a solo drop_stale that would leave the members behind), nobody busy, nobody in an
+    event, every member's last build and data accepted (the headers of its newest call). Raises Fail (409 party)."""
+    if p.leader.lobby is not None:
+        raise Fail(409, "party", PARTY_WORDS["in_lobby"])
+    for a in p.accs():
+        b = busy_of(a)
+        if b:
+            raise Fail(409, "party", f"Waiting for {a.name} ({b}).")
+    for a in p.accs():
+        if race_running(a):
+            raise Fail(409, "party", f"{a.name} is in an event. Try again after it.")
+    builds = ARGS.builds.split(",") if ARGS.builds and ARGS.builds != "*" else None
+    datas = ARGS.data.lower().split(",") if ARGS.data and ARGS.data != "*" else None
+    for a in p.accs():
+        if a is p.leader:
+            continue
+        if builds is not None and a.build not in builds:
+            raise Fail(409, "party", f"{a.name} needs the update.")
+        if datas is not None and a.data.lower() not in datas:
+            raise Fail(409, "party", f"{a.name}'s game data differs from the service's.")
+
+
+def party_search(p, key):
+    """The party's Quick Match entry (4.4): one ticket for every member (R2's shape), the AI fill's 60 s from now."""
+    now, ticket = time.monotonic(), S.next_ticket
+    S.next_ticket += 1
+    for a in p.accs():
+        a.queue_key, a.ticket, a.unranked_ok, a.ranked_mate = key, ticket, False, None
+        S.queue.append((a, now))
+    log(f"queue: party {p.id} ({p.size()} riders) searches ({len(S.queue)} searching)")
+    for a in p.accs():
+        if a is not p.leader:
+            S.push(a, "queue.status", {"queue": queue_json(a)})
+    social_mark(*[a.id for a in p.accs()])
+
+
+def party_duo_words(f, mate):
+    """R2's duo refusals in 4.6's words: the partner named, only the check that failed (nothing of the partner's
+    own)."""
+    if f.word in DUO_WORDS:
+        f.message = DUO_WORDS[f.word].format(mate.name)
+    elif f.word == "too_far":
+        f.message = f"You're more than {f.extra.get('limit', ranked_duo_limit())} rank points apart: a duo's limit."
+    return f
+
+
+def party_queue(pt, acc, body):
+    """POST /v1/queue from a party (4.4, 4.6): a member's 409 party; the leader's Quick Match takes the party as one
+    entry (Showoff's 1v1 refused); ranked: the leader of 2's Race is R2's duo (ranked_search_group), 3 or more 409
+    "Ranked Race takes duos.", Showoff 409 "Ranked Showoff is solo."."""
+    if acc is not pt.leader:
+        raise Fail(409, "party", PARTY_WORDS["search"])
+    ranked = str(body.get("ranked") or "")
+    if ranked == "showoff":
+        raise Fail(409, "party", PARTY_WORDS["solo"])
+    if ranked and pt.size() > 2:
+        raise Fail(409, "party", PARTY_WORDS["duos"])
+    if ranked and ranked not in LADDERS:
+        raise Fail(400, "bad_request", "ranked: race or showoff.")
+    party_move_check(pt)
+    riders_of(body, acc)
+    if ranked:
+        if acc.ticket and acc.queue_key == ("ranked", "", ranked) and getattr(acc, "ranked_mate", None) is not None:
+            return {"queue": queue_json(acc)}
+        party_stop_search(pt, f"{acc.name} started another search")
+        party_vote_leave(pt)
+        mate = next(a for a in pt.accs() if a is not acc)
+        try:
+            return ranked_search_group([acc, mate], ranked)
+        except Fail as f:
+            raise party_duo_words(f, mate)
+    try:
+        event = QUEUE_EVENTS[int(body.get("mode", 0))]
+    except (ValueError, TypeError, IndexError):
+        raise Fail(400, "bad_request", "No such Quick Match mode.")
+    fmt = ("showoff" if body.get("format") == "showoff" else "jam") if event in TRICK else ""
+    if fmt == "showoff" or ARGS.showoff is not None:
+        raise Fail(409, "party", PARTY_WORDS["showoff"])
+    if fmt == "jam" and not server_keys()["jam"]:
+        raise Fail(409, "not_allowed", "Jam is not available on this race server yet: pick Showoff.")
+    key = (event, fmt, "")
+    if acc.ticket and acc.queue_key == key:
+        return {"queue": queue_json(acc)}
+    party_stop_search(pt, f"{acc.name} started another search")
+    party_vote_leave(pt)
+    party_search(pt, key)
+    return {"queue": queue_json(acc)}
+
+
+def queue_cancel(acc):
+    """DELETE /v1/queue (and a search switched): any member cancels the party's entry (4.4: "ExampleRider cancelled the
+    search" to the others); a solo rider's search as before."""
+    p = getattr(acc, "party", None)
+    if p is not None and acc.ticket and any(a.ticket == acc.ticket for a in p.accs() if a is not acc):
+        party_stop_search(p, f"{acc.name} cancelled the search")
+    else:
+        leave_everything(acc)
+
+
+def lobby_admits(lb, a, via, leader=None):
+    """A reason from someone's choice that LB won't take A (VIA code / invite / friends / party), else None (4.5;
+    S1's lobby_refusal): the host removed it, a block either way with anyone in it; from Friends, Code only or a host
+    who isn't A's friend; into a party's lobby (VIA party, LEADER the party's leader): its host is the leader, or it is
+    open to friends and its host is A's friend (4.2, the review's S2)."""
+    if via != "party":
+        return lobby_refusal(lb, a, "friends" if via == "friends" else "code")
+    why = lobby_refusal(lb, a, "code")
+    if why is None and lb.host is not leader and (not lobby_friends_open(lb) or not is_friend(lb.host.id, a.id)):
+        why = "code only"
+    return why
+
+
+def party_admits(p, v, invited=False):
+    """Why V can't join P (4.2, in 3.1's order), else None: an event under way, a search, full (the party, or its
+    lobby), then one sentence for every reason from someone's choice (invite only, not the leader's friend, the
+    removed list, a block either way with anyone in it, its lobby's admission). INVITED: an invite's accept (no
+    friendship needed, past the removed list; the invite counts as the lobby's code; blocks still apply)."""
+    if in_race(p.leader):
+        return "Their event is under way."
+    if p.leader.ticket:
+        return "Their party is searching."
+    if p.size() >= PARTY_MAX:
+        return "Their party is full."
+    lb = p.leader.lobby
+    if lb is not None and v.lobby is not lb:
+        if lb.state != "open":
+            return "Their event is under way."
+        if len(lb.members) >= lobby_cap(lb):
+            return "Their lobby is full."
+    if not invited and (not p.open() or not is_friend(p.leader.id, v.id) or v.id in p.removed):
+        return SOCIAL_NOT_OPEN
+    if any(blocked_either(a.id, v.id) for a in p.accs()):
+        return SOCIAL_NOT_OPEN
+    if lb is not None and v.lobby is not lb and lobby_admits(lb, v, "code" if invited else "party", p.leader):
+        return SOCIAL_NOT_OPEN
+    return None
+
+
+def own_place_check(acc, target_lobby=None, party=None):
+    """Join or accept from where ACC is (4.2): its race under way, its own lobby (unless it is the place's own) and its
+    own search refused; a search of the party it is leaving stops when it leaves (party_leave); a Race Again vote it
+    is in is left (vote_withdraw, after the checks)."""
+    if race_running(acc):
+        raise Fail(409, "not_allowed", "Try again after your event.")
+    if acc.lobby is not None and acc.lobby is not target_lobby:
+        raise Fail(409, "not_allowed", "Leave your lobby first.")
+    mine = getattr(acc, "party", None)
+    if acc.ticket and not (mine is not None and mine is not party and mine.size() >= 2
+                           and any(a.ticket == acc.ticket for a in mine.accs() if a is not acc)):
+        raise Fail(409, "not_allowed", "Cancel your search first.")
+
+
+def vote_withdraw(acc):
+    """ACC leaves an open Race Again vote (it went elsewhere): its vote withdrawn, back in the hub (acc.race cleared),
+    so the vote can't carry it into a race."""
+    r = acc.race
+    if r is not None and getattr(r, "state", "") == "done" and getattr(r, "vote_open", False):
+        r.votes.discard(acc.id)
+        acc.race = None
+        r.push_vote()
+
+
+def lobby_enter(lb, acc, via):
+    """ACC into LB (the checks done): its member row, lobby.updated to everyone."""
+    lb.members.append([acc, time.monotonic(), False, 0])
+    acc.lobby = lb
+    acc.stale_lobby = None
+    log(f"lobby {lb.code}: {acc.name} joined ({len(lb.members)}, {via})")
+
+
+def party_lobby_check(p, lb, via):
+    """The leader's party into LB (4.5): the lobby open, room for the whole party ("That lobby has 2 open spots: your
+    party is 3."), and every member admitted (one sentence for a reason from someone's choice)."""
+    if lb.state != "open":
+        raise Fail(409, "not_allowed", "That lobby's event is under way. Try again after it.")
+    room = lobby_cap(lb) - len(lb.members)
+    if p.size() > room:
+        raise Fail(409, "full", f"That lobby has {max(0, room)} open spot{'' if room == 1 else 's'}: your party is "
+                   f"{p.size()}.")
+    for a in p.accs():
+        if lobby_admits(lb, a, via):
+            log(f"lobby {lb.code}: party {p.id}'s join refused (not admitted, {via})")
+            raise Fail(409, "not_allowed", SOCIAL_CANT_JOIN)
+
+
+def party_lobby_join(p, lb, via):
+    """The whole party joins LB (the checks done), the leader first; its search (if any) stopped, its vote left."""
+    if p.leader.ticket:
+        party_stop_search(p, f"{p.leader.name} joined a lobby")
+    party_vote_leave(p)
+    for a in p.accs():
+        lobby_enter(lb, a, f"{via}, with a party")
+    lb.broadcast()
+    party_broadcast(p)
+
+
+def party_lobby_leave(p, lb):
+    """The leader leaves LB: the party leaves with them, back to the hub (each member's lobby.left "Your party left the
+    lobby with ExampleRider")."""
+    leader = p.leader
+    for a in [x for x in p.accs() if x is not leader and x.lobby is lb]:
+        lb.remove(a, why=f"Your party left the lobby with {leader.name}", party_move=True)
+    lb.remove(leader, party_move=True)
+    log(f"lobby {lb.code}: party {p.id} left with its leader ({p.size()})")
+    party_broadcast(p)
+
+
+def party_race_end(race):
+    """A race's end (4.7, 4.8), after race.results and before any vote: a member whose game restarted during the race
+    (kept for Rejoin event) leaves its party now."""
+    for a in race.humans:
+        if getattr(a, "party_boot", False) and a.party is not None:
+            party_leave(a, f"{a.name} left the party", "You left the party: your game restarted")
+
+
+def vote_counted(race, a):
+    """A party member the leader's Race Again vote counts for (4.7, Q-S7): present (its event stream open), not busy,
+    didn't leave the race (AUTO at its end), still on the race's results."""
+    return a.events is not None and not busy_of(a) and a.id not in getattr(race, "left_ids", set()) and a.race is race
+
+
+def party_ranked_after(race, back):
+    """A ranked call-off's re-queue (RANKED.md 3.6, SOCIAL.md 4.6, Q-S12): a party's duo with one rider back in the
+    search and the other not (the no-show) can't be a search and a party at once: the party ends, the present rider
+    searching on alone."""
+    ids = {a.id for a in back}
+    slots = {a.id: s for s, a in enumerate(race.humans)}
+    for i, j in race.duos:
+        a, b = S.accounts.get(i), S.accounts.get(j)
+        if a is None or b is None or a.party is None or a.party is not b.party or (i in ids) == (j in ids):
+            continue
+        on, off = (a, b) if i in ids else (b, a)
+        missed = slots.get(off.id) in race.no_shows
+        log(f"party {a.party.id}: the duo's partner {'missed the start' if missed else 'is not back'}: it ends")
+        party_end(a.party, {on.id: f"{off.name} missed the start: you're back in the search alone" if missed
+                            else "The party ended: you're back in the search alone",
+                            off.id: "You missed the start: you left the party" if missed else "The party ended"})
+
+
+def party_timeouts(now):
+    """presence_sweep's party part (4.8): a member (the leader too) with no event stream for --member-timeout s leaves
+    its party (its search stops); never during its race (the time-out counts again from the race's end)."""
+    for p in list(S.parties.values()):
+        for a in list(p.accs()):
+            if a.events is not None or in_race(a) or a.party is not p:
+                continue
+            since = max(a.seen, getattr(a, "race_done_at", 0.0), a.lobby.race_ended if a.lobby is not None else 0.0)
+            if now - since > ARGS.member_timeout:
+                log(f"party {p.id}: {a.id} removed: not connected for {now - since:.0f} s")
+                party_leave(a, f"{a.name} lost connection", "You were away too long and left the party")
+
+
+def party_sweep():
+    """Once a second (social_sweep): each party's party.updated when what it shows changed (a member away or back, busy
+    lapsed, its state, a rename, riders or looks) since the last one sent."""
+    for p in list(S.parties.values()):
+        sig = party_sig(p)
+        if sig != p.sig:
+            party_broadcast(p)
+
+
+# ---- invites (5.1) ----
+
+def invite_problem(inv, now):
+    """Why INV is no longer good, else None: expired; its place gone, in an event or full; its inviter gone from it."""
+    if now >= inv["expires"]:
+        return "expired"
+    frm, to = S.accounts.get(inv["from"]), S.accounts.get(inv["to"])
+    if frm is None or to is None or frm.banned or to.banned:
+        return "gone"
+    if inv["kind"] == "party":
+        p = inv["party"]
+        if S.parties.get(p.id) is not p or frm.party is not p:
+            return "gone"
+        if in_race(p.leader):
+            return "event"
+        if p.size() >= PARTY_MAX:
+            return "full"
+        lb = p.leader.lobby
+        if lb is not None and to.lobby is not lb and (lb.state != "open" or len(lb.members) >= lobby_cap(lb)):
+            return "full"
+        return None
+    lb = inv["lobby"]
+    if S.lobbies.get(lb.code) is not lb or frm.lobby is not lb:
+        return "gone"
+    if lb.state != "open":
+        return "event"
+    if len(lb.members) >= lobby_cap(lb) and to.lobby is not lb:
+        return "full"
+    return None
+
+
+def invites_drop(pred, end=True):
+    """Drops the invites PRED picks; with END, a party of one left with no invite pending ends (4.2)."""
+    gone = [inv for inv in S.social_invites.values() if pred(inv)]
+    ends = set()
+    for inv in gone:
+        S.social_invites.pop(inv["id"], None)
+        social_mark(inv["from"], inv["to"])
+        p = inv["party"]
+        if end and p is not None and p.size() == 1 and S.parties.get(p.id) is p:
+            ends.add(p)
+    for p in ends:
+        if S.parties.get(p.id) is p and p.size() == 1 and not party_pending(p):
+            party_end(p, default="")
+
+
+def invites_sweep(now):
+    """Once a second: the invites past their life or no longer good dropped (and a party of one with none left)."""
+    invites_drop(lambda inv: invite_problem(inv, now) is not None)
+
+
+def invite_new(kind, frm, to, party=None, lobby=None, delivered=True):
+    """An invite (5.1): an opaque id of 8 from the lobby codes' alphabet (only its receiver can use it); at most 8 held
+    for a rider (the oldest dropped)."""
+    while True:
+        iid = "".join(secrets.choice(CODE_CHARS) for _ in range(8))
+        if iid not in S.social_invites:
+            break
+    now = time.monotonic()
+    inv = {"id": iid, "kind": kind, "from": frm.id, "to": to.id, "party": party, "lobby": lobby, "at": now,
+           "expires": now + (PARTY_INVITE_S if kind == "party" else LOBBY_INVITE_S), "delivered": delivered}
+    S.social_invites[iid] = inv
+    if delivered:
+        held = sorted((i for i in S.social_invites.values() if i["to"] == to.id and i["delivered"]
+                       and invite_problem(i, now) is None), key=lambda i: (i["at"], i["id"]))
+        for old in held[:max(0, len(held) - INVITES_HELD)]:
+            invites_drop(lambda i, old=old: i is old)
+    social_mark(frm.id, to.id)
+    log(f"social: {frm.id} invited a friend ({kind} {party.id if party is not None else lobby.code})")
+    return inv
+
+
+def invite_rate(acc):
+    """10 invites a minute per inviter (2.4): 429."""
+    now = time.monotonic()
+    sent = [t for t in S.invite_sent.get(acc.id, []) if now - t < 60.0]
+    if len(sent) >= INVITE_RATE:
+        S.invite_sent[acc.id] = sent
+        raise Fail(429, "rate_limited", "Too many invites. Try again in a minute.")
+    S.invite_sent[acc.id] = sent + [now]
+
+
+def invite_friend(acc, name):
+    """The friend an invite names (to friends only, 5.1): 404 "No such friend."; offline (Appear offline answers the
+    same) and racing refused."""
+    f = social_rider(name)
+    if f is None or not is_friend(acc.id, f.id):
+        raise Fail(404, "not_found", "No such friend.")
+    st = presence_state(f, acc)
+    if st == "offline":
+        raise Fail(409, "not_allowed", JOIN_WORDS["offline"])
+    if st == "racing":
+        raise Fail(409, "not_allowed", "Invite after their event.")
+    return f
+
+
+def invite_pending(acc, f, kind):
+    now = time.monotonic()
+    return any(i["from"] == acc.id and i["to"] == f.id and i["kind"] == kind and invite_problem(i, now) is None
+               for i in S.social_invites.values())
+
+
+def party_invite(acc, name):
+    """POST /v1/party/invite {name} (4.2, 5.1): any member invites a friend; with no party, a party of one (you
+    leading) while it is pending. Not delivered (answered alike): a block either way with anyone in the party or its
+    lobby, a removal from its lobby, the friend's decline of your invite in the last 10 minutes."""
+    f = invite_friend(acc, name)
+    p = acc.party
+    if p is not None and f.party is p:
+        raise Fail(409, "not_allowed", "They're already in your party.")
+    if p is not None and p.leader.ticket:
+        raise Fail(409, "not_allowed", "Your party is searching.")
+    if in_race(acc) or (p is not None and in_race(p.leader)):
+        raise Fail(409, "not_allowed", "Not during an event.")
+    lb = (p.leader if p is not None else acc).lobby
+    if lb is not None and f.lobby is not lb and lb.state != "open":
+        raise Fail(409, "not_allowed", "Not during an event.")
+    if lb is not None and f.lobby is not lb and len(lb.members) >= lobby_cap(lb):
+        raise Fail(409, "not_allowed", "Your lobby is full.")
+    if p is not None and p.size() >= PARTY_MAX:
+        raise Fail(409, "not_allowed", "Your party is full.")
+    if invite_pending(acc, f, "party"):
+        raise Fail(409, "not_allowed", "Already invited.")
+    invite_rate(acc)
+    if p is None:
+        p = Party(acc)
+        log(f"party {p.id}: made by {acc.id} (an invite)")
+    lb = p.leader.lobby
+    delivered = not any(blocked_either(a.id, f.id) for a in p.accs()) \
+        and S.invite_cooldowns.get((acc.id, f.id), 0.0) <= time.monotonic() \
+        and not (lb is not None and lb is not f.lobby and lobby_admits(lb, f, "code"))
+    invite_new("party", acc, f, party=p, delivered=delivered)
+    if p.size() == 1:
+        party_broadcast(p)
+    return dict(social_reply(acc), party=party_json(p, acc), result="invited")
+
+
+def lobby_invite(acc, lid, name):
+    """POST /v1/lobbies/{id}/invite {name} (5.1): any lobby member invites a friend (as good as the code, whatever the
+    lobby's visibility). Not delivered (answered alike): a block either way with anyone in it, its removal, the
+    friend's decline of your invite in the last 10 minutes."""
+    lb = acc.lobby
+    if lb is None or str(lb.id) != lid:
+        raise Fail(409, "not_allowed", "You are not in that lobby.")
+    f = invite_friend(acc, name)
+    if f.lobby is lb:
+        raise Fail(409, "not_allowed", "They're already in your lobby.")
+    if lb.state != "open":
+        raise Fail(409, "not_allowed", "The event is under way.")
+    if len(lb.members) >= lobby_cap(lb):
+        raise Fail(409, "not_allowed", "Your lobby is full.")
+    if invite_pending(acc, f, "lobby"):
+        raise Fail(409, "not_allowed", "Already invited.")
+    invite_rate(acc)
+    delivered = not lobby_admits(lb, f, "code") and S.invite_cooldowns.get((acc.id, f.id), 0.0) <= time.monotonic()
+    invite_new("lobby", acc, f, lobby=lb, delivered=delivered)
+    return dict(social_reply(acc), result="invited")
+
+
+def invite_of(acc, iid):
+    """The invite IID held for ACC, still good (else 410 gone: expired, the place gone or full, never delivered)."""
+    inv = S.social_invites.get(str(iid)[:16].upper())
+    if inv is None or inv["to"] != acc.id or not inv["delivered"] or invite_problem(inv, time.monotonic()):
+        raise Fail(410, "gone", INVITE_GONE)
+    return inv
+
+
+def invite_accept(acc, iid, body):
+    """POST /v1/invites/{id}/accept (4.2, 5.1). A party invite: as Join with no friendship to the leader needed and
+    past the party's removed list (the invite counts as its lobby's code; blocks still apply: a block since answers
+    as an expired invite); you leave your own party first. A lobby invite: as the leader, your party comes along if
+    the lobby admits it; as a member, you leave your party first. From your own lobby or search: refused."""
+    inv = invite_of(acc, iid)
+    if inv["kind"] == "party":
+        p = inv["party"]
+        if acc.party is p:
+            invites_drop(lambda i: i is inv)
+            return dict(social_reply(acc), party=party_json(p, acc), result="joined")
+        lb = p.leader.lobby
+        if any(blocked_either(a.id, acc.id) for a in p.accs()) or (
+                lb is not None and acc.lobby is not lb and lobby_admits(lb, acc, "code")):
+            raise Fail(410, "gone", INVITE_GONE)
+        if p.leader.ticket:
+            raise Fail(409, "not_allowed", f"{p.leader.name}'s party is searching.")
+        own_place_check(acc, lb, p)
+        if acc.party is not None:
+            party_leave(acc, f"{acc.name} left the party")
+        vote_withdraw(acc)
+        riders_of(body, acc)
+        if lb is not None and acc.lobby is not lb:
+            lobby_enter(lb, acc, "a party invite")
+            lb.broadcast()
+        party_join(p, acc, "an invite")         # (its invites to P go there: a party of one never ends on the way)
+        out = dict(social_reply(acc), party=party_json(p, acc), result="joined")
+        if lb is not None:
+            out["lobby"] = lb.json()
+        return out
+    lb = inv["lobby"]
+    if acc.lobby is lb:
+        invites_drop(lambda i: i is inv)
+        return dict(social_reply(acc), lobby=lb.json(), result="joined")
+    if lobby_admits(lb, acc, "code"):
+        raise Fail(410, "gone", INVITE_GONE)
+    p = party_of(acc)
+    if p is not None and acc is p.leader:
+        if acc.ticket:
+            raise Fail(409, "not_allowed", "Cancel your search first.")
+        party_move_check(p)
+        party_lobby_check(p, lb, "code")
+        riders_of(body, acc)
+        invites_drop(lambda i: i is inv)
+        party_lobby_join(p, lb, "a lobby invite")
+    else:
+        own_place_check(acc, None, None)
+        if acc.party is not None and acc.party.size() >= 2:
+            party_leave(acc, f"{acc.name} left the party")
+        vote_withdraw(acc)
+        riders_of(body, acc)
+        invites_drop(lambda i: i is inv)
+        lobby_enter(lb, acc, "a lobby invite")
+        lb.broadcast()
+    return dict(social_reply(acc), lobby=lb.json(), result="joined")
+
+
+def invite_decline(acc, iid):
+    """POST /v1/invites/{id}/decline: gone; that inviter's invites to you kept undelivered for 10 minutes (2.4: the
+    inviter sees "Invited" until each would have expired, you nothing). A party of one ends with its last invite."""
+    inv = invite_of(acc, iid)
+    S.invite_cooldowns[(inv["from"], acc.id)] = time.monotonic() + INVITE_COOLDOWN_S
+    invites_drop(lambda i: i is inv)
+    log(f"social: {acc.id} declined an invite")
+    return dict(social_reply(acc), result="declined")
+
+
+def party_join_friend(acc, f, p, body):
+    """Join from presence into friend F's party P (4.2, 5.2): P admits ACC (party_admits; a refusal from someone's
+    choice reads "You can't join that party."), ACC's own place allows it; ACC leaves its own party first; into P's
+    lobby too when it is in one."""
+    why = party_admits(p, acc)
+    if why is not None:
+        if why == SOCIAL_NOT_OPEN:
+            log(f"party {p.id}: {acc.id}'s join refused (not admitted)")
+            why = PARTY_CANT_JOIN
+        raise Fail(409, "full" if "full" in why else "not_allowed", why)
+    lb = p.leader.lobby
+    own_place_check(acc, lb, p)
+    if acc.party is not None:
+        party_leave(acc, f"{acc.name} left the party")
+    vote_withdraw(acc)
+    riders_of(body, acc)
+    if lb is not None and acc.lobby is not lb:
+        lobby_enter(lb, acc, "from Friends")
+        lb.broadcast()
+    party_join(p, acc, "from Friends")
+    out = {"party": party_json(p, acc), "result": "joined"}
+    if lb is not None:
+        out["lobby"] = lb.json()
+    return out
+
+
+def party_kick(acc, name):
+    """POST /v1/party/kick {name}: the leader's (4.2): that member out of the party (and its lobby, if in one), onto the
+    party's removed list; refused while the party races."""
+    p = acc.party
+    if p is None or acc is not p.leader:
+        raise Fail(409, "not_allowed", "Only the party leader can do that.")
+    v = next((a for a in p.accs() if a is not acc and a.name.lower() == str(name).lower()), None)
+    if v is None:
+        raise Fail(404, "not_found", "No such member.")
+    if p.state() == "racing":
+        raise Fail(409, "not_allowed", "Not during an event.")
+    party_remove(p, v, lobby_too=True)
+    return party_reply(acc)
+
+
+def party_promote(acc, name):
+    """POST /v1/party/promote {name}: the leader's: another member leads; refused while searching or racing."""
+    p = acc.party
+    if p is None or acc is not p.leader:
+        raise Fail(409, "not_allowed", "Only the party leader can do that.")
+    v = next((a for a in p.accs() if a is not acc and a.name.lower() == str(name).lower()), None)
+    if v is None:
+        raise Fail(404, "not_found", "No such member.")
+    if p.leader.ticket:
+        raise Fail(409, "not_allowed", "Not during a search.")
+    if p.state() == "racing":
+        raise Fail(409, "not_allowed", "Not during an event.")
+    p.leader = v
+    log(f"party {p.id}: {v.id} leads now (promoted)")
+    party_changed(p, f"{v.name} leads the party now", {v.id: "You lead the party now"})
+    return party_reply(acc)
+
+
+def busy_set(acc, body):
+    """PUT /v1/me/busy {busy: "customizing" | ""} (4.8): the party card's "Customizing"; going busy stops the party's
+    search; the flag lapses after 10 minutes."""
+    b = body.get("busy", "")
+    if b not in BUSY_WORDS and b != "":
+        raise Fail(400, "bad_request", "busy: customizing or \"\".")
+    acc.busy = (b, time.monotonic() + BUSY_S) if b else ("", 0.0)
+    p = acc.party
+    if p is not None:
+        if b:
+            party_stop_search(p, f"The search stopped: {acc.name} is customizing")
+        party_broadcast(p)
+    return {"busy": busy_of(acc), "party": party_json(p, acc)}
+
+
+def party_route(method, p, acc, body):
+    """Round S2's /v1 calls (SOCIAL.md 7.2), under LOCK. @return the reply, or None when P isn't one; raises Fail."""
+    n = len(p)
+    if not (p[:2] in (["v1", "party"], ["v1", "invites"]) or p == ["v1", "me", "busy"]
+            or (n == 4 and p[:2] == ["v1", "lobbies"] and p[3] == "invite")):
+        return None
+    social_gate(acc)
+    if p == ["v1", "party"] and method == "GET":
+        return party_reply(acc)
+    if p == ["v1", "party", "invite"] and method == "POST":
+        return party_invite(acc, social_name(body.get("name")))
+    if p == ["v1", "party", "leave"] and method == "POST":
+        party_leave(acc, f"{acc.name} left the party")
+        return party_reply(acc)
+    if p == ["v1", "party", "kick"] and method == "POST":
+        return party_kick(acc, social_name(body.get("name")))
+    if p == ["v1", "party", "promote"] and method == "POST":
+        return party_promote(acc, social_name(body.get("name")))
+    if n == 4 and p[1] == "lobbies" and method == "POST":
+        return lobby_invite(acc, p[2], social_name(body.get("name")))
+    if n == 4 and p[1] == "invites" and p[3] in ("accept", "decline") and method == "POST":
+        return invite_accept(acc, p[2], body) if p[3] == "accept" else invite_decline(acc, p[2])
+    if p == ["v1", "me", "busy"] and method == "PUT":
+        return busy_set(acc, body)
+    raise Fail(404, "not_found", f"No call {method} /{'/'.join(p)}.")
+
+
+def invites_json(v, now):
+    """V's invites for the snapshot (7.2): delivered, still good, newest first; the place in counts only."""
+    out = []
+    for inv in sorted(S.social_invites.values(), key=lambda i: (-i["at"], i["id"])):
+        if inv["to"] != v.id or not inv["delivered"] or invite_problem(inv, now) is not None:
+            continue
+        frm = S.accounts[inv["from"]]
+        row = {"id": inv["id"], "kind": inv["kind"], "from": frm.name,
+               "expires_in_ms": max(0, int((inv["expires"] - now) * 1000))}
+        if inv["kind"] == "party":
+            row["party"] = {"riders": inv["party"].size()}
+        else:
+            lb = inv["lobby"]
+            row["lobby"] = {"event": lb.settings.get("event", ""),
+                            "format": (lb.settings.get("rules") or {}).get("format", ""),
+                            "course": (lb.settings.get("track") or {}).get("title", ""), "riders": len(lb.members)}
+        out.append(row)
+    return out
+
+
+def party_shown(f):
+    """F's party as presence shows it (3.1): a party with other members, else None."""
+    return party_of(f)
+
+
+def party_forget(acc):
+    """A ban or a deletion (7.5, 7.6): the invites from and to ACC dropped (its party: revoke_account)."""
+    invites_drop(lambda inv: acc.id in (inv["from"], inv["to"]))
+    for k in [k for k in S.invite_cooldowns if acc.id in k]:
+        del S.invite_cooldowns[k]
+    S.invite_sent.pop(acc.id, None)
+    S.party_due.pop(acc.id, None)
 
 
 def social_self_test():  # noqa: C901
@@ -10774,6 +11742,1267 @@ def social_self_test():  # noqa: C901
     return 1 if fails else 0
 
 
+def party_self_test():  # noqa: C901
+    """Round S2 (SOCIAL.md v2 section 9's S2 row): parties, invites and ranked duos, made-up riders only, on temporary
+    files with faked wall and monotonic clocks and a stand-in for the race server's start. Invites (accept, decline,
+    expiry at 60 s and 120 s, sooner when the place is gone, full or in an event; a party of one that ends with its
+    invite and never shows; undelivered after a block, a removal or a decline's 10 minutes, answered alike; 10 a
+    minute; 8 held; a block since: 410); join open and invite only; the review's S2 scenario (a stranger's Code-only
+    lobby); leave, remove (the removed list: Join refused, a member's invite accepted), promote (refused while
+    searching), the leader leaving; sizes; Quick Match (a party of 2 + 4 solos = one race; parties of 4 and 3 never
+    share; the anchor always picked; a blocked pair matched together: Q-S2; a member's old build; a member's cancel; a
+    leader's call from a lobby refused with nobody moved; any change stops the search); Race Again (the leader's yes
+    takes the present members only; a member's vote 409; a closed vote); every row of 4.5's lobby table with
+    lobby.left; time-outs never mid-race; boot; busy; ranked duos (one entry, the refusals in words, a duo + 1 never
+    starting, a 4th starting it, a member leaving, call-offs with both present and with a no-show); the early start's
+    exclusions; party.updated held in a race; the rename revert; --social off; no account id in any party reply; the
+    randomized sequence test with its invariant checker after every step (seeded, repeatable); and on loopback through
+    hub_bots.py --social --lead-party (a stand-in race server): parties of 3 (with Race Again) and of 2 through Quick
+    Match, a ranked duo that a third searcher doesn't start and a fourth does."""
+    global S, RECORDS, RM, MATCH_FOUND_S
+    import io
+    import types
+    S = State()
+    saved = (ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.rate, ARGS.social, ARGS.lobby_max, ARGS.crash_dir,
+             ARGS.ai_fill, ARGS.member_timeout, ARGS.exe, ARGS.runs, ARGS.vote, ARGS.showoff, ARGS.track, ARGS.preset,
+             ARGS.test_force_event, ARGS.ranked_level, RECORDS, RM, dict(SERVER_KEYS))
+    tmp = tempfile.mkdtemp(prefix="ssx3_party_test_")
+    ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.social, ARGS.crash_dir = None, "", "", False, "on", ""
+    ARGS.rate, ARGS.lobby_max, ARGS.ai_fill, ARGS.member_timeout, ARGS.vote = (1000.0, 1000.0), 6, 60.0, 30.0, 20.0
+    ARGS.exe, ARGS.runs, ARGS.showoff, ARGS.track, ARGS.preset = "", os.path.join(tmp, "runs"), None, None, ""
+    ARGS.test_force_event, ARGS.ranked_level = None, 0
+    os.makedirs(ARGS.runs, exist_ok=True)
+    SERVER_KEYS.clear()
+    SERVER_KEYS.update({"ol1a": True, "jam": True, "jam_two": False, "ubers": False, "tracks": False, "dropin": False,
+                        "dropin_heats": False, "min_humans": True, "builds": set()})
+    RECORDS, RM = None, RankedMem()
+    RM.gate = 1
+    out, real, real_time, real_mono = io.StringIO(), sys.stdout, time.time, time.monotonic
+    wall, mono = [float(FIXTURE_T0)], [9000.0]
+    fails, replies = [], []
+    real_start, real_check, real_timer = start_race, ranked_check, Race.vote_timer
+    BASE = 987650001                            # distinctive account ids: the scan finds any that leaks
+    started = []
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    def mk(name, i):
+        a = Account(BASE + i, name, "email")
+        a.name_set, a.created = True, wall[0]
+        a.events = queue.Queue()
+        S.accounts[a.id] = a
+        return a
+
+    def call(acc, method, path, body=None):
+        try:
+            with LOCK:
+                obj = route(method, path, acc, dict(body or {}))
+            st = 200
+        except Fail as f:
+            st, obj = f.status, dict(f.extra, error=f.word, message=f.message)
+        if path.startswith(("/v1/party", "/v1/invites", "/v1/friends", "/v1/me/busy")) or path.endswith("/invite"):
+            replies.append({k: v for k, v in obj.items() if k != "lobby"})
+        return st, obj
+
+    def drain(acc):
+        got = []
+        while acc.events is not None and not acc.events.empty():
+            kind, data = acc.events.get()
+            got.append((kind, data))
+            if kind in ("friends.updated", "party.updated", "lobby.left"):
+                replies.append(data)
+        return got
+
+    def kinds(acc, kind):
+        return [d for k, d in drain(acc) if k == kind]
+
+    def friend(*xs):
+        with LOCK:
+            for i, a in enumerate(xs):
+                for b in xs[i + 1:]:
+                    if not is_friend(a.id, b.id):
+                        friends_make(a, b)
+
+    def snap(acc):
+        return call(acc, "GET", "/v1/friends")[1].get("social", {})
+
+    def pres(v, name):
+        return next((f["presence"] for f in snap(v).get("friends", []) if f["name"] == name), None)
+
+    def invites(acc):
+        return snap(acc).get("invites", [])
+
+    def invite(a, b):
+        return call(a, "POST", "/v1/party/invite", {"name": b.name})
+
+    def accept(acc, kind="party"):
+        inv = next((i for i in invites(acc) if i["kind"] == kind), None)
+        return call(acc, "POST", f"/v1/invites/{inv['id'] if inv else 'NOPE'}/accept")
+
+    def reset():
+        """Between sections: nobody in a lobby, a search, a race, a party or busy; no invites; everyone online."""
+        with LOCK:
+            for lb in list(S.lobbies.values()):
+                for m in list(lb.members):
+                    lb.remove(m[0], party_move=True)
+            S.queue.clear()
+            S.parties.clear()
+            S.social_invites.clear()
+            S.invite_cooldowns.clear()
+            S.invite_sent.clear()
+            for a in S.accounts.values():
+                a.party, a.ticket, a.race, a.ranked_mate = None, None, None, None
+                a.busy, a.party_boot = ("", 0.0), False
+                if a.events is None and not a.banned:
+                    a.events = queue.Queue()
+        for a in S.accounts.values():
+            drain(a)
+
+    def party_of_(*xs):
+        """Makes XS[0]'s party of XS (invites and accepts): the party."""
+        for b in xs[1:]:
+            invite(xs[0], b)
+            accept(b)
+        return xs[0].party
+
+    def names_of(p):
+        return [a.name for a in p.accs()] if p is not None else []
+
+    def sweep():
+        with LOCK:
+            social_sweep()
+
+    def qstep():
+        with LOCK:
+            queue_step()
+
+    def psweep():
+        with LOCK:
+            presence_sweep(mono[0])
+            social_sweep()
+
+    def fake_start(humans, track, lobby, rules=None, ranked="", duos=()):
+        r = Race(humans, track, lobby, rules, ranked, duos)
+        r.state = "racing"
+        r.dir = os.path.join(tmp, f"race{r.id}")
+        os.makedirs(r.dir, exist_ok=True)
+        r.log_path = os.path.join(r.dir, "server.log")
+        open(r.log_path, "w").close()
+        r.joined = {}
+        S.races[r.id] = r
+        for a in humans:
+            a.race = r
+        if lobby:
+            lobby.state, lobby.race = "starting", r
+            lobby.broadcast()
+        started.append(r)
+        return r
+
+    def finish(r, auto=(), called=False, no_shows=()):
+        """R's end from a made-up log: every rider places in slot order; AUTO the human slots the bot rode in."""
+        n = len(r.humans) + r.ai
+        text = "".join(f"[net] server: slot {s}: no player at the go, a no-show (none connected)\n" for s in no_shows)
+        if not called:
+            text += "".join(f"[net] server: slot {s} crossed the finish line at race tick {7000 + 100 * s} (the "
+                            f"{'bot' if s in auto else 'player'} driving; the bot drove {900 if s in auto else 0} "
+                            "ticks)\n" for s in range(n))
+            text += ("[race] race 1 standings (rider: place, final score): " + "; ".join(
+                f"{s}: place {s + 1}, score {7000 + 100 * s}" for s in range(n)) + "\n"
+                + "[race] race 1 characters (rider: character): " + "; ".join(f"{s}: {s}" for s in range(n)) + "\n")
+        with open(r.log_path, "w") as f:
+            f.write(text)
+        r.proc = types.SimpleNamespace(poll=lambda: CALLED_OFF_EXIT) if called else None
+        r.no_shows = set(no_shows)
+        with LOCK:
+            r.finish()
+
+    def loc(a):
+        return (id(a.race) if in_race(a) else None, a.ticket, a.lobby.code if a.lobby is not None else None)
+
+    def invariant():
+        """The checker (SOCIAL.md 9's S2 row, the review's S13): each member where its leader is (4.1: logically
+        always; the written exceptions keep the hub's own records alike), no account in two parties or two queue
+        rows, no entry holding a non-member or only part of a party, no blocked pair within a party, a duo entry only
+        from a party of 2, a party of one only with an invite pending, lobbies and their members agreeing."""
+        bad, seen = [], {}
+        for pid, pt in S.parties.items():
+            accs_ = pt.accs()
+            if pt.id != pid or not 1 <= len(accs_) <= PARTY_MAX or len({a.id for a in accs_}) != len(accs_):
+                bad.append(f"party {pid}: bad members {[a.name for a in accs_]}")
+            if pt.leader not in accs_:
+                bad.append(f"party {pid}: its leader isn't a member")
+            for a in accs_:
+                if a.party is not pt:
+                    bad.append(f"party {pid}: {a.name}.party is another")
+                if a.id in seen:
+                    bad.append(f"{a.name} in two parties")
+                seen[a.id] = pid
+                if loc(a) != loc(pt.leader):
+                    bad.append(f"party {pid}: {a.name} {loc(a)} isn't where its leader {pt.leader.name} is "
+                               f"{loc(pt.leader)}")
+            for x in accs_:
+                for y in accs_:
+                    if (x.id, y.id) in S.blocks:
+                        bad.append(f"party {pid}: a blocked pair ({x.name}, {y.name})")
+            if len(accs_) == 1 and not any(inv["party"] is pt for inv in S.social_invites.values()):
+                bad.append(f"party {pid}: one member and no invite held (the sweep drops a stale one each second)")
+        for a in S.accounts.values():
+            if a.party is not None and seen.get(a.id) != a.party.id:
+                bad.append(f"{a.name}: a party the hub doesn't hold")
+        rows = [e[0] for e in S.queue]
+        if len({a.id for a in rows}) != len(rows):
+            bad.append("an account in two queue rows")
+        for a in S.accounts.values():
+            if bool(a.ticket) != any(x is a for x in rows):
+                bad.append(f"{a.name}: its ticket and the queue disagree")
+        by_t = {}
+        for a in rows:
+            by_t.setdefault(a.ticket, []).append(a)
+        for t, grp in by_t.items():
+            if len(grp) > 1:
+                pt = grp[0].party
+                if pt is None or any(a.party is not pt for a in grp) or {a.id for a in grp} != {a.id for a in
+                                                                                             pt.accs()}:
+                    bad.append(f"entry {t}: not one whole party ({[a.name for a in grp]})")
+                if grp[0].queue_key[2] and (len(grp) != 2 or grp[0].queue_key[2] != "race"):
+                    bad.append(f"entry {t}: a ranked group of {len(grp)} on {grp[0].queue_key[2]}")
+        for pt in S.parties.values():
+            if pt.size() >= 2 and any(a.ticket for a in pt.accs()) and len({a.ticket for a in pt.accs()}) != 1:
+                bad.append(f"party {pt.id}: only part of it searching")
+        for lb in S.lobbies.values():
+            if not lb.members:
+                bad.append(f"lobby {lb.code}: empty")
+            for m in lb.members:
+                if m[0].lobby is not lb:
+                    bad.append(f"lobby {lb.code}: {m[0].name}.lobby is another")
+        for a in S.accounts.values():
+            if a.lobby is not None and (S.lobbies.get(a.lobby.code) is not a.lobby or a.lobby.find(a) is None):
+                bad.append(f"{a.name}: a lobby that doesn't hold it")
+        return bad
+
+    accs = [mk(f"Pty{c}", i) for i, c in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ")]
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, Ss, T, U, V, W, X, Y, Z = accs
+    sys.stdout = out
+    time.time, time.monotonic = (lambda: wall[0]), (lambda: mono[0])
+    globals()["start_race"] = fake_start
+    Race.vote_timer = lambda self: None
+    try:
+        # 1. a party invite: a party of one (never shown in presence), delivered, accepted: a party of two
+        friend(A, B, C, D, E)
+        st, r = invite(A, B)
+        check(f"a party invite ({st}, {r.get('result')})", st == 200 and r.get("result") == "invited"
+              and r["party"]["leader"] == "PtyA" and len(r["party"]["members"]) == 1)
+        check("the inviter's row: invited", next(f for f in r["social"]["friends"] if f["name"] == "PtyB")["invited"])
+        inv = invites(B)
+        check(f"the invite reaches its friend ({inv})", len(inv) == 1 and inv[0]["kind"] == "party"
+              and inv[0]["from"] == "PtyA" and inv[0]["party"] == {"riders": 1} and len(inv[0]["id"]) == 8
+              and 0 < inv[0]["expires_in_ms"] <= 60000)
+        pa = pres(C, "PtyA")
+        check(f"a party of one never shows in presence ({pa})", pa["state"] == "hub" and pa["party"] == 0
+              and pa["joinable"] is False)
+        drain(A)
+        st, r = accept(B)
+        check(f"accept: a party of two ({st}, {r.get('party')})", st == 200 and r.get("result") == "joined"
+              and names_of(A.party) == ["PtyA", "PtyB"] and B.party is A.party
+              and [m["you"] for m in r["party"]["members"]] == [False, True])
+        ups = kinds(A, "party.updated")
+        check(f"party.updated to the leader: 'PtyB joined the party' ({ups})",
+              ups and ups[-1]["reason"] == "PtyB joined the party" and len(ups[-1]["party"]["members"]) == 2)
+        check("GET /v1/party and GET /v1/me's party", call(B, "GET", "/v1/party")[1]["party"]["leader"] == "PtyA"
+              and call(B, "GET", "/v1/me")[1]["me"]["party"]["members"][1]["name"] == "PtyB")
+        pa = pres(C, "PtyA")
+        check(f"a party of two shows: 'in a party of 2', joinable to the leader's friend ({pa})",
+              pa["party"] == 2 and pa["joinable"] is True and pa["why"] == "")
+        check("the invite is gone once used", not invites(B) and call(B, "POST", f"/v1/invites/{inv[0]['id']}/accept")
+              == (410, {"error": "gone", "message": INVITE_GONE}))
+        # decline: a party of one ends with its only invite; the inviter's next invites kept undelivered 10 minutes
+        st, r = invite(D, E)
+        p1 = D.party
+        st, r = call(E, "POST", f"/v1/invites/{invites(E)[0]['id']}/decline")
+        check(f"decline: the party of one ends with it ({st})", st == 200 and r.get("result") == "declined"
+              and D.party is None and p1.id not in S.parties and not invites(E))
+        st, r = invite(D, E)
+        check("after a decline: answered as delivered, kept from its friend (10 minutes)",
+              st == 200 and r.get("result") == "invited" and not invites(E)
+              and next(f for f in r["social"]["friends"] if f["name"] == "PtyE")["invited"])
+        mono[0] += 61
+        sweep()
+        check("an undelivered invite expires too (the party of one with it)", D.party is None and not
+              any(i["from"] == D.id for i in S.social_invites.values()))
+        mono[0] += INVITE_COOLDOWN_S
+        invite(D, E)
+        check("after the cooldown: delivered again", len(invites(E)) == 1)
+        # expiry: a party invite at 60 s, a lobby invite at 120 s
+        mono[0] += 59
+        sweep()
+        check("a party invite at 59 s: still there", len(invites(E)) == 1)
+        mono[0] += 2
+        sweep()
+        check("... gone at 61 s (and its party of one)", not invites(E) and D.party is None)
+        st, lbd = call(D, "POST", "/v1/lobbies", {})
+        call(D, "POST", f"/v1/lobbies/{lbd['lobby']['id']}/settings", {"visibility": 0})
+        st, r = call(D, "POST", f"/v1/lobbies/{lbd['lobby']['id']}/invite", {"name": "PtyE"})
+        li = invites(E)
+        check(f"a lobby invite ({st}, {li})", st == 200 and len(li) == 1 and li[0]["kind"] == "lobby"
+              and li[0]["lobby"]["riders"] == 1 and li[0]["lobby"]["event"] == "race" and 0 < li[0]["expires_in_ms"]
+              <= 120000)
+        mono[0] += 100
+        sweep()
+        check("a lobby invite at 100 s: still there", len(invites(E)) == 1)
+        mono[0] += 21
+        sweep()
+        check("... gone at 121 s", not invites(E))
+        call(D, "POST", f"/v1/lobbies/{lbd['lobby']['id']}/invite", {"name": "PtyE"})
+        st, r = accept(E, "lobby")
+        check(f"a lobby invite works on a Code-only lobby (as good as the code) ({st})", st == 200
+              and E.lobby is D.lobby and r["lobby"]["code"] == D.lobby.code)
+        call(E, "POST", f"/v1/lobbies/{D.lobby.id}/leave")
+        call(D, "POST", f"/v1/lobbies/{D.lobby.id}/leave")
+        # sooner: the inviter leaves the party; the party full; the party in an event
+        friend(C, F, G)
+        call(C, "POST", "/v1/friends/PtyA/join")
+        invite(C, F)
+        check("C joined A's party from Friends; its invite to F reaches F", C.party is A.party and len(invites(F)) == 1)
+        call(C, "POST", "/v1/party/leave")
+        check("the inviter left the party: its invite goes", not invites(F) and C.party is None)
+        # 2. undelivered invites, answered alike; Already invited.; 10 a minute; 8 held; a block since: 410
+        friend(H, I, J)
+        call(J, "POST", "/v1/blocks", {"name": "PtyH"})       # (J blocks H: they are no longer friends)
+        friend(I, J)
+        party_of_(H, I)
+        st1, r1 = call(I, "POST", "/v1/party/invite", {"name": "PtyJ"})     # a member invites J: H is in the party
+        check(f"an invite into a party with a block in it: answered as sent, never delivered ({st1})",
+              st1 == 200 and r1.get("result") == "invited" and not invites(J))
+        check("Already invited.", call(I, "POST", "/v1/party/invite", {"name": "PtyJ"})[1].get("message")
+              == "Already invited.")
+        many = [mk(f"Inv{i}", 200 + i) for i in range(12)]
+        friend(K, *many)
+        codes = [invite(K, x)[0] for x in many]
+        check(f"10 invites a minute, then 429 ({codes})", codes[:5] == [200] * 5 and 429 in codes)
+        mono[0] += 61
+        sweep()
+        for x in many[:9]:
+            friend(x, L)
+            mono[0] += 0.5
+            invite(x, L)
+        held = invites(L)
+        check(f"8 invites held, the oldest dropped ({len(held)})", len(held) == 8
+              and "Inv0" not in [i["from"] for i in held] and held[0]["from"] == "Inv8")
+        st, r = call(L, "POST", "/v1/blocks", {"name": "Inv5"})
+        inv5 = next(i for i in held if i["from"] == "Inv5")
+        check("a block since delivery: accept answers as an expired invite (410)",
+              call(L, "POST", f"/v1/invites/{inv5['id']}/accept") == (410, {"error": "gone", "message": INVITE_GONE}))
+        for x in many:
+            with LOCK:
+                party_leave(x, f"{x.name} left the party")
+        mono[0] += 61
+        sweep()
+        # offline (Appear offline answers the same), racing, not a friend
+        friend(M, N, O)
+        N.events = None
+        call(O, "PUT", "/v1/me/social", {"appear_offline": True})
+        rn, ro = invite(M, N), invite(M, O)
+        check(f"an offline friend and an Appear offline one: one answer ({rn}, {ro})", rn == ro
+              and rn == (409, {"error": "not_allowed", "message": "They're offline."}))
+        N.events = queue.Queue()
+        call(O, "PUT", "/v1/me/social", {"appear_offline": False})
+        check("not a friend: 404", invite(M, Z) == (404, {"error": "not_found", "message": "No such friend."}))
+
+        # 3. join: open and invite only; the removed list; the review's S2 scenario (a stranger's Code-only lobby)
+        reset()
+        friend(P, Q, R, Ss)
+        party_of_(P, Q)
+        st, r = call(R, "POST", "/v1/friends/PtyP/join")
+        check(f"join an open party from Friends ({st})", st == 200 and r.get("result") == "joined"
+              and names_of(P.party) == ["PtyP", "PtyQ", "PtyR"])
+        call(P, "PUT", "/v1/me/social", {"party_open": False})
+        check("invite only: Not open to join", pres(Ss, "PtyP")["why"] == SOCIAL_NOT_OPEN
+              and pres(Ss, "PtyQ")["why"] == SOCIAL_NOT_OPEN)
+        check("invite only: You can't join that party.", call(Ss, "POST", "/v1/friends/PtyQ/join")
+              == (409, {"error": "not_allowed", "message": PARTY_CANT_JOIN}))
+        call(P, "PUT", "/v1/me/social", {"party_open": True})
+        drain(R)
+        st, r = call(P, "POST", "/v1/party/kick", {"name": "PtyR"})
+        check(f"remove: out of the party, told ({st})", st == 200 and names_of(P.party) == ["PtyP", "PtyQ"]
+              and R.party is None and kinds(R, "party.updated")[-1] == {"party": None,
+                                                                         "reason": "PtyP removed you from the party"})
+        rj = call(R, "POST", "/v1/friends/PtyP/join")
+        check(f"the removed list: Join refused, the same words ({rj})", rj == (409, {"error": "not_allowed",
+                                                                                     "message": PARTY_CANT_JOIN})
+              and pres(R, "PtyP")["why"] == SOCIAL_NOT_OPEN)
+        friend(Q, R)
+        call(Q, "POST", "/v1/party/invite", {"name": "PtyR"})
+        st, r = accept(R)
+        check(f"... a member's invite still works ({st})", st == 200 and R.party is P.party)
+        # the review's S2 scenario: a stranger's Code-only lobby
+        stranger = mk("Strangr", 300)
+        st, lbs = call(stranger, "POST", "/v1/lobbies", {"settings": {"visibility": 0}})
+        code = lbs["lobby"]["code"]
+        st, r = call(P, "POST", f"/v1/lobbies/{code}/join")
+        check(f"the leader's party joins a lobby by code, whole ({st})", st == 200
+              and all(a.lobby is S.lobbies[code] for a in (P, Q, R)))
+        pp = pres(Ss, "PtyP")
+        rs = call(Ss, "POST", "/v1/friends/PtyP/join")
+        check(f"the review's S2: a party in a stranger's Code-only lobby refuses the leader's friend ({pp}, {rs})",
+              pp["joinable"] is False and pp["why"] == SOCIAL_NOT_OPEN and rs[0] == 409
+              and rs[1]["message"] == SOCIAL_CANT_JOIN and Ss.party is None and Ss.lobby is None)
+        call(stranger, "POST", f"/v1/lobbies/{S.lobbies[code].id}/settings", {"visibility": 1})
+        friend(stranger, Ss)
+        st, r = call(Ss, "POST", "/v1/friends/PtyP/join")
+        check(f"... open to friends with its host Ss's friend: Ss joins the party and the lobby ({st})", st == 200
+              and Ss.party is P.party and Ss.lobby is S.lobbies[code])
+        # 4.5: the leader leaves: the party leaves with them (lobby.left); a member leaves: the lobby and the party
+        for a in (P, Q, R, Ss):
+            drain(a)
+        st, r = call(P, "POST", f"/v1/lobbies/{S.lobbies[code].id}/leave")
+        lq = kinds(Q, "lobby.left")
+        check(f"4.5: the leader leaves the lobby: the party leaves with them ({lq})", st == 200
+              and all(a.lobby is None for a in (P, Q, R, Ss)) and names_of(P.party) == ["PtyP", "PtyQ", "PtyR", "PtyS"]
+              and lq == [{"reason": "Your party left the lobby with PtyP"}] and stranger.lobby is not None)
+        call(P, "POST", f"/v1/lobbies/{code}/join")
+        call(Q, "POST", f"/v1/lobbies/{S.lobbies[code].id}/leave")
+        check("4.5: a member leaves the lobby: the lobby and the party; the party stays",
+              Q.lobby is None and Q.party is None and names_of(P.party) == ["PtyP", "PtyR", "PtyS"]
+              and P.lobby is S.lobbies[code])
+        call(stranger, "POST", f"/v1/lobbies/{S.lobbies[code].id}/kick", {"member": R.id})
+        check("4.5: the host removes a member: the lobby and the party", R.lobby is None and R.party is None
+              and names_of(P.party) == ["PtyP", "PtyS"])
+        drain(Ss)
+        call(stranger, "POST", f"/v1/lobbies/{S.lobbies[code].id}/kick", {"member": P.id})
+        check("4.5: the host removes the leader: lobby and party; the rest stay, the next one leads",
+              P.lobby is None and P.party is None and Ss.lobby is S.lobbies[code] and Ss.party is None)
+        # time-out in a lobby: only them, as a removal (lobby.left); the party stays in the lobby
+        friend(T, U, V)
+        party_of_(T, U, V)
+        st, lbt = call(T, "POST", "/v1/lobbies", {})
+        tl = S.lobbies[lbt["lobby"]["code"]]
+        check("4.5: the leader's create: the party in it, the leader hosts", tl.host is T
+              and [m[0] for m in tl.members] == [T, U, V])
+        check("4.5: a member's create and join refused", call(U, "POST", "/v1/lobbies", {})
+              == (409, {"error": "party", "message": PARTY_WORDS["lobby"]})
+              and call(U, "POST", f"/v1/lobbies/{code}/join")[1].get("message") == PARTY_WORDS["join"])
+        V.events = None
+        mono[0] += 31
+        psweep()
+        check("a member's time-out in a lobby: out of the party and the lobby; the party stays",
+              V.party is None and V.lobby is None and names_of(T.party) == ["PtyT", "PtyU"] and U.lobby is tl)
+        V.events = queue.Queue()
+        # a leader's POST /v1/queue from a lobby: refused, nobody moved (the review's S1 scenario)
+        rq = call(T, "POST", "/v1/queue", {"mode": 0})
+        check(f"the review's S1: the leader's search from a lobby refused, nobody moved ({rq})",
+              rq == (409, {"error": "party", "message": PARTY_WORDS["in_lobby"]}) and T.lobby is tl and U.lobby is tl
+              and not T.ticket and not U.ticket)
+        T.events = None
+        mono[0] += 31
+        psweep()
+        check("the leader's time-out in a lobby: only them, as a removal; the rest stay in the lobby",
+              T.lobby is None and T.party is None and U.lobby is tl and U.party is None and tl.host is U)
+        T.events = queue.Queue()
+        call(U, "POST", f"/v1/lobbies/{tl.id}/leave")
+        check("invariant after the lobby table", not invariant())
+
+        # 4. leave, promote, the leader leaves; sizes
+        reset()
+        friend(A, B, C, D, E, F, G)
+        party_of_(A, B, C)
+        call(A, "POST", "/v1/queue", {"mode": 0})
+        check("promote refused while searching", call(A, "POST", "/v1/party/promote", {"name": "PtyB"})
+              == (409, {"error": "not_allowed", "message": "Not during a search."}))
+        call(B, "DELETE", "/v1/queue")
+        drain(B)
+        st, r = call(A, "POST", "/v1/party/promote", {"name": "PtyB"})
+        check(f"promote: B leads ({st})", st == 200 and A.party.leader is B
+              and kinds(B, "party.updated")[-1]["reason"] == "You lead the party now")
+        call(A, "POST", "/v1/party/promote", {"name": "PtyB"})
+        check("only the leader promotes", A.party.leader is B)
+        mono[0] += 1
+        party_of_(B, D)
+        drain(A)
+        call(B, "POST", "/v1/party/leave")
+        check(f"the leader leaves: the longest-present member leads ({names_of(A.party)})",
+              A.party.leader is A and names_of(A.party) == ["PtyA", "PtyC", "PtyD"]
+              and kinds(A, "party.updated")[-1]["reason"] == "You lead the party now")
+        party_of_(A, E, F)
+        check("a party of 6 (A, C, D, E, F + G)", party_of_(A, G).size() == 6)
+        friend(A, H)
+        check("a party of 6: an invite refused", invite(A, H) == (409, {"error": "not_allowed",
+                                                                         "message": "Your party is full."}))
+        check("a party's Showoff Quick Match refused (Q-S8)", call(A, "POST", "/v1/queue", {"mode": 2,
+                                                                                          "format": "showoff"})
+              == (409, {"error": "party", "message": PARTY_WORDS["showoff"]}))
+        for x in (D, E, F):
+            call(x, "POST", "/v1/party/leave")
+        st, lbh = call(H, "POST", "/v1/lobbies", {})
+        for x in (I, K, L, M):
+            call(x, "POST", f"/v1/lobbies/{lbh['lobby']['code']}/join")
+        rf = call(A, "POST", f"/v1/lobbies/{lbh['lobby']['code']}/join")
+        check(f"a lobby without room for the party ({rf})", rf == (409, {
+            "error": "full", "message": "That lobby has 1 open spot: your party is 3."}) and A.lobby is None)
+        for x in (H, I, K, L, M):
+            call(x, "POST", f"/v1/lobbies/{lbh['lobby']['id']}/leave")
+        bigair = {"pack": -1, "location": 8, "engine": "", "title": "Big Air", "mode": 2}
+        st, r = call(A, "POST", "/v1/lobbies", {"settings": {"track": bigair, "rules": {"format": "showoff"}}})
+        check(f"a party of 3 making a lobby with a saved Showoff gets Jam ({st}, {r.get('notice')})", st == 200
+              and r["lobby"]["settings"]["rules"]["format"] == "jam" and "Jam" in r.get("notice", "")
+              and r["lobby"]["settings"]["event"] == "bigair" and len(r["lobby"]["members"]) == 3)
+        call(A, "POST", f"/v1/lobbies/{A.lobby.id}/leave")
+
+        # 5. Quick Match: entries, first fit, the anchor, blocks ignored, builds, a member's cancel, changes stop it
+        S.queue.clear()
+        started.clear()
+        for a in accs:
+            a.ticket, a.race = None, None
+        st, r = call(C, "POST", "/v1/queue", {"mode": 0})
+        check("a member's search: 409 party", (st, r.get("message")) == (409, PARTY_WORDS["search"]))
+        st, r = call(A, "POST", "/v1/queue", {"mode": 0})
+        check(f"the leader's search: one entry, the party's members share its ticket ({st})", st == 200
+              and A.ticket and A.ticket == C.ticket == G.ticket and r["queue"]["found"] == 3)
+        drain(C)
+        st, r = call(C, "DELETE", "/v1/queue")
+        qa = [d["queue"] for k, d in drain(A) if k == "queue.status"]
+        check(f"a member's cancel ends the party's search ({qa[-1:]})", not A.ticket and not C.ticket and not G.ticket
+              and qa and qa[-1]["state"] == "idle" and qa[-1]["message"] == "PtyC cancelled the search"
+              and not S.queue)
+        call(G, "POST", "/v1/party/leave")
+        solos = [mk(f"Solo{i}", 400 + i) for i in range(8)]
+        call(A, "POST", "/v1/queue", {"mode": 0})          # a party of 2 (A, C) ...
+        for x in solos[:4]:
+            call(x, "POST", "/v1/queue", {"mode": 0})      # ... + four solos
+        qstep()
+        check("a party of 2 + four solos: one race of 6", len(started) == 1 and set(started[0].humans)
+              == {A, C, *solos[:4]} and A.race is C.race and not S.queue)
+        for x in [A, C, *solos]:
+            x.race = None
+        started.clear()
+        # parties of 4 and 3 never share; the 4 starts with AI at 60 s
+        friend(D, E, F, H, I, J, K)
+        p4 = party_of_(D, E, F, H)
+        p3 = party_of_(I, J, K)
+        call(D, "POST", "/v1/queue", {"mode": 0})
+        mono[0] += 30
+        call(I, "POST", "/v1/queue", {"mode": 0})
+        qstep()
+        check("parties of 4 and 3: no race before the AI fill", not started)
+        mono[0] += 31
+        qstep()
+        check(f"... at 60 s the 4 starts with AI, the 3 never shares ({[len(x.humans) for x in started]})",
+              len(started) == 1 and set(started[0].humans) == set(p4.accs()) and started[0].ai == 2
+              and all(a.ticket for a in p3.accs()))
+        qstep()
+        check("... the 3 waits for its own 60 s", len(started) == 1)
+        call(I, "DELETE", "/v1/queue")
+        for x in [*p4.accs(), *p3.accs()]:
+            x.race = None
+        started.clear()
+        # the anchor always picked: four solos then a party of 5 behind: at 60 s the four go (2 AI); the 5 waits
+        for x in solos[:4]:
+            call(x, "POST", "/v1/queue", {"mode": 0})
+        mono[0] += 1
+        p5 = party_of_(D, E, F, H, I)
+        call(D, "POST", "/v1/queue", {"mode": 0})
+        mono[0] += 60
+        qstep()
+        check(f"the anchor always picked: the 4 solos start, the party of 5 never split ({len(started)})",
+              len(started) == 1 and set(started[0].humans) == set(solos[:4]) and all(a.ticket for a in p5.accs()))
+        call(solos[4], "POST", "/v1/queue", {"mode": 0})
+        qstep()
+        check("a solo behind the party of 5: 6 at once", len(started) == 2 and set(started[1].humans) ==
+              set(p5.accs()) | {solos[4]})
+        for x in [*p5.accs(), *solos]:
+            x.race = None
+        started.clear()
+        # two entries matched together though a rider of one blocked a rider of the other (Q-S2)
+        call(F, "POST", "/v1/blocks", {"name": "Solo5"})
+        call(D, "POST", "/v1/queue", {"mode": 0})
+        call(solos[5], "POST", "/v1/queue", {"mode": 0})
+        qstep()
+        check("Q-S2: a party and a solo it blocked, in one race", len(started) == 1 and F in started[0].humans
+              and solos[5] in started[0].humans)
+        for x in [*p5.accs(), *solos]:
+            x.race = None
+        call(F, "DELETE", "/v1/blocks/Solo5")
+        started.clear()
+        # a member's old build refuses the leader's search, naming them
+        ARGS.builds = "0.9.0-alpha+0123abcd"
+        for x in p5.accs():
+            x.build = "0.9.0-alpha+0123abcd"
+        E.build = "0.8.3-alpha+12345678"
+        BUILD.set("0.9.0-alpha+0123abcd")      # (the leader's own call: its header's build)
+        rb = call(D, "POST", "/v1/queue", {"mode": 0})
+        BUILD.set("")
+        check(f"a member's old build: the leader's search refused, naming them ({rb})",
+              rb == (409, {"error": "party", "message": "PtyE needs the update."}) and not D.ticket)
+        ARGS.builds = ""
+        ARGS.data = "0123456789abcdef"
+        for x in p5.accs():
+            x.data = "0123456789abcdef"
+        F.data = "fedcba9876543210"
+        DATA.set("0123456789abcdef")
+        rd = call(D, "POST", "/v1/queue", {"mode": 0})
+        DATA.set("")
+        check(f"a member's game data: refused, naming them ({rd})", rd == (409, {
+            "error": "party", "message": "PtyF's game data differs from the service's."}) and not D.ticket)
+        ARGS.data = ""
+        # any change stops the search: leave, a time-out, busy, a ban, a boot, another party's invite
+        stops = []
+        for how in ("leave", "timeout", "busy", "boot", "invite", "ban"):
+            if D.party is None or D.party.size() < 3:
+                for x in (E, F, H, I):
+                    if x.party is None and not x.banned:
+                        invite(D, x)
+                        accept(x)
+            pt = D.party
+            victim = pt.accs()[-1]
+            call(D, "POST", "/v1/queue", {"mode": 0})
+            for x in pt.accs():
+                drain(x)
+            if how == "leave":
+                call(victim, "POST", "/v1/party/leave")
+            elif how == "timeout":
+                victim.events = None
+                mono[0] += 31
+                psweep()
+                victim.events = queue.Queue()
+            elif how == "busy":
+                call(victim, "PUT", "/v1/me/busy", {"busy": "customizing"})
+            elif how == "boot":
+                with LOCK:
+                    drop_stale(victim, "a new game session", boot=True)
+            elif how == "invite":
+                friend(victim, Z)
+                invite(Z, victim)
+                accept(victim)
+            elif how == "ban":
+                with LOCK:
+                    account_ban(victim, "a test")
+                victim.events = None
+            msgs = [d["queue"].get("message") for k, d in drain(D) if k == "queue.status"]
+            stops.append((how, not any(a.ticket for a in pt.accs()), msgs[-1:] if msgs else None))
+            if how == "busy":
+                call(victim, "PUT", "/v1/me/busy", {"busy": ""})
+                call(victim, "POST", "/v1/party/leave")
+            if how == "invite":
+                call(victim, "POST", "/v1/party/leave")
+            check(f"invariant after the search stopped ({how})", not invariant())
+        want = {"leave": "left the party", "timeout": "lost connection", "busy": "is customizing", "boot":
+                "left the party", "invite": "left the party", "ban": "left the party"}
+        check(f"any change stops the party's search, each member told why ({stops})",
+              all(ok and m and m[0].startswith("The search stopped: ") and m[0].endswith(want[h])
+                  for h, ok, m in stops))
+        with LOCK:
+            account_unban([a for a in S.accounts.values() if a.banned][0])
+
+        # 6. busy: the leader's moves refused, a lapse after 10 minutes
+        reset()
+        party_of_(A, B)
+        call(B, "PUT", "/v1/me/busy", {"busy": "customizing"})
+        wb = "Waiting for PtyB (customizing)."
+        check("busy: the leader's search, create and join refused",
+              call(A, "POST", "/v1/queue", {"mode": 0})[1].get("message") == wb
+              and call(A, "POST", "/v1/lobbies", {})[1].get("message") == wb)
+        check("busy shows on the party card", call(A, "GET", "/v1/party")[1]["party"]["members"][1]["busy"]
+              == "customizing")
+        check("busy: a bad value 400", call(B, "PUT", "/v1/me/busy", {"busy": "x"})[0] == 400)
+        drain(A)
+        mono[0] += BUSY_S + 1
+        sweep()
+        ups = kinds(A, "party.updated")
+        check(f"busy lapses after 10 minutes (party.updated) ({ups[-1:] if ups else ups})", ups
+              and ups[-1]["party"]["members"][1]["busy"] == "" and call(A, "POST", "/v1/queue", {"mode": 0})[0] == 200)
+        call(A, "DELETE", "/v1/queue")
+        # a block inside a party (2.3): the leader's takes the other out of the party (onto its removed list), never out
+        # of a lobby; a member's block of the leader takes the member out
+        party_of_(A, C)
+        call(A, "POST", "/v1/lobbies", {})
+        lb6 = A.lobby
+        call(A, "POST", "/v1/blocks", {"name": "PtyB"})
+        check("a leader's block: the other out of the party (removed), still in the lobby",
+              B.party is None and B.id in A.party.removed and B.lobby is lb6 and names_of(A.party) == ["PtyA", "PtyC"])
+        call(C, "POST", "/v1/blocks", {"name": "PtyA"})
+        check("a member's block of the leader: the member out (the party of one ends), the lobby as it was",
+              C.party is None and A.party is None and C.lobby is lb6 and A.lobby is lb6 and not invariant())
+        call(A, "DELETE", "/v1/blocks/PtyB")
+        call(C, "DELETE", "/v1/blocks/PtyA")
+        friend(A, B, C)                         # (a block ended those friendships)
+
+        # 7. Race Again: the leader's yes takes the present members only; a member's vote 409; the order
+        reset()
+        friend(P, Q, R, Ss)
+        party_of_(P, Q, R, Ss)
+        for x in solos[:2]:
+            call(x, "POST", "/v1/queue", {"mode": 0})
+        call(P, "POST", "/v1/queue", {"mode": 0})
+        qstep()
+        race = started[-1]
+        check("the party's Quick Match race (4 + 2 solos)", set(race.humans) == {P, Q, R, Ss, *solos[:2]})
+        with LOCK:
+            drop_stale(Ss, "a new game session", boot=True)     # Ss restarts mid-race: kept for Rejoin
+        check("a boot mid-race: kept in the party for its race", Ss.party is P.party and Ss.party_boot)
+        Q.events = None
+        mono[0] += 120
+        psweep()
+        check("a member's time-out never mid-race", Q.party is P.party)
+        Q.events = queue.Queue()
+        call(R, "PUT", "/v1/me/busy", {"busy": "customizing"})
+        drain(P)
+        finish(race, auto=(race.humans.index(Q),))        # Q left the race (AUTO at its end)
+        check("the race's end: the restarted member leaves before the vote", Ss.party is None and race.vote_open)
+        check("a member's own vote: 409 party", call(Q, "POST", f"/v1/races/{race.id}/vote", {"again": True})
+              == (409, {"error": "party", "message": PARTY_WORDS["vote"]}))
+        call(solos[0], "POST", f"/v1/races/{race.id}/vote", {"again": True})
+        call(solos[1], "POST", f"/v1/races/{race.id}/vote", {"again": True})
+        drain(Q)
+        drain(R)
+        call(P, "POST", f"/v1/races/{race.id}/vote", {"again": True})
+        check(f"the leader's yes counts for itself only here (Q left, R busy): 3 of 6, open ({sorted(race.votes)})",
+              race.votes == {solos[0].id, solos[1].id, P.id} and race.vote_open)
+        call(Ss, "POST", f"/v1/races/{race.id}/vote", {"again": True})     # (out of the party now: its own vote)
+        nxt = started[-1]
+        check(f"Race Again carried at 4: the leader and the present riders only ({[a.name for a in nxt.humans]})",
+              nxt is not race and set(nxt.humans) == {P, solos[0], solos[1], Ss})
+        rq, rr = kinds(Q, "party.updated"), kinds(R, "party.updated")
+        check("the members it didn't take leave the party with the words", Q.party is None and R.party is None
+              and rq[-1]["reason"] == rr[-1]["reason"] == "Your party went on to the next race without you")
+        call(R, "PUT", "/v1/me/busy", {"busy": ""})
+        # the leader's yes counts for each present member; a closed vote leaves the party in the hub
+        finish(nxt)
+        reset()
+        party_of_(P, Q, R)
+        call(P, "POST", "/v1/queue", {"mode": 0})
+        for x in solos[:3]:
+            call(x, "POST", "/v1/queue", {"mode": 0})
+        qstep()
+        race = started[-1]
+        finish(race)
+        call(P, "POST", f"/v1/races/{race.id}/vote", {"again": True})
+        check(f"the leader's yes: 3 of 6 votes, one for each present member ({sorted(race.votes)})",
+              race.votes == {P.id, Q.id, R.id} and race.vote_open)
+        call(solos[0], "POST", f"/v1/races/{race.id}/vote", {"again": True})
+        nxt = started[-1]
+        check("... carried at 4: the party goes on whole", set(nxt.humans) == {P, Q, R, solos[0]} and P.party.size()
+              == 3)
+        finish(nxt)
+        with LOCK:
+            nxt.close_vote()
+        check("a closed vote: everyone in the hub, the party as it is", P.party is not None and P.party.size() == 3
+              and all(a.race is None for a in (P, Q, R)) and not invariant())
+        # party.updated is held while racing, then sent after race.results
+        call(P, "POST", "/v1/queue", {"mode": 0})
+        for x in solos[:3]:
+            x.race = None
+            call(x, "POST", "/v1/queue", {"mode": 0})
+        qstep()
+        race = started[-1]
+        drain(Q)
+        call(R, "POST", "/v1/party/leave")
+        held = kinds(Q, "party.updated")
+        finish(race)
+        after = [k for k, d in drain(Q) if k in ("race.results", "party.updated")]
+        check(f"party.updated held in a race, sent after race.results ({held}, {after})", not held
+              and after[:2] == ["race.results", "party.updated"])
+        with LOCK:
+            race.close_vote()
+
+        # 8. ranked duos (RANKED.md 13.2's entry; real records for R2's checks)
+        RECORDS = Records(os.path.join(tmp, "results.db"), "alpha")
+        ranked_startup()
+        RM.gate = 1
+        reset()
+        party_of_(A, B)
+        st, r = call(A, "POST", "/v1/queue", {"ranked": "race"})
+        check(f"a duo: the leader of 2's ranked Race search makes one entry ({st}, {r.get('message')})", st == 200
+              and A.ticket == B.ticket and A.ranked_mate is B and B.ranked_mate is A and r["queue"]["duo"]
+              and len(S.queue) == 2)
+        check("a duo's member: 409 party", call(B, "POST", "/v1/queue", {"ranked": "race"})
+              == (409, {"error": "party", "message": PARTY_WORDS["search"]}))
+        call(A, "DELETE", "/v1/queue")
+        check("ranked Showoff from a party: 409 party", call(A, "POST", "/v1/queue", {"ranked": "showoff"})
+              == (409, {"error": "party", "message": PARTY_WORDS["solo"]}))
+        party_of_(A, C)
+        check("ranked from a party of 3: 409 party", call(A, "POST", "/v1/queue", {"ranked": "race"})
+              == (409, {"error": "party", "message": PARTY_WORDS["duos"]}))
+        with LOCK:
+            idle3 = ranked_queue_ctx("race")[2]
+        call(C, "POST", "/v1/party/leave")
+        with LOCK:
+            idle2 = ranked_queue_ctx("race")[2]
+        check(f"R2's early start: a party of 3's members aren't eligible ({idle3}, {idle2})", idle2 == idle3 + 3)
+        words = []
+        RM.rp[(A.id, "race")], RM.rp[(B.id, "race")] = 900, 1250
+        words.append(call(A, "POST", "/v1/queue", {"ranked": "race"}))
+        RM.rp[(B.id, "race")] = 1100
+        RM.cooldown[B.id] = (time.time() + 900, "left")
+        words.append(call(A, "POST", "/v1/queue", {"ranked": "race"}))
+        RM.cooldown.pop(B.id)
+        RM.levels[B.id] = 0
+        words.append(call(A, "POST", "/v1/queue", {"ranked": "race"}))
+        RM.levels.pop(B.id)
+        B.build = "0.8.3-alpha+12345678"
+        words.append(call(A, "POST", "/v1/queue", {"ranked": "race"}))
+        B.build = ""
+        check(f"the duo's refusals in words, the partner named, nothing of theirs ({words})",
+              [(w[0], w[1]["error"], w[1]["message"]) for w in words] == [
+                  (409, "too_far", "You're more than 300 rank points apart: a duo's limit."),
+                  (409, "partner_cooldown", "PtyB can't search ranked right now."),
+                  (409, "partner_locked", "PtyB hasn't opened ranked yet."),
+                  (409, "partner_build", "PtyB needs the update.")] and not S.queue)
+        r_busy = party_duo_words(Fail(409, "partner_busy", "Your duo partner is searching, racing or in a lobby."),
+                                 B).message     # (a member is where its leader is: R2's busy word, for completeness)
+        check(f"partner_busy in words ({r_busy})", r_busy == "PtyB is busy.")
+        # a duo + 1 never starts ("a duo needs 4"); a fourth searcher starts it
+        call(A, "POST", "/v1/queue", {"ranked": "race"})
+        call(solos[2], "POST", "/v1/queue", {"ranked": "race"})
+        mono[0] += 200
+        qstep()
+        with LOCK:
+            qj = queue_json(A)
+        check(f"a duo + 1: never starts; the tile reads found 3, duo, no AI fill ({qj['found']}, "
+              f"{qj['ai_fill_in_ms']})", not [r for r in started if r.ranked] and qj["found"] == 3 and qj["duo"]
+              and qj["ai_fill_in_ms"] == -1)
+        call(solos[3], "POST", "/v1/queue", {"ranked": "race"})
+        mono[0] += 61
+        qstep()
+        rk = [r for r in started if r.ranked]
+        check(f"... a fourth searcher starts it ({[a.name for a in rk[-1].humans] if rk else None})", len(rk) == 1
+              and set(rk[0].humans) == {A, B, solos[2], solos[3]} and rk[0].duos == [(A.id, B.id)]
+              and rk[0].min_humans == 4)
+        # a call-off with both present: re-queued as a duo, the party whole
+        race = rk[0]
+        race.joined = {A.id: 10.0, B.id: 10.0, solos[2].id: 20.0, solos[3].id: 30.0}
+        finish(race, called=True, no_shows=(race.humans.index(solos[3]),))
+        check("a call-off with the duo present: back as a duo, the party whole", A.ticket and A.ticket == B.ticket
+              and A.ranked_mate is B and A.party is B.party and A.party.size() == 2 and not invariant())
+        # a member leaving mid-search ends the entry for both with 4.4's words
+        drain(A)
+        call(B, "POST", "/v1/party/leave")
+        qa = [d["queue"] for k, d in drain(A) if k == "queue.status"]
+        check(f"a duo member leaves mid-search: the entry ends for both ({qa[-1:]})", not A.ticket and not B.ticket
+              and qa[-1]["message"] == "The search stopped: PtyB left the party")
+        # a call-off with the member a no-show: the party ends, the leader back in the search alone
+        RM.cooldown.clear()
+        party_of_(A, B)
+        S.queue.clear()
+        for a in solos:
+            a.ticket, a.race = None, None
+        call(A, "POST", "/v1/queue", {"ranked": "race"})
+        for x in solos[4:6]:
+            RM.cooldown.pop(x.id, None)
+            call(x, "POST", "/v1/queue", {"ranked": "race"})
+        mono[0] += 61
+        qstep()
+        race = [r for r in started if r.ranked][-1]
+        drain(A)
+        drain(B)
+        finish(race, called=True, no_shows=(race.humans.index(B),))
+        ua, ub = kinds(A, "party.updated"), kinds(B, "party.updated")
+        check(f"a duo's no-show (Q-S12): the party ends, the leader searches on alone ({ua[-1:]}, {ub[-1:]})",
+              A.party is None and B.party is None and A.ticket and not B.ticket and A.ranked_mate is None
+              and ua[-1] == {"party": None, "reason": "PtyB missed the start: you're back in the search alone"}
+              and ub[-1] == {"party": None, "reason": "You missed the start: you left the party"} and not invariant())
+        RECORDS.db.close()
+        RECORDS = None
+        S.queue.clear()
+        for a in accs + solos:
+            a.ticket, a.ranked_mate, a.race = None, None, None
+
+        # 9. the rename revert (S1's open question): the old owner takes its name back at once, no new cooldown
+        st, r = call(W, "PUT", "/v1/me/name", {"name": "PtyW2"})
+        t0 = W.name_changed
+        taken = call(X, "PUT", "/v1/me/name", {"name": "PtyW"})
+        st2, r2 = call(W, "PUT", "/v1/me/name", {"name": "PtyW3"})
+        mono[0] += 5
+        wall[0] += 60
+        st3, r3 = call(W, "PUT", "/v1/me/name", {"name": "PtyW"})
+        check(f"a revert: the held name taken back at once, the cooldown not restarted ({st}, {st2}, {st3})",
+              st == 200 and st2 == 429 and st3 == 200 and W.name == "PtyW" and W.name_changed == t0
+              and taken[1].get("error") == "name_taken")
+        check("after the revert: still the rename's cooldown for a new name; the given-up name held for W",
+              call(W, "PUT", "/v1/me/name", {"name": "PtyW4"})[0] == 429
+              and call(X, "PUT", "/v1/me/name", {"name": "PtyW2"})[1].get("error") == "name_taken"
+              and call(W, "PUT", "/v1/me/name", {"name": "PtyW2"})[0] == 200)
+        # 10. --social off: the party calls 503 social_off
+        ARGS.social = "off"
+        check("--social off: 503 social_off", call(A, "GET", "/v1/party")[1].get("error") == "social_off"
+              and call(A, "POST", "/v1/party/invite", {"name": "PtyB"})[0] == 503)
+        ARGS.social = "on"
+    except Exception as e:                      # (a test's own bug: reported, not a traceback)
+        import traceback
+        fails.append(f"{type(e).__name__}: {e} ({traceback.format_exc().strip().splitlines()[-3].strip()})")
+    finally:
+        time.time, time.monotonic = real_time, real_mono
+
+    # 11. the randomized sequence test (the review's S13): the hub's functions driven with a fake clock through random
+    # steps, seeded and repeatable, the invariant checker after every step
+    def sequence(seed, steps):
+        global S, RECORDS, RM
+        S, RECORDS, RM = State(), None, RankedMem()
+        RM.gate = 1
+        rng = random.Random(seed)
+
+        def fake_check(acc, ladder):            # (no records here: ranked's own checks are R2's suite's)
+            if ladder not in LADDERS:
+                raise Fail(400, "bad_request", "ranked: race or showoff.")
+            if acc.banned:
+                raise Fail(403, "locked", "Ranked opens at level 1.")
+        globals()["ranked_check"] = fake_check
+        w, m = [float(FIXTURE_T0)], [20000.0]
+        time.time, time.monotonic = (lambda: w[0]), (lambda: m[0])
+        pool = [mk(f"Seq{i:02d}", 600 + i) for i in range(14)]
+        fresh = [700]
+        for i, a in enumerate(pool):
+            for b in pool[i + 1:]:
+                if rng.random() < 0.7:
+                    with LOCK:
+                        friends_make(a, b)
+        trail, bad = [], []
+        tracks = [{}, {"settings": {"track": {"pack": -1, "location": 8, "engine": "", "title": "Big Air",
+                                              "mode": 2}, "rules": {"format": rng.choice(["showoff", "jam"])}}}]
+
+        def live():
+            return [a for a in S.accounts.values() if not a.banned and a.name_set]
+
+        def pick(xs):
+            xs = list(xs)
+            return xs[rng.randrange(len(xs))] if xs else None
+
+        def friends_of(a):
+            return [S.accounts[i] for i in sorted(S.friends.get(a.id, {})) if i in S.accounts]
+
+        # the steps' mix: weighted towards making parties (invites, accepts, joins), then moving them about
+        OPS = (["invite"] * 6 + ["accept"] * 6 + ["join"] * 3 + ["linvite", "decline", "leave", "kick", "promote",
+                                                                 "create", "ljoin", "lleave", "lkick", "start"]
+               + ["ready", "qm", "ranked", "cancel", "cancel", "tick", "tick", "tick", "finish", "finish", "vote",
+                  "vote", "close", "close", "block", "unblock", "busy", "drop", "back", "sweep", "boot", "ban",
+                  "delete", "friend", "open"])
+        biggest = 0
+        for step in range(steps):
+            op = rng.choice(OPS)
+            a = pick(live())
+            if a is None:
+                b = pick(x for x in S.accounts.values() if x.banned)
+                with LOCK:
+                    account_unban(b)
+                b.events = queue.Queue()
+                a = b
+            res = None
+            leaders = [p.leader for p in sorted(S.parties.values(), key=lambda p: p.id) if p.size() >= 2
+                       and not p.leader.banned]
+            if op in ("kick", "promote", "qm", "ranked", "create", "ljoin") and leaders and rng.random() < 0.7:
+                a = pick(leaders)               # (the leader's own moves, more often than a solo rider's)
+            elif op == "invite" and S.parties and rng.random() < 0.6:
+                a = pick(x for p in sorted(S.parties.values(), key=lambda p: p.id) for x in p.accs()
+                         if not x.banned) or a
+            try:
+                if op == "invite":
+                    f = pick(friends_of(a))
+                    res = call(a, "POST", "/v1/party/invite", {"name": f.name})[0] if f else None
+                elif op == "linvite" and a.lobby is not None:
+                    f = pick(friends_of(a))
+                    res = call(a, "POST", f"/v1/lobbies/{a.lobby.id}/invite", {"name": f.name})[0] if f else None
+                elif op in ("accept", "decline"):
+                    invs = sorted((i for i in S.social_invites.values() if i["delivered"]),
+                                  key=lambda i: (i["at"], i["from"], i["to"]))
+                    inv = pick(invs)
+                    if inv is not None and inv["to"] in S.accounts:
+                        res = call(S.accounts[inv["to"]], "POST", f"/v1/invites/{inv['id']}/{op}")[0]
+                elif op == "join":
+                    f = pick(friends_of(a))
+                    res = call(a, "POST", f"/v1/friends/{f.name}/join")[0] if f else None
+                elif op == "leave":
+                    res = call(a, "POST", "/v1/party/leave")[0]
+                elif op in ("kick", "promote") and a.party is not None:
+                    v = pick(x for x in a.party.accs() if x is not a)
+                    res = call(a, "POST", f"/v1/party/{op}", {"name": v.name})[0] if v else None
+                elif op == "create":
+                    res = call(a, "POST", "/v1/lobbies", pick(tracks))[0]
+                elif op == "ljoin":
+                    lb = pick(sorted(S.lobbies.values(), key=lambda x: x.id))
+                    res = call(a, "POST", f"/v1/lobbies/{lb.code}/join")[0] if lb else None
+                elif op == "lleave" and a.lobby is not None:
+                    res = call(a, "POST", f"/v1/lobbies/{a.lobby.id}/leave")[0]
+                elif op == "lkick" and a.lobby is not None:
+                    v = pick(x[0] for x in a.lobby.members if x[0] is not a)
+                    res = call(a, "POST", f"/v1/lobbies/{a.lobby.id}/kick", {"member": v.id})[0] if v else None
+                elif op == "ready" and a.lobby is not None:
+                    for x in [y[0] for y in a.lobby.members]:
+                        call(x, "POST", f"/v1/lobbies/{a.lobby.id}/ready", {"ready": True})
+                    res = 200
+                elif op == "start" and a.lobby is not None:
+                    res = call(a, "POST", f"/v1/lobbies/{a.lobby.id}/start")[0]
+                elif op == "qm":
+                    res = call(a, "POST", "/v1/queue", {"mode": rng.randrange(4),
+                                                        "format": rng.choice(["jam", "showoff"])})[0]
+                elif op == "ranked":
+                    res = call(a, "POST", "/v1/queue", {"ranked": rng.choice(["race", "race", "showoff"])})[0]
+                elif op == "cancel":
+                    res = call(a, "DELETE", "/v1/queue")[0]
+                elif op == "tick":              # (time passing: the hub's each-second sweeps run too)
+                    m[0] += rng.choice([0, 1, 1, 2, 5, 5, 10, 20, 31, 61, 200])
+                    with LOCK:
+                        presence_sweep(m[0])
+                        social_sweep()
+                        queue_step()
+                elif op == "finish":
+                    r = pick(x for x in sorted(S.races.values(), key=lambda x: x.id) if x.state == "racing")
+                    if r is not None:
+                        hs = list(range(len(r.humans)))
+                        if r.ranked and rng.random() < 0.5:
+                            finish(r, called=True, no_shows=tuple(s for s in hs if rng.random() < 0.3))
+                        else:
+                            finish(r, auto=tuple(s for s in hs if rng.random() < 0.2))
+                elif op == "vote":
+                    r = pick(x for x in sorted(S.races.values(), key=lambda x: x.id) if x.vote_open)
+                    if r is not None:
+                        v = pick(x for x in r.humans if x.race is r and not x.banned)
+                        if v is not None:
+                            res = call(v, "POST", f"/v1/races/{r.id}/vote", {"again": rng.random() < 0.8})[0]
+                elif op == "close":
+                    r = pick(x for x in sorted(S.races.values(), key=lambda x: x.id) if x.vote_open)
+                    if r is not None:
+                        r.close_vote()
+                elif op in ("block", "unblock"):
+                    f = pick(x for x in live() if x is not a)
+                    if f is not None:
+                        res = (call(a, "POST", "/v1/blocks", {"name": f.name}) if op == "block"
+                               else call(a, "DELETE", f"/v1/blocks/{f.name}"))[0]
+                elif op == "busy":
+                    res = call(a, "PUT", "/v1/me/busy", {"busy": rng.choice(["customizing", ""])})[0]
+                elif op == "drop":
+                    a.events = None
+                elif op == "back":
+                    a.events = a.events or queue.Queue()
+                elif op == "sweep":
+                    m[0] += rng.choice([1, 1, 10, 31, 61, 121])
+                    with LOCK:
+                        presence_sweep(m[0])
+                        social_sweep()
+                elif op == "boot":
+                    with LOCK:
+                        drop_stale(a, "a new game session", boot=True)
+                elif op == "ban":
+                    if rng.random() < 0.2:
+                        with LOCK:
+                            account_ban(a, "a test")
+                        a.events = None
+                    else:
+                        b = pick(x for x in S.accounts.values() if x.banned)
+                        if b is not None:
+                            with LOCK:
+                                account_unban(b)
+                            b.events = queue.Queue()
+                elif op == "delete" and rng.random() < 0.2:
+                    with LOCK:
+                        account_delete(a)
+                    n = mk(f"Seq{fresh[0]}", fresh[0])
+                    fresh[0] += 1
+                    for b in rng.sample(live(), min(5, len(live()))):
+                        if b is not n:
+                            with LOCK:
+                                friends_make(n, b)
+                elif op == "friend":
+                    f = pick(x for x in live() if x is not a and not blocked_either(a.id, x.id))
+                    if f is not None:
+                        with LOCK:
+                            if is_friend(a.id, f.id) and rng.random() < 0.3:
+                                friends_end(a.id, f.id)
+                            else:
+                                friends_make(a, f)
+                elif op == "open":
+                    res = call(a, "PUT", "/v1/me/social", {"party_open": rng.random() < 0.7})[0]
+            except Exception as e:
+                import traceback
+                bad.append(f"seed {seed} step {step} {op}: {type(e).__name__}: {e} "
+                           f"({traceback.format_exc().strip().splitlines()[-3].strip()})")
+                break
+            for x in S.accounts.values():
+                if x.events is not None:
+                    while not x.events.empty():
+                        x.events.get()
+            trail.append((op, res))
+            biggest = max([biggest] + [p.size() for p in S.parties.values()])
+            why = invariant()
+            if why:
+                bad.append(f"seed {seed} step {step} after {op} ({res}): {why[:3]}")
+                break
+        counts = (sum(1 for o, r in trail if o in ("accept", "join") and r == 200), biggest)
+        return trail, bad, counts
+
+    real_out = sys.stdout
+    try:
+        seen_ops, sizes = set(), []
+        for seed in (1, 2, 3, 7):
+            trail, bad, counts = sequence(seed, 2500)
+            fails.extend(bad)
+            seen_ops.update(o for o, r in trail if r == 200)
+            sizes.append(counts)
+            if bad:
+                break
+        again = sequence(1, 600)[0]
+        first = sequence(1, 600)[0]
+        check("the sequence test is repeatable (seed 1, 600 steps twice: the same steps and answers)", again == first)
+        check(f"the sequence test reached the paths ({sorted(seen_ops)})", {"invite", "accept", "join", "leave", "kick",
+                                                                            "promote", "create", "ljoin", "qm",
+                                                                            "ranked", "cancel"} <= seen_ops)
+    except Exception as e:
+        import traceback
+        fails.append(f"sequence: {type(e).__name__}: {e} ({traceback.format_exc().strip().splitlines()[-3].strip()})")
+    finally:
+        time.time, time.monotonic = real_time, real_mono
+        globals()["start_race"], globals()["ranked_check"] = real_start, real_check
+        Race.vote_timer = real_timer
+        sys.stdout = real_out
+        sys.stdout = real
+        (ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.rate, ARGS.social, ARGS.lobby_max, ARGS.crash_dir,
+         ARGS.ai_fill, ARGS.member_timeout, ARGS.exe, ARGS.runs, ARGS.vote, ARGS.showoff, ARGS.track, ARGS.preset,
+         ARGS.test_force_event, ARGS.ranked_level, RECORDS, RM, keys) = saved
+        SERVER_KEYS.clear()
+        SERVER_KEYS.update(keys)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    # 13. on loopback (the real clocks): hub_bots.py --social --lead-party against this hub, a stand-in race server
+    # deciding the places (R2's FAKE_RANKED_SERVER)
+    saved2 = (ARGS.exe, ARGS.runs, ARGS.ranked_level, ARGS.ai_fill, ARGS.vote, ARGS.social, ARGS.state, ARGS.alpha,
+              ARGS.builds, ARGS.data, ARGS.rate, MATCH_FOUND_S, Race.launch, RECORDS, RM, dict(SERVER_KEYS))
+    tmp2 = tempfile.mkdtemp(prefix="ssx3_party_loop_")
+    fake = os.path.join(tmp2, "fake_server.py")
+    with open(fake, "w") as f:
+        f.write(FAKE_RANKED_SERVER)
+    exe = os.path.join(tmp2, "ssx3_server")
+    with open(exe, "wb") as f:
+        f.write(b"stand-in exe: " + MIN_HUMANS_MARK + b"\n")
+
+    def launch(self):
+        open(self.env["SSX3_CTL"], "w").close()
+        with open(self.log_path, "wb") as err:
+            self.proc = subprocess.Popen([sys.executable, "-I", fake], env=self.env, stdout=subprocess.DEVNULL,
+                                         stderr=err, stdin=subprocess.DEVNULL)
+
+    def loopback(tag, lead, n, matches, ai_fill, ranked=False):
+        """N bots (TAG_A ...), the first LEAD a party, MATCHES races each. @return (the bots' log, the races)"""
+        global S, RECORDS, RM
+        S, RM = State(), RankedMem()
+        RECORDS = Records(os.path.join(tmp2, f"{tag}.db"), "alpha") if ranked else None
+        ranked_startup()
+        ARGS.ai_fill = ai_fill
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        httpd.daemon_threads = True
+        port = httpd.server_address[1]
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        stop = threading.Event()
+
+        def ticker():                           # (the hub's queue and social ticks)
+            while not stop.is_set():
+                time.sleep(0.2)
+                with LOCK:
+                    queue_step()
+                    social_sweep()
+        threading.Thread(target=ticker, daemon=True).start()
+        bots = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hub_bots.py")
+        roles = ",".join(f"{tag}_{c}" for c in "ABCDEF"[:n])
+        stopf = os.path.join(tmp2, f"{tag}.stop")
+        logf = os.path.join(tmp2, f"{tag}.log")
+        with open(logf, "w") as blog:
+            bp = subprocess.Popen([sys.executable, bots, "--hub", f"http://127.0.0.1:{port}", "--roles", roles,
+                                   "--social", "--lead-party", str(lead), "--matches", str(matches), "--delay", "0",
+                                   "--gap", "0.1", "--solo-gap", "1.0" if ranked else "0.3", "--stop", stopf]
+                                  + (["--ranked", "race"] if ranked else []), stdout=blog, stderr=subprocess.STDOUT)
+            try:
+                bp.wait(timeout=90)
+            except subprocess.TimeoutExpired:
+                open(stopf, "w").close()
+                try:
+                    bp.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    bp.kill()
+                    bp.wait()
+        stop.set()
+        for _ in range(40):                     # (the last race's server)
+            with LOCK:
+                if all(r.state == "done" for r in S.races.values()):
+                    break
+            time.sleep(0.25)
+        with LOCK:
+            races = [([a.name for a in r.humans], r.ranked, [tuple(S.accounts[i].name for i in d) for d in r.duos],
+                      r.min_humans) for r in sorted(S.races.values(), key=lambda r: r.id)]
+        httpd.shutdown()
+        httpd.server_close()
+        if RECORDS is not None:
+            RECORDS.db.close()
+        return open(logf).read(), races
+    lfails = []
+    try:
+        sys.stdout = out
+        SERVER_KEYS.clear()
+        ARGS.exe, ARGS.runs, ARGS.ranked_level, ARGS.vote, ARGS.social = exe, os.path.join(tmp2, "runs"), 1, 3.0, "on"
+        ARGS.state, ARGS.alpha, ARGS.builds, ARGS.data, ARGS.rate = None, False, "", "", (1000.0, 1000.0)
+        os.makedirs(ARGS.runs, exist_ok=True)
+        MATCH_FOUND_S = 0.1
+        Race.launch = launch
+        b3, r3 = loopback("Pa", 3, 6, 2, 60.0)
+        party3 = {"Pa_A", "Pa_B", "Pa_C"}
+        if not ("the party rode 2 race(s)" in b3 and len(r3) == 2 and len(r3[0][0]) == 6 and 4 <= len(r3[1][0])
+                and not r3[0][1] and not r3[1][1] and party3 <= set(r3[0][0]) and party3 <= set(r3[1][0])
+                and "voted Race Again (200, for the party)" in b3
+                and "a member's own vote: 409 party" in b3
+                and "party: the party searches Quick Match as one entry" in b3):
+            lfails.append(f"loopback: a party of 3 + 3 solos through Quick Match, Race Again with the party ({r3})")
+        b2, r2 = loopback("Pb", 2, 6, 1, 60.0)
+        if not ("the party rode 1 race(s)" in b2 and len(r2) == 1 and len(r2[0][0]) == 6
+                and {"Pb_A", "Pb_B"} <= set(r2[0][0])):
+            lfails.append(f"loopback: a party of 2 + 4 solos through Quick Match ({r2})")
+        bd, rd = loopback("Rk", 2, 4, 1, 0.5, ranked=True)
+        if not ("every bot rode 1 rated match(es)" in bd and len(rd) == 1 and rd[0][1] == "race"
+                and len(rd[0][0]) == 4 and rd[0][2] == [("Rk_A", "Rk_B")] and rd[0][3] == RANKED_DUO_MIN
+                and "a duo)" in bd):
+            lfails.append(f"loopback: a ranked duo + a 3rd (never starts) + a 4th (starts it) ({rd})")
+        if lfails:
+            print((b3 + b2 + bd)[-4000:], file=real)
+    except Exception as e:                      # (a test's own bug: reported, not a traceback)
+        import traceback
+        lfails.append(f"loopback: {type(e).__name__}: {e} ({traceback.format_exc().strip().splitlines()[-3].strip()})")
+    finally:
+        sys.stdout = real
+        (ARGS.exe, ARGS.runs, ARGS.ranked_level, ARGS.ai_fill, ARGS.vote, ARGS.social, ARGS.state, ARGS.alpha,
+         ARGS.builds, ARGS.data, ARGS.rate, MATCH_FOUND_S, Race.launch, RECORDS, RM, keys2) = saved2
+        SERVER_KEYS.clear()
+        SERVER_KEYS.update(keys2)
+        shutil.rmtree(tmp2, ignore_errors=True)
+    fails.extend(lfails)
+
+    # 12. no account id in any party, invite or social reply (every value scanned, numbers and strings, keys too)
+    ids = {a.id for a in accs} | {BASE + i for i in range(1000)}
+    sids = sorted(str(i) for i in ids)
+
+    def scan(x, at="$"):
+        if isinstance(x, bool) or x is None:
+            return []
+        if isinstance(x, (int, float)):
+            return [at] if int(x) in ids else []
+        if isinstance(x, str):
+            return [at] if any(s in x for s in sids) else []
+        if isinstance(x, dict):
+            return [h for k, v in x.items() for h in scan(k, at + ".<key>") + scan(v, f"{at}.{k}")]
+        if isinstance(x, list):
+            return [h for i, v in enumerate(x) for h in scan(v, f"{at}[{i}]")]
+        return []
+    hits = [h for r in replies for h in scan(r)]
+    check("the scan finds an id where one is (its own check)", scan({"a": [{"b": f"x{BASE}y"}, BASE + 1]}) ==
+          ["$.a[0].b", "$.a[1]"])
+    check(f"no account id in any party or social reply ({len(replies)} replies; {hits[:5]})", not hits
+          and len(replies) > 200)
+    for f in fails:
+        print("party self-test FAILED:", f)
+    if fails:
+        print(out.getvalue()[-3000:])
+    print(f"party self-test: {'OK' if not fails else 'FAILED'} (invites, joins, the removed list, Quick Match entries, "
+          f"Race Again, the lobby table, time-outs, boot, busy, ranked duos, the rename revert; the sequence test: "
+          f"{len(sizes)} seeds x 2500 steps with the invariant checker; {len(replies)} replies scanned for account "
+          "ids; on loopback through hub_bots.py --social --lead-party)")
+    return 1 if fails else 0
+
+
 # ---- quick match -----------------------------------------------------------------------------------------------------
 
 def queue_json(acc):
@@ -10785,9 +13014,12 @@ def queue_json(acc):
         [e for e in S.queue if e[0].queue_key == acc.queue_key]
     showoff = ARGS.showoff is not None or acc.queue_key[1] == "showoff"     # round OL1b: per event and format
     need = 2 if showoff else 6
-    entries = same[:need]
+    # round S2 (SOCIAL.md 4.4): the group this searcher's entry would start in (first fit, its anchor's AI fill)
+    groups = qm_groups(qm_units(same), need)
+    mine = next((g for g in groups if any(e[0] is acc for u in g for e in u)), groups[0] if groups else [])
+    entries = [e for u in mine for e in u]
     now = time.monotonic()                      # (round PT: the queue's times are monotonic)
-    oldest = same[0][1] if same else now
+    oldest = mine[0][0][1] if mine else now
     left = max(0, int((oldest + ARGS.ai_fill - now) * 1000)) if acc.queue_key[0] == "race" else -1
     joined = next((j for a, j in S.queue if a is acc), now)
     return {"state": "searching", "ticket": acc.ticket, "found": len(entries), "needed": need,
@@ -10804,6 +13036,35 @@ def queue_track(key):
     loc = EVENT_LOCATIONS[event][0]
     return {"pack": -1, "location": loc, "engine": "", "title": f"{EVENT_NAMES[event]} - {fmt.capitalize()}",
             "mode": EVENT_CODES[event][0], "format": fmt}
+
+
+def qm_units(rows):
+    """Round S2 (SOCIAL.md 4.4): Quick Match's entries, the queue's rows grouped by ticket (a solo searcher, or a party:
+    its riders share one ticket), in the order they started searching. @return [[(account, joined), ...], ...]"""
+    units, at = [], {}
+    for e in rows:
+        t = e[0].ticket
+        if t is not None and t in at:
+            at[t].append(e)
+        else:
+            units.append([e])
+            at[t] = units[-1]
+    return units
+
+
+def qm_groups(units, need):
+    """Round S2 (4.4): first fit: the oldest entry (the anchor) and each later one that fits the seats left, never
+    split; then the same over what is left. @return [[entry, ...], ...] (the first is the next match's)"""
+    groups, rest = [], list(units)
+    while rest:
+        g, seats = [rest[0]], need - len(rest[0])
+        for u in rest[1:]:
+            if len(u) <= seats:
+                g.append(u)
+                seats -= len(u)
+        rest = [u for u in rest if not any(u is x for x in g)]
+        groups.append(g)
+    return groups
 
 
 def queue_tick():
@@ -10836,12 +13097,15 @@ def queue_step():
             continue
         event, fmt = key[:2]
         need = 2 if fmt == "showoff" else 6
-        waited = time.monotonic() - entries[0][1] >= ARGS.ai_fill
+        # round S2 (SOCIAL.md 4.4): entries (a solo searcher, or a party: one ticket), first fit from the oldest (the
+        # anchor, always picked), never split; blocks play no part (Q-S2)
+        rows = [e for u in qm_groups(qm_units(entries), need)[0] for e in u]
+        waited = time.monotonic() - rows[0][1] >= ARGS.ai_fill
         # round SJ: Quick Match's fewest (LINEUPS: a Jam waits for a second rider; a lobby's starts alone)
-        enough = waited and fmt != "showoff" and len(entries) >= LINEUPS.get(fmt, LINEUPS[""])[3]
-        if not (len(entries) >= need or enough):
+        enough = waited and fmt != "showoff" and len(rows) >= LINEUPS.get(fmt, LINEUPS[""])[3]
+        if not (len(rows) >= need or enough):
             continue
-        group = [a for a, _ in entries[:need]]
+        group = [a for a, _ in rows]
         S.queue = [e for e in S.queue if e[0] not in group]
         for a in group:
             a.ticket = None
@@ -10896,7 +13160,8 @@ def me_json(acc, packs=False):
     out = {"id": acc.id, "name": acc.name if acc.name_set else "", "name_set": acc.name_set,
            "account": PROVIDERS.get(acc.provider, "Test name"), "level": 0, "progress": 0, "riders": acc.riders,
            "looks": acc.looks, "lobby": acc.lobby.code if acc.lobby else None,
-           "active_race": acc.race.id if racing else None}
+           "active_race": acc.race.id if racing else None,
+           "party": party_json(acc.party, acc) if social_on() else None}     # round S2 (SOCIAL.md 7.2)
     if packs:
         out["tracks"] = [pack_track_json(r, acc) for r in PACKS["tracks"]]
     return out
@@ -11003,11 +13268,21 @@ def leave_everything(acc):
         acc.lobby.remove(acc)
 
 
-def drop_stale(acc, why, keep_race=True):
+def drop_stale(acc, why, keep_race=True, boot=False):
     """Round HL (fork issue #6): what the account was in before this game (a restart, or a call made from the hub
     while the service still lists it elsewhere): its Quick Match search and its lobby, which passes to another member
     (or closes). With @p keep_race, a lobby whose race is under way with the account in it is kept for that race
-    (Rejoin Race), and left at the race's end (the client no longer shows it)."""
+    (Rejoin Race), and left at the race's end (the client no longer shows it). Round S2 (SOCIAL.md 4.8): @p boot (a
+    restarted game) leaves its party (its search stops), unless the party's race it is in runs: kept for Rejoin event,
+    it leaves at the race's end, before any vote (party_race_end). The hub's own calls never drop a party member here:
+    a member's search, create and join are refused, a leader's from a lobby too (party_queue, lobby_join)."""
+    p = getattr(acc, "party", None)
+    if boot and p is not None:
+        if keep_race and race_running(acc) and p.leader.race is acc.race:
+            acc.party_boot = True
+            log(f"party {p.id}: {acc.id}'s game restarted ({why}); kept for its race, leaves at its end")
+        else:
+            party_leave(acc, f"{acc.name} left the party", "You left the party: your game restarted")
     if acc.ticket:
         S.queue[:] = [e for e in S.queue if e[0] is not acc]
         acc.ticket = None
@@ -11036,10 +13311,13 @@ def presence_tick():
 
 
 def presence_sweep(now):
-    """presence_tick's work at time @p now (under LOCK; round PT: the monotonic clock's, as Account.seen)."""
+    """presence_tick's work at time @p now (under LOCK; round PT: the monotonic clock's, as Account.seen). Round S2:
+    the parties' time-outs first (party_timeouts: a member leaves its party, its search stops), then the lobbies' and
+    the queue's (a party member's: its party's search stops, never part of an entry)."""
     for a in S.accounts.values():
         if a.events is not None:
             a.seen = now
+    party_timeouts(now)
     for lb in list(S.lobbies.values()):
         if lb.race is not None:
             continue
@@ -11047,8 +13325,11 @@ def presence_sweep(now):
             since = max(a.seen, lb.race_ended)
             if a.events is None and now - since > ARGS.member_timeout and a.lobby is lb:
                 log(f"lobby {lb.code}: {a.name} removed: not connected for {now - since:.0f} s")
-                lb.remove(a)
+                lb.remove(a, why="You were away too long and left the lobby.")
     for a, _ in list(S.queue):
+        if a.events is None and now - a.seen > ARGS.member_timeout and a.ticket and party_of(a) is not None:
+            log(f"queue: {a.id} removed: not connected for {now - a.seen:.0f} s (its party's search stops)")
+            party_leave(a, f"{a.name} lost connection", "You were away too long and left the party")
         if a.events is None and now - a.seen > ARGS.member_timeout and a.ticket:
             log(f"queue: {a.name} removed: not connected for {now - a.seen:.0f} s")
             S.queue[:] = [e for e in S.queue if e[0] is not a]
@@ -11066,7 +13347,8 @@ def route(method, path, acc, body):
     acc.seen = time.monotonic()                 # round HL (fork issue #6): a call is a sign of life
     gated = (p == ["v1", "queue"] and method == "POST") or (p[:2] in (["v1", "lobbies"], ["v1", "friends"])
                                                             and method == "POST" and (p == ["v1", "lobbies"]
-                                                                                      or p[-1] == "join"))
+                                                                                      or p[-1] == "join")) \
+        or (p[:2] == ["v1", "invites"] and method == "POST" and p[-1] == "accept")     # (round S2: into a place)
     check_client(acc, BUILD.get(), DATA.get(), gated)
     if S.maintenance and (gated or (p[:2] == ["v1", "lobbies"] and p[-1] == "start")
                           or (p[:2] == ["v1", "races"] and p[-1] == "vote")):
@@ -11074,7 +13356,7 @@ def route(method, path, acc, body):
     if p == ["v1", "crash"] and method == "POST":       # round AH: a tester's text crash report (opt-in)
         return crash_intake(acc, body)
     if p == ["v1", "me"] and method == "GET":
-        return {"me": me_json(acc, packs=True)}
+        return {"me": me_json(acc, packs=True)}     # (round S2: with its party)
     if p == ["v1", "me", "tracks"] and method == "PUT":     # round TO: the pack tracks this client has
         if tracks_of(body, acc) and acc.lobby is not None:
             acc.lobby.broadcast()                           # (its members' marks)
@@ -11095,6 +13377,8 @@ def route(method, path, acc, body):
     if not acc.name_set and p[:2] != ["v1", "me"]:
         raise Fail(403, "name_required", "Choose your rider name first.")
     obj = social_route(method, p, acc, body)    # round S1: friends, requests, blocks, prefs (SOCIAL.md 7.2)
+    if obj is None:
+        obj = party_route(method, p, acc, body)     # round S2: the party, invites, busy (SOCIAL.md 7.2)
     if obj is not None:
         return obj
     if p == ["v1", "me", "riders"] and method == "PUT":
@@ -11108,12 +13392,14 @@ def route(method, path, acc, body):
             look_changed(acc)
         return {"me": me_json(acc)}
     if p == ["v1", "queue"] and method == "POST":
+        if party_of(acc) is not None:           # round S2 (SOCIAL.md 4.4, 4.6): the leader takes the party
+            return party_queue(party_of(acc), acc, body)
         if acc.lobby:                           # round HL (fork issue #6): the client searches from the hub only
             drop_stale(acc, "Quick Match from the hub", keep_race=False)
         riders_of(body, acc)
         if body.get("ranked"):                  # round R2 (RANKED.md 4.1, 4.3): {"ranked": "race" | "showoff"}
             if acc.ticket and acc.queue_key[2] != body["ranked"]:
-                leave_everything(acc)
+                queue_cancel(acc)
             if body.get("duo") is not None:     # round R2: a test-only duo (--test-duos) until parties (SOCIAL.md S2)
                 if not getattr(ARGS, "test_duos", False):
                     raise Fail(400, "bad_request", "Duos come with parties.")
@@ -11124,7 +13410,7 @@ def route(method, path, acc, body):
                 return ranked_search_group([acc, mate], str(body["ranked"]))
             return ranked_search(acc, str(body["ranked"]))
         if acc.ticket and acc.queue_key[2]:     # round R2: from a ranked search to Quick Match
-            leave_everything(acc)
+            queue_cancel(acc)
         try:                                    # round OL1b: the event (PcHubEventKind 0-3) and a trick format
             event = QUEUE_EVENTS[int(body.get("mode", 0))]
         except (ValueError, TypeError, IndexError):
@@ -11142,10 +13428,20 @@ def route(method, path, acc, body):
     if p == ["v1", "queue", "unranked"] and method == "POST":     # round R2: "Race unranked with them?"
         return ranked_unranked_yes(acc)
     if p[:2] == ["v1", "queue"] and method == "DELETE":
-        leave_everything(acc) if acc.ticket else None
+        queue_cancel(acc) if acc.ticket else None     # (round S2: any member cancels the party's entry)
         return {"queue": queue_json(acc)}
     if p == ["v1", "lobbies"] and method == "POST":
-        if acc.lobby or acc.ticket:             # round HL (fork issue #6): the client creates from the hub only
+        pt = party_of(acc)
+        if pt is not None:                      # round S2 (SOCIAL.md 4.5): the leader makes it, the party in it
+            if acc is not pt.leader:
+                raise Fail(409, "party", PARTY_WORDS["lobby"])
+            party_move_check(pt)
+            if pt.size() > ARGS.lobby_max:
+                raise Fail(409, "party", f"Your party is {pt.size()}: a lobby holds {ARGS.lobby_max}.")
+            if acc.ticket:
+                party_stop_search(pt, f"{acc.name} made a lobby")
+            party_vote_leave(pt)
+        elif acc.lobby or acc.ticket:           # round HL (fork issue #6): the client creates from the hub only
             drop_stale(acc, "a new lobby", keep_race=False)
         riders_of(body, acc)
         settings = clean_settings(body.get("settings") or {})      # round AH: the known keys, typed
@@ -11167,12 +13463,26 @@ def route(method, path, acc, body):
                                       int(settings["track"].get("location", 0)))
         settings["event"] = track_event(settings["track"])     # round HL2: the course's, for every member to read
         settings.pop("mode", None)
+        notice = ""
+        if pt is not None and pt.size() > 2 and settings["rules"]["format"] == "showoff":
+            # round S2 (4.3): a party of 3+ can't play a Showoff (a 1v1): the new lobby plays Jam (a toast says so)
+            settings["rules"] = rules_fit(dict(settings["rules"], format="jam"), settings["event"],
+                                          int(settings["track"].get("location", 0)))
+            notice = f"Showoff is a 1v1: your party of {pt.size()} plays Jam."
         lb = Lobby(acc, settings, new_code())
         S.lobbies[lb.code] = lb
         acc.lobby = lb
-        log(f"lobby {lb.code}: created by {acc.name}")
+        log(f"lobby {lb.code}: created by {acc.name}" + (f" with its party ({pt.size()})" if pt is not None else ""))
         if preset:
             log(f"lobby {lb.code}: preset {ARGS.preset!r}: {settings_line(settings)}")
+        if pt is not None:
+            for a in pt.accs():
+                if a is not acc:
+                    lobby_enter(lb, a, "with the host's party")
+            lb.broadcast()
+            party_broadcast(pt)
+            if notice:
+                return {"lobby": lb.json(), "notice": notice}
         return {"lobby": lb.json()}
     if len(p) == 4 and p[:2] == ["v1", "lobbies"]:
         verb = p[3]
@@ -11186,7 +13496,11 @@ def route(method, path, acc, body):
                                                              "end"):
             raise Fail(409, "not_allowed", "You are not in that lobby.")
         if verb == "leave":
-            lb.remove(acc)
+            pt = party_of(acc)
+            if pt is not None and acc is pt.leader:     # round S2 (SOCIAL.md 4.5): the party leaves with its leader
+                party_lobby_leave(pt, lb)
+            else:                               # (a member leaves the lobby and its party: Lobby.remove)
+                lb.remove(acc)
             log(f"lobby {lb.code}: {acc.name} left")
             return {"lobby": {"state": "none"}}
         if verb == "look":                     # round H4: PUT /v1/lobbies/{id}/look {rider, cosmetics}
@@ -11663,7 +13977,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             for k in [k for k, (a, _, _) in S.tokens.items() if a is acc]:
                 del S.tokens[k]                     # one test sign-in at a time per name, as before
             if body.get("boot"):                    # round HL (fork issue #6): the game's first sign-in
-                drop_stale(acc, "a new game session")
+                drop_stale(acc, "a new game session", boot=True)
             self.reply(200, issue(acc, None))
 
     def events(self):
@@ -13027,7 +15341,8 @@ def internal_self_test():
         st, d, _ = call("PUT", "/i/v1/accounts/1007/name", {"name": "Twelve_Char2"})
         check("rename: no cooldown before (name_changed 0), one after", st == 200 and d["changed"]
               and d["account"]["name_cooldown_until"] and call("PUT", "/i/v1/accounts/1007/name",
-                                                               {"name": "Twelve_Chars"})[1].get("error") == "cooldown")
+                                                               {"name": "Twelve_Char3"})[1].get("error") == "cooldown")
+        # (round S2: taking back its own name, still held, is a revert: no cooldown; the social suite tests it)
         # 7. the records: /v1's bodies and ETags, plus around= and viewer=
         st, d, hd = call("GET", "/i/v1/records/race-ara1?limit=50")
         d1, tag1 = v1("/v1/records/race-ara1?limit=50")
@@ -13687,7 +16002,8 @@ def main():
     if ARGS.self_test:
         return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test() \
             or records_self_test() or xp_self_test() or ranked_self_test() or inputlog_self_test() \
-            or internal_self_test() or sandbox_self_test() or packs_self_test() or social_self_test()
+            or internal_self_test() or sandbox_self_test() or packs_self_test() or social_self_test() \
+            or party_self_test()
     if ARGS.fixture:                            # round LB2: the website's test data
         return records_fixture(ARGS.fixture, announce=True)
     if ARGS.ranked_replay:                      # round R2: offline (the hub stopped)

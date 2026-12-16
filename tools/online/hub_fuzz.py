@@ -18,6 +18,10 @@ there, and the secret never in the log.
 Round S1 (SOCIAL.md 7.4): the social calls (friends, requests, blocks, the prefs, Recent riders, a join from Friends)
 are in the mix, the two riders named in their paths and bodies, so requests, accepts, blocks and joins really happen.
 
+Round S2 (SOCIAL.md 7.2): the party's calls (the party, invite / leave / kick / promote, a lobby's invite, an invite's
+accept and decline, busy) too; the two riders hold event streams (online) and start the random part in a party of two
+in a lobby (an invite, its accept), so the random calls meet a real party.
+
     tools/online/hub_fuzz.py [--n 3000] [--seed 1] [--keep DIR]
 """
 import argparse
@@ -32,7 +36,9 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -47,7 +53,10 @@ PATHS = ["/v1/status", "/v1/me", "/v1/me/name", "/v1/me/riders", "/v1/me/look", 
          "/v1/records", "/v1/records/{s}", "/v1/records/race-ara1", "/v1/me/records",     # (round LB1)
          "/v1/friends", "/v1/friends/requests", "/v1/friends/requests/{s}", "/v1/friends/requests/{s}/accept",
          "/v1/friends/requests/{s}/decline", "/v1/friends/{s}", "/v1/friends/{s}/join", "/v1/friends/{s}/x",
-         "/v1/riders/recent", "/v1/blocks", "/v1/blocks/{s}", "/v1/me/social"]            # (round S1)
+         "/v1/riders/recent", "/v1/blocks", "/v1/blocks/{s}", "/v1/me/social",             # (round S1)
+         "/v1/party", "/v1/party/invite", "/v1/party/leave", "/v1/party/kick", "/v1/party/promote", "/v1/party/x",
+         "/v1/lobbies/{i}/invite", "/v1/invites/{s}/accept", "/v1/invites/{s}/decline", "/v1/invites/{s}",
+         "/v1/me/busy"]                                                                       # (round S2)
 IPATHS = ["/i/v1/status", "/i/v1/accounts", "/i/v1/accounts/{a}", "/i/v1/accounts/by-discord/{d}",   # (round LB2)
           "/i/v1/accounts/by-name/{s}", "/i/v1/names/{s}", "/i/v1/accounts/{a}/name", "/i/v1/accounts/{a}/kick",
           "/i/v1/accounts/{a}/ban", "/i/v1/accounts/{a}/unban", "/i/v1/accounts/{a}/revoke",
@@ -61,7 +70,8 @@ IKEYS = ["name", "force", "board", "note", "message", "reason", "junk"]
 KEYS = ["name", "provider", "device_code", "refresh", "ready", "again", "member", "mode", "format", "rider", "event",
         "visibility", "region", "empty_slots", "riders", "looks", "cosmetics", "settings", "track", "rules", "text",
         "kind", "pack", "location", "engine", "title", "heats", "contact", "start", "session", "finish", "junk",
-        "requests", "appear_offline", "party_open"]                                     # (round S1)
+        "requests", "appear_offline", "party_open",                                     # (round S1)
+        "busy", "ranked"]                                                                # (round S2)
 
 
 def rand_value(rng, depth=0):
@@ -97,7 +107,10 @@ TYPED = {"name": lambda r: r.choice(["Fuzz0", "Fuzz1", "ab", "Zoe", "Rider9", "G
          "device_code": lambda r: "x", "refresh": lambda r: "y", "provider": lambda r: r.choice(["discord", "email"]),
          # round S1: the social prefs
          "requests": lambda r: r.choice(["anyone", "friends_of_friends", "nobody", "x"]),
-         "appear_offline": lambda r: r.choice([True, False, 1]), "party_open": lambda r: r.choice([True, False])}
+         "appear_offline": lambda r: r.choice([True, False, 1]), "party_open": lambda r: r.choice([True, False]),
+         # round S2: busy, and a ranked search (a party's: 409 party, or a duo)
+         "busy": lambda r: r.choice(["customizing", "", "x", 1]),
+         "ranked": lambda r: r.choice(["race", "showoff", "x"])}
 
 
 def rand_body(rng):
@@ -120,6 +133,25 @@ def rand_body(rng):
     if k == 10:
         return urllib.parse.urlencode({"code": "BCDF-GHJK", "action": "discord", "ticket": "x", "invite": "y"}).encode()
     return b""
+
+
+def hold_stream(port, token, addr):
+    """Round S2: GET /v1/events held open for TOKEN (the rider online), drained by a thread. @return the socket"""
+    import threading
+    c = socket.create_connection(("127.0.0.1", port), timeout=5)
+    c.sendall(f"GET /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {token}\r\n"
+              f"X-Forwarded-For: {addr}\r\n\r\n".encode())
+    c.recv(4096)
+    c.settimeout(None)
+
+    def drain():
+        try:
+            while c.recv(65536):
+                pass
+        except OSError:
+            pass
+    threading.Thread(target=drain, daemon=True).start()
+    return c
 
 
 def raw_request(port, method, path, body=b"", headers=None, cl=None, timeout=5.0):
@@ -356,6 +388,28 @@ def main():
                               "Content-Type": "application/json"})
             if st != want:
                 fails.append(f"social warm-up {method} {path}: {st} (want {want})")
+        # round S2: both riders online (event streams, drained), friends again, then a party of two in Fuzz1's lobby
+        streams = [hold_stream(port, toks[i], f"10.7.0.{i}") for i in range(2)]
+
+        def json_call(who, method, path, body=None):
+            req = urllib.request.Request(hub + path, method=method, data=json.dumps(body).encode() if body is not None
+                                         else None, headers={"Authorization": "Bearer " + toks[who],
+                                                             "Content-Type": "application/json",
+                                                             "X-Forwarded-For": f"10.6.0.{who}"})
+            try:
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    return r.status, json.loads(r.read() or b"{}")
+            except urllib.error.HTTPError as e:
+                return e.code, json.loads(e.read() or b"{}")
+        got = [json_call(1, "POST", "/v1/friends/requests/Fuzz0/accept", {})[0],
+               json_call(1, "POST", "/v1/party/invite", {"name": "Fuzz0"})[0]]
+        inv = (json_call(0, "GET", "/v1/friends")[1].get("social", {}).get("invites") or [{}])[0]
+        st, d = json_call(0, "POST", f"/v1/invites/{inv.get('id', 'NONE')}/accept", {})
+        got += [st, json_call(0, "PUT", "/v1/me/busy", {"busy": "customizing"})[0],
+                json_call(0, "PUT", "/v1/me/busy", {"busy": ""})[0], json_call(0, "POST", "/v1/queue", {"mode": 0})[0]]
+        party = d.get("party") or {}
+        if got != [200, 200, 200, 200, 200, 409] or len(party.get("members", [])) != 2 or "lobby" not in d:
+            fails.append(f"party warm-up: {got}, the party {party}")
         print(f"hub_fuzz: 2 riders signed in through the fake Discord; {args.n} requests (seed {args.seed})")
         statuses = {}
         t0 = time.time()
@@ -401,6 +455,8 @@ def main():
             if hubp.poll() is not None:
                 fails.append(f"the hub exited ({hubp.returncode}) at request {n}")
                 break
+        for c in streams:
+            c.close()
         print(f"hub_fuzz: {sum(statuses.values())} requests in {time.time() - t0:.0f} s: "
               + ", ".join(f"{k} x{v}" for k, v in sorted(statuses.items(), key=lambda x: str(x[0]))))
         # rates: one address's burst past 20 a second is refused; another address is not

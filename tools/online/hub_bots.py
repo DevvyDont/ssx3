@@ -12,6 +12,7 @@ limit (60 s, sooner on a stall) starts its slot on AUTO, so a race of six humans
                 [--alpha --invites FILE] [--delay S] [--stop FILE]
                 [--packs DIR --tracks ROLE=all|other|none,... [--tracks-fix S]]
                 [--ranked race|showoff [--matches N]]
+                [--friends [--block A:B,...]] [--social [--lead-party N [--solo-gap S]]]
 
 Round TO (HUB.md section 47): --tracks says which Track Packs tracks each bot has (PUT /v1/me/tracks, as a 0.7.0
 client does from its packs' manifests): all (the manifests' content hashes in DIR/<game>/manifest.json, --packs),
@@ -29,6 +30,15 @@ each friends.updated; the first role makes a lobby once it has every other bot a
 from Friends (POST /v1/friends/{name}/join), the n-th role about 3n seconds after the lobby shows. --block A:B: role A
 blocks role B once friends (a block covers the social features only: B reads the lobby "Not open to join" when A is
 in it, and B's join is refused).
+
+Round S2 (SOCIAL.md 9's S2 row; tests only): --social: each bot friends every other bot of --roles (as --friends),
+accepts the party invites that reach it (friends.updated's invites) and logs each party.updated. --lead-party N: the
+first role leads a party of the first N roles: once friends, it invites the others; when the party holds N it searches
+as one entry (Quick Match's race, or with --ranked race the duo's ranked search: N 2). The other roles search alone once
+the hub counts the party searching, the k-th k * --solo-gap seconds later (a duo + 1 never starts; the 4th starts it).
+On a Quick Match's results the leader votes Race Again for the party (its members don't: the hub answers 409 party) and
+the solo bots vote too (Race Again carries at a majority: a late solo may be left in the hub); --matches N: each bot
+stops after N races (ranked: rated matches) and the script exits when the party's bots have (ranked: every bot).
 """
 import argparse
 import json
@@ -45,6 +55,7 @@ import fake_discord  # noqa: E402
 MU = threading.Lock()
 RATED = {}                                      # round R2: each bot's rated matches so far (--matches)
 SOCIAL = {}                                     # round S1: each bot's state in --friends (blocked, lobby, joined)
+RIDES = {}                                      # round S2: each bot's races so far (--lead-party --matches)
 
 
 def say(role, msg):
@@ -161,8 +172,12 @@ def events(args, role, token):  # noqa: C901
                                 more = not args.matches or RATED[role] < args.matches
                             mine = [x.get("ladder") for x in res.get("riders", []) if x.get("ladder")]
                             extra += f"; ranked {rk.get('ladder')} rated {rk.get('rated')} ({len(mine)} rank lines)"
-                            if more:
+                            if more and party_role(args, role) == "member":
+                                extra += "; the party's leader searches for the duo"    # (round S2)
+                            elif more:
                                 ranked_search(args, role, token)
+                        elif args.social and args.lead_party and not res.get("from_lobby"):    # round S2
+                            extra += party_results(args, role, token, res)
                         elif args.queue and not res.get("from_lobby"):     # Quick Match: vote Race Again
                             st, _ = call(args.hub, "POST", f"/v1/races/{res.get('race_id')}/vote", {"again": True},
                                          token)
@@ -173,6 +188,16 @@ def events(args, role, token):  # noqa: C901
                         extra = f": {d.get('lobby', {}).get('state')}, {len(d.get('lobby', {}).get('members', []))}"
                     elif kind == "friends.updated" and args.friends:    # round S1
                         extra = ": " + friends_seen(args, role, token, d.get("social", {}))
+                    elif kind == "friends.updated" and args.social:     # round S2
+                        extra = ": " + social_seen(args, role, token, d.get("social", {}))
+                    elif kind == "party.updated":                       # round S2
+                        pt = d.get("party") or {}
+                        extra = (f": {d.get('reason') or '-'}; " + (f"party of {len(pt.get('members', []))} led by "
+                                 f"{pt.get('leader')} ({pt.get('state')})" if pt else "no party"))
+                        if args.social:
+                            party_seen(args, role, token, pt)
+                    elif kind == "queue.status" and d.get("queue", {}).get("reason") == "party":
+                        extra = f": {d['queue'].get('message', '')}"
                     say(role, f"event {kind}{extra}")
         except (OSError, ValueError, http.client.HTTPException):
             time.sleep(1)
@@ -219,6 +244,107 @@ def friends_seen(args, role, token, social):
                      for n, x in sorted(friends.items())) or "no friends"
 
 
+def party_role(args, role):
+    """Round S2 (--lead-party N): "leader" (the first role), "member" (the next N - 1) or "solo"."""
+    roles = [r for r in args.roles.split(",") if r]
+    if not args.lead_party or role not in roles:
+        return "solo"
+    i = roles.index(role)
+    return "leader" if i == 0 else "member" if i < args.lead_party else "solo"
+
+
+def social_seen(args, role, token, social):
+    """Round S2 (--social): a snapshot's friend requests accepted, its party invites accepted (a member), the leader's
+    invites to the party's roles not yet in it. @return the log line's summary"""
+    roles = [r for r in args.roles.split(",") if r]
+    me = SOCIAL.setdefault(role, {"searched": False, "invited": set(), "party": 0, "solo": False})
+    for r in social.get("requests_in", [])[:1]:
+        st, d = call(args.hub, "POST", f"/v1/friends/requests/{r['name']}/accept", {}, token)
+        say(role, f"friends: accepted {r['name']} ({st} {d.get('result', d.get('error', ''))})")
+        if st == 200:
+            return social_seen(args, role, token, d.get("social", {}))
+    for inv in social.get("invites", []):
+        if inv.get("kind") != "party" or party_role(args, role) != "member" or inv.get("from") != rider_name(roles[0]):
+            continue
+        st, d = call(args.hub, "POST", f"/v1/invites/{inv['id']}/accept", {}, token)
+        pt = d.get("party") or {}
+        say(role, f"party: accepted {inv['from']}'s invite ({inv.get('party', {}).get('riders')} in it): {st} "
+                  f"{d.get('result', d.get('message', ''))}; now {len(pt.get('members', []))}")
+        if st == 200:
+            return social_seen(args, role, token, d.get("social", {}))
+    friends = {f["name"]: f for f in social.get("friends", [])}
+    if party_role(args, role) == "leader":
+        for r in roles[1:args.lead_party]:
+            f = friends.get(rider_name(r))
+            if f is None or f["in_party"] or f["invited"] or r in me["invited"] \
+                    or f["presence"].get("state") == "offline":
+                continue
+            st, d = call(args.hub, "POST", "/v1/party/invite", {"name": rider_name(r)}, token)
+            if st == 200:
+                me["invited"].add(r)
+            say(role, f"party: invited {rider_name(r)}: {st} {d.get('result', d.get('message', ''))}")
+    return ", ".join(f"{n} {x['presence'].get('state')}" + (" (in your party)" if x["in_party"] else "")
+                     + (f" (party of {x['presence'].get('party')})" if x["presence"].get("party") else "")
+                     for n, x in sorted(friends.items())) or "no friends"
+
+
+def party_seen(args, role, token, pt):
+    """Round S2: party.updated: the leader of a full party searches once (Quick Match's race, or the ranked duo)."""
+    me = SOCIAL.setdefault(role, {"searched": False, "invited": set(), "party": 0, "solo": False})
+    me["party"] = len(pt.get("members", []))
+    if party_role(args, role) != "leader" or me["searched"] or me["party"] < args.lead_party:
+        return
+    me["searched"] = True
+    threading.Thread(target=party_search, args=(args, role, token), daemon=True).start()
+
+
+def party_search(args, role, token):
+    body = {"ranked": args.ranked} if args.ranked else {"mode": 0}
+    for _ in range(30):
+        st, d = call(args.hub, "POST", "/v1/queue", body, token)
+        q = d.get("queue", {})
+        if st == 200:
+            say(role, f"party: the party searches {'ranked ' + args.ranked if args.ranked else 'Quick Match'} as one "
+                      f"entry ({q.get('found')} found{', a duo' if q.get('duo') else ''})")
+            return
+        say(role, f"party: search: {st} {d.get('error', '')} {d.get('message', '')}")
+        time.sleep(1)
+
+
+def solo_search(args, role, token):
+    """Round S2: a solo role searches once the hub counts the party searching, the k-th solo k * --solo-gap s later."""
+    roles = [r for r in args.roles.split(",") if r]
+    k = roles.index(role) - args.lead_party + 1
+    for _ in range(600):
+        if os.path.exists(args.stop):
+            return
+        st, d = call(args.hub, "GET", "/v1/status", None, token)
+        if st == 200 and d.get("status", {}).get("online", {}).get("searching", 0) >= args.lead_party:
+            break
+        time.sleep(0.5)
+    time.sleep(args.solo_gap * k)
+    if args.ranked:
+        ranked_search(args, role, token)
+        return
+    st, d = call(args.hub, "POST", "/v1/queue", {"mode": 0}, token)
+    say(role, f"Quick Match: searching alone ({st}; {d.get('queue', {}).get('found')} found)")
+
+
+def party_results(args, role, token, res):
+    """Round S2: a Quick Match's results: count the race; the leader and the solo bots vote Race Again (while
+    --matches wants more), a member leaves it to its leader. @return the log line's addition"""
+    with MU:
+        RIDES[role] = RIDES.get(role, 0) + (res.get("outcome") == "finished")
+        more = not args.matches or RIDES[role] < args.matches
+    if not more:
+        return f"; {RIDES[role]} race(s), done"
+    if party_role(args, role) == "member":
+        st, d = call(args.hub, "POST", f"/v1/races/{res.get('race_id')}/vote", {"again": True}, token)
+        return f"; the party's leader votes (a member's own vote: {st} {d.get('error', '')})"
+    st, _ = call(args.hub, "POST", f"/v1/races/{res.get('race_id')}/vote", {"again": True}, token)
+    return f"; voted Race Again ({st}{', for the party' if party_role(args, role) == 'leader' else ''})"
+
+
 def ranked_search(args, role, token):
     """Round R2: POST /v1/queue {"ranked": LADDER} until it searches (a cooldown or a full queue: again in 2 s)."""
     for _ in range(60):
@@ -241,6 +367,16 @@ def bot(args, role):
         say(role, "FAILED: no sign-in")
         return
     threading.Thread(target=events, args=(args, role, token), daemon=True).start()
+    if args.social:                             # round S2: friends, then the party (events does the rest)
+        time.sleep(1.0)
+        for other in [r for r in args.roles.split(",") if r and r != role]:
+            st, d = call(args.hub, "POST", "/v1/friends/requests", {"name": rider_name(other)}, token)
+            say(role, f"friends: request to {rider_name(other)}: {st} {d.get('result', d.get('message', ''))}")
+            if st == 200:
+                say(role, "friends: " + social_seen(args, role, token, d.get("social", {})))
+        if args.lead_party and party_role(args, role) == "solo":
+            solo_search(args, role, token)
+        return
     if args.friends:                            # round S1: requests to every other bot (events does the rest)
         time.sleep(1.0)
         for other in [r for r in args.roles.split(",") if r and r != role]:
@@ -306,7 +442,18 @@ def main():
     ap.add_argument("--friends", action="store_true", help="round S1: friend every other bot, accept requests, the "
                     "first makes a lobby, the others join it from Friends")
     ap.add_argument("--block", default="", help="round S1: with --friends, A:B,...: role A blocks role B")
+    ap.add_argument("--social", action="store_true", help="round S2: friend every other bot, accept requests and the "
+                    "party invites of --lead-party's leader")
+    ap.add_argument("--lead-party", type=int, default=0, metavar="N", help="round S2: with --social, the first role "
+                    "leads a party of the first N roles, which searches as one entry (Quick Match, or --ranked race: "
+                    "a duo); the other roles search alone after it")
+    ap.add_argument("--solo-gap", type=float, default=3.0, help="round S2: with --lead-party, the seconds between the "
+                    "solo roles' searches")
     args = ap.parse_args()
+    if args.lead_party and (not args.social or not 2 <= args.lead_party <= 6):
+        ap.error("--lead-party N: 2-6, with --social")
+    if args.lead_party and args.ranked and args.lead_party != 2:
+        ap.error("--lead-party with --ranked: a duo (N 2)")
     roles = [r for r in args.roles.split(",") if r]
     for i, role in enumerate(roles):
         threading.Thread(target=bot, args=(args, role), daemon=True).start()
@@ -316,8 +463,14 @@ def main():
         with MU:
             done = args.ranked and args.matches and len(RATED) == len(roles) and \
                 all(v >= args.matches for v in RATED.values())
+            party = roles[:args.lead_party]     # (Race Again may carry without a solo bot: the party's count)
+            rode = args.lead_party and not args.ranked and args.matches and \
+                all(RIDES.get(r, 0) >= args.matches for r in party)
         if done:
             say("bots", f"every bot rode {args.matches} rated match(es)")
+            return 0
+        if rode:
+            say("bots", f"the party rode {args.matches} race(s)")
             return 0
     return 0
 
