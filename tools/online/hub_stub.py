@@ -7040,7 +7040,9 @@ def ranked_season_json(db, srow):
     counts = {r[0]: r[1] for r in db.execute("SELECT ladder, COUNT(*) FROM ratings WHERE season = ? AND placed = 1 "
                                              "GROUP BY ladder", (srow["id"],))}
     return {"id": srow["id"], "label": srow["label"], "current": srow["ended_at"] is None,
-            "riders": {"race": counts.get("race", 0), "showoff": counts.get("showoff", 0)}}
+            "riders": {"race": counts.get("race", 0), "showoff": counts.get("showoff", 0)},
+            # round R4: the season's ranked gate (the website's "Ranked opens at level 5")
+            "ranked_level": int(season_params(srow["params"]).get("ranked_level") or RANKED_GATE)}
 
 
 def ranked_champions(db, lad, srow, p, hidden=frozenset()):
@@ -7128,7 +7130,8 @@ def ranked_ladder_json(ladder, season=None, viewer=None, page=1, limit=50, aroun
     """GET /v1/ranked/{ladder} and its internal mirror (RANKED.md 6.2): the season's placed riders by RP, Champion
     first and numbered (a rider at Champion's RP behind a closed gate listed as Diamond I, below them); banned and
     deleted accounts left out; VIEWER's row `you`; AROUND (an account id) its row with two above and two below; `few`
-    under 10 placed riders ("ranks among N riders"). Never an account id."""
+    under 10 placed riders ("ranks among N riders"); round R4: `seasons`, every season oldest first (the website's
+    season chips). Never an account id."""
     if ladder not in LADDERS:
         raise Fail(404, "not_found", "No such ladder.")
     with LOCK:
@@ -7140,6 +7143,8 @@ def ranked_ladder_json(ladder, season=None, viewer=None, page=1, limit=50, aroun
             raise Fail(404, "not_found", "No ranked season.")
         p = season_params(srow["params"], ladder)
         sj = ranked_season_json(db, srow)
+        seasons = [{"id": s["id"], "label": s["label"], "current": s["ended_at"] is None}
+                   for s in db.execute("SELECT id, label, ended_at FROM seasons ORDER BY started_at")]
         rows = [r for r in db.execute("SELECT * FROM ratings WHERE season = ? AND ladder = ? AND placed = 1",
                                       (srow["id"], ladder)) if r["account_id"] in names]
     shown = [(r, gate_open(r, p)) for r in rows]
@@ -7155,7 +7160,8 @@ def ranked_ladder_json(ladder, season=None, viewer=None, page=1, limit=50, aroun
     ids = [r["account_id"] for r, _ in shown]
     first = (page - 1) * limit
     out = {"ladder": ladder, "season": sj, "total": len(out_rows), "page": page, "limit": limit,
-           "rows": out_rows[first:first + limit], "few": len(out_rows) < RANKED_FEW, "around": None}
+           "rows": out_rows[first:first + limit], "few": len(out_rows) < RANKED_FEW, "around": None,
+           "seasons": seasons}
     if around is not None:
         k = ids.index(around) if around in ids else None
         out["around"] = [] if k is None else out_rows[max(0, k - 2):k + 3]
@@ -14923,7 +14929,7 @@ def records_fixture(out, announce=False):
     clock with fixed ids, so two runs give the same data and the same ETags: DIR/state/hub_state.json, DIR/state/
     results.db, DIR/crash/. No game data. HUB.md 40.7 lists what it holds; a hub on it: --state
     DIR/state/hub_state.json --crash-dir DIR/crash. @return 0"""
-    global S, RECORDS
+    global S, RECORDS, RM
     import io
     import types
     out = os.path.abspath(out)
@@ -14939,10 +14945,10 @@ def records_fixture(out, announce=False):
     tmp = tempfile.mkdtemp(prefix="ssx3_fixture_")
     clock = [float(FIXTURE_T0)]
     keep = {k: getattr(ARGS, k) for k in ("state", "alpha", "test_force_event", "builds", "data")}
-    real_time, real_out = time.time, sys.stdout
+    real_time, real_out, real_rm = time.time, sys.stdout, RM
     time.time = lambda: clock[0]
     sys.stdout = io.StringIO()
-    S = State()
+    S, RM = State(), RankedMem()                 # (round R4: the fixture's ranked matches read and fill their own RM)
     ARGS.state, ARGS.alpha, ARGS.test_force_event, ARGS.builds, ARGS.data = (os.path.join(sd, "hub_state.json"),
                                                                               False, None, "", "")
     try:
@@ -14965,13 +14971,15 @@ def records_fixture(out, announce=False):
             clock[0] += 60
             return a
 
-        def ride(humans, loc, rows, mode=0, rules=None, text="", minutes=4, track=None):
+        def ride(humans, loc, rows, mode=0, rules=None, text="", minutes=4, track=None, ranked=""):
             """One race through the hub's code: ROWS (slot, place, ticks or points, finished; humans first, then AI
             riders); TEXT: more server lines (a match's heats). The characters: the hub's own picks (Race.chars,
-            Race.ai_chars), as a race server's log says them. TRACK (round TO): a Track Packs track instead."""
-            lobby = types.SimpleNamespace(code="FIXTUR", host=humans[0], settings={"empty_slots": 0})
+            Race.ai_chars), as a race server's log says them. TRACK (round TO): a Track Packs track instead. RANKED
+            (round R4): a ranked match's ladder (no lobby: Quick Match's rules), rated at its end as live."""
+            lobby = None if ranked else types.SimpleNamespace(code="FIXTUR", host=humans[0],
+                                                              settings={"empty_slots": 0})
             r = Race(humans, track or {"pack": -1, "location": loc, "engine": "", "title": COURSE_TITLES[loc],
-                                       "mode": mode}, lobby, rules)
+                                       "mode": mode}, lobby, rules, ranked)
             r.seed = 2 * r.id + 1                # (fixed: the AI riders' characters the same each time)
             r.ai_chars = assign_ai(r.chars, r.ai, r.seed)
             r.run_key = f"race{r.id}_{r.port}_" + time.strftime("%Y%m%d-%H%M%S", time.gmtime(clock[0]))
@@ -15055,6 +15063,29 @@ def records_fixture(out, announce=False):
         RECORDS.moderate("remove", str(zephyr.id), "fixture: removed, then restored", run_id=r53)
         clock[0] += 60
         RECORDS.moderate("restore", str(zephyr.id), "fixture: restored", run_id=r53)
+        # round R4 (RANKED.md 8's R4 row): ranked for the website: Slope01-03 in six rated Race matches (3 humans, 3
+        # AI; each placed at the fifth: a ladder of 3, "ranks among 3 riders") on Ruthless Ridge, Intimidator and
+        # Gravitude, and Slope01 and Slope02 in two rated Showoff matches on Launch Time (Big Air; both in placement,
+        # 2 of 5), dated on the alpha's first afternoon between its other races (the newest race stays the Snow Jam
+        # above); everyone else unranked, below the gate (locked).
+        ranked_mem_load()
+        later, clock[0] = clock[0], FIXTURE_T0 + 86400.0 + 900
+        trio = slopes[:3]
+        for loc, order in ((2, (0, 1, 2)), (3, (1, 0, 2)), (4, (0, 2, 1)), (2, (0, 1, 2)), (3, (2, 0, 1)),
+                           (4, (1, 2, 0))):
+            place = {s: k + 1 for k, s in enumerate(order)}
+            ride(trio, loc, [(s, place[s], 9000 + 120 * place[s] + 7 * s, 1) for s in range(3)]
+                 + [(s, s + 1, 9500 + 90 * s, 1) for s in range(3, 6)], ranked="race")
+        for pts in ((52000, 47000), (38000, 61000)):
+            fin = "".join(f"[net] server: slot {s} crossed the finish line at race tick {1500 + 10 * s} (the player "
+                          f"driving; the bot drove 0 ticks)\n" for s in range(2))
+            win = 0 if pts[0] > pts[1] else 1
+            fin += f"[race] race 1 format showoff: event bigair, location 9, outcome win, winner {win}; " + "; ".join(
+                f"{s}: score {v}, dnf 0, auto 0, bot_ticks 0, spells 0, place {1 if s == win else 2}, checkpoints 0, "
+                f"clock_ext 0" for s, v in enumerate(pts)) + "\n"
+            ride(trio[:2], 9, [(s, 1 if s == win else 2, v, 1) for s, v in enumerate(pts)], mode=2,
+                 rules={"format": "showoff"}, text=fin, minutes=6, ranked="showoff")
+        clock[0] = later
         if getattr(ARGS, "fixture_packs", False):   # round TO (HUB.md 47.8): opt-in, the default data unchanged
             pk = os.path.join(out, "packs")
             packs_fixture_set(pk)
@@ -15099,7 +15130,7 @@ def records_fixture(out, announce=False):
             RECORDS.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         RECORDS.db.close()
     finally:
-        time.time, sys.stdout = real_time, real_out
+        time.time, sys.stdout, RM = real_time, real_out, real_rm
         for k, v in keep.items():
             setattr(ARGS, k, v)
         RECORDS = None
