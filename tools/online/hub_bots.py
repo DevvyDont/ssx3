@@ -12,7 +12,7 @@ limit (60 s, sooner on a stall) starts its slot on AUTO, so a race of six humans
                 [--alpha --invites FILE] [--delay S] [--stop FILE]
                 [--packs DIR --tracks ROLE=all|other|none,... [--tracks-fix S]]
                 [--ranked race|showoff [--matches N]]
-                [--friends [--block A:B,...]] [--social [--lead-party N [--solo-gap S]]]
+                [--friends [--block A:B,...]] [--social [--lead-party N [--solo-gap S]] [--you NAME]]
 
 Round TO (HUB.md section 47): --tracks says which Track Packs tracks each bot has (PUT /v1/me/tracks, as a 0.7.0
 client does from its packs' manifests): all (the manifests' content hashes in DIR/<game>/manifest.json, --packs),
@@ -39,6 +39,12 @@ the hub counts the party searching, the k-th k * --solo-gap seconds later (a duo
 On a Quick Match's results the leader votes Race Again for the party (its members don't: the hub answers 409 party) and
 the solo bots vote too (Race Again carries at a majority: a late solo may be left in the hub); --matches N: each bot
 stops after N races (ranked: rated matches) and the script exits when the party's bots have (ranked: every bot).
+
+Round S3 (SOCIAL.md 9's S3 row; tests only): --you NAME brings the game client in (tools/online/social_check.sh): the
+first role sends NAME a friend request (a request from NAME is accepted as any other), --lead-party's party searches
+once NAME has joined it from Friends (N + 1 riders), no bot votes on a race's results (the party stays in the hub),
+and after its race the leader invites NAME back once NAME has left the party and shows in the hub (the client's
+invite banner and acceptinvite); 3 s after NAME is back, the other members leave (a party move NAME reads as a toast).
 """
 import argparse
 import json
@@ -273,6 +279,12 @@ def social_seen(args, role, token, social):
         if st == 200:
             return social_seen(args, role, token, d.get("social", {}))
     friends = {f["name"]: f for f in social.get("friends", [])}
+    you = friends.get(args.you) if args.you else None
+    if party_role(args, role) == "leader" and you is not None and RIDES.get(role) and not me.get("asked_you") \
+            and not you["in_party"] and not you["invited"] and you["presence"].get("state") == "hub":
+        st, d = call(args.hub, "POST", "/v1/party/invite", {"name": args.you}, token)     # round S3 (--you)
+        me["asked_you"] = st == 200
+        say(role, f"party: invited {args.you} back after the race: {st} {d.get('result', d.get('message', ''))}")
     if party_role(args, role) == "leader":
         for r in roles[1:args.lead_party]:
             f = friends.get(rider_name(r))
@@ -292,7 +304,15 @@ def party_seen(args, role, token, pt):
     """Round S2: party.updated: the leader of a full party searches once (Quick Match's race, or the ranked duo)."""
     me = SOCIAL.setdefault(role, {"searched": False, "invited": set(), "party": 0, "solo": False})
     me["party"] = len(pt.get("members", []))
-    if party_role(args, role) != "leader" or me["searched"] or me["party"] < args.lead_party:
+    there = any(m.get("name") == args.you for m in pt.get("members", []))
+    if args.you and RIDES.get(role) and not there:
+        me["you_out"] = True                    # (NAME left after the race)
+    if args.you and party_role(args, role) == "member" and me.get("you_out") and there and not me.get("left"):
+        me["left"] = True                       # round S3: back after the race, NAME sees a member leave (a toast)
+        threading.Timer(3.0, lambda: say(role, "party: left after {} came back: {}".format(
+            args.you, call(args.hub, "POST", "/v1/party/leave", {}, token)[0]))).start()
+    want = args.lead_party + bool(args.you)         # round S3: --you joins the party from Friends first
+    if party_role(args, role) != "leader" or me["searched"] or me["party"] < want:
         return
     me["searched"] = True
     threading.Thread(target=party_search, args=(args, role, token), daemon=True).start()
@@ -338,6 +358,8 @@ def party_results(args, role, token, res):
         more = not args.matches or RIDES[role] < args.matches
     if not more:
         return f"; {RIDES[role]} race(s), done"
+    if args.you:                                # round S3: the vote is left alone (the party stays in the hub)
+        return f"; {RIDES[role]} race(s), no vote (--you)"
     if party_role(args, role) == "member":
         st, d = call(args.hub, "POST", f"/v1/races/{res.get('race_id')}/vote", {"again": True}, token)
         return f"; the party's leader votes (a member's own vote: {st} {d.get('error', '')})"
@@ -369,9 +391,12 @@ def bot(args, role):
     threading.Thread(target=events, args=(args, role, token), daemon=True).start()
     if args.social:                             # round S2: friends, then the party (events does the rest)
         time.sleep(1.0)
-        for other in [r for r in args.roles.split(",") if r and r != role]:
-            st, d = call(args.hub, "POST", "/v1/friends/requests", {"name": rider_name(other)}, token)
-            say(role, f"friends: request to {rider_name(other)}: {st} {d.get('result', d.get('message', ''))}")
+        others = [rider_name(r) for r in args.roles.split(",") if r and r != role]
+        if args.you and role == args.roles.split(",")[0]:
+            others.append(args.you)                 # round S3: the first role asks the game client too
+        for other in others:
+            st, d = call(args.hub, "POST", "/v1/friends/requests", {"name": other}, token)
+            say(role, f"friends: request to {other}: {st} {d.get('result', d.get('message', ''))}")
             if st == 200:
                 say(role, "friends: " + social_seen(args, role, token, d.get("social", {})))
         if args.lead_party and party_role(args, role) == "solo":
@@ -449,6 +474,9 @@ def main():
                     "a duo); the other roles search alone after it")
     ap.add_argument("--solo-gap", type=float, default=3.0, help="round S2: with --lead-party, the seconds between the "
                     "solo roles' searches")
+    ap.add_argument("--you", default="", metavar="NAME", help="round S3: with --social, the game client's rider NAME: "
+                    "the first role sends it a friend request; --lead-party's party searches once NAME has joined it "
+                    "from Friends (N + 1 riders), and after a race the leader invites NAME back once NAME has left")
     args = ap.parse_args()
     if args.lead_party and (not args.social or not 2 <= args.lead_party <= 6):
         ap.error("--lead-party N: 2-6, with --social")
