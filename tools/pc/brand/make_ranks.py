@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Round R5A (notes/online/RANKED.md 3.1, 5.5): SSX3+'s rank badges, level frames and banner colours, original art.
+"""Round R5A (docs/online/RANKED.md 3.1, 5.5): SSX3+'s rank badges, level frames and banner colours, original art.
 
 One source for the game and the website: every picture is a list of flat shapes (polygons, filled with a colour or a
 two-stop linear gradient) drawn here, and written out twice from the same numbers:
