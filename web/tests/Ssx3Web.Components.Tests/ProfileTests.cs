@@ -273,6 +273,26 @@ public sealed class ProfileTests : HubTestContext
         Assert.Null(ProfileText.Tier("Locked"));
     }
 
+    [Fact]
+    public void Round_R5A_the_art_and_the_placement_row()
+    {
+        Assert.Equal("art/ranks/gold-2.svg", ProfileText.BadgeArt("Gold II"));
+        Assert.Equal("art/ranks/diamond-1.svg", ProfileText.BadgeArt("Diamond I"));
+        Assert.Equal("art/ranks/bronze-3.svg", ProfileText.BadgeArt("Bronze"));
+        Assert.Equal("art/ranks/champion.svg", ProfileText.BadgeArt("Champion #2"));
+        Assert.Equal("art/ranks/unranked.svg", ProfileText.BadgeArt("Placement 3 / 5"));
+        Assert.Equal("art/frames/plain.svg", ProfileText.FrameArt("../x"));
+        Assert.Equal("art/frames/peak.svg", ProfileText.FrameArt("peak"));
+        Assert.Equal("art/banners/9.svg", ProfileText.BannerArt(9));
+        Assert.Equal("art/banners/0.svg", ProfileText.BannerArt(10));
+        Assert.Equal("prof-banner--10", ProfileText.Banner(9));
+        var placing = new Ssx3Web.Hub.HubProfileRecent("r1", null, "Snow Jam", "race", "", "showoff", 1, 2, 2, null,
+            null, null, null, null, new Ssx3Web.Hub.HubPlacement(3, 5));
+        Assert.Equal("Placement 3 / 5", ProfileText.RecentChange(placing));
+        Assert.Equal("Ranked", ProfileText.RecentChange(placing with { Placement = null }));
+        Assert.Null(ProfileText.RecentChange(placing with { Ranked = null }));
+    }
+
     // ---- the ladder page ----
 
     private IRenderedComponent<RankedPage> OpenLadder(string? ladder, string? address = null, long viewer = 1009)

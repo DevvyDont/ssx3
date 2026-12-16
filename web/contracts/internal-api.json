@@ -6048,6 +6048,25 @@
               "null"
             ]
           },
+          "placement": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Round R5A: a placement match's number on its ladder in its season (null: not one).",
+            "properties": {
+              "played": {
+                "type": "integer"
+              },
+              "of": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "played",
+              "of"
+            ]
+          },
           "xp": {
             "type": "integer",
             "description": "The rider's own profile only."

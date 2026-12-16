@@ -103,11 +103,26 @@
         </HubPanel>
         <HubPanel Title="Rank badge" id="rank" class="gallery-section">
             <div class="gallery-row">
-                @foreach (var label in new[] { "Bronze III", "Silver II", "Gold I", "Platinum II", "Diamond I", "Champion #1" })
+                @foreach (var tier in new[] { "Bronze", "Silver", "Gold", "Platinum", "Diamond" })
                 {
-                    <RankBadge Label="@label" />
+                    @foreach (var division in new[] { "III", "II", "I" })
+                    {
+                        <RankBadge Label="@($"{tier} {division}")" />
+                    }
                 }
+                <RankBadge Label="Champion #1" />
+                <RankBadge Label="Placement 3 / 5" />
                 <RankBadge Label="Champion #2" Large="true" />
+                <RankBadge Label="Gold II" Large="true" />
+            </div>
+        </HubPanel>
+        <HubPanel Title="Banners" id="banners" class="gallery-section">
+            <div class="gallery-row">
+                @for (var b = 0; b < Site.ProfileText.Banners; b++)
+                {
+                    <img class="gallery-banner" src="@Assets[Site.ProfileText.BannerArt(b)]" width="400" height="8"
+                         alt="@($"Banner {b}")" />
+                }
             </div>
         </HubPanel>
         <HubPanel Title="Signals" id="signals" class="gallery-section">

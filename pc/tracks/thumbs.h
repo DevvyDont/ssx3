@@ -52,6 +52,9 @@ int PcThumbPath(const char* engine, char* out, int size);
  * and was made from the course's current camera and files (else 0: the menus keep the disc's loading picture).
  */
 unsigned char* PcThumbLoad(const char* engine);
+/** Round R5A: an 8-bit, non-interlaced grey / RGB / RGBA / grey-alpha PNG of @p n bytes as RGBA (malloc'd; the
+ *  caller frees), its size in @p w, @p h; 0 when it isn't one (pc/ui's own art, pc/ui/uiart.inc). */
+unsigned char* PcThumbDecodePng(const unsigned char* d, unsigned int n, int* w, int* h);
 /** 1 when @p engine's thumbnail file is missing or stale (another camera, another conversion) and it has a camera. */
 int PcThumbStale(const char* engine);
 /** The console command `thumbcam` (host/plat/cheats.cpp's table). */

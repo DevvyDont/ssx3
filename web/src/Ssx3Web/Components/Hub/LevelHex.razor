@@ -1,10 +1,10 @@
-@* Round WB0 (WEB.md 6.5): the level hexagon; empty until progression exists. The number is HTML over the SVG
-   (Razor reserves <text>). Round R4 (RANKED.md 5.5): the level's frame as the hexagon's colours (plain below level 10;
-   Powder, Ice ... Peak), plain shapes until round R5's art. *@
+@* Round WB0 (WEB.md 6.5): the level hexagon; empty until progression exists. The number is HTML over the picture.
+   Round R4 (RANKED.md 5.5): the level's frame (plain below level 10; Powder, Ice ... Peak). Round R5A: the frame is
+   our own art (art/frames/<id>.svg, drawn by tools/pc/brand/make_ranks.py, the game's too): a flat-top hexagon whose
+   middle stays dark for the white number. Size is the hexagon's width; the picture is a square 1.25 times it (the
+   frames' marks reach past the hexagon). *@
 <span class="@Css" role="img" aria-label="@Label">
-    <svg width="@Size" height="@(Size * 30 / 26)" viewBox="0 0 26 30" aria-hidden="true">
-        <path class="hub-hex__shape" d="M13 1.5 24.5 8v14L13 28.5 1.5 22V8Z" />
-    </svg>
+    <img class="hub-hex__art" src="@Assets[Site.ProfileText.FrameArt(Frame)]" width="@Box" height="@Box" alt="" />
     @if (Value is not null)
     {
         <span class="hub-hex__value" aria-hidden="true">@Value</span>
@@ -18,8 +18,11 @@
     /// <summary>Round R4: the frame's id ("powder"); none or unknown: plain.</summary>
     [Parameter] public string? Frame { get; set; }
 
-    /// <summary>The width in pixels (the height follows); 40 and up uses the larger number.</summary>
+    /// <summary>The hexagon's width in pixels (the picture is 1.25 times it); 40 and up uses the larger number.
+    /// </summary>
     [Parameter] public int Size { get; set; } = 30;
+
+    private int Box => Size * 5 / 4;
 
     private string Css => "hub-hex" + (Size >= 40 ? " hub-hex--lg" : "") + (Size >= 56 ? " hub-hex--xl" : "")
         + " hub-hex--" + Site.ProfileText.Frame(Frame);

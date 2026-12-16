@@ -1,9 +1,10 @@
-@* Round R4 (RANKED.md 3.1, 5.5; WEB.md 6.12): a rank as the hub shows it: a small hexagon in the tier's metal (Bronze
-   to Diamond, Champion in the SSX3+ orange) and the label in words ("Gold II", "Champion #2"), so the colour is never
-   the only sign. Plain shapes until round R5's art. *@
+@* Round R4 (RANKED.md 3.1, 5.5; WEB.md 6.12): a rank as the hub shows it: its badge and the label in words ("Gold
+   II", "Champion #2"), so the picture is never the only sign. Round R5A: the badge is our own art
+   (art/ranks/<tier>-<division>.svg, champion, unranked; drawn by tools/pc/brand/make_ranks.py, the game's too): the
+   tier's metal and emblem, three pips filled with the division. *@
 <span class="@Css" data-test="rank">
-    <svg class="hub-rank__hex" width="@(Large ? 22 : 16)" height="@(Large ? 25 : 18)" viewBox="0 0 26 30"
-         aria-hidden="true"><path d="M13 1.5 24.5 8v14L13 28.5 1.5 22V8Z" /></svg>
+    <img class="hub-rank__badge" src="@Assets[Site.ProfileText.BadgeArt(Label)]" width="@(Large ? 34 : 22)"
+         height="@(Large ? 34 : 22)" alt="" />
     <span class="hub-rank__label">@Label</span>
 </span>
 

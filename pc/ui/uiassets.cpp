@@ -14,6 +14,8 @@
 // font's distance field was there), the button page at (0, 512), a pad family's icons at (512, 512); the portraits
 // from row 1024 (four a row), the course pictures in eight 256 x 256 slots from row 1408 (the least recently used one
 // makes room); round TB: the course pictures halved (128 x 128), a slot each by location, from row 0 (eight a row).
+// Round R5A: rows 2048 on hold SSX3+'s own art, drawn by tools/pc/brand/make_ranks.py (rank badges, level frames,
+// banners; RANKED.md 3.1, 5.5): a page stored in pc/ui/uiart.inc as a base64 PNG, decoded when the atlas is built.
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -137,6 +139,102 @@ const float kPageRect[7][4] = {{12, 123, 33, 143}, {34, 123, 55, 143}, {56, 123,
 
 } // namespace
 
+// ---- round R5A: SSX3+'s own art (tools/pc/brand/make_ranks.py; pc/ui/ui.h PcUiArt) ----
+
+namespace {
+
+#include "uiart.inc"
+
+const int kArtY = 2048;         ///< the art's page in the atlas: rows kArtY .. kArtY + kPcUiArtPageH
+typedef char ArtFits[kArtY + kPcUiArtPageH <= kAtlasH && kPcUiArtPageW <= kAtlas ? 1 : -1];   ///< (fits the atlas)
+int gArt;                       // 1 in the atlas, -1 not decoded (the callers draw their plain shapes)
+
+/** Base64 text @p s (to its end or its '=') as bytes into @p out (room for 3 / 4 of its length). @return the count */
+unsigned int Unbase64(const char* s, unsigned char* out)
+{
+    unsigned int n = 0, acc = 0;
+    int bits = 0;
+    for (; *s && *s != '='; s++) {
+        char c = *s;
+        int v = c >= 'A' && c <= 'Z'   ? c - 'A'
+                : c >= 'a' && c <= 'z' ? c - 'a' + 26
+                : c >= '0' && c <= '9' ? c - '0' + 52
+                : c == '+'             ? 62
+                : c == '/'             ? 63
+                                       : -1;
+        if (v < 0)
+            continue;
+        acc = (acc << 6) | (unsigned int)v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out[n++] = (unsigned char)(acc >> bits);
+        }
+    }
+    return n;
+}
+
+/** The art's page into the atlas (Build's work: the warm-up thread's or the first screen's). */
+void ArtBuild()
+{
+    size_t len = strlen(kPcUiArtPng);
+    unsigned char* png = (unsigned char*)malloc(len / 4 * 3 + 3);
+    int w = 0, h = 0;
+    unsigned char* rgba = png ? PcThumbDecodePng(png, Unbase64(kPcUiArtPng, png), &w, &h) : 0;
+    gArt = rgba && w == kPcUiArtPageW && h == kPcUiArtPageH ? 1 : -1;
+    for (int y = 0; gArt > 0 && y < h; y++)
+        memcpy(gPixels + (size_t)(kArtY + y) * kAtlas * 4, rgba + (size_t)y * w * 4, (size_t)w * 4);
+    free(rgba);
+    free(png);
+    HostLog("ui", "our art (rank badges, level frames, banners): %s", gArt > 0 ? "in the atlas" : "NOT decoded");
+}
+
+const int kArtFrames = (int)(sizeof kPcUiArtFrames / sizeof kPcUiArtFrames[0]);
+const int kArtBanners = (int)(sizeof kPcUiArtBanners / sizeof kPcUiArtBanners[0]);
+
+} // namespace
+
+int PcUiArt(const char* id, float size, float uv[4])
+{
+    if (gState <= 0 || gArt <= 0 || !id || !id[0])
+        return 0;
+    size_t n = strlen(id);
+    const PcUiArtRect* best = 0;
+    for (unsigned int i = 0; i < sizeof kPcUiArtRects / sizeof kPcUiArtRects[0]; i++) {
+        const PcUiArtRect& r = kPcUiArtRects[i];
+        if (strncmp(r.id, id, n) || (r.id[n] && r.id[n] != '@'))
+            continue;
+        // the smallest at least @p size, else the largest (a bilinear shrink of at most 2x: no mip levels)
+        if (!best || (best->w < size ? r.w > best->w : r.w >= size && r.w < best->w))
+            best = &r;
+    }
+    if (!best)
+        return 0;
+    uv[0] = (float)best->x / kAtlas, uv[1] = (float)(kArtY + best->y) / kAtlasH;
+    uv[2] = (float)(best->x + best->w) / kAtlas, uv[3] = (float)(kArtY + best->y + best->h) / kAtlasH;
+    return 1;
+}
+
+const char* PcUiArtFrame(const char* frame, unsigned int* fill, unsigned int* line)
+{
+    int f = 0;
+    for (int i = 0; frame && i < kArtFrames; i++)
+        if (!strcmp(kPcUiArtFrames[i].id, frame))
+            f = i;
+    if (fill)
+        *fill = kPcUiArtFrames[f].fill;
+    if (line)
+        *line = kPcUiArtFrames[f].line;
+    return kPcUiArtFrames[f].id;
+}
+
+void PcUiArtBanner(int banner, unsigned int* left, unsigned int* right)
+{
+    int b = banner >= 0 && banner < kArtBanners ? banner : 0;
+    *left = kPcUiArtBanners[b][0];
+    *right = kPcUiArtBanners[b][1];
+}
+
 namespace {
 
 pthread_t gWarm;                // the warm-up thread (PcUiWarm)
@@ -151,6 +249,7 @@ int Build()
     if (!gPixels)
         return 0;
     LoadShape("DATA/UI/FE_1.SSH", "help", "helpbutton_ps2", kPageX, kPageY);
+    ArtBuild();                 // round R5A: our own art (no disc needed)
     HostLog("ui", "the atlas built in %.1f ms", (HostMonotonicNs() - t0) / 1e6);
     return 1;
 }

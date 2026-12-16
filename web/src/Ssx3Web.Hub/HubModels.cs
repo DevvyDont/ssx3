@@ -403,7 +403,7 @@ public sealed record HubProfileCourse(string Game, int? Pack, int? Location, str
 /// parts (place and catch-up) on a rated match once placed.</summary>
 public sealed record HubProfileRecent(string RunKey, DateTimeOffset? At, string Title, string Event, string Format,
     string? Ranked, int? Place, int? Humans, int Riders, long? Value, string? Kind, int? RpChange, int? RpPlace,
-    int? RpCatchUp);
+    int? RpCatchUp, HubPlacement? Placement = null);
 
 /// <summary>The profile's prefs [ProfilePrefs].</summary>
 public sealed record HubProfilePrefs(bool Hidden, string? Title, string? Frame, int Banner, long? FeaturedRun);

@@ -5794,6 +5794,15 @@ def profile_json(acc, viewer=None, private=False, season=None):
         rated = {r["run_key"]: r for r in db.execute(       # round R2: each rated match's RP change (none in placement)
             "SELECT run_key, rp0, rp1, rp_place, rp_catch_up FROM rating_events WHERE account_id = ? AND rp0 IS NOT "
             "NULL AND rp1 IS NOT NULL", (acc.id,))}
+        placing, counts = {}, {}                        # round R5A: each placement match's number ("Placement 3 / 5")
+        for r in db.execute("SELECT e.run_key, e.ladder, s.params, s.carried_from, s.id AS season FROM rating_events e "
+                            "JOIN seasons s ON s.id = e.season WHERE e.account_id = ? AND e.rp0 IS NULL ORDER BY e.id",
+                            (acc.id,)).fetchall():
+            k = (r["ladder"], r["season"])
+            if k not in counts:
+                counts[k] = [0, placement_need(db, acc.id, season_params(r["params"], r["ladder"]), r)]
+            counts[k][0] += 1
+            placing[r["run_key"]] = (min(counts[k][0], counts[k][1]), counts[k][1])
     epoch = rec.epoch
     tid = shown_title(prefs, owned, level)
     rider = {"name": acc.name, "deleted": False, "you": you, "member_since": iso(acc.created),
@@ -5862,10 +5871,12 @@ def profile_json(acc, viewer=None, private=False, season=None):
                     "humans": humans_in.get(r["run_key"], r["humans"]), "riders": riders_in.get(r["run_key"], 0),
                     "value": None if r["event"] == "freeride" else value,
                     "kind": None if r["event"] == "freeride" else "time_ms" if timed else "score",
-                    "rp_change": None, "rp_place": None, "rp_catch_up": None}
+                    "rp_change": None, "rp_place": None, "rp_catch_up": None, "placement": None}
             ev = rated.get(r["run_key"])
             if ev is not None:
                 item.update(rp_change=ev["rp1"] - ev["rp0"], rp_place=ev["rp_place"], rp_catch_up=ev["rp_catch_up"])
+            pl = placing.get(r["run_key"])
+            item["placement"] = None if pl is None else {"played": pl[0], "of": pl[1]}
             if private:
                 item["xp"] = run_xp.get(r["run_key"], 0)
             recent.append(item)
@@ -7026,6 +7037,18 @@ def ranked_step():
 
 # ---- the reads: the profile's ranks, the ladder (RANKED.md 6.2) ----
 
+def placement_need(db, aid, p, row):
+    """The placement matches a rider needs on ROW's ladder in its season (RANKED.md 3.3): the season's placement, or
+    its placement_reset for a rider placed in the season it carried from (round R5A: shared with the profile's
+    recent matches)."""
+    if row["carried_from"]:
+        c = db.execute("SELECT placed FROM ratings WHERE account_id = ? AND ladder = ? AND season = ?",
+                       (aid, row["ladder"], row["carried_from"])).fetchone()
+        if c is not None and c[0]:
+            return p["placement_reset"]
+    return p["placement"]
+
+
 def ranked_season_row(db, season=None):
     """The season SEASON (None: the open one); 404 for an unknown id."""
     if season:
@@ -7068,11 +7091,7 @@ def ranked_ladder_state(db, aid, lad, srow, level, hidden=frozenset()):
                    (aid, lad, srow["id"])).fetchone()
     if r is None or (r["matches"] == 0 and not r["placed"]):
         return out
-    need = p["placement"]
-    if srow["carried_from"]:
-        c = db.execute("SELECT placed FROM ratings WHERE account_id = ? AND ladder = ? AND season = ?",
-                       (aid, lad, srow["carried_from"])).fetchone()
-        need = p["placement_reset"] if c is not None and c[0] else need
+    need = placement_need(db, aid, p, {"ladder": lad, "carried_from": srow["carried_from"]})
     out.update(matches=r["matches"], wins=r["wins"], placement={"played": min(r["matches"], need), "of": need})
     if out["state"] == "locked":
         return out
@@ -7779,6 +7798,11 @@ def ranked_self_test():  # noqa: C901
         pb_ = profile_json(B, None)
         check("profile: a placing rider (Showoff 3 of 5)", pb_["ranked"]["showoff"]["state"] == "placement"
               and pb_["ranked"]["showoff"]["placement"] == {"played": 3, "of": 5})
+        pl_ = sorted(x["placement"]["played"] for x in profile_json(B, B.id, private=True)["recent"]
+                     if x["ranked"] == "showoff" and x["placement"] is not None and x["placement"]["of"] == 5)
+        pa_ = [x for x in own["recent"] if x["ranked"] and x["rp_change"] is not None]
+        check("profile: the recent placement matches' numbers (round R5A: Placement 1-3 / 5; none on rated ones)",
+              pl_ == [1, 2, 3] and pa_ and all(x["placement"] is None for x in pa_))
         lj = ranked_ladder_json("race", viewer=C.id)
         check("the ladder: placed riders by RP, you, few, no account id", lj["total"] == 4 and lj["few"]
               and [x["place"] for x in lj["rows"]] == [1, 2, 3, 4] and sum(x["you"] for x in lj["rows"]) == 1

@@ -87,6 +87,36 @@ public static class ProfileText
         return word is "bronze" or "silver" or "gold" or "platinum" or "diamond" or "champion" ? word : null;
     }
 
+    /// <summary>Round R5A: a rank label's badge (our art, art/ranks/): "Gold II" gold-2, "Champion #2" champion, any
+    /// label without a tier ("Placement 3 / 5", "Unranked", "Locked") unranked. A tier without its division is III.
+    /// </summary>
+    public static string BadgeArt(string? label)
+    {
+        var tier = Tier(label);
+        if (tier is null)
+        {
+            return "art/ranks/unranked.svg";
+        }
+        if (tier == "champion")
+        {
+            return "art/ranks/champion.svg";
+        }
+        var division = label!.Split(' ', 3) is { Length: > 1 } words ? words[1] : "";
+        var n = division switch { "I" => 1, "II" => 2, _ => 3 };
+        return FormattableString.Invariant($"art/ranks/{tier}-{n}.svg");
+    }
+
+    /// <summary>Round R5A: a frame's picture (our art, art/frames/; anything unknown: plain).</summary>
+    public static string FrameArt(string? frame) => $"art/frames/{Frame(frame)}.svg";
+
+    /// <summary>Round R5A: the banners (RANKED.md 5.5): 0-5 the hub's six slot colours, 6-9 at levels 15, 25, 35, 45.
+    /// </summary>
+    public const int Banners = 10;
+
+    /// <summary>Round R5A: a banner's picture (our art, art/banners/: a stripe); anything unknown: the first.</summary>
+    public static string BannerArt(int banner) =>
+        FormattableString.Invariant($"art/banners/{(banner is >= 0 and < Banners ? banner : 0)}.svg");
+
     /// <summary>A known frame's id (anything else draws plain).</summary>
     public static string Frame(string? frame) => Frames.Any(f => f.Id == frame) ? frame! : "plain";
 
@@ -175,7 +205,7 @@ public static class ProfileText
     public static string? Sort(string? sort) => Sorts.Any(s => s.Id is not null && s.Id == sort) ? sort : null;
 
     /// <summary>A recent match's ranked words on the rider's row: "Ranked +20 (place +23, catch-up -3)", or
-    /// "Ranked: placement" before the rank shows; none for an unranked match.</summary>
+    /// "Placement 3 / 5" for a placement match (round R5A), else "Ranked"; none for an unranked match.</summary>
     public static string? RecentChange(HubProfileRecent recent)
     {
         if (recent.Ranked is null)
@@ -184,7 +214,8 @@ public static class ProfileText
         }
         if (recent.RpChange is not { } change)
         {
-            return "Ranked";
+            return recent.Placement is { } pl
+                ? FormattableString.Invariant($"Placement {pl.Played} / {pl.Of}") : "Ranked";
         }
         var detail = recent.RpPlace is { } p && recent.RpCatchUp is { } c
             ? $" (place {Change(p)}, catch-up {Change(c)})" : "";
@@ -218,9 +249,10 @@ public static class ProfileText
     public static int XpFill(HubProfileLevel level) =>
         level is { IntoLevel: { } into, LevelXp: > 0 } ? (int)Math.Clamp(into * 100 / level.LevelXp!.Value, 0, 100) : 0;
 
-    /// <summary>The banner colour's class (the hub's six slot colours: RANKED.md 5.5); the first for any other.
-    /// </summary>
-    public static string Banner(int banner) => FormattableString.Invariant($"prof-banner--{(banner is >= 0 and <= 5 ? banner + 1 : 1)}");
+    /// <summary>The banner's class (prof-banner--1 .. --10 for banners 0-9: RANKED.md 5.5); the first for any other.
+    /// Round R5A: the stripe itself is the banner's picture (BannerArt).</summary>
+    public static string Banner(int banner) =>
+        FormattableString.Invariant($"prof-banner--{(banner is >= 0 and < Banners ? banner + 1 : 1)}");
 
     /// <summary>The fill's class step (0, 10, ... 100) for a bar: the CSP allows no style attribute.</summary>
     public static int Step(int percent) => Math.Clamp((percent + 5) / 10 * 10, 0, 100);

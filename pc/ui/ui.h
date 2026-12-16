@@ -283,6 +283,24 @@ int PcUiThumbReload(const char* engine);
 /** Round TH: counts PcUiThumbReload's calls (a menu holding a thumbnail of its own makes it again). */
 int PcUiThumbGeneration(void);
 
+// ---- round R5A: SSX3+'s own art (tools/pc/brand/make_ranks.py; RANKED.md 3.1, 5.5): no game art, no EA art ----
+/**
+ * The atlas rect in @p uv of our picture @p id, for a draw @p size canvas units across: "frame-<frame>" (a level frame:
+ * plain, powder ... peak; its flat-top hexagon's radius 0.4 of the square, the middle left dark for the number),
+ * "badge-<tier>-<3|2|1>" (bronze .. diamond), "badge-champion", "badge-unranked" (its pointy-top hexagon 0.92 of the
+ * square's height), "star" (a level pip past 100), "banner-<0..9>" (a stripe, stretched). Each is drawn at a few sizes:
+ * the smallest at least @p size is picked (else the largest). Built into the atlas with it (PcUiAssetsLoad).
+ * @return 1, or 0 when there is no such picture or the atlas isn't ready (the caller draws its plain shapes)
+ */
+int PcUiArt(const char* id, float size, float uv[4]);
+/**
+ * The art's fallback colours of level frame @p frame ("plain" ... "peak"; anything else: plain): its hexagon's fill
+ * and line (0xAABBGGRR) in @p fill, @p line (either may be 0). @return the frame's id as the art names it
+ */
+const char* PcUiArtFrame(const char* frame, unsigned int* fill, unsigned int* line);
+/** Banner @p banner's colours (0-5 the slot colours, 6-9 at levels 15-45; others: 0), left and right. */
+void PcUiArtBanner(int banner, unsigned int* left, unsigned int* right);
+
 /** The atlas rect (0 .. 1) of the game's button page element for @p action, and its texel size. @return 0: none */
 int PcUiPageGlyph(int action, float uv[4], float* w, float* h);
 /**

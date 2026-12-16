@@ -1283,6 +1283,11 @@ int SaveCamera(const char* engine, const PcThumbCamera* h)
 
 // ---- the API (thumbs.h) ---------------------------------------------------------------------------------------------
 
+extern "C" unsigned char* PcThumbDecodePng(const unsigned char* d, unsigned int n, int* w, int* h)
+{
+    return DecodePng(d, n, w, h);
+}
+
 extern "C" int PcThumbCameraOf(const char* engine, PcThumbCamera* out)
 {
     char image[64];

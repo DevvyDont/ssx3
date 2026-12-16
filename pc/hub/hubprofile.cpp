@@ -66,13 +66,6 @@ const Named kFrames[] = {
     {"couloir", "Couloir", 90, 0}, {"peak", "Peak", 100, 0},
 };
 const int kNumFrames = sizeof kFrames / sizeof kFrames[0];
-/** Each frame's hexagon colours (fill, line; 0xAABBGGRR), kFrames' order: snow and mountain, not the ranks' metals. */
-const unsigned int kFrameColours[][2] = {
-    {0xFF7A4A12u, 0xFFF5D678u}, {0xFFB07A3Cu, 0xFFFFE8C8u}, {0xFFA09018u, 0xFFFFF27Au}, {0xFF8A3A10u, 0xFFFFB070u},
-    {0xFF7A3C6Au, 0xFFB0F090u}, {0xFF1A50C8u, 0xFF60B8FFu}, {0xFF5A5048u, 0xFFD0C8C0u}, {0xFF9A9088u, 0xFFFFFFFFu},
-    {0xFF806040u, 0xFFFFF0E0u}, {0xFF504030u, 0xFFE8D0B0u}, {0xFFB0A8A0u, 0xFFFFFFFFu},
-};
-
 const Named* Find(const Named* list, int n, const char* id)
 {
     for (int i = 0; id && i < n; i++)
@@ -103,11 +96,18 @@ void LogState(View& v, const char* line)
     HostLog("hub", "ui: profile: %s", line);
 }
 
-/** A tier's colour (the badge's fill) by its label's first word. */
+/** A rank label's own part: "Placed: Gold II" is Gold II's. */
+const char* RankPart(const char* label)
+{
+    return label && !strncmp(label, "Placed: ", 8) ? label + 8 : label;
+}
+
+/** A tier's colour (the chip's edge; without the art its fill) by its label's first word. */
 unsigned int TierColour(const char* label)
 {
-    if (!label || !label[0])
-        return 0x40FFFFFFu;
+    label = RankPart(label);
+    if (!label || !label[0] || !strncmp(label, "Placement", 9) || !strncmp(label, "No-show", 7))
+        return 0x60FFFFFFu;
     if (!strncmp(label, "Bronze", 6))
         return 0xFF3A6EB0u;
     if (!strncmp(label, "Silver", 6))
@@ -119,6 +119,41 @@ unsigned int TierColour(const char* label)
     if (!strncmp(label, "Diamond", 7))
         return 0xFFE08850u;
     return kPcUiOrange;         // Champion
+}
+
+/**
+ * Round R5A: a rank label's badge (pc/ui PcUiArt): "Gold II" badge-gold-2, "Champion" / "Champion #2" badge-champion,
+ * "Placed: Gold II" its rank's, "Placement 3/5" badge-unranked; 0 for none ("No-show", "": a change alone).
+ */
+const char* BadgeOf(const char* label, char* buf, int size)
+{
+    static const char* const kTierWords[] = {"Bronze", "Silver", "Gold", "Platinum", "Diamond"};
+    static const char* const kTierIds[] = {"bronze", "silver", "gold", "platinum", "diamond"};
+    label = RankPart(label);
+    if (!label || !label[0] || !strncmp(label, "No-show", 7))
+        return 0;
+    if (!strncmp(label, "Placement", 9))
+        return "badge-unranked";
+    if (!strncmp(label, "Champion", 8))
+        return "badge-champion";
+    for (int i = 0; i < 5; i++) {
+        size_t n = strlen(kTierWords[i]);
+        if (strncmp(label, kTierWords[i], n) || (label[n] && label[n] != ' '))
+            continue;
+        const char* d = label[n] ? label + n + 1 : "";
+        int division = !strncmp(d, "III", 3) ? 3 : !strncmp(d, "II", 2) ? 2 : d[0] == 'I' ? 1 : 3;
+        snprintf(buf, size, "badge-%s-%d", kTierIds[i], division);
+        return buf;
+    }
+    return 0;
+}
+
+/** Round R5A: the rank chip's badge (its atlas rect in @p uv) when @p label has one and the art is there. */
+bool ChipBadge(const char* label, float uv[4])
+{
+    char b[32];
+    const char* badge = BadgeOf(label, b, sizeof b);
+    return badge && PcUiArt(badge, 30.0f, uv);
 }
 
 /** m:ss on the game's clock or points (PcHubRecordValue). */
@@ -179,11 +214,21 @@ void RankRow(const PcHubProfile& p, int ladder, float x, float y, float w, float
             snprintf(text, sizeof text, "Champion #%d", r.championPlace);
         else
             snprintf(text, sizeof text, "%s", r.label);
-        float bw = PcUiTextWidth(22.0f, text) + 24.0f;
-        PcUiRect b = {bx, cy - 16.0f, bw, 32.0f};
-        PcUiBox(b, PcUiAlpha(TierColour(r.label), in), PcUiAlpha(TierColour(r.label), in), false, 5.0f,
-                PcUiAlpha(0x60FFFFFFu, in), 1.5f);
-        PcUiText(bx + 12.0f, cy - 12.0f, 22.0f, PcUiAlpha(kPcUiWhite, in), text, kPcUiBold | kPcUiShadow);
+        char bid[32];
+        const char* badge = BadgeOf(r.label, bid, sizeof bid);
+        float uv[4], bw;
+        if (badge && PcUiArt(badge, 40.0f, uv)) {   // round R5A: the badge (our art), then the rank in words
+            PcUiRect bi = {bx - 4.0f, cy - 20.0f, 40.0f, 40.0f};
+            PcUiImage(bi, uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
+            PcUiText(bx + 42.0f, cy - 12.0f, 22.0f, PcUiAlpha(kPcUiWhite, in), text, kPcUiBold | kPcUiShadow);
+            bw = 42.0f + PcUiTextWidth(22.0f, text);
+        } else {
+            bw = PcUiTextWidth(22.0f, text) + 24.0f;
+            PcUiRect b = {bx, cy - 16.0f, bw, 32.0f};
+            PcUiBox(b, PcUiAlpha(TierColour(r.label), in), PcUiAlpha(TierColour(r.label), in), false, 5.0f,
+                    PcUiAlpha(0x60FFFFFFu, in), 1.5f);
+            PcUiText(bx + 12.0f, cy - 12.0f, 22.0f, PcUiAlpha(kPcUiWhite, in), text, kPcUiBold | kPcUiShadow);
+        }
         float barX = bx + bw + 16.0f, barW = w - (barX - x) - 110.0f;
         barW = barW > 200.0f ? 200.0f : barW;
         if (barW > 40.0f && r.championPlace <= 0) {
@@ -226,6 +271,10 @@ void RankRow(const PcHubProfile& p, int ladder, float x, float y, float w, float
 void Header(const PcHubProfile& p, const PcUiRect& r, bool own, float in)
 {
     PcUiPanel(r, in);
+    unsigned int bl, br;                // round R5A: the banner's colours, a stripe along the top (RANKED.md 5.5)
+    PcUiArtBanner(p.banner, &bl, &br);
+    PcUiRect stripe = {r.x + 2.0f, r.y + 2.0f, r.w - 26.0f, 6.0f};
+    PcUiBox(stripe, PcUiAlpha(bl, in), PcUiAlpha(br, in), false, 0.0f, 0, 0.0f);
     float hx = r.x + 74.0f, hy = r.y + 0.5f * r.h;
     PcHubUiLevelFrame(hx, hy, 46.0f, p.level, p.frame, in);
     float x = r.x + 140.0f, y = r.y + 20.0f;
@@ -645,10 +694,8 @@ void Column(View& v, const PcHubProfile& p, bool title, float x, float y, float 
         }
         float a = in * (own ? 1.0f : 0.5f);
         PcUiFocusBox(row, st.focus * in, st.shine, !own);
-        if (!title) {
-            PcUiHexagon(row.x + 24.0f, row.y + 20.0f, 14.0f, PcUiAlpha(kFrameColours[i][0], a),
-                        PcUiAlpha(kFrameColours[i][1], a), 2.5f);
-        }
+        if (!title)
+            PcHubUiLevelFrame(row.x + 24.0f, row.y + 20.0f, 15.0f, 0, e.id, a);
         PcUiText(row.x + (title ? 14.0f : 50.0f), row.y + 8.0f, 22.0f, PcUiAlpha(kPcUiWhite, a), e.name, kPcUiBold);
         char earn[48];
         if (e.level > 0)
@@ -835,18 +882,23 @@ int Prompts(const View& v, bool sheet, int* actions, const char** labels, int ma
 
 void PcHubUiLevelFrame(float cx, float cy, float radius, int level, const char* frame, float a)
 {
-    int f = 0;
-    for (int i = 0; frame && i < kNumFrames; i++)
-        if (!strcmp(kFrames[i].id, frame))
-            f = i;
-    PcUiHexagon(cx, cy, radius, PcUiAlpha(kFrameColours[f][0], a), PcUiAlpha(kFrameColours[f][1], a),
-                radius > 30.0f ? 4.0f : 2.5f);
-    if (f == 3)                         // Glacier: a double edge
-        PcUiHexagon(cx, cy, radius - 6.0f, 0, PcUiAlpha(kFrameColours[f][1], a), 1.5f);
+    unsigned int fill, line;
+    char id[32];
+    snprintf(id, sizeof id, "frame-%s", PcUiArtFrame(frame, &fill, &line));
+    float uv[4], half = 1.25f * radius;         // round R5A: the frame's art (its hexagon 0.4 of the square)
+    if (PcUiArt(id, 2.0f * half, uv)) {
+        PcUiRect r = {cx - half, cy - half, 2.0f * half, 2.0f * half};
+        PcUiImage(r, uv, PcUiAlpha(kPcUiWhite, a), 0.0f, false);
+    } else {
+        PcUiHexagon(cx, cy, radius, PcUiAlpha(fill, a), PcUiAlpha(line, a), radius > 30.0f ? 4.0f : 2.5f);
+    }
     if (level > 0) {
         char b[8];
         snprintf(b, sizeof b, "%d", level);
-        PcUiText(cx, cy - 0.6f * radius, 1.2f * radius, PcUiAlpha(kPcUiWhite, a), b, kPcUiAlignCentre | kPcUiBold);
+        float size = 1.05f * radius, w = PcUiTextWidth(size, b), room = 1.3f * radius;    // (in the frame's face)
+        if (w > room)
+            size *= room / w;
+        PcUiText(cx, cy - 0.5f * size, size, PcUiAlpha(kPcUiWhite, a), b, kPcUiAlignCentre | kPcUiBold);
     }
 }
 
@@ -857,18 +909,27 @@ float PcHubUiRankChip(float x, float cy, const char* label, int change, float a)
         snprintf(t, sizeof t, label[0] ? "%s %+d" : "%s%+d", label, change);   // (R3b: "" is the change alone)
     else
         snprintf(t, sizeof t, "%s", label);
-    float w = PcUiTextWidth(16.0f, t) + 18.0f;
+    float uv[4];
+    bool art = ChipBadge(label, uv);
+    float lead = art ? 31.0f : 9.0f;            // the text's start: round R5A: after the badge
+    float w = PcUiTextWidth(16.0f, t) + lead + 9.0f;
     PcUiRect r = {x, cy - 13.0f, w, 26.0f};
-    unsigned int fill = label[0] ? TierColour(label) : 0x60FFFFFFu;
-    PcUiBox(r, PcUiAlpha(fill, a), PcUiAlpha(fill, a), false, 4.0f, 0, 0.0f);
+    unsigned int tier = label[0] ? TierColour(label) : 0x60FFFFFFu;
+    if (art) {                                  // a dark chip edged in the tier's colour, the badge over its left end
+        PcUiBox(r, PcUiAlpha(0xE0301C0Cu, a), PcUiAlpha(0xE0301C0Cu, a), false, 4.0f, PcUiAlpha(tier, a), 1.5f);
+        PcUiRect bi = {x - 2.0f, cy - 15.0f, 30.0f, 30.0f};
+        PcUiImage(bi, uv, PcUiAlpha(kPcUiWhite, a), 0.0f, false);
+    } else {
+        PcUiBox(r, PcUiAlpha(tier, a), PcUiAlpha(tier, a), false, 4.0f, 0, 0.0f);
+    }
     if (change != kPcHubNoChange) {     // the change in green or red after the label
         float lw = label[0] ? PcUiTextWidth(16.0f, label) + PcUiTextWidth(16.0f, " ") : 0.0f;
-        PcUiText(x + 9.0f, cy - 9.0f, 16.0f, PcUiAlpha(kPcUiWhite, a), label, kPcUiBold | kPcUiShadow);
+        PcUiText(x + lead, cy - 9.0f, 16.0f, PcUiAlpha(kPcUiWhite, a), label, kPcUiBold | kPcUiShadow);
         snprintf(t, sizeof t, "%+d", change);
-        PcUiText(x + 9.0f + lw, cy - 9.0f, 16.0f,
+        PcUiText(x + lead + lw, cy - 9.0f, 16.0f,
                  PcUiAlpha(change >= 0 ? 0xFF60FF90u : 0xFF7070FFu, a), t, kPcUiBold | kPcUiShadow);
     } else {
-        PcUiText(x + 9.0f, cy - 9.0f, 16.0f, PcUiAlpha(kPcUiWhite, a), t, kPcUiBold | kPcUiShadow);
+        PcUiText(x + lead, cy - 9.0f, 16.0f, PcUiAlpha(kPcUiWhite, a), t, kPcUiBold | kPcUiShadow);
     }
     return w;
 }
@@ -880,7 +941,8 @@ float PcHubUiRankChipWidth(const char* label, int change)
         snprintf(t, sizeof t, label[0] ? "%s %+d" : "%s%+d", label, change);
     else
         snprintf(t, sizeof t, "%s", label);
-    return PcUiTextWidth(16.0f, t) + 18.0f;
+    float uv[4];
+    return PcUiTextWidth(16.0f, t) + (ChipBadge(label, uv) ? 31.0f : 9.0f) + 9.0f;
 }
 
 int PcHubProfileTab(const PcUiRect& area, float in, bool over)

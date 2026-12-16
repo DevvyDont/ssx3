@@ -90,12 +90,7 @@ void PcHubUiPortrait(const PcUiRect& r, int character, bool grey, float a)
 
 void PcHubUiLevel(float cx, float cy, float radius, int level, float a)
 {
-    PcUiHexagon(cx, cy, radius, PcUiAlpha(0xFF7A4A12u, a), PcUiAlpha(0xFFF5D678u, a), 2.5f);
-    if (level > 0) {
-        char b[8];
-        snprintf(b, sizeof b, "%d", level);
-        PcUiText(cx, cy - 0.6f * radius, 1.2f * radius, PcUiAlpha(kPcUiWhite, a), b, kPcUiAlignCentre | kPcUiBold);
-    }
+    PcHubUiLevelFrame(cx, cy, radius, level, "plain", a);     // round R5A: the plain frame's art
 }
 
 int PcHubUiCoursePicture(int location, const char* engine, float uv[4])

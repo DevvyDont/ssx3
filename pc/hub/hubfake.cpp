@@ -123,6 +123,9 @@ const char* const kFakeRanks[][2] = {
     {"Diamond I", "Platinum I"}, {"P4", "Bronze I"},
 };
 const int kNumFakes = sizeof kFakes / sizeof kFakes[0];
+/** Round R5A: the level frames, one each 10 levels (RANKED.md 5.5; the hub's FRAMES). */
+const char* const kFakeFrames[] = {"plain", "powder", "ice", "glacier", "aurora", "summit", "storm", "avalanche",
+                                   "cornice", "couloir", "peak"};
 
 /** Round LB3: made-up rider names for the made-up boards (never a player's). */
 const char* const kBoardNames[] = {
@@ -612,7 +615,6 @@ struct FakeBackend : public PcHubBackend {
             const char* name;
         } kLevelTitles[] = {{1, "fresh-tracks", "Fresh Tracks"}, {5, "rookie", "Rookie"}, {10, "regular", "Regular"},
                             {20, "shredder", "Shredder"}, {30, "local", "Local"}, {40, "ripper", "Ripper"}};
-        static const char* const kFrameIds[] = {"plain", "powder", "ice", "glacier", "aurora", "summit"};
         int ti = 0;
         for (int i = 0; i < 6; i++)
             if (level >= kLevelTitles[i].level)
@@ -621,7 +623,7 @@ struct FakeBackend : public PcHubBackend {
         for (int i = 0; prefTitle[0] && i < 6; i++)
             if (!strcmp(prefTitle, kLevelTitles[i].id))
                 snprintf(title, tsize, "%s", kLevelTitles[i].name);
-        snprintf(frame, fsize, "%s", prefFrame[0] ? prefFrame : kFrameIds[level / 10 > 5 ? 5 : level / 10]);
+        snprintf(frame, fsize, "%s", prefFrame[0] ? prefFrame : kFakeFrames[level / 10 > 10 ? 10 : level / 10]);
     }
     /** The profile of @p name (you: "", or your name) into @p p. @return 0, or kPcHubLobbyNotFound */
     int makeProfile(const char* name, PcHubProfile* p) const
@@ -681,9 +683,11 @@ struct FakeBackend : public PcHubBackend {
             for (int i = 0; i < 5; i++)
                 if ((i != 1 || level >= 5) && (i != 2 || level >= 10))
                     snprintf(p->titles[p->titleCount++], sizeof p->titles[0], "%s", kOwnTitles[i]);
-            if (level >= 10)
-                snprintf(p->frames[p->frameCount++], sizeof p->frames[0], "powder");
+            for (int f = 10; f >= 1; f--)       // round R5A: every frame of your level and below (level:100: all)
+                if (level >= 10 * f && p->frameCount < kPcHubOwnedMax)
+                    snprintf(p->frames[p->frameCount++], sizeof p->frames[0], "%s", kFakeFrames[f]);
             snprintf(p->frames[p->frameCount++], sizeof p->frames[0], "plain");
+            p->banner = level >= 45 ? 9 : level >= 35 ? 8 : level >= 25 ? 7 : level >= 15 ? 6 : 0;   // (round R5A)
             p->prefHidden = prefHidden;
             snprintf(p->prefTitle, sizeof p->prefTitle, "%s", prefTitle);
             snprintf(p->prefFrame, sizeof p->prefFrame, "%s", prefFrame);
@@ -694,6 +698,7 @@ struct FakeBackend : public PcHubBackend {
             int k = fake >= 0 ? fake : seed % kNumFakes;
             snprintf(p->title, sizeof p->title, "%s", kTitlesOf[k]);
             snprintf(p->frame, sizeof p->frame, "%s", kFramesOf[k]);
+            p->banner = k;                  // round R5A: the slot colours' banners
             FakeRank(kFakeRanks[k][0], p->level, &p->ranks[0]);
             FakeRank(kFakeRanks[k][1], p->level, &p->ranks[1]);
             p->hidden = profiles == 1 || (profiles == 0 && fake != 1);

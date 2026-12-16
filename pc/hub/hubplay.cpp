@@ -464,7 +464,9 @@ struct cPCHubPlay : public cFEState {
             float nw = PcUiTextWidth(23.0f, me.name) + 40.0f + 40.0f + 16.0f;
             PcUiRect chip = {right - nw, 64.0f, nw, 52.0f};
             PcUiPanel(chip, in);
-            PcUiHexagon(chip.x + 20.0f + 14.0f, chip.y + 26.0f, 15.0f, 0xFF7A4A12u, 0xFFF5D678u, 2.5f);
+            const PcHubProfile* mine = PcHubGetProfile(0);    // round R5A: your level in your frame
+            PcHubUiLevelFrame(chip.x + 20.0f + 14.0f, chip.y + 26.0f, 15.0f, me.level, mine ? mine->frame : "plain",
+                              in);
             PcUiText(chip.x + 20.0f + 28.0f + 12.0f, chip.y + 26.0f - 13.0f, 23.0f, kPcUiWhite, me.name, kPcUiBold);
             right = chip.x - 12.0f;
         }
@@ -836,13 +838,16 @@ struct cPCHubPlay : public cFEState {
         PcHubSceneRider party[kPcHubSlots];      // round S3: the party's riders around you (SOCIAL.md 6.2)
         char sub[kPcHubSlots][48];
         int n = PcHubSocialOn() ? PcHubPartyScene(party, sub, kPcHubSlots) : 0;
+        // round R5A: every tag below the tab row (its underline ends at y 129), alone too: at 4:3 the hero stands
+        // under the tabs, and your tag sat on "Records / Friends / Profile"
+        const float tagTop = 140.0f;
         if (n >= 2) {                           // a tag that would show under the column or the right column: none
             PcUiRect avoid[2] = {{safe.x, 150.0f, 640.0f, 1080.0f - 278.0f},
                                  {safe.x + safe.w - 400.0f, 130.0f, 400.0f, 1080.0f - 258.0f}};
-            PcHubSceneHero(party, n, frame, -1, in, 140.0f, avoid, 2);
+            PcHubSceneHero(party, n, frame, -1, in, tagTop, avoid, 2);
             return;
         }
-        PcHubSceneHero(&sr, 1, frame, -1, in);
+        PcHubSceneHero(&sr, 1, frame, -1, in, tagTop);
     }
 
     void play(const PcUiRect& safe, float in)

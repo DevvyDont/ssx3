@@ -17,8 +17,8 @@
 // (GfxUiTextMark / GfxUiTextTake), so it keeps pc/ui's order: a kGfxUiText quad is a run of those draws, and each back
 // end draws a run with its own 2D drawing (tGfxUiTextDraw) between the shapes.
 // The atlas is one RGBA8 page of kGfxUiAtlasSize x kGfxUiAtlasHeight texels that pc/ui owns and fills (the game's
-// button page and the pad families' icons; from round UX4 its lower half holds pictures: the riders' portraits and
-// the course pictures); the back ends upload it when its version changes.
+// button page and the pad families' icons; from round UX4 pictures: the riders' portraits and the course pictures;
+// from round R5A our rank badges, frames and banners); the back ends upload it when its version changes.
 #ifndef HOST_GFX_UIPASS_H
 #define HOST_GFX_UIPASS_H
 
@@ -29,7 +29,8 @@ struct sGfxVertex;
 enum {
     kGfxUiCanvasHeight = 1080,      ///< the canvas's height in units (its width follows the picture)
     kGfxUiAtlasSize = 1024,         ///< the atlas page's width, texels
-    kGfxUiAtlasHeight = 2048,       ///< its height (round UX4: the lower 1024 rows hold pictures)
+    kGfxUiAtlasHeight = 2560,       ///< its height (round UX4: rows 1024-2047 hold pictures; round R5A: rows
+                                    ///< 2048-2559 SSX3+'s own art, pc/ui/uiart.inc)
     kGfxUiMaxQuads = 4096           ///< quads a list holds (the rest are dropped)
 };
 

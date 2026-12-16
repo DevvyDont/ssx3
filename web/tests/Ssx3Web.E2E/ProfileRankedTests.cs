@@ -52,7 +52,8 @@ public sealed class ProfileRankedTests(SiteFixture site)
         await Assertions.Expect(courses.First.Locator(".prof-courses__name a")).ToHaveTextAsync("Launch Time");
         await Assertions.Expect(page.Locator("[data-test=totals] .prof-tile").First).ToContainTextAsync("9");
         var recent = page.Locator("[data-test=recent] .hub-row");
-        await Assertions.Expect(recent.First.Locator("[data-test=ranked-change]")).ToHaveTextAsync("Showoff · Ranked");
+        await Assertions.Expect(recent.First.Locator("[data-test=ranked-change]"))
+            .ToHaveTextAsync("Showoff · Placement 2 / 5");
         await Assertions.Expect(page.Locator("[data-test=recent] [data-test=ranked-change]",
             new() { HasTextRegex = new Regex(@"^Race · Ranked [+-]\d+ \(place [+-]?\d+, catch-up [+-]?\d+\)$") }).First)
             .ToBeVisibleAsync();

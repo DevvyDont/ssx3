@@ -1,8 +1,11 @@
 @* Round R4 (RANKED.md 5.5, 6.1, 6.5; WEB.md 6.12): a rider profile's header: the level hexagon in the rider's frame
    (it was empty until progression), the name and title, the level (and, on the rider's own profile, the XP bar and
    the next unlock: others never see XP numbers), member since, the main rider, the Riders list, the featured record,
-   and both ladders' ranks with their season peaks. The banner colour is the stripe along its top. *@
+   and both ladders' ranks with their season peaks. The banner colour is the stripe along its top (round R5A: its
+   picture, our art). *@
 <div class="@($"prof-head {ProfileText.Banner(Profile?.Rider.Banner ?? 0)}")">
+    <img class="prof-head__banner" src="@Assets[ProfileText.BannerArt(Profile?.Rider.Banner ?? 0)]" width="400"
+         height="8" alt="" />
     <div class="prof-head__id">
         <LevelHex Value="Profile?.Level.Level" Frame="@Profile?.Rider.Frame" Size="64" />
         <div class="prof-head__who">
