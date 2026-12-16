@@ -339,6 +339,103 @@
         }
       }
     },
+    "/i/v1/ranked/{ladder}": {
+      "get": {
+        "operationId": "getRankedLadder",
+        "summary": "Round R2 (RANKED.md 6.2): a ladder's placed riders by RP (banned and deleted riders left out).",
+        "parameters": [
+          {
+            "name": "ladder",
+            "in": "path",
+            "required": true,
+            "description": "race or showoff (another word: 404).",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z]{1,16}$"
+            }
+          },
+          {
+            "name": "season",
+            "in": "query",
+            "required": false,
+            "description": "A season id; none: the open one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "From 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "viewer",
+            "in": "query",
+            "required": false,
+            "description": "An account id: its row is you.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,12}$"
+            }
+          },
+          {
+            "name": "around",
+            "in": "query",
+            "required": false,
+            "description": "me: around holds the viewer's row with two above and two below.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "me"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankedLadder"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong, quoted; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the If-None-Match tag is current."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
     "/i/v1/accounts/{id}/export": {
       "get": {
         "operationId": "exportAccount",
@@ -1637,6 +1734,70 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/races/{run_key}/void": {
+      "post": {
+        "operationId": "voidRace",
+        "summary": "Round R2 (RANKED.md 7.5): void a race, one rider's XP in it, or undo; replays a ranked season.",
+        "parameters": [
+          {
+            "name": "run_key",
+            "in": "path",
+            "required": true,
+            "description": "A recorded race's run key.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]{1,96}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaceVoided"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
           }
         }
       }
@@ -4855,6 +5016,20 @@
           },
           "prefs": {
             "$ref": "#/components/schemas/ProfilePrefs"
+          },
+          "ratings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportRating"
+            },
+            "description": "Round R2. An older hub omits it."
+          },
+          "rating_events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportRatingEvent"
+            },
+            "description": "Round R2. An older hub omits it."
           }
         },
         "required": [
@@ -5120,7 +5295,7 @@
       },
       "ProfileLadder": {
         "type": "object",
-        "description": "One ladder's state (RANKED.md 6.2; R2 fills the numbers).",
+        "description": "One ladder's state (RANKED.md 6.2; round R2's numbers).",
         "properties": {
           "state": {
             "type": "string",
@@ -5130,12 +5305,25 @@
               "unranked",
               "ranked"
             ],
-            "description": "R1: locked below the ranked level, else unranked (R2 rates)."
+            "description": "locked: below the ranked level; unranked: no match this season; placement; ranked."
           },
           "placement": {
             "type": [
-              "integer",
+              "object",
               "null"
+            ],
+            "description": "Placement's progress (null: no match).",
+            "properties": {
+              "played": {
+                "type": "integer"
+              },
+              "of": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "played",
+              "of"
             ]
           },
           "matches": {
@@ -5185,14 +5373,49 @@
               "object",
               "null"
             ],
-            "additionalProperties": true
+            "description": "At Champion's RP behind the gate (label Diamond I): its progress.",
+            "properties": {
+              "opponents": {
+                "type": "integer"
+              },
+              "of": {
+                "type": "integer"
+              },
+              "matches": {
+                "type": "integer"
+              },
+              "matches_of": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "opponents",
+              "of",
+              "matches",
+              "matches_of"
+            ]
           },
           "peak": {
             "type": [
               "object",
               "null"
             ],
-            "additionalProperties": true
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "rp": {
+                "type": "integer"
+              },
+              "at": {
+                "$ref": "#/components/schemas/TimeOrNull"
+              }
+            },
+            "required": [
+              "label",
+              "rp",
+              "at"
+            ]
           }
         },
         "required": [
@@ -5208,6 +5431,186 @@
           "champion_place",
           "champion_gate",
           "peak"
+        ]
+      },
+      "RankedRow": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string",
+            "description": "Bronze III .. Diamond I, or Champion #N."
+          },
+          "rp": {
+            "type": "integer"
+          },
+          "matches": {
+            "type": "integer"
+          },
+          "wins": {
+            "type": "integer"
+          },
+          "you": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "place",
+          "name",
+          "deleted",
+          "label",
+          "rp",
+          "matches",
+          "wins",
+          "you"
+        ]
+      },
+      "RankedLadder": {
+        "type": "object",
+        "description": "Round R2 (RANKED.md 6.2). Never an account id.",
+        "properties": {
+          "ladder": {
+            "type": "string",
+            "enum": [
+              "race",
+              "showoff"
+            ]
+          },
+          "season": {
+            "$ref": "#/components/schemas/ProfileSeason"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RankedRow"
+            }
+          },
+          "few": {
+            "type": "boolean",
+            "description": "Under 10 placed riders: \"ranks among N riders\"."
+          },
+          "around": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RankedRow"
+            },
+            "description": "With around=me: the viewer's row and two each side ([] unplaced); else null."
+          }
+        },
+        "required": [
+          "ladder",
+          "season",
+          "total",
+          "page",
+          "limit",
+          "rows",
+          "few",
+          "around"
+        ]
+      },
+      "VoidBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "integer",
+            "description": "That rider's XP only; 0 or none: the whole match."
+          },
+          "undo": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RaceVoid": {
+        "type": "object",
+        "properties": {
+          "run_key": {
+            "type": "string"
+          },
+          "account": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "match",
+              "xp"
+            ]
+          },
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "undone_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          }
+        },
+        "required": [
+          "run_key",
+          "account",
+          "kind",
+          "at",
+          "actor",
+          "reason",
+          "undone_at"
+        ]
+      },
+      "RaceVoided": {
+        "type": "object",
+        "properties": {
+          "void": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RaceVoid"
+              }
+            ]
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "replayed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ladder season replayed (a ranked match)."
+          }
+        },
+        "required": [
+          "void",
+          "changed",
+          "replayed"
         ]
       },
       "ProfileSeason": {
@@ -5699,8 +6102,23 @@
               "object",
               "null"
             ],
-            "additionalProperties": true,
-            "description": "R2."
+            "description": "Round R2: a ranked cooldown (both ladders), or null.",
+            "properties": {
+              "until": {
+                "$ref": "#/components/schemas/Time"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "no_show"
+                ]
+              }
+            },
+            "required": [
+              "until",
+              "reason"
+            ]
           },
           "owned": {
             "type": "object",
@@ -5950,6 +6368,96 @@
         "required": [
           "kind",
           "id",
+          "at"
+        ]
+      },
+      "ExportRating": {
+        "type": "object",
+        "description": "Round R2: one season's ladder (RANKED.md 7.4).",
+        "additionalProperties": true,
+        "properties": {
+          "ladder": {
+            "type": "string"
+          },
+          "season": {
+            "type": "string"
+          },
+          "mu": {
+            "type": "number"
+          },
+          "sigma": {
+            "type": "number"
+          },
+          "rp": {
+            "type": "integer"
+          },
+          "placed": {
+            "type": "integer"
+          },
+          "matches": {
+            "type": "integer"
+          },
+          "wins": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ladder",
+          "season",
+          "mu",
+          "sigma",
+          "rp",
+          "placed",
+          "matches",
+          "wins"
+        ]
+      },
+      "ExportRatingEvent": {
+        "type": "object",
+        "description": "Round R2: one rated match (null numbers: voided).",
+        "additionalProperties": true,
+        "properties": {
+          "run_key": {
+            "type": "string"
+          },
+          "ladder": {
+            "type": "string"
+          },
+          "season": {
+            "type": "string"
+          },
+          "place": {
+            "type": "integer"
+          },
+          "humans": {
+            "type": "integer"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "rp0": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rp1": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "required": [
+          "run_key",
+          "ladder",
+          "season",
+          "place",
+          "humans",
+          "outcome",
           "at"
         ]
       }

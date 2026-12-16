@@ -45,6 +45,11 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
         new("getAccountProfile", "GET", "/i/v1/accounts/1001/profile?season=nope", 404),
         new("getAccountProfile", "GET", "/i/v1/accounts/99/profile", 404),
         new("getAccountProfile", "GET", "/i/v1/accounts/1001/profile?viewer=abc", 400),
+        new("getRankedLadder", "GET", "/i/v1/ranked/race", 200),
+        new("getRankedLadder", "GET", "/i/v1/ranked/showoff?viewer=1001&around=me&page=2&limit=10", 200),
+        new("getRankedLadder", "GET", "/i/v1/ranked/race?season=nope", 404),
+        new("getRankedLadder", "GET", "/i/v1/ranked/nope", 404),
+        new("getRankedLadder", "GET", "/i/v1/ranked/race?limit=0", 400),
         new("getAccountRecords", "GET", "/i/v1/accounts/1001/records?epoch=preview", 200),
         new("getAccountRecords", "GET", "/i/v1/accounts/1007/records", 200),
         new("exportAccount", "GET", "/i/v1/accounts/1001/export", 200),
@@ -129,6 +134,11 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
         new("removeAccountRuns", "POST", "/i/v1/accounts/1003/runs/remove", 200, """{"board": "all"}"""),
         new("restoreAccountRuns", "POST", "/i/v1/accounts/1003/runs/restore", 200, """{"board": "race-ara1"}"""),
         new("removeAccountRuns", "POST", "/i/v1/accounts/1003/runs/remove", 404, """{"board": "nope"}"""),
+        new("voidRace", "POST", "/i/v1/races/" + AiRace + "/void", 200),
+        new("voidRace", "POST", "/i/v1/races/" + AiRace + "/void", 200, """{"undo": true}"""),
+        new("voidRace", "POST", "/i/v1/races/" + AiRace + "/void", 200, """{"account": 1001}"""),
+        new("voidRace", "POST", "/i/v1/races/" + AiRace + "/void", 400, """{"account": "1001"}"""),
+        new("voidRace", "POST", "/i/v1/races/race99_37499_20260101-000000/void", 404),
         new("deleteAccount", "POST", "/i/v1/accounts/1009/delete", 200),
         new("deleteAccount", "POST", "/i/v1/accounts/1009/delete", 404),
     ];
@@ -229,7 +239,7 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
     public async Task ETags_give_304()
     {
         foreach (var path in new[] { "/i/v1/records", "/i/v1/records/race-ara1", "/i/v1/races/" + HeatsRace,
-                                     "/i/v1/accounts/1001/records" })
+                                     "/i/v1/accounts/1001/records", "/i/v1/ranked/race" })
         {
             var first = await read.CallAsync("GET", path);
             var tag = first.Headers.ETag?.ToString();

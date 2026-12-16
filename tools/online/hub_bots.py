@@ -11,11 +11,17 @@ limit (60 s, sooner on a stall) starts its slot on AUTO, so a race of six humans
     hub_bots.py --hub http://127.0.0.1:P --roles partner1,partner2 (--join CODE | --queue)
                 [--alpha --invites FILE] [--delay S] [--stop FILE]
                 [--packs DIR --tracks ROLE=all|other|none,... [--tracks-fix S]]
+                [--ranked race|showoff [--matches N]]
 
 Round TO (HUB.md section 47): --tracks says which Track Packs tracks each bot has (PUT /v1/me/tracks, as a 0.7.0
 client does from its packs' manifests): all (the manifests' content hashes in DIR/<game>/manifest.json, --packs),
 other (every hash changed: another conversion, "needs updating"), none (nothing sent: "needs" the pack); a role not
 named sends nothing. --tracks-fix S: S seconds after its sign-in, every bot sends all (the lobby's marks clear).
+
+Round R2 (RANKED.md 4, 8): --ranked LADDER searches that ranked ladder at once and again after each race.results (a
+called-off match's riders are already back in the queue: the hub re-queues them); --matches N: each bot stops after N
+rated matches and the script exits when every bot has (a made-up season on loopback: hub_stub.py's ranked
+self-test; the hub's own race servers decide every place, as ever).
 """
 import argparse
 import json
@@ -30,6 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fake_discord  # noqa: E402
 
 MU = threading.Lock()
+RATED = {}                                      # round R2: each bot's rated matches so far (--matches)
 
 
 def say(role, msg):
@@ -135,7 +142,16 @@ def events(args, role, token):  # noqa: C901
                     if kind == "race.results":
                         res = d.get("results", {})
                         extra = f": {res.get('outcome')}, {len(res.get('riders', []))} riders"
-                        if args.queue and not res.get("from_lobby"):     # Quick Match: vote Race Again
+                        rk = res.get("ranked") or {}
+                        if args.ranked and rk:      # round R2: a ranked match's end: count it, search again
+                            with MU:
+                                RATED[role] = RATED.get(role, 0) + bool(rk.get("rated"))
+                                more = not args.matches or RATED[role] < args.matches
+                            mine = [x.get("ladder") for x in res.get("riders", []) if x.get("ladder")]
+                            extra += f"; ranked {rk.get('ladder')} rated {rk.get('rated')} ({len(mine)} rank lines)"
+                            if more:
+                                ranked_search(args, role, token)
+                        elif args.queue and not res.get("from_lobby"):     # Quick Match: vote Race Again
                             st, _ = call(args.hub, "POST", f"/v1/races/{res.get('race_id')}/vote", {"again": True},
                                          token)
                             extra += f"; voted Race Again ({st})"
@@ -148,6 +164,21 @@ def events(args, role, token):  # noqa: C901
             time.sleep(1)
 
 
+def ranked_search(args, role, token):
+    """Round R2: POST /v1/queue {"ranked": LADDER} until it searches (a cooldown or a full queue: again in 2 s)."""
+    for _ in range(60):
+        st, d = call(args.hub, "POST", "/v1/queue", {"ranked": args.ranked}, token)
+        if st == 200:
+            q = d.get("queue", {})
+            say(role, f"ranked {args.ranked}: searching ({q.get('found')} found, window {q.get('window')})")
+            return True
+        say(role, f"ranked {args.ranked}: {st} {d.get('error', '')}")
+        if st in (400, 403, 503):
+            return False
+        time.sleep(2)
+    return False
+
+
 def bot(args, role):
     time.sleep(args.delay)
     token = sign_in(args, role)
@@ -155,6 +186,13 @@ def bot(args, role):
         say(role, "FAILED: no sign-in")
         return
     threading.Thread(target=events, args=(args, role, token), daemon=True).start()
+    if args.ranked:                             # round R2: the ranked queue, again after each match (events)
+        time.sleep(0.5)
+        if not ranked_search(args, role, token):
+            say(role, "FAILED: no ranked search")
+            with MU:
+                RATED[role] = args.matches or 1
+        return
     how = dict(x.split("=", 1) for x in args.tracks.split(",") if "=" in x).get(role, "all" if args.packs else "none")
     send_tracks(args, role, token, how)         # round TO: the Track Packs tracks it has
     if args.tracks_fix > 0:
@@ -198,13 +236,23 @@ def main():
                     "bot says it has (a bot not named: all with --packs, else none)")
     ap.add_argument("--tracks-fix", type=float, default=0, help="round TO: S seconds after its sign-in, every bot "
                     "says it has all")
+    ap.add_argument("--ranked", choices=("race", "showoff"), default="",
+                    help="round R2: search this ranked ladder, again after each match")
+    ap.add_argument("--matches", type=int, default=0, help="round R2: with --ranked, stop after N rated matches")
+    ap.add_argument("--gap", type=float, default=1.0, help="the seconds between the bots' starts")
     args = ap.parse_args()
     roles = [r for r in args.roles.split(",") if r]
     for i, role in enumerate(roles):
         threading.Thread(target=bot, args=(args, role), daemon=True).start()
-        time.sleep(1)
+        time.sleep(args.gap)
     while not os.path.exists(args.stop):
-        time.sleep(1)
+        time.sleep(0.25)
+        with MU:
+            done = args.ranked and args.matches and len(RATED) == len(roles) and \
+                all(v >= args.matches for v in RATED.values())
+        if done:
+            say("bots", f"every bot rode {args.matches} rated match(es)")
+            return 0
     return 0
 
 
