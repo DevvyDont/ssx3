@@ -17,7 +17,8 @@
 //   - round LE: a Showoff's run (the API's `format` showoff; it shares its event's Jam board) carries a small "1v1"
 //     tag after its row's text, on a board and in your bests; the columns stay where they are;
 //   - the empty, loading and error states (no runs yet; only you; the service unreachable, with Try again).
-// Rows are shown as the API gives them ("Deleted rider" included); none links anywhere or is acted on.
+// Rows are shown as the API gives them ("Deleted rider" included); round R3: a row with a rider's name opens their
+// profile sheet (pc/hub/hubprofile.cpp; the screen hosting the view builds the sheet).
 #include <stdio.h>
 #include <string.h>
 #include "hubui.h"
@@ -195,14 +196,23 @@ float ShowoffTag(float x, float cy, float in)
     return PcHubUiBadge(x, cy, "1v1", 0x40FFFFFFu, kPcUiInk, in);
 }
 
-/** One board row at @p y: rank, portrait, name, character, value (round LE: a Showoff's tag); yours highlighted. */
-void Row(const PcUiRect& r, float y, const PcHubRecordRow& row, bool time, float in)
+/**
+ * One board row at @p y: rank, portrait, name, character, value (round LE: a Showoff's tag); yours highlighted. Round
+ * R3: the row is item @p id: Select opens the rider's profile sheet (RANKED.md 6.4).
+ */
+void Row(const PcUiRect& r, float y, const PcHubRecordRow& row, bool time, float in, const char* id)
 {
     const float x = r.x + 22.0f, w = r.w - 44.0f;
     PcUiRect line = {x - 8.0f, y, w + 16.0f, 36.0f};
     if (row.you)
         PcUiBox(line, PcUiAlpha(0x40226AFFu, in), PcUiAlpha(0x10226AFFu, in), false, 0.0f, PcUiAlpha(kPcUiOrange, in),
                 2.0f);
+    if (PcHubNameValid(row.name, 0, 0)) {
+        PcUiItemState st = PcUiItem(id, line, 0, row.you ? "Select: your profile." : "Select: this rider's profile.");
+        PcUiFocusBox(line, st.focus * in, st.shine, false);
+        if (st.activated)
+            PcHubProfileSheetOpen(row.you ? 0 : row.name, "the Records board");
+    }
     char rk[12], val[24];
     snprintf(rk, sizeof rk, "%d", row.rank);
     PcUiText(x + 24.0f, y + 4.0f, 26.0f, PcUiAlpha(row.rank <= 3 ? 0xFF3CC8F5u : kPcUiWhite, in), rk,
@@ -273,7 +283,9 @@ void Board(const PcUiRect& r, const char* id, float in)
     bool youTop = false;
     int tagged = 0;                             // round LE: the top's Showoff runs (the log's "K 1v1")
     for (int i = 0; i < b->count; i++) {
-        Row(r, y, b->rows[i], time, in);
+        char rid[8];
+        snprintf(rid, sizeof rid, "rr%d", i);
+        Row(r, y, b->rows[i], time, in, rid);
         youTop = youTop || b->rows[i].you;
         tagged += b->rows[i].showoff;
         y += 37.0f;
@@ -293,7 +305,9 @@ void Board(const PcUiRect& r, const char* id, float in)
         for (int i = 0; i < b->aroundCount; i++) {
             if (b->around[i].rank <= last && !b->around[i].you)
                 continue;                       // already in the top
-            Row(r, y, b->around[i], time, in);
+            char rid[8];
+            snprintf(rid, sizeof rid, "ra%d", i);
+            Row(r, y, b->around[i], time, in, rid);
             y += 37.0f;
             shown++;
         }

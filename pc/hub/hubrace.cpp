@@ -130,6 +130,13 @@ void PcHubRaceReady(const PcHubRace& r)
  */
 void PcHubRaceOver(const PcHubLastRace& r)
 {
+    if (r.ranked && r.outcome == kPcHubRaceCalledOff && gLostRace == r.raceId && gFailNew
+        && gFailKind == kPcHubFailOver) {
+        // round R3: a ranked match called off at the go (too few riders came): the hub's toast says so and that
+        // the search goes on (RANKED.md 3.6), so no "Event over" popup over the Ranked tile's search
+        gFailNew = false;
+        HostLog("hub", "race %d: a ranked call-off: no popup (the toast says it)", r.raceId);
+    }
     if (r.outcome == kPcHubRaceEnded) {
         // round OL1b: the host ended the match. A client whose session then loses the server (a server that only
         // exits) is back in the lobby with the host's words, not a lost server's; one back already is told now.

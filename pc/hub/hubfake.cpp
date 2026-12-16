@@ -31,6 +31,20 @@
 //                   answers after 3 s: the loading state). Repeatable (records:slow,records:empty). Round LE: on a
 //                   trick event's board every third row (3, 6, 9 ...) is a Showoff's run (the "1v1" tag; your #9 on
 //                   The Junction's too).
+//   level:N         round R3: your level (default 9, 50 XP from 10: the first match's XP takes you up a level, with
+//                   Regular and Powder unlocked); under 5 the Ranked tile is locked ("Ranked opens at level 5: N XP
+//                   to go") and a ranked search is refused (403 locked)
+//   ranked:KIND     round R3 (RANKED.md 4.1, 13): the ranked search and match (counts, never names; a Race of 6, a
+//                   Showoff of 2; riders found every `every`, the window widening, an early start at 3 riders found
+//                   after 5 s): cooldown (refused 409, a 4:40 cooldown on your profile), off (503 no_ranked), partner
+//                   (a duo's partner refused), offer (two riders only: the unranked offer after 6 s), duoleft (a
+//                   duo's partner leaves the search after 6 s), calledoff (the match called off: back in the
+//                   search), noshow (you missed the start: no rating, a cooldown), demote (your rank drops), placed
+//                   (your fifth placement match: "Placed: Gold II"). The default: a rated match, you promoted to
+//                   Platinum III, the others' changes and a rider in placement. Repeatable
+//   profiles:KIND   round R3: the other riders' profiles: hidden (every rider keeps their stats private: the
+//                   service's way until RANKED.md R4's import), shown (every rider's stats show); the default: one
+//                   (snowcat) shows its stats, the others keep them private
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,7 +73,9 @@ enum Act {
     kActResults,        ///< round H2 (race:S): made-up results (arg 1: from a lobby)
     kActVoteYes,        ///< a fake rider votes Race Again (arg: the account id)
     kActVoteClose,      ///< the vote's 20 s are up
-    kActRecords         ///< round LB3: a records read's answer (req)
+    kActRecords,        ///< round LB3: a records read's answer (req)
+    kActProfile,        ///< round R3: a profile read's answer (req)
+    kActDuoLeft         ///< round R3: ranked:duoleft: the duo's partner leaves the search
 };
 
 struct Action {
@@ -77,13 +93,18 @@ struct Fake {
     int level;
     signed char ranks[kPcHubSlots];
 };
-const Fake kFakes[] = {
-    {"kaori_s", 0, {4, 1, 6, 2, 7, 3}},
-    {"snowcat", 0, {8, 4, 9, 5, 0, 6}},
-    {"jmac", 0, {3, 7, 4, 0, 5, 9}},
-    {"moby_fan", 0, {0, 4, 8, 5, 9, 6}},
-    {"griffster", 0, {5, 4, 2, 1, 3, 8}},
-    {"allegra22", 0, {2, 6, 1, 4, 7, 0}},
+const Fake kFakes[] = {        // (round R3: made-up levels)
+    {"kaori_s", 12, {4, 1, 6, 2, 7, 3}},
+    {"snowcat", 27, {8, 4, 9, 5, 0, 6}},
+    {"jmac", 6, {3, 7, 4, 0, 5, 9}},
+    {"moby_fan", 7, {0, 4, 8, 5, 9, 6}},
+    {"griffster", 41, {5, 4, 2, 1, 3, 8}},
+    {"allegra22", 18, {2, 6, 1, 4, 7, 0}},
+};
+/** Round R3: the made-up riders' ranks on the two ladders (kFakes' order; "": unranked, "P3": placement 3 / 5). */
+const char* const kFakeRanks[][2] = {
+    {"Gold II", "Silver I"}, {"Platinum III", "Gold III"}, {"Silver II", "P2"}, {"", ""},
+    {"Diamond I", "Platinum I"}, {"P4", "Bronze I"},
 };
 const int kNumFakes = sizeof kFakes / sizeof kFakes[0];
 
@@ -140,6 +161,18 @@ struct FakeBackend : public PcHubBackend {
     bool recordsSlow;               ///< records:slow
     PcHubBoards catalogue;          ///< round LB3: the boards (from the track table, at the first read)
     enum { kRecordsFull = 0, kRecordsEmpty, kRecordsAlone, kRecordsOff };
+    // round R3: levels, ranks and profiles
+    int level, intoLevel;           ///< your level and XP into it (level:N)
+    unsigned int rankedScript;      ///< ranked:KIND bits (kRk*)
+    int profiles;                   ///< profiles:KIND (0 one shown, 1 hidden, 2 shown)
+    bool prefHidden;                ///< your "Hide my stats"
+    char prefTitle[24], prefFrame[16];
+    int rankRp[kPcHubLadders];      ///< your RP on each ladder (-1: in placement)
+    int placement;                  ///< your Showoff placement matches played
+    unsigned int cooldownUntil;     ///< your ranked cooldown's end (now's clock; 0: none)
+    PcHubRequest rankedReq;         ///< the ranked search's request (its ladder, its duo)
+    enum { kRkCooldown = 1, kRkOff = 2, kRkPartner = 4, kRkOffer = 8, kRkDuoLeft = 16, kRkCalledOff = 32,
+           kRkNoShow = 64, kRkDemote = 128, kRkPlaced = 256 };
 
     FakeBackend()
         : fillAi(false), leaver(false), fillAiMs(10000), everyMs(2000), raceMs(0), gapMs(2300), error(0), gone(0),
@@ -159,6 +192,17 @@ struct FakeBackend : public PcHubBackend {
         records = kRecordsFull;
         recordsSlow = false;
         memset(&catalogue, 0, sizeof catalogue);
+        level = 9;
+        intoLevel = 1150;
+        rankedScript = 0;
+        profiles = 0;
+        prefHidden = false;
+        prefTitle[0] = prefFrame[0] = 0;
+        rankRp[0] = 887;                // Gold I, 87 into it: the next match promotes
+        rankRp[1] = -1;
+        placement = 3;
+        cooldownUntil = 0;
+        memset(&rankedReq, 0, sizeof rankedReq);
     }
 
     virtual const char* name() const { return "fake"; }
@@ -208,6 +252,20 @@ struct FakeBackend : public PcHubBackend {
                     records = kRecordsFull;
                 else
                     HostLog("hub", "fake: unknown records kind \"%s\"", arg);
+            } else if (!strcmp(tok, "level") && *arg) {   // round R3
+                level = atoi(arg) < 1 ? 1 : atoi(arg) > 120 ? 120 : atoi(arg);
+                intoLevel = PcHubLevelXp(level) - 50;
+            } else if (!strcmp(tok, "ranked")) {
+                static const char* const kWords[] = {"cooldown", "off", "partner", "offer", "duoleft", "calledoff",
+                                                     "noshow", "demote", "placed"};
+                bool known = false;
+                for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)
+                    if (!strcmp(arg, kWords[i]))
+                        rankedScript |= 1u << i, known = true;
+                if (!known)
+                    HostLog("hub", "fake: unknown ranked kind \"%s\"", arg);
+            } else if (!strcmp(tok, "profiles")) {
+                profiles = !strcmp(arg, "hidden") ? 1 : !strcmp(arg, "shown") ? 2 : 0;
             } else if (!strcmp(tok, "error")) {
                 bool known = false;
                 for (unsigned i = 0; i < sizeof kErrors / sizeof kErrors[0]; i++)
@@ -262,16 +320,17 @@ struct FakeBackend : public PcHubBackend {
         const Fake& f = kFakes[fake % kNumFakes];
         m.id = 2000 + fake;
         snprintf(m.name, sizeof m.name, "%s", f.name);
-        m.level = f.level;
+        m.level = f.level;              // (round R3: made-up levels)
         for (int k = 0; k < kPcHubSlots; k++)
             m.riders.rank[k].character = f.ranks[k];
         m.assigned = -1;
         return m;
     }
-    static PcHubMember You(const PcHubRiders& riders)
+    PcHubMember You(const PcHubRiders& riders)
     {
         PcHubMember m;
         memset(&m, 0, sizeof m);
+        m.level = level;                // round R3
         m.id = kYouId;
         snprintf(m.name, sizeof m.name, "%s", kYouName);
         m.riders = riders;
@@ -442,6 +501,216 @@ struct FakeBackend : public PcHubBackend {
                           : err == kPcHubLobbyNotFound ? "No such board." : 0);
     }
 
+    // ---- round R3: ranks and profiles ----
+
+    /** "Gold II" for 750 RP (RANKED.md 3.1; Champion from 1500). */
+    static void RankLabel(int rp, char* out, int size)
+    {
+        static const char* const kTiers[] = {"Bronze", "Silver", "Gold", "Platinum", "Diamond"};
+        static const char* const kDiv[] = {"III", "II", "I"};
+        int d = rp / 100;
+        if (rp >= 1500)
+            snprintf(out, size, "Champion");
+        else
+            snprintf(out, size, "%s %s", kTiers[d / 3], kDiv[d % 3]);
+    }
+    /** Round R3: the RP in the middle of division @p label ("Gold II": 750). */
+    static int LabelRp(const char* label)
+    {
+        static const char* const kTiers[] = {"Bronze", "Silver", "Gold", "Platinum", "Diamond"};
+        static const char* const kDiv[] = {"III", "II", "I"};
+        for (int t = 0; t < 5; t++)
+            for (int d = 0; d < 3; d++) {
+                char name[24];
+                snprintf(name, sizeof name, "%s %s", kTiers[t], kDiv[d]);
+                if (!strcmp(name, label))
+                    return 300 * t + 100 * d + 50;
+            }
+        return 1550;                    // Champion
+    }
+    /** A made-up rider's rank on @p ladder from kFakeRanks ("P3": placement 3 / 5). */
+    static void FakeRank(const char* word, int level, PcHubRank* r)
+    {
+        memset(r, 0, sizeof *r);
+        if (level < kPcHubRankedGate) {
+            r->state = kPcHubRankLocked;
+        } else if (word[0] == 'P' && word[1] >= '0' && word[1] <= '9') {   // "P3" (not "Platinum")
+            r->state = kPcHubRankPlacement, r->played = atoi(word + 1), r->of = 5, r->matches = r->played;
+        } else if (!word[0]) {
+            r->state = kPcHubRankUnranked;
+        } else {
+            static const char* const kTiers[] = {"Bronze", "Silver", "Gold", "Platinum", "Diamond"};
+            static const char* const kDiv[] = {"III", "II", "I"};
+            r->state = kPcHubRankRanked;
+            snprintf(r->label, sizeof r->label, "%s", word);
+            int t = 0, d = 0;
+            for (int i = 0; i < 5; i++)
+                if (!strncmp(word, kTiers[i], strlen(kTiers[i])))
+                    t = i;
+            for (int i = 0; i < 3; i++)
+                if (!strcmp(strchr(word, ' ') ? strchr(word, ' ') + 1 : "", kDiv[i]))
+                    d = i;
+            r->inDivision = 37 + 11 * t;
+            r->rp = (t * 3 + d) * 100 + r->inDivision;
+            r->matches = 9 + 4 * t, r->wins = 1 + t;
+            snprintf(r->peak, sizeof r->peak, "%s", word);
+            if (t == 4 && d == 2) {     // Diamond I: Champion's gate (the RP at Champion's, the gate closed)
+                r->rp = 1530, r->inDivision = 100;
+                r->gateOpponents = 3, r->gateOf = 8, r->gateMatches = 21, r->gateMatchesOf = 20;
+            }
+        }
+    }
+    /** Your title and frame (the choice, else the level's). */
+    void ownLooks(char* title, int tsize, char* frame, int fsize) const
+    {
+        static const struct {
+            int level;
+            const char* id;
+            const char* name;
+        } kLevelTitles[] = {{1, "fresh-tracks", "Fresh Tracks"}, {5, "rookie", "Rookie"}, {10, "regular", "Regular"},
+                            {20, "shredder", "Shredder"}, {30, "local", "Local"}, {40, "ripper", "Ripper"}};
+        static const char* const kFrameIds[] = {"plain", "powder", "ice", "glacier", "aurora", "summit"};
+        int ti = 0;
+        for (int i = 0; i < 6; i++)
+            if (level >= kLevelTitles[i].level)
+                ti = i;
+        snprintf(title, tsize, "%s", kLevelTitles[ti].name);
+        for (int i = 0; prefTitle[0] && i < 6; i++)
+            if (!strcmp(prefTitle, kLevelTitles[i].id))
+                snprintf(title, tsize, "%s", kLevelTitles[i].name);
+        snprintf(frame, fsize, "%s", prefFrame[0] ? prefFrame : kFrameIds[level / 10 > 5 ? 5 : level / 10]);
+    }
+    /** The profile of @p name (you: "", or your name) into @p p. @return 0, or kPcHubLobbyNotFound */
+    int makeProfile(const char* name, PcHubProfile* p) const
+    {
+        memset(p, 0, sizeof *p);
+        static const char* const kCourses[] = {"Snow Jam", "Metro-City", "Ruthless Ridge", "Intimidator", "Gravitude",
+                                               "R&B", "Style Mile", "Kick Doubt", "Crow's Nest", "The Junction"};
+        static const char* const kEvents[] = {"race", "race", "race", "race", "race", "slopestyle", "slopestyle",
+                                              "slopestyle", "bigair", "superpipe"};
+        static const int kLocations[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 11};
+        bool you = !name || !name[0] || !strcmp(name, kYouName);
+        int fake = -1, seed = 0;
+        for (int i = 0; !you && i < kNumFakes; i++)
+            if (!strcmp(name, kFakes[i].name))
+                fake = i;
+        for (int i = 0; !you && fake < 0 && i < kNumBoardNames; i++)
+            if (!strcmp(name, kBoardNames[i]))
+                seed = 100 + i;
+        if (!you && fake < 0 && !seed)
+            return kPcHubLobbyNotFound;
+        p->known = true;
+        p->you = you;
+        snprintf(p->name, sizeof p->name, "%s", you ? kYouName : name);
+        p->level = you ? level : fake >= 0 ? kFakes[fake].level : 4 + seed % 37;
+        p->mainCharacter = you ? PcHubGetRiders().rank[0].character : fake >= 0 ? kFakes[fake].ranks[0] : seed % 10;
+        snprintf(p->memberSince, sizeof p->memberSince, "2026-12-%02d", you ? 7 : 1 + (fake >= 0 ? fake : seed) % 9);
+        p->ranksKnown = true;
+        snprintf(p->season, sizeof p->season, "Alpha");
+        p->seasonRiders[0] = 23, p->seasonRiders[1] = 7;    // Showoff: "ranks among 7 riders"
+        if (you) {
+            ownLooks(p->title, sizeof p->title, p->frame, sizeof p->frame);
+            p->intoLevel = intoLevel, p->levelXp = PcHubLevelXp(level);
+            p->xp = intoLevel;
+            for (int l = 1; l < level; l++)
+                p->xp += PcHubLevelXp(l);
+            p->nextLevel = level < 5 ? 5 : (level / 10 + 1) * 10;
+            snprintf(p->nextUnlock, sizeof p->nextUnlock, "%s", level < 5 ? "Ranked" : level < 10 ? "Regular"
+                     : level < 20 ? "Shredder" : "Local");
+            for (int l = 0; l < kPcHubLadders; l++) {
+                PcHubRank& r = p->ranks[l];
+                if (level < kPcHubRankedGate) {
+                    r.state = kPcHubRankLocked;
+                } else if (rankRp[l] < 0) {
+                    r.state = kPcHubRankPlacement, r.played = placement, r.of = 5, r.matches = placement;
+                } else {
+                    r.state = kPcHubRankRanked;
+                    RankLabel(rankRp[l], r.label, sizeof r.label);
+                    r.rp = rankRp[l], r.inDivision = rankRp[l] % 100, r.matches = 14, r.wins = 4;
+                    RankLabel(rankRp[l] > 960 ? rankRp[l] : 960, r.peak, sizeof r.peak);
+                }
+            }
+            p->hidden = prefHidden;
+            unsigned int left = cooldownUntil && (int)(cooldownUntil - now) > 0 ? cooldownUntil - now : 0;
+            p->cooldownS = (int)((left + 999) / 1000);
+            snprintf(p->cooldownWhy, sizeof p->cooldownWhy, "%s", left ? "leave" : "");
+            static const char* const kOwnTitles[] = {"fresh-tracks", "rookie", "regular", "alpha-tester", "century"};
+            for (int i = 0; i < 5; i++)
+                if ((i != 1 || level >= 5) && (i != 2 || level >= 10))
+                    snprintf(p->titles[p->titleCount++], sizeof p->titles[0], "%s", kOwnTitles[i]);
+            if (level >= 10)
+                snprintf(p->frames[p->frameCount++], sizeof p->frames[0], "powder");
+            snprintf(p->frames[p->frameCount++], sizeof p->frames[0], "plain");
+            p->prefHidden = prefHidden;
+            snprintf(p->prefTitle, sizeof p->prefTitle, "%s", prefTitle);
+            snprintf(p->prefFrame, sizeof p->prefFrame, "%s", prefFrame);
+        } else {
+            static const char* const kTitlesOf[] = {"Regular", "Shredder", "Rookie", "Fresh Tracks", "Ripper",
+                                                    "Century"};
+            static const char* const kFramesOf[] = {"powder", "ice", "plain", "plain", "aurora", "powder"};
+            int k = fake >= 0 ? fake : seed % kNumFakes;
+            snprintf(p->title, sizeof p->title, "%s", kTitlesOf[k]);
+            snprintf(p->frame, sizeof p->frame, "%s", kFramesOf[k]);
+            FakeRank(kFakeRanks[k][0], p->level, &p->ranks[0]);
+            FakeRank(kFakeRanks[k][1], p->level, &p->ranks[1]);
+            p->hidden = profiles == 1 || (profiles == 0 && fake != 1);
+        }
+        int recs = you ? 5 : 2 + (fake >= 0 ? fake : seed) % 3;
+        static const struct {
+            const char* board;
+            int rank, entries, value;
+            bool time;
+        } kTop[] = {{"slopestyle-ass1", 1, 12, 48250, false}, {"bigair-aba1", 1, 1, 31800, false},
+                    {"race-ara1", 3, 34, 118000, true},      {"superpipe-bhp1", 9, 9, 22400, false},
+                    {"race-bra2", 27, 41, 131500, true}};
+        for (int i = 0; i < recs; i++) {
+            PcHubProfileRecord& r = p->records[p->recordCount++];
+            snprintf(r.board, sizeof r.board, "%s", kTop[i].board);
+            r.rank = kTop[i].rank + (you ? 0 : 1), r.entries = kTop[i].entries + 1, r.value = kTop[i].value;
+            r.time = kTop[i].time;
+        }
+        p->recordsTotal = recs + (you ? 1 : 0);
+        if (p->hidden && !you)
+            return 0;                       // the totals, courses and matches stay private
+        p->statsKnown = true;
+        int s = you ? 0 : fake >= 0 ? fake + 1 : seed;
+        p->races = 142 - 17 * (s % 5), p->heats = p->races + 26, p->finished = p->races - 11;
+        p->wins = 22 + s % 7, p->podiums = 61 - s % 9, p->rideMinutes = 1290 - 40 * (s % 6);
+        p->freeRideMinutes = 240, p->courses = 10;
+        snprintf(p->favourite, sizeof p->favourite, "Snow Jam (race)");
+        for (int i = 0; i < 10; i++) {
+            PcHubProfileCourse& c = p->courseList[p->courseCount++];
+            snprintf(c.title, sizeof c.title, "%s", kCourses[i]);
+            snprintf(c.event, sizeof c.event, "%s", kEvents[i]);
+            c.location = kLocations[i], c.pack = -1;
+            c.races = 31 - 3 * i + (i * 7 + s) % 5, c.finished = c.races - 1, c.wins = (c.races * (s + 3)) % 9;
+            c.podiums = c.wins + 3, c.minutes = 40 + (i * 37 + s * 11) % 90;
+            bool time = !strcmp(kEvents[i], "race");
+            c.best = time ? 112000 + 2300 * i : 21000 + 3100 * i, c.bestTime = time;
+            c.bestRank = 1 + (i * 5 + s) % 14, c.bestEntries = 15 + i;
+        }
+        for (int i = 0; i < 10; i++) {
+            PcHubProfileMatch& m = p->matches[p->matchCount++];
+            int ci = (i * 3) % 10;
+            snprintf(m.title, sizeof m.title, "%s", kCourses[ci]);
+            snprintf(m.event, sizeof m.event, "%s", kEvents[ci]);
+            snprintf(m.format, sizeof m.format, "%s", strcmp(kEvents[ci], "race") ? (i % 2 ? "showoff" : "jam") : "");
+            snprintf(m.at, sizeof m.at, "2026-12-%02d", 16 - i / 3);
+            m.ranked = i % 3 != 2;
+            m.place = 1 + (i * 2 + s) % 6, m.humans = 2 + i % 5, m.riders = 6;
+            bool time = !strcmp(kEvents[ci], "race");
+            m.value = time ? 118000 + 1700 * i : 30000 + 900 * i, m.time = time;
+            m.rpChange = m.rpPlace = m.rpCatchUp = kPcHubNoChange;
+            if (m.ranked && i > 0) {
+                m.rpPlace = m.place <= 2 ? 14 : m.place <= 4 ? 2 : -12;
+                m.rpCatchUp = 6 - i % 4;
+                m.rpChange = m.rpPlace + m.rpCatchUp;
+            }
+            m.xp = you ? 180 + 31 * (i % 5) : -1;
+        }
+        return 0;
+    }
+
     // ---- requests ----
     virtual void send(const PcHubRequest& r)
     {
@@ -457,6 +726,10 @@ struct FakeBackend : public PcHubBackend {
             at(100, kActReply, 0, &r);
             break;
         case kPcHubReqQueue:
+            if (r.ranked) {                 // round R3: a ranked search (RANKED.md 4.1)
+                rankedSearch(r);
+                break;
+            }
             if (error == kPcHubDataMismatch || error == kPcHubMaintenance || queue.state != kPcHubQueueIdle) {
                 at(300, kActReply, 0, &r, queue.state != kPcHubQueueIdle ? kPcHubNotAllowed : error);
                 break;
@@ -597,6 +870,29 @@ struct FakeBackend : public PcHubBackend {
         case kPcHubReqRejoin:
             at(100, kActReply, 0, &r, kPcHubNotAllowed);    // round H3: the Fake runs no races to rejoin
             break;
+        case kPcHubReqProfile:                              // round R3: the made-up profiles
+            at(recordsSlow ? 3000 : 250, kActProfile, 0, &r, error == kPcHubUnreachable ? error : 0);
+            break;
+        case kPcHubReqProfilePrefs:
+            if (r.flag >= 0)
+                prefHidden = r.flag != 0;
+            if (strcmp(r.title, "-") != 0)
+                snprintf(prefTitle, sizeof prefTitle, "%s", r.title);
+            if (strcmp(r.frame, "-") != 0)
+                snprintf(prefFrame, sizeof prefFrame, "%s", r.frame);
+            at(150, kActReply, 0, &r);
+            break;
+        case kPcHubReqQueueUnranked:                        // round R3: the unranked offer taken: Quick Match's
+            if (!queue.ranked || !queue.unrankedOffer) {
+                at(100, kActReply, 0, &r, kPcHubNotAllowed);
+                break;
+            }
+            at(100, kActReply, 0, &r);
+            queue.ranked = false;
+            queue.count = 2;
+            queue.members[1] = Member(0);
+            queueMatch();
+            break;
         case kPcHubReqRecords:                              // round LB3: the made-up records
         case kPcHubReqBoard:
         case kPcHubReqBests:
@@ -620,6 +916,83 @@ struct FakeBackend : public PcHubBackend {
         }
     }
 
+    /** Round R3: a ranked search (ranked:KIND's refusals; else counts, never names). */
+    void rankedSearch(const PcHubRequest& r)
+    {
+        int ladder = r.ranked - 1;
+        int err = 0;
+        const char* why = 0;
+        if (rankedScript & kRkOff)
+            err = kPcHubRankedOff, why = "Ranked is off on this service.";
+        else if (level < kPcHubRankedGate)
+            err = kPcHubRankedLocked, why = "Ranked opens at level 5.";
+        else if (cooldownUntil && (int)(cooldownUntil - now) > 0)
+            err = kPcHubRankedCooldown, why = "You left a ranked match: ranked opens again soon.";
+        else if ((rankedScript & kRkCooldown) && !cooldownUntil) {
+            cooldownUntil = now + 280000;   // a 4:40 cooldown, as a left match leaves
+            err = kPcHubRankedCooldown, why = "You left a ranked match: ranked opens again soon.";
+        } else if (r.name[0] && (rankedScript & kRkPartner))
+            err = kPcHubDuoRefused, why = "Your duo partner is below ranked's level.";
+        else if (queue.state != kPcHubQueueIdle && !queue.ranked)
+            drop(kActQueueTick), drop(kActAiFill);      // from Quick Match's search to the ranked one
+        if (err) {
+            HostLog("hub", "fake: ranked search refused: %s", why);
+            at(200, kActReply, 0, &r, err);
+            return;
+        }
+        rankedReq = r;
+        memset(&queue, 0, sizeof queue);
+        queue.state = kPcHubQueueSearching;
+        queue.ticket = ++ticket;
+        queue.ranked = true;
+        queue.ladder = ladder;
+        queue.needed = ladder == kPcHubLadderShowoff ? 2 : kPcHubSlots;
+        queue.found = r.name[0] ? 2 : 1;
+        queue.duo = r.name[0] != 0;
+        queue.windowRp = 240;
+        queue.earlyStartInMs = -1;
+        queue.aiFillInMs = ladder == kPcHubLadderShowoff ? -1 : 60000;
+        if (rankRp[ladder] >= 0)
+            RankLabel(rankRp[ladder], queue.rankLabel, sizeof queue.rankLabel);
+        else
+            queue.rankPlayed = placement, queue.rankOf = 5;
+        queueStart = now;
+        at(200, kActReply, 0, &r);
+        at(0, kActQueueTick, 0);
+        if (queue.duo && (rankedScript & kRkDuoLeft))
+            at(6000, kActDuoLeft, 0);
+    }
+
+    /** Round R3: a ranked search's second (RANKED.md 4.1): riders found, the window, the early start, the offer. */
+    void rankedTick()
+    {
+        queue.elapsedMs = (int)(now - queueStart);
+        int cap = (rankedScript & kRkOffer) ? 2 : queue.needed;
+        if (queue.elapsedMs >= everyMs * queue.found && queue.found < cap) {
+            queue.found++;
+            HostLog("hub", "fake: ranked search: %d of %d found", queue.found, queue.needed);
+        }
+        queue.windowRp = queue.elapsedMs >= 20000 ? -1 : 240 + 120 * (queue.elapsedMs / 3000);
+        if (queue.aiFillInMs >= 0)
+            queue.aiFillInMs = 60000 - queue.elapsedMs > 0 ? 60000 - queue.elapsedMs : 0;
+        queue.unrankedOffer = (rankedScript & kRkOffer) && queue.elapsedMs >= 6000;
+        bool early = queue.ladder == kPcHubLadderRace && queue.found >= 3 && queue.elapsedMs >= 5000;
+        if (early && queue.earlyStartInMs < 0)
+            queue.earlyStartInMs = 15000;
+        else if (queue.earlyStartInMs > 0)
+            queue.earlyStartInMs = queue.earlyStartInMs > 1000 ? queue.earlyStartInMs - 1000 : 0;
+        pushQueue = true;
+        if (queue.found >= queue.needed || queue.earlyStartInMs == 0) {
+            queue.count = 1;
+            queue.members[0] = You(rankedReq.riders);
+            for (int i = 1; i < queue.found && i < kPcHubSlots; i++)
+                queue.members[queue.count++] = Member(i - 1);
+            queueMatch();
+        } else {
+            at(1000, kActQueueTick, 0);
+        }
+    }
+
     // ---- round H2: results and the Race Again vote (race:S) ----
 
     /** Made-up standings of the raced match: its riders in a fixed shuffle, times 1:58 + 2.3 s a place (gap:S). */
@@ -631,8 +1004,12 @@ struct FakeBackend : public PcHubBackend {
         r.raceId = 500 + lastMatch.id;
         r.fromLobby = fromLobby;
         r.track = lastMatch.track;
-        for (int p = 0; p < lastMatch.count && p < kPcHubSlots; p++) {
-            int slot = kOrder[p] < lastMatch.count ? kOrder[p] : p;
+        int order[kPcHubSlots], n = 0;      // (round R3: kOrder's slots that exist: a Showoff's two)
+        for (int k = 0; k < kPcHubSlots; k++)
+            if (kOrder[k] < lastMatch.count)
+                order[n++] = kOrder[k];
+        for (int p = 0; p < lastMatch.count && p < n; p++) {
+            int slot = order[p];
             const PcHubMember& m = lastMatch.riders[slot];
             PcHubStanding& st = r.riders[r.count++];
             st.place = p + 1;
@@ -651,8 +1028,14 @@ struct FakeBackend : public PcHubBackend {
             }
         }
         PcHubBoardIdOf(r.track, kPcHubFormatNone, r.board, sizeof r.board);     // round LB3: its board
+        resultsRanked(&r);                  // round R3: the levels, the rank lines, your XP
         out.results(r);
-        if (fromLobby)
+        if (lastMatch.ranked && (rankedScript & kRkCalledOff)) {
+            rankedScript &= ~(unsigned int)kRkCalledOff;    // once: back in the search, which then finds a match
+            rankedSearch(rankedReq);
+            return;
+        }
+        if (fromLobby || lastMatch.ranked)  // (round R3: no Race Again after a ranked match: RANKED.md 3.6)
             return;
         memset(&voteState, 0, sizeof voteState);
         voteState.open = true;
@@ -666,6 +1049,127 @@ struct FakeBackend : public PcHubBackend {
                 at(2000 * ++n, kActVoteYes, lastMatch.riders[i].id);
         at(20000, kActVoteClose, 0);
         sendVote(out);
+    }
+
+    /** Round R3: XP as the service gives it (ride, finish, beat, match; a ranked match's x1.25), levels up. */
+    void gainXp(PcHubXpGain* x, bool ranked)
+    {
+        static const struct {
+            const char* why;
+            int xp;
+        } kLines[] = {{"ride", 140}, {"finish", 42}, {"beat", 40}, {"match", 50}, {"day_first", 10}};
+        memset(x, 0, sizeof *x);
+        x->known = true;
+        for (unsigned i = 0; i < sizeof kLines / sizeof kLines[0]; i++) {
+            PcHubXpLine& l = x->lines[x->lineCount++];
+            snprintf(l.why, sizeof l.why, "%s", kLines[i].why);
+            l.xp = ranked && i < 4 ? kLines[i].xp * 5 / 4 : kLines[i].xp;
+            x->gained += l.xp;
+        }
+        intoLevel += x->gained;
+        while (intoLevel >= PcHubLevelXp(level)) {
+            intoLevel -= PcHubLevelXp(level);
+            level++;
+            x->levelUp = true;
+            static const struct {
+                int level;
+                const char* kind;
+                const char* name;
+            } kUnlocks[] = {{5, "title", "Rookie"}, {10, "title", "Regular"}, {10, "frame", "Powder"},
+                            {15, "banner", "Banner 6"}, {20, "title", "Shredder"}, {20, "frame", "Ice"}};
+            for (unsigned i = 0; i < sizeof kUnlocks / sizeof kUnlocks[0]; i++)
+                if (kUnlocks[i].level == level && x->unlockCount < kPcHubUnlocksMax) {
+                    snprintf(x->unlocked[x->unlockCount].kind, sizeof x->unlocked[0].kind, "%s", kUnlocks[i].kind);
+                    snprintf(x->unlocked[x->unlockCount++].name, sizeof x->unlocked[0].name, "%s", kUnlocks[i].name);
+                }
+        }
+        x->level = level;
+        x->intoLevel = intoLevel;
+        x->levelXp = PcHubLevelXp(level);
+    }
+
+    /** Round R3: the results' levels and XP; a ranked match's block and rank lines (ranked:KIND). */
+    void resultsRanked(PcHubLastRace* r)
+    {
+        for (int i = 0; i < r->count; i++) {
+            PcHubStanding& s = r->riders[i];
+            if (s.id > 0)
+                s.level = s.you ? level : kFakes[(s.id - 2000) % kNumFakes].level;
+        }
+        bool ranked = lastMatch.ranked, off = ranked && (rankedScript & kRkCalledOff);
+        if (off) {                          // called off: no standings, not rated
+            r->outcome = kPcHubRaceCalledOff;
+            r->count = 0;
+        }
+        if (!off && !(ranked && (rankedScript & kRkNoShow))) {  // (a no-show rode nothing: no XP)
+            gainXp(&r->xp, ranked);
+            for (int i = 0; i < r->count; i++)
+                if (r->riders[i].you)
+                    r->riders[i].level = level;
+        }
+        if (!ranked)
+            return;
+        int lad = lastMatch.ladder;
+        r->ranked = true;
+        r->ladder = lad;
+        r->rated = !off;
+        snprintf(r->why, sizeof r->why, "%s", off ? "called off" : "");
+        for (int i = 0; !off && i < r->count; i++) {
+            PcHubStanding& s = r->riders[i];
+            if (s.id <= 0)
+                continue;
+            PcHubLadderLine& l = s.ladder;
+            l.known = true;
+            l.change = l.place = l.catchUp = kPcHubNoChange;
+            if (s.you && (rankedScript & kRkNoShow)) {
+                l.noShow = true;
+                if (rankRp[lad] >= 0) {
+                    rankRp[lad] -= 20;
+                    l.change = -20;
+                    l.rp = rankRp[lad];
+                }
+                cooldownUntil = now + 280000;
+                continue;
+            }
+            if (s.you && rankRp[lad] < 0) {             // your placement
+                if (rankedScript & kRkPlaced)
+                    placement = 4;
+                placement++;
+                l.played = placement < 5 ? placement : 5, l.of = 5;
+                if (placement >= 5) {
+                    rankRp[lad] = 742;
+                    RankLabel(742, l.label, sizeof l.label);
+                    l.rp = 742;
+                    l.placedNow = true;
+                }
+                continue;
+            }
+            if (s.you) {
+                int before = rankRp[lad];
+                RankLabel(before, l.before, sizeof l.before);
+                int after = (rankedScript & kRkDemote) ? (before / 100) * 100 - 9 : before + 20;
+                rankRp[lad] = after;
+                RankLabel(after, l.label, sizeof l.label);
+                l.rp = after, l.change = after - before;
+                l.place = (rankedScript & kRkDemote) ? -24 : 14, l.catchUp = l.change - l.place;
+                l.promoted = after / 100 > before / 100;
+                l.demoted = after / 100 < before / 100;
+                continue;
+            }
+            int k = 0;
+            while (k < kNumFakes && strcmp(kFakes[k].name, s.name))
+                k++;
+            const char* w = k < kNumFakes ? kFakeRanks[k][lad] : "";
+            if ((w[0] == 'P' && w[1] >= '0' && w[1] <= '9') || !w[0]) {
+                l.played = (w[0] ? atoi(w + 1) : 0) + 1, l.of = 5;
+            } else {
+                snprintf(l.label, sizeof l.label, "%s", w);
+                snprintf(l.before, sizeof l.before, "%s", w);
+                l.change = s.place <= 2 ? 12 + s.place : s.place <= 4 ? 3 - s.place : -6 - s.place;
+                l.place = l.change - 2, l.catchUp = 2;
+                l.rp = LabelRp(w) + l.change;   // (the division's middle: no promotion in the made-up lines)
+            }
+        }
     }
 
     /** The vote to the client, with the yes voters (lastMatch's again flags). */
@@ -733,7 +1237,25 @@ struct FakeBackend : public PcHubBackend {
         match.startsInMs = 5000;
         for (int i = 0; i < queue.count; i++)
             match.riders[match.count++] = queue.members[i];
-        while (match.count < kPcHubSlots) {
+        match.ranked = queue.ranked;        // round R3: a ranked match: each human's rank in the line-up
+        match.ladder = queue.ladder;
+        for (int i = 0; match.ranked && i < match.count; i++) {
+            PcHubMember& m = match.riders[i];
+            int k = 0;
+            while (k < kNumFakes && strcmp(kFakes[k].name, m.name))
+                k++;
+            const char* w = m.you || k >= kNumFakes ? "" : kFakeRanks[k][match.ladder];
+            if (m.you && rankRp[match.ladder] >= 0)
+                RankLabel(rankRp[match.ladder], m.rank, sizeof m.rank);
+            else if (m.you)
+                snprintf(m.rank, sizeof m.rank, "Placement %d/5", placement);
+            else if (w[0] == 'P' && w[1] >= '0' && w[1] <= '9')
+                snprintf(m.rank, sizeof m.rank, "Placement %s/5", w + 1);
+            else
+                snprintf(m.rank, sizeof m.rank, "%s", w[0] ? w : "Placement 0/5");
+        }
+        int total = match.ranked && match.ladder == kPcHubLadderShowoff ? match.count : kPcHubSlots;
+        while (match.count < total) {
             PcHubMember& ai = match.riders[match.count++];
             memset(&ai, 0, sizeof ai);
             ai.id = -1;
@@ -819,6 +1341,7 @@ struct FakeBackend : public PcHubBackend {
             if (!a.error && error != kPcHubUnreachable) {
                 PcHubMe m;
                 memset(&m, 0, sizeof m);
+                m.level = level;            // round R3
                 m.id = kYouId;
                 snprintf(m.name, sizeof m.name, "%s", kYouName);
                 m.nameSet = true;                           // round H5: the Fake is signed in, named
@@ -831,6 +1354,10 @@ struct FakeBackend : public PcHubBackend {
         case kActQueueTick:
             if (queue.state != kPcHubQueueSearching)
                 break;
+            if (queue.ranked) {             // round R3
+                rankedTick();
+                break;
+            }
             queue.elapsedMs = (int)(now - queueStart);
             if (queue.aiFillInMs >= 0)
                 queue.aiFillInMs = (fillAi ? fillAiMs : 60000) - queue.elapsedMs;
@@ -899,6 +1426,24 @@ struct FakeBackend : public PcHubBackend {
             break;
         case kActRecords:
             recordsAnswer(a.req, out);
+            break;
+        case kActProfile: {                 // round R3
+            PcHubProfile p;
+            int err = a.error ? a.error : makeProfile(a.req.name, &p);
+            if (!err)
+                out.profile(p);
+            out.reply(a.req, err, err == kPcHubLobbyNotFound ? "No such rider." : 0);
+            break;
+        }
+        case kActDuoLeft:
+            if (queue.ranked && queue.duo && queue.state == kPcHubQueueSearching) {
+                drop(kActQueueTick);
+                memset(&queue, 0, sizeof queue);
+                snprintf(queue.reason, sizeof queue.reason, "duo_left");
+                snprintf(queue.message, sizeof queue.message, "Your duo partner left the search. Search again alone, "
+                         "or as a duo when both are ready.");
+                pushQueue = true;
+            }
             break;
         case kActVoteClose:
             if (voteState.open) {

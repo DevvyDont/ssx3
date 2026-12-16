@@ -80,6 +80,8 @@ int PcHubUiCoursePicture(int location, const char* engine, float uv[4]);
 const char* PcHubLocationName(int location);
 /** Round OL1b: 1 once after the test step open:@p name (SSX3_HUB_TEST: the lobby opens that sheet), else 0. */
 int PcHubTestOpen(const char* name);
+/** Round R3: 1 once after the test step open:@p name:ARG, with ARG in @p arg (open:rider:NAME: a profile sheet). */
+int PcHubTestOpenArg(const char* name, char* arg, int size);
 /** Round UX2: whether SSX3_HUB_TEST still has a name:NAME step to run (sign-in then opens no keyboard by itself). */
 int PcHubTestNaming(void);
 /** The empty level / progress slot (HUB.md section 11) at (@p cx, @p cy). */
@@ -89,6 +91,32 @@ float PcHubUiBadge(float x, float cy, const char* text, unsigned int fill, unsig
 /** A button (the lobby's Ready / Start, the dialogs' look): focusable @p id. @return its state */
 PcUiItemState PcHubUiButton(const char* id, const PcUiRect& r, const char* text, int flags, const char* help,
                             bool primary, float a);
+
+// ---- round R3: the Profile view (pc/hub/hubprofile.cpp; HUB.md section 53) ----
+/** The level hexagon in frame @p frame's colours ("plain", "powder" ...; 0: plain), the level's number in it. */
+void PcHubUiLevelFrame(float cx, float cy, float radius, int level, const char* frame, float a);
+/** A rank chip ("Gold II +20": the change green or red; @p change kPcHubNoChange: the label alone, "Placement 3/5")
+ *  at (@p x, @p cy) in its tier's colour. @return its width */
+float PcHubUiRankChip(float x, float cy, const char* label, int change, float a);
+/** PcHubUiRankChip's width. */
+float PcHubUiRankChipWidth(const char* label, int change);
+/** What the Profile tab asks its screen to do (PcHubProfileTab's return). */
+enum PcHubProfileAction { kPcHubProfileNone = 0, kPcHubProfileSignOut = 1 };
+/** The Profile tab (your own: every section) in @p area; @p over: a sheet or dialog is up (no keys). @return the
+ *  action (PcHubProfileAction) */
+int PcHubProfileTab(const PcUiRect& area, float in, bool over);
+/** The Profile tab's prompts (Select, Order, Matches). @return their count */
+int PcHubProfileTabPrompts(int* actions, const char** labels, int max);
+/** 1 when the tab's Back belongs to it (a match's detail is open): the screen leaves Back to it. */
+bool PcHubProfileTabBack(void);
+/** Opens rider @p name's profile sheet (0 / "": yours) over the screen; @p why for the log. */
+void PcHubProfileSheetOpen(const char* name, const char* why);
+/** 1 while the profile sheet is up. */
+int PcHubProfileSheetShown(void);
+/** The profile sheet over the screen (a layer; Back closes it): a screen calls it last. @return 1 while it is up */
+int PcHubProfileSheetBuild(void);
+/** The sheet's prompts (Select, Order, Close). @return their count */
+int PcHubProfileSheetPrompts(int* actions, const char** labels, int max);
 
 // ---- round LB3: the Records view (pc/hub/hubrecords.cpp; HUB.md section 41) ----
 /**

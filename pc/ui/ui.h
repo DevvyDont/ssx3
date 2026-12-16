@@ -213,6 +213,11 @@ void PcUiToast(const char* text, int tone);
  *  lifts it above that). */
 void PcUiToastBottom(float y);
 /**
+ * Round R3: 1 while a toast shows (or waits for its first frame), with its tone in @p tone (may be 0); else 0. The
+ * hub's toast queue (PcHubToast) gives pc/ui the next one only once this reads 0.
+ */
+int PcUiToastShowing(int* tone);
+/**
  * A dialog: a centred sheet over a dimmed screen with @p title, the wrapped @p body and @p n (1 .. 3) buttons in a
  * row, the safe one first and the primary last; @p def is focused when it opens. Call it every frame while it is
  * open (its own layer: the screen's items take no input). Back chooses button 0. @return the button chosen this

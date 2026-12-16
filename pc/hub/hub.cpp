@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "hub.h"
 #include "hubstore.h"
@@ -54,6 +55,10 @@ const char* const kErrors[kPcHubErrorCount] = {
     "The code expired. Start again for a new one.",
     "Sign-in was declined.",
     "The records are off right now.",
+    "Ranked opens at a higher level.",
+    "You left a ranked match: ranked opens again soon.",
+    "Ranked is off right now.",
+    "Your duo partner can't search ranked now.",
 };
 
 enum { kBoardSlots = 8 };           ///< round LB3: the boards the client keeps (the last ones read)
@@ -63,6 +68,27 @@ struct BoardSlot {
     PcHubBoard b;                   ///< b.id names the slot ("": free)
     PcHubReadState st;
     unsigned int used;              ///< the slot clock at its last use (the least recently used goes first)
+};
+
+enum { kProfileSlots = 3 };         ///< round R3: the profiles the client keeps (slot 0 yours, then the last two)
+
+/** Round R3: a profile the client keeps: its last answer and its read's state. */
+struct ProfileSlot {
+    char name[kPcHubNameMax];       ///< the rider ("" in slot 0: yours; "" elsewhere: free)
+    PcHubProfile p;
+    PcHubReadState st;
+    unsigned int used;              ///< the slot clock at its last use
+    unsigned int cooldownEnds;      ///< slot 0: PcHubNowMs when the ranked cooldown ends (0: none)
+};
+
+enum { kToastsMax = 12 };           ///< round R3: the toast queue's room
+
+/** Round R3: a toast waiting (PcHubToast). */
+struct Toast {
+    char text[120];
+    char key[24];
+    int kind, tone;
+    unsigned int at, ttl;           ///< queued at (PcHubNowMs), dropped once older than ttl
 };
 
 /** The client: the model and the event queue (the back end's sink). */
@@ -96,6 +122,37 @@ struct Client : public PcHubSink {
     PcHubReadState boardsSt_, bestsSt_;
     BoardSlot slots_[kBoardSlots];
     unsigned int slotClock;
+    ProfileSlot profiles_[kProfileSlots];   ///< round R3: yours (slot 0) and the last two others'
+    Toast toasts_[kToastsMax];      ///< round R3: the toast queue (PcHubToast)
+    int toastCount;
+    int socialFolded;               ///< social toasts folded into one "N more" line (S3)
+
+    /** Round R3: @p name is you (0, "", or your rider name, case-blind). */
+    bool isMe(const char* name) const
+    {
+        return !name || !name[0] || (me_.name[0] && !strcasecmp(name, me_.name));
+    }
+    /** Round R3: profile @p name's slot; @p make: the least recently used other one becomes its. @return it, or 0 */
+    ProfileSlot* profileSlot(const char* name, bool make)
+    {
+        if (isMe(name))
+            return &profiles_[0];
+        ProfileSlot* lru = &profiles_[1];
+        for (int i = 1; i < kProfileSlots; i++) {
+            if (profiles_[i].name[0] && !strcasecmp(profiles_[i].name, name)) {
+                profiles_[i].used = ++slotClock;
+                return &profiles_[i];
+            }
+            if (profiles_[i].used < lru->used)
+                lru = &profiles_[i];
+        }
+        if (!make)
+            return 0;
+        memset(lru, 0, sizeof *lru);
+        snprintf(lru->name, sizeof lru->name, "%s", name);
+        lru->used = ++slotClock;
+        return lru;
+    }
 
     /** Round LB3: board @p id's slot; @p make: the least recently used one becomes its. @return it, or 0 */
     BoardSlot* slot(const char* id, bool make)
@@ -172,6 +229,21 @@ struct Client : public PcHubSink {
         }
         if (req.kind == kPcHubReqRecords || req.kind == kPcHubReqBoard || req.kind == kPcHubReqBests)
             recordsReply(req, error, text);
+        if (req.kind == kPcHubReqProfile) {     // round R3: a profile read's state (its data came just before)
+            ProfileSlot* s = profileSlot(req.name, false);
+            if (s) {
+                s->st.busy = false;
+                s->st.error = error;
+                s->st.at = PcHubNowMs();
+                snprintf(s->st.text, sizeof s->st.text, "%s",
+                         error ? (text && text[0] ? text : PcHubErrorText(error)) : "");
+                add(kPcHubProfileChanged, req.id, req.kind, error, req.name);
+            }
+        }
+        if (req.kind == kPcHubReqProfilePrefs && !error)
+            PcHubProfileFetch(0, true);         // round R3: your profile as the change left it
+        if (req.kind == kPcHubReqQueue && req.ranked && error == kPcHubRankedCooldown)
+            PcHubProfileFetch(0, true);         // round R3: the cooldown's end (your profile's private part)
         add(kPcHubReply, req.id, req.kind, error, text && text[0] ? text : PcHubErrorText(error));
         if (over)
             PcHubRequestMe();           // and the account's own state again
@@ -208,6 +280,16 @@ struct Client : public PcHubSink {
     }
     virtual void queue(const PcHubQueue& q)
     {
+        if (q.ranked && (q.state != queue_.state || q.found != queue_.found || !queue_.ranked))
+            HostLog("hub", "queue: ranked %s: %s, %d of %d found, window %d RP, early start %d ms%s%s",
+                    q.ladder == kPcHubLadderShowoff ? "showoff" : "race",
+                    q.state == kPcHubQueueSearching ? "searching" : q.state == kPcHubQueueFound ? "found" : "idle",
+                    q.found, q.needed, q.windowRp, q.earlyStartInMs, q.duo ? ", a duo" : "",
+                    q.unrankedOffer ? ", the unranked offer" : "");
+        if (q.state == kPcHubQueueIdle && q.reason[0]) {   // round R3: a duo's partner left: the search ended
+            HostLog("hub", "queue: idle (%s): %s", q.reason, q.message);
+            PcHubToast(q.message[0] ? q.message : "The search ended.", kPcHubToastError, kPcUiToneBad, 0, "queue");
+        }
         queue_ = q;
         add(kPcHubQueueChanged, 0, 0, 0, 0);
     }
@@ -248,6 +330,7 @@ struct Client : public PcHubSink {
                     PcHubCharacterName(r.riders[i].character), r.riders[i].finished ? "" : " (did not finish)",
                     r.riders[i].autoRode ? " AUTO" : "", r.riders[i].scoreFrozen ? " (score frozen)" : "", board);
         }
+        rankedResults(r);               // round R3: the rank lines, your XP, and their toasts
         add(kPcHubResultsChanged, 0, 0, 0, r.track.title);
         if (r.board[0]) {               // round LB3: its board, your bests and the index: read again when next shown
             BoardSlot* s = slot(r.board, false);
@@ -267,6 +350,89 @@ struct Client : public PcHubSink {
             add(kPcHubMeChanged, 0, 0, 0, me_.name);
         }
         PcHubRaceOver(last_);           // round H6: a hand-off still waiting for this race ends (the popup's words)
+    }
+    /** Round R3: race.results' rank lines and XP in the log, your profile due, the toasts queued (RANKED.md 6.3). */
+    void rankedResults(const PcHubLastRace& r)
+    {
+        const PcHubStanding* mine = 0;
+        for (int i = 0; i < r.count; i++) {
+            const PcHubLadderLine& l = r.riders[i].ladder;
+            if (r.riders[i].you)
+                mine = &r.riders[i];
+            if (!l.known)
+                continue;
+            char line[96];
+            if (l.noShow)
+                snprintf(line, sizeof line, "a no-show%s", l.change != kPcHubNoChange ? " (RP lost)" : "");
+            else if (l.label[0])
+                snprintf(line, sizeof line, "%s %d RP (%+d: place %+d, catch-up %+d)%s%s%s", l.label, l.rp,
+                         l.change != kPcHubNoChange ? l.change : 0, l.place != kPcHubNoChange ? l.place : 0,
+                         l.catchUp != kPcHubNoChange ? l.catchUp : 0, l.promoted ? ", promoted" : "",
+                         l.demoted ? ", demoted" : "", l.placedNow ? ", placed now" : "");
+            else
+                snprintf(line, sizeof line, "placement %d/%d", l.played, l.of);
+            HostLog("hub", "race.results: ranked: %s level %d: %s", r.riders[i].name, r.riders[i].level, line);
+        }
+        if (r.ranked)
+            HostLog("hub", "race.results: ranked %s: %s", r.ladder == kPcHubLadderShowoff ? "showoff" : "race",
+                    r.rated ? "rated" : r.why[0] ? r.why : "not rated");
+        const PcHubXpGain& x = r.xp;
+        if (x.known) {
+            char lines[160] = "";
+            int k = 0;
+            for (int i = 0; i < x.lineCount && k < (int)sizeof lines - 1; i++)
+                k += snprintf(lines + k, sizeof lines - k, "%s%s %d", i ? ", " : "", x.lines[i].why, x.lines[i].xp);
+            HostLog("hub", "race.results: your XP +%d (%s): level %d%s, %d / %d", x.gained, lines, x.level,
+                    x.levelUp ? " (up)" : "", x.intoLevel, x.levelXp);
+        }
+        if (x.known || r.ranked) {
+            Due(&profiles_[0].st);      // your level and ranks again when next shown
+            for (int i = 1; i < kProfileSlots; i++)
+                Due(&profiles_[i].st);
+        }
+        // the toasts, most important first (RANKED.md 6.3): they wait while you race
+        char text[96];
+        if (x.known && x.levelUp) {
+            snprintf(text, sizeof text, "Level %d", x.level);
+            PcHubToast(text, kPcHubToastResult, kPcUiToneInfo, 0, 0);
+        }
+        for (int i = 0; x.known && i < x.unlockCount; i++) {
+            const PcHubUnlock& u = x.unlocked[i];
+            snprintf(text, sizeof text, "%s unlocked: %s", !strcmp(u.kind, "title") ? "Title"
+                     : !strcmp(u.kind, "frame") ? "Frame" : "Banner", u.name);
+            PcHubToast(text, kPcHubToastResult, kPcUiToneInfo, 0, 0);
+        }
+        const PcHubLadderLine* l = mine ? &mine->ladder : 0;
+        if (l && l->known && l->noShow) {
+            PcHubToast("You missed the start: ranked opens again after a cooldown.", kPcHubToastError, kPcUiToneBad,
+                       0, 0);
+            PcHubProfileFetch(0, true);
+        } else if (l && l->known && l->placedNow && l->label[0]) {
+            snprintf(text, sizeof text, "Placed: %s", l->label);
+            PcHubToast(text, kPcHubToastResult, kPcUiToneInfo, 0, 0);
+        } else if (l && l->known && l->promoted && l->label[0]) {
+            snprintf(text, sizeof text, "Promoted: %s", l->label);
+            PcHubToast(text, kPcHubToastResult, kPcUiToneInfo, 0, 0);
+        }
+        if (r.ranked && r.outcome == kPcHubRaceCalledOff && !(l && l->noShow))
+            PcHubToast("The ranked match was called off: back in the search.", kPcHubToastResult, kPcUiToneNet, 0,
+                       "queue");
+    }
+    virtual void profile(const PcHubProfile& p)
+    {
+        ProfileSlot* s = profileSlot(p.you ? "" : p.name, true);
+        bool busy = s->st.busy;
+        s->p = p;
+        s->st.known = true;
+        s->st.busy = busy;
+        if (s == &profiles_[0])
+            s->cooldownEnds = p.cooldownS > 0 ? PcHubNowMs() + 1000u * (unsigned int)p.cooldownS : 0;
+        HostLog("hub", "profile: %s%s: level %d, race %s, showoff %s, %s, %d course(s), %d match(es)%s", p.name,
+                p.you ? " (you)" : "", p.level, p.ranks[0].label[0] ? p.ranks[0].label : p.ranks[0].of ? "placement"
+                : p.ranks[0].state == kPcHubRankLocked ? "locked" : "unranked", p.ranks[1].label[0] ? p.ranks[1].label
+                : p.ranks[1].of ? "placement" : p.ranks[1].state == kPcHubRankLocked ? "locked" : "unranked",
+                p.hidden ? "hidden" : "shown", p.courseCount, p.matchCount,
+                p.cooldownS > 0 ? ", a ranked cooldown" : "");
     }
     virtual void vote(const PcHubVote& v, const int* yesIds, int yesCount)
     {
@@ -345,6 +511,7 @@ struct Client : public PcHubSink {
             memset(&bests_, 0, sizeof bests_);  // round LB3: the records marked for this account (the index stays)
             memset(&bestsSt_, 0, sizeof bestsSt_);
             memset(slots_, 0, sizeof slots_);
+            memset(profiles_, 0, sizeof profiles_);     // round R3: the profiles read as this account
         }
         add(kPcHubAuthChanged, 0, 0, 0, a.text);
     }
@@ -463,7 +630,7 @@ struct TestDriver {
     unsigned int nextTry;
 };
 TestDriver gTest;
-char gTestOpen[16];                 ///< round OL1b: open:NAME, for the lobby (PcHubTestOpen)
+char gTestOpen[40];                 ///< round OL1b: open:NAME, for the lobby (PcHubTestOpen); R3: open:NAME:ARG
 
 } // namespace
 
@@ -478,6 +645,17 @@ int PcHubTestOpen(const char* name)
         return 0;
     gTestOpen[0] = 0;
     HostLog("hub", "SSX3_HUB_TEST: open:%s", name);
+    return 1;
+}
+
+int PcHubTestOpenArg(const char* name, char* arg, int size)
+{
+    int n = (int)strlen(name);
+    if (strncmp(gTestOpen, name, n) != 0 || gTestOpen[n] != ':')
+        return 0;
+    snprintf(arg, size, "%s", gTestOpen + n + 1);
+    HostLog("hub", "SSX3_HUB_TEST: open:%s", gTestOpen);
+    gTestOpen[0] = 0;
     return 1;
 }
 
@@ -720,6 +898,39 @@ void TestStep()
         else
             HostLog("hub", "SSX3_HUB_TEST: %s: no such action", step);
         done = true;
+    } else if (!strncmp(step, "ranked:", 7)) {
+        // round R3: ranked:race / ranked:showoff (the Ranked tile's search), ranked:race:NAME (a duo's, --test-duos);
+        // waits for the reply, logs it (a refusal too) and goes on
+        if (c.testReq && c.testReplied) {
+            HostLog("hub", "SSX3_HUB_TEST: %s: %s", step, c.testError ? PcHubErrorText(c.testError) : "searching");
+            c.testReq = 0;
+            done = true;
+        } else if (!c.testReq) {
+            char lad[16] = "", duo[kPcHubNameMax] = "";
+            sscanf(step + 7, "%15[a-z]:%12s", lad, duo);
+            c.testReplied = false;
+            c.testReq = PcHubRankedStart(!strcmp(lad, "showoff") ? kPcHubLadderShowoff : kPcHubLadderRace, duo);
+        }
+    } else if (!strcmp(step, "unranked")) {         // round R3: the unranked offer, once the queue makes it
+        if (PcHubGetQueue().unrankedOffer) {
+            PcHubRankedUnranked();
+            done = true;
+        }
+    } else if (!strncmp(step, "profile:", 8)) {     // round R3: profile:NAME (me: yours) read, its answer waited for
+        const char* who = strcmp(step + 8, "me") ? step + 8 : "";
+        const PcHubReadState& st = PcHubProfileState(who);
+        if ((st.known || st.error) && !st.busy) {
+            const PcHubProfile* p = PcHubGetProfile(who);
+            HostLog("hub", "SSX3_HUB_TEST: %s: %s", step, p ? (p->hidden ? "hidden" : "shown") : st.text);
+            done = true;
+        } else if (!st.busy) {
+            PcHubProfileFetch(who, true);
+        }
+    } else if (!strncmp(step, "hide:", 5)) {        // round R3: hide:1 / hide:0, "Hide my stats"
+        PcHubProfileSetPrefs(atoi(step + 5) ? 1 : 0, 0, 0);
+        done = true;
+    } else if (!strcmp(step, "toasts")) {           // round R3: waits until the toast queue is empty
+        done = PcHubToastsWaiting() == 0 && !PcUiToastShowing(0);
     } else if (!strcmp(step, "rejoin")) {
         done = PcHubGetMe().known && PcHubGetMe().activeRace > 0 && PcHubRejoin() > 0;
     } else if (!strcmp(step, "again")) {
@@ -934,6 +1145,10 @@ void TracksSend(Client& c)
     Send(r);
 }
 
+namespace {
+void ToastPump(Client& c);        // round R3: the toast queue (below, with its API)
+}
+
 void PcHubUpdate(void)
 {
     Client& c = Get();
@@ -955,6 +1170,7 @@ void PcHubUpdate(void)
     }
     PcHubRaceFrame();                       // round H2: the hand-off to pc/net, while one runs
     TracksSend(c);
+    ToastPump(c);                           // round R3: the toast queue
     TestStep();
 }
 
@@ -1134,6 +1350,193 @@ const PcHubBest* PcHubBestOf(const char* id)
             return &b.bests[i];
     return 0;
 }
+
+// ---- round R3: profiles and ranked (HUB.md section 53) ----
+
+namespace {
+PcHubReadState gNoProfile;          ///< a profile never asked for
+} // namespace
+
+int PcHubProfileFetch(const char* name, bool force)
+{
+    Client& c = Get();
+    if (!c.isMe(name) && !PcHubNameValid(name, 0, 0))
+        return 0;                       // (names keep to [A-Za-z0-9_-]: the path needs no escaping)
+    ProfileSlot* s = c.profileSlot(name, true);
+    PcHubReadState* st = &s->st;
+    bool answered = st->known || st->error;
+    if (st->busy || (!force && answered && PcHubNowMs() - st->at < (unsigned int)kPcHubRecordsMaxAgeMs))
+        return 0;
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqProfile;
+    snprintf(r.name, sizeof r.name, "%s", c.isMe(name) ? "" : name);
+    st->busy = true;
+    return Send(r);
+}
+
+const PcHubReadState& PcHubProfileState(const char* name)
+{
+    ProfileSlot* s = Get().profileSlot(name, false);
+    return s ? s->st : gNoProfile;
+}
+
+const PcHubProfile* PcHubGetProfile(const char* name)
+{
+    ProfileSlot* s = Get().profileSlot(name, false);
+    return s && s->st.known ? &s->p : 0;
+}
+
+int PcHubProfileSetPrefs(int hidden, const char* title, const char* frame)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqProfilePrefs;
+    r.flag = hidden;
+    snprintf(r.title, sizeof r.title, "%s", title ? title : "-");
+    snprintf(r.frame, sizeof r.frame, "%s", frame ? frame : "-");
+    HostLog("hub", "profile: prefs: hidden %d, title %s, frame %s", hidden, r.title, r.frame);
+    return Send(r);
+}
+
+int PcHubRankedStart(int ladder, const char* duo)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqQueue;
+    r.queue = PcHubGetQueueChoices();
+    r.ranked = 1 + (ladder == kPcHubLadderShowoff ? kPcHubLadderShowoff : kPcHubLadderRace);
+    if (duo && duo[0] && PcHubNameValid(duo, 0, 0))
+        snprintf(r.name, sizeof r.name, "%s", duo);
+    HostLog("hub", "queue: ranked %s search%s%s", ladder == kPcHubLadderShowoff ? "showoff" : "race",
+            r.name[0] ? " as a duo with " : "", r.name);
+    return Send(r);
+}
+
+int PcHubRankedUnranked(void)
+{
+    HostLog("hub", "queue: the unranked offer taken");
+    return Simple(kPcHubReqQueueUnranked);
+}
+
+int PcHubRankedCooldownS(void)
+{
+    const ProfileSlot& s = Get().profiles_[0];
+    if (!s.st.known || !s.cooldownEnds)
+        return 0;
+    int left = (int)(s.cooldownEnds - PcHubNowMs());
+    return left > 0 ? (left + 999) / 1000 : 0;
+}
+
+int PcHubLevelXp(int level)
+{
+    int need = 400 + 100 * (level - 1);
+    return need > 2500 ? 2500 : need < 400 ? 400 : need;
+}
+
+int PcHubXpTo(int level, int intoLevel, int levelXp, int target)
+{
+    if (level >= target)
+        return 0;
+    int left = (levelXp > 0 ? levelXp : PcHubLevelXp(level)) - intoLevel;
+    for (int l = level + 1; l < target; l++)
+        left += PcHubLevelXp(l);
+    return left > 0 ? left : 0;
+}
+
+// ---- round R3: the toast queue (SOCIAL.md 6.x: R3 builds it, the social step S3 adds its toasts) ----
+
+void PcHubToast(const char* text, int kind, int tone, unsigned int ttlMs, const char* key)
+{
+    Client& c = Get();
+    kind = kind < 0 ? 0 : kind >= kPcHubToastKinds ? kPcHubToastKinds - 1 : kind;
+    static const unsigned int kTtl[kPcHubToastKinds] = {10000u, 60000u, 30000u};
+    Toast* t = 0;
+    for (int i = 0; key && key[0] && i < c.toastCount && !t; i++)
+        if (!strcmp(c.toasts_[i].key, key))
+            t = &c.toasts_[i];      // the same key: replaced in its place
+    if (!t && kind == kPcHubToastSocial) {
+        int social = 0;
+        for (int i = 0; i < c.toastCount; i++)
+            social += c.toasts_[i].kind == kPcHubToastSocial;
+        if (social >= 3) {          // three wait at most: the rest fold into one line, shown after them
+            c.socialFolded++;
+            HostLog("hub", "ui: toast folded (%d more): %s", c.socialFolded, text);
+            return;
+        }
+    }
+    if (!t && c.toastCount == kToastsMax) {     // full: the least important, oldest one goes
+        int drop = 0;
+        for (int i = 1; i < c.toastCount; i++)
+            if (c.toasts_[i].kind > c.toasts_[drop].kind)
+                drop = i;
+        if (c.toasts_[drop].kind < kind) {
+            HostLog("hub", "ui: toast dropped (the queue is full): %s", text);
+            return;
+        }
+        HostLog("hub", "ui: toast dropped (the queue is full): %s", c.toasts_[drop].text);
+        memmove(&c.toasts_[drop], &c.toasts_[drop + 1], sizeof(Toast) * (c.toastCount - drop - 1));
+        c.toastCount--;
+    }
+    if (!t)
+        t = &c.toasts_[c.toastCount++];
+    snprintf(t->text, sizeof t->text, "%s", text ? text : "");
+    snprintf(t->key, sizeof t->key, "%s", key ? key : "");
+    t->kind = kind;
+    t->tone = tone;
+    t->at = PcHubNowMs();
+    t->ttl = ttlMs ? ttlMs : kTtl[kind];
+}
+
+int PcHubToastsWaiting(void)
+{
+    Client& c = Get();
+    return c.toastCount + (c.socialFolded > 0);
+}
+
+namespace {
+
+/** Round R3: the next toast to pc/ui once it shows none, and not while racing (PcHubUpdate, each frame). */
+void ToastPump(Client& c)
+{
+    unsigned int now = PcHubNowMs();
+    for (int i = 0; i < c.toastCount;) {        // the stale ones go unshown
+        if (now - c.toasts_[i].at > c.toasts_[i].ttl) {
+            HostLog("hub", "ui: toast expired unshown: %s", c.toasts_[i].text);
+            memmove(&c.toasts_[i], &c.toasts_[i + 1], sizeof(Toast) * (c.toastCount - i - 1));
+            c.toastCount--;
+        } else {
+            i++;
+        }
+    }
+    if (PcHubRacing() || PcUiToastShowing(0))
+        return;
+    int best = -1;
+    for (int i = 0; i < c.toastCount; i++)
+        if (best < 0 || c.toasts_[i].kind < c.toasts_[best].kind)
+            best = i;
+    bool socialLeft = false;
+    for (int i = 0; i < c.toastCount; i++)
+        socialLeft = socialLeft || (i != best && c.toasts_[i].kind == kPcHubToastSocial);
+    if (best < 0 && c.socialFolded > 0) {
+        char text[64];
+        snprintf(text, sizeof text, "%d more from your friends", c.socialFolded);
+        c.socialFolded = 0;
+        PcUiToast(text, kPcUiToneInfo);
+        HostLog("hub", "ui: toast: %s", text);
+        return;
+    }
+    if (best < 0)
+        return;
+    Toast t = c.toasts_[best];
+    memmove(&c.toasts_[best], &c.toasts_[best + 1], sizeof(Toast) * (c.toastCount - best - 1));
+    c.toastCount--;
+    (void)socialLeft;
+    PcUiToast(t.text, t.tone);
+    HostLog("hub", "ui: toast: %s", t.text);
+}
+
+} // namespace
 
 const char* PcHubRecordValue(int value, bool time, char* buf, int size)
 {

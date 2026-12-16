@@ -359,7 +359,7 @@ struct cPCHubUiScreen : public cFEState {
 
 // ======== Lobby ========
 
-enum { kDlgNone, kDlgLeave, kDlgKick, kDlgGone, kDlgFail, kDlgEnd };
+enum { kDlgNone, kDlgLeave, kDlgKick, kDlgGone, kDlgFail, kDlgEnd, kDlgRider };
 
 /**
  * Round HL2: the private lobby's two views after a match: the lobby itself (the race card with its rules, Change track
@@ -383,6 +383,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
           mReadyReq(0), mStartReq(0), mRejoinReq(0), mRejoinShown(0), mFocusRow(-1), mView(kViewLobby)
     {
         mKickName[0] = mGoneBody[0] = mGoneTitle[0] = 0;
+        mKickCan = false;
         memset(&mRules, 0, sizeof mRules);
         memset(&mRulesTrack, 0, sizeof mRulesTrack);
         memset(&mPickRect, 0, sizeof mPickRect);
@@ -419,6 +420,24 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     bool quickAfter() const
     {
         return PcHubGetLobby().state == kPcHubLobbyNone && PcHubLastRaceShown() && !PcHubGetLastRace().fromLobby;
+    }
+
+    /** Round R3: after a ranked match (no Race Again vote: RANKED.md 3.6): its ladder, else -1. */
+    int rankedAfter() const
+    {
+        const PcHubLastRace& lr = PcHubGetLastRace();
+        return quickAfter() && lr.ranked ? lr.ladder : -1;
+    }
+
+    /** Round R3: after a ranked match, a new search on its ladder, from the hub (the Ranked tile shows it). */
+    void searchAgain()
+    {
+        int lad = rankedAfter();
+        sound(cUISoundInterface::kMenuSelect);
+        if (PcHubGetQueue().state != kPcHubQueueSearching)
+            PcHubRankedStart(lad, 0);
+        HostLog("hub", "ui: lobby: search ranked %s again", lad == kPcHubLadderShowoff ? "showoff" : "race");
+        go(PcHubNewHub(mpEngine, 0));
     }
 
     /** Round HL2: a private lobby with a last match to show: the two views (the lobby, the last match). */
@@ -692,6 +711,19 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 if (s.you)
                     PcUiBox(row, PcUiAlpha(0x40226AFFu, in), PcUiAlpha(0x10226AFFu, in), false, 0.0f,
                             PcUiAlpha(kPcUiOrange, in), 2.0f);
+                if (s.id > 0 && !mSheet && !PcHubProfileSheetShown()) {
+                    // round R3: a human's row opens their profile (RANKED.md 6.4: the Last match card's riders);
+                    // your row leaves its right part to your board badge ("lrk")
+                    char id[8];
+                    snprintf(id, sizeof id, "lr%d", i);
+                    PcUiRect hit = {x - 8.0f, y, (s.you && s.boardRank > 0 ? 0.5f : 1.0f) * (w + 16.0f), 40.0f};
+                    PcUiItemState st = PcUiItem(id, hit, 0, "Select: this rider's profile.");
+                    PcUiFocusBox(hit, st.focus * in, st.shine, false);
+                    if (st.activated) {
+                        PcHubProfileSheetOpen(s.you ? 0 : s.name, "the Last match card");
+                        sound(cUISoundInterface::kMenuSelect);
+                    }
+                }
                 char pl[8];
                 snprintf(pl, sizeof pl, "%d", s.place);
                 if (ride)
@@ -699,16 +731,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 PcUiText(x + 14.0f, y + 4.0f, 30.0f, PcUiAlpha(kPcUiWhite, in), pl, kPcUiAlignCentre | kPcUiBold);
                 PcUiRect bar = {x + 34.0f, y + 8.0f, 5.0f, 24.0f};
                 PcUiBox(bar, PcHubUiSlotColour(s.slot, in), PcHubUiSlotColour(s.slot, in), false, 0.0f, 0, 0.0f);
-                float nw = PcUiText(x + 50.0f, y + 7.0f, 23.0f, PcUiAlpha(kPcUiWhite, in),
-                                    s.id < 0 ? "AI rider" : s.name,
-                                    kPcUiBold);
-                PcUiText(x + 50.0f + nw + 10.0f, y + 10.0f, 18.0f, PcUiAlpha(kPcUiMuted, in),
-                         PcHubCharacterName(s.character), 0);
-                float bx = x + w - 120.0f;
+                // the right side first, right to left (round R3: so the name and character fit what is left)
+                float bx = x + w - 120.0f, leftmost = x + w;
                 if (s.autoRode)
-                    PcHubUiBadge(bx - 70.0f, y + 20.0f, "AUTO", 0xFFFF8CB1u, 0xFF330F1Au, in);
+                    PcHubUiBadge(bx - 70.0f, y + 20.0f, "AUTO", 0xFFFF8CB1u, 0xFF330F1Au, in), leftmost = bx - 70.0f;
                 else if (s.id < 0)
-                    PcHubUiBadge(bx - 50.0f, y + 20.0f, "AI", 0xFFF2E6CFu, 0xFF50350Bu, in);
+                    PcHubUiBadge(bx - 50.0f, y + 20.0f, "AI", 0xFFF2E6CFu, 0xFF50350Bu, in), leftmost = bx - 50.0f;
                 // round HL (fork issue #18): each rider's score or time in white; compared, the gaps to the leader
                 // (today's view before the round), the riders behind the leader in red
                 char tm[24];
@@ -733,8 +761,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     else
                         snprintf(tm, sizeof tm, "+%d.%02d", gap / 1000, gap / 10 % 100);
                 }
-                PcUiText(x + w, y + 7.0f, 23.0f, PcUiAlpha(behind ? kPcUiRed : kPcUiWhite, in), tm,
-                         kPcUiAlignRight | kPcUiBold);
+                float tmW = PcUiText(x + w, y + 7.0f, 23.0f, PcUiAlpha(behind ? kPcUiRed : kPcUiWhite, in), tm,
+                                     kPcUiAlignRight | kPcUiBold);
+                leftmost = leftmost < x + w - tmW - 12.0f ? leftmost : x + w - tmW - 12.0f;
                 if (s.boardRank > 0 && !s.autoRode && s.id >= 0) {
                     // round LB1 (fork issue #20): the leaderboard's badges where AUTO sits (a run the bot rode in
                     // enters no board), clear of a long score: the rider's rank on this run's board (gold in the top
@@ -743,7 +772,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     snprintf(rk, sizeof rk, "#%d", s.boardRank);
                     float right = x + w - PcUiTextWidth(23.0f, tm) - 24.0f;
                     float left = (right < bx - 8.0f ? right : bx - 8.0f) - (PcUiTextWidth(16.0f, rk) + 18.0f);
-                    if (s.you && lr.board[0] && !mSheet) {
+                    if (s.you && lr.board[0] && !mSheet && !PcHubProfileSheetShown()) {
                         // round LB3: your "#N" opens that board (the Records view, as a sheet over the lobby)
                         PcUiRect hit = {left - 4.0f, y + 3.0f, PcUiTextWidth(16.0f, rk) + 26.0f, 34.0f};
                         PcUiItemState st = PcUiItem("lrk", hit, 0, "Your rank on this board: opens the board.");
@@ -752,12 +781,49 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                             openRecords(lr.board, "the badge");
                     }
                     PcHubUiBadge(left, y + 20.0f, rk, s.boardRank <= 3 ? 0xFF3CC8F5u : kPcUiMuted, 0xFF50350Bu, in);
-                    if (s.newBest)
-                        PcHubUiBadge(left - 8.0f - (PcUiTextWidth(16.0f, "New best") + 18.0f), y + 20.0f, "New best",
-                                     kPcUiLime, 0xFF50350Bu, in);
+                    leftmost = left;
+                    if (s.newBest) {
+                        float nb = PcUiTextWidth(16.0f, "New best") + 18.0f;
+                        PcHubUiBadge(left - 8.0f - nb, y + 20.0f, "New best", kPcUiLime, 0xFF50350Bu, in);
+                        leftmost = left - 8.0f - nb;
+                    }
                 }
+                // round R3 (RANKED.md 6.3): your XP before the badges; a ranked match's rank chip on a human's row
+                if (s.you && lr.xp.known) {
+                    char xp[24];
+                    snprintf(xp, sizeof xp, "+%d XP", lr.xp.gained);
+                    leftmost -= 10.0f + PcUiText(leftmost - 10.0f, y + 9.0f, 20.0f, PcUiAlpha(kPcUiLime, in), xp,
+                                                 kPcUiAlignRight | kPcUiBold);
+                }
+                if (s.ladder.known && s.id > 0) {
+                    char chip[32];
+                    int change = kPcHubNoChange;
+                    if (s.ladder.noShow)
+                        snprintf(chip, sizeof chip, "No-show"), change = s.ladder.change;
+                    else if (s.ladder.label[0] && !s.ladder.placedNow)
+                        snprintf(chip, sizeof chip, "%s", s.ladder.label), change = s.ladder.change;
+                    else if (s.ladder.label[0])
+                        snprintf(chip, sizeof chip, "Placed: %s", s.ladder.label);
+                    else
+                        snprintf(chip, sizeof chip, "Placement %d/%d", s.ladder.played, s.ladder.of);
+                    float cw = PcHubUiRankChipWidth(chip, change);
+                    PcHubUiRankChip(leftmost - 10.0f - cw, y + 20.0f, chip, change, in);
+                    leftmost -= 10.0f + cw;
+                }
+                // the name, then the character where they fit
+                float room = leftmost - 10.0f - (x + 50.0f), ns = 23.0f;
+                const char* nm = s.id < 0 ? "AI rider" : s.name;
+                while (ns > 17.0f && PcUiTextWidth(ns, nm) > room)
+                    ns -= 1.0f;
+                float nw = PcUiText(x + 50.0f, y + 7.0f + (23.0f - ns) * 0.5f, ns, PcUiAlpha(kPcUiWhite, in), nm,
+                                    kPcUiBold);
+                const char* ch = PcHubCharacterName(s.character);
+                if (nw + 10.0f + PcUiTextWidth(18.0f, ch) < room)
+                    PcUiText(x + 50.0f + nw + 10.0f, y + 10.0f, 18.0f, PcUiAlpha(kPcUiMuted, in), ch, 0);
                 y += 44.0f;
             }
+        if (lr.xp.known)        // round R3: your XP bar at the card's foot, filling to the new value (RANKED.md 6.3)
+            xpBar(lr.xp, x, r.y + r.h - 22.0f - 54.0f - (quickAfter() ? 0.0f : 40.0f) - 50.0f, w, in);
         float tx = x;                               // the toggle's place on the card's foot
         if (!quickAfter())
             tx += 300.0f + 12.0f;                   // (after Back to the lobby)
@@ -785,6 +851,36 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             setView(kViewLobby, "the button");
             sound(cUISoundInterface::kMenuSelect);
         }
+    }
+
+    /** Round R3: your level and XP bar at (@p x, @p y), @p w wide: it fills from before the match to now. */
+    void xpBar(const PcHubXpGain& xp, float x, float y, float w, float in)
+    {
+        float t = PcUiAppear("lr-xp", 1200.0f);
+        t = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+        const PcHubProfile* me = PcHubGetProfile(0);
+        PcHubUiLevelFrame(x + 20.0f, y + 20.0f, 19.0f, xp.level, me ? me->frame : "plain", in);
+        char line[48];
+        snprintf(line, sizeof line, "Level %d", xp.level);
+        float lw = PcUiText(x + 50.0f, y + 8.0f, 22.0f, PcUiAlpha(kPcUiInk, in), line, kPcUiBold);
+        snprintf(line, sizeof line, "%d / %d XP", xp.intoLevel, xp.levelXp);
+        float vw = PcUiTextWidth(20.0f, line);
+        float bx = x + 50.0f + lw + 16.0f, bw = w - (bx - x) - vw - 16.0f - (xp.levelUp ? 110.0f : 0.0f);
+        float to = xp.levelXp > 0 ? (float)xp.intoLevel / xp.levelXp : 0.0f;
+        float from = xp.levelUp || xp.levelXp <= 0 ? 0.0f : (float)(xp.intoLevel - xp.gained) / xp.levelXp;
+        from = from < 0.0f ? 0.0f : from;
+        float q = from + (to - from) * t;
+        q = q < 0.0f ? 0.0f : q > 1.0f ? 1.0f : q;
+        if (bw > 40.0f) {
+            PcUiRect track = {bx, y + 15.0f, bw, 10.0f}, fill = {bx, y + 15.0f, bw * q, 10.0f};
+            PcUiBox(track, PcUiAlpha(0x33FFFFFFu, in), PcUiAlpha(0x33FFFFFFu, in), false, 5.0f, 0, 0.0f);
+            if (q > 0.0f)
+                PcUiBox(fill, PcUiAlpha(kPcUiOrange, in), PcUiAlpha(kPcUiAmber, in), false, 5.0f, 0, 0.0f);
+            PcUiText(bx + bw + 12.0f, y + 9.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
+        }
+        if (xp.levelUp)
+            PcHubUiBadge(x + w - PcUiTextWidth(16.0f, "LEVEL UP") - 18.0f, y + 20.0f, "LEVEL UP", kPcUiAmber,
+                         0xFF14334Au, in);
     }
 
     /**
@@ -864,7 +960,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             snprintf(id, sizeof id, "m%d", i);
             if (i < count) {
                 const PcHubMember& p = m[i];
-                const char* help = p.you ? "You." : h ? "Select to remove them from the lobby." : "";
+                // round R3 (SOCIAL.md 6.4): Select opens a small action sheet: Profile (and Remove for the host)
+                const char* help = p.you ? "Select: your profile."
+                                   : h && !quick ? "Select: their profile, or remove them from the lobby."
+                                                 : "Select: their profile.";
                 char fix[160];
                 if (p.you && p.needs && !quick) {   // round TO: the fix for this PC's missing Track Packs track
                     PcHubNeedsFix(p.needs, l.settings.track, fix, sizeof fix);
@@ -880,12 +979,18 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 PcUiFocusBox(shown, st.focus * in, st.shine, false);
                 PcUiRect bar = {shown.x + 4.0f, shown.y + 12.0f, 5.0f, rowH - 24.0f};
                 PcUiBox(bar, PcHubUiSlotColour(i, in), PcHubUiSlotColour(i, in), false, 0.0f, 0, 0.0f);
-                PcHubUiLevel(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, in);
+                if (p.you && PcHubGetProfile(0))   // round R3: the level in its frame (yours: your chosen frame)
+                    PcHubUiLevelFrame(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, PcHubGetProfile(0)->frame,
+                                      in);
+                else
+                    PcHubUiLevel(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, in);
                 float nx = shown.x + 66.0f;
                 float nw = PcUiText(nx, shown.y + 10.0f, 27.0f, PcUiAlpha(kPcUiWhite, in), p.name, kPcUiBold);
                 if (p.host && quick)
                     PcHubUiBadge(nx + nw + 10.0f, shown.y + 10.0f + 15.0f, "HOST", 0xFF3DC2FFu, 0xFF14334Au, in);
-                if (quick) {
+                if (quick && rankedAfter() >= 0) {  // round R3: no vote after a ranked match: their rank
+                    snprintf(line, sizeof line, "%s", p.rank[0] ? p.rank : "Ranked");
+                } else if (quick) {
                     snprintf(line, sizeof line, "%s", p.again ? "Votes to race again" : "Deciding");
                 } else if (p.needs) {               // round TO: they lack the lobby's Track Packs track
                     const PcHubTrack& lt = l.settings.track;
@@ -902,7 +1007,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 bool ok = p.ready;
                 if (quick)
                     ok = p.again;
-                const char* em = quick ? (ok ? "Again" : "Deciding") : ok ? "Ready" : "Waiting";
+                const char* em = quick ? (rankedAfter() >= 0 ? "" : ok ? "Again" : "Deciding")
+                                       : ok ? "Ready" : "Waiting";
                 if (p.host && !quick) {     // round LU (fork issue #74): the host's tag in place of Ready / Waiting
                     float bw = PcUiTextWidth(16.0f, "HOST") + 18.0f;
                     PcHubUiBadge(shown.x + shown.w - 16.0f - bw, shown.y + 37.0f, "HOST", 0xFF3DC2FFu, 0xFF14334Au,
@@ -911,11 +1017,17 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     PcUiText(shown.x + shown.w - 16.0f, shown.y + 24.0f, 26.0f,
                              PcUiAlpha(ok ? kPcUiLime : kPcUiSoft, in), em, kPcUiAlignRight | kPcUiBold);
                 }
-                if (st.activated && !p.you && h && !quick) {
-                    mDialog = kDlgKick;
+                if (st.activated && p.you) {        // round R3: your row opens your profile at once
+                    PcHubProfileSheetOpen(0, "the lobby's roster");
+                    sound(cUISoundInterface::kMenuSelect);
+                } else if (st.activated) {          // round R3: the action sheet (SOCIAL.md 6.4; was Remove)
+                    mDialog = kDlgRider;
                     mKick = p.id;
+                    mKickCan = h && !quick;
                     snprintf(mKickName, sizeof mKickName, "%s", p.name);
                     sound(cUISoundInterface::kMenuSelect);
+                    HostLog("hub", "ui: lobby: the action sheet of %s (%s)", p.name,
+                            mKickCan ? "Profile, Remove" : "Profile");
                 }
             } else if (showoff && i >= kPcHubShowoffRiders) {
                 PcUiText(row.x + 66.0f, row.y + 24.0f, 22.0f, PcUiAlpha(0x60F5D678u, in),
@@ -954,6 +1066,13 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 sound(cUISoundInterface::kMenuSelect);
                 HostLog("hub", "ui: lobby: rejoin race %d: request %d", PcHubGetMe().activeRace, mRejoinReq);
             }
+        } else if (quick && rankedAfter() >= 0) {  // round R3: no Race Again after a ranked match: search again
+            bool on = PcHubGetQueue().state == kPcHubQueueSearching;
+            st = PcHubUiButton("cta", b, on ? "Back to the search" : "Search ranked again", kPcUiDefault,
+                               on ? "You are back in the ranked search (the match was called off)."
+                                  : "Back to the hub with a new ranked search on this ladder.", true, in);
+            if (st.activated)
+                searchAgain();
         } else if (quick) {
             const PcHubVote& v = PcHubGetVote();
             char clock[16];
@@ -1037,7 +1156,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiBox(dim, PcUiAlpha(0xD00A0703u, in), PcUiAlpha(0xD00A0703u, in), false, 0.0f, 0, 0.0f);
         PcUiRect r = {0.5f * (w - sw), kSheetTop + (1.0f - in) * 60.0f, sw, kSheetBottom - kSheetTop};
         PcHubRecordsBuild(r, in, false);
-        if (PcUiTake(kPcUiBack) || PcUiTake(kPcUiOption)) {
+        if (!PcHubProfileSheetShown() && (PcUiTake(kPcUiBack) || PcUiTake(kPcUiOption))) {     // (R3: a row's sheet)
             mSheet = kSheetClosed;
             sound(cUISoundInterface::kMenuCancel);
             HostLog("hub", "ui: lobby: the board closed");
@@ -1701,7 +1820,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiRect safe = PcUiSafe();
         bool narrow = PcUiWidth() < 1600.0f;
         float rosterW = narrow ? 560.0f : 600.0f, cardW = narrow ? 640.0f : 720.0f;
-        PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, last ? 470.0f : 420.0f};
+        // round R3: the Last match card grows by the XP bar's band when the results carry your XP
+        float cardH = last ? (PcHubGetLastRace().xp.known ? 522.0f : 470.0f) : 420.0f;
+        PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, cardH};
         PcUiRect still = {safe.x, card.y, cardW, card.h}, rostAll = {safe.x + safe.w - rosterW, 150.0f, rosterW,
                                                                      kRosterH + 16.0f + 76.0f};
         // first: the title plate and the code chip cover the tags behind them too
@@ -1724,6 +1845,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             setView(kViewLobby, "SSX3_HUB_TEST");
         if (!mDialog && !mSheet && PcHubTestOpen("last"))
             setView(kViewLast, "SSX3_HUB_TEST");
+        char rider[24];                 // round R3: SSX3_HUB_TEST's open:rider:NAME (me: yours), the profile sheet
+        if (!mDialog && !mSheet && !PcHubProfileSheetShown() && PcHubTestOpenArg("rider", rider, sizeof rider))
+            PcHubProfileSheetOpen(strcmp(rider, "me") ? rider : 0, "SSX3_HUB_TEST");
         if (!mDialog && !mSheet && PcHubTestOpen("gaps"))      // round HL (fork issue #18): the results' two views
             setCompare(PcHubGetLastRace(), true, "SSX3_HUB_TEST");
         if (!mDialog && !mSheet && PcHubTestOpen("times"))
@@ -1736,6 +1860,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             rulesSheet(safe);
         else if (mSheet)
             sheet(in);
+        PcHubProfileSheetBuild();       // round R3: a rider's profile (the roster's sheet, the results, a board)
         // the dialogs
         if (mDialog == kDlgLeave) {
             static const char* const kB[] = {"Stay", "Leave"};
@@ -1749,6 +1874,21 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             }
             if (c >= 0)
                 mDialog = kDlgNone;
+        } else if (mDialog == kDlgRider) {         // round R3: a rider's action sheet (SOCIAL.md 6.4)
+            static const char* const kHost[] = {"Close", "Remove", "Profile"};
+            static const char* const kAll[] = {"Close", "Profile"};
+            int n = mKickCan ? 3 : 2;
+            int c = PcUiDialog(mKickName, mKickCan ? "Their profile (level, ranks, records), or remove them from the "
+                               "lobby." : "Their profile: level, ranks and records.",
+                               mKickCan ? kHost : kAll, n, n - 1, kPcUiToneInfo);
+            if (c >= 0)
+                mDialog = kDlgNone;
+            if (c == n - 1) {
+                PcHubProfileSheetOpen(mKickName, "the lobby's action sheet");
+            } else if (c == 1 && mKickCan) {
+                mDialog = kDlgKick;                 // round UX4's Remove dialog, as before
+                sound(cUISoundInterface::kMenuSelect);
+            }
         } else if (mDialog == kDlgKick) {
             static const char* const kB[] = {"Stay", "Remove"};
             char body[96];
@@ -1796,7 +1936,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             HostLog("hub", "ui: dialog: %s: %s", mGoneTitle, mGoneBody);
         }
         // the screen's own actions
-        if (!mDialog && !mSheet) {
+        if (!mDialog && !mSheet && !PcHubProfileSheetShown()) {
             if (PcUiTake(kPcUiView)) {     // round HL2: the lobby <-> the last match
                 if (twoViews()) {
                     setView(mView == kViewLast ? kViewLobby : kViewLast, "Select");
@@ -1806,7 +1946,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 }
             }
             if (PcUiTake(kPcUiAlt)) {
-                if (quick)
+                if (quick && rankedAfter() >= 0)
+                    searchAgain();                  // round R3
+                else if (quick)
                     PcHubRaceAgain(!PcHubGetVote().mine);
                 else
                     toggleReady();
@@ -1834,7 +1976,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         const char* labels[6];
         int n = 0;
         actions[n] = kPcUiConfirm, labels[n++] = "Select";
-        if (mSheet == kSheetRecords) {  // round LB3: the board (Try again its only item)
+        if (PcHubProfileSheetShown() && !mDialog) {    // round R3
+            n = PcHubProfileSheetPrompts(actions, labels, 6);
+        } else if (mSheet == kSheetRecords) {  // round LB3: the board (Try again its only item)
             n = 0;
             actions[n] = kPcUiBack, labels[n++] = "Close";
         } else if (mSheet == kSheetRules) { // (left / right change a row: the d-pad has no prompt; Match options' way)
@@ -1843,7 +1987,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             labels[0] = mSheet == kSheetModes ? "Select" : "Pick";
             actions[n] = kPcUiOption, labels[n++] = mSheet == kSheetModes ? "Tracks" : "Close";
         } else if (quick) {
-            actions[n] = kPcUiAlt, labels[n++] = PcHubGetVote().mine ? "Take back" : "Ride again";
+            actions[n] = kPcUiAlt, labels[n++] = rankedAfter() >= 0 ? "Search again"      // round R3
+                                                 : PcHubGetVote().mine ? "Take back" : "Ride again";
             if (gCompareShown)          // round HL: the results' toggle
                 actions[n] = kPcUiOption, labels[n++] = compareLabel(PcHubGetLastRace());
             actions[n] = kPcUiBack, labels[n++] = "Hub";
@@ -1876,6 +2021,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     int mDialog;
     int mKick;
     char mKickName[kPcHubNameMax];
+    bool mKickCan;                  ///< round R3: the action sheet offers Remove (the host's, in a private lobby)
     char mGoneTitle[48];
     char mGoneBody[320];            ///< the lobby gone (or round H6: a hand-off failure) popup
     int mReadyReq, mStartReq;
@@ -1968,7 +2114,10 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         PcUiRect p = {0.5f * (w - pw), 170.0f + (1.0f - in) * 40.0f, pw, 760.0f};
         PcUiPanel(p, in);
         float x = p.x + 34.0f, y = p.y + 24.0f;
-        PcUiText(x, y, 20.0f, PcUiAlpha(kPcUiSmall, in), m.fromLobby ? "PRIVATE LOBBY" : "QUICK MATCH", kPcUiBold);
+        // round R3: a ranked match's words (RANKED.md 6.3)
+        PcUiText(x, y, 20.0f, PcUiAlpha(m.ranked ? kPcUiAmber : kPcUiSmall, in), m.fromLobby ? "PRIVATE LOBBY"
+                 : m.ranked ? (m.ladder == kPcHubLadderShowoff ? "RANKED SHOWOFF" : "RANKED RACE") : "QUICK MATCH",
+                 kPcUiBold);
         PcUiText(x, y + 28.0f, 52.0f, PcUiAlpha(kPcUiWhite, in), "Match found", 0);
         // the track
         float uv[4], art = 150.0f;
@@ -2009,7 +2158,12 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             if (r.you)
                 PcHubUiBadge(row.x + 178.0f + nw + 12.0f, row.y + 28.0f, "YOU", kPcUiWhite, 0xFF0C41C2u, a);
             snprintf(line, sizeof line, "%s", r.assigned >= 0 ? PcHubCharacterName(r.assigned) : "AI");
-            PcUiText(row.x + row.w - 14.0f, row.y + 15.0f, 22.0f, PcUiAlpha(kPcUiMuted, a), line, kPcUiAlignRight);
+            float cw = PcUiText(row.x + row.w - 14.0f, row.y + 15.0f, 22.0f, PcUiAlpha(kPcUiMuted, a), line,
+                                kPcUiAlignRight);
+            if (m.ranked && r.id > 0 && r.rank[0]) {    // round R3: each human's rank in a ranked line-up
+                float rw = PcHubUiRankChipWidth(r.rank, kPcHubNoChange);
+                PcHubUiRankChip(row.x + row.w - 14.0f - cw - 16.0f - rw, row.y + 28.0f, r.rank, kPcHubNoChange, a);
+            }
         }
         y += kPcHubSlots * 62.0f + 6.0f;
         // the countdown, then Race ready

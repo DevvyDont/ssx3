@@ -426,6 +426,13 @@ void PcUiToastBottom(float y)
     gToastBottom = y;
 }
 
+int PcUiToastShowing(int* tone)
+{
+    if (tone)
+        *tone = gToastTone;
+    return gToast[0] != 0;
+}
+
 int PcUiDialog(const char* title, const char* body, const char* const* buttons, int n, int def, int tone)
 {
     n = n < 1 ? 1 : n > 3 ? 3 : n;

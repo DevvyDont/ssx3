@@ -28,6 +28,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -489,7 +490,7 @@ enum { kItemMax = 64, kRequestMax = 32 };
 /** What the threads hand to pump(): a reply, or one model update. */
 struct Item {
     enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote, kAuth, kBoards,
-                kBoard, kBests } kind;
+                kBoard, kBests, kProfile } kind;
     PcHubRequest req;
     int error;
     char text[kPcHubTextMax];
@@ -507,6 +508,7 @@ struct Item {
         PcHubBoards boards;         ///< round LB3: the records' reads
         PcHubBoard board;
         PcHubBests bests;
+        PcHubProfile profile;       ///< round R3 (smaller than PcHubBoards: the items keep their size)
     } u;
     int yesIds[kPcHubSlots];        ///< kVote: the accounts voting yes
     int yesCount;
@@ -525,6 +527,10 @@ int ErrorKind(int status, const char* word)
         {"name_taken", kPcHubNameTaken},    {"name_invalid", kPcHubNameInvalid}, {"name_reserved", kPcHubNameInvalid},
         {"expired_token", kPcHubCodeExpired}, {"access_denied", kPcHubDeclined},
         {"records_off", kPcHubRecordsOff},
+        {"locked", kPcHubRankedLocked},     {"cooldown", kPcHubRankedCooldown}, {"no_ranked", kPcHubRankedOff},
+        {"partner_locked", kPcHubDuoRefused}, {"partner_cooldown", kPcHubDuoRefused},
+        {"partner_build", kPcHubDuoRefused}, {"partner_busy", kPcHubDuoRefused}, {"partner_no_ranked", kPcHubDuoRefused},
+        {"busy", kPcHubDuoRefused},         {"too_far", kPcHubDuoRefused},    {"solo_only", kPcHubDuoRefused},
     };
     for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)
         if (!strcmp(word, kWords[i].word))
@@ -708,6 +714,7 @@ struct HttpBackend : public PcHubBackend {
             case Item::kBoards: out.boards(it.u.boards); break;
             case Item::kBoard: out.board(it.u.board); break;
             case Item::kBests: out.bests(it.u.bests); break;
+            case Item::kProfile: out.profile(it.u.profile); break;
             }
         }
     }
@@ -758,6 +765,7 @@ struct HttpBackend : public PcHubBackend {
         m->ready = d.flag(o, "ready");
         m->again = d.flag(o, "again");
         m->you = m->id > 0 && m->id == myId;
+        d.str(o, "rank", m->rank, sizeof m->rank);      // round R3: a ranked match's line-up badge
         char needs[12] = "";            // round TO: what they lack for the lobby's Track Packs track
         d.str(o, "needs", needs, sizeof needs);
         m->needs = (signed char)(!strcmp(needs, "pack") ? kPcHubNeedsPack : !strcmp(needs, "update") ? kPcHubNeedsUpdate
@@ -853,6 +861,24 @@ struct HttpBackend : public PcHubBackend {
         q.aiFillInMs = d.num(o, "ai_fill_in_ms", -1);
         q.waitingServer = d.flag(o, "waiting_server");
         q.count = members(d, d.get(o, "members"), q.members);
+        char lad[16] = "";                          // round R3: a ranked search (RANKED.md 13: R2's fields)
+        d.str(o, "ranked", lad, sizeof lad);
+        q.ranked = lad[0] != 0;
+        q.ladder = !strcmp(lad, "showoff") ? kPcHubLadderShowoff : kPcHubLadderRace;
+        int w = d.get(o, "window");
+        q.windowRp = w >= 0 && d.n[w].type == Node::kNum ? (int)d.n[w].num : -1;
+        q.earlyStartInMs = d.num(o, "early_start_in_ms", -1);
+        q.unrankedOffer = d.flag(o, "unranked_offer");
+        q.duo = d.flag(o, "duo");
+        int rk = d.get(o, "rank");
+        if (rk >= 0 && d.n[rk].type == Node::kObj) {
+            d.str(rk, "label", q.rankLabel, sizeof q.rankLabel);
+            int pl = d.get(rk, "placement");
+            q.rankPlayed = d.num(pl, "played", 0);
+            q.rankOf = d.num(pl, "of", 0);
+        }
+        d.str(o, "reason", q.reason, sizeof q.reason);
+        d.str(o, "message", q.message, sizeof q.message);
     }
     void lobby(const Doc& d, int o)
     {
@@ -913,6 +939,10 @@ struct HttpBackend : public PcHubBackend {
         m.pingMs = d.num(o, "ping_ms", 1);
         m.startsInMs = d.num(o, "starts_in_ms", 5000);
         m.count = members(d, d.get(o, "riders"), m.riders);
+        char lad[16] = "";                          // round R3: a ranked match
+        d.str(o, "ranked", lad, sizeof lad);
+        m.ranked = lad[0] != 0;
+        m.ladder = !strcmp(lad, "showoff") ? kPcHubLadderShowoff : kPcHubLadderRace;
     }
     void race(const Doc& d, int o)
     {
@@ -934,6 +964,220 @@ struct HttpBackend : public PcHubBackend {
             r.tokenBytes = kPcHubTokenBytes;
         }
         memset(hex, 0, sizeof hex);
+    }
+    /** Round R3: an int member that may be null (kPcHubNoChange). */
+    static int Change(const Doc& d, int o, const char* key)
+    {
+        int c = d.get(o, key);
+        return c >= 0 && d.n[c].type == Node::kNum ? (int)d.n[c].num : kPcHubNoChange;
+    }
+    /** Round R3: race.results' `ladder` on a human's row (RANKED.md 6.2). */
+    static void LadderLine(const Doc& d, int o, PcHubLadderLine* l)
+    {
+        memset(l, 0, sizeof *l);
+        l->known = true;
+        l->noShow = d.flag(o, "no_show");
+        d.str(o, "label", l->label, sizeof l->label);
+        d.str(o, "before", l->before, sizeof l->before);
+        l->rp = d.num(o, "rp", -1);
+        l->change = Change(d, o, "change");
+        l->place = Change(d, o, "place");
+        l->catchUp = Change(d, o, "catch_up");
+        int pl = d.get(o, "placement");
+        l->played = d.num(pl, "played", 0);
+        l->of = d.num(pl, "of", 0);
+        l->promoted = d.flag(o, "promoted");
+        l->demoted = d.flag(o, "demoted");
+        l->placedNow = d.flag(o, "placed_now");
+    }
+    /** Round R3: your row's `xp` (RANKED.md 6.2). */
+    static void XpGain(const Doc& d, int o, PcHubXpGain* x)
+    {
+        memset(x, 0, sizeof *x);
+        x->known = true;
+        x->gained = d.num(o, "gained", 0);
+        x->level = d.num(o, "level", 1);
+        x->levelUp = d.flag(o, "level_up");
+        x->intoLevel = d.num(o, "into_level", 0);
+        x->levelXp = d.num(o, "level_xp", 0);
+        for (int c = d.at(d.get(o, "lines"), 0); c >= 0 && x->lineCount < kPcHubXpLines; c = d.n[c].next) {
+            PcHubXpLine& l = x->lines[x->lineCount++];
+            d.str(c, "why", l.why, sizeof l.why);
+            l.xp = d.num(c, "xp", 0);
+        }
+        for (int c = d.at(d.get(o, "unlocked"), 0); c >= 0 && x->unlockCount < kPcHubUnlocksMax; c = d.n[c].next) {
+            PcHubUnlock& u = x->unlocked[x->unlockCount++];
+            d.str(c, "kind", u.kind, sizeof u.kind);
+            d.str(c, "name", u.name, sizeof u.name);
+        }
+    }
+    /** Round R3: an ISO time's seconds from now on this PC's clock ("2026-12-16T10:00:00Z"; 0: none or past). */
+    static int SecondsTo(const char* iso)
+    {
+        int y, mo, dd, h, mi, s;
+        if (!iso || sscanf(iso, "%d-%d-%dT%d:%d:%d", &y, &mo, &dd, &h, &mi, &s) != 6)
+            return 0;
+        y -= mo <= 2;                           // days from the civil date (Howard Hinnant's)
+        long long era = (y >= 0 ? y : y - 399) / 400;
+        long long yoe = y - era * 400, doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + dd - 1;
+        long long days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+        long long at = days * 86400 + h * 3600 + mi * 60 + s, left = at - (long long)time(0);
+        return left > 0 ? (int)(left < 86400 * 7 ? left : 86400 * 7) : 0;
+    }
+    /** Round R3: one ladder's block of a profile (RANKED.md 6.2: ranked_ladder_state). */
+    static void Rank(const Doc& d, int o, PcHubRank* r)
+    {
+        memset(r, 0, sizeof *r);
+        char st[16] = "";
+        d.str(o, "state", st, sizeof st);
+        r->state = !strcmp(st, "locked") ? kPcHubRankLocked : !strcmp(st, "unranked") ? kPcHubRankUnranked
+                   : !strcmp(st, "placement") ? kPcHubRankPlacement : !strcmp(st, "ranked") ? kPcHubRankRanked
+                   : kPcHubRankNone;
+        d.str(o, "label", r->label, sizeof r->label);
+        r->rp = d.num(o, "rp", -1);
+        r->inDivision = d.num(o, "in_division", 0);
+        int pl = d.get(o, "placement");
+        r->played = d.num(pl, "played", 0);
+        r->of = d.num(pl, "of", 0);
+        r->matches = d.num(o, "matches", 0);
+        r->wins = d.num(o, "wins", 0);
+        r->championPlace = d.num(o, "champion_place", 0);
+        int g = d.get(o, "champion_gate");
+        r->gateOpponents = d.num(g, "opponents", 0);
+        r->gateOf = d.num(g, "of", 0);
+        r->gateMatches = d.num(g, "matches", 0);
+        r->gateMatchesOf = d.num(g, "matches_of", 0);
+        d.str(d.get(o, "peak"), "label", r->peak, sizeof r->peak);
+    }
+    /** Round R3: GET /v1/me/profile or /v1/riders/{name}/profile (RANKED.md 6.2: profile_json). Under mu. */
+    void profile(const Doc& d)
+    {
+        Item& it = push(Item::kProfile);
+        PcHubProfile& p = it.u.profile;
+        p.known = true;
+        int rider = d.get(0, "rider");
+        d.str(rider, "name", p.name, sizeof p.name);
+        p.you = d.flag(rider, "you");
+        p.hidden = d.flag(rider, "hidden");
+        d.str(d.get(rider, "title"), "name", p.title, sizeof p.title);
+        d.str(rider, "frame", p.frame, sizeof p.frame);
+        p.banner = d.num(rider, "banner", 0);
+        p.mainCharacter = d.num(rider, "main_character", -1);
+        char since[32] = "";
+        d.str(rider, "member_since", since, sizeof since);
+        snprintf(p.memberSince, sizeof p.memberSince, "%.10s", since);
+        int lv = d.get(0, "level");
+        p.level = d.num(lv, "level", 1);
+        p.xp = d.num(lv, "xp", 0);
+        p.intoLevel = d.num(lv, "into_level", 0);
+        p.levelXp = d.num(lv, "level_xp", 0);
+        int nu = d.get(lv, "next_unlock");
+        p.nextLevel = d.num(nu, "level", 0);
+        d.str(nu, "name", p.nextUnlock, sizeof p.nextUnlock);
+        int rk = d.get(0, "ranked");
+        p.ranksKnown = rk >= 0 && d.n[rk].type == Node::kObj;
+        if (p.ranksKnown) {
+            int s = d.get(rk, "season");
+            d.str(s, "label", p.season, sizeof p.season);
+            int riders = d.get(s, "riders");
+            p.seasonRiders[0] = d.num(riders, "race", 0);
+            p.seasonRiders[1] = d.num(riders, "showoff", 0);
+            Rank(d, d.get(rk, "race"), &p.ranks[0]);
+            Rank(d, d.get(rk, "showoff"), &p.ranks[1]);
+        }
+        int tot = d.get(0, "totals");
+        p.statsKnown = tot >= 0 && d.n[tot].type == Node::kObj;
+        if (p.statsKnown) {
+            p.races = d.num(tot, "races", 0);
+            p.heats = d.num(tot, "heats", 0);
+            p.finished = d.num(tot, "finished", 0);
+            p.wins = d.num(tot, "wins", 0);
+            p.podiums = d.num(tot, "podiums", 0);
+            p.rideMinutes = d.num(tot, "ride_minutes", 0);
+            p.freeRideMinutes = d.num(tot, "free_ride_minutes", 0);
+            p.courses = d.num(tot, "courses", 0);
+            int fav = d.get(tot, "favourite");
+            char title[32] = "", ev[16] = "";
+            d.str(fav, "title", title, sizeof title);
+            d.str(fav, "event", ev, sizeof ev);
+            if (title[0])
+                snprintf(p.favourite, sizeof p.favourite, "%s (%s)", title, ev);
+        }
+        int recs = d.get(0, "records");
+        p.recordsTotal = d.num(recs, "total", 0);
+        for (int c = d.at(d.get(recs, "top"), 0); c >= 0 && p.recordCount < kPcHubProfileTop; c = d.n[c].next) {
+            PcHubProfileRecord& r = p.records[p.recordCount++];
+            d.str(c, "board", r.board, sizeof r.board);
+            r.rank = d.num(c, "rank", 0);
+            r.entries = d.num(c, "entries", 0);
+            r.value = d.num(c, "value", -1);
+            char kind[16] = "";
+            d.str(c, "kind", kind, sizeof kind);
+            r.time = !strcmp(kind, "time_ms");
+        }
+        for (int c = d.at(d.get(0, "courses"), 0); c >= 0 && p.courseCount < kPcHubProfileCourses;
+             c = d.n[c].next) {
+            PcHubProfileCourse& k = p.courseList[p.courseCount++];
+            d.str(c, "title", k.title, sizeof k.title);
+            d.str(c, "event", k.event, sizeof k.event);
+            d.str(c, "board", k.board, sizeof k.board);
+            k.location = d.num(c, "location", 0);
+            k.pack = d.num(c, "pack", -1);
+            k.races = d.num(c, "races", 0);
+            k.finished = d.num(c, "finished", 0);
+            k.wins = d.num(c, "wins", 0);
+            k.podiums = d.num(c, "podiums", 0);
+            int mc = d.get(c, "minutes");
+            k.minutes = mc >= 0 && d.n[mc].type == Node::kNum ? (int)(d.n[mc].num + 0.5) : 0;
+            int b = d.get(c, "best");
+            k.best = b >= 0 && d.n[b].type == Node::kObj ? d.num(b, "value", -1) : -1;
+            char kind[16] = "";
+            d.str(b, "kind", kind, sizeof kind);
+            k.bestTime = !strcmp(kind, "time_ms");
+            k.bestRank = d.num(b, "rank", 0);
+            k.bestEntries = d.num(b, "entries", 0);
+        }
+        for (int c = d.at(d.get(0, "recent"), 0); c >= 0 && p.matchCount < kPcHubProfileMatches; c = d.n[c].next) {
+            PcHubProfileMatch& m = p.matches[p.matchCount++];
+            d.str(c, "title", m.title, sizeof m.title);
+            d.str(c, "event", m.event, sizeof m.event);
+            d.str(c, "format", m.format, sizeof m.format);
+            char at[32] = "";
+            d.str(c, "at", at, sizeof at);
+            snprintf(m.at, sizeof m.at, "%.10s", at);
+            d.str(c, "run_key", m.runKey, sizeof m.runKey);
+            m.ranked = d.flag(c, "ranked");
+            m.place = d.num(c, "place", 0);
+            m.humans = d.num(c, "humans", 0);
+            m.riders = d.num(c, "riders", 0);
+            m.value = d.num(c, "value", -1);
+            char kind[16] = "";
+            d.str(c, "kind", kind, sizeof kind);
+            m.time = !strcmp(kind, "time_ms");
+            m.rpChange = Change(d, c, "rp_change");
+            m.rpPlace = Change(d, c, "rp_place");
+            m.rpCatchUp = Change(d, c, "rp_catch_up");
+            m.xp = d.num(c, "xp", -1);
+        }
+        int pv = d.get(0, "private");
+        if (pv >= 0 && d.n[pv].type == Node::kObj) {
+            int cd = d.get(pv, "cooldowns");
+            char until[40] = "";
+            d.str(cd, "until", until, sizeof until);
+            p.cooldownS = SecondsTo(until);
+            d.str(cd, "reason", p.cooldownWhy, sizeof p.cooldownWhy);
+            int own = d.get(pv, "owned");
+            for (int c = d.at(d.get(own, "titles"), 0); c >= 0 && p.titleCount < kPcHubOwnedMax; c = d.n[c].next)
+                if (d.n[c].type == Node::kStr)
+                    snprintf(p.titles[p.titleCount++], sizeof p.titles[0], "%s", d.n[c].str);
+            for (int c = d.at(d.get(own, "frames"), 0); c >= 0 && p.frameCount < kPcHubOwnedMax; c = d.n[c].next)
+                if (d.n[c].type == Node::kStr)
+                    snprintf(p.frames[p.frameCount++], sizeof p.frames[0], "%s", d.n[c].str);
+            int prefs = d.get(pv, "prefs");
+            p.prefHidden = d.flag(prefs, "hidden");
+            d.str(prefs, "title", p.prefTitle, sizeof p.prefTitle);
+            d.str(prefs, "frame", p.prefFrame, sizeof p.prefFrame);
+        }
     }
     void results(const Doc& d, int o)
     {
@@ -970,6 +1214,22 @@ struct HttpBackend : public PcHubBackend {
             s.newBest = d.flag(c, "new_best");
             s.matchTotal = d.num(c, "match_total", 0);      // round LU (fork issue #73): a match's total
             r.matchTotals = (r.count == 1 || r.matchTotals) && d.get(c, "match_total") >= 0;
+            s.level = d.num(c, "level", 0);         // round R3: the level, the rank line, your XP
+            int lad = d.get(c, "ladder");
+            if (lad >= 0 && d.n[lad].type == Node::kObj)
+                LadderLine(d, lad, &s.ladder);
+            int xp = d.get(c, "xp");
+            if (s.you && xp >= 0 && d.n[xp].type == Node::kObj)
+                XpGain(d, xp, &r.xp);
+        }
+        int rk = d.get(o, "ranked");                // round R3: a ranked match's block
+        if (rk >= 0 && d.n[rk].type == Node::kObj) {
+            char lad[16] = "";
+            d.str(rk, "ladder", lad, sizeof lad);
+            r.ranked = true;
+            r.ladder = !strcmp(lad, "showoff") ? kPcHubLadderShowoff : kPcHubLadderRace;
+            r.rated = d.flag(rk, "rated");
+            d.str(rk, "why", r.why, sizeof r.why);
         }
         char format[16];                            // round OM1a: the trick format and the 1v1's result
         d.str(o, "format", format, sizeof format);
@@ -1470,10 +1730,47 @@ struct HttpBackend : public PcHubBackend {
             break;
         case kPcHubReqQueue:
             snprintf(path, sizeof path, "/v1/queue");
+            if (r.ranked) {                 // round R3: a ranked search (a duo's partner by name: RANKED.md 13.2)
+                char duo[kPcHubNameMax + 12] = "";
+                if (r.name[0] && PcHubNameValid(r.name, 0, 0))
+                    snprintf(duo, sizeof duo, ",\"duo\":\"%s\"", r.name);
+                snprintf(body, sizeof body, "{\"ranked\":\"%s\"%s,\"region\":%d,\"riders\":%s}",
+                         r.ranked == 1 + kPcHubLadderShowoff ? "showoff" : "race", duo, r.queue.region, rid);
+                break;
+            }
             snprintf(body, sizeof body, "{\"mode\":%d,\"format\":\"%s\",\"pool\":%d,\"region\":%d,\"riders\":%s}",
                      r.queue.mode, !PcHubEventTrick(r.queue.mode) ? ""         // round OL1b: the event and format
                      : r.queue.format == kPcHubFormatShowoff ? "showoff" : "jam", r.queue.pool, r.queue.region, rid);
             break;
+        case kPcHubReqQueueUnranked: snprintf(path, sizeof path, "/v1/queue/unranked"); break;     // round R3
+        case kPcHubReqProfile:              // round R3 (names keep to [A-Za-z0-9_-]: nothing to escape)
+            method = "GET", hasBody = false;
+            if (r.name[0])
+                snprintf(path, sizeof path, "/v1/riders/%s/profile", PcHubNameValid(r.name, 0, 0) ? r.name : "-");
+            else
+                snprintf(path, sizeof path, "/v1/me/profile");
+            break;
+        case kPcHubReqProfilePrefs: {       // round R3: only what changes (ids keep to a-z, 0-9 and -)
+            method = "PUT";
+            snprintf(path, sizeof path, "/v1/me/profile/prefs");
+            int k = snprintf(body, sizeof body, "{");
+            if (r.flag >= 0)
+                k += snprintf(body + k, sizeof body - k, "\"hidden\":%s", r.flag ? "true" : "false");
+            const char* ids[2] = {r.title, r.frame};
+            const char* keys[2] = {"title", "frame"};
+            for (int i = 0; i < 2; i++) {
+                bool safe = true;
+                for (const char* q = ids[i]; *q; q++)
+                    safe = safe && ((*q >= 'a' && *q <= 'z') || (*q >= '0' && *q <= '9') || *q == '-');
+                if (!strcmp(ids[i], "-") || !safe)
+                    continue;
+                k += snprintf(body + k, sizeof body - k, "%s\"%s\":", k > 1 ? "," : "", keys[i]);
+                k += ids[i][0] ? snprintf(body + k, sizeof body - k, "\"%s\"", ids[i])
+                               : snprintf(body + k, sizeof body - k, "null");
+            }
+            snprintf(body + k, sizeof body - k, "}");
+            break;
+        }
         case kPcHubReqQueueCancel:
             method = "DELETE", hasBody = false;
             snprintf(path, sizeof path, "/v1/queue/%d", tk);
@@ -1573,6 +1870,8 @@ struct HttpBackend : public PcHubBackend {
         pthread_mutex_lock(&mu);
         if (json && st >= 200 && st < 300 && records)
             this->records(r, d);
+        else if (json && st >= 200 && st < 300 && r.kind == kPcHubReqProfile)
+            profile(d);                         // round R3
         else if (json && st >= 200 && st < 300)
             apply(d, 0);
         if (json && (r.kind == kPcHubReqNameCheck || r.kind == kPcHubReqSetName))
