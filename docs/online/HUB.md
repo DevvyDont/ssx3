@@ -4156,7 +4156,9 @@ Play. A profile sheet: Back or Circle closes it. Spatial navigation and the mous
 SSX3_HUB_TEST gains `ranked:race|showoff[:DUO]` (waits for the reply; logs the search or the refusal), `unranked`,
 `profile:NAME|me` (reads and waits; logs hidden / shown), `hide:1|0`, `toasts` (waits until the queue is empty and
 nothing shows), `open:rider:NAME|me`, `open:ranked`, `open:profile`. hub_check.sh `--ranked LADDER --bots N
---humans N+1`: RANKED.md 14.3.
+--humans N+1`: RANKED.md 14.3. Round R3b: `open:banner` (a stand-in for S3's invite banner on the Play tab, for the
+column's worst case in frames) and the Fake's `rejoin` (the Rejoin tile); the frames and fixes: RANKED.md 14.4. New
+log line: `ui: match found: race N called off: back to the ranked search`.
 
 ## 54. S2: parties, invites and ranked duos in the hub (round S2, 2026-12-16; SOCIAL.md v2, built as its section 13)
 

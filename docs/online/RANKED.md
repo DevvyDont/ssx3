@@ -28,7 +28,8 @@ the replay, the reads) and Q-R16's idle rule in pc/net; as built: section 13.
 **R3 built (round R3, 2026-12-16):** the game's side (pc/hub): the Profile tab and other riders' profile sheets, the
 Ranked tile and its search, the results' XP and rank lines, the level and rank toasts through the hub's one toast
 queue (SOCIAL.md 6: S3 adds its toasts to it), the roster's action sheet and the line-up's rank chips, hubfake's
-data and hub_check.sh's `--ranked`; as built, with what differs from 6.3 / 6.4: section 14.
+data and hub_check.sh's `--ranked`; as built, with what differs from 6.3 / 6.4: section 14. Round R3b (the same
+day): every screen's frames at 4:3 on the software back end, and the fixes they called for (14.4).
 
 ## What changed in v2 (round RR's review)
 
@@ -1476,3 +1477,35 @@ toast, you back in the search with your time (1:00, "Any rank now"), no "Event o
 profile and Partner1's read (Partner1 hidden, as the API says), Partner1's sheet "keeps their stats private", the
 Profile tab; check_ranked's logic run on that run's logs: ok. A rated ranked match needs 3 riding game clients
 (TODO.md (private notes)).
+
+### 14.4 Frames and fixes (round R3b, 2026-12-16)
+Every R3 screen dumped on the Linux host's software back end (-O2, 640 x 448: the 4:3 canvas, 1440 x 1080, the
+narrow case) with the Fake, and looked at frame by frame: the Play column at its worst (Rejoin, a stand-in for S3's
+invite banner, the Ranked tile: it ends at y 805 of 948), each Ranked tile state (locked, idle, searching with its
+counts and window, the early start, found, cooldown) and its dialogs (locked, cooldown, off), the ladder choice,
+Match found with the rank chips, the results (+N XP, the chips, the XP bar; a no-show; Showoff's placement; a
+demotion), the toasts, every Profile section (yours, and yours locked at level 3), other riders' sheets (shown with
+a small ladder; hidden; Champion's gate), the lobby's roster and action sheet. Fixed (fork commit "R3b"):
+- **The Last match row** overran at 4:3 (name, chip, +XP, "New best", the board's badge, the time): the extras drop
+  out in turn: "New best" first, then +N XP moves to the XP bar's line, then the chip keeps only its change.
+- **The roster after a ranked match** shows each rider's rank as the match left it (it showed the rank before);
+  after a quick Showoff the roster is a 1v1's ("2 of 2", the other slots "Showoff is a 1v1").
+- **The profile header:** the XP text ran past the divider (the bar is now sized by its text); "SHOWOFF" touched its
+  rank (the caption column takes the word's width); Champion's gate's note ran to the panel's edge (it drops the
+  matches count, then shrinks to 14).
+- **The profile's Records** showed raw board ids until the Records tab had been visited: it reads the boards' index.
+- **A ranked call-off** left Match found on "Ready" over a gone match: it returns to the Play tab and its search.
+- **The focus:** a ranked search's start (the tests', a party leader's in S3, or back from a call-off) left it on
+  the disabled Quick Match tile: it moves to the Ranked tile.
+- **The words:** the locked refusal names the level (5) and yours; "Ranked is off" adds that Quick Match and lobbies
+  still run.
+- **The Fake:** `rejoin` (the Rejoin tile), SSX3_HUB_TEST's `open:banner` (the banner's stand-in, 70 high), a ranked
+  Showoff is a Slopestyle 1v1 with points (it was Snow Jam with times), a no-show's row is AUTO with no record.
+
+Seen and left: the toasts (pc/ui's, at 948 for every screen) overlap Match found's lower edge, over no text; at 640 x
+448 the 17-unit notes are hard to read (the frame's resolution, not the layout: the D3D11 frames have them); the
+prompt bar reads "Quick Match" in the half second between "Found" and Match found (as before R3); the Fake starts a
+called-off match's search again from 0:00 (hub_stub.py keeps the time, 14.3). The gates on the fix: determinism OK
+(both binaries, -O0 and -O2), trap 0, ODR in its baselines, fmt 0 SHORT, override 0, pun at the baseline; no src
+change (no elf_check), no hub_stub.py change. Still for later: the Windows (D3D11) frames at 16:9 and 4:3, and
+`hub_check.sh --ranked` (the user's game was open).
