@@ -5134,7 +5134,7 @@ def records_dump(board=None):
     return 0
 
 
-# ---- round R1 (notes/online/RANKED.md v2 sections 5-7): rider levels, XP and rider profiles ------------------------
+# ---- round R1 (docs/online/RANKED.md v2 sections 5-7): rider levels, XP and rider profiles ------------------------
 # XP comes only from the race server's results of online matches (records' tables), never from a client. The rules are
 # XP_TABLE (rules version XP_RULES); one function computes a race's XP (xp_race) for the live award at a race's end
 # (Race.record_results -> xp_award), the one-off backfill at the first start on a schema-2 file, and --xp-rebuild. The
@@ -5943,7 +5943,7 @@ def import_profile_prefs(path):
     return len(private), n
 
 
-# ---- round R2 (notes/online/RANKED.md v2 sections 3, 4, 6.2, 7.3, 7.5): ranked ------------------------------------
+# ---- round R2 (docs/online/RANKED.md v2 sections 3, 4, 6.2, 7.3, 7.5): ranked ------------------------------------
 # Two ladders, Race (3-6 humans, AI filling to six) and Showoff (1v1), each with a hidden rating (Weng and Lin's
 # Bayesian approximation, Bradley-Terry full pair: wl_rate, tools/online/ranked_sim.py's `rate`), visible rank points
 # (rp_points), placement, Champion's gate and seasons with their own ids. One function orders a match's rated humans
@@ -9311,7 +9311,7 @@ def inputlog_self_test():
     return 1 if fails else 0
 
 
-# ---- round S1 (notes/online/SOCIAL.md v2 sections 2, 3, 7; step S1): friends, blocks and presence --------------------
+# ---- round S1 (docs/online/SOCIAL.md v2 sections 2, 3, 7; step S1): friends, blocks and presence --------------------
 #
 # Friends, friend requests, declines, blocks and each rider's social prefs live in memory (read on hot paths under
 # LOCK) and in their own file beside the state file, hub_state.social.json (social_path: an older hub never opens it,
@@ -10179,7 +10179,7 @@ def adm_social(w, rest):
 ADMIN_COMMANDS["social"] = adm_social
 
 
-# ---- round S2 (notes/online/SOCIAL.md v2 sections 4, 5, 7.2; step S2): parties, invites, ranked duos ----------------
+# ---- round S2 (docs/online/SOCIAL.md v2 sections 4, 5, 7.2; step S2): parties, invites, ranked duos ----------------
 #
 # A party (Party, memory only: a hub restart ends every party) is 1-6 riders who go places together; its leader moves
 # it and the members come along: the leader's Quick Match search takes the party as one queue entry (the riders share

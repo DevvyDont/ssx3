@@ -345,7 +345,7 @@ struct InputLogState {
 } sLog;
 
 /**
- * Round R1 (notes/online/RANKED.md 5.2; logging only, nothing the simulation reads): the server's riding time per
+ * Round R1 (docs/online/RANKED.md 5.2; logging only, nothing the simulation reads): the server's riding time per
  * human slot in the heat under way, for the hub's XP: ticks the player drove, ticks the server's bot drove, and ticks
  * idle (a run of kRideIdleTicks or more quiet ticks, PcNetRideStill: the pad neutral at any speed, round R2's Q-R16,
  * or unchanged while the rider moves slower than kRideIdleSpeed; a held tuck down a straight is riding), each until

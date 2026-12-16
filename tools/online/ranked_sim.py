@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ranked_sim.py: the tuning simulation behind 0.9.0's ranked ladders and rider levels (rounds R0 and R0b; the
-workspace's notes/online/RANKED.md v2, sections 3-5 and 11). Python's standard library only; nothing here touches the
+workspace's docs/online/RANKED.md v2, sections 3-5 and 11). Python's standard library only; nothing here touches the
 hub.
 
 The rating is Weng and Lin's Bayesian approximation (R. C. Weng, C.-J. Lin, "A Bayesian Approximation Method for

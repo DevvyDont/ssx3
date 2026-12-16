@@ -171,7 +171,7 @@ int PcNetFormatSlotAuto(int slot);
 int PcNetSlotOnAuto(int slot);
 
 /**
- * Round R1 (pc/net/netgame.cpp; notes/online/RANKED.md 5.2): the race server's riding line for the heat under way,
+ * Round R1 (pc/net/netgame.cpp; docs/online/RANKED.md 5.2): the race server's riding line for the heat under way,
  * once per heat: "[net] server: heat H riding (slot: ride ms, bot ms, idle ms, the bot at the end) to race tick T,
  * WHY: 0: R, B, I, A; ...", each human slot's ms the player drove, the server's bot drove and idle, until its rider
  * crossed the finish line (a Free Ride: to its end), and A 1 when the bot drove the slot's last tick counted.

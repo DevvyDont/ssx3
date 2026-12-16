@@ -209,7 +209,7 @@ extern "C" int PcNetGlueRiderFinished(struct cGame* game, int rider)
 }
 
 /**
- * Round R1 (notes/online/RANKED.md 5.2; logging only): whether race rider @p rider barely moves, its speed
+ * Round R1 (docs/online/RANKED.md 5.2; logging only): whether race rider @p rider barely moves, its speed
  * (cRider::mVelocity, units a second, x y and z) under @p limit. Reads the state; changes nothing.
  * @return 1 when slower than @p limit, 0 when faster or missing
  */
