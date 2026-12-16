@@ -1303,7 +1303,7 @@ gap (at most `kGiveUpTicks`) count as a switch under way, our switch waits for t
 holds it, the bookkeeping skips a re-simulated frame's render (its earlier race tick read as a new race), and a reset
 with the radio off does nothing. The pick is unchanged.
 
-### An optional rule against near repeats (for the user to decide; not done)
+### An optional rule against near repeats (decided: Shuffle by default, round SHF below)
 
 The PS2's rule repeats often in small pools (above). A PC option could keep the PS2's as the default ("Classic") and
 offer "Shuffle": no song again until the pool's others have played (a shuffle bag per category; at a new bag the last
@@ -1341,3 +1341,75 @@ forced rollbacks, the server's bot in slot 1; the client's `SSX3_MUSIC_TRACE` li
 
 Before and after, the Race and the 2-heat Slopestyle start heat 2 on the same race tick (13,149; 11,090) with the same
 hash counts, 0 bad (presentation only). Big Air takes Super Pipe's path (`CarriesSong`); not run here.
+
+## The music order: Shuffle or Classic (round SHF, 2026-12-15; fork issue #95)
+
+The user's decision on MUS's proposal (2026-12-15): a **Music order** setting, **Shuffle by default**, **Classic** the
+PS2's. Sound Options' row "Music order" (OPTIONS.md "Round SHF"), the key `music_order` (SETTINGS.md; `classic` = 1
+gives Classic), pc/musicorder.cpp, hook `music_pick` at `cSSXAudio::PickRandomSong`'s end (src/sound/bankmanager.cpp).
+
+**Shuffle:**
+- **A bag per pool.** The pool is what the PS2's pick steps through (`NextActiveSong(1, GetSongCategory())`): the
+  active songs (the radio's, or the player's EA Trax playlist) of the event's category, or every active song when
+  none of that category is active (the PS2's unfiltered step). Its bag holds the songs not heard this cycle; when it is
+  empty it is filled again with the whole pool (a new cycle). Up to 8 pools keep their bags (the least recently used
+  slot goes to a new pool), for the session (the process).
+- **The next song** comes from the bag, never one of the last two songs heard when the pool has 3 or more: a new cycle
+  starts with neither the song that just played nor the one before it, so A-B-A cannot happen, across a refill too.
+  Which one: the PS2's own pick when the bag allows it ("kept"), else one drawn uniformly from the allowed songs with
+  the file's own generator ("replaced"; xorshift64*, seeded once from `BXrandom`'s state, read and never drawn).
+- **Heard** is the song that last started (`mLastPlaylistSong`, set by `StartLocationMusic`), struck from every bag
+  that holds it: a song heard in a race is not the next Slopestyle event's first.
+- **Kept as the PS2's:** a pool of one song (a request line's, a playlist's only song of the category).
+
+**What it covers:** every pick passes `PickRandomSong`: the race's (the countdown, the gate, each heat's), the career's
+transition spots, **Free Ride's reset switch** (pc/freeridemusic.cpp: `SwitchToNextSong` picks, so Shuffle applies to
+it), the radio's mode and playlist changes. **The mountain radio** (the peaks' ambience) and the stations' peak themes
+pick nothing: unchanged. The front end never picks (its songs are the FE's own).
+
+**Determinism.** The hook runs after the PS2's pick has drawn its two numbers from `BXrand` (`cSoundSys_SndRand`), so
+Shuffle and Classic draw the game's generators the same; it writes only `cMusicSys::mCurrentSongNum` (the sound
+subsystem, in the presentation pool, outside the rollback set and the state hash). A pick is never run again in a
+re-simulation (the sound seam); should one be, it gets the first run's song and the bags are left alone. Online, each
+player hears their own setting's songs: presentation, like the volume. The setting is read at each pick.
+
+**Proof** (Linux -O2, lockstep, the round's pick log `[music] pick N (shuffle|classic): song .., kept | replaced
+(the PS2's ..)`, each song's start from the music trace; scratch analysis of the songs heard in order):
+
+| Run | Songs heard | A-A | A-B-A | Cycles (full) | A song twice in one cycle |
+|---|---|---|---|---|---|
+| Free Ride, the backcountry (location 14, 7 songs), a reset every 300 ticks, 200,000 ticks: Shuffle | 310 (184 kept, 127 replaced) | 0 | 0 / 308 | 45 (44) | 0 |
+| the same, Classic | 307 | 0 | 55 / 305 = 18.0 % | | |
+| Free Ride, Snow Jam (location 0, the race pool, 22): Shuffle | 309 (161 kept, 148 replaced) | 0 | 0 / 307 | 15 (14) | 0 |
+| the same, Classic | 306 | 0 | 12 / 304 = 3.9 % | | |
+| Races at the backcountry (random seeds, each abandoned at race tick 1,500; one process): Shuffle | 24 | 0 | 0 / 22 | 4 (3) | 0 |
+| the same, Classic | 24 | 0 | 2 / 22 = 9.1 % | | |
+| Races at Snow Jam (the same, 40 races): Shuffle | 40 (20 kept, 20 replaced) | 0 | 0 / 38 | 2 (1) | 0 |
+| the same, Classic | 40 | 0 | 4 / 38 = 10.5 % (a small sample; the rule's 4.8 %) | | |
+
+- **No repeat within a cycle, no A-B-A** with Shuffle, refills included (every new cycle started with neither of the
+  last two songs); Classic gives MUS's rates (16.4 % and 4.8 % by the rule).
+- **The same random numbers:** the state hashes of the Free Ride runs, Shuffle against Classic, agree in every
+  simulation group at all 200,001 ticks at both locations. `rand.bx` (the presentation stream; the session compares
+  without it) is identical through the first replaced pick (race tick 4,451; 5,754 at Snow Jam) and differs from
+  about 600 ticks later: the other song's switch comes at another tick (the next pick at 5,135 against 5,075), so the
+  same two draws fall at another time. Two Classic runs agree in `rand.bx` too (all 200,001 ticks).
+- **The sync test** (`SSX3_SYNCTEST=8`, the backcountry's Free Ride, Shuffle, 12,000 ticks): passed, 0 failures over
+  11,991 rollbacks, 15 picks, none in a re-simulation.
+- **Online** (Linux loopback, plain UDP): tools/online/load_test.sh, Snow Jam with 2 heats, 3 clients on different
+  orders (Shuffle at 30 ms; Classic at 100 ms; Shuffle at 100 ms on a slow machine, rollback-heavy): passed, each
+  client 1,032 hashes checked, 0 bad, 0 desyncs. (Heat 1's song is the same everywhere, as an empty bag keeps the
+  PS2's pick; heat 2's differed already by the PS2's own picks, 'Go', 'Thing' and 'Way': the presentation stream
+  differs between clients by the heat's countdown.)
+  And an online Free Ride at the backcountry (a server and two clients, each rider resetting every 300 ticks, 480 s):
+  Shuffle on one client, Classic on the other: each 919 hashes checked, 0 bad; their songs differed (41 and 40
+  heard); the Shuffle client's 41 had no A-B-A and no song twice in a cycle (6 cycles), the Classic one's A-B-A 6 / 38.
+  (Once a peak theme, 'Peak1', cut in after a pick on the Shuffle client: the stations' peak themes pick nothing; the
+  picked song had not started, so it stayed in the bag.)
+- **classic** (`tools/pc/classic_check.sh`, `classic` = 1 gives Classic): identical at -O2 and -O0.
+- **The PS2 build** is unchanged: the hooks compile to nothing there (tools/elf_check.sh: byte-identical).
+- **A crash found on the way (not this round's):** a list of race descriptors at the backcountry (location 14), each
+  abandoned at race tick 1,500, crashes the process in its 25th race's intro (`cSpeechSys_ApplyRequest`, from
+  `cSpeechSys_Update`: signal 11 at a bad pointer), with Classic too, and on the fork's main without this round (a
+  control build: its 25th race, the same bad address). Snow Jam's list ran its 40 races. A test fault's path
+  (`SSX3_RACE_ABORT`), so far seen only there: TODO.md (private notes).

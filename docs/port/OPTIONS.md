@@ -353,3 +353,31 @@ hashes identical (1,420 rows); the sync test 0 failures over 2,571 rollbacks wit
 Jam loopback race with the row on 535 hashes, 0 bad; the classic race identical at -O0 and -O2. **Proof** (the
 round's scratch backup, final/shots): the Windows build at -O2, the same monster trick off and on (videos with sound,
 and one frame of each: the PS2's picture and yellow name above, the orange name alone below).
+
+## Round SHF (2026-12-15): Music order (fork issue #95)
+
+The user chose a **Music order** setting (2026-12-15), **Shuffle** by default: no song again until the rest of its
+pool has played; **Classic**: the PS2's (any song but the current one). The rule, the proof and what it covers:
+AUDIO.md "The music order"; the key: SETTINGS.md `music_order` (`[sound]`; `classic` = 1 gives Classic).
+
+**Its row:** Sound Options' **entry "7"** ("141advsettings": the pair "7", its name text and the list "7lb"), the PS2's
+voice chat switch ("EA SPORTS BIG Talk"), which the game shows only on its online path (`cFEStateNet_fePath`, never
+online on the PC): offline it is hidden and static, so the row is free, as round MT took Game Options' entry "6".
+pc/options.cpp, hooks `options_sound_screen` (onCreateScreen's end: the row shown and selectable, its name "Music
+order" (the pair's entry text), its list Shuffle / Classic with the setting's value selected, its help line) and
+`options_sound_change` (onWidgetEvent's kONCHANGE, first: "7lb" writes `music_order` at once with `PlatGfxSet`, and
+returns 1 so the PS2's code, which would mark the sound options changed, is skipped). It applies at the next song's
+pick. The online path keeps the PS2's row. "Reset options" (Square) leaves the music order as it is (the PS2's reset
+sets the sound options' own fields; the row is a PC setting, like Game Options' PC rows).
+
+**Its help line** ("Shuffle: no song again until the rest have played. Classic: the PS2's order.", two lines in the help
+box, as the PS2's longer help lines; one line ran under the button help): the screen's help texts are the group "Help
+text" (hash 03273174; its seven texts' names are not known), text i shown while entry i + 1 has focus (found by
+labelling each text on screen). They are not shown by code: each entry's focus frame (its keyframer event 0, played by
+`cUIMenu::setSelected`: frames 30, 35 .. 60 for entries 1-7) sets every help text's channels, alpha (channel 13) 255 for
+its own entry's text and 0 for the others. The disc's frame 60 (entry "7") gives all seven 0: the PS2's voice chat row
+has no help line. So the hook sets, in frame 60, that text's alpha to 255, gives the text that packet's channels at once
+(its width 375 and scale 50 %), and sets its string with the game's own wrap at that width
+(`cUIText::setUnicodeStringWrap`; all in `ShowHelpOnFocus`; the frames are the screen's data in memory: its own unpacked
+copy, or the loaded file's, `cUIScreen::setData`). **Proof:** frames of the software back end (the round's scratch
+backup, final/shots, not committed): the row, its values and its help line.
