@@ -139,9 +139,20 @@
 # lobby: start refused: ... needs ..." line, its "Track Packs: ..." marks line and the stub's "start refused"), the
 # second, once the marks clear ("everyone has the track"), races. Every pack run checks the race's descriptor has its
 # track line and that the race's server and every client loaded that track (check_pack_race).
+# Round R3 (RANKED.md 6, HUB.md section 53): --ranked race|showoff (with --bots N and --humans N + 1: you are the only
+# game client) runs the stub with --ranked-level 1; the HTTP-only partners search that ranked ladder (hub_bots.py
+# --ranked) and you search it from the hub (SSX3_HUB_TEST ranked:LADDER: the Ranked tile's search); then your
+# profile and Partner1's are read (profile:me, profile:Partner1) and Partner1's profile sheet opens. Checked
+# (check_ranked): the Ranked tile showed the search as counts (never a partner's name); the match and its results
+# carry the ranked lines (rated: your rank line and XP; called off, as on this PC, where the partners never ride and
+# the server needs 3 humans: the toast "called off: back in the search" and the stub's "back in the ranked queue");
+# every profile the client read agrees with the API v1 (GET /v1/riders/NAME/profile: the level, hidden or shown); a
+# hidden rider's sheet says "keeps their stats private" (R4 imports the prefs: every rider is hidden until then).
+# The exe must be 0.9.0 or later (the stub refuses a ranked search from an older build, 426): before tools/pc/VERSION
+# says so, build the test exe with host_build.py --build-id 0.9.0-alpha.dev+test.
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
-PACKS= BOTTRACKS= BOTFIX=
+PACKS= BOTTRACKS= BOTFIX= RANKED=
 EXE= OUT= PORT=47900 EVERY=0 PROFILES=() NORACE=0 SAVE= HUMANS=2 LOOKS=0 LSEED=0 CRASH= TRACK= SHOWOFF= ENVS=() YENVS=()
 RACEWAIT=600 LOBBY=0 RULES= BROWSE= THIRD=0 ENDS= NEXT= ALPHA=0 BOTS=0 EXITCASE=0 AFTER=
 while [ $# -gt 0 ]; do
@@ -178,6 +189,7 @@ while [ $# -gt 0 ]; do
         --packs) PACKS=$2; shift 2;;
         --bot-tracks) BOTTRACKS=$2; shift 2;;
         --bot-fix) BOTFIX=$2; shift 2;;
+        --ranked) RANKED=$2; shift 2;;
         *) echo "usage: $0 --exe EXE --out DIR [--profile default|pc|FILE]... [--port P] [--frames N] [--no-race]" \
                 "[--save fixture|DIR] [--humans 2|6 [--looks [--looks-seed S]]] [--server-crash load|end|T]" \
                 "[--track N | --showoff LOC] [--dev-track CODE:MOUNT] [--env K=V]... [--race-wait S]" >&2
@@ -193,6 +205,11 @@ case $HUMANS in [1-6]) ;; *) echo "$0: --humans 1-6" >&2; exit 2;; esac
 [ "$HUMANS" != 1 ] || [ $LOBBY = 1 ] || { echo "$0: --humans 1 needs --lobby (a private lobby of one)" >&2; exit 2; }
 case $BOTS in [0-5]) ;; *) echo "$0: --bots 0-5" >&2; exit 2;; esac
 [ "$BOTS" -lt "$HUMANS" ] || { echo "$0: --bots N needs N < humans" >&2; exit 2; }
+if [ -n "$RANKED" ]; then               # round R3: a ranked search, the partners HTTP-only
+    case $RANKED in race|showoff) ;; *) echo "$0: --ranked race|showoff" >&2; exit 2;; esac
+    { [ $LOBBY = 0 ] && [ "$BOTS" -ge 1 ] && [ "$BOTS" = $((HUMANS - 1)) ]; } \
+        || { echo "$0: --ranked needs --bots N and --humans N+1 (you the only game client), no --lobby" >&2; exit 2; }
+fi
 [ $LOOKS = 0 ] || [ "$HUMANS" = 6 ] || { echo "$0: --looks needs --humans 6" >&2; exit 2; }
 [ -z "$RULES" ] || [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ] \
     || { echo "$0: --rules needs --lobby or --humans 3-6" >&2; exit 2; }
@@ -279,6 +296,8 @@ run_profile() {
     fi
     [ -n "$BROWSE" ] && hubtest="${hubtest/,ready/,${BROWSE//\//,},ready}"   # round TB: the host's browsing, then ready
     [ $EXITCASE = 1 ] && hubtest="create"   # round HL: the lobby only (its member's game exits)
+    [ -n "$RANKED" ] && hubtest="profile:me,ranked:$RANKED,raced:1,sleep:4,toasts,profile:me,profile:Partner1"
+    [ -n "$RANKED" ] && hubtest="$hubtest,open:rider:Partner1,sleep:6"     # round R3: the ranked search
     local toggle=0                      # round HL (fork issue #18): a lobby of two's results, both views
     [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ] && [ $EXITCASE = 0 ] && [ -z "$NEXT" ] && [ -z "$CRASH" ] && toggle=1 \
         && hubtest="$hubtest,raced:1,sleep:6,open:gaps,sleep:6,open:times"
@@ -393,7 +412,7 @@ EOB
         --vote 15 --device-interval 1 --ctl $wdir\\stub.ctl --runs $wdir\\runs --member-timeout 20 \
         --race-ports $((port - 400)) $code ${CRASH:+--server-env SSX3_NET_SERVER_CRASH=$CRASH} \
         ${TRACK:+--track $TRACK} ${SHOWOFF:+--showoff $SHOWOFF} ${ENVS[*]/#/--server-env } $auth \
-        ${PACKS:+--packs $WPACKS} \
+        ${PACKS:+--packs $WPACKS} ${RANKED:+--ranked-level 1} \
         > $wdir\\stub.log 2>&1" < /dev/null > /dev/null 2>&1 &)
     sleep 3
     local riders="you $partners ${bots//,/ }"
@@ -408,7 +427,8 @@ EOB
     fi
     if [ -n "$bots" ]; then             # round AH: the HTTP-only riders join K7M2QA once you created it
         (cd /mnt/c && cmd.exe /d /c "py -3 $wdir\\hub_bots.py --hub http://127.0.0.1:$port --roles $bots \
-            --join K7M2QA $([ $ALPHA = 1 ] && echo "--alpha --invites $wdir\\invites.txt") --delay 25 \
+            $([ -n "$RANKED" ] && echo "--ranked $RANKED" || echo "--join K7M2QA") \
+            $([ $ALPHA = 1 ] && echo "--alpha --invites $wdir\\invites.txt") --delay 25 \
             ${PACKS:+--packs $WPACKS} ${BOTTRACKS:+--tracks $BOTTRACKS} ${BOTFIX:+--tracks-fix $BOTFIX} \
             $([ "$HUMANS" = 2 ] && [ $LOBBY = 0 ] && echo --queue) \
             --stop $wdir\\bots.stop > $wdir\\bots.log 2>&1" < /dev/null > /dev/null 2>&1 &)
@@ -443,6 +463,11 @@ EOB
         "ui: lobby: start refused: .*need|1|120|the first start refused with the marks' words"
         "lobby [A-Z0-9]*: Track Packs: everyone has the track|1|$((BOTFIX + 90))|the marks cleared (--bot-fix)"
         "${steps[@]:4}")
+    [ -n "$RANKED" ] && steps=("${steps[@]:0:4}"   # round R3: the Ranked tile's search, the match, its results
+        "queue: ranked $RANKED: searching|1|120|the Ranked search (the tile: counts)"
+        "match.found [0-9]*:|1|300|the ranked match found" "race hand-off: race [0-9]* accepted|1|120|the ranked race"
+        "race.results: ranked $RANKED: |1|$RACEWAIT|the ranked match's results"
+        "SSX3_HUB_TEST: open:rider:Partner1|1|180|your profile and Partner1's read, Partner1's sheet")
     [ $toggle = 1 ] && steps+=("ui: lobby: results: the gaps to the leader|1|60|the results compared (open:gaps)"
         "ui: lobby: results: each rider's score or time|1|30|the results' own scores or times again (open:times)")
     if [ -n "$AFTER" ]; then            # round LB3: --after's last step other than a sleep, run (each logs a line)
@@ -483,6 +508,7 @@ EOB
     [ $EXITCASE = 1 ] && [ $FAIL = 0 ] && exit_case "$name" "$ldir"
     sleep 5
     records_fetch "$ldir" "$wdir" "$port"       # round LB1: the races' boards, read back through the API v1
+    [ -n "$RANKED" ] && profile_fetch "$ldir" "$wdir" "$port" hcyou Partner1    # round R3: the profiles
     for nm in $roles; do [ -f "$ldir/$nm/exit.txt" ] || echo exit > "$ldir/$nm/ctl"; done
     for ((w = 0; w < 30; w++)); do
         n=0; for nm in $roles; do [ -f "$ldir/$nm/exit.txt" ] || n=1; done
@@ -581,7 +607,8 @@ EOB
     fi
     [ $LOOKS = 1 ] && check_looks "$name" "$r"
     [ -n "$CRASH" ] && check_crash "$name" "$r" "$roles"
-    { [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ]; } && [ $EXITCASE = 0 ] && check_rules "$name" "$r" "$roles"
+    { [ $LOBBY = 1 ] || [ "$HUMANS" -ge 3 ]; } && [ $EXITCASE = 0 ] && [ -z "$RANKED" ] \
+        && check_rules "$name" "$r" "$roles"
     [ -n "$ENDS" ] && check_end "$name" "$r" "$roles"
     grep -aqs '^freeride 1' "$r"/race*.race.txt && check_freeride "$name" "$r" "$roles"
     [ -n "$PACKS" ] && check_pack_race "$name" "$r" "$roles"       # round TO
@@ -589,6 +616,10 @@ EOB
     check_records "$name" "$r"                  # round LB1 (fork issue #20)
     # round LB3 (round SJ: when --after opens a Records view)
     case $AFTER in *open:records*|*open:bests*) check_records_ui "$name" "$r";; esac
+    if [ -n "$RANKED" ]; then                   # round R3: the Ranked tile, the results' lines, the profiles
+        cp "$ldir"/profile_*.json "$r/" 2> /dev/null
+        check_ranked "$name" "$r"
+    fi
     rm -rf "$ldir"
 }
 
@@ -689,6 +720,97 @@ records_fetch() {
         (cd /mnt/c && cmd.exe /d /c "py -3 $wdir\\records_get.py http://127.0.0.1:$port/v1/records/$b?limit=50 \
             $wdir\\records_$b.json" < /dev/null > /dev/null 2>&1)
     done
+}
+
+# profile_fetch LDIR WDIR PORT NAME... (round R3): each rider's profile through the API v1 (GET
+# /v1/riders/NAME/profile, no sign-in: what anyone sees) by Windows' Python into LDIR/profile_NAME.json, while the stub
+# still runs.
+profile_fetch() {
+    local ldir=$1 wdir=$2 port=$3 nm
+    shift 3
+    printf '%s\n' 'import sys, urllib.request' \
+        'open(sys.argv[2], "wb").write(urllib.request.urlopen(sys.argv[1], timeout=10).read())' > "$ldir/profile_get.py"
+    for nm in "$@"; do
+        (cd /mnt/c && cmd.exe /d /c "py -3 $wdir\\profile_get.py http://127.0.0.1:$port/v1/riders/$nm/profile \
+            $wdir\\profile_$nm.json" < /dev/null > /dev/null 2>&1)
+    done
+}
+
+# check_ranked NAME DIR (round R3, RANKED.md 6): you's log against the stub's and the API v1's: the Ranked tile showed
+# the search's counts and never a partner's name; the ranked match's results carry its lines (rated: your rank line
+# and your XP; called off: the toast and the stub's "back in the ranked queue"); each profile the client read
+# ("profile: NAME: level L, ..., hidden|shown") agrees with the API (DIR/profile_NAME.json; yours: the level, since
+# your own read has your choice and the public one what others see); a hidden rider's sheet
+# reads "keeps their stats private", a shown one's "stats shown".
+check_ranked() {
+    local name=$1 r=$2 out
+    out=$(python3 - "$r" "$RANKED" <<'PY'
+import json, os, re, sys
+r, lad = sys.argv[1], sys.argv[2]
+def read(f):
+    p = os.path.join(r, f)
+    return open(p, errors="replace").read() if os.path.isfile(p) else ""
+log, stub = read("you.log"), read("stub.log")
+bad, ok = [], []
+tiles = re.findall(r"ui: play: ranked tile: searching, " + lad + r", (\d+) of (\d+)  \(([^)]*)\)", log)
+named = [t for t in tiles if re.search(r"Partner\d", t[2])]
+if not tiles:
+    bad.append("the Ranked tile never showed the search")
+elif named:
+    bad.append(f"the Ranked tile named a rider: {named[0][2]}")
+else:
+    ok.append(f"the Ranked tile showed the search as counts ({tiles[-1][0]} of {tiles[-1][1]} last)")
+res = re.findall(r"race\.results: ranked " + lad + r": (.*)", log)
+if not res:
+    bad.append("no ranked results line")
+elif res[-1].startswith("rated"):
+    mine = re.search(r"race\.results: ranked: hcyou level \d+: (.*)", log)
+    xp = re.search(r"race\.results: your XP \+(\d+)", log)
+    if mine and xp:
+        ok.append(f"rated: your line \"{mine.group(1)}\", +{xp.group(1)} XP")
+    else:
+        bad.append("rated, but your rank line or XP line is missing")
+elif "called off" in res[-1]:
+    toast = "ui: toast: The ranked match was called off" in log
+    back = re.search(r"called off: [^\n]*hcyou[^\n]* back in the ranked queue", stub)
+    if toast and back:
+        ok.append("called off (the partners never ride here): the toast, and you back in the ranked queue")
+    else:
+        bad.append(f"called off, but {'no toast' if not toast else 'the stub did not put you back in the queue'}")
+else:
+    ok.append(f"not rated: {res[-1]}")
+for nm in ("hcyou", "Partner1"):
+    f = os.path.join(r, f"profile_{nm}.json")
+    seen = re.findall(r"\] profile: " + nm + r"(?: \(you\))?: level (\d+), .*?, (hidden|shown), ", log)
+    if not os.path.isfile(f):
+        bad.append(f"{nm}'s profile not read back")
+        continue
+    if not seen:
+        bad.append(f"the client never read {nm}'s profile")
+        continue
+    d = json.load(open(f))
+    api = (str(d["level"]["level"]), "hidden" if d["rider"].get("hidden") else "shown")
+    if nm == "hcyou":       # your own read (/v1/me/profile) has your choice; the API's public one what others see
+        api = (api[0], seen[-1][1])
+    if tuple(seen[-1]) != api:
+        bad.append(f"{nm}: the client read level {seen[-1][0]}, {seen[-1][1]}; the API: level {api[0]}, {api[1]}")
+    else:
+        ok.append(f"{nm}'s profile as the API (level {api[0]}, {api[1]})")
+    if nm == "Partner1":
+        sheet = re.findall(r"ui: profile: Partner1: \w[^,]*, level \d+, .*?, (keeps their stats private|stats shown)",
+                           log)
+        want = "keeps their stats private" if api[1] == "hidden" else "stats shown"
+        if not sheet:
+            bad.append("Partner1's sheet never showed")
+        elif sheet[-1] != want:
+            bad.append(f"Partner1's sheet: {sheet[-1]} (the API: {api[1]})")
+        else:
+            ok.append(f"Partner1's sheet: {want}")
+print(f"FAIL: ranked: {'; '.join(bad)}" if bad else f"ok: ranked {lad}: {'; '.join(ok)}")
+PY
+)
+    echo "[$name] $out"
+    case $out in FAIL*) FAIL=1;; esac
 }
 
 # check_records NAME DIR (round LB1, fork issue #20): every rider the stub ranked at a race's end ("race N: records:

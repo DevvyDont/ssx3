@@ -3120,7 +3120,9 @@ def at_cap():
 def member_json(acc, order=0, assigned=-1, host=False, ready=False, again=False, needs=""):
     """A rider's row. Round TO: `needs`, what they lack to race the lobby's Track Packs track ("" nothing, "pack",
     "update": pack_need)."""
-    return {"id": acc.id, "name": acc.name, "level": 0, "progress": 0, "riders": acc.riders, "looks": acc.looks,
+    # round R3: the level (the records' when they are on: the lobby's and the line-up's hexagons; 0 without them)
+    level = RM.levels.get(acc.id, 1) if RECORDS is not None else 0
+    return {"id": acc.id, "name": acc.name, "level": level, "progress": 0, "riders": acc.riders, "looks": acc.looks,
             "order": order,
             "assigned": assigned, "host": host, "ready": ready, "again": again, "needs": needs}
 
@@ -3333,12 +3335,20 @@ class Race:
 
     def match_json(self):
         riders = [member_json(a, i + 1, c) for i, (a, c) in enumerate(zip(self.humans, self.chars))]
+        if self.ranked:                         # round R3: each human's rank in a ranked match's line-up
+            for row, a in zip(riders, self.humans):
+                r = ranked_rank_short(a, self.ranked) or {}
+                pl = r.get("placement") or {}
+                row["rank"] = r.get("label") or (f"Placement {pl['played']}/{pl['of']}" if pl else "")
         riders += [ai_json(c) for c in self.ai_chars]
         # round LS: the race server's region as /v1/status names it (the alpha's --region); the ping is the client's
         # to measure (its loading screen shows the race connection's)
         region = ARGS.region if ARGS is not None and ARGS.alpha else "Local (stub)"
-        return {"id": self.id, "from_lobby": self.lobby is not None, "track": self.track, "server": region,
-                "ping_ms": 1, "starts_in_ms": 5000, "riders": riders}
+        out = {"id": self.id, "from_lobby": self.lobby is not None, "track": self.track, "server": region,
+               "ping_ms": 1, "starts_in_ms": 5000, "riders": riders}
+        if self.ranked:
+            out["ranked"] = self.ranked         # round R3: the line-up's badges and Match found's words
+        return out
 
     def descriptor(self):
         h, n = len(self.humans), len(self.humans) + self.ai
