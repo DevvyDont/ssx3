@@ -151,7 +151,9 @@
 # Round R5B (its first run on Windows): the HTTP-only partners' check fits a ranked match: rated, each had the
 # results; called off, each was matched and the stub names each a no-show (no results come; it had failed).
 # The exe must be 0.9.0 or later (the stub refuses a ranked search from an older build, 426): before tools/pc/VERSION
-# says so, build the test exe with host_build.py --build-id 0.9.0-alpha.dev+test.
+# says so, build the test exe with host_build.py --build-id 0.9.0-alpha.dev+<fork8> (round R5C: build metadata of 8
+# hex digits, as host_build.py's own ids; the stub reads a race server's ids from its exe in that form, and with
+# "+test" it took every backcountry race's clients for another build: the gate's own start, no drop-in).
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 PACKS= BOTTRACKS= BOTFIX= RANKED=
