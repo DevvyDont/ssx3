@@ -4405,3 +4405,40 @@ hub's `--ranked-queue`.
   `race_heats.bot_end`, showoff renamed trick (migrated on open); the backfill rates the past once.
 - **Round MM's ranked queue** (`--ranked-queue`, section 57) reads `showoff` as `trick` in its searches and picks;
   the profile's next unlock offers Ranked at level 5 only with it. `hub_bots.py --ranked` takes `trick`.
+
+## 59. URC: the client under ranked v3 (round URC, 2026-12-16; RANKED.md 19, built as its 20.7)
+
+- **Show ranks** (Profile > Account, under Hide my stats; Left / Right): default on, local (pc/hub.txt `show_ranks`;
+  the hub has no key, RANKED.md 20.6). Off hides every rank and RP, yours and others': the Play tile's and
+  Matchmaking's chips, Match found's line-up, the results' chips and "Not rated", the Placed / Promoted / Demoted
+  toasts, the profile's header ranks, "Ranks this season", the matches' RP chips and the detail's RP line, other
+  riders' sheets. Levels, XP, titles and records stay. Toast "Ranks hidden" / "Ranks shown". `PcHubShowRanks()`
+  replaces MM's stub; test step `ranks:0|1`.
+- **Race and Trick:** `kPcHubLadderTrick` (was Showoff); `PcHubLadderOf()` reads `trick` (and `showoff`, an older
+  hub's), `PcHubLadderKey()` sends `trick`, `PcHubLadderName()` names it. Toasts name the rating: "Promoted: Platinum
+  III (Race)", "Placed: Gold II (Trick)". Jam and Showoff picks show the Trick rating (`RatingOf()`).
+- **Rated results everywhere:** race.results' `ranked` block for any rated match gives the rank lines (Quick Match,
+  private lobby, each heat); match.found's `ladder` gives Match found's chips (`PcHubMatch::rated`, `ratedLadder`).
+  `PcHubLastRace::ranked` now means "counts toward a ladder"; the separate queue's vote-less path, Search ranked again
+  and its call-off reroute use the new `rankedQueue`. The Last match header says "Not rated" (": the day's limit" when
+  it fits beside the course at that width) for a match that counts but was not rated. The profile's recent rows read
+  `ranked` as the ladder string (the old flag read was always false on a string).
+- **Texts:** profile: no "Locked: level 5" (a v2 `locked` block reads "Unranked this season"), no RANKED badge,
+  "Ranks this season", "rated: Race" in a match's detail, "Place +2, catch-up +5: where you finished, and how far
+  your RP is from your skill." Quick Match's 409 `cooldown` / `party_cooldown`: "Matchmaking cooldown", "You left
+  matches today: matchmaking opens again soon." The no-show toast outside the ranked queue: "You missed the start: it
+  counts as a leave." The ranked queue's texts stay behind `--ranked-queue`.
+- **The Play tab's lobby tiles** (the user's trimmed mockup): Create lobby and Join lobby are titles only (84 high,
+  was 112), the help line names them ("Host a private lobby.", "Join with a 6-character code.").
+- **Results card:** the AUTO / AI badge moves left of a long score ("DNF  18600 pts") instead of over it.
+- **hubfake:** Quick Match results rated (Race; a Jam or Showoff first pick rides a Slopestyle course on Trick, a
+  Showoff with 2 riders), lobby matches of 2+ humans rated, each human's rank in match.found, no x1.25 XP, no Ranked
+  unlock, no level gate; `ranked:guard` leaves a match unrated ("the day's limit").
+- **hub_check.sh:** its ranked step and log patterns use `trick` for `--ranked showoff` (or `--ranked trick`).
+- **Checks:** the gates (determinism 0 findings at -O0 / -O2, traps 0, ODR in baseline, fmt, override, pun at its
+  baseline), elf_check (checksum OK, hybrid byte-identical). Linux 4:3 dumps with Show ranks on and off of every
+  changed screen (Play tab, Matchmaking, Match found, Quick Match / Jam / Showoff / lobby results, the toasts, the
+  profile's Overview, Matches, a match's detail and Account, another rider's sheet). The Linux loopback against round
+  UR's hub (its ranked_check.sh, cases qm and jam with 2 humans for the 2-process limit, one with Show ranks off): a
+  rated Quick Match race (`race.results: ranked race: rated`, match.found "rated race") and a 2-heat Big Air Jam on the
+  Trick ladder (`ranked trick: rated`), ranked_audit.py OK. Windows D3D11 dumps and `hub_check.sh` wait for interop.

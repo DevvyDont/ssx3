@@ -1921,3 +1921,26 @@ exists on this PC (round R1's was deleted), so its count comes at the deploy (th
 - Test races are unrated; a rated race's `min_humans` is 1.
 - Show ranks is the client's own setting: the profile prefs carry no display flags.
 - The ranked queue's matches keep v2's penalties.
+
+### 20.7 The client (round URC, 2026-12-16)
+The game client's side of section 19 (fork pc/hub only; HUB.md 59).
+- **Show ranks** (default on): the Profile tab's Account section, beside Hide my stats; kept in pc/hub.txt
+  (`show_ranks`), not on the hub (20.6). Off hides, for every rider: the rank chips (the Play tile, Matchmaking's rows,
+  Match found's line-up, the results), the results' RP and "Not rated" note, the rank toasts, the profile's rank rows
+  and "Ranks this season", the matches' RP chips and the detail's RP line, other riders' sheets' ranks. Levels, XP and
+  records still show; the hub still sends everything (the client only draws less). The test step `ranks:0|1`.
+- **Trick:** the hub's `trick` read everywhere a ladder is (match.found `ladder` / `ranked`, the profile's
+  `ranked.trick` and `season.riders.trick`, recent rows' `ranked`, race.results' `ranked.ladder`), an older hub's
+  `showoff` too; requests send `trick`. "Trick" wherever a rating is named (the profile's rows, toasts "Placed: Gold II
+  (Trick)", the match detail's "rated: Trick"); the Showoff format keeps its name.
+- **Every rated match:** race.results' `ranked` block (Quick Match, private lobbies, each heat) gives the rank lines,
+  chips and toasts; match.found's new `ladder` shows the line-up's chips on any rated match. The separate queue's
+  after-match path (no vote, Search ranked again, a call-off back to the search) keys on `PcHubLastRace::rankedQueue`
+  (match.found's `ranked`) instead. A rated match left unrated says "Not rated" (with the hub's reason where the row
+  has room: "Not rated: the day's limit"); Free Ride, solo and a host's end show nothing.
+- **Texts:** the profile's level gate ("Locked: level 5") and RANKED badge are gone; a `locked` block reads as
+  unranked. Quick Match's 409 `cooldown` / `party_cooldown`: "Matchmaking cooldown". The ranked queue's texts (its
+  level gate, "Ranked cooldown", search rows) stay for `--ranked-queue`; with the hub's queue off nothing reaches them.
+- **Checks:** the gates; elf_check; Linux 4:3 dumps with Show ranks on and off; the Linux loopback against round UR's
+  hub (ranked_check.sh's qm and jam cases with 2 humans: a rated Quick Match race, a Big Air Jam on Trick,
+  ranked_audit.py OK): HUB.md 59. The Windows D3D11 dumps wait (WSL interop was down).
