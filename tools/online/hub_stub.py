@@ -2074,6 +2074,8 @@ class Account:
         self.stale_lobby = None
         self.tracks = None                     # round TO: the pack tracks its client has ({engine: hash's first
                                                # hex digits}: PUT /v1/me/tracks); None: it sent none (none, then)
+        self.prefs = dict(PREFS_DEFAULT)       # round R1: the profile's prefs (RANKED.md 6.2, 7.1: hidden, title,
+                                               # frame, banner, featured_run)
 
 
 class State:
@@ -2090,6 +2092,8 @@ class State:
         self.invites, self.bans, self.oauth, self.tickets = {}, {}, {}, {}
         self.maintenance, self.max_races, self.crashes = "", 0, {}
         self.waiting = False                    # Quick Match waits for a free race server (the cap)
+        self.prefs_imported_at = 0.0            # round R1: the website's profile prefs imported (0: not yet: every
+                                                # rider hidden to others; RANKED.md 6.5, the review's B1)
 
     def push(self, acc, kind, data):
         if acc is not None and acc.events is not None:
@@ -2520,6 +2524,13 @@ def account_delete(acc):
             S.refresh.pop(h, None)
     S.accounts.pop(acc.id, None)
     save_state()
+    if RECORDS is not None:                     # round R1 (RANKED.md 7.4): its XP, level, unlocks and ranks go; its
+        try:                                    # races and runs stay ("Deleted rider"), so nobody else's changes
+            with RECORDS.mu, RECORDS.tx():
+                for t in ("xp_events", "levels", "unlocks", "ratings", "penalties"):
+                    RECORDS.db.execute(f"DELETE FROM {t} WHERE account_id = ?", (acc.id,))
+        except Exception as e:
+            log(f"admin: account {acc.id}: records: {type(e).__name__}: {e}")
     log(f"admin: account {acc.id} deleted")
 
 
@@ -2680,7 +2691,7 @@ def save_state():
             "accounts": [{"id": a.id, "name": a.name, "name_set": a.name_set, "name_changed": a.name_changed,
                           "provider": a.provider, "riders": a.riders, "looks": a.looks,
                           "discord_id": a.discord_id, "discord_name": a.discord_name, "created": a.created,
-                          "banned": a.banned, "invite": a.invite}
+                          "banned": a.banned, "invite": a.invite, "prefs": a.prefs}
                          for a in S.accounts.values() if a.provider != "dev"],
             "identities": [[k, a.id] for k, a in S.identities.items()],
             "families": [{"id": f.id, "account": f.acc.id, "device": f.device, "current": f.current,
@@ -2689,7 +2700,7 @@ def save_state():
             # round AH (version 2): the invites (hashes), banned Discord ids, the maintenance message (the race cap
             # is the command line's: max-races lasts until a restart)
             "invites": [dict(v, hash=k) for k, v in S.invites.items()], "bans": S.bans,
-            "maintenance": S.maintenance}
+            "maintenance": S.maintenance, "prefs_imported_at": S.prefs_imported_at}   # (round R1: prefs)
     tmp = ARGS.state + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
@@ -2707,6 +2718,7 @@ def load_state():
         acc.looks = a.get("looks") or acc.looks
         for k in ("discord_id", "discord_name", "created", "banned", "invite"):     # round AH (version 2)
             setattr(acc, k, a.get(k, getattr(acc, k)))
+        acc.prefs = dict(PREFS_DEFAULT, **{k: v for k, v in (a.get("prefs") or {}).items() if k in PREFS_DEFAULT})
         S.accounts[acc.id] = acc
     for k, aid in data.get("identities", []):
         if aid in S.accounts:
@@ -2725,7 +2737,9 @@ def load_state():
         S.invites[v.pop("hash")] = v
     S.bans = dict(data.get("bans", {}))
     S.maintenance = data.get("maintenance", "")
-    log(f"state: {len(S.accounts)} accounts, {len(S.families)} sign-ins from {ARGS.state}")
+    S.prefs_imported_at = float(data.get("prefs_imported_at") or 0.0)     # round R1
+    log(f"state: {len(S.accounts)} accounts, {len(S.families)} sign-ins from {ARGS.state}"
+        + ("" if S.prefs_imported_at else "; profile prefs not imported yet: every rider's stats hidden to others"))
 
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>SSX 3 Online sign-in (stand-in)</title><style>
@@ -3709,7 +3723,7 @@ class Race:
         self.record_results(rows, outcome)      # round LB1: the records, and the results' badges (L2)
         for a in self.humans:
             if a.race is self:
-                S.push(a, "race.results", {"results": self.results})
+                S.push(a, "race.results", {"results": self.results_for(a)})     # (round R1: its own XP)
         if self.lobby is not None and self.lobby.code in S.lobbies:
             self.lobby.after_race()
         elif self.lobby is None and rows:
@@ -3820,7 +3834,8 @@ class Race:
                         self.add_heat_runs(h, slots, text)
             elif outcome == "finished" and heats:
                 self.add_heat_runs(1, heats[0][1], text)
-            RECORDS.race_end(self, rows, heats, outcome, self.build_id(text))
+            RECORDS.race_end(self, rows, heats, outcome, self.build_id(text), ride_lines(text))
+            self.record_xp(rows)                # round R1: the XP, levels and unlocks (RANKED.md 5, 7.1)
             if self.board is not None and self.recorded:
                 badges = records_badges(self, self.recorded)
                 for r in rows:
@@ -3832,6 +3847,38 @@ class Race:
                     f"{r['name']} #{r['rank']}{' NEW BEST' if r['new_best'] else ''}" for r in rows if "rank" in r))
         except Exception as e:
             log(f"race {self.id}: records: {type(e).__name__}: {e}")
+
+    def record_xp(self, rows):
+        """Round R1 (RANKED.md 5, 6.2, 7.1): the race's XP for its humans (xp_award, after its rows are in), then on
+        each human's row of the results its level after the match (public, as in the lobby), and the receiving rider's
+        own XP lines (self.xp, per account: race_results_for puts them on that rider's copy only). Never raises."""
+        self.xp = {}
+        try:
+            got = xp_award(RECORDS, self.run_key, {a.id: a.tracks for a in self.humans})
+        except Exception as e:                  # (the records never stop a race or its results)
+            log(f"race {self.id}: records: XP: {type(e).__name__}: {e}")
+            return
+        for r in rows:
+            if 0 <= r["slot"] < len(self.humans) and r["id"] in got:
+                r["level"] = got[r["id"]]["level"]
+        self.xp = got
+        if got:
+            log(f"race {self.id}: records: XP " + ", ".join(
+                f"{a.name} +{got[a.id]['gained']} (level {got[a.id]['level']}"
+                f"{', up' if got[a.id]['level_up'] else ''})" for a in self.humans if a.id in got))
+
+    def results_for(self, acc):
+        """Round R1: race.results for ACC: the shared results, with ACC's own row's `xp` (RANKED.md 6.2: XP numbers
+        are the rider's own)."""
+        mine = getattr(self, "xp", {}).get(acc.id)
+        if not mine or not self.results:
+            return self.results
+        out = dict(self.results)
+        out["riders"] = [dict(r, xp={k: mine[k] for k in ("gained", "lines", "level", "level_up", "into_level",
+                                                          "level_xp", "unlocked")})
+                         if 0 <= r.get("slot", -1) < len(self.humans) and r.get("id") == acc.id else r
+                         for r in self.results.get("riders", [])]
+        return out
 
     def keep_inputlog(self):
         """Round L4 (LEADERBOARDS.md section 12): the race's runs that entered a top 10 keep its input log: the race
@@ -3942,7 +3989,7 @@ COURSE_TITLES = ("Snow Jam", "Metro-City", "Ruthless Ridge", "Intimidator", "Gra
                  "Perpendiculous", "Happiness", "Ruthless", "The Throne")
 TIME_EVENTS = ("race", "peakrace")      # boards of the finish time (ms, lower is better); the others: score, higher
 DELETED_RIDER = "Deleted rider"         # a deleted account's runs stay, under this name (the user, 2026-12-10)
-RECORDS_SCHEMA = 2                      # round L4: runs.input_log, the table input_logs
+RECORDS_SCHEMA = 3                      # round L4: runs.input_log, the table input_logs; round R1: levels and ranks
 RECORDS = None                          # the open Records (main; the self-test's own)
 HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
 HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
@@ -4221,6 +4268,53 @@ class Records:
     CREATE VIEW IF NOT EXISTS bests AS SELECT * FROM (SELECT runs.*, ROW_NUMBER() OVER (PARTITION BY board, epoch,
         account_id ORDER BY sv, at, id) AS nth FROM runs WHERE removed_at IS NULL) WHERE nth = 1;
     """
+    # round R1 (RANKED.md 7.1, schema 3): the columns added to schema 2's tables (ALTERed on an older file), then the
+    # tables of levels, XP and (R2) ranks. As built: race_heats gains ride_ms / bot_ms / idle_ms too (the riding line
+    # is per heat, and XP pays heat by heat); race_riders' are the sums over the heats.
+    COLUMNS_3 = (("races", "ranked", "TEXT"), ("races", "season", "TEXT"), ("races", "rated", "TEXT"),
+                 ("race_riders", "ride_ms", "INTEGER"), ("race_riders", "bot_ms", "INTEGER"),
+                 ("race_riders", "idle_ms", "INTEGER"), ("race_riders", "left_match", "INTEGER"),
+                 ("race_riders", "no_show", "INTEGER"), ("race_heats", "ride_ms", "INTEGER"),
+                 ("race_heats", "bot_ms", "INTEGER"), ("race_heats", "idle_ms", "INTEGER"),
+                 ("epochs", "season", "TEXT"))
+    SCHEMA_3 = """
+    CREATE TABLE IF NOT EXISTS seasons (id TEXT PRIMARY KEY, label TEXT NOT NULL, started_at REAL NOT NULL,
+        ended_at REAL, carried_from TEXT, params TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS ratings (account_id INTEGER NOT NULL, ladder TEXT NOT NULL, season TEXT NOT NULL,
+        mu REAL NOT NULL, sigma REAL NOT NULL, rp INTEGER NOT NULL, placed INTEGER NOT NULL, matches INTEGER NOT NULL,
+        wins INTEGER NOT NULL, opponents INTEGER NOT NULL, peak_rp INTEGER, peak_at REAL, last_at REAL,
+        PRIMARY KEY (account_id, ladder, season));
+    CREATE TABLE IF NOT EXISTS rating_events (id INTEGER PRIMARY KEY AUTOINCREMENT, run_key TEXT NOT NULL,
+        ladder TEXT NOT NULL, season TEXT NOT NULL, account_id INTEGER NOT NULL, slot INTEGER NOT NULL,
+        place INTEGER NOT NULL, humans INTEGER NOT NULL, outcome TEXT NOT NULL, mu0 REAL, sigma0 REAL, mu1 REAL,
+        sigma1 REAL, rp0 INTEGER, rp1 INTEGER, expected REAL, rp_place INTEGER, rp_catch_up INTEGER, at REAL NOT NULL,
+        UNIQUE (run_key, account_id));
+    CREATE TABLE IF NOT EXISTS voids (run_key TEXT NOT NULL, account_id INTEGER NOT NULL DEFAULT 0,
+        kind TEXT NOT NULL, at REAL NOT NULL, actor TEXT NOT NULL, reason TEXT NOT NULL, undone_at REAL,
+        PRIMARY KEY (run_key, account_id, kind));
+    CREATE TABLE IF NOT EXISTS xp_events (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL,
+        run_key TEXT, heat INTEGER, reason TEXT NOT NULL, xp INTEGER NOT NULL, rules INTEGER NOT NULL,
+        source TEXT NOT NULL, at REAL NOT NULL, voided INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS xp_account ON xp_events (account_id, at);
+    CREATE INDEX IF NOT EXISTS xp_run ON xp_events (run_key);
+    CREATE TABLE IF NOT EXISTS levels (account_id INTEGER PRIMARY KEY, xp INTEGER NOT NULL, level INTEGER NOT NULL,
+        updated_at REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS penalties (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL,
+        run_key TEXT, ladder TEXT NOT NULL, kind TEXT NOT NULL, rp INTEGER NOT NULL DEFAULT 0, at REAL NOT NULL,
+        until REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS unlocks (account_id INTEGER NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL,
+        at REAL NOT NULL, PRIMARY KEY (account_id, kind, id));
+    CREATE INDEX IF NOT EXISTS race_riders_account ON race_riders (account_id);
+    CREATE VIEW IF NOT EXISTS course_stats AS SELECT rr.account_id, r.pack, r.location, r.engine, r.event,
+        MAX(r.board) AS board, MAX(r.title) AS title, COUNT(*) AS races,
+        SUM(rr.finished AND rr.auto = 0) AS finished, SUM(rr.place = 1) AS wins, SUM(rr.place <= 3) AS podiums,
+        SUM(COALESCE(rr.ride_ms, CASE WHEN rr.auto = 0 THEN max(0, r.ended_at - r.started_at - 30) * 1000 ELSE 0 END))
+            / 60000.0 AS minutes, MAX(r.ended_at) AS last_at
+        FROM race_riders rr JOIN races r USING (run_key)
+        WHERE rr.account_id IS NOT NULL AND r.outcome IN ('finished', 'ended')
+            AND COALESCE(r.board_why, '') NOT LIKE 'a test race%'
+        GROUP BY rr.account_id, r.pack, r.location, r.engine, r.event;
+    """
 
     def __init__(self, path, epoch, label="", readonly=False):
         import sqlite3
@@ -4243,26 +4337,57 @@ class Records:
             except OSError:
                 pass
         with self.mu:
-            if self.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'runs'").fetchone() and "input_log" not in [
-                    c[1] for c in self.db.execute("PRAGMA table_info(runs)")]:
+            old = self.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'runs'").fetchone() is not None
+            if old and "input_log" not in [c[1] for c in self.db.execute("PRAGMA table_info(runs)")]:
                 self.db.execute("ALTER TABLE runs ADD COLUMN input_log TEXT")   # round L4: schema 1 -> 2
                 log("records: schema 1 -> 2 (round L4: runs.input_log, the table input_logs)")
             self.db.executescript(self.SCHEMA)  # (its own transaction: executescript commits first)
+            added = []
+            for table, col, kind in self.COLUMNS_3:     # round R1: schema 2 -> 3 (RANKED.md 7.1)
+                if col not in [c[1] for c in self.db.execute(f"PRAGMA table_info({table})")]:
+                    self.db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
+                    added.append(f"{table}.{col}")
+            self.db.executescript(self.SCHEMA_3)
+            if old and added:
+                log(f"records: schema 2 -> 3 (round R1: levels, XP, ranks' tables; {len(added)} columns)")
         with self.mu, self.tx():
             self.db.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (str(RECORDS_SCHEMA),))
+            # round R1: when the file became schema 3 (--xp-rebuild: races that ended before it are the backfill's,
+            # those after the live award's); a new file has nothing to backfill
+            if not self.db.execute("SELECT 1 FROM meta WHERE key = 'schema3_at'").fetchone():
+                self.db.execute("INSERT INTO meta VALUES ('schema3_at', ?)", (repr(time.time()),))
+                if not self.db.execute("SELECT 1 FROM races LIMIT 1").fetchone():
+                    self.db.execute("INSERT OR REPLACE INTO meta VALUES ('xp_backfill', ?)",
+                                    (json.dumps({"at": time.time(), "events": 0, "races": 0}),))
             self.boards_write([b for b in BOARDS.values() if b.get("current", True)])
             now = time.time()
             if not self.db.execute("SELECT 1 FROM epochs WHERE id = ?", (epoch,)).fetchone():
                 self.db.execute("UPDATE epochs SET ended_at = ? WHERE ended_at IS NULL", (now,))
-                self.db.execute("INSERT INTO epochs VALUES (?, ?, ?, NULL)", (epoch, label or epoch.capitalize(), now))
+                self.db.execute("INSERT INTO epochs (id, label, started_at, ended_at) VALUES (?, ?, ?, NULL)",
+                                (epoch, label or epoch.capitalize(), now))
+                # round R1: a new epoch closes the open ranked season and opens its own (RANKED.md 3.5's default,
+                # `new`; R2's --ranked-season carry keeps the open one)
+                self.db.execute("UPDATE seasons SET ended_at = ? WHERE ended_at IS NULL", (now,))
             else:
                 self.db.execute("UPDATE epochs SET ended_at = ? WHERE ended_at IS NULL AND id != ?", (now, epoch))
                 self.db.execute("UPDATE epochs SET ended_at = NULL WHERE id = ?", (epoch,))
                 if label:
                     self.db.execute("UPDATE epochs SET label = ? WHERE id = ?", (label, epoch))
             lost = self.db.execute("UPDATE races SET outcome = 'lost' WHERE outcome = 'racing'").rowcount
+            # round R1: the open ranked season (RANKED.md 3.5; R2 rates it): the epoch's id when none is open yet,
+            # and the epoch counts toward the open season
+            season = self.db.execute("SELECT id FROM seasons WHERE ended_at IS NULL").fetchone()
+            if season is None:
+                self.db.execute("INSERT OR IGNORE INTO seasons VALUES (?, ?, ?, NULL, NULL, ?)",
+                                (epoch, label or epoch.capitalize(), now, json.dumps(RANKED_PARAMS, sort_keys=True)))
+                season = (epoch,)
+            self.db.execute("UPDATE epochs SET season = ? WHERE id = ? AND season IS NULL", (season[0], epoch))
         if lost:
             log(f"records: {lost} race(s) under way at the hub's last stop marked lost")
+        try:
+            xp_backfill(self)                   # round R1: once, on a file with races and no XP (RANKED.md 7.2)
+        except Exception as e:                  # (logged; the hub runs on: --xp-rebuild can redo it)
+            log(f"records: XP backfill: {type(e).__name__}: {e}")
 
     def boards_write(self, boards):
         """The boards table's rows of BOARDS (dicts; under self.mu, in a transaction): new ones in, known ones'
@@ -4329,21 +4454,39 @@ class Records:
                 self.db.execute("UPDATE boards SET updated_at = ? WHERE id = ?", (time.time(), board))
         return n
 
-    def race_end(self, race, rows, heats, outcome, build):
-        """The race's end: its row, every rider (AI and DNF too), every heat's places and values."""
+    def race_end(self, race, rows, heats, outcome, build, ride=None):
+        """The race's end: its row, every rider (AI and DNF too), every heat's places and values. Round R1: RIDE (the
+        race server's riding lines, ride_lines: {heat: {slot: (ride ms, bot ms, idle ms, the bot at the end)}}; {}
+        from a server before 0.9.0) gives each human's and heat's ride_ms, bot_ms and idle_ms, and left_match: AUTO at
+        the end (the bot drove the last heat's end or finish crossing, a Showoff's frozen score, the bot's final
+        crossing)."""
+        ride = ride or {}
+        last = max(ride) if ride else None
         with self.mu, self.tx():
             self.db.execute("UPDATE races SET ended_at = ?, outcome = ?, build = ?, heats = ? WHERE run_key = ?",
                             (time.time(), outcome, build, max([1] + [h for h, _ in heats]), race.run_key))
             for r in rows:
                 human = 0 <= r["slot"] < len(race.humans)
-                self.db.execute("INSERT OR REPLACE INTO race_riders VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                mine = [v[r["slot"]] for v in ride.values() if r["slot"] in v] if human else []
+                sums = [sum(m[k] for m in mine) for k in range(3)] if mine else [None] * 3
+                left = None
+                if human:
+                    left = int(bool(r["auto"]) or bool(r.get("frozen"))
+                               or bool(last is not None and r["slot"] in ride[last] and ride[last][r["slot"]][3]))
+                self.db.execute("INSERT OR REPLACE INTO race_riders (run_key, slot, account_id, name_at_time, "
+                                "character, place, finished, dnf, auto, time_ms, score, match_total, ride_ms, bot_ms, "
+                                "idle_ms, left_match) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                 (race.run_key, r["slot"], r["id"] if human else None, r["name"], r["character"],
                                  r["place"], int(bool(r["finished"])), int(bool(r.get("dnf", not r["finished"]))),
-                                 int(bool(r["auto"])), r["time_ms"], r.get("score", -1), r.get("match_total")))
+                                 int(bool(r["auto"])), r["time_ms"], r.get("score", -1), r.get("match_total"),
+                                 sums[0], sums[1], sums[2], left))
             for h, slots in heats:
                 for slot, v in slots.items():
-                    self.db.execute("INSERT OR REPLACE INTO race_heats VALUES (?, ?, ?, ?, ?, ?, ?)",
-                                    (race.run_key, h, slot, v["place"], v["value"], v["dnf"], v["auto"]))
+                    rd = ride.get(h, {}).get(slot) if 0 <= slot < len(race.humans) else None
+                    self.db.execute("INSERT OR REPLACE INTO race_heats (run_key, heat, slot, place, value, dnf, auto, "
+                                    "ride_ms, bot_ms, idle_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                    (race.run_key, h, slot, v["place"], v["value"], v["dnf"], v["auto"],
+                                     rd[0] if rd else None, rd[1] if rd else None, rd[2] if rd else None))
 
     # ---- the reads --------------------------------------------------------------------------------------------------
 
@@ -4855,6 +4998,1245 @@ def records_dump(board=None):
             print(f"  {r['rank']:>3}. {r['name']:<12} {r['character_name']:<8} {v:>12}  {r['at']}  {r['run_key']} "
                   f"heat {r['heat']}" + ("  1v1" if r["format"] == "showoff" else ""))
     return 0
+
+
+# ---- round R1 (notes/online/RANKED.md v2 sections 5-7): rider levels, XP and rider profiles ------------------------
+# XP comes only from the race server's results of online matches (records' tables), never from a client. The rules are
+# XP_TABLE (rules version XP_RULES); one function computes a race's XP (xp_race) for the live award at a race's end
+# (Race.record_results -> xp_award), the one-off backfill at the first start on a schema-2 file, and --xp-rebuild. The
+# minutes come from the race server's per-slot riding line (pc/net netgame.cpp RideLine, round R1: the player's, the
+# bot's and idle ms per heat); before it (races recorded before 0.9.0) from 7.1's one definition: the race's length
+# less 30 s of loading for a rider not on AUTO at the end. Levels are the sum of an account's non-voided XP events
+# (the table `levels` a cache); unlocks (titles, frames, banners) are derived from the level and the records. The
+# profile (profile_json) is the API's /v1/riders/{name}/profile, /v1/me/profile and the internal mirror; every rider
+# reads as hidden to everyone but themselves until the website's prefs are imported (--import-profile-prefs: S.prefs_
+# imported_at), then by the rider's own "Hide my stats" (any hide wins at the import).
+
+XP_RULES = 1                            # the XP table's version (xp_events.rules): a new table applies forward only
+XP_TABLE = {                            # RANKED.md 5.1 (v2): a match's lines in proportion to its minutes
+    "per_min": 20,                      # each minute the player rode (not the bot, not idle), heat by heat
+    "finish_share": 0.30,               # a finished heat (not DNF, not AUTO): + this share of its riding XP
+    "beat_share": 0.15,                 # each human finished ahead of in a heat: + this share of its riding XP
+    "win_share": 0.25,                  # first among 2+ humans in a heat (ahead of every other human)
+    "match": 50,                        # a finished match (any event but Free Ride)
+    "freeride_per_min": 10,             # Free Ride with another human, per minute ...
+    "freeride_cap_min": 30,             # ... up to 30 minutes a day
+    "day_first": 100,                   # the day's first finished match with another human
+    "day_win": 150,                     # the day's first win among 2+ humans
+    "discovery": 100,                   # an account's first finished run on a board, once per board for ever
+    "rank_up": 50,                      # a run that lifts the rider's place on a board: at most once per board a day
+    "humans_step": 0.10,                # x (1 + 0.1 per other human) on the five match lines
+    "solo": 0.5,                        # no other human: riding, finishing and the match at half; no beat / win / day
+    "ranked": 1.25,                     # a ranked match (R2): the five match lines x1.25
+}
+XP_DAY_OFFSET = 10 * 3600               # the day turns at 10:00 UTC (RANKED.md 5.1; the review's nit 9)
+XP_LOADING_S = 30                       # 7.1's one definition of minutes: the race's length less 30 s of loading
+XP_TEST_RACE = "a test race"            # races.board_why's start for a test race (--test-force-event): no XP
+RANKED_GATE = 5                         # the ranked unlock's level in the alpha season (Q-R2b; 10 from the public)
+RANKED_PARAMS = {"model": "bt", "mu0": 25.0, "sigma0": 25.0 / 3, "beta": 25.0 / 6, "kappa": 0.0001, "tau": 0.2,
+                 "tau_idle": 1.0, "rp_per_mu": 40.0, "mu_at_0": 6.25, "lam": 0.75, "alpha": 0.15, "w0": 14, "w1": 2,
+                 "placement": 5, "champion_rp": 1500, "gate_opponents": 8, "gate_matches": 20,
+                 "ranked_level": RANKED_GATE}   # a season's parameters (RANKED.md 3.2-3.5; seasons.params; R2 rates)
+RIDE_RE = re.compile(r"\[net\] server: heat (\d+) riding \(slot: ride ms, bot ms, idle ms, the bot at the end\) to "
+                     r"race tick (\d+), [^:\n]*: (.*)")
+RIDE_ROW_RE = re.compile(r"(\d+): (\d+), (\d+), (\d+), ([01])")
+LEVEL_TITLES = ((1, "fresh-tracks", "Fresh Tracks"), (5, "rookie", "Rookie"), (10, "regular", "Regular"),
+                (20, "shredder", "Shredder"), (30, "local", "Local"), (40, "ripper", "Ripper"),
+                (50, "big-mountain", "Big Mountain"), (75, "legend", "Legend"), (100, "summit", "Summit"))
+PLAY_TITLES = {"century": "Century", "thousand-club": "Thousand Club", "podium-regular": "Podium Regular",
+               "freerider": "Freerider", "mountain-guide": "Mountain Guide", "collector": "Collector",
+               "peak-to-peak": "Peak to Peak", "record-holder": "Record Holder", "showoff": "Showoff",
+               "jam-session": "Jam Session", "heat-seeker": "Heat Seeker", "alpha-tester": "Alpha Tester"}
+FRAMES = ((10, "powder", "Powder"), (20, "ice", "Ice"), (30, "glacier", "Glacier"), (40, "aurora", "Aurora"),
+          (50, "summit", "Summit"), (60, "storm", "Storm"), (70, "avalanche", "Avalanche"), (80, "cornice", "Cornice"),
+          (90, "couloir", "Couloir"), (100, "peak", "Peak"))
+FRAME_PLAIN = "plain"                   # levels 1-9 (everyone's)
+BANNER_LEVELS = (15, 25, 35, 45)        # banners 0-5 (the hub's six slot colours) everyone's; 6, 7 ... at these
+TITLE_NAMES = dict([(t[1], t[2]) for t in LEVEL_TITLES] + list(PLAY_TITLES.items()))
+FRAME_NAMES = dict([(FRAME_PLAIN, "Plain")] + [(f[1], f[2]) for f in FRAMES])
+PREFS_DEFAULT = {"hidden": False, "title": None, "frame": None, "banner": 0, "featured_run": None}
+
+
+def ride_lines(text):
+    """The race server's riding lines in its log TEXT (pc/net/netgame.cpp RideLine, round R1; one per heat): {heat:
+    {slot: (ride ms, bot ms, idle ms, 1 when the bot drove the slot's last tick counted)}}; {} before 0.9.0."""
+    out = {}
+    for h, _, rest in RIDE_RE.findall(text):
+        out[int(h)] = {int(sl): (int(r), int(b), int(i), int(a)) for sl, r, b, i, a in RIDE_ROW_RE.findall(rest)}
+    return out
+
+
+def level_req(level):
+    """XP from LEVEL to LEVEL + 1 (RANKED.md 5.3): 400 + 100 (LEVEL - 1), at most 2,500 (level 22 on)."""
+    return min(400 + 100 * (level - 1), 2500)
+
+
+def level_of(xp):
+    """XP's level: (level, XP into it, XP the level needs). No cap on levels."""
+    lv, need = 1, level_req(1)
+    xp = max(0, int(xp))
+    while xp >= need:
+        xp -= need
+        lv += 1
+        need = level_req(lv)
+    return lv, xp, need
+
+
+def xp_day(t):
+    """The XP day of Unix time T: days turn at 10:00 UTC."""
+    return int((float(t) - XP_DAY_OFFSET) // 86400)
+
+
+def xp_round(v):
+    return int(v + 0.5) if v > 0 else 0
+
+
+def race_minutes(race, rider):
+    """7.1's one definition of a rider's minutes in RACE before 0.9.0's riding line: the race's length less 30 s of
+    loading for a rider not on AUTO at the end; nothing for one on AUTO."""
+    if rider["auto"] or not race["started_at"] or not race["ended_at"]:
+        return 0.0
+    return max(0.0, race["ended_at"] - race["started_at"] - XP_LOADING_S) / 60.0
+
+
+class XpCtx:
+    """One account's bonuses used so far, as XP's walk over the races reaches a race (the day's firsts, Free Ride's
+    daily minutes, the boards discovered, the boards ranked up on each day)."""
+
+    def __init__(self):
+        self.boards, self.day_first, self.day_win, self.rank_up, self.fr_used = set(), set(), set(), set(), {}
+
+
+def xp_race(race, riders, heats, ctxs, rankups=None):
+    """One race's XP (RANKED.md 5.1, 5.2; rules XP_RULES): RACE (a races row), RIDERS (its race_riders rows), HEATS
+    (its race_heats rows), CTXS ({account id: XpCtx}, updated), RANKUPS ({account id: True} where the race's run
+    lifted the rider's place on its board: live races only; None: no rank-up XP, as in the backfill). Nothing for a
+    race that did not finish or end, a test race, a rider who left (left_match: AUTO at the end; before 0.9.0, AUTO at
+    the finish). @return [{account_id, heat, reason, xp}] (xp > 0)"""
+    if race["outcome"] not in ("finished", "ended") or (race["board_why"] or "").startswith(XP_TEST_RACE):
+        return []
+    t = XP_TABLE
+    humans = [r for r in riders if r["account_id"] is not None]
+    n = max(int(race["humans"] or 0), len(humans))
+    others = n - 1
+    mult = (1.0 + t["humans_step"] * others if others else t["solo"]) * (t["ranked"] if race["ranked"] else 1.0)
+    ended = race["outcome"] == "ended"          # the host's end: the minutes count, no finish lines (5.2)
+    day = xp_day(race["ended_at"] or race["started_at"] or 0)
+    human_slots = {r["slot"] for r in humans} | set(range(n))
+    by_slot = {}
+    for h in heats:
+        by_slot.setdefault(h["slot"], []).append(h)
+    out = []
+    for r in humans:
+        aid = r["account_id"]
+        ctx = ctxs.setdefault(aid, XpCtx())
+        left = r["left_match"] if r["left_match"] is not None else r["auto"]
+        if left:
+            continue
+        ev = []
+
+        def add(reason, xp, heat=None):
+            v = xp_round(xp)
+            if v > 0:
+                ev.append({"account_id": aid, "heat": heat, "reason": reason, "xp": v})
+        if race["event"] == "freeride":
+            if others > 0:
+                m = r["ride_ms"] / 60000.0 if r["ride_ms"] is not None else race_minutes(race, r)
+                used = ctx.fr_used.get(day, 0.0)
+                add("freeride", t["freeride_per_min"] * min(m, max(0.0, t["freeride_cap_min"] - used)))
+                ctx.fr_used[day] = used + m
+            out += ev
+            continue
+        mine = sorted(by_slot.get(r["slot"], []), key=lambda h: h["heat"])
+        if not mine:                            # (no heat rows: the race's own row as its one heat)
+            mine = [{"heat": 1, "slot": r["slot"], "place": r["place"], "dnf": int(not r["finished"]),
+                     "auto": 1 if r["auto"] else 0, "ride_ms": r["ride_ms"]}]
+        total_m = r["ride_ms"] / 60000.0 if r["ride_ms"] is not None else race_minutes(race, r)
+        lined = [h for h in mine if "ride_ms" in h.keys() and h["ride_ms"] is not None]
+        any_fin = False
+        for h in mine:
+            hm = h["ride_ms"] / 60000.0 if h in lined else total_m / len(mine) if not lined else 0.0
+            ride = t["per_min"] * hm
+            fin = not h["dnf"] and h["auto"] == 0
+            any_fin = any_fin or fin
+            add("ride", ride * mult, h["heat"])
+            if fin and not ended:
+                add("finish", ride * t["finish_share"] * mult, h["heat"])
+                if others:
+                    rivals = [x for x in heats if x["heat"] == h["heat"] and x["slot"] in human_slots
+                              and x["slot"] != r["slot"]]
+                    beaten = sum(1 for x in rivals if x["place"] is not None and h["place"] is not None
+                                 and x["place"] > h["place"])
+                    add("beat", ride * t["beat_share"] * beaten * mult, h["heat"])
+                    if rivals and beaten == len(rivals):
+                        add("win", ride * t["win_share"] * mult, h["heat"])
+        done = not ended and race["outcome"] == "finished" and bool(r["finished"]) and not r["auto"]
+        if done:
+            add("match", t["match"] * mult)
+        if done and others:
+            rivals = [x for x in riders if x["account_id"] is not None and x["slot"] != r["slot"]]
+            won = all(x["place"] is not None and r["place"] is not None and x["place"] > r["place"] for x in rivals)
+            if day not in ctx.day_first:
+                ctx.day_first.add(day)
+                add("day_first", t["day_first"])
+            if won and day not in ctx.day_win:
+                ctx.day_win.add(day)
+                add("day_win", t["day_win"])
+        board = race["board"]
+        if board and any_fin and board not in ctx.boards:
+            ctx.boards.add(board)
+            add("discovery", t["discovery"])
+        if board and rankups and rankups.get(aid) and (board, day) not in ctx.rank_up:
+            ctx.rank_up.add((board, day))
+            add("rank_up", t["rank_up"])
+        out += ev
+    return out
+
+
+def xp_rank_ups(db, race, aids):
+    """Live races (and --xp-rebuild's): which of AIDS' runs of RACE lifted their place on its board (RANKED.md 5.1):
+    the rider had a best there before this race, and their place now (with this race's runs, every rider's) is better
+    than it was (the board as it stood: runs before this race's end, not removed then). @return {account id: True}"""
+    board, end, key = race["board"], race["ended_at"] or 0, race["run_key"]
+    if not board:
+        return {}
+    epoch = race["epoch"]
+    out = {}
+    present = "(removed_at IS NULL OR removed_at > ?)"
+    for aid in aids:
+        prev = db.execute(f"SELECT MIN(sv) FROM runs WHERE board = ? AND epoch = ? AND account_id = ? AND run_key != ? "
+                          f"AND at <= ? AND {present}", (board, epoch, aid, key, end, end)).fetchone()[0]
+        now = db.execute(f"SELECT MIN(sv) FROM runs WHERE board = ? AND epoch = ? AND account_id = ? AND at <= ? AND "
+                         f"{present}", (board, epoch, aid, end, end)).fetchone()[0]
+        if prev is None or now is None or now >= prev:
+            continue
+        before = 1 + db.execute(f"SELECT COUNT(DISTINCT account_id) FROM runs WHERE board = ? AND epoch = ? AND "
+                                f"account_id != ? AND run_key != ? AND at <= ? AND sv < ? AND {present}",
+                                (board, epoch, aid, key, end, prev, end)).fetchone()[0]
+        after = 1 + db.execute(f"SELECT COUNT(DISTINCT account_id) FROM runs WHERE board = ? AND epoch = ? AND "
+                               f"account_id != ? AND at <= ? AND sv < ? AND {present}",
+                               (board, epoch, aid, end, now, end)).fetchone()[0]
+        if after < before:
+            out[aid] = True
+    return out
+
+
+def xp_voids(db):
+    """The voids in force (RANKED.md 7.1; written by R2's moderation): ({run_key} of whole matches, {(run_key,
+    account id)} of one rider's XP)."""
+    whole, one = set(), set()
+    for v in db.execute("SELECT run_key, account_id, kind FROM voids WHERE undone_at IS NULL"):
+        if v["kind"] == "match" and not v["account_id"]:
+            whole.add(v["run_key"])
+        elif v["kind"] in ("match", "xp"):
+            one.add((v["run_key"], v["account_id"]))
+    return whole, one
+
+
+def xp_walk(db, until=None, live_from=None):
+    """XP over every recorded race in started_at order (then run_key), from fresh bonuses (the backfill, and
+    --xp-rebuild): the races started before UNTIL (None: all); rank-up XP only for races that ended at or after
+    LIVE_FROM (the schema-3 migration's time: the live award's; None: none, the backfill's rule). Voided matches and
+    riders are left out, and deleted accounts (their race rows stay, "Deleted rider": RANKED.md 7.4) get nothing.
+    @return [{account_id, run_key, heat, reason, xp, at, source}]"""
+    whole, one = xp_voids(db)
+    keep = xp_accounts()
+    ctxs, out = {}, []
+    races = db.execute("SELECT * FROM races WHERE outcome IN ('finished', 'ended') " +
+                       ("AND started_at < ? " if until is not None else "") + "ORDER BY started_at, run_key",
+                       (until,) if until is not None else ()).fetchall()
+    for race in races:
+        if race["run_key"] in whole:
+            continue
+        riders = [r for r in db.execute("SELECT * FROM race_riders WHERE run_key = ? ORDER BY slot", (race["run_key"],))
+                  if (race["run_key"], r["account_id"]) not in one]
+        heats = db.execute("SELECT * FROM race_heats WHERE run_key = ? ORDER BY heat, slot",
+                           (race["run_key"],)).fetchall()
+        live = live_from is not None and (race["ended_at"] or 0) >= live_from
+        ups = xp_rank_ups(db, race, [r["account_id"] for r in riders if r["account_id"] is not None]) if live else None
+        for e in xp_race(race, riders, heats, ctxs, ups):
+            if keep is None or e["account_id"] in keep:
+                out.append(dict(e, run_key=race["run_key"], at=race["ended_at"] or race["started_at"],
+                                source="live" if live else "backfill"))
+    return out
+
+
+def xp_accounts():
+    """The accounts XP may go to: the hub's (S.accounts; a deleted account is gone from it), or None (no state loaded:
+    every account in the records)."""
+    return set(S.accounts) if S is not None and S.accounts else None
+
+
+def xp_ctx_load(db, aid, skip):
+    """The live award's XpCtx for AID: the bonuses its stored, non-voided XP events used (xp_walk's state at the
+    newest race), and the Free Ride minutes of the races before SKIP (the race being paid)."""
+    c = XpCtx()
+    for e in db.execute("SELECT e.reason, e.xp, e.at, r.board FROM xp_events e LEFT JOIN races r USING (run_key) "
+                        "WHERE e.account_id = ? AND e.voided = 0 AND e.reason IN ('discovery', 'day_first', "
+                        "'day_win', 'rank_up', 'freeride')", (aid,)):
+        d = xp_day(e["at"])
+        if e["reason"] == "discovery" and e["board"]:
+            c.boards.add(e["board"])
+        elif e["reason"] == "day_first":
+            c.day_first.add(d)
+        elif e["reason"] == "day_win":
+            c.day_win.add(d)
+        elif e["reason"] == "rank_up" and e["board"]:
+            c.rank_up.add((e["board"], d))
+    # Free Ride's daily minutes: every Free Ride with others the rider rode that day (paid or not), as the walk counts
+    for r in db.execute("SELECT r.*, rr.ride_ms, rr.auto, rr.left_match FROM race_riders rr JOIN races r USING "
+                        "(run_key) WHERE rr.account_id = ? AND r.event = 'freeride' AND r.outcome IN ('finished', "
+                        "'ended') AND r.humans > 1 AND r.run_key != ? AND COALESCE(r.board_why, '') NOT LIKE ?",
+                        (aid, skip, XP_TEST_RACE + "%")):
+        if (r["left_match"] if r["left_match"] is not None else r["auto"]):
+            continue
+        d = xp_day(r["ended_at"] or r["started_at"] or 0)
+        m = r["ride_ms"] / 60000.0 if r["ride_ms"] is not None else race_minutes(r, r)
+        c.fr_used[d] = c.fr_used.get(d, 0.0) + m
+    return c
+
+
+# ---- levels and unlocks (RANKED.md 5.3, 5.5) ----
+
+def xp_total(db, aid):
+    return db.execute("SELECT COALESCE(SUM(xp), 0) FROM xp_events WHERE account_id = ? AND voided = 0",
+                      (aid,)).fetchone()[0]
+
+
+def play_stats(db, aid):
+    """What the play titles read for AID (RANKED.md 5.5), from the records (non-test races that finished or ended;
+    voided matches left out): finished matches, podiums, Free Ride minutes with others, the boards with a finished run,
+    Showoff wins, Jams, 3-heat matches with every heat won, raced in the alpha."""
+    whole, one = xp_voids(db)
+    rows = db.execute("SELECT r.*, rr.slot, rr.place AS rplace, rr.finished AS rfin, rr.auto AS rauto, rr.ride_ms AS "
+                      "rride, rr.left_match AS rleft FROM race_riders rr JOIN races r USING (run_key) WHERE "
+                      "rr.account_id = ? AND r.outcome IN ('finished', 'ended') AND COALESCE(r.board_why, '') NOT "
+                      "LIKE ?", (aid, XP_TEST_RACE + "%")).fetchall()
+    st = {"finished": 0, "podiums": 0, "fr_minutes": 0.0, "boards": set(), "showoff_wins": 0, "jams": 0,
+          "heat_seeker": False, "alpha": False}
+    for r in rows:
+        k = r["run_key"]
+        if k in whole or (k, aid) in one:
+            continue
+        st["alpha"] = st["alpha"] or r["epoch"] == "alpha" or r["season"] == "alpha"
+        left = r["rleft"] if r["rleft"] is not None else r["rauto"]
+        if r["event"] == "freeride":
+            if (r["humans"] or 0) > 1 and not left:
+                st["fr_minutes"] += r["rride"] / 60000.0 if r["rride"] is not None else race_minutes(
+                    r, {"auto": r["rauto"]})
+            continue
+        if r["format"] == "jam" and not left:
+            st["jams"] += 1
+        done = r["outcome"] == "finished" and r["rfin"] and not r["rauto"]
+        if done:
+            st["finished"] += 1
+            st["podiums"] += r["rplace"] is not None and r["rplace"] <= 3
+        heats = db.execute("SELECT * FROM race_heats WHERE run_key = ? ORDER BY heat, slot", (k,)).fetchall()
+        mine = [h for h in heats if h["slot"] == r["slot"]]
+        if r["board"] and (any(not h["dnf"] and h["auto"] == 0 for h in mine) or (not mine and done)):
+            st["boards"].add(r["board"])
+        humans = {x["slot"] for x in db.execute("SELECT slot FROM race_riders WHERE run_key = ? AND account_id IS NOT "
+                                                "NULL", (k,))}
+        if done and r["format"] == "showoff":
+            other = db.execute("SELECT place FROM race_riders WHERE run_key = ? AND account_id IS NOT NULL AND slot "
+                               "!= ?", (k, r["slot"])).fetchall()
+            st["showoff_wins"] += bool(other) and all(o[0] is not None and r["rplace"] is not None
+                                                      and o[0] > r["rplace"] for o in other)
+        if len(mine) == 3 and len(humans) >= 2 and not left:
+            st["heat_seeker"] = st["heat_seeker"] or all(
+                not h["dnf"] and h["auto"] == 0 and all(x["place"] > h["place"] for x in heats
+                                                         if x["heat"] == h["heat"] and x["slot"] in humans
+                                                         and x["slot"] != h["slot"]) for h in mine)
+    return st
+
+
+def record_holder(db, aid):
+    """AID holds a #1 now on a board with 5 or more riders on it (any epoch; RANKED.md 5.5, v2)."""
+    for b in db.execute("SELECT board, epoch, sv FROM bests WHERE account_id = ?", (aid,)).fetchall():
+        n, better = db.execute("SELECT COUNT(*), SUM(sv < ?) FROM bests WHERE board = ? AND epoch = ?",
+                               (b["sv"], b["board"], b["epoch"])).fetchone()
+        if n >= 5 and not better:
+            return True
+    return False
+
+
+def unlocks_derive(db, aid, level, tracks=None, owned=(), live=True):
+    """AID's unlocks now (RANKED.md 5.5): {(kind, id)}: the level's titles, frames and banners, and the play titles
+    (play_stats). TRACKS: the client's pack tracks ({engine: hash prefix}; None unknown: Collector stays as OWNED has
+    it). LIVE: a race's award (Record Holder and Alpha Tester stay once earned); else a derivation again after a void,
+    a removal or a rebuild (Record Holder only while a #1 holds it; Alpha Tester stays)."""
+    out = {("title", tid) for lv, tid, _ in LEVEL_TITLES if level >= lv}
+    out |= {("frame", fid) for lv, fid, _ in FRAMES if level >= lv}
+    out |= {("banner", str(k)) for k in range(6)} | {("banner", str(6 + i)) for i, lv in enumerate(BANNER_LEVELS)
+                                                      if level >= lv}
+    st = play_stats(db, aid)
+    for tid, ok in (("century", st["finished"] >= 100), ("thousand-club", st["finished"] >= 1000),
+                    ("podium-regular", st["podiums"] >= 50), ("freerider", st["fr_minutes"] >= 600),
+                    ("peak-to-peak", "peakrace-ebc3" in st["boards"]), ("showoff", st["showoff_wins"] >= 25),
+                    ("jam-session", st["jams"] >= 50), ("heat-seeker", st["heat_seeker"]),
+                    ("alpha-tester", st["alpha"] or ("title", "alpha-tester") in owned)):
+        if ok:
+            out.add(("title", tid))
+    ssx3 = {b for b, v in BOARDS.items() if v.get("game") == "ssx3"}
+    if ssx3 and ssx3 <= st["boards"]:
+        out.add(("title", "mountain-guide"))
+    if tracks is None:
+        if ("title", "collector") in owned:
+            out.add(("title", "collector"))
+    else:
+        have = {pack_board_id(TYPE_EVENTS["pack"][m], r) for r in PACKS["tracks"] for m in ("race", "jam")
+                if m in r["modes"] and tracks.get(r["engine"]) and r["hash"][:PACK_HASH_SHOWN]
+                == tracks[r["engine"]][:PACK_HASH_SHOWN]}       # (pack_need's rule: the client has this conversion)
+        if have and have <= st["boards"]:
+            out.add(("title", "collector"))
+    if record_holder(db, aid) or (live and ("title", "record-holder") in owned):
+        out.add(("title", "record-holder"))
+    return out
+
+
+def unlocks_write(db, aid, want, at):
+    """AID's unlocks table to WANT (in the caller's transaction): new ones in at AT, ones no longer earned out.
+    @return the new ones [(kind, id)] in a toast's order (titles, then frames, then banners)"""
+    have = {(r[0], r[1]) for r in db.execute("SELECT kind, id FROM unlocks WHERE account_id = ?", (aid,))}
+    new = sorted(want - have, key=lambda u: (("title", "frame", "banner").index(u[0]), u[1]))
+    for k, i in new:
+        db.execute("INSERT INTO unlocks VALUES (?, ?, ?, ?)", (aid, k, i, at))
+    for k, i in have - want:
+        db.execute("DELETE FROM unlocks WHERE account_id = ? AND kind = ? AND id = ?", (aid, k, i))
+    return new
+
+
+def level_write(db, aid, at, tracks=None, live=True):
+    """AID's level (the cache `levels`) and unlocks from its XP events, in the caller's transaction.
+    @return (xp, level before, level now, new unlocks)"""
+    xp = xp_total(db, aid)
+    row = db.execute("SELECT level FROM levels WHERE account_id = ?", (aid,)).fetchone()
+    before = row[0] if row else 1
+    lv = level_of(xp)[0]
+    db.execute("INSERT INTO levels VALUES (?, ?, ?, ?) ON CONFLICT (account_id) DO UPDATE SET xp = excluded.xp, "
+               "level = excluded.level, updated_at = excluded.updated_at", (aid, xp, lv, at))
+    owned = {(r[0], r[1]) for r in db.execute("SELECT kind, id FROM unlocks WHERE account_id = ?", (aid,))}
+    new = unlocks_write(db, aid, unlocks_derive(db, aid, lv, tracks, owned, live), at)
+    return xp, before, lv, new
+
+
+def unlock_json(u):
+    kind, uid = u
+    name = TITLE_NAMES.get(uid, uid) if kind == "title" else FRAME_NAMES.get(uid, uid) if kind == "frame" \
+        else f"Banner {uid}"
+    return {"kind": kind, "id": uid, "name": name}
+
+
+def xp_insert(db, events, rules=XP_RULES):
+    for e in events:
+        db.execute("INSERT INTO xp_events (account_id, run_key, heat, reason, xp, rules, source, at) VALUES "
+                   "(?, ?, ?, ?, ?, ?, ?, ?)", (e["account_id"], e["run_key"], e["heat"], e["reason"], e["xp"],
+                                                rules, e["source"], e["at"]))
+
+
+def xp_award(rec, run_key, tracks=None):
+    """The live award at a race's end (RANKED.md 7.1's writes; Race.record_results, in the records' lock, before
+    race.results): RUN_KEY's XP for its humans (xp_race with each one's stored bonuses and the board's rank-ups),
+    their levels and unlocks. Once per race (a race whose live events exist is not paid again). TRACKS: {account
+    id: the client's pack tracks} (Collector). @return {account id: {gained, lines, level, level_up, into_level,
+    level_xp, xp, unlocked}}"""
+    db, out = rec.db, {}
+    with rec.mu, rec.tx():
+        race = db.execute("SELECT * FROM races WHERE run_key = ?", (run_key,)).fetchone()
+        if race is None:
+            return out
+        whole, one = xp_voids(db)
+        riders = [r for r in db.execute("SELECT * FROM race_riders WHERE run_key = ? ORDER BY slot", (run_key,))
+                  if (run_key, r["account_id"]) not in one]
+        aids = [r["account_id"] for r in riders if r["account_id"] is not None]
+        if not aids:
+            return out
+        paid = db.execute("SELECT 1 FROM xp_events WHERE run_key = ? LIMIT 1", (run_key,)).fetchone()
+        evs = []
+        if race["run_key"] not in whole and not paid:
+            heats = db.execute("SELECT * FROM race_heats WHERE run_key = ? ORDER BY heat, slot", (run_key,)).fetchall()
+            ctxs = {aid: xp_ctx_load(db, aid, run_key) for aid in aids}
+            evs = [dict(e, run_key=run_key, at=race["ended_at"] or time.time(), source="live")
+                   for e in xp_race(race, riders, heats, ctxs, xp_rank_ups(db, race, aids))]
+            xp_insert(db, evs)
+        now = time.time()
+        for aid in aids:
+            mine = [e for e in evs if e["account_id"] == aid]
+            lines = {}
+            for e in mine:
+                lines[e["reason"]] = lines.get(e["reason"], 0) + e["xp"]
+            xp, before, lv, new = level_write(db, aid, now, (tracks or {}).get(aid))
+            _, into, need = level_of(xp)
+            out[aid] = {"gained": sum(e["xp"] for e in mine), "lines": [{"why": k, "xp": v} for k, v in lines.items()],
+                        "level": lv, "level_up": lv > before, "into_level": into, "level_xp": need, "xp": xp,
+                        "unlocked": [unlock_json(u) for u in new]}
+    return out
+
+
+# ---- the backfill and --xp-rebuild (RANKED.md 7.2) ----
+
+def xp_backfill(rec):
+    """The one-off backfill (RANKED.md 7.2): at the first start of a schema-3 hub on a file with races and no XP yet,
+    every recorded race's XP by the table (rules XP_RULES, source backfill; no rank-up XP), then levels and unlocks.
+    Idempotent: skipped once meta's xp_backfill is set or backfill events exist. Logs the counts per account (ids)."""
+    db = rec.db
+    with rec.mu, rec.tx():
+        if db.execute("SELECT 1 FROM meta WHERE key = 'xp_backfill'").fetchone() or db.execute(
+                "SELECT 1 FROM xp_events WHERE source = 'backfill' LIMIT 1").fetchone():
+            return None
+        now = time.time()
+        evs = xp_walk(db)
+        xp_insert(db, evs)
+        keep = xp_accounts()
+        aids = sorted(r[0] for r in db.execute("SELECT DISTINCT account_id FROM race_riders WHERE account_id IS NOT "
+                                               "NULL") if keep is None or r[0] in keep)
+        summary = {}
+        for aid in aids:
+            xp, _, lv, _ = level_write(db, aid, now, live=False)
+            summary[aid] = (sum(1 for e in evs if e["account_id"] == aid), xp, lv)
+        db.execute("INSERT OR REPLACE INTO meta VALUES ('xp_backfill', ?)", (json.dumps(
+            {"at": now, "events": len(evs), "races": db.execute("SELECT COUNT(*) FROM races").fetchone()[0]}),))
+    for aid, (n, xp, lv) in summary.items():
+        log(f"records: XP backfill: account {aid}: {n} events, {xp} XP, level {lv}")
+    log(f"records: XP backfill: {len(evs)} events for {len(summary)} account(s)")
+    return summary
+
+
+def xp_rebuild(rec, dry_run=False, names=None):
+    """--xp-rebuild [--dry-run] (RANKED.md 7.2; ops, offline): every XP event again from the tables (xp_walk: the
+    races before the schema-3 migration by the backfill's rules, those after with rank-ups as the live award),
+    voids applied; prints each account's change first (NAMES: {id: name} from --state), then (not with --dry-run)
+    replaces the events and derives levels and unlocks again. For a fix to the backfill or a rule's code: a new XP
+    table applies forward only (XP_RULES). @return 0"""
+    db = rec.db
+    with rec.mu:
+        mig = db.execute("SELECT value FROM meta WHERE key = 'schema3_at'").fetchone()
+        live_from = float(mig[0]) if mig else None
+        evs = xp_walk(db, live_from=live_from)
+        old = {r[0]: r[1] for r in db.execute("SELECT account_id, SUM(xp) FROM xp_events WHERE voided = 0 GROUP BY "
+                                              "account_id")}
+    new = {}
+    for e in evs:
+        new[e["account_id"]] = new.get(e["account_id"], 0) + e["xp"]
+    changed = 0
+    for aid in sorted(set(old) | set(new)):
+        a, b = old.get(aid, 0), new.get(aid, 0)
+        who = f"account {aid}" + (f" ({names[aid]})" if names and aid in names else "")
+        print(f"{who}: {a} XP (level {level_of(a)[0]}) -> {b} XP (level {level_of(b)[0]})"
+              + ("" if a != b else ": unchanged"))
+        changed += a != b
+    print(f"xp-rebuild: {len(evs)} events, {changed} account(s) changed" + (" (dry run: nothing written)"
+                                                                         if dry_run else ""))
+    if dry_run:
+        return 0
+    with rec.mu, rec.tx():
+        db.execute("DELETE FROM xp_events")
+        xp_insert(db, evs)
+        now = time.time()
+        for aid in sorted(set(old) | set(new) | {r[0] for r in db.execute("SELECT account_id FROM levels")}):
+            level_write(db, aid, now, live=False)
+    return 0
+
+
+# ---- the profile (RANKED.md 6.1, 6.2) ----
+
+def prefs_of(acc):
+    """ACC's profile prefs (the account's settings in the hub's state, RANKED.md 7.1)."""
+    p = getattr(acc, "prefs", None)
+    return dict(PREFS_DEFAULT, **(p or {}))
+
+
+def profile_hidden(acc, viewer):
+    """Whether ACC's stats are hidden from VIEWER (an account id or None): never from the rider; from everyone else
+    until the website's prefs are imported (S.prefs_imported_at: the review's B1), then by the rider's choice."""
+    if viewer is not None and viewer == acc.id:
+        return False
+    return not S.prefs_imported_at or bool(prefs_of(acc)["hidden"])
+
+
+def owned_unlocks(db, aid):
+    out = {"title": [], "frame": [FRAME_PLAIN], "banner": []}
+    for r in db.execute("SELECT kind, id FROM unlocks WHERE account_id = ? ORDER BY at, kind, id", (aid,)):
+        out.setdefault(r[0], []).append(r[1])
+    return out
+
+
+def shown_title(prefs, owned, level):
+    if prefs["title"] and prefs["title"] in owned["title"]:
+        return prefs["title"]
+    best = [tid for lv, tid, _ in LEVEL_TITLES if level >= lv and tid in owned["title"]]
+    return best[-1] if best else None
+
+
+def shown_frame(prefs, owned, level):
+    if prefs["frame"] and prefs["frame"] in owned["frame"]:
+        return prefs["frame"]
+    best = [fid for lv, fid, _ in FRAMES if level >= lv and fid in owned["frame"]]
+    return best[-1] if best else FRAME_PLAIN
+
+
+def next_unlock(level):
+    """The next unlock by level above LEVEL: the ranked gate, a title, a frame or a banner (the lowest level)."""
+    cands = [(lv, "title", tid, name) for lv, tid, name in LEVEL_TITLES if lv > level]
+    cands += [(lv, "frame", fid, name) for lv, fid, name in FRAMES if lv > level]
+    cands += [(lv, "banner", str(6 + i), f"Banner {6 + i}") for i, lv in enumerate(BANNER_LEVELS) if lv > level]
+    if level < RANKED_GATE:
+        cands.append((RANKED_GATE, "ranked", "ranked", "Ranked"))
+    if not cands:
+        return None
+    lv, kind, uid, name = min(cands, key=lambda c: (c[0], ("ranked", "title", "frame", "banner").index(c[1])))
+    return {"level": lv, "kind": kind, "id": uid, "name": name}
+
+
+def course_title(row):
+    """A course's name for a stats row (pack, location, board, title)."""
+    b = BOARDS.get(row["board"] or "")
+    if b:
+        return b["title"]
+    loc, pack = row["location"], row["pack"]
+    if (pack is None or pack < 0) and isinstance(loc, int) and 0 <= loc < len(COURSE_TITLES):
+        return COURSE_TITLES[loc]
+    return row["title"] or ""
+
+
+def ranked_block(db, acc, level, season):
+    """The profile's ranks (RANKED.md 6.2; R2 rates them): per ladder `state` locked below the gate's level, else
+    unranked until R2's ratings; the season (the open one, or SEASON). A banned rider: null."""
+    if acc.banned:
+        return None
+    srow = db.execute("SELECT * FROM seasons WHERE id = ?", (season,)).fetchone() if season else db.execute(
+        "SELECT * FROM seasons WHERE ended_at IS NULL ORDER BY started_at DESC LIMIT 1").fetchone()
+    sj = None
+    if srow is not None:
+        counts = {r[0]: r[1] for r in db.execute("SELECT ladder, COUNT(*) FROM ratings WHERE season = ? AND placed = 1 "
+                                                 "GROUP BY ladder", (srow["id"],))}
+        sj = {"id": srow["id"], "label": srow["label"], "current": srow["ended_at"] is None,
+              "riders": {"race": counts.get("race", 0), "showoff": counts.get("showoff", 0)}}
+
+    def ladder():
+        return {"state": "locked" if level < RANKED_GATE else "unranked", "placement": None, "matches": 0, "wins": 0,
+                "tier": None, "division": None, "label": None, "rp": None, "in_division": None,
+                "champion_place": None, "champion_gate": None, "peak": None}
+    return {"season": sj, "race": ladder(), "showoff": ladder(),
+            "seasons": [] if sj is None else [{"id": sj["id"], "label": sj["label"], "current": sj["current"],
+                                               "race": {"final": None, "peak": None},
+                                               "showoff": {"final": None, "peak": None}}]}
+
+
+def stats_rows(db, aid):
+    """AID's recorded matches (non-test, finished or ended; voided matches left out) with its row in each, newest
+    first."""
+    whole, one = xp_voids(db)
+    rows = db.execute("SELECT r.*, rr.slot, rr.place AS rplace, rr.finished AS rfin, rr.auto AS rauto, rr.ride_ms AS "
+                      "rride, rr.time_ms AS rtime, rr.score AS rscore, rr.match_total AS rtotal, rr.character AS rchar "
+                      "FROM race_riders rr JOIN races r USING (run_key) WHERE rr.account_id = ? AND r.outcome IN "
+                      "('finished', 'ended') AND COALESCE(r.board_why, '') NOT LIKE ? ORDER BY r.ended_at DESC, "
+                      "r.run_key DESC", (aid, XP_TEST_RACE + "%")).fetchall()
+    return [r for r in rows if r["run_key"] not in whole and (r["run_key"], aid) not in one]
+
+
+def rider_minutes(r):
+    return r["rride"] / 60000.0 if r["rride"] is not None else race_minutes(r, {"auto": r["rauto"]})
+
+
+def profile_json(acc, viewer=None, private=False, season=None):
+    """The profile (RANKED.md 6.2) of ACC as VIEWER (an account id, or None) sees it: never an account id; the level
+    only for others (no XP numbers); totals, courses and recent null while hidden (profile_hidden). PRIVATE (the
+    rider's own /v1/me/profile, or the internal mirror for the rider): the level's numbers, the XP lines, the owned
+    unlocks, the prefs. SEASON: the ranks' season (None: the open one; unknown: 404)."""
+    rec = RECORDS
+    you = viewer is not None and viewer == acc.id
+    hidden = profile_hidden(acc, viewer)
+    prefs = prefs_of(acc)
+    with rec.mu:
+        db = rec.db
+        if season and not db.execute("SELECT 1 FROM seasons WHERE id = ?", (season,)).fetchone():
+            raise Fail(404, "not_found", "No such season.")
+        lrow = db.execute("SELECT xp, level FROM levels WHERE account_id = ?", (acc.id,)).fetchone()
+        xp = lrow[0] if lrow else 0
+        level, into, need = level_of(xp)
+        owned = owned_unlocks(db, acc.id)
+        rows = stats_rows(db, acc.id)
+        chars = {}
+        for r in rows:
+            if r["rchar"] is not None and r["rchar"] >= 0:
+                chars[r["rchar"]] = chars.get(r["rchar"], 0) + 1
+        main = max(sorted(chars), key=lambda c: chars[c]) if chars else None
+        feat = None
+        if prefs["featured_run"] is not None:
+            fr = db.execute("SELECT board, id FROM runs WHERE id = ? AND account_id = ? AND removed_at IS NULL",
+                            (prefs["featured_run"], acc.id)).fetchone()
+            feat = {"board": fr["board"], "run_id": fr["id"]} if fr else None
+        ranked = ranked_block(db, acc, level, season)
+        xp_lines = [{"at": iso(e["at"]), "run_key": e["run_key"], "reason": e["reason"], "xp": e["xp"]}
+                    for e in db.execute("SELECT * FROM xp_events WHERE account_id = ? AND voided = 0 ORDER BY at DESC, "
+                                        "id DESC LIMIT 20", (acc.id,))] if private else []
+        run_xp = {r[0]: r[1] for r in db.execute("SELECT run_key, SUM(xp) FROM xp_events WHERE account_id = ? AND "
+                                                 "voided = 0 GROUP BY run_key", (acc.id,))} if private else {}
+        humans_in = {}
+        riders_in = {}
+        for r in db.execute("SELECT run_key, COUNT(*), SUM(account_id IS NOT NULL) FROM race_riders WHERE run_key IN "
+                            "(SELECT run_key FROM race_riders WHERE account_id = ?) GROUP BY run_key", (acc.id,)):
+            riders_in[r[0]], humans_in[r[0]] = r[1], r[2]
+        cstats = db.execute("SELECT * FROM course_stats WHERE account_id = ?", (acc.id,)).fetchall()
+    epoch = rec.epoch
+    tid = shown_title(prefs, owned, level)
+    rider = {"name": acc.name, "deleted": False, "you": you, "member_since": iso(acc.created),
+             "title": {"id": tid, "name": TITLE_NAMES.get(tid, tid)} if tid else None,
+             "frame": shown_frame(prefs, owned, level),
+             "banner": prefs["banner"] if str(prefs["banner"]) in owned["banner"] else 0,
+             "main_character": main, "main_character_name": NAMES[main] if main is not None else None,
+             "featured": feat, "hidden": hidden if not you else bool(prefs["hidden"])}
+    bests = bests_json(acc.id, epoch)["bests"]
+    order = list(BOARDS)
+    top = sorted(bests, key=lambda b: (b["rank"], order.index(b["board"]) if b["board"] in order else 9999))[:5]
+    out = {"rider": rider, "level": {"level": level}, "ranked": ranked,
+           "totals": None, "records": {"top": top, "total": len(bests)}, "courses": None, "recent": None}
+    if private:
+        out["level"].update({"xp": xp, "into_level": into, "level_xp": need, "next_unlock": next_unlock(level)})
+    if not hidden:
+        races = rows
+        play = [r for r in races if r["event"] != "freeride"]
+        done = [r for r in play if r["outcome"] == "finished" and r["rfin"] and not r["rauto"]]
+        fav = {}
+        for r in races:
+            k = (r["pack"], r["location"], r["engine"] or "", r["event"])
+            fav.setdefault(k, [0, r])[0] += 1
+        fk = max(fav.items(), key=lambda kv: (kv[1][0], -races.index(kv[1][1])))[1][1] if fav else None
+        nheats = 0
+        if play:
+            with rec.mu:
+                nheats = rec.db.execute("SELECT COUNT(*) FROM race_heats h JOIN race_riders rr ON rr.run_key = "
+                                        "h.run_key AND rr.slot = h.slot JOIN races r ON r.run_key = h.run_key WHERE "
+                                        "rr.account_id = ? AND r.event != 'freeride' AND r.outcome IN ('finished', "
+                                        "'ended') AND COALESCE(r.board_why, '') NOT LIKE ?",
+                                        (acc.id, XP_TEST_RACE + "%")).fetchone()[0]
+        out["totals"] = {"races": len(races), "heats": nheats, "finished": len(done),
+                         "wins": sum(1 for r in done if r["rplace"] == 1),
+                         "podiums": sum(1 for r in done if r["rplace"] is not None and r["rplace"] <= 3),
+                         "ride_minutes": int(sum(rider_minutes(r) for r in play) + 0.5),
+                         "free_ride_minutes": int(sum(rider_minutes(r) for r in races if r["event"] == "freeride")
+                                                  + 0.5),
+                         "courses": len({(r["pack"], r["location"], r["engine"] or "") for r in races}),
+                         "first_race_at": iso(min(r["started_at"] for r in races)) if races else None,
+                         "last_race_at": iso(max(r["ended_at"] or r["started_at"] for r in races)) if races else None,
+                         "favourite": None if fk is None else {"board": fk["board"], "title": course_title(fk),
+                                                               "event": fk["event"]}}
+        bmap = {b["board"]: b for b in bests}
+        courses = []
+        for c in sorted(cstats, key=lambda c: (-c["races"], -(c["last_at"] or 0))):
+            ssx3 = c["pack"] is None or c["pack"] < 0
+            b = bmap.get(c["board"] or "")
+            courses.append({"game": game_of(c["pack"]), "pack": c["pack"], "location": c["location"],
+                            "code": LOCATION_CODES[c["location"]] if ssx3 and 0 <= c["location"] < len(LOCATION_CODES)
+                            else "", "title": course_title(c), "event": c["event"], "board": c["board"],
+                            "races": c["races"], "finished": c["finished"] or 0, "wins": c["wins"] or 0,
+                            "podiums": c["podiums"] or 0, "minutes": round(c["minutes"] or 0.0, 1),
+                            "best": None if b is None else {"value": b["value"], "kind": b["kind"], "rank": b["rank"],
+                                                            "entries": b["entries"], "run_id": b["run_id"]},
+                            "last_at": iso(c["last_at"])})
+        out["courses"] = courses
+        recent = []
+        for r in races[:10]:
+            timed = r["event"] in TIME_EVENTS
+            fin = r["rfin"] and not r["rauto"]
+            value = (r["rtime"] if timed and fin and (r["rtime"] or -1) > 0 else None) if timed else (
+                r["rtotal"] if r["rtotal"] is not None else r["rscore"] if (r["rscore"] or -1) >= 0 else None)
+            item = {"run_key": r["run_key"], "at": iso(r["ended_at"] or r["started_at"]), "title": course_title(r),
+                    "event": r["event"], "format": r["format"] or "", "ranked": r["ranked"], "place": r["rplace"],
+                    "humans": humans_in.get(r["run_key"], r["humans"]), "riders": riders_in.get(r["run_key"], 0),
+                    "value": None if r["event"] == "freeride" else value,
+                    "kind": None if r["event"] == "freeride" else "time_ms" if timed else "score",
+                    "rp_change": None, "rp_place": None, "rp_catch_up": None}
+            if private:
+                item["xp"] = run_xp.get(r["run_key"], 0)
+            recent.append(item)
+        out["recent"] = recent
+    if private:
+        out["private"] = {"xp_lines": xp_lines, "cooldowns": None,
+                          "owned": {"titles": owned["title"], "frames": owned["frame"],
+                                    "banners": sorted(int(b) for b in owned["banner"])},
+                          "prefs": prefs}
+    return out
+
+
+def prefs_set(acc, body):
+    """PUT /v1/me/profile/prefs and the internal PUT .../profile-prefs (RANKED.md 6.2): any subset of hidden (bool),
+    title / frame (an owned id; null: the default), banner (an owned number), featured_run (the rider's own run on a
+    board, not removed; null: none). Under LOCK. @return (prefs, changed), or raises 400"""
+    kinds = {"hidden": (bool,), "title": (str, type(None)), "frame": (str, type(None)), "banner": (int,),
+             "featured_run": (int, type(None))}
+    for k, v in body.items():
+        if k not in kinds:
+            raise Fail(400, "bad_request", f"Unknown field {k[:40]!r}.")
+        if (isinstance(v, bool) and bool not in kinds[k]) or not isinstance(v, kinds[k]):
+            raise Fail(400, "bad_request", f"Bad field {k}.")
+    owned = {"title": [], "frame": [FRAME_PLAIN], "banner": [str(k) for k in range(6)]}
+    if RECORDS is not None:
+        with RECORDS.mu:
+            owned = owned_unlocks(RECORDS.db, acc.id)
+            if body.get("featured_run") is not None and not RECORDS.db.execute(
+                    "SELECT 1 FROM runs WHERE id = ? AND account_id = ? AND removed_at IS NULL",
+                    (body["featured_run"], acc.id)).fetchone():
+                raise Fail(400, "bad_request", "featured_run: one of your own runs on a board.")
+    elif body.get("featured_run") is not None:
+        raise Fail(400, "bad_request", "featured_run: one of your own runs on a board.")
+    if body.get("title") is not None and body["title"] not in owned["title"]:
+        raise Fail(400, "bad_request", "title: a title you have earned.")
+    if body.get("frame") is not None and body["frame"] not in owned["frame"]:
+        raise Fail(400, "bad_request", "frame: a frame you have earned.")
+    if "banner" in body and str(body["banner"]) not in owned["banner"]:
+        raise Fail(400, "bad_request", "banner: a banner you have earned.")
+    before = prefs_of(acc)
+    after = dict(before, **body)
+    acc.prefs = after
+    changed = after != before
+    if changed:
+        save_state()
+    return after, changed
+
+
+def import_profile_prefs(path):
+    """--import-profile-prefs WEB_DB (RANKED.md 6.5; R4's deployment, run once with the hub stopped): web.db's
+    profile_prefs (races_public 0: the rider keeps their races private on the website), read-only, merged into the
+    accounts' prefs so that any hide wins (a rider hidden on the website or in the game stays hidden), then
+    S.prefs_imported_at set: from then on each rider's own choice decides. @return (riders hidden by the website,
+    accounts hidden now)"""
+    import sqlite3
+    db = sqlite3.connect(f"file:{urllib.parse.quote(path)}?mode=ro", uri=True)
+    try:
+        private = {int(r[0]) for r in db.execute("SELECT account_id FROM profile_prefs WHERE races_public = 0")}
+    finally:
+        db.close()
+    hid = 0
+    for acc in S.accounts.values():
+        p = prefs_of(acc)
+        if acc.id in private and not p["hidden"]:
+            p["hidden"] = True
+            hid += 1
+        acc.prefs = p
+    S.prefs_imported_at = time.time()
+    save_state()
+    n = sum(1 for a in S.accounts.values() if prefs_of(a)["hidden"])
+    log(f"profile prefs: imported from {os.path.basename(path)}: {len(private)} private on the website, {hid} newly "
+        f"hidden; {n} of {len(S.accounts)} accounts hidden; each rider's own choice from now on")
+    return len(private), n
+
+
+def xp_self_test():
+    """Round R1 (RANKED.md section 8's R1 row): rider levels and profiles on a temporary file. Each XP reason from
+    made-up server logs (the riding line of pc/net; rank-up once per board a day, Free Ride's daily cap, the 10:00
+    UTC day), the anti-AFK cases as the hub sees them (idle and the bot's ms not counted, a held tuck's ms all ride,
+    AUTO at the end nothing, a rider back from AUTO, a host-ended match, solo, a test race), race.results' level and
+    own XP; the levels' curve and unlocks; the backfill on a schema-2 file (test races out, discovery from races, no
+    rank-up; idempotent) and --xp-rebuild; the profile API (shapes, hidden fields null, no XP numbers and no account
+    id for others, everyone hidden before the prefs import, a fixture web.db's private rider hidden from the first
+    start, the import's merge: any hide wins), the prefs' writes and the internal mirror; deletion and export."""
+    global S, RECORDS
+    import io
+    import sqlite3
+    import types
+    S = State()
+    ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.test_force_event = None, "", "", False, None
+    rate, ARGS.rate = ARGS.rate, (1000.0, 1000.0)
+    crash, ARGS.crash_dir = ARGS.crash_dir, ""
+    tmp = tempfile.mkdtemp(prefix="ssx3_xp_test_")
+    out, real, real_time = io.StringIO(), sys.stdout, time.time
+    clock = [float(FIXTURE_T0)]                 # 12:00 UTC: an XP day began at 10:00
+    fails = []
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    accs = []
+    for i, name in enumerate(["Rider_A", "Rider_B", "Rider_C", "Rider_D", "Rider_E"]):
+        a = Account(9200001 + i, name, "email")
+        a.name_set, a.created = True, clock[0]
+        S.accounts[a.id] = a
+        accs.append(a)
+    A, B, C, D, E = accs
+    lobby = types.SimpleNamespace(code="R1TEST", host=A, settings={"empty_slots": 0})
+    build = "[build] ALPHA 0.9.0 (0123abcd), build id 0.9.0-alpha+0123abcd\n"
+
+    def cross(slot, tick, bot=False):
+        return (f"[net] server: slot {slot} crossed the finish line at race tick {tick} "
+                f"(the {'bot' if bot else 'player'} driving; the bot drove {900 if bot else 0} ticks)\n")
+
+    def riding(heat, rows, why="the race's end"):
+        return (f"[net] server: heat {heat} riding (slot: ride ms, bot ms, idle ms, the bot at the end) to race tick "
+                f"9000, {why}: " + "; ".join(f"{s}: {r}, {b}, {i}, {e}" for s, r, b, i, e in rows) + "\n")
+
+    def standings(rows):
+        return ("[race] race 1 standings (rider: place, final score): " + "; ".join(
+            f"{s}: place {p}, score {v}{'' if fin else ' (did not finish)'}" for s, p, v, fin in rows) + "\n"
+            + "[race] race 1 characters (rider: character): " + "; ".join(f"{s}: {s}" for s, *_ in rows) + "\n")
+
+    def race(humans, loc, text, rules=None, mode=0, minutes=5, ended=False):
+        track = {"pack": -1, "location": loc, "engine": "", "title": f"loc {loc}", "mode": mode}
+        r = Race(humans, track, lobby, rules)
+        r.dir = os.path.join(tmp, r.run_key)
+        os.makedirs(r.dir, exist_ok=True)
+        r.log_path = os.path.join(r.dir, "server.log")
+        with open(r.log_path, "w") as f:
+            f.write(build + text)
+        r.proc, r.ended = None, ended
+        for a in humans:
+            a.race, a.events = r, queue.Queue()
+        r.records_start()
+        clock[0] += minutes * 60
+        r.record_heats()
+        r.finish()
+        clock[0] += 60
+        got = {}
+        for a in humans:
+            while not a.events.empty():
+                kind, data = a.events.get()
+                if kind == "race.results":
+                    got[a.id] = data["results"]
+            a.race = a.events = None
+        return r, got
+
+    def lines(r, acc):
+        with RECORDS.mu:
+            return {(e[0], e[1]): e[2] for e in RECORDS.db.execute(
+                "SELECT reason, heat, xp FROM xp_events WHERE run_key = ? AND account_id = ?", (r.run_key, acc.id))}
+
+    def total(acc):
+        with RECORDS.mu:
+            return xp_total(RECORDS.db, acc.id)
+
+    def ai_rows(first, start):
+        return [(s, s + 1, start + 100 * s, 1) for s in range(first, 6)]
+
+    sys.stdout = out
+    time.time = lambda: clock[0]
+    try:
+        RECORDS = Records(os.path.join(tmp, "results.db"), "alpha")
+        with RECORDS.mu:
+            ver = RECORDS.db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()[0]
+            season = RECORDS.db.execute("SELECT id, ended_at FROM seasons").fetchall()
+            done = RECORDS.db.execute("SELECT 1 FROM meta WHERE key = 'xp_backfill'").fetchone()
+        check("schema 3, the open season, a new file's backfill marked done", ver == "3" and done is not None
+              and [tuple(s) for s in season] == [("alpha", None)])
+        check("curve: 400, 500, ... at most 2,500", [level_req(k) for k in (1, 2, 21, 22, 40)] == [400, 500, 2400,
+                                                                                                 2500, 2500]
+              and level_of(0) == (1, 0, 400) and level_of(399)[0] == 1 and level_of(400) == (2, 0, 500)
+              and level_of(900)[0] == 3)
+        ten = FIXTURE_T0 - FIXTURE_T0 % 86400 + 10 * 3600
+        check("the day turns at 10:00 UTC", xp_day(ten - 1) + 1 == xp_day(ten) == xp_day(ten + 86399))
+        # 1. a race of 2 humans and 4 AI on Snow Jam: A first (beat B, win), B second; A rode 3 min, B 2 min of
+        # its 3 (1 min idle: no XP for it); every line paid once
+        r1, res = race([A, B], 0, cross(0, 7000) + cross(1, 7100) + riding(1, [(0, 180000, 0, 0, 0),
+                                                                           (1, 120000, 0, 60000, 0)])
+                       + standings([(0, 1, 7000, 1), (1, 2, 7100, 1)] + ai_rows(2, 7200)))
+        m2 = 1.1
+        la, lb = lines(r1, A), lines(r1, B)
+        want_a = {("ride", 1): xp_round(60 * m2), ("finish", 1): xp_round(18 * m2), ("beat", 1): xp_round(9 * m2),
+                  ("win", 1): xp_round(15 * m2), ("match", None): 55, ("day_first", None): 100,
+                  ("day_win", None): 150, ("discovery", None): 100}
+        check("xp: a race's lines (ride, finish, beat, win, match, the day's first and win, discovery)", la == want_a)
+        check("xp: idle ms not paid; no beat or win for the second", lb == {
+            ("ride", 1): xp_round(40 * m2), ("finish", 1): xp_round(12 * m2), ("match", None): 55,
+            ("day_first", None): 100, ("discovery", None): 100})
+        with RECORDS.mu:
+            rr = RECORDS.db.execute("SELECT ride_ms, bot_ms, idle_ms, left_match FROM race_riders WHERE run_key = ? "
+                                    "AND slot = 1", (r1.run_key,)).fetchone()
+            rh = RECORDS.db.execute("SELECT ride_ms, idle_ms FROM race_heats WHERE run_key = ? AND slot = 1",
+                                    (r1.run_key,)).fetchone()
+            ai = RECORDS.db.execute("SELECT COUNT(*) FROM race_riders WHERE run_key = ? AND account_id IS NULL AND "
+                                    "ride_ms IS NULL", (r1.run_key,)).fetchone()[0]
+        check("riding: race_riders' and race_heats' ms, left_match 0, nothing for AI",
+              tuple(rr) == (120000, 0, 60000, 0) and tuple(rh) == (120000, 60000) and ai == 4)
+        own = next((x for x in res.get(A.id, {}).get("riders", []) if x.get("id") == A.id), {})
+        other = next((x for x in res.get(A.id, {}).get("riders", []) if x.get("id") == B.id), {})
+        bself = next((x for x in res.get(B.id, {}).get("riders", []) if x.get("id") == B.id), {})
+        check("race.results: own xp on own row only, level on each human's",
+              own.get("xp", {}).get("gained") == sum(want_a.values()) and "xp" not in other
+              and other.get("level") == level_of(total(B))[0] and own.get("level") == level_of(total(A))[0]
+              and bself.get("xp", {}).get("gained") == sum(lb.values())
+              and own["xp"]["level_up"] is True and own["xp"]["level"] == 2
+              and {"kind": "title", "id": "fresh-tracks", "name": "Fresh Tracks"} in own["xp"]["unlocked"]
+              and "xp" not in json.dumps(r1.results))
+        check("race.results: the API's copy as the push", r1.results_for(A) == res.get(A.id))
+        # 2. the same day again: the day's bonuses and discovery once; B faster (#1: rank-up); B faster still the
+        # same day (no second rank-up); the next day C passes A (rank-up), and B's new best is a rank-up again only
+        # if the place lifts
+        r2, _ = race([A, B], 0, cross(0, 7300) + cross(1, 6900) + riding(1, [(0, 180000, 0, 0, 0),
+                                                                           (1, 180000, 0, 0, 0)])
+                     + standings([(1, 1, 6900, 1), (0, 2, 7300, 1)] + ai_rows(2, 7400)))
+        la, lb = lines(r2, A), lines(r2, B)
+        check("xp: the day's bonuses and discovery once; B's win", ("day_first", None) not in la
+              and ("discovery", None) not in la and ("day_win", None) in lb and ("day_first", None) not in lb)
+        check("xp: rank-up (B #2 -> #1)", lb.get(("rank_up", None)) == 50 and ("rank_up", None) not in la)
+        rcd, _ = race([C, D], 0, cross(0, 7500) + cross(1, 7600) + standings([(0, 1, 7500, 1), (1, 2, 7600, 1)]
+                                                                            + ai_rows(2, 7700)))
+        check("xp: no rank-up for a first run on a board (no best before)", ("rank_up", None) not in lines(rcd, C)
+              and ("rank_up", None) not in lines(rcd, D))
+
+        def solo(acc, ticks):
+            return race([acc], 0, cross(0, ticks) + standings([(0, 1, ticks, 1)] + ai_rows(1, 8000)))[0]
+        d1, d2 = solo(D, 7300), solo(D, 6950)       # D #4 -> #3 (past C), then #3 -> #2 (past A) the same day
+        check("xp: rank-up once per board a day", lines(d1, D).get(("rank_up", None)) == 50
+              and ("rank_up", None) not in lines(d2, D))
+        clock[0] += 86400
+        d3, d4 = solo(D, 6800), solo(D, 6790)       # the next day: #2 -> #1, then a new best still #1
+        check("xp: the next day a rank-up again; solo: half lines, no day or beat bonuses",
+              lines(d3, D) == {("rank_up", None): 50, ("ride", 1): xp_round(20 * 4.5 * 0.5),
+                               ("finish", 1): xp_round(20 * 4.5 * 0.3 * 0.5), ("match", None): 25})
+        check("xp: a new best that keeps the place: no rank-up", ("rank_up", None) not in lines(d4, D))
+        # 3. Free Ride with another human: 10 a minute, 30 minutes a day; alone nothing
+        fr = "[race] race 1 free ride: the timer at race tick 36000; riders 2; finished 1 1\n"
+        f1, _ = race([A, B], 14, fr + riding(1, [(0, 20 * 60000, 0, 0, 0), (1, 20 * 60000, 0, 0, 0)],
+                                             "the free ride's end"), mode=4, minutes=21)
+        f2, _ = race([A, B], 14, fr + riding(1, [(0, 20 * 60000, 0, 0, 0), (1, 5 * 60000, 0, 15 * 60000, 0)],
+                                             "the free ride's end"), mode=4, minutes=21)
+        f3, _ = race([A, B], 14, fr + riding(1, [(0, 20 * 60000, 0, 0, 0), (1, 20 * 60000, 0, 0, 0)],
+                                             "the free ride's end"), mode=4, minutes=21)
+        f4, _ = race([D], 14, fr.replace("riders 2; finished 1 1", "riders 1; finished 1") + riding(
+            1, [(0, 20 * 60000, 0, 0, 0)], "the free ride's end"), mode=4, minutes=21)
+        check("xp: Free Ride 10 a minute, capped at 30 minutes a day, alone nothing",
+              lines(f1, A) == {("freeride", None): 200} and lines(f2, A) == {("freeride", None): 100}
+              and lines(f3, A) == {} and lines(f2, B) == {("freeride", None): 50}
+              and lines(f3, B) == {("freeride", None): 50} and lines(f4, D) == {})
+        # 4. anti-AFK as the hub sees the riding line: the bot's and idle ms not paid; a held tuck all ride ms (the
+        # server's rule: it moves); AUTO at the end nothing; back from AUTO: heat 1's minutes, no finish line there
+        tuck, _ = race([D, E], 0, cross(0, 7000) + cross(1, 7100, bot=True)
+                       + riding(1, [(0, 240000, 0, 0, 0), (1, 60000, 180000, 0, 1)])
+                       + standings([(0, 1, 7000, 1), (1, 2, 7100, 1)] + ai_rows(2, 7300)))
+        check("anti-AFK: a held tuck's 4 minutes paid; AUTO at the end: nothing", lines(tuck, D).get(("ride", 1))
+              == xp_round(80 * 1.1) and lines(tuck, E) == {})
+        jam = (cross(0, 1200) + cross(1, 1300, bot=True)
+               + "[match] heat 1 of 2 over at race tick 1434: 0: place 1, score 30000, dnf 0; 1: place 2, score 20000, "
+                 "dnf 0\n" + riding(1, [(0, 120000, 0, 0, 0), (1, 60000, 30000, 0, 1)], "the heat's end")
+               + cross(0, 3000) + cross(1, 3100)
+               + "[match] heat 2 of 2 over at race tick 3434: 0: place 2, score 35000, dnf 0; 1: place 1, score 90000, "
+                 "dnf 0\n" + riding(2, [(0, 120000, 0, 0, 0), (1, 120000, 0, 0, 0)])
+               + "[race] race 1 format jam: event bigair, location 8, outcome win, winner 1; 0: score 65000, dnf 0, "
+                 "auto 0, bot_ticks 0, spells 0, place 2, checkpoints 0, clock_ext 0; 1: score 110000, dnf 0, auto 0, "
+                 "bot_ticks 900, spells 1, place 1, checkpoints 0, clock_ext 0\n")
+        rj, _ = race([D, E], 8, jam + standings([(1, 1, 110000, 1), (0, 2, 65000, 1)]),
+                     rules={"format": "jam", "heats": 2}, mode=2, minutes=6)
+        le = lines(rj, E)
+        check("anti-AFK: back from AUTO: heat 1's minutes, no finish there; heat 2 in full; the match",
+              le.get(("ride", 1)) == xp_round(20 * 1.1) and ("finish", 1) not in le and ("finish", 2) in le
+              and ("win", 2) in le and le.get(("match", None)) == 55)
+        rend, _ = race([D, E], 0, riding(1, [(0, 90000, 0, 0, 0), (1, 90000, 0, 0, 0)], "the host's end")
+                     + standings([(0, 1, 0, 0), (1, 2, 0, 0)] + [(s, s + 1, 0, 0) for s in range(2, 6)]),
+                     ended=True)
+        check("a match the host ended: its minutes, no finish, beat, win or match lines",
+              set(lines(rend, D)) == {("ride", 1)} and lines(rend, D)[("ride", 1)] == xp_round(30 * 1.1))
+        # 5. the rules on their own: a test race, ranked x1.25, nothing for a crashed race
+        base = {"run_key": "k", "outcome": "finished", "board_why": "", "humans": 2, "ranked": None, "event": "race",
+                "started_at": 1000.0, "ended_at": 1330.0, "board": "race-ara1"}
+        rws = [{"slot": 0, "account_id": 1, "auto": 0, "left_match": None, "finished": 1, "place": 1, "ride_ms": None},
+               {"slot": 1, "account_id": 2, "auto": 0, "left_match": None, "finished": 1, "place": 2, "ride_ms": None}]
+        plain = sum(e["xp"] for e in xp_race(base, rws, [], {}) if e["account_id"] == 1 and e["reason"] == "ride")
+        ranked = sum(e["xp"] for e in xp_race(dict(base, ranked="race"), rws, [], {}) if e["account_id"] == 1
+                     and e["reason"] == "ride")
+        check("rules: a test race nothing, a crashed race nothing, ranked x1.25, 5 min less 30 s of loading",
+              xp_race(dict(base, board_why="a test race (--test-force-event)"), rws, [], {}) == []
+              and xp_race(dict(base, outcome="crashed"), rws, [], {}) == []
+              and plain == xp_round(20 * 5 * 1.1) and ranked == xp_round(20 * 5 * 1.1 * 1.25))
+        # 6. --xp-rebuild: the same events again from the tables (live rank-ups, voids applied)
+        with RECORDS.mu:
+            before = RECORDS.db.execute("SELECT account_id, run_key, heat, reason, xp FROM xp_events ORDER BY "
+                                        "account_id, run_key, heat, reason").fetchall()
+        sys.stdout = io.StringIO()
+        xp_rebuild(RECORDS, dry_run=True)
+        dry = sys.stdout.getvalue()
+        xp_rebuild(RECORDS)
+        sys.stdout = out
+        with RECORDS.mu:
+            after = RECORDS.db.execute("SELECT account_id, run_key, heat, reason, xp FROM xp_events ORDER BY "
+                                       "account_id, run_key, heat, reason").fetchall()
+        check("--xp-rebuild: the live events again (dry run: unchanged, printed)", [tuple(x) for x in before]
+              == [tuple(x) for x in after] and "0 account(s) changed (dry run" in dry)
+        with RECORDS.mu, RECORDS.tx():
+            RECORDS.db.execute("INSERT INTO voids VALUES (?, ?, 'xp', ?, 'test', 'a test', NULL)",
+                               (r1.run_key, B.id, clock[0]))
+        sys.stdout = io.StringIO()
+        xp_rebuild(RECORDS)
+        sys.stdout = out
+        check("--xp-rebuild: a voided rider's race out", lines(r1, B) == {} and lines(r1, A) == want_a)
+        # 7. the profile: everyone hidden to others before the prefs import; the rider sees their own
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        httpd.daemon_threads = True
+        port = httpd.server_address[1]
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        tok_a, tok_b = issue(A, None)["access"], issue(B, None)["access"]
+
+        def call(path, token="", method="GET", body=None, etag=""):
+            h = {"Authorization": "Bearer " + token} if token else {}
+            if etag:
+                h["If-None-Match"] = etag
+            data = None if body is None else json.dumps(body).encode()
+            if data is not None:
+                h["Content-Type"] = "application/json"
+            req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, headers=h, method=method)
+            try:
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    raw, st, hd = resp.read(), resp.status, resp.headers
+            except urllib.error.HTTPError as e:
+                raw, st, hd = e.read(), e.code, e.headers
+            return st, (json.loads(raw) if raw else None), hd, raw.decode(errors="replace")
+
+        def no_ids(raw):
+            return all(str(a.id) not in raw for a in accs) and "account_id" not in raw
+
+        st, d, hd, raw = call("/v1/riders/rider_a/profile")
+        check("profile: public, case-blind; everyone hidden before the import (every hidden field null)",
+              st == 200 and d["rider"]["name"] == "Rider_A" and d["rider"]["hidden"] is True
+              and d["totals"] is None and d["courses"] is None and d["recent"] is None
+              and hd.get("Cache-Control") == "public, max-age=60" and no_ids(raw))
+        check("profile: another rider's level only (no XP numbers), no private part",
+              d["level"] == {"level": level_of(total(A))[0]} and "private" not in d and '"xp"' not in raw
+              and "into_level" not in raw)
+        check("profile: the records and the ranks (R1: locked below level 5, unranked from it)",
+              d["records"]["total"] >= 1 and d["records"]["top"][0]["board"] == "race-ara1"
+              and d["ranked"]["season"]["id"] == "alpha" and d["ranked"]["race"]["state"] in ("locked", "unranked")
+              and d["ranked"]["race"]["state"] == ("locked" if level_of(total(A))[0] < RANKED_GATE else "unranked"))
+        st2, _, _, _ = call("/v1/riders/rider_a/profile", etag=hd.get("ETag", ""))
+        check("profile: the ETag (304)", st2 == 304)
+        st, d, hd, raw = call("/v1/riders/Rider_A/profile", tok_b)
+        check("profile: signed in as another: hidden, `you` false, private no-store", st == 200
+              and d["rider"]["you"] is False and d["totals"] is None and hd.get("Cache-Control") == "private, no-store"
+              and no_ids(raw))
+        st, d, hd, raw = call("/v1/me/profile", tok_a)
+        check("profile: /v1/me/profile: every stat, the level's numbers, the XP lines, owned unlocks, prefs",
+              st == 200 and d["rider"]["you"] is True and d["rider"]["hidden"] is False
+              and d["totals"]["races"] >= 5 and d["level"]["xp"] == total(A)
+              and d["level"]["next_unlock"]["level"] > d["level"]["level"] and d["private"]["xp_lines"]
+              and "fresh-tracks" in d["private"]["owned"]["titles"] and d["private"]["prefs"]["hidden"] is False
+              and d["recent"][0]["xp"] >= 0 and d["courses"][0]["races"] >= 1 and no_ids(raw))
+        check("profile: errors (unknown rider, season; signed out; a write)", call("/v1/riders/nobody/profile")[0]
+              == 404 and call("/v1/riders/Rider_A/profile?season=nope")[0] == 404
+              and call("/v1/me/profile")[0] == 401 and call("/v1/riders/Rider_A/profile", method="POST",
+                                                            body={})[0] == 405)
+        # 8. the prefs' import: web.db's private rider (B) hidden from the first start, any hide wins (C hid in game)
+        S.prefs_imported_at = 0.0
+        st, d, _, _ = call("/v1/me/profile/prefs", tok_a, "PUT", {"title": "fresh-tracks", "banner": 3})
+        check("prefs: PUT an owned title and banner", st == 200 and d["prefs"]["title"] == "fresh-tracks"
+              and d["prefs"]["banner"] == 3)
+        check("prefs: refused: a title not earned, a bad type, an unknown field, another's run",
+              call("/v1/me/profile/prefs", tok_a, "PUT", {"title": "summit"})[0] == 400
+              and call("/v1/me/profile/prefs", tok_a, "PUT", {"hidden": 1})[0] == 400
+              and call("/v1/me/profile/prefs", tok_a, "PUT", {"colour": 1})[0] == 400
+              and call("/v1/me/profile/prefs", tok_a, "PUT", {"featured_run": 999999})[0] == 400)
+        C.prefs = dict(prefs_of(C), hidden=True)
+        web = os.path.join(tmp, "web.db")
+        wdb = sqlite3.connect(web)
+        wdb.executescript("CREATE TABLE profile_prefs (account_id INTEGER PRIMARY KEY, races_public INTEGER NOT NULL "
+                          "DEFAULT 1, updated_at INTEGER NOT NULL);")
+        wdb.executemany("INSERT INTO profile_prefs VALUES (?, ?, 0)", [(B.id, 0), (C.id, 1), (A.id, 1)])
+        wdb.commit()
+        wdb.close()
+        check("prefs: before the import, every profile hidden to others",
+              all(profile_hidden(a, None) and profile_hidden(a, E.id) for a in accs if a is not E)
+              and not profile_hidden(A, A.id))
+        import_profile_prefs(web)
+        check("prefs: the import (any hide wins): B private on the website, C hid in the game, A public",
+              profile_hidden(B, None) and profile_hidden(C, None) and not profile_hidden(A, None)
+              and S.prefs_imported_at > 0)
+        st, d, _, raw = call("/v1/riders/Rider_A/profile")
+        check("profile: public after the import: totals, courses, recent; still no XP numbers or ids", st == 200
+              and d["rider"]["hidden"] is False and d["totals"]["races"] >= 5 and d["recent"] and d["courses"]
+              and d["rider"]["title"] == {"id": "fresh-tracks", "name": "Fresh Tracks"} and d["rider"]["banner"] == 3
+              and '"xp"' not in raw and no_ids(raw))
+        st, d, _, _ = call("/v1/riders/Rider_B/profile", tok_a)
+        check("profile: B (website private) hidden to A after the import", st == 200 and d["totals"] is None
+              and d["rider"]["hidden"] is True)
+        st, d, _, _ = call("/v1/me/profile/prefs", tok_b, "PUT", {"hidden": False})
+        check("prefs: B shows its stats again in the game", st == 200 and not profile_hidden(B, None))
+        # 9. the internal mirror: GET with ?viewer= (the rider's own: private), PUT the website's /account choice
+        got = internal_reads(["accounts", str(A.id), "profile"], Query(f"viewer={B.id}"), lambda o: (200, o, {}))
+        mine = internal_reads(["accounts", str(A.id), "profile"], Query(f"viewer={A.id}"), lambda o: (200, o, {}))
+        check("internal: the profile as a viewer sees it; the rider's own with the private part",
+              got[1]["rider"]["you"] is False and "private" not in got[1]
+              and mine[1]["private"]["prefs"]["banner"] == 3)
+        who = {"actor": "test", "reason": "a test", "rid": ""}
+        w1 = internal_writes("PUT", ["accounts", str(A.id), "profile-prefs"], {"hidden": True}, who, "/i/v1/x")
+        w2 = internal_writes("PUT", ["accounts", str(A.id), "profile-prefs"], {"hidden": True}, who, "/i/v1/x")
+        check("internal: PUT profile-prefs (changed, then not)", w1[1]["changed"] is True and w2[1]["changed"] is False
+              and profile_hidden(A, None))
+        # 10. the export and a deletion
+        exp = export_json(A)["export"]
+        check("export: the level, every XP event, the unlocks, the prefs", exp["level"]["xp"] == total(A)
+              and len(exp["xp_events"]) >= 8 and exp["unlocks"] and exp["prefs"]["hidden"] is True)
+        account_delete(D)
+        with RECORDS.mu:
+            left = sum(RECORDS.db.execute(f"SELECT COUNT(*) FROM {t} WHERE account_id = ?", (D.id,)).fetchone()[0]
+                       for t in ("xp_events", "levels", "unlocks"))
+            races_kept = RECORDS.db.execute("SELECT COUNT(*) FROM race_riders WHERE account_id = ?",
+                                            (D.id,)).fetchone()[0]
+        check("deletion: XP, level and unlocks gone, its races kept", left == 0 and races_kept > 0)
+        httpd.shutdown()
+        httpd.server_close()
+        RECORDS.db.close()
+        # 11. the backfill on a schema-2 file: test races out, discovery from races, minutes = length less 30 s, no
+        # rank-up; idempotent at the next start
+        old = os.path.join(tmp, "old.db")
+        db = sqlite3.connect(old)
+        db.executescript(Records.SCHEMA)
+        db.execute("INSERT INTO meta VALUES ('schema_version', '2')")
+        db.execute("INSERT INTO epochs VALUES ('alpha', 'Alpha', 0, NULL)")
+        t0 = FIXTURE_T0 + 12 * 3600
+
+        def old_race(key, t, humans, board, why="", event="race", outcome="finished"):
+            db.execute("INSERT INTO races (run_key, started_at, ended_at, outcome, pack, location, event, humans, ai, "
+                       "heats, epoch, board, board_why) VALUES (?, ?, ?, ?, -1, 0, ?, ?, ?, 1, 'alpha', ?, ?)",
+                       (key, t, t + 330, outcome, event, len(humans), 6 - len(humans), board, why))
+            for s, (aid, place, fin, auto) in enumerate(humans):
+                db.execute("INSERT INTO race_riders (run_key, slot, account_id, name_at_time, character, place, "
+                           "finished, dnf, auto, time_ms, score) VALUES (?, ?, ?, 'x', 0, ?, ?, ?, ?, 100000, -1)",
+                           (key, s, aid, place, fin, int(not fin), auto))
+                db.execute("INSERT INTO race_heats VALUES (?, 1, ?, ?, 100000, ?, ?)", (key, s, place, int(not fin),
+                                                                                        1 if auto else 0))
+        a1, a2 = A.id, B.id
+        old_race("b1", t0, [(a1, 1, 1, 0), (a2, 2, 1, 0)], "race-ara1")
+        old_race("b2", t0 + 600, [(a1, 2, 1, 0), (a2, 1, 1, 0)], "race-ara1")
+        old_race("b3", t0 + 1200, [(a1, 1, 1, 0)], "race-bra2", why="a test race (--test-force-event)")
+        old_race("b4", t0 + 1800, [(a1, 1, 1, 0), (a2, 2, 1, 1)], "race-cra3")
+        old_race("b5", t0 + 2400, [(D.id, 1, 1, 0), (a1, 2, 1, 0)], "race-dra4")    # (D deleted: nothing for D)
+        db.commit()
+        db.close()
+        RECORDS = Records(old, "alpha")
+        with RECORDS.mu:
+            ev = RECORDS.db.execute("SELECT account_id, run_key, reason, xp, source FROM xp_events ORDER BY "
+                                    "id").fetchall()
+            lv = {r[0]: r[1] for r in RECORDS.db.execute("SELECT account_id, xp FROM levels")}
+        one = [e for e in ev if e[0] == a1]
+        check("backfill: source backfill, no rank-up, the test race out",
+              ev and all(e[4] == "backfill" for e in ev) and not [e for e in ev if e[2] == "rank_up"]
+              and not [e for e in ev if e[1] == "b3"])
+        check("backfill: discovery from the races (once per board), minutes = the race less 30 s",
+              sorted(e[1] for e in one if e[2] == "discovery") == ["b1", "b4", "b5"]
+              and [e[3] for e in one if e[1] == "b1" and e[2] == "ride"] == [xp_round(100 * 1.1)])
+        check("backfill: AUTO at the finish: nothing for that race", not [e for e in ev if e[0] == a2 and e[1] == "b4"])
+        check("backfill: a deleted account nothing, no level", not [e for e in ev if e[0] == D.id] and D.id not in lv)
+        check("backfill: levels", lv.get(a1) == sum(e[3] for e in one) and lv.get(a2, 0) > 0)
+        n = len(ev)
+        RECORDS.db.close()
+        RECORDS = Records(old, "alpha")
+        with RECORDS.mu:
+            again = RECORDS.db.execute("SELECT COUNT(*) FROM xp_events").fetchone()[0]
+        check("backfill: idempotent (the next start adds nothing)", again == n)
+        RECORDS.db.close()
+    except Exception as e:
+        import traceback
+        fails.append(f"exception: {type(e).__name__}: {e} {traceback.format_exc()[-600:]}")
+    finally:
+        time.time = real_time
+        sys.stdout = real
+        ARGS.rate, ARGS.crash_dir = rate, crash
+        RECORDS = None
+        shutil.rmtree(tmp, ignore_errors=True)
+    for f in fails:
+        print("xp self-test FAILED:", f)
+    print(f"xp self-test: {'OK' if not fails else 'FAILED'} (each XP reason from made-up server logs, anti-AFK, "
+          "rank-up and Free Ride's day, race.results, the backfill and --xp-rebuild, the profile API, hidden until "
+          "the prefs import, the import's merge, the prefs, the internal mirror, export, deletion)")
+    return bool(fails)
 
 
 # ---- round TO: the Track Packs' made-up pack set (the self-test's, --fixture-packs') and the self-test ------------
@@ -5435,7 +6817,7 @@ def records_self_test():
             RECORDS.db.execute("INSERT INTO runs (board, epoch, account_id, name_at_time, character, value, sv, "
                                "run_key, heat, slot, build, at) VALUES ('slopestyle-ass1', 'alpha', ?, 'x', 1, 10, "
                                "-10, 'race0_orphan', 1, 0, '', 1.0)", (C.id,))
-        check("schema: still 2, L4's columns (no migration: an older hub reads this file)", ver == "2"
+        check("schema: 3 since round R1 (levels and ranks' tables; runs keep L4's columns)", ver == "3"
               and cols["runs"] == ["id", "board", "epoch", "account_id", "name_at_time", "character", "value", "sv",
                                    "run_key", "heat", "slot", "build", "at", "removed_at", "removed_by",
                                    "removed_reason", "input_log"] and "format" in cols["races"])
@@ -5566,7 +6948,8 @@ def inputlog_self_test():
             cols = [c[1] for c in RECORDS.db.execute("PRAGMA table_info(runs)")]
             ver = RECORDS.db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()[0]
             n = RECORDS.db.execute("SELECT COUNT(*) FROM bests").fetchone()[0]
-        check("schema: 1 -> 2 (runs.input_log; the old run kept)", "input_log" in cols and ver == "2" and n == 1)
+        check("schema: 1 -> 3 (runs.input_log, round R1's tables; the old run kept)", "input_log" in cols and ver == "3"
+              and n == 1)
         RECORDS.db.close()
         RECORDS = Records(os.path.join(tmp, "results.db"), "alpha")
         # 1. a first run (#1): its race's log kept, referenced, its row and sha256
@@ -5948,6 +7331,8 @@ def route(method, path, acc, body):
         if riders_of(body, acc):
             look_changed(acc)
         return {"me": me_json(acc)}
+    if p == ["v1", "me", "profile", "prefs"] and method == "PUT":      # round R1 (RANKED.md 6.2)
+        return {"prefs": prefs_set(acc, body)[0]}
     if p == ["v1", "me", "look"] and method == "PUT":
         if set_look(body, acc):
             look_changed(acc)
@@ -6125,7 +7510,7 @@ def route(method, path, acc, body):
                 raise Fail(409, "not_allowed", "The vote is closed.")
             return {"vote": r.vote_json()}
         if p[3] == "results":
-            return {"results": r.results}
+            return {"results": r.results_for(acc) if acc in r.humans else r.results}    # (round R1: own XP)
         if p[3] == "rejoin" and method == "POST":
             return r.rejoin(acc)
     raise Fail(404, "not_found", f"No call {method} {path}.")
@@ -6288,6 +7673,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.events()
         if path in ("/v1/records", "/v1/me/records") or path.startswith("/v1/records/"):
             return self.records_call(method, path, split.query)     # round LB1: public reads (no sign-in, no LOCK)
+        if path == "/v1/me/profile" or (path.startswith("/v1/riders/") and path.endswith("/profile")):
+            return self.profile_call(method, path, split.query)     # round R1: the profiles' reads
         BUILD.set(self.headers.get("X-SSX3-Build", "")[:64])
         DATA.set(self.headers.get("X-SSX3-Data", "")[:16])
         if path == "/v1/auth/dev" and method == "POST" and ARGS.alpha:      # round AH: no test names in the alpha
@@ -6352,6 +7739,46 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except Fail as f:
             return self.reply(f.status, dict(f.extra, error=f.word, message=f.message),
                               {"Cache-Control": "no-store"})
+        if acc is not None:
+            return self.reply(200, obj, {"Cache-Control": "private, no-store"})
+        tag = json_etag(obj)
+        head = {"Cache-Control": "public, max-age=60", "ETag": tag}
+        if tag in [x.strip() for x in self.headers.get("If-None-Match", "").split(",")]:
+            return self.reply(304, None, head)
+        return self.reply(200, obj, head)
+
+    def profile_call(self, method, path, query):
+        """Round R1 (RANKED.md 6.2): GET /v1/riders/{name}/profile (public: no sign-in; with the access token `you`
+        is set; the rider by their current name, case-blind) and GET /v1/me/profile (the access token: the level's
+        numbers and the private part). `season=` picks the ranks' season. Never an account id. Caching as the
+        records' (a public reply: public, max-age=60, an ETag; a signed-in viewer's: private, no-store)."""
+        if method != "GET":
+            return self.reply(405, {"error": "not_allowed", "message": "Profiles are read here; prefs: PUT "
+                                    "/v1/me/profile/prefs."})
+        if RECORDS is None:
+            return self.reply(503, {"error": "records_off", "message": "The records are off on this service."})
+        q = urllib.parse.parse_qs(query, keep_blank_values=True)
+        season = q.get("season", [""])[0][:32]
+        acc = None
+        if self.bearer():
+            with LOCK:
+                acc = self.account()
+        p = path.strip("/").split("/")
+        try:
+            if p == ["v1", "me", "profile"]:
+                if acc is None:
+                    raise Fail(401, "signed_out", "Sign in first.")
+                obj = profile_json(acc, acc.id, private=True, season=season or None)
+            elif len(p) == 4 and p[:2] == ["v1", "riders"] and p[3] == "profile":
+                with LOCK:
+                    who = name_owner(urllib.parse.unquote(p[2])[:64])
+                if who is None:
+                    raise Fail(404, "not_found", "No such rider.")
+                obj = profile_json(who, acc.id if acc else None, season=season or None)
+            else:
+                raise Fail(404, "not_found", "No such call.")
+        except Fail as f:
+            return self.reply(f.status, dict(f.extra, error=f.word, message=f.message), {"Cache-Control": "no-store"})
         if acc is not None:
             return self.reply(200, obj, {"Cache-Control": "private, no-store"})
         tag = json_etag(obj)
@@ -6771,6 +8198,19 @@ def export_json(acc):
                           outcome=race["outcome"] if race else "", event=race["event"] if race else "",
                           track=track_json(race) if race else None) for x, race in rides],
            "crash_reports": [crash_json(n, text=True) for n in crash_names(acc.id)] if ARGS.crash_dir else []}
+    # round R1 (RANKED.md 7.4): its level, every XP event, its unlocks and its profile prefs
+    xp, events, unlocks = 0, [], []
+    if RECORDS is not None:
+        with RECORDS.mu:
+            xp = xp_total(RECORDS.db, acc.id)
+            events = [{"at": iso(e["at"]), "run_key": e["run_key"], "heat": e["heat"], "reason": e["reason"],
+                       "xp": e["xp"], "rules": e["rules"], "source": e["source"], "voided": bool(e["voided"])}
+                      for e in RECORDS.db.execute("SELECT * FROM xp_events WHERE account_id = ? ORDER BY at, id",
+                                                  (acc.id,))]
+            unlocks = [{"kind": u["kind"], "id": u["id"], "at": iso(u["at"])}
+                       for u in RECORDS.db.execute("SELECT * FROM unlocks WHERE account_id = ? ORDER BY at, kind, id",
+                                                   (acc.id,))]
+    out.update(level={"level": level_of(xp)[0], "xp": xp}, xp_events=events, unlocks=unlocks, prefs=prefs_of(acc))
     return {"export": out}
 
 
@@ -6848,6 +8288,12 @@ def internal_reads(r, q, tagged):
     if len(r) == 2 and r[0] == "accounts":
         with LOCK:
             return ok({"account": account_json(acc_of(r[1]), detail=True)})
+    if len(r) == 3 and r[0] == "accounts" and r[2] == "profile":
+        records_on()                            # round R1 (RANKED.md 6.2): the profile as VIEWER sees it; the rider's
+        with LOCK:                              # own (viewer = its id) with the private part, as /v1/me/profile
+            acc = acc_of(r[1])
+        viewer = q.account("viewer")
+        return tagged(profile_json(acc, viewer, private=viewer == acc.id, season=q.get("season")[:32] or None))
     if len(r) == 3 and r[0] == "accounts" and r[2] == "records":
         records_on()
         aid = ident(r[1], "account")
@@ -6959,6 +8405,13 @@ def internal_writes(method, r, body, who, path):
     """The writes (with --internal-writes; WHO: internal_writer's caller); R: the path after /i/v1. Idempotent where
     it fits: each answers the object's new state and "changed". @return (status, object, headers), or None"""
     ok = (lambda obj: (200, obj, {"Cache-Control": "no-store"}))
+    if len(r) == 3 and r[0] == "accounts" and r[2] == "profile-prefs" and method == "PUT":
+        with LOCK:                              # round R1 (RANKED.md 6.2, 6.5): the website's /account choice
+            acc = acc_of(r[1])
+            prefs, changed = prefs_set(acc, body)
+            internal_did(method, path, who, f"account {acc.id} profile prefs: {', '.join(sorted(body)) or 'none'}"
+                         if changed else "no change")
+            return ok({"prefs": prefs, "changed": changed})
     if len(r) == 3 and r[0] == "accounts" and r[2] == "name" and method == "PUT":
         body_fields(body, {"name": str, "force": bool}, ("name",))
         name, force = body["name"], body.get("force", False)
@@ -7441,6 +8894,9 @@ def records_fixture(out, announce=False):
             packs_load(pk)
             ride([glacier, kestrel], 22, [(0, 1, 8900, 1), (1, 2, 9100, 1)], rules={"ai": False},
                  track=pack_track(1, "TRK_GARI", 0))
+        # round R1: the website's profile prefs imported (RANKED.md 6.5), Nimbus hidden (its stats null to others)
+        S.prefs_imported_at = clock[0]
+        nimbus.prefs = dict(PREFS_DEFAULT, hidden=True)
         # an unused invite, a Discord id banned before it had an account, a made-up crash report
         S.invites[digest("FIXTURE-UNUSED")] = {"note": "fixture-unused", "created": clock[0], "used_by": 0,
                                                "used_at": 0.0, "discord": ""}
@@ -8208,6 +9664,15 @@ def main():
     ap.add_argument("--records-epoch-label", default="", help="round LB1: the epoch's label (default: its id)")
     ap.add_argument("--records-dump", nargs="?", const="*", default=None, metavar="BOARD",
                     help="round LB1: print the records file's boards (or BOARD's rows) and exit (--state: the names)")
+    ap.add_argument("--xp-rebuild", action="store_true",
+                    help="round R1 (ops, offline, the hub stopped): every XP event again from the records' tables "
+                         "(RANKED.md 7.2), each account's change printed first (--state: the names), then the events, "
+                         "levels and unlocks replaced; for a fix to the backfill or a rule's code")
+    ap.add_argument("--dry-run", action="store_true", help="round R1: with --xp-rebuild, print only")
+    ap.add_argument("--import-profile-prefs", default="", metavar="WEB_DB",
+                    help="round R1 (RANKED.md 6.5; R4's deployment, once, the hub stopped): merge web.db's "
+                         "profile_prefs (read-only) into --state's accounts, any hide winning, and mark the prefs "
+                         "imported (until then every rider's stats are hidden to others)")
     ap.add_argument("--input-logs", default=None, metavar="DIR",
                     help="round L4: where the input logs of top-10 runs are kept (default: inputlogs/ beside --state; "
                          "without --state none are kept)")
@@ -8326,10 +9791,25 @@ def main():
         log(f"internal API: the environment's {INTERNAL_KEY} ignored and removed (its place: the standard input)")
     if ARGS.self_test:
         return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test() \
-            or records_self_test() or inputlog_self_test() or internal_self_test() or sandbox_self_test() \
-            or packs_self_test()
+            or records_self_test() or xp_self_test() or inputlog_self_test() or internal_self_test() \
+            or sandbox_self_test() or packs_self_test()
     if ARGS.fixture:                            # round LB2: the website's test data
         return records_fixture(ARGS.fixture, announce=True)
+    if ARGS.xp_rebuild or ARGS.import_profile_prefs:    # round R1: offline (the hub stopped)
+        if ARGS.import_profile_prefs:
+            if not ARGS.state or not os.path.isfile(ARGS.state) or not os.path.isfile(ARGS.import_profile_prefs):
+                ap.error("--import-profile-prefs WEB_DB: --state FILE and web.db must exist")
+            load_state()
+            import_profile_prefs(ARGS.import_profile_prefs)
+            return 0
+        path = ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(ARGS.state)), "results.db")
+                                if ARGS.state else "")
+        if not path or not os.path.isfile(path):
+            ap.error("--xp-rebuild: --records FILE (or --state beside it)")
+        load_state()
+        RECORDS = Records(path, ARGS.records_epoch, ARGS.records_epoch_label)
+        boards_refresh()
+        return xp_rebuild(RECORDS, ARGS.dry_run, {a.id: a.name for a in S.accounts.values()})
     if ARGS.records_dump is not None:           # round LB1: offline, read-only
         path = ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(ARGS.state)), "results.db")
                                 if ARGS.state else "")

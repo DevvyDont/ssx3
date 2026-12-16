@@ -412,6 +412,7 @@ void EndByHost(const cAI* ai, const char* why)
         int place[kRiders];
         Totals(Riders(ai), place);
     }
+    PcNetRideLog("the host's end");    // round R1: the server's riding line (the heat so far)
     HostLog("match", "the match is ended by the host (%s) at race tick %d, heat %d of %d: %d heat%s complete",
             why, sSim.endedTick, sSim.heat, sCfg.heats, sSim.recorded, sSim.recorded == 1 ? "" : "s");
     PcNetMatchLogResults(PcRaceNumber());
@@ -723,6 +724,7 @@ extern "C" void PcNetMatchTickEnd(struct cGame* game)
     if (sSim.heat == sCfg.heats)
         Standings(game->AI);
     if (!PcRollbackResimulating()) {
+        PcNetRideLog("the heat's end"); // round R1: the server's riding line for the heat
         LogHeat(game->AI, sSim.heat - 1);
         if (sSim.heat < sCfg.heats)
             HostLog("match", "heat %d: the next heat starts at race tick %d (after the barrier)", sSim.heat + 1,

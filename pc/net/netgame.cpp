@@ -117,6 +117,7 @@ extern "C" void PcNetGlueDevicePad(float* v);
 extern "C" unsigned long long PcNetGlueHash(struct cGame* game, unsigned int* groups);
 extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);
 extern "C" int PcNetGlueRiderFinished(struct cGame* game, int rider);
+extern "C" int PcNetGlueRiderSlow(struct cGame* game, int rider, float limit);   // round R1
 extern "C" void PcNetGluePerturb(struct cGame* game, int rider);
 extern "C" void PcNetGlueDiscard(int on);
 extern "C" void PcNetGlueMusicChannels(int* keep);             // round RJ: the music plays on
@@ -342,6 +343,95 @@ struct InputLogState {
     unsigned int compared, differ;  ///< the replay's state hashes compared with the log's, and those that differ
     int firstBad;               ///< the first race tick whose hash differs (-1: none)
 } sLog;
+
+/**
+ * Round R1 (notes/online/RANKED.md 5.2; logging only, nothing the simulation reads): the server's riding time per
+ * human slot in the heat under way, for the hub's XP: ticks the player drove, ticks the server's bot drove, and ticks
+ * idle (a run of kRideIdleTicks or more with the slot's pad unchanged while its rider moves slower than
+ * kRideIdleSpeed: a held tuck down a straight is riding), each until the slot's rider crosses the heat's finish line
+ * (a Free Ride: to the session's end).
+ * One line per heat ("[net] server: heat H riding ..."), from PcNetRideLog: the heat's end, the race's, the host's
+ * end of the match, a Free Ride's end, and the session's end when none of those came. Each slot's last field says
+ * whether the bot drove its last tick counted (its finish crossing, else the line's tick): away at the end.
+ */
+struct RideState {
+    int heat;                   ///< the heat counted (1 ..; 0: none yet)
+    int logged;                 ///< the heat whose line is out (0: none)
+    int lastTick;               ///< the newest race tick counted (the countdown's ticks all have race tick 0)
+    unsigned int ride[kNetMaxSlots], bot[kNetMaxSlots], idle[kNetMaxSlots];    ///< ticks, this heat
+    unsigned int still[kNetMaxSlots];   ///< the slot's run of ticks with its pad unchanged and its rider slow
+    unsigned char botEnd[kNetMaxSlots]; ///< the server's bot drove the slot's last tick counted (its finish, or now)
+} sRide;
+
+enum {
+    kRideIdleTicks = 1800       ///< round R1: 30 s still before a run counts as idle (RANKED.md 5.2)
+};
+const float kRideIdleSpeed = 200.0f;    ///< round R1: "barely moving": under 200 units (2 m) a second
+
+/**
+ * Round R1: the heat's riding line (sRide), once per heat; a server's only (never a replay's). Under g.mu.
+ * @param why what ended the heat (the log's words)
+ */
+void RideLine(const char* why)
+{
+    char line[400];
+    int n = 0;
+    if (!g.srv || sLog.replay || sRide.heat <= 0 || sRide.logged == sRide.heat) {
+        return;
+    }
+    sRide.logged = sRide.heat;
+    for (int i = 0; i < g.numSlots && i < kNetMaxSlots && n < (int)sizeof line - 52; i++) {
+        n += snprintf(line + n, sizeof line - (size_t)n, "%s%d: %u, %u, %u, %d", i ? "; " : "", i,
+                      (unsigned int)(sRide.ride[i] * 1000ull / 60), (unsigned int)(sRide.bot[i] * 1000ull / 60),
+                      (unsigned int)(sRide.idle[i] * 1000ull / 60), sRide.botEnd[i]);
+    }
+    fprintf(stderr, "[net] server: heat %d riding (slot: ride ms, bot ms, idle ms, the bot at the end) to race tick "
+            "%d, %s: %s\n", sRide.heat, sRide.lastTick, why, n ? line : "none");
+}
+
+/**
+ * Round R1: race tick @p t's riding time per human slot (sRide; logging only: it reads the closed frame's pads and
+ * flags and the riders' speeds, and writes nothing the simulation reads). A slot whose rider has crossed the heat's
+ * finish line counts no more; the server's bot (the frame's kNetSlotAuto) counts as the bot's; else the tick is the
+ * player's, idle once the slot's pad has stayed the same and its rider slow for kRideIdleTicks (that run's earlier
+ * ticks then move from ride to idle). A new heat logs the last one's line if it is not out yet, then starts again.
+ * Under g.mu (PcNetTickEnd).
+ */
+void RideCount(struct cGame* game, int t)
+{
+    if (!g.srv || sLog.replay || t <= sRide.lastTick || t > g.srv->lastClosed || !g.srv->log) {
+        return;
+    }
+    if (sRide.heat != g.heat) {
+        RideLine("the next heat began");
+        memset(&sRide, 0, sizeof sRide);
+        sRide.heat = g.heat;
+    }
+    sRide.lastTick = t;
+    for (int i = 0; i < g.numSlots && i < kNetMaxSlots; i++) {
+        const PcNetFrameRec* f = &g.srv->log[t];
+        if (g.finished[i] && !PcNetFreeRideOn()) {
+            continue;               // (a Free Ride rides on past a finish line: its session's end counts)
+        }
+        sRide.botEnd[i] = (f->flags[i] & kNetSlotAuto) != 0;
+        if (sRide.botEnd[i]) {
+            sRide.bot[i]++;
+            sRide.still[i] = 0;
+            continue;
+        }
+        const int same = t > 0 && memcmp(&f->pad[i], &g.srv->log[t - 1].pad[i], sizeof f->pad[i]) == 0;
+        sRide.still[i] = same && PcNetGlueRiderSlow(game, g.srv->cfg.slotRider[i], kRideIdleSpeed)
+                         ? sRide.still[i] + 1 : 0;
+        if (sRide.still[i] == kRideIdleTicks) {
+            sRide.ride[i] -= kRideIdleTicks - 1;    // the run's earlier ticks were counted as riding
+            sRide.idle[i] += kRideIdleTicks;
+        } else if (sRide.still[i] > kRideIdleTicks) {
+            sRide.idle[i]++;
+        } else {
+            sRide.ride[i]++;
+        }
+    }
+}
 
 /** The build id every connect is checked against: the fork revision the build was made from. */
 uint32_t BuildId()
@@ -2358,6 +2448,7 @@ void Finish(const char* when)
         PcInputLogFree(&sLog.rp);
     }
     if (g.srv) {
+        RideLine("the session's end");  // round R1: unless the race's, a heat's or the host's end logged it
         PcNetServerEndRepeat(g.srv, g.endBye ? kNetByeHostEnd : 0);    // round DC2: the end said again (~0.45 s)
         WriteInputLog(when);        // round L4: the race's input log (SSX3_NET_INPUT_LOG)
         PcNetServerReport(g.srv, line, sizeof line);
@@ -2748,6 +2839,20 @@ extern "C" int PcNetSlotOnAuto(int slot)
     return g.mode == kClient && g.cli && slot >= 0 && slot < kNetMaxSlots && sAutoShown[slot];
 }
 
+/**
+ * Round R1 (pc/net/format.h): the server's riding line for the heat under way, once (race.cpp at the race's end,
+ * match.cpp at a heat's end and the host's end, freeride.cpp at a session's end; Finish as the last resort).
+ */
+extern "C" void PcNetRideLog(const char* why)
+{
+    if (g.mode != kServer) {
+        return;
+    }
+    pthread_mutex_lock(&g.mu);
+    RideLine(why);
+    pthread_mutex_unlock(&g.mu);
+}
+
 extern "C" int PcNetClientRacing(void)
 {
     return g.mode == kClient && g.cli && g.started && !g.resyncing;
@@ -2887,6 +2992,7 @@ extern "C" void PcNetTickEnd(struct cGame* game)
         Faults(t);
     } else if (g.srv) {
         int i;
+        RideCount(game, t);         // round R1: the riding time per slot (logging only; before this tick's crossings)
         for (i = 0; i < g.numSlots; i++) {
             if (!g.finished[i] && PcNetGlueRiderFinished(game, g.srv->cfg.slotRider[i])) {
                 g.finished[i] = 1;
@@ -2938,6 +3044,7 @@ void ResetForHub()
     g.cli = NULL;
     g.game = NULL;
     memset(g.finished, 0, sizeof g.finished);
+    memset(&sRide, 0, sizeof sRide);    // round R1: per race
     memset(g.loggedDesync, 0, sizeof g.loggedDesync);
     g.resyncing = 0;
     memset(g.pauseStep, 0, sizeof g.pauseStep);

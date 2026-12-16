@@ -275,6 +275,70 @@
         }
       }
     },
+    "/i/v1/accounts/{id}/profile": {
+      "get": {
+        "operationId": "getAccountProfile",
+        "summary": "Round R1 (RANKED.md 6.2): the profile as VIEWER sees it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "name": "viewer",
+            "in": "query",
+            "required": false,
+            "description": "The viewer's account id; none: a signed-out visitor.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "season",
+            "in": "query",
+            "required": false,
+            "description": "The ranks' season; none: the open one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong, quoted; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the If-None-Match tag is current."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
     "/i/v1/accounts/{id}/export": {
       "get": {
         "operationId": "exportAccount",
@@ -968,6 +1032,60 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/i/v1/accounts/{id}/profile-prefs": {
+      "put": {
+        "operationId": "putAccountProfilePrefs",
+        "summary": "Round R1 (RANKED.md 6.2, 6.5): profile prefs.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePrefsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePrefsChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -4704,6 +4822,39 @@
             "items": {
               "$ref": "#/components/schemas/CrashDetail"
             }
+          },
+          "level": {
+            "type": "object",
+            "description": "Round R1. An older hub omits it.",
+            "properties": {
+              "level": {
+                "type": "integer"
+              },
+              "xp": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "level",
+              "xp"
+            ]
+          },
+          "xp_events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportXpEvent"
+            },
+            "description": "Round R1. An older hub omits it."
+          },
+          "unlocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportUnlock"
+            },
+            "description": "Round R1. An older hub omits it."
+          },
+          "prefs": {
+            "$ref": "#/components/schemas/ProfilePrefs"
           }
         },
         "required": [
@@ -4799,6 +4950,1007 @@
         "required": [
           "character",
           "name"
+        ]
+      },
+      "ProfileTitle": {
+        "type": "object",
+        "description": "A title (RANKED.md 5.5): its id and its name.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ProfileFeatured": {
+        "type": "object",
+        "description": "The rider's featured run (one of their own).",
+        "properties": {
+          "board": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "board",
+          "run_id"
+        ]
+      },
+      "ProfileRider": {
+        "type": "object",
+        "description": "Round R1 (RANKED.md 6.2): who the profile is; never an account id.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "you": {
+            "type": "boolean",
+            "description": "The viewer is this rider."
+          },
+          "member_since": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProfileTitle"
+              }
+            ]
+          },
+          "frame": {
+            "type": "string",
+            "description": "The badge's frame (plain below level 10)."
+          },
+          "banner": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "main_character": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "main_character_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "featured": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProfileFeatured"
+              }
+            ]
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "Stats hidden from this viewer (all until the import)."
+          }
+        },
+        "required": [
+          "name",
+          "deleted",
+          "you",
+          "member_since",
+          "title",
+          "frame",
+          "banner",
+          "main_character",
+          "main_character_name",
+          "featured",
+          "hidden"
+        ]
+      },
+      "ProfileLevel": {
+        "type": "object",
+        "description": "The level; the XP numbers and the next unlock only in the rider's own profile.",
+        "properties": {
+          "level": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "xp": {
+            "type": "integer"
+          },
+          "into_level": {
+            "type": "integer"
+          },
+          "level_xp": {
+            "type": "integer"
+          },
+          "next_unlock": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "ranked",
+                      "title",
+                      "frame",
+                      "banner"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "level",
+                  "kind",
+                  "id",
+                  "name"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "level"
+        ]
+      },
+      "ProfileLadder": {
+        "type": "object",
+        "description": "One ladder's state (RANKED.md 6.2; R2 fills the numbers).",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "locked",
+              "placement",
+              "unranked",
+              "ranked"
+            ],
+            "description": "R1: locked below the ranked level, else unranked (R2 rates)."
+          },
+          "placement": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "matches": {
+            "type": "integer"
+          },
+          "wins": {
+            "type": "integer"
+          },
+          "tier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "division": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rp": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "in_division": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "champion_place": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "champion_gate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "peak": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "state",
+          "placement",
+          "matches",
+          "wins",
+          "tier",
+          "division",
+          "label",
+          "rp",
+          "in_division",
+          "champion_place",
+          "champion_gate",
+          "peak"
+        ]
+      },
+      "ProfileSeason": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "riders": {
+            "type": "object",
+            "properties": {
+              "race": {
+                "type": "integer"
+              },
+              "showoff": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "race",
+              "showoff"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "current",
+          "riders"
+        ]
+      },
+      "ProfileSeasonPast": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "race": {
+            "type": "object",
+            "properties": {
+              "final": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": true
+              },
+              "peak": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "final",
+              "peak"
+            ]
+          },
+          "showoff": {
+            "type": "object",
+            "properties": {
+              "final": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": true
+              },
+              "peak": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "final",
+              "peak"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "current",
+          "race",
+          "showoff"
+        ]
+      },
+      "ProfileRanked": {
+        "type": "object",
+        "description": "The ranks (null for a banned rider).",
+        "properties": {
+          "season": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProfileSeason"
+              }
+            ]
+          },
+          "race": {
+            "$ref": "#/components/schemas/ProfileLadder"
+          },
+          "showoff": {
+            "$ref": "#/components/schemas/ProfileLadder"
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileSeasonPast"
+            }
+          }
+        },
+        "required": [
+          "season",
+          "race",
+          "showoff",
+          "seasons"
+        ]
+      },
+      "ProfileTotals": {
+        "type": "object",
+        "description": "Every recorded match (no test races): the totals.",
+        "properties": {
+          "races": {
+            "type": "integer"
+          },
+          "heats": {
+            "type": "integer"
+          },
+          "finished": {
+            "type": "integer"
+          },
+          "wins": {
+            "type": "integer"
+          },
+          "podiums": {
+            "type": "integer"
+          },
+          "ride_minutes": {
+            "type": "integer"
+          },
+          "free_ride_minutes": {
+            "type": "integer"
+          },
+          "courses": {
+            "type": "integer"
+          },
+          "first_race_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "last_race_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "favourite": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "board": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "event": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "board",
+                  "title",
+                  "event"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "races",
+          "heats",
+          "finished",
+          "wins",
+          "podiums",
+          "ride_minutes",
+          "free_ride_minutes",
+          "courses",
+          "first_race_at",
+          "last_race_at",
+          "favourite"
+        ]
+      },
+      "ProfileCourse": {
+        "type": "object",
+        "properties": {
+          "game": {
+            "type": "string"
+          },
+          "pack": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "location": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          },
+          "board": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "races": {
+            "type": "integer"
+          },
+          "finished": {
+            "type": "integer"
+          },
+          "wins": {
+            "type": "integer"
+          },
+          "podiums": {
+            "type": "integer"
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "best": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "time_ms",
+                      "score"
+                    ]
+                  },
+                  "rank": {
+                    "type": "integer"
+                  },
+                  "entries": {
+                    "type": "integer"
+                  },
+                  "run_id": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "value",
+                  "kind",
+                  "rank",
+                  "entries",
+                  "run_id"
+                ]
+              }
+            ]
+          },
+          "last_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          }
+        },
+        "required": [
+          "game",
+          "pack",
+          "location",
+          "code",
+          "title",
+          "event",
+          "board",
+          "races",
+          "finished",
+          "wins",
+          "podiums",
+          "minutes",
+          "best",
+          "last_at"
+        ]
+      },
+      "ProfileRecent": {
+        "type": "object",
+        "properties": {
+          "run_key": {
+            "type": "string"
+          },
+          "at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "title": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "ranked": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "place": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "humans": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "riders": {
+            "type": "integer"
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "time_ms or score; null for a Free Ride."
+          },
+          "rp_change": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rp_place": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rp_catch_up": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "xp": {
+            "type": "integer",
+            "description": "The rider's own profile only."
+          }
+        },
+        "required": [
+          "run_key",
+          "at",
+          "title",
+          "event",
+          "format",
+          "ranked",
+          "place",
+          "humans",
+          "riders",
+          "value",
+          "kind",
+          "rp_change",
+          "rp_place",
+          "rp_catch_up"
+        ]
+      },
+      "ProfilePrefs": {
+        "type": "object",
+        "description": "The rider's profile prefs (RANKED.md 6.2, 7.1).",
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "frame": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "banner": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "featured_run": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "hidden",
+          "title",
+          "frame",
+          "banner",
+          "featured_run"
+        ]
+      },
+      "ProfilePrivate": {
+        "type": "object",
+        "description": "The rider's own profile only.",
+        "properties": {
+          "xp_lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "$ref": "#/components/schemas/TimeOrNull"
+                },
+                "run_key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "xp": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "at",
+                "run_key",
+                "reason",
+                "xp"
+              ]
+            }
+          },
+          "cooldowns": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "R2."
+          },
+          "owned": {
+            "type": "object",
+            "properties": {
+              "titles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "frames": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "banners": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            },
+            "required": [
+              "titles",
+              "frames",
+              "banners"
+            ]
+          },
+          "prefs": {
+            "$ref": "#/components/schemas/ProfilePrefs"
+          }
+        },
+        "required": [
+          "xp_lines",
+          "cooldowns",
+          "owned",
+          "prefs"
+        ]
+      },
+      "Profile": {
+        "type": "object",
+        "description": "Round R1 (RANKED.md 6.2): a profile; totals, courses, recent null while hidden.",
+        "properties": {
+          "rider": {
+            "$ref": "#/components/schemas/ProfileRider"
+          },
+          "level": {
+            "$ref": "#/components/schemas/ProfileLevel"
+          },
+          "ranked": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProfileRanked"
+              }
+            ]
+          },
+          "totals": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProfileTotals"
+              }
+            ]
+          },
+          "records": {
+            "type": "object",
+            "properties": {
+              "top": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BestRow"
+                }
+              },
+              "total": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "top",
+              "total"
+            ]
+          },
+          "courses": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProfileCourse"
+                }
+              }
+            ]
+          },
+          "recent": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProfileRecent"
+                }
+              }
+            ]
+          },
+          "private": {
+            "$ref": "#/components/schemas/ProfilePrivate"
+          }
+        },
+        "required": [
+          "rider",
+          "level",
+          "ranked",
+          "totals",
+          "records",
+          "courses",
+          "recent"
+        ]
+      },
+      "ProfilePrefsBody": {
+        "type": "object",
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An owned title's id; null: the default."
+          },
+          "frame": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An owned frame; null: the default."
+          },
+          "banner": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "An owned banner."
+          },
+          "featured_run": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "One of the rider's own runs; null: none."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "ProfilePrefsChanged": {
+        "type": "object",
+        "properties": {
+          "prefs": {
+            "$ref": "#/components/schemas/ProfilePrefs"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "prefs",
+          "changed"
+        ]
+      },
+      "ExportXpEvent": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "run_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "heat": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "xp": {
+            "type": "integer"
+          },
+          "rules": {
+            "type": "integer"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "live",
+              "backfill"
+            ]
+          },
+          "voided": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "run_key",
+          "heat",
+          "reason",
+          "xp",
+          "rules",
+          "source",
+          "voided"
+        ]
+      },
+      "ExportUnlock": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "title",
+              "frame",
+              "banner"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "at"
         ]
       }
     }

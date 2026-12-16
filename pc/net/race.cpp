@@ -3341,7 +3341,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         if (s.log)
             fflush(s.log);
         PcRaceCrashTest("end", s.curTick);                     // round N10: a test fault (SSX3_NET_SERVER_CRASH)
-        LogStandings(game);
+        PcNetRideLog("the race's end");                         // round R1: the server's riding line, before the
+        LogStandings(game);                                     // standings the hub waits for
         PcNetMatchLogResults(s.races);                          // round OL1a: a match's heats and standings
         LogPoints(game, "the race's end");
         LogReplayCaches(game);

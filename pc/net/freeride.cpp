@@ -841,6 +841,7 @@ void End(cGame* game, const char* why)
     fin[0] = 0;
     for (int r = 0; r < sCfg.humans && r < kRiders; r++)
         n += snprintf(fin + n, sizeof fin - (size_t)n, "%s%d", r ? " " : "", sSim.finished[r] >= 0 ? 1 : 0);
+    PcNetRideLog("the free ride's end");    // round R1: the server's riding line (before the hub's end line)
     HostLog("race", "race %d free ride: %s at race tick %d; riders %d; finished %s", PcRaceNumber(), why,
             PcRaceTick(), sCfg.humans, fin);
     char what[64];

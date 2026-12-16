@@ -209,6 +209,21 @@ extern "C" int PcNetGlueRiderFinished(struct cGame* game, int rider)
 }
 
 /**
+ * Round R1 (notes/online/RANKED.md 5.2; logging only): whether race rider @p rider barely moves, its speed
+ * (cRider::mVelocity, units a second, x y and z) under @p limit. Reads the state; changes nothing.
+ * @return 1 when slower than @p limit, 0 when faster or missing
+ */
+extern "C" int PcNetGlueRiderSlow(struct cGame* game, int rider, float limit)
+{
+    const cRider* r = RiderOf(game, rider);
+    if (!r)
+        return 0;
+    const float sp2 = r->mVelocity.x * r->mVelocity.x + r->mVelocity.y * r->mVelocity.y
+                      + r->mVelocity.z * r->mVelocity.z;
+    return sp2 < limit * limit;
+}
+
+/**
  * The forced desync test (SSX3_NET_DESYNC, pc/net/netgame.cpp): moves race rider @p rider by 2 units along x, a
  * simulation word the state hash covers, as a determinism bug would.
  */
