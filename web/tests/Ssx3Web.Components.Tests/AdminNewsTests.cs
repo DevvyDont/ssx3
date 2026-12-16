@@ -74,7 +74,7 @@ public sealed class AdminNewsTests : HubTestContext
         var page = Render<AdminNewsEdit>();
         page.WaitForAssertion(() => page.Find("#news-kind"));
         page.Find("#news-kind").Change(NewsStore.Patch);
-        var newest = NewsText.Releases[0].Version;
+        var newest = NewsText.EmbeddedReleases[0].Version;
         Assert.Equal(newest, page.Find("#news-version").GetAttribute("value"));
         Assert.Equal(NewsText.PatchSlug(newest), page.Find("#news-slug").GetAttribute("value"));
         Assert.Equal($"Patch notes: {newest}", page.Find("#news-title").GetAttribute("value"));
@@ -132,7 +132,7 @@ public sealed class AdminNewsTests : HubTestContext
     {
         SignIn(1001, "Zephyr");
         var news = await Store.CreateAsync(new NewsDraft("open", NewsStore.News, null, "The alpha is open", "Come **ride**."), 1030, "Slope23", Cancel);
-        var version = NewsText.Releases[0].Version;
+        var version = NewsText.EmbeddedReleases[0].Version;
         var patch = await Store.CreateAsync(new NewsDraft(NewsText.PatchSlug(version), NewsStore.Patch, version, $"Patch notes: {version}", "- fixed"), 1030, "Slope23", Cancel);
         await Store.CreateAsync(new NewsDraft("secret", NewsStore.News, null, "Not yet", "draft"), 1030, "Slope23", Cancel);
         await Store.SetPublishedAsync(news, true, Cancel);
@@ -148,7 +148,7 @@ public sealed class AdminNewsTests : HubTestContext
         var patches = Render<NewsPage>();
         Assert.Equal([$"Patch notes: {version}"], patches.FindAll("[data-test=posts] .site-newscard__title").Select(t => t.TextContent.Trim()));
         var releases = patches.FindAll("[data-test=releases] li");
-        Assert.Equal(NewsText.Releases.Count, releases.Count);
+        Assert.Equal(NewsText.EmbeddedReleases.Count, releases.Count);
         Assert.Equal(NewsText.Page(NewsText.PatchSlug(version)), releases[0].QuerySelector("a")!.GetAttribute("href"));
 
         var post = Render<NewsPostPage>(p => p.Add(x => x.Slug, "open"));

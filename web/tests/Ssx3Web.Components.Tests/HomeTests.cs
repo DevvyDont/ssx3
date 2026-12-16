@@ -382,7 +382,7 @@ public sealed class HomeTests : HubTestContext
         SignIn(1001, "Zephyr");
         UseHubPath("/i/v1/races", """{"items":[],"next":null}""");
         var store = Services.GetRequiredService<NewsStore>();
-        var version = NewsText.Releases[0].Version;
+        var version = NewsText.EmbeddedReleases[0].Version;
         var patch = await store.CreateAsync(new NewsDraft(NewsText.PatchSlug(version), NewsStore.Patch, version,
             $"{version}: backcountry races", "- x"), 1030, "Slope23", Cancel);
         await store.SetPublishedAsync(patch, true, Cancel);

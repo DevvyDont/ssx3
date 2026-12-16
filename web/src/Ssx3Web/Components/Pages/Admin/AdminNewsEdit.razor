@@ -1,15 +1,17 @@
 @page "/admin/news/new"
 @page "/admin/news/{Id:long}"
 @* Round WB6a (WEB.md 4 "/admin/news", Q-WEB11): write a post: its title, kind (news, or patch notes for a released
-   version from the fork's tools/pc/RELEASES), address (from the title until edited; fixed once published) and text in
-   Markdown, with a preview rendered exactly as /news renders it. Save a draft, publish, save a published post, take
-   it down (with a reason), publish it again, or delete a post never published (with a reason). Every change goes
-   through AdminActions (the news permission; audited). *@
+   version: the fork's tools/pc/RELEASES and, round PNV, the box's downloads folder, through GameReleases; a post's
+   own version stays offered when the list no longer has it), address (from the title until edited; fixed once
+   published) and text in Markdown, with a preview rendered exactly as /news renders it. Save a draft, publish, save a
+   published post, take it down (with a reason), publish it again, or delete a post never published (with a reason).
+   Every change goes through AdminActions (the news permission; audited). *@
 @rendermode InteractiveServer
 @attribute [Authorize]
 @implements IDisposable
 @inject NewsStore News
 @inject AdminActions Actions
+@inject GameReleases Releases
 @inject NavigationManager Navigation
 
 <PageTitle>@(post is null ? "New post" : post.Title) · News · Admin · SSX3+</PageTitle>
@@ -53,7 +55,11 @@
                             <div class="site-field">
                                 <label class="site-label" for="news-version">Version</label>
                                 <select id="news-version" class="site-input" value="@version" @onchange="OnVersion">
-                                    @foreach (var release in NewsText.Releases)
+                                    @if (version is not null && releases.All(r => r.Version != version))
+                                    {
+                                        <option value="@version">@version</option>
+                                    }
+                                    @foreach (var release in releases)
                                     {
                                         <option value="@release.Version">@release.Version (@release.Date.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture))@(noted.Contains(release.Version) && release.Version != post?.Version ? " · has notes" : "")</option>
                                     }
@@ -128,6 +134,7 @@
     private bool busy;
     private string? error;
     private IReadOnlySet<string> noted = new HashSet<string>();
+    private IReadOnlyList<GameRelease> releases = [];
     private string staffName = "";
     private bool dialogOpen;
     private bool takingDown;
@@ -150,6 +157,7 @@
     protected override async Task OnParametersSetAsync()
     {
         noted = await News.PatchVersionsAsync(stop.Token);
+        releases = Releases.All();
         post = null;
         missing = false;
         if (Id is { } id)
@@ -210,8 +218,8 @@
         kind = e.Value?.ToString() == NewsStore.Patch ? NewsStore.Patch : NewsStore.News;
         if (kind == NewsStore.Patch)
         {
-            version ??= NewsText.Releases.FirstOrDefault(r => !noted.Contains(r.Version))?.Version
-                ?? NewsText.Releases.FirstOrDefault()?.Version;
+            version ??= releases.FirstOrDefault(r => !noted.Contains(r.Version))?.Version
+                ?? releases.FirstOrDefault()?.Version;
         }
         Defaults();
     }

@@ -8,7 +8,8 @@ namespace Ssx3Web.E2E;
 /// <summary>
 /// Round WB6a (WEB.md 4 "/admin/news", "/news", Q-WEB11): the root admin writes a post in the admin panel (its
 /// address from the title, the preview), publishes it, and a rider reads it on /news, on its page and on home; a draft
-/// stays unseen. Reads accounts 1044-1049 like the other public page tests.
+/// stays unseen. Reads accounts 1044-1049 like the other public page tests. Round PNV: a release only in the downloads
+/// folder is in the patch-notes picker and on /news?kind=patch.
 /// </summary>
 [Collection(SiteFixture.HubState)]
 public sealed class NewsTests(SiteFixture site)
@@ -53,6 +54,29 @@ public sealed class NewsTests(SiteFixture site)
         await CheckAsync(rider, "news-post-390");
         await rider.GotoAsync(site.ProdUrl.ToString());
         await Assertions.Expect(rider.Locator("[data-test=news]")).ToContainTextAsync("Alpha build night");
+
+        await admin.Context.CloseAsync();
+        await rider.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task Patch_notes_offer_a_release_made_after_the_site_s_build()
+    {
+        var later = SiteFixture.LaterId.Split('+')[0];
+        var admin = await NewPageAsync();
+        Assert.Equal("/account", await site.SignInAsync(admin, SiteFixture.RootAdminDiscordId));
+        await admin.GotoAsync(new Uri(site.ProdUrl, "/admin/news/new").ToString());
+        await admin.Locator(".admin[data-live=ready]").WaitForAsync();
+        await admin.GetByLabel("Kind").SelectOptionAsync("patch");
+        await Assertions.Expect(admin.GetByLabel("Version")).ToHaveValueAsync(later);   // the newest, without notes
+        await Assertions.Expect(admin.GetByLabel("Address")).ToHaveValueAsync("patch-" + later.Replace('.', '-'));
+        await CheckAsync(admin, "admin-news-patch-1440");
+
+        var rider = await NewPageAsync(390, 844);
+        Assert.Equal("/account", await site.SignInAsync(rider, Discord(1049)));
+        await rider.GotoAsync(new Uri(site.ProdUrl, "/news?kind=patch").ToString());
+        await Assertions.Expect(rider.Locator("[data-test=releases] li").First).ToContainTextAsync(later);
+        await CheckAsync(rider, "news-patch-390");
 
         await admin.Context.CloseAsync();
         await rider.Context.CloseAsync();

@@ -5,7 +5,8 @@ using Markdig.Syntax;
 
 namespace Ssx3Web.Components.Site;
 
-/// <summary>A released version of the game (a line of the fork's tools/pc/RELEASES).</summary>
+/// <summary>A released version of the game: a line of the fork's tools/pc/RELEASES, or (round PNV) a release in the
+/// box's downloads folder (<see cref="Ssx3Web.Downloads.GameReleases"/>).</summary>
 public sealed record GameRelease(string Version, string Commit, DateOnly Date, string Id);
 
 /// <summary>
@@ -13,7 +14,8 @@ public sealed record GameRelease(string Version, string Commit, DateOnly Date, s
 /// HTML off (it shows as text), its headings moved down a level (the page has its own title), then rendered and passed
 /// through an allow-list sanitizer: text, headings, lists, quotes, code, tables and links (http, https, mailto or the
 /// site's own; <c>rel="nofollow noopener noreferrer"</c>). No images: the site makes no third-party requests. The
-/// released versions come from the fork's tools/pc/RELEASES, built into the site.
+/// released versions built into the site come from the fork's tools/pc/RELEASES; pages list every release through
+/// <see cref="Ssx3Web.Downloads.GameReleases"/> (round PNV), which adds the box's downloads folder.
 /// </summary>
 public static partial class NewsText
 {
@@ -26,8 +28,9 @@ public static partial class NewsText
 
     private static readonly HtmlSanitizer Sanitizer = MakeSanitizer();
 
-    /// <summary>Every released version, newest first.</summary>
-    public static readonly IReadOnlyList<GameRelease> Releases = ReadReleases();
+    /// <summary>The released versions built into the site (tools/pc/RELEASES as it was at the build), newest first.
+    /// Pages use <see cref="Ssx3Web.Downloads.GameReleases"/>, which adds the releases made since.</summary>
+    public static readonly IReadOnlyList<GameRelease> EmbeddedReleases = ReadReleases();
 
     /// <summary>A post's Markdown as safe HTML.</summary>
     public static string Html(string markdown)
@@ -85,10 +88,6 @@ public static partial class NewsText
 
     /// <summary>A kind for people.</summary>
     public static string KindName(string kind) => kind == "patch" ? "Patch notes" : "News";
-
-    /// <summary>The release of <paramref name="version"/>, or null.</summary>
-    public static GameRelease? Release(string? version) =>
-        version is null ? null : Releases.FirstOrDefault(r => r.Version == version);
 
     private static HtmlSanitizer MakeSanitizer()
     {

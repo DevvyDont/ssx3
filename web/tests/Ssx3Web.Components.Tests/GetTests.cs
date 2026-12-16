@@ -13,7 +13,7 @@ namespace Ssx3Web.Components.Tests;
 /// <c>current</c> (as <c>ssx3-ops web downloads-add</c> lays it out), off unless Site:Downloads is "true", nothing when a
 /// file is missing or malformed; the page's facts, download link, guide and patch notes; the counts per account.
 /// </summary>
-public sealed class GetTests : HubTestContext, IDisposable
+public sealed class GetTests : HubTestContext
 {
     private const string Id = "0.6.2-alpha+a70a1d1c";
     private static CancellationToken Cancel => Xunit.TestContext.Current.CancellationToken;
@@ -46,13 +46,16 @@ public sealed class GetTests : HubTestContext, IDisposable
         Configuration["Site:DownloadsPath"] = root;
     }
 
-    void IDisposable.Dispose()
+    /// <inheritdoc />
+    protected override void Dispose(bool disposing)
     {
+        // Round PNV: xUnit disposes the context through DisposeAsync, which calls Dispose(false), never
+        // IDisposable.Dispose: the folder goes on either path (it was left in the temp folder before).
         if (Directory.Exists(root))
         {
             Directory.Delete(root, recursive: true);
         }
-        base.Dispose();
+        base.Dispose(disposing);
     }
 
     [Fact]

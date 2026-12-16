@@ -61,8 +61,10 @@ public sealed partial class ClientDownloads(IConfiguration configuration, ILogge
         }
     }
 
-    [GeneratedRegex(@"^(?<id>(?<version>[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?)\+[0-9a-f]{8})(@[1-9][0-9]{0,17})?$")]
-    private static partial Regex IdShape();
+    /// <summary>A release folder's name: <c>{id}</c> or <c>{id}@{seq}</c>, the id <c>{version}+{fork8}</c>; anchored at
+    /// the very end (round PNV: also the site's list of releases, <see cref="GameReleases"/>).</summary>
+    [GeneratedRegex(@"^(?<id>(?<version>[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?)\+[0-9a-f]{8})(@[1-9][0-9]{0,17})?\z")]
+    internal static partial Regex IdShape();
 
     [GeneratedRegex("^[0-9a-f]{64}$")]
     private static partial Regex Sha256Shape();

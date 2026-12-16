@@ -38,6 +38,7 @@ public static partial class AdminServices
         services.AddSingleton<WebExport>();         // round WB7a: web.db's part of a rider's data export
         services.AddSingleton<SessionStore>();      // round WB7c: the website's sign-ins (ASVS V3.3.1)
         services.AddSingleton<Ssx3Web.Downloads.ClientDownloads>();   // round WB6b: the zip /get serves
+        services.AddSingleton<Ssx3Web.Downloads.GameReleases>();      // round PNV: built-in + downloaded releases
         services.AddSingleton<LinkStore>();         // round LW: the launcher's links and link requests
         services.AddSingleton<Ssx3Web.Downloads.UpdateChannel>();     // round LW: the launcher's update channel
         services.AddSingleton<Ssx3Web.Downloads.LinkedAccounts>();    // round LW: a linked account's standing

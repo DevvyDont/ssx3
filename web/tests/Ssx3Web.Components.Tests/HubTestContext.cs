@@ -54,6 +54,7 @@ public abstract class HubTestContext : BunitContext
         Services.AddSingleton<WebExport>();
         Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(Configuration);
         Services.AddSingleton<Ssx3Web.Downloads.ClientDownloads>();
+        Services.AddSingleton<Ssx3Web.Downloads.GameReleases>();    // round PNV: built in, unless a test sets a folder
         Services.AddSingleton(new Ssx3Web.Shots.TrackShots(Configuration, Clock,
             NullLogger<Ssx3Web.Shots.TrackShots>.Instance));      // round WLB: no pictures unless a test sets a folder
         Services.AddSingleton<Microsoft.AspNetCore.OutputCaching.IOutputCacheStore>(CacheStore);

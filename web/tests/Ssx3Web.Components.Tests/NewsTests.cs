@@ -81,10 +81,10 @@ public sealed class NewsTests
     [Fact]
     public void Releases_come_from_tools_pc_RELEASES_newest_first()
     {
-        Assert.NotEmpty(NewsText.Releases);
-        Assert.Equal("0.1.0-alpha", NewsText.Releases[^1].Version);
-        Assert.True(NewsText.Releases[0].Date >= NewsText.Releases[^1].Date);
-        Assert.Equal(new DateOnly(2026, 12, 7), NewsText.Release("0.1.0-alpha")!.Date);
-        Assert.Null(NewsText.Release("9.9.9"));
+        Assert.NotEmpty(NewsText.EmbeddedReleases);
+        Assert.Equal("0.1.0-alpha", NewsText.EmbeddedReleases[^1].Version);
+        Assert.True(NewsText.EmbeddedReleases[0].Date >= NewsText.EmbeddedReleases[^1].Date);
+        Assert.Equal(new DateOnly(2026, 12, 7), NewsText.EmbeddedReleases.Single(r => r.Version == "0.1.0-alpha").Date);
+        Assert.DoesNotContain(NewsText.EmbeddedReleases, r => r.Version == "9.9.9");
     }
 }

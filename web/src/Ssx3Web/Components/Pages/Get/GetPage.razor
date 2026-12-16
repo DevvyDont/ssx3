@@ -2,10 +2,12 @@
 @* Round WB6b (WEB.md 4 "/get", Q-WEB7): get the game, for signed-in riders (an account comes with an invite): what you
    need (your own disc), the client build in use (version, release day, size, sha256) with its download, its patch
    notes when published, and the tester guide that ships in the zip. When downloads are off or no build is there yet,
-   it says so. The download holds no game data: the game reads the rider's own disc image. *@
+   it says so. The download holds no game data: the game reads the rider's own disc image. Round PNV: the release day
+   from GameReleases, so a build released after the site's build has one too. *@
 @attribute [Authorize]
 @inject ClientDownloads Downloads
 @inject NewsStore News
+@inject GameReleases Releases
 
 <PageTitle>Get the game - SSX3+</PageTitle>
 
@@ -35,7 +37,7 @@
             <dl class="site-pairs">
                 <div><dt>Build</dt><dd>@build.Id</dd></div>
                 <div><dt>File</dt><dd>@build.FileName</dd></div>
-                @if (NewsText.Releases.FirstOrDefault(r => r.Id == build.Id) is { } release)
+                @if (released is { } release)
                 {
                     <div><dt>Released</dt><dd>@release.Date.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</dd></div>
                 }
@@ -61,6 +63,7 @@
 @code {
     private ClientDownload? build;
     private string? notes;
+    private GameRelease? released;
 
     [CascadingParameter] private HttpContext? Context { get; set; }
 
@@ -70,6 +73,7 @@
         build = Downloads.Current();
         if (build is not null)
         {
+            released = Releases.All().FirstOrDefault(r => r.Id == build.Id);
             var (patches, _) = await News.PublishedAsync(NewsStore.Patch, 0, 50, Context?.RequestAborted ?? CancellationToken.None);
             notes = patches.FirstOrDefault(p => p.Version == build.Version || p.Version == build.Id)?.Slug;
         }

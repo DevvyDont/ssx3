@@ -119,6 +119,10 @@ public sealed class SiteFixture : IAsyncLifetime
     /// <summary>The made-up build's zip size.</summary>
     public const int DownloadSize = 2 * 1024 * 1024;
 
+    /// <summary>Round PNV: a made-up release only in the downloads folder (not in use, not built in), which the
+    /// patch-notes picker and /news?kind=patch list without a rebuild.</summary>
+    public const string LaterId = "99.0.0-alpha+0badc0de";
+
     private void MakeDownload()
     {
         var dir = Directory.CreateDirectory(Path.Combine(DownloadsPath, DownloadId)).FullName;
@@ -128,6 +132,7 @@ public sealed class SiteFixture : IAsyncLifetime
         File.WriteAllText(zip + ".sha256", $"{hash}  ssx3-{DownloadId}.zip\n");
         File.WriteAllText(Path.Combine(dir, "README.txt"), "SSX 3 Online alpha: the tester guide.\n");
         Directory.CreateSymbolicLink(Path.Combine(DownloadsPath, "current"), DownloadId);
+        Directory.CreateDirectory(Path.Combine(DownloadsPath, LaterId + "@99"));
     }
 
     /// <summary>Round WLB: the Production sites' track pictures, as <c>ssx3-ops web shots-add</c> lays them out, with
