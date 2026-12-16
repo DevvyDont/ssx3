@@ -1627,3 +1627,76 @@ shows while the tile is disabled (before R5A); the 4:3 header has no you-chip (n
 level:100 still shows an XP bar to 2500. Gates on the fixes: determinism OK (-O0 and -O2, both binaries), trap 0, ODR
 in its baselines, fmt 0 SHORT, override 0, pun at the baseline, the hub's --self-test, Linux software dumps (4:3) of
 the changed screens; no src change (no elf_check), no web/ change.
+
+## 18. The end-to-end ranked check: round R5C (2026-12-16)
+
+0.9.0's ranked mode through real games on this PC's Linux loopback: tools/online/hub_stub.py as the alpha runs it
+(accounts and records on file, only the test build's id let in, the alpha's rate limits, a race-port range, the admin
+socket, `--ranked-level 1`), the real Linux ssx3_server, up to four headless game clients (null graphics and audio,
+SSX3_HUB_TEST steps, every slot's pad forward with a jump every 5 s), the made-up riders RkRider1-5. New in the fork:
+`tools/online/ranked_check.sh` runs the cases below in one go (race, showoff, duo, calloff, noshow: about an hour;
+`--keep` runs later cases on an earlier run's hub; `--fill` is the hub's `--ai-fill`, 66 there: see the queue note
+below), and `tools/online/ranked_audit.py` checks a results.db on its own (every rating replayed with ranked_sim.py,
+every XP line against the table, the levels, the rules: rated or not, the no-shows' and leavers' penalties). The test
+build's id must end in 8 hex digits (`--build-id 0.9.0-alpha.dev+<fork8>`): see bug 4.
+
+**What ran, and the numbers** (the hand runs first; then ranked_check.sh on a fresh hub: race and showoff in one run,
+then duo and calloff with `--keep` after a fix of the script's own (a friend request sent before the friend had a name),
+then noshow with `--keep --fill 66`: every check ok, ranked_audit.py OK over its 12 matches, 9 rated and 3 called off; a
+first noshow at the fill of 60 made a match of 3, called off at RkRider1's quit, and the script then stopped its clients
+as the next match formed: two more no-shows, each rule applied as written):
+- **Race, through placement:** 5 matches of RkRider1-3 + 3 AI (4 early starts, 1 at the 60 s fill), each ridden to
+  the finish and rated ("Placement k / 5" on the results), placed at the 5th: Gold III 656, Gold III 634, Silver I
+  583 (the clients' "Placed" toasts; the script's run: Platinum III 922, Silver II 486, Silver II 465). Every mu and
+  sigma is ranked_sim.py's replay to 1e-9, every RP exact (the
+  place and catch-up parts sum to the replay's change); each XP line is table v2's, each level the curve's;
+  GET /v1/ranked/race and every rider's profile agree with the records (ranks public, totals hidden until R4's
+  import).
+- **Showoff:** RkRider1 v RkRider2 on a Super Pipe (2 heats, `min_humans 2`), rated (placement 1 / 5 each); the XP
+  per heat x1.375 (2 humans, ranked). The script's run drew Much-2-Much, where its ride scores 0 for both: a draw,
+  rated as one.
+- **A duo:** RkRider4 and RkRider5 made a party in the game (friend, accept, invite, accept) and searched as a duo
+  with RkRider1: no start and no unranked offer in 210 s (the tile: "3 of 6 found"); RkRider2 searched too: 4
+  humans + 2 AI at the 60 s fill (`min_humans 4`), all 4 rated (RkRider1 +1: place -8, catch-up +9). The script's
+  run: 194 s with no start, then the same.
+- **The idle rule (Q-R16):** RkRider2's pad was neutral for the race's first 60 s: the server's idle 60.3 s, its
+  riding XP from its ride_ms only.
+- **No-shows** (with the fixes below): 3 humans, RkRider3 quits on its loading screen's SYNCING: the server logs it a
+  no-show at the go and calls the match off (exit 5), the hub re-queues RkRider1 and 2 (the toast "called off: back
+  in the search"), RkRider3 -20 RP (556 -> 536) and 900 s (its second penalty in 24 h), its next search refused
+  (409 "You left a ranked match"); RkRider1 and 2 then rode a rated match with RkRider4 (fix 2: no crash). 4 humans,
+  RkRider1 quits on SYNCING: a no-show at the go, the bot rides its slot from tick 0, the 3 others rated, RkRider1
+  -20 RP and 900 s; the others' XP x1.2 (3 humans), not x1.3 (fix 3).
+
+**Bugs found, fixed (fork patches, each with its test):**
+1. **A quit on SYNCING was no no-show.** The server checked a ranked match's players only when it decided the go;
+   the clients then show SYNCING for 2.5 s before the go's time. A player who quit then was given to the bot at the
+   load deadline: the match ran under its `min_humans` (2 of 3) and the hub rated the quitter last as a leaver (a
+   leave cooldown, no -20). pc/net/session.cpp checks again at the go's time (SrvRankedAtGo; each slot logged once);
+   nettest's TestRankedCallOff covers it (min 2: it runs with the no-show logged; min 3: called off).
+2. **The next race crashed after a match that ended at its barrier.** With fix 1 a call-off can come after the GO,
+   when the clients have left their loading screens: each abandons the race at its barrier (as when a hub race's
+   server is lost in the load, before R5C). Its next race in that process crashed at the go (signal 11 in
+   cOVStateManager_gotoNextOverlay): race_hold's intro skip still ran in the abandoned race's last frames, and its
+   "next overlay" outlived the race. pc/net/race.cpp skips it after an abort. Test: a new entry of the test fault,
+   `SSX3_RACE=d,d SSX3_RACE_ABORT=B` (race 1 abandoned at its barrier): race 2 crashed at its go before, rides after.
+3. **A no-show counted as a human in the others' XP** (the x(1 + 0.1 per other human), beat and win): xp_race leaves
+   no-shows out, as the rating does; a ranked self-test check (it fails without the fix).
+4. **The test build id:** hub_check.sh said to build with `--build-id 0.9.0-alpha.dev+test`; the stub reads a race
+   server's ids from its exe in the form `+<8 hex>`, so with `+test` every backcountry race's clients counted as
+   another build (the gate's own start, no drop-in). The note says `+<fork8>` now.
+
+**Seen and left:**
+- **The queue leaves a fourth out.** The early start (3 or more searching, nobody else eligible and idle) took the
+  three inside each other's windows and left a fourth outside them (RkRider4, mu 33.6, about 10 above the others)
+  alone in the queue, twice; the 60 s fill did the same to 4 riders who searched a few seconds apart (the last one's
+  window is 15 at the first one's 60 s, not yet unlimited). As 4.1 says; with few riders the fourth then waits for
+  more searchers (a solo alone never gets the 3 min offer). ranked_check.sh's noshow case uses `--ai-fill 66` so its
+  4 make one match. A question for the user: should the early start or the fill take every searcher once the
+  windows are wide, or wait a few seconds for the last one's?
+- The client's log says a ranked call-off is "nobody joined in time" (the toast is right); a ranked match.found logs
+  "from quick match"; a placement match's change logs "+0: place +0, catch-up +0". Log lines only.
+- SSX3_HUB_TEST's `profile:NAME` returns the cached profile (the tabs re-read after 60 s): a test step's limit.
+- A called-off race keeps no race_riders rows (nobody rode): its no-shows are in the penalties only.
+- The non-alpha stub reuses `runs/raceN_PORT` folders after a restart (a race server's log overwritten); the records
+  and hub.log keep the facts. The check's script gives each run a fresh folder.
