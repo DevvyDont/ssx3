@@ -57,7 +57,7 @@ const char* const kErrors[kPcHubErrorCount] = {
     "The records are off right now.",
     "Ranked opens at a higher level.",
     "You left a ranked match: ranked opens again soon.",
-    "Ranked is off right now.",
+    "Ranked is off right now: Quick Match and lobbies still run.",
     "Your duo partner can't search ranked now.",
 };
 

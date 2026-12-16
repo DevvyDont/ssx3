@@ -151,8 +151,8 @@ const char* EventWord(const char* e)
     return e;
 }
 
-/** The rank's small line: the peak, Champion's gate, a small ladder. */
-void RankNote(const PcHubProfile& p, int ladder, char* out, int size)
+/** The rank's small line: the peak, Champion's gate, a small ladder; the matches and wins if @p matches. */
+void RankNote(const PcHubProfile& p, int ladder, char* out, int size, bool matches)
 {
     const PcHubRank& r = p.ranks[ladder];
     out[0] = 0;
@@ -163,7 +163,7 @@ void RankNote(const PcHubProfile& p, int ladder, char* out, int size)
         k += snprintf(out + k, size - k, "Peak %s", r.peak);
     if (r.state == kPcHubRankRanked && p.seasonRiders[ladder] > 0 && p.seasonRiders[ladder] < 10 && k < size)
         k += snprintf(out + k, size - k, "%sranks among %d riders", k ? "  -  " : "", p.seasonRiders[ladder]);
-    if (r.state == kPcHubRankRanked && r.matches > 0 && k < size - 1)
+    if (matches && r.state == kPcHubRankRanked && r.matches > 0 && k < size - 1)
         snprintf(out + k, size - k, "%s%d matches, %d wins", k ? "  -  " : "", r.matches, r.wins);
 }
 
@@ -172,7 +172,7 @@ void RankRow(const PcHubProfile& p, int ladder, float x, float y, float w, float
 {
     const PcHubRank& r = p.ranks[ladder];
     PcUiText(x, y + 6.0f, 20.0f, PcUiAlpha(kPcUiSmall, in), ladder ? "SHOWOFF" : "RACE", kPcUiBold);
-    float bx = x + 116.0f, cy = y + 18.0f;
+    float bx = x + PcUiTextWidth(20.0f, "SHOWOFF") + 24.0f, cy = y + 18.0f;   // (R3b: the caption's own width)
     char text[64], note[128];
     if (r.state == kPcHubRankRanked && r.label[0]) {
         if (r.championPlace > 0)
@@ -211,9 +211,15 @@ void RankRow(const PcHubProfile& p, int ladder, float x, float y, float w, float
         PcUiText(bx, cy - 13.0f, 24.0f, PcUiAlpha(r.state == kPcHubRankLocked ? kPcUiMuted : kPcUiWhite, in), text,
                  kPcUiBold);
     }
-    RankNote(p, ladder, note, sizeof note);
+    RankNote(p, ladder, note, sizeof note, true);
+    float room = w - (bx - x) - 8.0f;   // round R3b: too long for the row (Champion's gate): the Overview has them
+    if (PcUiTextWidth(17.0f, note) > room)
+        RankNote(p, ladder, note, sizeof note, false);
+    float ns = 17.0f;
+    while (ns > 14.0f && PcUiTextWidth(ns, note) > room)
+        ns -= 1.0f;
     if (note[0])
-        PcUiText(bx, y + 40.0f, 17.0f, PcUiAlpha(kPcUiMuted, in), note, 0);
+        PcUiText(bx, y + 40.0f, ns, PcUiAlpha(kPcUiMuted, in), note, 0);
 }
 
 /** The header in @p r: the hexagon, the name, the title, the XP bar (yours), the ranks (right). */
@@ -233,7 +239,8 @@ void Header(const PcHubProfile& p, const PcUiRect& r, bool own, float in)
     snprintf(line, sizeof line, "Level %d", p.level > 0 ? p.level : 1);
     float lw = PcUiText(x, y, 24.0f, PcUiAlpha(kPcUiInk, in), line, kPcUiBold);
     if (own && p.levelXp > 0) {
-        float bw = leftW - lw - 20.0f - 150.0f;
+        snprintf(line, sizeof line, "%d / %d XP", p.intoLevel, p.levelXp);
+        float bw = leftW - lw - 18.0f - 12.0f - PcUiTextWidth(20.0f, line) - 10.0f;    // (R3b: the text's width)
         bw = bw > 260.0f ? 260.0f : bw;
         if (bw > 60.0f) {
             PcUiRect track = {x + lw + 18.0f, y + 9.0f, bw, 10.0f};
@@ -243,7 +250,6 @@ void Header(const PcHubProfile& p, const PcUiRect& r, bool own, float in)
             PcUiBox(track, PcUiAlpha(0x33FFFFFFu, in), PcUiAlpha(0x33FFFFFFu, in), false, 5.0f, 0, 0.0f);
             if (q > 0.0f)
                 PcUiBox(fill, PcUiAlpha(kPcUiOrange, in), PcUiAlpha(kPcUiAmber, in), false, 5.0f, 0, 0.0f);
-            snprintf(line, sizeof line, "%d / %d XP", p.intoLevel, p.levelXp);
             PcUiText(track.x + bw + 12.0f, y + 2.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
         }
     } else if (!own) {
@@ -445,6 +451,8 @@ void Courses(View& v, const PcHubProfile& p, const PcUiRect& r, float in)
 
 void Records(const PcHubProfile& p, const PcUiRect& r, float in)
 {
+    if (p.recordCount)                  // round R3b: the boards' names come from the index (read once a minute)
+        PcHubRecordsFetch(kPcHubReadBoards, 0, false);
     float x = r.x + 22.0f, w = r.w - 44.0f, y = r.y + 18.0f;
     char line[96], val[24];
     snprintf(line, sizeof line, "Top records  -  %d board%s in all", p.recordsTotal, p.recordsTotal == 1 ? "" : "s");
@@ -846,18 +854,18 @@ float PcHubUiRankChip(float x, float cy, const char* label, int change, float a)
 {
     char t[40];
     if (change != kPcHubNoChange)
-        snprintf(t, sizeof t, "%s %+d", label, change);
+        snprintf(t, sizeof t, label[0] ? "%s %+d" : "%s%+d", label, change);   // (R3b: "" is the change alone)
     else
         snprintf(t, sizeof t, "%s", label);
     float w = PcUiTextWidth(16.0f, t) + 18.0f;
     PcUiRect r = {x, cy - 13.0f, w, 26.0f};
-    unsigned int fill = TierColour(label);
+    unsigned int fill = label[0] ? TierColour(label) : 0x60FFFFFFu;
     PcUiBox(r, PcUiAlpha(fill, a), PcUiAlpha(fill, a), false, 4.0f, 0, 0.0f);
     if (change != kPcHubNoChange) {     // the change in green or red after the label
-        float lw = PcUiTextWidth(16.0f, label);
+        float lw = label[0] ? PcUiTextWidth(16.0f, label) + PcUiTextWidth(16.0f, " ") : 0.0f;
         PcUiText(x + 9.0f, cy - 9.0f, 16.0f, PcUiAlpha(kPcUiWhite, a), label, kPcUiBold | kPcUiShadow);
         snprintf(t, sizeof t, "%+d", change);
-        PcUiText(x + 9.0f + lw + PcUiTextWidth(16.0f, " "), cy - 9.0f, 16.0f,
+        PcUiText(x + 9.0f + lw, cy - 9.0f, 16.0f,
                  PcUiAlpha(change >= 0 ? 0xFF60FF90u : 0xFF7070FFu, a), t, kPcUiBold | kPcUiShadow);
     } else {
         PcUiText(x + 9.0f, cy - 9.0f, 16.0f, PcUiAlpha(kPcUiWhite, a), t, kPcUiBold | kPcUiShadow);
@@ -869,7 +877,7 @@ float PcHubUiRankChipWidth(const char* label, int change)
 {
     char t[40];
     if (change != kPcHubNoChange)
-        snprintf(t, sizeof t, "%s %+d", label, change);
+        snprintf(t, sizeof t, label[0] ? "%s %+d" : "%s%+d", label, change);
     else
         snprintf(t, sizeof t, "%s", label);
     return PcUiTextWidth(16.0f, t) + 18.0f;

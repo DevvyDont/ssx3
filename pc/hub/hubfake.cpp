@@ -42,6 +42,8 @@
 //                   search), noshow (you missed the start: no rating, a cooldown), demote (your rank drops), placed
 //                   (your fifth placement match: "Placed: Gold II"). The default: a rated match, you promoted to
 //                   Platinum III, the others' changes and a rider in placement. Repeatable
+//   rejoin          round R3b: the service says you are still in a race (the Play tab's Rejoin tile, for the column's
+//                   worst case in frame dumps; Rejoin is refused, as the Fake runs no races)
 //   profiles:KIND   round R3: the other riders' profiles: hidden (every rider keeps their stats private: the
 //                   service's way until RANKED.md R4's import), shown (every rider's stats show); the default: one
 //                   (snowcat) shows its stats, the others keep them private
@@ -170,6 +172,7 @@ struct FakeBackend : public PcHubBackend {
     int rankRp[kPcHubLadders];      ///< your RP on each ladder (-1: in placement)
     int placement;                  ///< your Showoff placement matches played
     unsigned int cooldownUntil;     ///< your ranked cooldown's end (now's clock; 0: none)
+    bool rejoin;                    ///< round R3b (rejoin): the service says you are still in race 501
     PcHubRequest rankedReq;         ///< the ranked search's request (its ladder, its duo)
     enum { kRkCooldown = 1, kRkOff = 2, kRkPartner = 4, kRkOffer = 8, kRkDuoLeft = 16, kRkCalledOff = 32,
            kRkNoShow = 64, kRkDemote = 128, kRkPlaced = 256 };
@@ -195,6 +198,7 @@ struct FakeBackend : public PcHubBackend {
         level = 9;
         intoLevel = 1150;
         rankedScript = 0;
+        rejoin = false;
         profiles = 0;
         prefHidden = false;
         prefTitle[0] = prefFrame[0] = 0;
@@ -239,6 +243,8 @@ struct FakeBackend : public PcHubBackend {
                 gapMs = (int)(atof(arg) * 1000.0);
             } else if (!strcmp(tok, "leaver")) {
                 leaver = true;
+            } else if (!strcmp(tok, "rejoin")) {        // round R3b: the Play tab's Rejoin tile (frames)
+                rejoin = true;
             } else if (!strcmp(tok, "records")) {      // round LB3
                 if (!strcmp(arg, "slow"))
                     recordsSlow = true;
@@ -1027,6 +1033,15 @@ struct FakeBackend : public PcHubBackend {
                 st.newBest = true;
             }
         }
+        if (lastMatch.ranked && lastMatch.ladder == kPcHubLadderShowoff) {
+            r.format = kPcHubFormatShowoff;     // round R3b: a ranked Showoff's points, not a race's times
+            for (int i = 0; i < r.count; i++) {
+                r.riders[i].score = 39600 - 4200 * i;
+                r.riders[i].timeMs = -1;
+                if (r.riders[i].you && r.riders[i].boardRank)
+                    r.riders[i].boardBest = r.riders[i].score;
+            }
+        }
         PcHubBoardIdOf(r.track, kPcHubFormatNone, r.board, sizeof r.board);     // round LB3: its board
         resultsRanked(&r);                  // round R3: the levels, the rank lines, your XP
         out.results(r);
@@ -1123,6 +1138,8 @@ struct FakeBackend : public PcHubBackend {
             l.change = l.place = l.catchUp = kPcHubNoChange;
             if (s.you && (rankedScript & kRkNoShow)) {
                 l.noShow = true;
+                s.autoRode = true;          // round R3b: AUTO rode your slot from the start: no run on the boards
+                s.boardRank = 0, s.newBest = false;
                 if (rankRp[lad] >= 0) {
                     rankRp[lad] -= 20;
                     l.change = -20;
@@ -1239,6 +1256,13 @@ struct FakeBackend : public PcHubBackend {
             match.riders[match.count++] = queue.members[i];
         match.ranked = queue.ranked;        // round R3: a ranked match: each human's rank in the line-up
         match.ladder = queue.ladder;
+        for (int i = 0; match.ranked && match.ladder == kPcHubLadderShowoff && i < PcHubCourseCount(); i++) {
+            const PcHubCourse* c = PcHubCourseAt(i);
+            if (c->type == kPcHubTypeSlopestyle && (c->modes & (1u << kPcHubModeShowoff))) {
+                PcHubCourseTrack(i, kPcHubModeShowoff, &match.track);   // round R3b: a Showoff is a trick 1v1
+                break;
+            }
+        }
         for (int i = 0; match.ranked && i < match.count; i++) {
             PcHubMember& m = match.riders[i];
             int k = 0;
@@ -1342,6 +1366,7 @@ struct FakeBackend : public PcHubBackend {
                 PcHubMe m;
                 memset(&m, 0, sizeof m);
                 m.level = level;            // round R3
+                m.activeRace = rejoin ? 501 : 0;    // round R3b: rejoin (the Rejoin tile; its request is refused)
                 m.id = kYouId;
                 snprintf(m.name, sizeof m.name, "%s", kYouName);
                 m.nameSet = true;                           // round H5: the Fake is signed in, named

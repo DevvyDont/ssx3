@@ -529,7 +529,8 @@ int ErrorKind(int status, const char* word)
         {"records_off", kPcHubRecordsOff},
         {"locked", kPcHubRankedLocked},     {"cooldown", kPcHubRankedCooldown}, {"no_ranked", kPcHubRankedOff},
         {"partner_locked", kPcHubDuoRefused}, {"partner_cooldown", kPcHubDuoRefused},
-        {"partner_build", kPcHubDuoRefused}, {"partner_busy", kPcHubDuoRefused}, {"partner_no_ranked", kPcHubDuoRefused},
+        {"partner_build", kPcHubDuoRefused}, {"partner_busy", kPcHubDuoRefused},
+        {"partner_no_ranked", kPcHubDuoRefused},
         {"busy", kPcHubDuoRefused},         {"too_far", kPcHubDuoRefused},    {"solo_only", kPcHubDuoRefused},
     };
     for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)

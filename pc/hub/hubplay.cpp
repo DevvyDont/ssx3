@@ -20,7 +20,8 @@
 //     tiles of 293), Match options under Quick Match, Create lobby and Join lobby share a row; the Ranked tile (the
 //     ladder and your rank, the level gate's lock, the cooldown, a search's counts and window, the early start)
 //     opens the ladder choice (Race or Showoff); the unranked offer's dialog; the Profile tab is the Profile view
-//     (pc/hub/hubprofile.cpp), and open:rider:NAME (tests) another rider's profile sheet;
+//     (pc/hub/hubprofile.cpp), and open:rider:NAME (tests) another rider's profile sheet; round R3b: open:banner
+//     (tests) draws a stand-in for S3's invite banner (70 high) under the row, for the column's worst case in frames;
 //   - Back (Triangle / Y / Esc): closes the sheet, else Play from the other tabs, else the main menu (a search is
 //     cancelled; UX3's dialog will ask first).
 // Match found, Create lobby and Join lobby open round UX4's pc/ui screens (pc/hub/hublobby.cpp).
@@ -105,6 +106,7 @@ struct cPCHubPlay : public cFEState {
         mRankedReq = 0;
         mOfferTicket = 0;
         mRankedLogged[0] = 0;
+        mRkSeen = false;            // round R3b
     }
 
     virtual void onCreateScreen()
@@ -357,9 +359,14 @@ struct cPCHubPlay : public cFEState {
                    || ev.error == kPcHubRankedLocked || ev.error == kPcHubRankedCooldown
                    || ev.error == kPcHubRankedOff || ev.error == kPcHubDuoRefused)) {
             mRankedReq = 0;                             // round R3: a ranked search refused, in ranked's words
+            char why[kPcHubTextMax];                    // round R3b: the level it opens at, and yours
+            snprintf(why, sizeof why, "%s", ev.text);
+            if (ev.error == kPcHubRankedLocked && PcHubGetMe().level > 0 && PcHubGetMe().level < kPcHubRankedGate)
+                snprintf(why, sizeof why, "Ranked opens at level %d. You are level %d: every online event earns XP.",
+                         kPcHubRankedGate, PcHubGetMe().level);
             error(ev.error == kPcHubRankedLocked ? "Ranked is locked" : ev.error == kPcHubRankedCooldown
                   ? "Ranked cooldown" : ev.error == kPcHubDuoRefused ? "Duo search refused"
-                  : ev.error == kPcHubRankedOff ? "Ranked is off" : "Ranked search stopped", ev.text);
+                  : ev.error == kPcHubRankedOff ? "Ranked is off" : "Ranked search stopped", why);
         } else if (ev.kind == kPcHubReqQueue && ev.error && ev.error != kPcHubOldBuild
                    && ev.error != kPcHubDataMismatch) {
             error("Quick Match stopped", ev.text);      // round H3: Update / S17 are statusPopup's
@@ -582,7 +589,8 @@ struct cPCHubPlay : public cFEState {
         snprintf(help, sizeof help, "Ranked: Race (6 riders) or Showoff (1v1) on a ladder. Select picks one.");
         if (rkSearching) {
             Clock(clock, sizeof clock, q.elapsedMs);
-            snprintf(small, sizeof small, "      %s  -  %s%s", lad ? "Showoff" : "Race", clock, q.duo ? "  -  duo" : "");
+            snprintf(small, sizeof small, "      %s  -  %s%s", lad ? "Showoff" : "Race", clock,
+                     q.duo ? "  -  duo" : "");
             snprintf(l1, sizeof l1, "%d of %d", q.found, q.needed);
             pips = q.needed;
             if (q.state == kPcHubQueueFound)
@@ -849,8 +857,22 @@ struct cPCHubPlay : public cFEState {
         }
         if (st.refused)
             sound(cUISoundInterface::kMenuError);
+        // round R3b: a ranked search that starts while this tab is up (a party leader's, the tests') or that is on
+        // when it opens (back from a called-off match) takes the focus to its tile, not the disabled Quick Match
+        if (rkSearching && !mRkSeen && !mDialog && !mRanked && !mSheet && !PcHubProfileSheetShown())
+            PcUiFocus("rk");
+        mRkSeen = rkSearching;
         rankedTile(x + half + 14.0f, y, half, rowH, down, qmSearching, rkSearching, in);
         y += rowH + 14.0f;
+        if (PcHubTestOpen("banner"))
+            sBannerStandIn = true;      // round R3b: SSX3_HUB_TEST's open:banner (frames: the column's worst case)
+        if (sBannerStandIn) {           // S3's invite banner's place (SOCIAL.md 6.3: 70 high), a stand-in until S3
+            PcUiRect r = {x, y, w, 70.0f};
+            PcUiPanel(r, in * 0.8f);
+            PcUiText(x + 24.0f, y + 12.0f, 22.0f, PcUiAlpha(kPcUiWhite, in), "Invite: a friend's lobby", kPcUiBold);
+            PcUiText(x + 24.0f, y + 40.0f, 18.0f, PcUiAlpha(kPcUiMuted, in), "S3's invite banner (a stand-in)", 0);
+            y += 70.0f + 14.0f;
+        }
         // Match options: a small button that opens the sheet
         {
             float bw = PcUiTextWidth(23.0f, "Match options") + 44.0f + 30.0f;
@@ -1354,7 +1376,9 @@ struct cPCHubPlay : public cFEState {
     int mRankedReq;                 ///< round R3: the ranked search's request under way
     int mOfferTicket;               ///< round R3: the search whose unranked offer was shown
     char mRankedLogged[160];        ///< round R3: the Ranked tile's state as last logged
+    bool mRkSeen;                   ///< round R3b: a ranked search was on at the last frame (its start moves focus)
     static int mRankedLadder;       ///< round R3: the ladder last picked (kept between visits)
+    static bool sBannerStandIn;     ///< round R3b: open:banner (tests): S3's invite banner's place, drawn as a stand-in
     char mDlgTitle[64];
     char mDlgBody[kPcHubTextMax];
     char mCode[kPcHubCodeLen + 2];  ///< the code typed last (with its dash; kept for the next try)
@@ -1367,6 +1391,7 @@ struct cPCHubPlay : public cFEState {
 };
 
 int cPCHubPlay::mRankedLadder = kPcHubLadderRace;
+bool cPCHubPlay::sBannerStandIn = false;
 
 } // namespace
 
