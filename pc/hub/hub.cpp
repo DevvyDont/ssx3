@@ -84,6 +84,9 @@ struct ProfileSlot {
 enum { kToastsMax = 12 };           ///< round R3: the toast queue's room
 
 /** Round R3: a toast waiting (PcHubToast). */
+unsigned int gBannerAt = 0u - 100000u;     ///< round S3: when the Play tab last drew (its invite banner)
+bool gInLobby;                              ///< round S3: a lobby screen is up (an invite's toast: "Answer in the hub")
+
 struct Toast {
     char text[120];
     char key[24];
@@ -126,6 +129,16 @@ struct Client : public PcHubSink {
     Toast toasts_[kToastsMax];      ///< round R3: the toast queue (PcHubToast)
     int toastCount;
     int socialFolded;               ///< social toasts folded into one "N more" line (S3)
+    Toast shown_;                   ///< round S3: the queue's toast showing last (PcHubToastNow puts it back)
+    unsigned int shownAt;
+    PcHubSocial social_;            ///< round S3: the social snapshot (latest wins), your party, Recent riders
+    PcHubParty party_;
+    PcHubRecent recent_;
+    bool socialOn_;                 ///< the service's `features` has "social" (its last readable status)
+    bool socialSeen_;               ///< a snapshot came since the sign-in (the first one raises one summary toast)
+    char instance_[20];             ///< the hub's instance at the last status (a change ends the party: a restart)
+    int busy_;                      ///< the busy flag last sent (-1: none sent since the sign-in)
+    bool leaving_;                  ///< round S3: your own Leave party was sent (its party.updated: no "ended" toast)
 
     /** Round R3: @p name is you (0, "", or your rider name, case-blind). */
     bool isMe(const char* name) const
@@ -198,6 +211,10 @@ struct Client : public PcHubSink {
 
     void add(int type, int request, int kind, int error, const char* text)
     {
+        if (type == kPcHubSocialChanged || type == kPcHubPartyChanged || type == kPcHubRecentChanged)
+            for (int i = 0; i < count; i++)     // round S3: one waiting at most (never a race's results pushed out)
+                if (events[(head + i) % kQueueMax].type == type)
+                    return;
         if (count == kQueueMax) {           // the pages poll every frame; a full queue drops the oldest
             head = (head + 1) % kQueueMax;
             count--;
@@ -244,15 +261,188 @@ struct Client : public PcHubSink {
             PcHubProfileFetch(0, true);         // round R3: your profile as the change left it
         if (req.kind == kPcHubReqQueue && req.ranked && error == kPcHubRankedCooldown)
             PcHubProfileFetch(0, true);         // round R3: the cooldown's end (your profile's private part)
+        if (req.kind >= kPcHubReqFriendAdd && req.kind <= kPcHubReqPartyPromote && req.kind != kPcHubReqRecent
+            && req.kind != kPcHubReqParty && req.id != testReq)
+            socialReply(req, error, text);      // round S3: the call's result as a toast
         add(kPcHubReply, req.id, req.kind, error, text && text[0] ? text : PcHubErrorText(error));
         if (over)
             PcHubRequestMe();           // and the account's own state again
+    }
+    /** Round S3: a social call's answer in words (a refusal in the service's, a done call in a short line). */
+    void socialReply(const PcHubRequest& req, int error, const char* text)
+    {
+        char line[120] = "";
+        if (error) {
+            snprintf(line, sizeof line, "%s", text && text[0] ? text : PcHubErrorText(error));
+            PcHubToast(line, kPcHubToastError, kPcUiToneBad, 0, "social");
+            return;
+        }
+        switch (req.kind) {
+        case kPcHubReqFriendAdd:
+            if (!PcHubFriendOf(req.name))
+                snprintf(line, sizeof line, "Friend request sent to %s", req.name);
+            break;
+        case kPcHubReqFriendAccept: snprintf(line, sizeof line, "You and %s are friends now", req.name); break;
+        case kPcHubReqFriendRemove: snprintf(line, sizeof line, "%s removed from your friends", req.name); break;
+        case kPcHubReqBlock: snprintf(line, sizeof line, "%s is blocked", req.name); break;
+        case kPcHubReqUnblock: snprintf(line, sizeof line, "%s is unblocked", req.name); break;
+        case kPcHubReqPartyInvite: snprintf(line, sizeof line, "Invited %s to your party", req.name); break;
+        case kPcHubReqLobbyInvite: snprintf(line, sizeof line, "Invited %s to the lobby", req.name); break;
+        default: break;
+        }
+        if (line[0])
+            PcHubToast(line, kPcHubToastResult, kPcUiToneInfo, 0, "social");
     }
     virtual void status(const PcHubStatus& s)
     {
         status_ = s;
         status_.known = true;
+        bool read = s.error != kPcHubUnreachable && s.error != kPcHubOldBuild && s.error != kPcHubDataMismatch;
+        if (read && s.social != socialOn_) {    // round S3: the features gate (SOCIAL.md 7.7)
+            HostLog("hub", "social: the service %s social", s.social ? "offers" : "does not offer");
+            socialOn_ = s.social;
+            if (!s.social)
+                clearSocial();
+        }
+        if (read && s.instance[0]) {            // round S3 (7.7): a new instance: the hub restarted, parties gone
+            if (instance_[0] && strcmp(instance_, s.instance) && party_.in && party_.count >= 2) {
+                HostLog("hub", "social: the hub restarted (instance %s -> %s): the party ended", instance_,
+                        s.instance);
+                memset(&party_, 0, sizeof party_);
+                party_.known = true;
+                PcHubToast("The party ended: the service restarted", kPcHubToastSocial, kPcUiToneNet, 0, "party");
+                add(kPcHubPartyChanged, 0, 0, 0, "");
+            }
+            snprintf(instance_, sizeof instance_, "%s", s.instance);
+        }
         add(kPcHubStatusChanged, 0, 0, s.error, s.message);
+    }
+    /** Round S3: the social model dropped (signed out, or the service turned social off). */
+    void clearSocial()
+    {
+        memset(&social_, 0, sizeof social_);
+        memset(&party_, 0, sizeof party_);
+        memset(&recent_, 0, sizeof recent_);
+        socialSeen_ = false;
+        busy_ = -1;
+        add(kPcHubSocialChanged, 0, 0, 0, "");
+    }
+    /** Round S3: the waiting toast keyed @p key (if any) goes unshown. */
+    void toastDrop(const char* key)
+    {
+        for (int i = 0; i < toastCount; i++)
+            if (!strcmp(toasts_[i].key, key)) {
+                HostLog("hub", "ui: toast dropped (its matter is gone): %s", toasts_[i].text);
+                memmove(&toasts_[i], &toasts_[i + 1], sizeof(Toast) * (toastCount - i - 1));
+                toastCount--;
+                return;
+            }
+    }
+    /** Round S3: @p name is in @p rows (@p n of them, each @p stride bytes from @p first's name), case-blind. */
+    static bool Has(const char* first, int n, int stride, const char* name)
+    {
+        for (int i = 0; i < n; i++)
+            if (!strcasecmp(first + i * stride, name))
+                return true;
+        return false;
+    }
+    virtual void social(const PcHubSocial& s)
+    {
+        PcHubSocial& o = social_;               // the toasts from what changed (SOCIAL.md 5.3)
+        char text[120], key[24];
+        if (!socialSeen_) {                     // the first snapshot since the sign-in: one summary
+            int req = 0;
+            for (int i = 0; i < s.inCount; i++)
+                req += !s.in[i].quiet;
+            if (req || s.inviteCount) {
+                int k = 0;
+                if (req)
+                    k = snprintf(text, sizeof text, "%d friend request%s", req, req == 1 ? "" : "s");
+                if (s.inviteCount)
+                    snprintf(text + k, sizeof text - k, "%s%d invite%s", req ? " and " : "", s.inviteCount,
+                             s.inviteCount == 1 ? "" : "s");
+                PcHubToast(text, kPcHubToastSocial, kPcUiToneInfo, 0, "social:summary");
+            }
+        } else {
+            for (int i = 0; i < s.inCount; i++)
+                if (!s.in[i].quiet && !Has(o.in[0].name, o.inCount, sizeof o.in[0], s.in[i].name)) {
+                    snprintf(text, sizeof text, "%s sent you a friend request", s.in[i].name);
+                    snprintf(key, sizeof key, "rq:%s", s.in[i].name);
+                    PcHubToast(text, kPcHubToastSocial, kPcUiToneInfo, 0, key);
+                }
+            for (int i = 0; i < s.friendCount; i++)
+                if (!Has(o.friends[0].name, o.friendCount, sizeof o.friends[0], s.friends[i].name)
+                    && Has(o.out[0].name, o.outCount, sizeof o.out[0], s.friends[i].name)) {
+                    snprintf(text, sizeof text, "%s accepted your friend request", s.friends[i].name);
+                    PcHubToast(text, kPcHubToastSocial, kPcUiToneInfo, 0, 0);
+                }
+            bool banner = PcHubNowMs() - gBannerAt < 400;  // the Play tab's banner shows invites itself (6.3)
+            for (int i = 0; i < s.inviteCount && !banner; i++) {
+                bool had = false;
+                for (int j = 0; j < o.inviteCount && !had; j++)
+                    had = !strcmp(o.invites[j].id, s.invites[i].id);
+                if (!had) {
+                    char what[100];
+                    PcHubInviteText(s.invites[i], what, sizeof what);
+                    snprintf(text, sizeof text, "%s%s", what, gInLobby ? ". Answer in the hub" : "");
+                    PcHubToast(text, kPcHubToastSocial, kPcUiToneInfo, 0, s.invites[i].id);
+                }
+            }
+        }
+        // a toast still waiting whose matter is gone (answered, expired) goes unshown
+        for (int i = 0; i < o.inCount; i++)
+            if (!Has(s.in[0].name, s.inCount, sizeof s.in[0], o.in[i].name)) {
+                snprintf(key, sizeof key, "rq:%s", o.in[i].name);
+                toastDrop(key);
+            }
+        for (int i = 0; i < o.inviteCount; i++) {
+            bool still = false;
+            for (int j = 0; j < s.inviteCount && !still; j++)
+                still = !strcmp(o.invites[i].id, s.invites[j].id);
+            if (!still)
+                toastDrop(o.invites[i].id);
+        }
+        if (!s.inCount && !s.inviteCount)
+            toastDrop("social:summary");
+        HostLog("hub", "social: %d friend%s (%d online), %d request%s in, %d out, %d invite%s, %d blocked%s",
+                s.friendCount, s.friendCount == 1 ? "" : "s", Online(s), s.inCount, s.inCount == 1 ? "" : "s",
+                s.outCount, s.inviteCount, s.inviteCount == 1 ? "" : "s", s.blockedCount,
+                s.appearOffline ? "; appear offline" : "");
+        social_ = s;
+        socialSeen_ = true;
+        add(kPcHubSocialChanged, 0, 0, 0, "");
+    }
+    static int Online(const PcHubSocial& s)
+    {
+        int n = 0;
+        for (int i = 0; i < s.friendCount; i++)
+            n += s.friends[i].presence.state != kPcHubPresOffline;
+        return n;
+    }
+    virtual void party(const PcHubParty& p)
+    {
+        bool was = party_.in && party_.count >= 2, is = p.in && p.count >= 2;
+        if (p.reason[0])                        // the service's words: "kaori_s joined the party" ...
+            PcHubToast(p.reason, kPcHubToastSocial, kPcUiToneInfo, 0, 0);
+        else if (was && !is && !p.in && !leaving_)
+            PcHubToast("The party ended", kPcHubToastSocial, kPcUiToneInfo, 0, "party");
+        if (!p.in)
+            leaving_ = false;
+        char who[160] = "";
+        for (int i = 0, k = 0; i < p.count && k < (int)sizeof who; i++)
+            k += snprintf(who + k, sizeof who - k, "%s%s%s%s", i ? ", " : "", p.members[i].name,
+                          p.members[i].leader ? " (leads)" : "", p.members[i].busy[0] ? " (customizing)" : "");
+        HostLog("hub", "party: %s%s%s%s%s", p.in ? who : "none",
+                p.in ? (p.open ? "; friends can join" : "; invite only")
+                : "", p.reason[0] ? " (" : "", p.reason, p.reason[0] ? ")" : "");
+        party_ = p;
+        add(kPcHubPartyChanged, 0, 0, 0, p.reason);
+    }
+    virtual void recent(const PcHubRecent& r)
+    {
+        recent_ = r;
+        HostLog("hub", "social: Recent riders: %d (error %d)", r.count, r.error);
+        add(kPcHubRecentChanged, 0, 0, r.error, "");
     }
     virtual void me(const PcHubMe& m)
     {
@@ -512,6 +702,8 @@ struct Client : public PcHubSink {
             memset(&bestsSt_, 0, sizeof bestsSt_);
             memset(slots_, 0, sizeof slots_);
             memset(profiles_, 0, sizeof profiles_);     // round R3: the profiles read as this account
+            clearSocial();                      // round S3: friends and party are this account's
+            instance_[0] = 0;
         }
         add(kPcHubAuthChanged, 0, 0, 0, a.text);
     }
@@ -543,7 +735,10 @@ struct Client : public PcHubSink {
     virtual void lobbyGone(int type, const char* why)
     {
         memset(&lobby_, 0, sizeof lobby_);
-        HostLog("hub", "lobby %s: %s", type == kPcHubLobbyKicked ? "kicked" : "closed", why ? why : "");
+        HostLog("hub", "lobby %s: %s", type == kPcHubLobbyKicked ? "kicked" : type == kPcHubLobbyLeft ? "left"
+                : "closed", why ? why : "");
+        if (type == kPcHubLobbyLeft)            // round S3: a party move or a time-out: a toast, not a dialog (6.4)
+            PcHubToast(why && why[0] ? why : "You left the lobby", kPcHubToastSocial, kPcUiToneInfo, 0, "left");
         add(type, 0, 0, 0, why);
     }
 };
@@ -591,6 +786,37 @@ int Simple(int kind)
     return Send(r);
 }
 
+/** Round S3: a social call of @p kind on rider @p name (or, for the invite calls, invite id @p name). */
+int SocialCall(int kind, const char* name)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kind;
+    if (kind == kPcHubReqInviteAccept || kind == kPcHubReqInviteDecline)
+        snprintf(r.invite, sizeof r.invite, "%s", name ? name : "");
+    else
+        snprintf(r.name, sizeof r.name, "%s", name ? name : "");
+    HostLog("hub", "social: call %d %s", kind, name ? name : "");
+    if (kind == kPcHubReqPartyLeave)
+        Get().leaving_ = true;
+    return Send(r);
+}
+
+/** Round S3: a test step's call made once its condition (@p ready) holds, its reply waited for and logged. */
+bool StepCall(Client& c, const char* step, bool ready, int kind, const char* arg)
+{
+    if (c.testReq && c.testReplied) {
+        HostLog("hub", "SSX3_HUB_TEST: %s: %s", step, c.testError ? PcHubErrorText(c.testError) : "done");
+        c.testReq = 0;
+        return true;
+    }
+    if (!c.testReq && ready) {
+        c.testReplied = false;
+        c.testReq = SocialCall(kind, arg);
+    }
+    return false;
+}
+
 // ---- round H2's test driver: SSX3_HUB_TEST ----
 
 /**
@@ -622,6 +848,11 @@ int Simple(int kind)
  * leader, or each rider's own score or time: the results' toggle). Round TO: packs:N (waits until the hub's Track
  * Packs catalogue lists N tracks or more), and rules' key pack=ENGINE (the hub's Track Packs track TRK_GARI, OG_SNOW:
  * its first mode; mode= after it picks another).
+ * Round S3 (SOCIAL.md 6.6): friend:NAME (a friend request, once the snapshot came), accept:NAME (once NAME's request
+ * waits), invite:NAME (once NAME is an online friend: to your lobby when in one, else to your party), acceptinvite
+ * (the newest invite, once one waits), joinfriend:NAME (once NAME's presence is joinable), block:NAME, unblock:NAME,
+ * leaveparty (once in a party), friends:N / party:N (wait for N friends / a party of N), busy:1 / busy:0; each call's
+ * reply is waited for and logged (a refusal too) and the next step goes on.
  */
 struct TestDriver {
     char steps[1024];                ///< (round TB: 1024, the track browser's steps)
@@ -929,6 +1160,33 @@ void TestStep()
     } else if (!strncmp(step, "hide:", 5)) {        // round R3: hide:1 / hide:0, "Hide my stats"
         PcHubProfileSetPrefs(atoi(step + 5) ? 1 : 0, 0, 0);
         done = true;
+    } else if (!strncmp(step, "friend:", 7)) {      // round S3: the social steps (above)
+        done = StepCall(c, step, c.social_.known, kPcHubReqFriendAdd, step + 7);
+    } else if (!strncmp(step, "accept:", 7)) {
+        done = StepCall(c, step, Client::Has(c.social_.in[0].name, c.social_.inCount, sizeof c.social_.in[0], step + 7),
+                        kPcHubReqFriendAccept, step + 7);
+    } else if (!strncmp(step, "invite:", 7)) {
+        const PcHubFriend* f = PcHubFriendOf(step + 7);
+        done = StepCall(c, step, f && f->presence.state != kPcHubPresOffline,
+                        c.lobby_.state != kPcHubLobbyNone ? kPcHubReqLobbyInvite : kPcHubReqPartyInvite, step + 7);
+    } else if (!strcmp(step, "acceptinvite")) {
+        done = StepCall(c, step, c.social_.inviteCount > 0, kPcHubReqInviteAccept, c.social_.invites[0].id);
+    } else if (!strncmp(step, "joinfriend:", 11)) {
+        const PcHubFriend* f = PcHubFriendOf(step + 11);
+        done = StepCall(c, step, f && f->presence.joinable, kPcHubReqFriendJoin, step + 11);
+    } else if (!strncmp(step, "block:", 6)) {
+        done = StepCall(c, step, c.social_.known, kPcHubReqBlock, step + 6);
+    } else if (!strncmp(step, "unblock:", 8)) {
+        done = StepCall(c, step, c.social_.known, kPcHubReqUnblock, step + 8);
+    } else if (!strcmp(step, "leaveparty")) {
+        done = StepCall(c, step, c.party_.in, kPcHubReqPartyLeave, "");
+    } else if (!strncmp(step, "friends:", 8)) {
+        done = c.social_.known && c.social_.friendCount >= atoi(step + 8);
+    } else if (!strncmp(step, "party:", 6)) {
+        done = c.party_.in && c.party_.count == atoi(step + 6);
+    } else if (!strncmp(step, "busy:", 5)) {
+        PcHubSetBusy(atoi(step + 5) != 0);
+        done = true;
     } else if (!strcmp(step, "toasts")) {           // round R3: waits until the toast queue is empty
         done = PcHubToastsWaiting() == 0 && !PcUiToastShowing(0);
     } else if (!strcmp(step, "rejoin")) {
@@ -985,6 +1243,7 @@ void Load()
     memset(&gQueueChoices, 0, sizeof gQueueChoices);
     memset(&gLobbyChoices, 0, sizeof gLobbyChoices);
     DefaultTrack(&gLobbyChoices.track);
+    gLobbyChoices.visibility = 1;               // round S3 (Q-S3): new lobbies: Friends can join
     gQueueChoices.format = kPcHubFormatJam;     // round OL1b: a trick event's format, Jam until the player picks
     PcHubRulesDefault(&gLobbyChoices.rules, PcHubTrackEvent(gLobbyChoices.track), kPcHubFormatJam);
     bool rules = false, typed = false;
@@ -1009,7 +1268,7 @@ void Load()
         memcpy(line, p, len);
         line[len] = 0;
         p = nl ? nl + 1 : end;
-        int rank, ch, a, b, c, used = 0;
+        int rank, ch, a, b, c, k, v = 0, used = 0;
         PcHubRules ru = gLobbyChoices.rules;    // round HUI: the fields the line lacks (ai) are the defaults
         char engine[16], title[40];
         if (sscanf(line, "rider %d %d%n", &rank, &ch, &used) == 2 && rank >= 1 && rank <= kPcHubSlots) {
@@ -1029,8 +1288,9 @@ void Load()
             rules = true;
         } else if (sscanf(line, "code_hidden %d", &a) == 1) {
             gCodeHidden = a != 0;
-        } else if (sscanf(line, "lobby %d %d %d", &a, &b, &c) == 3) {
-            gLobbyChoices.emptySlots = a, gLobbyChoices.visibility = b, gLobbyChoices.region = c;
+        } else if ((k = sscanf(line, "lobby %d %d %d %d", &a, &b, &c, &v)) >= 3) {
+            // round S3 (SOCIAL.md 4.5): the line's version (4th); one saved before 0.9.0 reads as Friends can join
+            gLobbyChoices.emptySlots = a, gLobbyChoices.visibility = k == 4 && v >= 1 ? b : 1, gLobbyChoices.region = c;
         } else if (sscanf(line, "lobby_track %d %d %d %15s %39[^\n]", &a, &b, &c, engine, title) == 5) {
             PcHubTrack& t = gLobbyChoices.track;
             t.pack = a, t.location = b, t.mode = c;
@@ -1076,7 +1336,7 @@ void Save()
             n += snprintf(text + n, sizeof text - n, " %u", l.items[k]);
         n += snprintf(text + n, sizeof text - n, "\n");
     }
-    n += snprintf(text + n, sizeof text - n, "quick_match %d %d %d\nlobby %d %d %d\n", gQueueChoices.mode,
+    n += snprintf(text + n, sizeof text - n, "quick_match %d %d %d\nlobby %d %d %d 1\n", gQueueChoices.mode,
                   gQueueChoices.pool, gQueueChoices.region, gLobbyChoices.emptySlots, gLobbyChoices.visibility,
                   gLobbyChoices.region);
     const PcHubTrack& t = gLobbyChoices.track;
@@ -1494,6 +1754,277 @@ int PcHubToastsWaiting(void)
     return c.toastCount + (c.socialFolded > 0);
 }
 
+void PcHubToastNow(const char* text, int tone)
+{
+    Client& c = Get();
+    if (c.shown_.text[0] && PcUiToastShowing(0) && PcHubNowMs() - c.shownAt < 1500u
+        && c.shown_.kind != kPcHubToastError && c.toastCount < kToastsMax) {
+        memmove(&c.toasts_[1], &c.toasts_[0], sizeof(Toast) * c.toastCount);   // back to the queue's front
+        c.toasts_[0] = c.shown_;
+        c.toasts_[0].at = PcHubNowMs();
+        c.toastCount++;
+        HostLog("hub", "ui: toast put back (a screen's own came): %s", c.shown_.text);
+    }
+    c.shown_.text[0] = 0;
+    PcUiToast(text, tone);
+}
+
+// ---- round S3: friends, parties and invites ----
+
+namespace {
+/** Round S3: event key @p key ("race", "slopestyle" ...) as the player reads it ("" for none). */
+const char* EventWords(const char* key)
+{
+    for (int e = 0; key && key[0] && e < kPcHubEventCount; e++)
+        if (!strcmp(PcHubEventKey(e), key))
+            return PcHubEventName(e);
+    return "";
+}
+} // namespace
+
+int PcHubSocialOn(void)
+{
+    return Get().socialOn_ ? 1 : 0;
+}
+
+const PcHubSocial& PcHubGetSocial(void)
+{
+    return Get().social_;
+}
+
+const PcHubParty& PcHubGetParty(void)
+{
+    return Get().party_;
+}
+
+const PcHubRecent& PcHubGetRecent(void)
+{
+    return Get().recent_;
+}
+
+bool PcHubInParty(void)
+{
+    const PcHubParty& p = Get().party_;
+    return p.in && p.count >= 2;
+}
+
+bool PcHubPartyLeader(void)
+{
+    const PcHubParty& p = Get().party_;
+    for (int i = 0; PcHubInParty() && i < p.count; i++)
+        if (p.members[i].you)
+            return p.members[i].leader;
+    return false;
+}
+
+int PcHubPartySize(void)
+{
+    return PcHubInParty() ? Get().party_.count : 1;
+}
+
+const PcHubFriend* PcHubFriendOf(const char* name)
+{
+    const PcHubSocial& s = Get().social_;
+    for (int i = 0; name && name[0] && i < s.friendCount; i++)
+        if (!strcasecmp(s.friends[i].name, name))
+            return &s.friends[i];
+    return 0;
+}
+
+int PcHubRelationOf(const char* name)
+{
+    Client& c = Get();
+    const PcHubSocial& s = c.social_;
+    if (c.isMe(name))
+        return kPcHubRelYou;
+    if (Client::Has(s.blocked[0].name, s.blockedCount, sizeof s.blocked[0], name))
+        return kPcHubRelBlocked;
+    if (PcHubFriendOf(name))
+        return kPcHubRelFriend;
+    if (Client::Has(s.in[0].name, s.inCount, sizeof s.in[0], name))
+        return kPcHubRelWantsYou;
+    if (Client::Has(s.out[0].name, s.outCount, sizeof s.out[0], name))
+        return kPcHubRelSent;
+    return kPcHubRelNone;
+}
+
+const char* PcHubPresenceText(const PcHubPresence& p, char* out, int size)
+{
+    const char* ev = EventWords(p.event);
+    bool showoff = !strcmp(p.format, "showoff");
+    switch (p.state) {
+    case kPcHubPresHub:
+        if (p.party >= 2)
+            snprintf(out, size, "Online, in a party of %d", p.party);
+        else
+            snprintf(out, size, "Online");
+        break;
+    case kPcHubPresSearching:           // (a ranked search reads just "Searching": RANKED.md 3.6)
+        snprintf(out, size, "%s%s%s", ev[0] ? "Searching: " : "Searching", showoff ? "Showoff " : "", ev);
+        break;
+    case kPcHubPresLobby:
+        snprintf(out, size, "In a lobby: %s%s%s%s, %d of %d", p.course, p.course[0] ? ", " : "", ev,
+                 showoff ? " Showoff" : !strcmp(p.format, "jam") ? " Jam" : "", p.riders, p.of);
+        break;
+    case kPcHubPresRacing:
+        if (p.ranked)
+            snprintf(out, size, "Ranked %s: %s", showoff ? "Showoff" : "Race", p.course);
+        else if (showoff)
+            snprintf(out, size, "Showoff: %s", p.course[0] ? p.course : ev);
+        else if (!strcmp(p.event, "freeride"))
+            snprintf(out, size, "Free Ride: %s", p.course);
+        else
+            snprintf(out, size, "%s: %s", !strcmp(p.event, "race") || !ev[0] ? "Racing" : ev, p.course);
+        break;
+    default:
+        snprintf(out, size, "Offline");
+        break;
+    }
+    return out;
+}
+
+const char* PcHubInviteText(const PcHubInvite& v, char* out, int size)
+{
+    if (v.kind == kPcHubInviteLobby) {
+        const char* ev = EventWords(v.event);
+        snprintf(out, size, "%s invites you to %s (%s%s, %d of 6)", v.from, v.course[0] ? v.course : "their lobby",
+                 ev[0] ? ev : "Race", !strcmp(v.format, "showoff") ? " Showoff" : "", v.riders);
+    } else {
+        snprintf(out, size, "%s invites you to their party", v.from);
+    }
+    return out;
+}
+
+int PcHubInviteLeftS(const PcHubInvite& v)
+{
+    int left = (int)(v.expiresAt - PcHubNowMs());
+    return left > 0 ? (left + 999) / 1000 : 0;
+}
+
+int PcHubFriendsFetch(void)
+{
+    return Simple(kPcHubReqFriends);
+}
+
+int PcHubPartyFetch(void)
+{
+    return Simple(kPcHubReqParty);
+}
+
+int PcHubRecentFetch(void)
+{
+    return Simple(kPcHubReqRecent);
+}
+
+int PcHubFriendAdd(const char* name)
+{
+    return SocialCall(kPcHubReqFriendAdd, name);
+}
+
+int PcHubFriendAccept(const char* name)
+{
+    return SocialCall(kPcHubReqFriendAccept, name);
+}
+
+int PcHubFriendDecline(const char* name)
+{
+    return SocialCall(kPcHubReqFriendDecline, name);
+}
+
+int PcHubFriendCancel(const char* name)
+{
+    return SocialCall(kPcHubReqFriendCancel, name);
+}
+
+int PcHubFriendRemove(const char* name)
+{
+    return SocialCall(kPcHubReqFriendRemove, name);
+}
+
+int PcHubFriendJoin(const char* name)
+{
+    return SocialCall(kPcHubReqFriendJoin, name);
+}
+
+int PcHubBlock(const char* name)
+{
+    return SocialCall(kPcHubReqBlock, name);
+}
+
+int PcHubUnblock(const char* name)
+{
+    return SocialCall(kPcHubReqUnblock, name);
+}
+
+int PcHubSocialPrefs(int requests, int appearOffline, int partyOpen)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqSocialPrefs;
+    r.prefs[0] = requests, r.prefs[1] = appearOffline, r.prefs[2] = partyOpen;
+    HostLog("hub", "social: prefs requests %d appear_offline %d party_open %d", requests, appearOffline, partyOpen);
+    return Send(r);
+}
+
+int PcHubPartyInvite(const char* name)
+{
+    return SocialCall(kPcHubReqPartyInvite, name);
+}
+
+int PcHubLobbyInvite(const char* name)
+{
+    return SocialCall(kPcHubReqLobbyInvite, name);
+}
+
+int PcHubInviteAccept(const char* id)
+{
+    return SocialCall(kPcHubReqInviteAccept, id);
+}
+
+int PcHubInviteDecline(const char* id)
+{
+    return SocialCall(kPcHubReqInviteDecline, id);
+}
+
+int PcHubPartyLeave(void)
+{
+    return SocialCall(kPcHubReqPartyLeave, "");
+}
+
+int PcHubPartyKick(const char* name)
+{
+    return SocialCall(kPcHubReqPartyKick, name);
+}
+
+int PcHubPartyPromote(const char* name)
+{
+    return SocialCall(kPcHubReqPartyPromote, name);
+}
+
+void PcHubSetBusy(bool busy)
+{
+    Client& c = Get();
+    if (!c.socialOn_ || c.auth_.state != kPcHubAuthSignedIn || c.busy_ == (int)busy)
+        return;
+    c.busy_ = busy;
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqBusy;
+    r.flag = busy;
+    HostLog("hub", "social: busy %s", busy ? "customizing" : "(none)");
+    Send(r);
+}
+
+void PcHubSocialPlayShown(void)
+{
+    gBannerAt = PcHubNowMs();
+}
+
+void PcHubSocialInLobby(bool in)
+{
+    gInLobby = in;
+}
+
 namespace {
 
 /** Round R3: the next toast to pc/ui once it shows none, and not while racing (PcHubUpdate, each frame). */
@@ -1534,7 +2065,10 @@ void ToastPump(Client& c)
     (void)socialLeft;
     PcUiToast(t.text, t.tone);
     HostLog("hub", "ui: toast: %s", t.text);
+    c.shown_ = t;                               // round S3: PcHubToastNow may put it back
+    c.shownAt = now;
 }
+
 
 } // namespace
 

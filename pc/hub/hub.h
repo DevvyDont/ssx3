@@ -63,6 +63,10 @@ enum PcHubError {
     kPcHubRankedCooldown,       ///< round R3: a ranked cooldown runs (409 cooldown; RANKED.md 3.6)
     kPcHubRankedOff,            ///< round R3: no ranked on this service or its race servers (503 no_ranked)
     kPcHubDuoRefused,           ///< round R3: a duo's search refused (409 partner_*, busy, too_far; 400 solo_only)
+    kPcHubGone,                 ///< round S3: an invite that can no longer be used (410: "That invite has expired.")
+    kPcHubSocialOff,            ///< round S3: the service runs without social (503 social_off; SOCIAL.md 7.7)
+    kPcHubRateLimited,          ///< round S3: too many requests or invites (429 rate_limited)
+    kPcHubPartyRefused,         ///< round S3: a party's rule refused the call (409 party: "Your party leader ...")
     kPcHubErrorCount
 };
 
@@ -81,7 +85,11 @@ enum PcHubEventType {
     kPcHubVoteChanged,          ///< vote.updated / vote.closed: the Race Again vote, PcHubGetVote()
     kPcHubAuthChanged,          ///< round H5: the sign-in's state, PcHubGetAuth() (text: the service's words)
     kPcHubRecordsChanged,       ///< round LB3: a records read answered (text: the board's id, or "" for the others)
-    kPcHubProfileChanged        ///< round R3: a profile read answered (text: the rider's name, "" for yours)
+    kPcHubProfileChanged,       ///< round R3: a profile read answered (text: the rider's name, "" for yours)
+    kPcHubSocialChanged,        ///< round S3: friends.updated (or a social call's snapshot): PcHubGetSocial()
+    kPcHubPartyChanged,         ///< round S3: party.updated (or a party call's answer): PcHubGetParty() (text: reason)
+    kPcHubRecentChanged,        ///< round S3: GET /v1/riders/recent answered: PcHubGetRecent()
+    kPcHubLobbyLeft             ///< round S3: lobby.left {reason}: out of the lobby by a party move (a toast, text)
 };
 
 /** The requests (PcHubRequest::kind). */
@@ -113,7 +121,28 @@ enum PcHubRequestKind {
     kPcHubReqTracks,            ///< round TO: PUT /v1/me/tracks (the Track Packs tracks this PC has; their hashes)
     kPcHubReqProfile,           ///< round R3: GET /v1/riders/{name}/profile (name), or GET /v1/me/profile (name "")
     kPcHubReqProfilePrefs,      ///< round R3: PUT /v1/me/profile/prefs (flag: hidden -1 kept, 0, 1; title, frame)
-    kPcHubReqQueueUnranked      ///< round R3: POST /v1/queue/unranked: the unranked offer taken (RANKED.md 4.1)
+    kPcHubReqQueueUnranked,     ///< round R3: POST /v1/queue/unranked: the unranked offer taken (RANKED.md 4.1)
+    // round S3 (SOCIAL.md 7.2, HUB.md sections 52 and 54): name is a rider's name, invite an invite's id
+    kPcHubReqFriends,           ///< GET /v1/friends: the social snapshot
+    kPcHubReqFriendAdd,         ///< POST /v1/friends/requests {name}: a request (or an accept of theirs)
+    kPcHubReqFriendAccept,      ///< POST /v1/friends/requests/{name}/accept
+    kPcHubReqFriendDecline,     ///< POST /v1/friends/requests/{name}/decline
+    kPcHubReqFriendCancel,      ///< DELETE /v1/friends/requests/{name}: your request cancelled
+    kPcHubReqFriendRemove,      ///< DELETE /v1/friends/{name}
+    kPcHubReqFriendJoin,        ///< POST /v1/friends/{name}/join: their party or lobby (5.2)
+    kPcHubReqRecent,            ///< GET /v1/riders/recent: Recent riders (2.1)
+    kPcHubReqBlock,             ///< POST /v1/blocks {name}
+    kPcHubReqUnblock,           ///< DELETE /v1/blocks/{name}
+    kPcHubReqSocialPrefs,       ///< PUT /v1/me/social {requests, appear_offline, party_open} (prefs[]: -1 kept)
+    kPcHubReqParty,             ///< GET /v1/party
+    kPcHubReqPartyInvite,       ///< POST /v1/party/invite {name}
+    kPcHubReqLobbyInvite,       ///< POST /v1/lobbies/{id}/invite {name}
+    kPcHubReqInviteAccept,      ///< POST /v1/invites/{id}/accept (invite)
+    kPcHubReqInviteDecline,     ///< POST /v1/invites/{id}/decline (invite)
+    kPcHubReqPartyLeave,        ///< POST /v1/party/leave
+    kPcHubReqPartyKick,         ///< POST /v1/party/kick {name} (the leader)
+    kPcHubReqPartyPromote,      ///< POST /v1/party/promote {name} (the leader)
+    kPcHubReqBusy               ///< PUT /v1/me/busy {busy} (flag 1: "customizing", 0: "")
 };
 
 /** Round H5: where the sign-in page signs in (POST /v1/auth/device's provider). */
@@ -193,6 +222,8 @@ struct PcHubStatus {
     int pingMs;
     int ridersOnline, racesRunning, searching;
     char need[kPcHubBuildMax];  ///< round VS: the build id the service needs (its 426's "need"; "": not known)
+    bool social;                ///< round S3: `features` names "social" (SOCIAL.md 7.7; none: an older hub, no social)
+    char instance[20];          ///< round S3: the hub's `instance` (new at each start: a party ends with a restart)
 };
 
 /** Round TO: what a rider lacks to race a Track Packs track (a member's `needs`; a catalogue track's). */
@@ -687,6 +718,126 @@ struct PcHubProfile {
     char prefFrame[16];         ///< the frame chosen ("": the level's)
 };
 
+// ---- round S3: friends, presence, parties and invites (SOCIAL.md 6.6, 7.2; the views: pc/hub/hubsocial.cpp) ----
+
+enum {
+    kPcHubFriendsMax = 100,     ///< friends kept (SOCIAL.md 2.4's limit)
+    kPcHubRequestsInMax = 50,   ///< requests waiting for you (2.4)
+    kPcHubRequestsOutMax = 10,  ///< your pending requests (2.4)
+    kPcHubInvitesMax = 8,       ///< invites held for you (2.4)
+    kPcHubBlockedMax = 100,     ///< your blocks (2.4)
+    kPcHubRecentMax = 20,       ///< Recent riders (2.1)
+    kPcHubInviteIdLen = 8       ///< an invite's id (the lobby codes' alphabet)
+};
+/** A friend's presence state (`presence.state`; SOCIAL.md 3.1). */
+enum PcHubPresenceState {
+    kPcHubPresOffline = 0,
+    kPcHubPresHub,              ///< online, in the hub (maybe in a party)
+    kPcHubPresSearching,        ///< a Quick Match or ranked search
+    kPcHubPresLobby,            ///< in a lobby
+    kPcHubPresRacing            ///< in an event (its results included)
+};
+/** A friend's presence as you see it (`presence`): the state, the event and course, counts; your joinable. */
+struct PcHubPresence {
+    int state;                  ///< PcHubPresenceState
+    char event[16];             ///< the event's key ("race", "slopestyle" ...; "": a ranked search)
+    char format[10];            ///< "jam", "showoff" or ""
+    char course[32];            ///< the course's name (a lobby's or a race's)
+    int riders, of;             ///< how many riders (never who), of how many
+    bool ranked;                ///< a ranked race
+    int party;                  ///< their party's size (2 or more; 0: none)
+    bool joinable;              ///< you can join their party or lobby now (your own view)
+    char why[48];               ///< else why not, in 3.1's words ("": nothing to join)
+};
+/** A friend (`friends[]`). */
+struct PcHubFriend {
+    char name[kPcHubNameMax];
+    int level;
+    char since[11];             ///< friends since (the date)
+    bool inParty;               ///< in your party
+    bool invited;               ///< an invite of yours to them is still good ("Invited")
+    PcHubPresence presence;
+};
+/** A friend request (`requests_in[]` / `requests_out[]`). */
+struct PcHubRequestRow {
+    char name[kPcHubNameMax];
+    int level;                  ///< (requests_in only)
+    char at[11];                ///< the date it was sent
+    bool quiet;                 ///< requests_in: a re-send within 24 h of a cancel (no toast)
+};
+enum PcHubInviteKind { kPcHubInviteParty = 0, kPcHubInviteLobby = 1 };
+/** An invite held for you (`invites[]`). */
+struct PcHubInvite {
+    char id[kPcHubInviteIdLen + 1];
+    int kind;                   ///< PcHubInviteKind
+    char from[kPcHubNameMax];
+    int expiresInMs;            ///< at the snapshot
+    unsigned int expiresAt;     ///< the client's clock (PcHubNowMs) when it expires (stamped at the snapshot)
+    int riders;                 ///< the party's or the lobby's riders
+    char event[16], format[10], course[32];     ///< a lobby invite's
+};
+/** A rider you blocked (`blocked[]`). */
+struct PcHubBlockedRow {
+    char name[kPcHubNameMax];
+    char at[11];
+};
+/** Who may send you friend requests (`prefs.requests`). */
+enum PcHubRequestsFrom { kPcHubFromAnyone = 0, kPcHubFromFriendsOfFriends = 1, kPcHubFromNobody = 2 };
+/** The social snapshot (GET /v1/friends, friends.updated; SOCIAL.md 7.2): kept in a latest-wins slot, never in the
+ *  event ring (6.6). */
+struct PcHubSocial {
+    bool known;                 ///< a snapshot came since the sign-in
+    int friendCount;
+    PcHubFriend friends[kPcHubFriendsMax];
+    int inCount;
+    PcHubRequestRow in[kPcHubRequestsInMax];
+    int outCount;
+    PcHubRequestRow out[kPcHubRequestsOutMax];
+    int inviteCount;
+    PcHubInvite invites[kPcHubInvitesMax];      ///< newest first
+    int blockedCount;
+    PcHubBlockedRow blocked[kPcHubBlockedMax];
+    int requestsFrom;           ///< PcHubRequestsFrom
+    bool appearOffline;
+    bool partyOpen;             ///< your party is open to your friends (the leader's switch)
+    int limitFriends, limitOut;
+};
+/** A party member (`members[]`). */
+struct PcHubPartyMember {
+    char name[kPcHubNameMax];
+    int level;
+    PcHubRiders riders;         ///< their Riders list with its looks (the hero shot's)
+    bool leader, you;
+    bool away;                  ///< no event stream: "Reconnecting"
+    char busy[16];              ///< "customizing" or ""
+};
+/** Your party (GET /v1/party, party.updated; SOCIAL.md 4, 7.2). */
+struct PcHubParty {
+    bool known;                 ///< an answer came since the sign-in
+    bool in;                    ///< you are in a party (a party of one too: an invite of yours pending)
+    char leader[kPcHubNameMax];
+    bool open;                  ///< open to the leader's friends (else invite only)
+    int state;                  ///< PcHubPresenceState: hub, searching, lobby, racing (the leader's)
+    int count;
+    PcHubPartyMember members[kPcHubSlots];
+    char reason[kPcHubTextMax]; ///< why it last changed ("kaori_s joined the party"; "": nothing to say)
+};
+/** One of Recent riders (GET /v1/riders/recent). */
+struct PcHubRecentRow {
+    char name[kPcHubNameMax];
+    int level;
+    char lastRaced[11];         ///< the date ("": your lobby's member)
+    char course[32];
+    bool isFriend, sent, wantsYou, blocked;
+};
+/** Recent riders (2.1). */
+struct PcHubRecent {
+    bool known;
+    int error;                  ///< the last answer's PcHubError (records off: the lobby's members only)
+    int count;
+    PcHubRecentRow rows[kPcHubRecentMax];
+};
+
 /** An event (PcHubPoll). */
 struct PcHubEvent {
     int type;                   ///< PcHubEventType
@@ -718,6 +869,9 @@ struct PcHubRequest {
                                 ///< name: a duo's partner ("": alone)
     char title[24];             ///< round R3: kPcHubReqProfilePrefs: the title's id to show ("-": kept; "": default)
     char frame[16];             ///< ... and the frame's
+    char invite[kPcHubInviteIdLen + 1];     ///< round S3: kPcHubReqInviteAccept / Decline: the invite's id
+    int prefs[3];               ///< round S3: kPcHubReqSocialPrefs: requests (PcHubRequestsFrom), appear_offline,
+                                ///< party_open (-1: kept)
 };
 
 /** Where a back end puts what it has for the client (main thread, during pump). */
@@ -731,7 +885,8 @@ struct PcHubSink {
     virtual void match(const PcHubMatch& m) = 0;
     virtual void race(const PcHubRace& r) = 0;
     virtual void lobby(const PcHubLobby& l) = 0;
-    /** The lobby is gone for you: @p type kPcHubLobbyClosed or kPcHubLobbyKicked, @p why the words. */
+    /** The lobby is gone for you: @p type kPcHubLobbyClosed, kPcHubLobbyKicked or (round S3) kPcHubLobbyLeft, @p why
+     *  the words. */
     virtual void lobbyGone(int type, const char* why) = 0;
     /** race.results (round H2). */
     virtual void results(const PcHubLastRace& r) = 0;
@@ -747,6 +902,12 @@ struct PcHubSink {
     virtual void bests(const PcHubBests& b) = 0;
     /** Round R3: a profile answered (before the request's reply). */
     virtual void profile(const PcHubProfile& p) = 0;
+    /** Round S3: the social snapshot (latest wins: only the newest is passed on). */
+    virtual void social(const PcHubSocial& s) = 0;
+    /** Round S3: your party (@p p.in false: none), with the reason it changed. */
+    virtual void party(const PcHubParty& p) = 0;
+    /** Round S3: Recent riders answered (before the request's reply). */
+    virtual void recent(const PcHubRecent& r) = 0;
 };
 
 /** A back end: the Fake (in process) or the Http one (round H2). */
@@ -1193,6 +1354,76 @@ enum PcHubToastKind {
 void PcHubToast(const char* text, int kind, int tone, unsigned int ttlMs, const char* key);
 /** Toasts waiting in the queue (tests, the frame dumps' steps). */
 int PcHubToastsWaiting(void);
+
+// ---- round S3: friends, parties and invites (pc/hub/hub.cpp; the views: pc/hub/hubsocial.cpp; HUB.md section 55) ----
+
+/** 1 when the service offers social (`features` has "social"; SOCIAL.md 7.7): the Friends tab, the party card, the
+ *  profile sheet's social buttons, the lobby's "Invite a friend" and visibility row show only then. */
+int PcHubSocialOn(void);
+/** The social snapshot as last received (known once one came). */
+const PcHubSocial& PcHubGetSocial(void);
+/** Your party as last received (in false: none). */
+const PcHubParty& PcHubGetParty(void);
+/** Recent riders as last read (PcHubRecentFetch). */
+const PcHubRecent& PcHubGetRecent(void);
+/** Your party has other members (2 or more): it moves as a party. */
+bool PcHubInParty(void);
+/** You lead a party of 2 or more. */
+bool PcHubPartyLeader(void);
+/** Your party's size (1 when you are in none). */
+int PcHubPartySize(void);
+/** Friend @p name (case-blind), or 0. */
+const PcHubFriend* PcHubFriendOf(const char* name);
+/** What you and rider @p name are (the profile sheet's and the action sheet's Add friend button). */
+enum PcHubRelation {
+    kPcHubRelNone = 0,          ///< nothing: Add friend
+    kPcHubRelFriend,            ///< friends
+    kPcHubRelSent,              ///< your request waits
+    kPcHubRelWantsYou,          ///< their request waits for you: Accept
+    kPcHubRelBlocked,           ///< you blocked them: Unblock
+    kPcHubRelYou                ///< yourself
+};
+int PcHubRelationOf(const char* name);
+/** A friend's presence in words ("In a lobby: Snow Jam, Race, 3 of 6") into @p out. @return out */
+const char* PcHubPresenceText(const PcHubPresence& p, char* out, int size);
+/** An invite's words ("kaori_s invites you to their party" / "... to Snow Jam (Race, 3 of 6)") into @p out. */
+const char* PcHubInviteText(const PcHubInvite& v, char* out, int size);
+/** Invite @p v's seconds left now (0: expired). */
+int PcHubInviteLeftS(const PcHubInvite& v);
+// The calls (each returns its request id; the reply is a kPcHubReply event, the snapshot or party follows).
+int PcHubFriendsFetch(void);
+int PcHubPartyFetch(void);
+int PcHubRecentFetch(void);
+int PcHubFriendAdd(const char* name);
+int PcHubFriendAccept(const char* name);
+int PcHubFriendDecline(const char* name);
+int PcHubFriendCancel(const char* name);
+int PcHubFriendRemove(const char* name);
+int PcHubFriendJoin(const char* name);
+int PcHubBlock(const char* name);
+int PcHubUnblock(const char* name);
+/** PUT /v1/me/social: @p requests PcHubRequestsFrom, @p appearOffline, @p partyOpen (-1 each: kept). */
+int PcHubSocialPrefs(int requests, int appearOffline, int partyOpen);
+int PcHubPartyInvite(const char* name);
+/** A lobby invite to friend @p name (your lobby's; any member). */
+int PcHubLobbyInvite(const char* name);
+int PcHubInviteAccept(const char* id);
+int PcHubInviteDecline(const char* id);
+int PcHubPartyLeave(void);
+int PcHubPartyKick(const char* name);
+int PcHubPartyPromote(const char* name);
+/** The retail Setup Character / Change rider screens (4.8): "customizing" while @p busy; sent only on a change and
+ *  only with social on. */
+void PcHubSetBusy(bool busy);
+/**
+ * A screen's own immediate toast (a refusal, "Search cancelled"): shown at once, as PcUiToast; a social or result
+ * toast of the queue that showed under a second and a half goes back to the queue's front (so nothing is lost).
+ */
+void PcHubToastNow(const char* text, int tone);
+/** Round S3: the Play tab drew this frame (its banner shows invites: no invite toast while it does). */
+void PcHubSocialPlayShown(void);
+/** Round S3: a lobby screen is up (@p in) or gone: an invite's toast adds "Answer in the hub". */
+void PcHubSocialInLobby(bool in);
 
 /** Round H7: 1 when the lobby code is hidden (the lobby's Show / Hide; pc/hub.txt's code_hidden, every start). */
 int PcHubCodeHidden(void);

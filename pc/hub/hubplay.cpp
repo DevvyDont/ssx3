@@ -20,8 +20,10 @@
 //     tiles of 293), Match options under Quick Match, Create lobby and Join lobby share a row; the Ranked tile (the
 //     ladder and your rank, the level gate's lock, the cooldown, a search's counts and window, the early start)
 //     opens the ladder choice (Race or Showoff); the unranked offer's dialog; the Profile tab is the Profile view
-//     (pc/hub/hubprofile.cpp), and open:rider:NAME (tests) another rider's profile sheet; round R3b: open:banner
-//     (tests) draws a stand-in for S3's invite banner (70 high) under the row, for the column's worst case in frames;
+//     (pc/hub/hubprofile.cpp), and open:rider:NAME (tests) another rider's profile sheet;
+//   - round S3 (SOCIAL.md 6.1-6.3, 14; HUB.md section 55): the Friends tab (pc/hub/hubsocial.cpp), the invite banner
+//     in R3b's place under the row (70 high), the party card above Online now, the tiles by party size (a member's
+//     disabled with the words, a party of 2 the Ranked duo), the party in the hero shot;
 //   - Back (Triangle / Y / Esc): closes the sheet, else Play from the other tabs, else the main menu (a search is
 //     cancelled; UX3's dialog will ask first).
 // Match found, Create lobby and Join lobby open round UX4's pc/ui screens (pc/hub/hublobby.cpp).
@@ -59,8 +61,8 @@ namespace {
 
 /** The page's id: the PS2's online menu (cFECustom::getPrevState(9) builds the main menu offline), as H1's hub. */
 const int kPageId = 9;
-const char* const kTabs[] = {"Play", "Riders", "Records", "Profile"};
-enum { kTabPlay, kTabRiders, kTabRecords, kTabProfile, kTabCount };
+const char* const kTabs[] = {"Play", "Riders", "Records", "Friends", "Profile"};
+enum { kTabPlay, kTabRiders, kTabRecords, kTabFriends, kTabProfile, kTabCount };   // round S3: Friends (social on)
 /** The dialog up (PcUiDialog). */
 enum { kDlgNone, kDlgLeave, kDlgError, kDlgSignOut, kDlgUnranked };
 const char* const kPools[] = {"Any track", "SSX 3 only", "Track Packs"};
@@ -91,7 +93,8 @@ void Go(cUIState* from, cUIState* next)
 /** The online hub on pc/ui (see the file comment). */
 struct cPCHubPlay : public cFEState {
     cPCHubPlay(cUIEngine* engine, int focus)
-        : cFEState(engine), mTab(focus == 3 ? kTabRiders : kTabPlay), mSheet(false), mKeyboard(0), mRefocus(false),
+        : cFEState(engine), mTab(focus == 3 ? kTabRiders : kTabPlay), mSheet(false), mKeyboard(0),
+          mKeyboardFriend(false), mRefocus(false),
           mLeaving(false), mLeaveFrame(0), mFrames(0), mCreateReq(0), mJoinReq(0), mStatusReq(0), mDialog(kDlgNone),
           mGrab(-1), mFocused(0), mFocusRank(-1), mSwapRank(-1), mSwapFrame(0)
     {
@@ -214,7 +217,8 @@ struct cPCHubPlay : public cFEState {
             PcUiBegin();
             static const int kPaste[] = {kPcUiAlt};
             static const char* const kPasteLabel[] = {"Paste"};
-            PcUiPromptBar("On a keyboard, Ctrl+V pastes a code.", kPaste, kPasteLabel, 1);
+            PcUiPromptBar(mKeyboardFriend ? "Type the rider name of the friend to add. Ctrl+V pastes it."
+                          : "On a keyboard, Ctrl+V pastes a code.", kPaste, kPasteLabel, 1);
             if (PcUiTake(kPcUiAlt))
                 PlatTextPaste();                    // the bar's Paste clicked (a pad's Square: pc/textentry)
             PcUiEnd();
@@ -231,6 +235,13 @@ struct cPCHubPlay : public cFEState {
         cKeyboardPopup* kb = mKeyboard;
         PcTextEntryRulesEnd(kb);                    // round UX2: its rules end with it
         mKeyboard = 0;
+        if (mKeyboardFriend) {                      // round S3: Add friend's rider name
+            mKeyboardFriend = false;
+            if (kb && event == cUIState::kONKEYBOARDEND && kb->mbAcceptText)
+                PcHubFriendsTyped(kb->mszEditString);
+            HostLog("hub", "ui: friends: add friend's keyboard %s", kb && kb->mbAcceptText ? "done" : "cancelled");
+            return;
+        }
         mRefocus = true;                            // back on Join lobby at the next build (pc/ui saw no items)
         if (!kb || event != cUIState::kONKEYBOARDEND || !kb->mbAcceptText) {
             HostLog("hub", "ui: the code's keyboard: cancelled");
@@ -240,7 +251,7 @@ struct cPCHubPlay : public cFEState {
         snprintf(mCode, sizeof mCode, "%s", kb->mszEditString);     // kept for the next try
         if (!PcHubCodeFrom(mCode, code)) {
             sound(cUISoundInterface::kMenuError);
-            PcUiToast("A lobby code has six letters and digits.", kPcUiToneBad);
+            PcHubToastNow("A lobby code has six letters and digits.", kPcUiToneBad);
             HostLog("hub", "ui: the code's keyboard: not a code (%d characters)", (int)strlen(mCode));
             return;
         }
@@ -381,7 +392,7 @@ struct cPCHubPlay : public cFEState {
     {
         if (PcHubGetQueue().state == kPcHubQueueSearching) {    // (round R3: a ranked search's too)
             PcHubQueueCancel();
-            PcUiToast("Search cancelled", kPcUiToneInfo);
+            PcHubToastNow("Search cancelled", kPcUiToneInfo);
             HostLog("hub", "ui: %s cancelled", PcHubGetQueue().ranked ? "ranked search" : "quick match");
         } else {
             PcHubQueueStart(PcHubGetQueueChoices());
@@ -402,19 +413,42 @@ struct cPCHubPlay : public cFEState {
         PcUiSlantBox(tip, 0xFF3886FFu, 0xFF0F53E9u, 50.0f / h);
         PcUiText(safe.x + slide, top + 0.5f * h - 0.5f * 54.0f + 2.0f, 54.0f, kPcUiWhite, "Online", kPcUiShadow);
         float x = plateR + 30.0f, cy = top + 0.5f * h;
-        x += PcUiGlyph(x, cy, 40.0f, kPcUiTabPrev, in) + 16.0f;
+        // round S3: the Friends tab (social on) with its count; where the count would reach the ping chip (4:3), a
+        // dot in its place (SOCIAL.md 6.1)
+        bool social = PcHubSocialOn() != 0;
+        char friends[24];
+        PcHubFriendsTabLabel(friends, sizeof friends, false);
+        float tabsW = PcUiGlyphWidth(40.0f, kPcUiTabPrev) + 16.0f + PcUiGlyphWidth(40.0f, kPcUiTabNext);
+        for (int i = 0; i < kTabCount; i++)
+            if (i != kTabFriends || social)
+                tabsW += PcUiTextWidth(34.0f, i == kTabFriends ? friends : kTabs[i]) + 26.0f;
+        bool dot = social && PcHubFriendsWaiting() > 0 && x + tabsW > PingLeft(safe) - 16.0f;
+        if (dot) {
+            tabsW -= PcUiTextWidth(34.0f, friends) - PcUiTextWidth(34.0f, "Friends") - 18.0f;
+            PcHubFriendsTabLabel(friends, sizeof friends, true);
+        }
+        // five tabs at 4:3: the row's font and gaps shrink until it clears the ping chip (down to 80 %)
+        float fit = (PingLeft(safe) - 16.0f - x) / tabsW;
+        fit = fit > 1.0f ? 1.0f : fit < 0.8f ? 0.8f : fit;
+        const float ts = 34.0f * fit, gap = 26.0f * fit;
+        x += PcUiGlyph(x, cy, 40.0f, kPcUiTabPrev, in) + 16.0f * fit;
         for (int i = 0; i < kTabCount; i++) {
-            float w = PcUiTextWidth(34.0f, kTabs[i]);
+            if (i == kTabFriends && !social)
+                continue;
+            const char* label = i == kTabFriends ? friends : kTabs[i];
+            float w = PcUiTextWidth(ts, label);
             PcUiRect hit = {x - 6.0f, cy - 30.0f, w + 12.0f, 60.0f};
             if (PcUiClicked(hit) && i != mTab)
                 setTab(i);
             unsigned int c = i == mTab ? kPcUiWhite : PcUiAlpha(0xFFFDF8EEu, 0.72f);
-            PcUiText(x, cy - 0.5f * 34.0f - 2.0f, 34.0f, PcUiAlpha(c, in), kTabs[i], kPcUiBold | kPcUiShadow);
+            PcUiText(x, cy - 0.5f * ts - 2.0f, ts, PcUiAlpha(c, in), label, kPcUiBold | kPcUiShadow);
+            if (i == kTabFriends && dot)
+                PcUiCircle(x + w + 7.0f, cy - 14.0f, 5.0f, PcUiAlpha(kPcUiOrange, in), 0, 0.0f);
             if (i == mTab) {
                 PcUiRect line = {x, cy + 22.0f, w, 5.0f};
                 PcUiBox(line, kPcUiOrange, kPcUiOrange, false, 0.0f, 0, 0.0f);
             }
-            x += w + 26.0f;
+            x += w + gap + (i == kTabFriends && dot ? 12.0f : 0.0f);
         }
         x += PcUiGlyph(x - 10.0f, cy, 40.0f, kPcUiTabNext, in);
         // the chips at the top right: the region and ping, and you (not at 4:3, as the prototype)
@@ -447,10 +481,28 @@ struct cPCHubPlay : public cFEState {
         PcUiText(chip.x + 20.0f + 22.0f + 12.0f, chip.y + 26.0f - 13.0f, 23.0f, kPcUiWhite, ping, kPcUiBold);
     }
 
+    /** Round S3: the ping chip's left edge (the tabs' room at 4:3), as chrome() places it. */
+    static float PingLeft(const PcUiRect& safe)
+    {
+        const PcHubStatus& s = PcHubGetStatus();
+        const PcHubMe& me = PcHubGetMe();
+        float right = safe.x + safe.w;
+        char ping[48];
+        if (s.known && !s.error)
+            snprintf(ping, sizeof ping, "%s, %d ms", s.region[0] ? s.region : "Auto", s.pingMs);
+        else
+            snprintf(ping, sizeof ping, "%s", s.known ? "Offline" : "Connecting");
+        if (PcUiWidth() > 1500.0f && me.known)
+            right -= PcUiTextWidth(23.0f, me.name) + 40.0f + 40.0f + 16.0f + 12.0f;
+        return right - (PcUiTextWidth(23.0f, ping) + 40.0f + 22.0f + 12.0f);
+    }
+
     void setTab(int tab)
     {
         if (tab == mTab || mGrab >= 0)
             return;
+        if (((tab + kTabCount) % kTabCount) == kTabFriends && !PcHubSocialOn())
+            tab += tab < mTab ? -1 : 1;             // round S3: no Friends tab without social (the features gate)
         mTab = (tab + kTabCount) % kTabCount;
         mSheet = false;
         sound(cUISoundInterface::kMenuNavHorizontal);
@@ -581,6 +633,9 @@ struct cPCHubPlay : public cFEState {
         bool locked = me && (me->ranksKnown ? me->ranks[0].state == kPcHubRankLocked
                                             : me->level < kPcHubRankedGate);
         int cool = PcHubRankedCooldownS(), lad = rkSearching ? q.ladder : mRankedLadder;
+        int party = PcHubSocialOn() ? PcHubPartySize() : 1;     // round S3: your party's size (1: solo)
+        if (party == 2 && !rkSearching)
+            lad = kPcHubLadderRace;                 // a duo rides Race only
         char small[64], l1[64], l2[64], clock[16], help[200], rank[32];
         const char* lines[2] = {l1, l2};
         l1[0] = l2[0] = 0;
@@ -604,6 +659,20 @@ struct cPCHubPlay : public cFEState {
             snprintf(help, sizeof help, "Select cancels the ranked search. It shows how many riders it found, not "
                      "who.");
             state = "searching";
+        } else if (party >= 3) {                    // round S3 (SOCIAL.md 6.2): ranked takes solos and duos
+            snprintf(small, sizeof small, "PARTY OF %d", party);
+            snprintf(l1, sizeof l1, "Ranked Race takes duos");
+            snprintf(l2, sizeof l2, "Play Quick Match or a lobby");
+            snprintf(help, sizeof help, "Ranked Race takes duos: parties of 3 or more play Quick Match and lobbies.");
+            flags = kPcUiDisabled;
+            state = "party";
+        } else if (party == 2 && !PcHubPartyLeader()) {
+            snprintf(small, sizeof small, "Race  -  duo");
+            snprintf(l1, sizeof l1, "Your party leader");
+            snprintf(l2, sizeof l2, "starts the search");
+            snprintf(help, sizeof help, "Your party leader starts the search.");
+            flags = kPcUiDisabled;
+            state = "member";
         } else if (!me) {
             snprintf(small, sizeof small, "Race  -  Showoff");
             snprintf(l1, sizeof l1, "Reading your rank...");
@@ -631,8 +700,11 @@ struct cPCHubPlay : public cFEState {
         } else {
             RankText(me, lad, rank, sizeof rank);
             snprintf(small, sizeof small, "%s  -  %s", lad ? "Showoff" : "Race", rank);
-            snprintf(l1, sizeof l1, "Race or Showoff");
+            snprintf(l1, sizeof l1, "%s", party == 2 ? "Race with your duo" : "Race or Showoff");
             snprintf(l2, sizeof l2, "%s season", me->season[0] ? me->season : "This");
+            if (party == 2)
+                snprintf(help, sizeof help, "A ranked Race with a duo needs 4 riders in the queue. Select picks the "
+                         "ladder.");
             if (down || qmSearching) {
                 flags = kPcUiDisabled;
                 snprintf(help, sizeof help, "%s", down ? "Not available right now." : "Cancel the search first.");
@@ -707,26 +779,35 @@ struct cPCHubPlay : public cFEState {
             char id[8], rank[32];
             snprintf(id, sizeof id, "rl%d", l);
             PcUiRect row = {p.x + 34.0f, p.y + 160.0f + l * 128.0f, pw - 68.0f, 114.0f};
-            PcUiItemState st = PcUiItem(id, row, l == mRankedLadder ? kPcUiDefault : 0,
-                                        l ? "Ranked Showoff: a 1v1 trick event." : "Ranked Race: six riders.");
+            bool duo = PcHubSocialOn() && PcHubPartySize() == 2;    // round S3: a party of 2 rides Race as a duo
+            int rowFlags = (l == mRankedLadder || (duo && !l) ? kPcUiDefault : 0) | (duo && l ? kPcUiDisabled : 0);
+            PcUiItemState st = PcUiItem(id, row, rowFlags,
+                                        duo && l ? "Ranked Showoff is solo."
+                                        : duo ? "A ranked Race with a duo needs 4 riders in the queue."
+                                        : l ? "Ranked Showoff: a 1v1 trick event." : "Ranked Race: six riders.");
+            float ra = in * (duo && l ? 0.45f : 1.0f);
             PcUiRect shown = {row.x + 6.0f * st.focus, row.y, row.w, row.h};
-            PcUiBox(shown, PcUiAlpha(0x14FFFFFFu, in), PcUiAlpha(0x08FFFFFFu, in), false, -18.0f, 0, 0.0f);
-            PcUiFocusBox(shown, st.focus * in, st.shine, false);
-            PcUiText(shown.x + 26.0f, shown.y + 18.0f, 36.0f, PcUiAlpha(kPcUiWhite, in), kNames[l], kPcUiBold);
-            PcUiText(shown.x + 26.0f, shown.y + 66.0f, 20.0f, PcUiAlpha(kPcUiSoft, in), kSubs[l], 0);
+            PcUiBox(shown, PcUiAlpha(0x14FFFFFFu, ra), PcUiAlpha(0x08FFFFFFu, ra), false, -18.0f, 0, 0.0f);
+            PcUiFocusBox(shown, st.focus * in, st.shine, duo && l);
+            PcUiText(shown.x + 26.0f, shown.y + 18.0f, 36.0f, PcUiAlpha(kPcUiWhite, ra), kNames[l], kPcUiBold);
+            PcUiText(shown.x + 26.0f, shown.y + 66.0f, 20.0f, PcUiAlpha(kPcUiSoft, ra), kSubs[l], 0);
             RankText(me, l, rank, sizeof rank);
             float cw = PcHubUiRankChipWidth(rank, kPcHubNoChange);
-            PcHubUiRankChip(shown.x + shown.w - 26.0f - cw, shown.y + 34.0f, rank, kPcHubNoChange, in);
+            PcHubUiRankChip(shown.x + shown.w - 26.0f - cw, shown.y + 34.0f, rank, kPcHubNoChange, ra);
             if (st.activated) {
                 mRankedLadder = l;
                 mRanked = false;
                 sound(cUISoundInterface::kMenuSelect);
+                // round S3: a party of 2's leader searches as a duo: the service takes the partner from the party
                 mRankedReq = PcHubRankedStart(l, 0);
-                HostLog("hub", "ui: ranked: searching %s: request %d", l ? "showoff" : "race", mRankedReq);
+                HostLog("hub", "ui: ranked: searching %s%s: request %d", l ? "showoff" : "race",
+                        duo ? " (a duo: the party)" : "", mRankedReq);
             }
         }
         PcUiText(p.x + 34.0f, p.y + p.h - 46.0f, 18.0f, PcUiAlpha(kPcUiMuted, in),
-                 "Duos (two riders as one entry) come with parties.", 0);
+                 PcHubSocialOn() && PcHubPartySize() == 2 ? "With your party: a duo, two riders as one entry."
+                 : PcHubSocialOn() ? "Duos: a party of two searches Ranked Race together."
+                                   : "Duos (two riders as one entry) come with parties.", 0);
         if (PcUiTake(kPcUiBack) || PcUiTake(kPcUiOption)) {
             mRanked = false;
             sound(cUISoundInterface::kMenuCancel);
@@ -752,6 +833,15 @@ struct cPCHubPlay : public cFEState {
         sr.slot = 0;
         sr.you = true;
         PcUiRect frame = PcHubSceneHeroFrame(safe.x + 640.0f + 24.0f, safe.x + safe.w - 400.0f - 24.0f);
+        PcHubSceneRider party[kPcHubSlots];      // round S3: the party's riders around you (SOCIAL.md 6.2)
+        char sub[kPcHubSlots][48];
+        int n = PcHubSocialOn() ? PcHubPartyScene(party, sub, kPcHubSlots) : 0;
+        if (n >= 2) {                           // a tag that would show under the column or the right column: none
+            PcUiRect avoid[2] = {{safe.x, 150.0f, 640.0f, 1080.0f - 278.0f},
+                                 {safe.x + safe.w - 400.0f, 130.0f, 400.0f, 1080.0f - 258.0f}};
+            PcHubSceneHero(party, n, frame, -1, in, 140.0f, avoid, 2);
+            return;
+        }
         PcHubSceneHero(&sr, 1, frame, -1, in);
     }
 
@@ -817,8 +907,11 @@ struct cPCHubPlay : public cFEState {
         // column ends at about y 791, clear of the toasts' foot (948)
         const float half = 0.5f * (w - 14.0f), rowH = 172.8f, lobbyH = 127.2f;
         bool qmSearching = searching && !q.ranked, rkSearching = searching && q.ranked;
-        int qmFlags = kPcUiDefault | (down || rkSearching ? kPcUiDisabled : 0);
+        // round S3 (SOCIAL.md 6.2): a party member's tiles wait for the leader (the search's Cancel still works)
+        bool member = PcHubSocialOn() && PcHubInParty() && !PcHubPartyLeader();
+        int qmFlags = kPcUiDefault | (down || rkSearching || (member && !qmSearching) ? kPcUiDisabled : 0);
         const char* qmHelp = down ? "Not available right now."
+                             : member && !qmSearching ? "Your party leader starts the search."
                              : rkSearching ? "Cancel the ranked search first."
                              : qmSearching ? "Select cancels the search. You can keep browsing while it runs."
                              : !PcHubEventTrick(choice.mode)
@@ -846,6 +939,10 @@ struct cPCHubPlay : public cFEState {
             else
                 snprintf(small, sizeof small, "Race  -  6 riders");
             snprintf(body, sizeof body, "%s  -  Auto", kPools[choice.pool % 3]);
+            if (PcHubSocialOn() && PcHubInParty()) {    // round S3: the party's search (the leader's)
+                snprintf(small, sizeof small, "Party of %d", PcHubPartySize());
+                snprintf(body, sizeof body, "%s", member ? "The leader starts it" : "Find match");
+            }
         }
         halfTile("qm", x, y, half, rowH, small, "Quick Match", lines, qmFlags, qmHelp, &st, in,
                  qmSearching ? q.needed : 0, q.found);
@@ -864,22 +961,20 @@ struct cPCHubPlay : public cFEState {
         mRkSeen = rkSearching;
         rankedTile(x + half + 14.0f, y, half, rowH, down, qmSearching, rkSearching, in);
         y += rowH + 14.0f;
-        if (PcHubTestOpen("banner"))
-            sBannerStandIn = true;      // round R3b: SSX3_HUB_TEST's open:banner (frames: the column's worst case)
-        if (sBannerStandIn) {           // S3's invite banner's place (SOCIAL.md 6.3: 70 high), a stand-in until S3
-            PcUiRect r = {x, y, w, 70.0f};
-            PcUiPanel(r, in * 0.8f);
-            PcUiText(x + 24.0f, y + 12.0f, 22.0f, PcUiAlpha(kPcUiWhite, in), "Invite: a friend's lobby", kPcUiBold);
-            PcUiText(x + 24.0f, y + 40.0f, 18.0f, PcUiAlpha(kPcUiMuted, in), "S3's invite banner (a stand-in)", 0);
-            y += 70.0f + 14.0f;
+        bool over = mSheet || mKeyboard || mDialog || mRanked || PcHubProfileSheetShown() || PcHubSocialOverlayShown();
+        if (PcHubSocialOn()) {          // round S3: the invite banner (SOCIAL.md 6.3: the newest, 70 high)
+            float bh = PcHubInviteBanner(x, y, w, in, over);
+            if (bh > 0.0f)
+                y += bh + 14.0f;
         }
         // Match options: a small button that opens the sheet
         {
             float bw = PcUiTextWidth(23.0f, "Match options") + 44.0f + 30.0f;
             PcUiRect r = {x, y, bw, 52.0f};
-            PcUiItemState b = PcUiItem("mo", r, down ? kPcUiDisabled : 0,
-                                       "Mode, track pool and region for Quick Match.");
-            float a = in * (down ? 0.45f : 1.0f);
+            PcUiItemState b = PcUiItem("mo", r, down || member ? kPcUiDisabled : 0,
+                                       member ? "Your party leader picks the match options."
+                                              : "Mode, track pool and region for Quick Match.");
+            float a = in * (down || member ? 0.45f : 1.0f);
             PcUiRect shown = {r.x + 6.0f * b.focus, r.y, r.w, r.h};
             PcUiPanel(shown, a);
             PcUiFocusBox(shown, b.focus * in, b.shine, down);
@@ -891,8 +986,9 @@ struct cPCHubPlay : public cFEState {
                 openSheet();
             y += 52.0f + 14.0f;
         }
-        bool busy = down || searching;
-        const char* why = down ? "Not available right now." : "Cancel the search first.";
+        bool busy = down || searching || member;
+        const char* why = down ? "Not available right now." : searching ? "Cancel the search first."
+                          : "Your party leader makes the lobby.";
         const char* clLines[2] = {"Private, with a code", 0};
         halfTile("cl", x, y, half, lobbyH, 0, "Create lobby", clLines, busy ? kPcUiDisabled : 0,
                  busy ? why : "Host a private lobby and pick the tracks.", &st, in, 0, 0);
@@ -905,7 +1001,7 @@ struct cPCHubPlay : public cFEState {
             sound(cUISoundInterface::kMenuError);
         const char* jlLines[2] = {"A friend's code", 0};
         halfTile("jl", x + half + 14.0f, y, half, lobbyH, 0, "Join lobby", jlLines, busy ? kPcUiDisabled : 0,
-                 busy ? why
+                 member && !down && !searching ? "Leave your party to join another lobby." : busy ? why
                  : mCode[0] ? "Join with a 6-character code (yours is kept)."
                             : "Join with a 6-character code.",
                  &st, in, 0, 0);
@@ -928,6 +1024,14 @@ struct cPCHubPlay : public cFEState {
         float sideIn = mSheet ? in * (1.0f - PcUiAppear("sheet-over", 150.0f)) : in;
         char line[64];
         PcUiRect side = {sx, 140.0f, 400.0f, 0.0f};
+        if (PcHubSocialOn()) {          // round S3: the party card on top of the right column (SOCIAL.md 6.2)
+            float ph = PcHubPartyCard(sx, side.y, 400.0f, sideIn, over);
+            if (ph < 0.0f) {            // the alone tile's Invite: the Friends tab's online friends
+                ph = -ph;
+                setTab(kTabFriends);
+            }
+            side.y += ph + 14.0f;
+        }
         float ty = side.y + 20.0f;
         const char* news = s.known ? (s.message[0] ? s.message : "Track Packs tracks are in the Quick Match pool "
                                                                   "when all six riders have them.") : "Connecting...";
@@ -946,13 +1050,17 @@ struct cPCHubPlay : public cFEState {
             ty += 30.0f;
         }
         PcUiTextWrap(sx + 26.0f, ty + 8.0f, 400.0f - 52.0f, 22.0f, PcUiAlpha(kPcUiMuted, in), news, 0);
-        if (mSheet || mKeyboard || mDialog || mRanked || PcHubProfileSheetShown())
+        if (over)
             return;
+        if (member && !searching && PcUiTake(kPcUiAlt)) {   // round S3: the leader starts the party's search
+            sound(cUISoundInterface::kMenuError);
+            PcHubToastNow("Your party leader starts the search.", kPcUiToneInfo);
+        }
         if (!down && PcUiTake(kPcUiAlt)) {          // Square anywhere on the tab: Quick Match (or its cancel)
             sound(cUISoundInterface::kMenuSelect);
             startOrCancel();
         }
-        if (!down && PcUiTake(kPcUiOption))
+        if (!down && !member && PcUiTake(kPcUiOption))
             openSheet();
     }
 
@@ -1122,7 +1230,7 @@ struct cPCHubPlay : public cFEState {
         mGrab = -1;
         if (changed) {
             PcHubSetRiders(mWork);
-            PcUiToast("Order saved", kPcUiToneInfo);
+            PcHubToastNow("Order saved", kPcUiToneInfo);
         }
         sound(cUISoundInterface::kMenuSelect);
     }
@@ -1162,7 +1270,7 @@ struct cPCHubPlay : public cFEState {
         bool alt = PcUiTake(kPcUiAlt), opt = !alt && PcUiTake(kPcUiOption);
         if ((alt || opt) && PcHubGetQueue().state == kPcHubQueueSearching) {
             sound(cUISoundInterface::kMenuError);
-            PcUiToast(alt ? "Cancel the search to change a rider." : "Cancel the search to customize.",
+            PcHubToastNow(alt ? "Cancel the search to change a rider." : "Cancel the search to customize.",
                       kPcUiToneInfo);
         } else if (alt) {
             sound(cUISoundInterface::kMenuSelect);
@@ -1205,7 +1313,7 @@ struct cPCHubPlay : public cFEState {
                 if (searching)
                     PcHubQueueCancel();
                 PcHubSignOut();                     // the sign-in screen follows (onUpdate)
-                PcUiToast("Signed out", kPcUiToneInfo);
+                PcHubToastNow("Signed out", kPcUiToneInfo);
                 HostLog("hub", "ui: sign out");
             }
         } else if (mDialog == kDlgUnranked) {      // round R3: the unranked offer (RANKED.md 4.1)
@@ -1272,7 +1380,12 @@ struct cPCHubPlay : public cFEState {
         else if (!mLeaving)
             PcHubSceneHide();                       // (leaving: the next screen shows its own scene, or onLoseFocus)
         chrome(safe, in);
-        bool over = mSheet || mDialog || mRanked || PcHubProfileSheetShown();
+        PcHubSocialInLobby(false);                  // round S3: an invite's toast needs no "Answer in the hub" here
+        bool over = mSheet || mDialog || mRanked || PcHubProfileSheetShown() || PcHubSocialOverlayShown();
+        if (mTab == kTabFriends && !PcHubSocialOn())
+            setTab(kTabPlay);                       // round S3: the service turned social off (the features gate)
+        if (PcHubSocialTakeOpenFriends() && PcHubSocialOn())
+            setTab(kTabFriends);                    // the party card's Invite
         if (mTab == kTabPlay)
             play(safe, in);
         else if (mTab == kTabRiders)
@@ -1280,6 +1393,13 @@ struct cPCHubPlay : public cFEState {
         else if (mTab == kTabRecords) {             // round LB3: clear of the docked search (y 136 .. 188)
             PcUiRect area = {safe.x + (1.0f - in) * -60.0f, 198.0f, safe.w, 1080.0f - 128.0f - 12.0f - 198.0f};
             PcHubRecordsBuild(area, in, true);
+            docked(safe);
+        } else if (mTab == kTabFriends) {           // round S3: the Friends tab (pc/hub/hubsocial.cpp)
+            PcUiRect area = {safe.x + (1.0f - in) * -60.0f, 198.0f, safe.w, 1080.0f - 128.0f - 12.0f - 198.0f};
+            if (PcHubFriendsTab(area, in, over) == kPcHubFriendsKeyboard && !mKeyboard) {
+                mKeyboard = PcHubNameKeyboard(this, "");    // Add friend: a rider name on the game's keyboard
+                mKeyboardFriend = true;
+            }
             docked(safe);
         } else {                                    // round R3: the Profile view (pc/hub/hubprofile.cpp)
             PcUiRect area = {safe.x + (1.0f - in) * -60.0f, 198.0f, safe.w, 1080.0f - 128.0f - 12.0f - 198.0f};
@@ -1296,6 +1416,10 @@ struct cPCHubPlay : public cFEState {
             openRanked();                           // round R3: open:ranked, the ladder choice (frames)
         if (!over && PcHubTestOpen("profile"))
             setTab(kTabProfile);
+        if (!over && PcHubTestOpen("friends"))      // round S3: open:friends, open:social:WHAT (frames)
+            setTab(kTabFriends);
+        if (!over && PcHubTestOpenArg("social", arg, sizeof arg))
+            PcHubSocialTestOpen(arg);
         if (!over && PcHubTestOpen("records"))      // round LB3: SSX3_HUB_TEST's open:records / open:bests
             records(0);
         if (!over && PcHubTestOpen("bests"))
@@ -1305,6 +1429,7 @@ struct cPCHubPlay : public cFEState {
         if (mRanked)
             rankedSheet();                          // round R3
         PcHubProfileSheetBuild();                   // round R3: another rider's profile, when one is open
+        PcHubSocialOverlays();                      // round S3: the social sheets and dialogs, over all
         if (mDialog)
             dialog();
         if (!over && PcUiTake(kPcUiTabPrev))
@@ -1330,6 +1455,8 @@ struct cPCHubPlay : public cFEState {
         if (mDialog) {
             actions[n] = kPcUiBack, labels[n++] = mDialog == kDlgLeave || mDialog == kDlgSignOut ? "Stay"
                                                   : mDialog == kDlgUnranked ? "Keep searching" : "OK";
+        } else if (PcHubSocialOverlayShown()) {    // round S3
+            n = PcHubSocialOverlayPrompts(actions, labels, 5);
         } else if (PcHubProfileSheetShown()) {     // round R3
             n = PcHubProfileSheetPrompts(actions, labels, 5);
         } else if (mSheet || mRanked) {
@@ -1349,6 +1476,9 @@ struct cPCHubPlay : public cFEState {
         } else if (mTab == kTabRecords) {           // round LB3
             n = PcHubRecordsPrompts(actions, labels, 4);
             actions[n] = kPcUiBack, labels[n++] = "Play";
+        } else if (mTab == kTabFriends) {           // round S3
+            n = PcHubFriendsPrompts(actions, labels, 4);
+            actions[n] = kPcUiBack, labels[n++] = "Play";
         } else {                                    // round R3: the Profile tab's (Select, Order, Matches)
             n = PcHubProfileTabPrompts(actions, labels, 4);
             if (!PcHubProfileTabBack())
@@ -1362,6 +1492,7 @@ struct cPCHubPlay : public cFEState {
     int mTab;
     bool mSheet;
     cKeyboardPopup* mKeyboard;      ///< round H7: the game's keyboard up for a lobby code (0: none)
+    bool mKeyboardFriend;           ///< round S3: the keyboard is Add friend's (a rider name)
     bool mRefocus;                  ///< round H7: the keyboard closed: the next build focuses Join lobby
     bool mLeaving;
     int mLeaveFrame;
@@ -1378,7 +1509,6 @@ struct cPCHubPlay : public cFEState {
     char mRankedLogged[160];        ///< round R3: the Ranked tile's state as last logged
     bool mRkSeen;                   ///< round R3b: a ranked search was on at the last frame (its start moves focus)
     static int mRankedLadder;       ///< round R3: the ladder last picked (kept between visits)
-    static bool sBannerStandIn;     ///< round R3b: open:banner (tests): S3's invite banner's place, drawn as a stand-in
     char mDlgTitle[64];
     char mDlgBody[kPcHubTextMax];
     char mCode[kPcHubCodeLen + 2];  ///< the code typed last (with its dash; kept for the next try)
@@ -1391,7 +1521,6 @@ struct cPCHubPlay : public cFEState {
 };
 
 int cPCHubPlay::mRankedLadder = kPcHubLadderRace;
-bool cPCHubPlay::sBannerStandIn = false;
 
 } // namespace
 

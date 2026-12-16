@@ -490,7 +490,7 @@ enum { kItemMax = 64, kRequestMax = 32 };
 /** What the threads hand to pump(): a reply, or one model update. */
 struct Item {
     enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote, kAuth, kBoards,
-                kBoard, kBests, kProfile } kind;
+                kBoard, kBests, kProfile, kSocialMark, kPartyMark, kRecent } kind;
     PcHubRequest req;
     int error;
     char text[kPcHubTextMax];
@@ -509,6 +509,7 @@ struct Item {
         PcHubBoard board;
         PcHubBests bests;
         PcHubProfile profile;       ///< round R3 (smaller than PcHubBoards: the items keep their size)
+        PcHubRecent recent;         ///< round S3: Recent riders (the snapshot and the party ride in slots: markers)
     } u;
     int yesIds[kPcHubSlots];        ///< kVote: the accounts voting yes
     int yesCount;
@@ -532,6 +533,8 @@ int ErrorKind(int status, const char* word)
         {"partner_build", kPcHubDuoRefused}, {"partner_busy", kPcHubDuoRefused},
         {"partner_no_ranked", kPcHubDuoRefused},
         {"busy", kPcHubDuoRefused},         {"too_far", kPcHubDuoRefused},    {"solo_only", kPcHubDuoRefused},
+        {"gone", kPcHubGone},               {"social_off", kPcHubSocialOff},  {"rate_limited", kPcHubRateLimited},
+        {"party", kPcHubPartyRefused},      // round S3
     };
     for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)
         if (!strcmp(word, kWords[i].word))
@@ -539,7 +542,8 @@ int ErrorKind(int status, const char* word)
     if (status < 0)
         return kPcHubUnreachable;
     return status == 401 ? kPcHubSignedOut : status == 403 ? kPcHubBanned : status == 426 ? kPcHubOldBuild
-           : status == 404 ? kPcHubLobbyNotFound : status == 503 ? kPcHubMaintenance : kPcHubNotAllowed;
+           : status == 404 ? kPcHubLobbyNotFound : status == 503 ? kPcHubMaintenance : status == 410 ? kPcHubGone
+           : status == 429 ? kPcHubRateLimited : kPcHubNotAllowed;
 }
 
 struct HttpBackend : public PcHubBackend {
@@ -571,6 +575,18 @@ struct HttpBackend : public PcHubBackend {
      *  "boot": the service drops what the account was in before (a lobby or a search of a game that closed). */
     bool booted;
     char recordsTag[80];            ///< round LB3: the boards' index's last ETag (the worker's own)
+    /**
+     * Round S3 (SOCIAL.md 6.6, 7.3): the newest social snapshot and party in latest-wins slots (under mu), each with
+     * one small marker in the ring at most (never two pending), so a burst of presence can never push a race.results
+     * out of the ring. A marker the full ring drops clears its pending flag (the drop path); pump() hands over a slot
+     * that is fresh with no marker left too.
+     */
+    PcHubSocial* socialSlot;
+    PcHubParty* partySlot;
+    PcHubSocial* socialOut;         ///< pump()'s copy (main thread)
+    PcHubParty* partyOut;
+    bool socialFresh, socialMarked, partyFresh, partyMarked;
+    bool socialOn;                  ///< the last status named "social" (the stream's open fetches friends and party)
 
     HttpBackend(const char* address, const char* name)
         : port(0), threads(false), reqHead(0), reqCount(0), itemHead(0), itemCount(0), dev(false), nameSet(true),
@@ -601,6 +617,11 @@ struct HttpBackend : public PcHubBackend {
         authNow.state = dev || PcHubStoreLoad(service, refresh, sizeof refresh) ? kPcHubAuthChecking
                                                                                 : kPcHubAuthSignedOut;
         items = new Item[kItemMax];
+        socialSlot = new PcHubSocial;
+        partySlot = new PcHubParty;
+        socialOut = new PcHubSocial;
+        partyOut = new PcHubParty;
+        socialFresh = socialMarked = partyFresh = partyMarked = socialOn = false;
         pthread_mutex_init(&mu, NULL);
         pthread_cond_init(&cv, NULL);
     }
@@ -639,6 +660,7 @@ struct HttpBackend : public PcHubBackend {
         device[0] = 0;
         lobbyId = ticket = raceId = 0;
         session++;
+        socialFresh = partyFresh = false;   // round S3: no snapshot of this account's passed on after it
         setAuth(kPcHubAuthSignedOut, why, text);
     }
 
@@ -651,6 +673,10 @@ struct HttpBackend : public PcHubBackend {
     {
         if (itemCount == kItemMax) {
             HostLog("hub", "http: the event queue is full: the oldest dropped");
+            if (items[itemHead].kind == Item::kSocialMark)
+                socialMarked = false;       // round S3: the drop path (the slot is handed over without it)
+            else if (items[itemHead].kind == Item::kPartyMark)
+                partyMarked = false;
             itemHead = (itemHead + 1) % kItemMax;
             itemCount--;
         }
@@ -694,11 +720,16 @@ struct HttpBackend : public PcHubBackend {
             pthread_mutex_lock(&mu);
             if (!itemCount) {
                 pthread_mutex_unlock(&mu);
+                slotsLeft(out);             // round S3
                 return;
             }
             it = items[itemHead];
             itemHead = (itemHead + 1) % kItemMax;
             itemCount--;
+            if (it.kind == Item::kSocialMark || it.kind == Item::kPartyMark) {
+                takeSlot(it.kind == Item::kSocialMark, out);    // round S3 (unlocks mu)
+                continue;
+            }
             pthread_mutex_unlock(&mu);
             switch (it.kind) {
             case Item::kReply: out.reply(it.req, it.error, it.text); break;
@@ -716,7 +747,47 @@ struct HttpBackend : public PcHubBackend {
             case Item::kBoard: out.board(it.u.board); break;
             case Item::kBests: out.bests(it.u.bests); break;
             case Item::kProfile: out.profile(it.u.profile); break;
+            case Item::kRecent: out.recent(it.u.recent); break;
+            default: break;
             }
+        }
+    }
+
+    /**
+     * Round S3: the social (@p social) or party slot to the client, its marker consumed. Called under mu (from pump),
+     * unlocks it.
+     */
+    void takeSlot(bool social, PcHubSink& out)
+    {
+        bool fresh = social ? socialFresh : partyFresh;
+        if (social) {
+            socialMarked = socialFresh = false;
+            if (fresh)
+                *socialOut = *socialSlot;
+        } else {
+            partyMarked = partyFresh = false;
+            if (fresh)
+                *partyOut = *partySlot;
+        }
+        pthread_mutex_unlock(&mu);
+        if (fresh && social)
+            out.social(*socialOut);
+        else if (fresh)
+            out.party(*partyOut);
+    }
+
+    /** Round S3: a fresh slot whose marker the ring dropped is handed over at the pump's end. */
+    void slotsLeft(PcHubSink& out)
+    {
+        for (int k = 0; k < 2; k++) {
+            pthread_mutex_lock(&mu);
+            bool left = k == 0 ? socialFresh && !socialMarked : partyFresh && !partyMarked;
+            if (!left) {
+                pthread_mutex_unlock(&mu);
+                continue;
+            }
+            HostLog("hub", "http: the %s slot handed over without its marker (dropped)", k == 0 ? "social" : "party");
+            takeSlot(k == 0, out);
         }
     }
 
@@ -805,6 +876,11 @@ struct HttpBackend : public PcHubBackend {
         s.ridersOnline = d.num(on, "riders", 0);
         s.racesRunning = d.num(on, "races", 0);
         s.searching = d.num(on, "searching", 0);
+        int f = d.get(o, "features");       // round S3: "social" (SOCIAL.md 7.7) and the hub's instance
+        for (int c = d.at(f, 0); c >= 0; c = d.n[c].next)
+            s.social = s.social || (d.n[c].type == Node::kStr && !strcmp(d.n[c].str, "social"));
+        d.str(o, "instance", s.instance, sizeof s.instance);
+        socialOn = s.social;
     }
     void me(const Doc& d, int o)
     {
@@ -818,6 +894,9 @@ struct HttpBackend : public PcHubBackend {
         it.u.me.nameSet = nameSet = d.num(o, "name_set", 1) != 0;  // round H5 (a stub without it: named)
         d.str(o, "account", it.u.me.account, sizeof it.u.me.account);
         snprintf(it.text, sizeof it.text, "%s", it.u.me.name);
+        int pt = d.get(o, "party");         // round S3: your party (null: none; SOCIAL.md 7.2)
+        if (pt >= 0)
+            party(d, pt, "");
         int tracks = d.get(o, "tracks");   // round TO: the hub's Track Packs tracks (GET /v1/me, PUT /v1/me/tracks)
         if (tracks >= 0) {
             PcHubMe& m = it.u.me;
@@ -1357,6 +1436,158 @@ struct HttpBackend : public PcHubBackend {
             }
         }
     }
+    // ---- round S3: the social snapshot, the party, Recent riders (SOCIAL.md 7.2; latest-wins slots: 6.6) ----
+
+    /** A presence state's word as PcHubPresenceState. */
+    static int PresenceOf(const char* w)
+    {
+        return !strcmp(w, "hub") ? kPcHubPresHub : !strcmp(w, "searching") ? kPcHubPresSearching
+               : !strcmp(w, "lobby") ? kPcHubPresLobby : !strcmp(w, "racing") ? kPcHubPresRacing : kPcHubPresOffline;
+    }
+    /** A date's first ten characters ("2026-12-16") of string @p key of @p o into @p out (11). */
+    static void Date(const Doc& d, int o, const char* key, char* out)
+    {
+        char at[40];
+        d.str(o, key, at, sizeof at);
+        snprintf(out, 11, "%.10s", at);
+    }
+    /** GET /v1/friends' `social` (or friends.updated's) into the social slot and its marker. Under mu. */
+    void social(const Doc& d, int o)
+    {
+        if (o < 0 || d.n[o].type != Node::kObj)
+            return;
+        PcHubSocial& s = *socialSlot;
+        memset(&s, 0, sizeof s);
+        s.known = true;
+        for (int c = d.at(d.get(o, "friends"), 0); c >= 0 && s.friendCount < kPcHubFriendsMax; c = d.n[c].next) {
+            PcHubFriend& f = s.friends[s.friendCount++];
+            d.str(c, "name", f.name, sizeof f.name);
+            f.level = d.num(c, "level", 0);
+            Date(d, c, "since", f.since);
+            f.inParty = d.flag(c, "in_party");
+            f.invited = d.flag(c, "invited");
+            int pr = d.get(c, "presence");
+            char st[16];
+            d.str(pr, "state", st, sizeof st);
+            PcHubPresence& p = f.presence;
+            p.state = PresenceOf(st);
+            d.str(pr, "event", p.event, sizeof p.event);
+            d.str(pr, "format", p.format, sizeof p.format);
+            d.str(pr, "course", p.course, sizeof p.course);
+            p.riders = d.num(pr, "riders", 0);
+            p.of = d.num(pr, "of", 0);
+            p.ranked = d.flag(pr, "ranked");
+            p.party = d.num(pr, "party", 0);
+            p.joinable = d.flag(pr, "joinable");
+            d.str(pr, "why", p.why, sizeof p.why);
+        }
+        for (int c = d.at(d.get(o, "requests_in"), 0); c >= 0 && s.inCount < kPcHubRequestsInMax; c = d.n[c].next) {
+            PcHubRequestRow& r = s.in[s.inCount++];
+            d.str(c, "name", r.name, sizeof r.name);
+            r.level = d.num(c, "level", 0);
+            Date(d, c, "at", r.at);
+            r.quiet = d.flag(c, "quiet");
+        }
+        for (int c = d.at(d.get(o, "requests_out"), 0); c >= 0 && s.outCount < kPcHubRequestsOutMax;
+             c = d.n[c].next) {
+            PcHubRequestRow& r = s.out[s.outCount++];
+            d.str(c, "name", r.name, sizeof r.name);
+            Date(d, c, "at", r.at);
+        }
+        unsigned int now = PcHubNowMs();
+        for (int c = d.at(d.get(o, "invites"), 0); c >= 0 && s.inviteCount < kPcHubInvitesMax; c = d.n[c].next) {
+            PcHubInvite& v = s.invites[s.inviteCount++];
+            char kind[8];
+            d.str(c, "id", v.id, sizeof v.id);
+            d.str(c, "kind", kind, sizeof kind);
+            v.kind = !strcmp(kind, "lobby") ? kPcHubInviteLobby : kPcHubInviteParty;
+            d.str(c, "from", v.from, sizeof v.from);
+            v.expiresInMs = d.num(c, "expires_in_ms", 0);
+            v.expiresAt = now + (unsigned int)(v.expiresInMs > 0 ? v.expiresInMs : 0);
+            int x = d.get(c, v.kind == kPcHubInviteLobby ? "lobby" : "party");
+            v.riders = d.num(x, "riders", 0);
+            d.str(x, "event", v.event, sizeof v.event);
+            d.str(x, "format", v.format, sizeof v.format);
+            d.str(x, "course", v.course, sizeof v.course);
+        }
+        for (int c = d.at(d.get(o, "blocked"), 0); c >= 0 && s.blockedCount < kPcHubBlockedMax; c = d.n[c].next) {
+            PcHubBlockedRow& b = s.blocked[s.blockedCount++];
+            d.str(c, "name", b.name, sizeof b.name);
+            Date(d, c, "at", b.at);
+        }
+        int pf = d.get(o, "prefs");
+        char from[24];
+        d.str(pf, "requests", from, sizeof from);
+        s.requestsFrom = !strcmp(from, "nobody") ? kPcHubFromNobody
+                         : !strcmp(from, "friends_of_friends") ? kPcHubFromFriendsOfFriends : kPcHubFromAnyone;
+        s.appearOffline = d.flag(pf, "appear_offline");
+        s.partyOpen = d.num(pf, "party_open", 1) != 0;
+        int lim = d.get(o, "limits");
+        s.limitFriends = d.num(lim, "friends", kPcHubFriendsMax);
+        s.limitOut = d.num(lim, "requests_out", kPcHubRequestsOutMax);
+        socialFresh = true;
+        if (!socialMarked) {
+            push(Item::kSocialMark);        // (a full ring drops its oldest first: maybe our old marker)
+            socialMarked = true;
+        }
+    }
+    /** A `party` (null: none) with @p reason into the party slot and its marker. Under mu. */
+    void party(const Doc& d, int o, const char* reason)
+    {
+        PcHubParty& p = *partySlot;
+        char keep[kPcHubTextMax];           // a reason not passed on yet holds when a newer party brings none
+        snprintf(keep, sizeof keep, "%s", partyFresh && !reason[0] ? p.reason : reason);
+        memset(&p, 0, sizeof p);
+        p.known = true;
+        snprintf(p.reason, sizeof p.reason, "%s", keep);
+        if (o >= 0 && d.n[o].type == Node::kObj) {
+            p.in = true;
+            d.str(o, "leader", p.leader, sizeof p.leader);
+            p.open = d.flag(o, "open");
+            char st[16];
+            d.str(o, "state", st, sizeof st);
+            p.state = PresenceOf(st);
+            for (int c = d.at(d.get(o, "members"), 0); c >= 0 && p.count < kPcHubSlots; c = d.n[c].next) {
+                PcHubPartyMember& m = p.members[p.count++];
+                PcHubMember row;            // (the riders and looks as a lobby member's)
+                member(d, c, &row);
+                snprintf(m.name, sizeof m.name, "%s", row.name);
+                m.level = row.level;
+                m.riders = row.riders;
+                m.leader = d.flag(c, "leader");
+                m.you = d.flag(c, "you");
+                m.away = d.flag(c, "away");
+                d.str(c, "busy", m.busy, sizeof m.busy);
+            }
+        }
+        partyFresh = true;
+        if (!partyMarked) {
+            push(Item::kPartyMark);
+            partyMarked = true;
+        }
+    }
+    /** GET /v1/riders/recent's answer (status @p st) as an item. Under mu. */
+    void recent(const Doc& d, int st, bool json)
+    {
+        Item& it = push(Item::kRecent);
+        PcHubRecent& r = it.u.recent;
+        r.known = true;
+        char word[32] = "";
+        if (json)
+            d.str(0, "error", word, sizeof word);
+        r.error = st >= 200 && st < 300 ? kPcHubOk : ErrorKind(st, word);
+        for (int c = d.at(d.get(0, "riders"), 0); json && c >= 0 && r.count < kPcHubRecentMax; c = d.n[c].next) {
+            PcHubRecentRow& x = r.rows[r.count++];
+            d.str(c, "name", x.name, sizeof x.name);
+            x.level = d.num(c, "level", 0);
+            Date(d, c, "last_raced", x.lastRaced);
+            d.str(c, "course", x.course, sizeof x.course);
+            x.isFriend = d.flag(c, "friend");
+            x.sent = d.flag(c, "sent");
+            x.wantsYou = d.flag(c, "wants_you");
+            x.blocked = d.flag(c, "blocked");
+        }
+    }
     /** A reply's or an event's objects into the model, in a fixed order. Under mu. */
     void apply(const Doc& d, int root)
     {
@@ -1377,6 +1608,13 @@ struct HttpBackend : public PcHubBackend {
             vote(d, o);
         if ((o = d.get(root, "race")) >= 0)
             race(d, o);
+        if ((o = d.get(root, "social")) >= 0)      // round S3: friends.updated, a social call's snapshot
+            social(d, o);
+        if ((o = d.get(root, "party")) >= 0) {     // round S3: party.updated, a party call's, a join's
+            char why[kPcHubTextMax];
+            d.str(root, "reason", why, sizeof why);
+            party(d, o, why);
+        }
     }
 
     // ---- the worker ----
@@ -1711,7 +1949,9 @@ struct HttpBackend : public PcHubBackend {
         pthread_mutex_unlock(&mu);
         riders(r.riders, r.ubers, rid, sizeof rid);
         snprintf(body, sizeof body, "{}");
-        if (r.kind == kPcHubReqQueue || r.kind == kPcHubReqLobbyCreate || r.kind == kPcHubReqLobbyJoin) {
+        const char* nm = PcHubNameValid(r.name, 0, 0) ? r.name : "-";      // round S3: a rider's name in a call
+        if (r.kind == kPcHubReqQueue || r.kind == kPcHubReqLobbyCreate || r.kind == kPcHubReqLobbyJoin
+            || r.kind == kPcHubReqFriendJoin || r.kind == kPcHubReqInviteAccept) {
             // round H3: these carry the data hash (TOKENS.md 5): wait for it (the hub's first pump starts it), 30 s
             for (int i = 0; i < 600 && !__atomic_load_n(&gDataKnown, __ATOMIC_ACQUIRE); i++) {
 #ifdef _WIN32
@@ -1837,6 +2077,88 @@ struct HttpBackend : public PcHubBackend {
             snprintf(path, sizeof path, "/v1/me/tracks");
             snprintf(body, sizeof body, "{\"tracks\":{%s}}", r.tracks);
             break;
+        // round S3: friends, blocks, the party and invites (names keep to [A-Za-z0-9_-]: nothing to escape)
+        case kPcHubReqFriends: method = "GET", hasBody = false; snprintf(path, sizeof path, "/v1/friends"); break;
+        case kPcHubReqParty: method = "GET", hasBody = false; snprintf(path, sizeof path, "/v1/party"); break;
+        case kPcHubReqRecent:
+            method = "GET", hasBody = false;
+            snprintf(path, sizeof path, "/v1/riders/recent");
+            break;
+        case kPcHubReqFriendAdd:
+            snprintf(path, sizeof path, "/v1/friends/requests");
+            snprintf(body, sizeof body, "{\"name\":\"%s\"}", nm);
+            break;
+        case kPcHubReqFriendAccept: snprintf(path, sizeof path, "/v1/friends/requests/%s/accept", nm); break;
+        case kPcHubReqFriendDecline: snprintf(path, sizeof path, "/v1/friends/requests/%s/decline", nm); break;
+        case kPcHubReqFriendCancel:
+            method = "DELETE", hasBody = false;
+            snprintf(path, sizeof path, "/v1/friends/requests/%s", nm);
+            break;
+        case kPcHubReqFriendRemove:
+            method = "DELETE", hasBody = false;
+            snprintf(path, sizeof path, "/v1/friends/%s", nm);
+            break;
+        case kPcHubReqFriendJoin:
+            snprintf(path, sizeof path, "/v1/friends/%s/join", nm);
+            snprintf(body, sizeof body, "{\"riders\":%s}", rid);
+            break;
+        case kPcHubReqBlock:
+            snprintf(path, sizeof path, "/v1/blocks");
+            snprintf(body, sizeof body, "{\"name\":\"%s\"}", nm);
+            break;
+        case kPcHubReqUnblock:
+            method = "DELETE", hasBody = false;
+            snprintf(path, sizeof path, "/v1/blocks/%s", nm);
+            break;
+        case kPcHubReqSocialPrefs: {        // only what changes
+            static const char* const kFrom[3] = {"anyone", "friends_of_friends", "nobody"};
+            method = "PUT";
+            snprintf(path, sizeof path, "/v1/me/social");
+            int k = snprintf(body, sizeof body, "{");
+            if (r.prefs[0] >= 0 && r.prefs[0] < 3)
+                k += snprintf(body + k, sizeof body - k, "\"requests\":\"%s\"", kFrom[r.prefs[0]]);
+            if (r.prefs[1] >= 0)
+                k += snprintf(body + k, sizeof body - k, "%s\"appear_offline\":%s", k > 1 ? "," : "",
+                              r.prefs[1] ? "true" : "false");
+            if (r.prefs[2] >= 0)
+                k += snprintf(body + k, sizeof body - k, "%s\"party_open\":%s", k > 1 ? "," : "",
+                              r.prefs[2] ? "true" : "false");
+            snprintf(body + k, sizeof body - k, "}");
+            break;
+        }
+        case kPcHubReqPartyInvite:
+            snprintf(path, sizeof path, "/v1/party/invite");
+            snprintf(body, sizeof body, "{\"name\":\"%s\"}", nm);
+            break;
+        case kPcHubReqLobbyInvite:
+            snprintf(path, sizeof path, "/v1/lobbies/%d/invite", lid);
+            snprintf(body, sizeof body, "{\"name\":\"%s\"}", nm);
+            break;
+        case kPcHubReqInviteAccept:
+        case kPcHubReqInviteDecline: {      // (invite ids keep to letters and digits)
+            bool safe = r.invite[0] != 0;
+            for (const char* q = r.invite; *q; q++)
+                safe = safe && ((*q >= 'A' && *q <= 'Z') || (*q >= 'a' && *q <= 'z') || (*q >= '0' && *q <= '9'));
+            snprintf(path, sizeof path, "/v1/invites/%s/%s", safe ? r.invite : "-",
+                     r.kind == kPcHubReqInviteAccept ? "accept" : "decline");
+            if (r.kind == kPcHubReqInviteAccept)
+                snprintf(body, sizeof body, "{\"riders\":%s}", rid);
+            break;
+        }
+        case kPcHubReqPartyLeave: snprintf(path, sizeof path, "/v1/party/leave"); break;
+        case kPcHubReqPartyKick:
+            snprintf(path, sizeof path, "/v1/party/kick");
+            snprintf(body, sizeof body, "{\"name\":\"%s\"}", nm);
+            break;
+        case kPcHubReqPartyPromote:
+            snprintf(path, sizeof path, "/v1/party/promote");
+            snprintf(body, sizeof body, "{\"name\":\"%s\"}", nm);
+            break;
+        case kPcHubReqBusy:
+            method = "PUT";
+            snprintf(path, sizeof path, "/v1/me/busy");
+            snprintf(body, sizeof body, "{\"busy\":\"%s\"}", r.flag ? "customizing" : "");
+            break;
         default:
             snprintf(path, sizeof path, "/v1/unknown");
             break;
@@ -1873,6 +2195,8 @@ struct HttpBackend : public PcHubBackend {
             this->records(r, d);
         else if (json && st >= 200 && st < 300 && r.kind == kPcHubReqProfile)
             profile(d);                         // round R3
+        else if (r.kind == kPcHubReqRecent)
+            recent(d, st, json);                // round S3 (its refusal too: records off)
         else if (json && st >= 200 && st < 300)
             apply(d, 0);
         if (json && (r.kind == kPcHubReqNameCheck || r.kind == kPcHubReqSetName))
@@ -1938,9 +2262,9 @@ struct HttpBackend : public PcHubBackend {
             PcHubStoreForget();
             return false;
         }
-        if (!strcmp(type, "lobby.closed") || !strcmp(type, "lobby.kicked")) {
-            Item& it = push(Item::kGone);
-            it.u.goneType = type[6] == 'k' ? kPcHubLobbyKicked : kPcHubLobbyClosed;
+        if (!strcmp(type, "lobby.closed") || !strcmp(type, "lobby.kicked") || !strcmp(type, "lobby.left")) {
+            Item& it = push(Item::kGone);       // round S3: lobby.left, a party move or a time-out (a toast)
+            it.u.goneType = type[6] == 'k' ? kPcHubLobbyKicked : type[6] == 'l' ? kPcHubLobbyLeft : kPcHubLobbyClosed;
             d.str(0, "reason", it.text, sizeof it.text);
             lobbyId = 0;
         } else {
@@ -1968,14 +2292,18 @@ struct HttpBackend : public PcHubBackend {
             if (st == 200) {
                 if (drops)
                     HostLog("hub", "http: the event stream is back (drop %d): the status and you again", drops);
+                PcHubRequest r;
+                memset(&r, 0, sizeof r);
                 if (drops) {
-                    PcHubRequest r;
-                    memset(&r, 0, sizeof r);
                     r.kind = kPcHubReqStatus;
                     b->send(r);
                     r.kind = kPcHubReqMe;
                     b->send(r);
                 }
+                r.kind = kPcHubReqFriends;      // round S3 (SOCIAL.md 7.3): on every stream open, the snapshots
+                b->send(r);                     // (a hub without social answers 503 social_off: nothing changes)
+                r.kind = kPcHubReqParty;
+                b->send(r);
                 Buf line, data;
                 char type[32] = "message", buf[1024];
                 int k;

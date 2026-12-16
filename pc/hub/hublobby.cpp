@@ -491,6 +491,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     void onHubEvent(const PcHubEvent& ev)
     {
         switch (ev.type) {
+        case kPcHubLobbyLeft:           // round S3: a party move or a time-out: the toast says why (SOCIAL.md 6.4)
+            PcHubSocialClose();
+            PcHubSocialInLobby(false);
+            HostLog("hub", "ui: lobby left: %s", ev.text);
+            go(PcHubNewHub(mpEngine, 0));
+            break;
         case kPcHubLobbyClosed:
         case kPcHubLobbyKicked:
             mDialog = kDlgGone;
@@ -509,7 +515,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             // (round SJ: any refused start says why: the service's words, as "Showoff is a 1v1: exactly 2 riders.")
             if (ev.error && (ev.request == mReadyReq || ev.request == mStartReq || ev.kind == kPcHubReqLobbySettings
                              || ev.kind == kPcHubReqLobbyKick || ev.kind == kPcHubReqLobbyStart)) {
-                PcUiToast(ev.text[0] ? ev.text : PcHubErrorText(ev.error), kPcUiToneBad);
+                PcHubToastNow(ev.text[0] ? ev.text : PcHubErrorText(ev.error), kPcUiToneBad);
                 if (ev.kind == kPcHubReqLobbyStart)
                     HostLog("hub", "ui: lobby: start refused: %s", ev.text[0] ? ev.text : PcHubErrorText(ev.error));
             }
@@ -524,7 +530,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             if (ev.request == mRejoinReq && mRejoinReq) {
                 mRejoinReq = 0;             // round H6: a refused rejoin (the race is over): its words
                 if (ev.error)
-                    PcUiToast(ev.text[0] ? ev.text : "That event is over.", kPcUiToneBad);
+                    PcHubToastNow(ev.text[0] ? ev.text : "That event is over.", kPcUiToneBad);
             }
             break;
         default:
@@ -571,7 +577,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             || (free && PcUiTake(kPcUiTabPrev))) {
             bool ok = PlatClipboardSet(code) != 0;
             sound(ok ? cUISoundInterface::kMenuSelect : cUISoundInterface::kMenuError);
-            PcUiToast(ok ? "Code copied" : "The clipboard is not available here.", ok ? kPcUiToneInfo : kPcUiToneBad);
+            PcHubToastNow(ok ? "Code copied" : "The clipboard is not available here.",
+                          ok ? kPcUiToneInfo : kPcUiToneBad);
             HostLog("hub", "ui: lobby: the code %s", ok ? "copied" : "not copied (no clipboard)");
         }
         if (codeButton("chide", &bx, kPcUiTabNext, hidden ? "Show" : "Hide",
@@ -580,6 +587,20 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             PcHubSetCodeHidden(!hidden);
             sound(cUISoundInterface::kMenuSelect);
             HostLog("hub", "ui: lobby: the code %s (saved)", hidden ? "shown" : "hidden");
+        }
+        if (PcHubSocialOn() && host()) {    // round S3 (SOCIAL.md 4.5, 6.4): the host's visibility row
+            bool friends = l.settings.visibility != 0;
+            if (codeButton("cvis", &bx, kPcUiConfirm, friends ? "Friends can join" : "Code only",
+                           friends ? "Your friends can join from Friends; anyone with the code too. Select: code only."
+                                   : "Only riders with the code (or an invite) can join. Select: friends can join.",
+                           in) && free) {
+                PcHubLobbySettings s = l.settings;
+                s.visibility = friends ? 0 : 1;
+                PcHubLobbySetSettings(s);
+                PcHubSetLobbyChoices(s);    // (saved: pc/hub.txt's lobby line)
+                sound(cUISoundInterface::kMenuSelect);
+                HostLog("hub", "ui: lobby: visibility %s", friends ? "code only" : "friends can join");
+            }
         }
     }
 
@@ -1065,19 +1086,36 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     PcHubProfileSheetOpen(0, "the lobby's roster");
                     sound(cUISoundInterface::kMenuSelect);
                 } else if (st.activated) {          // round R3: the action sheet (SOCIAL.md 6.4; was Remove)
-                    mDialog = kDlgRider;
                     mKick = p.id;
                     mKickCan = h && !quick;
                     snprintf(mKickName, sizeof mKickName, "%s", p.name);
                     sound(cUISoundInterface::kMenuSelect);
                     HostLog("hub", "ui: lobby: the action sheet of %s (%s)", p.name,
                             mKickCan ? "Profile, Remove" : "Profile");
+                    if (PcHubSocialOn())    // round S3: with Invite to party and Add friend (pc/hub/hubsocial.cpp)
+                        PcHubSocialActions(p.name, 1u << kPcHubActProfile | (mKickCan ? 1u << kPcHubActRemoveLobby
+                                                                             : 0u), true);
+                    else
+                        mDialog = kDlgRider;
                 }
             } else if (showoff && i >= kPcHubShowoffRiders) {
                 PcUiText(row.x + 66.0f, row.y + 24.0f, 22.0f, PcUiAlpha(0x60F5D678u, in),
                          i == kPcHubShowoffRiders ? "Showoff is a 1v1" : "", 0);    // the slots a 1v1 does not use
             } else {
                 PcUiRect shown = row;
+                if (PcHubSocialOn() && !quick) {    // round S3 (SOCIAL.md 6.4): an open slot invites a friend
+                    char sid[8];
+                    snprintf(sid, sizeof sid, "os%d", i);
+                    PcUiItemState os = PcUiItem(sid, row, 0, "Select: invite a friend to this lobby.");
+                    shown.x += 6.0f * os.focus;
+                    PcUiFocusBox(shown, os.focus * in, os.shine, false);
+                    PcHubUiBadge(shown.x + shown.w - 16.0f - PcUiTextWidth(17.0f, "Invite a friend") - 24.0f,
+                                 shown.y + 0.5f * rowH, "Invite a friend", 0x40FFFFFFu, kPcUiWhite, in);
+                    if (os.activated) {
+                        sound(cUISoundInterface::kMenuSelect);
+                        PcHubInviteSheetOpen();
+                    }
+                }
                 PcUiBox(shown, 0, 0, false, 0.0f, PcUiAlpha(0x30F5D678u, in), 2.0f);
                 PcUiText(shown.x + 36.0f, shown.y + 22.0f, 30.0f, PcUiAlpha(0x80F5D678u, in), "+",
                          kPcUiAlignCentre | kPcUiBold);
@@ -1153,7 +1191,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             if (st.refused)
                 sound(cUISoundInterface::kMenuError);
             if (st.refused && !pair) {      // round SJ: why, in words (the button's label says it too)
-                PcUiToast("Showoff is a 1v1: it needs 2 riders. Pick Jam to ride alone.", kPcUiToneBad);
+                PcHubToastNow("Showoff is a 1v1: it needs 2 riders. Pick Jam to ride alone.", kPcUiToneBad);
                 HostLog("hub", "ui: lobby: start refused: Showoff needs 2 riders (the lobby has %d)", l.count);
             }
         } else {
@@ -1285,7 +1323,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         char toast[96], label[48];      // round HL2: the track with its event ("Much-2-Much  -  Big Air Showoff")
         snprintf(toast, sizeof toast, "%s  -  %s", s.track.title, PcHubModeLabel(s.track.type, mode, label,
                                                                                    sizeof label));
-        PcUiToast(toast, kPcUiToneInfo);
+        PcHubToastNow(toast, kPcUiToneInfo);
         char lines[160];
         PcHubRulesLines(s.rules, event, lines, sizeof lines);
         HostLog("hub", "ui: lobby: track %s, %s, mode %s (%s); rules: %s", s.track.title, PcHubEventName(event),
@@ -1422,7 +1460,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             }
             if (st.refused) {
                 sound(cUISoundInterface::kMenuError);
-                PcUiToast(lack[0] ? lack : why, kPcUiToneBad);
+                PcHubToastNow(lack[0] ? lack : why, kPcUiToneBad);
                 HostLog("hub", "ui: lobby: the track browser: %s refused: %s", t.title, lack[0] ? lack : why);
             }
             if (!seen)
@@ -1533,7 +1571,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             }
             if (st.refused) {
                 sound(cUISoundInterface::kMenuError);
-                PcUiToast(why, kPcUiToneBad);
+                PcHubToastNow(why, kPcUiToneBad);
                 HostLog("hub", "ui: lobby: the mode pop-out: %s refused: %s", PcHubModeName(m), why);
             }
         }
@@ -1745,7 +1783,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                         continue;
                     if (PcHubModePlayable(next, l.count, why, sizeof why))
                         break;
-                    PcUiToast(why, kPcUiToneBad);
+                    PcHubToastNow(why, kPcUiToneBad);
                 }
                 if (next == mode) {
                     sound(cUISoundInterface::kMenuError);
@@ -1905,6 +1943,14 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         else if (mSheet)
             sheet(in);
         PcHubProfileSheetBuild();       // round R3: a rider's profile (the roster's sheet, the results, a board)
+        PcHubSocialOverlays();          // round S3: the social sheets and dialogs (the action sheet, Invite a friend)
+        PcHubSocialInLobby(true);
+        if (PcHubSocialTaken() == kPcHubActRemoveLobby && !mDialog) {
+            mDialog = kDlgKick;         // round S3: the action sheet's Remove: UX4's Remove dialog, as before
+            sound(cUISoundInterface::kMenuSelect);
+        }
+        if (!mDialog && !mSheet && !PcHubSocialOverlayShown() && PcHubTestOpenArg("social", rider, sizeof rider))
+            PcHubSocialTestOpen(rider); // round S3: open:social:WHAT (frames)
         // the dialogs
         if (mDialog == kDlgLeave) {
             static const char* const kB[] = {"Stay", "Leave"};
@@ -1970,7 +2016,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         char why[200];
         int kind = 0;
         if (!mDialog && (kind = PcHubTakeRaceFailure(why, sizeof why)) == kPcHubFailEnded) {
-            PcUiToast("The host ended the match.", kPcUiToneInfo);  // round OL1b: no error: back in the lobby
+            PcHubToastNow("The host ended the match.", kPcUiToneInfo);  // round OL1b: no error: back in the lobby
             HostLog("hub", "ui: lobby: back after the host ended the match (%s)", why);
         } else if (kind) {
             PcHubRaceFailureText(kind, why, true, mGoneTitle, sizeof mGoneTitle, mGoneBody, sizeof mGoneBody);
@@ -1980,7 +2026,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             HostLog("hub", "ui: dialog: %s: %s", mGoneTitle, mGoneBody);
         }
         // the screen's own actions
-        if (!mDialog && !mSheet && !PcHubProfileSheetShown()) {
+        if (!mDialog && !mSheet && !PcHubProfileSheetShown() && !PcHubSocialOverlayShown()) {
             if (PcUiTake(kPcUiView)) {     // round HL2: the lobby <-> the last match
                 if (twoViews()) {
                     setView(mView == kViewLast ? kViewLobby : kViewLast, "Select");
@@ -2020,7 +2066,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         const char* labels[6];
         int n = 0;
         actions[n] = kPcUiConfirm, labels[n++] = "Select";
-        if (PcHubProfileSheetShown() && !mDialog) {    // round R3
+        if (PcHubSocialOverlayShown() && !mDialog) {   // round S3
+            n = PcHubSocialOverlayPrompts(actions, labels, 6);
+        } else if (PcHubProfileSheetShown() && !mDialog) {    // round R3
             n = PcHubProfileSheetPrompts(actions, labels, 6);
         } else if (mSheet == kSheetRecords) {  // round LB3: the board (Try again its only item)
             n = 0;

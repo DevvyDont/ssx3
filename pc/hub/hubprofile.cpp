@@ -662,7 +662,7 @@ void Column(View& v, const PcHubProfile& p, bool title, float x, float y, float 
             PcUiText(row.x + row.w - 12.0f, row.y + 11.0f, 17.0f, PcUiAlpha(kPcUiMuted, in), earn, kPcUiAlignRight);
         if (st.activated && own && !on) {
             PcHubProfileSetPrefs(-1, title ? e.id : 0, title ? 0 : e.id);
-            PcUiToast(title ? "Title shown on your profile" : "Frame shown on your profile", kPcUiToneInfo);
+            PcHubToastNow(title ? "Title shown on your profile" : "Frame shown on your profile", kPcUiToneInfo);
         }
         y += rowH;
     }
@@ -715,12 +715,12 @@ void Account(View& v, const PcHubProfile* p, const PcUiRect& r, float in)
         if (flip)
             PcUiText(vx - vw - 10.0f, shown.y + 20.0f, 25.0f, PcUiAlpha(0xCCFFFFFFu, a), "<", kPcUiAlignRight);
         if (i == 2 && (st.flip || st.activated)) {
-            PcUiToast("One region for now: Auto.", kPcUiToneInfo);
+            PcHubToastNow("One region for now: Auto.", kPcUiToneInfo);
         } else if (i == 3 && !dis && (st.flip || st.activated)) {
             PcHubProfileSetPrefs(hidden ? 0 : 1, 0, 0);
-            PcUiToast(hidden ? "Your stats show to everyone" : "Your stats are private now", kPcUiToneInfo);
+            PcHubToastNow(hidden ? "Your stats show to everyone" : "Your stats are private now", kPcUiToneInfo);
         } else if (i == 0 && st.activated) {
-            PcUiToast("Changing your name comes in a later update.", kPcUiToneInfo);
+            PcHubToastNow("Changing your name comes in a later update.", kPcUiToneInfo);
         } else if (i == 4 && st.activated) {
             v.action = kPcHubProfileSignOut;    // the hub asks first (UX1.md 2.2)
         }
@@ -932,7 +932,14 @@ int PcHubProfileSheetBuild(void)
     PcUiRect safe = PcUiSafe();
     float sw = safe.w < 1300.0f ? safe.w : 1300.0f;
     PcUiRect area = {0.5f * (w - sw), 120.0f + (1.0f - in) * 60.0f, sw, 940.0f - 120.0f};
+    bool social = PcHubSocialOn() && v.name[0] && PcHubRelationOf(v.name) != kPcHubRelYou;
+    if (social)                         // round S3 (SOCIAL.md 6.4): a row of social buttons under the sheet
+        area.h -= 72.0f;
     Build(v, v.name, area, false, in);
+    if (social) {
+        PcUiRect row = {area.x + area.w - 840.0f, area.y + area.h + 14.0f, 840.0f, 56.0f};
+        PcHubSocialButtons(v.name, row, in);
+    }
     bool back = Keys(v);
     if (!back && (PcUiTake(kPcUiBack) || PcUiTake(kPcUiOption))) {
         v.open = false;

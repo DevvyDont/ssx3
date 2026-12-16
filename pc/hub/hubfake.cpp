@@ -47,9 +47,17 @@
 //   profiles:KIND   round R3: the other riders' profiles: hidden (every rider keeps their stats private: the
 //                   service's way until RANKED.md R4's import), shown (every rider's stats show); the default: one
 //                   (snowcat) shows its stats, the others keep them private
+//   social[:KIND]   round S3: the service offers social (SOCIAL.md 6.6; without it, none: the features gate). The
+//                   default: friends kaori_s (in a joinable lobby), snowcat (racing), moby_fan (searching),
+//                   griffster (in the hub), jmac (offline); allegra22's request at 3 s, kaori_s's party invite at 6 s;
+//                   accepting it puts you in kaori_s's party, and kaori_s starts a Quick Match 4 s later. KIND:
+//                   empty (no friends: the empty state), full (40 made-up friends, requests, two invites, blocks:
+//                   the long list), lead (you lead a party of 2), member (you are in kaori_s's party of 2), six (you
+//                   lead a party of 6), invite (two invites at once: the banner's +1)
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "hub.h"
 #include "../../host/plat/hostlog.h"
@@ -77,7 +85,12 @@ enum Act {
     kActVoteClose,      ///< the vote's 20 s are up
     kActRecords,        ///< round LB3: a records read's answer (req)
     kActProfile,        ///< round R3: a profile read's answer (req)
-    kActDuoLeft         ///< round R3: ranked:duoleft: the duo's partner leaves the search
+    kActDuoLeft,        ///< round R3: ranked:duoleft: the duo's partner leaves the search
+    kActFriendRequest,  ///< round S3: a fake rider's friend request (arg: the fake rider)
+    kActInvite,         ///< round S3: a fake friend's invite (arg: the fake rider; error 1: a lobby invite)
+    kActPartyJoin,      ///< round S3: a fake friend you invited joins your party (arg: the fake rider)
+    kActLeaderQuick,    ///< round S3: your party's fake leader starts a Quick Match
+    kActRecent          ///< round S3: Recent riders' answer (req)
 };
 
 struct Action {
@@ -86,6 +99,7 @@ struct Action {
     int arg;
     int error;
     PcHubRequest req;
+    char text[96];                  ///< round S3: a reply's words ("": the error's)
 };
 
 /** The fake riders: names and ranked riders (character ids; Moby 0, Kaori 1, Allegra 2, Mac 3, Zoe 4, Griff 5,
@@ -174,6 +188,13 @@ struct FakeBackend : public PcHubBackend {
     unsigned int cooldownUntil;     ///< your ranked cooldown's end (now's clock; 0: none)
     bool rejoin;                    ///< round R3b (rejoin): the service says you are still in race 501
     PcHubRequest rankedReq;         ///< the ranked search's request (its ladder, its duo)
+    // round S3: social (social[:KIND])
+    int social;                     ///< 0: off (no "social" feature); else kSoc*
+    PcHubSocial* soc;               ///< your social snapshot (made up)
+    PcHubParty* party;              ///< your party (made up)
+    bool pushSocial, pushParty;     ///< changed: sent at the end of the pump
+    bool socialTimers;              ///< the invites and timers wait for the first pump
+    enum { kSocOn = 1, kSocEmpty, kSocFull, kSocLead, kSocMember, kSocSix, kSocInvite };
     enum { kRkCooldown = 1, kRkOff = 2, kRkPartner = 4, kRkOffer = 8, kRkDuoLeft = 16, kRkCalledOff = 32,
            kRkNoShow = 64, kRkDemote = 128, kRkPlaced = 256 };
 
@@ -207,6 +228,12 @@ struct FakeBackend : public PcHubBackend {
         placement = 3;
         cooldownUntil = 0;
         memset(&rankedReq, 0, sizeof rankedReq);
+        social = 0;
+        soc = new PcHubSocial;
+        party = new PcHubParty;
+        memset(soc, 0, sizeof *soc);
+        memset(party, 0, sizeof *party);
+        pushSocial = pushParty = socialTimers = false;
     }
 
     virtual const char* name() const { return "fake"; }
@@ -270,6 +297,16 @@ struct FakeBackend : public PcHubBackend {
                         rankedScript |= 1u << i, known = true;
                 if (!known)
                     HostLog("hub", "fake: unknown ranked kind \"%s\"", arg);
+            } else if (!strcmp(tok, "social")) {       // round S3
+                static const char* const kKinds[] = {"", "empty", "full", "lead", "member", "six", "invite"};
+                social = 0;
+                for (unsigned i = 0; i < sizeof kKinds / sizeof kKinds[0]; i++)
+                    if (!strcmp(arg, kKinds[i]))
+                        social = kSocOn + (int)i;
+                if (!social)
+                    HostLog("hub", "fake: unknown social kind \"%s\"", arg);
+                else
+                    socialStart();
             } else if (!strcmp(tok, "profiles")) {
                 profiles = !strcmp(arg, "hidden") ? 1 : !strcmp(arg, "shown") ? 2 : 0;
             } else if (!strcmp(tok, "error")) {
@@ -717,10 +754,434 @@ struct FakeBackend : public PcHubBackend {
         return 0;
     }
 
+    // ---- round S3: friends, parties and invites (social[:KIND]) ----
+
+    /** Fake rider @p fake's index by name, or -1. */
+    static int FakeOf(const char* name)
+    {
+        for (int i = 0; i < kNumFakes; i++)
+            if (!strcasecmp(kFakes[i].name, name))
+                return i;
+        return -1;
+    }
+    PcHubFriend* friendOf(const char* name)
+    {
+        for (int i = 0; i < soc->friendCount; i++)
+            if (!strcasecmp(soc->friends[i].name, name))
+                return &soc->friends[i];
+        return 0;
+    }
+    /** A friend @p name (level @p level) in presence @p state. @return it */
+    PcHubFriend& addFriend(const char* name, int level, int state)
+    {
+        PcHubFriend& f = soc->friends[soc->friendCount < kPcHubFriendsMax ? soc->friendCount++ : 0];
+        memset(&f, 0, sizeof f);
+        snprintf(f.name, sizeof f.name, "%s", name);
+        f.level = level;
+        snprintf(f.since, sizeof f.since, "2026-12-%02d", 1 + soc->friendCount % 15);
+        f.presence.state = state;
+        return f;
+    }
+    /** Presence: a lobby (@p course, @p event, riders of 6), joinable or with @p why. */
+    static void InLobby(PcHubFriend& f, const char* course, const char* event, int riders, const char* why)
+    {
+        f.presence.state = kPcHubPresLobby;
+        snprintf(f.presence.course, sizeof f.presence.course, "%s", course);
+        snprintf(f.presence.event, sizeof f.presence.event, "%s", event);
+        f.presence.riders = riders, f.presence.of = 6;
+        f.presence.joinable = !why;
+        snprintf(f.presence.why, sizeof f.presence.why, "%s", why ? why : "");
+    }
+    void addRequest(PcHubRequestRow* rows, int* count, int max, const char* name, int lvl)
+    {
+        if (*count >= max)
+            return;
+        PcHubRequestRow& r = rows[(*count)++];
+        memset(&r, 0, sizeof r);
+        snprintf(r.name, sizeof r.name, "%s", name);
+        r.level = lvl;
+        snprintf(r.at, sizeof r.at, "2026-12-16");
+    }
+    void addInvite(int fake, bool lobbyInvite)
+    {
+        if (soc->inviteCount >= kPcHubInvitesMax)
+            return;
+        memmove(&soc->invites[1], &soc->invites[0], sizeof soc->invites[0] * soc->inviteCount);   // newest first
+        soc->inviteCount++;
+        PcHubInvite& v = soc->invites[0];
+        memset(&v, 0, sizeof v);
+        snprintf(v.id, sizeof v.id, "INV%03d", ++codeSeed % 1000);
+        v.kind = lobbyInvite ? kPcHubInviteLobby : kPcHubInviteParty;
+        snprintf(v.from, sizeof v.from, "%s", kFakes[fake].name);
+        v.expiresInMs = 60000;
+        v.expiresAt = PcHubNowMs() + 60000u;
+        v.riders = lobbyInvite ? 3 : 1;
+        if (lobbyInvite) {
+            snprintf(v.event, sizeof v.event, "race");
+            snprintf(v.course, sizeof v.course, "Snow Jam");
+        }
+        pushSocial = true;
+    }
+    void dropInvite(int i)
+    {
+        memmove(&soc->invites[i], &soc->invites[i + 1], sizeof soc->invites[0] * (soc->inviteCount - i - 1));
+        soc->inviteCount--;
+    }
+    /** The made-up snapshot and party of social:KIND, and the timed request and invite (the default). */
+    void socialStart()
+    {
+        memset(soc, 0, sizeof *soc);
+        memset(party, 0, sizeof *party);
+        soc->known = party->known = true;
+        soc->partyOpen = true;
+        soc->limitFriends = kPcHubFriendsMax, soc->limitOut = kPcHubRequestsOutMax;
+        if (social != kSocEmpty) {
+            InLobby(addFriend("kaori_s", 12, kPcHubPresLobby), "Snow Jam", "race", 3, 0);
+            PcHubFriend& s = addFriend("snowcat", 27, kPcHubPresRacing);
+            snprintf(s.presence.course, sizeof s.presence.course, "Metro City");
+            snprintf(s.presence.event, sizeof s.presence.event, "race");
+            s.presence.riders = 4, s.presence.of = 6;
+            snprintf(s.presence.why, sizeof s.presence.why, "Their event is under way.");
+            PcHubFriend& m = addFriend("moby_fan", 7, kPcHubPresSearching);
+            snprintf(m.presence.event, sizeof m.presence.event, "race");
+            addFriend("griffster", 41, kPcHubPresHub);
+            addFriend("jmac", 6, kPcHubPresOffline);
+        }
+        if (social == kSocFull) {
+            static const char* const kMore[] = {"Zephyr", "Kestrel", "Nimbus", "Glacier", "Corvid", "Tundra",
+                                                "Vapor", "Sable", "Fjord", "Quartz", "Lumen", "Cinder", "Brisk",
+                                                "Halcyon", "Ember", "Drift", "Talon", "Aurora", "Basalt", "Cirrus",
+                                                "Dune", "Echo", "Flint", "Gale", "Haze", "Iris", "Juniper", "Kite",
+                                                "Lynx", "Moss", "Nova", "Onyx", "Pike", "Quill", "Raven"};
+            for (unsigned i = 0; i < sizeof kMore / sizeof kMore[0]; i++) {
+                PcHubFriend& f = addFriend(kMore[i], 3 + (int)i * 7 % 90, i % 4 == 0 ? kPcHubPresHub
+                                           : i % 4 == 1 ? kPcHubPresOffline : i % 4 == 2 ? kPcHubPresRacing
+                                           : kPcHubPresLobby);
+                if (f.presence.state == kPcHubPresLobby)
+                    InLobby(f, "Peak 3 Elysium Alps", "slopestyle", 6, "Their lobby is full.");
+                else if (f.presence.state == kPcHubPresRacing)
+                    snprintf(f.presence.course, sizeof f.presence.course, "Ruthless Ridge"),
+                        snprintf(f.presence.event, sizeof f.presence.event, "race"),
+                        snprintf(f.presence.why, sizeof f.presence.why, "Their event is under way.");
+            }
+            addRequest(soc->in, &soc->inCount, kPcHubRequestsInMax, "allegra22", 18);
+            addRequest(soc->in, &soc->inCount, kPcHubRequestsInMax, "Yarrow", 33);
+            addRequest(soc->out, &soc->outCount, kPcHubRequestsOutMax, "Thistle", 0);
+            addRequest(soc->out, &soc->outCount, kPcHubRequestsOutMax, "Umber", 0);
+            PcHubBlockedRow& b = soc->blocked[soc->blockedCount++];
+            snprintf(b.name, sizeof b.name, "Slate");
+            snprintf(b.at, sizeof b.at, "2026-12-10");
+        }
+        socialTimers = true;                    // (the invites and the timed ones at the first pump: its clock)
+        if (social == kSocLead || social == kSocMember || social == kSocSix)
+            partyOf(social == kSocMember ? 0 : -1, social == kSocSix ? 6 : 2);
+        pushSocial = pushParty = true;
+    }
+    /** The made-up invites and timers of social:KIND, at the first pump (the hub's clock). */
+    void socialTimed()
+    {
+        socialTimers = false;
+        if (social == kSocFull || social == kSocInvite) {
+            addInvite(4, true);                 // griffster's lobby, then kaori_s's party (newest first)
+            addInvite(0, false);
+        }
+        if (social == kSocOn) {
+            at(3000, kActFriendRequest, 5);     // allegra22
+            at(6000, kActInvite, 0);            // kaori_s's party
+        }
+    }
+    /** A party of @p n: fake rider @p leader leads (-1: you), you and the fake riders from kaori_s on. */
+    void partyOf(int leader, int n)
+    {
+        memset(party, 0, sizeof *party);
+        party->known = party->in = true;
+        party->open = soc->partyOpen;
+        party->state = kPcHubPresHub;
+        PcHubRiders mine = PcHubGetRiders();
+        for (int i = 0; i < n && i < kPcHubSlots; i++) {
+            PcHubPartyMember& m = party->members[party->count++];
+            int fake = leader >= 0 ? (i == 0 ? leader : i - 1) : i - 1;
+            bool you = leader >= 0 ? i == 1 : i == 0;
+            if (you) {
+                snprintf(m.name, sizeof m.name, "%s", kYouName);
+                m.level = level, m.riders = mine, m.you = true;
+            } else {
+                PcHubMember x = Member(fake);
+                snprintf(m.name, sizeof m.name, "%s", x.name);
+                m.level = x.level, m.riders = x.riders;
+            }
+            m.leader = i == 0;
+            if (!you && i == 3)
+                snprintf(m.busy, sizeof m.busy, "customizing");
+            if (!you && i == 4)
+                m.away = true;
+            PcHubFriend* f = friendOf(m.name);
+            if (f)
+                f->inParty = true;
+        }
+        snprintf(party->leader, sizeof party->leader, "%s", party->members[0].name);
+        pushParty = pushSocial = true;
+    }
+    void partyEnd(const char* reason)
+    {
+        for (int i = 0; i < soc->friendCount; i++)
+            soc->friends[i].inParty = false;
+        memset(party, 0, sizeof *party);
+        party->known = true;
+        snprintf(party->reason, sizeof party->reason, "%s", reason);
+        pushParty = pushSocial = true;
+    }
+    bool partyLeaderYou() const
+    {
+        return party->in && party->count >= 2 && party->members[0].you;
+    }
+    /** A social call's answer (SOCIAL.md 7.2's refusals in words where the Fake has them). */
+    void socialSend(const PcHubRequest& r)
+    {
+        int err = 0;
+        const char* why = 0;
+        PcHubFriend* f = friendOf(r.name);
+        switch (r.kind) {
+        case kPcHubReqFriends: pushSocial = true; break;
+        case kPcHubReqParty: pushParty = true; break;
+        case kPcHubReqRecent: at(300, kActRecent, 0, &r); return;
+        case kPcHubReqFriendAdd: {
+            bool waiting = false;
+            for (int i = 0; i < soc->inCount; i++)
+                waiting = waiting || !strcasecmp(soc->in[i].name, r.name);
+            if (f)
+                err = kPcHubNotAllowed, why = "You're already friends.";
+            else if (waiting)
+                return socialSend(Retyped(r, kPcHubReqFriendAccept));
+            else if (soc->outCount >= kPcHubRequestsOutMax)
+                err = kPcHubNotAllowed, why = "Ten requests are waiting: cancel one first.";
+            else if (!strcasecmp(r.name, "nobody_home"))
+                err = kPcHubLobbyNotFound, why = "No rider by that name.";
+            else
+                addRequest(soc->out, &soc->outCount, kPcHubRequestsOutMax, r.name, 0);
+            break;
+        }
+        case kPcHubReqFriendAccept:
+        case kPcHubReqFriendDecline:
+        case kPcHubReqFriendCancel: {
+            PcHubRequestRow* rows = r.kind == kPcHubReqFriendCancel ? soc->out : soc->in;
+            int* count = r.kind == kPcHubReqFriendCancel ? &soc->outCount : &soc->inCount;
+            int k = -1;
+            for (int i = 0; i < *count; i++)
+                if (!strcasecmp(rows[i].name, r.name))
+                    k = i;
+            if (k < 0) {
+                err = kPcHubNotAllowed, why = "That request is gone.";
+                break;
+            }
+            if (r.kind == kPcHubReqFriendAccept)
+                addFriend(rows[k].name, rows[k].level, kPcHubPresHub);
+            memmove(&rows[k], &rows[k + 1], sizeof rows[0] * (*count - k - 1));
+            (*count)--;
+            break;
+        }
+        case kPcHubReqFriendRemove:
+            if (f) {
+                int k = (int)(f - soc->friends);
+                memmove(f, f + 1, sizeof *f * (soc->friendCount - k - 1));
+                soc->friendCount--;
+            }
+            break;
+        case kPcHubReqBlock: {
+            if (f) {
+                int k = (int)(f - soc->friends);
+                memmove(f, f + 1, sizeof *f * (soc->friendCount - k - 1));
+                soc->friendCount--;
+            }
+            PcHubBlockedRow& b = soc->blocked[soc->blockedCount < kPcHubBlockedMax ? soc->blockedCount++ : 0];
+            snprintf(b.name, sizeof b.name, "%s", r.name);
+            snprintf(b.at, sizeof b.at, "2026-12-16");
+            break;
+        }
+        case kPcHubReqUnblock:
+            for (int i = 0; i < soc->blockedCount; i++)
+                if (!strcasecmp(soc->blocked[i].name, r.name)) {
+                    memmove(&soc->blocked[i], &soc->blocked[i + 1],
+                            sizeof soc->blocked[0] * (soc->blockedCount - i - 1));
+                    soc->blockedCount--;
+                    break;
+                }
+            break;
+        case kPcHubReqSocialPrefs:
+            if (r.prefs[0] >= 0)
+                soc->requestsFrom = r.prefs[0];
+            if (r.prefs[1] >= 0)
+                soc->appearOffline = r.prefs[1] != 0;
+            if (r.prefs[2] >= 0)
+                soc->partyOpen = party->open = r.prefs[2] != 0, pushParty = true;
+            break;
+        case kPcHubReqPartyInvite:
+            if (!f || f->presence.state == kPcHubPresOffline)
+                err = kPcHubNotAllowed, why = "Invite friends who are online.";
+            else if (party->in && party->count >= kPcHubSlots)
+                err = kPcHubLobbyFull, why = "The party is full.";
+            else if (party->in && party->count >= 2 && !partyLeaderYou())
+                err = kPcHubPartyRefused, why = "Your party leader invites.";
+            else {
+                f->invited = true;
+                if (FakeOf(r.name) >= 0)
+                    at(3000, kActPartyJoin, FakeOf(r.name));
+            }
+            break;
+        case kPcHubReqLobbyInvite:
+            if (lobby.state == kPcHubLobbyNone)
+                err = kPcHubNotAllowed, why = "You're not in a lobby.";
+            else if (!f || f->presence.state == kPcHubPresOffline)
+                err = kPcHubNotAllowed, why = "Invite friends who are online.";
+            else {
+                f->invited = true;
+                if (FakeOf(r.name) >= 0)
+                    at(3000, kActMemberJoin, FakeOf(r.name));
+            }
+            break;
+        case kPcHubReqInviteAccept:
+        case kPcHubReqInviteDecline: {
+            int k = -1;
+            for (int i = 0; i < soc->inviteCount; i++)
+                if (!strcmp(soc->invites[i].id, r.invite))
+                    k = i;
+            if (k < 0 || PcHubInviteLeftS(soc->invites[k]) <= 0) {
+                err = kPcHubGone, why = "That invite has expired.";
+                if (k >= 0)
+                    dropInvite(k);
+                break;
+            }
+            PcHubInvite v = soc->invites[k];
+            dropInvite(k);
+            if (r.kind == kPcHubReqInviteDecline)
+                break;
+            if (v.kind == kPcHubInviteLobby) {
+                PcHubRequest j = Retyped(r, kPcHubReqLobbyJoin);
+                snprintf(j.code, sizeof j.code, "FRND01");
+                send(j);
+                break;
+            }
+            partyOf(FakeOf(v.from) >= 0 ? FakeOf(v.from) : 0, 2);
+            snprintf(party->reason, sizeof party->reason, "You joined %s's party", v.from);
+            if (social == kSocOn)
+                at(4000, kActLeaderQuick, 0);
+            break;
+        }
+        case kPcHubReqFriendJoin:
+            if (!f || !f->presence.joinable) {
+                err = kPcHubNotAllowed, why = f && f->presence.why[0] ? f->presence.why : "Not open to join.";
+            } else if (f->presence.state == kPcHubPresLobby) {
+                PcHubRequest j = Retyped(r, kPcHubReqLobbyJoin);
+                snprintf(j.code, sizeof j.code, "FRND02");
+                send(j);
+                return;
+            } else {
+                partyOf(FakeOf(r.name) >= 0 ? FakeOf(r.name) : 0, 2);
+                snprintf(party->reason, sizeof party->reason, "You joined %s's party", r.name);
+            }
+            break;
+        case kPcHubReqPartyLeave:
+            if (!party->in)
+                err = kPcHubNotAllowed, why = "You're not in a party.";
+            else
+                partyEnd("You left the party");
+            drop(kActLeaderQuick);
+            break;
+        case kPcHubReqPartyKick:
+        case kPcHubReqPartyPromote: {
+            int k = -1;
+            for (int i = 0; i < party->count; i++)
+                if (!strcasecmp(party->members[i].name, r.name) && !party->members[i].you)
+                    k = i;
+            if (!partyLeaderYou() || k < 0) {
+                err = kPcHubPartyRefused, why = "Only your party's leader can do that.";
+                break;
+            }
+            char line[kPcHubTextMax];
+            if (r.kind == kPcHubReqPartyKick) {
+                PcHubFriend* g = friendOf(party->members[k].name);
+                if (g)
+                    g->inParty = false;
+                snprintf(line, sizeof line, "%s left the party", party->members[k].name);
+                memmove(&party->members[k], &party->members[k + 1], sizeof party->members[0] * (party->count - k - 1));
+                party->count--;
+                if (party->count < 2) {
+                    partyEnd("The party ended");
+                    break;
+                }
+            } else {
+                PcHubPartyMember lead = party->members[k];
+                party->members[k] = party->members[0];
+                party->members[0] = lead;
+                for (int i = 0; i < party->count; i++)
+                    party->members[i].leader = i == 0;
+                snprintf(party->leader, sizeof party->leader, "%s", lead.name);
+                snprintf(line, sizeof line, "%s leads the party now", lead.name);
+            }
+            snprintf(party->reason, sizeof party->reason, "%s", line);
+            pushParty = pushSocial = true;
+            break;
+        }
+        case kPcHubReqBusy:
+            break;
+        default:
+            err = kPcHubNotAllowed;
+            break;
+        }
+        if (!err)
+            pushSocial = true;
+        HostLog("hub", "fake: social call %d %s%s%s: %s", r.kind, r.name, r.invite[0] ? " " : "", r.invite,
+                err ? (why ? why : PcHubErrorText(err)) : "done");
+        at(200, kActReply, 0, &r, err);
+        if (why)
+            snprintf(actions[numActions - 1].text, sizeof actions[numActions - 1].text, "%s", why);
+    }
+    static PcHubRequest Retyped(const PcHubRequest& r, int kind)
+    {
+        PcHubRequest x = r;
+        x.kind = kind;
+        return x;
+    }
+    /** Recent riders: the fake riders who aren't your friends, and a few friends (made up). */
+    void recent(PcHubSink& out)
+    {
+        PcHubRecent rr;
+        memset(&rr, 0, sizeof rr);
+        rr.known = true;
+        for (int i = 0; i < kNumFakes && rr.count < kPcHubRecentMax; i++) {
+            PcHubRecentRow& x = rr.rows[rr.count++];
+            snprintf(x.name, sizeof x.name, "%s", kFakes[i].name);
+            x.level = kFakes[i].level;
+            snprintf(x.lastRaced, sizeof x.lastRaced, "2026-12-%02d", 16 - i);
+            snprintf(x.course, sizeof x.course, "%s", i % 2 ? "Metro City" : "Snow Jam");
+            x.isFriend = friendOf(x.name) != 0;
+            for (int k = 0; k < soc->outCount; k++)
+                x.sent = x.sent || !strcasecmp(soc->out[k].name, x.name);
+            for (int k = 0; k < soc->inCount; k++)
+                x.wantsYou = x.wantsYou || !strcasecmp(soc->in[k].name, x.name);
+            for (int k = 0; k < soc->blockedCount; k++)
+                x.blocked = x.blocked || !strcasecmp(soc->blocked[k].name, x.name);
+        }
+        out.recent(rr);
+    }
+
     // ---- requests ----
     virtual void send(const PcHubRequest& r)
     {
         HostLog("hub", "fake: request %d kind %d", r.id, r.kind);
+        if (r.kind >= kPcHubReqFriends && r.kind <= kPcHubReqBusy) {   // round S3
+            if (!social)
+                at(100, kActReply, 0, &r, kPcHubSocialOff);
+            else
+                socialSend(r);
+            return;
+        }
+        if (r.kind == kPcHubReqQueue && social && party->in && party->count >= 2 && !partyLeaderYou()) {
+            at(200, kActReply, 0, &r, kPcHubPartyRefused);      // round S3: the leader starts the search
+            snprintf(actions[numActions - 1].text, sizeof actions[numActions - 1].text,
+                     "Your party leader starts the search.");
+            return;
+        }
         switch (r.kind) {
         case kPcHubReqStatus:
             at(300, kActStatus, 0, &r);
@@ -733,6 +1194,19 @@ struct FakeBackend : public PcHubBackend {
             break;
         case kPcHubReqQueue:
             if (r.ranked) {                 // round R3: a ranked search (RANKED.md 4.1)
+                if (social && partyLeaderYou()) {   // round S3: a party's ranked search (SOCIAL.md 4.6)
+                    const char* no = r.ranked - 1 == kPcHubLadderShowoff ? "Ranked Showoff is solo."
+                                     : party->count > 2 ? "Ranked Race takes duos." : 0;
+                    if (no) {
+                        at(200, kActReply, 0, &r, kPcHubPartyRefused);
+                        snprintf(actions[numActions - 1].text, sizeof actions[numActions - 1].text, "%s", no);
+                        break;
+                    }
+                    PcHubRequest duo = r;   // a party of 2: a duo (the partner from the party)
+                    snprintf(duo.name, sizeof duo.name, "%s", party->members[1].name);
+                    rankedSearch(duo);
+                    break;
+                }
                 rankedSearch(r);
                 break;
             }
@@ -747,6 +1221,14 @@ struct FakeBackend : public PcHubBackend {
             queue.members[0] = You(r.riders);
             queue.members[0].order = 2;     // the first rider found was waiting before you (order 1)
             queue.count = queue.found = 1;
+            for (int i = 1; social && partyLeaderYou() && i < party->count; i++) {     // round S3: your party
+                queue.members[queue.count] = Member(FakeOf(party->members[i].name) < 0 ? 0
+                                                    : FakeOf(party->members[i].name));
+                queue.members[queue.count++].order = 2 + i;
+            }
+            queue.found = queue.count;
+            if (social && partyLeaderYou())
+                party->state = kPcHubPresSearching, pushParty = true;
             queue.aiFillInMs = fillAi ? fillAiMs : 60000;
             queueStart = now;
             at(200, kActReply, 0, &r);
@@ -1301,6 +1783,8 @@ struct FakeBackend : public PcHubBackend {
                     fillAiMs, everyMs, leaver, error, gone);
         }
         now = nowMs;
+        if (socialTimers)
+            socialTimed();
         for (;;) {
             int best = -1;
             for (int i = 0; i < numActions; i++)
@@ -1314,6 +1798,12 @@ struct FakeBackend : public PcHubBackend {
         }
         if (pushQueue)
             out.queue(queue), pushQueue = false;
+        if (pushSocial && social)           // round S3
+            out.social(*soc), pushSocial = false;
+        if (pushParty && social) {
+            out.party(*party), pushParty = false;
+            party->reason[0] = 0;
+        }
         if (pushLobby && lobby.state != kPcHubLobbyNone) {
             PcHubAssign(lobby.members, lobby.count);    // fork issue #54: each member's rider, as the hub's lobby_picks
             out.lobby(lobby), pushLobby = false;
@@ -1342,7 +1832,57 @@ struct FakeBackend : public PcHubBackend {
     {
         switch (a.act) {
         case kActReply:
-            out.reply(a.req, a.error, 0);
+            out.reply(a.req, a.error, a.text[0] ? a.text : 0);
+            break;
+        case kActFriendRequest:             // round S3
+            addRequest(soc->in, &soc->inCount, kPcHubRequestsInMax, kFakes[a.arg].name, kFakes[a.arg].level);
+            pushSocial = true;
+            break;
+        case kActInvite:
+            addInvite(a.arg, a.error != 0);
+            break;
+        case kActPartyJoin: {
+            PcHubFriend* f = friendOf(kFakes[a.arg].name);
+            if (f)
+                f->invited = false;
+            if (!party->in || party->count < 2)
+                partyOf(-1, 1);
+            if (party->count < kPcHubSlots) {
+                PcHubPartyMember& m = party->members[party->count++];
+                PcHubMember x = Member(a.arg);
+                memset(&m, 0, sizeof m);
+                snprintf(m.name, sizeof m.name, "%s", x.name);
+                m.level = x.level, m.riders = x.riders;
+                if (f)
+                    f->inParty = true;
+                snprintf(party->reason, sizeof party->reason, "%s joined the party", x.name);
+            }
+            pushParty = pushSocial = true;
+            break;
+        }
+        case kActLeaderQuick:
+            if (!party->in || party->count < 2 || partyLeaderYou() || queue.state != kPcHubQueueIdle)
+                break;
+            memset(&queue, 0, sizeof queue);
+            queue.state = kPcHubQueueSearching;
+            queue.ticket = ++ticket;
+            queue.needed = kPcHubSlots;
+            for (int i = 0; i < party->count && i < kPcHubSlots; i++) {
+                PcHubMember m = party->members[i].you ? You(PcHubGetRiders()) : Member(FakeOf(party->members[i].name));
+                m.order = i + 1;
+                queue.members[queue.count++] = m;
+            }
+            queue.found = queue.count;
+            queue.aiFillInMs = fillAi ? fillAiMs : 60000;
+            queueStart = now;
+            at(0, kActQueueTick, 0);
+            party->state = kPcHubPresSearching;
+            snprintf(party->reason, sizeof party->reason, "%s started a Quick Match", party->leader);
+            pushParty = pushQueue = true;
+            break;
+        case kActRecent:
+            recent(out);
+            out.reply(a.req, 0, 0);
             break;
         case kActStatus: {
             PcHubStatus s;
@@ -1356,6 +1896,8 @@ struct FakeBackend : public PcHubBackend {
             s.ridersOnline = fatal ? 0 : 37;
             s.racesRunning = fatal ? 0 : 4;
             s.searching = fatal ? 0 : 5;
+            s.social = social != 0;         // round S3: social:KIND offers it (the features gate)
+            snprintf(s.instance, sizeof s.instance, "fake5e3d00000001");
             if (error != kPcHubUnreachable)
                 out.status(s);
             out.reply(a.req, s.error, 0);
@@ -1372,6 +1914,7 @@ struct FakeBackend : public PcHubBackend {
                 m.nameSet = true;                           // round H5: the Fake is signed in, named
                 snprintf(m.account, sizeof m.account, "Test name");
                 out.me(m);
+                pushSocial = pushParty = social != 0;   // round S3: as the stream's open fetches them
             }
             out.reply(a.req, a.error ? a.error : error == kPcHubUnreachable ? error : 0, 0);
             break;

@@ -333,6 +333,7 @@ cUIState* PcHubCustomize(cUIEngine* engine, int rank, int from, unsigned char ct
     cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, 0, c, 0);
     HostLog("hub", "riders: customize %s (rank %d): Setup Character; player 1 rode %d", PcHubCharacterName(c),
             rank + 1, gCustom.before);
+    PcHubSetBusy(true);                 // round S3 (SOCIAL.md 4.8): the party sees "Customizing"
     return new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(engine, 0);
 }
 
@@ -360,6 +361,7 @@ int PcHubRidersPut(int rank, int c)
 int PcHubRidersReturn(int* rank, int* swapped)
 {
     gChange.state = 0;                  // the hub is up: no character select of ours is left on screen
+    PcHubSetBusy(false);                // round S3: back from Setup Character or character select
     *rank = gFocusRank, *swapped = gSwapRank;
     gFocusRank = gSwapRank = -1;
     return *rank >= 0;
@@ -368,6 +370,7 @@ int PcHubRidersReturn(int* rank, int* swapped)
 cUIState* PcHubChangeRider(cUIEngine* engine, int rank)
 {
     int c = PcHubGetRiders().rank[rank % kPcHubSlots].character;
+    PcHubSetBusy(true);                 // round S3 (SOCIAL.md 4.8): the party sees "Customizing"
     gChange.on = true;
     gChange.state = 0;
     gChange.rank = rank % kPcHubSlots;
@@ -433,7 +436,7 @@ void LeaveCharSelect(cFEStateCharSelect* state, int picked, bool wipe)
         else
             snprintf(line, sizeof line, "%s is your pick %d.", PcHubCharacterName(picked), gChange.rank + 1);
         gSwapRank = other >= 0 ? other : -1;
-        PcUiToast(line, kPcUiToneInfo);
+        PcHubToastNow(line, kPcUiToneInfo);
         HostLog("hub", "riders: change rider: %s", line);
     } else {
         HostLog("hub", "riders: change rider cancelled (pick %d stays %s)", gChange.rank + 1,

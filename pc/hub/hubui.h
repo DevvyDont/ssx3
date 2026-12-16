@@ -176,4 +176,67 @@ inline PcUiRect PcHubSceneHeroFrame(float left, float right)
 /** Ends the scene: its riders hidden, FE rider 1 handed back to player 2. A screen without the scene calls it. */
 void PcHubSceneHide(void);
 
+// ---- round S3: friends and parties on pc/ui (pc/hub/hubsocial.cpp; SOCIAL.md 6, HUB.md section 55) ----
+/** The action sheet's items (PcHubSocialActions' @p acts: 1 << each). */
+enum PcHubSocialAct {
+    kPcHubActProfile = 0,
+    kPcHubActRemoveLobby,       ///< the lobby host's Remove (the host acts on it: PcHubSocialTaken)
+    kPcHubActInviteParty,
+    kPcHubActInviteLobby,
+    kPcHubActAddFriend,
+    kPcHubActAccept,
+    kPcHubActRemoveFriend,      ///< (a confirm dialog first)
+    kPcHubActBlock,             ///< (a confirm dialog first)
+    kPcHubActUnblock,
+    kPcHubActPromote,           ///< the party leader's: make leader
+    kPcHubActKick,              ///< the party leader's: remove from the party (a confirm dialog first)
+    kPcHubActClose,
+    kPcHubSocialActs
+};
+/** PcHubFriendsTab's ask: open Add friend's keyboard (the screen owns the game's keyboard). */
+enum { kPcHubFriendsKeyboard = 1 };
+/** The Friends tab's label: "Friends", or "Friends 2" with requests and invites waiting (@p narrow: no count). */
+const char* PcHubFriendsTabLabel(char* out, int size, bool narrow);
+/** The requests and invites waiting (the tab's count). */
+int PcHubFriendsWaiting(void);
+/** The Friends tab in @p area (@p over: a sheet or dialog over it). @return kPcHubFriendsKeyboard or 0 */
+int PcHubFriendsTab(const PcUiRect& area, float in, bool over);
+/** Add friend's keyboard gave @p name: the request goes (an invalid name: a toast). */
+void PcHubFriendsTyped(const char* name);
+/** The Friends tab's prompt bar (before the screen's Back). @return how many */
+int PcHubFriendsPrompts(int* actions, const char** labels, int max);
+/** 1 while a social sheet or confirm dialog is up (the host's Back, tabs and Square wait). */
+int PcHubSocialOverlayShown(void);
+/** The social sheets and dialogs, over everything (each host calls it after its own sheets and the profile sheet). */
+void PcHubSocialOverlays(void);
+/** The overlays' prompt bar. @return how many */
+int PcHubSocialOverlayPrompts(int* actions, const char** labels, int max);
+/** Opens the action sheet about rider @p name: items @p acts, plus (@p withRider) the rider's social items. */
+void PcHubSocialActions(const char* name, unsigned int acts, bool withRider);
+/** The action the host acts on itself (kPcHubActRemoveLobby) chosen since the last call (-1: none); its rider:
+ *  PcHubSocialTakenName. */
+int PcHubSocialTaken(void);
+const char* PcHubSocialTakenName(void);
+/** The lobby's "Invite a friend" sheet (an open slot's Confirm). */
+void PcHubInviteSheetOpen(void);
+/** Asks "Leave the party?" (the overlays draw it). */
+void PcHubSocialLeaveParty(void);
+/** Closes any social sheet or dialog (a screen going away). */
+void PcHubSocialClose(void);
+/** The Play tab's party card at (@p x, @p y), @p w wide. @return its height (negative: the alone tile was activated:
+ *  the host opens the Friends tab) */
+float PcHubPartyCard(float x, float y, float w, float in, bool over);
+/** The Play tab's invite banner (the newest invite; 6.3). @return its height (70) or 0 (none) */
+float PcHubInviteBanner(float x, float y, float w, float in, bool over);
+/** The party's riders for the hero shot (you first; up to @p max), each with @p sub's line. @return how many */
+int PcHubPartyScene(PcHubSceneRider* out, char (*sub)[48], int max);
+/** The profile sheet's social buttons for rider @p name in @p row (Add friend, Invite to party, Block). */
+void PcHubSocialButtons(const char* name, const PcUiRect& row, float in);
+/** The party card's Invite asks for the Friends tab (PcHubSocialTakeOpenFriends: the hub takes it, once). */
+void PcHubSocialOpenFriends(void);
+int PcHubSocialTakeOpenFriends(void);
+/** SSX3_HUB_TEST's open:social:WHAT (recent, sent, blocked, settings, invite, actions:NAME, block:NAME, leave). */
+void PcHubSocialTestOpen(const char* what);
+
+
 #endif /* PC_HUB_HUBUI_H */
