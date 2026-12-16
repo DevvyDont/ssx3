@@ -5252,13 +5252,17 @@ def xp_race(race, riders, heats, ctxs, rankups=None):
     if race["outcome"] not in ("finished", "ended") or (race["board_why"] or "").startswith(XP_TEST_RACE):
         return []
     t = XP_TABLE
+    # round R5C: a ranked match's no-show (never connected by the go: the bot rode its slot from tick 0) was never in
+    # the match: not a human for the others' lines (the humans' multiplier, beat, win, the day's win), as the rating
+    # leaves it out (ranked_order); the bot riding its slot finished ahead of the 3 others in the loopback's check
+    absent = {r["slot"] for r in riders if r["account_id"] is not None and "no_show" in r.keys() and r["no_show"]}
     humans = [r for r in riders if r["account_id"] is not None]
-    n = max(int(race["humans"] or 0), len(humans))
+    n = max(int(race["humans"] or 0) - len(absent), len(humans) - len(absent))
     others = n - 1
     mult = (1.0 + t["humans_step"] * others if others else t["solo"]) * (t["ranked"] if race["ranked"] else 1.0)
     ended = race["outcome"] == "ended"          # the host's end: the minutes count, no finish lines (5.2)
     day = xp_day(race["ended_at"] or race["started_at"] or 0)
-    human_slots = {r["slot"] for r in humans} | set(range(n))
+    human_slots = ({r["slot"] for r in humans} | set(range(int(race["humans"] or 0)))) - absent
     by_slot = {}
     for h in heats:
         by_slot.setdefault(h["slot"], []).append(h)
@@ -5310,7 +5314,8 @@ def xp_race(race, riders, heats, ctxs, rankups=None):
         if done:
             add("match", t["match"] * mult)
         if done and others:
-            rivals = [x for x in riders if x["account_id"] is not None and x["slot"] != r["slot"]]
+            rivals = [x for x in riders if x["account_id"] is not None and x["slot"] != r["slot"]
+                      and x["slot"] not in absent]
             won = all(x["place"] is not None and r["place"] is not None and x["place"] > r["place"] for x in rivals)
             if day not in ctx.day_first:
                 ctx.day_first.add(day)
@@ -7706,6 +7711,15 @@ def ranked_self_test():  # noqa: C901
               set(e6) == {B.id, C.id, D.id} and res6[B.id]["ranked"]["rated"] is True and ns6 == 1
               and tuple(pa6) == ("no_show", -20, 300) and rating(A)["rp"] == rp_a - 20
               and row_of(res6[B.id], A)["ladder"] == {"no_show": True, "change": -20, "rp": rp_a - 20})
+        # round R5C: the no-show is no human for the others' XP: 3 humans (x1.2 x1.25), B beat 2 (C, D), not 3
+        with RECORDS.mu:
+            xb6 = {x[0]: x[1] for x in RECORDS.db.execute("SELECT reason, xp FROM xp_events WHERE run_key = ? AND "
+                                                          "account_id = ?", (r6.run_key, B.id))}
+            xa6 = RECORDS.db.execute("SELECT COUNT(*) FROM xp_events WHERE run_key = ? AND account_id = ?",
+                                     (r6.run_key, A.id)).fetchone()[0]
+        check("a no-show in a 4-human Race: no human in the others' XP (x1.2 x1.25; B beat 2) and no XP of its own",
+              xb6.get("ride") == 100 and xb6.get("beat") == 30 and xb6.get("win") == 25 and xb6.get("match") == 75
+              and xa6 == 0)
         # a 3-human Race with a no-show: called off, the others back at the front of the queue with their wait
         E.events = queue.Queue()
         S.queue[:] = [(F, 500.0)]
