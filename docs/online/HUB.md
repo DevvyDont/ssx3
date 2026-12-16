@@ -4233,3 +4233,42 @@ lobby | racing (the leader's), `members` [{name, level, riders, looks, leader, y
 
 ### 53.4 Checks (round S2)
 SOCIAL.md 13.
+
+## 55. S3: friends, parties and invites in the game (round S3, 2026-12-16; SOCIAL.md v2, built as its section 14)
+
+### 55.1 What the client reads and sends
+- At every event stream open: `GET /v1/friends` and `GET /v1/party`; `GET /v1/riders/recent` when the Recent riders
+  sheet opens. `friends.updated` {social} and `party.updated` {party, reason} replace the model; `lobby.left`
+  {reason} takes you to the hub with the reason as a toast. `GET /v1/me`'s `party` and the status's `features`
+  (`social`) and `instance` are read too.
+- The calls (each reply's `social` / `party` applied as an event would be): `POST /v1/friends/requests {name}`,
+  `.../requests/{name}/accept | decline`, `DELETE /v1/friends/requests/{name}`, `DELETE /v1/friends/{name}`, `POST
+  /v1/friends/{name}/join` (with the riders and the data hash, as a lobby join), `POST /v1/blocks {name}`, `DELETE
+  /v1/blocks/{name}`, `PUT /v1/me/social` (only what changed: requests, appear_offline, party_open), `POST
+  /v1/party/invite | leave | kick | promote`, `POST /v1/lobbies/{id}/invite {name}`, `POST /v1/invites/{id}/accept |
+  decline` (accept: with the riders and the data hash), `PUT /v1/me/busy {busy}`.
+- The errors' words: `gone` (410) -> kPcHubGone, `social_off` (503) -> kPcHubSocialOff, `rate_limited` (429) ->
+  kPcHubRateLimited, `party` (the queue's 409) -> kPcHubPartyRefused; the hub's message is shown as it comes.
+- Names are validated before they go into a path (R3's rule); invite ids letters and digits only.
+
+### 55.2 The model and the event ring
+`PcHubGetSocial()`, `PcHubGetParty()`, `PcHubGetRecent()` (pc/hub/hub.h), `PcHubSocialOn()`; the events
+kPcHubSocialChanged, kPcHubPartyChanged, kPcHubRecentChanged and kPcHubLobbyLeft. The HTTP back end's latest-wins
+slots (SOCIAL.md 14): one social and one party snapshot under its lock, one marker each in the ring of 32 at most, the
+drop path clearing the marker's flag, the drain handing over a slot whose marker was dropped.
+
+### 55.3 The screens
+SOCIAL.md 14: the Friends tab and its sheets (`pc/hub/hubsocial.cpp`), the party card and the banner on the Play tab,
+the tiles by party size, the lobby's action sheet, open slots and visibility button, the profile sheet's buttons.
+`pc/hub.txt`'s lobby line: `lobby MODE FORMAT VIS 1` (the 4th field its version; a 3-field line reads VIS 1).
+
+### 55.4 Tests
+- hubfake: `SSX3_ONLINE_FAKE=...,social[:empty|full|lead|member|six|invite]` (made-up riders only).
+- SSX3_HUB_TEST: friend:NAME, accept:NAME, invite:NAME, acceptinvite, joinfriend:NAME, block:NAME, unblock:NAME,
+  leaveparty, friends:N, party:N, busy:1 / busy:0; open:friends, open:social:recent | sent | blocked | settings |
+  invite | actions:NAME | block:NAME | leave (frame dumps).
+- `tools/online/social_check.sh --exe EXE --out DIR` (Linux loopback; its header lists the scenario) and
+  `hub_bots.py --you NAME`.
+
+### 55.5 Checks (round S3)
+SOCIAL.md 14.

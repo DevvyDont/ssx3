@@ -4,7 +4,8 @@
 
 Status: **design v2; S1 (the hub's friends and presence) built by round S1, 2026-12-16 (section 12); S2 (the hub's
 parties, invites and ranked duos) built by round S2, 2026-12-16 (section 13); S4 (the website's privacy paragraph
-and the export's `social` in the contract) built with round R4, 2026-12-16 (WEB.md 6.12); S3 not built.** Roadmap step 8
+and the export's `social` in the contract) built with round R4, 2026-12-16 (WEB.md 6.12); S3 (the game's
+friends, parties and invites) built by round S3, 2026-12-16 (section 14).** Roadmap step 8
 ("social"), pulled into the alpha's 0.9.0 by the user on 2026-12-16
 beside RANKED.md (ranked, rider levels, profiles); the user finds the system straightforward and welcomes questions.
 It covers friends, blocking, presence, parties that enter Quick Match, lobbies
@@ -815,7 +816,7 @@ ask.
 |---|---|---|---|
 | **S1** the hub: friends and presence | the social file (7.1: fsync, the retried save, orphans dropped at load), requests with the delivered flag, friendships, declines, blocks, prefs, limits (2.4), the name hold (7.2), Recent riders (a pre-route dispatch), presence (3.1) with the per-viewer joinable and why, the dirty set, the per-viewer snapshot and hash, held for racers and sent after `race.results`; appear offline's exclusions (3.3: `online.riders`, R2's early start count); `friends.updated`; the lobby join refusals; export, deletion, bans, `social` on the admin socket; `--social`; `features`, `instance` | M: ~750 lines of hub_stub.py + ~500 of tests | `--self-test`'s new social suite: each request path (crossing requests accept; a decline leaves the sender's Sent unchanged and keeps a re-send undelivered for 30 days; cancel; a re-send within 24 h raises no toast; expiry with a fake clock), the generic refusal for each receiver pref (identical body), "Unblock X first.", every limit and 429, remove; a block (friendship gone, the blocked side's request kept undelivered, no presence, joinable "Not open to join" per viewer, the lobby refusal both ways with the removal's and Code only's identical body, **and the two still matched together in Quick Match and in ranked**: Q-S2); the prefs (friends of friends, no one; appear offline: every social reply about the rider identical to an offline one, left out of `online.riders` and the early start count, as is to the party); each presence state (hub, searching with and without ranked, lobby joinable and not, racing, a member who quit the race reading Racing, Free Ride); coalescing (at most one push a second, none when unchanged, none from an invite's countdown); nothing to a racer and one snapshot after `race.results`; a fresh stream resets the hash; a rename shown, the old name held (404, then free after 30 days with a fake clock; its owner takes it back); a deleted account gone, a banned one hidden and back; **no account id in any social reply**: fixture accounts with distinctive ids (987654301 ...) and a scan of every value, numbers and strings, not only the keys; Recent riders on a fixture results.db with a deleted and a banned rider (skipped) and a blocked one (shown "blocked"); export (the decliner's declines, never the sender's) and deletion; the social file round-trips, a failed save retried, a row naming a missing account dropped at load, a pre-0.9.0 state file untouched; `hub_fuzz.py` with the routes |
 | **S2** the hub: parties and invites | `Party` (4.1-4.3), the removed list, invites (5.1: delivered or not, the 10-minute cooldown) and their expiry, join from presence (5.2) with the lobby's admission (4.2, 4.5), Quick Match entries and first-fit (4.4) on R2's shared-ticket shape, the members' build and data checks, any member's cancel, **any change stops the search**, `party_changed` from every path in 4.9, lobbies (4.5: create, join, leave, removal, `lobby.left`), Race Again with a party (4.7, its order), time-outs, `boot`, busy (4.8), **ranked duos** (4.6: the leader of 2 calls `ranked_search_group`, the refusals, a duo no-show's party end), R2's early start exclusions, `party.updated` | L: ~1,000 lines + ~800 of tests | party suite: invite, accept, decline, expiry (60 s, 120 s, the place gone or full); a party of one from an invite ends on its decline or expiry and never shows; join open and invite-only; a party in a stranger's Code-only lobby refuses a friend of its leader (the review's S2 scenario); leave, remove (the removed list: Join refused, a member's invite accepted), promote (refused while searching); the leader leaves (the longest-present leads); sizes (6; Showoff Quick Match refused; a lobby without room refused; a party of 3 making a lobby with a saved Showoff gets Jam); Quick Match: a party of 2 + four solos = one race of 6; parties of 4 and 3 never share (the 4 starts with AI at 60 s); the anchor always picked; **two entries matched together though a rider of one blocked a rider of the other** (Q-S2); a member's old build refuses the leader's search naming them; a member's cancel; a leader's `POST /v1/queue` from a lobby refused with the members left in place (the review's S1 scenario); Race Again: the leader's yes takes the present members only, a member who quit or is busy leaves the party, a member's vote 409, a closed vote leaves the party in the hub; the lobby table's every row; a member's time-out never mid-race; a `boot` sign-in leaves (kept while its race runs, gone before the vote); busy refuses the leader's moves, stops a search and lapses; **duos:** the leader of 2's ranked Race search makes one entry, a member's call 409 `party`, a party of 3's 409, Showoff 409, each `partner_*` and `too_far` worded, a duo + 1 never starting and the tile's "a duo needs 4", a fourth searcher starting it, a member leaving mid-search ending the entry for both with 4.4's words, a call-off with both present re-queued as a duo, a call-off with the member a no-show ending the party and re-queuing the leader alone; **a randomized sequence test** (review S13): the hub's functions driven directly with a fake clock through random party, lobby, Quick Match and ranked queue, invite, accept, block, kick, promote, time-out, `boot`, busy, ban and delete steps, seeded and repeatable, with a checker after every step: each member where the leader is but for 4.1's three exceptions, no account in two parties or two queue entries, no entry holding a non-member or only part of a party, no blocked pair within a party, a duo entry only from a party of 2; `hub_bots.py` gains `--social` (accepts requests and invites) and `--lead-party` |
-| **S3** the game | `PcHubSocial`, `PcHubParty`, the calls and events (6.6) with the latest-wins slots and the marker's drop path; the Friends tab and its sheets (6.1); the party card, the hero shot's party, the tiles by party size (6.2); the invite banner and the Play column's new rows (6.3); the profile sheet's buttons (R3's), the lobby's action sheet, focusable open slots with "Invite a friend", the visibility row and the saved line's version (6.4, 4.5); `lobby.left` as a toast in place of the "Lobby closed" dialog for party moves; the social toasts on R3's queue (5.3); the features gate (7.7); busy around the retail screens; hubfake's `social` script; the test steps | L: ~2,200-2,500 lines of pc/hub (and a little pc/ui: the toast's tone) | 6.7's frame dumps; `hub_check.sh --social` (you + 2 HTTP bots, `--alpha`): the bots friend you and you them, a bot leads a party you join from Friends, the party's Quick Match puts all three in one race, all three back in the hub with the party intact (`party.updated` after `race.results`), a join of a friend's lobby from Friends, a block keeps a bot out of your lobby (and the same bot can still land in your Quick Match: Q-S2), a party move arriving as a toast; a race with presence churn during it ends with its `race.results` received (the ring check); the usual gates (elf_check, classic, both hosts, the determinism audit unaffected: no pc/net change) |
+| **S3** the game (**built**: section 14) | `PcHubSocial`, `PcHubParty`, the calls and events (6.6) with the latest-wins slots and the marker's drop path; the Friends tab and its sheets (6.1); the party card, the hero shot's party, the tiles by party size (6.2); the invite banner and the Play column's new rows (6.3); the profile sheet's buttons (R3's), the lobby's action sheet, focusable open slots with "Invite a friend", the visibility row and the saved line's version (6.4, 4.5); `lobby.left` as a toast in place of the "Lobby closed" dialog for party moves; the social toasts on R3's queue (5.3); the features gate (7.7); busy around the retail screens; hubfake's `social` script; the test steps | L: ~2,200-2,500 lines of pc/hub (and a little pc/ui: the toast's tone) | 6.7's frame dumps; `hub_check.sh --social` (you + 2 HTTP bots, `--alpha`): the bots friend you and you them, a bot leads a party you join from Friends, the party's Quick Match puts all three in one race, all three back in the hub with the party intact (`party.updated` after `race.results`), a join of a friend's lobby from Friends, a block keeps a bot out of your lobby (and the same bot can still land in your Quick Match: Q-S2), a party move arriving as a toast; a race with presence churn during it ends with its `race.results` received (the ring check); the usual gates (elf_check, classic, both hosts, the determinism audit unaffected: no pc/net change) |
 | **S4** the website (**built** with R4: WEB.md 6.12) | the privacy page's paragraph (8's words); the export's `social` schema in the contract | S (with R4) | `web/build.sh ci` (the contract's export schema), the privacy page's text by eye |
 | (R5) | the rehearsal gains a social evening: the testers make friends from Recent riders, party up, Quick Match together, join a lobby from Friends; a scratch account's block; a duo's ranked search with four testers on | - | R5's checklist |
 
@@ -1076,3 +1077,77 @@ invite and social replies and events of the party suite carry no account id (S1'
 **Not in S2:** the game's side (S3: the Friends tab's invites, the party card, `party.updated` and `lobby.left`; today's
 client passes both kinds by harmlessly), the website's (S4); parties and invites live in memory only (a hub restart ends
 them, as designed).
+
+## 14. S3 as built (round S3, 2026-12-16)
+
+The game's side of S1-S2, in `pc/hub` on pc/ui (a new `hubsocial.cpp`: the Friends tab, its sheets, the party card, the
+banner, the action sheets; the rest in the existing pages). The client's API use and the screens: HUB.md section 55.
+Where the build chose something the design left open, or differs from it:
+
+**The model** (6.6): `PcHubSocial` (friends with presence, requests in / out, invites, blocked, prefs, limits),
+`PcHubParty` and `PcHubRecent` in `pc/hub/hub.h`, kept by the client from `friends.updated`, `party.updated`, the calls'
+replies (each carries the snapshot) and `GET /v1/friends` + `GET /v1/party` at every stream open (a fresh stream: a
+fresh snapshot). **The latest-wins slots:** the HTTP back end holds one social and one party snapshot under its lock,
+with at most one marker each in the event ring of 32; a newer snapshot replaces the slot's and adds no item; the pump
+hands the slot over at its marker; a marker the full ring drops clears its flag, and the drain hands over a slot whose
+marker went. So no number of social pushes can take a ring place from `race.results`; the client coalesces its own
+social, party and recent events likewise (one waiting at most). **The features gate** (7.7): a status without `social`
+hides the Friends tab, the profile sheet's buttons and every social row, and clears the model; a changed `instance` ends
+the party in the model with "The party ended: the service restarted".
+
+**Toasts** (5.3) on R3's queue as kind Social (three waiting, then folded into one): the first snapshot's summary ("2
+friend requests and 1 invite"), a new request (not a quiet re-send), an accepted request, an invite (not while the Play
+tab's banner shows it; in a lobby: "Answer in the hub"), a party move (`party.updated`'s reason; "The party ended"),
+`lobby.left`'s reason in place of the "Lobby closed" dialog; each call's answer as a Result toast (an error as an Error
+toast). A waiting request's or invite's toast goes unshown once that request or invite is gone (answered, expired); a
+test step's own call is not toasted (the pages' calls are). None while racing (R3's pump); the pages' own toasts go
+through the queue too (`PcHubToastNow`: at the front when the last toast showed under 1.5 s ago).
+
+**The Friends tab** (6.1): the fourth tab (Play, Riders, Records, Friends, Profile; its label counts what waits, a dot
+when the tab row is tight: at 4:3 the row's text shrinks to 80 % at most to clear the ping chip). A list (Invites,
+Requests, Online (n), Offline (n), then the tools: Add friend, Recent riders, Sent, Blocked, Settings) and the focused
+row's detail with its buttons (Join, Invite to party, Profile; Accept / Decline; Unblock). Square invites or declines,
+Circle opens the action sheet (Profile, Invite to party, Invite to the lobby, Add friend, Remove friend, Block, Unblock,
+Promote, Remove from the party, Close), Remove friend, Block, Remove from the party and Leave ask first. Add friend:
+R3's name keyboard. The sheets: Recent riders (Add friend, or the relation's word), Sent (Cancel), Blocked (Unblock),
+Friends settings (requests from Anyone / Friends of friends / Nobody, Appear offline, and a pointer to Profile > Account
+for profile privacy). Offline friends show Offline only (no last-seen, as 3.1).
+
+**The party** (6.2): the party card above Online now (Party N of 6, You lead; each member with the crown, "Reconnecting"
+(away) or "Customizing" (busy); Invite and Leave; the leader's "< Friends can join >" / "< Invite only >"); alone, a
+one-line tile ("Party: just you", Invite a friend) that opens the Friends tab. The hero shot shows the party's riders (2
+or more), their tags kept off the columns. **The tiles by party size:** a member's Quick Match, Match options, Create
+lobby and Join lobby are disabled with their words ("Your party leader starts the search."; R3b's read-only look was not
+used: a disabled tile says why on focus); the Ranked tile: a party of 2 is a duo (the leader's "Race with your duo", the
+sheet's Showoff row disabled, the duo's 4-rider note), 3 or more "Ranked Race takes duos". In the game a duo is the
+party of 2 (R3's by-name call stays a test step).
+
+**The banner** (6.3) replaces R3b's stand-in in its place (after the Quick Match row): two lines ("X invites you to
+their party | lobby", then the lobby's course and the time left), Accept / Decline, "+N" for more waiting; the column's
+worst case (Rejoin + the banner + the party card) ends at y 805, under the toasts' foot (948): R3's numbers hold.
+
+**Elsewhere** (6.4): the lobby's roster rows open the action sheet (Profile, Remove from the lobby for the host, Invite
+to party, Add friend, Block...); open slots are focusable with "Invite a friend" (the online friends not in it; an
+invite holds a minute); the host's code chip gains the visibility button ("Friends can join" / "Code only"), saved in
+`pc/hub.txt`'s lobby line with its version (a 3-field line from before reads Friends can join). The profile sheet of
+another rider gains Add friend (or the relation), Invite to party and Block. Busy (4.8): Customize and Change rider send
+`PUT /v1/me/busy` on and off.
+
+**hubfake** `social[:empty|full|lead|member|six|invite]`: made-up friends in each presence state, requests, invites (the
+default: a request at 3 s and a party invite at 6 s), a party led or joined, a party of six; the party's Quick Match and
+the duo's ranked search as the hub answers them, refusals in the hub's words.
+
+**Checks:** Linux software-back-end frame dumps (640 x 448, and 1280 x 720) of every screen and state above, looked at.
+`tools/online/social_check.sh` (new; Linux loopback): the real hub (`--social` on; the dev sign-in: the alpha's Discord
+path stays hub_check.sh's), three `hub_bots.py --social --lead-party 2 --you hcyou` riders (`--you` is new), two riders
+of the script's own and the Linux client; its 17 milestones pass: requests both ways, two blocks, Partner1's party
+joined from Friends, its Quick Match as one entry with the blocked Partner3 in the same race (Q-S2), about 1,000 Appear
+offline flips of a friend while you race and your `race.results` received, the party intact after it, a leave, the
+leader's invite back accepted (its waiting toast dropped once answered), a member's leave read as a toast, a friend's
+lobby joined from Friends and the blocked rider's join of it refused (409). The gates: elf_check (the checksum and the
+hybrid build byte-identical), the determinism audit (Linux and win32, -O0 and -O2: 0 findings), traps 0, ODR, fmt,
+override and pun at their baselines, the Linux -O2 and win32 -O0 / -O2 builds link. No simulation change (classic and
+net_selftest not run); hub_stub.py untouched (its self-test not run; hub_bots.py's new flag is off by default).
+
+**Not in S3:** Windows dumps and a Windows `hub_check.sh --social` (the user's game was running: later, with
+social_check.sh's scenario); the hub was not changed.
