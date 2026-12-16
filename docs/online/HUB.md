@@ -4054,3 +4054,63 @@ rp}. The hub logs `race N: ranked LADDER (SEASON): rated: NAME LABEL +N, ...` an
 
 ### 51.5 Checks (round R2)
 RANKED.md (private notes) 13.3.
+
+
+## 52. S1: friends and presence in the hub (round S1, 2026-12-16; SOCIAL.md (private notes) v2, built as its section 12)
+
+### 52.1 The public API (v1)
+Every call takes the access token and needs a rider name (403 `name_required`); with `--social off` each answers 503
+`social_off`. Riders are named by their current rider name (case-blind, percent-encoded); **no account id in any
+reply**. Errors are 409 `not_allowed` with the player's words unless named.
+- `GET /v1/friends`: the social snapshot {`social`: {`friends` [{name, level, since, in_party, invited, presence}],
+  `requests_in` [{name, level, at, quiet}], `requests_out` [{name, at}], `invites` [] (S2), `blocked` [{name, at}],
+  `prefs` {requests, appear_offline, party_open}, `limits` {friends 100, requests_out 10}}}. `presence`: {`state`
+  offline} or {state hub | searching | lobby | racing, event, format, course, riders, of, ranked, party, joinable,
+  why}, joinable and why the viewer's own. Every social call below replies with the snapshot and a `result`
+  (`sent`, `accepted`, `declined`, `cancelled`, `removed`, `blocked`, `unblocked`).
+- `POST /v1/friends/requests {name}`: send, or accept theirs (crossing requests: `result` `accepted`). 404
+  "No such rider."; "That's you.", "You're already friends.", "Unblock NAME first.", "Already sent.", "You have 100
+  friends. Remove one first.", "You have 10 requests waiting. Cancel one first."; 429 `rate_limited` "Try again
+  tomorrow." (20 a day); the receiver's choice or 50 waiting: "That rider isn't taking friend requests." (one body).
+- `POST /v1/friends/requests/{name}/accept` | `.../decline`, `DELETE /v1/friends/requests/{name}` (cancel): 404 "No
+  such request."; accept can meet the 100 friends.
+- `DELETE /v1/friends/{name}`: remove (404 "No such friend.").
+- `POST /v1/friends/{name}/join`: join their lobby (S2 adds the party): {`lobby`} as a code join; 404 "No such
+  friend."; "They're offline." (Appear offline too), "They're not in a lobby.", "They're searching.", "Their event
+  is under way."; the lobby's own refusals (full, Showoff's two, under way); "You can't join that lobby." for a block
+  either way with any member, a removal or Code only (also on `POST /v1/lobbies/{code}/join` for a block or a
+  removal). 503 `maintenance` and 426 `old_build` as a code join.
+- `GET /v1/riders/recent`: {`riders` [{name, level, last_raced, course, friend, sent, wants_you, blocked}]}: the
+  rider's lobby's members first (last_raced null), then the riders of its races in the last 30 days (newest first;
+  not failed or called-off races; deleted and banned riders left out; 20 at most). A pre-route dispatch (results.db
+  read outside the hub's lock). Records off: 503 `records_off` with the lobby's members in `riders`.
+- `POST /v1/blocks {name}` / `DELETE /v1/blocks/{name}`: block ("You have 100 blocks."), unblock (404 "No such
+  block.").
+- `PUT /v1/me/social {requests: anyone | friends_of_friends | nobody, appear_offline, party_open}` (any subset): 400
+  `bad_request` for an unknown key or value.
+- `GET /v1/status` gains `features` (["social"] when on) and `instance` (16 hex digits, new at each start); its
+  `online.riders` leaves Appear offline riders out. `POST /v1/lobbies` defaults to visibility 1 (friends can join).
+- Reserved rider names gain `requests` and `recent`. A released name is held 30 days for its old owner: 404 on every
+  call naming it, 409 `name_taken` to anyone else (`GET /v1/names`, `PUT /v1/me/name`, the internal rename), a dev
+  sign-in refused.
+
+### 52.2 The event stream
+`friends.updated {social}` (the snapshot): coalesced to one a second per rider, only when its hash changes (a reply's
+snapshot counts as sent; an invite's `expires_in_ms` out of the hash); nothing to a racer (a race not done), one right
+after its `race.results`; a stream's open forgets the hash (a snapshot at the next sweep).
+
+### 52.3 Files, options and the admin console
+- `hub_state.social.json` beside `--state` (0600, fsync, retried on failure; SOCIAL.md (private notes) 12); `hub_state.json` gains
+  `names_held`.
+- `--social on|off` (default on): off answers 503 `social_off`, pushes nothing and reports `features` []; the file is
+  kept and loaded; blocks still refuse lobby joins.
+- The admin socket: `social WHO` (counts only: friends, requests in and out, blocks made, blocked by, appear offline)
+  and `social clear-requests WHO` (the rider's outgoing requests dropped). The log: social actions by account id, a
+  block with no target.
+- The export gains `social` (friends, delivered requests_in, requests_out, blocks, the declines made, prefs); a
+  deletion drops every social row; a ban drops the rider's requests and hides it until the unban.
+- The internal status's `signed_in` leaves Appear offline riders out (the website's "riders online").
+- Tests: `hub_bots.py --friends [--block A:B]` (SOCIAL.md (private notes) 12's loopback check); `hub_fuzz.py` includes the routes.
+
+### 52.4 Checks (round S1)
+SOCIAL.md (private notes) 12.
