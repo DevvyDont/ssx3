@@ -1544,3 +1544,45 @@ adds to 6.5:
   export lists the row while it is there. The import's steps are web/deploy/README.md's section for R4.
 - **Checks:** `web/build.sh ci` (component, contract, vuln, e2e), the hub's `--self-test` green; the screenshots of
   every new state at 1440 and 390 looked at (not committed).
+
+## 16. As built: round R5A (2026-12-16)
+
+0.9.0's polish before the rehearsal (BRIEF_R5A). What it adds or changes:
+
+- **Our own art for the ranks, frames and banners** (5.5, 3.1; R3's and R4's plain shapes replaced):
+  `tools/pc/brand/make_ranks.py` (pure Python, no network; its README) draws every picture once as flat shapes and
+  writes both copies: the website's SVGs (`wwwroot/art/ranks/`, `art/frames/`, `art/banners/`: 39 files, each in
+  web/ART.md) and the game's `pc/ui/uiart.inc` (the same shapes rasterised by the script, packed into one 1024 x 402
+  RGBA page at 30 / 60 / 120 px for frames, 32 / 64 for badges: a 106 KB PNG as base64, decoded into the UI atlas's
+  rows 2048-2449; the atlas grew from 2048 to 2560 rows). No game texture and no EA art.
+  - **Badges:** a pointy-top hexagon per metal with an emblem per tier (Bronze one peak, Silver two, Gold three,
+    Platinum three under a sun, Diamond a gem; Champion a crown of peaks with a star on a gold rim) and three pips
+    filled by the division (III one, II two, I three); "unranked" (a hollow hexagon) stands for a placement or no
+    rank where a badge is wanted.
+  - **Frames:** a flat-top hexagon (the game's shape; the website's had been pointy-top) with a dark middle for the
+    white number and a mark per frame: plain, Powder, Ice, Glacier, Aurora, Summit (SSX3+ orange, as 5.5 says; the
+    website had drawn it gold), Storm, Avalanche, Cornice, Couloir, Peak (white and gold with a star); a star pip for
+    past 100.
+  - **Banners:** 0-5 the hub's six slot colours (pc/net kSlotColour = the website's --p1..p6), 6-9 at levels 15, 25,
+    35, 45 two-colour gradients (orange to pink, ice to blue, mint to violet, gold to cream). The game draws a banner
+    as a gradient from the generated table; the website shows its SVG stripe (any banner 0-9; it had shown 0-5 only).
+    No screen picks a banner yet (the hub's prefs hold one).
+  - **Where the game uses them:** the profile's header (frame, rank badges, the banner stripe), Titles & frames (each
+    frame's own picture), the rank chips (results, Match found, the Ranked tile: the badge in a dark chip edged in
+    the tier's colour; a placement or no-show chip is neutral now: R3 had drawn "Placement 3 / 5" and "No-show" in
+    Champion's orange), the lobby and riders' levels (plain), the 16:9 Play tab's own chip (your frame). A missing
+    sprite falls back to R3's shapes.
+  - **Where the website uses them:** LevelHex (the frame's SVG under the number), RankBadge (the badge beside the
+    rank in words), the profile header's banner, the header's rider chip (plain frame); the dev gallery shows every
+    badge and banner.
+- **The Play tab's nameplate at 4:3** (R3b's open item): the solo rider's name tag sat over the tab row in a 4:3
+  window; both the solo and the party tags start at y 140 now (the tab row's underline ends at 129).
+- **The placement match's row** (R4's leftover): the hub's profile `recent[]` gains `placement {played, of}` for a
+  placement match (its number on its ladder in its season, the season's need from `placement_need`, shared with
+  the ladder state); the website shows "Showoff · Placement 2 / 5" (the contract, the E2E test).
+- **The fake back end:** your own profile owns every frame up to its level (level:100 shows all eleven) and a banner
+  by level; the made-up riders get banners 0-5.
+- **Checks:** the static checks, the determinism audit, elf_check, the hub's `--self-test`, `web/build.sh ci`; frame
+  dumps on the Linux software back end (4:3) of the Play tab before and after, the profile header at levels 47 and
+  100, Titles & frames, the sheets of four made-up riders, the ranked results' chips, a placement result, the lobby
+  roster (not committed).
