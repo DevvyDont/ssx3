@@ -3325,7 +3325,11 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         ApplyStats(game, "the countdown");
         LogPoints(game, "the countdown");
     }
-    if (s.phase == kRunning && !s.introEnded && s.desc.intro && game->mCurrentStateID == kGFSM_PreEvent
+    // round R5C: not after an abort (Abandon: finished, its phase kRunning): an abandoned race's next frames still
+    // reach here in PreEvent, and the "next overlay" asked then outlived the race: the process's next race's first
+    // overlay update went to it with no overlay (signal 11 in cOVStateManager_gotoNextOverlay at the go), as the
+    // ranked loopback's clients did after a match called off at the go
+    if (s.phase == kRunning && !s.finished && !s.introEnded && s.desc.intro && game->mCurrentStateID == kGFSM_PreEvent
         && !PcNetFreeRideOn()       // round OF2: a free ride has no pre-event overlay (the next one read a null state)
         && !PcNetMatchStandingsUp(game)) {  // round HS: the "next overlay" must not find the heat standings
         cOVStateManager_mStatus = kOVStatusGotoNext;
