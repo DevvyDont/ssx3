@@ -21,6 +21,26 @@ void PcNetDecode(const PcNetPad* p, float* v)
     }
 }
 
+int PcNetPadNeutral(const PcNetPad* p)
+{
+    int i;
+    for (i = 0; i < kNetButtons; i++) {
+        if (p->q[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+unsigned int PcNetRideStill(unsigned int still, const PcNetPad* pad, const PcNetPad* prev, int slow)
+{
+    if (!prev) {
+        return 0;
+    }
+    const int quiet = (PcNetPadNeutral(pad) && PcNetPadNeutral(prev)) || (slow && memcmp(pad, prev, sizeof *pad) == 0);
+    return quiet ? still + 1 : 0;
+}
+
 unsigned int PcNetPressMask(const PcNetPad* p)
 {
     unsigned int m = 0;

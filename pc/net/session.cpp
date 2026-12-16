@@ -700,6 +700,38 @@ void SrvSendGo(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
 }
 
 /**
+ * Round R2 (RANKED.md 3.6): a ranked match's no-shows at the go. Every human slot without a player then (none
+ * connected, it timed out, or it said goodbye on its loading screen) is logged as a no-show ("slot S: no player at the
+ * go"), whatever happens next: the hub leaves those riders out of the rating. With fewer players than
+ * cfg.minHumans the race is called off before its go (calledOff; logged): nobody rides, the hub re-queues the others.
+ * A slot that is connected but still loading is no no-show: it rides when loaded. Before tick 0: no simulation state.
+ * @return 1 when the race is called off
+ */
+static int SrvRankedCallOff(PcNetServer* s)
+{
+    int i, present = 0;
+    if (s->calledOff) {
+        return 1;                   // (logged once: the receive pump polls on until the main loop exits)
+    }
+    for (i = 0; i < s->cfg.numSlots; i++) {
+        const PcNetServerClient* c = &s->cl[i];
+        if (c->used && !c->absent) {
+            present++;
+        } else {
+            fprintf(stderr, "[net] server: slot %d: no player at the go, a no-show (%s)\n", i,
+                    !c->used ? "none connected" : "it left its loading screen");
+        }
+    }
+    if (present >= s->cfg.minHumans) {
+        return 0;
+    }
+    fprintf(stderr, "[net] server: %d of %d players at the go; a ranked match needs %d: it is called off\n", present,
+            s->cfg.numSlots, s->cfg.minHumans);
+    s->calledOff = 1;
+    return 1;
+}
+
+/**
  * Round OL3 (SESSION.md section 32): the go. Every human slot loaded, or the go's deadline (cfg.loadWaitMs after the
  * first loaded slot), or the load cap (round N5): every client leaves its loading screen at one server time, kGoLeadMs
  * plus the slowest round trip from now (the GO's way there, a lost one resent), and begins its intro. A slot not
@@ -753,6 +785,9 @@ void SrvGoCheck(PcNetServer* s, uint64_t nowNs)
     int stall = !all && stalledAll;
     if (!all && !due && !cap && !stall) {
         return;
+    }
+    if (s->cfg.minHumans > 0 && SrvRankedCallOff(s)) {
+        return;                     // round R2: too few players for a ranked match: no go (the caller exits)
     }
     int lead = kGoLeadMs + (int)(rtt + 0.5);
     lead = lead < kGoLeadMaxMs ? lead : kGoLeadMaxMs;

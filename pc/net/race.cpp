@@ -1247,6 +1247,8 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
             d->riderStreams, d->statsMax);
     if (d->dropIn)      // round HB (fork issue #82): only when on (older builds refuse it; 2: round HB4's, 0.8.2's too)
         n = Add(buf, size, n, "dropin %d\n", d->dropIn);
+    if (d->minHumans)   // round R2: a ranked match's (older builds refuse it)
+        n = Add(buf, size, n, "min_humans %d\n", d->minHumans);
     for (int i = 0; i < kPcRaceSlots; i++) {
         const PcRaceSlot& o = d->slot[i];
         n = Add(buf, size, n, "slot %d ctrl %d char %d cheat %d map %d flags 0x%02x camera %d aux %d name ", i,
@@ -1382,6 +1384,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
             k++;
         if (k < (int)(sizeof names / sizeof names[0])) {
             ok = sscanf(a, "%d", ints[k]) == 1;
+        } else if (!strcmp(key, "min_humans")) {
+            ok = sscanf(a, "%d", &d->minHumans) == 1 && d->minHumans >= 1 && d->minHumans <= kPcRaceSlots;
         } else if (!strcmp(key, "seed")) {
             ok = sscanf(a, "%i", (int*)&u) == 1;
             d->seed = u;
@@ -1450,6 +1454,10 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
         || d->statsMax < 0 || d->statsMax > 1) {
         snprintf(err, errSize, "humans %d (1-%d), riders %d (<= %d), intro %d (0 or 1), stats_max %d (0 or 1)",
                  d->humans, kHumans, d->riders, kPcRaceSlots, d->intro, d->statsMax);
+        return 0;
+    }
+    if (d->minHumans > d->humans) {
+        snprintf(err, errSize, "min_humans %d is more than humans %d", d->minHumans, d->humans);    // round R2
         return 0;
     }
     if (d->fr.on && (d->gameMode != kGAMEMODE_FREERIDE || d->ai || d->mission)) {

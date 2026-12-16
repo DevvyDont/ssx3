@@ -107,6 +107,85 @@ void TestFinishAndCap(void)
     free(cp);
 }
 
+/**
+ * Round R2 (RANKED.md Q-R16): the riding line's quiet ticks (PcNetRideStill). No input at all is quiet at any speed
+ * (30 s of it is idle); a held tuck at speed never is; the same held pad with the rider stuck is (R1's rule); any
+ * change, or the run's first tick, starts again.
+ */
+void TestRideStill(void)
+{
+    PcNetPad none, tuck, turn;
+    memset(&none, 0, sizeof none);
+    tuck = none;
+    tuck.q[22] = 255;               // the left stick up (INPUT.md: 20-23 the left stick L R U D)
+    turn = tuck;
+    turn.q[20] = 128;
+    unsigned int s = PcNetRideStill(0, &none, NULL, 0);
+    CHECK(s == 0 && PcNetPadNeutral(&none) && !PcNetPadNeutral(&tuck), "ride still: the first tick; neutral");
+    for (int t = 0; t < 1800; t++) {
+        s = PcNetRideStill(s, &none, &none, 0);
+    }
+    CHECK(s == 1800, "ride still: 30 s with no input at speed: %u quiet ticks (idle from 1800)", s);
+    unsigned int k = 0;
+    for (int t = 0; t < 3000; t++) {
+        k = PcNetRideStill(k, &tuck, &tuck, 0);
+    }
+    CHECK(k == 0, "ride still: a held tuck at speed is riding (%u)", k);
+    for (int t = 0; t < 1800; t++) {
+        k = PcNetRideStill(k, &tuck, &tuck, 1);
+    }
+    CHECK(k == 1800, "ride still: the same pad while stuck (R1's rule): %u", k);
+    CHECK(PcNetRideStill(k, &turn, &tuck, 1) == 0 && PcNetRideStill(s, &tuck, &none, 0) == 0
+          && PcNetRideStill(s, &none, &tuck, 0) == 0, "ride still: a change starts again");
+}
+
+/**
+ * Round R2 (RANKED.md 3.6): a ranked match's minimum players at the go. With fewer connected than cfg.minHumans when
+ * the go falls due (here the load cap), the server calls the race off (calledOff, no go); with no minimum the go
+ * comes as before. A slot that said goodbye on its loading screen counts as not there.
+ */
+void TestRankedCallOff(void)
+{
+    PcNetServer* sp = (PcNetServer*)calloc(1, sizeof *sp);
+    PcNetServerCfg cfg;
+    if (!sp) {
+        CHECK(0, "no memory for the call-off checks");
+        return;
+    }
+    for (int min = 2; min >= 0; min -= 2) {
+        memset(&cfg, 0, sizeof cfg);
+        PlatNetResolve("127.0.0.1", 0, &cfg.bind);
+        cfg.numSlots = 3;
+        cfg.minHumans = min;
+        cfg.loadCapMs = 20;
+        cfg.desc = "selftest race\n";
+        if (PcNetServerOpen(sp, &cfg) < 0) {
+            CHECK(0, "the call-off checks' server (min %d) did not open", min);
+            break;
+        }
+        uint64_t t0 = PlatNetNowNs();
+        if (min) {
+            sp->cl[0].used = 1;             // slot 0: a player, still loading
+            sp->cl[0].lastInNs = t0;
+            sp->cl[1].used = sp->cl[1].absent = 1;      // slot 1: said goodbye on its loading screen; slot 2: none
+            sp->cl[1].lastInNs = t0;
+        }
+        while (!sp->goNs && !sp->calledOff && PlatNetNowNs() - t0 < 2000000000ull) {
+            PcNetServerPoll(sp, PlatNetNowNs());
+            PlatNetSleepUs(2000);
+        }
+        if (min) {
+            CHECK(sp->calledOff && !sp->goNs, "min_humans 2 with 1 player at the go: called off, no go (%d, %llu)",
+                  sp->calledOff, (unsigned long long)sp->goNs);
+        } else {
+            CHECK(!sp->calledOff && sp->goNs, "no min_humans: the load cap's go as before (%d, %llu)", sp->calledOff,
+                  (unsigned long long)sp->goNs);
+        }
+        PcNetServerShutdown(sp);
+    }
+    free(sp);
+}
+
 void TestCodecs(void)
 {
     static PcNetFrameMsg f, g;
@@ -1007,6 +1086,8 @@ int PcNetSelfTest(int ticks, const char* const* sims)
     TestFinishAndCap();
     TestConditioner();
     TestInputLog();                 // round L4
+    TestRankedCallOff();            // round R2
+    TestRideStill();                // round R2 (Q-R16)
     fprintf(stderr, "[selftest] unit tests: %s\n", gFails ? "FAILED" : "OK");
     gFails += PcSecSelfTest();
     for (i = 0; (sims ? sims : kDefault)[i]; i++) {

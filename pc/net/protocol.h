@@ -230,6 +230,23 @@ void PcNetDecode(const PcNetPad* p, float* v);
 /** The press mask of the carried buttons: bit i set when q[i] != 0 (i < kNetCarryButtons). */
 unsigned int PcNetPressMask(const PcNetPad* p);
 
+/** Round R2 (RANKED.md Q-R16): a neutral pad: every value 0 (no button, no trigger, each stick inside its dead zone).
+ */
+int PcNetPadNeutral(const PcNetPad* p);
+
+/**
+ * Round R1, widened in round R2 (RANKED.md 5.2, Q-R16; the riding line, logging only): a human slot's run of quiet
+ * ticks. A tick is quiet when its pad is neutral and was neutral the tick before (no input at any speed: an untouched
+ * rider rides SSX 3's courses to the finish), or when its pad is unchanged and the rider barely moving (@p slow: R1's
+ * rule, a rider stuck while holding a button). A held tuck (the stick up) at speed is neither: riding.
+ * @param still the run so far
+ * @param pad   this tick's pad
+ * @param prev  the tick before's (NULL: none, the run's first tick: not quiet)
+ * @param slow  the slot's rider moves slower than the riding line's speed (kRideIdleSpeed)
+ * @return the run with this tick (0 when it is not quiet)
+ */
+unsigned int PcNetRideStill(unsigned int still, const PcNetPad* pad, const PcNetPad* prev, int slow);
+
 /**
  * cInputSync's compressed form: the count (24), a 24-bit mask of the non-zero values, then those values in button
  * order. @return its length (4..28)

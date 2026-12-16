@@ -109,6 +109,10 @@ typedef struct PcRaceDesc {
                                 ///< text "dropin 1", written only when on); 0: the gate's start (the default). Round
                                 ///< HB4: 2: also every later heat of the Race (held in the air through the gate's
                                 ///< 3-2-1) and a Marathon run's start ("dropin 2"; a build before HB4 refuses it)
+    int minHumans;              ///< round R2 (RANKED.md 3.6): a ranked match's fewest players at the go (text
+                                ///< "min_humans N", 1 .. humans, written only when set; a build before R2 refuses
+                                ///< it): fewer connected then, the race server logs each missing slot as a no-show and
+                                ///< calls the race off (pc/net/session.cpp); 0: none (every unranked race)
 } PcRaceDesc;
 
 /**

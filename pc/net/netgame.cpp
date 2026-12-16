@@ -347,8 +347,9 @@ struct InputLogState {
 /**
  * Round R1 (notes/online/RANKED.md 5.2; logging only, nothing the simulation reads): the server's riding time per
  * human slot in the heat under way, for the hub's XP: ticks the player drove, ticks the server's bot drove, and ticks
- * idle (a run of kRideIdleTicks or more with the slot's pad unchanged while its rider moves slower than
- * kRideIdleSpeed: a held tuck down a straight is riding), each until the slot's rider crosses the heat's finish line
+ * idle (a run of kRideIdleTicks or more quiet ticks, PcNetRideStill: the pad neutral at any speed, round R2's Q-R16,
+ * or unchanged while the rider moves slower than kRideIdleSpeed; a held tuck down a straight is riding), each until
+ * the slot's rider crosses the heat's finish line
  * (a Free Ride: to the session's end).
  * One line per heat ("[net] server: heat H riding ..."), from PcNetRideLog: the heat's end, the race's, the host's
  * end of the match, a Free Ride's end, and the session's end when none of those came. Each slot's last field says
@@ -359,7 +360,7 @@ struct RideState {
     int logged;                 ///< the heat whose line is out (0: none)
     int lastTick;               ///< the newest race tick counted (the countdown's ticks all have race tick 0)
     unsigned int ride[kNetMaxSlots], bot[kNetMaxSlots], idle[kNetMaxSlots];    ///< ticks, this heat
-    unsigned int still[kNetMaxSlots];   ///< the slot's run of ticks with its pad unchanged and its rider slow
+    unsigned int still[kNetMaxSlots];   ///< the slot's run of quiet ticks (PcNetRideStill)
     unsigned char botEnd[kNetMaxSlots]; ///< the server's bot drove the slot's last tick counted (its finish, or now)
 } sRide;
 
@@ -393,8 +394,9 @@ void RideLine(const char* why)
  * Round R1: race tick @p t's riding time per human slot (sRide; logging only: it reads the closed frame's pads and
  * flags and the riders' speeds, and writes nothing the simulation reads). A slot whose rider has crossed the heat's
  * finish line counts no more; the server's bot (the frame's kNetSlotAuto) counts as the bot's; else the tick is the
- * player's, idle once the slot's pad has stayed the same and its rider slow for kRideIdleTicks (that run's earlier
- * ticks then move from ride to idle). A new heat logs the last one's line if it is not out yet, then starts again.
+ * player's, idle once the slot's run of quiet ticks (PcNetRideStill: a neutral pad, or the same pad with the rider
+ * slow) reaches kRideIdleTicks (that run's earlier ticks then move from ride to idle). A new heat logs the last one's
+ * line if it is not out yet, then starts again.
  * Under g.mu (PcNetTickEnd).
  */
 void RideCount(struct cGame* game, int t)
@@ -419,9 +421,10 @@ void RideCount(struct cGame* game, int t)
             sRide.still[i] = 0;
             continue;
         }
-        const int same = t > 0 && memcmp(&f->pad[i], &g.srv->log[t - 1].pad[i], sizeof f->pad[i]) == 0;
-        sRide.still[i] = same && PcNetGlueRiderSlow(game, g.srv->cfg.slotRider[i], kRideIdleSpeed)
-                         ? sRide.still[i] + 1 : 0;
+        const PcNetPad* prev = t > 0 ? &g.srv->log[t - 1].pad[i] : NULL;
+        const int same = prev && memcmp(&f->pad[i], prev, sizeof f->pad[i]) == 0;
+        sRide.still[i] = PcNetRideStill(sRide.still[i], &f->pad[i], prev,
+                                        same && PcNetGlueRiderSlow(game, g.srv->cfg.slotRider[i], kRideIdleSpeed));
         if (sRide.still[i] == kRideIdleTicks) {
             sRide.ride[i] -= kRideIdleTicks - 1;    // the run's earlier ticks were counted as riding
             sRide.idle[i] += kRideIdleTicks;
@@ -891,6 +894,7 @@ int Open()
             PlatNetParse("7777", "127.0.0.1", &cfg.bind);
         }
         g.numSlots = cfg.numSlots = d.humans;
+        cfg.minHumans = d.minHumans;    // round R2: a ranked match's fewest players at the go (0: none)
         for (i = 0; i < d.humans && i < kNetMaxSlots; i++) {
             cfg.slotRider[i] = (uint8_t)i;
         }
@@ -1185,6 +1189,11 @@ void ServerFrame(struct cGame* game, uint64_t now)
         return;
     }
     PcNetServerPoll(g.srv, now);
+    if (g.srv->calledOff) {
+        // round R2 (RANKED.md 3.6): a ranked match with fewer players at the go than its descriptor's min_humans (the
+        // no-shows logged by the session): called off before tick 0, as the load cap's; the hub re-queues the others
+        exit(kExitCalledOff);
+    }
     if (!g.started) {
         int all = PcNetServerAllReady(g.srv);
         int go = !all && PcNetServerGoReady(g.srv);    // round OL3: the go's riders are all at the start line

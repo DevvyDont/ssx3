@@ -68,6 +68,10 @@ struct PcNetServerCfg {
                                 ///< LOADING itself) is stalled: the go need not wait for it; 0: never stalled
     int goSyncMs;               ///< round LS: the go comes this much later than its lead (the loading screens' SYNCING:
                                 ///< every rider READY for a moment before the intro); 0: none. Default kNetGoSyncMs
+    int minHumans;              ///< round R2: a ranked match's fewest players at the go (the descriptor's min_humans):
+                                ///< with fewer connected then, each slot not connected is logged as a no-show and the
+                                ///< race is called off (PcNetServer::calledOff) before its go; 0: none (every race
+                                ///< but a ranked one)
 };
 
 /**
@@ -165,6 +169,8 @@ struct PcNetServer {
     uint64_t waitLogNs;         ///< round OL4: the newest "waiting for" log line
     uint64_t pollNs;            ///< round VF: the newest poll's time (0: none yet)
     uint32_t pauses, pauseMaxMs;    ///< round VF: the server's own pauses (kNetPauseMs or more) and the longest
+    int calledOff;              ///< round R2: 1 once the go found fewer players than cfg.minHumans: no go, no start
+                                ///< (the caller exits as called off: pc/net/netgame.cpp kExitCalledOff)
 };
 
 /** Opens the server's socket. @return 0, or -1 */
