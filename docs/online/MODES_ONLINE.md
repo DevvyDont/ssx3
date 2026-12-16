@@ -1795,7 +1795,7 @@ passes it), so a miss would come from it or from the course's path data. The rul
 | The same at 14, the fault on rider 5 (server and client) | PASS: 913 hashes, 0 bad; in both heats rider 5's estimate (13,594 / 12,820) fell before human 0's crossing (13,681 / 12,907): DNF on the server and the client alike; the match: 6th, 0 points, "(did not finish)" |
 | Unchanged | classic_check identical at -O2 and -O0 (3,000 race ticks); elf_check: asm-only and hybrid byte-identical; net_selftest PASSED; override_check 0 findings (163 hooks); fmt_check 0 SHORT; Linux -O2 / -O0, server and win32 builds link |
 
-### 16.6 The helicopter's song; a drop-in start (rounds HB, HB2, HB3 and HB4, 2026-12-15; fork issues #81, #82)
+### 16.6 The helicopter's song; a drop-in start (rounds HB, HB2, HB3, HB4 and HB5, 2026-12-15; fork issues #81, #82)
 
 **The helicopter's song (fork issue #81).** On Happiness the online Race and the Backcountry Jam / Showoff kept the
 helicopter's song, a 1.6 s loop, to the finish: no event music. Cause and fix: AUDIO.md "The helicopter's song on
@@ -2042,6 +2042,36 @@ backcountry Race dropped in, heats 2 and 3 started at the gate, and the Marathon
 | The rebased tree (fork main with MST, MUS, ANN, MPD) | builds; the sync test passes again (3 heats at 14: 0 over 44,128; Peak 1, 6 humans: 0 over 2,992), every heat and the Marathon drop in |
 | Gates | classic_check identical at -O2 and -O0, net_selftest PASSED, elf_check byte-identical, determinism audit OK (Linux, win32; -O2, -O0), trap / ODR at baseline, pun_check and abi_check equal to today's main, fmt_check 0 SHORT, override_check 0 findings |
 | Videos (the round's scratch backup, final/shots; Linux, the software renderer, offline lockstep: the user's game ran on Windows) | heat 2's start before (the gate) and after (the riders in the air through the gate's 3-2-1, GO!, the drop); the Marathon's start before (the helicopter, then a standing start) and after (the 3-2-1 over the drop, GO! with the HUD) |
+
+**Round HB5: a later heat's countdown looks as heat 1's** (after HB4; fork issue #100). With `dropin 2` heats 2 and 3
+showed the gate's HUD (the clock, the place, the gauges, the speed) with its own 3-2-1 through the countdown, where
+heat 1 shows no HUD until GO!. The user's call (2026-12-15): every heat looks the same. Presentation only
+(pc/net/dropin.cpp, prerace.cpp):
+
+- **No UI from the release to GO!** `PcNetDropInRenderViews` turns the UI pass off (the debug menu's HUD toggle, as
+  heat 1's held frames) for a later heat from its barrier's release to its gate's opening, and the opening's own
+  frame; the HUD comes back with GO! the frame after (the gate's opening sends it, as in heat 1). Not before the
+  release: the heat standings and the between-heats card are up at the barrier, and they close at the release.
+- **Heat 1's digits.** The gate's 3-2-1 digits were the HUD's, so they go with it: `PcNetDropInDraw` now draws heat
+  1's (the HUD's countdown element, the same place, growth and fade) through a later heat's gate, timed to the
+  release + 180 as the gate's counter is. prerace.cpp's game_render_top draws them also while the card or the
+  transition's black fades out over the countdown's first frames (the HUD's digits showed through that fade before).
+- **Unchanged:** the gate's beeps (all three, as HB4) and its camera (a later heat has no helicopter shot to cut from;
+  the riders held in the air are in view), the hold and the launch, every tick of the simulation.
+- **The Marathon** takes heat 1's path (one heat, the helicopter) and already matched it: the digits over the
+  drop, no HUD through the hold, none in the GO's own frame (race tick 180), the HUD with GO! the frame after.
+  HB5 leaves it as it was (its frames byte-identical before and after the round).
+
+**Tests** (round HB5's code; Linux -O2 unless said):
+
+| Run | Result |
+|---|---|
+| Frames, heat 2 at Happiness (offline lockstep, the Linux software renderer; the round's scratch backup, final/shots) | before: the HUD (the clock, the place, the gauges, MPH) and its digits through the 3-2-1, the HUD alone in the GO's frame; after: no UI, heat 1's digits 3-2-1, nothing in the GO's frame (race tick 180), the HUD with GO! at 181: that frame the same before and after |
+| Frames, heat 1 and Peak 1's Marathon (the same) | heat 1 as before; the Marathon as heat 1 (above), its frames byte-identical before and after but for the online loading screen's wall-clock dissolve in its first 7 |
+| The simulation: offline lockstep runs, today's main against HB5 (3-heat Race at 14 with `dropin 2` to the match's end; Peak 1's Marathon Race and a `dropin 1` Race at 14 to race tick 2,400) | the Marathon and `dropin 1`: identical (3,323 / 3,322 ticks, every field group); the 3 heats: identical over 44,644 ticks but for rand.bx from heat 2's countdown (the presentation's generator: the hidden HUD's render no longer draws it; the session's hash leaves it out, section 6 of DETERMINISM.md) |
+| Rollback sync test (K 8, every 2nd tick mispredicted), offline, `dropin 2` | PASSED: 3 heats at 14 to the match's end, 0 failures over 44,128 rollbacks; Peak 1's Race (6 humans) to race tick 3,000, 0 over 2,992 |
+| Linux loopback, two clients (slot 0 the autopilot, slot 1 a pad script; lat 40 / 70), 2 humans + 4 AI, 3 heats at Happiness | every heat dropped in on the server and both clients alike (the gate at 180, 14,832 and 28,860), 2,279 hashes each, 0 bad, no desync. Stopped by the run's timeout in heat 3: the autopilot stuck for 40,000 ticks (HB4's test-bot weakness online) |
+| Gates | elf_check byte-identical; determinism audit OK (Linux, win32; -O2, -O0); trap 0, ODR at baseline; pun_check and abi_check equal to today's main; fmt_check 0 SHORT; override_check 0 findings; classic_check identical at -O2 and -O0; net_selftest PASSED |
 
 ## 17. Free Ride on every SSX 3 course (round FC, 2026-12-09; fork issue #27)
 
