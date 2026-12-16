@@ -76,6 +76,10 @@ class Params:
                                             # Champion (1500) at 43.75 = 25 + 2.25 sigma0
         self.champ_opp = 8                  # Champion shows only with this many distinct rated opponents ...
         self.champ_matches = 20             # ... and this many rated matches in the season (v2: the review's S2)
+        self.gap_p = 0.95                   # v3 (RANKED.md 19.2, the gap rule): a winner the model gave P >= gap_p of
+        self.gap_cap = 5                    # finishing ahead of every other rated human gains gap_cap at most (no
+                                            # min_gain); gap_cap None: v2 (no cap)
+        self.guard_day = 5                  # v3 (19.2, the lobby guard): a pair's first 5 lobby results a day count
         for k, v in dict(DEFAULTS, **kw).items():
             if not hasattr(self, k):
                 raise KeyError(k)
@@ -85,10 +89,11 @@ class Params:
         return self.w0 + self.w1 * n
 
 
-def rate(teams, ranks, p, tau=None):
+def rate(teams, ranks, p, tau=None, mask=None):
     """One match. TEAMS: a list of teams, each a list of (mu, sigma); RANKS: each team's place (1 best; equal places
     tie). @return the teams' new (mu, sigma), in the same shape. Each rider is a team of one in RANKED.md's ladders;
-    teams are here for openskill.py's README check."""
+    teams are here for openskill.py's README check. MASK (v3's lobby guard; Bradley-Terry only): mask[i][q] False
+    leaves the pair out of both teams' sums."""
     t = p.tau if tau is None else tau
     teams = [[(m, math.sqrt(s * s + t * t)) for m, s in team] for team in teams]
     tmu = [sum(m for m, _ in team) for team in teams]
@@ -116,7 +121,7 @@ def rate(teams, ranks, p, tau=None):
         # Weng-Lin Algorithm 1 (Bradley-Terry, full pairing): every pair compared on its own c_iq
         for i in range(n):
             for q in range(n):
-                if q == i:
+                if q == i or (mask is not None and not mask[i][q]):
                     continue
                 ciq = math.sqrt(tsq[i] + tsq[q] + 2.0 * b2)
                 piq = 1.0 / (1.0 + math.exp((tmu[q] - tmu[i]) / ciq))
@@ -134,9 +139,9 @@ def rate(teams, ranks, p, tau=None):
     return out
 
 
-def rate_riders(ratings, ranks, p):
+def rate_riders(ratings, ranks, p, mask=None):
     """RANKED.md's case: each rider alone. RATINGS: [(mu, sigma)]; @return the new [(mu, sigma)]."""
-    return [t[0] for t in rate([[r] for r in ratings], ranks, p)]
+    return [t[0] for t in rate([[r] for r in ratings], ranks, p, mask=mask)]
 
 
 def win_prob(a, b, p):
@@ -190,12 +195,15 @@ def expected_scores(ratings, p):
             for i in range(n)]
 
 
-def points(rr, s, e, n, tgt, p, sole_first, last):
+def points(rr, s, e, n, tgt, p, sole_first, last, capped=False):
     """The visible change for one rider: W(n) * (s - lam * e) + alpha * (target - RR), rounded and clamped (a sole
-    first place gains, a last place loses, at least min_gain; no step past max_step; RR never below 0)."""
+    first place gains, a last place loses, at least min_gain; no step past max_step; RR never below 0). v3's gap rule:
+    CAPPED (a winner the model gave P >= gap_p) at most +gap_cap in all, no min_gain."""
     raw = p.w(n) * (s - p.lam * e) + p.alpha * (tgt - rr)
     d = int(round(raw))
-    if sole_first:
+    if capped:
+        d = min(d, p.gap_cap)
+    elif sole_first:
         d = max(d, p.min_gain)
     if last:
         d = min(d, -p.min_gain)
@@ -222,36 +230,58 @@ def shown_rr(x, p):
     return x.rr
 
 
-def play(ladders, ranks, p):
+def play(ladders, ranks, p, mask=None):
     """A rated match: LADDERS (the humans' Ladder), RANKS their places among the humans (DNFs and leavers tied
-    last). Updates the hidden ratings, then the visible points of placed riders; placement at its last match."""
-    before = [(x.mu, x.sigma) for x in ladders]
-    after = rate_riders(before, ranks, p)
+    last). Updates the hidden ratings, then the visible points of placed riders; placement at its last match. v3
+    (RANKED.md 19.2): MASK (the lobby guard: mask[i][j] False) leaves a pair out of both riders' update, their s, e and
+    W(n) (n the rider and its counted opponents), a rider with no counted pair out of the match (unchanged, delta
+    None); the gap rule (a rider nobody counted finished ahead of, given P >= gap_p of finishing ahead of all of them:
+    the pairs' product) gains gap_cap at most. Without a mask: v2's place scores, unchanged. @return each rider's
+    visible change (None in placement, at placement, or left out)"""
     n = len(ladders)
-    s = place_scores(ranks)
-    e = expected_scores(before, p)
-    worst, best = max(ranks), min(ranks)
-    firsts = sum(1 for r in ranks if r == best)
-    deltas = []
-    for i, x in enumerate(ladders):
+    opp = [[j for j in range(n) if j != i and (mask is None or mask[i][j])] for i in range(n)]
+    live = [i for i in range(n) if opp[i]]
+    before = {i: (ladders[i].mu, ladders[i].sigma) for i in live}
+    sub = None if mask is None else [[mask[i][j] for j in live] for i in live]
+    after = dict(zip(live, rate_riders([before[i] for i in live], [ranks[i] for i in live], p, sub)))
+    deltas = [None] * n
+    for i in live:
+        x = ladders[i]
+        sc = [1.0 if ranks[j] > ranks[i] else 0.5 if ranks[j] == ranks[i] else 0.0 for j in opp[i]]
+        pw = [win_prob(before[i], before[j], p) for j in opp[i]]
+        s_i = sum(2.0 * v - 1.0 for v in sc) / len(sc)
+        e_i = sum(2.0 * v - 1.0 for v in pw) / len(pw)
+        sole, last = all(v == 1.0 for v in sc), all(v <= 0.5 for v in sc) and any(v == 0.0 for v in sc)
+        capped = p.gap_cap is not None and all(v >= 0.5 for v in sc) and math.prod(pw) >= p.gap_p
         x.mu, x.sigma = after[i]
         x.matches += 1
-        x.opp.update(id(o) for o in ladders if o is not x)
+        x.opp.update(id(ladders[j]) for j in opp[i])
         if x.opp_at is None and len(x.opp) >= p.champ_opp:
             x.opp_at = x.matches
         if x.placed:
-            d = points(x.rr, s[i], e[i], n, target(x.mu, x.sigma, p), p,
-                       ranks[i] == best and firsts == 1, ranks[i] == worst and worst != best)
+            d = points(x.rr, s_i, e_i, len(sc) + 1, target(x.mu, x.sigma, p), p, sole, last, capped)
             x.rr += d
-            deltas.append(d)
+            deltas[i] = d
         elif x.matches >= p.placement:
             x.placed = True
             x.rr = min(float(p.place_cap), target(x.mu, x.sigma, p, p.place_k))
-            deltas.append(None)
-        else:
-            deltas.append(None)
         x.peak = max(x.peak, x.rr) if x.placed else x.peak
     return deltas
+
+
+def guard_mask(counts, key, ids, p):
+    """v3's lobby guard (RANKED.md 19.2): a lobby result's mask for riders IDS (any hashable) from COUNTS {(key, a,
+    b): results} (KEY: the day, or anything a day stands for): a pair counts while it has fewer than guard_day."""
+    return [[i != j and counts.get((key,) + tuple(sorted((a, b), key=str)), 0) < p.guard_day for j, b in
+             enumerate(ids)] for i, a in enumerate(ids)]
+
+
+def guard_count(counts, key, ids):
+    """Each pair of IDS (the riders rated in a lobby result) counted once more for KEY."""
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            k = (key,) + tuple(sorted((a, b), key=str))
+            counts[k] = counts.get(k, 0) + 1
 
 
 def soft_reset(x, p, keep=0.75, sigma_min=4.0, placement=3, centre=None):
@@ -607,6 +637,41 @@ def cmd_self_test(_args):
     fails += not ok
     print(f"- {'ok  ' if ok else 'FAIL'} Champion's gate: 2 opponents -> Diamond I; 8 opponents, 30 matches -> "
           "Champion")
+    # v3 (RANKED.md 19.2): the lobby guard's mask and the gap rule
+    pb = Params()
+    r3 = [(27.0, 3.0), (24.0, 4.0), (22.0, 2.5)]
+    full = rate_riders(r3, [2, 1, 3], pb)
+    allm = rate_riders(r3, [2, 1, 3], pb, [[i != j for j in range(3)] for i in range(3)])
+    check("guard: an all-true mask = no mask (rider 0's mu)", allm[0][0], full[0][0], 0.0)
+    cut = rate_riders(r3, [2, 1, 3], pb, [[False, False, True], [False, False, True], [True, True, False]])
+    one = rate_riders([r3[0], r3[2]], [1, 2], pb)
+    check("guard: pair (0, 1) masked = rider 0's 1v1 against rider 2 (mu)", cut[0][0], one[0][0], 1e-12)
+    check("guard: ... and sigma", cut[0][1], one[0][1], 1e-12)
+    lads = [Ladder(pb) for _ in range(3)]
+    for x, (m, sg) in zip(lads, r3):
+        x.mu, x.sigma, x.placed, x.rr, x.matches = m, sg, True, 700.0, 10
+    d = play(lads, [2, 1, 3], pb, [[False, False, True], [False, False, True], [True, True, False]])
+    check("guard: play's masked mu = the 1v1's", lads[0].mu, one[0][0], 1e-12)
+    ok = d[0] is not None and d[1] is not None and d[2] is not None
+    fails += not ok
+    print(f"- {'ok  ' if ok else 'FAIL'} guard: every rider with a counted pair rated ({d})")
+    hi, lo = Ladder(pb), Ladder(pb)
+    hi.mu, hi.sigma, hi.placed, hi.rr, hi.matches = 45.0, 1.75, True, 1100.0, 30
+    lo.mu, lo.sigma, lo.placed, lo.rr, lo.matches = 22.0, 1.75, True, 600.0, 30
+    pw = win_prob((45.0, 1.75), (22.0, 1.75), pb)
+    d = play([hi, lo], [1, 2], pb)
+    ok = pw >= 0.95 and d[0] == 5
+    fails += not ok
+    print(f"- {'ok  ' if ok else 'FAIL'} gap rule: a {pw:.3f} favourite's win {d[0]:+d} (want +5: the pull capped)")
+    v2 = Params(gap_cap=None)
+    hi2, lo2 = Ladder(v2), Ladder(v2)
+    hi2.mu, hi2.sigma, hi2.placed, hi2.rr, hi2.matches = 45.0, 1.75, True, 1100.0, 30
+    lo2.mu, lo2.sigma, lo2.placed, lo2.rr, lo2.matches = 22.0, 1.75, True, 600.0, 30
+    d2 = play([hi2, lo2], [1, 2], v2)
+    ok = d2[0] > 5 and d2[1] == d[1] and abs(hi2.mu - hi.mu) < 1e-12
+    fails += not ok
+    print(f"- {'ok  ' if ok else 'FAIL'} gap rule off (v2): {d2[0]:+d}; the loser's side and the hidden rating "
+          "unchanged by the cap")
     print(f"\n{'FAILED: ' + str(fails) if fails else 'self-test: all passed'}")
     return 1 if fails else 0
 
@@ -1020,6 +1085,140 @@ def cmd_alpha(args):
     out("")
 
 
+def settled(p, mu, rr=None):
+    """A settled, placed rider at MU (sigma 1.75, tau's steady state), its RP on target unless RR."""
+    x = Ladder(p)
+    x.mu, x.sigma, x.placed, x.matches = mu, 1.75, True, 40
+    x.rr = target(mu, x.sigma, p) if rr is None else rr
+    return x
+
+
+def cmd_v3(args):
+    """v3 (RANKED.md 19): every match of 2+ humans rated; the gap rule, the lobby guard, boosting and farming, and an
+    alpha-sized population playing Quick Match and private lobbies."""
+    p, v2 = Params(), Params(gap_cap=None)
+    out("### v3: the gap rule (a 1v1 win and a 3-human first place; settled riders, sigma 1.75, RP on target)")
+    out("")
+    out("P: the model's chance that the winner finishes ahead of every other rated human (the pairs' product). The "
+        "cap applies from P >= 0.95; the hidden rating moves as before.")
+    out("")
+    out("| Lobby | winner's gap (mu; divisions) | P | win, v2 | win, v3 | the loser(s), both |")
+    out("|---|---|---|---|---|---|")
+    for n in (2, 3):
+        for gap in (0.0, 5.0, 10.0, 15.0, 20.0, 25.0):
+            res = []
+            for q in (v2, p):
+                lad = [settled(q, MU0 + gap)] + [settled(q, MU0) for _ in range(n - 1)]
+                res.append(play(lad, list(range(1, n + 1)), q))
+            pw = math.prod(win_prob((MU0 + gap, 1.75), (MU0, 1.75), p) for _ in range(n - 1))
+            row("1v1" if n == 2 else "3 humans", f"{gap:g}; {gap / 2.5:g}", f"{pw:.3f}", f"{res[0][0]:+d}",
+                f"{res[1][0]:+d}", " / ".join(f"{d:+d}" for d in res[1][1:]))
+    out("")
+    out("### v3: the lobby guard against boosting (a strong friend loses on purpose, 20 private matches a day)")
+    out("")
+    out("Two settled, placed riders: S at mu 35 (Platinum II), W at mu 20 (Silver II). Every day S lets W win 20 "
+        "lobby matches. RP of W at the end of each day; the guard counts a pair's first 5 lobby results a day.")
+    out("")
+    out("| Rule | W's RP: start | after day 1 | day 2 | day 3 | day 5 | day 10 | W's shown rank at day 10 |")
+    out("|---|---|---|---|---|---|---|---|")
+    for name, guard in (("no guard", False), ("the guard (5 a day)", True)):
+        s_, w_ = settled(p, 35.0), settled(p, 20.0)
+        start, marks = w_.rr, {}
+        for day in range(1, 11):
+            counts = {}
+            for _ in range(20):
+                m = guard_mask(counts, day, ["S", "W"], p) if guard else None
+                d = play([s_, w_], [2, 1], p, m)
+                if d[0] is not None or not guard:
+                    guard_count(counts, day, ["S", "W"])
+            marks[day] = w_.rr
+        row(name, f"{start:.0f}", *[f"{marks[d]:.0f}" for d in (1, 2, 3, 5, 10)], label(marks[10]))
+    out("")
+    out("### v3: farming a weaker rider (50 private wins in a row)")
+    out("")
+    out("S (settled at mu 35, RP on target) beats W every time. S's RP change per win; 'settles': the last ten wins' "
+        "mean. The guard spreads the 50 over 10 days (5 a day); the points are the same.")
+    out("")
+    out("| W's mu (gap) | P (first win) | first win, v2 | first win, v3 | wins 1-10, v3 (mean) | wins 41-50, v3 "
+        "(mean) | largest, v3 | S's RP after 50, v2 / v3 |")
+    out("|---|---|---|---|---|---|---|---|")
+    for wmu in (25.0, 15.0, 10.0):
+        got = {}
+        for q in (v2, p):
+            s_, w_ = settled(q, 35.0), settled(q, wmu)
+            start, ds = s_.rr, []
+            for k in range(50):
+                ds.append(play([s_, w_], [1, 2], q)[0])
+            got[id(q)] = (ds, s_.rr - start)
+        d2, dv3 = got[id(v2)], got[id(p)]
+        row(f"{wmu:g} ({35 - wmu:g})", f"{win_prob((35.0, 1.75), (wmu, 1.75), p):.3f}", f"{d2[0][0]:+d}",
+            f"{dv3[0][0]:+d}", f"{statistics.fmean(dv3[0][:10]):+.1f}", f"{statistics.fmean(dv3[0][-10:]):+.1f}",
+            f"{max(dv3[0]):+d}", f"{d2[1]:+.0f} / {dv3[1]:+.0f}")
+    out("")
+    out("### v3: an alpha-sized population, every match rated (Quick Match and private lobbies)")
+    out("")
+    out("Riders with true skills spread beta; friend groups of 2-3. Each of 14 days a rider is online with chance 0.6; "
+        "each friend group with 2+ online plays 8 lobby matches, then the online riders play 3 rounds of Quick Match "
+        "(random groups of 2-6; a lone rider waits). v2: no cap, no guard; v3: both. Division error: the shown "
+        "division against the true one (the calibrated scale), at the end, placed riders only. Rated per rider: the "
+        "median; the division error: the mean.")
+    out("")
+    out("| Riders | Rules | rated per rider | lobby results the guard left out | division error | within 1 | "
+        "tiers B / S / G / P / D / C |")
+    out("|---|---|---|---|---|---|---|")
+    k = calibrate(p, (2, 6), BETA, BETA)
+    for n in (8, 12):
+        for name, q, guard in (("v2", v2, False), ("v3", p, True)):
+            rng = rng_for(args, "v3pop", n)
+            errs, within, rated, dropped, total, tiers = [], [], [], 0, 0, [0] * 6
+            for _ in range(args.reps):
+                w = World(rng, n, dnf=0.03, leave=0.01)
+                lad = [Ladder(q) for _ in range(n)]
+                ids = list(range(n))
+                rng.shuffle(ids)
+                friends, i = [], 0
+                while i < n:
+                    size = 3 if n - i in (3, 5) or (n - i > 3 and rng.random() < 0.4) else 2
+                    friends.append(ids[i:i + size])
+                    i += size
+                for day in range(14):
+                    on = [r for r in range(n) if rng.random() < 0.6]
+                    counts = {}
+                    for fg in friends:
+                        g = [r for r in fg if r in on]
+                        if len(g) < 2:
+                            continue
+                        for _m in range(8):
+                            ranks = w.order(g)
+                            m = guard_mask(counts, day, g, q) if guard else None
+                            d = play([lad[r] for r in g], ranks, q, m)
+                            live = [r for r, row_ in zip(g, m or [[True]] * len(g)) if any(row_)]
+                            total += len(g)
+                            dropped += len(g) - len(live)
+                            if guard:
+                                guard_count(counts, day, live)
+                    for _rnd in range(3):
+                        pool = list(on)
+                        rng.shuffle(pool)
+                        while len(pool) >= 2:
+                            size = min(len(pool), rng.randint(2, 6))
+                            g, pool = pool[:size], pool[size:]
+                            play([lad[r] for r in g], w.order(g), q)
+                mt = statistics.fmean(w.base)
+                for r in range(n):
+                    rated.append(lad[r].matches)
+                    if lad[r].placed:
+                        e = abs(division(shown_rr(lad[r], q)) - true_div(w, r, k, mt, q))
+                        errs.append(e)
+                        within.append(e <= 1)
+                        t = 5 if shown_rr(lad[r], q) >= CHAMPION_RR else min(4, int(lad[r].rr) // 300)
+                        tiers[t] += 1
+            tot = sum(tiers) or 1
+            row(str(n), name, median_or_dash(rated), pct(dropped, total) if guard else "-", mean_or_dash(errs),
+                pct(sum(within), len(within)), " / ".join(f"{100 * t / tot:.0f}" for t in tiers))
+    out("")
+
+
 # ---- rider levels (RANKED.md 5) -----------------------------------------------------------------------------------
 
 XP = {                       # v2 (RANKED.md 5.1; the review's S4): a match's lines in proportion to its minutes
@@ -1321,7 +1520,7 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=["self-test", "examples", "tracking", "placement", "season", "sweep", "models",
-                                     "alpha", "levels", "all"])
+                                     "alpha", "levels", "v3", "all"])
     ap.add_argument("--reps", type=int, default=20, help="repetitions per table cell (default 20)")
     ap.add_argument("--seed", type=int, default=1, help="the first random seed (default 1)")
     ap.add_argument("--seeds", type=int, default=1, help="run every table with this many seeds (seed, seed + 1 ...) "
@@ -1340,14 +1539,14 @@ def main(argv):
             ap.error(f"--set {kv}: not NAME=VALUE with a Params name")
         DEFAULTS[k] = v if k in ("model", "gamma") else float(v)
     cmds = {"tracking": cmd_tracking, "placement": cmd_placement, "season": cmd_season, "sweep": cmd_sweep,
-            "models": cmd_models, "alpha": cmd_alpha, "levels": cmd_levels, "examples": cmd_examples}
+            "models": cmd_models, "alpha": cmd_alpha, "levels": cmd_levels, "examples": cmd_examples, "v3": cmd_v3}
     if args.what == "self-test":
         return cmd_self_test(args)
     rc = 0
     if args.what == "all":
         rc = cmd_self_test(args)
         print()
-    names = ["examples", "models", "tracking", "placement", "season", "sweep", "alpha", "levels"] \
+    names = ["examples", "models", "tracking", "placement", "season", "sweep", "alpha", "levels", "v3"] \
         if args.what == "all" else [args.what]
     first = args.seed
     if args.seeds > 1:
