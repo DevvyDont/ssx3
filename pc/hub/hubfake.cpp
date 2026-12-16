@@ -1209,6 +1209,10 @@ struct FakeBackend : public PcHubBackend {
                      "Your party leader starts the search.");
             return;
         }
+        if (r.kind == kPcHubReqQueue && r.search) {    // round MM: several picks at once
+            searchPicks(r);
+            return;
+        }
         switch (r.kind) {
         case kPcHubReqStatus:
             at(300, kActStatus, 0, &r);
@@ -1429,6 +1433,63 @@ struct FakeBackend : public PcHubBackend {
             at(100, kActReply, 0, &r, kPcHubNotAllowed);
             break;
         }
+    }
+
+    /**
+     * Round MM (HUB.md 57): a search of several picks: the party's refusals (ranked Showoff solo, ranked takes duos,
+     * a casual Showoff), then the first pick runs as the one search above (its counts, its match: the Fake's first
+     * match found is always the first pick's), the others shown searching beside it (syncPicks).
+     */
+    void searchPicks(const PcHubRequest& r)
+    {
+        PcHubQueuePick picks[kPcHubPicksMax];
+        int n = PcHubPicksOf(r.queue, r.search == 2, picks, kPcHubPicksMax);
+        const char* no = 0;
+        bool showoff = false;
+        for (int i = 0; i < n; i++)
+            showoff = showoff || (picks[i].ranked ? picks[i].ladder == kPcHubLadderShowoff
+                                                  : picks[i].format == kPcHubFormatShowoff);
+        if (social && party->in && party->count >= 2 && partyLeaderYou())
+            no = r.search == 2 && showoff ? "Ranked Showoff is solo." : r.search == 2 && party->count > 2
+                 ? "Ranked Race takes duos." : showoff ? "Showoff Quick Match is 1v1: make a Showoff lobby for your "
+                 "party." : 0;
+        if (!n || no) {
+            at(200, kActReply, 0, &r, n ? kPcHubPartyRefused : kPcHubNotAllowed);
+            snprintf(actions[numActions - 1].text, sizeof actions[numActions - 1].text, "%s", no ? no : "");
+            return;
+        }
+        if (queue.state != kPcHubQueueIdle) {       // other picks: a new search (the hub's re-search)
+            drop(kActQueueTick), drop(kActAiFill), drop(kActDuoLeft);
+            memset(&queue, 0, sizeof queue);
+        }
+        PcHubRequest one = r;
+        one.search = 0;
+        one.ranked = picks[0].ranked ? 1 + picks[0].ladder : 0;
+        one.queue.mode = picks[0].mode, one.queue.format = picks[0].format;
+        send(one);
+        if (queue.state == kPcHubQueueSearching) {
+            queue.pickCount = n;
+            memcpy(queue.picks, picks, sizeof picks[0] * n);
+            syncPicks();
+        }
+    }
+
+    /** Round MM: the picks' rows as the first pick's search stands (the others: one rider found, searching). */
+    void syncPicks()
+    {
+        for (int i = 0; i < queue.pickCount; i++) {
+            PcHubQueuePick& p = queue.picks[i];
+            p.needed = p.ranked ? (p.ladder == kPcHubLadderShowoff ? 2 : kPcHubSlots)
+                                : p.format == kPcHubFormatShowoff ? 2 : kPcHubSlots;
+            p.found = i ? 1 : queue.found;
+            p.aiFillInMs = i ? -1 : queue.aiFillInMs;
+            p.earlyStartInMs = i ? -1 : queue.earlyStartInMs;
+            p.windowRp = i ? 240 : queue.windowRp;
+            p.unrankedOffer = !i && queue.unrankedOffer;
+        }
+        queue.matchedKnown = queue.state == kPcHubQueueFound && queue.pickCount > 0;
+        if (queue.matchedKnown)
+            queue.matched = queue.picks[0];
     }
 
     /** Round R3: a ranked search (ranked:KIND's refusals; else counts, never names). */
@@ -1824,7 +1885,7 @@ struct FakeBackend : public PcHubBackend {
             run(a, out);
         }
         if (pushQueue)
-            out.queue(queue), pushQueue = false;
+            syncPicks(), out.queue(queue), pushQueue = false;
         if (pushSocial && social)           // round S3
             out.social(*soc), pushSocial = false;
         if (pushParty && social) {

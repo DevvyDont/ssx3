@@ -259,7 +259,7 @@ struct Client : public PcHubSink {
         }
         if (req.kind == kPcHubReqProfilePrefs && !error)
             PcHubProfileFetch(0, true);         // round R3: your profile as the change left it
-        if (req.kind == kPcHubReqQueue && req.ranked && error == kPcHubRankedCooldown)
+        if (req.kind == kPcHubReqQueue && (req.ranked || req.search == 2) && error == kPcHubRankedCooldown)
             PcHubProfileFetch(0, true);         // round R3: the cooldown's end (your profile's private part)
         if (req.kind >= kPcHubReqFriendAdd && req.kind <= kPcHubReqPartyPromote && req.kind != kPcHubReqRecent
             && req.kind != kPcHubReqParty && req.id != testReq)
@@ -487,6 +487,7 @@ struct Client : public PcHubSink {
     {
         match_ = m;
         match_.known = true;
+        match_.pick = queue_.matchedKnown && !queue_.matched.ranked ? queue_.matched.format : -1;  // (round MM)
         HostLog("hub", "match.found %d: %s, %d riders, from %s", m.id, m.track.title, m.count,
                 m.fromLobby ? "a lobby" : "quick match");
         for (int i = 0; i < m.count; i++)
@@ -853,6 +854,10 @@ bool StepCall(Client& c, const char* step, bool ready, int kind, const char* arg
  * (the newest invite, once one waits), joinfriend:NAME (once NAME's presence is joinable), block:NAME, unblock:NAME,
  * leaveparty (once in a party), friends:N / party:N (wait for N friends / a party of N), busy:1 / busy:0; each call's
  * reply is waited for and logged (a refusal too) and the next step goes on.
+ * Round MM (HUB.md 57): picks:C.E.R (Matchmaking's remembered picks: C casual bits Race 1, Jam 2, Showoff 4; E trick
+ * events Slopestyle 1, Big Air 2, Super Pipe 4; R ranked bits Race 1, Showoff 2), search (the remembered picks, as
+ * the Play tab's Square), search:casual / search:ranked (the casual picks at once, or the ranked ones: the separate
+ * ranked queue's, a hub with --ranked-queue; the reply waited for and logged); open:matchmaking (the sheet: frames).
  */
 struct TestDriver {
     char steps[1024];                ///< (round TB: 1024, the track browser's steps)
@@ -1142,6 +1147,26 @@ void TestStep()
             c.testReplied = false;
             c.testReq = PcHubRankedStart(!strcmp(lad, "showoff") ? kPcHubLadderShowoff : kPcHubLadderRace, duo);
         }
+    } else if (!strncmp(step, "picks:", 6)) {
+        // round MM: picks:CASUAL.EVENTS.RANKED (bits: Race 1, Jam 2, Showoff 4; Slopestyle 1, Big Air 2, Super Pipe
+        // 4; Race 1, Showoff 2) the Matchmaking sheet's remembered picks, as a player's ticks leave them
+        PcHubQueueRequest q = PcHubGetQueueChoices();
+        if (sscanf(step + 6, "%d.%d.%d", &q.picks, &q.events, &q.ranked) == 3)
+            PcHubSetQueueChoices(q);
+        done = true;
+    } else if (!strncmp(step, "search", 6) && (!step[6] || step[6] == ':')) {
+        // round MM: search (the remembered picks: the Play tab's Square), search:casual, search:ranked; waits for the
+        // reply, logs it (a refusal too) and goes on
+        if (c.testReq && c.testReplied) {
+            HostLog("hub", "SSX3_HUB_TEST: %s: %s", step, c.testError ? PcHubErrorText(c.testError) : "searching");
+            c.testReq = 0;
+            done = true;
+        } else if (!c.testReq) {
+            c.testReplied = false;
+            c.testReq = !step[6] ? PcHubSearchLast()
+                        : PcHubSearch(PcHubGetQueueChoices(), !strcmp(step + 7, "ranked"));
+            done = !c.testReq;
+        }
     } else if (!strcmp(step, "unranked")) {         // round R3: the unranked offer, once the queue makes it
         if (PcHubGetQueue().unrankedOffer) {
             PcHubRankedUnranked();
@@ -1241,12 +1266,15 @@ void Load()
     gLoaded = true;
     PcHubDefaultRiders(&gRiders);
     memset(&gQueueChoices, 0, sizeof gQueueChoices);
+    gQueueChoices.picks = kPcHubPickRace;       // round MM: the first time ever, casual Race (Quick Match's default)
+    gQueueChoices.events = kPcHubEventsAll;
+    gQueueChoices.ranked = 1 << kPcHubLadderRace;
     memset(&gLobbyChoices, 0, sizeof gLobbyChoices);
     DefaultTrack(&gLobbyChoices.track);
     gLobbyChoices.visibility = 1;               // round S3 (Q-S3): new lobbies: Friends can join
     gQueueChoices.format = kPcHubFormatJam;     // round OL1b: a trick event's format, Jam until the player picks
     PcHubRulesDefault(&gLobbyChoices.rules, PcHubTrackEvent(gLobbyChoices.track), kPcHubFormatJam);
-    bool rules = false, typed = false;
+    bool rules = false, typed = false, picked = false;
     char path[512];
     Path(path, sizeof path);
     unsigned char* data = 0;
@@ -1282,6 +1310,10 @@ void Load()
             gQueueChoices.mode = a, gQueueChoices.pool = b, gQueueChoices.region = c;
         } else if (sscanf(line, "quick_format %d", &a) == 1) {     // round OL1b
             gQueueChoices.format = a;
+        } else if (sscanf(line, "matchmaking %d %d %d", &a, &b, &c) == 3) {    // round MM (HUB.md 57)
+            gQueueChoices.picks = a & kPcHubPicksAll, gQueueChoices.events = b & kPcHubEventsAll;
+            gQueueChoices.ranked = c & ((1 << kPcHubLadders) - 1);
+            picked = true;
         } else if (sscanf(line, "lobby_rules %d %d %d %d %d %d %d %d", &ru.format, &ru.heats, &ru.heatScore,
                           &ru.raceScore, &ru.contact, &ru.start, &ru.session, &ru.finish) == 8) {
             gLobbyChoices.rules = ru;               // round OL1b: the host's last rules (fitted to the track below)
@@ -1314,6 +1346,15 @@ void Load()
         gQueueChoices.mode = kPcHubEventRace;   // Quick Match: races and the trick events (not Free Ride, round EV's)
     if (gQueueChoices.format != kPcHubFormatShowoff)
         gQueueChoices.format = kPcHubFormatJam;
+    if (!picked) {      // round MM: a save before Matchmaking: its Quick Match choice (a trick event's alone), casual
+        bool trick = PcHubEventTrick(gQueueChoices.mode) != 0;
+        gQueueChoices.picks = !trick ? kPcHubPickRace
+                              : gQueueChoices.format == kPcHubFormatShowoff ? kPcHubPickShowoff : kPcHubPickJam;
+        gQueueChoices.events = trick ? 1 << (gQueueChoices.mode - 1) : kPcHubEventsAll;
+        gQueueChoices.ranked = 1 << kPcHubLadderRace;
+    }
+    if (!gQueueChoices.events)
+        gQueueChoices.events = kPcHubEventsAll;     // (at least one trick event stays on)
     if (ranks == kPcHubSlots && PcHubRidersValid(r))
         gRiders = r;
     else
@@ -1346,7 +1387,8 @@ void Save()
     n += snprintf(text + n, sizeof text - n, "quick_format %d\nlobby_rules %d %d %d %d %d %d %d %d\n",
                   gQueueChoices.format, ru.format, ru.heats, ru.heatScore, ru.raceScore, ru.contact, ru.start,
                   ru.session, ru.finish);
-    n += snprintf(text + n, sizeof text - n, "code_hidden %d\n", gCodeHidden);
+    n += snprintf(text + n, sizeof text - n, "code_hidden %d\nmatchmaking %d %d %d\n", gCodeHidden,
+                  gQueueChoices.picks, gQueueChoices.events, gQueueChoices.ranked);
     snprintf(dir, sizeof dir, "%s/pc", SaveFsRoot());
     SaveFsMkdirs(dir);
     Path(path, sizeof path);
@@ -1671,6 +1713,72 @@ int PcHubRankedStart(int ladder, const char* duo)
     HostLog("hub", "queue: ranked %s search%s%s", ladder == kPcHubLadderShowoff ? "showoff" : "race",
             r.name[0] ? " as a duo with " : "", r.name);
     return Send(r);
+}
+
+int PcHubPicksOf(const PcHubQueueRequest& q, bool ranked, PcHubQueuePick* out, int max)
+{
+    int n = 0;
+    PcHubQueuePick p;
+    memset(&p, 0, sizeof p);
+    p.aiFillInMs = p.earlyStartInMs = p.windowRp = -1;
+    if (ranked) {
+        for (int l = 0; l < kPcHubLadders && n < max; l++) {
+            if (q.ranked >> l & 1) {
+                out[n] = p;
+                out[n].ranked = true;
+                out[n++].ladder = l;
+            }
+        }
+        return n;
+    }
+    int events = q.events & kPcHubEventsAll ? q.events & kPcHubEventsAll : kPcHubEventsAll;
+    if (q.picks & kPcHubPickRace && n < max) {
+        out[n] = p;
+        out[n].mode = kPcHubEventRace;
+        out[n++].format = kPcHubFormatNone;
+    }
+    static const int kFormats[2] = {kPcHubFormatJam, kPcHubFormatShowoff};
+    static const int kBits[2] = {kPcHubPickJam, kPcHubPickShowoff};
+    for (int f = 0; f < 2; f++) {
+        for (int e = kPcHubEventSlopestyle; e <= kPcHubEventSuperPipe && q.picks & kBits[f]; e++) {
+            if (events >> (e - 1) & 1 && n < max) {
+                out[n] = p;
+                out[n].mode = e;
+                out[n++].format = kFormats[f];
+            }
+        }
+    }
+    return n;
+}
+
+int PcHubSearch(const PcHubQueueRequest& q, bool ranked)
+{
+    PcHubQueueRequest c = q;
+    if (!c.events)
+        c.events = kPcHubEventsAll;
+    PcHubSetQueueChoices(c);                    // remembered: the picks last searched
+    PcHubQueuePick picks[kPcHubPicksMax];
+    int n = PcHubPicksOf(c, ranked, picks, kPcHubPicksMax);
+    HostLog("hub", "queue: search %s: picks %d (casual %d, events %d, ranked %d)", ranked ? "ranked" : "casual", n,
+            c.picks, c.events, c.ranked);
+    if (!n)
+        return 0;
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqQueue;
+    r.queue = c;
+    r.search = ranked ? 2 : 1;
+    return Send(r);
+}
+
+int PcHubSearchLast(void)
+{
+    return PcHubSearch(PcHubGetQueueChoices(), false);
+}
+
+bool PcHubShowRanks(void)
+{
+    return true;                                // (round MM: a stub; round UR's "Show ranks" setting replaces it)
 }
 
 int PcHubRankedUnranked(void)

@@ -334,7 +334,7 @@ void NamesSheet(bool blocked)
     snprintf(title, sizeof title, "%s (%d)", blocked ? "Blocked" : "Sent", n);
     int shownRows = n < 1 ? 1 : n > 8 ? 8 : n;
     PcUiRect p = Sheet(title, blocked ? "Blocked riders can't send you requests or invites, join you from Friends or "
-                       "see you online. A Quick Match can still put you in the same race."
+                       "see you online. Matchmaking can still put you in the same race."
                        : "Your friend requests waiting for an answer (ten at most).",
                        (blocked ? 194.0f : 170.0f) + shownRows * 64.0f, in);
     float y = p.y + (blocked ? 156.0f : 132.0f), rowH = 64.0f;     // (Blocked's words take three lines)
@@ -516,7 +516,7 @@ void ConfirmDialog()
     case kCfBlock:
         snprintf(title, sizeof title, "Block %s?", gS.name);
         snprintf(body, sizeof body, "They can't send you requests or invites, join you from Friends or see you "
-                 "online, and they leave your friends. A Quick Match can still put you in the same race.");
+                 "online, and they leave your friends. Matchmaking can still put you in the same race.");
         yes = "Block";
         break;
     case kCfKick:

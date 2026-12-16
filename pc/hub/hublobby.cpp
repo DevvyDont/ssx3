@@ -425,7 +425,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         return quickAfter() && lr.ranked ? lr.ladder : -1;
     }
 
-    /** Round R3: after a ranked match, a new search on its ladder, from the hub (the Ranked tile shows it). */
+    /** Round R3: after a ranked match, a new search on its ladder, from the hub (the Play tile shows it). */
     void searchAgain()
     {
         int lad = rankedAfter();
@@ -1904,7 +1904,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                                                                      kRosterH + 16.0f + 76.0f};
         // first: the title plate and the code chip cover the tags behind them too
         scene(safe, rosterW, cardW, still, rostAll, narrow, in);
-        PcHubUiPlate(quick ? "Quick Match" : "Lobby", in);
+        PcHubUiPlate(quick ? "Matchmaking" : "Lobby", in);       // (round MM: was Quick Match)
         if (!quick)
             codeChip(in);
         if (last)                       // round H6: not a called-off race's (no standings); HL2: the lobby's view
@@ -2198,7 +2198,7 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             PcUiRect wipe = {x, 0.0f, 700.0f, 1080.0f};
             PcUiSlantBox(wipe, 0xE0226AFFu, 0xE00F53E9u, 0.35f);
         }
-        PcHubUiPlate(m.fromLobby ? "Lobby" : "Quick Match", in);
+        PcHubUiPlate(m.fromLobby ? "Lobby" : "Matchmaking", in);
         float pw = w < 1600.0f ? 900.0f : 1000.0f;
         if (!mLeaving) {                        // round H4: the line-up's riders either side of the panel
             PcHubMember lm[kPcHubSlots];
@@ -2215,10 +2215,11 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         PcUiRect p = {0.5f * (w - pw), 170.0f + (1.0f - in) * 40.0f, pw, 760.0f};
         PcUiPanel(p, in);
         float x = p.x + 34.0f, y = p.y + 24.0f;
-        // round R3: a ranked match's words (RANKED.md 6.3)
+        // round R3: a ranked match's words (RANKED.md 6.3); round MM: a casual search's pick that matched (HUB.md 57)
+        const char* pick = m.pick < 0 ? "QUICK MATCH" : m.pick == kPcHubFormatShowoff ? "SHOWOFF"
+                           : m.pick == kPcHubFormatJam ? "JAM" : "RACE";
         PcUiText(x, y, 20.0f, PcUiAlpha(m.ranked ? kPcUiAmber : kPcUiSmall, in), m.fromLobby ? "PRIVATE LOBBY"
-                 : m.ranked ? (m.ladder == kPcHubLadderShowoff ? "RANKED SHOWOFF" : "RANKED RACE") : "QUICK MATCH",
-                 kPcUiBold);
+                 : m.ranked ? (m.ladder == kPcHubLadderShowoff ? "RANKED SHOWOFF" : "RANKED RACE") : pick, kPcUiBold);
         PcUiText(x, y + 28.0f, 52.0f, PcUiAlpha(kPcUiWhite, in), "Match found", 0);
         // the track
         float uv[4], art = 150.0f;

@@ -281,12 +281,35 @@ struct PcHubAuth {
 
 enum PcHubQueueState { kPcHubQueueIdle = 0, kPcHubQueueSearching, kPcHubQueueFound };
 
-/** The quick match request. */
+/** Round MM (HUB.md 57): the Matchmaking sheet's casual picks (PcHubQueueRequest::picks). */
+enum PcHubPickBits { kPcHubPickRace = 1, kPcHubPickJam = 2, kPcHubPickShowoff = 4, kPcHubPicksAll = 7 };
+enum {
+    kPcHubEventsAll = 7,        ///< round MM: the trick events' bits (1 << (PcHubEventKind - 1): Slopestyle .. Pipe)
+    kPcHubPicksMax = 8          ///< round MM: the queues one search waits in (the hub's QUEUE_PICKS_MAX)
+};
+
+/** The quick match request. Round MM: also the Matchmaking sheet's remembered picks (pc/hub.txt `matchmaking`). */
 struct PcHubQueueRequest {
     int mode;                   ///< round OL1b: the event (PcHubEventKind; 0 race as PcPackMode's)
     int format;                 ///< round OL1b: a trick event's format (PcHubFormat: Jam or Showoff; none for a race)
     int pool;                   ///< 0 every track all riders have, 1 SSX 3 only, 2 Track Packs only
     int region;                 ///< 0 Auto
+    int picks;                  ///< round MM: the casual picks ticked (PcHubPickBits)
+    int events;                 ///< round MM: the trick events Jam and Showoff may draw (kPcHubEventsAll's bits; not 0)
+    int ranked;                 ///< round MM: ranked picks (1 << PcHubLadder): the separate ranked queue's (a hub
+                                ///< with --ranked-queue; SSX3_HUB_TEST search:ranked), never Matchmaking's
+};
+
+/** Round MM: one queue a search waits in (queue.status's `picks`; the hub counts each on its own). */
+struct PcHubQueuePick {
+    bool ranked;                ///< a ranked ladder (else a Quick Match event and format)
+    int ladder;                 ///< ranked: its PcHubLadder
+    int mode, format;           ///< Quick Match: PcHubEventKind and PcHubFormat
+    int found, needed;          ///< riders found (counts) and wanted
+    int aiFillInMs;             ///< -1: none
+    int earlyStartInMs;         ///< ranked: the early start's countdown (-1: none)
+    int windowRp;               ///< ranked: the window in RP (-1: any)
+    bool unrankedOffer;         ///< ranked Race: "Race unranked with them?"
 };
 
 /** queue.status. */
@@ -310,6 +333,10 @@ struct PcHubQueue {
     int rankPlayed, rankOf;     ///< ... or its placement (rankOf 0: none)
     char reason[16];            ///< an idle answer's reason ("duo_left"; "": none)
     char message[kPcHubTextMax];    ///< ... and its words
+    int pickCount;              ///< round MM: the queues this search waits in (0: an old hub's one, the fields above)
+    PcHubQueuePick picks[kPcHubPicksMax];
+    bool matchedKnown;          ///< round MM: a found answer named its pick (`pick`) ...
+    PcHubQueuePick matched;     ///< ... the one that matched
 };
 
 enum PcHubLobbyState { kPcHubLobbyNone = 0, kPcHubLobbyOpen, kPcHubLobbyStarting, kPcHubLobbyRacing };
@@ -427,6 +454,7 @@ struct PcHubMatch {
     PcHubMember riders[kPcHubSlots];
     bool ranked;                ///< round R3: a ranked match (`ranked`: its ladder's word)
     int ladder;                 ///< ... its PcHubLadder
+    int pick;                   ///< round MM: a casual search's pick that matched (PcHubFormat; -1: not known)
 };
 
 /** race.ready: what pc/net needs to connect (the hand-off, pc/hub/hubrace.cpp). */
@@ -867,6 +895,8 @@ struct PcHubRequest {
     char tracks[kPcHubInstalledMax];    ///< round TO: kPcHubReqTracks's list (PcHubInstalledTracks)
     int ranked;                 ///< round R3: kPcHubReqQueue: 1 + PcHubLadder for a ranked search (0: Quick Match);
                                 ///< name: a duo's partner ("": alone)
+    int search;                 ///< round MM: kPcHubReqQueue: 1 queue's casual picks, 2 its ranked picks (`picks`;
+                                ///< 0: the old single search)
     char title[24];             ///< round R3: kPcHubReqProfilePrefs: the title's id to show ("-": kept; "": default)
     char frame[16];             ///< ... and the frame's
     char invite[kPcHubInviteIdLen + 1];     ///< round S3: kPcHubReqInviteAccept / Decline: the invite's id
@@ -1329,6 +1359,21 @@ const PcHubProfile* PcHubGetProfile(const char* name);
 int PcHubProfileSetPrefs(int hidden, const char* title, const char* frame);
 /** A ranked search on @p ladder (PcHubLadder); @p duo a partner's name (0 / "": alone; RANKED.md 13.2). */
 int PcHubRankedStart(int ladder, const char* duo);
+/**
+ * Round MM (HUB.md 57): one search on every pick of @p q (Matchmaking's: Race, and Jam and Showoff on each trick event
+ * ticked; @p ranked: its ranked picks instead, the separate ranked queue's), the first match found winning (POST
+ * /v1/queue {picks}). The picks are remembered. @return the request's id (0: nothing ticked)
+ */
+int PcHubSearch(const PcHubQueueRequest& q, bool ranked);
+/** Round MM: the remembered picks' search (the Play tab's Square; the first time ever Race). */
+int PcHubSearchLast(void);
+/**
+ * Round MM: whether the hub shows ranks (Matchmaking's and the Play tile's rank chips). A stub (always 1) until round
+ * UR's "Show ranks" setting: UR replaces its body.
+ */
+bool PcHubShowRanks(void);
+/** Round MM: @p q's picks (@p ranked: its ranked ones) as queue rows (Jam and Showoff once per trick event). */
+int PcHubPicksOf(const PcHubQueueRequest& q, bool ranked, PcHubQueuePick* out, int max);
 /** The unranked offer taken: "Race unranked with them?" (POST /v1/queue/unranked). */
 int PcHubRankedUnranked(void);
 /** Your ranked cooldown's seconds left now (your profile's; 0: none or not known). */

@@ -959,6 +959,32 @@ struct HttpBackend : public PcHubBackend {
         }
         d.str(o, "reason", q.reason, sizeof q.reason);
         d.str(o, "message", q.message, sizeof q.message);
+        int ps = d.get(o, "picks");                 // round MM (HUB.md 57): every queue the search waits in
+        for (int c = ps >= 0 ? d.at(ps, 0) : -1; c >= 0 && q.pickCount < kPcHubPicksMax; c = d.n[c].next)
+            pick(d, c, &q.picks[q.pickCount++]);
+        int pk = d.get(o, "pick");                  // ... and a found answer's, the one that matched
+        q.matchedKnown = pk >= 0 && d.n[pk].type == Node::kObj;
+        if (q.matchedKnown)
+            pick(d, pk, &q.matched);
+    }
+    /** Round MM: one of queue.status's picks (or its `pick`): a ranked ladder, or a Quick Match event and format. */
+    static void pick(const Doc& d, int o, PcHubQueuePick* p)
+    {
+        char lad[16] = "", fmt[16] = "";
+        d.str(o, "ranked", lad, sizeof lad);
+        d.str(o, "format", fmt, sizeof fmt);
+        p->ranked = lad[0] != 0;
+        p->ladder = !strcmp(lad, "showoff") ? kPcHubLadderShowoff : kPcHubLadderRace;
+        p->mode = d.num(o, "mode", 0);
+        p->format = !strcmp(fmt, "showoff") ? kPcHubFormatShowoff : !strcmp(fmt, "jam") ? kPcHubFormatJam
+                    : kPcHubFormatNone;
+        p->found = d.num(o, "found", 0);
+        p->needed = d.num(o, "needed", 0);
+        p->aiFillInMs = d.num(o, "ai_fill_in_ms", -1);
+        p->earlyStartInMs = d.num(o, "early_start_in_ms", -1);
+        int w = d.get(o, "window");
+        p->windowRp = w >= 0 && d.n[w].type == Node::kNum ? (int)d.n[w].num : -1;
+        p->unrankedOffer = d.flag(o, "unranked_offer");
     }
     void lobby(const Doc& d, int o)
     {
@@ -1971,6 +1997,22 @@ struct HttpBackend : public PcHubBackend {
             break;
         case kPcHubReqQueue:
             snprintf(path, sizeof path, "/v1/queue");
+            if (r.search) {                 // round MM (HUB.md 57): every pick of the tab at once
+                PcHubQueuePick picks[kPcHubPicksMax];
+                int n = PcHubPicksOf(r.queue, r.search == 2, picks, kPcHubPicksMax);
+                int k = snprintf(body, sizeof body, "{\"picks\":[");
+                for (int i = 0; i < n; i++) {
+                    if (picks[i].ranked)
+                        k += snprintf(body + k, sizeof body - k, "%s{\"ranked\":\"%s\"}", i ? "," : "",
+                                      picks[i].ladder == kPcHubLadderShowoff ? "showoff" : "race");
+                    else
+                        k += snprintf(body + k, sizeof body - k, "%s{\"mode\":%d,\"format\":\"%s\"}", i ? "," : "",
+                                      picks[i].mode, picks[i].format == kPcHubFormatShowoff ? "showoff"
+                                      : picks[i].format == kPcHubFormatJam ? "jam" : "");
+                }
+                snprintf(body + k, sizeof body - k, "],\"region\":%d,\"riders\":%s}", r.queue.region, rid);
+                break;
+            }
             if (r.ranked) {                 // round R3: a ranked search (a duo's partner by name: RANKED.md 13.2)
                 char duo[kPcHubNameMax + 12] = "";
                 if (r.name[0] && PcHubNameValid(r.name, 0, 0))
