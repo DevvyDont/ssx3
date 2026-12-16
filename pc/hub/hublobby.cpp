@@ -2061,9 +2061,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         const char* labels[6];
         int n = 0;
         actions[n] = kPcUiConfirm, labels[n++] = "Select";
-        if (PcHubSocialOverlayShown() && !mDialog) {   // round S3
+        if (mDialog) {                  // round R5B: Back is a dialog's first button (the lobby's prompts showed)
+            actions[n] = kPcUiBack, labels[n++] = mDialog == kDlgRider ? "Close" : mDialog == kDlgEnd ? "Keep racing"
+                                                  : mDialog == kDlgLeave || mDialog == kDlgKick ? "Stay" : "OK";
+        } else if (PcHubSocialOverlayShown()) {        // round S3
             n = PcHubSocialOverlayPrompts(actions, labels, 6);
-        } else if (PcHubProfileSheetShown() && !mDialog) {    // round R3
+        } else if (PcHubProfileSheetShown()) {                // round R3
             n = PcHubProfileSheetPrompts(actions, labels, 6);
         } else if (mSheet == kSheetRecords) {  // round LB3: the board (Try again its only item)
             n = 0;
@@ -2094,7 +2097,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         if (!help[0])
             help = host() ? "You host this lobby. Start needs every rider ready."
                           : "The host picks the track and starts the event.";
-        PcUiPromptBar(help, actions, labels, n);
+        PcUiPromptBar(mDialog ? "" : help, actions, labels, n);    // (a dialog says it all: the Play tab's way)
     }
 
     int mSheet, mSheetTab;

@@ -220,7 +220,8 @@ void RankRow(const PcHubProfile& p, int ladder, float x, float y, float w, float
         if (badge && PcUiArt(badge, 40.0f, uv)) {   // round R5A: the badge (our art), then the rank in words
             PcUiRect bi = {bx - 4.0f, cy - 20.0f, 40.0f, 40.0f};
             PcUiImage(bi, uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
-            PcUiText(bx + 42.0f, cy - 12.0f, 22.0f, PcUiAlpha(kPcUiWhite, in), text, kPcUiBold | kPcUiShadow);
+            // (round R5B: no drop shadow on the panel: its fixed offset read as a ghost line under the rank)
+            PcUiText(bx + 42.0f, cy - 12.0f, 22.0f, PcUiAlpha(kPcUiWhite, in), text, kPcUiBold);
             bw = 42.0f + PcUiTextWidth(22.0f, text);
         } else {
             bw = PcUiTextWidth(22.0f, text) + 24.0f;
@@ -895,54 +896,63 @@ void PcHubUiLevelFrame(float cx, float cy, float radius, int level, const char* 
     if (level > 0) {
         char b[8];
         snprintf(b, sizeof b, "%d", level);
-        float size = 1.05f * radius, w = PcUiTextWidth(size, b), room = 1.3f * radius;    // (in the frame's face)
+        // (in the frame's face; round R5B: 1.15 radius, "100" met R5A's rings at 1.3)
+        float size = 1.05f * radius, w = PcUiTextWidth(size, b), room = 1.15f * radius;
         if (w > room)
             size *= room / w;
         PcUiText(cx, cy - 0.5f * size, size, PcUiAlpha(kPcUiWhite, a), b, kPcUiAlignCentre | kPcUiBold);
     }
 }
 
+/**
+ * Round R5B: a chip's text widths: @p label's, the gap after it and @p change's ("+20"; 0 and no gap for none). On
+ * Windows' 1080p dumps a space's width left about a pixel between "Silver I" and "+4" (it read "Silver HH"), and the
+ * font's 1 is the I of the rank's numeral ("Gold II-1"): a fixed gap keeps the change apart.
+ */
+static float ChipTextWidths(const char* label, int change, char* changeText, int size, float* gap, float* changeW)
+{
+    *gap = *changeW = 0.0f;
+    changeText[0] = 0;
+    float lw = label[0] ? PcUiTextWidth(16.0f, label) : 0.0f;
+    if (change != kPcHubNoChange) {
+        snprintf(changeText, size, "%+d", change);
+        *gap = label[0] ? 8.0f : 0.0f;
+        *changeW = PcUiTextWidth(16.0f, changeText);
+    }
+    return lw;
+}
+
 float PcHubUiRankChip(float x, float cy, const char* label, int change, float a)
 {
-    char t[40];
-    if (change != kPcHubNoChange)
-        snprintf(t, sizeof t, label[0] ? "%s %+d" : "%s%+d", label, change);   // (R3b: "" is the change alone)
-    else
-        snprintf(t, sizeof t, "%s", label);
+    char ct[16];
+    float gap, cw, lw = ChipTextWidths(label, change, ct, sizeof ct, &gap, &cw);
     float uv[4];
     bool art = ChipBadge(label, uv);
     float lead = art ? 31.0f : 9.0f;            // the text's start: round R5A: after the badge
-    float w = PcUiTextWidth(16.0f, t) + lead + 9.0f;
+    float w = lw + gap + cw + lead + 9.0f;
     PcUiRect r = {x, cy - 13.0f, w, 26.0f};
     unsigned int tier = label[0] ? TierColour(label) : 0x60FFFFFFu;
-    if (art) {                                  // a dark chip edged in the tier's colour, the badge over its left end
-        PcUiBox(r, PcUiAlpha(0xE0301C0Cu, a), PcUiAlpha(0xE0301C0Cu, a), false, 4.0f, PcUiAlpha(tier, a), 1.5f);
+    // a dark chip edged in the tier's colour (round R5B: "No-show" and a change alone too), the badge over its left
+    // end; the text without the front end's drop shadow (at 16 px its fixed offset read as a second, ghost line)
+    PcUiBox(r, PcUiAlpha(0xE0301C0Cu, a), PcUiAlpha(0xE0301C0Cu, a), false, 4.0f, PcUiAlpha(tier, a), 1.5f);
+    if (art) {
         PcUiRect bi = {x - 2.0f, cy - 15.0f, 30.0f, 30.0f};
         PcUiImage(bi, uv, PcUiAlpha(kPcUiWhite, a), 0.0f, false);
-    } else {
-        PcUiBox(r, PcUiAlpha(tier, a), PcUiAlpha(tier, a), false, 4.0f, 0, 0.0f);
     }
-    if (change != kPcHubNoChange) {     // the change in green or red after the label
-        float lw = label[0] ? PcUiTextWidth(16.0f, label) + PcUiTextWidth(16.0f, " ") : 0.0f;
-        PcUiText(x + lead, cy - 9.0f, 16.0f, PcUiAlpha(kPcUiWhite, a), label, kPcUiBold | kPcUiShadow);
-        snprintf(t, sizeof t, "%+d", change);
-        PcUiText(x + lead + lw, cy - 9.0f, 16.0f,
-                 PcUiAlpha(change >= 0 ? 0xFF60FF90u : 0xFF7070FFu, a), t, kPcUiBold | kPcUiShadow);
-    } else {
-        PcUiText(x + lead, cy - 9.0f, 16.0f, PcUiAlpha(kPcUiWhite, a), t, kPcUiBold | kPcUiShadow);
-    }
+    if (label[0])
+        PcUiText(x + lead, cy - 9.0f, 16.0f, PcUiAlpha(kPcUiWhite, a), label, kPcUiBold);
+    if (ct[0])                          // the change in green or red after the label
+        PcUiText(x + lead + lw + gap, cy - 9.0f, 16.0f, PcUiAlpha(change >= 0 ? 0xFF60FF90u : 0xFF7070FFu, a), ct,
+                 kPcUiBold);
     return w;
 }
 
 float PcHubUiRankChipWidth(const char* label, int change)
 {
-    char t[40];
-    if (change != kPcHubNoChange)
-        snprintf(t, sizeof t, label[0] ? "%s %+d" : "%s%+d", label, change);
-    else
-        snprintf(t, sizeof t, "%s", label);
+    char ct[16];
+    float gap, cw, lw = ChipTextWidths(label, change, ct, sizeof ct, &gap, &cw);
     float uv[4];
-    return PcUiTextWidth(16.0f, t) + (ChipBadge(label, uv) ? 31.0f : 9.0f) + 9.0f;
+    return lw + gap + cw + (ChipBadge(label, uv) ? 31.0f : 9.0f) + 9.0f;
 }
 
 int PcHubProfileTab(const PcUiRect& area, float in, bool over)

@@ -820,9 +820,10 @@ struct cPCHubPlay : public cFEState {
     /** The Play tab. */
     /**
      * Round H4: the party's riders right of the Play column: today you, your first pick in your career gear. Round
-     * H4C: the lobby's hero shot, you framed between the Play column and the Online now card.
+     * H4C: the lobby's hero shot, you framed between the Play column and the Online now card. @p tags: the name tags'
+     * opacity.
      */
-    void scene(const PcUiRect& safe, float in)
+    void scene(const PcUiRect& safe, float in, float tags)
     {
         const PcHubMe& me = PcHubGetMe();
         const PcHubRiders& r = PcHubGetRiders();
@@ -844,10 +845,10 @@ struct cPCHubPlay : public cFEState {
         if (n >= 2) {                           // a tag that would show under the column or the right column: none
             PcUiRect avoid[2] = {{safe.x, 150.0f, 640.0f, 1080.0f - 278.0f},
                                  {safe.x + safe.w - 400.0f, 130.0f, 400.0f, 1080.0f - 258.0f}};
-            PcHubSceneHero(party, n, frame, -1, in, tagTop, avoid, 2);
+            PcHubSceneHero(party, n, frame, -1, tags, tagTop, avoid, 2);
             return;
         }
-        PcHubSceneHero(&sr, 1, frame, -1, in, tagTop);
+        PcHubSceneHero(&sr, 1, frame, -1, tags, tagTop);
     }
 
     void play(const PcUiRect& safe, float in)
@@ -1380,8 +1381,10 @@ struct cPCHubPlay : public cFEState {
             mSwapFrame = mFrames;                   // a Change rider's swap shows in amber for a while
         if (PcUiFocusMoved())
             sound(cUISoundInterface::kMenuNavVertical);
+        // round H4: your rider on the backdrop (a party's, later); round R5B: no tags under a rider's sheet or a
+        // social sheet (their headers cover the tags' row, and a tag showed through as a ghost line)
         if (mTab == kTabPlay && !mLeaving)
-            scene(safe, in);                        // round H4: your rider on the backdrop (a party's, later)
+            scene(safe, in, PcHubProfileSheetShown() || PcHubSocialOverlayShown() ? 0.0f : in);
         else if (!mLeaving)
             PcHubSceneHide();                       // (leaving: the next screen shows its own scene, or onLoseFocus)
         chrome(safe, in);

@@ -251,10 +251,13 @@ PcUiRect Sheet(const char* title, const char* sub, float h, float in)
 /** A level hexagon, a name and a line in row @p r (the lists' rows). */
 void RiderRow(const PcUiRect& r, int level, const char* name, const char* line, unsigned int lineC, float in)
 {
+    // the two lines centred in the row (round R5B: in the Friends list's 54-pixel rows the line's descenders sat on
+    // the focus box's edge)
+    float top = r.y + 0.5f * (r.h - 50.0f);
     PcHubUiLevel(r.x + 30.0f, r.y + 0.5f * r.h, 17.0f, level, in);
-    PcUiText(r.x + 60.0f, r.y + 6.0f, 24.0f, PcUiAlpha(kPcUiWhite, in), name, kPcUiBold);
+    PcUiText(r.x + 60.0f, top, 24.0f, PcUiAlpha(kPcUiWhite, in), name, kPcUiBold);
     if (line && line[0])
-        PcUiText(r.x + 60.0f, r.y + 34.0f, 18.0f, PcUiAlpha(lineC, in), line, 0);
+        PcUiText(r.x + 60.0f, top + 27.0f, 18.0f, PcUiAlpha(lineC, in), line, 0);
 }
 
 /** A scrolling list's visible rows from @p first (kept in range for @p n rows, @p vis shown). */
@@ -400,15 +403,16 @@ void SettingsSheet()
         PcUiFocusBox(row, st.focus * in, st.shine, false);
         PcUiText(row.x + 24.0f, row.y + 22.0f, 24.0f, PcUiAlpha(kPcUiWhite, in), rows[i].label, kPcUiBold);
         float vx = row.x + row.w - 24.0f;
+        unsigned int arrow = st.focus > 0.5f ? kPcUiWhite : kPcUiOrange;  // (round R5B: orange vanished on focus)
         if (i < 2) {
-            PcUiText(vx, row.y + 22.0f, 24.0f, PcUiAlpha(kPcUiOrange, in), ">", kPcUiAlignRight | kPcUiBold);
+            PcUiText(vx, row.y + 22.0f, 24.0f, PcUiAlpha(arrow, in), ">", kPcUiAlignRight | kPcUiBold);
             vx -= 30.0f;
         }
         PcUiText(vx, row.y + 22.0f, 24.0f, PcUiAlpha(i < 2 ? kPcUiInk : kPcUiMuted, in), rows[i].value,
                  kPcUiAlignRight);
         if (i < 2) {
             PcUiText(vx - PcUiTextWidth(24.0f, rows[i].value) - 16.0f, row.y + 22.0f, 24.0f,
-                     PcUiAlpha(kPcUiOrange, in), "<", kPcUiAlignRight | kPcUiBold);
+                     PcUiAlpha(arrow, in), "<", kPcUiAlignRight | kPcUiBold);
         }
         int step = st.flip ? st.flip : st.activated ? 1 : 0;
         if (i == 0 && step)
@@ -731,6 +735,7 @@ int PcHubFriendsTab(const PcUiRect& area, float in, bool over)
         if (e[i].kind == kEntFriend) {
             const PcHubFriend& f = s.friends[e[i].index];
             unsigned int c = f.presence.state == kPcHubPresOffline ? kPcUiMuted
+                             : st.focus > 0.5f ? kPcUiInk   // (round R5B: lime on the orange focus was unreadable)
                              : f.presence.joinable ? kPcUiLime : kPcUiSoft;
             RiderRow(shown, f.level, f.name, PcHubPresenceText(f.presence, line, sizeof line), c, in);
             const char* why;

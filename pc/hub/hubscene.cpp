@@ -810,6 +810,13 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
             place[i] = perStage[st]++ * 8 + st;
         }
     ArmChanged(riders, n, feOf);
+    struct Tag {
+        int rider, stage, rank;
+        float cx, head, w, k;           // the head's anchor, the width at full size, the stage's scale
+        PcUiRect plate;
+    } tags[kPcHubSlots];
+    int nTags = 0;
+    float widest[8] = {0};
     for (int i = 0; i < n && i < kPcHubSlots; i++) {
         int fe = feOf[i];
         if (fe < 0)
@@ -827,25 +834,70 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
         float sx = g.x + 0.5f * g.w + side * rank * spacing;
         float sy = g.y + g.h - 22.0f * rank;
         Place(fe, sx, sy, tall);
-        // the name tag: the level slot, the name, the line under it
+        // the name tag: the level slot, the name, the line under it (round R5B: laid out after every rider's place)
         if (!Show(fe, sr) || alpha <= 0.0f)
             continue;
-        // neighbours closer than a tag's width: every other rank's tag one row up, so no two tags overlap
-        float lift = spacing > 0.0f && spacing < 300.0f && rank % 2 ? 68.0f : 0.0f;
-        float cx = s.headX, top = s.headY - 70.0f - lift;
+        Tag& tg = tags[nTags++];
+        tg.rider = i, tg.stage = st, tg.rank = rank, tg.cx = s.headX, tg.head = s.headY;
         float nameW = PcUiTextWidth(28.0f, sr.name ? sr.name : "");
         float subW = sr.sub ? PcUiTextWidth(19.0f, sr.sub) : 0.0f;
-        float w = (nameW > subW ? nameW : subW) + 70.0f;
-        PcUiRect plate = {cx - 0.5f * w, top, w, 62.0f};
-        PcUiBox(plate, PcUiAlpha(0xD0402A10u, alpha), PcUiAlpha(0xD0281A08u, alpha), true, 6.0f,
+        tg.w = (nameW > subW ? nameW : subW) + 70.0f;
+        if (tg.w > widest[st])
+            widest[st] = tg.w;
+    }
+    // Round R5B: no two tags overlap and each stays over its stage. At 4:3 the stages either side of the panel are
+    // narrower than three tags side by side, and the fixed lift (every other rank one row up) let neighbours' tags
+    // cover each other and the panel cover their ends: each stage's tags shrink to fit its width (to 60 % at most),
+    // then go in front to back, each one row above any tag it would meet.
+    for (int a = 0; a < nTags; a++) {
+        Tag& tg = tags[a];
+        const PcUiRect& g = stages[tg.stage];
+        float k = widest[tg.stage] > g.w ? g.w / widest[tg.stage] : 1.0f;
+        tg.k = k < 0.6f ? 0.6f : k;
+        const PcHubSceneRider& sr = riders[tg.rider];
+        float nameW = PcUiTextWidth(28.0f * tg.k, sr.name ? sr.name : "");
+        float subW = sr.sub ? PcUiTextWidth(19.0f * tg.k, sr.sub) : 0.0f;
+        float w = (nameW > subW ? nameW : subW) + 70.0f * tg.k, x = tg.cx - 0.5f * w;
+        x = x > g.x + g.w - w ? g.x + g.w - w : x;          // over its stage
+        x = x < g.x ? g.x : x;
+        tg.plate.x = x, tg.plate.y = tg.head - 70.0f * tg.k, tg.plate.w = w, tg.plate.h = 62.0f * tg.k;
+    }
+    int order[kPcHubSlots];
+    for (int a = 0; a < nTags; a++)
+        order[a] = a;
+    for (int a = 1; a < nTags; a++)                         // front to back: rank, then the riders' order
+        for (int b = a; b > 0 && tags[order[b]].rank < tags[order[b - 1]].rank; b--) {
+            int x = order[b];
+            order[b] = order[b - 1], order[b - 1] = x;
+        }
+    for (int a = 0; a < nTags; a++) {
+        PcUiRect& r = tags[order[a]].plate;
+        for (bool moved = true; moved;) {
+            moved = false;
+            for (int b = 0; b < a; b++) {
+                const PcUiRect& o = tags[order[b]].plate;
+                bool across = r.x < o.x + o.w + 4.0f && o.x < r.x + r.w + 4.0f;
+                if (across && r.y < o.y + o.h + 4.0f && o.y < r.y + r.h + 4.0f) {
+                    r.y = o.y - r.h - 6.0f;
+                    moved = true;
+                }
+            }
+        }
+    }
+    for (int a = nTags - 1; a >= 0; a--) {                  // the farthest first
+        const Tag& tg = tags[order[a]];
+        const PcHubSceneRider& sr = riders[tg.rider];
+        const PcUiRect& plate = tg.plate;
+        float k = tg.k;
+        PcUiBox(plate, PcUiAlpha(0xD0402A10u, alpha), PcUiAlpha(0xD0281A08u, alpha), true, 6.0f * k,
                 PcUiAlpha(sr.you ? kPcUiOrange : 0x60FFFFFFu, alpha), 2.0f);
-        PcUiRect bar = {plate.x + 4.0f, plate.y + 8.0f, 4.0f, plate.h - 16.0f};
+        PcUiRect bar = {plate.x + 4.0f * k, plate.y + 8.0f * k, 4.0f * k, plate.h - 16.0f * k};
         PcUiBox(bar, PcHubUiSlotColour(sr.slot, alpha), PcHubUiSlotColour(sr.slot, alpha), false, 0.0f, 0, 0.0f);
-        PcHubUiLevel(plate.x + 30.0f, plate.y + 31.0f, 15.0f, sr.level, alpha);
-        PcUiText(plate.x + 54.0f, plate.y + 5.0f, 28.0f, PcUiAlpha(kPcUiWhite, alpha), sr.name ? sr.name : "",
-                 kPcUiBold);
+        PcHubUiLevel(plate.x + 30.0f * k, plate.y + 31.0f * k, 15.0f * k, sr.level, alpha);
+        PcUiText(plate.x + 54.0f * k, plate.y + 5.0f * k, 28.0f * k, PcUiAlpha(kPcUiWhite, alpha),
+                 sr.name ? sr.name : "", kPcUiBold);
         if (sr.sub)
-            PcUiText(plate.x + 54.0f, plate.y + 36.0f, 19.0f, PcUiAlpha(kPcUiSoft, alpha), sr.sub, 0);
+            PcUiText(plate.x + 54.0f * k, plate.y + 36.0f * k, 19.0f * k, PcUiAlpha(kPcUiSoft, alpha), sr.sub, 0);
     }
     LogShown(used);
 }

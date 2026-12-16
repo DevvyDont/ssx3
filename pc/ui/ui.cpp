@@ -831,13 +831,23 @@ void PcUiSpinner(float cx, float cy, float radius)
 void PcUiPromptBar(const char* help, const int* actions, const char* const* labels, int n)
 {
     const float h = 108.0f, y = (float)kGfxUiCanvasHeight - h, mid = y + 0.5f * h - 3.0f;
-    PcUiRect fade = {0.0f, y, gWidth, 30.0f}, band = {0.0f, y + 30.0f, gWidth, h - 30.0f};
-    PcUiBox(fade, 0x00201403u, 0x9E201403u, true, 0.0f, 0, 0.0f);
-    PcUiBox(band, 0x9E201403u, 0xF0201403u, true, 0.0f, 0, 0.0f);
     PcUiRect safe = PcUiSafe();
     float x = safe.x + safe.w;
     const float gh = 36.0f, ts = 27.0f, gap = 30.0f;
+    // round R5B: where the help goes first (the prompts' width): too narrow beside them (4:3), one line above them,
+    // the band grown by that line with its fade on top. The line sat across the band's fade (the fade restarted
+    // under it) with the drop shadow, and read doubled on a bright backdrop (Windows' 1440 x 1080 dumps).
     float right = x;
+    for (int i = n - 1; i >= 0; i--)
+        right -= PcUiGlyphWidth(gh, actions[i]) + 10.0f + PcUiTextWidth(ts, labels[i]) + ts * 0.07f * 2.0f + gap;
+    float most = right - safe.x - 40.0f;
+    most = most > gWidth * 0.55f ? gWidth * 0.55f : most;
+    bool lifted = help && *help && most < 520.0f;
+    PcUiRect fade = {0.0f, lifted ? y - 48.0f : y, gWidth, lifted ? 48.0f : 30.0f};
+    PcUiRect band = {0.0f, lifted ? y : y + 30.0f, gWidth, lifted ? h : h - 30.0f};
+    PcUiBox(fade, lifted ? 0x60201403u : 0x00201403u, 0x9E201403u, true, 0.0f, 0, 0.0f);
+    PcUiBox(band, 0x9E201403u, 0xF0201403u, true, 0.0f, 0, 0.0f);
+    right = x;
     for (int i = n - 1; i >= 0; i--) {              // right to left
         float tw = PcUiTextWidth(ts, labels[i]) + ts * 0.07f * 2.0f, gw = PcUiGlyphWidth(gh, actions[i]);
         float w = gw + 10.0f + tw, x0 = right - w;
@@ -851,12 +861,8 @@ void PcUiPromptBar(const char* help, const int* actions, const char* const* labe
         right = x0 - gap;
     }
     if (help && *help) {
-        float most = right - safe.x - 40.0f;
-        most = most > gWidth * 0.55f ? gWidth * 0.55f : most;
-        if (most < 520.0f) {                        // too narrow beside the prompts (4:3): one line above them
-            PcUiRect lift = {0.0f, y - 44.0f, gWidth, 44.0f};
-            PcUiBox(lift, 0x00201403u, 0x9E201403u, true, 0.0f, 0, 0.0f);
-            PcUiText(safe.x, y - 20.0f, 24.0f, 0xFFF9EED5u, help, kPcUiShadow);
+        if (lifted) {                               // one line above the prompts, on the grown band's fade
+            PcUiText(safe.x, y - 34.0f, 24.0f, 0xFFF9EED5u, help, 0);
         } else {
             float th = PcUiTextHeight(most, 24.0f, help);
             PcUiTextWrap(safe.x, mid - 0.5f * th - 1.0f, most, 24.0f, 0xFFF9EED5u, help, 0);

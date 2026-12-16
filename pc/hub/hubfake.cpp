@@ -659,9 +659,24 @@ struct FakeBackend : public PcHubBackend {
             p->xp = intoLevel;
             for (int l = 1; l < level; l++)
                 p->xp += PcHubLevelXp(l);
-            p->nextLevel = level < 5 ? 5 : (level / 10 + 1) * 10;
-            snprintf(p->nextUnlock, sizeof p->nextUnlock, "%s", level < 5 ? "Ranked" : level < 10 ? "Regular"
-                     : level < 20 ? "Shredder" : "Local");
+            // round R5B: the service's next unlock (hub_stub.py's next_unlock): the lowest level above yours that
+            // earns the ranked gate, a title, a frame or a banner, in that order on a tie (it was "Local" from 20 on)
+            static const struct {
+                int level;
+                const char* name;
+            } kUnlocks[] = {{5, "Ranked"},          {5, "Rookie"},      {10, "Regular"},   {10, "Powder"},
+                            {15, "Banner 6"},       {20, "Shredder"},   {20, "Ice"},       {25, "Banner 7"},
+                            {30, "Local"},          {30, "Glacier"},    {35, "Banner 8"},  {40, "Ripper"},
+                            {40, "Aurora"},         {45, "Banner 9"},   {50, "Big Mountain"}, {50, "Summit"},
+                            {60, "Storm"},          {70, "Avalanche"},  {75, "Legend"},    {80, "Cornice"},
+                            {90, "Couloir"},        {100, "Summit"},    {100, "Peak"}};
+            p->nextLevel = 0, p->nextUnlock[0] = 0;
+            for (int i = 0; i < (int)(sizeof kUnlocks / sizeof kUnlocks[0]) && !p->nextLevel; i++) {
+                if (kUnlocks[i].level > level) {
+                    p->nextLevel = kUnlocks[i].level;
+                    snprintf(p->nextUnlock, sizeof p->nextUnlock, "%s", kUnlocks[i].name);
+                }
+            }
             for (int l = 0; l < kPcHubLadders; l++) {
                 PcHubRank& r = p->ranks[l];
                 if (level < kPcHubRankedGate) {
@@ -679,10 +694,17 @@ struct FakeBackend : public PcHubBackend {
             unsigned int left = cooldownUntil && (int)(cooldownUntil - now) > 0 ? cooldownUntil - now : 0;
             p->cooldownS = (int)((left + 999) / 1000);
             snprintf(p->cooldownWhy, sizeof p->cooldownWhy, "%s", left ? "leave" : "");
-            static const char* const kOwnTitles[] = {"fresh-tracks", "rookie", "regular", "alpha-tester", "century"};
-            for (int i = 0; i < 5; i++)
-                if ((i != 1 || level >= 5) && (i != 2 || level >= 10))
-                    snprintf(p->titles[p->titleCount++], sizeof p->titles[0], "%s", kOwnTitles[i]);
+            // your titles: every level title of your level and below (round R5B: Shredder to Summit too), then two
+            // earned by play
+            static const struct {
+                int level;
+                const char* id;
+            } kOwnTitles[] = {{1, "fresh-tracks"}, {5, "rookie"},       {10, "regular"},   {20, "shredder"},
+                              {30, "local"},       {40, "ripper"},      {50, "big-mountain"}, {75, "legend"},
+                              {100, "summit"},     {1, "alpha-tester"}, {1, "century"}};
+            for (int i = 0; i < (int)(sizeof kOwnTitles / sizeof kOwnTitles[0]); i++)
+                if (level >= kOwnTitles[i].level && p->titleCount < kPcHubOwnedMax)
+                    snprintf(p->titles[p->titleCount++], sizeof p->titles[0], "%s", kOwnTitles[i].id);
             for (int f = 10; f >= 1; f--)       // round R5A: every frame of your level and below (level:100: all)
                 if (level >= 10 * f && p->frameCount < kPcHubOwnedMax)
                     snprintf(p->frames[p->frameCount++], sizeof p->frames[0], "%s", kFakeFrames[f]);
