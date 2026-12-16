@@ -1271,6 +1271,11 @@ struct cPCHubPlay : public cFEState {
         bool searching = q.state == kPcHubQueueSearching || q.state == kPcHubQueueFound;
         bool down = s.known && s.error != kPcHubOk;
         float x = safe.x + (1.0f - in) * -60.0f, y = 186.0f, w = 600.0f;
+        // round URC2: the whole tab fades under the Matchmaking sheet, as round MM's side panel did (the tiles'
+        // titles showed through the sheet's rows)
+        const float slideIn = in;
+        if (mMatch)
+            in *= 1.0f - PcUiAppear("match-over", 150.0f);
         char body[128];
         PcUiItemState st;
         mFocusPlay = mFocusChange = mFocusCancel = false;
@@ -1382,8 +1387,8 @@ struct cPCHubPlay : public cFEState {
             HostLog("hub", "ui: play: the column ends at y %d (the toasts' foot: 948)", mColumnLogged);
         }
         // Online now
-        float sx = safe.x + safe.w - 400.0f + (1.0f - in) * 60.0f;
-        float sideIn = mMatch ? in * (1.0f - PcUiAppear("match-over", 150.0f)) : in;
+        float sx = safe.x + safe.w - 400.0f + (1.0f - slideIn) * 60.0f;
+        float sideIn = in;
         char line[64];
         PcUiRect side = {sx, 140.0f, 400.0f, 0.0f};
         if (PcHubSocialOn() && PcHubInParty()) {    // round S3: a party's card on top of the right column
@@ -1399,7 +1404,6 @@ struct cPCHubPlay : public cFEState {
             line[0] = 0;
         float newsH = PcUiTextHeight(400.0f - 52.0f, 22.0f, news);
         side.h = 20.0f + 30.0f + (line[0] ? 30.0f : 0.0f) + 8.0f + newsH + 20.0f;
-        in = sideIn;                                // the panel fades under the Matchmaking sheet
         PcUiPanel(side, in);
         PcUiText(sx + 26.0f, ty, 24.0f, PcUiAlpha(kPcUiWhite, in), "Online now", 0);
         ty += 30.0f;
@@ -1624,9 +1628,10 @@ struct cPCHubPlay : public cFEState {
         if (PcUiFocusMoved())
             sound(cUISoundInterface::kMenuNavVertical);
         // round H4: your rider on the backdrop (a party's, later); round R5B: no tags under a rider's sheet or a
-        // social sheet (their headers cover the tags' row, and a tag showed through as a ghost line)
+        // social sheet (their headers cover the tags' row, and a tag showed through as a ghost line); URC2: nor
+        // under the Matchmaking sheet
         if (mTab == kTabPlay && !mLeaving)
-            scene(safe, in, PcHubProfileSheetShown() || PcHubSocialOverlayShown() ? 0.0f : in);
+            scene(safe, in, mMatch || PcHubProfileSheetShown() || PcHubSocialOverlayShown() ? 0.0f : in);
         else if (!mLeaving)
             PcHubSceneHide();                       // (leaving: the next screen shows its own scene, or onLoseFocus)
         chrome(safe, in);

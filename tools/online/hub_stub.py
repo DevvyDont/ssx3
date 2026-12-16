@@ -2028,6 +2028,8 @@ CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"      # no 0 O 1 I L
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,12}$")
 
 LOCK = threading.RLock()
+VOTE_BACK_CAP = 75.0       # round URC2: a Race Again vote ends this long after its race at most (the podium's 40 s
+                           # cap, the results' 30 s time-out, the return), however late a human comes back
 
 
 class ThreadValue(threading.local):
@@ -3859,12 +3861,41 @@ class Race:
         elif self.lobby is None and rows:
             self.vote_open = True
             self.vote_ends = time.monotonic() + ARGS.vote     # (round PT: monotonic)
+            # round URC2: the clients come back to the hub after the podium (round PO, about 11 s) and their results
+            # screen, past a 15-20 s vote: it stays open until a human is back, and each return gives it --vote s
+            # from then (vote_returned, vote_due), up to VOTE_BACK_CAP s after the end
+            self.vote_back, self.vote_cap = set(), time.monotonic() + VOTE_BACK_CAP
             self.push_vote()
             self.vote_timer()
 
     def vote_timer(self):
         """The vote's close in --vote s (round S2: a method, so the self-test's fake clock closes it itself)."""
-        threading.Timer(ARGS.vote, self.close_vote).start()
+        threading.Timer(ARGS.vote, self.vote_due).start()
+
+    def vote_due(self):
+        """Round URC2: the vote's timer: closes it, or waits on: while no human is back yet (to vote_cap), or when a
+        return moved its end."""
+        with LOCK:
+            now = time.monotonic()
+            left = self.vote_ends - now if self.vote_open else 0.0
+            if self.vote_open and left <= 0.05 and not getattr(self, "vote_back", True) and now < self.vote_cap:
+                left = min(1.0, self.vote_cap - now)    # nobody back from the race yet: the vote waits for them
+        if left > 0.05:
+            threading.Timer(left, self.vote_due).start()
+        else:
+            self.close_vote()
+
+    def vote_returned(self, acc):
+        """Round URC2: ACC is back in the hub from this race (its GET /v1/me, under LOCK): the open vote runs at least
+        --vote s from now (at most to vote_cap), once per human; everyone in the results hears the new end."""
+        if not self.vote_open or acc.id in getattr(self, "vote_back", {acc.id}):
+            return
+        self.vote_back.add(acc.id)
+        ends = min(max(self.vote_ends, time.monotonic() + ARGS.vote), self.vote_cap)
+        if ends > self.vote_ends + 0.05:
+            self.vote_ends = ends
+            log(f"race {self.id}: {acc.name} is back: the vote runs {ends - time.monotonic():.0f} s more")
+            self.push_vote()
 
     # ---- round LB1 (fork issue #20): the records (docs/online/LEADERBOARDS.md) ----
 
@@ -13552,6 +13583,29 @@ def party_self_test():  # noqa: C901
         after = [k for k, d in drain(Q) if k in ("race.results", "party.updated")]
         check(f"party.updated held in a race, sent after race.results ({held}, {after})", not held
               and after[:2] == ["race.results", "party.updated"])
+        # round URC2: the podium and the results screen keep the riders out of the hub past a 15-20 s vote: each
+        # human's return (its first GET /v1/me since the end) gives the vote --vote s from then, up to vote_cap
+        back = [a for a in race.humans if a.race is race]
+        with LOCK:
+            race.vote_ends = time.monotonic() - 0.1     # its time is up, but nobody is back from the race yet
+        race.vote_due()
+        waited = race.vote_open
+        with LOCK:
+            race.vote_ends = time.monotonic() + 1.0     # (as if the podium had taken the rest)
+        drain(back[0])
+        call(back[0], "GET", "/v1/me")
+        left = race.vote_json()["left_ms"]
+        ups = [d["vote"]["left_ms"] for k, d in drain(back[0]) if k == "vote.updated"]
+        call(back[0], "GET", "/v1/me")
+        once = race.vote_json()["left_ms"]
+        with LOCK:
+            race.vote_ends, race.vote_cap = time.monotonic() + 1.0, time.monotonic() + 3.0
+        call(back[1], "GET", "/v1/me")
+        capped = race.vote_json()["left_ms"]
+        check(f"Race Again: open until a human is back ({waited}); a return gives it --vote s ({left} ms left, "
+              f"pushed {ups}), once ({once}), to the cap ({capped})", waited and race.vote_open
+              and left > (ARGS.vote - 1) * 1000 and ups
+              and ups[-1] > (ARGS.vote - 1) * 1000 and once <= left and 1000 < capped <= 3000)
         with LOCK:
             race.close_vote()
 
@@ -14440,6 +14494,8 @@ def route(method, path, acc, body):
     if p == ["v1", "crash"] and method == "POST":       # round AH: a tester's text crash report (opt-in)
         return crash_intake(acc, body)
     if p == ["v1", "me"] and method == "GET":
+        if acc.race is not None and getattr(acc.race, "vote_open", False):
+            acc.race.vote_returned(acc)             # round URC2: back from the race: the vote counts from here
         return {"me": me_json(acc, packs=True)}     # (round S2: with its party)
     if p == ["v1", "me", "tracks"] and method == "PUT":     # round TO: the pack tracks this client has
         if tracks_of(body, acc) and acc.lobby is not None:

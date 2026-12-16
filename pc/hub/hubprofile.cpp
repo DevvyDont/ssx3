@@ -743,7 +743,7 @@ void Account(View& v, const PcHubProfile* p, const PcUiRect& r, float in)
                                      : "How you sign in to SSX 3 Online. This PC keeps the sign-in for you.",
                             "Left / right. Auto picks the lowest ping (one region for now).",
                             "Left / right. On: others see your level, ranks and top records, not your races.",
-                            "Left / right. Off hides every rank and RP, yours and others'. Levels and XP still show.",
+                            "Left / right. Off hides all ranks and RP, yours and others'. Levels and XP stay.",
                             canOut ? "This PC forgets your sign-in; you sign in again next time."
                                    : "A test name (online_name) has nothing to sign out of."};
     const char* ids[6] = {"pn", "pa", "pr", "ph", "pk", "ps"};

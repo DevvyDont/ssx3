@@ -155,7 +155,7 @@
 # play tile: searching, ranked LADDER N of M found"); --both (with --ranked): you tick both ladders on Matchmaking's
 # Ranked tab and search them at once (SSX3_HUB_TEST picks:1.7.3,search:ranked); the partners search --ranked's
 # ladder: the match forms there, you leave the other queue in the same step (one match found; the stub's "searches
-# ranked race + showoff"); the ranked queue is behind the stub's --ranked-queue since the user's merge (2026-12-16),
+# ranked race + trick"); the ranked queue is behind the stub's --ranked-queue since the user's merge (2026-12-16),
 # which --ranked passes. --picks (the default Quick Match flow, 2 humans): you tick Race, Jam and Showoff on
 # Matchmaking and search them at once (SSX3_HUB_TEST picks:7.7.0,search:casual); the partner's Quick Match is Race:
 # the match forms there and you leave the Jam and Showoff queues in the same step (check_picks: the stub's "picks"
@@ -801,7 +801,7 @@ elif named:
 else:
     ok.append(f"the Play tile showed the search as counts ({tiles[-1][0]} of {tiles[-1][1]} last)")
 if both:                # round MM: both ladders at once, one match found, the other queue left in the same step
-    two = re.search(r"queue: hcyou searches ranked race \+ showoff", stub)
+    two = re.search(r"queue: hcyou searches ranked race \+ (?:trick|showoff)", stub)  # (URC2: v3's Trick)
     found = len(re.findall(r"\] match\.found \d+:", log.split("race.results:")[0]))
     if two and found == 1 and "queue: search ranked: picks 2" in log:
         ok.append("both ladders searched at once, one match found")
