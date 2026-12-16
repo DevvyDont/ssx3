@@ -78,6 +78,12 @@ notes' own. When a note and the code disagree, trust the code.
   the design system, security.
 - [LEADERBOARDS.md](online/LEADERBOARDS.md), current: the global leaderboards: design, decisions, the hub's API v1 (the
   website's contract).
+- [RANKED.md](online/RANKED.md), current (design v2; R1-R3 built): 0.9.0: ranked ladders, rider levels and profiles:
+  design, simulation, as built.
+- [RANKED_REVIEW.md](online/RANKED_REVIEW.md), history (2026-12-15): the independent review of RANKED.md v1.
+- [SOCIAL.md](online/SOCIAL.md), current (design v2; S1-S2 built): 0.9.0: friends, blocks, presence and parties: design,
+  as built.
+- [SOCIAL_REVIEW.md](online/SOCIAL_REVIEW.md), history (2026-12-16): the independent review of SOCIAL.md v1.
 
 ## tracks/: track import
 

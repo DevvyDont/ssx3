@@ -3949,11 +3949,11 @@ them).
   this PC; 55 boards): the SSX Tricky and SSX (2000) peaks show every course's thumbnail; the base's build the empty
   box on every pack row. SSX 3's peaks unchanged.
 
-## 50. R1: rider levels and profiles in the hub (round R1, 2026-12-16; RANKED.md (private notes) v2, built as its section 12)
+## 50. R1: rider levels and profiles in the hub (round R1, 2026-12-16; RANKED.md v2, built as its section 12)
 
 ### 50.1 The public API (v1)
 - `GET /v1/riders/{name}/profile` (public; the rider's current name, case-blind; 404 "No such rider." for an unknown
-  or deleted name): RANKED.md (private notes) 6.2's profile. Signed out: `Cache-Control: public, max-age=60`, an ETag, 304 on
+  or deleted name): RANKED.md 6.2's profile. Signed out: `Cache-Control: public, max-age=60`, an ETag, 304 on
   `If-None-Match`; with an access token `you` is set and the reply is `private, no-store`. `?season=` picks the ranks'
   season (unknown: 404). Never an account id; another rider's level is `{"level": N}` only (no XP numbers).
 - `GET /v1/me/profile` (the access token; 401 signed out): the same, with the level's numbers (`xp`, `into_level`,
@@ -3989,7 +3989,7 @@ Each human's row gains `level` (after the match; public, as in the lobby). The r
   the website), sets `hidden` on those accounts (any hide wins: a rider hidden in the game stays hidden), sets
   `prefs_imported_at` and saves the state. R4's deployment runs it once, before the 0.9.0 hub starts.
 - `--xp-rebuild [--dry-run] --state FILE` (results.db beside it, or --records): every XP event again from the tables
-  (RANKED.md (private notes) 7.2), voids applied; prints each account's change first (with --state: its name), then replaces the
+  (RANKED.md 7.2), voids applied; prints each account's change first (with --state: its name), then replaces the
   events and derives the levels and unlocks again. For a fix to the backfill or a rule's code; a new XP table
   applies forward only.
 
@@ -3998,16 +3998,16 @@ The races' XP comes from the live award (421 events); the state has `prefs_impor
 Nimbus (1003) hidden, so a visitor's read of 1003 has null stats and 1001's has them. Two runs stay byte-identical.
 
 ### 50.6 Checks (round R1)
-RANKED.md (private notes) 12.5.
+RANKED.md 12.5.
 
-## 51. R2: ranked in the hub (round R2, 2026-12-16; RANKED.md (private notes) v2, built as its section 13)
+## 51. R2: ranked in the hub (round R2, 2026-12-16; RANKED.md v2, built as its section 13)
 
 ### 51.1 The public API (v1)
 - `POST /v1/queue {"ranked": "race" | "showoff"}` (the access token): a ranked search (leaving any other search).
   400 an unknown ladder; 403 `locked` {`level`} below the open season's gate (5 in the alpha) or banned; 409
   `cooldown` {`until`} after a leave or a no-show (5 / 15 / 60 min by the count in 24 h; both ladders); 503
   `no_ranked` with the records off or a race server before R2. With `--test-duos`, `"duo": NAME` searches as a duo
-  with that signed-in rider (RANKED.md (private notes) 13.2; parties will call the same group entry, `ranked_search_group`): 400
+  with that signed-in rider (RANKED.md 13.2; parties will call the same group entry, `ranked_search_group`): 400
   `solo_only` for Showoff; 409 `busy`, `partner_busy`, `partner_locked`, `partner_cooldown`, `partner_build` (nothing
   of the partner's own) or `too_far` {`limit`}; 426 `old_build` (a client before 0.9.0).
 - `queue.status` while searching ranked: `ranked` (the ladder), `found` / `needed` (counts, never names: `members`
@@ -4053,9 +4053,9 @@ rp}. The hub logs `race N: ranked LADDER (SEASON): rated: NAME LABEL +N, ...` an
   open one), `--ranked-level N` (the gate, stored with the open season), `--ranked-duo-rp RP` (300), `--test-duos`.
 
 ### 51.5 Checks (round R2)
-RANKED.md (private notes) 13.3.
+RANKED.md 13.3.
 
-## 52. S1: friends and presence in the hub (round S1, 2026-12-16; SOCIAL.md (private notes) v2, built as its section 12)
+## 52. S1: friends and presence in the hub (round S1, 2026-12-16; SOCIAL.md v2, built as its section 12)
 
 ### 52.1 The public API (v1)
 Every call takes the access token and needs a rider name (403 `name_required`); with `--social off` each answers 503
@@ -4099,7 +4099,7 @@ snapshot counts as sent; an invite's `expires_in_ms` out of the hash); nothing t
 after its `race.results`; a stream's open forgets the hash (a snapshot at the next sweep).
 
 ### 52.3 Files, options and the admin console
-- `hub_state.social.json` beside `--state` (0600, fsync, retried on failure; SOCIAL.md (private notes) 12); `hub_state.json` gains
+- `hub_state.social.json` beside `--state` (0600, fsync, retried on failure; SOCIAL.md 12); `hub_state.json` gains
   `names_held`.
 - `--social on|off` (default on): off answers 503 `social_off`, pushes nothing and reports `features` []; the file is
   kept and loaded; blocks still refuse lobby joins.
@@ -4109,12 +4109,12 @@ after its `race.results`; a stream's open forgets the hash (a snapshot at the ne
 - The export gains `social` (friends, delivered requests_in, requests_out, blocks, the declines made, prefs); a
   deletion drops every social row; a ban drops the rider's requests and hides it until the unban.
 - The internal status's `signed_in` leaves Appear offline riders out (the website's "riders online").
-- Tests: `hub_bots.py --friends [--block A:B]` (SOCIAL.md (private notes) 12's loopback check); `hub_fuzz.py` includes the routes.
+- Tests: `hub_bots.py --friends [--block A:B]` (SOCIAL.md 12's loopback check); `hub_fuzz.py` includes the routes.
 
 ### 52.4 Checks (round S1)
-SOCIAL.md (private notes) 12.
+SOCIAL.md 12.
 
-## 53. R3: ranked, levels and profiles in the game (round R3, 2026-12-16; RANKED.md (private notes) v2, built as its section 14)
+## 53. R3: ranked, levels and profiles in the game (round R3, 2026-12-16; RANKED.md v2, built as its section 14)
 
 ### 53.1 What the client reads and sends
 - `GET /v1/me/profile` (yours: shown on the Profile tab, the Ranked tile's state, the XP bar's frame) and
@@ -4131,11 +4131,11 @@ SOCIAL.md (private notes) 12.
   (`PcHubLastRace.ranked / ladder / rated / why / xp`, `PcHubStanding.level / ladder`).
 
 ### 53.2 The toast queue (shared with S3)
-`PcHubToast(text, kind, tone, ttlMs, key)` and `PcHubToastsWaiting()` (hub.h): RANKED.md (private notes) 14.1. Pumped once a frame
+`PcHubToast(text, kind, tone, ttlMs, key)` and `PcHubToastsWaiting()` (hub.h): RANKED.md 14.1. Pumped once a frame
 in `PcHubUpdate`; pc/ui's `PcUiToastShowing()` says when its toast has gone. Log lines: `ui: toast: TEXT` (shown),
 `ui: toast expired unshown: ...`, `ui: toast folded (N more): ...`, `ui: toast dropped (the queue is full): ...`.
 
-### 53.3 The screens (RANKED.md (private notes) 14.1)
+### 53.3 The screens (RANKED.md 14.1)
 The Play column's rows and their numbers (y 186; Rejoin 127.2; Quick Match + Ranked 172.8; Match options 52; Create
 + Join 127.2; gaps 14), logged as `ui: play: the column ends at y N (the toasts' foot: 948)`; the Ranked tile
 (`ui: play: ranked tile: STATE, LADDER[, N of M]  (small line; second line)`), the ladder choice (`rl0`, `rl1`),
@@ -4146,7 +4146,7 @@ shown | keeps their stats private[, a match's detail]`), its items `psec0..5` (s
 a Records board's rows `rr0..9`, `ra0..` (the rider's profile); after a ranked match `ui: lobby: search ranked
 LADDER again`.
 
-### 53.4 Buttons (SOCIAL.md (private notes) 6.5)
+### 53.4 Buttons (SOCIAL.md 6.5)
 Play tab: Confirm the tile (Ranked: the ladder choice, or its search's cancel), Square Quick Match or any search's
 cancel, Circle Match options. Lobby: Confirm a rider (the action sheet), Square Ready / Ride again (after a ranked
 match: Search again). Profile: Confirm the row, Square the courses' order (Courses), Back a match's detail, then
@@ -4156,9 +4156,9 @@ Play. A profile sheet: Back or Circle closes it. Spatial navigation and the mous
 SSX3_HUB_TEST gains `ranked:race|showoff[:DUO]` (waits for the reply; logs the search or the refusal), `unranked`,
 `profile:NAME|me` (reads and waits; logs hidden / shown), `hide:1|0`, `toasts` (waits until the queue is empty and
 nothing shows), `open:rider:NAME|me`, `open:ranked`, `open:profile`. hub_check.sh `--ranked LADDER --bots N
---humans N+1`: RANKED.md (private notes) 14.3.
+--humans N+1`: RANKED.md 14.3.
 
-## 54. S2: parties, invites and ranked duos in the hub (round S2, 2026-12-16; SOCIAL.md (private notes) v2, built as its section 13)
+## 54. S2: parties, invites and ranked duos in the hub (round S2, 2026-12-16; SOCIAL.md v2, built as its section 13)
 
 ### 53.1 The public API (v1)
 Every call takes the access token and needs a rider name; with `--social off` each answers 503 `social_off`. Riders
@@ -4170,7 +4170,7 @@ lobby | racing (the leader's), `members` [{name, level, riders, looks, leader, y
   pending); the social snapshot, `party` and `result` `invited`. 404 "No such friend."; "They're offline." (Appear
   offline too), "Invite after their event.", "They're already in your party.", "Your party is searching.", "Not during
   an event.", "Your lobby is full.", "Your party is full.", "Already invited."; 429 `rate_limited` "Too many invites.
-  Try again in a minute." (10 a minute). Undelivered invites answer the same (SOCIAL.md (private notes) 13).
+  Try again in a minute." (10 a minute). Undelivered invites answer the same (SOCIAL.md 13).
 - `POST /v1/lobbies/{id}/invite {name}`: a lobby invite from any member (as good as the code): the snapshot, `result`
   `invited`. "You are not in that lobby.", "They're already in your lobby.", "The event is under way.", "Your lobby is
   full.", "Already invited." and the friend's refusals above.
@@ -4230,4 +4230,4 @@ lobby | racing (the leader's), `members` [{name, level, riders, looks, leader, y
   `hub_fuzz.py` includes the party routes and a party warm-up.
 
 ### 53.4 Checks (round S2)
-SOCIAL.md (private notes) 13.
+SOCIAL.md 13.

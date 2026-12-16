@@ -795,7 +795,7 @@ name. Boards with `current` false are not listed in the game.
 - Windows hub_check: the Garibaldi and Snow Dream races' runs read back through the API v1 on race-tricky-
   4d4d0dcf6222 and race-ssx-043ea2075163 (#1, new best).
 
-## 15. The build: round R1 (2026-12-16): results.db schema 3 (RANKED.md (private notes) 7.1, as built in its section 12)
+## 15. The build: round R1 (2026-12-16): results.db schema 3 (RANKED.md 7.1, as built in its section 12)
 
 ### 15.1 The migration
 `Records` opens any schema (1, 2 or 3) and brings it to 3 in place: L4's column if missing, then the ALTERs (races:
@@ -812,9 +812,9 @@ the export list their fields. An 0.8.x hub can't record races on a schema-3 file
 rollback restores the pre-0.9.0 copy.
 
 ### 15.3 Checks
-The records and input-log self-tests now expect schema 3 (an old file migrates; its runs kept); RANKED.md (private notes) 12.5.
+The records and input-log self-tests now expect schema 3 (an old file migrates; its runs kept); RANKED.md 12.5.
 
-## 16. The build: round R2 (2026-12-16): ranked's writes (RANKED.md (private notes) 7.1, as built in its section 13)
+## 16. The build: round R2 (2026-12-16): ranked's writes (RANKED.md 7.1, as built in its section 13)
 No schema change (schema 3 has R2's tables since R1). A ranked match writes `races.ranked` / `season` at its start
 and `rated` (ok, failed) at its end, `race_riders.no_show` from the server's no-show lines and `left_match` widened
 by the bot's share (over 30 s or 15 % of the rider's race); then, in one transaction after the race's rows and XP,
@@ -823,4 +823,4 @@ by the bot's share (over 30 s or 15 % of the rider's race); then, in one transac
 rating events' numbers (a voided match's numbers NULL) and never writes a deleted account. `seasons.params` gained
 R2's keys (the clamps, placement after a reset, the soft reset's re-centred mapping `mu_at_0_ladder`); a season
 stored by R1 reads them from the defaults. A ranked match's runs count on the boards and its XP as any race's (XP
-x1.25). Checks: RANKED.md (private notes) 13.3.
+x1.25). Checks: RANKED.md 13.3.
