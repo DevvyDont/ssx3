@@ -4294,3 +4294,100 @@ SOCIAL.md 14.
   has tried its own vote; the vote can't carry without the leader (3 solo yes < 4). 0 of 60 runs failed after the
   change (7 of 40 before), with builds and the website's tests running beside it.
 - **A party of one** tells its leader once (`party.updated`), not again on each of its invites (S2's leftover).
+
+
+## 57. MM: the Play tab and Matchmaking (round MM, 2026-12-16; the user's mockup)
+
+The user's mockup had Casual and Ranked tabs; mid-round the user merged casual and ranked (RANKED.md 19: every match
+of 2+ humans is rated, two ratings, Race and Trick), so the sheet is one list and the ranked queue is behind the
+hub's `--ranked-queue`.
+
+- **The Play tab** (pc/hub/hubplay.cpp): one big **Play** tile in the place of the Quick Match tile, the Ranked tile
+  and Match options. It shows the last picks as chips, each with your rank in its rating ("Race", "Gold I"; "Jam",
+  "Placement 3 / 5"; a second row when they don't fit); Confirm opens **Matchmaking**; **Square** anywhere on the tab
+  searches the last picks again (Race the first time: the old one-press Quick Match). Create lobby and Join lobby are
+  two smaller tiles (112 high), then alone the party line ("Party", "Invite >": the Friends tab; a party's card stays
+  at the top of the right column). Rejoin and the invite banner keep their places. Help "Find a match."; the prompt
+  bar Play, Search again, Main menu. The column's worst case (Rejoin, two rows of chips, the banner, the lobbies, the
+  party line) ends at 865 of 948.
+- **Matchmaking** (a sheet over the tab, one list): tick any of **Race** (6 riders), **Jam** (2-6 riders), **Showoff**
+  (1v1), each with your rank chip in its rating: Race's for Race, the Trick rating's for Jam and Showoff ("Gold I" and
+  the division's "72 / 100", or "Placement N / 5" before it places; none with Show ranks off). Options: **Trick
+  events** (Slopestyle, Big Air, Super Pipe: which events Jam and Showoff may draw; one stays on) and the party
+  ("Solo", or "Party of N", "leader picks"). No Courses row (the hub has no casual course pool). A party: Showoff
+  "Solo only" (the hub's rule: a party plays Showoff in a lobby). Members read the party's search, tick nothing. The
+  foot: "First match found wins." and **Search** (", N at once"; "Tick at least one" disabled). The picks are
+  remembered. Prompts: Tick, Search, Back. No level gate, duo or cooldown lines: the hub reports none for a Quick
+  Match search (a refusal shows as its toast).
+- **Searching:** the Play tile becomes the search: "SEARCHING" and the time, a row per pick ("Searching"; "Found" for
+  the pick that matched; a ranked search, the separate queue's, "2 of 6 found", "Starts in 0:12"), **Cancel**
+  (Square) and **Change picks** (Matchmaking again; other picks search anew, the same picks keep their place). Other
+  tabs show a slim strip under the tab row, "Searching: Race + Jam  1:24" (a click goes to Play), in the place of the
+  docked pill. Help "Searching."; prompts Change picks, Cancel search, Main menu. Match found names the matched pick
+  ("RACE", "JAM", "SHOWOFF"; an old hub's match "QUICK MATCH"); the plates read "Matchmaking".
+- **What moved or went:** Match options' Mode and Format became the picks and the trick events; its **Track pool**
+  went (the client sent `pool`, the hub never read it: Quick Match's Race takes the hub's pool, a trick event its first
+  location) and so did **Region** (Auto only). The ladder sheet, the Ranked tile and Match options are gone; Circle
+  does nothing on the Play tab now. "Quick Match" left the player's words (the plates, two social lines, the data
+  mismatch popup); the news' default line now says Track Packs race in lobbies.
+- **Hooks for round UR:** `PcHubShowRanks()` (pc/hub/hub.cpp; a stub returning 1) is the "Show ranks" setting's
+  place: it hides the sheet's and the tile's chips. `RatingOf()` (pc/hub/hubplay.cpp) picks each row's rank: the Race
+  ladder for Race, the Showoff ladder standing in for the Trick rating until UR's profile has the `trick` key.
+
+### 57.1 The API (tools/online/hub_stub.py)
+- `POST /v1/queue {"picks": [...], "region", "riders"}`: Quick Match picks (`{"mode": 0-3, "format": "" | "jam" |
+  "showoff"}`), 1-8; or, with `--ranked-queue`, ranked ones (`{"ranked": "race" | "showoff"}`). Mixed is 400
+  ("Casual and ranked searches can't run together."), and so is an empty list, more than 8, an unknown ladder or a
+  mode outside 0-3. Duplicates are dropped. A body without `picks` (0.8.3's) runs as before, unchanged.
+- **One row per account:** S.queue keeps one row per account (or party entry) with a list of keys (`queue_keys`;
+  `queue_key` is the first). The account waits in every listed queue; a match removes its group's rows, so it leaves
+  every other queue in the same step: no second Match found, no double booking. One match per tick, a multi-pick's
+  keys shuffled (a fair draw). Cancel leaves all. Changed picks while searching are a new search; the same picks keep
+  the place. A party's picks are one entry (a Showoff pick 409 party, as before).
+- `queue.status`: the old fields from the first pick, plus `picks` [{the pick, found, needed, ai_fill_in_ms; ranked:
+  window, early_start_in_ms, unranked_offer}]; the found status adds `pick` (the one that matched). Presence adds
+  `picks` for a casual search.
+- The log: `; picks ...` after a multi-pick's `queue: NAME (N searching)` line.
+- **`--ranked-queue`** (off by default; RANKED.md 19.4): the ranked queue (4.1, 4.2: windows, early start, unranked
+  offer, duos) answers only with it; without it a ranked search is 503 `no_ranked` ("Ranked search is off on this
+  service."). Its multi-pick form works too (Race and Showoff at once, ranked Race first in a tick, a call-off back
+  in all picks, the unranked offer only with Race among them); `hub_check.sh --ranked` and `ranked_check.sh` pass the
+  option. The coordinator's early-start / 60 s fill rule for it waits in TODO.md (private notes).
+
+### 57.2 The client
+- pc/hub/hub.h: `PcHubPickBits` (Race 1, Jam 2, Showoff 4), `PcHubQueueRequest`'s `picks`, `events` and `ranked`
+  (the separate queue's: Race 1, Showoff 2; a test step's); `PcHubQueuePick`; `PcHubQueue`'s `pickCount`, `picks[8]`,
+  `matchedKnown`, `matched`; `PcHubMatch.pick` (the pick that matched, latched at match.found: PcHubSearchOver clears
+  the queue at the hand-off); `PcHubRequest.search` (1 casual, 2 ranked); `PcHubSearch(q, ranked)`,
+  `PcHubSearchLast()`, `PcHubPicksOf()` (a Jam or Showoff is one pick per trick event ticked), `PcHubShowRanks()`.
+- `pc/hub.txt`: `matchmaking PICKS EVENTS RANKED` (an older file's `quick_match` mode and format migrate: a race to
+  Race, a trick event to Jam or Showoff with that event).
+- Logs for the frame checks: `ui: play: play tile: idle: Race Gold I, Jam Placement 3 / 5` (or `searching, race
+  Searching, jam Searching`, `found, race Found, ...`), `ui: matchmaking: picks 3, events 7, solo, Race Gold I, ...`,
+  `queue: search casual: picks N (...)`.
+- hubfake: a search of several picks runs its first pick as the one search it knows (its counts and match); the
+  others show beside it; the party's refusals as the hub's.
+
+### 57.3 Tests
+- SSX3_HUB_TEST: `picks:C.E.R`, `search` / `search:casual` / `search:ranked` (the separate queue's), and
+  `open:matchmaking` (R3's `open:ranked` opens it too).
+- hub_stub `--self-test`: matchmaking_self_test (24 checks: two ranked picks with one matching, both due in one tick,
+  Cancel, a call-off back in all picks, changed and kept picks, refusals, Quick Match picks against an old client's
+  Showoff, presence, a party of 2, the ranked queue off without `--ranked-queue`); the suites run with it on.
+- `tools/online/hub_check.sh --picks` (the default Quick Match flow): you tick Race, Jam and Showoff, the partner's
+  Quick Match is Race; check_picks: the three searched at once, one match found before race 1, the tile's found row
+  Race's. `--ranked LADDER --both`: the separate queue with both ladders ticked (one match found); check_ranked reads
+  the Play tile's rows in the place of the Ranked tile's line.
+
+### 57.4 Checks (round MM)
+- hub_stub `--self-test`: every suite OK (matchmaking 24 checks; ranked with `--ranked-queue` on).
+- social_check.sh on Linux: 17 / 17 ok. Gates on the win32 -O2 build: determinism audit OK (linux, win32), traps 0,
+  ODR 0 outside the baseline, fmt 0 SHORT, override 0 findings, pun at the baseline; win32 and Linux links OK.
+  elf_check: the plain build's checksum OK and the hybrid build byte-identical (pc/ and tools/ only: no PS2 code).
+- Frames: every state of the sheet, the tile, the search and the strip on Linux (4:3) and in Windows D3D11 (16:9 and
+  4:3).
+- `hub_check.sh --picks` on Windows (3 runs): check_picks ok each time (7 picks at once, one match found, on Race).
+  Race 2 (the Race Again vote) passed in the first run; in the next two neither client voted in time (each got the
+  15 s vote's open and close together, back from race 1 after it closed; the partner's flow is unchanged by MM).
+  Windows interop was lost after that, so it wasn't run again; worth a rerun. `--ranked race --both` passed before the
+  merge (one match found; the Play tile's counts).

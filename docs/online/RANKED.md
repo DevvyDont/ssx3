@@ -1,6 +1,6 @@
 <!-- Published copy of the working note online/RANKED.md (privacy-scrubbed and regenerated): do not edit it here. -->
 
-# Ranked, rider levels and rider profiles: design v2 for 0.9.0 (2026-12-15)
+# Ranked, rider levels and rider profiles: design v2 for 0.9.0 (2026-12-15), v3 rules (section 19)
 
 Status: **design v2, after round RR's independent review** (RANKED_REVIEW.md: 1 blocker, 12 should-fix, 16 nits;
 each finding's resolution is in the next section). v0 (the same day) was ideas; v1 (round R0) turned it and the
@@ -9,6 +9,12 @@ simulation, `ssx3/tools/online/ranked_sim.py` (section 11); v2 (round R0b) fixes
 every number over three seeds. Roadmap step 7, widened by the user on 2026-12-15 to three parts that ship together
 as the alpha's 0.9.0: ranked play, a rider level (progression), and rider profiles in the game and on the website.
 Nothing here changes the race simulation: a ranked race is a race.
+
+**v3 (user, 2026-12-16): one rating for every match; the separate ranked queue is switched off.** Few players
+are expected, so a separate ranked queue would split them. Every match with 2 or more humans is rated, private
+lobbies included. There are two ratings: Race, and Trick (Jam and Showoff share one). A setting hides ranks for
+players who don't care about them. A separate ranked mode can come back if the alpha grows, so the queue's code
+stays, behind a hub option. Section 19 has the rules; they replace the sections they name.
 
 **What the design decides on its own, and the user may overrule** (each with its section): the rating model,
 Weng-Lin's Bradley-Terry instead of v0's Plackett-Luce (3.2; Q-R9); the visible points' formula and constants, lam
@@ -1700,3 +1706,73 @@ as the next match formed: two more no-shows, each rule applied as written):
 - A called-off race keeps no race_riders rows (nobody rode): its no-shows are in the penalties only.
 - The non-alpha stub reuses `runs/raceN_PORT` folders after a restart (a race server's log overwritten); the records
   and hub.log keep the facts. The check's script gives each run a fresh folder.
+
+## 19. v3: one rating for every match (user, 2026-12-16)
+
+The user's reasons: few players are expected, so one pool must not be split between casual and ranked. Deadlock
+rates every match. Chess.com rates friendly games too. A big rating gap must pay almost nothing: a rider the model
+expects to win 95 % of the time gains 5 points at most. Solo matches never count. Separate queues may come back
+later. Decided by the user: the merge, two ratings (Race, and Trick for Jam and Showoff), private lobbies rated,
+solo unrated, the setting to hide ranks, the gap rule. The rest was decided by me (the user may overrule).
+
+### 19.1 What is rated
+- **Rated:** every match with 2 or more humans, wherever it happens: Quick Match, private lobbies, each heat of a
+  heats series, a Marathon. **Track Packs courses count** too.
+  - A heat counts as its own race. Drop-ins are rated for the heats they ride.
+  - A Marathon is one result: its final standings.
+- **Not rated:** Free Ride; a match with 1 human (solo, AI riders only: AI riders are never rated); a race "Ended by
+  the host"; a called-off or abandoned race.
+- **Two ratings:**
+  - **Race:** every race.
+  - **Trick:** Slopestyle, Big Air and Super Pipe, as Jam (2-6) and Showoff (1v1).
+  - The ladder keys are `race` and `trick`. The `showoff` key is renamed: schema 3 isn't deployed, so no live data
+    moves.
+
+### 19.2 Points (3.3 kept, plus the gap rule)
+- **The formula stays.** 3.3's formula already weighs the result against expectation (s - lam x e). A 1v1 win by a
+  95 % favourite paid about +6, and the hidden rating moves very little.
+- **The gap rule:** when the model gave the winner P >= 0.95 of finishing ahead of every other rated human, their
+  change is capped at **+5** in total (the pull included, the +3 minimum dropped). The losers' side follows 3.3.
+- **Private lobbies: the boosting guard.** In a private lobby, farming a weaker rider already pays almost nothing.
+  The risk is the other way: a strong friend losing on purpose, since upsets pay a lot. So, for each pair of
+  riders, only the **first 5 private-lobby results a day** between them count. Bradley-Terry's update is a sum over
+  pairs, so a pair past the limit simply drops out of both riders' update, and out of e and s.
+  - Quick Match has no such limit: riders don't choose who they meet there.
+  - Champion's gate (8 different opponents, 20 matches) stays.
+- **Unchanged:** placement (5 rated matches per rating before the rank shows), seasons and the soft reset (3.4, 3.5).
+
+### 19.3 Leaving and no-shows (replaces 3.6's queue penalties)
+- **Leaving after the start:** in any rated match, you're rated last.
+- **Cooldown (Quick Match only):** the 5 / 15 / 60 minute cooldown starts at the **second** leave in a day, so a
+  first disconnect is forgiven. Private lobbies have no cooldown.
+- **No-shows:** backing out after Match Found in Quick Match isn't rated and counts as a leave toward that
+  cooldown. There is no RP loss: the -20 was there to stop dodging in ranked.
+
+### 19.4 What goes, what stays
+- **Goes:**
+  - the level gate (everyone is rated from their first match; level 5 no longer "opens ranked");
+  - the ranked +25 % XP (every rated match pays the same; solo stays at half rate, 5.1);
+  - the Ranked tile and tab.
+  - The Play tab's single Play button and Matchmaking sheet (HUB.md, round MM) list Race, Jam and Showoff, each with
+    its rank chip. *Built in round MM (HUB.md 57):* the Trick chip reads the Showoff ladder until the profile has
+    `trick`; the chips hide through `PcHubShowRanks()`, a stub until the setting comes. hub_stub's `--ranked-queue`
+    is built (without it a ranked search is 503 `no_ranked`).
+- **Behind the hub option `--ranked-queue` (off):** the ranked queue (4.1, 4.2: its windows, the early start, the
+  unranked offer, duos and their 300 RP rule, SSX 3 courses only, contact on). Its code and self-tests keep working
+  for a later separate ranked mode.
+- **Quick Match matching is unchanged:** it fills with whoever is searching, and AI riders fill after a minute.
+- **Stays:**
+  - the rating model;
+  - the rank names and badges, Champion;
+  - the profiles in the game and on the website, and the website's ladders, named Race and Trick;
+  - levels, XP, titles and frames.
+- **"Show ranks"** (game settings, on by default; synced with the profile prefs if the client keeps them there):
+  - Off hides every rank chip, the results' RP lines, rank toasts and the ladders in the game, for your own rank and
+    everyone's.
+  - The rating still runs. Levels and XP still show.
+  - The website is unchanged: Hide my stats is a separate setting.
+
+### 19.5 Backfill
+The alpha's past online matches with 2 or more humans are replayed through the rating, oldest first, under these
+rules, as 5.4 does for XP (if the history holds each match's finishing order; the round checks). Riders then start
+0.9.0 with ratings, and those who rode 5 such matches are already placed.

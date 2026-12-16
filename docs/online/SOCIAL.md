@@ -533,6 +533,9 @@ the Records tab's (a list on the left, a card on the right), in pc/hub's look:
 | a member of 3-6 | "Your party leader starts the search" | locked, the same words |
 
 Members see the party's search docked on every tab, and Cancel works; their Match options are read-only.
+*Round MM (HUB.md 57):* both tiles became the Play tile and its Matchmaking sheet (one list since RANKED.md 19's
+merge: no ranked duo or lock there): a party's Showoff reads "Solo only"; members see the leader's picks read only
+("Party of N", "leader picks").
 
 ### 6.3 Invites on the Play tab, and the Play column's room
 
@@ -550,7 +553,9 @@ already says "beside Quick Match"): Quick Match and Ranked as one row of two til
 invite banner, and Create lobby and Join lobby as one row. With everything showing (Rejoin, the banner, the Quick
 Match and Ranked row, Match options, the Create and Join row) the column ends at about 791, 157 above the toasts'
 foot; without the Create and Join row, at about 932 (16 above: too tight). The half-width tiles' titles (Quick Match's
-is 56 today) and small lines need checking in the frame dumps (6.7).
+is 56 today) and small lines need checking in the frame dumps (6.7). *Round MM (HUB.md 57):* Rejoin, the Play tile
+(190; 236 with a second row of chips), the banner, Create and Join (112), and alone the party line (64; a party's card
+stays on the right): the worst case ends at 865.
 
 ### 6.4 Elsewhere in the hub
 - **R3's profile sheet** gains Add friend (or Friends / Sent / Accept), Invite to party (friends), and Block /
@@ -571,7 +576,8 @@ The game's named actions (UX1.md 2.4):
   Play tab (Quick Match) and the lobby (Ready); Option (Circle / B / F) a small action sheet (Profile, Invite to the
   lobby, Remove friend, Block); L1 / R1 the tabs; Back (Triangle / Y / Esc) closes a sheet, then Play.
 - **The Play tab:** the invite banner's buttons and the party card's rows take Confirm only; Square stays Quick Match
-  and Circle Match options.
+  and Circle Match options. *Round MM:* Square searches the last picks (or cancels the search); Circle does nothing
+  there now.
 - **The lobby:** Confirm on a rider opens the action sheet (6.4); Square stays Ready / Ride again.
 - **The mouse:** hover focuses, click activates, the card's buttons and the prompt bar are clickable. Spatial
   navigation as on every pc/ui screen; disabled items stay focusable and the help line says why. To settle with R3,
