@@ -148,6 +148,8 @@
 # the server needs 3 humans: the toast "called off: back in the search" and the stub's "back in the ranked queue");
 # every profile the client read agrees with the API v1 (GET /v1/riders/NAME/profile: the level, hidden or shown); a
 # hidden rider's sheet says "keeps their stats private" (R4 imports the prefs: every rider is hidden until then).
+# Round R5B (its first run on Windows): the HTTP-only partners' check fits a ranked match: rated, each had the
+# results; called off, each was matched and the stub names each a no-show (no results come; it had failed).
 # The exe must be 0.9.0 or later (the stub refuses a ranked search from an older build, 426): before tools/pc/VERSION
 # says so, build the test exe with host_build.py --build-id 0.9.0-alpha.dev+test.
 set -u
@@ -528,7 +530,23 @@ EOB
             echo "[$name] FAIL: alpha: $n of $(echo $riders | wc -w) riders signed in through Discord"; FAIL=1
         fi
     fi
-    if [ -n "$bots" ] && [ $EXITCASE = 0 ]; then    # round AH: each bot had race 1's results
+    if [ -n "$bots" ] && [ $EXITCASE = 0 ] && [ -n "$RANKED" ]; then     # round R5B: a ranked match
+        # the HTTP-only partners never ride, so where the server needs 3 humans (this PC) it calls the match off
+        # and each is a no-show, with no results: rated, each bot has the results; called off, each was matched
+        # (match.found) and the stub names each a no-show. check_ranked checks the client's side of either.
+        n=$(grep -ac 'event match.found' "$r/bots.log" 2> /dev/null)
+        res=$(grep -ac 'event race.results' "$r/bots.log" 2> /dev/null)
+        ns=$(grep -a 'not rated (called off)' "$r/stub.log" 2> /dev/null | grep -ao 'Partner[0-9]*: a no-show' \
+             | sort -u | wc -l)
+        if [ "$res" -ge "$BOTS" ]; then
+            echo "[$name] ok: $BOTS HTTP-only riders joined, raced (AUTO) and had the results (ranked, rated)"
+        elif [ "$n" -ge "$BOTS" ] && [ "$ns" -ge "$BOTS" ]; then
+            echo "[$name] ok: $BOTS HTTP-only riders matched; called off, each a no-show (they never ride here)"
+        else
+            echo "[$name] FAIL: ranked: $n of $BOTS HTTP-only riders matched, $res had the results, $ns no-shows"
+            FAIL=1
+        fi
+    elif [ -n "$bots" ] && [ $EXITCASE = 0 ]; then  # round AH: each bot had race 1's results
         n=$(grep -ac 'event race.results' "$r/bots.log" 2> /dev/null)
         if [ "$n" -ge "$BOTS" ]; then
             echo "[$name] ok: $BOTS HTTP-only riders joined, raced (AUTO) and had the results"

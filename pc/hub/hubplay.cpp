@@ -65,6 +65,17 @@ const char* const kTabs[] = {"Play", "Riders", "Records", "Friends", "Profile"};
 enum { kTabPlay, kTabRiders, kTabRecords, kTabFriends, kTabProfile, kTabCount };   // round S3: Friends (social on)
 /** The dialog up (PcUiDialog). */
 enum { kDlgNone, kDlgLeave, kDlgError, kDlgSignOut, kDlgUnranked };
+
+/**
+ * Your level, for the header's chip, your name tag and the locked refusal: your profile's once it is read, else the
+ * account's. Round R5B: the hub's GET /v1/me says level 0 ("none yet", HUB.md section 11), so on the real hub (the
+ * first Windows run of hub_check.sh --ranked) your own slots were drawn empty, where the fake back end fills them.
+ */
+int MyLevel()
+{
+    const PcHubProfile* mine = PcHubGetProfile(0);
+    return mine && mine->level > 0 ? mine->level : PcHubGetMe().level;
+}
 const char* const kPools[] = {"Any track", "SSX 3 only", "Track Packs"};
 const char* const kPoolHelp[] = {"Any track all six riders have, SSX 3's and the Track Packs'.",
                                  "SSX 3's own tracks only.", "Track Packs tracks only (everyone needs the pack)."};
@@ -372,9 +383,9 @@ struct cPCHubPlay : public cFEState {
             mRankedReq = 0;                             // round R3: a ranked search refused, in ranked's words
             char why[kPcHubTextMax];                    // round R3b: the level it opens at, and yours
             snprintf(why, sizeof why, "%s", ev.text);
-            if (ev.error == kPcHubRankedLocked && PcHubGetMe().level > 0 && PcHubGetMe().level < kPcHubRankedGate)
+            if (ev.error == kPcHubRankedLocked && MyLevel() > 0 && MyLevel() < kPcHubRankedGate)
                 snprintf(why, sizeof why, "Ranked opens at level %d. You are level %d: every online event earns XP.",
-                         kPcHubRankedGate, PcHubGetMe().level);
+                         kPcHubRankedGate, MyLevel());
             error(ev.error == kPcHubRankedLocked ? "Ranked is locked" : ev.error == kPcHubRankedCooldown
                   ? "Ranked cooldown" : ev.error == kPcHubDuoRefused ? "Duo search refused"
                   : ev.error == kPcHubRankedOff ? "Ranked is off" : "Ranked search stopped", why);
@@ -465,7 +476,7 @@ struct cPCHubPlay : public cFEState {
             PcUiRect chip = {right - nw, 64.0f, nw, 52.0f};
             PcUiPanel(chip, in);
             const PcHubProfile* mine = PcHubGetProfile(0);    // round R5A: your level in your frame
-            PcHubUiLevelFrame(chip.x + 20.0f + 14.0f, chip.y + 26.0f, 15.0f, me.level, mine ? mine->frame : "plain",
+            PcHubUiLevelFrame(chip.x + 20.0f + 14.0f, chip.y + 26.0f, 15.0f, MyLevel(), mine ? mine->frame : "plain",
                               in);
             PcUiText(chip.x + 20.0f + 28.0f + 12.0f, chip.y + 26.0f - 13.0f, 23.0f, kPcUiWhite, me.name, kPcUiBold);
             right = chip.x - 12.0f;
@@ -832,7 +843,7 @@ struct cPCHubPlay : public cFEState {
         sr.character = r.rank[0].character;
         sr.name = me.known && me.name[0] ? me.name : "You";
         sr.sub = PcHubCharacterName(r.rank[0].character);
-        sr.level = me.level;
+        sr.level = MyLevel();
         sr.slot = 0;
         sr.you = true;
         PcUiRect frame = PcHubSceneHeroFrame(safe.x + 640.0f + 24.0f, safe.x + safe.w - 400.0f - 24.0f);
