@@ -4442,3 +4442,22 @@ hub's `--ranked-queue`.
   UR's hub (its ranked_check.sh, cases qm and jam with 2 humans for the 2-process limit, one with Show ranks off): a
   rated Quick Match race (`race.results: ranked race: rated`, match.found "rated race") and a 2-heat Big Air Jam on the
   Trick ladder (`ranked trick: rated`), ranked_audit.py OK. Windows D3D11 dumps and `hub_check.sh` wait for interop.
+- **Round URC2 (the Windows checks, 2026-12-16):** D3D11 dumps at 1920 x 1080 and 1440 x 1080 of the Play tab (solo,
+  a party's leader and member, the worst-case column: ends at 837 of 948), Matchmaking (ranks on and off, a party,
+  none ticked), searching and the strip on another tab, Match found, the results (Race, a Jam on Trick), the
+  profile's header, sections and Account with Show ranks on and off. The header's "TRICK" is whole at full size (its
+  I, a 2-pixel stroke, was lost in the 640 x 448 Linux dumps only). Fixed: the Play tab's tiles showed through the
+  Matchmaking sheet's rows ("Join lobby" inside the Jam row): the whole tab now fades under the sheet, as MM's side
+  panel did, and the rider tags hide under it; the Show ranks help is shorter.
+- **The Race Again vote (Quick Match) closed before anyone was back** (round URC2): since round PO (the podium,
+  2026-12-14) a client comes back to the hub about 24 s after the race's end (the podium about 11 s, the results'
+  time-out (10 s in the tests, 30 s for players), the 2.5 s hold), past the vote's 15 s (hub_check.sh, release_race.sh)
+  or 20 s (the alpha's default): both clients got its open and close together on their return, and no Race Again
+  could carry (hub_check.sh's race 2 failed; MM blamed the machine's load). Not MM's or URC's code. **Fix**
+  (hub_stub.py): the vote stays open until a human of the race is back (its first GET /v1/me since the end), and each
+  return gives it `--vote` s from then (`vote_returned`, `vote_due`), never past 75 s after the end
+  (`VOTE_BACK_CAP`: the podium's 40 s cap, the results' 30 s, the return); the clients hear the new end
+  (vote.updated). The self-test's party suite checks it (open until a return, `--vote` s from a return, once per
+  human, the cap). With it, `hub_check.sh --picks` passed 3 runs of 3 and the default flow 2 of 2 on Windows (race 2
+  from the vote each time). `hub_check.sh --ranked race --both` (the stub's `--ranked-queue`) failed only its own
+  pattern: the stub logs "searches ranked race + trick" since UR, the check looked for "+ showoff" (fixed).
