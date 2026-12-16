@@ -4055,7 +4055,6 @@ rp}. The hub logs `race N: ranked LADDER (SEASON): rated: NAME LABEL +N, ...` an
 ### 51.5 Checks (round R2)
 RANKED.md (private notes) 13.3.
 
-
 ## 52. S1: friends and presence in the hub (round S1, 2026-12-16; SOCIAL.md (private notes) v2, built as its section 12)
 
 ### 52.1 The public API (v1)
@@ -4114,3 +4113,121 @@ after its `race.results`; a stream's open forgets the hash (a snapshot at the ne
 
 ### 52.4 Checks (round S1)
 SOCIAL.md (private notes) 12.
+
+## 53. R3: ranked, levels and profiles in the game (round R3, 2026-12-16; RANKED.md (private notes) v2, built as its section 14)
+
+### 53.1 What the client reads and sends
+- `GET /v1/me/profile` (yours: shown on the Profile tab, the Ranked tile's state, the XP bar's frame) and
+  `GET /v1/riders/{name}/profile` (another rider's sheet), each kept a minute (`PcHubProfileFetch(name, force)`;
+  three slots: yours and the last two others). `PUT /v1/me/profile/prefs` with only what changed (`hidden`, `title`,
+  `frame`; "" clears to null), then yours again.
+- `POST /v1/queue {"ranked": "race" | "showoff"[, "duo": NAME], "region", "riders"}` (`PcHubRankedStart`); `POST
+  /v1/queue/unranked` (the offer taken). The errors' words: `locked` -> kPcHubRankedLocked, `cooldown` ->
+  kPcHubRankedCooldown (your profile read again for the cooldown's end), `no_ranked` -> kPcHubRankedOff, the
+  partner's (`partner_*`, `busy`, `too_far`, `solo_only`) -> kPcHubDuoRefused.
+- `queue.status`'s ranked fields into `PcHubQueue` (`ranked`, `ladder`, `found` / `needed`, `windowRp` (-1: any),
+  `earlyStartInMs`, `unrankedOffer`, `duo`, `rankLabel`, `reason` / `message` for duo_left); match.found's `ranked`
+  and each rider's `rank`; race.results' rows' `level` and `ladder`, your `xp`, the `ranked` block
+  (`PcHubLastRace.ranked / ladder / rated / why / xp`, `PcHubStanding.level / ladder`).
+
+### 53.2 The toast queue (shared with S3)
+`PcHubToast(text, kind, tone, ttlMs, key)` and `PcHubToastsWaiting()` (hub.h): RANKED.md (private notes) 14.1. Pumped once a frame
+in `PcHubUpdate`; pc/ui's `PcUiToastShowing()` says when its toast has gone. Log lines: `ui: toast: TEXT` (shown),
+`ui: toast expired unshown: ...`, `ui: toast folded (N more): ...`, `ui: toast dropped (the queue is full): ...`.
+
+### 53.3 The screens (RANKED.md (private notes) 14.1)
+The Play column's rows and their numbers (y 186; Rejoin 127.2; Quick Match + Ranked 172.8; Match options 52; Create
++ Join 127.2; gaps 14), logged as `ui: play: the column ends at y N (the toasts' foot: 948)`; the Ranked tile
+(`ui: play: ranked tile: STATE, LADDER[, N of M]  (small line; second line)`), the ladder choice (`rl0`, `rl1`),
+the unranked offer's dialog; the Profile view (`ui: profile: NAME|you: SECTION, level L, race X, showoff Y, stats
+shown | keeps their stats private[, a match's detail]`), its items `psec0..5` (sections), `pc0..` (courses), `pm0..9`
+(matches), `t0..` / `f0..` (titles, frames), `pn`, `pa`, `pr`, `ph`, `ps` (Account); the roster's action sheet
+(`ui: lobby: the action sheet of NAME (Profile[, Remove])`); the Last match card's rows `lr0..5` (a human's profile);
+a Records board's rows `rr0..9`, `ra0..` (the rider's profile); after a ranked match `ui: lobby: search ranked
+LADDER again`.
+
+### 53.4 Buttons (SOCIAL.md (private notes) 6.5)
+Play tab: Confirm the tile (Ranked: the ladder choice, or its search's cancel), Square Quick Match or any search's
+cancel, Circle Match options. Lobby: Confirm a rider (the action sheet), Square Ready / Ride again (after a ranked
+match: Search again). Profile: Confirm the row, Square the courses' order (Courses), Back a match's detail, then
+Play. A profile sheet: Back or Circle closes it. Spatial navigation and the mouse as on every pc/ui screen.
+
+### 53.5 Test steps and checks
+SSX3_HUB_TEST gains `ranked:race|showoff[:DUO]` (waits for the reply; logs the search or the refusal), `unranked`,
+`profile:NAME|me` (reads and waits; logs hidden / shown), `hide:1|0`, `toasts` (waits until the queue is empty and
+nothing shows), `open:rider:NAME|me`, `open:ranked`, `open:profile`. hub_check.sh `--ranked LADDER --bots N
+--humans N+1`: RANKED.md (private notes) 14.3.
+
+## 54. S2: parties, invites and ranked duos in the hub (round S2, 2026-12-16; SOCIAL.md (private notes) v2, built as its section 13)
+
+### 53.1 The public API (v1)
+Every call takes the access token and needs a rider name; with `--social off` each answers 503 `social_off`. Riders
+are named by their current rider name; **no account id in any reply**. Errors are 409 `not_allowed` with the player's
+words unless named. The party's JSON: {`leader` (name), `open` (the leader's party_open), `state` hub | searching |
+lobby | racing (the leader's), `members` [{name, level, riders, looks, leader, you, away, busy}]}, or null.
+- `GET /v1/party`: {`party`, `reason` ""}. `GET /v1/me` gains `party` (null with `--social off`).
+- `POST /v1/party/invite {name}`: a party invite to a friend (no party: a party of one, you leading, while it is
+  pending); the social snapshot, `party` and `result` `invited`. 404 "No such friend."; "They're offline." (Appear
+  offline too), "Invite after their event.", "They're already in your party.", "Your party is searching.", "Not during
+  an event.", "Your lobby is full.", "Your party is full.", "Already invited."; 429 `rate_limited` "Too many invites.
+  Try again in a minute." (10 a minute). Undelivered invites answer the same (SOCIAL.md (private notes) 13).
+- `POST /v1/lobbies/{id}/invite {name}`: a lobby invite from any member (as good as the code): the snapshot, `result`
+  `invited`. "You are not in that lobby.", "They're already in your lobby.", "The event is under way.", "Your lobby is
+  full.", "Already invited." and the friend's refusals above.
+- `POST /v1/invites/{id}/accept`: a party invite: the snapshot, `party`, `result` `joined` (and `lobby` when the party
+  is in one); a lobby invite: the snapshot, `lobby`, `result` `joined` (a leader's party comes along, or the call is
+  refused as a join). 410 `gone` "That invite has expired." (expired, used, never delivered, the place gone, full or
+  under way, a block since: one body); "X's party is searching.", "Try again after your event.", "Leave your lobby
+  first.", "Cancel your search first."; a party leader's lobby accept meets the party checks of `POST /v1/queue`
+  below.
+- `POST /v1/invites/{id}/decline`: the snapshot, `result` `declined` (the inviter's next invites to you kept
+  undelivered for 10 minutes; a party of one ends with its last invite).
+- `POST /v1/party/leave`: {`party` null, `reason` ""} (you stay in your lobby, if any). `POST /v1/party/kick {name}`
+  (the leader; also out of the party's lobby; the removed list): {`party`}; "Only the party leader can do that.", 404
+  "No such member.", "Not during an event.". `POST /v1/party/promote {name}`: {`party`}; the same, and "Not during a
+  search.".
+- `PUT /v1/me/busy {busy: "customizing" | ""}`: {`busy`, `party`}; 400 `bad_request` for another value. Lasts 10
+  minutes.
+- `POST /v1/friends/{name}/join`: the friend's party first (a party of 2 or more you aren't in, when it admits you:
+  {`party`, `result` `joined`, `lobby` if it is in one}; refusals: "Their event is under way.", "Their party is
+  searching.", "Their party is full.", "Their lobby is full.", "You can't join that party."), else S1's lobby join
+  (a friend in the hub with no party: "They're not in a lobby.").
+- `GET /v1/friends`: `invites` [{id, kind party | lobby, from (name), expires_in_ms, party {riders} | lobby {event,
+  format, course, riders}}] (delivered, still good, newest first); friends rows' `in_party` and `invited` are real;
+  presence's `party` is the friend's party size (2 or more) and `joinable` / `why` count the party.
+- `POST /v1/queue` from a party: the leader's search is the party's one entry (Quick Match), or with `{ranked: race}`
+  the duo's (a party of 2); 409 `party`: a member's call "Your party leader starts the search.", "Leave the lobby
+  first.", "Waiting for X (customizing).", "X is in an event. Try again after it.", "X needs the update.", "X's game
+  data differs from the service's.", "Showoff Quick Match is 1v1: make a Showoff lobby for your party.", "Ranked Race
+  takes duos.", "Ranked Showoff is solo."; a duo's R2 refusals in words (`partner_locked`, `partner_cooldown`,
+  `partner_build`, `partner_busy`, `too_far` with `limit`). `DELETE /v1/queue` by any member ends the entry.
+- `POST /v1/lobbies` from a party: the leader only (a member's 409 `party` "Your party leader makes the lobby."), the
+  party in it with the leader hosting; "Your party is N: a lobby holds M."; a party of 3 or more with a saved Showoff
+  gets Jam and `notice`. `POST /v1/lobbies/{code}/join` from a party: the leader's whole party, or 409 `full` "That
+  lobby has N open spots: your party is M.", "You can't join that lobby." (a member's: 409 `party` "Leave your party
+  to join another lobby."). `POST /v1/lobbies/{id}/leave` by the leader takes the party out.
+- `POST /v1/races/{id}/vote` from a party member: 409 `party` "Your party leader decides."; the leader's counts for
+  each present member.
+- A rider may take back its own held name at once (no rename cooldown, none started).
+
+### 53.2 The event stream
+- `party.updated {party, reason}`: to each member on any change (reason: "X joined the party", "X left the party", "X
+  lost connection", "You lead the party now", "X removed you from the party", "Your party went on to the next race
+  without you", "You left the party: your game restarted", a duo's "X missed the start: you're back in the search
+  alone" / "You missed the start: you left the party", ...); `party` null when you're out. Held while racing, sent
+  right after `race.results`.
+- `lobby.left {reason}` (a toast): a time-out, the leave after a restart, the party's moves, a party removal.
+  `lobby.kicked` (the host's kick) is unchanged.
+- `queue.status` idle with `reason` "party" and `message` ("X cancelled the search", "The search stopped: X left the
+  party", ...): a party's search stopped.
+- `friends.updated` carries the invites (an invite's `expires_in_ms` out of the hash).
+
+### 53.3 Options, files, tests
+- No new option or file: parties and invites live in memory (a restart ends them). `--member-timeout` is the party's
+  time-out too.
+- The log: party actions by account id.
+- Tests: `hub_bots.py --social --lead-party N [--solo-gap S]` (with `--ranked race`: a duo; `--matches N`);
+  `hub_fuzz.py` includes the party routes and a party warm-up.
+
+### 53.4 Checks (round S2)
+SOCIAL.md (private notes) 13.
