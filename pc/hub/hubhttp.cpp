@@ -529,6 +529,7 @@ int ErrorKind(int status, const char* word)
         {"expired_token", kPcHubCodeExpired}, {"access_denied", kPcHubDeclined},
         {"records_off", kPcHubRecordsOff},
         {"locked", kPcHubRankedLocked},     {"cooldown", kPcHubRankedCooldown}, {"no_ranked", kPcHubRankedOff},
+        {"party_cooldown", kPcHubRankedCooldown},   // round URC (RANKED.md 19.3): a party member's Quick Match one
         {"partner_locked", kPcHubDuoRefused}, {"partner_cooldown", kPcHubDuoRefused},
         {"partner_build", kPcHubDuoRefused}, {"partner_busy", kPcHubDuoRefused},
         {"partner_no_ranked", kPcHubDuoRefused},
@@ -944,7 +945,7 @@ struct HttpBackend : public PcHubBackend {
         char lad[16] = "";                          // round R3: a ranked search (RANKED.md 13: R2's fields)
         d.str(o, "ranked", lad, sizeof lad);
         q.ranked = lad[0] != 0;
-        q.ladder = !strcmp(lad, "showoff") ? kPcHubLadderShowoff : kPcHubLadderRace;
+        q.ladder = PcHubLadderOf(lad) == kPcHubLadderTrick ? kPcHubLadderTrick : kPcHubLadderRace;  // (round URC)
         int w = d.get(o, "window");
         q.windowRp = w >= 0 && d.n[w].type == Node::kNum ? (int)d.n[w].num : -1;
         q.earlyStartInMs = d.num(o, "early_start_in_ms", -1);
@@ -974,7 +975,7 @@ struct HttpBackend : public PcHubBackend {
         d.str(o, "ranked", lad, sizeof lad);
         d.str(o, "format", fmt, sizeof fmt);
         p->ranked = lad[0] != 0;
-        p->ladder = !strcmp(lad, "showoff") ? kPcHubLadderShowoff : kPcHubLadderRace;
+        p->ladder = PcHubLadderOf(lad) == kPcHubLadderTrick ? kPcHubLadderTrick : kPcHubLadderRace;
         p->mode = d.num(o, "mode", 0);
         p->format = !strcmp(fmt, "showoff") ? kPcHubFormatShowoff : !strcmp(fmt, "jam") ? kPcHubFormatJam
                     : kPcHubFormatNone;
@@ -1045,10 +1046,15 @@ struct HttpBackend : public PcHubBackend {
         m.pingMs = d.num(o, "ping_ms", 1);
         m.startsInMs = d.num(o, "starts_in_ms", 5000);
         m.count = members(d, d.get(o, "riders"), m.riders);
-        char lad[16] = "";                          // round R3: a ranked match
+        char lad[16] = "";                          // round R3: the separate ranked queue's match
         d.str(o, "ranked", lad, sizeof lad);
         m.ranked = lad[0] != 0;
-        m.ladder = !strcmp(lad, "showoff") ? kPcHubLadderShowoff : kPcHubLadderRace;
+        m.ladder = PcHubLadderOf(lad) == kPcHubLadderTrick ? kPcHubLadderTrick : kPcHubLadderRace;
+        char rl[16] = "";                           // round URC (RANKED.md 19): the ladder any rated match counts
+        d.str(o, "ladder", rl, sizeof rl);          // toward (an older hub: the queue's only)
+        m.ratedLadder = PcHubLadderOf(rl[0] ? rl : lad);
+        m.rated = m.ratedLadder >= 0;
+        m.ratedLadder = m.rated ? m.ratedLadder : kPcHubLadderRace;
     }
     void race(const Doc& d, int o)
     {
@@ -1186,10 +1192,12 @@ struct HttpBackend : public PcHubBackend {
             int s = d.get(rk, "season");
             d.str(s, "label", p.season, sizeof p.season);
             int riders = d.get(s, "riders");
-            p.seasonRiders[0] = d.num(riders, "race", 0);
-            p.seasonRiders[1] = d.num(riders, "showoff", 0);
-            Rank(d, d.get(rk, "race"), &p.ranks[0]);
-            Rank(d, d.get(rk, "showoff"), &p.ranks[1]);
+            // round URC (RANKED.md 19): the Trick rating (`trick`; an older hub's `showoff`)
+            const char* tk = d.get(rk, "trick") >= 0 ? "trick" : "showoff";
+            p.seasonRiders[kPcHubLadderRace] = d.num(riders, "race", 0);
+            p.seasonRiders[kPcHubLadderTrick] = d.num(riders, d.get(riders, "trick") >= 0 ? "trick" : "showoff", 0);
+            Rank(d, d.get(rk, "race"), &p.ranks[kPcHubLadderRace]);
+            Rank(d, d.get(rk, tk), &p.ranks[kPcHubLadderTrick]);
         }
         int tot = d.get(0, "totals");
         p.statsKnown = tot >= 0 && d.n[tot].type == Node::kObj;
@@ -1252,7 +1260,11 @@ struct HttpBackend : public PcHubBackend {
             d.str(c, "at", at, sizeof at);
             snprintf(m.at, sizeof m.at, "%.10s", at);
             d.str(c, "run_key", m.runKey, sizeof m.runKey);
-            m.ranked = d.flag(c, "ranked");
+            char rl[16] = "";               // round URC: the ladder the match was rated on (null: unrated)
+            d.str(c, "ranked", rl, sizeof rl);
+            m.ladder = PcHubLadderOf(rl);
+            m.ranked = m.ladder >= 0 || d.flag(c, "ranked");
+            m.ladder = m.ladder >= 0 ? m.ladder : kPcHubLadderRace;
             m.place = d.num(c, "place", 0);
             m.humans = d.num(c, "humans", 0);
             m.riders = d.num(c, "riders", 0);
@@ -1328,12 +1340,12 @@ struct HttpBackend : public PcHubBackend {
             if (s.you && xp >= 0 && d.n[xp].type == Node::kObj)
                 XpGain(d, xp, &r.xp);
         }
-        int rk = d.get(o, "ranked");                // round R3: a ranked match's block
+        int rk = d.get(o, "ranked");                // round R3: the block of a match that counts (URC: any rated)
         if (rk >= 0 && d.n[rk].type == Node::kObj) {
             char lad[16] = "";
             d.str(rk, "ladder", lad, sizeof lad);
             r.ranked = true;
-            r.ladder = !strcmp(lad, "showoff") ? kPcHubLadderShowoff : kPcHubLadderRace;
+            r.ladder = PcHubLadderOf(lad) == kPcHubLadderTrick ? kPcHubLadderTrick : kPcHubLadderRace;
             r.rated = d.flag(rk, "rated");
             d.str(rk, "why", r.why, sizeof r.why);
         }
@@ -2004,7 +2016,7 @@ struct HttpBackend : public PcHubBackend {
                 for (int i = 0; i < n; i++) {
                     if (picks[i].ranked)
                         k += snprintf(body + k, sizeof body - k, "%s{\"ranked\":\"%s\"}", i ? "," : "",
-                                      picks[i].ladder == kPcHubLadderShowoff ? "showoff" : "race");
+                                      PcHubLadderKey(picks[i].ladder));
                     else
                         k += snprintf(body + k, sizeof body - k, "%s{\"mode\":%d,\"format\":\"%s\"}", i ? "," : "",
                                       picks[i].mode, picks[i].format == kPcHubFormatShowoff ? "showoff"
@@ -2018,7 +2030,7 @@ struct HttpBackend : public PcHubBackend {
                 if (r.name[0] && PcHubNameValid(r.name, 0, 0))
                     snprintf(duo, sizeof duo, ",\"duo\":\"%s\"", r.name);
                 snprintf(body, sizeof body, "{\"ranked\":\"%s\"%s,\"region\":%d,\"riders\":%s}",
-                         r.ranked == 1 + kPcHubLadderShowoff ? "showoff" : "race", duo, r.queue.region, rid);
+                         PcHubLadderKey(r.ranked - 1), duo, r.queue.region, rid);
                 break;
             }
             snprintf(body, sizeof body, "{\"mode\":%d,\"format\":\"%s\",\"pool\":%d,\"region\":%d,\"riders\":%s}",

@@ -16,7 +16,9 @@
 // RP change as place and catch-up, your XP), Titles & frames (yours: Confirm shows an owned one), Account (yours:
 // rider name, account, region, "Hide my stats" left / right, Sign out). A hidden rider's stats read "NAME keeps their
 // stats private" (everyone's do until RANKED.md R4's import). Each state is logged once ("ui: profile: ...") for the
-// tests.
+// tests. Round URC (RANKED.md 19): the ladders are Race and Trick (Jam and Showoff); no level gate, no "ranked" tags
+// (every match of 2+ humans is rated); "Show ranks" in Account (off: no rank rows, ranked summary or RP anywhere
+// here, yours or anyone's; levels and XP still show).
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -206,8 +208,9 @@ void RankNote(const PcHubProfile& p, int ladder, char* out, int size, bool match
 void RankRow(const PcHubProfile& p, int ladder, float x, float y, float w, float in)
 {
     const PcHubRank& r = p.ranks[ladder];
-    PcUiText(x, y + 6.0f, 20.0f, PcUiAlpha(kPcUiSmall, in), ladder ? "SHOWOFF" : "RACE", kPcUiBold);
-    float bx = x + PcUiTextWidth(20.0f, "SHOWOFF") + 24.0f, cy = y + 18.0f;   // (R3b: the caption's own width)
+    PcUiText(x, y + 6.0f, 20.0f, PcUiAlpha(kPcUiSmall, in), ladder == kPcHubLadderTrick ? "TRICK" : "RACE",
+             kPcUiBold);
+    float bx = x + PcUiTextWidth(20.0f, "TRICK") + 24.0f, cy = y + 18.0f;     // (R3b: the caption's own width)
     char text[64], note[128];
     if (r.state == kPcHubRankRanked && r.label[0]) {
         if (r.championPlace > 0)
@@ -246,16 +249,14 @@ void RankRow(const PcHubProfile& p, int ladder, float x, float y, float w, float
             PcUiText(bx + bw + 16.0f, cy - 11.0f, 20.0f, PcUiAlpha(kPcUiInk, in), text, 0);
         }
     } else {
+        // (round URC: no level gate: an older hub's locked reads as unranked)
         if (r.state == kPcHubRankPlacement || (r.of > 0 && r.state != kPcHubRankLocked))
             snprintf(text, sizeof text, "Placement %d / %d", r.played, r.of);
-        else if (r.state == kPcHubRankLocked)
-            snprintf(text, sizeof text, "Locked: level %d", kPcHubRankedGate);
-        else if (r.state == kPcHubRankUnranked)
+        else if (r.state == kPcHubRankUnranked || r.state == kPcHubRankLocked)
             snprintf(text, sizeof text, "Unranked this season");
         else
             snprintf(text, sizeof text, "-");
-        PcUiText(bx, cy - 13.0f, 24.0f, PcUiAlpha(r.state == kPcHubRankLocked ? kPcUiMuted : kPcUiWhite, in), text,
-                 kPcUiBold);
+        PcUiText(bx, cy - 13.0f, 24.0f, PcUiAlpha(kPcUiWhite, in), text, kPcUiBold);
     }
     RankNote(p, ladder, note, sizeof note, true);
     float room = w - (bx - x) - 8.0f;   // round R3b: too long for the row (Champion's gate): the Overview has them
@@ -279,7 +280,8 @@ void Header(const PcHubProfile& p, const PcUiRect& r, bool own, float in)
     float hx = r.x + 74.0f, hy = r.y + 0.5f * r.h;
     PcHubUiLevelFrame(hx, hy, 46.0f, p.level, p.frame, in);
     float x = r.x + 140.0f, y = r.y + 20.0f;
-    float rankW = r.w * 0.5f > 640.0f ? 640.0f : r.w * 0.5f;
+    bool ranks = PcHubShowRanks();      // round URC: Show ranks off: no ranks, the left side has the width
+    float rankW = !ranks ? 0.0f : r.w * 0.5f > 640.0f ? 640.0f : r.w * 0.5f;
     float leftW = r.w - rankW - 140.0f - 30.0f;
     float nw = PcUiText(x, y, 40.0f, PcUiAlpha(kPcUiWhite, in), p.name, kPcUiBold);
     if (p.title[0] && nw + 16.0f + PcUiTextWidth(24.0f, p.title) < leftW)
@@ -322,6 +324,8 @@ void Header(const PcHubProfile& p, const PcUiRect& r, bool own, float in)
     if (line[0] && PcUiTextWidth(19.0f, line) < leftW)
         PcUiText(x, y, 19.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
     // the ranks, right
+    if (!ranks)
+        return;
     float rx = r.x + r.w - rankW - 10.0f;
     PcUiRect sep = {rx - 18.0f, r.y + 16.0f, 2.0f, r.h - 32.0f};
     PcUiBox(sep, PcUiAlpha(0x30FFFFFFu, in), PcUiAlpha(0x30FFFFFFu, in), false, 0.0f, 0, 0.0f);
@@ -330,7 +334,7 @@ void Header(const PcHubProfile& p, const PcUiRect& r, bool own, float in)
         return;
     }
     RankRow(p, kPcHubLadderRace, rx, r.y + 14.0f, rankW, in);
-    RankRow(p, kPcHubLadderShowoff, rx, r.y + 14.0f + 0.5f * (r.h - 20.0f), rankW, in);
+    RankRow(p, kPcHubLadderTrick, rx, r.y + 14.0f + 0.5f * (r.h - 20.0f), rankW, in);
 }
 
 /** A message in the middle of @p r (the private, empty, loading and error states). */
@@ -347,7 +351,7 @@ void Private(const PcHubProfile& p, const PcUiRect& r, float in)
 {
     char t[64];
     snprintf(t, sizeof t, "%s keeps their stats private", p.name);
-    Message(r, t, kPcUiInk, "Ranks and top records still show.", in);
+    Message(r, t, kPcUiInk, PcHubShowRanks() ? "Ranks and top records still show." : "Top records still show.", in);
 }
 
 /** A stat tile: the number over its caption. */
@@ -386,22 +390,22 @@ void Overview(const PcHubProfile& p, const PcUiRect& r, float in)
         Private(p, m, in);
         y += 240.0f;
     }
-    PcUiText(x, y, 20.0f, PcUiAlpha(kPcUiSmall, in), "RANKED THIS SEASON", kPcUiBold);
+    if (!PcHubShowRanks())              // round URC: Show ranks off: no ranks
+        return;
+    PcUiText(x, y, 20.0f, PcUiAlpha(kPcUiSmall, in), "RANKS THIS SEASON", kPcUiBold);
     if (p.season[0])
-        PcHubUiBadge(x + PcUiTextWidth(20.0f, "RANKED THIS SEASON") + 14.0f, y + 11.0f, p.season, 0x40FFFFFFu,
+        PcHubUiBadge(x + PcUiTextWidth(20.0f, "RANKS THIS SEASON") + 14.0f, y + 11.0f, p.season, 0x40FFFFFFu,
                      kPcUiInk, in);
     y += 34.0f;
     for (int l = 0; l < kPcHubLadders && p.ranksKnown; l++) {
         const PcHubRank& k = p.ranks[l];
         if (k.state == kPcHubRankRanked)
-            snprintf(line, sizeof line, "%s: %s, %d matches, %d wins%s%s", l ? "Showoff" : "Race", k.label,
+            snprintf(line, sizeof line, "%s: %s, %d matches, %d wins%s%s", PcHubLadderName(l), k.label,
                      k.matches, k.wins, k.peak[0] ? ", peak " : "", k.peak);
         else if (k.state == kPcHubRankPlacement)
-            snprintf(line, sizeof line, "%s: placement %d of %d matches", l ? "Showoff" : "Race", k.played, k.of);
-        else if (k.state == kPcHubRankLocked)
-            snprintf(line, sizeof line, "%s: opens at level %d", l ? "Showoff" : "Race", kPcHubRankedGate);
+            snprintf(line, sizeof line, "%s: placement %d of %d matches", PcHubLadderName(l), k.played, k.of);
         else
-            snprintf(line, sizeof line, "%s: no ranked match yet", l ? "Showoff" : "Race");
+            snprintf(line, sizeof line, "%s: no rated match yet", PcHubLadderName(l));
         PcUiText(x, y, 22.0f, PcUiAlpha(kPcUiInk, in), line, 0);
         y += 32.0f;
     }
@@ -549,8 +553,9 @@ void MatchDetail(View& v, const PcHubProfile& p, const PcUiRect& r, float in)
              !strcmp(m.format, "showoff") ? "Showoff" : !strcmp(m.format, "jam") ? "Jam" : "");
     PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), line, kPcUiBold);
     y += 42.0f;
-    snprintf(line, sizeof line, "%s%s  -  %d human%s, %d riders", m.at, m.ranked ? "  -  ranked" : "", m.humans,
-             m.humans == 1 ? "" : "s", m.riders);
+    bool ranks = PcHubShowRanks();      // round URC: the rating it counted toward; no RP with Show ranks off
+    snprintf(line, sizeof line, "%s%s%s  -  %d human%s, %d riders", m.at, m.ranked && ranks ? "  -  rated: " : "",
+             m.ranked && ranks ? PcHubLadderName(m.ladder) : "", m.humans, m.humans == 1 ? "" : "s", m.riders);
     PcUiText(x, y, 20.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
     y += 46.0f;
     if (m.place > 0)
@@ -561,15 +566,15 @@ void MatchDetail(View& v, const PcHubProfile& p, const PcUiRect& r, float in)
     if (m.value >= 0)
         PcUiText(x + pw + 24.0f, y + 6.0f, 26.0f, PcUiAlpha(kPcUiInk, in), Value(m.value, m.time, val, sizeof val), 0);
     y += 60.0f;
-    if (m.rpChange != kPcHubNoChange) {
+    if (m.rpChange != kPcHubNoChange && ranks) {
         float cw = Change(x, y + 14.0f, m.rpChange, in);
         if (m.rpPlace != kPcHubNoChange) {
-            snprintf(line, sizeof line, "the place %+d, the catch-up %+d (RANKED: where you finished, and how far your "
-                     "RP is from your skill)", m.rpPlace, m.rpCatchUp != kPcHubNoChange ? m.rpCatchUp : 0);
+            snprintf(line, sizeof line, "Place %+d, catch-up %+d: where you finished, and how far your RP is from your "
+                     "skill.", m.rpPlace, m.rpCatchUp != kPcHubNoChange ? m.rpCatchUp : 0);     // (round URC: words)
             PcUiTextWrap(x + cw + 16.0f, y + 2.0f, r.w - 52.0f - cw - 16.0f, 20.0f, PcUiAlpha(kPcUiSoft, in), line, 0);
         }
         y += 60.0f;
-    } else if (m.ranked) {
+    } else if (m.ranked && ranks) {
         PcUiText(x, y, 22.0f, PcUiAlpha(kPcUiSoft, in), "A placement match: no RP change yet.", 0);
         y += 44.0f;
     }
@@ -627,9 +632,7 @@ void Matches(View& v, const PcHubProfile& p, const PcUiRect& r, float in)
         PcUiText(row.x + 44.0f, row.y + 10.0f, 28.0f, PcUiAlpha(m.place == 1 ? 0xFF3CC8F5u : kPcUiWhite, in), ord,
                  kPcUiAlignCentre | kPcUiBold);
         float tx = row.x + 96.0f;
-        float tw = PcUiText(tx, row.y + 4.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), m.title, kPcUiBold);
-        if (m.ranked)
-            PcHubUiBadge(tx + tw + 12.0f, row.y + 17.0f, "RANKED", kPcUiOrange, kPcUiWhite, in);
+        PcUiText(tx, row.y + 4.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), m.title, kPcUiBold);   // (URC: no RANKED tag)
         snprintf(line, sizeof line, "%s%s  -  %s", EventWord(m.event),
                  !strcmp(m.format, "showoff") ? " Showoff" : !strcmp(m.format, "jam") ? " Jam" : "", m.at);
         PcUiText(tx, row.y + 30.0f, 18.0f, PcUiAlpha(kPcUiSoft, in), line, 0);
@@ -639,7 +642,7 @@ void Matches(View& v, const PcHubProfile& p, const PcUiRect& r, float in)
             rx -= PcUiText(rx, row.y + 8.0f, 22.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold)
                   + 16.0f;
         }
-        if (m.rpChange != kPcHubNoChange) {
+        if (m.rpChange != kPcHubNoChange && PcHubShowRanks()) {
             char t[16];
             snprintf(t, sizeof t, "%+d RP", m.rpChange);
             float cw = PcUiTextWidth(16.0f, t) + 18.0f;
@@ -728,25 +731,27 @@ void Account(View& v, const PcHubProfile* p, const PcUiRect& r, float in)
     const PcHubMe& me = PcHubGetMe();
     const PcHubAuth& auth = PcHubGetAuth();
     bool canOut = auth.state == kPcHubAuthSignedIn && !auth.dev;
-    bool hidden = p && p->prefHidden;
-    const char* labels[5] = {"Rider name", "Account", "Region", "Hide my stats", "Sign out"};
-    const char* values[5] = {me.known ? me.name : "-",
+    bool hidden = p && p->prefHidden, ranks = PcHubShowRanks();
+    // round URC (RANKED.md 19.4): Show ranks, this PC's (the hub keeps no such pref), after Hide my stats
+    const char* labels[6] = {"Rider name", "Account", "Region", "Hide my stats", "Show ranks", "Sign out"};
+    const char* values[6] = {me.known ? me.name : "-",
                              me.known && me.account[0] ? me.account
                              : auth.state == kPcHubAuthSignedIn ? "Signed in" : "Signing in",
-                             "Auto", hidden ? "On" : "Off", ""};
-    const char* helps[5] = {"Your name on the name tags and in results. It changes once a month (later).",
+                             "Auto", hidden ? "On" : "Off", ranks ? "On" : "Off", ""};
+    const char* helps[6] = {"Your name on the name tags and in results. It changes once a month (later).",
                             auth.dev ? "This game signs in with a test name (the setting online_name)."
                                      : "How you sign in to SSX 3 Online. This PC keeps the sign-in for you.",
                             "Left / right. Auto picks the lowest ping (one region for now).",
                             "Left / right. On: others see your level, ranks and top records, not your races.",
+                            "Left / right. Off hides every rank and RP, yours and others'. Levels and XP still show.",
                             canOut ? "This PC forgets your sign-in; you sign in again next time."
                                    : "A test name (online_name) has nothing to sign out of."};
-    const char* ids[5] = {"pn", "pa", "pr", "ph", "ps"};
+    const char* ids[6] = {"pn", "pa", "pr", "ph", "pk", "ps"};
     float x = r.x + 26.0f, w = r.w - 52.0f, ry = r.y + 22.0f;
     w = w > 760.0f ? 760.0f : w;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 6; i++) {
         PcUiRect row = {x, ry, w, 66.0f};
-        bool flip = i == 2 || i == 3, dis = (i == 4 && !canOut) || (i == 3 && !p);
+        bool flip = i == 2 || i == 3 || i == 4, dis = (i == 5 && !canOut) || (i == 3 && !p);
         PcUiItemState st = PcUiItem(ids[i], row, (flip ? kPcUiFlip : 0) | (dis ? kPcUiDisabled : 0), helps[i]);
         float a = in * (dis ? 0.45f : 1.0f);
         PcUiRect shown = {row.x + 6.0f * st.focus, row.y, row.w, row.h};
@@ -767,9 +772,12 @@ void Account(View& v, const PcHubProfile* p, const PcUiRect& r, float in)
         } else if (i == 3 && !dis && (st.flip || st.activated)) {
             PcHubProfileSetPrefs(hidden ? 0 : 1, 0, 0);
             PcHubToastNow(hidden ? "Your stats show to everyone" : "Your stats are private now", kPcUiToneInfo);
+        } else if (i == 4 && (st.flip || st.activated)) {
+            PcHubSetShowRanks(!ranks);
+            PcHubToastNow(ranks ? "Ranks hidden" : "Ranks shown", kPcUiToneInfo);
         } else if (i == 0 && st.activated) {
             PcHubToastNow("Changing your name comes in a later update.", kPcUiToneInfo);
-        } else if (i == 4 && st.activated) {
+        } else if (i == 5 && st.activated) {
             v.action = kPcHubProfileSignOut;    // the hub asks first (UX1.md 2.2)
         }
         ry += 76.0f;
@@ -840,13 +848,14 @@ void Build(View& v, const char* name, const PcUiRect& area, bool own, float in)
     }
     if (st.busy)
         PcUiSpinner(area.x + area.w - 24.0f, area.y + 24.0f, 10.0f);
-    snprintf(line, sizeof line, "%s: %s, level %d, race %s, showoff %s, %s%s", mine ? "you" : p->name,
+    snprintf(line, sizeof line, "%s: %s, level %d, race %s, trick %s, %s%s%s", mine ? "you" : p->name,
              kSectionNames[v.section], p->level, p->ranks[0].label[0] ? p->ranks[0].label
              : p->ranks[0].state == kPcHubRankPlacement ? "placement" : p->ranks[0].state == kPcHubRankLocked
              ? "locked" : "unranked", p->ranks[1].label[0] ? p->ranks[1].label
              : p->ranks[1].state == kPcHubRankPlacement ? "placement" : p->ranks[1].state == kPcHubRankLocked
              ? "locked" : "unranked", p->statsKnown ? "stats shown" : "keeps their stats private",
-             v.section == kMatches && v.detail >= 0 ? ", a match's detail" : "");
+             v.section == kMatches && v.detail >= 0 ? ", a match's detail" : "",
+             PcHubShowRanks() ? "" : ", ranks hidden");
     LogState(v, line);
 }
 

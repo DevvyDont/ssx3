@@ -56,8 +56,8 @@ const char* const kErrors[kPcHubErrorCount] = {
     "Sign-in was declined.",
     "The records are off right now.",
     "Ranked opens at a higher level.",
-    "You left a ranked match: ranked opens again soon.",
-    "Ranked is off right now: Quick Match and lobbies still run.",
+    "You left matches today: matchmaking opens again soon.",   // (round URC: any cooldown, RANKED.md 19.3)
+    "There is no separate ranked queue: every match of 2 or more riders is rated.",    // (round URC)
     "Your duo partner can't search ranked now.",
 };
 
@@ -259,8 +259,8 @@ struct Client : public PcHubSink {
         }
         if (req.kind == kPcHubReqProfilePrefs && !error)
             PcHubProfileFetch(0, true);         // round R3: your profile as the change left it
-        if (req.kind == kPcHubReqQueue && (req.ranked || req.search == 2) && error == kPcHubRankedCooldown)
-            PcHubProfileFetch(0, true);         // round R3: the cooldown's end (your profile's private part)
+        if (req.kind == kPcHubReqQueue && error == kPcHubRankedCooldown)
+            PcHubProfileFetch(0, true);         // round R3: the cooldown's end (round URC: Quick Match's too)
         if (req.kind >= kPcHubReqFriendAdd && req.kind <= kPcHubReqPartyPromote && req.kind != kPcHubReqRecent
             && req.kind != kPcHubReqParty && req.id != testReq)
             socialReply(req, error, text);      // round S3: the call's result as a toast
@@ -472,7 +472,7 @@ struct Client : public PcHubSink {
     {
         if (q.ranked && (q.state != queue_.state || q.found != queue_.found || !queue_.ranked))
             HostLog("hub", "queue: ranked %s: %s, %d of %d found, window %d RP, early start %d ms%s%s",
-                    q.ladder == kPcHubLadderShowoff ? "showoff" : "race",
+                    PcHubLadderKey(q.ladder),
                     q.state == kPcHubQueueSearching ? "searching" : q.state == kPcHubQueueFound ? "found" : "idle",
                     q.found, q.needed, q.windowRp, q.earlyStartInMs, q.duo ? ", a duo" : "",
                     q.unrankedOffer ? ", the unranked offer" : "");
@@ -488,8 +488,9 @@ struct Client : public PcHubSink {
         match_ = m;
         match_.known = true;
         match_.pick = queue_.matchedKnown && !queue_.matched.ranked ? queue_.matched.format : -1;  // (round MM)
-        HostLog("hub", "match.found %d: %s, %d riders, from %s", m.id, m.track.title, m.count,
-                m.fromLobby ? "a lobby" : "quick match");
+        HostLog("hub", "match.found %d: %s, %d riders, from %s%s%s", m.id, m.track.title, m.count,
+                m.fromLobby ? "a lobby" : m.ranked ? "the ranked queue" : "quick match", m.rated ? ", rated " : "",
+                m.rated ? PcHubLadderKey(m.ratedLadder) : "");
         for (int i = 0; i < m.count; i++)
             HostLog("hub", "  %d %-12s order %d -> %s", i, m.riders[i].id < 0 ? "(AI)" : m.riders[i].name,
                     m.riders[i].order, m.riders[i].id > 0 ? PcHubCharacterName(m.riders[i].assigned) : "AI rider");
@@ -509,6 +510,9 @@ struct Client : public PcHubSink {
     {
         last_ = r;
         last_.known = true;
+        // round URC: every rated match has race.results' `ranked` now (RANKED.md 19); the separate ranked queue's
+        // (no Race Again, Search ranked again) is the one its match.found said
+        last_.rankedQueue = r.ranked && !r.fromLobby && match_.known && match_.ranked;
         HostLog("hub", "race.results: race %d, %d riders%s", r.raceId, r.count,
                 r.format != kPcHubFormatShowoff ? "" : r.matchResult == kPcHubMatchDraw ? ", Showoff: a draw"
                 : r.matchResult == kPcHubMatchWin ? ", Showoff: a win" : ", Showoff");
@@ -564,9 +568,9 @@ struct Client : public PcHubSink {
                 snprintf(line, sizeof line, "placement %d/%d", l.played, l.of);
             HostLog("hub", "race.results: ranked: %s level %d: %s", r.riders[i].name, r.riders[i].level, line);
         }
-        if (r.ranked)
-            HostLog("hub", "race.results: ranked %s: %s", r.ladder == kPcHubLadderShowoff ? "showoff" : "race",
-                    r.rated ? "rated" : r.why[0] ? r.why : "not rated");
+        if (r.ranked)       // (round URC: any rated match; ranked_check.sh reads "race.results: ranked LADDER: rated")
+            HostLog("hub", "race.results: ranked %s: %s%s", PcHubLadderKey(r.ladder),
+                    r.rated ? "rated" : r.why[0] ? r.why : "not rated", last_.rankedQueue ? " (the ranked queue)" : "");
         const PcHubXpGain& x = r.xp;
         if (x.known) {
             char lines[160] = "";
@@ -593,19 +597,22 @@ struct Client : public PcHubSink {
                      : !strcmp(u.kind, "frame") ? "Frame" : "Banner", u.name);
             PcHubToast(text, kPcHubToastResult, kPcUiToneInfo, 0, 0);
         }
+        // round URC (RANKED.md 19): the rank toasts name the rating ("Promoted: Platinum III (Trick)"), and wait
+        // behind Show ranks (off: none); a no-show's is the cooldown's, always shown
         const PcHubLadderLine* l = mine ? &mine->ladder : 0;
         if (l && l->known && l->noShow) {
-            PcHubToast("You missed the start: ranked opens again after a cooldown.", kPcHubToastError, kPcUiToneBad,
-                       0, 0);
+            PcHubToast(last_.rankedQueue ? "You missed the start: ranked opens again after a cooldown."
+                                         : "You missed the start: it counts as a leave.", kPcHubToastError,
+                       kPcUiToneBad, 0, 0);
             PcHubProfileFetch(0, true);
-        } else if (l && l->known && l->placedNow && l->label[0]) {
-            snprintf(text, sizeof text, "Placed: %s", l->label);
+        } else if (l && l->known && l->placedNow && l->label[0] && PcHubShowRanks()) {
+            snprintf(text, sizeof text, "Placed: %s (%s)", l->label, PcHubLadderName(r.ladder));
             PcHubToast(text, kPcHubToastResult, kPcUiToneInfo, 0, 0);
-        } else if (l && l->known && l->promoted && l->label[0]) {
-            snprintf(text, sizeof text, "Promoted: %s", l->label);
+        } else if (l && l->known && l->promoted && l->label[0] && PcHubShowRanks()) {
+            snprintf(text, sizeof text, "Promoted: %s (%s)", l->label, PcHubLadderName(r.ladder));
             PcHubToast(text, kPcHubToastResult, kPcUiToneInfo, 0, 0);
         }
-        if (r.ranked && r.outcome == kPcHubRaceCalledOff && !(l && l->noShow))
+        if (last_.rankedQueue && r.outcome == kPcHubRaceCalledOff && !(l && l->noShow))
             PcHubToast("The ranked match was called off: back in the search.", kPcHubToastResult, kPcUiToneNet, 0,
                        "queue");
     }
@@ -618,12 +625,12 @@ struct Client : public PcHubSink {
         s->st.busy = busy;
         if (s == &profiles_[0])
             s->cooldownEnds = p.cooldownS > 0 ? PcHubNowMs() + 1000u * (unsigned int)p.cooldownS : 0;
-        HostLog("hub", "profile: %s%s: level %d, race %s, showoff %s, %s, %d course(s), %d match(es)%s", p.name,
+        HostLog("hub", "profile: %s%s: level %d, race %s, trick %s, %s, %d course(s), %d match(es)%s", p.name,
                 p.you ? " (you)" : "", p.level, p.ranks[0].label[0] ? p.ranks[0].label : p.ranks[0].of ? "placement"
                 : p.ranks[0].state == kPcHubRankLocked ? "locked" : "unranked", p.ranks[1].label[0] ? p.ranks[1].label
                 : p.ranks[1].of ? "placement" : p.ranks[1].state == kPcHubRankLocked ? "locked" : "unranked",
                 p.hidden ? "hidden" : "shown", p.courseCount, p.matchCount,
-                p.cooldownS > 0 ? ", a ranked cooldown" : "");
+                p.cooldownS > 0 ? ", a cooldown" : "");
     }
     virtual void vote(const PcHubVote& v, const int* yesIds, int yesCount)
     {
@@ -1135,8 +1142,8 @@ void TestStep()
             HostLog("hub", "SSX3_HUB_TEST: %s: no such action", step);
         done = true;
     } else if (!strncmp(step, "ranked:", 7)) {
-        // round R3: ranked:race / ranked:showoff (the Ranked tile's search), ranked:race:NAME (a duo's, --test-duos);
-        // waits for the reply, logs it (a refusal too) and goes on
+        // round R3: ranked:race / ranked:trick (round URC; ranked:showoff too: the separate ranked queue's search),
+        // ranked:race:NAME (a duo's, --test-duos); waits for the reply, logs it (a refusal too) and goes on
         if (c.testReq && c.testReplied) {
             HostLog("hub", "SSX3_HUB_TEST: %s: %s", step, c.testError ? PcHubErrorText(c.testError) : "searching");
             c.testReq = 0;
@@ -1145,7 +1152,8 @@ void TestStep()
             char lad[16] = "", duo[kPcHubNameMax] = "";
             sscanf(step + 7, "%15[a-z]:%12s", lad, duo);
             c.testReplied = false;
-            c.testReq = PcHubRankedStart(!strcmp(lad, "showoff") ? kPcHubLadderShowoff : kPcHubLadderRace, duo);
+            c.testReq = PcHubRankedStart(PcHubLadderOf(lad) == kPcHubLadderTrick ? kPcHubLadderTrick
+                                                                                  : kPcHubLadderRace, duo);
         }
     } else if (!strncmp(step, "picks:", 6)) {
         // round MM: picks:CASUAL.EVENTS.RANKED (bits: Race 1, Jam 2, Showoff 4; Slopestyle 1, Big Air 2, Super Pipe
@@ -1184,6 +1192,9 @@ void TestStep()
         }
     } else if (!strncmp(step, "hide:", 5)) {        // round R3: hide:1 / hide:0, "Hide my stats"
         PcHubProfileSetPrefs(atoi(step + 5) ? 1 : 0, 0, 0);
+        done = true;
+    } else if (!strncmp(step, "ranks:", 6)) {       // round URC: ranks:1 / ranks:0, "Show ranks"
+        PcHubSetShowRanks(atoi(step + 6) != 0);
         done = true;
     } else if (!strncmp(step, "friend:", 7)) {      // round S3: the social steps (above)
         done = StepCall(c, step, c.social_.known, kPcHubReqFriendAdd, step + 7);
@@ -1238,6 +1249,7 @@ PcHubRiders gRiders;
 PcHubQueueRequest gQueueChoices;
 PcHubLobbySettings gLobbyChoices;
 int gCodeHidden;                ///< round H7: the lobby code hidden (Show / Hide)
+int gShowRanks = 1;             ///< round URC: "Show ranks" (RANKED.md 19.4; on by default)
 /** Round HUI (fork issue #83): the host's AI riders choice and the lobby it was made in (id 0: none); not saved. */
 struct {
     int lobby;
@@ -1320,6 +1332,8 @@ void Load()
             rules = true;
         } else if (sscanf(line, "code_hidden %d", &a) == 1) {
             gCodeHidden = a != 0;
+        } else if (sscanf(line, "show_ranks %d", &a) == 1) {       // round URC
+            gShowRanks = a != 0;
         } else if ((k = sscanf(line, "lobby %d %d %d %d", &a, &b, &c, &v)) >= 3) {
             // round S3 (SOCIAL.md 4.5): the line's version (4th); one saved before 0.9.0 reads as Friends can join
             gLobbyChoices.emptySlots = a, gLobbyChoices.visibility = k == 4 && v >= 1 ? b : 1, gLobbyChoices.region = c;
@@ -1387,8 +1401,8 @@ void Save()
     n += snprintf(text + n, sizeof text - n, "quick_format %d\nlobby_rules %d %d %d %d %d %d %d %d\n",
                   gQueueChoices.format, ru.format, ru.heats, ru.heatScore, ru.raceScore, ru.contact, ru.start,
                   ru.session, ru.finish);
-    n += snprintf(text + n, sizeof text - n, "code_hidden %d\nmatchmaking %d %d %d\n", gCodeHidden,
-                  gQueueChoices.picks, gQueueChoices.events, gQueueChoices.ranked);
+    n += snprintf(text + n, sizeof text - n, "code_hidden %d\nmatchmaking %d %d %d\nshow_ranks %d\n", gCodeHidden,
+                  gQueueChoices.picks, gQueueChoices.events, gQueueChoices.ranked, gShowRanks);
     snprintf(dir, sizeof dir, "%s/pc", SaveFsRoot());
     SaveFsMkdirs(dir);
     Path(path, sizeof path);
@@ -1707,10 +1721,10 @@ int PcHubRankedStart(int ladder, const char* duo)
     memset(&r, 0, sizeof r);
     r.kind = kPcHubReqQueue;
     r.queue = PcHubGetQueueChoices();
-    r.ranked = 1 + (ladder == kPcHubLadderShowoff ? kPcHubLadderShowoff : kPcHubLadderRace);
+    r.ranked = 1 + (ladder == kPcHubLadderTrick ? kPcHubLadderTrick : kPcHubLadderRace);
     if (duo && duo[0] && PcHubNameValid(duo, 0, 0))
         snprintf(r.name, sizeof r.name, "%s", duo);
-    HostLog("hub", "queue: ranked %s search%s%s", ladder == kPcHubLadderShowoff ? "showoff" : "race",
+    HostLog("hub", "queue: ranked %s search%s%s", PcHubLadderKey(ladder),
             r.name[0] ? " as a duo with " : "", r.name);
     return Send(r);
 }
@@ -1778,7 +1792,37 @@ int PcHubSearchLast(void)
 
 bool PcHubShowRanks(void)
 {
-    return true;                                // (round MM: a stub; round UR's "Show ranks" setting replaces it)
+    Load();
+    return gShowRanks != 0;
+}
+
+void PcHubSetShowRanks(bool on)
+{
+    Load();
+    if ((gShowRanks != 0) == on)
+        return;
+    gShowRanks = on;
+    Save();
+    HostLog("hub", "show ranks: %s", on ? "on" : "off");
+}
+
+int PcHubLadderOf(const char* word)
+{
+    if (!word || !word[0])
+        return -1;
+    if (!strcmp(word, "trick") || !strcmp(word, "showoff"))     // (showoff: an older hub's word, one release)
+        return kPcHubLadderTrick;
+    return !strcmp(word, "race") ? kPcHubLadderRace : -1;
+}
+
+const char* PcHubLadderKey(int ladder)
+{
+    return ladder == kPcHubLadderTrick ? "trick" : "race";
+}
+
+const char* PcHubLadderName(int ladder)
+{
+    return ladder == kPcHubLadderTrick ? "Trick" : "Race";
 }
 
 int PcHubRankedUnranked(void)

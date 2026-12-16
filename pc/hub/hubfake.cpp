@@ -32,8 +32,8 @@
 //                   trick event's board every third row (3, 6, 9 ...) is a Showoff's run (the "1v1" tag; your #9 on
 //                   The Junction's too).
 //   level:N         round R3: your level (default 9, 50 XP from 10: the first match's XP takes you up a level, with
-//                   Regular and Powder unlocked); under 5 the Ranked tile is locked ("Ranked opens at level 5: N XP
-//                   to go") and a ranked search is refused (403 locked)
+//                   Regular and Powder unlocked); under 5 the separate ranked queue's search is refused (403 locked;
+//                   round URC: no other level gate, RANKED.md 19.4)
 //   ranked:KIND     round R3 (RANKED.md 4.1, 13): the ranked search and match (counts, never names; a Race of 6, a
 //                   Showoff of 2; riders found every `every`, the window widening, an early start at 3 riders found
 //                   after 5 s): cooldown (refused 409, a 4:40 cooldown on your profile), off (503 no_ranked), partner
@@ -41,7 +41,11 @@
 //                   duo's partner leaves the search after 6 s), calledoff (the match called off: back in the
 //                   search), noshow (you missed the start: no rating, a cooldown), demote (your rank drops), placed
 //                   (your fifth placement match: "Placed: Gold II"). The default: a rated match, you promoted to
-//                   Platinum III, the others' changes and a rider in placement. Repeatable
+//                   Platinum III, the others' changes and a rider in placement. Repeatable. Round URC (RANKED.md
+//                   19): every match of 2+ humans is rated, Quick Match's and a lobby's too (Race on the Race
+//                   rating, Jam and Showoff on the Trick one; not Free Ride): the same rank lines, no ranked XP
+//                   bonus; a Quick Match whose first pick is Jam or Showoff rides a Slopestyle course (a Showoff 1v1);
+//                   guard: a rated match left unrated by the private-lobby guard ("the day's limit": no rank lines)
 //   rejoin          round R3b: the service says you are still in a race (the Play tab's Rejoin tile, for the column's
 //                   worst case in frame dumps; Rejoin is refused, as the Fake runs no races)
 //   profiles:KIND   round R3: the other riders' profiles: hidden (every rider keeps their stats private: the
@@ -199,7 +203,7 @@ struct FakeBackend : public PcHubBackend {
     bool socialTimers;              ///< the invites and timers wait for the first pump
     enum { kSocOn = 1, kSocEmpty, kSocFull, kSocLead, kSocMember, kSocSix, kSocInvite };
     enum { kRkCooldown = 1, kRkOff = 2, kRkPartner = 4, kRkOffer = 8, kRkDuoLeft = 16, kRkCalledOff = 32,
-           kRkNoShow = 64, kRkDemote = 128, kRkPlaced = 256 };
+           kRkNoShow = 64, kRkDemote = 128, kRkPlaced = 256, kRkGuard = 512 };
 
     FakeBackend()
         : fillAi(false), leaver(false), fillAiMs(10000), everyMs(2000), raceMs(0), gapMs(2300), error(0), gone(0),
@@ -293,7 +297,7 @@ struct FakeBackend : public PcHubBackend {
                 intoLevel = PcHubLevelXp(level) - 50;
             } else if (!strcmp(tok, "ranked")) {
                 static const char* const kWords[] = {"cooldown", "off", "partner", "offer", "duoleft", "calledoff",
-                                                     "noshow", "demote", "placed"};
+                                                     "noshow", "demote", "placed", "guard"};
                 bool known = false;
                 for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)
                     if (!strcmp(arg, kWords[i]))
@@ -578,9 +582,8 @@ struct FakeBackend : public PcHubBackend {
     static void FakeRank(const char* word, int level, PcHubRank* r)
     {
         memset(r, 0, sizeof *r);
-        if (level < kPcHubRankedGate) {
-            r->state = kPcHubRankLocked;
-        } else if (word[0] == 'P' && word[1] >= '0' && word[1] <= '9') {   // "P3" (not "Platinum")
+        (void)level;                    // (round URC: no level gate: RANKED.md 19.4)
+        if (word[0] == 'P' && word[1] >= '0' && word[1] <= '9') {          // "P3" (not "Platinum")
             r->state = kPcHubRankPlacement, r->played = atoi(word + 1), r->of = 5, r->matches = r->played;
         } else if (!word[0]) {
             r->state = kPcHubRankUnranked;
@@ -660,11 +663,12 @@ struct FakeBackend : public PcHubBackend {
             for (int l = 1; l < level; l++)
                 p->xp += PcHubLevelXp(l);
             // round R5B: the service's next unlock (hub_stub.py's next_unlock): the lowest level above yours that
-            // earns the ranked gate, a title, a frame or a banner, in that order on a tie (it was "Local" from 20 on)
+            // earns a title, a frame or a banner, in that order on a tie (it was "Local" from 20 on; round URC: the
+            // ranked gate only with the hub's --ranked-queue, so not here)
             static const struct {
                 int level;
                 const char* name;
-            } kUnlocks[] = {{5, "Ranked"},          {5, "Rookie"},      {10, "Regular"},   {10, "Powder"},
+            } kUnlocks[] = {{5, "Rookie"},      {10, "Regular"},   {10, "Powder"},
                             {15, "Banner 6"},       {20, "Shredder"},   {20, "Ice"},       {25, "Banner 7"},
                             {30, "Local"},          {30, "Glacier"},    {35, "Banner 8"},  {40, "Ripper"},
                             {40, "Aurora"},         {45, "Banner 9"},   {50, "Big Mountain"}, {50, "Summit"},
@@ -679,9 +683,7 @@ struct FakeBackend : public PcHubBackend {
             }
             for (int l = 0; l < kPcHubLadders; l++) {
                 PcHubRank& r = p->ranks[l];
-                if (level < kPcHubRankedGate) {
-                    r.state = kPcHubRankLocked;
-                } else if (rankRp[l] < 0) {
+                if (rankRp[l] < 0) {            // (round URC: no level gate)
                     r.state = kPcHubRankPlacement, r.played = placement, r.of = 5, r.matches = placement;
                 } else {
                     r.state = kPcHubRankRanked;
@@ -766,7 +768,8 @@ struct FakeBackend : public PcHubBackend {
             snprintf(m.event, sizeof m.event, "%s", kEvents[ci]);
             snprintf(m.format, sizeof m.format, "%s", strcmp(kEvents[ci], "race") ? (i % 2 ? "showoff" : "jam") : "");
             snprintf(m.at, sizeof m.at, "2026-12-%02d", 16 - i / 3);
-            m.ranked = i % 3 != 2;
+            m.ranked = i % 3 != 2;          // (round URC: rated on the event's rating; the third: solo, unrated)
+            m.ladder = m.format[0] ? kPcHubLadderTrick : kPcHubLadderRace;
             m.place = 1 + (i * 2 + s) % 6, m.humans = 2 + i % 5, m.riders = 6;
             bool time = !strcmp(kEvents[ci], "race");
             m.value = time ? 118000 + 1700 * i : 30000 + 900 * i, m.time = time;
@@ -1226,7 +1229,7 @@ struct FakeBackend : public PcHubBackend {
         case kPcHubReqQueue:
             if (r.ranked) {                 // round R3: a ranked search (RANKED.md 4.1)
                 if (social && partyLeaderYou()) {   // round S3: a party's ranked search (SOCIAL.md 4.6)
-                    const char* no = r.ranked - 1 == kPcHubLadderShowoff ? "Ranked Showoff is solo."
+                    const char* no = r.ranked - 1 == kPcHubLadderTrick ? "Ranked Showoff is solo."
                                      : party->count > 2 ? "Ranked Race takes duos." : 0;
                     if (no) {
                         at(200, kActReply, 0, &r, kPcHubPartyRefused);
@@ -1447,7 +1450,7 @@ struct FakeBackend : public PcHubBackend {
         const char* no = 0;
         bool showoff = false;
         for (int i = 0; i < n; i++)
-            showoff = showoff || (picks[i].ranked ? picks[i].ladder == kPcHubLadderShowoff
+            showoff = showoff || (picks[i].ranked ? picks[i].ladder == kPcHubLadderTrick
                                                   : picks[i].format == kPcHubFormatShowoff);
         if (social && party->in && party->count >= 2 && partyLeaderYou())
             no = r.search == 2 && showoff ? "Ranked Showoff is solo." : r.search == 2 && party->count > 2
@@ -1479,7 +1482,7 @@ struct FakeBackend : public PcHubBackend {
     {
         for (int i = 0; i < queue.pickCount; i++) {
             PcHubQueuePick& p = queue.picks[i];
-            p.needed = p.ranked ? (p.ladder == kPcHubLadderShowoff ? 2 : kPcHubSlots)
+            p.needed = p.ranked ? (p.ladder == kPcHubLadderTrick ? 2 : kPcHubSlots)
                                 : p.format == kPcHubFormatShowoff ? 2 : kPcHubSlots;
             p.found = i ? 1 : queue.found;
             p.aiFillInMs = i ? -1 : queue.aiFillInMs;
@@ -1522,12 +1525,12 @@ struct FakeBackend : public PcHubBackend {
         queue.ticket = ++ticket;
         queue.ranked = true;
         queue.ladder = ladder;
-        queue.needed = ladder == kPcHubLadderShowoff ? 2 : kPcHubSlots;
+        queue.needed = ladder == kPcHubLadderTrick ? 2 : kPcHubSlots;
         queue.found = r.name[0] ? 2 : 1;
         queue.duo = r.name[0] != 0;
         queue.windowRp = 240;
         queue.earlyStartInMs = -1;
-        queue.aiFillInMs = ladder == kPcHubLadderShowoff ? -1 : 60000;
+        queue.aiFillInMs = ladder == kPcHubLadderTrick ? -1 : 60000;
         if (rankRp[ladder] >= 0)
             RankLabel(rankRp[ladder], queue.rankLabel, sizeof queue.rankLabel);
         else
@@ -1603,8 +1606,11 @@ struct FakeBackend : public PcHubBackend {
                 st.newBest = true;
             }
         }
-        if (lastMatch.ranked && lastMatch.ladder == kPcHubLadderShowoff) {
-            r.format = kPcHubFormatShowoff;     // round R3b: a ranked Showoff's points, not a race's times
+        bool trickEvent = PcHubEventTrick(PcHubTrackEvent(r.track)) != 0;
+        if ((lastMatch.ranked && lastMatch.ladder == kPcHubLadderTrick) || trickEvent) {
+            // round R3b: a ranked Showoff's points, not a race's times (round URC: any trick event's; a Showoff 1v1)
+            r.format = (lastMatch.ranked && lastMatch.ladder == kPcHubLadderTrick)
+                       || lastMatch.pick == kPcHubFormatShowoff ? kPcHubFormatShowoff : kPcHubFormatNone;
             for (int i = 0; i < r.count; i++) {
                 r.riders[i].score = 39600 - 4200 * i;
                 r.riders[i].timeMs = -1;
@@ -1636,7 +1642,7 @@ struct FakeBackend : public PcHubBackend {
         sendVote(out);
     }
 
-    /** Round R3: XP as the service gives it (ride, finish, beat, match; a ranked match's x1.25), levels up. */
+    /** Round R3: XP as the service gives it (ride, finish, beat, match; round URC: no ranked x1.25), levels up. */
     void gainXp(PcHubXpGain* x, bool ranked)
     {
         static const struct {
@@ -1648,7 +1654,8 @@ struct FakeBackend : public PcHubBackend {
         for (unsigned i = 0; i < sizeof kLines / sizeof kLines[0]; i++) {
             PcHubXpLine& l = x->lines[x->lineCount++];
             snprintf(l.why, sizeof l.why, "%s", kLines[i].why);
-            l.xp = ranked && i < 4 ? kLines[i].xp * 5 / 4 : kLines[i].xp;
+            l.xp = kLines[i].xp;
+            (void)ranked;
             x->gained += l.xp;
         }
         intoLevel += x->gained;
@@ -1673,7 +1680,8 @@ struct FakeBackend : public PcHubBackend {
         x->levelXp = PcHubLevelXp(level);
     }
 
-    /** Round R3: the results' levels and XP; a ranked match's block and rank lines (ranked:KIND). */
+    /** Round R3: the results' levels and XP; a ranked match's block and rank lines (ranked:KIND; round URC: every
+     *  rated match's: match.found's rated ladder). */
     void resultsRanked(PcHubLastRace* r)
     {
         for (int i = 0; i < r->count; i++) {
@@ -1692,14 +1700,15 @@ struct FakeBackend : public PcHubBackend {
                 if (r->riders[i].you)
                     r->riders[i].level = level;
         }
-        if (!ranked)
+        if (!ranked && !lastMatch.rated)
             return;
-        int lad = lastMatch.ladder;
+        int lad = ranked ? lastMatch.ladder : lastMatch.ratedLadder;
+        bool guard = !ranked && (rankedScript & kRkGuard);      // round URC: every pair past the day's limit
         r->ranked = true;
         r->ladder = lad;
-        r->rated = !off;
-        snprintf(r->why, sizeof r->why, "%s", off ? "called off" : "");
-        for (int i = 0; !off && i < r->count; i++) {
+        r->rated = !off && !guard;
+        snprintf(r->why, sizeof r->why, "%s", off ? "called off" : guard ? "the day's limit" : "");
+        for (int i = 0; !off && !guard && i < r->count; i++) {
             PcHubStanding& s = r->riders[i];
             if (s.id <= 0)
                 continue;
@@ -1710,7 +1719,7 @@ struct FakeBackend : public PcHubBackend {
                 l.noShow = true;
                 s.autoRode = true;          // round R3b: AUTO rode your slot from the start: no run on the boards
                 s.boardRank = 0, s.newBest = false;
-                if (rankRp[lad] >= 0) {
+                if (ranked && rankRp[lad] >= 0) {   // (round URC: Quick Match's no-show loses no RP: 19.3)
                     rankRp[lad] -= 20;
                     l.change = -20;
                     l.rp = rankRp[lad];
@@ -1798,6 +1807,12 @@ struct FakeBackend : public PcHubBackend {
         match.startsInMs = 5000;
         for (int i = 0; i < lobby.count; i++)
             match.riders[match.count++] = lobby.members[i];
+        // round URC (RANKED.md 19.1): a lobby's match of 2+ humans is rated (Race; a trick event on Trick), Free Ride
+        // never; its line-up shows each human's rank
+        int event = PcHubTrackEvent(match.track);
+        match.rated = match.count >= 2 && event != kPcHubEventFreeRide;
+        match.ratedLadder = PcHubEventTrick(event) ? kPcHubLadderTrick : kPcHubLadderRace;
+        rankRiders();
         int total = lobby.settings.emptySlots == 0 && lobby.settings.rules.ai ? kPcHubSlots : match.count;  // (PM)
         while (match.count < total) {
             PcHubMember& ai = match.riders[match.count++];
@@ -1808,6 +1823,28 @@ struct FakeBackend : public PcHubBackend {
         }
         PcHubAssign(match.riders, match.count);
         at(1000, kActMatch, 1);
+    }
+
+    /** Round R3: each human's rank in a rated match's line-up (round URC: any rated match's, on its rating). */
+    void rankRiders()
+    {
+        for (int i = 0; match.rated && i < match.count; i++) {
+            PcHubMember& m = match.riders[i];
+            int k = 0;
+            while (k < kNumFakes && strcmp(kFakes[k].name, m.name))
+                k++;
+            const char* w = m.you || k >= kNumFakes ? "" : kFakeRanks[k][match.ratedLadder];
+            if (m.id <= 0)
+                continue;
+            if (m.you && rankRp[match.ratedLadder] >= 0)
+                RankLabel(rankRp[match.ratedLadder], m.rank, sizeof m.rank);
+            else if (m.you)
+                snprintf(m.rank, sizeof m.rank, "Placement %d/5", placement);
+            else if (w[0] == 'P' && w[1] >= '0' && w[1] <= '9')
+                snprintf(m.rank, sizeof m.rank, "Placement %s/5", w + 1);
+            else
+                snprintf(m.rank, sizeof m.rank, "%s", w[0] ? w : "Placement 0/5");
+        }
     }
 
     void queueMatch()
@@ -1826,29 +1863,28 @@ struct FakeBackend : public PcHubBackend {
             match.riders[match.count++] = queue.members[i];
         match.ranked = queue.ranked;        // round R3: a ranked match: each human's rank in the line-up
         match.ladder = queue.ladder;
-        for (int i = 0; match.ranked && match.ladder == kPcHubLadderShowoff && i < PcHubCourseCount(); i++) {
+        // round URC (RANKED.md 19): a Quick Match is rated too, on its first pick's rating (Jam and Showoff: Trick),
+        // on a Slopestyle course for a trick pick (a Showoff: you and the first rider found)
+        int pick = !queue.ranked && queue.pickCount > 0 ? queue.picks[0].format : kPcHubFormatNone;
+        match.pick = queue.ranked ? -1 : pick;
+        bool trick = queue.ranked ? queue.ladder == kPcHubLadderTrick : pick != kPcHubFormatNone;
+        int mode = pick == kPcHubFormatJam ? kPcHubModeJam : kPcHubModeShowoff;
+        for (int i = 0; trick && i < PcHubCourseCount(); i++) {
             const PcHubCourse* c = PcHubCourseAt(i);
-            if (c->type == kPcHubTypeSlopestyle && (c->modes & (1u << kPcHubModeShowoff))) {
-                PcHubCourseTrack(i, kPcHubModeShowoff, &match.track);   // round R3b: a Showoff is a trick 1v1
+            if (c->type == kPcHubTypeSlopestyle && (c->modes & (1u << mode))) {
+                PcHubCourseTrack(i, mode, &match.track);   // round R3b: a Showoff is a trick 1v1
                 break;
             }
         }
-        for (int i = 0; match.ranked && i < match.count; i++) {
-            PcHubMember& m = match.riders[i];
-            int k = 0;
-            while (k < kNumFakes && strcmp(kFakes[k].name, m.name))
-                k++;
-            const char* w = m.you || k >= kNumFakes ? "" : kFakeRanks[k][match.ladder];
-            if (m.you && rankRp[match.ladder] >= 0)
-                RankLabel(rankRp[match.ladder], m.rank, sizeof m.rank);
-            else if (m.you)
-                snprintf(m.rank, sizeof m.rank, "Placement %d/5", placement);
-            else if (w[0] == 'P' && w[1] >= '0' && w[1] <= '9')
-                snprintf(m.rank, sizeof m.rank, "Placement %s/5", w + 1);
-            else
-                snprintf(m.rank, sizeof m.rank, "%s", w[0] ? w : "Placement 0/5");
-        }
-        int total = match.ranked && match.ladder == kPcHubLadderShowoff ? match.count : kPcHubSlots;
+        if (!queue.ranked && pick == kPcHubFormatShowoff && match.count > 2)
+            match.count = 2;
+        int humans = 0;
+        for (int i = 0; i < match.count; i++)
+            humans += match.riders[i].id > 0;
+        match.rated = humans >= 2;
+        match.ratedLadder = trick ? kPcHubLadderTrick : kPcHubLadderRace;
+        rankRiders();
+        int total = trick ? match.count : kPcHubSlots;     // (a trick event: no AI riders)
         while (match.count < total) {
             PcHubMember& ai = match.riders[match.count++];
             memset(&ai, 0, sizeof ai);

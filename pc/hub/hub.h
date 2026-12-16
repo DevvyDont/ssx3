@@ -60,7 +60,7 @@ enum PcHubError {
     kPcHubDeclined,             ///< round H5: the sign-in was declined on the web page (403 access_denied)
     kPcHubRecordsOff,           ///< round LB3: the service runs without its records (503 records_off)
     kPcHubRankedLocked,         ///< round R3: ranked opens at a level this account has not reached (403 locked)
-    kPcHubRankedCooldown,       ///< round R3: a ranked cooldown runs (409 cooldown; RANKED.md 3.6)
+    kPcHubRankedCooldown,       ///< round R3: a cooldown (409 cooldown; round URC: Quick Match's too, RANKED.md 19.3)
     kPcHubRankedOff,            ///< round R3: no ranked on this service or its race servers (503 no_ranked)
     kPcHubDuoRefused,           ///< round R3: a duo's search refused (409 partner_*, busy, too_far; 400 solo_only)
     kPcHubGone,                 ///< round S3: an invite that can no longer be used (410: "That invite has expired.")
@@ -452,9 +452,12 @@ struct PcHubMatch {
     int startsInMs;             ///< loading starts in (at the event)
     int count;                  ///< 6: humans first, then AI riders (id -1)
     PcHubMember riders[kPcHubSlots];
-    bool ranked;                ///< round R3: a ranked match (`ranked`: its ladder's word)
+    bool ranked;                ///< round R3: the separate ranked queue's match (`ranked`: its ladder's word)
     int ladder;                 ///< ... its PcHubLadder
     int pick;                   ///< round MM: a casual search's pick that matched (PcHubFormat; -1: not known)
+    bool rated;                 ///< round URC (RANKED.md 19): the match counts toward a ladder (`ladder`: any match
+                                ///< of 2+ humans), each human's rank chip in `rank`
+    int ratedLadder;            ///< ... that PcHubLadder
 };
 
 /** race.ready: what pc/net needs to connect (the hand-off, pc/hub/hubrace.cpp). */
@@ -470,12 +473,12 @@ struct PcHubRace {
 
 // ---- round R3: ranks, levels and profiles (RANKED.md 6; the views: pc/hub/hubprofile.cpp, HUB.md section 53) ----
 
-/** The two ladders (RANKED.md 3). */
-enum PcHubLadder { kPcHubLadderRace = 0, kPcHubLadderShowoff = 1, kPcHubLadders = 2 };
+/** The two ladders (RANKED.md 3; round URC, RANKED.md 19: Race, and Trick for Jam and Showoff: `race`, `trick`). */
+enum PcHubLadder { kPcHubLadderRace = 0, kPcHubLadderTrick = 1, kPcHubLadders = 2 };
 /** A ladder's state for a rider (the profile's `state`). */
 enum PcHubRankState {
     kPcHubRankNone = 0,         ///< not known (no answer, a banned rider's)
-    kPcHubRankLocked,           ///< below ranked's level
+    kPcHubRankLocked,           ///< below ranked's level (RANKED.md v2; v3's hub never says it: shown as unranked)
     kPcHubRankUnranked,         ///< no ranked match this season
     kPcHubRankPlacement,        ///< in its placement matches
     kPcHubRankRanked            ///< placed: a rank
@@ -483,7 +486,8 @@ enum PcHubRankState {
 enum {
     kPcHubRankLabelMax = 20,    ///< a rank's label and its NUL ("Champion #12", "Platinum III")
     kPcHubNoChange = -100000,   ///< an RP change the answer leaves out (null)
-    kPcHubRankedGate = 5,       ///< ranked's level in the alpha season (the service's word wins: its 403 locked)
+    kPcHubRankedGate = 5,       ///< the separate ranked queue's level (the hub's --ranked-queue only; RANKED.md 19.4:
+                                ///< every rated match opens at level 1; the service's word wins: its 403 locked)
     kPcHubXpLines = 8,          ///< a results' XP lines kept
     kPcHubUnlocksMax = 4,       ///< a results' unlocks kept
     kPcHubProfileCourses = 24,  ///< a profile's courses kept
@@ -503,7 +507,7 @@ struct PcHubLadderLine {
     int played, of;             ///< the placement's matches (of 0: none)
     bool promoted, demoted, placedNow;
 };
-/** One ladder's rank on a profile (`ranked.race` / `ranked.showoff`; RANKED.md 6.2). */
+/** One ladder's rank on a profile (`ranked.race` / `ranked.trick`, an older hub's `ranked.showoff`; RANKED.md 6.2). */
 struct PcHubRank {
     int state;                  ///< PcHubRankState
     char label[kPcHubRankLabelMax];     ///< "Gold II", "Champion" ("": not placed)
@@ -586,10 +590,13 @@ struct PcHubLastRace {
     bool matchTime;             ///< round LU: that match ranked by the total time (the match's `scoring` time)
     char board[kPcHubBoardIdMax];   ///< round LB3: the leaderboard its runs went on (`board.id`; "": none)
     char reason[kPcHubTextMax];     ///< round SJ: why a failed race did not start, in the player's words (`reason`)
-    bool ranked;                ///< round R3: a ranked match (`ranked`; no Race Again after one)
+    bool ranked;                ///< round R3: the match counts toward a ladder (`ranked`; round URC, RANKED.md 19:
+                                ///< every match of 2+ humans but Free Ride)
     int ladder;                 ///< ... its PcHubLadder
-    bool rated;                 ///< ... rated (else why: "called off", "too few riders" ...)
+    bool rated;                 ///< ... rated (else why: "called off", "ended by the host", "the day's limit" ...)
     char why[32];
+    bool rankedQueue;           ///< round URC: the separate ranked queue's match (match.found's `ranked`): no Race
+                                ///< Again after it, Search ranked again (the hub's --ranked-queue only)
     PcHubXpGain xp;             ///< round R3: your XP from it (`xp` on your row)
 };
 
@@ -691,7 +698,8 @@ struct PcHubProfileMatch {
     char event[16];             ///< its event's word
     char format[10];            ///< "jam", "showoff" ("": a race's)
     char at[11];                ///< the date ("2026-12-16")
-    bool ranked;
+    bool ranked;                ///< rated (`ranked`: the ladder's word; round URC: any rated match)
+    int ladder;                 ///< ... its PcHubLadder
     int place, humans, riders;  ///< place 0: none (Free Ride, did not finish)
     int value;                  ///< the time (ms) or score (-1: none)
     bool time;
@@ -1368,15 +1376,24 @@ int PcHubSearch(const PcHubQueueRequest& q, bool ranked);
 /** Round MM: the remembered picks' search (the Play tab's Square; the first time ever Race). */
 int PcHubSearchLast(void);
 /**
- * Round MM: whether the hub shows ranks (Matchmaking's and the Play tile's rank chips). A stub (always 1) until round
- * UR's "Show ranks" setting: UR replaces its body.
+ * Round URC (RANKED.md 19.4): the "Show ranks" setting (on by default; the Profile tab's Account section, kept in
+ * pc/hub.txt: the hub has no key for it). Off hides every rank chip, the results' RP lines, rank toasts and the
+ * profiles' ranks, yours and everyone's; levels and XP still show.
  */
 bool PcHubShowRanks(void);
+/** Round URC: sets "Show ranks" (saved at once). */
+void PcHubSetShowRanks(bool on);
+/** Round URC: a ladder's word ("race"; "trick", an older hub's "showoff") as a PcHubLadder (-1: none or unknown). */
+int PcHubLadderOf(const char* word);
+/** Round URC: a ladder's key ("race", "trick": the requests, the logs). */
+const char* PcHubLadderKey(int ladder);
+/** Round URC: a ladder's name for the player ("Race", "Trick"). */
+const char* PcHubLadderName(int ladder);
 /** Round MM: @p q's picks (@p ranked: its ranked ones) as queue rows (Jam and Showoff once per trick event). */
 int PcHubPicksOf(const PcHubQueueRequest& q, bool ranked, PcHubQueuePick* out, int max);
 /** The unranked offer taken: "Race unranked with them?" (POST /v1/queue/unranked). */
 int PcHubRankedUnranked(void);
-/** Your ranked cooldown's seconds left now (your profile's; 0: none or not known). */
+/** Your cooldown's seconds left now (your profile's; round URC: Quick Match's leaves too; 0: none or not known). */
 int PcHubRankedCooldownS(void);
 /** XP from @p intoLevel into level @p level (of @p levelXp) up to level @p target (RANKED.md 5.3's curve). */
 int PcHubXpTo(int level, int intoLevel, int levelXp, int target);

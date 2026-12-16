@@ -485,9 +485,9 @@ EOB
         "lobby [A-Z0-9]*: Track Packs: everyone has the track|1|$((BOTFIX + 90))|the marks cleared (--bot-fix)"
         "${steps[@]:4}")
     [ -n "$RANKED" ] && steps=("${steps[@]:0:4}"   # round R3: the Ranked tile's search, the match, its results
-        "queue: ranked $([ $BOTH = 1 ] && echo '[a-z]*' || echo "$RANKED"): searching|1|120|the ranked search (counts)"
+        "queue: ranked $([ $BOTH = 1 ] && echo '[a-z]*' || echo "${RANKED/showoff/trick}"): searching|1|120|the search"
         "match.found [0-9]*:|1|300|the ranked match found" "race hand-off: race [0-9]* accepted|1|120|the ranked race"
-        "race.results: ranked $RANKED: |1|$RACEWAIT|the ranked match's results"
+        "race.results: ranked ${RANKED/showoff/trick}: |1|$RACEWAIT|the ranked match's results"   # (URC: Trick's word)
         "SSX3_HUB_TEST: open:rider:Partner1|1|180|your profile and Partner1's read, Partner1's sheet")
     [ $toggle = 1 ] && steps+=("ui: lobby: results: the gaps to the leader|1|60|the results compared (open:gaps)"
         "ui: lobby: results: each rider's score or time|1|30|the results' own scores or times again (open:times)")
@@ -807,7 +807,7 @@ if both:                # round MM: both ladders at once, one match found, the o
         ok.append("both ladders searched at once, one match found")
     else:
         bad.append(f"both ladders: {'searched' if two else 'never searched at once'}, {found} match found")
-res = re.findall(r"race\.results: ranked " + lad + r": (.*)", log)
+res = re.findall(r"race\.results: ranked " + ("trick" if lad == "showoff" else lad) + r": (.*)", log)  # (URC)
 if not res:
     bad.append("no ranked results line")
 elif res[-1].startswith("rated"):

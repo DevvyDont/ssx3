@@ -31,6 +31,9 @@
 //     search, the separate ranked queue's, still shows on the tile); while searching the tile is the search (a row per
 //     pick, Cancel, Change picks) and the other tabs show a strip under the tab row; Create lobby and Join lobby as
 //     two smaller tiles, then the party line (alone; a party's card stays on the right);
+//   - round URC (RANKED.md 19): the chips' Trick rating (Jam and Showoff), none with Show ranks off
+//     (PcHubShowRanks); a Quick Match cooldown's refusal in its own words; the lobby tiles without their subtitles
+//     (the user's trimmed mockup: the help line says what each does);
 //   - Back (Triangle / Y / Esc): closes the sheet, else Play from the other tabs, else the main menu (a search is
 //     cancelled; UX3's dialog will ask first).
 // Match found, Create lobby and Join lobby open round UX4's pc/ui screens (pc/hub/hublobby.cpp).
@@ -419,6 +422,8 @@ struct cPCHubPlay : public cFEState {
         } else if (ev.kind == kPcHubReqQueue && ev.error && ((ev.request == mSearchReq && mSearchRanked)
                    || ev.error == kPcHubRankedLocked || ev.error == kPcHubRankedCooldown
                    || ev.error == kPcHubRankedOff || ev.error == kPcHubDuoRefused)) {
+            // round URC (RANKED.md 19.3): a Quick Match search's cooldown (a second leave in a day) is matchmaking's
+            bool ranked = ev.request == mSearchReq && mSearchRanked;
             mSearchReq = 0;                             // round R3: a ranked search refused, in ranked's words
             char why[kPcHubTextMax];                    // round R3b: the level it opens at, and yours
             snprintf(why, sizeof why, "%s", ev.text);
@@ -426,8 +431,9 @@ struct cPCHubPlay : public cFEState {
                 snprintf(why, sizeof why, "Ranked opens at level %d. You are level %d: every online event earns XP.",
                          kPcHubRankedGate, MyLevel());
             error(ev.error == kPcHubRankedLocked ? "Ranked is locked" : ev.error == kPcHubRankedCooldown
-                  ? "Ranked cooldown" : ev.error == kPcHubDuoRefused ? "Duo search refused"
-                  : ev.error == kPcHubRankedOff ? "Ranked is off" : "Ranked search stopped", why);
+                  ? (ranked ? "Ranked cooldown" : "Matchmaking cooldown") : ev.error == kPcHubDuoRefused
+                  ? "Duo search refused" : ev.error == kPcHubRankedOff ? "Ranked is off" : "Ranked search stopped",
+                  why);
         } else if (ev.kind == kPcHubReqQueue && ev.error && ev.error != kPcHubOldBuild
                    && ev.error != kPcHubDataMismatch) {
             mSearchReq = 0;
@@ -501,7 +507,7 @@ struct cPCHubPlay : public cFEState {
     {
         if (!r.ranked)
             return kCasualNames[r.kind % 3];
-        return r.kind == kPcHubLadderShowoff ? (bare ? "Showoff" : "Ranked Showoff") : bare ? "Race" : "Ranked Race";
+        return r.kind == kPcHubLadderTrick ? (bare ? "Showoff" : "Ranked Showoff") : bare ? "Race" : "Ranked Race";
     }
 
     /** Round MM: a row's state ("2 of 6 found", "Starts in 0:12", "Searching", "Found"). */
@@ -706,7 +712,8 @@ struct cPCHubPlay : public cFEState {
         PcUiRect shown = {x + 6.0f * st.focus, y, w, h};
         PcUiPanel(shown, a);
         PcUiFocusBox(shown, st.focus * in, st.shine, dis);
-        float ty = y + 20.0f;
+        bool alone = !small && !pips && !(lines && lines[0] && lines[0][0]);
+        float ty = alone ? y + 0.5f * (h - 40.0f * 1.1f) : y + 20.0f;     // (round URC: a title alone, centred)
         unsigned int smallC = PcUiMix(kPcUiSmall, 0xFFEAF3FFu, st.focus);
         if (small) {
             PcUiText(shown.x + padX, ty, Fit(20.0f, 15.0f, inner, small), PcUiAlpha(smallC, a), small, kPcUiBold);
@@ -740,15 +747,14 @@ struct cPCHubPlay : public cFEState {
 
     /**
      * Round MM: your rank in the rating pick @p kind counts for (0 Race, 1 Jam, 2 Showoff; the user's merge of
-     * 2026-12-16: every match of 2+ humans rated, Race's rating and the Trick rating Jam and Showoff share). The hook
-     * for round UR: until its profile carries the Trick rating, the Showoff ladder's rank stands in for it. @return
-     * the rank to show (0: none: Show ranks off, no profile, or locked)
+     * 2026-12-16: every match of 2+ humans rated, Race's rating and the Trick rating Jam and Showoff share; round URC:
+     * the profile's `trick`). @return the rank to show (0: none: Show ranks off, no profile, or an older hub's locked)
      */
     static const PcHubRank* RatingOf(const PcHubProfile* me, int kind)
     {
         if (!PcHubShowRanks() || !me || !me->ranksKnown)
             return 0;
-        const PcHubRank* r = &me->ranks[kind == 0 ? kPcHubLadderRace : kPcHubLadderShowoff];
+        const PcHubRank* r = &me->ranks[kind == 0 ? kPcHubLadderRace : kPcHubLadderTrick];
         return r->state == kPcHubRankLocked ? 0 : r;
     }
 
@@ -1328,12 +1334,12 @@ struct cPCHubPlay : public cFEState {
             if (bh > 0.0f)
                 y += bh + 14.0f;
         }
-        const float half = 0.5f * (w - 14.0f), lobbyH = 112.0f;
+        // round URC: the user's trimmed mockup: the titles alone (the help line says what each does)
+        const float half = 0.5f * (w - 14.0f), lobbyH = 84.0f;
         bool busy = down || searching || member;
         const char* why = down ? "Not available right now." : searching ? "Cancel the search first."
                           : "Your party leader makes the lobby.";
-        const char* clLines[2] = {"Private, with a code", 0};
-        halfTile("cl", x, y, half, lobbyH, 0, "Create lobby", clLines, busy ? kPcUiDisabled : 0,
+        halfTile("cl", x, y, half, lobbyH, 0, "Create lobby", 0, busy ? kPcUiDisabled : 0,
                  busy ? why : "Host a private lobby.", &st, in, 0, 0);
         if (st.activated && !mCreateReq) {
             sound(cUISoundInterface::kMenuSelect);
@@ -1342,8 +1348,7 @@ struct cPCHubPlay : public cFEState {
         }
         if (st.refused)
             sound(cUISoundInterface::kMenuError);
-        const char* jlLines[2] = {"A friend's code", 0};
-        halfTile("jl", x + half + 14.0f, y, half, lobbyH, 0, "Join lobby", jlLines, busy ? kPcUiDisabled : 0,
+        halfTile("jl", x + half + 14.0f, y, half, lobbyH, 0, "Join lobby", 0, busy ? kPcUiDisabled : 0,
                  member && !down && !searching ? "Leave your party to join another lobby." : busy ? why
                  : "Join with a 6-character code.", &st, in, 0, 0);
         if (st.activated) {
