@@ -10,10 +10,12 @@ namespace Ssx3Web.E2E;
 /// <summary>
 /// Round R4 (RANKED.md 6.5, 7.4; WEB.md 6.12): the rider profiles and the ranked ladders against the real hub on its
 /// fixture (HUB.md 40.7: round R4's ranked matches on Slope01-Slope03, 1008-1010): a ranked rider's header, ladders,
-/// records, courses (sorted by link), totals and recent races' rank points; a locked rider; a hidden one to others
-/// and to themselves; the Race ladder's podium, its seasons, the empty Showoff ladder and the leaderboards' link;
-/// 404s and the sign-in. Axe clean at 1440 and 390, with a snapshot of each state. It only reads, signed in as
-/// 1009 (Slope02) and 1003 (Nimbus, whose stats the fixture hides).
+/// records, courses (sorted by link), totals and recent races' rank points; a hidden rider to others and to
+/// themselves; the Race ladder's podium, its seasons, the empty Trick ladder and the leaderboards' link; 404s and
+/// the sign-in. Round UR (RANKED.md 19; WEB.md 6.13): Race and Trick, every fixture match of 2 or more humans rated
+/// (a private lobby's too: Zephyr, no level gate), the points on every rated match with no "Ranked" tag, and
+/// /ranked/showoff's 301 to /ranked/trick. Axe clean at 1440 and 390, with a snapshot of each state. It only reads,
+/// signed in as 1009 (Slope02) and 1003 (Nimbus, whose stats the fixture hides).
 /// </summary>
 [Collection(SiteFixture.HubState)]       // AdminTests' moderation takes a race-ara1 run off for a moment
 public sealed class ProfileRankedTests(SiteFixture site)
@@ -31,18 +33,19 @@ public sealed class ProfileRankedTests(SiteFixture site)
         await page.GotoAsync(new Uri(site.ProdUrl, "/riders/Slope01").ToString());
         var head = page.Locator("[data-test=rider]");
         await Assertions.Expect(head.Locator("h2")).ToHaveTextAsync("Slope01");
-        await Assertions.Expect(head.Locator(".hub-hex")).ToHaveAttributeAsync("aria-label", "Level 6");
+        await Assertions.Expect(head.Locator(".hub-hex")).ToHaveAttributeAsync("aria-label", "Level 5");
         await Assertions.Expect(head.Locator("[data-test=title]")).ToHaveTextAsync("Rookie");
         await Assertions.Expect(head.Locator("[data-test=main]")).ToHaveTextAsync("Main rider: Psymon");
         await Assertions.Expect(head.Locator("[data-test=xp]")).ToHaveCountAsync(0);
-        await Assertions.Expect(head.Locator("[data-test=head-ranks] li").First).ToContainTextAsync("Gold I");
+        await Assertions.Expect(head.Locator("[data-test=head-ranks] li").First).ToContainTextAsync("Platinum I");
+        await Assertions.Expect(head.Locator("[data-test=head-ranks] li").Nth(1)).ToContainTextAsync("Trick");
 
         var race = page.Locator("[data-test=ladder-race]");
-        await Assertions.Expect(race.Locator("[data-test=rank]")).ToHaveTextAsync("Gold I");
-        await Assertions.Expect(race.Locator("[data-test=rp]")).ToHaveTextAsync("879 RP");
-        await Assertions.Expect(race.Locator("[data-test=peak]")).ToHaveTextAsync("Platinum III (921 RP)");
+        await Assertions.Expect(race.Locator("[data-test=rank]")).ToHaveTextAsync("Platinum I");
+        await Assertions.Expect(race.Locator("[data-test=rp]")).ToHaveTextAsync("1,187 RP");
+        await Assertions.Expect(race.Locator("[data-test=peak]")).ToHaveTextAsync("Diamond III (1,219 RP)");
         await Assertions.Expect(race.Locator("[data-test=few]")).ToHaveTextAsync("Alpha: ranks among 3 riders");
-        await Assertions.Expect(page.Locator("[data-test=ladder-showoff] [data-test=placement]"))
+        await Assertions.Expect(page.Locator("[data-test=ladder-trick] [data-test=placement]"))
             .ToHaveTextAsync("Placement 2 / 5");
 
         await Assertions.Expect(page.Locator("[data-test=bests] .hub-row")).ToHaveCountAsync(5);
@@ -53,10 +56,11 @@ public sealed class ProfileRankedTests(SiteFixture site)
         await Assertions.Expect(page.Locator("[data-test=totals] .prof-tile").First).ToContainTextAsync("9");
         var recent = page.Locator("[data-test=recent] .hub-row");
         await Assertions.Expect(recent.First.Locator("[data-test=ranked-change]"))
-            .ToHaveTextAsync("Showoff · Placement 2 / 5");
+            .ToHaveTextAsync("Trick · Placement 2 / 5");
         await Assertions.Expect(page.Locator("[data-test=recent] [data-test=ranked-change]",
-            new() { HasTextRegex = new Regex(@"^Race · Ranked [+-]\d+ \(place [+-]?\d+, catch-up [+-]?\d+\)$") }).First)
+            new() { HasTextRegex = new Regex(@"^Race · [+-]?\d+ RP \(place [+-]?\d+, catch-up [+-]?\d+\)$") }).First)
             .ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("[data-test=recent]")).Not.ToContainTextAsync("Ranked");
         await CheckAsync(page, errors, $"profile-ranked-{width}");
 
         await page.Locator("[data-test=sort]").GetByRole(AriaRole.Link, new() { Name = "Name" }).ClickAsync();
@@ -71,16 +75,18 @@ public sealed class ProfileRankedTests(SiteFixture site)
     [Theory]
     [InlineData(1440, 900)]
     [InlineData(390, 844)]
-    public async Task A_locked_rider_and_a_hidden_one(int width, int height)
+    public async Task A_lobby_riders_matches_are_rated_and_a_hidden_rider(int width, int height)
     {
         var page = await SignedInAsync(1009, width, height);
         var errors = SiteTests.WatchErrors(page);
         await page.GotoAsync(new Uri(site.ProdUrl, "/riders/Zephyr").ToString());
-        await Assertions.Expect(page.Locator("[data-test=locked]")).ToHaveCountAsync(2);
-        await Assertions.Expect(page.Locator("[data-test=ladder-race]")).ToContainTextAsync("Ranked opens at level 5.");
+        await Assertions.Expect(page.Locator("[data-test=placement]"))
+            .ToHaveTextAsync(["Placement 2 / 5", "Placement 2 / 5"]);
+        await Assertions.Expect(page.Locator("[data-test=ranked]")).Not.ToContainTextAsync("level 5");
         await Assertions.Expect(page.Locator("[data-test=rider] .hub-hex")).ToHaveAttributeAsync("aria-label", "Level 4");
-        await Assertions.Expect(page.Locator("[data-test=recent] .hub-row").First).ToBeVisibleAsync();
-        await CheckAsync(page, errors, $"profile-locked-{width}");
+        await Assertions.Expect(page.Locator("[data-test=recent] .hub-row").First.Locator("[data-test=ranked-change]"))
+            .ToHaveTextAsync("Trick · Placement 2 / 5");          // a private lobby's Big Air Jam of 3
+        await CheckAsync(page, errors, $"profile-lobby-{width}");
 
         await page.GotoAsync(new Uri(site.ProdUrl, "/riders/Nimbus").ToString());
         await Assertions.Expect(page.Locator("[data-test=private]")).ToContainTextAsync("Nimbus keeps their stats private.");
@@ -119,22 +125,24 @@ public sealed class ProfileRankedTests(SiteFixture site)
         await page.Locator("[data-test=ranked-link]").GetByRole(AriaRole.Link).ClickAsync();
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/ranked").ToString());
         var podium = page.Locator("[data-test=podium-place]");
-        await Assertions.Expect(podium.Locator(".podium__name")).ToHaveTextAsync(["Slope01", "Slope03", "Slope02"]);
-        await Assertions.Expect(podium.Nth(2)).ToHaveClassAsync(new Regex("podium__step--you"));
-        await Assertions.Expect(podium.First.Locator("[data-test=rank]")).ToHaveTextAsync("Gold I");
+        await Assertions.Expect(podium.Locator(".podium__name")).ToHaveTextAsync(["Slope01", "Slope02", "Slope03"]);
+        await Assertions.Expect(podium.Nth(1)).ToHaveClassAsync(new Regex("podium__step--you"));
+        await Assertions.Expect(podium.First.Locator("[data-test=rank]")).ToHaveTextAsync("Platinum I");
+        await Assertions.Expect(page.Locator("[data-test=what]"))
+            .ToContainTextAsync("every race with 2 or more human riders");
         await Assertions.Expect(page.Locator("[data-test=places]")).ToHaveCountAsync(0);   // three placed: the podium
         await Assertions.Expect(page.Locator("[data-test=few]")).ToContainTextAsync("Alpha: ranks among 3 riders.");
         await Assertions.Expect(page.Locator("[data-test=seasons] a")).ToHaveTextAsync(["Alpha", "Preview"]);
         await CheckAsync(page, errors, $"ranked-race-{width}");
 
-        await page.Locator("[data-test=ladders]").GetByRole(AriaRole.Link, new() { Name = "Showoff" }).ClickAsync();
-        await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/ranked/showoff").ToString());
+        await page.Locator("[data-test=ladders]").GetByRole(AriaRole.Link, new() { Name = "Trick" }).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/ranked/trick").ToString());
         await Assertions.Expect(page.Locator("[data-test=empty]"))
-            .ToContainTextAsync("No one is placed on the Showoff ladder yet this season.");
-        await CheckAsync(page, errors, $"ranked-showoff-{width}");
+            .ToContainTextAsync("No one is placed on the Trick ladder yet this season.");
+        await CheckAsync(page, errors, $"ranked-trick-{width}");
 
         await page.Locator("[data-test=seasons]").GetByRole(AriaRole.Link, new() { Name = "Preview" }).ClickAsync();
-        await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/ranked/showoff?season=preview").ToString());
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/ranked/trick?season=preview").ToString());
         await Assertions.Expect(page.Locator("[data-test=season]")).ToHaveTextAsync("Preview (ended) · 0 riders placed");
         await Assertions.Expect(page.Locator("[data-test=empty]")).ToContainTextAsync("that season");
         await page.Context.CloseAsync();
@@ -151,15 +159,22 @@ public sealed class ProfileRankedTests(SiteFixture site)
         }
         await page.GotoAsync(new Uri(site.ProdUrl, "/ranked/race").ToString());
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/ranked").ToString());
+        await page.GotoAsync(new Uri(site.ProdUrl, "/ranked/showoff?season=preview").ToString());      // round UR
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/ranked/trick?season=preview").ToString());
         await page.Context.CloseAsync();
 
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
-        foreach (var path in new[] { "/ranked", "/ranked/showoff" })
+        foreach (var path in new[] { "/ranked", "/ranked/trick" })
         {
             using var answer = await http.GetAsync(new Uri(site.ProdUrl, path), TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
             Assert.Equal("/signin", new Uri(site.ProdUrl, answer.Headers.Location!).AbsolutePath);
         }
+        // Round UR: v2's Showoff ladder moved for good (its season kept).
+        using var moved = await http.GetAsync(new Uri(site.ProdUrl, "/ranked/showoff?season=preview"),
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.MovedPermanently, moved.StatusCode);
+        Assert.Equal("/ranked/trick?season=preview", moved.Headers.Location!.OriginalString);
     }
 
     private async Task<IPage> SignedInAsync(int account, int width = 1440, int height = 900)

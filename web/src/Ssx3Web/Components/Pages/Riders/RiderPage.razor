@@ -11,7 +11,8 @@
    (the top 5, then all), Totals, Courses (?sort=) and Recent races with their rank points. "Hide my stats" is the
    hub's now (the game's and /account's choice): others read "X keeps their stats private" in place of the totals,
    courses and races; the rider sees theirs, marked. A banned rider shows without ranks. When the profile can't be
-   read, others see no stats (never what the rider may have hidden). *@
+   read, others see no stats (never what the rider may have hidden). Round UR (RANKED.md 19; WEB.md 6.13): the Race
+   and Trick ladders; every rated match's rank points on Recent races (2 or more humans: Quick Match and lobbies). *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject NavigationManager Navigation
@@ -39,7 +40,7 @@
         }
         else if (profile.Ranked is { } ranks)
         {
-            <HubPanel Title="Ranked" Cut="HubCut.M" data-test="ranked">
+            <HubPanel Title="Ranks" Cut="HubCut.M" data-test="ranked">
                 @if (ranks.Season is { } season)
                 {
                     <p class="site-help prof-season">Season: @season.Label@(season.Current ? "" : " (ended)")</p>
@@ -47,15 +48,16 @@
                 <div class="prof-ladders">
                     @foreach (var (id, _) in ProfileText.Ladders)
                     {
-                        <ProfileLadder Ladder="@id" State="@(id == "showoff" ? ranks.Showoff : ranks.Race)"
-                                       Season="ranks.Season" Next="profile.Level.NextUnlock" You="own" />
+                        <ProfileLadder Ladder="@id" State="@(id == "trick" ? ranks.Trick : ranks.Race)"
+                                       Season="ranks.Season" You="own" />
                     }
                 </div>
                 @if (ranks.Seasons.Count > 1 || ranks.Seasons.Any(s => !s.Current))
                 {
                     <table class="prof-seasons" data-test="seasons">
                         <caption class="hub-visually-hidden">@account.Name's seasons</caption>
-                        <thead><tr><th scope="col">Season</th><th scope="col">Race</th><th scope="col">Showoff</th></tr></thead>
+                        <thead><tr><th scope="col">Season</th><th scope="col">Race</th><th scope="col">Trick</th></tr>
+                        </thead>
                         <tbody>
                             @foreach (var s in ranks.Seasons.Reverse())
                             {
@@ -63,7 +65,7 @@
                                     <th scope="row"><a class="admin-link" href="@ProfileText.ProfilePage(account.Name, s.Current ? null : s.Id, sort)"
                                         aria-current="@(s.Id == ranks.Season?.Id ? "page" : null)">@s.Label</a></th>
                                     <td>@SeasonCell(s.Race, s.Current)</td>
-                                    <td>@SeasonCell(s.Showoff, s.Current)</td>
+                                    <td>@SeasonCell(s.Trick, s.Current)</td>
                                 </tr>
                             }
                         </tbody>

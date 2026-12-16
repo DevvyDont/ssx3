@@ -1,7 +1,8 @@
 @* Round WB4 (WEB.md 4 "/riders/{name}", "/account"): a rider's recent races as hub rows, like the Last match card:
    their place, their slot's colour, the track, the event and day, and their time or points; each row opens the race's
-   result page. Round R4 (RANKED.md 6.5): a ranked match's row carries its ladder and the rank points it moved
-   ("Ranked +20 (place +23, catch-up -3)"), from the rider's profile. *@
+   result page. Round R4 (RANKED.md 6.5): a ranked match's row carries its ladder and the rank points it moved, from
+   the rider's profile. Round UR (RANKED.md 19): every rated match (2 or more humans, Quick Match or a private lobby)
+   carries it, with no "Ranked" tag: "Race · +20 RP (place +23, catch-up -3)", "Trick · Placement 2 / 5". *@
 @if (Races.Count == 0)
 {
     <p class="site-text hub-muted">No races yet.</p>
@@ -30,7 +31,8 @@ else
     /// <summary>The list's name for screen readers.</summary>
     [Parameter] public string Label { get; set; } = "Recent races";
 
-    /// <summary>Round R4: the profile's recent matches by run key (their ladder and rank points), or none.</summary>
+    /// <summary>Round R4: the profile's rated recent matches by run key (their ladder and rank points), or none.
+    /// </summary>
     [Parameter] public IReadOnlyDictionary<string, HubProfileRecent>? Ranked { get; set; }
 
     private static RenderFragment Chip(HubProfileRecent ranked, string words) => @<span

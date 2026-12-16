@@ -1,8 +1,8 @@
 @* Round R4 (RANKED.md 5.5, 6.1, 6.5; WEB.md 6.12): a rider profile's header: the level hexagon in the rider's frame
    (it was empty until progression), the name and title, the level (and, on the rider's own profile, the XP bar and
    the next unlock: others never see XP numbers), member since, the main rider, the Riders list, the featured record,
-   and both ladders' ranks with their season peaks. The banner colour is the stripe along its top (round R5A: its
-   picture, our art). *@
+   and both ladders' ranks with their season peaks (round UR: Race and Trick). The banner colour is the stripe along
+   its top (round R5A: its picture, our art). *@
 <div class="@($"prof-head {ProfileText.Banner(Profile?.Rider.Banner ?? 0)}")">
     <img class="prof-head__banner" src="@Assets[ProfileText.BannerArt(Profile?.Rider.Banner ?? 0)]" width="400"
          height="8" alt="" />
@@ -25,7 +25,7 @@
                         <rect class="prof-bar__track" width="100" height="6" />
                         <rect class="prof-bar__fill" width="@ProfileText.XpFill(Profile.Level)" height="6" />
                     </svg>
-                    <p class="site-help">@xp@if (Profile.Level.NextUnlock is { } next)
+                    <p class="site-help">@xp@if (ProfileText.NextUnlock(Profile.Level) is { } next)
                         {
                             <text> · next: @next.Name at level @next.Level</text>
                         }<span class="hub-visually-hidden"> (only you see your XP)</span></p>
@@ -53,7 +53,7 @@
         <ul class="prof-head__ranks" aria-label="Ranks" data-test="head-ranks">
             @foreach (var (id, name) in ProfileText.Ladders)
             {
-                var state = id == "showoff" ? ranked.Showoff : ranked.Race;
+                var state = id == "trick" ? ranked.Trick : ranked.Race;
                 <li class="prof-head__rank">
                     <span class="hub-caption">@name<span class="hub-visually-hidden">:</span></span>
                     @if (state.State == "ranked")

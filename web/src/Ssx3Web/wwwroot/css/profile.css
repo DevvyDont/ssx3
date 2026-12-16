@@ -42,7 +42,6 @@
 .prof-ladder__rp { font-size: 28px; line-height: 1; color: var(--white); }
 .prof-ladder__state { font: 600 20px/1.2 var(--font-body); color: var(--white); }
 .prof-ladder__line { color: var(--soft); font-size: 15px; }
-.prof-ladder--locked .prof-ladder__state { color: var(--soft); }
 .prof-ladder__facts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 4px 0 0; }
 .prof-ladder__facts div { display: flex; gap: 6px; align-items: baseline; }
 .prof-ladder__facts dt { color: var(--caption); font-size: 14px; }
@@ -87,7 +86,7 @@
 .prof-courses__event { font: 400 14px/1.3 var(--font-body); color: var(--muted); }
 .prof-courses__rank { display: block; font-size: 13px; color: var(--muted); }
 
-/* a ranked match's rank points on a recent race's row */
+/* a rated match's rank points on a recent race's row */
 .prof-change { display: inline-block; max-width: 100%; padding: 2px 8px; font: 600 13px/1.3 var(--font-body);
   color: var(--ink); background: rgb(255 255 255 / .08); border-left: 3px solid var(--panel-line); }
 .prof-change--up { border-left-color: var(--lime); }
@@ -99,7 +98,7 @@
 .rk-hero { display: flex; flex-direction: column; gap: 6px; }
 .rk-hero .hub-title, .rk-hero p { margin: 0; }
 .rk-hero__few { color: var(--amber); }
-.rk-hero__how { max-width: 80ch; }
+.rk-hero__how, .rk-hero__what { max-width: 80ch; }
 .rk-table .bp-col-char .hub-rank { font-size: 15px; }
 
 @media (max-width: 960px) {
@@ -122,5 +121,5 @@
   .prof-courses .prof-courses__n { width: auto; text-align: left; font-size: 15px; }
   .prof-courses td.prof-courses__n::before { content: attr(data-label); display: block;
     font: 600 11px/1.3 var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--caption); }
-  .rk-hero__how { font-size: 14px; }
+  .rk-hero__how, .rk-hero__what { font-size: 14px; }
 }

@@ -240,7 +240,8 @@ website shows in between. The import runs **once**, with the hub stopped, and ne
    since would be hidden again). Then `sudo systemctl start ssx3-hub`, maintenance off, and delete the copy.
 4. **The web release** with round R4's pages: steps 3 and 4 of the first install. No web.db change: the website no
    longer writes `profile_prefs`; a rider's old row goes when they save "Hide my stats" on the account page, and the
-   export lists it until then. New pages: `/ranked` and `/ranked/showoff`.
+   export lists it until then. New pages: `/ranked` and `/ranked/trick` (round URW: `/ranked/showoff` is a 301 to
+   it).
 5. **Check it:** a rider who hid their races on the website reads "X keeps their stats private" on `/riders/X` to
    another rider, and sees their own stats marked "Only you see"; a rider who never hid them shows their totals;
    `/ranked` lists the placed riders (or "No one is placed ... yet"); `/account`'s Hide my stats saves, and the game's

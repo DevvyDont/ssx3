@@ -2,7 +2,8 @@
 @page "/ranked/{Ladder}"
 @attribute [OutputCache(PolicyName = SiteCache.Ranked)]
 @* Round R4 (RANKED.md 3.1, 3.5, 6.2, 6.5; WEB.md 6.12): the ranked ladders by season, in the board page's style (WEB.md
-   6.10): /ranked is the Race ladder (6 riders), /ranked/showoff the Showoff one (1v1); ?season= (the chips; none: the
+   6.10): /ranked is the Race ladder, /ranked/trick the Trick one (round UR, RANKED.md 19: Jam and Showoff; every match
+   of 2 or more humans is rated; /ranked/showoff is a 301 to it: SiteEndpoints); ?season= (the chips; none: the
    open one) and ?page= (25 places a page). The podium holds places 1-3 on the first page (Champion's first when the
    ladder has one), the table goes on from 4th, and "Around you" shows the signed-in rider's place with two riders each
    side when it isn't on the page. Only placed riders are listed (banned and deleted riders never); while fewer than 10
@@ -11,23 +12,23 @@
 @inject HubClient Hub
 @inject NavigationManager Navigation
 
-<PageTitle>@(ladder is null ? "Ranked" : $"Ranked {ProfileText.LadderName(ladder.Ladder)}") - SSX3+</PageTitle>
+<PageTitle>@(ladder is null ? "Ladders" : $"{ProfileText.LadderName(ladder.Ladder)} ladder") - SSX3+</PageTitle>
 <HeadContent><link rel="stylesheet" href="@Assets["css/leaderboards.css"]" /><link rel="stylesheet" href="@Assets["css/profile.css"]" /></HeadContent>
 
-<HubPlate>Ranked</HubPlate>
+<HubPlate>Ladders</HubPlate>
 <div class="site-wrap lb-page bp-page rk-page">
     <nav class="lb-chips rk-ladders" aria-labelledby="ladder-label" data-test="ladders">
         <span class="hub-caption lb-chips__label" id="ladder-label">Ladder</span>
         @foreach (var (id, name) in ProfileText.Ladders)
         {
             <a class="chip" href="@ProfileText.LadderPage(id, Season)" aria-current="@(id == key ? "page" : null)">@name
-                <span class="rk-ladders__kind">@(id == "showoff" ? "1v1" : "6 riders")</span></a>
+                <span class="rk-ladders__kind">@ProfileText.LadderKind(id)</span></a>
         }
     </nav>
     @if (ladder is null)
     {
         <HubPanel Cut="HubCut.M">
-            <p class="site-notice">@(off ? "Ranked is off on the game server right now." : "The ladder couldn't be read from the game server. Try again later.")</p>
+            <p class="site-notice">@(off ? "The ladders are off on the game server right now." : "The ladder couldn't be read from the game server. Try again later.")</p>
         </HubPanel>
     }
     else
@@ -40,6 +41,7 @@
             {
                 <p class="site-help rk-hero__few" data-test="few">@ladder.Season.Label: ranks among @ProfileText.Count(ladder.Total, "rider", "riders"). Ranks mean more once more riders are placed.</p>
             }
+            <p class="site-help rk-hero__what" data-test="what">@ProfileText.LadderRule(ladder.Ladder)</p>
             <p class="site-help rk-hero__how">Ranks go Bronze, Silver, Gold, Platinum and Diamond (III to I, 100 rank points each), then Champion from 1,500, numbered by points. Champion also needs 8 different opponents and 20 matches in the season.</p>
         </header>
 
@@ -58,7 +60,7 @@
         @if (ladder.Total == 0)
         {
             <HubPanel Cut="HubCut.M" Class="bp-empty" data-test="empty">
-                <p class="site-text">No one is placed on the @name ladder @(ladder.Season.Current ? "yet this season" : "that season"). A rider shows here once their placement matches are played.</p>
+                <p class="site-text">No one is placed on the @name ladder @(ladder.Season.Current ? "yet this season" : "that season"). A rider shows here after 5 rated matches.</p>
             </HubPanel>
         }
         else
@@ -117,7 +119,7 @@
     private IReadOnlyList<HubRankedRow> rows = [];
     private IReadOnlyList<HubSeasonRef> seasons = [];
 
-    /// <summary>The ladder from the address: none (Race) or "showoff".</summary>
+    /// <summary>The ladder from the address: none (Race) or "trick".</summary>
     [Parameter] public string? Ladder { get; set; }
 
     [SupplyParameterFromQuery(Name = "season")] private string? Season { get; set; }
@@ -136,7 +138,7 @@
             Navigation.NavigateTo(ProfileText.LadderPage("race", Season, PageNumber ?? 1), replace: true);
             return;
         }
-        if (Ladder is not (null or "showoff"))
+        if (Ladder is not (null or "trick"))
         {
             Navigation.NotFound();
             return;

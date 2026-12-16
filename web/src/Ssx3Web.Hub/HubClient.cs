@@ -90,7 +90,7 @@ public sealed partial class HubClient
                  + Query(("viewer", viewer?.ToString(CultureInfo.InvariantCulture)), ("season", season)),
             HubJson.Default.HubProfile, null, cancel);
 
-    /// <summary>Round R4 (RANKED.md 6.2): a ladder (<c>race</c> or <c>showoff</c>) in <paramref name="season"/>:
+    /// <summary>Round R4 (RANKED.md 6.2): a ladder (<c>race</c> or <c>trick</c>) in <paramref name="season"/>:
     /// <paramref name="page"/> of <paramref name="limit"/> rows (1-100), <paramref name="viewer"/>'s row marked, and
     /// with <paramref name="around"/> the rows around it (GET /i/v1/ranked/{ladder}).</summary>
     public Task<HubResult<HubLadder>> GetLadderAsync(string ladder, string? season, int page, int limit, long? viewer,

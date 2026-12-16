@@ -348,12 +348,11 @@ public sealed record HubNextUnlock(int Level, string Kind, string Id, string Nam
 public sealed record HubProfileLevel(int Level, long? Xp = null, long? IntoLevel = null, long? LevelXp = null,
     HubNextUnlock? NextUnlock = null);
 
-/// <summary>Placed riders per ladder [ProfileSeason.riders].</summary>
-public sealed record HubSeasonRiders(int Race, int Showoff);
+/// <summary>Placed riders per ladder [ProfileSeason.riders]: Race, and Trick (Jam and Showoff; round UR).</summary>
+public sealed record HubSeasonRiders(int Race, int Trick);
 
-/// <summary>A ranked season [ProfileSeason]: <see cref="RankedLevel"/> is its ranked gate (round R4's hub; an older
-/// one sends none).</summary>
-public sealed record HubSeason(string Id, string Label, bool Current, HubSeasonRiders Riders, int? RankedLevel = null);
+/// <summary>A season [ProfileSeason].</summary>
+public sealed record HubSeason(string Id, string Label, bool Current, HubSeasonRiders Riders);
 
 /// <summary>Placement's progress [ProfileLadder.placement].</summary>
 public sealed record HubPlacement(int Played, int Of);
@@ -365,8 +364,9 @@ public sealed record HubChampionGate(int Opponents, int Of, int Matches, int Mat
 /// <summary>A season's peak on one ladder [ProfileLadder.peak].</summary>
 public sealed record HubPeak(string Label, int Rp, DateTimeOffset? At);
 
-/// <summary>One ladder's state [ProfileLadder]: <c>locked</c> (below the ranked level), <c>unranked</c> (no match this
-/// season), <c>placement</c> or <c>ranked</c>; the rank's fields are null until placed.</summary>
+/// <summary>One ladder's state [ProfileLadder]: <c>unranked</c> (no rated match this season), <c>placement</c> or
+/// <c>ranked</c> (round UR: <c>locked</c> only from a hub with the separate ranked queue, read as unranked); the
+/// rank's fields are null until placed.</summary>
 public sealed record HubLadderState(string State, HubPlacement? Placement, int Matches, int Wins, string? Tier,
     int? Division, string? Label, int? Rp, int? InDivision, int? ChampionPlace, HubChampionGate? ChampionGate,
     HubPeak? Peak);
@@ -375,10 +375,10 @@ public sealed record HubLadderState(string State, HubPlacement? Placement, int M
 public sealed record HubSeasonLadder(string? Final, string? Peak);
 
 /// <summary>A season in the rider's history [ProfileSeasonPast].</summary>
-public sealed record HubSeasonPast(string Id, string Label, bool Current, HubSeasonLadder Race, HubSeasonLadder Showoff);
+public sealed record HubSeasonPast(string Id, string Label, bool Current, HubSeasonLadder Race, HubSeasonLadder Trick);
 
-/// <summary>The ranks [ProfileRanked]; null for a banned rider.</summary>
-public sealed record HubProfileRanked(HubSeason? Season, HubLadderState Race, HubLadderState Showoff,
+/// <summary>The ranks [ProfileRanked]: Race and Trick (round UR); null for a banned rider.</summary>
+public sealed record HubProfileRanked(HubSeason? Season, HubLadderState Race, HubLadderState Trick,
     IReadOnlyList<HubSeasonPast> Seasons);
 
 /// <summary>The favourite course and event [ProfileTotals.favourite].</summary>
@@ -399,8 +399,9 @@ public sealed record HubProfileCourse(string Game, int? Pack, int? Location, str
     string? Board, int Races, int Finished, int Wins, int Podiums, double Minutes, HubCourseBest? Best,
     DateTimeOffset? LastAt);
 
-/// <summary>One of the last 10 matches [ProfileRecent]: <see cref="Ranked"/> is its ladder; the RP change in two
-/// parts (place and catch-up) on a rated match once placed.</summary>
+/// <summary>One of the last 10 matches [ProfileRecent]: <see cref="Ranked"/> is a rated match's ladder (round UR:
+/// every match of 2 or more humans; none for the others); the RP change in two parts (place and catch-up) once
+/// placed, else the placement's progress.</summary>
 public sealed record HubProfileRecent(string RunKey, DateTimeOffset? At, string Title, string Event, string Format,
     string? Ranked, int? Place, int? Humans, int Riders, long? Value, string? Kind, int? RpChange, int? RpPlace,
     int? RpCatchUp, HubPlacement? Placement = null);

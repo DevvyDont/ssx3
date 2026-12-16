@@ -348,7 +348,7 @@
             "name": "ladder",
             "in": "path",
             "required": true,
-            "description": "race or showoff (another word: 404).",
+            "description": "Round UR: race or trick (v2's showoff reads as trick; another word: 404).",
             "schema": {
               "type": "string",
               "pattern": "^[a-z]{1,16}$"
@@ -5321,7 +5321,7 @@
               "unranked",
               "ranked"
             ],
-            "description": "locked: below the ranked level; unranked: no match this season; placement; ranked."
+            "description": "unranked: no rated match this season; placement; ranked; locked: --ranked-queue only (UR)."
           },
           "placement": {
             "type": [
@@ -5497,7 +5497,7 @@
             "type": "string",
             "enum": [
               "race",
-              "showoff"
+              "trick"
             ]
           },
           "season": {
@@ -5670,19 +5670,14 @@
               "race": {
                 "type": "integer"
               },
-              "showoff": {
+              "trick": {
                 "type": "integer"
               }
             },
             "required": [
               "race",
-              "showoff"
+              "trick"
             ]
-          },
-          "ranked_level": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "Round R4: the season's ranked gate. Older hubs omit it."
           }
         },
         "required": [
@@ -5727,7 +5722,7 @@
               "peak"
             ]
           },
-          "showoff": {
+          "trick": {
             "type": "object",
             "properties": {
               "final": {
@@ -5756,12 +5751,12 @@
           "label",
           "current",
           "race",
-          "showoff"
+          "trick"
         ]
       },
       "ProfileRanked": {
         "type": "object",
-        "description": "The ranks (null for a banned rider).",
+        "description": "The ranks, Race and Trick (round UR; null for a banned rider).",
         "properties": {
           "season": {
             "anyOf": [
@@ -5776,7 +5771,7 @@
           "race": {
             "$ref": "#/components/schemas/ProfileLadder"
           },
-          "showoff": {
+          "trick": {
             "$ref": "#/components/schemas/ProfileLadder"
           },
           "seasons": {
@@ -5789,7 +5784,7 @@
         "required": [
           "season",
           "race",
-          "showoff",
+          "trick",
           "seasons"
         ]
       },
@@ -6000,7 +5995,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Round UR (RANKED.md 19.1): a rated match's ladder, race or trick; null: not rated."
           },
           "place": {
             "type": [
