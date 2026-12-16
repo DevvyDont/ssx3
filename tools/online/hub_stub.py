@@ -3363,10 +3363,16 @@ class Race:
         self.tokens = {}                        # slot -> the connect token sent (a Rejoin sends it again)
         # round R2 (RANKED.md 3.6, 4): a ranked match's ladder ("": unranked), its season, the descriptor's minimum
         # humans, the slots the race server logged as no-shows, each human's search start (a call-off re-queues)
+        # round UR (RANKED.md 19): RANKED is the ranked queue's ladder only (--ranked-queue); every match of 2 or more
+        # humans counts toward its event's ladder (rated_ladder: Quick Match, lobbies, heats, a Marathon), and its
+        # descriptor says min_humans 1 so the race server logs its no-shows (never rated; nobody there: called off)
+        ranked = LADDER_ALIAS.get(ranked, ranked)
         self.ranked = ranked if ranked in LADDERS else ""
-        self.season = (RM.season or "") if self.ranked else None
+        self.ladder = self.ranked or (rated_ladder(self.event, self.board_why) if len(humans) >= 2 else "")
+        self.season = (RM.season or "") if self.ladder else None
         self.duos = [tuple(d) for d in duos] if self.ranked == "race" else []    # [(account id, account id)]
-        self.min_humans = (RANKED_DUO_MIN if self.duos else RANKED_MIN_HUMANS[self.ranked]) if self.ranked else 0
+        self.min_humans = (RANKED_DUO_MIN if self.duos else RANKED_MIN_HUMANS[self.ranked]) if self.ranked else \
+            1 if self.ladder else 0
         self.no_shows, self.joined = set(), {}
 
     def limit_minutes(self):
@@ -3384,9 +3390,9 @@ class Race:
 
     def match_json(self):
         riders = [member_json(a, i + 1, c) for i, (a, c) in enumerate(zip(self.humans, self.chars))]
-        if self.ranked:                         # round R3: each human's rank in a ranked match's line-up
+        if self.ladder:                         # round R3: each human's rank in a rated match's line-up (UR: all)
             for row, a in zip(riders, self.humans):
-                r = ranked_rank_short(a, self.ranked) or {}
+                r = ranked_rank_short(a, self.ladder) or {}
                 pl = r.get("placement") or {}
                 row["rank"] = r.get("label") or (f"Placement {pl['played']}/{pl['of']}" if pl else "")
         riders += [ai_json(c) for c in self.ai_chars]
@@ -3396,7 +3402,9 @@ class Race:
         out = {"id": self.id, "from_lobby": self.lobby is not None, "track": self.track, "server": region,
                "ping_ms": 1, "starts_in_ms": 5000, "riders": riders}
         if self.ranked:
-            out["ranked"] = self.ranked         # round R3: the line-up's badges and Match found's words
+            out["ranked"] = self.ranked         # round R3: the ranked queue's match (Match found's words)
+        if self.ladder:
+            out["ladder"] = self.ladder         # round UR (19.1): the ladder it counts toward (the rank chips')
         return out
 
     def descriptor(self):
@@ -3960,11 +3968,11 @@ class Race:
                         self.add_heat_runs(h, slots, text)
             elif outcome == "finished" and heats:
                 self.add_heat_runs(1, heats[0][1], text)
-            if self.ranked:                     # round R2: the race server's no-shows (RANKED.md 3.6)
+            if self.ladder:                     # round R2: the race server's no-shows (RANKED.md 3.6; UR: 19.3)
                 self.no_shows = {int(s) for s in NO_SHOW_RE.findall(text)}
             RECORDS.race_end(self, rows, heats, outcome, self.build_id(text), ride_lines(text))
             self.record_xp(rows)                # round R1: the XP, levels and unlocks (RANKED.md 5, 7.1)
-            if self.ranked:
+            if self.ladder:
                 ranked_record(self, outcome)    # round R2: the rating, before race.results (RANKED.md 7.1)
             if self.board is not None and self.recorded:
                 badges = records_badges(self, self.recorded)
@@ -4424,7 +4432,7 @@ class Records:
                  ("race_riders", "idle_ms", "INTEGER"), ("race_riders", "left_match", "INTEGER"),
                  ("race_riders", "no_show", "INTEGER"), ("race_heats", "ride_ms", "INTEGER"),
                  ("race_heats", "bot_ms", "INTEGER"), ("race_heats", "idle_ms", "INTEGER"),
-                 ("epochs", "season", "TEXT"))
+                 ("epochs", "season", "TEXT"), ("race_heats", "bot_end", "INTEGER"))     # (round UR: bot_end)
     SCHEMA_3 = """
     CREATE TABLE IF NOT EXISTS seasons (id TEXT PRIMARY KEY, label TEXT NOT NULL, started_at REAL NOT NULL,
         ended_at REAL, carried_from TEXT, params TEXT NOT NULL);
@@ -4433,10 +4441,11 @@ class Records:
         wins INTEGER NOT NULL, opponents INTEGER NOT NULL, peak_rp INTEGER, peak_at REAL, last_at REAL,
         PRIMARY KEY (account_id, ladder, season));
     CREATE TABLE IF NOT EXISTS rating_events (id INTEGER PRIMARY KEY AUTOINCREMENT, run_key TEXT NOT NULL,
+        heat INTEGER NOT NULL DEFAULT 0,
         ladder TEXT NOT NULL, season TEXT NOT NULL, account_id INTEGER NOT NULL, slot INTEGER NOT NULL,
         place INTEGER NOT NULL, humans INTEGER NOT NULL, outcome TEXT NOT NULL, mu0 REAL, sigma0 REAL, mu1 REAL,
         sigma1 REAL, rp0 INTEGER, rp1 INTEGER, expected REAL, rp_place INTEGER, rp_catch_up INTEGER, at REAL NOT NULL,
-        UNIQUE (run_key, account_id));
+        UNIQUE (run_key, heat, account_id));
     CREATE TABLE IF NOT EXISTS voids (run_key TEXT NOT NULL, account_id INTEGER NOT NULL DEFAULT 0,
         kind TEXT NOT NULL, at REAL NOT NULL, actor TEXT NOT NULL, reason TEXT NOT NULL, undone_at REAL,
         PRIMARY KEY (run_key, account_id, kind));
@@ -4463,6 +4472,31 @@ class Records:
             AND COALESCE(r.board_why, '') NOT LIKE 'a test race%'
         GROUP BY rr.account_id, r.pack, r.location, r.engine, r.event;
     """
+
+    def migrate_ur(self):
+        """Round UR (RANKED.md 19; schema 3 before its first deployment): rating_events gains `heat` (a heats series
+        rates each heat: UNIQUE (run_key, heat, account_id)), and v2's ladder `showoff` is `trick`. Idempotent."""
+        db = self.db
+        cols = [c[1] for c in db.execute("PRAGMA table_info(rating_events)")]
+        if "heat" not in cols:
+            m = re.search(r"CREATE TABLE IF NOT EXISTS rating_events \(.*?\);", self.SCHEMA_3, re.S)
+            db.executescript("BEGIN; ALTER TABLE rating_events RENAME TO rating_events_v2; " + m.group(0)
+                             + f" INSERT INTO rating_events (heat, {', '.join(cols)}) SELECT 0, {', '.join(cols)} FROM "
+                             "rating_events_v2; DROP TABLE rating_events_v2; COMMIT;")
+            log("records: round UR: rating_events.heat added (each heat of a series is rated)")
+        n = 0
+        for table, col in (("ratings", "ladder"), ("rating_events", "ladder"), ("penalties", "ladder"),
+                           ("races", "ranked")):
+            n += db.execute(f"UPDATE {table} SET {col} = 'trick' WHERE {col} = 'showoff'").rowcount
+        for sid, raw in db.execute("SELECT id, params FROM seasons").fetchall():
+            pj = json.loads(raw or "{}")
+            lad = pj.get("mu_at_0_ladder") or {}
+            if "showoff" in lad:
+                lad["trick"] = lad.pop("showoff")
+                db.execute("UPDATE seasons SET params = ? WHERE id = ?", (json.dumps(pj, sort_keys=True), sid))
+                n += 1
+        if n:
+            log(f"records: round UR: the ladder showoff renamed trick ({n} row(s))")
 
     def __init__(self, path, epoch, label="", readonly=False):
         import sqlite3
@@ -4498,6 +4532,7 @@ class Records:
             self.db.executescript(self.SCHEMA_3)
             if old and added:
                 log(f"records: schema 2 -> 3 (round R1: levels, XP, ranks' tables; {len(added)} columns)")
+            self.migrate_ur()
         with self.mu, self.tx():
             self.db.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (str(RECORDS_SCHEMA),))
             # round R1: when the file became schema 3 (--xp-rebuild: races that ended before it are the backfill's,
@@ -4538,6 +4573,10 @@ class Records:
             xp_backfill(self)                   # round R1: once, on a file with races and no XP (RANKED.md 7.2)
         except Exception as e:                  # (logged; the hub runs on: --xp-rebuild can redo it)
             log(f"records: XP backfill: {type(e).__name__}: {e}")
+        try:
+            ranked_backfill(self)               # round UR: once, the past matches through the rating (RANKED.md 19.5)
+        except Exception as e:                  # (logged; the hub runs on: --ranked-replay can redo a season)
+            log(f"records: rating backfill: {type(e).__name__}: {e}")
 
     def boards_write(self, boards):
         """The boards table's rows of BOARDS (dicts; under self.mu, in a transaction): new ones in, known ones'
@@ -4585,8 +4624,8 @@ class Records:
                              c.type if c else "pack", race.rules.get("format", ""), race.event,
                              json.dumps(race.rules, sort_keys=True), int(race.lobby is not None), len(race.humans),
                              race.ai, int(race.rules.get("heats", 1) or 1), race.humans[0].data if race.humans else "",
-                             self.epoch, race.board, race.board_why, getattr(race, "ranked", "") or None,
-                             getattr(race, "season", None) if getattr(race, "ranked", "") else None))
+                             self.epoch, race.board, race.board_why, getattr(race, "ladder", "") or None,
+                             getattr(race, "season", None) if getattr(race, "ladder", "") else None))
 
     def add_runs(self, board, runs):
         """Eligible runs (dicts: account_id, name, character, value, run_key, heat, slot, build, at) onto BOARD in
@@ -4624,8 +4663,10 @@ class Records:
                 if human:
                     left = int(bool(r["auto"]) or bool(r.get("frozen"))
                                or bool(last is not None and r["slot"] in ride[last] and ride[last][r["slot"]][3]))
-                    if getattr(race, "ranked", ""):     # round R2 (RANKED.md 3.2, 3.6): the bot's share; no-shows
-                        left = int(left or bot_share_left(*sums))
+                    if getattr(race, "ladder", ""):     # round R2 (RANKED.md 3.2, 3.6): the bot's share; no-shows
+                        # (round UR: in every rated match; a heats series' riders by each heat's own share instead,
+                        # ranked_results, so a rider who joined in a later heat keeps that heat's result and XP)
+                        left = int(left or (len(ride) <= 1 and bot_share_left(*sums)))
                         no_show = int(r["slot"] in race.no_shows)
                 self.db.execute("INSERT OR REPLACE INTO race_riders (run_key, slot, account_id, name_at_time, "
                                 "character, place, finished, dnf, auto, time_ms, score, match_total, ride_ms, bot_ms, "
@@ -4639,9 +4680,10 @@ class Records:
                 for slot, v in slots.items():
                     rd = ride.get(h, {}).get(slot) if 0 <= slot < len(race.humans) else None
                     self.db.execute("INSERT OR REPLACE INTO race_heats (run_key, heat, slot, place, value, dnf, auto, "
-                                    "ride_ms, bot_ms, idle_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                    "ride_ms, bot_ms, idle_ms, bot_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                     (race.run_key, h, slot, v["place"], v["value"], v["dnf"], v["auto"],
-                                     rd[0] if rd else None, rd[1] if rd else None, rd[2] if rd else None))
+                                     rd[0] if rd else None, rd[1] if rd else None, rd[2] if rd else None,
+                                     rd[3] if rd else None))
 
     # ---- the reads --------------------------------------------------------------------------------------------------
 
@@ -5182,8 +5224,7 @@ XP_TABLE = {                            # RANKED.md 5.1 (v2): a match's lines in
     "rank_up": 50,                      # a run that lifts the rider's place on a board: at most once per board a day
     "humans_step": 0.10,                # x (1 + 0.1 per other human) on the five match lines
     "solo": 0.5,                        # no other human: riding, finishing and the match at half; no beat / win / day
-    "ranked": 1.25,                     # a ranked match (R2): the five match lines x1.25
-}
+}                                       # (round UR, RANKED.md 19.4: v2's ranked x1.25 dropped: every match pays alike)
 XP_DAY_OFFSET = 10 * 3600               # the day turns at 10:00 UTC (RANKED.md 5.1; the review's nit 9)
 XP_LOADING_S = 30                       # 7.1's one definition of minutes: the race's length less 30 s of loading
 XP_TEST_RACE = "a test race"            # races.board_why's start for a test race (--test-force-event): no XP
@@ -5193,7 +5234,9 @@ RANKED_PARAMS = {"model": "bt", "mu0": 25.0, "sigma0": 25.0 / 3, "beta": 25.0 / 
                  "placement": 5, "champion_rp": 1500, "gate_opponents": 8, "gate_matches": 20,
                  "ranked_level": RANKED_GATE,   # a season's parameters (RANKED.md 3.2-3.5; seasons.params; R2 rates)
                  "min_gain": 3, "max_step": 60, "place_k": 0.5, "place_cap": 1200,     # round R2: the points' clamps,
-                 "placement_reset": 3, "reset_keep": 0.75, "reset_sigma": 4.0}         # placement, the soft reset
+                 "placement_reset": 3, "reset_keep": 0.75, "reset_sigma": 4.0,         # placement, the soft reset
+                 "gap_p": 0.95, "gap_cap": 5,   # round UR (19.2): a winner given P >= gap_p gains gap_cap at most
+                 "guard_day": 5}                # round UR (19.2): a pair's first 5 lobby results a day count
 RIDE_RE = re.compile(r"\[net\] server: heat (\d+) riding \(slot: ride ms, bot ms, idle ms, the bot at the end\) to "
                      r"race tick (\d+), [^:\n]*: (.*)")
 RIDE_ROW_RE = re.compile(r"(\d+): (\d+), (\d+), (\d+), ([01])")
@@ -5273,14 +5316,15 @@ def xp_race(race, riders, heats, ctxs, rankups=None):
     if race["outcome"] not in ("finished", "ended") or (race["board_why"] or "").startswith(XP_TEST_RACE):
         return []
     t = XP_TABLE
-    # round R5C: a ranked match's no-show (never connected by the go: the bot rode its slot from tick 0) was never in
-    # the match: not a human for the others' lines (the humans' multiplier, beat, win, the day's win), as the rating
-    # leaves it out (ranked_order); the bot riding its slot finished ahead of the 3 others in the loopback's check
+    # round R5C: a no-show (never connected by the go: the bot rode its slot from tick 0; round UR: logged in every
+    # rated match) was never in the match: not a human for the others' lines (the humans' multiplier, beat, win, the
+    # day's win), as the rating leaves it out (ranked_order); the bot riding its slot finished ahead of the 3 others
+    # in the loopback's check
     absent = {r["slot"] for r in riders if r["account_id"] is not None and "no_show" in r.keys() and r["no_show"]}
     humans = [r for r in riders if r["account_id"] is not None]
     n = max(int(race["humans"] or 0) - len(absent), len(humans) - len(absent))
     others = n - 1
-    mult = (1.0 + t["humans_step"] * others if others else t["solo"]) * (t["ranked"] if race["ranked"] else 1.0)
+    mult = 1.0 + t["humans_step"] * others if others else t["solo"]
     ended = race["outcome"] == "ended"          # the host's end: the minutes count, no finish lines (5.2)
     day = xp_day(race["ended_at"] or race["started_at"] or 0)
     human_slots = ({r["slot"] for r in humans} | set(range(int(race["humans"] or 0)))) - absent
@@ -5738,11 +5782,12 @@ def shown_frame(prefs, owned, level):
 
 
 def next_unlock(level):
-    """The next unlock by level above LEVEL: the ranked gate, a title, a frame or a banner (the lowest level)."""
+    """The next unlock by level above LEVEL: the ranked gate (only with --ranked-queue: round UR, RANKED.md 19.4), a
+    title, a frame or a banner (the lowest level)."""
     cands = [(lv, "title", tid, name) for lv, tid, name in LEVEL_TITLES if lv > level]
     cands += [(lv, "frame", fid, name) for lv, fid, name in FRAMES if lv > level]
     cands += [(lv, "banner", str(6 + i), f"Banner {6 + i}") for i, lv in enumerate(BANNER_LEVELS) if lv > level]
-    if level < ranked_gate():
+    if getattr(ARGS, "ranked_queue", False) and level < ranked_gate():
         cands.append((ranked_gate(), "ranked", "ranked", "Ranked"))
     if not cands:
         return None
@@ -5817,9 +5862,10 @@ def profile_json(acc, viewer=None, private=False, season=None):
                             "(SELECT run_key FROM race_riders WHERE account_id = ?) GROUP BY run_key", (acc.id,)):
             riders_in[r[0]], humans_in[r[0]] = r[1], r[2]
         cstats = db.execute("SELECT * FROM course_stats WHERE account_id = ?", (acc.id,)).fetchall()
-        rated = {r["run_key"]: r for r in db.execute(       # round R2: each rated match's RP change (none in placement)
-            "SELECT run_key, rp0, rp1, rp_place, rp_catch_up FROM rating_events WHERE account_id = ? AND rp0 IS NOT "
-            "NULL AND rp1 IS NOT NULL", (acc.id,))}
+        rated = {r["run_key"]: r for r in db.execute(       # round R2: each rated match's RP change (none in placement;
+            "SELECT run_key, SUM(rp1 - rp0) AS rp_change, SUM(rp_place) AS rp_place, SUM(rp_catch_up) AS rp_catch_up "
+            "FROM rating_events WHERE account_id = ? AND rp0 IS NOT NULL AND rp1 IS NOT NULL GROUP BY run_key",
+            (acc.id,))}                                     # round UR: a heats series' heats summed)
         placing, counts = {}, {}                        # round R5A: each placement match's number ("Placement 3 / 5")
         for r in db.execute("SELECT e.run_key, e.ladder, s.params, s.carried_from, s.id AS season FROM rating_events e "
                             "JOIN seasons s ON s.id = e.season WHERE e.account_id = ? AND e.rp0 IS NULL ORDER BY e.id",
@@ -5900,7 +5946,7 @@ def profile_json(acc, viewer=None, private=False, season=None):
                     "rp_change": None, "rp_place": None, "rp_catch_up": None, "placement": None}
             ev = rated.get(r["run_key"])
             if ev is not None:
-                item.update(rp_change=ev["rp1"] - ev["rp0"], rp_place=ev["rp_place"], rp_catch_up=ev["rp_catch_up"])
+                item.update(rp_change=ev["rp_change"], rp_place=ev["rp_place"], rp_catch_up=ev["rp_catch_up"])
             pl = placing.get(r["run_key"])
             item["placement"] = None if pl is None else {"played": pl[0], "of": pl[1]}
             if private:
@@ -5993,10 +6039,11 @@ def import_profile_prefs(path):
 # a no-show and, with fewer than N connected, exits as called off (CALLED_OFF_EXIT); a server without it (its exe lacks
 # MIN_HUMANS_MARK) runs no ranked match (the search is refused).
 
-LADDERS = ("race", "showoff")
-LADDER_NAMES = {"race": "Race", "showoff": "Showoff"}
-RANKED_MIN_HUMANS = {"race": 3, "showoff": 2}   # the descriptor's min_humans (RANKED.md 3.6)
-RANKED_SIZE = {"race": 6, "showoff": 2}
+LADDERS = ("race", "trick")                     # round UR (RANKED.md 19.1): Race, and Trick (Jam and Showoff)
+LADDER_NAMES = {"race": "Race", "trick": "Trick"}
+LADDER_ALIAS = {"showoff": "trick"}             # round UR: v2's key, still read for one release (GET, the queue)
+RANKED_MIN_HUMANS = {"race": 3, "trick": 2}     # the ranked queue's descriptor min_humans (RANKED.md 3.6)
+RANKED_SIZE = {"race": 6, "trick": 2}
 RANKED_RACE_POOL = (0, 1, 2, 3, 4, 14, 15, 16)  # SSX 3's 8 race courses: the five and the backcountry's three (4.1)
 RANKED_SHOWOFF_EVENTS = ("slopestyle", "bigair", "superpipe")    # one at random, then one of its 3 courses (4.2)
 RANKED_WINDOW = (6.0, 3.0, 15.0, 60.0)          # mu points at 0 s, + this every this many s, unlimited from (4.1)
@@ -6004,7 +6051,8 @@ RANKED_EARLY_S = 15.0                           # the early start: nobody else e
 RANKED_OFFER_S = 180.0                          # fewer than 3 after this: "Race unranked with them?" (4.1)
 RANKED_REMATCH = 3                              # Showoff: the same two at most this many times in a row ...
 RANKED_REMATCH_ONLINE = 4                       # ... with this many eligible riders online (4.2)
-RANKED_COOLDOWN_S = (300, 900, 3600)            # a leave or no-show: the first in 24 h, the second, then (3.6)
+RANKED_COOLDOWN_S = (300, 900, 3600)            # the ranked queue's leave or no-show: the first in 24 h, ... (3.6)
+QM_COOLDOWN_S = (0, 300, 900, 3600)             # round UR (19.3): Quick Match's, from the second leave in 24 h
 RANKED_NO_SHOW_RP = 20                          # a placed no-show's RP (3.6)
 RANKED_BOT_SHARE = (30000, 0.15)                # the bot's share: over 30 s or 15 % of the rider's race (3.2)
 RANKED_RECENT = 2                               # a pool leaves out each rider's last 2 ranked courses (4.1, 4.2)
@@ -6052,11 +6100,12 @@ def season_params(raw, ladder=None):
 
 # ---- the rating (RANKED.md 3.2; ranked_sim.py's rate, win_prob, place_scores, expected_scores, points) ----
 
-def wl_rate_teams(teams, ranks, p, tau=None):
+def wl_rate_teams(teams, ranks, p, tau=None, mask=None):
     """One match (ranked_sim.py `rate`, operation for operation): TEAMS [[(mu, sigma)]], RANKS each team's place (1
     best; equal places tie). tau added to each sigma first; P's model bt (Weng-Lin Algorithm 1, every pair of teams on
     its own c) or pl (Algorithm 4); gamma the paper's (sigma / c). @return the teams' new [(mu, sigma)], same shape.
-    The ladders' teams are one rider each (wl_rate); teams are here for openskill.py's README check."""
+    The ladders' teams are one rider each (wl_rate); teams are here for openskill.py's README check. Round UR: MASK
+    (bt only) mask[i][q] False leaves the pair out of both teams' sums (19.2's lobby guard)."""
     t = p["tau"] if tau is None else tau
     teams = [[(m, math.sqrt(s * s + t * t)) for m, s in team] for team in teams]
     tmu = [sum(m for m, _ in team) for team in teams]
@@ -6080,7 +6129,7 @@ def wl_rate_teams(teams, ranks, p, tau=None):
     else:
         for i in range(n):
             for q in range(n):
-                if q == i:
+                if q == i or (mask is not None and not mask[i][q]):
                     continue
                 ciq = math.sqrt(tsq[i] + tsq[q] + 2.0 * b2)
                 piq = 1.0 / (1.0 + math.exp((tmu[q] - tmu[i]) / ciq))
@@ -6098,9 +6147,9 @@ def wl_rate_teams(teams, ranks, p, tau=None):
     return out
 
 
-def wl_rate(ratings, ranks, p, tau=None):
+def wl_rate(ratings, ranks, p, tau=None, mask=None):
     """wl_rate_teams with each rider a team of one: RATINGS [(mu, sigma)]. @return [(mu, sigma)]"""
-    return [x[0] for x in wl_rate_teams([[r] for r in ratings], ranks, p, tau)]
+    return [x[0] for x in wl_rate_teams([[r] for r in ratings], ranks, p, tau, mask)]
 
 
 def wl_win(a, b, p):
@@ -6131,14 +6180,17 @@ def rp_target(mu, sigma, p, k=0.0):
     return max(0.0, p["rp_per_mu"] * (mu - k * sigma - p["mu_at_0"]))
 
 
-def rp_points(rp, s, e, n, tgt, p, sole_first, last):
+def rp_points(rp, s, e, n, tgt, p, sole_first, last, capped=False):
     """A placed rider's change (RANKED.md 3.3): W(n) (s - lam e) + alpha (target - RP), rounded, clamped (a sole first
-    at least +min_gain, a last at most -min_gain, no step past max_step, RP never below 0). @return (change, place,
+    at least +min_gain, a last at most -min_gain, no step past max_step, RP never below 0). Round UR (19.2's gap
+    rule): CAPPED (a winner the model gave P >= gap_p) at most +gap_cap in all, no +min_gain. @return (change, place,
     catch-up): place the first term rounded, catch-up the rest (the pull and any clamp)."""
     w = p["w0"] + p["w1"] * n
     raw = w * (s - p["lam"] * e) + p["alpha"] * (tgt - rp)
     d = int(round(raw))
-    if sole_first:
+    if capped:
+        d = min(d, p["gap_cap"])
+    elif sole_first:
         d = max(d, p["min_gain"])
     if last:
         d = min(d, -p["min_gain"])
@@ -6185,41 +6237,51 @@ class RState:
         return x
 
 
-def ranked_apply(states, aids, ranks, p, at):
-    """One rated match (ranked_sim.py `play`, as the hub stores it): STATES the rated humans' RState (AIDS their
+def ranked_apply(states, aids, ranks, p, at, mask=None):
+    """One rated result (ranked_sim.py `play`, as the hub stores it): STATES the rated humans' RState (AIDS their
     account ids), RANKS their places among them, AT the match's end. Idle weeks first (tau_idle per full week since the
     rider's last rated match on the ladder, sigma at most sigma0), then the rating (wl_rate with tau); the place scores
     and the lobby's strength from the ratings before the match; a placed rider's points (rp_points, the target from
     the new rating); placement at the rider's last placement match (RP = target(mu - place_k sigma), at most
-    place_cap, rounded to a whole point: the hub stores whole RP); the peak. @return per rider {mu0, sigma0, mu1,
-    sigma1, rp0, rp1, expected, rp_place, rp_catch_up, placed_now} (rp0 / rp1 None while not placed)"""
-    before = []
-    for x in states:
+    place_cap, rounded to a whole point: the hub stores whole RP); the peak. Round UR (RANKED.md 19.2): MASK
+    (mask[i][j] False: the lobby guard's pair past its day) leaves the pair out of both riders' update, their s, e and
+    W(n) (n the rider and its counted opponents); a rider with no counted pair is left out (None, unchanged). The gap
+    rule: a rider nobody counted finished ahead of, given P >= gap_p of finishing ahead of all of them (the pairs'
+    product), gains gap_cap at most (no min_gain). @return per rider {mu0, sigma0, mu1, sigma1, rp0, rp1, expected,
+    rp_place, rp_catch_up, placed_now, capped} or None (rp0 / rp1 None while not placed)"""
+    n = len(states)
+    opp = [[j for j in range(n) if j != i and (mask is None or mask[i][j])] for i in range(n)]
+    live = [i for i in range(n) if opp[i]]
+    before = {}
+    for i in live:
+        x = states[i]
         sig = x.sigma
         if x.last_at is not None and p["tau_idle"] > 0:
             weeks = int((at - x.last_at) // (7 * 86400))
             if weeks > 0:
                 sig = min(p["sigma0"], math.sqrt(sig * sig + weeks * p["tau_idle"] ** 2))
-        before.append((x.mu, sig))
-    after = wl_rate(before, ranks, p)
-    n = len(states)
-    s, e = place_scores(ranks), expected_scores(before, p)
-    worst, best = max(ranks), min(ranks)
-    firsts = ranks.count(best)
-    out = []
-    for i, x in enumerate(states):
-        ev = {"mu0": x.mu, "sigma0": x.sigma, "rp0": x.rp if x.placed else None, "expected": e[i], "rp_place": None,
-              "rp_catch_up": None, "placed_now": False}
+        before[i] = (x.mu, sig)
+    sub = None if mask is None else [[mask[i][j] for j in live] for i in live]
+    after = dict(zip(live, wl_rate([before[i] for i in live], [ranks[i] for i in live], p, mask=sub)))
+    out = [None] * n
+    for i in live:
+        x = states[i]
+        sc = [1.0 if ranks[j] > ranks[i] else 0.5 if ranks[j] == ranks[i] else 0.0 for j in opp[i]]
+        pw = [wl_win(before[i], before[j], p) for j in opp[i]]
+        s_i = sum(2.0 * v - 1.0 for v in sc) / len(sc)
+        e_i = sum(2.0 * v - 1.0 for v in pw) / len(pw)
+        sole, last = all(v == 1.0 for v in sc), all(v <= 0.5 for v in sc) and any(v == 0.0 for v in sc)
+        capped = all(v >= 0.5 for v in sc) and math.prod(pw) >= p["gap_p"]
+        ev = {"mu0": x.mu, "sigma0": x.sigma, "rp0": x.rp if x.placed else None, "expected": e_i, "rp_place": None,
+              "rp_catch_up": None, "placed_now": False, "capped": False}
         x.mu, x.sigma = after[i]
         x.matches += 1
-        sole = ranks[i] == best and firsts == 1
         x.wins += sole
-        x.opp.update(a for k, a in enumerate(aids) if k != i)
+        x.opp.update(aids[j] for j in opp[i])
         if x.placed:
-            d, pl, cu = rp_points(x.rp, s[i], e[i], n, rp_target(x.mu, x.sigma, p), p, sole,
-                                  ranks[i] == worst and worst != best)
+            d, pl, cu = rp_points(x.rp, s_i, e_i, len(sc) + 1, rp_target(x.mu, x.sigma, p), p, sole, last, capped)
             x.rp += d
-            ev.update(rp_place=pl, rp_catch_up=cu)
+            ev.update(rp_place=pl, rp_catch_up=cu, capped=capped)
         elif x.matches >= x.need:
             x.placed = True
             x.rp = int(round(min(float(p["place_cap"]), rp_target(x.mu, x.sigma, p, p["place_k"]))))
@@ -6228,37 +6290,96 @@ def ranked_apply(states, aids, ranks, p, at):
             x.peak_rp, x.peak_at = x.rp, at
         x.last_at = at
         ev.update(mu1=x.mu, sigma1=x.sigma, rp1=x.rp if x.placed else None)
-        out.append(ev)
+        out[i] = ev
     return out
 
 
-def ranked_order(ladder, riders):
+def rated_ladder(event, board_why=""):
+    """Round UR (RANKED.md 19.1): the ladder a match of EVENT counts toward when 2 or more humans ride it: race for
+    every race (the backcountry's, a Marathon's, a Track Packs course's), trick for the trick events (Jam and
+    Showoff); "" for Free Ride and a test race (--test-force-event, never rated nor paid)."""
+    if not event or event == "freeride" or (board_why or "").startswith(XP_TEST_RACE):
+        return ""
+    return "race" if event in TIME_EVENTS else "trick" if event in TRICK else ""
+
+
+def _left(r):
+    """A race_riders row's leave: left_match (R1), or before 0.9.0's line AUTO at the finish."""
+    v = r["left_match"]
+    return bool(r["auto"]) if v is None else bool(v)
+
+
+def ranked_order(fmt, riders):
     """A match's rated humans and their places among them (RANKED.md 3.2), from its race_riders rows (live and in a
-    replay alike): the humans who started it less the no-shows. Race: the finishers by place (finish time), then
-    everyone else tied last (a DNF, a rider who left: AUTO at the end or the bot's share, both left_match). Showoff
-    (two humans): a rider who left loses (both: a draw); else the format's result (MODES_ONLINE.md 9.1: both DNF a
-    draw, one DNF loses, the higher score wins, equal scores draw). @return [(account id, slot, place, outcome)]
-    (outcome finished | dnf | left, or win | loss | draw)"""
+    replay alike): the humans who started it less the no-shows. A Race or a Jam: the finishers by place, then everyone
+    else tied last (a DNF, a rider who left: AUTO at the end or the bot's share, both left_match). FMT showoff (two
+    humans): a rider who left loses (both: a draw); else the format's result (MODES_ONLINE.md 9.1: both DNF a draw,
+    one DNF loses, the higher score wins, equal scores draw). @return [(account id, slot, place, outcome)] (outcome
+    finished | dnf | left, or win | loss | draw)"""
     rated = sorted([r for r in riders if r["account_id"] is not None and not r["no_show"]], key=lambda r: r["slot"])
-    if ladder == "showoff":
+    if fmt == "showoff":
         if len(rated) != 2:
             return []
         a, b = rated
-        la, lb = bool(a["left_match"]), bool(b["left_match"])
-        if la or lb:
-            res = 0 if la and lb else -1 if la else 1
-        elif a["dnf"] or b["dnf"]:
-            res = 0 if a["dnf"] and b["dnf"] else -1 if a["dnf"] else 1
-        else:
-            sa, sb = a["score"] or 0, b["score"] or 0
-            res = (sa > sb) - (sa < sb)
-        places = (1, 1) if res == 0 else (1, 2) if res > 0 else (2, 1)
-        words = ("draw", "draw") if res == 0 else ("win", "loss") if res > 0 else ("loss", "win")
-        return [(r["account_id"], r["slot"], places[k], words[k]) for k, r in enumerate(rated)]
-    fin = sorted([r for r in rated if r["finished"] and not r["left_match"]], key=lambda r: (r["place"], r["slot"]))
+        return _showoff_order(a, b, _left(a), _left(b), a["dnf"], b["dnf"], a["score"] or 0, b["score"] or 0)
+    fin = sorted([r for r in rated if r["finished"] and not _left(r)], key=lambda r: (r["place"], r["slot"]))
     out = [(r["account_id"], r["slot"], k + 1, "finished") for k, r in enumerate(fin)]
-    out += [(r["account_id"], r["slot"], len(fin) + 1, "left" if r["left_match"] else "dnf")
+    out += [(r["account_id"], r["slot"], len(fin) + 1, "left" if _left(r) else "dnf")
             for r in rated if r not in fin]
+    return out
+
+
+def _showoff_order(a, b, la, lb, da, db, sa, sb):
+    """The 1v1's places (ranked_order's rule) for rows A and B: left LA / LB, DNF DA / DB, scores SA / SB."""
+    if la or lb:
+        res = 0 if la and lb else -1 if la else 1
+    elif da or db:
+        res = 0 if da and db else -1 if da else 1
+    else:
+        res = (sa > sb) - (sa < sb)
+    places = (1, 1) if res == 0 else (1, 2) if res > 0 else (2, 1)
+    words = ("draw", "draw") if res == 0 else ("win", "loss") if res > 0 else ("loss", "win")
+    return [(r["account_id"], r["slot"], places[k], words[k]) for k, r in enumerate((a, b))]
+
+
+def ranked_results(race, riders, heats):
+    """Round UR (RANKED.md 19.1): a match's rated results, from its races row RACE, race_riders RIDERS and race_heats
+    HEATS: one result (heat 0) for a single heat or a Marathon (ranked_order on the rows); a heats series (2 or more
+    heats played) one per heat, each its own race: a heat's riders are the humans who rode it (its riding line not all
+    the bot's: a rider who joined late or came back rides the heats it rode), less the no-shows; in each, a rider who
+    left (the bot crossed its finish, drove its end or rode over the bot's share of the heat; without a riding line
+    the race's left_match in its last heat) is last (a Showoff loses), a DNF last, the rest by the heat's place (a
+    Showoff: the 1v1's rule on the heat's scores). @return [(heat, [(account id, slot, place, outcome)])], results
+    of fewer than 2 riders left out"""
+    fmt = race["format"] or ""
+    played = sorted({h["heat"] for h in heats})
+    if len(played) < 2:
+        order = ranked_order(fmt, riders)
+        return [(0, order)] if len(order) >= 2 else []
+    by_slot = {r["slot"]: r for r in riders if r["account_id"] is not None and not r["no_show"]}
+    out = []
+    for h in played:
+        rows = []
+        for x in sorted([x for x in heats if x["heat"] == h and x["slot"] in by_slot], key=lambda x: x["slot"]):
+            r = by_slot[x["slot"]]
+            ride, bot, idle, end = (x[k] if k in x.keys() else None for k in ("ride_ms", "bot_ms", "idle_ms",
+                                                                               "bot_end"))
+            if ride is not None and (ride or 0) + (idle or 0) == 0:
+                continue                        # (the bot rode all of it: not in this heat)
+            left = x["auto"] == 1 or bool(end) or bot_share_left(ride, bot, idle) or (
+                ride is None and h == played[-1] and _left(r))  # (no riding line: the race's own leave, last heat)
+            rows.append({"account_id": r["account_id"], "slot": x["slot"], "place": x["place"] or 99,
+                         "dnf": bool(x["dnf"]), "left": left, "value": x["value"] or 0})
+        if fmt == "showoff":
+            order = _showoff_order(*rows, *(r["left"] for r in rows), *(r["dnf"] for r in rows),
+                                   *(r["value"] for r in rows)) if len(rows) == 2 else []
+        else:
+            fin = sorted([r for r in rows if not r["dnf"] and not r["left"]], key=lambda r: (r["place"], r["slot"]))
+            order = [(r["account_id"], r["slot"], k + 1, "finished") for k, r in enumerate(fin)]
+            order += [(r["account_id"], r["slot"], len(fin) + 1, "left" if r["left"] else "dnf")
+                      for r in rows if r not in fin]
+        if len(order) >= 2:
+            out.append((h, order))
     return out
 
 
@@ -6322,14 +6443,15 @@ def ranked_run(db, season, include_failed=False, model=None, memo=None):
     ranked_order from its race_riders and applied by ranked_apply with the season's params (MODEL: another model, for
     Q-R9), the no-shows' RP (once placed) in their place. Deleted riders are walked too (their race rows keep their
     id); the caller never writes them. @return ({(account id, ladder): RState}, {(run_key, account id): (event
-    numbers, slot, place, humans, outcome, ladder, at)})"""
+    numbers, slot, place, humans, outcome, ladder, at)}); round UR: keyed (run_key, heat, account id), each heat of
+    a series its own result (ranked_results), the lobby guard's pairs counted as the walk goes"""
     memo = {} if memo is None else memo
     if (season, include_failed, model) in memo:
         return memo[(season, include_failed, model)]
     srow = db.execute("SELECT * FROM seasons WHERE id = ?", (season,)).fetchone()
     start, _ = ranked_start_states(db, srow, memo)
     states = {k: v.copy() for k, v in start.items()}
-    voided, evs = ranked_voided(db), {}
+    voided, evs, pairs = ranked_voided(db), {}, {}
     for kind, r in ranked_inputs(db, season, include_failed):
         if r["run_key"] in voided:
             continue
@@ -6337,21 +6459,43 @@ def ranked_run(db, season, include_failed=False, model=None, memo=None):
         p = season_params(srow["params"] if srow else None, lad)
         if model:
             p["model"] = model
-        if kind == "no_show":
+        if kind == "no_show":                   # (round UR: only the ranked queue's no-shows took RP: penalties.rp)
             x = states.get((r["account_id"], lad))
-            if x is not None and x.placed:
+            if x is not None and x.placed and r["rp"]:
                 x.rp = max(0, x.rp - RANKED_NO_SHOW_RP)
             continue
         riders = db.execute("SELECT * FROM race_riders WHERE run_key = ? ORDER BY slot", (r["run_key"],)).fetchall()
-        order = ranked_order(lad, riders)
-        if len(order) < 2:
-            continue
-        sts = [states.setdefault((aid, lad), RState(p)) for aid, _, _, _ in order]
-        got = ranked_apply(sts, [o[0] for o in order], [o[2] for o in order], p, r["ended_at"] or 0)
-        for (aid, slot, place, word), ev in zip(order, got):
-            evs[(r["run_key"], aid)] = (ev, slot, place, len(order), word, lad, r["ended_at"] or 0)
+        heats = db.execute("SELECT * FROM race_heats WHERE run_key = ? ORDER BY heat, slot", (r["run_key"],)).fetchall()
+        at = r["ended_at"] or 0
+        for heat, order in ranked_results(r, riders, heats):
+            mask = ranked_guard_mask(pairs, lad, at, [o[0] for o in order], p) if r["from_lobby"] else None
+            sts = [states.setdefault((aid, lad), RState(p)) for aid, _, _, _ in order]
+            got = ranked_apply(sts, [o[0] for o in order], [o[2] for o in order], p, at, mask)
+            if r["from_lobby"]:
+                ranked_guard_count(pairs, lad, at, [o[0] for o, g in zip(order, got) if g is not None])
+            for (aid, slot, place, word), ev in zip(order, got):
+                if ev is not None:
+                    evs[(r["run_key"], heat, aid)] = (ev, slot, place, len(order), word, lad, at)
     memo[(season, include_failed, model)] = (states, evs)
     return states, evs
+
+
+def ranked_guard_mask(pairs, lad, at, aids, p):
+    """Round UR (RANKED.md 19.2): a lobby result's pairs that count: mask[i][j] False once the pair has guard_day
+    results counted on LAD in AT's day (the XP day, 10:00 UTC). PAIRS {(ladder, day, a, b): results}. @return mask"""
+    day, lim = xp_day(at), p["guard_day"]
+    return [[i != j and pairs.get((lad, day) + tuple(sorted((a, b))), 0) < lim for j, b in enumerate(aids)]
+            for i, a in enumerate(aids)]
+
+
+def ranked_guard_count(pairs, lad, at, aids):
+    """A lobby result's riders who were rated (AIDS): each pair's count for the day + 1 (the replay's and the live
+    count alike: a rider left out had every pair past the limit already, so counting it or not changes nothing)."""
+    day = xp_day(at)
+    for i, a in enumerate(aids):
+        for b in aids[i + 1:]:
+            k = (lad, day) + tuple(sorted((a, b)))
+            pairs[k] = pairs.get(k, 0) + 1
 
 
 def ranked_state_load(db, aid, lad, srow, p):
@@ -6476,27 +6620,62 @@ def ranked_replay(rec, season, model=None, include_failed=False, dry_run=False, 
             if aid in live:
                 ranked_state_write(db, aid, lad, season, x)
         have = set()
-        for r in db.execute("SELECT run_key, account_id FROM rating_events WHERE season = ?", (season,)).fetchall():
-            have.add((r[0], r[1]))
-            got = evs.get((r[0], r[1]))
+        for r in db.execute("SELECT run_key, heat, account_id FROM rating_events WHERE season = ?",
+                            (season,)).fetchall():
+            have.add((r[0], r[1], r[2]))
+            got = evs.get((r[0], r[1], r[2]))
             ev = got[0] if got else {}
             db.execute("UPDATE rating_events SET mu0 = ?, sigma0 = ?, mu1 = ?, sigma1 = ?, rp0 = ?, rp1 = ?, "
-                       "expected = ?, rp_place = ?, rp_catch_up = ? WHERE run_key = ? AND account_id = ?",
+                       "expected = ?, rp_place = ?, rp_catch_up = ? WHERE run_key = ? AND heat = ? AND account_id = ?",
                        tuple(ev.get(k) for k in ("mu0", "sigma0", "mu1", "sigma1", "rp0", "rp1", "expected",
-                                                 "rp_place", "rp_catch_up")) + (r[0], r[1]))
-        for (k, aid), got in sorted(evs.items()):
-            if (k, aid) not in have and aid in live:     # (--include-failed: a match whose write had failed)
-                rating_event_write(db, k, aid, season, got)
+                                                 "rp_place", "rp_catch_up")) + (r[0], r[1], r[2]))
+        for (k, heat, aid), got in sorted(evs.items()):
+            if (k, heat, aid) not in have and aid in live:     # (--include-failed: a match whose write had failed;
+                rating_event_write(db, k, heat, aid, season, got)    # round UR: the backfill's matches)
                 db.execute("UPDATE races SET rated = 'ok' WHERE run_key = ?", (k,))
     return changed
 
 
-def rating_event_write(db, run_key, aid, season, got):
+def ranked_backfill(rec):
+    """Round UR (RANKED.md 19.5): once per file (meta ranked_backfill), the matches recorded before v3 rated as v3
+    rates them: each finished race (not a test race, not Free Ride) with 2 or more riders with accounts and no ladder
+    gets its event's ladder (rated_ladder), its epoch's season (else the open one) and rated 'ok'; then each such
+    season is replayed (ranked_replay: oldest first, the lobby guard and the gap rule as live; the ratings and the
+    events written; riders with 5 such matches placed). A file with no such race is only marked. @return the races
+    rated"""
+    with rec.mu:
+        db = rec.db
+        if db.execute("SELECT 1 FROM meta WHERE key = 'ranked_backfill'").fetchone():
+            return 0
+        cur = db.execute("SELECT id FROM seasons WHERE ended_at IS NULL").fetchone()
+        rows = db.execute("SELECT r.run_key, r.event, r.board_why, e.season, (SELECT COUNT(*) FROM race_riders rr "
+                          "WHERE rr.run_key = r.run_key AND rr.account_id IS NOT NULL) AS n FROM races r LEFT JOIN "
+                          "epochs e ON e.id = r.epoch WHERE r.outcome = 'finished' AND r.ranked IS NULL AND r.rated IS "
+                          "NULL").fetchall()
+    marks = [(rated_ladder(r["event"], r["board_why"]), r["season"] or (cur[0] if cur else None), r["run_key"])
+             for r in rows if r["n"] >= 2]
+    marks = [m for m in marks if m[0] and m[1]]
+    with rec.mu, rec.tx():
+        for lad, season, k in marks:
+            rec.db.execute("UPDATE races SET ranked = ?, season = ?, rated = 'ok' WHERE run_key = ?", (lad, season, k))
+        rec.db.execute("INSERT OR REPLACE INTO meta VALUES ('ranked_backfill', ?)",
+                       (json.dumps({"at": time.time(), "races": len(marks)}),))
+    for season in sorted({m[1] for m in marks}):
+        ranked_replay(rec, season, say=lambda line: None)
+    if marks:
+        with rec.mu:
+            n = rec.db.execute("SELECT COUNT(*), COUNT(DISTINCT account_id), SUM(placed) FROM ratings").fetchone()
+        log(f"records: rating backfill (round UR): {len(marks)} past match(es) with 2+ humans rated; {n[1]} rider(s) "
+            f"rated, {n[2] or 0} ladder(s) placed")
+    return len(marks)
+
+
+def rating_event_write(db, run_key, heat, aid, season, got):
     ev, slot, place, humans, word, lad, at = got
-    db.execute("INSERT OR REPLACE INTO rating_events (run_key, ladder, season, account_id, slot, place, humans, "
+    db.execute("INSERT OR REPLACE INTO rating_events (run_key, heat, ladder, season, account_id, slot, place, humans, "
                "outcome, mu0, sigma0, mu1, sigma1, rp0, rp1, expected, rp_place, rp_catch_up, at) VALUES (?, ?, ?, ?, "
-               "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-               (run_key, lad, season, aid, slot, place, humans, word, ev["mu0"], ev["sigma0"], ev["mu1"],
+               "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               (run_key, heat, lad, season, aid, slot, place, humans, word, ev["mu0"], ev["sigma0"], ev["mu1"],
                 ev["sigma1"], ev["rp0"], ev["rp1"], ev["expected"], ev["rp_place"], ev["rp_catch_up"], at))
 
 
@@ -6518,43 +6697,108 @@ def ranked_ladder_line(x, p, before_rp, before_placed, before_gate, ev):
     return out
 
 
+def ranked_guard_load(db, lad, season, at, ids):
+    """Round UR (RANKED.md 19.2): the lobby guard's counts so far in AT's day for the pairs of IDS on LAD in SEASON,
+    from the rated lobby results' events (voided matches out), as ranked_guard_count keeps them in a replay."""
+    day = xp_day(at)
+    t0 = day * 86400 + XP_DAY_OFFSET
+    voided, pairs, q = ranked_voided(db), {}, ",".join("?" * len(ids))
+    for k, a, b in db.execute(
+            "SELECT e1.run_key, e1.account_id, e2.account_id FROM rating_events e1 JOIN rating_events e2 ON "
+            "e2.run_key = e1.run_key AND e2.heat = e1.heat AND e2.account_id > e1.account_id JOIN races r ON "
+            f"r.run_key = e1.run_key WHERE r.from_lobby = 1 AND e1.ladder = ? AND e1.season = ? AND e1.at >= ? AND "
+            f"e1.at < ? AND e1.account_id IN ({q}) AND e2.account_id IN ({q})",
+            (lad, season, t0, t0 + 86400) + tuple(ids) + tuple(ids)):
+        if k not in voided:
+            pairs[(lad, day, a, b)] = pairs.get((lad, day, a, b), 0) + 1
+    return pairs
+
+
 def ranked_rate(db, race, lad, srow, p, res, lines, aids, now):
-    """ranked_record's rating of a finished match (inside its transaction): ranked_order on the race's rows,
-    ranked_apply on each rider's stored state, ratings and rating_events written, each leaver's cooldown, races.rated
-    'ok'. Fills RES (`rated`, or `why`), LINES {slot: race.results' ladder} and AIDS."""
-    row = db.execute("SELECT ended_at FROM races WHERE run_key = ?", (race.run_key,)).fetchone()
-    at = row[0] if row and row[0] else now
+    """ranked_record's rating of a finished match (inside its transaction): ranked_results on the race's rows (one
+    result, or each heat of a series), ranked_apply on each rider's stored state in turn (a lobby's pairs through the
+    guard), ratings and rating_events written, races.rated 'ok'. Fills RES (`rated`, or `why`), LINES {slot: race.
+    results' ladder, the match's change over its heats} and AIDS."""
+    row = db.execute("SELECT * FROM races WHERE run_key = ?", (race.run_key,)).fetchone()
+    at = row["ended_at"] if row["ended_at"] else now
     riders = db.execute("SELECT * FROM race_riders WHERE run_key = ? ORDER BY slot", (race.run_key,)).fetchall()
-    order = ranked_order(lad, riders)
-    if len(order) < 2:
+    heats = db.execute("SELECT * FROM race_heats WHERE run_key = ? ORDER BY heat, slot", (race.run_key,)).fetchall()
+    results = ranked_results(row, riders, heats)
+    if not results:
         res["why"] = "too few riders"
         return
-    sts = [ranked_state_load(db, aid, lad, srow, p) for aid, _, _, _ in order]
-    was = [(x.rp, x.placed, gate_open({"opponents": len(x.opp), "matches": x.matches}, p)) for x in sts]
-    got = ranked_apply(sts, [o[0] for o in order], [o[2] for o in order], p, at)
-    for (aid, slot, place, word), x, ev, w in zip(order, sts, got, was):
-        ranked_state_write(db, aid, lad, srow["id"], x)
-        rating_event_write(db, race.run_key, aid, srow["id"], (ev, slot, place, len(order), word, lad, at))
-        lines[slot] = ranked_ladder_line(x, p, w[0], w[1], w[2], ev)
+    ids = sorted({o[0] for _, order in results for o in order})
+    sts = {aid: ranked_state_load(db, aid, lad, srow, p) for aid in ids}
+    was = {aid: (x.rp, x.placed, gate_open({"opponents": len(x.opp), "matches": x.matches}, p))
+           for aid, x in sts.items()}
+    lobby = bool(row["from_lobby"])
+    pairs = ranked_guard_load(db, lad, srow["id"], at, ids) if lobby else {}
+    sums = {}
+    for heat, order in results:
+        who = [o[0] for o in order]
+        mask = ranked_guard_mask(pairs, lad, at, who, p) if lobby else None
+        got = ranked_apply([sts[a] for a in who], who, [o[2] for o in order], p, at, mask)
+        if lobby:
+            ranked_guard_count(pairs, lad, at, [a for a, g in zip(who, got) if g is not None])
+        for (aid, slot, place, word), ev in zip(order, got):
+            if ev is None:
+                continue
+            rating_event_write(db, race.run_key, heat, aid, srow["id"], (ev, slot, place, len(order), word, lad, at))
+            agg = sums.setdefault(aid, {"slot": slot, "rp_place": None, "rp_catch_up": None, "placed_now": False,
+                                        "capped": False, "results": 0})
+            for k in ("rp_place", "rp_catch_up"):
+                if ev[k] is not None:
+                    agg[k] = (agg[k] or 0) + ev[k]
+            agg["placed_now"] = agg["placed_now"] or ev["placed_now"]
+            agg["capped"] = agg["capped"] or ev["capped"]
+            agg["results"] += 1
+    for aid, agg in sorted(sums.items()):
+        ranked_state_write(db, aid, lad, srow["id"], sts[aid])
+        lines[agg["slot"]] = ranked_ladder_line(sts[aid], p, *was[aid], agg)
         aids.append(aid)
-        if word == "left" or (lad == "showoff" and riders[[r["slot"] for r in riders].index(slot)]
-                              ["left_match"]):
-            ranked_penalize(db, aid, race.run_key, lad, srow, "leave", now)
     db.execute("UPDATE races SET rated = 'ok' WHERE run_key = ?", (race.run_key,))
-    res["rated"] = True
+    if sums:
+        res["rated"] = True
+    else:
+        res["why"] = "the day's limit"          # (every pair past the lobby guard's 5 results today)
+
+
+def qm_penalize(db, aid, run_key, lad, kind, now):
+    """Round UR (RANKED.md 19.3): a Quick Match leave or no-show, in the caller's transaction: no RP; the cooldown from
+    the second in 24 h (5 min, then 15, then 60). @return the cooldown's end (now: none)"""
+    n = db.execute("SELECT COUNT(*) FROM penalties WHERE account_id = ? AND at > ?", (aid, now - 86400)).fetchone()[0]
+    until = now + QM_COOLDOWN_S[min(n, len(QM_COOLDOWN_S) - 1)]
+    db.execute("INSERT INTO penalties (account_id, run_key, ladder, kind, rp, at, until) VALUES (?, ?, ?, ?, 0, ?, ?)",
+               (aid, run_key, lad, kind, now, until))
+    return until
+
+
+def qm_cooldown_check(accs):
+    """Round UR (RANKED.md 19.3): a Quick Match search refused while a leave's cooldown runs (409 cooldown with
+    `until`; a party member's: 409 party_cooldown, no end time). ACCS: the searcher first, then its party."""
+    now = time.time()
+    for k, a in enumerate(accs):
+        until = RM.cooldown.get(a.id, (0, ""))[0]
+        if until > now:
+            if k:
+                raise Fail(409, "party_cooldown", f"{a.name} can't search right now.")
+            raise Fail(409, "cooldown", "You left matches today: matchmaking opens again soon.", {"until": iso(until)})
 
 
 def ranked_record(race, outcome):
-    """Round R2: a ranked race's end in the records (RANKED.md 3.2, 3.6, 7.1), after race_end and the XP, before
-    race.results: the no-shows' penalties (never rated: the cooldown, -20 RP once placed); a finished match rated
-    (ranked_order on its race_riders rows, ranked_apply on each rider's stored state: ratings and rating_events), each
-    leaver's cooldown, races.rated 'ok'; or not rated (called off, crashed, failed; fewer than 2 rated humans) with
-    the reason. One transaction; a failed write marks races.rated 'failed' (a replay leaves it out unless asked) and
-    never stops the race or its results. Sets race.results' `ranked` and each human's `ladder`."""
-    lad, rec, now = race.ranked, RECORDS, time.time()
+    """Round R2: a rated match's end in the records (RANKED.md 3.2, 3.6, 7.1; round UR: 19's every match of 2 or more
+    humans), after race_end and the XP, before race.results: the no-shows (never rated; the ranked queue's: v2's
+    cooldown and -20 RP once placed; Quick Match's: a leave toward its cooldown, no RP); a finished match rated
+    (ranked_rate), each leaver's penalty (the ranked queue's, or Quick Match's from the second; a lobby's none),
+    races.rated 'ok'; or not rated (ended by the host, called off, crashed, failed; fewer than 2 rated humans) with
+    the reason, races.ranked cleared. One transaction; a failed write marks races.rated 'failed' (a replay leaves it
+    out unless asked) and never stops the race or its results. Sets race.results' `ranked` and each human's
+    `ladder`."""
+    lad, rec, now = race.ladder, RECORDS, time.time()
     res = {"ladder": lad, "season": race.season, "rated": False}
     race.results["ranked"] = res
     lines, aids = {}, []
+    qm = race.lobby is None and not race.ranked
     try:
         with rec.mu, rec.tx():
             db = rec.db
@@ -6566,15 +6810,29 @@ def ranked_record(race, outcome):
                 if 0 <= s < len(race.humans):
                     aid = race.humans[s].id
                     aids.append(aid)
-                    took = ranked_penalize(db, aid, race.run_key, lad, srow, "no_show", now)
-                    r = db.execute("SELECT rp, placed FROM ratings WHERE account_id = ? AND ladder = ? AND season = ?",
-                                   (aid, lad, srow["id"])).fetchone()
-                    lines[s] = {"no_show": True, "change": took if r is not None and r["placed"] else None,
-                                "rp": r["rp"] if r is not None and r["placed"] else None}
+                    if race.ranked:
+                        took = ranked_penalize(db, aid, race.run_key, lad, srow, "no_show", now)
+                        r = db.execute("SELECT rp, placed FROM ratings WHERE account_id = ? AND ladder = ? AND "
+                                       "season = ?", (aid, lad, srow["id"])).fetchone()
+                        lines[s] = {"no_show": True, "change": took if r is not None and r["placed"] else None,
+                                    "rp": r["rp"] if r is not None and r["placed"] else None}
+                    else:
+                        if qm:
+                            qm_penalize(db, aid, race.run_key, lad, "no_show", now)
+                        lines[s] = {"no_show": True, "change": None, "rp": None}
             if outcome != "finished":
-                res["why"] = "called off" if outcome == "called_off" else outcome
+                res["why"] = {"called_off": "called off", "ended": "ended by the host"}.get(outcome, outcome)
             else:
                 ranked_rate(db, race, lad, srow, p, res, lines, aids, now)
+                for r in db.execute("SELECT slot, account_id FROM race_riders WHERE run_key = ? AND account_id IS NOT "
+                                    "NULL AND left_match = 1 AND COALESCE(no_show, 0) = 0", (race.run_key,)).fetchall():
+                    if race.ranked:
+                        ranked_penalize(db, r[1], race.run_key, lad, srow, "leave", now)
+                    elif qm:
+                        qm_penalize(db, r[1], race.run_key, lad, "leave", now)
+                    aids.append(r[1])
+            if not res["rated"] and res.get("why") != "the day's limit":
+                db.execute("UPDATE races SET ranked = NULL WHERE run_key = ?", (race.run_key,))
     except Exception as e:                      # (the records never stop a race or its results)
         log(f"race {race.id}: records: the rating: {type(e).__name__}: {e}")
         res.update(rated=False, why="a records error")
@@ -6588,7 +6846,7 @@ def ranked_record(race, outcome):
         if r.get("slot") in lines and 0 <= r["slot"] < len(race.humans):
             r["ladder"] = lines[r["slot"]]
     ranked_mem_load(aids or [a.id for a in race.humans])
-    log(f"race {race.id}: ranked {lad} ({race.season}): " + (
+    log(f"race {race.id}: ladder {lad} ({race.season}): " + (
         "rated: " + ", ".join(f"{race.humans[s].name} {v['label'] or 'placement'} "
                               f"{'' if v.get('change') is None else format(v['change'], '+d')}".rstrip()
                               for s, v in sorted(lines.items()) if not v.get("no_show"))
@@ -6668,7 +6926,7 @@ def ranked_mem_load(aids=None):
                 lst = RM.recent.setdefault((r[0], r[1]), [])
                 if len(lst) < RANKED_RECENT and r[2] not in lst:
                     lst.append(r[2])
-                if r[1] == "showoff":
+                if r[1] == "trick":
                     o = RM.opps.setdefault(r[0], [])
                     if len(o) < RANKED_REMATCH:
                         other = db.execute("SELECT account_id FROM race_riders WHERE run_key = ? AND account_id IS "
@@ -6733,7 +6991,7 @@ def ranked_plan(ladder, entries, now, mu, idle_others, online, last_opps, ai_fil
         w = ranked_window(now - e[1])
         status[e[0].id] = dict({"found": found, "window": None if w is None else w, "early_start_in_ms": None,
                                 "ai_fill_in_ms": -1, "unranked_offer": False}, **kw)
-    if ladder == "showoff":
+    if ladder == "trick":
         while rem:
             a = rem.pop(0)
             mate = next((e for e in rem if fits(a, e) and not (
@@ -6851,8 +7109,8 @@ def ranked_search(acc, ladder):
     `until`, 503 when the records are off or the race server takes no ranked match (round R2's min_humans); else
     the search (the queue's key ("ranked", "", LADDER)). Round MM (HUB.md 57): LADDER may be a list (`picks`): one
     search on every ladder in it, the first match found taking the rider out of the others."""
-    lads = [ladder] if isinstance(ladder, str) else list(ladder)
-    for lad in lads:
+    lads = [LADDER_ALIAS.get(x, x) for x in ([ladder] if isinstance(ladder, str) else list(ladder))]   # (round UR:
+    for lad in lads:                                                                # v2's showoff is the trick ladder)
         ranked_check(acc, lad)
     if not acc.ticket:
         acc.queue_keys = [("ranked", "", lad) for lad in lads]
@@ -6868,8 +7126,8 @@ def ranked_search(acc, ladder):
 def ranked_check(acc, ladder):
     """A ranked search's checks for ACC (ranked_search, ranked_search_group): 400 an unknown ladder, 503 ranked off
     or an old race server, 403 locked (below the gate, or banned), 409 cooldown with `until`."""
-    if ladder not in LADDERS:
-        raise Fail(400, "bad_request", "ranked: race or showoff.")
+    if LADDER_ALIAS.get(ladder, ladder) not in LADDERS:      # (round UR: v2's showoff is the trick ladder)
+        raise Fail(400, "bad_request", "ranked: race or trick.")
     if not getattr(ARGS, "ranked_queue", False):    # round MM: behind --ranked-queue (the user's merge, 2026-12-16)
         raise Fail(503, "no_ranked", "Ranked search is off on this service.")
     if RECORDS is None or RM.season is None:
@@ -6939,7 +7197,8 @@ def ranked_search_group(accs, ladder):
     match with a duo needs 4 humans (to start, early or not, and at the go: the race server's min_humans); no unranked
     offer. If either leaves the search (or the service), the whole entry leaves (ranked_duo_split).
     @return the first rider's {"queue": ...}"""
-    if len(accs) == 1:
+    ladder = LADDER_ALIAS.get(ladder, ladder) if isinstance(ladder, str) else [LADDER_ALIAS.get(x, x) for x in ladder]
+    if len(accs) == 1:                          # (round UR: v2's showoff is the trick ladder)
         return ranked_search(accs[0], ladder)
     if len(accs) != 2 or accs[0] is accs[1]:
         raise Fail(400, "bad_request", "A ranked group is one rider or a duo.")
@@ -7097,9 +7356,7 @@ def ranked_season_json(db, srow):
     counts = {r[0]: r[1] for r in db.execute("SELECT ladder, COUNT(*) FROM ratings WHERE season = ? AND placed = 1 "
                                              "GROUP BY ladder", (srow["id"],))}
     return {"id": srow["id"], "label": srow["label"], "current": srow["ended_at"] is None,
-            "riders": {"race": counts.get("race", 0), "showoff": counts.get("showoff", 0)},
-            # round R4: the season's ranked gate (the website's "Ranked opens at level 5")
-            "ranked_level": int(season_params(srow["params"]).get("ranked_level") or RANKED_GATE)}
+            "riders": {lad: counts.get(lad, 0) for lad in LADDERS}}     # (round UR: no level gate, 19.4)
 
 
 def ranked_champions(db, lad, srow, p, hidden=frozenset()):
@@ -7111,11 +7368,11 @@ def ranked_champions(db, lad, srow, p, hidden=frozenset()):
 
 
 def ranked_ladder_state(db, aid, lad, srow, level, hidden=frozenset()):
-    """One ladder's block of the profile (RANKED.md 6.2): state locked (below the gate), unranked (no match this
-    season), placement or ranked, the rank's fields null until placed; champion_gate while the RP is at Champion's and
-    the gate closed (the label then Diamond I)."""
+    """One ladder's block of the profile (RANKED.md 6.2): state unranked (no match this season), placement or ranked
+    (round UR, 19.4: no level gate, no locked state), the rank's fields null until placed; champion_gate while the RP
+    is at Champion's and the gate closed (the label then Diamond I)."""
     srow = srow if srow is not None else ranked_season_row(db)
-    out = {"state": "locked" if level < ranked_gate() else "unranked", "placement": None, "matches": 0, "wins": 0,
+    out = {"state": "unranked", "placement": None, "matches": 0, "wins": 0,
            "tier": None, "division": None, "label": None, "rp": None, "in_division": None, "champion_place": None,
            "champion_gate": None, "peak": None}
     if srow is None:
@@ -7127,8 +7384,6 @@ def ranked_ladder_state(db, aid, lad, srow, level, hidden=frozenset()):
         return out
     need = placement_need(db, aid, p, {"ladder": lad, "carried_from": srow["carried_from"]})
     out.update(matches=r["matches"], wins=r["wins"], placement={"played": min(r["matches"], need), "of": need})
-    if out["state"] == "locked":
-        return out
     if not r["placed"]:
         out["state"] = "placement"
         return out
@@ -7159,8 +7414,9 @@ def ranked_block(db, acc, level, season):
     srow = ranked_season_row(db, season)
     sj = ranked_season_json(db, srow) if srow is not None else None
     hidden = frozenset(a.id for a in list(S.accounts.values()) if a.banned)
-    out = {"season": sj, "race": ranked_ladder_state(db, acc.id, "race", srow, level, hidden),
-           "showoff": ranked_ladder_state(db, acc.id, "showoff", srow, level, hidden), "seasons": []}
+    out = {"season": sj, "seasons": []}
+    for lad in LADDERS:
+        out[lad] = ranked_ladder_state(db, acc.id, lad, srow, level, hidden)
     mine = {}
     for r in db.execute("SELECT * FROM ratings WHERE account_id = ?", (acc.id,)):
         mine[(r["season"], r["ladder"])] = r
@@ -7184,7 +7440,8 @@ def ranked_ladder_json(ladder, season=None, viewer=None, page=1, limit=50, aroun
     first and numbered (a rider at Champion's RP behind a closed gate listed as Diamond I, below them); banned and
     deleted accounts left out; VIEWER's row `you`; AROUND (an account id) its row with two above and two below; `few`
     under 10 placed riders ("ranks among N riders"); round R4: `seasons`, every season oldest first (the website's
-    season chips). Never an account id."""
+    season chips). Never an account id. Round UR: v2's showoff reads the trick ladder (one release)."""
+    ladder = LADDER_ALIAS.get(ladder, ladder)
     if ladder not in LADDERS:
         raise Fail(404, "not_found", "No such ladder.")
     with LOCK:
@@ -7301,14 +7558,15 @@ def ranked_repeats(n=RANKED_REPEATS, season=None):
             if kind != "match" or r["run_key"] in voided:
                 continue
             riders = db.execute("SELECT * FROM race_riders WHERE run_key = ? ORDER BY slot", (r["run_key"],)).fetchall()
-            order = ranked_order(r["ranked"], riders)
-            key = (r["ranked"], frozenset(o[0] for o in order))
-            seq = tuple(sorted((o[2], o[0]) for o in order))
-            cur = runs.get(key)
-            if cur is not None and cur[0] == seq:
-                runs[key] = (seq, cur[1] + 1, max(cur[2], cur[1] + 1), r["ended_at"])
-            else:
-                runs[key] = (seq, 1, max(1, cur[2] if cur else 1), r["ended_at"])
+            heats = db.execute("SELECT * FROM race_heats WHERE run_key = ?", (r["run_key"],)).fetchall()
+            for _, order in ranked_results(r, riders, heats):     # (round UR: each heat of a series)
+                key = (r["ranked"], frozenset(o[0] for o in order))
+                seq = tuple(sorted((o[2], o[0]) for o in order))
+                cur = runs.get(key)
+                if cur is not None and cur[0] == seq:
+                    runs[key] = (seq, cur[1] + 1, max(cur[2], cur[1] + 1), r["ended_at"])
+                else:
+                    runs[key] = (seq, 1, max(1, cur[2] if cur else 1), r["ended_at"])
     for (lad, _), (seq, _, best, at) in sorted(runs.items(), key=lambda kv: (kv[0][0], -kv[1][2])):
         if best >= n:
             out.append((lad, [a for _, a in seq], best, at))
@@ -7461,7 +7719,8 @@ def ranked_self_test():  # noqa: C901
         track = {"pack": -1, "location": loc, "engine": "", "title": f"loc {loc}", "mode": mode}
         if fmt:
             track["format"] = fmt
-        rules = rules_default(track_event(track), fmt or "") if ranked == "showoff" else rules_default("race", "")
+        rules = rules_default(track_event(track), fmt or "") if ranked in ("showoff", "trick") else \
+            rules_default("race", "")
         r = Race(humans, track, None, rules, ranked, duos)
         r.dir = os.path.join(tmp, r.run_key)
         os.makedirs(r.dir, exist_ok=True)
@@ -7613,15 +7872,15 @@ def ranked_self_test():  # noqa: C901
               and {a.id for a in max(st, key=lambda x: len(x[0]))[0]} == {903, 904, 905, 906})
         st, _ = plan("race", [25] * 12, [1] * 12)
         check("12 as 6 + 6 at once", [(len(g), w) for g, w in st] == [(6, "six"), (6, "six")])
-        st, _ = plan("showoff", [25, 26], [1, 0])
+        st, _ = plan("trick", [25, 26], [1, 0])
         check("Showoff: a pair at once", [(len(g), w) for g, w in st] == [(2, "pair")])
-        st, _ = plan("showoff", [25, 26, 26], [3, 2, 1], online=4, opps={0: [901, 901, 901]})
-        st2, _ = plan("showoff", [25, 26], [3, 2], online=3, opps={0: [901, 901, 901]})
+        st, _ = plan("trick", [25, 26, 26], [3, 2, 1], online=4, opps={0: [901, 901, 901]})
+        st2, _ = plan("trick", [25, 26], [3, 2], online=3, opps={0: [901, 901, 901]})
         check("Showoff's rematch cap: with 4 online the same two not a 4th time; with 3 it can't be helped",
               [sorted(a.id for a in g) for g, _ in st] == [[900, 902]] and len(st2) == 1)
         RM.recent = {(Q[0].id, "race"): [0, 1], (Q[1].id, "race"): [14, 2]}
         check("the pool leaves out each rider's last 2 ranked courses (any when none is left)",
-              ranked_pool(Q[:2], "race") == [3, 4, 15, 16] and ranked_pool(Q[:1], "showoff", "bigair")
+              ranked_pool(Q[:2], "race") == [3, 4, 15, 16] and ranked_pool(Q[:1], "trick", "bigair")
               == list(EVENT_LOCATIONS["bigair"]))
         RM.recent = {(Q[0].id, "race"): [0, 1], (Q[1].id, "race"): [2, 3], (Q[2].id, "race"): [4, 14],
                      (Q[3].id, "race"): [15, 16]}
@@ -7660,7 +7919,8 @@ def ranked_self_test():  # noqa: C901
                             "dropin": False, "dropin_heats": False, "builds": set(), "min_humans": True})
         ARGS.exe = os.path.join(tmp, "no-such-exe")
         check("the season: alpha, open, gate 5", RM.season == "alpha" and ranked_gate() == 5)
-        check("below the gate: locked", profile_json(F, None)["ranked"]["race"]["state"] == "locked")
+        check("below the queue's gate: the profile unranked (round UR: no locked state)",
+              profile_json(F, None)["ranked"]["race"]["state"] == "unranked")
         try:
             ranked_search(F, "race")
             check("a search below the gate: 403 locked", False)
@@ -7691,8 +7951,8 @@ def ranked_self_test():  # noqa: C901
                                     (r1.run_key,)).fetchone()
             xpm = RECORDS.db.execute("SELECT xp FROM xp_events WHERE run_key = ? AND account_id = ? AND reason = "
                                      "'match'", (r1.run_key, A.id)).fetchone()
-        check("races: ranked, season, rated; XP x1.25 (3 humans: 50 x 1.2 x 1.25)",
-              tuple(rr) == ("race", "alpha", "ok") and xpm[0] == 75)
+        check("races: ranked, season, rated; XP as any match (round UR: 3 humans: 50 x 1.2)",
+              tuple(rr) == ("race", "alpha", "ok") and xpm[0] == 60)
         check("no Race Again vote after a ranked match; every human back in the hub",
               not r1.vote_open and all(a.race is None for a in (A, B, C)))
         # the bot's share: 29 s rides its own result, 31 s counts as leaving (tied last, a leave's cooldown)
@@ -7740,14 +8000,14 @@ def ranked_self_test():  # noqa: C901
               set(e6) == {B.id, C.id, D.id} and res6[B.id]["ranked"]["rated"] is True and ns6 == 1
               and tuple(pa6) == ("no_show", -20, 300) and rating(A)["rp"] == rp_a - 20
               and row_of(res6[B.id], A)["ladder"] == {"no_show": True, "change": -20, "rp": rp_a - 20})
-        # round R5C: the no-show is no human for the others' XP: 3 humans (x1.2 x1.25), B beat 2 (C, D), not 3
+        # round R5C: the no-show is no human for the others' XP: 3 humans (x1.2), B beat 2 (C, D), not 3
         with RECORDS.mu:
             xb6 = {x[0]: x[1] for x in RECORDS.db.execute("SELECT reason, xp FROM xp_events WHERE run_key = ? AND "
                                                           "account_id = ?", (r6.run_key, B.id))}
             xa6 = RECORDS.db.execute("SELECT COUNT(*) FROM xp_events WHERE run_key = ? AND account_id = ?",
                                      (r6.run_key, A.id)).fetchone()[0]
-        check("a no-show in a 4-human Race: no human in the others' XP (x1.2 x1.25; B beat 2) and no XP of its own",
-              xb6.get("ride") == 100 and xb6.get("beat") == 30 and xb6.get("win") == 25 and xb6.get("match") == 75
+        check("a no-show in a 4-human Race: no human in the others' XP (x1.2; B beat 2) and no XP of its own",
+              xb6.get("ride") == 80 and xb6.get("beat") == 24 and xb6.get("win") == 20 and xb6.get("match") == 60
               and xa6 == 0)
         # a 3-human Race with a no-show: called off, the others back at the front of the queue with their wait
         E.events = queue.Queue()
@@ -7781,7 +8041,7 @@ def ranked_self_test():  # noqa: C901
                        joined={B.id: 50.0})
         check("a Showoff with a no-show: called off, the other back in the Showoff queue",
               r8.results["outcome"] == "called_off" and [a.name for a, _ in S.queue] == ["Rank_B"]
-              and B.queue_key == ("ranked", "", "showoff"))
+              and B.queue_key == ("ranked", "", "trick"))
         S.queue[:] = []
         B.ticket = None
         r9, _ = run([B, C], 5, show(5000, 3000), ranked="showoff", mode=1, fmt="showoff")
@@ -7792,7 +8052,7 @@ def ranked_self_test():  # noqa: C901
               (e9[B.id]["outcome"], e9[C.id]["outcome"]) == ("win", "loss")
               and (e10[B.id]["outcome"], e10[C.id]["outcome"]) == ("win", "loss")
               and (e11[B.id]["place"], e11[C.id]["place"], e11[B.id]["outcome"]) == (1, 1, "draw")
-              and rating(B, "showoff")["matches"] == 3 and rating(B, "showoff")["wins"] == 2)
+              and rating(B, "trick")["matches"] == 3 and rating(B, "trick")["wins"] == 2)
         # 4. a replay of unchanged inputs gives the live numbers
         live = snap()
         say = []
@@ -7820,10 +8080,10 @@ def ranked_self_test():  # noqa: C901
         # 6. the reads: the profile's ranks, the ladder, the internal mirror; repeats
         pj = profile_json(A, B.id)
         rk = pj["ranked"]["race"]
-        check("profile: placed A's race ladder (label, rp, division, placement 5/5, peak), showoff unranked",
+        check("profile: placed A's race ladder (label, rp, division, placement 5/5, peak), trick unranked",
               rk["state"] == "ranked" and rk["rp"] == rating(A)["rp"] and rk["placement"] == {"played": 5, "of": 5}
               and rk["label"] == rank_label(rk["rp"], P0) and rk["peak"]["rp"] >= rk["rp"]
-              and pj["ranked"]["showoff"]["state"] == "unranked" and pj["ranked"]["season"]["riders"]["race"] == 4)
+              and pj["ranked"]["trick"]["state"] == "unranked" and pj["ranked"]["season"]["riders"]["race"] == 4)
         rev = RECORDS.db.execute("SELECT run_key, rp1 - rp0, rp_place, rp_catch_up, account_id FROM rating_events "
                                 "WHERE rp0 IS NOT NULL AND rp1 IS NOT NULL ORDER BY at DESC, id DESC LIMIT 1"
                                 ).fetchone()
@@ -7839,10 +8099,10 @@ def ranked_self_test():  # noqa: C901
               and (line[0]["rp_change"], line[0]["rp_place"], line[0]["rp_catch_up"]) == tuple(rev[1:4])
               and cdj is not None and cdj["reason"] == "left")
         pb_ = profile_json(B, None)
-        check("profile: a placing rider (Showoff 3 of 5)", pb_["ranked"]["showoff"]["state"] == "placement"
-              and pb_["ranked"]["showoff"]["placement"] == {"played": 3, "of": 5})
+        check("profile: a placing rider (Showoff 3 of 5)", pb_["ranked"]["trick"]["state"] == "placement"
+              and pb_["ranked"]["trick"]["placement"] == {"played": 3, "of": 5})
         pl_ = sorted(x["placement"]["played"] for x in profile_json(B, B.id, private=True)["recent"]
-                     if x["ranked"] == "showoff" and x["placement"] is not None and x["placement"]["of"] == 5)
+                     if x["ranked"] == "trick" and x["placement"] is not None and x["placement"]["of"] == 5)
         pa_ = [x for x in own["recent"] if x["ranked"] and x["rp_change"] is not None]
         check("profile: the recent placement matches' numbers (round R5A: Placement 1-3 / 5; none on rated ones)",
               pl_ == [1, 2, 3] and pa_ and all(x["placement"] is None for x in pa_))
@@ -8148,6 +8408,342 @@ def ranked_self_test():  # noqa: C901
     return 1 if fails else 0
 
 
+def rated_self_test():  # noqa: C901
+    """Round UR (RANKED.md 19): every match of 2 or more humans rated, made-up riders and server logs on temporary
+    files. A private lobby's race rated (XP as any match); a heats series rated heat by heat, a rider who joined in
+    heat 2 rated for heat 2 only; Free Ride, a solo race, a race ended by the host unrated; the gap rule (a 95 %
+    favourite's win +5 at most); the lobby guard (a pair's 6th lobby result in a day out for that pair only: alone,
+    and beside a third rider; Quick Match unlimited; the next day counts again); a leaver rated last; Quick Match's
+    cooldown from the second leave in 24 h (a lobby's leave none); a no-show unrated with no RP lost and a leave
+    toward the cooldown; the ranked queue's search 503 no_ranked without --ranked-queue; v2's showoff read as trick;
+    the live numbers equal to a replay; the backfill of a file from before v3 (once); the schema's migration (heat, the
+    rename)."""
+    global S, RECORDS, SERVER_KEYS
+    import io
+    import types
+    S = State()
+    saved = (ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.test_force_event, ARGS.rate, ARGS.crash_dir,
+             ARGS.exe, ARGS.runs, getattr(ARGS, "ranked_queue", False), dict(SERVER_KEYS))
+    ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.test_force_event = None, "", "", False, None
+    ARGS.rate, ARGS.crash_dir, ARGS.ranked_queue = (1000.0, 1000.0), "", False
+    tmp = tempfile.mkdtemp(prefix="ssx3_rated_test_")
+    ARGS.runs = os.path.join(tmp, "runs")
+    out, real, real_time = io.StringIO(), sys.stdout, time.time
+    day0 = (xp_day(FIXTURE_T0) + 1) * 86400 + XP_DAY_OFFSET + 3600      # an hour into an XP day
+    clock = [float(day0)]
+    fails = []
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    accs = []
+    for i, name in enumerate(["Rated_A", "Rated_B", "Rated_C", "Rated_D", "Rated_E"]):
+        a = Account(9400001 + i, name, "email")
+        a.name_set, a.created = True, clock[0]
+        S.accounts[a.id] = a
+        accs.append(a)
+    A, B, C, D, E = accs
+    build = "[build] ALPHA 0.9.0 (0123abcd), build id 0.9.0-alpha+0123abcd\n"
+
+    def lines(order, h, bot=None, ns=(), heat=1, tick=9000, idle0=()):
+        """One heat's crossings and riding line: ORDER the slots by finish (humans and AI), H humans."""
+        bot = bot or {}
+        text = "".join(f"[net] server: slot {s} crossed the finish line at race tick {tick - 2000 + 100 * k} (the "
+                       f"player driving; the bot drove 0 ticks)\n" for k, s in enumerate(order) if s not in ns)
+        return text + (f"[net] server: heat {heat} riding (slot: ride ms, bot ms, idle ms, the bot at the end) to "
+                       f"race tick {tick}, the race's end: " + "; ".join(
+                           f"{s}: {0 if s in ns or s in idle0 else 200000}, "
+                           f"{179500 if s in ns or s in idle0 else bot.get(s, 0)}, 0, {int(s in ns)}"
+                           for s in range(h)) + "\n")
+
+    def standings(order, fin=None):
+        fin = set(order) if fin is None else set(fin)
+        place = {s: k + 1 for k, s in enumerate(order)}
+        return ("[race] race 1 standings (rider: place, final score): " + "; ".join(
+            f"{s}: place {place[s]}, score {7000 + 100 * place[s]}{'' if s in fin else ' (did not finish)'}"
+            for s in sorted(order)) + "\n" + "[race] race 1 characters (rider: character): "
+            + "; ".join(f"{s}: {s}" for s in sorted(order)) + "\n")
+
+    def race_log(h, order, bot=None, ns=(), ended=False):
+        text = "".join(f"[net] server: slot {s}: no player at the go, a no-show (none connected)\n" for s in ns)
+        text += lines(order, h, bot, ns) + standings(order)
+        return text + ("[net] server: the match was ended by the host\n" if ended else "")
+
+    def run(humans, loc, text, lobby=True, event_mode=0, rules=None, minutes=5):
+        track = {"pack": -1, "location": loc, "engine": "", "title": f"loc {loc}", "mode": event_mode}
+        lb = types.SimpleNamespace(code="RATEDX", host=humans[0], settings={"empty_slots": 0}) if lobby else None
+        r = Race(humans, track, lb, rules)
+        r.dir = os.path.join(tmp, r.run_key)
+        os.makedirs(r.dir, exist_ok=True)
+        r.log_path = os.path.join(r.dir, "server.log")
+        with open(r.log_path, "w") as f:
+            f.write(build + text)
+        r.proc = None
+        for a in humans:
+            a.race, a.events = r, queue.Queue()
+        r.records_start()
+        clock[0] += minutes * 60
+        r.finish()
+        clock[0] += 60
+        got = {}
+        for a in humans:
+            while not a.events.empty():
+                kind, data = a.events.get()
+                if kind == "race.results":
+                    got[a.id] = data["results"]
+            a.events, a.race = None, None
+        return r, got
+
+    def evs(r):
+        with RECORDS.mu:
+            return [dict(x) for x in RECORDS.db.execute("SELECT * FROM rating_events WHERE run_key = ? ORDER BY heat, "
+                                                        "slot", (r.run_key,))]
+
+    def rating(acc, lad="race"):
+        with RECORDS.mu:
+            x = RECORDS.db.execute("SELECT * FROM ratings WHERE account_id = ? AND ladder = ? AND season = 'alpha'",
+                                   (acc.id, lad)).fetchone()
+        return dict(x) if x else None
+
+    def race_row(r):
+        with RECORDS.mu:
+            return dict(RECORDS.db.execute("SELECT * FROM races WHERE run_key = ?", (r.run_key,)).fetchone())
+
+    def pens(acc):
+        with RECORDS.mu:
+            return [dict(x) for x in RECORDS.db.execute("SELECT * FROM penalties WHERE account_id = ? ORDER BY id",
+                                                        (acc.id,))]
+
+    sys.stdout = out
+    time.time = lambda: clock[0]
+    timer, Race.vote_timer = Race.vote_timer, lambda self: None     # (Quick Match's vote: no timer thread)
+    try:
+        check("rated_ladder: race, Marathon and packs race; trick events; Free Ride and a test race none",
+              [rated_ladder(e) for e in ("race", "peakrace", "slopestyle", "bigair", "superpipe", "bcjam", "peakjam",
+                                         "freeride")] == ["race"] * 2 + ["trick"] * 5 + [""]
+              and rated_ladder("race", XP_TEST_RACE + " (--test-force-event)") == "")
+        RECORDS = Records(os.path.join(tmp, "results.db"), "alpha")
+        ranked_mem_load()
+        SERVER_KEYS.clear()
+        SERVER_KEYS.update({"ol1a": True, "jam": True, "jam_two": False, "ubers": False, "tracks": False,
+                            "dropin": False, "dropin_heats": False, "builds": set(), "min_humans": True})
+        # 1. a private lobby's race: rated, its descriptor's min_humans 1, XP as any match
+        r1, res1 = run([A, B], 0, race_log(2, [1, 0, 2, 3, 4, 5]))
+        e1 = evs(r1)
+        with RECORDS.mu:
+            xpm = RECORDS.db.execute("SELECT xp FROM xp_events WHERE run_key = ? AND reason = 'match' AND account_id "
+                                     "= ?", (r1.run_key, A.id)).fetchone()
+        check("a private lobby's race rated (B first), min_humans 1, XP x1.1 only",
+              race_row(r1)["ranked"] == "race" and race_row(r1)["rated"] == "ok" and r1.min_humans == 1
+              and [(x["account_id"], x["place"], x["heat"]) for x in e1] == [(A.id, 2, 0), (B.id, 1, 0)]
+              and res1[A.id]["ranked"]["rated"] is True and xpm[0] == 55
+              and "min_humans 1" in r1.descriptor())
+        # 2. a heats series: each heat its own result; D joined in heat 2 (the bot rode its heat 1)
+        heat = ("[match] heat 1 of 2 over at race tick 9000: 0: place 1, time 6000, dnf 0; 1: place 2, time 6100, "
+                "dnf 0; 2: place 3, time 6200, dnf 0\n" + lines([0, 1, 2], 3, idle0=(2,), heat=1)
+                + "[match] heat 2 of 2 over at race tick 19000: 0: place 3, time 6300, dnf 0; 1: place 2, time 6100, "
+                "dnf 0; 2: place 1, time 6000, dnf 0\n" + lines([2, 1, 0], 3, heat=2, tick=19000)
+                + standings([1, 0, 2]))
+        r2, res2 = run([A, B, D], 0, heat, rules=dict(rules_default("race", ""), heats=2), minutes=10)
+        e2 = evs(r2)
+        check("heats: heat 1 rates A and B (D's bot rode it), heat 2 A, B and D; D one match",
+              [(x["heat"], x["account_id"], x["place"]) for x in e2]
+              == [(1, A.id, 1), (1, B.id, 2), (2, A.id, 3), (2, B.id, 2), (2, D.id, 1)]
+              and rating(D)["matches"] == 1 and rating(A)["matches"] == 3)
+        with RECORDS.mu:
+            xd = RECORDS.db.execute("SELECT heat, reason FROM xp_events WHERE run_key = ? AND account_id = ? AND "
+                                    "reason = 'ride'", (r2.run_key, D.id)).fetchall()
+        check("heats: D's heat 2 paid (no leave for the bot's heat 1)", [tuple(x) for x in xd] == [(2, "ride")])
+        # 3. not rated: Free Ride, solo, the host's end
+        r3, res3 = run([A, B], 0, race_log(2, [0, 1]), event_mode=4,
+                       rules=rules_default("freeride", ""))
+        r4, res4 = run([C], 0, race_log(1, [0, 1, 2, 3, 4, 5]))
+        r5, res5 = run([A, B], 0, race_log(2, [0, 1, 2, 3, 4, 5], ended=True))
+        check("not rated: Free Ride (no ladder), solo (no ladder), ended by the host (why, ranked cleared)",
+              r3.ladder == "" and race_row(r3)["ranked"] is None and "ranked" not in (res3.get(A.id) or {})
+              and r4.ladder == "" and race_row(r4)["ranked"] is None and r4.min_humans == 0
+              and race_row(r5)["ranked"] is None and res5[A.id]["ranked"]["rated"] is False
+              and res5[A.id]["ranked"]["why"] == "ended by the host" and not evs(r3) + evs(r4) + evs(r5))
+        # 4. the lobby guard: A and B's lobby results today: r1, heats 1 and 2 of r2 (3); two more count (5)
+        p = season_params(None)
+        for k in range(2):
+            run([A, B], 2 + k, race_log(2, [0, 1, 2, 3, 4, 5]))
+        r7, res7 = run([A, B], 4, race_log(2, [0, 1, 2, 3, 4, 5]))
+        check("the guard: the pair's 6th lobby result today not rated (both alone: the day's limit)",
+              not evs(r7) and res7[A.id]["ranked"]["rated"] is False and res7[A.id]["ranked"]["why"]
+              == "the day's limit" and race_row(r7)["rated"] == "ok")
+        r8, res8 = run([A, B, C], 5, race_log(3, [2, 0, 1, 3, 4, 5]))
+        e8 = {x["account_id"]: x for x in evs(r8)}
+        pa = wl_win((e8[A.id]["mu0"], e8[A.id]["sigma0"]), (e8[C.id]["mu0"], e8[C.id]["sigma0"]), p)
+        pb = wl_win((e8[B.id]["mu0"], e8[B.id]["sigma0"]), (e8[C.id]["mu0"], e8[C.id]["sigma0"]), p)
+        pc = [wl_win((e8[C.id]["mu0"], e8[C.id]["sigma0"]), (e8[o.id]["mu0"], e8[o.id]["sigma0"]), p) for o in (A, B)]
+        check("the guard beside a third: A and B each rated against C only (e), C against both",
+              set(e8) == {A.id, B.id, C.id} and abs(e8[A.id]["expected"] - (2 * pa - 1)) < 1e-12
+              and abs(e8[B.id]["expected"] - (2 * pb - 1)) < 1e-12
+              and abs(e8[C.id]["expected"] - sum(2 * v - 1 for v in pc) / 2) < 1e-12)
+        r9, _ = run([A, B], 0, race_log(2, [0, 1, 2, 3, 4, 5]), lobby=False)
+        check("Quick Match has no guard: the same pair rated", len(evs(r9)) == 2)
+        clock[0] = day0 + 86400 + 60
+        r10, _ = run([A, B], 0, race_log(2, [1, 0, 2, 3, 4, 5]))
+        check("the next day the pair counts again", len(evs(r10)) == 2)
+        # 5. leaving: rated last; Quick Match's cooldown from the second leave in 24 h; a lobby's none
+        n0 = len(pens(C))
+        r11, _ = run([A, B, C], 0, race_log(3, [2, 0, 1, 3, 4, 5], bot={2: 31000}), lobby=False)
+        e11 = {x["account_id"]: x for x in evs(r11)}
+        p1 = pens(C)
+        qm_cooldown_check([C])
+        check("a leaver (the bot's share) rated last; a first Quick Match leave: no cooldown",
+              e11[C.id]["place"] == 3 and e11[C.id]["outcome"] == "left" and len(p1) == n0 + 1
+              and p1[-1]["kind"] == "leave" and p1[-1]["until"] == p1[-1]["at"] and p1[-1]["rp"] == 0)
+        r12, _ = run([A, B, C], 1, race_log(3, [2, 0, 1, 3, 4, 5], bot={2: 31000}))
+        check("a lobby's leave: rated last, no penalty", {x["account_id"]: x for x in evs(r12)}[C.id]["place"] == 3
+              and len(pens(C)) == n0 + 1)
+        run([A, B, C], 2, race_log(3, [2, 0, 1, 3, 4, 5], bot={2: 31000}), lobby=False)
+        p2 = pens(C)
+        try:
+            qm_cooldown_check([C])
+            refused = None
+        except Fail as f:
+            refused = f
+        try:
+            qm_cooldown_check([A, C])
+            party = None
+        except Fail as f:
+            party = f
+        check("the second Quick Match leave in 24 h: 5 min; the search refused (409 cooldown, until); a party's "
+              "member named without its end", p2[-1]["until"] - p2[-1]["at"] == 300 and refused is not None
+              and refused.status == 409 and refused.word == "cooldown" and "until" in (refused.extra or {})
+              and party is not None and party.word == "party_cooldown")
+        # 6. a replay gives the live numbers
+        with RECORDS.mu:
+            states, revs = ranked_run(RECORDS.db, "alpha")
+            live = {(r["account_id"], r["ladder"]): r for r in RECORDS.db.execute("SELECT * FROM ratings WHERE "
+                                                                                 "season = 'alpha'")}
+            nev = RECORDS.db.execute("SELECT COUNT(*) FROM rating_events WHERE season = 'alpha'").fetchone()[0]
+        same = all(abs(states[k].mu - v["mu"]) < 1e-9 and abs(states[k].sigma - v["sigma"]) < 1e-9
+                   and states[k].rp == v["rp"] and states[k].matches == v["matches"]
+                   for k, v in live.items())
+        check(f"a replay equals the live ratings and events ({len(revs)} events)", same and len(revs) == nev
+              and set(states) == set(live))
+        # 7. the gap rule: E placed far above C (P >= 0.95 in a 1v1): E's win +5 at most; C's loss as 3.3
+        with RECORDS.mu, RECORDS.tx():
+            for acc, mu, rp in ((E, 41.0, 1300), (C, 20.0, 450)):
+                RECORDS.db.execute("INSERT OR REPLACE INTO ratings VALUES (?, 'race', 'alpha', ?, 1.5, ?, 1, 9, 0, 0, "
+                                   "?, ?, ?)", (acc.id, mu, rp, rp, clock[0], clock[0]))
+        p = season_params(None)
+        pw = wl_win((41.0, 1.5), (20.0, 1.5), p)
+        r6, res6 = run([E, C], 1, race_log(2, [0, 1, 2, 3, 4, 5]), lobby=False)
+        x6 = {x["account_id"]: x for x in evs(r6)}
+        free = rp_points(1300, 1.0, 2 * pw - 1, 2, rp_target(x6[E.id]["mu1"], x6[E.id]["sigma1"], p), p, True,
+                         False)[0]
+        check(f"the gap rule: P {pw:.3f} >= 0.95, E's win {x6[E.id]['rp1'] - 1300:+d} (uncapped {free:+d}); C's "
+              f"loss as 3.3", pw >= 0.95 and x6[E.id]["rp1"] - 1300 == min(5, free) and free > 5
+              and x6[C.id]["rp1"] - 450 == rp_points(450, -1.0, 1 - 2 * pw, 2, rp_target(
+                  x6[C.id]["mu1"], x6[C.id]["sigma1"], p), p, False, True)[0])
+        check("the gap rule's unit: capped drops the +3 floor", rp_points(1300, 1.0, 0.9, 2, 0.0, p, True, False,
+                                                                          True)[0] < 3
+              and rp_points(1300, 1.0, 0.9, 2, 0.0, p, True, False)[0] == 3)
+        # 8. a Quick Match no-show: unrated, no RP lost, a leave toward the cooldown (the third: 15 min)
+        with RECORDS.mu, RECORDS.tx():
+            RECORDS.db.execute("UPDATE ratings SET placed = 1, rp = 450 WHERE account_id = ? AND ladder = 'race'",
+                               (C.id,))
+        before = rating(C)
+        r13, res13 = run([A, B, C], 3, race_log(3, [0, 1, 2, 3, 4, 5], ns=(2,)), lobby=False)
+        p3 = pens(C)
+        check("a Quick Match no-show: unrated, no RP lost (no -20), a penalty toward the cooldown (15 min)",
+              C.id not in {x["account_id"] for x in evs(r13)} and rating(C)["rp"] == before["rp"] == 450
+              and rating(C)["mu"] == before["mu"] and p3[-1]["kind"] == "no_show" and p3[-1]["rp"] == 0
+              and p3[-1]["until"] - p3[-1]["at"] == 900 and len(evs(r13)) == 2
+              and row_of_slot(res13[A.id], 2).get("ladder") == {"no_show": True, "change": None, "rp": None})
+        # 9. the ranked queue off; v2's showoff read as trick
+        try:
+            ranked_search(A, "race")
+            off = None
+        except Fail as f:
+            off = f
+        check("without --ranked-queue a ranked search answers 503 no_ranked", off is not None
+              and off.status == 503 and off.word == "no_ranked")
+        ARGS.ranked_queue = True
+        q_next = next_unlock(1)
+        ARGS.ranked_queue = False
+        check("the next unlock: Ranked at level 5 only with the queue (else the level's own)",
+              q_next["kind"] == "ranked" and next_unlock(1)["kind"] != "ranked"
+              and all(next_unlock(lv) is None or next_unlock(lv)["kind"] != "ranked" for lv in range(1, 5)))
+        check("v2's showoff ladder read as trick", ranked_ladder_json("showoff")["ladder"] == "trick"
+              and set(profile_json(A, None)["ranked"]) == {"season", "seasons", "race", "trick"})
+        RECORDS.db.close()
+        # 10. the backfill: a file from before v3 (no ladders): its 2+ human matches rated once
+        RECORDS = Records(os.path.join(tmp, "old.db"), "alpha")
+        with RECORDS.mu, RECORDS.tx():
+            db = RECORDS.db
+            db.execute("DELETE FROM meta WHERE key = 'ranked_backfill'")
+            for k in range(6):
+                rk = f"old{k}"
+                db.execute("INSERT INTO races (run_key, started_at, ended_at, outcome, pack, location, event, format, "
+                           "from_lobby, humans, ai, heats, epoch) VALUES (?, ?, ?, 'finished', -1, 0, ?, '', 1, 2, 4, "
+                           "1, 'alpha')", (rk, day0 + 600 * k, day0 + 600 * k + 300, "freeride" if k == 5 else "race"))
+                for s, acc in enumerate((A, B)):
+                    db.execute("INSERT INTO race_riders (run_key, slot, account_id, name_at_time, character, place, "
+                               "finished, dnf, auto, time_ms, score) VALUES (?, ?, ?, ?, 0, ?, 1, 0, 0, 100000, -1)",
+                               (rk, s, acc.id, acc.name, 1 + (s + k) % 2))
+        n1, n2 = ranked_backfill(RECORDS), ranked_backfill(RECORDS)
+        with RECORDS.mu:
+            got = {r["account_id"]: dict(r) for r in RECORDS.db.execute("SELECT * FROM ratings WHERE ladder = 'race'")}
+        check("the backfill: 5 past races rated (Free Ride not), once; both riders placed at their 5th",
+              n1 == 5 and n2 == 0 and got[A.id]["matches"] == 5 and got[A.id]["placed"] == 1
+              and got[B.id]["placed"] == 1)
+        RECORDS.db.close()
+        # 11. the migration: rating_events without heat, v2's showoff ladder
+        import sqlite3
+        old = os.path.join(tmp, "v2.db")
+        RECORDS = Records(old, "alpha")
+        RECORDS.db.executescript("DROP TABLE rating_events; CREATE TABLE rating_events (id INTEGER PRIMARY KEY "
+                                 "AUTOINCREMENT, run_key TEXT NOT NULL, ladder TEXT NOT NULL, season TEXT NOT NULL, "
+                                 "account_id INTEGER NOT NULL, slot INTEGER NOT NULL, place INTEGER NOT NULL, humans "
+                                 "INTEGER NOT NULL, outcome TEXT NOT NULL, mu0 REAL, sigma0 REAL, mu1 REAL, sigma1 "
+                                 "REAL, rp0 INTEGER, rp1 INTEGER, expected REAL, rp_place INTEGER, rp_catch_up "
+                                 "INTEGER, at REAL NOT NULL, UNIQUE (run_key, account_id)); INSERT INTO rating_events "
+                                 "(run_key, ladder, season, account_id, slot, place, humans, outcome, at) VALUES "
+                                 "('x', 'showoff', 'alpha', 1, 0, 1, 2, 'win', 1.0); INSERT INTO ratings VALUES (1, "
+                                 "'showoff', 'alpha', 25, 8, 0, 0, 1, 1, 1, NULL, NULL, 1.0);")
+        RECORDS.db.close()
+        RECORDS = Records(old, "alpha")
+        with RECORDS.mu:
+            cols = [c[1] for c in RECORDS.db.execute("PRAGMA table_info(rating_events)")]
+            lads = {r[0] for r in RECORDS.db.execute("SELECT ladder FROM ratings UNION SELECT ladder FROM "
+                                                     "rating_events")}
+        check("the migration: rating_events.heat added, showoff renamed trick", "heat" in cols and lads == {"trick"})
+        RECORDS.db.close()
+        del sqlite3
+    except Exception as e:                      # (a test's own bug: reported, not a traceback)
+        import traceback
+        fails.append(f"{type(e).__name__}: {e} ({traceback.format_exc().strip().splitlines()[-3].strip()})")
+    finally:
+        sys.stdout, time.time, Race.vote_timer = real, real_time, timer
+        RECORDS = None
+        (ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.test_force_event, ARGS.rate, ARGS.crash_dir,
+         ARGS.exe, ARGS.runs, ARGS.ranked_queue, keys) = saved
+        SERVER_KEYS.clear()
+        SERVER_KEYS.update(keys)
+        RM.__init__()
+        shutil.rmtree(tmp, ignore_errors=True)
+    for f in fails:
+        print("rated self-test FAILED:", f)
+    if fails:
+        print(out.getvalue()[-3000:])
+    print(f"rated self-test: {'OK' if not fails else 'FAILED'} (v3: a private lobby rated, heats each rated, Free Ride "
+          "/ solo / the host's end unrated, the gap rule, the lobby guard, leaving, Quick Match's cooldown from the "
+          "second leave, a no-show, --ranked-queue off, showoff read as trick, the replay, the backfill, the "
+          "migration)")
+    return 1 if fails else 0
+
+
+def row_of_slot(results, slot):
+    """race.results' rider row of SLOT ({} when none)."""
+    return next((r for r in results.get("riders", []) if r.get("slot") == slot), {})
+
+
 # Round R2's self-test: a stand-in race server for the loopback season (no game: it reads the descriptor, says it
 # listens, and ends the race at once in an order its seed picks, with the lines pc/net writes).
 FAKE_RANKED_SERVER = r'''
@@ -8384,7 +8980,8 @@ def xp_self_test():
                      ended=True)
         check("a match the host ended: its minutes, no finish, beat, win or match lines",
               set(lines(rend, D)) == {("ride", 1)} and lines(rend, D)[("ride", 1)] == xp_round(30 * 1.1))
-        # 5. the rules on their own: a test race, ranked x1.25, nothing for a crashed race
+        # 5. the rules on their own: a test race, a rated match paid as any (round UR: v2's ranked x1.25 dropped),
+        # nothing for a crashed race
         base = {"run_key": "k", "outcome": "finished", "board_why": "", "humans": 2, "ranked": None, "event": "race",
                 "started_at": 1000.0, "ended_at": 1330.0, "board": "race-ara1"}
         rws = [{"slot": 0, "account_id": 1, "auto": 0, "left_match": None, "finished": 1, "place": 1, "ride_ms": None},
@@ -8392,10 +8989,10 @@ def xp_self_test():
         plain = sum(e["xp"] for e in xp_race(base, rws, [], {}) if e["account_id"] == 1 and e["reason"] == "ride")
         ranked = sum(e["xp"] for e in xp_race(dict(base, ranked="race"), rws, [], {}) if e["account_id"] == 1
                      and e["reason"] == "ride")
-        check("rules: a test race nothing, a crashed race nothing, ranked x1.25, 5 min less 30 s of loading",
+        check("rules: a test race nothing, a crashed race nothing, a rated match x1, 5 min less 30 s of loading",
               xp_race(dict(base, board_why="a test race (--test-force-event)"), rws, [], {}) == []
               and xp_race(dict(base, outcome="crashed"), rws, [], {}) == []
-              and plain == xp_round(20 * 5 * 1.1) and ranked == xp_round(20 * 5 * 1.1 * 1.25))
+              and plain == xp_round(20 * 5 * 1.1) and ranked == plain)
         # 6. --xp-rebuild: the same events again from the tables (live rank-ups, voids applied)
         with RECORDS.mu:
             before = RECORDS.db.execute("SELECT account_id, run_key, heat, reason, xp FROM xp_events ORDER BY "
@@ -8450,10 +9047,11 @@ def xp_self_test():
         check("profile: another rider's level only (no XP numbers), no private part",
               d["level"] == {"level": level_of(total(A))[0]} and "private" not in d and '"xp"' not in raw
               and "into_level" not in raw)
-        check("profile: the records and the ranks (R1: locked below level 5, unranked from it)",
+        check("profile: the records and the ranks (round UR: no level gate, never locked)",
               d["records"]["total"] >= 1 and d["records"]["top"][0]["board"] == "race-ara1"
-              and d["ranked"]["season"]["id"] == "alpha" and d["ranked"]["race"]["state"] in ("locked", "unranked")
-              and d["ranked"]["race"]["state"] == ("locked" if level_of(total(A))[0] < RANKED_GATE else "unranked"))
+              and d["ranked"]["season"]["id"] == "alpha"
+              and d["ranked"]["race"]["state"] in ("unranked", "placement", "ranked")
+              and set(d["ranked"]) == {"season", "seasons", "race", "trick"})
         st2, _, _, _ = call("/v1/riders/rider_a/profile", etag=hd.get("ETag", ""))
         check("profile: the ETag (304)", st2 == 304)
         st, d, hd, raw = call("/v1/riders/Rider_A/profile", tok_b)
@@ -10543,15 +11141,16 @@ def party_queue(pt, acc, body):
     if picks:
         keys, ranked = queue_request(body)
         lads = [k[2] for k in keys] if ranked else []
-        ranked = "showoff" if "showoff" in lads else "race" if lads else ""
+        ranked = "trick" if "trick" in lads else "race" if lads else ""
     else:
         ranked = str(body.get("ranked") or "")
-    if ranked == "showoff":
+        ranked = LADDER_ALIAS.get(ranked, ranked)   # (round UR: v2's showoff is the trick ladder)
+    if ranked == "trick":
         raise Fail(409, "party", PARTY_WORDS["solo"])
     if ranked and pt.size() > 2:
         raise Fail(409, "party", PARTY_WORDS["duos"])
     if ranked and ranked not in LADDERS:
-        raise Fail(400, "bad_request", "ranked: race or showoff.")
+        raise Fail(400, "bad_request", "ranked: race or trick.")
     party_move_check(pt)
     riders_of(body, acc)
     if ranked:
@@ -10570,6 +11169,7 @@ def party_queue(pt, acc, body):
         raise Fail(409, "party", PARTY_WORDS["showoff"])
     if any(k[1] == "jam" for k in keys) and not server_keys()["jam"]:
         raise Fail(409, "not_allowed", "Jam is not available on this race server yet: pick Showoff.")
+    qm_cooldown_check([acc] + [a for a in pt.accs() if a is not acc])      # round UR (RANKED.md 19.3)
     if acc.ticket and set(qkeys(acc)) == set(keys):
         return {"queue": queue_json(acc)}
     party_stop_search(pt, f"{acc.name} started another search")
@@ -10598,7 +11198,8 @@ def queue_request(body):
     picks = body.get("picks")
     if picks is None:
         if body.get("ranked"):
-            return [("ranked", "", str(body["ranked"]))], True
+            lad = str(body["ranked"])
+            return [("ranked", "", LADDER_ALIAS.get(lad, lad))], True       # (round UR: showoff read as trick)
         return [queue_event_key(body)], False
     if not isinstance(picks, list) or not 1 <= len(picks) <= QUEUE_PICKS_MAX \
             or not all(isinstance(x, dict) for x in picks):
@@ -10609,9 +11210,10 @@ def queue_request(body):
     keys = []
     for x in picks:
         if x.get("ranked"):
-            if not isinstance(x["ranked"], str) or x["ranked"] not in LADDERS:
-                raise Fail(400, "bad_request", "ranked: race or showoff.")
-            k = ("ranked", "", x["ranked"])
+            lad = LADDER_ALIAS.get(x["ranked"], x["ranked"]) if isinstance(x["ranked"], str) else None
+            if lad not in LADDERS:                      # (round UR: v2's showoff read as trick)
+                raise Fail(400, "bad_request", "ranked: race or trick.")
+            k = ("ranked", "", lad)
         else:
             mode = x.get("mode", 0)
             if not isinstance(mode, int) or isinstance(mode, bool) or not 0 <= mode < len(QUEUE_EVENTS):
@@ -11939,7 +12541,7 @@ def matchmaking_self_test():  # noqa: C901
 
     def fake_check(acc, ladder):                # (no records here: ranked's own checks are R2's suite's)
         if ladder not in LADDERS:
-            raise Fail(400, "bad_request", "ranked: race or showoff.")
+            raise Fail(400, "bad_request", "ranked: race or trick.")
         if acc.banned:
             raise Fail(403, "locked", "Ranked opens at level 1.")
 
@@ -11979,7 +12581,7 @@ def matchmaking_self_test():  # noqa: C901
     def in_queue(a, key):
         return any(x is a and key in qkeys(x) for x, _ in S.queue)
 
-    RR, RS = ("ranked", "", "race"), ("ranked", "", "showoff")
+    RR, RS = ("ranked", "", "race"), ("ranked", "", "trick")     # (round UR: the requests' showoff is read as trick)
     BOTH = {"picks": [{"ranked": "race"}, {"ranked": "showoff"}]}
     accs = [mk(f"Mm{c}", i) for i, c in enumerate("ABCDEFGHIJ")]
     A, B, C, D, E, F, G, H, I, J = accs
@@ -11991,7 +12593,7 @@ def matchmaking_self_test():  # noqa: C901
         st, r = call(A, "POST", "/v1/queue", BOTH)
         rows = r.get("queue", {}).get("picks", [])
         check(f"two ranked picks: one search, a row each ({st}, {rows})", st == 200 and qkeys(A) == [RR, RS]
-              and [x.get("ranked") for x in rows] == ["race", "showoff"] and r["queue"]["ranked"] == "race"
+              and [x.get("ranked") for x in rows] == ["race", "trick"] and r["queue"]["ranked"] == "race"
               and all(x["needed"] == RANKED_SIZE[x["ranked"]] for x in rows) and len(S.queue) == 1)
         call(C, "POST", "/v1/queue", {"ranked": "race"})        # old single-pick clients
         call(D, "POST", "/v1/queue", {"ranked": "race"})
@@ -12003,10 +12605,10 @@ def matchmaking_self_test():  # noqa: C901
         qstep()
         fa = founds(A)
         check(f"the Showoff pair forms: A and B; A out of the Race queue too ({[x.humans for x in started]})",
-              len(started) == 1 and set(started[0].humans) == {A, B} and started[0].ranked == "showoff"
+              len(started) == 1 and set(started[0].humans) == {A, B} and started[0].ranked == "trick"
               and not A.ticket and not in_queue(A, RR) and in_queue(C, RR) and in_queue(D, RR) and rows_ok())
         check(f"A hears one Match found, naming Showoff ({fa})", len(fa) == 1 and fa[0].get("pick") == {"ranked":
-                                                                                                    "showoff"})
+                                                                                                    "trick"})
         mono[0] += 61
         qstep()
         check("a minute on: the Race queue (C, D) can't start without A; A hears nothing more",
@@ -13884,8 +14486,8 @@ def route(method, path, acc, body):
         if picks and acc.ticket and set(qkeys(acc)) != set(keys):
             queue_cancel(acc)                   # round MM: other picks: a new search (its time restarts)
         if ranked:                              # round R2 (RANKED.md 4.1, 4.3): {"ranked": "race" | "showoff"}
-            lads = [k[2] for k in keys] if picks else str(body["ranked"])
-            if not picks and acc.ticket and acc.queue_key[2] != body["ranked"]:
+            lads = [k[2] for k in keys] if picks else keys[0][2]    # (round UR: keys read showoff as trick)
+            if not picks and acc.ticket and acc.queue_key[2] != keys[0][2]:
                 queue_cancel(acc)
             if body.get("duo") is not None:     # round R2: a test-only duo (--test-duos) until parties (SOCIAL.md S2)
                 if not getattr(ARGS, "test_duos", False):
@@ -13900,6 +14502,7 @@ def route(method, path, acc, body):
             queue_cancel(acc)
         if any(k[1] == "jam" for k in keys) and not server_keys()["jam"] and ARGS.showoff is None:
             raise Fail(409, "not_allowed", "Jam is not available on this race server yet: pick Showoff.")
+        qm_cooldown_check([acc])                # round UR (RANKED.md 19.3): from the second leave in 24 h
         if not acc.ticket:
             if len(keys) > 1:
                 QUEUE_RNG.shuffle(keys)         # round MM: a tie between picks is a fair draw
@@ -15454,11 +16057,12 @@ def records_fixture(out, announce=False):
             """One race through the hub's code: ROWS (slot, place, ticks or points, finished; humans first, then AI
             riders); TEXT: more server lines (a match's heats). The characters: the hub's own picks (Race.chars,
             Race.ai_chars), as a race server's log says them. TRACK (round TO): a Track Packs track instead. RANKED
-            (round R4): a ranked match's ladder (no lobby: Quick Match's rules), rated at its end as live."""
+            (round R4): a Quick Match's ladder (no lobby: Quick Match's rules). Round UR: every race of 2 or more
+            humans is rated at its end as live (a lobby's through the guard)."""
             lobby = None if ranked else types.SimpleNamespace(code="FIXTUR", host=humans[0],
                                                               settings={"empty_slots": 0})
             r = Race(humans, track or {"pack": -1, "location": loc, "engine": "", "title": COURSE_TITLES[loc],
-                                       "mode": mode}, lobby, rules, ranked)
+                                       "mode": mode}, lobby, rules)
             r.seed = 2 * r.id + 1                # (fixed: the AI riders' characters the same each time)
             r.ai_chars = assign_ai(r.chars, r.ai, r.seed)
             r.run_key = f"race{r.id}_{r.port}_" + time.strftime("%Y%m%d-%H%M%S", time.gmtime(clock[0]))
@@ -15495,6 +16099,7 @@ def records_fixture(out, announce=False):
         slopes = [rider(f"Slope{i:02d}") for i in range(1, 55)]
         # the epoch "preview" (ended): Snow Jam (2 humans, 4 AI: one AI a DNF), Metro-City
         RECORDS = Records(os.path.join(sd, "results.db"), "preview", "Preview")
+        ranked_mem_load()                       # (round UR: the open season, as the hub's start loads it)
         ride([zephyr, glacier], 0, [(0, 1, 7010, 1), (1, 2, 7100, 1), (2, 3, 7200, 1), (3, 4, 7260, 1),
                                     (4, 5, 7300, 1), (5, 6, 0, 0)])
         ride([kestrel, nimbus], 1, [(1, 1, 8000, 1), (0, 2, 8100, 1), (2, 3, 8200, 1), (3, 4, 8300, 1),
@@ -15502,6 +16107,7 @@ def records_fixture(out, announce=False):
         clock[0] = FIXTURE_T0 + 86400.0
         RECORDS.db.close()
         RECORDS = Records(os.path.join(sd, "results.db"), "alpha", "Alpha")       # (the preview ends)
+        ranked_mem_load()
         # the epoch "alpha": Snow Jam of 6 humans (Twelve_Chars a DNF), then 54 riders in 9 races (more than 50
         # rows; Slope20 and Slope21 tie), Metro-City (Zephyr and Kestrel tie at #1), a 2-heat Big Air Jam, and a
         # Snow Jam of 3 humans and 3 AI (an AI a DNF)
@@ -15546,7 +16152,7 @@ def records_fixture(out, announce=False):
         # AI; each placed at the fifth: a ladder of 3, "ranks among 3 riders") on Ruthless Ridge, Intimidator and
         # Gravitude, and Slope01 and Slope02 in two rated Showoff matches on Launch Time (Big Air; both in placement,
         # 2 of 5), dated on the alpha's first afternoon between its other races (the newest race stays the Snow Jam
-        # above); everyone else unranked, below the gate (locked).
+        # above). Round UR: Quick Matches now; every other race of 2 or more humans above is rated too (lobbies).
         ranked_mem_load()
         later, clock[0] = clock[0], FIXTURE_T0 + 86400.0 + 900
         trio = slopes[:3]
@@ -15565,6 +16171,8 @@ def records_fixture(out, announce=False):
             ride(trio[:2], 9, [(s, 1 if s == win else 2, v, 1) for s, v in enumerate(pts)], mode=2,
                  rules={"format": "showoff"}, text=fin, minutes=6, ranked="showoff")
         clock[0] = later
+        for season in ("preview", "alpha"):     # round UR: the ratings as the time order gives them (the Quick
+            ranked_replay(RECORDS, season, say=lambda line: None)   # Matches above are dated between the lobbies)
         if getattr(ARGS, "fixture_packs", False):   # round TO (HUB.md 47.8): opt-in, the default data unchanged
             pk = os.path.join(out, "packs")
             packs_fixture_set(pk)
@@ -16380,8 +16988,8 @@ def main():
                          "early start, unranked offer, duos); off by default since the user merged casual and ranked "
                          "(every match of 2+ humans rated: round UR), kept for a future separate ranked mode")
     ap.add_argument("--ranked-level", type=int, default=0, metavar="N",
-                    help="round R2: the ranked queue's level gate, stored with the open season (the alpha's 5; the "
-                         "first public season's 10)")
+                    help="round R2: the ranked queue's level gate (with --ranked-queue), stored with the open season "
+                         "(the alpha's 5; the first public season's 10)")
     ap.add_argument("--ranked-replay", default="", metavar="SEASON",
                     help="round R2 (RANKED.md 7.3; ops, offline, the hub stopped, on the box): SEASON's ratings again "
                          "from their stored inputs, each rider's before / after printed (--state: the names), then "
@@ -16516,7 +17124,8 @@ def main():
     if ARGS.self_test:
         ARGS.ranked_queue = True                # (round MM: the suites test the ranked queue; one check turns it off)
         return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test() \
-            or records_self_test() or xp_self_test() or ranked_self_test() or inputlog_self_test() \
+            or records_self_test() or xp_self_test() or ranked_self_test() or rated_self_test() \
+            or inputlog_self_test() \
             or internal_self_test() or sandbox_self_test() or packs_self_test() or social_self_test() \
             or party_self_test() or matchmaking_self_test()
     if ARGS.fixture:                            # round LB2: the website's test data
