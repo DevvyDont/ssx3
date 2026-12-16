@@ -81,6 +81,35 @@ public sealed partial class HubClient
         GetAsync("i/v1/accounts/" + account.ToString(CultureInfo.InvariantCulture) + "/records" + Query(("epoch", epoch)),
             HubJson.Default.HubBests, null, cancel);
 
+    /// <summary>Round R4 (RANKED.md 6.2): an account's profile as <paramref name="viewer"/> sees it (none: a visitor;
+    /// the rider themselves: with their own part) in <paramref name="season"/> (none: the open one)
+    /// (GET /i/v1/accounts/{id}/profile).</summary>
+    public Task<HubResult<HubProfile>> GetProfileAsync(long account, long? viewer, string? season = null,
+        CancellationToken cancel = default) =>
+        GetAsync("i/v1/accounts/" + account.ToString(CultureInfo.InvariantCulture) + "/profile"
+                 + Query(("viewer", viewer?.ToString(CultureInfo.InvariantCulture)), ("season", season)),
+            HubJson.Default.HubProfile, null, cancel);
+
+    /// <summary>Round R4 (RANKED.md 6.2): a ladder (<c>race</c> or <c>showoff</c>) in <paramref name="season"/>:
+    /// <paramref name="page"/> of <paramref name="limit"/> rows (1-100), <paramref name="viewer"/>'s row marked, and
+    /// with <paramref name="around"/> the rows around it (GET /i/v1/ranked/{ladder}).</summary>
+    public Task<HubResult<HubLadder>> GetLadderAsync(string ladder, string? season, int page, int limit, long? viewer,
+        bool around, CancellationToken cancel = default) =>
+        GetAsync("i/v1/ranked/" + Uri.EscapeDataString(ladder) + Query(("season", season),
+                ("page", Math.Max(page, 1).ToString(CultureInfo.InvariantCulture)),
+                ("limit", Math.Clamp(limit, 1, 100).ToString(CultureInfo.InvariantCulture)),
+                ("viewer", viewer?.ToString(CultureInfo.InvariantCulture)),
+                ("around", around && viewer is not null ? "me" : null)),
+            HubJson.Default.HubLadder, null, cancel);
+
+    /// <summary>Round R4 (RANKED.md 6.5): the rider's "Hide my stats" choice, made as the rider
+    /// (PUT /i/v1/accounts/{id}/profile-prefs).</summary>
+    public Task<HubResult<HubProfilePrefsChanged>> SetHiddenAsync(long id, bool hidden, long actor, string reason,
+        CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Put, FormattableString.Invariant($"i/v1/accounts/{id}/profile-prefs"),
+            JsonSerializer.SerializeToUtf8Bytes(new HubHiddenBody(hidden), HubJson.Default.HubHiddenBody),
+            new HubWrite(actor, reason), HubJson.Default.HubProfilePrefsChanged, cancel);
+
     /// <summary>Round WB5c: runs, removed ones too, newest first (GET /i/v1/runs): one account's, one board's, removed
     /// only (true) or none removed (false), in an epoch.</summary>
     public Task<HubResult<HubRunList>> GetRunsAsync(long? account, string? board, bool? removed, string? epoch,

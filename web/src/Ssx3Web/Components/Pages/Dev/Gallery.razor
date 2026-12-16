@@ -95,6 +95,19 @@
                 <LevelHex />
                 <LevelHex Value="7" />
                 <LevelHex Value="42" Size="44" />
+                @foreach (var (frame, _) in Site.ProfileText.Frames.Skip(1))
+                {
+                    <LevelHex Value="@(Site.ProfileText.Frames.ToList().FindIndex(f => f.Id == frame) * 10)" Frame="@frame" Size="44" />
+                }
+            </div>
+        </HubPanel>
+        <HubPanel Title="Rank badge" id="rank" class="gallery-section">
+            <div class="gallery-row">
+                @foreach (var label in new[] { "Bronze III", "Silver II", "Gold I", "Platinum II", "Diamond I", "Champion #1" })
+                {
+                    <RankBadge Label="@label" />
+                }
+                <RankBadge Label="Champion #2" Large="true" />
             </div>
         </HubPanel>
         <HubPanel Title="Signals" id="signals" class="gallery-section">

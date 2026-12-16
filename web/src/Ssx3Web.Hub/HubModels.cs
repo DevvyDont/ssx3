@@ -325,3 +325,113 @@ public sealed record HubModLog(IReadOnlyList<HubModEntry> Items, string? Next);
 
 /// <summary>The body of an account's runs' remove or restore [BoardBody]: a board id, or "all".</summary>
 public sealed record HubBoardBody(string Board);
+
+// Round R4 (RANKED.md 6.2, 6.5; the contract's Profile*, RankedLadder): a rider's profile as a viewer sees it (the
+// level, title and frame, both ladders' ranks, the totals, records, courses and recent matches; the totals, courses
+// and recent matches null while the rider hides them from this viewer), the ladders, and the "Hide my stats" choice.
+
+/// <summary>A title [ProfileTitle]: its id and its name.</summary>
+public sealed record HubTitle(string Id, string Name);
+
+/// <summary>The rider's featured run, one of their own [ProfileFeatured].</summary>
+public sealed record HubFeatured(string Board, long RunId);
+
+/// <summary>Who the profile is [ProfileRider]; never an account id. <see cref="Hidden"/>: the stats are hidden from
+/// this viewer (on the rider's own profile: their choice).</summary>
+public sealed record HubProfileRider(string Name, bool Deleted, bool You, DateTimeOffset MemberSince, HubTitle? Title,
+    string Frame, int Banner, int? MainCharacter, string? MainCharacterName, HubFeatured? Featured, bool Hidden);
+
+/// <summary>The next thing the level opens [ProfileLevel.next_unlock]: on the rider's own profile only.</summary>
+public sealed record HubNextUnlock(int Level, string Kind, string Id, string Name);
+
+/// <summary>The level [ProfileLevel]: others see the number only; the XP numbers are the rider's own.</summary>
+public sealed record HubProfileLevel(int Level, long? Xp = null, long? IntoLevel = null, long? LevelXp = null,
+    HubNextUnlock? NextUnlock = null);
+
+/// <summary>Placed riders per ladder [ProfileSeason.riders].</summary>
+public sealed record HubSeasonRiders(int Race, int Showoff);
+
+/// <summary>A ranked season [ProfileSeason]: <see cref="RankedLevel"/> is its ranked gate (round R4's hub; an older
+/// one sends none).</summary>
+public sealed record HubSeason(string Id, string Label, bool Current, HubSeasonRiders Riders, int? RankedLevel = null);
+
+/// <summary>Placement's progress [ProfileLadder.placement].</summary>
+public sealed record HubPlacement(int Played, int Of);
+
+/// <summary>Champion's gate while the points are Champion's and the gate is closed [ProfileLadder.champion_gate].
+/// </summary>
+public sealed record HubChampionGate(int Opponents, int Of, int Matches, int MatchesOf);
+
+/// <summary>A season's peak on one ladder [ProfileLadder.peak].</summary>
+public sealed record HubPeak(string Label, int Rp, DateTimeOffset? At);
+
+/// <summary>One ladder's state [ProfileLadder]: <c>locked</c> (below the ranked level), <c>unranked</c> (no match this
+/// season), <c>placement</c> or <c>ranked</c>; the rank's fields are null until placed.</summary>
+public sealed record HubLadderState(string State, HubPlacement? Placement, int Matches, int Wins, string? Tier,
+    int? Division, string? Label, int? Rp, int? InDivision, int? ChampionPlace, HubChampionGate? ChampionGate,
+    HubPeak? Peak);
+
+/// <summary>A season's final rank and peak on one ladder [ProfileSeasonPast.race]: rank labels, or null.</summary>
+public sealed record HubSeasonLadder(string? Final, string? Peak);
+
+/// <summary>A season in the rider's history [ProfileSeasonPast].</summary>
+public sealed record HubSeasonPast(string Id, string Label, bool Current, HubSeasonLadder Race, HubSeasonLadder Showoff);
+
+/// <summary>The ranks [ProfileRanked]; null for a banned rider.</summary>
+public sealed record HubProfileRanked(HubSeason? Season, HubLadderState Race, HubLadderState Showoff,
+    IReadOnlyList<HubSeasonPast> Seasons);
+
+/// <summary>The favourite course and event [ProfileTotals.favourite].</summary>
+public sealed record HubFavourite(string? Board, string Title, string Event);
+
+/// <summary>Every recorded match's totals [ProfileTotals].</summary>
+public sealed record HubProfileTotals(int Races, int Heats, int Finished, int Wins, int Podiums, int RideMinutes,
+    int FreeRideMinutes, int Courses, DateTimeOffset? FirstRaceAt, DateTimeOffset? LastRaceAt, HubFavourite? Favourite);
+
+/// <summary>The rider's bests: the top 5 and how many [Profile.records].</summary>
+public sealed record HubProfileRecords(IReadOnlyList<HubBestRow> Top, int Total);
+
+/// <summary>A course's best for the rider [ProfileCourse.best].</summary>
+public sealed record HubCourseBest(long Value, string Kind, int Rank, int Entries, long RunId);
+
+/// <summary>One course and event the rider has raced [ProfileCourse].</summary>
+public sealed record HubProfileCourse(string Game, int? Pack, int? Location, string Code, string Title, string Event,
+    string? Board, int Races, int Finished, int Wins, int Podiums, double Minutes, HubCourseBest? Best,
+    DateTimeOffset? LastAt);
+
+/// <summary>One of the last 10 matches [ProfileRecent]: <see cref="Ranked"/> is its ladder; the RP change in two
+/// parts (place and catch-up) on a rated match once placed.</summary>
+public sealed record HubProfileRecent(string RunKey, DateTimeOffset? At, string Title, string Event, string Format,
+    string? Ranked, int? Place, int? Humans, int Riders, long? Value, string? Kind, int? RpChange, int? RpPlace,
+    int? RpCatchUp);
+
+/// <summary>The profile's prefs [ProfilePrefs].</summary>
+public sealed record HubProfilePrefs(bool Hidden, string? Title, string? Frame, int Banner, long? FeaturedRun);
+
+/// <summary>The rider's own part [ProfilePrivate]: the site reads the prefs.</summary>
+public sealed record HubProfilePrivate(HubProfilePrefs Prefs);
+
+/// <summary>GET /i/v1/accounts/{id}/profile [Profile].</summary>
+public sealed record HubProfile(HubProfileRider Rider, HubProfileLevel Level, HubProfileRanked? Ranked,
+    HubProfileTotals? Totals, HubProfileRecords Records, IReadOnlyList<HubProfileCourse>? Courses,
+    IReadOnlyList<HubProfileRecent>? Recent, HubProfilePrivate? Private = null);
+
+/// <summary>A ladder's row [RankedRow]: Champion's numbered ("Champion #1").</summary>
+public sealed record HubRankedRow(int Place, string Name, bool Deleted, string Label, int Rp, int Matches, int Wins,
+    bool You);
+
+/// <summary>A season in the ladder's list [RankedLadder.seasons]: round R4's hub.</summary>
+public sealed record HubSeasonRef(string Id, string Label, bool Current);
+
+/// <summary>GET /i/v1/ranked/{ladder} [RankedLadder]: the season's placed riders by rank points; <see cref="Few"/>
+/// under 10 ("ranks among N riders"); <see cref="Around"/> the viewer's row and two each side when asked ([] for a
+/// viewer not placed).</summary>
+public sealed record HubLadder(string Ladder, HubSeason Season, int Total, int Page, int Limit,
+    IReadOnlyList<HubRankedRow> Rows, bool Few, IReadOnlyList<HubRankedRow>? Around,
+    IReadOnlyList<HubSeasonRef>? Seasons = null);
+
+/// <summary>The "Hide my stats" choice [ProfilePrefsBody], the one field the website writes.</summary>
+public sealed record HubHiddenBody(bool Hidden);
+
+/// <summary>PUT /i/v1/accounts/{id}/profile-prefs [ProfilePrefsChanged].</summary>
+public sealed record HubProfilePrefsChanged(HubProfilePrefs Prefs, bool Changed);

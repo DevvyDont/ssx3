@@ -1,0 +1,72 @@
+@* Round R4 (RANKED.md 6.1, 6.5; WEB.md 6.12): a rider's courses as a table: the course with its picture (the box's
+   shot, else the site's art: TrackShot), the event, races, wins, podiums, the best (its place of entries; the run's
+   race) and time on it; ordered by links (?sort=: most raced, the hub's order, best place, most time, name; static
+   SSR, no script). On a phone the numbers go under the course. *@
+<nav class="lb-chips prof-sort" aria-label="Order the courses" data-test="sort">
+    @foreach (var (id, name) in ProfileText.Sorts)
+    {
+        <a class="chip" href="@ProfileText.ProfilePage(Name, Season, id)#courses"
+           aria-current="@(id == Sort ? "page" : null)">@name</a>
+    }
+</nav>
+<table class="prof-courses" data-test="courses">
+    <caption class="hub-visually-hidden">@Name's courses, @(ProfileText.Sorts.First(s => s.Id == Sort).Name.ToLowerInvariant()) first</caption>
+    <thead>
+        <tr>
+            <th scope="col">Course</th>
+            <th scope="col" class="prof-courses__n">Races</th>
+            <th scope="col" class="prof-courses__n">Wins</th>
+            <th scope="col" class="prof-courses__n">Podiums</th>
+            <th scope="col" class="prof-courses__n">Best</th>
+            <th scope="col" class="prof-courses__n">Time</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var c in ProfileText.Sorted(Courses, Sort))
+        {
+            var track = ProfileText.Track(c);
+            var trackPage = TrackText.Page(track.Game, track.Slug);
+            <tr>
+                <th scope="row" class="prof-courses__course"><span class="prof-courses__cell">
+                    <TrackShot Track="track" Class="prof-courses__pic" Sizes="96px" />
+                    <span class="prof-courses__name">@if (trackPage is not null)
+                        {
+                            <a class="site-rowlink" href="@trackPage">@c.Title</a>
+                        }
+                        else
+                        {
+                            @c.Title
+                        }<span class="prof-courses__event">@ProfileText.EventName(c.Event)@(c.Game != TrackText.Ssx3 ? " · " + BoardText.GameName(c.Game) : "")</span></span>
+                </span></th>
+                <td class="prof-courses__n hub-num" data-label="Races">@c.Races</td>
+                <td class="prof-courses__n hub-num" data-label="Wins">@c.Wins</td>
+                <td class="prof-courses__n hub-num" data-label="Podiums">@c.Podiums</td>
+                <td class="prof-courses__n" data-label="Best">@if (c.Best is { } best && c.Board is { } board)
+                    {
+                        <a class="site-rowlink hub-num" href="@BoardText.Page(board)"
+                           aria-label="@($"{ProfileText.Best(best)}, place {best.Rank} of {best.Entries}: the board")">@ProfileText.Best(best)</a>
+                        <span class="prof-courses__rank">#@best.Rank of @best.Entries</span>
+                    }
+                    else
+                    {
+                        <span class="hub-muted">-</span>
+                    }</td>
+                <td class="prof-courses__n hub-num" data-label="Time">@ProfileText.Hours(c.Minutes)</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    /// <summary>The rider's name (the sort links' address).</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    /// <summary>The courses, in the hub's order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HubProfileCourse> Courses { get; set; } = [];
+
+    /// <summary>The order (a known key or none).</summary>
+    [Parameter] public string? Sort { get; set; }
+
+    /// <summary>The season the profile shows (kept on the sort links).</summary>
+    [Parameter] public string? Season { get; set; }
+}

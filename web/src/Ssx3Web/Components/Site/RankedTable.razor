@@ -1,0 +1,54 @@
+@* Round R4 (RANKED.md 6.5; WEB.md 6.12): a ladder's places as a table in the boards' style (WEB.md 6.10): the place
+   (1-3 in gold, silver and bronze), the rider (their profile; "Deleted rider" unlinked), the rank's badge, the rank
+   points, and the season's matches and ranked wins. The signed-in rider's row has the hub's "You" wash and badge. On a
+   phone the rank, matches and wins go under the name. *@
+<table class="bp-table rk-table" data-test="@Test">
+    <caption class="hub-visually-hidden">@Caption</caption>
+    <thead>
+        <tr>
+            <th scope="col" class="bp-table__place">Place</th>
+            <th scope="col">Rider</th>
+            <th scope="col" class="bp-col-char">Rank</th>
+            <th scope="col" class="bp-table__value">Points</th>
+            <th scope="col" class="bp-col-date rk-col-n">Matches</th>
+            <th scope="col" class="bp-col-date rk-col-n">Wins</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var row in Rows)
+        {
+            <tr class="@(row.You ? "bp-row bp-row--you" : "bp-row")">
+                <td class="bp-table__place"><IndexPlace Rank="row.Place" /></td>
+                <th scope="row" class="bp-table__who">
+                    <span class="bp-table__name">@if (row.Deleted)
+                        {
+                            <span class="bp-table__deleted">@row.Name</span>
+                        }
+                        else
+                        {
+                            <a class="site-rowlink" href="@RaceResult.Profile(row.Name)">@row.Name</a>
+                        }@if (row.You)
+                        {
+                            <HubBadge Kind="HubBadgeKind.You" />
+                        }</span>
+                    <span class="bp-table__sub">@row.Label · @ProfileText.Count(row.Matches, "match", "matches") · @ProfileText.Count(row.Wins, "win", "wins")</span>
+                </th>
+                <td class="bp-col-char"><RankBadge Label="@row.Label" /></td>
+                <td class="bp-table__value hub-num">@ProfileText.Points(row.Rp)</td>
+                <td class="bp-col-date rk-col-n hub-num">@ProfileText.Number(row.Matches)</td>
+                <td class="bp-col-date rk-col-n hub-num">@ProfileText.Number(row.Wins)</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    /// <summary>The rows.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HubRankedRow> Rows { get; set; } = [];
+
+    /// <summary>The table's caption for screen readers.</summary>
+    [Parameter, EditorRequired] public string Caption { get; set; } = "";
+
+    /// <summary>The table's data-test name.</summary>
+    [Parameter] public string? Test { get; set; }
+}

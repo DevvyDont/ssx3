@@ -146,6 +146,32 @@ a:hover { color: var(--white); }
 .hub-hex__shape { fill: var(--hex-fill); stroke: var(--hex-line); stroke-width: 2.5; }
 .hub-hex__value { font: italic 800 13px/1 var(--font-body); color: var(--white); }
 .hub-hex--lg .hub-hex__value { font-size: 19px; }
+.hub-hex--xl .hub-hex__value { font-size: 24px; }
+/* Round R4 (RANKED.md 5.5): the level's frame as the hexagon's colours, every 10 levels (plain shapes until round
+   R5's art); the number stays white on each fill (4.5:1 or more) */
+.hub-hex--powder { --hex-fill: #2A5A86; --hex-line: #EAF7FF; }
+.hub-hex--ice { --hex-fill: #145C7A; --hex-line: #9FE8FF; }
+.hub-hex--glacier { --hex-fill: #0E5466; --hex-line: #5FD8E8; }
+.hub-hex--aurora { --hex-fill: #2E3F78; --hex-line: #7DF5B8; }
+.hub-hex--summit { --hex-fill: #5A3A14; --hex-line: #F5C83C; }
+.hub-hex--storm { --hex-fill: #3A2E6E; --hex-line: #B18CFF; }
+.hub-hex--avalanche { --hex-fill: #6A2A10; --hex-line: #FF8638; }
+.hub-hex--cornice { --hex-fill: #1E4A3A; --hex-line: #B8F03C; }
+.hub-hex--couloir { --hex-fill: #5A1E3E; --hex-line: #EB6EC8; }
+.hub-hex--peak { --hex-fill: #4A3A06; --hex-line: #FFE27A; }
+.hub-hex:not(.hub-hex--plain) .hub-hex__shape { stroke-width: 3.5; }
+
+/* Round R4 (RANKED.md 3.1): a rank's badge: a small hexagon in the tier's metal and the label in words */
+.hub-rank { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; white-space: nowrap;
+  font: 600 15px/1.2 var(--font-body); color: var(--ink); }
+.hub-rank__hex path { fill: var(--rank, var(--hex-fill)); stroke: rgb(0 14 30 / .7); stroke-width: 2; }
+.hub-rank--lg { font-size: 22px; font-weight: 700; color: var(--white); }
+.hub-rank--bronze { --rank: var(--bronze); }
+.hub-rank--silver { --rank: var(--silver); }
+.hub-rank--gold { --rank: var(--gold); }
+.hub-rank--platinum { --rank: #9FE8E0; }
+.hub-rank--diamond { --rank: #7FC4FF; }
+.hub-rank--champion { --rank: var(--orange); }
 
 /* ---- slot colours (always beside a name or number) ---- */
 .hub-slot-1 { --slot: var(--p1); } .hub-slot-2 { --slot: var(--p2); } .hub-slot-3 { --slot: var(--p3); }

@@ -1,0 +1,32 @@
+@* Round R4 (RANKED.md 6.1, 6.2, 6.5; WEB.md 6.12): a rider's totals as tiles: races, finished, wins and podiums (places
+   among all six riders, AI included, as the results show them: RANKED.md 6.1's "three kinds of win"), time riding,
+   Free Ride, courses and heats; then the favourite course and event, and the first and last race. *@
+<dl class="prof-tiles" data-test="totals">
+    <div class="prof-tile"><dt>Races</dt><dd class="hub-num">@ProfileText.Number(Totals.Races)</dd></div>
+    <div class="prof-tile"><dt>Finished</dt><dd class="hub-num">@ProfileText.Number(Totals.Finished)</dd></div>
+    <div class="prof-tile"><dt>Wins</dt><dd class="hub-num">@ProfileText.Number(Totals.Wins)</dd></div>
+    <div class="prof-tile"><dt>Podiums</dt><dd class="hub-num">@ProfileText.Number(Totals.Podiums)</dd></div>
+    <div class="prof-tile"><dt>Riding</dt><dd class="hub-num">@ProfileText.Hours(Totals.RideMinutes)</dd></div>
+    <div class="prof-tile"><dt>Free Ride</dt><dd class="hub-num">@ProfileText.Hours(Totals.FreeRideMinutes)</dd></div>
+    <div class="prof-tile"><dt>Courses</dt><dd class="hub-num">@ProfileText.Number(Totals.Courses)</dd></div>
+    <div class="prof-tile"><dt>Heats</dt><dd class="hub-num">@ProfileText.Number(Totals.Heats)</dd></div>
+</dl>
+<dl class="site-pairs prof-totals__more">
+    @if (Totals.Favourite is { } fav)
+    {
+        <div data-test="favourite"><dt>Favourite</dt><dd>@fav.Title · @ProfileText.EventName(fav.Event)</dd></div>
+    }
+    @if (Totals.FirstRaceAt is { } first)
+    {
+        <div><dt>First race</dt><dd>@AdminText.Day(first)</dd></div>
+    }
+    @if (Totals.LastRaceAt is { } last)
+    {
+        <div><dt>Last race</dt><dd>@AdminText.Day(last)</dd></div>
+    }
+</dl>
+
+@code {
+    /// <summary>The totals.</summary>
+    [Parameter, EditorRequired] public HubProfileTotals Totals { get; set; } = null!;
+}

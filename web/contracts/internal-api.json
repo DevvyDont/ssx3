@@ -4508,6 +4508,18 @@
               "races",
               "searching"
             ]
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Round S1 (SOCIAL.md 7.7): optional features on (\"social\"). Older hubs omit it."
+          },
+          "instance": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$",
+            "description": "Round S1 (SOCIAL.md 3.3): random at each start. Older hubs omit it."
           }
         },
         "required": [
@@ -5030,6 +5042,10 @@
               "$ref": "#/components/schemas/ExportRatingEvent"
             },
             "description": "Round R2. An older hub omits it."
+          },
+          "social": {
+            "$ref": "#/components/schemas/ExportSocial",
+            "description": "Round S1. An older hub omits it."
           }
         },
         "required": [
@@ -5515,6 +5531,29 @@
               "$ref": "#/components/schemas/RankedRow"
             },
             "description": "With around=me: the viewer's row and two each side ([] unplaced); else null."
+          },
+          "seasons": {
+            "type": "array",
+            "description": "Round R4: every season, oldest first. Older hubs omit it.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "current": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "current"
+              ]
+            }
           }
         },
         "required": [
@@ -5639,6 +5678,11 @@
               "race",
               "showoff"
             ]
+          },
+          "ranked_level": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Round R4: the season's ranked gate. Older hubs omit it."
           }
         },
         "required": [
@@ -5665,17 +5709,17 @@
             "properties": {
               "final": {
                 "type": [
-                  "object",
+                  "string",
                   "null"
                 ],
-                "additionalProperties": true
+                "description": "A rank label (\"Gold II\")."
               },
               "peak": {
                 "type": [
-                  "object",
+                  "string",
                   "null"
                 ],
-                "additionalProperties": true
+                "description": "A rank label (\"Gold II\")."
               }
             },
             "required": [
@@ -5688,17 +5732,17 @@
             "properties": {
               "final": {
                 "type": [
-                  "object",
+                  "string",
                   "null"
                 ],
-                "additionalProperties": true
+                "description": "A rank label (\"Gold II\")."
               },
               "peak": {
                 "type": [
-                  "object",
+                  "string",
                   "null"
                 ],
-                "additionalProperties": true
+                "description": "A rank label (\"Gold II\")."
               }
             },
             "required": [
@@ -6459,6 +6503,144 @@
           "humans",
           "outcome",
           "at"
+        ]
+      },
+      "ExportSocialPrefs": {
+        "type": "object",
+        "description": "Round S1 (SOCIAL.md 2.5, 4.2): defaults filled in.",
+        "properties": {
+          "requests": {
+            "type": "string",
+            "enum": [
+              "anyone",
+              "friends_of_friends",
+              "nobody"
+            ]
+          },
+          "appear_offline": {
+            "type": "boolean"
+          },
+          "party_open": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "requests",
+          "appear_offline",
+          "party_open"
+        ]
+      },
+      "ExportSocial": {
+        "type": "object",
+        "description": "Round S1 (SOCIAL.md 7.6): friends, requests, blocks and declines made, the prefs; names only.",
+        "properties": {
+          "friends": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The other rider's name now; never an account id."
+                },
+                "since": {
+                  "$ref": "#/components/schemas/Time"
+                }
+              },
+              "required": [
+                "name",
+                "since"
+              ]
+            }
+          },
+          "requests_in": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The other rider's name now; never an account id."
+                },
+                "at": {
+                  "$ref": "#/components/schemas/Time"
+                }
+              },
+              "required": [
+                "name",
+                "at"
+              ]
+            }
+          },
+          "requests_out": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The other rider's name now; never an account id."
+                },
+                "at": {
+                  "$ref": "#/components/schemas/Time"
+                }
+              },
+              "required": [
+                "name",
+                "at"
+              ]
+            }
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The other rider's name now; never an account id."
+                },
+                "at": {
+                  "$ref": "#/components/schemas/Time"
+                }
+              },
+              "required": [
+                "name",
+                "at"
+              ]
+            }
+          },
+          "declines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The other rider's name now; never an account id."
+                },
+                "until": {
+                  "$ref": "#/components/schemas/Time"
+                }
+              },
+              "required": [
+                "name",
+                "until"
+              ]
+            },
+            "description": "The rider's declines still holding a sender off."
+          },
+          "prefs": {
+            "$ref": "#/components/schemas/ExportSocialPrefs"
+          }
+        },
+        "required": [
+          "friends",
+          "requests_in",
+          "requests_out",
+          "blocks",
+          "declines",
+          "prefs"
         ]
       }
     }

@@ -9,7 +9,8 @@ namespace Ssx3Web.E2E;
 /// <summary>
 /// Round WB4 (WEB.md 4 "/riders/{name}", "/races/{run_key}", Q-WEB9): the rider and race pages against the real hub on
 /// its fixture: a profile's recent races to a result card and back, a match's heats, the gaps / times views, the
-/// canonical name, 404s, signed-in only while the site isn't public, and the profile setting that hides a rider's races.
+/// canonical name, 404s, signed-in only while the site isn't public, and the profile setting that hides a rider's stats
+/// (round R4: the hub's "Hide my stats").
 /// Fixture accounts 1044-1049 (race10's riders, Slope37-Slope42) are this class's alone. Round WB4 too: home's
 /// "Your last race".
 /// </summary>
@@ -134,29 +135,30 @@ public sealed class PublicPagesTests(SiteFixture site)
     }
 
     [Fact]
-    public async Task A_rider_hides_their_races_from_others_and_shows_them_again()
+    public async Task A_rider_hides_their_stats_from_others_and_shows_them_again()
     {
+        // Round R4 (RANKED.md 6.5): "Hide my stats" is the hub's: saved through its prefs API, read back from it.
         var owner = await SignedInAsync(1045);
         await owner.GotoAsync(new Uri(site.ProdUrl, "/account").ToString());
-        var setting = owner.GetByLabel("Show my recent races on my profile");
-        await Assertions.Expect(setting).ToBeCheckedAsync();
+        var setting = owner.GetByLabel("Hide my stats");
+        await Assertions.Expect(setting).Not.ToBeCheckedAsync();
         await Assertions.Expect(owner.Locator("[data-test=my-races] .hub-row")).ToHaveCountAsync(1);
-        await setting.UncheckAsync();
+        await setting.CheckAsync();
         await owner.Locator("[data-test=profile]").GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
         await Assertions.Expect(owner.GetByRole(AriaRole.Status)).ToContainTextAsync("Your profile setting is saved.");
-        await Assertions.Expect(setting).Not.ToBeCheckedAsync();
+        await Assertions.Expect(setting).ToBeCheckedAsync();
 
         var other = await SignedInAsync(1046);
         await other.GotoAsync(new Uri(site.ProdUrl, "/riders/Slope38").ToString());
-        await Assertions.Expect(other.Locator("[data-test=recent]")).ToContainTextAsync("Slope38 keeps their races private.");
-        await Assertions.Expect(other.Locator("[data-test=recent] .hub-row")).ToHaveCountAsync(0);
+        await Assertions.Expect(other.Locator("[data-test=private]")).ToContainTextAsync("Slope38 keeps their stats private.");
+        await Assertions.Expect(other.Locator("[data-test=recent]")).ToHaveCountAsync(0);
 
         await owner.Locator("[data-test=profile]").GetByRole(AriaRole.Link, new() { Name = "Slope38" }).ClickAsync();
-        await Assertions.Expect(owner.Locator("[data-test=recent]")).ToContainTextAsync("Only you see these");
+        await Assertions.Expect(owner.Locator("[data-test=only-you]")).ToContainTextAsync("Only you see your totals");
         await Assertions.Expect(owner.Locator("[data-test=recent] .hub-row")).ToHaveCountAsync(1);
 
         await owner.GotoAsync(new Uri(site.ProdUrl, "/account").ToString());
-        await setting.CheckAsync();
+        await setting.UncheckAsync();
         await owner.Locator("[data-test=profile]").GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
         await Assertions.Expect(owner.GetByRole(AriaRole.Status)).ToContainTextAsync("Your profile setting is saved.");
         await other.ReloadAsync();

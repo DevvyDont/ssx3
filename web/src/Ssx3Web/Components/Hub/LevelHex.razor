@@ -1,6 +1,7 @@
 @* Round WB0 (WEB.md 6.5): the level hexagon; empty until progression exists. The number is HTML over the SVG
-   (Razor reserves <text>). *@
-<span class="hub-hex@(Size >= 40 ? " hub-hex--lg" : "")" role="img" aria-label="@Label">
+   (Razor reserves <text>). Round R4 (RANKED.md 5.5): the level's frame as the hexagon's colours (plain below level 10;
+   Powder, Ice ... Peak), plain shapes until round R5's art. *@
+<span class="@Css" role="img" aria-label="@Label">
     <svg width="@Size" height="@(Size * 30 / 26)" viewBox="0 0 26 30" aria-hidden="true">
         <path class="hub-hex__shape" d="M13 1.5 24.5 8v14L13 28.5 1.5 22V8Z" />
     </svg>
@@ -14,8 +15,16 @@
     /// <summary>The level, or none.</summary>
     [Parameter] public int? Value { get; set; }
 
+    /// <summary>Round R4: the frame's id ("powder"); none or unknown: plain.</summary>
+    [Parameter] public string? Frame { get; set; }
+
     /// <summary>The width in pixels (the height follows); 40 and up uses the larger number.</summary>
     [Parameter] public int Size { get; set; } = 30;
 
-    private string Label => Value is null ? "No level yet" : $"Level {Value}";
+    private string Css => "hub-hex" + (Size >= 40 ? " hub-hex--lg" : "") + (Size >= 56 ? " hub-hex--xl" : "")
+        + " hub-hex--" + Site.ProfileText.Frame(Frame);
+
+    private string Label => Value is null ? "No level yet"
+        : Frame is { Length: > 0 } && Site.ProfileText.Frame(Frame) != "plain"
+            ? $"Level {Value}, {Site.ProfileText.FrameName(Frame)} frame" : $"Level {Value}";
 }

@@ -1,0 +1,49 @@
+@* Round R4 (RANKED.md 6.5; WEB.md 6.12): a ladder's first three places given room, as the boards' podium (WEB.md
+   6.10): the place's numeral, the rider (their profile unless deleted), the rank's badge, the rank points, and the
+   season's matches and ranked wins. The first stands in the middle, raised, on a wide screen; on a phone they stack.
+   A place no one holds yet is open. The signed-in rider's card has the hub's "You" wash. *@
+<section class="podium" aria-labelledby="podium-title" data-test="podium">
+    <h2 class="hub-caption podium__title" id="podium-title">Podium</h2>
+    <ol class="podium__list">
+        @for (var i = 0; i < 3; i++)
+        {
+            var step = i + 1;
+            if (i < Rows.Count)
+            {
+                var row = Rows[i];
+                var css = $"podium__step podium__step--{step} podium__step--r{Math.Min(row.Place, 3)} lb-ring"
+                    + (row.You ? " podium__step--you" : "");
+                <li class="@css" data-test="podium-place">
+                    <p class="podium__head"><IndexPlace Rank="row.Place" />@if (row.You)
+                        {
+                            <HubBadge Kind="HubBadgeKind.You" />
+                        }</p>
+                    <p class="podium__name">@if (row.Deleted)
+                        {
+                            <span class="podium__deleted">@row.Name</span>
+                        }
+                        else
+                        {
+                            <a class="site-rowlink" href="@RaceResult.Profile(row.Name)">@row.Name</a>
+                        }</p>
+                    <p class="podium__char"><RankBadge Label="@row.Label" /></p>
+                    <p class="podium__value hub-num">@ProfileText.Number(row.Rp)<span class="u">RP</span></p>
+                    <p class="podium__meta">@ProfileText.Count(row.Matches, "match", "matches") · @ProfileText.Count(row.Wins, "ranked win", "ranked wins")</p>
+                </li>
+            }
+            else
+            {
+                <li class="@($"podium__step podium__step--{step} podium__step--open lb-ring")" data-test="podium-open">
+                    <p class="podium__head"><span class="hub-place lb-place"><span
+                        class="hub-visually-hidden">Place </span>@step</span></p>
+                    <p class="podium__invite">@(step == 1 ? "First" : step == 2 ? "Second" : "Third") place is open.</p>
+                </li>
+            }
+        }
+    </ol>
+</section>
+
+@code {
+    /// <summary>The ladder's first rows (1 to 3).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HubRankedRow> Rows { get; set; } = [];
+}

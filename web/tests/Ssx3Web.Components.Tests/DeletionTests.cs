@@ -54,7 +54,7 @@ public sealed class DeletionTests : HubTestContext
     [Fact]
     public async Task A_deletion_erases_the_sites_data_about_the_account()
     {
-        await Services.GetRequiredService<ProfileStore>().SetRacesPublicAsync(1030, false, Cancel);
+        await OldChoiceAsync(1030, false);                         // round R4: an old website choice, before 0.9.0
         await Services.GetRequiredService<DownloadStore>().CountAsync(1030, "0.6.2-alpha+a70a1d1c", Cancel);
         await Services.GetRequiredService<StaffStore>().SetAsync(1030, [Permissions.News], 1002, Cancel);
         await Store.RequestAsync(1030, "Slope23", Cancel);
@@ -64,7 +64,7 @@ public sealed class DeletionTests : HubTestContext
 
         var done = Assert.Single(await Store.ForAccountAsync(1030, Cancel));
         Assert.Equal((DeletionStore.Done, "", 1002L), (done.State, done.Name, done.HandledBy));
-        Assert.True(await Services.GetRequiredService<ProfileStore>().RacesPublicAsync(1030, Cancel));    // the default
+        Assert.Null(await Services.GetRequiredService<ProfileStore>().OldChoiceAsync(1030, Cancel));      // gone
         Assert.Empty(await Services.GetRequiredService<DownloadStore>().ForAccountAsync(1030, Cancel));
         Assert.Null(await Services.GetRequiredService<StaffStore>().GetAsync(1030, Cancel));
         Assert.True((await Store.OpenForAsync(1001, Cancel))!.Open);                                    // others stay
@@ -169,11 +169,27 @@ public sealed class DeletionTests : HubTestContext
             "news:new", "Wrote a new post", "", "ok", "rid"), Cancel);
         await Store.RequestAsync(1030, "Slope23", Cancel);
         var web = await Services.GetRequiredService<WebExport>().ForAccountAsync(1030, Cancel);
-        Assert.True((bool)web["profile"]!["races_public"]!);
+        Assert.Null(web["profile"]);                        // round R4: the choice is the hub's; no old row here
+        await OldChoiceAsync(1030, false);
+        web = await Services.GetRequiredService<WebExport>().ForAccountAsync(1030, Cancel);
+        Assert.False((bool)web["profile"]!["races_public"]!);
         Assert.Equal("0.6.2-alpha+a70a1d1c", (string)web["downloads"]![0]!["build"]!);
         Assert.Equal("open", (string)web["deletion_requests"]![0]!["state"]!);
         Assert.Equal("custom", (string)web["staff"]!["preset"]!);
         Assert.Equal("news.save", (string)web["staff"]!["admin_actions"]![0]!["action"]!);
         Assert.Null(web["staff"]!["admin_actions"]![0]!["actor_name"]);
+    }
+
+    /// <summary>Round R4: a choice made on the website before 0.9.0, as web.db holds it (the site writes none now).
+    /// </summary>
+    private async Task OldChoiceAsync(long account, bool shown)
+    {
+        await using var connection = await Db.OpenAsync(Cancel);
+        await using var write = connection.CreateCommand();
+        write.CommandText = "INSERT INTO profile_prefs (account_id, races_public, updated_at) VALUES ($a, $s, $t);";
+        write.Parameters.AddWithValue("$a", account);
+        write.Parameters.AddWithValue("$s", shown ? 1 : 0);
+        write.Parameters.AddWithValue("$t", "2026-12-10T10:00:00Z");
+        await write.ExecuteNonQueryAsync(Cancel);
     }
 }

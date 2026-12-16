@@ -208,3 +208,40 @@ picture shows the site's SVG art, so they can come before or after the web relea
 4. **Check it:** a tile on `/leaderboards` has `data-shot="photo"`; its picture (`/shots/<set>/<file>`) answers 200
    with `Cache-Control: public, max-age=31536000, immutable`. **Off:** `sudo rm /srv/ssx3/web/shots/current` (the
    art again within 30 s).
+
+## Profiles, ranked and "Hide my stats" (round R4, with release 0.9.0; in this order)
+
+0.9.0's website reads the rider profiles and the ladders from the hub, and the profile's "Hide my stats" is the hub's
+now (the game's Profile tab has it too; docs/online/RANKED.md 6.5, 7.4). Until the hub has imported the website's
+old choices, it shows **every** rider's stats as hidden to everyone but themselves, so nothing a rider hid on the
+website shows in between. The import runs **once**, with the hub stopped, and never again.
+
+1. **The hub's 0.9.0 release** (its own runbook, OPS.md; the TODO's note on copying `hub_state.json` and
+   `hub_state.social.json` before `release-use`). The hub needs `SSX3_INTERNAL_WRITES=1` (round WB3a's step 2) for
+   the website to save the choice; without it the account page says "The game server isn't taking changes right
+   now" and nothing changes.
+2. **A copy of web.db, read-only:** `sudo ssx3-ops web backup` (or wait for the night's copy), then unzip the newest
+   `/srv/ssx3/web/backup/web-TIME.db.gz` to `/tmp/web-copy.db`, readable by root and the hub's user only. The import
+   only reads it (SQLite `mode=ro`); the live `web.db` is never opened by the hub.
+3. **The import, with the hub stopped** (maintenance on, between races): `sudo systemctl stop ssx3-hub`, then run
+   the new release's hub once in the hub's image, as the hub's user, against the state file `start-hub` passes
+   (`/srv/ssx3/state/hub_state.json`, `/state/hub_state.json` inside), with the copy mounted read-only, in a root
+   shell (`sudo -s`):
+
+       . /etc/ssx3/hub.env
+       docker run --rm --pull never --network none --user "$SSX3_UID:$SSX3_GID" --read-only --tmpfs /tmp \
+           -v /srv/ssx3/current:/opt/ssx3:ro -v /srv/ssx3/state:/state -v /tmp/web-copy.db:/import/web.db:ro \
+           "$SSX3_IMAGE" python3 /opt/ssx3/hub/hub_stub.py --state /state/hub_state.json \
+           --import-profile-prefs /import/web.db
+
+   It logs one line: how many riders were private on the website, how many it newly hid, and how many are hidden
+   now. Any hide wins: a rider hidden on the website or in the game stays hidden. It sets `prefs_imported_at` in the
+   state; from then on each rider's own choice decides. Don't run it twice (a rider who chose "show" in the game
+   since would be hidden again). Then `sudo systemctl start ssx3-hub`, maintenance off, and delete the copy.
+4. **The web release** with round R4's pages: steps 3 and 4 of the first install. No web.db change: the website no
+   longer writes `profile_prefs`; a rider's old row goes when they save "Hide my stats" on the account page, and the
+   export lists it until then. New pages: `/ranked` and `/ranked/showoff`.
+5. **Check it:** a rider who hid their races on the website reads "X keeps their stats private" on `/riders/X` to
+   another rider, and sees their own stats marked "Only you see"; a rider who never hid them shows their totals;
+   `/ranked` lists the placed riders (or "No one is placed ... yet"); `/account`'s Hide my stats saves, and the game's
+   Profile tab shows the same choice.

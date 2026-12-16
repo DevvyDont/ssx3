@@ -4,16 +4,23 @@
    the level hexagon (empty until progression), and their recent races unless they hid them in /account (they still
    see their own). Deleted accounts are 404; a name in another case goes to its canonical spelling. Signed-in only
    until the site is public. Round WB5a: their best on each board (public, like the boards themselves). Round WB5b:
-   their Riders list, first pick first (the hub's `riders`, round RD; none from an older hub). *@
+   their Riders list, first pick first (the hub's `riders`, round RD; none from an older hub).
+   Round R4 (RANKED.md 6.2, 6.5, 7.4; WEB.md 6.12): the hub's profile (GET /i/v1/accounts/{id}/profile as the viewer
+   sees it): the header (level and frame, title, main rider, featured record, both ranks with their peaks), Ranked
+   (each ladder's rank, placement, lock or Champion's gate, the small ladder's note, the seasons; ?season=), Records
+   (the top 5, then all), Totals, Courses (?sort=) and Recent races with their rank points. "Hide my stats" is the
+   hub's now (the game's and /account's choice): others read "X keeps their stats private" in place of the totals,
+   courses and races; the rider sees theirs, marked. A banned rider shows without ranks. When the profile can't be
+   read, others see no stats (never what the rider may have hidden). *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
-@inject ProfileStore Profiles
 @inject NavigationManager Navigation
 
 <PageTitle>@(account?.Name ?? "Rider") - SSX3+</PageTitle>
+<HeadContent><link rel="stylesheet" href="@Assets["css/leaderboards.css"]" /><link rel="stylesheet" href="@Assets["css/profile.css"]" /></HeadContent>
 
 <HubPlate>Rider</HubPlate>
-<div class="site-wrap site-stack">
+<div class="site-wrap site-stack prof-page">
     @if (account is null)
     {
         <HubPanel Cut="HubCut.M">
@@ -23,73 +30,153 @@
     else
     {
         <HubPanel Cut="HubCut.L" data-test="rider">
-            <div class="site-rider">
-                <LevelHex Size="56" />
-                <div>
-                    <h2 class="hub-title">@account.Name</h2>
-                    <p class="site-text">Member since @AdminText.Day(account.CreatedAt)</p>
-                    @if (account.Riders is { Count: > 0 } picks)
-                    {
-                        <p class="site-help" data-test="riders">Riders: @string.Join(" · ", picks.Select(r => r.Name))</p>
-                    }
-                </div>
-            </div>
+            <ProfileHeader Account="account" Profile="profile" Featured="featured" />
         </HubPanel>
 
-        <HubPanel Title="Bests" Cut="HubCut.M" data-test="bests">
-            @if (bests is null)
+        @if (profile is null)
+        {
+            <p class="site-notice" role="status" data-test="profile-unread">The level, ranks and stats couldn't be read from the game server. Try again later.</p>
+        }
+        else if (profile.Ranked is { } ranks)
+        {
+            <HubPanel Title="Ranked" Cut="HubCut.M" data-test="ranked">
+                @if (ranks.Season is { } season)
+                {
+                    <p class="site-help prof-season">Season: @season.Label@(season.Current ? "" : " (ended)")</p>
+                }
+                <div class="prof-ladders">
+                    @foreach (var (id, _) in ProfileText.Ladders)
+                    {
+                        <ProfileLadder Ladder="@id" State="@(id == "showoff" ? ranks.Showoff : ranks.Race)"
+                                       Season="ranks.Season" Next="profile.Level.NextUnlock" You="own" />
+                    }
+                </div>
+                @if (ranks.Seasons.Count > 1 || ranks.Seasons.Any(s => !s.Current))
+                {
+                    <table class="prof-seasons" data-test="seasons">
+                        <caption class="hub-visually-hidden">@account.Name's seasons</caption>
+                        <thead><tr><th scope="col">Season</th><th scope="col">Race</th><th scope="col">Showoff</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in ranks.Seasons.Reverse())
+                            {
+                                <tr>
+                                    <th scope="row"><a class="admin-link" href="@ProfileText.ProfilePage(account.Name, s.Current ? null : s.Id, sort)"
+                                        aria-current="@(s.Id == ranks.Season?.Id ? "page" : null)">@s.Label</a></th>
+                                    <td>@SeasonCell(s.Race, s.Current)</td>
+                                    <td>@SeasonCell(s.Showoff, s.Current)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                <p class="site-links prof-ladder-links">
+                    @foreach (var (id, name) in ProfileText.Ladders)
+                    {
+                        <a class="admin-link" href="@ProfileText.LadderPage(id, ranks.Season is { Current: false } past ? past.Id : null)">The @name ladder</a>
+                    }
+                </p>
+            </HubPanel>
+        }
+
+        <HubPanel Title="Records" Cut="HubCut.M" data-test="bests">
+            @if (top is null)
             {
-                <p class="site-text hub-muted">The bests couldn't be read from the game server. Try again later.</p>
+                <p class="site-text hub-muted">The records couldn't be read from the game server. Try again later.</p>
             }
-            else if (bests.Count == 0)
+            else if (top.Count == 0)
             {
                 <p class="site-text hub-muted">No runs on the boards yet.</p>
             }
             else
             {
-                <ol class="hub-rows" aria-label="@($"{account.Name}'s bests, one a board")">
-                    @foreach (var best in bests)
+                <ol class="hub-rows" aria-label="@($"{account.Name}'s best records")">
+                    @foreach (var best in top)
                     {
-                        <RecordRowView Rank="best.Rank" Name="@best.BoardName" NameHref="@BoardText.Page(best.Board)"
-                                       Tag="@BoardText.Tag(best.Format)" Detail="@($"#{best.Rank} of {best.Entries} · {best.CharacterName} · {AdminText.Day(best.At)}")"
-                                       Value="@BoardText.Value(best.Kind, best.Value)" ValueHref="@RaceResult.Page(best.RunKey)"
-                                       ValueLabel="@($"{BoardText.Value(best.Kind, best.Value)}: the race")" />
+                        <BestRow Best="best" />
                     }
                 </ol>
+                @if (rest.Count > 0)
+                {
+                    <details class="prof-more" data-test="all-records">
+                        <summary class="admin-link">All @(top.Count + rest.Count) records</summary>
+                        <ol class="hub-rows" aria-label="@($"{account.Name}'s other records")">
+                            @foreach (var best in rest)
+                            {
+                                <BestRow Best="best" />
+                            }
+                        </ol>
+                    </details>
+                }
             }
         </HubPanel>
 
-        <HubPanel Title="Recent races" Cut="HubCut.M" data-test="recent">
-            @if (races is null && !shown)
+        @if (stats == Stats.Private)
+        {
+            <HubPanel Title="Stats" Cut="HubCut.M" data-test="private">
+                <p class="site-text hub-muted">@account.Name keeps their stats private.</p>
+            </HubPanel>
+        }
+        else if (stats == Stats.Unread)
+        {
+            <HubPanel Title="Stats" Cut="HubCut.M" data-test="private">
+                <p class="site-text hub-muted">@account.Name's stats couldn't be read from the game server. Try again later.</p>
+            </HubPanel>
+        }
+        else
+        {
+            @if (own && profile?.Rider.Hidden == true)
             {
-                <p class="site-text hub-muted">@account.Name keeps their races private.</p>
+                <p class="site-notice" role="status" data-test="only-you">Only you see your totals, courses and recent races: they're hidden from others (<a class="admin-link" href="account#profile">change it</a>).</p>
             }
-            else if (races is null)
+            @if (profile?.Totals is { } totals)
             {
-                <p class="site-text hub-muted">The races couldn't be read from the game server. Try again later.</p>
+                <HubPanel Title="Totals" Cut="HubCut.M">
+                    <ProfileTotals Totals="totals" />
+                </HubPanel>
             }
-            else
+            @if (profile?.Courses is { Count: > 0 } courses)
             {
-                @if (own && !shown)
+                <HubPanel Title="Courses" Cut="HubCut.M" id="courses">
+                    <ProfileCourses Name="@account.Name" Courses="courses" Sort="@sort"
+                                    Season="@(profile.Ranked?.Season is { Current: false } past ? past.Id : null)" />
+                </HubPanel>
+            }
+            <HubPanel Title="Recent races" Cut="HubCut.M" data-test="recent">
+                @if (races is null)
                 {
-                    <p class="site-help">Only you see these: your races are hidden from others (<a class="admin-link" href="account">change it</a>).</p>
+                    <p class="site-text hub-muted">The races couldn't be read from the game server. Try again later.</p>
                 }
-                <RecentRaces Races="races" RiderName="@account.Name" Label="@($"{account.Name}'s races, newest first")" />
-            }
-        </HubPanel>
+                else
+                {
+                    <RecentRaces Races="races" RiderName="@account.Name" Ranked="ranked"
+                                 Label="@($"{account.Name}'s races, newest first")" />
+                }
+            </HubPanel>
+        }
     }
 </div>
 
 @code {
     private const int Recent = 10;
     private HubAccount? account;
+    private HubProfile? profile;
     private IReadOnlyList<HubRace>? races;
-    private IReadOnlyList<HubBestRow>? bests;
-    private bool shown;
+    private IReadOnlyList<HubBestRow>? top;
+    private IReadOnlyList<HubBestRow> rest = [];
+    private HubBestRow? featured;
+    private IReadOnlyDictionary<string, HubProfileRecent>? ranked;
+    private Stats stats;
     private bool own;
+    private string? sort;
+
+    private enum Stats { Shown, Private, Unread }
 
     /// <summary>The rider name, as typed.</summary>
     [Parameter] public string Name { get; set; } = "";
+
+    [SupplyParameterFromQuery(Name = "season")] private string? Season { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sort")] private string? Sort { get; set; }
 
     [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
 
@@ -116,10 +203,18 @@
         }
         if (hit.Name is { Length: > 0 } canonical && canonical != Name)
         {
-            Navigation.NavigateTo(RaceResult.Profile(canonical), replace: true);
+            Navigation.NavigateTo(ProfileText.ProfilePage(canonical, Season, Sort), replace: true);
             return;
         }
-        var reply = await Hub.GetAccountAsync(id, Cancel);
+        var me = Auth is null ? null : (await Auth).User.AccountId();
+        own = me == id;
+        sort = ProfileText.Sort(Sort);
+        var season = string.IsNullOrEmpty(Season) ? null : Season[..Math.Min(Season.Length, 32)];
+        var accountRead = Hub.GetAccountAsync(id, Cancel);
+        var profileRead = Hub.GetProfileAsync(id, me, season, Cancel);
+        var bestsRead = Hub.GetBestsAsync(id, null, Cancel);
+        await Task.WhenAll(accountRead, profileRead, bestsRead);
+        var reply = await accountRead;
         if (reply is not { Outcome: HubOutcome.Ok, Value.Account: { } a })
         {
             if (reply.Status == 404)
@@ -128,15 +223,44 @@
             }
             return;
         }
-        account = a;
-        own = Auth is not null && (await Auth).User.AccountId() == id;
-        shown = await Profiles.RacesPublicAsync(id, Cancel);
-        var best = await Hub.GetBestsAsync(id, null, Cancel);
-        bests = best is { Outcome: HubOutcome.Ok, Value.Bests: { } rows } ? rows : null;
-        if (shown || own)
+        var read = await profileRead;
+        if (season is not null && read.Status == 404)
+        {
+            Navigation.NotFound();                  // an unknown season (the hub's "No such season.")
+            return;
+        }
+        profile = read is { Outcome: HubOutcome.Ok, Value: { } p } ? p : null;
+        var all = await bestsRead is { Outcome: HubOutcome.Ok, Value.Bests: { } rows } ? rows : null;
+        if (profile is not null)
+        {
+            var shown = profile.Records.Top;
+            top = shown;
+            rest = all is null ? [] : [.. all.Where(b => shown.All(t => t.RunId != b.RunId))];
+        }
+        else
+        {
+            top = all;
+        }
+        featured = profile?.Rider.Featured is { } f && all is not null ? all.FirstOrDefault(b => b.RunId == f.RunId) : null;
+        // Hidden stats (the rider's choice, and everyone's until the hub imported the website's): the hub leaves the
+        // totals, courses and recent matches out for other viewers; the races list is the site's own read, so it
+        // follows the same answer. A profile the hub couldn't give shows others nothing.
+        stats = own ? Stats.Shown : profile is null ? Stats.Unread : profile.Rider.Hidden ? Stats.Private : Stats.Shown;
+        ranked = profile?.Recent?.Where(r => r.Ranked is not null).ToDictionary(r => r.RunKey, StringComparer.Ordinal);
+        if (stats == Stats.Shown)
         {
             var list = await Hub.GetRacesAsync(id, null, null, false, null, Recent, Cancel);
             races = list is { Outcome: HubOutcome.Ok, Value.Items: { } items } ? items : null;
         }
+        account = a;                            // last: the page shows once everything is read
     }
+
+    private static string SeasonCell(HubSeasonLadder ladder, bool current) =>
+        (ladder.Final, ladder.Peak) switch
+        {
+            (null, null) => "-",
+            (null, { } peak) => current ? $"Peak {peak} so far" : $"Peak {peak}",
+            ({ } final, null) => $"Final {final}",
+            ({ } final, { } peak) => $"Final {final} · peak {peak}",
+        };
 }

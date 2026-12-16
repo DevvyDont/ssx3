@@ -107,7 +107,9 @@ public sealed class AccountTests(SiteFixture site)
         var game = json.RootElement.GetProperty("game_server");
         Assert.Equal(1003, game.GetProperty("export").GetProperty("account").GetProperty("id").GetInt64());
         var web = json.RootElement.GetProperty("website");                 // round WB7a: web.db's part
-        Assert.True(web.GetProperty("profile").GetProperty("races_public").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, web.GetProperty("profile").ValueKind);   // round R4: the choice is the hub's
+        Assert.Equal("anyone", game.GetProperty("export").GetProperty("social").GetProperty("prefs")
+            .GetProperty("requests").GetString());                         // round S1's social part, passed through
         Assert.Equal(JsonValueKind.Array, web.GetProperty("deletion_requests").ValueKind);
         Assert.Equal(JsonValueKind.Null, web.GetProperty("staff").ValueKind);
 

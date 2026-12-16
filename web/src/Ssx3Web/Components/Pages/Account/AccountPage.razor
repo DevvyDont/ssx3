@@ -3,6 +3,9 @@
    rules and cooldown), the devices signed in to the game (each can be signed out), the data export, and signing out of
    the website. Static SSR with plain forms; every change is the hub's, made as this account (X-Actor). Round WB4:
    the profile (a link to it, and whether its recent races are public: web.db, Q-WEB9) and the rider's own races.
+   Round R4 (RANKED.md 6.5, 7.4): that choice is "Hide my stats" now, the hub's (the game's Profile tab has it too):
+   read from the rider's own profile, written with PUT /i/v1/accounts/{id}/profile-prefs; the old web.db row goes once
+   the rider chooses here.
    Round WB7a (Q-WEB8): asking to delete the account (a typed confirmation; web.db), or withdrawing that request; an
    admin carries it out. Round LW (the launcher's DESIGN.md 2.4 item 5): the PCs whose SSX3+ launcher is linked (when,
    last used; Unlink), and those ended in the last 30 days. *@
@@ -64,21 +67,33 @@
             </form>
         </HubPanel>
 
-        <HubPanel Title="Your profile" Cut="HubCut.M" Class="site-prose" data-test="profile">
+        <HubPanel Title="Your profile" Cut="HubCut.M" Class="site-prose" data-test="profile" id="profile">
             @if (account.NameSet)
             {
                 <p class="site-text">Your public profile: <a class="admin-link" href="@RaceResult.Profile(account.Name)">@account.Name</a>.
-                    It shows your rider name, when you joined and, unless you hide them, your recent races.</p>
+                    It shows your rider name, when you joined, your level, title and ranks, and your records; and,
+                    unless you hide them, your stats: totals, time played, courses and recent races.</p>
             }
-            <form method="post" @formname="privacy" @onsubmit="SavePrivacyAsync" class="site-form">
-                <AntiforgeryToken />
-                <label class="admin-check">
-                    <input type="checkbox" name="RacesShown" value="on" checked="@racesPublic" />
-                    Show my recent races on my profile
-                </label>
-                <p class="site-help">Race results still list every rider who raced, and the boards show their runs.</p>
-                <HubButton Type="submit" Kind="HubButtonKind.Secondary">Save</HubButton>
-            </form>
+            @if (hidden is null)
+            {
+                <p class="site-text hub-muted" data-test="hide-unread">Your profile setting couldn't be read from the game server. Try again later.</p>
+            }
+            else
+            {
+                <form method="post" @formname="privacy" @onsubmit="SavePrivacyAsync" class="site-form">
+                    <AntiforgeryToken />
+                    <label class="admin-check">
+                        <input type="checkbox" name="HideStats" value="on" checked="@hidden" aria-describedby="hide-help" />
+                        Hide my stats
+                    </label>
+                    <p id="hide-help" class="site-help">Others then see "@(account.NameSet ? account.Name : "This rider") keeps their stats private" in place of your totals, time played, courses and recent races. Your level, ranks and records stay public, race results still list every rider who raced, and the boards show their runs. The same choice is in the game's Profile tab.</p>
+                    @if (hideError is not null)
+                    {
+                        <p class="site-error" role="alert">@hideError</p>
+                    }
+                    <HubButton Type="submit" Kind="HubButtonKind.Secondary">Save</HubButton>
+                </form>
+            }
         </HubPanel>
 
         <HubPanel Title="Your races" Cut="HubCut.M" Class="site-prose" data-test="my-races">
@@ -215,7 +230,8 @@
     private string? renameError;
     private IReadOnlyList<string>? suggestions;
     private string? deviceError;
-    private bool racesPublic = true;
+    private bool? hidden;
+    private string? hideError;
     private IReadOnlyList<HubRace>? races;
     private DeletionRequest? deletion;
     private string? deleteError;
@@ -230,7 +246,7 @@
 
     [SupplyParameterFromForm(FormName = "device")] private string? Family { get; set; }
 
-    [SupplyParameterFromForm(FormName = "privacy")] private string? RacesShown { get; set; }
+    [SupplyParameterFromForm(FormName = "privacy")] private string? HideStats { get; set; }
 
     [SupplyParameterFromForm(FormName = "delete")] private string? DeleteConfirm { get; set; }
 
@@ -242,7 +258,7 @@
     {
         "renamed" => "Your rider name is changed. The game shows it the next time it signs in.",
         "device" => "That device is signed out.",
-        "privacy" => "Your profile setting is saved.",
+        "privacy" => "Your profile setting is saved. The game shows it too.",
         "delete-asked" => "Your request to delete your account is in. An admin carries it out; you can withdraw it below until then.",
         "delete-withdrawn" => "Your request is withdrawn: your account stays.",
         "unlinked" => "That PC is unlinked: its launcher asks for a new code before its next update.",
@@ -262,7 +278,8 @@
             : staff.NeedsTwoFactor ? "Staff: the admin panel needs two-factor sign-in on your Discord account" : null;
         var reply = await Hub.GetAccountAsync(id, Cancel);
         account = reply is { Outcome: HubOutcome.Ok, Value.Account: { } a } ? a : null;
-        racesPublic = await Profiles.RacesPublicAsync(id, Cancel);
+        var profile = await Hub.GetProfileAsync(id, id, null, Cancel);          // round R4: the hub's choice
+        hidden ??= profile is { Outcome: HubOutcome.Ok, Value.Private.Prefs: { } prefs } ? prefs.Hidden : null;
         deletion = await Deletions.OpenForAsync(id, Cancel);
         links = await Links.ForAccountAsync(id, Cancel);            // round LW
         if (account is not null)
@@ -278,8 +295,17 @@
         {
             return;
         }
-        // A checkbox sends its value only when ticked: the form's post without it means "hide".
-        await Profiles.SetRacesPublicAsync(id, RacesShown == "on", Cancel);
+        // A checkbox sends its value only when ticked: the form's post without it means "show".
+        var hide = HideStats == "on";
+        var saved = await Hub.SetHiddenAsync(id, hide, id, "hide my stats on the website", Cancel);
+        if (saved.Outcome != HubOutcome.Ok)
+        {
+            hidden = hide;                                  // the form keeps what the rider ticked
+            hideError = saved.Status == 403 ? "The game server isn't taking changes right now. Try again later."
+                : "Your setting couldn't be saved on the game server. Try again later.";
+            return;
+        }
+        await Profiles.ForgetAsync(id, Cancel);            // the hub's choice is the only one now
         await Cache.EvictHubAsync(Cancel);                  // round WB7b: the cached profile follows at once
         Navigation.NavigateTo("account?done=privacy");
     }

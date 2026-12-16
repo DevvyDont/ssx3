@@ -1,0 +1,18 @@
+@* Round R4 (RANKED.md 3.1, 5.5; WEB.md 6.12): a rank as the hub shows it: a small hexagon in the tier's metal (Bronze
+   to Diamond, Champion in the SSX3+ orange) and the label in words ("Gold II", "Champion #2"), so the colour is never
+   the only sign. Plain shapes until round R5's art. *@
+<span class="@Css" data-test="rank">
+    <svg class="hub-rank__hex" width="@(Large ? 22 : 16)" height="@(Large ? 25 : 18)" viewBox="0 0 26 30"
+         aria-hidden="true"><path d="M13 1.5 24.5 8v14L13 28.5 1.5 22V8Z" /></svg>
+    <span class="hub-rank__label">@Label</span>
+</span>
+
+@code {
+    /// <summary>The rank's label ("Gold II", "Champion #2"); its first word picks the metal.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The profile header's and the ladder's larger badge.</summary>
+    [Parameter] public bool Large { get; set; }
+
+    private string Css => "hub-rank hub-rank--" + (Site.ProfileText.Tier(Label) ?? "none") + (Large ? " hub-rank--lg" : "");
+}

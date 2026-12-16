@@ -94,15 +94,23 @@ public sealed class PublicPagesTests : HubTestContext
     private static string HubFormatScore(long points) => Ssx3Web.Components.Hub.HubFormat.Score(points);
 
     [Fact]
-    public async Task Recent_races_are_public_until_the_rider_hides_them()
+    public async Task Old_website_choices_are_read_for_the_export_and_dropped()
     {
+        // Round R4: the choice is the hub's; web.db's old rows stay until the rider chooses on the site (0.9.0's
+        // deployment imports them first: web/deploy/README.md).
         var store = Services.GetRequiredService<ProfileStore>();
-        Assert.True(await store.RacesPublicAsync(1007, Cancel));
-        await store.SetRacesPublicAsync(1007, false, Cancel);
-        Assert.False(await store.RacesPublicAsync(1007, Cancel));
-        Assert.True(await store.RacesPublicAsync(1001, Cancel));
-        await store.SetRacesPublicAsync(1007, true, Cancel);
-        Assert.True(await store.RacesPublicAsync(1007, Cancel));
+        Assert.Null(await store.OldChoiceAsync(1007, Cancel));
+        await using (var connection = await Db.OpenAsync(Cancel))
+        {
+            await using var write = connection.CreateCommand();
+            write.CommandText = "INSERT INTO profile_prefs (account_id, races_public, updated_at) VALUES (1007, 0, 'x');";
+            await write.ExecuteNonQueryAsync(Cancel);
+        }
+        Assert.False(await store.OldChoiceAsync(1007, Cancel));
+        Assert.Null(await store.OldChoiceAsync(1001, Cancel));
+        Assert.True(await store.ForgetAsync(1007, Cancel));
+        Assert.False(await store.ForgetAsync(1007, Cancel));
+        Assert.Null(await store.OldChoiceAsync(1007, Cancel));
     }
 
     [Fact]
@@ -166,6 +174,8 @@ public sealed class PublicPagesTests : HubTestContext
         UseHubPath("/i/v1/accounts/by-name/twelve_chars", """{"status":"ok","id":1007,"name":"Twelve_Chars"}""");
         UseHubPath("/i/v1/accounts/1007", TwelveJson);
         UseHubPath("/i/v1/races", RacesJson);
+        UseHubPath("/i/v1/accounts/1007/profile", ProfileJson.Profile("Twelve_Chars"));       // round R4
+        UseHubPath("/i/v1/accounts/1007/records", ProfileJson.Bests());
     }
 
     [Fact]
@@ -190,21 +200,47 @@ public sealed class PublicPagesTests : HubTestContext
     }
 
     [Fact]
-    public async Task Hidden_races_stay_hidden_from_others_and_shown_to_their_rider()
+    public void Hidden_stats_stay_hidden_from_others_and_shown_to_their_rider()
     {
-        await Services.GetRequiredService<ProfileStore>().SetRacesPublicAsync(1007, false, Cancel);
+        // Round R4: the hub decides ("Hide my stats", RANKED.md 7.4): for others it sends no totals, courses or
+        // recent matches, and the page reads no races; the rider sees theirs, marked.
         UseTwelve();
+        UseHubPath("/i/v1/accounts/1007/profile?viewer=1030", ProfileJson.Profile("Twelve_Chars", hidden: true));
+        UseHubPath("/i/v1/accounts/1007/profile?viewer=1007", ProfileJson.Profile("Twelve_Chars", hidden: true,
+            you: true));
 
         SignIn(1030, "Slope23");
         var other = Render<RiderPage>(p => p.Add(x => x.Name, "Twelve_Chars"));
-        Assert.Contains("Twelve_Chars keeps their races private.", other.Find("[data-test=recent]").TextContent,
-            StringComparison.Ordinal);
-        Assert.Empty(other.FindAll("[data-test=recent] .hub-row"));
+        Assert.Equal("Twelve_Chars keeps their stats private.", other.Find("[data-test=private] p").TextContent.Trim());
+        Assert.Empty(other.FindAll("[data-test=recent]"));
+        Assert.Empty(other.FindAll("[data-test=totals]"));
+        Assert.Empty(other.FindAll("[data-test=courses]"));
+        Assert.DoesNotContain(Requests, r => r.Path.StartsWith("/i/v1/races", StringComparison.Ordinal));
+        Assert.NotEmpty(other.FindAll("[data-test=bests] .hub-row"));      // records stay public
+        Assert.NotNull(other.Find("[data-test=ranked]"));                  // and ranks
 
         SignIn(1007, "Twelve_Chars");
         var own = Render<RiderPage>(p => p.Add(x => x.Name, "Twelve_Chars"));
-        Assert.Contains("Only you see these", own.Find("[data-test=recent]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Only you see your totals, courses and recent races", own.Find("[data-test=only-you]").TextContent,
+            StringComparison.Ordinal);
         Assert.Single(own.FindAll("[data-test=recent] .hub-row"));
+        Assert.NotNull(own.Find("[data-test=totals]"));
+        Assert.Empty(own.FindAll("[data-test=private]"));
+    }
+
+    [Fact]
+    public void Others_see_no_stats_when_the_profile_cant_be_read()
+    {
+        // Round R4: never what the rider may have hidden: the races aren't read either.
+        UseTwelve();
+        UseHubPath("/i/v1/accounts/1007/profile", """{"error":"internal","message":"x"}""",
+            System.Net.HttpStatusCode.InternalServerError);
+        SignIn(1030, "Slope23");
+        var page = Render<RiderPage>(p => p.Add(x => x.Name, "Twelve_Chars"));
+        Assert.NotNull(page.Find("[data-test=profile-unread]"));
+        Assert.Contains("stats couldn't be read", page.Find("[data-test=private]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("[data-test=recent]"));
+        Assert.Equal(2, page.FindAll("[data-test=bests] .hub-row").Count);   // the bests from their own read
     }
 
     [Fact]

@@ -42,10 +42,13 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
         new("getAccountProfile", "GET", "/i/v1/accounts/1001/profile?viewer=1001", 200),
         new("getAccountProfile", "GET", "/i/v1/accounts/1003/profile?viewer=1001", 200),
         new("getAccountProfile", "GET", "/i/v1/accounts/1005/profile", 200),
+        new("getAccountProfile", "GET", "/i/v1/accounts/1008/profile?viewer=1008", 200),     // round R4: ranked
+        new("getAccountProfile", "GET", "/i/v1/accounts/1009/profile?viewer=1001", 200),
         new("getAccountProfile", "GET", "/i/v1/accounts/1001/profile?season=nope", 404),
         new("getAccountProfile", "GET", "/i/v1/accounts/99/profile", 404),
         new("getAccountProfile", "GET", "/i/v1/accounts/1001/profile?viewer=abc", 400),
         new("getRankedLadder", "GET", "/i/v1/ranked/race", 200),
+        new("getRankedLadder", "GET", "/i/v1/ranked/race?viewer=1009&around=me", 200),            // round R4
         new("getRankedLadder", "GET", "/i/v1/ranked/showoff?viewer=1001&around=me&page=2&limit=10", 200),
         new("getRankedLadder", "GET", "/i/v1/ranked/race?season=nope", 404),
         new("getRankedLadder", "GET", "/i/v1/ranked/nope", 404),
@@ -287,6 +290,67 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
             HubSecrets.Parse($"{HubSecrets.InternalSecretName}={read.Hub.Secret}"),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<HubClient>.Instance);
         Assert.Equal(HubOutcome.Unreachable, (await gone.GetStatusAsync(cancel)).Outcome);
+    }
+
+    /// <summary>Round R4: the site's client reads a ranked rider's profile (their own and as others see it), a hidden
+    /// one, and the ladder with its seasons; the fixture's ranked matches (HUB.md 40.7) give the states.</summary>
+    [Fact]
+    public async Task Client_reads_profiles_and_ladders()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var client = read.Client();
+        var own = (await client.GetProfileAsync(1008, 1008, null, cancel)).Value!;
+        Assert.Equal(("Slope01", true, false), (own.Rider.Name, own.Rider.You, own.Rider.Hidden));
+        Assert.Equal(("ranked", "Gold I", 879, 6, 3), (own.Ranked!.Race.State, own.Ranked.Race.Label,
+            own.Ranked.Race.Rp, own.Ranked.Race.Matches, own.Ranked.Race.Wins));
+        Assert.Equal(("placement", 2, 5), (own.Ranked.Showoff.State, own.Ranked.Showoff.Placement!.Played,
+            own.Ranked.Showoff.Placement.Of));
+        Assert.Equal((3, 0, 5), (own.Ranked.Season!.Riders.Race, own.Ranked.Season.Riders.Showoff,
+            own.Ranked.Season.RankedLevel));
+        Assert.NotNull(own.Level.Xp);
+        Assert.NotNull(own.Private);
+        Assert.Contains(own.Recent!, r => r is { Ranked: "race", RpChange: not null });
+        var seen = (await client.GetProfileAsync(1008, 1001, null, cancel)).Value!;
+        Assert.Equal((false, (long?)null, false), (seen.Rider.You, seen.Level.Xp, seen.Private is not null));
+        var hidden = (await client.GetProfileAsync(1003, 1001, null, cancel)).Value!;
+        Assert.True(hidden.Rider.Hidden);
+        Assert.Equal((true, true, true), (hidden.Totals is null, hidden.Courses is null, hidden.Recent is null));
+        var locked = (await client.GetProfileAsync(1001, null, null, cancel)).Value!;
+        Assert.Equal(("locked", "locked"), (locked.Ranked!.Race.State, locked.Ranked.Showoff.State));
+        var ladder = (await client.GetLadderAsync("race", null, 1, 25, 1009, true, cancel)).Value!;
+        Assert.Equal((3, true), (ladder.Total, ladder.Few));
+        Assert.Equal(["Slope01", "Slope03", "Slope02"], ladder.Rows.Select(r => r.Name));
+        Assert.Equal("Slope02", Assert.Single(ladder.Around!, r => r.You).Name);
+        Assert.Contains(ladder.Seasons!, s => s.Current && s.Id == ladder.Season.Id);
+        var showoff = (await client.GetLadderAsync("showoff", null, 1, 25, null, false, cancel)).Value!;
+        Assert.Equal((0, true), (showoff.Total, showoff.Few));
+    }
+
+    /// <summary>Round R4 (SOCIAL.md 7.6): the export's <c>social</c>: the six parts and the prefs with their
+    /// defaults, names and times only. The fixture has no friends, so a block in the hub's shape checks the entries'
+    /// schemas, and an account id in one fails.</summary>
+    [Fact]
+    public async Task Export_social_is_checked()
+    {
+        var social = (await read.CallAsync("GET", "/i/v1/accounts/1001/export")).Json!.Value
+            .GetProperty("export").GetProperty("social");
+        Assert.Equal(["friends", "requests_in", "requests_out", "blocks", "declines", "prefs"],
+            social.EnumerateObject().Select(p => p.Name));
+        Assert.Equal("anyone", social.GetProperty("prefs").GetProperty("requests").GetString());
+        var schema = Expect.Contract.Schemas.GetProperty("ExportSocial");
+        const string at = "2026-12-02T12:00:00Z";
+        using var sample = JsonDocument.Parse($$$"""
+            {"friends": [{"name": "Kestrel", "since": "{{{at}}}"}], "requests_in": [{"name": "Nimbus", "at": "{{{at}}}"}],
+             "requests_out": [{"name": "Deleted rider", "at": "{{{at}}}"}], "blocks": [{"name": "Glacier", "at": "{{{at}}}"}],
+             "declines": [{"name": "Zephyr", "until": "{{{at}}}"}],
+             "prefs": {"requests": "friends_of_friends", "appear_offline": true, "party_open": false}}
+            """);
+        Assert.Empty(Expect.Contract.Validate(sample.RootElement, schema));
+        using var leak = JsonDocument.Parse($$$"""
+            {"friends": [{"name": "Kestrel", "since": "{{{at}}}", "id": 1002}], "requests_in": [], "requests_out": [],
+             "blocks": [], "declines": [], "prefs": {"requests": "everyone", "appear_offline": false, "party_open": true}}
+            """);
+        Assert.Equal(2, Expect.Contract.Validate(leak.RootElement, schema).Count);
     }
 
     /// <summary>The client's ETag path: a matching tag gives NotModified, with no body read.</summary>

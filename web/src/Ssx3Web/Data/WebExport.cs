@@ -7,6 +7,8 @@ namespace Ssx3Web.Data;
 /// download counts, deletion requests, and, for staff, the role, its permissions and what they did in the admin panel
 /// (the audit log's rows with them as the actor; the newest <see cref="MaxAudit"/>; their own actions, so nothing they
 /// didn't already see). Round LW: the linked PCs (the launcher's DESIGN.md 2.4 item 1: dates only, no key).
+/// Round R4: the profile setting is the hub's since 0.9.0 ("Hide my stats", in the hub's part as <c>prefs</c>); the
+/// website part lists its old row while web.db still holds one (<c>profile: null</c> once it is gone).
 /// </summary>
 public sealed class WebExport(ProfileStore profiles, DownloadStore downloads, DeletionStore deletions, StaffStore staff,
     AuditStore audit, SessionStore sessions, LinkStore links, TimeProvider time)
@@ -47,7 +49,8 @@ public sealed class WebExport(ProfileStore profiles, DownloadStore downloads, De
         return new JsonObject
         {
             ["generated_at"] = DbTime.Write(time.GetUtcNow()),
-            ["profile"] = new JsonObject { ["races_public"] = await profiles.RacesPublicAsync(accountId, cancel) },
+            ["profile"] = await profiles.OldChoiceAsync(accountId, cancel) is { } old
+                ? new JsonObject { ["races_public"] = old } : null,
             ["downloads"] = new JsonArray([.. (await downloads.ForAccountAsync(accountId, cancel)).Select(d =>
                 (JsonNode)new JsonObject
                 {

@@ -1,0 +1,84 @@
+@* Round R4 (RANKED.md 5.5, 6.1, 6.5; WEB.md 6.12): a rider profile's header: the level hexagon in the rider's frame
+   (it was empty until progression), the name and title, the level (and, on the rider's own profile, the XP bar and
+   the next unlock: others never see XP numbers), member since, the main rider, the Riders list, the featured record,
+   and both ladders' ranks with their season peaks. The banner colour is the stripe along its top. *@
+<div class="@($"prof-head {ProfileText.Banner(Profile?.Rider.Banner ?? 0)}")">
+    <div class="prof-head__id">
+        <LevelHex Value="Profile?.Level.Level" Frame="@Profile?.Rider.Frame" Size="64" />
+        <div class="prof-head__who">
+            <h2 class="hub-title">@Account.Name</h2>
+            @if (Profile?.Rider.Title is { } title)
+            {
+                <p class="prof-head__title" data-test="title">@title.Name</p>
+            }
+            <p class="site-text prof-head__facts">@if (Profile is not null)
+                {
+                    <span data-test="level">Level @Profile.Level.Level</span><text> · </text>
+                }Member since @AdminText.Day(Account.CreatedAt)</p>
+            @if (Profile is not null && ProfileText.XpLine(Profile.Level) is { } xp)
+            {
+                <div class="prof-xp" data-test="xp">
+                    <svg class="prof-bar prof-bar--xp" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+                        <rect class="prof-bar__track" width="100" height="6" />
+                        <rect class="prof-bar__fill" width="@ProfileText.XpFill(Profile.Level)" height="6" />
+                    </svg>
+                    <p class="site-help">@xp@if (Profile.Level.NextUnlock is { } next)
+                        {
+                            <text> · next: @next.Name at level @next.Level</text>
+                        }<span class="hub-visually-hidden"> (only you see your XP)</span></p>
+                </div>
+            }
+            @if (Profile?.Rider.MainCharacterName is { Length: > 0 } main)
+            {
+                <p class="site-help" data-test="main">Main rider: @main</p>
+            }
+            @if (Account.Riders is { Count: > 0 } picks)
+            {
+                <p class="site-help" data-test="riders">Riders: @string.Join(" · ", picks.Select(r => r.Name))</p>
+            }
+            @if (Featured is { } f)
+            {
+                <p class="site-help prof-head__featured" data-test="featured">Featured record: <a class="admin-link"
+                    href="@BoardText.Page(f.Board)">@f.BoardName</a> · <a class="admin-link" href="@RaceResult.Page(f.RunKey)"
+                    aria-label="@($"{BoardText.Value(f.Kind, f.Value)}: the race")">@BoardText.Value(f.Kind, f.Value)</a>
+                    · #@f.Rank of @f.Entries</p>
+            }
+        </div>
+    </div>
+    @if (Profile?.Ranked is { } ranked)
+    {
+        <ul class="prof-head__ranks" aria-label="Ranks" data-test="head-ranks">
+            @foreach (var (id, name) in ProfileText.Ladders)
+            {
+                var state = id == "showoff" ? ranked.Showoff : ranked.Race;
+                <li class="prof-head__rank">
+                    <span class="hub-caption">@name<span class="hub-visually-hidden">:</span></span>
+                    @if (state.State == "ranked")
+                    {
+                        <RankBadge Label="@ProfileText.Summary(state)" />
+                    }
+                    else
+                    {
+                        <span class="prof-head__state">@ProfileText.Summary(state)</span>
+                    }
+                    @if (state.Peak is { } peak)
+                    {
+                        <span class="site-help"><span class="hub-visually-hidden">, </span>Peak @peak.Label</span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    /// <summary>The account (its name, member since and Riders list).</summary>
+    [Parameter, EditorRequired] public HubAccount Account { get; set; } = null!;
+
+    /// <summary>The profile, or none when it couldn't be read (the header then shows the account's facts only).
+    /// </summary>
+    [Parameter] public HubProfile? Profile { get; set; }
+
+    /// <summary>The featured record's row (from the rider's bests), or none.</summary>
+    [Parameter] public HubBestRow? Featured { get; set; }
+}

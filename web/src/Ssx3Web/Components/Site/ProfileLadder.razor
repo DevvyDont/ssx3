@@ -1,0 +1,77 @@
+@* Round R4 (RANKED.md 3.1, 3.4, 6.2, 6.5; WEB.md 6.12): one ladder on a rider's profile: the rank (its badge, the
+   rank points and the bar through the division), Champion's number or its gate, placement's progress, the lock below
+   the ranked level, or no match yet; the season's matches, ranked wins and peak; and the small ladder's note. *@
+<article class="@($"prof-ladder prof-ladder--{State.State}")" data-test="@($"ladder-{Ladder}")"
+         aria-labelledby="@($"ladder-{Ladder}-title")">
+    <h3 class="hub-caption prof-ladder__name" id="@($"ladder-{Ladder}-title")">@ProfileText.LadderName(Ladder)</h3>
+    @switch (State.State)
+    {
+        case "ranked":
+            <p class="prof-ladder__rank"><RankBadge Label="@ProfileText.Summary(State)" Large="true" /></p>
+            <p class="prof-ladder__rp hub-num" data-test="rp">@ProfileText.Points(State.Rp ?? 0)</p>
+            <svg class="prof-bar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+                <rect class="prof-bar__track" width="100" height="6" />
+                <rect class="prof-bar__fill" width="@ProfileText.Fill(State)" height="6" />
+            </svg>
+            @if (State.ChampionGate is { } gate)
+            {
+                <p class="prof-ladder__line" data-test="gate">@State.Label: @ProfileText.Gate(gate).</p>
+            }
+            else if (State.Tier == "champion")
+            {
+                <p class="prof-ladder__line">@ProfileText.Number(State.InDivision ?? 0) RP into Champion</p>
+            }
+            else
+            {
+                <p class="prof-ladder__line">@(State.InDivision ?? 0) / 100 in @State.Label</p>
+            }
+            break;
+        case "placement":
+            <p class="prof-ladder__state" data-test="placement">@ProfileText.Summary(State)</p>
+            @if (State.Placement is { } p)
+            {
+                <p class="prof-ladder__line">@(p.Of - p.Played == 1 ? "One more ranked match places" : $"{p.Of - p.Played} more ranked matches place") @(You ? "you" : "this rider").</p>
+            }
+            break;
+        case "locked":
+            <p class="prof-ladder__state" data-test="locked">Locked</p>
+            <p class="prof-ladder__line">@ProfileText.Locked(Season, Next)</p>
+            break;
+        default:
+            <p class="prof-ladder__state" data-test="unranked">Unranked</p>
+            <p class="prof-ladder__line">No ranked @ProfileText.LadderName(Ladder) matches @(Season is { Current: false } ? "that" : "this") season.</p>
+            break;
+    }
+    @if (State.Matches > 0 || State.Peak is not null)
+    {
+        <dl class="prof-ladder__facts">
+            <div><dt>Matches</dt><dd class="hub-num">@ProfileText.Number(State.Matches)</dd></div>
+            <div><dt>Ranked wins</dt><dd class="hub-num">@ProfileText.Number(State.Wins)</dd></div>
+            @if (State.Peak is { } peak)
+            {
+                <div><dt>Season peak</dt><dd data-test="peak">@peak.Label <span class="hub-muted">(@ProfileText.Points(peak.Rp))</span></dd></div>
+            }
+        </dl>
+    }
+    @if (State.State is "ranked" or "placement" && ProfileText.FewNote(Season, Ladder) is { } few)
+    {
+        <p class="site-help prof-ladder__few" data-test="few">@few</p>
+    }
+</article>
+
+@code {
+    /// <summary>The ladder: race or showoff.</summary>
+    [Parameter, EditorRequired] public string Ladder { get; set; } = "race";
+
+    /// <summary>The ladder's state.</summary>
+    [Parameter, EditorRequired] public HubLadderState State { get; set; } = null!;
+
+    /// <summary>The season shown.</summary>
+    [Parameter] public HubSeason? Season { get; set; }
+
+    /// <summary>The rider's next unlock (their own profile), for the lock's level from an older hub.</summary>
+    [Parameter] public HubNextUnlock? Next { get; set; }
+
+    /// <summary>The profile is the viewer's own.</summary>
+    [Parameter] public bool You { get; set; }
+}

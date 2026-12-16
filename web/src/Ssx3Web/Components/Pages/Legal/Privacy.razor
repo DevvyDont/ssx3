@@ -4,7 +4,8 @@
    section 2, "Privacy"). A draft until the site goes public (WB7, Q-WEB2); every round that stores something new
    updates it (round WB7a: what web.db keeps, the export and the deletion request). Round WB9 (Q-WEB14, Q-WEB15):
    who runs it and how to reach them (LegalText, from the box's configuration), the public pages, staff two-factor.
-   Round LW (the launcher's DESIGN.md 2.4 item 7): the linked PCs. *@
+   Round LW (the launcher's DESIGN.md 2.4 item 7): the linked PCs. Round R4 (RANKED.md 7.4, SOCIAL.md 8; 0.9.0): the
+   level, XP, ranks and profile, "Hide my stats" (moved to the game server), and the friends features. *@
 @inject IConfiguration Configuration
 
 <PageTitle>Privacy - SSX3+</PageTitle>
@@ -12,7 +13,7 @@
 <HubPlate>Privacy</HubPlate>
 <div class="site-wrap site-stack">
     <HubPanel Cut="HubCut.M" Class="site-prose">
-        <p class="site-text hub-muted">For the alpha. Last changed 15 December 2026.</p>
+        <p class="site-text hub-muted">For the alpha. Last changed 16 December 2026.</p>
 
         <h2 class="hub-title">Who runs this</h2>
         <p class="site-text">SSX3+ (the game, this website and the alpha's game servers) is a fan project run by
@@ -25,6 +26,13 @@
             <li>Sign-in records: a hash of each device's sign-in token (never the token itself), and the invite you
                 joined with.</li>
             <li>Your race results, and your best runs on the leaderboards.</li>
+            <li>Your level and XP (each race's XP and why), what your level has opened, your ranks and rank points in
+                each ranked season, and your profile settings: title, frame, banner colour, featured record and Hide my
+                stats.</li>
+            <li>Your friends, your friend requests (sent and received), the riders you blocked and the requests you
+                declined, and your friend settings: who may send you requests, Appear offline, and whether friends may
+                join your party. A request is kept 30 days; after a decline, that rider's new requests wait unseen for
+                30 days.</li>
             <li>Network addresses, in the server's logs only, for 14 days.</li>
             <li>Crash reports, only when you choose to send one, for 30 days.</li>
         </ul>
@@ -37,7 +45,9 @@
         <p class="site-text">The website reads most of what it shows from the game server. It keeps a little of its
             own:</p>
         <ul>
-            <li>Your profile setting: whether your recent races show on your public profile.</li>
+            <li>Until 0.9.0, your profile setting: whether your recent races showed on your public profile. 0.9.0
+                moved it to the game server as Hide my stats (a hide you chose here carried over); the website drops its
+                old copy once you choose on your account page.</li>
             <li>Which builds of the game you downloaded from Get the game, how many times, and when first and last.</li>
             <li>Your requests to delete your account, and what became of them.</li>
             <li>The PCs you linked to the SSX3+ launcher: for each, a hash of its download key (never the key itself),
@@ -68,16 +78,32 @@
 
         <h2 class="hub-title">Who sees it</h2>
         <p class="site-text">Anyone can see your rider name, your riders, your race results and your best runs on the
-            leaderboards, on this website and in the game; your account page can hide your recent races from your
-            public profile. The alpha's team sees the rest, to run the alpha. Nothing is sold or shared with anyone
-            else.</p>
+            leaderboards, on this website and in the game. Your profile also shows your level, title, frame, ranks
+            (with their matches and wins, and past seasons) and records to everyone. The alpha's team sees the rest,
+            to run the alpha. Nothing is sold or shared with anyone else.</p>
+        <ul>
+            <li><strong>Your level</strong> goes up as you play, so it is a rough public measure of how many hours you
+                have played. Your XP numbers are yours alone: others see the level only.</li>
+            <li><strong>Your stats</strong> (totals, time played, your first and last race, your favourite course,
+                each course's numbers and your recent races) show on your profile unless you choose Hide my stats, on
+                your account page or in the game's Profile tab; then others read that you keep your stats private.
+                Riders in a race with you still see your rank and level in the lobby and on the results.</li>
+        </ul>
+        <p class="site-text"><strong>Friends.</strong> Your friends see whether you are online and what you are doing:
+            in the hub, searching, in a lobby, racing or in Free Ride, with the event, the course and how many riders are with you,
+            never their names. In a small alpha, that number can tell a friend who you are with. Appear offline hides
+            all of it from your friends, though the game still counts you in searches and races. Only you see your
+            friend lists: friend lists are never public, here or in the game. The game server keeps no history of who
+            was online when: only who is online now.</p>
 
         <h2 class="hub-title">Your copy, and deleting your account</h2>
         <p class="site-text">"Download my data" on your account page gives you everything the game server and this
-            website hold about your account.</p>
+            website hold about your account: your XP, rank and friends records included (the riders you friended,
+            blocked or declined, by their names now; never who blocked or declined you).</p>
         <p class="site-text">To delete your account, ask on your account page (or message
             @LegalText.Contact(Configuration)). An admin carries it out: the game server deletes your account, its sign-in records and its link to
-            your Discord account, and this website erases what it keeps about you. Your past race results and runs
+            your Discord account, your level, XP, ranks and friends records, and this website erases what it keeps
+            about you. Your past race results and runs
             stay, under the name "Deleted rider" instead of yours. The request itself stays as a number and its dates,
             and the admin panel's log keeps its record of what the team did, the deletion included.</p>
     </HubPanel>
