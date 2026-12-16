@@ -787,7 +787,18 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
   `WEB_DOWNLOADS=false` in web.env turns it off. `/alpha/` stays until the user retires it.
 - *News as built (WB6a):* web.db `news_posts` (a draft until published; a patch note names its version from the
   fork's tools/pc/RELEASES, built into the site; the address is fixed once published, and such a post is taken down,
-  never deleted). `/admin/news` (the `news` permission): the posts; the editor (title, kind, version, address from
+  never deleted). *(Round PNV, 2026-12-16: the list of releases, everywhere the site uses it (the editor's Version
+  picker, /news?kind=patch's "Every release", /get's release day), is `GameReleases`: the built-in RELEASES merged
+  at each request with the box's `downloads/` folders named `{id}` or `{id}@{seq}` (ClientDownloads' shape; links,
+  `current` and `*.tmp` left out); a folder's day is its signed manifest's `issued` when manifest.txt reads with the
+  launcher's reader and names that build, else the folder's time, kept until the folder or its manifest changes. One
+  line per version (the built-in line wins, then a version's earliest folder: a re-issue counts once), newest first
+  by version (numbers, then semver's pre-release order). Unset, missing, unreadable or malformed means the built-in
+  list alone. Not gated on `WEB_DOWNLOADS`. A game release no longer needs a website rebuild; strangers' cached
+  /news?kind=patch catches up within its 10 minutes or at the next news change. Limit: the box keeps the newest few
+  folders, so a release that is neither built in nor kept drops off the list until the next website build (a post's
+  own version stays offered in its editor).)*
+  `/admin/news` (the `news` permission): the posts; the editor (title, kind, version, address from
   the title until edited, Markdown with a preview by the same renderer); save, publish, take down and delete (a post
   never published) through AdminActions, audited; taking down and deleting ask a reason. `/news` (everything, news,
   patch notes, which lists every release with its notes), `/news/{slug}` (drafts 404), home's three latest posts
@@ -1410,6 +1421,7 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | **WB8** (built 2026-12-12: fork 265d69c4, race269; live 16:50 UTC, release web-20261212-265d69c4) | Track Packs on the site, with the hub's 0.7.0 (round TO): `/tracks/{game}/{slug}`, the games' tabs, earlier conversions' boards, races by board | The pack courses show on `/tracks` and `/leaderboards` once the box's hub is 0.7.0 |
 | **WB9** (built and live 2026-12-12: fork a2cdf7e3, race274; release web-20261212-a2cdf7e3) | Q-WEB14 (the legal pages name the operator and a contact, from web.env, never in git), Q-WEB15 (staff need Discord two-factor), `WEB_PUBLIC=true` | Anyone reads the tracks, boards, races and profiles; search engines stay out until the user says |
 | **LW** (built 2026-12-14, not deployed: with 0.8.0; section 14) | The website's part of the SSX3+ launcher (launcher/DESIGN.md 2.4, 2.8): `/link`, the launcher's endpoints, keyed update downloads, Linked PCs, downloads-add / downloads-use with the signed envelope | The link flow, the keys' checks and the envelope's switch pass their tests; deployed with the release that ships the launcher |
+| **PNV** (built 2026-12-16, not deployed) | The patch-notes Version picker and every other use of the release list: the built-in tools/pc/RELEASES merged at request time with the box's downloads folder (section 5, "News as built") | A game release added with `downloads-add` shows in `/admin/news`'s picker and on `/news?kind=patch` without a website rebuild (component and e2e tests) |
 | Later | Wiki / modding docs and a mod registry (roadmap 11). Replays (LEADERBOARDS L4 input logs). Ranked and friends pages (steps 7-8). An **admin assistant** with the Blazor AI components + AG-UI: approval-required tools over the internal API ("ban X?" needs a click), only once those packages are stable | Each needs its own design round |
 
 ---
