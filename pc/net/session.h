@@ -171,6 +171,8 @@ struct PcNetServer {
     uint32_t pauses, pauseMaxMs;    ///< round VF: the server's own pauses (kNetPauseMs or more) and the longest
     int calledOff;              ///< round R2: 1 once the go found fewer players than cfg.minHumans: no go, no start
                                 ///< (the caller exits as called off: pc/net/netgame.cpp kExitCalledOff)
+    unsigned int noShows;       ///< round R5C: the human slots already logged as no-shows (a bit each: logged once)
+    int goTimeChecked;          ///< round R5C: the ranked check at the go's time (the loading screens left) ran
 };
 
 /** Opens the server's socket. @return 0, or -1 */

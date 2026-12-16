@@ -705,6 +705,8 @@ void SrvSendGo(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
  * go"), whatever happens next: the hub leaves those riders out of the rating. With fewer players than
  * cfg.minHumans the race is called off before its go (calledOff; logged): nobody rides, the hub re-queues the others.
  * A slot that is connected but still loading is no no-show: it rides when loaded. Before tick 0: no simulation state.
+ * Round R5C: called at the go's decision and again at its time (SrvRankedAtGo: every loading screen shows SYNCING
+ * in between, 2.5 s and more), each slot logged once (noShows): a player who quits on SYNCING is a no-show too.
  * @return 1 when the race is called off
  */
 static int SrvRankedCallOff(PcNetServer* s)
@@ -717,7 +719,8 @@ static int SrvRankedCallOff(PcNetServer* s)
         const PcNetServerClient* c = &s->cl[i];
         if (c->used && !c->absent) {
             present++;
-        } else {
+        } else if (!(s->noShows & (1u << i))) {
+            s->noShows |= 1u << i;
             fprintf(stderr, "[net] server: slot %d: no player at the go, a no-show (%s)\n", i,
                     !c->used ? "none connected" : "it left its loading screen");
         }
@@ -729,6 +732,23 @@ static int SrvRankedCallOff(PcNetServer* s)
             s->cfg.numSlots, s->cfg.minHumans);
     s->calledOff = 1;
     return 1;
+}
+
+/**
+ * Round R5C (RANKED.md 3.6): a ranked match's check again at the go's time, when the loading screens are left. The go
+ * is decided (SrvGoCheck) kGoLeadMs plus the slowest round trip plus the loading screens' SYNCING (cfg.goSyncMs)
+ * before that time; a player who quits on its loading screen in between (a goodbye, or gone) is a no-show as one
+ * gone before the decision: logged, left out of the rating, and with fewer players than cfg.minHumans the match is
+ * called off (the loopback's ranked check found such a quit rated as a leave, the match run with 2 of its 3 humans).
+ * A quit after this time is a leave (3.2). Before tick 0: no simulation state.
+ */
+static void SrvRankedAtGo(PcNetServer* s, uint64_t nowNs)
+{
+    if (s->cfg.minHumans <= 0 || !s->goNs || nowNs < s->goNs || s->goTimeChecked || s->started) {
+        return;
+    }
+    s->goTimeChecked = 1;
+    SrvRankedCallOff(s);
 }
 
 /**
@@ -979,6 +999,7 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
         }
     }
     SrvGoCheck(s, nowNs);
+    SrvRankedAtGo(s, nowNs);            // round R5C: a quit on SYNCING is a no-show too
     if (nowNs - s->loadSentNs >= 250000000ull) {
         s->loadSentNs = nowNs;
         SrvSendLoadState(s, nowNs);

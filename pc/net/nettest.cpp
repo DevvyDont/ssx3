@@ -183,6 +183,39 @@ void TestRankedCallOff(void)
         }
         PcNetServerShutdown(sp);
     }
+    // round R5C: every player loaded, so the go waits out its lead and SYNCING; slot 2 quits in between (a goodbye on
+    // its loading screen): at the go's time it is a no-show (once), and the match goes on with min 2, is called off
+    // with min 3
+    for (int min = 2; min <= 3; min++) {
+        memset(sp, 0, sizeof *sp);
+        memset(&cfg, 0, sizeof cfg);
+        PlatNetResolve("127.0.0.1", 0, &cfg.bind);
+        cfg.numSlots = 3;
+        cfg.minHumans = min;
+        cfg.goSyncMs = 20;              // (the go 220 ms ahead: under kNetPauseMs between the polls)
+        cfg.desc = "selftest race\n";
+        if (PcNetServerOpen(sp, &cfg) < 0) {
+            CHECK(0, "the go-time checks' server (min %d) did not open", min);
+            break;
+        }
+        uint64_t t0 = PlatNetNowNs();
+        for (int i = 0; i < 3; i++) {
+            sp->cl[i].used = sp->cl[i].loaded = sp->cl[i].ready = 1;    // (ready: the test sends no GO to it)
+            sp->cl[i].peer = -1;
+            sp->cl[i].lastInNs = t0;
+        }
+        PcNetServerPoll(sp, t0);
+        CHECK(sp->goNs > t0 && !sp->calledOff && !sp->noShows, "every player loaded: the go is decided, no no-show");
+        sp->cl[2].absent = 1;               // slot 2 says goodbye on SYNCING
+        PcNetServerPoll(sp, sp->goNs - 1);
+        CHECK(!sp->noShows && !sp->goTimeChecked, "before the go's time: nothing yet (%u)", sp->noShows);
+        PcNetServerPoll(sp, sp->goNs);
+        PcNetServerPoll(sp, sp->goNs + 1000000ull);
+        CHECK(sp->noShows == 4u && sp->goTimeChecked, "at the go's time: slot 2 a no-show (%u)", sp->noShows);
+        CHECK(sp->calledOff == (min == 3), "min_humans %d with 2 players at the go's time: %s (%d)", min,
+              min == 3 ? "called off" : "it runs", sp->calledOff);
+        PcNetServerShutdown(sp);
+    }
     free(sp);
 }
 
