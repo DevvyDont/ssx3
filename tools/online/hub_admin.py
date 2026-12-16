@@ -16,6 +16,8 @@ ssx3-ops). The commands (`help` lists them):
   maintenance MESSAGE | off   the kill switch's first level: running races finish, nothing new starts
   max-races N                 the race cap until the hub restarts
   races / end CODE|all        the live races / end a lobby's match, or every race
+  social WHO                  round S1: counts only (friends, requests in and out, blocks made, blocked by), never who
+  social clear-requests WHO   round S1: the rider's outgoing friend requests dropped (a spammer)
 """
 import socket
 import sys

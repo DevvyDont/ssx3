@@ -22,6 +22,13 @@ Round R2 (RANKED.md 4, 8): --ranked LADDER searches that ranked ladder at once a
 called-off match's riders are already back in the queue: the hub re-queues them); --matches N: each bot stops after N
 rated matches and the script exits when every bot has (a made-up season on loopback: hub_stub.py's ranked
 self-test; the hub's own race servers decide every place, as ever).
+
+Round S1 (SOCIAL.md 9's S1 row; tests only): --friends: each bot sends a friend request to every other bot of
+--roles (crossing requests are accepts), accepts what reaches it (friends.updated), and logs its friends' presence on
+each friends.updated; the first role makes a lobby once it has every other bot as a friend, and the others join it
+from Friends (POST /v1/friends/{name}/join), the n-th role about 3n seconds after the lobby shows. --block A:B: role A
+blocks role B once friends (a block covers the social features only: B reads the lobby "Not open to join" when A is
+in it, and B's join is refused).
 """
 import argparse
 import json
@@ -37,6 +44,7 @@ import fake_discord  # noqa: E402
 
 MU = threading.Lock()
 RATED = {}                                      # round R2: each bot's rated matches so far (--matches)
+SOCIAL = {}                                     # round S1: each bot's state in --friends (blocked, lobby, joined)
 
 
 def say(role, msg):
@@ -62,8 +70,12 @@ def call(hub, method, path, body=None, token=""):
         return -1, {}
 
 
+def rider_name(role):
+    return role[0].upper() + role[1:]
+
+
 def sign_in(args, role):
-    name = role[0].upper() + role[1:]
+    name = rider_name(role)
     if not args.alpha:
         st, t = call(args.hub, "POST", "/v1/auth/dev", {"name": name})
         return t.get("access", "") if st == 200 else ""
@@ -159,9 +171,52 @@ def events(args, role, token):  # noqa: C901
                         extra = f": race {d.get('race', {}).get('race_id')} slot {d.get('race', {}).get('slot')}"
                     elif kind == "lobby.updated":
                         extra = f": {d.get('lobby', {}).get('state')}, {len(d.get('lobby', {}).get('members', []))}"
+                    elif kind == "friends.updated" and args.friends:    # round S1
+                        extra = ": " + friends_seen(args, role, token, d.get("social", {}))
                     say(role, f"event {kind}{extra}")
         except (OSError, ValueError, http.client.HTTPException):
             time.sleep(1)
+
+
+def friends_seen(args, role, token, social):
+    """Round S1 (--friends): a snapshot's requests accepted, the block made, the lobby made or joined from Friends.
+    @return the log line's summary"""
+    roles = [r for r in args.roles.split(",") if r]
+    me = SOCIAL.setdefault(role, {"blocked": False, "lobby": False, "joined": False, "shown": 0.0})
+    for r in social.get("requests_in", [])[:1]:     # (a call's reply is the snapshot: the stream skips what it held)
+        st, d = call(args.hub, "POST", f"/v1/friends/requests/{r['name']}/accept", {}, token)
+        say(role, f"friends: accepted {r['name']} ({st} {d.get('result', d.get('error', ''))})")
+        if st == 200:
+            return friends_seen(args, role, token, d.get("social", {}))
+    friends = {f["name"]: f["presence"] for f in social.get("friends", [])}
+    block = dict(x.split(":", 1) for x in args.block.split(",") if ":" in x)
+    target = block.get(role, "")
+    if target and not me["blocked"] and rider_name(target) in friends:
+        st, d = call(args.hub, "POST", "/v1/blocks", {"name": rider_name(target)}, token)
+        me["blocked"] = True
+        say(role, f"friends: blocked {rider_name(target)} ({st})")
+        if st == 200:
+            return friends_seen(args, role, token, d.get("social", {}))
+    if role == roles[0] and not me["lobby"] and len(friends) >= len(roles) - 1 - bool(target):
+        st, d = call(args.hub, "POST", "/v1/lobbies", {}, token)
+        me["lobby"] = True
+        vis = d.get("lobby", {}).get("settings", {}).get("visibility")
+        say(role, f"friends: made lobby ({st}; visibility {vis}: 1 is friends can join)")
+    host = rider_name(roles[0])
+    p = friends.get(host, {})
+    if role != roles[0] and p.get("state") == "lobby" and not me["joined"]:
+        me["shown"] = me["shown"] or time.time()
+        if time.time() - me["shown"] >= 3 * roles.index(role):
+            st, d = call(args.hub, "POST", f"/v1/friends/{host}/join", {}, token)
+            me["joined"] = True
+            say(role, f"friends: join {host}'s lobby from Friends (it read joinable {p.get('joinable')}, "
+                      f"why {p.get('why')!r}): {st} {d.get('message', '') or 'joined'}")
+        else:
+            threading.Timer(3 * roles.index(role) - (time.time() - me["shown"]) + 0.1, lambda: friends_seen(
+                args, role, token, call(args.hub, "GET", "/v1/friends", None, token)[1].get("social", {}))).start()
+    return ", ".join(f"{n} {x.get('state')}" + (f" (joinable {x.get('joinable')}, why {x.get('why')!r})"
+                                                  if x.get("state") == "lobby" else "")
+                     for n, x in sorted(friends.items())) or "no friends"
 
 
 def ranked_search(args, role, token):
@@ -186,6 +241,14 @@ def bot(args, role):
         say(role, "FAILED: no sign-in")
         return
     threading.Thread(target=events, args=(args, role, token), daemon=True).start()
+    if args.friends:                            # round S1: requests to every other bot (events does the rest)
+        time.sleep(1.0)
+        for other in [r for r in args.roles.split(",") if r and r != role]:
+            st, d = call(args.hub, "POST", "/v1/friends/requests", {"name": rider_name(other)}, token)
+            say(role, f"friends: request to {rider_name(other)}: {st} {d.get('result', d.get('message', ''))}")
+            if st == 200:
+                say(role, "friends: " + friends_seen(args, role, token, d.get("social", {})))
+        return
     if args.ranked:                             # round R2: the ranked queue, again after each match (events)
         time.sleep(0.5)
         if not ranked_search(args, role, token):
@@ -240,6 +303,9 @@ def main():
                     help="round R2: search this ranked ladder, again after each match")
     ap.add_argument("--matches", type=int, default=0, help="round R2: with --ranked, stop after N rated matches")
     ap.add_argument("--gap", type=float, default=1.0, help="the seconds between the bots' starts")
+    ap.add_argument("--friends", action="store_true", help="round S1: friend every other bot, accept requests, the "
+                    "first makes a lobby, the others join it from Friends")
+    ap.add_argument("--block", default="", help="round S1: with --friends, A:B,...: role A blocks role B")
     args = ap.parse_args()
     roles = [r for r in args.roles.split(",") if r]
     for i, role in enumerate(roles):

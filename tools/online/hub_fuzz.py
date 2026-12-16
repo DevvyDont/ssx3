@@ -15,6 +15,9 @@ good and bad X-Actor / X-Reason / X-Request-Id; every path, junk paths, queries 
 Content-Lengths), then raw junk, a flood past its 16 connections and slow senders (its 10 s time-out). The same gate
 there, and the secret never in the log.
 
+Round S1 (SOCIAL.md 7.4): the social calls (friends, requests, blocks, the prefs, Recent riders, a join from Friends)
+are in the mix, the two riders named in their paths and bodies, so requests, accepts, blocks and joins really happen.
+
     tools/online/hub_fuzz.py [--n 3000] [--seed 1] [--keep DIR]
 """
 import argparse
@@ -41,7 +44,10 @@ PATHS = ["/v1/status", "/v1/me", "/v1/me/name", "/v1/me/riders", "/v1/me/look", 
          "/v1/lobbies/{i}/look", "/v1/races/{i}/vote", "/v1/races/{i}/results", "/v1/races/{i}/rejoin",
          "/v1/auth/device", "/v1/auth/device/token", "/v1/auth/refresh", "/v1/auth/logout", "/v1/auth/dev",
          "/v1/crash", "/v1/events", "/device", "/auth/discord/callback", "/auth/invite", "/", "/v1", "/v1/../etc",
-         "/v1/records", "/v1/records/{s}", "/v1/records/race-ara1", "/v1/me/records"]     # (round LB1)
+         "/v1/records", "/v1/records/{s}", "/v1/records/race-ara1", "/v1/me/records",     # (round LB1)
+         "/v1/friends", "/v1/friends/requests", "/v1/friends/requests/{s}", "/v1/friends/requests/{s}/accept",
+         "/v1/friends/requests/{s}/decline", "/v1/friends/{s}", "/v1/friends/{s}/join", "/v1/friends/{s}/x",
+         "/v1/riders/recent", "/v1/blocks", "/v1/blocks/{s}", "/v1/me/social"]            # (round S1)
 IPATHS = ["/i/v1/status", "/i/v1/accounts", "/i/v1/accounts/{a}", "/i/v1/accounts/by-discord/{d}",   # (round LB2)
           "/i/v1/accounts/by-name/{s}", "/i/v1/names/{s}", "/i/v1/accounts/{a}/name", "/i/v1/accounts/{a}/kick",
           "/i/v1/accounts/{a}/ban", "/i/v1/accounts/{a}/unban", "/i/v1/accounts/{a}/revoke",
@@ -54,7 +60,8 @@ IPATHS = ["/i/v1/status", "/i/v1/accounts", "/i/v1/accounts/{a}", "/i/v1/account
 IKEYS = ["name", "force", "board", "note", "message", "reason", "junk"]
 KEYS = ["name", "provider", "device_code", "refresh", "ready", "again", "member", "mode", "format", "rider", "event",
         "visibility", "region", "empty_slots", "riders", "looks", "cosmetics", "settings", "track", "rules", "text",
-        "kind", "pack", "location", "engine", "title", "heats", "contact", "start", "session", "finish", "junk"]
+        "kind", "pack", "location", "engine", "title", "heats", "contact", "start", "session", "finish", "junk",
+        "requests", "appear_offline", "party_open"]                                     # (round S1)
 
 
 def rand_value(rng, depth=0):
@@ -87,7 +94,10 @@ TYPED = {"name": lambda r: r.choice(["Fuzz0", "Fuzz1", "ab", "Zoe", "Rider9", "G
                              "heat_score": r.choice(["best", "total"]), "contact": r.randrange(3),
                              "start": r.randrange(-2, 12), "session": r.choice([0, 300, 7]), "finish": 1},
          "text": lambda r: "crash " * r.randrange(1, 50), "kind": lambda r: "crash",
-         "device_code": lambda r: "x", "refresh": lambda r: "y", "provider": lambda r: r.choice(["discord", "email"])}
+         "device_code": lambda r: "x", "refresh": lambda r: "y", "provider": lambda r: r.choice(["discord", "email"]),
+         # round S1: the social prefs
+         "requests": lambda r: r.choice(["anyone", "friends_of_friends", "nobody", "x"]),
+         "appear_offline": lambda r: r.choice([True, False, 1]), "party_open": lambda r: r.choice([True, False])}
 
 
 def rand_body(rng):
@@ -328,12 +338,31 @@ def main():
                 {"name": f"Fuzz{i}"}).encode(), headers={"Content-Type": "application/json",
                                                         "Authorization": "Bearer " + t["access"]})
             urllib.request.urlopen(req, timeout=5).read()
+        # round S1: the two riders become friends (and more) first, so the random calls meet real social state
+        steps = [(0, "POST", "/v1/friends/requests", {"name": "Fuzz1"}, 200),
+                 (1, "POST", "/v1/friends/requests/Fuzz0/accept", {}, 200),
+                 (1, "PUT", "/v1/me/social", {"appear_offline": True}, 200), (1, "POST", "/v1/lobbies", {}, 200),
+                 (0, "POST", "/v1/friends/Fuzz1/join", {}, 409),          # (Appear offline: answered as offline)
+                 (1, "PUT", "/v1/me/social", {"appear_offline": False}, 200),
+                 (0, "POST", "/v1/friends/Fuzz1/join", {}, 409),          # (no event stream: offline, the same)
+                 (0, "POST", "/v1/blocks", {"name": "Fuzz1"}, 200), (0, "DELETE", "/v1/blocks/Fuzz1", None, 200),
+                 (0, "POST", "/v1/friends/requests", {"name": "Fuzz1"}, 200),     # (the block ended the friendship)
+                 (0, "GET", "/v1/riders/recent", None, 200),
+                 (0, "PUT", "/v1/me/social", {"requests": "friends_of_friends"}, 200),
+                 (0, "GET", "/v1/friends", None, 200)]
+        for k, (who, method, path, body, want) in enumerate(steps):
+            st = raw_request(port, method, path, json.dumps(body).encode() if body is not None else b"",
+                             {"Authorization": "Bearer " + toks[who], "X-Forwarded-For": f"10.8.0.{k}",
+                              "Content-Type": "application/json"})
+            if st != want:
+                fails.append(f"social warm-up {method} {path}: {st} (want {want})")
         print(f"hub_fuzz: 2 riders signed in through the fake Discord; {args.n} requests (seed {args.seed})")
         statuses = {}
         t0 = time.time()
         for n in range(args.n):
             method = rng.choice(["GET", "POST", "PUT", "PATCH", "DELETE", "GET", "POST", "OPTIONS", "HEAD", "BREW"])
-            path = rng.choice(PATHS).format(s=rng.choice(["Abc", "%00", "x" * 300, "\u00e9"]),
+            path = rng.choice(PATHS).format(s=rng.choice(["Abc", "%00", "x" * 300, "\u00e9", "Fuzz0", "fuzz1",
+                                                          "%46uzz1"]),     # (round S1: the riders by name)
                                             c=rng.choice(["K7M2QA", "AAAAAA", "%2e%2e"]),
                                             i=rng.choice(["1", "2", "0", "-1", "99999999999", "\u0662", "x"]))
             if rng.random() < 0.1:

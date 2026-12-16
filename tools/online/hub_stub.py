@@ -2099,6 +2099,20 @@ class State:
         self.waiting = False                    # Quick Match waits for a free race server (the cap)
         self.prefs_imported_at = 0.0            # round R1: the website's profile prefs imported (0: not yet: every
                                                 # rider hidden to others; RANKED.md 6.5, the review's B1)
+        # round S1 (SOCIAL.md 7.1): friends, requests, declines, blocks, the social prefs (the social file); the
+        # released names' holds (the state file); memory only: the cancels' times (monotonic), each account's
+        # requests sent today, the presence signatures, the dirty set, each viewer's last snapshot hash, the viewers
+        # held while racing, a save to retry, a social file not to save over; the instance id (status.instance)
+        self.friends = {}                       # account id -> {friend's id: since (wall clock)}
+        self.requests = {}                      # (from, to) -> {at (wall clock), delivered, quiet}
+        self.declines = {}                      # (by, from) -> until (wall clock)
+        self.blocks = {}                        # (by, whom) -> at (wall clock)
+        self.social_prefs = {}                  # account id -> {requests, appear_offline, party_open} (set ones)
+        self.names_held = {}                    # a released name, lower case -> [account id, until (wall), the name]
+        self.social_cancels, self.social_day = {}, {}
+        self.social_sigs, self.social_hash, self.social_dirty, self.social_held = {}, {}, set(), set()
+        self.social_save_due, self.social_ro, self.social_expired_at = False, False, 0.0
+        self.instance = secrets.token_hex(8)
 
     def push(self, acc, kind, data):
         if acc is not None and acc.events is not None:
@@ -2127,6 +2141,7 @@ USER_CODE_CHARS = "BCDFGHJKLMNPQRSTVWXZ"     # RFC 8628 section 6.1: consonants 
 PROVIDERS = {"discord": "Discord", "email": "Email"}
 RESERVED = {"ai", "airider", "admin", "server", "host", "system", "guest", "player", "ssx", "ssx3", "ea", "easports",
             "online", "moderator", "support", "staff", "official", "nobody", "unknown",
+            "requests", "recent",              # round S1: /v1/friends/requests, /v1/riders/recent (SOCIAL.md 7.2)
             "moby", "kaori", "allegra", "mac", "zoe", "griff", "elise", "nate", "psymon", "viggo"}
 BLOCKED = ("admin", "moderator", "official", "staff")     # in any name (the real service's filter has its own list)
 GRACE = 60.0
@@ -2171,7 +2186,7 @@ def name_verdict(name, acc=None, renaming=False, force=False):
     if renaming and acc is not None and acc.provider == "dev":
         return Fail(409, "not_allowed", "A test name (online_name) does not change here.")
     owner = name_owner(name)
-    if owner is not None and owner is not acc:
+    if (owner is not None and owner is not acc) or name_held(name, acc):    # round S1: a released name's hold
         return Fail(409, "name_taken", "That name is taken. Try another.", {"suggestions": suggestions(name)})
     if (renaming and acc is not None and not force and acc.name_set and acc.name != name and acc.name_changed
             and time.time() - acc.name_changed < ARGS.name_cooldown):
@@ -2181,9 +2196,21 @@ def name_verdict(name, acc=None, renaming=False, force=False):
     return None
 
 
+def name_held(name, acc=None):
+    """Round S1 (SOCIAL.md 7.2, Q-S11): NAME is a released name held for another account than ACC (30 days after its
+    owner's rename: a stale name from a results card or a held snapshot never reaches another rider)."""
+    h = S.names_held.get(name.lower())
+    return h is not None and h[1] > time.time() and (acc is None or h[0] != acc.id)
+
+
 def name_take(acc, name, cooldown=True):
     """ACC takes the rider name NAME (name_verdict said it may). COOLDOWN: the change starts the account's cooldown (an
-    admin's forced rename leaves it as it was: the rider may pick a better name at once)."""
+    admin's forced rename leaves it as it was: the rider may pick a better name at once). Round S1: the name it
+    gives up is held for it for 30 days (NAME_HOLD_S; only it can take it back)."""
+    old = acc.name if acc.name_set else ""
+    if old and old.lower() != name.lower():
+        S.names_held[old.lower()] = [acc.id, time.time() + NAME_HOLD_S, old]
+    S.names_held.pop(name.lower(), None)
     acc.name, acc.name_set = name, True
     if cooldown:
         acc.name_changed = time.time()
@@ -2199,7 +2226,7 @@ def suggestions(name):
         cand = f"{base}{secrets.randbelow(1000)}"
         if len(out) == 3:
             break
-        if cand not in out and not name_problem(cand) and not name_owner(cand):
+        if cand not in out and not name_problem(cand) and not name_owner(cand) and not name_held(cand):
             out.append(cand)
     return out
 
@@ -2446,7 +2473,8 @@ def adm_help(w, rest):
     return ("commands: status | invite [NOTE] | invites | uninvite NOTE | accounts | kick WHO | ban WHO [REASON] | "
             "unban WHO | delete WHO | revoke WHO|all | expire WHO|all | maintenance MESSAGE | maintenance off | "
             "max-races N | races | end CODE|all | records ... (round LB1: `records help`) | packs [reload] (round "
-            "TO)   (WHO: an account id, a rider name or discord:ID)")
+            "TO) | social WHO | social clear-requests WHO (round S1)   (WHO: an account id, a rider name or "
+            "discord:ID)")
 
 
 def adm_status(w, rest):
@@ -2494,6 +2522,7 @@ def account_ban(acc, reason):
         return False
     acc.banned = reason[:80] or "banned"
     revoke_account(acc, "banned", "This account can't sign in to the alpha.")
+    social_ban(acc)                             # round S1 (SOCIAL.md 7.5): its requests dropped; hidden while banned
     save_state()
     log(f"admin: account {acc.id} banned")
     return True
@@ -2521,6 +2550,7 @@ def account_delete(acc):
     """Deletion on request (ALPHA.md 6.9): the account, its sign-ins and identity; its invite stays, used. Its runs
     stay in the records, as "Deleted rider" (LEADERBOARDS.md section 8)."""
     revoke_account(acc, "deleted", "This account was deleted.")
+    social_forget(acc)                          # round S1 (SOCIAL.md 7.1, 7.6): the social file first, then the state
     for k in [k for k, a in S.identities.items() if a is acc]:
         del S.identities[k]
     for k in [k for k, f in S.families.items() if f.acc is acc]:
@@ -2668,7 +2698,7 @@ def adm_races(w, rest):
 ADMIN_COMMANDS = {"help": adm_help, "status": adm_status, "invite": adm_invite, "invites": adm_invites,
                   "uninvite": adm_uninvite, "accounts": adm_accounts, "kick": adm_kick, "ban": adm_ban,
                   "unban": adm_unban, "delete": adm_delete, "maintenance": adm_maintenance,
-                  "max-races": adm_max_races, "races": adm_races}
+                  "max-races": adm_max_races, "races": adm_races}     # (round S1: social, below: adm_social)
 
 
 def auth_tick():
@@ -2705,7 +2735,9 @@ def save_state():
             # round AH (version 2): the invites (hashes), banned Discord ids, the maintenance message (the race cap
             # is the command line's: max-races lasts until a restart)
             "invites": [dict(v, hash=k) for k, v in S.invites.items()], "bans": S.bans,
-            "maintenance": S.maintenance, "prefs_imported_at": S.prefs_imported_at}   # (round R1: prefs)
+            "maintenance": S.maintenance, "prefs_imported_at": S.prefs_imported_at,   # (round R1: prefs)
+            # round S1 (SOCIAL.md 7.1): the released names' holds (an older hub ignores the key; still version 2)
+            "names_held": sorted([k, h[0], h[1], h[2]] for k, h in S.names_held.items() if h[1] > now)}
     tmp = ARGS.state + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
@@ -2743,6 +2775,9 @@ def load_state():
     S.bans = dict(data.get("bans", {}))
     S.maintenance = data.get("maintenance", "")
     S.prefs_imported_at = float(data.get("prefs_imported_at") or 0.0)     # round R1
+    for k, aid, until, name in data.get("names_held", []):                  # round S1: the released names' holds
+        if aid in S.accounts and until > time.time():
+            S.names_held[str(k)] = [aid, float(until), str(name)]
     log(f"state: {len(S.accounts)} accounts, {len(S.families)} sign-ins from {ARGS.state}"
         + ("" if S.prefs_imported_at else "; profile prefs not imported yet: every rider's stats hidden to others"))
 
@@ -3152,6 +3187,8 @@ class Lobby:
         self.race = None
         self.race_ended = 0.0                   # round HL (fork issue #6): when its last race ended (the absences;
                                                 # round PT: monotonic)
+        self.removed = set()                    # round S1 (SOCIAL.md 4.5): the riders its host removed: kept out of
+                                                # it for its life, by any path (their account ids)
 
     def is_ready(self, m):
         """Round LU (fork issue #74): member row @p m is ready: pressed Ready, or hosts (the host starts the race, so is
@@ -3741,6 +3778,7 @@ class Race:
         for a in self.humans:
             if a.race is self:
                 S.push(a, "race.results", {"results": self.results_for(a)})     # (round R1: its own XP)
+                social_after_results(a)         # round S1: the one snapshot after race.results (held while racing)
         if self.ranked:                         # round R2: no Race Again; a call-off re-queues (RANKED.md 3.6)
             ranked_after(self, outcome)
         elif self.lobby is not None and self.lobby.code in S.lobbies:
@@ -6660,9 +6698,12 @@ def ranked_queue_ctx(ladder):
     entries = [(a, j) for a, j in S.queue if a.queue_key[2] == ladder]
     now = time.time()
     searching = {a.id for a, _ in S.queue}
-    idle = sum(1 for a in S.accounts.values() if a.id not in searching and a.race is None and a.lobby is None
-               and ranked_eligible(a, now))
-    online = sum(1 for a in S.accounts.values() if ranked_eligible(a, now))
+    # round S1 (SOCIAL.md 3.3, Q-S13): an Appear offline rider isn't "online" (unless it searches); in_race: acc.race
+    # stays set after a lobby's race and a vote it didn't take, so only the race's state says the rider is in one
+    idle = sum(1 for a in S.accounts.values() if a.id not in searching and not in_race(a) and a.lobby is None
+               and ranked_eligible(a, now) and not appear_offline(a))
+    online = sum(1 for a in S.accounts.values() if ranked_eligible(a, now) and (a.id in searching
+                                                                                or not appear_offline(a)))
     return entries, (lambda a: RM.ratings.get((a.id, ladder), (RM.mu0, 0))[0]), idle, online, \
         (lambda a: RM.opps.get(a.id, []))
 
@@ -6793,9 +6834,9 @@ def ranked_search_group(accs, ladder):
         raise Fail(400, "solo_only", "Ranked Showoff is 1v1: solo only.")
     ranked_check(accs[0], ladder)
     ranked_check_partner(accs[1], ladder)
-    if accs[0].ticket or accs[0].race is not None or accs[0].lobby is not None:
+    if accs[0].ticket or in_race(accs[0]) or accs[0].lobby is not None:     # (round S1: in_race)
         raise Fail(409, "busy", "Leave your search, race or lobby first.")
-    if accs[1].ticket or accs[1].race is not None or accs[1].lobby is not None:
+    if accs[1].ticket or in_race(accs[1]) or accs[1].lobby is not None:
         raise Fail(409, "partner_busy", "Your duo partner is searching, racing or in a lobby.")
     gap, lim = abs(ranked_duo_rp(accs[0]) - ranked_duo_rp(accs[1])), ranked_duo_limit()
     if gap > lim:
@@ -9200,6 +9241,1529 @@ def inputlog_self_test():
     return 1 if fails else 0
 
 
+# ---- round S1 (notes/online/SOCIAL.md v2 sections 2, 3, 7; step S1): friends, blocks and presence --------------------
+#
+# Friends, friend requests, declines, blocks and each rider's social prefs live in memory (read on hot paths under
+# LOCK) and in their own file beside the state file, hub_state.social.json (social_path: an older hub never opens it,
+# so a rollback can't erase a block; version 1, atomic, fsync, 0600; memory only without --state). Every relation is
+# stored by account id and shown by the rider's current name, so a rename shows everywhere at once and a deleted
+# account vanishes from every list; a released name is held 30 days (name_take, name_verdict: SOCIAL.md 7.2, Q-S11).
+# No social reply carries an account id. A request a decline or a block keeps from its receiver stays pending on its
+# sender's side, never delivered, so neither can be told from a request not yet answered (2.1). A block covers the
+# social features only (Q-S2): requests, joins, presence; matchmaking never reads it. Presence is computed per viewer
+# from what the hub tracks already (3.1); once a second social_sweep finds the accounts whose presence inputs changed
+# (a signature per account, beside the social calls' own marks), and pushes `friends.updated` (the whole snapshot,
+# latest wins) to each viewer whose snapshot differs from the last one sent, never to a rider whose race is under way
+# (one snapshot follows its race.results: social_after_results). --social off: every social call 503 social_off.
+
+SOCIAL_VERSION = 1                      # the social file's version
+SOCIAL_PREFS_DEFAULT = {"requests": "anyone", "appear_offline": False, "party_open": True}   # Q-S5, Q-S4
+SOCIAL_REQUEST_PREFS = ("anyone", "friends_of_friends", "nobody")
+SOCIAL_FRIENDS_MAX = 100                # 2.4's limits
+SOCIAL_OUT_MAX = 10                     # your pending requests (undelivered ones count)
+SOCIAL_IN_MAX = 50                      # requests waiting for you (delivered)
+SOCIAL_DAY_MAX = 20                     # requests sent a day (the 10:00 UTC day: xp_day)
+SOCIAL_BLOCKS_MAX = 100
+SOCIAL_REQUEST_S = 30 * 86400           # a request's life (wall clock)
+SOCIAL_DECLINE_S = 30 * 86400           # a decline keeps that sender's requests undelivered (wall clock)
+SOCIAL_QUIET_S = 86400                  # a request re-sent within this of the sender's cancel: no toast (monotonic)
+NAME_HOLD_S = 30 * 86400                # a released rider name is held for its old owner (Q-S11; wall clock)
+RECENT_S = 30 * 86400                   # Recent riders: the races of the last 30 days ...
+RECENT_MAX = 20                         # ... the newest 20 riders (and the lobby's members)
+SOCIAL_NOT_OPEN = "Not open to join: ask for an invite."    # every reason from someone's choice (3.1)
+SOCIAL_CANT_JOIN = "You can't join that lobby."             # the same at a join (2.3, 4.5)
+SOCIAL_REFUSED = "That rider isn't taking friend requests."  # the receiver's prefs and their 50 waiting (2.1)
+
+
+def social_on():
+    """--social on (the default): the social calls, `features` has "social", the sweep pushes."""
+    return ARGS is None or getattr(ARGS, "social", "on") != "off"
+
+
+def social_path():
+    """The social file: beside --state, named after it (hub_state.json -> hub_state.social.json); "" without it."""
+    if not ARGS or not getattr(ARGS, "state", None):
+        return ""
+    root, ext = os.path.splitext(ARGS.state)
+    return root + ".social" + (ext or ".json")
+
+
+def social_prefs(aid):
+    """An account's social prefs (SOCIAL.md 2.5, 4.2): requests, appear_offline, party_open."""
+    return dict(SOCIAL_PREFS_DEFAULT, **S.social_prefs.get(aid, {}))
+
+
+def appear_offline(acc):
+    """ACC chose Appear offline (3.3): friends see it offline, and the public counts leave it out."""
+    return bool(S.social_prefs.get(acc.id, {}).get("appear_offline"))
+
+
+def in_race(acc):
+    """ACC's race is under way (allocating, loading, racing) or its Race Again vote is open. (acc.race stays set
+    after a lobby's race and after a vote that carried without the rider: only the race's state tells.)"""
+    r = acc.race
+    return r is not None and (getattr(r, "state", "done") != "done" or bool(getattr(r, "vote_open", False)))
+
+
+def social_hold(acc):
+    """Nothing social is pushed to ACC while its race runs (3.2: the client's ring isn't drained in a race); a rider
+    who left the race and waits in the hub is held too. One snapshot follows race.results."""
+    r = acc.race
+    return r is not None and getattr(r, "state", "done") != "done"
+
+
+def is_friend(a, b):
+    return b in S.friends.get(a, {})
+
+
+def blocked_either(a, b):
+    return (a, b) in S.blocks or (b, a) in S.blocks
+
+
+def social_rider(name):
+    """The rider NAME names now (case-blind), else None: unknown, deleted, banned or a held old name (404)."""
+    acc = name_owner(str(name)[:64]) if name else None
+    return acc if acc is not None and not acc.banned else None
+
+
+def social_level(acc):
+    return RM.levels.get(acc.id, 1)
+
+
+def social_mark(*aids):
+    for aid in aids:
+        S.social_dirty.add(aid)
+
+
+def request_live(r, now):
+    return now < r["at"] + SOCIAL_REQUEST_S
+
+
+def lobby_cap(lb):
+    return 2 if (lb.settings.get("rules") or {}).get("format") == "showoff" else ARGS.lobby_max
+
+
+def lobby_friends_open(lb):
+    """The lobby's visibility (the client's 0 invite only, 1 friends; SOCIAL.md 4.5): open to its host's friends."""
+    return lb.settings.get("visibility", 1) in (1, "1", "friends")
+
+
+def lobby_refusal(lb, acc, via):
+    """A reason from someone's choice that LB won't admit ACC (VIA "code" or "friends"), else None: the host removed
+    it; a block either way with anyone in it; reached from Friends while the lobby is Code only or its host isn't
+    ACC's friend. Each reads the same to the rider (SOCIAL_NOT_OPEN / SOCIAL_CANT_JOIN)."""
+    if acc.id in lb.removed:
+        return "removed"
+    if any(blocked_either(m[0].id, acc.id) for m in lb.members):
+        return "block"
+    if via == "friends" and (not lobby_friends_open(lb) or not is_friend(lb.host.id, acc.id)):
+        return "code only"
+    return None
+
+
+def lobby_why(lb, viewer):
+    """Why VIEWER can't join LB from its Friends list (3.1, in order), or None: it can."""
+    if lb.state != "open":
+        return "Their event is under way."
+    if len(lb.members) >= lobby_cap(lb):
+        return "Their lobby is full."
+    if lobby_refusal(lb, viewer, "friends"):
+        return SOCIAL_NOT_OPEN
+    return None
+
+
+def presence_state(f, v):
+    """Friend F's presence state as V sees it (3.1): offline (no event stream and no race under way, or Appear
+    offline but to its lobby's members), racing (a race allocating, loading or racing, or its Quick Match results'
+    vote), searching, lobby or hub."""
+    if f.banned or (appear_offline(f) and not (v is not None and v.lobby is not None and v.lobby is f.lobby)):
+        return "offline"
+    r = f.race
+    if r is not None and (getattr(r, "state", "done") != "done" or (getattr(r, "vote_open", False)
+                                                                    and getattr(r, "lobby", None) is None)):
+        return "racing"
+    if f.events is None:
+        return "offline"
+    if f.ticket:
+        return "searching"
+    return "lobby" if f.lobby is not None else "hub"
+
+
+def presence_json(f, v):
+    """F's presence for viewer V (SOCIAL.md 7.2): the state, the event, format and course, how many riders (never who),
+    ranked (a race only: a ranked search reads just "Searching"), and V's own joinable and why."""
+    st = presence_state(f, v)
+    if st == "offline":
+        return {"state": "offline"}
+    out = {"state": st, "event": "", "format": "", "course": "", "riders": 0, "of": 0, "ranked": False, "party": 0,
+           "joinable": False, "why": ""}
+    if st == "searching" and not f.queue_key[2]:
+        out["event"], out["format"] = f.queue_key[0], f.queue_key[1]
+    elif st == "lobby":
+        lb = f.lobby
+        why = lobby_why(lb, v) if v.lobby is not lb else None
+        out.update(event=lb.settings.get("event", ""), format=(lb.settings.get("rules") or {}).get("format", ""),
+                   course=(lb.settings.get("track") or {}).get("title", ""), riders=len(lb.members), of=lobby_cap(lb),
+                   joinable=v.lobby is not lb and why is None, why=why or "")
+    elif st == "racing":
+        r = f.race
+        out.update(event=r.event, format=(r.rules or {}).get("format", ""), course=(r.track or {}).get("title", ""),
+                   riders=len(r.humans), of=len(r.humans) + int(getattr(r, "ai", 0) or 0), ranked=bool(r.ranked),
+                   why="Their event is under way.")
+    return out
+
+
+def social_json(v):
+    """V's social snapshot (GET /v1/friends, `friends.updated`; SOCIAL.md 7.2). Riders by their current names only:
+    no account id; banned and deleted riders left out; requests_out lists undelivered requests like the others."""
+    now = time.time()
+
+    def shown(aid):
+        a = S.accounts.get(aid)
+        return a if a is not None and a.name_set and not a.banned else None
+    friends = []
+    for fid, since in S.friends.get(v.id, {}).items():
+        f = shown(fid)
+        if f is not None:
+            friends.append({"name": f.name, "level": social_level(f), "since": iso(since), "in_party": False,
+                            "invited": False, "presence": presence_json(f, v)})
+    rin, rout = [], []
+    for (a, b), r in sorted(S.requests.items(), key=lambda x: (x[1]["at"], x[0])):
+        if not request_live(r, now):
+            continue
+        if b == v.id and r["delivered"] and shown(a) is not None:
+            rin.append({"name": S.accounts[a].name, "level": social_level(S.accounts[a]), "at": iso(r["at"]),
+                        "quiet": bool(r.get("quiet"))})
+        elif a == v.id and shown(b) is not None:
+            rout.append({"name": S.accounts[b].name, "at": iso(r["at"])})
+    blocked = [{"name": S.accounts[w].name, "at": iso(t)} for (by, w), t in sorted(S.blocks.items(), key=lambda x: x[1])
+               if by == v.id and shown(w) is not None]
+    return {"friends": sorted(friends, key=lambda x: x["name"].lower()), "requests_in": rin, "requests_out": rout,
+            "invites": [], "blocked": blocked, "prefs": social_prefs(v.id),
+            "limits": {"friends": SOCIAL_FRIENDS_MAX, "requests_out": SOCIAL_OUT_MAX}}
+
+
+def social_hash(snap):
+    """The snapshot's hash for the change check (3.2): invites' countdowns left out (they change every second)."""
+    s = dict(snap, invites=[{k: v for k, v in i.items() if k != "expires_in_ms"} for i in snap.get("invites", [])])
+    return hashlib.sha1(json.dumps(s, sort_keys=True).encode()).hexdigest()
+
+
+def social_push(v, force=False):
+    """`friends.updated` to V when its snapshot differs from the last one sent (FORCE: always). @return pushed"""
+    if not social_on() or v.events is None:
+        return False
+    snap = social_json(v)
+    h = social_hash(snap)
+    if not force and h == S.social_hash.get(v.id):
+        return False
+    S.social_hash[v.id] = h
+    S.push(v, "friends.updated", {"social": snap})
+    return True
+
+
+def social_reply(v):
+    """A social call's reply: V's snapshot, remembered as sent (the sweep pushes only a later change)."""
+    snap = social_json(v)
+    S.social_hash[v.id] = social_hash(snap)
+    return {"social": snap}
+
+
+def social_after_results(acc):
+    """Race.finish, after ACC's race.results: the one snapshot a racer gets (3.2)."""
+    if social_on():
+        S.social_held.discard(acc.id)
+        social_push(acc, force=True)
+
+
+def social_stream_open(acc):
+    """A new event stream (3.2, the review's nit 3): the viewer's last hash is forgotten, so the next sweep sends its
+    snapshot whatever the client fetched before."""
+    S.social_hash.pop(acc.id, None)
+    S.social_dirty.add(acc.id)
+
+
+def social_sig(a):
+    """What ACC's friends' snapshots read of it (3.1's inputs): a change marks it dirty (social_sweep)."""
+    lb, r = a.lobby, a.race
+    lsig = None if lb is None else (
+        lb.code, lb.state, lb.host.id, tuple(sorted(m[0].id for m in lb.members)), repr(lb.settings.get("visibility")),
+        lb.settings.get("event"), (lb.settings.get("track") or {}).get("title"),
+        (lb.settings.get("rules") or {}).get("format"), tuple(sorted(lb.removed)))
+    rsig = None if r is None else (getattr(r, "id", 0), getattr(r, "state", ""), bool(getattr(r, "vote_open", False)))
+    return (a.name, a.name_set, bool(a.banned), a.events is not None, bool(a.ticket), a.queue_key, lsig, rsig,
+            social_level(a), appear_offline(a))
+
+
+def social_sweep():
+    """Once a second (social_tick, under LOCK): expiries once an hour, a failed save again, then the accounts whose
+    presence inputs changed (their signature) or that a social call marked, their online friends' snapshots built,
+    and `friends.updated` pushed where a viewer's differs from the last sent (at most one a second each; none to a
+    rider whose race is under way). @return how many were pushed"""
+    if not social_on():
+        return 0
+    wall = time.time()
+    if wall - S.social_expired_at >= 3600:
+        social_expire(wall)
+    if S.social_save_due:
+        save_social()
+    for a in list(S.accounts.values()):
+        sig = social_sig(a)
+        if S.social_sigs.get(a.id) != sig:
+            S.social_sigs[a.id] = sig
+            S.social_dirty.add(a.id)
+    viewers = set(S.social_held)
+    for aid in S.social_dirty:
+        viewers.add(aid)
+        viewers.update(S.friends.get(aid, ()))
+    S.social_dirty.clear()
+    pushed = 0
+    for aid in sorted(viewers):
+        v = S.accounts.get(aid)
+        if v is None or v.events is None:
+            S.social_held.discard(aid)
+            continue
+        if social_hold(v):
+            S.social_held.add(aid)
+            continue
+        S.social_held.discard(aid)
+        pushed += social_push(v)
+    return pushed
+
+
+def social_tick():
+    """Every second: social_sweep."""
+    while not STOP.is_set():
+        time.sleep(1)
+        with LOCK:
+            social_sweep()
+
+
+def social_expire(wall):
+    """Requests past their 30 days, declines past theirs and released names' holds past theirs dropped (at the load
+    and once an hour)."""
+    S.social_expired_at = wall
+    gone = [k for k, r in S.requests.items() if not request_live(r, wall)]
+    for k in gone:
+        del S.requests[k]
+        social_mark(*k)
+    old = [k for k, until in S.declines.items() if until <= wall]
+    for k in old:
+        del S.declines[k]
+    if gone or old:
+        save_social()
+    held = [k for k, h in S.names_held.items() if h[1] <= wall]
+    for k in held:
+        del S.names_held[k]
+    if held:
+        save_state()
+
+
+# ---- the social file (7.1) ----
+
+def social_data():
+    """The social file's content (accounts that last: not the test names of auth/dev)."""
+    keep = {a.id for a in S.accounts.values() if a.provider != "dev"}
+    return {"version": SOCIAL_VERSION,
+            "friends": sorted([a, b, since] for a, m in S.friends.items() for b, since in m.items()
+                              if a < b and a in keep and b in keep),
+            "requests": sorted([a, b, r["at"], int(bool(r["delivered"]))] for (a, b), r in S.requests.items()
+                               if a in keep and b in keep),
+            "declines": sorted([by, f, until] for (by, f), until in S.declines.items() if by in keep and f in keep),
+            "blocks": sorted([by, w, at] for (by, w), at in S.blocks.items() if by in keep and w in keep),
+            "prefs": {str(aid): dict(p) for aid, p in sorted(S.social_prefs.items())
+                      if aid in keep and dict(SOCIAL_PREFS_DEFAULT, **p) != SOCIAL_PREFS_DEFAULT}}
+
+
+def save_social():
+    """The social file (a temporary file, fsync, rename; 0600). A failed save is logged once, the change stands in
+    memory and social_sweep saves again each second until it works; the call that made it still answers 200 (7.1).
+    @return saved (or nothing to save to)"""
+    path = social_path()
+    if not path or S.social_ro:
+        S.social_save_due = False
+        return True
+    tmp = path + ".tmp"
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(social_data(), f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+        try:                                    # the rename itself (the folder's entry)
+            dfd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY)
+            try:
+                os.fsync(dfd)
+            finally:
+                os.close(dfd)
+        except OSError:
+            pass
+        if S.social_save_due:
+            log(f"social: {path} saved again")
+        S.social_save_due = False
+        return True
+    except OSError as e:
+        if not S.social_save_due:
+            log(f"social: saving {path} failed ({type(e).__name__}: {e}): kept in memory, saved again each second")
+        S.social_save_due = True
+        return False
+
+
+def load_social():
+    """The social file, after the accounts (load_state). Rows naming an account that no longer exists (deleted while
+    an older hub ran) are dropped and counted; expired requests and declines dropped. A file this hub can't read
+    (broken, or a newer version) is left as it is: social changes stay in memory and are not saved over it."""
+    path = social_path()
+    if not path or not os.path.isfile(path):
+        return
+    try:
+        with open(path) as f:
+            data = json.load(f)
+        if not isinstance(data, dict) or data.get("version") != SOCIAL_VERSION:
+            raise ValueError(f"version {data.get('version') if isinstance(data, dict) else '?'}")
+    except (OSError, ValueError) as e:
+        S.social_ro = True
+        log(f"social: {path} not loaded ({type(e).__name__}: {e}): social changes stay in memory, never saved over it")
+        return
+    wall, orphans = time.time(), 0
+
+    def ids(*xs):
+        return all(isinstance(x, int) and x in S.accounts for x in xs) and len(set(xs)) == len(xs)
+    try:
+        for a, b, since in data.get("friends", []):
+            if ids(a, b):
+                S.friends.setdefault(a, {})[b] = S.friends.setdefault(b, {})[a] = float(since)
+            else:
+                orphans += 1
+        for a, b, at, delivered in data.get("requests", []):
+            if not ids(a, b):
+                orphans += 1
+            elif wall < float(at) + SOCIAL_REQUEST_S:
+                S.requests[(a, b)] = {"at": float(at), "delivered": bool(delivered), "quiet": False}
+        for by, f_, until in data.get("declines", []):
+            if not ids(by, f_):
+                orphans += 1
+            elif float(until) > wall:
+                S.declines[(by, f_)] = float(until)
+        for by, w, at in data.get("blocks", []):
+            if ids(by, w):
+                S.blocks[(by, w)] = float(at)
+            else:
+                orphans += 1
+        for k, p in (data.get("prefs") or {}).items():
+            aid = int(k)
+            if aid not in S.accounts:
+                orphans += 1
+                continue
+            S.social_prefs[aid] = {x: p[x] for x in SOCIAL_PREFS_DEFAULT if x in p and (
+                p[x] in SOCIAL_REQUEST_PREFS if x == "requests" else isinstance(p[x], bool))}
+    except (TypeError, ValueError) as e:
+        log(f"social: {path}: a broken row ({type(e).__name__}: {e}); the rows before it kept")
+    S.social_expired_at = wall
+    log(f"social: {sum(len(m) for m in S.friends.values()) // 2} friendships, {len(S.requests)} requests, "
+        f"{len(S.declines)} declines, {len(S.blocks)} blocks from {path}"
+        + (f"; {orphans} rows naming a missing account dropped" if orphans else ""))
+    if orphans:
+        save_social()
+
+
+# ---- the calls (7.2) ----
+
+def social_gate(acc):
+    if not social_on():
+        raise Fail(503, "social_off", "Friends are off on this service.")
+    if not acc.name_set:
+        raise Fail(403, "name_required", "Choose your rider name first.")
+
+
+def social_name(text):
+    name = urllib.parse.unquote(str(text or ""))[:64]
+    if not name:
+        raise Fail(400, "bad_request", "Name a rider.")
+    return name
+
+
+def social_counts(acc):
+    """The admin's counts for ACC (7.5): never who."""
+    aid = acc.id
+    return {"friends": len(S.friends.get(aid, {})), "requests_in": sum(b == aid for a, b in S.requests),
+            "requests_out": sum(a == aid for a, b in S.requests), "blocks": sum(by == aid for by, w in S.blocks),
+            "blocked_by": sum(w == aid for by, w in S.blocks)}
+
+
+def friends_make(a, b):
+    """A and B become friends: the requests and declines between them go."""
+    now = time.time()
+    S.friends.setdefault(a.id, {})[b.id] = now
+    S.friends.setdefault(b.id, {})[a.id] = now
+    for k in ((a.id, b.id), (b.id, a.id)):
+        S.requests.pop(k, None)
+        S.declines.pop(k, None)
+    social_mark(a.id, b.id)
+    log(f"social: {a.id} and {b.id} are friends")
+
+
+def friends_end(a_id, b_id):
+    changed = b_id in S.friends.get(a_id, {})
+    S.friends.get(a_id, {}).pop(b_id, None)
+    S.friends.get(b_id, {}).pop(a_id, None)
+    return changed
+
+
+def social_request(acc, name):
+    """POST /v1/friends/requests {name} (2.1): a request, or an accept when they asked you first (and it reached you).
+    Undelivered (their decline in the last 30 days, or their block): kept on your side only, answered alike."""
+    to = social_rider(name)
+    if to is None:
+        raise Fail(404, "not_found", "No such rider.")
+    if to is acc:
+        raise Fail(409, "not_allowed", "That's you.")
+    if is_friend(acc.id, to.id):
+        raise Fail(409, "not_allowed", "You're already friends.")
+    if (acc.id, to.id) in S.blocks:
+        raise Fail(409, "not_allowed", f"Unblock {to.name} first.")
+    now = time.time()
+    mine = S.requests.get((acc.id, to.id))
+    if mine is not None and request_live(mine, now):
+        raise Fail(409, "not_allowed", "Already sent.")
+    if len(S.friends.get(acc.id, {})) >= SOCIAL_FRIENDS_MAX:
+        raise Fail(409, "not_allowed", f"You have {SOCIAL_FRIENDS_MAX} friends. Remove one first.")
+    theirs = S.requests.get((to.id, acc.id))
+    if theirs is not None and theirs["delivered"] and request_live(theirs, now):
+        friends_make(acc, to)                   # crossing requests: an accept
+        save_social()
+        return dict(social_reply(acc), result="accepted")
+    if sum(1 for (a, _), r in S.requests.items() if a == acc.id and request_live(r, now)) >= SOCIAL_OUT_MAX:
+        raise Fail(409, "not_allowed", f"You have {SOCIAL_OUT_MAX} requests waiting. Cancel one first.")
+    day = xp_day(now)
+    sent = S.social_day.get(acc.id)
+    if sent is not None and sent[0] == day and sent[1] >= SOCIAL_DAY_MAX:
+        raise Fail(429, "rate_limited", "Try again tomorrow.")
+    pref = social_prefs(to.id)["requests"]
+    waiting = sum(1 for (_, b), r in S.requests.items() if b == to.id and r["delivered"] and request_live(r, now))
+    if pref == "nobody" or waiting >= SOCIAL_IN_MAX or (
+            pref == "friends_of_friends" and not set(S.friends.get(acc.id, {})) & set(S.friends.get(to.id, {}))):
+        raise Fail(409, "not_allowed", SOCIAL_REFUSED)
+    delivered = (to.id, acc.id) not in S.blocks and S.declines.get((to.id, acc.id), 0.0) <= now
+    cancelled = S.social_cancels.get((acc.id, to.id))
+    S.requests[(acc.id, to.id)] = {"at": now, "delivered": delivered, "quiet": delivered and cancelled is not None
+                                   and time.monotonic() - cancelled < SOCIAL_QUIET_S}
+    S.social_day[acc.id] = [day, (sent[1] if sent is not None and sent[0] == day else 0) + 1]
+    social_mark(acc.id, to.id)
+    log(f"social: {acc.id} sent a friend request to {to.id}")
+    save_social()
+    return dict(social_reply(acc), result="sent")
+
+
+def social_answer(acc, name, accept):
+    """POST /v1/friends/requests/{name}/accept | decline (2.1). A decline: gone from your Requests, kept pending on
+    the sender's side until it expires, and that sender's requests kept undelivered for 30 days."""
+    frm = social_rider(name)
+    now = time.time()
+    r = S.requests.get((frm.id, acc.id)) if frm is not None else None
+    if r is None or not r["delivered"] or not request_live(r, now):
+        raise Fail(404, "not_found", "No such request.")
+    if accept:
+        if len(S.friends.get(acc.id, {})) >= SOCIAL_FRIENDS_MAX:
+            raise Fail(409, "not_allowed", f"You have {SOCIAL_FRIENDS_MAX} friends. Remove one first.")
+        friends_make(acc, frm)
+        save_social()
+        return dict(social_reply(acc), result="accepted")
+    r["delivered"], r["quiet"] = False, False
+    S.declines[(acc.id, frm.id)] = now + SOCIAL_DECLINE_S
+    social_mark(acc.id)                         # (the sender's view doesn't change)
+    log(f"social: {acc.id} declined a request")
+    save_social()
+    return dict(social_reply(acc), result="declined")
+
+
+def social_cancel(acc, name):
+    """DELETE /v1/friends/requests/{name}: the sender cancels (delivered or not); a re-send within 24 h: no toast."""
+    to = social_rider(name)
+    r = S.requests.pop((acc.id, to.id), None) if to is not None else None
+    if r is None or not request_live(r, time.time()):
+        raise Fail(404, "not_found", "No such request.")
+    S.social_cancels[(acc.id, to.id)] = time.monotonic()
+    social_mark(acc.id, to.id)
+    log(f"social: {acc.id} cancelled a request")
+    save_social()
+    return dict(social_reply(acc), result="cancelled")
+
+
+def social_unfriend(acc, name):
+    """DELETE /v1/friends/{name} (2.2): gone from both lists at once, silently."""
+    f = social_rider(name)
+    if f is None or not friends_end(acc.id, f.id):
+        raise Fail(404, "not_found", "No such friend.")
+    social_mark(acc.id, f.id)
+    log(f"social: {acc.id} removed a friend")
+    save_social()
+    return dict(social_reply(acc), result="removed")
+
+
+def social_block(acc, name):
+    """POST /v1/blocks {name} (2.3): one-way and private. The friendship ends; your request to them goes; theirs to
+    you stays pending on their side, never delivered. Matchmaking never reads it (Q-S2)."""
+    w = social_rider(name)
+    if w is None:
+        raise Fail(404, "not_found", "No such rider.")
+    if w is acc:
+        raise Fail(409, "not_allowed", "That's you.")
+    if (acc.id, w.id) not in S.blocks:
+        if sum(by == acc.id for by, _ in S.blocks) >= SOCIAL_BLOCKS_MAX:
+            raise Fail(409, "not_allowed", f"You have {SOCIAL_BLOCKS_MAX} blocks.")
+        S.blocks[(acc.id, w.id)] = time.time()
+        friends_end(acc.id, w.id)
+        S.requests.pop((acc.id, w.id), None)
+        theirs = S.requests.get((w.id, acc.id))
+        if theirs is not None:
+            theirs["delivered"], theirs["quiet"] = False, False
+        social_mark(acc.id, w.id)
+        log(f"social: {acc.id} blocked a rider")
+        save_social()
+    return dict(social_reply(acc), result="blocked")
+
+
+def social_unblock(acc, name):
+    """DELETE /v1/blocks/{name}: no friendship comes back; undelivered requests stay undelivered."""
+    w = social_rider(name)
+    if w is None or S.blocks.pop((acc.id, w.id), None) is None:
+        raise Fail(404, "not_found", "No such block.")
+    social_mark(acc.id, w.id)
+    log(f"social: {acc.id} unblocked a rider")
+    save_social()
+    return dict(social_reply(acc), result="unblocked")
+
+
+def social_prefs_set(acc, body):
+    """PUT /v1/me/social {requests, appear_offline, party_open} (any subset): 400 bad_request for an unknown field or
+    value."""
+    for k, v in body.items():
+        if k not in SOCIAL_PREFS_DEFAULT or (v not in SOCIAL_REQUEST_PREFS if k == "requests"
+                                             else not isinstance(v, bool)):
+            raise Fail(400, "bad_request", f"Bad field {k}." if k in SOCIAL_PREFS_DEFAULT else f"No field {k}.")
+    p = social_prefs(acc.id)
+    if any(p[k] != v for k, v in body.items()):
+        p.update(body)
+        S.social_prefs[acc.id] = p
+        social_mark(acc.id)
+        log(f"social: {acc.id} prefs: requests {p['requests']}, appear offline "
+            f"{'on' if p['appear_offline'] else 'off'}, party {'open' if p['party_open'] else 'invite only'}")
+        save_social()
+    return social_reply(acc)
+
+
+JOIN_WORDS = {"offline": "They're offline.", "hub": "They're not in a lobby.", "searching": "They're searching.",
+              "racing": "Their event is under way."}
+
+
+def social_join(acc, name, body):
+    """POST /v1/friends/{name}/join (5.2): into the friend's lobby when it admits you (S2 adds their party). The hub
+    picks the place: the client never holds a code it wasn't given. Every answer follows the friend's presence as
+    you see it, so an Appear offline friend answers exactly as an offline one."""
+    f = social_rider(name)
+    if f is None or not is_friend(acc.id, f.id):
+        raise Fail(404, "not_found", "No such friend.")
+    st = presence_state(f, acc)
+    if st != "lobby":
+        raise Fail(409, "not_allowed", JOIN_WORDS[st])
+    return lobby_join(f.lobby, acc, body, "friends")
+
+
+def lobby_join(lb, acc, body, via):
+    """ACC joins LB (POST /v1/lobbies/{code}/join, VIA code; POST /v1/friends/{name}/join, VIA friends). The client
+    joins from the hub only (a stale membership or search is dropped first, round HL); full, a Showoff's two and an
+    event under way refused; then lobby_refusal's reasons from someone's choice, all in one sentence."""
+    if acc.lobby is lb:
+        acc.stale_lobby = None                  # round HL: the client shows it again
+        return {"lobby": lb.json()}
+    if acc.lobby or acc.ticket:                 # round HL (fork issue #6): the client joins from the hub only
+        drop_stale(acc, f"joins lobby {lb.code}", keep_race=False)
+    if len(lb.members) >= ARGS.lobby_max:
+        raise Fail(409, "full", "That lobby is full.")
+    if lb.settings["rules"]["format"] == "showoff" and len(lb.members) >= 2:     # round OL1b: a 1v1
+        raise Fail(409, "full", "That lobby plays Showoff, a 1v1: it has its two riders.")
+    if lb.state != "open":
+        raise Fail(409, "not_allowed", "That lobby's event is under way. Try again after it.")
+    if lobby_refusal(lb, acc, via):             # round S1: a removal, a block either way, Code only from Friends
+        log(f"lobby {lb.code}: {acc.id}'s join refused (not admitted, {via})")
+        raise Fail(409, "not_allowed", SOCIAL_CANT_JOIN)
+    riders_of(body, acc)
+    lb.members.append([acc, time.monotonic(), False, 0])
+    acc.lobby = lb
+    log(f"lobby {lb.code}: {acc.name} joined ({len(lb.members)}{', from Friends' if via == 'friends' else ''})")
+    lb.broadcast()
+    return {"lobby": lb.json()}
+
+
+def social_route(method, p, acc, body):
+    """Round S1's /v1 calls (SOCIAL.md 7.2), under LOCK. @return the reply, or None when P isn't one; raises Fail."""
+    if not (p[:2] in (["v1", "friends"], ["v1", "blocks"]) or p == ["v1", "me", "social"]):
+        return None
+    social_gate(acc)
+    n = len(p)
+    if p == ["v1", "friends"] and method == "GET":
+        return social_reply(acc)
+    if p == ["v1", "friends", "requests"] and method == "POST":
+        return social_request(acc, social_name(body.get("name")))
+    if n == 5 and p[2] == "requests" and p[4] in ("accept", "decline") and method == "POST":
+        return social_answer(acc, social_name(p[3]), p[4] == "accept")
+    if n == 4 and p[1] == "friends" and p[2] == "requests" and method == "DELETE":
+        return social_cancel(acc, social_name(p[3]))
+    if n == 3 and p[1] == "friends" and method == "DELETE":
+        return social_unfriend(acc, social_name(p[2]))
+    if n == 4 and p[1] == "friends" and p[3] == "join" and method == "POST":
+        return social_join(acc, social_name(p[2]), body)
+    if p == ["v1", "blocks"] and method == "POST":
+        return social_block(acc, social_name(body.get("name")))
+    if n == 3 and p[1] == "blocks" and method == "DELETE":
+        return social_unblock(acc, social_name(p[2]))
+    if p == ["v1", "me", "social"] and method == "PUT":
+        return social_prefs_set(acc, body)
+    raise Fail(404, "not_found", f"No call {method} /{'/'.join(p)}.")
+
+
+# ---- Recent riders (2.1): results.db read outside LOCK (Handler.recent_call, a pre-route dispatch) ----
+
+def recent_rows(aid, now):
+    """The riders AID raced with since NOW - 30 days, newest first: [(account id, started_at, course)] (one SQLite
+    read under the records' lock, never LOCK)."""
+    with RECORDS.mu:
+        rows = RECORDS.db.execute(
+            "SELECT o.account_id AS aid, r.started_at AS at, r.pack, r.location, r.board, r.title FROM race_riders m "
+            "JOIN race_riders o ON o.run_key = m.run_key AND o.account_id > 0 AND o.account_id != m.account_id "
+            "JOIN races r ON r.run_key = m.run_key WHERE m.account_id = ? AND r.started_at >= ? "
+            "AND r.outcome NOT IN ('failed', 'called_off') ORDER BY r.started_at DESC LIMIT 2000",
+            (aid, now - RECENT_S)).fetchall()
+    return [(x["aid"], x["at"], course_title(x)) for x in rows]
+
+
+def recent_json(acc, rows):
+    """GET /v1/riders/recent's reply (under LOCK): the lobby's members, then ROWS' riders (deleted and banned ones
+    skipped, each once), at most RECENT_MAX of those; a rider you blocked shows `blocked`."""
+    now, out, seen = time.time(), [], {acc.id}
+
+    def row(a, at, course):
+        theirs = S.requests.get((a.id, acc.id))
+        mine = S.requests.get((acc.id, a.id))
+        return {"name": a.name, "level": social_level(a), "last_raced": iso(at) if at else None, "course": course,
+                "friend": is_friend(acc.id, a.id), "sent": mine is not None and request_live(mine, now),
+                "wants_you": theirs is not None and theirs["delivered"] and request_live(theirs, now),
+                "blocked": (acc.id, a.id) in S.blocks}
+    for m in (acc.lobby.members if acc.lobby is not None else []):
+        if m[0].id not in seen and m[0].name_set and not m[0].banned:
+            seen.add(m[0].id)
+            out.append(row(m[0], None, ""))
+    n = 0
+    for aid, at, course in rows:
+        a = S.accounts.get(aid)
+        if aid in seen or a is None or a.banned or not a.name_set or n >= RECENT_MAX:
+            continue
+        seen.add(aid)
+        n += 1
+        out.append(row(a, at, course))
+    return {"riders": out}
+
+
+# ---- moderation, export, deletion (7.5, 7.6) ----
+
+def social_ban(acc):
+    """A ban (7.5): the account's requests both ways dropped; it vanishes from its friends' lists while banned (the
+    snapshots skip it) and is back as it was on unban."""
+    gone = [k for k in S.requests if acc.id in k]
+    for k in gone:
+        del S.requests[k]
+        social_mark(*k)
+    social_mark(acc.id, *S.friends.get(acc.id, ()))
+    if gone:
+        save_social()
+
+
+def social_clear_requests(acc):
+    """The admin's `social clear-requests WHO`: the rider's outgoing requests dropped (spam). @return how many"""
+    gone = [k for k in S.requests if k[0] == acc.id]
+    for k in gone:
+        del S.requests[k]
+        social_mark(*k)
+    if gone:
+        save_social()
+        log(f"social: {acc.id}'s {len(gone)} outgoing request(s) dropped by the admin")
+    return len(gone)
+
+
+def social_forget(acc):
+    """Deletion (7.6): every social row about ACC (friendships, requests and declines both ways, blocks made and of
+    it, its prefs, its held names), saved before the account goes from the state file. @return anything removed"""
+    aid = acc.id
+    changed = bool(S.friends.get(aid))
+    for fid in list(S.friends.get(aid, {})):
+        friends_end(aid, fid)
+        social_mark(fid)
+    S.friends.pop(aid, None)
+    for book in (S.requests, S.declines, S.blocks):
+        for k in [k for k in book if aid in k]:
+            del book[k]
+            social_mark(*k)
+            changed = True
+    changed = S.social_prefs.pop(aid, None) is not None or changed
+    for k in [k for k, h in S.names_held.items() if h[0] == aid]:
+        del S.names_held[k]
+    for k in [k for k in S.social_cancels if aid in k]:
+        del S.social_cancels[k]
+    for book in (S.social_sigs, S.social_hash, S.social_day):
+        book.pop(aid, None)
+    S.social_held.discard(aid)
+    S.social_dirty.discard(aid)
+    if changed:
+        save_social()
+    return changed
+
+
+def social_export(acc):
+    """The export's `social` (7.6): friends, requests in (those delivered) and out (undelivered ones like the others),
+    the blocks and declines this rider made, its prefs. Never who blocked or declined it."""
+    aid, now = acc.id, time.time()
+
+    def nm(x):
+        return S.accounts[x].name if x in S.accounts else DELETED_RIDER
+    return {"friends": [{"name": nm(f), "since": iso(t)} for f, t in sorted(S.friends.get(aid, {}).items(),
+                                                                           key=lambda x: x[1])],
+            "requests_in": [{"name": nm(a), "at": iso(r["at"])} for (a, b), r in S.requests.items()
+                            if b == aid and r["delivered"] and request_live(r, now)],
+            "requests_out": [{"name": nm(b), "at": iso(r["at"])} for (a, b), r in S.requests.items()
+                             if a == aid and request_live(r, now)],
+            "blocks": [{"name": nm(w), "at": iso(t)} for (by, w), t in S.blocks.items() if by == aid],
+            "declines": [{"name": nm(f), "until": iso(u)} for (by, f), u in S.declines.items()
+                         if by == aid and u > now],
+            "prefs": social_prefs(aid)}
+
+
+def adm_social(w, rest):
+    """`social WHO`: counts only (friends, requests in and out, blocks made, blocked by); `social clear-requests WHO`:
+    the rider's outgoing requests dropped."""
+    if not w:
+        return "social WHO | social clear-requests WHO"
+    if w[0] == "clear-requests":
+        acc, why = find_one(" ".join(w[1:]))
+        if acc is None:
+            return f"social clear-requests: {why}"
+        return f"social: {social_clear_requests(acc)} outgoing request(s) of {acc.name or acc.id} dropped"
+    acc, why = find_one(rest.strip())
+    if acc is None:
+        return f"social: {why}"
+    c = social_counts(acc)
+    return (f"social {acc.name or acc.id}: friends {c['friends']}, requests in {c['requests_in']}, out "
+            f"{c['requests_out']}, blocks made {c['blocks']}, blocked by {c['blocked_by']}"
+            f"{', appear offline' if appear_offline(acc) else ''}")
+
+
+ADMIN_COMMANDS["social"] = adm_social
+
+
+def social_self_test():  # noqa: C901
+    """Round S1 (SOCIAL.md v2 section 9's S1 row): friends, blocks and presence, made-up riders only, on temporary
+    files. Each request path (crossing requests accept; a decline leaves the sender's Sent unchanged and keeps a
+    re-send undelivered for 30 days; cancel; a re-send within 24 h raises no toast; expiry); the receiver's prefs'
+    one refusal (identical bodies), "Unblock X first.", every limit and 429, remove; a block (friendship gone, the
+    blocked side's request kept undelivered, no presence, joinable per viewer, the lobby refusal both ways with the
+    removal's and Code only's identical body, and the two still matched together in Quick Match and in ranked: Q-S2);
+    the prefs (friends of friends, no one; Appear offline answered as offline, out of online.riders and the early
+    start count, as it is to its lobby); each presence state; coalescing; nothing to a racer and one snapshot after
+    race.results; a fresh stream; a rename shown and its old name held; a deleted account gone, a banned one hidden and
+    back; Recent riders on a made-up results.db; the export and deletion; the social file (round trip, a failed save
+    retried, orphans dropped, an unknown version left alone, a pre-0.9.0 state file untouched); --social off,
+    features, instance; R2's counts with in_race; and no account id in any social reply (a scan of every value)."""
+    global S, RECORDS, RM
+    import io
+    import socket as so
+    import types
+    S = State()
+    saved = (ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.rate, ARGS.social, ARGS.lobby_max, ARGS.crash_dir,
+             ARGS.ai_fill, ARGS.member_timeout, RECORDS, RM)
+    ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.social, ARGS.crash_dir = None, "", "", False, "on", ""
+    ARGS.rate, ARGS.lobby_max, ARGS.ai_fill = (1000.0, 1000.0), 6, 60.0
+    RECORDS, RM = None, RankedMem()
+    RM.gate = 1
+    tmp = tempfile.mkdtemp(prefix="ssx3_social_test_")
+    out, real, real_time, real_mono = io.StringIO(), sys.stdout, time.time, time.monotonic
+    wall, mono = [float(FIXTURE_T0)], [5000.0]
+    fails, replies = [], []
+    real_start, real_ranked_start = start_race, ranked_start
+    BASE = 987654301                            # distinctive account ids: the scan finds any that leaks
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    def mk(name, i):
+        a = Account(BASE + i, name, "email")
+        a.name_set, a.created = True, wall[0]
+        S.accounts[a.id] = a
+        return a
+
+    def online(*xs):
+        for a in xs:
+            a.events = queue.Queue()
+
+    def call(acc, method, path, body=None, scan=None):
+        """A /v1 call through route(); the social calls' replies are kept for the id scan (a lobby's or a search's
+        rows carry account ids by design: SOCIAL.md 7.2's note, section 11)."""
+        try:
+            with LOCK:
+                obj = route(method, path, acc, dict(body or {}))
+            st = 200
+        except Fail as f:
+            st, obj = f.status, dict(f.extra, error=f.word, message=f.message)
+        if scan or (scan is None and path.startswith(("/v1/friends", "/v1/blocks", "/v1/me/social"))):
+            replies.append({k: v for k, v in obj.items() if k != "lobby"})
+        return st, obj
+
+    def drain(acc):
+        got = []
+        while acc.events is not None and not acc.events.empty():
+            kind, data = acc.events.get()
+            got.append((kind, data))
+            if kind == "friends.updated":
+                replies.append(data)
+        return got
+
+    def updates(acc):
+        return [d["social"] for k, d in drain(acc) if k == "friends.updated"]
+
+    def snap(acc):
+        return call(acc, "GET", "/v1/friends")[1].get("social", {})
+
+    def sweep():
+        with LOCK:
+            return social_sweep()
+
+    def names(rows):
+        return [x["name"] for x in rows]
+
+    def req(a, name):
+        return call(a, "POST", "/v1/friends/requests", {"name": name})
+
+    def friend(a, b):
+        with LOCK:
+            friends_make(a, b)
+
+    def pres(v, name):
+        return next((f["presence"] for f in snap(v).get("friends", []) if f["name"] == name), None)
+
+    accs = [mk(f"Soc{c}", i) for i, c in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ")]
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, Ss, T, U, V, W, X, Y, Z = accs
+    fill = [mk(f"Fill{i:03d}", 100 + i) for i in range(130)]
+    online(*accs)
+    sys.stdout = out
+    time.time, time.monotonic = (lambda: wall[0]), (lambda: mono[0])
+    try:
+        # 1. requests: send (case-blind), the receiver's push, Already sent., accept
+        st, r = req(A, "sOcB")
+        check(f"a request ({st})", st == 200 and r.get("result") == "sent"
+              and names(r["social"]["requests_out"]) == ["SocB"])
+        sb = snap(B)
+        check("the receiver sees it (no toast flag)", names(sb["requests_in"]) == ["SocA"]
+              and sb["requests_in"][0]["quiet"] is False and sb["requests_in"][0]["level"] == 1)
+        drain(B)
+        S.social_hash.pop(B.id, None)
+        sweep()
+        check("the receiver's friends.updated", [names(x["requests_in"]) for x in updates(B)] == [["SocA"]])
+        check("Already sent.", req(A, "SocB") == (409, {"error": "not_allowed", "message": "Already sent."}))
+        st, r = call(B, "POST", "/v1/friends/requests/SocA/accept")
+        check(f"accept ({st})", st == 200 and r.get("result") == "accepted" and names(r["social"]["friends"]) ==
+              ["SocA"] and not r["social"]["requests_in"])
+        sa = snap(A)
+        check("the sender's side: friends, nothing pending", names(sa["friends"]) == ["SocB"] and not
+              sa["requests_out"] and sa["friends"][0]["since"] == iso(wall[0]))
+        check("You're already friends.", req(A, "SocB")[1].get("message") == "You're already friends.")
+        check("That's you. / No such rider.", req(A, "SocA")[1].get("message") == "That's you."
+              and req(A, "Nobody9") == (404, {"error": "not_found", "message": "No such rider."}))
+        # crossing requests: an accept
+        req(C, "SocD")
+        st, r = req(D, "SocC")
+        check(f"crossing requests accept ({st})", st == 200 and r.get("result") == "accepted"
+              and is_friend(C.id, D.id) and not S.requests)
+        # a decline: the sender's Sent unchanged; a re-send kept undelivered for 30 days, answered alike
+        req(E, "SocF")
+        before = snap(E)
+        st, r = call(F, "POST", "/v1/friends/requests/SocE/decline")
+        check(f"decline ({st})", st == 200 and not r["social"]["requests_in"])
+        check("a decline leaves the sender's Sent unchanged", snap(E) == before)
+        check("a repeat after a decline: Already sent.", req(E, "SocF")[1].get("message") == "Already sent.")
+        check("a declined request can't be accepted after", call(F, "POST", "/v1/friends/requests/SocE/accept")[0]
+              == 404)
+        ex_f = export_json(F)["export"]["social"]
+        ex_e = export_json(E)["export"]["social"]
+        check("export: the decliner's declines, never the sender's",
+              [d["name"] for d in ex_f["declines"]] == ["SocE"] and not ex_f["requests_in"]
+              and not ex_e["declines"] and names(ex_e["requests_out"]) == ["SocF"])
+        st, r = call(E, "DELETE", "/v1/friends/requests/SocF")
+        check(f"cancel an undelivered request ({st})", st == 200 and not r["social"]["requests_out"])
+        st, r = req(E, "SocF")
+        check("a re-send in the decline's 30 days: answered as sent", st == 200 and r.get("result") == "sent"
+              and names(r["social"]["requests_out"]) == ["SocF"])
+        check("... and never delivered", not snap(F)["requests_in"])
+        # cancel; a re-send within 24 h: delivered, no toast; after 24 h a toast again
+        req(A, "SocC")
+        check("C sees A's request", names(snap(C)["requests_in"]) == ["SocA"])
+        call(A, "DELETE", "/v1/friends/requests/SocC")
+        check("cancel: gone from both", not snap(C)["requests_in"] and not snap(A)["requests_out"])
+        mono[0] += 3600
+        req(A, "SocC")
+        check("a re-send within 24 h of a cancel: delivered, quiet (no toast)",
+              [(x["name"], x["quiet"]) for x in snap(C)["requests_in"]] == [("SocA", True)])
+        call(A, "DELETE", "/v1/friends/requests/SocC")
+        mono[0] += SOCIAL_QUIET_S + 1
+        req(A, "SocC")
+        check("a re-send after 24 h: a toast again", [x["quiet"] for x in snap(C)["requests_in"]] == [False])
+        check("No such request.", call(C, "POST", "/v1/friends/requests/SocZ/accept")[1].get("message")
+              == "No such request." and call(A, "DELETE", "/v1/friends/requests/SocZ")[0] == 404)
+        # expiry (30 days, the wall clock): the requests and the decline go; then a request is delivered
+        wall[0] += SOCIAL_REQUEST_S + 10
+        check("an expired request: gone from both at once", not snap(C)["requests_in"] and not snap(A)["requests_out"])
+        with LOCK:
+            social_expire(wall[0])
+        check("expiry drops the requests and the decline", (A.id, C.id) not in S.requests
+              and (E.id, F.id) not in S.requests and (F.id, E.id) not in S.declines)
+        req(E, "SocF")
+        check("after the decline's 30 days: delivered", names(snap(F)["requests_in"]) == ["SocE"])
+        call(E, "DELETE", "/v1/friends/requests/SocF")
+
+        # 2. the receiver's prefs: one refusal, identical bodies; friends of friends with a mutual friend
+        check("prefs: a bad value 400", call(G, "PUT", "/v1/me/social", {"requests": "some"})[0] == 400
+              and call(G, "PUT", "/v1/me/social", {"junk": True})[0] == 400
+              and call(G, "PUT", "/v1/me/social", {"appear_offline": 1})[0] == 400)
+        call(G, "PUT", "/v1/me/social", {"requests": "nobody"})
+        r1 = req(H, "SocG")
+        call(G, "PUT", "/v1/me/social", {"requests": "friends_of_friends"})
+        r2 = req(H, "SocG")
+        call(G, "PUT", "/v1/me/social", {"requests": "anyone"})
+        for x in fill[:50]:
+            req(x, "SocG")
+        r3 = req(H, "SocG")
+        check(f"the receiver's prefs and their 50 waiting: one refusal, the same body ({r1}, {r2}, {r3})",
+              r1 == r2 == r3 and r1[0] == 409 and r1[1]["message"] == SOCIAL_REFUSED)
+        for x in fill[:50]:
+            call(x, "DELETE", "/v1/friends/requests/SocG")
+        call(G, "PUT", "/v1/me/social", {"requests": "friends_of_friends"})
+        friend(G, I)
+        friend(H, I)
+        st, r = req(H, "SocG")
+        check(f"friends of friends with a friend in common: delivered ({st})", st == 200
+              and names(snap(G)["requests_in"]) == ["SocH"])
+        call(H, "DELETE", "/v1/friends/requests/SocG")
+        call(G, "PUT", "/v1/me/social", {"requests": "anyone"})
+        # 3. Unblock X first.
+        call(A, "POST", "/v1/blocks", {"name": "SocH"})
+        check("Unblock SocH first.", req(A, "SocH") == (409, {"error": "not_allowed",
+                                                              "message": "Unblock SocH first."}))
+        call(A, "DELETE", "/v1/blocks/SocH")
+        check("unblock twice: 404", call(A, "DELETE", "/v1/blocks/SocH")[0] == 404)
+
+        # 4. the limits: 10 pending, 20 a day (429), 100 friends (send, accept, crossing), 100 blocks
+        S.social_day.pop(J.id, None)
+        for x in fill[:10]:
+            req(J, x.name)
+        check("10 pending", req(J, fill[10].name) == (409, {"error": "not_allowed", "message":
+                                                            "You have 10 requests waiting. Cancel one first."}))
+        for x in fill[:10]:
+            call(J, "DELETE", f"/v1/friends/requests/{x.name}")
+        for x in fill[10:20]:
+            req(J, x.name)
+        call(J, "DELETE", f"/v1/friends/requests/{fill[10].name}")
+        check("20 a day: 429", req(J, fill[30].name) == (429, {"error": "rate_limited",
+                                                               "message": "Try again tomorrow."}))
+        wall[0] += 86400
+        check("the next day: sent again", req(J, fill[30].name)[0] == 200)
+        for x in fill[10:31]:
+            call(J, "DELETE", f"/v1/friends/requests/{x.name}", scan=False)
+        req(fill[120], "SocK")
+        req(K, fill[121].name)
+        for x in fill[:100]:
+            friend(K, x)
+        words = {"error": "not_allowed", "message": "You have 100 friends. Remove one first."}
+        check("100 friends: send, accept, crossing", req(K, fill[110].name) == (409, words)
+              and call(K, "POST", f"/v1/friends/requests/{fill[120].name}/accept") == (409, words))
+        for x in fill[:100]:
+            with LOCK:
+                friends_end(K.id, x.id)
+        S.requests.clear()
+        for x in fill[:100]:
+            call(L, "POST", "/v1/blocks", {"name": x.name}, scan=False)
+        check("100 blocks", call(L, "POST", "/v1/blocks", {"name": fill[100].name}) ==
+              (409, {"error": "not_allowed", "message": "You have 100 blocks."}))
+        for x in fill[:100]:
+            call(L, "DELETE", f"/v1/blocks/{x.name}", scan=False)
+        # 5. remove a friend: gone from both, silently
+        st, r = call(A, "DELETE", "/v1/friends/SocB")
+        check(f"remove ({st})", st == 200 and not r["social"]["friends"] and not snap(B)["friends"]
+              and call(A, "DELETE", "/v1/friends/SocB")[0] == 404)
+
+        # 6. a block: K blocks L (friends): the friendship ends; L's request after it kept undelivered
+        friend(K, L)
+        req(K, "SocQ")
+        st, r = call(K, "POST", "/v1/blocks", {"name": "SocL"})
+        check(f"block ({st})", st == 200 and names(r["social"]["blocked"]) == ["SocL"] and not
+              is_friend(K.id, L.id) and not is_friend(L.id, K.id))
+        check("a block: no presence either way", "SocK" not in names(snap(L)["friends"])
+              and "SocL" not in names(snap(K)["friends"]))
+        st, r = req(L, "SocK")
+        check("the blocked rider's request: sent, never delivered", st == 200 and names(r["social"]["requests_out"])
+              == ["SocK"] and not snap(K)["requests_in"])
+        req(N, "SocO")
+        call(O, "POST", "/v1/blocks", {"name": "SocN"})
+        check("a request before the block: still in the sender's Sent, gone from the blocker's Requests",
+              names(snap(N)["requests_out"]) == ["SocO"] and not snap(O)["requests_in"])
+        call(K, "POST", "/v1/blocks", {"name": "SocQ"})
+        check("the blocker's own request goes", "SocQ" not in names(snap(K)["requests_out"]))
+        call(K, "DELETE", "/v1/blocks/SocQ")
+        call(O, "DELETE", "/v1/blocks/SocN")
+        check("unblock: undelivered stays undelivered", not snap(O)["requests_in"]
+              and names(snap(N)["requests_out"]) == ["SocO"])
+        call(N, "DELETE", "/v1/friends/requests/SocO")
+        # joinable per viewer: M hosts (friends can join), K in it; L (blocked by K) reads "Not open to join"
+        for x in (K, L, N, O):
+            friend(M, x)
+        st, lbj = call(M, "POST", "/v1/lobbies", {})
+        code, lid = lbj["lobby"]["code"], lbj["lobby"]["id"]
+        check("a new lobby: friends can join (Q-S3)", lbj["lobby"]["settings"]["visibility"] == 1)
+        call(K, "POST", f"/v1/lobbies/{code}/join")
+        pl, pn = pres(L, "SocM"), pres(N, "SocM")
+        check(f"joinable per viewer: blocked {pl}, not {pn}", pl["joinable"] is False and pl["why"] == SOCIAL_NOT_OPEN
+              and pn["joinable"] is True and pn["why"] == "" and pn["state"] == "lobby" and pn["riders"] == 2)
+        refused = [call(L, "POST", f"/v1/lobbies/{code}/join")]
+        st, lbl = call(L, "POST", "/v1/lobbies", {})
+        refused.append(call(K, "POST", f"/v1/lobbies/{lbl['lobby']['code']}/join"))     # the other way
+        call(L, "POST", f"/v1/lobbies/{lbl['lobby']['id']}/leave")
+        call(N, "POST", "/v1/friends/SocM/join")
+        check("a join from Friends", N.lobby is S.lobbies.get(code))
+        call(M, "POST", f"/v1/lobbies/{lid}/kick", {"member": N.id})
+        refused.append(call(N, "POST", f"/v1/lobbies/{code}/join"))                    # a removal
+        check("a removed rider reads Not open to join", pres(N, "SocM")["why"] == SOCIAL_NOT_OPEN)
+        call(M, "POST", f"/v1/lobbies/{lid}/settings", {"visibility": 0})
+        check("Code only: Not open to join", pres(O, "SocM")["why"] == SOCIAL_NOT_OPEN)
+        refused.append(call(O, "POST", "/v1/friends/SocM/join"))                       # Code only from Friends
+        check(f"the lobby refusals: a block both ways, a removal, Code only: one body ({refused})",
+              all(x == (409, {"error": "not_allowed", "message": SOCIAL_CANT_JOIN}) for x in refused))
+        check("Code only: a code still works", call(O, "POST", f"/v1/lobbies/{code}/join")[0] == 200)
+        call(O, "POST", f"/v1/lobbies/{lid}/leave")
+        call(M, "POST", f"/v1/lobbies/{lid}/settings", {"visibility": 1})
+        call(K, "POST", f"/v1/lobbies/{code}/join")     # (its refused join above took it out: round HL's rule)
+        friend(P, K)
+        check("its host isn't your friend: Not open to join", pres(P, "SocK")["why"] == SOCIAL_NOT_OPEN
+              and pres(N, "SocK") is None)
+        # matchmaking ignores blocks (Q-S2): Quick Match and ranked put K and L in one race
+        made = []
+        globals()["start_race"] = lambda humans, *a, **k: made.append(list(humans))
+        globals()["ranked_start"] = lambda group, *a, **k: made.append(list(group))
+        call(K, "POST", f"/v1/lobbies/{lid}/leave")
+        call(K, "POST", "/v1/queue", {"mode": 0})
+        call(L, "POST", "/v1/queue", {"mode": 0})
+        mono[0] += ARGS.ai_fill + 1
+        with LOCK:
+            queue_step()
+        check(f"Quick Match: the blocked pair in one race ({made})", any({K, L} <= set(g) for g in made))
+        made.clear()
+        for x in (K, L, Q, R, T, U):
+            x.queue_key, x.ticket, x.ranked_mate = ("ranked", "", "race"), S.next_ticket, None
+            S.next_ticket += 1
+            S.queue.append((x, mono[0]))
+        with LOCK:
+            queue_step()
+        check(f"ranked: the blocked pair in one match ({made})", any({K, L} <= set(g) for g in made))
+        for x in accs:
+            x.ticket, x.race = None, None
+        S.queue.clear()
+        globals()["start_race"], globals()["ranked_start"] = real_start, real_ranked_start
+
+        # 7. Appear offline: answered exactly as offline; out of the counts; as it is to its lobby
+        for x in (X, Y, W):
+            friend(V, x)
+        call(X, "PUT", "/v1/me/social", {"appear_offline": True})
+        call(X, "POST", "/v1/lobbies", {})
+        Y.events = None
+        call(W, "POST", f"/v1/lobbies/{X.lobby.code}/join")
+        px, py = pres(V, "SocX"), pres(V, "SocY")
+        check(f"Appear offline reads offline ({px}, {py})", px == py == {"state": "offline"})
+        jx, jy = call(V, "POST", "/v1/friends/SocX/join"), call(V, "POST", "/v1/friends/SocY/join")
+        check(f"Appear offline: a join answers as offline ({jx}, {jy})", jx == jy and jx[0] == 409)
+        friend(W, X)
+        check("Appear offline: its lobby's members see it as it is", pres(W, "SocX")["state"] == "lobby")
+        with LOCK:
+            on = status_json()["online"]["riders"]
+            ARGS.alpha = True
+            on_alpha = status_json()["online"]["riders"]
+            ARGS.alpha = False
+        check(f"out of online.riders ({on}, {on_alpha})", on == len(S.accounts) - 1
+              and on_alpha == sum(a.events is not None for a in S.accounts.values()) - 1)
+        call(X, "POST", f"/v1/lobbies/{X.lobby.id}/leave")
+        call(W, "POST", f"/v1/lobbies/{W.lobby.id}/leave")
+        with LOCK:
+            idle1 = ranked_queue_ctx("race")[2]
+            call(X, "PUT", "/v1/me/social", {"appear_offline": False})
+            idle2 = ranked_queue_ctx("race")[2]
+        check(f"out of R2's early start count ({idle1}, {idle2})", idle2 == idle1 + 1)
+        Y.events = queue.Queue()
+
+        # 8. each presence state, as V sees it
+        for x in (Q, R, T, U, Ss, Z):
+            friend(V, x)
+        call(Q, "POST", "/v1/queue", {"mode": 0})
+        R.queue_key, R.ticket = ("ranked", "", "race"), 99
+        st, lbt = call(T, "POST", "/v1/lobbies", {})
+        tl = S.lobbies[lbt["lobby"]["code"]]
+        tl.state = "starting"
+        race = types.SimpleNamespace(id=7, state="racing", event="race", rules={"format": ""}, ranked="race",
+                                     track={"title": "Metro-City"}, humans=[U, Ss], ai=4, vote_open=False, lobby=None)
+        U.race = race
+        Ss.race, Ss.events = race, queue.Queue()        # a member who left the race: in the hub, Rejoin
+        Z.race = types.SimpleNamespace(id=8, state="racing", event="freeride", rules={"format": ""}, ranked="",
+                                       track={"title": "Peak 1"}, humans=[Z], ai=0, vote_open=False, lobby=tl)
+        p = {n: pres(V, n) for n in ("SocQ", "SocR", "SocT", "SocU", "SocS", "SocZ", "SocW", "SocY")}
+        check(f"presence: hub {p['SocW']}", p["SocW"]["state"] == "hub" and not p["SocW"]["joinable"])
+        check(f"presence: searching Quick Match {p['SocQ']}", p["SocQ"]["state"] == "searching"
+              and p["SocQ"]["event"] == "race")
+        check(f"presence: a ranked search reads just Searching {p['SocR']}", p["SocR"]["state"] == "searching"
+              and p["SocR"]["event"] == "" and p["SocR"]["ranked"] is False)
+        check(f"presence: a lobby starting {p['SocT']}", p["SocT"]["state"] == "lobby" and not p["SocT"]["joinable"]
+              and p["SocT"]["why"] == "Their event is under way.")
+        check(f"presence: racing, ranked {p['SocU']}", p["SocU"] == {
+            "state": "racing", "event": "race", "format": "", "course": "Metro-City", "riders": 2, "of": 6,
+            "ranked": True, "party": 0, "joinable": False, "why": "Their event is under way."})
+        check(f"presence: a member who quit the race reads Racing {p['SocS']}", p["SocS"]["state"] == "racing")
+        check(f"presence: Free Ride {p['SocZ']}", p["SocZ"]["state"] == "racing" and p["SocZ"]["event"] == "freeride")
+        check(f"presence: back online, in the hub {p['SocY']}", p["SocY"]["state"] == "hub")
+        tl.state = "open"
+        Z.race = types.SimpleNamespace(id=8, state="done", event="race", rules={}, ranked="", track={}, humans=[Z],
+                                       ai=0, vote_open=False, lobby=tl)
+        check("a race over (no vote open): not Racing", pres(V, "SocZ")["state"] == "hub")
+        U.race = types.SimpleNamespace(id=9, state="done", event="race", rules={"format": ""}, ranked="",
+                                       track={"title": "Snow Jam"}, humans=[U], ai=5, vote_open=True, lobby=None)
+        check("Quick Match's results and vote: Racing", pres(V, "SocU")["state"] == "racing")
+        ARGS.lobby_max = 1
+        check("a full lobby", pres(V, "SocT")["why"] == "Their lobby is full.")
+        ARGS.lobby_max = 6
+        check("an open lobby: joinable", pres(V, "SocT")["joinable"] is True)
+        check("in_race: a lobby's race over is none; racing and a vote are", not in_race(Z) and in_race(U)
+              and in_race(Ss))
+        with LOCK:
+            idle_a = ranked_queue_ctx("race")[2]
+            Z.race = None
+            idle_b = ranked_queue_ctx("race")[2]
+        check(f"R2's early start count with in_race: a lobby's race over doesn't hide a rider ({idle_a}, {idle_b})",
+              idle_a == idle_b)
+        for x in (Q, R, U, Ss):
+            x.race, x.ticket = None, None
+        S.queue.clear()
+        call(T, "POST", f"/v1/lobbies/{tl.id}/leave")
+
+        # 9. coalescing: one push a second at most, none when unchanged, none from an invite's countdown
+        for x in accs:
+            drain(x)
+        sweep()
+        for x in accs:
+            drain(x)
+        check("nothing changed: no push", sweep() == 0)
+        call(Q, "PUT", "/v1/me/social", {"requests": "nobody"})
+        call(Q, "POST", "/v1/queue", {"mode": 0})
+        call(Q, "DELETE", "/v1/queue")
+        call(Q, "POST", "/v1/queue", {"mode": 0})
+        sweep()
+        check("several changes in a second: one push to a friend", len(updates(V)) == 1)
+        check("... and none again", sweep() == 0)
+        s1 = {"friends": [], "invites": [{"id": "K7M2QAXB", "kind": "party", "expires_in_ms": 52000}]}
+        check("an invite's countdown is out of the hash", social_hash(s1) == social_hash(
+            dict(s1, invites=[{"id": "K7M2QAXB", "kind": "party", "expires_in_ms": 51000}])))
+        call(Q, "DELETE", "/v1/queue")
+        # 10. nothing to a racer; one snapshot after race.results (a lobby race's real finish)
+        st, lbr = call(R, "POST", "/v1/lobbies", {})
+        rl = S.lobbies[lbr["lobby"]["code"]]
+        friend(R, Q)
+        sweep()
+        drain(R)
+        rr = Race([R], dict(POOL[0]), rl)
+        rr.dir = os.path.join(tmp, "race")
+        os.makedirs(rr.dir, exist_ok=True)
+        rr.log_path = os.path.join(rr.dir, "server.log")
+        with open(rr.log_path, "w") as f:
+            f.write("[race] race 1 standings (rider: place, final score): 0: place 1, score 7100\n"
+                    "[race] race 1 characters (rider: character): 0: 4\n")
+        R.race, rl.race, rl.state, rr.state = rr, rr, "starting", "racing"
+        call(Q, "PUT", "/v1/me/social", {"requests": "anyone"})
+        call(Q, "PUT", "/v1/me/social", {"appear_offline": True})
+        sweep()
+        check("nothing social to a racer", not updates(R) and R.id in S.social_held)
+        with LOCK:
+            rr.finish()
+        kinds = [k for k, _ in drain(R)]
+        check(f"one snapshot right after race.results ({kinds})", "race.results" in kinds
+              and kinds.count("friends.updated") == 1 and kinds.index("friends.updated") > kinds.index("race.results"))
+        check("... and none at the next sweep", (sweep(), updates(R))[1] == [])
+        call(Q, "PUT", "/v1/me/social", {"appear_offline": False})
+        call(R, "POST", f"/v1/lobbies/{rl.id}/leave")
+        # 11. a fresh stream: its hash forgotten, a snapshot at the next sweep
+        sweep()
+        drain(V)
+        with LOCK:
+            social_stream_open(V)
+        sweep()
+        check("a fresh stream resets the hash: a snapshot", len(updates(V)) == 1)
+
+        # 12. a rename shown; the old name held 30 days (404; taken by nobody else; its owner takes it back)
+        friend(A, B)
+        sweep()
+        drain(B)
+        with LOCK:
+            name_take(A, "SocA2")
+        sweep()
+        check("a rename shows at once", [names(x["friends"]) for x in updates(B)][-1:] == [["SocA2"]])
+        check("the old name: No such rider.", req(C, "SocA") == (404, {"error": "not_found",
+                                                                       "message": "No such rider."}))
+        with LOCK:
+            bad = name_verdict("SocA", C, renaming=True)
+            mine = name_verdict("SocA", A, renaming=True, force=True)
+        check("held: nobody else takes it; its owner may", bad is not None and bad.word == "name_taken"
+              and mine is None and call(C, "GET", "/v1/names/SocA", scan=False)[0] == 409)
+        with LOCK:
+            name_take(A, "SocA", cooldown=False)
+        check("its owner took it back: SocA2 held now", "soca" not in S.names_held and "soca2" in S.names_held)
+        wall[0] += NAME_HOLD_S + 1
+        with LOCK:
+            free = name_verdict("SocA2", C, renaming=True)
+        check("after 30 days the name is free", free is None)
+
+        # 13. a banned rider hidden and back; a deleted one gone
+        friend(E, F)
+        req(E, "SocG")
+        with LOCK:
+            account_ban(E, "a test")
+        check("banned: hidden, its requests dropped", "SocE" not in names(snap(F)["friends"])
+              and not [k for k in S.requests if E.id in k] and req(F, "SocE")[0] == 404)
+        with LOCK:
+            account_unban(E)
+        check("unbanned: back as it was", "SocE" in names(snap(F)["friends"]))
+        friend(D, G)
+        req(D, "SocH")
+        call(D, "POST", "/v1/blocks", {"name": "SocI"})
+        with LOCK:
+            account_delete(D)
+        check("deleted: gone from every list and row", "SocD" not in names(snap(C)["friends"])
+              and not any(D.id in k for book in (S.requests, S.declines, S.blocks) for k in book)
+              and not any(D.id == a or D.id in m for a, m in S.friends.items()))
+
+        # 14. the social file: round trip, a failed save retried, orphans dropped, an unknown version, the state file
+        friend(F, G)
+        call(F, "PUT", "/v1/me/social", {"requests": "friends_of_friends"})
+        req(H, "SocJ")
+        call(J, "POST", "/v1/friends/requests/SocH/decline")
+        ARGS.state = os.path.join(tmp, "missing", "hub_state.json")
+        st, _ = call(J, "POST", "/v1/blocks", {"name": "SocK"})
+        check(f"a failed save: still 200, retried ({st})", st == 200 and S.social_save_due
+              and "kept in memory" in out.getvalue())
+        os.makedirs(os.path.dirname(ARGS.state))
+        sweep()
+        check("the retry saved it", not S.social_save_due and os.path.isfile(social_path())
+              and social_path().endswith("hub_state.social.json"))
+        check("the social file is 0600", os.stat(social_path()).st_mode & 0o777 == 0o600)
+        with LOCK:
+            name_take(fill[2], "Fill002x")     # (a live hold for the state file's round trip)
+            social_expire(wall[0])
+            save_state()
+        data, held = social_data(), dict(S.names_held)
+        state_bytes = open(ARGS.state, "rb").read()
+        old_s = S
+        S = State()
+        with LOCK:
+            load_state()
+            load_social()
+        check("the social file round-trips", social_data() == data and S.names_held == held
+              and json.loads(state_bytes)["version"] == 2)
+        friend(S.accounts[K.id], S.accounts[M.id])
+        with LOCK:
+            save_social()
+        check("social changes leave the state file untouched", open(ARGS.state, "rb").read() == state_bytes)
+        S = old_s
+        with open(social_path()) as f:
+            raw = json.load(f)
+        raw["friends"].append([BASE, BASE + 999, 1.0])
+        raw["blocks"].append([BASE + 998, BASE, 1.0])
+        with open(social_path(), "w") as f:
+            json.dump(raw, f)
+        S = State()
+        with LOCK:
+            load_state()
+            load_social()
+        check("rows naming a missing account dropped at load", "2 rows naming a missing account dropped"
+              in out.getvalue() and BASE + 999 not in S.friends.get(BASE, {}))
+        with open(social_path(), "w") as f:
+            json.dump(dict(raw, version=2), f)
+        before_bytes = open(social_path(), "rb").read()
+        S = State()
+        with LOCK:
+            load_state()
+            load_social()
+            friends_make(S.accounts[K.id], S.accounts[L.id])
+            save_social()
+        check("an unknown version: not loaded, never saved over", S.social_ro and not S.blocks
+              and open(social_path(), "rb").read() == before_bytes)
+        old_state = {"version": 2, "next_id": 1001, "accounts": [{"id": BASE + 500, "name": "OldOne", "name_set": True,
+                     "name_changed": 0.0, "provider": "discord", "riders": [4, 0, 8, 5, 9, 6]}],
+                     "identities": [], "families": []}
+        ARGS.state = os.path.join(tmp, "old", "hub_state.json")
+        os.makedirs(os.path.dirname(ARGS.state))
+        with open(ARGS.state, "w") as f:
+            json.dump(old_state, f)
+        old_bytes = open(ARGS.state, "rb").read()
+        S = State()
+        with LOCK:
+            load_state()
+            load_social()
+            acc_old = S.accounts.get(BASE + 500)
+            acc_old.events = queue.Queue()
+        check("a pre-0.9.0 state file loads", acc_old is not None and not S.names_held and not S.friends)
+        call(acc_old, "PUT", "/v1/me/social", {"appear_offline": True})
+        check("a pre-0.9.0 state file untouched; the social file beside it", open(ARGS.state, "rb").read() ==
+              old_bytes and os.path.isfile(social_path()))
+        S = old_s
+        ARGS.state = None
+
+        # 15. --social off; features and instance
+        with LOCK:
+            st_on = status_json()
+        ARGS.social = "off"
+        with LOCK:
+            st_off = status_json()
+        check("features and instance", st_on["features"] == ["social"] and st_off["features"] == []
+              and re.fullmatch(r"[0-9a-f]{16}", st_on["instance"]) and st_on["instance"] == st_off["instance"])
+        check("--social off: 503 social_off, no push", call(A, "GET", "/v1/friends")[0] == 503
+              and call(A, "POST", "/v1/blocks", {"name": "SocB"})[1].get("error") == "social_off" and sweep() == 0)
+        ARGS.social = "on"
+        call(B, "POST", "/v1/blocks", {"name": "SocC"})
+        replies.append(st_on)
+
+        # 16. the admin's counts (never who) and clear-requests
+        req(fill[1], "SocA")
+        req(fill[1], "SocB")
+        with LOCK:
+            line = adm_social(["SocB"], "SocB")
+            cleared = adm_social(["clear-requests", fill[1].name], f"clear-requests {fill[1].name}")
+        check(f"admin social: counts only ({line})", "friends 1" in line and "requests in 1" in line
+              and "blocks made 1" in line and "SocA" not in line and "SocC" not in line)
+        check(f"admin social clear-requests ({cleared})", cleared.startswith("social: 2 outgoing")
+              and not [k for k in S.requests if k[0] == fill[1].id])
+    finally:
+        time.time, time.monotonic = real_time, real_mono
+        globals()["start_race"], globals()["ranked_start"] = real_start, real_ranked_start
+
+    # 17. over HTTP (the real clocks): Recent riders (a pre-route dispatch), friends.updated on a stream, the rate limit
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    httpd.daemon_threads = True
+    port = httpd.server_address[1]
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def http_call(method, path, token, body=None):
+        h = {"Content-Type": "application/json", "Authorization": "Bearer " + token}
+        rq = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method, headers=h,
+                                    data=json.dumps(body).encode() if body is not None else None)
+        try:
+            with urllib.request.urlopen(rq, timeout=5) as r:
+                return r.status, json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+    try:
+        RECORDS = Records(os.path.join(tmp, "results.db"), "alpha")
+        now = time.time()
+        gone, banned = BASE + 90, fill[5]
+        with LOCK:
+            account_ban(banned, "a test")
+            for x in (A, B, C, G, H):
+                x.events = None
+        with RECORDS.mu, RECORDS.tx():
+            for key, ago, outcome, rows in (("r1", 2, "finished", [A, gone, banned, B]), ("r2", 1, "finished", [A, C]),
+                                            ("r3", 40, "finished", [A, E]), ("r4", 0.5, "failed", [A, F])):
+                RECORDS.db.execute("INSERT INTO races (run_key, started_at, outcome, pack, location, title) VALUES "
+                                   "(?, ?, ?, -1, 1, 'Metro-City')", (key, now - ago * 86400, outcome))
+                for slot, x in enumerate(rows):
+                    RECORDS.db.execute("INSERT INTO race_riders (run_key, slot, account_id, name_at_time) VALUES "
+                                       "(?, ?, ?, 'x')", (key, slot, x if isinstance(x, int) else x.id))
+        with LOCK:
+            call(A, "POST", "/v1/blocks", {"name": "SocC"})
+            st, lbg = call(G, "POST", "/v1/lobbies", {})
+            call(A, "POST", f"/v1/lobbies/{lbg['lobby']['code']}/join")
+            tok_a, tok_b = issue(A, None)["access"], issue(B, None)["access"]
+        st, rec = http_call("GET", "/v1/riders/recent", tok_a)
+        replies.append(rec)
+        rows = {x["name"]: x for x in rec.get("riders", [])}
+        check(f"Recent riders: the lobby first, newest first, deleted / banned / old / failed left out ({st}, {rec})",
+              st == 200 and [x["name"] for x in rec["riders"]] == ["SocG", "SocC", "SocB"]
+              and rows["SocC"]["blocked"] is True and rows["SocB"]["friend"] is True
+              and rows["SocB"]["course"] == "Metro-City" and rows["SocG"]["last_raced"] is None
+              and rows["SocB"]["last_raced"] is not None)
+        RECORDS = None
+        st, rec = http_call("GET", "/v1/riders/recent", tok_a)
+        replies.append(rec)
+        check(f"records off: 503 records_off with the lobby's riders ({st})", st == 503
+              and rec.get("error") == "records_off" and [x["name"] for x in rec.get("riders", [])] == ["SocG"])
+        # friends.updated on a real event stream (its open resets the hash)
+        c = so.create_connection(("127.0.0.1", port), timeout=5)
+        c.sendall(f"GET /v1/events HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {tok_b}\r\n\r\n".encode())
+        c.recv(4096)
+        for _ in range(50):
+            with LOCK:
+                if B.events is not None:
+                    break
+            time.sleep(0.05)
+        http_call("POST", "/v1/friends/requests", tok_a, {"name": "SocH"})
+        with LOCK:
+            social_sweep()
+        got, end = b"", time.monotonic() + 5
+        while b"event: friends.updated" not in got and time.monotonic() < end:
+            got += c.recv(65536)
+        c.close()
+        check("friends.updated on the event stream", b"event: friends.updated" in got)
+        for line in got.decode(errors="replace").splitlines():
+            if line.startswith("data: "):
+                replies.append(json.loads(line[6:]))
+        ARGS.rate, ARGS.alpha = (10.0, 20.0), True     # (the limits are the alpha's)
+        codes = [http_call("GET", "/v1/friends", tok_a)[0] for _ in range(30)]
+        ARGS.alpha = False
+        check(f"the hub's per-call limit: 429 ({codes.count(429)} of 30)", codes.count(429) >= 5
+              and codes.count(200) >= 15)
+    finally:
+        httpd.shutdown()
+        sys.stdout = real
+        (ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.rate, ARGS.social, ARGS.lobby_max, ARGS.crash_dir,
+         ARGS.ai_fill, ARGS.member_timeout, RECORDS, RM) = saved
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    # 18. no account id in any social reply: every value scanned, numbers and strings, keys too
+    ids = {a.id for a in accs + fill} | {BASE + 90, BASE + 500, BASE + 998, BASE + 999}
+    sids = sorted(str(i) for i in ids)
+
+    def scan(x, at="$"):
+        if isinstance(x, bool) or x is None:
+            return []
+        if isinstance(x, (int, float)):
+            return [at] if int(x) in ids else []
+        if isinstance(x, str):
+            return [at] if any(s in x for s in sids) else []
+        if isinstance(x, dict):
+            return [h for k, v in x.items() for h in scan(k, at + ".<key>") + scan(v, f"{at}.{k}")]
+        if isinstance(x, list):
+            return [h for i, v in enumerate(x) for h in scan(v, f"{at}[{i}]")]
+        return []
+    hits = [h for r in replies for h in scan(r)]
+    check("the scan finds an id where one is (its own check)", scan({"a": [{"b": f"x{BASE}y"}, BASE + 1]}) ==
+          ["$.a[0].b", "$.a[1]"])
+    check(f"no account id in any social reply ({len(replies)} replies; {hits[:5]})", not hits and len(replies) > 150)
+    for f in fails:
+        print("social self-test FAILED:", f)
+    print(f"social self-test: {'OK' if not fails else 'FAILED'} ({len(replies)} social replies scanned for account "
+          "ids)")
+    return 1 if fails else 0
+
+
 # ---- quick match -----------------------------------------------------------------------------------------------------
 
 def queue_json(acc):
@@ -9299,15 +10863,20 @@ class Fail(Exception):
 
 
 def status_json():
+    """/v1/status. Round S1 (SOCIAL.md 3.3, 7.2, 7.7): `features` ("social" with --social on), `instance` (random at
+    each start: a client tells a restart by it); Appear offline riders are left out of `online.riders`."""
     racing = sum(r.state == "racing" for r in S.races.values())
+    extra = {"features": ["social"] if social_on() else [], "instance": S.instance}
     if ARGS is not None and ARGS.alpha:          # round AH: the alpha's message, maintenance and build
-        return {"message": S.maintenance or ARGS.message, "region": ARGS.region, "ping_ms": 0,
-                "maintenance": bool(S.maintenance), "min_build": ARGS.builds.split(",")[0] if ARGS.builds != "*"
-                else "", "online": {"riders": sum(a.events is not None for a in S.accounts.values()),
-                                    "races": racing, "searching": len(S.queue)}}
-    return {"message": "SSX 3 Online stand-in (hub_stub.py, loopback)", "region": "Local (stub)", "ping_ms": 1,
-            "maintenance": False, "min_build": "",
-            "online": {"riders": len(S.accounts), "races": racing, "searching": len(S.queue)}}
+        return dict({"message": S.maintenance or ARGS.message, "region": ARGS.region, "ping_ms": 0,
+                     "maintenance": bool(S.maintenance), "min_build": ARGS.builds.split(",")[0] if ARGS.builds != "*"
+                     else "", "online": {"riders": sum(a.events is not None and not appear_offline(a)
+                                                       for a in S.accounts.values()),
+                                         "races": racing, "searching": len(S.queue)}}, **extra)
+    return dict({"message": "SSX 3 Online stand-in (hub_stub.py, loopback)", "region": "Local (stub)", "ping_ms": 1,
+                 "maintenance": False, "min_build": "",
+                 "online": {"riders": sum(not appear_offline(a) for a in S.accounts.values()), "races": racing,
+                            "searching": len(S.queue)}}, **extra)
 
 
 def me_json(acc, packs=False):
@@ -9485,8 +11054,9 @@ def route(method, path, acc, body):
     if acc is None:
         raise Fail(401, "signed_out", "Sign in first.")
     acc.seen = time.monotonic()                 # round HL (fork issue #6): a call is a sign of life
-    gated = (p == ["v1", "queue"] and method == "POST") or (p[:2] == ["v1", "lobbies"] and method == "POST"
-                                                            and (len(p) == 2 or p[-1] == "join"))
+    gated = (p == ["v1", "queue"] and method == "POST") or (p[:2] in (["v1", "lobbies"], ["v1", "friends"])
+                                                            and method == "POST" and (p == ["v1", "lobbies"]
+                                                                                      or p[-1] == "join"))
     check_client(acc, BUILD.get(), DATA.get(), gated)
     if S.maintenance and (gated or (p[:2] == ["v1", "lobbies"] and p[-1] == "start")
                           or (p[:2] == ["v1", "races"] and p[-1] == "vote")):
@@ -9514,6 +11084,9 @@ def route(method, path, acc, body):
         return {"me": me_json(acc)}
     if not acc.name_set and p[:2] != ["v1", "me"]:
         raise Fail(403, "name_required", "Choose your rider name first.")
+    obj = social_route(method, p, acc, body)    # round S1: friends, requests, blocks, prefs (SOCIAL.md 7.2)
+    if obj is not None:
+        return obj
     if p == ["v1", "me", "riders"] and method == "PUT":
         if riders_of(body, acc):
             look_changed(acc)
@@ -9579,6 +11152,7 @@ def route(method, path, acc, body):
             preset = preset_settings(ARGS.preset)
             settings["track"], settings["rules"] = preset["track"], preset["rules"]
         settings.setdefault("empty_slots", 0)
+        settings.setdefault("visibility", 1)    # round S1 (SOCIAL.md 4.5, Q-S3): new lobbies: friends can join
         settings["rules"] = rules_fit(settings.get("rules"), track_event(settings["track"]),     # round OL1b
                                       int(settings["track"].get("location", 0)))
         settings["event"] = track_event(settings["track"])     # round HL2: the course's, for every member to read
@@ -9596,23 +11170,7 @@ def route(method, path, acc, body):
             lb = S.lobbies.get(p[2].upper())
             if lb is None:
                 raise Fail(404, "not_found", "No lobby has that code.")
-            if acc.lobby is lb:
-                acc.stale_lobby = None          # round HL: the client shows it again
-                return {"lobby": lb.json()}
-            if acc.lobby or acc.ticket:         # round HL (fork issue #6): the client joins from the hub only
-                drop_stale(acc, f"joins lobby {lb.code}", keep_race=False)
-            if len(lb.members) >= ARGS.lobby_max:
-                raise Fail(409, "full", "That lobby is full.")
-            if lb.settings["rules"]["format"] == "showoff" and len(lb.members) >= 2:     # round OL1b: a 1v1
-                raise Fail(409, "full", "That lobby plays Showoff, a 1v1: it has its two riders.")
-            if lb.state != "open":
-                raise Fail(409, "not_allowed", "That lobby's event is under way. Try again after it.")
-            riders_of(body, acc)
-            lb.members.append([acc, time.monotonic(), False, 0])
-            acc.lobby = lb
-            log(f"lobby {lb.code}: {acc.name} joined ({len(lb.members)})")
-            lb.broadcast()
-            return {"lobby": lb.json()}
+            return lobby_join(lb, acc, body, "code")    # (round S1: one function with Friends' join)
         lb = acc.lobby
         if lb is None or str(lb.id) != p[2] or verb not in ("leave", "look", "ready", "settings", "kick", "start",
                                                              "end"):
@@ -9674,6 +11232,7 @@ def route(method, path, acc, body):
             victim = next((a for a, *_ in lb.members if a.id == body.get("member") and a is not acc), None)
             if victim is None:
                 raise Fail(409, "not_allowed", "No such member.")
+            lb.removed.add(victim.id)           # round S1 (SOCIAL.md 4.5): kept out of this lobby by any path
             lb.remove(victim, "lobby.kicked", "The host removed you from the lobby.")
             return {"lobby": lb.json()}
         if verb == "start":
@@ -9880,6 +11439,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.profile_call(method, path, split.query)     # round R1: the profiles' reads
         if path.startswith("/v1/ranked/"):
             return self.ranked_call(method, path, split.query)      # round R2: the ladders
+        if path == "/v1/riders/recent":
+            return self.recent_call(method)                         # round S1: Recent riders (results.db)
         BUILD.set(self.headers.get("X-SSX3-Build", "")[:64])
         DATA.set(self.headers.get("X-SSX3-Data", "")[:16])
         if path == "/v1/auth/dev" and method == "POST" and ARGS.alpha:      # round AH: no test names in the alpha
@@ -10029,6 +11590,31 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply(304, None, head)
         return self.reply(200, obj, head)
 
+    def recent_call(self, method):
+        """Round S1 (SOCIAL.md 2.1, 7.2): GET /v1/riders/recent (the access token): the riders raced with in the last
+        30 days (results.db, newest first, up to 20) and the lobby's members. results.db is read outside LOCK (its
+        rule: never LOCK inside the records' lock), then LOCK maps the ids to today's names. Records off: 503
+        records_off with the lobby's members only."""
+        try:
+            if method != "GET":
+                raise Fail(405, "not_allowed", "Recent riders are read-only.")
+            with LOCK:
+                acc = self.account()
+                if acc is None:
+                    raise Fail(401, "signed_out", "Sign in first.")
+                rate_check(("acc", acc.id), ARGS.rate[0], ARGS.rate[1])
+                acc.seen = time.monotonic()
+                social_gate(acc)
+                if RECORDS is None:
+                    raise Fail(503, "records_off", "The records are off on this service: your lobby's riders only.",
+                               recent_json(acc, []))
+            rows = recent_rows(acc.id, time.time())
+            with LOCK:
+                obj = recent_json(acc, rows)
+        except Fail as f:
+            return self.reply(f.status, dict(f.extra, error=f.word, message=f.message), {"Cache-Control": "no-store"})
+        return self.reply(200, obj, {"Cache-Control": "private, no-store"})
+
     def auth(self, what, body):
         """POST /v1/auth/device, /device/token, /refresh, /logout (round H5). Under LOCK."""
         if what == "device":
@@ -10056,6 +11642,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             owner = name_owner(name) if name else None
             if owner is not None and owner.provider != "dev":     # round H5: a signed-in account's name is its own
                 return self.reply(409, {"error": "name_taken", "message": "That name belongs to a signed-in account."})
+            if owner is None and name and name_held(name):        # round S1: a released name's 30-day hold
+                return self.reply(409, {"error": "name_taken", "message": "That name is held for its old owner."})
             acc = owner
             if acc is None:
                 acc = Account(S.next_id, name or f"Rider{S.next_id}")
@@ -10079,6 +11667,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if acc.events is not None:          # round AH: one stream per account: a new one closes the old
                 acc.events.put((None, None))
             acc.events = q
+            social_stream_open(acc)             # round S1: its last snapshot's hash forgotten (SOCIAL.md 3.2)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -10463,6 +12052,8 @@ def export_json(acc):
                                                    (acc.id,))]
     out.update(level={"level": level_of(xp)[0], "xp": xp}, xp_events=events, unlocks=unlocks, prefs=prefs_of(acc),
                ratings=ratings, rating_events=revents)
+    with LOCK:
+        out["social"] = social_export(acc)      # round S1 (SOCIAL.md 7.6): friends, requests, blocks, declines, prefs
     return {"export": out}
 
 
@@ -10474,7 +12065,10 @@ def internal_status():
             "data": [] if ARGS.data in ("", "*") else ARGS.data.split(","),
             "maintenance": {"on": bool(S.maintenance), "message": S.maintenance}, "max_races": S.max_races,
             "races_live": len(live_races()), "accounts": len(S.accounts),
-            "signed_in": sum(a.events is not None for a in S.accounts.values()), "lobbies": len(S.lobbies),
+            # round S1 (SOCIAL.md 3.3, Q-S13): the site's "riders online" (its /status and home page) leaves Appear
+            # offline riders out, as /v1/status's online.riders does (each account's own signed_in stays true)
+            "signed_in": sum(a.events is not None and not appear_offline(a) for a in S.accounts.values()),
+            "lobbies": len(S.lobbies),
             "searching": len(S.queue), "invites_unused": sum(not i["used_by"] for i in S.invites.values()),
             "records": {"on": RECORDS is not None, "epoch": RECORDS.epoch if RECORDS is not None else None},
             "crash_reports": bool(ARGS.crash_dir), "started_at": iso(INTERNAL["started"]),
@@ -11967,6 +13561,9 @@ def main():
     ap.add_argument("--input-logs-cap", type=float, default=512.0, metavar="MB",
                     help="round L4: the kept input logs' total size at most (default 512 MB; past it the logs of runs "
                          "no longer in a top 10 go first, oldest first)")
+    ap.add_argument("--social", choices=("on", "off"), default="on",
+                    help="round S1 (SOCIAL.md 7.7): friends, blocks and presence (off: the social calls answer 503 "
+                         "social_off and /v1/status's features lack social)")
     ap.add_argument("--self-test", action="store_true")
     # round AH: the alpha hub (notes/online/ALPHA.md section 4)
     ap.add_argument("--alpha", action="store_true",
@@ -12080,7 +13677,7 @@ def main():
     if ARGS.self_test:
         return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test() \
             or records_self_test() or xp_self_test() or ranked_self_test() or inputlog_self_test() \
-            or internal_self_test() or sandbox_self_test() or packs_self_test()
+            or internal_self_test() or sandbox_self_test() or packs_self_test() or social_self_test()
     if ARGS.fixture:                            # round LB2: the website's test data
         return records_fixture(ARGS.fixture, announce=True)
     if ARGS.ranked_replay:                      # round R2: offline (the hub stopped)
@@ -12151,6 +13748,7 @@ def main():
     if ARGS.crash_dir:
         os.makedirs(ARGS.crash_dir, mode=0o700, exist_ok=True)
     load_state()
+    load_social()                               # round S1: the social file, after the accounts
     RECORDS = records_open()                    # round LB1 (fork issue #20)
     ranked_startup()                            # round R2: --ranked-level, the ranked queue's memory
     packs_load(ARGS.packs)                      # round TO: the Track Packs catalogue and its boards
@@ -12161,6 +13759,7 @@ def main():
     threading.Thread(target=queue_tick, daemon=True).start()
     threading.Thread(target=auth_tick, daemon=True).start()
     threading.Thread(target=presence_tick, daemon=True).start()     # round HL (fork issue #6)
+    threading.Thread(target=social_tick, daemon=True).start()       # round S1: presence pushes, expiries, saves
     threading.Thread(target=watch_ctl, args=(servers,), daemon=True).start()
     for httpd in servers[1:]:                   # round XH1: --bind's other addresses
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
