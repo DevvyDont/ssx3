@@ -4391,3 +4391,17 @@ hub's `--ranked-queue`.
   15 s vote's open and close together, back from race 1 after it closed; the partner's flow is unchanged by MM).
   Windows interop was lost after that, so it wasn't run again; worth a rerun. `--ranked race --both` passed before the
   merge (one match found; the Play tile's counts).
+
+## 58. UR: every match of 2+ humans rated in the hub (round UR, 2026-12-16; RANKED.md v3, built as its section 20)
+
+- **Rated:** Quick Match, private lobbies, each heat of a heats series, a Marathon and Track Packs courses on the
+  `race` or `trick` ladder (`race.ladder`, `rated_ladder`); Free Ride, solo, test races, a host's End match and a
+  call-off unrated. The gap rule (+5 at most for a 95 % favourite) and the private lobby guard (5 results a pair a
+  day) in `ranked_apply` / `ranked_guard_load`. RANKED.md 20.
+- **Leaving:** rated last; Quick Match's cooldown from the second leave or no-show in 24 h (409 `cooldown`, a
+  party's 409 `party_cooldown`); no-shows unrated, no RP lost; lobbies no penalty.
+- **API:** ladders `race` / `trick` (`showoff` an alias for one release); the profile's `ranked.trick`, no
+  `ranked_level`, no `locked`; recent rows' `ranked` and RP for every rated match. results.db: `rating_events.heat`,
+  `race_heats.bot_end`, showoff renamed trick (migrated on open); the backfill rates the past once.
+- **Round MM's ranked queue** (`--ranked-queue`, section 57) reads `showoff` as `trick` in its searches and picks;
+  the profile's next unlock offers Ranked at level 5 only with it. `hub_bots.py --ranked` takes `trick`.

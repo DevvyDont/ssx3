@@ -1044,7 +1044,7 @@ paper's smaller gamma_q (1/k, its Table 3):
 | 30 | 3 | 2.01 +-0.04 | 1.47 +-0.01 | 1.16 +-0.05 | 1.06 +-0.02 | 0.86 +-0.02 | 69% +-1 | 82% +-1 | 0.97 +-0.00 | 1.30 +-0.03 / 0.87 +-0.02 |
 | 30 | 4 | 2.00 +-0.01 | 1.57 +-0.02 | 1.38 +-0.05 | 1.24 +-0.04 | 0.96 +-0.03 | 59% +-2 | 77% +-1 | 0.97 +-0.00 | 1.49 +-0.05 / 0.95 +-0.04 |
 | 30 | 6 | 2.13 +-0.04 | 1.78 +-0.05 | 1.46 +-0.02 | 1.14 +-0.01 | 0.92 +-0.02 | 56% +-1 | 78% +-0 | 0.97 +-0.00 | 1.51 +-0.02 / 0.90 +-0.02 |
-| 2 | 1v1 (Showoff) | 1.65 +-0.04 | 1.09 +-0.12 | 0.83 +-0.16 | 0.76 +-0.16 | 0.70 +-0.15 | 82% +-8 | 86% +-4 | - | 0.98 +-0.16 / 0.65 +-0.15 |
+| 2 | 1v1 (Showoff) | 1.65 +-0.04 | 1.09 +-0.12 | 0.83 +-0.16 | 0.75 +-0.16 | 0.70 +-0.15 | 82% +-8 | 86% +-4 | - | 0.98 +-0.16 / 0.65 +-0.15 |
 | 6 | 1v1 (Showoff) | 2.04 +-0.07 | 1.50 +-0.04 | 1.11 +-0.04 | 0.97 +-0.06 | 0.79 +-0.05 | 70% +-1 | 85% +-3 | 0.91 +-0.01 | 1.25 +-0.06 / 0.80 +-0.07 |
 | 30 | 1v1 (Showoff) | 2.25 +-0.03 | 1.69 +-0.04 | 1.18 +-0.04 | 1.02 +-0.02 | 0.89 +-0.03 | 68% +-2 | 80% +-2 | 0.96 +-0.00 | 1.26 +-0.02 / 0.88 +-0.02 |
 
@@ -1085,7 +1085,7 @@ Fixed true skills; the mean RP of the placed riders over the season:
 
 | Riders | Humans | mean RP at 10 | at 40 | at 80 | at 150 | drift 40 -> 150 | mean mu drift | tiers at the end (B / S / G / P / D / C) |
 |---|---|---|---|---|---|---|---|---|
-| 3 | 3 | 695 +-1 | 750 +-0 | 751 +-1 | 749 +-2 | -1 +-2 | -0.04 +-0.05 | 4% +-1 / 23% +-3 / 45% +-1 / 24% +-0 / 4% +-1 / 0% +-0 |
+| 3 | 3 | 695 +-1 | 750 +-0 | 751 +-1 | 748 +-2 | -2 +-2 | -0.04 +-0.05 | 4% +-1 / 23% +-3 / 45% +-1 / 24% +-0 / 4% +-1 / 0% +-0 |
 | 12 | 3-6 | 708 +-2 | 745 +-3 | 741 +-3 | 738 +-2 | -6 +-1 | -0.30 +-0.08 | 6% +-1 / 27% +-1 / 37% +-3 / 23% +-2 / 6% +-1 / 1% +-0 |
 | 30 | 3-6 | 718 +-7 | 755 +-7 | 749 +-7 | 745 +-9 | -10 +-3 | -0.17 +-0.17 | 10% +-0 / 26% +-1 / 31% +-1 / 23% +-1 / 9% +-1 / 1% +-0 |
 | 30 (+15 at half) | 3-6 | 718 +-2 | 753 +-1 | 746 +-2 | 743 +-4 | -9 +-3 | -0.25 +-0.05 | 13% +-1 / 24% +-1 / 28% +-1 / 22% +-0 / 10% +-1 / 2% +-0 |
@@ -1134,8 +1134,8 @@ above it.
 |---|---|---|---|---|---|---|---|---|
 | 0 | 0.15 | 20 / 26 | 1.40 +-0.01 | 0.74 +-0.04 | 20 +-0 | +61 +-2 | 6% +-0 | 7.0% +-0.2 |
 | 0.5 | 0.15 | 20 / 26 | 1.30 +-0.01 | 0.66 +-0.03 | 16 +-0 | +34 +-2 | 7% +-0 | 8.6% +-0.2 |
-| 0.75 | 0.05 | 20 / 26 | 1.37 +-0.05 | 0.65 +-0.03 | 24 +-0 | +50 +-1 | 6% +-0 | 8.8% +-0.2 |
-| 0.75 | 0.1 | 20 / 26 | 1.27 +-0.01 | 0.63 +-0.02 | 18 +-0 | +30 +-2 | 8% +-0 | 9.5% +-0.2 |
+| 0.75 | 0.05 | 20 / 26 | 1.37 +-0.05 | 0.65 +-0.03 | 24 +-0 | +50 +-2 | 6% +-0 | 8.8% +-0.2 |
+| 0.75 | 0.1 | 20 / 26 | 1.27 +-0.01 | 0.63 +-0.02 | 18 +-0 | +30 +-1 | 8% +-0 | 9.6% +-0.2 |
 | **0.75** | **0.15** | 20 / 26 | 1.26 +-0.01 | 0.65 +-0.03 | 15 +-0 | +20 +-2 | 8% +-1 | 9.9% +-0.2 |
 | 0.75 | 0.2 | 20 / 26 | 1.27 +-0.01 | 0.66 +-0.03 | 12 +-0 | +15 +-2 | 8% +-1 | 10.0% +-0.2 |
 | 1 | 0.15 | 20 / 26 | 1.22 +-0.01 | 0.64 +-0.03 | 14 +-0 | +7 +-2 | 10% +-0 | 11.1% +-0.2 |
@@ -1175,10 +1175,10 @@ letting A win every match. The last column is what the rank shows with Champion'
 |---|---|---|---|---|---|---|
 | Race | honest, A 1 spread above | 68% +-0 | 1102 +-6 / 1059 +-7 / 1014 +-6 | 1% +-1 | 22 +-4 | Platinum II (1014) +-6 |
 | Race | honest, A 2 spreads above | 87% +-0 | 1336 +-2 / 1345 +-10 / 1279 +-7 | 32% +-3 | 24 +-1 | Diamond III (1279) +-7 |
-| Race | honest, A 3 spreads above | 94% +-0 | 1422 +-9 / 1508 +-9 / 1514 +-6 | 81% +-2 | 23 | Diamond I (1499) |
-| Race | B and C let A win | 100% | 1545 / 1712 / 1846 | 100% | 18 | Diamond I (1499) |
-| Showoff | honest, A 2 spreads above | 90% +-0 | 1242 +-3 / 1352 +-7 / 1347 +-6 | 27% +-6 | 40 +-2 | Diamond II (1347) +-6 |
-| Showoff | B and C let A win | 100% | 1394 / 1595 / 1749 | 100% | 29 | Diamond I (1499) |
+| Race | honest, A 3 spreads above | 94% +-0 | 1422 +-9 / 1507 +-9 / 1514 +-6 | 81% +-2 | 23 | Diamond I (1499) |
+| Race | B and C let A win | 100% | 1545 / 1686 / 1834 | 100% | 18 | Diamond I (1499) |
+| Showoff | honest, A 2 spreads above | 90% +-0 | 1242 +-3 / 1352 +-7 / 1344 +-6 | 26% +-6 | 40 +-2 | Diamond II (1344) +-6 |
+| Showoff | B and C let A win | 100% | 1394 / 1578 / 1748 | 100% | 29 | Diamond I (1499) |
 
 ### 11.7 Levels: the curve and the backfill
 
@@ -1213,6 +1213,67 @@ shuffled; Free Ride lognormal (median 20 min), the rest lognormal (median 4.6 mi
 total 5.8 h; 13 ended early (half their minutes, no finish); 5 % DNFs. The level curve's rider plays like the alpha
 (2 humans mostly, its event mix, an hour a day) with board places of 1-3 that rise by one with chance 1/3 on a later
 run (rank-ups, once per board a day).
+
+### 11.8 v3 (round UR): the gap rule, the lobby guard, an alpha-sized population
+
+`ranked_sim.py v3` (in `all` too). The earlier tables moved by at most their noise with the gap rule (11.3, 11.4,
+11.5 and 11.6's rows above are v3's); `rate`'s self-test values are unchanged (no mask: the same maths), and the
+self-test adds the guard's mask (an all-true mask equals none; a masked pair equals the 1v1 without it) and the gap
+rule (a 0.973 favourite's win +5, +60 without the cap, the loser's side and the hidden rating unchanged).
+
+#### The gap rule (a 1v1 win and a 3-human first place; settled riders, sigma 1.75, RP on target)
+
+P: the model's chance that the winner finishes ahead of every other rated human (the pairs' product). The cap applies from P >= 0.95; the hidden rating moves as before.
+
+| Lobby | winner's gap (mu; divisions) | P | win, v2 | win, v3 | the loser(s), both |
+|---|---|---|---|---|---|
+| 1v1 | 0; 0 | 0.500 | +19 | +19 | -19 |
+| 1v1 | 5; 2 | 0.686 | +14 | +14 | -14 |
+| 1v1 | 10; 4 | 0.827 | +10 | +10 | -10 |
+| 1v1 | 15; 6 | 0.913 | +7 | +7 | -7 |
+| 1v1 | 20; 8 | 0.958 | +6 | +5 | -6 |
+| 1v1 | 25; 10 | 0.980 | +5 | +5 | -5 |
+| 3 humans | 0; 0 | 0.250 | +23 | +23 | +0 / -23 |
+| 3 humans | 5; 2 | 0.471 | +16 | +16 | +3 / -20 |
+| 3 humans | 10; 4 | 0.684 | +11 | +11 | +6 / -17 |
+| 3 humans | 15; 6 | 0.833 | +8 | +8 | +7 / -16 |
+| 3 humans | 20; 8 | 0.918 | +7 | +7 | +8 / -15 |
+| 3 humans | 25; 10 | 0.961 | +6 | +5 | +9 / -14 |
+
+#### The lobby guard against boosting (a strong friend loses on purpose, 20 private matches a day)
+
+Two settled, placed riders: S at mu 35 (Platinum II), W at mu 20 (Silver II). Every day S lets W win 20 lobby matches. RP of W at the end of each day; the guard counts a pair's first 5 lobby results a day.
+
+| Rule | W's RP: start | after day 1 | day 2 | day 3 | day 5 | day 10 | W's shown rank at day 10 |
+|---|---|---|---|---|---|---|---|
+| no guard | 550 | 919 | 1055 | 1134 | 1254 | 1390 | Diamond II |
+| the guard (5 a day) | 550 | 687 | 787 | 862 | 963 | 1098 | Platinum II |
+
+#### Farming a weaker rider (50 private wins in a row)
+
+S (settled at mu 35, RP on target) beats W every time. S's RP change per win; 'settles': the last ten wins' mean. The guard spreads the 50 over 10 days (5 a day); the points are the same.
+
+| W's mu (gap) | P (first win) | first win, v2 | first win, v3 | wins 1-10, v3 (mean) | wins 41-50, v3 (mean) | largest, v3 | S's RP after 50, v2 / v3 |
+|---|---|---|---|---|---|---|---|
+| 25 (10) | 0.827 | +10 | +10 | +6.4 | +3.0 | +10 | +187 / +187 |
+| 15 (20) | 0.958 | +6 | +5 | +3.4 | +1.0 | +5 | +157 / +77 |
+| 10 (25) | 0.980 | +5 | +5 | +2.9 | +0.6 | +5 | +154 / +55 |
+
+#### An alpha-sized population, every match rated (Quick Match and private lobbies)
+
+Riders with true skills spread beta; friend groups of 2-3. Each of 14 days a rider is online with chance 0.6; each friend group with 2+ online plays 8 lobby matches, then the online riders play 3 rounds of Quick Match (random groups of 2-6; a lone rider waits). v2: no cap, no guard; v3: both. Division error: the shown division against the true one (the calibrated scale), at the end, placed riders only. Rated per rider: the median; the division error: the mean.
+
+| Riders | Rules | rated per rider | lobby results the guard left out | division error | within 1 | tiers B / S / G / P / D / C |
+|---|---|---|---|---|---|---|
+| 8 | v2 | 71 +-2 | - | 0.85 +-0.03 | 84% +-1 | 7 / 27 / 37 / 21 / 8 / 0 |
+| 8 | v3 | 54 +-1 | 38% | 0.89 +-0.02 | 82% +-1 | 8 / 27 / 34 / 22 / 9 / 0 |
+| 12 | v2 | 73 +-1 | - | 0.87 +-0.03 | 82% +-2 | 9 / 25 / 32 / 22 / 11 / 1 |
+| 12 | v3 | 55 +-1 | 38% | 0.91 +-0.02 | 80% +-1 | 10 / 25 / 32 / 21 / 12 / 1 |
+
+Reading: the cap only bites from about 8 divisions of gap (P >= 0.95); below it 3.3's formula already pays little.
+The guard keeps a thrown-match booster to 5 results a day: W still climbs (each upset pays), but in ten days only as
+far as in two without it. Farming pays +5 at most and settles near +1 a win. In the mixed population the guard leaves out 38 % of
+the lobby results (friends playing 8 a day) at a cost of about 0.04 divisions of tracking; the tiers keep 3.1's shape.
 
 ## 12. As built: round R1 (2026-12-16)
 
@@ -1776,3 +1837,87 @@ solo unrated, the setting to hide ranks, the gap rule. The rest was decided by m
 The alpha's past online matches with 2 or more humans are replayed through the rating, oldest first, under these
 rules, as 5.4 does for XP (if the history holds each match's finishing order; the round checks). Riders then start
 0.9.0 with ratings, and those who rode 5 such matches are already placed.
+
+
+## 20. As built: round UR (2026-12-16)
+
+Section 19 built in the hub, ranked_sim.py, ranked_audit.py and ranked_check.sh (fork tools/online/). The game
+client (Show ranks, Race / Trick labels, the results' lines) and the website (/ranked, /ranked/trick) are separate
+rounds; the names they read are listed in the round's API note (kept with its patches).
+
+### 20.1 What is rated, and how
+- **Which matches:** a race with 2 or more humans at its start gets `race.ladder` (`rated_ladder`: Race events,
+  Marathon and Track Packs races on `race`; Jam and Showoff on `trick`). Free Ride and test races (board_why "a
+  test race": --test-force-event) get none. `race.ranked` now means the ranked queue's match only.
+- **Results:** `ranked_results` gives one result per match, or one per heat of a heats series (`rating_events.heat`,
+  0 for a whole match). In a heat:
+  - a rider whose riding line shows the bot rode all of it (ride + idle 0) wasn't in it (a drop-in's earlier heats);
+  - a rider left in that heat (rated last; a Showoff's 1v1 lost) when the bot crossed its finish (`auto`), drove its
+    end (`race_heats.bot_end`, new) or rode over the bot's share (3.2); without riding lines, the race's
+    `left_match` in its last heat;
+  - DNFs last, the rest by the heat's place.
+  A Marathon is a single result (its standings). A result with fewer than 2 riders is left out. A rider's
+  `matches` (and so placement) count each heat result.
+- **Ended by the host, called off, crashed:** not rated; `races.ranked` cleared. A finished match with no rated
+  pair: "the day's limit".
+- **The gap rule:** `ranked_apply` caps the change at +5 (no +3 minimum) for a rider nobody counted finished ahead of
+  (ties for first included) whose pairwise P's product is >= 0.95 (`gap_p`, `gap_cap` in RANKED_PARAMS).
+- **The lobby guard:** for a private lobby's result, each pair's count of rated lobby results on that ladder and
+  season in the XP day (10:00 UTC; `guard_day` 5) is read from rating_events (`ranked_guard_load`; voided matches
+  out). A pair at 5 drops out of both riders' Bradley-Terry sums, s, e and W(n); a rider with no counted pair is
+  left out (no event). Counts only grow among riders rated, so the live counts equal a replay's. Quick Match:
+  no guard. Under Plackett-Luce a partial mask is ignored (the hub runs BT).
+- **XP:** the ranked x1.25 and the level gate are gone (XP_TABLE; `ranked_gate` only gates the queue, and the
+  profile's next unlock offers "Ranked" at level 5 only with `--ranked-queue`). A heats series' late joiner keeps
+  the heats it rode (the race-level bot share now applies only to single-heat races).
+
+### 20.2 Leaving and no-shows
+- Quick Match: a leave (`left_match`) or a no-show writes a `penalties` row (rp 0). The cooldown is `QM_COOLDOWN_S`
+  (0, 300, 900, 3600) by the rider's penalties in the last 24 h (rolling): the first is forgiven.
+  `qm_cooldown_check` refuses a Quick Match search with 409 `cooldown` (`until`), or 409 `party_cooldown` for a
+  party member's. A no-show is never rated and loses no RP; its results line `{"no_show": true, "change": null}`.
+- Private lobbies: no penalty rows, no cooldown.
+- The ranked queue's matches (`--ranked-queue`) keep v2's rules (cooldown from the first, -20 RP placed no-show).
+- `min_humans` is 1 for a rated non-queue race, so the server logs no-shows; a race nobody joins is called off.
+
+### 20.3 Ladders, data, the queue option
+- Keys `race` and `trick`; `showoff` read as `trick` for one release (GET /v1/ranked/showoff, the internal mirror,
+  the queue's body). The profile's `ranked.trick`, `ranked.season.riders.trick`; `ranked_level` and the `locked`
+  state are gone. `recent[]`'s `ranked` is set for every rated match, its RP fields summed over a series' heats.
+- results.db (schema 3, migrated on open by `Records.migrate_ur`): `rating_events.heat` (UNIQUE run_key, heat,
+  account_id), `race_heats.bot_end`; `showoff` renamed `trick` in ratings, rating_events, penalties, races.ranked
+  and seasons.params' mu_at_0_ladder. The fixture replays its seasons in time order at its end.
+- Round MM's `--ranked-queue` (off: a ranked search answers 503 `no_ranked`): its code is untouched but for the
+  `showoff` alias in its searches and picks and the cooldown check in the Quick Match paths (solo and party).
+- The hub's log line is now `race N: ladder LAD (SEASON): rated: ...` / `not rated (WHY)`.
+
+### 20.4 Backfill (19.5)
+`ranked_backfill` (once per file, meta `ranked_backfill`, after the XP backfill) marks every past finished match
+with 2+ accounts, not Free Ride, not a test, with its ladder and season (the epoch's, else the open one), then
+replays each season. The history holds each match's finishing order (race_riders, race_heats), so nothing is
+missing. Counts: the pre-v3 fixture (round R4's file): 15 matches rated (with its 8 queue matches: race alpha 18,
+race preview 2, trick 3), 60 riders, 3 placed, 9 rows renamed showoff -> trick. The box's history: no private copy
+exists on this PC (round R1's was deleted), so its count comes at the deploy (the hub logs it).
+
+### 20.5 ranked_sim.py, ranked_audit.py, ranked_check.sh
+- ranked_sim.py: `rate(..., mask)`, `play(..., mask)` (v3's pairwise s, e, n), `points(..., capped)`,
+  `guard_mask` / `guard_count`, Params `gap_p`, `gap_cap` (None: v2), `guard_day`; the `v3` tables (11.8).
+- ranked_audit.py: results keyed by (run_key, heat); lobby results through the guard; a season carried from
+  another starts from the soft reset; XP without x1.25; rules: Quick Match penalties (none for a first), none in a
+  lobby, the queue's v2 rules accepted. On the fixture its ratings part differs only where a deleted rider's events
+  are gone (races 3 and 15), and its XP part fails as before UR (the fixture's made-up riding lines).
+- ranked_check.sh: the hub with `--ranked-queue --code K7M2QA`; new cases `qm` (a Quick Match race of 3),
+  `jam` (a Quick Match Big Air Jam of 3) and `lobby` (a private lobby race of 2); the queue's cases as before
+  (Showoff on the `trick` ladder). Ridden with 0.9.0-alpha.dev+d8c58016 builds (a client from before round MM: its
+  single-pick searches): every check ok, ranked_audit.py RESULT OK (a QM race of 3, a 2-heat Big Air Jam rated per
+  heat on `trick`, a lobby race of 2 through the guard), the public reads agree. A client from before this round
+  reads `trick` as Race, so the trick matches' client checks accept any ladder word (the hub's log line names it).
+
+### 20.6 Decisions made here (the user may overrule)
+- Every heat of a heats series is rated, Quick Match's 2-heat trick matches too.
+- The lobby guard counts per ladder and season, in the XP day.
+- Quick Match's cooldown counts penalties in a rolling 24 h; lobbies have none.
+- The gap cap applies to riders tied for first too.
+- Test races are unrated; a rated race's `min_humans` is 1.
+- Show ranks is the client's own setting: the profile prefs carry no display flags.
+- The ranked queue's matches keep v2's penalties.

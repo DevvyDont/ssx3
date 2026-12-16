@@ -43,7 +43,8 @@ the user, 2026-12-12); live since 21:10 UTC (release web-20261212-a2cdf7e3). Sea
 says (`WEB_INDEXING`, after the game session's RH2). Round R4 (with S4) built (2026-12-16, not deployed: with
 0.9.0): rider profiles with levels, titles, ranks, stats, records and courses; `/ranked` and `/ranked/showoff`; Hide
 my stats through the hub; the privacy page's levels, ranks, stats and friends; the contract's `social` (section
-6.12).*
+6.12). Round URW built (2026-12-16, not deployed: with 0.9.0): RANKED.md 19's ladders, Race and Trick (`/ranked/trick`;
+`/ranked/showoff` a 301 to it), every rated match's points on the profile, no level gate (section 6.13).*
 
 The site has three parts, all built on the online services that already exist:
 - a public site: status, news, leaderboards, track pages, rider profiles, race results;
@@ -629,7 +630,7 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
 | `/tracks/{track}` | Track page: an original SVG illustration, facts, its boards' top 5s, recent races | static SSR | public* | 5 min | WB5 |
 | `/tracks` | *Added in WB5b:* the courses as track cards (6.5), grouped by type; so the track pages can be found | static SSR | public* | 5 min | WB5 |
 | `/riders/{name}` | Rider profile: name, member since, level hexagon (empty until progression), riders list (character names), bests per board, recent races. *R4:* the hub's profile: level in its frame, title, main rider, featured record, both ranks; Ranked (`?season=`), Records, Totals, Courses (`?sort=`), Recent races with rank points; Hide my stats (6.12) | static SSR | public* | 2 min, by season and sort | WB4 / WB5 / R4 |
-| `/ranked`, `/ranked/showoff` | *Added in R4:* the Race and Showoff ladders by season (`?season=`, `?page=`): podium, places, Around you, the small ladder's note (6.12) | static SSR | public* | 60 s, by season and page | R4 |
+| `/ranked`, `/ranked/trick` | *Added in R4:* the Race and Showoff ladders by season (`?season=`, `?page=`): podium, places, Around you, the small ladder's note (6.12). *URW:* Race and Trick; `/ranked/showoff` is a 301 to `/ranked/trick` (6.13) | static SSR | public* | 60 s, by season and page | R4 |
 | `/races/{run_key}` | Race result: the "Last match" card (places, slot colours, times, gaps / times / scores toggles, heats) | static SSR | public* | immutable once finished | WB4 |
 | `/account` | My account: rider name (async check), devices (sign out one or all), my races, export my data, request deletion | static SSR + enhanced forms | signed in | none | WB2 |
 | `/signin`, `/signout`, `/signin-discord` | Web sign-in (section 3.6) | static SSR | anyone | none | WB2 |
@@ -1217,6 +1218,9 @@ name; the hub reads are the ones home already made (no hub change).
 
 ### 6.12 Profiles, the ladders and Hide my stats as built (round R4 with S4, 2026-12-16)
 
+*Round URW (6.13) renamed the Showoff ladder Trick (`/ranked/trick`), rates every match of 2 or more humans and drops
+the level gate: the ladder words and states below are R4's.*
+
 RANKED.md 6.5 and SOCIAL.md 8, the website's half of 0.9.0. Static SSR, links, no script, classes only (the CSP);
 the boards' look (6.9, 6.10). Made-up riders only in the tests and the fixture.
 
@@ -1296,6 +1300,40 @@ the boards' look (6.9, 6.10). Made-up riders only in the tests and the fixture.
   its sort and ladder link, Zephyr locked, Nimbus hidden to others and to themselves, the Race ladder from the
   leaderboards' link, the empty Showoff ladder and its Preview season, 404s, the sign-in; axe at 1440 and 390 with
   snapshots), PublicPagesTests (Hide my stats on and off through the hub), AccountTests (the export's `social`).
+
+### 6.13 v3 ladders as built (round URW, 2026-12-16)
+
+RANKED.md 19 on the website, with round UR's hub (its names: UR's API notes, as RANKED.md 20 records them). Every
+match of 2 or more humans is rated (Quick Match, private lobbies, heats, Marathon, Track Packs); the ladders are Race
+and Trick (Jam and Showoff); no level gate. Words only where the page needs them.
+
+- **`/ranked`** is the Race ladder, **`/ranked/trick`** the Trick ladder; **`/ranked/showoff`** answers a 301 to
+  `/ranked/trick` with its query (`SiteEndpoints.cs`, before the page's route; no sign-in needed for the move itself);
+  `/ranked/race` still goes to `/ranked`. The plate and title read "Ladders" / "Race ladder"; the chips "Race · Every
+  race" and "Trick · Jam and Showoff"; one line says what the ladder rates ("Rated: every race with 2 or more human
+  riders, in Quick Match or a private lobby."); the empty ladder: "A rider shows here after 5 rated matches."; the
+  podium's and table's wins are the ladder's ("6 matches · 2 wins", no "ranked wins"); the hub's 503: "The ladders are
+  off on the game server right now." The leaderboards' link: "The ladders · Race and Trick ranks, by season".
+- **Profiles:** the panel is "Ranks"; the header, the cards, the seasons table and the ladder links read Race and
+  Trick. Placement: "3 more rated matches place this rider."; no match: "No rated Trick matches this season." The
+  locked card and "Ranked opens at level 5" are gone (an old hub's `locked` draws as Unranked), and a `ranked` next
+  unlock from a hub that still sends one is left out of the XP line. **Recent races:** every rated match (the
+  profile's `recent[].ranked` set) shows its ladder and points with no "Ranked" tag: "Race · +20 RP (place +23,
+  catch-up -3)", "Trick · Placement 2 / 5"; a heats series shows its heats summed (the hub's); an unrated match
+  (solo, Free Ride) shows none.
+- **Privacy:** the ranks line says every online match with 2 or more human riders is rated; a new line: Show ranks,
+  in the game's settings, hides ranks on your own screen in the game only (others still see them, there and here).
+  The website has no Show ranks: Hide my stats is separate (19.4).
+- **The contract:** `RankedLadder.ladder` race / trick; `ProfileSeason.riders`, `ProfileSeasonPast` and
+  `ProfileRanked` take `trick` for `showoff`; `ProfileSeason.ranked_level` removed (UR's hub sends none); the ladder
+  path's words and `ProfileLadder.state`'s `locked` described as `--ranked-queue` only.
+- **Tests:** ProfileTests (Race and Trick everywhere, an old hub's `locked` as Unranked, the `ranked` unlock left out,
+  recent rows: a rated race, a private lobby's Trick placement, an unrated solo race; the ladder page's chips, rule
+  line, empty Trick ladder, `showoff` not read by the page; the privacy words); ContractTests (Slope01 Platinum I
+  1,187 RP, Trick placement 2 / 5, Zephyr's lobby matches in placement, the Trick ladder empty, the ladder's order
+  Slope01, Slope02, Slope03 from UR's fixture); E2E ProfileRankedTests (the same facts on the real hub, Zephyr's
+  private lobby Jam as "Trick · Placement 2 / 5", the Trick ladder and its Preview season, the 301 with its query,
+  sign-in on `/ranked` and `/ranked/trick`; axe at 1440 and 390 with snapshots).
 
 ---
 
@@ -1509,6 +1547,7 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | **LW** (built 2026-12-14, not deployed: with 0.8.0; section 14) | The website's part of the SSX3+ launcher (launcher/DESIGN.md 2.4, 2.8): `/link`, the launcher's endpoints, keyed update downloads, Linked PCs, downloads-add / downloads-use with the signed envelope | The link flow, the keys' checks and the envelope's switch pass their tests; deployed with the release that ships the launcher |
 | **PNV** (built 2026-12-16, not deployed) | The patch-notes Version picker and every other use of the release list: the built-in tools/pc/RELEASES merged at request time with the box's downloads folder (section 5, "News as built") | A game release added with `downloads-add` shows in `/admin/news`'s picker and on `/news?kind=patch` without a website rebuild (component and e2e tests) |
 | **R4** (with S4; built 2026-12-16, not deployed: with 0.9.0; section 6.12) | RANKED.md 6.5 and SOCIAL.md 8: the profile's new parts, `/ranked`, Hide my stats through the hub, the one-off prefs import as a deployment step, the privacy page, the export's `social` in the contract | Component and e2e tests for every state, axe clean at 1440 and 390; the deploy README's import step |
+| **URW** (built 2026-12-16, not deployed: with 0.9.0 and round UR's hub; section 6.13) | RANKED.md 19 (v3): the Race and Trick ladders (`/ranked/trick`, `/ranked/showoff` a 301), every rated match's points on the profile, no level gate, the privacy page's rating and Show ranks | Component, contract and e2e tests on UR's hub, axe clean at 1440 and 390 |
 | Later | Wiki / modding docs and a mod registry (roadmap 11). Replays (LEADERBOARDS L4 input logs). Friends on the site (SOCIAL.md 8: not in 0.9.0). An **admin assistant** with the Blazor AI components + AG-UI: approval-required tools over the internal API ("ban X?" needs a click), only once those packages are stable | Each needs its own design round |
 
 ---
