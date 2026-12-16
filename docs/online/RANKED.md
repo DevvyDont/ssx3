@@ -1586,3 +1586,44 @@ adds to 6.5:
   dumps on the Linux software back end (4:3) of the Play tab before and after, the profile header at levels 47 and
   100, Titles & frames, the sheets of four made-up riders, the ranked results' chips, a placement result, the lobby
   roster (not committed).
+
+
+## 17. As built: round R5B (2026-12-16)
+
+The Windows checks R3, R3b, S3 and R5A had left for a time the user's game was closed (BRIEF_R5A's rules): D3D11
+frame dumps of every changed screen at 1920 x 1080 and 1440 x 1080 with the fake back end (22 runs each: the Play
+tab solo, the worst-case column, parties of 2 and 6; every Ranked tile state and dialog; Match found; the results;
+the Profile tab and Titles & frames; other riders' sheets, hidden and Champion's gate; the lobby's roster, action
+sheet, open slots and visibility; Friends and its sheets; the toasts), every frame looked at, then the fixes' screens
+again. Fixed (fork, two commits after 3ee9e29d):
+- **Match found's name tags** at 4:3 covered each other and ran under the panel: they are laid out after every
+  rider's place, each stage's tags shrink to its width (to 60 % at most) and stay over it, front to back, each one
+  row above a tag it would meet.
+- **The rank chips:** the change ran into the rank ("Silver I+4" read "Silver HH": the font's 1 is the numeral's I):
+  a fixed gap; the chip text and the profile header's rank words lose the drop shadow (a ghost second line at
+  16 px); "No-show" is the dark chip too. A level's digits stay inside R5A's frame faces ("100" met the ring).
+- **Under sheets and dialogs:** the Play tab's name tags hide under a rider's sheet or a social sheet (one showed
+  through the sheet's header); the lobby's prompt bar under a dialog shows the dialog's Back (Close, Stay, Keep
+  racing, OK), not the lobby's prompts.
+- **Friends:** the list rows' two lines centred (descenders on the focus edge), the presence line readable on the
+  orange focus, the settings sheet's arrows white on a focused row.
+- **pc/ui's prompt bar at 4:3:** the help line above the prompts sat across the fade's restart with a drop shadow
+  and read doubled; it has the band's own fade now, no shadow.
+- **The fake back end:** your titles and next unlock follow your level as hub_stub.py's next_unlock does (it showed
+  "Next: Local at level 50" at 47, and Shredder to Local greyed).
+- **Your own level on the real hub:** the first Windows run of `hub_check.sh --ranked race --bots 2 --humans 3` (the
+  0.9.0 test id) drew an empty hexagon in the header's chip and your name tag: the hub's GET /v1/me says level 0
+  (HUB.md 11's "none yet"; left so), your profile has it. They take your profile's level once read. The run then
+  failed on its own partners check ("0 of 2 HTTP-only riders had the results"): called off, no results come; the
+  check takes either outcome now (rated: the results; called off: matched and named no-shows). It passes: the
+  counts on the tile, the call-off toast and the re-queue, both profiles as the API, Partner1's private sheet.
+- **The social loopback** (`tools/online/social_check.sh`) is Linux only by design (its text: the Windows path is
+  hub_check.sh); not run on win32.
+
+Seen and left: the party of 6's hero shot shows your tag only (UX2's rule) with riders behind the panels; the
+toasts overlap the panel's lower edge (pc/ui's overlay, as R3 noted); the cooldown dialog says "soon" where the tile
+counts down; invite rows' level hexagons are empty (the invite carries no level); a member's "Quick Match" prompt
+shows while the tile is disabled (before R5A); the 4:3 header has no you-chip (no room, by design); the fake's
+level:100 still shows an XP bar to 2500. Gates on the fixes: determinism OK (-O0 and -O2, both binaries), trap 0, ODR
+in its baselines, fmt 0 SHORT, override 0, pun at the baseline, the hub's --self-test, Linux software dumps (4:3) of
+the changed screens; no src change (no elf_check), no web/ change.
