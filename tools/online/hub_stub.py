@@ -10832,7 +10832,7 @@ def party_invite(acc, name):
         and S.invite_cooldowns.get((acc.id, f.id), 0.0) <= time.monotonic() \
         and not (lb is not None and lb is not f.lobby and lobby_admits(lb, f, "code"))
     invite_new("party", acc, f, party=p, delivered=delivered)
-    if p.size() == 1:
+    if p.size() == 1 and p.sig != party_sig(p):         # (round R5A: once, not again on each of its invites)
         party_broadcast(p)
     return dict(social_reply(acc), party=party_json(p, acc), result="invited")
 
@@ -12047,6 +12047,17 @@ def party_self_test():  # noqa: C901
               pa["party"] == 2 and pa["joinable"] is True and pa["why"] == "")
         check("the invite is gone once used", not invites(B) and call(B, "POST", f"/v1/invites/{inv[0]['id']}/accept")
               == (410, {"error": "gone", "message": INVITE_GONE}))
+        # round R5A: a party of one tells its leader once, not again on each of its invites (SOCIAL.md 13's leftover)
+        friend(X, Y, Z)
+        drain(Y)
+        st1, _ = invite(Y, Z)
+        n1 = len(kinds(Y, "party.updated"))
+        st2, _ = invite(Y, X)
+        n2 = len(kinds(Y, "party.updated"))
+        for who in (Z, X):
+            call(who, "POST", f"/v1/invites/{invites(who)[0]['id']}/decline")
+        check(f"a party of one's second invite: no second party.updated ({st1} {n1}, {st2} {n2}); both declined: it "
+              "ends", (st1, n1, st2, n2) == (200, 1, 200, 0) and Y.party is None)
         # decline: a party of one ends with its only invite; the inviter's next invites kept undelivered 10 minutes
         st, r = invite(D, E)
         p1 = D.party
@@ -12974,8 +12985,8 @@ def party_self_test():  # noqa: C901
         party3 = {"Pa_A", "Pa_B", "Pa_C"}
         if not ("the party rode 2 race(s)" in b3 and len(r3) == 2 and len(r3[0][0]) == 6 and 4 <= len(r3[1][0])
                 and not r3[0][1] and not r3[1][1] and party3 <= set(r3[0][0]) and party3 <= set(r3[1][0])
-                and "voted Race Again (200, for the party)" in b3
-                and "a member's own vote: 409 party" in b3
+                and "voted Race Again (200, for the party), after its 2 member(s)" in b3
+                and b3.count("a member's own vote: 409 party") == 2
                 and "party: the party searches Quick Match as one entry" in b3):
             lfails.append(f"loopback: a party of 3 + 3 solos through Quick Match, Race Again with the party ({r3})")
         b2, r2 = loopback("Pb", 2, 6, 1, 60.0)

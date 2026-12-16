@@ -36,8 +36,9 @@ accepts the party invites that reach it (friends.updated's invites) and logs eac
 first role leads a party of the first N roles: once friends, it invites the others; when the party holds N it searches
 as one entry (Quick Match's race, or with --ranked race the duo's ranked search: N 2). The other roles search alone once
 the hub counts the party searching, the k-th k * --solo-gap seconds later (a duo + 1 never starts; the 4th starts it).
-On a Quick Match's results the leader votes Race Again for the party (its members don't: the hub answers 409 party) and
-the solo bots vote too (Race Again carries at a majority: a late solo may be left in the hub); --matches N: each bot
+On a Quick Match's results the leader votes Race Again for the party (its members' own votes: the hub answers 409 party;
+round R5A: the leader votes once each member in the race has tried, so the vote is still open for them) and the solo
+bots vote too (Race Again carries at a majority: a late solo may be left in the hub); --matches N: each bot
 stops after N races (ranked: rated matches) and the script exits when the party's bots have (ranked: every bot).
 
 Round S3 (SOCIAL.md 9's S3 row; tests only): --you NAME brings the game client in (tools/online/social_check.sh): the
@@ -62,6 +63,8 @@ MU = threading.Lock()
 RATED = {}                                      # round R2: each bot's rated matches so far (--matches)
 SOCIAL = {}                                     # round S1: each bot's state in --friends (blocked, lobby, joined)
 RIDES = {}                                      # round S2: each bot's races so far (--lead-party --matches)
+VOTES = {}                                      # round R5A: each race's party members that have voted themselves
+VOTES_CV = threading.Condition()                # (the leader's vote waits on it: party_results)
 
 
 def say(role, msg):
@@ -360,11 +363,25 @@ def party_results(args, role, token, res):
         return f"; {RIDES[role]} race(s), done"
     if args.you:                                # round S3: the vote is left alone (the party stays in the hub)
         return f"; {RIDES[role]} race(s), no vote (--you)"
+    rid = res.get("race_id")
     if party_role(args, role) == "member":
-        st, d = call(args.hub, "POST", f"/v1/races/{res.get('race_id')}/vote", {"again": True}, token)
+        st, d = call(args.hub, "POST", f"/v1/races/{rid}/vote", {"again": True}, token)
+        with VOTES_CV:                          # round R5A: tried: the leader may vote now
+            VOTES.setdefault(rid, set()).add(role)
+            VOTES_CV.notify_all()
         return f"; the party's leader votes (a member's own vote: {st} {d.get('error', '')})"
-    st, _ = call(args.hub, "POST", f"/v1/races/{res.get('race_id')}/vote", {"again": True}, token)
-    return f"; voted Race Again ({st}{', for the party' if party_role(args, role) == 'leader' else ''})"
+    waited = ""
+    if party_role(args, role) == "leader":
+        # round R5A: the leader votes once each of its members in the race has tried its own vote (an event: the
+        # leader's yes counts for them, and with a solo's it carries the vote, after which a member's own vote reads
+        # 409 not_allowed, not the 409 party the self-test looks for: it flaked about one run in six under load)
+        names = {x.get("name") for x in res.get("riders", [])}
+        members = {r for r in args.roles.split(",")[1:args.lead_party] if rider_name(r) in names}
+        with VOTES_CV:
+            ok = VOTES_CV.wait_for(lambda: members <= VOTES.get(rid, set()), timeout=20.0)
+        waited = f", after its {len(members)} member(s)" if ok else ", its members' votes not seen in 20 s"
+    st, _ = call(args.hub, "POST", f"/v1/races/{rid}/vote", {"again": True}, token)
+    return f"; voted Race Again ({st}{', for the party' if party_role(args, role) == 'leader' else ''}){waited}"
 
 
 def ranked_search(args, role, token):
