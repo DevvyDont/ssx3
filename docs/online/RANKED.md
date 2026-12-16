@@ -28,7 +28,14 @@ the replay, the reads) and Q-R16's idle rule in pc/net; as built: section 13.
 **R3 built (round R3, 2026-12-16):** the game's side (pc/hub): the Profile tab and other riders' profile sheets, the
 Ranked tile and its search, the results' XP and rank lines, the level and rank toasts through the hub's one toast
 queue (SOCIAL.md 6: S3 adds its toasts to it), the roster's action sheet and the line-up's rank chips, hubfake's
-data and hub_check.sh's `--ranked`; as built, with what differs from 6.3 / 6.4: section 14. Round R3b (the same
+data and hub_check.sh's `--ranked`; as built, with what differs from 6.3 / 6.4: section 14.
+
+**R4 built (round R4 with SOCIAL.md's S4, 2026-12-16):** the website's side: `/riders/{name}`'s new parts (the
+level in its frame, title, main rider, featured record, both ranks; Ranked with every state, the small ladder's note
+and the seasons; Records; Totals; Courses by `?sort=`; Recent races' rank points; hidden stats from the hub),
+`/ranked` and `/ranked/showoff`, Hide my stats through the hub, the import as a deployment step (not run), the
+privacy page, the contract; the hub's ladder `seasons`, the season's `ranked_level` and the fixture's ranked
+matches; as built: section 15 and WEB.md 6.12. Round R3b (the same
 day): every screen's frames at 4:3 on the software back end, and the fixes they called for (14.4).
 
 ## What changed in v2 (round RR's review)
@@ -904,7 +911,7 @@ CREATE VIEW course_stats AS SELECT rr.account_id, r.pack, r.location, r.engine, 
 | **R1** the hub: levels and profiles (**built**, round R1: section 12) | pc/net's per-slot ride / bot / idle line (logging only; idle = no input change and barely moving); schema 3; the XP table (v2), anti-AFK, the 10:00 UTC day, backfill, `--xp-rebuild`; unlocks; the profile API (`/v1/riders/{name}/profile`, `/v1/me/profile`, prefs) and the internal mirror; **every rider hidden to others until the prefs import**, and the import itself (`--import-profile-prefs`, run in R4's deployment); race.results' `level` / `xp` | M: ~1,000 lines of hub_stub.py, ~60 of pc/net | `hub_stub.py --self-test`: each XP reason from made-up server logs (rank-up once a day, Free Ride's daily cap), every anti-AFK case (a held tuck is not idle), the backfill on a fixture file (test races out, discovery from races; idempotent), the API's shapes, hidden stats (every hidden field null), no XP numbers in another rider's profile, **a private rider in a fixture web.db hidden from the first start, and everyone hidden before the import**, the import's merge (any hide wins), no account id in any `/v1` reply; the determinism audit and net_selftest for the log line; the backfill on a private copy of the box's file (counts only in the report) |
 | **R2** the hub: ranked (**built**, round R2: section 13) | the rating (ranked_sim.py's `rate`, with its self-test values), ladders, placement, Champion's gate, seasons with their own ids (`--ranked-season`, `?season=`), the ranked queue (pairwise windows, the split, start rules, early start, counts not names, cooldowns on both queues, pools), the bot's share, the no-show rule with the race server's minimum humans and call-off (~40 lines of pc/net), race.results' `ranked` / `ladder` with place and catch-up, `/v1/ranked/{ladder}`, `voids`, void / replay, `ranked repeats` | L: ~1,300 lines + ~700 of tests | the self-test's openskill, hand and independent values; queue cases (windows widening, pairwise, 7 humans split 4 + 3, 6 at once, 3 after 60 s, the early start, 2 never, a cooldown on the other ladder, the pool's exclusions, Showoff's rematch cap); the bot's share (29 s and 31 s); a no-show in a 4-human Race (runs, 3 rated, the no-show's cooldown and -20) and in a 3-human Race and a Showoff (called off, the others re-queued); Champion's gate in a 3-rider ladder; a made-up season through hub_bots.py on loopback; a replay equal to the live ratings, a void that survives a replay, a deleted rider's opponents unchanged by a replay |
 | **R3** the game (**built**, round R3: section 14) | the Profile tab and others' profile sheet, the Ranked tile (counts, not names), the results' XP / rank lines (place and catch-up) and toasts, the roster's hexagons and badges, hubfake's data | L: ~1,500 lines of pc/hub | hub_check.sh's new checks (the Ranked tile, a ranked match's results, the profile reads, a hidden rider), frame dumps of each screen with the fake and on loopback, the usual gates |
-| **R4** the website | `/riders/{name}`'s new parts, `/ranked`, the hide choice through the hub and the one-off import in the deployment, the privacy text, the contract | M | `web/build.sh ci`: component tests per part (hidden, placement, locked, Champion, the gate, a small ladder's note), e2e for the profile and the ladder, axe clean |
+| **R4** the website (**built**, round R4: section 15) | `/riders/{name}`'s new parts, `/ranked`, the hide choice through the hub and the one-off import in the deployment, the privacy text, the contract | M | `web/build.sh ci`: component tests per part (hidden, placement, locked, Champion, the gate, a small ladder's note), e2e for the profile and the ladder, axe clean |
 | **R5** polish | rank icons, frames and the title list (our own art: ART.md), the dress rehearsal on the box (the real backfill, a ranked evening with the testers), 0.9.0's notes | M | the rehearsal's checklist (ALPHA.md (private notes) style) |
 
 R1 can ship alone as a 0.8.x (levels and profiles without ranks): with every rider hidden to others until R4's
@@ -1509,3 +1516,31 @@ called-off match's search again from 0:00 (hub_stub.py keeps the time, 14.3). Th
 (both binaries, -O0 and -O2), trap 0, ODR in its baselines, fmt 0 SHORT, override 0, pun at the baseline; no src
 change (no elf_check), no hub_stub.py change. Still for later: the Windows (D3D11) frames at 16:9 and 4:3, and
 `hub_check.sh --ranked` (the user's game was open).
+
+## 15. As built: round R4 (2026-12-16)
+
+The website's half of 0.9.0, built as 6.5 says; the details, files and tests are WEB.md 6.12. What differs from or
+adds to 6.5:
+- **Two hub reads were missing** (the brief allowed the smallest change): the ladder's `seasons` (every season,
+  oldest first, for the season chips: the epochs list has no seasons) and the season block's `ranked_level` (for
+  "Ranked opens at level 5"; an older hub's reply falls back to the rider's own next unlock, then to "a higher
+  level"). Both additive and optional in the contract.
+- **The fixture** gains ranked matches (Slope01-Slope03: a placed Race ladder of 3, two Showoff placements; the
+  levels 6, 6 and 5), dated between the other races so no earlier fixture fact moved; the fixture's `RM` is swapped
+  with its state (it had filled the running hub's).
+- **A contract fix:** `ProfileSeasonPast`'s `final` and `peak` were objects in the contract; the hub and 6.2 send
+  rank labels. No reply had a past season to catch it before the fixture's ranked matches.
+- **Hidden stats fail closed:** when the profile can't be read, others see no totals, courses or races (the records
+  still come from the bests read). The recent races stay the site's own list (`/i/v1/races?account=`, which shows
+  each race's riders), with the profile's `recent` merged in by run key for a ranked match's ladder and points; a
+  placement match shows "Showoff · Ranked" (no points yet).
+- **The small ladder's note** shows on a rank or a placement only (on a locked or unranked card it was noise), on
+  the profile's ladder cards and the ladder page ("Alpha: ranks among 3 riders. Ranks mean more once more riders
+  are placed.").
+- **Frames and rank badges** are plain shapes in each frame's and tier's colours (R5's art replaces them); the
+  label always says the frame or rank in words.
+- **The old web.db choice:** the site no longer reads `profile_prefs` for visibility; it drops a rider's row when
+  they save Hide my stats on the account page (their newest choice wins over an import that hasn't run), and the
+  export lists the row while it is there. The import's steps are web/deploy/README.md's section for R4.
+- **Checks:** `web/build.sh ci` (component, contract, vuln, e2e), the hub's `--self-test` green; the screenshots of
+  every new state at 1440 and 390 looked at (not committed).

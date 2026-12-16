@@ -40,7 +40,10 @@ UTC (release web-20261211-83a759de). Round WB8 (fork 265d69c4, race269): Track P
 0.7.0; live since 2026-12-12 16:50 UTC. Round WB9 (fork a2cdf7e3, race274): the legal pages name the operator and a
 contact (Q-WEB14, from web.env), staff need Discord two-factor (Q-WEB15), and **the site is public** (`WEB_PUBLIC=true`,
 the user, 2026-12-12); live since 21:10 UTC (release web-20261212-a2cdf7e3). Search indexing stays off until the user
-says (`WEB_INDEXING`, after the game session's RH2).*
+says (`WEB_INDEXING`, after the game session's RH2). Round R4 (with S4) built (2026-12-16, not deployed: with
+0.9.0): rider profiles with levels, titles, ranks, stats, records and courses; `/ranked` and `/ranked/showoff`; Hide
+my stats through the hub; the privacy page's levels, ranks, stats and friends; the contract's `social` (section
+6.12).*
 
 The site has three parts, all built on the online services that already exist:
 - a public site: status, news, leaderboards, track pages, rider profiles, race results;
@@ -625,7 +628,8 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
 | `/leaderboards/{board}` | One board: QuickGrid (place, rider, character, value, date, build), paging and sort by URL, "Jump to me" when signed in | static SSR | public* | CacheView by board, page and sort, 60 s | WB5 |
 | `/tracks/{track}` | Track page: an original SVG illustration, facts, its boards' top 5s, recent races | static SSR | public* | 5 min | WB5 |
 | `/tracks` | *Added in WB5b:* the courses as track cards (6.5), grouped by type; so the track pages can be found | static SSR | public* | 5 min | WB5 |
-| `/riders/{name}` | Rider profile: name, member since, level hexagon (empty until progression), riders list (character names), bests per board, recent races | static SSR | public* | 2 min | WB4 / WB5 |
+| `/riders/{name}` | Rider profile: name, member since, level hexagon (empty until progression), riders list (character names), bests per board, recent races. *R4:* the hub's profile: level in its frame, title, main rider, featured record, both ranks; Ranked (`?season=`), Records, Totals, Courses (`?sort=`), Recent races with rank points; Hide my stats (6.12) | static SSR | public* | 2 min, by season and sort | WB4 / WB5 / R4 |
+| `/ranked`, `/ranked/showoff` | *Added in R4:* the Race and Showoff ladders by season (`?season=`, `?page=`): podium, places, Around you, the small ladder's note (6.12) | static SSR | public* | 60 s, by season and page | R4 |
 | `/races/{run_key}` | Race result: the "Last match" card (places, slot colours, times, gaps / times / scores toggles, heats) | static SSR | public* | immutable once finished | WB4 |
 | `/account` | My account: rider name (async check), devices (sign out one or all), my races, export my data, request deletion | static SSR + enhanced forms | signed in | none | WB2 |
 | `/signin`, `/signout`, `/signin-discord` | Web sign-in (section 3.6) | static SSR | anyone | none | WB2 |
@@ -1211,6 +1215,88 @@ name; the hub reads are the ones home already made (no hub change).
   temporary folder, a local stand-in for Discord that signs in as a fixture rider, three made-up posts; `HUB=none`
   for unreachable).
 
+### 6.12 Profiles, the ladders and Hide my stats as built (round R4 with S4, 2026-12-16)
+
+RANKED.md 6.5 and SOCIAL.md 8, the website's half of 0.9.0. Static SSR, links, no script, classes only (the CSP);
+the boards' look (6.9, 6.10). Made-up riders only in the tests and the fixture.
+
+- **`/riders/{name}`** (`Components/Pages/Riders/RiderPage.razor`; the parts `Components/Site/ProfileHeader.razor`,
+  `ProfileLadder.razor`, `ProfileTotals.razor`, `ProfileCourses.razor`, `BestRow.razor`, `RecentRaces.razor`; the
+  words in `ProfileText.cs`; the hub's `GET /i/v1/accounts/{id}/profile?viewer=` with the signed-in rider as viewer,
+  beside the account, its bests and its races, read at once):
+  - *The header:* the level hexagon (`LevelHex`, empty until now) in the rider's frame, plain shapes in the frame's
+    colours until R5's art (plain below level 10, then Powder, Ice ... Peak; the label "Level 23, Ice frame"); the
+    name, title, "Level N · Member since", on the rider's own profile the XP bar with "336 / 900 XP to level 7 ·
+    next: Carver at level 7" (others never see XP numbers), the main rider, the Riders list, the featured record
+    (board and run links, its place); the banner colour as a stripe along the top; both ladders' ranks
+    (`RankBadge`: a hexagon in the tier's metal and the label in words) with their season peaks.
+  - *Ranked:* a card per ladder: the rank badge, the points, a bar through the division ("79 / 100 in Gold I"),
+    Champion's number ("137 RP into Champion") or its gate ("Diamond I: Champion at 8 opponents, 3 so far and 20
+    matches, 9 so far."), placement ("Placement 2 / 5", "3 more ranked matches place this rider."), locked ("Ranked
+    opens at level 5.", from the season's gate) or no match this season; matches, ranked wins, season peak; "Alpha:
+    ranks among 3 riders" while 1-9 are placed. Past seasons as a table (final and peak) whose rows open
+    `?season=`; links to both ladders. A banned rider shows no Ranked section (the hub sends none).
+  - *Records:* the hub's top 5, then "All N records" in a `<details>` (the rest from the bests read).
+  - *Hidden stats:* the hub decides (`rider.hidden`, the game's and the account page's choice; everyone hidden to
+    others until the prefs import). Others read "X keeps their stats private" in place of Totals, Courses and Recent
+    races, and the page doesn't read the races; the rider sees theirs with "Only you see your totals, courses and
+    recent races ... (change it)". When the profile can't be read, others see no stats either (it fails closed);
+    the records still come from the bests read.
+  - *Totals:* 8 tiles (races, finished, wins, podiums, riding time, Free Ride, courses, heats), the favourite, the
+    first and last race. *Courses:* a table (the course's picture through `TrackShot`, its page, the event and game,
+    races, wins, podiums, the best with its place of entries and its board, time on it), ordered by chips
+    (`?sort=best|time|name`; none: the hub's, most raced) that keep the season; on a phone each row is a card with
+    labelled numbers. *Recent races:* the races list as before, a ranked match's row with its ladder and points
+    ("Race · Ranked +20 (place +23, catch-up -3)"; a placement match "Showoff · Ranked").
+  - An unknown `?season=` is 404 (the hub's); the output cache varies by `season` and `sort`.
+- **`/ranked`, `/ranked/showoff`** (`Components/Pages/Ranked/RankedPage.razor`, `RankedPodium.razor`,
+  `RankedTable.razor`; `GET /i/v1/ranked/{ladder}?season=&page=&limit=25&viewer=&around=me`): the ladder chips
+  (Race "6 riders", Showoff "1v1"), the season and how many are placed, the small ladder's note, one line on the
+  tiers and Champion's gate, the Season chips (newest first; the hub's new `seasons`), the podium (places 1-3 on the
+  first page, the boards' podium with the rank badge, points, matches and ranked wins), the places table from 4th,
+  the pager, "Around you" (the signed-in rider's place and two each side, when not on the page), and the empty
+  ladder's words. `/ranked/race` goes to `/ranked`; another ladder or an unknown season is 404; the hub's 503 reads
+  "Ranked is off on the game server right now." The leaderboards index links it ("The ranked ladders", above the
+  filters); the header doesn't (room on a phone).
+- **`/account`'s Hide my stats** (`AccountPage.razor`): read from the rider's own profile (`private.prefs.hidden`),
+  saved with `PUT /i/v1/accounts/{id}/profile-prefs {"hidden"}` as the rider (X-Actor, the reason "hide my stats
+  on the website"), the hub cache evicted, the old web.db row dropped (`ProfileStore.ForgetAsync`). A 403
+  `writes_off` reads "The game server isn't taking changes right now. Try again later."; an unread setting offers no
+  form. web.db's `profile_prefs` is no longer read for visibility; the export lists a rider's old row while it is
+  there (`profile: null` after). **The import** (`hub_stub.py --import-profile-prefs`, once, the hub stopped, on a
+  copy of web.db): web/deploy/README.md's section for R4; not run here.
+- **The privacy page** (Last changed 16 December 2026): what the game server keeps gains the level, XP and why,
+  unlocks, ranks and rank points, the profile settings, and the friends records (friends, requests, blocks,
+  declines, the friend settings, the 30 days); Who sees it gains the profile's public facts, the level as "a rough
+  public measure of how many hours you have played", XP being yours alone, Hide my stats, and SOCIAL.md 8's
+  paragraph (presence for friends unless Appear offline, the state, event, course and how many riders, never their
+  names; "In a small alpha, that number can tell a friend who you are with"; Appear offline still counts you in
+  searches and races; friend lists never public; no history of who was online when); the export and the deletion
+  name the new records.
+- **The contract** (`web/contracts/internal-api.json`): `Export.social` (`ExportSocial`, `ExportSocialPrefs`:
+  names and times only, never an id), `PublicStatus.features` and `instance` (S1 sent them before the contract
+  listed them: the baseline's one contract failure), `RankedLadder.seasons` and `ProfileSeason.ranked_level`
+  (optional: older hubs omit them), and a fix: `ProfileSeasonPast`'s `final` and `peak` are rank labels (strings),
+  as RANKED.md 6.2 and the hub have them (the contract said objects; no reply had a past season to catch it until
+  the fixture's ranked matches).
+- **The hub** (the site needed two reads; `hub_stub.py`, its self-test green): the ladder's `seasons` (every season,
+  oldest first) and the season block's `ranked_level`; and the fixture (HUB.md 40.7) gains R4's ranked matches:
+  six ranked Races and two ranked Showoffs among Slope01-Slope03 (1008-1010) on 2 Dec 2026 12:15-12:59, between
+  the other races, so every earlier fixture fact holds: Slope01 Gold I 879 RP (peak Platinum III), Slope03 and
+  Slope02 Silver I, all placed (a ladder of 3: the small ladder's note); Slope01 and Slope02 in Showoff placement
+  (2 / 5); levels 6, 6 and 5; everyone else locked or unranked; the fixture's RM swapped so its matches fill their
+  own ratings.
+- **Tests:** ProfileTests (bUnit: the header, own XP, a ranked ladder, placement, locked with and without the
+  season's gate, Champion and its gate, the small ladder's note, banned, past seasons, an unknown season, records'
+  All, the courses and their order, totals and recent rank points, the ladder page's podium, places, around you,
+  seasons, empty ladder and addresses, the account's read, save, 403 and unread, the privacy words);
+  PublicPagesTests (hidden stats to others and to the rider, the profile unread), DeletionTests (old rows), the
+  contract (the reads of a ranked profile and ladder; the site's client reads profiles and ladders; the export's
+  social with a block in the hub's shape and a leaking id refused). E2E: ProfileRankedTests (Slope01's profile and
+  its sort and ladder link, Zephyr locked, Nimbus hidden to others and to themselves, the Race ladder from the
+  leaderboards' link, the empty Showoff ladder and its Preview season, 404s, the sign-in; axe at 1440 and 390 with
+  snapshots), PublicPagesTests (Hide my stats on and off through the hub), AccountTests (the export's `social`).
+
 ---
 
 ## 7. Security, privacy and operations
@@ -1422,7 +1508,8 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | **WB9** (built and live 2026-12-12: fork a2cdf7e3, race274; release web-20261212-a2cdf7e3) | Q-WEB14 (the legal pages name the operator and a contact, from web.env, never in git), Q-WEB15 (staff need Discord two-factor), `WEB_PUBLIC=true` | Anyone reads the tracks, boards, races and profiles; search engines stay out until the user says |
 | **LW** (built 2026-12-14, not deployed: with 0.8.0; section 14) | The website's part of the SSX3+ launcher (launcher/DESIGN.md 2.4, 2.8): `/link`, the launcher's endpoints, keyed update downloads, Linked PCs, downloads-add / downloads-use with the signed envelope | The link flow, the keys' checks and the envelope's switch pass their tests; deployed with the release that ships the launcher |
 | **PNV** (built 2026-12-16, not deployed) | The patch-notes Version picker and every other use of the release list: the built-in tools/pc/RELEASES merged at request time with the box's downloads folder (section 5, "News as built") | A game release added with `downloads-add` shows in `/admin/news`'s picker and on `/news?kind=patch` without a website rebuild (component and e2e tests) |
-| Later | Wiki / modding docs and a mod registry (roadmap 11). Replays (LEADERBOARDS L4 input logs). Ranked and friends pages (steps 7-8). An **admin assistant** with the Blazor AI components + AG-UI: approval-required tools over the internal API ("ban X?" needs a click), only once those packages are stable | Each needs its own design round |
+| **R4** (with S4; built 2026-12-16, not deployed: with 0.9.0; section 6.12) | RANKED.md 6.5 and SOCIAL.md 8: the profile's new parts, `/ranked`, Hide my stats through the hub, the one-off prefs import as a deployment step, the privacy page, the export's `social` in the contract | Component and e2e tests for every state, axe clean at 1440 and 390; the deploy README's import step |
+| Later | Wiki / modding docs and a mod registry (roadmap 11). Replays (LEADERBOARDS L4 input logs). Friends on the site (SOCIAL.md 8: not in 0.9.0). An **admin assistant** with the Blazor AI components + AG-UI: approval-required tools over the internal API ("ban X?" needs a click), only once those packages are stable | Each needs its own design round |
 
 ---
 
