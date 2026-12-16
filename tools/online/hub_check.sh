@@ -140,9 +140,10 @@
 # second, once the marks clear ("everyone has the track"), races. Every pack run checks the race's descriptor has its
 # track line and that the race's server and every client loaded that track (check_pack_race).
 # Round R3 (RANKED.md 6, HUB.md section 53): --ranked race|showoff (with --bots N and --humans N + 1: you are the only
-# game client) runs the stub with --ranked-level 1; the HTTP-only partners search that ranked ladder (hub_bots.py
-# --ranked) and you search it from the hub (SSX3_HUB_TEST ranked:LADDER: the Ranked tile's search); then your
-# profile and Partner1's are read (profile:me, profile:Partner1) and Partner1's profile sheet opens. Checked
+# game client) runs the stub with --ranked-level 1 (round MM: and --ranked-queue); the HTTP-only partners search that
+# ranked ladder (hub_bots.py --ranked) and you search it from the hub (SSX3_HUB_TEST ranked:LADDER: the Ranked
+# tile's search); then your profile and Partner1's are read (profile:me, profile:Partner1) and Partner1's profile
+# sheet opens. Checked
 # (check_ranked): the Ranked tile showed the search as counts (never a partner's name); the match and its results
 # carry the ranked lines (rated: your rank line and XP; called off, as on this PC, where the partners never ride and
 # the server needs 3 humans: the toast "called off: back in the search" and the stub's "back in the ranked queue");
@@ -150,13 +151,22 @@
 # hidden rider's sheet says "keeps their stats private" (R4 imports the prefs: every rider is hidden until then).
 # Round R5B (its first run on Windows): the HTTP-only partners' check fits a ranked match: rated, each had the
 # results; called off, each was matched and the stub names each a no-show (no results come; it had failed).
+# Round MM (HUB.md section 57): the Play tile's search in the place of the Ranked tile (check_ranked reads "ui: play:
+# play tile: searching, ranked LADDER N of M found"); --both (with --ranked): you tick both ladders on Matchmaking's
+# Ranked tab and search them at once (SSX3_HUB_TEST picks:1.7.3,search:ranked); the partners search --ranked's
+# ladder: the match forms there, you leave the other queue in the same step (one match found; the stub's "searches
+# ranked race + showoff"); the ranked queue is behind the stub's --ranked-queue since the user's merge (2026-12-16),
+# which --ranked passes. --picks (the default Quick Match flow, 2 humans): you tick Race, Jam and Showoff on
+# Matchmaking and search them at once (SSX3_HUB_TEST picks:7.7.0,search:casual); the partner's Quick Match is Race:
+# the match forms there and you leave the Jam and Showoff queues in the same step (check_picks: the stub's "picks"
+# line, one match found before race 1, the Play tile's found row names Race).
 # The exe must be 0.9.0 or later (the stub refuses a ranked search from an older build, 426): before tools/pc/VERSION
 # says so, build the test exe with host_build.py --build-id 0.9.0-alpha.dev+<fork8> (round R5C: build metadata of 8
 # hex digits, as host_build.py's own ids; the stub reads a race server's ids from its exe in that form, and with
 # "+test" it took every backcountry race's clients for another build: the gate's own start, no drop-in).
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
-PACKS= BOTTRACKS= BOTFIX= RANKED=
+PACKS= BOTTRACKS= BOTFIX= RANKED= BOTH=0 PICKS=0
 EXE= OUT= PORT=47900 EVERY=0 PROFILES=() NORACE=0 SAVE= HUMANS=2 LOOKS=0 LSEED=0 CRASH= TRACK= SHOWOFF= ENVS=() YENVS=()
 RACEWAIT=600 LOBBY=0 RULES= BROWSE= THIRD=0 ENDS= NEXT= ALPHA=0 BOTS=0 EXITCASE=0 AFTER=
 while [ $# -gt 0 ]; do
@@ -194,6 +204,8 @@ while [ $# -gt 0 ]; do
         --bot-tracks) BOTTRACKS=$2; shift 2;;
         --bot-fix) BOTFIX=$2; shift 2;;
         --ranked) RANKED=$2; shift 2;;
+        --both) BOTH=1; shift;;
+        --picks) PICKS=1; shift;;
         *) echo "usage: $0 --exe EXE --out DIR [--profile default|pc|FILE]... [--port P] [--frames N] [--no-race]" \
                 "[--save fixture|DIR] [--humans 2|6 [--looks [--looks-seed S]]] [--server-crash load|end|T]" \
                 "[--track N | --showoff LOC] [--dev-track CODE:MOUNT] [--env K=V]... [--race-wait S]" >&2
@@ -209,6 +221,9 @@ case $HUMANS in [1-6]) ;; *) echo "$0: --humans 1-6" >&2; exit 2;; esac
 [ "$HUMANS" != 1 ] || [ $LOBBY = 1 ] || { echo "$0: --humans 1 needs --lobby (a private lobby of one)" >&2; exit 2; }
 case $BOTS in [0-5]) ;; *) echo "$0: --bots 0-5" >&2; exit 2;; esac
 [ "$BOTS" -lt "$HUMANS" ] || { echo "$0: --bots N needs N < humans" >&2; exit 2; }
+[ $BOTH = 0 ] || [ -n "$RANKED" ] || { echo "$0: --both needs --ranked" >&2; exit 2; }
+[ $PICKS = 0 ] || { [ -z "$RANKED" ] && [ "$HUMANS" = 2 ] && [ $LOBBY = 0 ]; } \
+    || { echo "$0: --picks is the default Quick Match flow (2 humans, no --lobby or --ranked)" >&2; exit 2; }
 if [ -n "$RANKED" ]; then               # round R3: a ranked search, the partners HTTP-only
     case $RANKED in race|showoff) ;; *) echo "$0: --ranked race|showoff" >&2; exit 2;; esac
     { [ $LOBBY = 0 ] && [ "$BOTS" -ge 1 ] && [ "$BOTS" = $((HUMANS - 1)) ]; } \
@@ -302,6 +317,8 @@ run_profile() {
     [ $EXITCASE = 1 ] && hubtest="create"   # round HL: the lobby only (its member's game exits)
     [ -n "$RANKED" ] && hubtest="profile:me,ranked:$RANKED,raced:1,sleep:4,toasts,profile:me,profile:Partner1"
     [ -n "$RANKED" ] && hubtest="$hubtest,open:rider:Partner1,sleep:6"     # round R3: the ranked search
+    [ $BOTH = 1 ] && hubtest="${hubtest/ranked:$RANKED,/picks:1.7.3,search:ranked,}"  # round MM: both ladders
+    [ $PICKS = 1 ] && hubtest="${hubtest/quick,/picks:7.7.0,search:casual,}"   # round MM: three picks at once
     local toggle=0                      # round HL (fork issue #18): a lobby of two's results, both views
     [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ] && [ $EXITCASE = 0 ] && [ -z "$NEXT" ] && [ -z "$CRASH" ] && toggle=1 \
         && hubtest="$hubtest,raced:1,sleep:6,open:gaps,sleep:6,open:times"
@@ -416,7 +433,7 @@ EOB
         --vote 15 --device-interval 1 --ctl $wdir\\stub.ctl --runs $wdir\\runs --member-timeout 20 \
         --race-ports $((port - 400)) $code ${CRASH:+--server-env SSX3_NET_SERVER_CRASH=$CRASH} \
         ${TRACK:+--track $TRACK} ${SHOWOFF:+--showoff $SHOWOFF} ${ENVS[*]/#/--server-env } $auth \
-        ${PACKS:+--packs $WPACKS} ${RANKED:+--ranked-level 1} \
+        ${PACKS:+--packs $WPACKS} ${RANKED:+--ranked-level 1 --ranked-queue} \
         > $wdir\\stub.log 2>&1" < /dev/null > /dev/null 2>&1 &)
     sleep 3
     local riders="you $partners ${bots//,/ }"
@@ -468,7 +485,7 @@ EOB
         "lobby [A-Z0-9]*: Track Packs: everyone has the track|1|$((BOTFIX + 90))|the marks cleared (--bot-fix)"
         "${steps[@]:4}")
     [ -n "$RANKED" ] && steps=("${steps[@]:0:4}"   # round R3: the Ranked tile's search, the match, its results
-        "queue: ranked $RANKED: searching|1|120|the Ranked search (the tile: counts)"
+        "queue: ranked $([ $BOTH = 1 ] && echo '[a-z]*' || echo "$RANKED"): searching|1|120|the ranked search (counts)"
         "match.found [0-9]*:|1|300|the ranked match found" "race hand-off: race [0-9]* accepted|1|120|the ranked race"
         "race.results: ranked $RANKED: |1|$RACEWAIT|the ranked match's results"
         "SSX3_HUB_TEST: open:rider:Partner1|1|180|your profile and Partner1's read, Partner1's sheet")
@@ -640,6 +657,7 @@ EOB
         cp "$ldir"/profile_*.json "$r/" 2> /dev/null
         check_ranked "$name" "$r"
     fi
+    [ $PICKS = 1 ] && check_picks "$name" "$r"  # round MM
     rm -rf "$ldir"
 }
 
@@ -764,22 +782,31 @@ profile_fetch() {
 # reads "keeps their stats private", a shown one's "stats shown".
 check_ranked() {
     local name=$1 r=$2 out
-    out=$(python3 - "$r" "$RANKED" <<'PY'
+    out=$(python3 - "$r" "$RANKED" "$BOTH" <<'PY'
 import json, os, re, sys
-r, lad = sys.argv[1], sys.argv[2]
+r, lad, both = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
 def read(f):
     p = os.path.join(r, f)
     return open(p, errors="replace").read() if os.path.isfile(p) else ""
 log, stub = read("you.log"), read("stub.log")
 bad, ok = [], []
-tiles = re.findall(r"ui: play: ranked tile: searching, " + lad + r", (\d+) of (\d+)  \(([^)]*)\)", log)
-named = [t for t in tiles if re.search(r"Partner\d", t[2])]
+# round MM: the Play tile's search (a row per pick) in the place of R3's Ranked tile
+lines = re.findall(r"ui: play: play tile: (?:searching|found),(.*)", log)
+tiles = [m.groups() for x in lines for m in [re.search(r"ranked " + lad + r" (\d+) of (\d+) found", x)] if m]
+named = [x for x in lines if re.search(r"Partner\d", x)]
 if not tiles:
-    bad.append("the Ranked tile never showed the search")
+    bad.append("the Play tile never showed the ranked search")
 elif named:
-    bad.append(f"the Ranked tile named a rider: {named[0][2]}")
+    bad.append(f"the Play tile named a rider: {named[0]}")
 else:
-    ok.append(f"the Ranked tile showed the search as counts ({tiles[-1][0]} of {tiles[-1][1]} last)")
+    ok.append(f"the Play tile showed the search as counts ({tiles[-1][0]} of {tiles[-1][1]} last)")
+if both:                # round MM: both ladders at once, one match found, the other queue left in the same step
+    two = re.search(r"queue: hcyou searches ranked race \+ showoff", stub)
+    found = len(re.findall(r"\] match\.found \d+:", log.split("race.results:")[0]))
+    if two and found == 1 and "queue: search ranked: picks 2" in log:
+        ok.append("both ladders searched at once, one match found")
+    else:
+        bad.append(f"both ladders: {'searched' if two else 'never searched at once'}, {found} match found")
 res = re.findall(r"race\.results: ranked " + lad + r": (.*)", log)
 if not res:
     bad.append("no ranked results line")
@@ -827,6 +854,40 @@ for nm in ("hcyou", "Partner1"):
         else:
             ok.append(f"Partner1's sheet: {want}")
 print(f"FAIL: ranked: {'; '.join(bad)}" if bad else f"ok: ranked {lad}: {'; '.join(ok)}")
+PY
+)
+    echo "[$name] $out"
+    case $out in FAIL*) FAIL=1;; esac
+}
+
+# check_picks NAME DIR (round MM, HUB.md 57): you searched Race, Jam and Showoff at once (the client's "queue: search
+# casual: picks 7"; the stub's "queue: hcyou (N searching); picks ..." with all three), one match found before race 1
+# (you left the other queues in the same step), and the Play tile's found row was Race's.
+check_picks() {
+    local name=$1 r=$2 out
+    out=$(python3 - "$r" <<'PY'
+import os, re, sys
+def read(f):
+    p = os.path.join(sys.argv[1], f)
+    return open(p, errors="replace").read() if os.path.isfile(p) else ""
+log, stub = read("you.log"), read("stub.log")
+bad, ok = [], []
+mine = re.search(r"queue: search casual: picks (\d+)", log)
+line = re.search(r"queue: hcyou \(\d+ searching\); picks ([^\n]*)", stub)
+if not mine or not line or not all(w in line.group(1) for w in ("race", "jam", "showoff")):
+    bad.append(f"the three picks: client {mine.group(1) if mine else 'none'}, stub {line.group(1) if line else 'none'}")
+else:
+    ok.append(f"{mine.group(1)} picks searched at once ({line.group(1)})")
+first = log.split("race hand-off:")[0]
+found = len(re.findall(r"\] match\.found \d+:", first))
+tile = re.findall(r"ui: play: play tile: found,(.*)", first)
+if found != 1:
+    bad.append(f"{found} match found before race 1")
+elif not tile or not re.search(r"\brace Found", tile[-1]):
+    bad.append(f"the Play tile's found row: {tile[-1] if tile else 'none'}")
+else:
+    ok.append("one match found, on Race")
+print(f"FAIL: picks: {'; '.join(bad)}" if bad else f"ok: picks: {'; '.join(ok)}")
 PY
 )
     echo "[$name] $out"

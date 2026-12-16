@@ -1463,6 +1463,8 @@ def event_locations():
 EVENT_LOCATIONS = event_locations()
 BACKCOUNTRY = tuple(c.location for c in COURSES if c.type == "backcountry")
 QUEUE_EVENTS = ["race", "slopestyle", "bigair", "superpipe"]   # the client's PcHubEventKind 0-3 (no Free Ride)
+QUEUE_PICKS_MAX = 8     # round MM (HUB.md 57): a search's picks (casual: Race, Jam and Showoff on 3 events = 7)
+QUEUE_RNG = random.Random()     # round MM: a casual multi-pick search's keys in a random order (ties: a fair draw)
 FREERIDE_STARTS = {14: 10, 15: 9, 16: 7}  # start points per location: Peak 1-3's backcountry (OF1, OF2)
 TIMERS = (300, 600, 900, 1800, 0)   # Free Ride's timer choices, seconds (0: no limit)
 TRICK = ("slopestyle", "bigair", "superpipe", "bcjam", "peakjam")
@@ -2048,6 +2050,25 @@ def log(msg):
 
 
 class Account:
+    @property
+    def queue_key(self):
+        """The first of queue_keys (an old client's one search): (event, format, "") or ("ranked", "", ladder)."""
+        return self._qkeys[0]
+
+    @queue_key.setter
+    def queue_key(self, key):
+        self._qkeys = [key]
+
+    @property
+    def queue_keys(self):
+        """Round MM (HUB.md 57): every queue this search waits in, all Quick Match or all ranked (a list of
+        queue_key's tuples); the first match found takes the account out of all of them."""
+        return self._qkeys
+
+    @queue_keys.setter
+    def queue_keys(self, keys):
+        self._qkeys = list(keys) or [("race", "", "")]
+
     def __init__(self, aid, name, provider="dev"):
         self.id, self.name = aid, name
         self.provider = provider               # round H5: "discord" / "email" (the device flow), "dev" (auth/dev)
@@ -6589,7 +6610,8 @@ def ranked_after(race, outcome):
         a.ranked_mate = None
     pairs = {i: j for d in race.duos for i, j in (d, d[::-1])}
     for a in reversed(back):
-        a.queue_key = ("ranked", "", race.ranked)
+        # round MM: back in every ladder it searched (a solo's Race and Showoff; a duo's Race)
+        a.queue_keys = getattr(race, "keys", {}).get(a.id) or [("ranked", "", race.ranked)]
         mate = next((b for b in back if b.id == pairs.get(a.id)), None)    # a duo both back: one ticket again
         if mate is not None and mate.ticket:
             a.ticket, a.ranked_mate, mate.ranked_mate = mate.ticket, mate, a
@@ -6780,7 +6802,7 @@ def ranked_eligible(a, now):
 
 def ranked_queue_ctx(ladder):
     """ranked_plan's inputs for LADDER now, from memory (under LOCK)."""
-    entries = [(a, j) for a, j in S.queue if a.queue_key[2] == ladder]
+    entries = [(a, j) for a, j in S.queue if ladder in qladders(a)]   # (round MM: one of its picks)
     now = time.time()
     searching = {a.id for a, _ in S.queue}
     # round S1 (SOCIAL.md 3.3, Q-S13): an Appear offline rider isn't "online" (unless it searches); in_race: acc.race
@@ -6794,11 +6816,11 @@ def ranked_queue_ctx(ladder):
         (lambda a: RM.opps.get(a.id, []))
 
 
-def ranked_queue_json(acc):
+def ranked_queue_json(acc, lad=None):
     """queue.status for a ranked searcher (RANKED.md 4.1, 4.3): the ladder, its own rank, the window (in RP; null:
     unlimited), how many riders are found (never who: members stays empty), the AI fill's and the early start's
-    countdowns, the unranked offer."""
-    lad = acc.queue_key[2]
+    countdowns, the unranked offer. Round MM: LAD one of its picks (None: the first)."""
+    lad = lad or acc.queue_key[2]
     entries, mu, idle, online, opps = ranked_queue_ctx(lad)
     now = time.monotonic()
     _, status = ranked_plan(lad, entries, now, mu, idle, online, opps, ARGS.ai_fill)
@@ -6827,16 +6849,19 @@ def ranked_rank_short(acc, lad):
 def ranked_search(acc, ladder):
     """POST /v1/queue {"ranked": LADDER} (RANKED.md 4.1): 403 locked below the gate, 409 cooldown (both ladders) with
     `until`, 503 when the records are off or the race server takes no ranked match (round R2's min_humans); else
-    the search (the queue's key ("ranked", "", LADDER))."""
-    ranked_check(acc, ladder)
+    the search (the queue's key ("ranked", "", LADDER)). Round MM (HUB.md 57): LADDER may be a list (`picks`): one
+    search on every ladder in it, the first match found taking the rider out of the others."""
+    lads = [ladder] if isinstance(ladder, str) else list(ladder)
+    for lad in lads:
+        ranked_check(acc, lad)
     if not acc.ticket:
-        acc.queue_key = ("ranked", "", ladder)
+        acc.queue_keys = [("ranked", "", lad) for lad in lads]
         acc.ticket = S.next_ticket
         S.next_ticket += 1
         acc.unranked_ok = False
         acc.ranked_mate = None
         S.queue.append((acc, time.monotonic()))
-        log(f"queue: {acc.name} searches ranked {ladder} ({len(S.queue)} searching)")
+        log(f"queue: {acc.name} searches ranked {' + '.join(lads)} ({len(S.queue)} searching)")
     return {"queue": queue_json(acc)}
 
 
@@ -6845,6 +6870,8 @@ def ranked_check(acc, ladder):
     or an old race server, 403 locked (below the gate, or banned), 409 cooldown with `until`."""
     if ladder not in LADDERS:
         raise Fail(400, "bad_request", "ranked: race or showoff.")
+    if not getattr(ARGS, "ranked_queue", False):    # round MM: behind --ranked-queue (the user's merge, 2026-12-16)
+        raise Fail(503, "no_ranked", "Ranked search is off on this service.")
     if RECORDS is None or RM.season is None:
         raise Fail(503, "no_ranked", "Ranked is off on this service.")
     if ARGS.exe and not server_keys().get("min_humans"):
@@ -6916,8 +6943,9 @@ def ranked_search_group(accs, ladder):
         return ranked_search(accs[0], ladder)
     if len(accs) != 2 or accs[0] is accs[1]:
         raise Fail(400, "bad_request", "A ranked group is one rider or a duo.")
-    if ladder != "race":
+    if ladder not in ("race", ["race"]):        # (round MM: picks, a list: a duo's is Race alone)
         raise Fail(400, "solo_only", "Ranked Showoff is 1v1: solo only.")
+    ladder = "race"
     ranked_check(accs[0], ladder)
     ranked_check_partner(accs[1], ladder)
     if accs[0].ticket or in_race(accs[0]) or accs[0].lobby is not None:     # (round S1: in_race)
@@ -6942,7 +6970,7 @@ def ranked_search_group(accs, ladder):
 def ranked_unranked_yes(acc):
     """POST /v1/queue/unranked (RANKED.md 4.1): the searcher takes the offer "Race unranked with them?" (two riders
     after 3 min): when both have, a Quick Match race of the two (AI filling, unranked) starts."""
-    if not acc.ticket or acc.queue_key[2] != "race":
+    if not acc.ticket or "race" not in qladders(acc):     # (round MM: Race among its picks)
         raise Fail(409, "not_allowed", "No ranked Race search.")
     entries, mu, idle, online, opps = ranked_queue_ctx("race")
     _, status = ranked_plan("race", entries, time.monotonic(), mu, idle, online, opps, ARGS.ai_fill)
@@ -6995,6 +7023,7 @@ def ranked_start(group, ladder, why, entries):
                    if getattr(a, "ranked_mate", None) is not None and a.ranked_mate.id in ids})
     r = start_race(group, track, None, rules, ranked=ladder, duos=duos)
     r.joined = {a.id: j for a, j in entries if a in group}
+    r.keys = {a.id: list(qkeys(a)) for a in group}     # round MM: a call-off puts each back in all its picks
     return r
 
 
@@ -7030,7 +7059,7 @@ def ranked_step():
             for a in group:
                 a.ticket = None
                 S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found", ranked=lad,
-                                                         found=len(group))})
+                                                         found=len(group), pick={"ranked": lad})})
             try:
                 ranked_start(group, lad, why, entries)
             except Fail as f:
@@ -9517,6 +9546,7 @@ def presence_json(f, v):
         out.update(joinable=pwhy is None, why=pwhy or "")
     if st == "searching" and not f.queue_key[2]:
         out["event"], out["format"] = f.queue_key[0], f.queue_key[1]
+        out["picks"] = [pick_json(k) for k in qkeys(f)]     # round MM: every pick (a ranked search: none shown)
     elif st == "lobby":
         lb = f.lobby
         why = lobby_why(lb, v) if v.lobby is not lb else None
@@ -9621,7 +9651,7 @@ def social_sig(a):
     pt = getattr(a, "party", None)              # round S2: its party (its size, leader, openness, removed list)
     psig = None if pt is None else (pt.id, tuple(x.id for x in pt.accs()), pt.leader.id, pt.open(),
                                     tuple(sorted(pt.removed)))
-    return (a.name, a.name_set, bool(a.banned), a.events is not None, bool(a.ticket), a.queue_key, lsig, rsig,
+    return (a.name, a.name_set, bool(a.banned), a.events is not None, bool(a.ticket), tuple(qkeys(a)), lsig, rsig,
             social_level(a), appear_offline(a), psig)
 
 
@@ -10475,12 +10505,14 @@ def party_move_check(p):
             raise Fail(409, "party", f"{a.name}'s game data differs from the service's.")
 
 
-def party_search(p, key):
-    """The party's Quick Match entry (4.4): one ticket for every member (R2's shape), the AI fill's 60 s from now."""
+def party_search(p, keys):
+    """The party's Quick Match entry (4.4): one ticket for every member (R2's shape), the AI fill's 60 s from now.
+    Round MM (HUB.md 57): KEYS its picks (one or more queue keys; a tuple: one)."""
+    keys = [keys] if isinstance(keys, tuple) else list(keys)
     now, ticket = time.monotonic(), S.next_ticket
     S.next_ticket += 1
     for a in p.accs():
-        a.queue_key, a.ticket, a.unranked_ok, a.ranked_mate = key, ticket, False, None
+        a.queue_keys, a.ticket, a.unranked_ok, a.ranked_mate = keys, ticket, False, None
         S.queue.append((a, now))
     log(f"queue: party {p.id} ({p.size()} riders) searches ({len(S.queue)} searching)")
     for a in p.accs():
@@ -10502,10 +10534,18 @@ def party_duo_words(f, mate):
 def party_queue(pt, acc, body):
     """POST /v1/queue from a party (4.4, 4.6): a member's 409 party; the leader's Quick Match takes the party as one
     entry (Showoff's 1v1 refused); ranked: the leader of 2's Race is R2's duo (ranked_search_group), 3 or more 409
-    "Ranked Race takes duos.", Showoff 409 "Ranked Showoff is solo."."""
+    "Ranked Race takes duos.", Showoff 409 "Ranked Showoff is solo.". Round MM (HUB.md 57): `picks` as a solo's
+    (queue_request): a ranked list with Showoff in it 409 "Ranked Showoff is solo."; Quick Match's several queues as
+    one entry."""
     if acc is not pt.leader:
         raise Fail(409, "party", PARTY_WORDS["search"])
-    ranked = str(body.get("ranked") or "")
+    picks = body.get("picks") is not None
+    if picks:
+        keys, ranked = queue_request(body)
+        lads = [k[2] for k in keys] if ranked else []
+        ranked = "showoff" if "showoff" in lads else "race" if lads else ""
+    else:
+        ranked = str(body.get("ranked") or "")
     if ranked == "showoff":
         raise Fail(409, "party", PARTY_WORDS["solo"])
     if ranked and pt.size() > 2:
@@ -10524,22 +10564,65 @@ def party_queue(pt, acc, body):
             return ranked_search_group([acc, mate], ranked)
         except Fail as f:
             raise party_duo_words(f, mate)
+    if not picks:
+        keys = [queue_event_key(body)]
+    if any(k[1] == "showoff" for k in keys) or ARGS.showoff is not None:
+        raise Fail(409, "party", PARTY_WORDS["showoff"])
+    if any(k[1] == "jam" for k in keys) and not server_keys()["jam"]:
+        raise Fail(409, "not_allowed", "Jam is not available on this race server yet: pick Showoff.")
+    if acc.ticket and set(qkeys(acc)) == set(keys):
+        return {"queue": queue_json(acc)}
+    party_stop_search(pt, f"{acc.name} started another search")
+    party_vote_leave(pt)
+    if len(keys) > 1:
+        QUEUE_RNG.shuffle(keys)
+    party_search(pt, keys)
+    return {"queue": queue_json(acc)}
+
+
+def queue_event_key(body):
+    """The old single Quick Match search's queue key (round OL1b): `mode` (PcHubEventKind 0-3) and a trick event's
+    `format` (Jam unless "showoff"); 400 for no such mode."""
     try:
         event = QUEUE_EVENTS[int(body.get("mode", 0))]
     except (ValueError, TypeError, IndexError):
         raise Fail(400, "bad_request", "No such Quick Match mode.")
-    fmt = ("showoff" if body.get("format") == "showoff" else "jam") if event in TRICK else ""
-    if fmt == "showoff" or ARGS.showoff is not None:
-        raise Fail(409, "party", PARTY_WORDS["showoff"])
-    if fmt == "jam" and not server_keys()["jam"]:
-        raise Fail(409, "not_allowed", "Jam is not available on this race server yet: pick Showoff.")
-    key = (event, fmt, "")
-    if acc.ticket and acc.queue_key == key:
-        return {"queue": queue_json(acc)}
-    party_stop_search(pt, f"{acc.name} started another search")
-    party_vote_leave(pt)
-    party_search(pt, key)
-    return {"queue": queue_json(acc)}
+    return (event, ("showoff" if body.get("format") == "showoff" else "jam") if event in TRICK else "", "")
+
+
+def queue_request(body):
+    """Round MM (HUB.md 57): POST /v1/queue's search as queue keys. `picks` [{"ranked": LADDER}, ...] or [{"mode": N,
+    "format": F}, ...]: all ranked or all Quick Match (mixed: 400; casual Race fills with AI after a minute, which
+    would starve a ranked search), 1 .. QUEUE_PICKS_MAX, duplicates dropped, ranked ones in LADDERS' order; else the
+    old single search ({"ranked": LADDER}, unchecked here, or {"mode", "format"}). @return (keys, ranked)"""
+    picks = body.get("picks")
+    if picks is None:
+        if body.get("ranked"):
+            return [("ranked", "", str(body["ranked"]))], True
+        return [queue_event_key(body)], False
+    if not isinstance(picks, list) or not 1 <= len(picks) <= QUEUE_PICKS_MAX \
+            or not all(isinstance(x, dict) for x in picks):
+        raise Fail(400, "bad_request", f"picks: 1 to {QUEUE_PICKS_MAX} searches.")
+    kinds = {bool(x.get("ranked")) for x in picks}
+    if len(kinds) > 1:
+        raise Fail(400, "bad_request", "Casual and ranked searches can't run together.")
+    keys = []
+    for x in picks:
+        if x.get("ranked"):
+            if not isinstance(x["ranked"], str) or x["ranked"] not in LADDERS:
+                raise Fail(400, "bad_request", "ranked: race or showoff.")
+            k = ("ranked", "", x["ranked"])
+        else:
+            mode = x.get("mode", 0)
+            if not isinstance(mode, int) or isinstance(mode, bool) or not 0 <= mode < len(QUEUE_EVENTS):
+                raise Fail(400, "bad_request", "No such Quick Match mode.")
+            k = queue_event_key(x)
+        if k not in keys:
+            keys.append(k)
+    ranked = kinds == {True}
+    if ranked:
+        keys.sort(key=lambda k: LADDERS.index(k[2]))
+    return keys, ranked
 
 
 def queue_cancel(acc):
@@ -11786,6 +11869,316 @@ def social_self_test():  # noqa: C901
     return 1 if fails else 0
 
 
+def matchmaking_self_test():  # noqa: C901
+    """Round MM (HUB.md 57): several searches at once (POST /v1/queue `picks`), made-up riders only, with faked
+    clocks and a stand-in for the race server's start. Ranked: two picks, one matches and the rider leaves the other
+    in the same step (no second Match found); both able to match in the same tick (one match; the other queue keeps
+    its rider); Cancel leaves every queue; a call-off puts each rider back in all its picks; other picks re-search,
+    the same ones keep the search. Refused (400): a mixed list, an empty one, nine picks, an unknown ladder, a mode
+    out of range. A party of 2: ranked picks with Showoff 409 party, Race alone a duo; a member's 409; casual picks
+    with Showoff 409 party, Race + Jam one entry for both. Quick Match picks: a match takes the group out of every
+    queue, the found status names the pick; the same tick on two keys makes one match. queue.status's picks rows,
+    presence's picks; old single-pick clients unchanged (the old fields, a single search matching a multi-pick
+    searcher, the old switch rules)."""
+    global S, RECORDS, RM
+    import io
+    import types
+    S = State()
+    saved = (ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.rate, ARGS.social, ARGS.lobby_max, ARGS.crash_dir,
+             ARGS.ai_fill, ARGS.member_timeout, ARGS.exe, ARGS.runs, ARGS.vote, ARGS.showoff, ARGS.track, ARGS.preset,
+             ARGS.test_force_event, ARGS.ranked_level, RECORDS, RM, dict(SERVER_KEYS))
+    tmp = tempfile.mkdtemp(prefix="ssx3_mm_test_")
+    ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.social, ARGS.crash_dir = None, "", "", False, "on", ""
+    ARGS.rate, ARGS.lobby_max, ARGS.ai_fill, ARGS.member_timeout, ARGS.vote = (1000.0, 1000.0), 6, 60.0, 30.0, 20.0
+    ARGS.exe, ARGS.runs, ARGS.showoff, ARGS.track, ARGS.preset = "", os.path.join(tmp, "runs"), None, None, ""
+    ARGS.test_force_event, ARGS.ranked_level = None, 0
+    os.makedirs(ARGS.runs, exist_ok=True)
+    SERVER_KEYS.clear()
+    SERVER_KEYS.update({"ol1a": True, "jam": True, "jam_two": False, "ubers": False, "tracks": False, "dropin": False,
+                        "dropin_heats": False, "min_humans": True, "builds": set()})
+    RECORDS, RM = None, RankedMem()
+    RM.gate = 1
+    out, real, real_time, real_mono = io.StringIO(), sys.stdout, time.time, time.monotonic
+    wall, mono = [float(FIXTURE_T0)], [9000.0]
+    fails, started, checks = [], [], [0]
+    real_start, real_check = start_race, ranked_check
+
+    def check(what, cond):
+        checks[0] += 1
+        if not cond:
+            fails.append(what)
+
+    def mk(name, i):
+        a = Account(987660001 + i, name, "email")
+        a.name_set, a.created = True, wall[0]
+        a.events = queue.Queue()
+        S.accounts[a.id] = a
+        return a
+
+    def call(acc, method, path, body=None):
+        try:
+            with LOCK:
+                obj = route(method, path, acc, dict(body or {}))
+            st = 200
+        except Fail as f:
+            st, obj = f.status, dict(f.extra, error=f.word, message=f.message)
+        return st, obj
+
+    def drain(acc):
+        got = []
+        while acc.events is not None and not acc.events.empty():
+            got.append(acc.events.get())
+        return got
+
+    def founds(acc):
+        return [d["queue"] for k, d in drain(acc) if k == "queue.status" and d["queue"]["state"] == "found"]
+
+    def qstep():
+        with LOCK:
+            queue_step()
+
+    def fake_check(acc, ladder):                # (no records here: ranked's own checks are R2's suite's)
+        if ladder not in LADDERS:
+            raise Fail(400, "bad_request", "ranked: race or showoff.")
+        if acc.banned:
+            raise Fail(403, "locked", "Ranked opens at level 1.")
+
+    def fake_start(humans, track, lobby, rules=None, ranked="", duos=()):
+        r = Race(humans, track, lobby, rules, ranked, duos)
+        r.state = "racing"
+        r.dir = os.path.join(tmp, f"race{r.id}")
+        os.makedirs(r.dir, exist_ok=True)
+        r.log_path = os.path.join(r.dir, "server.log")
+        open(r.log_path, "w").close()
+        r.joined = {}
+        S.races[r.id] = r
+        for a in humans:
+            a.race = r
+        started.append(r)
+        return r
+
+    def reset():
+        with LOCK:
+            S.queue.clear()
+            S.parties.clear()
+            S.social_invites.clear()
+            S.invite_cooldowns.clear()
+            S.invite_sent.clear()
+            for a in S.accounts.values():
+                a.party, a.ticket, a.race, a.ranked_mate, a.lobby = None, None, None, None, None
+                a.busy, a.party_boot = ("", 0.0), False
+        started.clear()
+        for a in S.accounts.values():
+            drain(a)
+
+    def rows_ok():
+        rows = [e[0] for e in S.queue]
+        return len({a.id for a in rows}) == len(rows) and all(bool(a.ticket) == any(x is a for x in rows)
+                                                              for a in S.accounts.values())
+
+    def in_queue(a, key):
+        return any(x is a and key in qkeys(x) for x, _ in S.queue)
+
+    RR, RS = ("ranked", "", "race"), ("ranked", "", "showoff")
+    BOTH = {"picks": [{"ranked": "race"}, {"ranked": "showoff"}]}
+    accs = [mk(f"Mm{c}", i) for i, c in enumerate("ABCDEFGHIJ")]
+    A, B, C, D, E, F, G, H, I, J = accs
+    sys.stdout = out
+    time.time, time.monotonic = (lambda: wall[0]), (lambda: mono[0])
+    globals()["start_race"], globals()["ranked_check"] = fake_start, fake_check
+    try:
+        # 1. two ranked picks: Showoff pairs A with B; A leaves the Race queue in the same step (C, D stay)
+        st, r = call(A, "POST", "/v1/queue", BOTH)
+        rows = r.get("queue", {}).get("picks", [])
+        check(f"two ranked picks: one search, a row each ({st}, {rows})", st == 200 and qkeys(A) == [RR, RS]
+              and [x.get("ranked") for x in rows] == ["race", "showoff"] and r["queue"]["ranked"] == "race"
+              and all(x["needed"] == RANKED_SIZE[x["ranked"]] for x in rows) and len(S.queue) == 1)
+        call(C, "POST", "/v1/queue", {"ranked": "race"})        # old single-pick clients
+        call(D, "POST", "/v1/queue", {"ranked": "race"})
+        qstep()
+        check("Race alone (3 riders, under a minute) and Showoff alone (A): nothing yet",
+              not started and len(S.queue) == 3)
+        drain(A)
+        call(B, "POST", "/v1/queue", {"ranked": "showoff"})
+        qstep()
+        fa = founds(A)
+        check(f"the Showoff pair forms: A and B; A out of the Race queue too ({[x.humans for x in started]})",
+              len(started) == 1 and set(started[0].humans) == {A, B} and started[0].ranked == "showoff"
+              and not A.ticket and not in_queue(A, RR) and in_queue(C, RR) and in_queue(D, RR) and rows_ok())
+        check(f"A hears one Match found, naming Showoff ({fa})", len(fa) == 1 and fa[0].get("pick") == {"ranked":
+                                                                                                    "showoff"})
+        mono[0] += 61
+        qstep()
+        check("a minute on: the Race queue (C, D) can't start without A; A hears nothing more",
+              len(started) == 1 and not founds(A) and len(S.queue) == 2)
+        # 2. both able to match in the same tick: one match (Race first), B stays in the Showoff queue
+        reset()
+        for x in (A, C, D):
+            call(x, "POST", "/v1/queue", BOTH if x is A else {"ranked": "race"})
+        qstep()
+        mono[0] += 61
+        call(B, "POST", "/v1/queue", {"ranked": "showoff"})
+        drain(A)
+        qstep()
+        fa = founds(A)
+        check(f"the same tick: Race (A, C, D after a minute) and Showoff (A, B) both could: one match ("
+              f"{[(sorted(a.name for a in x.humans), x.ranked) for x in started]})",
+              len(started) == 1 and set(started[0].humans) == {A, C, D} and started[0].ranked == "race"
+              and len(fa) == 1 and fa[0].get("pick") == {"ranked": "race"} and B.ticket and in_queue(B, RS)
+              and not A.ticket and rows_ok())
+        qstep()
+        check("the next tick: B alone stays searching, no second match for A", len(started) == 1 and B.ticket
+              and not founds(A))
+        # 3. a call-off: back in all its picks (A Race and Showoff, C and D Race), at the front
+        r1 = started[0]
+        r1.no_shows = set()
+        with LOCK:
+            ranked_after(r1, "called_off")
+        check(f"a call-off: each back in all its picks ({[(a.name, qkeys(a)) for a, _ in S.queue]})",
+              qkeys(A) == [RR, RS] and qkeys(C) == [RR] and A.ticket and C.ticket and D.ticket
+              and S.queue[-1][0] is B and rows_ok())
+        # 4. Cancel leaves every queue
+        st, r = call(A, "DELETE", "/v1/queue")
+        check("Cancel: out of both queues", st == 200 and r["queue"]["state"] == "idle" and not A.ticket
+              and not in_queue(A, RR) and not in_queue(A, RS) and rows_ok())
+        # 5. other picks re-search; the same ones (any order) keep the search
+        reset()
+        call(A, "POST", "/v1/queue", {"picks": [{"ranked": "race"}]})
+        t1 = A.ticket
+        mono[0] += 5
+        call(A, "POST", "/v1/queue", BOTH)
+        t2 = A.ticket
+        st, r = call(A, "POST", "/v1/queue", {"picks": [{"ranked": "showoff"}, {"ranked": "race"}]})
+        check(f"other picks: a new search; the same picks: kept ({t1}, {t2}, {A.ticket})", t1 and t2 and t1 != t2
+              and A.ticket == t2 and qkeys(A) == [RR, RS] and r["queue"]["elapsed_ms"] == 0 and len(S.queue) == 1)
+        # 6. refusals
+        reset()
+        bad = [{"picks": [{"ranked": "race"}, {"mode": 0}]}, {"picks": []}, {"picks": [{"mode": 0}] * 9},
+               {"picks": [{"ranked": "duo"}]}, {"picks": [{"mode": 7}]}, {"picks": [{"mode": -1}]},
+               {"picks": "race"}]
+        got = [call(A, "POST", "/v1/queue", b)[:2] for b in bad]
+        check(f"refused: mixed, empty, nine, an unknown ladder, modes out of range, not a list ({got})",
+              all(s == 400 and o["error"] == "bad_request" for s, o in got) and not A.ticket and not S.queue
+              and "together" in got[0][1]["message"])
+        # 7. Quick Match picks: a Showoff pair with an old client; A leaves its Race and Jam queues
+        reset()
+        QUEUE_RNG.seed(7)
+        st, r = call(A, "POST", "/v1/queue", {"picks": [{"mode": 0}, {"mode": 1, "format": "jam"},
+                                                        {"mode": 2, "format": "showoff"}]})
+        rows = r["queue"].get("picks", [])
+        check(f"three casual picks: one entry, three rows ({rows})", st == 200 and len(rows) == 3
+              and set(qkeys(A)) == {("race", "", ""), ("slopestyle", "jam", ""), ("bigair", "showoff", "")}
+              and {(x["mode"], x["format"]) for x in rows} == {(0, ""), (1, "jam"), (2, "showoff")}
+              and all("found" in x and "needed" in x for x in rows) and len(S.queue) == 1)
+        call(C, "POST", "/v1/queue", {"mode": 0})
+        st, r = call(B, "POST", "/v1/queue", {"mode": 2, "format": "showoff"})
+        check(f"an old client's single search: the old fields and one row ({r['queue']})", st == 200
+              and r["queue"]["state"] == "searching" and r["queue"]["needed"] == 2 and "members" in r["queue"]
+              and len(r["queue"]["picks"]) == 1 and r["queue"]["picks"][0]["format"] == "showoff")
+        drain(A)
+        qstep()
+        fa = founds(A)
+        check(f"the Showoff key pairs A (three picks) with B (one): A out of Race and Jam, C stays ("
+              f"{[(sorted(a.name for a in x.humans), x.track.get('format')) for x in started]}, {fa})",
+              len(started) == 1 and set(started[0].humans) == {A, B} and started[0].track.get("format") == "showoff"
+              and not A.ticket and not in_queue(A, ("race", "", "")) and in_queue(C, ("race", "", ""))
+              and len(fa) == 1 and fa[0].get("pick") == {"mode": 2, "event": "bigair", "format": "showoff"}
+              and rows_ok())
+        # 8. Quick Match, the same tick on two keys: one match
+        reset()
+        call(A, "POST", "/v1/queue", {"picks": [{"mode": 0}, {"mode": 1, "format": "jam"}]})
+        call(B, "POST", "/v1/queue", {"mode": 1, "format": "jam"})
+        for x in (C, D):
+            call(x, "POST", "/v1/queue", {"mode": 0})
+        mono[0] += 61
+        drain(A)
+        qstep()
+        fa = founds(A)
+        check(f"Race (A, C, D + AI) and Jam (A, B) due together: one match ({len(started)}, {fa})",
+              len(started) == 1 and A in started[0].humans and len(fa) == 1 and not A.ticket and rows_ok())
+        qstep()
+        check("and A is never in a second one", sum(A in x.humans for x in started) == 1 and rows_ok())
+        # 9. presence: a friend sees the casual picks; a ranked search none
+        reset()
+        with LOCK:
+            friends_make(A, E)
+        call(A, "POST", "/v1/queue", {"picks": [{"mode": 0}, {"mode": 3, "format": "jam"}]})
+        pr = next(f["presence"] for f in call(E, "GET", "/v1/friends")[1]["social"]["friends"] if f["name"] == "MmA")
+        check(f"presence: searching with both picks ({pr})", pr["state"] == "searching"
+              and len(pr.get("picks", [])) == 2 and {(x["event"], x["format"]) for x in pr["picks"]}
+              == {("race", ""), ("superpipe", "jam")})
+        call(A, "POST", "/v1/queue", BOTH)
+        pr = next(f["presence"] for f in call(E, "GET", "/v1/friends")[1]["social"]["friends"] if f["name"] == "MmA")
+        check(f"presence: a ranked search shows no picks ({pr})", pr["state"] == "searching" and "picks" not in pr
+              and pr["event"] == "")
+        # 10. a party of 2: Showoff among ranked picks refused, Race a duo; casual picks with Showoff refused
+        reset()
+        with LOCK:
+            friends_make(F, G)
+        call(F, "POST", "/v1/party/invite", {"name": "MmG"})
+        inv = call(G, "GET", "/v1/friends")[1]["social"]["invites"]
+        call(G, "POST", f"/v1/invites/{inv[0]['id'] if inv else 'NOPE'}/accept")
+        check("a party of 2", F.party is not None and F.party is G.party and F.party.size() == 2)
+        s1 = call(F, "POST", "/v1/queue", BOTH)
+        s2 = call(G, "POST", "/v1/queue", {"picks": [{"ranked": "race"}]})
+        s3 = call(F, "POST", "/v1/queue", {"picks": [{"ranked": "race"}]})
+        check(f"party ranked picks: Showoff 409 party, a member 409 party, Race a duo ({s1[0]}, {s2[0]}, {s3[0]})",
+              s1[0] == 409 and s1[1]["error"] == "party" and "solo" in s1[1]["message"] and s2[0] == 409
+              and s3[0] == 200 and F.ticket and F.ticket == G.ticket and F.ranked_mate is G and qkeys(G) == [RR]
+              and s3[1]["queue"]["duo"] is True and rows_ok())
+        s4 = call(F, "POST", "/v1/queue", {"picks": [{"mode": 0}, {"mode": 1, "format": "showoff"}]})
+        check(f"party casual picks with Showoff: 409 party ({s4[0]}); the duo's search stays", s4[0] == 409
+              and s4[1]["error"] == "party" and F.ticket == G.ticket and F.ticket)
+        s5 = call(F, "POST", "/v1/queue", {"picks": [{"mode": 0}, {"mode": 2, "format": "jam"}]})
+        check(f"party Race + Jam: one entry, both picks for both ({s5[0]})", s5[0] == 200 and F.ticket == G.ticket
+              and set(qkeys(F)) == set(qkeys(G)) == {("race", "", ""), ("bigair", "jam", "")}
+              and len(s5[1]["queue"]["picks"]) == 2 and rows_ok())
+        # 11. the old switch rules: an old client's ranked search from Quick Match, and back
+        reset()
+        call(H, "POST", "/v1/queue", {"mode": 0})
+        th = H.ticket
+        call(H, "POST", "/v1/queue", {"mode": 1, "format": "jam"})
+        k1 = list(qkeys(H))
+        call(H, "POST", "/v1/queue", {"ranked": "race"})
+        k2, t2 = list(qkeys(H)), H.ticket
+        call(H, "POST", "/v1/queue", {"mode": 0})
+        check(f"old clients: a second Quick Match keeps the first ({k1}); ranked replaces it ({k2}); and back",
+              k1 == [("race", "", "")] and H.ticket and k2 == [RR] and t2 != th and qkeys(H) == [("race", "", "")]
+              and rows_ok())
+        # 12. the ranked queue behind --ranked-queue (off by default since the user's merge): the real check refuses
+        reset()
+        ARGS.ranked_queue = False
+        try:
+            real_check(H, "race")
+            off = None
+        except Fail as e:
+            off = (e.status, e.word)
+        s6 = call(H, "POST", "/v1/queue", {"picks": [{"mode": 0}, {"mode": 2, "format": "jam"}]})
+        check(f"--ranked-queue off: a ranked search 503 no_ranked ({off}); Quick Match picks still search ({s6[0]})",
+              off == (503, "no_ranked") and s6[0] == 200 and len(qkeys(H)) == 2)
+        ARGS.ranked_queue = True
+    finally:
+        ARGS.ranked_queue = True
+        sys.stdout = real
+        time.time, time.monotonic = real_time, real_mono
+        globals()["start_race"], globals()["ranked_check"] = real_start, real_check
+        (ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.rate, ARGS.social, ARGS.lobby_max, ARGS.crash_dir,
+         ARGS.ai_fill, ARGS.member_timeout, ARGS.exe, ARGS.runs, ARGS.vote, ARGS.showoff, ARGS.track, ARGS.preset,
+         ARGS.test_force_event, ARGS.ranked_level, RECORDS, RM, sk) = saved
+        SERVER_KEYS.clear()
+        SERVER_KEYS.update(sk)
+        shutil.rmtree(tmp, ignore_errors=True)
+    for f in fails:
+        print("matchmaking self-test FAILED:", f)
+    if fails:
+        print(out.getvalue()[-3000:])
+    print(f"matchmaking self-test: {'OK' if not fails else 'FAILED'} ({checks[0]} checks: two ranked picks, one "
+          "matching; both due in one tick; Cancel; a call-off back in all picks; picks changed and kept; refusals; "
+          "Quick Match picks with an old client; a party of 2's Showoff refused and Race as a duo; presence's picks; "
+          "old switch rules; the ranked queue off)")
+    return 1 if fails else 0
+
+
 def party_self_test():  # noqa: C901
     """Round S2 (SOCIAL.md v2 section 9's S2 row): parties, invites and ranked duos, made-up riders only, on temporary
     files with faked wall and monotonic clocks and a stand-in for the race server's start. Invites (accept, decline,
@@ -12010,8 +12403,8 @@ def party_self_test():  # noqa: C901
                 if pt is None or any(a.party is not pt for a in grp) or {a.id for a in grp} != {a.id for a in
                                                                                              pt.accs()}:
                     bad.append(f"entry {t}: not one whole party ({[a.name for a in grp]})")
-                if grp[0].queue_key[2] and (len(grp) != 2 or grp[0].queue_key[2] != "race"):
-                    bad.append(f"entry {t}: a ranked group of {len(grp)} on {grp[0].queue_key[2]}")
+                if grp[0].queue_key[2] and (len(grp) != 2 or qladders(grp[0]) != ["race"]):
+                    bad.append(f"entry {t}: a ranked group of {len(grp)} on {qladders(grp[0])}")
         for pt in S.parties.values():
             if pt.size() >= 2 and any(a.ticket for a in pt.accs()) and len({a.ticket for a in pt.accs()}) != 1:
                 bad.append(f"party {pt.id}: only part of it searching")
@@ -13060,14 +13453,46 @@ def party_self_test():  # noqa: C901
 
 # ---- quick match -----------------------------------------------------------------------------------------------------
 
+def qkeys(a):
+    """Round MM (HUB.md 57): the queue keys A's search waits in (Account.queue_keys; a stand-in's queue_key)."""
+    return getattr(a, "queue_keys", None) or [a.queue_key]
+
+
+def qladders(a):
+    """Round MM: the ranked ladders A's search waits on ([]: a Quick Match search)."""
+    return [k[2] for k in qkeys(a) if k[2]]
+
+
+def pick_json(key):
+    """Round MM: a queue key as queue.status and presence name it: {"ranked": LADDER}, or {"mode": N (the client's
+    PcHubEventKind), "event", "format"} (Quick Match's)."""
+    if key[2]:
+        return {"ranked": key[2]}
+    return {"mode": QUEUE_EVENTS.index(key[0]) if key[0] in QUEUE_EVENTS else 0, "event": key[0], "format": key[1]}
+
+
 def queue_json(acc):
+    """queue.status for ACC. Round MM (HUB.md 57): `picks`, one row per queue its search waits in (pick_json with its
+    own found, needed and countdowns); the old fields are the first pick's (an old client's one search)."""
     if not acc.ticket:
         return {"state": "idle", "ticket": 0, "found": 0, "needed": 6, "members": []}
-    if acc.queue_key[2]:                        # round R2: a ranked search (counts, never names)
-        return ranked_queue_json(acc)
+    keys = qkeys(acc)
+    outs = [ranked_queue_json(acc, k[2]) if k[2] else qm_queue_json(acc, k) for k in keys]
+    rows = []
+    for k, o in zip(keys, outs):
+        row = dict(pick_json(k), found=o["found"], needed=o["needed"], ai_fill_in_ms=o.get("ai_fill_in_ms", -1))
+        if k[2]:
+            row.update(window=o["window"], early_start_in_ms=o["early_start_in_ms"],
+                       unranked_offer=o["unranked_offer"])
+        rows.append(row)
+    return dict(outs[0], picks=rows)
+
+
+def qm_queue_json(acc, key):
+    """Quick Match's queue.status for ACC on KEY (round MM: one of its picks): the group its entry would start in."""
     same = [e for e in S.queue if not e[0].queue_key[2]] if ARGS.showoff is not None else \
-        [e for e in S.queue if e[0].queue_key == acc.queue_key]
-    showoff = ARGS.showoff is not None or acc.queue_key[1] == "showoff"     # round OL1b: per event and format
+        [e for e in S.queue if key in qkeys(e[0])]
+    showoff = ARGS.showoff is not None or key[1] == "showoff"     # round OL1b: per event and format
     need = 2 if showoff else 6
     # round S2 (SOCIAL.md 4.4): the group this searcher's entry would start in (first fit, its anchor's AI fill)
     groups = qm_groups(qm_units(same), need)
@@ -13075,7 +13500,7 @@ def queue_json(acc):
     entries = [e for u in mine for e in u]
     now = time.monotonic()                      # (round PT: the queue's times are monotonic)
     oldest = mine[0][0][1] if mine else now
-    left = max(0, int((oldest + ARGS.ai_fill - now) * 1000)) if acc.queue_key[0] == "race" else -1
+    left = max(0, int((oldest + ARGS.ai_fill - now) * 1000)) if key[0] == "race" else -1
     joined = next((j for a, j in S.queue if a is acc), now)
     return {"state": "searching", "ticket": acc.ticket, "found": len(entries), "needed": need,
             "elapsed_ms": int((now - joined) * 1000), "ai_fill_in_ms": -1 if showoff else left,
@@ -13137,8 +13562,9 @@ def queue_step():
     Under LOCK."""
     keys = []
     for a, _ in S.queue:
-        if a.queue_key not in keys:
-            keys.append(a.queue_key)
+        for k in qkeys(a):                  # round MM: every pick of every search (the anchor's order first)
+            if k not in keys:
+                keys.append(k)
     S.waiting = bool(keys) and at_cap()   # round AH: no race server free: everyone waits ("Waiting for a
     if not S.waiting:                     # server"), in queue order
         ranked_step()                     # round R2: the ranked queue (RANKED.md 4)
@@ -13147,7 +13573,7 @@ def queue_step():
             key = ("showoff", "showoff", "")     # round OM1a's test switch: every match a Showoff
             entries = [e for e in S.queue if not e[0].queue_key[2]]
         else:
-            entries = [(a, j) for a, j in S.queue if a.queue_key == key]
+            entries = [(a, j) for a, j in S.queue if key in qkeys(a)]
         if not entries:
             continue
         event, fmt = key[:2]
@@ -13161,10 +13587,11 @@ def queue_step():
         if not (len(rows) >= need or enough):
             continue
         group = [a for a, _ in rows]
+        # round MM: the group leaves every queue at once (each account is one row of S.queue, whatever its picks)
         S.queue = [e for e in S.queue if e[0] not in group]
         for a in group:
             a.ticket = None
-            S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found")})
+            S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found", pick=pick_json(key))})
         ai = 6 - len(group) if event == "race" else 0
         log(f"quick match ({EVENT_NAMES.get(event, 'Showoff')}{' - ' + fmt if fmt else ''}): "
             f"{', '.join(a.name for a in group)} + {ai} AI")
@@ -13452,8 +13879,13 @@ def route(method, path, acc, body):
         if acc.lobby:                           # round HL (fork issue #6): the client searches from the hub only
             drop_stale(acc, "Quick Match from the hub", keep_race=False)
         riders_of(body, acc)
-        if body.get("ranked"):                  # round R2 (RANKED.md 4.1, 4.3): {"ranked": "race" | "showoff"}
-            if acc.ticket and acc.queue_key[2] != body["ranked"]:
+        picks = body.get("picks") is not None
+        keys, ranked = queue_request(body)      # round MM (HUB.md 57): `picks`, or the old single search
+        if picks and acc.ticket and set(qkeys(acc)) != set(keys):
+            queue_cancel(acc)                   # round MM: other picks: a new search (its time restarts)
+        if ranked:                              # round R2 (RANKED.md 4.1, 4.3): {"ranked": "race" | "showoff"}
+            lads = [k[2] for k in keys] if picks else str(body["ranked"])
+            if not picks and acc.ticket and acc.queue_key[2] != body["ranked"]:
                 queue_cancel(acc)
             if body.get("duo") is not None:     # round R2: a test-only duo (--test-duos) until parties (SOCIAL.md S2)
                 if not getattr(ARGS, "test_duos", False):
@@ -13462,23 +13894,21 @@ def route(method, path, acc, body):
                              and a.events is not None), None)
                 if mate is None or mate is acc:
                     raise Fail(404, "not_found", "No such rider online.")
-                return ranked_search_group([acc, mate], str(body["ranked"]))
-            return ranked_search(acc, str(body["ranked"]))
+                return ranked_search_group([acc, mate], lads)
+            return ranked_search(acc, lads)
         if acc.ticket and acc.queue_key[2]:     # round R2: from a ranked search to Quick Match
             queue_cancel(acc)
-        try:                                    # round OL1b: the event (PcHubEventKind 0-3) and a trick format
-            event = QUEUE_EVENTS[int(body.get("mode", 0))]
-        except (ValueError, TypeError, IndexError):
-            raise Fail(400, "bad_request", "No such Quick Match mode.")
-        fmt = ("showoff" if body.get("format") == "showoff" else "jam") if event in TRICK else ""
-        if fmt == "jam" and not server_keys()["jam"] and ARGS.showoff is None:
+        if any(k[1] == "jam" for k in keys) and not server_keys()["jam"] and ARGS.showoff is None:
             raise Fail(409, "not_allowed", "Jam is not available on this race server yet: pick Showoff.")
         if not acc.ticket:
-            acc.queue_key = (event, fmt, "")
+            if len(keys) > 1:
+                QUEUE_RNG.shuffle(keys)         # round MM: a tie between picks is a fair draw
+            acc.queue_keys = keys
             acc.ticket = S.next_ticket
             S.next_ticket += 1
             S.queue.append((acc, time.monotonic()))     # (round PT: monotonic, as every time-out here)
-            log(f"queue: {acc.name} ({len(S.queue)} searching)")
+            log(f"queue: {acc.name} ({len(S.queue)} searching)" + (
+                "; picks " + ", ".join(" ".join(x for x in k[:2] if x) for k in keys) if len(keys) > 1 else ""))
         return {"queue": queue_json(acc)}
     if p == ["v1", "queue", "unranked"] and method == "POST":     # round R2: "Race unranked with them?"
         return ranked_unranked_yes(acc)
@@ -15945,6 +16375,10 @@ def main():
     ap.add_argument("--test-duos", action="store_true",
                     help="round R2 (tests only, until parties): POST /v1/queue {\"ranked\": \"race\", \"duo\": NAME} "
                          "searches as a duo with that rider")
+    ap.add_argument("--ranked-queue", action="store_true",
+                    help="round MM: the separate ranked queue (RANKED.md 4: POST /v1/queue with `ranked`, its windows, "
+                         "early start, unranked offer, duos); off by default since the user merged casual and ranked "
+                         "(every match of 2+ humans rated: round UR), kept for a future separate ranked mode")
     ap.add_argument("--ranked-level", type=int, default=0, metavar="N",
                     help="round R2: the ranked queue's level gate, stored with the open season (the alpha's 5; the "
                          "first public season's 10)")
@@ -16080,10 +16514,11 @@ def main():
     if os.environ.pop(INTERNAL_KEY, None) is not None:     # round LB2: never in an environment a race server inherits
         log(f"internal API: the environment's {INTERNAL_KEY} ignored and removed (its place: the standard input)")
     if ARGS.self_test:
+        ARGS.ranked_queue = True                # (round MM: the suites test the ranked queue; one check turns it off)
         return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test() \
             or records_self_test() or xp_self_test() or ranked_self_test() or inputlog_self_test() \
             or internal_self_test() or sandbox_self_test() or packs_self_test() or social_self_test() \
-            or party_self_test()
+            or party_self_test() or matchmaking_self_test()
     if ARGS.fixture:                            # round LB2: the website's test data
         return records_fixture(ARGS.fixture, announce=True)
     if ARGS.ranked_replay:                      # round R2: offline (the hub stopped)

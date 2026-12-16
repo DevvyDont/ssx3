@@ -3,8 +3,9 @@
 # real races (round R5C; docs/online/RANKED.md, "the end-to-end ranked check"). One hub (tools/online/hub_stub.py as
 # the alpha runs it: accounts and records on file, only EXE's build id let in, the alpha's rate limits, a race-port
 # range, the admin socket; signed in by the device flow the stub approves; --ranked-level 1, so new riders can
-# search at once), its race servers the real Linux ssx3_server SRV, and up to four game clients (EXE, hidden, null
-# graphics and audio; SSX3_HUB_TEST steps; every slot's pad forward with a jump every 5 s: release_race.sh's ride).
+# search at once; round MM: --ranked-queue, the ranked queue being off by default), its race servers the real Linux
+# ssx3_server SRV, and up to four game clients (EXE, hidden, null graphics and audio; SSX3_HUB_TEST steps; every
+# slot's pad forward with a jump every 5 s: release_race.sh's ride).
 # The made-up riders RkRider1-5. The cases, in this order (--cases picks some; each needs the ones before it):
 #
 #   race     RkRider1-3 search ranked Race, N matches back to back (--matches, default 5: placement): each a match of
@@ -95,6 +96,7 @@ python3 "$F/hub_stub.py" --port "$PORT" --exe "$SRV" --runs "$OUT/runs/$(date +%
     --ctl "$OUT/state/stub.ctl" --admin-sock "$OUT/state/admin.sock" --crash-dir "$OUT/crash" \
     --race-ports $((PORT + 100))-$((PORT + 103)) --max-races 4 --builds "$BID" --rate 50/100 --device-rate 60 \
     --auto-approve 2 --device-interval 1 --ai-fill "$FILL" --vote 15 --member-timeout 20 --ranked-level 1 \
+    --ranked-queue \
     >> "$OUT/hub.log" 2>&1 &
 HUB=$!
 sleep 2
