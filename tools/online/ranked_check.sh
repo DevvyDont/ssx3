@@ -10,14 +10,14 @@
 #
 #   qm       round UR (v3): RkRider1-3 search Quick Match (Race): one match of 3 humans + 3 AI, rated on the Race
 #            ladder (no ranked queue)
-#   jam      RkRider1-3 search Quick Match Big Air Jam: one match (its heats each rated), on the Trick ladder
+#   jam      RkRider1-3 search Quick Match Big Air Jam: one match (its heats each rated), on the Freestyle ladder
 #   lobby    RkRider1 creates a private lobby (the stub's --code), RkRider2 joins: their race is rated (Race)
 #
 #   The ranked queue's cases (v2, behind the stub's --ranked-queue):
 #
 #   race     RkRider1-3 search ranked Race, N matches back to back (--matches, default 5: placement): each a match of
 #            3 humans + 3 AI (the early start or the 60 s fill), ridden to the finish, rated, ranks at the 5th
-#   showoff  RkRider1 and RkRider2 search ranked Showoff (the Trick ladder): one match (a random trick event), rated
+#   showoff  RkRider1 and RkRider2 search ranked Showoff (the Freestyle ladder): one match (a random trick event), rated
 #   duo      RkRider4 and RkRider5 make a party (friend, accept, invite, accept) and search ranked Race as a duo with
 #            RkRider1 alone: it must not start in --wait seconds (default 200: past the 60 s fill and the 3 min
 #            unranked offer, which a group with a duo never gets); then RkRider2 searches too, with no input for its
@@ -32,7 +32,7 @@
 #            with 3, rated; RkRider1 a no-show (-20 RP once placed, its cooldown), no human in the others' XP
 #
 # Then tools/online/ranked_audit.py checks the records (every rating against ranked_sim.py, every XP line against the
-# table, the levels, the no-show's penalty), and the public reads agree with them (GET /v1/ranked/race|trick, each
+# table, the levels, the no-show's penalty), and the public reads agree with them (GET /v1/ranked/race|freestyle, each
 # rider's /v1/riders/NAME/profile ranks and level).
 #
 #   tools/online/ranked_check.sh --exe EXE --server SRV --out DIR [--port P] [--matches N] [--wait S] [--keep]
@@ -196,14 +196,14 @@ if on qm; then
         | grep -aE 'ladder race \([a-z0-9]+\): rated: ' | grep -a RkRider1 | grep -a RkRider2 | grep -aq RkRider3"
 fi
 if on jam; then
-    echo "== jam: RkRider1-3, one Quick Match Big Air Jam (v3: each heat rated on the Trick ladder)"
+    echo "== jam: RkRider1-3, one Quick Match Big Air Jam (v3: each heat rated on the Freestyle ladder)"
     t0=$(($(wc -l < "$OUT/hub.log") + 1))
     for i in 1 2 3; do client RkRider$i "signin,quickmode:2.2,quick,raced:1,sleep:6,mark"; sleep 2; done
     marks 1200 RkRider1 RkRider2 RkRider3 || echo "jam: the clients' steps did not end in time"
     stop RkRider1 RkRider2 RkRider3
     for i in 1 2 3; do check "RkRider$i: a rated Jam" count RkRider$i "$RATED_ANY" 1; done
-    check "the hub: the Jam rated on the Trick ladder" bash -c "tail -n +$t0 '$OUT/hub.log' \
-        | grep -aE 'ladder trick \([a-z0-9]+\): rated: ' | grep -a RkRider1 | grep -a RkRider2 | grep -aq RkRider3"
+    check "the hub: the Jam rated on the Freestyle ladder" bash -c "tail -n +$t0 '$OUT/hub.log' \
+        | grep -aE 'ladder freestyle \([a-z0-9]+\): rated: ' | grep -a RkRider1 | grep -a RkRider2 | grep -aq RkRider3"
 fi
 if on lobby; then
     echo "== lobby: RkRider1 creates a private lobby, RkRider2 joins; their race is rated (Race)"
@@ -240,7 +240,7 @@ if on showoff; then
     for i in 1 2; do client RkRider$i "signin,ranked:showoff,raced:1,sleep:6,toasts,profile:me,mark"; sleep 2; done
     marks 600 RkRider1 RkRider2 || echo "showoff: the clients' steps did not end in time"
     stop RkRider1 RkRider2
-    check "a ranked Showoff matched" has hub.log 'ranked (showoff|trick) \(pair\): '
+    check "a ranked Showoff matched" has hub.log 'ranked (showoff|trick|freestyle) \(pair\): '
     for i in 1 2; do check "RkRider$i: rated Showoff results" count RkRider$i "$RATED_ANY" 1; done
 fi
 if on duo; then
@@ -308,7 +308,7 @@ if on noshow; then
         | grep -aE 'ladder race \(alpha\): rated: ' | grep -av 'RkRider1 ' | grep -aq '; RkRider1: a no-show'"
     for i in 2 4 5; do check "RkRider$i: rated results" count RkRider$i "$RATED_RACE" 1; done
 fi
-ladder_rows race; ladder_rows trick
+ladder_rows race; ladder_rows freestyle
 for i in 1 2 3 4 5; do curl -s "$HUB_URL/v1/riders/RkRider$i/profile" > "$OUT/profile_RkRider$i.json"; done
 printf 'exit\n' > "$OUT/state/stub.ctl"; sleep 3
 echo "== the records (tools/online/ranked_audit.py)"
@@ -320,7 +320,7 @@ out = sys.argv[1]
 db = sqlite3.connect(os.path.join(out, "state", "results.db"))
 names = dict(db.execute("SELECT name_at_time, account_id FROM race_riders WHERE account_id IS NOT NULL"))
 bad = []
-for lad in ("race", "trick"):
+for lad in ("race", "freestyle"):
     rows = json.load(open(os.path.join(out, f"ladder_{lad}.json"))).get("rows", [])
     want = {n: rp for n, rp in db.execute(
         "SELECT rr.name_at_time, r.rp FROM ratings r JOIN (SELECT DISTINCT account_id, name_at_time FROM race_riders) "
@@ -333,7 +333,7 @@ for n, aid in names.items():
     lv = db.execute("SELECT level FROM levels WHERE account_id = ?", (aid,)).fetchone()
     if lv and p.get("level", {}).get("level") != lv[0]:
         bad.append(f"{n}: level {p.get('level')} vs {lv[0]}")
-    for lad in ("race", "trick"):
+    for lad in ("race", "freestyle"):
         r = db.execute("SELECT rp, placed, matches FROM ratings WHERE account_id = ? AND ladder = ?",
                        (aid, lad)).fetchone()
         q = p.get("ranked", {}).get(lad) or {}
@@ -344,5 +344,5 @@ for n, aid in names.items():
 print("\n".join(bad))
 sys.exit(1 if bad else 0)
 PY
-grep -aE '^  (race|trick) .*rated|^  final:|^  level:|no_show:|leave:' "$OUT/audit.txt" | cut -c1-160
+grep -aE '^  (race|freestyle) .*rated|^  final:|^  level:|no_show:|leave:' "$OUT/audit.txt" | cut -c1-160
 exit $FAIL

@@ -139,7 +139,7 @@
 # lobby: start refused: ... needs ..." line, its "Track Packs: ..." marks line and the stub's "start refused"), the
 # second, once the marks clear ("everyone has the track"), races. Every pack run checks the race's descriptor has its
 # track line and that the race's server and every client loaded that track (check_pack_race).
-# Round R3 (RANKED.md 6, HUB.md section 53): --ranked race|showoff (with --bots N and --humans N + 1: you are the only
+# Round R3 (RANKED.md 6, HUB.md section 53): --ranked race|freestyle (with --bots N and --humans N + 1: you are the only
 # game client) runs the stub with --ranked-level 1 (round MM: and --ranked-queue); the HTTP-only partners search that
 # ranked ladder (hub_bots.py --ranked) and you search it from the hub (SSX3_HUB_TEST ranked:LADDER: the Ranked
 # tile's search); then your profile and Partner1's are read (profile:me, profile:Partner1) and Partner1's profile
@@ -225,7 +225,7 @@ case $BOTS in [0-5]) ;; *) echo "$0: --bots 0-5" >&2; exit 2;; esac
 [ $PICKS = 0 ] || { [ -z "$RANKED" ] && [ "$HUMANS" = 2 ] && [ $LOBBY = 0 ]; } \
     || { echo "$0: --picks is the default Quick Match flow (2 humans, no --lobby or --ranked)" >&2; exit 2; }
 if [ -n "$RANKED" ]; then               # round R3: a ranked search, the partners HTTP-only
-    case $RANKED in race|showoff) ;; *) echo "$0: --ranked race|showoff" >&2; exit 2;; esac
+    case $RANKED in race|freestyle|showoff|trick) ;; *) echo "$0: --ranked race|freestyle" >&2; exit 2;; esac
     { [ $LOBBY = 0 ] && [ "$BOTS" -ge 1 ] && [ "$BOTS" = $((HUMANS - 1)) ]; } \
         || { echo "$0: --ranked needs --bots N and --humans N+1 (you the only game client), no --lobby" >&2; exit 2; }
 fi
@@ -484,10 +484,11 @@ EOB
         "ui: lobby: start refused: .*need|1|120|the first start refused with the marks' words"
         "lobby [A-Z0-9]*: Track Packs: everyone has the track|1|$((BOTFIX + 90))|the marks cleared (--bot-fix)"
         "${steps[@]:4}")
+    case $RANKED in showoff|trick) LADKEY=freestyle;; *) LADKEY=$RANKED;; esac   # (round LM: the client's word)
     [ -n "$RANKED" ] && steps=("${steps[@]:0:4}"   # round R3: the Ranked tile's search, the match, its results
-        "queue: ranked $([ $BOTH = 1 ] && echo '[a-z]*' || echo "${RANKED/showoff/trick}"): searching|1|120|the search"
+        "queue: ranked $([ $BOTH = 1 ] && echo '[a-z]*' || echo "$LADKEY"): searching|1|120|the search"
         "match.found [0-9]*:|1|300|the ranked match found" "race hand-off: race [0-9]* accepted|1|120|the ranked race"
-        "race.results: ranked ${RANKED/showoff/trick}: |1|$RACEWAIT|the ranked match's results"   # (URC: Trick's word)
+        "race.results: ranked $LADKEY: |1|$RACEWAIT|the ranked match's results"   # (LM: Freestyle's word)
         "SSX3_HUB_TEST: open:rider:Partner1|1|180|your profile and Partner1's read, Partner1's sheet")
     [ $toggle = 1 ] && steps+=("ui: lobby: results: the gaps to the leader|1|60|the results compared (open:gaps)"
         "ui: lobby: results: each rider's score or time|1|30|the results' own scores or times again (open:times)")
@@ -785,6 +786,7 @@ check_ranked() {
     out=$(python3 - "$r" "$RANKED" "$BOTH" <<'PY'
 import json, os, re, sys
 r, lad, both = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
+lad = "freestyle" if lad in ("showoff", "trick") else lad   # (URC; round LM: the ladder's key and the tile's word)
 def read(f):
     p = os.path.join(r, f)
     return open(p, errors="replace").read() if os.path.isfile(p) else ""
@@ -801,13 +803,13 @@ elif named:
 else:
     ok.append(f"the Play tile showed the search as counts ({tiles[-1][0]} of {tiles[-1][1]} last)")
 if both:                # round MM: both ladders at once, one match found, the other queue left in the same step
-    two = re.search(r"queue: hcyou searches ranked race \+ (?:trick|showoff)", stub)  # (URC2: v3's Trick)
+    two = re.search(r"queue: hcyou searches ranked race \+ (?:freestyle|trick|showoff)", stub)  # (LM: Freestyle)
     found = len(re.findall(r"\] match\.found \d+:", log.split("race.results:")[0]))
     if two and found == 1 and "queue: search ranked: picks 2" in log:
         ok.append("both ladders searched at once, one match found")
     else:
         bad.append(f"both ladders: {'searched' if two else 'never searched at once'}, {found} match found")
-res = re.findall(r"race\.results: ranked " + ("trick" if lad == "showoff" else lad) + r": (.*)", log)  # (URC)
+res = re.findall(r"race\.results: ranked " + lad + r": (.*)", log)  # (URC)
 if not res:
     bad.append("no ranked results line")
 elif res[-1].startswith("rated"):

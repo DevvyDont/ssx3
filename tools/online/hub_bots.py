@@ -11,7 +11,7 @@ limit (60 s, sooner on a stall) starts its slot on AUTO, so a race of six humans
     hub_bots.py --hub http://127.0.0.1:P --roles partner1,partner2 (--join CODE | --queue)
                 [--alpha --invites FILE] [--delay S] [--stop FILE]
                 [--packs DIR --tracks ROLE=all|other|none,... [--tracks-fix S]]
-                [--ranked race|trick [--matches N]]
+                [--ranked race|freestyle [--matches N]]
                 [--friends [--block A:B,...]] [--social [--lead-party N [--solo-gap S]] [--you NAME]]
 
 Round TO (HUB.md section 47): --tracks says which Track Packs tracks each bot has (PUT /v1/me/tracks, as a 0.7.0
@@ -477,9 +477,9 @@ def main():
                     "bot says it has (a bot not named: all with --packs, else none)")
     ap.add_argument("--tracks-fix", type=float, default=0, help="round TO: S seconds after its sign-in, every bot "
                     "says it has all")
-    ap.add_argument("--ranked", choices=("race", "trick", "showoff"), default="",
+    ap.add_argument("--ranked", choices=("race", "freestyle", "trick", "showoff"), default="",
                     help="round R2: search this ranked ladder, again after each match (the hub's --ranked-queue; "
-                         "round UR: trick, v2's showoff its alias)")
+                         "round LM: freestyle, 0.9.0's trick and v2's showoff its aliases)")
     ap.add_argument("--matches", type=int, default=0, help="round R2: with --ranked, stop after N rated matches")
     ap.add_argument("--gap", type=float, default=1.0, help="the seconds between the bots' starts")
     ap.add_argument("--friends", action="store_true", help="round S1: friend every other bot, accept requests, the "

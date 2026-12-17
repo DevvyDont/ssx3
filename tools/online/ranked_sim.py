@@ -70,9 +70,9 @@ class Params:
         self.max_step = 60
         self.placement = 5                  # matches before a rank shows
         self.place_k = 0.5                  # placement puts RR at the target of mu - place_k * sigma
-        self.place_cap = 1200               # ... at most Diamond III
+        self.place_cap = 1200               # ... at most Diamond I (round LM: divisions count upward)
         self.rr_per_mu = 40.0               # one division (100 RR) per 2.5 points of mu (0.3 sigma0)
-        self.mu_floor = 6.25                # Bronze III 0 RR at this mu: Gold II's middle (750 RR) at mu 25,
+        self.mu_floor = 6.25                # Bronze I 0 RR at this mu: Gold II's middle (750 RR) at mu 25,
                                             # Champion (1500) at 43.75 = 25 + 2.25 sigma0
         self.champ_opp = 8                  # Champion shows only with this many distinct rated opponents ...
         self.champ_matches = 20             # ... and this many rated matches in the season (v2: the review's S2)
@@ -161,11 +161,11 @@ def label(rr):
     if rr >= CHAMPION_RR:
         return "Champion"
     d = int(rr) // 100
-    return f"{TIERS[d // 3]} {['III', 'II', 'I'][d % 3]}"
+    return f"{TIERS[d // 3]} {['I', 'II', 'III'][d % 3]}"
 
 
 def division(rr):
-    """0 (Bronze III) .. 14 (Diamond I), 15 Champion."""
+    """0 (Bronze I) .. 14 (Diamond III), 15 Champion."""
     return min(15, max(0, int(rr) // 100))
 
 
@@ -224,7 +224,7 @@ class Ladder:
 
 def shown_rr(x, p):
     """The RR the rank shows: Champion (1500 and up) only past its gate (champ_opp distinct opponents and
-    champ_matches matches this season); below the gate the rank stops at Diamond I (1499)."""
+    champ_matches matches this season); below the gate the rank stops at Diamond III (1499)."""
     if x.rr >= CHAMPION_RR and (len(x.opp) < p.champ_opp or x.matches < p.champ_matches):
         return CHAMPION_RR - 1.0
     return x.rr
@@ -624,18 +624,18 @@ def cmd_self_test(_args):
     s = place_scores([1, 2, 2])
     check("place score, a tie for 2nd of 3", s[1], -0.5)
     check("target: mu 25 -> Gold II's middle", target(25.0, 0.0, p), 750.0)
-    ok = label(750) == "Gold II" and label(1499) == "Diamond I" and label(0) == "Bronze III" and label(1500) == \
+    ok = label(750) == "Gold II" and label(1499) == "Diamond III" and label(0) == "Bronze I" and label(1500) == \
         "Champion"
     fails += not ok
-    print(f"- {'ok  ' if ok else 'FAIL'} labels: Bronze III .. Diamond I, Champion")
-    # Champion's gate: 1600 RP with 2 opponents shows Diamond I; with 8 opponents and 20 matches, Champion
+    print(f"- {'ok  ' if ok else 'FAIL'} labels: Bronze I .. Diamond III, Champion")
+    # Champion's gate: 1600 RP with 2 opponents shows Diamond III; with 8 opponents and 20 matches, Champion
     x = Ladder(Params())
     x.rr, x.matches, x.opp = 1600.0, 30, {1, 2}
-    ok = label(shown_rr(x, Params())) == "Diamond I"
+    ok = label(shown_rr(x, Params())) == "Diamond III"
     x.opp = set(range(8))
     ok = ok and label(shown_rr(x, Params())) == "Champion"
     fails += not ok
-    print(f"- {'ok  ' if ok else 'FAIL'} Champion's gate: 2 opponents -> Diamond I; 8 opponents, 30 matches -> "
+    print(f"- {'ok  ' if ok else 'FAIL'} Champion's gate: 2 opponents -> Diamond III; 8 opponents, 30 matches -> "
           "Champion")
     # v3 (RANKED.md 19.2): the lobby guard's mask and the gap rule
     pb = Params()
@@ -1042,7 +1042,7 @@ def cmd_alpha(args):
     out("")
     out("Honest rows: A's true skill G spreads above B's, C half a spread below B. 'Let A win': every Race A first, B "
         "and C taking turns at 2nd; every Showoff A against B or C, A winning. 1500 RP is where Champion starts; "
-        f"its gate ({p.champ_opp} distinct opponents) can't open in a 3-rider ladder, so the rank shows Diamond I at "
+        f"its gate ({p.champ_opp} distinct opponents) can't open in a 3-rider ladder, so the rank shows Diamond III at "
         "most.")
     out("")
     out("| Ladder | Scenario | A wins | A's RP at 20 / 40 / 80 | runs where A passes 1500 RP by match 80 | at match "
