@@ -19,6 +19,12 @@ int PcNetPodiumFrame(struct cGame* game);
 int PcNetPodiumOn(void);
 
 /**
+ * Round RP1: skips the podium playing now (the replay viewer's Cross: the game itself gets no input there, so its own
+ * "Press X to skip" never sees one). No-op otherwise.
+ */
+void PcNetPodiumSkip(void);
+
+/**
  * Round PQ: the AI tick of this race's podium queue (the finish line's end-of-event sequence, its first call), or -1
  * (none yet), kept outside the rollback set: pc/net/rollback.cpp's log of a correction that came after the ring ended
  * names it (docs/online/ROLLBACK.md section 17).

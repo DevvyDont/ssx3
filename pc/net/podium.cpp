@@ -440,6 +440,14 @@ extern "C" int PcHook_net_podium(struct cSSXScriptEngine* engine)
     return 1;
 }
 
+extern "C" void PcNetPodiumSkip(void)
+{
+    if (sPod.playing && !sPod.ended && sPod.race == PcRaceNumber()) {
+        ScriptEngine->SkipNISListScripts(keNISList_Main, 1, 0);
+        HostLog("podium", "race %d: skipped (the replay viewer's press)", sPod.race);
+    }
+}
+
 extern "C" int PcNetPodiumFrame(struct cGame* game)
 {
     if (!game || !sPod.race || sPod.race != PcRaceNumber() || sPod.ended)

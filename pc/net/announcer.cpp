@@ -32,7 +32,7 @@
 // switched its view to another rider (PcNetSpectateStarted: to the race's end, the view back on the local rider
 // included, so no switch ever speaks). A refused 8388 is as a played one for its trigger (SpeakPAPlace returns true:
 // the trigger instance plays nothing more while the camera stays in the spot). The riders' own lines, the DJ and the
-// arcade voice are untouched; offline games (no descriptor) keep the PS2's rules.
+// arcade voice are untouched; offline games (no descriptor) keep the PS2's rules. Round RP1: none in a replay either.
 //
 // Tests: SSX3_SPEECH_TRACE=1 logs every speech request ("[speech] request <line> by <identity> at race tick T").
 #include <stdio.h>
@@ -45,6 +45,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "race.h"
+#include "replayview.h"
 #include "spectate.h"
 
 namespace {
@@ -74,6 +75,8 @@ const char* Silence()
         return "the backcountry";
     if (PcNetSpectateStarted())
         return "spectating";
+    if (PcReplayViewOn())
+        return "a replay";          // round RP1: the camera goes from rider to rider (docs/online/REPLAYS.md 5.3)
     return 0;
 }
 

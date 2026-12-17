@@ -7,6 +7,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>        // MultiByteToWideChar (a UTF-8 path)
+#endif
 
 namespace {
 
@@ -186,8 +189,10 @@ extern "C" int PcInputLogWrite(const char* path, const PcInputLog* log, long* by
     char tmp[600];
     Text h;
     const long encN = PcInputLogEncode(log->frames, log->ticks, log->slots, NULL);
+    const int v1 = log->version == 1 && !log->motion;   // round RP1: a version 1 file (the self test's old log)
+    const int motionN = log->motion ? log->numHashes : 0;    // round RP1: version 2's motion hashes
     unsigned char* enc = (unsigned char*)malloc((size_t)encN + 1);
-    unsigned char* hb = (unsigned char*)calloc((size_t)log->numHashes + 1, 8);
+    unsigned char* hb = (unsigned char*)calloc((size_t)(log->numHashes + motionN) + 1, 8);
     FILE* f;
     int ok;
     if (!enc || !hb) {
@@ -197,17 +202,19 @@ extern "C" int PcInputLogWrite(const char* path, const PcInputLog* log, long* by
         return 0;
     }
     PcInputLogEncode(log->frames, log->ticks, log->slots, enc);
-    for (int k = 0; k < log->numHashes; k++) {
+    for (int k = 0; k < log->numHashes + motionN; k++) {
+        const uint64_t v = k < log->numHashes ? log->hashes[k] : log->motion[k - log->numHashes];
         for (int b = 0; b < 8; b++) {
-            hb[8 * k + b] = (unsigned char)(log->hashes[k] >> (8 * b));
+            hb[8 * k + b] = (unsigned char)(v >> (8 * b));
         }
     }
+    const long hbN = 8L * (log->numHashes + motionN);
     uint64_t sum = PcInputLogFnv64(log->desc, log->descLen, kFnvBasis);
     sum = PcInputLogFnv64(enc, encN, sum);
-    sum = PcInputLogFnv64(hb, 8L * log->numHashes, sum);
+    sum = PcInputLogFnv64(hb, hbN, sum);
     h.n = 0;
     Add(&h, "ssx3inputlog %d\nbuild %s\nbuild_id %08x\ndata %08x\ntables %08x\nepoch %s\nslots %d\nticks %d\nheats %d",
-        kPcInputLogVersion, log->build[0] ? log->build : "-", log->buildId, log->dataHash, log->tablesHash,
+        v1 ? 1 : kPcInputLogVersion, log->build[0] ? log->build : "-", log->buildId, log->dataHash, log->tablesHash,
         log->epoch[0] ? log->epoch : "-", log->slots, log->ticks, log->heats);
     for (int i = 0; i < log->heats && i < kPcInputLogHeats; i++) {
         Add(&h, " %d", log->heatFirst[i]);
@@ -217,12 +224,15 @@ extern "C" int PcInputLogWrite(const char* path, const PcInputLog* log, long* by
         const PcInputLogFinish* x = &log->finish[i];
         Add(&h, "finish %d %d %d %d\n", x->heat, x->slot, x->tick, x->bot);
     }
-    Add(&h, "hash_every %d\nhashes %d\ndesc %d\nframes %ld\nsum %016llx\n.\n", log->hashEvery, log->numHashes,
-        log->descLen, encN, (unsigned long long)sum);
+    Add(&h, "hash_every %d\nhashes %d\n", log->hashEvery, log->numHashes);
+    if (!v1) {
+        Add(&h, "hash_version %d %d\nmotion %d\n", log->hashVersion, log->motionVersion, motionN);
+    }
+    Add(&h, "desc %d\nframes %ld\nsum %016llx\n.\n", log->descLen, encN, (unsigned long long)sum);
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     f = h.n < (int)sizeof h.buf ? fopen(tmp, "wb") : NULL;
     ok = f && Put(f, h.buf, (size_t)h.n) && Put(f, log->desc, (size_t)log->descLen) && Put(f, enc, (size_t)encN)
-         && Put(f, hb, 8 * (size_t)log->numHashes);
+         && Put(f, hb, (size_t)hbN);
     ok = f && fclose(f) == 0 && ok;
     free(enc);
     free(hb);
@@ -232,7 +242,7 @@ extern "C" int PcInputLogWrite(const char* path, const PcInputLog* log, long* by
         return 0;
     }
     if (bytes) {
-        *bytes = h.n + log->descLen + encN + 8L * log->numHashes;
+        *bytes = h.n + log->descLen + encN + hbN;
     }
     return 1;
 }
@@ -240,17 +250,30 @@ extern "C" int PcInputLogWrite(const char* path, const PcInputLog* log, long* by
 extern "C" void PcInputLogFree(PcInputLog* log)
 {
     free(log->hashes);
+    free(log->motion);
     free(log->desc);
     free(log->frames);
     memset(log, 0, sizeof *log);
 }
 
+/** Round RP1: opens UTF-8 path @p path for reading (Windows: _wfopen; a replay's file can sit in a user's folder). */
+static FILE* OpenRead(const char* path)
+{
+#ifdef _WIN32
+    wchar_t w[1024];
+    if (MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 1024) > 0) {
+        return _wfopen(w, L"rb");
+    }
+#endif
+    return fopen(path, "rb");
+}
+
 extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int errSize)
 {
-    FILE* f = fopen(path, "rb");
+    FILE* f = OpenRead(path);
     char line[256];
     long encN = -1;
-    int version = -1, hashes = -1, descN = -1, ok = 1;
+    int version = -1, hashes = -1, descN = -1, motionN = 0, ok = 1;
     unsigned long long sum = 0;
     unsigned char* enc = NULL;
     unsigned char* hb = NULL;
@@ -305,6 +328,10 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
             ok = sscanf(line + m, "%d", &log->hashEvery) == 1 && log->hashEvery > 0;
         } else if (!strcmp(key, "hashes")) {
             ok = sscanf(line + m, "%d", &hashes) == 1 && hashes >= 0 && hashes <= 4000000;
+        } else if (!strcmp(key, "hash_version")) {
+            ok = sscanf(line + m, "%d %d", &log->hashVersion, &log->motionVersion) == 2;    // round RP1 (version 2)
+        } else if (!strcmp(key, "motion")) {
+            ok = sscanf(line + m, "%d", &motionN) == 1 && motionN >= 0 && motionN <= 4000000;
         } else if (!strcmp(key, "desc")) {
             ok = sscanf(line + m, "%d", &descN) == 1 && descN >= 0 && descN < kNetMaxDesc;
         } else if (!strcmp(key, "frames")) {
@@ -313,11 +340,19 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
             ok = sscanf(line + m, "%llx", &sum) == 1;
         }                           // (an unknown key: a later version's addition, ignored)
     }
-    if (ok && version != kPcInputLogVersion) {
-        snprintf(err, (size_t)errSize, "not an input log of version %d (%d)", kPcInputLogVersion, version);
+    if (ok && (version < kPcInputLogOldest || version > kPcInputLogVersion)) {
+        snprintf(err, (size_t)errSize, "not an input log of version %d to %d (%d)", kPcInputLogOldest,
+                 kPcInputLogVersion, version);
         fclose(f);
         return 0;
     }
+    if (ok && version < 2 && (motionN || log->hashVersion || log->motionVersion)) {
+        ok = 0;                     // (version 1 has neither: a changed header)
+    }
+    if (ok && motionN && motionN != hashes) {
+        ok = 0;                     // round RP1: a motion hash for each state hash, or none
+    }
+    log->version = version;
     if (!ok || log->slots < 0 || log->ticks < 0 || hashes < 0 || descN < 0 || encN < 0) {
         snprintf(err, (size_t)errSize, "the header is not an input log's (line \"%.60s\")", line);
         fclose(f);
@@ -327,19 +362,21 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
     log->descLen = descN;
     log->desc = (char*)calloc((size_t)descN + 1, 1);
     enc = (unsigned char*)malloc((size_t)encN + 1);
-    hb = (unsigned char*)malloc(8 * (size_t)hashes + 1);
+    hb = (unsigned char*)malloc(8 * (size_t)(hashes + motionN) + 1);
     log->hashes = (uint64_t*)calloc((size_t)hashes + 1, sizeof *log->hashes);
+    log->motion = motionN ? (uint64_t*)calloc((size_t)motionN + 1, sizeof *log->motion) : NULL;
     log->frames = (PcNetFrameRec*)calloc((size_t)log->ticks + 1, sizeof *log->frames);
-    ok = log->desc && enc && hb && log->hashes && log->frames && fread(log->desc, 1, (size_t)descN, f) == (size_t)descN
-         && fread(enc, 1, (size_t)encN, f) == (size_t)encN && fread(hb, 1, 8 * (size_t)hashes, f) == 8 * (size_t)hashes
-         && fgetc(f) == EOF;
+    const size_t hbN = 8 * (size_t)(hashes + motionN);
+    ok = log->desc && enc && hb && log->hashes && log->frames && (!motionN || log->motion)
+         && fread(log->desc, 1, (size_t)descN, f) == (size_t)descN && fread(enc, 1, (size_t)encN, f) == (size_t)encN
+         && fread(hb, 1, hbN, f) == hbN && fgetc(f) == EOF;
     fclose(f);
     if (!ok) {
         snprintf(err, (size_t)errSize, "the payload's size is not the header's (a cut or a changed file)");
     } else {
         uint64_t s = PcInputLogFnv64(log->desc, descN, kFnvBasis);
         s = PcInputLogFnv64(enc, encN, s);
-        s = PcInputLogFnv64(hb, 8L * hashes, s);
+        s = PcInputLogFnv64(hb, (long)hbN, s);
         if (s != sum) {
             ok = 0;
             snprintf(err, (size_t)errSize, "the payload's sum is %016llx, the header's %016llx: the log was changed "
@@ -350,12 +387,16 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
                      log->slots);
         }
     }
-    for (int k = 0; ok && k < hashes; k++) {
+    for (int k = 0; ok && k < hashes + motionN; k++) {
         uint64_t v = 0;
         for (int b = 7; b >= 0; b--) {
             v = (v << 8) | hb[8 * k + b];
         }
-        log->hashes[k] = v;
+        if (k < hashes) {
+            log->hashes[k] = v;
+        } else {
+            log->motion[k - hashes] = v;
+        }
     }
     free(enc);
     free(hb);

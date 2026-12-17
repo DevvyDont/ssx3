@@ -40,6 +40,15 @@ int PcNetTrackCheck(const PcRaceDesc* d, char* err, int errSize);
 int PcNetTrackReady(const PcRaceTrack* t, char* why, int whySize);
 
 /**
+ * Round RP1 (a replay of an older conversion; docs/online/REPLAYS.md 3.1, round AK's map): when this machine's
+ * conversion of @p t's course is another than @p t's hash but its pack's manifest says the conversion keeps the boards
+ * of @p t's hash (the track's "board": the boards kept across a reconversion, the ride the same or, by the user's
+ * choice, changed), @p t's hash becomes this conversion's, so the race loads it; a replay's hash check then stops it
+ * where the ride differs. @return 1 with a log line in @p note, else 0 (@p t unchanged)
+ */
+int PcNetTrackBoardKept(PcRaceTrack* t, char* note, int noteSize);
+
+/**
  * Before a descriptor race is written into the back end (pc/net/race.cpp's Submit): a Track Packs pick left over is
  * dropped and location 22 left (a descriptor race is never a pick: the standalone rules of Track Packs' single-player
  * events must not run in it).

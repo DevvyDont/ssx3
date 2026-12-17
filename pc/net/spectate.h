@@ -27,6 +27,12 @@ void PcNetSpectateTick(struct cGame* game);
 int PcNetSpectateWatched(void);
 
 /**
+ * Round RP1 (pc/net/replayview.cpp): a press of the replay viewer's: the next (@p dir 1, R1) or previous (-1, L1)
+ * rider, as this machine's L1 / R1 are (the viewer's game gets no input of its own).
+ */
+void PcNetSpectatePress(int dir);
+
+/**
  * Round ANN: 1 once this machine has switched its view to another rider in the race (or heat) under way, as of the
  * current race tick, to the race's end, whatever it watches since (the local rider's finish again included); else 0.
  * By the choices noted by tick, so a re-simulated tick answers as its first run did.

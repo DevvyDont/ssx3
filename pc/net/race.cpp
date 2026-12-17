@@ -83,6 +83,7 @@
 #include "format.h"
 #include "marathon.h"
 #include "race.h"
+#include "replayview.h"
 #include "track.h"
 #include "rollback.h"
 
@@ -384,8 +385,9 @@ void SetPadHold(int on)
     if (on == sOn)
         return;
     sOn = on;
-    PlatInputSetNeutral(on);
-    HostLog("race", "pads %s", on ? "held neutral (the load and the pre-race)" : "live");
+    PlatInputSetNeutral(on || PcReplayViewOn());    // round RP1: a replay viewer's game gets no input at all
+    HostLog("race", "pads %s", on ? "held neutral (the load and the pre-race)"
+            : PcReplayViewOn() ? "still neutral (a replay: the viewer reads the presses)" : "live");
 }
 
 /**
@@ -3273,6 +3275,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         return 0;
     if (!PcRollbackResimulating() && LeaveAsked(game))
         return 0;                   // round CF: asked in the last frame, which did not reach its end (this hook's 1)
+    if (PcReplayViewHold(game))
+        return 1;                   // round RP1: the replay viewer's pause, its stop, its end: drawn, not simulated
     PcHubLoadGameFrame(game);       // round LS: the loading screen's crossfade: the race's fade from black not drawn
     PcNetMatchMusicFrame(game);     // round HS: a song held past the local finish ends with the results
     s.skipFrame = 0;
@@ -3399,6 +3403,16 @@ extern "C" int PcHook_race_hold(struct cGame* game)
             exit(0);
         } else if (!s.leaving && ResultsSeconds() > 0 && PcNetPodiumFrame(game)) {
             // round PO: the podium plays (pc/net/podium.cpp); the results' time-out starts after it
+        } else if (!s.leaving && PcReplayViewOn()) {
+            // round RP1: a replay's own results card (pc/net/replayview.cpp), not the game's results and menus
+            const int act = PcReplayViewRaceEnd(game);
+            if (act == 1) {
+                PcNetViewerRestart();
+                LeaveToMenus(game, "the replay again");     // (the viewer loads it from the front end)
+            } else if (act == 2) {
+                HostLog("race", "the replay is left: exiting");
+                exit(0);
+            }
         } else if (!s.leaving && ResultsSeconds() > 0) {
             ResultsFrame(game);                                 // round N3D: the results, then the menus
         } else if (!s.leaving) {

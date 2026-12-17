@@ -78,6 +78,17 @@
 // standings) come out for the tool to compare with the records. A log from another build, data or tables is refused
 // ("[replay] REFUSED: ...", exit 6).
 //
+// Round RP1 (docs/online/REPLAYS.md 5, 12; pc/net/replayview.h): with SSX3_REPLAY_VIEW=1 (the game's `--replay FILE`)
+// SSX3_NET_REPLAY's log plays in the game as a replay: a "viewer", the server's input path (each tick's frame from the
+// log, the AI from the seed, no socket) with a client's presentation (PcNetIsServer 0: the camera, the HUD, the
+// nametags, the heat standings, the sound). The race and its descriptor come from the log (names from
+// SSX3_REPLAY_NAMES: names never travel in the log), loaded from the debug front end (SSX3_DEBUGFE) as a client's is;
+// any build plays it with the log's data and tables hashes and course. Every 30 ticks it checks: on the log's own
+// build the state hash, on another the motion hash (version 2), or for a version 1 log the finish crossings; at a
+// real difference the race stops there ("the race changed": pc/net/replayview.cpp's message, exit 7). The log's end
+// holds the last picture for the results card; restart loads the race again. Its pace (pause, speed, skip) is
+// pc/net/replayview.cpp's. The race server's logs are version 2: a motion hash beside each state hash.
+//
 // Round NC (docs/online/SESSION.md section 40): a client coalesces its rollbacks (CoTop / CoDefer: a correction's
 // rollback at most every k ticks, k adaptive 1-4 from the measured cost, at most one per drawn picture, and at once
 // wherever the confirmed state is needed); SSX3_NET_COALESCE=0 does every correction at once (as before), 1-4 a fixed
@@ -98,6 +109,7 @@
 #include "../../host/plat/input.h"
 #include "../../host/plat/audioout.h"
 #include "../../host/plat/perf.h"
+#include "../../host/plat/savefs.h"
 #include "../../host/plat/settings.h"
 #include "../classic.h"
 #include "nethub.h"
@@ -106,6 +118,7 @@
 #include "freeride.h"
 #include "inputlog.h"
 #include "match.h"
+#include "replayview.h"
 #include "race.h"
 #include "rollback.h"
 #include "session.h"
@@ -153,6 +166,7 @@ enum {
     kSendEarlyDefault = 1,      ///< round NC: SSX3_NET_SEND_EARLY's default (the top: a slow client a tick less deep)
     kCoverHoldMs = 250,         ///< round RJ: the screen's hold after it (pc/hub/hubload.cpp kCrossHoldMs)
     kExitReplayRefused = 6,     ///< round L4: SSX3_NET_REPLAY's log is not this server's (its build, data, tables)
+                                ///< (round RP1: a viewer's log that cannot play here)
     kReplayRate = 32            ///< round L4: a replay's vblank rate (the catch-up's)
 };
 
@@ -271,6 +285,8 @@ struct Net {
     uint64_t sampleNs;          ///< client: the newest pad sample's clock (the send delay's start; 0: sent)
     int sampledTick;            ///< client: the newest tick whose pad was sampled
     int slowUs, slowFrameUs;    ///< round NC: SSX3_NET_SLOW=US[,FRAME_US] (a test: a slow machine), per tick / frame
+    int viewer;                 ///< round RP1: a replay viewer (SSX3_REPLAY_VIEW with SSX3_NET_REPLAY): the server's
+                                ///< input path, a client's presentation (PcNetIsServer 0)
 } g;
 unsigned char sAutoShown[kNetMaxSlots];     ///< round OL4: PcNetSlotOnAuto (each human slot on the server's bot)
 
@@ -342,7 +358,30 @@ struct InputLogState {
     int gapWritten;             ///< the heat whose end was written last (the log so far, at each heat's end)
     unsigned int compared, differ;  ///< the replay's state hashes compared with the log's, and those that differ
     int firstBad;               ///< the first race tick whose hash differs (-1: none)
+    uint64_t* motion;           ///< round RP1: the server's motion hashes by tick / kNetHashEvery (0: not hashed)
+    int motionCap;
+    unsigned int motionCompared, motionDiffer;  ///< a replay's motion hashes compared with the log's, and differing
+    int anyBuild;               ///< round RP1: SSX3_NET_REPLAY_ANY_BUILD=1 (round RP2's replays check): a log of
+                                ///< another build re-runs on this server
+    int byMotion;               ///< round RP1: another build's version 2 log: its motion hashes decide (the state
+                                ///< hash's differences logged, not a MISMATCH: REPLAYS.md 3.1)
 } sLog;
+
+/** Round RP1 (docs/online/REPLAYS.md 5, 12): the replay viewer's race (pc/net/replayview.cpp: its presentation). */
+struct ViewState {
+    int slot;                   ///< the local slot: the rider the view starts on
+    int load;                   ///< the race is to be loaded (again) at the front end's next frame
+    int ended;                  ///< the log's last frame is simulated: no tick after it
+    int stopTick;               ///< the race changed at this race tick (-1: not)
+    int strict;                 ///< the log's own build: its state hashes decide
+    int motion;                 ///< another build: the log's motion hashes decide (version 2, the same definition);
+                                ///< neither: the finish crossings (a version 1 log)
+    int crossSeen;              ///< the re-run's crossings compared with the log's
+    unsigned int hashChanged;   ///< state hashes that differed where the motion hash matched (the hash, not the race)
+    int fast;                   ///< PcNetViewerFast: the fast-forward under way
+    PcRaceDesc desc;            ///< the race as loaded (the side file's names; a kept board's conversion)
+    char why[240];              ///< why the log cannot play here ("": it can)
+} sView;
 
 /**
  * Round R1 (docs/online/RANKED.md 5.2; logging only, nothing the simulation reads): the server's riding time per
@@ -699,15 +738,20 @@ void WriteInputLog(const char* when)
     L.hashEvery = kNetHashEvery;
     L.numHashes = g.lastClosed / kNetHashEvery + 1 < srv->hashCap ? g.lastClosed / kNetHashEvery + 1 : srv->hashCap;
     L.hashes = (uint64_t*)calloc((size_t)L.numHashes + 1, sizeof *L.hashes);
+    L.motion = (uint64_t*)calloc((size_t)L.numHashes + 1, sizeof *L.motion);  // round RP1: version 2
     L.frames = (PcNetFrameRec*)calloc((size_t)L.ticks + 1, sizeof *L.frames);
-    if (!L.hashes || !L.frames || !PcInputLogBlankNames(g.desc, desc, (int)sizeof desc)) {
+    if (!L.hashes || !L.motion || !L.frames || !PcInputLogBlankNames(g.desc, desc, (int)sizeof desc)) {
         fprintf(stderr, "[net] server: the input log (%s): out of memory\n", when);
         free(L.hashes);
+        free(L.motion);
         free(L.frames);
         return;
     }
+    L.hashVersion = kStateHashVersion;
+    L.motionVersion = kMotionHashVersion;
     for (int k = 0; k < L.numHashes; k++) {
         L.hashes[k] = srv->hashHave[k] ? srv->hashLog[k] : 0;
+        L.motion[k] = srv->hashHave[k] && k < sLog.motionCap ? sLog.motion[k] : 0;
     }
     for (int t = 0; t < L.ticks; t++) {
         if (srv->log[t].tick == t) {
@@ -725,22 +769,48 @@ void WriteInputLog(const char* when)
         fprintf(stderr, "[net] server: the input log (%s): %s\n", when, err);
     }
     free(L.hashes);
+    free(L.motion);
     free(L.frames);
+}
+
+/** Round RP1: the server's motion hash of race tick @p t (a check tick), kept for the input log's version 2. */
+void MotionKeep(int t, uint64_t m)
+{
+    const int k = t / kNetHashEvery;
+    if (k >= sLog.motionCap) {
+        int cap = sLog.motionCap ? sLog.motionCap : 1024;
+        while (cap <= k) {
+            cap *= 2;
+        }
+        uint64_t* p = (uint64_t*)realloc(sLog.motion, (size_t)cap * sizeof *p);
+        if (!p) {
+            return;                 // (the log then holds 0 there: not hashed)
+        }
+        memset(p + sLog.motionCap, 0, (size_t)(cap - sLog.motionCap) * sizeof *p);
+        sLog.motion = p;
+        sLog.motionCap = cap;
+    }
+    sLog.motion[k] = m;
 }
 
 /**
  * Round L4: SSX3_NET_REPLAY's start (the server's Open, its configuration made): reads the log and refuses one from
  * another build, data or tables, or another descriptor than SSX3_RACE's (the process exits, kExitReplayRefused); else
- * the server runs with no socket (g.srv holds the configuration and the slots' bot state only).
+ * the server runs with no socket (g.srv holds the configuration and the slots' bot state only). Round RP1: with
+ * SSX3_NET_REPLAY_ANY_BUILD=1 (round RP2's replays check at a release: tools/online/replays_check.py) another build's
+ * log re-runs; a version 2 log's motion hashes then decide ("[replay] MISMATCH: the motion hash ..."), a version 1
+ * log's state hashes (the checker tells a changed hash from a changed race by the crossings and results).
  */
 void ReplayOpen(const PcNetServerCfg* cfg)
 {
     PcInputLog* L = &sLog.rp;
     char err[200], why[480];
+    const char* any = getenv("SSX3_NET_REPLAY_ANY_BUILD");
     why[0] = 0;
+    sLog.anyBuild = any && *any == '1';
     if (!PcInputLogRead(sLog.replay, L, err, (int)sizeof err)) {
         snprintf(why, sizeof why, "%s: %s", sLog.replay, err);
-    } else if (L->buildId != cfg->buildId) {
+    } else if (L->buildId != cfg->buildId && !sLog.anyBuild) {
         snprintf(why, sizeof why, "the log is from build %s (id %08x); this server is build %s (id %08x)", L->build,
                  L->buildId, SSX3_BUILD_REV, cfg->buildId);
     } else if (L->dataHash != cfg->dataHash) {
@@ -773,6 +843,156 @@ void ReplayOpen(const PcNetServerCfg* cfg)
     fprintf(stderr, "[replay] %s: %d ticks of %d human slot(s), %d heat(s), %d crossing(s), %d hashes; build %s, "
             "data %08x, epoch %s\n", sLog.replay, L->ticks, L->slots, L->heats, L->numFinish, L->numHashes, L->build,
             L->dataHash, L->epoch);
+    if (L->buildId != cfg->buildId) {
+        sLog.byMotion = L->motion && L->motionVersion == kMotionHashVersion;
+        fprintf(stderr, "[replay] another build's log (SSX3_NET_REPLAY_ANY_BUILD; this server is build %s): %s\n",
+                SSX3_BUILD_REV, sLog.byMotion ? "the motion hash decides"
+                : "the state hash (no motion hash of this version in the log: version 1, or another definition)");
+    }
+}
+
+/**
+ * Round RP1: the side file's names (SSX3_REPLAY_NAMES: lines "name <slot> <text>", the descriptor's own form; names
+ * never travel in the log) after the log's descriptor in g.desc. @return the names taken
+ */
+int ViewerNames()
+{
+    const char* path = getenv("SSX3_REPLAY_NAMES");
+    FILE* f = path && *path ? (FILE*)SaveFsOpen(path, "rb") : NULL;    // (UTF-8 on Windows too)
+    char line[160];
+    int n = (int)strlen(g.desc), taken = 0;
+    if (!f) {
+        if (path && *path) {
+            fprintf(stderr, "[replay] the names' file %s cannot be read: the riders go by their slots\n", path);
+        }
+        return 0;
+    }
+    if (n > 0 && g.desc[n - 1] != '\n' && n + 1 < (int)sizeof g.desc) {
+        g.desc[n++] = '\n';
+        g.desc[n] = 0;
+    }
+    while (fgets(line, sizeof line, f)) {
+        int slot, m = 0;
+        line[strcspn(line, "\r\n")] = 0;
+        if (sscanf(line, "name %d %n", &slot, &m) != 1 || m <= 0 || slot < 0 || slot >= kNetMaxSlots || !line[m]) {
+            continue;
+        }
+        const int w = snprintf(g.desc + n, sizeof g.desc - (size_t)n, "name %d %.12s\n", slot, line + m);
+        if (w <= 0 || n + w >= (int)sizeof g.desc) {
+            g.desc[n] = 0;
+            break;
+        }
+        n += w;
+        taken++;
+    }
+    fclose(f);
+    return taken;
+}
+
+/**
+ * Round RP1: the slot the view starts on: SSX3_REPLAY_SLOT, else the human slot whose player (not the bot) crossed
+ * the finish line first in the log, else the first one a player drove, else 0.
+ */
+int ViewerSlot(const PcInputLog* L, int humans)
+{
+    const char* e = getenv("SSX3_REPLAY_SLOT");
+    if (e && *e && atoi(e) >= 0 && atoi(e) < humans) {
+        return atoi(e);
+    }
+    for (int i = 0; i < L->numFinish; i++) {
+        if (!L->finish[i].bot && L->finish[i].slot >= 0 && L->finish[i].slot < humans) {
+            return L->finish[i].slot;
+        }
+    }
+    for (int i = 0; i < humans && i < L->slots; i++) {
+        for (int t = 0; t < L->ticks; t += 30) {
+            if (!(L->frames[t].flags[i] & kNetSlotAuto)) {
+                return i;
+            }
+        }
+    }
+    return 0;
+}
+
+/**
+ * Round RP1: a viewer's start (Open's, after the data hash): reads the log and makes the race from it: its descriptor
+ * with the side file's names, its course here (a conversion that keeps the log's board: PcNetTrackBoardKept), the
+ * slot the view starts on, and what checks it (ViewState). A log that cannot play here (unreadable, another disc's
+ * data, other race tables, a descriptor this build refuses, a course not here) is refused: the reason logged, the
+ * process exits (kExitReplayRefused; the hub's page checks before it starts one: round RP3). The race loads at the
+ * front end's next frame (ReplayFrame).
+ */
+int ViewerOpen()
+{
+    PcInputLog* L = &sLog.rp;
+    PcRaceDesc d;
+    char err[200];
+    char* why = sView.why;
+    const int whySize = (int)sizeof sView.why;
+    const unsigned int tables = PcRaceTablesHash("the replay's open");
+    int names = 0;
+    why[0] = 0;
+    sView.stopTick = -1;
+    sLog.firstBad = -1;
+    if (!PcInputLogRead(sLog.replay, L, err, (int)sizeof err)) {
+        snprintf(why, (size_t)whySize, "%s: %s", sLog.replay, err);
+    } else if (L->dataHash != g.dataHash) {
+        snprintf(why, (size_t)whySize, "the log's simulation data hash is %08x; this disc gives %08x (another disc, "
+                 "or another data set)", L->dataHash, g.dataHash);
+    } else if (L->tablesHash != tables) {
+        snprintf(why, (size_t)whySize, "the log's race tables hash is %08x; this build's is %08x: the race changed "
+                 "since build %s", L->tablesHash, tables, L->build);
+    } else {
+        snprintf(g.desc, sizeof g.desc, "%s", L->desc);
+        names = ViewerNames();
+        if (!PcRaceParse(g.desc, &d, err, (int)sizeof err)) {
+            snprintf(why, (size_t)whySize, "the log's descriptor: %s", err);
+        } else if (L->slots != d.humans || L->hashEvery != kNetHashEvery) {
+            snprintf(why, (size_t)whySize, "the log has %d human slot(s) and a hash every %d ticks; its descriptor %d, "
+                     "this build %d", L->slots, L->hashEvery, d.humans, kNetHashEvery);
+        } else if (d.track.on && !PcNetTrackReady(&d.track, why, whySize)) {
+            char kept[240];
+            if (PcNetTrackBoardKept(&d.track, kept, (int)sizeof kept)) {
+                fprintf(stderr, "[replay] %s\n", kept);
+                why[0] = 0;         // round AK's map: this conversion keeps the log's (drawn changes only)
+            }
+        }
+    }
+    if (why[0]) {
+        fprintf(stderr, "[replay] REFUSED: %s\n", why);
+        fflush(stderr);
+        exit(kExitReplayRefused);
+    }
+    sView.desc = d;
+    sView.slot = ViewerSlot(L, d.humans);
+    sView.strict = L->buildId == BuildId();
+    sView.motion = !sView.strict && L->motion && L->motionVersion == kMotionHashVersion;
+    sLog.byMotion = sView.motion;
+    sView.load = 1;
+    g.numSlots = d.humans;
+    g.srv = (PcNetServer*)calloc(1, sizeof(PcNetServer));
+    if (!g.srv) {
+        fprintf(stderr, "[replay] out of memory\n");
+        exit(4);
+    }
+    g.srv->cfg.numSlots = d.humans;
+    for (int i = 0; i < d.humans && i < kNetMaxSlots; i++) {
+        g.srv->cfg.slotRider[i] = (uint8_t)i;
+    }
+    g.srv->cfg.buildId = BuildId();
+    g.srv->cfg.dataHash = g.dataHash;
+    g.srv->cfg.tablesHash = tables;
+    g.srv->cfg.desc = g.desc;
+    g.srv->lastClosed = g.srv->endTick = -1;
+    g.lastClosed = g.lastBegun = -1;
+    g.pump = 0;
+    PcRollbackGateOnly();           // the server's results gate (finish + 32), as Open's
+    fprintf(stderr, "[replay] viewer: %s: version %d, %d ticks of %d human slot(s), %d heat(s), %d crossing(s), %d "
+            "hashes; build %s (this build %s); checked by %s; %d name(s); the view starts on slot %d\n", sLog.replay,
+            L->version, L->ticks, L->slots, L->heats, L->numFinish, L->numHashes, L->build, SSX3_BUILD_REV,
+            sView.strict ? "the state hash (the log's own build)" : sView.motion ? "the motion hash (another build)"
+            : "the finish crossings (another build, a version 1 log)", names, sView.slot);
+    return 1;
 }
 
 /**
@@ -812,12 +1032,21 @@ int ReplayHeat(uint64_t now)
 void ReplayFrame(struct cGame* game, uint64_t now)
 {
     const PcInputLog* L = &sLog.rp;
+    if (g.viewer && sView.load) {
+        // round RP1: the viewer's race (again) from the front end, as a client's from its accept
+        if (!game && PcRaceLoad(&sView.desc, sView.slot)) {
+            sView.load = 0;
+            g.loaded = 1;
+            fprintf(stderr, "[replay] viewer: the race loads (local slot %d)\n", sView.slot);
+        }
+        return;
+    }
     if (!g.started) {
         if (!game || !PcRaceAtBarrier()) {
             return;
         }
         fprintf(stderr, "[replay] the race starts: %d ticks to re-run\n", L->ticks);
-        HostSetVblankRate(kReplayRate);
+        HostSetVblankRate(g.viewer ? PcReplayViewRate() : kReplayRate);
         PcRaceStart();              // this frame leaves the barrier: it simulates tick 0
         g.started = 1;
         g.heat = 1;
@@ -829,7 +1058,20 @@ void ReplayFrame(struct cGame* game, uint64_t now)
     if (t <= g.lastClosed) {
         return;
     }
+    if (g.viewer && sView.stopTick >= 0) {
+        PcRaceSkipFrame();          // round RP1: the race changed: no tick after it
+        return;
+    }
     if (t >= L->ticks) {
+        if (g.viewer) {             // round RP1: the viewer holds the last picture (the results card's)
+            if (!sView.ended) {
+                sView.ended = 1;
+                fprintf(stderr, "[replay] the log ends at race tick %d: the replay is over (hashes compared %u)\n",
+                        L->ticks - 1, sLog.compared);
+            }
+            PcRaceSkipFrame();
+            return;
+        }
         fprintf(stderr, "[replay] the log ends at race tick %d (the race server's last frame): the re-run stops\n",
                 L->ticks - 1);
         fflush(stderr);
@@ -852,8 +1094,25 @@ void ReplayFrame(struct cGame* game, uint64_t now)
     g.lastClosed = g.srv->lastClosed = t;
 }
 
-/** Round L4: a replay's state hash of race tick @p t (a multiple of kNetHashEvery) against the log's. */
-void ReplayHash(int t, uint64_t h)
+/**
+ * Round RP1: the viewer's replay stops at race tick @p t: the race changed there (@p what differs from the log's). No
+ * tick runs after it; pc/net/replayview.cpp says so and leaves.
+ */
+void ViewerStop(int t, const char* what)
+{
+    if (sView.stopTick >= 0) {
+        return;
+    }
+    sView.stopTick = t;
+    fprintf(stderr, "[replay] the race changed at race tick %d (%s): the replay stops (the log is from build %s)\n", t,
+            what, sLog.rp.build);
+}
+
+/**
+ * Round L4: a replay's state hash of race tick @p t (a multiple of kNetHashEvery) against the log's. Round RP1: and its
+ * motion hash @p m against a version 2 log's; a viewer stops where the hash that decides differs (ViewState).
+ */
+void ReplayHash(int t, uint64_t h, uint64_t m)
 {
     const PcInputLog* L = &sLog.rp;
     const int k = t / kNetHashEvery;
@@ -861,13 +1120,67 @@ void ReplayHash(int t, uint64_t h)
         return;
     }
     sLog.compared++;
-    if (L->hashes[k] != h) {
+    const int stateBad = L->hashes[k] != h;
+    const int motionHave = L->motion && L->motion[k] && L->motionVersion == kMotionHashVersion;
+    const int motionBad = motionHave && L->motion[k] != m;
+    // what decides: the state hash (the log's own build; a version 1 log of another), else the motion hash
+    // (another build's version 2 log); a viewer of a version 1 log of another build: the crossings (ViewerCrossings)
+    const int stateDecides = !sLog.byMotion && !(g.viewer && !sView.strict);
+    if (motionHave) {
+        sLog.motionCompared++;
+        if (motionBad && !sLog.motionDiffer) {
+            fprintf(stderr, "[replay] %s: the motion hash of race tick %d is %016llx, the log's %016llx\n",
+                    sLog.byMotion ? "MISMATCH" : "the motion hash differs", t, (unsigned long long)m,
+                    (unsigned long long)L->motion[k]);
+        }
+        sLog.motionDiffer += (unsigned)motionBad;
+    }
+    if (stateBad) {
         if (!sLog.differ) {
             sLog.firstBad = t;
-            fprintf(stderr, "[replay] MISMATCH: the state hash of race tick %d is %016llx, the log's %016llx\n", t,
-                    (unsigned long long)h, (unsigned long long)L->hashes[k]);
+            fprintf(stderr, "[replay] %s: the state hash of race tick %d is %016llx, the log's %016llx\n",
+                    stateDecides ? "MISMATCH" : "the state hash differs", t, (unsigned long long)h,
+                    (unsigned long long)L->hashes[k]);
         }
         sLog.differ++;
+    }
+    if (!g.viewer) {
+        return;
+    }
+    if (sView.strict && stateBad) {
+        ViewerStop(t, "the state hash");
+    } else if (!sView.strict && sView.motion && motionBad) {
+        ViewerStop(t, "the motion hash");
+    } else if (!sView.strict && sView.motion && motionHave && stateBad) {
+        if (!sView.hashChanged) {
+            fprintf(stderr, "[replay] race tick %d: the state hash differs where the motion hash matches: the hash "
+                    "changed since build %s, not the race; the replay plays on\n", t, L->build);
+        }
+        sView.hashChanged++;
+    }
+}
+
+/**
+ * Round RP1: a version 1 log on another build (no comparable hash): each crossing of the re-run against the log's, in
+ * order, up to race tick @p t (the tick just simulated): another heat, slot or tick, or one of the log's past due, is
+ * where the race changed.
+ */
+void ViewerCrossings(int t)
+{
+    const PcInputLog* L = &sLog.rp;
+    if (!g.viewer || sView.strict || sView.motion || sView.stopTick >= 0) {
+        return;
+    }
+    for (; sView.crossSeen < sLog.numFinish; sView.crossSeen++) {
+        const PcInputLogFinish* a = &sLog.finish[sView.crossSeen];
+        const PcInputLogFinish* b = sView.crossSeen < L->numFinish ? &L->finish[sView.crossSeen] : NULL;
+        if (!b || a->heat != b->heat || a->slot != b->slot || a->tick != b->tick) {
+            ViewerStop(t, "a finish crossing");
+            return;
+        }
+    }
+    if (sView.crossSeen < L->numFinish && L->finish[sView.crossSeen].tick < t) {
+        ViewerStop(t, "a finish crossing that did not come");
     }
 }
 
@@ -875,6 +1188,9 @@ void ReplayHash(int t, uint64_t h)
 int Open()
 {
     g.opened = 1;
+    if (g.mode == kServer && g.viewer) {
+        return ViewerOpen();        // round RP1: the race from the log (no socket, no SSX3_RACE)
+    }
     if (g.mode == kServer) {
         PcNetServerCfg cfg;
         PcRaceDesc d;
@@ -2453,6 +2769,15 @@ void Finish(const char* when)
         if (sLog.differ) {
             fprintf(stderr, "[replay] the first state hash that differs: race tick %d\n", sLog.firstBad);
         }
+        if (L->motion) {            // round RP1: a version 2 log (inputlog_check.py reads this line)
+            fprintf(stderr, "[replay] motion hashes compared %u, differ %u%s\n", sLog.motionCompared,
+                    sLog.motionDiffer, sLog.byMotion ? " (they decide: another build's log)" : "");
+        }
+        if (g.viewer) {
+            fprintf(stderr, "[replay] viewer: %s; the state hash changed (the motion hash matching) at %u check(s)\n",
+                    sView.stopTick >= 0 ? "the race changed (stopped)" : "the race as the log has it",
+                    sView.hashChanged);
+        }
         free(g.srv);
         g.srv = NULL;
         PcInputLogFree(&sLog.rp);
@@ -2652,8 +2977,12 @@ __attribute__((constructor)) void Boot()
     }
     if (rp && *rp) {
         g.mode = kServer;           // round L4: a replay is the server's path, offline
-        g.addr = "replay";
+        g.viewer = PcReplayViewOn();    // round RP1: in the game as a replay (pc/net/replayview.cpp)
+        g.addr = g.viewer ? "viewer" : "replay";
         sLog.replay = rp;
+        if (g.viewer) {
+            PlatInputSetNeutral(1);     // the game gets no input: the viewer reads the presses (PlatInputNeutralPresses)
+        }
     } else if (sv && *sv) {
         g.mode = kServer;
         g.addr = sv;
@@ -2761,16 +3090,22 @@ void TickHash(struct cGame* game, int t)
     if (t % kNetHashEvery != 0 || !e->whole) {
         return;
     }
+    unsigned long long m = 14695981039346656037ull;     // round RP1: the motion hash (every rider's pos, vel)
     for (i = 0; i < kStateHashGroups; i++) {
         unsigned int v = e->g[i];
+        const int motion = PcStateHashMotionGroup(i);
         for (b = 0; b < 4; b++, v >>= 8) {
             h = (h ^ (v & 0xFF)) * 1099511628211ull;
+            if (motion) {
+                m = (m ^ (v & 0xFF)) * 1099511628211ull;
+            }
         }
     }
     if (sLog.replay) {
-        ReplayHash(t, h);           // round L4: against the log's
+        ReplayHash(t, h, m);        // round L4: against the log's (round RP1: the motion hash too)
     } else if (g.srv) {
         PcNetServerHash(g.srv, t, h, e->g, kStateHashGroups);
+        MotionKeep(t, m);           // round RP1: the input log's version 2
     } else {
         PcNetClientTickHash(g.cli, t, h, e->g, kStateHashGroups);
     }
@@ -2813,7 +3148,7 @@ extern "C" int PcNetEndUnchecked(void)
 
 extern "C" int PcNetIsServer(void)
 {
-    return g.mode == kServer;
+    return g.mode == kServer && !g.viewer;      // round RP1: a viewer presents as a client does
 }
 
 /** Round FCAM (pc/freecam.cpp: offline only): 1 while a session runs (a client's race, the server), else 0. */
@@ -2846,6 +3181,9 @@ extern "C" int PcNetRequestEnd(void)
  */
 extern "C" int PcNetSlotOnAuto(int slot)
 {
+    if (g.viewer) {                 // round RP1: the log's AUTO flag of the tick (ReplayFrame)
+        return g.srv && slot >= 0 && slot < g.numSlots && slot < kNetMaxSlots && g.srv->cl[slot].autoMode;
+    }
     return g.mode == kClient && g.cli && slot >= 0 && slot < kNetMaxSlots && sAutoShown[slot];
 }
 
@@ -3018,6 +3356,7 @@ extern "C" void PcNetTickEnd(struct cGame* game)
                         g.srv->cl[i].botTicks);
             }
         }
+        ViewerCrossings(t);         // round RP1: a version 1 log on another build
         if (g.logEvery > 0 && t % g.logEvery == 0 && !sLog.replay) {
             char line[1600];
             PcNetServerReport(g.srv, line, sizeof line);
@@ -3395,4 +3734,90 @@ extern "C" int PcNetLoadHold(void)
     }
     pthread_mutex_unlock(&g.mu);
     return hold;
+}
+
+// ---- round RP1: the replay viewer (pc/net/replayview.h) -------------------------------------------------------------
+
+extern "C" void PcNetViewerInfo(PcReplayViewInfo* out)
+{
+    memset(out, 0, sizeof *out);
+    out->stopTick = -1;
+    if (!g.viewer) {
+        return;
+    }
+    pthread_mutex_lock(&g.mu);
+    const PcInputLog* L = &sLog.rp;
+    out->loaded = g.loaded;
+    out->ticks = L->ticks;
+    out->heats = L->heats;
+    out->heat = g.started ? g.heat : 0;
+    out->ended = sView.ended;
+    out->stopTick = sView.stopTick;
+    out->checked = sView.strict || !sView.motion ? sLog.compared : sLog.motionCompared;
+    snprintf(out->build, sizeof out->build, "%s", L->build);
+    pthread_mutex_unlock(&g.mu);
+}
+
+extern "C" void PcNetViewerRestart(void)
+{
+    if (!g.viewer || !g.srv) {
+        return;
+    }
+    pthread_mutex_lock(&g.mu);
+    fprintf(stderr, "[replay] viewer: again from the start (at race tick %d; hashes compared %u)\n", PcRaceTick(),
+            sLog.compared);
+    if (sView.fast) {
+        PcNetViewerFast(0);
+    }
+    PcRaceAbort();                  // a running race: back to the front end at its next frame (a finished one: the
+                                    // caller's leave, race.cpp)
+    g.started = g.announced = 0;
+    g.loaded = 0;
+    g.heat = 0;
+    g.endDone = 0;
+    g.lastClosed = g.lastBegun = -1;
+    g.srv->lastClosed = -1;
+    memset(g.finished, 0, sizeof g.finished);
+    for (int i = 0; i < kNetMaxSlots; i++) {
+        g.srv->cl[i].autoMode = 0;
+        g.srv->cl[i].botTicks = 0;
+    }
+    sLog.heats = 0;
+    sLog.numFinish = 0;
+    sLog.compared = sLog.differ = sLog.motionCompared = sLog.motionDiffer = 0;
+    sLog.firstBad = -1;
+    sView.ended = 0;
+    sView.stopTick = -1;
+    sView.crossSeen = 0;
+    sView.hashChanged = 0;
+    sView.load = 1;
+    HostSetVblankRate(1.0);
+    pthread_mutex_unlock(&g.mu);
+}
+
+extern "C" int PcNetViewerSkipTarget(void)
+{
+    const PcInputLog* L = &sLog.rp;
+    const int now = PcRaceTick();
+    for (int i = 0; i < L->heats && i < kPcInputLogHeats; i++) {
+        if (L->heatFirst[i] > now) {
+            return L->heatFirst[i];
+        }
+    }
+    return L->ticks;
+}
+
+extern "C" void PcNetViewerFast(int on)
+{
+    if (!g.viewer || on == sView.fast) {
+        return;
+    }
+    pthread_mutex_lock(&g.mu);
+    sView.fast = on;
+    HostSetVblankRate(on ? (double)kReplayRate : (double)PcReplayViewRate());
+    PcNetGlueDiscard(on ? 2 : 0);   // (2: pc/ui's pictures alone: the viewer's own)
+    SfxMute(on, on ? "the replay's skip" : "the skip's end");
+    fprintf(stderr, "[replay] viewer: %s at race tick %d\n", on ? "fast-forward (the skip)" : "the skip ends",
+            PcRaceTick());
+    pthread_mutex_unlock(&g.mu);
 }

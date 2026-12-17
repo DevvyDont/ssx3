@@ -25,6 +25,7 @@
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/overlay.h"
+#include "../../host/plat/savefs.h"
 #include "../tracks/packs.h"
 #include "../tracks/tracks.h"
 #include "freeride.h"
@@ -279,6 +280,48 @@ extern "C" int PcNetTrackReady(const PcRaceTrack* t, char* why, int whySize)
                  "%s): convert its pack again", k->title, packName, Short(hash, mine), Short(t->hash, theirs));
         return 0;
     }
+    return 1;
+}
+
+extern "C" int PcNetTrackBoardKept(PcRaceTrack* t, char* note, int noteSize)
+{
+    char path[64], hex[2 * kPcTrackHashBytes + 1], key[32];
+    if (!t->on || !Find(t))
+        return 0;
+    for (int k = 0; k < kPcTrackHashBytes; k++)
+        snprintf(hex + 2 * k, 3, "%02x", t->hash[k]);
+    snprintf(path, sizeof path, "/DATA/WORLDS/%s.JSON", t->engine);
+    const char* dir = PlatOverlayMountDir(PlatOverlayMountOf(path));
+    char file[1100];
+    unsigned char* data = 0;
+    unsigned int size = 0;
+    if (!dir || snprintf(file, sizeof file, "%s" SAVEFS_SEP "manifest.json", dir) >= (int)sizeof file
+        || SaveFsReadAll(file, &data, &size) < 0 || !data)
+        return 0;
+    // the converter's own layout (json.dumps, sorted keys): "tracks": {"<ENGINE>": {"board": "<64 hex>", "clock": ..,
+    // "files": {..}, "hash": "<64 hex>", ...}}: the track's "board", when it has one, comes before its "hash"
+    char* text = (char*)malloc(size + 1);
+    int kept = 0;
+    if (text) {
+        memcpy(text, data, size);
+        text[size] = 0;
+        snprintf(key, sizeof key, "\"%s\": {", t->engine);
+        const char* at = strstr(text, key);
+        const char* hash = at ? strstr(at, "\"hash\": \"") : 0;
+        const char* board = at ? strstr(at, "\"board\": \"") : 0;
+        kept = board && hash && board < hash && !strncmp(board + 10, hex, 2 * kPcTrackHashBytes)
+               && board[10 + 2 * kPcTrackHashBytes] == '"';
+    }
+    free(text);
+    free(data);
+    unsigned char mine[kPcTrackHashBytes];
+    if (!kept || !PcNetTrackHash(t->engine, mine, 0, 0))
+        return 0;
+    char was[9], now[9];
+    snprintf(note, (size_t)noteSize, "the race's imported track %s: this conversion (%s) keeps the boards of the "
+             "race's (%s): the race loads it (the hash check stops a replay where the ride differs)", t->engine,
+             Short(mine, now), Short(t->hash, was));
+    memcpy(t->hash, mine, kPcTrackHashBytes);
     return 1;
 }
 

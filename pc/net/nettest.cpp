@@ -11,6 +11,7 @@
 // (--fuzz SECONDS) and the backend's stand-ins (--gen-key FILE, --issue-token SPEC). Round L4: the input log's
 // encoding, file and refusals (pc/net/inputlog.h; TestInputLog).
 #include "inputlog.h"
+#include "statehash.h"
 #include "session.h"
 
 #include <stdio.h>
@@ -976,7 +977,8 @@ int Solo(int serve, const char* addr, int ticks)
 
 /**
  * Round L4 (pc/net/inputlog.h): the input log's frames survive the encoding (runs, literals, every slot), the file
- * keeps every header field, and a changed or cut file, or another version's, is refused.
+ * keeps every header field, and a changed or cut file, or another version's, is refused. Round RP1: version 2's
+ * motion hashes and hash versions come back, and a version 1 file (none of them) still reads.
  */
 void TestInputLog(void)
 {
@@ -986,14 +988,15 @@ void TestInputLog(void)
     // (one more: the "too few bytes" case decodes kTicks + 1 ticks into it, and the decoder clears them all first)
     PcNetFrameRec* back = (PcNetFrameRec*)calloc(kTicks + 1, sizeof(PcNetFrameRec));
     uint64_t* hashes = (uint64_t*)calloc(kTicks / kNetHashEvery + 1, sizeof(uint64_t));
+    uint64_t* motion = (uint64_t*)calloc(kTicks / kNetHashEvery + 1, sizeof(uint64_t));
     PcInputLog L, R;
     char err[200], desc[600];
     long bytes = 0, raw = (long)kTicks * kLogSlots * kPcInputLogColumns;
     const char* path = "selftest_inputlog.tmp";
     int t, s, k, same = 1;
-    if (!fr || !back || !hashes) {
+    if (!fr || !back || !hashes || !motion) {
         CHECK(0, "input log: no memory for the test's frames");
-        free(fr), free(back), free(hashes);
+        free(fr), free(back), free(hashes), free(motion);
         return;
     }
     for (t = 0; t < kTicks; t++) {
@@ -1044,8 +1047,12 @@ void TestInputLog(void)
     L.numHashes = kTicks / kNetHashEvery;
     for (k = 1; k < L.numHashes; k++) {
         hashes[k] = ((uint64_t)Mix((uint32_t)k) << 32) | Mix((uint32_t)k + 7u);
+        motion[k] = ((uint64_t)Mix((uint32_t)k + 3u) << 32) | Mix((uint32_t)k + 11u);
     }
     L.hashes = hashes;
+    L.motion = motion;
+    L.hashVersion = kStateHashVersion;
+    L.motionVersion = kMotionHashVersion;
     L.desc = desc;
     L.descLen = (int)strlen(desc);
     L.frames = fr;
@@ -1059,7 +1066,24 @@ void TestInputLog(void)
           && R.desc && !strcmp(R.desc, desc) && R.frames && !memcmp(R.frames[1234].pad, fr[1234].pad,
                                                                      sizeof fr[0].pad),
           "input log: the file does not give back what was written");
+    CHECK(R.version == kPcInputLogVersion && R.hashVersion == kStateHashVersion
+          && R.motionVersion == kMotionHashVersion && R.motion
+          && !memcmp(R.motion, motion, sizeof(uint64_t) * (size_t)L.numHashes),
+          "input log: version 2's motion hashes do not come back");
     PcInputLogFree(&R);
+    // round RP1: a version 1 file (no motion hashes, no hash versions) still reads
+    L.version = 1;
+    L.motion = NULL;
+    CHECK(PcInputLogWrite(path, &L, NULL, err, (int)sizeof err), "input log: version 1 not written: %s", err);
+    CHECK(PcInputLogRead(path, &R, err, (int)sizeof err), "input log: version 1 not read: %s", err);
+    CHECK(R.version == 1 && !R.motion && R.numHashes == L.numHashes && R.hashes
+          && !memcmp(R.hashes, hashes, sizeof(uint64_t) * (size_t)L.numHashes) && R.frames
+          && !memcmp(R.frames[2345].pad, fr[2345].pad, sizeof fr[0].pad),
+          "input log: a version 1 file does not read back");
+    PcInputLogFree(&R);
+    L.version = 0;
+    L.motion = motion;
+    CHECK(PcInputLogWrite(path, &L, &bytes, err, (int)sizeof err), "input log: not written again: %s", err);
     fprintf(stderr, "[selftest] input log: %d ticks of %d slots: %ld bytes (the frames %ld, raw %ld)\n", kTicks,
             kLogSlots, bytes, n, raw);
     // a changed byte, a cut file, another version: refused
@@ -1082,13 +1106,13 @@ void TestInputLog(void)
           "taken (%s)", err);
     f = fopen(path, "wb");
     if (f) {
-        fputs("ssx3inputlog 2\nslots 1\nticks 0\nhashes 0\ndesc 0\nframes 0\nsum 0\n.\n", f);
+        fputs("ssx3inputlog 3\nslots 1\nticks 0\nhashes 0\ndesc 0\nframes 0\nsum 0\n.\n", f);
         fclose(f);
     }
-    CHECK(!PcInputLogRead(path, &R, err, (int)sizeof err) && strstr(err, "version"), "input log: version 2 is "
+    CHECK(!PcInputLogRead(path, &R, err, (int)sizeof err) && strstr(err, "version"), "input log: version 3 is "
           "taken (%s)", err);
     remove(path);
-    free(fr), free(back), free(hashes);
+    free(fr), free(back), free(hashes), free(motion);
 }
 
 } // namespace

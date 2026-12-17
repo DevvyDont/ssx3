@@ -8,14 +8,21 @@
  *        logs of top-10 runs; the race server re-runs one offline (SSX3_NET_REPLAY, tools/online/inputlog_check.py).
  *
  * The file: a text header, one "key value..." line each, ended by a line "." and followed by the payload (the
- * descriptor's text, the frames' encoding, the hashes: 8 bytes each, little-endian, 0 for a tick not hashed):
+ * descriptor's text, the frames' encoding, the state hashes, then (version 2) the motion hashes: 8 bytes each,
+ * little-endian, 0 for a tick not hashed):
  *
- *     ssx3inputlog 1
+ *     ssx3inputlog 2
  *     build <SSX3_BUILD_REV>         build_id <8 hex>       data <8 hex>      tables <8 hex>     epoch <id | ->
  *     slots <human slots>            ticks <frames: race ticks 0 .. N - 1>
  *     heats <N> <first tick of heat 1> ...                  end <closed tick> <end tick>  (-1 -1: no host's end)
  *     finish <heat> <slot> <race tick> <1: the bot drove it>   (one line per crossing, in order)
- *     hash_every <ticks>   hashes <count>   desc <bytes>   frames <bytes>   sum <FNV-1a 64 of the payload, 16 hex>
+ *     hash_every <ticks>   hashes <count>   hash_version <state> <motion>   motion <count>
+ *     desc <bytes>   frames <bytes>   sum <FNV-1a 64 of the payload, 16 hex>
+ *
+ * Version 2 (round RP1, docs/online/REPLAYS.md 3.1): beside each state hash a motion hash (the riders' pos and vel
+ * groups only, pc/net/statehash.h kMotionHashVersion), after the state hashes in the payload, and the definitions'
+ * versions (hash_version): a later build whose state hash differs where the motion hash matches changed the hash, not
+ * the race. A reader takes version 1 too (no motion hashes, hash_version 0 0).
  *
  * The frames' encoding: the slots' columns one after another (slot 0's flags byte over every tick, then its pad's 24
  * values, then slot 1's ...), run-length coded: a token n (LEB128) is followed by one byte repeated n >> 1 times when
@@ -33,7 +40,8 @@ extern "C" {
 #endif
 
 enum {
-    kPcInputLogVersion = 1,     ///< the format's version (the header's first line)
+    kPcInputLogVersion = 2,     ///< the format's version the writer writes (the header's first line; round RP1)
+    kPcInputLogOldest = 1,      ///< the oldest version a reader takes (round L4's: no motion hashes)
     kPcInputLogHeats = 8,       ///< heats a log can hold (a match has 1-3)
     kPcInputLogFinish = 64,     ///< finish crossings a log can hold (6 slots x 3 heats, and a rejoin's)
     kPcInputLogColumns = 1 + kNetButtons    ///< a slot's bytes per tick: its flags, then its pad
@@ -46,6 +54,8 @@ typedef struct PcInputLogFinish {
 
 /** A race's input log, in memory. */
 typedef struct PcInputLog {
+    int version;                ///< the file's version (read; the writer writes kPcInputLogVersion, or 1 when 1 is
+                                ///< asked with no motion hashes: the self test's old file)
     char build[80];             ///< the race server's SSX3_BUILD_REV
     uint32_t buildId;           ///< its build id (the connects' check)
     uint32_t dataHash;          ///< the simulation's disc data (pc/net/datahash.cpp)
@@ -62,6 +72,10 @@ typedef struct PcInputLog {
     int hashEvery;              ///< kNetHashEvery
     int numHashes;              ///< hashes[k]: the state hash of race tick k * hashEvery (0: not hashed)
     uint64_t* hashes;
+    int hashVersion;            ///< round RP1: the state hash's definition (pc/net/statehash.h; 0: version 1's log)
+    int motionVersion;          ///< and the motion hash's (0: none)
+    uint64_t* motion;           ///< round RP1: motion[k] the motion hash of race tick k * hashEvery (numHashes of
+                                ///< them, 0 where not hashed; null: none, a version 1 log)
     char* desc;                 ///< the descriptor's text (NUL-terminated), the player names blank
     int descLen;
     PcNetFrameRec* frames;      ///< ticks frames (tick, flags and pads of slots 0 .. slots - 1)

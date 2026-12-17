@@ -26,8 +26,9 @@ refusal), or of another epoch than the run's in the records, or than --epoch.
 kept log, looked up in --records (results.db, read only) and --logs (default: inputlogs/ beside it). --out: the scratch
 folder (default a temp folder, removed after unless --keep): the server's race folder (race.txt, the log's copy,
 server.log). --any-build (round RP2: replays_check.py, a saved replay's check at a release): the log re-runs on this
-server whatever its build (SSX3_NET_REPLAY_ANY_BUILD=1; the server still refuses another disc's data), and the
-records' build and epoch are not compared. Python's standard library only; run it with -I.
+server whatever its build (SSX3_NET_REPLAY_ANY_BUILD=1; the server still refuses another disc's data; round
+RP1: a version 2 log's motion hashes then decide, its state hashes' differences only reported), and the records'
+build and epoch are not compared. Python's standard library only; run it with -I.
 """
 import argparse
 import os
@@ -58,6 +59,9 @@ class Refused(Exception):
 
 
 # ---- the format (pc/net/inputlog.h) ---------------------------------------------------------------------------------
+# Version 1 (round L4); version 2 (round RP1, docs/online/REPLAYS.md 3.1): "hash_version <state> <motion>" and
+# "motion <count>" after "hashes", the motion hashes after the state hashes in the payload (0 or one per state hash).
+VERSIONS = ("1", "2")
 
 def fnv64(data, h=0xCBF29CE484222325):
     for b in data:
@@ -66,7 +70,8 @@ def fnv64(data, h=0xCBF29CE484222325):
 
 
 def read_log(path, check_sum=True):
-    """The log at PATH: (header dict, desc bytes, encoded frames, hashes bytes). "finish": [(heat, slot, tick, bot)]."""
+    """The log at PATH: (header dict, desc bytes, encoded frames, hashes bytes). "finish": [(heat, slot, tick, bot)];
+    "motion_bytes": version 2's motion hashes (b"" in version 1)."""
     with open(path, "rb") as f:
         data = f.read()
     end = data.find(b"\n.\n")
@@ -79,19 +84,25 @@ def read_log(path, check_sum=True):
             head["finish"].append(tuple(int(x) for x in v.split()))
         else:
             head[k] = v
-    if head.get("ssx3inputlog") != "1":
-        raise Refused(f"{path}: an input log of version {head.get('ssx3inputlog')}; this tool reads version 1")
+    if head.get("ssx3inputlog") not in VERSIONS:
+        raise Refused(f"{path}: an input log of version {head.get('ssx3inputlog')}; this tool reads versions "
+                      f"{' and '.join(VERSIONS)}")
     try:
         nd, nf, nh = int(head["desc"]), int(head["frames"]), int(head["hashes"])
+        nm = int(head.get("motion", "0"))
         total = int(head["sum"], 16)
     except (KeyError, ValueError):
         raise Refused(f"{path}: its header is incomplete")
+    if (head["ssx3inputlog"] == "1" and ("motion" in head or "hash_version" in head)) or nm not in (0, nh):
+        raise Refused(f"{path}: its header is bad (the motion hashes)")
     p = data[end + 3:]
-    if len(p) != nd + nf + 8 * nh:
-        raise Refused(f"{path}: its payload is {len(p)} bytes, its header says {nd + nf + 8 * nh} (cut or changed)")
+    size = nd + nf + 8 * nh + 8 * nm
+    if len(p) != size:
+        raise Refused(f"{path}: its payload is {len(p)} bytes, its header says {size} (cut or changed)")
     if check_sum and fnv64(p) != total:
         raise Refused(f"{path}: its sum does not hold: the log was changed or damaged after the race server wrote it")
-    return head, p[:nd], p[nd:nd + nf], p[nd + nf:]
+    head["motion_bytes"] = p[nd + nf + 8 * nh:]
+    return head, p[:nd], p[nd:nd + nf], p[nd + nf:nd + nf + 8 * nh]
 
 
 def decode(enc, ticks, slots):
@@ -155,11 +166,14 @@ def write_log(path, head, desc, enc, hashes, keep_sum=False):
     for k in ("build", "build_id", "data", "tables", "epoch", "slots", "ticks", "heats", "end"):
         lines.append(f"{k} {head[k]}")
     lines += [f"finish {' '.join(map(str, f))}" for f in head["finish"]]
-    total = head["sum"] if keep_sum else f"{fnv64(desc + enc + hashes):016x}"
-    lines += [f"hash_every {head['hash_every']}", f"hashes {len(hashes) // 8}", f"desc {len(desc)}",
-              f"frames {len(enc)}", f"sum {total}", "."]
+    motion = head.get("motion_bytes", b"")
+    total = head["sum"] if keep_sum else f"{fnv64(desc + enc + hashes + motion):016x}"
+    lines += [f"hash_every {head['hash_every']}", f"hashes {len(hashes) // 8}"]
+    if head["ssx3inputlog"] != "1":     # version 2 (round RP1)
+        lines += [f"hash_version {head.get('hash_version', '1 1')}", f"motion {len(motion) // 8}"]
+    lines += [f"desc {len(desc)}", f"frames {len(enc)}", f"sum {total}", "."]
     with open(path, "wb") as f:
-        f.write(("\n".join(lines) + "\n").encode("ascii") + desc + enc + hashes)
+        f.write(("\n".join(lines) + "\n").encode("ascii") + desc + enc + hashes + motion)
 
 
 # ---- the re-run ------------------------------------------------------------------------------------------------------
@@ -245,8 +259,13 @@ def rerun_results(text):
     m = re.search(r"\[replay\] done \(([^)]*)\): race ticks 0 \.\. (-?\d+) re-run of the log's (\d+); state hashes "
                   r"compared (\d+), differ (\d+)", text)
     bad = re.search(r"\[replay\] MISMATCH: (.*)", text)
-    return crossings, heats, single, (int(m.group(4)), int(m.group(5)), int(m.group(2))) if m else (0, 0, -1), \
-        bad.group(1).strip() if bad else ""
+    sim = (int(m.group(4)), int(m.group(5)), int(m.group(2))) if m else (0, 0, -1)
+    # round RP1: another build's version 2 log (--any-build): its motion hashes decide, the state hash's differences
+    # are its definition's (REPLAYS.md 3.1); the server says so on the motion hashes' line
+    mm = re.search(r"\[replay\] motion hashes compared (\d+), differ (\d+) \(they decide", text)
+    if mm:
+        sim = (int(mm.group(1)), int(mm.group(2)), sim[2])
+    return crossings, heats, single, sim, bad.group(1).strip() if bad else "", "motion" if mm else "state"
 
 
 def single_heat(rows, timed):
@@ -329,7 +348,9 @@ def info(path):
     print(f"{path}: {head['bytes']:,} bytes (the frames {len(enc):,}, raw {len(raw):,}); build {head['build']} "
           f"(id {head['build_id']}), data {head['data']}, tables {head['tables']}, epoch {head['epoch']}")
     print(f"  {ticks:,} ticks ({ticks / 60:.1f} s), {slots} human slot(s), heats {head['heats']}, end {head['end']}, "
-          f"{len(hashes) // 8} hashes every {head['hash_every']} ticks")
+          f"{len(hashes) // 8} hashes every {head['hash_every']} ticks; version {head['ssx3inputlog']}"
+          + (f", {len(head['motion_bytes']) // 8} motion hashes (hash versions {head.get('hash_version', '-')})"
+             if head["ssx3inputlog"] != "1" else ""))
     for s in range(slots):
         flags = raw[s * COLUMNS * ticks:(s * COLUMNS + 1) * ticks]
         auto = sum(1 for b in flags if b & AUTO)
@@ -416,14 +437,15 @@ def check(a):
     finally:
         if not a.out and not a.keep:
             shutil.rmtree(out, ignore_errors=True)
-    crossings, heats, single, (compared, differ, last), bad = rerun_results(text)
-    print(f"re-run: race ticks 0 .. {last:,} in {secs:.1f} s{' (sandboxed)' if a.sandbox else ''}; state hashes "
-          f"{compared} compared, {differ} differ")
+    crossings, heats, single, (compared, differ, last), bad, kind = rerun_results(text)
+    print(f"re-run: race ticks 0 .. {last:,} in {secs:.1f} s{' (sandboxed)' if a.sandbox else ''}; {kind} hashes "
+          f"{compared} compared, {differ} differ" + (" (another build's log: the motion hash decides)"
+                                                    if kind == "motion" else ""))
     first = []                          # the differences, in the order found
     if differ or bad:
-        first.append(f"the simulation: {bad or f'{differ} state hash(es) differ'}")
+        first.append(f"the simulation: {bad or f'{differ} {kind} hash(es) differ'}")
     if not compared:
-        first.append("no state hash was compared (the log holds none?)")
+        first.append(f"no {kind} hash was compared (the log holds none?)")
     want = [tuple(f) for f in head["finish"]]
     for i in range(max(len(want), len(crossings))):
         w = want[i] if i < len(want) else None

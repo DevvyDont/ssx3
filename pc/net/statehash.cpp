@@ -339,6 +339,12 @@ extern "C" const char* PcStateHashGroupName(int i)
     return names[i];
 }
 
+int PcStateHashMotionGroup(int i)
+{
+    return i >= 0 && i < kStateHashGroupsPerRider * kStateHashRiders
+           && (i % kStateHashGroupsPerRider == 0 || i % kStateHashGroupsPerRider == 2);     // pos, vel
+}
+
 /**
  * The state hash's part of the hook tick_end (cGame::update, after a simulated tick's AI, world script, crowd and
  * particle updates; include/pc_hook.h, pc/hooks.cpp: never for a re-simulated tick): with SSX3_STATE_HASH=1, the

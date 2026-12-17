@@ -39,6 +39,17 @@ void PcStateHashRestored(int aiTick);
 /** The name of group @p i (0 .. kStateHashGroups - 1), e.g. "r2.vel" or "rand.ai". */
 const char* PcStateHashGroupName(int i);
 
+/**
+ * Round RP1 (docs/online/REPLAYS.md 3.1; the input log's hash_version): the state hash's definition and the motion
+ * hash's. A round that changes what a group hashes bumps kStateHashVersion; one that changes the pos or vel group
+ * (the motion hash's) bumps both. A replay made where the state hash had another definition is checked by its motion
+ * hash alone.
+ */
+enum { kStateHashVersion = 1, kMotionHashVersion = 1 };
+
+/** Round RP1: 1 for the groups the motion hash folds (every rider's pos and vel: where the riders are and go). */
+int PcStateHashMotionGroup(int i);
+
 #ifdef __cplusplus
 }
 #endif
