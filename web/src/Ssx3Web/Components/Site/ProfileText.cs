@@ -7,12 +7,15 @@ namespace Ssx3Web.Components.Site;
 /// Round R4 (RANKED.md 3.1, 3.4, 5.5, 6.2, 6.5; WEB.md 6.12): a rider profile's and the ladders' words and links: the
 /// ladders, a rank's state ("Placement 3 / 5", Champion's gate), the small ladder's note ("Alpha: ranks among 3
 /// riders"), the level's frame, time played, and the courses' orders. Round UR (RANKED.md 19; WEB.md 6.13): the
-/// ladders are Race and Trick, every match of 2 or more humans is rated, and the level gate is gone.
+/// ladders are Race and Freestyle (round LM: was Trick), every match of 2 or more humans is rated, and the level gate
+/// is gone.
 /// </summary>
 public static class ProfileText
 {
-    /// <summary>The two ladders, in the hub's order: their key and name (round UR: Trick is Jam and Showoff).</summary>
-    public static readonly IReadOnlyList<(string Id, string Name)> Ladders = [("race", "Race"), ("trick", "Trick")];
+    /// <summary>The two ladders, in the hub's order: their key and name (round UR: Freestyle is Jam and Showoff; round
+    /// LM: its key was trick).</summary>
+    public static readonly IReadOnlyList<(string Id, string Name)> Ladders =
+        [("race", "Race"), ("freestyle", "Freestyle")];
 
     /// <summary>Under this many placed riders a ladder says how few it ranks (RANKED.md 3.1; the hub's RANKED_FEW).
     /// </summary>
@@ -31,23 +34,23 @@ public static class ProfileText
     public static readonly IReadOnlyList<(string? Id, string Name)> Sorts =
         [(null, "Most raced"), ("best", "Best place"), ("time", "Most time"), ("name", "Name")];
 
-    /// <summary>A ladder's name ("Race", "Trick").</summary>
-    public static string LadderName(string ladder) => ladder == "trick" ? "Trick" : "Race";
+    /// <summary>A ladder's name ("Race", "Freestyle").</summary>
+    public static string LadderName(string ladder) => ladder == "freestyle" ? "Freestyle" : "Race";
 
-    /// <summary>A ladder's events, for its chip ("Race": every race; "Trick": Jam and Showoff).</summary>
-    public static string LadderKind(string ladder) => ladder == "trick" ? "Jam and Showoff" : "Every race";
+    /// <summary>A ladder's events, for its chip ("Race": every race; "Freestyle": Jam and Showoff).</summary>
+    public static string LadderKind(string ladder) => ladder == "freestyle" ? "Jam and Showoff" : "Every race";
 
     /// <summary>What a ladder rates (RANKED.md 19.1), for its page.</summary>
-    public static string LadderRule(string ladder) => ladder == "trick"
+    public static string LadderRule(string ladder) => ladder == "freestyle"
         ? "Rated: Slopestyle, Big Air and Super Pipe, Jam or Showoff, with 2 or more human riders, in Quick Match or a "
           + "private lobby."
         : "Rated: every race with 2 or more human riders, in Quick Match or a private lobby.";
 
-    /// <summary>A ladder's page: <c>ranked</c> (Race) or <c>ranked/trick</c>, with a season that isn't the open
+    /// <summary>A ladder's page: <c>ranked</c> (Race) or <c>ranked/freestyle</c>, with a season that isn't the open
     /// one and a page past the first.</summary>
     public static string LadderPage(string ladder, string? season = null, int page = 1)
     {
-        var path = ladder == "trick" ? "ranked/trick" : "ranked";
+        var path = ladder == "freestyle" ? "ranked/freestyle" : "ranked";
         var query = new List<string>();
         if (!string.IsNullOrEmpty(season))
         {
@@ -98,7 +101,8 @@ public static class ProfileText
     }
 
     /// <summary>Round R5A: a rank label's badge (our art, art/ranks/): "Gold II" gold-2, "Champion #2" champion, any
-    /// label without a tier ("Placement 3 / 5", "Unranked") unranked. A tier without its division is III.
+    /// label without a tier ("Placement 3 / 5", "Unranked") unranked. Round LM: the divisions count upward (III, three
+    /// pips, the tier's best); a tier without its division is I, its first.
     /// </summary>
     public static string BadgeArt(string? label)
     {
@@ -112,7 +116,7 @@ public static class ProfileText
             return "art/ranks/champion.svg";
         }
         var division = label!.Split(' ', 3) is { Length: > 1 } words ? words[1] : "";
-        var n = division switch { "I" => 1, "II" => 2, _ => 3 };
+        var n = division switch { "III" => 3, "II" => 2, _ => 1 };
         return FormattableString.Invariant($"art/ranks/{tier}-{n}.svg");
     }
 
@@ -152,7 +156,7 @@ public static class ProfileText
         {
             return null;
         }
-        var n = ladder == "trick" ? season.Riders.Trick : season.Riders.Race;
+        var n = ladder == "freestyle" ? season.Riders.Freestyle : season.Riders.Race;
         return n is > 0 and < Few ? $"{season.Label}: ranks among {Count(n, "rider", "riders")}" : null;
     }
 

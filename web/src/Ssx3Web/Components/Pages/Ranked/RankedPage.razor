@@ -2,8 +2,9 @@
 @page "/ranked/{Ladder}"
 @attribute [OutputCache(PolicyName = SiteCache.Ranked)]
 @* Round R4 (RANKED.md 3.1, 3.5, 6.2, 6.5; WEB.md 6.12): the ranked ladders by season, in the board page's style (WEB.md
-   6.10): /ranked is the Race ladder, /ranked/trick the Trick one (round UR, RANKED.md 19: Jam and Showoff; every match
-   of 2 or more humans is rated; /ranked/showoff is a 301 to it: SiteEndpoints); ?season= (the chips; none: the
+   6.10): /ranked is the Race ladder, /ranked/freestyle the Freestyle one (round UR, RANKED.md 19: Jam and Showoff;
+   every match of 2 or more humans is rated; round LM: was /ranked/trick; /ranked/trick and /ranked/showoff are 301s to
+   it: SiteEndpoints); ?season= (the chips; none: the
    open one) and ?page= (25 places a page). The podium holds places 1-3 on the first page (Champion's first when the
    ladder has one), the table goes on from 4th, and "Around you" shows the signed-in rider's place with two riders each
    side when it isn't on the page. Only placed riders are listed (banned and deleted riders never); while fewer than 10
@@ -119,7 +120,7 @@
     private IReadOnlyList<HubRankedRow> rows = [];
     private IReadOnlyList<HubSeasonRef> seasons = [];
 
-    /// <summary>The ladder from the address: none (Race) or "trick".</summary>
+    /// <summary>The ladder from the address: none (Race) or "freestyle".</summary>
     [Parameter] public string? Ladder { get; set; }
 
     [SupplyParameterFromQuery(Name = "season")] private string? Season { get; set; }
@@ -138,7 +139,7 @@
             Navigation.NavigateTo(ProfileText.LadderPage("race", Season, PageNumber ?? 1), replace: true);
             return;
         }
-        if (Ladder is not (null or "trick"))
+        if (Ladder is not (null or "freestyle"))
         {
             Navigation.NotFound();
             return;

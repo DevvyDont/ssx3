@@ -18,9 +18,10 @@ namespace Ssx3Web.Components.Tests;
 /// Round R4 (RANKED.md 3.1, 5.5, 6.5, 7.4; SOCIAL.md 8; WEB.md 6.12): a rider profile's parts (the header, each
 /// ladder's state: ranked, placement, Champion and its gate, the small ladder's note; the seasons, records,
 /// courses and their order, totals, recent races' rank points), the ladder page (podium, places, around you, seasons,
-/// the empty Trick ladder, addresses), the account's "Hide my stats" through the hub, and the privacy page's words.
-/// Round UR (RANKED.md 19; WEB.md 6.13): Race and Trick, every rated match's points (a private lobby's too), no level
-/// gate, /ranked/showoff gone (SiteEndpoints' 301: the e2e). Made-up riders only.
+/// the empty Freestyle ladder, addresses), the account's "Hide my stats" through the hub, and the privacy page's words.
+/// Round UR (RANKED.md 19; WEB.md 6.13): Race and Freestyle, every rated match's points (a private lobby's too), no
+/// level gate, /ranked/showoff and /ranked/trick gone (SiteEndpoints' 301s: the e2e). Round LM: the divisions count
+/// upward (III the best). Made-up riders only.
 /// </summary>
 public sealed class ProfileTests : HubTestContext
 {
@@ -81,8 +82,8 @@ public sealed class ProfileTests : HubTestContext
     public void The_header_has_the_level_in_its_frame_the_title_main_rider_featured_record_and_ranks()
     {
         var page = Open(Profile("Twelve_Chars", level: 23, frame: "ice",
-            race: Ladder("ranked", "Gold II", 842, 42, matches: 14, wins: 3, peak: "Gold I", peakRp: 905),
-            trick: Ladder("placement", played: 2, matches: 2, wins: 1)));
+            race: Ladder("ranked", "Gold II", 842, 42, matches: 14, wins: 3, peak: "Gold III", peakRp: 905),
+            freestyle: Ladder("placement", played: 2, matches: 2, wins: 1)));
 
         var hex = page.Find("[data-test=rider] .hub-hex");
         Assert.Equal("Level 23, Ice frame", hex.GetAttribute("aria-label"));
@@ -96,7 +97,7 @@ public sealed class ProfileTests : HubTestContext
         Assert.Equal(["leaderboards/race-ara1", "races/race41_1_20261202-130000"],
             featured.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
         Assert.Contains("#1 of 30", featured.TextContent, StringComparison.Ordinal);
-        Assert.Equal(["Race: Gold II , Peak Gold I", "Trick: Placement 2 / 5"],
+        Assert.Equal(["Race: Gold II , Peak Gold III", "Freestyle: Placement 2 / 5"],
             page.FindAll("[data-test=head-ranks] li").Select(li => string.Join(' ', li.Children.Select(c => c.TextContent.Trim()))));
         Assert.Empty(page.FindAll("[data-test=xp]"));            // others never see XP numbers
     }
@@ -115,7 +116,7 @@ public sealed class ProfileTests : HubTestContext
     public void A_ranked_ladder_shows_its_points_bar_matches_wins_and_peak()
     {
         var page = Open(Profile("Twelve_Chars",
-            race: Ladder("ranked", "Gold II", 842, 42, matches: 14, wins: 3, peak: "Gold I", peakRp: 905)));
+            race: Ladder("ranked", "Gold II", 842, 42, matches: 14, wins: 3, peak: "Gold III", peakRp: 905)));
         var race = page.Find("[data-test=ladder-race]");
         Assert.Equal("Gold II", race.QuerySelector("[data-test=rank]")!.TextContent.Trim());
         Assert.Contains("hub-rank--gold", race.QuerySelector("[data-test=rank]")!.ClassName, StringComparison.Ordinal);
@@ -124,15 +125,15 @@ public sealed class ProfileTests : HubTestContext
         Assert.Contains("42 / 100 in Gold II", race.TextContent, StringComparison.Ordinal);
         Assert.Contains("Matches14", race.QuerySelector(".prof-ladder__facts")!.TextContent.Replace(" ", "",
             StringComparison.Ordinal), StringComparison.Ordinal);
-        Assert.Equal("Gold I (905 RP)", race.QuerySelector("[data-test=peak]")!.TextContent);
+        Assert.Equal("Gold III (905 RP)", race.QuerySelector("[data-test=peak]")!.TextContent);
         Assert.Contains("Wins3", race.QuerySelector(".prof-ladder__facts")!.TextContent.Replace(" ", "",
             StringComparison.Ordinal), StringComparison.Ordinal);
-        var trick = page.Find("[data-test=ladder-trick]");
-        Assert.Equal("Trick", trick.QuerySelector("h3")!.TextContent);
-        Assert.Contains("No rated Trick matches this season.", trick.TextContent, StringComparison.Ordinal);
-        Assert.Equal(["ranked", "ranked/trick"],
+        var trick = page.Find("[data-test=ladder-freestyle]");
+        Assert.Equal("Freestyle", trick.QuerySelector("h3")!.TextContent);
+        Assert.Contains("No rated Freestyle matches this season.", trick.TextContent, StringComparison.Ordinal);
+        Assert.Equal(["ranked", "ranked/freestyle"],
             page.FindAll(".prof-ladder-links a").Select(a => a.GetAttribute("href")));
-        Assert.Equal(["The Race ladder", "The Trick ladder"],
+        Assert.Equal(["The Race ladder", "The Freestyle ladder"],
             page.FindAll(".prof-ladder-links a").Select(a => a.TextContent));
         Assert.Equal("Ranks", page.Find("[data-test=ranked] h2").TextContent.Trim());
     }
@@ -140,26 +141,26 @@ public sealed class ProfileTests : HubTestContext
     [Fact]
     public void Placement_counts_the_matches_left()
     {
-        var page = Open(Profile("Twelve_Chars", trick: Ladder("placement", played: 2, matches: 2, wins: 1)));
-        var trick = page.Find("[data-test=ladder-trick]");
+        var page = Open(Profile("Twelve_Chars", freestyle: Ladder("placement", played: 2, matches: 2, wins: 1)));
+        var trick = page.Find("[data-test=ladder-freestyle]");
         Assert.Equal("Placement 2 / 5", trick.QuerySelector("[data-test=placement]")!.TextContent);
         Assert.Contains("3 more rated matches place this rider.", trick.TextContent, StringComparison.Ordinal);
         Assert.Empty(trick.QuerySelectorAll("[data-test=rp]"));
-        var own = Open(Profile("Twelve_Chars", you: true, trick: Ladder("placement", played: 4, matches: 4)),
+        var own = Open(Profile("Twelve_Chars", you: true, freestyle: Ladder("placement", played: 4, matches: 4)),
             viewer: 1007);
-        Assert.Contains("One more rated match places you.", own.Find("[data-test=ladder-trick]").TextContent,
+        Assert.Contains("One more rated match places you.", own.Find("[data-test=ladder-freestyle]").TextContent,
             StringComparison.Ordinal);
     }
 
     [Fact]
     public void No_level_gate_an_old_hubs_locked_reads_as_unranked()
     {
-        var page = Open(Profile("Twelve_Chars", level: 3, race: Ladder("locked"), trick: Ladder("locked")));
+        var page = Open(Profile("Twelve_Chars", level: 3, race: Ladder("locked"), freestyle: Ladder("locked")));
         Assert.Empty(page.FindAll("[data-test=locked]"));
         Assert.Equal(2, page.FindAll("[data-test=unranked]").Count);
         Assert.Contains("prof-ladder--unranked", page.Find("[data-test=ladder-race]").ClassName,
             StringComparison.Ordinal);
-        Assert.Equal(["Race:Unranked", "Trick:Unranked"],
+        Assert.Equal(["Race:Unranked", "Freestyle:Unranked"],
             page.FindAll("[data-test=head-ranks] li").Select(li => li.TextContent.Trim()));
         Assert.DoesNotContain("level 5", page.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Locked", page.Markup, StringComparison.Ordinal);
@@ -178,19 +179,19 @@ public sealed class ProfileTests : HubTestContext
         Assert.Empty(champion.FindAll("[data-test=few]"));       // 14 placed: no note
 
         var gated = Open(Profile("Twelve_Chars",
-            race: Ladder("ranked", "Diamond I", 1530, 100, matches: 9, wins: 6, gate: Gate(3, 9))));
-        Assert.Equal("Diamond I: Champion at 8 opponents, 3 so far and 20 matches, 9 so far.",
+            race: Ladder("ranked", "Diamond III", 1530, 100, matches: 9, wins: 6, gate: Gate(3, 9))));
+        Assert.Equal("Diamond III: Champion at 8 opponents, 3 so far and 20 matches, 9 so far.",
             gated.Find("[data-test=gate]").TextContent);
     }
 
     [Fact]
     public void A_small_ladder_says_how_few_it_ranks()
     {
-        var page = Open(Profile("Twelve_Chars", placedRace: 3, placedTrick: 0,
-            race: Ladder("ranked", "Gold I", 879, 79, matches: 6, wins: 3)));
+        var page = Open(Profile("Twelve_Chars", placedRace: 3, placedFreestyle: 0,
+            race: Ladder("ranked", "Gold III", 879, 79, matches: 6, wins: 3)));
         Assert.Equal("Alpha: ranks among 3 riders", page.Find("[data-test=ladder-race] [data-test=few]").TextContent);
-        Assert.Empty(page.FindAll("[data-test=ladder-trick] [data-test=few]"));       // nobody placed: no note
-        var one = Open(Profile("Twelve_Chars", placedRace: 1, race: Ladder("ranked", "Gold I", 879, 79)));
+        Assert.Empty(page.FindAll("[data-test=ladder-freestyle] [data-test=few]"));       // nobody placed: no note
+        var one = Open(Profile("Twelve_Chars", placedRace: 1, race: Ladder("ranked", "Gold III", 879, 79)));
         Assert.Equal("Alpha: ranks among 1 rider", one.Find("[data-test=few]").TextContent);
     }
 
@@ -207,15 +208,15 @@ public sealed class ProfileTests : HubTestContext
     public void Past_seasons_are_a_table_whose_rows_open_that_season()
     {
         var page = Open(Profile("Twelve_Chars", pastSeason: true,
-            race: Ladder("ranked", "Gold I", 879, 79, peak: "Gold I")), "riders/Twelve_Chars?sort=name");
+            race: Ladder("ranked", "Gold III", 879, 79, peak: "Gold III")), "riders/Twelve_Chars?sort=name");
         var rows = page.FindAll("[data-test=seasons] tbody tr");
         Assert.Equal(["Alpha", "Preseason"], rows.Select(r => r.QuerySelector("th")!.TextContent));
         Assert.Equal("riders/Twelve_Chars?sort=name", rows[0].QuerySelector("a")!.GetAttribute("href"));
         Assert.Equal("page", rows[0].QuerySelector("a")!.GetAttribute("aria-current"));
         Assert.Equal("riders/Twelve_Chars?season=preseason&sort=name", rows[1].QuerySelector("a")!.GetAttribute("href"));
-        Assert.Equal(["Peak Gold I so far", "-"], rows[0].QuerySelectorAll("td").Select(d => d.TextContent));
-        Assert.Equal("Final Silver I · peak Gold III", rows[1].QuerySelector("td")!.TextContent);
-        Assert.Equal(["Season", "Race", "Trick"],
+        Assert.Equal(["Peak Gold III so far", "-"], rows[0].QuerySelectorAll("td").Select(d => d.TextContent));
+        Assert.Equal("Final Silver III · peak Gold I", rows[1].QuerySelector("td")!.TextContent);
+        Assert.Equal(["Season", "Race", "Freestyle"],
             page.FindAll("[data-test=seasons] thead th").Select(h => h.TextContent));
         var plain = Open(Profile("Twelve_Chars"));
         Assert.Empty(plain.FindAll("[data-test=seasons]"));      // one season: no table
@@ -289,7 +290,7 @@ public sealed class ProfileTests : HubTestContext
         var change = rows[0].QuerySelector("[data-test=ranked-change]")!;
         Assert.Equal("Race · +20 RP (place +23, catch-up -3)", change.TextContent);
         Assert.Contains("prof-change--up", change.ClassName, StringComparison.Ordinal);
-        Assert.Equal("Trick · Placement 2 / 5", rows[1].QuerySelector("[data-test=ranked-change]")!.TextContent);
+        Assert.Equal("Freestyle · Placement 2 / 5", rows[1].QuerySelector("[data-test=ranked-change]")!.TextContent);
         Assert.Null(rows[2].QuerySelector("[data-test=ranked-change]"));
         Assert.DoesNotContain("Ranked", page.Find("[data-test=recent]").TextContent, StringComparison.Ordinal);
     }
@@ -297,10 +298,10 @@ public sealed class ProfileTests : HubTestContext
     [Fact]
     public void Profile_words_and_orders()
     {
-        Assert.Equal("ranked/trick?season=preseason&page=2", ProfileText.LadderPage("trick", "preseason", 2));
+        Assert.Equal("ranked/freestyle?season=preseason&page=2", ProfileText.LadderPage("freestyle", "preseason", 2));
         Assert.Equal("ranked", ProfileText.LadderPage("race"));
-        Assert.Equal(("Race", "Trick"), (ProfileText.LadderName("race"), ProfileText.LadderName("trick")));
-        Assert.Equal(["race", "trick"], ProfileText.Ladders.Select(l => l.Id));
+        Assert.Equal(("Race", "Freestyle"), (ProfileText.LadderName("race"), ProfileText.LadderName("freestyle")));
+        Assert.Equal(["race", "freestyle"], ProfileText.Ladders.Select(l => l.Id));
         Assert.Equal("6 h", ProfileText.Hours(360));
         Assert.Equal("-11", ProfileText.Change(-11));
         Assert.Equal("plain", ProfileText.Frame("summit\"><script>"));
@@ -312,8 +313,9 @@ public sealed class ProfileTests : HubTestContext
     public void Round_R5A_the_art_and_the_placement_row()
     {
         Assert.Equal("art/ranks/gold-2.svg", ProfileText.BadgeArt("Gold II"));
-        Assert.Equal("art/ranks/diamond-1.svg", ProfileText.BadgeArt("Diamond I"));
-        Assert.Equal("art/ranks/bronze-3.svg", ProfileText.BadgeArt("Bronze"));
+        Assert.Equal("art/ranks/diamond-3.svg", ProfileText.BadgeArt("Diamond III"));   // (round LM: III the best)
+        Assert.Equal("art/ranks/silver-1.svg", ProfileText.BadgeArt("Silver I"));
+        Assert.Equal("art/ranks/bronze-1.svg", ProfileText.BadgeArt("Bronze"));
         Assert.Equal("art/ranks/champion.svg", ProfileText.BadgeArt("Champion #2"));
         Assert.Equal("art/ranks/unranked.svg", ProfileText.BadgeArt("Placement 3 / 5"));
         Assert.Equal("art/frames/plain.svg", ProfileText.FrameArt("../x"));
@@ -321,7 +323,7 @@ public sealed class ProfileTests : HubTestContext
         Assert.Equal("art/banners/9.svg", ProfileText.BannerArt(9));
         Assert.Equal("art/banners/0.svg", ProfileText.BannerArt(10));
         Assert.Equal("prof-banner--10", ProfileText.Banner(9));
-        var placing = new Ssx3Web.Hub.HubProfileRecent("r1", null, "Big Air", "bigair", "showoff", "trick", 1, 2, 2,
+        var placing = new Ssx3Web.Hub.HubProfileRecent("r1", null, "Big Air", "bigair", "showoff", "freestyle", 1, 2, 2,
             null, null, null, null, null, new Ssx3Web.Hub.HubPlacement(3, 5));
         Assert.Equal("Placement 3 / 5", ProfileText.RecentChange(placing));
         Assert.Equal("Rated", ProfileText.RecentChange(placing with { Placement = null }));
@@ -345,8 +347,8 @@ public sealed class ProfileTests : HubTestContext
     public void The_ladder_has_a_podium_the_places_seasons_and_the_small_ladders_note()
     {
         UseHubPath("/i/v1/ranked/race", LadderReply("race", 5, [Row(1, "Slope01", "Champion #1", 1612),
-            Row(2, "Slope03", "Diamond I", 1490), Row(3, "Slope02", "Gold I", 879, you: true),
-            Row(4, "Kestrel", "Silver II", 520), Row(5, "Nimbus", "Bronze I", 270, matches: 1, wins: 0)]));
+            Row(2, "Slope03", "Diamond III", 1490), Row(3, "Slope02", "Gold III", 879, you: true),
+            Row(4, "Kestrel", "Silver II", 520), Row(5, "Nimbus", "Bronze III", 270, matches: 1, wins: 0)]));
         var page = OpenLadder(null);
 
         var podium = page.FindAll("[data-test=podium-place]");
@@ -365,8 +367,8 @@ public sealed class ProfileTests : HubTestContext
         Assert.Equal(["ranked", "ranked?season=preseason"], seasons.Select(a => a.GetAttribute("href")));
         Assert.Equal("page", seasons[0].GetAttribute("aria-current"));
         var ladders = page.FindAll("[data-test=ladders] a");
-        Assert.Equal(["ranked", "ranked/trick"], ladders.Select(a => a.GetAttribute("href")));
-        Assert.Equal(["Race Every race", "Trick Jam and Showoff"], ladders.Select(a => string.Join(' ',
+        Assert.Equal(["ranked", "ranked/freestyle"], ladders.Select(a => a.GetAttribute("href")));
+        Assert.Equal(["Race Every race", "Freestyle Jam and Showoff"], ladders.Select(a => string.Join(' ',
             a.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))));
         Assert.Equal("page", ladders[0].GetAttribute("aria-current"));
         Assert.Equal("The Race ladder", page.Find(".rk-hero h2").TextContent);
@@ -381,9 +383,9 @@ public sealed class ProfileTests : HubTestContext
     public void Around_you_shows_a_rider_placed_past_the_page()
     {
         UseHubPath("/i/v1/ranked/race?page=2&limit=25&viewer=1009&around=me", LadderReply("race", 40,
-            [Row(26, "Slope26", "Gold III", 700), Row(27, "Slope27", "Gold III", 690)],
-            [Row(33, "Slope30", "Silver I", 640), Row(34, "Slope02", "Silver I", 630, you: true),
-             Row(35, "Slope31", "Silver I", 620)], page: 2, twoSeasons: false));
+            [Row(26, "Slope26", "Gold I", 700), Row(27, "Slope27", "Gold I", 690)],
+            [Row(33, "Slope30", "Silver III", 640), Row(34, "Slope02", "Silver III", 630, you: true),
+             Row(35, "Slope31", "Silver III", 620)], page: 2, twoSeasons: false));
         var page = OpenLadder(null, "ranked?page=2");
         Assert.Empty(page.FindAll("[data-test=podium]"));
         Assert.Equal("Places 26 to 27 of 40", page.Find("#places-title").TextContent);
@@ -397,9 +399,9 @@ public sealed class ProfileTests : HubTestContext
     [Fact]
     public void An_empty_ladder_says_so_and_other_addresses_are_handled()
     {
-        UseHubPath("/i/v1/ranked/trick", LadderReply("trick", 0, []));
-        var empty = OpenLadder("trick");
-        Assert.Contains("No one is placed on the Trick ladder yet this season. A rider shows here after 5 rated "
+        UseHubPath("/i/v1/ranked/freestyle", LadderReply("freestyle", 0, []));
+        var empty = OpenLadder("freestyle");
+        Assert.Contains("No one is placed on the Freestyle ladder yet this season. A rider shows here after 5 rated "
             + "matches.", empty.Find("[data-test=empty]").TextContent, StringComparison.Ordinal);
         Assert.Contains("Jam or Showoff", empty.Find("[data-test=what]").TextContent, StringComparison.Ordinal);
         Assert.Empty(empty.FindAll("[data-test=podium]"));

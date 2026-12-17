@@ -1,7 +1,7 @@
 @* Round R4 (RANKED.md 3.1, 3.4, 6.2, 6.5; WEB.md 6.12): one ladder on a rider's profile: the rank (its badge, the
    rank points and the bar through the division), Champion's number or its gate, placement's progress, or no match
    yet; the season's matches, wins and peak; and the small ladder's note. Round UR (RANKED.md 19; WEB.md 6.13): Race
-   or Trick; every match of 2 or more humans counts; no level gate (an old hub's "locked" reads as no match yet). *@
+   or Freestyle; every match of 2 or more humans counts; no level gate (an old hub's "locked" reads as no match yet). *@
 <article class="@($"prof-ladder prof-ladder--{ProfileText.StateKey(State)}")" data-test="@($"ladder-{Ladder}")"
          aria-labelledby="@($"ladder-{Ladder}-title")">
     <h3 class="hub-caption prof-ladder__name" id="@($"ladder-{Ladder}-title")">@ProfileText.LadderName(Ladder)</h3>
@@ -57,7 +57,7 @@
 </article>
 
 @code {
-    /// <summary>The ladder: race or trick.</summary>
+    /// <summary>The ladder: race or freestyle.</summary>
     [Parameter, EditorRequired] public string Ladder { get; set; } = "race";
 
     /// <summary>The ladder's state.</summary>

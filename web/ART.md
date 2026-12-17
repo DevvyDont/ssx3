@@ -52,7 +52,8 @@ Each entry: the path under `wwwroot/`, its origin, its licence.
 
 The ranks' badges, the level frames and the profile banners (round R5A): original, drawn by
 `tools/pc/brand/make_ranks.py` (pure Python, flat shapes; the same script makes the game's copies, `pc/ui/uiart.inc`).
-This repository's licence.
+This repository's licence. Round LM: the divisions count upward (I one pip, III three: the tier's best); the pictures
+are R5A's, only their numbers moved.
 
 - `art/frames/plain.svg`: original (round R5A): the Plain level frame.
 - `art/frames/powder.svg`: original (round R5A): the Powder level frame.
@@ -65,21 +66,21 @@ This repository's licence.
 - `art/frames/cornice.svg`: original (round R5A): the Cornice level frame.
 - `art/frames/couloir.svg`: original (round R5A): the Couloir level frame.
 - `art/frames/peak.svg`: original (round R5A): the Peak level frame.
-- `art/ranks/bronze-3.svg`: original (round R5A): the Bronze III rank badge.
-- `art/ranks/bronze-2.svg`: original (round R5A): the Bronze II rank badge.
 - `art/ranks/bronze-1.svg`: original (round R5A): the Bronze I rank badge.
-- `art/ranks/silver-3.svg`: original (round R5A): the Silver III rank badge.
-- `art/ranks/silver-2.svg`: original (round R5A): the Silver II rank badge.
+- `art/ranks/bronze-2.svg`: original (round R5A): the Bronze II rank badge.
+- `art/ranks/bronze-3.svg`: original (round R5A): the Bronze III rank badge.
 - `art/ranks/silver-1.svg`: original (round R5A): the Silver I rank badge.
-- `art/ranks/gold-3.svg`: original (round R5A): the Gold III rank badge.
-- `art/ranks/gold-2.svg`: original (round R5A): the Gold II rank badge.
+- `art/ranks/silver-2.svg`: original (round R5A): the Silver II rank badge.
+- `art/ranks/silver-3.svg`: original (round R5A): the Silver III rank badge.
 - `art/ranks/gold-1.svg`: original (round R5A): the Gold I rank badge.
-- `art/ranks/platinum-3.svg`: original (round R5A): the Platinum III rank badge.
-- `art/ranks/platinum-2.svg`: original (round R5A): the Platinum II rank badge.
+- `art/ranks/gold-2.svg`: original (round R5A): the Gold II rank badge.
+- `art/ranks/gold-3.svg`: original (round R5A): the Gold III rank badge.
 - `art/ranks/platinum-1.svg`: original (round R5A): the Platinum I rank badge.
-- `art/ranks/diamond-3.svg`: original (round R5A): the Diamond III rank badge.
-- `art/ranks/diamond-2.svg`: original (round R5A): the Diamond II rank badge.
+- `art/ranks/platinum-2.svg`: original (round R5A): the Platinum II rank badge.
+- `art/ranks/platinum-3.svg`: original (round R5A): the Platinum III rank badge.
 - `art/ranks/diamond-1.svg`: original (round R5A): the Diamond I rank badge.
+- `art/ranks/diamond-2.svg`: original (round R5A): the Diamond II rank badge.
+- `art/ranks/diamond-3.svg`: original (round R5A): the Diamond III rank badge.
 - `art/ranks/champion.svg`: original (round R5A): the Champion badge.
 - `art/ranks/unranked.svg`: original (round R5A): the unranked badge (placement, none).
 - `art/frames/star.svg`: original (round R5A): the star past level 100.

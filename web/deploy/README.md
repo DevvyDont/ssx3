@@ -264,3 +264,16 @@ code and the rider name), then `/get` (docs/online/WEB.md 6.14). The hub makes t
    invite used, and the tester signs in to the game with the same Discord account.
 4. **Hand out:** an invite's code as before, or the link `https://SITE/redeem?code=XXXXX-XXXXX` (the code never
    reaches a log: the site drops it from the address at once; Caddy writes no access log).
+
+## The Freestyle ladder and upward divisions (round LM; with the next hub and web release, in this order)
+
+1. **The hub:** its release as usual (OPS.md). On its first open, results.db's `trick` (and any v2 `showoff`) ladder
+   rows become `freestyle` (ratings, rating events, penalties, races, a season's per-ladder parameters): one
+   transaction, one log line ("round LM: the ladder trick renamed freestyle (N row(s))"), nothing on later opens. For
+   one release the hub still reads `trick` and `showoff` where a client names a ladder. Rank labels count upward from
+   it (Bronze I lowest, Diamond III best); the RP thresholds are unchanged, so no rider's rank moves.
+2. **The web release:** steps 3 and 4 of the first install. `/ranked/freestyle` is the second ladder's page;
+   `/ranked/trick` (0.9.0's) and `/ranked/showoff` are 301s to it, with their query. The badges' files keep their
+   names, their pictures swapped 1 and 3 (`gold-3.svg` is Gold III, three pips).
+3. **Check it:** a rider's profile reads "Freestyle" for the second ladder; an old `/ranked/trick` link lands on
+   `/ranked/freestyle`.

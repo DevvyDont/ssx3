@@ -49,7 +49,7 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
         new("getAccountProfile", "GET", "/i/v1/accounts/1001/profile?viewer=abc", 400),
         new("getRankedLadder", "GET", "/i/v1/ranked/race", 200),
         new("getRankedLadder", "GET", "/i/v1/ranked/race?viewer=1009&around=me", 200),            // round R4
-        new("getRankedLadder", "GET", "/i/v1/ranked/trick?viewer=1001&around=me&page=2&limit=10", 200),     // UR
+        new("getRankedLadder", "GET", "/i/v1/ranked/freestyle?viewer=1001&around=me&page=2&limit=10", 200),     // UR
         new("getRankedLadder", "GET", "/i/v1/ranked/race?season=nope", 404),
         new("getRankedLadder", "GET", "/i/v1/ranked/nope", 404),
         new("getRankedLadder", "GET", "/i/v1/ranked/race?limit=0", 400),
@@ -340,7 +340,7 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
 
     /// <summary>Round R4: the site's client reads a ranked rider's profile (their own and as others see it), a hidden
     /// one, and the ladder with its seasons; the fixture's ranked matches (HUB.md 40.7) give the states. Round UR
-    /// (RANKED.md 19): Race and Trick; every fixture match of 2 or more humans is rated (no one locked).</summary>
+    /// (RANKED.md 19): Race and Freestyle; every fixture match of 2 or more humans is rated (no one locked).</summary>
     [Fact]
     public async Task Client_reads_profiles_and_ladders()
     {
@@ -348,29 +348,29 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
         var client = read.Client();
         var own = (await client.GetProfileAsync(1008, 1008, null, cancel)).Value!;
         Assert.Equal(("Slope01", true, false), (own.Rider.Name, own.Rider.You, own.Rider.Hidden));
-        Assert.Equal(("ranked", "Platinum I", 1187, 7, 4), (own.Ranked!.Race.State, own.Ranked.Race.Label,
+        Assert.Equal(("ranked", "Platinum III", 1187, 7, 4), (own.Ranked!.Race.State, own.Ranked.Race.Label,
             own.Ranked.Race.Rp, own.Ranked.Race.Matches, own.Ranked.Race.Wins));
-        Assert.Equal(("placement", 2, 5), (own.Ranked.Trick.State, own.Ranked.Trick.Placement!.Played,
-            own.Ranked.Trick.Placement.Of));
-        Assert.Equal((3, 0), (own.Ranked.Season!.Riders.Race, own.Ranked.Season.Riders.Trick));
+        Assert.Equal(("placement", 2, 5), (own.Ranked.Freestyle.State, own.Ranked.Freestyle.Placement!.Played,
+            own.Ranked.Freestyle.Placement.Of));
+        Assert.Equal((3, 0), (own.Ranked.Season!.Riders.Race, own.Ranked.Season.Riders.Freestyle));
         Assert.NotNull(own.Level.Xp);
         Assert.NotNull(own.Private);
         Assert.Contains(own.Recent!, r => r is { Ranked: "race", RpChange: not null });
-        Assert.Contains(own.Recent!, r => r is { Ranked: "trick", Placement: not null });
+        Assert.Contains(own.Recent!, r => r is { Ranked: "freestyle", Placement: not null });
         var seen = (await client.GetProfileAsync(1008, 1001, null, cancel)).Value!;
         Assert.Equal((false, (long?)null, false), (seen.Rider.You, seen.Level.Xp, seen.Private is not null));
         var hidden = (await client.GetProfileAsync(1003, 1001, null, cancel)).Value!;
         Assert.True(hidden.Rider.Hidden);
         Assert.Equal((true, true, true), (hidden.Totals is null, hidden.Courses is null, hidden.Recent is null));
         var lobby = (await client.GetProfileAsync(1001, null, null, cancel)).Value!;     // lobbies' matches: rated
-        Assert.Equal(("placement", "placement"), (lobby.Ranked!.Race.State, lobby.Ranked.Trick.State));
+        Assert.Equal(("placement", "placement"), (lobby.Ranked!.Race.State, lobby.Ranked.Freestyle.State));
         var ladder = (await client.GetLadderAsync("race", null, 1, 25, 1009, true, cancel)).Value!;
         Assert.Equal((3, true), (ladder.Total, ladder.Few));
         Assert.Equal(["Slope01", "Slope02", "Slope03"], ladder.Rows.Select(r => r.Name));
         Assert.Equal("Slope02", Assert.Single(ladder.Around!, r => r.You).Name);
         Assert.Contains(ladder.Seasons!, s => s.Current && s.Id == ladder.Season.Id);
-        var trick = (await client.GetLadderAsync("trick", null, 1, 25, null, false, cancel)).Value!;
-        Assert.Equal(("trick", 0, true), (trick.Ladder, trick.Total, trick.Few));
+        var trick = (await client.GetLadderAsync("freestyle", null, 1, 25, null, false, cancel)).Value!;
+        Assert.Equal(("freestyle", 0, true), (trick.Ladder, trick.Total, trick.Few));
     }
 
     /// <summary>Round R4 (SOCIAL.md 7.6): the export's <c>social</c>: the six parts and the prefs with their

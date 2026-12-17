@@ -5,7 +5,8 @@ namespace Ssx3Web.Components.Tests;
 /// <summary>
 /// Round R4: the hub's profile and ladder replies (the contract's Profile and RankedLadder) for the component tests,
 /// made-up riders only: a profile with each ladder's state set by the test, hidden or shown, and a ladder of rows.
-/// Round UR (RANKED.md 19): the ladders are race and trick; no level gate; every match of 2 or more humans is rated.
+/// Round UR (RANKED.md 19): the ladders are race and freestyle (round LM: was trick); no level gate; every match of 2
+/// or more humans is rated.
 /// </summary>
 internal static class ProfileJson
 {
@@ -39,12 +40,12 @@ internal static class ProfileJson
         new() { ["opponents"] = opponents, ["of"] = 8, ["matches"] = matches, ["matches_of"] = 20 };
 
     /// <summary>A profile of <paramref name="name"/>: stats shown (totals, a course, recent matches: a rated race, a
-    /// Trick placement match in a private lobby and an unrated solo race) unless <paramref name="hidden"/> for another
-    /// viewer; <paramref name="you"/> adds the rider's own part (<paramref name="nextKind"/>: its next unlock's kind).
+    /// Freestyle placement match in a private lobby and an unrated solo race) unless <paramref name="hidden"/> for
+    /// another viewer; <paramref name="you"/> adds the rider's own part (<paramref name="nextKind"/>: its next unlock's kind).
     /// </summary>
-    public static string Profile(string name, JsonObject? race = null, JsonObject? trick = null, bool hidden = false,
-        bool you = false, bool banned = false, int level = 6, string? frame = null, int placedRace = 3,
-        int placedTrick = 0, bool pastSeason = false, string? title = "Fresh Tracks", bool own = false,
+    public static string Profile(string name, JsonObject? race = null, JsonObject? freestyle = null,
+        bool hidden = false, bool you = false, bool banned = false, int level = 6, string? frame = null,
+        int placedRace = 3, int placedFreestyle = 0, bool pastSeason = false, string? title = "Fresh Tracks", bool own = false,
         string nextKind = "title")
     {
         var showStats = !hidden || you;
@@ -54,20 +55,20 @@ internal static class ProfileJson
             seasons.Add(new JsonObject
             {
                 ["id"] = "preseason", ["label"] = "Preseason", ["current"] = false,
-                ["race"] = new JsonObject { ["final"] = "Silver I", ["peak"] = "Gold III" },
-                ["trick"] = new JsonObject { ["final"] = null, ["peak"] = null },
+                ["race"] = new JsonObject { ["final"] = "Silver III", ["peak"] = "Gold I" },
+                ["freestyle"] = new JsonObject { ["final"] = null, ["peak"] = null },
             });
         }
         seasons.Add(new JsonObject
         {
             ["id"] = "alpha", ["label"] = "Alpha", ["current"] = true,
             ["race"] = new JsonObject { ["final"] = null, ["peak"] = race?["peak"]?["label"]?.GetValue<string>() },
-            ["trick"] = new JsonObject { ["final"] = null, ["peak"] = null },
+            ["freestyle"] = new JsonObject { ["final"] = null, ["peak"] = null },
         });
         var season = new JsonObject
         {
             ["id"] = "alpha", ["label"] = "Alpha", ["current"] = true,
-            ["riders"] = new JsonObject { ["race"] = placedRace, ["trick"] = placedTrick },
+            ["riders"] = new JsonObject { ["race"] = placedRace, ["freestyle"] = placedFreestyle },
         };
         var profile = new JsonObject
         {
@@ -93,7 +94,7 @@ internal static class ProfileJson
             {
                 ["season"] = season,
                 ["race"] = race ?? Ladder("unranked"),
-                ["trick"] = trick ?? Ladder("unranked"),
+                ["freestyle"] = freestyle ?? Ladder("unranked"),
                 ["seasons"] = seasons,
             },
             ["totals"] = showStats ? new JsonObject
@@ -119,7 +120,7 @@ internal static class ProfileJson
             }, new JsonObject
             {
                 ["run_key"] = "r2", ["at"] = "2026-12-02T12:50:00Z", ["title"] = "Crow's Nest", ["event"] = "bigair",
-                ["format"] = "jam", ["ranked"] = "trick", ["place"] = 1, ["humans"] = 3, ["riders"] = 3,
+                ["format"] = "jam", ["ranked"] = "freestyle", ["place"] = 1, ["humans"] = 3, ["riders"] = 3,
                 ["value"] = 35000, ["kind"] = "score", ["rp_change"] = null, ["rp_place"] = null,
                 ["rp_catch_up"] = null, ["placement"] = new JsonObject { ["played"] = 2, ["of"] = 5 },
             }, new JsonObject
@@ -190,7 +191,7 @@ internal static class ProfileJson
         {
             ["id"] = "alpha", ["label"] = "Alpha", ["current"] = true,
             ["riders"] = new JsonObject { ["race"] = ladder == "race" ? total : 0,
-                ["trick"] = ladder == "trick" ? total : 0 },
+                ["freestyle"] = ladder == "freestyle" ? total : 0 },
         },
         ["total"] = total, ["page"] = page, ["limit"] = 25,
         ["rows"] = new JsonArray([.. rows]),

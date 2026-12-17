@@ -105,7 +105,7 @@
             <div class="gallery-row">
                 @foreach (var tier in new[] { "Bronze", "Silver", "Gold", "Platinum", "Diamond" })
                 {
-                    @foreach (var division in new[] { "III", "II", "I" })
+                    @foreach (var division in new[] { "I", "II", "III" })
                     {
                         <RankBadge Label="@($"{tier} {division}")" />
                     }

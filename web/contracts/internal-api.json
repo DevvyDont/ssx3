@@ -348,7 +348,7 @@
             "name": "ladder",
             "in": "path",
             "required": true,
-            "description": "Round UR: race or trick (v2's showoff reads as trick; another word: 404).",
+            "description": "Round UR, LM: race or freestyle (v2's showoff, 0.9.0's trick: freestyle; else 404).",
             "schema": {
               "type": "string",
               "pattern": "^[a-z]{1,16}$"
@@ -5502,7 +5502,7 @@
               "object",
               "null"
             ],
-            "description": "At Champion's RP behind the gate (label Diamond I): its progress.",
+            "description": "At Champion's RP behind the gate (label Diamond III): its progress.",
             "properties": {
               "opponents": {
                 "type": "integer"
@@ -5576,7 +5576,7 @@
           },
           "label": {
             "type": "string",
-            "description": "Bronze III .. Diamond I, or Champion #N."
+            "description": "Bronze I .. Diamond III (round LM: the divisions count upward), or Champion #N."
           },
           "rp": {
             "type": "integer"
@@ -5610,7 +5610,7 @@
             "type": "string",
             "enum": [
               "race",
-              "trick"
+              "freestyle"
             ]
           },
           "season": {
@@ -5783,13 +5783,13 @@
               "race": {
                 "type": "integer"
               },
-              "trick": {
+              "freestyle": {
                 "type": "integer"
               }
             },
             "required": [
               "race",
-              "trick"
+              "freestyle"
             ]
           }
         },
@@ -5835,7 +5835,7 @@
               "peak"
             ]
           },
-          "trick": {
+          "freestyle": {
             "type": "object",
             "properties": {
               "final": {
@@ -5864,12 +5864,12 @@
           "label",
           "current",
           "race",
-          "trick"
+          "freestyle"
         ]
       },
       "ProfileRanked": {
         "type": "object",
-        "description": "The ranks, Race and Trick (round UR; null for a banned rider).",
+        "description": "The ranks, Race and Freestyle (round UR; round LM: was trick; null for a banned rider).",
         "properties": {
           "season": {
             "anyOf": [
@@ -5884,7 +5884,7 @@
           "race": {
             "$ref": "#/components/schemas/ProfileLadder"
           },
-          "trick": {
+          "freestyle": {
             "$ref": "#/components/schemas/ProfileLadder"
           },
           "seasons": {
@@ -5897,7 +5897,7 @@
         "required": [
           "season",
           "race",
-          "trick",
+          "freestyle",
           "seasons"
         ]
       },
@@ -6109,7 +6109,7 @@
               "string",
               "null"
             ],
-            "description": "Round UR (RANKED.md 19.1): a rated match's ladder, race or trick; null: not rated."
+            "description": "Round UR (RANKED.md 19.1): a rated match's ladder, race or freestyle; null: not rated."
           },
           "place": {
             "type": [

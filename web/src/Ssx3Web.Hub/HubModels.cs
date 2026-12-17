@@ -359,8 +359,9 @@ public sealed record HubNextUnlock(int Level, string Kind, string Id, string Nam
 public sealed record HubProfileLevel(int Level, long? Xp = null, long? IntoLevel = null, long? LevelXp = null,
     HubNextUnlock? NextUnlock = null);
 
-/// <summary>Placed riders per ladder [ProfileSeason.riders]: Race, and Trick (Jam and Showoff; round UR).</summary>
-public sealed record HubSeasonRiders(int Race, int Trick);
+/// <summary>Placed riders per ladder [ProfileSeason.riders]: Race, and Freestyle (Jam and Showoff; round UR; round LM:
+/// was trick).</summary>
+public sealed record HubSeasonRiders(int Race, int Freestyle);
 
 /// <summary>A season [ProfileSeason].</summary>
 public sealed record HubSeason(string Id, string Label, bool Current, HubSeasonRiders Riders);
@@ -386,10 +387,12 @@ public sealed record HubLadderState(string State, HubPlacement? Placement, int M
 public sealed record HubSeasonLadder(string? Final, string? Peak);
 
 /// <summary>A season in the rider's history [ProfileSeasonPast].</summary>
-public sealed record HubSeasonPast(string Id, string Label, bool Current, HubSeasonLadder Race, HubSeasonLadder Trick);
+public sealed record HubSeasonPast(string Id, string Label, bool Current, HubSeasonLadder Race,
+    HubSeasonLadder Freestyle);
 
-/// <summary>The ranks [ProfileRanked]: Race and Trick (round UR); null for a banned rider.</summary>
-public sealed record HubProfileRanked(HubSeason? Season, HubLadderState Race, HubLadderState Trick,
+/// <summary>The ranks [ProfileRanked]: Race and Freestyle (round UR; round LM: was trick); null for a banned rider.
+/// </summary>
+public sealed record HubProfileRanked(HubSeason? Season, HubLadderState Race, HubLadderState Freestyle,
     IReadOnlyList<HubSeasonPast> Seasons);
 
 /// <summary>The favourite course and event [ProfileTotals.favourite].</summary>

@@ -18,7 +18,7 @@ internal static class SiteEndpoints
     /// <c>/robots.txt</c>, and <c>/healthz</c> for the box (<c>ssx3-ops web status</c>): the web is up, and what it
     /// sees of the hub. Health answers only a loopback Host, so it is never served through Caddy (whose requests
     /// carry the site's own name; web.caddy also refuses the path). Round UR: <c>/ranked/showoff</c>, a 301 to
-    /// <c>/ranked/trick</c>.
+    /// the second ladder; round LM: it is <c>/ranked/freestyle</c>, and <c>/ranked/trick</c> (0.9.0's) a 301 too.
     /// </summary>
     internal static void MapSiteEndpoints(this IEndpointRouteBuilder app)
     {
@@ -30,9 +30,13 @@ internal static class SiteEndpoints
                     "application/json");
             })
             .RequireHost("localhost", "127.0.0.1");
-        // Round UR (RANKED.md 19.1): v2's Showoff ladder is the Trick ladder (Jam and Showoff): old links move.
-        app.MapGet("/ranked/showoff", (HttpContext context) => Results.Redirect(
-            context.Request.PathBase + "/ranked/trick" + context.Request.QueryString, permanent: true));
+        // Round UR (RANKED.md 19.1): v2's Showoff ladder is the second ladder (Jam and Showoff); round LM (RANKED.md
+        // 21): its name is Freestyle, so 0.9.0's /ranked/trick moves too: old links land in one hop.
+        foreach (var old in new[] { "/ranked/showoff", "/ranked/trick" })
+        {
+            app.MapGet(old, (HttpContext context) => Results.Redirect(
+                context.Request.PathBase + "/ranked/freestyle" + context.Request.QueryString, permanent: true));
+        }
     }
 }
 
