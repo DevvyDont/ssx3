@@ -378,7 +378,7 @@ the search. What S2 adds:
   leader's vote is the party's (Q-S7): it counts once for each member who is **present** (stream open), not busy and
   didn't leave the race; a member's own vote answers 409 "Your party leader decides". When it carries (at the
   majority, as today), those members go on with the leader into the new match; the others leave the party at that
-  moment with a toast ("Your party went on to the next race without you"). When it closes without carrying, everyone
+  moment with a toast ("Your party went on to the next event without you"). When it closes without carrying, everyone
   is back in the hub, the party as it is.
 - **A member who left mid-race** (AUTO rides on) is in the hub while the party races: they stay in the party, see "Your
   party is in an event" with Rejoin event, read Racing to friends (3.2), and the party's next move waits for the
@@ -456,7 +456,7 @@ join that lobby." / "You can't join that party." for a reason from someone's cho
 | you lead now; you were removed; the party ended | toast | "You lead the party now", "ExampleRider removed you from the party", "The party ended" |
 | the leader moved the party | toast (`lobby.left`) | "Your party left the lobby with ExampleRider" |
 | a party's search stopped | toast | "The search stopped: ExampleRider left the party" |
-| Race Again went on without you | toast | "Your party went on to the next race without you" |
+| Race Again went on without you | toast | "Your party went on to the next event without you" |
 | signing in with things waiting | one toast | "2 friend requests and 1 invite" |
 
 - **Toasts: one queue, R3's** (review S14). PcUiToast replaces the toast showing, and R3's result toasts ("Level 15",
@@ -500,8 +500,8 @@ the Records tab's (a list on the left, a card on the right), in pc/hub's look:
 ```
 
 - **Order:** Invites, Requests, then Online friends (joinable first, then by state: in the hub, searching, racing),
-  Offline friends, then the tools. Empty states say what to do: "No friends yet. Add riders you've raced from Recent
-  riders, or by name."
+  Offline friends, then the tools. Empty states say what to do: "No friends yet. Add riders you've ridden with from
+  Recent riders, or by name."
 - **A row:** the level hexagon (R3's PcUiHexagon), the name, the presence line in words (3.1), the primary action.
 - **The card:** the focused rider's header (as R3's profile sheet's), presence, buttons, "Friends since".
 - **Add friend:** a sheet with the game's keyboard (the code sheet's and the rider name's, HUB.md 22.5 and 28.2);
@@ -1028,7 +1028,7 @@ removal ("X removed you from the party"); the host's kick keeps `lobby.kicked` (
 **Race Again** (4.7, Q-S7): the leader's yes counts once for each member present (its stream open), not busy, not
 AUTO at the race's end and still in the race; its no takes those votes back; a member's own vote 409 `party` "Your
 party leader decides.". When the vote carries, the leader's members it didn't take leave the party ("Your party went
-on to the next race without you"). A member who leaves the party during the vote loses the vote its leader cast (it
+on to the next event without you"). A member who leaves the party during the vote loses the vote its leader cast (it
 may vote itself); a rider who moves elsewhere during a vote leaves it.
 
 **Time-outs, `boot`, busy** (4.8): a member (the leader too) with no event stream for `--member-timeout` leaves its

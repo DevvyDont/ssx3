@@ -392,8 +392,8 @@ within the seeds' noise on error (0.63-0.66 at 80) and trade jitter (18 / 15 / 1
     riders filling to 6** (Quick Match's AI, never rated);
   - **early start:** 3 or more in the queue and no other eligible rider online and idle (signed in, unlocked, not
     racing, not in a cooldown): start after 15 s. Waiting for nobody helps nobody (today's alpha: always);
-  - fewer than 3 after 3 min: the tile offers "Race unranked with them?" (a Quick Match of the same riders). Never by
-    itself.
+  - fewer than 3 after 3 min: the tile offers "Ride unranked?" (a Quick Match of the same riders; round GE: was
+    "Race unranked with them?"). Never by itself.
 - **What the searcher sees:** the ladder, the window, how many riders are found (never who: 3.6), the early start's
   countdown.
 - **The match:** one run (Q-R7), contact on, Quick Match's rules (`rules_default("race", "")`), `races.ranked =
@@ -571,7 +571,7 @@ only with the user's say).
 - **Titles** (one shown under the name; Q-R13 for the words):
   - by level: Fresh Tracks (1), Rookie (5), Regular (10), Shredder (20), Local (30), Ripper (40), Big Mountain (50),
     Legend (75), Summit (100);
-  - by play: Century (100 finished races), Thousand Club (1,000), Podium Regular (50 podiums), Freerider (10 h of
+  - by play: Century (100 finished events), Thousand Club (1,000), Podium Regular (50 podiums), Freerider (10 h of
     Free Ride with others), Mountain Guide (a finished run on every SSX 3 board), Collector (a finished run on every
     Track Packs board the rider has, at least one: v2), Peak to Peak (the All Peak Race finished), Record Holder (held
     a #1 on a board with 5 or more riders on it: v2, since with three riders it was nearly automatic), Showoff (25
@@ -1506,8 +1506,8 @@ first run, before the fix in 13.2, let the no-shows search again at once.)
   time, riders found as pips and "N of M" (counts, never names), the window ("Within 240 RP of you", "Any rank
   now"), "Starts in 0:14" (the early start), "duo"; Confirm opens the ladder choice (Race or Showoff with your rank
   on each), or cancels a ranked search (Square cancels any search, as before). The unranked offer is a dialog (Keep
-  searching / Race unranked). After a ranked match (no Race Again vote) the after-match screen offers Search ranked
-  again (Square too), or Back to the search when a call-off put you back in it.
+  searching / Ride unranked; round GE). After a ranked match (no Race Again vote) the after-match screen offers Search
+  ranked again (Square too), or Back to the search when a call-off put you back in it.
 - **The results:** your row "+282 XP" in lime before the board badges; every human row of a ranked match its chip
   ("Gold II +20" green, "-11" red, "Placement 3/5", "Placed: Gold II", "No-show -20"); your level and XP bar at the
   card's foot, filling from before the match to now ("LEVEL UP" when it rose); Match found says "RANKED RACE" /

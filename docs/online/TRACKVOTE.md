@@ -115,7 +115,7 @@ results card, with no host and nothing to set. The Race Again vote goes away.
 - **The next vote starts** when every rider has picked, or 45 s after the first rider got back, whichever comes first.
   The timer means one rider who stays on the results can't hold the room.
 - **Riders still on Results when it starts** are left out of the next match. When they get back they land on the
-  Play tab: "Your group started the next race." They can search again.
+  Play tab: "Your group started the next event." They can search again.
 - **Free slots:** the next vote is an open match (section 5). Matchmaking fills the slots of riders who left, and in a
   Race the AI riders fill the rest.
 - **Too few riders:** a Showoff or a Jam left with one rider who wants to go again puts that rider back in the queue
@@ -198,7 +198,7 @@ something the design left open, or differs:
 - **The reveal:** after `match.decided` the race's own `match.found` (`starts_in_ms` 2000) and `race.ready` 2 s later.
 - **The match lobby** is made at the first voted match's end; its later races count as a lobby's (`from_lobby` 1) for
   the pair guard, the first match as Quick Match. The vote starts with its Go again riders; riders back without a
-  pick when the timer ends are left out like those on the results ("Your group started the next race."). The lobby
+  pick when the timer ends are left out like those on the results ("Your group started the next event."). The lobby
   state during the next vote and race is `starting`.
 - **A mixed match** now gets a random track from the pool (never a Marathon) instead of each event's first course,
   so the checks that ride Quick Match pin `--track` (as they did) for a fixed course.
@@ -240,8 +240,8 @@ The code and its API: HUB.md 65. What the game shows, and where the build chose 
 - **The late rider:** riders still on the results when the group's next vote starts land on the Play tab with
   "Your group started the next event." [OK] [Search again] (no toast). Too few riders to go again: the toast "Too few
   riders to go again: searching again." and the Play tab searching.
-- **Not built:** the hub's reason strings still say "race" ("Your group started the next race.", the closing toasts):
-  the client shows its own text for the late note; the rest waits for the strings' sweep (TODO).
+- **Done in round GE** (HUB.md 66): the hub's reason strings say "event" ("Your group started the next event.",
+  "Your party went on to the next event without you"); the mixed match's fallback says "Go again" / "Votes to go again".
 - **Checks:** the Fake's scripts for every state, looked at on Linux (640x448) and Windows (D3D11, 16:9, 21:9, 4:3);
   tools/online/trackvote_check.sh with the game's screens (PASSED: the header alone opens the vote on a real hub,
   the game votes, leaves a vote, says back, goes again into the lobby's next vote and leaves its match lobby).

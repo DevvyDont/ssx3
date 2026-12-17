@@ -4901,3 +4901,43 @@ the late note) and pc/hub/hublobby.cpp (Match found's vote, the match lobby); th
   (the header alone makes the vote; TvRider1 votes on Match found, then leaves the vote with Back), then TvRider1
   votes, says back and goes again on its own screens, and leaves the last match lobby with Leave. hub_bots.py's match
   lobby answers once per event (a second update while still on the results made a bot go again, then leave).
+
+## 66. GE: "event", not "race", in the game's own text (round GE, 2026-12-17)
+
+The user's rule (2026-12-17): "event" is the word for a match of any kind; "race" is only the Race mode (Race and
+Freestyle the modes, Jam and Showoff the formats). Round WE swept the website (WEB.md 6.19); round GE the port's player
+text: pc/hub, pc/net's reasons the hub's popups and the overlay show, pc/graphicsoptions.cpp, the hub's messages
+(tools/online/hub_stub.py), the launcher's online line and the release's READMEs. SSX 3's own text (src/, the disc's
+strings, the retail menus' RACE AGAIN) stays.
+- **The words:** "event" for a match of any kind (the profile's Events tile, each course's "N events", the order "Most
+  events", the titles "100 finished events" / "1,000 finished events" / "Played in the alpha season", "Can't watch
+  now: an event is under way.", "Matchmaking can still put you in the same event.", the hub's "Your group started the
+  next event.", "Your party went on to the next event without you", "No such event."); "ride" / "play" for the verb
+  ("Ride unranked?" with Ride unranked and "Play them now", "Keep riding", "riders you've ridden with", "Play online:
+  your matches show here."); "game server" for "race server" ("No game server is free. Still waiting.", "Lost the
+  game server", "Could not reach the game server", "Game server crashed", "Every game server is busy.", "The game
+  server can't run this event: ...", "Ready: the game server takes it from here."); the mixed match's fallback says
+  the match lobby's "Go again" (its button "Go again  (1 of 2, ...)", the prompt) and "Votes to go again". The
+  options: "A wide 3D view while riding", "The frame rate while riding", the overlay rows' "Online events: ...". The
+  session's refusals in the popup's "(...)" line: "the online session failed", "the event is full", "the event has
+  started", "the connect token is for another event", "the event's imported track (...) is not installed ...".
+- **Kept** (the Race mode): the Race loading tips ("Lose the connection mid-race": Race and Marathon Race only),
+  NEXT RACE, RACE, RANKED RACE, Ranked Race, the records' "Race this track online to set its first time." (time
+  boards: Race events), the rules' "Race: up to six riders ...". Log lines keep their words (tests read them), except
+  the dialogs' (`ui: dialog: TITLE: BODY` names the new title).
+- **Unchanged:** every JSON field, id, route and save (`races` in /v1/status and the profile's totals, `race.ready`,
+  `/v1/races/...`); the titles' names and earn texts are the game's own table (hubprofile.cpp kTitles), so nothing
+  stored changes. The exe strings the hub reads (TRACK_MARK "the race's imported track", UBERS_MARK, the drop-in
+  marks) stay: the server's own descriptor checks and log lines keep them; only the client's refusals say "the event's
+  imported track" (the replays' RefusalWords still finds "imported track").
+- **Tests that read the text:** hub_check.sh's crash popup (`ui: dialog: Game server crashed`), track_check.sh's
+  refusal (`refused: the event.s imported track`), the hub self-test's expectations (lineup_problem, refusal_words,
+  lobby.left, the party's toast), the launcher's StatusTests chip ("SSX 3 Online: 7 riders, 1 event") and its goldens
+  (every screen with the Open chip changed: launcher/build.sh goldens).
+- **The release's README:** "online events for up to six people", "If the game server crashes during an event, ...",
+  "event results"; the bug report asks for "the replay code from Last match" (the results screen never showed a race
+  id; ALPHA.md (private notes) 6's template too).
+- **Checks:** the hub self-test; the gates (determinism audit, traps, ODR at -O0 and -O2, fmt, override, pun at the
+  baseline); elf_check byte-identical; both hosts link; launcher/build.sh test (175 + 2); Fake dumps on Linux (640x448:
+  the profile's Overview / Courses / Titles / Account, the unranked dialog, Friends and Blocked, the lobby's rules,
+  the mixed match's results): no overflow (the 4:3 help line under Account wraps to two lines, as before).
