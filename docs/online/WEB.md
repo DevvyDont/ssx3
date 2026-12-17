@@ -641,7 +641,7 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
 | `/tracks` | *Added in WB5b:* the courses as track cards (6.5), grouped by type; so the track pages can be found. *Removed in WT (6.18):* a 301 to `/leaderboards` | 301 | anyone | none | WB5 / WT |
 | `/riders/{name}` | Rider profile: name, member since, level hexagon (empty until progression), riders list (character names), bests per board, recent races. *R4:* the hub's profile: level in its frame, title, main rider, featured record, both ranks; Ranked (`?season=`), Records, Totals, Courses (`?sort=`), Recent races with rank points; Hide my stats (6.12) | static SSR | public* | 2 min, by season and sort | WB4 / WB5 / R4 |
 | `/ranked`, `/ranked/freestyle` | *Added in R4:* the Race and Showoff ladders by season (`?season=`, `?page=`): podium, places, Around you, the small ladder's note (6.12). *URW:* Race and Trick; `/ranked/showoff` is a 301 to `/ranked/trick` (6.13). *LM:* Freestyle at `/ranked/freestyle`; `/ranked/trick` and `/ranked/showoff` 301s to it (6.15) | static SSR | public* | 60 s, by season and page | R4 |
-| `/races/{run_key}` | Race result: the "Last match" card (places, slot colours, times, gaps / times / scores toggles, heats) | static SSR | public* | immutable once finished | WB4 |
+| `/races/{run_key}` | Race result: the "Last match" card (places, slot colours, times, gaps / times / scores toggles, heats). *Moved in WE (6.19):* the event's page is `/events/{run_key}`; `/races/{run_key}` is a 301 to it | static SSR | public* | immutable once finished | WB4 / WE |
 | `/account` | My account: rider name (async check), devices (sign out one or all), my races, export my data, request deletion | static SSR + enhanced forms | signed in | none | WB2 |
 | `/signin`, `/signout`, `/signin-discord` | Web sign-in (section 3.6) | static SSR | anyone | none | WB2 |
 | `/legal/privacy`, `/legal/terms`, `/legal/notices` | Privacy, terms (13+), font licences, and "not affiliated with Electronic Arts" | static SSR | public | 1 day | WB1 / WB7 |
@@ -650,7 +650,7 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
 | `/admin` | Dashboard: status, live races, queue, signed-in riders, maintenance toggle, recent audit | Interactive Server | moderator+ | none | WB3 |
 | `/admin/accounts`, `/admin/accounts/{id}` | Accounts: search, detail, kick, ban, unban, revoke, rename (force), delete | Interactive Server | moderator+ (delete: admin) | none | WB3 |
 | `/admin/invites` | Invites: create (shown once, copy button), list, uninvite | Interactive Server | admin | none | WB3 |
-| `/admin/races`, `/admin/races/{run_key}` | Live and past races, end a race, result detail with AUTO / bot ticks | Interactive Server | moderator+ (end: admin) | none | WB3 / WB4 |
+| `/admin/races`, `/admin/races/{run_key}` | Live and past races, end a race, result detail with AUTO / bot ticks. *Moved in WE (6.19):* `/admin/events`, `/admin/events/{run_key}` ("Events" in the menu); the old addresses 301 to them | Interactive Server | moderator+ (end: admin) | none | WB3 / WB4 / WE |
 | `/admin/boards` | Moderation: remove or restore a run with a reason | Interactive Server | moderator+ | none | WB5 |
 | `/admin/crashes` | Crash texts (30 days) | Interactive Server | admin | none | WB3 |
 | `/admin/news` | Write, preview and publish news / patch notes (Markdown) | Interactive Server | admin | none | WB6 |
@@ -1599,6 +1599,49 @@ marathon tile, the hero, latest records, a pack tile, the switch, `Name` / `Even
 private and public sites signed out; `/tracks/snow-jam` lands on its tile; a profile's course opens its tile; a
 race's board link; axe at 1440 and 390 on `/leaderboards?type=backcountry` and a race page (snapshots
 `lb-backcountry-*`, `race-*`); the cache and load tests use other pages. No hub change.
+
+### 6.19 "Event", not "race": the site's words and the event pages' address (round WE, 2026-12-17)
+
+**The rule (the user, 2026-12-17):** the game's two modes are Race and Freestyle; Jam and Showoff are formats;
+Slopestyle, Big Air, Super Pipe, Backcountry and Marathon are course types. The general word for a match of any kind
+is "event", never "race": a race is only the Race mode (a Jam is never a race).
+
+**The words (fork, web/ only):** every player-visible string where "race" meant an event of any kind now says
+"event": the event page's plate and title ("Event"), its notices ("This event was ended early", "The server stopped
+during this event", "called off", "couldn't start"), "couldn't be read"; home's "Your last event", "No events yet.
+Ride online from the game's Online menu", the server-down note (events may still be running), the PC features'
+"Online events"; a profile's "Recent events" (and "Zephyr's events, newest first" for screen readers), the totals'
+"Events", "First event", "Last event", the courses' "Events" column and its "Most events" order, "Only you see your
+totals, courses and recent events"; the account's "Your events", "Your recent events" and the Hide my stats help
+(event results still list every rider who took part); the board rows', podium's, best's and featured record's value
+links ("1:53.33: the event"), the board hero's "The record's event"; the status page's "Events" count, "sign in and
+ride" and its server-down note; the privacy page (event results, each event's XP, first and last event, recent
+events, riders in an event with you, what friends see: in a lobby, in an event or in Free Ride; searches and events);
+the admin panel
+(the menu's "Events", "Events under way", "Recorded events", "Older events", "No events match.", "End all events",
+"End every event?", "End event 212?", "Event 7 ended", "1 event ended", "No events right now.", the live table's
+"Id" column, a live event's state "Riding", an account's "In an event", the permissions "View events" / "End
+events", the audit filter's "Events", "Their events", "(rode as X)", "at tick N" for a replay's change); the dev
+gallery's samples. **Kept:** "Race" where it names the mode (the Race ladder and its "Every race" / "Rated: every
+race with 2 or more human riders", the Race board, an event named "Race", "Race · 3 riders", "Marathon Race", the
+two-board captions), and every identifier, CSS class, `data-test`, JSON field, permission key (`races.view`,
+`races.end`), audit target (`race:7`), the hub's API (`/i/v1/races`) and log lines: no contract change.
+
+**The addresses:** an event's page is `/events/{run_key}` (`RaceResult.Page`, so every link moved with it: profiles'
+recent events and featured records, boards' rows, podium and bests, home's last event, the admin's "The public result
+page"); the admin's are `/admin/events` and `/admin/events/{run_key}` (the menu, an account's "Their events", the
+boards' moderation rows, "All events"). The old addresses are 301s, their query kept (`?view=times`,
+`?account=1001`): `/races/{run_key}` to `/events/{run_key}`, `/admin/races` to `/admin/events`,
+`/admin/races/{run_key}` to `/admin/events/{run_key}` (SiteEndpoints; static, no hub call and no sign-in first: the
+event page asks for a sign-in itself on the private site, the admin pages check staff access). Nothing outside the
+website links to `/races/` (the game, the hub and the launcher: only the hub's own API paths, `/v1/races/...` and
+`/i/v1/races/...`, which stay).
+
+**Tests:** the component and e2e tests' expected words and addresses; a component test of the event page (its plate,
+an ended event's notice, no notice says "race", the Gaps / Times tabs under `events/`); an e2e test of the 301s
+(signed out on the private and public sites, query and escaping kept, the admin's too) and of an old link landing a
+signed-in rider on the event's Times view. The game's own words (the hub's menus, the hub's messages) are listed in
+notes/TODO.md (private notes) for a later sweep.
 
 ## 7. Security, privacy and operations
 
