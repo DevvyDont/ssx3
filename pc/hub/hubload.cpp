@@ -202,7 +202,7 @@ void Open()
 /** Slot @p i's load: 0 .. 100, kPcHubLoad*; the local slot's from the game's load timer. */
 int SlotState(int i, int localPercent)
 {
-    if (i == gLoad.local)
+    if (i == gLoad.local || PcNetHubReplaying())   // (round RP3: a replay's riders all load on this PC)
         return localPercent >= 100 ? kPcHubLoadReady : localPercent;
     return gLoad.state[i];
 }
@@ -376,13 +376,17 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     PcUiText(f1.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), "RIDERS", kPcUiBold);
     snprintf(v, sizeof v, aiCount > 0 ? "%d  -  %d AI" : "%d", d.riders, aiCount);
     PcUiText(f1.x + 14.0f, fy + 28.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), v, kPcUiBold);
-    PcUiText(f2.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), "SERVER", kPcUiBold);
+    char code[12];
+    const bool replay = PcNetHubReplaying() && PcHubWatchCode(code, sizeof code);  // round RP3: its code instead
+    PcUiText(f2.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), replay ? "REPLAY" : "SERVER", kPcUiBold);
     // round LS: the race server's region (the hub's status names it: "Alpha"; the match's own name before that) and
     // this client's measured round trip to it (the race connection's), not the match's placeholder ping
     const PcHubStatus& hs = PcHubGetStatus();
     const char* region = hub && hs.known && hs.region[0] ? hs.region : hub && m.server[0] ? m.server : "Dedicated";
     int ping = gLoad.ping[gLoad.local];
-    if (ping >= 0)
+    if (replay)
+        snprintf(v, sizeof v, "%s", code);
+    else if (ping >= 0)
         snprintf(v, sizeof v, "%s  -  %d ms", region, ping);
     else
         snprintf(v, sizeof v, "%s", region);
@@ -573,7 +577,8 @@ void Draw(float opacity)
     int k = 0;
     for (; k < 3; k++) {
         EventLabel(gLoad.desc, k == 0, event, sizeof event);
-        snprintf(plate, sizeof plate, k < 2 ? "Online  -  %s" : "%s", event);
+        snprintf(plate, sizeof plate, k < 2 ? (PcNetHubReplaying() ? "Replay  -  %s" : "Online  -  %s") : "%s",
+                 event);                    // (round RP3: a replay's)
         if (safe.x + PcUiTextWidth(54.0f, plate) + 74.0f + 24.0f <= safe.x + safe.w - panelW)
             break;                          // (its end at least 24 short of the panel)
     }

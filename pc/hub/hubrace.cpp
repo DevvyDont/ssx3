@@ -106,6 +106,12 @@ void Fail(const char* why, int kind = kPcHubFailConnect)
 
 } // namespace
 
+/** Round RP3 (pc/hub/hubreplays.cpp): the game module from the front end, as a hub race's hand-off starts it. */
+bool PcHubStartGameModule(void)
+{
+    return StartGameModule();
+}
+
 void PcHubRaceReady(const PcHubRace& r)
 {
     if (gStep != kStepIdle) {
@@ -301,7 +307,7 @@ int PcHubRacesBack(void)
 /** Round LS: 1 while the next front end's start opens the hub (hub_return; the return screen's crossfade). */
 int PcHubRaceReturning(void)
 {
-    return gReturn;
+    return gReturn || PcHubWatchReturning();    // (round RP3: a replay's watch too)
 }
 
 /**
@@ -327,12 +333,15 @@ extern "C" void PcFeMenuMusic(const char* page)
 /**
  * hub_return (cRealFE::loadStartState's title case: the front end after a game module): after a hub race the hub
  * opens in place of the title: the lobby when this client is in one (its post-race state), else the hub's first page
- * (Quick Match's results and the Race Again vote are the hub's).
+ * (Quick Match's results and the Race Again vote are the hub's). Round RP3: after a replay's watch, the page it was
+ * watched from (PcHubWatchReturn).
  * @param ui  the front end's UI engine
  * @return 1 when a hub page was pushed (the title is not), else 0
  */
 extern "C" int PcHook_hub_return(struct cUIEngine* ui)
 {
+    if (PcHubWatchReturn(ui))
+        return 1;           // round RP3: back from a replay (pc/hub/hubreplays.cpp): the page it was watched from
     if (!gReturn || !ui)
         return 0;
     PcHubUpdate();          // what came in during the race (no hub page pumped it): the results, the lobby, the vote

@@ -19,6 +19,9 @@
 // ssx3_online.bat race) the screen fades out with the load screen's own fade, and the front end fades in as before.
 // The data: the race's standings as this machine ended it (pc/net/race.h PcRaceLastResults: the places, the scores, a
 // format's or a match's results); no network. Presentation only: nothing here reaches a race.
+// Round RP3: after a replay watched from the hub (pc/hub/hubreplays.cpp), the same screen: the plate "Replay", your
+// row (when you rode in it) as yours, "Back to Replays" or "Back to the lobby"; a replay left before its end shows the
+// panel alone (no standings), and Watch again (the viewer's restart) shows no screen.
 #define SKIP_ASM 1
 #define HOST 1
 #include "pc_hook.h"
@@ -34,6 +37,7 @@
 #include "hubpage.h"
 #include "hubui.h"
 #include "../classic.h"
+#include "../net/nethub.h"
 #include "../net/race.h"
 
 extern "C" unsigned long long PlatNetNowNs(void);  // host/plat/udp.h: the monotonic wall clock
@@ -64,6 +68,7 @@ struct Return {
     bool loaded;                ///< the front end's load reached 100%
     bool holdSaid;
     const char* back;           ///< the panel's "Back to the lobby" (kept through the crossfade: the hub opened then)
+    bool replay;                ///< round RP3: after a replay's watch
 } gRet;
 
 /** Milliseconds since @p ns (whole ones in integer arithmetic first: no 64-bit count through x87; HUB.md 33). */
@@ -84,8 +89,20 @@ bool Open()
     int race = 0, local = -1;
     PcRaceDesc d;
     int n = PcRaceLastResults(rows, kPcRaceSlots, &race, &local, &d);
-    if (n <= 0 || race <= 0 || race == gRet.shownRace || race != PcRaceNumber() || local < 0)
+    const bool replay = PcHubWatchReturning() != 0;     // round RP3
+    if (replay) {
+        if (PcHubWatchRestarting() || PcRaceNumber() <= 0 || PcRaceNumber() == gRet.shownRace)
+            return false;           // (Watch again: the race loads again at once)
+        if (n <= 0 || race != PcRaceNumber()) {
+            n = 0;                  // left before its end: the panel alone
+            if (!PcNetHubReplayDesc(&d))
+                return false;
+        }
+        race = PcRaceNumber();
+        local = PcHubWatchYouSlot();
+    } else if (n <= 0 || race <= 0 || race == gRet.shownRace || race != PcRaceNumber() || local < 0) {
         return false;
+    }
     memset(&gRet.row, 0, sizeof gRet.row);
     gRet.step = kShown;
     gRet.race = gRet.shownRace = race;
@@ -97,6 +114,7 @@ bool Open()
     gRet.feLoad = 0;
     gRet.loaded = gRet.holdSaid = false;
     gRet.back = 0;
+    gRet.replay = replay;
     // finishing order (a free ride: the riders' order); ties keep the riders' order
     bool free = PcHubLoadEvent(d) == kPcHubEventFreeRide;
     for (int i = 0; i < n; i++) {
@@ -260,15 +278,20 @@ void Panel(const PcUiRect& p, float in)
     PcUiBox(f2, PcUiAlpha(0x0FFFFFFFu, in), PcUiAlpha(0x0FFFFFFFu, in), false, 0.0f, 0, 0.0f);
     bool free = PcHubLoadEvent(d) == kPcHubEventFreeRide;
     char v[48];
-    PcUiText(f1.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), free ? "RIDERS" : "YOUR PLACE", kPcUiBold);
-    if (free || !me)
-        snprintf(v, sizeof v, "%d", gRet.count);
+    const bool mine = !gRet.replay || me;      // (round RP3: a replay you did not ride in: the riders, the winner)
+    const PcRaceResultRow* top = gRet.count ? &gRet.row[0] : 0;
+    PcUiText(f1.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), free || !mine ? "RIDERS" : "YOUR PLACE",
+             kPcUiBold);
+    if (free || !me)    // (round RP3: a replay left before its end: the descriptor's riders)
+        snprintf(v, sizeof v, "%d", gRet.count || !gRet.replay ? gRet.count : d.humans + d.ai);
     else
         snprintf(v, sizeof v, "%d of %d", me->place, gRet.count);
     PcUiText(f1.x + 14.0f, fy + 28.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), v, kPcUiBold);
-    PcUiText(f2.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), "YOUR RESULT", kPcUiBold);
+    PcUiText(f2.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), mine ? "YOUR RESULT" : "WINNER", kPcUiBold);
     if (me)
         Result(*me, v, sizeof v);
+    else if (!mine && top && !free)
+        Result(*top, v, sizeof v);
     else
         snprintf(v, sizeof v, "-");
     PcUiText(f2.x + 14.0f, fy + 28.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), v, kPcUiBold);
@@ -290,7 +313,7 @@ void Panel(const PcUiRect& p, float in)
         PcUiSlantBox(fill, PcUiAlpha(kPcUiInk, in), PcUiAlpha(kPcUiInk, in), -0.25f);
     by -= 14.0f + 60.0f;
     if (gRet.step == kShown || !gRet.back)
-        gRet.back = !PcHubRaceReturning() ? "Back to the menus"
+        gRet.back = gRet.replay ? PcHubWatchBackText() : !PcHubRaceReturning() ? "Back to the menus"
                     : PcHubGetLobby().state != kPcHubLobbyNone ? "Back to the lobby" : "Back to the hub";
     PcUiText(x, by, narrow ? 44.0f : 52.0f, PcUiAlpha(kPcUiWhite, in), gRet.back, kPcUiBold | kPcUiShadow);
 }
@@ -311,7 +334,7 @@ void Draw()
     // it) the event goes: the panel's mode line has it
     char plate[96], event[64];
     PcHubLoadEventLabel(gRet.desc, false, event, sizeof event);
-    const char* what = gRet.desc.match.heats > 1 ? "Match results" : "Results";
+    const char* what = gRet.replay ? "Replay" : gRet.desc.match.heats > 1 ? "Match results" : "Results";
     snprintf(plate, sizeof plate, "%s  -  %s", what, event);
     if (safe.x + PcUiTextWidth(54.0f, plate) + 74.0f + 24.0f > safe.x + safe.w - panelW)
         snprintf(plate, sizeof plate, "%s", what);

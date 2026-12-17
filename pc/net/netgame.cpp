@@ -381,6 +381,10 @@ struct ViewState {
     int fast;                   ///< PcNetViewerFast: the fast-forward under way
     PcRaceDesc desc;            ///< the race as loaded (the side file's names; a kept board's conversion)
     char why[240];              ///< why the log cannot play here ("": it can)
+    int hub;                    ///< round RP3: the online hub's in-process view (PcNetHubReplayOpen .. End)
+    int wantSlot;               ///< round RP3: its slot to start on (-1: ViewerSlot's choice), SSX3_REPLAY_SLOT's
+    char names[512];            ///< round RP3: its names' file (SSX3_REPLAY_NAMES's), "" for none
+    char log[512];              ///< round RP3: its log (sLog.replay points here)
 } sView;
 
 /**
@@ -857,7 +861,7 @@ void ReplayOpen(const PcNetServerCfg* cfg)
  */
 int ViewerNames()
 {
-    const char* path = getenv("SSX3_REPLAY_NAMES");
+    const char* path = sView.hub ? sView.names : getenv("SSX3_REPLAY_NAMES");    // (round RP3: the hub's view)
     FILE* f = path && *path ? (FILE*)SaveFsOpen(path, "rb") : NULL;    // (UTF-8 on Windows too)
     char line[160];
     int n = (int)strlen(g.desc), taken = 0;
@@ -896,6 +900,12 @@ int ViewerNames()
 int ViewerSlot(const PcInputLog* L, int humans)
 {
     const char* e = getenv("SSX3_REPLAY_SLOT");
+    if (sView.hub) {                // round RP3: the hub's view names its slot (or none)
+        e = NULL;
+        if (sView.wantSlot >= 0 && sView.wantSlot < humans) {
+            return sView.wantSlot;
+        }
+    }
     if (e && *e && atoi(e) >= 0 && atoi(e) < humans) {
         return atoi(e);
     }
@@ -919,8 +929,9 @@ int ViewerSlot(const PcInputLog* L, int humans)
  * with the side file's names, its course here (a conversion that keeps the log's board: PcNetTrackBoardKept), the
  * slot the view starts on, and what checks it (ViewState). A log that cannot play here (unreadable, another disc's
  * data, other race tables, a descriptor this build refuses, a course not here) is refused: the reason logged, the
- * process exits (kExitReplayRefused; the hub's page checks before it starts one: round RP3). The race loads at the
- * front end's next frame (ReplayFrame).
+ * process exits (kExitReplayRefused). Round RP3: the hub's in-process view (its page checks the build and the course
+ * before it starts one) is refused without an exit: the session ends, the reason for the hub (PcNetHubFailText).
+ * The race loads at the front end's next frame (ReplayFrame).
  */
 int ViewerOpen()
 {
@@ -961,7 +972,14 @@ int ViewerOpen()
     if (why[0]) {
         fprintf(stderr, "[replay] REFUSED: %s\n", why);
         fflush(stderr);
-        exit(kExitReplayRefused);
+        if (!sView.hub) {
+            exit(kExitReplayRefused);
+        }
+        PcInputLogFree(L);          // round RP3: the hub's view: no exit; the hub says why
+        snprintf(g.failText, sizeof g.failText, "%s", why);
+        g.hubFailed = 1;
+        g.mode = kOff;
+        return 0;
     }
     sView.desc = d;
     sView.slot = ViewerSlot(L, d.humans);
@@ -3439,7 +3457,13 @@ extern "C" int PcNetHubWanted(void)
         || ((e = getenv("SSX3_NET_TOKEN")) && *e)) {
         return 0;
     }
-    return atoi(PcSettingOr("online", "0")) && !strcmp(PlatSetting("online_hub"), "http");
+    if (!atoi(PcSettingOr("online", "0"))) {
+        return 0;
+    }
+    // round RP3, tests only: SSX3_HUB_FAKE_ARMED=1 arms a Fake hub's process too (its Replays page watches in this
+    // process: pc/hub/hubreplays.cpp); its race.ready has no connect token, so no race hand-off
+    e = getenv("SSX3_HUB_FAKE_ARMED");
+    return !strcmp(PlatSetting("online_hub"), "http") || (e && *e == '1' && !strcmp(PlatSetting("online_hub"), "fake"));
 }
 
 extern "C" int PcNetHubArmed(void)
@@ -3793,6 +3817,111 @@ extern "C" void PcNetViewerRestart(void)
     sView.load = 1;
     HostSetVblankRate(1.0);
     pthread_mutex_unlock(&g.mu);
+}
+
+// ---- round RP3: the online hub's in-process view (nethub.h; pc/hub/hubreplays.cpp) ------------------------------
+
+extern "C" int PcNetHubReplayOpen(const char* log, const char* names, int slot)
+{
+    if (!g.armed || g.mode != kOff || g.hub || sView.hub || !log || !*log || strlen(log) >= sizeof sView.log
+        || (names && strlen(names) >= sizeof sView.names)) {
+        fprintf(stderr, "[replay] hub: no view (%s)\n", !g.armed ? "not armed: online_hub is not http at boot"
+                : g.mode != kOff || g.hub || sView.hub ? "a session runs" : "no log");
+        return 0;
+    }
+    pthread_mutex_lock(&g.mu);
+    ResetForHub();
+    memset(&sView, 0, sizeof sView);
+    sView.hub = 1;
+    sView.stopTick = -1;
+    sView.wantSlot = slot;
+    snprintf(sView.log, sizeof sView.log, "%s", log);
+    snprintf(sView.names, sizeof sView.names, "%s", names ? names : "");
+    sLog.replay = sView.log;
+    sLog.anyBuild = sLog.byMotion = 0;
+    sLog.heats = sLog.numFinish = 0;
+    sLog.endClosed = sLog.endTick = -1;
+    sLog.compared = sLog.differ = sLog.motionCompared = sLog.motionDiffer = 0;
+    sLog.firstBad = -1;
+    g.heat = 0;
+    g.endDone = 0;
+    g.viewer = 1;
+    g.addr = "viewer";
+    g.mode = kServer;               // (a replay is the server's path, offline: no socket)
+    pthread_mutex_unlock(&g.mu);
+    PcReplayViewBegin();
+    PlatInputSetNeutral(1);         // the game gets no input: the viewer reads the presses (as a viewer process's)
+    fprintf(stderr, "[replay] hub: a view of %s (names %s, slot %d)\n", log, names && *names ? names : "none", slot);
+    return 1;
+}
+
+extern "C" int PcNetHubReplayPoll(void)
+{
+    if (!sView.hub) {
+        return kPcNetHubIdle;
+    }
+    if (!g.hubFailed && g.mode == kServer && !g.loaded) {
+        Frame(NULL);                // the hook's frame with no game: the data hash, the log's open, the race's ask
+    }
+    if (g.hubFailed) {
+        return kPcNetHubFailed;
+    }
+    if (g.mode != kServer) {
+        return kPcNetHubIdle;
+    }
+    return g.started ? kPcNetHubRacing : g.loaded ? kPcNetHubLoad : kPcNetHubConnecting;
+}
+
+extern "C" int PcNetHubReplaying(void)
+{
+    return sView.hub;
+}
+
+extern "C" int PcNetHubReplayAgain(void)
+{
+    return sView.hub && sView.load;
+}
+
+extern "C" int PcNetHubReplayDesc(PcRaceDesc* out)
+{
+    if (!sView.hub || !g.srv || !out) {
+        return 0;
+    }
+    *out = sView.desc;
+    return 1;
+}
+
+extern "C" int PcNetHubReplaySlot(void)
+{
+    return sView.hub ? sView.slot : -1;
+}
+
+extern "C" int PcNetHubReplayEnd(void)
+{
+    if (!sView.hub) {
+        return -1;
+    }
+    pthread_mutex_lock(&g.mu);
+    if (sView.fast) {
+        PcNetViewerFast(0);
+    }
+    Finish("the replay's end");     // the log freed (a refused one was freed at its refusal)
+    g.mode = kOff;
+    g.viewer = 0;
+    g.hubFailed = 0;
+    g.opened = g.loaded = g.started = 0;
+    g.failText[0] = 0;
+    sLog.replay = NULL;
+    sLog.byMotion = 0;
+    sView.hub = 0;
+    sView.load = 0;
+    pthread_mutex_unlock(&g.mu);
+    PcRollbackOff();
+    PcReplayViewEnd();
+    PlatInputSetNeutral(0);
+    HostSetVblankRate(1.0);
+    fprintf(stderr, "[replay] hub: the view is over (outcome %d)\n", PcReplayViewOutcome());
+    return PcReplayViewOutcome();
 }
 
 extern "C" int PcNetViewerSkipTarget(void)

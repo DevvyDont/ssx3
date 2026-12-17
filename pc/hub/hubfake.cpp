@@ -63,13 +63,21 @@
 //                   empty (no friends: the empty state), full (40 made-up friends, requests, two invites, blocks:
 //                   the long list), lead (you lead a party of 2), member (you are in kaori_s's party of 2), six (you
 //                   lead a party of 6), invite (two invites at once: the banner's +1)
+//   replays:KIND    round RP3 (REPLAYS.md 14): the replays (on by default: eight made-up matches, six of them yours,
+//                   two saved; the results' replay code K7QM2XPA, its log in 4 s; a Tricky course; one changed in
+//                   0.9.3; Z9Y8XC7W a stranger's). KIND: empty (none yet), full (20 saved: Save refused), preparing
+//                   (K7QM2XPA's log never comes), changed (K7QM2XPA changed in 0.9.3 too), gone (every code: 404,
+//                   as an unknown, expired or removed one), off (503 replays_off), slow (answers after 3 s).
+//                   Repeatable. A log's download copies SSX3_HUB_FAKE_LOG (tests: a real input log), else refuses.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
 #include "hub.h"
+#include "../tracks/packs.h"
 #include "../../host/plat/hostlog.h"
+#include "../../host/plat/savefs.h"
 
 namespace {
 
@@ -99,8 +107,55 @@ enum Act {
     kActInvite,         ///< round S3: a fake friend's invite (arg: the fake rider; error 1: a lobby invite)
     kActPartyJoin,      ///< round S3: a fake friend you invited joins your party (arg: the fake rider)
     kActLeaderQuick,    ///< round S3: your party's fake leader starts a Quick Match
-    kActRecent          ///< round S3: Recent riders' answer (req)
+    kActRecent,         ///< round S3: Recent riders' answer (req)
+    kActReplay,         ///< round RP3: a replay's info, or a save's answer (req)
+    kActReplays,        ///< round RP3: your replays' answer (req)
+    kActReplayLog       ///< round RP3: a log's download (req)
 };
+
+/** Round RP3: the made-up replays (codes of the lobby codes' alphabet; never a real match's). */
+struct FakeReplay {
+    const char* code;
+    int pack;                       ///< -1: an SSX 3 course (location), else a Track Pack (engine)
+    int location;
+    const char* engine;
+    int type;                       ///< PcHubTrackType
+    const char* event;
+    const char* eventName;
+    int format;
+    int heats;
+    const char* at;
+    int place;                      ///< yours (0: not yours)
+    int value;                      ///< ms or points
+    bool time;
+    bool recent;                    ///< one of your matches
+    bool saved;                     ///< saved at the start
+    const char* changedIn;          ///< "": plays on this build
+};
+const FakeReplay kFakeReplays[] = {
+    {"K7QM2XPA", -1, 0, "", kPcHubTypeRace, "race", "Race", kPcHubFormatNone, 1, "2026-12-17", 2, 118420, true,
+     true, false, ""},
+    {"R4TW9HCN", -1, 8, "", kPcHubTypeBigAir, "bigair", "Big Air", kPcHubFormatShowoff, 1, "2026-12-16", 1, 41200,
+     false, true, false, ""},
+    {"B8DX3JVE", kPcPackTricky, 0, "TRK_GARI", kPcHubTypePack, "race", "Race", kPcHubFormatNone, 1, "2026-12-16", 3,
+     121870, true, true, false, ""},
+    {"M2PZ6KTH", -1, 1, "", kPcHubTypeRace, "race", "Race", kPcHubFormatNone, 1, "2026-12-15", 4, 131050, true, true,
+     false, "0.9.3"},
+    {"H9VC4NRB", -1, 5, "", kPcHubTypeSlopestyle, "slopestyle", "Slopestyle", kPcHubFormatJam, 2, "2026-12-14", 2,
+     38750, false, true, false, ""},
+    {"W3JE8QFS", -1, 0, "", kPcHubTypeRace, "race", "Race", kPcHubFormatNone, 1, "2026-12-12", 1, 117300, true, true,
+     true, ""},
+    {"T6NA5YDG", -1, 11, "", kPcHubTypeSuperPipe, "superpipe", "Super Pipe", kPcHubFormatJam, 1, "2026-12-09", 3,
+     29900, false, false, true, ""},
+    {"Z9Y8XC7W", -1, 2, "", kPcHubTypeRace, "race", "Race", kPcHubFormatNone, 1, "2026-12-11", 0, 139260, true, false,
+     false, ""},
+};
+const int kNumFakeReplays = sizeof kFakeReplays / sizeof kFakeReplays[0];
+/** Round RP3: replays:KIND's bits. */
+enum {
+    kRpEmpty = 1, kRpFull = 2, kRpPreparing = 4, kRpChanged = 8, kRpGone = 16, kRpOff = 32, kRpSlow = 64
+};
+const unsigned int kFakeLogMs = 4000;   ///< K7QM2XPA's log comes this long after the results
 
 struct Action {
     unsigned int at;
@@ -202,6 +257,9 @@ struct FakeBackend : public PcHubBackend {
     int placement;                  ///< your Showoff placement matches played
     unsigned int cooldownUntil;     ///< your ranked cooldown's end (now's clock; 0: none)
     bool rejoin;                    ///< round R3b (rejoin): the service says you are still in race 501
+    unsigned int replays;           ///< round RP3: replays:KIND's bits (kRp*)
+    bool replaySaved[16];           ///< round RP3: kFakeReplays' saves as they stand
+    unsigned int replayReadyAt;     ///< round RP3: when K7QM2XPA's log is in (0: since the start)
     PcHubRequest rankedReq;         ///< the ranked search's request (its ladder, its duo)
     // round S3: social (social[:KIND])
     int social;                     ///< 0: off (no "social" feature); else kSoc*
@@ -235,6 +293,10 @@ struct FakeBackend : public PcHubBackend {
         intoLevel = 1150;
         rankedScript = 0;
         rejoin = false;
+        replays = 0;                    // round RP3
+        for (int i = 0; i < kNumFakeReplays; i++)
+            replaySaved[i] = kFakeReplays[i].saved;
+        replayReadyAt = 0;
         profiles = 0;
         prefHidden = false;
         prefTitle[0] = prefFrame[0] = 0;
@@ -295,6 +357,14 @@ struct FakeBackend : public PcHubBackend {
                 leaver = true;
             } else if (!strcmp(tok, "rejoin")) {        // round R3b: the Play tab's Rejoin tile (frames)
                 rejoin = true;
+            } else if (!strcmp(tok, "replays")) {      // round RP3
+                static const char* const kWords[] = {"empty", "full", "preparing", "changed", "gone", "off", "slow"};
+                bool known = false;
+                for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)
+                    if (!strcmp(arg, kWords[i]))
+                        replays |= 1u << i, known = true;
+                if (!known)
+                    HostLog("hub", "fake: unknown replays kind \"%s\"", arg);
             } else if (!strcmp(tok, "records")) {      // round LB3
                 if (!strcmp(arg, "slow"))
                     recordsSlow = true;
@@ -1450,6 +1520,12 @@ struct FakeBackend : public PcHubBackend {
         case kPcHubReqTracks:                               // round TO: no Track Packs on the made-up hub
             at(100, kActReply, 0, &r);
             break;
+        case kPcHubReqReplay:                               // round RP3: the made-up replays
+        case kPcHubReqReplaySave:
+        case kPcHubReqReplays:
+        case kPcHubReqReplayLog:
+            replaySend(r);
+            break;
         default:
             at(100, kActReply, 0, &r, kPcHubNotAllowed);
             break;
@@ -1590,6 +1666,198 @@ struct FakeBackend : public PcHubBackend {
         }
     }
 
+    // ---- round RP3: the replays (replays:KIND) ----
+
+    int replayIndex(const char* code) const
+    {
+        for (int i = 0; i < kNumFakeReplays; i++)
+            if (!strcmp(kFakeReplays[i].code, code))
+                return i;
+        return -1;
+    }
+    bool replayChanged(int i) const
+    {
+        return kFakeReplays[i].changedIn[0] || (i == 0 && (replays & kRpChanged));
+    }
+    bool replayReady(int i) const
+    {
+        return i != 0 || (!(replays & kRpPreparing) && (!replayReadyAt || now >= replayReadyAt));
+    }
+    void replayTrack(const FakeReplay& f, PcHubTrack* t) const
+    {
+        memset(t, 0, sizeof *t);
+        t->pack = f.pack;
+        t->location = f.location;
+        t->type = f.type;
+        if (f.pack >= 0) {
+            snprintf(t->engine, sizeof t->engine, "%s", f.engine);
+            snprintf(t->title, sizeof t->title, "%s", !strcmp(f.engine, "TRK_GARI") ? "Garibaldi" : f.engine);
+        } else {
+            snprintf(t->title, sizeof t->title, "%s", PcHubCourseTitle(*t));
+        }
+    }
+    /** The saved count (replays:full: the cap's 20, the made-up ones past kFakeReplays). */
+    int replaySavedCount() const
+    {
+        int n = 0;
+        for (int i = 0; i < kNumFakeReplays; i++)
+            n += replaySaved[i];
+        return replays & kRpFull ? kPcHubReplaysMax : n;
+    }
+    void replaySend(const PcHubRequest& r)
+    {
+        unsigned int ms = replays & kRpSlow ? 3000 : 250;
+        if (replays & kRpOff) {
+            at(100, kActReply, 0, &r, kPcHubReplaysOff);
+            return;
+        }
+        int i = replayIndex(r.replay);
+        if (r.kind == kPcHubReqReplays) {
+            at(ms, kActReplays, 0, &r, error == kPcHubUnreachable ? error : 0);
+            return;
+        }
+        if (i < 0 || (replays & kRpGone)) {
+            at(ms, kActReply, 0, &r, kPcHubReplayGone);
+            return;
+        }
+        if (r.kind == kPcHubReqReplayLog) {
+            at(ms, kActReplayLog, 0, &r, replayReady(i) ? 0 : kPcHubReplayNotReady);
+            return;
+        }
+        if (r.kind == kPcHubReqReplaySave) {
+            if (r.flag && !kFakeReplays[i].recent && !replaySaved[i]) {
+                at(150, kActReply, 0, &r, kPcHubReplayNotRider);
+                return;
+            }
+            if (r.flag && !replaySaved[i] && replaySavedCount() >= kPcHubReplaysMax) {
+                at(150, kActReply, 0, &r, kPcHubReplaySaveLimit);
+                return;
+            }
+            replaySaved[i] = r.flag != 0;
+            HostLog("hub", "fake: replay %s %s", r.replay, r.flag ? "saved" : "unsaved");
+            at(150, kActReplay, 0, &r);
+            return;
+        }
+        at(ms, kActReplay, 0, &r);
+    }
+    /** Replay @p code's info into @p o. @return 0, or the error */
+    int replayInfo(const char* code, PcHubReplay* o)
+    {
+        int i = replayIndex(code);
+        if (i < 0)
+            return kPcHubReplayGone;
+        const FakeReplay& f = kFakeReplays[i];
+        memset(o, 0, sizeof *o);
+        o->known = true;
+        snprintf(o->code, sizeof o->code, "%s", f.code);
+        replayTrack(f, &o->track);
+        if (f.pack >= 0)                // (a conversion no player has: the course check says so)
+            snprintf(o->trackHash, sizeof o->trackHash, "%s",
+                     "5f0c2a9e7b14d36e8a90c1f2b3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6");
+        snprintf(o->event, sizeof o->event, "%s", f.event);
+        snprintf(o->eventName, sizeof o->eventName, "%s", f.eventName);
+        o->format = f.format;
+        o->heats = f.heats;
+        snprintf(o->at, sizeof o->at, "%s", f.at);
+        o->time = f.time;
+        int humans = f.format == kPcHubFormatShowoff ? 2 : 4, riders = f.format == kPcHubFormatShowoff ? 2 : 6;
+        int you = f.place > 0 ? f.place - 1 : -1;       // (your place: the slot that finished there)
+        for (int k = 0; k < riders; k++) {
+            PcHubReplayRider& x = o->riders[o->count++];
+            x.slot = k;
+            x.ai = k >= humans;
+            x.place = k + 1;
+            x.you = k == you;
+            x.character = (signed char)((3 * k + i) % kPcHubCharacters);
+            x.finished = true;
+            x.value = f.time ? f.value + 1730 * (k - (you < 0 ? 0 : you)) : f.value - 3900 * (k - (you < 0 ? 0 : you));
+            x.autoRode = !x.ai && k == 3;
+            if (x.ai)
+                snprintf(x.name, sizeof x.name, "%s", PcHubCharacterName(x.character));
+            else if (x.you)
+                snprintf(x.name, sizeof x.name, "%s", kYouName);
+            else
+                snprintf(x.name, sizeof x.name, "%s", kFakes[(k + i) % kNumFakes].name);
+        }
+        snprintf(o->build, sizeof o->build, "%s", replayChanged(i) ? "0.9.1-alpha+0f0f0f0f" : "this build");
+        o->plays = replayChanged(i) ? kPcHubPlaysNo : kPcHubPlaysYes;
+        snprintf(o->changedIn, sizeof o->changedIn, "%s", !replayChanged(i) ? "" : f.changedIn[0] ? f.changedIn
+                                                                                                  : "0.9.3");
+        o->ready = replayReady(i);
+        unsigned char* data = 0;
+        unsigned int size = 0;
+        const char* log = getenv("SSX3_HUB_FAKE_LOG");
+        if (o->ready && log && *log && SaveFsReadAll(log, &data, &size) == 0)
+            o->bytes = (int)size;
+        free(data);
+        snprintf(o->sha256, sizeof o->sha256, "%08x%s", (unsigned int)size * 2654435761u + (unsigned int)i,
+                 "c0ffee5eed0123456789abcdef0123456789abcdef0123456789abcd");
+        o->saved = replaySaved[i] || ((replays & kRpFull) && kFakeReplays[i].saved);
+        o->canSave = kFakeReplays[i].recent;
+        o->kept = o->saved;
+        return 0;
+    }
+    void replayRow(int i, PcHubReplayRow* x)
+    {
+        const FakeReplay& f = kFakeReplays[i];
+        memset(x, 0, sizeof *x);
+        snprintf(x->code, sizeof x->code, "%s", f.code);
+        replayTrack(f, &x->track);
+        snprintf(x->event, sizeof x->event, "%s", f.event);
+        snprintf(x->eventName, sizeof x->eventName, "%s", f.eventName);
+        x->format = f.format;
+        x->heats = f.heats;
+        snprintf(x->at, sizeof x->at, "%s", f.at);
+        x->place = f.place;
+        x->value = f.place ? f.value : -1;
+        x->time = f.time;
+        x->plays = replayChanged(i) ? kPcHubPlaysNo : kPcHubPlaysYes;
+        snprintf(x->changedIn, sizeof x->changedIn, "%s", !replayChanged(i) ? "" : f.changedIn[0] ? f.changedIn
+                                                                                                 : "0.9.3");
+        x->ready = replayReady(i);
+        x->saved = replaySaved[i];
+        x->kept = x->saved;
+    }
+    void replayList(PcHubReplays* l)
+    {
+        memset(l, 0, sizeof *l);
+        l->known = true;
+        l->savedMax = kPcHubReplaysMax;
+        if (replays & kRpEmpty)
+            return;
+        for (int i = 0; i < kNumFakeReplays; i++) {
+            if (kFakeReplays[i].recent && l->recentCount < kPcHubReplaysMax)
+                replayRow(i, &l->recent[l->recentCount++]);
+            if (replaySaved[i] && l->savedCount < kPcHubReplaysMax)
+                replayRow(i, &l->saved[l->savedCount++]);
+        }
+        for (int k = 0; (replays & kRpFull) && l->savedCount < kPcHubReplaysMax; k++) {
+            PcHubReplayRow& x = l->saved[l->savedCount++];      // (made-up older saves to the cap)
+            replayRow(k % 2 ? 5 : 1, &x);
+            static const char kChars[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+            for (int c = 0; c < kPcHubReplayCodeLen; c++)
+                x.code[c] = kChars[(k * 7 + c * 5 + 3) % 31];
+            x.code[kPcHubReplayCodeLen] = 0;
+            snprintf(x.at, sizeof x.at, "2026-11-%02d", 28 - k);
+            x.saved = x.kept = true;
+        }
+    }
+    /** A log's download: SSX3_HUB_FAKE_LOG's bytes into the request's file. @return 0, or the error */
+    int replayLog(const PcHubRequest& r)
+    {
+        const char* log = getenv("SSX3_HUB_FAKE_LOG");
+        unsigned char* data = 0;
+        unsigned int size = 0;
+        if (!log || !*log || SaveFsReadAll(log, &data, &size) < 0 || !size) {
+            free(data);
+            return kPcHubNotAllowed;
+        }
+        int rc = SaveFsWriteAtomic(r.file, data, size);
+        free(data);
+        HostLog("hub", "fake: replay %s's log (%u bytes) %s", r.replay, size, rc == 0 ? "written" : "not written");
+        return rc == 0 ? 0 : kPcHubNotAllowed;
+    }
+
     // ---- round H2: results and the Race Again vote (race:S) ----
 
     /** Made-up standings of the raced match: its riders in a fixed shuffle, times 1:58 + 2.3 s a place (gap:S). */
@@ -1641,6 +1909,10 @@ struct FakeBackend : public PcHubBackend {
         if (heats >= 2)
             resultsHeats(&r, trickEvent || r.format != kPcHubFormatNone);
         PcHubBoardIdOf(r.track, kPcHubFormatNone, r.board, sizeof r.board);     // round LB3: its board
+        if (!(replays & kRpOff)) {          // round RP3: its replay (the log in kFakeLogMs)
+            snprintf(r.replay, sizeof r.replay, "%s", kFakeReplays[0].code);
+            replayReadyAt = now + kFakeLogMs;
+        }
         resultsRanked(&r);                  // round R3: the levels, the rank lines, your XP
         out.results(r);
         if (lastMatch.ranked && (rankedScript & kRkCalledOff)) {
@@ -2186,6 +2458,26 @@ struct FakeBackend : public PcHubBackend {
         }
         case kActResults:
             sendResults(out, a.arg != 0);
+            break;
+        case kActReplay: {                  // round RP3
+            static PcHubReplay info;
+            int err = a.error ? a.error : replayInfo(a.req.replay, &info);
+            if (!err)
+                out.replay(info);
+            out.reply(a.req, err, a.text[0] ? a.text : 0);
+            break;
+        }
+        case kActReplays: {
+            static PcHubReplays list;
+            if (!a.error) {
+                replayList(&list);
+                out.replays(list);
+            }
+            out.reply(a.req, a.error, 0);
+            break;
+        }
+        case kActReplayLog:
+            out.reply(a.req, a.error ? a.error : replayLog(a.req), a.error ? 0 : "This test hub has no log for it.");
             break;
         case kActVoteYes:
             voteYes(a.arg);

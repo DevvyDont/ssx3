@@ -72,8 +72,9 @@ namespace {
 
 /** The page's id: the PS2's online menu (cFECustom::getPrevState(9) builds the main menu offline), as H1's hub. */
 const int kPageId = 9;
-const char* const kTabs[] = {"Play", "Riders", "Records", "Friends", "Profile"};
-enum { kTabPlay, kTabRiders, kTabRecords, kTabFriends, kTabProfile, kTabCount };   // round S3: Friends (social on)
+const char* const kTabs[] = {"Play", "Riders", "Records", "Replays", "Friends", "Profile"};
+/** The tabs (round S3: Friends, with social on; round RP3: Replays). */
+enum { kTabPlay, kTabRiders, kTabRecords, kTabReplays, kTabFriends, kTabProfile, kTabCount };
 /** The dialog up (PcUiDialog). */
 enum { kDlgNone, kDlgLeave, kDlgError, kDlgSignOut, kDlgUnranked };
 
@@ -146,8 +147,8 @@ void Go(cUIState* from, cUIState* next)
 /** The online hub on pc/ui (see the file comment). */
 struct cPCHubPlay : public cFEState {
     cPCHubPlay(cUIEngine* engine, int focus)
-        : cFEState(engine), mTab(focus == 3 ? kTabRiders : kTabPlay), mKeyboard(0),
-          mKeyboardFriend(false), mRefocus(false),
+        : cFEState(engine), mTab(focus == 3 ? kTabRiders : focus == kPcHubFocusReplays ? kTabReplays : kTabPlay),
+          mKeyboard(0), mKeyboardFriend(false), mKeyboardReplay(false), mRefocus(false),
           mLeaving(false), mLeaveFrame(0), mFrames(0), mCreateReq(0), mJoinReq(0), mStatusReq(0), mDialog(kDlgNone),
           mGrab(-1), mFocused(0), mFocusRank(-1), mSwapRank(-1), mSwapFrame(0), mMatch(false),
           mTabsX(0.0f), mWasSearching(false), mFocusPlay(false), mFocusChange(false), mFocusCancel(false),
@@ -272,6 +273,7 @@ struct cPCHubPlay : public cFEState {
             static const int kPaste[] = {kPcUiAlt};
             static const char* const kPasteLabel[] = {"Paste"};
             PcUiPromptBar(mKeyboardFriend ? "Type the rider name of the friend to add. Ctrl+V pastes it."
+                          : mKeyboardReplay ? "Type a replay code. Ctrl+V pastes it."
                           : "On a keyboard, Ctrl+V pastes a code.", kPaste, kPasteLabel, 1);
             if (PcUiTake(kPcUiAlt))
                 PlatTextPaste();                    // the bar's Paste clicked (a pad's Square: pc/textentry)
@@ -289,6 +291,13 @@ struct cPCHubPlay : public cFEState {
         cKeyboardPopup* kb = mKeyboard;
         PcTextEntryRulesEnd(kb);                    // round UX2: its rules end with it
         mKeyboard = 0;
+        if (mKeyboardReplay) {                      // round RP3: a replay's code (the Replays tab)
+            mKeyboardReplay = false;
+            if (kb && event == cUIState::kONKEYBOARDEND && kb->mbAcceptText)
+                PcHubReplaysTyped(kb->mszEditString);
+            HostLog("hub", "ui: replays: the code's keyboard %s", kb && kb->mbAcceptText ? "done" : "cancelled");
+            return;
+        }
         if (mKeyboardFriend) {                      // round S3: Add friend's rider name
             mKeyboardFriend = false;
             if (kb && event == cUIState::kONKEYBOARDEND && kb->mbAcceptText)
@@ -564,9 +573,10 @@ struct cPCHubPlay : public cFEState {
             tabsW -= PcUiTextWidth(34.0f, friends) - PcUiTextWidth(34.0f, "Friends") - 18.0f;
             PcHubFriendsTabLabel(friends, sizeof friends, true);
         }
-        // five tabs at 4:3: the row's font and gaps shrink until it clears the ping chip (down to 80 %)
+        // five tabs at 4:3: the row's font and gaps shrink until it clears the ping chip (down to 80 %; round RP3: six
+        // tabs with Replays and Friends, down to 60 %)
         float fit = (PingLeft(safe) - 16.0f - x) / tabsW;
-        fit = fit > 1.0f ? 1.0f : fit < 0.8f ? 0.8f : fit;
+        fit = fit > 1.0f ? 1.0f : fit < 0.6f ? 0.6f : fit;
         const float ts = 34.0f * fit, gap = 26.0f * fit;
         x += PcUiGlyph(x, cy, 40.0f, kPcUiTabPrev, in) + 16.0f * fit;
         for (int i = 0; i < kTabCount; i++) {
@@ -1653,6 +1663,13 @@ struct cPCHubPlay : public cFEState {
             PcUiRect area = {safe.x + (1.0f - in) * -60.0f, 198.0f, safe.w, 1080.0f - 128.0f - 12.0f - 198.0f};
             PcHubRecordsBuild(area, in, true);
             strip(safe);
+        } else if (mTab == kTabReplays) {           // round RP3: the Replays tab (pc/hub/hubreplays.cpp)
+            PcUiRect area = {safe.x + (1.0f - in) * -60.0f, 198.0f, safe.w, 1080.0f - 128.0f - 12.0f - 198.0f};
+            if (PcHubReplaysTab(area, in, over) == kPcHubReplaysKeyboard && !mKeyboard) {
+                mKeyboard = PcHubReplayKeyboard(this, "");  // Enter code: a replay code on the game's keyboard
+                mKeyboardReplay = true;
+            }
+            strip(safe);
         } else if (mTab == kTabFriends) {           // round S3: the Friends tab (pc/hub/hubsocial.cpp)
             PcUiRect area = {safe.x + (1.0f - in) * -60.0f, 198.0f, safe.w, 1080.0f - 128.0f - 12.0f - 198.0f};
             if (PcHubFriendsTab(area, in, over) == kPcHubFriendsKeyboard && !mKeyboard) {
@@ -1683,6 +1700,8 @@ struct cPCHubPlay : public cFEState {
             records(0);
         if (!over && PcHubTestOpen("bests"))
             records("*");
+        if (!over && PcHubTestOpen("replays"))      // round RP3: SSX3_HUB_TEST's open:replays (frames)
+            setTab(kTabReplays);
         if (mMatch && mTab == kTabPlay)
             matchSheet(safe, PcHubGetStatus().known && PcHubGetStatus().error != kPcHubOk);    // round MM
         PcHubProfileSheetBuild();                   // round R3: another rider's profile, when one is open
@@ -1742,6 +1761,9 @@ struct cPCHubPlay : public cFEState {
         } else if (mTab == kTabRecords) {           // round LB3
             n = PcHubRecordsPrompts(actions, labels, 4);
             actions[n] = kPcUiBack, labels[n++] = "Play";
+        } else if (mTab == kTabReplays) {           // round RP3
+            n = PcHubReplaysPrompts(actions, labels, 4);
+            actions[n] = kPcUiBack, labels[n++] = "Play";
         } else if (mTab == kTabFriends) {           // round S3
             n = PcHubFriendsPrompts(actions, labels, 4);
             actions[n] = kPcUiBack, labels[n++] = "Play";
@@ -1761,6 +1783,7 @@ struct cPCHubPlay : public cFEState {
     int mTab;
     cKeyboardPopup* mKeyboard;      ///< round H7: the game's keyboard up for a lobby code (0: none)
     bool mKeyboardFriend;           ///< round S3: the keyboard is Add friend's (a rider name)
+    bool mKeyboardReplay;           ///< round RP3: the keyboard is the Replays tab's (a replay code)
     bool mRefocus;                  ///< round H7: the keyboard closed: the next build focuses Join lobby
     bool mLeaving;
     int mLeaveFrame;

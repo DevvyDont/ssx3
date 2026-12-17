@@ -1011,7 +1011,7 @@ cUIState* PcHubNewHub(cUIEngine* engine, int focus)
         return PcHubNewSignIn(engine);              // round H5: not signed in (H6: online_ui = h1 as well)
     if (PcHubNewUi())
         return PcHubNewPlay(engine, focus);         // round UX2: the hub on pc/ui (online_ui = new)
-    return new ("cPCHubHome", 0, 0) cPCHubHome(engine, focus);
+    return new ("cPCHubHome", 0, 0) cPCHubHome(engine, focus == kPcHubFocusReplays ? 0 : focus);  // (RP3: no tab)
 }
 
 cUIState* PcHubNewQuickMatch(cUIEngine* engine)

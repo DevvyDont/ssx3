@@ -22,6 +22,9 @@
 //   on <build>; the race changed here.", then back (a press, or after kStopShowMs; exit 7). The end: the results card
 //   (the race's own standings, the names from the side file), Watch again or Leave (exit 0); after a finish the
 //   podium plays first, as online.
+// - Round RP3: the online hub's Replays page starts a view in its own process (pc/net/netgame.cpp PcNetHubReplayOpen,
+//   PcReplayViewBegin): the same viewer, but a leave (Triangle, the card's Leave, the race changed) ends the race to
+//   the front end instead of exiting, and the hub reads the outcome (PcReplayViewOutcome: 0, 7) on its way back.
 // - Tests: SSX3_REPLAY_TEST="T:b[,T:b...]" presses button b (cross, start, l1, r1, left, right, square, select,
 //   triangle, circle) at race tick T, "wMS:b" MS ms after the entry before it fired (a pause runs no tick), or
 //   "card:b" once the results card shows, "podium:b" while the podium plays; one at a time, kTestGap frames apart, none while a restart loads (T is the
@@ -93,7 +96,9 @@ struct sTest {
 };
 
 struct {
-    int on;                     ///< a viewer process (the constructor)
+    int on;                     ///< a viewer process (the constructor), or the hub's in-process view (round RP3)
+    int hub;                    ///< round RP3: the hub's in-process view (a leave ends the race, no exit)
+    int outcome;                ///< round RP3: how it ended (PcReplayViewOutcome; -1: running)
     int speed;                  ///< kSpeed's index
     int paused;
     int skipping, skipTo;       ///< a skip under way, to that race tick
@@ -107,7 +112,7 @@ struct {
     sTest tests[kTests];
     int nTests, nextTest, testGap;
     unsigned long long testNs;  ///< when the last test fired
-} sv = {0, kNormal};
+} sv = {0, 0, -1, kNormal};
 
 unsigned long long NowNs()
 {
@@ -275,11 +280,23 @@ void Again(const char* why)
     sv.restarting = 1;
 }
 
+/**
+ * The viewer leaves with exit code @p code (0 left, 7 the race changed). Round RP3: the hub's in-process view ends
+ * the race to the front end instead (a running race now, PcRaceLeave; a finished one by the caller's return, race.cpp)
+ * and keeps the code for the hub (PcReplayViewOutcome).
+ */
 void Leave(int code, const char* why)
 {
     Freeze(0);
     HostLog("replay", "the viewer leaves (%s)", why);
-    exit(code);
+    if (!sv.hub)
+        exit(code);
+    SkipEnd("the leave");
+    sv.outcome = code;
+    sv.paused = sv.card = 0;
+    HostSetVblankRate(1.0);
+    if (!PcRaceFinished())
+        PcRaceLeave(why);           // (back to the front end at the frame's end: race_hold's LeaveAsked)
 }
 
 /** The controls while the race runs (presses @p press). @return 1 when the race is to load again (restart) */
@@ -287,8 +304,10 @@ int Controls(unsigned int press, int tick)
 {
     if (press)
         Hint(kHintMs);
-    if (press & kTriangle)
+    if (press & kTriangle) {
         Leave(0, "Triangle");
+        return 1;                   // (round RP3: the hub's view, whose race now leaves: nothing more this frame)
+    }
     if (press & kSelect) {
         Again("Select");
         PcNetViewerRestart();
@@ -449,6 +468,37 @@ extern "C" int PcReplayViewOn(void)
     return sv.on;
 }
 
+extern "C" void PcReplayViewBegin(void)
+{
+    Freeze(0);
+    sv.on = 1;
+    sv.hub = 1;
+    sv.outcome = -1;
+    sv.speed = kNormal;
+    sv.paused = sv.skipping = sv.skipTo = sv.card = 0;
+    sv.hintUntil = sv.stopNs = 0;
+    sv.started = sv.restarting = 0;
+    sv.nTests = sv.nextTest = sv.testGap = 0;
+    sv.testNs = 0;
+    sv.warmed = 0;                  // (the tests read again: SSX3_REPLAY_TEST holds for each view)
+    HostLog("replay", "the replay viewer, from the hub (in this process)");
+}
+
+extern "C" void PcReplayViewEnd(void)
+{
+    if (!sv.hub)
+        return;
+    Freeze(0);
+    SkipEnd("the view's end");
+    sv.on = sv.hub = 0;
+    HostLog("replay", "the hub's replay view is over (outcome %d)", sv.outcome);
+}
+
+extern "C" int PcReplayViewOutcome(void)
+{
+    return sv.outcome;
+}
+
 extern "C" float PcReplayViewRate(void)
 {
     return kSpeed[sv.speed];
@@ -458,6 +508,8 @@ extern "C" int PcReplayViewHold(struct cGame* game)
 {
     if (!sv.on || !game || PcRollbackResimulating())
         return 0;
+    if (sv.hub && sv.outcome >= 0)
+        return 1;                   // round RP3: left: the race leaves at race_hold's next LeaveAsked
     if (!sv.warmed) {
         sv.warmed = 1;
         PcUiWarm();                 // the prompts' atlas on a thread, while the race loads
@@ -495,7 +547,7 @@ extern "C" int PcReplayViewHold(struct cGame* game)
         }
         if ((press & (kCross | kTriangle | kCircle | kStart)) || NowNs() - sv.stopNs > kStopShowMs * 1000000ull)
             Leave(kExitChanged, "the race changed");
-        return 1;
+        return 1;                   // (round RP3: the hub's view leaves at the next frame)
     }
     if (tick >= 0 && !sv.started) {
         sv.started = 1;
@@ -533,6 +585,8 @@ extern "C" int PcReplayViewRaceEnd(struct cGame* game)
 {
     if (!sv.on || !game)
         return 0;
+    if (sv.hub && sv.outcome >= 0)
+        return 2;                   // round RP3: left (the hub's view): the race leaves to the front end
     if (sv.restarting)
         return 0;
     if (!sv.card) {
@@ -545,8 +599,10 @@ extern "C" int PcReplayViewRaceEnd(struct cGame* game)
         Again("Watch again");
         return 1;
     }
-    if (press & kTriangle)
+    if (press & kTriangle) {
         Leave(0, "the results card");
+        return 2;                   // (round RP3: the hub's view: race.cpp leaves to the front end)
+    }
     return 0;
 }
 

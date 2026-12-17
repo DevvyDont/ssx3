@@ -242,5 +242,59 @@ int PcHubSocialTakeOpenFriends(void);
 /** SSX3_HUB_TEST's open:social:WHAT (recent, sent, blocked, settings, invite, actions:NAME, block:NAME, leave). */
 void PcHubSocialTestOpen(const char* what);
 
+struct PcHubReplay;
+
+// ---- round RP3: replays (pc/hub/hubreplays.cpp; docs/online/REPLAYS.md 14, HUB.md 64) ----
+/** Where a watch was started: the page the hub opens again after it. */
+enum PcHubWatchFrom { kPcHubWatchFromReplays = 0, kPcHubWatchFromLobby = 1 };
+/** PcHubReplaysTab's ask: open the replay code's keyboard (the screen owns the game's keyboard). */
+enum { kPcHubReplaysKeyboard = 1 };
+/** The Replays tab in @p area (@p over: a sheet or dialog over it). @return kPcHubReplaysKeyboard or 0 */
+int PcHubReplaysTab(const PcUiRect& area, float in, bool over);
+/** The Replays tab's prompt bar (before the screen's Back). @return how many */
+int PcHubReplaysPrompts(int* actions, const char** labels, int max);
+/** The code's keyboard gave @p text: a code shows its replay (another text: a toast). */
+void PcHubReplaysTyped(const char* text);
+/**
+ * The Last match card's replay band in @p r (the match's code with Copy, Save / Saved, Watch: "Preparing" until the
+ * hub has its log) for replay @p code (8 characters). @p over: a sheet or dialog over the card.
+ */
+void PcHubReplayBand(const PcUiRect& r, const char* code, float in, bool over);
+/** The band's height (0: none: the service gave the match no replay). */
+float PcHubReplayBandHeight(const char* code);
+/**
+ * Starts watching replay @p code (its info known and playable here: PcHubReplayWhyNot gives ""): the log into the
+ * replay cache (kept when it is there), then RP1's viewer in this process (pc/net nethub.h PcNetHubReplayOpen); the
+ * hub opens the page @p from (PcHubWatchFrom) again after it. @return 1 when it starts
+ */
+int PcHubWatchStart(const char* code, int from);
+/** The watch's frame (PcHubUpdate's, every hub page's frame): the download, the view's open and its start. */
+void PcHubWatchFrame(void);
+/** 1 while a watch is under way (the download to the view's end). */
+int PcHubWatching(void);
+/** 1 while the code being watched is @p code and the watch has not reached the game yet (its button: Opening). */
+int PcHubWatchOpening(const char* code);
+/**
+ * Why replay @p r cannot be watched now, in the player's words ("Preparing", "Changed in 0.9.3", "Update Track
+ * Packs to watch", the pack it needs), into @p why; "" when it can. @return @p why
+ */
+const char* PcHubReplayWhyNot(const PcHubReplay& r, char* why, int size);
+/** hub_return (pc/hub/hubrace.cpp): after a watch, the hub's page it left (or the viewer again). @return 1 pushed */
+int PcHubWatchReturn(struct cUIEngine* ui);
+/** 1 while the next front end's start ends a watch (hubreturn's screen: its words; no screen on a restart). */
+int PcHubWatchReturning(void);
+/** 1 when that start restarts the view (Watch again): no return screen. */
+int PcHubWatchRestarting(void);
+/** The return screen's foot ("Back to Replays", "Back to the lobby"). */
+const char* PcHubWatchBackText(void);
+/** Your slot in the watched replay (-1: you did not ride in it). */
+int PcHubWatchYouSlot(void);
+/** The code of the replay being watched, shown ABCD-EFGH, into @p out (10+ bytes). @return 1, 0 with no watch */
+int PcHubWatchCode(char* out, int size);
+/** pc/hub/hublobby.cpp: the lobby's next screen opens on the Last match view (back from its replay). */
+void PcHubLobbyOpenLast(void);
+/** 1 once after PcHubLobbyOpenLast (the lobby's screen takes it). */
+int PcHubLobbyTakeOpenLast(void);
+
 
 #endif /* PC_HUB_HUBUI_H */

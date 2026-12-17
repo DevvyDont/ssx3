@@ -28,6 +28,7 @@ void PcHubRaceReady(const PcHubRace& r);                    // pc/hub/hubrace.cp
 void PcHubRaceOver(const PcHubLastRace& r);                 // and a race.results (round H6: ends a waiting hand-off)
 void PcHubRaceFrame(void);                                  // and its frame (after each pump)
 int PcHubRacesBack(void);                                   // and the races this process came back from
+extern const char kPcHubCodeChars[];                        // pc/hub/hubpage.cpp: the codes' alphabet
 
 namespace {
 
@@ -59,6 +60,15 @@ const char* const kErrors[kPcHubErrorCount] = {
     "You left matches today: matchmaking opens again soon.",   // (round URC: any cooldown, RANKED.md 19.3)
     "There is no separate ranked queue: every match of 2 or more riders is rated.",    // (round URC)
     "Your duo partner can't search ranked now.",
+    "That invite has expired.",
+    "Friends are off right now.",
+    "Too many requests. Try again in a moment.",
+    "Your party leader decides that.",
+    "No replay with that code.",                // round RP3
+    "The replay is still being saved.",
+    "You have 20 saved replays. Remove one first.",
+    "Only the match's riders can save it.",
+    "Replays are off right now.",
 };
 
 enum { kBoardSlots = 8 };           ///< round LB3: the boards the client keeps (the last ones read)
@@ -79,6 +89,15 @@ struct ProfileSlot {
     PcHubReadState st;
     unsigned int used;              ///< the slot clock at its last use
     unsigned int cooldownEnds;      ///< slot 0: PcHubNowMs when the ranked cooldown ends (0: none)
+};
+
+enum { kReplaySlots = 8 };          ///< round RP3: the replays' infos the client keeps (the last ones read)
+
+/** Round RP3: a replay's info the client keeps: its last answer and its read's state. */
+struct ReplaySlot {
+    PcHubReplay r;                  ///< r.code names the slot ("": free)
+    PcHubReadState st;
+    unsigned int used;
 };
 
 enum { kToastsMax = 12 };           ///< round R3: the toast queue's room
@@ -139,6 +158,74 @@ struct Client : public PcHubSink {
     char instance_[20];             ///< the hub's instance at the last status (a change ends the party: a restart)
     int busy_;                      ///< the busy flag last sent (-1: none sent since the sign-in)
     bool leaving_;                  ///< round S3: your own Leave party was sent (its party.updated: no "ended" toast)
+    PcHubReplays replays_;          ///< round RP3: your recent and saved replays (PcHubReplaysFetch)
+    PcHubReadState replaysSt_;
+    ReplaySlot replaySlots_[kReplaySlots];  ///< round RP3: the replays' infos (PcHubReplayFetch)
+    struct ReplayAnswer {
+        int req, error;
+        char text[kPcHubTextMax];
+    } answers_[4];                  ///< round RP3: the newest log downloads' and saves' answers (PcHubReplayAnswer)
+    int answerAt_;
+
+    /** Round RP3: replay @p code's slot; @p make: the least recently used one becomes its. @return it, or 0 */
+    ReplaySlot* replaySlot(const char* code, bool make)
+    {
+        ReplaySlot* lru = &replaySlots_[0];
+        for (int i = 0; code && code[0] && i < kReplaySlots; i++) {
+            if (!strcmp(replaySlots_[i].r.code, code)) {
+                replaySlots_[i].used = ++slotClock;
+                return &replaySlots_[i];
+            }
+            if (replaySlots_[i].used < lru->used)
+                lru = &replaySlots_[i];
+        }
+        if (!make || !code || !code[0])
+            return 0;
+        memset(lru, 0, sizeof *lru);
+        snprintf(lru->r.code, sizeof lru->r.code, "%s", code);
+        lru->used = ++slotClock;
+        return lru;
+    }
+    /** Round RP3: a replay call's reply: the read's state (its data came just before, through the sink). */
+    void replayReply(const PcHubRequest& req, int error, const char* text)
+    {
+        if (req.kind == kPcHubReqReplays) {
+            replaysSt_.busy = false;
+            replaysSt_.error = error;
+            replaysSt_.at = PcHubNowMs();
+            snprintf(replaysSt_.text, sizeof replaysSt_.text, "%s",
+                     error ? (text && text[0] ? text : PcHubErrorText(error)) : "");
+            add(kPcHubReplaysChanged, req.id, req.kind, error, "");
+            return;
+        }
+        if (req.kind == kPcHubReqReplayLog || req.kind == kPcHubReqReplaySave) {
+            ReplayAnswer& a = answers_[answerAt_++ % 4];
+            a.req = req.id;
+            a.error = error;
+            snprintf(a.text, sizeof a.text, "%s", error ? (text && text[0] ? text : PcHubErrorText(error)) : "");
+        }
+        ReplaySlot* s = replaySlot(req.replay, false);
+        if (req.kind == kPcHubReqReplay && s) {
+            s->st.busy = false;
+            s->st.error = error;
+            s->st.at = PcHubNowMs();
+            snprintf(s->st.text, sizeof s->st.text, "%s", error ? (text && text[0] ? text : PcHubErrorText(error))
+                                                                : "");
+            if (error == kPcHubReplayGone)
+                s->r.known = false;         // (gone since: removed or expired)
+        }
+        if (req.kind == kPcHubReqReplaySave && !error) {
+            for (int k = 0; k < 2; k++) {   // the lists' rows follow at once (the read after it brings the rest)
+                PcHubReplayRow* rows = k ? replays_.saved : replays_.recent;
+                int n = k ? replays_.savedCount : replays_.recentCount;
+                for (int i = 0; i < n; i++)
+                    if (!strcmp(rows[i].code, req.replay))
+                        rows[i].saved = req.flag != 0;
+            }
+            replaysSt_.at = PcHubNowMs() - 60000u;  // the saved list again at the next fetch
+        }
+        add(kPcHubReplayChanged, req.id, req.kind, error, req.replay);
+    }
 
     /** Round R3: @p name is you (0, "", or your rider name, case-blind). */
     bool isMe(const char* name) const
@@ -257,6 +344,8 @@ struct Client : public PcHubSink {
                 add(kPcHubProfileChanged, req.id, req.kind, error, req.name);
             }
         }
+        if (req.kind >= kPcHubReqReplay && req.kind <= kPcHubReqReplays)
+            replayReply(req, error, text);      // round RP3
         if (req.kind == kPcHubReqProfilePrefs && !error)
             PcHubProfileFetch(0, true);         // round R3: your profile as the change left it
         if (req.kind == kPcHubReqQueue && error == kPcHubRankedCooldown)
@@ -437,6 +526,27 @@ struct Client : public PcHubSink {
                 : "", p.reason[0] ? " (" : "", p.reason, p.reason[0] ? ")" : "");
         party_ = p;
         add(kPcHubPartyChanged, 0, 0, 0, p.reason);
+    }
+    virtual void replay(const PcHubReplay& r)
+    {
+        ReplaySlot* s = replaySlot(r.code, true);
+        bool busy = s->st.busy;
+        s->r = r;
+        s->r.known = true;
+        s->st.known = true;
+        s->st.busy = busy;
+        HostLog("hub", "replay %.4s-%.4s: %s, %s, %d rider(s), %s%s%s, %s, made on %s%s", r.code, r.code + 4,
+                r.track.title, r.event, r.count, r.plays == kPcHubPlaysYes ? "plays" : r.plays == kPcHubPlaysNo
+                ? "changed in " : "not checked", r.plays == kPcHubPlaysNo ? r.changedIn : "",
+                r.trackHash[0] ? ", a Track Packs course" : "", r.ready ? "ready" : "preparing", r.build,
+                r.saved ? ", saved" : "");
+    }
+    virtual void replays(const PcHubReplays& r)
+    {
+        replays_ = r;
+        replays_.known = true;
+        replaysSt_.known = true;
+        HostLog("hub", "replays: %d recent, %d saved of %d", r.recentCount, r.savedCount, r.savedMax);
     }
     virtual void recent(const PcHubRecent& r)
     {
@@ -710,6 +820,9 @@ struct Client : public PcHubSink {
             memset(&bestsSt_, 0, sizeof bestsSt_);
             memset(slots_, 0, sizeof slots_);
             memset(profiles_, 0, sizeof profiles_);     // round R3: the profiles read as this account
+            memset(&replays_, 0, sizeof replays_);      // round RP3: this account's replays and saves
+            memset(&replaysSt_, 0, sizeof replaysSt_);
+            memset(replaySlots_, 0, sizeof replaySlots_);
             clearSocial();                      // round S3: friends and party are this account's
             instance_[0] = 0;
         }
@@ -865,6 +978,8 @@ bool StepCall(Client& c, const char* step, bool ready, int kind, const char* arg
  * events Slopestyle 1, Big Air 2, Super Pipe 4; R ranked bits Race 1, Showoff 2), search (the remembered picks, as
  * the Play tab's Square), search:casual / search:ranked (the casual picks at once, or the ranked ones: the separate
  * ranked queue's, a hub with --ranked-queue; the reply waited for and logged); open:matchmaking (the sheet: frames).
+ * Round RP3 (REPLAYS.md 14): open:replays (the Replays tab), then on it open:replay:CODE (the code, as typed),
+ * open:saved (the Saved list), open:codekb (Enter code's keyboard), open:watch (Watch the replay shown).
  */
 struct TestDriver {
     char steps[1024];                ///< (round TB: 1024, the track browser's steps)
@@ -1486,6 +1601,7 @@ void PcHubUpdate(void)
         }
     }
     PcHubRaceFrame();                       // round H2: the hand-off to pc/net, while one runs
+    PcHubWatchFrame();                      // round RP3: a replay's watch (the download, the view's start)
     TracksSend(c);
     ToastPump(c);                           // round R3: the toast queue
     TestStep();
@@ -1702,6 +1818,123 @@ const PcHubProfile* PcHubGetProfile(const char* name)
 {
     ProfileSlot* s = Get().profileSlot(name, false);
     return s && s->st.known ? &s->p : 0;
+}
+
+// ---- round RP3: replays (REPLAYS.md 8, 13) ----
+
+namespace {
+PcHubReadState gNoReplay;           ///< a replay never asked for
+} // namespace
+
+const PcHubReplays& PcHubGetReplays(void)
+{
+    return Get().replays_;
+}
+
+const PcHubReadState& PcHubReplaysState(void)
+{
+    return Get().replaysSt_;
+}
+
+int PcHubReplaysFetch(bool force)
+{
+    Client& c = Get();
+    PcHubReadState* st = &c.replaysSt_;
+    bool answered = st->known || st->error;
+    if (st->busy || (!force && answered && PcHubNowMs() - st->at < (unsigned int)kPcHubRecordsMaxAgeMs))
+        return 0;
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqReplays;
+    st->busy = true;
+    return Send(r);
+}
+
+const PcHubReplay* PcHubGetReplay(const char* code)
+{
+    ReplaySlot* s = Get().replaySlot(code, false);
+    return s && s->r.known ? &s->r : 0;
+}
+
+const PcHubReadState& PcHubReplayState(const char* code)
+{
+    ReplaySlot* s = Get().replaySlot(code, false);
+    return s ? s->st : gNoReplay;
+}
+
+int PcHubReplayFetch(const char* code, unsigned int maxAgeMs)
+{
+    char c8[kPcHubReplayCodeLen + 1];
+    if (!PcHubReplayCodeFrom(code, c8))
+        return 0;
+    ReplaySlot* s = Get().replaySlot(c8, true);
+    bool answered = s->st.known || s->st.error;
+    if (s->st.busy || (answered && PcHubNowMs() - s->st.at < maxAgeMs))
+        return 0;
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqReplay;
+    snprintf(r.replay, sizeof r.replay, "%s", c8);
+    s->st.busy = true;
+    return Send(r);
+}
+
+int PcHubReplaySave(const char* code, bool on)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    if (!PcHubReplayCodeFrom(code, r.replay))
+        return 0;
+    r.kind = kPcHubReqReplaySave;
+    r.flag = on ? 1 : 0;
+    HostLog("hub", "replays: %s %.4s-%.4s", on ? "save" : "unsave", r.replay, r.replay + 4);
+    return Send(r);
+}
+
+int PcHubReplayDownload(const char* code, const char* file)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    if (!PcHubReplayCodeFrom(code, r.replay) || !file || !file[0] || strlen(file) >= sizeof r.file)
+        return 0;
+    r.kind = kPcHubReqReplayLog;
+    snprintf(r.file, sizeof r.file, "%s", file);
+    return Send(r);
+}
+
+int PcHubReplayAnswer(int req, char* text, int size)
+{
+    Client& c = Get();
+    for (int i = 0; req > 0 && i < 4; i++)
+        if (c.answers_[i].req == req) {
+            snprintf(text, size, "%s", c.answers_[i].text);
+            return c.answers_[i].error;
+        }
+    return -1;
+}
+
+int PcHubReplayCodeFrom(const char* text, char* code)
+{
+    int n = 0;
+    for (const char* p = text ? text : ""; *p; p++) {
+        char ch = *p >= 'a' && *p <= 'z' ? (char)(*p - 'a' + 'A') : *p;
+        if (ch == '-' || ch == ' ')
+            continue;
+        if (n >= kPcHubReplayCodeLen || !strchr(kPcHubCodeChars, ch) || !ch)
+            return 0;
+        code[n++] = ch;
+    }
+    code[n] = 0;
+    return n == kPcHubReplayCodeLen;
+}
+
+const char* PcHubReplayCodeShown(const char* code, char* out)
+{
+    if (code && strlen(code) == kPcHubReplayCodeLen)
+        snprintf(out, 10, "%.4s-%.4s", code, code + 4);
+    else
+        snprintf(out, 10, "%s", code ? code : "");
+    return out;
 }
 
 int PcHubProfileSetPrefs(int hidden, const char* title, const char* frame)

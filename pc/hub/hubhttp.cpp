@@ -48,6 +48,7 @@
 #include "../net/nethub.h"
 #include "../tracks/packs.h"
 #include "../../host/plat/hostlog.h"
+#include "../../host/plat/savefs.h"
 
 namespace {
 unsigned int gDataHash;         ///< round H3: the game data's hash (pc/net/datahash, PcNetHubDataHash) once known
@@ -490,7 +491,7 @@ enum { kItemMax = 64, kRequestMax = 32 };
 /** What the threads hand to pump(): a reply, or one model update. */
 struct Item {
     enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote, kAuth, kBoards,
-                kBoard, kBests, kProfile, kSocialMark, kPartyMark, kRecent } kind;
+                kBoard, kBests, kProfile, kSocialMark, kPartyMark, kRecent, kReplay, kReplays } kind;
     PcHubRequest req;
     int error;
     char text[kPcHubTextMax];
@@ -510,6 +511,8 @@ struct Item {
         PcHubBests bests;
         PcHubProfile profile;       ///< round R3 (smaller than PcHubBoards: the items keep their size)
         PcHubRecent recent;         ///< round S3: Recent riders (the snapshot and the party ride in slots: markers)
+        PcHubReplay replay;         ///< round RP3: a replay's info
+        PcHubReplays replays;       ///< round RP3: your replays (smaller than PcHubBoards)
     } u;
     int yesIds[kPcHubSlots];        ///< kVote: the accounts voting yes
     int yesCount;
@@ -749,6 +752,8 @@ struct HttpBackend : public PcHubBackend {
             case Item::kBests: out.bests(it.u.bests); break;
             case Item::kProfile: out.profile(it.u.profile); break;
             case Item::kRecent: out.recent(it.u.recent); break;
+            case Item::kReplay: out.replay(it.u.replay); break;        // round RP3
+            case Item::kReplays: out.replays(it.u.replays); break;
             default: break;
             }
         }
@@ -1316,6 +1321,7 @@ struct HttpBackend : public PcHubBackend {
                     : !strcmp(outcome, "ended")    ? kPcHubRaceEnded      // round OL1b: the host ended it
                                                    : kPcHubRaceFinished;
         d.str(o, "reason", r.reason, sizeof r.reason);  // round SJ: a failed race's reason (optional; "": none)
+        d.str(o, "replay", r.replay, sizeof r.replay);  // round RP3: the match's replay code (null: none)
         track(d, d.get(o, "track"), &r.track);
         int arr = d.get(o, "riders");
         for (int c = d.at(arr, 0); c >= 0 && r.count < kPcHubSlots; c = d.n[c].next) {
@@ -1636,6 +1642,113 @@ struct HttpBackend : public PcHubBackend {
         }
     }
     /** A reply's or an event's objects into the model, in a fixed order. Under mu. */
+    /** Round RP3: a replay's or a row's `plays` (true, false, null) as PcHubReplayPlays. */
+    static int Plays(const Doc& d, int o)
+    {
+        int c = d.get(o, "plays");
+        return c < 0 || d.n[c].type != Node::kBool ? kPcHubPlaysUnknown : d.n[c].num ? kPcHubPlaysYes : kPcHubPlaysNo;
+    }
+    /** Round RP3: an ISO time's date ("2026-12-17T10:00:00Z" -> "2026-12-17"). */
+    static void DateOf(const Doc& d, int o, const char* key, char* out)
+    {
+        char iso[40];
+        d.str(o, key, iso, sizeof iso);
+        snprintf(out, 11, "%.10s", iso);
+    }
+    /** Round RP3: a format's word as PcHubFormat. */
+    static int FormatOf(const Doc& d, int o)
+    {
+        char f[12];
+        d.str(o, "format", f, sizeof f);
+        return !strcmp(f, "showoff") ? kPcHubFormatShowoff : !strcmp(f, "jam") ? kPcHubFormatJam : kPcHubFormatNone;
+    }
+    /** Round RP3: GET /v1/replays/{code} (or a save's answer): `replay`. Under mu. */
+    void replayInfo(const Doc& d)
+    {
+        int o = d.get(0, "replay");
+        if (o < 0)
+            return;
+        Item& it = push(Item::kReplay);
+        PcHubReplay& r = it.u.replay;
+        r.known = true;
+        d.str(o, "code", r.code, sizeof r.code);
+        track(d, d.get(o, "track"), &r.track);
+        d.str(o, "track_hash", r.trackHash, sizeof r.trackHash);
+        d.str(o, "event", r.event, sizeof r.event);
+        d.str(o, "event_name", r.eventName, sizeof r.eventName);
+        r.format = FormatOf(d, o);
+        r.heats = d.num(o, "heats", 1);
+        DateOf(d, o, "at", r.at);
+        char kind[12];
+        d.str(o, "kind", kind, sizeof kind);
+        r.time = !strcmp(kind, "time_ms");
+        int arr = d.get(o, "riders");
+        for (int c = d.at(arr, 0); c >= 0 && r.count < kPcHubSlots; c = d.n[c].next) {
+            PcHubReplayRider& x = r.riders[r.count++];
+            x.slot = d.num(c, "slot", r.count - 1);
+            d.str(c, "name", x.name, sizeof x.name);
+            x.character = (signed char)d.num(c, "character", -1);
+            x.ai = d.flag(c, "ai");
+            x.deleted = d.flag(c, "deleted");
+            x.you = d.flag(c, "you");
+            x.finished = d.flag(c, "finished");
+            x.dnf = d.flag(c, "dnf");
+            x.autoRode = d.flag(c, "auto");
+            x.place = d.num(c, "place", 0);
+            x.value = d.num(c, "value", -1);
+        }
+        d.str(o, "build", r.build, sizeof r.build);
+        r.plays = Plays(d, o);
+        d.str(o, "changed_in", r.changedIn, sizeof r.changedIn);
+        r.ready = d.flag(o, "ready");
+        r.bytes = d.num(o, "bytes", 0);
+        d.str(o, "sha256", r.sha256, sizeof r.sha256);
+        r.saved = d.flag(o, "saved");
+        r.canSave = d.flag(o, "can_save");
+        r.kept = d.flag(o, "kept");
+    }
+    /** Round RP3: GET /v1/me/replays. Under mu. */
+    void replaysList(const Doc& d)
+    {
+        Item& it = push(Item::kReplays);
+        PcHubReplays& r = it.u.replays;
+        r.known = true;
+        r.savedMax = d.num(0, "saved_max", kPcHubReplaysMax);
+        for (int k = 0; k < 2; k++) {
+            int arr = d.get(0, k ? "saved" : "recent");
+            PcHubReplayRow* rows = k ? r.saved : r.recent;
+            int& n = k ? r.savedCount : r.recentCount;
+            for (int c = d.at(arr, 0); c >= 0 && n < kPcHubReplaysMax; c = d.n[c].next) {
+                PcHubReplayRow& x = rows[n++];
+                d.str(c, "code", x.code, sizeof x.code);
+                track(d, d.get(c, "track"), &x.track);
+                d.str(c, "event", x.event, sizeof x.event);
+                d.str(c, "event_name", x.eventName, sizeof x.eventName);
+                x.format = FormatOf(d, c);
+                x.heats = d.num(c, "heats", 1);
+                DateOf(d, c, "at", x.at);
+                x.place = d.num(c, "place", 0);
+                x.value = d.num(c, "value", -1);
+                char kind[12];
+                d.str(c, "kind", kind, sizeof kind);
+                x.time = !strcmp(kind, "time_ms");
+                x.plays = Plays(d, c);
+                d.str(c, "changed_in", x.changedIn, sizeof x.changedIn);
+                x.ready = d.flag(c, "ready");
+                x.saved = d.flag(c, "saved");
+                x.kept = d.flag(c, "kept");
+            }
+        }
+    }
+    /** Round RP3: the replay calls' refusals in their own kinds (the generic map reads not_found as a lobby's). */
+    static int ReplayError(int error, const char* word)
+    {
+        return !strcmp(word, "not_found") ? kPcHubReplayGone : !strcmp(word, "not_ready") ? kPcHubReplayNotReady
+               : !strcmp(word, "save_limit") ? kPcHubReplaySaveLimit : !strcmp(word, "not_a_rider")
+               ? kPcHubReplayNotRider : !strcmp(word, "replays_off") ? kPcHubReplaysOff
+               : error == kPcHubLobbyNotFound ? kPcHubReplayGone : error;
+    }
+
     void apply(const Doc& d, int root)
     {
         int o;
@@ -2217,6 +2330,17 @@ struct HttpBackend : public PcHubBackend {
             snprintf(path, sizeof path, "/v1/party/promote");
             snprintf(body, sizeof body, "{\"name\":\"%s\"}", nm);
             break;
+        case kPcHubReqReplay:               // round RP3 (codes keep to the codes' alphabet: nothing to escape)
+        case kPcHubReqReplayLog:
+            method = "GET", hasBody = false;
+            snprintf(path, sizeof path, "/v1/replays/%s%s", PcHubReplayCodeFrom(r.replay, set) ? set : "-",
+                     r.kind == kPcHubReqReplayLog ? "/log" : "");
+            break;
+        case kPcHubReqReplaySave:
+            method = r.flag ? "PUT" : "DELETE", hasBody = false;
+            snprintf(path, sizeof path, "/v1/replays/%s/save", PcHubReplayCodeFrom(r.replay, set) ? set : "-");
+            break;
+        case kPcHubReqReplays: method = "GET", hasBody = false; snprintf(path, sizeof path, "/v1/me/replays"); break;
         case kPcHubReqBusy:
             method = "PUT";
             snprintf(path, sizeof path, "/v1/me/busy");
@@ -2245,6 +2369,19 @@ struct HttpBackend : public PcHubBackend {
             if (signIn(&st, &reply))
                 st = call(method, path, hasBody ? body : 0, &reply);
         }
+        if (r.kind == kPcHubReqReplayLog && st == 200) {
+            // round RP3: the log (application/octet-stream) into its file, whole (a reader never sees half of it)
+            int ok = reply.len > 0 && SaveFsWriteAtomic(r.file, reply.p, (unsigned int)reply.len) == 0;
+            HostLog("hub", "http: replay %.4s-%.4s: the log (%d bytes) %s", r.replay, r.replay + 4, reply.len,
+                    ok ? "saved" : "could not be saved");
+            pthread_mutex_lock(&mu);
+            Item& it = push(Item::kReply);
+            it.req = r;
+            it.error = ok ? kPcHubOk : kPcHubNotAllowed;
+            snprintf(it.text, sizeof it.text, "%s", ok ? "" : "The replay could not be saved on this PC.");
+            pthread_mutex_unlock(&mu);
+            return;
+        }
         Doc d;
         bool json = st >= 0 && d.parse(reply.c_str());
         bool records = r.kind == kPcHubReqRecords || r.kind == kPcHubReqBoard || r.kind == kPcHubReqBests;
@@ -2260,6 +2397,10 @@ struct HttpBackend : public PcHubBackend {
             profile(d);                         // round R3
         else if (r.kind == kPcHubReqRecent)
             recent(d, st, json);                // round S3 (its refusal too: records off)
+        else if (json && st >= 200 && st < 300 && (r.kind == kPcHubReqReplay || r.kind == kPcHubReqReplaySave))
+            replayInfo(d);                      // round RP3
+        else if (json && st >= 200 && st < 300 && r.kind == kPcHubReqReplays)
+            replaysList(d);
         else if (json && st >= 200 && st < 300)
             apply(d, 0);
         if (json && (r.kind == kPcHubReqNameCheck || r.kind == kPcHubReqSetName))
@@ -2272,6 +2413,8 @@ struct HttpBackend : public PcHubBackend {
         if (json)
             d.str(0, "error", word, sizeof word), d.str(0, "message", it.text, sizeof it.text);
         it.error = (st >= 200 && st < 300) || unchanged ? kPcHubOk : ErrorKind(st, word);
+        if (it.error && r.kind >= kPcHubReqReplay && r.kind <= kPcHubReqReplays)
+            it.error = ReplayError(it.error, word);     // round RP3
         if (json)
             RefusalText(d, word, it.text, sizeof it.text);
         if ((r.kind == kPcHubReqStatus && st < 0) || it.error == kPcHubOldBuild || it.error == kPcHubDataMismatch) {

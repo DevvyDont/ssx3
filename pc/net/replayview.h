@@ -9,8 +9,22 @@ extern "C" {
 
 struct cGame;
 
-/** 1 in a replay viewer's process (constant from the constructors on). */
+/** 1 while the game is a replay viewer: a viewer's process (from the constructors on), or round RP3's in-process
+ *  view from the online hub (PcReplayViewBegin .. PcReplayViewEnd). */
 int PcReplayViewOn(void);
+
+/**
+ * Round RP3 (pc/net/netgame.cpp's PcNetHubReplayOpen): the hub starts a view in this process: the viewer's state as at
+ * a viewer process's start. Its leaves end the race to the front end (no exit): PcReplayViewOutcome says how.
+ */
+void PcReplayViewBegin(void);
+/** Round RP3: the in-process view is over (PcNetHubReplayEnd): the viewer is off again. */
+void PcReplayViewEnd(void);
+/**
+ * Round RP3: how the in-process view ended: 0 (left, or watched to the end), 7 (the race changed: the stop's message
+ * shown); -1 while it runs or restarts. A viewer process exits with the same codes.
+ */
+int PcReplayViewOutcome(void);
 
 /** What pc/net/netgame.cpp knows of the replay (PcNetViewerInfo). */
 typedef struct PcReplayViewInfo {

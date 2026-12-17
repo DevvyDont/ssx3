@@ -795,11 +795,20 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         return w;
     }
 
-    /** The last race's standings where the race card sits (UX1.md 8.6; round LM: the user's mockup, RANKED.md 21). */
-    void lastRace(const PcUiRect& r, float in)
+    /**
+     * The last race's standings where the race card sits (UX1.md 8.6; round LM: the user's mockup, RANKED.md 21).
+     * Round RP3: the match's replay band at the card's foot (pc/hub/hubreplays.cpp: its code, Copy, Save, Watch).
+     */
+    void lastRace(const PcUiRect& full, float in)
     {
         const PcHubLastRace& lr = PcHubGetLastRace();
-        PcUiPanel(r, in);
+        PcUiPanel(full, in);
+        const float band = PcHubReplayBandHeight(lr.replay);
+        if (band > 0.0f) {
+            PcUiRect b = {full.x, full.y + full.h - band - 6.0f, full.w, band};
+            PcHubReplayBand(b, lr.replay, in, mSheet || mDialog || PcHubProfileSheetShown());
+        }
+        const PcUiRect r = {full.x, full.y, full.w, full.h - band};     // (the card's rows and foot above the band)
         float x = r.x + 22.0f, y = r.y + 18.0f, w = r.w - 44.0f;
         float hw = PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), "Last match", kPcUiBold);   // HL2: was "Last race"
         int event = PcHubTrackEvent(lr.track);
@@ -2005,6 +2014,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         in = in > 1.0f ? 1.0f : in;
         bool quick = quickAfter();
         followLastRace();               // round HL2: a new match's results open the Last match view
+        if (PcHubLobbyTakeOpenLast())   // round RP3: back from the last match's replay: its view again
+            setView(kViewLast, "back from its replay");
         bool last = showLast();
         gCompareShown = false;          // (lastRace sets it: the results' toggle drawn)
         PcUiRect safe = PcUiSafe();
@@ -2017,6 +2028,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         // round R3: the Last match card grows by the XP bar's band when the results carry your XP
         float cardH = last ? (PcHubGetLastRace().xp.known ? 522.0f : 470.0f) : 420.0f;
         cardH += last && !quick ? 24.0f : 0.0f;     // round LM: the columns' headers (a lobby's card: the Next line)
+        cardH += last ? PcHubReplayBandHeight(PcHubGetLastRace().replay) : 0.0f;  // round RP3: the replay band
         PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, cardH};
         PcUiRect still = {safe.x, card.y, cardW, card.h}, rostAll = {safe.x + safe.w - rosterW, 150.0f, rosterW,
                                                                      kRosterH + 16.0f + 76.0f};

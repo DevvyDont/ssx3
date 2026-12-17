@@ -387,6 +387,33 @@ cKeyboardPopup* PcHubCodeKeyboard(cUIState* parent, const char* text)
     return kb;
 }
 
+cKeyboardPopup* PcHubReplayKeyboard(cUIState* parent, const char* text)
+{
+    cKeyboardPopup* kb = new ("cKeyboardPopup", 0x100, 0) cKeyboardPopup(parent->mpEngine, parent, 0,
+                                                                          parent->mCtrlBits);
+    static const int kKeep[] = {eKeyboard_BACKSPACE, eKeyboard_ENTER, eKeyboard_CLEAR, eKeyboard_LARROW,
+                                eKeyboard_RARROW, eKeyboard_UARROW, eKeyboard_DARROW};
+    for (int i = 0; i < eKeyboard_Count; i++) {
+        bool keep = false;
+        for (unsigned k = 0; k < sizeof kKeep / sizeof kKeep[0]; k++)
+            keep = keep || kKeep[k] == i;
+        if (keep)
+            continue;
+        int c = cKeyboardPopup_m_KeyValues[i];
+        bool code = c > 0 && (c == '-' || strchr(kPcHubCodeChars, c));
+        kb->setIncludeKey(i, code ? 1 : 0, eKeyStateType_Reg);
+        kb->setIncludeKey(i, 0, eKeyStateType_Alt);
+    }
+    kb->setInputText(text ? text : "");
+    kb->setStatic2("Replay code");
+    kb->setMaxCharacters(kPcHubReplayCodeLen + 1);  // the dash may be typed
+    kb->setMinCharacters(kPcHubReplayCodeLen);
+    PcTextEntryRules(kb, 1, "01ILO", "Replay code", "Codes have no 0, 1, I, L or O");
+    parent->mpEngine->mStateStack.pushPopup(kb);
+    HostLog("hub", "the replay code's keyboard");
+    return kb;
+}
+
 // ---- round UX2: the rider name on the game's on-screen keyboard (HUB.md section 28) ----
 
 extern signed char cKeyboardPopup_m_AltValues[];    // each key's alternate character (the small letters, symbols)

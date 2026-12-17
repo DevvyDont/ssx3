@@ -67,6 +67,12 @@ enum PcHubError {
     kPcHubSocialOff,            ///< round S3: the service runs without social (503 social_off; SOCIAL.md 7.7)
     kPcHubRateLimited,          ///< round S3: too many requests or invites (429 rate_limited)
     kPcHubPartyRefused,         ///< round S3: a party's rule refused the call (409 party: "Your party leader ...")
+    kPcHubReplayGone,           ///< round RP3: no replay with that code (404 not_found on /v1/replays: unknown,
+                                ///< expired or removed alike)
+    kPcHubReplayNotReady,       ///< round RP3: the replay's log is still being saved (409 not_ready)
+    kPcHubReplaySaveLimit,      ///< round RP3: 20 saved replays already (409 save_limit)
+    kPcHubReplayNotRider,       ///< round RP3: only the match's riders save it (403 not_a_rider)
+    kPcHubReplaysOff,           ///< round RP3: the service runs without replays (503 replays_off)
     kPcHubErrorCount
 };
 
@@ -89,7 +95,9 @@ enum PcHubEventType {
     kPcHubSocialChanged,        ///< round S3: friends.updated (or a social call's snapshot): PcHubGetSocial()
     kPcHubPartyChanged,         ///< round S3: party.updated (or a party call's answer): PcHubGetParty() (text: reason)
     kPcHubRecentChanged,        ///< round S3: GET /v1/riders/recent answered: PcHubGetRecent()
-    kPcHubLobbyLeft             ///< round S3: lobby.left {reason}: out of the lobby by a party move (a toast, text)
+    kPcHubLobbyLeft,            ///< round S3: lobby.left {reason}: out of the lobby by a party move (a toast, text)
+    kPcHubReplayChanged,        ///< round RP3: a replay's info, save or log answered (text: the code)
+    kPcHubReplaysChanged        ///< round RP3: GET /v1/me/replays answered: PcHubGetReplays()
 };
 
 /** The requests (PcHubRequest::kind). */
@@ -142,7 +150,12 @@ enum PcHubRequestKind {
     kPcHubReqPartyLeave,        ///< POST /v1/party/leave
     kPcHubReqPartyKick,         ///< POST /v1/party/kick {name} (the leader)
     kPcHubReqPartyPromote,      ///< POST /v1/party/promote {name} (the leader)
-    kPcHubReqBusy               ///< PUT /v1/me/busy {busy} (flag 1: "customizing", 0: "")
+    kPcHubReqBusy,              ///< PUT /v1/me/busy {busy} (flag 1: "customizing", 0: "")
+    // round RP3 (REPLAYS.md 8, 13; HUB.md 61): replay is the code (8 characters, no dash)
+    kPcHubReqReplay,            ///< GET /v1/replays/{code}: the match, its riders, whether it plays on this build
+    kPcHubReqReplayLog,         ///< GET /v1/replays/{code}/log into file (written whole, then renamed into place)
+    kPcHubReqReplaySave,        ///< PUT (flag 1) / DELETE (flag 0) /v1/replays/{code}/save
+    kPcHubReqReplays            ///< GET /v1/me/replays: your recent matches with a replay and your saved ones
 };
 
 /** Round H5: where the sign-in page signs in (POST /v1/auth/device's provider). */
@@ -603,6 +616,7 @@ struct PcHubLastRace {
     bool rankedQueue;           ///< round URC: the separate ranked queue's match (match.found's `ranked`): no Race
                                 ///< Again after it, Search ranked again (the hub's --ranked-queue only)
     PcHubXpGain xp;             ///< round R3: your XP from it (`xp` on your row)
+    char replay[12];            ///< round RP3: the match's replay code (`replay`, 8 characters; "": none)
 };
 
 /** Round LM: how a match over heats ranked its riders (race.results' `match.scoring`; the Last match's columns). */
@@ -887,6 +901,72 @@ struct PcHubRecent {
     PcHubRecentRow rows[kPcHubRecentMax];
 };
 
+// ---- round RP3: replays (REPLAYS.md 5, 8, 13; HUB.md 61; the views: pc/hub/hubreplays.cpp) ----
+
+enum {
+    kPcHubReplayCodeLen = 8,    ///< a replay code's characters (the lobby codes' alphabet), shown ABCD-EFGH
+    kPcHubReplaysMax = 20,      ///< recent matches and saved replays the hub lists (each)
+    kPcHubReplayHashHex = 64    ///< a Track Packs course's content hash (BLAKE2b-256) in hex
+};
+/** Whether a replay plays on this build (the API's `plays`). */
+enum PcHubReplayPlays { kPcHubPlaysUnknown = -1, kPcHubPlaysNo = 0, kPcHubPlaysYes = 1 };
+/** One rider of a replay's match (`riders[]`): the hub's names today, never the file's (REPLAYS.md 4.3). */
+struct PcHubReplayRider {
+    int slot;
+    char name[kPcHubRecordNameMax];     ///< today's name, "Deleted rider", an AI rider's character
+    signed char character;      ///< 0-9 (-1: not known)
+    bool ai, deleted, you, finished, dnf, autoRode;
+    int place;                  ///< 0: none
+    int value;                  ///< ms (a time event) or points (-1: none)
+};
+/** GET /v1/replays/{code}: the match, its riders, whether it plays on this build, the log's facts. */
+struct PcHubReplay {
+    bool known;
+    char code[kPcHubReplayCodeLen + 1];
+    PcHubTrack track;           ///< as race.results' (a Track Packs course: pack, engine)
+    char trackHash[kPcHubReplayHashHex + 1];    ///< a Track Packs course's content hash ("": an SSX 3 course)
+    char event[16];             ///< the event's key ("race", "slopestyle" ...)
+    char eventName[24];         ///< and its name ("Race", "Big Air" ...)
+    int format;                 ///< PcHubFormat
+    int heats;
+    char at[11];                ///< the date ("2026-12-17")
+    bool time;                  ///< values are times (`kind` time_ms), else points
+    int count;
+    PcHubReplayRider riders[kPcHubSlots];       ///< by slot
+    char build[kPcHubBuildMax]; ///< the build that made it
+    int plays;                  ///< PcHubReplayPlays
+    char changedIn[16];         ///< plays no: the version it changed in ("0.9.3")
+    bool ready;                 ///< the log is in (false: the race server has not exited yet: "Preparing")
+    int bytes;
+    char sha256[65];            ///< the log's (its cache name)
+    bool saved, canSave, kept;  ///< you saved it; you rode in it; a save keeps it past its expiry
+};
+/** A row of GET /v1/me/replays (`recent[]`, `saved[]`). */
+struct PcHubReplayRow {
+    char code[kPcHubReplayCodeLen + 1];
+    PcHubTrack track;
+    char event[16];
+    char eventName[24];
+    int format;
+    int heats;
+    char at[11];
+    int place;                  ///< your place (0: none)
+    int value;                  ///< your time (ms) or points (-1: none)
+    bool time;
+    int plays;                  ///< PcHubReplayPlays
+    char changedIn[16];
+    bool ready, saved, kept;
+};
+/** GET /v1/me/replays: your recent matches with a replay (newest first) and your saved replays (newest save first). */
+struct PcHubReplays {
+    bool known;
+    int recentCount;
+    PcHubReplayRow recent[kPcHubReplaysMax];
+    int savedCount;
+    PcHubReplayRow saved[kPcHubReplaysMax];
+    int savedMax;               ///< the hub's cap (20)
+};
+
 /** An event (PcHubPoll). */
 struct PcHubEvent {
     int type;                   ///< PcHubEventType
@@ -923,6 +1003,8 @@ struct PcHubRequest {
     char invite[kPcHubInviteIdLen + 1];     ///< round S3: kPcHubReqInviteAccept / Decline: the invite's id
     int prefs[3];               ///< round S3: kPcHubReqSocialPrefs: requests (PcHubRequestsFrom), appear_offline,
                                 ///< party_open (-1: kept)
+    char replay[12];            ///< round RP3: the kPcHubReqReplay* calls' code (8 characters, capitals)
+    char file[512];             ///< round RP3: kPcHubReqReplayLog: the file the log goes to (UTF-8)
 };
 
 /** Where a back end puts what it has for the client (main thread, during pump). */
@@ -959,6 +1041,10 @@ struct PcHubSink {
     virtual void party(const PcHubParty& p) = 0;
     /** Round S3: Recent riders answered (before the request's reply). */
     virtual void recent(const PcHubRecent& r) = 0;
+    /** Round RP3: a replay's info answered (GET, or a save's answer), before the request's reply. */
+    virtual void replay(const PcHubReplay& r) = 0;
+    /** Round RP3: GET /v1/me/replays answered (before the request's reply). */
+    virtual void replays(const PcHubReplays& r) = 0;
 };
 
 /** A back end: the Fake (in process) or the Http one (round H2). */
@@ -1500,6 +1586,34 @@ void PcHubToastNow(const char* text, int tone);
 void PcHubSocialPlayShown(void);
 /** Round S3: a lobby screen is up (@p in) or gone: an invite's toast adds "Answer in the hub". */
 void PcHubSocialInLobby(bool in);
+
+// ---- round RP3: replays (REPLAYS.md 5, 8, 13; pc/hub/hubreplays.cpp's views and the watch) ----
+/** Your recent matches and saved replays (PcHubReplaysFetch). */
+const PcHubReplays& PcHubGetReplays(void);
+/** Their read's state. */
+const PcHubReadState& PcHubReplaysState(void);
+/** Asks for your replays unless a read is under way or the last answer is younger than a minute (@p force: unless one
+ *  is under way). @return the request id, or 0 */
+int PcHubReplaysFetch(bool force);
+/** Replay @p code's info (8 characters) as last answered, or 0. */
+const PcHubReplay* PcHubGetReplay(const char* code);
+/** Its read's state (a code never asked for reads all zero). */
+const PcHubReadState& PcHubReplayState(const char* code);
+/** Asks for replay @p code's info unless a read is under way or the last answer is younger than @p maxAgeMs.
+ *  @return the request id, or 0 */
+int PcHubReplayFetch(const char* code, unsigned int maxAgeMs);
+/** Saves (@p on) or unsaves replay @p code (kPcHubReqReplaySave). @return the request id */
+int PcHubReplaySave(const char* code, bool on);
+/** Downloads replay @p code's log into @p file (kPcHubReqReplayLog). @return the request id */
+int PcHubReplayDownload(const char* code, const char* file);
+/** A download's or a save's answer (request @p req): -1 while it runs, else its error (0: done), its words in
+ *  @p text. */
+int PcHubReplayAnswer(int req, char* text, int size);
+/** @p text as a replay code into @p code (kPcHubReplayCodeLen + 1): dashes and spaces dropped, capitals, the codes'
+ *  alphabet only. @return 1: a code */
+int PcHubReplayCodeFrom(const char* text, char* code);
+/** Replay code @p code as people read it (ABCD-EFGH) into @p out (10 bytes). @return out */
+const char* PcHubReplayCodeShown(const char* code, char* out);
 
 /** Round H7: 1 when the lobby code is hidden (the lobby's Show / Hide; pc/hub.txt's code_hidden, every start). */
 int PcHubCodeHidden(void);

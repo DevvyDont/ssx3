@@ -28,9 +28,10 @@ enum PcNetHubState {
 int PcNetHubArmed(void);
 
 /**
- * 1 when the settings and the environment ask for an armed boot: online 1 (classic off), online_hub http, and neither
- * SSX3_SERVER nor SSX3_CONNECT / SSX3_NET_TOKEN. A pure function of them, so the units that must decide before the
- * game runs (netgame's Boot, the sound seam's install) agree whatever their static initialisation order.
+ * 1 when the settings and the environment ask for an armed boot: online 1 (classic off), online_hub http (round RP3,
+ * tests: or fake with SSX3_HUB_FAKE_ARMED=1), and neither SSX3_SERVER nor SSX3_CONNECT / SSX3_NET_TOKEN. A pure
+ * function of them, so the units that must decide before the game runs (netgame's Boot, the sound seam's install)
+ * agree whatever their static initialisation order.
  */
 int PcNetHubWanted(void);
 
@@ -49,6 +50,38 @@ const char* PcNetHubFailText(void);
 
 /** Clears a failed hub session's state (back to kPcNetHubIdle). */
 void PcNetHubReset(void);
+
+/**
+ * Round RP3 (docs/online/REPLAYS.md 14; pc/hub/hubreplays.cpp): the hub's Replays page watches replay @p log in this
+ * process: RP1's viewer, as `--replay` starts it in its own (@p names: the riders' names' file, "name <slot> <text>"
+ * lines, or 0; @p slot: the rider the view starts on, -1: the first human to finish). The armed process's session is
+ * the replay's: the hub's page frames pump it (PcNetHubReplayPoll) through the data hash and the log's checks to the
+ * race's ask; then the front end starts the game module (PcRaceFrontEndSubmit) as for a hub race. A leave ends the
+ * race to the front end (no exit); the hub then ends the view (PcNetHubReplayEnd).
+ * @return 1 when the view starts, 0 when not armed, a session runs, or no log
+ */
+int PcNetHubReplayOpen(const char* log, const char* names, int slot);
+/**
+ * Once a front-end frame while the view opens (and again when it restarts from the front end): @return
+ * kPcNetHubConnecting (the data hash, the log's open), kPcNetHubLoad (the race is asked for: start the game module),
+ * kPcNetHubRacing, kPcNetHubFailed (refused: PcNetHubFailText says why), kPcNetHubIdle (no view)
+ */
+int PcNetHubReplayPoll(void);
+/** Round RP3: 1 from PcNetHubReplayOpen to PcNetHubReplayEnd. */
+int PcNetHubReplaying(void);
+/** Round RP3: 1 when the view is to load its race again (Watch again: the viewer's restart, back at the front end). */
+int PcNetHubReplayAgain(void);
+struct PcRaceDesc;
+/** Round RP3: the view's race (its descriptor as loaded: the names, a kept board's conversion) into @p out. @return 1,
+ *  or 0 without a view that opened */
+int PcNetHubReplayDesc(struct PcRaceDesc* out);
+/** Round RP3: the slot the view started on (the loaded race's local slot), -1 without a view. */
+int PcNetHubReplaySlot(void);
+/**
+ * Round RP3: the view is over (back at the front end): the session's end, the viewer off, the input live again.
+ * @return how it ended: 0 (left, watched), 7 (the race changed), -1 (no view, or it never ran: refused)
+ */
+int PcNetHubReplayEnd(void);
 
 /** pc/net/race.cpp: writes the requested race's descriptor into the back end from the real front end (1), else 0. */
 int PcRaceFrontEndSubmit(void);

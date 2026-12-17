@@ -3409,6 +3409,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
             if (act == 1) {
                 PcNetViewerRestart();
                 LeaveToMenus(game, "the replay again");     // (the viewer loads it from the front end)
+            } else if (act == 2 && PcReplayViewOutcome() >= 0) {
+                LeaveToMenus(game, "the replay is left");   // round RP3: the hub's in-process view: back to the hub
             } else if (act == 2) {
                 HostLog("race", "the replay is left: exiting");
                 exit(0);

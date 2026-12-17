@@ -139,6 +139,8 @@ cKeyboardPopup* PcHubNameKeyboard(cUIState* parent, const char* text);
  * @return 1: a code
  */
 int PcHubCodeFrom(const char* text, char* code);
+/** Round RP3: a replay code (ABCD-EFGH) on the game's keyboard: the codes' characters and the dash, Paste. */
+cKeyboardPopup* PcHubReplayKeyboard(cUIState* parent, const char* text);
 
 // ---- the pages (pc/hub/hubpages.cpp, hubriders.cpp) ----
 /** The online hub (S4): Play (Quick Match, Create Lobby, Join Lobby, Riders, Rejoin Race), Friends, Records. */
@@ -162,8 +164,11 @@ cUIState* PcHubNewRiders(cUIEngine* engine, int from);
 // ---- round UX2: the hub on pc/ui (pc/hub/hubplay.cpp) ----
 /** 1 when the setting online_ui picks the pc/ui screens (new, the default); 0: H1's pages (h1). */
 int PcHubNewUi(void);
-/** The hub on pc/ui: the frame and the Play tab (@p focus 3: the Riders tab, as PcHubNewHub's). */
+/** The hub on pc/ui: the frame and the Play tab (@p focus 3: the Riders tab, as PcHubNewHub's; round RP3:
+ *  kPcHubFocusReplays, the Replays tab). */
 cUIState* PcHubNewPlay(cUIEngine* engine, int focus);
+/** Round RP3: PcHubNewHub's focus for the Replays tab (the pc/ui hub's; H1's pages open on Play). */
+enum { kPcHubFocusReplays = 7 };
 
 // ---- round H5: sign-in (pc/hub/hubsignin.cpp) ----
 /** The sign-in screen (account, the code to confirm, the rider name); signed in, it opens the hub. */
