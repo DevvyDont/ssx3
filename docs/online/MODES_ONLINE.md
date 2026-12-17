@@ -2155,7 +2155,7 @@ drop: nothing to change.
 | `heat_start_check.sh --rejoin 100` (the client leaves inside the drop; a second process rejoins its slot) | PASS: the rejoin caught up through the drop, GO 180 and 13,688, 941 hashes, 0 bad |
 | Offline, today's main against DT (`compare_runs.py --realtime`, to race tick 2,400) | identical: a Race at 14 with `dropin 2`, the Marathon's Jam (Peak 1, `dropin 2`), a Slopestyle Jam at 5, the Backcountry Jam and Showoff at 14 without the key, the Jam with `dropin 1` (2,580-3,322 ticks, 63 field groups each) |
 | Gates | elf_check byte-identical; determinism audit OK (Linux, win32; -O2, -O0); trap 0, ODR at baseline; fmt_check 0 SHORT; override_check 0 findings (220 hooks); pun_check and abi_check equal to today's main; classic_check identical at -O2 and -O0; net_selftest PASSED |
-| Videos (local only; Linux, the software renderer, offline lockstep) | heat 1 of a Backcountry Jam and a Showoff's start at Happiness: the digits over the drop, the riders held with no HUD, nothing in the GO's frame, the HUD with GO! at 181, the landing and the song's announcement. Heat 2's video: not made (the offline software-renderer run stalled in heat 2's pre-event; the same start passes in every run above: open) |
+| Videos (local only; Linux, the software renderer, offline lockstep) | heat 1 of a Backcountry Jam and a Showoff's start at Happiness: the digits over the drop, the riders held with no HUD, nothing in the GO's frame, the HUD with GO! at 181, the landing and the song's announcement. Heat 2's video: made in round DT2 (24.7: the run had found a stall of round HS's transition on a slow client, now fixed) |
 
 ## 17. Free Ride on every SSX 3 course (round FC, 2026-12-09; fork issue #27)
 
@@ -2984,6 +2984,67 @@ build of d1b2668b, after: HS2's; scratch-only logs of the SPU2's key-ons and the
   classic_check -O0 and -O2 identical; net_selftest passed; track_check --event jam on SSX Tricky's Garibaldi
   (converted for the run) 1,271 hashes, 0 bad, "ended complete"; fmt, override, trap and ODR checks clean, pun_check
   91 283 55 0 1 (as before). No src/ or include/ change: the PS2 build is untouched.
+
+### 24.7 Round DT2: a later heat's start stuck behind the heat standings (2026-12-17)
+
+Round DT's heat-2 video run (16.7: an offline lockstep 2-heat Backcountry Jam at Happiness, the Linux software
+renderer, every frame dumped from race tick 15,440) stalled in heat 2's pre-event after the intro's skip: frames
+running, no ticks. DT's own script reproduces it (race tick 15,518); the same run with null graphics passes. Two
+faults of round HS's transition (24.1), both on a client that draws few frames between the heats:
+
+- **The standings' entrance.** The standings come in over the fade to black (H + 1.5 .. 2.5 s). Their overlay waits
+  in its entrance (the UI state's kGAINTRANSITION) until its screen's entrance has played, about 30 UI updates, one a
+  frame: that second's frames are all it gets. The video run dumped every held frame (about 90 ms each), so the
+  restart came 11 frames in, the standings still entering. The restart's event start pushes its pre-event overlay
+  (`cOVStateManager_triggerOverlay` -> `cUIStateStack::pushSpecial(state, 0, 0)`), which retires the current state
+  only when it is in kUPDATE: the standings stayed current and the pre-event overlay waited behind them (kPENDINGNEXT,
+  disabled). At the release the intro's skip ("next overlay", `cOVStateManager_gotoNextOverlay`) acted on the current
+  state, the heat standings with nothing chosen: nothing happened and the pre-event never ended (24.3's stall, by
+  another road). With enough frames the standings are in kUPDATE at the restart: the push retires them (kNOFOCUS), the
+  load opens them again, the release closes them and the skip reaches the pre-event overlay.
+- **The skip's wait.** `PcNetMatchStandingsUp` closes the standings at the release and holds the skip until the UI's
+  update has removed them. It asked `findState(sStHash)`, and an overlay's hash name is 0, so the "gone" test was
+  over after one call whatever the UI did. With the first fault fixed, a slowed online client (below) still stalled:
+  no UI update ran between its release's close and the skip, so the skip came with the closed standings still the
+  current state.
+- **Seen with them, left:** `PcNetMatchGapFrame`'s purge check uses the same `findState(sStHash)`, so its
+  `the standings were purged` means a hash-0 state (the pre-event overlay) now lies on top. Right in practice (that
+  push is what retires them); in the first fault's stall it opened a second standings behind the first, which never
+  came in.
+- **Where it can happen:** on a client (online, or an offline descriptor match) that draws fewer than about 30 frames
+  in the fade's second or is slow at its release (a slow PC, long frames), at any later heat of any event with the
+  transition (`SSX3_HEAT_TRANSITION`, on by default): a Race (gate or drop-in), a Jam, a Showoff. Online the stuck
+  client shows RECONNECTING (`the server's bot has our rider`) and the bot rides its heat; the other clients and the
+  race server go on (0 bad hashes). Not round DT's code: fork main before DT (0f2452fe) stalls the same way. Not the
+  race server (it opens no standings) and not the menus' Single Event / Multi Play (the career's own heats; no
+  pc/net/match.cpp). A rejoin or a late joiner that reaches a heat's end meets the same transition as any client.
+- **The fix** (fork, pc/net/match.cpp): `StandingsSettle` runs the standings' entrance to its end before the restart
+  (UI updates until their state is in kUPDATE, at most 120), as `StandingsRunIn` replays a reopened one's; at 30 fps
+  or more nothing is left to run. Its log line: `heat N: the standings' entrance ended before the restart (K more UI
+  updates; mode 5)`. The skip's wait now holds while the closed standings (`sStClosed`, set by `StandingsClose`) are
+  still the UI's current state, at most `kStGoneFrames`; its log line gives the frames (`the standings are gone (N
+  frames)`). UI only: the held game takes no tick and nothing the simulation reads changes.
+- **The harness** was not wrong: dumping every frame through the transition only made the client slow. A slow client
+  without frame dumping (a scratch-only sleep of 90 ms in each frame between heats, `SSX3_DT2_SLOWMS`, null graphics)
+  stalls the same.
+
+**Tests** (round DT2's code on fork main cdf59a8e, Linux -O2 unless said; the slow runs sleep 90 ms a frame between
+the heats):
+
+| Run | Result |
+|---|---|
+| DT's video run (offline lockstep 2-heat Backcountry Jam at 14, `dropin 3`, the software renderer, every frame dumped from race tick 15,440), fork main | stalls at race tick 15,518 after heat 2's skip; null graphics: passes |
+| Slow offline runs (null graphics): the Jam with `dropin 3` and a 2-heat backcountry Race with `dropin 2` on DT; the Jam without the key and the Race on 0f2452fe (before DT) | all four stall in heat 2's pre-event |
+| The same with DT2 (the Jam with and without the key, the Race) | pass: `the standings' entrance ended before the restart (20 more UI updates; mode 5)`, heat 2's countdown and run |
+| Slow online loopback (two clients, the second slowed; the 2-heat Jam with `dropin 3`): DT | FAIL: the slowed client stops at heat 2's start (RECONNECTING, the bot on its rider: 599 hashes); the other ends (1,123, 0 bad) |
+| The same, the entrance's fix alone | FAIL the same way: the entrance ended (20 updates), the skip came with the closed standings still current |
+| The same, DT2 (both fixes) | PASS: 1,142 hashes each, 0 bad; `the standings are gone (2 frames)`; heat 2's GO at 18,396 |
+| Linux loopback, two clients, the 2-heat Jam with `dropin 3` | PASS: 1,142 hashes each, 0 bad; 3 later-heat holds |
+| `heat_start_check.sh` (Jam at 14, `dropin 3`, forced rollbacks at heat 2's lockstep) | PASS: heat 2 at 12,935, forced 2, 894 hashes, 0 bad |
+| Sync test (K 8, every 2nd mispredicted), the 2-heat Jam with `dropin 3` to its end | 0 failures over 29,916 rollbacks |
+| Offline, today's main against DT2 (`compare_runs.py --realtime`, past heat 2's start) | identical: the Backcountry Jam without the key (34,406 ticks) and with `dropin 3` (29,726), the backcountry Race with `dropin 2` (29,341); no settle at full speed |
+| Gates | elf_check byte-identical; determinism audit OK (Linux, win32; -O2, -O0); trap 0, ODR at baseline; fmt_check 0 SHORT; override_check 0 findings (220 hooks); pun_check and abi_check equal to today's main; classic_check identical at -O2 and -O0; net_selftest PASSED |
+| Videos (local only; DT's video run with DT2) | heat 2 of the Backcountry Jam (`dropin 3`): the digits over the riders held in the air with no HUD, GO! with the HUD at 15,700, the drop and landing (15,732) and the song's box (the song from GO); the backcountry Race's heat 2 (`dropin 2`) the same with 6 riders (its song from its countdown, as heat 1's) |
 
 ## 25. The career's podium after online events; the trick openings' nametags (rounds PO, MP and PQ, 2026-12-14; MPD, 2026-12-15; fork issues #76, #75)
 
