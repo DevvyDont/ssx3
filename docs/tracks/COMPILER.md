@@ -1910,3 +1910,13 @@ pc/tracks/snowfall.cpp (OG.md 22).*
   stays where it starts (none on the 20 courses).
 - SSX (2000)'s Megaplex (the 3 pillar proxies) and Merqury (its 3 gargoyles) change; every other world of the 20
   courses (all modes) is byte-identical to compiler 65's.
+
+## 62. AK2: compiler 67, a script call of no instance (2026-12-17)
+
+- **world_scripts** (round AK2, TRICKY.md 50.1): a call of a function whose fields have no `InstId` (SSX 3's
+  `Rail(SplineId, Cmd)`, gLunoCFunctions[35]) names no instance: it is emitted once, on the script's bound instance,
+  with no `InstId` token. Compiler 66 aimed every call at its target's drawn handle (`InstId` "self": the owner), so a
+  `Rail` on an undrawn owner (Mesa's fireworks trigger) was dropped. The rail operand stays IR 1.42's (`{"rail": k}`
+  -> the compiled spline; a call whose rail the world leaves out is still dropped).
+- Only Mesa's worlds change (importer 50's IRs of the 7 changed courses compiled by 66 and 67: the other 6
+  byte-identical, all three modes); every other course of the 20 is byte-identical.

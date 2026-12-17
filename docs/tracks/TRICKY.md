@@ -425,7 +425,8 @@ byte-identical, and the IR written through T2A's 1.1 `ir.py` equals the IR this 
     Freeride runs both);
   - type 7 (16 bytes) hides an instance: the instance, then an effect whose one record (0, 16, 5, 2) sets state 2;
   - type 25 (16 bytes) hides an instance. *(Wrong: it switches a spline, a rail, off (value 0) or on; round AK,
-    49.1. The instances it seemed to hide show where they are drawn only: 49.3.)*
+    49.1. The instances it seemed to hide show where they are drawn only: 49.3; all of them, rails in Tricky's
+    modes: round AK2, section 50.)*
 - No other types occur in the mode events on any world (**check**; Mesa, Pipe and Snow put types 7 / 25 in the mode
   events directly).
 - **Garibaldi:**
@@ -4051,7 +4052,8 @@ Megaplex's metal grates and the ramp by the tube).
   not drawn either: no texture id, palette, blend or translucency (T5F13)
   error was found, and the modes are from T2 (not a regression).
 - *Round AK (49.1): the stands and the sign stand are type-25 numbers, which switch rails: Tricky's Race shows
-  them. They are solid, so they stay hidden while 49.3's hold stands (the user decides).*
+  them. They are solid, so they stay hidden while 49.3's hold stands (the user decides).* *Round AK2 (section 50):
+  shown, solid, in every mode.*
 - **Open:** a PS2 view of Garibaldi's start in a Race would settle whether the user's reference differs (a Showoff,
   the port's Slopestyle, shows the full stands and the sign's stand).
 
@@ -4196,6 +4198,9 @@ like SSX 3's metal: no trail, no snow spray) and fork issue #91 (Pipedream has n
 
 ### 49.3 What changed (importer 49), and what is held for the user
 
+*Resolved (round AK2, importer 50, section 50): the user had the held objects shown and the rails given Tricky's
+modes, the boards kept; Mesa's effect 221 switches its rails with SSX 3's own `Rail`.*
+
 - **ssf.mode_lists**: per mode, the instances (type 7), the splines switched off and on (type 25), the rest;
   `mode_hidden` is its instances. `check`: the mode events hold only 7, 25 and 21, and every 25 names a spline.
 - **Shown now** (drawn only, nothing a rider can touch): Alaska's gate bars (67), helicopter (64), Prepbench,
@@ -4252,3 +4257,133 @@ like SSX 3's metal: no trail, no snow spray) and fork issue #91 (Pipedream has n
   front of lanes 0-2 after, riders through them at GO. The other 6 courses' starts (Linux): Merqury's start roof,
   Garibaldi's and Elysium's crowds behind the gate, Mesa's and Snowdream's smaller changes; Aloha's flags are not in
   the start's view.
+
+## 50. The held objects shown, the rails in Tricky's modes (round AK2, 2026-12-17)
+
+The user (2026-12-17): show what 49.3 held and give the rails Tricky's own modes; the 7 courses keep their boards
+though the ride changes (the records are casual; LEADERBOARDS.md 14.5); Tricky rails stay handplant-able (importer
+30, FREESTYLE.md 11.6).
+
+### 50.1 The rules (importer 50)
+
+- **Instances** take their modes from Tricky's data alone: the mode events' type 7 (hide an instance) and the LTG's
+  gem tail (section 19). `HOLD_SPLINE_MISREAD`, 49.3's box test and the rail-name fallback (`SHOWOFF_RAIL`) are gone.
+  Of 49.3's 333 held instances, 310 are now in every mode; 23 stay Showoff only by Tricky's own data (type 7: Aloha 2,
+  Elysium 14; the gem tail: Elysium 1, Garibaldi 1, Merqury 2, Snowdream 3). 5 instances the old reading hid in every
+  mode join the IR: Elysium's 3 `Rail_Metal` and a `RailSupport` (Showoff only: type 7 hides them in Race and Free
+  Ride) and Mesa's `MetalStage` (every mode).
+- **Rails** (`world_objects.rail_modes`): modes 7, less each mode whose type 25 switches the rail off, plus each mode
+  whose type 25 switches it on. A rail off in every mode that an effect chain switches on (`ssf.chain_rails`) is in
+  every mode's world and starts off; off in every mode and never switched on: inactive (as before); off in some modes
+  only and switched on by a chain: refused (none on the disc). `check` claims the type-25 records of the effect chains
+  name splines and fit that rule.
+- **Mesa's effect 221** (`Mdl_Trigger_Fireworks_5001`, Tricky instance 2168; the flash pots, two evergreens fall,
+  `MakeDebounce` 3.56 s, then splines 88 and 87 on): SSX 3 has the world-script function itself: `Rail(SplineId, Cmd)`
+  (gLunoCFunctions[35], RailFunc, src/seg/seg_1FBE38.cpp) calls cRailManNode_addRail (src/object/multiparticle.cpp):
+  SSX 3's RailMan keeps the switched-off rails (128 slots) and takes their segments out of the rail space; Cmd 1 puts
+  them back; off on an off rail and on on an on rail do nothing. The node is a cSortObjNode on the game heap (the
+  rollback set). scripts.py emits Tricky's chain record 25 as `Rail` with `{"rail": k}` (IR 1.42; 49.3's never-emitted
+  `RailSwitch` step is gone). The start: Tricky's mode event switches 87 and 88 off when the mode starts; the importer
+  (`rail_start`) adds a script `Rail Cmd 0` on both and a countdown behaviour (IR 1.48: one step, `left` 180, so it
+  runs on every countdown tick) on the trigger, the instance whose chain switches them on (in every mode).
+- **Compiler 67** (COMPILER.md 62): a call of a function with no `InstId` field (`Rail`) is emitted once, on the
+  bound instance (compiler 66 aimed it at the owner's drawn handle, and Mesa's trigger is not drawn: dropped).
+  Only Mesa's worlds change by it (the 7 new IRs compiled by 66 and 67: the other 6 byte-identical).
+- **Verified at run time** (a scratch build logging cRailManNode_addRail, not delivered; Mesa's Race, Linux -O2, 6
+  riders, autopilot): Rail off on both on each of the 180 countdown ticks, on at race tick ~9,950 (3.56 s after an AI
+  rider hit the trigger, the flash pots fired), and nothing switches them off again during the race. The results'
+  replay runs the countdown again (the rails off again on its own RailMan, as the race was).
+- **Free Ride** has no countdown (FREERIDE.md): there 87 and 88 are on from the start (Tricky: off until the
+  trigger). TODO.
+
+### 50.2 What a rider now meets in Race and Free Ride
+
+In Slopestyle (the `_S` worlds) only Elysium's 4 new Showoff-only rail pieces, Mesa's `MetalStage` and its rails'
+start (off until the trigger), and Snowdream's rail 223 (gone) change.
+
+- **Alaska** (35): solid crowds (`AlaskaCrowd_Standing` x4, `_StandingStack` x5), billboards x4, rocks x4,
+  `MediaPenthouse`, `Speakers_OnPole`, `InvisiblePlane_1001` under the lanes 0-2 gate; hit-taking `2x8_people` x13 and
+  the two `Cylindar_Trigger` (the fireworks).
+- **Aloha** (23): crowds x8 (solid), `Barrier_RibSupport` x2, a billboard, a sign stand, `FanBase`, flag poles x2,
+  pylons x5, `TunnelGlass2005`, gap warning signs x2.
+- **Elysium** (43, plus the 4 Showoff-only ones): crowd stands and covers x7 with 3 hit-taking `_Reset` twins, flag
+  poles x2, the jumbotron (2 parts), a pylon, a boulder, a speaker structure, trees x23, a jump warning sign, a sign
+  stand, `Trigger_landingtrigger3` (hit-taking).
+- **Garibaldi** (55): 47.3's start stands (`Crowdstand_S` x4, `_S_Reset` x5, `_Su` x2, `_Sut`, `_C_Reset`, the
+  verandas x7) and the left sign's `DirectionalSignStand_1006`; crash bags x4, path markers x2, billboards x8,
+  `MediaTower_Tall`, `Radiotower_PhantomBox`, rocks x3, speakers x2, trees x13.
+- **Merqury** (46): `Fnc_MerquerSecA` fences x25, big trees x16 (trunks and branches), a building corner, a sign
+  stand and sign, `LightStructure_BigYellowX`, a speaker pole.
+- **Mesa** (46): crowd stands x7, `MetalStage`, `SpeakerBox_Large` x9, evergreens x21, `Treeback` x7; the fallen-tree
+  rails 87 and 88 now start off and come on after the fireworks trigger (50.1).
+- **Snowdream** (63): chain-link fences x15, trees x19 trunks (solid) with their branches x17 (hit-taking), pylons x3,
+  flood lights (2 parts x2), flag poles x2, a firework cylinder, a crowd stand, a speaker pole.
+
+### 50.3 The rails (grind rails per mode world, 0.9.2 -> importer 50)
+
+| Course | Free Ride | Race | Slopestyle | Changed |
+|---|---|---|---|---|
+| Elysium | 226 -> 227 | 227 -> 227 | 289 | 21: Showoff -> every mode; 228: Race + Showoff -> Showoff |
+| Merqury | 90 -> 91 | 90 -> 91 | 166 | 154 (`Spline_RailMetalShowOff_5000`): Showoff -> every mode |
+| Snowdream | 192 -> 198 | 192 -> 198 | 290 -> 289 | 268-272, 277: Showoff -> every mode; 223: every mode -> Free Ride + Race |
+| Mesa | 55 | 55 | 100 | 87, 88: every mode, start off (50.1) |
+
+The other 7 courses' rails are unchanged. Every changed rail is metal and takes handplants (importer 30's
+`HANDPLANT_SURFACES`, untouched); the only grind rails without handplants are still Mesa's 87 and 88 (snow_packed, as
+importer 30 left them). A scripted handplant on a newly-on rail was not practical: the autopilot rides the race lines
+and never handplants (FREESTYLE.md 11.6 saw none either); the flags were checked in the IR instead.
+
+### 50.4 The rides (Linux -O2, offline, AI 6-rider Races with the autopilot, the tick log every 10)
+
+0.9.2's pack (importer 49) against importer 50's, the same descriptor and seed; rider 0 the autopilot.
+
+| Course | Race | Rider 0's time (0.9.2 -> 50) |
+|---|---|---|
+| Alaska | differs from race tick 0 (the start, below) | 18,559 -> 18,971 |
+| Aloha, Garibaldi, Mesa, Snowdream | identical: all 6 riders at every 10th tick to the race's end (the shown objects are off their lines; Mesa's rails come on at race tick ~9,950 where no rider passes) | 9,501; 14,268; 12,193; 9,655 |
+| Elysium | differs from race tick ~500 by 1-2 cm (riders 14-16 m from `Pylon_1002`), then the race goes its own way | 19,457 -> 20,661 |
+| Merqury | differs from race tick 350 by millimetres (rider 1 on a rail 2 m from a new `Fnc_MerquerSecA` fence) | 17,312 -> 17,389 |
+
+- **No rider stuck or through an object:** no stall (3 s under 2 m/s, not static) before a rider's finish on any of
+  the 7, except Mesa's rider 5 at race tick 7,030, identical in 0.9.2's ride (12 m from a tree). Wipeouts that start
+  within 15 m of a changed solid object: Merqury 2 and Elysium 1, the same ones in 0.9.2's rides (rider 1 falls off
+  a rail by the fences at race tick 450 and is riding again 2 s later). The motion states within 15 m of the
+  changed objects (ana.py over the tick log; on the 4 identical courses the same counts as 0.9.2's) are mostly
+  ground and air, with rail slides by Merqury's fences.
+- **Alaska's start:** before, the lanes 0-2 riders (0-2) stood 3-4 cm above the gate's grate floor (z 7,786-7,787)
+  and dropped at GO; now they stand on `InvisiblePlane_1001` (z 7,783, as lanes 3-5 stand on theirs at 7,784) and
+  slide off its edge about 10 ticks after GO, the same profile as lanes 3-5 (rider 1 at race tick 20: z 7,763, 632
+  cm/s; rider 3 at 30: 7,759, 644 cm/s). The two `Cylindar_Trigger`s now fire their fireworks at the start (3 emitter
+  fires, as the lanes 3-5 pair's 3). Frames: the start looks as before (the plane is never drawn); riders ride
+  through the bars at GO.
+- **Garibaldi's start** (frames, rider 0's camera and three held cameras from above the gate): the seat rows and
+  verandas that floated stand on their stands now; the media tower, billboards and radio tower show; the riders' GO
+  is identical.
+- **Slopestyle:** the offline descriptor's Slopestyle ends when the autopilot lets go of its pad at race tick 405 on
+  every course, 0.9.2's packs too (AK saw it on Mesa): not this round's. The Jam over the loopback (below) rides
+  Mesa's, Elysium's and Snowdream's `_S` worlds to the finish instead.
+- **Online:** the sync test (Linux -O2, K = 8, `SSX3_SYNCTEST_WRONG=2`, 6 riders, the autopilot) on Mesa to race
+  tick 10,300 (past the trigger and the rails' Rail on): 0 failures over 10,471 rollbacks; on Alaska to 2,400: 0 over
+  2,571. tools/online/track_check.sh `--autopilot` (server + one client, plain UDP, lat 40 / jitter 10): Mesa's Race
+  PASS (655 hashes, 0 bad; all 6 across; the trigger fired on both), Mesa's Jam PASS (2 heats, ended complete, 937
+  hashes, 0 bad), Snowdream's Jam PASS (rider 0 finished heat 2, 81,331 points; 970 hashes, 0 bad), Elysium's
+  Jam PASS (1,288 hashes, 0 bad; the autopilot's run is out of time after checkpoint 2: a 1-heat Jam rides
+  identically on 0.9.2's pack and this one, every 10th tick, so its line, not this round). Different conversions never race together: the descriptor's track line
+  holds the content hash, unchanged rule (49.4).
+
+### 50.5 The boards (LEADERBOARDS.md 14.5)
+
+BOARDS_KEPT gains a second line per course, importer 50's conversion -> the same 0.9.1 board ("the user, 2026-12-17:
+kept though the ride changes"); AK's lines stay. The hub on the real manifests (0.9.2's packs against these): the same
+29 pack board ids, all `current`, no second board; `--self-test` exit 0.
+
+### 50.6 Changed files and gates
+
+- Fork: tools/tracks/importers/tricky/ssf.py, world_objects.py, scripts.py, importer.py (50), selftest.py;
+  tools/tracks/compile.py (67); tools/tracks/convert_pack.py (`BOARDS_KEPT`). No game code changes.
+- Gates: the Tricky selftest (rail_modes, chain_rails); the converter selftest 11 of 11; validate.py on the 11 new
+  IRs; importer `check` 0 failures on the 11 worlds (the new claim: 2 chain switches, 2 rails start off on Mesa, 0
+  elsewhere); all 11 Tricky courses convert (Megaplex, Pipedream, Trick Tutorial and Untracked byte-identical to
+  0.9.2's) and SSX (2000)'s 9 byte-identical; check_pack ok; compiler 66 against 67 on the new IRs (only Mesa
+  differs); net_selftest PASSED; the rides, sync tests and loopbacks above. Not run: elf_check, the C++ gates, the
+  classic race (no game code changed).

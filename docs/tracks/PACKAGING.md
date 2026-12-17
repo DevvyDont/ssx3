@@ -66,9 +66,11 @@ The manifest, `DIR/manifest.json` (indent 1, sorted keys):
                              "files": {"TRK_GARI.JSON": "<hex>", ...}, "order": 1, "clock": 0,
                              "converter": "<hex>"}, ...}}
 
-- **The kept boards** ("board", round AK): on a track that BOARDS_KEPT lists (a conversion that changes only what
-  is drawn), the content hash whose online boards it keeps (LEADERBOARDS.md 14.5); absent otherwise. The game reads
-  only "hash".
+- **The kept boards** ("board", round AK): on a track that BOARDS_KEPT lists (round AK: a conversion that changes
+  only what is drawn; round AK2, importer 50: the user, 2026-12-17: kept though the ride changes, the second line of
+  each of the 7 courses), the content hash whose online boards it keeps (LEADERBOARDS.md 14.5); absent otherwise.
+  Several conversions may name the same board (Alaska's importer 49 and 50 both keep 0.9.1's). The game reads only
+  "hash".
 - **The content hash** ("hash"; BRIEF_TN's definition): BLAKE2b-256 over the track's files in sorted name order, each
   as its name in UTF-8 (the bare file name, e.g. `TRK_GARI_R.BIG`), a 0 byte, its size as u64 little-endian, then its
   bytes. The files: `<ENGINE>.JSON`, `<ENGINE>.SSH`, `<ENGINE>_F/_R/_S.BIG` that exist. "files" holds each file's

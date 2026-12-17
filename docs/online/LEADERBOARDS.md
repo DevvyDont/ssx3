@@ -804,7 +804,8 @@ name. Boards with `current` false are not listed in the game.
   boards are its own; check_pack refuses one the converter does not list). The hub reads it (packs_load), and
   `pack_board_id` and the board's `hash` use it: the boards keep their id, name and runs, stay `current`, and no
   second board appears. Only that exact conversion matches: a later change to the course's files has boards of its
-  own unless its round adds a line, after checking the races are unchanged (compare_runs; TRICKY.md 49.5).
+  own unless its round adds a line, after checking the races are unchanged (compare_runs; TRICKY.md 49.5) or on
+  the user's word (round AK2 below).
 - **What stays on the content hash:** the descriptor's track line, a member's "needs an update" and the lobby's
   same-conversion rule: two conversions never race together (their worlds' bytes differ; snapshots and desync
   recovery assume one world).
@@ -813,6 +814,11 @@ name. Boards with `current` false are not listed in the game.
   (another disc image), no line matches and the courses get new boards as before (the old ones `current` false):
   the admin's `packs` shows "(boards of ...)" for each course that keeps its boards, and the converter's log says
   "keeps the online boards of".
+- **Round AK2's lines** (importer 50, TRICKY.md 50): the same 7 courses' new conversions keep the same 0.9.1 boards
+  ("the user, 2026-12-17: kept though the ride changes": the held solid objects are shown and the rails take
+  Tricky's modes, so these races differ; the records are casual). AK's lines stay (a box still on 0.9.2's packs
+  keeps the boards too). The hub on the real manifests (0.9.2's packs and AK2's): the same 29 pack board ids, all
+  `current`, no second board.
 - **Checks:** the converter selftest 9 / 9b; the hub's packs self-test `keep:` (a third conversion keeps the
   second's boards; no board of its own; a new race on the kept board; the member still needs the conversion).
 
