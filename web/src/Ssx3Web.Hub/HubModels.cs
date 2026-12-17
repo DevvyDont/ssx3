@@ -212,10 +212,13 @@ public sealed record HubTrack(int Pack, int Location, string Code, string Title,
 public sealed record HubRaceRider(int Slot, bool Ai, string Name, string NameAtTime, bool Deleted, int Character,
     string CharacterName, int Place, bool Finished, bool Dnf, bool Auto, long TimeMs, long Score, long? MatchTotal);
 
-/// <summary>A recorded race [Race].</summary>
+/// <summary>A recorded race [Race]. Round RP4: <see cref="Replay"/> is its replay's code (round RP2: 8 characters,
+/// shown ABCD-EFGH) while one plays (its log in, not removed or expired); null for none, and from a hub before RP2.
+/// </summary>
 public sealed record HubRace(string RunKey, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, string Outcome,
     HubTrack Track, string Event, string EventName, string Format, bool FromLobby, int Humans, int Ai, int Heats,
-    string Build, string BuildLabel, string Epoch, string? Board, IReadOnlyList<HubRaceRider> Riders);
+    string Build, string BuildLabel, string Epoch, string? Board, IReadOnlyList<HubRaceRider> Riders,
+    string? Replay = null);
 
 /// <summary>GET /i/v1/races [RaceList]: a page, with the next page's cursor (null: the last).</summary>
 public sealed record HubRaceList(IReadOnlyList<HubRace> Items, string? Next);
@@ -232,11 +235,12 @@ public sealed record HubRaceRiderDetail(int Slot, bool Ai, string Name, string N
     long? MatchTotal, IReadOnlyList<HubHeat> Heats, IReadOnlyList<HubRaceRun> Runs);
 
 /// <summary>One race's read [RaceDetail]: <see cref="Rules"/> as the race server had them; <see cref="BoardWhy"/>
-/// why it has no board (empty when it has one).</summary>
+/// why it has no board (empty when it has one). Round RP4: <see cref="Replay"/> as <see cref="HubRace"/>'s, and
+/// <see cref="ReplayInfo"/> its replay in any state (a moderator's view; null: none, or a hub before RP2).</summary>
 public sealed record HubRaceDetail(string RunKey, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, string Outcome,
     HubTrack Track, string Event, string EventName, string Format, bool FromLobby, int Humans, int Ai, int Heats,
     string Build, string BuildLabel, string Epoch, string? Board, IReadOnlyList<HubRaceRiderDetail> Riders,
-    System.Text.Json.JsonElement Rules, string BoardWhy);
+    System.Text.Json.JsonElement Rules, string BoardWhy, string? Replay = null, HubReplayAdmin? ReplayInfo = null);
 
 /// <summary>GET /i/v1/races/{run_key} [RaceReply].</summary>
 public sealed record HubRaceReply(HubRaceDetail Race);
@@ -289,10 +293,11 @@ public sealed record HubBoard(string Id, string Game, int Pack, int Location, st
 /// <summary>GET /i/v1/records [BoardsReply].</summary>
 public sealed record HubBoards(string Epoch, IReadOnlyList<HubEpoch> Epochs, IReadOnlyList<HubBoard> Boards);
 
-/// <summary>A board's row [RecordRow]: an account's best run in the epoch.</summary>
+/// <summary>A board's row [RecordRow]: an account's best run in the epoch; round RP4: its race's replay code (as
+/// <see cref="HubRace.Replay"/>).</summary>
 public sealed record HubRecordRow(int Rank, long RunId, string Name, bool Deleted, int Character, string CharacterName,
     long Value, DateTimeOffset At, string Build, string BuildLabel, string Epoch, string RunKey, int Heat, bool You,
-    string? Format = null);
+    string? Format = null, string? Replay = null);
 
 /// <summary>GET /i/v1/records/{board} [BoardReply].</summary>
 public sealed record HubBoardPage(HubBoard Board, string Epoch, int Total, int Offset, int Limit,
@@ -301,7 +306,7 @@ public sealed record HubBoardPage(HubBoard Board, string Epoch, int Total, int O
 /// <summary>An account's best on one board [BestRow].</summary>
 public sealed record HubBestRow(int Rank, long RunId, string Name, bool Deleted, int Character, string CharacterName,
     long Value, DateTimeOffset At, string Build, string BuildLabel, string Epoch, string RunKey, int Heat, bool You,
-    string Board, string BoardName, string Kind, int Entries, string? Format = null);
+    string Board, string BoardName, string Kind, int Entries, string? Format = null, string? Replay = null);
 
 /// <summary>GET /i/v1/accounts/{id}/records [BestsReply].</summary>
 public sealed record HubBests(string Epoch, IReadOnlyList<HubBestRow> Bests);
@@ -327,15 +332,38 @@ public sealed record HubRunChanged(HubRun Run, bool Changed);
 /// <summary>POST /i/v1/accounts/{id}/runs/remove|restore [AccountRunsChanged]: how many runs changed.</summary>
 public sealed record HubAccountRunsChanged(long AccountId, string Board, int Runs, bool Changed);
 
-/// <summary>A moderation log entry [ModEntry]: the actor is an account id or "ops" (the admin socket).</summary>
+/// <summary>A moderation log entry [ModEntry]: the actor is an account id or "ops" (the admin socket). Round RP4:
+/// <see cref="Replay"/>, a replay's code when the entry is a replay's removal or restore (its target "replay CODE").
+/// </summary>
 public sealed record HubModEntry(long Id, DateTimeOffset At, string Actor, string Action, string Target, string Reason,
-    int Runs, long? RunId, long? AccountId, string? Board);
+    int Runs, long? RunId, long? AccountId, string? Board, string? Replay = null);
 
 /// <summary>GET /i/v1/runs/log [ModLog]: newest first.</summary>
 public sealed record HubModLog(IReadOnlyList<HubModEntry> Items, string? Next);
 
 /// <summary>The body of an account's runs' remove or restore [BoardBody]: a board id, or "all".</summary>
 public sealed record HubBoardBody(string Board);
+
+// Round RP4 (REPLAYS.md 7, 13; the contract's Replay*): a match's replay as a moderator reads it, and its moderation.
+
+/// <summary>A release check's verdict on a replay [ReplayCheck]: plays or changed (from its first race tick).
+/// </summary>
+public sealed record HubReplayCheck(string Build, string BuildLabel, string Result, int? FirstBadTick, string Detail,
+    DateTimeOffset CheckedAt);
+
+/// <summary>A replay in any state [ReplayAdmin]: <see cref="State"/> saving (the race server's log still to come),
+/// ready or removed; <see cref="Plays"/> on the current release (null: not checked), <see cref="ChangedIn"/> the
+/// version it stopped playing in; <see cref="Kept"/>: a rider's save keeps it past <see cref="ExpiresAt"/>.</summary>
+public sealed record HubReplayAdmin(string Code, string RunKey, string State, long? Bytes, string? Sha256, string Build,
+    string BuildLabel, long? Ticks, int? Heats, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, int Saves,
+    bool Kept, bool? Plays, string? ChangedIn, int? ChangedTick, HubRemoved? Removed,
+    IReadOnlyList<HubReplayCheck>? Checks = null);
+
+/// <summary>GET /i/v1/replays/{code} [ReplayReply].</summary>
+public sealed record HubReplayReply(HubReplayAdmin Replay);
+
+/// <summary>POST /i/v1/replays/{code}/remove|restore [ReplayChanged]: false when it already was.</summary>
+public sealed record HubReplayChanged(HubReplayAdmin Replay, bool Changed);
 
 // Round R4 (RANKED.md 6.2, 6.5; the contract's Profile*, RankedLadder): a rider's profile as a viewer sees it (the
 // level, title and frame, both ladders' ranks, the totals, records, courses and recent matches; the totals, courses
@@ -418,7 +446,7 @@ public sealed record HubProfileCourse(string Game, int? Pack, int? Location, str
 /// placed, else the placement's progress.</summary>
 public sealed record HubProfileRecent(string RunKey, DateTimeOffset? At, string Title, string Event, string Format,
     string? Ranked, int? Place, int? Humans, int Riders, long? Value, string? Kind, int? RpChange, int? RpPlace,
-    int? RpCatchUp, HubPlacement? Placement = null);
+    int? RpCatchUp, HubPlacement? Placement = null, string? Replay = null);
 
 /// <summary>The profile's prefs [ProfilePrefs].</summary>
 public sealed record HubProfilePrefs(bool Hidden, string? Title, string? Frame, int Banner, long? FeaturedRun);

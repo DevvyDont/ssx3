@@ -2,11 +2,15 @@
 @* Round WB3c (WEB.md 4 "/admin/races/{run_key}", H1): one recorded race: when, where, the event and its format,
    how it ended, the build, the epoch and its board (or why none), every rider in place order (AI riders, DNFs, and
    AUTO where the bot rode a human's finish), each rider's heats in a match and runs on the board, and the rules the
-   race server had. It only reads. *@
+   race server had. It only reads. Round RP4 (REPLAYS.md 4.4, 13): its replay in any state (saving, ready, removed:
+   the code, size, build, expiry and saves, whether the current release plays it, a removal's who and why), and for
+   the boards' moderators (runs.moderate) Remove or Restore with a reason, through AdminActions (audited; the hub's
+   moderation log keeps it too). *@
 @rendermode InteractiveServer
 @attribute [Authorize]
 @implements IDisposable
 @inject HubClient Hub
+@inject AdminActions Actions
 
 <PageTitle>Race · Admin · SSX3+</PageTitle>
 
@@ -40,6 +44,55 @@
                     <dt>Run key</dt><dd><code>@race.RunKey</code></dd>
                 </dl>
                 <p><a class="admin-link" href="@RaceResult.Page(race.RunKey)">The public result page</a></p>
+            </HubPanel>
+
+            <HubPanel Title="Replay" Cut="HubCut.M" data-test="replay-admin">
+                @if (race.ReplayInfo is not { } replay)
+                {
+                    <p class="site-text hub-muted">None.</p>
+                }
+                else
+                {
+                    <p class="admin-chips">
+                        <HubChip Tone="@Tone(replay.State)">@ReplayText.State(replay.State)</HubChip>
+                    </p>
+                    <dl class="site-pairs admin-facts">
+                        <dt>Code</dt>
+                        <dd>@if (replay.State is "ready")
+                            {
+                                <ReplayCode Code="@replay.Code" />
+                            }
+                            else
+                            {
+                                <code>@(ReplayText.Show(replay.Code) ?? replay.Code)</code>
+                            }</dd>
+                        @if (replay.Bytes is { } bytes)
+                        {
+                            <dt>Size</dt><dd class="hub-num">@AdminText.Size(bytes)</dd>
+                        }
+                        <dt>Made on</dt><dd>@(replay.BuildLabel is { Length: > 0 } label ? label : replay.Build is { Length: > 0 } b ? b : "-")</dd>
+                        <dt>Plays now</dt><dd>@ReplayText.Plays(replay)</dd>
+                        <dt>Expires</dt><dd>@AdminText.Day(replay.ExpiresAt)@(replay.Kept ? " (a save keeps it)" : "")</dd>
+                        <dt>Saved by</dt><dd>@(replay.Saves == 1 ? "1 rider" : $"{replay.Saves} riders")</dd>
+                        @if (replay.Removed is { } removed)
+                        {
+                            <dt>Removed</dt><dd>@AdminText.Day(removed.At) by @(Actor(removed.By)): @removed.Reason</dd>
+                        }
+                    </dl>
+                    @if (staff.Can(Permissions.RunsModerate))
+                    {
+                        <div class="admin-actions" data-test="replay-actions">
+                            @if (replay.Removed is null)
+                            {
+                                <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(replay, true)">Remove replay</HubButton>
+                            }
+                            else
+                            {
+                                <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(replay, false)">Restore replay</HubButton>
+                            }
+                        </div>
+                    }
+                }
             </HubPanel>
 
             <HubPanel Title="Riders" Cut="HubCut.M" data-test="riders">
@@ -112,11 +165,27 @@
     </ChildContent>
 </AdminShell>
 
+<ReasonDialog @bind-Open="dialogOpen" Error="@dialogError"
+              Title="@(pending?.Remove == true ? "Remove the replay?" : "Restore the replay?")"
+              ConfirmText="@(pending?.Remove == true ? "Remove" : "Restore")" OnConfirm="ModerateAsync">
+    <Body>
+        <p>@DialogBody</p>
+    </Body>
+</ReasonDialog>
+<HubToast Message="@toast" Key="toastKey" />
+
 @code {
     private readonly CancellationTokenSource stop = new();
     private HubRaceDetail? race;
     private string? error;
     private bool started;
+    private (HubReplayAdmin Replay, bool Remove)? pending;
+    private bool dialogOpen;
+    private string? dialogError;
+    private string? toast;
+    private int toastKey;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthTask { get; set; } = default!;
 
     /// <summary>The race's run key.</summary>
     [Parameter] public string RunKey { get; set; } = "";
@@ -149,6 +218,62 @@
         {
             yield return run.Heat > 0 ? FormattableString.Invariant($"On the board: run {run.RunId} (heat {run.Heat})")
                 : FormattableString.Invariant($"On the board: run {run.RunId}");
+        }
+    }
+
+    /// <summary>A replay's state as a chip's colour: ready good, removed bad, saving plain.</summary>
+    private static HubChipTone Tone(string state) =>
+        state switch { "ready" => HubChipTone.Good, "removed" => HubChipTone.Bad, _ => HubChipTone.Plain };
+
+    /// <summary>Who removed a replay: an account number, or "ops" (the admin socket).</summary>
+    private static string Actor(string by) =>
+        long.TryParse(by, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            ? id.ToString(CultureInfo.InvariantCulture) : "ops";
+
+    private string DialogBody => pending switch
+    {
+        { Remove: true, Replay: var r } => $"Its code {ReplayText.Show(r.Code) ?? r.Code} stops working in the game "
+            + $"and on the website. You can restore it until it expires ({AdminText.Day(r.ExpiresAt)}).",
+        { Replay: var r } => $"Its code {ReplayText.Show(r.Code) ?? r.Code} works again.",
+        _ => "",
+    };
+
+    private void Ask(HubReplayAdmin replay, bool remove)
+    {
+        pending = (replay, remove);
+        dialogError = null;
+        dialogOpen = true;
+    }
+
+    private async Task ModerateAsync(string reason)
+    {
+        if (pending is not { } what || race is null)
+        {
+            return;
+        }
+        var code = what.Replay.Code;
+        var result = await Actions.RunAsync((await AuthTask).User,
+            what.Remove ? AdminCatalog.ReplayRemove : AdminCatalog.ReplayRestore, "replay:" + code, reason,
+            (write, cancel) => Hub.ModerateReplayAsync(code, what.Remove, write, cancel), stop.Token,
+            detail: $"{TrackText.Name(race.Track)}: {AdminText.Event(race.EventName, race.Format)} ({race.RunKey})");
+        if (result.Outcome != AdminOutcome.Ok)
+        {
+            dialogError = result.Message;
+            return;
+        }
+        dialogOpen = false;
+        toast = result.Message ?? (result.Value is { Changed: false }
+            ? (what.Remove ? "It was already removed" : "It wasn't removed")
+            : (what.Remove ? "Replay removed" : "Replay restored"));
+        toastKey++;
+        var reply = await Hub.GetRaceAsync(RunKey, stop.Token);
+        if (reply is { Outcome: HubOutcome.Ok, Value.Race: { } fresh })
+        {
+            race = fresh;
+        }
+        else if (result.Value?.Replay is { } changed)
+        {
+            race = race with { ReplayInfo = changed, Replay = changed.State is "ready" ? changed.Code : null };
         }
     }
 

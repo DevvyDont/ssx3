@@ -46,7 +46,7 @@ public static class Permissions
     /// <summary>Read crash reports.</summary>
     public const string Crashes = "crashes";
 
-    /// <summary>Remove and restore runs on the boards (WB5).</summary>
+    /// <summary>Remove and restore runs on the boards (WB5); round RP4: and matches' replays.</summary>
     public const string RunsModerate = "runs.moderate";
 
     /// <summary>Write and publish news (WB6).</summary>
@@ -70,7 +70,7 @@ public static class Permissions
         new(RacesView, "View races", "Live and past races."),
         new(RacesEnd, "End races", "End a race, or every race under way."),
         new(Crashes, "Crash reports", "Read crash reports."),
-        new(RunsModerate, "Moderate boards", "Remove and restore runs on the boards."),
+        new(RunsModerate, "Moderate boards", "Remove and restore runs on the boards, and replays."),
         new(News, "News", "Write and publish news."),
         new(AuditView, "Audit log", "Read the audit log."),
     ];

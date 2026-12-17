@@ -1,5 +1,7 @@
 @* Round WB0 (WEB.md 5 "Race result", 6.5): a roster or result row: place, slot bar, name and detail, badges,
-   value. Your row has the orange wash and outline; an open slot is dashed. Rows go in an <ol class="hub-rows">. *@
+   value. Your row has the orange wash and outline; an open slot is dashed. Rows go in an <ol class="hub-rows">.
+   Round RP4: a part after the row (After: a replay code's chip), beside the row's link rather than in it (a button
+   can't sit inside a link); on a narrow list it goes under the row. *@
 <li class="@Css">
     @if (Href is not null)
     {
@@ -8,6 +10,10 @@
     else
     {
         @Inner
+    }
+    @if (After is not null)
+    {
+        <span class="hub-row__after">@After</span>
     }
 </li>
 
@@ -48,11 +54,14 @@
     /// <summary>A link for the whole row (a profile or result).</summary>
     [Parameter] public string? Href { get; set; }
 
+    /// <summary>Round RP4: a part after the row, outside its link (a replay code's chip).</summary>
+    [Parameter] public RenderFragment? After { get; set; }
+
     /// <summary>Show the focus box without focus (the gallery).</summary>
     [Parameter] public bool ShowFocus { get; set; }
 
     private string Css => "hub-row" + (IsYou ? " hub-row--you" : "") + (IsAi ? " hub-row--ai" : "")
-        + (IsOpen ? " hub-row--open" : "");
+        + (IsOpen ? " hub-row--open" : "") + (After is not null ? " hub-row--after" : "");
 
     private RenderFragment Inner => @<text>
         @if (Place is not null)

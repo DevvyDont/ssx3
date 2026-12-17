@@ -3,7 +3,8 @@
    run (removed ones too), newest first, 50 at a time, filtered by board, rider (an account number; the account page
    links here with ?account=N), state and season; Remove or Restore one run, or all of a rider's runs on one board or
    every board, each with a reason, through AdminActions (audited; never one's own runs; a staff member's only by the
-   root admin). A removed run leaves every public read at once. Then the hub's moderation log. *@
+   root admin). A removed run leaves every public read at once. Then the hub's moderation log (round RP4: a replay's
+   removal or restore, from a race's admin page, reads "Removed replay ABCD-EFGH", with no runs). *@
 @rendermode InteractiveServer
 @attribute [Authorize]
 @implements IDisposable
@@ -137,8 +138,8 @@
                                 <tr>
                                     <td><span title="@AdminText.Exact(entry.At)">@AdminText.When(entry.At)</span></td>
                                     <td>@if (Actor(entry.Actor) is { } id) { <a class="admin-link" href="@($"admin/accounts/{id}")">@id</a> } else { <span>On the server (ops)</span> }</td>
-                                    <td>@(entry.Action == "remove" ? "Removed" : "Restored") @entry.Target</td>
-                                    <td class="hub-num">@entry.Runs</td>
+                                    <td>@(entry.Action == "remove" ? "Removed" : "Restored") @Target(entry)</td>
+                                    <td class="hub-num">@(entry.Replay is null ? entry.Runs : "-")</td>
                                     <td>@entry.Reason</td>
                                 </tr>
                             }
@@ -203,6 +204,9 @@
 
     private static long? Actor(string actor) =>
         long.TryParse(actor, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+
+    private static string Target(HubModEntry entry) =>
+        entry.Replay is { } code ? "replay " + (ReplayText.Show(code) ?? code) : entry.Target;
 
     private static string State(HubRun run) => run.Removed is { } removed
         ? $"Removed {AdminText.Day(removed.At)} by {(Actor(removed.By) is { } id ? id.ToString(CultureInfo.InvariantCulture) : "ops")}: {removed.Reason}"

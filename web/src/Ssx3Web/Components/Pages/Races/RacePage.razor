@@ -3,7 +3,9 @@
 @* Round WB4 (WEB.md 4 "/races/{run_key}", 5 "Race result"): one recorded race as the lobby's Last match card: places,
    slot colours, names (each a profile link; AI riders none), characters, the YOU / AI / AUTO badges, a race's gaps or
    times (?view=), a trick event's points, a match's heats, Showoff's winner. Signed-in only until the site is
-   public (SiteAuth.ViewerPolicy). A race under way isn't recorded yet: 404 until it ends. *@
+   public (SiteAuth.ViewerPolicy). A race under way isn't recorded yet: 404 until it ends. Round RP4 (REPLAYS.md 7):
+   its replay's code with Copy ("Changed in 0.9.3" when the current release no longer plays it); none when the hub
+   keeps none, and the page isn't cached while the replay is still saving. *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject NavigationManager Navigation
@@ -59,6 +61,13 @@
                         </HubRow>
                     }
                 </ol>
+                @if (ReplayText.Show(race.Replay) is not null)
+                {
+                    <p class="race-replay" data-test="race-replay"><ReplayCode Code="@race.Replay" Label="true" />@if (ReplayText.Changed(race.ReplayInfo) is { } changed)
+                        {
+                            <span class="hub-tag" data-test="replay-changed">@changed</span>
+                        }</p>
+                }
                 <p class="site-help">@(race.BuildLabel.Length > 0 ? race.BuildLabel : race.Build)@(race.Board is not null ? " · counts on the boards" : "")</p>
                 @if (TrackText.Page(race.Track) is { } trackPage)
                 {
@@ -129,6 +138,10 @@
         if (reply.Outcome == HubOutcome.Ok && reply.Value?.Race is { } found)
         {
             race = found;
+            if (found.ReplayInfo is { State: "saving" })
+            {
+                SiteCache.DontStore(Context);       // round RP4: its code comes with the race server's exit
+            }
         }
         else if (reply.Status == 404)
         {

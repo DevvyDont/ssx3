@@ -2,7 +2,8 @@
    numeral in gold, silver or bronze, the rider (their profile unless deleted) and their character, the value (the
    run's race), the distance from the record and when. The record stands in the middle, raised, on a wide screen (the
    list stays 1, 2, 3 for screen readers and the keyboard); on a phone they stack. A place no one holds yet is open.
-   The signed-in rider's card has the hub's "You" wash. *@
+   The signed-in rider's card has the hub's "You" wash. Round RP4 (REPLAYS.md 7): the run's match's replay code with
+   Copy at the card's foot. *@
 <section class="podium" aria-labelledby="podium-title" data-test="podium">
     <h2 class="hub-caption podium__title" id="podium-title">Podium</h2>
     <ol class="podium__list">
@@ -46,6 +47,10 @@
                         {
                             <span class="hub-gap">@BoardView.Gap(Kind, Rows[0].Value, row.Value)</span>
                         }<text> · </text><IndexWhen At="row.At" Now="Now" /></p>
+                    @if (ReplayText.Show(row.Replay) is not null)
+                    {
+                        <p class="podium__replay"><ReplayCode Code="@row.Replay" /></p>
+                    }
                 </li>
             }
             else

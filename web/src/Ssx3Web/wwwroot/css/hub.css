@@ -187,6 +187,19 @@ a:hover { color: var(--white); }
 .hub-row--open { background: none; border: 1px dashed var(--panel-line); color: var(--muted); }
 .hub-row--open .hub-slotbar { background: rgb(255 255 255 / .18); }
 .hub-row--ai .hub-row__name { font-weight: 400; color: var(--soft); }
+/* Round RP4: a part after the row (a replay code's chip): beside a linked row's link, on the row's glass, and under
+   it on a narrow list. The gap is wider than the link's 6px nudge on focus. */
+.hub-row--after { flex-wrap: wrap; }
+.hub-row--after:has(> .hub-row__link) { gap: 0 12px; background: rgb(255 255 255 / .05); }
+.hub-row--after > .hub-row__link { background: none; }
+.hub-row__after { flex: none; display: flex; align-items: center; }
+.hub-row--after:has(> .hub-row__link) > .hub-row__after { padding-right: 14px; }
+@container hub-rows (max-width: 640px) {
+  .hub-row--after > .hub-row__link { flex-basis: 100%; }
+  .hub-row--after:has(> .hub-row__link) > .hub-row__after { padding: 0 14px 10px; }
+  /* under the name: past the place (1.4em of 24px), the slot bar and their gaps */
+  .hub-row--after:has(.hub-place):has(.hub-slotbar) > .hub-row__after { padding-left: calc(14px + 33.6px + 29px); }
+}
 /* Narrow lists (phones): the badges go under the name, so a long name keeps its room. */
 @container hub-rows (max-width: 440px) {
   .hub-row:not(:has(> .hub-row__link)), .hub-row__link {

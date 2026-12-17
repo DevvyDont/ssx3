@@ -386,6 +386,55 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
         Assert.Equal(("freestyle", 0, true), (trick.Ladder, trick.Total, trick.Few));
     }
 
+    /// <summary>Round RP4 (REPLAYS.md 7, 13): the site's client reads the fixture's replay codes where the site shows
+    /// them (a race and its replay in any state, the board's rows, a rider's races, the profile's recent matches; none
+    /// for others when the rider hides their stats) and moderates one through the hub (removed, its code gone from
+    /// the race; restored, back).</summary>
+    [Fact]
+    public async Task Client_reads_and_moderates_replays()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var client = read.Client();
+        var code = new System.Text.RegularExpressions.Regex("^[A-HJKMNP-Z2-9]{8}$");
+
+        var saved = (await client.GetReplayAsync("4cn7-sptu", cancel)).Value!.Replay;
+        Assert.Equal((SavedReplay, "ready", 1, true), (saved.Code, saved.State, saved.Saves, saved.Kept));
+        var snow = (await client.GetRaceAsync(saved.RunKey, cancel)).Value!.Race;
+        Assert.Equal((SavedReplay, "ready"), (snow.Replay, snow.ReplayInfo!.State));
+        var removed = (await client.GetRaceAsync(HeatsRace, cancel)).Value!.Race;
+        Assert.Null(removed.Replay);
+        Assert.Equal(("removed", RemovedReplay, "ops"), (removed.ReplayInfo!.State, removed.ReplayInfo.Code,
+            removed.ReplayInfo.Removed!.By));
+
+        var board = (await client.GetBoardAsync("race-ara1", cancel: cancel)).Value!;
+        Assert.NotEmpty(board.Rows);
+        Assert.All(board.Rows, r => Assert.Matches(code, r.Replay!));
+        var races = (await client.GetRacesAsync(1001, null, null, false, null, 100, cancel)).Value!.Items;
+        Assert.Contains(races, r => r.Replay == SavedReplay);
+        Assert.Contains(races, r => r.RunKey == HeatsRace && r.Replay is null);
+        var bests = (await client.GetBestsAsync(1001, null, cancel)).Value!.Bests;
+        Assert.Contains(bests, b => b.Replay is not null && code.IsMatch(b.Replay));
+        var recent = (await client.GetProfileAsync(1001, 1001, null, cancel)).Value!.Recent!;
+        Assert.Contains(recent, r => r.Replay is not null && code.IsMatch(r.Replay));
+        Assert.Null((await client.GetProfileAsync(1003, 1001, null, cancel)).Value!.Recent);    // hidden: none
+
+        var writer = write.Client();
+        var victim = (await writer.GetRaceAsync(DeletedRace, cancel)).Value!.Race.Replay!;
+        Assert.Matches(code, victim);
+        var off = (await writer.ModerateReplayAsync(victim, true, new HubWrite(1002, "contract: remove"), cancel))
+            .Value!;
+        Assert.Equal((true, "removed", "1002", "contract: remove"),
+            (off.Changed, off.Replay.State, off.Replay.Removed!.By, off.Replay.Removed.Reason));
+        Assert.Null((await writer.GetRaceAsync(DeletedRace, cancel)).Value!.Race.Replay);
+        var log = (await writer.GetModLogAsync(null, 5, cancel)).Value!.Items;
+        Assert.Contains(log, e => e.Replay == victim && e.Action == "remove");
+        var back = (await writer.ModerateReplayAsync(victim, false, new HubWrite(1002, "contract: restore"), cancel))
+            .Value!;
+        Assert.Equal((true, "ready"), (back.Changed, back.Replay.State));
+        Assert.Equal(victim, (await writer.GetRaceAsync(DeletedRace, cancel)).Value!.Race.Replay);
+        Assert.Equal(404, (await writer.ModerateReplayAsync("ABCDEFGH", true, new HubWrite(1002, "x"), cancel)).Status);
+    }
+
     /// <summary>Round R4 (SOCIAL.md 7.6): the export's <c>social</c>: the six parts and the prefs with their
     /// defaults, names and times only. The fixture has no friends, so a block in the hub's shape checks the entries'
     /// schemas, and an account id in one fails.</summary>

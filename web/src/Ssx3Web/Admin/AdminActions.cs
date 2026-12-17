@@ -88,6 +88,16 @@ public static class AdminCatalog
     public static readonly AdminAction RunsRestoreAccount = new("runs.restore-account", Permissions.RunsModerate, false,
         NeverOwn: true);
 
+    // Round RP4 (REPLAYS.md 4.4): a match's replay off and back (its code stops answering; the file stays to its
+    // expiry). The boards' moderators do it; reversible, so no fresh sign-in. A replay is a whole match's, not one
+    // account's, so there is no own-account guard (the race read names no accounts).
+
+    /// <summary>A replay off: its code answers nothing in the game or on the site.</summary>
+    public static readonly AdminAction ReplayRemove = new("replays.remove", Permissions.RunsModerate, false);
+
+    /// <summary>A removed replay back.</summary>
+    public static readonly AdminAction ReplayRestore = new("replays.restore", Permissions.RunsModerate, false);
+
     // Round WB6a: news and patch notes (web.db). Reversible (a post taken down can be published again), so no fresh
     // sign-in; only a post never published can be deleted.
 

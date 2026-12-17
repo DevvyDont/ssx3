@@ -1,0 +1,33 @@
+@* Round RP4 (REPLAYS.md 7; WEB.md 6.16): a match's replay code as a small chip with a Copy button: the code the game's
+   Replays page takes (Enter code). Nothing for no code (none kept, expired, removed, Free Ride) or a value that isn't
+   one. The button copies through js/copy.js, one click handler on the document, so the static pages need no circuit;
+   it says "Copied" for a moment, and the hidden live line tells a screen reader (aria-live, not role="status": a
+   page's own status notice stays its only status, and a list of chips adds no landmarks). Where the clipboard is
+   refused (a page that isn't secure), the code is selected for the browser's own copy. *@
+@if (shown is not null)
+{
+    <span class="@(Label ? "replay replay--label" : "replay")" data-test="replay">@if (Label)
+        {
+            <span class="replay__label">Replay</span>
+        }<span class="replay__code" translate="no" data-copy-code>@shown</span><button type="button"
+            class="hub-btn hub-btn--secondary hub-focusable replay__copy" data-copy="@shown"
+            data-copied="@(Copied ? "" : null)"><span data-copy-label>@(Copied ? "Copied" : "Copy")</span><span
+            class="hub-visually-hidden"> replay code @shown</span></button><span class="hub-visually-hidden"
+            aria-live="polite" data-copy-status></span></span>
+}
+
+@code {
+    private string? shown;
+
+    /// <summary>The hub's code (8 characters, bare), or none.</summary>
+    [Parameter] public string? Code { get; set; }
+
+    /// <summary>"Replay" before the code (the match page); a column's header names it elsewhere.</summary>
+    [Parameter] public bool Label { get; set; }
+
+    /// <summary>Show the button as just copied (the gallery).</summary>
+    [Parameter] public bool Copied { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet() => shown = ReplayText.Show(Code);
+}

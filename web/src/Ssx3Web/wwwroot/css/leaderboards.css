@@ -467,6 +467,7 @@
 .podium__record { color: var(--lime); font: 700 12px/1 var(--font-body); letter-spacing: .08em;
   text-transform: uppercase; }
 .podium__invite { margin-top: auto; font-size: 15px; }
+.podium__replay { margin-top: 4px; }      /* round RP4: the run's replay code */
 
 /* the places: the hub's rows as a table */
 .bp-board { display: flex; flex-direction: column; gap: 10px; }
@@ -496,6 +497,8 @@
 .bp-table .bp-col-char { width: 1%; white-space: nowrap; }
 .bp-table .bp-col-date { width: 1%; white-space: nowrap; }
 .bp-table tbody .bp-col-date { font-size: 14px; color: var(--muted); }
+.bp-table .bp-col-replay { width: 1%; white-space: nowrap; }       /* round RP4 */
+.bp-table__replay { margin-top: 4px; }
 .bp-table tbody > .bp-row--you > * {
   background: rgb(255 106 34 / .16); box-shadow: inset 0 2px 0 var(--orange), inset 0 -2px 0 var(--orange);
 }
@@ -533,10 +536,12 @@
     font-size: 26px; }
   .podium__meta { grid-area: meta; text-align: right; font-size: 13px; }
   .podium__step--open { grid-template-areas: "head name name" "head name name"; }
+  .podium__step:has(.podium__replay) { grid-template-areas: "head name value" "head char meta" "head replay replay"; }
+  .podium__replay { grid-area: replay; margin-top: 6px; }
   .podium__invite { grid-area: name; margin: 0; }
   .bp-table tbody > tr > * { padding: 6px 10px; }
   .bp-table .bp-table__place { width: 46px; padding-inline: 4px; }
-  .bp-table .bp-col-char, .bp-table .bp-col-date { display: none; }
+  .bp-table .bp-col-char, .bp-table .bp-col-date, .bp-table .bp-col-replay { display: none; }
   .bp-table__sub { display: block; }
   .bp-table tbody .bp-table__value { font-size: 18px; }
   .bp-pager { justify-content: flex-start; }

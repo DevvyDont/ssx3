@@ -2,7 +2,9 @@
    their place, their slot's colour, the track, the event and day, and their time or points; each row opens the race's
    result page. Round R4 (RANKED.md 6.5): a ranked match's row carries its ladder and the rank points it moved, from
    the rider's profile. Round UR (RANKED.md 19): every rated match (2 or more humans, Quick Match or a private lobby)
-   carries it, with no "Ranked" tag: "Race · +20 RP (place +23, catch-up -3)", "Freestyle · Placement 2 / 5". *@
+   carries it, with no "Ranked" tag: "Race · +20 RP (place +23, catch-up -3)", "Freestyle · Placement 2 / 5". Round
+   RP4 (REPLAYS.md 7): a match's replay code with Copy after its row (the profile reads no races for others when the
+   rider hides their stats, so no codes either). *@
 @if (Races.Count == 0)
 {
     <p class="site-text hub-muted">No races yet.</p>
@@ -16,7 +18,8 @@ else
             var ranked = Ranked is not null && Ranked.TryGetValue(race.RunKey, out var r) ? r : null;
             <HubRow Place="mine.Place" Slot="mine.Slot" Name="@TrackText.Name(race.Track)" Detail="@RaceResult.Line(race)"
                     Value="@mine.Value" Href="@RaceResult.Page(race.RunKey)"
-                    Badges="@(ranked is not null && ProfileText.RecentChange(ranked) is { } words ? Chip(ranked, words) : null)" />
+                    Badges="@(ranked is not null && ProfileText.RecentChange(ranked) is { } words ? Chip(ranked, words) : null)"
+                    After="@(ReplayText.Show(race.Replay) is not null ? Replay(race.Replay) : null)" />
         }
     </ol>
 }
@@ -34,6 +37,8 @@ else
     /// <summary>Round R4: the profile's rated recent matches by run key (their ladder and rank points), or none.
     /// </summary>
     [Parameter] public IReadOnlyDictionary<string, HubProfileRecent>? Ranked { get; set; }
+
+    private static RenderFragment Replay(string? replay) => @<ReplayCode Code="@replay" />;
 
     private static RenderFragment Chip(HubProfileRecent ranked, string words) => @<span
         class="@($"prof-change prof-change--{(ranked.RpChange is > 0 ? "up" : ranked.RpChange is < 0 ? "down" : "even")}")"

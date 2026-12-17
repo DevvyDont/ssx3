@@ -133,6 +133,18 @@ public sealed partial class HubClient
             JsonSerializer.SerializeToUtf8Bytes(new HubBoardBody(board), HubJson.Default.HubBoardBody), write,
             HubJson.Default.HubAccountRunsChanged, cancel);
 
+    /// <summary>Round RP4: a replay as a moderator reads it, removed ones too (GET /i/v1/replays/{code}; the code in
+    /// any case, dashes allowed).</summary>
+    public Task<HubResult<HubReplayReply>> GetReplayAsync(string code, CancellationToken cancel = default) =>
+        GetAsync("i/v1/replays/" + Uri.EscapeDataString(code), HubJson.Default.HubReplayReply, null, cancel);
+
+    /// <summary>Round RP4: removes a replay (its code stops answering) or restores it
+    /// (POST /i/v1/replays/{code}/remove|restore).</summary>
+    public Task<HubResult<HubReplayChanged>> ModerateReplayAsync(string code, bool remove, HubWrite write,
+        CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Post, "i/v1/replays/" + Uri.EscapeDataString(code) + (remove ? "/remove" : "/restore"),
+            null, write, HubJson.Default.HubReplayChanged, cancel);
+
     /// <summary>Round WB5c: the moderation log, newest first (GET /i/v1/runs/log).</summary>
     public Task<HubResult<HubModLog>> GetModLogAsync(string? after, int limit, CancellationToken cancel = default) =>
         GetAsync("i/v1/runs/log" + Query(("after", after),

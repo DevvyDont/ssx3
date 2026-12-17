@@ -1,6 +1,7 @@
 @* Round WB0 (WEB.md 3.4, 6, 7): the document. No <ImportMap />: it renders an inline script, which the CSP blocks;
    scripts are loaded by their fingerprinted URLs instead. noindex until the site goes public and indexed (Q-WEB2;
-   round WB7b: Site:Public and Site:Indexing). Round WHB: the SSX3+ icons (the brand's PNGs; WEB.md 6.11). *@
+   round WB7b: Site:Public and Site:Indexing). Round WHB: the SSX3+ icons (the brand's PNGs; WEB.md 6.11). Round
+   RP4: js/copy.js, the replay codes' Copy buttons (one click handler on the document; WEB.md 6.16). *@
 @inject Ssx3Web.SiteMode Mode
 <!DOCTYPE html>
 <html lang="en">
@@ -30,5 +31,6 @@
     <Routes />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script type="module" src="@Assets["js/copy.js"]"></script>
 </body>
 </html>

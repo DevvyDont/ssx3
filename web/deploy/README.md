@@ -277,3 +277,14 @@ code and the rider name), then `/get` (docs/online/WEB.md 6.14). The hub makes t
    names, their pictures swapped 1 and 3 (`gold-3.svg` is Gold III, three pips).
 3. **Check it:** a rider's profile reads "Freestyle" for the second ladder; an old `/ranked/trick` link lands on
    `/ranked/freestyle`.
+
+## Replay codes on the website (round RP4; with or after the hub release that has replays, round RP2)
+
+1. **The hub first** (or with it): round RP2's hub gives every match a replay code (`replay` on the internal API's
+   races, board rows and profile rows; `replay_info` on a race; `POST /i/v1/replays/{code}/remove|restore`). On an
+   older hub the site shows no codes, the admin's race page says "None." under Replay, and nothing fails.
+2. **The web release:** steps 3 and 4 of the first install. No web.db or web.env change. The page loads one more
+   script, `js/copy.js` (the Copy buttons; same origin, so the CSP is unchanged).
+3. **Check it:** a board's rows, a race's page and a profile's recent races show "ABCD-EFGH" with Copy; a rider who
+   hides their stats shows others none. As staff with "Moderate boards", a race's admin page (`/admin/races/{run_key}`)
+   shows its replay with Remove replay / Restore replay; the board moderation log names the replay.

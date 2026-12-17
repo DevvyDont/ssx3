@@ -26,6 +26,19 @@ public static class SiteCache
     /// <summary>Round WB7c: the request's item that marks a hub fault (<see cref="HubFaultMarker"/>).</summary>
     internal const string HubFaultKey = "ssx3:hub-fault";
 
+    /// <summary>Round RP4: the request's item that keeps its page out of the cache (<see cref="DontStore"/>).</summary>
+    internal const string DontStoreKey = "ssx3:dont-store";
+
+    /// <summary>Round RP4: keeps this request's page out of the output cache: it shows something about to change (a
+    /// race page whose replay is still saving would have kept its missing code a day).</summary>
+    public static void DontStore(HttpContext? context)
+    {
+        if (context is not null)
+        {
+            context.Items[DontStoreKey] = true;
+        }
+    }
+
     public static IServiceCollection AddSiteCache(this IServiceCollection services) =>
         services.AddHttpContextAccessor()
             .AddSingleton<Ssx3Web.Hub.IHubFaultSink, HubFaultMarker>()
@@ -90,10 +103,11 @@ public static class SiteCache
         {
             var response = context.HttpContext.Response;
             if (response.StatusCode != StatusCodes.Status200OK || !StringValues.IsNullOrEmpty(response.Headers.SetCookie)
-                || context.HttpContext.Items.ContainsKey(HubFaultKey))
+                || context.HttpContext.Items.ContainsKey(HubFaultKey)
+                || context.HttpContext.Items.ContainsKey(DontStoreKey))
             {
-                context.AllowCacheStorage = false;      // round WB7c: nor a page that says the hub didn't answer
-            }
+                context.AllowCacheStorage = false;      // round WB7c: nor a page that says the hub didn't answer (RP4:
+            }                                           // nor one that asked not to be kept)
             return ValueTask.CompletedTask;
         }
     }
