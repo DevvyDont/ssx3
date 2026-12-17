@@ -96,8 +96,31 @@ public static class SiteCache
             return ValueTask.CompletedTask;
         }
 
-        public ValueTask ServeFromCacheAsync(OutputCacheContext context, CancellationToken cancellation) =>
-            ValueTask.CompletedTask;
+        /// <summary>Round WN (WEB.md 6.17): a page served from the cache gets its <c>blazor-enhanced-nav</c> header
+        /// back as the page sent it. The cache returns the value as "Allow" (its entry formatter stores common
+        /// header strings through a case-blind table, and the header name Allow is one), and blazor.web.js takes only
+        /// "allow": anything else makes an enhanced navigation fall back to a full load, and with a fragment in the
+        /// link (a board's "All leaderboards") that fallback looped until the rate limit answered.</summary>
+        public ValueTask ServeFromCacheAsync(OutputCacheContext context, CancellationToken cancellation)
+        {
+            context.HttpContext.Response.OnStarting(RestoreEnhancedNav, context.HttpContext.Response);
+            return ValueTask.CompletedTask;
+        }
+
+        /// <summary>The header blazor.web.js reads, and the only value it accepts.</summary>
+        private const string EnhancedNav = "blazor-enhanced-nav", EnhancedNavAllow = "allow";
+
+        /// <summary>Puts back "allow" where the cached answer says it in another case.</summary>
+        private static Task RestoreEnhancedNav(object state)
+        {
+            var headers = ((HttpResponse)state).Headers;
+            if (headers.TryGetValue(EnhancedNav, out var value) && value.Count == 1
+                && string.Equals(value[0], EnhancedNavAllow, StringComparison.OrdinalIgnoreCase))
+            {
+                headers[EnhancedNav] = EnhancedNavAllow;
+            }
+            return Task.CompletedTask;
+        }
 
         public ValueTask ServeResponseAsync(OutputCacheContext context, CancellationToken cancellation)
         {
