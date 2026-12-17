@@ -490,6 +490,72 @@ AI, 14,296 ticks; at the server's exit the hub logged `replay Q94H-P8XN` (5,176 
 the AI by their characters), downloaded `/log` (200, 5,176 bytes, version 1, the payload's size and FNV-1a sum hold),
 was refused the save (403 `not_a_rider`), and the admin's `replays` listed it.
 
+## 14. RP3: the game (round RP3, 2026-12-17; HUB.md 64)
+
+Section 5 as built, with these details (the code: pc/hub/hubreplays.cpp, the hub's model and calls in hub.h / hub.cpp
+/ hubhttp.cpp, the view in this process in pc/net/netgame.cpp's `PcNetHubReplay*`):
+- **Where:** a **Replays** tab of its own after Records (Play, Riders, Records, Replays, Friends, Profile), not 5.1's
+  Profile tab or a More entry: replays are past matches as the records are, L1 / R1 reach it, and the Play tab keeps
+  one main action. Left: **Enter code** (the game's keyboard, "Replay code", the code alphabet's rules: no 0, 1, I,
+  L or O; Ctrl+V and the prompt bar's Paste; any case, with or without the dash), then **Recent** and **Saved N/20**
+  (`GET /v1/me/replays`): each row the track, the mode ("Big Air Showoff", "Slopestyle Jam, 2 heats"), the date, your
+  place, and a chip: "Changed in 0.9.3" (`plays` false), "Preparing" (no log yet), "Saved" (on Recent). Square
+  removes the focused Saved row. Right: the replay picked (Select on a row, a typed code; at the first look the
+  list's first): the course picture, SSX 3 or the pack's name, the code, the riders by place (the hub's names: "AI
+  rider", "Deleted rider", YOU, AUTO, the time or score), **Watch**, **Save** / **Remove from Saved** (a rider of the
+  match only: `can_save`), **Copy code**. When it can't play here, Watch is dimmed and the reason shows in amber:
+  "Preparing", "Changed in X", "Needs the SSX Tricky pack" (no course of that engine in the player's packs), "Update
+  Track Packs to watch" (the manifest's hash of the course is another and its `board` is not the replay's: 3.1),
+  "Not available here" (a process that can't run a view). A 404 shows "No replay with that code" and the code.
+- **The Last match card** (HUB.md 60) has a band at its foot when race.results' `replay` is set (66 px; the card
+  that much taller): REPLAY, the code, Copy; Save / Saved; Watch, "Preparing" until the hub has the log, "Gone" on
+  its 404.
+- **Polling** (13's limit of 30 by-code calls a minute): a replay's info at most once a minute; while it is being
+  saved every 3 s for 30 s, then every 15 s (a log that never comes answers 404 after 10 minutes). The lists are read
+  at the records' age and again after a save.
+- **Watching:** the log downloads into the save folder's `pc/replays/<CODE>-<sha12>.ssx3il` (written atomically by
+  the Http worker; kept: watching it again downloads nothing while its size is the hub's `bytes`; the newest 30 logs
+  stay), the riders' names beside it (`<CODE>.names`, RP1's side file: the humans' names today, "Deleted", ASCII, 12
+  characters). Then RP1's viewer runs **in this process**: `PcNetHubReplayOpen()` starts the session the viewer
+  process's boot would (net mode server with no socket, the log, the names, your slot or else the first finisher),
+  its checks run in the next frames (the data hash, the log's version and build, the race tables, the descriptor, the
+  course or a kept board), and the race loads from the front end as a hub race's does (`PcRaceFrontEndSubmit`, the
+  custom page's case 23). The viewer's controls and results card are RP1's. A leave (Triangle, the card's Leave, a
+  race that changed: exit 7's case) ends the race to the front end instead of the process (`PcReplayViewOutcome`);
+  hook hub_return then opens the page the watch began on, the Replays tab (`kPcHubFocusReplays`) or the lobby on its
+  Last match view, after the return screen ("Replay - Race"; your place when you rode in it, else the winner; "Back
+  to Replays" / "Back to the lobby"; a replay left before its end shows the panel without standings). **Watch
+  again** (the card's Cross) loads the race again from the page: no return screen, the music unchanged. The online
+  loading screen says "Replay - <event>", every rider loads on this PC, and REPLAY with the code stands where the
+  server was.
+- **Refusals in words** (a toast; nothing exits): the viewer's refusal (exit 6's reasons) "Your game data differs
+  from the replay's.", "This replay changed in this version.", "Update Track Packs to watch.", "This replay can't
+  play here."; a race that changed during the watch (exit 7's case) "Replay stopped: the race changed in this
+  version"; a download's error "Can't download the replay: <the hub's words>".
+- **Errors** (hub.h, with the hub's words): `kPcHubReplayGone` "No replay with that code.", `kPcHubReplayNotReady`
+  "The replay is still being saved.", `kPcHubReplaySaveLimit` "You have 20 saved replays. Remove one first.",
+  `kPcHubReplayNotRider` "Only the match's riders can save it.", `kPcHubReplaysOff` "Replays are off right now.". The
+  table also lacked round S3's four texts (`kPcHubGone`, `kPcHubSocialOff`, `kPcHubRateLimited`,
+  `kPcHubPartyRefused`): `PcHubErrorText()` gave a null pointer for them; they have their words now.
+- **Not yet:** a lobby race that starts while you watch can't hand off (a session runs): that slot rides on AUTO
+  until the Rejoin tile (TODO). The website's code opens no page in the game (the URL scheme: 9's "later").
+
+**Proof (round RP3):** Linux 4:3 dumps against the Fake hub (`replays:KIND`, HUB.md 64), each frame looked at: the
+tab (Recent, Saved, a code typed, Changed in 0.9.3, Needs the SSX Tricky pack, Update Track Packs to watch with a
+made-up pack manifest, a stranger's replay without Save, a gone code, the keyboard, the cap's refusal toast, none
+yet, replays off, slow answers, a process that can't watch), the Last match band (Preparing, then Watch), and the
+watch in this process with a real version 2 log (RP1's race0h6, another build: the motion hash decides): left at
+tick 900 (back on the Replays tab, "Replay - Race" panel), watched to the end (18,083 ticks, 602 motion hashes
+compared, 0 differ: MATCH; the results card's Leave, the standings, back on the tab), from the band (back on the
+Last match view), and Watch again (back on the tab, the race loads again at once). Against hub_stub.py on loopback
+(its `--fixture` state, a new account by the test sign-in): the empty lists, a fixture code's info (Snow Jam, 6
+riders, made on 0.6.0, `plays` not checked), its log downloaded (454 bytes: the fixture's made-up log) and the
+viewer's refusal as the toast "This replay can't play here." (no exit). Six tabs at 4:3 (Replays, and Friends with
+social on) overlapped the ping chip: the tab row may shrink to 60 % now (was 80 %). The gates: determinism audit 0
+findings at -O0 and -O2 (both binaries), traps 0, ODR in its baselines, fmt, override, pun at its baseline,
+net_selftest passed, elf_check (the checksum, the hybrid build byte-identical). Not run: Windows (the D3D11 dumps at
+16:9 and 21:9, the watch on Windows): the user's game was open throughout the round (TODO).
+
 ## 15. RP4: the website (round RP4, 2026-12-17; WEB.md 6.16)
 
 Section 7 as built, with these details:

@@ -22,8 +22,8 @@ race252): "End" on live races (one, or all), `/admin/races`, `/admin/races/{run_
 WB5a and WB5c built (2026-12-11, fork 20bc05b6, 30ce8388, 5d8853f4, race254): `/races/{run_key}`, `/riders/{name}`,
 the profile setting in `/account`, home's "Your last race"; `/leaderboards`, `/leaderboards/{board}`, the profile's
 bests, home's board highlights; `/admin/boards` (section 5); live since 20:51 UTC (release web-20261211-5d8853f4).
-Round WB5b built (2026-12-11, fork e9572347, race256): `/tracks`, `/tracks/{track}` and their 20 original
-illustrations; the profile's Riders list (the game session's round RD); live since 21:14 UTC (release
+Round WB5b built (2026-12-11, fork e9572347, race256): `/tracks`, `/tracks/{track}` (removed in WT, 6.18) and their
+20 original illustrations; the profile's Riders list (the game session's round RD); live since 21:14 UTC (release
 web-20261211-e9572347). WB5 is complete. Round WB6a built (2026-12-11, fork 1e0b6e9c, race257): news and patch notes
 (web.db `news_posts`, migration 0003; `/admin/news`, `/news`, `/news/{slug}`, home's latest posts); live since 21:29
 UTC (release web-20261211-1e0b6e9c). Round WB6b built (2026-12-11, fork 86516186, race258): `/get` and its download
@@ -637,8 +637,8 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
 | `/news`, `/news/{slug}` | News and patch notes | static SSR | public* | OutputCache 10 min, evicted on publish | WB6 |
 | `/leaderboards` | Board index: game tabs (SSX 3 / SSX (2000) / SSX Tricky / Custom) and Peak / Event filters, like the track browser | static SSR | public* | 5 min | WB5 |
 | `/leaderboards/{board}` | One board: QuickGrid (place, rider, character, value, date, build), paging and sort by URL, "Jump to me" when signed in | static SSR | public* | CacheView by board, page and sort, 60 s | WB5 |
-| `/tracks/{track}` | Track page: an original SVG illustration, facts, its boards' top 5s, recent races | static SSR | public* | 5 min | WB5 |
-| `/tracks` | *Added in WB5b:* the courses as track cards (6.5), grouped by type; so the track pages can be found | static SSR | public* | 5 min | WB5 |
+| `/tracks/{track}` | Track page: an original SVG illustration, facts, its boards' top 5s, recent races. *Removed in WT (6.18):* a 301 to the course's tile on `/leaderboards` (a pack's `/tracks/{game}/{track}` too) | 301 | anyone | none | WB5 / WT |
+| `/tracks` | *Added in WB5b:* the courses as track cards (6.5), grouped by type; so the track pages can be found. *Removed in WT (6.18):* a 301 to `/leaderboards` | 301 | anyone | none | WB5 / WT |
 | `/riders/{name}` | Rider profile: name, member since, level hexagon (empty until progression), riders list (character names), bests per board, recent races. *R4:* the hub's profile: level in its frame, title, main rider, featured record, both ranks; Ranked (`?season=`), Records, Totals, Courses (`?sort=`), Recent races with rank points; Hide my stats (6.12) | static SSR | public* | 2 min, by season and sort | WB4 / WB5 / R4 |
 | `/ranked`, `/ranked/freestyle` | *Added in R4:* the Race and Showoff ladders by season (`?season=`, `?page=`): podium, places, Around you, the small ladder's note (6.12). *URW:* Race and Trick; `/ranked/showoff` is a 301 to `/ranked/trick` (6.13). *LM:* Freestyle at `/ranked/freestyle`; `/ranked/trick` and `/ranked/showoff` 301s to it (6.15) | static SSR | public* | 60 s, by season and page | R4 |
 | `/races/{run_key}` | Race result: the "Last match" card (places, slot colours, times, gaps / times / scores toggles, heats) | static SSR | public* | immutable once finished | WB4 |
@@ -747,6 +747,9 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
     its own query keys only (a junk key shares the entry). An admin write evicts the hub tag (moderation shows at
     once), a news write the news tag, a rider's privacy change the hub tag. `Site:OutputCache=false` turns it off.
     *Since WN (6.17):* a cached answer gets back the `blazor-enhanced-nav: allow` the cache returned as "Allow".
+    *Since WT (6.18):* no tracks policy (the pages are gone).
+- *Removed in WT (6.18):* the track pages below; their addresses are 301s to the course's tile on `/leaderboards`, a
+  board page links its course's earlier versions' boards, a profile's course opens its tile, a race links its board.
 - *Tracks as built (WB5b):* `/tracks` shows SSX 3's courses as track cards grouped by type, in the board catalogue's
   order (Track Packs' tracks, keyed by content hash, get pages with A7). `/tracks/{slug}` (the title in lower case,
   "&" as "and", apostrophes dropped: `crows-nest`, `r-and-b`): the illustration, the type, the peak (none for a
@@ -989,7 +992,7 @@ What WB0 changed (the file is the reference now):
 | Slot colour bar | `<SlotBar Slot="n">` | 5px bar, always next to a name or number, never colour alone |
 | Roster row / your row / open slot | `<HubRow>` | Your row: orange wash 19% → 3% and a 2px orange outline |
 | Results / loading card | `<RiderCard>` | Gradient `#0E4660 → #052030`, chamfer 16, start-number strip (orange for you). An original avatar takes the portrait's place (6.8) |
-| Track browser card | `<TrackCard>` | 140×184 ratio, an SVG illustration in place of COURSPIC, lime type label, NOW badge → "Record" or "New" |
+| Track browser card | `<TrackCard>` | 140×184 ratio, an SVG illustration in place of COURSPIC, lime type label, NOW badge → "Record" or "New". *Removed in WT (6.18)* with `/tracks`, its only page |
 | Tabs (L1 / R1) | `<HubTabs>` | 5px orange underline on the active tab; inactive at 72%. Built in WB0 as a `nav` of links with `aria-current="page"`, not `role=tablist`: on the site each tab is its own URL (static SSR), and a tablist needs script for its arrow keys |
 | Sheet from the right | `<HubSheet>` | Admin detail panes, 220 ms enter, dims the page `--dim` |
 | Dialog, `PcUiDialog` | `<HubDialog Tone="Normal/Network/Error">` | Native `<dialog>`, a 6px violet or red top strip for the tones, the safe choice first and the primary last |
@@ -1065,7 +1068,7 @@ site's way: static SSR, links, no script, its own stylesheet (`wwwroot/css/leade
   - *Latest records:* the next four, each a link to its board.
   - *The filters:* the games as picture tiles (from two games), the Peak, Event and Season chips, all links with the
     query strings as before (`game`, `peak`, `type`, `epoch`), the one in use with `aria-current="page"`; an unknown
-    value reads as none. The earlier-version note and "All tracks" stay.
+    value reads as none. The earlier-version note and "All tracks" stay (WT, 6.18: "All tracks" went with the pages).
   - *The tiles:* SSX 3's courses by peak (Midday, Afternoon, Dusk), a pack game's in one section. The picture whole at
     16:9, a blurred copy filling the tile below it, the records over the blur; two boards side by side (Happiness'
     Race and Backcountry, a pack course's Race and Slopestyle); a lime "New record" flag under 24 h; an empty board is
@@ -1149,7 +1152,7 @@ of its own), static SSR, links, no script, no new client code. Every address and
   (`leaderboards/slopestyle-tricky-3f9a1c2b7d10?type=slopestyle`). The board page keeps them on its switch, seasons
   and pages, and goes back to them; a value the index wouldn't take reads as none. The page's output cache (60 s)
   varies by `page`, `epoch`, `game`, `peak` and `type`. Links from elsewhere (profiles, races, tracks, home) carry
-  none and go back to the board's own game.
+  none and go back to the board's own game. *WT (6.18):* no "The track: X" link; a current board's "Earlier versions".
 - **The picture** is the course's, keyed as on the index (6.9): an earlier version of a pack track shows the current
   one's picture.
 - **Accessibility (6.6):** one `h2` per part (the course, Podium, the places, Around you), a table with column
@@ -1545,6 +1548,57 @@ before the fix (the loop's rounds 2: 755 and 853 requests; the others a fetch an
 **Deploy:** a web release; no web.env, web.db or hub change.
 
 ---
+
+### 6.18 The track pages removed; Race and Freestyle on two-board courses (round WT, 2026-12-17)
+
+**The asks (the user, 2026-12-17):** remove `/tracks`: a leftover of the proof of concept, with the placeholder art
+and a weaker copy of the records that `/leaderboards` covers. Then, from a screenshot of
+`/leaderboards?type=backcountry`: a backcountry course's trick board is captioned "Backcountry" on its tile, and
+should read Freestyle, as the game's two main modes are Race and Freestyle.
+
+**What went (fork, web/ only):** `/tracks` and `/tracks/{track}` / `/tracks/{game}/{track}` (TracksPage, TrackPage),
+the track card (`Components/Hub/TrackCard.razor`, its gallery section and CSS: only `/tracks` used it), the pages'
+CSS, the output cache's tracks policy, `TrackText.Page` (four overloads), `TypeNames` and `SiteTrack.Earlier`, the
+leaderboards' "All tracks", the board page's "The track: X", the race page's "More on X". Kept: the slugs, the art in
+`wwwroot/art/tracks/` (TrackShot's picture when the box has no shot, so the leaderboards, the board page, home and
+profiles still use it; ART.md's generic.svg line says so now) and `TrackText.Tracks` (the leaderboards' courses).
+
+**Where things lead now:**
+- *Old addresses, for good:* `/tracks` is a 301 to `/leaderboards`; `/tracks/{track}` and `/tracks/{game}/{track}`
+  301 to the course's tile (`leaderboards#tile-ssx3-snow-jam`, `leaderboards?game=tricky#tile-tricky-garibaldi`);
+  an address that isn't a course (not a slug, an SSX 3 slug outside its 20 courses, a segment that isn't `tricky` /
+  `ssx-2000` / `custom`) goes to `/leaderboards` (SiteEndpoints, `TrackText.OldAddress`). Static: no hub call and no
+  sign-in, so it answers the same to anyone and costs nothing to keep; a pack slug that names no course lands on its
+  game's view (no hub call to tell).
+- *A profile's course* opens its tile on the leaderboards (its game's view); its best still opens the board.
+- *A race* links "Its board" (any race on the boards; a pack race from an older hub too).
+- *Earlier versions' boards* (a changed pack track starts new boards; the leaderboards list current ones only): a
+  current board's page has an "Earlier versions" line under the Season chips, the same chips' look, one link per
+  earlier board of the course (same game and title), the newest version first, labelled by mode ("Race",
+  "Freestyle"; "Race · v2" when there are several versions, numbered oldest 1). The links keep the page's filters
+  and epoch. An earlier board's own page keeps its notice and its switch. The leaderboards' note: "A changed track
+  starts new boards; its board's page links the earlier ones."
+
+**Race and Freestyle:** where a course's boards stand side by side, the site names them by mode, not the hub's
+event name (`BoardText.Mode`: the timed board "Race", the scored one "Freestyle"): a two-board tile's captions
+(backcountry, marathon, a Track Packs course's Race and Slopestyle), the board page's switch, the Earlier versions
+chips. Beside its course elsewhere, a backcountry or marathon course's trick board (`bcjam`, `peakjam`, which the
+hub's EVENT_NAMES call "Backcountry" and "Marathon": the game's titles use them, unchanged) reads "Freestyle"
+(`BoardText.EventName`): the index's hero and latest records, home's board tiles, the board page's heading, the
+profile's courses and favourite (`ProfileText.EventName`), and a backcountry trick board's name ("Happiness -
+Freestyle": the board page's title and table caption, a profile's records and featured record; `BoardText.Name`).
+The course's type stays its own label (the tile's type line, the Event chips: Backcountry, Marathon, Big Air ...).
+Other boards keep the hub's names (Big Air, Slopestyle, Marathon Race; "Peak 1 Jam"). The admin panel keeps the
+hub's words.
+
+**Tests:** the component tests drop the pages' (TracksTests and PackTracksTests keep slugs, the catalogue, the
+leaderboards) and add the old addresses (a theory over SSX 3, pack, unknown and malformed addresses), the profile's
+tile links, the race's board link, the Earlier versions line (a current pack board, none on an earlier board or a
+course without earlier versions; newest first, numbered with several) and the captions (a backcountry and a
+marathon tile, the hero, latest records, a pack tile, the switch, `Name` / `EventName`). The e2e: the 301s on the
+private and public sites signed out; `/tracks/snow-jam` lands on its tile; a profile's course opens its tile; a
+race's board link; axe at 1440 and 390 on `/leaderboards?type=backcountry` and a race page (snapshots
+`lb-backcountry-*`, `race-*`); the cache and load tests use other pages. No hub change.
 
 ## 7. Security, privacy and operations
 

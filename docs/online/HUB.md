@@ -4810,3 +4810,49 @@ race end  race.results {results: {race_id: 41, matchmade: true, ...}}
           match.found {match: {id: 42, from_lobby: true, vote: {state: voting, open_slots: 4, ...}}}   // to A, B
           ... as above; a searcher may join; the next race's results bring lobby.updated again
 ```
+
+## 64. RP3: replays in the game (round RP3, 2026-12-17; REPLAYS.md 5, 14)
+
+The page and the flow: REPLAYS.md 14. The code: pc/hub/hubreplays.cpp (the tab, the band, the watch, the course
+check, the cache); the rest:
+- **Model and calls** (hub.h): `PcHubReplay` (the info: track, `trackHash`, event, format, heats, date, riders with
+  names / AI / deleted / you / AUTO / place / value, build, `plays` (`kPcHubPlaysYes / No / Unknown`), `changedIn`,
+  `ready`, `bytes`, `sha256`, `saved`, `canSave`, `kept`), `PcHubReplayRow`, `PcHubReplays` (recent, saved,
+  `savedMax`); `PcHubLastRace::replay`. `PcHubReplaysFetch(force)` / `PcHubGetReplays()` / `PcHubReplaysState()`,
+  `PcHubReplayFetch(code, maxAgeMs)` / `PcHubGetReplay(code)` / `PcHubReplayState(code)` (8 slots, least recently
+  used), `PcHubReplaySave(code, on)`, `PcHubReplayDownload(code, file)`, `PcHubReplayAnswer(req, text, size)` (a
+  download's or a save's answer: -1 while it runs), `PcHubReplayCodeFrom()` (any case, dashes and spaces dropped, the
+  code alphabet), `PcHubReplayCodeShown()` (ABCD-EFGH). Events `kPcHubReplayChanged` (text: the code),
+  `kPcHubReplaysChanged`; requests `kPcHubReqReplay`, `kPcHubReqReplayLog`, `kPcHubReqReplaySave` (flag 1 PUT, 0
+  DELETE), `kPcHubReqReplays`; the errors of REPLAYS.md 14. Sign-out clears them.
+- **Http** (hubhttp.cpp): `GET /v1/replays/{code}`, `GET .../log` (200: the body written with `SaveFsWriteAtomic`
+  by the worker; 409 `not_ready`), `PUT` / `DELETE .../save` (403 `not_a_rider`, 409 `save_limit`), `GET
+  /v1/me/replays`; race.results' `replay`; 404 `not_found` and 503 `replays_off` mapped to the errors above.
+- **The Fake** (hubfake.cpp `replays:KIND`, repeatable): eight made-up replays (codes of the code alphabet; six of
+  them yours, two saved; Tricky's Garibaldi with a made-up course hash; Metro-City changed in 0.9.3; Z9Y8XC7W a
+  stranger's); race.results' `replay` K7QM2XPA, its log 4 s later. KIND: empty, full (20 saved: Save refused),
+  preparing (the log never comes), changed (K7QM2XPA changed in 0.9.3 too), gone (every code 404), off (503), slow
+  (3 s answers). A download copies SSX3_HUB_FAKE_LOG (a real input log). SSX3_HUB_FAKE_ARMED=1 (tests) arms a Fake
+  process (`PcNetHubWanted`), so its watches run in the process; the Fake's race.ready has no connect token, so no
+  race hand-off.
+- **The view in this process** (pc/net nethub.h): `PcNetHubReplayOpen(log, names, slot)` (armed, no session: the
+  viewer's state as `Boot` sets it for `--replay`), `PcNetHubReplayPoll()` (the frame hook's work with no game: the
+  data hash, the log's open; then `kPcNetHubLoad`), `PcNetHubReplayAgain()` (Watch again: the race loads again),
+  `PcNetHubReplayDesc()`, `PcNetHubReplaySlot()`, `PcNetHubReplayEnd()` (the session freed: the log, the viewer's
+  state, rollback off, input back, the vblank rate 1; returns the outcome: 0 left, 7 the race changed). `ViewerOpen`'s
+  refusal ends the session with its reason (`PcNetHubFailText`) instead of exit 6. pc/net/replayview.cpp:
+  `PcReplayViewBegin / End / Outcome`; in the hub a leave asks the race's leave (`PcRaceLeave`) and race.cpp's
+  race_hold leaves to the front end instead of `exit(0)`.
+- **The pages:** hubplay.cpp's tab (`kTabReplays`; `PcHubNewHub(ui, kPcHubFocusReplays)` opens on it; the H1 home
+  ignores that focus), its keyboard (`PcHubReplayKeyboard`, hubpage.cpp), its prompts (Select; Square: Remove on a
+  Saved row; Triangle: Play); hublobby.cpp's `lastRace()` draws `PcHubReplayBand()` at the card's foot (the rows and
+  foot above it, `PcHubReplayBandHeight()`), `PcHubLobbyOpenLast()` (back from a watch: the Last match view);
+  hubrace.cpp's hook hub_return asks `PcHubWatchReturn()` first, `PcHubRaceReturning()` includes a watch,
+  `PcHubStartGameModule()`; hub.cpp's `PcHubUpdate()` runs `PcHubWatchFrame()`; hubreturn.cpp's replay flavour;
+  hubload.cpp's (plate "Replay", REPLAY and the code, every slot's load this PC's).
+- **SSX3_HUB_TEST:** open:replays (the tab), then on it open:replay:CODE (as typed), open:saved, open:codekb (Enter
+  code's keyboard), open:watch (Watch the replay shown). Item ids: `rc` (Enter code), `rr` / `rs` (the lists), `r0`
+  .. `r19` (rows), `rw` / `rv` / `ry` (Watch, Save, Copy code), `rt` (Try again); the band's `lrc` / `lrs` / `lrw`.
+  Log lines: `ui: replays: ...` (open, the list's state, the replay's state: `K7QM-2XPA: Snow Jam, watchable` or the
+  reason), `replays: watch ...`, `replays: ... the game module loads the replay`, `back from replay CODE: left|watch
+  again|the race changed; the Replays tab|lobby`, `ui: lobby: last match's replay CODE: preparing|watchable|...`.
