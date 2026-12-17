@@ -359,3 +359,9 @@ extern "C" int PcNetTrackEnter(const PcRaceDesc* d)
             m->key, loc.engine, kPcTracksLocation);
     return 1;
 }
+
+extern "C" const char* PcNetTrackTitle(const PcRaceTrack* t)
+{
+    const PcPackTrack* k = t && t->on ? Find(t) : 0;
+    return k && k->title[0] ? k->title : 0;
+}

@@ -63,6 +63,12 @@ void PcNetTrackLeave(void);
 int PcNetTrackEnter(const PcRaceDesc* d);
 
 /**
+ * Round RW: the name the menus give @p t's course (its pack's title: "Garibaldi"), for a replay's or a race's screens
+ * that know only the descriptor. @return the title, or 0 when the course is not installed here
+ */
+const char* PcNetTrackTitle(const PcRaceTrack* t);
+
+/**
  * The content hash of the track whose engine name is @p engine (round TP's manifest.json writes the same): BLAKE2b-256
  * over its files in /DATA/WORLDS/ the mounts serve: <engine>.JSON, <engine>.SSH (its picture), <engine>_F.BIG,
  * <engine>_R.BIG and <engine>_S.BIG, those there, in the byte order of their names (those file names), each as its

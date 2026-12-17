@@ -251,10 +251,10 @@ void Panel(const PcUiRect& p, float in)
                 3.0f);
     }
     const PcHubMatch& m = PcHubGetMatch();
-    bool hub = m.known && PcHubEnabled();
+    bool hub = m.known && PcHubEnabled() && !gRet.replay;   // (round RW: a replay's course, not the lobby's match)
     const char* track = hub && m.track.title[0] ? m.track.title : PcHubLoadTrackName(d);
     float tx = x + art + (narrow ? 16.0f : 24.0f), tw = p.x + p.w - pad - tx, ty = y + 4.0f;
-    const char* pack = hub && m.track.pack >= 0 ? "Track Packs" : "SSX 3";
+    const char* pack = (hub ? m.track.pack >= 0 : d.track.on != 0) ? "Track Packs" : "SSX 3";
     float cw = PcUiTextWidth(17.0f, pack) + 20.0f;
     PcUiRect chip = {tx, ty, cw, 28.0f};
     PcUiBox(chip, PcUiAlpha(0xD11E1404u, in), PcUiAlpha(0xD11E1404u, in), false, 0.0f, 0, 0.0f);
