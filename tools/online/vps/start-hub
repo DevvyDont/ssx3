@@ -29,6 +29,9 @@
 # `ssx3-ops packs-build` converts the box's discs with the release's converter, release-use points packs/current at
 # that set): --packs /packs/current when it is there; the hub reads its manifests (the lobbies' Track Packs tracks)
 # and each pack race's server mounts its pack read only (SSX3_MOUNTS; the sandbox's --ro). None there: SSX 3's only.
+# Round RP2 (REPLAYS.md 8, OPS.md 19): every match's replay (its input log) is kept 30 days in /replays, the unit's
+# mount of /srv/ssx3/replays (outside the nightly backup; a race server's sandbox can't reach it); the saved ones'
+# copies in state/replays-saved/. No mount (an older unit): the hub's default, state/replays/.
 # Round HB3 (MODES_ONLINE.md 16.6): the backcountry Race's drop-in start is always on (the hub writes "dropin 1"
 # where the race server and every client ride it; no switch to turn it off).
 # The admin's commands: `sudo ssx3-ops admin ...` (the socket state/admin.sock) or `sudo ssx3-ops ctl LINE`.
@@ -46,6 +49,7 @@ set --
 [ "${SSX3_INTERNAL_WRITES:-0}" != 1 ] || set -- "$@" --internal-writes
 [ -z "${SSX3_WEB_UID:-}" ] || set -- "$@" --internal-uid "$SSX3_WEB_UID"
 [ ! -d /packs/current ] || set -- "$@" --packs /packs/current
+[ ! -d /replays ] || set -- "$@" --replays /replays
 exec python3 $R/hub/hub_stub.py --alpha --http "$http" --discord-env "$denv" \
     --race-addr "${SSX3_RACE_ADDR:?hub.env: SSX3_RACE_ADDR (the box public IPv4 address)}" --race-bind 0.0.0.0 \
     --race-ports "${SSX3_RACE_PORTS:-37400-37403}" --max-races "${SSX3_MAX_RACES:-4}" \

@@ -17,7 +17,7 @@ damaged or changed (its sum), from another build, data hash or race tables than 
 refusal), or of another epoch than the run's in the records, or than --epoch.
 
     inputlog_check.py --server EXE --iso ISO (--log FILE | --run ID --records DB [--logs DIR]) [--records DB]
-                      [--epoch ID] [--sandbox race_sandbox.py] [--out DIR] [--keep] [--timeout S]
+                      [--epoch ID] [--sandbox race_sandbox.py] [--out DIR] [--keep] [--timeout S] [--any-build]
     inputlog_check.py --info FILE                     # the header and the frames' summary
     inputlog_check.py --tamper FILE --to NEW [--tick T --slot S --value K=V] [--keep-sum] [--build TEXT --build-id HEX]
                                                       # tests: one command changed, the sum kept or redone; a build
@@ -25,7 +25,9 @@ refusal), or of another epoch than the run's in the records, or than --epoch.
 --log FILE: a kept log (its name, <run_key>.ssx3il, names the race in the records; else --run-key). --run ID: the run's
 kept log, looked up in --records (results.db, read only) and --logs (default: inputlogs/ beside it). --out: the scratch
 folder (default a temp folder, removed after unless --keep): the server's race folder (race.txt, the log's copy,
-server.log). Python's standard library only; run it with -I.
+server.log). --any-build (round RP2: replays_check.py, a saved replay's check at a release): the log re-runs on this
+server whatever its build (SSX3_NET_REPLAY_ANY_BUILD=1; the server still refuses another disc's data), and the
+records' build and epoch are not compared. Python's standard library only; run it with -I.
 """
 import argparse
 import os
@@ -180,6 +182,8 @@ def rerun(a, log_path, head, desc, out):
     pack = os.path.join(os.path.realpath(a.packs), m.group(1).decode()) if m and a.packs else ""
     if pack:
         env["SSX3_MOUNTS"] = pack
+    if getattr(a, "any_build", False):  # round RP2: a replay's release check (replays_check.py)
+        env["SSX3_NET_REPLAY_ANY_BUILD"] = "1"
     exe = os.path.abspath(a.server)
     argv = [exe]
     if a.sandbox:
@@ -292,6 +296,9 @@ def main():
                     "track, mounted read only)")
     ap.add_argument("--out", help="the scratch folder (default: a temp folder, removed unless --keep)")
     ap.add_argument("--keep", action="store_true", help="keep the scratch folder")
+    ap.add_argument("--any-build", action="store_true", help="round RP2 (ssx3-ops replays-check): a log of another "
+                    "build or epoch re-run anyway (SSX3_NET_REPLAY_ANY_BUILD=1 to the race server); the records' "
+                    "build and epoch not compared")
     ap.add_argument("--timeout", type=int, default=0, help="seconds for the re-run (default 180 + 1 per 60 ticks)")
     ap.add_argument("--info", metavar="FILE", help="print FILE's header and frames' summary")
     ap.add_argument("--tamper", metavar="FILE", help="tests: write a changed copy of FILE to --to")
@@ -384,12 +391,14 @@ def check(a):
             raise Refused(f"no race {run_key} in the records")
         cur = db.execute("SELECT id FROM epochs WHERE ended_at IS NULL").fetchone()
         want = a.epoch or (cur[0] if cur else race["epoch"])
-        if head["epoch"] != race["epoch"]:
+        if a.any_build:
+            pass                        # (round RP2: a replay's release check: the simulation, not the epoch)
+        elif head["epoch"] != race["epoch"]:
             raise Refused(f"the log is of epoch {head['epoch']}; the records' race {run_key} of epoch {race['epoch']}")
-        if head["epoch"] != want:
+        elif head["epoch"] != want:
             raise Refused(f"the log is of epoch {head['epoch']}, not the epoch checked ({want}): another epoch's "
                           "simulation; check it with that epoch's release (--epoch)")
-        if race["build"] and race["build"] != head["build"]:
+        elif race["build"] and race["build"] != head["build"]:
             raise Refused(f"the log is from build {head['build']}; the records' race says {race['build']}")
     elif a.epoch and head["epoch"] != a.epoch:
         raise Refused(f"the log is of epoch {head['epoch']}, not {a.epoch}")

@@ -12,6 +12,9 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
     private const string HeatsRace = "race14_37414_20261202-130600";
     private const string AiRace = "race1_37401_20261201-130100";
     private const string DeletedRace = "race15_37415_20261202-131600";
+    private const string SavedReplay = "4CN7SPTU";      // round RP2: the alpha's first Snow Jam's (saved, checked)
+    private const string ChangedReplay = "PZNTJ8ZU";    // the Metro-City tie's (changed on 0.6.1)
+    private const string RemovedReplay = "J2SNSGUB";    // HeatsRace's (removed by a moderator)
 
     /// <summary>The reads, on the hub without writes.</summary>
     internal static readonly Case[] Reads =
@@ -93,6 +96,11 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
         new("listCrashes", "GET", "/i/v1/crashes", 200),
         new("getCrash", "GET", "/i/v1/crashes/20261202-130000_acc1001_1", 200),
         new("getCrash", "GET", "/i/v1/crashes/nope", 404),
+        new("getReplay", "GET", "/i/v1/replays/" + SavedReplay, 200),          // round RP2
+        new("getReplay", "GET", "/i/v1/replays/pznt-j8zu", 200),
+        new("getReplay", "GET", "/i/v1/replays/" + RemovedReplay, 200),
+        new("getReplay", "GET", "/i/v1/replays/ABCDEFGH", 404),
+        new("getReplay", "GET", "/i/v1/replays/nope", 404),
     ];
 
     /// <summary>The writes, in order, on the hub with writes (each changes what the next sees).</summary>
@@ -137,6 +145,11 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
         new("removeAccountRuns", "POST", "/i/v1/accounts/1003/runs/remove", 200, """{"board": "all"}"""),
         new("restoreAccountRuns", "POST", "/i/v1/accounts/1003/runs/restore", 200, """{"board": "race-ara1"}"""),
         new("removeAccountRuns", "POST", "/i/v1/accounts/1003/runs/remove", 404, """{"board": "nope"}"""),
+        new("removeReplay", "POST", "/i/v1/replays/" + ChangedReplay + "/remove", 200),      // round RP2
+        new("removeReplay", "POST", "/i/v1/replays/" + ChangedReplay + "/remove", 200),
+        new("restoreReplay", "POST", "/i/v1/replays/" + ChangedReplay + "/restore", 200),
+        new("restoreReplay", "POST", "/i/v1/replays/" + RemovedReplay + "/restore", 200),
+        new("removeReplay", "POST", "/i/v1/replays/ABCDEFGH/remove", 404),
         new("voidRace", "POST", "/i/v1/races/" + AiRace + "/void", 200),
         new("voidRace", "POST", "/i/v1/races/" + AiRace + "/void", 200, """{"undo": true}"""),
         new("voidRace", "POST", "/i/v1/races/" + AiRace + "/void", 200, """{"account": 1001}"""),

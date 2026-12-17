@@ -2556,8 +2556,8 @@ def adm_help(w, rest):
     return ("commands: status | invite [NOTE] | invites | uninvite NOTE | accounts | kick WHO | ban WHO [REASON] | "
             "unban WHO | delete WHO | revoke WHO|all | expire WHO|all | maintenance MESSAGE | maintenance off | "
             "max-races N | races | end CODE|all | records ... (round LB1: `records help`) | packs [reload] (round "
-            "TO) | social WHO | social clear-requests WHO (round S1)   (WHO: an account id, a rider name or "
-            "discord:ID)")
+            "TO) | social WHO | social clear-requests WHO (round S1) | replays ... (round RP2: `replays help`)   "
+            "(WHO: an account id, a rider name or discord:ID)")
 
 
 def adm_status(w, rest):
@@ -2647,6 +2647,7 @@ def account_delete(acc):
             with RECORDS.mu, RECORDS.tx():
                 for t in ("xp_events", "levels", "unlocks", "ratings", "penalties", "rating_events"):
                     RECORDS.db.execute(f"DELETE FROM {t} WHERE account_id = ?", (acc.id,))
+            replays_forget(acc.id)              # round RP2: its replay saves (its rides stay)
         except Exception as e:
             log(f"admin: account {acc.id}: records: {type(e).__name__}: {e}")
     log(f"admin: account {acc.id} deleted")
@@ -3472,6 +3473,7 @@ class Race:
         self.board, self.board_why = board_of(self)
         self.heats_done, self.recorded, self.in_records = set(), set(), False
         self.keep_runs = set()                  # round L4: its runs that entered a top 10 (their input log is kept)
+        self.replay = None                      # round RP2: its replay's code (race.results' `replay`)
         self.key = os.urandom(32)
         self.started = time.time()              # round LB2: the internal API's live races
         self.state = "allocating"
@@ -3775,6 +3777,7 @@ class Race:
         except OSError:
             pass
         self.keep_inputlog()                    # round L4: the race server's input log, once it has written it
+        self.keep_replay()                      # round RP2: and the replay's copy of it
 
     def end_by_host(self):
         """Round OL1b: the host's End match: the race server's end command (round OL1a's: the line `end` in its
@@ -3963,6 +3966,9 @@ class Race:
                         "outcome": outcome, "riders": rows, "event": self.event, "rules": self.rules}
         if outcome == "failed" and getattr(self, "refusal", ""):
             self.results["reason"] = self.refusal       # round SJ: why it did not start, in the player's words
+        # round RP2 (REPLAYS.md 4.1, 8): the match's replay code (its log comes at the server's exit: keep_replay)
+        self.replay = None if failed else replay_reserve(self, outcome)
+        self.results["replay"] = self.replay
         mr = self.match_result(self.log_text()) if rows else None
         if mr is not None:
             # round OL1a: the match's rules and how it ended (the host's end: the results so far)
@@ -4200,6 +4206,16 @@ class Race:
         except Exception as e:                  # (the records never stop a race or its results)
             log(f"race {self.id}: records: the input log: {type(e).__name__}: {e}")
 
+    def keep_replay(self):
+        """Round RP2 (REPLAYS.md 8): the race server's input log (written at its exit) becomes the replay of the code
+        race.results gave (replay_keep: the header and sum, the cap, the copy). Never raises."""
+        if not self.replay or not replays_on():
+            return
+        try:
+            replay_keep(self.replay, os.path.join(self.dir, INPUTLOG_NAME), f"race {self.id}")
+        except Exception as e:                  # (a replay never stops a race or its results)
+            log(f"race {self.id}: replays: {type(e).__name__}: {e}")
+
     def vote_json(self):
         voters = len(self.humans)
         return {"open": self.vote_open, "yes": len(self.votes), "needed": voters // 2 + 1, "voters": voters,
@@ -4313,7 +4329,8 @@ COURSE_TITLES = ("Snow Jam", "Metro-City", "Ruthless Ridge", "Intimidator", "Gra
                  "Perpendiculous", "Happiness", "Ruthless", "The Throne")
 TIME_EVENTS = ("race", "peakrace")      # boards of the finish time (ms, lower is better); the others: score, higher
 DELETED_RIDER = "Deleted rider"         # a deleted account's runs stay, under this name (the user, 2026-12-10)
-RECORDS_SCHEMA = 3                      # round L4: runs.input_log, the table input_logs; round R1: levels and ranks
+RECORDS_SCHEMA = 4                      # round L4: runs.input_log, the table input_logs; round R1: levels and ranks;
+                                        # round RP2: replays, replay_saves, replay_builds
 RECORDS = None                          # the open Records (main; the self-test's own)
 HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
 HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
@@ -4322,6 +4339,9 @@ BUILD_LINE_RE = re.compile(r"^\[build\] (.*?), build id (\S+)", re.M)
 INPUTLOG_NAME = "inputs.ssx3il"         # round L4: the race server's input log in its runs/ folder (pc/net/inputlog.h)
 # round LE: a run row's race format (races.format, the same file since LB1: derived, no schema change; run_format)
 RUN_FORMAT_SQL = "(SELECT races.format FROM races WHERE races.run_key = {0}.run_key) AS race_format"
+# round RP2: a row's race's replay code (a log in, not removed; the sweep drops expired ones), or NULL
+REPLAY_SQL = ("(SELECT replays.code FROM replays WHERE replays.run_key = {0}.run_key AND replays.file IS NOT NULL AND "
+              "replays.removed_at IS NULL) AS replay")
 
 
 def fnv64(data, h=0xCBF29CE484222325):
@@ -4333,7 +4353,9 @@ def fnv64(data, h=0xCBF29CE484222325):
 
 def inputlog_header(path):
     """Round L4: an input log's header (pc/net/inputlog.h) as a dict of its lines' values ("finish": the crossings'
-    tuples; "bytes": the file's size), its payload's size and sum checked. @return (dict, "") or (None, why)"""
+    tuples; "bytes": the file's size), its payload's size and sum checked. Round RP2: versions 1 and 2 (round RP1:
+    version 2's header lines "hash_version H M" and "motion N", its N motion hashes after the state hashes, in the
+    payload and its sum). @return (dict, "") or (None, why)"""
     try:
         with open(path, "rb") as f:
             data = f.read()
@@ -4349,8 +4371,13 @@ def inputlog_header(path):
             head["finish"].append(tuple(int(x) for x in v.split()))
         else:
             head[k] = v
+    version = (head.get("ssx3inputlog") or "").split()[0] if head.get("ssx3inputlog") else ""
+    if version not in ("1", "2"):
+        return None, f"an input log of version {version or '?'} (this hub reads versions 1 and 2)"
     try:
-        n, total = int(head["desc"]) + int(head["frames"]) + 8 * int(head["hashes"]), int(head["sum"], 16)
+        motion = int(head.get("motion", "0")) if version == "2" else 0
+        n = int(head["desc"]) + int(head["frames"]) + 8 * (int(head["hashes"]) + motion)
+        total = int(head["sum"], 16)
     except (KeyError, ValueError):
         return None, "its header is incomplete"
     payload = data[end + 3:]
@@ -4642,6 +4669,26 @@ class Records:
         GROUP BY rr.account_id, r.pack, r.location, r.engine, r.event;
     """
 
+    # round RP2 (REPLAYS.md 8, schema 4): a code per match with a log (its file in the replays folder), the riders'
+    # saves, the release checks' verdicts (ssx3-ops replays-check). IF NOT EXISTS: a schema-3 file gains them on open.
+    SCHEMA_4 = """
+    CREATE TABLE IF NOT EXISTS replays (code TEXT PRIMARY KEY, run_key TEXT NOT NULL UNIQUE, file TEXT, bytes INTEGER,
+        sha256 TEXT, build TEXT, build_id TEXT, data_hash TEXT, tables_hash TEXT, track_hash TEXT, ticks INTEGER,
+        heats INTEGER, version INTEGER, created_at REAL NOT NULL, expires_at REAL NOT NULL, removed_at REAL,
+        removed_by TEXT, removed_reason TEXT);
+    CREATE INDEX IF NOT EXISTS replays_expires ON replays (expires_at);
+    CREATE TABLE IF NOT EXISTS replay_saves (code TEXT NOT NULL, account_id INTEGER NOT NULL, saved_at REAL NOT NULL,
+        PRIMARY KEY (code, account_id));
+    CREATE INDEX IF NOT EXISTS replay_saves_account ON replay_saves (account_id, saved_at);
+    CREATE TABLE IF NOT EXISTS replay_builds (code TEXT NOT NULL, build TEXT NOT NULL, result TEXT NOT NULL,
+        first_bad_tick INTEGER, detail TEXT, checked_at REAL NOT NULL, PRIMARY KEY (code, build));
+    """
+
+    def replay_sql(self, table):
+        """REPLAY_SQL on TABLE, or NULL AS replay on a file without the replays table (--records-dump of an older
+        file)."""
+        return REPLAY_SQL.format(table) if self.replays else "NULL AS replay"
+
     def migrate_ur(self):
         """Round UR (RANKED.md 19; schema 3 before its first deployment): rating_events gains `heat` (a heats series
         rates each heat: UNIQUE (run_key, heat, account_id)), and v2's ladder `showoff` is `trick`. Idempotent."""
@@ -4704,6 +4751,7 @@ class Records:
             self.db.row_factory = sqlite3.Row
             row = self.db.execute("SELECT id FROM epochs WHERE ended_at IS NULL").fetchone()
             self.epoch = row[0] if row else epoch
+            self.replays = self.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'replays'").fetchone() is not None
             return
         self.db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
         self.db.row_factory = sqlite3.Row
@@ -4729,6 +4777,11 @@ class Records:
             self.db.executescript(self.SCHEMA_3)
             if old and added:
                 log(f"records: schema 2 -> 3 (round R1: levels, XP, ranks' tables; {len(added)} columns)")
+            had4 = self.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'replays'").fetchone() is not None
+            self.db.executescript(self.SCHEMA_4)   # round RP2: schema 3 -> 4 (REPLAYS.md 8)
+            self.replays = True
+            if old and not had4:
+                log("records: schema 3 -> 4 (round RP2: replays, replay_saves, replay_builds)")
             self.migrate_ur()
             self.migrate_lm()                   # round LM: the ladder trick is freestyle
         with self.mu, self.tx():
@@ -4893,6 +4946,7 @@ class Records:
         """BOARD's ranked rows in EPOCH (each account's best; RANK: one value, one rank), in the board's order."""
         with self.mu:
             return self.db.execute("SELECT *, RANK() OVER (ORDER BY sv) AS rank, " + RUN_FORMAT_SQL.format("bests")
+                                   + ", " + self.replay_sql("bests")
                                    + " FROM bests WHERE board = ? AND epoch = ? ORDER BY sv, at, id",
                                    (board, epoch)).fetchall()
 
@@ -4903,7 +4957,8 @@ class Records:
         with self.mu:
             for r in self.db.execute("SELECT * FROM (SELECT *, RANK() OVER (PARTITION BY board ORDER BY sv) AS rank, "
                                      "ROW_NUMBER() OVER (PARTITION BY board ORDER BY sv, at, id) AS place, "
-                                     + RUN_FORMAT_SQL.format("bests") + " FROM bests WHERE epoch = ?) WHERE place <= ? "
+                                     + RUN_FORMAT_SQL.format("bests") + ", " + self.replay_sql("bests")
+                                     + " FROM bests WHERE epoch = ?) WHERE place <= ? "
                                      "ORDER BY board, place", (epoch, n)):
                 out.setdefault(r["board"], []).append(r)
         return out
@@ -4943,8 +4998,9 @@ class Records:
 
     def account_bests(self, account_id, epoch):
         with self.mu:
-            return self.db.execute("SELECT *, " + RUN_FORMAT_SQL.format("bests") + " FROM bests WHERE account_id = ? "
-                                   "AND epoch = ? ORDER BY board", (account_id, epoch)).fetchall()
+            return self.db.execute("SELECT *, " + RUN_FORMAT_SQL.format("bests") + ", " + self.replay_sql("bests")
+                                   + " FROM bests WHERE account_id = ? AND epoch = ? ORDER BY board",
+                                   (account_id, epoch)).fetchall()
 
     # ---- round LB2: the race reads and the moderation's lists (the internal API: HUB.md section 40) -----------------
 
@@ -4973,12 +5029,13 @@ class Records:
             where.append("(started_at < ? OR (started_at = ? AND run_key < ?))")
             args += [after[0], after[0], after[1]]
         with self.mu:
-            return self.db.execute(f"SELECT * FROM races WHERE {' AND '.join(where)} ORDER BY started_at DESC, "
-                                   "run_key DESC LIMIT ?", args + [limit + 1]).fetchall()
+            return self.db.execute(f"SELECT *, {self.replay_sql('races')} FROM races WHERE {' AND '.join(where)} "
+                                   "ORDER BY started_at DESC, run_key DESC LIMIT ?", args + [limit + 1]).fetchall()
 
     def race_one(self, run_key):
         with self.mu:
-            return self.db.execute("SELECT * FROM races WHERE run_key = ?", (run_key,)).fetchone()
+            return self.db.execute(f"SELECT *, {self.replay_sql('races')} FROM races WHERE run_key = ?",
+                                   (run_key,)).fetchone()
 
     def race_riders(self, run_keys):
         """Every rider (AI and DNF too) of the races RUN_KEYS. @return {run_key: [rows in slot order]}"""
@@ -5178,6 +5235,8 @@ def row_json(r, viewer=None, admin=False):
            "epoch": r["epoch"], "run_key": r["run_key"], "heat": r["heat"],
            "format": run_format(r["board"], r["race_format"] if "race_format" in r.keys() else None),
            "you": viewer is not None and r["account_id"] == viewer}
+    if "replay" in r.keys():                    # round RP2: its race's replay code (null: none, removed or expired)
+        out["replay"] = r["replay"]
     if admin:
         out.update({"account_id": r["account_id"], "name_at_time": r["name_at_time"],
                     "removed": None if r["removed_at"] is None else {"at": iso(r["removed_at"]), "by": r["removed_by"],
@@ -5394,6 +5453,694 @@ def records_dump(board=None):
             print(f"  {r['rank']:>3}. {r['name']:<12} {r['character_name']:<8} {v:>12}  {r['at']}  {r['run_key']} "
                   f"heat {r['heat']}" + ("  1v1" if r["format"] == "showoff" else ""))
     return 0
+
+
+# ---- round RP2 (notes/online/REPLAYS.md 4, 8, 9): replays, every match's input log under a code -------------------
+# A replay is the race server's input log (round L4's, LEADERBOARDS.md 12.1) that the game re-simulates (round RP1's
+# viewer). Every match whose race server writes a log gets a code at its end (race.results' `replay`; Free Ride none:
+# Q-RY3); the log is copied into the replays folder (--replays: the box's /srv/ssx3/replays, outside the nightly
+# backup) at the server's exit. Kept 30 days (Q-RY1); a rider's save (any rider of the match, 20 each: Q-RY5) keeps it
+# while the current release still plays it (ssx3-ops replays-check at each release writes replay_builds) and copies
+# it into the state folder (replays-saved/, in the backup). The cap (--replays-cap MB) drops the oldest unsaved first.
+# Names come from the results when it is viewed, never from the file (4.3). A code is 8 of CODE_CHARS (about 40 bits,
+# random); by-code lookups are limited per account and per address (4.4); an unknown, expired or removed code answers
+# 404 alike. The records' lock is never held while LOCK is taken (their rule): the API reads outside LOCK.
+
+REPLAY_DAYS = 30                        # every match's replay is kept 30 days (Q-RY1)
+REPLAY_SAVES_MAX = 20                   # saved replays per rider (Q-RY5)
+REPLAY_CODE_LEN = 8                     # shown ABCD-EFGH; typed in any case, with or without the dash
+REPLAY_CODE_RE = re.compile(f"[{CODE_CHARS}]{{{REPLAY_CODE_LEN}}}")
+REPLAY_OUTCOMES = ("finished", "ended", "crashed")      # (a crashed server's: only with a log already written)
+REPLAY_LOOKUPS, REPLAY_WINDOW, REPLAY_LOCKOUT = 30, 60.0, 600.0     # 30 a minute, then 10 minutes locked (4.4)
+REPLAY_PENDING_S = 600.0                # a code whose log never came (the hub stopped before the exit) goes then
+REPLAY_SWEEP_S = 600.0                  # the expiry's sweep, every 10 minutes (and at the start)
+REPLAY_RESULTS = ("plays", "changed")   # replay_builds.result (ssx3-ops replays-check: replays_check.py)
+REPLAY_RNG = secrets.SystemRandom()     # the codes' (the fixture's: a seeded random.Random, the same codes each run)
+REPLAY_TRACK_RE = re.compile(rb"^track \S+ \S+ \S+ ([0-9A-Fa-f]+)", re.M)
+REPLAY_GONE = "No replay with that code."
+
+
+def replays_dir():
+    """Where the replays are: --replays DIR (default replays/ beside --state); None with --replays off or no --state
+    (no replays: race.results' `replay` null, /v1/replays 503 replays_off)."""
+    d = getattr(ARGS, "replays", None)
+    if d == "off":
+        return None
+    if d:
+        return os.path.abspath(d)
+    return os.path.join(os.path.dirname(os.path.abspath(ARGS.state)), "replays") if ARGS.state else None
+
+
+def replays_saved_dir():
+    """The saved replays' copies: replays-saved/ beside --state (in the nightly backup), or None."""
+    if getattr(ARGS, "replays", None) == "off" or not ARGS.state:
+        return None
+    return os.path.join(os.path.dirname(os.path.abspath(ARGS.state)), "replays-saved")
+
+
+def replays_on():
+    return RECORDS is not None and not getattr(RECORDS, "readonly", False) and getattr(RECORDS, "replays", False) \
+        and replays_dir() is not None
+
+
+def replay_code(text):
+    """A typed code (any case; dashes and spaces anywhere) as it is stored, or "" when it can't be one."""
+    c = re.sub(r"[\s-]", "", str(text or "")).upper()
+    return c if REPLAY_CODE_RE.fullmatch(c) else ""
+
+
+def replay_shown(code):
+    """A code as people read it: ABCD-EFGH."""
+    return f"{code[:4]}-{code[4:]}" if code and len(code) == REPLAY_CODE_LEN else code
+
+
+def replay_current_build():
+    """The current release's build: --builds' first (the 426's `need`); "" when any build is accepted."""
+    return ARGS.builds.split(",")[0] if ARGS.builds and ARGS.builds != "*" else ""
+
+
+def build_version(bid):
+    """A build id's version: "0.9.2" of 0.9.2-alpha+1d90eebd (any other id as it is)."""
+    m = BUILD_RE.fullmatch(bid or "")
+    return m.group(1) if m else (bid or "")
+
+
+def write_private(path, data):
+    """DATA into PATH, 0600, through PATH.tmp (a reader never sees half a file)."""
+    tmp = path + ".tmp"
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+        f.write(data)
+    os.replace(tmp, path)
+
+
+def replay_new(run_key, now=None):
+    """A code for RUN_KEY's replay (its row, the log to come: file NULL), or the code it has. @return the code"""
+    import sqlite3
+    now = time.time() if now is None else now
+    with RECORDS.mu:
+        old = RECORDS.db.execute("SELECT code FROM replays WHERE run_key = ?", (run_key,)).fetchone()
+    if old is not None:
+        return old[0]
+    for _ in range(16):
+        code = "".join(REPLAY_RNG.choice(CODE_CHARS) for _ in range(REPLAY_CODE_LEN))
+        try:
+            with RECORDS.mu, RECORDS.tx():
+                RECORDS.db.execute("INSERT INTO replays (code, run_key, created_at, expires_at) VALUES (?, ?, ?, ?)",
+                                   (code, run_key, now, now + REPLAY_DAYS * 86400.0))
+            return code
+        except sqlite3.IntegrityError:          # (a code taken: about one in 10^8 at the alpha's numbers)
+            continue
+    return None
+
+
+def replay_reserve(race, outcome):
+    """Race.finish: RACE's replay code for race.results (Q-RY3: a match that finished or was ended, or crashed after
+    its server wrote a log; never Free Ride, a failed start or a called-off race). Never raises. @return code or None"""
+    try:
+        if not replays_on() or race.event == "freeride" or outcome not in REPLAY_OUTCOMES:
+            return None
+        if outcome == "crashed" and not os.path.isfile(os.path.join(race.dir, INPUTLOG_NAME)):
+            return None
+        return replay_new(race.run_key)
+    except Exception as e:                      # (a replay never stops a race or its results)
+        log(f"race {race.id}: replays: {type(e).__name__}: {e}")
+        return None
+
+
+def replay_drop(codes):
+    """Replays CODES go: their rows, saves and checks, their files and saved copies."""
+    codes = list(codes)
+    files = []
+    for k in range(0, len(codes), 400):
+        part = codes[k:k + 400]
+        q = ", ".join("?" * len(part))
+        with RECORDS.mu, RECORDS.tx():
+            files += [r[0] for r in RECORDS.db.execute(f"SELECT file FROM replays WHERE code IN ({q}) AND file IS NOT "
+                                                       "NULL", part)]
+            for t in ("replay_saves", "replay_builds", "replays"):
+                RECORDS.db.execute(f"DELETE FROM {t} WHERE code IN ({q})", part)
+    for f in files:
+        for d in (replays_dir(), replays_saved_dir()):
+            if d:
+                try:
+                    os.remove(os.path.join(d, f))
+                except OSError:
+                    pass
+
+
+def replays_total():
+    """(replays with a file, their bytes) in the replays folder (the cap's measure)."""
+    with RECORDS.mu:
+        return tuple(RECORDS.db.execute("SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM replays WHERE file IS NOT "
+                                        "NULL").fetchone())
+
+
+def replays_make_room(need, who):
+    """The cap (--replays-cap MB): room for NEED more bytes, made by dropping unsaved replays (a removed one counts as
+    unsaved), oldest first. @return True when there is room"""
+    cap = int(ARGS.replays_cap * 1048576)
+    n, total = replays_total()
+    if total + need <= cap:
+        return True
+    with RECORDS.mu:
+        spare = RECORDS.db.execute("SELECT code, bytes FROM replays r WHERE file IS NOT NULL AND (removed_at IS NOT "
+                                   "NULL OR NOT EXISTS (SELECT 1 FROM replay_saves s WHERE s.code = r.code)) ORDER BY "
+                                   "created_at, code").fetchall()
+    drop, freed = [], 0
+    for code, size in spare:
+        if total - freed + need <= cap:
+            break
+        drop.append(code)
+        freed += size or 0
+    if drop:
+        replay_drop(drop)
+        log(f"{who}: replays over the cap ({ARGS.replays_cap:g} MB): {len(drop)} unsaved replay(s) dropped, oldest "
+            f"first ({freed:,} bytes)")
+    if total - freed + need <= cap:
+        return True
+    log(f"{who}: replays at the cap ({ARGS.replays_cap:g} MB, {n - len(drop)} replays, {total - freed:,} bytes), every "
+        "one saved: this replay is not kept (raise --replays-cap)")
+    return False
+
+
+def replay_copy_saved(file):
+    """A saved replay's copy in replays-saved/ (the backup's), from the replays folder (once)."""
+    sd, d = replays_saved_dir(), replays_dir()
+    if not sd or not d or not file:
+        return
+    dst = os.path.join(sd, file)
+    if os.path.isfile(dst):
+        return
+    try:
+        with open(os.path.join(d, file), "rb") as f:
+            data = f.read()
+        os.makedirs(sd, mode=0o700, exist_ok=True)
+        write_private(dst, data)
+    except OSError as e:
+        log(f"replays: the saved copy of {file}: {e.strerror}")
+
+
+def replay_keep(code, src, who):
+    """The race server's exit: its input log SRC becomes replay CODE's file: the header and sum checked
+    (inputlog_header: versions 1 and 2), room made under the cap, copied 0600 through a .tmp as <run_key>.ssx3il, its
+    facts recorded (sha256, build, hashes, the Track Packs course's content hash, ticks, heats); a saved one's copy
+    made. A missing or damaged log, or no room: the code is dropped (logged). @return the file, or None"""
+    d = replays_dir()
+    with RECORDS.mu:
+        rp = RECORDS.db.execute("SELECT * FROM replays WHERE code = ?", (code,)).fetchone()
+    if rp is None or d is None:
+        return None
+    head, why = inputlog_header(src)
+    if head is None:
+        replay_drop([code])
+        log(f"{who}: replay {replay_shown(code)}: the race server's input log is not kept ({why}): the code is "
+            "dropped")
+        return None
+    with open(src, "rb") as f:
+        data = f.read()
+    if not replays_make_room(len(data), who):
+        replay_drop([code])
+        return None
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    file = f"{rp['run_key']}.ssx3il"
+    write_private(os.path.join(d, file), data)
+    start = data.find(b"\n.\n") + 3
+    m = REPLAY_TRACK_RE.search(data[start:start + int(head.get("desc", "0") or 0)])
+    version = int(head.get("ssx3inputlog", "1").split()[0] or 1)
+    with RECORDS.mu, RECORDS.tx():
+        RECORDS.db.execute("UPDATE replays SET file = ?, bytes = ?, sha256 = ?, build = ?, build_id = ?, data_hash = ?, "
+                           "tables_hash = ?, track_hash = ?, ticks = ?, heats = ?, version = ? WHERE code = ?",
+                           (file, len(data), hashlib.sha256(data).hexdigest(), head.get("build", ""),
+                            head.get("build_id", ""), head.get("data", ""), head.get("tables", ""),
+                            m.group(1).decode().lower() if m else None, int(head.get("ticks", "0") or 0),
+                            int((head.get("heats", "0") or "0").split()[0]), version, code))
+        saved = RECORDS.db.execute("SELECT 1 FROM replay_saves WHERE code = ? LIMIT 1", (code,)).fetchone()
+    if saved:
+        replay_copy_saved(file)
+    log(f"{who}: replay {replay_shown(code)}: {file}, {len(data):,} bytes, {head.get('ticks', '?')} ticks of "
+        f"{head.get('slots', '?')} human slot(s), build {head.get('build', '?')}")
+    return file
+
+
+def replay_dicts(rows):
+    return {r["build"]: dict(r) for r in rows}
+
+
+def replay_alive(rp, saves, checks, now=None):
+    """Whether replay RP answers by its code: its log came (or is due: REPLAY_PENDING_S), not removed, and within its
+    30 days, or past them kept by a save while the current release still plays it (not "changed" there)."""
+    now = time.time() if now is None else now
+    if rp["removed_at"] is not None:
+        return False
+    if rp["file"] is None and rp["created_at"] < now - REPLAY_PENDING_S:
+        return False
+    if rp["expires_at"] > now:
+        return True
+    return bool(saves) and (checks.get(replay_current_build()) or {}).get("result") != "changed"
+
+
+def replay_plays(rp, build, checks):
+    """Whether replay RP plays on BUILD (the caller's): (plays, changed_in, first_bad_tick). True: made on BUILD, or
+    the release check found it plays there; False: the check found the race changed (changed_in: BUILD's version);
+    None: not checked there (the game checks as it plays: REPLAYS.md 3.2 b)."""
+    if not build:
+        return None, None, None
+    if rp["build"] and rp["build"] == build:
+        return True, None, None
+    c = checks.get(build)
+    if c is None:
+        return None, None, None
+    if c["result"] == "plays":
+        return True, None, None
+    return False, build_version(build), c["first_bad_tick"]
+
+
+def replay_lookup(code, admin=False):
+    """Replay CODE: (row, its race's row, its riders, the accounts that saved it, its checks {build: dict}), or None
+    when it answers 404 (unknown, expired, removed, no race; ADMIN: removed and expired ones too, while their row
+    lasts)."""
+    if not code:
+        return None
+    with RECORDS.mu:
+        db = RECORDS.db
+        rp = db.execute("SELECT * FROM replays WHERE code = ?", (code,)).fetchone()
+        if rp is None:
+            return None
+        race = db.execute("SELECT * FROM races WHERE run_key = ?", (rp["run_key"],)).fetchone()
+        riders = db.execute("SELECT * FROM race_riders WHERE run_key = ? ORDER BY slot", (rp["run_key"],)).fetchall()
+        saves = [r[0] for r in db.execute("SELECT account_id FROM replay_saves WHERE code = ? ORDER BY saved_at",
+                                          (code,))]
+        checks = replay_dicts(db.execute("SELECT * FROM replay_builds WHERE code = ?", (code,)))
+    if race is None or (not admin and not replay_alive(rp, saves, checks)):
+        return None
+    return rp, race, riders, saves, checks
+
+
+def replay_value(event, r):
+    """A rider's result as the results show it: a race's finish time in ms (a heats match's total), a trick event's
+    points (a match's total); None without one."""
+    if event in TIME_EVENTS:
+        v = r["match_total"] if r["match_total"] is not None and r["match_total"] > 0 else r["time_ms"]
+        return v if r["finished"] and v is not None and v > 0 else None
+    v = r["match_total"] if r["match_total"] is not None else r["score"]
+    return v if v is not None and v >= 0 else None
+
+
+def replay_json(got, viewer=None, build=""):
+    """GET /v1/replays/{code}'s object (GOT: replay_lookup's): the match (track, the Track Packs course's content
+    hash, event, format, heats, when), its riders as the results name them (rider_shown: today's name, "Deleted rider";
+    an AI rider by its character: 4.3; never the file's), whether it plays on BUILD (the caller's: replay_plays), the
+    log's size and sha256 (`ready` false until the race server's exit), its expiry (`kept`: a save keeps it past it),
+    VIEWER's save and whether VIEWER may save it (a rider of the match). Never an account id."""
+    rp, race, riders, saves, checks = got
+    ev = race["event"] or ""
+    plays, changed, tick = replay_plays(rp, build, checks)
+    rows = []
+    for r in riders:
+        ch = r["character"] if r["character"] is not None else -1
+        if r["account_id"] is None:
+            name, deleted, ai = (NAMES[ch] if 0 <= ch < len(NAMES) else "AI rider"), False, True
+        else:
+            (name, deleted), ai = rider_shown(r["account_id"], r["name_at_time"]), False
+        rows.append({"slot": r["slot"], "name": name, "deleted": deleted, "ai": ai, "character": ch,
+                     "character_name": NAMES[ch] if 0 <= ch < len(NAMES) else "", "place": r["place"],
+                     "value": replay_value(ev, r), "finished": bool(r["finished"]), "dnf": bool(r["dnf"]),
+                     "auto": bool(r["auto"]), "you": viewer is not None and r["account_id"] == viewer})
+    return {"code": rp["code"], "run_key": rp["run_key"], "track": track_json(race),
+            "track_hash": rp["track_hash"] or None, "event": ev, "event_name": EVENT_NAMES.get(ev, ev),
+            "format": race["format"] or "", "heats": race["heats"], "at": iso(race["started_at"]),
+            "ended_at": iso(race["ended_at"]), "kind": "time_ms" if ev in TIME_EVENTS else "score", "riders": rows,
+            "build": rp["build"] or "", "build_label": build_label(rp["build"]) if rp["build"] else "",
+            "plays": plays, "changed_in": changed, "changed_tick": tick, "ready": rp["file"] is not None,
+            "bytes": rp["bytes"], "sha256": rp["sha256"], "ticks": rp["ticks"], "expires_at": iso(rp["expires_at"]),
+            "kept": bool(saves) and replay_alive(dict(rp, expires_at=0.0), saves, checks),
+            "saved": viewer is not None and viewer in saves,
+            "can_save": viewer is not None and any(r["account_id"] == viewer for r in riders)}
+
+
+def replay_admin_json(got):
+    """The internal API's replay (a moderator's view; GOT: replay_lookup(admin=True)'s): its state (saving: the log
+    to come; ready; removed), the file's facts, its saves' count, whether a save keeps it, whether the current release
+    plays it, the removal and every release check."""
+    rp, race, riders, saves, checks = got
+    plays, changed, tick = replay_plays(rp, replay_current_build(), checks)
+    return {"code": rp["code"], "run_key": rp["run_key"],
+            "state": "removed" if rp["removed_at"] is not None else "saving" if rp["file"] is None else "ready",
+            "bytes": rp["bytes"], "sha256": rp["sha256"], "build": rp["build"] or "",
+            "build_label": build_label(rp["build"]) if rp["build"] else "", "ticks": rp["ticks"],
+            "heats": rp["heats"], "created_at": iso(rp["created_at"]), "expires_at": iso(rp["expires_at"]),
+            "saves": len(saves), "kept": bool(saves) and replay_alive(dict(rp, expires_at=0.0), saves, checks),
+            "plays": plays, "changed_in": changed, "changed_tick": tick,
+            "removed": None if rp["removed_at"] is None else {"at": iso(rp["removed_at"]), "by": rp["removed_by"],
+                                                              "reason": rp["removed_reason"]},
+            "checks": [{"build": c["build"], "build_label": build_label(c["build"]), "result": c["result"],
+                        "first_bad_tick": c["first_bad_tick"], "detail": c["detail"] or "",
+                        "checked_at": iso(c["checked_at"])} for c in sorted(checks.values(),
+                                                                             key=lambda c: (c["checked_at"], c["build"]))]}
+
+
+def replay_admin_of_run(run_key):
+    """RUN_KEY's replay as replay_admin_json gives it (any state), or None."""
+    if not replays_on():
+        return None
+    with RECORDS.mu:
+        r = RECORDS.db.execute("SELECT code FROM replays WHERE run_key = ?", (run_key,)).fetchone()
+    got = replay_lookup(r[0], admin=True) if r else None
+    return replay_admin_json(got) if got else None
+
+
+def replay_codes(run_keys):
+    """The live replay codes of RUN_KEYS (a log in, not removed): {run_key: code}."""
+    if not run_keys or not replays_on():
+        return {}
+    out = {}
+    with RECORDS.mu:
+        for k in range(0, len(run_keys), 400):
+            part = list(run_keys[k:k + 400])
+            out.update({r[0]: r[1] for r in RECORDS.db.execute(
+                f"SELECT run_key, code FROM replays WHERE file IS NOT NULL AND removed_at IS NULL AND run_key IN "
+                f"({', '.join('?' * len(part))})", part)})
+    return out
+
+
+def replay_summaries(rows, checks, viewer, build, saved_codes):
+    """GET /v1/me/replays' items (ROWS: replays_mine's), the alive ones only."""
+    out = []
+    for r in rows:
+        ck = checks.get(r["code"], {})
+        rp = {"code": r["code"], "build": r["rbuild"], "file": r["file"], "removed_at": r["removed_at"],
+              "created_at": r["created_at"], "expires_at": r["expires_at"]}
+        saves = [viewer] if r["code"] in saved_codes or r["any_saved"] else []
+        if not replay_alive(rp, saves, ck):
+            continue
+        plays, changed, _ = replay_plays(rp, build, ck)
+        ev = r["event"] or ""
+        out.append({"code": r["code"], "run_key": r["run_key"], "track": track_json(r), "event": ev,
+                    "event_name": EVENT_NAMES.get(ev, ev), "format": r["format"] or "", "heats": r["heats"],
+                    "at": iso(r["started_at"]), "place": r["place"],
+                    "value": replay_value(ev, r) if r["place"] is not None else None,
+                    "kind": "time_ms" if ev in TIME_EVENTS else "score", "plays": plays, "changed_in": changed,
+                    "ready": r["file"] is not None, "saved": r["code"] in saved_codes,
+                    "expires_at": iso(r["expires_at"]),
+                    "kept": bool(saves) and replay_alive(dict(rp, expires_at=0.0), saves, ck)})
+    return out
+
+
+def replays_mine(account_id, build, recent=20):
+    """GET /v1/me/replays: ACCOUNT_ID's matches with a replay (its last RECENT, newest first) and its saved replays
+    (newest save first), each with whether it plays on BUILD. Read outside LOCK. @return the reply object"""
+    cols = ("rp.code, rp.run_key, rp.file, rp.build AS rbuild, rp.removed_at, rp.created_at, rp.expires_at, r.pack, "
+            "r.location, r.engine, r.title, r.type, r.event, r.format, r.heats, r.started_at, rr.place, rr.finished, "
+            "rr.time_ms, rr.score, rr.match_total, EXISTS (SELECT 1 FROM replay_saves x WHERE x.code = rp.code) AS "
+            "any_saved")
+    with RECORDS.mu:
+        db = RECORDS.db
+        mine = [r[0] for r in db.execute("SELECT code FROM replay_saves WHERE account_id = ?", (account_id,))]
+        rec = db.execute(f"SELECT {cols} FROM race_riders rr JOIN races r ON r.run_key = rr.run_key JOIN replays rp ON "
+                         "rp.run_key = rr.run_key WHERE rr.account_id = ? AND rp.removed_at IS NULL ORDER BY "
+                         "r.started_at DESC, rp.run_key DESC LIMIT ?", (account_id, recent * 2)).fetchall()
+        sav = db.execute(f"SELECT {cols} FROM replay_saves s JOIN replays rp ON rp.code = s.code JOIN races r ON "
+                         "r.run_key = rp.run_key LEFT JOIN race_riders rr ON rr.run_key = rp.run_key AND "
+                         "rr.account_id = s.account_id WHERE s.account_id = ? AND rp.removed_at IS NULL ORDER BY "
+                         "s.saved_at DESC, s.code", (account_id,)).fetchall()
+        codes = list({r["code"] for r in list(rec) + list(sav)})
+        checks = {}
+        for k in range(0, len(codes), 400):
+            part = codes[k:k + 400]
+            for c in db.execute(f"SELECT * FROM replay_builds WHERE code IN ({', '.join('?' * len(part))})", part):
+                checks.setdefault(c["code"], {})[c["build"]] = dict(c)
+    mine = set(mine)
+    return {"recent": replay_summaries(rec, checks, account_id, build, mine)[:recent],
+            "saved": replay_summaries(sav, checks, account_id, build, mine), "saved_max": REPLAY_SAVES_MAX}
+
+
+def replay_save(acc, code, on):
+    """PUT (ON) / DELETE /v1/replays/{code}/save: ACC saves or unsaves replay CODE. Only a rider of the match saves
+    (403 not_a_rider), at most REPLAY_SAVES_MAX (409 save_limit); either is idempotent (changed false). A save
+    copies the log into replays-saved/; the last unsave removes that copy. @return (changed, the lookup after)"""
+    got = replay_lookup(code)
+    if got is None:
+        raise Fail(404, "not_found", REPLAY_GONE)
+    rp, race, riders, saves, _ = got
+    if on and acc.id not in saves:
+        if not any(r["account_id"] == acc.id for r in riders):
+            raise Fail(403, "not_a_rider", "Only the match's riders can save it.")
+        with RECORDS.mu:
+            n = RECORDS.db.execute("SELECT COUNT(*) FROM replay_saves s JOIN replays r ON r.code = s.code WHERE "
+                                   "s.account_id = ? AND r.removed_at IS NULL", (acc.id,)).fetchone()[0]
+        if n >= REPLAY_SAVES_MAX:
+            raise Fail(409, "save_limit", f"You have {REPLAY_SAVES_MAX} saved replays. Unsave one first.",
+                       {"max": REPLAY_SAVES_MAX})
+        with RECORDS.mu, RECORDS.tx():
+            RECORDS.db.execute("INSERT OR IGNORE INTO replay_saves (code, account_id, saved_at) VALUES (?, ?, ?)",
+                               (code, acc.id, time.time()))
+        replay_copy_saved(rp["file"])
+        log(f"replays: account {acc.id} saves {replay_shown(code)}")
+    elif not on and acc.id in saves:
+        with RECORDS.mu, RECORDS.tx():
+            RECORDS.db.execute("DELETE FROM replay_saves WHERE code = ? AND account_id = ?", (code, acc.id))
+        if len(saves) == 1 and rp["file"] and replays_saved_dir():
+            try:
+                os.remove(os.path.join(replays_saved_dir(), rp["file"]))
+            except OSError:
+                pass
+        log(f"replays: account {acc.id} unsaves {replay_shown(code)}")
+    else:
+        return False, got
+    return True, replay_lookup(code) or got
+
+
+def replay_moderate(action, code, actor, reason):
+    """ACTION "remove" or "restore" on replay CODE by ACTOR for REASON (both required), logged in mod_log (target
+    "replay CODE"). A removed replay answers 404 by its code; its file stays to its expiry (restore brings it back
+    until then). @return (changed, the lookup after), or raises 404"""
+    if action not in ("remove", "restore") or not actor or not reason.strip():
+        raise ValueError("remove|restore, an actor and a reason")
+    got = replay_lookup(code, admin=True)
+    if got is None:
+        raise Fail(404, "not_found", REPLAY_GONE)
+    now = time.time()
+    with RECORDS.mu, RECORDS.tx():
+        if action == "remove":
+            n = RECORDS.db.execute("UPDATE replays SET removed_at = ?, removed_by = ?, removed_reason = ? WHERE code = ? "
+                                   "AND removed_at IS NULL", (now, actor[:64], reason.strip()[:200], code)).rowcount
+        else:
+            n = RECORDS.db.execute("UPDATE replays SET removed_at = NULL, removed_by = NULL, removed_reason = NULL "
+                                   "WHERE code = ? AND removed_at IS NOT NULL", (code,)).rowcount
+        RECORDS.db.execute("INSERT INTO mod_log (at, actor, action, target, reason, runs) VALUES (?, ?, ?, ?, ?, ?)",
+                           (now, actor[:64], action, f"replay {code}", reason.strip()[:200], n))
+    log(f"replays: {actor} {action}s replay {replay_shown(code)}{'' if n else ' (no change)'} ({reason.strip()[:80]})")
+    return n > 0, replay_lookup(code, admin=True)
+
+
+def replay_checked(build, code, result, tick=None, detail=""):
+    """ssx3-ops replays-check's verdict: replay CODE plays (or "changed": the race differs from FIRST_BAD_TICK) on
+    BUILD, a release's build. @return False when there is no such replay"""
+    if result not in REPLAY_RESULTS or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}", build or ""):
+        raise ValueError("BUILD CODE plays|changed [TICK] [DETAIL]")
+    with RECORDS.mu, RECORDS.tx():
+        if not RECORDS.db.execute("SELECT 1 FROM replays WHERE code = ?", (code,)).fetchone():
+            return False
+        RECORDS.db.execute("INSERT OR REPLACE INTO replay_builds (code, build, result, first_bad_tick, detail, "
+                           "checked_at) VALUES (?, ?, ?, ?, ?, ?)",
+                           (code, build, result, tick, (detail or "")[:200], time.time()))
+    return True
+
+
+def replays_sweep(now=None):
+    """The retention (Q-RY1): a replay goes at the end of its 30 days unless a save keeps it (saved, not removed, and
+    not "changed" on the current release: replay_alive); a code whose log never came goes after REPLAY_PENDING_S.
+    @return the codes dropped"""
+    if not replays_on():
+        return []
+    now = time.time() if now is None else now
+    cur = replay_current_build()
+    with RECORDS.mu:
+        rows = RECORDS.db.execute(
+            "SELECT code, file, removed_at, created_at, expires_at, build, EXISTS (SELECT 1 FROM replay_saves s WHERE "
+            "s.code = r.code) AS saved, (SELECT result FROM replay_builds b WHERE b.code = r.code AND b.build = ?) AS "
+            "here FROM replays r WHERE (file IS NULL AND created_at < ?) OR expires_at <= ?",
+            (cur, now - REPLAY_PENDING_S, now)).fetchall()
+    drop = [r["code"] for r in rows
+            if not replay_alive(r, [1] if r["saved"] else [], {cur: {"result": r["here"]}} if r["here"] else {}, now)]
+    if drop:
+        replay_drop(drop)
+        log(f"replays: {len(drop)} replay(s) past their {REPLAY_DAYS} days (or with no log) dropped")
+    return drop
+
+
+def replays_startup():
+    """At the hub's start: the folders (0700); a replay whose file is gone from the replays folder put back from its
+    saved copy, else dropped; files and saved copies no row names removed; then the sweep."""
+    if not replays_on():
+        log("replays: off" + (" (no --state or --replays)" if RECORDS is not None else " (no records)"))
+        return
+    d, sd = replays_dir(), replays_saved_dir()
+    try:                                        # (a folder the hub can't write: replays off, said, rather than codes
+        os.makedirs(d, mode=0o700, exist_ok=True)   # that never get their file)
+        probe = os.path.join(d, f".probe{os.getpid()}")
+        write_private(probe, b"")
+        os.remove(probe)
+    except OSError as e:
+        ARGS.replays = "off"
+        log(f"replays: OFF: {d} is not writable ({e.strerror or e}); the box: install -d -o ssx3 -g ssx3 -m 0700 "
+            "/srv/ssx3/replays (OPS.md 19), then restart the hub")
+        return
+    with RECORDS.mu:
+        rows = RECORDS.db.execute("SELECT code, file FROM replays WHERE file IS NOT NULL").fetchall()
+        saved = {r[0] for r in RECORDS.db.execute("SELECT DISTINCT r.file FROM replays r JOIN replay_saves s ON "
+                                                  "s.code = r.code WHERE r.file IS NOT NULL")}
+    have = set(os.listdir(d))
+    gone, back = [], 0
+    for r in rows:
+        if r["file"] in have:
+            continue
+        copy = os.path.join(sd, r["file"]) if sd else ""
+        if copy and os.path.isfile(copy):
+            with open(copy, "rb") as f:
+                write_private(os.path.join(d, r["file"]), f.read())
+            back += 1
+        else:
+            gone.append(r["code"])
+    if gone and len(gone) == len(rows) - back and not any(r["file"] in have for r in rows):
+        log(f"replays: none of the {len(rows)} replays' files is in {d}: another folder than before? (--replays; "
+            "nothing dropped: a missing file's code answers 404 until its 30 days end)")
+        gone = []
+    replay_drop(gone)
+    named = {r["file"] for r in rows}
+    stray = [os.path.join(d, f) for f in have if f.endswith(".tmp") or (f.endswith(".ssx3il") and f not in named)]
+    if sd and os.path.isdir(sd):
+        stray += [os.path.join(sd, f) for f in os.listdir(sd) if f not in saved]
+    for f in stray:
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    n, total = replays_total()
+    log(f"replays: {n} in {d} ({total:,} bytes; the cap {ARGS.replays_cap:g} MB)"
+        + (f"; {back} put back from their saved copies" if back else "")
+        + (f"; {len(gone)} whose file is gone dropped" if gone else "")
+        + (f"; {len(stray)} stray file(s) removed" if stray else ""))
+    replays_sweep()
+
+
+def replays_tick():
+    """The sweep every REPLAY_SWEEP_S (a thread)."""
+    while not STOP.wait(REPLAY_SWEEP_S):
+        try:
+            replays_sweep()
+        except Exception as e:
+            log(f"replays: the sweep: {type(e).__name__}: {e}")
+
+
+def replays_forget(account_id):
+    """An account's deletion: its saves go (its rides stay in the records, "Deleted rider")."""
+    if not replays_on():
+        return
+    with RECORDS.mu, RECORDS.tx():
+        RECORDS.db.execute("DELETE FROM replay_saves WHERE account_id = ?", (account_id,))
+
+
+class ReplayLookups:
+    """The by-code lookups' limit (REPLAY_LOOKUPS in REPLAY_WINDOW s per key, then REPLAY_LOCKOUT s locked)."""
+
+    def __init__(self):
+        self.w, self.mu = {}, threading.Lock()
+
+    def take(self, keys, now=None):
+        """One lookup for each of KEYS. @return 0 when allowed, else the seconds until the lock ends"""
+        now = time.monotonic() if now is None else now
+        with self.mu:
+            for k in keys:
+                w = self.w.get(k)
+                if w is not None and w[2] > now:
+                    return w[2] - now
+            wait = 0.0
+            for k in keys:
+                w = self.w.setdefault(k, [now, 0, 0.0])
+                if now - w[0] >= REPLAY_WINDOW:
+                    w[0], w[1] = now, 0
+                w[1] += 1
+                if w[1] > REPLAY_LOOKUPS:
+                    w[2] = now + REPLAY_LOCKOUT
+                    wait = REPLAY_LOCKOUT
+            if len(self.w) > 50000:             # forget quiet keys
+                self.w = {k: v for k, v in self.w.items() if v[2] > now or now - v[0] < REPLAY_WINDOW}
+            return wait
+
+
+REPLAY_LIMITS = ReplayLookups()
+
+
+def replay_limit(*keys):
+    """Raises 429 rate_limited when one of KEYS is over the by-code lookups' limit (4.4)."""
+    wait = REPLAY_LIMITS.take(keys)
+    if wait > 0:
+        raise Fail(429, "rate_limited", "Too many replay lookups. Try again in 10 minutes.",
+                   {"retry_ms": int(wait * 1000) + 1})
+
+
+def adm_replays(w, rest):
+    """The admin's `replays` (round RP2): the folder against the cap and the newest replays (`replays [N]`); one
+    replay (`replays CODE`); `replays remove CODE REASON` / `replays restore CODE REASON` (mod_log, actor ops);
+    `replays checked BUILD CODE plays|changed [TICK] [DETAIL]` (ssx3-ops replays-check's verdicts); `replays sweep`."""
+    if not replays_on():
+        return "replays: off"
+    sub = w[0] if w else "20"
+    try:
+        if sub == "help":
+            return ("replays [N] | replays CODE | replays remove CODE REASON | replays restore CODE REASON | replays "
+                    "checked BUILD CODE plays|changed [TICK] [DETAIL] | replays sweep")
+        if sub.isdigit():
+            n, total = replays_total()
+            with RECORDS.mu:
+                rows = RECORDS.db.execute(
+                    "SELECT r.*, (SELECT COUNT(*) FROM replay_saves s WHERE s.code = r.code) AS saves FROM replays r "
+                    "ORDER BY created_at DESC, code LIMIT ?", (min(int(sub), 500),)).fetchall()
+                pending, nsaved, removed = RECORDS.db.execute(
+                    "SELECT SUM(file IS NULL), SUM(EXISTS (SELECT 1 FROM replay_saves s WHERE s.code = r.code)), "
+                    "SUM(removed_at IS NOT NULL) FROM replays r").fetchone()
+            return (f"replays: {n} in {replays_dir()}, {total:,} bytes (the cap {ARGS.replays_cap:g} MB); "
+                    f"{pending or 0} saving, {nsaved or 0} saved, {removed or 0} removed\n" + "\n".join(
+                        f"  {iso(r['created_at'])} {replay_shown(r['code'])} {r['run_key']} "
+                        + (f"{r['bytes']:,} bytes, {r['ticks']} ticks, build {r['build']}" if r["file"] else "saving")
+                        + (f", saved by {r['saves']}" if r["saves"] else "")
+                        + (f"  REMOVED by {r['removed_by']}: {r['removed_reason']}" if r["removed_at"] else "")
+                        for r in rows))
+        if sub in ("remove", "restore") and len(w) >= 3:
+            changed, got = replay_moderate(sub, replay_code(w[1]), "ops", rest.split(None, 2)[2])
+            return f"replays: {replay_shown(replay_code(w[1]))} {sub + 'd' if changed else 'unchanged'}"
+        if sub == "checked" and len(w) >= 4:
+            tick, detail = None, ""             # (TICK "-": none; the detail after it)
+            if len(w) > 4:
+                tick = int(w[4]) if re.fullmatch(r"-?\d+", w[4]) else None
+                parts = rest.split(None, 5 if tick is not None or w[4] == "-" else 4)
+                detail = parts[-1] if len(parts) > (5 if tick is not None or w[4] == "-" else 4) else ""
+            ok = replay_checked(w[1], replay_code(w[2]), w[3], tick, detail)
+            return f"replays: {replay_shown(replay_code(w[2]))} {w[3]} on {w[1]}" if ok else \
+                f"replays: no replay {w[2]}"
+        if sub == "sweep":
+            return f"replays: {len(replays_sweep())} dropped"
+        got = replay_lookup(replay_code(sub), admin=True)
+        if got is None:
+            return f"replays: no replay {sub}"
+        a = replay_admin_json(got)
+        where = os.path.join(replays_dir(), got[0]["file"]) if got[0]["file"] else "(saving)"
+        return (f"replays: {replay_shown(a['code'])} {a['run_key']}, {a['state']}: {where}, {a['bytes'] or 0:,} bytes, "
+                f"sha256 {a['sha256'] or '-'}, build {a['build'] or '-'}, made {a['created_at']}, expires "
+                f"{a['expires_at']}, saved by {a['saves']}{' (kept)' if a['kept'] else ''}"
+                + (f"; removed {a['removed']['at']} by {a['removed']['by']}: {a['removed']['reason']}"
+                   if a["removed"] else "")
+                + "".join(f"\n  {c['checked_at']} {c['build']}: {c['result']}"
+                          + (f" at race tick {c['first_bad_tick']}" if c["first_bad_tick"] is not None else "")
+                          + (f" ({c['detail']})" if c["detail"] else "") for c in a["checks"]))
+    except (ValueError, IndexError) as e:
+        return f"replays: {e or 'see replays help'}"
+    except Fail as f:
+        return f"replays: {f.message}"
+
+
+ADMIN_COMMANDS["replays"] = adm_replays
 
 
 # ---- round R1 (docs/online/RANKED.md v2 sections 5-7): rider levels, XP and rider profiles ------------------------
@@ -6132,6 +6879,7 @@ def profile_json(acc, viewer=None, private=False, season=None):
                             "last_at": iso(c["last_at"])})
         out["courses"] = courses
         recent = []
+        codes = replay_codes([r["run_key"] for r in races[:10]])     # round RP2: each match's replay code
         for r in races[:10]:
             timed = r["event"] in TIME_EVENTS
             fin = r["rfin"] and not r["rauto"]
@@ -6142,7 +6890,8 @@ def profile_json(acc, viewer=None, private=False, season=None):
                     "humans": humans_in.get(r["run_key"], r["humans"]), "riders": riders_in.get(r["run_key"], 0),
                     "value": None if r["event"] == "freeride" else value,
                     "kind": None if r["event"] == "freeride" else "time_ms" if timed else "score",
-                    "rp_change": None, "rp_place": None, "rp_catch_up": None, "placement": None}
+                    "rp_change": None, "rp_place": None, "rp_catch_up": None, "placement": None,
+                    "replay": codes.get(r["run_key"])}
             ev = rated.get(r["run_key"])
             if ev is not None:
                 item.update(rp_change=ev["rp_change"], rp_place=ev["rp_place"], rp_catch_up=ev["rp_catch_up"])
@@ -9110,8 +9859,8 @@ def xp_self_test():
             ver = RECORDS.db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()[0]
             season = RECORDS.db.execute("SELECT id, ended_at FROM seasons").fetchall()
             done = RECORDS.db.execute("SELECT 1 FROM meta WHERE key = 'xp_backfill'").fetchone()
-        check("schema 3, the open season, a new file's backfill marked done", ver == "3" and done is not None
-              and [tuple(s) for s in season] == [("alpha", None)])
+        check("schema 4 (round RP2), the open season, a new file's backfill marked done", ver == "4"
+              and done is not None and [tuple(s) for s in season] == [("alpha", None)])
         check("curve: 400, 500, ... at most 2,500", [level_req(k) for k in (1, 2, 21, 22, 40)] == [400, 500, 2400,
                                                                                                  2500, 2500]
               and level_of(0) == (1, 0, 400) and level_of(399)[0] == 1 and level_of(400) == (2, 0, 500)
@@ -10066,7 +10815,7 @@ def records_self_test():
             RECORDS.db.execute("INSERT INTO runs (board, epoch, account_id, name_at_time, character, value, sv, "
                                "run_key, heat, slot, build, at) VALUES ('slopestyle-ass1', 'alpha', ?, 'x', 1, 10, "
                                "-10, 'race0_orphan', 1, 0, '', 1.0)", (C.id,))
-        check("schema: 3 since round R1 (levels and ranks' tables; runs keep L4's columns)", ver == "3"
+        check("schema: 4 since round RP2 (R1's levels and ranks' tables; runs keep L4's columns)", ver == "4"
               and cols["runs"] == ["id", "board", "epoch", "account_id", "name_at_time", "character", "value", "sv",
                                    "run_key", "heat", "slot", "build", "at", "removed_at", "removed_by",
                                    "removed_reason", "input_log"] and "format" in cols["races"])
@@ -10197,8 +10946,8 @@ def inputlog_self_test():
             cols = [c[1] for c in RECORDS.db.execute("PRAGMA table_info(runs)")]
             ver = RECORDS.db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()[0]
             n = RECORDS.db.execute("SELECT COUNT(*) FROM bests").fetchone()[0]
-        check("schema: 1 -> 3 (runs.input_log, round R1's tables; the old run kept)", "input_log" in cols and ver == "3"
-              and n == 1)
+        check("schema: 1 -> 4 (runs.input_log, round R1's and RP2's tables; the old run kept)", "input_log" in cols
+              and ver == "4" and n == 1)
         RECORDS.db.close()
         RECORDS = Records(os.path.join(tmp, "results.db"), "alpha")
         # 1. a first run (#1): its race's log kept, referenced, its row and sha256
@@ -10273,6 +11022,427 @@ def inputlog_self_test():
     print(f"input log self-test: {'OK' if not fails else 'FAILED'} (keeping a top-10 run's log, none otherwise, a "
           "damaged one refused, the cap, moderation, the admin's lines, schema 1 -> 2)")
     return 1 if fails else 0
+
+
+def replays_self_test():  # noqa: C901
+    """Round RP2 (REPLAYS.md 8, 9): replays end to end, on a temporary state folder: schema 3 -> 4 (once, idempotent,
+    the rows kept); a code at a match's end (race.results), none for Free Ride, a failed start, a called-off race or a
+    crash with no log; the log copied at the server's exit (0600, its facts, a Track Packs course's hash), a damaged
+    log dropping its code; the API (/v1/replays/{code}, its log and its ETag, 409 while saving, saves and their
+    limits, /v1/me/replays, the names from the results, plays on the caller's build, 404 alike, the lookups' limit);
+    retention (30 days, a save keeping one while the current release plays it) and the cap; remove / restore (the
+    admin socket, the internal API, mod_log); the start's repairs; the release check (replays_check.py through
+    inputlog_check.py --any-build against a fake race server) and its verdicts."""
+    global S, RECORDS
+    import io
+    import sqlite3
+    import types
+    S = State()
+    saved = (ARGS.state, ARGS.replays, ARGS.replays_cap, ARGS.alpha, ARGS.test_force_event, ARGS.builds, ARGS.rate,
+             ARGS.data)
+    tmp = tempfile.mkdtemp(prefix="ssx3_replays_test_")
+    ARGS.state, ARGS.replays, ARGS.replays_cap = os.path.join(tmp, "state", "hub_state.json"), None, 2048.0
+    ARGS.alpha, ARGS.test_force_event, ARGS.builds, ARGS.rate, ARGS.data = False, None, "", (1000.0, 1000.0), ""
+    os.makedirs(os.path.join(tmp, "state"))
+    out, real = io.StringIO(), sys.stdout
+    fails = []
+    here = os.path.dirname(os.path.abspath(__file__))
+    B1, B2, B3 = "0.9.2-alpha+aaaa1111", "0.9.3-alpha+bbbb2222", "0.9.4-alpha+cccc3333"
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    accs = [Account(9300001 + i, f"Replay_{i:02d}", "email") for i in range(4)]
+    for a in accs:
+        a.name_set = True
+        S.accounts[a.id] = a
+    lobby = types.SimpleNamespace(code="RPTEST", host=accs[0], settings={"empty_slots": 0})
+
+    def fake_log(path, build=B1, ticks=90, cross=60, desc_extra="", bad=False, version=1, track=""):
+        """An input log as pc/net writes it (one slot), its descriptor carrying the fake server's lines."""
+        desc = ("ssx3race 1\n" + (f"track tricky TRK_GARI race {track}\n" if track else "") + desc_extra).encode()
+        enc = bytes([(ticks * 25) << 1 & 0x7F | 0x80, ((ticks * 25) << 1) >> 7]) + bytes([7] * (ticks * 25))
+        hashes = bytes(8 * (ticks // 30)) + (bytes(range(8)) * (ticks // 30) if version == 2 else b"")
+        v2 = f"hash_version 2 1\nmotion {ticks // 30}\n" if version == 2 else ""     # (round RP1's version 2)
+        head = (f"ssx3inputlog {version}\nbuild {build}\nbuild_id 01234567\ndata 89abcdef\ntables 0\nepoch alpha\n"
+                f"slots 1\nticks {ticks}\nheats 1 0\nend -1 -1\nfinish 1 0 {cross} 0\nhash_every 30\nhashes "
+                f"{ticks // 30}\n{v2}desc {len(desc)}\nframes {len(enc)}\nsum {fnv64(desc + enc + hashes) ^ bad:016x}"
+                "\n.\n")
+        with open(path, "wb") as f:
+            f.write(head.encode() + desc + enc + hashes)
+
+    def standings(ticks):
+        return ("[race] race 1 standings (rider: place, final score): " + "; ".join(
+            f"{s}: place {s + 1}, score {ticks + s}" for s in range(6)) + "\n")
+
+    def race(acc, ticks=6000, others=(), track=None, event_log=True, outcome_text="", build=B1, desc_extra="",
+             bad=False, exit_now=True, version=1, rules=None):
+        """One match (ACC first, OTHERS, then AI), finished at TICKS; its server's input log (none: EVENT_LOG False)."""
+        humans = [acc] + list(others)
+        r = Race(humans, track or {"pack": -1, "location": 0, "engine": "", "title": "loc 0", "mode": 0}, lobby, rules)
+        r.dir = os.path.join(tmp, "runs", r.run_key)
+        os.makedirs(r.dir, exist_ok=True)
+        r.log_path = os.path.join(r.dir, "server.log")
+        text = outcome_text or (f"[build] ALPHA 0.9.2 (aaaa1111), build id {B1}\n" + "".join(
+            f"[net] server: slot {s} crossed the finish line at race tick {ticks + s} (the player driving; the bot "
+            "drove 0 ticks)\n" for s in range(len(humans))) + standings(ticks)
+            + "[race] race 1 characters (rider: character): " + "; ".join(f"{s}: {s}" for s in range(6)) + "\n")
+        with open(r.log_path, "w") as f:
+            f.write(text)
+        if event_log:
+            fake_log(os.path.join(r.dir, INPUTLOG_NAME), build, cross=ticks,
+                     desc_extra=desc_extra or ("#out [net] server: slot 0 crossed the finish line at race tick "
+                                               f"{ticks} (the player driving; the bot drove 0 ticks)\n#out "
+                                               + standings(ticks)), bad=bad, version=version,
+                     track=(track or {}).get("hash", ""))
+        r.proc = None
+        for a in humans:
+            a.race, a.events = r, queue.Queue()
+        r.records_start()
+        r.record_heats()
+        r.finish()
+        if exit_now:
+            r.keep_replay()
+        for a in humans:
+            a.race = a.events = None
+        return r
+
+    try:
+        sys.stdout = out
+        # 1. schema 3 -> 4: a schema-3 file (round LM's migration done: a freestyle row) gains the tables once
+        path3 = os.path.join(tmp, "schema3.db")
+        RECORDS = Records(path3, "alpha")
+        with RECORDS.mu, RECORDS.tx():
+            RECORDS.db.execute("INSERT INTO races (run_key, outcome, ranked) VALUES ('race1_1_x', 'finished', "
+                               "'freestyle')")
+            for t in ("replay_builds", "replay_saves", "replays"):
+                RECORDS.db.execute(f"DROP TABLE {t}")
+            RECORDS.db.execute("UPDATE meta SET value = '3' WHERE key = 'schema_version'")
+        RECORDS.db.close()
+        mark = len(out.getvalue())
+        RECORDS = Records(path3, "alpha")
+        got = out.getvalue()[mark:]
+        with RECORDS.mu:
+            ver = RECORDS.db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()[0]
+            tabs = {r[0] for r in RECORDS.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+            kept = RECORDS.db.execute("SELECT ranked FROM races WHERE run_key = 'race1_1_x'").fetchone()
+        check("schema 3 -> 4: the tables, one log line, schema_version 4, the rows kept (LM's freestyle)",
+              ver == "4" and {"replays", "replay_saves", "replay_builds"} <= tabs and got.count("schema 3 -> 4") == 1
+              and kept is not None and kept[0] == "freestyle")
+        RECORDS.db.close()
+        mark = len(out.getvalue())
+        RECORDS = Records(path3, "alpha")
+        check("schema 4: a second open changes nothing", "schema" not in out.getvalue()[mark:])
+        RECORDS.db.close()
+        RECORDS = Records(os.path.join(tmp, "state", "results.db"), "alpha")
+        replays_startup()
+        rdir, sdir = os.path.join(tmp, "state", "replays"), os.path.join(tmp, "state", "replays-saved")
+        check("start: the replays folder 0700", os.path.isdir(rdir) and stat.S_IMODE(os.stat(rdir).st_mode) == 0o700)
+        # 2. codes at a match's end; the log at the exit
+        A, Bq, C, D = accs
+        r1 = race(A, 6000, others=[Bq])
+        code = r1.results.get("replay") or ""
+        check("a code in race.results: 8 of the code alphabet", REPLAY_CODE_RE.fullmatch(code) is not None)
+        rp = replay_lookup(code)[0] if replay_lookup(code) else None
+        f1 = os.path.join(rdir, f"{r1.run_key}.ssx3il")
+        check("the log copied at the exit: 0600, its row (bytes, sha256, build, ticks, heats, version)",
+              rp is not None and os.path.isfile(f1) and stat.S_IMODE(os.stat(f1).st_mode) == 0o600
+              and rp["bytes"] == os.path.getsize(f1) and rp["sha256"] == hashlib.sha256(open(f1, "rb").read())
+              .hexdigest() and rp["build"] == B1 and rp["ticks"] == 90 and rp["heats"] == 1 and rp["version"] == 1)
+        check("codes typed: any case, a dash", replay_code(replay_shown(code).lower()) == code
+              and replay_code(" " + code[:4] + " - " + code[4:]) == code and replay_code("ABCD-EFG0") == "")
+        check("Free Ride: no code", replay_reserve(types.SimpleNamespace(event="freeride", dir=tmp, run_key="y", id=0),
+                                                   "finished") is None)
+        check("a failed start or a called-off race: no code", replay_reserve(r1, "failed") is None
+              and replay_reserve(r1, "called_off") is None)
+        nolog = race(C, 6100, event_log=False, exit_now=False)
+        nolog.event = "race"
+        check("a crash with no log: no code", replay_reserve(types.SimpleNamespace(
+            event="race", dir=nolog.dir, run_key="x", id=0), "crashed") is None)
+        nolog.keep_replay()
+        check("no log at the exit: the code is dropped (said)", replay_lookup(nolog.results["replay"]) is None
+              and "input log is not kept" in out.getvalue())
+        rbad = race(C, 6200, bad=True)
+        check("a damaged log: its code dropped", replay_lookup(rbad.results["replay"]) is None)
+        gari = {"pack": 1, "location": 22, "engine": "TRK_GARI", "title": "Garibaldi", "mode": 0, "hash": "ab" * 8}
+        rtp = race(D, 6300, track=gari, version=2)
+        tp = replay_lookup(rtp.results["replay"])
+        check("a Track Packs race: its course's content hash; a version 2 log (its motion hashes) kept",
+              tp is not None and tp[0]["track_hash"] == "ab" * 8 and tp[0]["version"] == 2)
+        pend = race(D, 6400, exit_now=False)
+        # 3. the API
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        httpd.daemon_threads = True
+        port = httpd.server_address[1]
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        tok = {a.id: issue(a, None)["access"] for a in accs}
+
+        def call(acc, method, path, build=B1, etag="", raw=False):
+            h = {"X-SSX3-Build": build}
+            if acc is not None:
+                h["Authorization"] = "Bearer " + tok[acc.id]
+            if etag:
+                h["If-None-Match"] = etag
+            req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers=h, method=method,
+                                         data=b"" if method in ("PUT", "POST") else None)
+            try:
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    data, st, hd = resp.read(), resp.status, resp.headers
+            except urllib.error.HTTPError as e:
+                data, st, hd = e.read(), e.code, e.headers
+            if raw:
+                return st, data, hd
+            return st, (json.loads(data) if data else None), hd
+
+        st, d, hd = call(C, "GET", f"/v1/replays/{replay_shown(code).lower()}")
+        rp = (d or {}).get("replay") or {}
+        names = [x["name"] for x in rp.get("riders", [])]
+        check("GET /v1/replays/{code}: the match, the riders' names from the results (AI: the character), no ids",
+              st == 200 and rp.get("code") == code and rp.get("run_key") == r1.run_key and names[:2] == [A.name, Bq.name]
+              and names[2] == NAMES[rp["riders"][2]["character"]] and rp["riders"][2]["ai"] is True
+              and rp["event"] == "race" and rp["ready"] is True and rp["bytes"] == os.path.getsize(f1)
+              and str(A.id) not in json.dumps(d) and "account_id" not in json.dumps(d)
+              and hd.get("Cache-Control") == "private, no-store")
+        check("plays: true on the build that made it, null on another not checked",
+              rp.get("plays") is True and call(C, "GET", f"/v1/replays/{code}", build=B2)[1]["replay"]["plays"] is None)
+        name_take(A, "Renamed_A", cooldown=False)
+        check("names: today's", call(C, "GET", f"/v1/replays/{code}")[1]["replay"]["riders"][0]["name"] == "Renamed_A")
+        st, data, hd = call(C, "GET", f"/v1/replays/{code}/log", raw=True)
+        cp = os.path.join(tmp, "dl.ssx3il")
+        with open(cp, "wb") as f:
+            f.write(data)
+        check("GET .../log: the file, its sum checks, its ETag (304)", st == 200 and data == open(f1, "rb").read()
+              and inputlog_header(cp)[0] is not None and hd.get("Content-Type") == "application/octet-stream"
+              and call(C, "GET", f"/v1/replays/{code}/log", etag=hd.get("ETag", ""), raw=True)[0] == 304)
+        st, d, _ = call(C, "GET", f"/v1/replays/{pend.results['replay']}/log")
+        check("a log not in yet: 409 not_ready; the info says ready false", st == 409 and d["error"] == "not_ready"
+              and call(C, "GET", f"/v1/replays/{pend.results['replay']}")[1]["replay"]["ready"] is False)
+        pend.keep_replay()
+        check("404 alike: unknown, malformed, a dropped code", call(C, "GET", "/v1/replays/ABCDEFGH")[0] == 404
+              and call(C, "GET", "/v1/replays/nope")[0] == 404 and call(C, "GET", f"/v1/replays/"
+                                                                          f"{rbad.results['replay']}")[0] == 404
+              and call(C, "GET", "/v1/replays/ABCDEFGH")[1]["message"] == REPLAY_GONE)
+        check("signed out: 401", call(None, "GET", f"/v1/replays/{code}")[0] == 401)
+        # saves
+        st, d, _ = call(Bq, "PUT", f"/v1/replays/{code}/save")
+        check("save: a rider of the match; idempotent", st == 200 and d["changed"] is True and d["replay"]["saved"]
+              and call(Bq, "PUT", f"/v1/replays/{code}/save")[1]["changed"] is False)
+        check("save: the copy in replays-saved/ (0600)", os.path.isfile(os.path.join(sdir, f"{r1.run_key}.ssx3il")))
+        st, d, _ = call(C, "PUT", f"/v1/replays/{code}/save")
+        check("save: another rider 403 not_a_rider", st == 403 and d["error"] == "not_a_rider")
+        many = [race(D, 7000 + k) for k in range(REPLAY_SAVES_MAX)]
+        REPLAY_LIMITS.w.clear()
+        for k, m in enumerate(many):
+            if k < REPLAY_SAVES_MAX - 1:
+                call(D, "PUT", f"/v1/replays/{m.results['replay']}/save")
+        REPLAY_LIMITS.w.clear()
+        call(D, "PUT", f"/v1/replays/{rtp.results['replay']}/save")
+        st, d, _ = call(D, "PUT", f"/v1/replays/{many[-1].results['replay']}/save")
+        check("save: the 21st 409 save_limit", st == 409 and d["error"] == "save_limit" and d.get("max") == 20)
+        st, d, _ = call(D, "DELETE", f"/v1/replays/{many[0].results['replay']}/save")
+        check("unsave: changed, the copy gone", st == 200 and d["changed"] is True and not os.path.isfile(
+            os.path.join(sdir, f"{many[0].run_key}.ssx3il")))
+        REPLAY_LIMITS.w.clear()
+        st, d, _ = call(D, "GET", "/v1/me/replays")
+        check("GET /v1/me/replays: recent (20 at most, newest first) and saved", st == 200 and len(d["recent"]) == 20
+              and d["recent"][0]["code"] == many[-1].results["replay"] and len(d["saved"]) == 19
+              and d["saved_max"] == 20 and all(x["saved"] for x in d["saved"]))
+        # the lookups' limit: 30 a minute, then locked (the address too: another account)
+        REPLAY_LIMITS.w.clear()
+        sts = [call(C, "GET", f"/v1/replays/{code}")[0] for _ in range(31)]
+        check("lookups: 30 a minute, the 31st 429, then locked (any code; the address's other account too)",
+              sts[:30] == [200] * 30 and sts[30] == 429 and call(C, "GET", "/v1/replays/ABCDEFGH")[0] == 429
+              and call(A, "GET", f"/v1/replays/{code}")[0] == 429)
+        w = REPLAY_LIMITS.w
+        for k in w:
+            w[k][2] = 0.0
+            w[k][0] -= REPLAY_WINDOW
+        check("lookups: open again after the lock", call(C, "GET", f"/v1/replays/{code}")[0] == 200)
+        REPLAY_LIMITS.w.clear()
+        # 4. the release check's verdicts: plays / changed on a build
+        check("admin: checked", "changed on" in adm_replays(["checked", B2, code, "changed", "300", "the", "race"],
+                                                           f"checked {B2} {code} changed 300 the race"))
+        rp = call(C, "GET", f"/v1/replays/{code}", build=B2)[1]["replay"]
+        check("plays false on a build the check found it changed: changed_in, the tick",
+              rp["plays"] is False and rp["changed_in"] == "0.9.3" and rp["changed_tick"] == 300)
+        # 5. remove / restore: the admin socket, the internal API; mod_log
+        check("admin: remove", "removed" in ctl_command(f"replays remove {code} a test removal"))
+        check("removed: 404 by its code; not on the board's row", call(C, "GET", f"/v1/replays/{code}")[0] == 404)
+        st, obj, _ = internal_route("GET", f"/i/v1/replays/{code}", "", {}, None, [])
+        check("internal: a removed replay's view (state, removed, saves, checks)", st == 200
+              and obj["replay"]["state"] == "removed" and obj["replay"]["removed"]["by"] == "ops"
+              and obj["replay"]["saves"] == 1 and obj["replay"]["checks"][0]["result"] == "changed")
+        st, obj, _ = internal_route("POST", f"/i/v1/replays/{code}/restore", "", {}, {"actor": "1001", "reason": "back",
+                                                                                  "rid": ""}, [])
+        check("internal: restore (changed), then again (unchanged)", st == 200 and obj["changed"] is True
+              and internal_route("POST", f"/i/v1/replays/{code}/restore", "", {}, {"actor": "1001", "reason": "x", "rid": ""},
+                                 [])[1]["changed"] is False and call(C, "GET", f"/v1/replays/{code}")[0] == 200)
+        with RECORDS.mu:
+            mods = [mod_json(m) for m in RECORDS.db.execute("SELECT * FROM mod_log ORDER BY id")]
+        check("mod_log: the replay's target and field", [m["replay"] for m in mods[-3:]] == [code] * 3
+              and [m["action"] for m in mods[-3:]] == ["remove", "restore", "restore"])
+        check("internal: unknown 404", _status(lambda: internal_route("GET", "/i/v1/replays/ABCDEFGH", "", {}, None,
+                                                                      [])) == 404)
+        st, obj, _ = internal_route("GET", f"/i/v1/races/{r1.run_key}", "", {}, None, [])
+        check("internal: the race's replay and replay_info", obj["race"]["replay"] == code
+              and obj["race"]["replay_info"]["state"] == "ready")
+        rows = internal_route("GET", "/i/v1/races", "limit=100", {}, None, [])[1]["items"]
+        check("internal: races list the code", any(x["replay"] == code for x in rows))
+        brd = board_json(r1.board)
+        check("board rows: the replay code", any(x.get("replay") == code for x in brd["rows"]))
+        # 6. retention: 30 days; a save keeps one while the current release still plays it
+        t0 = time.time()
+        later = t0 + (REPLAY_DAYS + 1) * 86400
+        ARGS.builds = B3
+        gone = replays_sweep(later)
+        check("sweep: past 30 days the unsaved go; a saved one stays (not checked on the current release)",
+              many[0].results["replay"] in gone and code not in gone and many[1].results["replay"] not in gone
+              and not os.path.isfile(os.path.join(rdir, f"{many[0].run_key}.ssx3il")))
+        replay_checked(B3, many[1].results["replay"], "changed", 10)
+        replay_checked(B3, code, "plays")
+        gone = replays_sweep(later)
+        check("sweep: a saved one the current release no longer plays goes; one it plays stays",
+              many[1].results["replay"] in gone and code not in gone and not os.path.isfile(
+                  os.path.join(sdir, f"{many[1].run_key}.ssx3il")))
+        ARGS.builds = ""
+        # 7. the cap: the oldest unsaved first; a saved one never; full of saved ones: not kept
+        fresh = [race(C, 7900 + k) for k in range(2)]
+        n, total = replays_total()
+        size = os.path.getsize(f1)
+        ARGS.replays_cap = (total + size // 2) / 1048576.0
+        with RECORDS.mu:
+            oldest = RECORDS.db.execute("SELECT code FROM replays r WHERE file IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "
+                                        "replay_saves s WHERE s.code = r.code) ORDER BY created_at LIMIT 1").fetchone()[0]
+        rcap = race(C, 8000)
+        check("cap: a new replay kept, the oldest unsaved dropped", replay_lookup(rcap.results["replay"]) is not None
+              and replay_lookup(oldest) is None and oldest == fresh[0].results["replay"]
+              and replay_lookup(code) is not None)
+        with RECORDS.mu:
+            unsaved = [r[0] for r in RECORDS.db.execute("SELECT code FROM replays r WHERE NOT EXISTS (SELECT 1 FROM "
+                                                        "replay_saves s WHERE s.code = r.code)")]
+        replay_drop(unsaved)
+        ARGS.replays_cap = (replays_total()[1] + 10) / 1048576.0
+        rfull = race(C, 8100)
+        check("cap: every one saved: the new one not kept, its code dropped (said)",
+              replay_lookup(rfull.results["replay"]) is None and "every one saved" in out.getvalue())
+        ARGS.replays_cap = 2048.0
+        # 8. the start's repairs: a saved replay's file put back from its copy; a stray file removed
+        os.remove(f1)
+        open(os.path.join(rdir, "stray.ssx3il"), "w").close()
+        replays_startup()
+        check("start: a saved replay's file back from its copy; a stray file gone", os.path.isfile(f1)
+              and not os.path.isfile(os.path.join(rdir, "stray.ssx3il")))
+        # 9. the release check: replays_check.py -> inputlog_check.py --any-build -> a fake race server
+        fake = os.path.join(tmp, "fake_server")
+        with open(fake, "w") as f:
+            f.write(f"#!{sys.executable} -I\nimport os, sys\n"
+                    "desc = open(os.environ['SSX3_RACE'], 'rb').read().decode()\n"
+                    "anyb = os.environ.get('SSX3_NET_REPLAY_ANY_BUILD') == '1'\n"
+                    "for line in desc.splitlines():\n"
+                    "    if line.startswith('#needany') and not anyb:\n"
+                    "        sys.stderr.write('[replay] REFUSED: the log is from build x (id 0); this server is y\\n')\n"
+                    "        sys.exit(6)\n"
+                    "    if line.startswith('#out '):\n"
+                    "        sys.stderr.write(line[5:] + '\\n')\n"
+                    "    if line.startswith('#exit '):\n"
+                    "        sys.exit(int(line[6:]))\n")
+        os.chmod(fake, 0o755)
+
+        def done(compared, differ):
+            return (f"#out [replay] done (exit): race ticks 0 .. 89 re-run of the log's 90; state hashes compared "
+                    f"{compared}, differ {differ}{': MATCH' if not differ else ''}\n")
+
+        def cross(t):
+            return f"#out [net] server: slot 0 crossed the finish line at race tick {t} (the player driving; x)\n"
+        cases = {
+            "match": "#needany\n" + cross(9000) + "#out " + standings(9000) + done(3, 0),
+            "hashonly": cross(9100) + "#out " + standings(9100) + done(3, 3)
+            + "#out [replay] MISMATCH: the state hash of race tick 30 is 1, the log's 2\n",
+            "changed": cross(9250) + "#out " + standings(9200) + done(3, 2)
+            + "#out [replay] MISMATCH: the state hash of race tick 60 is 1, the log's 2\n",
+            "refused": "#out [replay] REFUSED: the log's simulation data hash is 1; this server's disc gives 2\n"
+                       "#exit 6\n",
+            "oldserver": "#out [replay] REFUSED: the log is from build x (id 1); this server is y (id 2)\n#exit 6\n"}
+        ticks = {"match": 9000, "hashonly": 9100, "changed": 9200, "refused": 9300, "oldserver": 9400}
+        made = {}
+        for k, extra in cases.items():
+            m = race(A, ticks[k], build=B2, desc_extra=extra)
+            call(A, "PUT", f"/v1/replays/{m.results['replay']}/save")
+            made[k] = m.results["replay"]
+        mine = race(A, 9500, build=B3)
+        call(A, "PUT", f"/v1/replays/{mine.results['replay']}/save")
+        made["same"] = mine.results["replay"]
+        unsaved_one = race(A, 9600, build=B2, desc_extra=cases["match"]).results["replay"]
+        REPLAY_LIMITS.w.clear()
+        with RECORDS.mu:
+            RECORDS.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        res = os.path.join(tmp, "verdicts.tsv")
+        p = subprocess.run([sys.executable, "-I", os.path.join(here, "replays_check.py"), "--server", fake, "--iso",
+                            os.path.join(tmp, "no.iso"), "--records", RECORDS.path, "--logs", sdir, "--logs", rdir,
+                            "--build", B3, "--codes", ",".join(made.values()) + "," + unsaved_one, "--out", res],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+        verdicts = {}
+        for line in open(res).read().splitlines() if os.path.isfile(res) else []:
+            c, r, t, why = line.split("\t")
+            verdicts[c] = (r, t, why)
+        want = {"match": ("plays", "-"), "hashonly": ("plays", "-"), "changed": ("changed", "60"),
+                "refused": ("changed", "-"), "oldserver": ("unknown", "-"), "same": ("plays", "-")}
+        check("replays_check: the verdicts (MATCH; a v1 hash-only difference plays; a changed race at its tick; a "
+              "data refusal; a server without --any-build unknown; made on the build) "
+              + p.stdout.decode(errors="replace")[-300:],
+              all(verdicts.get(made[k], ("?", "?"))[:2] == v for k, v in want.items())
+              and unsaved_one not in verdicts and b"6 saved checked, 3 play, 2 changed, 1 unknown" in p.stdout)
+        for c, (r, t, why) in verdicts.items():         # (ssx3-ops replays-check's loop over the admin socket)
+            if r in REPLAY_RESULTS:
+                ctl_command(f"replays checked {B3} {c} {r} {t} {why}")
+        ARGS.builds = B3
+        rp = call(C, "GET", f"/v1/replays/{made['changed']}", build=B3)[1]["replay"]
+        check("verdicts recorded: plays / changed_in on the release's build", rp["plays"] is False
+              and rp["changed_in"] == "0.9.4" and rp["changed_tick"] == 60
+              and call(C, "GET", f"/v1/replays/{made['hashonly']}", build=B3)[1]["replay"]["plays"] is True
+              and call(C, "GET", f"/v1/replays/{made['oldserver']}", build=B3)[1]["replay"]["plays"] is None)
+        p2 = subprocess.run([sys.executable, "-I", os.path.join(here, "replays_check.py"), "--server", fake, "--iso",
+                             os.path.join(tmp, "no.iso"), "--records", RECORDS.path, "--logs", sdir, "--build", B3,
+                             "--codes", ",".join(made.values()), "--out", os.path.join(tmp, "v2.tsv")], stdout=subprocess.PIPE, timeout=120)
+        check("replays_check again: only the unknown one left to check", b"1 saved checked" in p2.stdout)
+        ARGS.builds = ""
+        # 10. an account's deletion: its saves go
+        account_delete(A)
+        with RECORDS.mu:
+            left = RECORDS.db.execute("SELECT COUNT(*) FROM replay_saves WHERE account_id = ?", (A.id,)).fetchone()[0]
+        check("a deleted account's saves go", left == 0)
+        check("admin: the list", "replays:" in adm_replays([], "") and replay_shown(code) in adm_replays([code], code))
+        httpd.shutdown()
+        httpd.server_close()
+        RECORDS.db.close()
+    except Exception as e:                      # (a test's own bug: reported, not a traceback)
+        import traceback
+        fails.append(f"{type(e).__name__}: {e} ({traceback.format_exc().strip().splitlines()[-3].strip()})")
+    finally:
+        sys.stdout = real
+        RECORDS = None
+        (ARGS.state, ARGS.replays, ARGS.replays_cap, ARGS.alpha, ARGS.test_force_event, ARGS.builds, ARGS.rate,
+         ARGS.data) = saved
+        REPLAY_LIMITS.w.clear()
+        shutil.rmtree(tmp, ignore_errors=True)
+    for f in fails:
+        print("replays self-test FAILED:", f)
+    if fails:
+        print(out.getvalue()[-3000:])
+    print(f"replays self-test: {'OK' if not fails else 'FAILED'} (schema 3 -> 4, codes, the log at the exit, the API, "
+          "saves and their limits, the lookups' limit, retention and the cap, remove / restore, the start's repairs, "
+          "the release check against a fake race server)")
+    return 1 if fails else 0
+
+
+def _status(fn):
+    """A call's HTTP status (a Fail's, or 200)."""
+    try:
+        fn()
+        return 200
+    except Fail as f:
+        return f.status
 
 
 # ---- round S1 (docs/online/SOCIAL.md v2 sections 2, 3, 7; step S1): friends, blocks and presence --------------------
@@ -15171,6 +16341,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.ranked_call(method, path, split.query)      # round R2: the ladders
         if path == "/v1/riders/recent":
             return self.recent_call(method)                         # round S1: Recent riders (results.db)
+        if path == "/v1/me/replays" or path.startswith("/v1/replays/"):
+            return self.replays_call(method, path)                  # round RP2: replays (results.db)
         BUILD.set(self.headers.get("X-SSX3-Build", "")[:64])
         DATA.set(self.headers.get("X-SSX3-Data", "")[:16])
         if path == "/v1/auth/dev" and method == "POST" and ARGS.alpha:      # round AH: no test names in the alpha
@@ -15345,6 +16517,83 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply(f.status, dict(f.extra, error=f.word, message=f.message), {"Cache-Control": "no-store"})
         return self.reply(200, obj, {"Cache-Control": "private, no-store"})
 
+    def replays_call(self, method, path):
+        """Round RP2 (REPLAYS.md 8): GET /v1/replays/{code} (the match, its riders' names, whether it plays on the
+        caller's build: X-SSX3-Build), GET /v1/replays/{code}/log (the file), PUT / DELETE /v1/replays/{code}/save
+        (a rider of the match; 20 each), GET /v1/me/replays (recent and saved). Signed in. The records are read
+        outside LOCK (their rule: never LOCK inside them). A by-code call counts against the lookups' limit (30 a
+        minute per account and per address, then 10 minutes locked: 429); an unknown, expired, removed or malformed
+        code answers 404 alike; a log not in yet 409 not_ready (the race server writes it at its exit)."""
+        p = path.strip("/").split("/")
+        try:
+            with LOCK:
+                acc = self.account()
+                if acc is None:
+                    raise Fail(401, "signed_out", "Sign in first.")
+                rate_check(("acc", acc.id), ARGS.rate[0], ARGS.rate[1])
+                acc.seen = time.monotonic()
+            if not replays_on():
+                raise Fail(503, "replays_off", "Replays are off on this service.")
+            build = self.headers.get("X-SSX3-Build", "")[:64]
+            if p == ["v1", "me", "replays"]:
+                if method != "GET":
+                    raise Fail(405, "not_allowed", "Your replays are read here; save one: PUT /v1/replays/{code}/save.")
+                return self.reply(200, replays_mine(acc.id, build), {"Cache-Control": "private, no-store"})
+            sub = p[3] if len(p) == 4 else "" if len(p) == 3 else None
+            if sub not in ("", "log", "save"):
+                raise Fail(404, "not_found", "No such call.")
+            if (sub == "save") != (method in ("PUT", "DELETE")) or (sub != "save" and method != "GET"):
+                raise Fail(405, "not_allowed", "GET a replay or its log; PUT or DELETE its save.")
+            replay_limit(("replay-acc", acc.id), ("replay-addr", rate_addr(self.addr())))
+            code = replay_code(urllib.parse.unquote(p[2]))
+            if sub == "save":
+                changed, got = replay_save(acc, code, method == "PUT")
+                with LOCK:
+                    obj = {"replay": replay_json(got, acc.id, build), "changed": changed}
+                return self.reply(200, obj, {"Cache-Control": "private, no-store"})
+            got = replay_lookup(code)
+            if got is None:
+                raise Fail(404, "not_found", REPLAY_GONE)
+            if sub == "":
+                with LOCK:                      # (today's names: rider_shown reads the accounts)
+                    obj = {"replay": replay_json(got, acc.id, build)}
+                return self.reply(200, obj, {"Cache-Control": "private, no-store"})
+            rp = got[0]
+            if rp["file"] is None:
+                raise Fail(409, "not_ready", "The replay is still being saved. Try again in a moment.",
+                           {"retry_ms": 2000})
+            data = None
+            for d in (replays_dir(), replays_saved_dir()):
+                try:
+                    with open(os.path.join(d, rp["file"]), "rb") as f:
+                        data = f.read()
+                    break
+                except (OSError, TypeError):
+                    continue
+            if data is None:
+                raise Fail(404, "not_found", REPLAY_GONE)
+            return self.reply_file(data, f"{rp['code']}.ssx3il", rp["sha256"] or hashlib.sha256(data).hexdigest())
+        except Fail as f:
+            return self.reply(f.status, dict(f.extra, error=f.word, message=f.message), {"Cache-Control": "no-store"})
+
+    def reply_file(self, data, name, sha):
+        """Round RP2: a replay's log (application/octet-stream; ETag: its sha256's first 32 hex digits; 304 for a
+        matching If-None-Match). It never changes, so a client may keep it."""
+        tag = f'"{sha[:32]}"'
+        hit = tag in [x.strip() for x in self.headers.get("If-None-Match", "").split(",")]
+        self.send_response(304 if hit else 200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", "0" if hit else str(len(data)))
+        self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+        self.send_header("Cache-Control", "private, max-age=86400")
+        self.send_header("ETag", tag)
+        self.send_header("X-SSX3-Sha256", sha)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        if not hit:
+            self.wfile.write(data)
+
     def auth(self, what, body):
         """POST /v1/auth/device, /device/token, /refresh, /logout (round H5). Under LOCK."""
         if what == "device":
@@ -15485,7 +16734,7 @@ INTERNAL_BODY_MAX = 64 * 1024
 INTERNAL_CONNS = 16
 CRASH_ID_RE = re.compile(r"[0-9]{8}-[0-9]{6}_acc([0-9]{1,12})_[0-9]{1,4}")
 RUN_KEY_RE = re.compile(r"[A-Za-z0-9_.-]{1,96}")
-MOD_TARGET_RE = re.compile(r"run (\d+)$|account (\d+), (?:board (\S+)|every board)$")
+MOD_TARGET_RE = re.compile(r"run (\d+)$|account (\d+), (?:board (\S+)|every board)$|replay ([A-Z0-9]{8})$")
 NAME_WORDS = {"name_invalid": "invalid", "name_reserved": "reserved", "name_taken": "taken",
               "name_cooldown": "cooldown"}
 
@@ -15665,7 +16914,8 @@ def race_json(row, riders, detail=None):
            "outcome": row["outcome"], "track": track_json(row), "event": ev, "event_name": EVENT_NAMES.get(ev, ev),
            "format": row["format"] or "", "from_lobby": bool(row["from_lobby"]), "humans": row["humans"],
            "ai": row["ai"], "heats": row["heats"], "build": b, "build_label": build_label(b) if b else "",
-           "epoch": row["epoch"], "board": row["board"] or None}
+           "epoch": row["epoch"], "board": row["board"] or None,
+           "replay": row["replay"] if "replay" in row.keys() else None}     # round RP2: its replay's code
     if detail is None:
         out["riders"] = [race_rider_json(x) for x in riders]
         return out
@@ -15697,7 +16947,8 @@ def mod_json(m):
             "reason": m["reason"], "runs": m["runs"],
             "run_id": int(t.group(1)) if t and t.group(1) else None,
             "account_id": int(t.group(2)) if t and t.group(2) else None,
-            "board": (t.group(3) or "all") if t and t.group(2) else None}
+            "board": (t.group(3) or "all") if t and t.group(2) else None,
+            "replay": t.group(4) if t and t.group(4) else None}         # round RP2: a replay's removal
 
 
 def crash_json(name, text=False):
@@ -15780,8 +17031,15 @@ def export_json(acc):
             revents = [{k: (iso(r[k]) if k == "at" else r[k]) for k in r.keys() if k not in ("id", "account_id")}
                        for r in RECORDS.db.execute("SELECT * FROM rating_events WHERE account_id = ? ORDER BY at, id",
                                                    (acc.id,))]
+    saves = []                                  # round RP2: its saved replays
+    if replays_on():
+        with RECORDS.mu:
+            saves = [{"code": x["code"], "run_key": x["run_key"], "saved_at": iso(x["saved_at"])}
+                     for x in RECORDS.db.execute("SELECT s.code, r.run_key, s.saved_at FROM replay_saves s JOIN replays "
+                                                 "r ON r.code = s.code WHERE s.account_id = ? ORDER BY s.saved_at, "
+                                                 "s.code", (acc.id,))]
     out.update(level={"level": level_of(xp)[0], "xp": xp}, xp_events=events, unlocks=unlocks, prefs=prefs_of(acc),
-               ratings=ratings, rating_events=revents)
+               ratings=ratings, rating_events=revents, replay_saves=saves)
     with LOCK:
         out["social"] = social_export(acc)      # round S1 (SOCIAL.md 7.6): friends, requests, blocks, declines, prefs
     return {"export": out}
@@ -15931,7 +17189,9 @@ def internal_reads(r, q, tagged):
         row = RECORDS.race_one(r[1]) if RUN_KEY_RE.fullmatch(r[1]) else None
         if row is None:
             raise Fail(404, "not_found", "No such race.")
-        return tagged({"race": race_json(row, RECORDS.race_riders([r[1]])[r[1]], RECORDS.race_detail(r[1]))})
+        race = race_json(row, RECORDS.race_riders([r[1]])[r[1]], RECORDS.race_detail(r[1]))
+        race["replay_info"] = replay_admin_of_run(r[1])     # round RP2: its replay in any state (a moderator's view)
+        return tagged({"race": race})
     if r == ["records"] or (len(r) == 2 and r[0] == "records"):
         records_on()                            # (the API v1's reads: the same functions, LEADERBOARDS.md 9)
         epoch = records_epoch(q.get("epoch"))
@@ -15968,6 +17228,12 @@ def internal_reads(r, q, tagged):
         if row is None:
             raise Fail(404, "not_found", "No such run.")
         return ok({"run": run_admin_json(row)})
+    if len(r) == 2 and r[0] == "replays":
+        records_on()                            # round RP2: a replay as a moderator reads it (removed ones too)
+        got = replay_lookup(replay_code(r[1]), admin=True) if replays_on() else None
+        if got is None:
+            raise Fail(404, "not_found", REPLAY_GONE)
+        return ok({"replay": replay_admin_json(got)})
     if r == ["crashes"] or (len(r) == 2 and r[0] == "crashes"):
         if not ARGS.crash_dir:
             raise Fail(404, "not_found", "Crash reports are off on this service.")
@@ -16089,6 +17355,15 @@ def internal_writes(method, r, body, who, path):
         n = RECORDS.moderate(r[2], who["actor"], who["reason"], run_id=rid)
         internal_did(method, path, who, f"run {rid}: {r[2]}" + ("" if n else " (no change)"))
         return ok({"run": run_admin_json(RECORDS.run_one(rid)), "changed": n > 0})
+    if len(r) == 3 and r[0] == "replays" and r[2] in ("remove", "restore") and method == "POST":
+        body_fields(body, {})                   # round RP2 (REPLAYS.md 4.4): a moderator removes or restores a replay
+        records_on()
+        code = replay_code(r[1]) if replays_on() else ""
+        if not code:
+            raise Fail(404, "not_found", REPLAY_GONE)
+        changed, got = replay_moderate(r[2], code, who["actor"], who["reason"])
+        internal_did(method, path, who, f"replay {code}: {r[2]}" + ("" if changed else " (no change)"))
+        return ok({"replay": replay_admin_json(got), "changed": changed})
     if r == ["invites"] and method == "POST":
         body_fields(body, {"note": str})
         with LOCK:
@@ -16334,7 +17609,29 @@ def internal_stop(srv):
 FIXTURE_T0 = 1796126400                 # 2026-12-01T12:00:00Z: the fixture's clock starts here
 FIXTURE_EXPIRES = 2082758400            # 2036-01-01T00:00:00Z: its sign-ins' end (past any test's date)
 FIXTURE_BUILD = "0.6.0-alpha+f1x7u4e0"
+FIXTURE_NEXT_BUILD = "0.6.1-alpha+f1x7u4e1"    # round RP2: the release check's verdicts on the next release
 FIXTURE_COOLDOWN = 4000000000           # --name-cooldown for tests of the renamed rider's cooldown (127 years)
+
+
+def replay_fixture_log(path, race, ticks):
+    """Round RP2: a made-up input log (version 1, the fixture's build; its header and sum as pc/net/inputlog.cpp
+    writes them) for RACE, the same bytes each run; a Track Packs race's descriptor carries its course's hash."""
+    hum = len(race.humans)
+    tr = race.track or {}
+    desc = (f"ssx3race 1\nrun {race.run_key}\nslots {hum}\n"
+            + (f"track pack{tr.get('pack')} {tr.get('engine')} race {tr.get('hash')}\n" if tr.get("hash") else "")
+            ).encode()
+    frames = bytes((race.id * 7 + k) & 0xFF for k in range(64 * hum))
+    hashes = b"".join(fnv64(f"{race.run_key} {k}".encode()).to_bytes(8, "little") for k in range(ticks // 30 // 60))
+    bid = 0x811C9DC5                            # (FNV-1a 32 of the build: pc/net's build id)
+    for b in FIXTURE_BUILD.encode():
+        bid = ((bid ^ b) * 0x01000193) & 0xFFFFFFFF
+    head = (f"ssx3inputlog 1\nbuild {FIXTURE_BUILD}\nbuild_id {bid:08x}\ndata 2cec1430\n"
+            f"tables 0\nepoch {RECORDS.epoch}\nslots {hum}\nticks {ticks}\nheats 1 0\nend -1 -1\nfinish 0\n"
+            f"hash_every 30\nhashes {len(hashes) // 8}\ndesc {len(desc)}\nframes {len(frames)}\n"
+            f"sum {fnv64(desc + frames + hashes):016x}\n.\n")
+    with open(path, "wb") as f:
+        f.write(head.encode() + desc + frames + hashes)
 
 
 def records_fixture(out, announce=False):
@@ -16343,11 +17640,13 @@ def records_fixture(out, announce=False):
     clock with fixed ids, so two runs give the same data and the same ETags: DIR/state/hub_state.json, DIR/state/
     results.db, DIR/crash/. No game data. HUB.md 40.7 lists what it holds; a hub on it: --state
     DIR/state/hub_state.json --crash-dir DIR/crash. @return 0"""
-    global S, RECORDS, RM
+    global S, RECORDS, RM, REPLAY_RNG
     import io
     import types
     out = os.path.abspath(out)
     sd, cd = os.path.join(out, "state"), os.path.join(out, "crash")
+    for d in ("replays", "replays-saved"):     # round RP2: the replays' files (state/replays/: a hub's default)
+        shutil.rmtree(os.path.join(sd, d), ignore_errors=True)
     os.makedirs(sd, exist_ok=True)
     os.makedirs(cd, mode=0o700, exist_ok=True)
     for f in ("hub_state.json", "results.db", "results.db-wal", "results.db-shm"):
@@ -16358,8 +17657,11 @@ def records_fixture(out, announce=False):
             os.remove(os.path.join(cd, f))
     tmp = tempfile.mkdtemp(prefix="ssx3_fixture_")
     clock = [float(FIXTURE_T0)]
-    keep = {k: getattr(ARGS, k) for k in ("state", "alpha", "test_force_event", "builds", "data")}
-    real_time, real_out, real_rm = time.time, sys.stdout, RM
+    keep = {k: getattr(ARGS, k) for k in ("state", "alpha", "test_force_event", "builds", "data", "replays",
+                                          "replays_cap")}
+    real_time, real_out, real_rm, real_rng = time.time, sys.stdout, RM, REPLAY_RNG
+    ARGS.replays, ARGS.replays_cap = None, 2048.0
+    REPLAY_RNG = random.Random(20261217)        # (round RP2: the same replay codes each run)
     time.time = lambda: clock[0]
     sys.stdout = io.StringIO()
     S, RM = State(), RankedMem()                 # (round R4: the fixture's ranked matches read and fill their own RM)
@@ -16420,6 +17722,9 @@ def records_fixture(out, announce=False):
             clock[0] += minutes * 60
             r.record_heats()
             r.finish()
+            if r.replay:                        # round RP2: the race server's input log at its exit (made up)
+                replay_fixture_log(os.path.join(r.dir, INPUTLOG_NAME), r, minutes * 60 * 60)
+                r.keep_replay()
             for a in humans:
                 a.race = None
             clock[0] += 120
@@ -16530,6 +17835,24 @@ def records_fixture(out, announce=False):
             packs_load(pk)
             ride([glacier, kestrel], 22, [(0, 1, 8900, 1), (1, 2, 9100, 1)], rules={"ai": False},
                  track=pack_track(1, "TRK_GARI", 0))
+        # round RP2 (REPLAYS.md 8): every race above has a replay; Zephyr saves the alpha's first Snow Jam's (and the
+        # release check found it plays on 0.6.1), the 2-heat Big Air Jam's is removed by a moderator, the Metro-City
+        # tie's changed on 0.6.1 at race tick 1234; none expires (FIXTURE_EXPIRES: past any test's date)
+        with RECORDS.mu, RECORDS.tx():
+            RECORDS.db.execute("UPDATE replays SET expires_at = ?", (float(FIXTURE_EXPIRES),))
+        by_run = {}
+        with RECORDS.mu:
+            for row in RECORDS.db.execute("SELECT r.code, x.location, x.humans FROM replays r JOIN races x ON "
+                                          "x.run_key = r.run_key WHERE x.epoch = 'alpha' ORDER BY x.started_at, "
+                                          "r.run_key"):
+                by_run.setdefault((row["location"], row["humans"]), []).append(row["code"])
+        snow, metro, jam2 = by_run[(0, 6)][0], by_run[(1, 3)][0], by_run[(8, 3)][0]
+        clock[0] += 60
+        replay_save(zephyr, snow, True)
+        replay_checked(FIXTURE_NEXT_BUILD, snow, "plays")
+        replay_checked(FIXTURE_NEXT_BUILD, metro, "changed", 1234, "the state hash of race tick 1234 differs")
+        clock[0] += 60
+        replay_moderate("remove", jam2, "ops", "fixture: a removed replay")
         # round R1: the website's profile prefs imported (RANKED.md 6.5), Nimbus hidden (its stats null to others)
         S.prefs_imported_at = clock[0]
         nimbus.prefs = dict(PREFS_DEFAULT, hidden=True)
@@ -16549,7 +17872,7 @@ def records_fixture(out, announce=False):
             RECORDS.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         RECORDS.db.close()
     finally:
-        time.time, sys.stdout, RM = real_time, real_out, real_rm
+        time.time, sys.stdout, RM, REPLAY_RNG = real_time, real_out, real_rm, real_rng
         for k, v in keep.items():
             setattr(ARGS, k, v)
         RECORDS = None
@@ -17399,6 +18722,13 @@ def main():
     ap.add_argument("--input-logs-cap", type=float, default=512.0, metavar="MB",
                     help="round L4: the kept input logs' total size at most (default 512 MB; past it the logs of runs "
                          "no longer in a top 10 go first, oldest first)")
+    ap.add_argument("--replays", default=None, metavar="DIR|off",
+                    help="round RP2 (REPLAYS.md 8): where every match's replay (its input log) is kept 30 days "
+                         "(default: replays/ beside --state; the box: /replays, the unit's mount of /srv/ssx3/replays, "
+                         "outside the nightly backup); off: no replays")
+    ap.add_argument("--replays-cap", type=float, default=2048.0, metavar="MB",
+                    help="round RP2: the replays folder's total size at most (default 2048 MB; past it the oldest "
+                         "unsaved replays go first)")
     ap.add_argument("--social", choices=("on", "off"), default="on",
                     help="round S1 (SOCIAL.md 7.7): friends, blocks and presence (off: the social calls answer 503 "
                          "social_off and /v1/status's features lack social)")
@@ -17516,7 +18846,7 @@ def main():
         ARGS.ranked_queue = True                # (round MM: the suites test the ranked queue; one check turns it off)
         return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test() \
             or records_self_test() or xp_self_test() or ranked_self_test() or rated_self_test() \
-            or inputlog_self_test() \
+            or inputlog_self_test() or replays_self_test() \
             or internal_self_test() or sandbox_self_test() or packs_self_test() or social_self_test() \
             or party_self_test() or matchmaking_self_test()
     if ARGS.fixture:                            # round LB2: the website's test data
@@ -17591,6 +18921,7 @@ def main():
     load_state()
     load_social()                               # round S1: the social file, after the accounts
     RECORDS = records_open()                    # round LB1 (fork issue #20)
+    replays_startup()                           # round RP2: the replays folder, its saved copies, the sweep
     ranked_startup()                            # round R2: --ranked-level, the ranked queue's memory
     packs_load(ARGS.packs)                      # round TO: the Track Packs catalogue and its boards
     isrv = internal_start() if ARGS.internal_sock else None     # round LB2: the website's internal API
@@ -17601,6 +18932,7 @@ def main():
     threading.Thread(target=auth_tick, daemon=True).start()
     threading.Thread(target=presence_tick, daemon=True).start()     # round HL (fork issue #6)
     threading.Thread(target=social_tick, daemon=True).start()       # round S1: presence pushes, expiries, saves
+    threading.Thread(target=replays_tick, daemon=True).start()      # round RP2: the replays' expiry
     threading.Thread(target=watch_ctl, args=(servers,), daemon=True).start()
     for httpd in servers[1:]:                   # round XH1: --bind's other addresses
         threading.Thread(target=httpd.serve_forever, daemon=True).start()

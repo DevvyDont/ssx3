@@ -17,6 +17,7 @@ UID3=$(id -u ssx3) GID3=$(id -g ssx3)
 # 1. Folders (OPS.md "Layout"). Caddy's user can't enter /srv/ssx3 at all; its only files are in /srv/www.
 install -d -o root -g ssx3 -m 0750 /srv/ssx3 /srv/ssx3/releases
 install -d -o ssx3 -g ssx3 -m 0700 /srv/ssx3/state /srv/ssx3/crash
+install -d -o ssx3 -g ssx3 -m 0700 /srv/ssx3/replays    # round RP2: the replays (the hub's --replays /replays)
 install -d -o ssx3 -g ssx3 -m 0750 /srv/ssx3/runs
 install -d -o root -g root -m 0700 /srv/ssx3/backup
 [ -d /srv/ssx3/discs ] || install -d -o ssx3 -g ssx3 -m 0750 /srv/ssx3/discs

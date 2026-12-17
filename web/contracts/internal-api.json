@@ -1076,6 +1076,44 @@
         }
       }
     },
+    "/i/v1/replays/{code}": {
+      "get": {
+        "operationId": "getReplay",
+        "summary": "Round RP2: a replay (removed and expired ones too, while kept).",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "A replay's code (any case; dashes allowed).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayReply"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
     "/i/v1/accounts/{id}/name": {
       "put": {
         "operationId": "renameAccount",
@@ -2137,6 +2175,112 @@
           }
         }
       }
+    },
+    "/i/v1/replays/{code}/remove": {
+      "post": {
+        "operationId": "removeReplay",
+        "summary": "Round RP2: Remove a replay: 404 by its code (the reason: X-Reason).",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "A replay's code (any case; dashes allowed).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
+    },
+    "/i/v1/replays/{code}/restore": {
+      "post": {
+        "operationId": "restoreReplay",
+        "summary": "Round RP2: Restore a removed replay (the reason: X-Reason).",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "A replay's code (any case; dashes allowed).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WritesOff"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/RecordsOff"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3139,6 +3283,13 @@
               "$ref": "#/components/schemas/RaceRider"
             },
             "description": "Slot order."
+          },
+          "replay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round RP2: its race's replay code; null: none. An older hub omits it."
           }
         },
         "required": [
@@ -3258,6 +3409,24 @@
           "board_why": {
             "type": "string",
             "description": "Why it has no board; empty when it has one."
+          },
+          "replay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round RP2: its race's replay code; null: none. An older hub omits it."
+          },
+          "replay_info": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReplayAdmin"
+              }
+            ],
+            "description": "Round RP2: its replay in any state; null: none. An older hub omits it."
           }
         },
         "required": [
@@ -3710,6 +3879,13 @@
           "you": {
             "type": "boolean",
             "description": "The viewer's row."
+          },
+          "replay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round RP2: its race's replay code; null: none. An older hub omits it."
           }
         },
         "required": [
@@ -3806,6 +3982,13 @@
           "game": {
             "type": "string",
             "description": "Round TO: the board's game. An older hub omits it."
+          },
+          "replay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round RP2: its race's replay code; null: none. An older hub omits it."
           }
         },
         "required": [
@@ -4196,6 +4379,13 @@
               "null"
             ],
             "description": "all for every board."
+          },
+          "replay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round RP2: a replay's code; else null. An older hub omits it."
           }
         },
         "required": [
@@ -5127,6 +5317,31 @@
           "social": {
             "$ref": "#/components/schemas/ExportSocial",
             "description": "Round S1. An older hub omits it."
+          },
+          "replay_saves": {
+            "type": "array",
+            "description": "Round RP2: the rider's saved replays. An older hub omits it.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "pattern": "^[A-HJKMNP-Z2-9]{8}$",
+                  "description": "A replay's code (shown ABCD-EFGH)."
+                },
+                "run_key": {
+                  "type": "string"
+                },
+                "saved_at": {
+                  "$ref": "#/components/schemas/Time"
+                }
+              },
+              "required": [
+                "code",
+                "run_key",
+                "saved_at"
+              ]
+            }
           }
         },
         "required": [
@@ -6179,6 +6394,13 @@
           "xp": {
             "type": "integer",
             "description": "The rider's own profile only."
+          },
+          "replay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Round RP2: its race's replay code; null: none. An older hub omits it."
           }
         },
         "required": [
@@ -6769,6 +6991,198 @@
           "blocks",
           "declines",
           "prefs"
+        ]
+      },
+      "ReplayCheck": {
+        "type": "object",
+        "description": "Round RP2: a release check's verdict (ssx3-ops replays-check).",
+        "properties": {
+          "build": {
+            "type": "string"
+          },
+          "build_label": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "plays",
+              "changed"
+            ]
+          },
+          "first_bad_tick": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "changed: its first race tick."
+          },
+          "detail": {
+            "type": "string"
+          },
+          "checked_at": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "required": [
+          "build",
+          "build_label",
+          "result",
+          "first_bad_tick",
+          "detail",
+          "checked_at"
+        ]
+      },
+      "ReplayAdmin": {
+        "type": "object",
+        "description": "Round RP2 (REPLAYS.md 8): a replay as a moderator reads it.",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-HJKMNP-Z2-9]{8}$",
+            "description": "A replay's code (shown ABCD-EFGH)."
+          },
+          "run_key": {
+            "type": "string",
+            "pattern": "^race[0-9]+_[0-9]+_[0-9]{8}-[0-9]{6}$"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "saving",
+              "ready",
+              "removed"
+            ],
+            "description": "saving: the race server's log is still to come."
+          },
+          "bytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "build": {
+            "type": "string",
+            "description": "The build that made it; empty while saving."
+          },
+          "build_label": {
+            "type": "string"
+          },
+          "ticks": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "heats": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "expires_at": {
+            "$ref": "#/components/schemas/Time",
+            "description": "Its 30 days' end (a save keeps it)."
+          },
+          "saves": {
+            "type": "integer",
+            "description": "Riders who saved it."
+          },
+          "kept": {
+            "type": "boolean",
+            "description": "A save keeps it past expires_at."
+          },
+          "plays": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "On the current release; null: not checked."
+          },
+          "changed_in": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The version it stopped playing in."
+          },
+          "changed_tick": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "removed": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Removed"
+              }
+            ]
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplayCheck"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "run_key",
+          "state",
+          "bytes",
+          "sha256",
+          "build",
+          "build_label",
+          "ticks",
+          "heats",
+          "created_at",
+          "expires_at",
+          "saves",
+          "kept",
+          "plays",
+          "changed_in",
+          "changed_tick",
+          "removed",
+          "checks"
+        ]
+      },
+      "ReplayReply": {
+        "type": "object",
+        "properties": {
+          "replay": {
+            "$ref": "#/components/schemas/ReplayAdmin"
+          }
+        },
+        "required": [
+          "replay"
+        ]
+      },
+      "ReplayChanged": {
+        "type": "object",
+        "properties": {
+          "replay": {
+            "$ref": "#/components/schemas/ReplayAdmin"
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "replay",
+          "changed"
         ]
       }
     }

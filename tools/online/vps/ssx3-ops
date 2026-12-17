@@ -32,6 +32,9 @@
 #                                      running release (or release ID: an earlier race's), in the hub's image and
 #                                      sandbox, offline, against a copy of the records: MATCH / MISMATCH / REFUSED
 #                                      (ARGs to inputlog_check.py: --epoch ID)
+#   ssx3-ops replays-check [ID] [--all]   round RP2: the saved replays re-run on release ID's race server (the
+#                                      current's), in the hub's image and sandbox, offline; the verdicts (plays /
+#                                      changed) go to the running hub (`admin replays`); release-add runs it
 set -euo pipefail
 umask 027
 
@@ -247,6 +250,70 @@ print(r[0] if r and r[0] else "")' "$T/state/results.db" "$run")
     return $rc
 }
 
+# Round RP2 (notes/online/OPS.md section 19, REPLAYS.md 3.2 c): the saved replays (a save keeps one past its 30 days
+# while the current release plays it) re-run on release ID's own race server (default: the current release), each
+# through inputlog_check.py --any-build, in the hub's image and sandbox, with no network, one core, against a copy of
+# the records (`records backup`); the files read only from /srv/ssx3/replays and state/replays-saved. Each verdict
+# goes to the running hub (`replays checked`): it answers plays / changed_in from them, and the sweep lets a saved
+# replay the current release no longer plays go. A replay made on that build is not re-run. release-add runs it
+# (before release-use: the old hub records the new build's verdicts). The scratch folder is removed after.
+replays_check() {
+    local id= all=() R T U G IMG build v packs=() logs=() line code res tick why n=0 rc
+    while [ $# -gt 0 ]; do
+        case $1 in --all) all=(--all);; *) id=$1;; esac
+        shift
+    done
+    if [ -n "$id" ]; then
+        [[ $id =~ ^[A-Za-z0-9][A-Za-z0-9.+_-]*$ ]] && [ -d "$ROOT/releases/$id" ] || die "replays-check: no release $id"
+        R=$ROOT/releases/$id
+    else
+        R=$(readlink -f $ROOT/current)
+    fi
+    if [ ! -f "$R/replays_check.py" ]; then
+        echo "replays-check: release $(basename "$R") has no replays_check.py (before round RP2): nothing checked"
+        return 0
+    fi
+    build=$(sed -n 's/^SSX3_BUILDS=//p' "$R/release.env" | tr -d "\"'" | cut -d, -f1)
+    [[ $build =~ ^[A-Za-z0-9][A-Za-z0-9.+_-]*$ ]] || die "replays-check: $R/release.env has no SSX3_BUILDS"
+    U=${SSX3_UID:?hub.env: SSX3_UID} G=${SSX3_GID:?hub.env: SSX3_GID} IMG=${SSX3_IMAGE:-ssx3-alpha:current}
+    T=$ROOT/loadtest/replays-check
+    rm -rf -- "${T:?}"
+    install -d -o root -g ssx3 -m 0750 $ROOT/loadtest
+    install -d -o "$U" -g "$G" -m 0700 "$T" "$T/state" "$T/out"
+    rm -f -- $ROOT/state/results.backup.db
+    python3 $ROOT/current/hub/hub_admin.py --sock $ROOT/state/admin.sock records backup > /dev/null 2>&1 \
+        && [ -f $ROOT/state/results.backup.db ] || die "replays-check: the hub's records copy failed (is it running?)"
+    mv -f $ROOT/state/results.backup.db "$T/state/results.db"
+    chown -R "$U:$G" "$T"
+    # the files: the saved copies (state/replays-saved/) first, then the replays folder (each mounted only when there)
+    [ ! -d $ROOT/state/replays-saved ] || logs+=(-v $ROOT/state/replays-saved:/saved:ro)
+    [ ! -d $ROOT/replays ] || logs+=(-v $ROOT/replays:/replays:ro)
+    # the release's Track Packs set (packs-build: packs/<converter16>/), for the Track Packs courses' replays
+    if [ -f "$R/converter/VERSION" ]; then
+        v=$(tr -dc '0-9a-f' < "$R/converter/VERSION")
+        [ ${#v} != 64 ] || [ ! -d "$ROOT/packs/${v:0:16}" ] || packs=(--packs "/packs/${v:0:16}")
+    fi
+    docker run --rm --pull never --init --network none --user "$U:$G" --read-only \
+        --tmpfs /tmp:rw,nosuid,nodev,size=256m --cpus 1 --memory 2500m --memory-swap 2500m --pids-limit 512 \
+        --cap-drop ALL --security-opt no-new-privileges --log-driver none -v /srv/ssx3/discs:/discs:ro \
+        -v "$R":/opt/ssx3:ro -v "$T/state":/state:ro -v "$T/out":/out -v $ROOT/packs:/packs:ro "${logs[@]}" "$IMG" \
+        nice -n 10 python3 -I /opt/ssx3/replays_check.py --server /opt/ssx3/ssx3_server --iso /discs/ssx3_usa.iso \
+        --records /state/results.db --logs /saved --logs /replays --sandbox /opt/ssx3/race_sandbox.py \
+        "${packs[@]}" --build "$build" --out /out/verdicts.tsv "${all[@]}" && rc=0 || rc=$?
+    if [ -f "$T/out/verdicts.tsv" ]; then
+        while IFS=$'\t' read -r code res tick why; do
+            [[ $code =~ ^[A-Z0-9]{8}$ ]] || continue
+            case $res in plays|changed) ;; *) continue ;; esac
+            python3 $ROOT/current/hub/hub_admin.py --sock $ROOT/state/admin.sock \
+                replays checked "$build" "$code" "$res" "$tick" "$why" > /dev/null && n=$((n + 1))
+        done < "$T/out/verdicts.tsv"
+        sed 's/^/  /' "$T/out/verdicts.tsv"
+    fi
+    rm -rf -- "${T:?}"
+    echo "replays-check: $build: $n verdict(s) handed to the hub (the checker's exit $rc)"
+    return $rc
+}
+
 status() {
     echo "hub: $(systemctl is-active $UNIT) (enabled: $(systemctl is-enabled $UNIT 2>/dev/null || echo no)); release:" \
          "$(basename "$(readlink $ROOT/current 2>/dev/null || echo none)")"
@@ -275,9 +342,11 @@ backup() {
         live=(--exclude=state/results.db --exclude=state/results.db-wal --exclude=state/results.db-shm)
     fi
     # state/ only: accounts, invites, bans, the hub's own keys; round L4: the kept input logs (state/inputlogs/, a
-    # copy in progress left out). Never /etc/ssx3 (Discord's values: by hand).
+    # copy in progress left out); round RP2: the saved replays' copies (state/replays-saved/; the 30-day replays in
+    # /srv/ssx3/replays are not backed up). Never /etc/ssx3 (Discord's values: by hand).
     tar -C $ROOT --exclude=state/hub.ctl --exclude=state/hub.ctl.new --exclude=state/admin.sock "${live[@]}" \
-        --exclude=state/results.backup.db.tmp --exclude='state/inputlogs/*.tmp' -czf "$f.tmp" state
+        --exclude=state/results.backup.db.tmp --exclude='state/inputlogs/*.tmp' --exclude=state/replays \
+        --exclude='state/replays-saved/*.tmp' -czf "$f.tmp" state
     rm -f -- $ROOT/state/results.backup.db
     mv -f "$f.tmp" "$f"
     chmod 0600 "$f"
@@ -331,6 +400,10 @@ release_add() {
     if [ -f $ROOT/releases/$id/converter/VERSION ]; then
         (packs_build "$id") || echo "release-add: its packs aren't built: ssx3-ops packs-build $id (between races)"
     fi
+    # round RP2: the saved replays re-run on its race server (the running hub records the verdicts)
+    if [ -f $ROOT/releases/$id/replays_check.py ]; then
+        (replays_check "$id") || echo "release-add: the saved replays' check didn't finish: ssx3-ops replays-check $id"
+    fi
 }
 
 release_use() {
@@ -381,10 +454,11 @@ case $cmd in
     releases) ls -l $ROOT/releases/; echo "current -> $(readlink $ROOT/current 2>/dev/null || echo none)" ;;
     pauses) host_pauses "${1:-60}" ;;
     inputlog-check) inputlog_check "$@" ;;
+    replays-check) replays_check "$@" ;;
     packs-build) packs_build "$@" ;;
     packs) packs_list ;;
     image)
         docker build --network host --pull -t "ssx3-alpha:$(date -u +%Y%m%d)" -t ssx3-alpha:current $SHARE/image
         echo "image rebuilt; restart the hub (ssx3-ops restart) between races to use it" ;;
-    *) sed -n '2,34p' "$0"; exit 2 ;;
+    *) sed -n '2,37p' "$0"; exit 2 ;;
 esac

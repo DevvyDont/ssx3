@@ -46,6 +46,7 @@ ExecStart=/usr/bin/docker run --rm --name ssx3-hub --pull never --init --network
     -v /srv/ssx3/packs:/packs:ro \
     -v /srv/ssx3/current:/opt/ssx3:ro \
     -v /srv/ssx3/state:/state \
+    -v /srv/ssx3/replays:/replays \
     -v /srv/ssx3/runs:/runs \
     -v /srv/ssx3/crash:/crash \
     -v /srv/ssx3/web/sock:/web/sock \
