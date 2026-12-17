@@ -9,16 +9,16 @@
 //     numbers), no Titles & frames, no Account.
 // The header: the level hexagon in the frame's colours, the name, the title, the XP bar (yours), the main rider and
 // member since; the two ladders' rank rows (the badge in its tier's colour, the bar in the division, the placement
-// "Placement 3 / 5", Champion's gate "Diamond I: Champion at 8 opponents, 3 so far", "ranks among N riders" while a
+// "Placement 3 / 5", Champion's gate "Diamond III: Champion at 8 opponents, 3 so far", "ranks among N riders" while a
 // ladder has fewer than 10 placed riders, the season's peak). The sections (left; the focus picks one): Overview (the
 // totals, the favourite course, the ranked summary), Courses (Square changes the order: most raced, best rank, most
 // time, name), Records (the top five and how many boards), Matches (the last ten; Confirm opens a match's detail: the
 // RP change as place and catch-up, your XP), Titles & frames (yours: Confirm shows an owned one), Account (yours:
 // rider name, account, region, "Hide my stats" left / right, Sign out). A hidden rider's stats read "NAME keeps their
 // stats private" (everyone's do until RANKED.md R4's import). Each state is logged once ("ui: profile: ...") for the
-// tests. Round URC (RANKED.md 19): the ladders are Race and Trick (Jam and Showoff); no level gate, no "ranked" tags
-// (every match of 2+ humans is rated); "Show ranks" in Account (off: no rank rows, ranked summary or RP anywhere
-// here, yours or anyone's; levels and XP still show).
+// tests. Round URC (RANKED.md 19): the ladders are Race and Freestyle (Jam and Showoff; round LM: was Trick); no
+// level gate, no "ranked" tags (every match of 2+ humans is rated); "Show ranks" in Account (off: no rank rows,
+// ranked summary or RP anywhere here, yours or anyone's; levels and XP still show).
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -143,7 +143,8 @@ const char* BadgeOf(const char* label, char* buf, int size)
         if (strncmp(label, kTierWords[i], n) || (label[n] && label[n] != ' '))
             continue;
         const char* d = label[n] ? label + n + 1 : "";
-        int division = !strncmp(d, "III", 3) ? 3 : !strncmp(d, "II", 2) ? 2 : d[0] == 'I' ? 1 : 3;
+        // (round LM: the numeral is the badge's: III three pips, the tier's best; a tier alone reads as its first)
+        int division = !strncmp(d, "III", 3) ? 3 : !strncmp(d, "II", 2) ? 2 : 1;
         snprintf(buf, size, "badge-%s-%d", kTierIds[i], division);
         return buf;
     }
@@ -208,9 +209,9 @@ void RankNote(const PcHubProfile& p, int ladder, char* out, int size, bool match
 void RankRow(const PcHubProfile& p, int ladder, float x, float y, float w, float in)
 {
     const PcHubRank& r = p.ranks[ladder];
-    PcUiText(x, y + 6.0f, 20.0f, PcUiAlpha(kPcUiSmall, in), ladder == kPcHubLadderTrick ? "TRICK" : "RACE",
+    PcUiText(x, y + 6.0f, 20.0f, PcUiAlpha(kPcUiSmall, in), ladder == kPcHubLadderFreestyle ? "FREESTYLE" : "RACE",
              kPcUiBold);
-    float bx = x + PcUiTextWidth(20.0f, "TRICK") + 24.0f, cy = y + 18.0f;     // (R3b: the caption's own width)
+    float bx = x + PcUiTextWidth(20.0f, "FREESTYLE") + 24.0f, cy = y + 18.0f;     // (R3b: the caption's own width)
     char text[64], note[128];
     if (r.state == kPcHubRankRanked && r.label[0]) {
         if (r.championPlace > 0)
@@ -334,7 +335,7 @@ void Header(const PcHubProfile& p, const PcUiRect& r, bool own, float in)
         return;
     }
     RankRow(p, kPcHubLadderRace, rx, r.y + 14.0f, rankW, in);
-    RankRow(p, kPcHubLadderTrick, rx, r.y + 14.0f + 0.5f * (r.h - 20.0f), rankW, in);
+    RankRow(p, kPcHubLadderFreestyle, rx, r.y + 14.0f + 0.5f * (r.h - 20.0f), rankW, in);
 }
 
 /** A message in the middle of @p r (the private, empty, loading and error states). */
@@ -848,7 +849,7 @@ void Build(View& v, const char* name, const PcUiRect& area, bool own, float in)
     }
     if (st.busy)
         PcUiSpinner(area.x + area.w - 24.0f, area.y + 24.0f, 10.0f);
-    snprintf(line, sizeof line, "%s: %s, level %d, race %s, trick %s, %s%s%s", mine ? "you" : p->name,
+    snprintf(line, sizeof line, "%s: %s, level %d, race %s, freestyle %s, %s%s%s", mine ? "you" : p->name,
              kSectionNames[v.section], p->level, p->ranks[0].label[0] ? p->ranks[0].label
              : p->ranks[0].state == kPcHubRankPlacement ? "placement" : p->ranks[0].state == kPcHubRankLocked
              ? "locked" : "unranked", p->ranks[1].label[0] ? p->ranks[1].label
@@ -962,6 +963,45 @@ float PcHubUiRankChipWidth(const char* label, int change)
     float gap, cw, lw = ChipTextWidths(label, change, ct, sizeof ct, &gap, &cw);
     float uv[4];
     return lw + gap + cw + (ChipBadge(label, uv) ? 31.0f : 9.0f) + 9.0f;
+}
+
+float PcHubUiRankMark(float x, float cy, const PcHubLadderLine& l, float a, bool draw)
+{
+    // round LM (RANKED.md 21; the user's notes): the badge says the rank, so no rank words: the badge and the RP
+    // change (green, red), the placement's badge and "3/5", a rider placed now its new rank's badge and "Placed", a
+    // no-show "No-show" (with its RP change in the separate queue)
+    char text[24] = "", bid[32];
+    unsigned int ink = kPcUiMuted;
+    const char* badge = 0;
+    if (l.noShow) {
+        snprintf(text, sizeof text, l.change != kPcHubNoChange ? "No-show %+d" : "No-show", l.change);
+        ink = 0xFF7070FFu;
+        badge = l.label[0] ? BadgeOf(l.label, bid, sizeof bid) : 0;
+    } else if (l.label[0] && l.placedNow) {
+        snprintf(text, sizeof text, "Placed");
+        ink = kPcUiInk;
+        badge = BadgeOf(l.label, bid, sizeof bid);
+    } else if (l.label[0]) {
+        if (l.change != kPcHubNoChange)
+            snprintf(text, sizeof text, "%+d", l.change);
+        ink = l.change > 0 ? 0xFF60FF90u : l.change < 0 ? 0xFF7070FFu : kPcUiMuted;
+        badge = BadgeOf(l.label, bid, sizeof bid);
+    } else {
+        snprintf(text, sizeof text, "%d/%d", l.played, l.of > 0 ? l.of : 5);
+        badge = "badge-unranked";
+    }
+    float uv[4];
+    bool art = badge && PcUiArt(badge, 30.0f, uv);
+    float lead = art ? 36.0f : 0.0f, tw = text[0] ? PcUiTextWidth(19.0f, text) : 0.0f;
+    if (draw) {
+        if (art) {
+            PcUiRect bi = {x, cy - 16.0f, 32.0f, 32.0f};
+            PcUiImage(bi, uv, PcUiAlpha(kPcUiWhite, a), 0.0f, false);
+        }
+        if (text[0])
+            PcUiText(x + lead, cy - 11.0f, 19.0f, PcUiAlpha(ink, a), text, kPcUiBold);
+    }
+    return lead + tw;
 }
 
 int PcHubProfileTab(const PcUiRect& area, float in, bool over)

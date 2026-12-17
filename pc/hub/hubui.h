@@ -100,6 +100,10 @@ void PcHubUiLevelFrame(float cx, float cy, float radius, int level, const char* 
 float PcHubUiRankChip(float x, float cy, const char* label, int change, float a);
 /** PcHubUiRankChip's width. */
 float PcHubUiRankChipWidth(const char* label, int change);
+struct PcHubLadderLine;
+/** Round LM: a results row's rank mark at (@p x, @p cy): the badge and the RP change, no rank words (the placement's
+ *  badge and "3/5"; "Placed"; "No-show"); @p draw false measures only. @return its width */
+float PcHubUiRankMark(float x, float cy, const PcHubLadderLine& l, float a, bool draw);
 /** What the Profile tab asks its screen to do (PcHubProfileTab's return). */
 enum PcHubProfileAction { kPcHubProfileNone = 0, kPcHubProfileSignOut = 1 };
 /** The Profile tab (your own: every section) in @p area; @p over: a sheet or dialog is up (no keys). @return the

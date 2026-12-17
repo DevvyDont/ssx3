@@ -945,7 +945,8 @@ struct HttpBackend : public PcHubBackend {
         char lad[16] = "";                          // round R3: a ranked search (RANKED.md 13: R2's fields)
         d.str(o, "ranked", lad, sizeof lad);
         q.ranked = lad[0] != 0;
-        q.ladder = PcHubLadderOf(lad) == kPcHubLadderTrick ? kPcHubLadderTrick : kPcHubLadderRace;  // (round URC)
+        q.ladder = PcHubLadderOf(lad) == kPcHubLadderFreestyle ? kPcHubLadderFreestyle
+                                                               : kPcHubLadderRace;     // (round URC)
         int w = d.get(o, "window");
         q.windowRp = w >= 0 && d.n[w].type == Node::kNum ? (int)d.n[w].num : -1;
         q.earlyStartInMs = d.num(o, "early_start_in_ms", -1);
@@ -975,7 +976,7 @@ struct HttpBackend : public PcHubBackend {
         d.str(o, "ranked", lad, sizeof lad);
         d.str(o, "format", fmt, sizeof fmt);
         p->ranked = lad[0] != 0;
-        p->ladder = PcHubLadderOf(lad) == kPcHubLadderTrick ? kPcHubLadderTrick : kPcHubLadderRace;
+        p->ladder = PcHubLadderOf(lad) == kPcHubLadderFreestyle ? kPcHubLadderFreestyle : kPcHubLadderRace;
         p->mode = d.num(o, "mode", 0);
         p->format = !strcmp(fmt, "showoff") ? kPcHubFormatShowoff : !strcmp(fmt, "jam") ? kPcHubFormatJam
                     : kPcHubFormatNone;
@@ -1049,7 +1050,7 @@ struct HttpBackend : public PcHubBackend {
         char lad[16] = "";                          // round R3: the separate ranked queue's match
         d.str(o, "ranked", lad, sizeof lad);
         m.ranked = lad[0] != 0;
-        m.ladder = PcHubLadderOf(lad) == kPcHubLadderTrick ? kPcHubLadderTrick : kPcHubLadderRace;
+        m.ladder = PcHubLadderOf(lad) == kPcHubLadderFreestyle ? kPcHubLadderFreestyle : kPcHubLadderRace;
         char rl[16] = "";                           // round URC (RANKED.md 19): the ladder any rated match counts
         d.str(o, "ladder", rl, sizeof rl);          // toward (an older hub: the queue's only)
         m.ratedLadder = PcHubLadderOf(rl[0] ? rl : lad);
@@ -1192,12 +1193,15 @@ struct HttpBackend : public PcHubBackend {
             int s = d.get(rk, "season");
             d.str(s, "label", p.season, sizeof p.season);
             int riders = d.get(s, "riders");
-            // round URC (RANKED.md 19): the Trick rating (`trick`; an older hub's `showoff`)
-            const char* tk = d.get(rk, "trick") >= 0 ? "trick" : "showoff";
+            // round URC (RANKED.md 19): the second rating; round LM: `freestyle` (0.9.0's hub: `trick`; older:
+            // `showoff`)
+            const char* tk = d.get(rk, "freestyle") >= 0 ? "freestyle" : d.get(rk, "trick") >= 0 ? "trick" : "showoff";
+            const char* tr = d.get(riders, "freestyle") >= 0 ? "freestyle"
+                             : d.get(riders, "trick") >= 0   ? "trick" : "showoff";
             p.seasonRiders[kPcHubLadderRace] = d.num(riders, "race", 0);
-            p.seasonRiders[kPcHubLadderTrick] = d.num(riders, d.get(riders, "trick") >= 0 ? "trick" : "showoff", 0);
+            p.seasonRiders[kPcHubLadderFreestyle] = d.num(riders, tr, 0);
             Rank(d, d.get(rk, "race"), &p.ranks[kPcHubLadderRace]);
-            Rank(d, d.get(rk, tk), &p.ranks[kPcHubLadderTrick]);
+            Rank(d, d.get(rk, tk), &p.ranks[kPcHubLadderFreestyle]);
         }
         int tot = d.get(0, "totals");
         p.statsKnown = tot >= 0 && d.n[tot].type == Node::kObj;
@@ -1332,6 +1336,7 @@ struct HttpBackend : public PcHubBackend {
             s.newBest = d.flag(c, "new_best");
             s.matchTotal = d.num(c, "match_total", 0);      // round LU (fork issue #73): a match's total
             r.matchTotals = (r.count == 1 || r.matchTotals) && d.get(c, "match_total") >= 0;
+            s.bestHeat = d.num(c, "best_heat", -1);         // round LM: the BEST HEAT column (null: -1)
             s.level = d.num(c, "level", 0);         // round R3: the level, the rank line, your XP
             int lad = d.get(c, "ladder");
             if (lad >= 0 && d.n[lad].type == Node::kObj)
@@ -1345,7 +1350,7 @@ struct HttpBackend : public PcHubBackend {
             char lad[16] = "";
             d.str(rk, "ladder", lad, sizeof lad);
             r.ranked = true;
-            r.ladder = PcHubLadderOf(lad) == kPcHubLadderTrick ? kPcHubLadderTrick : kPcHubLadderRace;
+            r.ladder = PcHubLadderOf(lad) == kPcHubLadderFreestyle ? kPcHubLadderFreestyle : kPcHubLadderRace;
             r.rated = d.flag(rk, "rated");
             d.str(rk, "why", r.why, sizeof r.why);
         }
@@ -1359,6 +1364,10 @@ struct HttpBackend : public PcHubBackend {
             d.str(match, "scoring", scoring, sizeof scoring);   // round LU: a race match's points or time (a trick
         }                                                       // format's `match` is its outcome: never time)
         r.matchTime = !strcmp(scoring, "time");
+        r.scoring = !strcmp(scoring, "time") ? kPcHubScoringTime : !strcmp(scoring, "points") ? kPcHubScoringPoints
+                    : !strcmp(scoring, "best") ? kPcHubScoringBest : !strcmp(scoring, "total") ? kPcHubScoringTotal
+                                                                                               : kPcHubScoringNone;
+        r.heatsPlayed = match >= 0 ? d.num(match, "played", 0) : 0;     // round LM (the hub keeps it for Jam / Showoff)
         r.matchResult = !strcmp(result, "win") ? kPcHubMatchWin : !strcmp(result, "draw") ? kPcHubMatchDraw
                                                                                             : kPcHubMatchNone;
         r.winnerSlot = match >= 0 ? d.num(match, "winner_slot", -1) : -1;

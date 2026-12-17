@@ -597,7 +597,7 @@ struct Client : public PcHubSink {
                      : !strcmp(u.kind, "frame") ? "Frame" : "Banner", u.name);
             PcHubToast(text, kPcHubToastResult, kPcUiToneInfo, 0, 0);
         }
-        // round URC (RANKED.md 19): the rank toasts name the rating ("Promoted: Platinum III (Trick)"), and wait
+        // round URC (RANKED.md 19): the rank toasts name the rating ("Promoted: Platinum III (Freestyle)"), and wait
         // behind Show ranks (off: none); a no-show's is the cooldown's, always shown
         const PcHubLadderLine* l = mine ? &mine->ladder : 0;
         if (l && l->known && l->noShow) {
@@ -625,7 +625,7 @@ struct Client : public PcHubSink {
         s->st.busy = busy;
         if (s == &profiles_[0])
             s->cooldownEnds = p.cooldownS > 0 ? PcHubNowMs() + 1000u * (unsigned int)p.cooldownS : 0;
-        HostLog("hub", "profile: %s%s: level %d, race %s, trick %s, %s, %d course(s), %d match(es)%s", p.name,
+        HostLog("hub", "profile: %s%s: level %d, race %s, freestyle %s, %s, %d course(s), %d match(es)%s", p.name,
                 p.you ? " (you)" : "", p.level, p.ranks[0].label[0] ? p.ranks[0].label : p.ranks[0].of ? "placement"
                 : p.ranks[0].state == kPcHubRankLocked ? "locked" : "unranked", p.ranks[1].label[0] ? p.ranks[1].label
                 : p.ranks[1].of ? "placement" : p.ranks[1].state == kPcHubRankLocked ? "locked" : "unranked",
@@ -1142,8 +1142,9 @@ void TestStep()
             HostLog("hub", "SSX3_HUB_TEST: %s: no such action", step);
         done = true;
     } else if (!strncmp(step, "ranked:", 7)) {
-        // round R3: ranked:race / ranked:trick (round URC; ranked:showoff too: the separate ranked queue's search),
-        // ranked:race:NAME (a duo's, --test-duos); waits for the reply, logs it (a refusal too) and goes on
+        // round R3: ranked:race / ranked:freestyle (round LM; ranked:trick, ranked:showoff too: the separate ranked
+        // queue's search), ranked:race:NAME (a duo's, --test-duos); waits for the reply, logs it (a refusal too) and
+        // goes on
         if (c.testReq && c.testReplied) {
             HostLog("hub", "SSX3_HUB_TEST: %s: %s", step, c.testError ? PcHubErrorText(c.testError) : "searching");
             c.testReq = 0;
@@ -1152,8 +1153,8 @@ void TestStep()
             char lad[16] = "", duo[kPcHubNameMax] = "";
             sscanf(step + 7, "%15[a-z]:%12s", lad, duo);
             c.testReplied = false;
-            c.testReq = PcHubRankedStart(PcHubLadderOf(lad) == kPcHubLadderTrick ? kPcHubLadderTrick
-                                                                                  : kPcHubLadderRace, duo);
+            c.testReq = PcHubRankedStart(PcHubLadderOf(lad) == kPcHubLadderFreestyle ? kPcHubLadderFreestyle
+                                                                                      : kPcHubLadderRace, duo);
         }
     } else if (!strncmp(step, "picks:", 6)) {
         // round MM: picks:CASUAL.EVENTS.RANKED (bits: Race 1, Jam 2, Showoff 4; Slopestyle 1, Big Air 2, Super Pipe
@@ -1721,7 +1722,7 @@ int PcHubRankedStart(int ladder, const char* duo)
     memset(&r, 0, sizeof r);
     r.kind = kPcHubReqQueue;
     r.queue = PcHubGetQueueChoices();
-    r.ranked = 1 + (ladder == kPcHubLadderTrick ? kPcHubLadderTrick : kPcHubLadderRace);
+    r.ranked = 1 + (ladder == kPcHubLadderFreestyle ? kPcHubLadderFreestyle : kPcHubLadderRace);
     if (duo && duo[0] && PcHubNameValid(duo, 0, 0))
         snprintf(r.name, sizeof r.name, "%s", duo);
     HostLog("hub", "queue: ranked %s search%s%s", PcHubLadderKey(ladder),
@@ -1810,19 +1811,20 @@ int PcHubLadderOf(const char* word)
 {
     if (!word || !word[0])
         return -1;
-    if (!strcmp(word, "trick") || !strcmp(word, "showoff"))     // (showoff: an older hub's word, one release)
-        return kPcHubLadderTrick;
+    // round LM: `freestyle`; an older hub's `trick` (0.9.0) and `showoff` (before round UR), one release
+    if (!strcmp(word, "freestyle") || !strcmp(word, "trick") || !strcmp(word, "showoff"))
+        return kPcHubLadderFreestyle;
     return !strcmp(word, "race") ? kPcHubLadderRace : -1;
 }
 
 const char* PcHubLadderKey(int ladder)
 {
-    return ladder == kPcHubLadderTrick ? "trick" : "race";
+    return ladder == kPcHubLadderFreestyle ? "freestyle" : "race";
 }
 
 const char* PcHubLadderName(int ladder)
 {
-    return ladder == kPcHubLadderTrick ? "Trick" : "Race";
+    return ladder == kPcHubLadderFreestyle ? "Freestyle" : "Race";
 }
 
 int PcHubRankedUnranked(void)

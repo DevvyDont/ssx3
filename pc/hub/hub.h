@@ -473,8 +473,9 @@ struct PcHubRace {
 
 // ---- round R3: ranks, levels and profiles (RANKED.md 6; the views: pc/hub/hubprofile.cpp, HUB.md section 53) ----
 
-/** The two ladders (RANKED.md 3; round URC, RANKED.md 19: Race, and Trick for Jam and Showoff: `race`, `trick`). */
-enum PcHubLadder { kPcHubLadderRace = 0, kPcHubLadderTrick = 1, kPcHubLadders = 2 };
+/** The two ladders (RANKED.md 3; round URC, RANKED.md 19: Race, and Trick for Jam and Showoff; round LM: Trick is
+ *  Freestyle, `race`, `freestyle`). */
+enum PcHubLadder { kPcHubLadderRace = 0, kPcHubLadderFreestyle = 1, kPcHubLadders = 2 };
 /** A ladder's state for a rider (the profile's `state`). */
 enum PcHubRankState {
     kPcHubRankNone = 0,         ///< not known (no answer, a banned rider's)
@@ -507,7 +508,7 @@ struct PcHubLadderLine {
     int played, of;             ///< the placement's matches (of 0: none)
     bool promoted, demoted, placedNow;
 };
-/** One ladder's rank on a profile (`ranked.race` / `ranked.trick`, an older hub's `ranked.showoff`; RANKED.md 6.2). */
+/** One ladder's rank on a profile (`ranked.race` / `ranked.freestyle`, an older hub's `trick` or `showoff`). */
 struct PcHubRank {
     int state;                  ///< PcHubRankState
     char label[kPcHubRankLabelMax];     ///< "Gold II", "Champion" ("": not placed)
@@ -563,6 +564,8 @@ struct PcHubStanding {
                                 ///< points, a total time in 1/60 s, a best or total score), when matchTotals
     int level;                  ///< round R3: a human's online level (`level`; 0: not known)
     PcHubLadderLine ladder;     ///< round R3: a ranked match's rank line on a human's row (`ladder`)
+    int bestHeat;               ///< round LM: a match over heats: the rider's best heat (`best_heat`: ms or points;
+                                ///< -1: none finished, or an older hub's results)
 };
 
 /** Round H6: how a race ended (race.results' `outcome`; HUB.md section 18). */
@@ -588,6 +591,8 @@ struct PcHubLastRace {
     int winnerSlot;             ///< round OM1a: the winner's descriptor slot (-1: a draw, or none)
     bool matchTotals;           ///< round LU (fork issue #73): a match over heats: every row has its matchTotal
     bool matchTime;             ///< round LU: that match ranked by the total time (the match's `scoring` time)
+    int scoring;                ///< round LM: the match's `scoring` (PcHubMatchScoring; a trick format's too)
+    int heatsPlayed;            ///< round LM: the heats it played (the match's `played`; 0: one, or not known)
     char board[kPcHubBoardIdMax];   ///< round LB3: the leaderboard its runs went on (`board.id`; "": none)
     char reason[kPcHubTextMax];     ///< round SJ: why a failed race did not start, in the player's words (`reason`)
     bool ranked;                ///< round R3: the match counts toward a ladder (`ranked`; round URC, RANKED.md 19:
@@ -600,6 +605,14 @@ struct PcHubLastRace {
     PcHubXpGain xp;             ///< round R3: your XP from it (`xp` on your row)
 };
 
+/** Round LM: how a match over heats ranked its riders (race.results' `match.scoring`; the Last match's columns). */
+enum PcHubMatchScoring {
+    kPcHubScoringNone = 0,      ///< one heat, or an older hub's trick format (its `match` was the outcome only)
+    kPcHubScoringTime,          ///< a race by the total time
+    kPcHubScoringPoints,        ///< a race by place points
+    kPcHubScoringBest,          ///< a trick event by each rider's best heat
+    kPcHubScoringTotal          ///< a trick event by the heats' total
+};
 /** Round OM1a: race.results' "match" (docs/online/MODES_ONLINE.md section 9; the format: PcHubFormat). */
 enum PcHubMatchResult { kPcHubMatchNone = 0, kPcHubMatchWin = 1, kPcHubMatchDraw = 2 };
 
@@ -1383,11 +1396,12 @@ int PcHubSearchLast(void);
 bool PcHubShowRanks(void);
 /** Round URC: sets "Show ranks" (saved at once). */
 void PcHubSetShowRanks(bool on);
-/** Round URC: a ladder's word ("race"; "trick", an older hub's "showoff") as a PcHubLadder (-1: none or unknown). */
+/** Round URC: a ladder's word ("race"; "freestyle", an older hub's "trick" or "showoff") as a PcHubLadder (-1: none
+ *  or unknown). */
 int PcHubLadderOf(const char* word);
-/** Round URC: a ladder's key ("race", "trick": the requests, the logs). */
+/** Round URC: a ladder's key ("race", "freestyle": the requests, the logs). */
 const char* PcHubLadderKey(int ladder);
-/** Round URC: a ladder's name for the player ("Race", "Trick"). */
+/** Round URC: a ladder's name for the player ("Race", "Freestyle"; round LM: was "Trick"). */
 const char* PcHubLadderName(int ladder);
 /** Round MM: @p q's picks (@p ranked: its ranked ones) as queue rows (Jam and Showoff once per trick event). */
 int PcHubPicksOf(const PcHubQueueRequest& q, bool ranked, PcHubQueuePick* out, int max);

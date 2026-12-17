@@ -379,7 +379,6 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     {
         mKickName[0] = mGoneBody[0] = mGoneTitle[0] = 0;
         mKickCan = false;
-        mXpFoot = false;
         memset(&mRules, 0, sizeof mRules);
         memset(&mRulesTrack, 0, sizeof mRulesTrack);
         memset(&mPickRect, 0, sizeof mPickRect);
@@ -690,7 +689,113 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             sound(cUISoundInterface::kMenuError);
     }
 
-    /** The last race's standings where the race card sits (UX1.md 8.6). */
+    /**
+     * Round LM (RANKED.md 21): the Last match card's value columns. One match: one column (TIME, SCORE); a match
+     * over heats: what it was scored by (TOTAL TIME, POINTS, TOTAL; BEST HEAT for a trick event by its best heat),
+     * then each rider's BEST HEAT unless the first already is. A board place's stamp goes on the best heat's value.
+     */
+    struct LastCols {
+        int count;                  ///< 0 (Free Ride), 1 or 2
+        const char* head[2];
+        bool points[2];             ///< the column's values are points (else times)
+        bool best;                  ///< column 2 is each rider's best heat
+        int stamp;                  ///< the column a board place's stamp goes on
+        float w[2];                 ///< the columns' widths (the widest value or header)
+    };
+
+    /** @p lr's columns (LastCols); the widths come later (lastValue). */
+    static LastCols lastCols(const PcHubLastRace& lr, int event)
+    {
+        LastCols c;
+        memset(&c, 0, sizeof c);
+        if (event == kPcHubEventFreeRide)
+            return c;
+        const bool trick = PcHubEventTrick(event) || lr.format != kPcHubFormatNone;
+        // a match over heats: totals on every row and more than one heat played (an older hub's trick format sent
+        // no `played`: its totals say heats)
+        const bool heats = lr.matchTotals && lr.heatsPlayed != 1;
+        bool bests = false;
+        for (int i = 0; i < lr.count; i++)
+            bests = bests || lr.riders[i].bestHeat >= 0;
+        c.count = 1;
+        c.points[0] = trick || (lr.matchTotals && !lr.matchTime);
+        if (!heats)
+            c.head[0] = trick ? "SCORE" : "TIME";
+        else if (lr.matchTime)
+            c.head[0] = "TOTAL TIME";
+        else if (!trick)
+            c.head[0] = "POINTS";
+        else if (lr.scoring == kPcHubScoringBest)
+            c.head[0] = "BEST HEAT";
+        else
+            c.head[0] = lr.scoring == kPcHubScoringTotal ? "TOTAL" : "SCORE";
+        if (heats && bests && !(trick && lr.scoring == kPcHubScoringBest)) {
+            c.count = 2;
+            c.head[1] = "BEST HEAT";
+            c.points[1] = trick;
+            c.best = true;
+        }
+        c.stamp = c.count - 1;
+        return c;
+    }
+
+    /** Rider @p s's value in column @p col of @p c ("" none); compared, the gap to the winner @p win. @return red */
+    static bool lastValue(const PcHubLastRace& lr, const LastCols& c, int col, const PcHubStanding& s, int win,
+                          bool compare, char* out, int size)
+    {
+        out[0] = 0;
+        if (col >= c.count)
+            return false;
+        const PcHubStanding* w = win >= 0 ? &lr.riders[win] : 0;
+        if (col == 1 && c.best) {               // the best heat (compared: none; the gaps are the first column's)
+            if (s.bestHeat < 0)
+                snprintf(out, size, "%s", c.points[1] ? "-" : "DNF");
+            else
+                PcHubRecordValue(s.bestHeat, !c.points[1], out, size);
+            return false;
+        }
+        const bool behind = compare && w && w != &s;
+        const int event = PcHubTrackEvent(lr.track);
+        if (lr.matchTotals && !lr.matchTime) {  // round LU (fork issue #73): a match's points or score over its heats
+            snprintf(out, size, behind ? "-%d pts" : "%d pts", behind ? w->matchTotal - s.matchTotal : s.matchTotal);
+        } else if (s.score >= 0 && (PcHubEventTrick(event) || lr.format != kPcHubFormatNone)) {
+            snprintf(out, size, behind ? "%s-%d pts" : "%s%d pts", !s.finished ? "DNF  " : "",
+                     behind ? w->score - s.score : s.score);    // round OL1b
+        } else if (!s.finished || s.timeMs < 0) {
+            snprintf(out, size, "DNF");
+            return false;
+        } else if (!behind || w->timeMs < 0) {
+            snprintf(out, size, "%d:%02d.%02d", s.timeMs / 60000, s.timeMs / 1000 % 60, s.timeMs / 10 % 100);
+            return false;
+        } else {                                // round MH (fork issue #38): past a minute as the times
+            int gap = s.timeMs - w->timeMs;
+            if (gap >= 60000)
+                snprintf(out, size, "+%d:%02d.%02d", gap / 60000, gap / 1000 % 60, gap / 10 % 100);
+            else
+                snprintf(out, size, "+%d.%02d", gap / 1000, gap / 10 % 100);
+        }
+        return behind;
+    }
+
+    /** A board place's stamp ("#2 Record", or "#2" where @p full is false) at its right edge @p right, top @p top. */
+    static float lastStamp(float right, float top, int rank, bool full, bool draw, float in)
+    {
+        char t[24];
+        snprintf(t, sizeof t, full ? "#%d Record" : "#%d", rank);
+        const float ts = 13.0f, h = 19.0f, w = PcUiTextWidth(ts, t) + 16.0f;
+        if (draw) {
+            // a slanted yellow plate in a pale rim, dark ink: a stamp pressed onto the corner of the value
+            PcUiRect rim = {right - w - 2.0f, top - 2.0f, w + 4.0f, h + 4.0f}, face = {right - w, top, w, h};
+            PcUiShadow(face, PcUiAlpha(0x60000000u, in), 3.0f, 6.0f);
+            PcUiSlantBox(rim, PcUiAlpha(0xFFC2F4FFu, in), PcUiAlpha(0xFFC2F4FFu, in), 0.18f);
+            PcUiSlantBox(face, PcUiAlpha(0xFF18C5F5u, in), PcUiAlpha(0xFF0FAEE0u, in), 0.18f);
+            PcUiText(right - 0.5f * w, top + 0.5f * (h - ts) - 1.0f, ts, PcUiAlpha(0xFF001D2Bu, in), t,
+                     kPcUiAlignCentre | kPcUiBold);
+        }
+        return w;
+    }
+
+    /** The last race's standings where the race card sits (UX1.md 8.6; round LM: the user's mockup, RANKED.md 21). */
     void lastRace(const PcUiRect& r, float in)
     {
         const PcHubLastRace& lr = PcHubGetLastRace();
@@ -699,22 +804,41 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         float hw = PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), "Last match", kPcUiBold);   // HL2: was "Last race"
         int event = PcHubTrackEvent(lr.track);
         const bool ride = event == kPcHubEventFreeRide;     // round OF2: no objective: who rode, no places
+        const bool trick = PcHubEventTrick(event) || lr.format != kPcHubFormatNone;
         if (lr.outcome == kPcHubRaceEnded)      // round OL1b: the standings when the host ended it
             PcUiText(x + hw + 14.0f, y + 6.0f, 20.0f, PcUiAlpha(kPcUiAmber, in), "Ended by the host", kPcUiBold);
         else if (ride)
             PcUiText(x + hw + 14.0f, y + 6.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), "Session over", kPcUiBold);
-        char line[96];
-        if (lr.format == kPcHubFormatShowoff)   // round OM1a's result, shown (round OL1b)
-            snprintf(line, sizeof line, "%s  -  Showoff: %s", lr.track.title, lr.matchResult == kPcHubMatchDraw
-                     ? "a draw" : lr.winnerSlot >= 0 ? "a win" : "over");
-        else if (PcHubEventMarathon(event))    // round MR2: the run as the 2003 game names it ("Peak 2 Race")
+        // round LM: "TRACK  -  MODE" (Race, Jam, Showoff; a Marathon's run as the 2003 game names it, "Peak 2 Race"),
+        // then a short line only where it says something: the heats, a trick format's event ("Big Air, 2 heats")
+        char line[96], sub[48] = "";
+        const int played = lr.matchTotals && lr.heatsPlayed != 1 ? lr.heatsPlayed : 0;
+        if (PcHubEventMarathon(event))          // round MR2
             snprintf(line, sizeof line, "%s %s", lr.track.title, event == kPcHubEventMarathonRace ? "Race" : "Jam");
+        else if (trick)
+            snprintf(line, sizeof line, "%s  -  %s", lr.track.title,
+                     lr.format == kPcHubFormatShowoff ? "Showoff" : "Jam");
         else
             snprintf(line, sizeof line, "%s  -  %s", lr.track.title, PcHubEventName(event));
-        PcUiText(x + w, y + 6.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
+        if (trick && !PcHubEventMarathon(event) && played > 1)
+            snprintf(sub, sizeof sub, "%s, %d heats", PcHubEventName(event), played);
+        else if (trick && !PcHubEventMarathon(event))
+            snprintf(sub, sizeof sub, "%s", PcHubEventName(event));
+        else if (played > 1)
+            snprintf(sub, sizeof sub, "%d heats", played);
+        float subTW = sub[0] ? PcUiTextWidth(17.0f, sub) : 0.0f, subW = sub[0] ? 26.0f + subTW : 0.0f;
+        float lineW = PcUiTextWidth(20.0f, line);
+        if (lineW + subW > w - hw - 24.0f)      // (a long Track Packs title: the short line goes first)
+            subW = 0.0f;
+        PcUiText(x + w - subW, y + 6.0f, 20.0f, PcUiAlpha(0xFFE0C9A9u, in), line, kPcUiAlignRight | kPcUiBold);
+        if (subW > 0.0f) {                     // a dot between them (the font has no middle dot)
+            PcUiRect dot = {x + w - subTW - 16.0f, y + 14.0f, 6.0f, 6.0f};
+            PcUiBox(dot, PcUiAlpha(0xFFBDA37Fu, in), PcUiAlpha(0xFFBDA37Fu, in), false, 3.0f, 0, 0.0f);
+            PcUiText(x + w, y + 8.0f, 17.0f, PcUiAlpha(0xFFBDA37Fu, in), sub, kPcUiAlignRight);
+        }
         if (lr.ranked && !lr.rated && PcHubShowRanks() && lr.outcome != kPcHubRaceEnded && !ride) {
             // round URC: why a match that counts was not rated, the long form only where it fits beside the course
-            float room = w - hw - 14.0f - PcUiTextWidth(20.0f, line) - 18.0f;
+            float room = w - hw - 14.0f - lineW - subW - 18.0f;
             const char* note = !strcmp(lr.why, "the day's limit") ? "Not rated: the day's limit" : "Not rated";
             note = PcUiTextWidth(20.0f, note) <= room ? note : "Not rated";
             if (PcUiTextWidth(20.0f, note) <= room)
@@ -726,11 +850,36 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             if (lr.riders[i].place == 1)
                 win = i;
         const bool compare = gCompareRace == lr.raceId;    // round HL (fork issue #18)
-        // round LU (fork issue #73): a match over heats ranked by points (a race's place points; a trick event's best
-        // or total score): each rider's total over the heats, as the heats' standings showed it (a race's own row
-        // there has no score, only a time it lacks: it read DNF); a match by time keeps the total time (time_ms)
-        const bool points = lr.matchTotals && !lr.matchTime;
-        mXpFoot = false;                            // round R3b: a row too narrow for your XP moves it to the bar
+        // round LM: the columns, sized to their widest value or header; the rank column (each human's badge and RP
+        // change, or the placement's; none with Show ranks off), sized to its widest
+        LastCols c = lastCols(lr, event);
+        float rankW = 0.0f;
+        for (int i = 0; i < lr.count; i++) {
+            const PcHubStanding& s = lr.riders[i];
+            char v[24];
+            for (int k = 0; k < c.count; k++) {
+                lastValue(lr, c, k, s, win, compare, v, sizeof v);
+                float vw = PcUiTextWidth(k ? 22.0f : 23.0f, v);
+                c.w[k] = c.w[k] > vw ? c.w[k] : vw;
+            }
+            if (s.ladder.known && s.id > 0 && PcHubShowRanks()) {
+                float mw = PcHubUiRankMark(0.0f, 0.0f, s.ladder, 0.0f, false);
+                rankW = rankW > mw ? rankW : mw;
+            }
+        }
+        const float colGap = 30.0f, hs = 15.0f;
+        for (int k = 0; k < c.count; k++) {
+            float hw2 = PcUiTextWidth(hs, c.head[k]);
+            c.w[k] = (c.w[k] > hw2 ? c.w[k] : hw2) + 6.0f;
+        }
+        float colRight[2] = {x + w - (c.count == 2 ? c.w[1] + colGap : 0.0f), x + w};
+        float valuesLeft = c.count ? colRight[0] - c.w[0] : x + w;
+        const float nx = x + 50.0f + (rankW > 0.0f ? rankW + 14.0f : 0.0f);
+        if (c.count) {                          // the columns' headers over the rows
+            for (int k = 0; k < c.count; k++)
+                PcUiText(colRight[k], y - 2.0f, hs, PcUiAlpha(kPcUiSmall, in), c.head[k], kPcUiAlignRight | kPcUiBold);
+            y += 28.0f;                         // (room for the first row's stamp under them)
+        }
         for (int p = 1; p <= kPcHubSlots; p++)
             for (int i = 0; i < lr.count; i++) {
                 const PcHubStanding& s = lr.riders[i];
@@ -740,12 +889,27 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 if (s.you)
                     PcUiBox(row, PcUiAlpha(0x40226AFFu, in), PcUiAlpha(0x10226AFFu, in), false, 0.0f,
                             PcUiAlpha(kPcUiOrange, in), 2.0f);
+                // round LM: a board place this match set (its run is the rider's best there: `new_best`) as a stamp
+                // on the top-right of the value that set it; a run the bot rode enters no board
+                const bool stamped = s.boardRank > 0 && s.newBest && !s.autoRode && s.id >= 0 && c.count > 0;
+                char v[24];
+                float stampW = 0.0f, stampRight = 0.0f;
+                bool full = true;
+                if (stamped) {
+                    lastValue(lr, c, c.stamp, s, win, compare, v, sizeof v);
+                    stampRight = colRight[c.stamp] + 8.0f;
+                    stampW = lastStamp(stampRight, y - 10.0f, s.boardRank, true, false, in);
+                    full = stampW <= c.w[c.stamp] + 8.0f;     // "#2 Record" over the column; else "#2"
+                    stampW = lastStamp(stampRight, y - 10.0f, s.boardRank, full, false, in);
+                }
                 if (s.id > 0 && !mSheet && !PcHubProfileSheetShown()) {
                     // round R3: a human's row opens their profile (RANKED.md 6.4: the Last match card's riders);
-                    // your row leaves its right part to your board badge ("lrk")
+                    // round LM: your stamp opens the board ("lrk"), the row the rest
                     char id[8];
                     snprintf(id, sizeof id, "lr%d", i);
-                    PcUiRect hit = {x - 8.0f, y, (s.you && s.boardRank > 0 ? 0.5f : 1.0f) * (w + 16.0f), 40.0f};
+                    float hx = x - 8.0f, hr = s.you && stamped && lr.board[0] ? stampRight - stampW - 6.0f
+                                                                              : x + w + 8.0f;
+                    PcUiRect hit = {hx, y, hr - hx, 40.0f};
                     PcUiItemState st = PcUiItem(id, hit, 0, "Select: this rider's profile.");
                     PcUiFocusBox(hit, st.focus * in, st.shine, false);
                     if (st.activated) {
@@ -760,126 +924,48 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 PcUiText(x + 14.0f, y + 4.0f, 30.0f, PcUiAlpha(kPcUiWhite, in), pl, kPcUiAlignCentre | kPcUiBold);
                 PcUiRect bar = {x + 34.0f, y + 8.0f, 5.0f, 24.0f};
                 PcUiBox(bar, PcHubUiSlotColour(s.slot, in), PcHubUiSlotColour(s.slot, in), false, 0.0f, 0, 0.0f);
-                // the right side first, right to left (round R3: so the name and character fit what is left)
-                float bx = x + w - 120.0f, leftmost = x + w;
-                // round HL (fork issue #18): each rider's score or time in white; compared, the gaps to the leader
-                // (today's view before the round), the riders behind the leader in red
-                char tm[24];
-                const bool behind = compare && win >= 0 && i != win;
-                if (ride)
-                    tm[0] = 0;                  // round OF2: a Free Ride rider has no score or time
-                else if (points)                // round LU (fork issue #73): a match's points or score over its heats
-                    snprintf(tm, sizeof tm, behind ? "-%d pts" : "%d pts",
-                             behind ? lr.riders[win].matchTotal - s.matchTotal : s.matchTotal);
-                else if (s.score >= 0 && (PcHubEventTrick(event) || lr.format != kPcHubFormatNone))
-                    snprintf(tm, sizeof tm, behind ? "%s-%d pts" : "%s%d pts", !s.finished ? "DNF  " : "",
-                             behind ? lr.riders[win].score - s.score : s.score);   // round OL1b
-                else if (!s.finished || s.timeMs < 0)
-                    snprintf(tm, sizeof tm, "DNF");
-                else if (!behind || lr.riders[win].timeMs < 0)
-                    snprintf(tm, sizeof tm, "%d:%02d.%02d", s.timeMs / 60000, s.timeMs / 1000 % 60,
-                             s.timeMs / 10 % 100);
-                else {                          // round MH (fork issue #38): past a minute as the times
-                    int gap = s.timeMs - lr.riders[win].timeMs;
-                    if (gap >= 60000)
-                        snprintf(tm, sizeof tm, "+%d:%02d.%02d", gap / 60000, gap / 1000 % 60, gap / 10 % 100);
-                    else
-                        snprintf(tm, sizeof tm, "+%d.%02d", gap / 1000, gap / 10 % 100);
+                // round LM: the rank's badge and RP change (or the placement's) after the colour bar, no rank words
+                if (rankW > 0.0f && s.ladder.known && s.id > 0 && PcHubShowRanks())
+                    PcHubUiRankMark(x + 50.0f, y + 20.0f, s.ladder, in, true);
+                // the values, right-aligned in their columns (round HL, fork issue #18: compared, the gaps to the
+                // leader, the riders behind in red)
+                for (int k = 0; k < c.count; k++) {
+                    bool red = lastValue(lr, c, k, s, win, compare, v, sizeof v);
+                    unsigned int ink = red ? kPcUiRed : k ? 0xFFEEE0CFu : kPcUiWhite;
+                    PcUiText(colRight[k], y + (k ? 8.0f : 7.0f), k ? 22.0f : 23.0f, PcUiAlpha(ink, in), v,
+                             kPcUiAlignRight | (k ? 0 : kPcUiBold));
                 }
-                float tmW = PcUiText(x + w, y + 7.0f, 23.0f, PcUiAlpha(behind ? kPcUiRed : kPcUiWhite, in), tm,
-                                     kPcUiAlignRight | kPcUiBold);
-                leftmost = leftmost < x + w - tmW - 12.0f ? leftmost : x + w - tmW - 12.0f;
-                if (s.autoRode || s.id < 0) {   // round URC: clear of a long score ("DNF  18600 pts"), as the board's
-                    const char* tag = s.autoRode ? "AUTO" : "AI";
-                    float tw = PcUiTextWidth(16.0f, tag) + 18.0f, ax = bx - (s.autoRode ? 70.0f : 50.0f);
-                    ax = ax + tw + 6.0f <= leftmost ? ax : leftmost - tw - 6.0f;
-                    PcHubUiBadge(ax, y + 20.0f, tag, s.autoRode ? 0xFFFF8CB1u : 0xFFF2E6CFu,
-                                 s.autoRode ? 0xFF330F1Au : 0xFF50350Bu, in);
-                    leftmost = ax;
-                }
-                if (s.boardRank > 0 && !s.autoRode && s.id >= 0) {
-                    // round LB1 (fork issue #20): the leaderboard's badges where AUTO sits (a run the bot rode in
-                    // enters no board), clear of a long score: the rider's rank on this run's board (gold in the top
-                    // 3), "New best" before it
-                    char rk[16];
-                    snprintf(rk, sizeof rk, "#%d", s.boardRank);
-                    float right = x + w - PcUiTextWidth(23.0f, tm) - 24.0f;
-                    float left = (right < bx - 8.0f ? right : bx - 8.0f) - (PcUiTextWidth(16.0f, rk) + 18.0f);
-                    if (s.you && lr.board[0] && !mSheet && !PcHubProfileSheetShown()) {
-                        // round LB3: your "#N" opens that board (the Records view, as a sheet over the lobby)
-                        PcUiRect hit = {left - 4.0f, y + 3.0f, PcUiTextWidth(16.0f, rk) + 26.0f, 34.0f};
-                        PcUiItemState st = PcUiItem("lrk", hit, 0, "Your rank on this board: opens the board.");
-                        PcUiFocusBox(hit, st.focus * in, st.shine, false);
-                        if (st.activated)
-                            openRecords(lr.board, "the badge");
-                    }
-                    PcHubUiBadge(left, y + 20.0f, rk, s.boardRank <= 3 ? 0xFF3CC8F5u : kPcUiMuted, 0xFF50350Bu, in);
-                    leftmost = left;
-                }
-                // round R3 (RANKED.md 6.3): your XP before the badges, a ranked match's rank chip on a human's row
-                // (round URC: every rated match's; none with Show ranks off, your XP still);
-                // round R3b: where the row is too narrow for them all (a 4:3 window), "New best" goes first, then
-                // your XP moves to the bar at the card's foot, then the chip keeps only its change
-                char xp[24] = "", chip[32] = "";
-                int change = kPcHubNoChange;
-                float xpW = 0.0f, chipW = 0.0f;
-                float nbW = s.newBest && s.boardRank > 0 && !s.autoRode && s.id >= 0
-                                ? PcUiTextWidth(16.0f, "New best") + 18.0f : 0.0f;
-                if (s.you && lr.xp.known) {
-                    snprintf(xp, sizeof xp, "+%d XP", lr.xp.gained);
-                    xpW = PcUiTextWidth(20.0f, xp);
-                }
-                if (s.ladder.known && s.id > 0 && PcHubShowRanks()) {
-                    if (s.ladder.noShow)
-                        snprintf(chip, sizeof chip, "No-show"), change = s.ladder.change;
-                    else if (s.ladder.label[0] && !s.ladder.placedNow)
-                        snprintf(chip, sizeof chip, "%s", s.ladder.label), change = s.ladder.change;
-                    else if (s.ladder.label[0])
-                        snprintf(chip, sizeof chip, "Placed: %s", s.ladder.label);
-                    else
-                        snprintf(chip, sizeof chip, "Placement %d/%d", s.ladder.played, s.ladder.of);
-                    chipW = PcHubUiRankChipWidth(chip, change);
-                }
+                // the name, then the AI / AUTO tag and the character where they fit
                 const char* nm = s.id < 0 ? "AI rider" : s.name;
-                float nameMin = PcUiTextWidth(17.0f, nm), spare = leftmost - (x + 50.0f + nameMin + 10.0f);
-                float need = (nbW > 0.0f ? nbW + 8.0f : 0.0f) + (xpW > 0.0f ? xpW + 10.0f : 0.0f)
-                             + (chipW > 0.0f ? chipW + 10.0f : 0.0f);
-                if (need > spare && nbW > 0.0f)
-                    need -= nbW + 8.0f, nbW = 0.0f;
-                if (need > spare && xpW > 0.0f)
-                    need -= xpW + 10.0f, xpW = 0.0f, mXpFoot = true;
-                if (need > spare && chipW > 0.0f && change != kPcHubNoChange) {
-                    need -= chipW;
-                    snprintf(chip, sizeof chip, "%s", s.ladder.noShow ? "No-show" : "");
-                    chipW = PcHubUiRankChipWidth(chip, change);
-                    need += chipW;
-                }
-                if (nbW > 0.0f) {
-                    PcHubUiBadge(leftmost - 8.0f - nbW, y + 20.0f, "New best", kPcUiLime, 0xFF50350Bu, in);
-                    leftmost -= 8.0f + nbW;
-                }
-                if (xpW > 0.0f) {
-                    PcUiText(leftmost - 10.0f, y + 9.0f, 20.0f, PcUiAlpha(kPcUiLime, in), xp,
-                             kPcUiAlignRight | kPcUiBold);
-                    leftmost -= 10.0f + xpW;
-                }
-                if (chipW > 0.0f) {
-                    PcHubUiRankChip(leftmost - 10.0f - chipW, y + 20.0f, chip, change, in);
-                    leftmost -= 10.0f + chipW;
-                }
-                // the name, then the character where they fit
-                float room = leftmost - 10.0f - (x + 50.0f), ns = 23.0f;
+                const char* tag = s.autoRode ? "AUTO" : s.id < 0 ? "AI" : 0;
+                float tagW = tag ? PcUiTextWidth(16.0f, tag) + 18.0f : 0.0f;
+                float room = valuesLeft - 16.0f - nx - (tag ? tagW + 10.0f : 0.0f), ns = 23.0f;
                 while (ns > 17.0f && PcUiTextWidth(ns, nm) > room)
                     ns -= 1.0f;
-                float nw = PcUiText(x + 50.0f, y + 7.0f + (23.0f - ns) * 0.5f, ns, PcUiAlpha(kPcUiWhite, in), nm,
-                                    kPcUiBold);
+                float nw = PcUiText(nx, y + 7.0f + (23.0f - ns) * 0.5f, ns, PcUiAlpha(kPcUiWhite, in), nm, kPcUiBold);
+                float tx = nx + nw + 10.0f;
                 const char* ch = PcHubCharacterName(s.character);
-                if (nw + 10.0f + PcUiTextWidth(18.0f, ch) < room)
-                    PcUiText(x + 50.0f + nw + 10.0f, y + 10.0f, 18.0f, PcUiAlpha(kPcUiMuted, in), ch, 0);
+                if (PcUiTextWidth(18.0f, ch) + 10.0f <= room - nw - 10.0f) {
+                    tx += 10.0f + PcUiText(tx, y + 10.0f, 18.0f, PcUiAlpha(kPcUiMuted, in), ch, 0);
+                }
+                if (tag)
+                    PcHubUiBadge(tx, y + 20.0f, tag, s.autoRode ? 0xFFFF8CB1u : 0xFFF2E6CFu,
+                                 s.autoRode ? 0xFF330F1Au : 0xFF50350Bu, in);
+                if (stamped) {
+                    lastStamp(stampRight, y - 10.0f, s.boardRank, full, true, in);
+                    if (s.you && lr.board[0] && !mSheet && !PcHubProfileSheetShown()) {
+                        // round LB3: your board place opens that board (the Records view, as a sheet over the lobby)
+                        PcUiRect hit = {stampRight - stampW - 4.0f, y - 13.0f, stampW + 8.0f, 26.0f};
+                        PcUiItemState st = PcUiItem("lrk", hit, 0, "Your place on this board: opens the board.");
+                        PcUiFocusBox(hit, st.focus * in, st.shine, false);
+                        if (st.activated)
+                            openRecords(lr.board, "the stamp");
+                    }
+                }
                 y += 44.0f;
             }
         if (lr.xp.known)        // round R3: your XP bar at the card's foot, filling to the new value (RANKED.md 6.3)
-            xpBar(lr.xp, x, r.y + r.h - 22.0f - 54.0f - (quickAfter() ? 0.0f : 40.0f) - 50.0f, w, mXpFoot, in);
+            xpBar(lr.xp, x, r.y + r.h - 22.0f - 54.0f - (quickAfter() ? 0.0f : 40.0f) - 50.0f, w, in);
         float tx = x;                               // the toggle's place on the card's foot
         if (!quickAfter())
             tx += 300.0f + 12.0f;                   // (after Back to the lobby)
@@ -910,40 +996,47 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     }
 
     /**
-     * Round R3: your level and XP bar at (@p x, @p y), @p w wide: it fills from before the match to now; @p gained
-     * (round R3b): "+N XP" after the level, when your row had no room for it.
+     * Round R3: your level and XP bar at (@p x, @p y), @p w wide; round LM (the user's notes): the match's XP is
+     * part of the bar, the gained part in lime growing from where you were, "+N XP" after it, then your XP into the
+     * level ("LEVEL UP" after the level when it rose: the gained part is then all of the fill).
      */
-    void xpBar(const PcHubXpGain& xp, float x, float y, float w, bool gained, float in)
+    void xpBar(const PcHubXpGain& xp, float x, float y, float w, float in)
     {
         float t = PcUiAppear("lr-xp", 1200.0f);
         t = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
         const PcHubProfile* me = PcHubGetProfile(0);
         PcHubUiLevelFrame(x + 20.0f, y + 20.0f, 19.0f, xp.level, me ? me->frame : "plain", in);
-        char line[48];
+        char line[48], gain[24];
         snprintf(line, sizeof line, "Level %d", xp.level);
         float lw = PcUiText(x + 50.0f, y + 8.0f, 22.0f, PcUiAlpha(kPcUiInk, in), line, kPcUiBold);
-        if (gained) {
-            snprintf(line, sizeof line, "+%d XP", xp.gained);
-            lw += 12.0f + PcUiText(x + 50.0f + lw + 12.0f, y + 9.0f, 20.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiBold);
-        }
+        float bx = x + 50.0f + lw + 16.0f;
+        if (xp.levelUp)
+            bx += 8.0f + PcHubUiBadge(bx - 6.0f, y + 20.0f, "LEVEL UP", kPcUiAmber, 0xFF14334Au, in);
+        snprintf(gain, sizeof gain, "+%d XP", xp.gained);
         snprintf(line, sizeof line, "%d / %d XP", xp.intoLevel, xp.levelXp);
-        float vw = PcUiTextWidth(20.0f, line);
-        float bx = x + 50.0f + lw + 16.0f, bw = w - (bx - x) - vw - 16.0f - (xp.levelUp ? 110.0f : 0.0f);
+        float gw = PcUiTextWidth(21.0f, gain), vw = PcUiTextWidth(20.0f, line);
+        float bw = x + w - bx - 14.0f - gw - 14.0f - vw;
         float to = xp.levelXp > 0 ? (float)xp.intoLevel / xp.levelXp : 0.0f;
         float from = xp.levelUp || xp.levelXp <= 0 ? 0.0f : (float)(xp.intoLevel - xp.gained) / xp.levelXp;
-        from = from < 0.0f ? 0.0f : from;
+        from = from < 0.0f ? 0.0f : from > 1.0f ? 1.0f : from;
+        to = to < from ? from : to > 1.0f ? 1.0f : to;
         float q = from + (to - from) * t;
-        q = q < 0.0f ? 0.0f : q > 1.0f ? 1.0f : q;
         if (bw > 40.0f) {
-            PcUiRect track = {bx, y + 15.0f, bw, 10.0f}, fill = {bx, y + 15.0f, bw * q, 10.0f};
+            PcUiRect track = {bx, y + 15.0f, bw, 10.0f};
             PcUiBox(track, PcUiAlpha(0x33FFFFFFu, in), PcUiAlpha(0x33FFFFFFu, in), false, 5.0f, 0, 0.0f);
-            if (q > 0.0f)
-                PcUiBox(fill, PcUiAlpha(kPcUiOrange, in), PcUiAlpha(kPcUiAmber, in), false, 5.0f, 0, 0.0f);
-            PcUiText(bx + bw + 12.0f, y + 9.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
+            if (q > 0.0f) {                     // the gained part first (lime, to q), the part you had over it
+                PcUiRect gained = {bx, y + 15.0f, bw * q, 10.0f};
+                PcUiBox(gained, PcUiAlpha(kPcUiLime, in), PcUiAlpha(kPcUiLime, in), false, 5.0f, 0, 0.0f);
+            }
+            if (from > 0.0f) {
+                PcUiRect had = {bx, y + 15.0f, bw * from, 10.0f};
+                PcUiBox(had, PcUiAlpha(kPcUiOrange, in), PcUiAlpha(kPcUiAmber, in), false, 5.0f, 0, 0.0f);
+            }
+            PcUiText(bx + bw + 14.0f, y + 8.0f, 21.0f, PcUiAlpha(kPcUiLime, in), gain, kPcUiBold);
+            PcUiText(x + w, y + 9.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
+        } else {
+            PcUiText(x + w, y + 8.0f, 21.0f, PcUiAlpha(kPcUiLime, in), gain, kPcUiAlignRight | kPcUiBold);
         }
-        if (xp.levelUp)
-            PcHubUiBadge(x + w - PcUiTextWidth(16.0f, "LEVEL UP") - 18.0f, y + 20.0f, "LEVEL UP", kPcUiAmber,
-                         0xFF14334Au, in);
     }
 
     /**
@@ -1915,8 +2008,13 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiRect safe = PcUiSafe();
         bool narrow = PcUiWidth() < 1600.0f;
         float rosterW = narrow ? 560.0f : 600.0f, cardW = narrow ? 640.0f : 720.0f;
+        if (last) {     // round LM: the Last match card wider (its columns), the Riders panel narrower at 16:9 (the
+            cardW += narrow ? 64.0f : 40.0f;        // hero's frame between them keeps its width; at 4:3 the card
+            rosterW -= narrow ? 0.0f : 40.0f;       // takes the gap the hero's rider stands under)
+        }
         // round R3: the Last match card grows by the XP bar's band when the results carry your XP
         float cardH = last ? (PcHubGetLastRace().xp.known ? 522.0f : 470.0f) : 420.0f;
+        cardH += last && !quick ? 24.0f : 0.0f;     // round LM: the columns' headers (a lobby's card: the Next line)
         PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, cardH};
         PcUiRect still = {safe.x, card.y, cardW, card.h}, rostAll = {safe.x + safe.w - rosterW, 150.0f, rosterW,
                                                                      kRosterH + 16.0f + 76.0f};
@@ -2130,7 +2228,6 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     int mKick;
     char mKickName[kPcHubNameMax];
     bool mKickCan;                  ///< round R3: the action sheet offers Remove (the host's, in a private lobby)
-    bool mXpFoot;                   ///< round R3b: this frame's "+N XP" goes to the XP bar (the row had no room)
     char mGoneTitle[48];
     char mGoneBody[320];            ///< the lobby gone (or round H6: a hand-off failure) popup
     int mReadyReq, mStartReq;
@@ -2237,7 +2334,7 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         const char* pick = m.pick < 0 ? "QUICK MATCH" : m.pick == kPcHubFormatShowoff ? "SHOWOFF"
                            : m.pick == kPcHubFormatJam ? "JAM" : "RACE";
         PcUiText(x, y, 20.0f, PcUiAlpha(m.ranked ? kPcUiAmber : kPcUiSmall, in), m.fromLobby ? "PRIVATE LOBBY"
-                 : m.ranked ? (m.ladder == kPcHubLadderTrick ? "RANKED SHOWOFF" : "RANKED RACE") : pick, kPcUiBold);
+                 : m.ranked ? (m.ladder == kPcHubLadderFreestyle ? "RANKED SHOWOFF" : "RANKED RACE") : pick, kPcUiBold);
         PcUiText(x, y + 28.0f, 52.0f, PcUiAlpha(kPcUiWhite, in), "Match found", 0);
         // the track
         float uv[4], art = 150.0f;

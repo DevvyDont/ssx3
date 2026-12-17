@@ -31,7 +31,8 @@
 //     search, the separate ranked queue's, still shows on the tile); while searching the tile is the search (a row per
 //     pick, Cancel, Change picks) and the other tabs show a strip under the tab row; Create lobby and Join lobby as
 //     two smaller tiles, then the party line (alone; a party's card stays on the right);
-//   - round URC (RANKED.md 19): the chips' Trick rating (Jam and Showoff), none with Show ranks off
+//   - round URC (RANKED.md 19): the chips' Freestyle rating (Jam and Showoff; round LM: was Trick), none with Show
+//     ranks off
 //     (PcHubShowRanks); a Quick Match cooldown's refusal in its own words; the lobby tiles without their subtitles
 //     (the user's trimmed mockup: the help line says what each does);
 //   - Back (Triangle / Y / Esc): closes the sheet, else Play from the other tabs, else the main menu (a search is
@@ -502,12 +503,13 @@ struct cPCHubPlay : public cFEState {
         return n;
     }
 
-    /** Round MM: a row's name ("Race", "Jam"; ranked "Ranked Race", or "Race" with @p bare). */
+    /** Round MM: a row's name ("Race", "Jam"; ranked "Ranked Race", "Ranked Freestyle", or "Race" with @p bare). */
     static const char* RowName(const SearchRow& r, bool bare)
     {
         if (!r.ranked)
             return kCasualNames[r.kind % 3];
-        return r.kind == kPcHubLadderTrick ? (bare ? "Showoff" : "Ranked Showoff") : bare ? "Race" : "Ranked Race";
+        return r.kind == kPcHubLadderFreestyle ? (bare ? "Freestyle" : "Ranked Freestyle")   // (round LM: was Showoff)
+                                               : bare ? "Race" : "Ranked Race";
     }
 
     /** Round MM: a row's state ("2 of 6 found", "Starts in 0:12", "Searching", "Found"). */
@@ -524,7 +526,7 @@ struct cPCHubPlay : public cFEState {
             snprintf(out, size, "Searching");
     }
 
-    /** Round MM: the search in one line ("Ranked Race + Showoff", "Race + Jam"). */
+    /** Round MM: the search in one line ("Ranked Race + Freestyle", "Race + Jam"). */
     static void SearchLine(char* out, int size)
     {
         SearchRow rows[kPcHubPicksMax];
@@ -747,14 +749,15 @@ struct cPCHubPlay : public cFEState {
 
     /**
      * Round MM: your rank in the rating pick @p kind counts for (0 Race, 1 Jam, 2 Showoff; the user's merge of
-     * 2026-12-16: every match of 2+ humans rated, Race's rating and the Trick rating Jam and Showoff share; round URC:
-     * the profile's `trick`). @return the rank to show (0: none: Show ranks off, no profile, or an older hub's locked)
+     * 2026-12-16: every match of 2+ humans rated, Race's rating and the Freestyle rating Jam and Showoff share; round
+     * URC: the profile's `trick`, round LM's `freestyle`). @return the rank to show (0: none: Show ranks off, no
+     * profile, or an older hub's locked)
      */
     static const PcHubRank* RatingOf(const PcHubProfile* me, int kind)
     {
         if (!PcHubShowRanks() || !me || !me->ranksKnown)
             return 0;
-        const PcHubRank* r = &me->ranks[kind == 0 ? kPcHubLadderRace : kPcHubLadderTrick];
+        const PcHubRank* r = &me->ranks[kind == 0 ? kPcHubLadderRace : kPcHubLadderFreestyle];
         return r->state == kPcHubRankLocked ? 0 : r;
     }
 
@@ -1003,9 +1006,9 @@ struct cPCHubPlay : public cFEState {
     /**
      * Round MM (HUB.md section 57): the Matchmaking sheet, one list (the user's merge of casual and ranked,
      * 2026-12-16: every match of 2+ humans is rated): Race, Jam and Showoff, each with your rank in its rating (Race's;
-     * Jam and Showoff share the Trick rating's; hidden with Show ranks off), the trick events Jam and Showoff draw, the
-     * party. Confirm ticks, Square or the button searches every pick at once (the first match found wins), Back closes.
-     * The picks are remembered (pc/hub.txt). A party member reads the party's search, ticks nothing.
+     * Jam and Showoff share the Freestyle rating's; hidden with Show ranks off), the trick events Jam and Showoff draw,
+     * the party. Confirm ticks, Square or the button searches every pick at once (the first match found wins), Back
+     * closes. The picks are remembered (pc/hub.txt). A party member reads the party's search, ticks nothing.
      */
     void matchSheet(const PcUiRect& safe, bool down)
     {
@@ -1100,7 +1103,8 @@ struct cPCHubPlay : public cFEState {
             PcUiRect r = {rx, oy, rw, 136.0f};
             PcUiBox(r, PcUiAlpha(0x14FFFFFFu, in), PcUiAlpha(0x14FFFFFFu, in), false, -16.0f,
                     PcUiAlpha(0x40FFFFFFu, in), 2.0f);
-            PcUiText(rx + 22.0f, oy + 14.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), "Trick events", 0);
+            // (round LM: Freestyle, the trick events' name; was "Trick events")
+            PcUiText(rx + 22.0f, oy + 14.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), "Freestyle events", 0);
             float ex = rx + 22.0f, ey = oy + 54.0f, gap = 10.0f, ew[3], total = 0.0f;
             for (int e = 0; e < 3; e++)
                 total += (ew[e] = PcUiTextWidth(22.0f, kEventNames[e]) + 32.0f);

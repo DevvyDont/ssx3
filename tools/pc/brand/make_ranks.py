@@ -14,10 +14,11 @@ Deterministic: the same script writes the same bytes. Python's standard library 
 
     python3 -I tools/pc/brand/make_ranks.py [--sheet OUT.png] [--art-list]
 
-The ranks (RANKED.md 3.1): Bronze, Silver, Gold, Platinum, Diamond, each with divisions III, II, I, and Champion: a
+The ranks (RANKED.md 3.1): Bronze, Silver, Gold, Platinum, Diamond, each with divisions I, II, III, and Champion: a
 pointy-top hexagon in the tier's metal (a light left half and a darker right half around a plate), the tier's emblem
 (one, two, three peaks; Platinum's three under a sun; Diamond's gem; Champion's crown of peaks and star) so the tier
-reads by shape as well as colour, and three pips that fill with the division (III one, II two, I three). "Unranked" is
+reads by shape as well as colour, and three pips that fill with the division (I one, II two, III three: round LM, the
+divisions count upward, III the tier's best; the pictures are R5A's, only their numerals moved). "Unranked" is
 a hollow hexagon (placement, locked, none).
 The frames (RANKED.md 5.5): a flat-top hexagon (points left and right, as the hub's level slot) whose middle stays
 dark for the level's white number; plain below level 10, then Powder, Ice, Glacier, Aurora, Summit, Storm, Avalanche,
@@ -130,7 +131,7 @@ METALS = {
                      emblem=("#FFF6E8", "#FFD9B8"), rim="#F5C83C"),
 }
 TIERS = ("bronze", "silver", "gold", "platinum", "diamond")
-DIVISIONS = (3, 2, 1)                   # III, II, I (RANKED.md 3.1: III is the tier's first 100 RP)
+DIVISIONS = (1, 2, 3)                   # I, II, III (round LM: I is the tier's first 100 RP, III its best)
 BADGE_R = 0.46                          # the badge's circumradius in its square (pointy-top: 0.92 tall)
 
 
@@ -162,7 +163,7 @@ def emblem(tier, lit, shade):
 
 
 def badge(tier, division):
-    """A rank badge: tier in METALS (or "unranked"), division 3 / 2 / 1 (0: none, Champion)."""
+    """A rank badge: tier in METALS (or "unranked"), division 1 / 2 / 3 (0: none, Champion)."""
     cx, cy, r = 0.5, 0.5, BADGE_R
     if tier == "unranked":
         return [ring(hexagon(cx, cy, r, False), hexagon(cx, cy, r * 0.84, False), rgb("#8AA4BA")),
@@ -181,8 +182,8 @@ def badge(tier, division):
     out.append(fill(hexagon(cx, cy, rp, False), vgrad(m["plate"][0], m["plate"][1], cy - rp, cy + rp)))
     lit, shade = rgb(m["emblem"][0]), rgb(m["emblem"][1])
     out += emblem(tier, lit, shade)
-    if division:                        # three pips, filled with the division: III one, II two, I three
-        on = 4 - division
+    if division:                        # three pips, filled with the division: I one, II two, III three
+        on = division
         for i in range(3):
             px, py, s = 0.4 + 0.1 * i, 0.685, 0.034
             pip = [(px, py - s), (px + s, py), (px, py + s), (px - s, py)]
