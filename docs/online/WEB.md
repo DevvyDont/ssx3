@@ -48,7 +48,9 @@ my stats through the hub; the privacy page's levels, ranks, stats and friends; t
 built (2026-12-17, not deployed: it needs the hub release with the redeem call): accounts and invites on the website,
 `/redeem` and an invite link, `/get` public with its download still signed in (section 6.14). Round LM
 built (2026-12-17, not deployed): the second ladder is Freestyle (`/ranked/freestyle`; `/ranked/trick` and
-`/ranked/showoff` 301s to it), the divisions count upward (section 6.15).*
+`/ranked/showoff` 301s to it), the divisions count upward (section 6.15). Round RP4 built (2026-12-17, not deployed:
+with or after RP2's hub): replay codes with Copy on board rows, race pages and profiles' recent races, the
+moderator's Remove / Restore replay on a race's admin page (section 6.16).*
 
 The site has three parts, all built on the online services that already exist:
 - a public site: status, news, leaderboards, track pages, rider profiles, race results;
@@ -1426,6 +1428,69 @@ Discord stays the only sign-in (D1); the hub does the work (D-WEB1).
 - **Tests:** ProfileTests, ProfileJson, ContractTests and ProfileRankedTests in the new names and numerals (the
   fixture's labels follow its RP: Slope01's 1,187 RP read Platinum III); the e2e checks both 301s.
 - **Deploy:** web/deploy/README.md's round LM section (the hub's migration on its first open, then the web release).
+
+### 6.16 Replay codes as built (round RP4, 2026-12-17; REPLAYS.md (private notes) 7, 13, 15)
+
+REPLAYS.md (private notes) 9's RP4 on the website, with round RP2's hub (HUB.md 61). Labels only (memory ui-text-concise): a code
+and Copy, nothing more. No download link (the game fetches the log itself), no "open in game" link yet.
+
+- **The chip** (`Components/Site/ReplayCode.razor`, the words in `ReplayText.cs`): the hub's bare code (8 of A-Z and
+  2-9 without I, L, O, 0, 1) shown in two groups, `4CN7-SPTU`, in a dark well of one width (so a column's buttons line
+  up; one tap selects it all), then a small glass button "Copy" (the hub's secondary button, 32 px high; its name
+  "Copy replay code 4CN7-SPTU"). A value that isn't a code, or none, draws nothing. **Copy** is `wwwroot/js/copy.js`:
+  one click handler on the document (loaded once in App.razor, same origin: the CSP is unchanged; it serves static and
+  interactive pages and Blazor's enhanced navigation alike), `navigator.clipboard.writeText`, then "Copied" (lime)
+  for 2 s and the chip's hidden `aria-live="polite"` line says it for screen readers (not `role="status"`: a page's
+  own notice stays its one status, as the e2e's status checks expect); where the clipboard is refused (a
+  page that isn't secure) the code is selected for the browser's copy and the button says "Selected". The code is
+  copied as shown (the game takes it in any case, with or without the dash).
+- **Where:**
+  - *The race page* (`/races/{run_key}`): "REPLAY 4CN7-SPTU Copy" under the result rows, above the build line;
+    "Changed in 0.9.3" (a tag) when `replay_info` says the current release no longer plays it (the release check's
+    verdict). None when the hub's `replay` is null: removed, expired, still saving, Free Ride (never recorded), or a
+    hub before RP2. A race whose replay is still saving (`replay_info.state`) leaves its page out of the output cache
+    (`SiteCache.DontStore`, beside WB7c's fault marker), so a stranger's copy doesn't miss the code for the policy's 24
+    h; an expired code can stay on a stranger's cached page up to 24 h (the game answers "No replay with that code").
+  - *The board page:* the podium cards (at the card's foot; on a phone its own row) and the table: a last column
+    "Replay" (only when a row on the page has a code; an empty cell for a row without), under the name and the
+    character line on a phone (the existing pattern: the column hidden, a second sub line shown). "Around you" too.
+    A track page's few top rows and home's highlights show none (they link to the board).
+  - *Profiles' recent races* (and the account page's "Your recent races", the same component): the chip after the
+    row, outside its whole-row link (a button can't sit inside a link): `HubRow`'s new `After` part, on the row's glass
+    beside the value, and under the row, aligned with the name, on a narrow list (the container below 640 px). A rider
+    who hides their stats shows others no codes: the page reads no races for them (Q-RY4, the hub's `recent` is null
+    too); the rider sees theirs. Records rows (bests) show none (the brief: recent matches).
+- **The moderator** (`/admin/races/{run_key}`, a "Replay" panel under the race's facts, for anyone with races.view):
+  the state chip (Ready, Saving, Removed), the code (with Copy when ready), size, the build it was made on, "Plays
+  now" (Yes / "No: changed in 0.9.3 at race tick 1234" / Not checked), its expiry ("(a save keeps it)"), how many
+  riders saved it, and a removal's day, actor (an account number or ops) and reason; "None." when the hub has none.
+  With **runs.moderate** (the boards' moderators; its staff-page line now "... runs on the boards, and replays."):
+  "Remove replay" or "Restore replay", the reason dialog, then `POST /i/v1/replays/{code}/remove|restore` through
+  `AdminActions` (new `replays.remove` / `replays.restore`: not destructive, so no fresh sign-in; X-Actor, X-Reason
+  and the request id as every write; the audit row's target `replay:CODE`, its detail the course, event and run key;
+  the hub's mod_log keeps it as `replay CODE`), the toast ("Replay removed", "Replay restored"), the race read again,
+  and the hub's cached pages evicted (the code leaves the public pages at once). There is no own-match guard: a replay
+  is a whole match's and the race read names no accounts (TODO). `/admin/boards`' moderation log names a replay's
+  entry "Removed replay J2SN-SGUB", with "-" for runs.
+- **The client and models** (`Ssx3Web.Hub`): `Replay` on HubRace, HubRaceDetail (with `ReplayInfo`), HubRecordRow,
+  HubBestRow, HubProfileRecent and HubModEntry (all optional: an older hub omits them); `HubReplayAdmin`,
+  `HubReplayCheck`, `HubReplayReply`, `HubReplayChanged`; `GetReplayAsync(code)`, `ModerateReplayAsync(code, remove,
+  write)`. The contract (RP2's) needed no change.
+- **The gallery:** "Replay codes": the race page's line, with "Changed in", the chip and its Copied state, a recent
+  race's row with the chip after it.
+- **Tests:** components `ReplayTests` (40: the code's form and every refused value, the chip and its button and
+  live line, the race page's code, "Changed in", none for removed / saving / no replay / not a code / an older hub,
+  the cache flag while saving; the board's podium, column and phone line, no column without codes; profiles' recent
+  races and the hidden rider to others and to themselves; the admin's panel in each state, Remove and Restore through
+  the hub and the audit log and the cache, a refused write, no buttons without runs.moderate; the moderation log's
+  replay entry; the client's read and write); the contract's `Client_reads_and_moderates_replays` (the fixture's
+  codes on a race and its `replay_info`, the board's rows, a rider's races and bests, the profile's recent and none
+  for a hidden rider; a remove and restore through the write hub, the mod log, a 404); e2e `ReplayTests` (the board's
+  codes at 1440 and 390, Copy onto the clipboard with "Copied" and back, the record's race with the same code, the
+  removed replay's race with none; Slope01's recent races, Nimbus hidden to others and shown to themselves; the root
+  admin restores the fixture's removed replay (the public page shows J2SN-SGUB), removes it again (gone), the
+  moderation log names both; axe at 1440 and 390 with snapshots).
+- **Deploy:** web/deploy/README.md's RP4 section: the hub with RP2 first, or with it; no web.db or web.env change.
 
 ---
 
