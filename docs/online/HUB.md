@@ -3268,6 +3268,7 @@ Reads (GET):
 | `/runs/{run_id}` | | `{run: Run}`; `404` none |
 | `/crashes` | `after`, `limit` | `{items: [Crash], next}`, newest first; `404` when the hub keeps no crash reports |
 | `/crashes/{id}` | | `{crash: Crash with text}`; `404` none (or a malformed id) |
+| `/replays/{code}` | | Round RP2 (61): `{replay: ReplayAdmin}` in any state (`saving`, `ready`, `removed`), its saves' count, `kept`, `plays` on the current release and every release check; `404` unknown or malformed |
 
 Writes (need `--internal-writes`, `X-Actor`, `X-Reason`; each returns the new state and `changed`):
 
@@ -3290,6 +3291,7 @@ Writes (need `--internal-writes`, `X-Actor`, `X-Reason`; each returns the new st
 | `POST /races/all/end` | none | `{ended: [race ids], changed}` | |
 | `POST /runs/{run_id}/remove`, `/restore` | none (the reason: X-Reason) | `{run: Run, changed}`; logged in the moderation log with X-Actor | `404` |
 | `POST /accounts/{id}/runs/remove`, `/restore` | `{board}` (a board id, or `"all"`) | `{account_id, board, runs (changed), changed}` | `400` no board; `404` no such board |
+| `POST /replays/{code}/remove`, `/restore` | none (the reason: X-Reason) | Round RP2 (61): `{replay: ReplayAdmin, changed}`; logged in the moderation log (`target` `replay CODE`, ModEntry `replay`) | `404` |
 
 A write's reason is always `X-Reason`; no body carries one (WEB.md's table had `{reason}` on the runs' calls).
 
@@ -3356,6 +3358,8 @@ printf 'SSX3_INTERNAL_SECRET=%s\n' "$SECRET" | python3 tools/online/hub_stub.py 
   fresh one (or copy one) for each test run.
 - A Unix socket's path is short (108 bytes on Linux): keep `$FX` short (e.g. `mktemp -d`).
 - The ETags depend only on the data (and the hub's code: a new field changes them).
+- Round RP2 (61): every race has a replay (`$FX/state/replays/`, seeded codes, expiry 2036): `4CN7SPTU` saved and
+  checked, `PZNTJ8ZU` changed on 0.6.1, `J2SNSGUB` (the 2-heat Big Air Jam's) removed.
 
 ### 40.8 One implementation of each rule
 - **Records reads:** `boards_json`, `board_json`, `bests_json` (both APIs), with `records_epoch` and `records_paging`
@@ -4518,3 +4522,53 @@ hub's `--ranked-queue`.
   lower edge lay on the top of a single column's value (TIME, SCORE: bold 23 px); fixed (fork LM2: 3 px higher
   there, 2 px more under the headers), clear at both sizes. The scratch check for the user's game (`usergame.sh`,
   from URC) reported "none" without interop: it now fails closed.
+
+## 61. RP2: replays in the hub (round RP2, 2026-12-17; REPLAYS.md (private notes) 8, 13)
+
+The code: tools/online/hub_stub.py, the section "round RP2" (before round R1's), `Race.keep_replay`, the schema's
+`SCHEMA_4`, `Handler.replays_call`; tools/online/replays_check.py; `inputlog_check.py --any-build`.
+
+**Flags:** `--replays DIR|off` (default `replays/` beside `--state`; the box: `/replays`, the unit's mount of
+/srv/ssx3/replays; `off`, or no `--state`: no replays, race.results' `replay` null, /v1/replays 503 `replays_off`);
+`--replays-cap MB` (2,048). Files: `<run_key>.ssx3il` (0600) in DIR; the saved ones' copies in
+`replays-saved/` beside `--state`.
+
+**The game's API** (signed in; the X-SSX3-Build header gives `plays`):
+
+| Call | Reply | Errors |
+|---|---|---|
+| `GET /v1/replays/{code}` | `{replay: {code, run_key, track (as race.results'), track_hash (a Track Packs course's content hash, else null), event, event_name, format, heats, at, ended_at, kind, riders [{slot, name, deleted, ai, character, character_name, place, value, finished, dnf, auto, you}], build, build_label, plays (true / false / null), changed_in, changed_tick, ready, bytes, sha256, ticks, expires_at, kept, saved, can_save}}` | 404 `not_found`; 429 `rate_limited` (`retry_ms`) |
+| `GET /v1/replays/{code}/log` | the file: `application/octet-stream`, `ETag` (the sha256's first 32 hex digits; 304 to a matching If-None-Match), `X-SSX3-Sha256`, `Cache-Control: private, max-age=86400` | 404; 409 `not_ready` (`retry_ms` 2000: the race server hasn't exited yet); 429 |
+| `PUT` / `DELETE /v1/replays/{code}/save` | `{replay, changed}` (idempotent) | 403 `not_a_rider`; 409 `save_limit` (`max` 20); 404; 429 |
+| `GET /v1/me/replays` | `{recent: [summary] (the rider's last 20 matches with a replay, newest first), saved: [summary] (newest save first), saved_max: 20}`; a summary: `{code, run_key, track, event, event_name, format, heats, at, place, value, kind, plays, changed_in, ready, saved, expires_at, kept}` | |
+
+Every call: 401 signed out, 503 `replays_off`. `race.results` gains `replay` (the code, or null). The by-code calls
+count against `ReplayLookups` (30 a minute per account and per address, then 10 minutes locked).
+
+**The internal API** (40.5): `replay` on Race, RaceDetail (and `replay_info`: ReplayAdmin or null), RecordRow, BestRow
+and ProfileRecent; ModEntry `replay`; the export's `replay_saves`; `GET /i/v1/replays/{code}`, `POST
+/i/v1/replays/{code}/remove` and `/restore`. The fixture (40.7): every race has a replay (seeded codes, expiry
+2036); Zephyr saved the alpha's first Snow Jam's (`4CN7SPTU`, checked `plays` on `0.6.1-alpha+f1x7u4e1`), the Metro-City
+tie's is `changed` there at race tick 1234 (`PZNTJ8ZU`), the 2-heat Big Air Jam's is removed by ops (`J2SNSGUB`).
+
+**The admin socket:** `replays [N]` (the folder against the cap, the newest N), `replays CODE`, `replays remove CODE
+REASON`, `replays restore CODE REASON` (mod_log, actor ops), `replays checked BUILD CODE plays|changed [TICK|-]
+[DETAIL]` (ssx3-ops replays-check's verdicts), `replays sweep`, `replays help`.
+
+**Rules kept:** the records' lock (`RECORDS.mu`) is never held while taking LOCK; names via `rider_shown` under LOCK
+after the records are read. A replay never stops a race or its results (`keep_replay` and `replay_reserve` log and
+go on).
+
+**Self-test** (`replays_self_test`, in `--self-test` after the input logs'): schema 3 -> 4 on a schema-3 copy with
+round LM's migration done (the tables, one log line, the rows kept; a second open changes nothing); codes at a match's
+end, none for Free Ride, a failed start, a called-off race or a crash with no log; the log at the exit (0600, its
+facts; a damaged one or none drops its code; a Track Packs course's hash; a version 2 log); the API (the names from the
+results and today's name, plays per build, the log, its sum and its 304, 409 while saving, 404 alike, 401); saves
+(not a rider 403, the 21st 409, unsave); /v1/me/replays; the lookups' limit (the 31st 429, the address's other
+account too, open again after); retention (30 days, a saved one kept until the current release no longer plays it)
+and the cap (the oldest unsaved first; all saved: not kept); remove / restore (the admin socket, the internal API,
+mod_log); the start's repairs; the release check (replays_check.py -> inputlog_check.py --any-build -> a fake race
+server: MATCH, a version 1 hash-only difference, a changed race at its tick, a data refusal, a server that refuses
+another build, one made on the build; the verdicts recorded through the admin socket; a second run checks only the
+unknown one); an account's deletion. The fixture is deterministic (the internal self-test's check) and the
+contract tests (`web/build.sh contract`) cover the new calls.
