@@ -206,3 +206,42 @@ something the design left open, or differs:
 - **Checks:** hub_stub.py's `trackvote_self_test` (37 checks: 9's list) and tools/online/trackvote_check.sh (a real
   Linux game client and race server: a vote won by Random, the match lobby going again, the game joining that vote
   from the queue, a Marathon Jam voted).
+
+## 12. TV2 as built (the game's screens, 2026-12-17)
+
+The code and its API: HUB.md 65. What the game shows, and where the build chose something the design left open:
+
+- **The capability:** every hub call sends `X-SSX3-Features: trackvote` (hubhttp.cpp), so a match of TV2 clients
+  votes on a hub without `--test-trackvote`. A match with an older client in it (no `vote`) keeps today's Match found
+  and Race Again.
+- **Match found is the vote.** The screen and its staging stay: the riders stand either side of the centre panel
+  (with a vote, each side keeps 3 places, a Showoff's 1, so a joiner walks into an empty spot and nobody moves). The
+  panel: the format's kicker (RACE / JAM / SHOWOFF), "Match found", a ring with the seconds left, the server and
+  "N open"; the line-up in two columns of three (a Showoff's one row: YOU, JOINED, AI rider in a Race, Open slot in
+  a Jam or a Showoff); the three cards (the course's picture, its name, its event line in lime, a MARATHON tag;
+  Random's "?" picture and the format's name), each with its count and its voters' chips (+N when they don't fit),
+  your vote's tick and an orange edge.
+- **Voting:** Left / Right and Cross; a new pick replaces the old (the hub's answer is the ballot). Back leaves the
+  match (no penalty: the Play tab; from a match lobby's vote it leaves the lobby too). The prompts: Vote, Leave.
+- **A joiner:** its rider loads into its place in the scene and its line-up row gets JOINED (the scene's name tag:
+  "Character  -  Joined"), with a sound.
+- **The reveal:** at `match.decided` the losing cards dim over 0.3 s, the winner gets a lime edge; a Random win flips
+  its "?" to the drawn track (0.5 s, its RANDOM tag kept). The ring gives way to "Loading in N" (amber, with a bar:
+  the race's `match.found`, 2 s), then "Ready  -  slot N" until the race loads. A tie or no votes shows nothing more:
+  the winner's edge is the answer.
+- **A cancelled vote** (too few left): a toast with the hub's reason, then the Play tab (the hub searches again).
+- **The match lobby** is the private lobby's screen without its host's controls: the plate "Matchmaking" (no code),
+  the Last match card with **Go again** (Square) and **Leave** (Triangle / Back) at its foot (Go again turns into a
+  disabled "Going again" once picked; Leave goes to the Play tab, no question), then Show gaps. The roster's header is
+  "Next vote 0:32" (amber; "Voting" once it starts); each rider's chip: Results (with three dots that move), Back, Go
+  again, Left (the row dimmed), AI. A Race's empty rows are AI riders, a Jam's Open slots. The screen tells the hub
+  it opened (`back`) once per event.
+- **The next vote** opens Match found's vote with the riders who went again (and joiners), as any match.found.
+- **The late rider:** riders still on the results when the group's next vote starts land on the Play tab with
+  "Your group started the next event." [OK] [Search again] (no toast). Too few riders to go again: the toast "Too few
+  riders to go again: searching again." and the Play tab searching.
+- **Not built:** the hub's reason strings still say "race" ("Your group started the next race.", the closing toasts):
+  the client shows its own text for the late note; the rest waits for the strings' sweep (TODO).
+- **Checks:** the Fake's scripts for every state, looked at on Linux (640x448) and Windows (D3D11, 16:9, 21:9, 4:3);
+  tools/online/trackvote_check.sh with the game's screens (PASSED: the header alone opens the vote on a real hub,
+  the game votes, leaves a vote, says back, goes again into the lobby's next vote and leaves its match lobby).

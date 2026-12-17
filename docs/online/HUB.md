@@ -4856,3 +4856,48 @@ check, the cache); the rest:
   Log lines: `ui: replays: ...` (open, the list's state, the replay's state: `K7QM-2XPA: Snow Jam, watchable` or the
   reason), `replays: watch ...`, `replays: ... the game module loads the replay`, `back from replay CODE: left|watch
   again|the race changed; the Replays tab|lobby`, `ui: lobby: last match's replay CODE: preparing|watchable|...`.
+
+## 65. TV2: the game's track vote and match lobby (round TV2, 2026-12-17; TRACKVOTE.md 12)
+
+The screens and their choices: TRACKVOTE.md 12. The code: pc/hub/hubvote.cpp (the cards, the ring, the rider chips,
+the late note) and pc/hub/hublobby.cpp (Match found's vote, the match lobby); the rest:
+- **Model and calls** (hub.h): `PcHubBallot` (match.found's `vote`: id, decided, format, the cards
+  `PcHubBallotOption` (option, random, marathon, track, event, count, voters), `endsInMs` / `endsAt` (the client's
+  clock), seconds, mine, `openSlots`, full; decided: winner, `drawnTrack`, drawn 0 / 1 tie / 2 no votes) on
+  `PcHubMatch::ballot`, with `matchmade`, `format`, `startsAt`; `PcHubLobby` gains matchmade, format, `lastRace`,
+  `nextInMs` / `nextAt`; `PcHubMember::where` (`PcHubWhere`: Results, Back, Again, Left); `PcHubLastRace::matchmade`.
+  Events `kPcHubMatchVoted` (match.vote, a vote call's answer), `kPcHubMatchDecided`, `kPcHubMatchCancelled` (text:
+  the reason); requests `kPcHubReqMatchVote`, `kPcHubReqMatchLeave`, `kPcHubReqLobbyBack`, `kPcHubReqLobbyAgain`;
+  sink `matchVote(m, kind)`, `matchCancelled(id, why)`. Calls `PcHubMatchVote(option)`, `PcHubMatchLeave()` (a match
+  lobby's vote: the lobby too; no event comes, so the client clears it), `PcHubLobbyBack()` (once per event),
+  `PcHubLobbyAgain(yes)` (Leave: out at once; the hub's silent close is expected), `PcHubInMatchLobby()`,
+  `PcHubTakeLateNote()`.
+- **Http** (hubhttp.cpp): `X-SSX3-Features: trackvote` on every call; match.found / match.vote / match.decided's
+  `vote`, `matchmade`, `format`; match.cancelled; lobby.updated's matchmade, format, `last_race`, `next_in_ms`,
+  members' `where`; race.results' `matchmade`; `POST /v1/matches/{id}/vote {option}` (its `{match}` answer applied as
+  match.vote), `.../leave`, `POST /v1/lobbies/{id}/back`, `.../again {yes}`.
+- **The client** (hub.cpp): a match.vote for a match not shown is dropped; lobby.left from a match lobby while you
+  were on the results or back without a pick ("next" in the reason, or none) sets the late note instead of a toast;
+  your own Leave's close is silent. hubrace.cpp's hook hub_return: a voted match's end opens the lobby screen (the
+  match lobby), not the quick view. hubplay.cpp: the late note's dialog (`PcHubLateNote`; Search again searches the
+  picks again). hubscene.cpp: `PcHubScene(..., places)` keeps each side's places (3, a Showoff's 1) during the vote.
+- **The Fake** (hubfake.cpp `trackvote:KIND`, repeatable; with race:S for the match lobby): on (two riders vote the
+  first card), jam / showoff (the format), join (a rider joins 4 s in and votes), tie (a tie, drawn), random (Random
+  wins: its drawn track), marathon (a Marathon card wins), lobby (a rider who left in the match lobby), late (the
+  group goes on without you 6 s after the lobby opens: the note), partner (a Showoff's partner leaves: Go again
+  searches again), short (an 8 s vote, a 20 s lobby timer). Its riders vote at 1.5 s and 3 s; in the match lobby the
+  first goes back at 2.5 s and again at 4 s; your Go again starts the next vote 3 s later (the timer's stand-in).
+- **SSX3_HUB_TEST:** voting (waits until a vote is open), matchlobby (waits until in an open match lobby); item ids:
+  the cards `v0` .. `v2` (focus:v1,press:confirm votes the second), the lobby's `ga` (Go again) and `lm` (Leave);
+  press:alt is Go again, press:back Leave (or the vote's Leave). Log lines: `match.found N: (the vote), 4 riders,
+  from matchmaking`, `match.vote: vote N: Jam (the match lobby's), 9000 ms left, 3 humans, 3 open: X 1 (yours) |
+  ...`, `match.decided: vote N decided: ...; the winner 2 (a tie drawn), Random: Z`, `ui: vote opens|update: ...;
+  yours 0; 3 riders`, `ui: vote: card 1 (X)`, `ui: vote: A joined (4 riders)`, `ui: vote decided: card 2 (Random): Z
+  (a tie, drawn)`, `ui: vote: leave`, `lobby C: the match lobby (Race, after event N, open): A results; B back; D
+  left; the next vote timed|not timed yet`, `lobby C: back from event N (the lobby screen)`, `ui: match lobby: Go
+  again|leave (its key)`, `lobby left: ... (the late rider's note)`, `ui: the late rider's note`.
+- **Checks:** Fake dumps of every state (Linux 640x448; Windows D3D11 at 16:9, 21:9, 4:3) and
+  tools/online/trackvote_check.sh, now with the game's screens: its phase 0 runs a hub without `--test-trackvote`
+  (the header alone makes the vote; TvRider1 votes on Match found, then leaves the vote with Back), then TvRider1
+  votes, says back and goes again on its own screens, and leaves the last match lobby with Leave. hub_bots.py's match
+  lobby answers once per event (a second update while still on the results made a bot go again, then leave).
