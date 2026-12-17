@@ -84,6 +84,10 @@ notes' own. When a note and the code disagree, trust the code.
 - [SOCIAL.md](online/SOCIAL.md), current (design v2; S1-S2 built): 0.9.0: friends, blocks, presence and parties: design,
   as built.
 - [SOCIAL_REVIEW.md](online/SOCIAL_REVIEW.md), history (2026-12-16): the independent review of SOCIAL.md v1.
+- [REPLAYS.md](online/REPLAYS.md), current (design v1; RP1, RP2, RP4 built): replays of online matches: the input log
+  re-simulated, codes, the viewer, the hub's storage, the website.
+- [TRACKVOTE.md](online/TRACKVOTE.md), current (design v2): matchmaking's track vote (2 tracks and Random) and the match
+  lobby after each match.
 
 ## tracks/: track import
 

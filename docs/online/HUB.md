@@ -4523,7 +4523,7 @@ hub's `--ranked-queue`.
   there, 2 px more under the headers), clear at both sizes. The scratch check for the user's game (`usergame.sh`,
   from URC) reported "none" without interop: it now fails closed.
 
-## 61. RP2: replays in the hub (round RP2, 2026-12-17; REPLAYS.md (private notes) 8, 13)
+## 61. RP2: replays in the hub (round RP2, 2026-12-17; REPLAYS.md 8, 13)
 
 The code: tools/online/hub_stub.py, the section "round RP2" (before round R1's), `Race.keep_replay`, the schema's
 `SCHEMA_4`, `Handler.replays_call`; tools/online/replays_check.py; `inputlog_check.py --any-build`.

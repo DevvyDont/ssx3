@@ -1429,9 +1429,9 @@ Discord stays the only sign-in (D1); the hub does the work (D-WEB1).
   fixture's labels follow its RP: Slope01's 1,187 RP read Platinum III); the e2e checks both 301s.
 - **Deploy:** web/deploy/README.md's round LM section (the hub's migration on its first open, then the web release).
 
-### 6.16 Replay codes as built (round RP4, 2026-12-17; REPLAYS.md (private notes) 7, 13, 15)
+### 6.16 Replay codes as built (round RP4, 2026-12-17; REPLAYS.md 7, 13, 15)
 
-REPLAYS.md (private notes) 9's RP4 on the website, with round RP2's hub (HUB.md 61). Labels only (memory ui-text-concise): a code
+REPLAYS.md 9's RP4 on the website, with round RP2's hub (HUB.md 61). Labels only (memory ui-text-concise): a code
 and Copy, nothing more. No download link (the game fetches the log itself), no "open in game" link yet.
 
 - **The chip** (`Components/Site/ReplayCode.razor`, the words in `ReplayText.cs`): the hub's bare code (8 of A-Z and

@@ -1,0 +1,183 @@
+<!-- Published copy of the working note online/TRACKVOTE.md (privacy-scrubbed and regenerated): do not edit it here. -->
+
+# Track vote and the match lobby: design v2 (2026-12-17)
+
+The user's idea: matchmaking's riders vote on the course, between **2 courses and Random**. The vote's time also
+gives other searchers a little longer to join. **v2** carries the user's answers to v1's Q-TV1..5 and adds the second
+half: after a match, the riders go back to a **match lobby** to go again together instead of the group breaking up.
+Draft only: nothing is built. Everything ships together in one release (no hub-only phase first). The questions left
+are in section 10.
+
+## 1. Today
+
+- **The course:** Quick Match never picks one. `queue_track` (tools/online/hub_stub.py) takes each event's first
+  location every time: every Race is Snow Jam, every Big Air is Crow's Nest, every Super Pipe The Junction, every
+  Slopestyle R&B. It was round OL1b's placeholder, and the Matchmaking sheet (HUB.md 57) has no Courses row because
+  the hub has no casual course pool. Private lobbies are unaffected: the host picks.
+- **The event:** each event a rider ticks is its own queue. A match forms in one of them, and a tie between them is a
+  fair draw (round MM). The box's week: 4 Big Air, 2 Super Pipe, 1 Slopestyle, all Showoff. A Jam waits `--ai-fill`
+  (60 s) for a third rider, so two searchers always get a Showoff first.
+- **The timing:** Searching, then Match found (5 s: the line-up, the course, no accept step), then Loading. A Race
+  forms at 6 humans, or after 60 s with whoever is searching plus AI; a Jam after 60 s with 2+; a Showoff at 2.
+- **After a match:** Quick Match's Race Again, a yes / no vote (`--vote`, 20 s). The yes voters get a new match, and
+  everyone else is out. A private lobby already goes back to its lobby, with the results on its card (HUB.md 2.3).
+
+## 2. The flow
+
+Searching -> **Match found: the vote** (15 s) -> the winner (2 s) -> Loading -> the race -> the results ->
+**the match lobby** (Go again or Leave) -> the next vote, with the same riders plus anyone matchmaking adds -> ...
+
+The vote replaces Match found's 5 s countdown on the same screen. A match takes about 12 s longer to start than
+today.
+
+**The rider scene stays** (the user asked to keep the lobby's look, 2026-12-17; UX1 2.1: the stage is the screen):
+- **The vote** keeps Match found's staging (HUB.md 17.3, which the user asked to keep): the matched humans stand either
+  side of the centre card, with their name tags. The card grows to hold the line-up and the three track cards. A
+  joiner's rider appears in its spot when loaded.
+- **The match lobby** keeps the lobby's hero shot (HUB.md 19): your rider large in the middle, the others behind the
+  panels' glass, the camera following the roster's focus. The Last match card with Go again and Leave takes the race
+  card's place on the left, and the roster with each rider's state is on the right.
+
+## 3. The ballot
+
+A ballot is **2 tracks and Random**. A trick event belongs to its track: Crow's Nest is always Big Air and The
+Junction always Super Pipe. So for Jam and Showoff the ballot is a track select, and the event comes with the track.
+
+### 3.1 The pools: as many tracks as possible (Q-TV1)
+
+| Format | Tracks |
+|---|---|
+| Race | SSX 3's 5 race courses (Snow Jam, Metro-City, Ruthless Ridge, Intimidator, Gravitude); the backcountry peaks' races (Happiness, Ruthless, The Throne); the **marathons** Peak 1, Peak 2, All Peak; Track Packs race courses |
+| Jam | the trick tracks of every event all its riders ticked: Slopestyle (R&B, Style Mile, Kick Doubt, **and the backcountry peaks**: a backcountry trick event is Slopestyle without multipliers or pickups), Big Air (Crow's Nest, Launch Time, Much-2-Much), Super Pipe (The Junction, Schizophrenia, Perpendiculous); the **marathons**' Jam on Peak 1, Peak 2, All Peak; Track Packs trick courses |
+| Showoff | as Jam, without the marathons |
+
+- **Track Packs:** a pack's course is in the pool when every human in the match has that pack in the same conversion
+  (the hub knows: `pack_need`). There is no setting: the pool is everything the match can ride.
+- **The events a match can draw** are the ones every rider ticked in Matchmaking's Trick events (Slopestyle, Big
+  Air, Super Pipe; Slopestyle now includes the backcountry). So Jam and Showoff no longer queue per event. Each format
+  is one queue, and two riders match when their ticked events overlap (section 9).
+
+### 3.2 Drawing the two tracks
+
+- The draw leaves out each human's last 2 matchmaking tracks, and the track the match lobby just raced, as long as at
+  least 2 tracks are left. Otherwise it draws from the whole pool.
+- **Marathons are rarer:** at most one marathon card on a ballot, and about 1 ballot in 6 shows one (a hub setting,
+  `--marathon-share`, default 0.15). Riders mostly want the shorter events.
+- Everything else is an even draw from the pool.
+
+### 3.3 Random (Q-TV4)
+
+Random is a track **not on the ballot and never a marathon**, drawn when the vote ends and shown in the reveal. A
+marathon is ridden only when it's voted for.
+
+## 4. Voting (Q-TV3)
+
+- Each human has one vote and can change it until the end. AI riders don't vote.
+- Each card shows its voters live: the riders' name chips, and a count when chips don't fit.
+- **The end:** at 15 s (`--track-vote`, a hub setting, so a longer vote is a restart), or earlier once the match is
+  full (6 humans; 2 in a Showoff) and everyone has voted. A match that isn't full keeps its seconds for joiners.
+- **The winner:** the most votes. A tie is a fair draw among the tied cards; with no votes, a draw among all three.
+  If Random wins, the hub draws its track then.
+- **The reveal:** the winning card lights up for 2 s. A Random win flips to its track's picture and name, then
+  Loading starts.
+- A party votes as individuals.
+
+## 5. The grace time: joining during the vote
+
+- While a match votes and has a free human slot, it stays open. A new searcher in that format whose ticked events
+  overlap the match's joins it rather than waiting (the first match found wins, as today). Their slot takes an AI
+  rider's place.
+- The ballot was drawn before they came, so a joiner must be able to ride both tracks on it (the events and the
+  packs).
+- A joiner sees the vote with the time left and can vote. The line-up shows them arriving.
+- A party joins only if all of it fits.
+- Joining closes when the vote ends. The hub then builds the descriptor and starts the race server.
+
+## 6. Leaving during the vote
+
+- Back on the vote screen leaves the match. No race has started, so it counts as cancelling a search: no Quick Match
+  cooldown.
+- If the humans left fall below the format's fewest (a Showoff or a Jam under 2), the match closes. The others go
+  back to the queue at their old place: their wait time is kept.
+- A Race with at least 1 human carries on, and AI riders fill the gaps.
+
+## 7. After the match: the match lobby
+
+The matchmade group stays together. Each match ends in a **match lobby**: the private lobby's screen and its
+results card, with no host and nothing to set. The Race Again vote goes away.
+
+- **Each rider picks Go again or Leave.** Leave takes them to the Play tab; there's no penalty, since the match is
+  over.
+- **The roster shows where each rider is:**
+  - **Results:** still on the game's results, or loading back. The client tells the hub when its lobby screen opens.
+  - **Back:** in the lobby, not picked yet.
+  - **Go again** or **Left.**
+- **The next vote starts** when every rider has picked, or 45 s after the first rider got back, whichever comes first.
+  The timer means one rider who stays on the results can't hold the room.
+- **Riders still on Results when it starts** are left out of the next match. When they get back they land on the
+  Play tab: "Your group started the next race." They can search again.
+- **Free slots:** the next vote is an open match (section 5). Matchmaking fills the slots of riders who left, and in a
+  Race the AI riders fill the rest.
+- **Too few riders:** a Showoff or a Jam left with one rider who wants to go again puts that rider back in the queue
+  for the same format, without waiting for the lobby.
+- **The format stays** (a Race lobby stays a Race lobby, a Jam a Jam). The trick events are the overlap of the riders
+  still in it.
+- **Ratings:** every match is rated as today. The private lobby guard (5 rated results a pair a day: RANKED.md 20)
+  counts a match lobby's repeats too, so two friends can't farm a Showoff ladder by going again.
+- The lobby lasts until its last rider leaves.
+
+## 8. Builds
+
+- A match holds a vote, and becomes a match lobby, only when every human runs a build with the new screens. The game
+  shows a mark, as `dropin 3`'s does.
+- A mixed match (a 0.9.2 client in it) gets a random track from the pool, never a marathon, and today's Race Again.
+- The release after this one can drop the old path when the hub stops accepting 0.9.2.
+
+## 9. What it needs (an outline for the rounds)
+
+- **The hub (one round):**
+  - The queue's keys: one per format; a Jam / Showoff search carries its ticked events, and grouping needs an
+    overlap. The Matchmaking sheet's ticks map as today.
+  - The pools in section 3, with backcountry under Slopestyle and the marathons.
+  - A match's pending state between `queue_step`'s grouping and `start_race`, with joining in section 5. A server slot
+    is reserved when the match forms, so a vote never ends in "Waiting for a server".
+  - `match.found` gains `vote {options, ends_in, votes, mine}`; `POST /v1/matches/{id}/vote {option}`; events
+    `match.vote` and `match.decided`.
+  - The match lobby: the private lobby's object with a `matchmade` flag (no host, no settings); per rider `where`
+    (results, back, again, left); `POST /v1/lobbies/{id}/again {yes}`; the client's "back" call; the 45 s timer; the
+    next vote; the pair guard.
+  - `--track-vote`, `--marathon-share`, `--again-wait` (45).
+  - The hub log records each vote's options, votes and winner (for track stats later).
+  - Self-tests: ties, no votes, Random never a marathon, the marathon share, joiners (events, packs), leavers, a
+    party, a mixed-build match, the repeat rule, the match lobby's timer and its late rider, the pair guard.
+- **The game (one round, after the hub's API is fixed):**
+  - Match found becomes the vote: three cards (the track picture from `PcHubUiCoursePicture`, the name, the event
+    line; Random's card a "?" picture), voters' chips, a timer ring, the reveal, a joiner's arrival.
+  - The match lobby: the private lobby's screen without the host's controls; the roster's Results / Back / Go again
+    / Left; Go again and Leave; the results card.
+  - The "back" call when the lobby screen opens after a race.
+  - The Fake's scripts (a vote, a joiner, a tie, Random, a match lobby with a late rider) for the dumps.
+  - Labels only (memory ui-text-concise).
+- **The website:** nothing needed. Race pages already name the course.
+- **Unchanged:** private lobbies (the host picks), the race server, replays (the descriptor names the course),
+  records and boards.
+
+## 10. Questions for the user
+
+- **Q-TV6, the match lobby's timer:** the next vote starts when everyone has picked, or 45 s after the first rider is
+  back; riders still on the results then are left out. *Recommended:* 45 s.
+- **Q-TV7, mockups first:** answered yes (2026-12-17). The artifact "SSX3+ matchmaking: track vote and match lobby"
+  has 5 boards: the Race vote with a joiner, a Jam vote with a marathon card, a Showoff reveal (a tie drawn, Random
+  won), the match lobby, and the late rider's note. Local copy and generator: ~/ssx-scratch-backup/tv/mockup/.
+
+### The user's answers to v1 (2026-12-17)
+
+- **Q-TV1:** matchmaking offers as many tracks as possible by default (Track Packs included).
+- **Q-TV2:** a trick event belongs to its track, so the ballot is a track select. The backcountry joins the trick
+  events (as Slopestyle without multipliers or pickups). The marathons (Peak 1, Peak 2, All Peak) join Race and Jam
+  as a track type: never drawn by Random, so they must be voted for, and offered less often.
+- **Q-TV3:** 15 s, ending early when everyone has voted. The timer may grow later to let more riders join.
+- **Q-TV4:** Random is a track not on the ballot, never a marathon.
+- **Q-TV5:** no hub-only phase first: it all ships together.
+- **After a match** (the user's addition): back to a lobby where riders choose to leave or go again with the same
+  players, instead of the lobby breaking up. Riders who stay on the results for a while need an indicator.
