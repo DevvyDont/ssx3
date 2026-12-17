@@ -140,13 +140,16 @@ The visible rank is a number of **rank points (RP)** from 0, 100 a division:
 
 | Tier | Divisions (RP) | Tier's RP |
 |---|---|---|
-| Bronze | III 0-99, II 100-199, I 200-299 | 0-299 |
-| Silver | III 300-399, II 400-499, I 500-599 | 300-599 |
-| Gold | III 600-699, II 700-799, I 800-899 | 600-899 |
-| Platinum | III 900-999, II 1000-1099, I 1100-1199 | 900-1199 |
-| Diamond | III 1200-1299, II 1300-1399, I 1400-1499 | 1200-1499 |
+| Bronze | I 0-99, II 100-199, III 200-299 | 0-299 |
+| Silver | I 300-399, II 400-499, III 500-599 | 300-599 |
+| Gold | I 600-699, II 700-799, III 800-899 | 600-899 |
+| Platinum | I 900-999, II 1000-1099, III 1100-1199 | 900-1199 |
+| Diamond | I 1200-1299, II 1300-1399, III 1400-1499 | 1200-1499 |
 | **Champion** (Q-R1b: the name) | one tier, ordered by RP ("Champion 137" is 1637 RP); its riders are numbered (#1, #2 ...) | 1500 and up |
 
+- **Round LM (the user, 2026-12-17): the divisions count upward**, I the tier's first 100 RP, III its best (the
+  badges' pips: I one, III three). Until then they counted down (III, II, I): the labels in sections 3-20 and in
+  their simulation outputs are that numbering (their "Diamond I" is today's Diamond III). The RP don't change.
 - Shown as "Gold II" with the points in the division ("42 / 100") and a bar; Champion as "Champion #2".
 - RP never goes below 0. There is no demotion shield and no decay (section 9): the pull toward the hidden rating
   (3.3) keeps a rank honest.
@@ -159,11 +162,11 @@ The visible rank is a number of **rank points (RP)** from 0, 100 a division:
   riders a tier says where a rider stands among those few, not against a wider population. While a season's ladder
   has fewer than 10 placed riders, the ladder page and the profile say so: "Alpha: ranks among 3 riders".
 - **Champion's gate** (v2): Champion, and its numbered places, show only for a rider who has met **8 distinct rated
-  opponents** and played **20 rated matches** on that ladder this season. Below the gate the rank stops at Diamond I
-  ("Diamond I: Champion at 8 opponents, 3 so far"), whatever the RP. Without it, two riders letting a third win every
+  opponents** and played **20 rated matches** on that ladder this season. Below the gate the rank stops at Diamond III
+  ("Diamond III: Champion at 8 opponents, 3 so far"), whatever the RP. Without it, two riders letting a third win every
   Race lift the third to Champion at match 18, and one rider three skill spreads above two others gets there in 81 %
-  of runs (11.6); with it, a three-rider ladder shows Diamond I at most. In ladders of 12 or 30 riders a rider has met 8
-  opponents by their 2nd-9th match, and the gate never changes who is Champion at the end (11.4).
+  of runs (11.6); with it, a three-rider ladder shows Diamond III at most. In ladders of 12 or 30 riders a rider has
+  met 8 opponents by their 2nd-9th match, and the gate never changes who is Champion at the end (11.4).
 
 ### 3.2 The hidden rating
 
@@ -1944,3 +1947,53 @@ The game client's side of section 19 (fork pc/hub only; HUB.md 59).
 - **Checks:** the gates; elf_check; Linux 4:3 dumps with Show ranks on and off; the Linux loopback against round UR's
   hub (ranked_check.sh's qm and jam cases with 2 humans: a rated Quick Match race, a Big Air Jam on Trick,
   ranked_audit.py OK): HUB.md 59. The Windows D3D11 dumps wait (WSL interop was down).
+
+## 21. LM: the Last match panel, Freestyle, divisions upward (round LM, 2026-12-17)
+
+The user's notes on the results screen's Last match panel (2026-12-17, with a mockup: Race over 3 heats, a 2-heat Jam,
+a Showoff, Show ranks off with a level up) and two renames that reach the hub and the website. HUB.md 60 (the game
+and the hub), WEB.md 6.15 (the website).
+
+### 21.1 The names
+- **Freestyle** is the second ladder's name and key (was Trick, `trick`; v2's Showoff, `showoff`): the trick events
+  in general. Slopestyle is a course type, Showoff and Jam are modes (formats), Freestyle rates them both.
+- **The divisions count upward:** I the tier's first 100 RP, III its best (Bronze I is 0-99 RP, Diamond III
+  1400-1499, Champion's gate stops at Diamond III). The badges' pips match (I one, III three). The RP and every
+  threshold are unchanged: no rider's rank moves, only its numeral (3.1).
+
+### 21.2 The hub (hub_stub.py)
+- `LADDERS = ("race", "freestyle")`. On open, `Records.migrate_lm()` turns every `trick` or `showoff` ladder value
+  into `freestyle` in one transaction (ratings, rating_events, penalties, races' `ranked`, a season's per-ladder
+  parameters), logs "records: round LM: the ladder trick renamed freestyle (N row(s))" when it changed anything, and
+  is a no-op after (0.9.0's box has `trick` rows: the next hub release migrates them on its first start).
+- For one release the hub reads `trick` and `showoff` wherever a client names a ladder (`LADDER_ALIAS`: the queue,
+  /v1/ranked/{ladder}, the internal API's ladder); it writes and sends `freestyle` only.
+- `rank_label()` numbers upward; the profile's `division` field is 1 (I) .. 3 (III).
+- race.results rows carry `best_heat` (a race's fastest finished heat in ms, a trick event's best heat score; null
+  without one); a Showoff's or Jam's `match` block keeps `scoring`, `heats` and `played` beside its result (so the
+  client can name the columns).
+
+### 21.3 The Last match panel (the game client)
+- **Header:** "TRACK  -  MODE" (Race, Jam, Showoff; a Marathon's "Peak 2 Race"), no outcome words; a short second
+  part, after a dot, only where it says something: "3 heats", "Slopestyle, 2 heats", "Big Air". Dropped when a long
+  Track Packs title needs the room.
+- **Rows:** place, colour bar, then the rank's badge and RP change ("+20" green, "-3" red; a placement rider the
+  unranked badge and "1/5"; "Placed", "No-show"), then name, character and the AI / AUTO tag. No rank words. Show
+  ranks off (or an unrated match) drops the column, the names move left.
+- **Columns:** one match, one column (TIME or SCORE). Over heats, what it was scored by (TOTAL TIME; a trick event's
+  TOTAL, or BEST HEAT when it was scored by the best heat) and then each rider's BEST HEAT, unless the first column
+  already is it. Show gaps changes the first column only.
+- **Record stamp:** a run that set a place on the course's board (`new_best`) gets a small slanted stamp ("#2
+  Record", "#2" where the column is narrow) over the top-right of the value that set it (the best heat's when there
+  are heats); your stamp opens the board (was the "#N" chip).
+- **XP:** the level bar holds the match's XP: the part you had (orange), the gain (lime) growing from it, "+282 XP"
+  beside the bar, then your XP into the level; "LEVEL UP" after the level when it rose. No XP chip on the rows.
+- The card is 40 px wider at 16:9 (the Riders panel 40 narrower), 64 wider at 4:3, 24 taller.
+
+### 21.4 Decisions made here (the user may overrule)
+- A stamp only for a board place this match set (`new_best`); a rider's older board place gets nothing (the old
+  "#N" chip), so a busy race shows at most the new places.
+- Points keep the game's style without thousands separators ("99400 pts"; the mockup had "96,420 pts").
+- "Show ranks off" is not written on the panel (the mockup's sub-line was its annotation).
+- The hub sends no `trick` copy of the profile's keys: a 0.9.0 client reads its Freestyle rank as unranked until it
+  updates (the build gate makes the release's client the one that plays).

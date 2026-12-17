@@ -4472,3 +4472,45 @@ hub's `--ranked-queue`.
   human, the cap). With it, `hub_check.sh --picks` passed 3 runs of 3 and the default flow 2 of 2 on Windows (race 2
   from the vote each time). `hub_check.sh --ranked race --both` (the stub's `--ranked-queue`) failed only its own
   pattern: the stub logs "searches ranked race + trick" since UR, the check looked for "+ showoff" (fixed).
+
+## 60. LM: the Last match panel, Freestyle, divisions upward (round LM, 2026-12-17; RANKED.md 21)
+
+- **hub_stub.py:** the ladder key `freestyle` (`LADDERS`, `LADDER_NAMES`, `RANKED_MIN_HUMANS`, `RANKED_SIZE`,
+  `rated_ladder()`); `LADDER_ALIAS` reads `trick` and `showoff` for one release; `Records.migrate_lm()` on open (one
+  transaction, idempotent; RANKED.md 21.2); `rank_label()` upward (`Bronze I` 0-99 .. `Diamond III`, the gate's
+  label `Diamond III`), the profile's `division` 1 (I) .. 3 (III); race.results rows' `best_heat`; a Showoff's or
+  Jam's `match` keeps `scoring` / `heats` / `played`. Self-test: labels, the gate, `trick` and `showoff` read as
+  freestyle, UR's migration ending at `freestyle`, records test 4c (a 2-heat Jam's `best_heat` and `match.scoring`,
+  a 3-heat race's), test 12 (a schema-3 copy with `trick` rows in every table and a season's parameters: migrated
+  on open, one log line, a second open changes nothing). ranked_sim.py's labels upward; ranked_check.sh,
+  hub_check.sh (`--ranked race|freestyle`, `trick` / `showoff` still taken) and hub_bots.py say `freestyle`.
+- **Client (pc/hub):** `kPcHubLadderFreestyle`; `PcHubLadderOf()` reads `freestyle`, `trick`, `showoff`;
+  `PcHubLadderKey()` sends `freestyle`; "Freestyle" for the rating everywhere (the profile's FREESTYLE caption and
+  rows, the toasts "Placed: Gold II (Freestyle)", Matchmaking's "Freestyle events", the separate queue's "Ranked
+  Freestyle"); the profile reads `ranked.freestyle` (else `trick`, `showoff`). `BadgeOf()`: a label without a
+  division is I. Parsed: rows' `best_heat` (`PcHubStanding::bestHeat`, -1 none), `match.scoring`
+  (`PcHubLastRace::scoring`, `PcHubMatchScoring`) and `match.played` (`heatsPlayed`).
+- **The Last match card** (hublobby.cpp `lastRace()`, RANKED.md 21.3): `LastCols` / `lastCols()` (the columns'
+  headers: TIME, SCORE; TOTAL TIME, POINTS, TOTAL, BEST HEAT), `lastValue()`, `lastStamp()` (the stamp: a pale rim,
+  a yellow face, both slanted 0.18, dark ink, 13 px bold; "#N Record" when it fits the column, else "#N"; its top 10
+  px above the row (clear of the digits), its right edge 8 px past the column), `PcHubUiRankMark()` (hubprofile.cpp:
+  the badge at 32 px and the RP change, or the placement's count), `xpBar()` (the gain in lime from where you were,
+  "+N XP" after the bar, the level's XP right). The header's dot is a drawn 6 px circle (the font has no middle dot).
+  The card is 40 px wider (16:9; the Riders panel 40 narrower), 64 wider at 4:3, 24 taller.
+- **Art:** `tools/pc/brand/make_ranks.py` fills the pips with the division (I one, III three) and keeps the files'
+  names: `badge-gold-3` / `gold-3.svg` is now Gold III with three pips (the pictures of 1 and 3 swapped);
+  `pc/ui/uiart.inc` and the website's SVGs regenerated (only those changed).
+- **hubfake:** `heats:N[:time|points|best|total]` (a match over 2-3 heats: each row's heats, total and best heat; a
+  human on AUTO, the last DNF in the last heat, two board places: the first other human #1, yours #2);
+  `level:N[:XP]` (XP into the level: the bar without a level up); `fill_ai:S[:H]` (H riders, you included, before the
+  AI fill: 3-5, default 3). The made-up ranks upward (yours Gold III; Champion's gate on Diamond III).
+- **Checks:** the gates on the final code at -O0 and -O2 (determinism 0 findings, traps 0, ODR in its baseline, fmt,
+  override, pun at its baseline), elf_check (checksum OK, hybrid byte-identical), hub_stub's self-test (15 suites;
+  once of four runs its ranked suite's "the loopback season: a replay equals the live ratings" failed and passed on
+  the rerun; its failure path then crashes on `out.getvalue()`, `out` being a list: older than LM), `web/build.sh
+  ci` after the rebase on WR. Linux 4:3 dumps, each frame looked at: a 3-heat Quick Match race of 6 (AI, AUTO, the
+  last DNF, a placement rider, two stamps, XP without a level up), a 2-heat Jam (TOTAL / BEST HEAT), a Showoff, a race
+  with Show ranks off and a level up, the profile's header (Race Gold III, Freestyle placement). **The Windows D3D11
+  dumps (1920 x 1080, 1440 x 1080) wait:** a tester played, then WSL's interop broke (cmd.exe: Exec format error).
+  The scratch check for the user's game (`usergame.sh`, from URC) reported "none" without interop: it now fails
+  closed.

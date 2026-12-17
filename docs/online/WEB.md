@@ -46,7 +46,9 @@ my stats through the hub; the privacy page's levels, ranks, stats and friends; t
 6.12). Round URW built (2026-12-16, not deployed: with 0.9.0): RANKED.md 19's ladders, Race and Trick (`/ranked/trick`;
 `/ranked/showoff` a 301 to it), every rated match's points on the profile, no level gate (section 6.13). Round WR
 built (2026-12-17, not deployed: it needs the hub release with the redeem call): accounts and invites on the website,
-`/redeem` and an invite link, `/get` public with its download still signed in (section 6.14).*
+`/redeem` and an invite link, `/get` public with its download still signed in (section 6.14). Round LM
+built (2026-12-17, not deployed): the second ladder is Freestyle (`/ranked/freestyle`; `/ranked/trick` and
+`/ranked/showoff` 301s to it), the divisions count upward (section 6.15).*
 
 The site has three parts, all built on the online services that already exist:
 - a public site: status, news, leaderboards, track pages, rider profiles, race results;
@@ -636,7 +638,7 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
 | `/tracks/{track}` | Track page: an original SVG illustration, facts, its boards' top 5s, recent races | static SSR | public* | 5 min | WB5 |
 | `/tracks` | *Added in WB5b:* the courses as track cards (6.5), grouped by type; so the track pages can be found | static SSR | public* | 5 min | WB5 |
 | `/riders/{name}` | Rider profile: name, member since, level hexagon (empty until progression), riders list (character names), bests per board, recent races. *R4:* the hub's profile: level in its frame, title, main rider, featured record, both ranks; Ranked (`?season=`), Records, Totals, Courses (`?sort=`), Recent races with rank points; Hide my stats (6.12) | static SSR | public* | 2 min, by season and sort | WB4 / WB5 / R4 |
-| `/ranked`, `/ranked/trick` | *Added in R4:* the Race and Showoff ladders by season (`?season=`, `?page=`): podium, places, Around you, the small ladder's note (6.12). *URW:* Race and Trick; `/ranked/showoff` is a 301 to `/ranked/trick` (6.13) | static SSR | public* | 60 s, by season and page | R4 |
+| `/ranked`, `/ranked/freestyle` | *Added in R4:* the Race and Showoff ladders by season (`?season=`, `?page=`): podium, places, Around you, the small ladder's note (6.12). *URW:* Race and Trick; `/ranked/showoff` is a 301 to `/ranked/trick` (6.13). *LM:* Freestyle at `/ranked/freestyle`; `/ranked/trick` and `/ranked/showoff` 301s to it (6.15) | static SSR | public* | 60 s, by season and page | R4 |
 | `/races/{run_key}` | Race result: the "Last match" card (places, slot colours, times, gaps / times / scores toggles, heats) | static SSR | public* | immutable once finished | WB4 |
 | `/account` | My account: rider name (async check), devices (sign out one or all), my races, export my data, request deletion | static SSR + enhanced forms | signed in | none | WB2 |
 | `/signin`, `/signout`, `/signin-discord` | Web sign-in (section 3.6) | static SSR | anyone | none | WB2 |
@@ -1409,6 +1411,22 @@ Discord stays the only sign-in (D1); the hub does the work (D-WEB1).
   `/redeem`'s Create says "Accounts can't be made on the website yet" (the hub's 404) and a new tester must redeem in
   the game. No web.db or web.env change.
 
+### 6.15 Freestyle and the divisions upward (round LM, 2026-12-17; RANKED.md 21)
+
+- **Freestyle:** the second ladder is Freestyle (key `freestyle`, was `trick`): `ProfileText.Ladders`, its name,
+  kind ("Jam and Showoff") and rule; the header, the cards, the seasons table, the ladder links, Recent races
+  ("Freestyle · Placement 2 / 5"), the leaderboards' link ("Race and Freestyle ranks"). **`/ranked/freestyle`** is its
+  page; **`/ranked/trick`** (0.9.0's) and **`/ranked/showoff`** (v2's) are 301s to it with their query
+  (`SiteEndpoints.cs`). `HubSeasonRiders`, `HubSeasonPast` and `HubProfileRanked` read `freestyle`.
+- **Divisions upward:** I the tier's first, III its best. `ProfileText.BadgeArt()` maps III to `-3.svg` as before; the
+  art's files keep their names, their pictures swapped (`gold-3.svg` is Gold III, three pips; ART.md says so); a tier
+  without a division is I. The gallery shows I, II, III in that order.
+- **The contract:** `freestyle` in place of `trick` (RankedLadder's enum, ProfileSeason.riders, ProfileSeasonPast,
+  ProfileRanked), the labels "Bronze I .. Diamond III", Champion's gate on Diamond III, the ladder path's words.
+- **Tests:** ProfileTests, ProfileJson, ContractTests and ProfileRankedTests in the new names and numerals (the
+  fixture's labels follow its RP: Slope01's 1,187 RP read Platinum III); the e2e checks both 301s.
+- **Deploy:** web/deploy/README.md's round LM section (the hub's migration on its first open, then the web release).
+
 ---
 
 ## 7. Security, privacy and operations
@@ -1622,6 +1640,7 @@ Each round lands with its tests green, the notes updated, and (from WB1 on) a re
 | **PNV** (built 2026-12-16, not deployed) | The patch-notes Version picker and every other use of the release list: the built-in tools/pc/RELEASES merged at request time with the box's downloads folder (section 5, "News as built") | A game release added with `downloads-add` shows in `/admin/news`'s picker and on `/news?kind=patch` without a website rebuild (component and e2e tests) |
 | **R4** (with S4; built 2026-12-16, not deployed: with 0.9.0; section 6.12) | RANKED.md 6.5 and SOCIAL.md 8: the profile's new parts, `/ranked`, Hide my stats through the hub, the one-off prefs import as a deployment step, the privacy page, the export's `social` in the contract | Component and e2e tests for every state, axe clean at 1440 and 390; the deploy README's import step |
 | **URW** (built 2026-12-16, not deployed: with 0.9.0 and round UR's hub; section 6.13) | RANKED.md 19 (v3): the Race and Trick ladders (`/ranked/trick`, `/ranked/showoff` a 301), every rated match's points on the profile, no level gate, the privacy page's rating and Show ranks | Component, contract and e2e tests on UR's hub, axe clean at 1440 and 390 |
+| **LM** (built 2026-12-17, not deployed; section 6.15) | RANKED.md 21: the Freestyle ladder (`/ranked/freestyle`, `/ranked/trick` and `/ranked/showoff` 301s), the divisions upward (the badges' pictures 1 and 3 swapped) | Component, contract and e2e tests on the hub; `web/build.sh ci` |
 | Later | Wiki / modding docs and a mod registry (roadmap 11). Replays (LEADERBOARDS L4 input logs). Friends on the site (SOCIAL.md 8: not in 0.9.0). An **admin assistant** with the Blazor AI components + AG-UI: approval-required tools over the internal API ("ban X?" needs a click), only once those packages are stable | Each needs its own design round |
 
 ---
