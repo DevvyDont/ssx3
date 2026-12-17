@@ -3724,7 +3724,9 @@ order) and lists each track with its game, engine, title, content hash, its plac
 catalogue. `track_problem` takes a pack track the catalogue lists with a mode it offers; `pack_track_clean` gives a
 lobby's track the catalogue's title, location 22 and type `pack`. Each pack race: the descriptor's location 22, path 2
 (Free Ride too, `freeride 1`) and the line `track <game> <ENGINE> <race|freestyle|freeride> <64 hex>`; its server gets
-SSX3_MOUNTS = the pack's folder and the sandbox's `--ro` on it.
+SSX3_MOUNTS = the pack's folder and the sandbox's `--ro` on it. Round AK: a track whose manifest entry has `board`
+(a conversion that keeps an earlier one's boards) names its boards by that hash (LEADERBOARDS.md 14.5); the admin's
+`packs` adds "(boards of <12 hex>)"; everything else keeps the content hash.
 
 ### 47.4 What a client has: `PUT /v1/me/tracks`
 - Request: `{"tracks": {"TRK_GARI": "4d4d0dcf6222a75d", ...}}`: each installed pack track (pc/tracks' registry) and

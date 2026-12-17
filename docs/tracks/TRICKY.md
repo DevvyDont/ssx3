@@ -424,7 +424,8 @@ byte-identical, and the IR written through T2A's 1.1 `ir.py` equals the IR this 
   - type 21 (12 bytes) runs another event by index (Garibaldi: Race runs HideShowOff, Showoff runs HideRace,
     Freeride runs both);
   - type 7 (16 bytes) hides an instance: the instance, then an effect whose one record (0, 16, 5, 2) sets state 2;
-  - type 25 (16 bytes) hides an instance.
+  - type 25 (16 bytes) hides an instance. *(Wrong: it switches a spline, a rail, off (value 0) or on; round AK,
+    49.1. The instances it seemed to hide show where they are drawn only: 49.3.)*
 - No other types occur in the mode events on any world (**check**; Mesa, Pipe and Snow put types 7 / 25 in the mode
   events directly).
 - **Garibaldi:**
@@ -4049,6 +4050,8 @@ Megaplex's metal grates and the ramp by the tube).
   called from the world load (0x17e9b8, 0x263e2c) [I: before the mode event]. So in Tricky's race these objects are
   not drawn either: no texture id, palette, blend or translucency (T5F13)
   error was found, and the modes are from T2 (not a regression).
+- *Round AK (49.1): the stands and the sign stand are type-25 numbers, which switch rails: Tricky's Race shows
+  them. They are solid, so they stay hidden while 49.3's hold stands (the user decides).*
 - **Open:** a PS2 view of Garibaldi's start in a Race would settle whether the user's reference differs (a Showoff,
   the port's Slopestyle, shows the full stands and the sign's stand).
 
@@ -4153,3 +4156,99 @@ like SSX 3's metal: no trail, no snow spray) and fork issue #91 (Pipedream has n
   changed). The sky's fix on D3D11 too: Pipedream's Free Ride panorama draws its windows.
 - Frames (D3D11, the autopilot race's lap across the grate): before, the trail's white ribbon over the grate; after,
   none. Kept on the developer's PC (rule 1).
+
+## 49. The start gates: the mode events' record 25 switches a rail, not an instance (round AK, 2026-12-17)
+
+### 49.1 What a play test showed; the cause [verified: SLUS_203.26, the disc's 11 worlds]
+
+- **What a play test showed.** On Alaska the riders of lanes 0-2 stand on a bare metal grate, with no gate as in Tricky.
+- **Alaska's two gates.** Lanes 0-2 hang from a helicopter: `HangingStartGate_1000` (instance 59, model 24: the frame
+  and its grate floor), `Machine_HeliAanim_1001` (64), two `Cylindar_Trigger` (65, 66: hit volumes whose chains fire
+  the fireworks), `StartGate_1000` (67, model 56: four posts, the yellow bars and glass; drawn, no collision) and
+  `InvisiblePlane_1001` (68: a solid floor, never drawn). Lanes 3-5: the same set (227, 230-233, 244), shown in
+  every mode. The importer hid 64-68 in Race and Free Ride: RaceMode and FreerideMode list those numbers in type-25
+  records, which 9.4 read as "hides an instance".
+- **Tricky's code.** The effect dispatcher 0x13bfe0 (jump table 0x36b630, 27 cases): case 7 (0x13c2e4) applies an
+  effect to an instance found through 0x254a28 (the PBD's table 2, 256-byte records: the instances); case 25
+  (0x13c528) calls 0x149030 (record +8: an index, +12: a value), which adds the pair to a 128-entry list in a
+  552-byte manager allocated with the tag "RailMan" (0x36c508; global 0x32d4b0, vtable 0x36c510; its destructor
+  0x148f70 copies the flag words' high half back to the low half). 0x148ed8 sets or clears bit 0 of word +24 of the
+  record 0x2609b0 (0x346488, index) returns through 0x254b20: the PBD's table 7 (count at header +32, offset at +92),
+  40-byte records: the splines (the rails).
+- **On the disc.** Every world's type-25 indices are below its spline count (Alaska 7-81 of 84, Garibaldi and
+  Merqury up to 168 of 169); no world has more than 128; the mode events' values are 0 (a rail off). The only
+  type 25 in an effect chain is Mesa's effect 221 (value 1: splines 88 and 87 on, 3.56 s after its hit).
+- **So** the importer hid in Race and Free Ride whichever instances share a number with a rail the mode turns off:
+  on 7 courses (Alaska, Aloha, Elysium, Garibaldi, Merqury, Mesa, Snowdream); Megaplex, Pipedream, Trick Tutorial
+  and Untracked have no type 25 in their mode events. 9.4's "type 25 hides an instance" is wrong. This also answers
+  47.3: Garibaldi's stands (`Crowdstand_Su`, `Crowdstand_S`, the crowds) and the left sign's
+  `DirectionalSignStand_1006` (126) are type-25 numbers: Tricky's Race shows them, as the reference PCSX2 reference did.
+
+### 49.2 What Tricky's start does
+
+- The lanes 0-2 gate shows the hanging frame and grate floor, the posts with their yellow bars, and the helicopter
+  above. No node animates either gate (no AnimObject / MeshAnim chain on 59, 67, 227 or 244; HideStartGate runs only
+  from NoCountDown), and the bars take no hits (record flags: drawn only): at GO the riders pass through the bars;
+  nothing opens. The lanes 3-5 gate was already shown and does the same.
+- The frames (Linux, a 6-rider race and a 2-rider race on Alaska, rider 0 at lanes 0-2; kept on the developer's PC,
+  rule 1): before, the grate alone; after, the bars in front of the riders and the helicopter overhead; at GO the
+  riders ride through the bars.
+
+### 49.3 What changed (importer 49), and what is held for the user
+
+- **ssf.mode_lists**: per mode, the instances (type 7), the splines switched off and on (type 25), the rest;
+  `mode_hidden` is its instances. `check`: the mode events hold only 7, 25 and 21, and every 25 names a spline.
+- **Shown now** (drawn only, nothing a rider can touch): Alaska's gate bars (67), helicopter (64), Prepbench,
+  StageArea_Start, Staging_flags and Staging_support; Aloha's event flags (7) and crowd banners (2); Elysium's long
+  flags (2) and crowds (4); Garibaldi's crowds (6), Prepbench, Radiotower and a firework cylinder; Merqury's start roof
+  (`RoofTopStart`, 3), `StartGate_CoverNocollison`, staging, crowd scaffolds and seats, crowds (26 in all);
+  Mesa's crowd 87 (hidden in every mode before, so not in the IR at all); Snowdream's 2D trees (20), support wires
+  (5) and a crowd.
+- **Held** (`world_objects.HOLD_SPLINE_MISREAD`): the instances the old reading hid that a rider can touch (solid,
+  taking hits, or with collision) stay hidden in Race and Free Ride: showing them changes the races. Alaska 35
+  (crowds `2x8_people` and `AlaskaCrowd_*` with their hit flag, billboards, rocks, `MediaPenthouse`, the cylinder
+  triggers 65 / 66 and `InvisiblePlane_1001` under the lanes 0-2 gate), Aloha 25, Elysium 58, Garibaldi 56 (47.3's
+  stands, crash bags, path markers, billboards, trees, the sign stand 126), Merqury 48 (`Fnc_MerquerSecA` fences,
+  trees), Mesa 45 (trees, speakers, stands), Snowdream 66 (trees, chain-link fences, pylons, flood lights). The rails
+  keep the modes the old reading's boxes gave them; by Tricky's own type-25 lists they differ on Elysium (rails 21,
+  228, 234, 235), Merqury (154), Mesa (87, 88) and Snowdream (223, 268-272). **For the user:** showing the held
+  objects and giving the rails Tricky's modes is a simulation change (the races differ: new boards, or a decision on
+  the records).
+- **scripts**: Tricky's 25 in a chain (Mesa's effect 221) stays a timed later step (`RailSwitch`: the owner's
+  Debounce, as emitted before) whose expire chain is never emitted (SSX 3's scripts cannot switch a rail; before,
+  it read as a HideInstance of instances 88 and 87, never emitted either: its target was not in the IR).
+- **The IR**: Alaska, Aloha, Elysium, Garibaldi, Merqury and Snowdream: instances.bin (the modes), provenance and the
+  manifest; Mesa also colors.bin, crowds.json and scripts.json (instance 87 now in the IR: the instances after it
+  shift by one); the other 4 worlds byte-identical. The packs: those 7 courses' _F and _R worlds change (Mesa's _S
+  too); the 4 other Tricky courses and SSX (2000)'s 9 are byte-identical (SSX (2000)'s importer reads its own mode
+  bit, OG.md 21.1).
+
+### 49.4 The boards (LEADERBOARDS.md 14.5)
+
+- The content hashes of the 7 courses change, which would have made new, empty boards and put the old ones on
+  `current` false. The user: the fix does not change the tracks, so the records stay. The converter's `BOARDS_KEPT`
+  lists each of the 7 new conversions with the 0.9.1 conversion's hash; the manifest's `board` carries it, and the
+  hub names the boards by it (Alaska stays `race-tricky-4998085f849b` and `slopestyle-tricky-4998085f849b`).
+- Online: a member with the old conversion still "needs an update" and the lobby's same-conversion rule is
+  unchanged (the descriptor's track line holds the content hash): the two conversions draw differently and their
+  worlds' bytes differ, and the race's snapshots and desync recovery assume one world, so they never race together.
+
+### 49.5 Changed files and gates
+
+- Fork: tools/tracks/importers/tricky/ssf.py, world_objects.py, scripts.py, importer.py (49), selftest.py;
+  tools/tracks/convert_pack.py (`BOARDS_KEPT`, the manifest's `board`), tools/tracks/selftest.py (9, 9b);
+  tools/online/hub_stub.py (the kept boards; the packs self-test's `keep:` checks). No game code changes.
+- Gates: compare_runs (Linux -O2, 6 riders, autopilot) 0.9.1's pack against this round's: identical to race tick 6000
+  on all 7 courses (6,185 ticks, 64 field groups), and Mesa's Slopestyle world (1 AI) to race tick 200 (its
+  autopilot run ends at 226); importer `check` 0 failures on the 11 worlds; the converter
+  selftest 11 of 11, the Tricky selftest (the mode records) and the SSX (2000) selftest; all 11 Tricky and 9 SSX
+  (2000) courses convert (SSX (2000)'s hashes unchanged); the hub's `--self-test` (packs: OK; without the kept
+  boards its 3 `keep:` checks fail); the hub on the real manifests: the same 29 pack board ids before and after, all
+  current; the sync test on the new Alaska (Linux -O2, K = 8, `SSX3_SYNCTEST_WRONG=2`, 6 riders, autopilot, to race
+  tick 2,400) 0 failures over 2,571 rollbacks. Not run: elf_check, the C++ gates, classic, net_selftest, track_check
+  (no game code changed; the races are unchanged).
+- Frames (kept on the developer's PC, rule 1): Alaska's 6-rider and 2-rider starts before and after on Linux, the
+  6-rider start on D3D11 (Windows, after the fail-closed check that the user's game was not running): the bars in
+  front of lanes 0-2 after, riders through them at GO. The other 6 courses' starts (Linux): Merqury's start roof,
+  Garibaldi's and Elysium's crowds behind the gate, Mesa's and Snowdream's smaller changes; Aloha's flags are not in
+  the start's view.

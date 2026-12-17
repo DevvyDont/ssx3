@@ -795,6 +795,27 @@ name. Boards with `current` false are not listed in the game.
 - Windows hub_check: the Garibaldi and Snow Dream races' runs read back through the API v1 on race-tricky-
   4d4d0dcf6222 and race-ssx-043ea2075163 (#1, new best).
 
+### 14.5 A conversion that keeps its boards (round AK, 2026-12-17)
+- **Why:** a converter change that alters only what a course draws (round AK: Tricky's start gates, TRICKY.md 49)
+  changes its content hash, so 14.1 would open new, empty boards and move the records to boards with `current`
+  false. The user: such a fix keeps the records.
+- **How:** tools/tracks/convert_pack.py `BOARDS_KEPT` lists, per pack and course, {a conversion's content hash: the
+  content hash whose boards it keeps}; the manifest's track entry carries it as `board` (64 hex; none when the
+  boards are its own; check_pack refuses one the converter does not list). The hub reads it (packs_load), and
+  `pack_board_id` and the board's `hash` use it: the boards keep their id, name and runs, stay `current`, and no
+  second board appears. Only that exact conversion matches: a later change to the course's files has boards of its
+  own unless its round adds a line, after checking the races are unchanged (compare_runs; TRICKY.md 49.5).
+- **What stays on the content hash:** the descriptor's track line, a member's "needs an update" and the lobby's
+  same-conversion rule: two conversions never race together (their worlds' bytes differ; snapshots and desync
+  recovery assume one world).
+- **Round AK's lines:** the 7 Tricky courses of importer 49 (Alaska, Aloha, Elysium, Garibaldi, Merqury, Mesa,
+  Snowdream) keep the 0.9.1 conversions' boards (converter 5852dbb1). If the box's 0.9.1 hashes were not these
+  (another disc image), no line matches and the courses get new boards as before (the old ones `current` false):
+  the admin's `packs` shows "(boards of ...)" for each course that keeps its boards, and the converter's log says
+  "keeps the online boards of".
+- **Checks:** the converter selftest 9 / 9b; the hub's packs self-test `keep:` (a third conversion keeps the
+  second's boards; no board of its own; a new race on the kept board; the member still needs the conversion).
+
 ## 15. The build: round R1 (2026-12-16): results.db schema 3 (RANKED.md 7.1, as built in its section 12)
 
 ### 15.1 The migration
