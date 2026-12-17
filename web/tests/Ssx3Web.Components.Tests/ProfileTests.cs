@@ -94,7 +94,7 @@ public sealed class ProfileTests : HubTestContext
         Assert.Equal("Main rider: Zoe", page.Find("[data-test=main]").TextContent);
         Assert.Contains("prof-banner--3", page.Find(".prof-head").ClassName, StringComparison.Ordinal);
         var featured = page.Find("[data-test=featured]");
-        Assert.Equal(["leaderboards/race-ara1", "races/race41_1_20261202-130000"],
+        Assert.Equal(["leaderboards/race-ara1", "events/race41_1_20261202-130000"],
             featured.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
         Assert.Contains("#1 of 30", featured.TextContent, StringComparison.Ordinal);
         Assert.Equal(["Race: Gold II , Peak Gold III", "Freestyle: Placement 2 / 5"],
@@ -279,7 +279,7 @@ public sealed class ProfileTests : HubTestContext
     public void Totals_and_recent_races_with_their_rank_points()
     {
         var page = Open(Profile("Twelve_Chars"));
-        Assert.Equal(["Races 31", "Finished 29", "Wins 7", "Podiums 15", "Riding 6 h 36 min", "Free Ride 45 min",
+        Assert.Equal(["Events 31", "Finished 29", "Wins 7", "Podiums 15", "Riding 6 h 36 min", "Free Ride 45 min",
             "Courses 2", "Heats 34"], page.FindAll("[data-test=totals] .prof-tile").Select(t =>
                 t.QuerySelector("dt")!.TextContent + " " + t.QuerySelector("dd")!.TextContent));
         Assert.Equal("Snow Jam · Race", page.Find("[data-test=favourite] dd").TextContent);
@@ -508,7 +508,7 @@ public sealed class ProfileTests : HubTestContext
             "no history of who was online when",
             "never their names",
             "In a small alpha, that number can tell a friend who you are with",
-            "still counts you in searches and races",
+            "still counts you in searches and events",
             "every online match with 2 or more human riders is rated",
             "Show ranks, in the game's settings, hides ranks on your own screen in the game only",
         })

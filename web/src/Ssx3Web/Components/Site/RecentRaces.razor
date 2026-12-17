@@ -7,7 +7,7 @@
    rider hides their stats, so no codes either). *@
 @if (Races.Count == 0)
 {
-    <p class="site-text hub-muted">No races yet.</p>
+    <p class="site-text hub-muted">No events yet.</p>
 }
 else
 {
@@ -32,7 +32,7 @@ else
     [Parameter, EditorRequired] public string RiderName { get; set; } = "";
 
     /// <summary>The list's name for screen readers.</summary>
-    [Parameter] public string Label { get; set; } = "Recent races";
+    [Parameter] public string Label { get; set; } = "Recent events";
 
     /// <summary>Round R4: the profile's rated recent matches by run key (their ladder and rank points), or none.
     /// </summary>

@@ -68,7 +68,7 @@ public static class AdminText
     {
         "allocating" => "Starting a server",
         "loading" => "Loading",
-        "racing" => "Racing",
+        "racing" => "Riding",
         "done" => "Finishing",
         _ => state,
     };
@@ -77,9 +77,9 @@ public static class AdminText
     public static bool OffBuild(string build, HubStatus? status) =>
         status is { BuildsAny: false } && build.Length > 0 && status.Builds.All(b => b.Id != build);
 
-    /// <summary>Where an account is now: "Racing", "In a lobby", "In the hub" or "Signed out".</summary>
+    /// <summary>Where an account is now: "In an event", "In a lobby", "In the hub" or "Signed out".</summary>
     public static string Where(bool signedIn, bool racing, string? lobby) =>
-        racing ? "Racing" : lobby is not null ? "In a lobby" : signedIn ? "In the hub" : "Signed out";
+        racing ? "In an event" : lobby is not null ? "In a lobby" : signedIn ? "In the hub" : "Signed out";
 
     /// <summary>A day: "11 Dec 2026".</summary>
     public static string Day(DateTimeOffset at) =>

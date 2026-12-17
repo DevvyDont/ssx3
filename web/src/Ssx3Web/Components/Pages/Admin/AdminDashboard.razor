@@ -42,7 +42,7 @@
                     </p>
                     <dl class="site-pairs admin-facts">
                         <dt>Riders signed in</dt><dd class="hub-num">@status.SignedIn</dd>
-                        <dt>Races under way</dt><dd class="hub-num">@status.RacesLive@(status.MaxRaces > 0 ? " of " + status.MaxRaces : "")</dd>
+                        <dt>Events under way</dt><dd class="hub-num">@status.RacesLive@(status.MaxRaces > 0 ? " of " + status.MaxRaces : "")</dd>
                         <dt>Lobbies</dt><dd class="hub-num">@status.Lobbies</dd>
                         <dt>Searching</dt><dd class="hub-num">@status.Searching</dd>
                         <dt>Accounts</dt><dd class="hub-num">@status.Accounts</dd>
@@ -70,7 +70,7 @@
                     }
                     else
                     {
-                        <p class="site-text">Off. While it's on, races under way finish, and nobody can queue,
+                        <p class="site-text">Off. While it's on, events under way finish, and nobody can queue,
                             start or join a lobby.</p>
                         <div class="site-form">
                             <label class="site-label" for="maintenance-message">Message for players</label>
@@ -89,7 +89,7 @@
 
             @if (staff.Can(Permissions.RacesView))
             {
-                <HubPanel Title="Races under way" Cut="HubCut.M" Class="admin-wide" data-test="races">
+                <HubPanel Title="Events under way" Cut="HubCut.M" Class="admin-wide" data-test="races">
                     <LiveRaces Races="races" Staff="staff" Changed="() => RefreshAsync(full: false)" />
                 </HubPanel>
             }
@@ -112,7 +112,7 @@
                             {
                                 <li>
                                     <span class="admin-list__name">@rider.Name</span>
-                                    <span class="hub-muted">@(rider.Racing ? "Racing" : rider.Lobby is not null ? "In a lobby" : "In the hub")</span>
+                                    <span class="hub-muted">@(rider.Racing ? "In an event" : rider.Lobby is not null ? "In a lobby" : "In the hub")</span>
                                     @if (AdminText.OffBuild(rider.Build, status))
                                     {
                                         <HubChip Tone="HubChipTone.Warn">@(rider.BuildLabel is { Length: > 0 } label ? label : "Old build")</HubChip>
@@ -150,12 +150,12 @@
             <Body>
                 @if (turningOn)
                 {
-                    <p>Races under way finish; nobody can queue, start or join a lobby until it's off. Players see:</p>
+                    <p>Events under way finish; nobody can queue, start or join a lobby until it's off. Players see:</p>
                     <blockquote class="admin-quote">@message.Trim()</blockquote>
                 }
                 else
                 {
-                    <p>Players can queue and start races again.</p>
+                    <p>Players can queue and start events again.</p>
                 }
             </Body>
         </ReasonDialog>

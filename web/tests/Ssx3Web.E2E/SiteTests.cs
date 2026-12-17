@@ -140,7 +140,7 @@ public sealed class SiteTests(SiteFixture site)
         await open.ClickAsync();
         await Assertions.Expect(dialog).ToBeVisibleAsync();
         // showModal() focuses the first control: the safe choice.
-        Assert.Equal("Keep racing", await page.EvaluateAsync<string>("document.activeElement.textContent.trim()"));
+        Assert.Equal("Keep riding", await page.EvaluateAsync<string>("document.activeElement.textContent.trim()"));
         Assert.True(await page.EvaluateAsync<bool>("document.activeElement.closest('dialog') !== null"));
 
         await page.Keyboard.PressAsync("Escape");
@@ -150,10 +150,10 @@ public sealed class SiteTests(SiteFixture site)
         // Esc told the component, so the next click opens it again.
         await open.ClickAsync();
         await Assertions.Expect(dialog).ToBeVisibleAsync();
-        await dialog.GetByRole(AriaRole.Button, new() { Name = "End the race" }).ClickAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "End the event" }).ClickAsync();
         await Assertions.Expect(dialog).ToBeHiddenAsync();
         var toast = page.Locator(".hub-toast-region[role=status] .hub-toast");
-        await Assertions.Expect(toast).ToHaveTextAsync("Race ended");
+        await Assertions.Expect(toast).ToHaveTextAsync("Event ended");
         await page.Context.CloseAsync();
     }
 

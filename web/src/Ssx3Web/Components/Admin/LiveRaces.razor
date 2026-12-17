@@ -8,19 +8,19 @@
 
 @if (Races is null)
 {
-    <p class="site-text hub-muted">The races couldn't be read.</p>
+    <p class="site-text hub-muted">The events couldn't be read.</p>
 }
 else if (Races.Count == 0)
 {
-    <p class="site-text hub-muted">No races right now.</p>
+    <p class="site-text hub-muted">No events right now.</p>
 }
 else
 {
-    <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Races under way">
+    <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Events under way">
         <table class="admin-table">
             <thead>
                 <tr>
-                    <th scope="col">Race</th><th scope="col">Track</th><th scope="col">Event</th>
+                    <th scope="col">Id</th><th scope="col">Track</th><th scope="col">Event</th>
                     <th scope="col">State</th><th scope="col">Riders</th><th scope="col">Time</th>
                     @if (CanEnd)
                     {
@@ -54,16 +54,16 @@ else
     </div>
     @if (CanEnd && Races.Count(Endable) > 1)
     {
-        <p><HubButton Kind="HubButtonKind.Secondary" OnClick="() => AskAsync(null)">End all races</HubButton></p>
+        <p><HubButton Kind="HubButtonKind.Secondary" OnClick="() => AskAsync(null)">End all events</HubButton></p>
     }
 }
 
 <ReasonDialog @bind-Open="dialogOpen" Destructive="true" NeedsStepUp="needsStepUp" Error="@dialogError"
-              Title="@(ending is null ? "End every race?" : $"End race {ending.Id}?")"
+              Title="@(ending is null ? "End every event?" : $"End event {ending.Id}?")"
               ConfirmText="@(ending is null ? "End them all" : "End it")" OnConfirm="EndAsync">
     <Body>
         <p>@(ending is null
-            ? $"Every race under way ({Races?.Count(Endable) ?? 0}) ends now, as if each host chose End match: the riders go to the results, and each race is recorded as ended early."
+            ? $"Every event under way ({Races?.Count(Endable) ?? 0}) ends now, as if each host chose End match: the riders go to the results, and each event is recorded as ended early."
             : $"{TrackText.Name(ending.Track)}, {AdminText.Event(ending)}: it ends now, as if its host chose End match. The riders go to the results, and it is recorded as ended early.")</p>
     </Body>
 </ReasonDialog>
@@ -115,7 +115,7 @@ else
                 detail: $"{TrackText.Name(race.Track)}, {AdminText.Event(race)} ({race.RunKey})");
             (outcome, message) = (result.Outcome, result.Message);
             done = result.Value is { Changed: false } ? "It had already ended"
-                : FormattableString.Invariant($"Race {race.Id} ended");
+                : FormattableString.Invariant($"Event {race.Id} ended");
         }
         else
         {
@@ -123,7 +123,7 @@ else
                 (write, cancel) => Hub.EndAllRacesAsync(write, cancel), stop.Token);
             (outcome, message) = (result.Outcome, result.Message);
             var n = result.Value?.Ended.Count ?? 0;
-            done = n == 0 ? "No race was under way" : n == 1 ? "1 race ended" : $"{n} races ended";
+            done = n == 0 ? "No event was under way" : n == 1 ? "1 event ended" : $"{n} events ended";
         }
         switch (outcome)
         {

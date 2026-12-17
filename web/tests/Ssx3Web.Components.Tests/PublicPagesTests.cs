@@ -146,6 +146,29 @@ public sealed class PublicPagesTests : HubTestContext
         Assert.Contains("(AUTO)", heats[1].TextContent, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void An_events_page_says_event_and_lives_under_events()
+    {
+        // Round WE (WEB.md 6.19): "event" for a match of any kind (a race is only the Race mode); the address moved.
+        SignIn(1001, "Zephyr");
+        UseHubPath("/i/v1/races/m1", MatchJson.Replace("\"outcome\":\"finished\"", "\"outcome\":\"ended\"",
+            StringComparison.Ordinal));
+        var match = Render<RacePage>(p => p.Add(x => x.RunKey, "m1"));
+        Assert.Equal("Event", match.Find(".hub-plate").TextContent);
+        Assert.Equal("This event was ended early: the results are as they stood.",
+            match.Find("[data-test=result] .site-notice").TextContent);
+        Assert.Equal("events/a%20b%23c", RaceResult.Page("a b#c"));
+        foreach (var outcome in new[] { "ended", "crashed", "called_off", "failed", "lost" })
+        {
+            Assert.DoesNotContain("race", RaceResult.Notice(outcome)!, StringComparison.OrdinalIgnoreCase);
+        }
+
+        UseHubPath("/i/v1/races/r1", RaceJson);
+        var race = Render<RacePage>(p => p.Add(x => x.RunKey, "r1"));
+        Assert.Equal(["events/r1?view=gaps", "events/r1?view=times"],
+            race.FindAll(".hub-tab").Select(t => t.GetAttribute("href")));
+    }
+
     private const string RacesJson = """
         {"items":[
           {"run_key":"r1","started_at":"2026-12-02T13:00:00Z","ended_at":"2026-12-02T13:04:07Z","outcome":"finished",
@@ -193,7 +216,7 @@ public sealed class PublicPagesTests : HubTestContext
         Assert.Equal("Race · 2 riders · 2 Dec 2026", row.QuerySelector(".hub-row__detail")!.TextContent);
         Assert.Equal("1:58.00", row.QuerySelector(".hub-row__value")!.TextContent);
         Assert.NotNull(row.QuerySelector(".hub-slot-1"));
-        Assert.Equal("races/r1", row.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal("events/r1", row.QuerySelector("a")!.GetAttribute("href"));
         Assert.DoesNotContain("secret-family", page.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("fixture", page.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Discord", page.Markup, StringComparison.Ordinal);
@@ -221,7 +244,7 @@ public sealed class PublicPagesTests : HubTestContext
 
         SignIn(1007, "Twelve_Chars");
         var own = Render<RiderPage>(p => p.Add(x => x.Name, "Twelve_Chars"));
-        Assert.Contains("Only you see your totals, courses and recent races", own.Find("[data-test=only-you]").TextContent,
+        Assert.Contains("Only you see your totals, courses and recent events", own.Find("[data-test=only-you]").TextContent,
             StringComparison.Ordinal);
         Assert.Single(own.FindAll("[data-test=recent] .hub-row"));
         Assert.NotNull(own.Find("[data-test=totals]"));
@@ -264,7 +287,7 @@ public sealed class PublicPagesTests : HubTestContext
         // Round WHB: a small card in the Online section; the profile and the download are the hero's buttons.
         var tile = home.Find("[data-test=last-race]");
         Assert.Equal("Snow Jam", tile.QuerySelector("h3")!.TextContent);
-        Assert.Equal(["races/r1"], tile.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["events/r1"], tile.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
         Assert.Equal(["get", "riders/Twelve_Chars"],
             home.FindAll("[data-test=hero] .home-actions a").Select(a => a.GetAttribute("href")));
     }
@@ -275,7 +298,7 @@ public sealed class PublicPagesTests : HubTestContext
         SignIn(1007, "Twelve_Chars");
         UseHub(FakeHub.StatusJson);
         UseHubPath("/i/v1/races", """{"items":[],"next":null}""");
-        Assert.Contains("No races yet.", Render<Home>().Find("[data-test=last-race]").TextContent,
+        Assert.Contains("No events yet.", Render<Home>().Find("[data-test=last-race]").TextContent,
             StringComparison.Ordinal);
     }
 

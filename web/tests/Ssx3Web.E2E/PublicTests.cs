@@ -24,7 +24,7 @@ public sealed class PublicTests(SiteFixture site)
     [InlineData("/leaderboards")]
     [InlineData("/leaderboards/race-ara1")]
     [InlineData("/riders/Zephyr")]
-    [InlineData("/races/race1_37401_20261201-130100")]
+    [InlineData("/events/race1_37401_20261201-130100")]
     [InlineData("/news")]
     [InlineData("/legal/privacy")]
     public async Task Anyone_reads_the_public_pages_with_nothing_saying_noindex(string path)

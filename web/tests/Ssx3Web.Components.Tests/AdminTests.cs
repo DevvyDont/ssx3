@@ -572,7 +572,7 @@ public sealed class AdminPageTests : HubTestContext
             .Add(s => s.ChildContent, (RenderFragment<StaffView>)(v => b => b.AddContent(0, "page for " + v.Name))));
         dashboard.WaitForAssertion(() =>
             Assert.Contains("page for Slope23", dashboard.Markup, StringComparison.Ordinal));
-        Assert.Equal(["Dashboard", "Accounts", "Races", "Boards"],
+        Assert.Equal(["Dashboard", "Accounts", "Events", "Boards"],
             dashboard.FindAll(".admin-nav__link").Select(a => a.TextContent));
         Assert.Equal("Slope23 · Moderator", dashboard.Find(".admin-nav__who").TextContent);
         Assert.Equal("page", dashboard.Find(".admin-nav__link").GetAttribute("aria-current"));
@@ -600,7 +600,7 @@ public sealed class AdminPageTests : HubTestContext
             .Add(s => s.Current, "audit")
             .Add(s => s.ChildContent, (RenderFragment<StaffView>)(_ => b => b.AddContent(0, "audit rows"))));
         shell.WaitForAssertion(() => Assert.Contains("audit rows", shell.Markup, StringComparison.Ordinal));
-        Assert.Equal(["Dashboard", "Accounts", "Deletions", "Invites", "Races", "Boards", "Crash reports", "News", "Staff", "Audit log"],
+        Assert.Equal(["Dashboard", "Accounts", "Deletions", "Invites", "Events", "Boards", "Crash reports", "News", "Staff", "Audit log"],
             shell.FindAll(".admin-nav__link").Select(a => a.TextContent));
         Assert.Equal("Kestrel · Root admin", shell.Find(".admin-nav__who").TextContent);
     }
@@ -641,7 +641,7 @@ public sealed class AdminPageTests : HubTestContext
         Assert.Equal("3 h 12 min", AdminText.Uptime(3 * 3600 + 12 * 60));
         Assert.Equal("1 day 4 h", AdminText.Uptime(28 * 3600));
         Assert.Equal("2 days 0 h", AdminText.Uptime(48 * 3600));
-        Assert.Equal("Racing", AdminText.State("racing"));
+        Assert.Equal("Riding", AdminText.State("racing"));
         Assert.Equal("Refused: no permission", AdminText.Result("denied"));
         Assert.Equal("Refused (403 writes_off)", AdminText.Result("403 writes_off"));
         Assert.Equal("Refused: a staff member's account", AdminText.Result("denied: staff account"));
@@ -758,7 +758,7 @@ public sealed class AdminPageTests : HubTestContext
         list.WaitForAssertion(() => Assert.Equal(2, list.FindAll("[data-test=accounts] tbody tr").Count));
         Assert.DoesNotContain("Discord", list.Find("thead").TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain("samwise", list.Markup, StringComparison.Ordinal);
-        Assert.Equal(["In a lobby", "Racing"],
+        Assert.Equal(["In a lobby", "In an event"],
             list.FindAll("[data-test=accounts] tbody tr td:nth-child(3)").Select(c => c.TextContent));
         Assert.Empty(list.FindAll("[data-test=discord-ban]"));
 
@@ -846,7 +846,7 @@ public sealed class AdminPageTests : HubTestContext
             .Add(x => x.Staff, new StaffView(1002, "Kestrel", true, null, Permissions.Admin)));
         // One End: race 8 is already ending; so no "End all races" for a single endable race.
         Assert.Equal(["End"], admin.FindAll("tbody .hub-btn").Select(b => b.TextContent.Trim()));
-        Assert.DoesNotContain("End all races", admin.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("End all events", admin.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -869,7 +869,7 @@ public sealed class AdminPageTests : HubTestContext
         cut.Find("textarea").Input("e2e: stuck race");
         cut.Find("[data-test=confirm]").Click();
 
-        cut.WaitForAssertion(() => Assert.Equal("Race 7 ended", cut.Find(".hub-toast").TextContent.Trim()));
+        cut.WaitForAssertion(() => Assert.Equal("Event 7 ended", cut.Find(".hub-toast").TextContent.Trim()));
         Assert.Equal(1, changed);
         var row = Assert.Single(await Services.GetRequiredService<AuditStore>().QueryAsync(new AuditQuery(),
             Xunit.TestContext.Current.CancellationToken));
@@ -898,7 +898,7 @@ public sealed class AdminPageTests : HubTestContext
             """);
         var page = Render<AdminRaces>();
         page.WaitForAssertion(() => Assert.Single(page.FindAll("[data-test=recorded] tbody tr")));
-        Assert.Contains("No races right now.", page.Find("[data-test=live]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("No events right now.", page.Find("[data-test=live]").TextContent, StringComparison.Ordinal);
         var row = page.Find("[data-test=recorded] tbody tr");
         Assert.Equal("admin/races/20261202-130000%20%231", row.QuerySelector("a")!.GetAttribute("href"));
         Assert.Contains("Big Air · Jam · 2 heats", row.TextContent, StringComparison.Ordinal);

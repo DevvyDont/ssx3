@@ -8,15 +8,15 @@
 @implements IDisposable
 @inject HubClient Hub
 
-<PageTitle>Races · Admin · SSX3+</PageTitle>
+<PageTitle>Events · Admin · SSX3+</PageTitle>
 
 <AdminShell Current="races" Permission="@Permissions.RacesView" AccessChanged="OnAccessAsync">
     <ChildContent Context="staff">
-        <HubPanel Title="Races under way" Cut="HubCut.M" data-test="live">
+        <HubPanel Title="Events under way" Cut="HubCut.M" data-test="live">
             <LiveRaces Races="live" Staff="staff" Changed="LoadLiveAsync" />
         </HubPanel>
 
-        <HubPanel Title="Recorded races" Cut="HubCut.M" data-test="recorded">
+        <HubPanel Title="Recorded events" Cut="HubCut.M" data-test="recorded">
             <form class="admin-filters" @onsubmit="SearchAsync" @onsubmit:preventDefault="true">
                 <div>
                     <label class="site-label" for="race-account">Rider (account number)</label>
@@ -49,11 +49,11 @@
             }
             else if (loaded && rows.Count == 0)
             {
-                <p class="site-text hub-muted" role="status">No races match.</p>
+                <p class="site-text hub-muted" role="status">No events match.</p>
             }
             else if (rows.Count > 0)
             {
-                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Recorded race list">
+                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Recorded event list">
                     <table class="admin-table admin-table--wide">
                         <thead>
                             <tr><th scope="col">When</th><th scope="col">Track</th><th scope="col">Event</th>
@@ -76,7 +76,7 @@
                 </div>
                 @if (next is not null)
                 {
-                    <p><HubButton Kind="HubButtonKind.Secondary" OnClick="OlderAsync">Older races</HubButton></p>
+                    <p><HubButton Kind="HubButtonKind.Secondary" OnClick="OlderAsync">Older events</HubButton></p>
                 }
             }
         </HubPanel>

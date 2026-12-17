@@ -20,7 +20,8 @@ internal static class SiteEndpoints
     /// sees of the hub. Health answers only a loopback Host, so it is never served through Caddy (whose requests
     /// carry the site's own name; web.caddy also refuses the path). Round UR: <c>/ranked/showoff</c>, a 301 to
     /// the second ladder; round LM: it is <c>/ranked/freestyle</c>, and <c>/ranked/trick</c> (0.9.0's) a 301 too.
-    /// Round WT: the track pages' addresses, 301s to the leaderboards (<see cref="TrackText.OldAddress"/>).
+    /// Round WT: the track pages' addresses, 301s to the leaderboards (<see cref="TrackText.OldAddress"/>). Round WE:
+    /// an event's page is <c>/events/{run_key}</c>; <c>/races/{run_key}</c> 301s to it (its query kept).
     /// </summary>
     internal static void MapSiteEndpoints(this IEndpointRouteBuilder app)
     {
@@ -46,6 +47,11 @@ internal static class SiteEndpoints
             Moved(context, TrackText.OldAddress(null, track)));
         app.MapGet("/tracks/{pack}/{track}", (HttpContext context, string pack, string track) =>
             Moved(context, TrackText.OldAddress(pack, track)));
+        // Round WE (WEB.md 6.19): "event" is the word for a match of any kind (a race is only the Race mode), so an
+        // event's page moved to /events/; old links (shared results, bookmarks) land there in one hop, signed in or
+        // not (the event page asks for sign-in itself on the private site).
+        app.MapGet("/races/{runKey}", (HttpContext context, string runKey) =>
+            Moved(context, RaceResult.Page(runKey) + context.Request.QueryString));
     }
 
     /// <summary>A 301 to the site's own <paramref name="path"/> (relative to its base).</summary>

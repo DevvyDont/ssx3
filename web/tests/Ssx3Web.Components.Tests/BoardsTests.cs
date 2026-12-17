@@ -106,7 +106,7 @@ public sealed class BoardsTests : HubTestContext
             StringComparison.Ordinal)));
         Assert.Contains("podium__step--you", podium[0].ClassName, StringComparison.Ordinal);
         Assert.Equal("riders/Zephyr", podium[0].QuerySelector(".podium__name a")!.GetAttribute("href"));
-        Assert.Equal("races/race41_1_20261210-151812", podium[0].QuerySelector(".podium__value a")!.GetAttribute("href"));
+        Assert.Equal("events/race41_1_20261210-151812", podium[0].QuerySelector(".podium__value a")!.GetAttribute("href"));
         Assert.Equal("1v1", podium[1].QuerySelector(".hub-tag")!.TextContent);
         Assert.Null(podium[2].QuerySelector(".podium__name a"));
 
@@ -114,7 +114,7 @@ public sealed class BoardsTests : HubTestContext
         Assert.Equal(["4", "5"], rows.Select(r => r.QuerySelector(".hub-place")!.TextContent.Replace("Place ", "",
             StringComparison.Ordinal)));
         Assert.Equal("riders/Nimbus", rows[0].QuerySelector(".bp-table__name a")!.GetAttribute("href"));
-        Assert.Equal("races/race50_1_20261210-151812", rows[0].QuerySelector(".bp-table__value a")!.GetAttribute("href"));
+        Assert.Equal("events/race50_1_20261210-151812", rows[0].QuerySelector(".bp-table__value a")!.GetAttribute("href"));
         Assert.Equal("2:07.00", rows[0].QuerySelector(".bp-table__value")!.TextContent.Trim());
         Assert.Equal("1v1", rows[0].QuerySelector(".hub-tag")!.TextContent);
         Assert.Null(rows[1].QuerySelector(".hub-tag"));
@@ -177,7 +177,7 @@ public sealed class BoardsTests : HubTestContext
         Assert.Equal("leaderboards/slopestyle-dss2", best.QuerySelector(".hub-row__name a")!.GetAttribute("href"));
         Assert.Contains("#2 of 5", best.TextContent, StringComparison.Ordinal);
         Assert.Equal("1v1", best.QuerySelector(".hub-tag")!.TextContent);
-        Assert.Equal("races/race3_37403_20261211-151812", best.QuerySelector(".hub-row__value a")!.GetAttribute("href"));
+        Assert.Equal("events/race3_37403_20261211-151812", best.QuerySelector(".hub-row__value a")!.GetAttribute("href"));
     }
 
     [Fact]

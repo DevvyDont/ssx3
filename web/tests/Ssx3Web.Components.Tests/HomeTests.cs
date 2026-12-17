@@ -199,7 +199,7 @@ public sealed class HomeTests : HubTestContext
         Assert.Equal(["Any resolution: Widescreen up to 32:9, the HUD kept in shape",
             "High frame rates: Up to 360 fps or unlimited, smoothed between game ticks", "Controller or keyboard: ",
             "Track Packs: SSX Tricky's and SSX (2000)'s courses, converted from your own discs",
-            "Online races: Up to six riders"],
+            "Online events: Up to six riders"],
             row.QuerySelectorAll("li").Select(li => li.QuerySelector("b")!.TextContent + ": "
                 + (li.QuerySelector("span")?.TextContent ?? "")));
     }
@@ -318,13 +318,13 @@ public sealed class HomeTests : HubTestContext
 
         Assert.Equal("Metro-City", card.QuerySelector("h3")!.TextContent);
         Assert.Equal("photo", card.QuerySelector("img")!.GetAttribute("data-shot"));
-        Assert.Equal("Your last race · 2 h ago", Squash(card.QuerySelector(".home-mine__when")!.TextContent));
+        Assert.Equal("Your last event · 2 h ago", Squash(card.QuerySelector(".home-mine__when")!.TextContent));
         Assert.Equal("Race · 3 riders · +0:01.29 behind frostbyte", Squash(card.QuerySelector(".home-mine__line")!.TextContent));
         Assert.NotNull(card.QuerySelector(".home-gap"));
         Assert.Equal("Place 2nd, 1:58.12", Squash(card.QuerySelector(".home-mine__result")!.TextContent));
         Assert.Equal("true", card.QuerySelector(".home-mine__ord")!.GetAttribute("aria-hidden"));
         var link = card.QuerySelector(".home-mine__btn a")!;
-        Assert.Equal(("See the result", "races/race9_1_20261210-100000"), (link.TextContent, link.GetAttribute("href")));
+        Assert.Equal(("See the result", "events/race9_1_20261210-100000"), (link.TextContent, link.GetAttribute("href")));
     }
 
     [Fact]
@@ -369,7 +369,7 @@ public sealed class HomeTests : HubTestContext
         SignIn(1001, "Zephyr");
         UseHub(StatusJson);
         UseHubPath("/i/v1/races", """{"items":[],"next":null}""");
-        Assert.Contains("No races yet.", Render<Home>().Find("[data-test=last-race]").TextContent,
+        Assert.Contains("No events yet.", Render<Home>().Find("[data-test=last-race]").TextContent,
             StringComparison.Ordinal);
         UseHubPath("/i/v1/races", "{}", System.Net.HttpStatusCode.InternalServerError);
         Assert.Contains("couldn't be read", Render<Home>().Find("[data-test=last-race]").TextContent,

@@ -44,7 +44,7 @@ public static class HomeText
         new("High frame rates", "Up to 360 fps or unlimited, smoothed between game ticks"),
         new("Controller or keyboard", null),
         new("Track Packs", "SSX Tricky's and SSX (2000)'s courses, converted from your own discs"),
-        new("Online races", "Up to six riders"),
+        new("Online events", "Up to six riders"),
     ];
 
     /// <summary>A course as the site keys its picture and art (the hub's game, the slug of the title).</summary>

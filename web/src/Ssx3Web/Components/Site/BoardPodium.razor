@@ -35,7 +35,7 @@
                         }</p>
                     <p class="podium__char"><span class="lb-char">@row.CharacterName</span></p>
                     <p class="podium__value"><a class="site-rowlink" href="@RaceResult.Page(row.RunKey)"
-                        aria-label="@($"{BoardText.Value(Kind, row.Value)}: the race")">@value@if (Kind != "time_ms")
+                        aria-label="@($"{BoardText.Value(Kind, row.Value)}: the event")">@value@if (Kind != "time_ms")
                         {
                             <span class="u">pts</span>
                         }</a></p>

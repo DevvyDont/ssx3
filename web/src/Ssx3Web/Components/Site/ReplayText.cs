@@ -34,7 +34,7 @@ public static partial class ReplayText
     {
         { Plays: true } => "Yes",
         { Plays: false, ChangedTick: { } tick } => FormattableString.Invariant(
-            $"No: changed in {info.ChangedIn ?? "a later build"} at race tick {tick}"),
+            $"No: changed in {info.ChangedIn ?? "a later build"} at tick {tick}"),
         { Plays: false } => $"No: changed in {info.ChangedIn ?? "a later build"}",
         _ => "Not checked",
     };

@@ -12,7 +12,7 @@ namespace Ssx3Web.E2E;
 /// canonical name, 404s, signed-in only while the site isn't public, and the profile setting that hides a rider's stats
 /// (round R4: the hub's "Hide my stats").
 /// Fixture accounts 1044-1049 (race10's riders, Slope37-Slope42) are this class's alone. Round WB4 too: home's
-/// "Your last race".
+/// "Your last race". Round WE (WEB.md 6.19): an event's page is /events/{run_key}; /races/ 301s to it.
 /// </summary>
 public sealed class PublicPagesTests(SiteFixture site)
 {
@@ -37,6 +37,7 @@ public sealed class PublicPagesTests(SiteFixture site)
         await Assertions.Expect(match.Locator(".hub-place")).ToContainTextAsync("2");
         await Assertions.Expect(match.Locator(".hub-row__value")).ToHaveTextAsync("35,000 pts");
         await match.GetByRole(AriaRole.Link).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/events/race\d+_"));
 
         var card = page.Locator("[data-test=result]");
         await Assertions.Expect(card.Locator(".hub-row")).ToHaveCountAsync(3);
@@ -55,7 +56,7 @@ public sealed class PublicPagesTests(SiteFixture site)
     public async Task A_race_shows_gaps_or_times_and_marks_the_viewer()
     {
         var page = await SignedInAsync(1001);
-        await page.GotoAsync(new Uri(site.ProdUrl, "/races/race1_37401_20261201-130100").ToString());
+        await page.GotoAsync(new Uri(site.ProdUrl, "/events/race1_37401_20261201-130100").ToString());
         var rows = page.Locator("[data-test=result] .hub-row");
         await Assertions.Expect(rows).ToHaveCountAsync(6);
         await Assertions.Expect(rows.First).ToContainTextAsync("Zephyr");
@@ -77,7 +78,7 @@ public sealed class PublicPagesTests(SiteFixture site)
         var page = await SignedInAsync(1047);
         await page.GotoAsync(new Uri(site.ProdUrl, "/riders/zEPHYR").ToString());
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl, "/riders/Zephyr").ToString());
-        foreach (var path in new[] { "/riders/Gone_Rider", "/riders/Nobody_Here", "/races/race99_1_20261201-000000" })
+        foreach (var path in new[] { "/riders/Gone_Rider", "/riders/Nobody_Here", "/events/race99_1_20261201-000000" })
         {
             var response = await page.GotoAsync(new Uri(site.ProdUrl, path).ToString());
             Assert.True(response!.Status == 404, $"{path}: {response.Status}\n{site.Logs()}");
@@ -126,12 +127,45 @@ public sealed class PublicPagesTests(SiteFixture site)
     public async Task The_pages_need_a_sign_in_while_the_site_isnt_public()
     {
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
-        foreach (var path in new[] { "/riders/Zephyr", "/races/race1_37401_20261201-130100" })
+        foreach (var path in new[] { "/riders/Zephyr", "/events/race1_37401_20261201-130100" })
         {
             using var answer = await http.GetAsync(new Uri(site.ProdUrl, path), TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
             Assert.Equal("/signin", new Uri(site.ProdUrl, answer.Headers.Location!).AbsolutePath);
         }
+    }
+
+    [Fact]
+    public async Task The_old_race_addresses_move_for_good_to_the_events_page()
+    {
+        // Round WE: "event" is the word for a match of any kind (a race is only the Race mode). An old /races/ link
+        // moves for good to /events/, its query kept, for anyone (no sign-in first: the event page asks for it).
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        var moves = new (string From, string To)[]
+        {
+            ("/races/race1_37401_20261201-130100", "/events/race1_37401_20261201-130100"),
+            ("/races/race1_37401_20261201-130100?view=times", "/events/race1_37401_20261201-130100?view=times"),
+            ("/races/race99_1_20261201-000000", "/events/race99_1_20261201-000000"),
+            ("/races/a%20b%23c", "/events/a%20b%23c"),
+        };
+        foreach (var root in new[] { site.ProdUrl, site.PublicUrl })
+        {
+            foreach (var (from, to) in moves)
+            {
+                using var answer = await http.GetAsync(new Uri(root, from), TestContext.Current.CancellationToken);
+                Assert.True(answer.StatusCode == HttpStatusCode.MovedPermanently, $"{root}{from}: {answer.StatusCode}");
+                Assert.Equal(to, answer.Headers.Location!.OriginalString);
+            }
+        }
+
+        var page = await SignedInAsync(1044);
+        await page.GotoAsync(new Uri(site.ProdUrl, "/races/race1_37401_20261201-130100?view=times").ToString());
+        await Assertions.Expect(page).ToHaveURLAsync(
+            new Uri(site.ProdUrl, "/events/race1_37401_20261201-130100?view=times").ToString());
+        await Assertions.Expect(page.Locator("[data-test=result] .hub-row")).ToHaveCountAsync(6);
+        await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Times" }))
+            .ToHaveAttributeAsync("aria-current", "page");
+        await page.Context.CloseAsync();
     }
 
     [Fact]

@@ -53,13 +53,13 @@ public sealed partial class ReplayTests(SiteFixture site)
         await Assertions.Expect(chip.Locator("[data-copy-status]")).ToHaveTextAsync("");
 
         await record.Locator(".podium__value a").ClickAsync();
-        await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/races/race\d+_"));
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/events/race\d+_"));
         var line = page.Locator("[data-test=race-replay]");
         await Assertions.Expect(line.Locator(".replay__label")).ToHaveTextAsync("Replay");
         await Assertions.Expect(line.Locator("[data-copy-code]")).ToHaveTextAsync(code);
         await CheckAsync(page, errors, $"replay-race-{width}");
 
-        await page.GotoAsync(new Uri(site.ProdUrl, "/races/" + HeatsRace).ToString());
+        await page.GotoAsync(new Uri(site.ProdUrl, "/events/" + HeatsRace).ToString());
         await Assertions.Expect(page.Locator("[data-test=heats]")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("[data-test=replay]")).ToHaveCountAsync(0);
         await page.Context.CloseAsync();
@@ -78,7 +78,7 @@ public sealed partial class ReplayTests(SiteFixture site)
         await Assertions.Expect(chip).ToBeVisibleAsync();
         Assert.Matches(Code(), (await chip.Locator("[data-copy-code]").TextContentAsync())!);
         await Assertions.Expect(row.Locator("a.hub-row__link"))
-            .ToHaveAttributeAsync("href", new Regex(@"^races/race\d+_"));
+            .ToHaveAttributeAsync("href", new Regex(@"^events/race\d+_"));
         await Assertions.Expect(row.Locator("a button, a [data-test=replay]")).ToHaveCountAsync(0);
         await CheckAsync(page, errors, $"replay-profile-{width}");
 
@@ -107,7 +107,7 @@ public sealed partial class ReplayTests(SiteFixture site)
         await CheckAsync(admin, [], "replay-admin-removed-1440");
 
         var viewer = await SignedInAsync(1009);
-        await viewer.GotoAsync(new Uri(site.ProdUrl, "/races/" + HeatsRace).ToString());
+        await viewer.GotoAsync(new Uri(site.ProdUrl, "/events/" + HeatsRace).ToString());
         await Assertions.Expect(viewer.Locator("[data-test=result]")).ToBeVisibleAsync();
         await Assertions.Expect(viewer.Locator("[data-test=replay]")).ToHaveCountAsync(0);
 

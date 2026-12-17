@@ -3,7 +3,7 @@
 <RecordRowView Rank="Row.Rank" Name="@Row.Name" NameHref="@(Row.Deleted ? null : RaceResult.Profile(Row.Name))"
                Tag="@BoardText.Tag(Row.Format)" Detail="@($"{Row.CharacterName} · {AdminText.Day(Row.At)}")"
                Value="@BoardText.Value(Kind, Row.Value)" ValueHref="@RaceResult.Page(Row.RunKey)"
-               ValueLabel="@($"{BoardText.Value(Kind, Row.Value)}: the race")" You="Row.You" />
+               ValueLabel="@($"{BoardText.Value(Kind, Row.Value)}: the event")" You="Row.You" />
 
 @code {
     /// <summary>The row.</summary>

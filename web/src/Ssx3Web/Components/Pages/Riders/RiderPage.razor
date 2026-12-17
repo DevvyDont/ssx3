@@ -130,7 +130,7 @@
         {
             @if (own && profile?.Rider.Hidden == true)
             {
-                <p class="site-notice" role="status" data-test="only-you">Only you see your totals, courses and recent races: they're hidden from others (<a class="admin-link" href="account#profile">change it</a>).</p>
+                <p class="site-notice" role="status" data-test="only-you">Only you see your totals, courses and recent events: they're hidden from others (<a class="admin-link" href="account#profile">change it</a>).</p>
             }
             @if (profile?.Totals is { } totals)
             {
@@ -145,15 +145,15 @@
                                     Season="@(profile.Ranked?.Season is { Current: false } past ? past.Id : null)" />
                 </HubPanel>
             }
-            <HubPanel Title="Recent races" Cut="HubCut.M" data-test="recent">
+            <HubPanel Title="Recent events" Cut="HubCut.M" data-test="recent">
                 @if (races is null)
                 {
-                    <p class="site-text hub-muted">The races couldn't be read from the game server. Try again later.</p>
+                    <p class="site-text hub-muted">The events couldn't be read from the game server. Try again later.</p>
                 }
                 else
                 {
                     <RecentRaces Races="races" RiderName="@account.Name" Ranked="ranked"
-                                 Label="@($"{account.Name}'s races, newest first")" />
+                                 Label="@($"{account.Name}'s events, newest first")" />
                 }
             </HubPanel>
         }

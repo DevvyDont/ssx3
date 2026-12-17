@@ -29,8 +29,8 @@ public sealed partial class AdminTests(SiteFixture site)
         {
             await Assertions.Expect(page.Locator($"[data-test={panel}]")).ToBeVisibleAsync();
         }
-        await Assertions.Expect(page.Locator("[data-test=races]")).ToContainTextAsync("No races right now.");
-        Assert.Equal(["Dashboard", "Accounts", "Deletions", "Invites", "Races", "Boards", "Crash reports", "News", "Staff", "Audit log"],
+        await Assertions.Expect(page.Locator("[data-test=races]")).ToContainTextAsync("No events right now.");
+        Assert.Equal(["Dashboard", "Accounts", "Deletions", "Invites", "Events", "Boards", "Crash reports", "News", "Staff", "Audit log"],
             await page.Locator(".admin-nav__link").AllTextContentsAsync());
         await Assertions.Expect(page.Locator(".admin-nav__who")).ToContainTextAsync("· Root admin");
         await Assertions.Expect(page.Locator(".site-nav").GetByRole(AriaRole.Link, new() { Name = "Admin" }))
@@ -97,7 +97,7 @@ public sealed partial class AdminTests(SiteFixture site)
         await Assertions.Expect(moderator.Locator("[data-test=signed-in]")).ToBeVisibleAsync();
         await Assertions.Expect(moderator.Locator("[data-test=maintenance]")).ToHaveCountAsync(0);
         await Assertions.Expect(moderator.Locator("[data-test=recent-audit]")).ToHaveCountAsync(0);
-        Assert.Equal(["Dashboard", "Accounts", "Races", "Boards"],
+        Assert.Equal(["Dashboard", "Accounts", "Events", "Boards"],
             await moderator.Locator(".admin-nav__link").AllTextContentsAsync());
         await Assertions.Expect(moderator.Locator(".admin-nav__who")).ToContainTextAsync("Moderator");
         await GotoLiveAsync(moderator, "/admin/staff");
@@ -249,11 +249,12 @@ public sealed partial class AdminTests(SiteFixture site)
     public async Task Races_filter_by_event_and_a_match_shows_its_heats(int width, int height)
     {
         var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/races", width, height);
-        await Assertions.Expect(page.Locator("[data-test=live]")).ToContainTextAsync("No races right now.");
+        await Assertions.Expect(page.Locator("[data-test=live]")).ToContainTextAsync("No events right now.");
         var rows = page.Locator("[data-test=recorded] tbody tr");
         await Assertions.Expect(rows.First).ToBeVisibleAsync();
 
-        await page.GetByLabel("Event").SelectOptionAsync("bigair");
+        // Round WE: exact, as the panels ("Events under way", "Recorded events") carry the word too.
+        await page.GetByLabel("Event", new() { Exact = true }).SelectOptionAsync("bigair");
         await page.GetByRole(AriaRole.Button, new() { Name = "Show" }).ClickAsync();
         await Assertions.Expect(rows.First).ToContainTextAsync("Big Air · Jam · 2 heats");
         Assert.All(await rows.AllTextContentsAsync(), r => Assert.Contains("Big Air", r, StringComparison.Ordinal));
@@ -269,7 +270,7 @@ public sealed partial class AdminTests(SiteFixture site)
     public async Task An_accounts_races_link_filters_the_races_to_it()
     {
         var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/accounts/1001");
-        await page.GetByRole(AriaRole.Link, new() { Name = "Their races" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Their events" }).ClickAsync();
         await Assertions.Expect(page.GetByLabel("Rider (account number)")).ToHaveValueAsync("1001");
         var rows = page.Locator("[data-test=recorded] tbody tr");
         await Assertions.Expect(rows.First).ToBeVisibleAsync();

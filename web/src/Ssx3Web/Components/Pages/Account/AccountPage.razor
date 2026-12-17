@@ -72,7 +72,7 @@
             {
                 <p class="site-text">Your public profile: <a class="admin-link" href="@RaceResult.Profile(account.Name)">@account.Name</a>.
                     It shows your rider name, when you joined, your level, title and ranks, and your records; and,
-                    unless you hide them, your stats: totals, time played, courses and recent races.</p>
+                    unless you hide them, your stats: totals, time played, courses and recent events.</p>
             }
             @if (hidden is null)
             {
@@ -86,7 +86,7 @@
                         <input type="checkbox" name="HideStats" value="on" checked="@hidden" aria-describedby="hide-help" />
                         Hide my stats
                     </label>
-                    <p id="hide-help" class="site-help">Others then see "@(account.NameSet ? account.Name : "This rider") keeps their stats private" in place of your totals, time played, courses and recent races. Your level, ranks and records stay public, race results still list every rider who raced, and the boards show their runs. The same choice is in the game's Profile tab.</p>
+                    <p id="hide-help" class="site-help">Others then see "@(account.NameSet ? account.Name : "This rider") keeps their stats private" in place of your totals, time played, courses and recent events. Your level, ranks and records stay public, event results still list every rider who took part, and the boards show their runs. The same choice is in the game's Profile tab.</p>
                     @if (hideError is not null)
                     {
                         <p class="site-error" role="alert">@hideError</p>
@@ -96,14 +96,14 @@
             }
         </HubPanel>
 
-        <HubPanel Title="Your races" Cut="HubCut.M" Class="site-prose" data-test="my-races">
+        <HubPanel Title="Your events" Cut="HubCut.M" Class="site-prose" data-test="my-races">
             @if (races is null)
             {
-                <p class="site-text hub-muted">Your races couldn't be read from the game server. Try again later.</p>
+                <p class="site-text hub-muted">Your events couldn't be read from the game server. Try again later.</p>
             }
             else
             {
-                <RecentRaces Races="races" RiderName="@account.Name" Label="Your recent races" />
+                <RecentRaces Races="races" RiderName="@account.Name" Label="Your recent events" />
             }
         </HubPanel>
 
@@ -197,7 +197,7 @@
             {
                 <p class="site-text">Deleting your account removes your rider name, your sign-ins and the link to your
                     Discord account from the game server, and what this website keeps about you. Your runs stay on the
-                    boards and in race results as "Deleted rider". Your invite stays used: coming back needs a new
+                    boards and in event results as "Deleted rider". Your invite stays used: coming back needs a new
                     one.</p>
                 <p class="site-text">An admin carries out the request. Download your data first if you want a copy.</p>
                 <form method="post" @formname="delete" @onsubmit="RequestDeletionAsync" class="site-form">

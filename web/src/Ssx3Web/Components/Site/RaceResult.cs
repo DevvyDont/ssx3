@@ -61,8 +61,8 @@ public static class RaceResult
     /// <summary>A rider's profile link.</summary>
     public static string Profile(string name) => "riders/" + Uri.EscapeDataString(name);
 
-    /// <summary>A race's result page.</summary>
-    public static string Page(string runKey) => "races/" + Uri.EscapeDataString(runKey);
+    /// <summary>An event's result page (round WE: <c>events/</c>; <c>races/</c> 301s here).</summary>
+    public static string Page(string runKey) => "events/" + Uri.EscapeDataString(runKey);
 
     /// <summary>A heat cell: "#2 · 30,000 pts", "DNF", with " (AUTO)" when the bot rode its finish.</summary>
     public static string Heat(string eventKind, HubHeat heat) =>
@@ -73,11 +73,11 @@ public static class RaceResult
     public static string? Notice(string outcome) => outcome switch
     {
         "finished" => null,
-        "ended" => "This race was ended early: the results are as they stood.",
-        "crashed" => "The race server stopped during this race: the results are as they stood.",
-        "called_off" => "This race was called off before it started.",
-        "failed" => "This race couldn't start.",
-        _ => "This race didn't finish normally.",
+        "ended" => "This event was ended early: the results are as they stood.",
+        "crashed" => "The server stopped during this event: the results are as they stood.",
+        "called_off" => "This event was called off before it started.",
+        "failed" => "This event couldn't start.",
+        _ => "This event didn't finish normally.",
     };
 
     /// <summary>A rider's part in one of their races: their place (none for a DNF), slot (1-6), time or points, and

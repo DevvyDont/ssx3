@@ -15,7 +15,7 @@
     <thead>
         <tr>
             <th scope="col">Course</th>
-            <th scope="col" class="prof-courses__n">Races</th>
+            <th scope="col" class="prof-courses__n">Events</th>
             <th scope="col" class="prof-courses__n">Wins</th>
             <th scope="col" class="prof-courses__n">Podiums</th>
             <th scope="col" class="prof-courses__n">Best</th>
@@ -39,7 +39,7 @@
                             @c.Title
                         }<span class="prof-courses__event">@ProfileText.EventName(c.Event)@(c.Game != TrackText.Ssx3 ? " · " + BoardText.GameName(c.Game) : "")</span></span>
                 </span></th>
-                <td class="prof-courses__n hub-num" data-label="Races">@c.Races</td>
+                <td class="prof-courses__n hub-num" data-label="Events">@c.Races</td>
                 <td class="prof-courses__n hub-num" data-label="Wins">@c.Wins</td>
                 <td class="prof-courses__n hub-num" data-label="Podiums">@c.Podiums</td>
                 <td class="prof-courses__n" data-label="Best">@if (c.Best is { } best && c.Board is { } board)

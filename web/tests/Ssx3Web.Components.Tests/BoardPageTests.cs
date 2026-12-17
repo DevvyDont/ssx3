@@ -99,7 +99,7 @@ public sealed class BoardPageTests : HubTestContext
             Assert.Equal("riders/Zephyr", head.QuerySelector(".hero__name a")!.GetAttribute("href"));
             Assert.Equal("Zoe", head.QuerySelector(".lb-char")!.TextContent);
             Assert.Equal("0:01.66 ahead of Kestrel · 3 h ago", head.QuerySelector(".hero__lead")!.TextContent);
-            Assert.Equal("races/race41_1_20261210-090000",
+            Assert.Equal("events/race41_1_20261210-090000",
                 head.QuerySelector(".hero__actions a")!.GetAttribute("href"));
             Assert.Equal("5 riders on this board · fastest first", head.QuerySelector(".hero__meta")!.TextContent);
             Assert.Null(head.QuerySelector("[data-test=switch]"));                  // one board on Snow Jam
@@ -163,7 +163,7 @@ public sealed class BoardPageTests : HubTestContext
         Assert.Equal(["Record · 3 h ago", "Tied · 3 h ago", "+0:13.33 · 3 h ago"],
             steps.Select(s => s.QuerySelector(".podium__meta")!.TextContent));
         Assert.Null(steps[2].QuerySelector(".podium__name a"));                      // a deleted rider: no profile
-        Assert.Equal("1:53.33: the race", steps[0].QuerySelector(".podium__value a")!.GetAttribute("aria-label"));
+        Assert.Equal("1:53.33: the event", steps[0].QuerySelector(".podium__value a")!.GetAttribute("aria-label"));
         Assert.Empty(page.FindAll("[data-test=podium-open]"));
 
         Assert.Equal("Places 4 to 5 of 5", page.Find("#places-title").TextContent);

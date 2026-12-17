@@ -13,11 +13,11 @@
     </HubButton>
 </div>
 
-<HubDialog @bind-Open="dialogOpen" Title="End the race?">
-    <ChildContent><p>Race 212 on Snow Jam ends for all riders. Their results are kept.</p></ChildContent>
+<HubDialog @bind-Open="dialogOpen" Title="End the event?">
+    <ChildContent><p>Event 212 on Snow Jam ends for all riders. Their results are kept.</p></ChildContent>
     <Actions>
-        <HubButton Kind="HubButtonKind.Secondary" OnClick="() => dialogOpen = false">Keep racing</HubButton>
-        <HubButton OnClick="EndRaceAsync">End the race</HubButton>
+        <HubButton Kind="HubButtonKind.Secondary" OnClick="() => dialogOpen = false">Keep riding</HubButton>
+        <HubButton OnClick="EndRaceAsync">End the event</HubButton>
     </Actions>
 </HubDialog>
 
@@ -49,10 +49,10 @@
     private Task EndRaceAsync()
     {
         dialogOpen = false;
-        return ShowToastAsync("Race ended");
+        return ShowToastAsync("Event ended");
     }
 
-    private Task ShowToastAsync() => ShowToastAsync("Race ended");
+    private Task ShowToastAsync() => ShowToastAsync("Event ended");
 
     private async Task ShowToastAsync(string message)
     {

@@ -89,7 +89,7 @@ public sealed class ReplayTests : HubTestContext
         Assert.Null(ReplayText.Changed(Info("ready")));
         Assert.Null(ReplayText.Changed(Info("ready", plays: false)));
         Assert.Null(ReplayText.Changed(null));
-        Assert.Equal("No: changed in 0.9.3 at race tick 1234",
+        Assert.Equal("No: changed in 0.9.3 at tick 1234",
             ReplayText.Plays(Info("ready", plays: false, changedIn: "0.9.3", tick: 1234)));
         Assert.Equal("Yes", ReplayText.Plays(Info("ready", plays: true)));
         Assert.Equal("Not checked", ReplayText.Plays(Info("ready")));
@@ -309,7 +309,7 @@ public sealed class ReplayTests : HubTestContext
         var chip = rows[0].QuerySelector(":scope > .hub-row__after [data-test=replay]")!;
         Assert.Equal("4CN7-SPTU", chip.QuerySelector("[data-copy-code]")!.TextContent);
         Assert.Null(rows[0].QuerySelector("a [data-test=replay], a button"));    // never inside the row's link
-        Assert.Equal("races/r1", rows[0].QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal("events/r1", rows[0].QuerySelector("a")!.GetAttribute("href"));
         Assert.DoesNotContain("hub-row--after", rows[1].ClassName, StringComparison.Ordinal);
         Assert.Empty(rows[1].QuerySelectorAll("[data-test=replay]"));
     }
@@ -359,7 +359,7 @@ public sealed class ReplayTests : HubTestContext
             .Zip(panel.QuerySelectorAll("dd"), (t, d) => (t.TextContent, d.TextContent))
             .ToDictionary(x => x.Item1, x => x.Item2.Trim());
         Assert.Equal("ALPHA 0.9.2 (1d90eebd)", facts["Made on"]);
-        Assert.Equal("No: changed in 0.9.3 at race tick 1234", facts["Plays now"]);
+        Assert.Equal("No: changed in 0.9.3 at tick 1234", facts["Plays now"]);
         Assert.Equal("1 Jan 2027 (a save keeps it)", facts["Expires"]);
         Assert.Equal("1 rider", facts["Saved by"]);
         Assert.Equal("Remove replay", panel.QuerySelector("[data-test=replay-actions] .hub-btn")!.TextContent.Trim());

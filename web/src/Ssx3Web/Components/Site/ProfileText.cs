@@ -32,7 +32,7 @@ public static class ProfileText
 
     /// <summary>The courses table's orders (<c>?sort=</c>): the key, the link's words. The first is the hub's.</summary>
     public static readonly IReadOnlyList<(string? Id, string Name)> Sorts =
-        [(null, "Most raced"), ("best", "Best place"), ("time", "Most time"), ("name", "Name")];
+        [(null, "Most events"), ("best", "Best place"), ("time", "Most time"), ("name", "Name")];
 
     /// <summary>A ladder's name ("Race", "Freestyle").</summary>
     public static string LadderName(string ladder) => ladder == "freestyle" ? "Freestyle" : "Race";

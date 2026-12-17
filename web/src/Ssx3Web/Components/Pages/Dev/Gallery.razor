@@ -41,7 +41,7 @@
             <p class="hub-title">Section title, Audiowide</p>
             <p class="gallery-type__tab">Tab, Saira 600</p>
             <p>Body text, Saira 400 at 17px. <strong>Names in Saira 600.</strong> Sentence case, short.</p>
-            <p class="hub-caption">Next race &middot; Your place &middot; Riders</p>
+            <p class="hub-caption">Next event &middot; Your place &middot; Riders</p>
             <p><span class="hub-num gallery-type__numeral">2:41.08</span> <span class="hub-num hub-gap">+0:01.37</span>
                 <span class="hub-num">48,210 pts</span></p>
         </div>
@@ -63,18 +63,18 @@
     <HubPanel Title="Buttons" id="buttons" class="gallery-section">
         <div class="gallery-row">
             <span class="hub-caption gallery-label">Primary and secondary</span>
-            <HubButton>Find a race</HubButton>
+            <HubButton>Find an event</HubButton>
             <HubButton Kind="HubButtonKind.Secondary">Leaderboards</HubButton>
             <HubButton Href="dev/gallery#buttons">A link as a button</HubButton>
         </div>
         <div class="gallery-row">
             <span class="hub-caption gallery-label">Focus (keyboard or hover): the focus box, nudged right</span>
-            <HubButton ShowFocus="true">Find a race</HubButton>
+            <HubButton ShowFocus="true">Find an event</HubButton>
             <HubButton Kind="HubButtonKind.Secondary" ShowFocus="true">Leaderboards</HubButton>
         </div>
         <div class="gallery-row">
             <span class="hub-caption gallery-label">Disabled</span>
-            <HubButton Disabled="true">Find a race</HubButton>
+            <HubButton Disabled="true">Find an event</HubButton>
             <HubButton Kind="HubButtonKind.Secondary" Disabled="true">Leaderboards</HubButton>
         </div>
     </HubPanel>
@@ -196,11 +196,11 @@
 
     <HubPanel Title="Dialogs" id="dialogs" class="gallery-section">
         <div class="gallery-previews">
-            <HubDialog Preview="true" Title="End the race?">
-                <ChildContent><p>Race 212 on Snow Jam ends for all riders. Their results are kept.</p></ChildContent>
+            <HubDialog Preview="true" Title="End the event?">
+                <ChildContent><p>Event 212 on Snow Jam ends for all riders. Their results are kept.</p></ChildContent>
                 <Actions>
-                    <HubButton Kind="HubButtonKind.Secondary">Keep racing</HubButton>
-                    <HubButton>End the race</HubButton>
+                    <HubButton Kind="HubButtonKind.Secondary">Keep riding</HubButton>
+                    <HubButton>End the event</HubButton>
                 </Actions>
             </HubDialog>
             <HubDialog Preview="true" Title="Connection lost" Tone="HubTone.Network">
@@ -223,9 +223,9 @@
         </HubPanel>
         <HubPanel Title="Toasts and code" id="toasts" class="gallery-section">
             <div class="site-stack">
-                <HubToast Inline="true">Race ended</HubToast>
+                <HubToast Inline="true">Event ended</HubToast>
                 <HubToast Inline="true" Tone="HubTone.Network">Reconnecting to the server</HubToast>
-                <HubToast Inline="true" Tone="HubTone.Error">Couldn't end the race</HubToast>
+                <HubToast Inline="true" Tone="HubTone.Error">Couldn't end the event</HubToast>
                 <CodeCells Code="K7QX2M9D" />
             </div>
         </HubPanel>
@@ -237,7 +237,7 @@
             <p class="race-replay"><ReplayCode Code="PZNTJ8ZU" Label="true" /><span
                 class="hub-tag">Changed in 0.9.3</span></p>
             <p class="gallery-row"><ReplayCode Code="Q94HP8XN" /><ReplayCode Code="Q94HP8XN" Copied="true" /></p>
-            <ol class="hub-rows" aria-label="Recent races">
+            <ol class="hub-rows" aria-label="Recent events">
                 <HubRow Place="2" Slot="1" Name="Snow Jam" Detail="Race · 2 Dec 2026 · Quick Match"
                         Value="@HubFormat.Time(161080)" Href="dev/gallery#replays">
                     <After><ReplayCode Code="4CN7SPTU" /></After>

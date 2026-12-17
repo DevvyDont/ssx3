@@ -36,7 +36,7 @@ public sealed class HubComponentTests : HubTestContext
     [Fact]
     public void Button_is_a_button_or_a_link()
     {
-        var button = Render<HubButton>(p => p.AddChildContent("Find a race"));
+        var button = Render<HubButton>(p => p.AddChildContent("Find an event"));
         var b = button.Find("button.hub-btn.hub-btn--primary.hub-focusable");
         Assert.Equal("button", b.GetAttribute("type"));
 
@@ -147,7 +147,7 @@ public sealed class HubComponentTests : HubTestContext
     [InlineData(HubTone.Error, "hub-dialog--error")]
     public void Dialog_preview_is_named_by_its_title(HubTone tone, string css)
     {
-        var cut = Render<HubDialog>(p => p.Add(x => x.Preview, true).Add(x => x.Title, "End the race?")
+        var cut = Render<HubDialog>(p => p.Add(x => x.Preview, true).Add(x => x.Title, "End the event?")
             .Add(x => x.Tone, tone).AddChildContent("<p>body</p>").Add(x => x.Actions, "<button>OK</button>"));
         var box = cut.Find("div.hub-dialog--preview");
         Assert.Contains(css, box.ClassList);
@@ -158,7 +158,7 @@ public sealed class HubComponentTests : HubTestContext
     [Fact]
     public void Dialog_is_a_native_dialog_until_opened()
     {
-        var cut = Render<HubDialog>(p => p.Add(x => x.Title, "End the race?"));
+        var cut = Render<HubDialog>(p => p.Add(x => x.Title, "End the event?"));
         var dialog = cut.Find("dialog.hub-dialog");
         Assert.False(dialog.HasAttribute("open"));
         Assert.Equal(cut.Find("h2").Id, dialog.GetAttribute("aria-labelledby"));
@@ -178,7 +178,7 @@ public sealed class HubComponentTests : HubTestContext
         Assert.Equal("status", empty.Find(".hub-toast-region").GetAttribute("role"));
         Assert.Empty(empty.FindAll(".hub-toast"));
 
-        var shown = Render<HubToast>(p => p.Add(x => x.Message, "Race ended").Add(x => x.Tone, HubTone.Error));
+        var shown = Render<HubToast>(p => p.Add(x => x.Message, "Event ended").Add(x => x.Tone, HubTone.Error));
         Assert.Contains("hub-toast--error", shown.Find(".hub-toast").ClassList);
     }
 

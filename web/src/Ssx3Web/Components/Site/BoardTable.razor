@@ -48,7 +48,7 @@
                 </th>
                 <td class="bp-col-char"><span class="lb-char">@row.CharacterName</span></td>
                 <td class="bp-table__value"><a class="site-rowlink" href="@RaceResult.Page(row.RunKey)"
-                    aria-label="@($"{value}: the race")">@value</a></td>
+                    aria-label="@($"{value}: the event")">@value</a></td>
                 <td class="bp-col-date"><time datetime="@BoardIndex.Iso(row.At)">@AdminText.Day(row.At)</time></td>
                 @if (replays)
                 {

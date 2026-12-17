@@ -12,20 +12,20 @@
 @inject HubClient Hub
 @inject AdminActions Actions
 
-<PageTitle>Race · Admin · SSX3+</PageTitle>
+<PageTitle>Event · Admin · SSX3+</PageTitle>
 
 <AdminShell Current="races" Permission="@Permissions.RacesView" AccessChanged="OnAccessAsync">
     <ChildContent Context="staff">
-        <p><a class="admin-link" href="admin/races">All races</a></p>
+        <p><a class="admin-link" href="admin/races">All events</a></p>
         @if (error is not null)
         {
-            <HubPanel Title="Race" Cut="HubCut.M">
+            <HubPanel Title="Event" Cut="HubCut.M">
                 <p class="site-error" role="alert">@error</p>
             </HubPanel>
         }
         else if (race is null)
         {
-            <HubSpinner Label="Loading the race" />
+            <HubSpinner Label="Loading the event" />
         }
         else
         {
@@ -101,7 +101,7 @@
             </HubPanel>
 
             <HubPanel Title="Riders" Cut="HubCut.M" data-test="riders">
-                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="The race's riders">
+                <div class="admin-table-wrap" tabindex="0" role="region" aria-label="The event's riders">
                     <table class="admin-table admin-table--wide">
                         <thead>
                             <tr>
@@ -296,7 +296,7 @@
         var reply = await Hub.GetRaceAsync(RunKey, stop.Token);
         if (reply.Outcome != HubOutcome.Ok || reply.Value?.Race is null)
         {
-            error = reply.Status == 404 ? "There's no recorded race with that key (one under way isn't recorded yet)."
+            error = reply.Status == 404 ? "There's no recorded event with that key (one under way isn't recorded yet)."
                 : "The game server couldn't be asked. Try again later.";
             return;
         }

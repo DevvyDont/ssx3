@@ -5,7 +5,7 @@
                NameHref="@BoardText.Page(Best.Board)"
                Tag="@BoardText.Tag(Best.Format)" Detail="@($"#{Best.Rank} of {Best.Entries} · {Best.CharacterName} · {AdminText.Day(Best.At)}")"
                Value="@BoardText.Value(Best.Kind, Best.Value)" ValueHref="@RaceResult.Page(Best.RunKey)"
-               ValueLabel="@($"{BoardText.Value(Best.Kind, Best.Value)}: the race")" />
+               ValueLabel="@($"{BoardText.Value(Best.Kind, Best.Value)}: the event")" />
 
 @code {
     /// <summary>The record.</summary>

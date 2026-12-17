@@ -2,7 +2,7 @@
    among all six riders, AI included, as the results show them: RANKED.md 6.1's "three kinds of win"), time riding,
    Free Ride, courses and heats; then the favourite course and event, and the first and last race. *@
 <dl class="prof-tiles" data-test="totals">
-    <div class="prof-tile"><dt>Races</dt><dd class="hub-num">@ProfileText.Number(Totals.Races)</dd></div>
+    <div class="prof-tile"><dt>Events</dt><dd class="hub-num">@ProfileText.Number(Totals.Races)</dd></div>
     <div class="prof-tile"><dt>Finished</dt><dd class="hub-num">@ProfileText.Number(Totals.Finished)</dd></div>
     <div class="prof-tile"><dt>Wins</dt><dd class="hub-num">@ProfileText.Number(Totals.Wins)</dd></div>
     <div class="prof-tile"><dt>Podiums</dt><dd class="hub-num">@ProfileText.Number(Totals.Podiums)</dd></div>
@@ -18,11 +18,11 @@
     }
     @if (Totals.FirstRaceAt is { } first)
     {
-        <div><dt>First race</dt><dd>@AdminText.Day(first)</dd></div>
+        <div><dt>First event</dt><dd>@AdminText.Day(first)</dd></div>
     }
     @if (Totals.LastRaceAt is { } last)
     {
-        <div><dt>Last race</dt><dd>@AdminText.Day(last)</dd></div>
+        <div><dt>Last event</dt><dd>@AdminText.Day(last)</dd></div>
     }
 </dl>
 

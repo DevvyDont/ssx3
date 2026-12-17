@@ -49,7 +49,7 @@
                 @if (s.Status is null)
                 {
                     <p class="home-msg home-msg--down">The website can't reach the game server right now. That doesn't
-                        always mean the server is down: races may still be running.</p>
+                        always mean the server is down: events may still be running.</p>
                 }
                 else if (s.State == HubState.Maintenance)
                 {
@@ -64,8 +64,8 @@
                     else
                     {
                         <p class="home-mine-none" data-test="last-race">@(racesRead
-                            ? "No races yet. Race online from the game's Online menu: your results show here."
-                            : "Your races couldn't be read from the game server. Try again later.")</p>
+                            ? "No events yet. Ride online from the game's Online menu: your results show here."
+                            : "Your events couldn't be read from the game server. Try again later.")</p>
                     }
                 }
                 @if (s.Status is not null && highlights is not null)

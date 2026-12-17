@@ -81,7 +81,7 @@ public sealed class TracksTests(SiteFixture site)
             .ToHaveTextAsync([new Regex("^Race"), new Regex("^Freestyle")]);
         await CheckAsync(page, errors, $"lb-backcountry-{width}");
 
-        await page.GotoAsync(new Uri(site.ProdUrl, "/races/race1_37401_20261201-130100").ToString());
+        await page.GotoAsync(new Uri(site.ProdUrl, "/events/race1_37401_20261201-130100").ToString());
         await Assertions.Expect(page.Locator("a[href^='tracks']")).ToHaveCountAsync(0);       // no "More on"
         await CheckAsync(page, errors, $"race-{width}");
         await page.Locator("[data-test=board-link]").ClickAsync();
