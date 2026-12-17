@@ -63,7 +63,8 @@
                 </ol>
                 @if (ReplayText.Show(race.Replay) is not null)
                 {
-                    <p class="race-replay" data-test="race-replay"><ReplayCode Code="@race.Replay" Label="true" />@if (ReplayText.Changed(race.ReplayInfo) is { } changed)
+                    <p class="race-replay" data-test="race-replay"><ReplayCode Code="@race.Replay" Label="true"
+                        />@if (ReplayText.Changed(race.ReplayInfo) is { } changed)
                         {
                             <span class="hub-tag" data-test="replay-changed">@changed</span>
                         }</p>

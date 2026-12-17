@@ -70,9 +70,10 @@
                         {
                             <dt>Size</dt><dd class="hub-num">@AdminText.Size(bytes)</dd>
                         }
-                        <dt>Made on</dt><dd>@(replay.BuildLabel is { Length: > 0 } label ? label : replay.Build is { Length: > 0 } b ? b : "-")</dd>
+                        <dt>Made on</dt><dd>@Built(replay)</dd>
                         <dt>Plays now</dt><dd>@ReplayText.Plays(replay)</dd>
-                        <dt>Expires</dt><dd>@AdminText.Day(replay.ExpiresAt)@(replay.Kept ? " (a save keeps it)" : "")</dd>
+                        <dt>Expires</dt>
+                        <dd>@AdminText.Day(replay.ExpiresAt)@(replay.Kept ? " (a save keeps it)" : "")</dd>
                         <dt>Saved by</dt><dd>@(replay.Saves == 1 ? "1 rider" : $"{replay.Saves} riders")</dd>
                         @if (replay.Removed is { } removed)
                         {
@@ -84,11 +85,15 @@
                         <div class="admin-actions" data-test="replay-actions">
                             @if (replay.Removed is null)
                             {
-                                <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(replay, true)">Remove replay</HubButton>
+                                <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(replay, true)">
+                                    Remove replay
+                                </HubButton>
                             }
                             else
                             {
-                                <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(replay, false)">Restore replay</HubButton>
+                                <HubButton Kind="HubButtonKind.Secondary" OnClick="() => Ask(replay, false)">
+                                    Restore replay
+                                </HubButton>
                             }
                         </div>
                     }
@@ -220,6 +225,10 @@
                 : FormattableString.Invariant($"On the board: run {run.RunId}");
         }
     }
+
+    /// <summary>The build a replay was made on: its label, else its id, else "-".</summary>
+    private static string Built(HubReplayAdmin replay) =>
+        replay.BuildLabel.Length > 0 ? replay.BuildLabel : replay.Build.Length > 0 ? replay.Build : "-";
 
     /// <summary>A replay's state as a chip's colour: ready good, removed bad, saving plain.</summary>
     private static HubChipTone Tone(string state) =>

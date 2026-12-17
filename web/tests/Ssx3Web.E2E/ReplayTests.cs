@@ -77,12 +77,14 @@ public sealed partial class ReplayTests(SiteFixture site)
         var chip = row.Locator(".hub-row__after [data-test=replay]");
         await Assertions.Expect(chip).ToBeVisibleAsync();
         Assert.Matches(Code(), (await chip.Locator("[data-copy-code]").TextContentAsync())!);
-        await Assertions.Expect(row.Locator("a.hub-row__link")).ToHaveAttributeAsync("href", new Regex(@"^races/race\d+_"));
+        await Assertions.Expect(row.Locator("a.hub-row__link"))
+            .ToHaveAttributeAsync("href", new Regex(@"^races/race\d+_"));
         await Assertions.Expect(row.Locator("a button, a [data-test=replay]")).ToHaveCountAsync(0);
         await CheckAsync(page, errors, $"replay-profile-{width}");
 
         await page.GotoAsync(new Uri(site.ProdUrl, "/riders/Nimbus").ToString());
-        await Assertions.Expect(page.Locator("[data-test=private]")).ToContainTextAsync("Nimbus keeps their stats private.");
+        await Assertions.Expect(page.Locator("[data-test=private]"))
+            .ToContainTextAsync("Nimbus keeps their stats private.");
         await Assertions.Expect(page.Locator("[data-test=replay]")).ToHaveCountAsync(0);
         await page.Context.CloseAsync();
 
@@ -116,7 +118,8 @@ public sealed partial class ReplayTests(SiteFixture site)
         await Assertions.Expect(panel.Locator("[data-copy-code]")).ToHaveTextAsync(RemovedCode);
         await CheckAsync(admin, [], "replay-admin-ready-1440");
         await viewer.ReloadAsync();
-        await Assertions.Expect(viewer.Locator("[data-test=race-replay] [data-copy-code]")).ToHaveTextAsync(RemovedCode);
+        await Assertions.Expect(viewer.Locator("[data-test=race-replay] [data-copy-code]"))
+            .ToHaveTextAsync(RemovedCode);
 
         var phone = await SignedInAsync(SiteFixture.RootAdminDiscordId, 390, 844);
         await GotoLiveAsync(phone, "/admin/races/" + HeatsRace);
