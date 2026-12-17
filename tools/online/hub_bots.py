@@ -274,11 +274,14 @@ def tv_match(args, role, token, kind, d):
 
 def tv_lobby(args, role, token, lb):
     """Round TV1: a match lobby's update: logs each rider's `where`; on the results, says back (its lobby screen) and
-    goes again (--again times, then leaves)."""
+    goes again (--again times, then leaves). Round TV2: once per event (another rider's change while this one is still
+    on the results brings another update)."""
     me = TV.setdefault(role, {"voted": set(), "again": 0})
+    picked = me.setdefault("picked", set())
     rows = [(x.get("name"), x.get("where")) for x in lb.get("members", [])]
     mine = next((x.get("where") for x in lb.get("members", []) if x.get("name") == rider_name(role)), "")
-    if lb.get("state") == "open" and mine == "results":
+    if lb.get("state") == "open" and mine == "results" and (lb.get("id"), lb.get("last_race")) not in picked:
+        picked.add((lb.get("id"), lb.get("last_race")))
         def pick():
             time.sleep(1.0)
             st, _ = call(args.hub, "POST", f"/v1/lobbies/{lb['id']}/back", {}, token)
