@@ -2073,6 +2073,90 @@ heat 1 shows no HUD until GO!. The user's call (2026-12-15): every heat looks th
 | Linux loopback, two clients (slot 0 the autopilot, slot 1 a pad script; lat 40 / 70), 2 humans + 4 AI, 3 heats at Happiness | every heat dropped in on the server and both clients alike (the gate at 180, 14,832 and 28,860), 2,279 hashes each, 0 bad, no desync. Stopped by the run's timeout in heat 3: the autopilot stuck for 40,000 ticks (HB4's test-bot weakness online) |
 | Gates | elf_check byte-identical; determinism audit OK (Linux, win32; -O2, -O0); trap 0, ODR at baseline; pun_check and abi_check equal to today's main; fmt_check 0 SHORT; override_check 0 findings; classic_check identical at -O2 and -O0; net_selftest PASSED |
 
+### 16.7 The backcountry trick events drop in (round DT, 2026-12-17; fork issue #102; 0.9.2)
+
+The user (2026-12-17, on 0.9.0): the trick events miss the backcountry Race's drop-in (16.6: the 3-2-1 over the
+helicopter's drop, the riders dropping in at GO). Round DT gives it to the **Backcountry Jam and Showoff** (path 2,
+game mode 6, event 5) on Happiness, Ruthless and The Throne (14-16), every heat, Quick Match and private lobbies
+alike, behind the hub's build gate.
+
+- **The key:** `dropin 3` (pc/net/race.cpp: 0-3; 0.9.1 refuses 3, 0.8.2 refuses 2). It is `dropin 2` (the Race's
+  every heat, the Marathon) plus the trick event (`DropInTrick`: path 2, mode 6, event 5); `PcRaceDropInTrick()` is
+  that event on 14-16 with the helicopter's opening, not a free ride. `SSX3_NET_DROPIN=3` adds it on the machine
+  that makes the descriptor.
+- **Heat 1** takes the Marathon's no-gate path (round HB4; `NoGate()` in pc/net/dropin.cpp): the barrier in the
+  helicopter's last script (175 updates left), the HUD's 3-2-1 digits and our beeps over the drop (no gate beeps
+  them: `PcNetDropInFrame` beeps 3, 2, 1 and the GO's), the cut at race tick 174 to the riders held 300 cm above
+  their own start points (as `cRider::initAlways` stands a mode-6 rider: no gate offset), no UI from the cut to
+  GO!, then at race tick 180 the HUD's GO! (event 6, `NoGateGo`), the launch and the drop. The game flow: the event
+  start 175-178, the gate 179 (`cGFGateState::gainFocus` goes straight on for modes 4-6), Riding from 180.
+- **Each rider at its own spot:** a Jam's riders 2-5 shared the backcountry's two start points (its ghosts never
+  touch: `PcNetFormatJamSpawn`); with the key they go on the gate's row beside them (`PcNetGateRow`, 250 cm apart),
+  as the Race's: no two riders held inside each other (6 humans measured below).
+- **Later heats** take HB4/HB5's later-heat drop-in (`PcRaceDropInLaterWanted` now takes the trick event): held from
+  the restart, heat 1's digits, our beeps, no UI until GO!, the GO at the restart + 180. With no gate a later heat
+  rides (the game flow's Riding, the AI's AIS_Race) from the restart's next tick, 179 ticks before its GO, where a
+  Race's later heat waits in its gate's countdown. Three things follow, each set back to heat 1's:
+  - *the clock* (`cAI::EventTimerTick` against `cGameModeMan::uiTimeLimit`; `cRaceHandler::OnUpdate` counts it): held
+    at 0 at each held tick's end (`PcNetDropInTickEnd`), so it counts from the GO;
+  - *the landing:* `cGroundMotion::gainFocus` cuts a landing's speed to 0.7 when the rider left the ground 40 ticks
+    ago or less (`AITickOnLoseFocus`). Heat 1's riders leave the ground at the GO (the first riding tick), so they
+    land 33 ticks later at 0.7 of their speed; a later heat's left it at the restart, so they landed at their whole
+    speed (1.43 times heat 1's at the landing). `Hold` sets that tick at the leave (the trick event's later heats
+    only): heats 2 and 3 now land exactly as heat 1 (the same position and velocity, tick for tick to 80 ticks after
+    the GO). Measured with a scratch debug build and rider dumps; the AI's state was not the cause;
+  - *the song:* the pre-event overlay's close (`cOVState_MULTI_PREEVENT::onLoseFocus`:
+    `cSSXAudio::StartEventWithNoStartGate`) starts the event's song; heat 1 closes it at its GO (after the
+    helicopter), a later heat at its restart. New hook **event_music** (one host-only line there) leaves it out in a
+    later trick heat before its GO, and `PcNetDropInFrame` starts it at the GO (presentation, as round MA's glue).
+    Our beep 1 there picks no song: with the last heat's song ended (`mRaceMusicOn` set, pc/net/match.cpp)
+    `cSSXAudio::CountdownBeep(1)` would start the next one paused for a gate drop that never comes (a first try
+    showed the pick at GO - 59; by the code the GO's call then only sets the paused song's music state); the flag is
+    cleared around that beep only.
+- **The event's own rules from GO:** the clock its full length from GO (18,000 ticks, 300 s, in every heat), the
+  pads neutral to GO on every machine (the pre-race rule), nothing scored in the hold (the riders in natural air,
+  no input), the trick meter, the Showoff's shared view and the Jam's ghosts as before (they start with the riding
+  flow).
+- **The hub's gate** (tools/online/hub_stub.py): `DROPIN_TRICK_MARK` ("the trick event drops in", heat 1's hold log)
+  -> `server_keys()["dropin_trick"]`; `Race.dropin_lines` writes `dropin 3` for the event `bcjam` (mode 6) on 14-16
+  only when the race server's exe has the mark and every human sent its build; otherwise it logs the trick event's
+  own start and writes nothing. The Race and the Marathon keep `dropin 2`; front-country trick events, Free Ride and
+  Track Packs get nothing. 0.9.0 / 0.9.1 clients and servers keep today's start.
+
+**The front-country trick events today (unchanged):** Slopestyle (5), Big Air (8) and Super Pipe (11) open as the
+career's event start (the establishing shot, the approach, the start), the barrier at PreEvent; then the game's own
+gate countdown (AIS_Countdown, race ticks 0-179, the riders standing at the start in the gate's stance, the HUD's
+digits and the gate's beeps), GO at race tick 180, the clock from there (90, 60 and 120 s). No helicopter, no
+drop: nothing to change.
+
+**Measured** (offline lockstep, Linux -O2, 2 humans unless said; race ticks from the barrier's release):
+
+| | Race tick |
+|---|---|
+| the barrier (AI tick 742); the HUD's 3, 2, 1 and our beeps | 0; 0, 60, 120 |
+| the helicopter's end: the cut, the hold from here (the hold's log, the hub's mark) | 174 |
+| the event start; the gate (passes straight on); Riding = GO: GO!, the launch, the pads live, the clock's tick 1 | 175-178; 179; 180 |
+| the riders land riding (2 humans; 6 humans: each at its own spot, 250 cm apart) | 213 and 218; 213-220 |
+| the helicopter's song stops; the event's song (`'Danse'`) starts | 178; 181 |
+| a later heat: the restart (base); the GO; the landing (heat 1's spot, position and velocity) | base; base + 180; base + 213 |
+| the Jam's clock: tick 1 at the GO; its end (a DNF: heat 2 and 3 at base + 18,180) | GO; GO + 18,000 |
+| the first points (the input bot's first trick); today's no-key Jam | 2,278; 2,078 (its first riding tick is 1) |
+
+**Tests** (round DT's final code, Linux -O2 unless said):
+
+| Run | Result |
+|---|---|
+| The hub's key on the real exes (`server_keys`) | DT's Linux, win32 (-O2, -O0) and server exes: the three marks (dropin, dropin_heats, dropin_trick), their own build id; today's main: no dropin_trick |
+| Hub self-test (`hub_stub.py --self-test`) | OK, with the DT check (Jam on 14 / 15 / 16 of 1-3 heats and Showoff on 14, 16: `dropin 3`; Race and Marathon `dropin 2`; none for 5 / 8 / 11, Free Ride, Track Packs, a 0.9.1 client or server); mutation (the hub ignoring the server's mark) fails it |
+| Rollback sync test (K 8, every 2nd tick mispredicted), offline, `dropin 3` | PASSED to the match's end: Jam at 14, 2 heats, 0 failures over 29,916 rollbacks; Jam at 16, 2 heats, 0 over 29,292 (the song hook's code); before it (the landing fix in): Jam at 14, 3 heats, 0 over 43,918; Showoff at 16, 0 over 14,087 |
+| Linux loopback, two clients (slot 0 the autopilot, slot 1 a pad script; lat 40 / 70), Backcountry Jam at 14, 2 heats (ghosted) | PASS: 1,142 hashes each, 0 bad; the GO at 180 and 18,396 on the server and both clients, the same heat ends, heat 2's song at its GO |
+| Linux loopback, two clients, Showoff at 14 | PASS: 616 hashes each, 0 bad; GO 180, rider 0 lands at 213 on all three |
+| `heat_start_check.sh` (Jam at 14, `dropin 3`, forced rollbacks at heat 2's lockstep) | PASS: heat 2 at 12,935, forced 2, 894 hashes, 0 bad; both heats dropped in on both (the code before the song hook) |
+| `heat_start_check.sh --rejoin 100` (the client leaves inside the drop; a second process rejoins its slot) | PASS: the rejoin caught up through the drop, GO 180 and 13,688, 941 hashes, 0 bad |
+| Offline, today's main against DT (`compare_runs.py --realtime`, to race tick 2,400) | identical: a Race at 14 with `dropin 2`, the Marathon's Jam (Peak 1, `dropin 2`), a Slopestyle Jam at 5, the Backcountry Jam and Showoff at 14 without the key, the Jam with `dropin 1` (2,580-3,322 ticks, 63 field groups each) |
+| Gates | elf_check byte-identical; determinism audit OK (Linux, win32; -O2, -O0); trap 0, ODR at baseline; fmt_check 0 SHORT; override_check 0 findings (220 hooks); pun_check and abi_check equal to today's main; classic_check identical at -O2 and -O0; net_selftest PASSED |
+| Videos (local only; Linux, the software renderer, offline lockstep) | heat 1 of a Backcountry Jam and a Showoff's start at Happiness: the digits over the drop, the riders held with no HUD, nothing in the GO's frame, the HUD with GO! at 181, the landing and the song's announcement. Heat 2's video: not made (the offline software-renderer run stalled in heat 2's pre-event; the same start passes in every run above: open) |
+
 ## 17. Free Ride on every SSX 3 course (round FC, 2026-12-09; fork issue #27)
 
 The lobby's track browser (round TB, #26) offers Free Ride on every track. Until FC an online Free Ride ran only on
